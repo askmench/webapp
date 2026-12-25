@@ -74,6 +74,21 @@
       + '<p class="pmsusea">' + (texts && !u.here ? '<input class="field pmsusen" type="tel" inputmode="tel" autocomplete="off" placeholder="' + Hx('SayNumberToTextFrom177855501235b5o', "Number to text from: +17785550123") + '" aria-label="' + Hx('SayTheNumberTextsGoOutFromLeaveItEmptyForTheFir83k7', "The number texts go out from. Leave it empty for the first number of the account that can text") + '">' : '')
       + (u.here ? '<button type="button" class="btn small line" data-pmsuseoff="' + h + '" data-name="' + esc(c.name) + '">' + Hx('SayStopUsingIt', "Stop using it") + '</button>' : '<button type="button" class="btn small" data-pmsuseon="' + h + '">' + Hx('SayUseItFor637i', "Use it for {}", named) + '</button>') + '</p></div>';
   };
+  // Email that comes back, on the line of the connection the site's email goes through: how
+  // many addresses take no mail or reported an email, and whether Amazon keeps them, which it is asked to from here
+  const pmsMail = (c, r) => { const u = r && r.uses && r.uses[c.handle]; return u && u.here && u.what.includes('email') ? '<p class="pmsev" data-mailback="' + esc(c.handle) + '"></p>' : ''; };
+  async function pmsMailFill(box, how) {
+    const r = how || await get('/api/pms/mailback?connection=' + encodeURIComponent(box.dataset.mailback)).catch(() => null); if (!r || !r.ok || r.none) return;
+    box.innerHTML = icon('envelope') + '<span>' + (r.unread ? Hx('SayAmazonDoesNotLetThisKeyAskWhichAddressesTake60ke', "Amazon does not let this key ask which addresses take no mail") : r.on ? Hx('SayAddressesThatTakeNoMailPeopleWhoReportedAnEm2gi2', "Addresses that take no mail: {}. People who reported an email as spam: {}. Nothing more is sent to them.", n(r.bounced), n(r.reported)) : Hx('SayAmazonDoesNotKeepTheAddressesThatTakeNoMailO64lk', "Amazon does not keep the addresses that take no mail or report an email as spam, so {Mench} cannot leave them alone")) + '</span>'
+      + (r.on ? '' : '<button type="button" class="btn small" data-mailbackon="' + esc(box.dataset.mailback) + '">' + Hx('SayHaveAmazonKeepThem49km', "Have Amazon keep them") + '</button>');
+  }
+  const pmsMailOpen = () => { for (const box of document.querySelectorAll('.pmsc.open [data-mailback]:not([data-asked])')) { box.dataset.asked = '1'; pmsMailFill(box); } };      // Amazon is asked once the line is open
+  document.addEventListener('click', async e => {
+    const b = e.target.closest && e.target.closest('[data-mailbackon]'); if (!b || b.disabled) return;
+    b.disabled = true; const r = await post('/api/pms/mailback', { connection: b.dataset.mailbackon }).catch(() => null);
+    if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
+    const box = b.closest('[data-mailback]'); if (box) pmsMailFill(box, r);
+  });
   document.addEventListener('click', async e => {
     const on = e.target.closest && e.target.closest('[data-pmsuseon]'), off = e.target.closest && e.target.closest('[data-pmsuseoff]');
     if (!on && !off) return;
@@ -111,7 +126,7 @@
           ? Hx('SayApprovedAnAdministratorApprovedTheConnectorF5g85', "Approved: {an administrator} approved the {connector} for {}, and it is being built. This {connection} starts working by itself once it is. What you entered is kept on the {ledger} as {private values}.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its {PMS}"))))
           : c.decided === 'declined' ? Hx('SayDeclinedAnAdministratorDeclinedTheConnectorF8r5d', "Declined: {an administrator} declined the {connector} for {}. This {connection} reads nothing. Asking for {} again starts a new review.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its {PMS}"))), (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its {PMS}"))))
           : Hx('SayInitiatingTheConnectorForIsNotBuiltYetAnAdmi4b8d', "Initiating: the {connector} for {} is not built yet. {An administrator} was emailed and given {a task} to approve or decline it; once approved it is built, and this {connection} then starts working by itself. What you entered is kept on the {ledger} as {private values} and was not tried with {}.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its {PMS}"))), (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its {PMS}"))))) + '</span></p>'
-        : pmsCfLine(c) + pmsElements(c) + pmsUses(c, r)
+        : pmsCfLine(c) + pmsElements(c) + pmsUses(c, r) + pmsMail(c, r)
         + (c.changes && (c.changes.waiting || c.changes.refused) ? '<p class="pmsev"><span>' + pic('PMSChanges', 'right-left') + ' ' + Hx('SayChangedHereWaitingToBeSentNotTaken0565', "Changed here: {} waiting to be sent, {} not taken.", String(c.changes.waiting), String(c.changes.refused)) + '</span></p>' : '')
         + (c.lines ? pmsLines(c) : '')
         // an app signed in to at its maker: when its maker stops taking the sign-in, it is signed in to again from here

@@ -15,7 +15,7 @@
     document.title = (p.title || '#' + p.hashtag) + ' | ' + SITE.name;
     // a walk starts at an intent that references @start, and goes on from an intent that a walk led to; any other intent is read as it is
     // (an intent that neither references @start nor leads anywhere is not a tree, and is never walked.)
-    views.nextHref = null; views.focusTag = p.agreement || (p.starts && (next || p.input)) || (p.previous && next) ? p.hashtag : null;      // (an intent that asks for a signature always opens its walk: that is where it is signed)
+    views.nextHref = null; views.focusTag = p.agreement || p.invoice || (p.starts && (next || p.input)) || (p.previous && next) ? p.hashtag : null;      // (an intent that asks for a signature, or that an invoice starts at, always opens its walk: that is where it is signed, or bought)
     const base = '/' + esc(p.hashtag), l = p.list, cur = p.menu.find(t => t.key === l.tab);
     const more = l.more ? moreAt('/api/intent/' + encodeURIComponent(p.hashtag) + '?links=' + encodeURIComponent(l.tab) + (l.only ? '&type=' + l.only : '') + '&before=' + l.more) : '';
     const refs = menuOf(p.menu, l.tab, l.first, key => base + (key ? '?links=' + encodeURIComponent(key) : ''), true)

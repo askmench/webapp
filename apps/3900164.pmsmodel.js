@@ -27,11 +27,12 @@ const FIELDS = {
     'PricingSubgroup ChannelStatus LicenseNumber BookingLicenseNumber BookingRegistration BookingLicenseHolder BookingLicenseExempt AirbnbRegistration CalendarBlocks ConfirmationCode ' +
     'Source GuestName CancellationReason CanceledBy PlannedArrival PlannedDeparture GuestNotes CleaningNotes OtherNotes SpecialRequests KeyCode FullyPaid TaskTitle ' +
     'TaskStatus TaskType TaskNumber ConversationStatus ConversationID ReplyFolder ReplyType NumberType NumberCan NumberStatus TextsGoTo CallsGoTo VerifiedName ' +
-    'QualityRating ViaNumber WhatsAppUser ServiceType ServicePlan Region Runtime Repository Branch AutoDeploy About Visibility CodeLanguage ToolName ToolDoes',
+    'QualityRating ViaNumber WhatsAppUser ServiceType ServicePlan Region Runtime Repository Branch AutoDeploy About Visibility CodeLanguage ToolName ToolDoes ' +
+    'EventPlace EventGuests EventOrganizer EventAnswer EventID',
   email: 'AccountEmail Email',
-  url: 'Picture ChannelProfile AirbnbLink VrboLink WebAddress',
+  url: 'Picture ChannelProfile AirbnbLink VrboLink WebAddress EventVideo',
   time: 'CreatedAt DeletedAt LastCommunication PricesPushedAt PricesRefreshedAt CheckIn CheckOut BookedAt ConfirmedAt CanceledAt ScheduledFor EndTime CanStartAfter MustFinishBefore ' +
-    'FirstMessageAt LastMessageAt ReviewedAt UpdatedAt PushedAt',
+    'FirstMessageAt LastMessageAt ReviewedAt UpdatedAt PushedAt EventStarts EventEnds',
   phone: 'Phone',
   date: 'Birthday BookingLicenseExpires CheckInDate CheckOutDate',
   decimal: 'Kids Latitude Longitude Accommodates Bedrooms Beds Bathrooms Area BasePrice WeekendPrice CleaningFee SecurityDeposit ExtraPersonFee GuestsIncluded ' +
@@ -80,7 +81,9 @@ const PROFILES = [
   ['PMSServiceProfile', 'Title ServiceType ServicePlan Region Runtime WebAddress Repository Branch AutoDeploy Active CreatedAt UpdatedAt'.split(' ')],
   ['PMSRepositoryProfile', 'Title About Visibility CodeLanguage Branch WebAddress Active PushedAt CreatedAt UpdatedAt'.split(' ')],
   ['PMSToolProfile', 'Title About ToolName ToolDoes'.split(' ')],
-  ['PMSAgentSkillProfile', 'Title About Tags'.split(' ')]];
+  ['PMSAgentSkillProfile', 'Title About Tags'.split(' ')],
+  ['PMSCalendarProfile', 'Title About Timezone Visibility'.split(' ')],
+  ['PMSEventProfile', 'EventStarts EventEnds EventPlace EventGuests EventOrganizer EventAnswer EventVideo WebAddress EventID RecordPrint'.split(' ')]];
 
 // What each kind is on the ledger. `as`: an object (an opaque entity), an option (a named entity under a choice), a field
 // (a named entity that is itself a field), or self (values on the connection). `rel`: what an object is placed under, by
@@ -169,6 +172,11 @@ const KINDS = {
   // an intent, published under the intent that asked (apps/5707369.a2aout.js)
   PMSAgentSkills: { as: 'object', one: () => Sx('SayAgentSkill1wwl', "{Agent Skill}"), profiles: ['PMSAgentSkillProfile'], title: ['Title'], sub: ['Tags'],
     about: () => Sx('SayASkillOfAConnectedA2AAgentWhatItIsCalledAndW27ot', "{A skill} of a connected A2A {agent}. What it is called and what it is for are shown to the {members} of the {connection} that brought it in.") },
+  // Google Calendar (apps/5711512.js). A calendar is an object like any other; an event is an intent kept to
+  // its connection, with when it starts and ends as dated values, which is what Calendar reads (apps/44349.js)
+  PMSCalendars: { as: 'object', one: () => Sx('SayCalendar', "Calendar"), profiles: ['PMSCalendarProfile'], title: ['Title'], sub: ['Timezone', 'Visibility'],
+    about: () => Sx('SayACalendarOfAConnectedAccountWhatItIsCalledIs6bki', "A calendar of a connected account. What it is called is shown to the {members} of the connection that brought it in.") },
+  PMSEvents: { as: 'intent', one: () => Sx('SayEvent', "Event"), group: 'intents', known: 'EventID', profiles: ['PMSEventProfile'], rel: { PMSCalendars: {} } },
   PMSTexts: { as: 'intent', one: () => Sx('SayTextThread2l46', "Text Thread"), group: 'intents', thread: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
   // (`arrives`: its service keeps no list of them to ask for. A chat is written as it arrives, so none is ever counted as gone from the service)
   PMSWhatsApp: { as: 'intent', one: () => Sx('SayWhatsAppChat7x4a', "{WhatsApp Chat}"), group: 'intents', thread: true, arrives: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
@@ -178,7 +186,7 @@ const KINDS = {
 };
 // the order kinds are written in: what others point at comes first
 const ORDER = ['PMSAccount', 'ListingCustomFields', 'ReservationCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'PMSLicenses', 'Complexes', 'Guests', 'Reservations', 'PMSBlocks', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
-  'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories', 'PMSTools', 'PMSAgentSkills'];
+  'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories', 'PMSTools', 'PMSAgentSkills', 'PMSCalendars', 'PMSEvents'];
 // what a task is on the ledger, by the handles the task engine's entities were born with
 const TASK = { todo: 'todo', space: 'Workspaces', due: 'DueDate', start: 'StartAfter', states: ['Pending', 'Working', 'Finished', 'Cancelled'] };
 // what the import itself keeps on a connection, by the handles they were born with

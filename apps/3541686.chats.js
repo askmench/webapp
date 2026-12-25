@@ -4,8 +4,8 @@
 const born = require('../born'), mail = require('../mail'), pub = require('../publish'), { CHOICE } = require('../readers');
 const Sx = require('../say');
 
-module.exports = ({ CARD, DEV, EMAIL, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, contactOf, made, pathOf, pool, present, q,
-  quiet, quietNow, sendEmail, social }) => {
+module.exports = ({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf, pool, present, q,
+  quiet, reach, social, writeTo }) => {
   // Direct and group messages. A message is an intent limited with ;@ (Includes Any) to the members of its chat, its author among
   // them, and to nobody else: no other limit on it. A chat is every such intent that names the same members, in the order they were
   // written. The ;@ lines are the intent's own, written on the ledger like any reference; the page does not show them inside a
@@ -153,17 +153,12 @@ module.exports = ({ CARD, DEV, EMAIL, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, 
     if (others.length === 1) emailMessage(site, me, others[0], words, files.length).catch(e => console.error('[message] the email was not sent: ' + quiet(e)));      // a direct message also reaches the other member by email
     return done;
   }
-  // A direct message, sent on to the member it is for at the email address they keep on the ledger. A member with no
-  // address gets none, and so does one who cannot be written to (the sender is refused before this, when either has muted
-  // or blocked the other). The words leave the ledger here: an email is read wherever the member reads their mail.
+  // A direct message, sent on to the member it is for (one who may not be written to is refused before this, when either has
+  // muted or blocked the other). The words leave the ledger here: an email is read wherever the member reads their mail.
   async function emailMessage(site, by, to, words, files) {
-    const address = await contactOf(Number(to.id), EMAIL);
-    if (!address) return;
-    if (await quietNow(Number(to.id)).catch(() => false)) return console.log('[message] member ' + to.id + ' has notifications off: no email');      // snoozed or unsubscribed, in their own profile
     const n = mail.notice({ site: site.name, by, words, files, origin: 'https://' + site.host, messages: await pathOf('Messages') });
-    if (DEV) return console.log('[dev] message email for member ' + to.id + ': ' + n.subject);
-    await sendEmail(address, n.subject, n.text, site);
-    console.log('[message] member ' + to.id + ' was sent the message by email');
+    const no = await writeTo(to.id, { kind: 'messages', subject: n.subject, text: n.text, site });
+    console.log('[message] member ' + to.id + (no ? ' was not sent the message by email: ' + reach.WHY[no] : ' was sent the message by email'));
   }
   // A message's words as its chat shows them: the lines that only say who it is for (;@member) are left out.
   const messageText = c => String(c.text || '') === '' && !c.title ? '' : [c.title, c.text].filter(x => x !== undefined && x !== null && x !== '').join('\n').split('\n').filter(l => !/^\s*;@[A-Za-z0-9_]+\s*$/.test(l)).join('\n').trim();

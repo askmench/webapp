@@ -110,7 +110,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `social.js` what a member does with one press: like, save, follow, subscribe, mute, block, report.
 - `media.js` photos and videos: checked, stripped, named by their SHA-256, kept in a bucket.
 - `sharecard.js` how a site shows itself outside its own pages: what a pasted link says, and the site kept on a phone as an app.
-- `mail.js` who an email is from.
+- `mail.js` who an email is from, and how it says it can be stopped.
+- `reach.js` who may still be written to, and what became of what was sent: emails stopped with one press, addresses that bounced or reported one as spam, phones that answered STOP, sign-in texts that did not arrive. Every email to a member but a sign-in code goes out through `writeTo` in `server.js`, which asks it first.
 - `sitekey.js` the site key (`MENCH_SITE_KEY`): sessions, sign-in codes, fingerprints.
 - `applayer.js` the app layer: which app the work now running belongs to, stamped on every chain it writes.
 - `claims.js` what one server is doing that no other may do meanwhile.
@@ -156,11 +157,13 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `replies.js` who answers a reply to an intent an AI wrote.
 - `conversation.js` a conversation: the intents above a reply up to the first, and how much of them an AI is told. An answer, what is shown before
   one is asked for, and the page of an intent all read it here.
+- `tolist.js` Send to a List, from an intent's dropdown: its writer sends it by email or by text to a space they run or a list they made, once to each, in steps.
 - `aiedit.js` AI Edit, from an intent's dropdown: up to three of a member's models write a new version of the intent, or of the intents inside it too, and the member keeps the parts that are better.
 - `acts.js` AI actions: an AI app acts through the apps its member connected.
 - `outbound.js` a request to an address somebody typed: https and a public host only.
 - `lanes.js` how a connection asks another service no faster than it allows: one lane to an account, its requests a gap apart.
 - `oauth.js` signing an AI agent in (OAuth 2.1, as the Model Context Protocol asks).
+- `google.js` signing in at Google and asking it, for each connector to Google (Gmail, Google Calendar).
 - `mcp.js` `/mcp`: the API as tools inside an agent.
 - `a2a.js` `/a2a`: this site as an agent other agents call.
 

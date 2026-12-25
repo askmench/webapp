@@ -21,14 +21,12 @@
 //   quoted mail       an answer usually carries the whole thread under it. That part is left out: each email is an intent
 //                     of its own, and the one it answers is the intent before it
 'use strict';
-const lanes = require('../lanes');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 require('../skills').reads({ WorkInGmail: { entries: true } });      // what a model is told of each action here, as the ledger has it: acts.js reads it
-const { PmsError } = require('./43017');
+const { PmsError } = require('./43017'), google = require('../google');      // signing in at Google, and asking it
 const N = Number;
-const BASE = 'https://gmail.googleapis.com/gmail/v1', TOKEN_URL = 'https://oauth2.googleapis.com/token', AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
+const BASE = 'https://gmail.googleapis.com/gmail/v1';
 const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send';
-const waitAtMost = ms => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
 
 /* ---------- reading an email ---------- */
 // A part's words: its bytes read in the character set the part itself names (mail from older programs is often not UTF-8).
@@ -95,60 +93,11 @@ function thread(raw, mailbox) {
   return { id: String(raw.id), title: subject || Sx('SayNoSubject57pd', "(no subject)"), msgs: msgs.map(one), lang: 'en', stamp: String(raw.historyId || msgs.length + ':' + msgs[msgs.length - 1].id), fields: {}, options: {}, links: {} };
 }
 
-module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN_URL, authUrl = AUTH_URL, gap = 60, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
-  const laneFor = lanes({ gap, sleep, now });                // one for each mailbox (lanes.js)
-  // What a member is asked for, by the handle the field was born with on the ledger.
-  const asks = [{ key: 'clientId', born: 'ClientID' }, { key: 'clientSecret', born: 'ClientSecret', secret: true }];
-  const looksRight = c => !/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(String(c.clientId || '').trim()) ? Sx('SayThatDoesNotLookLikeAGoogleClientIDItEndsInAp29hd', "That does not look like {a Google} client ID: it ends in .apps.googleusercontent.com")
-    : !/^[\x21-\x7e]{10,200}$/.test(String(c.clientSecret || '').trim()) ? Sx('SayThatDoesNotLookLikeAGoogleClientSecret1ozi', "That does not look like {a Google} client secret") : '';
-  // Google's answer to a request for a token, or why it gave none: in its own short word, never the secret or the code.
-  async function token(form) {
-    let res, got = null;
-    try { res = await ask(tokenUrl, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, body: new URLSearchParams(form).toString(), signal: waitAtMost(30000) }); got = await res.json().catch(() => null); }
-    catch (e) { throw new PmsError(Sx('SayGoogleDidNotAnswer', "{Google} did not answer"), { kind: 'network' }); }
-    if (!res.ok || !got || !got.access_token) {
-      const why = got && typeof got.error === 'string' ? got.error.replace(/[^a-z_]/gi, '').slice(0, 40) : '';
-      throw new PmsError(why === 'invalid_grant' ? Sx('SayGoogleNoLongerTakesThisSignInSignInWithGoogl8a09', "{Google} no longer takes this sign-in. Sign in with {Google} again") : why === 'invalid_client' ? Sx('SayGoogleDidNotAcceptThisClientIDAndSecret3npj', "{Google} did not accept this client ID and secret") : Sx('SayGoogleGaveNoToken48xl', "{Google} gave no token ({})", why || res.status), { kind: why === 'invalid_grant' || why === 'invalid_client' ? 'pair' : 'error', status: res.status });
-    }
-    return { token: String(got.access_token), until: now() + Math.max(60, (N(got.expires_in) || 3600) - 120) * 1000, refresh: got.refresh_token ? String(got.refresh_token) : '' };
-  }
-  // Signing in at Google: where the member is sent, and the code Google sends them back with exchanged for tokens.
-  const signin = {
-    scope: SCOPE,
-    url: (c, redirect, state, hint = '') => authUrl + '?' + new URLSearchParams({ client_id: String(c.clientId).trim(), redirect_uri: redirect, response_type: 'code', scope: SCOPE, access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state, ...(hint ? { login_hint: hint } : {}) }).toString(),
-    exchange: (c, code, redirect) => token({ grant_type: 'authorization_code', code: String(code), client_id: String(c.clientId).trim(), client_secret: String(c.clientSecret).trim(), redirect_uri: redirect })
-  };
-  // A new token to read with, for the one kept to renew it with (`had.r`). Without that one the member signs in again.
-  const issue = async (c, had) => {
-    if (!had || !had.r) throw new PmsError(Sx('SayThisMailboxIsNotSignedInYetSignInWithGoogleT3jkq', "This mailbox is not signed in yet. Sign in with {Google} to finish connecting it"), { kind: 'pair' });
-    return token({ grant_type: 'refresh_token', refresh_token: String(had.r), client_id: String(c.clientId).trim(), client_secret: String(c.clientSecret).trim() });
-  };
-
+module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
+  const { asks, looksRight, signin, issue, line } = google({ ...given, now, base, scope: SCOPE, who: 'Gmail', api: 'Gmail API' });
   // A way to ask one mailbox. `lane` names it; `token` reads it; `renew` gives a new token when Google stops taking this one.
-  function open({ lane: laneKey, token: first, renew = null }) {
-    const lane = laneFor(String(laneKey));
-    let tok = String(first || '');
-    // a request that sends (`body`) is made once: one that got no answer may have been taken, and is not made again
-    async function get(path, query = {}, body) {
-      const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString(), sending = body !== undefined;
-      for (let attempt = 1, renewed = false; ; attempt++) {
-        let res, got = '';
-        try { await lane.enter(); res = await ask(base + path + (qs ? '?' + qs : ''), { method: sending ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tok, accept: 'application/json', ...(sending ? { 'content-type': 'application/json' } : {}) }, ...(sending ? { body: JSON.stringify(body) } : {}), signal: waitAtMost(60000) }); got = await res.text(); }
-        catch (e) { res = null; }
-        if (!res) { if (attempt >= 3 || sending) throw new PmsError(Sx('SayGmailDidNotAnswer', "{Gmail} did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
-        if (res.status === 403 && /insufficient|ACCESS_TOKEN_SCOPE/i.test(got)) throw new PmsError(Sx('SayGoogleHasNotLetMenchSendFromThisMailboxYetIn4yem', "{Google} has not let {Mench} send from this mailbox yet. In {Connectors}, open the mailbox and sign in with {Google} again: {Google} asks once whether {Mench} may send"), { kind: 'refused', path, status: 403 });
-        if (res.status >= 200 && res.status < 300) { try { return got ? JSON.parse(got) : null; } catch (e) { throw new PmsError(Sx('SayGmailAnsweredWithSomethingThatIsNotJSON4tws', "{Gmail} answered with something that is not JSON"), { kind: 'error', path, status: res.status }); } }
-        if (res.status === 401 && renew && !renewed) { renewed = true; tok = String(await renew()); continue; }
-        if (res.status === 429 || (res.status === 403 && /rateLimitExceeded|userRateLimitExceeded/.test(got))) {
-          lane.limited++; lane.until = Math.max(lane.until, now() + Math.min(60, 2 * attempt) * 1000);
-          if (attempt >= 6) throw new PmsError(Sx('SayGmailKeptRefusingForBeingAskedTooOften', "{Gmail} kept refusing for being asked too often"), { kind: 'busy', path, status: res.status });
-          continue;
-        }
-        if (res.status >= 500 && attempt < 3 && !sending) { await sleep(900 * attempt); continue; }
-        if (res.status === 401 || res.status === 403) throw new PmsError(res.status === 401 ? Sx('SayGoogleNoLongerTakesThisSignInSignInWithGoogl8a09', "{Google} no longer takes this sign-in. Sign in with {Google} again") : Sx('SayGoogleDoesNotLetThisApplicationReadTheMailbo9erd', "{Google} does not let this application read the mailbox: the {Gmail} API has to be switched on for it"), { kind: res.status === 401 ? 'pair' : 'refused', path, status: res.status });
-        throw new PmsError(Sx('SayGmailAnswered4klc', "{Gmail} answered {}", res.status), { kind: res.status === 404 ? 'missing' : 'error', path, status: res.status });
-      }
-    }
+  function open(at) {
+    const { ask: get, spent } = line(at);
     // every thread with mail since a second, a page at a time: [{ id, historyId }]
     async function* threadsSince(second, most = Infinity) {
       let page = '', n = 0;
@@ -159,7 +108,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
         if (rows.length) yield { rows, estimate: N(r.resultSizeEstimate) || 0, more: !!page };
       } while (page && n < most);
     }
-    return { get, threadsSince, thread: id => get('/users/me/threads/' + encodeURIComponent(id), { format: 'full' }), profile: () => get('/users/me/profile'), spent: () => ({ requests: lane.made, limited: lane.limited }),
+    return { get, threadsSince, thread: id => get('/users/me/threads/' + encodeURIComponent(id), { format: 'full' }), profile: () => get('/users/me/profile'), spent,
       send: (raw, threadId) => get('/users/me/messages/send', {}, { raw, ...(threadId ? { threadId } : {}) }),
       messages: (words, most) => get('/users/me/messages', { q: words, maxResults: most }),
     };
@@ -196,7 +145,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const one = { PMSEmails: async (c, ctx, id) => c.thread(id) };
   // New mail: the threads with a message since a second. Asked once a minute for a mailbox that is live.
   // Each with the stamp Google's list gives it, so one that reads as it did at the last look is not asked for again.
-  const poll = { every: 60000, changed: async (c, second) => { const out = new Map(); for await (const page of c.threadsSince(second, 300)) for (const t of page.rows) out.set(String(t.id), String(t.historyId || '')); return [...out].map(([id, stamp]) => ({ id, stamp })); } };
+  const poll = { every: 60000, mail: true, changed: async (c, second) => { const out = new Map(); for await (const page of c.threadsSince(second, 300)) for (const t of page.rows) out.set(String(t.id), String(t.historyId || '')); return [...out].map(([id, stamp]) => ({ id, stamp })); } };
 
   // What an AI app may do through the mailbox (acts.js): find and read mail at once, and propose an email, which is sent only
   // once the member approves it on the answer. Read and write for emails is what lets one be proposed.

@@ -19,6 +19,7 @@
   const pmsBoth = c => !c.updates || (!c.calls && !c.changes) ? '' : '<p class="pmsev">'
     + (c.calls ? pic('PMSWebhook', 'lightbulb') + '<b>' + esc(W('PMSWebhook')) + '</b><span class="dim">'
       + (c.calls.asks && c.lines ? (!c.calls.on ? Hx('SayOffNewTextsAndCallsComeWhenYouPress6vch', "Off: new texts and calls come when you press {}.", esc(W('PMSUpdate'))) : c.calls.last ? Hx('SayOnAskedForNewTextsAndCallsEveryMinuteTheLast0g2g', "On: asked for new texts and calls every minute, the last time {}. {} threads with something new since the server started.", pmsAgo(c.calls.last), String(c.calls.read)) : Hx('SayOnAskedForNewTextsAndCallsEveryMinute4r6f', "On: asked for new texts and calls every minute."))
+        : c.calls.asks && !c.calls.mail ? (!c.calls.on ? Hx('SayOffChangesComeWithItsLoopOrWhenYouPress6rot', "Off: changes come with its {loop}, or when you press {}.", esc(W('PMSUpdate'))) : c.calls.last ? Hx('SayOnAskedWhatChangedEveryMinuteTheLastTimeChan7ewl', "On: asked what changed every minute, the last time {}. {} changes brought in since the server started.", pmsAgo(c.calls.last), String(c.calls.read)) : Hx('SayOnAskedWhatChangedEveryMinute73wb', "On: asked what changed every minute."))
         : c.calls.asks ? (!c.calls.on ? Hx('SayOffNewMailComesWhenYouPress8up9', "Off: new mail comes when you press {}.", esc(W('PMSUpdate'))) : c.calls.last ? Hx('SayOnAskedForNewMailEveryMinuteTheLastTimeThrea2pvo', "On: asked for new mail every minute, the last time {}. {} threads with new mail since the server started.", pmsAgo(c.calls.last), String(c.calls.read)) : Hx('SayOnAskedForNewMailEveryMinute7amm', "On: asked for new mail every minute."))
         : !c.calls.on ? Hx('SayOffChangesComeWithItsLoopOrWhenYouPress6rot', "Off: changes come with its {loop}, or when you press {}.", esc(W('PMSUpdate')))
         : c.calls.last ? Hx('SayCallsSinceTheServerStartedTheLast2ob2', "{} calls since the server started, the last {}.", String(c.calls.count), pmsAgo(c.calls.last))
@@ -609,7 +610,8 @@
     dialog(p.name, coverIcon(p.cover, 'link'), '<p class="say">' + esc(p.about || Tx('SayCannotBeConnectedYet', "Cannot be connected yet")) + '</p>'
       + '<p class="hint">' + icon('link') + ' <a href="/@' + esc(p.handle) + '" data-glance="@' + esc(p.handle) + '">@' + esc(p.handle) + '</a></p>' + dlgEnd(), {});
   }
-  function pmsOpen(handle) {
+  // (finish: a connection that was asked for before its connector was built, { handle, name }: it keeps its name and its spaces, and is given what its app asks for now)
+  function pmsOpen(handle, finish) {
     const p = pmsSeen && pmsSeen.pmss.find(x => x.handle === handle);
     if (!p || !p.connectable) return;
     const verb = p.reads ? W('PMSConnect') : Tx('SayRequest', "Request");      // an app with no connector yet is asked for
@@ -618,28 +620,29 @@
       + (p.reads ? '' : '<p class="hint pmsinitsay">' + pic('ConnectorRequests', 'clock') + ' <span>' + (p.asked
         ? Hx('SayHasBeenRequestedAndItsConnectorIsNotBuiltYet9a8y', "{} has been requested and its {connector} is not built yet. Your request joins the others: this {connection} starts working once it is built.", esc(p.name))
         : Hx('SayIsNotConnectedToMenchYetYoursWouldBeTheFirst5j04', "{} is not connected to {Mench} yet. Yours would be the first request: it goes to {an administrator} to review and have its {connector} built. This {connection} then starts working.", esc(p.name))) + '</span></p>')
-      + fl('pmsname', Tx('SayNameOfThisConnection', "Name of this {connection}"), '<input class="field" id="pmsname" name="name" maxlength="60" placeholder="' + (p.example ? esc(p.example) : esc(p.name) + ' ' + Hx('SayCanada', "Canada")) + '" autocomplete="off" required>', Hx('SayYouCanConnectSeveralAccountsOfOneAppTheNameT2ecf', "You can connect several accounts of one app: the name tells them apart."))
-      + pmsSpacesField()
-      + '<p class="hint">' + icon('home') + ' ' + Hx('SayItWillBelongToPlacedUnderWhatYouTickedAboveA4a5v', "It will belong to {}: placed under @{}, what you ticked above and you. Everything it imports is placed under the {connection} itself.", (esc(pmsSiteOf().name)), (esc(pmsSiteOf().handle))) + '</p>'
+      + (finish ? '<p class="hint">' + icon('link') + ' ' + Hx('SayThisFinishesWhichKeepsItsNameAndItsSpaces413i', "This finishes {}, which keeps its name and its {spaces}.", '<b>' + esc(finish.name) + '</b>') + '</p>' : fl('pmsname', Tx('SayNameOfThisConnection', "Name of this {connection}"), '<input class="field" id="pmsname" name="name" maxlength="60" placeholder="' + (p.example ? esc(p.example) : esc(p.name) + ' ' + Hx('SayCanada', "Canada")) + '" autocomplete="off" required>', Hx('SayYouCanConnectSeveralAccountsOfOneAppTheNameT2ecf', "You can connect several accounts of one app: the name tells them apart."))
+        + pmsSpacesField()
+      + '<p class="hint">' + icon('home') + ' ' + Hx('SayItWillBelongToPlacedUnderWhatYouTickedAboveA4a5v', "It will belong to {}: placed under @{}, what you ticked above and you. Everything it imports is placed under the {connection} itself.", (esc(pmsSiteOf().name)), (esc(pmsSiteOf().handle))) + '</p>')
       + (p.signs ? '<p class="hint pmsret">' + icon('link') + ' <span>' + Hx('SayReturnAddressToListInItsApplicationAuthorize5jmg', "Return address to list in its application (authorized redirect URI): {}", '<code>' + (esc(/^https?:/.test(p.returns) ? p.returns : location.origin + p.returns)) + '</code>') + '</span></p>' : '')
       + p.asks.map((a, i) => fl('pmsv' + i, a.name, '<input class="field" id="pmsv' + i + '" name="v' + i + '" data-field="' + esc(a.handle) + '" type="' + (a.secret ? 'password' : 'text') + '" maxlength="' + (Number(a.most) || 400) + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"' + (a.optional ? '' : ' required') + '>', esc(a.about) + (a.optional ? ' ' + Hx('SayOptional72u3', "Optional.") : ''))).join('')
       // a mailbox asks how far back to go: a day, a week, or a month at the most
-      + (p.back ? '<fieldset class="pmsback"><legend>' + esc(W('HowFarBack')) + '</legend>' + p.back.map(d => '<label><input type="radio" name="back" value="' + d + '" required><span>' + (esc(menuSay('HowFarBack', d)) || Hx('SayDays8xns', "{} days", esc(d))) + '</span></label>').join('') + '<small>' + (p.lines ? Hx('SayTextsAndCallsSinceThenAreBroughtInWhenItIsCo5pif', "Texts and calls since then are brought in when it is connected. What comes after follows by itself.") : Hx('SayMailSinceThenIsBroughtInOnceYouHaveSignedInN0ga1', "Mail since then is brought in once you have signed in. New mail then follows by itself.")) + '</small></fieldset>' : '')
+      + (p.back ? '<fieldset class="pmsback"><legend>' + esc(W('HowFarBack')) + '</legend>' + p.back.map(d => '<label><input type="radio" name="back" value="' + d + '" required><span>' + (esc(menuSay('HowFarBack', d)) || Hx('SayDays8xns', "{} days", esc(d))) + '</span></label>').join('') + '<small>' + (p.lines ? Hx('SayTextsAndCallsSinceThenAreBroughtInWhenItIsCo5pif', "Texts and calls since then are brought in when it is connected. What comes after follows by itself.") : !p.mail ? Hx('SayEverythingSinceThenIsBroughtInOnceYouHaveSig0via', "Everything since then is brought in once you have signed in, and what is ahead for a year. What changes follows by itself.") : Hx('SayMailSinceThenIsBroughtInOnceYouHaveSignedInN0ga1', "Mail since then is brought in once you have signed in. New mail then follows by itself.")) + '</small></fieldset>' : '')
       + (p.reads && p.kinds && p.kinds.length ? '<fieldset class="pmsel pmself"><legend>' + Hx('SayWhatShouldItSync552j', "What should it sync?") + '</legend><small class="dim">' + Hx('SayEachStartsAtTheMostMenchCanDoWithItReadAndWr1kiz', "Each starts at the most {Mench} can do with it: read and write where it can change it at the app, read where it can only read. Lower any of them now, or at any time later. Once connected, it is brought in and kept in step by itself.") + '</small>'
         + p.kinds.map(k => '<label class="pmselr"><span class="pmseli">' + coverIcon(k.cover, 'cube') + '</span><span class="pmseln"><b>' + esc(k.name) + '</b><small>' + esc(k.about || '') + '</small></span>' + pmsPermPick(k, k.sends ? 'write' : 'read', 'name="perm" data-kind="' + esc(k.handle) + '"') + '</label>').join('') + '</fieldset>' : '')
-      + (p.signs ? '<p class="hint">' + icon('lock') + ' ' + (p.kinds && p.kinds.some(k => k.sends)
+      + (p.signs ? '<p class="hint">' + icon('lock') + ' ' + (!p.mail ? Hx('SayKeptAsAPrivateValueAsSoonAsItIsSentYouAreThe0zzw', "Kept as {a private value} as soon as it is sent. You are then taken to {} to sign in: no password of it is ever seen here. What you gave it to read is brought in as soon as you are back, and kept in step from there on.", esc(p.name)) : p.kinds && p.kinds.some(k => k.sends)
           ? Hx('SayKeptAsAPrivateValueAsSoonAsItIsSentYouAreThe1jnt', "Kept as {a private value} as soon as it is sent. You are then taken to {} to sign in as the mailbox: no password of it is ever seen here. With {Read and write}, {an AI model} you ask can propose an email, and it is sent from the mailbox only once you approve it; with {Read} it is only read. Nothing in it is changed or removed.", esc(p.name))
           : Hx('SayKeptAsAPrivateValueAsSoonAsItIsSentYouAreThe2zxc', "Kept as {a private value} as soon as it is sent. You are then taken to {} to sign in as the mailbox: no password of it is ever seen here, and it is read only, never sent from or changed.", esc(p.name))) + '</p>' : p.reads ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayTriedWithFirstThenKeptAsAPrivateValueWhatYou3we5', "Tried with {} first, then kept as {a private value}. What you gave it to read is then brought in, and kept in step from there on.", esc(p.name)) + '</p>'
         : '<p class="hint">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsKeptAsAPrivateValueAsSoonAsItI7uqd', "What you enter is kept as {a private value} as soon as it is sent, for when the {connector} is built. It is not tried with {} until then, so a mistake in it will not show before.", esc(p.name)) + '</p>')
-      + dlgEnd(verb), { pmsform: p.handle });
-    pmsSpacesFill();
+      + dlgEnd(verb), { pmsform: p.handle, ...(finish ? { finish: finish.handle } : {}) });
+    if (!finish) pmsSpacesFill();
   }
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('form[data-pmsform]')) return;
     e.preventDefault();
     const go = f.querySelector('button[type=submit]'); if (go.disabled) return;
     const values = {}; for (const i of f.querySelectorAll('[data-field]')) values[i.dataset.field] = i.value.trim();
-    if (!f.name.value.trim()) return sayIn(f, Tx('SayGiveTheConnectionAName', "Give the {connection} a name"));
+    const finish = f.dataset.finish || '', name = finish ? '' : f.elements.name.value.trim();
+    if (!finish && !name) return sayIn(f, Tx('SayGiveTheConnectionAName', "Give the {connection} a name"));
     const spaces = [...f.querySelectorAll('input[name="space"]:checked')].map(i => i.value);      // none ticked: the member's own
     if ([...f.querySelectorAll('[data-field][required]')].some(i => !i.value.trim())) return sayIn(f, Tx('SayFillInEveryField', "Fill in every field"));
     const pms = pmsSeen && pmsSeen.pmss.find(x => x.handle === f.dataset.pmsform), called = pms ? pms.name : f.dataset.pmsform;
@@ -649,7 +652,7 @@
       if (f.querySelector('input[name=back]') && !back) { go.disabled = false; go.textContent = was; return sayIn(f, Tx('SaySayHowFarBackToGo', "Say how far back to go")); }
       const permissions = {}; for (const sel of f.querySelectorAll('select[name=perm]')) permissions[sel.dataset.kind] = sel.value;      // what it may do with each kind its app holds
       const today = new Date(), day = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');      // the member's own day: a first request is reviewed the day it was made
-      const r = await post('/api/pms/connect', { pms: f.dataset.pmsform, name: f.name.value.trim(), spaces, values, permissions, day, ...(back ? { back: Number(back.value) } : {}) });
+      const r = await post('/api/pms/connect', { pms: f.dataset.pmsform, ...(finish ? { finish } : { name, spaces }), values, permissions, day, ...(back ? { back: Number(back.value) } : {}) });
       for (const i of f.querySelectorAll('[data-field]')) i.value = '';      // what was typed is not kept on the page a moment longer than it takes to send
       if (!r.ok) { sayIn(f, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); go.disabled = false; go.textContent = was; return; }
       if (r.signin) { go.textContent = Tx('SayTakingYouToSignIn7rel', "Taking you to sign in…"); location.href = r.signin; return; }      // on to the app's maker, to sign in there: it sends the member back to Connectors
@@ -671,7 +674,7 @@
     }
     if (open) return pmsOpen(open.dataset.pmsopen);
     const sign = e.target.closest('[data-pmssignin]');
-    if (sign) { if (sign.disabled) return; sign.disabled = true; const r = await post('/api/pms/signin', { connection: sign.dataset.pmssignin }).catch(() => null); if (!r || !r.ok || !r.signin) { sign.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } location.href = r.signin; return; }
+    if (sign) { if (sign.disabled) return; sign.disabled = true; const r = await post('/api/pms/signin', { connection: sign.dataset.pmssignin }).catch(() => null); if (r && r.ok && r.needs) { sign.disabled = false; return pmsOpen(r.needs, { handle: r.connection, name: r.name }); } if (!r || !r.ok || !r.signin) { sign.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } location.href = r.signin; return; }
     const co = e.target.closest('[data-pmscompany]'); if (co) return pmsCompanyOpen(co.dataset.pmscompany, co.dataset.name || co.dataset.pmscompany);
     if (read) return pmsBrowse(read.dataset.pmsbrowse, read.dataset.kind, 0);
     if (more) { if (more.disabled) return; more.disabled = true; await pmsBrowse(more.dataset.pmsmore, more.dataset.kind, Number(more.dataset.skip) || 0, more); more.disabled = false; return; }

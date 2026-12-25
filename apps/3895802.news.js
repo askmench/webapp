@@ -3,7 +3,7 @@
 'use strict';
 const Sx = require('../say');
 
-module.exports = ({ DEV, EMAIL, ai, contactOf, esc, models, pathOf, quiet, sendEmail }) => {
+module.exports = ({ ai, esc, models, pathOf, quiet, reach, writeTo }) => {
   // New Models: "Every day, at the end of the day, if you did find a new model in that loop, also send me an email
   // notification giving me a report that new models have been added. If the loop runs and there are no new models detected,
   // there's no email." The run asks each AI app its writer connected (ai.js, discover); what it added is said on the loop,
@@ -25,8 +25,6 @@ module.exports = ({ DEV, EMAIL, ai, contactOf, esc, models, pathOf, quiet, sendE
     return { added, found: did, trouble: not };
   }
   async function newModelsEmail(site, me, loop, found, added) {
-    const address = await contactOf(Number(me.id), EMAIL);
-    if (!address) return console.log('[models] member ' + me.id + ' keeps no email address: no report');
     const origin = 'https://' + (/\./.test(String(site.host || '')) ? site.host : 'mench.com'), one = added.length === 1, kinds = { chat: name => name, image: name => Sx('SayMakesPictures84id', "{} (makes pictures)", name), video: name => Sx('SayMakesVideo8l85', "{} (makes video)", name) };
     const lines = [one ? Sx('SayOneNewAIModelWasAddedToToday7ewr', "One new {AI model} was added to {} today.", site.name) : Sx('SayNewAIModelsWereAddedToToday2z46', "{} new {AI models} were added to {} today.", added.length, site.name),
       [one ? Sx('SayTheLoopThatChecksEveryDayAskedEachAICompanyY65m1', "The {loop} that checks every day asked each AI company you connected, with your own key, which {models} it offers, and found this one that {} did not list yet.", site.name)
@@ -45,9 +43,8 @@ module.exports = ({ DEV, EMAIL, ai, contactOf, esc, models, pathOf, quiet, sendE
     if (quiet$.length) lines.push(Sx('SayNotAskedOrNotAnswered9edb', "Not asked or not answered: {}.", quiet$.map(r => r.name + ' (' + r.note + ')').join(', ')));
     lines.push('', Sx('SayTheLoop6akz', "The {loop}: {}", origin + '/' + loop.hashtag), Sx('SayEveryLoopYouKeep4k8w', "Every {loop} you keep: {}", origin + (await pathOf('Loops'))));
     const subject = one ? Sx('SayANewAIModelAddedTo018o', "A new {AI model} added to {}", site.name) : Sx('SayNewAIModelsAddedTo4ogr', "{} new {AI models} added to {}", added.length, site.name);
-    if (DEV) return console.log('[dev] new models email for member ' + me.id + ': ' + subject + '\n' + lines.join('\n'));
-    await sendEmail(address, subject, lines.join('\n'), site);
-    console.log('[models] member ' + me.id + ' was emailed the ' + added.length + ' new models');
+    const no = await writeTo(me.id, { kind: 'loops', one: 'i' + loop.intent, subject, text: lines.join('\n'), site });
+    console.log('[models] member ' + me.id + (no ? ' was not emailed the ' : ' was emailed the ') + added.length + ' new models' + (no ? ': ' + reach.WHY[no] : ''));
   }
   const allModelsMemo = { at: 0, key: '', body: null };
   async function allModelsPage(html, site) {

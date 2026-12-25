@@ -104,7 +104,7 @@ function coverage(rows, most = 300) {
   return [...seen].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, most).map(([path, filled]) => ({ path, filled }));
 }
 
-module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(), adapters = [], task = null, tell = null, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 300000, speed = 1, siteOf = async () => null, spaceOrder = async () => (await spaces.now()).tops, hookBase = 'https://mench.com', syncs = true }) => {
+module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(), adapters = [], task = null, tell = null, told = async () => {}, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 300000, speed = 1, siteOf = async () => null, spaceOrder = async () => (await spaces.now()).tops, hookBase = 'https://mench.com', syncs = true }) => {
   const { Say, Refuse } = pub;
   const tries = often(Infinity, { now });                    // pairs tried an hour by one member: a wrong pair is not guessed at
   const looks = often(Infinity, { now });                    // previews an hour by one member: each costs the PMS a few hundred requests
@@ -299,7 +299,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       if (!hk && !wr) continue;
       const asks = !!(c.pms.adapter.poll && !c.pms.adapter.hooks);      // a mailbox is asked for what is new, a PMS calls when something changes
       const ch = wr && at.pmschanges ? await changesOf(at, c.id).catch(() => []) : [], st = asks ? mailStat.get(c.id) : hookStat.get(c.id);
-      both.set(c.id, { calls: hk ? { can: true, ...(asks ? { asks: true } : {}), on: !!(at.pmswebhook && (await q(`SELECT 1 FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [at.pmswebhook, c.id, INCLUDE])).length), count: st ? st.calls : 0, read: st ? st.read : 0, last: st && st.last ? new Date(st.last).toISOString() : null } : undefined,
+      both.set(c.id, { calls: hk ? { can: true, ...(asks ? { asks: true, mail: !!c.pms.adapter.poll.mail } : {}), on: !!(at.pmswebhook && (await q(`SELECT 1 FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [at.pmswebhook, c.id, INCLUDE])).length), count: st ? st.calls : 0, read: st ? st.read : 0, last: st && st.last ? new Date(st.last).toISOString() : null } : undefined,
         changes: wr ? { waiting: ch.filter(x => x.state === 'waiting').length, refused: ch.filter(x => x.state === 'refused').length } : undefined });
     }
     const came = me ? cameBack.get(me.id) : null; if (came && now() - came.at >= 30000) cameBack.delete(me.id);      // back from a sign-in at an app's maker: what came of it, for the half minute after
@@ -309,7 +309,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       groups: (await groups(at)).map(g => ({ handle: g.handle, born: g.born, name: g.name || g.handle, cover: g.cover || '', about: g.about || '', apps: all.filter(p => p.group === g.handle).map(p => p.handle) })),
       pmss: all.map(p => ({ handle: p.handle, name: p.name, cover: p.cover, about: p.about, group: p.group, connectable: p.asks.length > 0, reads: !!p.adapter, asked: (!p.adapter && p.asked) || undefined, approved: (!p.adapter && p.approved) || undefined, declined: (!p.adapter && p.declined) || undefined, where: p.where, example: (p.adapter && p.adapter.example) || undefined,
         // an app the member signs in to at its maker (a mailbox at Google): the address its maker sends them back to, which its application has to list; and how far back it may be asked to go, in days
-        ...(p.adapter && p.adapter.signin ? { signs: true, returns: returnTo(), back: p.adapter.back || undefined } : {}),
+        ...(p.adapter && p.adapter.signin ? { signs: true, returns: returnTo(), back: p.adapter.back || undefined, mail: !!(p.adapter.poll && p.adapter.poll.mail) } : {}),
         // a messaging app: how far back its texts and calls may be asked for, and that its numbers can be answered on Mench (apps/3541686.messaging.js)
         ...(p.adapter && !p.adapter.signin && p.adapter.back ? { back: p.adapter.back } : {}), ...(p.adapter && p.adapter.lines ? { lines: p.adapter.lines } : {}),
         // what can be chosen before a preview: every kind its adapter reads but the account itself, which is always brought in
@@ -477,15 +477,19 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const all = await pmss(at), want = String(body.pms || '').replace(/^@/, '').toLowerCase(), pms = all.find(p => p.handle.toLowerCase() === want);
     if (!pms) throw new Say(Sx('SayThatIsNotOneOfTheAppsListedHere', "That is not one of the {apps} listed here"));
     if (!pms.asks.length) throw new Say(Sx('SayCannotBeConnectedYet2t1g', "@{} cannot be connected yet", pms.handle));
-    const name = oneLine(body.name, 60);
+    // one asked for before its connector was built is finished where it stands, under the name, the site and the spaces it has (`finish`: its handle)
+    const held = body.finish ? await mine(me, body.finish) : null, on = held ? held.conn : null;
+    if (on && (!pms.adapter || !on.pms || on.pms.id !== pms.id || await openOf(q, on, at.pmsaccount))) throw new Say(Sx('SayNeedsNothingMoreToBeConnected7j55', "@{} needs nothing more to be connected", on.handle));
+    if (on) site = held.own;
+    const name = on ? on.name : oneLine(body.name, 60);
     if (name.length < 2) throw new Say(pms.adapter && pms.adapter.example ? Sx('SayGiveTheConnectionANameSuchAs44oz', "Give the {connection} a name, such as \"{}\"", pms.adapter.example) : Sx('SayGiveTheConnectionANameSuchAsCanada87oe', "Give the {connection} a name, such as \"{} Canada\"", pms.name));
     const typed = body.values && typeof body.values === 'object' ? body.values : {}, creds = {};
     for (const a of pms.asks) { const v = String(typed[a.handle] ?? typed[a.handle.toLowerCase()] ?? '').trim(); if (!v) { if (a.optional) continue; throw new Say(Sx('SayEnterThe2oiu', "Enter the {}", a.name)); } if (v.length > (a.most || 400)) throw new Say(Sx('SayTheIsTooLong0gk4', "The {} is too long", a.name)); if (/[\u0000-\u001f\u007f]/.test(v)) throw new Say(Sx('SayTheHoldsSomethingThatCannotBeTypedPasteItAga9q2g', "The {} holds something that cannot be typed: paste it again", a.name)); creds[a.key] = v; }
-    const company = await companyFor(me, at, body.company);      // whom it imports for: asked before anything is tried or written
+    const company = on ? { id: on.company } : await companyFor(me, at, body.company);      // whom it imports for: asked before anything is tried or written
     if (!pms.adapter) { const kept = await keep(site, me, at, pms, name, creds, company); return { ...kept, ...(await review(site, me, at, pms, kept, company, creds, body)) }; }
     // what it may do with each kind its app holds: said with the rest, before anything is tried. A kind not named is none
     const given = optionsOf(at).size === 3 ? await wanted(at, pms, body.permissions, true) : new Map();
-    if (pms.adapter.signin) return signinStart(site, me, at, pms, name, creds, company, body, given);
+    if (pms.adapter.signin) return signinStart(site, me, at, pms, name, creds, company, body, given, on);
     const wrong = pms.adapter.looksRight(creds);
     if (wrong) throw new Say(wrong);
     // a messaging app also asks how far back its texts and calls are to be brought in: a day, a week or a month
@@ -501,18 +505,12 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       const [had] = await run(`SELECT c.handle, (SELECT bc.domain FROM mench.chains bc WHERE bc.id = c.id) AS site FROM mench.links a JOIN mench.entities c ON c.id = a.entity_out AND c.creator = $3
         WHERE a.entity_in = $1 AND a.num = $2 AND a.type = $4 AND ${LIVE('a')} AND EXISTS (SELECT 1 FROM mench.links l WHERE l.entity_in = $5 AND l.entity_out = c.id AND l.type = $4 AND ${LIVE('l')}) LIMIT 1`, [at.pmsaccount, blind, me.id, INCLUDE, at.pmsconnections]);
       if (had) throw new Say(Sx('SayThisAccountIsAlreadyConnectedAs794r', "This {} account is already connected, as {}", pms.name, await onSite(had, site)));
-      const handle = await freeHandle(run, name), cover = /^https?:/i.test(pms.cover) || !pms.cover ? 'far fa-plug' : pms.cover;
-      const id = await add(run, site, me.id, ENTITY, { value: '@' + handle + '\n' + cover + '\n' + name + '\n' + Sx('SayAAccountConnectedToMenchWhatItImportsIsWritt97e7', "A {} account connected to {Mench}. What it imports is written as this {entity}.", pms.name) });
-      await add(run, site, me.id, INCLUDE, { entity_in: at.pmsconnections, entity_out: id });
-      await add(run, site, me.id, INCLUDE, { entity_in: pms.id, entity_out: id });
-      await add(run, site, me.id, INCLUDE, { entity_in: site.id, entity_out: id });      // under the site it was made on, as a member who signs up there is: the site it will import for
-      await add(run, site, me.id, FOLLOW, { entity_in: pms.id, entity_out: me.id });                // the member follows the PMS once for each connection to it: two accounts, two follows
-      await companyLinks(run, site, me, at, id, company);                            // and under the company it imports for
+      const { id, handle } = await seat(run, site, me, at, pms, name, company, on);
       for (const a of pms.asks) if (creds[a.key] !== undefined) await add(run, site, me.id, INCLUDE, { entity_in: a.id, entity_out: id, value: creds[a.key] });      // an answer that may be left empty is kept only where it was given
       // a service that takes the key itself on every request gives no token: its key is not kept a second time
       if (!pms.adapter.keyed) await add(run, site, me.id, INCLUDE, { entity_in: at.pmsaccesstoken, entity_out: id, value: (JSON.stringify({ t: token.token, u: token.until })) });
       await add(run, site, me.id, INCLUDE, { entity_in: at.pmsaccount, entity_out: id, num: blind, value: (account.id + '\n' + oneLine(account.name, 120)) });
-      await setPerms(run, site, me.id, at, id, new Map(), given);
+      await setPerms(run, site, me.id, at, id, on ? await permsOf(at, on, run) : new Map(), given);
       if (pms.adapter.back) await add(run, site, me.id, INCLUDE, { entity_in: at.pmshowfarback, entity_out: id, num: days });
       return { id, handle };
     });
@@ -525,13 +523,31 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return { ok: true, connection: made.handle, name, pms: pms.handle, account: oneLine(account.name, 120), reads: true, site: site.handle, company: company.handle, run: brief(run) };
   }
 
+  // Where a connection is written: an entity of its own, placed on the lists. Or, for one asked for before its connector was built (`on`), the
+  // entity it has already, whose earlier answers give way to the ones typed now.
+  async function seat(run, site, me, at, pms, name, company, on) {
+    if (on) {
+      const old = [...pms.asks.map(a => a.id), at.pmsaccesstoken, at.pmsaccount, at.pmshowfarback].filter(Boolean);
+      for (const l of await run(`SELECT l.id FROM mench.links l WHERE l.entity_out = $1 AND l.type = $2 AND l.entity_in = ANY($3::bigint[]) AND ${LIVE('l')} ORDER BY l.id`, [on.id, INCLUDE, old])) await add(run, site, me.id, VOID, { voids: N(l.id) });
+      return { id: on.id, handle: on.handle };
+    }
+    const handle = await freeHandle(run, name), cover = /^https?:/i.test(pms.cover) || !pms.cover ? 'far fa-plug' : pms.cover;
+    const id = await add(run, site, me.id, ENTITY, { value: '@' + handle + '\n' + cover + '\n' + name + '\n' + Sx('SayAAccountConnectedToMenchWhatItImportsIsWritt97e7', "A {} account connected to {Mench}. What it imports is written as this {entity}.", pms.name) });
+    await add(run, site, me.id, INCLUDE, { entity_in: at.pmsconnections, entity_out: id });
+    await add(run, site, me.id, INCLUDE, { entity_in: pms.id, entity_out: id });
+    await add(run, site, me.id, INCLUDE, { entity_in: site.id, entity_out: id });      // under the site it was made on, as a member who signs up there is: the site it will import for
+    await add(run, site, me.id, FOLLOW, { entity_in: pms.id, entity_out: me.id });                // the member follows the PMS once for each connection to it: two accounts, two follows
+    await companyLinks(run, site, me, at, id, company);                            // and under the company it imports for
+    return { id, handle };
+  }
+
   // "@Host, on Talk To Genie": a connection that was found, and its site where that is another than the one asked on
   const onSite = async (had, site) => N(had.site) && N(had.site) !== site.id ? Sx('SayOn6ctw', "@{}, on {}", had.handle, (await siteSaid(N(had.site))).name) : '@' + had.handle;
   // Connect a PMS this code cannot read from yet: what was typed is kept on a new connection, exactly as it is for one
   // that can, and nothing is sent anywhere. It is not tried with the PMS, so it has no token and no account, and it is
   // not previewed or imported until that PMS's adapter is written; then its credentials are what the adapter uses.
   // The same answers are not kept twice by one member: found by a blind index of them, on the first field's link.
-  async function keep(site, me, at, pms, name, creds, company, more = null) {
+  async function keep(site, me, at, pms, name, creds, company, more = null, on = null) {
     if (!tries(me.id, 12)) throw new Say(Sx('SayThatIsALotOfTriesInOneHourTryAgainALittleLat1ixg', "That is a lot of tries in one hour. Try again a little later"));
     // (the index sits on the first answer given: where every answer may be left empty, that need not be the first one asked)
     const k = await keys(), first = pms.asks.find(a => creds[a.key] !== undefined) || null, blind = first ? sitekey.blind(k, first.id, pms.id + ':' + pms.asks.map(a => creds[a.key] ?? '').join('\n')) : null;
@@ -545,13 +561,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       if (had && (!first || pms.asks.every(x => x.optional))) throw new Say(Sx('SayYouHaveAlreadyAskedForAs9kco', "You have already asked for {}, as {}", pms.name, await onSite(had, site)));
       // (an app signed in to at its maker may open several accounts with one client ID and secret, a mailbox each: there, the account the sign-in opens is what must not be connected twice, and oauthBack looks at that)
       if (had && !(pms.adapter && pms.adapter.signin)) throw new Say(Sx('SayTheseCredentialsAreAlreadyConnectedAs9wbk', "These {} {credentials} are already connected, as {}", pms.name, await onSite(had, site)));
-      const handle = await freeHandle(run, name), cover = /^https?:/i.test(pms.cover) || !pms.cover ? 'far fa-plug' : pms.cover;
-      const id = await add(run, site, me.id, ENTITY, { value: '@' + handle + '\n' + cover + '\n' + name + '\n' + Sx('SayAAccountConnectedToMenchWhatItImportsIsWritt97e7', "A {} account connected to {Mench}. What it imports is written as this {entity}.", pms.name) });
-      await add(run, site, me.id, INCLUDE, { entity_in: at.pmsconnections, entity_out: id });
-      await add(run, site, me.id, INCLUDE, { entity_in: pms.id, entity_out: id });
-      await add(run, site, me.id, INCLUDE, { entity_in: site.id, entity_out: id });      // under the site it was made on, as a member who signs up there is: the site it will import for
-      await add(run, site, me.id, FOLLOW, { entity_in: pms.id, entity_out: me.id });                // the member follows the PMS once for each connection to it: two accounts, two follows
-      await companyLinks(run, site, me, at, id, company);                            // and under the company it imports for
+      const { id, handle } = await seat(run, site, me, at, pms, name, company, on);
       for (const a of pms.asks) if (creds[a.key] !== undefined) await add(run, site, me.id, INCLUDE, { entity_in: a.id, entity_out: id, num: a === first ? blind : null, value: creds[a.key] });
       if (more) await more(run, id);
       return { id, handle };
@@ -653,7 +663,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // Its client ID and secret are typed and kept as any app's answers are; then the member is sent to its maker to sign
   // in, and comes back with a code that is exchanged for a token to read with and one to renew it with. Nothing of the
   // account's own password is ever seen. A mailbox also asks how far back to go: a day, a week or a month.
-  const BACK = () => Sx('SaySayHowFarBackToGo1Day1WeekOr1Month12dc', "Say how far back to go: 1 day, 1 week or 1 month");
+  const BACK = () => Sx('SaySayHowFarBackToGo', "Say how far back to go");
   // One return address for every site: an app's maker is given this server's own address, whichever site the member
   // started on, so one application at the maker serves them all. The site they started on is carried in the signed
   // state, and the server sends them on to it (server.js), where they are signed in.
@@ -663,12 +673,12 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   const stateFor = async (at, connId, me, origin) => { const body = Buffer.from(JSON.stringify({ c: N(connId), m: me.id, t: now(), o: String(origin || '') })).toString('base64url'); return body + '.' + sitekey.blind(await keys(), at.pmsconnections, 'oauth:' + body); };
   const stateOf = async (at, state) => { const [body, sig] = String(state || '').split('.'); if (!body || !sig || sig !== String(sitekey.blind(await keys(), at.pmsconnections, 'oauth:' + body))) return null; try { const j = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')); return j && N(j.c) && N(j.m) && now() - N(j.t) < 900000 ? j : null; } catch (e) { return null; } };
   const credsOf = async conn => { const creds = {}; for (const a of conn.pms.asks) { const v = await openOf(q, conn, a.id); if (!v) { if (a.optional) continue; throw new Say(Sx('SayThisConnectionsCredentialsCanNoLongerBeOpene3v57', "This {connection}'s {credentials} can no longer be opened. Remove it and connect again")); } creds[a.key] = v.text; } return creds; };
-  async function signinStart(site, me, at, pms, name, creds, company, body, want = new Map()) {
+  async function signinStart(site, me, at, pms, name, creds, company, body, want = new Map(), on = null) {
     const wrong = pms.adapter.looksRight(creds);
     if (wrong) throw new Say(wrong);
     const days = N(body.back);
     if (pms.adapter.back && (!pms.adapter.back.includes(days) || !at.pmshowfarback)) throw new Say(BACK());
-    const made = await keep(site, me, at, pms, name, creds, company, async (run, id) => { if (pms.adapter.back) await add(run, site, me.id, INCLUDE, { entity_in: at.pmshowfarback, entity_out: id, num: days }); await setPerms(run, site, me.id, at, id, new Map(), want); });
+    const made = await keep(site, me, at, pms, name, creds, company, async (run, id) => { if (pms.adapter.back) await add(run, site, me.id, INCLUDE, { entity_in: at.pmshowfarback, entity_out: id, num: days }); await setPerms(run, site, me.id, at, id, on ? await permsOf(at, on, run) : new Map(), want); }, on);
     const { id, ...said } = made;
     return { ...said, reads: true, signin: pms.adapter.signin.url(creds, returnTo(body.origin), await stateFor(at, id, me, body.origin)) };
   }
@@ -677,6 +687,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const { at, conn } = await mine(me, body.connection);
     if (me.viaKey) throw new Refuse(Sx('SayAMailboxIsSignedInToByAMemberSignedInOnTheSi88y5', "A mailbox is signed in to by {a member} signed in on the {site}"));
     if (!conn.pms || !conn.pms.adapter || !conn.pms.adapter.signin) throw new Say(Sx('SayThisConnectionIsNotOneThatIsSignedInTo', "This {connection} is not one that is signed in to"));
+    for (const a of conn.pms.asks) if (!a.optional && !(await openOf(q, conn, a.id))) return { ok: true, connection: conn.handle, needs: conn.pms.handle, name: conn.name };      // asked for before its connector was built: what its app asks for is still to be typed
     const was = await openOf(q, conn, at.pmsaccount);      // signed in before: its maker is told which account, so that one is offered
     return { ok: true, connection: conn.handle, signin: conn.pms.adapter.signin.url(await credsOf(conn), returnTo(body.origin), await stateFor(at, conn.id, me, body.origin), was ? was.text.split('\n')[0] : '') };
   }
@@ -736,7 +747,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       if (kinds.length) begin(own, me, at, conn, kinds, 0);
     }
     // (a mailbox is told of its mail; any other app signed in to at its maker, of what it holds)
-    return back(true, adapter.poll ? Sx('SayIsConnectedItsMailIsBeingBroughtInAndNewMail18be', "{} is connected. Its mail is being brought in, and new mail will follow by itself", oneLine(account.name, 120))
+    return back(true, adapter.poll && adapter.poll.mail ? Sx('SayIsConnectedItsMailIsBeingBroughtInAndNewMail18be', "{} is connected. Its mail is being brought in, and new mail will follow by itself", oneLine(account.name, 120))
       : Sx('SayIsConnectedWhatItHoldsIsBeingBroughtInAndItS5ym6', "{} is connected. What it holds is being brought in, and it stays in step by itself", oneLine(account.name, 120)), conn.handle);
   }
   // How far back a connection reads from: the moment its member said, less that many days. 0 where none was said.
@@ -1299,7 +1310,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // An app's calls, or a mailbox's minute, switched on by themselves, as the connection's member. A try the app refused is made again an hour later.
   async function liveOn(at, conn, me, reads) {
     const adapter = conn.pms.adapter;
-    if (!at.pmswebhook || !(adapter.hooks ? reads.some(k => adapter.one && adapter.one[k.born]) : adapter.poll)) return;
+    if (!at.pmswebhook || !(adapter.hooks ? adapter.hooks.always || reads.some(k => adapter.one && adapter.one[k.born]) : adapter.poll)) return;
     if ((await q(`SELECT 1 FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [at.pmswebhook, conn.id, INCLUDE])).length) return;
     if (now() - (triedLive.get(conn.id) || 0) < 3600000 / quick) return;
     triedLive.set(conn.id, now());
@@ -1332,8 +1343,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
             if (turned.length) { unread.add(conn.id + ':' + born$); perms = await permsOf(at, conn); log('[pms] connection ' + conn.id + ' reads ' + born$ + ' from now on, as it reads ' + with$); }
           }
           const reads = offers(adapter).filter(k => reading((perms.get(k.born) || {}).perm));
+          if (reads.length || (adapter.hooks && adapter.hooks.always)) await liveOn(at, conn, me, reads);
           if (!reads.length) continue;
-          await liveOn(at, conn, me, reads);
           const r = runs.get(conn.id);
           if ((r && r.state === 'running') || changing.has(conn.id)) continue;
           if (adapter.glance && reads.some(k => k.born === 'Listings') && !glancing.has(conn.id) && !(adapter.signin && !(await openOf(q, conn, at.pmsaccount)))) {
@@ -1387,17 +1398,27 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const from = last || Math.max(started - 7 * 86400000, Math.min(started - 3600000, (await engine.newest(conn.id)) * 1000 || started));
     const ids$ = await adapter.poll.changed(client, Math.floor((from - 600000) / 1000));
     const stat = mailStat.get(conn.id) || { calls: 0, last: 0, read: 0 }; mailStat.set(conn.id, stat); stat.calls++; stat.last = now();
-    let threads = 0, chains = 0;
+    let threads = 0, chains = 0, held = [];
+    const flush = async () => { const some = held.filter(x => !later(conn.id, born, x.rec.id, started)); held = []; if (!some.length) return; const res = await writeOne(at, conn, me, born, some.map(x => x.rec), kinds);
+      if (mailSeen.size > 20000) mailSeen.clear();
+      for (const x of some) mailSeen.set(x.key, x.stamp); threads += some.length; chains += res.chains; if (res.chains) stat.read += some.length; };
+    const gone = async id => { if (await goneOne(at, conn, me, client, kinds, { born, id, gone: true, sure: true, event: 'its list of changes' })) threads++; };
+    let news = false;
     for (const t of ids$) {
       const id = String(t && typeof t === 'object' ? t.id : t), listed = t && typeof t === 'object' && t.stamp ? String(t.stamp) : '', key = conn.id + ':' + id;
       if (listed && mailSeen.get(key) === listed) continue;      // read at an earlier look, and nothing has come since: not asked for again
+      news = true;
+      if (later(conn.id, born, id, started)) continue;          // changed from here since this look began: written already, as it is now
+      if (t && t.gone) { await gone(id); mailSeen.set(key, listed); continue; }      // removed there, as its list says
       const raw = await adapter.one[born](client, ctx, id), rec = raw && kind ? kind.shape(raw, ctx) : null;
       if (!rec || (!listed && mailSeen.get(key) === rec.stamp)) continue;
-      const res = await writeOne(at, conn, me, born, [rec], kinds);
-      if (mailSeen.size > 20000) mailSeen.clear();
-      mailSeen.set(key, listed || rec.stamp); threads++; chains += res.chains; if (res.chains) stat.read++;
+      held.push({ key, rec, stamp: listed || rec.stamp });
+      if (held.length >= (N(adapter.poll.batch) || 1)) await flush();
     }
-    if (chains) log('[pms] new ' + (adapter.lines ? 'texts and calls' : 'mail') + ' for connection ' + conn.id + ': ' + threads + ' threads read, ' + chains + ' chains written');
+    await flush();
+    if (ids$.lost && news) for (const id of ids$.lost(await engine.idsHeld([conn.id, ...await kinOf(me, at, conn)], born))) await gone(id);      // what the ledger holds that the app has under another id now
+    for (const b of ids$.again || []) unread.add(conn.id + ':' + b);      // read whole at the clock's next turn
+    if (chains) log('[pms] new ' + (adapter.lines ? 'texts and calls' : adapter.poll.mail ? 'mail' : 'changes') + ' for connection ' + conn.id + ': ' + threads + ' read, ' + chains + ' chains written');
   }
   const NOTE = e => NOT[e.kind] ? NOT[e.kind]() : e.status ? Sx('SayCouldNotBeRead1uyd', "Could not be read ({})", e.status) : Sx('SayCouldNotBeRead', "Could not be read");
   // Start an import, or take one up again after a restart. The mark of it is kept on the connection until it ends.
@@ -1442,7 +1463,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
           if (done[row.born] && typeof done[row.born] === 'object') { for (const key of COUNTS) row[key] = N(done[row.born][key]) || 0; row.state = 'done'; row.note = Sx('SayBroughtInBeforeTheServerRestarted', "Brought in before the server restarted"); continue; }
           row.state = 'reading';
           try {
-            const pages = (async function* () { for await (const raws of kind.pull(client, ctx)) yield (raws || []).map(raw => { try { return kind.shape(raw, ctx); } catch (e) { row.failed++; return null; } }).filter(Boolean); })(), from = now();
+            const pages = (async function* () { for await (const raws of kind.pull(client, ctx)) yield (raws || []).map(raw => { try { return kind.shape(raw, ctx); } catch (e) { row.failed++; return null; } }).filter(Boolean).map(rec => later(conn.id, row.born, rec.id, from) ? { ...rec, later: true } : rec); })(), from = now();
             await engine.kind(c, row.born, row, pages);
             if (c.unmet.length) row.missing = c.unmet.splice(0);      // what a pricing tool holds that no PMS connection of its company brought in: left out, and named to its member
             row.state = 'done';
@@ -2103,7 +2124,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!j || j.token !== token) return 404;
     const conn = await connById(at, l.conn), hk = conn && conn.pms && conn.pms.adapter && conn.pms.adapter.hooks;
     if (!hk) return 404;
-    const id = hk.signed(j.secret, headers, raw);
+    const id = await hk.signed(j.secret, headers, raw, j);
     if (!id) { log('[pms] a call to connection ' + conn.id + ' was not signed by @' + conn.pms.handle + ': refused'); return 401; }
     const stat = hookStat.get(conn.id) || { calls: 0, last: 0, read: 0, event: '' }; hookStat.set(conn.id, stat);
     if (hookStop.at) return 503;                               // this server was asked to stop: the PMS sends the call again in a few seconds, to the one that follows
@@ -2111,8 +2132,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (hookSeen.size > 20000) hookSeen.clear();
     hookSeen.set(id, now());
     let body; try { body = JSON.parse(raw); } catch (e) { return 400; }
-    const event = String((body && body.event) || '').slice(0, 60), what = hk.route(body);
+    const event = String((body && (body.event || body.event_type)) || '').slice(0, 60);
     stat.calls++; stat.last = now(); stat.event = event;
+    if (hk.tells) { const x = hk.tells(body); if (x) told(conn, x).catch(e => log('[pms] a call from @' + conn.pms.handle + ' (' + event + ') was not followed: ' + String(e && e.message).slice(0, 160))); return 200; }      // about something that is no record of the connection's (PayPal: an invoice)
+    const what = hk.route(body);
     if (!what.length) { const why = conn.id + ':' + (what.why || ''); if (!what.why || !lookSaid.has(why)) log('[pms] a call from @' + conn.pms.handle + ' (' + event + ') to connection ' + conn.id + ' names nothing that is read: ' + (what.why ? 'it is with an ' + what.why + ', and only what is said with guests is brought in' : Object.keys(body || {}).slice(0, 12).join(', '))); lookSaid.add(why); return 200; }
     const line = hookLine.get(conn.id) || { items: new Map(), busy: false }; hookLine.set(conn.id, line);
     for (const { wait, ...w } of what) if (wait) again(conn.id, { ...w, event }, wait); else if (line.items.size < 5000) line.items.set(w.born + ':' + (w.id || JSON.stringify(w.hint || {})), { ...w, event });      // (`wait`: what its PMS changes by itself a moment after)
@@ -2136,7 +2159,15 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   }
   // One record a member just made at the app through this connection (a booking, apps/3900264.reserve.js): read on its own and written
   // as a call from the app about it would be, in the same line, so a run under way is waited for and nothing is written twice.
+  // With `now` it is not put in that line but read and written at once, and can be waited for: what a member changes in a calendar from here
+  // (apps/44349.events.js) shows as soon as they saved it. A run or a look that began before may hold it as it was, and leaves it alone.
+  const touched = new Map(), later = (connId, born, id, since) => (touched.get(N(connId) + ':' + born + ':' + id) || 0) >= since;
   function readSoon(connId, born, id, hint = {}, event = 'made on Mench', more = {}) {
+    if (more.now) {
+      if (touched.size > 20000) touched.clear();
+      touched.set(N(connId) + ':' + born + ':' + id, now());
+      return readOne(N(connId), { born, id: String(id), hint, event, ...more }).catch(e => log('[pms] what was made through connection ' + N(connId) + ' was not read back: ' + String(e && e.message).slice(0, 160)));
+    }
     const key = N(connId), line = hookLine.get(key) || { items: new Map(), busy: false }; hookLine.set(key, line);
     if (id && line.items.size < 5000 && !line.items.has(born + ':' + id)) line.items.set(born + ':' + id, { born, id: String(id), hint, event, ...more });
     if (!line.busy) drain(key).catch(e => log('[pms] what was made through connection ' + key + ' was not read back: ' + String(e && e.message).slice(0, 160)));
@@ -2342,7 +2373,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function goneOne(at, conn, me, client, kinds, item) {
     const ask = conn.pms.adapter.there && conn.pms.adapter.there[item.born], key = conn.id + ':' + item.born + ':' + item.id;
     if (!item.id || (item.check && !ask)) return false;
-    const is = ask ? await ask(client, item.id) : false;
+    const is = ask && !item.sure ? await ask(client, item.id) : false;
     if (is === true || (is === undefined && !item.gone)) {
       // still given a moment after the call: asked again, as any other call is
       if (item.gone && (item.tries || 0) < 2) { again(conn.id, item, item.tries ? 120000 : 20000); return false; }

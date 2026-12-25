@@ -192,7 +192,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The entities whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is an entity this code writes itself (registry.js), found by its handle.
-const WORDS = { ChromeExtension: 0, Context: 0, Domains: 0, presentation: 0, AISources: 0, AddToContext: 0, MassEditLinks: 0, MergeUsers: 0, GenieUserActivated: 0, BackgroundJobs: 0, Batch: 0, SecondMenuWidth: 0, AIAskedBy: 0, AIQuietHours: 0, OnlyThisTeam: 0, Points: 0, SendPreview: 0, AIConnectionsLine: 0, CalendarShow: 0, CalendarUpcoming: 0, CalendarPast: 0, CalendarAll: 0, CalendarKinds: 0, MyCalendar: 0, LoopViewKinds: 0, LoopViewsAll: 0, LoopViewsSaid: 0, LoopViewsFound: 0, LoopViewsTrouble: 0, LoopViewsUnderWay: 0, LoopViewsCutOff: 0, LoopViewsNone: 0, TaskDueGroups: 0, TasksOverdue: 0, TasksDueToday: 0, TasksDueTomorrow: 0, TasksDueThisWeek: 0, TasksDueNextWeek: 0, TasksDueLater: 0, TasksNoDueDate: 0, AIBudgetWeekly: 0, AISpendAlerts: 0, AIAppBudget: 0, AIModelBudget: 0, HiddenApp: 0, BackgroundView: 0, RunJobNow: 0, PauseJob: 0, ResumeJob: 0, AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
+const WORDS = { PayPalInvoice: 0, SendToList: 0, ChromeExtension: 0, Context: 0, Domains: 0, presentation: 0, AISources: 0, AddToContext: 0, MassEditLinks: 0, MergeUsers: 0, GenieUserActivated: 0, BackgroundJobs: 0, Batch: 0, SecondMenuWidth: 0, AIAskedBy: 0, AIQuietHours: 0, OnlyThisTeam: 0, Points: 0, SendPreview: 0, AIConnectionsLine: 0, CalendarShow: 0, CalendarUpcoming: 0, CalendarPast: 0, CalendarAll: 0, CalendarKinds: 0, MyCalendar: 0, LoopViewKinds: 0, LoopViewsAll: 0, LoopViewsSaid: 0, LoopViewsFound: 0, LoopViewsTrouble: 0, LoopViewsUnderWay: 0, LoopViewsCutOff: 0, LoopViewsNone: 0, TaskDueGroups: 0, TasksOverdue: 0, TasksDueToday: 0, TasksDueTomorrow: 0, TasksDueThisWeek: 0, TasksDueNextWeek: 0, TasksDueLater: 0, TasksNoDueDate: 0, AIBudgetWeekly: 0, AISpendAlerts: 0, AIAppBudget: 0, AIModelBudget: 0, HiddenApp: 0, BackgroundView: 0, RunJobNow: 0, PauseJob: 0, ResumeJob: 0, AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
   LeftMenuEditor: 0, LeftMenuWidgets: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, TaskMapper: 0, CustomFields: 0, DirectRentals: 0, Expenses: 0, PayrollExpense: 0, DuplicateContacts: 0, CustomAgents: 0, KnowledgeSources: 0, Distill: 0, ModelArena: 0, ShareResults: 0, ContextServer: 0, AIReview: 0, AIConsensus: 0, AgentNotebooks: 0, DefaultAI: 0, SupplyOrders: 0, Unassign: 0, Unassigned: 0, MessagesSnoozed: 0, MessagesConversationMenu: 0, MessagesMarkRead: 0, MessagesSnooze: 0, MessagesPriority: 0, MessagesStar: 0, MessagesMarkDone: 0, MessagesMore: 0, MessagesSummarize: 0, MessagesTranslate: 0, MessagesAssignTo: 0, MessagesSnooze1Hour: 0, MessagesSnooze3Hours: 0, MessagesSnooze6Hours: 0, MessagesSnooze12Hours: 0, MessagesSnooze24Hours: 0, MessagesSnooze48Hours: 0, MessagesSnoozeCustom: 0, MessagesShow: 0, MessagesShowEvery: 0, MessagesShowUnread: 0, MessagesShowPriority: 0, MessagesShowStarred: 0, MessagesShowAssigned: 0, PrimaryLanguage: 0, ConversationSummary: 0, CalendarViews: 0, CalendarMonthView: 0, CalendarWeekView: 0, CalendarDayView: 0, CalendarSettings: 0, CalendarWeekStarts: 0, CalendarWeekStartsSunday: 0, CalendarWeekStartsMonday: 0, CalendarWeekStartsSaturday: 0, CalendarOpensOn: 0, CalendarOpensMonth: 0, CalendarOpensWeek: 0, CalendarOpensDay: 0, CalendarTimeFormat: 0, CalendarTime12Hour: 0, CalendarTime24Hour: 0, CalendarWeekends: 0, CalendarWeekendsShown: 0, CalendarWeekendsHidden: 0, CalendarDayStartsAt: 0, CalendarDayFrom7: 0, CalendarDayFrom6: 0, CalendarDayFrom8: 0, CalendarDayFrom9: 0, CalendarDayFromMidnight: 0, CalendarPastEvents: 0, CalendarPastGray: 0, CalendarPastHidden: 0, CalendarWrittenPosts: 0, CalendarWrittenShown: 0, CalendarWrittenHidden: 0, CalendarWeekNumbers: 0, CalendarWeekNumbersHidden: 0, CalendarWeekNumbersShown: 0, Payroll: 0, GenieCommissionRate: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, TimePerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, TaskCalendar: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesAll: 0, MessagesDates: 0, MessagesAnyTime: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesLast90Days: 0, MessagesBetweenDates: 0, MessagesGroupBy: 0, MessagesNewestFirst: 0, MessagesByDate: 0, MessagesByProperty: 0, MessagesByConnection: 0, MessagesByKind: 0, MessagesByStatus: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Skill: 0, GenieAI: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, AppViewed: 14067, saved: 0, moderation: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewEntity: 42819, username: 6197, entityhandle: 32338, EntityBio: 3423966, IdeaEditor: 31911, EntityEditor: 31912,
   SeeMore: 14538, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, intents: 12273, entities: 12274, nodes: 28956, links: 31770,
@@ -504,6 +504,7 @@ const menuCount = require('./menucount')({
   chromeextension: async (site, me) => (await browserExt.list(me)).total,      // Mench for Chrome: the browsers the member connected
   loginas: async (site, me) => (await loginAsList(me, '').catch(() => ({ total: null }))).total,      // Login As: the members one may sign in as      // Credentials: how many the member keeps
   agreements: async (site, me) => agreements.total(site, me),      // Agreements: the intents that ask for a signature which the member wrote or administers
+  paypalinvoice: async (site, me) => invoices.unpaid(me),      // PayPal Invoice: the ones the member still owes, and is still owed
   drive: async (site, me) => drive.total(me),      // Drive: the member's files and the sheets, documents and presentations they opened
   calendar: async (site, me, { day } = {}) => (await calendar.counts(site, me, day)).upcoming,      // the member's events that are not yet over on their day
   contextserver: async (site, me) => ctxServer.count(me),   // Context Server: the lines an app outside Mench sent, which wait for the member (apps/7694841.js)
@@ -1464,13 +1465,18 @@ const api = {
     if (!tree || !tree.intents.length || tree.intents[0].closed) return null;
     const open = tree.intents.filter(p => !p.closed), by = new Map(open.map(p => [p.hashtag, p])), ids = open.map(p => String(p.id));
     const marks = await discover.marksOf(ids), mine = await discover.mine(me, tree.intents[0].id, ids), tagOf = new Map(open.map(p => [String(p.id), p.hashtag]));
+    // a ticket is on sale where a part that makes an invoice leads to it (apps/43758.js); how many are left, where it says how many there are
+    const sale = new Set(), reach$ = h => { if (sale.has(h) || !by.has(h)) return; sale.add(h); by.get(h).next.forEach(reach$); }; for (const p of open) if ((marks.get(String(p.id)) || {}).invoice) reach$(p.hashtag);
+    const gone = [...marks.values()].some(m => m.stock !== undefined) ? await invoices.takenOf().catch(() => new Map()) : new Map();
+    const wait = await invoices.waiting(site, me, tree.intents[0].id).catch(e => { console.error('[invoice] what waits for a payment was not read: ' + quiet(e)); return new Map(); });      // the intents that open once the invoice before them is paid
+    const told = await invoices.told(tree.intents[0].id).catch(e => { console.error('[invoice] what a tree asks to be paid was not read: ' + quiet(e)); return { on: new Map(), words: t => t }; });      // each price, said before it is chosen
     const intents = {};
     for (const p of open) {
       const m = marks.get(String(p.id)) || { input: null, required: false, pay: false }, next = p.next.filter(h => by.has(h));
       // (an intent may ask several things at once: `inputs` lists them all where there is more than one, and `pick` says whether its choice is one or several)
       const kinds = m.inputs && m.inputs.length ? m.inputs : m.input ? [m.input] : [], pick = kinds.find(k => k === 'single' || k === 'multi') || null;
-      intents[p.hashtag] = { id: String(p.id), hashtag: p.hashtag, title: p.title, text: p.text, known: p.known, files: p.files, author: p.author, input: m.input, inputs: kinds.length > 1 ? kinds : undefined, pick: pick || undefined, required: m.required, pay: m.pay || undefined, invoice: m.invoice || undefined,
-        next, options: pick ? next.map(h => ({ hashtag: h, title: by.get(h).title || '#' + h })) : undefined, closed: p.next.length - next.length || undefined };
+      intents[p.hashtag] = { id: String(p.id), hashtag: p.hashtag, title: p.title, text: told.words(p.text), money: told.on.get(String(p.id)), known: p.known, files: p.files, author: p.author, input: m.input, inputs: kinds.length > 1 ? kinds : undefined, pick: pick || undefined, required: m.required, unsold: m.pay && !sale.has(p.hashtag) ? (me && (isAdmin(me) || p.author.handle === me.handle) ? 'mine' : true) : undefined, most: m.most, least: m.least, left: m.stock === undefined ? undefined : Math.max(0, m.stock - (gone.get(String(p.id)) || 0)), invoice: m.invoice || undefined, wait: wait.get(String(p.id)),
+        next, options: pick ? next.map(h => ({ hashtag: h, title: by.get(h).title || '#' + h, money: told.on.get(String(by.get(h).id)) })) : undefined, closed: p.next.length - next.length || undefined };
     }
     const done = {};
     for (const [id, d] of Object.entries(mine.done)) if (tagOf.has(id)) done[tagOf.get(id)] = { ...d, picks: d.picks ? d.picks.map(x => tagOf.get(x)).filter(Boolean) : undefined };
@@ -1561,19 +1567,60 @@ function sesFor(via) {
   return sesHeld.get(key);
 }
 // Whoever sends is found first and handed back, so that an email can also be sent when nothing can be read any more (Test Cases, watch below)
-async function sendEmail(to, subject, text, site, html) { return (await emailFor(site))(to, subject, text, html); }
+async function sendEmail(to, subject, text, site, html, headers) { return (await emailFor(site))(to, subject, text, html, headers); }
 async function emailFor(site) {
   const { SendEmailCommand } = require('@aws-sdk/client-sesv2');
   const via = await awsOf(site ? site.id : HOME.id);
   if (!via) throw new Error('no Amazon Web Services connection serves this site: connect one in Connectors and set the site to use it');
   const from = mail.sender(site, pool ? await under(LEDGER.emailUs).catch(() => []) : [], HOME.id);
-  return async (to, subject, text, html) => {
+  return async (to, subject, text, html, headers) => {
     const out = await mail.send(async written => (await sesFor(via).send(new SendEmailCommand({ FromEmailAddress: written, Destination: { ToAddresses: [to] },
-      Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text }, ...(html ? { Html: { Data: html } } : {}) } } } }))).MessageId, from);
+      Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text }, ...(html ? { Html: { Data: html } } : {}) }, ...(headers ? { Headers: headers } : {}) } } }))).MessageId, from);
     went('email', 'email goes out through the connection @' + via.conn.handle + ' (' + via.region + ')');
     if (out.refused) console.error('[email] Amazon SES has not verified the address site ' + (site ? site.id : '') + ' keeps under @EmailUs: sent from the default instead');
     return out.id;
   };
+}
+// Whose address bounced, and who reported an email as spam: Amazon keeps a list of both where the account lets it, and it is
+// read every ten minutes, from a day before the last look on. What is new goes on the ledger, and nothing more is sent there
+// (reach.js). `mailBack` is how it stands for each connection: { on: which of the two Amazon keeps, unread: the key may not ask }
+const mailBack = new Map();
+async function emailReturns() {
+  const { GetAccountCommand, ListSuppressedDestinationsCommand } = require('@aws-sdk/client-sesv2'), done = new Map(), said = [];
+  for (const s of await loadSites()) { const via = await awsOf(Number(s.id)); if (via) done.set(via.conn.id, via); }
+  for (const via of done.values()) {
+    const had = mailBack.get(via.conn.id) || { since: 0 }, start = Date.now();
+    try {
+      const a = await sesFor(via).send(new GetAccountCommand({})), on = (a.SuppressionAttributes || {}).SuppressedReasons || [], list = [];
+      if (on.length) for (let next; ;) {
+        const r = await sesFor(via).send(new ListSuppressedDestinationsCommand({ PageSize: 1000, ...(had.since ? { StartDate: new Date(had.since - 86400000) } : {}), ...(next ? { NextToken: next } : {}) }));
+        for (const x of r.SuppressedDestinationSummaries || []) list.push({ address: x.EmailAddress, why: x.Reason === 'COMPLAINT' ? 'reported' : 'bounced' });
+        next = r.NextToken; if (!next || list.length >= 50000) break;
+      }
+      const n = await reach.returned(list);
+      mailBack.set(via.conn.id, { on, since: on.length ? start : 0, at: start });
+      if (n.bounced || n.reported) said.push(Sx('SayAddressesBouncedAndReportedAnEmailAsSpamNoth2te7', "@{}: {} addresses bounced and {} reported an email as spam: nothing more is sent to them", via.conn.handle, n.bounced, n.reported));
+    } catch (e) {
+      if (!/AccessDenied|not authorized/i.test(String(e && e.name) + ' ' + String(e && e.message))) throw e;
+      if (!had.unread) console.log('[email] the key of @' + via.conn.handle + ' may not ask Amazon whose address bounced: it lacks ses:GetAccount or ses:ListSuppressedDestinations');
+      mailBack.set(via.conn.id, { on: [], unread: true, since: 0, at: start });
+    }
+  }
+  return said.length ? { said: said.join('; '), keep: true } : '';
+}
+// What a connection's own line in Connectors says of it, for whoever made the connection, and Amazon asked to keep that list
+async function mailBackOf(me, handle, turnOn) {
+  const { conn } = await pms.mine(me, handle), via = await awsOf(HOME.id), here = via && via.conn.id === conn.id ? via : null;
+  if (!here) return { ok: true, none: true };
+  if (turnOn) {
+    const { PutAccountSuppressionAttributesCommand } = require('@aws-sdk/client-sesv2');
+    try { await sesFor(here).send(new PutAccountSuppressionAttributesCommand({ SuppressedReasons: ['BOUNCE', 'COMPLAINT'] })); }
+    catch (e) { throw new pub.Say(/AccessDenied|not authorized/i.test(String(e && e.name) + ' ' + String(e && e.message)) ? Sx('SayThisConnectionsKeyMayNotChangeThatAtAmazonIn3w6d', "This connection's key may not change that at Amazon. In the AWS Console, under IAM, give its user ses:PutAccountSuppressionAttributes, ses:GetAccount and ses:ListSuppressedDestinations, or turn the suppression list on in Amazon SES yourself") : Sx('SayAmazonDidNotTakeThat30dc', "Amazon did not take that: {}", String((e && e.name) || 'Error'))); }
+    console.log('[email] member ' + me.id + ' had Amazon keep the addresses that bounce or report an email, for @' + conn.handle);
+  }
+  if (turnOn || !mailBack.has(conn.id)) await emailReturns().catch(e => console.error('[email] what came back was not read: ' + quiet(e)));
+  const st = mailBack.get(conn.id) || {}, n = await reach.tally();
+  return { ok: true, on: (st.on || []).length === 2, unread: !!st.unread, bounced: n.bounced.n, reported: n.reported.n };
 }
 // The number a site's texts go out from: what the site's follow of the connection says, else the account's first number that can text
 const textsFrom = new Map();
@@ -1586,15 +1633,35 @@ async function numberOf(via, client) {
   textsFrom.set(via.conn.id, { at: Date.now(), from });
   return from;
 }
-async function sendText(to, body, site) {
-  const via = pool ? await uses.of('twilio', site ? site.id : HOME.id).catch(() => null) : null;
+// The connection a site's texts go out through, with the number they come from where it is known already, or null
+const textsVia = async site => { const via = pool ? await uses.of('twilio', site ? site.id : HOME.id).catch(() => null) : null; return via && via.conn ? { ...via, from: (textsFrom.get(via.conn.id) || {}).from || '' } : null; };
+// A text of the site itself: a sign-in code, of which it is kept whether it arrived, or an intent sent to a list (`code` false)
+async function sendText(to, body, site, code = true) {
+  const via = await textsVia(site);
   if (!via || !via.conn) throw new Error('no Twilio connection serves this site: connect one in Connectors and set the site to use it');
   if ((await pms.permOf(via.conn.id, 'PMSTexts')) !== 'write') throw new Error('the connection @' + via.conn.handle + ' has its Texts & Calls below Read and write, so nothing is sent through it');
   const client = await pms.clientFor(via.conn.id), from = await numberOf(via, client);
   if (!from) throw new Error('the account of the connection @' + via.conn.handle + ' has no number that can text');
-  const sent = await client.send({ from, to, body });
+  if (await messaging.heldBack(via.conn.id, from, to)) throw Object.assign(new Error('the phone answered STOP'), { silent: true });
+  const callback = code ? await messaging.fateAt(via.conn.id).catch(() => '') : '';      // where Twilio says what became of it (apps/3541686.messaging.js)
+  const sent = await client.send({ from, to, body, callback }).catch(e => { if (Number(e && e.code) === 21610) { e.silent = true; reach.textStop(via.conn.id, to).catch(() => {}); } throw e; });      // 21610: it answered STOP, and Twilio lets nothing through
+  await reach.textStop(via.conn.id, to, false).catch(() => {});      // it went: a STOP noted before is over
   went('text', 'texts go out through the connection @' + via.conn.handle);
   return sent && sent.sid;
+}
+// Every email to a member but a sign-in code goes out here, and each can be stopped with one press. `kind`: which of @EmailsYouGet it is; `one`: who
+// sends it, where that can be stopped by itself (reach.js). It says at its foot how to stop it, and in its headers how a
+// mail service's own Unsubscribe does. Gives '' when it was sent, else why it was not, in a word (reach.WHY): they keep no address,
+// their notifications are off (snoozed or unsubscribed, in their profile), they stopped it, or their address bounced or reported us.
+async function writeTo(id, { kind, one = '', subject, text, html = '', site = HOME }) {
+  const no = await quietNow(Number(id)).catch(() => false) ? 'off' : await reach.held(Number(id), kind, one); if (no) return no;
+  const all = (await contactsOf(EMAIL, Number(id))).map(siteKey.email).filter(Boolean); let to = '';
+  for (const a of all) if (!(await reach.never(a))) { to = a; break; }      // the newest of theirs that takes mail
+  if (!to) return all.length ? 'nomail' : 'noaddress';
+  const m = mail.stoppable({ text, html, link: hostOf(site) + '/api/stop/' + await reach.token(Number(id), kind, one) });
+  if (DEV) { console.log('[dev] email (' + kind + ') for member ' + id + ': ' + subject + '\n' + m.text); return ''; }
+  await sendEmail(to, subject, m.text, site, m.html, m.headers);
+  return '';
 }
 /* ---------- the site key, and a member's email and phone number (see sitekey.js) ---------- */
 // Nothing on the ledger is encrypted: a member's email and phone are written as they read, under @EmailAddress and @Phone,
@@ -1715,6 +1782,9 @@ async function contactOf(id, field) {
 /* ---------- signing in: a one-time code by email or text, then a signed cookie ---------- */
 const DEV = process.env.MENCH_DEV === '1' && !process.env.RENDER;      // on a developer's machine the code is printed instead of sent
 const sign = async text => crypto.createHmac('sha256', (await keys()).session).update(text).digest('base64url');
+// Who may still be written to, and what became of what was sent (reach.js)
+const reach = require('./reach')({ q, pool, keys, sitekey: siteKey, sign, born, home: HOME.id, menu: async () => { await legend(); return ((legendHeld.trees || {}).emailsyouget || { kids: [] }).kids; },
+  memberBy: (field, text) => memberBy(q, field, text), as: (app, work) => asApp(app, work), log: line => console.log(line) });
 const { websiteToken, websiteOf, website } = require('./apps/7763693.website')({ DEV, LEDGER, beat, pool, q, sign });      // Domains: a domain somebody connects by hand
 // How long a sign-in lasts is the ledger's: the value on the link to @LoginCookieExpiryDays (377 days). Browsers keep a
 // cookie for 400 days at the most, and without a number on the ledger it is 30.
@@ -1816,7 +1886,7 @@ const { loginAsList, loginAs, backOf, loginAsBack } = require('./apps/27238')({ 
   pool, q, quiet, sessionCookie, sign, social });      // Login As
 const signInWith = other => require('./apps/4269')({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER,
   PHONE, UNTIL_BACK, ENTITY_CHAIN, beat, contactOf, findMember, freeHandle, ledgerAdmins, legend, memberBy, members, oneLine,
-  pool, q, quiet, sendEmail, sendText, sessionCookie, sign, social, ...other });      // Login / Register. (other: what a trial of it is handed instead, apps/3904955.journeys.js)
+  pool, q, quiet, reach, sendEmail, sendText, sessionCookie, sign, social, textsVia, ...other });      // Login / Register. (other: what a trial of it is handed instead, apps/3904955.journeys.js)
 const { loginStart, loginVerify, signup } = signInWith({});
 const commandRules = require('./commands');      // AI commands: what an intent references beside its AI to say how it is answered
 const { CHOICE, ANSWERS } = require('./readers'), readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin: me => isAdmin(me) });      // who reads a reply: whoever may read the intent it answers, until its writer says otherwise
@@ -1850,10 +1920,7 @@ const connectorTell = {
     const subject = Sx('SayApproveTheConnectorForAskedForItOn5l0p', "Approve the {connector} for {}? @{} asked for it on {}", r.app.name, r.by.handle, site.name);
     let sent = 0;
     for (const a of r.admins) {
-      const address = await contactOf(Number(a.id), EMAIL).catch(() => null);
-      if (!address) { console.log('[pms] administrator ' + a.id + ' keeps no email address: not emailed the request for @' + r.app.handle); continue; }
-      if (DEV) { console.log('[dev] connector request email for member ' + a.id + ': ' + subject + '\n' + lines.join('\n')); sent++; continue; }
-      try { await sendEmail(address, subject, lines.join('\n'), site); sent++; } catch (e) { console.error('[pms] administrator ' + a.id + ' was not emailed the request for @' + r.app.handle + ': ' + quiet(e)); }
+      try { const no = await writeTo(a.id, { kind: 'requests', subject, text: lines.join('\n'), site }); if (no) console.log('[pms] administrator ' + a.id + ' was not emailed the request for @' + r.app.handle + ': ' + reach.WHY[no]); else sent++; } catch (e) { console.error('[pms] administrator ' + a.id + ' was not emailed the request for @' + r.app.handle + ': ' + quiet(e)); }
     }
     console.log('[pms] the request for @' + r.app.handle + ' was emailed to ' + sent + ' of ' + r.admins.length + ' administrators');
   },
@@ -1863,23 +1930,22 @@ const connectorTell = {
     for (const a of d.asked) {
       if (Number(a.id) === Number(d.by.id) || told.has(Number(a.id))) continue;
       told.add(Number(a.id));
-      const address = await contactOf(Number(a.id), EMAIL).catch(() => null);
-      if (!address || await quietNow(Number(a.id)).catch(() => false)) continue;
       const subject = yes ? Sx('SayYourRequestWasApproved1rk7', "{}: your request was approved", d.app.name) : Sx('SayYourRequestWasDeclined8vfp', "{}: your request was declined", d.app.name), lines = [yes
         ? Sx('SayApprovedYourRequestToConnectOnItsConnectorIs1qu4', "@{} approved your request to connect {} on {}. Its {connector} is being built: your {connection} @{} starts working once it is, with nothing more to do.", d.by.handle, d.app.name, site.name, a.connection)
         : Sx('SayDeclinedYourRequestToConnectOnYourConnection29rt', "@{} declined your request to connect {} on {}. Your {connection} @{} stays as it is and reads nothing. You can ask again from {Connectors}.", d.by.handle, d.app.name, site.name, a.connection),
         '', Sx('SayYourConnections3sgj', "Your {connections}: {}", origin + (await pathOf('PMSImporter').catch(() => '/connectors')))];
-      if (DEV) { console.log('[dev] connector decision email for member ' + a.id + ': ' + subject + '\n' + lines.join('\n')); continue; }
-      try { await sendEmail(address, subject, lines.join('\n'), site); } catch (e) { console.error('[pms] member ' + a.id + ' was not emailed the decision on @' + d.app.handle + ': ' + quiet(e)); }
+      try { await writeTo(a.id, { kind: 'requests', subject, text: lines.join('\n'), site }); } catch (e) { console.error('[pms] member ' + a.id + ' was not emailed the decision on @' + d.app.handle + ': ' + quiet(e)); }
     }
   } };
-const pms = require('./apps/3900164')({ pool, q, pub, spaceOrder: me => spacesApp.order(me), sitekey: siteKey, keys, freeHandle, admins: ADMINS, task: (site, me, body, form) => tasks.create(site, me, body, form), tell: connectorTell, log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
+const pms = require('./apps/3900164')({ pool, q, pub, spaceOrder: me => spacesApp.order(me), sitekey: siteKey, keys, freeHandle, admins: ADMINS, task: (site, me, body, form) => tasks.create(site, me, body, form), tell: connectorTell, told: (conn, x) => asApp('PayPalInvoice', () => invoices.changed(conn, x.invoice)), log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
   // a site by its entity's id, as the ledger names it, with the address it answers at: PMS Importer says which site a connection belongs to
   siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: String(s.hosts || '').split(/[^a-z0-9.-]+/).filter(h => h.includes('.'))[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: 'mench.com' } : null; },
   adapters: [require('./apps/43017')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined, note: m => console.log(m) }),
     // a pricing tool: it is read onto the listings a PMS brought in, and makes none of its own (apps/3904545.js) a mailbox of a
     // company's own Google Workspace: read as threads, an intent an email (apps/3904529.js)
     require('./apps/3904529')({ base: standIn('PMS_BASE_GMAIL'), tokenUrl: standIn('PMS_TOKEN_GMAIL'), authUrl: standIn('PMS_AUTH_GMAIL') }),
+    // a Google Calendar: its events are intents kept to the connection, shown in Calendar, and changed from there (apps/5711512.js, apps/44349.events.js)
+    require('./apps/5711512')({ base: standIn('PMS_BASE_GCAL'), tokenUrl: standIn('PMS_TOKEN_GMAIL'), authUrl: standIn('PMS_AUTH_GMAIL') }),
     require('./apps/3904545')({ base: standIn('PMS_BASE_PRICELABS'), gap: standIn('PMS_GAP_PRICELABS') === undefined ? undefined : Number(standIn('PMS_GAP_PRICELABS')) }),
     // messaging apps: the numbers of a phone account and what is said through them, and a business's number on WhatsApp
     // (apps/42935.js, apps/20382.js)
@@ -1889,7 +1955,7 @@ const pms = require('./apps/3900164')({ pool, q, pub, spaceOrder: me => spacesAp
     // charges its clients through (apps/20326.js, apps/5733853.js)
     require('./apps/20326')({ base: standIn('PMS_BASE_STRIPE') }),
     // the accounts a site's own email, files and payments go through (apps/19997.js, apps/6290.js)
-    require('./apps/19997')({ endpoint: standIn('PMS_BASE_AWS') ? () => standIn('PMS_BASE_AWS') : undefined }), require('./apps/6290')({ base: standIn('PMS_BASE_PAYPAL') }),
+    require('./apps/19997')({ endpoint: standIn('PMS_BASE_AWS') ? () => standIn('PMS_BASE_AWS') : undefined }), require('./apps/6290')({ base: standIn('PMS_BASE_PAYPAL'), sandbox: standIn('PMS_BASE_PAYPAL_SANDBOX') }),
     require('./apps/6293')({ base: standIn('PMS_BASE_GIPHY') }),      // the GIFs of the New window (apps/6293.js)
     require('./apps/5700030')({ base: standIn('PMS_BASE_RENDER') }), require('./apps/3303')({ base: standIn('PMS_BASE_GITHUB'), tokenUrl: standIn('PMS_TOKEN_GITHUB'), authUrl: standIn('PMS_AUTH_GITHUB') }),
     // AI tool apps: any MCP server a member connects by its address. Its tools are what an AI app a member asks calls through the
@@ -1933,9 +1999,10 @@ async function paypalRefused(site, text) {
   if (await paypalOn(site)) return '';
   const names = (await q(`SELECT handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [PAYPAL_FORMS])).map(r => r.handle);
   if (!names.some(h => new RegExp('(^|[^A-Za-z0-9_@])@' + h + '(?![A-Za-z0-9_])', 'i').test(String(text || '')))) return '';
-  return Sx('SayThePayPalFormsNeedAPayPalConnectionOfThisDom2lu1', "The {PayPal} {forms} need {a PayPal} {connection} of this {domain}'s own. Connect {PayPal} and assign it to {} on the {Spaces} page first", site.host || site.name || '');
+  return noPayPal(site);
 }
-const invoices = require('./apps/43758')({ q, pool, admins: ADMINS, connFor: paypalFor, clientFor: id => pms.clientFor(id), emailOf: id => contactOf(Number(id), EMAIL), log: m => console.log(m) });
+const noPayPal = site => Sx('SayThePayPalFormsNeedAPayPalConnectionOfThisDom2lu1', "The {PayPal} forms need {a PayPal} connection of this {domain}'s own. Connect {PayPal} and assign it to {} on the {Spaces} page first", site.host || site.name || '');
+const invoices = require('./apps/43758')({ q, pool, admins: ADMINS, connFor: paypalFor, clientFor: id => pms.clientFor(id), emailOf: id => contactOf(Number(id), EMAIL), claim: claims, log: m => console.log(m) });
 pms.onHome(async (me, conn, on) => {
   const app = conn && conn.pms && conn.pms.adapter ? conn.pms.adapter.born : '';
   if (!Object.values(uses.USES).includes(app)) return false;
@@ -1995,7 +2062,7 @@ const STARTED = Date.now(), PORT = process.env.PORT || 3000, healthPass = new Se
 // administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader
 // does something (the sign-in form; a report, which is worked out only when it is asked for), or reading it would write
 // (Who to Follow notes what it showed). A page with no line here fails apps/3904955.test.js: a new app says what it reads.
-const PAGE_DATA = { context: '/api/context', chromeextension: '/api/ext/browsers', payroll: '/api/payroll?view=mine', customagents: '/api/customagents', knowledgesources: '/api/knowledgesources', distill: '/api/distill', modelarena: '/api/modelarena', shareresults: '/api/shareresults', contextserver: '/api/contextserver', duplicatecontacts: '/api/duplicatecontacts', domains: '/api/domains', supplyorders: '/api/supplyorders', directrentals: '/api/directrentals', unassign: '/api/unassign', skill: '/api/skills', genieai: '/api/genieai', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/spaces', geniebilling: '/api/geniebilling', fork: '/api/fork', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', taskmapper: '/api/taskmapper', customfields: '/api/customfields', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
+const PAGE_DATA = { context: '/api/context', paypalinvoice: '/api/paypalinvoice', chromeextension: '/api/ext/browsers', payroll: '/api/payroll?view=mine', customagents: '/api/customagents', knowledgesources: '/api/knowledgesources', distill: '/api/distill', modelarena: '/api/modelarena', shareresults: '/api/shareresults', contextserver: '/api/contextserver', duplicatecontacts: '/api/duplicatecontacts', domains: '/api/domains', supplyorders: '/api/supplyorders', directrentals: '/api/directrentals', unassign: '/api/unassign', skill: '/api/skills', genieai: '/api/genieai', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/spaces', geniebilling: '/api/geniebilling', fork: '/api/fork', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', taskmapper: '/api/taskmapper', customfields: '/api/customfields', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
   whotofollow: null, login: null, logout: null, stats: '/api/stats', apps: '/api/apps', search: '/api/search?full=1&q=mench', saved: '/api/saved',
   moderation: '/api/reports', history: '/api/chains', sourceduplicates: null,
   messages: '/api/messages', tasks: '/api/tasks', notifications: '/api/notifications', calendar: () => { const d = new Date(), ymd = x => x.toISOString().slice(0, 10); return '/api/calendar?from=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) + '&to=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); } };
@@ -2101,7 +2168,8 @@ const healthOf = require('./apps/3904955'), health = healthOf({
     if (!via) return { set: false };
     try {
       const { GetAccountCommand } = require('@aws-sdk/client-sesv2'), a = await sesFor(via).send(new GetAccountCommand({})), quota = a.SendQuota || {};
-      return { set: true, via: by, sending: a.SendingEnabled !== false, sandbox: a.ProductionAccessEnabled === false, max: Number(quota.Max24HourSend) || 0, sent: Number(quota.SentLast24Hours) || 0 };
+      return { set: true, via: by, sending: a.SendingEnabled !== false, sandbox: a.ProductionAccessEnabled === false, max: Number(quota.Max24HourSend) || 0, sent: Number(quota.SentLast24Hours) || 0,
+        kept: ((a.SuppressionAttributes || {}).SuppressedReasons || []).length === 2, back: await reach.tally().catch(() => null) };
     } catch (e) { return /AccessDenied|not authorized/i.test(String(e && e.name) + ' ' + String(e && e.message)) ? { set: true, via: by, unasked: true } : { set: true, via: by, error: String((e && e.name) || 'Error') }; }
   }),
   texts: () => outside('texts', async () => {
@@ -2111,7 +2179,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
         if ((await pms.permOf(via.conn.id, 'PMSTexts')) !== 'write') return { set: true, via: via.conn.handle, error: Sx('SayItsTextsCallsAreNotSetToReadAndWriteSoNothin7g9b', "its {Texts & Calls} are not set to {Read and write}, so nothing is sent through it") };
         const client = await pms.clientFor(via.conn.id), from = await numberOf(via, client), me = await client.me();
         if (!from) return { set: true, via: via.conn.handle, error: Sx('SayItsAccountHasNoNumberThatCanText04r2', "its account has no number that can text") };
-        return { set: true, via: via.conn.handle, from, status: String((me && me.status) || '') };
+        return { set: true, via: via.conn.handle, from, status: String((me && me.status) || ''), fates: await reach.texts().catch(() => null) };
       } catch (e) { return { set: true, via: via.conn.handle, error: quiet(e) }; }
     }
     return { set: false };
@@ -2138,25 +2206,18 @@ const context = require('./context')({ q, pub, idsOf: born.idsOf, readers, LIMIT
 const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, GRANTED, readers, context, acts, pms, freeHandle, home: () => HOME, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids),
   // a spend alert (AI Settings, @AISpendAlerts): emailed to the member, from the site they asked on
   alert: async (site, me, rows) => {
-    const address = await contactOf(me.id, EMAIL).catch(() => '');
-    if (!address) return console.log('[ai] a spend alert for member ' + me.id + ' was not sent: no email address');
     const harness = require('./harness'), { aiusage: app } = await entities.named(kept, ['AIUsage']);
     const at = 'https://' + site.host + '/' + app.handle.toLowerCase(), subject = harness.alertTitle(rows);
     const text = rows.map(harness.alertLine).join('\n') + '\n\n' + at + '\n\n' + harness.alertFoot(app.name, at);
-    if (DEV) return console.log('[dev] spend alert for member ' + me.id + ': ' + subject + '\n' + text);
-    await sendEmail(address, subject, text, site); console.log('[ai] a spend alert went to member ' + me.id + ': ' + rows.map(r => Math.round(r.share * 100) + '% of ' + r.which).join(', '));
+    const no = await writeTo(me.id, { kind: 'alerts', subject, text, site }); console.log('[ai] a spend alert ' + (no ? 'was not sent (' + reach.WHY[no] + ')' : 'went') + ' to member ' + me.id + ': ' + rows.map(r => Math.round(r.share * 100) + '% of ' + r.which).join(', '));
   },
   // an answer, emailed to the member who asked (AI Settings, @AIAnswerNotifications): who answered, the answer's title and its address.
   // Not to a member whose notifications are snoozed. The log says who, never the words
   answered: async (site, me, x) => {
-    const address = await contactOf(me.id, EMAIL).catch(() => '');
-    if (!address) return console.log('[ai] an answer was not emailed to member ' + me.id + ': no email address');
-    if (await quietNow(me.id).catch(() => false)) return console.log('[ai] an answer was not emailed to member ' + me.id + ': notifications are off');
     const harness = require('./harness'), key = harness.BORN.answerEmailField, of = await entities.named(kept, ['AIUsage', key]), app = of.aiusage, field = of[key.toLowerCase()];
     const at = 'https://' + site.host + '/' + x.answer, settings = 'https://' + site.host + '/' + app.handle.toLowerCase(), subject = harness.answerMailTitle(x.by);
     const text = (x.title ? x.title + '\n\n' : '') + at + '\n\n' + harness.answerMailFoot(field.name, app.name, settings);
-    if (DEV) return console.log('[dev] answer email for member ' + me.id + ': ' + subject + ' | ' + at);
-    await sendEmail(address, subject, text, site); console.log('[ai] member ' + me.id + ' was emailed that #' + x.answer + ' answers their intent');
+    const no = await writeTo(me.id, { kind: 'answers', subject, text, site }); console.log('[ai] member ' + me.id + (no ? ' was not emailed (' + reach.WHY[no] + ')' : ' was emailed') + ' that #' + x.answer + ' answers their intent');
   },
   media: { read: (url, most) => readKept(url, most), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
   // a picture an AI made: kept like a member's, and written as a file entity by the AI version that made it
@@ -2168,12 +2229,12 @@ const ai = require('./ai')({ pool, q, made, pub, LIMITS, OPEN, GRANTED, readers,
   settings: async () => { const ids = new Set(await quietIds()), loop = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (loop) ids.add(loop); return ids; },      // (and @Loops: a loop is made by its member, never by an answer's own words)
   openBody: (row, me) => bodyFor(row, me) });      // a member's own connection to an AI app, and its answers
 const { appsOnIntent, opensOn, APP_STATE, ...appStore } = require('./apps/6287')({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }); Object.assign(api, appStore);      // the App Store
-Object.assign(api, require('./apps/3541686.chats')({ CARD, DEV, EMAIL, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, contactOf,
-  made, pathOf, pool, present, q, quiet, quietNow, sendEmail, social }));      // Messages: the chats of members
+Object.assign(api, require('./apps/3541686.chats')({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api,
+  made, pathOf, pool, present, q, quiet, reach, social, writeTo }));      // Messages: the chats of members
 const { firstSteps } = require('./apps/3901319')({ ai, api, q, social, trending });      // First Steps
 // Messaging apps: what is sent through a connected number, the calls its service makes to Mench, which numbers are answered
 // here, and the AI assistant of a WhatsApp number, asked with its member's own key.
-const messaging = require('./apps/3541686.messaging')({ q, pool, pub, sitekey: siteKey, keys, findMember: (field, text) => memberBy(q, field, text), pms, inbox, ai, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; }, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', wait: Number(standIn('MSG_WAIT_MS')) || undefined, pace: Number(standIn('MSG_PACE')) || undefined });
+const messaging = require('./apps/3541686.messaging')({ q, pool, pub, sitekey: siteKey, keys, findMember: (field, text) => memberBy(q, field, text), pms, inbox, ai, reach, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; }, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', wait: Number(standIn('MSG_WAIT_MS')) || undefined, pace: Number(standIn('MSG_PACE')) || undefined });
 for (const id of [...Object.values(social.TYPE), 10939]) HELD.add(id);     // the types those presses write are entities the site reads by id, so they stay
 const looked = new Map();                                  // searches and suggestions: 240 a minute from one address
 function mayLook(ip, now = Date.now()) {
@@ -2205,6 +2266,17 @@ const knowledge = require('./apps/7694820')({ pool, q, pub, manage, outbound: re
 // Distill (apps/7694817.js): one of a member's models reads what they point at and breaks it into pieces to keep. `ai` is made further down, so it is read when it is used
 const distillApp = require('./apps/7694817')({ pool, q, pub, ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), chainUp: (...a) => ai.chainUp(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, knowledge, about: { list: (...a) => contextApp.abouts(...a), id: (...a) => contextApp.aboutId(...a) }, LIMITS, quiet: (alias, me) => quietEntities(alias, '', false, me.id), freeHandle,
   entities: { make: async me => isAdmin(me) || (await holds(me.id, 'SuperpowerOfIdeation').catch(() => false)) || !(await underPower('NewSource')), once: async me => isAdmin(me) || (mayEdit(me.id) && (!(await isFresh(me)) || mayFresh(me.id, 'entity', 15))) }, log: line => console.log('[distill] ' + line) });      // who makes an entity, and how many an hour: as by hand (managing)
+// Send to a List (tolist.js): from the dropdown of an intent, its writer sends it by email or by text to a space they run or a list they made
+const toList = require('./tolist')({ q, pool, born, spaces, reach, Say: pub.Say, home: HOME.id, letter: mail.letter, members, as: asApp, log: m => console.log(m), stopping: () => !!stopping.at, wait: Number(standIn('LIST_WAIT_MS')) || undefined, pace: standIn('LIST_PACE_MS') ? { email: Number(standIn('LIST_PACE_MS')), text: Number(standIn('LIST_PACE_MS')) } : undefined,
+  audience: async (me, id) => { const [n] = await q(`SELECT id, creator FROM mench.entities WHERE id = $1`, [id]); return n && (await reach.mayWrite(me))(n) ? [...await reach.standsFor(n.id)].filter(x => x !== Number(n.id)) : null; },
+  intentOf: (me, id) => reader.run({ me }, async () => { const [r] = await q(`SELECT id, hashtag, body, creator FROM mench.intents WHERE id = $1`, [id]), [c] = await present([r], { embeds: 'page' }), plain = t => String(t || '').replace(/\u200b/g, '');
+    return { hashtag: c.hashtag, title: plain(c.title), words: ownWords(plain(c.text)), photos: c.files.filter(f => f.kind !== 'video' && /^https:/.test(f.url)).slice(0, 12).map(f => f.url), on: (c.embeds || []).filter(x => !x.closed && x.title).slice(0, 40).map(x => ({ title: plain(x.title), hashtag: x.hashtag })), limited: !!c.secret }; }),
+  quiet: Object.fromEntries([[UNTIL_BACK, 0], ...Object.entries(SNOOZE).map(([id, months]) => [id, months * 30.44])]), tidy: (field, v) => field === PHONE ? siteKey.phone(v) : siteKey.email(v),
+  me: async id => { const [u] = await q(`SELECT id, handle, name, cover FROM mench.entities WHERE id = $1`, [id]); return u ? { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) } : null; },
+  site: async id => { const s = (await loadSites().catch(() => [])).find(x => Number(x.id) === Number(id)); return s ? siteFor({ headers: { host: hostsOf(s)[0] || 'mench.com' } }) : null; },
+  email: (id, m, list, site) => writeTo(id, { kind: 'newsletters', one: 'e' + list, subject: m.subject, text: m.text, html: m.html, site }), text: (phone, words, site) => sendText(phone, words, site, false),
+  way: async site => { const via = await uses.of('twilio', site.id).catch(() => null), conn = via && via.conn, aws = await awsOf(site.id).catch(() => null), back = aws && mailBack.get(aws.conn.id);
+    return { conn: conn ? conn.id : 0, keeps: !back ? null : !!back.on && back.on.includes('BOUNCE'), text: !conn ? Sx('SayHasNoTwilioConnectionToTextThroughConnectOne9my5', "{} has no {Twilio} connection to text through. Connect one in {Connectors}, and set this site to use it", site.name) : (await pms.permOf(conn.id, 'PMSTexts')) !== 'write' ? Sx('SayMayNotSendItsTextsCallsAreBelowReadAndWriteI89ju', "@{} may not send: its Texts & Calls are below Read and write in {Connectors}", conn.handle) : '' }; } });
 // The versions of an intent (versions.js): a new one saved, the ones before read and brought back, by whoever wrote the intent. What the site itself wrote is its administrators' to change
 const versions = require('./versions')({ q, pub, readAs: (...a) => ai.readAs(...a), owns: async (p, me) => !!me && (Number(p.creator) === me.id || (Number(p.creator) === HOME.id && isAdmin(me)) || !!(await tasks.adminOf(me, p).catch(() => false))),
   write: (site, me, body) => writeIntent(site, me, body), still: (id, text) => readers.still(id, text), limits: LIMITS, log: line => console.log('[versions] ' + line) });
@@ -2241,7 +2313,7 @@ const maySheet = async (me, p) => !!me && !!p && (Number(p.creator) === me.id ||
 const drive = require('./apps/5990204')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_KIND, TITLE, credentials: async me => (await vaultList(me)).total, data: (me, before, n) => myData.files(me, before, n), agreements: (me, o) => agreements.folder(me, o), created: (me, before, n, only) => createdBy(me, before, n, { only, noFiles: true }), START: T.startEntity, isAdmin: me => isAdmin(me), maySheet, log: m => console.log(m) });
 const IS_FILE = `EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.entity_out = u.id AND k.type = ${pub.INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL)`;
 const { createdBy } = require('./apps/5736954')({ IS_FILE, ownWords, q });      // Recently Created
-const discover = require('./apps/44328')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE: () => IS_FILE, noise, perStart: () => born.idOf(q, 'ViewPerStart'), sign: () => agreements.formId(), signature: body => agreements.compose(body) });      // walking a tree: start, next, skip, choose; once, or once per start
+const discover = require('./apps/44328')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE: () => IS_FILE, noise, perStart: () => born.idOf(q, 'ViewPerStart'), sign: () => agreements.formId(), signature: body => agreements.compose(body), onSale: (run, root, id) => invoices.onSale(run, root, id) });      // walking a tree: start, next, skip, choose; once, or once per start
 // the task manager: tasks are intents that reference @todo, their states links of the four types under @TaskStatus
 // (apps/3897375.js) AI Usage over a stretch of time: a member's own numbers, added up over the range the page asks for by their
 // own clock. The choices are the ledger's (@TimeRange, ranges.js), and the page is answered with them, so it writes none of them
@@ -2258,7 +2330,8 @@ async function usageOf(me, asked) {
       split: await ai.split(me, { from, to }).catch(() => ({ billed: [], askers: [] })) };
   } catch (e) { return { ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") }; }
 }
-const calendar = require('./apps/44349')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpen: (...a) => tasks.mineOpen(...a) });      // every date that bears on a member
+const calEvents = require('./apps/44349.events')({ q, pms, born, GRANTED, Say: pub.Say, log: m => console.log(m) });      // the events of the calendars a member connected
+const calendar = require('./apps/44349')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpen: (...a) => tasks.mineOpen(...a), events: calEvents });      // every date that bears on a member
 const notify = require('./apps/3898351')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, noise, messageSql: (...a) => api.messageSql(...a), messageEntities: (...a) => api.messageEntities(...a), members: () => members(), ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // what others did that concerns a member
 const tasksWith = other => require('./apps/3897375')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, IS_FILE, readers, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
   idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE, NOTIFY, members,
@@ -2439,7 +2512,7 @@ async function listingCustom(site, me, handle) {
 const domainLab = DEV && process.env.DOMAINS_STAND_IN ? require(process.env.DOMAINS_STAND_IN) : {};      // on a developer's machine: a stand-in for DNS, Render and the outside world
 const domains = require('./apps/7763693')({ q, pool, pub, born, uses, pms, tasks, sites: loadSites, forget: () => { kept.forget('the sites'); beat.at = 0; }, freeHandle, token: websiteToken, guard: (me, text) => social.guard(me, text), person: async id => (await realPeople([id])).human.has(Number(id)), HOME, isAdmin, admins: ADMINS,
   choices: async (menu, key) => { await legend(); const t = (legendHeld.trees || {})[String(menu).toLowerCase()], e = t && [...t.kids, ...(t.off || [])].find(k => k.key === key); return e ? e.name : key; },
-  email: async (id, subject, text) => { const to = await contactOf(Number(id), EMAIL).catch(() => ''); if (!to) return false; if (DEV) { console.log('[dev] email to member ' + id + ': ' + subject + '\n' + text); return true; } await sendEmail(to, subject, text, HOME); return true; },
+  email: async (id, subject, text) => !(await writeTo(id, { kind: 'domains', subject, text })),
   Resolver: require('dns').promises.Resolver, service: async () => process.env.RENDER_SERVICE_ID || '', target: { ...require('./apps/7763693').TARGET, ...(process.env.RENDER_EXTERNAL_HOSTNAME ? { host: process.env.RENDER_EXTERNAL_HOSTNAME.toLowerCase() } : {}) },
   answers: async (host, handle) => { const r = await require('./outbound').call('https://' + host + '/api/site', { ms: 9000, most: 400000 }); return r.status === 200 && !!r.data && String(r.data.handle || '').toLowerCase() === String(handle).toLowerCase(); },
   log: line => console.log('[domains] ' + line), ...domainLab });
@@ -2538,7 +2611,7 @@ async function fileEntity(site, me, kept) {
 // The files among these entities: id → { handle, url, kind }.
 const INSIDE_LINES = '\u0000lines', INSIDE_ALL = '\u0000all';      // api.intent asked for one intent to open where it stands, with the intents inside it (inside.js)
 const COUNTS_ONLY = '\u0000counts';                         // api.entity and api.intent asked for their menu's counts alone (a glance)
-Object.assign(api, require('./apps/5736771')({ context: contextApp, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, LEDGER, LIMITS,
+Object.assign(api, require('./apps/5736771')({ context: contextApp, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE: invoices.INVOICE, LEDGER, LIMITS,
   NOISE, OPEN, REACH, T, TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, isAdmin, legend, lookup, named,
   present, q, quiet, readers, social, typesNow, under, viaOf }));      // Intent: the page of an intent
 Object.assign(api, require('./apps/5736774')({ context: contextApp, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE,
@@ -2611,10 +2684,10 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 // ledger never looks like a lost code.
 const state = { ledger: false, ready: false, trouble: '', tries: 0 };
 const { loopLinks, loopPaused, loopBrief, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
-  loopNow, loopPause, loopNotebook, loopCheck, loopsStand } = require('./apps/3904406.run')({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME,
-  LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout, claims, contactOf, core, holds, inNameOf, isFresh, lookup,
-  made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, quietNow,
-  realPeople, sendEmail, social, state, stopping, unassign });      // Loops: how one runs
+  loopNow, loopPause, loopNotebook, loopCheck, loopsStand } = require('./apps/3904406.run')({ ALL_OF, DEV, FRESH_DAYS, HOME,
+  LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout, claims, core, holds, inNameOf, isFresh, lookup,
+  made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
+  realPeople, social, state, stopping, unassign, writeTo });      // Loops: how one runs
 // Settings that became ledger values:
 //   SITES        a site's tagline is the first line of its own description; its name, picture and background are its own
 //   EMAIL_FROM   the home site's own address is the value of the link that places it under @EmailUs, as for every site
@@ -2737,9 +2810,10 @@ const watch = require('./apps/3904955.watch')({ site: Sx.late(() => HOME.name), 
     if (open) await q(`SELECT mench.append($1, $2, $3, p_entity_in => $2, p_entity_out => $1, p_value => $4)`, [HOME.id, t.app, t.type, (new Date(open.since).toISOString() + ' ' + open.count + ' ' + (open.grew ? 1 : 0) + '\n' + [...watch.state.found.keys()].map(h => '@' + h).join(' ')).slice(0, 2000)]); },
   // every administrator who keeps an email address and has not muted @TestCases, with the sender ready in memory
   ready: async () => { const app = await born.idOf(q, 'TestCases'), muted = new Set((await q(`SELECT entity_out FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL`, [social.TYPE.mute, app, [...ADMINS]])).map(r => Number(r.entity_out))), to = [];
-    for (const id of ADMINS) if (!muted.has(Number(id))) { const address = await contactOf(Number(id), EMAIL).catch(() => null); if (address) to.push(address); }
+    for (const id of ADMINS) if (!muted.has(Number(id)) && !(await reach.held(Number(id), 'checks', 'e' + app))) { const address = await contactOf(Number(id), EMAIL).catch(() => null);
+      if (address && !(await reach.never(address))) to.push({ address, stop: hostOf(HOME) + '/api/stop/' + await reach.token(Number(id), 'checks', 'e' + app) }); }      // (one of them can stop it from the email itself: reach.js)
     const email = DEV ? async (to$, subject, text) => console.log('[dev] an email to an administrator: ' + subject + '\n' + text) : to.length ? await emailFor(HOME) : null;
-    return { to: to.length, send: async (subject, text) => { for (const address of to) await email(address, subject, text); } }; } });
+    return { to: to.length, send: async (subject, text) => { for (const x of to) { const m = mail.stoppable({ text, link: x.stop }); await email(x.address, subject, m.text, m.html, m.headers); } } }; } });
 setInterval(() => { if (!stopping.at) watch.silence().catch(e => console.error('[testcases] ' + quiet(e))); }, 60000).unref();
 // the last starts of a server, newest first: each a turn of @JobServerStart kept on the ledger → [{ at, code, server }]
 async function serverStarts(limit = 12) {
@@ -2758,6 +2832,9 @@ jobs.add({ key: 'JobConnections', kept: 'Connectors', reads: async () => { const
   return { every: h.every || 0, turned: h.looked || 0, busy: h.running > 0, said: (h.connections === 1 ? Sx('Say1Connection6h2b', "1 {connection}") : Sx('SayConnections8lre', "{} {connections}", h.connections)) + (h.running ? Sx('SayImportsUnderWay4bzf', ", {} imports under way", h.running) : ''),
     trouble: (h.troubled || []).filter(c => !c.cut || state.resumed).map(c => '@' + c.handle + ': ' + c.why).join('; ') }; } });
 jobs.add({ key: 'JobGenieBilling', every: 3600000, first: 600000, app: 'GenieBilling', single: true, run: async () => { await genieBilling.tick({ id: HOME.id }); await genieCommission().catch(e => console.error('[genie] the commission intents were not kept in step: ' + quiet(e))); return ''; } });      // a month's Genie invoices, made once it is over
+jobs.add({ key: 'JobSendToLists', every: 60000, first: 60000, app: 'SendToList', single: true, run: async () => { const n = await toList.go(); return n ? n + (n === 1 ? ' intent' : ' intents') + ' on the way to a list' : ''; } });      // what is on its way, a stretch further
+jobs.add({ key: 'JobInvoices', every: 1800000, first: 240000, app: 'PayPalInvoice', single: true, run: () => invoices.look() });      // the invoices still open, asked of PayPal, should a call have been missed
+jobs.add({ key: 'JobEmailReturns', every: 600000, first: 120000, app: 'Notifications', single: true, run: () => emailReturns() });      // whose address bounced, and who reported an email as spam
 jobs.add({ key: 'JobDomains', every: 60000, first: 90000, app: 'Domains', single: true, most: 600000, run: () => domains.tick() });               // a domain on its way is looked at, by one server (apps/7763693.js)
 jobs.add({ key: 'JobKnowledge', every: 60000, first: 45000, app: 'KnowledgeSources', single: true, most: 900000, run: () => knowledge.follow({ id: HOME.id }) });      // a repository somebody added to their knowledge is asked whether it moved, by one server (apps/7694820.step.js)
 jobs.add({ key: 'JobTestCases', every: 900000, first: 240000, app: 'TestCases', single: true, most: 300000, run: () => testCasesByClock() });
@@ -2867,8 +2944,8 @@ async function start() {
 
 /* ---------- http ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const { newModelsRun, allModelsPage } = require('./apps/3895802.news')({ DEV, EMAIL, ai, contactOf, esc, models, pathOf, quiet,
-  sendEmail });      // All Models: the new ones, found and told
+const { newModelsRun, allModelsPage } = require('./apps/3895802.news')({ ai, esc, models, pathOf, quiet, reach,
+  writeTo });      // All Models: the new ones, found and told
 // Readers are told which platform a site runs on in one place only, its sign-in page. Programs are told on every answer:
 // in this header, in the "generator" line and the opening comment of each page (web/index.html), and at the top of /robots.txt.
 const PLATFORM = 'Mench (https://mench.com)';
@@ -3185,6 +3262,9 @@ const DOORS = new Map(Object.entries({
     'domains/make': (site, me, body) => domains.make(site, me, body), 'domains/close': (site, me, body) => domains.close(site, me, body),
     'domains/check': (site, me, body) => { if (!mayLook('domain:' + me.id)) throw new pub.Say(Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute")); return domains.check(me, body); },
     'calendar/settings': (site, me, body) => calendar.choose(site, me, body), 'tasks/checkoutsync': checkoutSync,
+    'calendar/event': (site, me, body) => asApp('calendar', () => (body.do === 'remove' ? calEvents.remove(me, body) : calEvents.save(me, body))),      // an event added, changed or removed in a connected calendar (apps/44349.events.js)
+    'invoices/sell': async (site, me, body) => { if (!(await paypalOn(site))) throw new pub.Say(noPayPal(site)); return asApp('PayPalInvoice', () => invoices.sellAgain(site, me, body.intent)); },      // a sale of the earlier platform that is closed, opened again by whoever wrote the intent or an administrator
+    'pms/mailback': (site, me, body) => mailBackOf(me, body.connection, true),      // Amazon asked to keep the addresses that bounce or report an email
     payroll: async (site, me, body) => { const done = await (body.do === 'reimburse' ? payroll.reimburse(site, me, body) : payroll.act(site, me, body)); payroll.forget(me); return done; },
     // an administrator's own
     duplicatecontacts: (site, me, body) => dupes.submit(site, me, body).finally(() => { profileCounts.clear(); entityTwins.forget(); }),      // the groups a page confirmed, each merged as Merge does it
@@ -3210,6 +3290,7 @@ const DOORS = new Map(Object.entries({
     mydata: (site, me, body) => (body.begin ? myData.begin(site, me, body.begin) : body.have ? myData.have(site, me, body.have) : body.remove ? myData.remove(site, me, body.remove) : { ok: false, error: Sx('SayThatWasNotReadable', "That was not readable") }),
     'mydata/bring': (site, me, body) => myData.bring(site, me, body),     // a few conversations of an import, read in the member's own browser and written here
     'fork/make': makeFork,
+    tolist: (site, me, body) => asApp('SendToList', () => toList.act(site, me, body)),      // Send to a List: whom an intent could go to, who would get it, and sending it (tolist.js)
     loginas: async (site, me, body, x) => { const r = await loginAs(site, me, body); x.res.setHeader('set-cookie', [r.cookie, r.back]); return { ok: true, handle: r.handle }; },
     'loginas/back': async (site, me, body, x) => { const r = await loginAsBack(site, x.req, me); x.res.setHeader('set-cookie', [r.cookie, BACK_GONE]); return { ok: true, handle: r.handle }; }
   }
@@ -3314,6 +3395,8 @@ const READS = new Map(Object.entries({
     agreements: (site, me, arg, rest) => rest.length ? agreements.one(site, me, rest.join('/'), arg('by')) : agreements.mine(site, me, { ...some(arg, 'tab', 'before', 'n'), all: arg('all') === '1' }), aichats: (site, me, arg) => aiChats(me, some(arg, 'before', 'n')),
     // (`multi`: Genie is on for a property this member reads, so Calendar offers Multi Calendar beside their own)
     calendar: async (site, me, arg) => ({ ...(await told(calendar.range(site, me, arg('from'), arg('to'), arg('show'), arg('today'), arg('mark') === '1', arg('only')))), multi: !me.viaKey && (await portfolio.counts(me, 'genie').catch(() => 0)) > 0 }),
+    'calendar/event': (site, me, arg) => calEvents.open(me, arg('event')),      // an event of a connected calendar, whole; without one, the calendars a new one can go to (apps/44349.events.js)
+    paypalinvoice: (site, me, arg) => invoices.list(me, some(arg, 'tab', 'before')),      // what the member owes and is owed (apps/43758.js)
     spaces: (site, me, arg) => told(spacesApp.list(me, { find: arg('find'), reads: arg('reads') === '1' })), 'spaces/one': (site, me, arg) => told(payroll.spaceView(me, arg('space'))), 'spaces/reach': (site, me, arg) => told(spacesApp.reach(me, String(arg('to') || '').split(','), { only: arg('only') === '1' })),
     // Payroll opens on the member's own history and reimbursements (view=mine); its form's data (view=form); whoever runs a space, its payroll
     payroll: (site, me, arg) => arg('view') === 'mine' ? payroll.history(me, some(arg, 'space', 'page')) : arg('view') === 'form' ? payroll.reimburseForm(me, some(arg, 'space')) : payroll.page(me, some(arg, 'space', 'start', 'end')),
@@ -3328,6 +3411,7 @@ const READS = new Map(Object.entries({
     modelarena: (site, me, arg) => told(arenaApp.page(site, me, arg('intent'))), distill: (site, me, arg) => told(distillApp.page(site, me, arg('intent') || '', arg('of') || '')), knowledgesources: (site, me, arg) => told(knowledge.page(site, me, some(arg, 'of'))), customagents: (site, me) => ai.agents.page(site, me),
     duplicatecontacts: (site, me, arg) => dupes.page(site, me, some(arg, 'later')), domains: async (site, me, arg) => arg('look') !== null ? domainLook(me, arg('look')) : { ...(await domains.page(me)), menus: await domainMenus() }, supplyorders: (site, me, arg) => supplyOrders.page(me, some(arg, 'space')), directrentals: (site, me, arg) => directRentals.page(me, some(arg, 'day')),
     skills: (site, me, arg) => told(skills.page(me, some(arg, 'space'))), unassign: (site, me) => unassign.page(me), genieai: (site, me, arg) => told(genie.page(me, some(arg, 'space', 'chat'))), 'genieai/stays': (site, me, arg) => told(genie.stays(me, some(arg, 'listing'))),
+    'pms/mailback': (site, me, arg) => mailBackOf(me, arg('connection')),      // whether Amazon keeps the addresses that bounce, on the line of the connection email goes through
     'genieai/facts': (site, me, arg) => told(genie.known(me, some(arg, 'listing', 'stay'))), 'genieai/tells': (site, me, arg) => told(genie.tells(site, me, some(arg, 'space')))
   },
   known: {
@@ -3429,6 +3513,7 @@ async function seen(site, me, body) {
 }
 // one step through a tree: went through, answered, picked or passed
 async function stepOn(site, me, body) {
+  const hold = await invoices.holds(site, me, body); if (hold) throw new pub.Say(hold);      // it waits for the payment of the invoice before it (apps/43758.js)
   const done = await discover.step(site, me, body); beat.at = 0;
   // an agreement this member signed, gone through to its end with this step, is whole from now: kept in their Drive and marked complete in Agreements (apps/7660434.js)
   if (await agreements.settle(site, me).catch(e => { console.error('[agreements] an agreement was not settled for member ' + me.id + ': ' + quiet(e)); return 0; })) done.agreement = true;
@@ -3566,6 +3651,14 @@ const serve = async (req, res) => {
     }
     const moved = req.method === 'GET' && pool && state.ledger && !read ? await textNow(url) : '';
     if (moved) { res.writeHead(302, { location: moved, 'cache-control': 'no-cache', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM }); return res.end(); }
+    if (req.method === 'GET' && pool && url === '/api/stop') {                      // the same page for whoever is signed in, from Notifications
+      const me = await whoIs(req); res.writeHead(302, { location: me ? '/api/stop/' + await reach.token(me.id, 'every') + '?done' : await pathOf('login'), 'cache-control': 'no-store' }); return res.end();
+    }
+    if (req.method === 'GET' && pool && url.startsWith('/api/stop/')) {              // the page an email's own link opens: that email is stopped, and the others can be chosen (reach.js)
+      const link = await reach.read(url.slice('/api/stop/'.length)); if (!link) return json(res, 404, { ok: false, error: Sx('SayThisAddressStopsNothing', "This address stops nothing") });
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'x-powered-by': PLATFORM });
+      return res.end(await reach.page(site, link, { fresh: !u.searchParams.has('done') }));
+    }
     if (url === await pathOf('logout')) {
       // Leaving: the session is removed here, on the server (the page cannot reach that cookie), and the reader is sent to the
       // home page of the site they are on. Whoever opens this address is signed out, however they came to it: typed, from a
@@ -3661,6 +3754,13 @@ const serve = async (req, res) => {
           console.log('[mydata] member ' + me.id + ' kept the file of an import, sealed: ' + kept.bytes + ' bytes');
           return json(res, 200, { ok: true, bytes: kept.bytes });
         } catch (e) { if (e instanceof media.Refuse) return json(res, e.status, { ok: false, error: e.say }); if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+      }
+      if (req.method === 'POST' && url.startsWith('/api/stop/')) {                  // an email stopped, or wanted again: by the button of a mail service (RFC 8058), or on the page its link opens. Nobody is signed in: the address says whose it is, and is signed
+        const link = await reach.read(url.slice('/api/stop/'.length)), raw = await readRaw(req).catch(() => ''), said = new URLSearchParams(raw), what = said.get('what') || (link && (link.one || link.kind));
+        if (!link) return json(res, 404, { ok: false, error: Sx('SayThisAddressStopsNothing', "This address stops nothing") });
+        await reach.choose(link.id, String(what).slice(0, 40), said.get('on') === '1');
+        if (said.has('List-Unsubscribe')) return json(res, 200, { ok: true });
+        res.writeHead(303, { location: url + '?done', 'cache-control': 'no-store' }); return res.end();
       }
       if (req.method === 'POST' && url.startsWith('/api/pms/hook/')) {              // a call from a PMS (Guesty's webhooks): its own address for one connection, signed with that address's key. Nobody is signed in
         applayer.enter(await appDir.find('PMSImporter').catch(() => 0));      // what a connection's app sends in is the doing of Connectors

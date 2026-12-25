@@ -3,7 +3,7 @@
 'use strict';
 const conversation = require('../conversation'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
 
-module.exports = ({ context, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, LEDGER, LIMITS, NOISE, OPEN, REACH, T,
+module.exports = ({ context, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE, LEDGER, LIMITS, NOISE, OPEN, REACH, T,
   TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, isAdmin, legend, lookup, named, present, q, quiet,
   readers, social, typesNow, under, viaOf }) => {
   // One intent, with the lists of its own menu (see below). `tab` is an entry's handle, as in ?links=Quotes.
@@ -29,7 +29,7 @@ module.exports = ({ context, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, 
     if (tab === INSIDE_LINES || tab === INSIDE_ALL) return { card };      // the intent alone, to be opened where it stands: what it leads on to as lines (?inside=lines), or open (?inside=all)
     const nexts = quick ? [] : await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out WHERE l.intent_in = $1 AND l.type = $2 ORDER BY ${ledgerOrder.LEADS('l')}`, [p.id, T.next, LIMITS]);
     const prev = quick ? [] : await q(`SELECT p.hashtag FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.intent_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, admin]);
-    const marks = (await q(`SELECT entity_in FROM mench.links WHERE intent_in = $1 AND type = $2 AND entity_in = ANY($3)`, [p.id, T.mention, [T.single, T.multi, T.text, T.required, T.startEntity]])).map(x => Number(x.entity_in));
+    const marks = (await q(`SELECT entity_in FROM mench.links WHERE intent_in = $1 AND type = $2 AND entity_in = ANY($3)`, [p.id, T.mention, [T.single, T.multi, T.text, T.required, T.startEntity, INVOICE]])).map(x => Number(x.entity_in));
     const [size] = quick ? [{ n: 0 }] : await q(REACH, [p.id, T.next]);
     const open = nexts.filter(n => n.open || n.granted || Number(n.creator) === mine || admin), shown = await present(open);
     // The intent's own menu, as the ledger lays it out (@IntentMenu): its entries, in its order, under their own names.
@@ -127,7 +127,7 @@ module.exports = ({ context, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, 
     const [tf] = await q(`SELECT count(*) AS n, coalesce(bool_or(entity_in = $3), false) AS mine FROM mench.links WHERE type = $1 AND intent_out = $2 AND entity_in IS NOT NULL AND entity_out IS NULL AND intent_in IS NULL`, [social.TYPE.follow, p.id, mine]);
     return { ...card, follow: { count: Number(tf.n), on: !!tf.mine }, above, aboveMore: more || undefined, ais: Number(p.creator) === mine ? await ai.standingAt(me, p.id).catch(e => { console.error('[ai] what stands at an intent was not read: ' + quiet(e)); return undefined; }) : undefined, translations, translators, tongues, flow, ranking, drive: driveAt, agreement: agreementAt, menu: tabs, list, every, mine: Number(p.creator) === mine, limited: !p.open, readers: me && !p.open ? (await readers.of(p, me).catch(() => [])).filter(x => !x.stop).map(x => x.name) : undefined, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
       input: marks.includes(T.single) ? 'single' : marks.includes(T.multi) ? 'multi' : marks.includes(T.text) ? 'text' : null,
-      start: marks.includes(T.startEntity), tree: Number(size.n) };
+      start: marks.includes(T.startEntity), invoice: marks.includes(INVOICE) || undefined, tree: Number(size.n) };
   }
   return { intent };
 };

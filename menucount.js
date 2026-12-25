@@ -30,6 +30,7 @@ const KINDS = {
   chromeextension: 'total',      // Mench for Chrome: the browsers the member connected
   loginas: 'total',        // Login As: the members a holder of the superpower of Ideation may sign in as
   agreements: 'total',      // Agreements: the intents that ask for a signature which the member wrote or administers
+  paypalinvoice: 'total',   // PayPal Invoice: the invoices the member still owes, and the ones they are still owed
   drive: 'total',      // Drive: the member's files and the sheets, documents and presentations they opened
   calendar: 'total',        // the member's upcoming events, those still running included: the same number the Calendar opens on
   mydata: 'total',       // My Data: the conversations the member brought in from other AI services
@@ -87,6 +88,7 @@ const MEANS = {
   chromeextension: () => Sx('SayBrowsersConnected', "Browsers connected"),
   loginas: () => Sx('SayMembersYouMaySignInAs', "{Members} you may sign in as"),
   agreements: () => Sx('SayIntentsOfYoursThatAskForASignature', "{Intents} of yours that ask for a signature"),
+  paypalinvoice: () => Sx('SayInvoicesNotPaidYet', "{Invoices} not paid yet"),
   drive: () => Sx('SayFilesSheetsDocumentsAndPresentationsInYourDr4966', "Files, {sheets}, {documents} and {presentations} in your {Drive}"),
   calendar: () => Sx('SayYourUpcomingEventsThoseStillRunningIncluded5phy', "Your upcoming events, those still running included"),
   mydata: () => Sx('SayConversationsYouBroughtInFromOtherAIServices8psq', "{Conversations} you brought in from other AI services"),

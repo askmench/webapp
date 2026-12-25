@@ -25,6 +25,7 @@
         : x.kind === 'closed' ? ['circle-check', Hx('SaySetYourTaskTo4uaf', "{} set your {task} to {}", who(x.by), '<b>' + esc(x.state) + '</b>'), urlOf('tasks') + '?task=' + encodeURIComponent(x.intent.hashtag)]      // a task they wrote, finished or called off by somebody else
         : x.kind === 'handed' ? ['list-check', x.to && x.by && x.to.handle === x.by.handle ? Hx('SayTookYourTask0ui2', "{} took your {task}", who(x.by)) : Hx('SayGaveYourTaskTo19cm', "{} gave your {task} to {}", who(x.by), who(x.to)), urlOf('tasks') + '?task=' + encodeURIComponent(x.intent.hashtag)]      // a task they wrote, with somebody else now
         : x.kind === 'moved' ? ['calendar', Hx('SayMovedTheDateTo82rc', "{} moved the date to {}", who(x.by), '<b>' + esc(dueLabel(x.day)) + '</b>'), urlOf('tasks') + '?task=' + encodeURIComponent(x.intent.hashtag)]
+        : x.kind === 'paid' ? ['file-invoice', Hx('SayPaid97g3', "{} paid {}", who(x.by), '<b>' + esc(x.sum) + '</b>'), urlOf('invoices') + '?tab=paid']
         : x.kind === 'placed' ? ['users', x.role === 'admin' ? Hx('SayMadeYouAnAdministratorOf2zs2', "{} made you {an administrator} of {}", who(x.by), who(x.ws)) : Hx('SayAddedYouTo53s5', "{} added you to {}", who(x.by), who(x.ws)), urlOf('spaces') + (x.ws ? '?space=' + encodeURIComponent(x.ws.handle) : '')]
         : x.kind === 'gone' ? ['robot', Hx('SayNoLongerOffersChooseAnotherModelForYourConne5t3z', "{} no longer offers {}. Choose another {model} for your {connection}", who(x.by), '<b>' + esc(x.model) + '</b>'), '/@' + x.by.handle]
         : x.kind === 'follow' ? ['user', Hx('SayFollowedYou044k', "{} followed you", who(x.by)), '/@' + x.by.handle]
@@ -36,5 +37,6 @@
         + '<span class="nmid"><span>' + says + '</span>' + quote + '</span><span class="dim nwhen">' + (x.at ? ago(x.at) : '') + '</span></a></li>';
     };
     return appHead('Notifications') + (r.items.length ? '<ul class="notes">' + r.items.map(line).join('') + '</ul>'
-      : empty(Tx('SayNothingYet', "Nothing yet"), Tx('SayWhenSomeoneGivesYouATaskMessagesYouMentionsY1sqo', "When someone gives you {a task}, messages you, mentions you, replies to your {intents} or follows you, it shows here.")));
+      : empty(Tx('SayNothingYet', "Nothing yet"), Tx('SayWhenSomeoneGivesYouATaskMessagesYouMentionsY1sqo', "When someone gives you {a task}, messages you, mentions you, replies to your {intents} or follows you, it shows here.")))
+      + '<p class="hint pad nmail"><a class="u" href="/api/stop" target="_self">' + pic('EmailsYouGet', 'envelope') + ' ' + Hx('SayChooseWhichEmailsYouGet', "Choose which emails you get") + '</a></p>';      // (the page an email's own link opens: reach.js)
   };

@@ -27,7 +27,8 @@ const SETTINGS = [
 const together = require('../together');
 const Sx = require('../say');
 const { Say } = require('../publish'), given = require('../given');      // which marks give a task
-module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpen = async () => '' }) => {
+// Beside them stand the events of the calendars a member connected (apps/44349.events.js), counted with the rest.
+module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpen = async () => '', events = null }) => {
   const MARKS = () => [31835, 27984, 43513, ...given.TYPES()];          // Mention, ;@, :@, and the two that give a task (_@ and =@): the ways an intent names a member
   const DAY = /^\d{4}-\d{2}-\d{2}$/, N = Number;
   const isOpen = at => OPEN.replace('$L', at);
@@ -57,7 +58,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpe
     const [c] = await q(`WITH d AS (SELECT l.intent_in AS id, max(left(l.value, 10)) AS last FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in IS NOT NULL AND ${DATED}${todo ? ' AND ' + taskOf('l.intent_in', '$5') : ''} GROUP BY l.intent_in)
       SELECT count(*)::int AS all, count(*) FILTER (WHERE d.last >= $4)::int AS upcoming FROM d JOIN mench.intents p ON p.id = d.id
       WHERE ${BEARS()}${own ? ' AND ' + own : ''}`, [me.id, MARKS(), LIMITS, dayOf(today), ...(todo ? [todo] : [])]);
-    return { all: c.all, upcoming: c.upcoming, past: c.all - c.upcoming };
+    const e = events && !only ? await events.counts(me, dayOf(today)) : { all: 0, upcoming: 0 }, all = c.all + e.all, upcoming = c.upcoming + e.upcoming;
+    return { all, upcoming, past: all - upcoming };
   }
 
   // A member's calendar settings: { weekStart, opens, hour12, weekends, dayFrom, past, written, weekNumbers, chosen: {
@@ -120,7 +122,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpe
     const items = [];
     for (const r of dated) { const intent = intentOf(r.intent_in); if (intent) items.push({ kind: 'date', date: r.date, time: r.time, field: { handle: r.handle, name: r.name || r.handle, cover: r.cover }, intent, over: r.over }); }
     for (const r of wrote) { const intent = intentOf(r.id), at = new Date(r.at); if (intent) items.push({ kind: 'posted', at: at.toISOString(), intent, over: true }); }
-    return { from, to, show, today, ...(only ? { only } : {}), counts: await counts(site, me, today, only), items, ...(mark ? { marked: true, settings: await settings(me) } : {}) };
+    const more = events && !only ? await events.range(me, from, to, today) : { items: [] }; for (const x of more.items) if (mark || show === 'all' || !x.over === (show === 'upcoming')) items.push(x);
+    return { from, to, show, today, ...(only ? { only } : {}), counts: await counts(site, me, today, only), items, ...(more.connected ? { connected: more.connected, own: more.own } : {}), ...(mark ? { marked: true, settings: await settings(me) } : {}) };
   }
   return { range, counts, settings, choose, SETTINGS };
 };

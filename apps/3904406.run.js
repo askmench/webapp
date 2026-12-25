@@ -7,9 +7,9 @@ const born = require('../born'), claimsOf = require('../claims'), mail = require
   cron = require('./3904406.cron');
 const Sx = require('../say');
 
-module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout,
-  claims, contactOf, core, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords, payroll,
-  pms, pool, portfolio, q, quiet, quietNow, realPeople, sendEmail, social, state, stopping, unassign }) => {
+module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout,
+  claims, core, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords, payroll,
+  pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, unassign, writeTo }) => {
   const LOOP_MOST = 30, LOOP_WAIT = 3 * 3600 * 1000;
   const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));
   // Every intent that references @Loops, a loop or not. What is no loop says why: `skill` (an instruction the site works by, about
@@ -76,14 +76,11 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     const named = await q(`SELECT l.type, u.id, u.handle, u.creator FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.type = ANY($2::bigint[])`, [intent, LIMITS]);
     if (!named.length) return { ids: [me.id], names: [] };
     if (named.some(n => ![ALL_OF, NAMED].includes(Number(n.type)))) return { ids: [me.id], names: [], other: true };
-    const p = await spaces.now(), how = await spaces.of(me), refused = named.filter(n => !(Number(n.id) === Number(me.id) || how.boss || (p.byId.has(Number(n.id)) ? how.runs.has(Number(n.id)) : Number(n.creator) === Number(me.id)))).map(n => n.handle);
+    const p = await spaces.now(), may = await reach.mayWrite(me), refused = named.filter(n => !may(n)).map(n => n.handle);
     if (refused.length) return { ids: [], names: named.map(n => n.handle), refused };
-    // who each stands for: a space, the people it lists, its own and those of the spaces under it (spaces.js; the spaces above may open
-    // the intent, and are not written to); any other entity, itself and who is placed under it
     const only = p.kept.length > 0 && (await q(`SELECT 1 FROM mench.links WHERE intent_in = $1 AND entity_in = ANY($2::bigint[]) AND entity_out IS NULL AND intent_out IS NULL LIMIT 1`, [intent, p.kept])).length > 0;
-    const each = async n => p.byId.has(Number(n.id)) ? new Set([...await spaces.readers([n.id], { only })].filter(([, how]) => how !== 'above').map(([id]) => id)) : new Set([Number(n.id), ...(await q(`SELECT entity_out FROM mench.links WHERE type = ${pub.INCLUDE} AND entity_in = $1 AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [n.id])).map(r => Number(r.entity_out))]);
     const ids = new Set([me.id]); let all = null;
-    for (const n of named) { const who = await each(n); if (Number(n.type) === NAMED) for (const id of who) ids.add(id); else all = all ? new Set([...all].filter(id => who.has(id))) : who; }
+    for (const n of named) { const who = await reach.standsFor(n.id, only); if (Number(n.type) === NAMED) for (const id of who) ids.add(id); else all = all ? new Set([...all].filter(id => who.has(id))) : who; }
     for (const id of all || []) ids.add(id);
     return { ids: [...ids], names: named.map(n => n.handle) };
   }
@@ -105,17 +102,16 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     if (!said.length) return { undone: [Sx('SayNoEmailWasSentTheAIModelWroteNoAnswer9h4s', "no email was sent: the {AI model} wrote no answer")] };
     const lines = said[0].split('\n'), title = lines[0].replace(/^(subject|title)\s*:\s*/i, '').trim(), words = [lines.slice(1).join('\n').trim(), ...said.slice(1)].filter(Boolean).join('\n\n');
     const origin = 'https://' + site.host, quietTo = new Set((await q(`SELECT entity_out FROM mench.links WHERE entity_in = $1 AND type = ANY($2::bigint[]) AND intent_in IS NULL AND intent_out IS NULL`, [me.id, [social.TYPE.mute, social.TYPE.block]])).map(r => Number(r.entity_out)));
-    const why = Sx('SayYouGetThisEmailBecauseItWasSentByTheLoopOfOn3z0h', "You get this email because it was sent by the {loop} #{} of @{} on {}. To stop emails from @{}, mute them on their {profile}: {}/@{}", loop.hashtag, me.handle, '' + site.name + (who.names.length ? Sx('SayWhichIsLimitedToAndYouAreAmongItsMembers2mdl', ", which is limited to {}, and you are among its {members}", (who.names.map(h => '@' + h).join(', '))) : Sx('SayWhichYouWrote4o8u', ", which you wrote")), me.handle, origin, encodeURIComponent(me.handle));
+    const why = Sx('SayYouGetThisEmailBecauseItWasSentByTheLoopOfOn5kap', "You get this email because it was sent by the {loop} #{} of @{} on {}.", loop.hashtag, me.handle, '' + site.name + (who.names.length ? Sx('SayWhichIsLimitedToAndYouAreAmongItsMembers2mdl', ", which is limited to {}, and you are among its {members}", (who.names.map(h => '@' + h).join(', '))) : Sx('SayWhichYouWrote4o8u', ", which you wrote")));
     const n = mail.report({ site: site.name, title, words, rows: brief.rows, link: origin + '/' + answers[0].hashtag, why });
     let sent = 0, skipped = 0, failed = 0;
     for (const id of who.ids.slice(0, LOOP_EMAIL_MOST)) {
-      const address = id !== me.id && quietTo.has(id) ? '' : await contactOf(id, EMAIL).catch(() => '');
-      if (!address || (id !== me.id && await quietNow(id).catch(() => false))) { skipped++; continue; }
-      try { if (DEV) console.log('[dev] loop email for member ' + id + ': ' + n.subject); else await sendEmail(address, n.subject, n.text, site, n.html); sent++; }
+      if (id !== me.id && quietTo.has(id)) { skipped++; continue; }
+      try { if (await writeTo(id, { kind: 'loops', one: 'i' + loop.intent, subject: n.subject, text: n.text, html: n.html, site })) skipped++; else sent++; }
       catch (e) { failed++; console.error('[loops] an email of #' + loop.hashtag + ' to member ' + id + ' was not sent: ' + quiet(e)); }
     }
     if (DEV) loopEmail.last = n;
-    console.log('[loops] #' + loop.hashtag + ' of member ' + me.id + ' emailed ' + sent + ' of ' + who.ids.length + ' members' + (skipped ? ', ' + skipped + ' without an address or with notifications off' : '') + (failed ? ', ' + failed + ' failed' : ''));
+    console.log('[loops] #' + loop.hashtag + ' of member ' + me.id + ' emailed ' + sent + ' of ' + who.ids.length + ' members' + (skipped ? ', ' + skipped + ' with no address, or who do not want it' : '') + (failed ? ', ' + failed + ' failed' : ''));
     const out = { did: sent ? [(of => sent === 1 ? Sx('SayEmailed1Member5st5', "emailed 1 {member}{}: {}", of, n.subject.slice(0, 80)) : Sx('SayEmailedMembers7nss', "emailed {} {members}{}: {}", sent, of, n.subject.slice(0, 80)))(who.names.length ? Sx('SayOf8utm', " of {}", who.names.map(h => '@' + h).join(', ')) : '')] : [], undone: [] };
     if (!sent) out.undone.push(Sx('SayNoEmailWasSentNoneOfItsMembersKeepsAnAddress9mt9', "no email was sent: none of its {} {members} keeps an address with {notifications} on", who.ids.length));
     if (failed) out.undone.push(failed === 1 ? Sx('Say1EmailCouldNotBeSent3vp3', "1 email could not be sent") : Sx('SayEmailsCouldNotBeSent7wja', "{} emails could not be sent", failed));

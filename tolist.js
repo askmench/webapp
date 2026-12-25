@@ -1,0 +1,167 @@
+'use strict';
+/* Send to a List: an intent goes out as an email, or as a text, to a space its writer runs or a list they made. From the
+   dropdown of an intent, for whoever wrote it. The rule of who may write to whom is the one a loop's email goes by (reach.js, mayWrite).
+
+   Each person gets an intent once by each way, on however many lists they are; whoever stopped emails, stopped this list, answered
+   STOP, or whose address bounced or reported us, is left out, and the window says how many and why before anything goes.
+
+   A long list goes out in steps, so that a stale one does no harm: the first hundred emails, then ten minutes for Amazon to say which
+   addresses took no mail (reach.js), then the rest; where more than four in a hundred took none, it stops there and says so.
+   Where Amazon does not say, a hundred is all that goes.
+
+   On the ledger, as hidden links at the intent:
+     @SentToList     to the list, by the writer: num how many people it was for, value a line each: "email" or "text"; how it stands
+                     ("" on its way, "done", or why it stopped); the id of the first link of this sending; how many got it; how many did not
+     @SentToMember   to each person, num that id, value "email" or "text" where it went, else "no" and why. A server that stops in
+                     the middle is followed by one that goes on with whoever has none
+
+   What Mench is, in full: https://mench.com/about */
+const Sx = require('./say');
+const together = require('./together');
+const N = Number, EMAIL = 3288, PHONE = 4783, IN = 4230, VOID = 44395;
+const FIRST = 100, MOST = 5000, WAIT = 600000, BAD = 0.04, CHARS = 900;
+const BARE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
+// how many texts a phone company counts one as: 160 plain letters, or 70 where one is not, and a little less in each of several
+const GSM = /^[\n\r -~£¥èéùìòÇØøÅåÆæßÉÄÖÑÜ§¿äöñüà€]*$/;
+const partsOf = t => { const plain = GSM.test(t), n = [...t].length + (plain ? (t.match(/[\^{}\\[\]~|€]/g) || []).length : 0); return plain ? (n <= 160 ? 1 : Math.ceil(n / 153)) : n <= 70 ? 1 : Math.ceil(n / 67); };
+const cut = (t, most) => t.length <= most ? t : t.slice(0, most).replace(/\s+\S*$/, '') + '…';
+
+/* q, pool   the database.  born, spaces, reach   as they are elsewhere.  sayer  the class of what is said to a person
+   audience(me, entity)   the people of a list `me` may write to, or null.  intentOf(me, id)  an intent as its writer reads it
+   quiet     the lists of those whose notifications are off, each with how many days that holds (0: until they are back)
+   email(id, mail, list, site), text(phone, words, site)   one of each, sent.  way(site)  { text: '' or why not, conn, keeps: whether Amazon says who bounced (null: not known yet) }
+   letter    mail.letter.  tidy(field, value)   an address or a phone, as it is written to.  members()   the lists every member is on */
+module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet = {}, email, text, way, letter, tidy, members = async () => [], me: memberOf, site: siteOf, home, as = (app, work) => work(), log = () => {}, now = Date.now, stopping = () => false, rest = ms => new Promise(r => setTimeout(r, ms)), pace = { email: 120, text: 1100 }, wait = WAIT }) => {
+  const ids = async () => { const i = await born.idsOf(q, ['SentToList', 'SentToMember', 'PMSAddress', 'EmailBounced', 'EmailReported']); return { list: N(i.senttolist), one: N(i.senttomember), address: N(i.pmsaddress), bad: [i.emailbounced, i.emailreported].map(N).filter(Boolean) }; };
+  async function write(rows) {
+    return together(pool, async run => { const out = []; for (const [by, type, o] of rows) out.push(N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_intent_in => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`, [o.site || home, by, type, o.from ?? null, o.to ?? null, o.intent ?? null, o.num ?? null, o.value ?? null, o.voids ?? null]))[0].id)); return out; });
+  }
+  // A sending, read from its link
+  const read = r => { const [by, state, first, sent, not] = String(r.value || '').split('\n'); return { link: N(r.id), id: N(first) || N(r.id), intent: N(r.intent_in), list: N(r.entity_out), who: N(r.creator), people: N(r.num), by, state: state || '', sent: N(sent) || 0, not: N(not) || 0, at: r.time, site: N(r.site) }; };
+  const sendings = async (where, args) => { const t = await ids(); return !t.list ? [] : (await q(`SELECT l.id, l.creator, l.intent_in, l.entity_out, l.num, l.value, c.time, c.domain AS site FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = ${t.list} AND ${where} ORDER BY l.id DESC LIMIT 60`, args)).map(read); };
+  const stand = async (o, state, sent = o.sent, not = o.not) => write([[o.who, VOID, { site: o.site, voids: o.link }], [o.who, (await ids()).list, { site: o.site, to: o.list, intent: o.intent, num: o.people, value: [o.by, state, o.id, sent, not].join('\n') }]]);
+
+  /* ---------- to whom ---------- */
+  // The spaces this member runs, and the lists they made that hold somebody who can be written to: an entity whose people stand under it
+  // with nothing said of each (a field, such as a first name, says something of everybody)
+  async function lists(me) {
+    const p = await spaces.now(), how = await spaces.of(me), runs = [...p.byId.values()].filter(t => !t.archived && (how.boss || how.runs.has(t.id))).map(t => ({ id: t.id, handle: t.handle, name: t.name, space: true }));
+    const made = await q(`WITH c AS MATERIALIZED (SELECT DISTINCT entity_out AS id FROM mench.links l WHERE entity_in = ANY($2::bigint[]) AND type = ${IN} AND entity_out IS NOT NULL AND ${BARE})
+      SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, count(DISTINCT l.entity_out)::int AS n FROM mench.entities u JOIN mench.links l ON l.entity_in = u.id AND l.type = ${IN} AND l.entity_out IS NOT NULL AND ${BARE} JOIN c ON c.id = l.entity_out
+      WHERE u.creator = $1 AND u.id <> ALL($3::bigint[]) GROUP BY 1, 2, 3 HAVING bool_or(coalesce(l.value, '') = '') ORDER BY lower(coalesce(nullif(u.name, ''), u.handle)) LIMIT 2000`, [me.id, [EMAIL, PHONE], [...p.byId.keys(), ...(await members()), ...Object.keys(quiet).map(N)]]);
+    return [...runs.sort((a, b) => a.name.localeCompare(b.name)), ...made.map(r => ({ id: N(r.id), handle: r.handle, name: r.name, n: r.n }))];
+  }
+  // Of these people, who cannot be written to and why: Map(member → a key of @NotReached), and the address or phone of the others
+  async function reachable(people, by, list, conn, got) {
+    const why = new Map(), at = new Map(), field = by === 'text' ? PHONE : EMAIL, shut = by === 'text' ? await reach.silent(conn) : await reach.gone(), all = new Map();
+    for (const r of people.length ? await q(`SELECT l.entity_out, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = ANY($2::bigint[]) AND l.value IS NOT NULL AND ${BARE} ORDER BY l.id DESC`, [field, people]) : []) { const v = tidy(field, r.value), id = N(r.entity_out); if (v) all.set(id, [...(all.get(id) || []), v]); }
+    const off = new Set((people.length ? await q(`SELECT l.entity_out, l.entity_in, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_out = ANY($1::bigint[]) AND l.entity_in = ANY($2::bigint[]) AND l.type = ${IN} AND ${BARE}`, [people, Object.keys(quiet)]) : []).filter(r => !quiet[r.entity_in] || now() - new Date(r.time).getTime() < quiet[r.entity_in] * 86400000).map(r => N(r.entity_out)));
+    const held = await reach.heldOf(people, 'newsletters', 'e' + list), seen = new Set();
+    for (const id of people) {
+      const mine = all.get(id) || [], to = mine.find(v => !shut.has(v)), h = held.get(id);
+      const no = got.has(id) ? 'had' : off.has(id) ? 'off' : h && (by === 'email' || h === 'one') ? 'stopped' : !mine.length ? (by === 'text' ? 'nophone' : 'noaddress') : !to ? (by === 'text' ? 'silent' : 'nomail') : seen.has(to) ? 'had' : '';      // (two members with one address get it once)
+      if (no) why.set(id, no); else { at.set(id, to); seen.add(to); }
+    }
+    return { why, at };
+  }
+  // Who has this intent already by this way, whichever list it went to
+  const gotIt = async (noteId, by) => { const t = await ids(); return new Set((t.one ? await q(`SELECT entity_out FROM mench.links WHERE type = ${t.one} AND intent_in = $1 AND value = $2`, [noteId, by]) : []).map(r => N(r.entity_out))); };
+
+  /* ---------- the window ---------- */
+  async function mine(me, tag) {
+    const [p] = await q(`SELECT id, hashtag, creator FROM mench.intents WHERE lower(hashtag) = lower($1)`, [String(tag || '').replace(/^#/, '')]);
+    if (!p || N(p.creator) !== N(me.id) || me.viaKey) throw new Say(Sx('SayOnlyWhoeverWroteAnIntentSendsItToAList', "Only whoever wrote {an intent} sends it to a list"));
+    return p;
+  }
+  const byOf = v => v === 'text' ? 'text' : 'email';
+  async function words(me, site, p, list, by, address) {
+    const n = await intentOf(me, N(p.id)), link = 'https://' + site.host + '/' + n.hashtag;
+    if (by === 'text') return { ...n, words: cut([site.name + ': ' + (n.title || '#' + n.hashtag), n.words].filter(Boolean).join('\n'), CHARS) + '\n' + link + '\n' + Sx('SayReplySTOPToStop2m3j', "Reply STOP to stop.") };
+    return { ...n, ...letter({ site: site.name, title: n.title || '#' + n.hashtag, words: n.words, photos: n.photos, on: n.on.map(x => ({ title: x.title, link: 'https://' + site.host + '/' + x.hashtag })), link,
+      why: Sx('SaySentYouThisBecauseYouAreOnOn2nb0', "@{} sent you this because you are on “{}”, on {}.", me.handle, list.name, site.name), address }) };
+  }
+  const named = async id => { const [u] = await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = $1`, [id]); return u ? { id: N(u.id), handle: u.handle, name: u.name } : null; };
+  const addressOf = async list => { const t = await ids(); const [r] = t.address ? await q(`SELECT l.value FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = ${IN} AND l.value IS NOT NULL AND ${BARE} AND (l.entity_out = $2 OR u.creator = (SELECT creator FROM mench.entities WHERE id = $2)) AND EXISTS (SELECT 1 FROM mench.links s WHERE s.type = ${t.list} AND s.entity_out = l.entity_out) ORDER BY (l.entity_out = $2) DESC, l.id DESC LIMIT 1`, [t.address, list]) : []; return r ? String(r.value) : ''; };
+  // The sendings of an intent, as the window lists them
+  const before = async p => { const t = await ids(), out = []; for (const o of await sendings('l.intent_in = $1', [p.id])) { const u = await named(o.list), live = !o.state && t.one ? (await q(`SELECT count(*) FILTER (WHERE value = $2)::int AS sent, count(*) FILTER (WHERE value <> $2)::int AS n FROM mench.links WHERE type = ${t.one} AND num = $1`, [o.id, o.by]))[0] : null;
+    out.push({ id: String(o.id), by: o.by, state: o.state || 'going', people: o.people, sent: live ? live.sent : o.sent, not: live ? live.n : o.not, at: new Date(o.at).toISOString(), list: u && { handle: u.handle, name: u.name } }); } return out; };
+  async function open(site, me, tag) { const p = await mine(me, tag), n = await intentOf(me, N(p.id)), w = await way(site); return { ok: true, title: n.title, limited: n.limited || undefined, lists: await lists(me), noText: w.text || undefined, keeps: w.keeps !== false, first: FIRST, before: await before(p) }; }
+  // Who would get it, who would not and why, and what they would read. Nothing goes
+  async function plan(site, me, body) {
+    const p = await mine(me, body.intent), by = byOf(body.by), list = await named(N(body.list)), people = list && await audience(me, list.id); if (!people) throw new Say(Sx('SayYouMayWriteToASpaceYouRunOrToAListYouMade364l', "You may write to {a space} you run, or to a list you made"));
+    const w = await way(site); if (by === 'text' && w.text) throw new Say(w.text);
+    const who = people.slice(0, MOST), { why, at } = await reachable(who, by, list.id, w.conn, await gotIt(p.id, by)), not = {}; for (const k of why.values()) not[k] = (not[k] || 0) + 1;
+    return { p, by, list, w, who, at, not, over: people.length - who.length };
+  }
+  async function look(site, me, body) {
+    const x = await plan(site, me, body), address = x.by === 'email' ? String(body.address || '').trim() || await addressOf(x.list.id) : '', m = await words(me, site, x.p, x.list, x.by, address);
+    return { ok: true, by: x.by, list: x.list.id, people: x.who.length, get: x.at.size, not: x.not, over: x.over, address, ...(x.by === 'text' ? { words: m.words, parts: partsOf(m.words) } : { subject: m.subject, words: m.text }) };
+  }
+  // To the writer alone, to see it as it arrives
+  async function first(site, me, body) {
+    const x = await plan(site, me, body), m = await words(me, site, x.p, x.list, x.by, String(body.address || '').trim());
+    if (x.by === 'email') { const no = await email(me.id, m, x.list.id, site); if (no) throw new Say(Sx('SayItWasNotSentToYou0ny3', "It was not sent to you: {}", reach.WHY[no] || no)); return { ok: true }; }
+    const [r] = await q(`SELECT l.value FROM mench.links l WHERE l.entity_in = ${PHONE} AND l.entity_out = $1 AND l.value IS NOT NULL AND ${BARE} ORDER BY l.id DESC LIMIT 1`, [me.id]), phone = r && tidy(PHONE, r.value); if (!phone) throw new Say(Sx('SayYouKeepNoPhoneNumberToSendItTo', "You keep no phone number to send it to"));
+    await text(phone, m.words, site); return { ok: true };
+  }
+  // It goes: written down as on its way, and followed from there by the job
+  async function send(site, me, body) {
+    const x = await plan(site, me, body), address = String(body.address || '').replace(/\s+/g, ' ').trim().slice(0, 200), t = await ids();
+    if (!x.at.size) throw new Say(Sx('SayNobodyOnThatListCanBeSentIt', "Nobody on that list can be sent it"));
+    if (N(body.get) !== x.at.size) return { ok: false, again: true, error: Sx('SayTheListChangedAMomentAgoItGoesToPeopleNowLoo4ge0', "The list changed a moment ago: it goes to {} people now. Look again, then press Send", x.at.size) };
+    if (x.by === 'email' && address.length < 8) throw new Say(Sx('SayWriteThePostalAddressYouCanBeReachedAtFirst', "Write the postal address you can be reached at first"));
+    if ((await sendings('l.creator = $1', [me.id])).some(o => !o.state)) throw new Say(Sx('SayAnIntentOfYoursIsStillOnItsWayToAListWaitUnt91y5', "{An intent} of yours is still on its way to a list. Wait until it is done, or stop it"));
+    const rows = [[me.id, t.list, { site: site.id, to: x.list.id, intent: x.p.id, num: x.who.length, value: x.by }]], had = t.address && x.by === 'email' ? (await q(`SELECT l.id, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = ${IN} AND ${BARE} ORDER BY l.id + 0 DESC LIMIT 1`, [t.address, x.list.id]))[0] : null;
+    if (t.address && x.by === 'email' && (!had || had.value !== address)) rows.push([me.id, IN, { site: site.id, from: t.address, to: x.list.id, value: address, voids: had ? N(had.id) : null }]);
+    await write(rows); log('[list] member ' + me.id + ' sends #' + x.p.hashtag + ' by ' + x.by + ' to ' + x.at.size + ' of the ' + x.who.length + ' people of @' + x.list.handle);
+    return { ok: true, before: await before(x.p) };
+  }
+  // Stopped by its writer, or taken up again with whoever has not got it
+  async function turn(me, body, on) {
+    const p = await mine(me, body.intent), o = (await sendings('l.intent_in = $1', [p.id])).find(x => x.id === N(body.id)); if (!o || !!o.state !== on) return { ok: true, before: await before(p) };
+    const t = await ids(), [c] = await q(`SELECT count(*) FILTER (WHERE value = $2)::int AS sent, count(*) FILTER (WHERE value <> $2)::int AS n FROM mench.links WHERE type = ${t.one} AND num = $1`, [o.id, o.by]);
+    await stand(o, on ? '' : 'stopped', c.sent, c.n); return { ok: true, before: await before(p) };
+  }
+
+  /* ---------- on its way ---------- */
+  // How many more may go now: 0 is none yet, and a word is why it goes no further
+  async function room(o, sent, keeps) {
+    if (o.by !== 'email' || sent < FIRST) return o.by === 'email' ? FIRST - sent : MOST;
+    if (!keeps) return keeps === null ? 0 : 'unsaid';
+    const t = await ids(), [h] = await q(`SELECT c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = ${t.one} AND l.num = $1 AND l.value = 'email' ORDER BY l.id OFFSET ${FIRST - 1} LIMIT 1`, [o.id]);
+    if (h && now() - new Date(h.time).getTime() < wait) return 0;
+    const [b] = await q(`SELECT count(DISTINCT b.entity_out)::int AS n FROM mench.links b WHERE b.entity_in = ANY($1::bigint[]) AND b.id > $2 AND b.entity_out IN (SELECT entity_out FROM mench.links WHERE type = ${t.one} AND num = $2 AND value = 'email')`, [t.bad, o.id]);
+    return b.n / sent > BAD ? 'bounced' : MOST;
+  }
+  async function stretch(o, until) {
+    const t = await ids(), me = await memberOf(o.who), site = await siteOf(o.site), people = me && site ? await audience(me, o.list) : null;
+    const done = new Map((await q(`SELECT entity_out, value FROM mench.links WHERE type = ${t.one} AND num = $1`, [o.id])).map(r => [N(r.entity_out), r.value])); let sent = [...done.values()].filter(v => v === o.by).length, not = done.size - sent, bad = 0;
+    if (!people) return stand(o, 'taken', sent, not);           // no longer theirs to write to
+    const w = await way(site); if (o.by === 'text' && w.text) return stand(o, 'noway', sent, not);
+    let may = await room(o, sent, w.keeps); if (typeof may === 'string') return stand(o, may, sent, not); if (!may) return;
+    const left = people.slice(0, MOST).filter(id => !done.has(id)), { why, at } = await reachable(left, o.by, o.list, w.conn, await gotIt(o.intent, o.by)), list = await named(o.list), m = await words(me, site, { id: o.intent }, list, o.by, o.by === 'email' ? await addressOf(o.list) : '');
+    const said = [...why].map(([id, no]) => [o.who, t.one, { site: o.site, to: id, intent: o.intent, num: o.id, value: 'no ' + no }]); for (let i = 0; i < said.length; i += 200) await write(said.slice(i, i + 200)); not += said.length;
+    for (const [id, to] of at) {
+      if (now() > until || stopping() || may-- <= 0) return;
+      let no = ''; if ((await q(`SELECT 1 FROM mench.links WHERE type = ${t.one} AND num = $1 AND entity_out = $2 LIMIT 1`, [o.id, id])).length) continue;      // another server, asked to stop, wrote to them a moment ago
+      try { no = o.by === 'email' ? await email(id, m, o.list, site) : (await text(to, m.words, site), ''); bad = 0; }
+      catch (e) {
+        const say = String(e && e.name) + ' ' + String(e && e.message);
+        if (/throttl|too many|rate exceeded|sending rate/i.test(say)) { await rest(2000); return; }      // too fast for them: on again in a minute
+        if (/quota|SendingPaused|AccountSuspended/i.test(say)) { log('[list] the sending of #' + m.hashtag + ' waits: ' + say.slice(0, 160)); return; }
+        no = e && e.silent ? 'silent' : 'failed'; if (no === 'failed') { bad++; if (bad === 1) log('[list] #' + m.hashtag + ' did not go to member ' + id + ': ' + say.slice(0, 160)); }
+      }
+      await write([[o.who, t.one, { site: o.site, to: id, intent: o.intent, num: o.id, value: no ? 'no ' + (reach.WHY[no] && !['off', 'nomail', 'noaddress'].includes(no) ? 'stopped' : no) : o.by }]]); if (no) not++; else sent++;
+      if (bad >= 8) return stand(o, 'failing', sent, not);      // eight in a row refused: something is wrong with the way itself
+      if (!no) await rest(pace[o.by]);
+    }
+    await stand(o, 'done', sent, not); log('[list] #' + m.hashtag + ' went by ' + o.by + ' to ' + sent + ' of the ' + o.people + ' people of @' + list.handle);
+  }
+  // Every minute, and as soon as one is sent: each sending on its way, a stretch further
+  let busy = null;
+  const go = (most = 50000) => busy || (busy = (async () => { let n = 0; const until = now() + most; try { for (const o of (await sendings(`l.value !~ E'\\n[a-z]'`, [])).reverse()) { if (now() > until) break; await as('SendToList', () => stretch(o, until)); n++; } } finally { busy = null; } return n; })());
+
+  const act = async (site, me, body) => { const d = body.do; if (d === 'send') { const r = await send(site, me, body); if (r.ok) go().catch(e => log('[list] ' + String(e && e.message).slice(0, 160))); return r; }
+    return d === 'look' ? look(site, me, body) : d === 'first' ? first(site, me, body) : d === 'stop' || d === 'on' ? turn(me, body, d === 'on') : open(site, me, body.intent); };
+  return { act, go, partsOf };
+};

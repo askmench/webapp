@@ -24,6 +24,7 @@
     : does === 'mergeEntities' ? !!c.entity && !!c.page && !c.own && !!ME.ideation && !ME.viaKey  // Merge: a holder of the superpower of Ideation, on another entity's page (the server asks again)
     : does === 'addContext' ? !!c.intent && !!ME && !ME.viaKey                             // Add to My Context: any member signed in on the site, on an intent they can open (the server asks again)
     : does === 'aiSources' ? !!c.intent && !!c.told && !ME.viaKey                        // What It Was Told: on an answer an AI wrote for this reader (the server says which, and asks again)
+    : does === 'toList' ? !!c.intent && !!c.mine && !ME.viaKey                          // Send to a List: whoever wrote the intent (the server asks again)
     : does === 'aiEdit' ? !!c.intent && !!ME.aiApps && !ME.viaKey                       // AI Edit: a member who connected an AI app, on any intent they can open (the server asks again)
     : does === 'versions' ? !!c.intent && !!c.mine && !!c.edited && !ME.viaKey           // Versions: whoever wrote it, on an intent that was changed since
     : does === 'reportIntent' ? !!c.intent && !c.mine : does === 'reportEntity' ? !!c.entity && !c.own

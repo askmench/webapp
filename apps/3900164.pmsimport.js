@@ -114,6 +114,7 @@ function sameName(a, b) {
 const camel = s => String(s).normalize('NFKD').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('').slice(0, 36);
 
 // Words from a PMS as an intent can hold them: an @ or a # that a guest typed is kept as they typed it and names nothing.
+const bare = v => String(v ?? '').replace(/\u2060/g, '').trim();      // and what was written so, as it was given: an id that holds an address is asked for by it
 const inert = v => whole(String(v ?? '').replace(/\r/g, '').replace(/\u0000/g, '').replace(/\u2060/g, '')).replace(/([@#])(?=\S)/g, '$1' + WJ);
 const oneLine = (v, most = 200) => whole(inert(v).replace(/\s+/g, ' ').trim().slice(0, most)).trim();
 // The words of a record, cut into as many intents as they need. `parts` are pieces that stay whole (the messages of a
@@ -728,12 +729,13 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
             if (t.had || t.same) {
               // what this connection holds on the object now: a value that reads the same is kept, the rest of this kind's is replaced or taken back
               const now = await run(`SELECT l.id, l.entity_in, l.entity_out, l.value FROM mench.links l WHERE (l.entity_out = $1 OR l.entity_in = $1) AND l.creator = $2 AND l.type = $3 AND l.entity_in IS NOT NULL AND l.entity_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [obj, c.by, INCLUDE]);
+              if (c.kin.length) for (const l of await run(`SELECT l.id FROM mench.links l WHERE l.entity_out = $1 AND l.entity_in = $2 AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id`, [obj, c.at.field.get('DeletedAt') || 0, c.kin, INCLUDE])) rows.push(gone(N(l.id)));      // an earlier connection to this account marked it as deleted
               const cf = t.rec.custom && M.CUSTOM[born] && c.at.kind.get(M.CUSTOM[born]) ? await customOf(c, M.CUSTOM[born]) : null, keep = new Set(), kindIds = new Set(c.at.kind.values());
               // one entity under two records (a guest who is also an owner): what this record does not say is left to the other
               const shared = !!t.same || now.filter(l => N(l.entity_out) === obj && kindIds.has(N(l.entity_in))).length > 1, says = new Set(want.filter(w => w.text !== undefined).map(w => w.a));
               const mine = l => {                              // is this link one this kind's record speaks for?
                 const a = N(l.entity_in), b = N(l.entity_out);
-                if (b === obj && (fieldIds.has(a) || (cf && !c.left.has(cf.born) && cf.ids.has(a)))) return true;
+                if (b === obj && (fieldIds.has(a) || a === N(c.at.field.get('DeletedAt')) || (cf && !c.left.has(cf.born) && cf.ids.has(a)))) return true;      // (its app gives it again: the mark that said it had gone goes, whatever its kind)
                 if (b === obj) for (const key of Object.keys(t.rec.options || {})) { const o = c.left.has(key) ? null : c.opts.get(key); if (o && o.ids.has(a)) return true; }
                 for (const [target, r] of Object.entries(spec.rel || {})) { const all = c.ident.get(target).all; if (r.over ? (a === obj && all.has(b)) : (b === obj && all.has(a) && a !== kindId)) return true; }
                 return false;
@@ -1000,8 +1002,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           if (!rec || rec.id === undefined || rec.id === null || rec.id === '') { row.failed++; continue; }
           const id = String(rec.id), first = blindOf(c, kindId, id);
           seen.add(first);
-          const mark = back.get((held.get(first) || {}).intent) || 0;
-          if (rec.unchanged && !mark) { row.same++; continue; }       // the PMS's list says nothing about it changed
+          const mark = back.get((held.get(first) || {}).intent) || [];
+          if (rec.later || (rec.unchanged && !mark.length)) { row.same++; continue; }       // the PMS's list says nothing about it changed
           // what it names: its options are written where the ledger lacks them, and the objects it is about are found among what was brought in
           const full = await settle(c, born, rec), s = { opt: full.opt, rel: Object.fromEntries(Object.entries(full.rel).map(([t, list]) => [t, list.slice(0, spec.most || 40)])) };
           const bodies = cut(rec), stamp = stampOf(c, kindId, rec.stamp);
@@ -1017,7 +1019,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
               for (const part of t.parts) {
                 const had = held.get(part.blind), text = intentLines(c, born, t.rec, t.s, part.k, part.body, part.blind, head);
                 const print = printOf(text) + (part.k === 1 && t.stamp ? '.' + t.stamp : '');
-                if (had && had.print === print) { if (part.k === 1) { head = had.intent; if (t.mark) wrote.changed++; } continue; }      // (given again after it was deleted: its words stand, its state is set below)
+                if (had && had.print === print) { if (part.k === 1) { head = had.intent; if (t.mark.length) wrote.changed++; } continue; }      // (given again after it was deleted: its words stand, its state is set below)
                 // written the way a member's intent is: read, limited, and wired by the site's own publishing. One brought in by an
                 // earlier connection to this account is changed in place A task someone took: being given a task is a _@ line on
                 // its intent, added by the member, not by the connection. When the PMS changes the task and it is written again,
@@ -1041,7 +1043,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 await addMany(run, c.site, c.by, rows); wrote.chains += rows.length;
                 if (want && want !== c.at.extra.pending && !now.some(l => N(l.type) === want)) { await run(`SELECT mench.append($1, $2, $3, p_entity_in => $2, p_intent_in => $4, p_intent_out => $4)`, [c.site, c.by, want, head]); wrote.chains++; }
               }
-              if (t.mark) { await addMany(run, c.site, c.by, [gone(t.mark)]); wrote.chains++; }
+              if (t.mark.length) { await addMany(run, c.site, c.by, t.mark.map(gone)); wrote.chains += t.mark.length; }
               await run('RELEASE SAVEPOINT pms_intent');
               out.push(wrote);
             } catch (e) {
@@ -1069,18 +1071,24 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // Nothing is taken off the ledger: the record keeps all it held, and is marked with when it was found gone, under
   // @PMSDeletedAt. What was active or listed is neither from then on, and a task is cancelled. One its app gives again is written
   // as it is then, and the mark goes. A mark is only ever set on what the app itself says it no longer has (apps/3900164.js,
-  // goneNow): never on a list's silence. The marks on these intents, by this connection: Map(intent → the link that marks it). An
+  // goneNow): never on a list's silence. The marks on these intents, by this connection or an earlier one to the same account: Map(intent → the links that mark it). An
   // object's mark is a value of its own.
   async function goneMarks(c, list) {
-    const f = c.at.field.get('DeletedAt'), want = [...new Set((list || []).filter(Boolean).map(N))];
-    if (!f || !want.length) return new Map();
-    return new Map((await q(`SELECT l.id, l.intent_in FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.intent_out = l.intent_in AND l.type = $2 AND l.entity_in = $3 AND l.entity_out IS NULL ORDER BY l.id`, [want, f, c.by])).map(r => [N(r.intent_in), N(r.id)]));
+    const f = c.at.field.get('DeletedAt'), want = [...new Set((list || []).filter(Boolean).map(N))], map = new Map();
+    if (f && want.length) for (const r of await q(`SELECT l.id, l.intent_in FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.intent_out = l.intent_in AND l.type = $2 AND l.entity_in = ANY($3::bigint[]) AND l.entity_out IS NULL ORDER BY l.id`, [want, f, [c.by, ...c.kin]])) map.set(N(r.intent_in), [...(map.get(N(r.intent_in)) || []), N(r.id)]);
+    return map;
   }
   // The intents a whole list left out: how many are not marked yet, and the ids they go by at the app, where a line of theirs says it
   async function leftOf(c, born, row, intents) {
     const marked = await goneMarks(c, intents), open = intents.filter(id => !marked.has(id)), f = c.at.field.get((M.KINDS[born] || {}).known || '');
     row.gone = open.length;
-    if (!c.few && f && open.length) c.lost.set(born, [...new Set((await q(`SELECT l.value FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.entity_in = $2 AND l.type = $3 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL ORDER BY l.intent_in`, [open, f, MENTION])).map(r => String(r.value).trim()).filter(Boolean))]);
+    if (!c.few && f && open.length) c.lost.set(born, [...new Set((await q(`SELECT l.value FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.entity_in = $2 AND l.type = $3 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL ORDER BY l.intent_in`, [open, f, MENTION])).map(r => bare(r.value)).filter(Boolean))]);
+  }
+  // The ids, as their app gives them, of every record of one kind these connections hold that is not marked as gone
+  async function idsHeld(makers, born) {
+    const at = await ids(), f = at.ready && at.field.get((M.KINDS[born] || {}).known || ''); if (!f) return [];
+    return [...new Set((await q(`SELECT l.value FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.creator = ANY($3::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM mench.links g WHERE g.intent_in = l.intent_in AND g.intent_out = l.intent_in AND g.type = $4)`, [f, MENTION, makers.map(N), at.field.get('DeletedAt') || 0])).map(r => bare(r.value)).filter(Boolean))];
   }
   // Mark one record. Gives { marked: 1 where it is marked now, was: true where it was already, chains }: neither where the ledger does not hold it.
   async function markGone(c, born, id, when) {
@@ -1361,7 +1369,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       // a run for one record by itself reads that record's first intent alone; a whole run reads them all once
       const held = c.few ? await intentsOf(c, born, good.map(rec => blindOf(c, kindId, String(rec.id)))) : await intentsOf(c, born);
       const back = await goneMarks(c, good.map(rec => (held.get(blindOf(c, kindId, String(rec.id))) || {}).intent));      // marked as deleted, and given again: the mark is taken back
-      if (back.size) { await write(run => addMany(run, c.site, c.by, [...back.values()].map(gone))); c.chains += back.size; row.chains = (row.chains || 0) + back.size; }
+      const marks$ = [...back.values()].flat(); if (marks$.length) { await write(run => addMany(run, c.site, c.by, marks$.map(gone))); c.chains += marks$.length; row.chains = (row.chains || 0) + marks$.length; }
       for (const rec of good) {
         if (c.stop()) throw new Stop();
         seen.add(blindOf(c, kindId, String(rec.id)));
@@ -1586,7 +1594,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const [r] = await q(`SELECT max(l.num) AS n FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_out IS NOT NULL`, [N(connId), fLast]);
     return N(r && r.n) || 0;
   }
-  return { customMap, customCounts, customIds, customEntities, heldOf, placesOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, markGone, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop,
+  return { idsHeld, customMap, customCounts, customIds, customEntities, heldOf, placesOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, markGone, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop,
     onInbound: fn => { heardBy = typeof fn === 'function' ? fn : null; } };
 };
 module.exports.weigh = weigh;

@@ -53,7 +53,7 @@ function world(opts = {}) {
   const NAMES = { 77: 'Atlas Stays', 501: 'Texts and Calls', 502: 'WhatsApp Chats', 500: 'Phone Numbers' };
   const q = async (sql, args) => /FROM mench\.entities WHERE id/.test(sql) ? [{ handle: 'U' + args[0], name: NAMES[args[0]] || 'Member ' + args[0], cover: '' }] : /JOIN mench\.intents p ON p\.id = l\.intent_in/.test(sql) ? [{ id: 1, hashtag: 'Shead' }] : /FROM mench\.intents WHERE id = ANY/.test(sql) ? w.intents : [];
   const later = (fn, ms) => { const t = { fn, ms, off: false }; timers.push(t); return t; };
-  w.m = messaging({ q, pool: null, pub: { Say, Refuse }, sitekey, keys: async () => ({}), findMember: async (field, text) => members.get(text) || null, pms, inbox, ai, log: l => logs.push(l), now: () => NOW, hookBase: 'https://mench.com', wait: 4000, later, cancel: t => { t.off = true; } });
+  w.m = messaging({ q, pool: null, pub: { Say, Refuse }, sitekey, keys: async () => ({}), findMember: async (field, text) => members.get(text) || null, pms, inbox, ai, ...(opts.reach ? { reach: opts.reach } : {}), log: l => logs.push(l), now: () => NOW, hookBase: 'https://mench.com', wait: 4000, later, cancel: t => { t.off = true; } });
   // every timer that was not called off, in the order they were set, and whatever each started given the time to finish
   w.run = async () => { let n = 0; for (let quiet = 0; quiet < 2;) { if (!timers.length) { quiet++; await new Promise(r => setTimeout(r, 5)); continue; } quiet = 0; const t = timers.shift(); if (!t.off) { await t.fn(); n++; await new Promise(r => setTimeout(r, 5)); } } return n; };
   w.timers = timers;
@@ -66,7 +66,26 @@ function world(opts = {}) {
 }
 const ME = { id: 1, handle: 'Shervin' }, MATE = { id: 2, handle: 'Mate' };
 
+// what became of a text, and STOP (reach.js)
+const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; return { h, textSaid: async (c, tel, words) => { h.said.push([c, tel, words]); }, textFate: async (c, x) => { h.fates.push([c, x]); }, textStop: async (c, tel, on = true) => { if (on) h.stopped.add(tel); else h.stopped.delete(tel); }, textHeld: async (c, tel) => h.stopped.has(tel) }; };
+
 (async () => {
+  await test('Twilio says what became of a sign-in text at an address of its own, signed, and nothing is written of it in Messages', async () => {
+    const reach = heard(), w = world({ reach }), at = await w.m.fateAt(11), word = at.split('/hook/')[1].split('/')[0], p = { MessageSid: 'SM9', AccountSid: SID, From: OUR, To: THEM, MessageStatus: 'undelivered', ErrorCode: '30005' };
+    assert.ok(at.startsWith('https://mench.com/api/msg/hook/') && at.endsWith('/fate')); assert.strictEqual(await w.m.fateAt(11), at, 'the same address each time');
+    assert.strictEqual((await w.m.hooked(word, 'fate', 'POST', { 'x-twilio-signature': 'no' }, form(p), {})).status, 401);
+    assert.strictEqual((await w.m.hooked(word, 'fate', 'POST', { 'x-twilio-signature': T.signature(TOKEN, at, p) }, form(p), {})).status, 204); await w.run();
+    assert.deepStrictEqual(reach.h.fates, [[11, { sid: 'SM9', to: THEM, status: 'undelivered', code: '30005' }]]); assert.strictEqual(w.took.length, 0);
+  });
+  await test('every word that comes in by text is heard for STOP and START, and a phone that said STOP is not texted', async () => {
+    const reach = heard(), w = world({ reach }); w.answer(11, WORD, { [OUR]: { sms: 1 } }); const p = { MessageSid: 'SM8', AccountSid: SID, From: THEM, To: OUR, Body: 'STOP', NumMedia: '0' };
+    assert.strictEqual((await w.m.hooked(WORD, 'sms', 'POST', { 'x-twilio-signature': T.signature(TOKEN, twilioHook('sms'), p) }, form(p), {})).status, 200); await w.run();
+    assert.deepStrictEqual(reach.h.said, [[11, THEM, 'STOP']]); assert.strictEqual(w.took.length, 1, 'the word itself is still in the conversation');
+    reach.h.stopped.add(THEM); await assert.rejects(w.m.send({ id: 5 }, ME, { connection: 'TwilioTest', from: OUR, to: THEM, text: 'Hello' }), /answered STOP/); assert.strictEqual(w.tw.sent.length, 0);
+    // a number that is not answered here would not have heard a START: Twilio is asked, and once a text goes the STOP is over
+    const r2 = heard(), v = world({ reach: r2 }); r2.h.stopped.add(THEM); assert.strictEqual(await v.m.heldBack(11, OUR, THEM), false);
+    await v.m.send({ id: 5 }, ME, { connection: 'TwilioTest', from: OUR, to: THEM, text: 'Hello' }); assert.strictEqual(v.tw.sent.length, 1); assert.strictEqual(r2.h.stopped.size, 0);
+  });
   await test('a call to an address nobody was given is not answered, whatever it carries', async () => {
     const w = world();
     assert.strictEqual((await w.m.hooked('nope', 'sms', 'POST', {}, 'a=b', {})).status, 404);

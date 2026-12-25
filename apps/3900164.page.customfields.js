@@ -113,6 +113,7 @@
       if (d) d.hidden = !open;
       if (t) t.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
+    if (open) pmsMailOpen();
   }
   // a press anywhere on a connection's row opens or closes its details, as its arrow does (its name still leads to its entity)
   document.addEventListener('click', e => { const row = !e.target.closest('[data-pmswide], a, button, select, input') && e.target.closest('.pmsl'), t = e.target.closest('[data-pmswide]') || (row && row.querySelector('[data-pmswide]')); if (t) pmsOpenUp(t.dataset.pmswide, t.getAttribute('aria-expanded') !== 'true'); });
@@ -149,7 +150,7 @@
     if (!r.allowed && !mine.length) return '';
     pmsSeen = r;
     for (const c of mine) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
-    ready = () => { for (const c of mine) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); };
+    ready = () => { pmsMailOpen(); for (const c of mine) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); };
     return '<section class="pmsat"><h2 class="sec cnxh"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '<b>' + n(mine.length) + '</b></span>' + (mine.length ? cnxClock() : '') + '</h2>'
       + (mine.length ? '<div class="pmscs cnx">' + mine.map(c => pmsCard(c, r)).join('') + '</div>' : '')
       + (r.allowed && p.connectable ? '<p class="pad"><button type="button" class="btn small" data-pmsopen="' + esc(p.handle) + '">' + pic('PMSConnect', 'plus') + esc(W('PMSConnect')) + '</button></p>' : '') + '</section>';

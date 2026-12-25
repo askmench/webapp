@@ -35,7 +35,7 @@
      Messages do; every other list's button is pressed by itself when the end of its list comes near the screen, and again
      while it stays near, and it reads "Loading more…" in place of a button. Pressed by hand it still works, should the browser
      not say what is in view. */
-  const AUTO_MORE = '[data-drvmore],[data-agrmore],[data-aimore],[data-recentmore],[data-lvmore],[data-pfpmore],[data-pfrmore],[data-pmsmore],[data-lmemore],[data-xmore]';
+  const AUTO_MORE = '[data-drvmore],[data-agrmore],[data-invmore],[data-aimore],[data-recentmore],[data-lvmore],[data-pfpmore],[data-pfrmore],[data-pmsmore],[data-lmemore],[data-xmore]';
   const autoNear = b => { const r = b.getBoundingClientRect(); return r.width + r.height > 0 && r.top < window.innerHeight + Math.max(600, window.innerHeight); };
   async function autoPump(b) {
     if (b.dataset.pumping) return; b.dataset.pumping = '1';

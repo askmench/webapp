@@ -15,9 +15,9 @@ for (const list of ['MORE', 'COUNTED', 'UNSAID']) for (const m of at('const ' + 
 // What nobody signed in is asked to be: signing in and out, and two that see for themselves who asks
 assert.deepStrictEqual(groups.anyone.sort(), ['login/start', 'login/verify', 'logout', 'new', 'order', 'signup']);
 // Never through a key: what makes or takes back a key, opens a secret, spends or moves money, lets another person in, or is an administrator's
-for (const name of ['keys', 'connect', 'vault', 'spaces', 'payroll', 'geniebilling/card/start', 'geniebilling/card/done', 'geniebilling/card', 'geniebilling/pay', 'geniebilling/admin', 'pms/act', 'pms/serve', 'allmodels/key', 'allmodels/read', 'duplicatecontacts', 'domains/make', 'domains/close', 'tasks/checkoutsync', 'chromeextension/keep', 'customagents']) assert.strictEqual(all.get(name), 'here', name);
-// Nor through a loop: whoever signs in as another, a member's own past brought in, a fork, and the windows that ask an AI
-for (const name of ['loginas', 'loginas/back', 'fork/make', 'mydata', 'mydata/bring', 'contextserver', 'context', 'aiedit', 'shareresults', 'distill', 'knowledgesources']) assert.strictEqual(all.get(name), 'person', name);
+for (const name of ['keys', 'connect', 'vault', 'spaces', 'payroll', 'geniebilling/card/start', 'geniebilling/card/done', 'geniebilling/card', 'geniebilling/pay', 'geniebilling/admin', 'pms/act', 'pms/serve', 'pms/mailback', 'calendar/event', 'invoices/sell', 'allmodels/key', 'allmodels/read', 'duplicatecontacts', 'domains/make', 'domains/close', 'tasks/checkoutsync', 'chromeextension/keep', 'customagents']) assert.strictEqual(all.get(name), 'here', name);
+// Nor through a loop: an intent sent to a list, whoever signs in as another, a member's own past brought in, a fork, and the windows that ask an AI
+for (const name of ['tolist', 'loginas', 'loginas/back', 'fork/make', 'mydata', 'mydata/bring', 'contextserver', 'context', 'aiedit', 'shareresults', 'distill', 'knowledgesources']) assert.strictEqual(all.get(name), 'person', name);
 
 // Who each group lets through
 const shut = new Function('Sx', at('function shut(who, me, req) {', '\nasync function through') + '\nreturn shut;')(require('./say')), req = site => ({ headers: site ? { 'sec-fetch-site': site } : {} });

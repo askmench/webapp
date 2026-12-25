@@ -24,7 +24,8 @@ const { pack, unpack } = require('../answers');                 // several answe
 const TYPE = { next: 4228, mention: 31835, start: 4235, went: 4559, skip: 31022, choose: 7712 };
 // What an intent asks of whoever walks through it: each is an entity the intent mentions, as the ledger lists them under @HumanReplies.
 const ASKS = { 6684: 'single', 7231: 'multi', 6683: 'text', 30350: 'date', 31794: 'number', 42915: 'url', 7637: 'file' };
-const PAY = [26560], INVOICE = 43758, REQUIRED = 28239;     // @Ticket takes a payment on the spot, which is not connected; @Required: no passing without an answer
+const PAY = [26560], INVOICE = 43758, REQUIRED = 28239;     // @Ticket took a payment on the spot on the earlier platform: on sale only in a part that makes an invoice (apps/43758.js); @Required: no passing without an answer
+const MOST_EACH = 29651, LEAST_EACH = 31008, STOCK = 26189;  // @MaxperCart and @MinperCart: how many of a ticket one member may take, asked for as a number where it is more than one; @TotalAvailable: how many there are
 // @PayPalInvoice starts the part of a tree an invoice is made from (apps/43758.js): it is gone through like any intent, and the
 // invoice goes out once the member has finished that part
 // @TextUpload: "Text Upload can be achieved by selecting both File Upload and Text Answer together ... we can completely
@@ -32,7 +33,8 @@ const PAY = [26560], INVOICE = 43758, REQUIRED = 28239;     // @Ticket takes a p
 // together.
 const BOTH = { 42994: ['file', 'text'] };
 const WRITTEN = ['text', 'date', 'number', 'url'];            // the forms answered in writing
-const MARKS = [...Object.keys(ASKS).map(Number), ...Object.keys(BOTH).map(Number), ...PAY, INVOICE, REQUIRED];
+const MARKS = [...Object.keys(ASKS).map(Number), ...Object.keys(BOTH).map(Number), ...PAY, INVOICE, REQUIRED, MOST_EACH, LEAST_EACH, STOCK];
+const whole = v => { const m = /^\s*(\d{1,3})\s*$/.exec(String(v ?? '')); return m ? Number(m[1]) : 0; };
 const VOID = 44395, N = Number, MOST = 5000;                // the longest written answer
 
 // The marks of many intents at once: id → { input, required, pay }
@@ -40,7 +42,7 @@ const VOID = 44395, N = Number, MOST = 5000;                // the longest writt
 async function marksOf(q, ids, sign = 0) {
   const out = new Map();
   if (!ids.length) return out;
-  for (const r of await q(`SELECT intent_in, entity_in FROM mench.links WHERE type = $1 AND intent_in = ANY($2) AND entity_in = ANY($3) AND intent_out IS NULL ORDER BY id`, [TYPE.mention, ids, sign ? [...MARKS, sign] : MARKS])) {
+  for (const r of await q(`SELECT intent_in, entity_in, value FROM mench.links WHERE type = $1 AND intent_in = ANY($2) AND entity_in = ANY($3) AND intent_out IS NULL ORDER BY id`, [TYPE.mention, ids, sign ? [...MARKS, sign] : MARKS])) {
     const m = out.get(String(r.intent_in)) || { input: null, inputs: [], required: false, pay: false, invoice: false }, u = N(r.entity_in);
     // every form the intent references is asked, together, in the order the intent names them; an intent picks one or several,
     // never both: the first of the two it names
@@ -52,8 +54,10 @@ async function marksOf(q, ids, sign = 0) {
     if (u === REQUIRED) m.required = true;
     if (PAY.includes(u)) m.pay = true;
     if (u === INVOICE) m.invoice = true;
+    if (u === MOST_EACH) m.most = whole(r.value); if (u === LEAST_EACH) m.least = whole(r.value); if (u === STOCK && String(r.value ?? '').trim()) m.stock = whole(r.value);
     out.set(String(r.intent_in), m);
   }
+  for (const m of out.values()) { if (!m.pay) delete m.stock; if (!m.pay || !(m.most > 1)) { delete m.most; delete m.least; continue; } if (!m.inputs.length) { m.inputs = ['number']; m.input = 'number'; m.required = true; } }
   return out;
 }
 const clean = (input, raw) => {
@@ -67,7 +71,7 @@ const clean = (input, raw) => {
 };
 
 const QUIET = /^\u2063[0-9a-f]{32}$/;      // the random value a hidden link carries (see noise in server.js): not an answer
-module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false', noise = async () => null, perStart = async () => 0, sign = async () => 0, signature = () => ({ bad: 'x' }) }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false', noise = async () => null, perStart = async () => 0, sign = async () => 0, signature = () => ({ bad: 'x' }), onSale = async () => false }) => {
   const { Say, Refuse } = pub;
   const IS_OPEN = OPEN.replace('$L', '$2');
   const mayStep = often(900);                                // steps an hour for one member: a long tree walked twice, and then some
@@ -130,7 +134,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       const isRoot = String(root.id) === String(intent.id);
       if (!isRoot && !(await run(`WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.intent_out FROM t JOIN mench.links l ON l.intent_in = t.id AND l.type = $2 AND l.intent_out IS NOT NULL) SELECT 1 FROM t WHERE t.id = $3 LIMIT 1`, [root.id, TYPE.next, intent.id])).length) throw new Say(Sx('SayThatIntentIsNotPartOfThisTree', "That {intent} is not part of this tree"));
       const m = (await marksOf(run, [String(intent.id)], await sign())).get(String(intent.id)) || { input: null, required: false, pay: false };
-      if (m.pay) throw new Say(Sx('SayThisStepTakesAPaymentAndPaymentsAreNotConnec4qvl', "This {step} takes a payment, and payments are not connected yet"));
+      if (m.pay && !(await onSale(run, root.id, intent.id))) throw new Say(Sx('SayThisIsNotOnSaleNow', "This is not on sale now"));
       const kids = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out WHERE l.type = $3 AND l.intent_in = $1 AND l.entity_in IS NULL AND l.entity_out IS NULL`, [intent.id, LIMITS, TYPE.next]);
       const open = kids.filter(k => k.open || k.granted || N(k.creator) === me.id || me.admin);
       let chains = 0;
@@ -165,6 +169,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       for (const k of written) {
         const c = clean(k, many ? (body.values && typeof body.values === 'object' ? body.values[k] : '') : body.value);
         if (c.bad) throw new Say(c.bad);
+        if (c.v && k === 'number' && m.most && !(/^\d+$/.test(c.v) && Number(c.v) >= Math.max(1, m.least || 1) && Number(c.v) <= m.most)) throw new Say(Sx('SayTakeFromTo9f6o', "Take from {} to {}", Math.max(1, m.least || 1), m.most));
         if (c.v) parts[k] = c.v;
         else if (!many && m.required) throw new Say(Sx('SayThisStepAsksForAnAnswer', "This {step} asks for an answer"));
         else if (many) missing.push(k === 'text' ? Sx('SayYourAnswerInWords8kad', "your answer in words") : k === 'date' ? Sx('SayADate8qf0', "a date") : k === 'number' ? Sx('SayANumber5ci0', "a number") : Sx('SayAWebAddress6v3w', "a web address"));

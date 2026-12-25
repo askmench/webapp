@@ -42,8 +42,9 @@
     const hourName = h => set.hour12 ? ((h % 12) || 12) + (h < 12 ? ' am' : ' pm') : pad(h) + ':00';
     const hrefOf = p => p.task ? urlOf('tasks') + '?task=' + encodeURIComponent(p.hashtag) : '/' + p.hashtag;
     const named = p => p.closed ? '#' + esc(p.hashtag) : esc(p.title || '#' + p.hashtag);
-    const dim = x => aside(x) ? ' gone' : '';
-    const chip = (x, timed) => '<a class="cchip' + (x.intent.task ? ' task' : '') + dim(x) + '" href="' + esc(hrefOf(x.intent)) + '" title="' + esc(x.field.name + ': ' + (x.intent.title || '#' + x.intent.hashtag) + (aside(x) ? ' (' + (x.over ? Tx('SayOver7lys', "over") : Tx('SayStillToCome4inn', "still to come")) + ')' : '')) + '">' + (x.time && !timed ? '<b>' + esc(clock(x.time)) + '</b>' : '') + named(x.intent) + '</a>';
+    const dim = x => aside(x) ? ' gone' : '', evOf = x => x.event ? ' data-calev="' + esc(x.intent.hashtag) + '"' : '', kindOf = x => x.intent.task ? ' task' : x.event ? ' ev' : '';      // (an event of a connected calendar opens in a window: apps/44349.page.events.js)
+    const span = x => clock(x.time) + (x.until ? ' – ' + clock(x.until) : '');
+    const chip = (x, timed) => '<a class="cchip' + kindOf(x) + dim(x) + '"' + evOf(x) + ' href="' + esc(hrefOf(x.intent)) + '" title="' + esc(x.field.name + ': ' + (x.intent.title || '#' + x.intent.hashtag) + (aside(x) ? ' (' + (x.over ? Tx('SayOver7lys', "over") : Tx('SayStillToCome4inn', "still to come")) + ')' : '')) + '">' + (x.time && !timed ? '<b>' + esc(clock(x.time)) + '</b>' : '') + named(x.intent) + '</a>';
     const weekend = d => d.getDay() === 0 || d.getDay() === 6;
     const isoWeek = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const k = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - k); const y = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y) / 86400000 + 1) / 7); };
     const days = Array.from({ length: count }, (_, i) => dayAt(shift(from, i))).filter(d => set.weekends || view === 'day' || !weekend(d));
@@ -78,12 +79,12 @@
       body = '<div class="ctgrid' + (view === 'day' ? ' cdayv' : '') + '" role="grid" aria-label="' + esc(title) + '" style="--cols:' + days.length + '">' + head + allDay + rows + '</div>';
     }
     function calLine(x) {
-      return '<a class="cline' + (x.intent.task ? ' task' : '') + dim(x) + '" href="' + esc(hrefOf(x.intent)) + '"><b>' + esc(clock(x.time)) + '</b><span>' + named(x.intent) + '</span><small>' + esc(x.field.name) + '</small></a>';
+      return '<a class="cline' + kindOf(x) + dim(x) + '"' + evOf(x) + ' href="' + esc(hrefOf(x.intent)) + '"><b>' + esc(span(x)) + '</b><span>' + named(x.intent) + '</span><small>' + esc(x.field.name) + '</small></a>';
     }
     function calAgenda(day, sel) {
       const d = dayAt(day);
       return '<section class="cagenda" aria-live="polite"><h2><a data-keep href="' + esc(at({ v: 'day', d: day })) + '">' + esc(d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + '</a></h2>'
-        + (sel.dates.length || sel.posted.length ? '<ul>' + sel.dates.map(x => '<li class="' + dim(x).trim() + '"><span class="ctime">' + esc(clock(x.time) || Tx('SayAllDay', "All day")) + '</span><a href="' + esc(hrefOf(x.intent)) + '">' + (x.intent.task ? icon('list-check') : icon('hashtag')) + '<span><b>' + named(x.intent) + '</b><small>' + esc(x.field.name) + '</small></span></a></li>').join('')
+        + (sel.dates.length || sel.posted.length ? '<ul>' + sel.dates.map(x => '<li class="' + dim(x).trim() + '"><span class="ctime">' + esc(span(x) || Tx('SayAllDay', "All day")) + '</span><a' + evOf(x) + ' href="' + esc(hrefOf(x.intent)) + '">' + (x.intent.task ? icon('list-check') : x.event ? icon('calendar') : icon('hashtag')) + '<span><b>' + named(x.intent) + '</b><small>' + esc(x.field.name) + '</small></span></a></li>').join('')
             + sel.posted.map(x => '<li class="wrote' + dim({ over: true }) + '"><span class="ctime">' + esc(clock(new Date(x.at).toTimeString().slice(0, 5))) + '</span><a href="/' + esc(x.intent.hashtag) + '">' + icon('feather') + '<span><b>' + named(x.intent) + '</b><small>' + Hx('SayYouWroteIt', "You wrote it") + '</small></span></a></li>').join('') + '</ul>'
           : '<p class="dim">' + Hx('SayNothingOnThisDay7r0e', "Nothing on this day.") + '</p>') + '</section>';
     }
@@ -96,8 +97,9 @@
     const VIEWS = [['month', 'CalendarMonthView'], ['week', 'CalendarWeekView'], ['day', 'CalendarDayView']];
     const views_ = '<span class="cviews" role="group" aria-label="' + esc(W('CalendarViews')) + '">' + inOrder('CalendarViews', VIEWS, x => x[1]).map(([v, h]) => '<a data-keep class="pfchip' + (view === v ? ' on' : '') + '" href="' + esc(at({ v, d: focus })) + '"' + (view === v ? ' aria-current="page"' : '') + '>' + esc(W(h)) + '</a>').join('') + '</span>';
     const nav = '<span class="cnav"><a class="btn line small" data-keep href="' + esc(at({ d: step(-1) })) + '" aria-label="' + Hx('SayEarlier', "Earlier") + '">' + icon('chevron-left') + '</a><a class="btn line small" data-keep href="' + esc(at({ d: today })) + '">' + Hx('SayToday', "Today") + '</a><a class="btn line small" data-keep href="' + esc(at({ d: step(1) })) + '" aria-label="' + Hx('SayLater', "Later") + '">' + icon('chevron-right') + '</a>'
+      + (r.own ? '<button type="button" class="btn small" data-calnew="' + esc(pick) + '" aria-label="' + Hx('SayNewEvent', "New event") + '" title="' + Hx('SayNewEvent', "New event") + '">' + icon('plus') + '</button>' : '')
       + '<button type="button" class="btn line small" data-calset aria-expanded="' + !!cal.open + '" aria-label="' + esc(W('CalendarSettings')) + '" title="' + esc(W('CalendarSettings')) + '">' + icon('gear') + '</button></span>';
-    if (r.multi !== undefined) cal.multi = !!r.multi;
+    if (r.multi !== undefined) cal.multi = !!r.multi; cal.connected = !!r.connected;
     const onlyBar = only ? '<p class="conly">' + pic('TaskCalendar', 'calendar') + '<span>' + Hx('SayOnlyYourOwnOpenTasks', "Only your own open {tasks}") + '</span><a data-keep href="' + esc(urlOf('calendar') + (location.search ? '?' + (a => { a.delete('only'); return a; })(new URLSearchParams(location.search)) : '')) + '">' + Hx('SayShowEverything', "Show everything") + '</a><a href="' + esc(urlOf('tasks')) + '">' + esc(W('tasks')) + '</a></p>' : '';
     return appHead('calendar', nav) + (cal.multi ? calKinds('MyCalendar') : '') + onlyBar + shows + (cal.open ? calSettings() : '') + '<div class="cbar"><h2 class="ctitle">' + esc(title) + '</h2>' + views_ + '</div>' + body;
   };
@@ -113,7 +115,8 @@
     return '<section class="csets" aria-label="' + esc(W('CalendarSettings')) + '"><h2>' + esc(W('CalendarSettings')) + '</h2><div class="csetgrid">'
       + inOrder('CalendarSettings', CAL_SETTINGS, x => x[0]).map(([h, cs]) => '<label><span>' + esc(W(h)) + '</span><select data-calsetting="' + h + '">'
         + inOrder(h, cs).map(c => '<option value="' + c + '"' + (chosen[h] === c ? ' selected' : '') + '>' + esc(W(c)) + '</option>').join('') + '</select></label>').join('')
-      + '</div><p class="hint">' + Hx('SayTheseAreYoursAloneEachIsSavedAsSoonAsYouChoo9f7b', "These are yours alone. Each is saved as soon as you choose it.") + '</p></section>';
+      + '</div><p class="hint">' + Hx('SayTheseAreYoursAloneEachIsSavedAsSoonAsYouChoo9f7b', "These are yours alone. Each is saved as soon as you choose it.")
+      + (ME && ME.admin && !cal.connected ? ' ' + Hx('SayConnectYourGoogleCalendarInAndItsEventsShowH5g8t', "Connect your {Google Calendar} in {}, and its events show here.", '<a class="u" href="' + urlOf('pms') + '">' + esc(W(APP_VIEWS.pms)) + '</a>') : '') + '</p></section>';
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-calset]'); if (!b) return; e.preventDefault(); cal.open = !cal.open; render(); });
   document.addEventListener('change', async e => {

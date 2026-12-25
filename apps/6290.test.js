@@ -78,5 +78,32 @@ const make = pp => paypal({ fetch: pp.fetch, base: 'https://live.test', sandbox:
     const a = paypal({ fetch: async () => { throw new Error('no network'); }, base: 'https://live.test', sandbox: 'https://sandbox.test', sleep: async () => {} });
     await assert.rejects(a.issue({ id: ID, secret: SECRET }), e => e.kind === 'network');
   });
+  await test('PayPal is asked to call when an invoice changes, and says so in words when it will not', async () => {
+    const asked = [], a = paypal({ base: 'https://live.test', sleep: async () => {}, fetch: async (url, o) => { asked.push([o.method, url.replace('https://live.test', ''), o.body && JSON.parse(o.body)]);
+      return url.endsWith('/refused') ? null : { status: o.method === 'DELETE' ? 204 : asked.length > 2 ? 403 : 201, text: async () => o.method === 'DELETE' ? '' : JSON.stringify(asked.length > 2 ? { message: 'Authorization failed' } : { id: 'WH1' }) }; } });
+    const client = a.open({ token: JSON.stringify({ m: 'live', t: 'x' }) });
+    assert.deepStrictEqual(await a.hooks.on(client, 'https://mench.com/api/pms/hook/abc'), { id: 'WH1', secret: '' });
+    assert.strictEqual(asked[0][2].url, 'https://mench.com/api/pms/hook/abc'); assert.ok(asked[0][2].event_types.some(e => e.name === 'INVOICING.INVOICE.PAID'));
+    assert.strictEqual(await a.hooks.off(client, 'WH1'), true); assert.deepStrictEqual(asked[1].slice(0, 2), ['DELETE', '/v1/notifications/webhooks/WH1']);
+    await assert.rejects(a.hooks.on(client, 'https://mench.com/x'), /say when an invoice changes: Authorization failed/);
+  });
+  await test('a call is believed when PayPal signed it for this webhook, with a certificate PayPal serves', async () => {
+    const crypto = require('crypto'), { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }), served = [];
+    const a = paypal({ base: 'https://live.test', sandbox: 'https://sandbox.test', fetch: async url => { served.push(url); return { status: 200, text: async () => publicKey.export({ type: 'spki', format: 'pem' }) }; } });
+    const raw = JSON.stringify({ event_type: 'INVOICING.INVOICE.PAID', resource: { id: 'INV2-ABCD-EFGH-JKLM-NPQR' }, summary: 'Paid – thank you' });
+    const call = (over = {}, webhook = 'WH1', body = raw) => ({ 'paypal-transmission-id': 't1', 'paypal-transmission-time': '2026-12-22T22:00:00Z', 'paypal-cert-url': 'https://live.test/v1/notifications/certs/CERT-1',
+      'paypal-transmission-sig': crypto.sign('sha256', Buffer.from(['t1', '2026-12-22T22:00:00Z', webhook, require('zlib').crc32(body)].join('|')), privateKey).toString('base64'), ...over });
+    assert.strictEqual(await a.hooks.signed('', call(), raw, { id: 'WH1' }), 't1');
+    assert.strictEqual(await a.hooks.signed('', call(), raw.replace('PAID', 'SENT'), { id: 'WH1' }), '', 'other words');
+    assert.strictEqual(await a.hooks.signed('', call({}, 'WH2'), raw, { id: 'WH1' }), '', 'signed for another webhook');
+    assert.strictEqual(await a.hooks.signed('', call({ 'paypal-cert-url': 'https://live.test.evil.example/cert' }), raw, { id: 'WH1' }), '', 'a certificate from elsewhere');
+    assert.strictEqual(await a.hooks.signed('', {}, raw, { id: 'WH1' }), '', 'not signed'); assert.strictEqual(served.length, 1, 'the certificate is read once, and only from PayPal');
+  });
+  await test('what a call is about: which invoice, and nothing it says of it', () => {
+    const { hooks } = paypal({});
+    assert.deepStrictEqual(hooks.tells({ resource: { id: 'INV2-ABCD-EFGH-JKLM-NPQR', status: 'PAID' } }), { invoice: 'INV2-ABCD-EFGH-JKLM-NPQR' });
+    assert.deepStrictEqual(hooks.tells({ resource: { invoice: { id: 'INV2-ABCD-EFGH-JKLM-NPQR' } } }), { invoice: 'INV2-ABCD-EFGH-JKLM-NPQR' });
+    for (const x of [null, {}, { resource: { id: 'PAY-1' } }, { resource: { id: "INV2-'; drop" } }]) assert.strictEqual(hooks.tells(x), null);
+  });
   console.log('paypal: ' + passed + ' tests passed' + (process.exitCode ? ', some failed' : ''));
 })();

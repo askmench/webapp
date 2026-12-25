@@ -20,7 +20,7 @@
       + '<p class="dim small">' + Hx('SayASixDigitCodeComesToYouByEmailOrByTextThereI20j2', "A six-digit code comes to you by email or by text. There is no password, and if you are new here, this is also how an account begins.") + '</p></div>'
       + '<div data-step2 hidden><p class="sent" data-sent></p><label for="code">' + esc(W('LoginCode')) + '</label>'
       + '<input class="field big code" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······">'
-      + '<button class="btn big" name="go" value="verify">' + esc(W('login')) + '</button>'
+      + '<button class="btn big" name="go" value="verify">' + esc(W('login')) + '</button><p class="dim small" data-late></p>'
       + '<p class="dim small"><button type="button" class="linkish" data-again>' + Hx('SayUseAnotherEmailOrNumber', "Use another email or number") + '</button></p></div>'
       + '<p class="err" data-msg role="status"></p></form>' + powered + '</div>';
   };
@@ -78,6 +78,7 @@
         if (!r.ok) { msg.textContent = r.error; return; }
         f.dataset.ticket = r.ticket || ''; f.querySelector('[data-step1]').hidden = true; step2.hidden = false;
         const sent = f.querySelector('[data-sent]'); if (sent) sent.innerHTML = Hx('SayACodeIsOnItsWayToItExpiresIn10Minutes8wqd', "A code is on its way to {}. It expires in 10 minutes.", '<b>' + esc(contact) + '</b>');
+        const late = f.querySelector('[data-late]'); if (late) late.textContent = by === 'text' ? (r.from ? Tx('SayNothingAfterAMinuteLookInYourEmailTooIfYouOn1u9o', "Nothing after a minute? Look in your email too. If you once answered STOP to our texts, send START to {} and ask again.", r.from) : Tx('SayNothingAfterAMinuteLookInYourEmailToo37gl', "Nothing after a minute? Look in your email too.")) : Tx('SayNothingAfterAMinuteLookInYourSpamFolderToo6vu9', "Nothing after a minute? Look in your spam folder too.");
         f.code.value = ''; f.code.focus();
       }
     } catch (err) { msg.textContent = Tx('SayThatDidNotGoThroughTryAgainInAMoment6o3t', "That did not go through. Try again in a moment."); }

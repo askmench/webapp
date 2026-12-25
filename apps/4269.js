@@ -8,8 +8,8 @@ const born = require('../born'), pub = require('../publish'), siteKey = require(
 const Sx = require('../say');
 
 module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PHONE, UNTIL_BACK, ENTITY_CHAIN, beat, contactOf,
-  findMember, freeHandle, ledgerAdmins, legend, memberBy, members, oneLine, pool, q, quiet, sendEmail, sendText, sessionCookie,
-  sign, social, log = line => console.log(line) }) => {
+  findMember, freeHandle, ledgerAdmins, legend, memberBy, members, oneLine, pool, q, quiet, reach, sendEmail, sendText, sessionCookie,
+  sign, social, textsVia, log = line => console.log(line) }) => {
   // one member, as they sign in or join: their session is given what the chain says now
   async function checkAdmin(uid) {
     const yes = (await ledgerAdmins(uid)).includes(Number(uid));
@@ -37,7 +37,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
   // Codes for people who are not members yet are rationed more tightly. A text goes to a number in any country, but texts
   // to numbers that are not members' are rationed by where they go (see mayText): a sign-up form that texts the whole world
   // is what "SMS pumping" fraud runs up bills through, and it shows as a burst of texts to one country or one range.
-  async function loginStart(site, body, ip) {
+  async function codeFor(site, body, ip) {
     const typed = String(body.contact || '').trim().toLowerCase().slice(0, 254), who = await findMember(typed), now = Date.now();
     const fresh = who ? null : siteKey.email(typed) ? { field: EMAIL, text: siteKey.email(typed) } : siteKey.phone(typed) ? { field: PHONE, text: siteKey.phone(typed) } : null;
     if (!mayAsk(who ? 'member ' + who.id : fresh ? fresh.text : typed, ip, now)) return { ok: false, error: Sx('SayPleaseWaitALittleBeforeAskingForAnotherCode', "Please wait a little before asking for another code") };
@@ -52,9 +52,12 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     const line = withCode(Sx('SayIsYourForItExpiresInMinutes8dop', "{} is your {} for {}. It expires in {} minutes.", code, called, site.name, valid), code + ' is your ' + called + ' for ' + site.name + '. It expires in ' + valid + ' minutes.');
     const until = now + valid * 60000; let field, to;
     if (who) {
-      const reach = async f => who.field === f ? who.text : contactOf(who.id, f);
-      field = body.by === 'text' ? PHONE : EMAIL; to = await reach(field);
-      if (!to) { field = field === PHONE ? EMAIL : PHONE; to = await reach(field); }
+      const where = async f => who.field === f ? who.text : contactOf(who.id, f);
+      field = body.by === 'text' ? PHONE : EMAIL; to = await where(field);
+      // one that cannot be reached (a phone that answered STOP or whose last code failed, an address that bounced) gives way to the other
+      const fails = async (f, text) => f === PHONE ? await stopped(site, text) || await reach.textFails(text) : await reach.never(text) === 'bounced';
+      const other = field === PHONE ? EMAIL : PHONE, also = !to || await fails(field, to).catch(() => false) ? await where(other) : '';
+      if (also && !(to && await fails(other, also).catch(() => false))) { field = other; to = also; }
       codes.set(who.text, { hash: sha(code), entity: who.id, until, tries: 0 });
       if (DEV) console.log('[dev] sign-in code for member ' + who.id + ' by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
     } else {
@@ -67,6 +70,13 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     if (!DEV) (field === PHONE ? sendText(to, line, site) : sendEmail(to, withCode(Sx('SayIsYourFor13ed', "{} is your {} for {}", code, called, site.name), code + ' is your ' + called + ' for ' + site.name), line + '\n\n' + Sx('SayIfYouDidNotAskForItYouCanIgnoreThisMessage29ga', "If you did not ask for it, you can ignore this message."), site))
       .then(() => log('[sign-in] a code went out by ' + (field === PHONE ? 'text' : 'email') + (who ? '' : ' to someone new')), e => console.error('[sign-in] the code was not sent by ' + (field === PHONE ? 'text' : 'email') + ': ' + quiet(e)));
     return { ok: true, ticket: await slip(who ? who.text : to, code, until) };
+  }
+  // The number a code comes from by text is said to whoever asks for one, member or not, where it is known without asking Twilio:
+  // somebody who once answered STOP to it sends it START
+  const stopped = async (site, phone) => { const via = await textsVia(site); return !!(via && via.conn) && await reach.textHeld(via.conn.id, phone); };
+  async function loginStart(site, body, ip) {
+    const r = await codeFor(site, body, ip), via = r.ok && body.by === 'text' ? await textsVia(site) : null, from = via ? via.value || via.from || '' : '';
+    return from ? { ...r, from } : r;
   }
   // Texts to numbers that are not members' yet, by where they go. Outside North America: 6 an hour to one country (the
   // first three digits), 3 an hour to one range (the first six). North America: 30 and 6. SMS_COUNTRIES, when set, lists

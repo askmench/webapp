@@ -4,7 +4,8 @@
 const assert = require('assert');
 const make = require('./43758');
 let passed = 0;
-const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e && e.message)); process.exitCode = 1; } };
+const waits = [];
+const test = (name, fn) => { const bad = e => { console.error('FAILED: ' + name + '\n  ' + (e && e.message)); process.exitCode = 1; }; try { const r = fn(); if (r && r.then) waits.push(r.then(() => { passed++; }, bad)); else passed++; } catch (e) { bad(e); } };
 const INV = make({ q: async () => [], pool: null });
 const SINGLE = 6684, MULTI = 7231, NUMBER = 31794, PRICE = 26562, INVOICE = 43758, DUE = 44378, MIN = 44379, NO_REFUNDS = 30615;
 const intent = (id, title, next = [], marks = {}, creator = 1, currency = '') => [String(id), { id: String(id), hashtag: 'P' + id, creator, title, next: next.map(String), marks: new Map(Object.entries(marks).map(([k, v]) => [Number(k), String(v)])), currency }];
@@ -64,4 +65,93 @@ test('the same answers make the same print, and other answers another', () => {
   assert.strictEqual(of(walk({ 3: '', 4: '', 7: '2', 8: '' }, { 4: [5] })), of(walk({ 3: '', 4: '', 7: '2', 8: '' }, { 4: [5] })));
   assert.notStrictEqual(of(walk({ 3: '', 4: '', 7: '2', 8: '' }, { 4: [5] })), of(walk({ 3: '', 4: '', 7: '3', 8: '' }, { 4: [5] })));
 });
-console.log(process.exitCode ? 'invoices: some tests failed' : 'invoices: ' + passed + ' tests passed');
+// the rules a note's price may say beside its amount: 900 nights, 901 people, 902 tax, 903 after the payment
+const RULE = { tax: 902, after: 903, by: new Map([[900, 'Per Night'], [901, 'Per Person']]) }, DATE = 30350;
+const ruled = (...intents) => ({ root: '1', starts: ['3'], rule: RULE, intents: new Map(intents) });
+const bill = (t, w) => INV.invoiceOf(t, '3', INV.wayOf(t, w, '3').way, all, w.went);
+test('a price for each night and each person is that many of it, asked anywhere in the tree', () => {
+  const t = ruled(intent(1, 'Join', [10, 11, 12, 3]), intent(10, 'Nights?', [], { [NUMBER]: '', 900: '' }), intent(11, 'Adults?', [], { [NUMBER]: '', 901: '' }), intent(12, 'Children?', [], { [NUMBER]: '', 901: '' }),
+    intent(3, 'Dues', [4], { [INVOICE]: '' }, 1, 'CAD'), intent(4, 'Dinner', [], { [PRICE]: '12', 900: '', 901: '' }));
+  const inv = bill(t, walk({ 10: '4', 11: '2', 12: '1', 3: '', 4: '' }));
+  assert.deepStrictEqual(inv.lines.map(l => [l.qty, l.unit, l.about]), [[12, 12, 'Per Night × 4 · Per Person × 3']]); assert.strictEqual(inv.total, 144);
+  assert.strictEqual(bill(t, walk({ 3: '', 4: '' })).lines.length, 0, 'not answered: none of it');
+});
+test('nights are also the days between two dates, over a month and a change of the clock', () => {
+  const t = ruled(intent(1, 'Book', [10, 11, 3]), intent(10, 'Arrive', [], { [DATE]: '', 900: '' }), intent(11, 'Leave', [], { [DATE]: '', 900: '' }), intent(3, 'A room', [], { [INVOICE]: '', [PRICE]: '90', 900: '' }, 1, 'CAD'));
+  assert.strictEqual(bill(t, walk({ 10: '2027-02-26', 11: '2027-03-01', 3: '' })).lines[0].qty, 3); assert.strictEqual(bill(t, walk({ 10: '2027-03-13', 11: '2027-03-15', 3: '' })).lines[0].qty, 2);
+  assert.strictEqual(bill(t, walk({ 10: '2027-02-26', 3: '' })).lines.length, 0, 'one date is no stay');
+});
+test('a discount in percent, then the tax on what is left, then a part due now in percent, and so many days to pay', () => {
+  const t = ruled(intent(1, 'Join', [3]), intent(3, 'Dues', [4, 5, 6], { [INVOICE]: '', [MIN]: '25%', [DUE]: '14 days', 902: 'GST 5%' }, 1, 'CAD'), intent(4, 'Ticket', [], { [PRICE]: '155' }), intent(5, 'Dinners', [], { [PRICE]: '96' }), intent(6, 'Early bird', [], { [PRICE]: '-10%' }));
+  const inv = bill(t, walk({ 3: '', 4: '', 5: '', 6: '' }));
+  assert.strictEqual(inv.discount, 25.1); assert.deepStrictEqual(inv.tax, [{ name: 'GST', percent: 5, amount: 11.3 }]); assert.strictEqual(inv.total, 237.2); assert.strictEqual(inv.min, 59.3);
+  assert.strictEqual(inv.due, new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10));
+});
+test('a line has its own tax where it says one: none, or two in one', () => {
+  const t = ruled(intent(1, 'Join', [3]), intent(3, 'Dues', [4, 5, 6], { [INVOICE]: '', 902: 'GST 5%' }, 1, 'CAD'), intent(4, 'Ticket', [], { [PRICE]: '100' }), intent(5, 'Gift', [], { [PRICE]: '40', 902: '0%' }), intent(6, 'Room', [], { [PRICE]: '100', 902: 'GST 5% + PST 8%' }));
+  const inv = bill(t, walk({ 3: '', 4: '', 5: '', 6: '' }));
+  assert.deepStrictEqual(inv.tax, [{ name: 'GST', percent: 5, amount: 5 }, { name: 'GST 5% + PST 8%', percent: 13, amount: 13 }]); assert.strictEqual(inv.total, 258); assert.strictEqual(inv.lines[1].tax, null);
+});
+test('a price, a tax or a count nobody can work out is named, and nothing is added up without it', () => {
+  const t = ruled(intent(1, 'Rent', [3]), intent(3, 'Rent', [4, 5, 6, 7], { [INVOICE]: '' }, 1, 'CAD'), intent(4, 'A bike', [], { [PRICE]: 'ten dollars' }), intent(5, 'A tent', [], { [PRICE]: '20', 900: '' }), intent(6, 'A map', [], { [PRICE]: '5', 902: 'some' }), intent(7, 'A fee', [], { [PRICE]: '10%' }));
+  assert.deepStrictEqual(bill(t, walk({ 3: '', 4: '', 5: '', 6: '', 7: '' })).bad, ['A bike', 'A tent', 'A map', 'A fee']);
+});
+test('a price changed since leaves the invoice standing; other choices do not; other answers that come to the same lines do', () => {
+  const same = INV.samePrint, t = tree(), w = walk({ 3: '', 4: '', 7: '2', 8: '' }, { 4: [5] }), before = bill(t, w).print; t.intents.get('5').marks.set(PRICE, '175');
+  assert.ok(same(before, bill(t, w).print), 'the same choices at another price'); assert.ok(!same(before, bill(t, walk({ 3: '', 4: '', 7: '3', 8: '' }, { 4: [5] })).print)); assert.ok(!same('', '')); assert.ok(!same(before, bill(t, walk({ 3: '', 4: '', 7: '2', 8: '' }, { 4: [6] })).print));
+  // an answer without a price of its own that leads to one: it is a choice all the same
+  const f = () => ruled(intent(1, 'Go', [3]), intent(3, 'Which way?', [4, 5], { [INVOICE]: '', [SINGLE]: '' }, 1, 'CAD'), intent(4, 'By bus', [6]), intent(5, 'By boat', [7]), intent(6, 'The bus', [], { [PRICE]: '20' }), intent(7, 'The boat', [], { [PRICE]: '50' }));
+  assert.ok(!same(bill(f(), walk({ 3: '', 4: '', 6: '' }, { 3: [4] })).print, bill(f(), walk({ 3: '', 5: '', 7: '' }, { 3: [5] })).print));
+});
+test('what waits for the payment is no part of the invoice, which is complete without it', () => {
+  const t = ruled(intent(1, 'Join', [3]), intent(3, 'Dues', [4, 5], { [INVOICE]: '' }, 1, 'CAD'), intent(4, 'Ticket', [], { [PRICE]: '100' }), intent(5, 'You are in', [6], { 903: '' }), intent(6, 'A shirt', [], { [PRICE]: '30' }));
+  const { way, complete } = INV.wayOf(t, walk({ 3: '', 4: '' }), '3'); assert.strictEqual(complete, true); assert.deepStrictEqual(way.map(w => w.intent.id), ['3', '4']);
+});
+test('two presses in one moment are one after the other, and another member waits for neither', async () => {
+  const did = [], slow = (name, ms) => async () => { did.push(name + ' begins'); await new Promise(r => setTimeout(r, ms)); did.push(name + ' ends'); return name; };
+  const got = await Promise.all([INV.turn('invoice:1:3', slow('first', 60)), INV.turn('invoice:1:3', slow('second', 5)), INV.turn('invoice:2:3', slow('other', 5))]);
+  assert.deepStrictEqual(got, ['first', 'second', 'other']);
+  assert.ok(did.indexOf('first ends') < did.indexOf('second begins'), did.join(', ')); assert.ok(did.indexOf('other ends') < did.indexOf('first ends'), did.join(', '));
+  await assert.rejects(INV.turn('invoice:1:3', async () => { throw new Error('PayPal said no'); }), /PayPal said no/);
+  assert.strictEqual(await INV.turn('invoice:1:3', async () => 'again'), 'again', 'one that failed gives its turn back');
+});
+test('a ticket that says how many one member may take is that many of it, as the member answers', () => {
+  const t = tree(), T = 26560, MAX = 29651; t.intents.get('7').marks = new Map([[T, ''], [MAX, '4'], [PRICE, '45']]);
+  const w = v => INV.wayOf(t, walk({ 3: '', 4: '', 7: v, 8: '' }, { 4: [6] }), '3').way;
+  assert.strictEqual(INV.invoiceOf(t, '3', w('3'), all).lines[1].qty, 3); assert.strictEqual(INV.invoiceOf(t, '3', w(''), all).lines.length, 1);
+  t.intents.get('7').marks.set(MAX, '1'); assert.strictEqual(INV.invoiceOf(t, '3', w(''), all).lines[1].qty, 1, 'one each: nothing is asked');
+  t.intents.get('7').marks = new Map([[MAX, '4'], [PRICE, '45']]); assert.strictEqual(INV.invoiceOf(t, '3', w(''), all).lines[1].qty, 1, 'the word stands alone on an intent that is no ticket');
+});
+
+// How invoices stand: a small ledger of invoice links, and a PayPal that says how each stands
+function stand(says, rows) {
+  const wrote = [], asked = [], day = '2026-12-22'; let next = 1000;
+  const q = async (sql, args = []) => /c\.type = \$1 AND l\.type = \$1/.test(sql) ? rows.filter(r => !args[1] || String(r.value).startsWith(args[1])) : /FROM mench\.intents WHERE id = ANY/.test(sql) ? [{ id: 3, hashtag: 'Dues', creator: 5, body: 'Camp dues' }]
+    : /SELECT id FROM mench\.entities WHERE id = ANY/.test(sql) ? (args[1] === 6 ? [{ id: 900 }] : []) : /handle, name, cover/.test(sql) ? args[0].map(id => ({ id, handle: 'm' + id, name: 'Member ' + id, cover: '' })) : /count\(\*\)/.test(sql) ? [{ n: 0 }] : [];
+  const run = async (sql, args = []) => { if (/^SELECT 1 FROM mench\.links/.test(sql)) return { rows: rows.some(r => r.id === args[0]) ? [{}] : [] };
+    const m = /mench\.append/.test(sql); if (m && /p_voids/.test(sql)) { rows.splice(rows.findIndex(r => r.id === args[3]), 1); wrote.push('void ' + args[3]); } else if (m) { wrote.push((args[2] === 44245 ? 'invoice ' : 'paid ') + args[6].split('\n').slice(0, args[2] === 44245 ? 3 : 2).join(' ')); if (args[2] === 44245) rows.unshift({ id: next++, creator: args[1], entity_in: args[3], intent_in: args[4], intent_out: args[5], value: args[6], site: args[0], time: day }); } return { rows: [] }; };
+  const inv = make({ q, pool: { connect: async () => ({ query: run, release() {} }) }, admins: new Set([1]), today: () => day, log: () => {}, clientFor: async id => { asked.push(id); if (id === 666) throw new Error('gone'); return { invoices: { get: async x => says[x] || null } }; } });
+  return { inv, wrote, asked, rows };
+}
+const link = (id, inv, status, more = {}) => ({ id, creator: 900, entity_in: 7, intent_in: 3, intent_out: 1, site: 4, time: '2026-12-01T00:00:00Z', value: [inv, '1001', status, 'CAD 240.00', 'print', 'https://www.paypal.com/x', more.left || '240.00', more.due || '', '3x2', '2026-12-01T00:00:00.000Z'].join('\n'), ...more.row });
+test('PayPal says one is paid: it is kept, with one payment, however often it is told', async () => {
+  const s = stand({ 'INV2-A': { status: 'PAID', due: '0.00' } }, [link(10, 'INV2-A', 'SENT'), link(11, 'INV2-B', 'SENT')]);
+  assert.strictEqual(await s.inv.changed({ id: 900 }, 'INV2-A'), 1); await s.inv.changed({ id: 900 }, 'INV2-A');
+  assert.deepStrictEqual(s.wrote, ['void 10', 'invoice INV2-A 1001 PAID', 'paid CAD 240.00 INV2-A']);
+  assert.strictEqual(await s.inv.changed({ id: 901 }, 'INV2-B'), 0, 'told by another account: not its invoice');
+});
+test('the look asks about the ones still open, each through the account it went out from, and one that cannot be asked stops nothing', async () => {
+  const s = stand({ 'INV2-A': { status: 'PARTIALLY_PAID', due: '100.00' }, 'INV2-C': { status: 'CANCELLED' } }, [link(10, 'INV2-A', 'SENT'), link(11, 'INV2-B', 'SENT', { row: { creator: 666 } }), link(12, 'INV2-C', 'SENT', { row: { creator: 901 } }), link(13, 'INV2-D', 'PAID'), link(14, 'INV2-E', 'REFUNDED')]);
+  assert.strictEqual(await s.inv.look(Date.parse('2026-12-22')), '2 invoices stood otherwise than PayPal had told'); assert.deepStrictEqual([...s.asked].sort(), [666, 900, 901]);
+  assert.ok(!s.wrote.some(w => /^paid/.test(w)), 'nothing paid in full'); assert.strictEqual(await s.inv.look(Date.parse('2026-12-22')), '');
+});
+test('who sees an invoice: who owes it, who wrote its part, who made the connection, an administrator; and nobody else', async () => {
+  const rows = () => [link(10, 'INV2-A', 'SENT', { due: '2026-12-20' }), link(11, 'INV2-B', 'PARTIALLY_PAID', { left: '100.00', due: '2026-12-21' }), link(12, 'INV2-C', 'PARTIALLY_REFUNDED'), { ...link(13, '', ''), value: null }];
+  const s = stand({}, rows()), of = async (id, tab) => { const r = await s.inv.list({ id }, { tab }); return [r.tabs.map(t => t.n).join(), r.tab, r.older, r.rows.map(x => x.state + (x.url ? ' pay' : '') + (x.paypal ? ' paypal' : ''))]; };
+  assert.deepStrictEqual(await of(7), ['1,1,1,0', 'late', 0, ['sent pay']], 'late once the day has passed everywhere, and that is what opens');
+  assert.deepStrictEqual(await of(5, 'owed'), ['1,1,1,0', 'owed', 0, ['partly paypal']]); assert.deepStrictEqual(await of(6, 'paid'), ['1,1,1,0', 'paid', 0, ['partback paypal']]);
+  assert.deepStrictEqual(await of(1, 'owed'), ['1,1,1,0', 'owed', 1, ['partly paypal']], 'and how many the earlier platform kept without a number'); assert.deepStrictEqual(await of(8), ['0,0,0,0', 'owed', 0, []]);
+  assert.deepStrictEqual((await s.inv.list({ id: 7 }, { tab: 'owed' })).tabs[0].sum, { CAD: 100 }, 'what is still owed'); assert.strictEqual(await s.inv.unpaid({ id: 7 }), 2);
+  assert.deepStrictEqual([...(await s.inv.takenOf())], [['3', 6]], 'two each on the three that stand');
+});
+Promise.all(waits).then(() => console.log(process.exitCode ? 'invoices: some tests failed' : 'invoices: ' + passed + ' tests passed'));

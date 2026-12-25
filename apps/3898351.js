@@ -20,6 +20,8 @@
 //                                        the intent their own AI kept of an AI feature it did for them: aiIntents)
 //   a reply                              a public reply, community note or private reply to one of their intents, or a comment on
 //                                        a task whose work is given to them. One that also names them is told once, as a reply
+//   a payment                            a Pay link from somebody else at an intent they wrote: an invoice it made is paid (apps/43758.js). The earlier
+//                                        platform's payments name no invoice of PayPal's, and are not told
 //   a follow                             a Follow link to them
 //   a model offered no more              an AI they connected could not answer because its maker withdrew the model it answers with (@FailedAnswer)
 // Each is told by the first chain that made it (`firsts`): a name that only moved in its intent, and one a merge carried over, are
@@ -35,7 +37,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
   const ASSIGN = () => [...MARKS(), 7545, 10573], GIVES = at => `${at}.type IN (${given.TYPES().join(', ')})`, INCLUDE = 4230;      // the references that put an entity on an intent, and the ones among them that give a task
   const EVER = '9223372036854775807';                    // until @UnassignedTasks is on the ledger, every task is one written before it
   const ANSWERS = [31834, 42337, 1734047];               // Public Reply, Community Notes, Private Reply
-  const FOLLOW = 3453406, MOST = 60, NEAR = [30000, 300000], NEXT = 4228;      // NEXT: an intent leads on to another (an answer to its ideas)
+  const FOLLOW = 3453406, PAID = 26595, MOST = 60, NEAR = [30000, 300000], NEXT = 4228;      // NEXT: an intent leads on to another (an answer to its ideas)
   const isOpen = at => OPEN.replace('$L', at);
   const N = Number;
 
@@ -108,6 +110,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         AND pl.creator <> $1 AND pl.intent_in IS NULL AND pl.intent_out IS NULL AND pl.id > ${P(5)}),
       ${m.sql.replace(/^WITH /, '')},      -- which of those are a message of a chat
       followed AS (SELECT l.id, l.entity_out AS by FROM mench.links l WHERE l.type = ${P(4)} AND l.entity_in = $1 AND l.entity_out IS NOT NULL AND l.entity_out <> $1 AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.id > ${P(5)}),
+      paid AS (SELECT py.id, py.entity_in AS by, py.intent_in AS intent, split_part(py.value, E'\n', 1) AS said FROM mench.intents p JOIN mench.links py ON py.intent_in = p.id WHERE p.creator = $1 AND py.type = ${PAID} AND py.entity_in <> $1 AND py.id > ${P(5)} AND py.value ~ E'^[A-Z]{3} [0-9.]+\nINV'),
       -- the spaces this member is in, runs or follows, and in each the newest three hundred tasks: those nobody has taken
       spaces AS (SELECT unnest(${P(9)}::bigint[]) AS id UNION SELECT wm.entity_in FROM mench.links wm WHERE wm.type = ${FOLLOW} AND wm.entity_out = $1 AND wm.entity_in = ANY(${P(20)}::bigint[]) AND wm.intent_in IS NULL AND wm.intent_out IS NULL),
       avail AS (SELECT c.id, c.intent, p.creator AS by, c.ws FROM spaces s CROSS JOIN LATERAL (
@@ -131,6 +134,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         UNION ALL SELECT cl.id, 'closed', cl.by, cl.intent, NULL, NULL, cl.state, NULL, NULL FROM closed cl
         UNION ALL SELECT hd.id, 'handed', hd.by, hd.intent, NULL, NULL, hd.whom, NULL, NULL FROM handed hd
         UNION ALL SELECT mv.id, 'moved', mv.by, mv.intent, NULL, NULL, NULL, NULL, mv.day FROM moved mv
+        UNION ALL SELECT pa.id, 'paid', pa.by, pa.intent, NULL, NULL, NULL, NULL, pa.said FROM paid pa
         UNION ALL SELECT pd.id, 'placed', pd.by, NULL, NULL, NULL, pd.ws, NULL, pd.role FROM placed pd
         UNION ALL SELECT gn.id, 'gone', gn.by, NULL, NULL, NULL, NULL, NULL, gn.model FROM gone gn
         UNION ALL SELECT max(v.id), 'available', (array_agg(v.by ORDER BY v.id DESC))[1], (array_agg(v.intent ORDER BY v.id DESC))[1], NULL, NULL, v.ws, count(*), NULL FROM avail v GROUP BY v.ws      -- one line a space: its newest, and how many wait there
@@ -182,7 +186,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
       items: all.map(r => ({ id: String(r.id), kind: r.kind, at: time.get(String(r.id)) || null, by: people.get(N(r.by)) || null, intent: r.intent ? card(r.intent) : null, yours: r.mine ? card(r.mine) : null,
         chat: r.kind === 'message' ? (r.who || []).map(N).filter(x => x !== me.id).map(x => (people.get(x) || {}).handle).filter(Boolean).sort((a, b) => a.localeCompare(b)).join('+') : undefined,
         state: r.kind === 'closed' ? (s => (s ? s.name || s.handle : ''))(people.get(N(r.ws))) : undefined,      // what their task was set to, by the name the state has today
-        to: r.kind === 'handed' ? people.get(N(r.ws)) || null : undefined, day: r.kind === 'moved' ? String(r.said || '').slice(0, 16) : undefined, model: r.kind === 'gone' ? String(r.said || '') : undefined, role: r.kind === 'placed' ? String(r.said || '') : undefined,      // whom their task is with now, the date it was moved to, what they are in the space
+        to: r.kind === 'handed' ? people.get(N(r.ws)) || null : undefined, day: r.kind === 'moved' ? String(r.said || '').slice(0, 16) : undefined, model: r.kind === 'gone' ? String(r.said || '') : undefined, role: r.kind === 'placed' ? String(r.said || '') : undefined, sum: r.kind === 'paid' ? String(r.said || '') : undefined,      // whom their task is with now, the date it was moved to, what they are in the space
         ws: r.kind === 'available' || r.kind === 'placed' ? (w => (w ? { handle: w.handle, name: w.name || w.handle } : null))(people.get(N(r.ws))) : undefined,
         more: (r.kind === 'available' ? N(r.n) - 1 : r.more) || undefined, fresh: N(r.id) > seen })),
       unread: all.filter(r => N(r.id) > seen).length };

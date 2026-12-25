@@ -22,6 +22,10 @@ const MENUS = Object.assign({
     Symbols: 'EmojiGroupsSymbols', Flags: 'EmojiGroupsFlags' },
   NotesInside: { _: 'server', page: ['NotesInsideOnItsPage', { open: 'NotesOpen', closed: 'NotesClosed' }], only: ['NotesInsideOnlyReply', { open: 'NotesOpen', closed: 'NotesClosed' }], else: ['NotesInsideElsewhere', { open: 'NotesOpen', closed: 'NotesClosed' }] },
   CoverKinds: { emoji: 'CoverKindsEmoji', icon: 'CoverKindsIcon', upload: 'FileUpload' },
+  // Send to a List (tolist.js): how an intent is sent, how a sending stands, and why somebody is not sent it
+  SendToListWays: { _: 'names', email: 'SendToListWaysByEmail', text: 'SendToListWaysByText' },
+  SendToListStates: { _: 'names', going: 'SendToListStatesOnItsWay', done: 'SendToListStatesDone', stopped: 'SendToListStatesStopped', unsaid: 'SendToListStatesAmazonDoesNotSay', bounced: 'SendToListStatesTooManyBounced', failing: 'SendToListStatesRefused', noway: 'SendToListStatesNoWayOut', taken: 'SendToListStatesNoLongerYours' },
+  NotReached: { _: 'names', had: 'NotReachedHaveItAlready', noaddress: 'NotReachedKeepNoAddress', nophone: 'NotReachedKeepNoPhone', nomail: 'NotReachedTakeNoMail', silent: 'NotReachedAnsweredStop', stopped: 'NotReachedStoppedThese', off: 'NotReachedTurnedOff', failed: 'NotReachedCouldNotBeSent' },
   MergeKeeps: { name: 'MergeKeepsName', handle: 'MergeKeepsHandle', cover: 'MergeKeepsPicture', bio: 'MergeKeepsDescription' },
   SortFollowersBy: { recent: 'SortFollowersByMostRecent', name: 'SortFollowersByName', handle: 'SortFollowersByHandle' },
   MassEditorAsks: { _: 'names tips', entity: 'MassEditorAsksHandle', text: 'MassEditorAsksText', find: 'MassEditorAsksFind', with: 'MassEditorAsksReplaceWith', cover: 'usercover' },

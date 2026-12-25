@@ -37,6 +37,7 @@
     if (does === 'verifyWebsite') return websiteAsk();
     if (does === 'loginAs') return loginAsAsk(String(c.entity).replace(/^@/, ''));
     if (does === 'linkValues') return linkValuesOpen(String(c.entity).replace(/^@/, ''), entryOf(c.k, does));
+    if (does === 'toList') return toListOpen(String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
     if (does === 'aiEdit') return aiEditOpen(String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
     if (does === 'versions') return versionsOpen(String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
     if (does === 'aiSources') return aiEntitiesOpen(String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
