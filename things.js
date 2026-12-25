@@ -102,7 +102,7 @@ module.exports = ({ q, quiet = () => '', imported = () => false, parts = async (
   }
   /* In SQL, whether an entity was made by an AI model and no person has used it since: an intent of theirs names it. Such a one comes last where a
      person chooses an entity by its first letters. `says`: the values of the line that says who asked, which only an answer has */
-  const unused = async (u, says) => { const of = (await kinds()).filter(k => !k.hand).map(k => k.id), list = v => `'{${v.map(x => '"' + String(x).replace(/["\\{}']/g, '') + '"').join(',')}}'`;
+  const unused = async (u, says) => { const of = (await kinds()).filter(k => !k.hand).map(k => k.id), list = v => `'{${[...v].map(x => '"' + String(x).replace(/["\\{}']/g, '') + '"').join(',')}}'`;
     return !of.length ? '' : `(EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_out = ${u}.id AND k.entity_in = ANY(${list(of)}::bigint[]) AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL)
       AND NOT EXISTS (SELECT 1 FROM mench.links h WHERE h.entity_out = ${u}.creator AND h.entity_in = ANY(${list(PEOPLE)}::bigint[]) AND h.intent_in IS NULL AND h.intent_out IS NULL)
       AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.entity_in = ${u}.id AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = r.intent_in AND a.entity_in IS NOT NULL AND a.entity_out IS NULL AND a.value = ANY(${list(says)}::text[]))))`; };
