@@ -10,7 +10,8 @@
 //                      (@BillingCards: the default first, then the backups) and the id of the company's customer
 //                      (@StripeCustomer), both hidden private values
 //   an invoice         an intent written by Genie Billing at the start of a month for the month before, one a currency,
-//                      limited to its company: what it owes and why, property by property. It references @GenieInvoice
+//                      limited to its company: what it owes and why, property by property. A month begins and ends by the
+//                      clock of the company (zones.js). It references @GenieInvoice
 //                      with "2026-11 CAD 19.50". A fee below the least Stripe charges is not invoiced
 //   a charge           tries the default card, then each backup, until one is taken; each try is sent once (Stripe keeps
 //                      the key) and written as a hidden @BillingPayment link at the invoice: paid or failed, how much, on
@@ -23,6 +24,7 @@ const ledgerOrder = require('../ledgerorder');
 const Sx = require('../say');
 const B = require('./5733853.billing');
 const born = require('../born');
+const zones = require('../zones');
 
 module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () => {}, moved = () => {}, now = Date.now }) => {
   const { Say } = pub, N = Number, INCLUDE = 4230, VOID = 44395;
@@ -86,7 +88,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
       stripe: st ? { ready: !!st.client, mode: st.client ? st.client.mode : '', why: st.why || undefined, name: st.conn.name } : null, auto: set.auto };
     if (!co) return { ...out, months: [], props: [], cards: [], invoices: [] };
     const props = data.props.filter(p => p.company === co.id), stays = data.stays.filter(s => props.some(p => p.id === s.prop));
-    const ym = B.monthOf(now()), months = [B.addMonth(ym, -1), ym, B.addMonth(ym, 1)].map((m, i) => ({ ...B.month(props, stays, m, { now: now(), open: i > 0, rates: set.rates }), when: ['last', 'this', 'next'][i], name: B.nameOf(m) }));
+    const zone = (await zones.now(q)).of(co.id), ym = zones.monthIn(zone, now()), months = [B.addMonth(ym, -1), ym, B.addMonth(ym, 1)].map((m, i) => ({ ...B.month(props, stays, m, { now: now(), open: i > 0, rates: set.rates, zone }), when: ['last', 'this', 'next'][i], name: B.nameOf(m) }));
     // each property: how it is reached, its rate, since when Genie is on, and this month
     const thisMonth = months[1], row = id => thisMonth.props.find(p => p.id === id);
     out.months = months.map(m => ({ month: m.month, name: m.name, when: m.when, totals: m.totals, props: m.props.length }));
@@ -193,10 +195,11 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
   async function makeFor(site, by, ym) {
     const data = await portfolio.billingOf(by, 180000, true); if (!data) return { made: 0, waiting: true };
     const K = await ids(), set = await settings(K), writer = N(await born.idOf(q, 'GenieBilling')); if (!K.GenieInvoice || !writer) return { made: 0 };
-    let made = 0; const fresh = [];
+    let made = 0, waiting = false; const fresh = [], z = await zones.now(q);
     for (const company of data.companies) {
-      const props = data.props.filter(p => p.company === company); if (!props.length) continue;
-      const m = B.month(props, data.stays.filter(s => props.some(p => p.id === s.prop)), ym, { now: now(), open: false, rates: set.rates }), had = await invoicesOf(K, company);
+      const props = data.props.filter(p => p.company === company), zone = z.of(company); if (!props.length) continue;
+      if (zones.monthIn(zone, now()) <= ym) { waiting = true; continue; }      // that month is not over yet where the company works: asked again in an hour
+      const m = B.month(props, data.stays.filter(s => props.some(p => p.id === s.prop)), ym, { now: now(), open: false, rates: set.rates, zone }), had = await invoicesOf(K, company);
       const [u] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = $1`, [company]); if (!u) continue;
       for (const [currency, total] of Object.entries(m.totals)) {
         if (total.fee < B.LEAST || had.some(i => i.month === ym && i.currency === currency)) continue;
@@ -207,7 +210,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
         log('[billing] the ' + ym + ' invoice in ' + currency + ' was made for company ' + company);
       }
     }
-    return { made, fresh };
+    return { made, fresh, waiting };
   }
   // An invoice charged: the default card, then each backup, until one is taken. by: whoever charges it
   async function charge(site, by, K, company, inv) {
@@ -255,15 +258,16 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
       log('[billing] automatic charging was turned ' + (body.auto === true ? 'on' : 'off') + ' by member ' + me.id);
       return { ok: true, auto: body.auto === true };
     }
-    if (body.make === true) { const r = await makeFor(site, me, B.addMonth(B.monthOf(now()), -1)); return { ok: true, made: r.made }; }
+    if (body.make === true) { const r = await makeFor(site, me, await lastMonth()); return { ok: true, made: r.made }; }
     throw new Say(Sx('SaySayWhatToDo', "Say what to do"));
   }
 
   // Once an hour: from the first of a month, the month before is invoiced for every company, read as each member who
   // turned Genie on sees it; and where an administrator turned automatic charging on, each new invoice is charged
   let ticking = false, doneFor = '';
+  const lastMonth = async () => B.addMonth(zones.monthIn((await zones.now(q)).site, now()), -1);      // the month before this one, by the site's clock
   async function tick(site) {
-    const last = B.addMonth(B.monthOf(now()), -1); if (ticking || doneFor === last) return; ticking = true;
+    const last = await lastMonth(); if (ticking || doneFor === last) return; ticking = true;
     try {
       const K = await ids(), gid = N(await born.idOf(q, 'GenieActivated').catch(() => 0)); if (!K.GenieInvoice || !gid) return;
       const who = (await q(`SELECT DISTINCT creator FROM mench.chains WHERE entity_in = $1 AND type = $2 AND entity_out IS NOT NULL`, [gid, INCLUDE])).map(r => N(r.creator));
@@ -290,7 +294,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
   async function would(site, me, query = {}) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     const ok = ym => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(ym || ''));
-    const to = ok(query.to) ? query.to : B.addMonth(B.monthOf(now()), -1), from = ok(query.from) && query.from <= to ? query.from : B.addMonth(to, -9), months = [];
+    const to = ok(query.to) ? query.to : await lastMonth(), from = ok(query.from) && query.from <= to ? query.from : B.addMonth(to, -9), months = [];
     for (let m = from; m <= to && months.length < 36; m = B.addMonth(m, 1)) months.push(m);
     const data = await portfolio.billingOf(me, 60000); if (!data) return { ok: true, loading: true };
     const set = await settings(await ids()), rate = B.rateOf(set.rates);

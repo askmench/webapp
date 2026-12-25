@@ -67,6 +67,16 @@ What the site does hangs on an entity, on a list of them, or on what an intent r
 
 What a member keeps for themselves is on the ledger too, so it is there on every device (`keeps.js`): the emoji they used last, the phone their calls ring on, how wide a menu is, whether Model Arena hides the names. Whether a chat has something unread is read from the views of its messages. One browser keeps only how its own screen stands: which menus are folded, light or dark before the page is drawn, and a copy of names it can read again.
 
+## What day it is
+
+A time on the ledger is what the clock on the wall says there (`2026-12-25 16:00`), and names no zone. So whatever asks whether it is past, which month it is or when a period began asks the clock of the place, and only there (`zones.js`).
+
+- **A space** says its time zone in Spaces, beside its currency and its language: an Include from `@SpaceTimeZone` to the space whose value is the zone's name (`America/Los_Angeles`). One that says none goes by the nearest space above it that does, and where none does, by the site's: the value `@SpaceTimeZone` has itself under `@PlatformDefault`.
+- **A home** goes by the time zone its PMS says it stands in (a room that says none, by its multi-unit's), and only without one by that of a space its connection is shared with.
+- **By the space's clock:** when the periods of its payroll begin and end and which period work and reimbursements fall in, and which month its invoices from Genie are for and when that month is over.
+- **By the home's clock:** which checkouts get a cleaning and which cleanings are over (Task Mapper), the day a supply order is for, the day the task of an unassigned booking is due, and where in their stay a guest is, which is what Genie may tell them by.
+- **By the reader's own:** what a page counts for whoever reads it (who is staying now, how soon somebody arrives).
+
 ## Photos and videos
 
 **Every photo and every video is an entity on the ledger**, and an intent shows one by referencing that entity. An intent never holds a file's address.

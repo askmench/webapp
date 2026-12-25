@@ -84,7 +84,26 @@ t('the names a PMS leaves open in its instructions, filled in for this cleaning'
   assert.strictEqual(fillNames(fillNames('p={listing_nickname}', x), x), 'p=VASUIT R201-5658ELZ', 'filled once: a second time changes nothing');
   assert.ok(!/@Ada/.test(fillNames('Hello {guest_name}', { ...x, guest: '@Ada' })), 'a name never becomes a reference');
 });
-(process.env.MENCH_TEST_PG ? whole(process.env.MENCH_TEST_PG) : Promise.resolve()).then(() => console.log(passed + ' passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database, which is emptied, to follow changed reservations on a ledger)')), e => { console.error('FAILED: on a real ledger\n', e); process.exitCode = 1; });
+// The sync itself, only looking: which checkouts it would make a task for, at homes that stand in three time zones
+const zones = require('../zones');
+async function clocks() {
+  zones.stub({ site: 'America/Vancouver' });
+  const homes = [['Cancun', 'America/Cancun'], ['Vancouver', ''], ['LA', 'America/Los_Angeles']].map(([title, zone], i) => ({ id: 1 + i, handle: title, title, nickname: '', template: '#Clean', group: '', checkin: '', cleaner: '', zone }));
+  const days = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18'], bookings = homes.flatMap((h, i) => days.map((out, j) => b(10 * (i + 1) + j, { listing: h.id, guest: 100 + 10 * i + j, in: '2026-12-10', out })));
+  // (each home has a task for a stay that was cancelled: ended while its guest cannot be in yet, left for a look once they could)
+  const held = homes.map((h, i) => ({ id: 50 + i, hashtag: 'T' + h.title, bookings: [90 + i], listing: h.id, day: '2026-12-20', state: 0, app: 0 })), off = homes.map((h, i) => b(90 + i, { listing: h.id, guest: 200 + i, in: '2026-12-15', out: '2026-12-20', taken: false }));
+  const look = async at => { let asked = null; const at$ = id => homes.find(h => h.id === id) || {};
+    const { sync } = require('./7691979.checkout')({ q: async sql => (/^WITH t AS/.test(sql) ? held : []), pub: { Say: Error }, idsOf: async (q, hs) => Object.fromEntries(hs.map((h, i) => [h.toLowerCase(), 900 + i])), tasks: { one: async (site, me, tag) => ({ hashtag: tag }) }, now: () => Date.parse(at),
+      portfolio: { checkouts: async (me, a) => { asked = a; return { listings: homes, bookings: [...bookings, ...off], home: id => id, title: id => at$(id).title, zone: id => at$(id).zone }; } } });
+    const r = await sync({ id: 1 }, { id: 2 }, { days: 2, dry: true });
+    return { asked: asked.from + ' ' + asked.to, said: r.from + ' ' + r.to, n: r.checkouts, past: r.past, days: homes.map(h => r.skipped.filter(x => x.listing === h.title).map(x => x.day.slice(8)).join(' ')), left: r.left.map(x => x.listing).join(' '), cancelled: r.cancelled.map(x => x.listing).join(' ') }; };
+  // (none of these templates can be read here, so each task it would make is named among the ones it leaves out)
+  const all = { asked: '2026-12-14 2026-12-18', said: '2026-12-15 2026-12-17', n: 9 };
+  assert.deepStrictEqual(await look('2026-12-15T21:05:00Z'), { ...all, past: 1, days: ['16 17', '15 16 17', '15 16 17'], left: 'Cancun', cancelled: 'Vancouver LA' }, 'five past four in Cancun: the cleaning of today is over there, its guest of today could be in, and nowhere else');
+  assert.deepStrictEqual(await look('2026-12-16T06:30:00Z'), { ...all, past: 2, days: ['16 17 18', '16 17', '16 17'], left: 'Cancun Vancouver LA', cancelled: '' }, 'the 16th has begun in Cancun, and the two days after it are the 17th and the 18th');
+  passed++; console.log('ok - today, and whether a cleaning is over, by the clock where each home stands');
+}
+clocks().then(() => process.env.MENCH_TEST_PG ? whole(process.env.MENCH_TEST_PG) : 0).then(() => console.log(passed + ' passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database, which is emptied, to follow changed reservations on a ledger)')), e => { console.error('FAILED: on a real ledger\n', e); process.exitCode = 1; });
 
 // Every kind of change to a reservation, one after the other, on a real ledger: what became of the cleanings, and what their people were told.
 // The reservations and Tasks are stood in for; what each task references, its day and its state are read from the ledger
@@ -103,7 +122,7 @@ async function whole(url) {
       settle: async (by, b) => { T.get(b.task).state = b.state; await say(b.task, b.state); }, edit: async (site, me, b) => { const t = T.get(b.task); Object.assign(t, b.title ? { title: b.title } : { start: b.start, due: b.due }); const [p] = await q('SELECT id FROM mench.intents WHERE hashtag = $1', [b.task]); if (b.start) { for (const l of await q('SELECT id FROM mench.links WHERE intent_in = $1 AND entity_in = $2', [p.id, U.StartAfter])) await chain(44395, { voids: l.id }); await chain(31835, { ui: U.StartAfter, pi: p.id, v: b.start }); } },
       create: async (site, me, b) => { const tag = 'C' + (made.length + 1), id = await chain(12273, { v: '#' + tag + '\n' + b.text.split('\n')[0] }); made.push(tag); T.set(tag, { title: b.text.split('\n')[0], state: 'Pending', start: line(b.text, 'StartAfter'), due: line(b.text, 'DueDate') }); for (const l of b.text.split('\n')) { const m = /^@([A-Za-z0-9]+)(?: (.*))?$/.exec(l); if (m && U[m[1]]) await chain(31835, { ui: U[m[1]], pi: id, v: m[2] }); } return { hashtag: tag }; } };
     const S = require('./7691979.checkout')({ q, pool, pub: { Say: Error, publish: async () => ({}) }, tasks, present: async rows => rows.map(() => ({ hashtag: 'T', title: 'Clean it', text: 'Clean it\nAll of it\n@todo' })), CARD: 'p.id', idsOf: born.idsOf, members: async () => [], now: () => Date.parse('2026-12-26T18:00:00Z'),
-      portfolio: { checkouts: async (me, o) => ({ listings: L.slice(), bookings: Object.values(B).filter(b => b.listing && !b.gone && b.listing !== U.Bare || (o.also || []).includes(b.id)).map(b => ({ ...b, listing: b.listing === U.Bare ? 0 : b.listing })), home: id => (id === U.Loft3 ? U.Loft2 : id), title: id => Object.keys(U).find(h => U[h] === id) || '' }) } });
+      portfolio: { checkouts: async (me, o) => ({ listings: L.slice(), bookings: Object.values(B).filter(b => b.listing && !b.gone && b.listing !== U.Bare || (o.also || []).includes(b.id)).map(b => ({ ...b, listing: b.listing === U.Bare ? 0 : b.listing })), home: id => (id === U.Loft3 ? U.Loft2 : id), zone: () => '', title: id => Object.keys(U).find(h => U[h] === id) || '' }) } });
     await q("INSERT INTO mench.intents(id, version, creator, hashtag, body) SELECT 1, 1, 1, 'T', 'Clean it' WHERE NOT EXISTS (SELECT 1 FROM mench.intents WHERE hashtag = 'T')").catch(() => 0);
     app = U.Loops; const go = async only => { told.length = 0; const r = await S.sync({ id: 1 }, { id: U.Ann }, { only: only && new Set(only.map(h => U[h])) }); return [['created', 'retimed', 'reopened', 'cancelled', 'left'].map(k => r[k].map(x => x.hashtag).join(' ')), told.slice()]; }, state = () => [...T].map(([k, t]) => k + ' ' + t.state).join(', ');
     stay('ra', 'Loft1'); assert.deepStrictEqual((await go())[0], ['C1', '', '', '', '']); assert.deepStrictEqual((await go())[0], ['', '', '', '', '']);

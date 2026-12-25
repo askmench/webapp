@@ -28,7 +28,7 @@
    So each item's intent holds every order that asked for it, with how many. */
 'use strict';
 const Sx = require('../say');
-const spaces = require('../spaces');
+const spaces = require('../spaces'), zones = require('../zones');
 
 const N = Number;
 const ROOT = 'SupplyOrderForm';
@@ -171,7 +171,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, born, present, marksOf, 
     return { ok: true, ready: true, form: f.steps, spaces: spaces.map(({ id, conns, ...p }) => p), space: pick ? pick.handle : '',
       loading: list === null || undefined, checkouts: list && list.checkouts, listings,
       mine: await orders(f, { who: me.id, listings }), all: pick && pick.runs ? await orders(f, { space: pick.id, listings }) : undefined,
-      today: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver' }).format(new Date()) };
+      today: zones.dayIn((await zones.now(q)).of(pick ? pick.id : 0)) };      // the day where the space works, until a listing is chosen: from then on, the day at that home
   }
 
   // POST /api/supplyorders { space, listing, delivery, items: { hashtag: count }, custom }: one order, written as the member
@@ -188,8 +188,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, born, present, marksOf, 
     if (!l) throw new Say(Sx('SayChooseAListingFromTheList', "Choose {a listing} from the list"));
     const choice = f.steps.find(s => s.kind === 'choice'), o = choice && choice.options.find(x => x.hashtag.toLowerCase() === String(body.delivery || '').replace(/^#/, '').toLowerCase());
     if (!o) throw new Say(Sx('SayChooseWhenItShouldBeDelivered', "Choose when it should be delivered"));
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver' }).format(new Date());
-    let when = today;
+    let when = l.day;
     if (o.checkout) {
       if (!list.checkouts) throw new Say(Sx('SayTheReservationsAreStillBeingReadTryAgainInAM14nv', "The {reservations} are still being read. Try again in a moment"));
       if (!l.next) throw new Say(Sx('SayNoUpcomingCheckoutIsBookedForThisListingChoo12h1', "No upcoming checkout is booked for this {listing}: choose another delivery"));

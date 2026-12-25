@@ -123,7 +123,6 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
     }
     const fields = new Map((await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [[k.list, k.due].filter(Boolean)])).map(u => [N(u.id), u.handle]));
     const listH = fields.get(k.list) || 'Unassigned', dueH = fields.get(k.due) || 'DueDate';
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver' }).format(new Date());
     const pages = await pms.listingPages(me, 'Reservations', parked.map(x => x.id), 'Reservations').catch(() => new Map());
     for (const x of parked) {
       const tag = had.get(x.id), state = await stateOf(tag);
@@ -134,7 +133,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
         Sx('SayIsBookedAtToButTheReservationIsHeldOnTheMult56sx', "{} ({}) is booked at {}, {} to {}, but the {reservation} is held on the {multi-unit} itself rather than on one of its {} units. Give it a unit in {}: the hourly check then finishes this {task}.",
           guest, x.code || Sx('SayNoCode582z', "no code"), multi, x.in || '?', x.out || '?', x.multi ? x.multi.units : '', page ? page.pms : Sx('SayItsPMS1vmy', "its {PMS}")),
         ...(page ? [page.url] : []), '',
-        '@' + x.h, ...(x.multi ? ['@' + x.multi.h] : []), '@' + listH, '@' + dueH + ' ' + (x.in && x.in > today ? x.in : today),
+        '@' + x.h, ...(x.multi ? ['@' + x.multi.h] : []), '@' + listH, '@' + dueH + ' ' + (x.in && x.in > x.day ? x.in : x.day),      // (its day of today is the one at that home)
         ...who.admins.map(a => '_@' + a.handle), ...(loop ? ['+#' + String(loop).replace(/^#/, '')] : [])].join('\n');
       try {
         const made = await tasks.create(site, me, { text, private: true, importing: true });

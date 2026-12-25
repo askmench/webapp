@@ -13,7 +13,7 @@
    `out`). A team entity goes with their connection: shared with another space, they are on its staff too.
 
    What a period pays each of them, in the currencies it is in:
-     a task finished in the period (the day it was last set to Finished, in Vancouver time) that names them: its fixed
+     a task finished in the period (the day it was last set to Finished, by the space's own clock: zones.js) that names them: its fixed
        payout (@FixedPayoutCAD or @FixedPayoutUSD), shared equally among the space's people it names;
      a task with no fixed payout ("custom"): the time logged on it in the period (each stretch that ended in it), at the
        person's hourly rate in the space's currency, shared the same way (or, naming none of them, paid to who logged it);
@@ -44,6 +44,7 @@ const { made } = require('../memory');
 const Sx = require('../say');
 const reimbursements = require('./7687070.reimburse');
 const spaces = require('../spaces');                    // who is in a space, who runs it, and who ran it when something was written
+const zones = require('../zones');                      // where the days of a space begin and end
 
 const N = Number;
 const INCLUDE = 4230, VOID = 44395, REPLY = 31834;
@@ -51,7 +52,6 @@ const FREQS = [['weekly', 'PayrollWeekly', 7], ['biweekly', 'PayrollBiweekly', 1
 const NAMES = ['Payroll', 'PayrollFrequency', 'PayrollPayDays', 'PayrollStartsOn', 'PayrollNotes', 'PayrollStart', 'PayrollEnd', 'PayrollPayDate', 'PayrollExpense', 'PayrollAdjustment',
   'PayrollHourlyRate', 'PayrollRent', 'ProjectTeamUser', 'PayrollNextPeriod', 'FixedPayoutCAD', 'FixedPayoutUSD', 'todo', 'Finished', 'Pending', 'Working', 'Cancelled',
   'TimeTracked', 'TimeStarted', 'TimeEnded', ...FREQS.map(f => f[1])];
-const ZONE = 'America/Vancouver';
 
 /* ---------- days ---------- */
 const pad = n => String(n).padStart(2, '0');
@@ -61,19 +61,6 @@ const isDay = s => /^\d{4}-\d\d-\d\d$/.test(String(s || '')) && !isNaN(Date.pars
 const addDays = (s, k) => { const [y, m, d] = parts(s); return ymd(y, m, d + k); };
 const lastOf = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 const dayNum = s => Math.round(Date.parse(s + 'T00:00:00Z') / 86400000);
-// minutes a zone is ahead of UTC at a moment, and the moment a day starts there
-function offsetOf(ms, zone) {
-  const p = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(ms));
-  const g = t => N((p.find(x => x.type === t) || {}).value);
-  return (Date.UTC(g('year'), g('month') - 1, g('day'), g('hour') % 24, g('minute'), g('second')) - Math.floor(ms / 1000) * 1000) / 60000;
-}
-function dayStarts(s, zone = ZONE) {
-  const [y, m, d] = parts(s), base = Date.UTC(y, m - 1, d);
-  let t = base - offsetOf(base, zone) * 60000;
-  const again = base - offsetOf(t, zone) * 60000; if (again !== t) t = again;
-  return t;
-}
-const todayIn = (ms, zone = ZONE) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
 
 /* ---------- periods ---------- */
 // What a space's payroll settings say, read back: { freq, pay: [days], anchor, notes }
@@ -119,6 +106,7 @@ function breakdown(s) {
 
 module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRANTED, present, admins = new Set(), photoKind = 4260, log = () => {}, now = Date.now }) => {
   const Say = pub.Say, isOpen = at => OPEN.replace('$L', at);
+  const zoneOf = async p => (await zones.now(q)).of(p.space.id);      // the clock a space's payroll goes by
   const rb = reimbursements({ q, pool, pub, spacesApp, portfolio, idsOf, present, codeOf, amountOf, photoKind, log });
   const ids = () => made('the entities of Payroll', async () => {
     const got = await idsOf(q, NAMES), k = {};
@@ -193,8 +181,8 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
 
   // Everything a period pays, person by person
   async function compute(me, k, p, people, period, set) {
-    const ids = people.map(x => x.id), byId = new Map(people.map(x => [x.id, x])), cur = codeOf(p.currency);
-    const from = new Date(dayStarts(period.start)).toISOString(), to = new Date(dayStarts(addDays(period.end, 1))).toISOString();
+    const ids = people.map(x => x.id), byId = new Map(people.map(x => [x.id, x])), cur = codeOf(p.currency), zone = await zoneOf(p);
+    const from = new Date(zones.startOf(period.start, zone)).toISOString(), to = new Date(zones.startOf(addDays(period.end, 1), zone)).toISOString();
     const rows = ids.length && k.todo && k.Finished ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, (${isOpen('$5')}) AS open, ${GRANTED('p', '$6')} AS granted, fin.at
         FROM mench.intents p JOIN LATERAL (SELECT l.type, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at FROM mench.links l WHERE l.intent_in = p.id AND l.intent_out = p.id AND l.type = ANY($4::bigint[]) AND l.entity_out IS NULL ORDER BY l.id DESC LIMIT 1) fin ON fin.type = $7
         WHERE p.body IS NOT NULL AND p.id IN (SELECT r.intent_in FROM mench.links r WHERE r.entity_in = ANY($1::bigint[]) AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL)
@@ -273,7 +261,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
       s[kind === 'expense' ? 'expenses' : 'adjustments'].push(line); addTo(s.earned, cur, line.amount);
     }
     // the reimbursements its people added themselves (apps/7687070.reimburse.js): an intent one of its members wrote that references
-    // the space and @Reimbursement with its amount, paid back to them in the period it was written in (Vancouver time). One
+    // the space and @Reimbursement with its amount, paid back to them in the period it was written in (by the space's clock). One
     // that answers an intent is an expense whoever runs the space added to a payroll, counted above.
     const members = people.filter(x => x.kind === 'member').map(x => x.id);
     const own = k.PayrollExpense && members.length ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, c.time,
@@ -315,7 +303,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const p = await spaceFor(me, pick.handle), saved = await settingsOf(k, p);
     // a payroll not set yet is shown as twice a month, paid on the 22nd and the 7th, until it is saved
     const set = saved.freq ? saved : { ...saved, freq: 'semimonthly', pay: DEFAULT_PAY.semimonthly };
-    const { people, reading } = await peopleOf(me, k, p), periods = await periodsOf(k, p), today = todayIn(now());
+    const { people, reading } = await peopleOf(me, k, p), periods = await periodsOf(k, p), today = zones.dayIn(await zoneOf(p), now());
     let period = null;
     {
       const asked = isDay(query.start) ? periods.find(x => x.start === query.start) || periodOf(set, query.start) : null;
@@ -357,7 +345,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const want = String(query.space || '').replace(/^@/, '').toLowerCase(), pick = mine.find(x => x.handle.toLowerCase() === want) || mine[0];
     const p = await spacesApp.one(me, pick.handle), saved = await settingsOf(k, p), sets = saved.freq ? saved : { ...saved, freq: 'semimonthly', pay: DEFAULT_PAY.semimonthly };
     const m = p.members.find(x => N(x.id) === me.id), person = m ? { id: me.id, handle: m.handle, name: m.name, cover: m.cover, kind: 'member', role: m.role } : null;
-    const periods = await periodsOf(k, p), today = todayIn(now()), pages = Math.max(1, Math.ceil(periods.length / PER_PAGE));
+    const periods = await periodsOf(k, p), zone = await zoneOf(p), today = zones.dayIn(zone, now()), pages = Math.max(1, Math.ceil(periods.length / PER_PAGE));
     const at = Math.min(Math.max(0, Math.floor(N(query.page) || 0)), pages - 1), shown = person && saved.freq ? periods.slice(at * PER_PAGE, at * PER_PAGE + PER_PAGE) : [];
     const lines = await Promise.all(shown.map(async x => {
       const c = await compute(me, k, p, [person], x, sets), s = c.sheet[0] || { tasks: [], expenses: [], adjustments: [], net: {}, earned: {} };
@@ -367,8 +355,8 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const cur = p.currency ? { handle: p.currency.handle, name: p.currency.name, code: codeOf(p.currency) } : null;
     const rk = await rb.ids(), currencies = new Set((p.currencies || []).map(c => String(c.handle).toLowerCase()));
     const rbs = person ? await rb.mine(me, rk, currencies, { space: N(p.space.id), periods: periods.map(x => x.id) }) : [];
-    // the payroll each reimbursement is paid back in: the period of the day it was written, by the space's settings (Vancouver time)
-    for (const x of rbs) { const d = todayIn(Date.parse(x.time)), per = periodOf(sets, d); x.period = { start: per.start, end: per.end }; if (!x.currency && cur) x.currency = cur.code; }
+    // the payroll each reimbursement is paid back in: the period of the day it was written, by the space's settings and its clock
+    for (const x of rbs) { const d = zones.dayIn(zone, Date.parse(x.time)), per = periodOf(sets, d); x.period = { start: per.start, end: per.end }; if (!x.currency && cur) x.currency = cur.code; }
     return { ok: true, view: 'mine', spaces: mine.map(x => ({ handle: x.handle, name: x.name, runs: !!x.runs })),
       space: { handle: p.space.handle, name: p.space.name, cover: p.space.cover }, runs: !!p.runs, currency: cur, settings: { freq: sets.freq, saved: !!saved.freq },
       person: !!person, history: lines, page: at, pages, total: periods.length, perPage: PER_PAGE, today, reimbursements: rbs, canAdd: !!(person && cur && rk.expense) };
@@ -477,7 +465,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     for (const p of some.length ? some : mine) {
       try {
         const set = await settingsOf(k, p); if (!set.freq) continue;
-        const r = await addPeriod(site, me, k, p, set, periodOf(set, todayIn(now())), loop.hashtag);
+        const r = await addPeriod(site, me, k, p, set, periodOf(set, zones.dayIn(await zoneOf(p), now())), loop.hashtag);
         if (!r.already) found.push(Sx('SayAddedThePayrollOfForToAs17av', "added the {payroll} of @{} for {} to {} as #{}", p.space.handle, r.period.start, r.period.end, r.hashtag));
       } catch (e) { trouble.push(Sx('SayThePayrollOfWasNotAdded47pd', "the {payroll} of @{} was not added: {}", p.space.handle, String(e && e.message || e).slice(0, 160))); }
     }
@@ -492,7 +480,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const conns = new Set(p.connections.map(c => c.handle));
     return { ...p, reading, staff: inIt.map(x => ({ id: x.id, handle: x.handle, name: x.name, job: x.job, via: x.via, how: x.how })),
       others: (staff || []).filter(t => t.genie && !there.has(t.id)).map(t => ({ handle: t.handle, name: t.name, job: t.job, via: t.via })),
-      off: (staff || []).filter(t => !t.genie && t.via.some(h => conns.has(h))).length };
+      off: (staff || []).filter(t => !t.genie && t.via.some(h => conns.has(h))).length, near: p.runs ? await portfolio.zonesNear(me).catch(() => []) : [] };      // (near: the time zones the member's homes stand in, offered first)
   }
   // The staff of each of these spaces, for the list of Spaces: Map(space → [their ids]). Null while they are still being read
   // from the connections
@@ -531,4 +519,4 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
 
   return { page, history, reimburseForm, reimburse, act, loopRun, spaceView, staffIn, paying, count, forget, ids, Say };
 };
-Object.assign(module.exports, { periodOf, nextOf, beforeOf, payDaysOf, dayStarts, todayIn, codeOf, amountOf, FREQS, breakdown, PER_PAGE });
+Object.assign(module.exports, { periodOf, nextOf, beforeOf, payDaysOf, codeOf, amountOf, FREQS, breakdown, PER_PAGE });

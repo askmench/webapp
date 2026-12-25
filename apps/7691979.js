@@ -8,7 +8,8 @@
 
    What it reads, for the member who opens it, and nothing it writes:
      the checkouts   every reservation of a listing Genie is on for (portfolio.js checkoutBook) that is booked and checks out
-                     from today (Vancouver) through the days asked for: 14 by default, as far as the checkout sync makes tasks
+                     from today, by the clock where the home stands (zones.js), through the days asked for: 14 by default, as
+                     far as the checkout sync makes tasks
      its task        a task (@todo) that references the reservation, as every task the checkout sync makes does (7691979.checkout.js);
                      where there is none, a task due that day that references the listing, or that is in the listing's
                      Cleaning Task Group and names the listing in its title or words, as one made by hand or imported does (the same
@@ -36,6 +37,7 @@
      extendedopen the guest stays on, but a task is still open                           needs a look */
 'use strict';
 const ledgerOrder = require('../ledgerorder');
+const zones = require('../zones');
 const C = require('./7691979.checkout');
 const N = x => Number(x) || 0;
 const low = s => String(s || '').toLowerCase();
@@ -50,9 +52,9 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     const book = await portfolio.checkoutBook(me);
     if (!book) return { ok: true, loading: true };
     if (book.none) return { ok: true, none: true };
-    const span = WINDOWS.includes(N(days)) ? N(days) : C.DAYS, today = C.todayIn(now()), to = C.addDays(today, span), made = C.addDays(today, C.DAYS);
-    const nowAt = today + ' ' + new Intl.DateTimeFormat('en-GB', { timeZone: C.ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(now()));
-    const listings = new Map(book.listings.map(l => [l.id, l]));
+    // the days the page says it shows are the site's; each home goes by the clock where it stands
+    const span = WINDOWS.includes(N(days)) ? N(days) : C.DAYS, { site: own } = await zones.now(q), ms = now(), { today, end: to } = C.here(own, ms, span);
+    const listings = new Map(book.listings.map(l => [l.id, Object.assign(l, C.here(l.zone || own, ms, span))]));
     // the task groups the listings name, by handle
     const named = [...new Set(book.listings.map(l => low(groupHandle(l.group))).filter(Boolean))];
     const groups = new Map(named.length ? (await q(`SELECT id, handle FROM mench.entities WHERE lower(handle) = ANY($1::text[])`, [named])).map(u => [low(u.handle), N(u.id)]) : []);
@@ -63,7 +65,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     const extended = b => booked(b) && !!b.gid && (starts.get(homeOf(b.listing) + ' ' + b.gid + ' ' + b.out) || []).some(id => id !== b.id);
     const byId = new Map(book.bookings.map(b => [b.id, b]));
     // the tasks: every one that references one of these reservations, and those due in the days shown that reference a listing or a task group
-    const got = await tasks.mapped(me, { refs: book.bookings.map(b => b.id), near: [...listings.keys(), ...groups.values()], from: today, to });
+    const got = await tasks.mapped(me, { refs: book.bookings.map(b => b.id), near: [...listings.keys(), ...groups.values()], from: C.addDays(today, -1), to: C.addDays(to, 1) });
     const ofBooking = new Map(), hiddenOf = new Set();
     for (const t of got.tasks) for (const id of t.refs) if (byId.has(id)) ofBooking.set(id, [...(ofBooking.get(id) || []), t]);
     for (const h of got.hidden) for (const id of h.refs) if (byId.has(id)) hiddenOf.add(id);
@@ -75,8 +77,8 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     // the checkouts, soonest first
     const rows = [];
     for (const b of book.bookings) {
-      if (!booked(b) || !b.out || b.out < today || b.out > to) continue;
-      const l = listings.get(b.listing), roomsOf = t => t.refs.filter(id => listings.has(id)).map(homeOf), here = t => !roomsOf(t).length || roomsOf(t).includes(homeOf(b.listing)), all$ = (ofBooking.get(b.id) || []).slice().sort((x, y) => y.id - x.id);
+      const l = listings.get(b.listing); if (!booked(b) || !b.out || b.out < l.today || b.out > l.end) continue;
+      const roomsOf = t => t.refs.filter(id => listings.has(id)).map(homeOf), here = t => !roomsOf(t).length || roomsOf(t).includes(homeOf(b.listing)), all$ = (ofBooking.get(b.id) || []).slice().sort((x, y) => y.id - x.id);
       const mine = all$.some(here) ? all$.filter(here) : all$;      // (one that references two reservations is the cleaning of the one at its own home)
       // a task made by hand or imported for that room that day, where none references the reservation
       const byHand = mine.length ? [] : got.tasks.filter(t => !linked.has(t.id) && dayOf(t.due) === b.out && !t.closed
@@ -90,8 +92,8 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
       else if (all.length) state = 'dropped';
       else if (hiddenOf.has(b.id)) state = 'hidden';
       else if (!l.template) state = 'notemplate';
-      else if (b.out > made) state = 'later';
-      else if (b.out === today && nowAt >= today + ' ' + C.DUE) state = 'past';
+      else if (b.out > C.addDays(l.today, C.DAYS)) state = 'later';
+      else if (l.at >= b.out + ' ' + C.DUE) state = 'past';
       else state = 'missing';
       rows.push({ b: bookingOut(b), l: listingOut(l), state, look: LOOK.has(state) || undefined, how: mine.length ? 'linked' : byHand.length ? 'byhand' : undefined, tasks: all.map(out) });
     }

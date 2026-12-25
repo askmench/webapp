@@ -54,7 +54,7 @@
   const spoCount = () => { const n = spoTotal(), k = Object.values(spo.qty).filter(v => Number(v) > 0).length; return n ? Hx('SayItemsKinds4n5n', "{} items, {} kinds", n, k) : Hx('SayNoItemYet', "No item yet"); };
   function spoOptions(s, r) {
     return s.options.map(o => {
-      const day = o.checkout ? (spo.listing ? spo.listing.next : '') : r.today;
+      const day = o.checkout ? (spo.listing ? spo.listing.next : '') : (spo.listing || {}).day || r.today;
       const sub = o.checkout ? (!spo.listing ? Tx('SayChooseTheListingFirst', "Choose the {listing} first") : r.checkouts === false || spo.listing.next === undefined ? Tx('SayReadingItsReservations2da7', "Reading its {reservations}…") : day ? spoDay(day) : Tx('SayNoUpcomingCheckoutIsBooked', "No upcoming checkout is booked")) : spoDay(day);
       const off = o.checkout && !day;
       return '<label class="spoopt' + (spo.delivery === o.hashtag && !off ? ' on' : '') + (off ? ' off' : '') + '"><input type="radio" name="spowhen" value="' + esc(o.hashtag) + '"' + (spo.delivery === o.hashtag && !off ? ' checked' : '') + (off ? ' disabled' : '') + '>'

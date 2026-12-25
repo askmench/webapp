@@ -3,5 +3,5 @@
 'use strict';
 module.exports = {
   TeamRoles: { _: 'names', staff: 'TeamRolesStaffMember', admin: 'TeamRolesAdministrator', member: 'TeamRolesMember' },
-  TeamDefaults: { _: 'names', currency: 'TeamDefaultsCurrency', language: 'TeamDefaultsLanguage' },
+  TeamDefaults: { _: 'names', currency: 'TeamDefaultsCurrency', language: 'TeamDefaultsLanguage', zone: 'SpaceDefaultsTimeZone' },
 };

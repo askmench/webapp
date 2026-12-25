@@ -58,7 +58,7 @@ function make() {
   });
   // What two connections brought in, as links of a stand-in ledger: the questions the store asks of it are answered from the list
   function ledger(more = () => {}) {
-    const F = { Nickname: 301, CheckInDate: 302, CheckOutDate: 303, GuestName: 304, OwnerRevenue: 305, Active: 306, Listed: 307, CalendarBlocks: 308, Currency: 309, Street: 310 }, C = { ListingTags: 401, ReservationStatus: 402, ListingType: 403 }, GENIE = 500, SAME = 600, PRICE = 601, CALENDAR = 602, TENANCY = 603, INC = 4230;
+    const F = { Nickname: 301, CheckInDate: 302, CheckOutDate: 303, GuestName: 304, OwnerRevenue: 305, Active: 306, Listed: 307, CalendarBlocks: 308, Currency: 309, Street: 310, Timezone: 311 }, C = { ListingTags: 401, ReservationStatus: 402, ListingType: 403 }, GENIE = 500, SAME = 600, PRICE = 601, CALENDAR = 602, TENANCY = 603, INC = 4230;
     const names = { 411: 'Zone: VA', 412: 'Sea view', 421: 'Confirmed', 422: 'Canceled', 431: 'Multi-Unit', 432: 'Sub-Unit' }, links = [], handle = id => 'S' + String(id).padStart(14, '0');
     const link = (a, b, more = {}) => links.push({ id: 1000 + links.length, type: INC, entity_in: a, entity_out: b, creator: 11, num: null, value: null, ...more });
     for (const [c, os] of [[401, [411, 412]], [402, [421, 422]], [403, [431, 432]]]) for (const o of os) link(c, o, { creator: 1 });
@@ -132,6 +132,19 @@ function make() {
     assert.deepStrictEqual([...got.by].map(([id, u]) => [id, u.name, u.app]), [[1, 'Ana', ''], [11, 'Mine', 'Guesty']]); assert.deepStrictEqual(Object.keys(got).sort(), ['any', 'by', 'called', 'ends', 'links', 'listings', 'over', 'priced', 'ties']); assert.deepStrictEqual([got.priced.map(l => [l.a, l.b]), [...got.over], got.called(103)], [[[101, 102]], [[104, 103]], 'House']); assert.strictEqual((await p.linked({ id: 77 })).any, false);
     assert.deepStrictEqual((await p.payouts(ME, [500])).ties.length, 2, 'and Tenancy is given that too');
     const row = (await p.listings(ME)).listings.find(l => l.t === 'Home, party'); assert.ok(!row.parent && !row.up, 'what ties two listings makes neither a unit of the other');
+  });
+  await test('what day it is at a home: by its own time zone, a room by its house\'s, one that says none by that of the space its connection is shared with', async () => {
+    const zones = require('./zones'), real = Date.now, ms = Date.parse('2026-12-08T07:30:00Z');      // half past midnight on the 8th in Vancouver, half past eleven on the 7th in Los Angeles
+    zones.stub({ site: 'America/Vancouver', own: { 50: 'America/Cancun' } }); Date.now = () => ms;
+    try {
+      const p = ledger(({ link }) => { for (const [id, value] of [[101, 'America/Vancouver'], [103, 'America/Los_Angeles'], [105, 'Nowhere/Land']]) link(311, id, { value }); }), rows = (await p.genieChoices(ME, null, { next: true })).rows, by = Object.fromEntries(rows.map(r => [r.t, r]));
+      assert.deepStrictEqual(['Home, family', 'Home, party', 'House', 'Room 1', 'Turned off', 'Theirs'].map(t => [t, by[t].day]), [['Home, family', '2026-12-08'], ['Home, party', '2026-12-08'], ['House', '2026-12-07'], ['Room 1', '2026-12-07'], ['Turned off', '2026-12-08'], ['Theirs', '2026-12-08']]);
+      assert.deepStrictEqual([by['Room 1'].next, by['Home, family'].next], ['2026-12-07', '2027-01-03'], 'who leaves on the 7th leaves today there, though it is over in Vancouver');
+      const book = await p.checkoutBook(ME); assert.deepStrictEqual(book.listings.map(l => [l.title, l.zone]), [['Home, family', 'America/Vancouver'], ['Home, party', 'America/Cancun'], ['House', 'America/Los_Angeles'], ['Room 1', 'America/Los_Angeles'], ['Turned off', 'America/Cancun'], ['Theirs', 'America/Vancouver']]);
+      assert.deepStrictEqual((await p.genieStays(ME, by['Room 1'].h)).map(x => x.out), ['2026-12-07']); assert.deepStrictEqual((await p.parked(ME)).rows.map(x => [x.multi.t, x.day]), [['House', '2026-12-07']]);
+      assert.deepStrictEqual(await p.zonesNear(ME), ['America/Vancouver', 'America/Los_Angeles'], 'offered where the time zone of a space is chosen'); assert.deepStrictEqual(await ledger().zonesNear(ME), [], 'and none while nothing is read');
+      const plain = Object.fromEntries((await ledger().genieChoices(ME)).rows.map(r => [r.t, r.day])); assert.strictEqual(plain.House, undefined, 'said only where the days are asked for');
+    } finally { Date.now = real; zones.stub(); }
   });
   // Genie AI: what it is told of a property and a stay, by who the guest is
   const G = require('./portfolio').genie, TODAY = '2026-12-16';

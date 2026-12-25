@@ -1,30 +1,30 @@
 // node apps/5733853.billing.test.js: the arithmetic of Genie Billing
 'use strict';
 const assert = require('assert'), test = require('node:test');
-const B = require('./5733853.billing');
+const B = require('./5733853.billing'), zones = require('../zones'), zone = 'America/Vancouver';
 const at = s => Date.parse(s);
 
-test('months: begin at midnight in Vancouver, and are named and counted', () => {
+test('months: begin at midnight where the company works, and are named and counted', () => {
   // whatever the offset Vancouver keeps that day: a month begins at its own first instant there, and the instant before is the month before
-  for (const ym of ['2026-01', '2026-03', '2026-07', '2026-11', '2026-12']) { const [a, b] = B.bounds(ym); assert.deepStrictEqual([B.monthOf(a), B.monthOf(a - 1000), B.monthOf(b - 1000), B.monthOf(b)], [ym, B.addMonth(ym, -1), ym, B.addMonth(ym, 1)], ym); }
+  for (const ym of ['2026-01', '2026-03', '2026-07', '2026-11', '2026-12']) for (const z of [zone, 'America/Los_Angeles', 'America/Cancun']) { const [a, b] = B.bounds(ym, z); assert.deepStrictEqual([a, a - 1000, b - 1000, b].map(t => zones.monthIn(z, t)), [ym, B.addMonth(ym, -1), ym, B.addMonth(ym, 1)], ym + ' ' + z); }
   assert.deepStrictEqual([B.addMonth('2026-12', 1), B.addMonth('2026-01', -1), B.addMonth('2026-11', -11)], ['2027-01', '2025-12', '2025-12']);
   assert.deepStrictEqual([B.daysIn('2026-02'), B.daysIn('2028-02'), B.daysIn('2026-11')], [28, 29, 30]);
-  const [a, b] = B.bounds('2026-11'), off = new Date(a).getUTCHours();
+  const [a, b] = B.bounds('2026-11', zone), off = new Date(a).getUTCHours();
   assert.ok(off >= 7 && off <= 8 && new Date(a).toISOString().startsWith('2026-11-01T0'), new Date(a).toISOString());
   assert.ok((b - a) / 3600000 >= 719 && (b - a) / 3600000 <= 721, 'thirty days, give or take the hour a clock change moves');
   assert.strictEqual(B.nameOf('2026-11'), 'November 2026');
 });
 
 test("Genie's share of a month: the part of it Genie was on", () => {
-  const [a, b] = B.bounds('2026-11'), whole = b - a;
-  assert.strictEqual(B.share([[a - 1e9, null]], '2026-11'), 1);
-  assert.strictEqual(B.share([], '2026-11'), 0);
+  const [a, b] = B.bounds('2026-11', zone), whole = b - a;
+  assert.strictEqual(B.share([[a - 1e9, null]], '2026-11', { zone }), 1);
+  assert.strictEqual(B.share([], '2026-11', { zone }), 0);
   const tenth = a + whole / 10 * 9;
-  assert.ok(Math.abs(B.share([[tenth, null]], '2026-11') - 0.1) < 1e-9, 'on for the last tenth');
-  assert.ok(Math.abs(B.share([[a, a + whole / 4], [a + whole / 2, a + whole * 3 / 4]], '2026-11') - 0.5) < 1e-9, 'on, off, on and off again');
+  assert.ok(Math.abs(B.share([[tenth, null]], '2026-11', { zone }) - 0.1) < 1e-9, 'on for the last tenth');
+  assert.ok(Math.abs(B.share([[a, a + whole / 4], [a + whole / 2, a + whole * 3 / 4]], '2026-11', { zone }) - 0.5) < 1e-9, 'on, off, on and off again');
   const mid = a + whole / 2;
-  assert.ok(Math.abs(B.share([[a, null]], '2026-11', { now: mid, open: false }) - 0.5) < 1e-9, 'counted up to now when not taken to stay on');
-  assert.strictEqual(B.share([[b + 1, null]], '2026-11'), 0, 'turned on after the month');
+  assert.ok(Math.abs(B.share([[a, null]], '2026-11', { now: mid, open: false, zone }) - 0.5) < 1e-9, 'counted up to now when not taken to stay on');
+  assert.strictEqual(B.share([[b + 1, null]], '2026-11', { zone }), 0, 'turned on after the month');
 });
 
 test("a stay's income: before taxes, spread over its nights, each in its month", () => {
@@ -44,15 +44,15 @@ test('the rate is what the ledger says, the same for every property, and where i
 });
 
 test('a month added up: each property, each currency, its share and its rate', () => {
-  const [a, b] = B.bounds('2026-11'), half = a + (b - a) / 2;
+  const [a, b] = B.bounds('2026-11', zone), half = a + (b - a) / 2;
   const props = [{ id: 1, title: 'Loft', kind: 'pms', intervals: [[a - 1, null]] }, { id: 2, title: 'Studio', kind: 'direct', intervals: [[half, null]] }, { id: 3, title: 'Never on', kind: 'pms', intervals: [] }];
   const stays = [{ prop: 1, in: '2026-11-01', out: '2026-11-11', gross: 1000, currency: 'cad' }, { prop: 1, in: '2026-11-28', out: '2026-12-03', gross: 500, currency: 'CAD' },
     { prop: 2, in: '2026-11-20', out: '2026-11-25', gross: 400, currency: 'USD' }, { prop: 3, in: '2026-11-05', out: '2026-11-08', gross: 300, currency: 'CAD' }, { prop: 9, in: '2026-11-05', out: '2026-11-08', gross: 300, currency: 'CAD' }];
-  const rates = { commission: 2.5 }, m = B.month(props, stays, '2026-11', { rates });
+  const rates = { commission: 2.5 }, m = B.month(props, stays, '2026-11', { rates, zone });
   assert.deepStrictEqual(m.props.map(p => [p.id, p.rate, Math.round(p.share * 100) / 100, p.income, p.fee]), [[1, 2.5, 1, { CAD: 1300 }, { CAD: 32.5 }], [2, 2.5, 0.5, { USD: 400 }, { USD: 5 }]]);
   assert.deepStrictEqual(m.totals, { CAD: { income: 1300, fee: 32.5, props: 1 }, USD: { income: 400, fee: 5, props: 1 } });
-  assert.deepStrictEqual(B.month(props, stays, '2026-11').totals.CAD, { income: 1300, fee: 0, props: 1 }, 'with no rate on the ledger the income is known, and nothing is owed');
-  const dec = B.month(props, stays, '2026-12', { rates });
+  assert.deepStrictEqual(B.month(props, stays, '2026-11', { zone }).totals.CAD, { income: 1300, fee: 0, props: 1 }, 'with no rate on the ledger the income is known, and nothing is owed');
+  const dec = B.month(props, stays, '2026-12', { rates, zone });
   assert.deepStrictEqual(dec.totals, { CAD: { income: 200, fee: 5, props: 1 } }, 'the two December nights of the stay over the month end');
 });
 

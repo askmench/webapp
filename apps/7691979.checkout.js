@@ -6,7 +6,8 @@
      the listings   those whose PMS custom field Cleaning Task Template names a template (a #hashtag): no template, no task.
                     Cleaning Task Group names the space (an @entity) the task goes into; Instructions Checkin and
                     Instructions Cleaner are written into the task, under the template's own words
-     the checkouts  each reservation of those listings that checks out from today through the 14 days after
+     the checkouts  each reservation of those listings that checks out from today through the 14 days after. Which day it is, and
+                    whether a time has passed, is asked of the clock where the home stands (zones.js)
      a task         one for each checkout that needs a cleaning: a copy of the template (its words, its steps, its payout
                     and minutes), starting at 11:00 on the checkout day, or when the guest said they will leave if that is
                     later (a late checkout), and due at 16:00 (check-in). It is private to the space (;@ the group),
@@ -37,13 +38,15 @@
    A task the run did not make (written by hand, imported) is left as it is. A finished or cancelled task is not reopened.
    `dry`: what would be done, nothing written. */
 const Sx = require('../say');
+const zones = require('../zones');
 const skill = require('../skills').reads({ ReportTheCheckoutCleanings: { needs: 'said', may: 'title, renamed', lists: { created: 'intent?, listing, day, start?, to?', retimed: 'intent?, listing, day, start?, why?', cancelled: 'intent?, listing, day, why?', adopted: 'intent?, listing, day', already: 'intent?, listing, day', skipped: 'listing, day, why?' } } });      // what an agent is told after a sync, as the ledger has it
 const N = Number;
 const MENTION = 31835, INCLUDE = 4230, INTENT = 12273, ADMIN_MARK = '_@';
 const REF_LINE = /^\s*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+(\s+\S.*)?$/;      // a line that only references (with a value after it, as @FixedPayoutCAD 40)
-const ZONE = 'America/Vancouver', START = '11:00', DUE = '16:00', DAYS = 14;      // DAYS: how far ahead the sync makes tasks, from today
-const todayIn = (ms, zone = ZONE) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+const START = '11:00', DUE = '16:00', DAYS = 14;      // DAYS: how far ahead the sync makes tasks, from today
 const addDays = (d, k) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
+// where a home stands: the day it is there, the last of the days asked for, and what the clock on its wall says, as a task says a time
+const here = (zone, ms, span = DAYS) => { const w = zones.wall(zone, ms); return { today: w.day, end: addDays(w.day, span), at: w.day + ' ' + w.time }; };
 // a time of day as the PMS says it ("13:00", "1:00 PM", "1 pm"), as HH:MM, or ''
 function clock(v) {
   const m = /^\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s*$/i.exec(String(v || ''));
@@ -190,11 +193,11 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
 
   async function sync(site, me, { days = DAYS, dry = false, loop = '', only = null } = {}) {
     if (!me) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
-    const today = todayIn(now()), end = addDays(today, Math.max(1, Math.min(31, N(days) || DAYS)));
-    const nowAt = today + ' ' + new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(now()));
+    // the days a run says it is of are the site's. It may be a day earlier or later where a home stands, so what is read reaches a day further both ways
+    const { site: own } = await zones.now(q), ms = now(), span = Math.max(1, Math.min(31, N(days) || DAYS)), { today, end } = here(own, ms, span), from = addDays(today, -1);
     // the tasks still to be done, or those of the reservations that changed: each reservation they name is told of, wherever it stands now
-    const held = await tasksOf(me, only ? { bookings: [...only] } : { from: today });
-    const data = await portfolio.checkouts(me, { from: today, to: end, wait: 90000, also: [...new Set([...(only || []), ...held.filter(t => t.open).flatMap(t => t.bookings)])], now: !!only });
+    const held = await tasksOf(me, only ? { bookings: [...only] } : { from });
+    const data = await portfolio.checkouts(me, { from, to: addDays(end, 1), wait: 90000, also: [...new Set([...(only || []), ...held.filter(t => t.open).flatMap(t => t.bookings)])], now: !!only });
     if (!data) throw Object.assign(new pub.Say(Sx('SayYourReservationsAreStillBeingReadTryAgainInA5ht4', "Your {reservations} are still being read. Try again in a minute")), { again: true });
     // what changed is kept in step with every other stay at the listing it is at, and at the one it was: who comes the day another leaves decides whether that one needs a cleaning
     if (only) { const near = new Set([...data.bookings.filter(b => only.has(b.id)).map(b => b.listing), ...held.map(t => t.listing)].filter(Boolean).map(data.home)); data.bookings = data.bookings.filter(b => only.has(b.id) || (b.listing && near.has(data.home(b.listing)))); data.listings = data.listings.filter(l => near.has(data.home(l.id))); }
@@ -217,9 +220,10 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     if (!only) await groupsRead();
     const templateFor = async l => { const key = l.template.toLowerCase(); if (!templates.has(key)) templates.set(key, await templateOf(me, l.template)); return templates.get(key); };
     const listingOf = new Map(data.listings.map(l => [l.id, l])), tasks$ = only || data.bookings.length ? await tasksOf(me, { bookings: data.bookings.map(b => b.id) }) : [], theirs = new Set(tasks$.flatMap(t => t.bookings));
+    const clocks = new Map(), there = id => clocks.get(id) || clocks.set(id, here(data.zone(id) || own, ms, span)).get(id), ahead = x => { const h = there(x.b.listing); return x.b.out >= h.today && x.b.out <= h.end; };
     // a reservation whose checkout moved past the window keeps its task in step with it
-    const stays = plan(data.bookings, data.home).filter(x => theirs.has(x.b.id) || (x.b.out >= today && x.b.out <= end)).sort((a, b) => a.b.out.localeCompare(b.b.out) || a.b.id - b.b.id), { of, over } = match(stays, tasks$, data.home);
-    report.checkouts = stays.filter(x => x.need && x.b.out >= today && x.b.out <= end).length;
+    const stays = plan(data.bookings, data.home).filter(x => theirs.has(x.b.id) || ahead(x)).sort((a, b) => a.b.out.localeCompare(b.b.out) || a.b.id - b.b.id), { of, over } = match(stays, tasks$, data.home);
+    report.checkouts = stays.filter(x => x.need && ahead(x)).length;
     const title = N((await idsOf(q, ['CheckoutTaskTitle']).catch(() => ({}))).checkouttasktitle) || 0;
     const [lp] = loop ? await q(`SELECT p.id, p.body, (SELECT l.value FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 1) AS title
       FROM mench.intents p WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL ORDER BY p.id DESC LIMIT 1`, [String(loop).replace(/^#/, ''), title]).catch(() => []) : [];
@@ -230,9 +234,9 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     const one = async t => { const c = await tasks.one(site, me, t.hashtag).catch(() => null); return c && c.hashtag && !c.locked ? c : null; };
     // the open tasks that are the cleaning of nobody any more
     const ended = [];
-    for (const t of over.filter(t => t.day >= today)) {
+    for (const t of over.filter(t => t.day >= there(t.listing).today)) {
       const x = stays.find(x => x.b.id === t.bookings[0]), at = data.title(t.listing || x.b.listing), day = t.day, moved = x.need && data.home(x.b.listing) !== data.home(t.listing);
-      if (x.why === 'elsewhere' || (x.why !== 'extended' && begun(x.b, nowAt))) { report.left.push({ hashtag: t.hashtag, listing: at, day, why: x.why || 'elsewhere' }); continue; }
+      if (x.why === 'elsewhere' || (x.why !== 'extended' && begun(x.b, there(t.listing || x.b.listing).at))) { report.left.push({ hashtag: t.hashtag, listing: at, day, why: x.why || 'elsewhere' }); continue; }
       if (!(await one(t))) continue;
       const why = x.why === 'extended' ? Sx('SayTheGuestExtendedTheirStayTheyCheckInAgainOnS7vzd', "the {guest} extended their stay: they check in again on {}, so there is no checkout to clean", dayName(x.b.out)) : x.why === 'deleted' ? Sx('SayItsReservationWasDeleted7ye6', "its {reservation} was deleted")
         : moved ? Sx('SayTheGuestMovedTo2fqz', "the {guest} moved to {}", data.title(x.b.listing)) : Sx('SayItsReservationWasCancelled5g30', "its {reservation} was cancelled");
@@ -245,7 +249,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     for (const [t, xs] of of) if (t.state !== 'Cancelled') dayTask.set(roomDay(xs[0].b), t.hashtag);
     for (const [t, xs] of of) {
       const last = xs.reduce((a, b) => (b.start > a.start ? b : a)), l = listingOf.get(last.b.listing), key = roomDay(last.b);
-      const again = t.state === 'Cancelled' && t.ours && last.due > nowAt && !dayTask.has(key);      // this sync cancelled it, and it is needed after all
+      const again = t.state === 'Cancelled' && t.ours && last.due > there(last.b.listing).at && !dayTask.has(key);      // this sync cancelled it, and it is needed after all
       if (!t.open && !again) { report.closed++; continue; }
       const task = await one(t); if (!task) continue;
       if (again) { if (!dry) await tasks.settle({ ...me, site: site.id }, { task: t.hashtag, state: 'Pending' }); dayTask.set(key, t.hashtag); }
@@ -273,9 +277,9 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     // and the checkouts with none: a new task, a copy of the template. None for a cleaning whose time has passed (a checkout earlier
     // today), and none where a task for this room on this day is already in its space, made by hand or imported: that one is left as
     // it is, and named in the report
-    for (const x of stays.filter(x => x.need && !x.task && x.b.out >= today && x.b.out <= end)) {
+    for (const x of stays.filter(x => x.need && !x.task && ahead(x))) {
       const l = listingOf.get(x.b.listing), key = roomDay(x.b);
-      if (x.due <= nowAt) { report.past++; continue; }
+      if (x.due <= there(x.b.listing).at) { report.past++; continue; }
       if (dayTask.has(key)) { report.already.push({ hashtag: dayTask.get(key), listing: l.title, day: x.b.out }); continue; }
       await groupsRead(); const g = l.group ? groups.get(l.group.toLowerCase()) : null, t = await templateFor(l);
       if (g) { const there = await madeBefore(g, l, x.b.out, ended); if (there) {
@@ -351,4 +355,4 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
       cancelled: r.cancelled.map(of), adopted: (r.adopted || []).map(of), already: r.already.map(of), skipped: r.skipped.map(of) }); };
   return { sync, said, did, toldOf, byHand };
 };
-Object.assign(module.exports, { plan, match, begun, times, clock, todayIn, addDays, managersOf, titleIn, fillTitle, fillNames, standing, DAYS, ZONE, DUE });
+Object.assign(module.exports, { plan, match, begun, times, clock, here, addDays, managersOf, titleIn, fillTitle, fillNames, standing, DAYS, DUE });

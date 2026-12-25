@@ -9,7 +9,7 @@ const t = (name, fn) => waiting.push(Promise.resolve().then(fn).then(() => passe
 class Say extends Error {}
 const LIST = 900, TODO = 901, DUE = 902, ME = { id: 1, handle: 'Shervin' };
 const multi = { id: 50, h: 'MultiElz', t: 'VASUIT @ 12EX', units: 6 };
-const B = (id, state, more = {}) => ({ id, h: 'Res' + id, guest: 'Guest ' + id, code: 'HM' + id, in: '2026-12-20', out: '2026-12-23', status: state === 'cancelled' ? 'canceled' : 'confirmed', channel: 'Airbnb', state, keepers: [10], multi, unit: state === 'assigned' ? { id: 51, h: 'R201', t: 'VASUIT R201-12EX' } : null, ...more });
+const B = (id, state, more = {}) => ({ id, h: 'Res' + id, guest: 'Guest ' + id, code: 'HM' + id, in: '2026-12-20', out: '2026-12-23', status: state === 'cancelled' ? 'canceled' : 'confirmed', channel: 'Airbnb', state, day: '2026-12-15', keepers: [10], multi, unit: state === 'assigned' ? { id: 51, h: 'R201', t: 'VASUIT R201-12EX' } : null, ...more });
 function world({ parked = [], also = [], listed = [], tasksHad = {}, states = {}, reread = { read: 0, changed: 0, gone: [] }, holds = true, roles = [{ id: 1, handle: 'Shervin', role: 'admin' }, { id: 7, handle: 'Milo', role: 'member' }], above = null } = {}) {
   const appended = [], made = [], said = [], set = [];
   const q = async (sql, args) => {
@@ -39,13 +39,10 @@ t('a booking parked on a multi-unit is placed under @Unassigned, and its space\'
   assert.strictEqual(lines[0], 'Assign Guest 101 to a unit of VASUIT @​ 12EX'.replace('@​ ', '@ '));
   assert.match(w.made[0].text, /Give it a unit in Guesty/);
   assert.ok(lines.includes('https://app.guesty.com/reservations/g101/summary'));
-  // (the task is due on the check-in, or today once the check-in has passed: said as the app says it, so this holds on any day it is run.
-  //  )
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver' }).format(new Date()), due = '2026-12-20' > today ? '2026-12-20' : today;
-  for (const l of ['@Res101', '@MultiElz', '@Unassigned', '@DueDate ' + due, '_@Shervin', '+#FindUnassignedReservations']) assert.ok(lines.includes(l), l);
-  // and a stay that begins later is due on the day it begins
-  const later = world({ parked: [B(102, 'parked', { in: '2099-03-04', out: '2099-03-07' })] }); await later.a.check(SITE, ME, { loop: 'FindUnassignedReservations' });
-  assert.ok(later.made[0].text.split('\n').includes('@DueDate 2099-03-04'), 'a stay that begins later is not due on its check-in');
+  for (const l of ['@Res101', '@MultiElz', '@Unassigned', '@DueDate 2026-12-20', '_@Shervin', '+#FindUnassignedReservations']) assert.ok(lines.includes(l), l);
+  // due on the day the stay begins, and once that has passed on the day it is at that home: here it is the 21st already, and there still the 20th
+  const begun = world({ parked: [B(102, 'parked', { in: '2026-12-19', day: '2026-12-21' }), B(103, 'parked', { in: '2026-12-19', day: '2026-12-20' })] }); await begun.a.check(SITE, ME, { loop: 'FindUnassignedReservations' });
+  assert.deepStrictEqual(begun.made.map(x => /@DueDate (\S+)/.exec(x.text)[1]), ['2026-12-21', '2026-12-20']);
   assert.ok(!lines.includes('_@Milo'), 'a member who is no administrator is not given it');
   assert.strictEqual(w.made[0].private, true);
   assert.deepStrictEqual(r.tasks.map(x => x.to), [['Shervin']]);

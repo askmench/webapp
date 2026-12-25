@@ -92,6 +92,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `spaces.js` who is in a space, what that opens and who runs it: the one rule. Every screen and every check asks it (`of`,
   `readers`, `ran`; in SQL, `GRANTED` in `server.js`), and none works it out again. What is changed about a space is
   `apps/5734145.js`.
+- `zones.js` what day it is, and what time, where a space works and where a home stands: a space's own time zone (chosen in Spaces), else that of the one above
+  it, else the site's (`@SpaceTimeZone`); a home's own before any of them. Whatever asks for today, for a month or for when a period began asks it, and none types a city.
 - `given.js` who the work of an intent is given to: `=@` (Given To), and `_@` (Admin Entity) as a task was given before. No intent names its own writer as its admin.
 - `versions.js` the versions of an intent: what of it a model may write again, a new one saved, the ones before read and brought back.
 - `readers.js` who reads a reply: whoever may read the intent it answers, until its writer says otherwise. And what an AI may be told for

@@ -57,7 +57,8 @@ t('a step\'s words are shown without the lines that only reference', () => {
 
 class Say extends Error {}
 const ME = { id: 77 };
-const LIST = [{ h: 'Room201', t: 'VASUIT R201-12EX', address: '12 Example Street', next: '2026-12-18' }, { h: 'Studio', t: 'Cambie #3 Studio', address: '4100 Cambie St', next: '' }];
+// (day: what day it is there)
+const LIST = [{ h: 'Room201', t: 'VASUIT R201-12EX', address: '12 Example Street', next: '2026-12-18', day: '2026-12-16' }, { h: 'Studio', t: 'Cambie #3 Studio', address: '4100 Cambie St', next: '', day: '2026-12-15' }];
 function app({ list = { rows: LIST, checkouts: true }, steps = shaped() } = {}) {
   const wrote = [];
   const pub = { Say, INTENT: 12273, publish: async (pool, q, o) => { wrote.push(o); return { hashtag: 'Order1' }; } };
@@ -69,13 +70,12 @@ function app({ list = { rows: LIST, checkouts: true }, steps = shaped() } = {}) 
 }
 const good = { space: 'SuperhostManagement', listing: 'Room201', delivery: 'SupplyOrderToday', items: { SupplyPaperTowels: 2, SupplyPillows: '1', SupplyShampoo: 0 }, custom: '' };
 const refused = async (p, re) => { try { await p; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.message); assert.match(e.message, re); return; } assert.fail('it went through'); };
-const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver' }).format(new Date());
 
-t('an order is one intent, as the member: the property, the delivery with its day, each item with how many, limited to the space', async () => {
+t('an order is one intent, as the member: the property, the delivery with its day there, each item with how many, limited to the space', async () => {
   const { a, wrote } = app(), r = await a.add('site', ME, good);
-  assert.deepStrictEqual(r, { ok: true, hashtag: 'Order1', day: today, checkout: false, items: 2, custom: false });
+  assert.deepStrictEqual(r, { ok: true, hashtag: 'Order1', day: '2026-12-16', checkout: false, items: 2, custom: false });
   assert.strictEqual(wrote[0].me.id, 77);
-  assert.strictEqual(wrote[0].text, 'Supply order for VASUIT R201-12EX\n\n@Room201\n#SupplyOrderToday ' + today + '\n#SupplyPaperTowels 2\n#SupplyPillows 1\n@OnlyThisSpace\n;@SuperhostManagement');
+  assert.strictEqual(wrote[0].text, 'Supply order for VASUIT R201-12EX\n\n@Room201\n#SupplyOrderToday 2026-12-16\n#SupplyPaperTowels 2\n#SupplyPillows 1\n@OnlyThisSpace\n;@SuperhostManagement');
 });
 t('upon the next checkout: the day its next guest checks out', async () => {
   const { a, wrote } = app(), r = await a.add('site', ME, { ...good, delivery: 'supplyordernextcheckout' });
@@ -87,7 +87,7 @@ t('upon the next checkout: the day its next guest checks out', async () => {
 t('the custom order, written in, names nobody and leads to its step', async () => {
   const { a, wrote } = app();
   await a.add('site', ME, { ...good, items: {}, custom: '2 x bleach\n\n1 mop for @Dana #now', listing: 'Studio' });
-  assert.strictEqual(wrote[0].text, 'Supply order for Cambie #​3 Studio\n2 x bleach\n1 mop for @​Dana #​now\n\n@Studio\n#SupplyOrderToday ' + today + '\n#SupplyOrderCustom\n@OnlyThisSpace\n;@SuperhostManagement');
+  assert.strictEqual(wrote[0].text, 'Supply order for Cambie #​3 Studio\n2 x bleach\n1 mop for @​Dana #​now\n\n@Studio\n#SupplyOrderToday 2026-12-15\n#SupplyOrderCustom\n@OnlyThisSpace\n;@SuperhostManagement');
   assert.strictEqual(inert('#3'), '#​3');
 });
 t('what is needed: a space of theirs, a Genie property, a delivery the form offers, and something to order', async () => {

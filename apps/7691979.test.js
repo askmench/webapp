@@ -2,7 +2,8 @@
 // were cancelled or moved below them. Run with node apps/7691979.test.js.
 'use strict';
 const assert = require('assert');
-const make = require('./7691979');
+const make = require('./7691979'), zones = require('../zones');
+zones.stub({ site: 'America/Vancouver' });
 
 const L = [{ id: 101, handle: 'R201h', title: 'R201', parent: '5658 Elizabeth', template: '#CADClean', group: '@CleanA' },
   { id: 102, handle: 'R203h', title: 'R203', parent: '', template: '', group: '' }];
@@ -44,7 +45,7 @@ const deps = at => make({
   assert.strictEqual(r.days, 14); assert.strictEqual(r.today, '2026-12-15'); assert.strictEqual(r.to, '2026-12-29');
   assert.deepStrictEqual(asked.refs.slice().sort((a, b) => a - b), bookings.map(b => b.id).sort((a, b) => a - b), 'every reservation is looked up');
   assert.deepStrictEqual(asked.near.slice().sort(), [101, 102, 900].sort(), 'the listings and their task group');
-  assert.strictEqual(asked.from, '2026-12-15'); assert.strictEqual(asked.to, '2026-12-29');
+  assert.strictEqual(asked.from, '2026-12-14'); assert.strictEqual(asked.to, '2026-12-30', 'a day further both ways: it may be another day where a home stands');
   const by = new Map(r.rows.map(x => [x.b.h, x]));
   assert(!by.has('res6'), 'a cancelled reservation is no checkout'); assert(!by.has('res7'), 'beyond the days shown');
   assert.deepStrictEqual(r.rows.map(x => x.b.out), r.rows.map(x => x.b.out).slice().sort(), 'the soonest first');
@@ -73,6 +74,13 @@ const deps = at => make({
   const late = await deps('2026-12-16T00:30:00Z').page({}, { id: 1 }, { days: 99 });      // 4:30 pm in Vancouver; 99 is no window: 14
   assert.strictEqual(late.days, 14); assert.strictEqual(late.rows.find(x => x.b.h === 'res12').state, 'past');
   assert.strictEqual(await deps('2026-12-15T15:00:00Z').count({}, { id: 1 }), 7);
+  // each home by the clock where it stands: Cancun two hours ahead of Vancouver, Los Angeles an hour behind it
+  const homes = [['Cancun', 'America/Cancun'], ['Vancouver', undefined], ['LA', 'America/Los_Angeles']].map(([title, zone], i) => ({ id: 201 + i, handle: title, title, parent: '', template: '#CADClean', group: '', zone }));
+  const stands = async at => { const out = homes.flatMap((h, i) => ['2026-12-15', '2026-12-16', '2026-12-29', '2026-12-30'].map((d, j) => B(20 + i * 4 + j, h.id, d)));
+    const m = await make({ q: async () => [], portfolio: { checkoutBook: async () => ({ listings: homes.map(l => ({ ...l })), bookings: out, activated: 3 }) }, tasks: { mapped: async () => ({ tasks: [], hidden: [] }) }, now: () => Date.parse(at) }).page({}, { id: 1 }, {});
+    return Object.fromEntries(homes.map(h => [h.title, m.rows.filter(x => x.l.t === h.title).map(x => x.b.out.slice(8) + ' ' + x.state).join(', ')])); };
+  assert.deepStrictEqual(await stands('2026-12-15T21:05:00Z'), { Cancun: '15 past, 16 missing, 29 missing', Vancouver: '15 missing, 16 missing, 29 missing', LA: '15 missing, 16 missing, 29 missing' }, 'five past four in Cancun, five past two in Vancouver');
+  assert.deepStrictEqual(await stands('2026-12-16T06:30:00Z'), { Cancun: '16 missing, 29 missing, 30 missing', Vancouver: '15 past, 16 missing, 29 missing', LA: '15 past, 16 missing, 29 missing' }, 'the next day has begun in Cancun alone');
   // nothing brought in, and still reading
   const none = make({ q: async () => [], portfolio: { checkoutBook: async () => ({ none: true, listings: [], bookings: [] }) }, tasks: {} });
   assert.deepStrictEqual(await none.page({}, { id: 1 }), { ok: true, none: true }); assert.strictEqual(await none.count({}, { id: 1 }), 0);

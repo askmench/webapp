@@ -21,9 +21,10 @@ const together = require('../together');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const spaces = require('../spaces');
 const ledgerOrder = require('../ledgerorder');
+const zones = require('../zones');
 
 const N = Number, IN = spaces.IN, VOID = 44395, ENTITY = 12274, KEPT = 27984, MOST = 60;      // (KEPT: Includes Any, `;@`, what keeps an intent to a space)
-const BORN = ['Workspaces', 'workspace', 'SubTeam', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage'];
+const BORN = ['Workspaces', 'workspace', 'SubTeam', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', zones.FIELD];
 /* The number that puts one at a place in a list its numbers order: the numbers of the others, in order (0 is none, and those
    come after the ones that have one), and the place. A thousand past the last, or before the first; between two, halfway. Only
    where there is no room, or one before it has no number, are they numbered again, a thousand apart. Answers its number and
@@ -120,11 +121,12 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
     signIn(me);
     const p = await spaces.now(), how = await spaces.of(me), want = only ? [p.byId.get(only)] : (await brief(me)).map(t => p.byId.get(t.id));
     if (!want.length) return [];
-    const at = await ids(), conns = await connections(me), who = await named(want.flatMap(t => [...t.people.keys()]));
+    const at = await ids(), conns = await connections(me), who = await named(want.flatMap(t => [...t.people.keys()])), z = await zones.now(q);
     const set = new Map(); for (const l of await q(`SELECT l.type, l.entity_in AS space, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = ANY($1::bigint[]) AND l.type = ANY($2::bigint[]) AND ${BARE('l')} ORDER BY l.id`,
       [want.map(t => t.id), [at.projectcurrency, at.projectlanguage].map(N).filter(Boolean)])) set.set(N(l.type) + ':' + N(l.space), { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover });
     return want.map(t => ({ ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, up: t.up, runs: how.runs.has(t.id), role: how.in.get(t.id) || '', runners: [...spaces.runners(p, t.id)],
       members: [...t.people].map(([id, role]) => ({ ...who.get(id), role })).filter(m => m.id), currency: set.get(N(at.projectcurrency) + ':' + t.id) || null, language: set.get(N(at.projectlanguage) + ':' + t.id) || null,
+      zone: { own: z.own(t.id), above: z.of(t.up), from: z.from(t.up) ? shown(p.byId.get(z.from(t.up))) : null },      // the one it says itself, and the one it goes by where it says none, with the space above it that says so (none: the site's)
       connections: conns.filter(c => (c.spaces || []).map(N).includes(t.id)).map(c => ({ id: N(c.id), kin: (c.kin || []).map(N), handle: c.handle, name: c.name, app: c.app ? c.app.name : '' })) }));
   }
   /* One space as whoever opens it sees it:
@@ -143,7 +145,7 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
     const above = !w.runs ? [] : [...over].filter(([id]) => !t.people.has(id) && who.has(id)).map(([id, from]) => ({ ...who.get(id), role: p.byId.get(from).people.get(id), via: at(from) }));
     return { ok: true, space: { ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, up: t.up ? shown(p.byId.get(t.up)) : null, canClose: t.people.get(me.id) === 'admin' || how.boss }, runs: w.runs, role: w.role,
       members: w.members.map(m => ({ ...m, places: places(m.id), ...(w.runs && over.has(m.id) ? { also: at(over.get(m.id)) } : {}) })), above, below, subspaces: under, entities: t.others.map(id => who.get(id)).filter(Boolean), asking: w.runs ? t.asking.map(id => who.get(id)).filter(Boolean) : [],
-      currency: w.currency, language: w.language, currencies: lists.currencies, languages: lists.languages, connections: w.connections };
+      currency: w.currency, language: w.language, zone: w.zone, currencies: lists.currencies, languages: lists.languages, connections: w.connections };
   }
   // (entities: what is placed in it that has no account, and so is in no space: `others` is Payroll's, the staff it could take)
   // Which of these entities are spaces; whether a member runs one; how many a member has (the number beside Spaces in the left menu)
@@ -314,11 +316,16 @@ module.exports = ({ pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(),
       mustRun(t); const lists = await choices(), want = [], pick = (handle, list) => { const h = bare(handle).toLowerCase(); if (!h) return 0; const u = list.find(x => x.handle.toLowerCase() === h); if (!u) throw new Say(Sx('SayThatIsNotOneOfTheChoices', "That is not one of the choices")); return u.id; };
       if ('currency' in body) want.push([at.projectcurrency, pick(body.currency, lists.currencies)]);
       if ('language' in body) want.push([at.projectlanguage, pick(body.language, lists.languages)]);
-      if (!want.length) throw new Say(Sx('SayNothingToChange', "Nothing to change"));
-      if (want.some(([type]) => !type)) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+      const zone = 'zone' in body ? oneLine(body.zone, 60) : null; if (zone && !zones.ok(zone)) throw new Say(Sx('SayThatIsNotOneOfTheChoices', "That is not one of the choices"));
+      if (!want.length && zone === null) throw new Say(Sx('SayNothingToChange', "Nothing to change"));
+      if (want.some(([type]) => !type) || (zone !== null && !at.spacetimezone)) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
       await write(async run => { for (const [type, to] of want) { const had = await run(`SELECT id, entity_out FROM mench.links WHERE type = $1 AND entity_in = $2 AND ${BARE('mench.links')} ORDER BY id`, [type, t.id]);
-        if (had.length === 1 && N(had[0].entity_out) === to) continue; for (const l of had) await take(run, site, me, l.id); if (to) await add(run, site, me, type, { entity_in: t.id, entity_out: to }); } });
-      return done('set the currency or the language of space ' + t.id);
+        if (had.length === 1 && N(had[0].entity_out) === to) continue; for (const l of had) await take(run, site, me, l.id); if (to) await add(run, site, me, type, { entity_in: t.id, entity_out: to }); }
+        // its time zone is the value of the link that places it under the field; another takes the place of the one before in one chain
+        const had = zone === null ? [] : await run(`SELECT id, value FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out = $3 AND ${BARE('mench.links')} ORDER BY id`, [IN, at.spacetimezone, t.id]), last = had[had.length - 1];
+        if (zone === null || (zone && had.length === 1 && last.value === zone)) return;
+        for (const l of zone ? had.slice(0, -1) : had) await take(run, site, me, l.id); if (zone) await add(run, site, me, IN, { entity_in: at.spacetimezone, entity_out: t.id, value: zone, voids: last ? N(last.id) : null }); });
+      return done('set the currency, the language or the time zone of space ' + t.id);
     }
     /* Its people. add { member, role, below }, role { member, role }, letin { member, below }, decline { member, confirmed }, remove { member, confirmed }, and
        leave, which is remove of oneself. Every link is written by who does it; the newest word on somebody replaces the ones before.

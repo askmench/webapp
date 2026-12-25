@@ -21,29 +21,22 @@
 //   its fee         rate × share × income, in the currency its stays were paid in
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const zones = require('../zones');                             // a month begins at midnight where the company works
 
 const N = v => Number(v) || 0;
 const r2 = x => Math.round(x * 100) / 100;
-const TZ = 'America/Vancouver';                               // where the business is: a month begins at midnight there
 
 /* ---------- months ---------- */
-const monthOf = (t = Date.now(), tz = TZ) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit' }).format(new Date(t)).slice(0, 7);
 const addMonth = (ym, k) => { const [y, m] = ym.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + k, 1)); return d.toISOString().slice(0, 7); };
 const daysIn = ym => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
-// the instant a day begins in a time zone: the UTC midnight of that date, moved by the zone's offset on that day
-function startOfDay(date, tz = TZ) {
-  const utc = Date.parse(date + 'T00:00:00Z'), parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(utc));
-  const get = k => N(parts.find(p => p.type === k).value), shown = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'));
-  return utc - (shown - utc);
-}
-const bounds = (ym, tz = TZ) => [startOfDay(ym + '-01', tz), startOfDay(addMonth(ym, 1) + '-01', tz)];
+const bounds = (ym, zone) => [zones.startOf(ym + '-01', zone), zones.startOf(addMonth(ym, 1) + '-01', zone)];
 const nameOf = ym => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 1, 15)).toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }); };
 
 /* ---------- Genie's share of a month ----------
    intervals: [[from, to or null]] in milliseconds, when Genie was on. `open`: whether one still on is taken to stay on
    to the month's end (this month and the next); otherwise it counts up to `now`. */
-function share(intervals, ym, { now = Date.now(), open = true, tz = TZ } = {}) {
-  const [a, b] = bounds(ym, tz); let on = 0;
+function share(intervals, ym, { now = Date.now(), open = true, zone = 'UTC' } = {}) {
+  const [a, b] = bounds(ym, zone); let on = 0;
   for (const [from, to] of intervals) {
     const end = to === null || to === undefined ? (open ? b : Math.min(now, b)) : to;
     on += Math.max(0, Math.min(end, b) - Math.max(from, a));
@@ -118,4 +111,4 @@ function restated(text, was, now) {
   return String(text).replace(new RegExp('(?<![\\w.,$])(?:' + any + ')(?![\\w]|[.,]\\d)', 'g'), m => fresh[old.indexOf(m)]);      // in one pass, so a new figure is never taken for an old one
 }
 
-module.exports = { restated, TZ, monthOf, addMonth, daysIn, bounds, nameOf, share, grossOf, nights, incomeIn, rateOf, percentOf, month, cents, LEAST, money, invoiceText };
+module.exports = { restated, addMonth, daysIn, bounds, nameOf, share, grossOf, nights, incomeIn, rateOf, percentOf, month, cents, LEAST, money, invoiceText };

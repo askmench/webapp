@@ -1,7 +1,7 @@
 // Payroll's periods and amounts (apps/7687070.js): "We pay out our payroll for all the work done from the 1st to the 15th. We
 // pay out on the 22nd. All the work done from the 16th to the end of the month, we pay out on the 7th of the following month."
 const assert = require('assert');
-const { periodOf, nextOf, beforeOf, payDaysOf, dayStarts, todayIn, codeOf, amountOf } = require('./7687070');
+const payroll = require('./7687070'), { periodOf, nextOf, beforeOf, payDaysOf, codeOf, amountOf } = payroll;
 let passed = 0;
 const t = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 
@@ -33,15 +33,6 @@ t('pay days read back, with what is missing taken from the usual', () => {
   assert.deepStrictEqual(payDaysOf('semimonthly', '20'), [20, 7]);
   assert.deepStrictEqual(payDaysOf('monthly', '5'), [5]);
 });
-t('a day in Vancouver starts at its midnight there', () => {
-  // (British Columbia keeps UTC-7 the year round now, as the zone data says: whatever its offset, a day starts at its midnight)
-  for (const d of ['2026-12-16', '2026-07-01', '2026-03-08', '2026-11-01']) {
-    const at = dayStarts(d);
-    assert.strictEqual(todayIn(at), d);
-    assert.notStrictEqual(todayIn(at - 1), d);
-    assert.ok(new Date(at).toISOString().slice(11, 13) === '07' || new Date(at).toISOString().slice(11, 13) === '08');
-  }
-});
 t('currencies by their three letters', () => {
   assert.strictEqual(codeOf({ handle: 'CanadianDollars', name: 'Canadian Dollars' }), 'CAD');
   assert.strictEqual(codeOf({ handle: 'USDollars', name: 'US Dollars' }), 'USD');
@@ -54,4 +45,17 @@ t('amounts as written', () => {
   assert.strictEqual(amountOf('12,5'), 12.5);
   assert.strictEqual(amountOf('none'), null);
 });
-console.log('payroll: ' + passed + ' tests passed');
+// A payroll's days begin and end by the clock of its space: at half past midnight in Vancouver on the 1st of January it is still the 31st
+// of December in Los Angeles, and what is finished then falls in the period before
+(async () => {
+  require('../zones').stub({ site: 'America/Vancouver', own: { 11: 'America/Los_Angeles' }, up: { 12: 11 } }); require('../spaces').stub([{ id: 10, handle: 'Canada' }, { id: 11, handle: 'USA' }, { id: 12, handle: 'CleanLA', up: 11 }]);
+  const asked = [], K = { payroll: 1, payrollfrequency: 2, payrollstart: 3, payrollend: 4, payrollpaydate: 5, payrollsemimonthly: 6, todo: 7, finished: 8 };
+  const q = async (sql, args) => { if (/fin\.at >= \$2/.test(sql)) asked.push([args[1], args[2]]); return /entity_in = \$2 AND entity_out IS NOT NULL/.test(sql) && args[0] === 2 ? [{ id: 90, entity_out: 6, value: null }] : []; };
+  const all = [['Canada', 10], ['USA', 11], ['CleanLA', 12]].map(([handle, id]) => ({ id, handle, name: handle, cover: '', runs: true, role: 'admin', direct: 1, members: [{ id: 5, handle: 'Ali', name: 'Ali', cover: '' }] }));
+  const app = payroll({ q, pub: { Say: Error }, idsOf: async () => K, OPEN: '$L', GRANTED: () => 'false', now: () => Date.parse('2027-01-01T07:30:00Z'), portfolio: { teamUsers: async () => [] },
+    spacesApp: { brief: async () => all, mine: async () => all, one: async (me, h) => { const t = all.find(x => x.handle === h); return { ...t, space: t }; } } });
+  const seen = []; for (const space of ['Canada', 'USA', 'CleanLA']) { asked.length = 0; const r = await app.page({ id: 5 }, { space }); seen.push([space, r.today, r.period.start, r.period.end, ...asked[0]]); }
+  assert.deepStrictEqual(seen, [['Canada', '2027-01-01', '2027-01-01', '2027-01-15', '2027-01-01T07:00:00.000Z', '2027-01-16T07:00:00.000Z'],
+    ['USA', '2026-12-31', '2026-12-16', '2026-12-31', '2026-12-16T08:00:00.000Z', '2027-01-01T08:00:00.000Z'], ['CleanLA', '2026-12-31', '2026-12-16', '2026-12-31', '2026-12-16T08:00:00.000Z', '2027-01-01T08:00:00.000Z']], 'a space that says none goes by the one above it');
+  passed++;
+})().catch(e => { console.error('FAILED: the clock of a space\n  ' + (e.stack || e)); process.exitCode = 1; }).finally(() => console.log('payroll: ' + passed + ' tests passed'));
