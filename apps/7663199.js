@@ -32,6 +32,7 @@
 // and never handed to ai.wake: an import costs its member nothing.
 const together = require('../together');
 const { made } = require('../memory');
+const { ANSWERS } = require('../readers');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const crypto = require('crypto');
@@ -381,7 +382,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
   // reply under it). { rows: [{ id, title, at, by, messages: [{ r, t, at, by }] }], more }
   async function chats(me, { before = '', n = 20 } = {}) {
     mayUse(me);
-    const from = /^\d{1,18}$/.test(String(before || '')) ? N(before) : 0, most = Math.min(Math.max(N(n) || 20, 1), 40), REPLY = [31834, 42337, 1734047];
+    const from = /^\d{1,18}$/.test(String(before || '')) ? N(before) : 0, most = Math.min(Math.max(N(n) || 20, 1), 40), REPLY = ANSWERS;
     const apps = await ai.apps().catch(() => []), ids = new Set(apps.map(a => N(a.id)));
     for (const a of apps.filter(x => x.service)) for (const v of await ai.versions(a).catch(() => [])) ids.add(N(v.id));
     const all = [...ids], mine = await mineIds(me), nameOf = new Map();

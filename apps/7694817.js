@@ -29,6 +29,7 @@
 const often = require('../often');
 const together = require('../together');
 const { made } = require('../memory');
+const { ANSWERS } = require('../readers');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const skill = require('../skills').reads({ DistillWhatIsWorthKeeping: { needs: 'words', may: 'most pieces, title', holds: ['"pieces"', '"k"', '"t"', '"f"', '"d"', '"q"'], both: true },
   NameWhoAndWhatATextIsAbout: { may: 'most names', holds: ['"about"', '"n"', '"k"', '"w"', '"a"', '"p"', '"l"', '"t"'] } });      // what a model is told, as the ledger has it
@@ -36,7 +37,7 @@ const { idsOf } = require('../born');
 const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in an intent: no sign in it references anything
 const aboutOf = require('./7694817.about');
 
-const N = Number, NEXT = 4228, MENTION = 31835, VOID = 44395, REPLIES = [31834, 42337, 1734047];
+const N = Number, NEXT = 4228, MENTION = 31835, VOID = 44395, REPLIES = ANSWERS;
 const BORN = { app: 'Distill', type: 'Distilled', todo: 'todo' };
 const KINDS = { f: 'fact', d: 'decision', t: 'task', q: 'question' };
 const MOST = { pieces: 40, piece: 400, body: 13500, read: 60000, each: 4000, intents: 300, title: 100, paste: 40000, hour: 20, list: 60, address: 300 };

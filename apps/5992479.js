@@ -1,7 +1,7 @@
 // App 5992479 on mench.com: AI Chats (@AIChats).
 // The conversations a member began with an AI model, newest first.
 'use strict';
-const born = require('../born'), engine = require('../skills');
+const born = require('../born'), engine = require('../skills'), { ANSWERS } = require('../readers');
 
 module.exports = ({ ai, api, myData, q }) => {
   // Recently Created: the entities and intents a member made themselves, newest first, each as one line: an entity by its picture
@@ -11,7 +11,7 @@ module.exports = ({ ai, api, myData, q }) => {
   // itself answer an AI's intent: a reply to an answer belongs to the chat it continues. For each: its first line, how many
   // answers the agents wrote anywhere under it, and which agents. Only the member's own.
   async function aiChats(me, { before = '', n = 10 } = {}) {
-    const from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0, most = Math.min(Math.max(Number(n) || 10, 1), 60), REPLY = [31834, 42337, 1734047];
+    const from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0, most = Math.min(Math.max(Number(n) || 10, 1), 60), REPLY = ANSWERS;
     const every = await ai.apps(), apps = every.filter(a => !a.beside), sets = await api.aiSets(), appOf = new Map(apps.map(a => [Number(a.id), a]));
     for (const s of sets) for (const id of s.ids) if (!appOf.has(Number(id))) appOf.set(Number(id), s.app);
     const all = [...appOf.keys()];

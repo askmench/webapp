@@ -92,8 +92,8 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     }
     const t = now();
     // a conversation its app no longer has (apps/3900164.pmsimport.js markGone): marked by its connection. It waits for nobody
-    const goneType = N(((await engine.ids()).field || new Map()).get('DeletedAt'));
-    if (goneType) for (const l of await q(`SELECT l.intent_in, l.value FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.intent_out = l.intent_in AND l.entity_out IS NULL AND l.creator = ANY($3::bigint[]) ORDER BY l.id`, [intents, goneType, [...new Set(sources.flatMap(s => [s.id, ...(s.kin || [])]))]])) { const r = by.get(N(l.intent_in)); if (r) r.gone = String(l.value || '').slice(0, 10) || '-'; }
+    const goneAt = N(((await engine.ids()).field || new Map()).get('DeletedAt'));
+    if (goneAt) for (const l of await q(`SELECT l.intent_in, l.value FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.entity_in = $2 AND l.type = $4 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.creator = ANY($3::bigint[])`, [intents, goneAt, [...new Set(sources.flatMap(s => [s.id, ...(s.kin || [])]))], MENTION])) { const r = by.get(N(l.intent_in)); if (r) r.gone = N(l.value) ? new Date(N(l.value) * 1000).toISOString().slice(0, 10) : '-'; }
     for (const r of rows) {
       r.snoozed = !r.done && r.snoozeUntil > t;
       const back = !r.snoozed && r.snoozeUntil && r.snoozeUntil <= t ? Math.floor(r.snoozeUntil / 1000) : 0;      // a snooze that ran out brings it back unread

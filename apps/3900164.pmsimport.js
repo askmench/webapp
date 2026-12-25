@@ -1034,8 +1034,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           if (!rec || rec.id === undefined || rec.id === null || rec.id === '') { row.failed++; continue; }
           const id = String(rec.id), first = blindOf(c, kindId, id);
           seen.add(first);
-          const mark = back.get((held.get(first) || {}).intent) || [];
-          if (rec.later || (rec.unchanged && !mark.length)) { row.same++; continue; }       // the PMS's list says nothing about it changed
+          const mark = back.has((held.get(first) || {}).intent);
+          if (rec.later || (rec.unchanged && !mark)) { row.same++; continue; }       // the PMS's list says nothing about it changed
           // what it names: its options are written where the ledger lacks them, and the objects it is about are found among what was brought in
           const full = await settle(c, born, rec), s = { opt: full.opt, rel: Object.fromEntries(Object.entries(full.rel).map(([t, list]) => [t, list.slice(0, spec.most || 40)])) };
           const bodies = cut(rec), stamp = stampOf(c, kindId, rec.stamp);
@@ -1051,7 +1051,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
               for (const part of t.parts) {
                 const had = held.get(part.blind), text = intentLines(c, born, t.rec, t.s, part.k, part.body, part.blind, head);
                 const print = printOf(text) + (part.k === 1 && t.stamp ? '.' + t.stamp : '');
-                if (had && had.print === print) { if (part.k === 1) { head = had.intent; if (t.mark.length) wrote.changed++; } continue; }      // (given again after it was deleted: its words stand, its state is set below)
+                if (had && had.print === print) { if (part.k === 1) { head = had.intent; if (t.mark) wrote.changed++; } continue; }      // (given again after it was deleted: its words stand, its state is set below)
                 // written the way a member's intent is: read, limited, and wired by the site's own publishing. One brought in by an
                 // earlier connection to this account is changed in place A task someone took: being given a task is a _@ line on
                 // its intent, added by the member, not by the connection. When the PMS changes the task and it is written again,
@@ -1075,7 +1075,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 await addMany(run, c.site, c.by, rows); wrote.chains += rows.length;
                 if (want && want !== c.at.extra.pending && !now.some(l => N(l.type) === want)) { await run(`SELECT mench.append($1, $2, $3, p_entity_in => $2, p_intent_in => $4, p_intent_out => $4)`, [c.site, c.by, want, head]); wrote.chains++; }
               }
-              if (t.mark.length) { await addMany(run, c.site, c.by, t.mark.map(gone)); wrote.chains += t.mark.length; }
+              if (t.mark) wrote.chains += await lined(run, c.site, c.by, head, '@' + c.at.field.get('DeletedAt'), false);
               await run('RELEASE SAVEPOINT pms_intent');
               out.push(wrote);
             } catch (e) {
@@ -1103,12 +1103,11 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // Nothing is taken off the ledger: the record keeps all it held, and is marked with when it was found gone, under
   // @PMSDeletedAt. What was active or listed is neither from then on, and a task is cancelled. One its app gives again is written
   // as it is then, and the mark goes. A mark is only ever set on what the app itself says it no longer has (apps/3900164.js,
-  // goneNow): never on a list's silence. The marks on these intents, by this connection or an earlier one to the same account: Map(intent → the links that mark it). An
-  // object's mark is a value of its own.
+  // goneNow): never on a list's silence. The mark is a value under that field, as any other the record holds: on an object, and on an intent a line of
+  // it, "@PMSDeletedAt 1766690400" (a second, as a message's moment is: a date there would stand in its reader's calendar). Which of these intents carry it, by this connection or an earlier one to the same account: a Set.
   async function goneMarks(c, list) {
-    const f = c.at.field.get('DeletedAt'), want = [...new Set((list || []).filter(Boolean).map(N))], map = new Map();
-    if (f && want.length) for (const r of await q(`SELECT l.id, l.intent_in FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.intent_out = l.intent_in AND l.type = $2 AND l.entity_in = ANY($3::bigint[]) AND l.entity_out IS NULL ORDER BY l.id`, [want, f, [c.by, ...c.kin]])) map.set(N(r.intent_in), [...(map.get(N(r.intent_in)) || []), N(r.id)]);
-    return map;
+    const f = c.at.field.get('DeletedAt'), want = [...new Set((list || []).filter(Boolean).map(N))];
+    return new Set(f && want.length ? (await q(`SELECT l.intent_in FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.entity_in = $2 AND l.type = $4 AND l.creator = ANY($3::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL`, [want, f, [c.by, ...c.kin], MENTION])).map(r => N(r.intent_in)) : []);
   }
   // The intents a whole list left out: how many are not marked yet, and the ids they go by at the app, where a line of theirs says it
   async function leftOf(c, born, row, intents) {
@@ -1120,7 +1119,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function idsHeld(makers, born) {
     const at = await ids(), f = at.ready && at.field.get((M.KINDS[born] || {}).known || ''); if (!f) return [];
     return [...new Set((await q(`SELECT l.value FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.creator = ANY($3::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM mench.links g WHERE g.intent_in = l.intent_in AND g.intent_out = l.intent_in AND g.type = $4)`, [f, MENTION, makers.map(N), at.field.get('DeletedAt') || 0])).map(r => bare(r.value)).filter(Boolean))];
+      AND NOT EXISTS (SELECT 1 FROM mench.links g WHERE g.intent_in = l.intent_in AND g.entity_in = $4 AND g.type = $2 AND g.entity_out IS NULL AND g.intent_out IS NULL)`, [f, MENTION, makers.map(N), at.field.get('DeletedAt') || 0])).map(r => bare(r.value)).filter(Boolean))];
   }
   // Mark one record. Gives { marked: 1 where it is marked now, was: true where it was already, chains }: neither where the ledger does not hold it.
   async function markGone(c, born, id, when) {
@@ -1150,15 +1149,15 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (!h) return none;
     if ((await goneMarks(c, [h.intent])).size) return { ...none, was: true };
     const chains = await write(async run => {
-      await run(`SELECT mench.append($1, $2, $3, p_entity_in => $2, p_intent_in => $4, p_intent_out => $4, p_value => $5)`, [c.site, c.by, f, h.intent, at]);
-      if (!spec.task) return 1;
+      const n = await lined(run, c.site, c.by, h.intent, '@' + f + ' ' + (secondOf(at) || secondOf(Date.now())), true);
+      if (!spec.task) return n;
       const off = c.at.extra.cancelled, stateIds = M.TASK.states.map(x => c.at.extra[low(x)]).filter(Boolean);
       const now = await run(`SELECT l.id, l.type FROM mench.links l WHERE l.intent_out = $1 AND l.intent_in = $1 AND l.entity_in = $2 AND l.type = ANY($3::bigint[]) AND l.entity_out IS NULL ORDER BY l.id`, [h.intent, c.by, stateIds]);
       const rows = now.filter(l => N(l.type) !== off).map(l => gone(N(l.id)));
       await addMany(run, c.site, c.by, rows);
-      if (!off || now.some(l => N(l.type) === off)) return 1 + rows.length;
+      if (!off || now.some(l => N(l.type) === off)) return n + rows.length;
       await run(`SELECT mench.append($1, $2, $3, p_entity_in => $2, p_intent_in => $4, p_intent_out => $4)`, [c.site, c.by, off, h.intent]);
-      return 2 + rows.length;
+      return n + 1 + rows.length;
     });
     c.chains += chains;
     return { marked: 1, was: false, chains };
@@ -1262,20 +1261,22 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   }
   // Is the first intent of a thread tagged @PMSConversationDone?
   const doneOn = async (run, intent) => { const at = await ids(); return !!at.done && (await run(`SELECT 1 FROM mench.links WHERE intent_in = $1 AND entity_in = $2 AND type = $3 AND entity_out IS NULL AND intent_out IS NULL LIMIT 1`, [N(intent), at.done, MENTION])).length > 0; };
-  // Tag the first intent of a thread @PMSConversationDone, or take the tag away: the intent as it stands, with that one line
-  // added to or taken out of the lines that wire it. `by` writes it: a person (apps/3541686.js), or the connection when the other
-  // side writes again and the thread is pending once more. Gives the chains written: none when it stood so already.
-  async function retag(run, site, by, intent, on) {
-    const at = await ids();
-    if (!at.done) throw new Error('The ledger does not hold @PMSConversationDone yet');
-    const [p] = await run(`SELECT id, creator, body FROM mench.intents WHERE id = $1`, [N(intent)]);
-    if (!p || !p.body || (await doneOn(run, intent)) === !!on) return 0;
-    const text = String(p.body);
-    const cutAt = text.indexOf('\n\n'), line = '@' + at.done, lines = (cutAt < 0 ? text : text.slice(0, cutAt)).split('\n').filter(l => l.trim() !== line);
+  // An intent a connection brought in as it stands, with one line added to the lines that wire it, or taken out of them: "@id" or "@id value". Gives
+  // the chains written: none where it stood so already.
+  async function lined(run, site, by, intent, line, on) {
+    const [p] = await run(`SELECT body FROM mench.intents WHERE id = $1`, [N(intent)]); if (!p || !p.body) return 0;
+    const text = String(p.body), cutAt = text.indexOf('\n\n'), was = (cutAt < 0 ? text : text.slice(0, cutAt)).split('\n'), id = line.split(' ')[0], lines = was.filter(l => l.trim().split(' ')[0] !== id);
+    if (on ? was.some(l => l.trim() === line) : lines.length === was.length) return 0;
     if (on) lines.push(line);
     const res = await pub.writeOne(run, { site: { id: N(site) }, me: { id: N(by), admin: true }, text: lines.join('\n') + (cutAt < 0 ? '' : text.slice(cutAt)), edit: N(intent), language: 'en' });
     if (!res.limited) throw new Error('An intent from a PMS was not limited to its readers');
     return res.chains;
+  }
+  // Tag the first intent of a thread @PMSConversationDone, or take the tag away. `by` writes it: a person (apps/3541686.js), or the connection when the other
+  // side writes again and the thread is pending once more.
+  async function retag(run, site, by, intent, on) {
+    const at = await ids(); if (!at.done) throw new Error('The ledger does not hold @PMSConversationDone yet');
+    return lined(run, site, by, intent, '@' + at.done, on);
   }
   // An intent of a thread and every link to it and from it, taken back: the one intent a conversation was before threads.
   async function dropIntent(run, c, intent) {
@@ -1391,7 +1392,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       // a run for one record by itself reads that record's first intent alone; a whole run reads them all once
       const held = c.few ? await intentsOf(c, born, good.map(rec => blindOf(c, kindId, String(rec.id)))) : await intentsOf(c, born);
       const back = await goneMarks(c, good.map(rec => (held.get(blindOf(c, kindId, String(rec.id))) || {}).intent));      // marked as deleted, and given again: the mark is taken back
-      const marks$ = [...back.values()].flat(); if (marks$.length) { await write(run => addMany(run, c.site, c.by, marks$.map(gone))); c.chains += marks$.length; row.chains = (row.chains || 0) + marks$.length; }
+      for (const id of back) { const n = await write(run => lined(run, c.site, c.by, id, '@' + c.at.field.get('DeletedAt'), false)); c.chains += n; row.chains = (row.chains || 0) + n; }
       for (const rec of good) {
         if (c.stop()) throw new Stop();
         seen.add(blindOf(c, kindId, String(rec.id)));

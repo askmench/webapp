@@ -47,6 +47,8 @@ async function whole(url) {
     await no('MT001', ben, field, { ui: field, uo: ben });                 // an entity that is no type
     await no('MT001', ben, S, { ui: field, uo: ben }); await no('MT001', ben, VOID, { ui: field, uo: ben }); await no('MT001', ben, INTENT, { pi: root, po: a });
     await no('MT001', ada, S, { v: '#Mistyped\nA intent' }); await no('MT001', ada, INTENT, { v: '@Mistyped\n\nA entity' }); await no('MT001', ada, IN, { voids: toB });
+    // a new type goes under its kind by the hand of whoever made the kind, and of nobody else; any entity goes under any other
+    await no('MT003', ada, IN, { ui: K.views, uo: field }); await add(ada, IN, { ui: field, uo: ben });
     // a type stays where it is for as long as a link of it stands, moved to another kind or not
     await no('MT002', S, VOID, { voids: itsPlace }); await no('MT002', S, VOID, { voids: mention }); await no('MT002', S, IN, { ui: field, uo: mention, voids: itsPlace }); await no('MT002', S, VOID, { voids: S });
     await place(K.follows, choose, chosePlace); await add(S, S, { ui: mention, voids: mention, v: '@Mention\n@\nRenamed' });

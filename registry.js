@@ -26,6 +26,7 @@ const stands = (text, c) => c.now.includes(c.was) && text.includes(c.now);
 /** @param {any} pool @param {Wanted} wanted */
 async function put(pool, { domain, creator, by = 'Shervin', entities = [], links = [], changes = [], again = false, log = () => {} }) {
   if (!entities.length && !links.length && !changes.length) return { entities: 0, links: 0, changes: 0 };
+  const types = newTypes({ entities, links }); if (types.length) throw new Error('a new type of link is not laid from here: ' + types.join(', '));
   const q = async (sql, args) => (await pool.query(sql, args)).rows;
   const heldNow = async run => new Set(entities.length ? (await run(HELD(again), [[...new Set(entities.map(u => '@' + low(u.handle)))]])).map(r => r.handle) : []);
   const known = await idsOf(q, [...new Set([by, ...entities.flatMap(u => [u.handle, ...(u.named ? [u.named, 'NamedAfter'] : []), ...(u.under || []).map(x => x[0])]), ...links.flatMap(x => [x[0], x[1]]), ...changes.map(c => c.handle)].filter(h => h && typeof h === 'string'))]), ids = new Set((links.length || entities.length ? await q(`SELECT id FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...entities.flatMap(u => (u.under || []).map(x => x[0])), ...links.flatMap(x => [x[0], x[1]])].filter(x => typeof x === 'number')]) : []).map(r => N(r.id))), idOf = r => typeof r === 'number' ? (ids.has(r) ? r : 0) : known[low(r)] || 0;
@@ -60,6 +61,9 @@ async function put(pool, { domain, creator, by = 'Shervin', entities = [], links
   for (const u of entities) heard(u.handle);
   return made;
 }
+/* A new type of link is never laid from the code: the four kinds of link, by the handles they were born with. Whoever made them adds one by hand */
+const KINDS = ['follows', 'views', 'mentions', 'ideas'], isKind = h => KINDS.includes(low(String(h))) || [32292, 31777, 13550, 4486].includes(Number(h));
+const newTypes = tray => [...(tray.entities || []).flatMap(u => (u.under || []).filter(x => isKind(x[0])).map(() => u.handle)), ...[...(tray.links || []), ...(tray.his || [])].filter(x => isKind(x[0])).map(x => x[1])];
 
 /* What entities the site wrote itself are called, said anew: `texts` is [{ id, name, bio }]. A hundred at a time, so that nobody waits long for
    the ledger's one writer. Gives how many. */
@@ -108,4 +112,4 @@ async function leave(pool, { domain, creator, named, root, keep, views = [] }) {
     left += found.length;
   }
 }
-module.exports = { write, away, leave, say };
+module.exports = { write, away, leave, say, newTypes };

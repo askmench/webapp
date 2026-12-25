@@ -1,6 +1,7 @@
 // App 3904406 on mench.com: Loops (@Loops).
 // A loop's turn: when it is owed one, whom it asks and with what, what comes of it, and the page that lists them.
 'use strict';
+const { ANSWERS } = require('../readers');
 const born = require('../born'), claimsOf = require('../claims'), mail = require('../mail'), pub = require('../publish'),
   registry = require('../registry'), engine = require('../skills'), entities = require('../entities'),
   spaces = require('../spaces'), livepages = require('./3900252.livepages'), loops = require('./3904406'),
@@ -93,7 +94,7 @@ module.exports = ({ ALL_OF, DEV, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED, ai, as
     // an answer is written a moment after its agent was asked, and a model may take a while: it is waited for, three minutes at the most
     let answers = [];
     for (const until = Date.now() + (brief.wait || 180000); ;) {
-      answers = await q(`SELECT DISTINCT p.id, p.hashtag, p.body, p.creator FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.intent_out = $1 AND l.type = ANY($2::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL AND p.id > $3 AND p.creator <> $4 ORDER BY p.id LIMIT 20`, [loop.intent, [31834, 42337, 1734047], tip, me.id]);
+      answers = await q(`SELECT DISTINCT p.id, p.hashtag, p.body, p.creator FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.intent_out = $1 AND l.type = ANY($2::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL AND p.id > $3 AND p.creator <> $4 ORDER BY p.id LIMIT 20`, [loop.intent, ANSWERS, tip, me.id]);
       if (answers.length) { const { human } = await realPeople(answers.map(a => Number(a.creator))); answers = answers.filter(a => !human.has(Number(a.creator))).slice(0, 3); }      // a reply of a person is not what the agent answered, and is sent to nobody in its name
       if (answers.length || Date.now() > until) break;
       await new Promise(done => setTimeout(done, 2000));

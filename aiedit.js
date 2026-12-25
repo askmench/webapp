@@ -19,7 +19,7 @@
                       called, and what it says after its first empty line is what the model is told
      what a model     an intent by the exact model version that wrote it (ai.js, kept), limited to the member who asked, referencing
      wrote            @AIEdit, ending with what it took. Nobody else reads it
-     a version kept   the intent's own new version, written by the member (versions.js), and where it came from (@VersionFrom)
+     a version kept   the intent's own new version, written by the member (versions.js), and that they chose what it came from (Choose)
      a reply          the member's own intent: the words, a line that references @AIEdit and says what was asked and which model wrote
                       it, and the intent it answers. Published through the window's own door (/api/intents)
 
@@ -182,9 +182,9 @@ module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }
   /* Which of these intents offer the reader a new version of an intent of theirs: replies that reference @AIEdit with what was asked, to an intent they
      wrote. Map(intent → { to: that intent's hashtag, taken }) */
   async function offers(me, ids) {
-    const k = await known(), from = (await versions.known()).from; if (!me || !k.app || !ids.length) return new Map();
+    const k = await known(); if (!me || !k.app || !ids.length) return new Map();
     const rows = await q(`SELECT DISTINCT ON (l.intent_in) l.intent_in AS id, p.hashtag, EXISTS (SELECT 1 FROM mench.links v WHERE v.type = $5 AND v.intent_in = p.id AND v.intent_out = l.intent_in) AS taken FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out
-      WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ANY($2::bigint[]) AND p.creator = $3 AND EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = l.intent_in AND a.entity_in = $4 AND a.type = ${MENTION} AND a.entity_out IS NULL AND a.intent_out IS NULL AND a.value <> '') ORDER BY l.intent_in, l.id`, [ids, ANSWERS, me.id, k.app, from]);
+      WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ANY($2::bigint[]) AND p.creator = $3 AND EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = l.intent_in AND a.entity_in = $4 AND a.type = ${MENTION} AND a.entity_out IS NULL AND a.intent_out IS NULL AND a.value <> '') ORDER BY l.intent_in, l.id`, [ids, ANSWERS, me.id, k.app, V.CHOSE]);
     return new Map(rows.map(r => [N(r.id), { to: r.hashtag, taken: r.taken || undefined }]));
   }
   return { act, offers, MOST };

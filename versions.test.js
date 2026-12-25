@@ -3,7 +3,6 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert');
-require('./born').idsOf = async () => ({ versionfrom: 500 });      // the hidden type @VersionFrom, on a ledger that is stood in for
 const V = require('./versions');
 let passed = 0; const waits = [];
 const test = (name, fn) => waits.push((async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } })());
@@ -64,7 +63,7 @@ function site({ body = 'Hello\nAsk @Ann\n;@Crew', me = { id: 1 }, creator = 1, v
 test('a new version is the words between the lines that wire the intent, and says where it came from', async () => {
   const s = site(), r = await s.A.save({ id: 2 }, s.me, { intent: 'Plan', version: 10, text: 'Hello there\nAsk @Ann', from: ['#Draft'] });
   assert.ok(r.ok && s.wrote[0].edit === '10'); assert.strictEqual(s.wrote[0].text, 'Hello there\nAsk @Ann\n;@Crew');
-  assert.deepStrictEqual(s.wrote[1].slice(2), [500, 10, 77, 11], 'from the intent, to the intent it came from, with the version');
+  assert.deepStrictEqual(s.wrote[1].slice(2), [V.CHOSE, 10, 77, 11], 'its writer chose, at the intent, the intent it came from, with the version');
   assert.ok((await s.A.save({ id: 2 }, s.me, { intent: 'Plan', version: 11, text: 'Hello there\nAsk @Ann' })).same, 'the same words write nothing');
 });
 

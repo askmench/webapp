@@ -175,7 +175,7 @@ async function whole(url) {
     const add = async (by, type, c = {}) => N((await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`, [1, by, type, c.in ?? null, c.out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
     const entity = async (handle, by) => { const id = await add(by, ENTITY, { value: '@' + handle + '\n\n' + handle }); return id; };
     const L = {}; for (const h of ['Workspaces', 'workspace', 'SubTeam', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', 'PMSCompanyOf', 'PMSConnections', 'OnlyThisTeam', 'OnlyWhoRunsTheTeam', 'Active']) L[h.toLowerCase()] = await entity(h, 1);
-    for (const h of ['subteam', 'teamorder']) await add(1, IN, { in: 32292, out: L[h] });      // the two of them that are types of link
+    for (const h of ['subteam', 'teamorder']) await add(12274, IN, { in: 32292, out: L[h] });      // the two of them that are types of link
     const who = {}; for (const h of ['ada', 'bo', 'cy', 'di']) { const id = await entity(h, 1); who[h] = { id, handle: h }; await add(id, IN, { in: L.active, out: id }); }
     let beat = 0; const born = async (_, list) => Object.fromEntries(list.map(h => [h.toLowerCase(), L[h.toLowerCase()] || 0]));
     spaces.use({ q, idsOf: born, admins: new Set(), members: async () => [L.active], domains: 0, pulse: async () => String(beat) });

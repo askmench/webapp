@@ -28,7 +28,7 @@ module.exports = ({ q, pms, born, GRANTED, Say, log = () => {}, now = Date.now }
   }
   const EVENTS = h => `FROM mench.links s JOIN mench.intents p ON p.id = s.intent_in JOIN mench.links o ON o.intent_in = p.id AND o.entity_in = ANY('{${[...h.cals.keys()].join(',')}}'::bigint[]) AND o.entity_out IS NULL AND o.intent_out IS NULL
     LEFT JOIN mench.links e ON e.intent_in = p.id AND e.entity_in = ${h.t.ends} AND e.entity_out IS NULL AND e.intent_out IS NULL
-    WHERE s.entity_in = ${h.t.starts} AND s.entity_out IS NULL AND s.intent_out IS NULL AND p.creator = ANY('{${h.makers.join(',')}}'::bigint[]) AND ${GRANTED('p', '$1')} AND NOT EXISTS (SELECT 1 FROM mench.links g WHERE g.intent_in = p.id AND g.intent_out = p.id AND g.type = ${h.t.gone})`;
+    WHERE s.entity_in = ${h.t.starts} AND s.entity_out IS NULL AND s.intent_out IS NULL AND p.creator = ANY('{${h.makers.join(',')}}'::bigint[]) AND ${GRANTED('p', '$1')} AND NOT EXISTS (SELECT 1 FROM mench.links g WHERE g.intent_in = p.id AND g.entity_in = ${h.t.gone} AND g.entity_out IS NULL AND g.intent_out IS NULL)`;
   const LAST = `left(coalesce(e.value, s.value), 10)`;
   async function counts(me, today) {
     const h = await held(me); if (!h.cals.size) return { all: 0, upcoming: 0, past: 0 };

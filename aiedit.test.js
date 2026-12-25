@@ -4,7 +4,7 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const skills = require('./skills'), spaces = require('./spaces');
-require('./born').idsOf = async () => ({ aiedit: 100, skill: 200, versionfrom: 500 });      // the entities it reads, on a ledger that is stood in for
+require('./born').idsOf = async () => ({ aiedit: 100, skill: 200 });      // the entities it reads, on a ledger that is stood in for
 spaces.of = async me => ({ opens: new Set(me.id === 7 ? [40] : []) }); spaces.ran = async () => who => who === 9; spaces.held = () => ({ byId: new Map([[40, { name: 'Crew' }]]) });
 const A = require('./aiedit'), V = require('./versions');
 skills.stub();                                               // what a model is told is on the ledger: here each skill stands in as the bare list of what it holds
@@ -25,7 +25,7 @@ function site({ says = '"A shorter plan. Ask @Ann and @Bob."', skillIntents = []
     if (/FROM mench\.entities WHERE id/.test(sql)) return [{ handle: 'AIEdit', name: 'AI Edit' }];
     return [];
   };
-  const versions = { known: async () => ({ from: 500 }), save: async (s, me, b) => { saved.push(b); if (b.intent === 'Gone') throw new Say('It was changed'); return { ok: true, hashtag: b.intent, same: b.text === 'the same' }; },
+  const versions = { save: async (s, me, b) => { saved.push(b); if (b.intent === 'Gone') throw new Say('It was changed'); return { ok: true, hashtag: b.intent, same: b.text === 'the same' }; },
     intentOf: async (me, t) => { const tag = String(t).replace('#', ''), p = all[tag]; if (!p) throw new Say('There is no intent'); return { row: { ...p, hashtag: tag, version: p.id }, text: p.body, ...V.laid(p.body), mine: p.creator === me.id }; } };
   const ai = { readAs, modelChoices: async () => [], resolveModel: async (me, to) => (to === 'None' ? null : { app: { handle: 'Claude' }, model: 'm-1', handle: 'Claude', name: 'Claude' }),
     aside: async (s, me, o) => { asked.push(o); const kept = o.reshape(says); return { hashtag: 'Draft', by: { handle: 'ClaudeX', name: 'Claude X' }, text: kept, cost: 0.01 }; } };

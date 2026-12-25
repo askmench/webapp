@@ -18,7 +18,7 @@
 //                                        conversation a connection carries: that is read in Messages, and an AI assistant's
 //                                        answer there names the member whose key it was asked with, every time; and not
 //                                        the intent their own AI kept of an AI feature it did for them: aiIntents)
-//   a reply                              a public reply, community note or private reply to one of their intents, or a comment on
+//   a reply                              a reply or a community note to one of their intents, or a comment on
 //                                        a task whose work is given to them. One that also names them is told once, as a reply
 //   a payment                            a Pay link from somebody else at an intent they wrote: an invoice it made is paid (apps/43758.js). The earlier
 //                                        platform's payments name no invoice of PayPal's, and are not told
@@ -32,12 +32,11 @@ const together = require('../together');
 const given = require('../given'), { made } = require('../memory');
 const spaces = require('../spaces');      // which spaces a member is placed in
 const ledgerOrder = require('../ledgerorder');
-const { CHOICE } = /** @type {any} */ (require('../readers'));      // a choice of a question is a part of it, and nobody is told of it
+const { CHOICE, ANSWERS } = /** @type {any} */ (require('../readers'));      // a choice of a question is a part of it, and nobody is told of it
 module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, messageSql, messageEntities, noise, members = async () => [], ruleFrom = 0 }) => {
   const MARKS = () => [31835, 27984, 43513, ...given.TYPES()];          // Mention, ;@ Includes Any, :@ Includes All, and the two that give a task: _@ Admin Entity and =@ Given To (given.js)
   const ASSIGN = () => [...MARKS(), 7545, 10573], GIVES = at => `${at}.type IN (${given.TYPES().join(', ')})`, INCLUDE = 4230;      // the references that put an entity on an intent, and the ones among them that give a task
   const EVER = '9223372036854775807';                    // until @UnassignedTasks is on the ledger, every task is one written before it
-  const ANSWERS = [31834, 42337, 1734047];               // Public Reply, Community Notes, Private Reply
   const FOLLOW = 3453406, PAID = 26595, MOST = 60, NEAR = [30000, 300000], NEXT = 4228;      // NEXT: an intent leads on to another (an answer to its ideas)
   const isOpen = at => OPEN.replace('$L', at);
   const N = Number;

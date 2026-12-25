@@ -26,12 +26,13 @@
 //                     limited to its member: nobody finds it on the site
 const together = require('../together');
 const { made } = require('../memory');
+const { ANSWERS } = require('../readers');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const { idsOf } = require('../born');
 const { inert, oneLine } = require('./7663199');        // a text made safe to stand in an intent: no sign in it references anything
 const { wordsOf } = require('./7694832');                      // an answer's own words, without the lines at its foot that only reference
 
-const N = Number, NEXT = 4228, REPLIES = [31834, 42337, 1734047];
+const N = Number, NEXT = 4228, REPLIES = ANSWERS;
 const outsideOf = require('./7694844.outside');
 const BORN = { app: 'ShareResults', type: 'SharedCopy', told: 'AITold', link: 'SharedLink' };
 const SCOPES = ['intent', 'chat', 'run'], AUDIENCES = ['me', 'space', 'people', 'link', 'everyone'];

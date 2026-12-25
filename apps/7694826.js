@@ -92,7 +92,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, readAs, keep, fo
     const all = await usable(me); if (!all.length) return null;
     const named = all.find(a => (refs || []).includes(a.id)); if (named) return named;
     const [r] = await q(`SELECT m.entity_in FROM mench.links m WHERE m.entity_in = ANY($2::bigint[]) AND m.entity_out IS NULL AND m.intent_out IS NULL AND (m.intent_in = ANY($4::bigint[])
-      OR m.intent_in IN (SELECT l.intent_out FROM mench.links l WHERE l.intent_in = $1 AND l.intent_out IS NOT NULL AND l.type = ANY($3) AND l.entity_in IS NULL AND l.entity_out IS NULL)) ORDER BY m.id LIMIT 1`, [intentId, all.map(a => a.id), [31834, 1734047], wholes]);      // (a community note asks nobody)
+      OR m.intent_in IN (SELECT l.intent_out FROM mench.links l WHERE l.intent_in = $1 AND l.intent_out IS NOT NULL AND l.type = ANY($3) AND l.entity_in IS NULL AND l.entity_out IS NULL)) ORDER BY m.id LIMIT 1`, [intentId, all.map(a => a.id), [31834], wholes]);      // (a community note asks nobody)
     return r ? all.find(a => a.id === N(r.entity_in)) || null : null;
   }
   // the AI app or the version chosen to answer as an agent: by whoever asks, for themselves, else by its maker. 0 where nobody chose

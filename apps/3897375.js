@@ -39,7 +39,7 @@
 //                   Taking a check back reopens every Finished step and task above it. Each of these is written by the
 //                   member whose check moved it. A step or task with something open under it is not Finished by hand.
 //                   A step is checked off when it is Finished; checking it off again writes Pending.
-//   its comments    the intents that answer it (Public Reply, Community Notes, Private Reply)
+//   its comments    the intents that answer it (Reply, Community Notes)
 // A task is private when it carries a limit, as every intent with a limit is: read only by its author and the
 // people its limits name (;@me makes it private to its author alone). Its comments carry the same limits, and the people
 // it is given to read them (named ;@ there, since _@ on a comment would make them its admins).
@@ -47,6 +47,7 @@
 const often = require('../often');
 const together = require('../together');
 const { made } = require('../memory');
+const { ANSWERS } = require('../readers');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const entities = require('../entities');
@@ -79,7 +80,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   const NAMED = 27984, ALL_OF = 43513, GRANT = 3453361;
   // the references that put a member on an intent: Mention, Includes Any, Includes All, Admin Entity, Entity Include, Entity Notify
   const ASSIGN = () => [31835, NAMED, ALL_OF, ...given.TYPES(), 7545, 10573];
-  const ANSWERS = [REPLY, 42337, 1734047];                              // Public Reply, Community Notes, Private Reply: a task's comments
   const STATES = ['Pending', 'Working', 'Finished', 'Cancelled'];
   const MOST = 500, STEPS_MOST = 300, DEPTH = 40;
   const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);

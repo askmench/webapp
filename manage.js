@@ -52,7 +52,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
 
   // One change to the ledger: every check and every chain inside one transaction, under the ledger's writer lock.
   async function write(work) {
-    return together(pool, work).catch(e => { throw e && e.code === 'MT002' ? new Say(Sx('SayLinksOfThatTypeStandSoItStaysUnderOneOfTheFo979x', "{Links} of that type stand, so it stays under one of the four kinds of {link}. Void them first")) : e; });      // (mench.append_via, db/schema.sql)
+    return together(pool, work).catch(e => { throw e && e.code === 'MT003' ? new Say(Sx('SayOnlyWhoeverMadeTheFourKindsOfLinkAddsATypeOf208y', "Only whoever made the four kinds of {link} adds a type of {link} to them")) : e && e.code === 'MT002' ? new Say(Sx('SayLinksOfThatTypeStandSoItStaysUnderOneOfTheFo979x', "{Links} of that type stand, so it stays under one of the four kinds of {link}. Void them first")) : e; });      // (mench.append_via, db/schema.sql)
   }
   const voidAll = async (run, site, me, ids) => !ids.length ? 0
     : N((await run(`SELECT count(mench.append($1, $2, $3, p_voids => x.id)) AS n FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x`, [site.id, me.id, VOID, ids]))[0].n);

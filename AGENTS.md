@@ -22,7 +22,7 @@ caches of it (`mench.entities`, `mench.intents`, `mench.links`), kept by the dat
 `mench.append()`, defined in `db/schema.sql`. An entity (`@handle`) is who or what: a person, a place, a page, an app. An intent
 (`#hashtag`) is why: what somebody means to say, ask or do. A message, a reply, a task and an AI's answer are each an intent, called by
 what they are where they stand. What happens between them is a link of a type that is itself an entity, under one of the four kinds
-(`@Follows`, `@Views`, `@Mentions`, `@Ideas`). The database refuses a link of any other type.
+(`@Follows`, `@Views`, `@Mentions`, `@Ideas`). The database refuses a link of any other type, and a new type from anybody but the owner.
 
 **Everything on screen is on the ledger.** A label, a menu entry, an icon, a list, a setting, an app: each is an entity,
 read live with its own name, picture and description. A list is the entities placed under another entity, in the order of
@@ -187,9 +187,9 @@ intention, and all of them stand under one intent:
 A rule is changed there, by an administrator, and holds from then on. A new rule is a new intent under one of these. What
 follows is only which rules there are, so that you know what to look for:
 
-- **Keep the ledger the source of truth, so anyone can see and change what Mench is** (`#KeepTheLedgerTheSourceOfTruth`): `#ShowNothingFromThinAir`, `#NameEverythingFromTheLedger`, `#WriteEveryInstructionOnTheLedger`, `#PutEveryEntityTheCodeNamesOnTheLedger`, `#TitleEveryIntentByWhatItIsFor`, `#KeepEverythingInTheMenchTables`, `#AddToTheLedgerAndNeverRewriteIt`, `#ReadTheLedgerFromMemory`, `#KeepOneOrderForEveryReader`, `#FollowEveryRename`, `#OpenByNumberAsWellAsName`, `#SayAllOfMenchOnAbout`, `#MakeEveryEntityAndIntentAContext`.
+- **Keep the ledger the source of truth, so anyone can see and change what Mench is** (`#KeepTheLedgerTheSourceOfTruth`): `#KeepTheTypesOfLinkFew`, `#ShowNothingFromThinAir`, `#NameEverythingFromTheLedger`, `#WriteEveryInstructionOnTheLedger`, `#PutEveryEntityTheCodeNamesOnTheLedger`, `#TitleEveryIntentByWhatItIsFor`, `#KeepEverythingInTheMenchTables`, `#AddToTheLedgerAndNeverRewriteIt`, `#ReadTheLedgerFromMemory`, `#KeepOneOrderForEveryReader`, `#FollowEveryRename`, `#OpenByNumberAsWellAsName`, `#SayAllOfMenchOnAbout`, `#MakeEveryEntityAndIntentAContext`.
 - **Write who did what on every chain, so it can always be traced** (`#WriteWhoDidWhatOnEveryChain`): `#WriteWhatAPersonAsksForAsThem`, `#WriteAnAIsChangeAsThatAI`, `#StampTheAppOnEveryChain`, `#PublishOnlyWhatItsAuthorHasRead`.
-- **Let the ledger decide who may see and do what, never a setting on the server** (`#LetTheLedgerDecideWhoMay`): `#ReadAdministratorsFromTheLedger`, `#IncludeByFollowingAndLeaveOutByBlocking`, `#LetTheWriterChooseWhoReads`, `#ActWithNoMoreThanAMembersRights`.
+- **Let the ledger decide who may see and do what, never a setting on the server** (`#LetTheLedgerDecideWhoMay`): `#LetAccessGoDown`, `#ReadAdministratorsFromTheLedger`, `#IncludeByFollowingAndLeaveOutByBlocking`, `#LetTheWriterChooseWhoReads`, `#ActWithNoMoreThanAMembersRights`.
 - **Speak in words the ledger holds, and call each thing by one name** (`#SpeakInTheLedgersWords`): `#MakeEveryTextAnEntity`, `#CallThingsByOneName`, `#LetAReferenceDecideAndNeverAWord`, `#FindWhatIsThereBeforeMovingARule`, `#LeaveEnglishUnsaid`, `#ShowAnIntentAsItWasWritten`.
 - **Spend AI tokens with care, and only the member's own** (`#SpendAITokensWithCare`): `#LetMembersBringTheirOwnAI`, `#SpendNoTokenARuleCanSave`, `#WriteOnEachAnswerWhatItTook`, `#KeepOneEntityForOneModel`.
 - **Keep secrets secret, and every other setting on the ledger** (`#KeepSecretsSecret`): `#KeepTwoSettingsOnTheServer`, `#ShowAPrivateValueToNobodyElse`, `#NeverPutASecretInTheCode`, `#NeverShareTheDatabase`.
@@ -272,8 +272,9 @@ the handle it was born with, which never changes.
 2. At its next start the server writes it, in the name the tray says (`by`), where the ledger never held it (`[registry]` in the log). Find it with
    `born.idOf(q, 'TheHandleItWasBornWith')`, or with what it is called and what stands under it (`entities.js`).
 3. Once mench.com holds it, take it out of the tray. From then on it is changed there.
-   To tie two entities no new type is needed: an Include link whose value names what ties them does it (`docs/ledger.md`).
-   A new type of link is laid under one of the four kinds (`under: [['Follows'], …]`), or no link of it can be written. What Mench calls a
+   **It is never a new type of link** (#KeepTheTypesOfLinkFew): only the owner adds one, by hand, and the database refuses it from anybody else.
+   A setting of an entity is an Include from the field that says it; a field of an intent is a line of it, a Mention with a value; two entities
+   are tied by an Include whose value names what ties them (`docs/ledger.md`). What other links say already is not written again. What Mench calls a
    thing stands in braces in the tray too (`{a space}`), and is written as its entity is called that day.
 4. A description on the ledger that your change makes untrue is said anew by a line under `changes`: `{ handle, was, now }`, the
    words it says today and the words that take their place. Only where it still says them, so what somebody wrote there since stands.

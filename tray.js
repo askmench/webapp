@@ -23,8 +23,8 @@
 
    What Mench calls a thing stands in braces in any of these, "what is kept to {a space}", and is written as its entity is called that day (terms.js).
 
-   A type of link stands under one of the four kinds (@Follows, @Views, @Mentions, @Ideas) from its first day, a hidden one
-   (@HiddenTransaction) too: the database refuses a link of any other type.
+   A new type of link is never laid here. The database refuses a link of a type that does not stand under one of the four kinds (@Follows, @Views,
+   @Mentions, @Ideas), and only the owner adds one to them, by hand (#KeepTheTypesOfLinkFew). What a link is about is said by what it names.
 
    A new app stands under @apps, under @InputsNothing where its page asks for nothing, under @ForSignedInMembersOnly where it is
    for members alone, and under @LeftMenu with the word "follow", so a member and a site can add it to their menus. */
@@ -34,16 +34,14 @@ module.exports = {
   /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    { intent: 'PutPeopleInTeams', was: 'and those of every {space} under it.', now: 'and those of every {space} under it. Whoever runs {a space} runs every {space} under it.' },
-    { intent: 'PublishOnlyWhatItsAuthorHasRead', was: 'so they can read and change it.', now: 'so they can read and change it.\nWhat the site itself says, its icons and what About says are asked for once, for all of them, and written in the name of its owner.\nShervin, 25 December 2026: "From now on, write new sentences of the site, its icons and About\'s notes in my name."' },
-    { intent: 'GenieCommission', was: 'a person steps in whenever a decision needs one.', now: 'a person steps in whenever a decision needs one.\n\nHow it is worked out:\n\n1. We start with what {guests} paid for their stays, before taxes.\n2. Each night counts in the month it falls in.\n3. {Genie} is paid for the part of the month it was on.\n4. {Genie} takes 2.5% of that: on $10,000 in a month, $250.' },
-    ...['EmailAddress', 'Phone'].flatMap(handle => [{ handle, was: 'sealed on the link that places them here', now: 'kept on the link that places them here' }, { handle, was: 'only the member can read it', now: 'only the {member} and {administrators} can read it' }])
+    { intent: 'KeepEverythingInTheMenchTables', was: 'A new kind of event is a new type of link, which is itself an entity.', now: 'A new kind of event is {an entity} that a {link} names, never a new type of {link}.' },
+    { intent: 'JoinThemWithLinks', was: 'Every kind has its types, and a type is {an entity} too, so a new one needs no new code.', now: 'Every kind has a few types, each {an entity} too. What {a link} is about is said by what it names, so a new type is hardly ever needed.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
-    { key: 'LetAccessGoDown', by: 'Shervin', after: 'LetTheLedgerDecideWhoMay', refs: ['Workspaces'],
-      title: 'Let access go down to every {space} under {a space}, so nobody has to be added twice', when: 'Whenever something is kept to {a space}, or somebody may do something in one.',
-      words: 'Whoever is in {a space} opens what is kept to it and to every {space} under it, down to one that is closed. Whoever runs {a space} runs every {space} under it: its {members}, its settings, and who its {tasks} are given to, their dates and their status.\nIt does not go up. Whoever is only in {a space} below reads the {intents} kept to the {space} above, and opens nothing else of it.\nOne file of the code says so (spaces.js), and every screen and every check asks it. None works it out again.\nShervin, 22 December 2026: "access control is also transferred through hierarchies"' }
+    { key: 'KeepTheTypesOfLinkFew', by: 'Shervin', after: 'KeepTheLedgerTheSourceOfTruth', refs: ['links'],
+      title: 'Keep the types of {link} few, so each of them keeps its meaning', when: 'Whenever something new has to be kept.',
+      words: 'A type of {link} says how two things are connected. A new one is added only where none of those there are can say it, and only @@Shervin adds one, by hand: the database refuses it from anybody else.\nWhat {a link} is about is said by what it names: a field with its value, the {intent} it answers, the {entity} it stands under. What other {links} say already is not written again: the newest {message} of a {conversation} is the reply with the latest moment, and a private reply is a reply that only some may read.\nShervin, 25 December 2026: "We should not be adding link types so easily because these are such precious elements of the whole system."' }
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string }[]} */ intents: []
 };

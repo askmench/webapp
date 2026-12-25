@@ -71,7 +71,7 @@ const AI_APPS = 3467924, SINGLE = 33331, ALL = 3467947, EVERY = 'allmodels', FOL
 // the kinds of link an AI may write in its answer, by their ids on the ledger: Mention, Repost (leads to), Public Reply,
 // Community Notes. Restrictions, automations and reports are for members to write, not for an answer.
 const AI_LINKS = [31835, 4228, 31834, 42337];
-const ASKING = [31834, 1734047];                              // the replies that ask again who wrote the intent: a public one and a private one. A community note says what is right, and asks nobody
+const ASKING = [31834];                                       // the answers that ask again who wrote the intent: a reply. A community note says what is right, and asks nobody
 const GRANT = 3453361, REPLY = 31834, NEXT = 4228, PLACED = [4230, 41011];        // "Admin Entity": names who may open a limited intent; the public reply; leads to
 const MOST_IDEAS = 7, MOST_REFS = 8, MOST_PICTURES = 2, MOST_VIDEOS = 1, MB = 1024 * 1024;
 const SECONDS = { least: 2, most: 15, usual: 6 };          // the length of a video an AI asks for, in seconds

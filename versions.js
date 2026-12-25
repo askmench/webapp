@@ -15,14 +15,12 @@
    A reference inside a sentence is shown as it is. The ones the intent makes stay references; any other a model writes is plain
    text, so no model makes a link its writer did not.
 
-   On the ledger, besides the version itself: a hidden link of the type @VersionFrom, from the intent to the intent a version came
-   from (what an AI model wrote for its writer, or what somebody offered them), its number the chain of that version. */
-const { idsOf } = require('./born');
-const { made } = require('./memory');
+   On the ledger, besides the version itself: that its writer chose what it came from, as an answer is chosen anywhere: a link of the type
+   Choose from them, at the intent, to the intent with those words (what an AI model wrote for them, or what somebody offered them), its number
+   the chain of that version. */
 const Sx = require('./say');
 
-const N = Number, INTENT = 12273, WJ = '\u2060';
-const BORN = { from: 'VersionFrom' };
+const N = Number, INTENT = 12273, CHOSE = 7712, WJ = '\u2060';
 const MOST = { list: 60, from: 6 };
 
 /* ---------- what needs no ledger ---------- */
@@ -84,7 +82,6 @@ const revived = (words, had) => tidy(words).replace(new RegExp('([-+!?:;.,|=_~^*
  */
 module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }) => {
   const { Say } = pub;
-  const known = () => made('the entities of versions', async () => ({ from: N((await idsOf(q, [BORN.from])).versionfrom) || 0 }));
 
   /** An intent as this member reads it: { row, text, head, words, tail, mine }. Said, where there is none or it is not theirs to read */
   async function intentOf(me, tag) {
@@ -115,10 +112,10 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
   }
   // where a version came from: the intents that hold what a model wrote for this member, or what somebody offered on this intent
   async function came(site, me, n, version, from) {
-    const k = await known(), tags = [...new Set((Array.isArray(from) ? from : [from]).map(t => String(t || '').replace(/^#/, '').toLowerCase()).filter(t => /^[a-z0-9]{1,80}$/.test(t)))].slice(0, MOST.from);
-    if (!k.from || !version || !tags.length) return;
+    const tags = [...new Set((Array.isArray(from) ? from : [from]).map(t => String(t || '').replace(/^#/, '').toLowerCase()).filter(t => /^[a-z0-9]{1,80}$/.test(t)))].slice(0, MOST.from);
+    if (!version || !tags.length) return;
     for (const r of await q(`SELECT id, hashtag, body, creator FROM mench.intents WHERE lower(hashtag) = ANY($1) AND body IS NOT NULL ORDER BY id`, [tags]))
-      if (N(r.id) !== N(n.row.id) && (await readAs(r, me)) !== null) await q(`SELECT mench.append($1, $2, $3, p_intent_in => $4, p_intent_out => $5, p_num => $6)`, [site.id, me.id, k.from, n.row.id, r.id, version]);
+      if (N(r.id) !== N(n.row.id) && (await readAs(r, me)) !== null) await q(`SELECT mench.append($1, $2, $3, p_entity_in => $2, p_intent_in => $4, p_intent_out => $5, p_num => $6)`, [site.id, me.id, CHOSE, n.row.id, r.id, version]);
   }
 
   /** Every version of an intent, the newest first, for whoever may change it: [{ id, n, at, by, app, text, from: [{ hashtag, by }] }] */
@@ -127,8 +124,8 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
     const rows = await q(`SELECT c.id, c.time, c.value, c.creator, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(nullif(a.name, ''), a.handle) AS app, count(*) OVER () AS all_of
         FROM mench.chains c LEFT JOIN mench.entities u ON u.id = c.creator LEFT JOIN mench.entities a ON a.id = c.app
        WHERE c.intent_in = $1 AND c.type = ${INTENT} AND c.entity_in IS NULL AND c.entity_out IS NULL AND c.intent_out IS NULL AND c.value IS NOT NULL ORDER BY c.id DESC LIMIT ${MOST.list}`, [n.row.id]);
-    const bodies = rows.map(r => String(r.value).split('\n').slice(1).join('\n')), names = await pub.lookup(q, bodies, []), k = await known();
-    const from = k.from ? await q(`SELECT l.num, p.hashtag, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out JOIN mench.entities u ON u.id = p.creator WHERE l.type = $1 AND l.intent_in = $2 ORDER BY l.id`, [k.from, n.row.id]) : [];
+    const bodies = rows.map(r => String(r.value).split('\n').slice(1).join('\n')), names = await pub.lookup(q, bodies, []);
+    const from = await q(`SELECT l.num, p.hashtag, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out JOIN mench.entities u ON u.id = p.creator WHERE l.type = $1 AND l.intent_in = $2 AND l.num > 0 ORDER BY l.id`, [CHOSE, n.row.id]);
     const all = N(rows[0] && rows[0].all_of) || 0;
     return { ok: true, intent: n.row.hashtag, version: N(n.row.version), title: laid(n.text).words.split('\n')[0] || '#' + n.row.hashtag, more: Math.max(0, all - rows.length),
       versions: rows.map((r, i) => ({ id: N(r.id), n: all - i, at: r.time, by: { id: N(r.creator), handle: r.handle || '', name: r.name || '' }, app: r.app || '', text: String(pub.named(bodies[i], names)).trim(),
@@ -156,6 +153,6 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
     if (body.intent && !body.do) return list(me, body.intent);
     throw new Say(Sx('SayThatWasNotReadable', "That was not readable"));
   }
-  return { act, intentOf, save, list, back, known };
+  return { act, intentOf, save, list, back };
 };
-Object.assign(module.exports, { BORN, MOST, LINE, laid, join, refsOf, masked, unwrapped, read, revived });
+Object.assign(module.exports, { CHOSE, MOST, LINE, laid, join, refsOf, masked, unwrapped, read, revived });

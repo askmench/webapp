@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path');
 const preview = require('./sendpreview');
 
 const ref = (sign, id, type, more = {}) => ({ sign, as: { id: type }, node: { id }, ...more });
-const TYPES = { mention: [100, 101], replies: [31834, 42337, 1734047], next: 4228, limits: [27984, 900] };
+const TYPES = { mention: [100, 101], replies: [31834, 42337], next: 4228, limits: [27984, 900] };
 
 test('a draft\'s references are read from what the parser made of its words', () => {
   const d = preview.refsOf({ refs: [ref('@', 7, 100), ref('@', 8, 555), ref('#', 20, 31834), ref('#', 21, 4228), ref('#', 22, 777), ref('@', 7, 100), ref('#', 30, 4228, { creates: true }), ref('@', 9, 27984)] }, TYPES);

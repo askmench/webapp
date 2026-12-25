@@ -211,7 +211,7 @@ const under = async id => (await kept(`SELECT u.id, u.handle, u.name, u.cover, u
 // Which link types are hidden: the entities the ledger places under @HiddenTransaction. Every other type is public: whoever
 // can open the entity or intent on each end of a link may read it. A hidden link is read by the member who made it, the
 // entity or intent on its other end, and administrators. A ledger that cannot say it keeps the types it starts with hidden.
-const HIDDEN_START = [44176, 14067, 3459270, 32486, 42580, 3484679, 1309378, 3112531, 29399, 27676, 31840, 12896, 4235, 4559, 7712, 31022, 44245, 26595, 3484644, 3464720, 3464734, 1734047];
+const HIDDEN_START = [44176, 14067, 3459270, 32486, 42580, 3484679, 1309378, 3112531, 29399, 27676, 31840, 12896, 4235, 4559, 7712, 31022, 44245, 26595, 3484644, 3464720, 3464734];
 const hiddenTypes = async () => { const h = await born.idOf(q, 'HiddenTransaction'); return new Set(h ? (await under(h)).map(x => x.id) : HIDDEN_START); };
 // The values written before stay where they are, and are kept off every page (NOISE).
 const NOISE = /^\u2063[0-9a-f]{32}$/;
@@ -1065,7 +1065,7 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   const saids = new Map(); for (const r of rows) if (r.said) saids.set(String(r.id) + ':' + r.link, await valueOf(r.id, r.said));
   const shaped = await shapes(rows.filter(r => Number(r.follows || 0) > 0).map(r => r.id));
   // reposts and quotes: a quote is an intent by someone else that references this one, not as a reply
-  const ids = rows.map(r => r.id), REPLY_TYPES = [T.reply, social.TYPE.notes, social.TYPE.privateReply];
+  const ids = rows.map(r => r.id), REPLY_TYPES = ANSWERS;
   const quoted = new Map(ids.length ? (await q(`SELECT l.intent_out, count(*) AS n FROM mench.links l JOIN mench.intents x ON x.id = l.intent_in JOIN mench.intents o ON o.id = l.intent_out
       WHERE l.intent_out = ANY($1) AND l.intent_in <> l.intent_out AND l.type <> ALL($2) AND x.creator <> o.creator GROUP BY 1`, [ids, REPLY_TYPES])).map(r => [String(r.intent_out), Number(r.n)]) : []);
   const polls = await pollsOf(ids);
@@ -1118,7 +1118,7 @@ async function pollsOf(ids) {
     q(`SELECT l.intent_in, p.id, p.hashtag, p.creator, p.body FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out WHERE l.intent_in = ANY($1) AND l.type = $2 ORDER BY l.intent_in, ${ledgerOrder.LEADS('l')}`, [polls, T.next]),
     q(`SELECT intent_in, intent_out, count(DISTINCT entity_in) AS n FROM mench.links WHERE intent_in = ANY($1) AND type = $2 AND intent_out IS NOT NULL GROUP BY 1, 2`, [polls, T.choose]),
     q(`SELECT DISTINCT intent_in FROM mench.links WHERE intent_in = ANY($1) AND type = $2 AND entity_in = $3`, [polls, T.mention, T.multi]),
-    q(`SELECT intent_in, count(DISTINCT entity_in) AS n FROM mench.links WHERE intent_in = ANY($1) AND type = $2 AND intent_out IS NOT NULL GROUP BY 1`, [polls, T.choose])]);
+    q(`SELECT intent_in, count(DISTINCT entity_in) AS n FROM mench.links WHERE intent_in = ANY($1) AND type = $2 AND intent_out IS NOT NULL AND coalesce(num, 0) = 0 GROUP BY 1`, [polls, T.choose])]);      // (one with a number is what its writer chose for a new version of it: versions.js)
   const out = new Map(polls.map(id => [id, { options: [], voters: 0, multi: multi.some(m => String(m.intent_in) === id) || undefined }]));
   const { bodies } = await readFor(opts), names = await lookup(opts.map(o => bodies.get(String(o.id)) || ''));
   const tally = new Map(votes.map(v => [String(v.intent_in) + ':' + v.intent_out, Number(v.n)]));
@@ -1332,7 +1332,7 @@ const api = {
       }
       // who reposted it, and the intents that quote it: both public, as sharing is
       if (what === 'reposts' && social.TYPE.repost) {
-        const rt = social.TYPE.repost, REPLY_TYPES = [T.reply, social.TYPE.notes, social.TYPE.privateReply];
+        const rt = social.TYPE.repost, REPLY_TYPES = ANSWERS;
         const who = entities(await q(`SELECT u.handle, u.name, u.cover, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in
           WHERE l.intent_out = $1 AND l.type = $2 AND l.entity_out IS NULL AND l.intent_in IS NULL ORDER BY l.id DESC LIMIT ${TOP}`, [p.id, rt]));
         const qrows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in

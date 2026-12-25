@@ -33,7 +33,7 @@ const ledgerOrder = require('./ledgerorder');
 const spaces = require('./spaces');
 
 const NAMED = 27984;                                           // Includes Any (;@): who an intent names this way may read it
-const ANSWERS = [31834, 42337, 1734047];                       // Public Reply, Community Notes, Private Reply: the links that make an intent an answer to another
+const ANSWERS = [31834, 42337];                                // Reply and Community Notes: the links that make an intent an answer to another. Who reads one is what its limits say, as of any intent
 const N = Number;
 const said = v => (v ? ' ' + String(v).replace(/\s+/g, ' ').trim().slice(0, 400) : '');
 

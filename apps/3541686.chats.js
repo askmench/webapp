@@ -1,7 +1,7 @@
 // App 3541686 on mench.com: Messages (@Messages).
 // The chats members have with each other and with an AI: intents limited to the same few people, read as conversations.
 'use strict';
-const born = require('../born'), mail = require('../mail'), pub = require('../publish'), { CHOICE } = require('../readers');
+const born = require('../born'), mail = require('../mail'), pub = require('../publish'), { CHOICE, ANSWERS } = require('../readers');
 const Sx = require('../say');
 
 module.exports = ({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf, pool, present, q,
@@ -65,7 +65,7 @@ module.exports = ({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf
     const sets = await api.aiSets(), all = sets.flatMap(x => x.ids), appOf = new Map();
     for (const x of sets) for (const id of x.ids) appOf.set(Number(id), x);
     if (!all.length) return { sets, byApp: new Map() };
-    const rows = await q(api.aiPairsSql, [me.id, all, [31834, 42337, 1734047], NAMED, (await born.idOf(q, 'Translation')) || 0]);
+    const rows = await q(api.aiPairsSql, [me.id, all, ANSWERS, NAMED, (await born.idOf(q, 'Translation')) || 0]);
     const byApp = new Map();
     for (const r of rows) { const set = appOf.get(Number(r.who)); if (!set) continue; if (!byApp.has(set.app.id)) byApp.set(set.app.id, new Set()); byApp.get(set.app.id).add(Number(r.id)); }
     return { sets, byApp };

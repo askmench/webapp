@@ -332,6 +332,12 @@ BEGIN
     IF c.app <> 0 AND NOT EXISTS (SELECT 1 FROM mench.entities WHERE id = c.app) THEN c.app := 0; END IF;
   END IF;
 
+  -- a new type of link: only whoever made the kind it goes under adds one
+  IF c.type = 4230 AND c.entity_in IN (32292, 31777, 13550, 4486) AND c.entity_out IS NOT NULL AND coalesce(current_setting('mench.bulk', true), '') <> 'on'
+      AND NOT mench.kinded(c.entity_out) AND c.creator <> (SELECT creator FROM mench.entities WHERE id = c.entity_in) THEN
+    RAISE EXCEPTION 'entity % is no type of link, and only whoever made the kinds of link adds one', c.entity_out USING ERRCODE = 'MT003', HINT = 'Say it with a type there is, and with the entity the link names';
+  END IF;
+
   INSERT INTO mench.chains SELECT c.*;
   PERFORM mench.project(c);
 

@@ -1,7 +1,7 @@
 // App 3897349 on mench.com: Feed (@feed).
 // What a member sees first: the intents of the entities they follow and what is followed most, each with why it is there.
 'use strict';
-const born = require('../born'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
+const born = require('../born'), ledgerOrder = require('../ledgerorder'), pub = require('../publish'), { ANSWERS } = require('../readers');
 const Sx = require('../say');
 
 module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, social, under }) => {
@@ -53,7 +53,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     if (new Set(rows.map(r => r.intent)).size < 8) rows = await read(false);
     const score = new Map();
     for (const r of rows) score.set(Number(r.intent), (score.get(Number(r.intent)) || 0) + (W8.get(Number(r.type)) || 1) * Number(r.n));
-    const REPLIES = [T.reply, social.TYPE.notes, social.TYPE.privateReply];
+    const REPLIES = ANSWERS;
     // only open intents that stand on their own, as For You shows them
     const ok = score.size ? await q(`SELECT p.id, p.creator FROM mench.intents p WHERE p.id = ANY($3) AND p.body IS NOT NULL AND ${OPEN.replace('$L', '$1')}
         AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = p.id AND r.intent_out IS NOT NULL AND r.type = ANY($2))`, [LIMITS, REPLIES, [...score.keys()]]) : [];
@@ -143,7 +143,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
       .sort((a, b) => (listed.indexOf(a[1].id) + 1 || 99) - (listed.indexOf(b[1].id) + 1 || 99))
       .map(([key, w]) => ({ key, handle: w.handle, name: w.name, cover: w.cover, about: w.about }));
     const asked = String(arg('tab') || '').toLowerCase(), tab = (tabs.find(t => t.key === asked || t.handle.toLowerCase() === asked) || tabs[0] || { key: 'foryou' }).key;
-    const REPLIES = [T.reply, social.TYPE.notes, social.TYPE.privateReply];
+    const REPLIES = ANSWERS;
     // an open intent that is not an answer, and not a step of its author's own sequence ($1 the limits, $2 the answer types)
     const ALONE = `p.body IS NOT NULL AND ${OPEN.replace('$L', '$1')}
       AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = p.id AND r.intent_out IS NOT NULL AND r.type = ANY($2))

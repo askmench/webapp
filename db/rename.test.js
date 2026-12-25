@@ -25,7 +25,7 @@ const before = s => [[/entities/g, 'users'], [/Entities/g, 'Users'], [/intents/g
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); await q(before(text)); await q(under(before(text), 'mh', before(text))); await q('DROP FUNCTION mench.compare_mh'); await q(`CREATE FUNCTION mench.named_mh(p_user bigint) RETURNS text LANGUAGE sql AS 'SELECT handle FROM mench.users_mh WHERE id = p_user'`); await q(before(first));
     const [{ id: ann }] = await q(`SELECT mench.append(12274, 12274, 12274, p_value => E'@Ann\n\nAnn') AS id`), [{ id: tea }] = await q(`SELECT mench.append(12274, $1, 12273, p_value => E'#MakeTea\nMake tea') AS id`, [ann]);
-    await q(`SELECT mench.append(12274, $1, 4230, p_user_in => 32292, p_user_out => 13550)`, [ann]); await assert.rejects(q(`SELECT mench.append(12274, $1, 12274, p_entity_in => $1)`, [ann]));
+    await q(`SELECT mench.append(12274, $1, 4230, p_user_in => 12273, p_user_out => 13550)`, [ann]); await assert.rejects(q(`SELECT mench.append(12274, $1, 12274, p_entity_in => $1)`, [ann]));
     const rows = async (...tables) => { const out = []; for (const t of tables) out.push((await q(`SELECT * FROM mench.${t} ORDER BY id`)).map(r => Object.values(r).map(String))); return out; }, had = await rows('chains', 'users', 'posts', 'links');
 
     const said = [], done = await rename(pool, l => said.push(l));
