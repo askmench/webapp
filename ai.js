@@ -44,7 +44,7 @@ const arenaRules = require('./apps/7694832');      // Model Arena: what a model 
 const skill = require('./skills').reads({
   AnswerInEntitiesAndIntents: { needs: 'ai, model, member, kinds, entity kinds, mention, reply, opposing, next', may: 'most ideas, most entities, most references, pictures, videos, least seconds, most seconds, usual seconds',
     holds: ['"language"', '"kind"', '"title"', '"summary"', '"entities"', '"name"', '"maker"', '"is"', '"says"', '"ideas"', '"text"', '"about"', '"under"', '"writing"', '"pictures"', '"videos"', '"prompt"', '"caption"', '"idea"', '"seconds"'] },
-  ShowANoteWithWhatItReferences: { needs: 'role, review, intent, member, words, thread, tree, together, loop, files, entities, connections', may: 'tree shows' },
+  ShowANoteWithWhatItReferences: { needs: 'role, review, intent, member, words, thread, tree, together, loop, files, entities, connections', may: 'tree shows, by' },
   ShowAConversationFromItsFirstNote: { lists: { intents: 'intent, by, answers?, you?, short?, gap?, hidden?, words, parts?, about?', 'intents.ideas': 'idea, says' }, may: 'files' },
   GoOnWithAConversation: { may: 'about' },
   MakeOnlyWhatAReplyAsksFor: { needs: 'made', may: 'pictures, videos', holds: ['"from"', '"change"', '"extend"'] },
@@ -3057,7 +3057,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   };
   async function answer(site, me, p, app, h, opts) {
     const via = (opts && opts.via) || {};
-    const air = { cost: 0, ids: [me.id] }, mine = { site, me, intent: p, app, model: h.model, air, at: Date.now(), once: !!via.again, fell: !!via.fell, plain: !(via.rank || via.flow || via.team || via.teamSaid || via.batch || via.got || via.fell || via.tried || me.viaKey) };      // (an intent written through a key is its program's to send again)
+    const air = { cost: 0, ids: [me.id] }, mine = { site, me, intent: p, app, model: h.model, air, at: Date.now(), once: !!via.again, fell: !!via.fell, check: !!via.check, plain: !(via.check || via.rank || via.flow || via.team || via.teamSaid || via.batch || via.got || via.fell || via.tried || me.viaKey) };      // (an intent written through a key is its program's to send again)
     underWay.add(mine);
     // the member's own wait between an intent and its answer (@AIResponseDelay): 5, 10 or 30 seconds, or none. Once for an
     // intent: an app that stands in for one that could not answer, the further parts of a team or a workflow, and an answer
@@ -3111,7 +3111,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   async function standingAt(me, id, site = home()) {
     if (!me || !me.id || me.viaKey) return undefined;
     const all = await apps(), face = async (appId, model) => { const a = all.find(x => x.id === N(appId)); return a ? { app: a.id, handle: a.handle, name: a.service && model && model !== '-' ? await titleOf(a, model).catch(() => a.name) : a.name, cover: a.cover || '', model } : null; };
-    const asked = []; for (const a of underWay) if (a.me.id === me.id && N(a.intent.id) === N(id) && !(a.air && a.air.written)) { const f = await face(a.app.id, a.model); if (f) asked.push({ ...f, since: a.at, fell: !!a.fell }); }
+    const asked = []; for (const a of underWay) if (a.me.id === me.id && N(a.intent.id) === N(id) && !(a.air && a.air.written)) { const f = await face(a.app.id, a.model); if (f) asked.push({ ...f, since: a.at, fell: !!a.fell, check: a.check || undefined }); }
     const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], rows = type ? await q(`SELECT l.id, l.num AS app, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.entity_in = $2 AND l.intent_out = $3 AND l.intent_in IS NULL AND l.entity_out IS NULL AND c.time > $4 ORDER BY l.id DESC LIMIT 60`, [type, me.id, N(id), new Date(Date.now() - ALLOWS.lost)]) : [], lost = [], coming = stillComing(asked, rows);
     if (rows.length) {
       const f = await fields(), after = await q(`SELECT a.id, a.creator, EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = a.id AND s.entity_in = $5 AND s.entity_out IS NULL AND s.intent_out IS NULL) AS stands FROM mench.links r JOIN mench.intents a ON a.id = r.intent_in
@@ -3128,6 +3128,39 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     const read = p ? await openBody({ id: N(id), body: p.body }, me) : null, pre = read ? await previewDraft(site, me, { text: pub.named(String(read), await pub.lookup(q, [read], [])) }).catch(() => null) : null;
     const waits = wait ? { models: N(harness.stopRead(wait.value).model), cost: pre ? pre.asks.reduce((t, x) => t + (x.stop ? 0 : N(x.cost) || 0), 0) : 0 } : undefined;
     return coming.length || lost.length || waits ? { coming, lost, waits } : undefined;
+  }
+  /* Check This Answer (apps/7694832.js): one press of whoever an answer was written for has a model of another maker check it. It is shown the question and the whole
+     answer as any model is, is told to look for what is wrong, and writes what it finds under the answer, for whoever reads that. Chosen by the rules @Auto goes by, among
+     the models of theirs that can look things up, where there is one. { by: { name, handle }, cost: what it is taken to cost } */
+  async function checkAnswer(site, me, tag) {
+    if (!me || !me.id || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const none = () => new Say(Sx('SayThatIsNotAnAnswerAnAIModelWroteForYou5t5c', "That is not an answer {an AI model} wrote for you")), all = await apps(), review = all.find(a => a.asks === 'review');
+    const [p] = await q(`SELECT p.id, p.hashtag, p.body, p.creator, u.handle AS by FROM mench.intents p JOIN mench.entities u ON u.id = p.creator WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL`, [String(tag || '').replace(/^#/, '')]);
+    if (!p || !review || !(await answeredFor(me, [N(p.id)])).has(N(p.id))) throw none();
+    const [w] = await writersOf([N(p.creator)], all); if (!w) throw none();
+    if ([...underWay].some(a => a.check && a.me.id === me.id && N(a.intent.id) === N(p.id))) throw new Say(Sx('SayItIsBeingCheckedAlready', "It is being checked already"));
+    p.body = await openBody(p, me); if (p.body === null) throw none();
+    const maker = arenaRules.makerOf(all.find(a => a.id === w.app), w.was || w.model), set = await harnessOf(me), f = await fields(), b = await budgetOf(me, f, set); if (b.state === 'spent') throw new Say(await spentSays(b));
+    const others = (await candidates(me, f)).filter(c => arenaRules.makerOf(c.the, c.h.model) !== maker);
+    if (!others.length) throw new Say(Sx('SayNoneOfYourAIModelsIsOfAnotherMakerConnectOne6mzc', "None of your {AI models} is of another maker: connect one first, and it checks what this one says"));
+    const m = await marks(), keep = await keepOf(p.id, m), them = await readers.everyone({ id: p.id }), tree = await treeOf(me, p, them); if (keep === null) throw none();
+    const est = shapeOf(me, String(p.body), { tree, files: tree.files, thread: 1, through: false, extra: 4000, asks: {} }).est, r = route.choose(others, { policy: set.policy === 'picks' ? 'balanced' : set.policy, weight: 'heavy', need: { web: true }, est, cap: set.answer });
+    if (!r) throw none(); if (!r.pick) throw new Say(harness.capNoneSays(r.capped.cap, r.capped.least, (await titles([harness.BORN.answerCap]))[harness.BORN.answerCap] || ''));
+    if (!turnOf(me)()) throw new Say(manySays());
+    answer(site, me, p, r.pick.the, r.pick.h, { m, keep, tree, via: { check: { handle: review.handle, by: p.by, maker }, fallback: set.fallback, policy: r.policy } }).catch(e => log('[ai] checking #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)));
+    return { ok: true, by: { handle: r.pick.the.handle, name: r.pick.name }, cost: r.cost || undefined };
+  }
+  // The checks of an answer, as its reader may open them: [{ hashtag, title, by: { handle, name }, wrong: [{ says: the words of the answer, title, hashtag }] }]
+  async function checksOf(me, id) {
+    const all = await apps(), review = all.find(a => a.asks === 'review'); if (!review) return [];
+    const rows = await q(`SELECT a.id, a.hashtag, a.body, a.creator, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.links r JOIN mench.intents a ON a.id = r.intent_in JOIN mench.entities u ON u.id = a.creator
+      WHERE r.intent_out = $1 AND r.type = $2 AND r.entity_in IS NULL AND r.entity_out IS NULL AND a.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = a.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL) ORDER BY a.id DESC LIMIT 6`, [N(id), REPLY, review.id]); if (!rows.length) return [];
+    const wrote = new Set((await writersOf(rows.map(r => N(r.creator)), all)).map(w => w.id)), out = [];
+    for (const r of rows.filter(x => wrote.has(N(x.creator)))) { const words = await readAs(r, me).catch(() => null); if (words === null) continue;
+      const ideas = await q(`SELECT i.id, i.hashtag, i.body, i.creator FROM mench.links l JOIN mench.intents i ON i.id = l.intent_out WHERE l.intent_in = $1 AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND i.body IS NOT NULL ORDER BY ${ledgerOrder.LEADS('l')} LIMIT 40`, [r.id, NEXT]), wrong = [];
+      for (const i of ideas) { const t = await readAs(i, me).catch(() => null), says = t === null ? '' : arenaRules.quoteOf(t); if (t !== null) wrong.push({ says, title: String(t).split('\n')[0].slice(0, 200), hashtag: i.hashtag }); }
+      out.push({ hashtag: r.hashtag, title: String(words).split('\n')[0].slice(0, 200), by: { handle: r.handle, name: r.name }, wrong }); }
+    return out;
   }
   // Those that did not answer, asked once more by whoever wrote the intent: one question of theirs, as the intent asks it today
   async function askOnceMore(site, me, tag, sure) {      // sure: yes or no to what waits for one
@@ -3180,7 +3213,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     // the question: the intent as its reader sees it, the intents it answers (oldest first), what it shows, and what on Mench bears on it
     const names = await pub.lookup(q, [p.body], []), say = body => pub.named(String(body || ''), names).trim();
     const talk = await talkOver(me, p, them), heard = await talkTold(app, talk), threadIds = new Set([N(p.id), ...talk.ids]);      // the conversation the intent is a reply in, from its first intent on (conversation.js)
-    const offAsk = await askedBy(p.id).catch(() => ({}));
+    const offAsk = via.check ? {} : await askedBy(p.id).catch(() => ({}));      // (what is checked is an answer: what it says of itself asks nothing)
     const tree = read || await treeOf(me, p, them);                                 // every intent this one leads on to, to the end
     spoken.asked.push(...talk.ids, ...tree.ids);
     for (const id of tree.ids) threadIds.add(id);
@@ -3204,7 +3237,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     // answered as a custom agent (apps/7694826.js): what it is for and its notebook go before the intent, and the agent is an entity the intent references
     const agent = via.agent || null, notebook = agent ? await notebookFor(p, me, agent, payer) : null, role = agent ? agentRules.roleText(agent, notebook) : '';
     // Model Arena (apps/7694832.js): an intent that references @AIReview or @AIConsensus is told what that asks, and for a consensus the answers to weigh
-    const arenaSaid = await arenaTold(me, p, them, spoken.asked).catch(e => { log('[ai] what a review or a consensus is told could not be read: ' + String(e && e.message).slice(0, 160)); return ''; });
+    const arenaSaid = via.check ? arenaRules.checkText({ hashtag: p.hashtag, by: via.check.by }) : await arenaTold(me, p, them, spoken.asked).catch(e => { log('[ai] what a review or a consensus is told could not be read: ' + String(e && e.message).slice(0, 160)); return ''; });
     if (arenaSaid && !via.got) { const word = never(arenaSaid); if (word) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, word, g.field('never')), guard: true }); await failedAt(site, me, p.id, app.id, h.model, g.born('never')); return; } }
     if (role && !via.got) { const word = never(role); if (word) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, word, g.field('never')), guard: true }); await failedAt(site, me, p.id, app.id, h.model, g.born('never')); return; } }
     // a run of a loop whose writer turned its notebook on: this app is told what it wrote down on the last one, where no agent's notebook is told (apps/7694826.js)
@@ -3214,7 +3247,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     spoken.beside.push(...told.ids, ...(notebook ? notebook.from : []));
     for (const id of told.ids) threadIds.add(id);
     for (const id of via.teamIds || []) threadIds.add(id);      // a team's lead may point to each part's answer
-    const question = skill('ShowANoteWithWhatItReferences', { role, review: arenaSaid, intent: p.hashtag, member: me.handle, words: say(p.body).slice(0, 8000), thread: heard.say(seenAgain.said), tree: tree.text, together: via.teamSaid || '',
+    const question = skill('ShowANoteWithWhatItReferences', { role, review: arenaSaid, intent: p.hashtag, by: via.check ? via.check.by : '', member: me.handle, words: say(via.check ? talks.own(p.body, { quiet: await quietOfAnswers(), says: SAYS }) : p.body).slice(0, 8000), thread: heard.say(seenAgain.said), tree: tree.text, together: via.teamSaid || '',
       loop: [me.loopTold, book ? agentRules.loopText(book) : ''].filter(Boolean).join('\n\n'),      // a loop's run: the ledger's numbers where its writer may read them, and what Mench does with the answer (server.js, loopRun)
       files: shown.said.map(x => '- ' + x).join('\n'), 'tree shows': tree.files.length > 0, entities: told.text, connections: told.line ? told.line.text : '' });
     // The apps its writer connected, when the intent names one (acts.js): the model may read through the connection at once,
@@ -3230,9 +3263,9 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     let through = null;
     // what the member chose for every answer (harness.js): how long, how hard a model thinks, how long it is waited for,
     // whether it is asked once more, and what it may do through a connection (@AIActions)
-    const chose = await harnessOf(me, p.id).catch(() => ({})), asking = harness.asking(chose), askedList = via.rank ? [] : askedSays(offAsk, app, me, { web }), askedToldRule = askedRule(askedList, me);      // and what the intent itself asks: its commands
+    const chose = await harnessOf(me, via.check ? 0 : p.id).catch(() => ({})), asking = harness.asking(chose), askedList = via.rank ? [] : askedSays(offAsk, app, me, { web }), askedToldRule = askedRule(askedList, me);      // and what the intent itself asks: its commands
     // (told their connections, @AIConnectionsLine: in an intent its writer alone reads, a connection it does not name may be opened)
-    if (acts && !me.viaKey && !me.viaLoop && !via.batch && chose.actions !== 'off') { try { through = await acts.acting(me, via.actIntent || p, { model: by.handle, signs: Sx('SayProposedByOnMenchAskedBy7rmd', "Proposed by {} on {Mench}, asked by {}", '@' + by.handle, '@' + me.handle), readOnly: chose.actions === 'read', among: agent ? await agents.usesOf(agent) : null,
+    if (acts && !me.viaKey && !me.viaLoop && !via.batch && !via.check && chose.actions !== 'off') { try { through = await acts.acting(me, via.actIntent || p, { model: by.handle, signs: Sx('SayProposedByOnMenchAskedBy7rmd', "Proposed by {} on {Mench}, asked by {}", '@' + by.handle, '@' + me.handle), readOnly: chose.actions === 'read', among: agent ? await agents.usesOf(agent) : null,
         open: chose.line && told.line ? { reads: !besides.open && besides.who.length === 1 && besides.who[0] === N(me.id) } : null }); } catch (e) { through = null; log('[ai] the connections #' + p.hashtag + ' names could not be read: ' + String(e && e.message).slice(0, 160)); } }
     // what this answer is taken to cost, at this version's price, counts against the member's budgets until it is written
     const f = await fields(), shape = shapeOf(me, say(p.body), { tree, files: [...before, ...files], thread: talk.depth, through: !!(through && through.conns), extra: Math.min(told.chars, 60000) + heard.chars, asks: await askedBy(p.id) });      // (how heavy an intent is, is said by the connections it names: one a model may open besides does not make it heavier)
@@ -3260,8 +3293,8 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     // the masks (guard.js): what is sent holds a stand-in for what the member masks; what comes back has each put back
     const sending = g.mask.out(question);
     // a reply is told to go on with its conversation; and where that holds a picture or a video an AI made, by an app that makes them, to make another only where the reply asks for one
-    const makes = app.service.draws || app.service.films ? await madeIn(before) : [], goOn = [talk.depth && !via.rank && skill('GoOnWithAConversation', { about: (talk.intents[talk.intents.length - 1] || {}).idea }),
-      makes.length && !via.rank && skill('MakeOnlyWhatAReplyAsksFor', { made: makes.map(f => '@' + f.handle).join(', '), pictures: app.service.draws ? MEDIA.pictures : '', videos: app.service.films ? MEDIA.videos : '' })];
+    const makes = app.service.draws || app.service.films ? await madeIn(before) : [], goOn = [talk.depth && !via.rank && !via.check && skill('GoOnWithAConversation', { about: (talk.intents[talk.intents.length - 1] || {}).idea }),
+      makes.length && !via.rank && !via.check && skill('MakeOnlyWhatAReplyAsksFor', { made: makes.map(f => '@' + f.handle).join(', '), pictures: app.service.draws ? MEDIA.pictures : '', videos: app.service.films ? MEDIA.videos : '' })];
     // @Batch: the question goes to the maker's batch service, and a hidden link at the intent (@BatchRun: the member at the
     // intent, its number the app, its value the model and the maker's name for the batch) says it is there. The answer is
     // written when the batch comes back, by this same function, handed what came back (via.got).
@@ -3322,7 +3355,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       // @AIFallback: another app the member connected answers in its place, the one the rules choose among the rest. Not
       // once something was read through a connection, and not in place of an app the same intent asks anyway.
       if (via.fallback && !spent) {
-        const tried = new Set([...(via.tried || []), app.id]), r = route.choose(await candidates(me, f, new Set([...tried, ...(via.together || [])]), me.viaKey || me.viaLoop ? null : await sharedFor(me, spaces)), { policy: via.policy || 'balanced', weight: shape.w.weight, need: shape.need, est: shape.est, cap: chose.answer });
+        const tried = new Set([...(via.tried || []), app.id]), r = route.choose((await candidates(me, f, new Set([...tried, ...(via.together || [])]), me.viaKey || me.viaLoop ? null : await sharedFor(me, spaces))).filter(c => !via.check || arenaRules.makerOf(c.the, c.h.model) !== via.check.maker), { policy: via.policy || 'balanced', weight: shape.w.weight, need: via.check ? { ...shape.need, web: true } : shape.need, est: shape.est, cap: chose.answer });
         if (r && r.pick && !(await sharedStop(r.pick.h, f))) {
           log('[ai] @' + r.pick.the.handle + ' (' + r.pick.name + ') answers #' + p.hashtag + ' in place of @' + app.handle + ', for member ' + me.id);
           return answer(site, me, p, r.pick.the, r.pick.h, { m, keep, tree, via: { ...via, tried, fell: via.fell || { from: await called(), trouble: got.trouble || '' } } });
@@ -3485,6 +3518,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     const said = [];
     try {
       if (via.auto && f.auto) said.push('@' + f.auto.handle + ' ' + via.auto);
+      if (via.check) said.push('@' + via.check.handle + ' ' + Sx('SayAskedForWithOnePress9u4n', "asked for with one press"));      // by this it is known as a check
       if (via.team && f.team) said.push('@' + f.team.handle + ' ' + via.team);
       if (via.flow && f.flow) said.push('@' + f.flow.handle + ' ' + via.flow);
       if (via.fell && f.fell) said.push('@' + f.fell.handle + ' ' + harness.fellSays(via.fell.from, via.fell.trouble, await called()));
@@ -3532,7 +3566,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     if (agent && notebook && notebook.on && plan.notebook) agents.intentKeep(site, me, agent, webpages.placed(plan.notebook), { app, h, model: h.model }, { had: notebook.from, id: p.id, closed: limited }).catch(e => log('[ai] the notebook of @' + agent.handle + ' was not kept: ' + String(e && e.message).slice(0, 160)));
     // @AIAnswerNotifications: where the member chose so, one email for an intent of theirs that is answered: the first answer to stand. Not
     // a run of a loop, a part of a team or a workflow, or a ranking. Never waited for by the answer.
-    if (chose.email && answered && !me.viaLoop && !via.rank && !via.flow && !via.team && !via.teamSaid && await firstToStand(me, p.id, done.id).catch(() => true))
+    if (chose.email && answered && !me.viaLoop && !via.check && !via.rank && !via.flow && !via.team && !via.teamSaid && await firstToStand(me, p.id, done.id).catch(() => true))
       Promise.resolve(titleOf(app, h.model)).then(who => answered(site, me, { answer: done.hashtag, title: String(plan.title || '').slice(0, 200), by: who })).catch(e => log('[ai] member ' + me.id + ' was not emailed of an answer: ' + String(e && e.message).slice(0, 160)));
     if (proposes.length) await through.keep(by, done);
     if (rankList) done.things = rankList.things;            // the list of a ranking hands its things to the run (rankRun)
@@ -4152,7 +4186,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     answeredFor,
     resolveModel: async (me, typed) => features.resolve(me, typed ? await features.choiceId(me, typed) : 0), modelChoices: me => features.choices(me),      // who answers for a member: the app or version they name, else their Default AI (apps/7694817.js)
     stops: async me => { const all = await apps(); return Promise.all((await stoppedFor(me)).map(async x => ({ ...x, name: x.model ? await titleOf(all.find(a => a.id === x.app), x.model) : '' }))); },      // what has stopped answering a member, by name (misses.js)
-    whoHears, standingAt, askOnceMore, hiddenCounts, contextKinds, setFeature: (...a) => features.set(...a), writingFeatures: me => features.writing(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelEntity, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, apps, versions, listedOn, retired, mediaOf, spent, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, smallest: (me, chars, ask) => autoPick(me, 'light', { chars, ask }), keeps: async (me, p) => (await standsNow(p, me, await marks())).keep, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
+    whoHears, standingAt, checkAnswer, checksOf, askOnceMore, hiddenCounts, contextKinds, setFeature: (...a) => features.set(...a), writingFeatures: me => features.writing(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelEntity, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, apps, versions, listedOn, retired, mediaOf, spent, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, smallest: (me, chars, ask) => autoPick(me, 'light', { chars, ask }), keeps: async (me, p) => (await standsNow(p, me, await marks())).keep, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SAYS = SAYS;

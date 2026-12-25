@@ -15,10 +15,14 @@
 //                   AI app referenced beside it writes one answer that says where they agree and where they differ.
 // Either is asked by an intent its member publishes, as any answer is: with their own key, within their budget and their
 // guardrails, and written on the ledger with what it took. No word of an intent asks for either: only the reference does.
+//
+// Check This Answer (@CheckAnswer, in an intent's dropdown and under an answer): one press of whoever an answer was written for has a model of another maker check
+// it (ai.js, checkAnswer). No reply is written in the member's name: the check is the model's own intent under the answer, and references @AIReview, which is
+// how it is known. Each idea of it begins with the words it is about, in quotation marks, and those are marked in the answer (checksOf).
 // The model whose answer is replied to is not asked beside the command (it would be reviewing itself), unless the intent
 // references its AI app.
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
-const skill = require('../skills').reads({ ReviewAnAnswer: { needs: 'answer', may: 'by' }, FindWhereAnswersAgree: { needs: 'question', may: 'count', lists: { answers: 'answer, by?, words' } } });      // what a model is told, as the ledger has it
+const skill = require('../skills').reads({ ReviewAnAnswer: { needs: 'answer', may: 'by' }, CheckAnAnswer: { needs: 'answer', may: 'by' }, FindWhereAnswersAgree: { needs: 'question', may: 'count', lists: { answers: 'answer, by?, words' } } });      // what a model is told, as the ledger has it
 const { idsOf } = require('../born');
 
 const N = Number;
@@ -30,6 +34,7 @@ const MOST = require('../numbers')({ answers: 'AnswersComparedAtOnce', each: 'Ch
 /* ---------- what needs no ledger ---------- */
 // What a model is told when an intent asks for a review or a consensus
 const reviewText = a => skill('ReviewAnAnswer', { answer: a.hashtag, by: a.by });
+const checkText = a => skill('CheckAnAnswer', { answer: a.hashtag, by: a.by });
 const consensusText = (question, answers) => skill('FindWhereAnswersAgree', { question, count: answers.length, answers: answers.map(a => ({ answer: a.hashtag, by: a.by, words: String(a.text || '').slice(0, MOST.each) })) });
 // An answer's own words: without the lines at its foot that only reference (what it answers, who asked, what it took, what it
 // was told).
@@ -39,6 +44,10 @@ function wordsOf(text) {
   while (end > 1 && (!lines[end - 1].trim() || /^[^\sA-Za-z0-9@#]{0,2}(#[A-Za-z0-9_]+|@[A-Za-z0-9_]+(\s.*)?)$/.test(lines[end - 1].trim()))) end--;
   return lines.slice(0, end).join('\n').trim();
 }
+// Who made a model, in small letters: OpenRouter and a service of a member's own say it before the model's name ("anthropic/claude-opus-5.6")
+const makerOf = (app, model) => { const m = /^~?([\w.-]+)\//.exec(String(model || '')); return String(m ? m[1] : (app && app.service && app.service.who) || (app && app.handle) || '').toLowerCase().replace(/[^a-z0-9]/g, '').replace('metallama', 'meta'); };
+// The words of the answer that an idea of a check is about: what it quotes first, in quotation marks of any kind
+function quoteOf(text) { const m = /[\u201c\u201e\u00ab]\s*([^\u201c\u201d\u201e\u00ab\u00bb]{3,200}?)\s*[\u201d\u201c\u00bb]|"([^"\n]{3,200})"/.exec(String(text || '')); return m ? (m[1] || m[2]).trim().replace(/^[.\u2026\s]+|[.\u2026\s]+$/g, '') : ''; }
 // The answers of one question in the order they are shown with their names hidden: the same order every time for the same
 // question, and not the order they were written in (who answers first is often known)
 function blindOrder(ids, seed) {
@@ -84,4 +93,4 @@ module.exports = ({ q, pub, ai, log = () => {} }) => {
   const count = async me => { if (!me || me.viaKey) return 0; const t = await ai.traces(me, {}, MOST.read).catch(() => ({ answers: [] })); return arenasOf(t.answers || []).length; };
   return { page, count, MOST };
 };
-Object.assign(module.exports, { BORN, ASKS, MOST, reviewText, consensusText, wordsOf, blindOrder, arenasOf, costOf });
+Object.assign(module.exports, { BORN, ASKS, MOST, reviewText, checkText, quoteOf, makerOf, consensusText, wordsOf, blindOrder, arenasOf, costOf });

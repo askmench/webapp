@@ -12,6 +12,12 @@ test('what a model is told for a review and for a consensus: not one more answer
   const c = A.consensusText('WhichKettle', [{ hashtag: 'A1', by: 'GPT62', text: 'Steel.' }, { hashtag: 'A2', by: 'Claude52', text: 'x'.repeat(9000) }]);
   assert.ok(/^question = WhichKettle\ncount = 2$/m.test(c) && c.includes('answers: answer = A1; by = GPT62; words = Steel.;') && c.includes('answers: answer = A2; by = Claude52; words = x') && c.length < 6800, 'each answer by who wrote it, cut to what one may be told');
 });
+test('a check: the words an idea of it is about are the first it quotes, and a model is of another maker by who made it and not by who offers it', () => {
+  assert.strictEqual(A.checkText({ hashtag: 'KettleAnswer', by: 'GPT62' }).split('\n')[1], 'answer = KettleAnswer');
+  assert.deepStrictEqual(['It is 90 minutes\n\u201cabout two hours\u201d: the cleaners say 90.', 'x\n"about two hours" is too long', '\u00ab environ deux heures \u00bb : non', 'A title\n\u201c\u2026two hours in all.\u201d No.', 'Nothing is quoted here', ''].map(A.quoteOf), ['about two hours', 'about two hours', 'environ deux heures', 'two hours in all', '', '']);
+  const app = who => ({ handle: 'X', service: { who } }), late = { toString: () => 'OpenAI' };
+  assert.deepStrictEqual([A.makerOf(app('Anthropic'), 'claude-opus-5-6'), A.makerOf(app('OpenRouter'), 'anthropic/claude-opus-5.6'), A.makerOf(app(late), 'gpt-6'), A.makerOf(app('OpenRouter'), 'openai/gpt-6'), A.makerOf(app('xAI'), 'grok-4.7'), A.makerOf(app('OpenRouter'), 'x-ai/grok-4.7'), A.makerOf(app('OpenRouter'), 'meta-llama/muse')], ['anthropic', 'anthropic', 'openai', 'openai', 'xai', 'xai', 'meta']);
+});
 test('an answer\'s own words: without the lines at its foot that only reference', () => {
   const body = 'A kettle for the studio\nGet the steel one.\n#NotALine in a sentence stays\n\n+#WhichKettle\n@Shervin asked, with their own key\n@AIInput 2000\n@AIOutput 300\n#Idea1\n';
   assert.strictEqual(A.wordsOf(body), 'A kettle for the studio\nGet the steel one.\n#NotALine in a sentence stays');

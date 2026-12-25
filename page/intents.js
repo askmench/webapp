@@ -267,11 +267,11 @@
     const RULE = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent', aiappbudget: 'AIAppBudget', aimodelbudget: 'AIModelBudget', aiaskedby: 'AIAskedBy', aiquiethours: 'AIQuietHours' };
     const who = x => '<b>' + esc(x.name) + '</b>', why = x => esc(RULE[x.why] ? W(RULE[x.why]) : menuSay('AIAnswerTroubles', x.why === 'againloop' ? 'again' : ['credit', 'busy', 'key', 'empty', 'gone', 'batch', 'restart', 'again', 'stopped'].includes(x.why) ? x.why : 'error')),
       todo = x => (t => (t ? ' <span class="dim">' + esc(t) + '</span>' : ''))(RULE[x.why] ? '' : aiTodo(x.why === 'againloop' ? 'again' : x.why));
-    return '<div class="aist" aria-live="polite">' + a.coming.map(x => '<p class="aion"><span class="pagespin" aria-hidden="true"></span><span>' + Hx('SayIsAnswering5qcj', "{} is answering…", who(x)) + '</span></p>').join('')
+    return '<div class="aist" aria-live="polite">' + a.coming.map(x => '<p class="aion"><span class="pagespin" aria-hidden="true"></span><span>' + (x.check ? Hx('SayIsCheckingThisAnswer3ulz', "{} is checking this answer…", who(x)) : Hx('SayIsAnswering5qcj', "{} is answering…", who(x))) + '</span></p>').join('')
       + a.lost.map(x => '<p class="ailost">' + icon('triangle-exclamation') + '<span>' + (RULE[x.why] || x.why === 'stopped' ? Hx('SayWasNotAsked3vou', "{} was not asked: {}.", who(x), why(x)) : Hx('SayDidNotAnswer1x4t', "{} did not answer: {}.", who(x), why(x))) + todo(x) + (x.why === 'gone' ? ' <button type="button" class="btn small line" data-aiopen="' + esc(x.handle) + '">' + Hx('SayChooseAnotherModel', "Choose another {model}") + '</button>' : '') + '</span></p>').join('')
       // so many that its writer sees the price first, and says yes
       + (a.waits ? '<p class="aion"><span>' + aiMany(a.waits.models, a.waits.cost) + '</span></p><p><button type="button" class="btn small" data-aiagain="' + esc(p.hashtag) + '" data-sure="1">' + Hx('SayAskThemAll', "Ask them all") + '</button> <button type="button" class="btn small line" data-aiagain="' + esc(p.hashtag) + '" data-sure="0">' + Hx('SayDoNotAsk', "Do not ask") + '</button></p>' : '')
-      + (a.lost.some(x => x.again) ? '<p><button type="button" class="btn small line" data-aiagain="' + esc(p.hashtag) + '">' + Hx('SayAskAgain', "Ask again") + '</button></p>' : '') + '</div>';
+      + (a.lost.some(x => x.again) && ME && ME.id === p.author.id ? '<p><button type="button" class="btn small line" data-aiagain="' + esc(p.hashtag) + '">' + Hx('SayAskAgain', "Ask again") + '</button></p>' : '') + '</div>';
   }
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-aiagain]'); if (!b) return;
@@ -282,6 +282,29 @@
     else if ((r.held || []).length) toast(r.held.map(h => '@' + h.handle + ': ' + h.why).join('. '));
     render();
   });
+  /* An answer an AI model wrote for this reader is checked by one of another maker with one press (ai.js, checkAnswer). What it finds is an intent of its own under
+     the answer. Here it is said in a line, and the words it is about are marked where they stand in the answer, each the way to what is said of them. */
+  function checkBar(p) {
+    const done = p.checks || [], under = ((p.ais || {}).coming || []).some(x => x.check); if (done.length) ready = (was => () => { if (was) was(); markWrong(done); })(ready);
+    return (done.length ? '<div class="chk">' + done.map(c => '<p>' + pic('CheckAnswer', 'list-check') + '<span>' + Hx('SayCheckedBy9mxf', "Checked by {}: {}", '<a href="/@' + esc(c.by.handle) + '" data-glance="@' + esc(c.by.handle) + '">' + esc(c.by.name) + '</a>', '<a href="/' + esc(c.hashtag) + '"><b>' + esc(c.title) + '</b></a>') + '</span></p>').join('') + '</div>'
+      : p.answered && ME && ME.aiApps && !ME.viaKey && !under ? '<div class="chk"><button type="button" class="btn small line" data-aicheck="' + esc(p.hashtag) + '">' + pic('CheckAnswer', 'list-check') + ' ' + esc(W('CheckAnswer')) + '</button></div>' : '');
+  }
+  // the words of an answer, found again on its page however its links cut them, and marked: the first place that says them
+  function markWrong(checks) {
+    const box = document.querySelector('#main .now > .text'), flat = t => t.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s/g, ' ').toLowerCase(); if (!box) return;
+    for (const w of checks.flatMap(c => c.wrong)) { if (!w.says) continue;
+      const nodes = [], walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT); let all = ''; for (let t = walk.nextNode(); t; t = walk.nextNode()) { nodes.push([t, all.length]); all += flat(t.data); }
+      const from = all.indexOf(flat(w.says)), to = from + w.says.length; if (from < 0) continue;
+      for (const [t, at] of nodes.reverse()) { const a = Math.max(0, from - at), b = Math.min(t.data.length, to - at); if (a >= b || !t.data.slice(a, b).trim()) continue;
+        const r = document.createRange(), m = document.createElement('mark'); r.setStart(t, a); r.setEnd(t, b); m.className = 'wrongq'; m.title = w.title; m.dataset.go = '/' + w.hashtag; r.surroundContents(m); } }
+  }
+  async function checkAsk(tag) {
+    const r = await post('/api/ai/check', { intent: tag }).catch(() => null);
+    if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return false; }
+    toast(r.cost ? Tx('SayIsCheckingItAbout79y7', "{} is checking it, about {}", r.by.name, cxCost(r.cost)) : Tx('SayIsCheckingIt883x', "{} is checking it", r.by.name));
+    if (route()[0] === 'intent') render(); return true;
+  }
+  document.addEventListener('click', async e => { const b = e.target.closest('[data-aicheck]'); if (!b) return; e.preventDefault(); e.stopPropagation(); b.disabled = true; if (!(await checkAsk(b.dataset.aicheck))) b.disabled = false; });
   const askedOf = p => !p.asked || !p.asked.length ? '' : '<div class="asked" data-asked="' + Number(p.id) + '">' + p.asked.map(askedRow).join('') + '</div>';
   document.addEventListener('click', async e => {
     const b = e.target.closest('.asked [data-askdo]');

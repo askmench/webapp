@@ -5479,6 +5479,10 @@ dialog.cxtdlg .fl small { display: block; }
 .aist p { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
 .aist .pagespin { flex: none; width: 13px; height: 13px; border-width: 2px; }
 .aist .ailost > svg, .aist .ailost > i { flex: none; width: 13px; height: 13px; font-size: 13px; color: var(--red); }
+.chk { margin: 8px 0 0; display: grid; justify-items: start; gap: 6px; font-size: 14px; }
+.chk p { display: flex; gap: 7px; align-items: baseline; margin: 0; }
+.chk p > svg, .chk p > i, .chk p > img { flex: none; width: 14px; height: 14px; font-size: 14px; }
+.now .text mark.wrongq { background: none; color: inherit; cursor: pointer; text-decoration: underline wavy var(--red) 1px; text-underline-offset: 3px; }
 .aist b { color: var(--ink); font-weight: 600; }
 /* how the AI an intent asks is to answer it, inside that AI's line (writing.js, aiAsked): a small button for each group, and the open one's commands with what each does */
 .wsaib .wsaih { margin: 4px 0 0; color: var(--muted); font-size: 12px; }

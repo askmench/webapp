@@ -38,7 +38,7 @@ test('...and the code calls just these not its own: a ranking, a workflow, a tea
   assert.ok(line, 'answer() no longer keeps what it has under way as it did');
   const plain = /plain: !\(([^)]*)\)/.exec(line);
   assert.ok(plain, 'answer() no longer says which answers are plain');
-  assert.deepStrictEqual(plain[1].split('||').map(x => x.trim()).sort(), ['me.viaKey', 'via.batch', 'via.fell', 'via.flow', 'via.got', 'via.rank', 'via.team', 'via.teamSaid', 'via.tried']);
+  assert.deepStrictEqual(plain[1].split('||').map(x => x.trim()).sort(), ['me.viaKey', 'via.batch', 'via.check', 'via.fell', 'via.flow', 'via.got', 'via.rank', 'via.team', 'via.teamSaid', 'via.tried']);
 });
 
 test('an answer a loop asked for is asked again where the loop\'s run had ended', () => {
