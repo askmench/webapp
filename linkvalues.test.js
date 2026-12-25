@@ -103,7 +103,7 @@ const waits = [(async () => {
   let s = await lv.save({ id: 2738 }, shervin, 'FixedPayoutCAD', { changes: [{ intent: 'CADClean1B1B', k: 0, was: '110', value: '125' }, { intent: '#CADClean2B2B', k: 0, was: '145', value: '160' }, { intent: 'CADClean2B2B', k: 0, was: '145', value: '165' }] });
   assert.deepStrictEqual([s.done, s.values, s.chains, s.skipped], [2, 2, 4, []]);
   assert.deepStrictEqual(published.map(o => [o.edit, o.me.id, o.text.split('\n')[6]]), [['50', 1, '@FixedPayoutCAD 125'], ['51', 1, '@FixedPayoutCAD 165']], 'the last change of a line wins');
-  assert.ok(published.every(o => !o.trusted), 'the Post Editor\'s rules apply');
+  assert.ok(published.every(o => !o.trusted), 'the Editor\'s rules apply');
   n++;
 
   // what is left as it was, and why

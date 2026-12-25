@@ -108,7 +108,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     const until = Date.now() + 1800000, pass = c.field + '.' + Buffer.from(key).toString('base64url') + '.' + until;
     return { ok: true, fresh: true, ticket: pass + '.' + await sign('signup:' + pass), suggest: c.field === EMAIL ? key.split('@')[0].replace(/[._-]+/g, ' ').replace(/\d+$/, '').trim().slice(0, 60) : '' };
   }
-  // Signing in again ends "Unsubscribe (until I log back in)": the member is placed back under @ActiveUsers, by themselves.
+  // Signing in again ends "Unsubscribe (until I log back in)": the member is placed back under @ActiveMembers, by themselves.
   async function backAgain(id) {
     const rows = await q(`SELECT id FROM mench.links WHERE entity_out = $1 AND entity_in = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL`, [id, UNTIL_BACK, pub.INCLUDE]);
     if (!rows.length) return;

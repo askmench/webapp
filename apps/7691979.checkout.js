@@ -44,7 +44,7 @@ const plusMinutes = (hm, k) => { const [h, m] = hm.split(':').map(N), t = Math.m
 const plain = v => String(v || '').replace(/\r/g, '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​').trim();
 const dayName = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 // A cleaning task's title. The loop that runs the sync references @CheckoutTaskTitle followed by the title; without it, this.
-// Each {name} is filled in; one it does not know is left as written. A loop written before that source was says it as it did
+// Each {name} is filled in; one it does not know is left as written. A loop written before that entity was says it as it did
 // then, on a line of its words, Task title: "…" (no word of an intent written since decides anything).
 const standing = () => Sx('SayCheckoutClean22uq', "{} Checkout Clean {}", '{guest_name}', '{property_nickname}');
 const titleIn = words => { const m = String(words || '').match(/^\s*(?:task\s+)?title\s*:\s*(.+?)\s*$/im); return m ? m[1].replace(/^["“'‘]+|["”'’]+$/g, '').trim() || standing() : standing(); };

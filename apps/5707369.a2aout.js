@@ -213,7 +213,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
     if (polling.has(run.link) || settling.has(run.conn + ':' + run.intent)) return '';      // this server is asking about it itself right now
     const r = await pms.reach(run.conn).catch(() => null), [p] = await q(`SELECT p.id, p.hashtag, p.body, p.creator FROM mench.intents p WHERE p.id = $1`, [run.intent]);
     const late = now() - run.since > MOST.day;
-    if (!p || N(p.creator) !== N(me.id)) return fail(site, me, { id: run.intent, hashtag: p ? p.hashtag : String(run.intent) }, { id: run.conn, handle: r ? r.conn.handle : '-' }, 'error', run, 'its note is gone');
+    if (!p || N(p.creator) !== N(me.id)) return fail(site, me, { id: run.intent, hashtag: p ? p.hashtag : String(run.intent) }, { id: run.conn, handle: r ? r.conn.handle : '-' }, 'error', run, 'its intent is gone');
     if (!r || N(r.conn.creator) !== N(me.id)) return fail(site, me, p, { id: run.conn, handle: '-' }, 'error', run, 'its connection is gone');
     let t = null;
     try { t = await (await pms.clientFor(run.conn)).task(run.task); }
@@ -224,7 +224,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
     }
     if (!t.over) return late ? fail(site, me, p, r.conn, 'error', run, 'no answer within a day') : '';
     p.body = await openBody(p, me);
-    if (p.body === null) return fail(site, me, p, r.conn, 'error', run, 'its note can no longer be read');
+    if (p.body === null) return fail(site, me, p, r.conn, 'error', run, 'its intent can no longer be read');
     return settle(site, me, p, r.conn, run, t, run.mark);
   }
   return { wake, waiting, lookAt, agentsAmong };

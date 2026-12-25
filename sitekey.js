@@ -39,7 +39,7 @@ const phone = s => {
 //   temporary  MENCH_DEV on a computer of one's own: with no key set, a key for this run only (sign-ins end when it stops)
 //   log        where it says what it did
 // On a ledger that has members a missing key is a lost key, and a new one never quietly takes its place.
-const LOST = 'The site key is missing on a ledger that has members: MENCH_SITE_KEY is not set. A new key is not made: it would sign every member out, stop every API key, lock the files of limited notes and make an import write every record a second time. Set MENCH_SITE_KEY to the key this site had (from the copy you kept), or, to start over on purpose, MENCH_NEW_SITE_KEY=yes with a new one.';
+const LOST = 'The site key is missing on a ledger that has members: MENCH_SITE_KEY is not set. A new key is not made: it would sign every member out, stop every API key, lock the files of limited intents and make an import write every record a second time. Set MENCH_SITE_KEY to the key this site had (from the copy you kept), or, to start over on purpose, MENCH_NEW_SITE_KEY=yes with a new one.';
 const NONE = 'There is no site key. Make one (openssl rand -base64 32), keep a copy somewhere safe, and set it as MENCH_SITE_KEY.';
 function decode(given) {
   const t = String(given).trim(), hex = /^(?:0x|\\x)?([0-9a-fA-F]{64})$/.exec(t);      // as DataGrip or psql shows a bytea: 0xFB09… or \xfb09…

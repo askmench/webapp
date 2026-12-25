@@ -1,7 +1,7 @@
 // Mench for Chrome: Snap. The page in front is read (read.js), and what it is about is searched on Mench, a word at a
 // time, so what Mench holds shows up as it is found: the entities and intents it speaks of, and this very page if someone
 // brought it on before. The member keeps the key ideas and sources they want, and Intent to Mench opens the writing window
-// on Mench with them, the page a source of its own, to read, change and publish.
+// on Mench with them, the page an entity of its own, to read, change and publish.
 import { api, server, account, esc, avatar } from './shared.js';
 import { extract, analyze, intentText } from './read.js';
 import { Tx, Hx, ready } from './words.js';
@@ -37,11 +37,11 @@ function draw() {
   const p = page;
   main.innerHTML = '<div class="page"><span class="fav">' + (p.favicon ? '<img src="' + esc(p.favicon) + '" alt="">' : esc(p.host.slice(0, 1).toUpperCase())) + '</span>'
     + '<div><h1 title="' + esc(p.fullTitle) + '">' + esc(p.title) + '</h1><div class="meta"><a href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.host) + '</a>' + (p.author ? '<span>· ' + esc(p.author) + '</span>' : '')
-    + (p.published && !isNaN(new Date(p.published)) ? '<span>· ' + esc(new Date(p.published).toLocaleDateString()) + '</span>' : '') + '<span>' + Hx('SayWords3n40', "· {} words", p.words.toLocaleString()) + '</span><span>' + Hx('SayEntities9tqw', "· {} {entities}", p.refs.length) + '</span></div>'
+    + (p.published && !isNaN(new Date(p.published)) ? '<span>· ' + esc(new Date(p.published).toLocaleDateString()) + '</span>' : '') + '<span>' + Hx('SayWords3n40', "· {} words", p.words.toLocaleString()) + '</span><span>' + Hx('SayPagesCited7l16', "· {} pages cited", p.refs.length) + '</span></div>'
     + (p.description ? '<p class="desc">' + esc(p.description) + '</p>' : '') + '</div>' + (p.image ? '<img class="shot" src="' + esc(p.image) + '" alt="" referrerpolicy="no-referrer">' : '') + '</div>'
     + '<div class="cols"><div>'
     + '<section><h2>' + Hx('SayKeyIdeas', "Key ideas") + ' <span class="n">' + p.ideas.length + '</span></h2><ul class="ideas" id="ideas">' + p.ideas.map(ideaRow).join('') + '</ul><button class="addidea" id="addidea">' + Hx('SayAddAnIdea', "Add an idea") + '</button></section>'
-    + '<section><h2>' + Hx('SayEntitiesItCites', "{Entities} it cites") + ' <span class="n">' + p.refs.length + '</span></h2>' + (p.hosts.length ? '<div class="hosts">' + p.hosts.map(([h, n]) => '<span class="chip">' + esc(h) + ' <span class="dim">' + n + '</span></span>').join('') + '</div>' : '')
+    + '<section><h2>' + Hx('SayPagesItCites', "Pages it cites") + ' <span class="n">' + p.refs.length + '</span></h2>' + (p.hosts.length ? '<div class="hosts">' + p.hosts.map(([h, n]) => '<span class="chip">' + esc(h) + ' <span class="dim">' + n + '</span></span>').join('') + '</div>' : '')
     + (p.refs.length ? '<ul class="refs" id="refs">' + p.refs.map((r, i) => '<li class="ref"><input type="checkbox" data-ref="' + i + '" aria-label="' + Hx('SayBringOnAsAnEntity', "Bring on as {an entity}") + '"><span class="w"><b>' + esc(r.title) + '</b><small>' + esc(r.host) + '</small></span><a class="go" href="' + esc(r.url) + '" target="_blank" rel="noopener" title="' + Hx('SayOpen', "Open") + '">↗</a></li>').join('') + '</ul><p class="dim small">' + Hx('SayTickTheOnesToBringOnMenchAsEntitiesWithThisP9xjq', "Tick the ones to bring on {Mench} as {entities} with this page.") + '</p>' : '<p class="none">' + Hx('SayItLinksToNoOtherSite6dj1', "It links to no other {site}.") + '</p>') + '</section>'
     + '</div><div><section><h2>' + Hx('SayOnMench3uok', "On {Mench}") + '</h2><div id="found"></div></section></div></div>';
   for (const t of main.querySelectorAll('.idea textarea')) grow(t);
@@ -65,7 +65,7 @@ const keptRefs = () => [...main.querySelectorAll('[data-ref]')].filter(x => x.ch
 async function search() {
   const terms = page.terms; progress = { done: 0, all: terms.length + 1 };
   page.here = null; drawFound();
-  const one = async () => {                                  // this very page: its source, and the intents that hold its address
+  const one = async () => {                                  // this very page: its entity, and the intents that hold its address
     try { page.here = await api('/api/ext/page', { method: 'POST', body: { url: page.url } }); for (const u of page.here.entities || []) keep('entities', u, 'this page'); for (const p of page.here.intents || []) keep('intents', p, 'this page'); }
     catch (e) { page.here = { error: e.message }; }
     progress.done++; drawFound();

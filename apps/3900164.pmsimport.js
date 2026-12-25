@@ -980,13 +980,13 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     return c.space;
   }
   async function intents(c, born, row, pages) {
-    if (!pub || !pub.writeOne) throw new Error('Notes cannot be written here: the import was not given the site\'s way of publishing');
+    if (!pub || !pub.writeOne) throw new Error('Intents cannot be written here: the import was not given the site\'s way of publishing');
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), printField = c.at.field.get('RecordPrint'), held = await intentsOf(c, born), seen = new Set(), size = Math.max(1, Math.min(batch, 5));
-    if (!printField || !c.at.field.get('PartNumber')) throw new Error('The ledger does not hold the fields a note is kept by yet');
+    if (!printField || !c.at.field.get('PartNumber')) throw new Error('The ledger does not hold the fields an intent is kept by yet');
     for (const target of Object.keys(spec.rel || {})) await identOf(c, target);
     row.intents = row.intents || 0;
     if (spec.task) {
-      if (!c.at.extra.todo || !c.at.extra.workspaces) throw new Error('The ledger does not hold the task engine\'s sources yet');
+      if (!c.at.extra.todo || !c.at.extra.workspaces) throw new Error('The ledger does not hold the task engine\'s entities yet');
       await spaceOf(c);
     }
     const printOf = text => sitekey.blind(c.k, kindId, 'print:' + hash(text));
@@ -1028,7 +1028,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 const loops = part.k !== 1 ? [] : await loopLines(run, c, had && had.intent);
                 const lineAt = text.indexOf('\n\n'), whole$ = (lineAt < 0 ? text : text.slice(0, lineAt)) + '\n@' + printField + ' ' + print + (loops.length ? '\n' + loops.join('\n') : '') + (lineAt < 0 ? '' : text.slice(lineAt)) + (given.length ? '\n' + [...new Set(given)].join('\n') : '');
                 const res = await pub.writeOne(run, { site: { id: c.site }, me: { id: c.by, admin: true }, text: whole$, edit: had ? had.intent : undefined, language: t.rec.lang || undefined });
-                if (!res.limited) throw new Error('A note from a PMS was not limited to its readers');      // never written in the open: the change is taken back
+                if (!res.limited) throw new Error('An intent from a PMS was not limited to its readers');      // never written in the open: the change is taken back
                 if (part.k === 1) head = res.id;
                 wrote.chains += res.chains; if (had) wrote.changed++; else wrote.made++;
                 wrote.keep.push([part.blind, { intent: res.id, tag: res.hashtag, author: had ? had.author : c.by, own: true, print }]);
@@ -1236,7 +1236,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const cutAt = text.indexOf('\n\n'), line = '@' + at.done, lines = (cutAt < 0 ? text : text.slice(0, cutAt)).split('\n').filter(l => l.trim() !== line);
     if (on) lines.push(line);
     const res = await pub.writeOne(run, { site: { id: N(site) }, me: { id: N(by), admin: true }, text: lines.join('\n') + (cutAt < 0 ? '' : text.slice(cutAt)), edit: N(intent), language: 'en' });
-    if (!res.limited) throw new Error('A note from a PMS was not limited to its readers');
+    if (!res.limited) throw new Error('An intent from a PMS was not limited to its readers');
     return res.chains;
   }
   // An intent of a thread and every link to it and from it, taken back: the one intent a conversation was before threads.
@@ -1312,7 +1312,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
             if (o.first) t.text = intoHead(t.text, await loopLines(run, c, o.edit));      // the loop whose run brought it in, answered by the thread's first intent
             // written the way a member's intent is: read, limited, and wired by the site's own publishing; in the name of whoever sent it, the links the connection's own
             const res = await pub.writeOne(run, { site: { id: c.site }, me: { id: c.by, admin: true }, as: o.edit || o.m.by === c.by ? undefined : o.m.by, text: t.text, edit: o.edit || undefined, language: o.first ? rec.lang || 'en' : 'en' });
-            if (!res.limited) throw new Error('A note from a PMS was not limited to its readers');      // never written in the open: the change is taken back
+            if (!res.limited) throw new Error('An intent from a PMS was not limited to its readers');      // never written in the open: the change is taken back
             await run('RELEASE SAVEPOINT pms_intent');
             add(res.chains); wrote++;
             if (!o.edit) { made++; o.m.intent = res.id; if (o.first) { head = res.id; held.set(first, { intent: res.id, tag: res.hashtag, author: o.m.by, own: true, print: t.print, act: 0, last: 0, tail: 0, stamp: '' }); } tail = res.id; if (o.m.side === 'in' && done && !o.first) reopened = true; }
@@ -1346,7 +1346,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     return wrote ? (fresh ? 'changed' : was) : 'same';
   }
   async function threads(c, born, row, pages) {
-    if (!pub || !pub.writeOne) throw new Error('Notes cannot be written here: the import was not given the site\'s way of publishing');
+    if (!pub || !pub.writeOne) throw new Error('Intents cannot be written here: the import was not given the site\'s way of publishing');
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), seen = new Set();
     if (!c.at.field.get('RecordPrint') || !c.at.field.get('MessageAt') || !c.at.field.get('LastMessageAt')) throw new Error('The ledger does not hold the fields a thread is kept by yet');
     for (const target of new Set([...Object.keys(spec.rel || {}), 'Guests', 'TeamUsers'])) if (c.at.kind.get(target) && M.KINDS[target].as === 'object') { await identOf(c, target); await elderOf(c, target); }

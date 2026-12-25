@@ -5,7 +5,7 @@
 /* It stands under the entity that keeps the menu (a member's own on one site, mymenu.js; a site's, leftmenu.js), so it is in
    that menu alone:
 
-     the menu -> the intent       a link of the type @PinPost, as a site pins an intent on its home
+     the menu -> the intent       a link of the type @Pin, as a site pins an intent on its home
      the menu -> the entity     placed as an app is, its value beginning with `pin`
        its number               its place in the menu, in the one order of apps and pins
        its value                the app that opens it, by its number (@44348), which no rename changes

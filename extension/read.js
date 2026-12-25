@@ -114,7 +114,7 @@ export function analyze(d) {
     words: d.words || 0, published: d.published || '', author: d.author || '', terms, ideas: ideas.map(x => x.s), refs, hosts: [...byBase].sort((a, b) => b[1] - a[1]).slice(0, 8) };
 }
 
-// The intent a snap becomes: the page's title, its source, the key ideas, the sources it cites, and @Auto when asked
+// The intent a snap becomes: the page's title, the entity of the page, the key ideas, the sources it cites, and @Auto when asked
 export function intentText({ title, page, ideas, refs, auto, asks }) {
   const lines = [String(title || '').replace(/\s+/g, ' ').trim().slice(0, 200)];
   if (page) lines.push('@' + page);

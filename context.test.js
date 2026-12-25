@@ -7,7 +7,7 @@ const C = require('./context'), S = require('./skills'), spaces = require('./spa
 require('./ai');                                               // its skill says what an AI cannot see of an intent
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
-// how an entity is told, in words that hold what #ShowWhatASourceHolds has to (the ledger has its own)
+// how an entity is told, in words that hold what #ShowWhatAnEntityHolds has to (the ledger has its own)
 const SAYS = `@{{entity}}{{if name}} ({{name}}){{end}}{{if asks}}, who asks{{end}}{{if about}}: {{about}}{{end}}
 {{if above}}
 Stands under: {{above}}
@@ -19,7 +19,7 @@ Stands under: {{above}}
 - @{{one}}{{if its name}} ({{its name}}){{end}}{{if its about}}: {{its about}}{{end}}
 {{end}}
 {{if intents count}}
-Notes {{if asks}}they wrote of themselves{{else}}about it{{end}}, {{intents count}} in all{{if intents here}}, {{intents here}} of them here{{end}}:
+Intents {{if asks}}they wrote of themselves{{else}}about it{{end}}, {{intents count}} in all{{if intents here}}, {{intents here}} of them here{{end}}:
 {{each intents}}
 - #{{intent}} by @{{by}}{{if runs}}, who runs it{{end}}{{if when}}, {{when}}{{end}}{{if part of}}, a part of #{{part of}}{{end}}{{if against}}, which says that #{{against}} is not right{{end}}: {{words}}
 {{end}}

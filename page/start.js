@@ -9,8 +9,8 @@
                            over a hashtag of the same name.
    No page has an address of its own making: APP_VIEWS says which entity of the ledger each page of this code stands for,
    and the address is that entity's handle, read from the ledger each time.
-   Every page is an app, the three above too: the home page is @Home, an entity's page is @Profile and an intent's page is @Post,
-   and so are the windows that write an intent or an entity (@NewIdea, @IdeaEditor, @NewSource, @SourceEditor). The page tells the
+   Every page is an app, the three above too: the home page is @Home, an entity's page is @Profile and an intent's page is @Intent,
+   and so are the windows that write an intent or an entity (@New, @Editor, @NewEntity, @EntityEditor). The page tells the
    server which app is in front with everything it asks (appNow), so each chain written says the app it came through, and
    every arrival at a page or a window is written as a view of its app. */
   'use strict';

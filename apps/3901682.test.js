@@ -1,5 +1,5 @@
 // Tests for apps/3901682.js. Run: node apps/3901682.test.js
-// The site is stood in for by a function that answers as its own addresses do and intents every call, so what each endpoint
+// The site is stood in for by a function that answers as its own addresses do and notes every call, so what each endpoint
 // asks of the site can be checked without a database: that reading never writes, that a removal is asked twice, and that
 // a refusal of the site is passed on as it was given.
 'use strict';
@@ -25,7 +25,7 @@ const SITE = [
   [/^\/api\/manage\/removal/, { kind: 'intent', id: 9, name: 'Tag', may: true, links: 2, intents: 0 }],
   [/^\/api\/manage\/entity\/[^/]+$/, { entity: { id: 7, handle: 'Cora', name: 'Cora Mendes', cover: 'far fa-star', bio: 'Hello' } }]];
 const WROTE = { ok: true, hashtag: 'Tag', handle: 'Cora', chains: 2, link: '77', on: true, count: 3, followers: 4 };
-// one request as the gateway hands it to an endpoint, with a site that intents what it is asked
+// one request as the gateway hands it to an endpoint, with a site that notes what it is asked
 function request(method, path, { query = '', body = {}, me = { handle: 'Cora', name: 'Cora Mendes', scope: 'write', keyName: 'Test' }, site } = {}) {
   const found = api.find(method, path), calls = [];
   assert.ok(found && found.endpoint, method + ' ' + path + ' is an endpoint');

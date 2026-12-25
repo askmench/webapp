@@ -80,7 +80,7 @@
   const whoKept = () => { if (!ME) return '';
     try { const k = 'mench.who.' + ME.id, was = localStorage.getItem(k); if (was) { localStorage.removeItem(k); if (!ME.writes) whoKeep(was); } } catch (e) { /* a browser that keeps nothing */ }      // what this browser alone still keeps: carried over once
     return /^(me|\+@[A-Za-z0-9_]{1,80}|@[A-Za-z0-9_]{1,80}( @[A-Za-z0-9_]{1,80})*( !)?)$/.test(ME.writes || '') ? ME.writes : ''; };
-  const whoKeep = to => { const v = to === 'public' ? '' : to; if (!ME || (ME.writes || '') === v) return; ME.writes = v; post('/api/newnote', { who: v }).catch(() => {}); };
+  const whoKeep = to => { const v = to === 'public' ? '' : to; if (!ME || (ME.writes || '') === v) return; ME.writes = v; post('/api/new', { who: v }).catch(() => {}); };
   const whoFresh = () => !draft.edit && !draft.reply;
   function whoDue() {
     const ta = $('ta'), lines = whoLines(); if (!ta || !lines.length || !ta.value.trim()) return;

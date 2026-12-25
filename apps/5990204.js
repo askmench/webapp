@@ -38,7 +38,7 @@ const OPENS = ['forms', 'sheet', 'doc', 'presentation'];      // the apps this c
 // writes that shortcut (keep) and takes it back (unkeep).
 const KEEPS = ['Agreements'], COLLECTS = [...OPENS, ...KEEPS], keyOf = h => String(h).toLowerCase();
 // Drive's folders are the followers of @Drive on the ledger, in their order, each drawn with its own name and picture. Besides
-// the apps, three: the entities a member made (@users), the intents they wrote (@posts), and their files (@Uploads, born @media), My
+// the apps, three: the entities a member made (@Entities), the intents they wrote (@Intents), and their files (@Uploads, born @media), My
 // Data's kept files among them. A follower this code has no folder for is left out. [the handle a follower was born with, its
 // folder]
 const FOLDERS = [['users', 'entities'], ['posts', 'intents'], ['media', 'files'], ['Credentials', 'credentials'], ...COLLECTS.map(h => [h, keyOf(h)])];      // the member's credentials too

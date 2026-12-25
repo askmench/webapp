@@ -1,6 +1,6 @@
 // A new intent's hashtag: made from its title with fixed rules, never by an AI, so naming an intent spends no tokens. The same
 // rules name every intent Mench names: the first press of Publish, an intent published with no hashtag, and an AI app's answer.
-// Which words count for nothing is said on the ledger (the skill #NameANoteFromItsTitle).
+// Which words count for nothing is said on the ledger (the skill #NameAnIntentFromItsTitle).
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const pub = require('./publish'), naming = require('./naming'), skills = require('./skills');

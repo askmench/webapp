@@ -14,7 +14,7 @@
     : does === 'massEditor' ? !!ME.admin && (!!c.entity || !!c.intent) && !!c.page        // on the page of an entity or an intent, whose lists can then be picked from
     : 
     does === 'editEntity' ? !!c.entity && (!!ME.admin || !!c.own || !!c.runs) && !(c.own && c.page)       // on a member's own profile the Edit Profile button does this, so the dropdown leaves it out; `runs`: a space or a site they run
-    : does === 'duplicate' ? (c.intent ? !!ME.admin || !!c.mine : !!c.entity && !!ME.admin)        // a copy to change before it is saved: of an intent, whoever may read its entity; of an entity, whoever may make one
+    : does === 'duplicate' ? (c.intent ? !!ME.admin || !!c.mine : !!c.entity && !!ME.admin)        // a copy to change before it is saved: of an intent, whoever may read its source; of an entity, whoever may make one
     : does === 'removeEntity' ? !!c.entity && !c.own && (!!ME.admin || !!c.made)      // an administrator; or whoever made it (a photo they sent), which the server checks again
     : does === 'editIntent' || does === 'removeIntent' || does === 'treeMap' ? !!c.intent && (!!ME.admin || !!c.mine)
     : does === 'unlink' ? !!c.link && !!ME.admin && (!!c.between || !!c.view)
@@ -23,7 +23,7 @@
     : does === 'linkValues' ? !!c.entity && !!c.lv && !!c.page && !ME.viaKey             // Mass Edit Links: the server says so on the entity's page (it may change the entity and an intent that references it)
     : does === 'mergeEntities' ? !!c.entity && !!c.page && !c.own && !!ME.ideation && !ME.viaKey  // Merge: a holder of the superpower of Ideation, on another entity's page (the server asks again)
     : does === 'addContext' ? !!c.intent && !!ME && !ME.viaKey                             // Add to My Context: any member signed in on the site, on an intent they can open (the server asks again)
-    : does === 'aiSources' ? !!c.intent && !!c.told && !ME.viaKey                        // Entities: on an answer an AI wrote for this reader (the server says which, and asks again)
+    : does === 'aiSources' ? !!c.intent && !!c.told && !ME.viaKey                        // What It Was Told: on an answer an AI wrote for this reader (the server says which, and asks again)
     : does === 'aiEdit' ? !!c.intent && !!ME.aiApps && !ME.viaKey                       // AI Edit: a member who connected an AI app, on any intent they can open (the server asks again)
     : does === 'versions' ? !!c.intent && !!c.mine && !!c.edited && !ME.viaKey           // Versions: whoever wrote it, on an intent that was changed since
     : does === 'reportIntent' ? !!c.intent && !c.mine : does === 'reportEntity' ? !!c.entity && !c.own

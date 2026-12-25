@@ -1,11 +1,11 @@
-// App 7694820 on mench.com: Knowledge (@KnowledgeSources), the documents of a repository, kept in step with it.
+// App 7694820 on mench.com: Knowledge (@Knowledge), the documents of a repository, kept in step with it.
 // What Mench is, in full: https://mench.com/about
 //
 // A repository a connection brought in is an entity. Its documents become intents that reference it: its context, as anything written
 // about an entity is. Nothing of it is kept anywhere else:
 //
 //   the repository's intent   its member's: a document as any other (apps/7694820.js). It references the entity it was added to, the
-//                           repository, and @KnowledgeSources with `r:<mark>:<name>` (one folder of it: `<name>/<folder>/`), and leads
+//                           repository, and @Knowledge with `r:<mark>:<name>` (one folder of it: `<name>/<folder>/`), and leads
 //                           to an intent for each document
 //   a document's intent       written as the connection it came through: its title and its path, the repository, `g:<mark>:<path>`, and
 //                           its words, or the parts it leads to where one intent does not hold them

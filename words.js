@@ -11,8 +11,8 @@
 //     Tx('SaySavedItemsq0f3', "Saved {} items", n)                a place that takes plain text; {} is where a value goes
 //     Sx('SayEnterAName', "Enter a name")                         what the server answers (say.js)
 //
-// What Mench calls a thing is no word of the text but a source of its own, so a text says it in braces, and the name that
-// source has today stands there (terms.js): "Nobody else is in this {space}". Rename @Spaces, and every text that says it follows.
+// What Mench calls a thing is no word of the text but an entity of its own, so a text says it in braces, and the name that
+// entity has today stands there (terms.js): "Nobody else is in this {space}". Rename @Spaces, and every text that says it follows.
 //
 // The first argument is the handle the text's entity is born with, made from the text by handleOf() below, so the same
 // text is the same entity wherever it is written. Nobody writes these calls by hand: write the text plainly and run
@@ -76,7 +76,7 @@ function parts(src, from = '') {
 // list its texts in the order they are written. `sources` is [{ file, src }]; a text written in several parts is listed
 // under the first. Each entry is in the shape registry.write() takes.
 const ROOT = { handle: 'Words', name: 'Words', cover: 'far fa-quote-left', under: [['Interface']],
-  bio: 'Every text the site writes in its own words: labels, headings, sentences and messages. Each is a source, listed under the part of the site it is written in. Rename one here and the site says the new words; {} in a name is where a value goes. A word in braces is said by the source it stands for (Terminology), so renaming that source changes every text that says it.' };
+  bio: 'Every text the site writes in its own words: labels, headings, sentences and messages. Each is an entity, listed under the part of the site it is written in. Rename one here and the site says the new words; {} in a name is where a value goes. A word in braces is said by the entity it stands for (Terminology), so renaming that entity changes every text that says it.' };
 const capital = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 // The sources the site writes its own texts in: the page first, part by part in the order the parts are joined
 // (pageparts.js), then every source of the server: server.js, the shared ones by name, then each app's own (apps/, named
@@ -126,7 +126,7 @@ function saidNow(word, entity) {
   const born = oneLine(word.text), now = kept(born, entity);
   return now && terms.plain(now) !== terms.plain(born) ? now : null;
 }
-// ...and whether the ledger holds the same words with their terms said another way: with no braces, as before a term had a source, or with
+// ...and whether the ledger holds the same words with their terms said another way: with no braces, as before a term had an entity, or with
 // others than the code has now. Such a text is written there anew (server.js), so that what a reader of the ledger sees is what the site goes by.
 const bare = (word, entity) => { const born = oneLine(word.text), now = kept(born, entity); return now !== born && terms.plain(now) === terms.plain(born); };
 

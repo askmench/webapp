@@ -118,7 +118,7 @@ const fontsOf = require('./fonts');                          // the header font,
 const ranges = require('./ranges');                          // "over what time": the choices the ledger lists under @TimeRange, and the stretch a page asks for
 const agentsOf = require('./apps/3467947');                       // All AI Agents: its entities, the intents that say how to connect each agent, and what its page shows
 // Administrators, as the ledger says. An administrator is a member who holds @SuperpowerOfIdeation (placed under it or
-// following it) and is an active human: placed under @ActiveUsers, or under another list @ActiveHumans ("Active
+// following it) and is an active human: placed under @ActiveMembers, or under another list @ActiveHumans ("Active
 // Humans") holds. There is no setting for it. This one set, shared by every module, is filled from the ledger before
 // sign-in opens and read again every minute, and a member is checked afresh as they sign in or join, so their session is
 // given what the chain says they are (readAdmins, checkAdmin below).
@@ -276,7 +276,7 @@ async function aiList() {
       .sort((a, b) => String(b.released || '').localeCompare(String(a.released || '')) || a.i - b.i).map(({ i, ...v }) => v); }
   return l;
 }
-// The settings of each form, read from the ledger: an entity placed under a form (an entity under @PostType) that is also placed
+// The settings of each form, read from the ledger: an entity placed under a form (an entity under @HumanReplies) that is also placed
 // under @FormSettings (entity 42179) is a setting of that form, in the order the form lists them. What a setting takes is the
 // data type it is placed under (an entity under @DataTypes): a number, a date, a time, words. A setting under none is a switch,
 // on when it is referenced. The composer's guide shows a form's settings once that form is chosen.
@@ -651,7 +651,7 @@ async function batchesDue() {
   } finally { batchState.busy = false; }
   return !n ? '' : n === 1 ? Sx('Say1BatchCameBackAndWasAnswered8zak', "1 {batch} came back and was answered") : Sx('SayBatchesCameBackAndWereAnswered95my', "{} {batches} came back and were answered", n);
 }
-// An AI answer a restart cut off is asked once more (ai.js: cutShort, cutRuns, askAgain). The server that stops intents each
+// An AI answer a restart cut off is asked once more (ai.js: cutShort, cutRuns, askAgain). The server that stops notes each
 // answer still with its maker at its intent. Twice a minute the server that follows looks for those intents and asks each answer
 // again, with its member's own key. One server does it (the job is one server's at a time), and each intent is taken back
 // before its answer is asked, so none is asked twice.
@@ -887,7 +887,7 @@ async function legendRead() {
     // the left menu, as the ledger lists it under @LeftMenu (leftmenu.js). `key`: what this code calls the entry, where it has a name for it; `page`: it is a page of its own that a menu can lead to
     leftMenu: (await leftmenu.list(q).catch(e => { console.error('[menu] ' + e.message); return []; })).map(e => ({ born: e.born, key: keyById.get(e.id) || '', handle: e.handle, name: e.name, cover: e.cover, about: e.about, href: '/' + String(e.handle).toLowerCase(),
       says: e.says, members: e.members || undefined, gated: e.gated || undefined, page: !!(APP_STATE[e.born] && APP_STATE[e.born][0] === 'live' && APP_STATE[e.born][1] === 'self') || undefined })),
-    // what an intent can reference to become something more: the forms of @PostType, and the AI apps of @AIApps, as the ledger lists them
+    // what an intent can reference to become something more: the forms of @HumanReplies, and the AI apps of @AIApps, as the ledger lists them
     // (spaces: the Spaces app itself, for the button of the writing window that lists a member's own spaces; who they are is asked as the member, /api/spaces)
     lists: { forms: await ledgerList(4737), ai: await aiList(), spaces: await born.idOf(q, 'Workspaces').then(id => id ? ledgerList(id) : null).then(l => l ? { ...l, items: [] } : null).catch(() => null) },
     appsOnIntent: await appsOnIntent().catch(e => { console.error('[apps] ' + e.message); return {}; }),      // a reference to one of these apps leads to it with the intent (appsOnIntent)
@@ -986,8 +986,8 @@ function tabIcon(site) {
 
 // Which of these entities are real people, and which of them the reader follows already (a list of entities offers Follow beside
 // each real person the reader does not follow yet). A real person is a member of the group the ledger calls
-// @ActiveHumans ("Active Humans"): placed under one of the lists it holds (@ActiveUsers, @EmailOnlyNoSMS). The lists
-// themselves are not people. On a ledger without that group, an entity placed under @ActiveUsers.
+// @ActiveHumans ("Active Humans"): placed under one of the lists it holds (@ActiveMembers, @EmailOnlyNoSMS). The lists
+// themselves are not people. On a ledger without that group, an entity placed under @ActiveMembers.
 async function realPeople(ids, reader) {
   const list = [...new Set(ids.map(Number).filter(Boolean))], out = { human: new Set(), followed: new Set() };
   if (!list.length) return out;
@@ -1025,7 +1025,7 @@ const { named, TITLE } = pub, lookup = (texts, entityIds) => pub.lookup(q, texts
 // reference and nothing else is left out, and only where the page already shows the same thing another way:
 //   an intent (#): the page lists what an intent leads to, and walks it
 //   a file: the page shows the photo or the video itself
-//   a setting: what the intent asks or how it behaves (the entities under @PostType, @Required, the old unlock marks)
+//   a setting: what the intent asks or how it behaves (the entities under @HumanReplies, @Required, the old unlock marks)
 //   a language: the intent says beside its time which language it is in
 const QUIET_UNDER = [4737, 6402, pub.LANGUAGES], QUIET_ALSO = [28239];      // a language (an entity under @Languages) is shown beside the intent's time instead
 const quietIds = () => made('what an intent leaves unsaid', async () => {
@@ -1261,7 +1261,7 @@ const api = {
   // who liked, saved or viewed an intent is for its author and administrators, so anyone else is told the number alone.
   // Before a new intent is published: a hashtag that says what the intent is for, free to take. It is made from the title with
   // simple rules and no AI (pub.titleTag; no tokens are spent naming an intent). A smarter hashtag is the member's own AI's
-  // to suggest, where their AI feature @PostHashtagSuggestion is on (ai.js, tagDraft): the page asks for it beside this.
+  // to suggest, where their AI feature @IntentHashtagSuggestion is on (ai.js, tagDraft): the page asks for it beside this.
   async naming(site, body, me) {
     const text = pub.clean(String(body.text || '')).slice(0, 20000);
     if (!text.trim()) return { hashtag: '' };
@@ -1747,12 +1747,12 @@ const { drafts, draftSave, draftUnread } = require('./apps/44403.drafts')({ LEDG
 /* ---------- a new member ---------- */
 // What the earlier platform wrote when someone joined, written the same way: the entity, with a picture drawn from the
 // ledger's own @AnimalIcons and a handle made from the name; the address they proved, under @EmailAddress or
-// @Phone; their place under @ActiveUsers; and their place under the site they joined on. The entity is created by @Guest,
+// @Phone; their place under @ActiveMembers; and their place under the site they joined on. The entity is created by @Guest,
 // as before, and the links are the member's own.
-const GUEST = 14068, ACTIVE = 4430, ANIMALS = 12279, ENTITY_CHAIN = 12274, HUMANS = 30820;      // HUMANS: @ActiveHumans ("Active Humans"), the group that holds @ActiveUsers and @EmailOnlyNoSMS
-// A member's notifications are in one of the states the ledger lists under @NotificationLevel: @ActiveUsers, where every
+const GUEST = 14068, ACTIVE = 4430, ANIMALS = 12279, ENTITY_CHAIN = 12274, HUMANS = 30820;      // HUMANS: @ActiveHumans ("Active Humans"), the group that holds @ActiveMembers and @EmailOnlyNoSMS
+// A member's notifications are in one of the states the ledger lists under @NotificationLevel: @ActiveMembers, where every
 // member starts, or one they chose in their profile (email only, snoozed for some months, unsubscribed until they sign in
-// again). So a member is an entity placed under any of them, not only under @ActiveUsers.
+// again). So a member is an entity placed under any of them, not only under @ActiveMembers.
 const NOTIFY = 28904, SNOOZE = { 28906: 1, 28907: 3, 28908: 6 }, UNTIL_BACK = 26583;      // the months each snooze lasts; "Unsubscribe (until I log back in)"
 const members = async () => [ACTIVE, ...(pool ? await under(NOTIFY).catch(() => []) : []).map(x => x.id).filter(id => id !== ACTIVE)];
 // Spaces: who is in one, and what that opens (spaces.js), told where to ask
@@ -1776,7 +1776,7 @@ async function freeHandle(run, wanted) {                   // made from the name
 // Managing entities, intents and links by hand (manage.js). The entities this code finds by id are kept from being removed there.
 const HELD = new Set([...Object.values(LEDGER), ...Object.values(WORDS), ...CHAIN_FIELD.keys(), ...Object.values(pub.KIND), ...Object.values(T), ...LIMITS, HOME.id, GUEST, ACTIVE, ANIMALS, EMAIL, PHONE, NOTIFY, UNTIL_BACK, ...Object.keys(SNOOZE).map(Number), ...require('./profiles').IDS, APPS_HOME, pub.INTENT, pub.VOID, pub.INCLUDE].filter(Boolean));
 const fonts = fontsOf({ q });      // what each font and size draws, and what a member or a site chose
-// Unique per Entity: the fields that follow @UniquePerUser hold values no two entities share (unique.js)
+// Unique per Entity: the fields that follow @UniquePerEntity hold values no two entities share (unique.js)
 const uniq = require('./unique')({ pool, q, born, log: m => console.log('[unique] ' + m) });
 const uniqueOr = (run, field, entity, value) => uniq.refuse(run, field, entity, value);
 const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contact: [EMAIL, PHONE], kept: [30860, 30859, 44355, 44354],
@@ -1793,7 +1793,7 @@ const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contac
       follow: social.TYPE.follow, block: social.TYPE.block, voids: pub.VOID, freeHandle }) } });      // dynamic profiles: the fields the ledger asks of an entity (a member's contact and the old service secrets are shown, never changed)
 // What takes its name from an entity, and what says it: whoever renames it is shown them, and changes them with it
 const related = require('./related')({ q, pool, pub, home: HOME.id, realPeople, hidden: async l => { await privateFields(); return hiddenValue(l); }, log: m => console.log('[related] ' + m),
-  saying: birth => (saidOf().get(birth) || { n: 0 }).n, saidAs: birth => [...(saidOf().get(birth) || { keys: [] }).keys] });
+  saying: birth => (saidOf().get(birth) || { n: 0 }).n, saidAs: birth => [...(saidOf().get(birth) || { keys: [] }).keys], file: () => IS_FILE });
 // the entities the texts of the site say, by birth: in how many texts, and what each is called there (terms.js)
 function saidOf() {
   if (SAYS.said) return SAYS.said;
@@ -1993,7 +1993,7 @@ const STARTED = Date.now(), PORT = process.env.PORT || 3000, healthPass = new Se
 // What each page asks the server for once it is open, by the handle its app was born with. It is asked for as the
 // administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader
 // does something (the sign-in form; a report, which is worked out only when it is asked for), or reading it would write
-// (Who to Follow intents what it showed). A page with no line here fails apps/3904955.test.js: a new app says what it reads.
+// (Who to Follow notes what it showed). A page with no line here fails apps/3904955.test.js: a new app says what it reads.
 const PAGE_DATA = { context: '/api/context', chromeextension: '/api/ext/browsers', payroll: '/api/payroll?view=mine', customagents: '/api/customagents', knowledgesources: '/api/knowledgesources', distill: '/api/distill', modelarena: '/api/modelarena', shareresults: '/api/shareresults', contextserver: '/api/contextserver', duplicatecontacts: '/api/duplicatecontacts', domains: '/api/domains', supplyorders: '/api/supplyorders', unassign: '/api/unassign', skill: '/api/skills', genieai: '/api/genieai', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/spaces', geniebilling: '/api/geniebilling', fork: '/api/fork', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', taskmapper: '/api/taskmapper', customfields: '/api/customfields', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
   whotofollow: null, login: null, logout: null, stats: '/api/stats', apps: '/api/apps', search: '/api/search?full=1&q=mench', saved: '/api/saved',
   moderation: '/api/reports', history: '/api/chains', sourceduplicates: null,
@@ -3137,7 +3137,7 @@ const DOORS = new Map(Object.entries({
     'login/start': (site, me, body, x) => signingIn(() => loginStart(site, body, x.from)),
     'login/verify': (site, me, body, x) => signingIn(() => loginVerify(body), x.res),
     signup: (site, me, body, x) => signingIn(() => signup(site, body, x.from), x.res),
-    newnote: (site, me, body) => newIntent.choose(site, me, body.who),      // who may read their last new intent: where the next one begins
+    new: (site, me, body) => newIntent.choose(site, me, body.who),      // who may read their last new intent: where the next one begins
     order: (site, me, body) => orderSave(site, me, body)                  // an administrator puts the entities under one in an order
   },
   member: {
@@ -3479,7 +3479,7 @@ async function checkoutSync(site, me, body) {
   if (tag && !(await q(`SELECT 1 FROM mench.intents WHERE lower(hashtag) = lower($1) AND creator = $2`, [tag, me.id])).length) throw new pub.Refuse(Sx('SayOnlyALoopOfYourOwn', "Only {a loop} of your own"));
   return checkout.sync(site, me, { dry: body.dry === true, loop: tag, days: body.days });
 }
-// the entities of All Models read again now
+// the sources of All Models read again now
 async function modelsAgain(site, me) {
   if (!me.admin) throw new pub.Refuse(Sx('SayOnlyAnAdministratorHasTheEntitiesReadAgain', "Only {an administrator} has the {entities} read again"));
   if (Date.now() - (models.readAt || 0) < 600000) throw new pub.Say(Sx('SayTheyWereReadLessThanTenMinutesAgoTryAgainALi37kl', "They were read less than ten minutes ago. Try again a little later"));

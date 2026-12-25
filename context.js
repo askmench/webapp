@@ -34,7 +34,7 @@
 
    Read by what an answer is made from and by what is shown of it before (ai.js), by the Context of every entity and every intent
    (apps/7723776.js), and by what an app outside Mench is given (apps/7694841.js). How a model is told of an entity is a skill,
-   #ShowWhatASourceHolds. */
+   #ShowWhatAnEntityHolds. */
 const { made } = require('./memory');
 const ledgerOrder = require('./ledgerorder');
 const spaces = require('./spaces');

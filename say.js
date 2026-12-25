@@ -14,7 +14,7 @@
 // order. Nobody writes these calls by hand: write the refusal plainly and run `node tools/words.js --write`, or write
 // Sx('', "…") and run `node tools/words.js --fix`, which gives the call its handle.
 //
-// What Mench calls a thing stands in braces, "Nobody else is in this {space}", and is said as its own source is called today
+// What Mench calls a thing stands in braces, "Nobody else is in this {space}", and is said as its own entity is called today
 // (terms.js).
 //
 // The server reads the ledger for the texts that were renamed, and for the terms (server.js, saidNow and meantNow), and tells
@@ -26,7 +26,7 @@
 const terms = require('./terms');
 
 let SAID = Object.create(null);                               // the handle of a text's entity → what it says now, for the texts that were renamed
-let MEANT = Object.create(null);                              // what stands in braces → what its source is called now, for those called something else than the text has it
+let MEANT = Object.create(null);                              // what stands in braces → what its entity is called now, for those called something else than the text has it
 
 // The text as the ledger has it today, its values where its {} stand. A value with no place left is left out, and a
 // place with no value stays empty, as on the page.

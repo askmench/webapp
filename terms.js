@@ -55,7 +55,7 @@ const OFTEN = new Set(['link', 'app', 'model', 'agent', 'version', 'task', 'mess
   'site', 'step', 'draft', 'feed', 'fork', 'batch', 'mention', 'follower', 'point', 'phone number', 'complex', 'service', 'tool']);
 // Phrases in which one of these words is no term of ours: a remark, a key of the keyboard, what somebody else calls their own. One with a
 // capital is meant with it. They are left bare when a text's terms are put in braces (tools/words.js), and when what people wrote is offered in new words (related.js)
-const PHRASES = ['voice note', 'reservation note', 'community note', 'note the answer', 'space between', 'without space', 'open source', 'source code', 'source of truth', 'Guest Review', 'Apps & Credentials', 'Model Context Protocol', 'Agent Card', 'Agent Skill',
+const PHRASES = ['voice note', 'reservation note', 'community note', 'note the answer', 'space between', 'without space', 'open source', 'source code', 'source of truth', 'at the source', 'at their source', 'Payment Intent', 'legal entity', 'legal entities', 'Guest Review', 'Apps & Credentials', 'Model Context Protocol', 'Agent Card', 'Agent Skill',
   'travel agent', 'Cleaning Task Template', 'Cleaning Task Group', 'protocol version', 'PostgreSQL version', 'invite link', 'SKILL.md', 'Google Workspace', 'booking site', 'web site', 'static site', 'in step', 'step by step', 'to the point', 'point of'];
 const APART = PHRASES.map(p => new RegExp('(?<![A-Za-z0-9])' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + 's?(?![A-Za-z0-9])', /[A-Z]/.test(p) ? 'g' : 'gi'));
 // the same phrases as a handle or a hashtag runs them together: KeepTheLedgerTheSourceOfTruth

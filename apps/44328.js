@@ -22,7 +22,7 @@ const Sx = require('../say');
 const { pack, unpack } = require('../answers');                 // several answers to one intent, kept as one value                                  // what the server says in its own words: each text an entity on the ledger
 
 const TYPE = { next: 4228, mention: 31835, start: 4235, went: 4559, skip: 31022, choose: 7712 };
-// What an intent asks of whoever walks through it: each is an entity the intent mentions, as the ledger lists them under @PostType.
+// What an intent asks of whoever walks through it: each is an entity the intent mentions, as the ledger lists them under @HumanReplies.
 const ASKS = { 6684: 'single', 7231: 'multi', 6683: 'text', 30350: 'date', 31794: 'number', 42915: 'url', 7637: 'file' };
 const PAY = [26560], INVOICE = 43758, REQUIRED = 28239;     // @Ticket takes a payment on the spot, which is not connected; @Required: no passing without an answer
 // @PayPalInvoice starts the part of a tree an invoice is made from (apps/43758.js): it is gone through like any intent, and the

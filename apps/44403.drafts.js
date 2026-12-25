@@ -1,4 +1,4 @@
-// App 44403 on mench.com: New (@NewNote, born @NewIdea).
+// App 44403 on mench.com: New (@New, born @NewIdea).
 // What a member began to write and did not publish yet, kept for them on every device.
 'use strict';
 const together = require('../together');

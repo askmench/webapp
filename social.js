@@ -16,7 +16,7 @@ const together = require('./together');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 
 const TYPE = { like: 42292, save: 12896, follow: 3453406, subscribe: 32486, mute: 42580, block: 3484679,
-  reportEntity: 3464720, reportIntent: 3464734, reply: 31834, privateReply: 1734047, notes: 42337, seenEntity: 44176, seenIntent: 1309378, listedEntity: 3459270, seenApp: 14067 };      // @UserSeen "View Entity", @CreatorView "View Intent" and @ViewApp "View App"
+  reportEntity: 3464720, reportIntent: 3464734, reply: 31834, privateReply: 1734047, notes: 42337, seenEntity: 44176, seenIntent: 1309378, listedEntity: 3459270, seenApp: 14067 };      // @ViewEntity "View Entity", @ViewIntent "View Intent" and @ViewApp "View App"
 // followIntent: a member follows a #hashtag as they follow a person: a Follow link from the member at the intent, shaped as a
 // like is. The intents that reference it then come into their Following.
 const ON_INTENT = { like: TYPE.like, save: TYPE.save, followIntent: TYPE.follow }, ON_ENTITY = { follow: TYPE.follow, subscribe: TYPE.subscribe, mute: TYPE.mute, block: TYPE.block };

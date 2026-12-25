@@ -4,7 +4,7 @@
    A reply is an intent of its own, and an intent that names no readers is public. So a reply to an intent kept to a space carries that
    intent's readers, written in it like any limit:
 
-     the limits of the intent        each as it stands there: ;@Space, :@Group, :#Note, with its value
+     the limits of the intent        each as it stands there: ;@Space, :@Group, :#Intent, with its value
      whom its work is given to     (=@ and _@, given.js) read the intent whatever its limits. The reply names them ;@, to read
                                    it: =@ would give them the reply as work, and _@ would make them its admins
      who wrote it                  named ;@ where the limits leave them out: a reply has to reach whom it answers. A person

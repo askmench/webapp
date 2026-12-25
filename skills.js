@@ -37,8 +37,6 @@ const N = Number, INTENT = 12273, MENTION = 31835, EVERY = 300000;
 const OF = ['Skill', 'MENCH'];                                 // what every skill of the core engine references: the app's own entity, and the space it belongs to
 
 /* ---------- a skill as a template: pure ---------- */
-// The values and the lines a skill goes by, in the words of today where it still says the older ones
-const slots = t => t.replace(/(\{\{\s*(?:if\s+(?:not\s+)?|each\s+)?)(note|source)(s?)((?: count| here)?\s*\}\})/g, (m, a, w, s, b) => a + (w === 'note' ? 'intent' + s : s ? 'entities' : 'entity') + b).replace(/^([ \t]*)note (met again|limited|shows):/gm, '$1intent $2:').replace(/\bNOTE\b/g, 'INTENT');
 const TAG = /\{\{\s*([^{}]*?)\s*\}\}/g, NAME = /^[A-Za-z][A-Za-z0-9 _-]*$/;
 const CONTROL = /^[ \t]*(\{\{\s*(?:if\b[^{}]*|else|end|each\b[^{}]*)\}\})[ \t]*(?:\n|$)/gm;      // a tag alone on its line takes the line with it
 const HOLD = '\u0001', SHUT = '\u0002', NOTHING = '\u0003';      // a value's place while the words around it are laid out, and the place of an empty one
@@ -95,7 +93,7 @@ function sayings(words) {
  * @param {string} words
  */
 function wrong(spec, words) {
-  const t = slots(String(words || ''));
+  const t = String(words || '');
   if (!t.trim()) return Sx('SayItSaysNothingAfterItsFirstEmptyLine89y8', "it says nothing after its first empty line");
   const c = compile(t);
   if (c.error) return c.error === 'end' || c.error === 'else' ? Sx('SayAnAndItsDoNotMatch4re2', "an {} and its {} do not match", '{{if}}', '{{end}}') : Sx('SayIsNotSomethingMenchCanRead59ze', "{} is not something {Mench} can read", '{{' + c.error + '}}');
@@ -116,7 +114,7 @@ function wrong(spec, words) {
 const declared = new Map();                                  // the hashtag a skill was born with (lower case) → what it has to hold
 const held = new Map();                                      // the same → the skill as it was last read
 const abouts = new Map();                                    // an entity's id → the skill that is about it, of those no code reads by name
-const clean = v => slots(String(v ?? '').replace(/[\u200b\u2060]/g, ''));      // a sign kept from being a reference by a character nobody sees is told as the sign alone
+const clean = v => String(v ?? '').replace(/[\u200b\u2060]/g, '');      // a sign kept from being a reference by a character nobody sees is told as the sign alone
 class Missing extends Error {}
 const made = (words, more = {}) => { const t = clean(words).replace(/\r/g, ''), parts = t.split(/^-{3,}[ \t]*(?:\n|$)/m); return { words: t, whole: compile(t), told: compile(parts[0]), shown: compile(parts.slice(1).join('')), said: null, ...more }; };
 const keep = (key, words, more) => { held.set(key, made(words, more)); };

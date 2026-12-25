@@ -18,7 +18,7 @@
              shortened, and past that only counted
 
    Read by what an answer is made from and by what is shown of it before (ai.js), and by the page of an intent, which shows the
-   conversation above it. What a model is told of it is a skill on the ledger, #ShowAConversationFromItsFirstNote.
+   conversation above it. What a model is told of it is a skill on the ledger, #ShowAConversationFromItsFirstIntent.
    What Mench is, in full: https://mench.com/about */
 const { ANSWERS } = require('./readers');
 

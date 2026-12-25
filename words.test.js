@@ -53,7 +53,7 @@ test('what the ledger is asked to hold: @Words, a list for each part of the site
     assert.strictEqual(w.handle, words.handleOf(w.text));
     assert.ok(!w.bio || (words.oneLine(w.text).length > words.NAME_MAX && w.bio === words.oneLine(w.text) && w.name.endsWith('…')), 'a text too long for a name keeps its whole self in the description');
   }
-  // the same texts in a second entity are the same entities, not new ones
+  // the same texts in a second source are the same entities, not new ones
   assert.strictEqual(words.want([{ file: 'web/app.js', src: page }, { file: 'web/other.js', src: page }]).words.length, want.words.length);
 });
 

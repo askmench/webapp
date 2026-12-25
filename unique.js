@@ -6,7 +6,7 @@
 // be unique values per entity, and they cannot be overlapping. Later on, any other data field that follows 'unique per
 // entity' would also inherit the same characteristics."
 //
-// On the ledger: the entity @UniquePerUser, and a Follow of it by each field whose values no two entities may share
+// On the ledger: the entity @UniquePerEntity, and a Follow of it by each field whose values no two entities may share
 // (@EmailAddress and @Phone to begin with). Nothing else: which fields are unique is read from those follows, so a field
 // that follows it later is unique from then on, and one that stops following it is not.
 //
@@ -17,7 +17,7 @@
 // entities that overlap in this way, so I can approve their merger into their most prominent entity that has the most links").
 //
 // An entity set apart (Duplicate Contacts): one who shares an email or a phone number with somebody else and is a different
-// person, such as two guests booked through one office line. On the ledger it is a Block of @UniquePerUser by that entity,
+// person, such as two guests booked through one office line. On the ledger it is a Block of @UniquePerEntity by that entity,
 // written by the administrator who said so: exclusion by blocking, as everywhere on Mench. An entity set apart is left out
 // of the overlaps, so it is never offered for a merge again; take the block back and it is counted again.
 const together = require('./together');
@@ -40,7 +40,7 @@ const LIVE = l => `${l}.entity_out IS NOT NULL AND ${l}.intent_in IS NULL AND ${
 module.exports = ({ pool, q, born, log = () => {} }) => {
   const idOf = async () => N(await born.idOf(q, 'UniquePerUser').catch(() => 0)) || 0;
 
-  // the fields whose values are unique per entity: whoever follows @UniquePerUser
+  // the fields whose values are unique per entity: whoever follows @UniquePerEntity
   const fields = () => made('the fields unique per entity', async () => {
     const id = await idOf();
     return new Set(!id ? [] : (await q(`SELECT entity_out FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [FOLLOW, id])).map(r => N(r.entity_out)));
@@ -63,12 +63,12 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
     return Sx('SayThatValueIsAlreadyRegisteredToAnotherEntityU9hpf', "That value is already registered to another {entity} under {}: no two {entities} share one", (f && (f.name || f.handle)) || '');
   }
 
-  // The entities set apart: whoever blocks @UniquePerUser (above)
+  // The entities set apart: whoever blocks @UniquePerEntity (above)
   async function apart() {
     const id = await idOf();
     return new Set(!id ? [] : (await q(`SELECT entity_out FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [BLOCK, id])).map(r => N(r.entity_out)));
   }
-  // Set these entities apart, as the administrator who said so: one Block of @UniquePerUser by each that has none. How many were written.
+  // Set these entities apart, as the administrator who said so: one Block of @UniquePerEntity by each that has none. How many were written.
   async function setApart({ domain, creator }, entities) {
     const id = await idOf(), ids = [...new Set((entities || []).map(N).filter(Number.isSafeInteger))];
     if (!id || !ids.length) return 0;

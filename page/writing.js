@@ -130,7 +130,7 @@
   // a button of the bar that says what is chosen, with a downwards arrow: Reply and Space
   const wpick = (kind, id, word, tip, more = '') => '<button type="button" class="wpick" data-wdrop="' + kind + '" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" title="' + esc(tip) + '"><span class="wpl" id="' + id + '">' + esc(word) + '</span>' + more + icon('chevron-down') + '</button>';
   const replySays = names => names && names.length ? Tx('SayTheRepliesThisIntentAsksFor52ri', "The {replies} this {intent} asks for: {}", names.join(', ')) : Tx('SayTheRepliesThisIntentAsksForFromPeopleOrFromA7ara', "The {replies} this {intent} asks for: from people or from AI");
-  /* The bar and its menus are a tree on the ledger (menus.js): @NewNoteMenu, the entries placed under it, and what is placed
+  /* The bar and its menus are a tree on the ledger (menus.js): @NewMenu, the entries placed under it, and what is placed
      under each of those. Every button, every line of a menu and every headline is an entity there: it says that entity's name, wears
      its cover, and stands where it stands among its parent's followers. Renamed, sorted, unlinked or added to on the ledger, the
      bar follows (menuKids, start.js). What this code keeps is what a press does, for the entries it knows by the handle they
@@ -138,7 +138,7 @@
        NewNoteAdd      the plus. Under it NewNoteUpload opens the file chooser and NewNoteEmoji the emoji list; an entry
                        that holds the ledger's list of the links to an entity (@Mentions) or to an intent (@Ideas) opens those
                        kinds of link one level further
-       NewNoteReply    a list for each entry under it, side by side: the forms (@PostType, which the ledger names Human
+       NewNoteReply    a list for each entry under it, side by side: the forms (@HumanReplies, which the ledger names Human
                        Replies) and the AI (the entry that holds @AIApps), each with its versions
        NewNoteWho      who reads the intent: NewNotePublic, NewNoteJustMe, and the writer's own spaces where @Spaces stands
      An entry somebody placed on the ledger since is drawn too: pressed, it is referenced in the intent on a line of its own,
@@ -474,7 +474,7 @@
     return (lim ? '<p class="wnote">' + Hx('SayAlsoLimitedByWrittenInTheIntentPublicRemoves1l7l', "Also limited by {}, written in the {intent}. Public removes it.", esc(whoMarks(w))) + '</p>' : '')
       + (list.length > SPACEMANY ? '<div class="wfind">' + icon('search') + '<input type="search" id="wspaceq" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="wfound"></div><div id="wfound" hidden></div>' : '')
       + '<div class="wcol" id="wgrpp" role="group" aria-label="' + esc(W('NewNoteWho')) + '">'
-      // each as its entry on the ledger says it, in the order of @NewNoteWho's followers: its name, its cover, and its description when the pointer rests on it
+      // each as its entry on the ledger says it, in the order of @NewWho's followers: its name, its cover, and its description when the pointer rests on it
       + menuKids('NewNoteWho').map(e => e.k === 'newnoteasanswered' ? (draft.keep ? whoRow('keep', coverIcon(e.cover, 'comment'), e.name, e.about, kept, draft.keep.names.join(', ')) : '')
         : e.k === 'newnotepublic' ? whoRow('public', coverIcon(e.cover, 'globe'), e.name, e.about, free && !w.mine && !w.ps.length && !w.pub.length)
         : e.k === 'newnoteforteam' ? forSpace(e)

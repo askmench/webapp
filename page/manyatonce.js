@@ -1,7 +1,7 @@
   /* ---------- many at once: select rows, then do one thing to all of them ----------
      An administrator can turn a list into a list to pick from. Each row or card that carries a dropdown can be picked; a bar
      at the foot of the window says how many are, and offers what can be done to them all. Those are the ledger's own
-     lists of mass actions (@PlayerApps for entities, @IdeaApps for intents) and the removals of the dropdowns, each under
+     lists of mass actions (@EntityMassUpdates for entities, @IntentMassUpdates for intents) and the removals of the dropdowns, each under
      its own name. Every one picked is changed by the same rules as one at a time; what could not be changed is named. */
   const sel = { on: false, kind: '', items: new Map() };       // items: key → { ref, link }
   const PICKABLE = '#main .row, #main article.intent';

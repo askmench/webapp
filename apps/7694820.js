@@ -1,4 +1,4 @@
-// App 7694820 on mench.com: Knowledge (@KnowledgeSources).
+// App 7694820 on mench.com: Knowledge (@Knowledge).
 'use strict';
 // Knowledge: "A PDF, a Word file, a text file or a web address becomes a knowledge document split into parts."
 //
@@ -6,7 +6,7 @@
 //   a document     an intent that references the entity it was added to (its member, a project, a home), and leads to its parts. It is
 //                  context of that entity as any intent about it is (context.js): where there is no room for all of it, the parts that
 //                  share words with what is asked.
-//   its origin     the document also references @KnowledgeSources, and the value of that reference says where its
+//   its origin     the document also references @Knowledge, and the value of that reference says where its
 //                  words came from: `f:<mark>:<the file's name>` or `w:<mark>:<the address>`. The mark is the first
 //                  16 letters of the SHA-256 of its words, so the same words are not added twice, and a page read
 //                  again is known to have changed or not.

@@ -17,7 +17,7 @@
 // own line and run this again. The page is read whole, as the one program its parts make when joined (pageparts.js), and
 // what is found is said and written part by part.
 //
-// What Mench calls a thing is said by its source (terms.js): a text that says one bare ("Open the space") has it put in braces
+// What Mench calls a thing is said by its entity (terms.js): a text that says one bare ("Open the space") has it put in braces
 // ("Open the {space}") as it is wrapped, and by --fix when it was edited by hand. A word that means something else there (a voice note,
 // the link to a page) is written in the list OTHER below, or, for the words that often do (OFTEN), simply left without its braces.
 //
@@ -409,7 +409,7 @@ if (require.main === module) {
   if (arg === '--fix') {
     let put = 0;
     for (const { file, src } of files) { const out = words.fix(putTerms(src)); if (out !== src) { fs.writeFileSync(path.join(root, file), out); put++; } }
-    console.log(put ? 'handles and terms put right in ' + put + ' files' : 'every handle matches its text, and every term is said by its source'); process.exit(0);
+    console.log(put ? 'handles and terms put right in ' + put + ' files' : 'every handle matches its text, and every term is said by its entity'); process.exit(0);
   }
   const acorn = findAcorn();
   if (!acorn) { console.error('This tool reads the sources with the acorn parser, which is not installed here. Run `npm install` (it is a development package of this project), or set ACORN to where it is.'); process.exit(2); }

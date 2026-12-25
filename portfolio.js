@@ -31,7 +31,7 @@ const ledgerOrder = require('./ledgerorder');      // the one order of a list on
 const born = require('./born');
 const standing = require('./bookings'), onLedger = require('./entities');                // where a booking stands and how a listing is built, by what the ledger says of a PMS's words
 const { means } = require('./theirwords');
-const spaces = require('./spaces');                      // which sources are spaces
+const spaces = require('./spaces');                      // which entities are spaces
 const M = require('./apps/3900164.pmsmodel');
 const RT = require('./apps/3900252.ratings');
 const BILL = require('./apps/5733853.billing');                          // what a stay earns, for Genie Billing                             // the windows, the score filter and the patterns of Ratings
@@ -295,7 +295,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   /* Genie for people: "allow team entities, homeowners, vendors to be set as active or inactive on Genie. This indicates which of
      these stakeholders are going to be enrolled and using Genie ... All the guests would be enrolled automatically since they
      are a stakeholder. Others need to be selected one by one or through a mass selector." A person is on when a link from
-     @GenieUserActivated is placed over them by a member who reads them, the same rule as a listing's; a guest of a Genie listing
+     @GeniePersonActivated is placed over them by a member who reads them, the same rule as a listing's; a guest of a Genie listing
      is on without one. Turning it off is confirmed in a second step. */
   const ENROLLED = ['TeamUsers', 'HomeOwners', 'Vendors'];
   const entityGenieId = async () => N(await born.idOf(q, 'GenieUserActivated').catch(() => 0));
@@ -747,7 +747,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   }
   // Genie on or off for people: { on, people: [handles] } or { on, filter: { q, kind, genie, source } } for everyone the page's
   // search and filters show. Only team entities, home owners and vendors are switched (a guest is on by being one); on writes a
-  // link from @GenieUserActivated to each one it is not on for yet, off voids every link that turned it on, once confirmed.
+  // link from @GeniePersonActivated to each one it is not on for yet, off voids every link that turned it on, once confirmed.
   async function setPeopleGenie(site, me, body) {
     const { r, st } = await begin(me);
     if (!st) throw new Say(Sx('SayYourConnectionsBroughtInNobodyYetConnectAPMS79os', "Your {connections} brought in nobody yet: connect {a PMS} first"));
@@ -987,7 +987,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
         const got = await q(`SELECT DISTINCT ON (r.intent_in) r.intent_in AS intent, r.value, p.hashtag, p.creator, left(p.body, 2400) AS body, (SELECT c.time FROM mench.chains c WHERE c.id = r.intent_in) AS time,
             (SELECT json_agg(json_build_array(n.entity_in, n.value)) FROM mench.links n WHERE n.intent_in = r.intent_in AND n.entity_in IS NOT NULL AND n.entity_out IS NULL AND n.intent_out IS NULL) AS names
           FROM mench.links r JOIN mench.intents p ON p.id = r.intent_in
-          WHERE r.entity_in = $1 AND r.creator = ANY($3::bigint[]) AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL      -- (written by the connection that brought it in: anybody can write a note that names a rating and a home)
+          WHERE r.entity_in = $1 AND r.creator = ANY($3::bigint[]) AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL      -- (written by the connection that brought it in: anybody can write an intent that names a rating and a home)
             AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = r.intent_in AND k.entity_in = $2 AND k.entity_out IS NULL AND k.intent_out IS NULL)
             AND EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = r.intent_in AND w.entity_in = ANY($3::bigint[]) AND w.entity_out IS NULL AND w.intent_out IS NULL)
           ORDER BY r.intent_in, r.id DESC`, [rating, kind, st.keepers]);

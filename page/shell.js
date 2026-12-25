@@ -10,7 +10,7 @@
     if (spelled === urlOf('doc') && !second) { appsOpen = 'doc'; return ['apps', '']; }      // a document is of an intent: with none named, the Apps page asks which
     for (const view of PAGES) if (spelled === urlOf(view)) return [view, second || ''];      // an app, at the handle the ledger gives it
     if (spelled === '/doc') { history.replaceState(null, '', urlOf('doc') + (second ? '/' + second : '') + location.search + location.hash); return route(); }      // Documents' old address still leads to it
-    // An intent's page and an entity's page are apps too (@Post, @Profile): each also opens at its app's own address followed by
+    // An intent's page and an entity's page are apps too (@Intent, @Profile): each also opens at its app's own address followed by
     // what it opens on, like every app that asks for an intent or an entity. /profile alone is the member's own; /intent alone
     // has nothing to open, so it is the Apps page asking which intent.
     if (['/teams', '/projects', '/workspaces'].includes(spelled)) { history.replaceState(null, '', urlOf('spaces') + (second ? '/' + second : '') + location.search + location.hash); return ['spaces', second || '']; }      // the addresses Spaces had before still lead to it

@@ -7,7 +7,7 @@ const Sx = require('../say');
    What a document holds
      - the intent it is given, and every intent it leads to by a #hashtag on a line of its own, in the order their writers gave
        them. An intent named inside a sentence is a reference to press: what that one leads to is a document of its own
-     - under an entity an intent references on a line of its own, where the intent also references @SourceList: the entities that one
+     - under an entity an intent references on a line of its own, where the intent also references @EntityList: the entities that one
        lists, as the ledger has them now (the kinds of link, the AI models, the shelves of Connectors). For @apps, the apps
        the reader is offered
    It is read as its reader may read it. An intent they may not open is there by its hashtag alone, with nothing under it.
@@ -66,7 +66,7 @@ module.exports = ({ q, tree, cards, idsOf, apps, include, order, leads, line, se
       const list = lists.get(N(r.list)) || []; if (!list.some(x => low(x.handle) === low(r.handle))) list.push({ handle: r.handle, name: r.name, cover: r.cover, about: r.about }); lists.set(N(r.list), list); }
     if (shelf && of.includes(shelf)) lists.set(shelf, (await apps(site, me)).map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, href: a.href || undefined })));
     for (const [p, all] of want) { const has = all.filter(s => (lists.get(s.id) || []).length); if (has.length) p.lists = Object.fromEntries(has.map(s => [low(s.handle), lists.get(s.id)])); }
-    const drop = Object.values(entities).find(s => s.id === mark);      // @SourceList has done its work once the lists stand there: it is not shown beside them
+    const drop = Object.values(entities).find(s => s.id === mark);      // @EntityList has done its work once the lists stand there: it is not shown beside them
     return { root: t.root, count: t.count, more: t.more || undefined, up: await above(intents[0], me), mark: drop ? drop.handle : undefined, intents, entities: Object.fromEntries(Object.entries(entities).map(([k, { id, ...s }]) => [k, s])) };
   }
   // the documents this one is a part of: the intents that lead to the one at its top on a line of their own, as this reader may read them

@@ -103,7 +103,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     const BORN = born.BORN('u');
     const entities = await q(`SELECT u.id, ${BORN} AS born FROM mench.entities u`);
     const sets = async (sql, args) => new Set((await q(sql, args)).map(r => S$(r.id)));
-    // people: the members (under @ActiveUsers or a state of @NotificationLevel) and whoever holds an email or a phone
+    // people: the members (under @ActiveMembers or a state of @NotificationLevel) and whoever holds an email or a phone
     const people = await sets(`SELECT DISTINCT entity_out AS id FROM mench.links WHERE type = $1 AND intent_in IS NULL AND intent_out IS NULL AND entity_out IS NOT NULL
       AND (entity_in = $2 OR entity_in IN (SELECT entity_out FROM mench.links WHERE entity_in = $3 AND type = $1 AND intent_in IS NULL AND intent_out IS NULL))
       UNION SELECT DISTINCT entity_out FROM mench.links WHERE entity_in = ANY($4::bigint[]) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [INCLUDE, ACTIVE, NOTIFY, CONTACTS]);

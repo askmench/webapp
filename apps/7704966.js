@@ -9,7 +9,7 @@
 // batch of 10 ... Eventually, this app should show nothing, and then we just retire the app."
 //
 // What it reads: the groups unique.js makes of the entities that share a value no two entities may share (an email address, a
-// phone number: the fields that follow @UniquePerUser). Ten groups a page: the smallest first and, among groups of one
+// phone number: the fields that follow @UniquePerEntity). Ten groups a page: the smallest first and, among groups of one
 // size, the busiest first, so the pairs go by quickly and a line many people share comes last. For each entity: how many
 // links name it or were written by it and how many intents it wrote (its activity), when it was written and by whom, its
 // own email addresses and phone numbers, and whether the rules of a merge (merge.js) let it be merged away, or anything
@@ -18,7 +18,7 @@
 //
 // What it writes, as the administrator who pressed Merge, and only then:
 //   - a merge of each entity left on "Merge" into the entity kept (merge.js: one chain each, by its rules and its refusals);
-//   - for each entity marked "Not a duplicate", a Block of @UniquePerUser by that entity (unique.js: set apart), so the two
+//   - for each entity marked "Not a duplicate", a Block of @UniquePerEntity by that entity (unique.js: set apart), so the two
 //     are not offered again.
 // An entity left for "Later" is not written about: the page leaves its group out for the rest of the sitting, says how many
 // it left out, and shows them again when asked.

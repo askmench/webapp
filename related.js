@@ -1,10 +1,10 @@
 // @ts-check
-// Related: what takes its name from an entity. New comes from Intent, so whoever renames Intent is shown New in its new
+// Related: what takes its name from an entity. New Entity comes from Entities, so whoever renames Entities is shown New Entity in its new
 // words, and everything else that says it, and changes them together. What Mench is, in full: https://mench.com/about
 'use strict';
 /* A rename reaches the site in three ways:
      - the texts of the site say a term by its entity ({space}, terms.js), so they follow by themselves;
-     - an entity whose name comes from another follows it with the link @NamedAfter ("Named After"): New stands under Intent. Each is a
+     - an entity whose name comes from another follows it with the link @NamedAfter ("Named After"): New Entity stands under Entities. Each is a
        name somebody chose, so it is changed by whoever renames, beside the one it comes from, and never behind their back;
      - a description, the words on a link and an intent say it in passing. They are looked for among what the platform itself wrote.
    Nothing here decides by a word: a person reads each change before it is written.
@@ -26,7 +26,7 @@ const KEPT = '\\b(?:19|20)\\d\\d: ?"[^"\\n]*"|\\{[^{}\\n]*\\}+|`[^`\\n]*`|"[A-Za
  * @param {string} was @param {string} now @param {{ term?: boolean, short?: boolean, shown?: string[], keys?: string[] }} [as] `term`: a word for a kind of thing, said in any
  *   form ("a space", "spaces"). Any other name (Genie AI, Drive) is said as it is written, so only that is looked for, and what the texts of the
  *   site call it (`keys`: Mench for MENCH, Genie for Genie AI). `short`: the texts also say the last word of it alone (AI Models, "a model").
- *   `shown`: the tags that name nothing on the ledger, said for any of their kind ("#note finds one intent"), which are a word like another
+ *   `shown`: the tags that name nothing on the ledger, said for any of their kind ("#intent finds one intent"), which are a word like another
  */
 function wordsOf(was, now, { term = true, short = false, shown = [], keys = [] } = {}) {
   const pairs = /** @type {[string, string][]} */ (term ? terms.swaps(was, now) : was.trim() !== now.trim() ? [[was.trim(), now.trim()]] : []), a = lastOf(was), b = lastOf(now);
@@ -69,16 +69,21 @@ function glimpse(text, spots) {
 }
 
 /**
- * @param {{ q: Mench.Query, pool: any, pub: any, home: number, realPeople: (ids: any[]) => Promise<{ human: Set<number> }>, hidden: (link: any) => Promise<boolean>, saying: (born: string) => number, saidAs?: (born: string) => string[], log?: (line: string) => void }} at
- *   `home`: the site the platform itself is written on. `saying`: how many texts of the site say an entity, by its birth, and `saidAs` what they call it
+ * @param {{ q: Mench.Query, pool: any, pub: any, home: number, realPeople: (ids: any[]) => Promise<{ human: Set<number> }>, hidden: (link: any) => Promise<boolean>, saying: (born: string) => number, saidAs?: (born: string) => string[], file?: () => string, log?: (line: string) => void }} at
+ *   `home`: the site the platform itself is written on. `saying`: how many texts of the site say an entity, by its birth, and `saidAs` what they call it.
+ *   `file`: what a photo, a video or a sound is, in SQL over an entity `u`
  */
-module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [], log = () => {} }) => {
+module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [], file = () => 'false', log = () => {} }) => {
   const typeId = async () => N(await born.idOf(q, 'NamedAfter').catch(() => 0)) || 0;
   const COLS = `u.id, u.version, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio`;
-  // what the platform wrote: born on its own site, last written there, or named after another. A file (a photo, an article) is somebody
-  // else's work, and the texts of the site say their terms by reference
+  // what the platform wrote: born on its own site, last written there, or named after another. A photo, a video or a sound is somebody's
+  // own, and the texts of the site say their terms by reference
   const OURS = async () => `(EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = u.id AND c.domain = ${N(home)}) OR EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = u.version AND c.domain = ${N(home)})
-    OR EXISTS (SELECT 1 FROM mench.links f WHERE f.entity_out = u.id AND f.type = ${await typeId()} AND f.intent_in IS NULL AND f.intent_out IS NULL)) AND coalesce(u.cover, '') !~ '^https?:' AND u.handle !~ '^Say[A-Z0-9]'`;
+    OR EXISTS (SELECT 1 FROM mench.links f WHERE f.entity_out = u.id AND f.type = ${await typeId()} AND f.intent_in IS NULL AND f.intent_out IS NULL)) AND NOT ${file()} AND u.handle !~ '^Say[A-Z0-9]'`;
+  // the AI models, makers and versions: under the picture of its maker, what each is said to be is the platform's own words
+  const models = async () => { const ai = N(await born.idOf(q, 'AIApps').catch(() => 0)); if (!ai) return new Set();
+    return new Set((await q(`WITH m AS (SELECT entity_out AS id FROM mench.links WHERE entity_in = $1 AND type = ${INCLUDE} AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL)
+      SELECT id FROM m UNION SELECT l.entity_out FROM mench.links l JOIN m ON l.entity_in = m.id WHERE l.type = ${INCLUDE} AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL`, [ai])).map(r => N(r.id))); };
 
   /** the entities named after one, in the order they stand @param {number} id @returns {Promise<any[]>} */
   async function followers(id) {
@@ -99,7 +104,7 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
   // one the platform goes by: it wrote it, or its texts say it (a company, the site itself)
   const isOurs = async (/** @type {any} */ id, /** @type {string} */ birth) => saying(birth) > 0 || (await q(`SELECT 1 FROM mench.entities u WHERE u.id = $1 AND ${await OURS()}`, [id])).length > 0;
 
-  // "#note", "@source": where an intent or an entity goes by it, it is a reference and follows that one (refnames.js). Where none does, it is said for any of its kind
+  // "#intent", "@entity": where an intent or an entity goes by it, it is a reference and follows that one (refnames.js). Where none does, it is said for any of its kind
   async function shown(/** @type {Words} */ w) {
     const tags = [...new Set([...w.to.keys()].filter(f => /^[A-Za-z0-9]+$/.test(f)).map(f => f.toLowerCase()))];
     const held = new Set((tags.length ? await q(`SELECT '#' || lower(hashtag) AS t FROM mench.intents WHERE lower(hashtag) = ANY($1) UNION SELECT '@' || lower(handle) FROM mench.entities WHERE lower(handle) = ANY($1)`, [tags]) : []).map(r => r.t));
@@ -129,7 +134,7 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
     const ours = await OURS(), [found, placed, { platform, other }] = await Promise.all([q(`SELECT ${COLS} FROM mench.entities u WHERE (u.name ~ $1 OR u.bio ~ $1) AND ${ours} ORDER BY u.id LIMIT ${MOST}`, [w.pattern]),
       q(`SELECT l.id, l.type, l.entity_in, l.entity_out, l.intent_in, l.intent_out, l.value, u.handle, u.name, x.handle AS up FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out JOIN mench.entities x ON x.id = l.entity_in
         WHERE l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.value ~ $1 AND ${ours} ORDER BY l.id LIMIT ${MOST}`, [w.pattern]), intentsSaying(w, plainly)]);
-    const all = new Map([...found, ...mine.values()].map(r => [N(r.id), r])), people = (await realPeople([...all.keys()])).human, moves = to.handle.toLowerCase() !== String(u.handle).toLowerCase();
+    const all = new Map([...found, ...mine.values()].map(r => [N(r.id), r])), people = (await realPeople([...all.keys()])).human, ofAI = await models(), moves = to.handle.toLowerCase() !== String(u.handle).toLowerCase();
     // the handles: each has to be free, and an app's may be no intent's
     const next = new Map([...all.values()].filter(r => N(r.id) !== N(u.id)).map(r => [N(r.id), moves ? tagged(r.handle, w) : r.handle])), want = [...new Set([...next].filter(([id, h]) => h !== all.get(id).handle).map(([, h]) => h.toLowerCase()))];
     const held = new Map((want.length ? await q(`SELECT id, lower(handle) AS h FROM mench.entities WHERE lower(handle) = ANY($1)`, [want]) : []).map(r => [r.h, N(r.id)])), intents = new Set((want.length ? await q(`SELECT lower(hashtag) AS h FROM mench.intents WHERE lower(hashtag) = ANY($1)`, [want]) : []).map(r => r.h)), given = new Set([to.handle.toLowerCase()]);
@@ -141,7 +146,7 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
         if (low !== r.handle.toLowerCase() && ((held.has(low) && held.get(low) !== id && held.get(low) !== N(u.id)) || given.has(low) || (intents.has(low) && await isApp(id)))) handle = r.handle;
         if (name.spots.length || (its && handle !== r.handle)) { given.add(handle.toLowerCase()); (its ? names : loose).push({ key: 'n' + id, handle: r.handle, name: r.name || r.handle, to: { name: name.now, handle }, sure: its }); }
       }
-      if (bio.spots.length && !people.has(id)) about.push({ key: 'a' + id, handle: r.handle, name: r.name || r.handle, say: glimpse(r.bio, bio.spots), n: bio.spots.length, sure: plainly });
+      if (bio.spots.length && !people.has(id)) about.push({ key: 'a' + id, handle: r.handle, name: r.name || r.handle, say: glimpse(r.bio, bio.spots), n: bio.spots.length, sure: plainly && (!/^https?:/.test(r.cover) || ofAI.has(id)) });      // (what has a picture of its own, another company's service say, may mean something else by the word)
     }
     // the words on the links that place one entity under another. The hint of a question in a form (its field under the app that asks it) is the
     // platform's, and ticked, unless the word is one that other companies' screens say too; any other is often a person's own (a biography)

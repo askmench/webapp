@@ -74,7 +74,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `together.js` one change on the ledger, all of it or none, under the writer lock: `await together(pool, async run => { … })`. Whatever writes
   is written with it, and no file takes the lock by hand.
 - `publish.js` writing an intent: what a member typed becomes one intent chain and one link chain per reference.
-- `naming.js` the hashtag of an intent, made from its own title by fixed rules. Which words count for nothing is a skill on the ledger (`#NameANoteFromItsTitle`).
+- `naming.js` the hashtag of an intent, made from its own title by fixed rules. Which words count for nothing is a skill on the ledger (`#NameAnIntentFromItsTitle`).
 - `phrases.js` phrases as an intent on the ledger says them, made into a pattern: what `naming.js` and `theirwords.js` read by.
 - `theirwords.js` what the words of other services mean here (a listing is live, out of credit, write to me no more): a skill on the ledger (`#KnowWhatOtherServicesMean`).
 - `manage.js` changing the ledger by hand: editing and removing entities and intents, and the links between entities.
@@ -97,7 +97,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `readers.js` who reads a reply: whoever may read the intent it answers, until its writer says otherwise. And what an AI may be told for
   it: only what everybody who reads the answer may read (`everyone`, `tells`). Every part of what an AI is told asks here.
 - `keeps.js` what a member keeps for themselves and finds again on every device: how wide a menu is, the emoji they used last, the phone their calls ring on.
-- `inside.js` the intents inside an intent: which of the intents it leads on to show with it, and how open. One rule, a list on the ledger (`@NotesInside`).
+- `inside.js` the intents inside an intent: which of the intents it leads on to show with it, and how open. One rule, a list on the ledger (`@IntentsInside`).
 - `timed.js` what took the time of a page: an administrator who sends the header `x-timing: 1` with any address is told in `Server-Timing` how long
   the database was at work, how many questions it was asked, and the six longest, each with the line of the code that asks it. With
   `x-timing: plan` the log says besides how the database went about the longest.
@@ -184,11 +184,11 @@ intention, and all of them stand under one intent:
 A rule is changed there, by an administrator, and holds from then on. A new rule is a new intent under one of these. What
 follows is only which rules there are, so that you know what to look for:
 
-- **Keep the ledger the source of truth, so anyone can see and change what Mench is** (`#KeepTheLedgerTheSourceOfTruth`): `#ShowNothingFromThinAir`, `#NameEverythingFromTheLedger`, `#WriteEveryInstructionOnTheLedger`, `#PutEverySourceTheCodeNamesOnTheLedger`, `#TitleEveryNoteByItsIntention`, `#KeepEverythingInTheMenchTables`, `#AddToTheLedgerAndNeverRewriteIt`, `#ReadTheLedgerFromMemory`, `#KeepOneOrderForEveryReader`, `#FollowEveryRename`, `#OpenByNumberAsWellAsName`, `#SayAllOfMenchOnAbout`, `#MakeEverySourceAndNoteAContext`.
+- **Keep the ledger the source of truth, so anyone can see and change what Mench is** (`#KeepTheLedgerTheSourceOfTruth`): `#ShowNothingFromThinAir`, `#NameEverythingFromTheLedger`, `#WriteEveryInstructionOnTheLedger`, `#PutEveryEntityTheCodeNamesOnTheLedger`, `#TitleEveryIntentByWhatItIsFor`, `#KeepEverythingInTheMenchTables`, `#AddToTheLedgerAndNeverRewriteIt`, `#ReadTheLedgerFromMemory`, `#KeepOneOrderForEveryReader`, `#FollowEveryRename`, `#OpenByNumberAsWellAsName`, `#SayAllOfMenchOnAbout`, `#MakeEveryEntityAndIntentAContext`.
 - **Write who did what on every chain, so it can always be traced** (`#WriteWhoDidWhatOnEveryChain`): `#WriteWhatAPersonAsksForAsThem`, `#WriteAnAIsChangeAsThatAI`, `#StampTheAppOnEveryChain`, `#PublishOnlyWhatItsAuthorHasRead`.
 - **Let the ledger decide who may see and do what, never a setting on the server** (`#LetTheLedgerDecideWhoMay`): `#ReadAdministratorsFromTheLedger`, `#IncludeByFollowingAndLeaveOutByBlocking`, `#LetTheWriterChooseWhoReads`, `#ActWithNoMoreThanAMembersRights`.
-- **Speak in words the ledger holds, and call each thing by one name** (`#SpeakInTheLedgersWords`): `#MakeEveryTextASource`, `#CallThingsByOneName`, `#LetAReferenceDecideAndNeverAWord`, `#FindWhatIsThereBeforeMovingARule`, `#LeaveEnglishUnsaid`, `#ShowANoteAsItWasWritten`.
-- **Spend AI tokens with care, and only the member's own** (`#SpendAITokensWithCare`): `#LetMembersBringTheirOwnAI`, `#SpendNoTokenARuleCanSave`, `#WriteOnEachAnswerWhatItTook`, `#KeepOneSourceForOneModel`.
+- **Speak in words the ledger holds, and call each thing by one name** (`#SpeakInTheLedgersWords`): `#MakeEveryTextAnEntity`, `#CallThingsByOneName`, `#LetAReferenceDecideAndNeverAWord`, `#FindWhatIsThereBeforeMovingARule`, `#LeaveEnglishUnsaid`, `#ShowAnIntentAsItWasWritten`.
+- **Spend AI tokens with care, and only the member's own** (`#SpendAITokensWithCare`): `#LetMembersBringTheirOwnAI`, `#SpendNoTokenARuleCanSave`, `#WriteOnEachAnswerWhatItTook`, `#KeepOneEntityForOneModel`.
 - **Keep secrets secret, and every other setting on the ledger** (`#KeepSecretsSecret`): `#KeepTwoSettingsOnTheServer`, `#ShowAPrivateValueToNobodyElse`, `#NeverPutASecretInTheCode`, `#NeverShareTheDatabase`.
 - **Make every screen behave the same way, so what is learned once holds everywhere** (`#MakeEveryScreenBehaveTheSame`): `#ConfirmBeforeTakingAnythingBack`, `#CloseAWindowByItsX`, `#OpenOneWindowAtATime`, `#ShowOrganisationsSquareAndPeopleRound`, `#LetAListGoOnByItself`.
 - **Keep the code small, plain and tested, so anyone can follow it** (`#KeepTheCodeSmallAndPlain`): `#MakeTheCodeAsSmallAsItCanBe`, `#NameAnAppsFilesByItsNumber`, `#AddNoFrameworkAndNoBuildStep`, `#TestEveryChangeBesideWhatItTests`, `#PushKnowingItIsLive`.
@@ -234,9 +234,9 @@ today. So renaming one entity changes it everywhere, and the code never knows: i
 - A name or a description laid in `tray.js` says a term in braces too, and is written on the ledger with the word of that day.
 - What the server writes itself is a text too: the description of an entity it makes, the title of an intent, the lines of an email, what a loop did.
 
-**An entity whose name comes from another follows it with the link `@NamedAfter`**: New Entity follows Entity. Whoever renames Entity is shown New Entity
+**An entity whose name comes from another follows it with the link `@NamedAfter`**: New Entity follows Entities. Whoever renames Entities is shown New Entity
 and every other in the new words, with the descriptions and intents that say it, and changes them together (`related.js`). A new entity whose name
-holds such a word says so where it is laid in `tray.js`: `named: 'Post'`, the handle the one behind it was born with.
+holds such a word says so where it is laid in `tray.js`: `named: 'users'`, the handle the one behind it was born with.
 
 **The word is left out where it is plain without it.** An intent is what everything here is, so the button says New, a dropdown Delete, and a line
 "Only you can read this". It is said where a reader would otherwise ask what is meant: "2 intents", "That intent does not exist".
@@ -359,7 +359,7 @@ no file. It is the intent `#about` on mench.com, at its own address like any int
   an intent, and any other sign is only a sign. The server writes it once, in the name the tray says (the site's
   own until the owner has read it). Once mench.com holds it, take it out of the tray.
 - **To show a list the ledger holds** (the kinds of link, the AI models), reference the entity that lists it alone on a line,
-  and reference `@SourceList`: never write the list out.
+  and reference `@EntityList`: never write the list out.
 - **Which references make an intent act** (`@start`, `@todo`, `@Domains`, an AI model) is on the pages of those entities: name
   one in an intent of About and the intent does what it says.
 
@@ -396,8 +396,8 @@ Check with `npm test`, then start the server on a development copy and compare w
 ### Type notes
 
 There is no TypeScript to build. A file that begins with `// @ts-check` is checked by `npm run types` from its JSDoc
-intents (`@param`, `@returns`) and the shapes in `types.d.ts` (`Mench.Entity`, `Mench.Chain`, `Mench.Query`). To bring a
-file in: add the line, run `npm run types`, and intent what it asks for. A line the checker is wrong about is marked
+notes (`@param`, `@returns`) and the shapes in `types.d.ts` (`Mench.Entity`, `Mench.Chain`, `Mench.Query`). To bring a
+file in: add the line, run `npm run types`, and note what it asks for. A line the checker is wrong about is marked
 `// @ts-expect-error` with the reason.
 
 ## Test before you push

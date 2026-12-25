@@ -1,6 +1,6 @@
   /* ---------- an entity's dynamic profile, in the editor ----------
      What the ledger asks of an entity beyond its handle, name, picture and description (profiles.js on the server). The
-     entities it is placed under that the ledger lists as dynamic entities (@AtlasCamp, @ActiveUsers...) give it their profiles;
+     entities it is placed under that the ledger lists as dynamic entities (@AtlasCamp, @ActiveMembers...) give it their profiles;
      each profile is a part that opens, under its own name and picture, holding its fields under theirs. A field is
      answered as its data type says: typed in, or chosen among the entities the ledger places under it. Every name and
      picture here is an entity's own, read from the ledger. Only the fields someone changed are sent when the editor is saved. */

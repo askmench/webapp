@@ -4,7 +4,7 @@ How an entity, an intent and a link are written, read, changed and counted, what
 
 ## Reading the ledger
 
-**A number in place of a name**. An entity opens at `/@` and its handle or its id, an intent at `/` and its hashtag or its id: `/@43017` leads on to `/@Guesty`, and the page replaces the address with the name the ledger gives today. A handle and a hashtag always hold a letter, so a number is never one. `/profile/<id>` and `/intent/<id>` lead the same way, and so do `GET /api/user/<id>` and `GET /api/post/<id>`, which answer `{ moved: <the name> }` as they do for a name an entity or an intent had before. An intent its reader may not open is not named: it shows as limited under its number (`api.entity` and `api.intent` in `server.js`).
+**A number in place of a name**. An entity opens at `/@` and its handle or its id, an intent at `/` and its hashtag or its id: `/@43017` leads on to `/@Guesty`, and the page replaces the address with the name the ledger gives today. A handle and a hashtag always hold a letter, so a number is never one. `/profile/<id>` and `/intent/<id>` lead the same way, and so do `GET /api/entity/<id>` and `GET /api/intent/<id>`, which answer `{ moved: <the name> }` as they do for a name an entity or an intent had before. An intent its reader may not open is not named: it shows as limited under its number (`api.entity` and `api.intent` in `server.js`).
 
 `mench.chains` is the ledger. Its `id` is the identity of whatever the chain created (entity 1 is chain 1), so ids are never renumbered and have gaps. The view `mench.ledger` adds what a reader expects to see: `position`, counting every chain from 1. No chain carries a hash (the ledger is not published, so nothing has to be proved to anyone). What keeps it is the database itself: a guard refuses to change or delete a chain once it is written, and one function, `mench.append()`, writes every chain, one at a time.
 
@@ -27,14 +27,14 @@ An intent that leads on to another, by a `#hashtag` in its words (a Next link), 
 | Everywhere else: a feed, a profile, a search, the conversation above an intent, one reply of several | One line each, its title: five of them, and how many more |
 | A walk (`@Start`) not begun yet | None, only how many steps it has. Its writer, and an administrator, can open them |
 
-- **Kept on the ledger.** The list `@NotesInside` holds the three places, and each place holds the choice that counts there, `@NotesOpen` or `@NotesClosed`: move one, and every page follows. An intent that references `@NotesOpen` or `@NotesClosed` says so for itself wherever it is read, a walk too. A walk's `References` name its steps to its writer alone, and only its writer is offered to read it as one document.
+- **Kept on the ledger.** The list `@IntentsInside` holds the three places, and each place holds the choice that counts there, `@IntentsOpen` or `@IntentsClosed`: move one, and every page follows. An intent that references `@IntentsOpen` or `@IntentsClosed` says so for itself wherever it is read, a walk too. A walk's `References` name its steps to its writer alone, and only its writer is offered to read it as one document.
 - **One line for each, the same open and closed.** A toggle, its title, its reference as it is written with what the line says of it, and whose it is where somebody else wrote it. A press on the line opens it where it stands and closes it again; a press on its words or its hashtag goes to it. The line along the side of an open one closes it too, from however far down, and its title comes back into view.
 - **As deep as a reader likes.** The intents inside one that is opened are lines in turn, read when they are pressed, and nothing moves from under the pointer. An intent is never shown inside itself: where it leads back to one it stands in, the reference is a link. The same intent referenced twice shows where it is referenced first.
 - **Remembered while the page is open**, for each view: gone to an intent and back, what was open is open. Nothing of it is written to the ledger.
 - **A question's answers** (`@SingleChoice`, `@MultipleChoice`) are the intents inside it, each with a Choose beside its title. A poll's options are the poll.
 - **Nothing said twice.** A line about an entity that the outer intent says word for word (`@ToDo`, who asked an AI) is not said again in each intent inside it.
 - **What a reader may not open** shows its hashtag and a lock, and nothing else of it is sent.
-- **How much.** Of an open one, 1,500 characters, or 280 where a list shows it open because its writer says so, with Show more in place. The lines stand under a preview however much of the words is shown. A list sends titles only, and an intent is read when it is opened: `GET /api/post/<hashtag>?inside=lines` gives one intent with its intents as lines, `?inside=all` with all of them open.
+- **How much.** Of an open one, 1,500 characters, or 280 where a list shows it open because its writer says so, with Show more in place. The lines stand under a preview however much of the words is shown. A list sends titles only, and an intent is read when it is opened: `GET /api/intent/<hashtag>?inside=lines` gives one intent with its intents as lines, `?inside=all` with all of them open.
 - **Expand all, Minimize all.** One light gray line above the first of two or more, there once their reader has opened or closed one.
 - **Only a plain `#`.** What a reply answers (`+#`) stands above it, and a copy's original (`=#`) or a limit (`:#` and the rest) is not what an intent says. A site's home page, Focus, a document and chats read intents their own way.
 - **Code.** `inside.js` (the rule, and what of an intent's intents is sent; `present(rows, { embeds: 'page' | 'only' | 'else' })` says where they are read), `bodyOf`, `embedBlock` and `rich` in `page/intents.js`, `.emb` in `web/styles.css`.
@@ -79,14 +79,14 @@ An intent and everything it leads to is read level by level to its whole depth, 
 
 ## A glance, and visits
 
-Resting the pointer on an `@user` or a `#post` anywhere, or reaching it with the keyboard, opens a small card (`GET /api/glance`): who or what it is, the start of its text, and its numbers. Each number is a button that opens its first eight, so a reader can look through an entity's followers or an intent's replies without leaving the page.
+Resting the pointer on an `@entity` or a `#intent` anywhere, or reaching it with the keyboard, opens a small card (`GET /api/glance`): who or what it is, the start of its text, and its numbers. Each number is a button that opens its first eight, so a reader can look through an entity's followers or an intent's replies without leaving the page.
 
 When a signed-in member opens a profile or an intent's page, the visit is written to the ledger by that member (`POST /api/seen`):
 
 | Link | Shape |
 | --- | --- |
-| `@UserSeen` View Entity | the viewer placed under the entity seen (`entity_in` the entity, `entity_out` the viewer) |
-| `@CreatorView` View Intent | the member on the intent (`entity_in` the member, `intent_in` the intent) |
+| `@ViewEntity` View Entity | the viewer placed under the entity seen (`entity_in` the entity, `entity_out` the viewer) |
+| `@ViewIntent` View Intent | the member on the intent (`entity_in` the member, `intent_in` the intent) |
 | `@ViewApp` View App | the member placed under the app (`entity_in` the app, `entity_out` the member) |
 
 The same profile or intent opened again within half an hour is the same visit. A member's own profile, a glance, and a visitor write nothing. View Intent counts among an intent's views, as the ledger lists it under `@Views`. View Entity is kept out of the lists of who is above and under an entity.
@@ -109,17 +109,17 @@ A handle is checked against every handle on the ledger while it is typed, in the
 
 An entity is asked more than its handle, name, picture and description when the ledger says so. Nothing in the code names a profile or a field: `profiles.js` reads the ledger's lists each time the editor opens.
 
-- **`@DynamicUsers`** lists the entities whose members take on a profile: a site (`@AtlasCamp`), every member (`@ActiveUsers`), a kind of organisation. A member of one is an entity placed under it (Include or Pin).
+- **`@DynamicEntities`** lists the entities whose members take on a profile: a site (`@AtlasCamp`), every member (`@ActiveMembers`), a kind of organisation. A member of one is an entity placed under it (Include or Pin).
 - **`@DynamicProfiles`** ("Profiles") lists the profiles. A profile lists the dynamic entities it is for and, after them, its fields.
 - **`@FormSettings`** lists every field. A profile's fields are the entities under it that are also listed there, in the profile's order; a field is shown once, in the first profile that holds it.
 - **A field's data type** is the one it is placed under among `@AllDataTypes` and `@DataTypes`: text, a number, a date, a link, an email, a phone, a switch, or a choice. The value of that link is what the empty box says; `@HTMLInputTypes` says how each type is typed in.
-- **A choice** (of one, `@SingleChoiceSources`, or of several, `@MultiChoice`) offers the entities placed under the field, in its order. An answer is the entity being placed under the option. An option placed under a superpower is offered to administrators only.
+- **A choice** (of one, `@DataSingleChoice`, or of several, `@MultiChoice`) offers the entities placed under the field, in its order. An answer is the entity being placed under the option. An option placed under a superpower is offered to administrators only.
 - **Any other answer** is the value of the link that places the entity under the field. A changed value is a new link that voids the one before.
 - **`@Required`** and **`@Uneditable`** mark a field; `@MaximumDynamicFields` (a value under `@PlatformDefault`) is the most one editor holds. A member's email and phone are shown to the member, locked: they are changed by signing in.
 
 The Entity Editor shows them under the standard fields, each profile a part that opens, under its own name and picture. On a site, the profiles pinned to that site come first and are open: on atlascamp.org a member is asked the Burner and Atlas profiles before the rest. Only the fields someone changed are sent. Giving an answer up (emptying a box, unchecking an option) is named and asked once more before it is voided. A member's own profile has an Edit Profile button, named by `@EditProfile`.
 
-`@NotificationLevel` is one of those fields, and the server honours it: a member is an entity placed under any of its options, not only `@ActiveUsers`; a member who snoozed (1, 3 or 6 months) or unsubscribed is not emailed a direct message; signing in again ends "Unsubscribe (until I log back in)".
+`@NotificationLevel` is one of those fields, and the server honours it: a member is an entity placed under any of its options, not only `@ActiveMembers`; a member who snoozed (1, 3 or 6 months) or unsubscribed is not emailed a direct message; signing in again ends "Unsubscribe (until I log back in)".
 
 When the server starts it says in its log what the ledger holds: each profile, who it is for, its fields and their data types, and any field it does not show because the ledger gives it no data type the code asks for yet.
 
@@ -159,7 +159,7 @@ From an entity's dropdown, for holders of the superpower of Ideation. `merge.js`
 
 On an entity's page: every intent that references the entity, each with the value written after it on its lines, in one window, saved together (`linkvalues.js`).
 
-- **Where**: "Mass Edit Links" in the dropdown of an entity's page (the entry is born `@MassEditLinks`, placed under the entity dropdown). It is offered when the profile says so (`linkValues` in `GET /api/user/<handle>`): the member may change the entity and at least one intent that references it.
+- **Where**: "Mass Edit Links" in the dropdown of an entity's page (the entry is born `@MassEditLinks`, placed under the entity dropdown). It is offered when the profile says so (`linkValues` in `GET /api/entity/<handle>`): the member may change the entity and at least one intent that references it.
 - **Who may**: change the entity as the Entity Editor allows (an administrator, the entity itself, the maker of a space) and change each intent as the Intent Editor allows (its author, an administrator, a task's admins). A limited intent is listed only to a reader who may open it: an administrator does not change a limited intent that is not theirs. The window says how many other intents reference the entity.
 - **What a value is**: an intent's link to an entity carries a value only when the intent names the entity at the start of a line; the rest of that line is the value (`@FixedPayoutCAD 110`). Each such line is a field. A reference inside a sentence carries none and is only counted. A line that names another entity or intent after it is shown locked, since a new value would take that reference away.
 - **Saving**: each intent that changed is edited once, as the member, through the same publishing as the Intent Editor (its rules, a task's guard included): its lines take the new values and nothing else changes. Before writing, the edit is previewed: it must take away and write again exactly as many links as values changed, all of them this entity's. A value that names an entity or an intent is refused. A line that no longer says what the window opened with, or an intent the edit would change in any other way, is left as it was and named in the window with why, its fields still changed. The server takes 200 intents at most in one request; the window sends 25 at a time and says how far it is, so any number can be saved at once.
@@ -169,9 +169,9 @@ On an entity's page: every intent that references the entity, each with the valu
 
 ## One press: like, save, reply, follow
 
-The number beside each button, and each number on an entity's row, opens the first eight of what it counts, there in the list, with the way to the whole list (`GET /api/peek?post=|user=&what=`). Replies, followers, followings and an entity's intents are for everyone. Who liked, saved or viewed an intent is for its author and administrators; anyone else is told the number alone.
+The number beside each button, and each number on an entity's row, opens the first eight of what it counts, there in the list, with the way to the whole list (`GET /api/peek?intent=|entity=&what=`). Replies, followers, followings and an entity's intents are for everyone. Who liked, saved or viewed an intent is for its author and administrators; anyone else is told the number alone.
 
-Under every intent there is a row named by the ledger's own types: Public Reply, Vote Up, Save. A member's press writes a link of that type, and pressing again appends its void. On a profile, Follow places the member under the entity, the way the ledger has always placed a follower; Subscribe, Mute and Block are in the profile's dropdown. **In a list of entities, Follow stands beside each real person the reader does not follow yet**, just left of the row's menu: a real person is a member of the group `@ActiveHumans`, that is, placed under one of the lists it holds (`@ActiveUsers`, `@EmailOnlyNoSMS`). One press follows in place; a visitor is taken to sign in.
+Under every intent there is a row named by the ledger's own types: Public Reply, Vote Up, Save. A member's press writes a link of that type, and pressing again appends its void. On a profile, Follow places the member under the entity, the way the ledger has always placed a follower; Subscribe, Mute and Block are in the profile's dropdown. **In a list of entities, Follow stands beside each real person the reader does not follow yet**, just left of the row's menu: a real person is a member of the group `@ActiveHumans`, that is, placed under one of the lists it holds (`@ActiveMembers`, `@EmailOnlyNoSMS`). One press follows in place; a visitor is taken to sign in.
 
 | Press | What is written |
 |---|---|
@@ -188,16 +188,16 @@ Under every intent there is a row named by the ledger's own types: Public Reply,
 
 ## Managing by hand
 
-An entity, an intent or a link carries a dropdown where the reader may change it. The dropdowns are the ledger's own: the eight lists under `@Dropdowns` (`@SourceDropdown` for an entity, `@IdeaDropdown` for an intent, and the six for an entity or an intent met inside a link), each shown under its own name and picture. The page offers the entries this code can carry out, in the ledger's order and under the ledger's names:
+An entity, an intent or a link carries a dropdown where the reader may change it. The dropdowns are the ledger's own: the eight lists under `@Dropdowns` (`@EntityDropdown` for an entity, `@IntentDropdown` for an intent, and the six for an entity or an intent met inside a link), each shown under its own name and picture. The page offers the entries this code can carry out, in the ledger's order and under the ledger's names:
 
 | Entry | What it does |
 |---|---|
-| `@SourceEditor` Entity Editor | Handle, name, picture and words of an entity. Opened on a link between two entities, it also holds that link's type, value and number. |
-| `@IdeaEditor` Intent Editor | Opens the intent in a window over the page. An intent's references to entities and intents are written in its text, and that is where they are changed. |
+| `@EntityEditor` Entity Editor | Handle, name, picture and words of an entity. Opened on a link between two entities, it also holds that link's type, value and number. |
+| `@Editor` Editor | Opens the intent in a window over the page. An intent's references to entities and intents are written in its text, and that is where they are changed. |
 | `@TreeMap` Tree Map | The whole tree an intent leads to, nested in the author's order, in a window. An intent reached from two places sits under the first and is named again under the second. For the intent's author and administrators. |
 | `@Unlink` Unlink | Voids a link between two entities, or a view. |
-| `@SourceDeleted` Deleted Entities | Removes an entity: every link it has is voided, then the entity. |
-| `@DeleteIdea` Delete Intent | Removes an intent: every link to it and from it is voided, then the intent. |
+| `@DeleteEntity` Delete Entity | Removes an entity: every link it has is voided, then the entity. |
+| `@DeleteIntent` Delete | Removes an intent: every link to it and from it is voided, then the intent. |
 | `@DuplicateCopy` Duplicate | Opens a copy to finish before anything is written. An intent opens in the writing window with its text as it was typed; an entity opens in the new-entity window with its picture and words, its name ending in "copy". Saving writes a new intent or a new entity. A copy of an entity also takes every link the entity has to other entities, in the order they were written, with the same type, number and value, each written by the administrator who duplicates (at first by whoever wrote the original; that copied links are written as the one who duplicates): who follows it, whom it follows, the lists it is in, the entities under it. Not copied: views, links to intents (references, discoveries), its email and phone number (each belongs to one entity), private values, and links to an entity that is gone; the toast says how many came and how many did not. An intent: for its author and administrators. An entity: for administrators. |
 | `@history` History | Opens the ledger page on what the dropdown is about: every chain that names that entity or that intent, or the chain of that link, shown whole. For administrators (see "The ledger page"). |
 
@@ -209,7 +209,7 @@ Nothing is edited in place. A change is a new version that voids the one before,
 - **Removing an entity.** An administrator, or whoever made that entity themselves (a photo they sent, say). The one who made it may remove it only while it is not a member and nobody else has linked to it: once another person's intent shows that photo, only an administrator can take it away. Nobody else is offered the removal or told what it would take.
 - **Asked first.** Every removal, of an entity or an intent, opens a window that says what goes with it, and the server refuses a removal that does not say it was confirmed.
 - **Kept safe.** Every handle can be changed: the code finds the entities it needs by id, or by the handle each was born with, never by the handle it has today. A site, an entity the code finds by its id, and an entity who still has intents are not removed. Where the entity is a type of link, an administrator removes it with the links of it. A removal that voids more than 25 links asks for the name to be typed, and one removal voids 3,000 links at most. A member's contact is shown as private and is never changed here.
-- **Renaming what others are named after** (`related.js`). An entity whose name comes from another follows it with the link `@NamedAfter` ("Named After", one of the Follows): New follows Intent, Only This Space follows Spaces. The window that edits an entity shows an administrator what comes from it, and once a new name is typed, everything that would change with it: each such name and its handle in the new words, the descriptions, the words on links and the intents of the platform that say it, each ticked and shown as before and after. What only has the word and may mean something else by it is listed apart, unticked; a name ticked there follows the entity from then on. The names, descriptions and links are written in the one transaction that renames the entity, each as a new version by whoever renamed it, and each intent right after as an edit of its own. Only what the platform itself wrote is looked through (born or last written on the home site, no file, no person); the texts of the site say the word by reference and need nothing. An entity with another number of the same word (Space beside Spaces) offers the family of the one the texts go by.
+- **Renaming what others are named after** (`related.js`). An entity whose name comes from another follows it with the link `@NamedAfter` ("Named After", one of the Follows): New Entity follows Entities, Only This Space follows Spaces. The window that edits an entity shows an administrator what comes from it, and once a new name is typed, everything that would change with it: each such name and its handle in the new words, the descriptions, the words on links and the intents of the platform that say it, each ticked and shown as before and after. What only has the word and may mean something else by it is listed apart, unticked; a name ticked there follows the entity from then on. The names, descriptions and links are written in the one transaction that renames the entity, each as a new version by whoever renamed it, and each intent right after as an edit of its own. Only what the platform itself wrote is looked through (born or last written on the home site, no file, no person); the texts of the site say the word by reference and need nothing. An entity with another number of the same word (Space beside Spaces) offers the family of the one the texts go by.
 - **Pictures.** An emoji or icon classes for everyone; the https address of an image for administrators.
 
 ## The value on a link
@@ -224,7 +224,7 @@ A value is changed from the row of its link, not from the entity or the intent o
 
 ## Many at once
 
-On any page that lists entities or intents an administrator has a **Select** button at the foot of the window. While selecting, a press on a row picks it (a second lets it go, "All on this page" picks every row), and one action is chosen for all of them. What can be chosen is read from the ledger: the entries of `@PlayerApps` for entities and `@IdeaApps` for intents that this code can carry out, in the ledger's order and under the ledger's names, followed by the removals and the unlinking of the dropdowns.
+On any page that lists entities or intents an administrator has a **Select** button at the foot of the window. While selecting, a press on a row picks it (a second lets it go, "All on this page" picks every row), and one action is chosen for all of them. What can be chosen is read from the ledger: the entries of `@EntityMassUpdates` for entities and `@IntentMassUpdates` for intents that this code can carry out, in the ledger's order and under the ledger's names, followed by the removals and the unlinking of the dropdowns.
 
 | On | Entries carried out |
 |---|---|

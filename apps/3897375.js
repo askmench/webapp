@@ -91,7 +91,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   const SEAL_MARKS = [';', ':'];                                    // and the two of them that close it to everyone else
   // whether a text names an entity anywhere, on a line of its own or among its words
   const namedIn = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[;:_|=]?@' + h.replace(/[.]/g, '[.]') + '(?![A-Za-z0-9_])', 'im').test(text);
-  // a member: an entity placed under @ActiveUsers or under another of the states of @NotificationLevel (a member who snoozed their notifications is still one)
+  // a member: an entity placed under @ActiveMembers or under another of the states of @NotificationLevel (a member who snoozed their notifications is still one)
   const MEMBER = `EXISTS (SELECT 1 FROM mench.links a WHERE a.type = ${INCLUDE} AND a.entity_out = u.id AND a.intent_in IS NULL AND a.intent_out IS NULL
     AND (a.entity_in = ${N(ACTIVE)} OR a.entity_in IN (SELECT n.entity_out FROM mench.links n WHERE n.entity_in = ${N(NOTIFY)} AND n.type = ${INCLUDE} AND n.intent_in IS NULL AND n.intent_out IS NULL)))`;
   const wordsOf = h => String(h).replace(/([a-z0-9])([A-Z])/g, '$1 $2');      // a hashtag read as words: DesignHomepage → Design Homepage

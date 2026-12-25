@@ -1,6 +1,6 @@
 // Managing the ledger by hand: changing and removing entities and intents, and adding, changing and removing the links
 // between entities. This is what the earlier platform offered behind its dropdowns, and the dropdowns are still the ledger's
-// own lists (@SourceDropdown, @IdeaDropdown and the six beside them, all under @Dropdowns).
+// own lists (@EntityDropdown, @IntentDropdown and the six beside them, all under @Dropdowns).
 //
 // Nothing here edits a row. A change is a new version that voids the one before, a removal is a void, and each is
 // appended through mench.append() by the member who did it, on the site they did it on. The ledger keeps all of it.
@@ -21,8 +21,8 @@ const DROPDOWNS = 14980;                                     // @Dropdowns: list
 const WHERE = { 11047: 'intent', 14955: 'intentLink', 32069: 'intentView', 28787: 'intentEntity', 12887: 'entity', 14956: 'entityLink', 32070: 'entityView', 28792: 'entityIntent' };
 const DOES = { 31912: 'editEntity', 31911: 'editIntent', 44335: 'treeMap', 10673: 'unlink', 42649: 'removeEntity', 42648: 'removeIntent', 3445693: 'history',
   32486: 'subscribe', 42580: 'mute', 3484679: 'block', 3464720: 'reportEntity', 3464734: 'reportIntent' };   // the entries this code knows how to carry out
-// Bulk: the ledger lists what can be done to many entities at once (@PlayerApps, "Entity Apps") and to many intents at once
-// (@IdeaApps, "Intent Mass Updates"). These are the entries of those two lists this code carries out, and what each asks for.
+// Bulk: the ledger lists what can be done to many entities at once (@EntityMassUpdates, "Entity Mass Updates") and to many intents at once
+// (@IntentMassUpdates, "Intent Mass Updates"). These are the entries of those two lists this code carries out, and what each asks for.
 const BULK_LISTS = { entities: 4997, intents: 12589 };
 const BULK = {
   5981: { does: 'under', ask: ['entity'] }, 5982: { does: 'notUnder', ask: ['entity'] },
@@ -99,7 +99,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
     const set = await legend();
     const name = line(body.name, 4000), handle = String(body.handle ?? '').trim().replace(/^@/, ''), cover = String(body.cover ?? '').trim();
     const bio = String(body.bio ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').trim();
-    if (name.length < (set.nameMin || 2)) throw new Say(Sx('SayEnterAName', "Enter a name"));
+    if (name.length < (set.nameMin || 2) && !(name && was && name === was.name)) throw new Say(Sx('SayEnterAName', "Enter a name"));
     if (name.length > (set.nameMax || 233)) throw new Say(Sx('SayANameIsCharactersAtMost1wq2', "A name is {} characters at most", (set.nameMax || 233)));
     if (bio.length > 5000) throw new Say(Sx('SayThatIsTooLong5000CharactersAtMost5n61', "That is too long: 5,000 characters at most"));
     if (was === undefined && !handle) return { name, handle: '', cover, bio };          // a new entity: the handle is made from the name
@@ -146,7 +146,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
 
   // A new entity, written by the member who makes it: a name, and a handle, cover and description if they are given. With no
   // handle one is made from the name. `under` places it at once above or under another entity, as the box on a profile does.
-  // Who may: every signed-in member, while the ledger keeps New Entity (@NewSource) under no superpower (`makesEntities`, read
+  // Who may: every signed-in member, while the ledger keeps New Entity (@NewEntity) under no superpower (`makesEntities`, read
   // by the server), as an upload already makes an entity of its file. Placed back under the superpower, it is its holders'
   // again.
   async function createEntity(site, me, body) {
@@ -253,7 +253,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   async function saveEntity(site, me, id, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!/^\d{1,18}$/.test(String(id))) throw new Say(Sx('SayNoSuchEntity', "No such {entity}"));
-    const typed = await readFields(body, null);
+    const typed = await readFields(body, (await q(`SELECT name FROM mench.entities WHERE id = $1`, [String(id)]))[0] || null);      // (a name of one letter, as X has, stays as it is)
     const keys = new Set((related && me.admin && Array.isArray(body.also) ? body.also : []).slice(0, 5000).map(String)), before = keys.size ? await findEntity(q, String(id)) : null, planned = before ? await related.plan(before, typed) : null, with$ = { chains: 0, names: 0, texts: 0, intents: 0, left: [] };
     const onIntent = !!(body.link && body.link.id) && /^\d{1,18}$/.test(String(body.link.id)) && (await q(`SELECT 1 FROM mench.links WHERE id = $1 AND intent_in IS NOT NULL`, [String(body.link.id)])).length > 0;
     const saved = await write(async run => {

@@ -69,7 +69,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
   // Connect: tried with Artificial Analysis first, and kept only when it answers; a private value on their
   // link to @ArtificialAnalysis. An administrator's, for the index the whole site reads. { ok } or a refusal in words
   async function connect(site, me, body) {
-    if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorConnectsTheEntitiesOfTheI6t5w', "Only {an administrator} connects the {entities} of the index"));
+    if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorConnectsWhatTheIndexIsRea7skl', "Only {an administrator} connects what the index is read from"));
     const at = await ids(); if (!at.artificialanalysis) throw new Say(Sx('SayArtificialAnalysisIsNotOnThisLedgerYet2qlv', "{Artificial Analysis} is not on this {ledger} yet"));
     const key = String(body.key || '').trim();
     if (body.remove === true) {

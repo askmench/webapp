@@ -1,12 +1,12 @@
 'use strict';
-// App 44403 on mench.com: New (@NewPost), the window an intent, a reply and a change to an intent are written in.
+// App 44403 on mench.com: New (@New), the window an intent, a reply and a change to an intent are written in.
 /* Who read the last new intent, kept for the next one. Until that day one browser kept it, so on another device every intent
    started Public.
 
    On the ledger it is one hidden link from the member, whose kind is the entry of the menu it was chosen in:
-     @NewNoteWho          to themselves: Just me. To a space: the intent is kept to it; to several, a link each. And to
+     @NewWho          to themselves: Just me. To a space: the intent is kept to it; to several, a link each. And to
                           @OnlyThisSpace beside them, where it goes no further than those spaces
-     @NewNoteForSpace      to a space: everyone reads the intent, and it belongs to the space
+     @NewForProject      to a space: everyone reads the intent, and it belongs to the space
      no link              Public, as every intent starts for a member who has chosen nothing
    Choosing again takes the link back and writes the new one. A reply and a change to an intent are never given it: a reply
    starts with the readers of the intent it answers (readers.js).

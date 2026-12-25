@@ -1,5 +1,5 @@
 // App 3895802 on mench.com: All Models (@AllModels).
-// The models an AI's maker brought out since the last look: found by a loop, written as sources, and told by email.
+// The models an AI's maker brought out since the last look: found by a loop, written as entities, and told by email.
 'use strict';
 const Sx = require('../say');
 

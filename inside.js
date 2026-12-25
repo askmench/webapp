@@ -11,8 +11,8 @@
                                Five of them, and how many more there are
      a walk (@Start)           its steps are not shown before it is begun, only how many there are. Its writer can open them
 
-   On the ledger it is @NotesInside: each place stands under it and holds the choice that counts there, @NotesOpen or
-   @NotesClosed. An intent that references one of the two says so for itself wherever it is read, a walk too; of both, the last one
+   On the ledger it is @IntentsInside: each place stands under it and holds the choice that counts there, @IntentsOpen or
+   @IntentsClosed. An intent that references one of the two says so for itself wherever it is read, a walk too; of both, the last one
    written holds. A press opens or closes one for its reader alone, for as long as the page is open: nothing is written.
 
    An intent leads on to another by a plain #hashtag in its words (a Next link). What a reply answers (+#), a copy's original

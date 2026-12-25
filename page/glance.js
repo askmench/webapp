@@ -1,5 +1,5 @@
   /* ---------- a glance: the card that opens over a reference ----------
-     Resting the pointer on an @user or a #post anywhere (or reaching it with the keyboard) opens a small card: who or what
+     Resting the pointer on an @entity or a #intent anywhere (or reaching it with the keyboard) opens a small card: who or what
      it is, and its numbers. Each number is a button that opens its first eight, as everywhere else, so a reader can look
      at an entity's followers or an intent's replies without leaving the page they are reading. */
   const gl = { box: null, for: null, wait: 0, gone: 0, memo: new Map() };

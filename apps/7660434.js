@@ -8,7 +8,7 @@
 // they can view their agreements and manage all the signatures they collected."
 //
 // On the ledger, and nowhere else:
-//   @AgreementSign   a form, listed with the others under @PostType: an intent that references it asks whoever walks through
+//   @AgreementSign   a form, listed with the others under @HumanReplies: an intent that references it asks whoever walks through
 //                    it to sign. Signing is never passed: the walk goes on only once it is signed.
 //   a signature      is the link the walk has always written for an answer (apps/44328.js): Next, by the member, at the intent,
 //                    from the intent they started at. Its value is the full name they signed with; where they drew the

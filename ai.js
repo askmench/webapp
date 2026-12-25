@@ -2951,7 +2951,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
   // read what they are told (the intent's tree, their member's context, the files), and the intents they write are written two at
   // a time, through connections kept for that (server.js), so the pages keep theirs. Nothing is held while a model answers:
   // the turn to read is given back before it is asked. An answer in line is under way like any other, so a server asked to
-  // stop waits for it or intents it (cutShort).
+  // stop waits for it or notes it (cutShort).
   // (what a restart leaves at the intent of an answer it cut off, and which answer gets what: CUT and cutKind, above the module)
   const READ_AT_ONCE = 6, WRITE_AT_ONCE = 2;
   const reading = harness.turns(READ_AT_ONCE), writing = harness.turns(WRITE_AT_ONCE);
@@ -3307,7 +3307,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
       const base = pub.intentTag(head + '\n' + body, head).base;
       for (let turn = 0; ; turn++) {
         try { return await writing.run(async () => {
-          if (halt.at) return new Promise(() => {});      // the server is stopping and has begun to intent what is still out (cutShort): this answer is noted with the rest and asked again, never written as well
+          if (halt.at) return new Promise(() => {});      // the server is stopping and has begun to note what is still out (cutShort): this answer is noted with the rest and asked again, never written as well
           halt.writing++;
           try { return await pub.publish(wpool, wq, { site, me: { id: by.id, admin: false }, text: full, hashtag: limited ? undefined : await pub.freeTag(wq, base), language: plan.language || undefined }); } finally { halt.writing--; } }); }      // a limited answer is named at random, as a limited intent is: a hashtag made from its title would tell what was asked      // its language is referenced when it is not English
         catch (e) { if (!(e instanceof Say) || !e.taken || turn >= 5) throw e; }
@@ -3413,7 +3413,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
       }
     } catch (e) { log('[ai] what the harness decided for an answer to #' + p.hashtag + ' could not be said: ' + String(e && e.message).slice(0, 160)); }
     const done = await writeOne(plan.title || plan.summary.split('\n')[0], leadText, tail, [picsOf(-1), ...proposes, ...rankLines, ...took, ...said].filter(Boolean).join('\n'));
-    air.written = true;      // the answer stands on the ledger: a server that stops from here on does not intent it as cut off (cutShort)
+    air.written = true;      // the answer stands on the ledger: a server that stops from here on does not note it as cut off (cutShort)
     // what it was told is noted at each of those intents and entities, with the characters told and what they cost at this model's input price
     // where that is in US dollars (apps/7723776.js, toldAt). An answer stands whether or not this is written
     try { const usd = f.usd && textPrice && textPrice.input !== undefined && textPrice.currency === N(f.usd.id); await context.toldAt(site, me, done, told.told, usd ? textPrice.input : null); }
@@ -3711,7 +3711,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
     if (words.trim().length < 12) return none('short');
     const connected = await mine(me);
     if (!connected.length) return none('app');
-    if (!(await features.doerOf(me, featuresOf.BORN.refs).catch(() => null))) return none('off');      // the member's AI feature @PostReferenceSuggestion (apps/3895805.js): no draft is read until they turn it on
+    if (!(await features.doerOf(me, featuresOf.BORN.refs).catch(() => null))) return none('off');      // the member's AI feature @IntentReferenceSuggestion (apps/3895805.js): no draft is read until they turn it on
     const parsed = await pub.parse(q, words);
     if (pub.isLimited(parsed)) return none('limited');
     const g = await guardOf(me);
@@ -3764,7 +3764,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', readers
       used: got.used ? { input: got.used.input, output: got.used.output } : null };
   }
   /* A hashtag suggested for an intent before it is published (apps/3895805.js). Asked as the writer leaves the words
-     (page/composer.js), where the member's AI feature @PostHashtagSuggestion is on: of whoever they chose for it, or the
+     (page/composer.js), where the member's AI feature @IntentHashtagSuggestion is on: of whoever they chose for it, or the
      lowest cost of their models, with their own key. Its words alone are sent, masked as their guardrails say. Never for a
      limited intent (it is named at random), a draft that holds a word its writer never sends, once their budget is spent, and
      more than 60 an hour.

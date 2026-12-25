@@ -64,6 +64,14 @@ const waits = [(async () => {
   assert.deepStrictEqual([plain.copied, wrote.filter(w => w.type).length], [undefined, 0]);
   n++;
 
+  // a name of one letter, as X has, is refused where it is new, and stays when something else of the entity is changed
+  { const chains = [], one = { id: 50, version: 51, handle: 'Xapp', name: 'X', cover: 'x', bio: '', creator: 1 };
+    const c = { release: () => {}, query: async (sql, args) => (/^SELECT id, version, handle, name/.test(sql) ? { rows: [one] } : /append/.test(sql) ? (chains.push(args[5]), { rows: [{}] }) : { rows: [] }) };
+    const m = require('./manage')({ pool: { connect: async () => c }, q: async sql => (/^SELECT name FROM/.test(sql) ? [{ name: 'X' }] : []), pub, hidden: async () => false, legend: async () => ({}), freeHandle: async () => 'x' });
+    assert.strictEqual((await m.saveEntity({ id: 3 }, admin, 50, { handle: 'Xcom', name: 'X', cover: 'x', bio: 'Once Twitter' })).handle, 'Xcom');
+    assert.deepStrictEqual(chains, ['@Xcom\nx\nX\nOnce Twitter']);
+    await assert.rejects(m.saveEntity({ id: 3 }, admin, 50, { handle: 'Xcom', name: 'Y', cover: 'x', bio: '' }), e => e instanceof Say && /name/.test(e.message)); n++; }
+
   // who makes an entity: any member while the ledger keeps New Entity under no superpower (the server says so as
   // `makesEntities`), written as that member; otherwise only the holders of Ideation, as before
   wrote.length = 0;

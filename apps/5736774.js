@@ -7,9 +7,9 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
   TITLE, ai, countOf, counted, countsOf, fileShut, filesAmong, formerly, hiddenTypes, hiddenValue, importedNames, isAdmin,
   legend, linkValues, lookup, merging, named, ownContact, pms, portfolio, present, privateFields, privateValues, profileCounts,
   q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, websiteOf }) => {
-  // A profile, laid out by the ledger's own entity menu (@SourceMenu): its entries, in its order, under their own names.
+  // A profile, laid out by the ledger's own entity menu (@EntityMenu): its entries, in its order, under their own names.
   // What each entry lists is what the earlier platform listed under it:
-  //   @posts       the intents this entity wrote                      @users       the entities this entity created
+  //   @Intents       the intents this entity wrote                      @Entities       the entities this entity created
   //   @Ideas       the links between intents this entity made         @Followings  the entities this one is under
   //   @Mentions    the intents that reference this entity             @Followers   the entities under this one
   //   @Views       what this entity did on intents, and what          @Follows     the links this entity made between
@@ -17,7 +17,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
   //   @Context     what an AI model is told when an intent references it
   // An entry with nothing in it is not offered. Visitors see the intents and the mentions that are open to everyone; the
   // member themselves, and the members in ADMINS, see every entry. The entry that opens first is the ledger's to say
-  // (@SourceLoadingOrder), then the first that holds something. `tab` is an entry's handle.
+  // (@EntityLoadingOrder), then the first that holds something. `tab` is an entry's handle.
   async function entity(site, handle, me, tab, before, only) {
     // An entity's id in place of its handle (/@43017): it leads to the entity's own address. A handle always holds a
     // letter, so a number is never one.

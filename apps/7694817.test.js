@@ -63,7 +63,7 @@ test('what a member points at: a #hashtag, a web address, or words of their own'
   assert.strictEqual(D.pointed('GateRepairPlan').from, 'p'); assert.strictEqual(D.pointed('#gate').from, 'p');
   assert.deepStrictEqual(D.pointed('example.com/guide'), { from: 'w', url: 'example.com/guide' });
   assert.strictEqual(D.pointed('https://example.com/a?b=1').from, 'w');
-  for (const words of ['The gate is broken and Sam will fix it.', 'hello', 'Meeting intents\n#NotAPost in the second line', 'see example.com/guide for more']) assert.strictEqual(D.pointed(words).from, 't', words);
+  for (const words of ['The gate is broken and Sam will fix it.', 'hello', 'Meeting notes\n#NotAPost in the second line', 'see example.com/guide for more']) assert.strictEqual(D.pointed(words).from, 't', words);
 });
 test('a model is asked once, at a press, for its member alone: never through a key or by a loop, and what is not theirs to read is not read', async () => {
   class Say extends Error {}

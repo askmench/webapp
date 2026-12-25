@@ -66,30 +66,33 @@ async function whole(url) {
     await on(home, home, INCLUDE, { ui: power, uo: me });
     const named = await src('NamedAfter', 'Named After'); await on(home, home, INCLUDE, { ui: FOLLOWS, uo: named });
     const spaces = await src('Workspaces', 'Spaces', 'The spaces you belong to, each an @space and none an @OnlyThisSpace.'), one = await src('workspace', 'Space'), only = await src('OnlyThisSpace', 'Only this space', 'For the members of one space'), loose = await src('ClosedSpaces', 'Closed spaces'), tasks = await src('Jobs', 'Jobs', 'What there is to do, space by space');
-    const text = await src('SayNoSpace', 'No {space}'), lobby = await src('Lobby', 'Lobby'), photo = await src('Photo1', 'A space at night', '', 'https://x.test/a.jpg'), theirs = await src('Rocket', 'Space travel', '', 'x', other), early = await src('RoomSpace', 'A space of old', 'Each space it had', 'x', other), ada = await src('Ada', 'Ada', 'Lives in a small space');
+    const text = await src('SayNoSpace', 'No {space}'), lobby = await src('Lobby', 'Lobby'), photo = await src('Photo1', 'A space at night', 'A space of mine', 'https://x.test/a.jpg'), theirs = await src('Rocket', 'Space travel', '', 'x', other), early = await src('RoomSpace', 'A space of old', 'Each space it had', 'x', other), ada = await src('Ada', 'Ada', 'Lives in a small space');
     for (const c of [one, only, lobby, early]) await on(home, me, named, { ui: spaces, uo: c });
+    const image = await src('Image', 'Photos'); await on(home, home, INCLUDE, { ui: image, uo: photo }); const ai = await src('AIApps', 'AI Models'), maker = await src('Maker', 'Maker', 'Answers in your space', 'https://x.test/m.png'), model = await src('Maker1', 'Maker 1', 'Answers in a space', 'https://x.test/m.png'), desk = await src('Desks', 'Desks', 'Office space by the hour', 'https://x.test/d.png');
+    await on(home, home, INCLUDE, { ui: ai, uo: maker }); await on(home, home, INCLUDE, { ui: maker, uo: model });
     const hint = await on(home, home, INCLUDE, { ui: tasks, uo: only, v: 'the space it is in' }), form = await src('PMSCredentials', 'Credentials'), field = await src('Company', 'Company'), asked = (await on(home, home, INCLUDE, { ui: form, uo: field }), await on(home, home, INCLUDE, { ui: tasks, uo: field, v: 'Which of your spaces' })), secret = await on(home, home, INCLUDE, { ui: tasks, uo: one, v: 'a private space' });
     await q(`SELECT mench.append($1, $1, 12274, p_id => 6287, p_value => E'@apps\n\nApps')`, [home]); const app = await src('Rooms1', 'Rooms'); await on(home, home, INCLUDE, { ui: 6287, uo: app });
     const rule = await on(home, home, INTENT, { v: '#ShareASpace\nShare a space' }), loop = await on(home, me, INTENT, { v: '#EveryDay\nLook at each space' }), stray = await on(home, me, INTENT, { v: '#MyTrip\nA trip to space' }), foreign = await on(other, other, INTENT, { v: '#Stars\nThe space between' });
     const mention = await src('Mention', 'Mention'); await on(home, home, INCLUDE, { ui: 13550, uo: mention }); await on(home, home, mention, { pi: rule, ui: home }); await on(home, me, mention, { pi: loop, ui: app });
     const published = [], pub = { publish: async (p, run, d) => { if (d.hashtag === 'Refused') throw new Error('no'); published.push([d.edit, d.hashtag, d.text]); return { chains: 1 }; } };
-    const born = require('./born'), rel = make({ q, pool, pub, home, realPeople: async ids => ({ human: new Set(ids.map(N).filter(i => i === ada)) }), hidden: async l => N(l.id) === secret, saying: b => (b === 'workspaces' ? 214 : 0) });
+    const born = require('./born'), rel = make({ q, pool, pub, home, realPeople: async ids => ({ human: new Set(ids.map(N).filter(i => i === ada)) }), hidden: async l => N(l.id) === secret, file: () => `EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = ${image} AND k.entity_out = u.id AND k.type = 4230)`, saying: b => (b === 'workspaces' ? 214 : 0) });
     assert.strictEqual(await born.idOf(q, 'NamedAfter'), named);
     const row = async id => (await q(`SELECT id, handle, name, coalesce(bio, '') AS bio FROM mench.entities WHERE id = $1`, [id]))[0], names = g => (g ? g.rows.map(r => [r.key, r.to.name, r.to.handle]) : []);
 
     // before a change: the names that come from it, from either number of it
     const seen = await rel.of(await row(spaces)); assert.deepStrictEqual([seen.ask, seen.texts, seen.root, seen.names.map(x => x.handle).sort()], [true, 214, undefined, ['Lobby', 'OnlyThisSpace', 'RoomSpace', 'workspace']]);
     const from = await rel.of(await row(one)); assert.deepStrictEqual([from.root.handle, from.names.map(x => x.handle).sort()], ['Workspaces', ['Lobby', 'OnlyThisSpace', 'RoomSpace', 'Workspaces']], 'Space is another number of Spaces: what is named after the one is named after both');
-    assert.strictEqual((await rel.of(await row(theirs))).ask, false, 'a source of somebody else\'s is nothing the platform is named by');
+    assert.strictEqual((await rel.of(await row(theirs))).ask, false, 'an entity of somebody else\'s is nothing the platform is named by');
 
     // what would change
     const u = await row(spaces), now = { name: 'Projects', handle: 'Projects' }, plan = await rel.plan(u, now), g = Object.fromEntries(plan.groups.map(x => [x.is, x]));
     assert.deepStrictEqual(names(g.names), [['n' + early, 'A project of old', 'RoomProject'], ['n' + only, 'Only this project', 'OnlyThisProject'], ['n' + one, 'Project', 'workspace']].sort((a, b) => a[1].localeCompare(b[1])), 'a handle that does not say the word stays');
-    assert.deepStrictEqual(g.about.rows.map(r => r.key).sort(), ['a' + spaces, 'a' + only, 'a' + tasks, 'a' + early].sort(), 'what is named after it is the platform\'s on whatever site it was written; not what a person says of herself');
+    assert.deepStrictEqual(g.about.rows.map(r => r.key).sort(), ['a' + spaces, 'a' + only, 'a' + tasks, 'a' + early, 'a' + maker, 'a' + model, 'a' + desk].sort(), 'what is named after it is the platform\'s on whatever site it was written; not what a person says of herself');
+    assert.deepStrictEqual(g.about.rows.filter(r => !r.sure).map(r => r.key), ['a' + desk], 'what another company does is offered unticked, what an AI model is said to be is the platform\'s own');
     assert.deepStrictEqual(plan.others.map(x => x.handle), ['Lobby'], 'what follows it and does not hold its words is said, for a person to rename');
     assert.deepStrictEqual(g.links.rows.map(r => [r.key, r.say[1], r.say[2], r.sure]), [['l' + hint, 'space', 'project', false], ['l' + asked, 'spaces', 'projects', true]], 'a private value is not shown; the hint of a question in a form is the platform\'s own');
-    assert.deepStrictEqual(g.intents.rows.map(r => [r.key, r.to && r.to.hashtag]), [['p' + rule, 'ShareAProject'], ['p' + loop, undefined]], 'a note that references the site or one of its apps speaks of it');
-    assert.deepStrictEqual(g.maybe.rows.map(r => [r.key, r.sure]), [['n' + loose, false], ['p' + stray, false]], 'a name that does not follow it, and a note that may mean something else, are offered unticked');
+    assert.deepStrictEqual(g.intents.rows.map(r => [r.key, r.to && r.to.hashtag]), [['p' + rule, 'ShareAProject'], ['p' + loop, undefined]], 'an intent that references the site or one of its apps speaks of it');
+    assert.deepStrictEqual(g.maybe.rows.map(r => [r.key, r.sure]), [['n' + loose, false], ['p' + stray, false]], 'a name that does not follow it, and an intent that may mean something else, are offered unticked');
     assert.ok(!JSON.stringify(plan).match(new RegExp('"[nap](' + [text, photo, theirs, foreign].join('|') + ')"')), 'no text of the site, no photo, nothing of another site');
 
     // what is ticked is written with the rename, and the rest is left

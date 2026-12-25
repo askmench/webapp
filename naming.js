@@ -5,7 +5,7 @@
    intent comes out under the same name: the title's own words in its own order, each with a capital, up to 40 characters of
    whole words.
 
-   Which words count for nothing is no list of this file: the skill #NameANoteFromItsTitle says them, a line for each kind, and
+   Which words count for nothing is no list of this file: the skill #NameAnIntentFromItsTitle says them, a line for each kind, and
    whoever may change that intent changes every name made from then on.
      leave out     the small words that only hold a sentence together
      pass over     what a title opens with before it says what it wants: "Can you give me a timeline" is Timeline…

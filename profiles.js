@@ -5,13 +5,13 @@
 // members a profile with no change to this code.
 //
 //   @DynamicInputs           the entity that holds the lists below
-//   @DynamicUsers            the entities whose members take on a profile: a site (@AtlasCamp), every member (@ActiveUsers),
+//   @DynamicEntities            the entities whose members take on a profile: a site (@AtlasCamp), every member (@ActiveMembers),
 //                            a kind of organisation. "Member of" is being placed under it (Include or Pin)
 //   @DynamicProfiles         the profiles ("Profiles"). A profile lists the dynamic entities it is for, and its fields
 //   @FormSettings            every field there is (born @DynamicInputField). A profile's fields are the entities under it
 //                            that are also listed here, in the profile's order
 //   @AllDataTypes, @DataTypes  a field is placed under one data type: text, a number, a date, a link, or a choice
-//   @ChoiceTypes             the two choices, of one (@SingleChoiceSources) or of several (@MultiChoice): the field offers
+//   @ChoiceTypes             the two choices, of one (@DataSingleChoice) or of several (@MultiChoice): the field offers
 //                            the entities placed under it, and an answer is the entity being placed under the option
 //   any other answer         is the value of the link that places the entity under the field
 //   @DynamicInputsSetting    what a field can be marked with: @Required, and how many fields one window holds
