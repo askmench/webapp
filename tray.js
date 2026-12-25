@@ -31,11 +31,9 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // What is known of the end of an AI model (apps/3895802.retired.js)
-    { handle: 'RetiredOn', name: 'Retired', cover: 'far fa-calendar-xmark', under: [['AllModels', 11]],
-      bio: 'The day its maker shut {an AI model} down, or says it will, as the value of the link from here to the {model}. From that day on nothing is asked of it: {an intent} that references it is answered by the {model} that took its place.\nThe {loop} that looks for new {AI models} writes the day where a maker\'s own list says it.' },
-    { handle: 'ReplacedBy', name: 'Replaced By', cover: 'far fa-forward-step', under: [['AllModels', 12]], bio: 'The {AI model} that takes the place of one its maker retires, as the value of the link from here to the older one.' },
-    { handle: 'OtherModelIDs', name: 'Other ID', cover: 'far fa-tags', under: [['AllModels', 13]], bio: 'Another id that the maker of {an AI model} lists it by, as the value of the link from here to the {model}. It is read by the {loop} that looks for new {AI models}, so that no {model} is written twice.' },
+    // Talk To Genie, by its number: the {space} that charges it
+    { handle: 'CommissionRates', name: 'Commission Rates', cover: 'far fa-percent', under: [[3585139]],
+      bio: 'What share of what {a listing} earns is charged for a service, each rate {an entity} of its own. How much it is, is the value of the link from {Talk To Genie} to the rate: whoever changes it there changes it everywhere, on the {invoices} and in what the {site} says.' },
     { handle: 'CodeCheck', name: 'Code Check', cover: 'far fa-code-compare', under: [['Loops', 5]],
       bio: 'Reference @CodeCheck in {a loop}, followed by the address of a report, and each run logs what the daily check of the code did: each change with its commit, what was left to decide, and whether it ran at all. The check is made outside the server, by {an AI model} that reads the code against the {ledger}, moves onto the {ledger} what the code holds itself, and makes the code smaller.' },
     // What an AI's answer is made of (answer.js): the kinds of intent, in the order a model is told them, and the kinds of entity (things.js)
@@ -57,19 +55,13 @@ module.exports = {
       bio: 'What the {site} finds things by, made again once a month in the small hours, one index at a time, while the {site} goes on. What was changed and removed leaves holes in them, so they grow larger than they need to be.' }
   ],
   /** @type {any[][]} */ links: [
-    // the days OpenAI and Google give on their pages of retired models, and the model each names in its place, read on 25 December 2026
-    ['RetiredOn', 3472865, null, '2026-12-11'], ['RetiredOn', 3472873, null, '2026-10-23'], ['RetiredOn', 3472868, null, '2027-01-14'], ['RetiredOn', 5698932, null, '2026-10-08'], ['RetiredOn', 5698934, null, '2026-10-08'], ['RetiredOn', 3895943, null, '2027-05-07'],
-    ['ReplacedBy', 3472865, null, '@3895835'], ['ReplacedBy', 3472868, null, '@3895858'], ['ReplacedBy', 5698932, null, '@3895928'], ['ReplacedBy', 5698934, null, '@3895923'], ['ReplacedBy', 3895943, null, '@3895933'], ['ReplacedBy', 3896359, null, '@5701686'],
-    ['OtherModelIDs', 3896359, null, 'gemini-nano-banana-2'], ['OtherModelIDs', 3896367, null, 'gemini-nano-banana-2-lite'], ['OtherModelIDs', 3896363, null, 'gemini-nano-banana-pro'],
+    ['CommissionRates', 'GenieCommissionRate', 1], ['CommissionRates', 'TypicalPropertyManagerFee', 2],
     ['EntityKinds', 'Person', 1, 'by hand'], ['EntityKinds', 'Place', 2], ['EntityKinds', 'Thing', 3],
     // the things that were ranked already, with every other thing
     ...['HermitluxCountertopDishwasher7Washing', 'MideaCountertopDishwasherPortableDishwas', 'AIRMSENCountertopDishwasherwithBuilt', 'COMFEECountertopDishwasherPortableDishwa', 'AIRMSENPortableCountertopDishwasherNo', 'iRobotRoombaPlus575SCombo', 'MovaZ60UltraRollerSA', 'EcovacsX8PROOMNICARE', 'iRobotRoombaMax777ZRobot', 'EcovacsX12PROOMNICARE', 'EcovacsT90PROOMNICARE', 'NarwalFreoZ10UltraRobot', 'DysonR2NuroviWashDry', 'CostcoCanada'].map(h => ['Thing', h])
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    { intent: 'KnowWhatOtherServicesMean', was: 'a small version: ', now: 'how a model is run: max, xhigh, high, medium, low, minimal, thinking, reasoning, nonreasoning, non, adaptive, preview, latest, instruct, chat, experimental, exp, beta, style, control\na small version: ' },
-    { intent: 'NameWhoAnswers', was: 'Reference one version, and that one does.', now: 'Reference one version, and that one does, or, once its maker has shut it down, the one that took its place.' },
-    { handle: 'NewModels', was: ' The writer is emailed what was added;', now: ' It also writes the last day of {an AI model} that its maker shuts down. The writer is emailed what was added;' },
     { intent: 'ChooseYourReaders', was: 'You can name an intent only if it is open to you.', now: 'The box under {an intent} says who reads your {reply}, and how many people that is. You can name {an intent} only if it is open to you.' },
     { intent: 'CompareAnswersAndPickTheBest', was: 'pick the best\n', now: 'pick the best\nUnder {an intent} that several {models} answered stands what most of them put first, each thing they name with its place in every answer, and what speaks for and against it. One press has a small {model} of yours put the same thoughts together, for a fraction of a cent.\n' },
     { intent: 'KnowWhatAnAIModelIsShown', was: 'what that is, and the intents about it. An intent', now: 'what that is, and the {intents} about it, what people wrote before what {AI models} answered. What another {AI model} answered to the same {intent} is not shown, unless you ask for a review or a consensus. {An intent}' },

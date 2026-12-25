@@ -26,14 +26,14 @@ const born = require('../born');
 
 module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () => {}, moved = () => {}, now = Date.now }) => {
   const { Say } = pub, N = Number, INCLUDE = 4230, VOID = 44395;
-  const HANDLES = ['GenieBilling', 'GenieBaseRate', 'GenieNoPMSRate', 'GenieAutoCharge', 'GenieInvoice', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'GenieCommissionRate'];
+  const HANDLES = ['GenieBilling', 'GenieAutoCharge', 'GenieInvoice', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'GenieCommissionRate'];
   const ids = async () => { const got = await born.idsOf(q, HANDLES); const K = {}; for (const h of HANDLES) K[h] = N(got[h.toLowerCase()]) || 0; return K; };
   const add = async (run, site, by, type, slots) => (await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_intent_in => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
     [site, by, type, slots.entity_in || null, slots.entity_out || null, slots.intent_in || null, slots.num ?? null, slots.value ?? null, slots.voids || null]))[0].id;
   const write = async work => { const out = await together(pool, work);
   moved(); return out; };
 
-  // the settings on the ledger: the commission, the value of @GenieCommissionRate's newest link under @TalkToGenieAI, the same for every property; and the switch, by the number of its link under @GenieBilling
+  // the settings on the ledger: the commission, the value of @GenieCommissionRate's newest link under @TalkToGenieAI, the same for every property (null where it says none, and then nothing is owed); and the switch, by the number of its link under @GenieBilling
   async function settings(K) {
     const rows = K.GenieBilling ? await q(`SELECT entity_out, num FROM mench.links WHERE entity_in = $1 AND type = $2 AND entity_out = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [K.GenieBilling, INCLUDE, [K.GenieAutoCharge]]) : [];
     const num = id => { const r = rows.filter(x => N(x.entity_out) === id).pop(); return r && r.num !== null ? N(r.num) : null; };
@@ -41,7 +41,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     // looked for by name, since a site's handle is its own to change)
     const [c] = K.GenieCommissionRate ? await q(`SELECT value FROM mench.links WHERE entity_out = $1 AND type = $2 AND intent_in IS NULL AND intent_out IS NULL AND coalesce(value, '') <> '' ORDER BY id + 0 DESC LIMIT 1`, [K.GenieCommissionRate, INCLUDE]) : [];
     const commission = c ? B.percentOf(c.value) : null;
-    return { rates: { commission: commission === null ? B.RATES.commission : commission }, auto: num(K.GenieAutoCharge) === 1 };
+    return { rates: { commission }, auto: num(K.GenieAutoCharge) === 1 };
   }
   // the Stripe account: the newest Stripe connection an administrator made, and a way to ask it
   async function stripe() {
@@ -82,7 +82,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     const K = await ids(), set = await settings(K), companies = await companiesOf(me, data), admin = admins.has(me.id);
     const co = mayRead(companies, query.company) || companies[0] || null;
     const st = await stripe(), sc = st && st.conn ? st.conn.id : 0;
-    const out = { ok: true, companies, company: co, rates: { commission: B.rateOf('', set.rates) }, admin: admin || undefined,
+    const out = { ok: true, companies, company: co, rates: set.rates, admin: admin || undefined,
       stripe: st ? { ready: !!st.client, mode: st.client ? st.client.mode : '', why: st.why || undefined, name: st.conn.name } : null, auto: set.auto };
     if (!co) return { ...out, months: [], props: [], cards: [], invoices: [] };
     const props = data.props.filter(p => p.company === co.id), stays = data.stays.filter(s => props.some(p => p.id === s.prop));
@@ -93,7 +93,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     const feeOf = f => typeof f === 'number' ? f : Object.values(f || {}).reduce((a, v) => a + (+v || 0), 0);
     const owing = new Set(months.flatMap(m => m.props.filter(x => feeOf(x.fee) >= 0.005).map(x => x.id)));
     const owes = new Set(props.filter(p => owing.has(p.id)).map(p => p.h));
-    out.props = props.map(p => { const r = row(p.id); return { h: p.h, title: p.title, kind: p.kind, rate: B.rateOf(p.kind, set.rates), via: p.via, multi: p.multi || undefined, on: p.on, since: p.intervals.length ? new Date(p.intervals[p.intervals.length - 1][0]).toISOString() : '', share: r ? Math.round(r.share * 1000) / 1000 : 0, income: r ? r.income : {}, fee: r ? r.fee : {} }; })
+    out.props = props.map(p => { const r = row(p.id); return { h: p.h, title: p.title, kind: p.kind, rate: B.rateOf(set.rates), via: p.via, multi: p.multi || undefined, on: p.on, since: p.intervals.length ? new Date(p.intervals[p.intervals.length - 1][0]).toISOString() : '', share: r ? Math.round(r.share * 1000) / 1000 : 0, income: r ? r.income : {}, fee: r ? r.fee : {} }; })
       .filter(p => p.on || owes.has(p.h))      // one on for a few minutes and off again, owing nothing in any of the three months, is not listed
       .sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || ledgerOrder.titles(a.title, b.title));
     out.invoices = (await invoicesOf(K, co.id)).map(({ intent, ...x }) => x);
@@ -293,7 +293,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     const to = ok(query.to) ? query.to : B.addMonth(B.monthOf(now()), -1), from = ok(query.from) && query.from <= to ? query.from : B.addMonth(to, -9), months = [];
     for (let m = from; m <= to && months.length < 36; m = B.addMonth(m, 1)) months.push(m);
     const data = await portfolio.billingOf(me, 60000); if (!data) return { ok: true, loading: true };
-    const set = await settings(await ids()), rate = B.rateOf('', set.rates);
+    const set = await settings(await ids()), rate = B.rateOf(set.rates);
     const props = data.props.filter(p => p.on).map(p => ({ ...p, intervals: [[0, null]] })), of = new Set(props.map(p => p.id)), stays = data.stays.filter(x => of.has(x.prop));
     const rows = new Map(props.map(p => [p.id, { h: p.h, title: p.title, via: p.via, months: {}, income: {}, fee: {} }])), totals = {}, add = (o, c, v) => { o[c] = Math.round(((o[c] || 0) + v) * 100) / 100; };
     for (const ym of months) {

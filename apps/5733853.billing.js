@@ -69,9 +69,8 @@ function nights(checkIn, checkOut, ym) {
 const incomeIn = (stay, ym) => { const nt = nights(stay.in, stay.out, ym); return nt.all ? stay.gross * nt.inMonth / nt.all : 0; };
 
 /* ---------- the rate ---------- */
-const RATES = { commission: 2.5 };                           // percent, unless the ledger says otherwise
-// the same for every property: how it is reached (`kind`) no longer changes it
-const rateOf = (kind, rates = RATES) => r2(N(rates && rates.commission !== undefined ? rates.commission : RATES.commission));
+// The commission in percent, the same for every property: what the ledger says (@GenieCommissionRate). Where it says none, none is charged
+const rateOf = rates => r2(N((rates && rates.commission) || 0));
 // A rate as the ledger writes it ("2.5%", "2.5 %", "2,5%"): the percent, or null where it says none
 const percentOf = v => { const m = /(\d+(?:[.,]\d+)?)/.exec(String(v ?? '')); if (!m) return null; const x = parseFloat(m[1].replace(',', '.')); return Number.isFinite(x) && x >= 0 && x <= 100 ? x : null; };
 
@@ -79,7 +78,7 @@ const percentOf = v => { const m = /(\d+(?:[.,]\d+)?)/.exec(String(v ?? '')); if
    props: [{ id, title, kind: 'pms' | 'direct', intervals }]; stays: [{ prop, in, out, gross, currency }].
    → { month, props: [{ id, title, kind, rate, share, income: { currency: amount }, fee: { currency: amount } }], totals: { currency: { income, fee, props } } } */
 function month(props, stays, ym, opts = {}) {
-  const rows = props.map(p => ({ id: p.id, title: p.title, kind: p.kind, rate: rateOf(p.kind, opts.rates), share: share(p.intervals, ym, opts), income: {}, fee: {} }));
+  const rows = props.map(p => ({ id: p.id, title: p.title, kind: p.kind, rate: rateOf(opts.rates), share: share(p.intervals, ym, opts), income: {}, fee: {} }));
   const by = new Map(rows.map(r => [r.id, r]));
   for (const s of stays) {
     const r = by.get(s.prop); if (!r || !r.share) continue;
@@ -119,4 +118,4 @@ function restated(text, was, now) {
   return String(text).replace(new RegExp('(?<![\\w.,$])(?:' + any + ')(?![\\w]|[.,]\\d)', 'g'), m => fresh[old.indexOf(m)]);      // in one pass, so a new figure is never taken for an old one
 }
 
-module.exports = { restated, TZ, monthOf, addMonth, daysIn, bounds, nameOf, share, grossOf, nights, incomeIn, RATES, rateOf, percentOf, month, cents, LEAST, money, invoiceText };
+module.exports = { restated, TZ, monthOf, addMonth, daysIn, bounds, nameOf, share, grossOf, nights, incomeIn, rateOf, percentOf, month, cents, LEAST, money, invoiceText };
