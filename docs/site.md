@@ -151,7 +151,7 @@ Every signed-in member pins any intent and any entity, an app among them, in the
 
 - **From its extended menu.** *Pin to Left Menu* stands in all eight dropdowns of an intent and an entity (on its page, on a card, on a row of a list), and in the menus of a task and of a space, in Tasks and in Spaces; once it is in the menu, *Unpin from Left Menu* stands there instead. What the site or a space put in the menu offers neither, except to who may take entries out. The line that says it was done sorts the menu, or takes back what was unpinned, at its place (`page/leftmenupins.js`).
 - **Where it goes.** What is pinned comes last, before the member's own profile, until they sort it.
-- **Sorting.** An entry is carried up or down in the menu itself with a mouse, open or minimized, which is saved at once and can be undone; the window of the cog sorts on every screen.
+- **Sorting.** An entry is carried up or down in the menu itself with a mouse, open or minimized, which is saved at once and can be undone. A menu taller than the window scrolls under it: held near the logo or the buttons, it brings on the entries past them. The window of the cog sorts on every screen.
 - **On the server.** `POST /api/pins { add | remove: "@handle" | "#hashtag" }`, with the app that opens it after a space (`"#about @Documents"`), and `num` for its place. It is a member's own setting: they are signed in on the site itself, and an API key pins nothing.
 
 **An app with what it opens on.** An app that opens on an intent or an entity stands in a left menu with that one chosen, so it is one press away: Documents with `#about`, Tasks with one space, Presentation with an intent (`pins.js`). It wears the picture of the app and says the hashtag of the intent or the name of the entity.

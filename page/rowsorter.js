@@ -6,11 +6,12 @@
        root:   what the pointer and the keys are listened to on
        rows:   a selector for a row that can be moved (`ol > li[...]`)
        box:    the box that scrolls while a row is held near its top or foot (default: the list, if it scrolls)
+       edge(y, box): whether the pointer is near enough to one of them, -1 the top, 1 the foot (default: within 24px of the box's own)
        start:  called as a row is taken hold of;  moved(ol): once a row was let go somewhere else
        said(li, place, of): after a row was moved from the keyboard, to say where it is now
        can(li): whether this row may be moved now (a field the reader may not change: no)
        links: the rows are links (the menu itself): a row is carried by its link, once the pointer went further than a press does */
-  function rowSorter(root, { rows, grip = '[data-lmegrip]', box = null, start = () => {}, moved = () => {}, said = null, held = 'lmedrag', can = () => true, links = false }) {
+  function rowSorter(root, { rows, grip = '[data-lmegrip]', box = null, edge = null, start = () => {}, moved = () => {}, said = null, held = 'lmedrag', can = () => true, links = false }) {
     const sortable = el => { const li = el && el.closest ? el.closest(rows) : null; return li && can(li) ? li : null; };
     const rowsOf = ol => [...ol.children].filter(x => x.matches(rows));
     const moveTo = (li, to) => { const ol = li.parentNode, all = rowsOf(ol), cur = all.indexOf(li); if (to === cur || to < 0 || to >= all.length) return false;
@@ -20,7 +21,7 @@
     // where the held row belongs: after every other row whose middle the pointer has passed
     const dragAt = y => { let to = 0; for (const s of rowsOf(drag.ol)) { if (s === drag.li) continue; const b = s.getBoundingClientRect(); if (y > b.top + b.height / 2) to++; } if (moveTo(drag.li, to)) drag.moved = true; };
     // held near the top or the foot of a list longer than its box, the list moves under the row
-    const dragRun = () => { if (!drag || !drag.on) return; const b = drag.box.getBoundingClientRect(), step = drag.y < b.top + 24 ? -6 : drag.y > b.bottom - 24 ? 6 : 0;
+    const dragRun = () => { if (!drag || !drag.on) return; const b = drag.box.getBoundingClientRect(), step = 6 * (edge ? edge(drag.y, drag.box) : drag.y < b.top + 24 ? -1 : drag.y > b.bottom - 24 ? 1 : 0);
       if (step) { const was = drag.box.scrollTop; drag.box.scrollTop = was + step; if (drag.box.scrollTop !== was) dragAt(drag.y); }
       drag.raf = requestAnimationFrame(dragRun); };
     const end = () => { if (!drag) return; const g = drag; drag = null; cancelAnimationFrame(g.raf); g.li.classList.remove('dragging'); root.classList.remove(held);

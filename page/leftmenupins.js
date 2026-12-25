@@ -29,6 +29,10 @@
     const r = await post('/api/leftmenu', { of: 'own', items }).catch(() => null); if (!r || !r.ok) { chrome(chromeAt); return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
     menuTaken(r.menu); if (was) toast(Tx('SayTheMenuIsSaved', "The menu is saved"), () => menuSort(was), Tx('SayUndo', "Undo"));
   }
+  // A menu taller than the window scrolls between the site's logo and the buttons, which keep their place (page/shell.js): an entry held
+  // near one of the two brings on the entries that are past it, and no more than those
+  const navEdge = (y, box) => { const at = el => el.getBoundingClientRect(), nav = at($('nav')), own = box === $('nav'), top = own ? nav.top : at(document.querySelector('.rail > .brand')).bottom, foot = own ? nav.bottom : at(document.querySelector('.railkeep')).top;
+    return y < top + 24 && (own || nav.top < top - 1) ? -1 : y > foot - 24 && (own || nav.bottom > foot + 1) ? 1 : 0; };
   // carried up or down among the others, the member's profile excepted, which closes the menu
-  rowSorter($('nav'), { rows: '#nav > a[data-k]', links: true, held: 'navdrag', can: () => menuMine(), start: () => tipGone(),
+  rowSorter($('nav'), { rows: '#nav > a[data-k]', links: true, held: 'navdrag', can: () => menuMine(), box: nav => nav.closest('.rail'), edge: navEdge, start: () => tipGone(),
     moved: nav => { const items = [...nav.children].map(a => a.dataset.k).filter(Boolean), was = (chromeMenu.list || []).map(menuKey); if (String(items) !== String(was)) menuSort(items, was); } });
