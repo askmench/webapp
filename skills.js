@@ -236,7 +236,7 @@ const health = () => ({ at: state.at, of: declared.size, held: held.size, missin
 
 /* ---------- writing the ones the ledger does not hold yet ---------- */
 /**
- * Writes the skills of tray.js that this ledger never held, once, as `by` (the site itself where it names nobody): each as it is there, referencing @Skill,
+ * Writes the skills of tray.js that this ledger never held, once, as `by` (the site itself where it names nobody, or somebody this ledger does not hold): each as it is there, referencing @Skill,
  * @MENCH and the entities it is about; then the ones that lead to them, so that all of them are one tree. One the ledger
  * holds, or once held, is never written again and never changed.
  * `of`: what each of them references besides its own. The intents of the tray, which are no skills (About's), are written the same way with none
@@ -244,7 +244,7 @@ const health = () => ({ at: state.at, of: declared.size, held: held.size, missin
  */
 async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tray.skills, of = OF, log = () => {} }) {
   if (!all.length) return { written: [], led: 0 };
-  const handles = [...new Set([...of, ...all.flatMap(n => n.refs || []), ...all.flatMap(n => [...String(n.words).matchAll(/@@([A-Za-z0-9_]+)/g)].map(m => m[1]))])], at = await born.idsOf(q, [by, ...handles].filter(Boolean)), me = { id: by ? at[by.toLowerCase()] : site.id, admin };
+  const handles = [...new Set([...of, ...all.flatMap(n => n.refs || []), ...all.flatMap(n => [...String(n.words).matchAll(/@@([A-Za-z0-9_]+)/g)].map(m => m[1]))])], at = await born.idsOf(q, [by, ...all.map(n => n.by), ...handles].filter(Boolean)), me = { id: (by && at[by.toLowerCase()]) || site.id, admin };
   if (!me.id || (of.length && !at[of[0].toLowerCase()])) return { written: [], led: 0 };
   // written once, so none is written before an entity that this tray lays itself, and that one of them references, is there
   const waits = tray.entities.map(s => s.handle).filter(h => handles.includes(h) && !at[h.toLowerCase()]);
@@ -255,12 +255,13 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
   // a sign in an instruction ("written as @handle") is words, not a reference: a character nobody sees keeps it so, but in an address
   // (mench.com/@handle), which is no reference and has to stay one that can be copied. @@Name is a reference to an entity, and ##Name to an intent that is there
   const inert = t => String(t || '').replace(/(^|[^@#/])([@#])(?=[A-Za-z0-9])/g, '$1$2\u2060').replace(/@@([A-Za-z0-9_]+)/g, (m, h) => '@' + (nameOf(h) || '\u2060' + h)).replace(/##([A-Za-z0-9]+)/g, (m, h) => '#' + (there.has(h.toLowerCase()) ? '' : '\u2060') + h);
+  const writer = n => n.by === undefined ? me : { id: (n.by && at[n.by.toLowerCase()]) || site.id, admin };      // (one may name its own)
   const depth = n => (n.leads || []).length ? 1 + Math.max(0, ...n.leads.map(k => { const x = all.find(y => y.key === k); return x ? depth(x) : 0; })) : 0;      // what leads to others is written after them, since what it leads to has to be there
   for (const n of all.filter(x => !had.has(x.key.toLowerCase())).sort((a, b) => depth(a) - depth(b))) {
     const refs = [...new Set([...of, ...(n.refs || [])])], missing = refs.filter(h => !nameOf(h));
     if (missing.length) log('#' + n.key + ' does not reference ' + missing.map(h => '@' + h).join(', ') + ': the ledger holds no such entity');
     const text = [inert(n.title), ...(of.length ? [inert(n.when), ''] : []), inert(n.words), '', ...refs.map(h => nameOf(h)).filter(Boolean).map(h => '@' + h), ...(n.leads || []).filter(k => !beside.includes(k) || there.has(k.toLowerCase())).map(k => '#' + k)].join('\n').replace(/\n{3,}/g, '\n\n');
-    try { const r = await pub.publish(pool, q, { site, me, text, hashtag: n.key, language: 'en', trusted: true }); written.push(r.hashtag); }
+    try { const r = await pub.publish(pool, q, { site, me: writer(n), text, hashtag: n.key, language: 'en', trusted: true }); written.push(r.hashtag); }
     catch (e) { log('#' + n.key + ' was not written: ' + String(e && e.message).slice(0, 200)); }
   }
   // one written later than the one that gathers its like is led to by that one too, last
@@ -273,16 +274,17 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
   return { written, led };
 }
 
-/** Words of an intent the site itself wrote that a change of the code makes untrue, said anew, and only where the intent still says them: what a person
- *  wrote, or somebody changed since, stands. @param {{ pool: any, q: Mench.Query, pub: any, site: { id: number }, changes: { intent: string, was: string, now: string }[], log?: (line: string) => void }} at */
-async function sayAnew({ pool, q, pub, site, changes, log = () => {} }) {
-  let said = 0;
+/** Words of an intent the site itself wrote, or `by`, that a change of the code makes untrue, said anew, and only where the intent still says them: what
+ *  anybody else wrote, or somebody changed since, stands. @param {{ pool: any, q: Mench.Query, pub: any, site: { id: number }, by?: string, changes: { intent: string, was: string, now: string }[], log?: (line: string) => void }} at */
+async function sayAnew({ pool, q, pub, site, by = tray.by, changes, log = () => {} }) {
+  let said = 0; if (!changes.length) return 0;
+  const writer = (by && (await born.idsOf(q, [by]))[by.toLowerCase()]) || site.id;
   for (const { intent, ...says } of changes) {
     // (an intent keeps an entity it names by its number, so that is how one is looked for, and written)
     const at = await born.idsOf(q, [...(says.was + says.now).matchAll(/@([A-Za-z0-9]+)/g)].map(m => m[1])), byNumber = t => t.replace(/@([A-Za-z0-9]+)/g, (all, h) => at[h.toLowerCase()] ? '@' + at[h.toLowerCase()] : all), c = { intent, was: byNumber(says.was), now: byNumber(says.now) };
     const id = (await born.intentsOf(q, [c.intent])).get(c.intent.toLowerCase()), [p] = id ? await q(`SELECT id, body, creator FROM mench.intents WHERE id = $1`, [id]) : [];
-    if (!p || N(p.creator) !== N(site.id) || !String(p.body).includes(c.was) || (c.now.includes(c.was) && String(p.body).includes(c.now))) continue;      // (what is added to a sentence keeps it: said once, and not at every start)
-    await pub.publish(pool, q, { site, me: { id: site.id, admin: true }, text: String(p.body).split(c.was).join(c.now), edit: N(p.id), language: 'en', trusted: true }).then(() => { said++; }, e => log('#' + c.intent + ' was not said anew: ' + String(e && e.message).slice(0, 160)));
+    if (!p || ![N(site.id), N(writer)].includes(N(p.creator)) || !String(p.body).includes(c.was) || (c.now.includes(c.was) && String(p.body).includes(c.now))) continue;      // (what is added to a sentence keeps it: said once, and not at every start)
+    await pub.publish(pool, q, { site, me: { id: writer, admin: true }, text: String(p.body).split(c.was).join(c.now), edit: N(p.id), language: 'en', trusted: true }).then(() => { said++; }, e => log('#' + c.intent + ' was not said anew: ' + String(e && e.message).slice(0, 160)));
   }
   return said;
 }

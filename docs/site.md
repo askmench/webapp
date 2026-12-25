@@ -266,7 +266,7 @@ An entry is asked for by its handle (`/@handle?tab=Followers`, `/hashtag?links=Q
 
 `#about` explains Mench as a tree of intents, which the app Documents shows whole at `/documents/about`, with the names of the kinds and types as the ledger has them (`apps/44348.md`).
 
-`registry.js` lists the few entities the platform needs to exist (the entity of a new app, for one). The server writes one, as the site's own entity, only when the ledger has never held that handle. After that the ledger decides: an entity renamed or removed there is not put back.
+`registry.js` lists the few entities the platform needs to exist (the entity of a new app, for one). The server writes one, in the name `tray.js` gives, only when the ledger has never held that handle. After that the ledger decides: an entity renamed or removed there is not put back.
 
 ## Staying current
 

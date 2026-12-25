@@ -254,8 +254,8 @@ ledger that references `@Skill`, `@MENCH` and each entity it is about (`skills.j
    leave out, `lists` what it repeats, `holds` the names the reply is read by, `both` that a line of dashes parts what is told
    from what is shown. Then read it: `skill('ReviewAnAnswer', { answer, by })`.
 2. Write its first words in `tray.js`, under `skills`: the hashtag it is born with, a title that says its intention, one line that says
-   when it applies, the entities it is about, and what it says. The server writes it once at its next start, in the name the tray says (`by`: the
-   site's own, `''`, until the owner has read it).
+   when it applies, the entities it is about, and what it says. The server writes it once at its next start, in
+   the site's own name; once the owner has read it, a `by` of its own says so.
 3. Once it is on mench.com, take it out of the tray. From then on it is changed on the ledger, like any intent, and the
    site does as it says within five minutes. A change that loses what the code needs is refused where it is made.
 4. To give a skill something new the code needs, edit the intent on mench.com first, then push the code that needs it.
@@ -268,7 +268,7 @@ Nothing the ledger holds is said again in the code: no name, no picture, no desc
 the handle it was born with, which never changes.
 
 1. Lay it in `tray.js`, under `entities`: its handle, name, cover, description, and what it stands under. Two entities the
-   ledger holds already are placed by a line under `links`. What is written in the owner's name he has read first; anything else is written by the site itself (`by: ''`).
+   ledger holds already are placed by a line under `links`. All of it is written in the owner's name, as he asked for the site's sentences, its icons and what About says.
 2. At its next start the server writes it, in the name the tray says (`by`), where the ledger never held it (`[registry]` in the log). Find it with
    `born.idOf(q, 'TheHandleItWasBornWith')`, or with what it is called and what stands under it (`entities.js`).
 3. Once mench.com holds it, take it out of the tray. From then on it is changed there.
@@ -443,6 +443,7 @@ live database.
 - **Never print a private value** (a credential, a sign-in code, a member's email or phone) in a log, a test or a commit.
 - **Never spend AI tokens on the site's own account.**
 - **Never rewrite the history of `main`** (no force push).
-- **Never publish text in the owner's name that he has not read.**
+- **Never publish text in the owner's name that he has not read or asked for.** The site's own sentences, its icons and what About says he
+  asked for, once for all of them (`by` in `tray.js`). An instruction to an AI, a message, or anything a person reads as his own words he reads first.
 - **Never write a Markdown file that does not point to https://mench.com/about.** It is where what Mench is gets said
   in full, and `layout.test.js` holds every `.md` to it.

@@ -799,7 +799,7 @@ async function menuEntriesFound() { const ids = await born.idsOf(q, menuTrees.en
 const saySources = () => wording.sources(__dirname);       // the page, then every source of the server
 async function seedWords() {
   const want = wording.want(saySources()), all = [want.root, ...want.lists, ...want.words];
-  const made = (await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: '', entities: all, again: true, log: line => console.log('[words] ' + line) })).entities;
+  const made = (await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, entities: all, again: true, log: line => console.log('[words] ' + line) })).entities;
   if (made) { console.log('[words] ' + made + ' texts of the site written on the ledger'); beat.at = 0; }
   // the entities of the texts, found once by the handles they were born with. An entity the ledger held under such a handle
   // before @Words itself was written is somebody else's, and is left alone.
@@ -810,7 +810,7 @@ async function seedWords() {
   // a text the ledger holds as it was before a word of it was said by its entity is written there with the word in braces
   { const had = new Map((await q(`SELECT id, name, bio FROM mench.entities WHERE id = ANY($1)`, [[...SAYS.ids.values()]])).map(r => [Number(r.id), r]));
     const anew = want.words.filter(w => SAYS.ids.has(w.handle) && had.has(SAYS.ids.get(w.handle)) && wording.bare(w, had.get(SAYS.ids.get(w.handle)))).map(w => ({ id: SAYS.ids.get(w.handle), name: w.name, bio: w.bio }));
-    const n = anew.length ? await registry.say(pool, { domain: HOME.id, creator: HOME.id, texts: anew }).catch(e => { console.error('[words] the terms of ' + anew.length + ' texts were not written on the ledger: ' + e.message); return 0; }) : 0;
+    const n = anew.length ? await registry.say(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, texts: anew }).catch(e => { console.error('[words] the terms of ' + anew.length + ' texts were not written on the ledger: ' + e.message); return 0; }) : 0;
     if (n) { console.log('[words] ' + n + ' texts say a term by its entity on the ledger now'); beat.at = 0; } }
   // a text the site says no more leaves the ledger, and so does a list left with none; but only when every text it does say was
   // found. Said again one day, it is written again (`again`, above)
@@ -2904,7 +2904,7 @@ async function start() {
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, entities: laid.entities, links: laid.links, changes: laid.changes.filter(c => c.handle), log: line => console.log('[registry] ' + line) }).then(made => { if (made.entities || made.links || made.changes) { console.log('[registry] ' + made.entities + ' entities and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); beat.at = 0; } }, failed('registry', 'nothing was written: '));
     await seedWords().catch(failed('words', 'nothing was written: '));
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: 'Shervin', links: laid.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as @Shervin'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
-    await engine.write({ pool, q, pub, site: HOME, all: laid.skills, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written as ' + (tray.by ? '@' + tray.by : 'the site itself')); await engine.again(); } }).catch(failed('skills', 'not written: '));
+    await engine.write({ pool, q, pub, site: HOME, by: '', all: laid.skills, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written'); await engine.again(); } }).catch(failed('skills', 'not written: '));
     // the intents the ledger is still to be given (tray.js, intents): the ones About leads to, when something new is to be said there
     await engine.write({ pool, q, pub, site: HOME, all: laid.intents, of: [], log: line => console.log('[intents] ' + line) }).then(done => { if (done.written.length || done.led) { beat.at = 0; kept.forget(); documents.forget(); console.log('[intents] ' + done.written.length + ' intents written as ' + (tray.by ? '@' + tray.by : 'the site itself')); } }).catch(failed('intents', 'not written: '));
     await engine.sayAnew({ pool, q, pub, site: HOME, changes: laid.changes.filter(c => c.intent), log: line => console.log('[intents] ' + line) }).then(n => { if (n) { beat.at = 0; documents.forget(); console.log('[intents] ' + n + ' intents of the site said anew'); } }).catch(failed('intents', 'not said anew: '));
@@ -2919,7 +2919,8 @@ async function start() {
     social.extend({ fewer: more.showfewer || 0, repost: more.reposted || 0 }, { acceptMessages: more.messageaccepted || 0 }); social.TYPE.reaction = more.messagereaction || 0;
     // first the calls the server before this one kept (a minute at the most), then the runs a restart cut short: a run under way holds calls back
     asApp('PMSImporter', () => pms.takeCalls()).catch(failed('pms', 'the calls kept by the server before were not taken up: ')).then(() => asApp('PMSImporter', () => pms.resume())).catch(failed('pms', 'imports were not taken up again: ')).finally(() => { state.resumed = Date.now(); })
-      .then(() => asApp('PMSImporter', () => pms.freshCalls())).catch(failed('pms', 'the calls of the connections were not looked at: '));      // and each app that calls is asked to call for all the site follows today
+      .then(() => asApp('PMSImporter', () => pms.freshCalls())).catch(failed('pms', 'the calls of the connections were not looked at: '))      // and each app that calls is asked to call for all the site follows today
+      .then(() => asApp('PMSImporter', () => require('./apps/3900164.anew')(pool, { domain: HOME.id, by: 'Shervin', log: line => console.log('[pms] ' + line) }))).catch(failed('pms', 'the records that say they are sealed were not said anew: '));
     // What the server does by itself from here on is its background jobs (apps/6172865.js, and the list above start()): loops when
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.

@@ -63,14 +63,15 @@ async function put(pool, { domain, creator, by = 'Shervin', entities = [], links
 
 /* What entities the site wrote itself are called, said anew: `texts` is [{ id, name, bio }]. A hundred at a time, so that nobody waits long for
    the ledger's one writer. Gives how many. */
-/** @param {any} pool @param {{ domain: number, creator: number, texts: { id: number, name: string, bio?: string }[] }} which */
-async function say(pool, { domain, creator, texts }) {
+/** @param {any} pool @param {{ domain: number, creator: number, by?: string, texts: { id: number, name: string, bio?: string }[] }} which */
+async function say(pool, { domain, creator, by = '', texts }) {
+  const author = (by && (await idsOf(async (sql, args) => (await pool.query(sql, args)).rows, [by]))[low(by)]) || creator;
   let said = 0;
   for (let i = 0; i < texts.length; i += 100) {
     const some = texts.slice(i, i + 100), to = new Map(some.map(t => [N(t.id), t]));
     said += await together(pool, async run => { let n = 0;
       for (const u of await run(`SELECT id, version, handle, coalesce(cover, '') AS cover FROM mench.entities WHERE id = ANY($1::bigint[]) ORDER BY id`, [some.map(t => t.id)])) { const t = to.get(N(u.id));
-        await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_voids => $5, p_value => $6)`, [domain, creator, ENTITY, u.id, u.version, '@' + u.handle + '\n' + u.cover + '\n' + line(t.name) + (t.bio ? '\n' + t.bio : '')]); n++; }
+        await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_voids => $5, p_value => $6)`, [domain, author, ENTITY, u.id, u.version, '@' + u.handle + '\n' + u.cover + '\n' + line(t.name) + (t.bio ? '\n' + t.bio : '')]); n++; }
       return n; });
   }
   return said;

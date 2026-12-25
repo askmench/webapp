@@ -21,7 +21,7 @@
       if (what === 'take' || what === 'leave') return taskGive(tag, what);
       if (['space', 'people', 'due', 'start'].includes(what)) {            // a field with nothing in it is not shown on the row: it shows while it is being set
         const cell = document.querySelector('.trow[data-task="' + CSS.escape(tag) + '"] [data-tfield="' + what + '"]');
-        if (!cell) return toast(Tx('SayOnlyThePeopleThisTaskIsGivenToAndItsCreatorC2c6t', "Only the people this {task} is given to, and its creator, change it"));
+        if (!cell) return toast(Tx('SayOnlyThePeopleThisTaskIsGivenToItsCreatorAndW45wb', "Only the people this {task} is given to, its creator and whoever runs its {space} change it"));
         cell.parentElement.classList.add('show'); return taskPop(cell);
       }
       if (what === 'duplicate') { const r = await post('/api/tasks/duplicate', { task: tag }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); toast(Tx('SayDuplicated', "Duplicated"), taskHref(r.hashtag), '#' + r.hashtag); return taskAfter(); }
@@ -124,10 +124,10 @@
       return;
     }
     if (p.what === 'people') {
-      // a super admin who may change it only as one chooses among the people of its space: they are offered, and no
-      // search for anyone else
+      // whoever runs its space, and a super admin, who may change it only as that, choose among the people of its space: they are
+      // offered, and no search for anyone else
       const inGroup = !!(t.giveGroup && t.space);
-      if (!p.drawn) { p.drawn = true; p.el.innerHTML = (inGroup ? '<p class="hint">' + Hx('SayAsASuperAdminYouChooseAmongThePeopleOf39uu', "As a super admin, you choose among the people of {}.", esc(t.space.name)) + '</p>'
+      if (!p.drawn) { p.drawn = true; p.el.innerHTML = (inGroup ? '<p class="hint">' + Hx('SayYouChooseAmongThePeopleOf8ujc', "You choose among the people of {}.", esc(t.space.name)) + '</p>'
         : '<input class="field" type="search" data-tpq data-tfocus placeholder="' + Hx('SaySearchEveryoneOn1urg', "Search everyone on {}", esc(SITE.name)) + '" aria-label="' + Hx('SaySearchForAMemberToPutOnThisTask', "Search for {a member} to put on this {task}") + '" autocomplete="off">') + '<div data-tpbody></div>'; }
       const q1 = p.el.querySelector('[data-tpq]'), has = new Set(t.people.map(u => u.handle.toLowerCase())), typed = q1 ? q1.value.trim() : '';
       const near = t.space ? (t.groupPeople || (wsBy(t.space.handle) || {}).members || []) : [];
