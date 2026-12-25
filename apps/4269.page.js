@@ -6,7 +6,7 @@
     const powered = SITE.home ? '' : '<p class="powered">' + Hx('SayPoweredByMenchComOpenSource87l9', "Powered by {}mench.com{} · {}open source{}", '<a href="https://mench.com" target="_blank" rel="noopener">', '</a>', '<a href="https://github.com/askmench/webapp" target="_blank" rel="noopener">', '</a>') + '</p>';
     document.title = W('login') + ' | ' + SITE.name;
     if (ME && onward()) { const next = onward(); if (passing(next)) { location.replace(next); return appHead('login') + empty(Tx('SayOneMoment', "One moment"), Tx('SayTakingYouOn3kds', "Taking you on.")); } history.replaceState(null, '', next); render(); return ''; }      // already signed in, and on the way somewhere
-    if (ME) return appHead('login') + '<div class="empty">' + avatar(ME, 'l') + '<b style="margin-top:12px">' + esc(ME.name || ME.handle) + '</b>@' + esc(ME.handle) + '<br><br><a class="btn" href="/@' + esc(ME.handle) + '">@' + esc(ME.handle) + '</a> ' + leave() + '</div>' + powered;
+    if (ME) return appHead('login') + '<div class="empty">' + avatar(ME, 'l') + '<b style="margin-top:12px">' + esc(ME.name || ME.handle) + '</b>@' + esc(ME.handle) + '<br><br><a class="btn" href="/@' + esc(ME.handle) + '">@' + esc(ME.handle) + '</a> ' + leave() + (doName('leaveEverywhere') ? '<br><br><button type="button" class="linkish" data-leaveall>' + esc(doName('leaveEverywhere')) + '</button>' : '') + '</div>' + powered;
     // One box for members and for someone new alike: an address, a code sent to it, and no password. A member is signed in;
     // someone new is asked for the rest of their profile, and the account is made from that. The fields are named as the ledger names them.
     const app = bound(), why = app === null ? '' : '<p class="why" role="status">' + (app ? pic(app, 'lock') : icon('lock')) + '<span>' + (app ? Hx('SayIsForMembersSignInAndYouGoStraightToIt3rz2', "{} is for {members}. Sign in and you go straight to it.", '<b>' + (esc(W(app))) + '</b>') : Hx('SaySignInAndYouGoStraightBackToWhereYouWere01kw', "Sign in and you go straight back to where you were.")) + '</span></p>';
@@ -24,6 +24,14 @@
       + '<p class="dim small"><button type="button" class="linkish" data-again>' + Hx('SayUseAnotherEmailOrNumber', "Use another email or number") + '</button></p></div>'
       + '<p class="err" data-msg role="status"></p></form>' + powered + '</div>';
   };
+  // Signed out of this site on every device, this one too: from the dropdown of a member's own page, and from here
+  async function leaveEverywhere() {
+    if (!(await sure(Tx('SaySignOutOfOnEveryDevice8yr8', "Sign out of {} on every device?", SITE.name), doName('leaveEverywhere'), Tx('SayEveryPhoneComputerAndBrowserSignedInHereAsIs7n0j', "Every phone, computer and browser signed in here as @{} is signed out, this one too. On other {sites} you stay signed in.", ME.handle)))) return;
+    const r = await post('/api/logout/everywhere', { confirmed: true }).catch(() => null);
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
+    location.href = '/';
+  }
+  document.addEventListener('click', e => { if (e.target.closest('[data-leaveall]')) leaveEverywhere(); });
   // Someone new, once the code has shown the address is theirs: the rest of the profile, then the account.
   // Signed in: everyone lands on their profile, unless a page of this site asked them to sign in.
   // That page is the one they opened before being asked to sign in. Only an address on this

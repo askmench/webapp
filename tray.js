@@ -30,12 +30,16 @@
    for members alone, and under @LeftMenu with the word "follow", so a member and a site can add it to their menus. */
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
-  /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [],
+  /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    { handle: 'SignOutEverywhere', name: 'Sign Out Everywhere', cover: 'far fa-right-from-bracket', bio: 'Signs you out of this {site} on every phone, computer and browser, this one too. On other {sites} you stay signed in.', under: [[12887, 40]] },
+    { handle: 'SignedOutEverywhere', name: 'Signed Out Everywhere', cover: 'far fa-right-from-bracket', bio: 'When {a member} last signed out of {a site} on every device. Whoever was signed in there as them before that is signed out.', under: [['PrivateValues']] }
+  ],
   /** @type {any[][]} */ links: [],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
     { intent: 'KeepEverythingInTheMenchTables', was: 'A new kind of event is a new type of link, which is itself an entity.', now: 'A new kind of event is {an entity} that a {link} names, never a new type of {link}.' },
-    { intent: 'JoinThemWithLinks', was: 'Every kind has its types, and a type is {an entity} too, so a new one needs no new code.', now: 'Every kind has a few types, each {an entity} too. What {a link} is about is said by what it names, so a new type is hardly ever needed.' }
+    { intent: 'JoinThemWithLinks', was: 'Every kind has its types, and a type is {an entity} too, so a new one needs no new code.', now: 'Every kind has a few types, each {an entity} too. What {a link} is about is said by what it names, so a new type is hardly ever needed.' },
+    { intent: 'SignInWithACode', was: 'It signs you in on every {site} that runs on this {ledger}.', now: 'The same account is yours on every {site} that runs on this {ledger}, and you sign in on each. Sign Out Everywhere, in the dropdown of your own page, signs you out of one {site} on all your devices, and leaves the others as they are.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

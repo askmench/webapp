@@ -1,5 +1,5 @@
 // App 4269 on mench.com: Login / Register (@login).
-// Signing in: a code by email or text, then a signed cookie; and somebody new, whose account is made from their first profile.
+// Signing in: a code by email or text, then a session (apps/4269.session.js); and somebody new, whose account is made from their first profile.
 'use strict';
 const often = require('../often');
 const together = require('../together');
@@ -8,7 +8,7 @@ const born = require('../born'), pub = require('../publish'), siteKey = require(
 const Sx = require('../say');
 
 module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PHONE, UNTIL_BACK, ENTITY_CHAIN, beat, contactOf,
-  findMember, freeHandle, ledgerAdmins, legend, memberBy, members, oneLine, pool, q, quiet, reach, sendEmail, sendText, sessionCookie,
+  findMember, freeHandle, ledgerAdmins, legend, memberBy, members, oneLine, pool, q, quiet, reach, sendEmail, sendText, session,
   sign, social, textsVia, log = line => console.log(line) }) => {
   // one member, as they sign in or join: their session is given what the chain says now
   async function checkAdmin(uid) {
@@ -16,34 +16,38 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     if (yes) ADMINS.add(Number(uid)); else ADMINS.delete(Number(uid));
     return yes;
   }
-  const sha = text => crypto.createHash('sha256').update(text).digest('hex');
-  // Pending codes and recent sends are kept in memory. A code asked of one server is taken by the next as well (until then a code
-  // asked for just before a deploy was called wrong just after it): whoever asks is handed a slip with it, signed with the site
-  // key over the address, the code and when it expires. It says nothing of the code, and is good with it and only with it.
-  const codes = new Map(), sends = often();
+  // Whoever asks for a code is handed a slip with it, signed with the site key over the address, the code and when it expires. It says
+  // nothing of the code, and is good with it and only with it, on this server and, after a deploy, on the next. So a code stands by
+  // itself: nothing somebody else asks for or types in the same name takes it away.
   const slip = async (key, code, until) => until + '.' + await sign('code:' + key + ':' + code + ':' + until);
   async function slipHolds(text, key, code) {
-    const m = /^(\d{13})\.([A-Za-z0-9_-]{43})$/.exec(String(text || '')), now = Date.now(); if (!m || !key || Number(m[1]) < now || Number(m[1]) > now + 3600000) return 0;
+    const m = /^(\d{13})\.([A-Za-z0-9_-]{43})$/.exec(String(text || '')), now = Date.now(); if (!m || !key || Number(m[1]) < now || Number(m[1]) > now + 3600000) return false;
     const want = Buffer.from(await sign('code:' + key + ':' + code + ':' + m[1])), got = Buffer.from(m[2]);
-    return want.length === got.length && crypto.timingSafeEqual(want, got) ? Number(m[1]) : 0;
+    return want.length === got.length && crypto.timingSafeEqual(want, got);
   }
-  function mayAsk(target, ip, now) {                      // per member: 5 an hour, 45 seconds apart. Per address: 30 an hour. Everyone: 300 an hour.
-    const a = sends.did(target), b = sends.did('from ' + ip), c = sends.did('everyone');
-    if (a.length >= 5 || (a.length && now - a[a.length - 1] < 45000) || b.length >= 30 || c.length >= 300) return false;
-    return [target, 'from ' + ip, 'everyone'].every(k => sends(k));
+  /* How often a code may be asked for: each person has a count of their own, and none is shared by everybody, so whatever is done to one
+     account or from one place, everybody else signs in as ever.
+       from a browser that member signed in with before   5 an hour, whatever strangers ask for in their name
+       from anywhere else                                 5 an hour for one person, and 30 an hour from one address
+     45 seconds apart in both; and a code that was used is no longer counted, so a full house signs in from one address. */
+  const sends = often(), tries = often(5);                   // (in this server's memory; tries: five to a slip)
+  const counted = (target, ip, theirs) => theirs ? ['theirs ' + target] : [target, 'from ' + ip];
+  function mayAsk(target, ip, theirs, now) {
+    const keys = counted(target, ip, theirs), [a, b = []] = keys.map(k => sends.did(k));
+    if (a.length >= 5 || (a.length && now - a[a.length - 1] < 45000) || b.length >= 30) return false;
+    return keys.every(k => sends(k));
   }
   // A code goes to whoever asks: to a member at the address on their account, and to someone new at the address they typed,
   // which is how a new account begins. The answer is the same either way, so nobody can test which addresses are members.
   // Codes for people who are not members yet are rationed more tightly. A text goes to a number in any country, but texts
   // to numbers that are not members' are rationed by where they go (see mayText): a sign-up form that texts the whole world
   // is what "SMS pumping" fraud runs up bills through, and it shows as a burst of texts to one country or one range.
-  async function codeFor(site, body, ip) {
+  async function codeFor(site, body, ip, req) {
     const typed = String(body.contact || '').trim().toLowerCase().slice(0, 254), who = await findMember(typed), now = Date.now();
     const fresh = who ? null : siteKey.email(typed) ? { field: EMAIL, text: siteKey.email(typed) } : siteKey.phone(typed) ? { field: PHONE, text: siteKey.phone(typed) } : null;
-    if (!mayAsk(who ? 'member ' + who.id : fresh ? fresh.text : typed, ip, now)) return { ok: false, error: Sx('SayPleaseWaitALittleBeforeAskingForAnotherCode', "Please wait a little before asking for another code") };
+    if (!mayAsk(who ? 'member ' + who.id : fresh ? fresh.text : typed, ip, !!who && await session.knows(req, who.id), now)) return { ok: false, error: Sx('SayPleaseWaitALittleBeforeAskingForAnotherCode', "Please wait a little before asking for another code") };
     const nowhere = async () => ({ ok: true, ticket: await slip(crypto.randomUUID(), '', now + 600000) });      // nothing was sent, and the answer looks like every other
     if (!who && !fresh) return nowhere();                 // not an address at all
-    for (const [k, v] of codes) if (v.until < now) codes.delete(k);
     const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0'), valid = Math.round(((await legend()).codeSeconds || 600) / 60);
     const words = (await legend()).words, called = (words.logincode || {}).name || Sx('SaySignInCode3gs1', "sign-in code");
     // The code's own message is said as the ledger has it, like every text of the server (say.js). Words that lost the code,
@@ -58,13 +62,11 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
       const fails = async (f, text) => f === PHONE ? await stopped(site, text) || await reach.textFails(text) : await reach.never(text) === 'bounced';
       const other = field === PHONE ? EMAIL : PHONE, also = !to || await fails(field, to).catch(() => false) ? await where(other) : '';
       if (also && !(to && await fails(other, also).catch(() => false))) { field = other; to = also; }
-      codes.set(who.text, { hash: sha(code), entity: who.id, until, tries: 0 });
       if (DEV) console.log('[dev] sign-in code for member ' + who.id + ' by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
     } else {
       field = fresh.field; to = fresh.text;
       if (field === PHONE && !mayText(to)) { console.log('[sign-in] a text to a new number was held back: too many to its country or range this hour'); return nowhere(); }
       if (!mayInvite(ip, field === PHONE)) return { ok: false, error: Sx('SayPleaseWaitALittleBeforeAskingForAnotherCode', "Please wait a little before asking for another code") };
-      codes.set(to, { hash: sha(code), entity: 0, field, until, tries: 0 });
       if (DEV) console.log('[dev] sign-up code by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
     }
     if (!DEV) (field === PHONE ? sendText(to, line, site) : sendEmail(to, withCode(Sx('SayIsYourFor13ed', "{} is your {} for {}", code, called, site.name), code + ' is your ' + called + ' for ' + site.name), line + '\n\n' + Sx('SayIfYouDidNotAskForItYouCanIgnoreThisMessage29ga', "If you did not ask for it, you can ignore this message."), site))
@@ -74,8 +76,8 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
   // The number a code comes from by text is said to whoever asks for one, member or not, where it is known without asking Twilio:
   // somebody who once answered STOP to it sends it START
   const stopped = async (site, phone) => { const via = await textsVia(site); return !!(via && via.conn) && await reach.textHeld(via.conn.id, phone); };
-  async function loginStart(site, body, ip) {
-    const r = await codeFor(site, body, ip), via = r.ok && body.by === 'text' ? await textsVia(site) : null, from = via ? via.value || via.from || '' : '';
+  async function loginStart(site, body, ip, req) {
+    const r = await codeFor(site, body, ip, req), via = r.ok && body.by === 'text' ? await textsVia(site) : null, from = via ? via.value || via.from || '' : '';
     return from ? { ...r, from } : r;
   }
   // Texts to numbers that are not members' yet, by where they go. Outside North America: 6 an hour to one country (the
@@ -98,25 +100,26 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     if (invited.did('from ' + ip).length >= 6 || invited.did(all).length >= (byText ? 40 : 200)) return false;
     return invited('from ' + ip) && invited(all);
   }
-  async function loginVerify(body) {
-    const email = siteKey.email(body.contact), key = email || siteKey.phone(body.contact) || '', digits = String(body.code || '').replace(/\D/g, ''), now = Date.now();
-    const wrong = { ok: false, error: Sx('SayThatCodeIsNotRightOrItHasExpiredYouCanAskFor9o5i', "That code is not right, or it has expired. You can ask for a new one") };
-    let c = codes.get(key);
-    if (!key) return wrong;
-    // Asked of the server before this one: its slip is looked at instead, with the same five tries. The tries are counted for
-    // the address, whatever slip comes with them, and one that is used up or was taken once stays so (a code is good once).
-    if (!c || c.until < now) {
-      if (codes.size > 5000) for (const [k, v] of codes) if (v.until < now) codes.delete(k);
-      if (codes.size > 20000 || !body.ticket) return wrong;
-      const who = await findMember(key); codes.set(key, c = { slip: true, entity: who ? who.id : 0, field: email ? EMAIL : PHONE, until: now + 600000, tries: 0 });
+  async function loginVerify(site, body, ip, req) {
+    const email = siteKey.email(body.contact), key = email || siteKey.phone(body.contact) || '', digits = String(body.code || '').replace(/\D/g, ''), ticket = String(body.ticket || '').slice(0, 80);
+    // five tries to a slip; and one that was taken is used up, also for whoever sent it at the same moment
+    if (!key || !tries(ticket) || !(await slipHolds(ticket, key, digits)) || !tries(ticket, 6, 6)) return { ok: false, error: Sx('SayThatCodeIsNotRightOrItHasExpiredYouCanAskFor9o5i', "That code is not right, or it has expired. You can ask for a new one") };
+    const who = await findMember(key);
+    counted(who ? 'member ' + who.id : key, ip, !!who && await session.knows(req, who.id)).forEach(sends.back);
+    if (who) {
+      await backAgain(who.id).catch(() => {}); await checkAdmin(who.id).catch(e => console.error('[admins] member ' + who.id + ' was not checked: ' + e.message));
+      return { ok: true, cookie: [await session.begin(who.id, site), await session.known(who.id)] };
     }
-    if (++c.tries > 5) return wrong;
-    if (!(c.slip ? await slipHolds(body.ticket, key, digits) : sha(digits) === c.hash)) return wrong;
-    c.tries = 5;
-    if (c.entity) { await backAgain(Number(c.entity)).catch(() => {}); await checkAdmin(c.entity).catch(e => console.error('[admins] member ' + c.entity + ' was not checked: ' + e.message)); return { ok: true, cookie: await sessionCookie(c.entity) }; }
     // someone new has shown the address is theirs: they are handed a pass, good for half an hour, to finish the account with
-    const until = Date.now() + 1800000, pass = c.field + '.' + Buffer.from(key).toString('base64url') + '.' + until;
-    return { ok: true, fresh: true, ticket: pass + '.' + await sign('signup:' + pass), suggest: c.field === EMAIL ? key.split('@')[0].replace(/[._-]+/g, ' ').replace(/\d+$/, '').trim().slice(0, 60) : '' };
+    const until = Date.now() + 1800000, pass = (email ? EMAIL : PHONE) + '.' + Buffer.from(key).toString('base64url') + '.' + until;
+    return { ok: true, fresh: true, ticket: pass + '.' + await sign('signup:' + pass), suggest: email ? key.split('@')[0].replace(/[._-]+/g, ' ').replace(/\d+$/, '').trim().slice(0, 60) : '' };
+  }
+  // Signed out of this site on every device, this one too, once they said so twice. Their other sites, keys and agents go on
+  async function leaveEverywhere(site, me, body) {
+    if (body.confirmed !== true) throw new pub.Say(Sx('SaySigningOutEverywhereIsConfirmedFirst', "Signing out everywhere is confirmed first"));
+    if (!(await session.everywhere(site, me))) throw new pub.Say(Sx('SayThatIsNotSetUpOnThisLedgerYet', "That is not set up on this {ledger} yet"));
+    beat.at = 0; log('[sign-in] member ' + me.id + ' signed out everywhere on site ' + site.id);
+    return { ok: true };
   }
   // Signing in again ends "Unsubscribe (until I log back in)": the member is placed back under @ActiveMembers, by themselves.
   async function backAgain(id) {
@@ -188,7 +191,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     beat.at = 0;
     log('[sign-up] member ' + id + ' joined on site ' + site.id + ' by ' + (field === PHONE ? 'text' : 'email') + (invitedBy ? ', invited by @' + invitedBy : ''));
     await checkAdmin(id).catch(e => console.error('[admins] member ' + id + ' was not checked: ' + e.message));
-    return { ok: true, handle, cookie: await sessionCookie(id) };
+    return { ok: true, handle, cookie: [await session.begin(id, site), await session.known(id)] };
   }
-  return { loginStart, loginVerify, signup };
+  return { loginStart, loginVerify, signup, leaveEverywhere };
 };

@@ -52,7 +52,7 @@ async function newcomer(x) {
       out.at = 'joined';
       const asked = await door.loginStart(site, { contact, by: 'email' }, 'trial'), code = codeIn(mail[0]);
       if (!asked.ok || !code) throw new Error(asked.error || Sx('SayNoCodeCameForANewAddress52qw', "no code came for a new address"));
-      const taken = await door.loginVerify({ contact, code, ticket: asked.ticket }); if (!taken.ok || !taken.fresh) throw new Error(taken.error || Sx('SayTheCodeWasNotTakenAsSomebodyNews0zv3', "the code was not taken as somebody new's"));
+      const taken = await door.loginVerify(site, { contact, code, ticket: asked.ticket }, 'trial'); if (!taken.ok || !taken.fresh) throw new Error(taken.error || Sx('SayTheCodeWasNotTakenAsSomebodyNews0zv3', "the code was not taken as somebody new's"));
       const made = await door.signup(site, { ticket: taken.ticket, name: Sx('SayTrialMember35h6', "Trial {Member}") }, 'trial'); if (!made.ok || !made.cookie) throw new Error(made.error || Sx('SayNoAccountWasMade9px8', "no account was made"));
       const [u] = await T.q(`SELECT id, handle, name FROM mench.entities WHERE lower(handle) = lower($1)`, [made.handle]); if (!u) throw new Error(Sx('SayTheAccountThatWasMadeIsNotOnTheLedger6ubb', "the account that was made is not on the {ledger}"));
       took('joined'); out.at = 'published';
@@ -82,8 +82,8 @@ const RUN = {
     const got = await x.trial(async T => {
       const site = await x.site(), mail = [], one = wayIn(x, T, mail), next = wayIn(x, T, mail), asked = await one.loginStart(site, { contact: at, by: 'email' }, 'trial'), code = codeIn(mail[0]);
       if (!asked.ok || !code || mail[0].to !== at) return { why: Sx('SayNoCodeWasSentToAMembersAddress2fb4', "No code was sent to {a member}'s address") };
-      if ((await one.loginVerify({ contact: at, code: String((N(code) + 1) % 1000000).padStart(6, '0'), ticket: asked.ticket })).ok) return { why: Sx('SayAWrongCodeWasTaken', "A wrong code was taken") };
-      const later = await next.loginVerify({ contact: at, code, ticket: asked.ticket }), now = await one.loginVerify({ contact: at, code, ticket: asked.ticket });
+      if ((await one.loginVerify(site, { contact: at, code: String((N(code) + 1) % 1000000).padStart(6, '0'), ticket: asked.ticket }, 'trial')).ok) return { why: Sx('SayAWrongCodeWasTaken', "A wrong code was taken") };
+      const later = await next.loginVerify(site, { contact: at, code, ticket: asked.ticket }, 'trial'), now = await one.loginVerify(site, { contact: at, code, ticket: asked.ticket }, 'trial');
       return !now.ok || !now.cookie ? { why: Sx('SayTheRightCodeWasRefused', "The right code was refused") } : !later.ok ? { why: Sx('SayTheRightCodeWasRefusedAfterADeploy', "The right code was refused after a deploy") } : { cookie: String(now.cookie).split(';')[0] };
     });
     if (got.why) return fail(got.why);

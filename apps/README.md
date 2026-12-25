@@ -108,7 +108,7 @@ So:
 | 7268 | **Duplicate Entities** `@DuplicateEntities`<br>a hidden app | `7268.js` the entities that share a name<br>`7268.page.js` its part of the page |
 | 3901319 | **First Steps** `@FirstSteps`<br>a hidden app | `3901319.js` the steps, and which are done<br>`3901319.page.js` its part of the page |
 | 14565 | **Home** `@Home`<br>an app of the App Store | `14565.page.js` the first page of a site: its own intents as a tree, and what is new |
-| 4269 | **Login / Register** `@login`<br>a hidden app | `4269.md` what it does, in full<br>`4269.js` a code by email or text, the signed cookie, and somebody new<br>`4269.page.js` signing in, and a new member's first profile<br>tests: `4269.test.js` |
+| 4269 | **Login / Register** `@login`<br>a hidden app | `4269.md` what it does, in full<br>`4269.js` a code by email or text, how often one may be asked for, and somebody new<br>`4269.session.js` who is signed in, on which site, and signing out of it on every device<br>`4269.page.js` signing in, and a new member's first profile<br>tests: `4269.test.js`, `4269.session.test.js` |
 | 27238 | **Login As** `@LoginAs`<br>a hidden app | `27238.md` what it does, in full<br>`27238.js` signing in as another member, and coming back<br>`27238.page.js` its part of the page |
 | 3895567 | **Moderation** `@moderation`<br>an app of the App Store | `3895567.page.js` its part of the page |
 | 5736771 | **Intent** `@Intent`, born `@Post`<br>a hidden app | `5736771.js` everything the page of an intent shows<br>`5736771.page.js` the page of an intent |

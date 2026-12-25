@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
 
-module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quiet, sessionCookie, sign, social }) => {
+module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quiet, session, sign, social }) => {
   // ---- Login As ----
   // "allows the super admins who have the superpower of ideation to log in on behalf of any other entity (to be able to test
   // the system on their behalf ...). It would confirm that they're going to be logged out of themselves, and instead they're
@@ -44,7 +44,7 @@ module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quie
     if (body.confirmed !== true) throw new pub.Say(Sx('SaySigningInAsAnotherMemberIsConfirmedFirst', "Signing in as another {member} is confirmed first"));
     console.log('[loginas] member ' + me.id + ' (@' + me.handle + ') signed in as member ' + id + ' (@' + u.handle + ') on ' + site.host);
     await loginAsRecord(site, me.id, id, 'in');
-    return { ok: true, handle: u.handle, cookie: await sessionCookie(id), back: await backCookie(me.id, id) };
+    return { ok: true, handle: u.handle, cookie: await session.begin(id, site), back: await backCookie(me.id, id) };
   }
   // Back to me, a banner, and a record of each takeover:
   //   mench_back      a second cookie set with the other member's session: who took it over, as whom, until when, signed with
@@ -58,12 +58,12 @@ module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quie
     const body = by + '.' + as + '.' + (Date.now() + BACK_HOURS * 3600000);
     return 'mench_back=' + body + '.' + await sign('loginas-back.' + body) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + BACK_HOURS * 3600;
   }
-  async function backOf(req, me) {
+  async function backOf(site, req, me) {
     const m = /(?:^|;\s*)mench_back=(\d+)\.(\d+)\.(\d+)\.([A-Za-z0-9_-]+)/.exec(req.headers.cookie || '');
     if (!m || !me || Number(m[2]) !== me.id || Number(m[3]) < Date.now()) return null;
     try {
       const want = Buffer.from(await sign('loginas-back.' + m[1] + '.' + m[2] + '.' + m[3])), got = Buffer.from(m[4]);
-      if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
+      if (want.length !== got.length || !crypto.timingSafeEqual(want, got) || await session.over(Number(m[1]), site, Number(m[3]) - BACK_HOURS * 3600000)) return null;      // (they signed out everywhere since: no way back in through it)
       const [u] = await kept(`SELECT id, handle, name, cover FROM mench.entities WHERE id = $1`, [m[1]]);
       return u ? { id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '' } : null;
     } catch (e) { return null; }
@@ -75,12 +75,12 @@ module.exports = ({ ADMINS, EMAIL, PHONE, holds, kept, ownContact, pool, q, quie
       .catch(e => console.error('[loginas] the takeover was not written on the ledger: ' + quiet(e)));
   }
   async function loginAsBack(site, req, me) {
-    const back = await backOf(req, me);
+    const back = await backOf(site, req, me);
     if (!back) throw new pub.Refuse(Sx('SayYouDidNotSignInAsThisMemberWithLoginAsOrItWa25ip', "You did not sign in as this {member} with {Login As}, or it was more than {} hours ago: sign out, and in as yourself", BACK_HOURS));
     if (!(await holds(back.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Refuse(Sx('SayNoLongerHoldsTheSuperpowerOfIdeationSignOutA0qbh', "@{} no longer holds the {superpower} of {Ideation}: sign out, and in as yourself", back.handle));
     console.log('[loginas] member ' + back.id + ' (@' + back.handle + ') came back from member ' + me.id + ' (@' + me.handle + ') on ' + site.host);
     await loginAsRecord(site, back.id, me.id, 'back');
-    return { ok: true, handle: back.handle, cookie: await sessionCookie(back.id) };
+    return { ok: true, handle: back.handle, cookie: await session.begin(back.id, site) };
   }
   return { loginAsList, loginAs, backOf, loginAsBack };
 };

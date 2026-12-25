@@ -1785,31 +1785,8 @@ const sign = async text => crypto.createHmac('sha256', (await keys()).session).u
 const reach = require('./reach')({ q, pool, keys, sitekey: siteKey, sign, born, home: HOME.id, menu: async () => { await legend(); return ((legendHeld.trees || {}).emailsyouget || { kids: [] }).kids; },
   memberBy: (field, text) => memberBy(q, field, text), as: (app, work) => asApp(app, work), log: line => console.log(line) });
 const { websiteToken, websiteOf, website } = require('./apps/7763693.website')({ DEV, LEDGER, beat, pool, q, sign });      // Domains: a domain somebody connects by hand
-// How long a sign-in lasts is the ledger's: the value on the link to @LoginCookieExpiryDays (377 days). Browsers keep a
-// cookie for 400 days at the most, and without a number on the ledger it is 30.
-async function cookieDays() {
-  try {
-    const id = await born.idOf(q, 'LoginCookieExpiryDays');
-    const [r] = id ? await q(`SELECT value FROM mench.links WHERE entity_out = $1 AND entity_in IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL AND value ~ '^[0-9]{1,4}$' ORDER BY id DESC LIMIT 1`, [id]) : [];
-    const n = r ? Number(r.value) : 0;
-    return n >= 1 ? Math.min(n, 400) : 30;
-  } catch (e) { return 30; }
-}
-async function sessionCookie(entityId) {
-  const days = await cookieDays(), body = entityId + '.' + (Date.now() + days * 86400000);
-  return 'mench_session=' + body + '.' + await sign(body) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + days * 86400;
-}
-const BACK_GONE = 'mench_back=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT';
-async function whoIs(req) {
-  const m = /(?:^|;\s*)mench_session=(\d+)\.(\d+)\.([A-Za-z0-9_-]+)/.exec(req.headers.cookie || '');
-  if (!m || !pool || Number(m[2]) < Date.now()) return null;
-  try {
-    const want = Buffer.from(await sign(m[1] + '.' + m[2])), got = Buffer.from(m[3]);
-    if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
-    const [u] = await kept(`SELECT id, handle, name, cover FROM mench.entities WHERE id = $1`, [m[1]]);
-    return u ? { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) } : null;
-  } catch (e) { console.error('[session] ' + e.message); return null; }
-}
+// Who is signed in: the cookie of a sign-in, on one site, and signing out of that site everywhere (apps/4269.session.js)
+const session = require('./apps/4269.session')({ admins: ADMINS, kept, pool, q, sign });
 const quiet = e => ((e && e.name ? e.name + ': ' : '') + String((e && e.message) || e)).replace(/\S+@\S+/g, '[address]').replace(/\+?\d[\d\s().-]{6,}\d/g, '[number]').slice(0, 240);
 Object.assign(api, require('./apps/33292')({ LEDGER, asWord, legend, q, quiet, typesNow, under }));      // Stats
 const { drafts, draftSave, draftUnread } = require('./apps/44403.drafts')({ LEDGER, beat, pool, q, quiet });      // New: its drafts
@@ -1882,11 +1859,11 @@ Object.assign(api, require('./apps/3445693')({ CHAIN_FIELD, LEDGER, LIMITS, SECR
 const { trending, ...feedApp } = require('./apps/3897349')({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, social,
   under }); Object.assign(api, feedApp);      // Feed
 const { loginAsList, loginAs, backOf, loginAsBack } = require('./apps/27238')({ ADMINS, EMAIL, PHONE, holds, kept, ownContact,
-  pool, q, quiet, sessionCookie, sign, social });      // Login As
+  pool, q, quiet, session, sign, social });      // Login As
 const signInWith = other => require('./apps/4269')({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER,
   PHONE, UNTIL_BACK, ENTITY_CHAIN, beat, contactOf, findMember, freeHandle, ledgerAdmins, legend, memberBy, members, oneLine,
-  pool, q, quiet, reach, sendEmail, sendText, sessionCookie, sign, social, textsVia, ...other });      // Login / Register. (other: what a trial of it is handed instead, apps/3904955.journeys.js)
-const { loginStart, loginVerify, signup } = signInWith({});
+  pool, q, quiet, reach, sendEmail, sendText, session, sign, social, textsVia, ...other });      // Login / Register. (other: what a trial of it is handed instead, apps/3904955.journeys.js)
+const { loginStart, loginVerify, signup, leaveEverywhere } = signInWith({});
 const commandRules = require('./commands');      // AI commands: what an intent references beside its AI to say how it is answered
 const { CHOICE, ANSWERS } = require('./readers'), readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, isAdmin: me => isAdmin(me) });      // who reads a reply: whoever may read the intent it answers, until its writer says otherwise
 pub.editWith({ within: readers.within });                     // and who reads what is written inside an intent: the choices of a question, and the intent a new #hashtag starts
@@ -3213,9 +3190,9 @@ const tell = (status, words) => Object.assign(new pub.Say(words), { status });
 const tooMany = () => tell(429, Sx('SayThatIsALotOfIntentsInOneHourTryAgainALittleL5oah', "That is a lot of {intents} in one hour. Try again a little later"));
 const DOORS = new Map(Object.entries({
   anyone: {
-    logout: (site, me, body, x) => { x.res.setHeader('set-cookie', ['mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0', BACK_GONE]); return { ok: true }; },
-    'login/start': (site, me, body, x) => signingIn(() => loginStart(site, body, x.from)),
-    'login/verify': (site, me, body, x) => signingIn(() => loginVerify(body), x.res),
+    logout: (site, me, body, x) => { x.res.setHeader('set-cookie', session.out); return { ok: true }; },
+    'login/start': (site, me, body, x) => signingIn(() => loginStart(site, body, x.from, x.req)),
+    'login/verify': (site, me, body, x) => signingIn(() => loginVerify(site, body, x.from, x.req), x.res),
     signup: (site, me, body, x) => signingIn(() => signup(site, body, x.from), x.res),
     new: (site, me, body) => newIntent.choose(site, me, body.who),      // who may read their last new intent: where the next one begins
     order: (site, me, body) => orderSave(site, me, body)                  // an administrator puts the entities under one in an order
@@ -3292,8 +3269,9 @@ const DOORS = new Map(Object.entries({
     'mydata/bring': (site, me, body) => myData.bring(site, me, body),     // a few conversations of an import, read in the member's own browser and written here
     'fork/make': makeFork,
     tolist: (site, me, body) => asApp('SendToList', () => toList.act(site, me, body)),      // Send to a List: whom an intent could go to, who would get it, and sending it (tolist.js)
+    'logout/everywhere': async (site, me, body, x) => { const r = await asApp('logout', () => leaveEverywhere(site, me, body)); x.res.setHeader('set-cookie', session.out); return r; },      // on every device, on this site alone
     loginas: async (site, me, body, x) => { const r = await loginAs(site, me, body); x.res.setHeader('set-cookie', [r.cookie, r.back]); return { ok: true, handle: r.handle }; },
-    'loginas/back': async (site, me, body, x) => { const r = await loginAsBack(site, x.req, me); x.res.setHeader('set-cookie', [r.cookie, BACK_GONE]); return { ok: true, handle: r.handle }; }
+    'loginas/back': async (site, me, body, x) => { const r = await loginAsBack(site, x.req, me); x.res.setHeader('set-cookie', [r.cookie, session.out[1]]); return { ok: true, handle: r.handle }; }
   }
 }).flatMap(([who, list]) => Object.entries(list).map(([name, run]) => [name, { name, who, run }])));
 const MORE = new Set(['manage', 'keys']);                    // the doors whose address goes on: x.rest
@@ -3336,7 +3314,7 @@ const looks = req => { if (!mayLook(callerOf(req))) throw tell(429, Sx('SayTooMa
 const READS = new Map(Object.entries({
   anyone: {
     // the site, and who is reading it
-    me: async (site, me, arg, rest, req) => ({ entity: me ? { ...me, loginAs: me.viaKey ? undefined : (await backOf(req, me).catch(() => null)) || undefined, aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined),
+    me: async (site, me, arg, rest, req) => ({ entity: me ? { ...me, loginAs: me.viaKey ? undefined : (await backOf(site, req, me).catch(() => null)) || undefined, aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined),
       ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null),
       kept: await keeps.of(me).catch(() => ({})), writes: await newIntent.who(me).catch(() => ''), autos: me.viaKey ? [] : await ai.writingFeatures(me).catch(() => []) } : me }),
     legend: async (site, me, arg) => { const l = await legend(); return arg('menus') ? l : { ...l, tree: legendHeld.trees || l.tree }; },      // (a page that asks without `menus` draws its menus from whole trees)
@@ -3653,7 +3631,7 @@ const serve = async (req, res) => {
     const moved = req.method === 'GET' && pool && state.ledger && !read ? await textNow(url) : '';
     if (moved) { res.writeHead(302, { location: moved, 'cache-control': 'no-cache', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM }); return res.end(); }
     if (req.method === 'GET' && pool && url === '/api/stop') {                      // the same page for whoever is signed in, from Notifications
-      const me = await whoIs(req); res.writeHead(302, { location: me ? '/api/stop/' + await reach.token(me.id, 'every') + '?done' : await pathOf('login'), 'cache-control': 'no-store' }); return res.end();
+      const me = await session.who(req, site); res.writeHead(302, { location: me ? '/api/stop/' + await reach.token(me.id, 'every') + '?done' : await pathOf('login'), 'cache-control': 'no-store' }); return res.end();
     }
     if (req.method === 'GET' && pool && url.startsWith('/api/stop/')) {              // the page an email's own link opens: that email is stopped, and the others can be chosen (reach.js)
       const link = await reach.read(url.slice('/api/stop/'.length)); if (!link) return json(res, 404, { ok: false, error: Sx('SayThisAddressStopsNothing', "This address stops nothing") });
@@ -3665,8 +3643,8 @@ const serve = async (req, res) => {
       // home page of the site they are on. Whoever opens this address is signed out, however they came to it: typed, from a
       // link on this site or another, or from the app on the Apps page. Nothing here is cached. Logout is an app: the member
       // who leaves through it has loaded it, written before the session goes.
-      if (pool && /mench_session=/.test(req.headers.cookie || '')) await appSeen(site, await whoIs(req).catch(() => null), 'logout');
-      res.writeHead(302, { location: '/', 'cache-control': 'no-store', 'set-cookie': ['mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT', BACK_GONE] });
+      if (pool && /mench_session=/.test(req.headers.cookie || '')) await appSeen(site, await session.who(req, site).catch(() => null), 'logout');
+      res.writeHead(302, { location: '/', 'cache-control': 'no-store', 'set-cookie': session.out });
       return res.end();
     }
     // A photo or a video kept in a bucket that does not hand its files out: the reader is passed on to it for an hour.
@@ -3676,7 +3654,7 @@ const serve = async (req, res) => {
     const mediaName = (/^\/[A-Za-z0-9_-]{1,60}\/(s?[0-9a-f]{64}\.[a-z0-9]{2,5})$/.exec(url) || [])[1] || '';
     if (mediaName && media.SEALED_NAME.test(mediaName) && (req.method === 'GET' || req.method === 'HEAD')) {
       // a sealed file: opened for who sent it, and for whoever may read an intent that shows it or an entity that wears it as its picture
-      const name = mediaName, me = pool && /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null, mine = me ? me.id : 0;
+      const name = mediaName, me = pool && /mench_session=/.test(req.headers.cookie || '') ? await session.who(req, site) : null, mine = me ? me.id : 0;
       const no = (code, say) => { res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end(say); };
       const [f] = await q(`SELECT u.id, u.handle, u.creator FROM mench.entities u WHERE u.cover LIKE '%/' || $1 AND ${IS_FILE} LIMIT 1`, [name]);
       const may = f && ((mine && Number(f.creator) === mine) || (await q(`SELECT 1 FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL
@@ -3701,7 +3679,7 @@ const serve = async (req, res) => {
     }
     const jsonAt = await pathOf('JSON') + '/';
     if (pool && url.startsWith(jsonAt) && /^[A-Za-z0-9]{1,55}$/.test(url.slice(jsonAt.length))) {      // the app @JSON: an intent's sequence as JSON
-      const reads = /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null, tree = await api.tree(site, url.slice(jsonAt.length), reads);
+      const reads = /mench_session=/.test(req.headers.cookie || '') ? await session.who(req, site) : null, tree = await api.tree(site, url.slice(jsonAt.length), reads);
       if (tree && reads) await appSeen(site, reads, 'JSON', { intent: url.slice(jsonAt.length) });      // the member read an intent through the app JSON: a view of both
       return tree ? json(res, 200, tree) : json(res, 404, { error: Sx('SayNotFound', "Not found") });
     }
@@ -3716,7 +3694,7 @@ const serve = async (req, res) => {
       if (!pool) return json(res, 503, { error: Sx('SayTheDatabaseIsNotConnectedYet', "The database is not connected yet") });
       const viaKey = ticketed(req);                                                  // a request the API's gateway makes for a key's member (see inner)
       if (viaKey === false) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
-      const me = viaKey || (/mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null);
+      const me = viaKey || (/mench_session=/.test(req.headers.cookie || '') ? await session.who(req, site) : null);
       reader.enterWith({ me, took: req.headers['x-timing'] && isAdmin(me) ? require('./timed')() : undefined });      // who is reading, for every limited intent this request opens; and what took the time (timed.js)
       // Which app this request is the doing of (applayer.js). A page says the app in front of its member (a window over a page
       // is the window's), or its address does; a request made with a key is the API's, or the app its ticket carries. It is
@@ -3808,7 +3786,7 @@ const serve = async (req, res) => {
       return json(res, ...(await readAt(url === '/ledger.json' ? 'ledger' : url.slice(5), site, me, arg, req)));      // (see READS)
     }
     // a visitor who opens an app that is for members goes straight to the sign-in page, which brings them back here after
-    if (!asset && pool && state.ledger && req.method === 'GET' && !(/mench_session=/.test(req.headers.cookie || '') && await whoIs(req).catch(() => null))) {
+    if (!asset && pool && state.ledger && req.method === 'GET' && !(/mench_session=/.test(req.headers.cookie || '') && await session.who(req, site).catch(() => null))) {
       const first = (url.split('/')[1] || '').toLowerCase(), g = first && !first.includes('.') ? await gates().catch(() => null) : null;
       if (g && g.pages.has(first)) { res.writeHead(302, { location: g.login + '?next=' + encodeURIComponent(u.pathname + u.search), 'cache-control': 'no-store' }); return res.end(); }
     }
@@ -3838,7 +3816,7 @@ const serve = async (req, res) => {
         }
         if (html) {                                                                   // the page itself: filled for this site, then compressed
           // the fonts and the size the reader chose, or the site's own, are in the page from its first moment
-          const reader = pool && state.ledger && /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req).catch(() => null) : null;
+          const reader = pool && state.ledger && /mench_session=/.test(req.headers.cookie || '') ? await session.who(req, site).catch(() => null) : null;
           const worn = fontsOf.head(fontsOf.resolve(site.design, reader ? await fonts.pieces(reader.id).catch(() => null) : null));
           // what a link to this page says where it is pasted (sharecard.js). A member's own page needs none of it: the page names itself once it is drawn
           const says = pool && state.ledger && !reader ? await linkSays(site, u, url).catch(e => { console.error('[link] what a link says was not read: ' + quiet(e)); return null; }) : null;
