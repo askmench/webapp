@@ -62,10 +62,6 @@ module.exports = {
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    { intent: 'LookAfterYourGuests', was: 'drafts answers to guests from skills your team writes.', now: 'drafts answers to {guests} from the {skills} of your {space}. It is told of {a listing} and of a stay what that {guest} may know, and what you write about them for everyone to read.' },
-    // Genie is told what the space wrote for everyone, and how much of a long conversation is left out
-    { intent: 'TellGenieAboutAStay', by: '', was: '{{if today}}\nToday is {{today}}.', now: '{{if wrote}}\nWhat was written about them for everyone to read, which counts as known:\n{{each wrote}}\n- {{if when}}{{when}}: {{end}}{{words}}\n{{end}}\n{{end}}\n\n{{if today}}\nToday is {{today}}.' },
-    { intent: 'AnswerAGuestFromOneSkill', by: '', was: '{{each turns}}\n', now: '{{each turns}}\n{{if gap}}\n({{gap}} messages between are left out here.)\n{{end}}\n' },
     { handle: 'CodeCheck', was: 'Reference @CodeCheck in {a loop}, followed by the address of a report, and each run logs what the daily check of the code did: each change with its commit, what was left to decide, and whether it ran at all. The check is made outside the server, by {an AI model} that reads the code against the {ledger}, moves onto the {ledger} what the code holds itself, and makes the code smaller.',
       now: 'Reference @CodeCheck in {a loop} with your {repository} or your {GitHub} {connection}, and each run has {an AI model} of yours read the next parts of the code, move onto the {ledger} what the code holds itself, and make the code smaller. Its changes wait in {a pull request} until you merge it, and each part is written up in {a reply} to the {loop}.' },
     { intent: 'CheckTheCodeEveryDay', was: 'Each run logs what the check changed in the code, each change with its commit, and what was left for @Shervin to decide.\n\n@Loops 0 14 * * *\n@CodeCheck https://raw.githubusercontent.com/askmench/webapp/code-check-log/runs.json',

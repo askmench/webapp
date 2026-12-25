@@ -8,9 +8,9 @@
 
    One reading does all of it. A guest's message is read once by the AI app its member chose for the AI feature
    @GenieGuestReplies (apps/3895805.js), with that member's own key: Mench pays for no AI. What it is told is the context of the
-   message by the one rule (context.js): the property, the stay and the space, as far as a guest may read them. Of the first two that is
-   what a listing says to anyone, a booked guest's own booking, and what lets someone in only near the stay (portfolio.js genieFacts). Of all
-   three it is what whoever runs the space wrote for everyone. Then the conversation, as any is told (conversation.js), and the space's skills
+   message by the one rule (context.js): the property and the stay, as far as a guest may read them. That is what a listing says to anyone, a
+   booked guest's own booking, and what lets someone in only near the stay (portfolio.js genieFacts), and what whoever runs the space wrote
+   about them for everyone. Then the conversation, as any is told (conversation.js), and the space's skills
    in force for that property (apps/7704290.js), numbered, each with all it leads to. Never another guest's conversation. It answers with the
    guest's intent, the one skill that answers it or none, the reply written from that skill and the facts alone, and how sure it is. Nothing
    here has a table of its own:
@@ -85,7 +85,7 @@ function catalogue(skills, listingId = 0, { room = MOST.catalogue, about = '' } 
   for (const s of all) { if (!told.has(s)) continue; const n = byNumber.size + 1; byNumber.set(n, s); parts.push(n + '. ' + (brief.has(s) ? forms.get(s).brief : forms.get(s).whole)); }
   return { text: parts.join('\n\n'), byNumber, short };
 }
-// What is known, as lines: the property, then the stay, then what may not be told yet, and what the space wrote for everyone (`wrote`: [{ when, words }]).
+// What is known, as lines: the property, then the stay, then what may not be told yet, and what was written about them for everyone (`wrote`: [{ when, words }]).
 // Where there is not room for all of it, the stay comes first, then what shares words with what the guest wrote (`asked`), then as it comes
 const factLines = list => (list || []).map(([k, v]) => k + ': ' + v).join('\n');
 function factsText(facts, { asked = '', wrote = [] } = {}) {
@@ -97,8 +97,8 @@ function factsText(facts, { asked = '', wrote = [] } = {}) {
 }
 // The conversation as any is told: its first message and the last ones whole as far as there is room, those between in short, and past that how many are left out
 const talk = turns => fit(turns.map(m => ({ ...m, words: String(m.text || '').trim().slice(0, MOST.turn), ideas: [] })), { all: MOST.talk, short: MOST.short }).intents;
-// What the AI is told it is and the rules it answers by, and what it is shown: { system, text }. `space`: its name; `facts`, what the space wrote for
-// everyone, the conversation, the message to answer, the skills. turns: [{ way: 'in' | 'out', who, text, time }]
+// What the AI is told it is and the rules it answers by, and what it is shown: { system, text }. `space`: its name; `facts`, what was written about
+// them for everyone, the conversation, the message to answer, the skills. turns: [{ way: 'in' | 'out', who, text, time }]
 const askFor = ({ space = '', facts, wrote = [], turns = [], asked, skills }) => skill.both('AnswerAGuestFromOneSkill', { space, 'a placeholder': '{{guest_first}}', facts: factsText(facts, { asked, wrote }), asked: String(asked || '').trim().slice(0, MOST.ask), skills,
   turns: talk(turns).map(m => ({ gap: m.gap || '', guest: m.way === 'in', who: m.way === 'in' && m.who ? one(m.who, 60) : '', time: m.time ? String(m.time).slice(0, 16).replace('T', ' ') : '', words: m.words })) });
 const HIDDEN = /\[\s*(?:key|card|email|phone|masked)\s*\d{1,4}\s*\]/i;      // a stand-in of guard.js still in a text
@@ -143,10 +143,11 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   const withHandle = async me => { const [u] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = $1`, [me.id]); return { ...me, handle: u ? u.handle : '', name: u ? u.name : '' }; };
   const person = me => { if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first")); if (me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteDoesThat', "Only a person signed in on the {site} does that")); };
 
-  /* What whoever runs the space wrote of this stay, of this property and the multi-unit it is a unit of, and of the space itself, where everyone may read it:
-     a guest is told no more of them than that. What shares words with what they ask comes first: [{ when, words }] */
+  /* What whoever runs the space wrote of this stay, of this property and of the multi-unit it is a unit of, where everyone may read it: a guest is told no
+     more of them than that. What shares words with what they ask comes first: [{ when, words }]. (Not what they wrote of the space: that is for owners,
+     or for whoever visits its site. What it has to say to guests are its skills) */
   async function wroteOf(me, p, facts, asked = '') {
-    const of = [facts && facts.stay && facts.stay.id, facts && facts.listing && facts.listing.id, facts && facts.listing && facts.listing.pid, p.id].map(N).filter(Boolean), told = new Set(), out = []; let left = MOST.wrote;
+    const of = [facts && facts.stay && facts.stay.id, facts && facts.listing && facts.listing.id, facts && facts.listing && facts.listing.pid].map(N).filter(Boolean), told = new Set(), out = []; let left = MOST.wrote;
     for (const u of await context.readEntities([...new Set(of)])) { if (left < 200) break;
       const got = await context.intentsOf(u, { me, them: { open: true }, by: p.runners, asked, room: left, told });
       for (const id of got.ids) told.add(id); for (const x of got.tops) left -= x.chars; out.push(...got.list.map(x => ({ when: x.when, words: x.words }))); }

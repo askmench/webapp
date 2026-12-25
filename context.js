@@ -37,7 +37,7 @@
    Read by what an answer is made from and by what is shown of it before (ai.js), by the Context of every entity and every intent
    (apps/7723776.js), by what an app outside Mench is given (apps/7694841.js), and by who answers somebody outside Mench: Genie AI a guest
    (apps/7704294.js), an agent a person on WhatsApp (apps/3541686.messaging.js). They are told of an entity what everyone may read, and of that
-   only what those wrote who speak for the project (`by`). How a model is told of an entity is a skill,
+   only what those wrote who speak for it (`by`). How a model is told of an entity is a skill,
    #ShowWhatAnEntityHolds. */
 const { made } = require('./memory');
 const ledgerOrder = require('./ledgerorder');

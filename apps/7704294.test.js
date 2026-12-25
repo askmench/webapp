@@ -173,11 +173,11 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
 const EVENT = { conn: CONN, site: 3, born: 'Conversations', head: HEAD, intent: 9002, at: Date.parse('2026-12-16T09:00:00Z') / 1000, newest: true };
 const refused = async (pr, re) => { try { await pr; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.message); assert.match(e.message, re); return; } assert.fail('it went through'); };
 
-t('what is told of the stay, the property and the space is what whoever runs the space wrote for everyone, each once, and a skill comes with all it leads to', async () => {
-  const w = world(); w.wrote = { 5: [{ id: 700, when: '2026-12-20', words: 'The pool is closed until May.' }], [SPACE]: [{ id: 701, when: '2026-12-01', words: 'We answer from eight to eight.' }] };
+t('what is told of the stay and the property besides is what whoever runs the space wrote of them for everyone, each once, and a skill comes with all it leads to', async () => {
+  const w = world(); w.wrote = { 6: [{ id: 700, when: '2026-12-20', words: 'They bring a cot.' }], 5: [{ id: 701, when: '2026-12-01', words: 'The pool is closed until May.' }] };
   w.kids = [[8000, [8100, 8102]], [8100, [8101, 8000]]]; await w.a.consider(EVENT);
-  assert.deepStrictEqual(w.held, [[6, { open: true }, [1], []], [5, { open: true }, [1], []], [SPACE, { open: true }, [1], [700]]], 'asked as somebody who is no member, of what those who run it wrote');
-  assert.match(w.asks[0].text, /wrote: when = 2026-12-20; words = The pool is closed until May\.;\s+wrote: when = 2026-12-01; words = We answer from eight to eight\.;/);
+  assert.deepStrictEqual(w.held, [[6, { open: true }, [1], []], [5, { open: true }, [1], [700]]], 'asked as somebody who is no member, of what those who run it wrote');
+  assert.match(w.asks[0].text, /wrote: when = 2026-12-20; words = They bring a cot\.;\s+wrote: when = 2026-12-01; words = The pool is closed until May\.;/);
   assert.deepStrictEqual(w.down, [[8000], { who: [1] }]); assert.match(w.asks[0].text, /\nskills = 1\. Late checkout\nWhen: A guest asks to leave later\nUntil 1 pm it is free\.\n1 Ask for their name\.\n1\.1 Say goodbye\.\n/, 'what somebody else wrote is no part of a skill');
   assert.ok(!w.asks[0].text.includes('Refund'));
 });
