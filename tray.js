@@ -32,9 +32,12 @@ module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
     { handle: 'SignOutEverywhere', name: 'Sign Out Everywhere', cover: 'far fa-right-from-bracket', bio: 'Signs you out of this {site} on every phone, computer and browser, this one too. On other {sites} you stay signed in.', under: [[12887, 40]] },
-    { handle: 'SignedOutEverywhere', name: 'Signed Out Everywhere', cover: 'far fa-right-from-bracket', bio: 'When {a member} last signed out of {a site} on every device. Whoever was signed in there as them before that is signed out.', under: [['PrivateValues']] }
+    { handle: 'SignedOutEverywhere', name: 'Signed Out Everywhere', cover: 'far fa-right-from-bracket', bio: 'When {a member} last signed out of {a site} on every device. Whoever was signed in there as them before that is signed out.', under: [['PrivateValues']] },
+    { handle: 'PeopleTabs', name: 'People tabs', cover: 'far fa-table-columns', bio: 'The tabs of {People}: a kind of person each. The app opens on the first.', under: [['PeopleMenus', 5]], named: 'People' }
   ],
-  /** @type {any[][]} */ links: [],
+  /** @type {any[][]} */ links: [
+    ['PeopleTabs', 'TeamUsers', 1], ['PeopleTabs', 'HomeOwners', 2], ['PeopleTabs', 'Vendors', 3], ['PeopleTabs', 'PhoneBook', 4], ['PeopleTabs', 'Guests', 5]
+  ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
     { intent: 'KeepEverythingInTheMenchTables', was: 'A new kind of event is a new type of link, which is itself an entity.', now: 'A new kind of event is {an entity} that a {link} names, never a new type of {link}.' },

@@ -14,6 +14,7 @@
     const top = Math.max(0, ...(msgs || []).map(m => Number(m.id) || 0)); if (!key || !top || (chatSeen[key] || 0) >= top) return;
     chatSeen[key] = top; menuPaint();
   }
+  const partNums = {};                                       // the numbers of the tabs that are parts of the app in front (page/start.js), as its page read them last: { a tab's key: its number }
   function menuPaint() {
     const g = menuNumsGot;
     // Messages: every pending conversation a connection brought in, and each chat with something unread
@@ -29,6 +30,7 @@
       const said = g.means[k] ? g.means[k] + ': ' + Number(v).toLocaleString() : Number(v).toLocaleString();
       b.title = said; b.setAttribute('aria-label', said);
     });
+    document.querySelectorAll('#main .apptabs [data-part]').forEach(b => { const v = partNums[b.dataset.part]; b.hidden = !Number.isFinite(v); if (!b.hidden) { b.textContent = shortNum(v); b.title = v.toLocaleString(); } });
     tabInSight();
   }
   async function menuNums(force) {

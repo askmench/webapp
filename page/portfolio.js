@@ -6,7 +6,7 @@
   const pfUnits = c => c === 1 ? Tx('Say1Unit69w2', "1 unit") : Tx('SayUnits0xo1', "{} units", n(c));      // how many units a multi-unit has
   const pf = {
     l: { data: null, q: '', tag: '', genie: '', src: '', pms: '', listed: '' },
-    p: { q: '', kind: '', genie: '', source: '', rows: [], total: 0, more: false, kinds: [], skip: 0, seq: 0, sources: [], gn: { on: 0, off: 0 }, bulk: { on: 0, off: 0 }, can: false },
+    p: { q: '', kind: '', genie: '', source: '', rows: [], total: 0, more: false, skip: 0, seq: 0, sources: [], gn: { on: 0, off: 0 }, bulk: { on: 0, off: 0 }, can: false },
     r: { view: 'list', q: '', f: {}, sort: '', from: '', days: 30, rows: [], skip: 0, seq: 0 }
   };
   const PF_KIND = { Guests: 'user', TeamUsers: 'id-badge', HomeOwners: 'house-user', Vendors: 'screwdriver-wrench', PhoneBook: 'address-book' };

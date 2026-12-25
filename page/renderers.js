@@ -104,8 +104,10 @@
   }
   // the icon of a type of link: its mark where it has one
   const typeIcon = t => t.mark ? '<code>' + esc(t.mark) + '</code>' : coverIcon(t.icon);
-  // the row of tabs of an app that has them (TABS, page/start.js), the one open marked: each says its own name, and the number the left menu would show of it (tabsDrawn, page/menucount.js)
-  const tabRow = view => { const menu = TABS[TAB_OF[view] || view]; return !menu ? '' : '<nav class="tabs sub apptabs" aria-label="' + esc(W(menu)) + '">' + menuChoices(menu).map(e => '<a data-keep href="' + urlOf(e.key) + '"' + (e.key === view ? ' aria-current="page"' : '') + ' data-mkey="' + String(APP_VIEWS[e.key]).toLowerCase() + '"><span>' + esc(e.name) + '<i data-mnum hidden></i></span></a>').join('') + '</nav>'; };
+  // the row of tabs of an app that has them (TABS, page/start.js), the one open marked: each says its own name and its number (tabsDrawn, page/menucount.js), an app's the one the left menu would show of it, a part's the one its page read last
+  const tabRow = view => { const menu = TABS[TAB_OF[view] || view], tab = (e, href, on, key, num) => '<a data-keep href="' + href + '"' + (on ? ' aria-current="page"' : '') + key + '><span>' + esc(e.name) + '<i ' + num + ' hidden></i></span></a>';
+    return !menu ? '' : '<nav class="tabs sub apptabs" aria-label="' + esc(W(menu)) + '">' + menuChoices(menu).map(e => APP_VIEWS[e.key] ? tab(e, urlOf(e.key), e.key === view, ' data-mkey="' + String(APP_VIEWS[e.key]).toLowerCase() + '"', 'data-mnum')
+      : tab(e, partUrl(view, e), e.key === partAt(view), '', 'data-part="' + esc(e.key) + '"')).join('') + '</nav>'; };
   // an app's own name and icon over its page; over a tab of an app, that app's and the row of its tabs
   const appHead = (handle, extra = '') => { const view = Object.keys(APP_VIEWS).find(v => APP_VIEWS[v] === handle), over = TAB_OF[view] ? APP_VIEWS[TAB_OF[view]] : handle;
     return '<div class="head"><h1><span class="apn">' + pic(over) + esc(W(over)) + '</span>' + extra + '</h1></div>' + tabRow(view); };

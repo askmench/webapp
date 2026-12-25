@@ -319,7 +319,8 @@ in `APP_STATE` (`server.js`). Then give the app its own files from the first day
 4. Its tests go in `apps/<id>.test.js`. Say what the app does, in full, in `apps/<id>.md`, and add its line to `apps/README.md`.
 
 An app that is a tab of another (Licenses, in Listings) is all of the above, with the state `['live', 'tab']`, a line in `TAB_OF` (`page/start.js`) and its
-entry in the menu of the other's tabs (`TABS`): its own address then leads to the tab.
+entry in the menu of the other's tabs (`TABS`): its own address then leads to the tab. A tab that is only a part of its app (a kind of person, in People) is
+an entry of that menu and nothing more: `partAt('people')` says which one the address opens, and `partNums` keeps the number each shows.
 
 Until the id is known the files may carry a working name at the root; rename them before the work is called done.
 

@@ -100,9 +100,13 @@
   const appPath = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
   /* An app that is a tab of another: Licenses, Channels, Genie Billing, Direct Rentals and Mapping stand beside the listings, in Listings. It
      opens at that app's address with its own handle after it (/listings?tab=licenses), and the address it had by itself leads there (route,
-     page/shell.js). Over it stand that app's name and the row of its tabs: the menu of the ledger named here, each choice of it a view (appHead). */
-  const TAB_OF = { licenses: 'listings', listingchannels: 'listings', geniebilling: 'listings', directrentals: 'listings', mapping: 'listings' }, TABS = { listings: 'ListingsTabs' };
+     page/shell.js). Over it stand that app's name and the row of its tabs: the menu of the ledger named here, each choice of it a view (appHead).
+     A choice that is no view is a part of the app itself: a kind of person, in People. The first opens at the app's address and each other with
+     its handle after it (/people?tab=guests), and `partAt` says which is open. */
+  const TAB_OF = { licenses: 'listings', listingchannels: 'listings', geniebilling: 'listings', directrentals: 'listings', mapping: 'listings' }, TABS = { listings: 'ListingsTabs', people: 'PeopleTabs' };
   const urlOf = view => TAB_OF[view] ? appPath(TAB_OF[view]) + '?tab=' + appPath(view).slice(1) : appPath(view);
+  const partUrl = (view, e) => urlOf(view) + (e.key === menuChoices(TABS[view])[0].key ? '' : '?tab=' + e.handle.toLowerCase());
+  const partAt = view => { const all = menuChoices(TABS[view]), at = (new URLSearchParams(location.search).get('tab') || '').toLowerCase(); return (all.find(e => e.handle.toLowerCase() === at) || all[0] || {}).key || ''; };
   const PAGES = ['context', 'chromeext', 'loginas', 'customagents', 'knowledgesources', 'distill', 'modelarena', 'shareresults', 'contextserver', 'mydata', 'aichats', 'agreements', 'invoices', 'drive', 'forms', 'presentation', 'vault', 'recent', 'spaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'entitydupes', 'pms', 'allmodels', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'payroll', 'expenses', 'duplicatecontacts', 'domains', 'supplyorders', 'unassign', 'skills', 'genieai', 'taskmapper', 'customfields', 'directrentals'];      // the apps this page draws itself; the server answers for the rest (logout, json)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
