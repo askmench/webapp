@@ -509,14 +509,15 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   }
   // Which of these spaces have a payroll set: whoever is taken out of one is no longer paid by it (apps/5734145.js says so first)
   const paying = async list => { const k = await ids(); return new Set(!k.PayrollFrequency || !list.length ? [] : (await q(`SELECT DISTINCT entity_in FROM mench.links WHERE type = $1 AND entity_in = ANY($2::bigint[]) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [k.PayrollFrequency, list])).map(r => N(r.entity_in))); };
-  // the left menu's number for Payroll: the people of the first payroll the member runs, once one is set
+  // the spaces whose payroll is set: only these are looked at
+  const areSet = async k => new Set((await q(`SELECT DISTINCT l.entity_in FROM mench.chains c JOIN mench.links l ON l.id = c.id WHERE c.type = $1 AND l.type = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [k.PayrollFrequency])).map(r => N(r.entity_in)));
+  // how many a member's payroll holds, for the left menu: the people of the first payroll they run, once one is set
   const counted = new Map();
   async function count(me) {
     if (!me) return null;
     const had = counted.get(me.id); if (had && now() - had.at < 120000) return had.n;
     const k = await ids(); if (!ready(k)) return null;
-    // only the spaces whose payroll is set are looked at, the newest set first
-    const set = new Set((await q(`SELECT DISTINCT l.entity_in FROM mench.chains c JOIN mench.links l ON l.id = c.id WHERE c.type = $1 AND l.type = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [k.PayrollFrequency])).map(r => N(r.entity_in)));
+    const set = await areSet(k);
     const keep = n => { counted.set(me.id, { at: now(), n }); return n; };
     if (!set.size) return keep(0);
     for (const p of await runsAll(me)) {
@@ -527,8 +528,16 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     }
     return keep(0);
   }
+  // the payrolls a member has to pay now, the number beside Payroll: of each space they run whose payroll is set, the period that is over and whose pay day is today or still to come
+  async function due(me) {
+    if (!me) return null;
+    const k = await ids(); if (!ready(k)) return null;
+    const set = await areSet(k), today = todayIn(now()); let n = 0;
+    for (const p of set.size ? await runsAll(me) : []) { if (!set.has(p.space.id)) continue; const s = await settingsOf(k, p), last = s.freq ? beforeOf(s, periodOf(s, today)) : null; if (last && last.pay >= today) n++; }
+    return n;
+  }
   const forget = me => counted.delete(me.id);
 
-  return { page, history, reimburseForm, reimburse, act, loopRun, spaceView, staffIn, paying, count, forget, ids, Say };
+  return { page, history, reimburseForm, reimburse, act, loopRun, spaceView, staffIn, paying, count, due, forget, ids, Say };
 };
 Object.assign(module.exports, { periodOf, nextOf, beforeOf, payDaysOf, dayStarts, todayIn, codeOf, amountOf, FREQS, breakdown, PER_PAGE });

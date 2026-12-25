@@ -51,6 +51,29 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual(await inbox.about(null, [21]), []);
   });
 
+  // Who waits for a reply: the last word is what somebody said, not an intent the PMS wrote after it
+  await test('a guest waits where they had the last word in the last 7 days, an intent of the PMS after it or not, and nobody closed it', async () => {
+    const DAY = 86400, NOW = Date.UTC(2026, 11, 22, 21, 0) / 1000, at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51]]), field: new Map([['LastMessageAt', 60], ['PartNumber', 61], ['DeletedAt', 62]]) };
+    // the newest intent of each, its way, and for the ones that end on an intent what came before it
+    const rows = [[100, 200, NOW - 3600, '←'], [101, 201, NOW - DAY, '→'], [102, 202, NOW - 2 * DAY, '•'], [103, 203, NOW - 3 * DAY, '•'], [104, 204, NOW - 9 * DAY, '←'], [105, 205, NOW - DAY, '←', true], [106, 206, NOW - DAY, '•'], [107, 207, NOW - DAY, '←', false, 51], [108, 208, NOW - DAY, '←']];
+    const before = { 102: [[300, NOW - 3 * DAY, '←'], [301, NOW - 4 * DAY, '→']], 103: [[302, NOW - 4 * DAY, '→']], 106: [[303, NOW - 60 * DAY, '←']] }, way = new Map([...rows.map(r => [r[1], r[3]]), ...Object.values(before).flat().map(x => [x[0], x[2]])]);
+    let asked = 0; require('../spaces').stub();      // (no space here: whose marks count is asked of it)
+    const q = async (sql, args) => {
+      if (/AS kind,/.test(sql)) return rows.map(([intent, tail, last, w, done, kind]) => ({ intent, kind: kind || 50, source: 7, act: last + ':' + tail, done: !!done }));
+      if (args[1] === 62) return [{ intent_in: 108, value: '2026-12-22T10:00:00Z' }];      // one the PMS no longer has
+      if (/left\(body/.test(sql)) { asked += args[0].length; return args[0].map(id => ({ id, body: 'Thread\n;@7\n\n[' + way.get(id) + ' 2026-12-20 10:00 UTC · Someone · Airbnb]\nHello' })); }
+      return [];
+    };
+    const threadRows = async (run, conns, intent) => { const own = rows.find(r => r[0] === intent); return [[own[1], own[2]], ...(before[intent] || [])].map(([id, t], i) => ({ id, at: t, depth: 9 - i, blind: 'b' })); };
+    const inbox = inboxOf({ q, pool: null, pub, now: () => NOW * 1000, idsOf: async (run, list) => Object.fromEntries(list.map((h, i) => [h.toLowerCase(), 2000 + i])), engine: { ids: async () => at, threadRows }, pms: { readable: async () => [{ id: 7, kin: [], handle: 'G', name: 'G' }] } });
+    const ix = await inbox.index({ id: 1 });
+    assert.deepStrictEqual(ix.rows.filter(r => r.owed).map(r => r.intent).sort(), [100, 102], 'the guest wrote last, with an intent after it or without; not the answered, the old, the closed, a review, or one its app no longer has');
+    const of = intent => ix.rows.find(r => r.intent === intent);
+    assert.deepStrictEqual([of(102).said, of(102).way, of(102).saidAt], [300, 'in', NOW - 3 * DAY], 'what an answer is about: the message, not the intent');
+    assert.deepStrictEqual([of(103).way, of(106).way, of(106).owed], ['out', 'in', false], 'an intent of yesterday does not bring back a question of two months ago');
+    const first = asked; inbox.forget(); await inbox.index({ id: 1 }); assert.strictEqual(asked, first, 'read once for each newest intent');
+  });
+
   // Messages' filters and groups: by status, date, connection, property and kind
   await test('the inbox filtered by status, date, property and kind, grouped, counted, and every match listed for picking', async () => {
     const DAY = 86400, NOW = Date.UTC(2026, 11, 14, 18, 0) / 1000;      // 14 December 2026, 10 am in Vancouver (UTC-8 by its clock here: tz 480)
@@ -105,9 +128,11 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     r = await inbox.list(site, me, { ids: true, state: 'all' });
     assert.deepStrictEqual(r.tags, ['T100', 'T101', 'T102', 'T103', 'T104']);
     assert.strictEqual(r.threads, undefined);
-    // the left menu's number: every pending one, of every source
-    assert.strictEqual(await inbox.pending(me), 4);
-    assert.strictEqual(await inbox.pending(null), null);
+    // the left menu's number: who waits for a reply. Of the four pending, two are guests of the last 7 days (one is a review, one is of October)
+    assert.strictEqual(await inbox.waiting(me), 2);
+    assert.strictEqual(await inbox.waiting(null), null);
+    r = await inbox.list(site, me, { state: 'waiting' });
+    assert.deepStrictEqual([tags(r), r.matching, r.waits, r.pending], [['T100', 'T101'], 2, 2, 4]);
   });
 
   // Only what is about a property Genie is on for
@@ -129,20 +154,20 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
       return [];
     };
     let on = new Set([31]);
-    const inbox = inboxOf({ q, pool: null, pub, engine: { ids: async () => at }, genie: async () => on, pms: { readable: async () => [{ id: 7, kin: [], handle: 'GuestyCanada', name: 'Guesty Canada' }] } });
+    const inbox = inboxOf({ q, pool: null, pub, now: () => 1000 * 1000, engine: { ids: async () => at }, genie: async () => on, pms: { readable: async () => [{ id: 7, kin: [], handle: 'GuestyCanada', name: 'Guesty Canada' }] } });
     const me = { id: 1 }, site = { id: 1 };
     let r = await inbox.list(site, me, {});
     assert.deepStrictEqual(r.threads.map(t => t.tag), ['T100', 'T103'], 'the conversation about a Genie property, and the email; not the review of the other property, nor the one about none');
     assert.strictEqual(r.pending, 2);
     assert.strictEqual(r.sources[0].old, 1, 'of those still one intent, only the one about a Genie property is counted');
     assert.deepStrictEqual(r.listings.map(l => l.handle), ['S0000000000000a', 'none']);
-    assert.strictEqual(await inbox.pending(me), 2);
+    assert.strictEqual(await inbox.waiting(me), 2);
     // while the listings are still being read: none of the property management system's conversations, and no number for the menu
     on = null; inbox.forget(me);
     r = await inbox.list(site, me, {});
     assert.deepStrictEqual(r.threads.map(t => t.tag), ['T103']);
     assert.strictEqual(r.waiting, true);
-    assert.strictEqual(await inbox.pending(me), null);
+    assert.strictEqual(await inbox.waiting(me), null);
   });
 
   console.log(process.exitCode ? 'inbox: some tests failed' : 'inbox: ' + passed + ' tests passed');

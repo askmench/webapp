@@ -34,6 +34,7 @@
   async function act(does, c) {
     if (does === 'copyHandle') return copyText('@' + String(c.entity).replace(/^@/, ''));
     if (does === 'copyHashtag') return copyText('#' + String(c.intent).replace(/^#/, ''));
+    if (does === 'pin' || does === 'unpin') return pinDo(does, c);
     if (does === 'verifyWebsite') return websiteAsk();
     if (does === 'loginAs') return loginAsAsk(String(c.entity).replace(/^@/, ''));
     if (does === 'linkValues') return linkValuesOpen(String(c.entity).replace(/^@/, ''), entryOf(c.k, does));

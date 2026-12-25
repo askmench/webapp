@@ -1,7 +1,7 @@
 // App 13790 on mench.com: Sheet (@sheet).
 // The sheet of an intent: a row for each member who answered it or each intent that answers, a column for each thing they say.
 'use strict';
-const answersOf = require('../answers'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
+const answersOf = require('../answers'), leftmenu = require('../leftmenu'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
 
 module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedOf, lookup, named, privateFields, q, tasks,
   typesNow }) => {
@@ -50,7 +50,8 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedO
     // 2. the columns
     const typeTree = await typesNow();
     const mentionTypes = typeTree.kinds.find(k => k.key === 'mentions').types.map(x => x.id);
-    const pins = (await q(`SELECT entity_in FROM mench.links WHERE type = $1 AND intent_out = $2 AND entity_in IS NOT NULL ORDER BY ${ledgerOrder.LEADS('')}`, [T.pin, intent])).map(r => N(r.entity_in)).filter(g => !sites.has(g));
+    // (a left menu an intent is pinned in is no group of it)
+    const by = (await q(`SELECT entity_in FROM mench.links WHERE type = $1 AND intent_out = $2 AND entity_in IS NOT NULL ORDER BY ${ledgerOrder.LEADS('')}`, [T.pin, intent])).map(r => N(r.entity_in)).filter(g => !sites.has(g)), menus = by.length ? await leftmenu.entities(q) : new Set(), pins = by.filter(g => !menus.has(g));
     let cols = [];                                         // ['u', id] or ['p', id], in the order they are shown
     if (pins.length) {
       const us = await q(`SELECT l.entity_out AS id FROM mench.links l WHERE l.entity_in = ANY($1) AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.type = $2

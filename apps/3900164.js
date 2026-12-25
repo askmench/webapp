@@ -130,11 +130,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
 
   // The entities this file reads by the handles they were born with: { handle in lower case: id }. Empty until registry.js has written them.
   const ids = () => idsOf(q, LISTS);
-  // While the app sits under a superpower it is for administrators; the ledger says so, not this code.
-  async function gated(app) {
-    return !!app && (await q(`SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = $1 AND x.type = $2 AND ${LIVE('x')} AND ${BORN('g')} LIKE 'superpowerof%' LIMIT 1`, [app, INCLUDE])).length > 0;
-  }
-  const allowed = async (me, at) => !!me && (admins.has(me.id) || !(await gated(at.pmsimporter)));
+  // Connecting an app of these groups is for administrators while the app, or @ConnectorGroups, sits under a superpower; the
+  // ledger says so, not this code. Two entities, so that every member is shown the app, where they connect their AI models, while
+  // the groups alone stay with administrators.
+  const gated = async at => (await q(`SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = ANY($1::bigint[]) AND x.type = $2 AND ${LIVE('x')} AND ${BORN('g')} LIKE 'superpowerof%' LIMIT 1`, [[at.pmsimporter, at.connectorgroups].filter(Boolean).map(N), INCLUDE])).length > 0;
+  const allowed = async (me, at) => !!me && (admins.has(me.id) || !(await gated(at)));
 
   // The groups of apps (PMS apps, email apps, hospitality finance apps, and more to come, each behind a dropdown of its own): the
   // lists the ledger places under @ConnectorGroups, in its order (apps/3900164.connectors.js). Before that list is written, and
@@ -303,7 +303,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         changes: wr ? { waiting: ch.filter(x => x.state === 'waiting').length, refused: ch.filter(x => x.state === 'refused').length } : undefined });
     }
     const came = me ? cameBack.get(me.id) : null; if (came && now() - came.at >= 30000) cameBack.delete(me.id);      // back from a sign-in at an app's maker: what came of it, for the half minute after
-    return { ok: true, ready: true, allowed: may, signedIn: !!me, ...(came && now() - came.at < 30000 ? { came: { ok: came.ok, say: came.say, connection: came.connection, at: came.at } } : {}), gated: await gated(at.pmsimporter), site: await siteSaid(site.id, site), shared, schedules: plan.options.map(o => ({ handle: o.handle, name: o.name, cover: o.cover })),
+    return { ok: true, ready: true, allowed: may, signedIn: !!me, ...(came && now() - came.at < 30000 ? { came: { ok: came.ok, say: came.say, connection: came.connection, at: came.at } } : {}), gated: await gated(at), site: await siteSaid(site.id, site), shared, schedules: plan.options.map(o => ({ handle: o.handle, name: o.name, cover: o.cover })),
       // the groups, each as the ledger names it, with its apps in the ledger's order: the page shows a dropdown for each (born:
       // what the group was born as, by which the page knows @AIModels, whose models are the AI apps)
       groups: (await groups(at)).map(g => ({ handle: g.handle, born: g.born, name: g.name || g.handle, cover: g.cover || '', about: g.about || '', apps: all.filter(p => p.group === g.handle).map(p => p.handle) })),

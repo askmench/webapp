@@ -2,10 +2,10 @@
 // What they are called, how they look and their order are the ledger's (menus.js). What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
-  TaskMenu: { _: 'names', edit: 'TaskMenuEditTask', duplicate: 'TaskMenuDuplicate', copyHashtag: 'CopyHashtag', leave: 'TaskMenuStepOffThisTask', space: 'workspace',
+  TaskMenu: { _: 'names', edit: 'TaskMenuEditTask', duplicate: 'TaskMenuDuplicate', pin: 'PinToLeftMenu', unpin: 'UnpinFromLeftMenu', copyHashtag: 'CopyHashtag', leave: 'TaskMenuStepOffThisTask', space: 'workspace',
     people: 'TaskMenuGivenTo', start: 'StartAfter', due: 'DueDate', unarchive: 'TaskMenuBringBack', archive: 'TaskMenuArchive', delete: 'TaskMenuDelete' },
   // (the menu of a space, here and in Spaces; adding a space under one and moving one are Spaces' alone)
-  TaskTeamMenu: { edit: 'TaskTeamMenuEdit', add: 'TeamMenuAddUnder', move: 'TeamMenuMoveUnder', duplicate: 'TaskTeamMenuDuplicate', copyHandle: 'CopyHandle', unarchive: 'TaskTeamMenuBringBack', archive: 'TaskTeamMenuArchive',
+  TaskTeamMenu: { edit: 'TaskTeamMenuEdit', add: 'TeamMenuAddUnder', move: 'TeamMenuMoveUnder', duplicate: 'TaskTeamMenuDuplicate', pin: 'PinToLeftMenu', unpin: 'UnpinFromLeftMenu', copyHandle: 'CopyHandle', unarchive: 'TaskTeamMenuBringBack', archive: 'TaskTeamMenuArchive',
     delete: 'TaskTeamMenuDelete' },
   TasksSelected: { state: 'TaskStatus', due: 'DueDate', people: 'TasksSelectedGivenTo', space: 'workspace', unarchive: 'TasksSelectedBringBack', archive: 'TasksSelectedArchive' },
 };

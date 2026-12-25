@@ -129,11 +129,13 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 
 **Menus and looks**
 
-- `leftmenu.js` the left menu: the entities the ledger places under `@LeftMenu`.
-- `mymenu.js` a member's own left menu on a site.
-- `pins.js` an app that stands in a left menu with the intent or the entity it opens on: Documents with `#about`, Tasks with one space.
-- `widgets.js` the widgets of the left menu, and the window that edits the menu.
-- `menucount.js` the number beside each entry of the left menu.
+- `leftmenu.js` the left menus, apps, intents and entities in one list: everyone's, a site's, a space's, and what a member pinned and
+  sorted over the one they have; each one entity on the ledger. Which one somebody has, and who may change it. The window that changes
+  them is `page/leftmenueditor.js`; pinning from an extended menu and sorting in the menu itself is `page/leftmenupins.js`.
+- `leftmenu.carry.js` once: the menus and the pins of before carried to the one way they are kept. To be taken out once
+  mench.com holds `@SpaceLeftMenus`, with its test and its lines in `server.js`.
+- `pins.js` what an intent or an entity in a left menu opens on: its own page, or an app (Documents with `#about`, Tasks with one space).
+- `menucount.js` the numbers of the left menu: what waits for the member in an app, which is drawn, and how many it holds, which is said on resting.
 - `menus.js` every other menu, as the ledger lists it: the bar of the New window (a tree), and every row of tabs,
   filter, order, column and state the site shows, in one group for each app. It loads each app's own from
   `apps/<id>.menus.js`. See "Adding a menu".

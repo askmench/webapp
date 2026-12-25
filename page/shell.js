@@ -86,39 +86,81 @@
     designTry = { ...(designTry || {}), [o.kind]: o }; designOwn(); });
   document.addEventListener('close', e => { if (!designTry || e.target.id !== 'dlg') return; designTry = null;      // the editor itself, not a question asked over it
     setTimeout(async () => { const [me, site] = await Promise.all([get('/api/me').catch(() => null), get('/site.json').catch(() => null)]); if (me) ME = me.entity; if (site && site.design !== undefined) SITE.design = site.design; designOwn(); }, 300); }, true);
+  // whether this member may change a left menu here, their own, a space's or the site's: the server says (leftmenu.js rights)
+  const menuMine = () => !!ME && !ME.viaKey;
   function tools() {
     let box = document.querySelector('.railtools');
     if (!box) { box = document.createElement('div'); box.className = 'railtools'; ($('memberbtn') || $('intentbtn')).after(box); }
     // the control that folds the menu is an entry of the ledger's list too: its name and its picture are that entity's. A list without it has no fold, and the menu stays open
-    const fe = chromeMenu.fold, none = chromeMenu.ledgers && !fe;
-    if (none) document.body.classList.remove('folded');
+    const fe = chromeMenu.fold, none = (chromeMenu.ledgers && !fe) || !$('nav').children.length;      // nor where the menu has no entry to fold (a visitor's on some sites)
+    if (none && innerWidth > 960) document.body.classList.remove('folded');
     const f = document.body.classList.contains('folded');
-    // beside it, in the open menu alone, the cog: a member's own menu for this site, for holders of the superpower of
-    // Ideation alone for now: everyone else has the site's own menu
-    const cog = ME && !ME.viaKey && ME.ideation ? '<button type="button" class="mcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '';
+    // beside it, in the open menu alone, the cog: the window that changes a left menu, for whoever may change one here
+    const cog = menuMine() ? '<button type="button" class="mcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '';
     box.innerHTML = (none ? '' : '<button type="button" data-fold aria-expanded="' + !f + '" aria-label="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayMinimizeTheMenuToItsIcons', "Minimize the menu to its icons")) + '" title="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayMinimizeTheMenuToItsIcons', "Minimize the menu to its icons")) + '">'
       + (fe ? '<b class="foldic">' + coverIcon(fe.cover, 'chevron-left') + '</b><span>' + esc(fe.name) + '</span>' : icon(f ? 'chevron-right' : 'chevron-left') + '<span>' + Hx('SayMinimizeMenu285r', "Minimize Menu") + '</span>') + '</button>') + cog;
     const old = document.querySelector('.mhead .mtheme'); if (old) old.remove();      // Appearance is in the member's profile now
   }
   document.addEventListener('click', e => {
-    if (e.target.closest('[data-fold]')) { const f = !document.body.classList.contains('folded'); store(FOLD_KEY, f ? '1' : '0'); document.body.classList.toggle('folded', f); tools(); if (!f) sugDraw(); fold2Fit(); return; }
+    if (!e.target.closest('[data-fold]')) return;
+    if (innerWidth <= 960) return railOverSet(!railOver);
+    const f = !document.body.classList.contains('folded'); store(FOLD_KEY, f ? '1' : '0'); document.body.classList.toggle('folded', f); tools(); if (!f) sugDraw(); fold2Fit(); railFit();
   });
+  /* On a tablet (691 to 960px) the menu is its icons, and one press on its arrow opens the whole of it over the page:
+     every entry with its name and number, New, New Entity and Minimize Menu always in view. Its icons stay where they
+     are; the page is dimmed and waits. A press beside it, Escape, Minimize Menu or going somewhere closes it. */
+  let railOver = false, railBack = () => {};
+  function railOverSet(on) {
+    if (railOver === on) return;
+    const rail = document.querySelector('.rail'); if (on) rail.style.setProperty('--rail-x', Math.max(0, rail.getBoundingClientRect().left) + 'px');
+    railOver = on; document.body.classList.toggle('railover', on); railDraw(); tools(); tipGone(); document.querySelector('.main').inert = on; railBack(); railBack = on ? backCloses(() => railOverSet(false)) : () => {};
+    let shade = document.querySelector('.railshade'); if (shade) shade.remove();
+    if (on) { shade = document.createElement('div'); shade.className = 'railshade'; shade.addEventListener('click', () => railOverSet(false)); document.body.appendChild(shade); sugDraw(); }
+    const at = on ? $('nav').querySelector('[aria-current="page"]') || $('nav').firstElementChild : document.querySelector('[data-fold]'); if (at) at.focus({ preventScroll: !on });
+    railFit();
+  }
+  document.addEventListener('keydown', e => { if (railOver && e.key === 'Escape' && !document.querySelector('dialog[open]')) { e.preventDefault(); railOverSet(false); } });
+  document.addEventListener('click', e => { if (railOver && e.target.closest('.rail a, .rail [data-newentity], .rail [data-mymenu]')) setTimeout(() => railOverSet(false)); }, true); addEventListener('popstate', () => railOverSet(false));
+  /* A menu taller than the window: only its entries scroll, and New, New Entity, Minimize Menu and the gear stay in
+     view. The styles do that by themselves (#railkeep holds the four).
+     This says which edge has entries past it, so that edge fades and the reader sees the menu goes on; and a page that is
+     arrived at with its own entry past an edge brings that entry in, as a phone's bar does. A press inside the menu
+     never moves it, and otherwise it stays where the reader left it. */
+  let railAt = null, railPressed = false;
+  function railFit(arrived) {
+    const rail = document.querySelector('.rail'), keep = $('railkeep'), first = $('nav').firstElementChild, last = $('nav').lastElementChild;
+    if (!rail || !keep || !last || !rail.offsetHeight) return;
+    rail.style.setProperty('--logo', $('brand').offsetHeight + 'px');      // the four stop under the logo when the reader scrolls on to the widgets, however many lines the site's name takes
+    const top = () => $('brand').getBoundingClientRect().bottom, foot = () => keep.getBoundingClientRect().top;
+    if (arrived && railAt !== location.pathname) {
+      railAt = location.pathname;
+      const here = railPressed ? null : $('nav').querySelector('[aria-current="page"]');
+      if (here) { const at = here.getBoundingClientRect(), past = at.bottom - foot(), before = top() - at.top; if (past > 0) rail.scrollTop += past + at.height; else if (before > 0) rail.scrollTop -= before + at.height; }      // with one entry more, so it is not the last in view
+    }
+    rail.classList.toggle('under', last.getBoundingClientRect().bottom > foot() + 2);
+    rail.classList.toggle('over', first.getBoundingClientRect().top < top() - 2);
+  }
+  document.addEventListener('click', e => { railPressed = !!e.target.closest('.rail'); }, true);
+  document.querySelector('.rail').addEventListener('scroll', () => railFit(), { passive: true, capture: true }); addEventListener('resize', () => railFit());
   /* The second menu, of an app that has one (Tasks' lists and spaces, Messages' conversations), folds to its icons
-     like the first, each with its count. It never changes the first. Beside an open first menu it starts folded, and
-     beside a folded one it starts open; the reader's own choice is kept for each of the two, so folding or opening the
-     first shows the second as they last had it that way. */
-  const railOpen = () => innerWidth > 960 && !(folded() && !(chromeMenu.ledgers && !chromeMenu.fold));      // at 960 and under the first menu is its icons whatever is kept
-  const fold2Key = kind => 'mench.side.' + kind + (railOpen() ? '.wide' : '.slim');
-  const fold2 = kind => { const v = stored(fold2Key(kind)); return v === null ? railOpen() : v === '1'; };
+     like the first, each with its count. It never changes the first. It starts open where the page beside it keeps 480px,
+     and always beside a first menu that is its icons; the reader's own choice is kept for each of the two, so folding or
+     opening the first shows the second as they last had it that way. */
+  const railWide = () => innerWidth > 960 && !(folded() && !(chromeMenu.ledgers && !chromeMenu.fold));      // at 960 and under the first menu is its icons whatever is kept
+  const railOpen = () => railOver || railWide(), railDraw = () => document.body.classList.toggle('folded', innerWidth > 690 && !railOpen());
+  const fold2Key = kind => 'mench.side.' + kind + (railWide() ? '.wide' : '.slim');
   // The second menu's width: dragged by its edge, or moved with the arrow keys there, and kept on the member's profile
   // (@SecondMenuWidth), one width for each app.
-  const SIDE_DEFAULT = { tasks: 216, messages: 340 };
+  const SIDE_DEFAULT = { tasks: 241, messages: 365 };      // the same two as in web/styles.css (--side-w)
   const sideKept = kind => ((ME && ME.kept && ME.kept.widths) || {})[kind], sideWidth = kind => sideKept(kind) || SIDE_DEFAULT[kind];
+  // whether the page keeps 480px beside it. Until a member sets a width, Messages' list gives way down to 240px (web/styles.css)
+  const sideFits = kind => $('main').clientWidth - (sideKept(kind) || Math.min(SIDE_DEFAULT[kind], 241)) >= 480;
+  const fold2 = kind => { const v = stored(fold2Key(kind)); return v === null ? railWide() && !sideFits(kind) : v === '1'; };
   const sideStyle = kind => sideKept(kind) ? ' style="--side-w:' + sideKept(kind) + 'px"' : '';
   const sideGrip = kind => '<div class="sgrip" data-sgrip="' + kind + '" role="separator" aria-orientation="vertical" tabindex="0" aria-label="' + Hx('SayDragOrUseTheArrowKeys1kil', "{}: drag, or use the arrow keys", (esc((word('SecondMenuWidth') || {}).name || Tx('SayWidthOfThisList', "Width of this list")))) + '" aria-valuemin="160" aria-valuemax="560" aria-valuenow="' + sideWidth(kind) + '"></div>';
   let sideSave = 0;
   function sideSet(grip, w, keep) {
-    const box = grip.parentElement, kind = grip.dataset.sgrip; w = Math.max(160, Math.min(560, Math.round(w)));
+    const box = grip.parentElement, kind = grip.dataset.sgrip; w = Math.max(160, Math.min(560, box.clientWidth - 360, Math.round(w)));
     box.style.setProperty('--side-w', w + 'px'); grip.setAttribute('aria-valuenow', String(w));
     if (!keep) return;
     ME.kept = { ...(ME.kept || {}), widths: { ...((ME.kept || {}).widths || {}), [kind]: w } };
@@ -134,7 +176,7 @@
   });
   document.addEventListener('keydown', e => {
     const grip = e.target.closest && e.target.closest('[data-sgrip]'); if (!grip || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
-    e.preventDefault(); sideSet(grip, Number(grip.getAttribute('aria-valuenow')) + (e.key === 'ArrowRight' ? 16 : -16), true);
+    e.preventDefault(); sideSet(grip, grip.parentElement.querySelector('.tside, .mside').offsetWidth + (e.key === 'ArrowRight' ? 16 : -16), true);
   });
   const fold2Btn = kind => { const f = fold2(kind); return '<button type="button" class="f2btn" data-fold2="' + kind + '" aria-expanded="' + !f + '" aria-label="' + (f ? Hx('SayOpenThisList', "Open this list") : Hx('SayFoldThisListToItsIcons', "Fold this list to its icons")) + '" title="' + (f ? Hx('SayOpenThisList', "Open this list") : Hx('SayFoldThisListToItsIcons', "Fold this list to its icons")) + '">' + icon(f ? 'chevron-right' : 'chevron-left') + '</button>'; };
   function fold2Set(kind, f, keep) {
@@ -146,10 +188,17 @@
     const b = e.target.closest('[data-fold2]');
     if (b) { const kind = b.dataset.fold2; fold2Set(kind, !fold2(kind)); }
   }, true);
-  // the second menu of the page open, shown as it is kept for the first menu's way now: after the first is folded or opened, and when the window crosses the width where the first becomes its icons
-  function fold2Fit() { const kind = document.querySelector('.tasks') ? 'tasks' : document.querySelector('.mcols') ? 'messages' : ''; if (kind) fold2Set(kind, fold2(kind), false); }
-  let railWas = null; addEventListener('resize', () => { const o = railOpen(); if (o !== railWas) { railWas = o; fold2Fit(); } });
+  // the second menu of the page open, shown as it is kept for the first menu's way now, or as it fits: after the first is folded or opened, and as the window changes
+  function fold2Fit() { const box = document.querySelector('.tasks, .mcols'), kind = !box ? '' : box.classList.contains('tasks') ? 'tasks' : 'messages'; if (kind && box.classList.contains('f2') !== fold2(kind)) fold2Set(kind, fold2(kind), false); }
+  addEventListener('resize', () => { if (railOver && (innerWidth > 960 || innerWidth <= 690)) railOverSet(false); const f = document.body.classList.contains('folded'); railDraw(); if (f !== document.body.classList.contains('folded')) tools(); fold2Fit(); });
+  // The first stop of the Tab key: past the menu, to the page, which would take one press for every entry
+  function skipLink() {
+    if (document.querySelector('.skip')) return;
+    const a = document.createElement('a'); a.className = 'skip'; a.href = '#main'; a.textContent = Tx('SaySkipToThePage', "Skip to the page"); document.body.prepend(a);
+    a.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); $('main').tabIndex = -1; $('main').focus({ preventScroll: true }); });
+  }
   function chrome(name) {
+    skipLink();
     /* The left menu is the ledger's: every entry and every button of it is an entity placed under @LeftMenu, in its order,
        and what the link that places one says decides whose menu it is in (leftmenu.js). So the menu is changed on the
        ledger: its entries, their order, their names and their covers. The page holds no list of its own; NAV is what it
@@ -165,80 +214,50 @@
     const isCur = e => onIt() ? at(e) === whole : e[0] === name || at(e) === openAt || (!!e[5] && !!APP_VIEWS[name] && String(APP_VIEWS[name]).toLowerCase() === e[5]);
     const cur = e => isCur(e) ? ' aria-current="page"' : '';
     const label = e => e[1] ? W(e[1]) : e[3], draw = e => (e[4] || (e[1] ? pic(e[1], e[2]) : icon(e[2]))) + (e[0] === 'notifications' || e[5] === 'notifications' ? '<i class="nbadge" data-nbadge hidden></i>' : '');
-    // The menu as the site and the member shape it on the ledger: an app either of them blocks is left out, and an entry
-    // that is had by following is in the menu of a member who follows it and of everyone on a site that follows it.
-    const hide = new Set([...((SITE.menu && SITE.menu.hide) || []), ...((ME && ME.menu && ME.menu.hide) || [])]), bornOf = e => String(e[1]).toLowerCase();
-    // an app the site follows is in the menu of everyone there who can open it: not a visitor's when it asks for a sign-in,
-    // and an administrator's alone while it sits under a superpower
-    const sites = ((SITE.menu && SITE.menu.add) || []).filter(a => (ME || !a.members) && (!a.gated || (ME && ME.admin)));
-    const follows = new Set([...sites, ...((ME && ME.menu && ME.menu.add) || [])].map(a => a.born));
     // an entry as it is drawn: where it leads, no name of this code's (the ledger's own is shown), an icon to fall back on, its name, its picture, what the open page is matched by, the entry itself
     const spare = Object.fromEntries(NAV.map(x => [String(x[1]).toLowerCase(), x[2]]));      // the picture drawn where an entry's own cover cannot be: the one this page drew for it before the list was the ledger's
     const entry = e => [e.href, '', 'grid', e.name, coverIcon(e.cover, spare[e.key] || 'grid'), e.key || e.born, e];
     const profile = role('profile')[0], mine = ME ? ['/@' + ME.handle, '', 'user', ME.name || ME.handle, profile ? coverIcon(profile.cover, 'user') : '', '', profile || null] : null;
     let menu, all;
-    /* The member's own menu on this site: where they made one, from the cog at the foot of the open menu, it is the menu:
-       the apps they chose, in their order, then their profile. The big button, the fold and the list at the foot stay as
-       the ledger has them. An entry keeps what the ledger's own list calls it here. */
-    const own = ME && ME.menu && Array.isArray(ME.menu.own) && ME.menu.own.length ? ME.menu.own : null;
-    // a pinned entity is its picture and name, a pinned intent its hashtag (the picture of the AI app it references, where it
-    // references one), and one that an app opens the picture of that app; each stands in the menu where it was put, among the apps
+    // a pinned entity is its picture and name, a pinned intent its hashtag (under the picture of the AI app it references, where it does), and one an app opens is under the picture of that app
     const pinned = o => [o.href, '', o.pin === 'entity' ? 'user' : 'hashtag', o.pin === 'intent' && !o.app ? o.hashtag : o.name, o.app ? coverIcon(o.cover, 'grid') : o.pin === 'entity' ? avatar(o) : o.cover ? coverIcon(o.cover, 'hashtag') : icon('hashtag'), '', { ...o, says: {} }];
-    if (own) {
-      menu = own.map(o => { if (o.pin) return pinned(o); const known = listed.find(x => x.born === o.born); return entry({ ...o, key: known ? known.key : '', says: {} }); });
+    /* Which menu it is: the closest, with what the member pinned and sorted themselves over it. The server says it (leftmenu.js): theirs
+       (ME.menu.list), else the site's (SITE.menu.list, the same for everybody, so what its reader is not shown is left out here), and where
+       there is neither, everyone's, which is the ledger's own list. An entry keeps what the ledger's list calls it here. Then the
+       member's profile, last. */
+    const given = (ME && ME.menu && ME.menu.list) || (SITE.menu && SITE.menu.list && SITE.menu.list.filter(a => (ME || !a.members) && (!a.gated || (ME && ME.admin)))) || null;
+    if (given) {
+      menu = given.map(o => { if (o.pin) return pinned(o); const known = listed.find(x => x.born === o.born); return entry({ ...o, key: known ? known.key : '', says: {} }); });
       all = [...menu, ...(mine ? [mine] : [])];
     } else if (ledgers) {
-      // an entry of everyone's menu is offered to whoever can open it: a visitor is not offered one the ledger keeps for members. An entry had by
-      // following is in the menu of whoever follows it (a site's follows are already held to who may open the app, above)
-      const shown = e => opens(e) && !hide.has(e.born) && (e.says.follow ? follows.has(e.born) : (!!ME || !e.members));
-      // An app the site follows is in its menu whether or not the ledger's list names it (Talk To Genie's own menu is made
-      // by links from its entity to the apps): after the list's entries, before the profile
-      const extra = sites.filter(a => !hide.has(a.born) && !listed.some(e => e.born === a.born)).map(a => entry({ ...a, key: '', says: {} }));
-      menu = [...listed.filter(e => plain(e) && shown(e)).map(entry), ...extra];
-      // the member's own profile stands where the ledger places it among the entries
-      all = listed.flatMap(e => e.says.profile ? [...extra, ...(mine ? [mine] : [])] : plain(e) && shown(e) ? [entry(e)] : []);
-      if (!listed.some(e => e.says.profile)) all.push(...extra);
-      /* A site that put its menu in order, in its Default Left Menu: its entries in that order, an entry it does not name
-         after them as they came, then the member's profile, as with a member's own menu. Which entries there are is still
-         what the site follows and blocks. */
-      const order = SITE.menu && Array.isArray(SITE.menu.order) && SITE.menu.order.length ? new Map(SITE.menu.order.map((b, i) => [String(b).toLowerCase(), i])) : null;
-      if (order) {
-        const rank = (e, i) => { const b = String((e[6] && e[6].born) || e[5] || '').toLowerCase(); return order.has(b) ? order.get(b) : 1e6 + i; };
-        menu = menu.map((e, i) => [rank(e, i), e]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
-        all = [...menu, ...(mine ? [mine] : [])];
-      }
-      // the apps the site put in it with what they open on (Documents with #about): each at its place, and one with none after the entries
-      const stand = ((SITE.menu && SITE.menu.pins) || []).filter(o => (ME || !o.members) && (!o.gated || (ME && ME.admin)));
-      for (const o of stand) menu.splice(o.num ? Math.min(o.num - 1, menu.length) : menu.length, 0, pinned(o));
-      if (stand.length) all = [...menu, ...(mine ? [mine] : [])];
+      // an entry of everyone's menu is offered to whoever can open it: a visitor is not offered one the ledger keeps for members
+      const shown = e => plain(e) && !e.says.follow && opens(e) && (!!ME || !e.members);
+      menu = listed.filter(shown).map(entry);
+      all = listed.flatMap(e => e.says.profile ? (mine ? [mine] : []) : shown(e) ? [entry(e)] : []);      // the member's own profile stands where the ledger places it among the entries
     } else {
-      const seen = new Set(), added = [...sites, ...((ME && ME.menu && ME.menu.add) || [])].filter(a => !hide.has(a.born) && !NAV.some(e => bornOf(e) === a.born) && !seen.has(a.born) && seen.add(a.born)).map(a => [a.href, '', 'grid', a.name, coverIcon(a.cover, 'grid'), a.born]);
-      menu = [...NAV.filter(e => !hide.has(bornOf(e))), ...added];
+      menu = NAV.slice();
       all = ME ? [...menu, mine] : menu.filter(x => x[0] !== 'saved' && x[0] !== 'messages' && x[0] !== 'tasks' && x[0] !== 'notifications');
     }
-    // with the site's menu, a member's pins come after its entries, but for one the site has in it
-    const loose = !own && ME && ME.menu && Array.isArray(ME.menu.pins) ? ME.menu.pins.map(pinned).filter(e => !menu.some(x => at(x) === at(e))) : [];
-    if (loose.length) { menu = [...menu, ...loose]; all = [...all, ...loose]; }
     const button = k => role('button').find(e => (k === 'member' ? !e.says.visitor && !e.says.admin : e.says[k])) || null;      // the big button under the menu: a member's, a visitor's, an administrator's second one
-    // the list at the foot: an entry that says "site" is offered only on a site that follows it (Who to Follow, on the four sites that adopted it)
-    const adopted = new Set(((SITE.menu && SITE.menu.add) || []).map(a => a.born)), footOf = role('foot').find(e => !['recentlycreated', 'aichats'].includes(String(e.born).toLowerCase())) || null;
-    // `now`: the entries drawn, as what a member's own menu starts from
-    // Recently Created is a list at the foot too, of its own: for a signed-in member, on every page but the home page, until
-    // the site or the member leaves it out
-    const recentOf = role('foot').find(e => String(e.born).toLowerCase() === 'recentlycreated') || null;
-    chromeMenu = { ledgers, fold: role('fold')[0] || null, foot: footOf && (!footOf.says.site || adopted.has(footOf.born)) ? footOf : null, now: menu.map(e => e[6]).filter(e => e && e.handle && !e.pin).map(e => ({ handle: e.handle, name: e.name, cover: e.cover })), recent: recentOf && ME && name !== 'home' && !hide.has(recentOf.born) ? recentOf : null,
-      aichats: (c => c && ME && name !== 'home' && !hide.has(c.born) ? c : null)(role('foot').find(e => String(e.born).toLowerCase() === 'aichats')) };      // AI Chats: a list at the foot of its own too, above Recently Created
+    // the list at the foot (Who to Follow): whether it shows here is the site's to say, as every widget is (wdgOn, page/menufoot.js)
+    const footOf = role('foot').find(e => !['recentlycreated', 'aichats'].includes(String(e.born).toLowerCase())) || null;
+    // Recently Created and AI Chats are lists at the foot too, of their own: for a signed-in member, on every page but the home
+    // page, where their widgets are on
+    const atFoot = b => (ME && name !== 'home' && role('foot').find(e => String(e.born).toLowerCase() === b)) || null;
+    chromeMenu = { ledgers, list: menu.map(e => e[6]).filter(Boolean), fold: role('fold')[0] || null, foot: footOf, recent: atFoot('recentlycreated'), aichats: atFoot('aichats') };
     document.body.classList.toggle('at-home', name === 'home');
-    // Every page keeps the site's one width, so nothing moves left or right from page to page. Only a sheet takes the whole
-    // screen, over everything, with its back arrow to return; Focus is a window over the page.
-    document.body.classList.remove('wide');
+    // Every page keeps the site's one width, so nothing moves left or right from page to page; Messages and Tasks, with a list
+    // of their own beside what is open, go on into the empty space at their right. Only a sheet takes the whole screen, over
+    // everything, with its back arrow to return; Focus is a window over the page.
+    document.body.classList.toggle('roomy', name === 'messages' || name === 'tasks');
     document.body.classList.toggle('full', name === 'sheet');
     // the entry of the page open wears its icon solid: where its classes say "far " (regular), they say "fas " (solid)
     // instead, and nothing changes for an icon that is not regular
     const drawn = e => { const h = draw(e); return isCur(e) ? h.replace(/(<i class="(?:[^"]*\s)?)far (?=[^"]*")/, '$1fas ') : h; };
-    const numKey = e => e === mine ? 'myprofile' : e[6] && e[6].born ? String(e[6].born).toLowerCase() : String(e[5] || e[0] || '').toLowerCase(), num = e => !e[6] || !e[6].pin ? '<b class="mnum" data-mnum hidden></b>' : e[6].app ? '' : '<b class="mnum">' + n(e[6].count || 0) + '</b>';
+    const numKey = e => e === mine ? 'myprofile' : e[6] && e[6].born ? String(e[6].born).toLowerCase() : String(e[5] || e[0] || '').toLowerCase(), num = e => e[6] && e[6].pin ? '' : '<b class="mnum" data-mnum hidden></b>';
     const tip = e => e[6] && e[6].app ? ' title="' + Hx('SayIn8hig', "{} in {}", esc(e[3]), esc(e[6].by)) + '"' : '';      // which app opens it
-    $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + tip(e) + cur(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
+    const keyed = e => { const k = e === mine ? '' : menuKey(e[6]); return k ? ' data-k="' + esc(k) + '"' : ''; };      // what a pin and the order of the menu know it by (page/leftmenupins.js)
+    $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + tip(e) + cur(e) + keyed(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
     // the one big button: write when signed in, sign in when not. On a ledger that lists the menu, it is the entry the list marks as the button
     const big = ledgers ? button(ME ? 'member' : 'visitor') : null, bigName = big ? big.name : ME ? W('NewIdea') : W('login');
     /* The bar at the foot of a phone is the left menu. First, and always there, the button that writes an intent, "in a
@@ -248,23 +267,23 @@
        the strip is the cog that opens the Left Menu Editor, which a wide screen keeps at the foot of its open menu. The
        strip stays where the reader left it from page to page; arriving on a page whose entry is past the edge, it opens
        on that entry. */
-    const barRow = (e, cls) => '<a' + (cls ? ' class="' + cls + '"' : '') + ' href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '</a>';
+    const barRow = (e, cls) => '<a' + (cls ? ' class="' + cls + '"' : '') + ' href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + keyed(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '</a>';
     const stripWas = $('tabstrip'), stripAt = stripWas ? stripWas.scrollLeft : -1;
     /* A visitor's bar is the one button that signs in, and nothing else. It leads where the site's own sign-in button leads,
        its login page, on every domain alike. */
     $('tabbar').innerHTML = !ME ? '<a class="tabsignin" href="' + esc(big && big.href ? big.href : urlOf('login')) + '"' + (name === 'login' ? ' aria-current="page"' : '') + '>' + icon('user') + '<span>' + Hx('SayLogInOrSignUp', "Log in or sign up") + '</span></a>'
       : '<a class="tabnew" href="#" data-compose aria-label="' + esc(bigName) + '" title="' + esc(bigName) + '">' + icon('plus') + '</a>' + barRow(mine, 'tabme')
       + '<div class="tabstrip" id="tabstrip">' + all.filter(e => e !== mine).map(e => barRow(e)).join('')
-      + (!ME.viaKey && ME.ideation ? '<button type="button" class="tabcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '') + '</div>';
+      + (menuMine() ? '<button type="button" class="tabcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '') + '</div>';
     const strip = $('tabstrip'), here = strip ? strip.querySelector('[aria-current="page"]') : null;
     if (!strip) { /* a visitor's bar has no strip */ }
     else if (stripAt >= 0) strip.scrollLeft = stripAt;
     else if (here && strip.clientWidth) { const at = here.getBoundingClientRect().left - strip.getBoundingClientRect().left; if (at + here.offsetWidth > strip.clientWidth) strip.scrollLeft = at - (strip.clientWidth - here.offsetWidth) / 2; }
-    if (!sug.all && (chromeMenu.foot || !ledgers)) sugLoad(); else sugDraw();
-    pinsDraw(); recentDraw(); aiChatsDraw(); widgetsDraw();
+    if (!sug.all && (chromeMenu.foot || !ledgers) && wdgOn('whotofollow')) sugLoad(); else sugDraw();
+    recentDraw(); aiChatsDraw(); widgetsDraw();
     if (ME && !refRead) setTimeout(() => { if (!refRead) refData(); }, 200);      // the writing window's menus, read once the page has settled, so they open at once      // a site that does not offer the list does not ask for it
     bell(); menuNums(); menuPaint();
-    chromeAt = name; document.body.classList.toggle('folded', folded()); tools(); lookOwn(); designOwn();
+    chromeAt = name; railDraw(); tools(); lookOwn(); designOwn();
     $('intentbtn').innerHTML = big ? coverIcon(big.cover, ME ? 'feather' : 'user') + '<span>' + esc(big.name) + '</span>' : ME ? pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span>' : pic('login', 'user') + '<span>' + esc(W('login')) + '</span>';
     $('intentbtn').href = ME ? '#' : big ? big.href : urlOf('login'); $('intentbtn').toggleAttribute('data-compose', !!ME);      // signed in, it opens the composer over the page; it has no page of its own
     $('intentbtn').setAttribute('aria-label', bigName);
@@ -280,13 +299,14 @@
     for (const el of [$('brand'), $('mbrand')]) {            // every site wears its own name and logo
       el.innerHTML = avatar({ cover: SITE.logo, name: SITE.name }, 'b') + '<span>' + esc(SITE.name) + '</span>';
       el.classList.toggle('long', String(SITE.name).length > (el.id === 'brand' ? 9 : 11));      // in the menu, a name of ten letters is set smaller too, so it stays on one line (Atlas Camp)
-    }
+    }    railFit(true); wholeHandle();      // on a phone, the handle that brings the whole menu up (page/wholemenu.js)
   }
   // On a site's home page its background picture or video fills the whole window, behind the three columns.
   function backdrop(on) {
     const box = $('backdrop'), bg = SITE.background || '';
     document.body.classList.toggle('lit', on && !!bg);
     document.body.classList.toggle('ink-dark', on && !!bg && SITE.ink === 'dark');     // a bright picture: the ledger says to write over it in black
+    railFit();                                               // over a picture the menu's entries scroll in a box of their own
     if (!box || !bg) return;
     let v = box.querySelector('video');
     if (on && !box.firstChild) {

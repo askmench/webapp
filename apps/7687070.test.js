@@ -54,4 +54,13 @@ t('amounts as written', () => {
   assert.strictEqual(amountOf('12,5'), 12.5);
   assert.strictEqual(amountOf('none'), null);
 });
-console.log('payroll: ' + passed + ' tests passed');
+// The number beside Payroll: a period that is over and whose pay day is today or still to come, of each space they run whose payroll is set
+(async () => {
+  const names = ['Payroll', 'PayrollFrequency', 'PayrollPayDays', 'PayrollStartsOn', 'PayrollNotes', 'PayrollStart', 'PayrollEnd', 'PayrollPayDate', 'PayrollExpense', 'PayrollAdjustment', 'PayrollHourlyRate', 'PayrollRent', 'PayrollSemimonthly'], k = Object.fromEntries(names.map((h, i) => [h.toLowerCase(), 700 + i]));
+  const due = async (day, runs) => { const set = { 1: '22,7', 2: '20,7' };      // two spaces, paid on the 22nd and on the 20th; a third with no payroll
+    const q = async (sql, a = []) => (/SELECT DISTINCT l\.entity_in FROM mench\.chains/.test(sql) ? [{ entity_in: 1 }, { entity_in: 2 }] : /entity_out, value FROM mench\.links WHERE type = \$1 AND entity_in = \$2/.test(sql) ? (a[0] === k.payrollfrequency ? [{ id: 1, entity_out: k.payrollsemimonthly, value: null }] : a[0] === k.payrollpaydays ? [{ id: 2, entity_out: k.payroll, value: set[a[1]] }] : []) : []);
+    return require('./7687070')({ q, pool: null, pub: {}, idsOf: async () => k, admins: new Set(), spacesApp: { mine: async () => [1, 2, 3].map(id => ({ id, handle: 'T' + id, runs: runs.includes(id) })) }, portfolio: {}, OPEN: '', LIMITS: [], GRANTED: () => '', present: async () => [], now: () => Date.parse(day + 'T20:00:00Z') }).due({ id: 5 }); };
+  const got = []; for (const [day, runs] of [['2026-12-14', [1, 2, 3]], ['2026-12-16', [1, 2, 3]], ['2026-12-21', [1, 2, 3]], ['2026-12-22', [1, 2, 3]], ['2026-12-23', [1, 2, 3]], ['2026-12-16', [2]], ['2026-12-16', []]]) got.push(await due(day, runs));
+  t('what is to pay now: from the end of a period to its pay day, of the spaces one runs', () => assert.deepStrictEqual(got, [0, 2, 1, 1, 0, 1, 0]));
+  console.log('payroll: ' + passed + ' tests passed');
+})().catch(e => { console.error('FAILED: ' + e.message); process.exitCode = 1; });

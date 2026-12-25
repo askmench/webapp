@@ -9,7 +9,7 @@ const BROWSER = new Set([...Object.getOwnPropertyNames(globalThis), 'arguments',
   requestAnimationFrame cancelAnimationFrame requestIdleCallback cancelIdleCallback scrollTo scrollBy innerWidth innerHeight scrollX scrollY pageYOffset devicePixelRatio visualViewport getComputedStyle addEventListener removeEventListener
   Image Audio Option Node NodeFilter Element HTMLElement HTMLInputElement HTMLTextAreaElement HTMLDialogElement HTMLAnchorElement Range Selection DOMParser MutationObserver ResizeObserver IntersectionObserver CSS FileReader DataTransfer
   MediaRecorder MediaStream AudioContext webkitAudioContext OfflineAudioContext SpeechRecognition webkitSpeechRecognition speechSynthesis SpeechSynthesisUtterance XMLHttpRequest KeyboardEvent MouseEvent PointerEvent InputEvent ClipboardItem
-  Notification createImageBitmap OffscreenCanvas Path2D EventSource isSecureContext closed parent top opener origin crypto indexedDB PasswordCredential PublicKeyCredential`.split(/\s+/)]);
+  Notification createImageBitmap OffscreenCanvas Path2D EventSource isSecureContext closed parent top opener origin crypto indexedDB PasswordCredential PublicKeyCredential CloseWatcher`.split(/\s+/)]);
 function unknown(src, given) {
   const ast = acorn.parse(src, { ecmaVersion: 'latest', allowReturnOutsideFunction: true, allowHashBang: true, locations: true }), said = new Set(), used = [];
   const bind = p => { if (!p) return; if (p.type === 'Identifier') said.add(p.name); else if (p.type === 'ObjectPattern') p.properties.forEach(x => bind(x.type === 'RestElement' ? x.argument : x.value)); else if (p.type === 'ArrayPattern') p.elements.forEach(bind);

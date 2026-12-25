@@ -1,0 +1,53 @@
+// The left menu on a window it is taller than and on a tablet, and the second menu of Tasks and Messages: the code that decides
+// is run here on a menu made of numbers. How it looks was tried in a browser, on eight sizes of window. Run: node page/shell.menu.test.js
+// What Mench is, in full: https://mench.com/about
+'use strict';
+const assert = require('assert'), fs = require('fs'), path = require('path'), vm = require('vm');
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const shell = read('page/shell.js'), css = read('web/styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
+let passed = 0;
+const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
+
+test('an edge with entries past it is marked; a page arrived at brings its entry in, once, and never after a press inside the menu', () => {
+  const from = shell.indexOf('let railAt = null'), to = shell.indexOf("document.addEventListener('click', e => { railPressed");
+  assert.ok(from > 0 && to > from, 'railFit is not where it was');
+  // a menu of 22 entries of 32px under a logo of 60, on a window of 690 whose foot holds the group's 150
+  const run = (path, current, pressed) => { const marks = new Set(), rail = { scrollTop: 0, offsetHeight: 690, style: { setProperty() {} }, classList: { toggle: (k, on) => on ? marks.add(k) : marks.delete(k) } };
+    const row = i => ({ getBoundingClientRect: () => ({ top: 61 + i * 32 - rail.scrollTop, bottom: 61 + i * 32 + 32 - rail.scrollTop, height: 32 }) }), at = y => ({ offsetHeight: 60, getBoundingClientRect: () => ({ top: y, bottom: y }) });
+    const nav = { firstElementChild: row(0), lastElementChild: row(21), querySelector: () => current === null ? null : row(current) };
+    const box = { location: { pathname: path }, document: { querySelector: () => rail }, $: id => id === 'nav' ? nav : id === 'brand' ? at(60) : at(540), Math };
+    vm.createContext(box); vm.runInContext(shell.slice(from, to) + ';railPressed = ' + pressed + ';railFit(true); this.fit = railFit;', box);
+    return { rail, marks, fit: box.fit }; };
+  const top = run('/search', 0, false); assert.strictEqual(top.rail.scrollTop, 0); assert.deepStrictEqual([...top.marks], ['under'], 'entries are past the foot and it is not marked, or the logo is');
+  const far = run('/loops', 20, false); assert.strictEqual(far.rail.scrollTop, 61 + 21 * 32 - 540 + 32, 'the open page\'s entry, past the foot, was not brought in with one more'); assert.ok(far.marks.has('over'), 'entries are past the logo and it is not marked');
+  far.rail.scrollTop = 0; far.fit(true); assert.strictEqual(far.rail.scrollTop, 0, 'the menu moved under a reader who had moved it themselves');
+  assert.strictEqual(run('/loops', 20, true).rail.scrollTop, 0, 'a press inside the menu moved it');
+  assert.strictEqual(run('/anote', null, false).rail.scrollTop, 0, 'a page with no entry moved the menu');
+});
+
+test('the second menu starts as wide in the page as in its styles, and gives way in Messages down to 240px', () => {
+  const said = /const SIDE_DEFAULT = \{ tasks: (\d+), messages: (\d+) \};/.exec(shell); assert.ok(said, 'the width a second menu starts at is not said in the page');
+  assert.deepStrictEqual([Number(said[1]), Number(said[2])], [216 + 25, 340 + 25]);
+  assert.ok(css.includes('--side: min(var(--side-w, ' + said[1] + 'px), 100% - 360px)') && css.includes('--side: min(var(--side-w, max(240px, min(' + said[2] + 'px, 100% - 480px))), 100% - 360px)'), 'the styles start it at another width than the page says');
+});
+
+test('it starts open where the page beside it keeps 480px, and always beside a menu that is its icons; the reader\'s own choice counts first', () => {
+  const from = shell.indexOf('  const SIDE_DEFAULT = '), sides = shell.slice(from, shell.indexOf('  const sideStyle = ', from));
+  const at = (page, { open = true, kept = null, own = 0 } = {}) => vm.runInNewContext(sides + ';fold2("messages") ? "folded" : "open"', { ME: { kept: { widths: own ? { messages: own } : {} } }, $: () => ({ clientWidth: page }), railWide: () => open, stored: () => kept, fold2Key: k => k, Math });
+  assert.deepStrictEqual([720, 721, 846, 926].map(w => at(w)), ['folded', 'open', 'open', 'open'], '240px for the list, and 480 beside it');
+  assert.deepStrictEqual([at(685, { open: false }), at(846, { own: 324 }), at(800, { own: 324 }), at(1166, { kept: '1' }), at(700, { kept: '0' })], ['open', 'open', 'folded', 'folded', 'open']);
+});
+
+test('on a tablet one press opens the whole menu over the page, which waits; a press beside it, Escape, Minimize Menu or going somewhere closes it', () => {
+  const from = shell.indexOf('  let railOver = false'), code = shell.slice(from, shell.indexOf('  /* A menu taller than the window', from)); assert.ok(from > 0);
+  const on = {}, cls = new Set(), main = { inert: false }, shade = [], focus = [], rail = { style: { setProperty: (k, v) => { rail[k] = v; } }, getBoundingClientRect: () => ({ left: 44.5 }) };
+  const document = { body: { classList: { toggle: (k, v) => { v ? cls.add(k) : cls.delete(k); } }, appendChild: x => shade.push(x) }, querySelector: q => ({ '.rail': rail, '.main': main, '.railshade': shade[0], '[data-fold]': { focus: () => focus.push('arrow') } })[q] || null,
+    createElement: () => ({ addEventListener: (k, f) => { on['beside ' + k] = f; }, remove: () => shade.pop() }), addEventListener: (k, f) => { on[k] = f; } }, nothing = () => {};
+  const box = { document, $: () => ({ querySelector: () => ({ focus: () => focus.push('entry') }) }), railDraw: nothing, tools: nothing, tipGone: nothing, sugDraw: nothing, railFit: nothing, backCloses: () => nothing, addEventListener: (k, f) => { on[k] = f; }, setTimeout: f => f(), Math };
+  const { set, is } = vm.runInNewContext(code + ';({ set: railOverSet, is: () => railOver })', box), state = () => [is(), cls.has('railover'), main.inert, shade.length];
+  const open = () => { set(true); assert.deepStrictEqual(state(), [true, true, true, 1]); }, shut = how => assert.deepStrictEqual(state(), [false, false, false, 0], how);
+  open(); assert.strictEqual(rail['--rail-x'], '44.5px', 'its icons would move'); on['beside click'](); shut('a press beside it'); open(); let kept = 0; on.keydown({ key: 'Escape', preventDefault: () => kept++ }); shut('Escape'); assert.strictEqual(kept, 1);
+  open(); on.click({ target: { closest: q => q.includes('.rail a') } }); shut('going somewhere'); open(); on.click({ target: { closest: () => null } }); assert.strictEqual(is(), true, 'a press on the menu itself closed it'); on.popstate(); shut('a page back'); assert.deepStrictEqual(focus.slice(0, 2), ['entry', 'arrow']);
+});
+
+console.log(passed + ' tests of the menu on a small window passed.');

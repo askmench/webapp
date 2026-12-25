@@ -116,6 +116,7 @@
     w = spacesBy(w.id); if (!w) return;
     if (what === 'edit') { mySpaces.at = 0; return act('editEntity', { k: 'entity', entity: w.handle }); }      // its own window, as for any entity; what is saved there shows on its line (page/act.js)
     if (what === 'copyHandle') return copyText('@' + w.handle);
+    if (what === 'pin' || what === 'unpin') return pinDo(what, { entity: w.handle });
     if (what === 'add') return spacesAdd(w);
     if (what === 'move') return spacesWhere([w]);
     if (what === 'archive' || what === 'unarchive') return spacesShelve(w, what === 'archive');
@@ -274,7 +275,7 @@
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-wsmenu]'), w = b && spacesBy(b.closest('[data-wsid]').dataset.wsid); if (!w) return;
     e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === b) return taskMenuClose();
-    const can = spacesCan(w), or = { add: 'plus', move: 'arrow-right' };
+    const pin = pinCan({ entity: w.handle }), can = { ...spacesCan(w), pin: pin === 'pin', unpin: pin === 'unpin' }, or = { add: 'plus', move: 'arrow-right', pin: 'plus', unpin: 'times' };
     dotsMenu(b, menuChoices('TaskTeamMenu').filter(x => can[x.key]).map(x => [x.key, coverIcon(x.cover, or[x.key] || 'circle-info'), x.key === 'edit' ? menuFill(x.name, [Tx('SaySpace5mps', "{space}")]) : x.name, x.key === 'delete'])); tk.menu.space = w;
   }, true);
   let wsSeen = null;

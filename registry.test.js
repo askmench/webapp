@@ -33,6 +33,11 @@ test('what the ledger lacks is written once, as its owner, each entity under its
   assert.deepStrictEqual(w.wrote, [[7, OWNER, ENTITY, '@NewList\nfar fa-list\nNew list\nWhat it is.'], [7, OWNER, INCLUDE, 50, 1001, 3, null], [7, OWNER, ENTITY, '@NewEntry\nfar fa-star\nNew entry'], [7, OWNER, INCLUDE, 1001, 1003, 1, 'first'], [7, OWNER, INCLUDE, 50, 51, 9, null]]);
   assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, ...want }), { entities: 0, links: 0, changes: 0 }); assert.strictEqual(w.locks, 1, 'the ledger was locked with nothing to write');
 });
+test('an entity that names whose it is is written as theirs, with where it stands, and the others as the site', async () => {
+  const w = ledger({ menus: 50 }), entities = [{ handle: 'OfTheSite', name: 'a', cover: '', under: [['Menus', 1]] }, { by: 'Shervin', handle: 'OfHis', name: 'b', cover: '', under: [['Menus', 2]] }];
+  await registry.write(w.pool, { domain: 7, creator: 7, by: '', entities });
+  assert.deepStrictEqual(w.wrote.map(x => x[1]), [7, 7, OWNER, OWNER]);
+});
 test('a handle the ledger ever held, and a placement it ever held, are not written again', async () => {
   const w = ledger({ menus: 50, oldentry: 51, newlist: 60 }, [[50, 51]]), n = await registry.write(w.pool, { domain: 7, ...want });
   assert.deepStrictEqual(n, { entities: 1, links: 1, changes: 0 }); assert.strictEqual(w.wrote[1][3], 60);
@@ -52,6 +57,14 @@ test('a description that a change of the code makes untrue is said anew, once, a
   assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, changes }), { entities: 0, links: 0, changes: 0 }); assert.strictEqual(w.locks, locks, 'the ledger was locked with nothing to write');
   const more = [{ handle: 'AIFeatures', was: 'It costs you.', now: 'It costs you. You see how much.' }]; assert.strictEqual((await registry.write(w.pool, { domain: 7, changes: more })).changes, 1);
   held[0].bio = 'It costs you. You see how much.'; assert.strictEqual((await registry.write(w.pool, { domain: 7, changes: more })).changes, 0, 'a sentence added after another is added once');
+});
+test('a link that takes the place of another is written over it in one chain, once, and not where that one is gone', async () => {
+  const w = ledger({ power: 50, app: 51, groups: 52 }, [[50, 51]]), links = [['Power', 'Groups', null, null, 'App']]; let there = [{ id: 77, num: '4' }];
+  const ask = w.pool.query, over = async (sql, args) => /^SELECT l\.id, l\.num FROM mench\.links l/.test(sql) ? { rows: args[0] === 50 && args[1] === 51 ? there : [] } : ask(sql, args);
+  w.pool = { query: over, connect: async () => ({ query: over, release() {} }) };
+  assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, links }), { entities: 0, links: 1, changes: 0 }); assert.deepStrictEqual(w.wrote, [[7, OWNER, INCLUDE, 50, 52, '4', null, 77]]);
+  assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, links }), { entities: 0, links: 0, changes: 0 }, 'moved twice');
+  there = []; w.linked = []; w.wrote = []; assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, links }), { entities: 0, links: 0, changes: 0 }); assert.deepStrictEqual(w.wrote, [], 'what somebody took out by hand was put back');
 });
 test('a database that is away is waited for; any other trouble takes everything back', async () => {
   const w = ledger({ menus: 50, oldentry: 51 }, [], 2), said = []; assert.strictEqual((await registry.write(w.pool, { domain: 7, ...want, log: m => said.push(m) })).entities, 2); assert.strictEqual(said.length, 1);

@@ -21,12 +21,8 @@
       + (ac.rows.length ? '<ul>' + ac.rows.map(acRow).join('') + '</ul>' : '<p class="dim acnone">' + Hx('SayNoChatsYetPressToAskAllYourAIAgents3r8s', "No chats yet. Press + to ask all your {AI agents}.") + '</p>') : '';
     box.hidden = !box.innerHTML;
   }
-  const aiChatsSet = async show => { const r = await post('/api/act', { verb: 'block', entity: H('AIChats'), on: !show }).catch(() => null);
-    if (!r || r.ok === false) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    const me = await ask('/api/me'); if (me && me.entity) ME = me.entity; render(); };
   document.addEventListener('click', async e => {
     if (e.target.closest('[data-ainew]')) { e.preventDefault(); return acNew(); }
-    if (e.target.closest('[data-aion]')) { e.preventDefault(); return aiChatsSet(true); }
     const more = e.target.closest('[data-aimore]');
     if (more) { e.preventDefault(); more.disabled = true; const r = await get('/api/aichats?n=40&before=' + encodeURIComponent(more.dataset.aimore)).catch(() => null);
       if (!r || !r.rows) { more.disabled = false; return; }
@@ -37,9 +33,9 @@
     document.title = W('AIChats') + ' | ' + SITE.name;
     const [r, m] = await Promise.all([get('/api/aichats?n=40'), get('/api/messages').catch(() => null)]);
     if (!r || !r.rows) return appHead('AIChats') + empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    const off = ((ME.menu && ME.menu.hide) || []).includes('aichats'), threads = ((m && m.ai) || []).filter(t => t && t.app);
+    const threads = ((m && m.ai) || []).filter(t => t && t.app);
     return appHead('AIChats', '<b class="hnum">' + n(r.total) + '</b>')
-      + '<p class="sample">' + Hx('SayEveryConversationYouStartedWithAnAIAgentAVer88hr', "Every {conversation} you started with {an AI agent}, {a version} of one, or all of them at once, newest first.") + (off ? ' <button type="button" class="u" data-aion>' + Hx('SayShowTheLatestInMyLeftMenu', "Show the latest in my {left menu}") + '</button>' : '') + '</p>'
+      + '<p class="sample">' + Hx('SayEveryConversationYouStartedWithAnAIAgentAVer88hr', "Every {conversation} you started with {an AI agent}, {a version} of one, or all of them at once, newest first.") + '</p>'
       + '<p class="acgo"><button type="button" class="btn" data-ainew>' + icon('plus') + '<span>' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your {AI agents}") + '</span></button></p>'
       + '<h2 class="sec"><span>' + Hx('SayChats', "Chats") + '</span><b>' + n(r.total) + '</b></h2>'
       + (r.rows.length ? '<ul class="rclist aclist" id="aclist">' + r.rows.map(acLine).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-aimore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')

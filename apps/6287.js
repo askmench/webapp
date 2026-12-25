@@ -123,10 +123,8 @@ address but their entity's */
   };
   // whether this code draws a page for an app, by the handle it was born with; `alone`: one of its own, which a menu can lead to, and no tab of another app
   const hasPage = (b, alone) => { const st = APP_STATE[b]; return !!st && st[0] === 'live' && (st[1] === 'self' || (!alone && st[1] === 'tab')); };
-  // The apps of the old platform, read from the ledger (the entities under @apps), each with where it stands here.
-  // Members see the ones that are live. The members in ADMINS see all of them: it is the list of what is left to bring over.
-  async function apps(site, me) {
-    const admin = !!me && isAdmin(me);
+  // Every app under @apps that is not a connector, each with where it stands here: what the Apps page and the left menus choose from
+  async function appsRead() {
     // an app and the lists it is under are known by the handles they were born with, so a renamed app keeps its page and its place
     const rows = await q(`SELECT u.id, u.handle, ${born.BORN('u')} AS born, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
         ARRAY(SELECT ${born.BORN('g')} FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.intent_in IS NULL AND x.intent_out IS NULL) AS groups,
@@ -152,17 +150,22 @@ address but their entity's */
     const apps = rows.map(r => { const bot = talks.get(Number(r.id)), own = APP_STATE[r.born], paged = hasPage(r.born, true),
         st = paged ? own : bot && (bot.service || bot.all || bot.every || bot.makes) ? ['live', '', () => Sx('SayFollowItAndConnectYourOwnKeyItAnswersTheInte2v1d', "Follow it and connect your own key: it answers the {intents} where you reference it")] : own || ['waiting', '', WAIT.new], power = (r.powers || [])[0] || '', powerBorn = (r.powerborn || [])[0] || '';      // the superpower it needs, by the name the ledger gives it today (and the handle it was born with)
       const to = st[1] === 'self' ? r.handle : String(st[1] || '').startsWith('@') ? (rows.find(x => x.born === st[1].slice(1).toLowerCase()) || {}).handle : '';      // a page's address is the handle of its app, as the ledger spells it today
-      return { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, status: st[0], href: st[1] === '/' ? '/' : to ? '/' + to.toLowerCase() : bot && st[0] === 'live' ? '/@' + r.handle : '', note: st[2] ? st[2]() : '', power, powerBorn, ai: !!bot || undefined,
-        hidden: r.groups.some(g => /^hiddenapps?$/.test(g)), featured: featured.get(Number(r.id)) || 0, scheduled: r.groups.includes('cronjobs'),      // featured: its place on @FeaturedApps, from 1
+      return { id: Number(r.id), born: r.born, handle: r.handle, name: r.name, cover: r.cover, about: r.about, status: st[0], href: st[1] === '/' ? '/' : to ? '/' + to.toLowerCase() : bot && st[0] === 'live' ? '/@' + r.handle : '', note: st[2] ? st[2]() : '', power, powerBorn, ai: !!bot || undefined,
+        hidden: r.groups.some(g => /^hiddenapps?$/.test(g)), members: r.groups.includes('requirememberapps'), featured: featured.get(Number(r.id)) || 0, scheduled: r.groups.includes('cronjobs'),      // featured: its place on @FeaturedApps, from 1
         inputs: INPUTS[(r.ids || []).map(Number).find(id => INPUTS[id] !== undefined)] || '',
         // where the app opens once it has what it asks for: an address with {intent} or {entity} in it, or what the page does with them
         open: st[0] !== 'live' || paged ? '' : bot ? 'ask:{intent}' : APP_OPEN[r.born] || '' }; })
       .map(a => ({ ...a, inputs: a.open ? ['intent', 'entity'].filter(k => a.open.includes('{' + k + '}')).join(' ') : a.href ? '' : a.inputs }));      // what it is asked before it opens; an app that opens at its own address asks for nothing
-    const real = apps.filter(a => a.status !== 'word' && !connectors.has(a.id)).map(({ powerBorn, ...a }) => ({ ...a, held: powerBorn === 'superpowerofideation' }));
+    return apps.filter(a => a.status !== 'word' && !connectors.has(a.id)).map(({ powerBorn, ...a }) => ({ ...a, held: powerBorn === 'superpowerofideation' }));
+  }
+  // The apps, each with where it stands here. Members see the ones that are live. The members in ADMINS see all of them: it is the
+  // list of what is left to bring over.
+  async function apps(site, me) {
+    const admin = !!me && isAdmin(me), real = (await appsRead()).map(({ born: _, members: __, ...a }) => a);
     // An app under a superpower is an administrator's, but for the one superpower a member can hold today: Ideation, which
     // makes entities, so New Entity is in the App Store of a member who holds it
     const ideation = !admin && !!me && real.some(a => a.held && a.power) ? await holds(me.id, 'SuperpowerOfIdeation').catch(() => false) : false;
     return { admin, apps: (admin ? real : real.filter(a => a.status === 'live' && (a.href || a.open) && !a.hidden && (!a.power || (ideation && a.held)))).map(({ held, ...a }) => a) };
   }
-  return { appsOnIntent, opensOn, APP_STATE, hasPage, apps };
+  return { appsOnIntent, opensOn, APP_STATE, hasPage, appsRead, apps };
 };

@@ -8,8 +8,9 @@
        box:    the box that scrolls while a row is held near its top or foot (default: the list, if it scrolls)
        start:  called as a row is taken hold of;  moved(ol): once a row was let go somewhere else
        said(li, place, of): after a row was moved from the keyboard, to say where it is now
-       can(li): whether this row may be moved now (a field the reader may not change: no) */
-  function rowSorter(root, { rows, grip = '[data-lmegrip]', box = null, start = () => {}, moved = () => {}, said = null, held = 'lmedrag', can = () => true }) {
+       can(li): whether this row may be moved now (a field the reader may not change: no)
+       links: the rows are links (the menu itself): a row is carried by its link, once the pointer went further than a press does */
+  function rowSorter(root, { rows, grip = '[data-lmegrip]', box = null, start = () => {}, moved = () => {}, said = null, held = 'lmedrag', can = () => true, links = false }) {
     const sortable = el => { const li = el && el.closest ? el.closest(rows) : null; return li && can(li) ? li : null; };
     const rowsOf = ol => [...ol.children].filter(x => x.matches(rows));
     const moveTo = (li, to) => { const ol = li.parentNode, all = rowsOf(ol), cur = all.indexOf(li); if (to === cur || to < 0 || to >= all.length) return false;
@@ -28,14 +29,14 @@
       if (g.moved) moved(g.ol); };
     root.addEventListener('pointerdown', e => { if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
       const li = sortable(e.target); if (!li) return; const g = e.target.closest(grip);
-      if (!g && (e.pointerType !== 'mouse' || e.target.closest('button, a, input, select'))) return;
+      if (!g && (e.pointerType !== 'mouse' || e.target.closest(links ? 'button, input, select' : 'button, a, input, select'))) return;
       const ol = li.parentNode;
       drag = { li, ol, id: e.pointerId, y0: e.clientY, y: e.clientY, on: false, moved: false, raf: 0, box: ol.scrollHeight > ol.clientHeight + 1 ? ol : (box ? box(ol) : ol) };
       if (e.pointerType !== 'mouse') { try { ol.setPointerCapture(e.pointerId); } catch (err) { /* the finger is gone already */ } } });
     root.addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return;
       if (e.pointerType === 'mouse' && !(e.buttons & 1)) return end();      // the button was let go outside
       drag.y = e.clientY;
-      if (!drag.on) { if (Math.abs(e.clientY - drag.y0) < 4) return; drag.on = true; drag.li.classList.add('dragging'); root.classList.add(held); start(drag.li);
+      if (!drag.on) { if (Math.abs(e.clientY - drag.y0) < (links ? 9 : 4)) return; drag.on = true; drag.li.classList.add('dragging'); root.classList.add(held); start(drag.li);
         try { drag.ol.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is gone already */ } drag.raf = requestAnimationFrame(dragRun); }
       dragAt(e.clientY); });
     for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) root.addEventListener(k, e => { if (drag && e.pointerId === drag.id) end(); });

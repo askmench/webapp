@@ -132,6 +132,10 @@ test('a space says who an intent kept to it reaches: everyone who can open the i
   assert.deepStrictEqual(await a.reach({ id: P.eve, handle: 'eve' }, ['USA']), { ok: true, n: 0, in: 0, under: 0, above: 0, signed: 0, site: 0 }, 'a space that is not theirs says nothing');
   assert.deepStrictEqual((await a.list({ id: P.lou, handle: 'lou' }, { find: 'cana' })).found.map(t => t.handle), ['Canada']);
 });
+
+test('the number beside Spaces: who waits to be let into a space they run', async () => {
+  const a = app(); assert.deepStrictEqual(await Promise.all(['fay', 'eve', 'boss', 'cal', 'dee', 'lou'].map(h => a.asking({ id: P[h], handle: h }))), [1, 1, 1, 0, 0, 0], 'whoever runs Cleaning, or a space above it; not its members, nor who asks'); assert.strictEqual(await a.asking(null), 0);
+});
 test('the page moves a space only where the server would, and keeps its own tree', () => {
   const all = [{ id: 1, runs: true, under: 0, level: 1, below: 2, depth: 0 }, { id: 2, runs: true, under: 1, level: 2, below: 1, depth: 1 }, { id: 3, runs: true, under: 2, level: 3, below: 0, depth: 2 }, { id: 4, under: 0, level: 1, below: 1, depth: 0 }, { id: 6, runs: true, under: 4, level: 2, below: 0, depth: 1 }, { id: 5, runs: true, under: 0, level: 1, below: 0, depth: 0 }];
   const seen = { deepest: 3, list: all }, t = tree$(seen), ok = (w, to) => !!t.spacesFits(t.spacesBy(w), to ? t.spacesBy(to) : null), sits = (w, to) => !!t.spacesSits(t.spacesBy(w), to ? t.spacesBy(to) : null);
