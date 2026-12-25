@@ -27,22 +27,22 @@
   // Every reference to an entity or an intent, in a line already escaped, drawn as a link in the colour of references: in an
   // intent's words and in its title alike. `real`: the references the ledger resolved; without it every name is drawn.
   const REF_AT = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})/g;
-  // at: the intent these words are of. A plain reference to an app that opens on an intent leads to that app with this intent in
-  // it: where each app opens with an intent is the ledger's (appsOnIntent in server.js). A pointer resting on it still shows the
-  // app's entity.
-  const appOnIntent = (name, at) => { const to = at && (LEDGER.appsOnIntent || {})[String(name).toLowerCase()]; return to ? to.replace('{intent}', encodeURIComponent(at)) : ''; };
+  // at: the intent these words are of. Beside a plain reference to an app stands a second link, which loads the app: with this
+  // intent in it, where the app opens on one (appsOnIntent in apps/6287.js). The reference itself leads to the entity, as every
+  // other does. An app that needs a superpower is offered to whoever holds it.
+  const appLoad = (name, at) => { const a = at && (LEDGER.appsOnIntent || {})[String(name).toLowerCase()]; if (!a || (a.gated && !(ME && (ME.ideation || ME.admin)))) return '';
+    return ' <a class="appref" href="' + esc(a.to.replace('{intent}', encodeURIComponent(at))) + '" title="' + esc(a.app) + '">' + Hx('SayLoadApp', "Load {app}") + '</a>'; };
   const refsIn = (escaped, real, at) => escaped.replace(REF_AT, (all, lead, prefix, sign, typed) => {
     const name = typed.replace(/[._]+$/, ''), tail = typed.slice(name.length);     // a full stop after a name belongs to the sentence
     if (real && !real.has(sign + name) && !real.has((sign + name).toLowerCase())) return all;
     const why = limitSay(prefix + sign, sign + name);       // a reference that limits who reads the intent: a lock beside it says how
-    const app = sign === '@' && !prefix ? appOnIntent(name, at) : '';
-    if (app) return lead + '<a class="at ref appref" href="' + esc(app) + '" data-glance="@' + name + '">' + sign + name + '</a>' + tail;
+    const load = sign === '@' && !prefix ? appLoad(name, at) : '';
     return lead + '<a class="' + (sign === '#' ? 'tag' : 'at') + ' ref" href="/' + (sign === '@' ? '@' : '') + name + '">' + prefix + sign + name + '</a>'
-      + (why ? '<button type="button" class="rlock" data-rlock="' + esc(why) + '" aria-label="' + esc(why) + '" title="' + esc(why) + '">' + icon('lock') + '</button>' : '') + tail;
+      + (why ? '<button type="button" class="rlock" data-rlock="' + esc(why) + '" aria-label="' + esc(why) + '" title="' + esc(why) + '">' + icon('lock') + '</button>' : '') + tail + load;
   });
-  // An intent's title as it is shown: its references drawn as they are in its words
-  const titleOf = p => { if (!p.title && MEDIA.test(String(p.text || '').split('\n')[0].trim())) return '';      // it begins with a picture, which stands where a title would
-    const t = p.title || '#' + p.hashtag; return p.title ? refsIn(esc(t), p.known ? new Set([...p.known, ...p.known.map(k => k.toLowerCase())]) : null) : esc(t); };
+  // An intent's title as it is shown: its references drawn as they are in its words. `loads`: with the link that loads an app it names
+  const titleOf = (p, loads) => { if (!p.title && MEDIA.test(String(p.text || '').split('\n')[0].trim())) return '';      // it begins with a picture, which stands where a title would
+    const t = p.title || '#' + p.hashtag; return p.title ? refsIn(esc(t), p.known ? new Set([...p.known, ...p.known.map(k => k.toLowerCase())]) : null, loads ? p.hashtag : '') : esc(t); };
   // Where a long intent is cut for its preview: never inside a reference to an entity or an intent, nor inside an address. The cut moves
   // to just before the reference, or just after it when before would leave too little, and then back to the end of a line or a
   // word where one is near. { text, cut }: the words shown and whether any were left out.
@@ -295,7 +295,7 @@
       + (p.why ? '<div class="ctx why">' + pic('WhyThisPost', 'circle-question') + '<span>' + esc(p.why) + '</span>' + (p.fewer ? '<button type="button" class="linkish" data-fewer="' + esc(p.hashtag) + '">' + esc(W('ShowFewer')) + '</button>' : '') + '</div>' : '')
       + (p.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the entity
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' ' + Hx('SayPinned6pov', "· Pinned") : '') + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div>'
-      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + titleOf(p) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorAndThePeopleItNamesCanRe02r7', "Private: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>' + body.media + pollOf(p) + askedOf(p) + offerOf(p) + quotesOf(p)
+      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + titleOf(p, true) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorAndThePeopleItNamesCanRe02r7', "Private: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>' + body.media + pollOf(p) + askedOf(p) + offerOf(p) + quotesOf(p)
       + (bare === true || p.locked ? '' : actsOf(p))
       + '</div></article>';
   }

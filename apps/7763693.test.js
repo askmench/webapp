@@ -60,8 +60,8 @@ const state = (d, txt) => { const n = D.needs(d, { target, txt }); return { ok: 
   await test('the intent that names Domains is begun there: its button takes the address its reference has', () => {
     const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'), to = /domains: '([^']+)'/.exec(read('apps/6287.js'))[1].replace('{intent}', 'ConnectYourDomain');
     const [, rule] = /const begins = [^?]+\? \/(.+)\/i\.exec\(body\.html\)/.exec(read('apps/5736771.page.js')), at = html => (new RegExp(rule, 'i').exec(html) || [])[1];
-    assert.strictEqual(at('<p><a class="at ref appref" href="' + to + '" data-glance="@Domains">@Domains</a></p>'), '/domains?from=ConnectYourDomain');
-    assert.strictEqual(at('<a class="at ref appref" href="/sheet/AnyNote" data-glance="@Sheet">@Sheet</a>'), undefined, 'an app that only shows an intent begins nothing');
+    assert.strictEqual(at('<p><a class="at ref" href="/@Domains">@Domains</a> <a class="appref" href="' + to + '" title="Domains">Load app</a></p>'), '/domains?from=ConnectYourDomain');
+    assert.strictEqual(at('<a class="appref" href="/sheet/AnyIntent" title="Sheet">Load app</a>'), undefined, 'an app that only shows an intent begins nothing');
   });
   console.log(passed + ' domain tests passed');
 })();

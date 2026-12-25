@@ -40,19 +40,26 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }) => {
     return new Map(rows.filter(r => !r.hidden).map(r => { const b = of.get(Number(r.id)), o = OPENS_ON[b], intent = o.intent || APP_OPEN[b], at = to => (to ? spelled(to, b, r.handle) : undefined);
       return [Number(r.id), { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, on: { intent: at(intent), entity: at(o.entity) }, needs: o.needs ? Number(lists[o.needs.toLowerCase()]) || 0 : 0, only: o.only || '', asks: APP_STATE[b][1] !== 'self', members: !!r.members, gated: !!r.gated }]; }));
   });
-  // Where each live app that opens on an intent opens with one, by the handle the app has today. The page sends an intent's
-  // reference to one of these apps there, with the intent.
+  // Where each live app a reference can name is loaded, by the handle the app has today: { to, app: what it is called, gated }. An app that opens
+  // on an intent is loaded with the intent that names it ({intent}), any other at its own page. The page draws this as a second link beside the
+  // reference (page/intents.js): the reference itself leads to the entity, as every other does. Left out: the walk and an intent's own page,
+  // which are where the reader is, and the pages that sign in and out. `gated`: it needs a superpower.
+  const NO_LOAD = new Set(['login', 'logout']);
   async function appsOnIntent() {
-    const at = Object.entries(APP_OPEN).filter(([b, to]) => /^\/[^:]*\{intent\}/.test(to) && (APP_STATE[b] || [])[0] === 'live');
-    const ids = await born.idsOf(q, [...at.map(([b]) => b), 'AppReads']), rows = await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [at.map(([b]) => ids[b] || ids[b.toLowerCase()]).filter(Boolean)]);
+    const at = Object.entries(APP_STATE).filter(([b, st]) => st[0] === 'live' && !NO_LOAD.has(b)).map(([b, st]) => [b, /^\/[^:{]+\{intent\}/.test(APP_OPEN[b] || '') ? APP_OPEN[b] : st[1] === 'self' ? '/' + b : '']).filter(([, to]) => to);
+    const ids = await born.idsOf(q, [...at.map(([b]) => b), 'AppReads']), idOf = b => Number(ids[b] || ids[b.toLowerCase()]) || 0;
+    const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name,
+        EXISTS (SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated
+      FROM mench.entities u WHERE u.id = ANY($1::bigint[])`, [at.map(([b]) => idOf(b)).filter(Boolean)]);
     const out = {}, opens = new Map();
     for (const [b, to] of at) {
-      const r = rows.find(x => Number(x.id) === Number(ids[b] || ids[b.toLowerCase()])); if (!r) continue;
-      out[String(r.handle).toLowerCase()] = spelled(to, b, r.handle);
-      opens.set(Number(r.id), out[String(r.handle).toLowerCase()]);
+      const r = rows.find(x => Number(x.id) === idOf(b)); if (!r) continue;
+      const one = { to: to.includes('{') ? spelled(to, b, r.handle) : '/' + String(r.handle).toLowerCase(), app: r.name, gated: r.gated || undefined };
+      out[String(r.handle).toLowerCase()] = one;
+      if (to.includes('{')) opens.set(Number(r.id), one);
     }
-    // What an app reads beside itself: an entity an app holds by a link of the type @AppReads leads to that app too, with the
-    // intent. Tasks reads the entity that makes an intent a task, so an intent's @ToDo opens that task in Tasks. The ledger says
+    // What an app reads beside itself: an entity an app holds by a link of the type @AppReads has that app loaded beside it too, with the
+    // intent. Tasks reads the entity that makes an intent a task, so beside an intent's @ToDo that task is loaded in Tasks. The ledger says
     // which: a link from another app to another entity adds one, with no change here. An app's own handle is never taken by
     // this.
     const reads = Number(ids.appreads) || 0;

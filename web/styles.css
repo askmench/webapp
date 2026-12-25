@@ -82,6 +82,8 @@ i.far, i.fas { width: 1.25em; text-align: center; }
 .text a.tag, .text a.at { font-weight: 500; }
 .text a.at, .text a.tag { color: var(--blue); -webkit-touch-callout: none; }      /* a reference reads exactly as it is written, mark and sign included; held on a phone, it opens its card (glance.js) */
 .text a.ref:hover { text-decoration: underline; }
+.text a.appref { display: inline-block; margin-left: 2px; padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; }      /* beside a reference to an app: loads it */
+.text a.appref:hover { background: var(--hover); color: var(--ink); text-decoration: none; }
 .text .media { margin: 10px 0; }
 .picwait { margin: 10px 0; }
 .picwait .btn { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
