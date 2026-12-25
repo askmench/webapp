@@ -53,7 +53,7 @@ const one = { title: 'Guesty', url: 'https://app.guesty.com', username: 'me@exam
       const make = async (handle, id) => Number((await q(`SELECT mench.append(12274, 12274, 12274, p_id => $2, p_value => $1) AS id`, ['@' + handle + '\n\n' + handle, id || null]))[0].id);
       await make('MENCH', 2738); await make('Shervin', 1); await pool.query(`SELECT setval('mench.chains_id_seq', 50000)`);
       const type = await make('VaultEntry'); await make('VaultWay'); await make('VaultNever'); await q(`SELECT mench.append(12274, 12274, 4230, p_entity_in => 32292, p_entity_out => $1)`, [type]);
-      require('../born').forget?.(); const told = [], { vaultList, vaultDo, sealed, sealedDo } = require('./5840354.keep')({ beat: {}, holds: async id => id === 1, keys: async () => ({ root }), pool, q, told: (s, me, what) => told.push(what) });
+      require('../born').forget?.(); const told = [], { vaultList, vaultDo, sealed, sealedDo } = require('./5840354.keep')({ beat: {}, can: async id => id === 1, keys: async () => ({ root }), pool, q, told: (s, me, what) => told.push(what) });
       const put = async (e, voids) => Number((await q(`SELECT mench.append(2738, 1, $1, p_entity_in => 1, p_entity_out => 1, p_value => $2, p_voids => $3) AS id`, [type, site.lock(root, 1, e), voids || null]))[0].id);
       const first = await put({ ...one, password: 'the first' }), second = await put(one, first), gone = await put({ ...one, title: 'Gone' }); await q(`SELECT mench.append(2738, 1, 44395, p_voids => $1)`, [gone]);
       const v = await vaultList(ME); assert.strictEqual(v.locked, false); assert.deepStrictEqual(v.rows.map(r => r.title), ['Guesty']); assert.strictEqual((await vaultDo(SITE, ME, { reveal: String(second) })).password, one.password);
