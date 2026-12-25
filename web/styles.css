@@ -163,27 +163,28 @@ i.far, i.fas { width: 1.25em; text-align: center; }
   .head { top: 50px; }                                       /* a page's own title bar stays under the logo */
   body.at-home .mhead { display: none; } body.at-home .head { top: 0; }
   /* The bar at the foot is the left menu. First the plus that writes an intent, a filled circle so it is not taken for an
-     entry, then the member's own profile: both always there. Then the menu's entries in a strip that moves sideways:
-     five show whole and the sixth is cut in half by the screen's edge, which says there is more; a wider window shows
-     seven and a half, or nine and a half. With few entries they share the strip. */
+     entry, then the member's own profile: both always there. Then the menu's entries in a strip that moves sideways: as
+     many as fit at 40 to 50px each, the last of them cut in half by the screen's edge, which says there is more: six and
+     a half on a narrow phone, and more as the window widens (--shown). With few entries they share the strip. */
   .tabbar { display: flex; align-items: center; position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; background: var(--bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
   .tabbar a, .tabbar .tabcog { flex: none; display: grid; place-items: center; height: 55px; font-size: 21px; color: var(--muted); }
   .tabbar a[aria-current="page"] { color: var(--ink); }
   .tabbar .tabnew { width: 40px; height: 40px; margin: 0 4px 0 10px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 18px; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
-  .tabbar .tabme { width: 48px; }
+  .tabbar .tabme { width: 42px; }
   /* a visitor's bar: the one button that signs in, across the whole bar */
   .tabbar a.tabsignin { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 10px; height: 46px; margin: 7px 12px; border-radius: 23px; background: var(--ink); color: var(--bg); font-size: 16px; font-weight: 650; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
   .tabbar a.tabsignin .ic { width: 17px; height: 17px; fill: currentColor; }
-  .tabstrip { flex: 1 1 0; min-width: 0; display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; border-left: 1px solid var(--line); }
+  .tabstrip { --shown: 6.5; flex: 1 1 0; min-width: 0; display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; border-left: 1px solid var(--line); }
   .tabstrip::-webkit-scrollbar { display: none; }
-  .tabstrip > a, .tabstrip > .tabcog { flex: 1 0 calc(100% / 5.5); scroll-snap-align: start; }
+  .tabstrip > a, .tabstrip > .tabcog { flex: 1 0 calc(100% / var(--shown)); scroll-snap-align: start; }
   .tabbar .av { width: 26px; height: 26px; font-size: 12px; }
   .tabbar .cvi { width: 24px; height: 24px; }
   #tabbar .mnum:not(.new) { display: none; }      /* in the bar only what is new is counted: a pin's own number stays in the wide menu */
   .now .text { font-size: 20px; }
 }
-@media (min-width: 480px) and (max-width: 690px) { .tabstrip > a, .tabstrip > .tabcog { flex-basis: calc(100% / 7.5); } }
-@media (min-width: 600px) and (max-width: 690px) { .tabstrip > a, .tabstrip > .tabcog { flex-basis: calc(100% / 9.5); } }
+@media (min-width: 400px) { .tabstrip { --shown: 7.5; } }
+@media (min-width: 480px) { .tabstrip { --shown: 9.5; } }
+@media (min-width: 600px) { .tabstrip { --shown: 11.5; } }
 @media (prefers-reduced-motion: no-preference) { .now { animation: rise .22s ease-out; } @keyframes rise { from { opacity: 0; transform: translateY(14px); } } }
 
 /* ---------- added with the API-driven app ---------- */
@@ -1789,7 +1790,6 @@ dd .tterm b { font-weight: 600; }
 #nav a, #tabbar a { position: relative; }
 .nbadge { position: absolute; top: 4px; left: 26px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--red, #e0245e); color: #fff; font: 700 11px/18px system-ui, sans-serif; font-style: normal; text-align: center; box-sizing: border-box; }
 .nbadge[hidden] { display: none; }
-#tabbar .nbadge { top: 2px; left: 50%; margin-left: 4px; }
 .notes { list-style: none; margin: 0; padding: 0; }
 .notes li { border-bottom: 1px solid var(--line); }
 /* a notification not read yet: its own background and a bar at its edge, in the list and nowhere else. Once read it
@@ -3079,16 +3079,17 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
    border line. They are out of the line's flow, so a row is as tall as ever. */
 body.folded #nav { align-self: stretch; }
 body.folded #nav a { width: 100%; padding-left: 22px; }
-body.folded #nav .mnum { position: absolute; top: 0; bottom: 0; left: 42.5px; margin: 0; padding: 0; font-size: min(10.5px, .7em); font-variant-numeric: normal; letter-spacing: -.2px; }
-body.folded #nav .mnum:not([hidden]) { display: flex; align-items: center; }
-#tabbar .mnum.new { position: absolute; top: 2px; left: 50%; margin-left: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--soft); color: var(--ink); font-size: 11px; line-height: 18px; text-align: center; box-sizing: border-box; }
+body.folded #nav .mnum { position: absolute; inset: 0 auto 0 42.5px; height: fit-content; margin: auto 0; padding: 0; font-size: min(10.5px, .7em); font-variant-numeric: normal; letter-spacing: -.2px; }
+/* In a phone's bar a count stands on the icon's corner, small enough that three characters (99+) end before the next icon */
+#tabbar .nbadge, #tabbar .mnum.new { position: absolute; top: 3px; left: 50%; margin-left: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px; line-height: 16px; text-align: center; }
+#tabbar .mnum.new { background: var(--soft); color: var(--ink); }
 
 /* ---------- the left menu, tighter ----------
-   Open, an entry is 15px with a 17px icon and five pixels of air above and below (32px a row where it was 39px), so the
-   numbers beside the entries stand one under another in a short column. The menu's button and the fold are a little
-   smaller to match. A row is the same size minimized (the rules are at the foot of this file). */
+   Open, an entry is 15px with a 17px icon in a row 25px high, so twenty entries and the buttons under them fit a laptop's
+   screen, and the numbers beside the entries stand one under another in a short column. The menu's button and the fold are
+   a little smaller to match. A row is the same size minimized (the rules are at the foot of this file). */
 .rail .brand { padding-block: 8px; }
-.rail .btn.big { min-height: 38px; margin-top: 8px; }
+.rail .btn.big { min-height: 37px; margin-top: 8px; }
 .railtools { margin-top: 6px; }
 .railtools button { padding-block: 5px; }
 
@@ -4114,21 +4115,26 @@ dialog.sortdlg.lme { width: min(1080px, calc(100vw - 24px)); height: min(740px, 
 .wdg { display: contents; }
 .wdg .sugg small { font-size: 11.5px; }
 body.folded .wdg, .rail .wdg[hidden] { display: none; }
+/* The lists under the menu share the room that is left, and none is squeezed to nothing: a short one shows whole, and one
+   of four lines or more keeps its heading and three of them, and scrolls within itself */
+.rail .sugg { min-height: min-content; }
+.rail .sugg:has(li:nth-child(4)) { min-height: 118px; }
 
 /* the forms menu says when the PayPal forms are not offered on this domain */
 .wdrop .wnote.wpp { margin: 6px 0 0; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
 .wdrop .wnote.wpp a { color: var(--blue); }
 
 /* ---------- the left menu is exactly as tall minimized as open ----------
-   Minimized, the menu loses its words and nothing else: an entry keeps the open menu's size of text, its icon's size
-   and its five pixels of air above and below, and its name stays in the line with no width. So every row is the same
-   height either way, whatever its picture (an icon, a member's photo, an emoji), the font or the size of text chosen,
-   and a screen reader still hears each entry's name. The row of Minimize Menu and the cog keeps its height the same way
-   (the cog is there with no width), and so does the logo's row, however many lines the site's name takes. Logo,
-   entries, buttons and that row end at the same place open or minimized. A window too narrow for the open menu (960
-   and under) shows the same rows as the minimized one; a phone has the bar at its foot instead. */
+   Minimized, the menu loses its words and nothing else: an entry keeps its row, its size of text and its icon's size, and
+   its name stays in the line with no width, so a screen reader still hears it. A row is 25px high, 29px under a finger,
+   and grows with a larger size of text by whole pixels, so every icon sits in its row as the one above it does. It is as
+   high as the others whatever its picture (an icon, a member's photo, an emoji) and the font. The row of Minimize Menu
+   and the cog keeps its height too (the cog is there with no width), and so does the logo's row, however many lines the
+   site's name takes. Logo, entries, buttons and that row end at the same place open or minimized. A window too narrow for
+   the open menu (960 and under) shows the same rows as the minimized one; a phone has the bar at its foot instead. */
 @media (min-width: 691px) {
-  #nav a { gap: 11px; padding: 5px 12px; font-size: 15px; }
+  #nav a { gap: 11px; height: round(25em / 15, 1px); padding: 0 12px; font-size: 15px; }
+  #nav a:focus-visible { outline-offset: -2px; }      /* within its own row: the rows stand one against the next */
   #nav .ic, #nav i { font-size: 17px; }
   #nav a > span:last-child { min-width: 0; }
   body.folded #nav a { gap: 0; }
@@ -4141,13 +4147,21 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
      each side, the 34px picture and the 10px between), so it takes as many lines as it does open, and the row as much height */
   body.folded .rail .brand > span:not(.av) { display: block; flex: none; visibility: hidden; width: calc(var(--menu) - 48px - 34px - 10px); margin-right: calc(48px + 34px - var(--menu)); }
 }
+@media (min-width: 691px) and (pointer: coarse) { #nav a { height: round(29em / 15, 1px); } }
+/* An icon beside words stands on the middle of their capitals: in the menu's entries, its buttons, Minimize Menu, and the
+   button that signs in on a phone. Letters sit up to a pixel and a half high in the box of their line, by an amount that
+   changes with the font and its size, so centring that box leaves an icon low. text-box cuts the box to the capitals,
+   and the air put back above and below, the same on both sides, makes it as tall as the line was: room for the tail of
+   a g, for an accent and for any script. A browser that does not know text-box centres the line's box. */
+@supports (text-box: trim-both cap alphabetic) {
+  #nav a > span:last-child, #nav .mnum, .rail .btn.big > span, .railtools [data-fold] > span:last-child, .tabsignin > span { text-box: trim-both cap alphabetic; padding-block: calc((1lh - 1cap) / 2); }
+}
 /* a window of 960 and under shows the menu as its icons whatever the member keeps: the same rows, numbers and logo's row as minimized */
 @media (min-width: 691px) and (max-width: 960px) {
   #nav { align-self: stretch; }
   #nav a { width: 100%; gap: 0; padding-left: 22px; }
   #nav a > span:last-child { display: block; width: 0; overflow: hidden; }
-  #nav .mnum { position: absolute; top: 0; bottom: 0; left: 42.5px; margin: 0; padding: 0; font-size: min(10.5px, .7em); font-variant-numeric: normal; letter-spacing: -.2px; }
-  #nav .mnum:not([hidden]) { display: flex; align-items: center; }
+  #nav .mnum { position: absolute; inset: 0 auto 0 42.5px; height: fit-content; margin: auto 0; padding: 0; font-size: min(10.5px, .7em); font-variant-numeric: normal; letter-spacing: -.2px; }
   .rail .brand > span:not(.av) { display: block; flex: none; visibility: hidden; width: calc(var(--menu) - 48px - 34px - 10px); margin-right: calc(48px + 34px - var(--menu)); }
 }
 
