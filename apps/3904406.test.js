@@ -145,3 +145,14 @@ test('a loop is a loop of an app by the app\'s own entity, or by an entity that 
   assert.deepStrictEqual(loops.about('allmodels'), ['allmodels', 'NewModels'], 'whatever the capitals of the handle asked with');
   assert.deepStrictEqual(loops.about('NewModels'), ['NewModels']);
 });
+
+test('every intent that references @Loops is listed: the loops, and those that are none with why', async () => {
+  const born = require('../born'), skills = require('../skills'), pub = require('../publish'), was = [born.idOf, skills.isCore, pub.types]; born.idOf = async () => 9; pub.types = async () => ({ kinds: [{ key: 'mentions', types: [{ id: 1 }] }] }); skills.isCore = id => id === 2;
+  try {
+    const row = (intent, value, model = false) => ({ intent, value, model, hashtag: 'I' + intent, creator: 1, version: 1 });
+    const q = async () => [row(1, '0 9 * * *'), row(2, ''), row(3, '0 9 * * *', true), row(4, 'soon'), row(1, '5 5 * * *')];
+    const run = require('./3904406.run')({ q, pool: {}, claims: { has: () => false }, stopping: () => false, state: {}, HOME: {}, quiet: String });
+    assert.deepStrictEqual((await run.loopNamed()).map(l => [l.intent, l.why]), [[1, ''], [2, 'skill'], [3, 'model'], [4, '']]);
+    assert.deepStrictEqual((await run.loopLinks()).map(l => [l.intent, !!l.spec]), [[1, true], [4, false]]);      // what a run is owed to is a loop alone; one whose times cannot be read is shown as such
+  } finally { [born.idOf, skills.isCore, pub.types] = was; }
+});

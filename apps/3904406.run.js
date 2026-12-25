@@ -12,22 +12,26 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
   pms, pool, portfolio, q, quiet, quietNow, realPeople, sendEmail, social, state, stopping, unassign }) => {
   const LOOP_MOST = 30, LOOP_WAIT = 3 * 3600 * 1000;
   const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));
-  async function loopLinks(only) {
+  // Every intent that references @Loops, a loop or not. What is no loop says why: `skill` (an instruction the site works by, about
+  // loops), `model` (an AI model wrote it)
+  async function loopNamed(only) {
     const id = await born.idOf(q, 'Loops').catch(() => 0); if (!id) return [];
     const kinds = (await pub.types(q)).kinds.find(k => k.key === 'mentions').types.map(x => x.id);
-    const rows = await q(`SELECT l.intent_in AS intent, l.value, p.hashtag, p.creator, p.version FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
-      WHERE l.entity_in = $1 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.type = ANY($2)${only ? ' AND p.creator = $3' : ''}
+    const rows = await q(`SELECT l.intent_in AS intent, l.value, p.hashtag, p.creator, p.version,
         -- an intent a model wrote is never a loop, whatever its words (an answer that repeated its question's @Loops line became one on 12 December)
-        AND NOT EXISTS (SELECT 1 FROM mench.links lv JOIN mench.entities v ON v.id = lv.entity_in WHERE lv.entity_out = p.creator AND lv.type = ${pub.INCLUDE} AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${born.BORN('v')} LIKE '%versions')
+        EXISTS (SELECT 1 FROM mench.links lv JOIN mench.entities v ON v.id = lv.entity_in WHERE lv.entity_out = p.creator AND lv.type = ${pub.INCLUDE} AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${born.BORN('v')} LIKE '%versions') AS model
+      FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
+      WHERE l.entity_in = $1 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.type = ANY($2)${only ? ' AND p.creator = $3' : ''}
         ORDER BY l.id DESC`, only ? [id, kinds, only] : [id, kinds]);
     const out = [], met = new Set();
     for (const r of rows) {
-      if (met.has(String(r.intent)) || engine.isCore(r.intent)) continue; met.add(String(r.intent));                 // one schedule an intent: its first @Loops line (a skill about loops is no loop)
+      if (met.has(String(r.intent))) continue; met.add(String(r.intent));                 // one schedule an intent: its first @Loops line
       const value = r.value;
-      out.push({ intent: Number(r.intent), hashtag: r.hashtag, creator: Number(r.creator), version: r.version, value: String(value || '').trim(), spec: loopSpec(value) });
+      out.push({ intent: Number(r.intent), hashtag: r.hashtag, creator: Number(r.creator), version: r.version, value: String(value || '').trim(), spec: loopSpec(value), why: r.model ? 'model' : engine.isCore(r.intent) ? 'skill' : '' });
     }
     return out;
   }
+  const loopLinks = async only => (await loopNamed(only)).filter(l => !l.why);      // the loops among them
   // the entities a loop's intent references, each once
   const loopRefs = async intent => (await q(`SELECT DISTINCT entity_in FROM mench.links WHERE intent_in = $1 AND entity_in IS NOT NULL AND entity_out IS NULL AND intent_out IS NULL`, [intent])).map(r => Number(r.entity_in));
   // the loops among these intents that are paused: { intent → { link, by, at } }
@@ -340,7 +344,7 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
   }
   // the Loops app: a member's own loops (every loop, for an administrator), each with when it runs next, whether it is paused, and its views
   async function loopsOf(me) {
-    const list = await loopLinks(me.admin ? null : me.id), bots = await ai.apps(), out = [], paused = await loopPaused(list.map(l => l.intent));
+    const every = await loopNamed(me.admin ? null : me.id), list = every.filter(l => !l.why), bots = await ai.apps(), out = [], paused = await loopPaused(list.map(l => l.intent));
     const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)), [scout] = nm ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = $1`, [nm]) : [];      // New Models is asked too, by a loop that references it
     const books = await ai.notebooks.loopBooks(me, list.filter(l => l.creator === me.id).map(l => l.intent)).catch(() => new Map()), said = a => { const b = bots.find(x => x.id === a); return b ? { handle: b.handle, name: b.name } : null; };      // the notebooks the member's own loops keep (apps/7694826.js)
     for (const loop of list.slice(0, 200)) {
@@ -357,8 +361,15 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
         asks: [...(await ai.modelsAmong(refs).catch(() => [])), ...bots.filter(b => !b.beside && refs.includes(b.id)), ...conns, ...(scout && refs.includes(Number(scout.id)) ? [scout] : [])].map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), views: seen.views, more: seen.more, count,
         notebook: mine ? { on: books.has(loop.intent), books: ((books.get(loop.intent) || {}).books || []).map(b => ({ app: said(b.app), text: b.text, mine: b.mine })).filter(b => b.app) } : undefined });
     }
+    // and what references @Loops without being a loop, so that the app shows every reference its entity counts
+    const others = [];
+    for (const l of every.filter(x => x.why).slice(0, 200)) {
+      const [p] = await q(`SELECT p.id, p.body, p.creator, u.handle, u.name FROM mench.intents p JOIN mench.entities u ON u.id = p.creator WHERE p.id = $1`, [l.intent]); if (!p) continue;
+      const body = await bodyFor({ id: p.id, body: p.body, creator: p.creator }, me), head = String(body || '').split('\n')[0].slice(0, 600);
+      others.push({ hashtag: l.hashtag, title: head ? named(head, await lookup([head])) : '', limited: body === null || undefined, mine: l.creator === me.id, author: { handle: p.handle, name: p.name }, why: l.why });
+    }
     const app = Number(await born.idOf(q, 'Loops').catch(() => 0)), [au] = app ? await q(`SELECT handle, name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = $1`, [app]) : [];
-    return { ok: true, loops: out, now: Date.now(), app: au ? { handle: au.handle, name: au.name || au.handle, cover: au.cover } : null };
+    return { ok: true, loops: out, others, now: Date.now(), app: au ? { handle: au.handle, name: au.name || au.handle, cover: au.cover } : null };
   }
   // its writer turns a loop's notebook on or off, or rewrites what an app wrote down on its last run: { hashtag, on } | { hashtag, app, text }
   async function loopNotebook(site, me, body) {
@@ -420,5 +431,5 @@ module.exports = ({ ALL_OF, DEV, EMAIL, FRESH_DAYS, HOME, LEDGER, LIMITS, NAMED,
     const mine = loopClock.runs().filter(r => r.began), long = mine.filter(r => Date.now() - r.began > 1800000).map(r => ({ hashtag: r.hashtag, minutes: Math.round((Date.now() - r.began) / 60000) }));
     return { loops: all.length, paused: all.filter(l => paused.has(l.intent)).length, open: open.length, running: mine.length, waiting, long, ...loopClock.counts() };
   }
-  return { loopLinks, loopPaused, loopBrief, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopNotebook, loopCheck, loopsStand };
+  return { loopNamed, loopLinks, loopPaused, loopBrief, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopNotebook, loopCheck, loopsStand };
 };

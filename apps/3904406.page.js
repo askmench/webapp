@@ -178,11 +178,20 @@
         + '<a class="btn small line" href="/' + tag + '">' + Hx('SayOpenItAndItsAnswers', "Open it and its answers") + '</a></div></div>';
       return '<article class="loop' + (open ? ' open' : '') + (l.ok ? '' : ' bad') + (l.paused ? ' paused' : '') + '" data-loop="' + tag + '">' + line + details + '</article>';
     };
+    // an intent that references @Loops and is no loop: what it is, and why it does not run
+    const other = l => { const tag = esc(l.hashtag);
+      return '<article class="loop"><div class="lpl lp2"><span class="lpdot never"></span>'
+        + '<a class="lpt" href="/' + tag + '">' + (l.limited ? icon('lock') + '<span>#' + tag + '</span>' : '<span>' + esc(l.title || '#' + l.hashtag) + '</span>') + '</a>'
+        + '<span class="lpm"><span>' + (l.why === 'model' ? Hx('SayWrittenByAnAIModelSoItNeverRuns0umf', "Written by {an AI model}, so it never runs") : Hx('SayAnInstructionMenchFollowsNotALoop1d3d', "An instruction {Mench} follows, not {a loop}")) + '</span>'
+          + (!l.limited && (l.mine || ME.admin) ? '<button type="button" class="lpedit" data-loopedit="' + tag + '" title="' + Hx('SayEdit', "Edit") + '">' + pic('IdeaEditor', 'feather') + '<span>' + Hx('SayEdit', "Edit") + '</span></button>' : '')
+          + (l.mine ? '' : '<span class="lps">@' + esc(l.author.handle) + '</span>') + '</span></div></article>'; };
+    const others = r.others || [];
     return appHead('Loops') + '<div class="loops"><p class="say">' + esc((word('Loops') || {}).about || '') + '</p>'
       + '<p class="say lhow">' + Hx('SayEveryRunLeavesAViewOnItsLoopWrittenByWhoStar3poa', "Every run leaves a view on its {loop}, written by who started it: {} when its time came, or the {member} who ran it by hand. A blank view looked and found nothing to add or change. A view with words says what it added or changed.", '<b>' + esc(r.app ? r.app.name : W('Loops')) + '</b>') + '</p>'
       + '<p class="ltop"><button type="button" class="btn" data-loopnew>' + pic('NewLoop', 'plus') + '<span>' + esc(W('NewLoop')) + '</span></button></p>'
       + (r.loops.length ? '<div class="lph"><span class="lphn">' + pic('Loops', 'redo') + '<span>' + (r.loops.length === 1 ? Hx('Say1Loop61ru', "1 {loop}") : Hx('SayLoops0o5x', "{} {loops}", n(r.loops.length))) + '</span>' + (paused ? '<small class="dim">' + Hx('SayPaused3i1f', "{} paused", n(paused)) + '</small>' : '') + '</span>'
           + '</div>'
           + '<div class="lps0">' + r.loops.map(one).join('') + '</div>'
-        : '<div class="empty"><b>' + Hx('SayNoLoopsYet', "No {loops} yet") + '</b>' + Hx('SayStartOneAnIntentWithALineSuchAsAndTheAIModel0gvl', "Start one: {an intent} with a line such as {} and the {AI models} to ask.", '<code>@' + esc(h) + ' 0 9 * * *</code>') + '</div>') + '</div>';
+        : '<div class="empty"><b>' + Hx('SayNoLoopsYet', "No {loops} yet") + '</b>' + Hx('SayStartOneAnIntentWithALineSuchAsAndTheAIModel0gvl', "Start one: {an intent} with a line such as {} and the {AI models} to ask.", '<code>@' + esc(h) + ' 0 9 * * *</code>') + '</div>')
+      + (others.length ? '<div class="lph lpo"><span class="lphn"><span>' + Hx('SayAlsoReferenceWithNoTimesToRun4r8b', "Also reference {}, with no times to run", '<b>@' + esc(h) + '</b>') + '</span><small class="dim">' + n(others.length) + '</small></span></div><div class="lps0">' + others.map(other).join('') + '</div>' : '') + '</div>';
   };

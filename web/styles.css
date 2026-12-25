@@ -2721,6 +2721,7 @@ pre.apc { margin: 8px 0 0; padding: 12px 14px; background: var(--soft); border-r
 .loops .lphn > svg, .loops .lphn > i { width: 14px; height: 14px; font-size: 14px; align-self: center; color: var(--muted); }
 .loops .lphn small { font-size: 13px; font-weight: 400; }
 .loops .lphc { justify-self: end; }
+.loops .lpo { margin-top: 22px; }
 .loops .lph .cnxclock { width: auto; margin: 0; }
 .loops .lps0 { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .loop { min-width: 0; border-top: 1px solid var(--line); }
