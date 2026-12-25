@@ -18,8 +18,9 @@ const N = Number, ENTITY = 12274, INCLUDE = 4230, APPS = 6287, FIELDS = 42179, M
 
 /* ---------- words ---------- */
 const escaped = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), lastOf = (/** @type {string} */ s) => s.slice(s.lastIndexOf(' ') + 1);
-// what stands for something else in a text and is never read for words: a value, code, an address, a reference
-const KEPT = '\\{[^{}\\n]*\\}+|`[^`\\n]*`|"[A-Za-z_ ]+"\\s*:|https?:\\/\\/\\S+|[@#][A-Za-z0-9_]+';
+// what stands for something else in a text and is never read for words: a value, code, an address, a reference, and a quotation that gives
+// its day (a date, a colon, the words in quotation marks), which stays as it was said
+const KEPT = '\\b(?:19|20)\\d\\d: ?"[^"\\n]*"|\\{[^{}\\n]*\\}+|`[^`\\n]*`|"[A-Za-z_ ]+"\\s*:|https?:\\/\\/\\S+|[@#][A-Za-z0-9_]+';
 /**
  * Every form of the old name with the new one, and the two ways of finding them: in a text, and in a handle.
  * @param {string} was @param {string} now @param {{ term?: boolean, short?: boolean, shown?: string[], keys?: string[] }} [as] `term`: a word for a kind of thing, said in any
@@ -57,7 +58,8 @@ function said(text, w) {
 /** a handle or a hashtag in the new words @param {string} handle @param {Words} w */
 function tagged(handle, w) {
   for (const [a, b] of w.camel) if (handle === a.toLowerCase()) return b.toLowerCase();      // written small, whole: @tasks
-  return w.inHandle ? handle.replace(w.inHandle, (m, art, form) => { const word = w.camel.get(form) || form; return (art ? 'A' + terms.article(word).slice(1) : '') + word; }) : handle;
+  const shut = terms.apartTag(handle);
+  return w.inHandle ? handle.replace(w.inHandle, (m, art, form, at) => { if (shut.some(([a, b]) => at < b && at + m.length > a)) return m; const word = w.camel.get(form) || form; return (art ? 'A' + terms.article(word).slice(1) : '') + word; }) : handle;
 }
 /** the first place a text changes, with a little of what stands around it: [before, was, now, after] @param {string} text @param {[number, string, string][]} spots */
 function glimpse(text, spots) {

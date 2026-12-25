@@ -18,6 +18,10 @@ t('what stands for something else is left as it is: another word, a value, code,
   for (const s of ['A space-separated list, and a multi-space one', 'A spaceship, aerospace and whitespace', '{space} and {{space}}', '`space` in code', 'mench.com https://mench.com/spaces/one', '@Spaces and #spaces', '{ "space": 1 }']) assert.strictEqual(text(s), s);
   assert.strictEqual(to('Sources', 'Entities').text('An open source app, its source code and a source'), 'An open source app, its source code and an entity', 'nor a phrase in which the word is no term of ours');
 });
+t('what somebody said on a day stays as they said it', () => {
+  assert.strictEqual(to('Note', 'Intent').text('Title every note so. Somebody, 22 December 2026: "the title of the note", and of any other note'), 'Title every intent so. Somebody, 22 December 2026: "the title of the note", and of any other intent');
+  assert.strictEqual(to('Source', 'Entity').text('The source of truth is the source itself, and a community note'), 'The source of truth is the entity itself, and a community note');
+});
 t('a tag that names nothing on the ledger is said for any of its kind, and is a word like another', () => {
   const { text } = to('Notes', 'Big Ideas', { shown: ['#note', '#notes'] });
   assert.strictEqual(text('#note finds one, Next #Note, #notes all, and @note is a source, #noted another'), '#bigidea finds one, Next #BigIdea, #bigideas all, and @note is a source, #noted another');
@@ -40,6 +44,8 @@ t('a handle says its article as the new word needs it', () => {
   const { tag } = to('Note', 'Intent'), { tag: back } = to('Intent', 'Note');
   assert.deepStrictEqual(['ContextOfANote', 'ANoteOpens', 'NoteMenu', 'SchemaNote', 'AINote'].map(tag), ['ContextOfAnIntent', 'AnIntentOpens', 'IntentMenu', 'SchemaIntent', 'AIIntent']);
   assert.deepStrictEqual(['ContextOfAnIntent', 'AnIntentOpens'].map(back), ['ContextOfANote', 'ANoteOpens']);
+  assert.deepStrictEqual(['KeepTheLedgerTheSourceOfTruth', 'MakeEverySourceAContext', 'SourceCodes'].map(to('Source', 'Entity').tag), ['KeepTheLedgerTheSourceOfTruth', 'MakeEveryEntityAContext', 'SourceCodes'], 'nor in a phrase that is no term of ours');
+  assert.strictEqual(tag('CommunityNotes'), 'CommunityNotes');
 });
 t('a line shows a little of what stands around the first place that changes', () => {
   const s = 'One, two, three, four, five, six, seven, eight, nine, ten: a space of its own, and more words that go on well past the end of what is shown here', { w } = to('Spaces', 'Projects'), [before, was, now, after] = glimpse(s, said(s, w).spots);

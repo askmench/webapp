@@ -1767,7 +1767,7 @@ async function quietNow(id) {
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 async function freeHandle(run, wanted) {                   // made from the name; the handle itself if nobody has it, otherwise with the next number, as before
   let base = String(wanted).normalize('NFKD').replace(/[^A-Za-z0-9]/g, '').slice(0, 50);
-  if (!/[A-Za-z]/.test(base)) base = (Sx('SayEntity', "{Entity}").replace(/[^A-Za-z0-9]/g, '') || 'Source') + base;       // a handle needs a letter
+  if (!/[A-Za-z]/.test(base)) base = (Sx('SayEntity', "{Entity}").replace(/[^A-Za-z0-9]/g, '') || 'Entity') + base;       // a handle needs a letter
   const taken = new Set((await run(`SELECT lower(handle) AS h FROM mench.entities WHERE lower(handle) = lower($1) OR lower(handle) ~ ('^' || lower($1) || '[0-9]{1,5}$')`, [base])).map(r => r.h));
   let name = base, n = 0;
   while (taken.has(name.toLowerCase())) name = base + (++n);

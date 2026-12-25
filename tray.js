@@ -8,7 +8,7 @@
 
      entities   { handle, name, cover, bio, under: [[the handle of the entity it stands under, its place there, what that link says]], named }
                A term stands in braces in a name and a description, as in a text of the site ({space}, terms.js), and is written with the word
-               it has that day. `named`: the entity its name comes from, by the handle that one was born with (New: 'Intent'), so that whoever renames
+               it has that day. `named`: the entity its name comes from, by the handle that one was born with (New: 'Post'), so that whoever renames
                the one is shown the other
      links     [the entity it stands under, the entity, its place, what the link says]: two entities the ledger holds already
      changes   { handle, was, now }: words of an entity's name or description that this change of the code makes untrue, said anew where it still says them;

@@ -55,10 +55,15 @@ const OFTEN = new Set(['link', 'app', 'model', 'agent', 'version', 'task', 'mess
   'site', 'step', 'draft', 'feed', 'fork', 'batch', 'mention', 'follower', 'point', 'phone number', 'complex', 'service', 'tool']);
 // Phrases in which one of these words is no term of ours: a remark, a key of the keyboard, what somebody else calls their own. One with a
 // capital is meant with it. They are left bare when a text's terms are put in braces (tools/words.js), and when what people wrote is offered in new words (related.js)
-const APART = ['voice note', 'reservation note', 'note the answer', 'space between', 'without space', 'open source', 'source code', 'Guest Review', 'Apps & Credentials', 'Model Context Protocol', 'Agent Card', 'Agent Skill',
-  'travel agent', 'Cleaning Task Template', 'Cleaning Task Group', 'protocol version', 'PostgreSQL version', 'invite link', 'SKILL.md', 'Google Workspace', 'booking site', 'web site', 'static site', 'in step', 'step by step', 'to the point', 'point of'].map(p => new RegExp('(?<![A-Za-z0-9])' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + 's?(?![A-Za-z0-9])', /[A-Z]/.test(p) ? 'g' : 'gi'));
+const PHRASES = ['voice note', 'reservation note', 'community note', 'note the answer', 'space between', 'without space', 'open source', 'source code', 'source of truth', 'Guest Review', 'Apps & Credentials', 'Model Context Protocol', 'Agent Card', 'Agent Skill',
+  'travel agent', 'Cleaning Task Template', 'Cleaning Task Group', 'protocol version', 'PostgreSQL version', 'invite link', 'SKILL.md', 'Google Workspace', 'booking site', 'web site', 'static site', 'in step', 'step by step', 'to the point', 'point of'];
+const APART = PHRASES.map(p => new RegExp('(?<![A-Za-z0-9])' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + 's?(?![A-Za-z0-9])', /[A-Z]/.test(p) ? 'g' : 'gi'));
+// the same phrases as a handle or a hashtag runs them together: KeepTheLedgerTheSourceOfTruth
+const APART_TAG = new RegExp('(?:' + PHRASES.map(p => p.split(/[^A-Za-z0-9]+/).map(w => w[0].toUpperCase() + w.slice(1)).join('')).join('|') + ')s?(?![a-z])', 'g');
 /** where a text holds such a phrase: [from, to] @param {string} text @returns {[number, number][]} */
 const apart = text => APART.flatMap(re => [...text.matchAll(re)].map(m => /** @type {[number, number]} */ ([m.index, m.index + m[0].length])));
+/** the same in a handle @param {string} tag @returns {[number, number][]} */
+const apartTag = tag => [...tag.matchAll(APART_TAG)].map(m => /** @type {[number, number]} */ ([m.index, m.index + m[0].length]));
 
 /* ---------- one and several, a and an ---------- */
 // English, for the words no rule gives. Whatever an entity is called is said by the rules alone, so a name nobody thought of reads well
@@ -142,4 +147,4 @@ function swaps(was, now) {
     if (!out.has(form)) out.set(form, form === a ? b : /^[A-Z][a-z]/.test(form) && / [a-z]/.test(form) ? b[0].toUpperCase() + worn('x', b).slice(1) : /^[A-Z][a-z]/.test(form) ? b : worn('x', b));
   return /** @type {[string, string][]} */ ([...out].filter(([a, b]) => a !== b).sort((x, y) => y[0].length - x[0].length));
 }
-module.exports = { TERMS, NAMES, CALLED, LOW, OFTEN, apart, say, fill, plain, through, reads, keysIn, bornOf, find, one, many, isMany, article, worn, swaps, KEY };
+module.exports = { TERMS, NAMES, CALLED, LOW, OFTEN, apart, apartTag, say, fill, plain, through, reads, keysIn, bornOf, find, one, many, isMany, article, worn, swaps, KEY };
