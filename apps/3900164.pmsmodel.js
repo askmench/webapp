@@ -201,6 +201,10 @@ const keysOf = kind => { const k = KINDS[kind], seen = new Set(), out = []; for 
 // the fields of a kind's records that a part of it holds, and writes itself (PMSLicenses and PMSBlocks on Listings)
 const partKeys = kind => new Set(Object.values(KINDS).filter(k => k.as === 'part' && k.of === kind).flatMap(k => k.keys));
 
+// what a connection may say ties two listings, besides one being a unit of the other: a pricing tool gives one the other's prices, a PMS closes the calendar of
+// one while the other is booked. By the handles of the entities that name them (the list @ListingLinks): one of these is what the link between the two says in its value
+const TIES = ['MirrorPricing', 'CalendarSync'];
+
 // the field kind whose fields a record kind carries the values of: { Listings: 'ListingCustomFields', Reservations: 'ReservationCustomFields' }
 const CUSTOM = Object.fromEntries(Object.entries(KINDS).filter(([, k]) => k.as === 'field' && k.of).map(([born, k]) => [k.of, born]));
-module.exports = { TYPE, KINDS, ORDER, OWN, TASK, CUSTOM, fieldOf, choiceOf, keysOf, partKeys };
+module.exports = { TYPE, KINDS, ORDER, OWN, TASK, CUSTOM, TIES, fieldOf, choiceOf, keysOf, partKeys };

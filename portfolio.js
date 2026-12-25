@@ -278,15 +278,25 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   /* ---------- Genie ---------- */
   const genieId = async () => N(await born.idOf(q, 'GenieActivated').catch(() => 0));
   // The links these entities hold to what the connections brought in, where it `fits`, the oldest first: [{ id, of, o, by, at, value }]. A link
-  // counts when the member who wrote it reads one of the connections that keep the object
-  async function linksOn(st, entities, fits) {
-    const want = entities.map(N).filter(Boolean), can = new Map(), out = [];
-    for (const r of want.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND l.entity_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [want, INCLUDE]) : []) {
-      const o = st.objs.get(N(r.entity_out)), by = N(r.creator); if (!o || !fits(o)) continue;
+  // counts when the member who wrote it reads one of the connections that keep the object, and of those that keep what holds it, where that was brought in too;
+  // one a connection of the store wrote is that connection's word on what it brought in itself. `says`: those between two of these entities with one of these values
+  async function linksOn(st, entities, fits, says = null) {
+    const want = entities.map(N).filter(Boolean), can = new Map(st.keepers.map(k => [N(k), new Set([N(k)])])), out = [];
+    for (const r of want.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND ${says ? 'l.entity_out = ANY($1::bigint[]) AND l.value = ANY($3::text[])' : 'l.entity_out IS NOT NULL'} AND ${LIVE('l')} ORDER BY l.id`, [want, INCLUDE, ...(says ? [says] : [])]) : []) {
+      const o = st.objs.get(N(r.entity_out)), of = st.objs.get(N(r.entity_in)), by = N(r.creator); if (!o || !fits(o)) continue;
       if (!can.has(by)) can.set(by, new Set((await readerOf({ id: by, admin: admins.has(by) }, true)).keepers));
-      if ([...o.keepers].some(k => can.get(by).has(k))) out.push({ id: N(r.id), of: N(r.entity_in), o, by, at: r.time, value: r.value });
+      if ([o, of].every(x => !x || [...x.keepers].some(k => can.get(by).has(k)))) out.push({ id: N(r.id), of: N(r.entity_in), o, by, at: r.time, value: r.value });
     }
     return out;
+  }
+  /* What ties two listings of this store, besides one being a unit of the other, the oldest first: [{ id, kind, a, b, by }]. Each is an Include link from one
+     listing to the other, whose value says what ties them: an entity of the list @ListingLinks, by its number, so that one type of link holds every kind.
+     `kinds`: which, by the handles those entities were born with. A connection writes what its app says (apps/3900164.pmsimport.js, tie), a member what
+     they map (apps/3900242.js). What a connection said that another took the place of (`r`: the ones there are) is said no more */
+  async function joinsOf(r, st, kinds) {
+    const named = new Map(); for (const k of kinds) { const id = N(await born.idOf(q, k).catch(() => 0)); if (id) named.set('@' + id, k); }
+    const at = o => o.kind === 'Listings', links = named.size ? await linksOn(st, [...st.objs.values()].filter(at).map(o => o.id), at, [...named.keys()]) : [];
+    return links.filter(l => r.names.has(l.by) || !st.own.has(l.by)).map(l => ({ id: l.id, kind: named.get(l.value), a: l.of, b: l.o.id, by: l.by }));
   }
   // what one entity is placed over: its id → { links, by, at }, by whom and when it first was
   async function placedOver(st, entity, fits) {
@@ -1866,30 +1876,49 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
           .sort((x, y) => x.in.localeCompare(y.in)).slice(0, 8).map(x => ({ h: x.h, code: x.code, guest: x.guest, in: x.in, out: x.out, status: x.status, listing: x.listing ? x.listing.t : '' })); }
     };
   }
-  /* For Direct Rentals (apps/7816010.js): the listings Genie is on for whose settings this member may change, a multi-unit
-     before its units; what stands on them under `entities` (the app's mark, its amounts), the oldest first, but for a multi-unit,
-     which is not rented itself; and, where `from` is said, what the homeowner is paid for each confirmed stay that begins from
-     that day to `to`, on the unit it was given before that unit's multi-unit. { none } with nothing to read, null while it is still being read after `wait` milliseconds. */
-  async function payouts(me, entities, { from = '', to = '', wait = 8000 } = {}) {
+  /* The listings Genie is on for whose settings this member may change, a multi-unit before its units, as two tabs of Listings show them: Direct
+     Rentals and Mapping. `same`: what joins two listings into one rental unit (apps/3900242.js), each { id, a, b }, whether Genie is on for them or not, so a
+     rental unit holds together whichever of its listings are shown. { none } with nothing to read, null while it is still being read after `wait` milliseconds */
+  async function settable(me, sections, wait = 8000) {
     const { r, st } = await begin(me);
-    if (!st) return { none: true, listings: [], links: [], stays: [] };
-    if (!(await ensure(st, from ? ['listings', 'bookings'] : ['listings'], wait))) return null;
+    if (!st) return { none: true, listings: [], same: [] };
+    if (!(await ensure(st, sections, wait))) return null;
     const live = liveOf(st, await genieOf(st)), { any, may } = await sets(me, r), mine = new Map([...st.objs.values()].filter(o => standingListing(o) && live(o.id) && may(o)).map(o => [o.id, o]));
-    const listings = [...mine.values()].map(o => { const p = parentOf(st, o), up = p && mine.has(p.id) ? p : null; return { id: o.id, h: o.handle, t: titleOf(o) || '@' + o.handle, up: up ? up.id : 0, multi: kindOfListing(o) === 'multi' || undefined, inactive: yes(o.f.Active) === false || undefined, cur: o.f.Currency || '', group: titleOf(up || o) }; })
+    const listings = [...mine.values()].map(o => { const p = parentOf(st, o), up = p && mine.has(p.id) ? p : null; return { ...facts(o), up: up ? up.id : 0, group: titleOf(up || o) }; })
       .sort((a, b) => ledgerOrder.titles(a.group, b.group) || (a.up || a.id) - (b.up || b.id) || (a.up ? 1 : 0) - (b.up ? 1 : 0) || ledgerOrder.titles(a.t, b.t)).map(({ group, ...l }) => l);
-    const links = (await linksOn(st, entities, o => mine.has(o.id) && kindOfListing(o) !== 'multi')).map(l => ({ id: l.id, of: l.of, listing: l.o.id, value: l.value })), stays = [];
+    return { any, st, r, live, mine, listings, same: await joinsOf(r, st, ['SameRentalUnit']) };
+  }
+  // what tells a listing from another where they are chosen or compared
+  const facts = o => ({ id: o.id, h: o.handle, t: titleOf(o) || '@' + o.handle, multi: kindOfListing(o) === 'multi' || undefined, inactive: yes(o.f.Active) === false || undefined, cur: o.f.Currency || '', pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '',
+    where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), beds: num(o.f.Bedrooms), baths: num(o.f.Bathrooms), guests: num(o.f.Accommodates) });
+  // the listing of these a booking is on: the unit it was given, before that unit's multi-unit
+  const bookedOn = (mine, o) => { const on = o.rel.map(id => mine.get(id)).filter(Boolean); return on.find(x => kindOfListing(x) !== 'multi') || on[0]; };
+  /* For Direct Rentals (apps/7816010.js): those listings; what stands on them under `entities` (the app's mark, its amounts), the oldest first, but for a
+     multi-unit, which is not rented itself; and, where `from` is said, what the homeowner is paid for each confirmed stay that begins from that day to `to` */
+  async function payouts(me, entities, { from = '', to = '', wait } = {}) {
+    const got = await settable(me, from ? ['listings', 'bookings'] : ['listings'], wait); if (!got || got.none) return got && { ...got, links: [], stays: [] };
+    const { st, r, live, mine, ...said } = got, stays = [];
+    const links = (await linksOn(st, entities, o => mine.has(o.id) && kindOfListing(o) !== 'multi')).map(l => ({ id: l.id, of: l.of, listing: l.o.id, value: l.value }));
     if (from) for (const o of st.objs.values()) {
       const a = o.kind === 'Reservations' ? day(o.f.CheckInDate) : ''; if (!a || a < from || a > to || !standing.wasSure((o.o.ReservationStatus || [])[0])) continue;
-      const on = o.rel.map(id => mine.get(id)).filter(Boolean), at = on.find(x => kindOfListing(x) !== 'multi') || on[0]; if (at) stays.push({ listing: at.id, in: a, paid: num(o.f.OwnerRevenue), cur: o.f.Currency || at.f.Currency || '' });
+      const at = bookedOn(mine, o); if (at) stays.push({ listing: at.id, in: a, paid: num(o.f.OwnerRevenue), cur: o.f.Currency || at.f.Currency || '' });
     }
-    return { any, listings, links, stays };
+    return { ...said, links, stays };
+  }
+  /* For Mapping (apps/3900242.js): those listings; `links`, everything that ties one of them to another listing, whoever wrote it; `ends`, the listings at the
+     other end that are not among them, `off` where Genie is not on for one; and `by`, who wrote the links: a connection with its app, or a member */
+  async function linked(me, { wait } = {}) {
+    const got = await settable(me, ['listings'], wait); if (!got || got.none) return got && { ...got, links: [], ends: [], by: new Map() };
+    const { st, r, live, mine, ...said } = got, links = (await joinsOf(r, st, ['MirrorPricing', 'SameRentalUnit', 'CalendarSync'])).filter(l => (mine.has(l.a) || mine.has(l.b)) && [l.a, l.b].every(id => !st.objs.get(id).gone));
+    const ends = [...new Set(links.flatMap(l => [l.a, l.b]))].filter(id => !mine.has(id)).map(id => ({ ...facts(st.objs.get(id)), up: 0, off: !live(id) || undefined })), who = await peopleById(links.map(l => l.by));
+    return { ...said, links, ends, by: new Map([...who].map(([id, u]) => [id, { ...u, app: (r.names.get(id) || {}).app || '' }])) };
   }
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
   // what was read of who reads which connections, forgotten when a space changes (apps/3900164.js tells)
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the space they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, payouts, genieLive, teamUsers, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieStays, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, payouts, linked, genieLive, teamUsers, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieStays, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs });
 module.exports.genie = { told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

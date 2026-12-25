@@ -4,7 +4,7 @@
      place. Nothing is touched while someone is typing, pressing or selecting, and a list the reader lengthened with
      "Show more" is not pulled from under them: they are offered the latest instead. The site's own name and pictures and
      the signed-in member's name are read again the same way. */
-  const QUIET = new Set(['login', 'explore', 'stats', 'backgroundview', 'ledger', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'taskmapper', 'customfields', 'duplicatecontacts']);      // the four before the last are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time; Duplicate Contacts is being looked over, and reads the next groups when its button is pressed    // pages someone types on, and the three that already keep themselves current
+  const QUIET = new Set(['login', 'explore', 'stats', 'backgroundview', 'ledger', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'directrentals', 'mapping', 'taskmapper', 'customfields', 'duplicatecontacts']);      // the lists before the last are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time; Duplicate Contacts is being looked over, and reads the next groups when its button is pressed    // pages someone types on, and the three that already keep themselves current
   let pulseSeen = window.MENCH_PULSE || '', stale = false, syncing = false, pressed = false, siteSeen = JSON.stringify(window.MENCH_SITE || null);
   document.addEventListener('pointerdown', () => { pressed = true; }, true);
   for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { pressed = false; }, true);
@@ -12,7 +12,7 @@
     const main = $('main'), y = window.scrollY, on = document.activeElement, focus = on && main.contains(on) ? on.getAttribute('href') : null;
     let key = '', top = 0;
     if (y > 0) for (const el of main.querySelectorAll('[data-go]')) { const r = el.getBoundingClientRect(); if (r.bottom > 60) { key = el.dataset.go; top = r.top; break; } }
-    main.innerHTML = html; loopBar(appPage, turn);
+    main.innerHTML = html; loopBar(appPage, turn); tabsDrawn();
     if (key) { const now = [...main.querySelectorAll('[data-go]')].find(el => el.dataset.go === key); if (now) window.scrollBy(0, now.getBoundingClientRect().top - top); }   // the row being read stays where it was
     if (focus) { const a = [...main.querySelectorAll('a[href]')].find(x => x.getAttribute('href') === focus); if (a) a.focus({ preventScroll: true }); }
   }

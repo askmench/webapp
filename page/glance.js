@@ -6,7 +6,7 @@
   const glClose = () => { clearTimeout(gl.wait); clearTimeout(gl.gone); if (gl.box) { if (peekBox && gl.box.contains(document.querySelector('[data-peek][aria-expanded=true]'))) peekClose(); gl.box.remove(); gl.box = null; gl.for = null; } };
   const glHolds = () => !!gl.box && (gl.box.matches(':hover') || (!!gl.for && gl.for.matches(':hover')) || (!!peekBox && gl.box.contains(document.querySelector('[data-peek][aria-expanded=true]'))));      // a list opened from the card keeps the card
   const glLater = () => { clearTimeout(gl.gone); gl.gone = setTimeout(() => { if (!glHolds()) glClose(); }, 260); };
-  const APP_HANDLES = () => new Set([...Object.keys(APP_VIEWS).map(v => urlOf(v).slice(1)), ...['Post', 'Profile'].map(h => String(H(h)).toLowerCase())]);
+  const APP_HANDLES = () => new Set([...Object.keys(APP_VIEWS).map(v => appPath(v).slice(1)), ...['Post', 'Profile'].map(h => String(H(h)).toLowerCase())]);
   // what can be glanced at: a reference in a text (its link says which), and anything that names its subject in data-glance
   const glName = a => a.dataset.glance ? (a.dataset.glance[0] === '@' ? '/' + a.dataset.glance : '/' + a.dataset.glance.slice(1)) : a.getAttribute('href');
   const glRef = t => { const a = t && t.closest && t.closest('a.at[href^="/@"], a.tag[href^="/"], [data-glance]'); if (!a || a.closest('.glance, .peek, #nav')) return null; return /^\/@?[A-Za-z0-9_]+$/.test(glName(a)) ? a : null; };

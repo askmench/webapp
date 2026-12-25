@@ -1,4 +1,4 @@
-// The number beside each entry of the left menu.
+// The number beside each entry of the left menu, and beside each tab of an app that has tabs (page/start.js, TABS).
 //
 // Every entry says how many of its own thing there are. What an entry counts is said here once, by the handle its app was
 // born with, so a renamed app keeps its number; every page of its own has a line here, its number or null for none, and
@@ -51,7 +51,8 @@ const KINDS = {
   duplicatecontacts: 'total', // Duplicate Contacts: the groups of entities that share an email address or a phone number, still to look over
   domains: 'total',         // Domains: the member's own domains, live or on their way
   supplyorders: 'total',    // Supply Orders: the orders the member placed
-  directrentals: 'total',   // Direct Rentals: the listings the member looks after that are rented from a landlord
+  directrentals: 'total',   // Direct Rentals: the homes the member looks after that are rented from a landlord
+  mapping: 'total',         // Mapping, a tab of Listings: the pairs of listings that are linked, whatever ties them
   genieai: 'total',         // Genie AI: its answers to guests that wait for the member to send or set aside
   skill: 'total',           // Skills: the skills in force in the member's spaces, what Genie AI answers by
   unassign: 'total',        // Unassign: the reservations parked on a multi-unit the member reads
@@ -110,6 +111,7 @@ const MEANS = {
   domains: () => Sx('SayYourOwnDomainsLiveOrOnTheirWay8f1q', "Your own {domains}, live or on their way"),
   supplyorders: () => Sx('SaySupplyOrdersYouPlaced', "Supply orders you placed"),
   directrentals: () => Sx('SayListingsYouLookAfterThatAreRentedFromALandlo61lj', "{Listings} you look after that are rented from a landlord"),
+  mapping: () => Sx('SayPairsOfListingsThatAreLinkedToOneAnother', "Pairs of {listings} that are linked to one another"),
   genieai: () => Sx('SayAnswersOfGenieAIsThatWaitForYou1lpc', "Answers of {Genie AI}'s that wait for you"),
   skill: () => Sx('SaySkillsInForceInYourSpaces', "{Skills} in force in your {spaces}"),
   unassign: () => Sx('SayReservationsParkedOnAMultiUnitWaitingForAUni2vpt', "{Reservations} parked on {a multi-unit}, waiting for a unit"),

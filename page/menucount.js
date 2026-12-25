@@ -29,6 +29,7 @@
       const said = g.means[k] ? g.means[k] + ': ' + Number(v).toLocaleString() : Number(v).toLocaleString();
       b.title = said; b.setAttribute('aria-label', said);
     });
+    tabInSight();
   }
   async function menuNums(force) {
     if (!ME) return;
@@ -41,6 +42,16 @@
     if (!r || !r.counts || !ME || ME.id !== who) return;
     Object.assign(menuNumsGot.counts, r.counts); Object.assign(menuNumsGot.kinds, r.kinds || {}); Object.assign(menuNumsGot.means, r.means || {}); if (r.chats) menuNumsGot.chats = r.chats;
     menuPaint();
+  }
+  // the row of an app's tabs was just drawn: each says its number, the ones known at once and the rest once they are asked for
+  function tabsDrawn() {
+    const row = document.querySelector('#main .apptabs'); if (!row) return;
+    menuPaint(); if ([...row.querySelectorAll('[data-mkey]')].some(a => !(a.dataset.mkey in menuNumsGot.counts))) menuNums(true);
+  }
+  // Where that row is wider than the page the open tab stands in its middle, and again as the numbers widen it, until the reader moves the row
+  function tabInSight() {
+    const row = document.querySelector('#main .apptabs'), on = row && row.querySelector('[aria-current]'); if (!on || (row.dataset.at && Math.abs(row.scrollLeft - row.dataset.at) > 1)) return;
+    row.scrollLeft = on.offsetLeft - row.offsetLeft + (on.offsetWidth - row.clientWidth) / 2; row.dataset.at = row.scrollLeft;
   }
   setInterval(() => { if (document.visibilityState === 'visible') menuNums(); }, 60000);
   let bellAt = 0;

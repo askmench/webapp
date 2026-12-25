@@ -337,6 +337,7 @@ code.dim { font: 400 12.5px/1.6 var(--mono); }
 .via code { font: 500 12px/1.6 var(--mono); }
 .tabs.sub { overflow-x: auto; scrollbar-width: none; } .tabs.sub::-webkit-scrollbar { display: none; }
 .tabs.sub a { flex: 1 0 auto; padding-inline: 14px; white-space: nowrap; }
+.tabs.apptabs a { padding-inline: 9px; font-size: 14.5px; }      /* six of them side by side, each with its number */
 .chips { display: flex; gap: 8px; padding: 10px 16px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
 .chips a { flex: none; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; white-space: nowrap; }
 .chips a:hover { background: var(--hover); }
@@ -4426,6 +4427,7 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .lcgrid td.lc-c.unk, .lcgrid td.lc-c.off { color: var(--muted); font-weight: 400; }
 .lcgrid td.lc-c.notlive a, .lcgrid td.lc-c.notlive span { box-shadow: 0 0 0 1.5px var(--line); }
 .lc .lcchips { gap: 6px; flex-wrap: wrap; }
+.lc .lctabs { gap: 6px; padding: 4px 16px 0; } .lctabs + .pfbarq { padding-top: 8px; } .lctabs .pfchip[aria-current] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .lc .pfchip.on { border-color: var(--ink); color: var(--ink); font-weight: 600; background: var(--soft); }
 .lcholders { list-style: none; margin: 0; padding: 6px 16px 16px; }
 .lcholders > li { padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -4885,6 +4887,7 @@ button.automore:hover { background: none; }
 .drt { min-width: 0; }
 .drt .pflink, .drt b { font-size: 15px; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
 .drt small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.drt small .pflink { font-size: inherit; font-weight: 400; }
 .drf { grid-column: 1 / -1; display: grid; grid-template-columns: 104px 96px 116px minmax(0, 1fr); gap: 8px; }
 .drf label { min-width: 0; }
 .drf label > span { display: block; margin-bottom: 3px; color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -4912,6 +4915,7 @@ button.automore:hover { background: none; }
 .drb i.lost { top: var(--zero); border-radius: 0 0 3px 3px; background: var(--red); }
 .drtip .drsum { display: grid; grid-template-columns: 1fr auto; row-gap: 1px; margin: 4px 0; }
 .drtip .drsum .num { padding-left: 18px; text-align: right; font-variant-numeric: tabular-nums; }
+.drtip .drsum .of { color: var(--muted); font-size: 12px; } .drtip .drsum .of:not(.num) { padding-left: 10px; }
 .drtip .drsum .end { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--line); font-weight: 700; }
 .drlist { max-height: min(52vh, 460px); margin: 10px 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
 .drc { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line); cursor: pointer; }
@@ -4920,6 +4924,7 @@ button.automore:hover { background: none; }
 .drc:hover { background: var(--hover); }
 .drc span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .drc small { color: var(--muted); font-size: 12px; }
+.drc span small { display: block; }
 .drg { border-top: 1px solid var(--line); }
 .drg > p { position: sticky; top: 0; z-index: 1; margin: 0; padding: 7px 12px; background: var(--soft); color: var(--muted); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 .drg .drc { padding-left: 28px; }
@@ -5813,3 +5818,50 @@ button.pmstm { border: 1px solid var(--line); cursor: pointer; } button.pmstm:ho
 .evrow { display: flex; gap: 12px; margin: 0; align-items: flex-start; } .evrow > :last-child { min-width: 0; overflow-wrap: anywhere; } .evic { flex: none; width: 18px; color: var(--muted); } .evic svg { width: 18px; height: 18px; margin-top: 2px; }
 .evwords { max-height: 40vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; } .evall { display: flex; align-items: center; gap: 8px; }
 .evtimes { display: grid; gap: 12px; } .evpair { display: flex; gap: 8px; } .evpair input { min-width: 0; flex: 1 1 0; } .evtimes.whole input[type=time] { display: none; }
+/* Mapping (apps/3900242.page.mapping.js): two linked listings a line, the one that leads above, and beside them a column for each kind of link; on a phone these stand under them */
+.mpask { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--soft); font-size: 14px; }
+.mpask p { flex: 1; min-width: 0; margin: 0; }
+.mpask small { display: block; color: var(--muted); font-size: 12.5px; }
+.mphd, .mpr { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, minmax(0, 116px)); gap: 0 12px; align-items: center; padding: 9px 16px; border-bottom: 1px solid var(--line); }
+.mphd { align-items: end; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.mphd small { display: block; font-size: 11.5px; font-weight: 400; }
+.mpr:hover { background: var(--hover); }
+.mpr .mpls { display: grid; gap: 5px; min-width: 0; }
+.mpr .mpl .pflink { font-size: 14.5px; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.mpr .mpl small { display: block; color: var(--muted); font-size: 12px; line-height: 1.3; }
+.mpc { min-width: 0; font-size: 13px; }
+.mpk { display: none; color: var(--muted); font-size: 11.5px; }
+.mpin { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; text-align: left; line-height: 1.25; }
+.mpin > i { flex: none; font-size: 16px; font-style: normal; font-weight: 700; line-height: 1; }
+.mpin > span { min-width: 0; overflow-wrap: anywhere; }
+button.mpin { min-height: 32px; padding: 4px 8px; margin: 0 -8px; border-radius: 8px; color: inherit; font: inherit; cursor: pointer; }
+button.mpin:hover { background: var(--line); }
+button.mpin > svg, button.mpin > .ic { flex: none; width: 13px; height: 13px; color: var(--green); }
+.mpno { color: var(--muted); }
+@media (max-width: 620px) {
+  .mphd { display: none; }
+  .mpr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .mpr .mpls { grid-column: 1 / -1; }
+  .mpk { display: block; margin-bottom: 2px; }
+  .mpc { align-self: start; }
+}
+/* the windows of it: the ones that look like one rental unit, a box each, and one rental unit with what can be mapped to it */
+.mpbox { max-height: min(52vh, 460px); margin: 10px 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+.mph { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); cursor: pointer; }
+.mph:first-child, .rul:first-child { border-top: 0; }
+.mph:hover { background: var(--hover); }
+.mph > input { width: 17px; height: 17px; margin: 0; }
+.mph .mpls { display: grid; gap: 6px; min-width: 0; }
+.mph .mpl, .rul .mpl { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.rul .mpl { flex: 1; }
+.mpl .pfpic { flex: none; width: 44px; height: 34px; border-radius: 6px; }
+.mpn { flex: 1; min-width: 0; }
+.mpn b { display: block; font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
+.mpn small, .ruby small { display: block; color: var(--muted); font-size: 12px; line-height: 1.35; }
+.runow { margin: 8px 0 12px; border: 1px solid var(--line); border-left: 3px solid var(--yellow); border-radius: 10px; overflow: hidden; }
+.rul { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border-top: 1px solid var(--line); text-align: left; color: inherit; font: inherit; }
+button.rul { cursor: pointer; } button.rul:hover { background: var(--hover); } button.rul:disabled { opacity: .5; }
+.ruby { flex: none; max-width: 40%; text-align: right; }
+.drmap { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 3px 0; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.drmap:hover { color: var(--ink); text-decoration: underline; }
+.drmap > svg, .drmap > .ic { width: 11px; height: 11px; }

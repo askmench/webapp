@@ -8,7 +8,9 @@
     if (path.startsWith('@')) return ['entity', path.slice(1)];
     const [first, second] = path.split('/'), spelled = '/' + first.toLowerCase();
     if (spelled === urlOf('doc') && !second) { appsOpen = 'doc'; return ['apps', '']; }      // a document is of an intent: with none named, the Apps page asks which
-    for (const view of PAGES) if (spelled === urlOf(view)) return [view, second || ''];      // an app, at the handle the ledger gives it
+    const app = PAGES.find(v => spelled === appPath(v));      // an app, at the handle the ledger gives it
+    if (app && TAB_OF[app]) { asks.delete('tab'); history.replaceState(null, '', urlOf(app) + (String(asks) ? '&' + asks : '') + location.hash); return [app, '']; }      // one that is a tab of another now: the address it had before leads to its tab, with whatever else it said
+    if (app) return [(TABS[app] && Object.keys(TAB_OF).find(v => TAB_OF[v] === app && appPath(v) === '/' + String(asks.get('tab') || '').toLowerCase())) || app, second || ''];
     if (spelled === '/doc') { history.replaceState(null, '', urlOf('doc') + (second ? '/' + second : '') + location.search + location.hash); return route(); }      // Documents' old address still leads to it
     // An intent's page and an entity's page are apps too (@Intent, @Profile): each also opens at its app's own address followed by
     // what it opens on, like every app that asks for an intent or an entity. /profile alone is the member's own; /intent alone

@@ -46,7 +46,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }) => {
   // which are where the reader is, and the pages that sign in and out. `gated`: it needs a superpower.
   const NO_LOAD = new Set(['login', 'logout']);
   async function appsOnIntent() {
-    const at = Object.entries(APP_STATE).filter(([b, st]) => st[0] === 'live' && !NO_LOAD.has(b)).map(([b, st]) => [b, /^\/[^:{]+\{intent\}/.test(APP_OPEN[b] || '') ? APP_OPEN[b] : st[1] === 'self' ? '/' + b : '']).filter(([, to]) => to);
+    const at = Object.entries(APP_STATE).filter(([b, st]) => st[0] === 'live' && !NO_LOAD.has(b)).map(([b, st]) => [b, /^\/[^:{]+\{intent\}/.test(APP_OPEN[b] || '') ? APP_OPEN[b] : hasPage(b) ? '/' + b : '']).filter(([, to]) => to);
     const ids = await born.idsOf(q, [...at.map(([b]) => b), 'AppReads']), idOf = b => Number(ids[b] || ids[b.toLowerCase()]) || 0;
     const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name,
         EXISTS (SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated
@@ -68,14 +68,16 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }) => {
       const k = String(r.handle).toLowerCase(); if (!out[k]) out[k] = opens.get(Number(r.app)); }
     return out;
   }
+  // 'self': it is a page at its own handle, in the App Store and in any menu. 'tab': a tab of another app (TAB_OF, page/start.js), which its own address leads to:
+  // that app stands for it in the App Store and in every menu
   const APP_STATE = { chromeextension: ['live', 'self', () => Sx('SayMenchInChromeYourCredentialsFilledInAndSaved8pki', "{Mench} in {Chrome}: your {credentials} filled in and saved as you sign in, and any page snapped to see what {Mench} holds that it speaks of")], loginas: ['live', 'self', () => Sx('SaySignInAsAnotherMemberToTryTheSiteAsTheySeeIt2waf', "Sign in as another {member}, to try the site as they see it")], mydata: ['live', 'self', () => Sx('SayBringYourConversationsAndMemoryInFromOtherAI7ctn', "Bring your {conversations} and memory in from other AI services, and take what you have here out to them")], aichats: ['live', 'self', () => Sx('SayTheConversationsYouStartedWithAIAgentsNewest8z97', "The {conversations} you started with {AI agents}, newest first")], credentials: ['live', 'self', () => Sx('SayYourCredentialsVaultEachOneLockedAndOpenedOn7o4n', "Your {credentials} {vault}: each one locked, and opened only for you")], recentlycreated: ['live', 'self', () => Sx('SayTheEntitiesAndIntentsYouCreatedNewestFirst25wi', "The {entities} and {intents} you created, newest first")], fork: ['live', 'self', () => Sx('SayStartAMenchOfYourOwnTheOpenCodeAndOneFileWit3iyh', "Start {a Mench} of your own: the open code, and one file with the basic {entities} every {Mench} needs")], allmodels: ['live', 'self', () => Sx('SayEveryAIModelOnMenchRankedPricesReleaseDatesI0k9v', "Every {AI model} on {Mench}, ranked: prices, release dates, {Intelligence Index}, latency, cost per {task} and {Arena} score")],
     listings: ['live', 'self', () => Sx('SayEveryListingYourPMSConnectionsBroughtInFilte8jrc', "Every {listing} your {PMS} {connections} brought in, filtered by tag, with {Genie} turned on or off for one or many")],
     people: ['live', 'self', () => Sx('SayTheGuestsTeamOwnersVendorsAndContactsYourPMS2m0v', "The {guests}, team, owners, {vendors} and contacts your {PMS} {connections} brought in, each with their {reservations} and {tasks}")],
     reservations: ['live', 'self', () => Sx('SayTheReservationsOfTheListingsGenieIsOnForAsAL0l0p', "The {reservations} of the {listings} {Genie} is on for, as a list and on {a calendar}")],
     workspaces: ['live', 'self', () => Sx('SayTheSpacesYouBelongToAndTheOneYouAreInSwitchA2yf9', "The {spaces} you belong to and the one you are in: switch, and {Listings}, {Reservations}, {Reviews}, {Channels} and {Genie Billing} show that {space}")],
-    geniebilling: ['live', 'self', () => Sx('SayWhatGenieCostsYourSpaceLastMonthThisMonthAnd0q7h', "What {Genie} costs your {space}: last month, this month and next, your cards and your {invoices}")],
-    listingchannels: ['live', 'self', () => Sx('SayEveryChannelYourGenieListingsAreLiveOnAndWhe2hhu', "Every {channel} your {Genie} {listings} are live on, and whether each is taking {reservations}")],
-    licenses: ['live', 'self', () => Sx('SayTheLicenseOfEachListingGenieIsOnForWhoHoldsI0li7', "The {license} of each {listing} {Genie} is on for: who holds it, its numbers and when they expire, and whether {Airbnb}, {Vrbo} and {Booking.com} show it")],
+    geniebilling: ['live', 'tab', () => Sx('SayWhatGenieCostsYourSpaceLastMonthThisMonthAnd0q7h', "What {Genie} costs your {space}: last month, this month and next, your cards and your {invoices}")],
+    listingchannels: ['live', 'tab', () => Sx('SayEveryChannelYourGenieListingsAreLiveOnAndWhe2hhu', "Every {channel} your {Genie} {listings} are live on, and whether each is taking {reservations}")],
+    licenses: ['live', 'tab', () => Sx('SayTheLicenseOfEachListingGenieIsOnForWhoHoldsI0li7', "The {license} of each {listing} {Genie} is on for: who holds it, its numbers and when they expire, and whether {Airbnb}, {Vrbo} and {Booking.com} show it")],
     customfields: ['live', 'self', () => Sx('SayEveryListingGenieIsOnForALineEachAndTheNewes9z9v', "Every {listing} {Genie} is on for, a line each, and the newest value of each of its {PMS} {custom fields} in a column each")],
     taskmapper: ['live', 'self', () => Sx('SayEveryCheckoutOfTheListingsGenieIsOnForBeside3s26', "Every checkout of the {listings} {Genie} is on for beside its cleaning {task}, and the {tasks} that were cancelled or moved, to see that each is as it should be")],
     skill: ['live', 'self', () => Sx('SayTheSkillsGenieAIAnswersByEachAnIntentThatRef3yyy', "The {skills} {Genie AI} answers by: each {an intent} that references {@Skill}, for every {listing} of {a space} {Genie} is on for or for the ones it names")],
@@ -83,7 +85,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, WAIT, ai, holds, isAdmin, q }) => {
     unassign: ['live', 'self', () => Sx('SayTheReservationsParkedOnAMultiUnitWaitingForO4d9u', "The {reservations} parked on {a multi-unit}, waiting for one of its units, each with {a task} to assign it")],
     domains: ['live', 'self', () => Sx('SayYourOwnWebsiteUnderYourOwnDomainFromItsNameT9o7z', "Your own website under your own {domain}, from its name to live: type the {domain}, see the site, add two records")],
     supplyorders: ['live', 'self', () => Sx('SayPlaceASupplyOrderForAListingGenieIsOnForDeli6xre', "Place a supply order for {a listing} {Genie} is on for, delivered today or at its next checkout")],
-    directrentals: ['live', 'self', () => Sx('SayTheListingsGenieIsOnForThatAreRentedFromALan46a9', "The {listings} {Genie} is on for that are rented from a landlord: their rent, hydro, deposit and landlord, and what each of the last six months left once the landlord was paid")],
+    directrentals: ['live', 'tab', () => Sx('SayTheListingsGenieIsOnForThatAreRentedFromALan46a9', "The {listings} {Genie} is on for that are rented from a landlord: their rent, hydro, deposit and landlord, and what each of the last six months left once the landlord was paid")],
     contextserver: ['live', 'self', () => Sx('SayWhatTheAIAgentsYouConnectFromOutsideMenchAre0bsd', "What the {AI agents} you connect from outside {Mench} are given: the {context} of whatever they name, as {an AI model} on {Mench} would be told it, and of what is not open to everyone only what you turn on. What they send back waits for your yes")],
     shareresults: ['live', 'self', () => Sx('SayShareAChatAnAnswerOrAWholeRunAsACopyOfYourOw00wg', "Share a chat, an answer or a whole run as a copy of your own: with only you, {a space}, named people or everyone, with or without the {context} behind it. Or by a link for somebody with no account, or as a Word file or a PDF")],
     modelarena: ['live', 'self', () => Sx('SayTheIntentsSeveralModelsAnsweredForYouSideByS30n9', "The {intents} several {models} answered for you, side by side: each answer with its tokens, cost and seconds, and the one you pick as best")],
@@ -119,6 +121,8 @@ address but their entity's */
     drive: ['live', 'self', () => Sx('SayYourFilesAndEverySheetDocumentAndPresentatio8ns4', "Your files, and every {sheet}, {document} and {presentation} you opened of {an intent}")],
     // only what the ledger places under @apps is listed here
   };
+  // whether this code draws a page for an app, by the handle it was born with; `alone`: one of its own, which a menu can lead to, and no tab of another app
+  const hasPage = (b, alone) => { const st = APP_STATE[b]; return !!st && st[0] === 'live' && (st[1] === 'self' || (!alone && st[1] === 'tab')); };
   // The apps of the old platform, read from the ledger (the entities under @apps), each with where it stands here.
   // Members see the ones that are live. The members in ADMINS see all of them: it is the list of what is left to bring over.
   async function apps(site, me) {
@@ -145,7 +149,7 @@ address but their entity's */
     const fid = await born.idOf(q, 'FeaturedApps'), featured = new Map(fid ? (await q(`SELECT entity_out FROM mench.links WHERE entity_in = $1 AND type = $2 AND intent_in IS NULL AND intent_out IS NULL ORDER BY ${ledgerOrder.UNDER('')}`, [fid, pub.INCLUDE])).map((x, i) => [Number(x.entity_out), i + 1]) : []);
     // an app with a page of its own opens that page, an AI app among them (All AI Agents asks for no intent)
     const connectors = new Set(rows.filter(connector).map(r => Number(r.id)));
-    const apps = rows.map(r => { const bot = talks.get(Number(r.id)), own = APP_STATE[r.born], paged = !!own && own[0] === 'live' && own[1] === 'self',
+    const apps = rows.map(r => { const bot = talks.get(Number(r.id)), own = APP_STATE[r.born], paged = hasPage(r.born, true),
         st = paged ? own : bot && (bot.service || bot.all || bot.every || bot.makes) ? ['live', '', () => Sx('SayFollowItAndConnectYourOwnKeyItAnswersTheInte2v1d', "Follow it and connect your own key: it answers the {intents} where you reference it")] : own || ['waiting', '', WAIT.new], power = (r.powers || [])[0] || '', powerBorn = (r.powerborn || [])[0] || '';      // the superpower it needs, by the name the ledger gives it today (and the handle it was born with)
       const to = st[1] === 'self' ? r.handle : String(st[1] || '').startsWith('@') ? (rows.find(x => x.born === st[1].slice(1).toLowerCase()) || {}).handle : '';      // a page's address is the handle of its app, as the ledger spells it today
       return { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, status: st[0], href: st[1] === '/' ? '/' : to ? '/' + to.toLowerCase() : bot && st[0] === 'live' ? '/@' + r.handle : '', note: st[2] ? st[2]() : '', power, powerBorn, ai: !!bot || undefined,
@@ -160,5 +164,5 @@ address but their entity's */
     const ideation = !admin && !!me && real.some(a => a.held && a.power) ? await holds(me.id, 'SuperpowerOfIdeation').catch(() => false) : false;
     return { admin, apps: (admin ? real : real.filter(a => a.status === 'live' && (a.href || a.open) && !a.hidden && (!a.power || (ideation && a.held)))).map(({ held, ...a }) => a) };
   }
-  return { appsOnIntent, opensOn, APP_STATE, apps };
+  return { appsOnIntent, opensOn, APP_STATE, hasPage, apps };
 };

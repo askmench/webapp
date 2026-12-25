@@ -4,7 +4,7 @@
 'use strict';
 const assert = require('assert');
 const M = require('./3900164.pmsmodel');
-const { weigh, say, sameName, realEmail, realPhone, names, inert, cut, PART } = require('./3900164.pmsimport');
+const { weigh, say, sameName, realEmail, realPhone, names, inert, cut, PART, tiesDue } = require('./3900164.pmsimport');
 const guesty = require('./43017');
 
 let passed = 0;
@@ -35,6 +35,17 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     assert.deepStrictEqual(weigh('Listings', { id: 'l', fields: { Title: 'T' }, options: { ListingTags: ['a', 'A', 'b'], Amenities: [] }, links: { HomeOwners: ['o1', 'o1', 'o2'], Listings: [undefined] }, custom: [{ id: 'f', value: 'v' }, { id: 'g', value: '' }] }), { entities: 1, links: 7, held: 1 });
     assert.deepStrictEqual([weigh('ListingTags', { id: 't', name: 't' }), weigh('ListingCustomFields', { id: 'f', name: 'f' }), weigh('PMSAccount', { id: 'a', fields: { AccountName: 'x', AccountCurrency: 'CAD' } })], [{ entities: 1, links: 1, held: 1 }, { entities: 1, links: 3, held: 1 }, { entities: 0, links: 2, held: 0 }]);      // the account's values sit on the connection, which its holders hold already
     assert.deepStrictEqual(weigh('Nope', {}), { entities: 0, links: 0, held: 0 });
+  });
+
+  await test('two linked listings: what a pricing tool says is the whole of it, and a calendar rule ends only once its first listing is booked and the other stays open', () => {
+    const of = id => ({ A: 1, B: 2, C: 3 })[id], names = new Map([['@90', 'MirrorPricing']]), at = (id, a, b, value = '@90') => ({ id, a, b, value }), rec = (id, leads, booked) => ({ id, ties: { MirrorPricing: leads }, booked });
+    assert.deepStrictEqual(tiesDue([rec('A', []), rec('B', ['A']), rec('C', ['A', 'gone', 'C'])], [], names, of), { add: [{ a: 1, b: 2, value: '@90' }, { a: 1, b: 3, value: '@90' }], ended: [], stand: 2 }, 'one this connection did not bring in, and the listing itself, tie nothing');
+    assert.deepStrictEqual(tiesDue([rec('A', []), rec('B', ['A'])], [at(10, 1, 2), at(11, 1, 2), at(12, 2, 1), at(13, 1, 3)], names, of), { add: [], ended: [11, 12, 13], stand: 1 }, 'the one that stands is kept; one said twice, one it says no more and one of a listing it lists no more ended');
+    assert.deepStrictEqual(tiesDue([rec('B', ['A'])], [at(13, 1, 3)], names, of, true), { add: [{ a: 1, b: 2, value: '@90' }], ended: [], stand: 2 }, 'a record read by itself says nothing of the others');
+    const calendar = (a, b) => tiesDue([rec('A', [], a), rec('B', b, false)], [at(10, 1, 2)], names, of);
+    assert.deepStrictEqual(calendar(true, ['A']).ended, []); assert.deepStrictEqual(calendar(false, []).ended, [], 'while the first is not booked nothing says it ended'); assert.deepStrictEqual(calendar(true, []).ended, [10]);
+    assert.deepStrictEqual(tiesDue([rec('B', [], false)], [at(10, 1, 2), at(13, 1, 3)], names, of), { add: [], ended: [], stand: 2 }, 'nor where the first was not read, or the other was not');
+    assert.deepStrictEqual(tiesDue([{ id: 'A', ties: { CalendarSync: ['B'] }, booked: true }], [], new Map([['@91', 'CalendarSync'], ['@90', 'MirrorPricing']]), of).add, [{ a: 2, b: 1, value: '@91' }]);
   });
 
   await test('two records are one person only on a real address or number and a name that can be theirs', () => {

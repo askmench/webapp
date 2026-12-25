@@ -45,7 +45,7 @@
     const bar = document.createElement('div'); bar.className = 'loopbar'; bar.setAttribute('role', 'note');
     bar.innerHTML = pic('Loops', 'clock-rotate-left') + '<span>' + (got.loops.length === 1 ? Hx('SayALoopWorksOnThisApp8o57', "{A loop} works on this {app}:") : Hx('SayLoopsWorkOnThisApp3mz4', "{} {loops} work on this {app}:", n(got.loops.length))) + ' '
       + got.loops.map(l => '<a href="' + urlOf('loops') + '?loop=' + encodeURIComponent(l.hashtag) + '">' + esc(l.title || '#' + l.hashtag) + '</a> <small>' + esc([l.says, l.paused ? Tx('SayPaused', "Paused") : l.next ? Tx('SayIn2tg4', "in {}", loopUntil(l.next)) : ''].filter(Boolean).join(' · ')) + '</small>').join(', ') + '</span>';
-    const head = main.querySelector('.head'); if (head) head.after(bar); else main.prepend(bar);
+    const head = main.querySelector('.head + .apptabs') || main.querySelector('.head'); if (head) head.after(bar); else main.prepend(bar);
   }
   // A conversation opened beside the list of Messages: its row is marked at once, the right column says it is loading, and
   // the list goes on being scrolled meanwhile. A conversation chosen while another loads takes its place.
@@ -111,7 +111,7 @@
     const page = name + '/' + String(arg || '').split(/[?#]/)[0].toLowerCase();
     // another conversation in Messages: only the right column is drawn again, and the list beside it stays as it is
     if (name === 'messages' && drawnPage && page !== drawnPage && drawnPage.startsWith('messages/') && document.querySelector('#main .mcols .mside')) { heard = null; return msgOpen(arg, mine, page); }
-    if (drawnPage && page !== drawnPage && $('main')) $('main').innerHTML = '<div class="pageload" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>';
+    if (drawnPage && page !== drawnPage && $('main')) { $('main').innerHTML = (ME && tabRow(name) ? appHead(APP_VIEWS[name]) : '') + '<div class="pageload" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>'; tabsDrawn(); }      // (a tab that is pressed is the open one at once, and its page follows)
     const where = location.pathname + location.search, going = where !== render.where;      // the reader went somewhere: a page, or a tab of it
     if (going) pageBar(true);
     try {
@@ -119,7 +119,7 @@
       if (heard === said) heard = null;
       if (mine !== turn) return;
       $('main').innerHTML = html; read = said.join('\n'); grown = false; drawnPage = page;
-      loopBar(appPage, mine);
+      loopBar(appPage, mine); tabsDrawn();
       if (ready) ready();
       watchMore();
       if (location.hash.length > 1) { const part = document.getElementById(location.hash.slice(1)); if (part) part.scrollIntoView({ block: 'start' }); }   // an address that names a part of the page goes to that part

@@ -47,6 +47,15 @@ const ONE = { id: '5f0a1b2c3d4e5f6a7b8c9d0e', pms: 'guesty', name: 'Sunset Villa
     assert.ok(!JSON.stringify(l).includes('not kept') && !JSON.stringify(l.fields).includes('a,b'), 'intents and tags are not read');
   });
 
+  await test('listings mapped to one another at PriceLabs follow the one that is the parent, and where it does not say which are, nothing is said', async () => {
+    const row = id => ({ id, pms: 'guesty', name: id }), least = (listing_id, parent_key, is_parent_listing) => ({ listing_id, pms_name: 'guesty', parent_key, is_parent_listing });
+    const read = async (minimal, status = 200) => { const c = clock(), s = stub(c, call => answer(call.path.endsWith('_minimal') ? status : 200, { listings: call.path.endsWith('_minimal') ? minimal : ['A', 'B', 'C', 'D'].map(row) })), p = pricelabs({ fetch: s.fetch, ...c }), k = p.kinds[0], out = [];
+      for await (const rows of k.pull(p.open({ lane: 'a', token: KEY }))) out.push(...rows.map(k.shape)); return Object.fromEntries(out.map(r => [r.id.split(' ')[1], r.ties && r.ties.MirrorPricing])); };
+    assert.deepStrictEqual(await read([least('A', 7001, true), least('B', 7001, false), least('C', 7002, true)]), { A: [], B: ['guesty A'], C: [], D: undefined });
+    assert.deepStrictEqual(await read([least('A', 7001, false), least('B', 7001, false)]), { A: [], B: [], C: undefined, D: undefined }, 'two with no parent among them');
+    assert.deepStrictEqual(await read(null, 404), { A: undefined, B: undefined, C: undefined, D: undefined }, 'the prices are read all the same');
+  });
+
   await test('what PriceLabs does not hold is left empty, and a record without an id is no record', async () => {
     const l = pricelabs.listing({ id: 'X1', pms: 'hostaway', base: 0, min: null, max: '', push_enabled: 'false', currency: 'dollars' });
     assert.deepStrictEqual(Object.fromEntries(Object.entries(l.fields).filter(([, v]) => v !== undefined)), { PriceSync: false });

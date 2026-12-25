@@ -26,6 +26,12 @@
       + (p ? Hx('SayOfRead4q6z', "{} of {} read", n(p.done), n(p.total)) + '<span class="pfbar" aria-hidden="true"><i style="width:' + Math.round(p.done / Math.max(1, p.total) * 100) + '%"></i></span>' : Hx('SayThisTakesAMomentTheFirstTime6zyo', "This takes a moment the first time.")) + '</div>';
   }
   const pfNone = handle => appHead(handle) + '<div class="empty"><b>' + Hx('SayNothingBroughtInYet', "Nothing brought in yet") + '</b>' + Hx('SayConnectYourPMSInAndBringItsListingsGuestsAnd9hns', "Connect your {PMS} in {} and bring its {listings}, {guests} and {reservations} in.", '<a class="at" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>') + '</div>';
+  // what a tab for whoever runs the space the listings belong to says while it has nothing to show, or '' where it has. `who`: who else sees what it shows
+  const pfNot = (handle, view, r, who) => !r || !r.ok ? appHead(handle) + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), esc((r && r.error) || ''))
+    : !r.ready ? appHead(handle) + empty(Tx('SayIsNotOnThisSiteYet0ibr', "{} is not on this {site} yet", W(handle)), Tx('SayItIsWrittenWhenTheServerStartsTryAgainInAMin9yhi', "It is written when the server starts. Try again in a minute."))
+    : r.loading ? pfLoading(handle, view, r) : r.none ? pfNone(handle) : !r.may ? appHead(handle) + empty(Tx('SayForWhoeverRunsASpaceWithListings', "For whoever runs {a space} with {listings}"), who) : '';
+  // how big a listing is, in words: its bedrooms, its bathrooms and the guests it takes, those its PMS said
+  const pfSize = x => [x.beds !== null ? Tx('SayBd3l67', "{} bd", x.beds) : '', x.baths !== null ? Tx('SayBa0gvp', "{} ba", x.baths) : '', x.guests !== null ? Tx('SayGuests4wwl', "{} {guests}", x.guests) : ''].filter(Boolean).join(' · ');
   const pfPill = (attr, name, options, now, base = '') => '<label class="fpill' + (now !== base ? ' on' : '') + '"><span>' + name + '</span><select ' + attr + ' aria-label="' + name + '">'
     + options.map(([v, label, count]) => '<option value="' + esc(v) + '"' + (v === now ? ' selected' : '') + '>' + label + (count !== undefined ? ' (' + n(count) + ')' : '') + '</option>').join('') + '</select></label>';
   // a record its PMS no longer has, with the day that was found

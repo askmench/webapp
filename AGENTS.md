@@ -316,6 +316,9 @@ in `APP_STATE` (`server.js`). Then give the app its own files from the first day
 3. The page's side goes in `apps/<id>.page.js`, added to `page/order.json` where it belongs in the order.
 4. Its tests go in `apps/<id>.test.js`. Say what the app does, in full, in `apps/<id>.md`, and add its line to `apps/README.md`.
 
+An app that is a tab of another (Licenses, in Listings) is all of the above, with the state `['live', 'tab']`, a line in `TAB_OF` (`page/start.js`) and its
+entry in the menu of the other's tabs (`TABS`): its own address then leads to the tab.
+
 Until the id is known the files may carry a working name at the root; rename them before the work is called done.
 
 ### Adding a menu

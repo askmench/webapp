@@ -3,17 +3,16 @@
      month that earned and down in one that lost. The pointer (or a press) on a month says how it was worked out: the income of
      the stays that checked in, less the rent, less the hydro. Under it the rent and the hydro of a month, the deposit withheld
      and the landlord's contact, each written where it stands and saved as it is left. Where there are several, the last adds
-     them up, one for each currency. A window lists every listing Genie is on for, to choose which of them are direct rentals. */
+     them up, one for each currency. A window lists every listing Genie is on for, to choose which of them are direct rentals. Listings that are
+     mapped to one another as the same rental unit are one line and one box, with one rent and one hydro, and a month says what each of them earned: the button
+     under a name maps one more to it, or takes one out (ruOpen, apps/3900242.page.mapping.js). */
   const dr = { data: null };
   views.directrentals = async () => {
     document.title = W('DirectRentals') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
     const r = await get('/api/directrentals?day=' + pfToday());
-    if (!r || !r.ok) return appHead('DirectRentals') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), esc((r && r.error) || ''));
-    if (!r.ready) return appHead('DirectRentals') + empty(Tx('SayDirectRentalsIsNotOnThisSiteYet0z1s', "Direct Rentals is not on this {site} yet"), Tx('SayItIsWrittenWhenTheServerStartsTryAgainInAMin9yhi', "It is written when the server starts. Try again in a minute."));
-    if (r.loading) return pfLoading('DirectRentals', 'directrentals', r);
-    if (r.none) return pfNone('DirectRentals');
-    if (!r.may) return appHead('DirectRentals') + empty(Tx('SayForWhoeverRunsASpaceWithListings', "For whoever runs {a space} with {listings}"), Tx('SayWhatARentalCostsAndEarnsIsShownToWhoeverMade7ezo', "What a rental costs and earns is shown to whoever made the {connection} that brings its {listings} in, and to whoever runs {a space} it is shared with."));
+    const not = pfNot('DirectRentals', 'directrentals', r, Tx('SayWhatARentalCostsAndEarnsIsShownToWhoeverMade7ezo', "What a rental costs and earns is shown to whoever made the {connection} that brings its {listings} in, and to whoever runs {a space} it is shared with."));
+    if (not) return not;
     dr.data = r;
     const pick = r.choices.length ? '<button type="button" class="btn small" data-drpick>' + icon('list-check') + ' ' + Hx('SayChooseTheListings', "Choose the {listings}") + '</button>' : '';
     if (!r.choices.length) return appHead('DirectRentals') + '<div class="empty"><b>' + Hx('SayGenieIsOnForNoListingYet', "{Genie} is on for no {listing} yet") + '</b>' + Hx('SayTurnItOnInAndChooseHereWhichOfThemAreRentedF0uyx', "Turn it on in {} and choose here which of them are rented from a landlord.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>';
@@ -42,7 +41,8 @@
   function drRow(x) {
     const field = (k, name) => { const at = ' class="field' + (k === 'landlord' && x.landlord ? ' filled' : '') + '" data-drset="' + esc(x.h) + ':' + k + '" aria-label="' + esc(Tx('SayOf0d97', "{} of {}", name, x.t)) + '"';
       return k === 'landlord' ? '<textarea rows="2" maxlength="4000"' + at + '>' + esc(x.landlord) + '</textarea>' : '<input type="text" inputmode="decimal" autocomplete="off" placeholder="0" maxlength="14"' + at + ' value="' + esc(drTyped(x[k])) + '">'; };
-    return '<li class="drr" data-dr="' + esc(x.h) + '"><div class="drt"><button type="button" class="pflink" data-pfone="' + esc(x.h) + '">' + esc(x.t) + '</button><small>' + esc([x.cur, x.up].filter(Boolean).join(' · ')) + '</small></div>' + drChart(x, x.h) + drTerms(field) + '</li>';
+    return '<li class="drr" data-dr="' + esc(x.h) + '"><div class="drt"><button type="button" class="pflink" data-pfone="' + esc(x.h) + '">' + esc(x.t) + '</button><small>' + esc([x.cur, x.up].filter(Boolean).join(' · ')) + '</small>'
+      + (x.each ? '<small>' + Hx('SayWith1333', "with {}", x.each.filter(e => e.h !== x.h).map(e => '<button type="button" class="pflink" data-pfone="' + esc(e.h) + '">' + esc(e.t) + '</button>').join(', ')) + '</small>' : '') + '<button type="button" class="drmap" data-ruof="' + esc(x.h) + '">' + icon('link') + ' ' + Hx('SayMapAListing', "Map {a listing}") + '</button></div>' + drChart(x, x.h) + drTerms(field) + '</li>';
   }
   const drSumsHTML = r => drSums(r).map(s => '<li class="drr"><div class="drt"><b>' + Hx('SayAllTogether24jw', "All {} together", n(s.count)) + '</b><small>' + esc(s.cur) + '</small></div>' + drChart(s, ':' + s.cur) + drTerms(k => k === 'landlord' ? null : '<b>' + esc(drMoney(s[k], s.cur)) + '</b>') + '</li>').join('');
   // What was typed is saved as its field is left. The charts that count it are drawn again; the fields stay as they are, so the next one can be written meanwhile
@@ -61,11 +61,11 @@
   // how a month was worked out, beside it: its income, less the rent, less the hydro
   function drTip(cell) {
     let tip = $('drtip'); const key = cell && cell.dataset.drm, at = key ? key.lastIndexOf(':') : -1, of = key ? key.slice(0, at) : '', r = dr.data;
-    const x = !key || !r ? null : of[0] === ':' ? drSums(r).find(s => ':' + s.cur === of) : r.rows.find(y => y.h === of), m = x && drNets(x)[Number(key.slice(at + 1))];
+    const x = !key || !r ? null : of[0] === ':' ? drSums(r).find(s => ':' + s.cur === of) : r.rows.find(y => y.h === of), i = Number(key ? key.slice(at + 1) : 0), m = x && drNets(x)[i];
     if (!m) { if (tip) tip.hidden = true; return; }
     if (!tip) { tip = document.createElement('div'); tip.id = 'drtip'; tip.className = 'cftip drtip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
     const line = (name, v, cls = '') => '<span class="' + cls + '">' + name + '</span><span class="num ' + cls + '">' + esc(drMoney(v, x.cur)) + '</span>', now = m.month === pfToday().slice(0, 7);
-    tip.innerHTML = '<b>' + esc([drMonth(m.month, { month: 'long', year: 'numeric' }), x.cur].filter(Boolean).join(' · ')) + '</b><div class="drsum">' + line(Hx('SayIncome0let', "Income, {}", esc(drStays(m.stays))), m.income) + line(Hx('SayRent', "Rent"), -(x.rent || 0)) + line(Hx('SayHydro', "Hydro"), -(x.hydro || 0)) + line(Hx('SayNetProfit', "Net profit"), m.net, 'end') + '</div>'
+    tip.innerHTML = '<b>' + esc([drMonth(m.month, { month: 'long', year: 'numeric' }), x.cur].filter(Boolean).join(' · ')) + '</b><div class="drsum">' + line(Hx('SayIncome0let', "Income, {}", esc(drStays(m.stays))), m.income) + (x.each || []).map(e => line(esc(e.t + ', ' + drStays(e.months[i][1])), e.months[i][0], 'of')).join('') + line(Hx('SayRent', "Rent"), 0 - (x.rent || 0)) + line(Hx('SayHydro', "Hydro"), 0 - (x.hydro || 0)) + line(Hx('SayNetProfit', "Net profit"), m.net, 'end') + '</div>'
       + (now ? '<small>' + Hx('SayThisMonthSoFarWithTheCheckInsAlreadyBookedFo0lqe', "This month so far, with the check-ins already booked for it") + '</small>' : '')
       + (m.unpaid ? '<small>' + (m.unpaid === 1 ? Hx('Say1OfThemHasNoPayoutInThePMSYet2nh1', "1 of them has no payout in the {PMS} yet") : Hx('SayOfThemHaveNoPayoutInThePMSYet380t', "{} of them have no payout in the {PMS} yet", n(m.unpaid))) + '</small>' : '')
       + (m.other ? '<small>' + (m.other === 1 ? Hx('Say1MoreInAnotherCurrencyIsLeftOut7s8h', "1 more, in another currency, is left out") : Hx('SayMoreInAnotherCurrencyAreLeftOut4nsj', "{} more, in another currency, are left out", n(m.other))) + '</small>' : '');
@@ -76,7 +76,7 @@
   // which of the listings Genie is on for are direct rentals: a listing by itself or a unit. A multi-unit is not rented itself: it is the heading its units stand under
   function drPick() {
     const r = dr.data; if (!r) return;
-    const line = (c, of) => '<label class="drc" data-find="' + esc(low(of ? of.t + ' ' + c.t : c.t)) + '"><input type="checkbox" value="' + esc(c.h) + '"' + (c.on ? ' checked' : '') + '><span>' + esc(c.t) + '</span>' + (c.inactive ? '<small>' + esc(menuSay('ListingsPMSStatus', 'inactive')) + '</small>' : '') + '</label>';
+    const line = (c, of) => '<label class="drc" data-find="' + esc(low([of && of.t, c.t, ...(c.with || [])].join(' '))) + '"><input type="checkbox" value="' + esc(c.h) + '"' + (c.on ? ' checked' : '') + '><span>' + esc(c.t) + (c.with ? '<small>' + Hx('SayWith1333', "with {}", esc(c.with.join(', '))) + '</small>' : '') + '</span>' + (c.inactive ? '<small>' + esc(menuSay('ListingsPMSStatus', 'inactive')) + '</small>' : '') + '</label>';
     const group = c => { const units = r.choices.filter(k => k.up === c.h); return units.length ? '<div class="drg" role="group" aria-label="' + esc(c.t) + '"><p>' + esc(c.t) + '</p>' + units.map(k => line(k, c)).join('') + '</div>' : ''; };
     const d = dialog(Tx('SayWhichListingsDoYouRentFromALandlord2w48', "Which {listings} do you rent from a landlord?"), pic('DirectRentals'), '<div class="tfind pffind">' + icon('search') + '<input class="field" type="search" data-drfind autofocus aria-label="' + esc(Tx('SaySearchTheListings', "Search the {listings}")) + '"></div>'
       + '<div class="drlist">' + r.choices.filter(c => !c.up).map(c => c.multi ? group(c) : line(c)).join('') + '</div><p class="hint">' + Hx('SayAMultiUnitIsNotRentedItselfChooseItsUnits6i64', "{A multi-unit} is not rented itself: choose its units.") + '</p>' + dlgEnd(Tx('SaySave', "Save")));

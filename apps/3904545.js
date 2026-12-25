@@ -12,6 +12,8 @@
 //                  prices to the PMS, when it last did and when it last worked them out, and the group and subgroup
 //                  the listing is in. Not each night's price, not date overrides, not the seasonal and minimum-stay
 //                  rules, not market data: those stay in PriceLabs, to be asked for when they are needed
+//   What is linked the listings that were mapped to one another at PriceLabs, which then have one price: which of them is
+//                  the parent, whose prices the others get (`ties`). Read for the ledger, and changed at PriceLabs alone
 //   What is asked  how booked each listing is over the next 30 days, beside its market, with its tags and whether it is
 //                  syncing (`performance`): read from the same list each time Occupancy is opened, and never written
 //   What is sent   a change of base, minimum or maximum price, or of the sync, for one listing: POST /v1/listings.
@@ -26,6 +28,8 @@
 // Read from PriceLabs' own description of its Customer API (developers.pricelabs.co), December 2026:
 //   GET  /v1/listings              { listings: [{ id, pms, name, currency, min, base, max, group, subgroup, push_enabled,
 //                                    last_date_pushed, last_refreshed_at, ... }] }, every listing of the account at once
+//   GET  /v1/listings_minimal      { listings: [{ listing_id, pms_name, parent_key, is_parent_listing, has_children, ... }] }: the listings
+//                                  mapped to one another have one parent_key, a number, and one of them is_parent_listing
 //   GET  /v1/listings/{id}         one listing
 //   POST /v1/listings              { listings: [{ id, pms, base, min, max, push_enabled: "true" | "false" }] }, answered
 //                                  with what each listing now holds and, where a part was refused, `errors`
@@ -58,12 +62,14 @@ function listing(l) {
   if (!l || typeof l !== 'object') return null;
   const id = text(l.id), pms = text(l.pms) || '';
   if (!id || /\n/.test(id) || /\s/.test(pms)) return null;
-  return { id: (pms || '-') + ' ' + id, at: { pms, id }, name: text(l.name) || '', where: [text(l.city_name), text(l.state)].filter(Boolean).join(', '),
+  return { id: recordOf(l), at: { pms, id }, name: text(l.name) || '', where: [text(l.city_name), text(l.state)].filter(Boolean).join(', '),
+    ties: l.leads ? { MirrorPricing: l.leads } : undefined,      // (apps/3900164.pmsimport.js, tie)
     fields: { BasePrice: price(l.base), MinPrice: price(l.min), MaxPrice: price(l.max), Currency: /^[A-Za-z]{3}$/.test(String(l.currency || '').trim()) ? String(l.currency).trim().toUpperCase() : undefined,
       RecommendedBasePrice: price(first(l.recommended_base_price, l.recommended_base, l.recommendedBasePrice)), PriceSync: flag(l.push_enabled),
       PricesPushedAt: when(l.last_date_pushed), PricesRefreshedAt: when(l.last_refreshed_at), PricingGroup: text(l.group), PricingSubgroup: text(l.subgroup) } };
 }
-// The PMS's name and the PMS's id, back from a record's id as the ledger keeps it.
+// The id of its record, as the ledger keeps it: the PMS's name and the PMS's id; and the two back from it.
+function recordOf(l) { return (text(l.pms) || '-') + ' ' + text(l.id); }
 const whereOf = id => { const s = String(id ?? ''), i = s.indexOf(' '); return i < 0 ? null : { pms: s.slice(0, i) === '-' ? '' : s.slice(0, i), id: s.slice(i + 1) }; };
 
 /* ---------- how booked a listing is: read when it is asked for, never written ----------
@@ -151,6 +157,15 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, slee
       kept = r.listings.filter(l => l && typeof l === 'object');
       return kept;
     }
+    // Every listing with the ids of the ones that lead its price (`leads`). Listings mapped to one another at PriceLabs have one price: they share a key,
+    // and one of them is the parent, whose prices the others get. Which they are is in a list of its own; where PriceLabs does not give it, nothing is said of it
+    async function mapped() {
+      const all = await listings(true), got = await call('GET', '/v1/listings_minimal').catch(e => { if (e.kind === 'pair' || e.kind === 'busy' || e.kind === 'network') throw e; return null; });
+      if (!got || !Array.isArray(got.listings)) return all;
+      const named = l => plain(l.pms_name) + ' ' + text(l.listing_id), key = new Map(), parent = new Map(), ids = new Map(all.map(l => [plain(l.pms) + ' ' + text(l.id), l]));
+      for (const l of got.listings) if (l && text(l.listing_id) && text(l.parent_key)) { key.set(named(l), text(l.parent_key)); if (flag(l.is_parent_listing)) parent.set(text(l.parent_key), named(l)); }
+      return all.map(l => { const own = plain(l.pms) + ' ' + text(l.id), of = parent.get(key.get(own)), lead = of && of !== own ? ids.get(of) : null; return { ...l, leads: key.has(own) ? lead ? [recordOf(lead)] : [] : undefined }; });
+    }
     // One listing as PriceLabs holds it now, or null. Asked for by itself; where PriceLabs does not answer that way, found in the whole list.
     async function one(at) {
       const fits = l => l && typeof l === 'object' && String(l.id) === at.id && (!at.pms || !l.pms || plain(l.pms) === plain(at.pms));
@@ -169,15 +184,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, slee
       kept = null;
       return { answered: !!got, errors: got && Array.isArray(got.errors) ? got.errors.filter(e => typeof e === 'string').map(e => e.replace(/\s+/g, ' ').trim().slice(0, 200)).slice(0, 6) : [] };
     }
-    // How PriceLabs says that one listing is mapped to another: the names of its fields and the form of a parent's key, and never a value
-    async function mapped() {
-      const form = v => v === null ? 'null' : typeof v !== 'object' ? typeof v + ' ' + String(v).replace(/[0-9a-f]{24}/gi, '<24 hex>').replace(/[0-9]+/g, m => '<' + m.length + ' digits>').replace(/[a-z]{7,}/gi, m => /^guesty|airbnb|vrbo/i.test(m) ? m : '<' + m.length + ' letters>') : Array.isArray(v) ? 'a list' : 'an object of ' + Object.keys(v).join(', ');
-      const [r, whole] = [await call('GET', '/v1/listings_minimal'), await listings(true)], all = r && Array.isArray(r.listings) ? r.listings : [], ids = new Set(all.map(l => String(l.listing_id))), kids = all.filter(l => l.parent_key && String(l.parent_key) !== '0');
-      return all.length + ' listings; fields: ' + [...new Set(all.flatMap(Object.keys))].join(', ') + '; ' + kids.length + ' with a parent, in the forms ' + [...new Set(kids.map(l => form(l.parent_key)))].slice(0, 5).join(' | ') + '; none: ' + [...new Set(all.filter(l => !kids.includes(l)).map(l => form(l.parent_key)))].slice(0, 4).join(' | ')
-        + '; a parent named by a listing\'s id: ' + kids.filter(l => ids.has(String(l.parent_key))).length + ', holding one: ' + kids.filter(l => [...ids].some(id => String(l.parent_key).includes(id))).length + ', itself: ' + kids.filter(l => String(l.parent_key).includes(String(l.listing_id))).length + '; different parents: ' + new Set(kids.map(l => String(l.parent_key))).size
-        + '; forms of an id: ' + [...new Set(all.map(l => form(l.listing_id)))].slice(0, 4).join(' | ') + '; names of a PMS: ' + [...new Set(all.map(l => String(l.pms_name)))].slice(0, 5).join(', ') + '; the whole list has ' + [...new Set(whole.flatMap(Object.keys))].filter(k => /parent|child|map|group|combin|multi/i.test(k)).join(', ');
-    }
-    return { listings, one, change, mapped, spent: () => ({ requests: lane.made, limited: lane.limited }), ring: crypto.createHash('sha256').update('pricelabs:' + key).digest('hex').slice(0, 32) };
+    return { listings, mapped, one, change, spent: () => ({ requests: lane.made, limited: lane.limited }), ring: crypto.createHash('sha256').update('pricelabs:' + key).digest('hex').slice(0, 32) };
   }
 
   // Which account the key opens. PriceLabs does not say, so it is known by a digest of the key; reading its listings
@@ -188,7 +195,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, slee
   }
 
   // The one kind a pricing tool is read for: the listings it prices.
-  const kinds = [{ born: 'Listings', read: async c => { const all = await c.listings(); return { total: all.length, exact: true, sample: all, weigh: all }; }, pull: async function* (c) { yield await c.listings(true); }, shape: listing }];
+  const kinds = [{ born: 'Listings', read: async c => { const all = await c.listings(); return { total: all.length, exact: true, sample: all, weigh: all }; }, pull: async function* (c) { yield await c.mapped(); }, shape: listing }];
 
   // What a member may change from Mench, by the model's keys: how PriceLabs calls each, and what it is.
   const settings = {
@@ -203,7 +210,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, slee
       : f.MaxPrice !== undefined && f.BasePrice !== undefined && f.BasePrice > f.MaxPrice ? Sx('SayTheBasePriceIsAboveTheMaximumPrice', "The base price is above the maximum price") : ''
   };
 
-  return { born: 'PriceLabs', get who() { return Sx('SayPriceLabs0g6f', "{PriceLabs}"); }, asks, looksRight, issue, keyed: true, adopts: true, open, account, kinds, settings, performance, pace: { Listings: 60 },      /* read whole every hour: two requests (apps/3900164.js, in step by itself) */
+  return { born: 'PriceLabs', get who() { return Sx('SayPriceLabs0g6f', "{PriceLabs}"); }, asks, looksRight, issue, keyed: true, adopts: true, open, account, kinds, settings, performance, pace: { Listings: 60 },      /* read whole every hour: three requests (apps/3900164.js, in step by itself) */
     get where() { return Sx('SayInPriceLabsAccountSettingsThenAPIDetailsSwit9611', "In {PriceLabs}: Account Settings, then API Details. Switch the API on there and copy the key. Import the {PMS} first: {PriceLabs} is read onto the {listings} the {PMS} brought in, and makes none of its own."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.listing = listing;

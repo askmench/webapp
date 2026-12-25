@@ -2,7 +2,7 @@
      and on what income; the rate; each property with its share of this month; the cards it is charged to, kept at
      Stripe, the default first and the backups after it; and its invoices, a row each with what came of it. Adding a card
      opens Stripe's own page: no card number is ever typed on Mench. */
-  const gb = { company: '', busy: false };
+  const gb = { company: '', busy: false }, gbUrl = space => urlOf('geniebilling') + (space ? '&company=' + encodeURIComponent(space) : '');
   const gbMoney = (v, cur) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: String(cur || 'USD').toUpperCase() }).format(Number(v) || 0); } catch (e) { return (Number(v) || 0).toFixed(2) + ' ' + cur; } };
   const gbSums = t => { const cs = Object.keys(t || {}); return cs.length ? cs : ['']; };
   function gbMonth(m) {
@@ -29,7 +29,7 @@
     const at = new URLSearchParams(location.search);
     if (at.get('card')) {                                        // back from Stripe's page: the card it kept is added, and the address forgets it
       const r = await post('/api/geniebilling/card/done', { company: at.get('company') || '', session: at.get('card') }).catch(() => null);
-      history.replaceState(null, '', urlOf('geniebilling') + (at.get('company') ? '?company=' + encodeURIComponent(at.get('company')) : ''));
+      history.replaceState(null, '', gbUrl(at.get('company')));
       setTimeout(() => toast(r && r.ok ? Tx('SayCardAdded', "Card added") : (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")), 50);
     }
     gb.company = at.get('company') || gb.company || '';
@@ -37,7 +37,7 @@
     if (r && r.loading) { setTimeout(() => { if (route()[0] === 'geniebilling') render(); }, 4000); return appHead('GenieBilling') + '<div class="pf gb"><p class="pad dim">' + Hx('SayReadingYourListingsAndReservations5cox', "Reading your {listings} and {reservations}…") + '</p></div>'; }
     if (!r || !r.ok) return appHead('GenieBilling') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
     const co = r.company;
-    const switcher = r.companies.length > 1 ? '<p class="gbcos" role="group" aria-label="' + Hx('SaySpace', "{Space}") + '">' + r.companies.map(c => '<a data-keep class="pfchip" href="' + urlOf('geniebilling') + '?company=' + encodeURIComponent(c.handle) + '" aria-pressed="' + (co && c.id === co.id) + '">' + esc(c.name) + '</a>').join('') + '</p>' : '';
+    const switcher = r.companies.length > 1 ? '<p class="gbcos" role="group" aria-label="' + Hx('SaySpace', "{Space}") + '">' + r.companies.map(c => '<a data-keep class="pfchip" href="' + esc(gbUrl(c.handle)) + '" aria-pressed="' + (co && c.id === co.id) + '">' + esc(c.name) + '</a>').join('') + '</p>' : '';
     const stripeLine = !r.stripe ? '<div class="gbwarn">' + icon('circle-xmark') + '<span>' + (r.admin ? Hx('SayGenieBillingNeedsStripeConnectTalkToGeniesSt2o3b', "{Genie Billing} needs {Stripe}: connect {Talk To Genie}'s {Stripe} account, and {spaces} can add cards and pay.") : Hx('SayCardPaymentsOpenOnceTalkToGenieConnectsItsSt5kbv', "Card payments open once {Talk To Genie} connects its {Stripe} account. What you owe is worked out already.")) + '</span>'
         + (r.admin ? '<a class="btn small" href="' + urlOf('pms') + '?add=Stripe">' + Hx('SayConnectStripe05st', "Connect {Stripe}") + '</a>' : '') + '</div>'
       : !r.stripe.ready ? '<div class="gbwarn">' + icon('circle-xmark') + '<span>' + Hx('SayTheStripeConnectionCannotBeOpened2nvd', "The {Stripe} {connection} {} cannot be opened: {}", esc(r.stripe.name), esc(r.stripe.why || '')) + '</span></div>'
@@ -59,7 +59,7 @@
     const admin = r.admin ? '<section class="gbsec gbadmin"><h2 class="sec"><span>' + icon('lock') + Hx('SayForAdministrators', "For {administrators}") + '</span></h2><div class="pad"><label class="gbauto"><input type="checkbox" data-gbauto' + (r.auto ? ' checked' : '') + (r.stripe && r.stripe.ready ? '' : ' disabled') + '><span>' + Hx('SayChargeInvoicesAutomaticallyWhenTheyAreMade', "Charge {invoices} automatically when they are made") + '</span></label>'
         + '<p class="dim">' + (r.auto ? Hx('SayOnEachMonthsInvoicesAreChargedAsSoonAsTheyAr3hqh', "On: each month's {invoices} are charged as soon as they are made.") : Hx('SayOffAnInvoiceWaitsUntilItsSpaceOrAnAdministra7ms2', "Off: {an invoice} waits until its {space} or {an administrator} pays it.")) + '</p>'
         + '<p><button type="button" class="btn small line" data-gbmake>' + Hx('SayMakeLastMonthsInvoicesNow1lgx', "Make last month's {invoices} now") + '</button> <span class="dim">' + Hx('SayTheyAreMadeByThemselvesOnTheFirstOfEachMonth404n', "They are made by themselves on the first of each month. {An invoice} made already is not made twice.") + '</span></p>'
-        + (r.everyone && r.everyone.length ? '<div class="pftable rttab"><table><thead><tr>' + menuHeads('BillingTeamColumns', { invoices: 'num', unpaid: 'num' }) + '</tr></thead><tbody>' + r.everyone.map(c => '<tr>' + menuCells('BillingTeamColumns', { space: '<th scope="row"><a href="' + urlOf('geniebilling') + '?company=' + encodeURIComponent(c.handle) + '">' + esc(c.name) + '</a></th>', invoices: '<td class="num">' + n(c.invoices) + '</td>', unpaid: '<td class="num">' + (Object.keys(c.unpaid).length ? Object.entries(c.unpaid).map(([k, v]) => esc(gbMoney(v, k))).join(', ') : '<span class="dim">–</span>') + (c.failed ? ' <small class="bad">' + Hx('SayFailed47k7', "{} failed", n(c.failed)) + '</small>' : '') + '</td>' }) + '</tr>').join('') + '</tbody></table></div>' : '') + '</div></section>' : '';
+        + (r.everyone && r.everyone.length ? '<div class="pftable rttab"><table><thead><tr>' + menuHeads('BillingTeamColumns', { invoices: 'num', unpaid: 'num' }) + '</tr></thead><tbody>' + r.everyone.map(c => '<tr>' + menuCells('BillingTeamColumns', { space: '<th scope="row"><a href="' + esc(gbUrl(c.handle)) + '">' + esc(c.name) + '</a></th>', invoices: '<td class="num">' + n(c.invoices) + '</td>', unpaid: '<td class="num">' + (Object.keys(c.unpaid).length ? Object.entries(c.unpaid).map(([k, v]) => esc(gbMoney(v, k))).join(', ') : '<span class="dim">–</span>') + (c.failed ? ' <small class="bad">' + Hx('SayFailed47k7', "{} failed", n(c.failed)) + '</small>' : '') + '</td>' }) + '</tr>').join('') + '</tbody></table></div>' : '') + '</div></section>' : '';
     return appHead('GenieBilling') + '<div class="pf gb" data-gbco="' + esc(co.handle) + '">' + switcher + stripeLine + '<h2 class="gbco">' + esc(co.name) + '</h2>' + rate + months + props + cards + inv + admin + '</div>';
   };
   document.addEventListener('click', async e => {

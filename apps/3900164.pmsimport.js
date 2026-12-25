@@ -154,6 +154,21 @@ function weigh(born, rec) {
   return { entities: 1, links: 1 + filled + chosen + tied, held: 1 };
 }
 
+/* What changes of the links that tie two records (tie, below): { add: [{ a, b, value }], ended: [the ids of links], stand: how many there are then }.
+     recs    what was read, each { id, ties, booked }. ties: { a kind of tie: the ids of the records that lead this one }, all there are of it
+     now     the links the ledger holds: { id, a: the one that leads, b: the one that follows, value: what ties them }
+     names   Map(a value → the kind of tie it says);  of: the object a record's id stands for;  few: a record read by itself, and not all there are
+   `booked` is said where a tie shows only while the one that leads is booked (a calendar): one that shows no more ended once the listing it comes from is
+   booked again and the other is not closed for it. Until then nothing says that it did */
+function tiesDue(recs, now, names, of, few = false) {
+  const read = new Map(recs.map(r => [of(r.id), r]).filter(([id]) => id)), want = new Map(), held = new Set(), ended = [], key = x => x.a + ' ' + x.b + ' ' + x.value, always = recs.every(r => r.booked === undefined);
+  for (const [b, r] of read) for (const [value, k] of names) for (const id of r.ties[k] || []) { const x = { a: of(id), b, value }; if (x.a && x.a !== b) want.set(key(x), x); }
+  const over = l => { const r = read.get(l.b), lead = read.get(l.a); return !r ? always && !few : always || !!(lead && lead.booked); };      // (a tool that lists all it has says of one it lists no more that nothing ties it)
+  for (const l of now) if (held.has(key(l)) || (!want.has(key(l)) && over(l))) ended.push(l.id); else held.add(key(l));
+  const add = [...want].filter(([k]) => !held.has(k)).map(([, x]) => x);
+  return { add, ended, stand: held.size + add.length };
+}
+
 module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => {}, moved = () => {}, batch = 10, rest = 20 }) => {
   let heardBy = null;                                        // who is told of a message from the other side as it is written (onInbound)
   class Stop extends Error {}
@@ -179,7 +194,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // the lines put in an intent's head, before its body: what follows its first blank line
   const intoHead = (text, lines) => { if (!lines.length) return text; const at = text.indexOf('\n\n'); return at < 0 ? text + '\n' + lines.join('\n') : text.slice(0, at) + '\n' + lines.join('\n') + text.slice(at); };
   async function idsRead() {
-    const want = [...[...M.fieldOf.values()].map(f => f.handle), ...[...M.choiceOf.values()].map(c => c.handle), ...Object.keys(M.KINDS), ...M.OWN, 'PMSConnections'];
+    const want = [...[...M.fieldOf.values()].map(f => f.handle), ...[...M.choiceOf.values()].map(c => c.handle), ...Object.keys(M.KINDS), ...M.OWN, ...M.TIES, 'PMSConnections'];
     const got = await idsOf(q, want), id = h => got[low(h)] || 0;
     const field = new Map([...M.fieldOf.values()].map(f => [f.key, id(f.handle)])), choice = new Map([...M.choiceOf.values()].map(c => [c.key, id(c.handle)])), kind = new Map(Object.keys(M.KINDS).map(k => [k, id(k)]));
     const lacks = [...field].filter(x => !x[1]).map(x => x[0]).concat([...choice].filter(x => !x[1]).map(x => x[0]), [...kind].filter(x => !x[1]).map(x => x[0]));
@@ -188,7 +203,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const lost = wantX.map(low).filter(h => !gotX[h]);
     if (lost.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.entities WHERE lower(handle) = ANY($1) GROUP BY 1`, [lost])) gotX[r.h] = N(r.id);
     for (const h of wantX) extra[low(h)] = N(gotX[low(h)]) || 0;
-    return { field, choice, kind, extra, running: id('PMSRunning'), reports: id('PMSImportReports'), connections: id('PMSConnections'), done: id('PMSConversationDone'), ready: !lacks.length && !!id('PMSRunning') && !!id('PMSImportReports'), lacks };
+    return { field, choice, kind, extra, running: id('PMSRunning'), reports: id('PMSImportReports'), connections: id('PMSConnections'), done: id('PMSConversationDone'), tie: new Map(M.TIES.map(k => [k, id(k)])), ready: !lacks.length && !!id('PMSRunning') && !!id('PMSImportReports'), lacks };
   }
 
   /* ---------- writing ---------- */
@@ -592,12 +607,13 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     for (const t of ['Listings', 'Guests']) if (rel[t]) rel[t] = [...new Set(rel[t])].sort((a, b) => a - b);
     return { opt, rel, waits };
   }
-  // The multi-unit each unit belongs to: { a listing → the listings it is placed under }, as the ledger has them. Read
-  // once for a run, when the first record that names a listing is met: listings are written before whatever names them.
+  // The multi-unit each unit belongs to: { a listing → the listings it is placed under }, as the ledger has them (a link that
+  // says something is no such place: it is what ties two listings, below). Read once for a run, when the first record that names
+  // a listing is met: listings are written before whatever names them.
   async function aboveOf(c) {
     if (c.above) return c.above;
     const all = [...(await identOf(c, 'Listings')).all], map = new Map();
-    if (all.length) for (const r of await q(`SELECT l.entity_in, l.entity_out FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_out = ANY($1::bigint[]) AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')}`,
+    if (all.length) for (const r of await q(`SELECT l.entity_in, l.entity_out FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_out = ANY($1::bigint[]) AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.value IS NULL AND ${LIVE('l')}`,
       [all, [c.by, ...c.kin], INCLUDE])) if (N(r.entity_in) !== N(r.entity_out)) map.set(N(r.entity_out), [...new Set([...(map.get(N(r.entity_out)) || []), N(r.entity_in)])]);
     c.above = map;
     return map;
@@ -737,7 +753,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 const a = N(l.entity_in), b = N(l.entity_out);
                 if (b === obj && (fieldIds.has(a) || a === N(c.at.field.get('DeletedAt')) || (cf && !c.left.has(cf.born) && cf.ids.has(a)))) return true;      // (its app gives it again: the mark that said it had gone goes, whatever its kind)
                 if (b === obj) for (const key of Object.keys(t.rec.options || {})) { const o = c.left.has(key) ? null : c.opts.get(key); if (o && o.ids.has(a)) return true; }
-                for (const [target, r] of Object.entries(spec.rel || {})) { const all = c.ident.get(target).all; if (r.over ? (a === obj && all.has(b)) : (b === obj && all.has(a) && a !== kindId)) return true; }
+                if (!l.value) for (const [target, r] of Object.entries(spec.rel || {})) { const all = c.ident.get(target).all; if (r.over ? (a === obj && all.has(b)) : (b === obj && all.has(a) && a !== kindId)) return true; }
                 return false;
               };
               for (const w of want) {
@@ -765,11 +781,13 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         await breathe();
       }
     };
-    for await (const recs of pages) { row.read += recs.length; await page(recs, false); if (c.stop()) throw new Stop(); }
+    const tied = [];
+    for await (const recs of pages) { row.read += recs.length; tied.push(...recs.filter(r => r && r.ties)); await page(recs, false); if (c.stop()) throw new Stop(); }
     if (again.length) await page(again, true);                // what belongs to one of its own kind that came later (a sub-unit before its listing)
     const left = [...held.map].filter(([b, h]) => !seen.has(b) && h.fp !== DELETED);      // (one already marked as deleted at its app is said no more)
     row.gone = left.length;
     if (!c.few) c.lost.set(born, left.map(([, h]) => h.pid).filter(Boolean));
+    await tie(c, born, tied, row);
   }
 
   // A part of another kind's records (PMSLicenses on Listings): each record names the object of that kind its connection
@@ -777,9 +795,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // rest replaced or taken back. A record whose object this connection did not bring in is left out, and counted.
   async function parts(c, born, row, pages) {
     const spec = M.KINDS[born], ofId = c.at.kind.get(spec.of), held = await identOf(c, spec.of);
-    const fids = new Map(spec.keys.map(k => [k, c.at.field.get(k)]).filter(([, id]) => id)), types = [...new Set(fids.values())];
+    const fids = new Map(spec.keys.map(k => [k, c.at.field.get(k)]).filter(([, id]) => id)), types = [...new Set(fids.values())], tied = [];
     for await (const recs of pages) {
-      row.read += recs.length;
+      row.read += recs.length; tied.push(...recs.filter(r => r && r.ties));
       const todo = [], at = new Set();
       for (const rec of recs) {
         if (!rec || rec.id === undefined || rec.id === null || rec.id === '') { row.failed++; continue; }
@@ -809,6 +827,22 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       c.chains += wrote.chains; row.chains = (row.chains || 0) + wrote.chains; row.changed += wrote.changed; row.same += wrote.same;
       await breathe();
     }
+    await tie(c, spec.of, tied, row);
+  }
+  /* What ties two records of a kind besides one being a unit of the other: a pricing tool gives one listing the other's prices, a PMS closes one while the
+     other is booked. Each is an Include link from the listing that leads to the one that follows, written as the connection, as every link between two
+     entities is; its value says what ties them: the entity that names it (M.TIES), by its number, which no rename changes. So one type of link holds every
+     kind, and one more kind is one more entity. */
+  async function tie(c, born, recs, row) {
+    const names = new Map([...c.at.tie].filter(([k, id]) => id && recs.some(r => r.ties[k])).map(([k, id]) => ['@' + id, k])); if (!names.size) return;
+    const { map, all } = await identOf(c, born), kindId = c.at.kind.get(born), of = id => (map.get(blindOf(c, kindId, String(id))) || {}).id;
+    const wrote = await write(async run => {
+      const now = await run(`SELECT l.id, l.entity_in AS a, l.entity_out AS b, l.value FROM mench.links l WHERE l.entity_out = ANY($1::bigint[]) AND l.entity_in = ANY($1::bigint[]) AND l.creator = $2 AND l.type = $3 AND l.value = ANY($4::text[]) AND ${LIVE('l')} ORDER BY l.id`, [[...all], c.by, INCLUDE, [...names.keys()]]);
+      const due = tiesDue(recs, now.map(l => ({ id: N(l.id), a: N(l.a), b: N(l.b), value: l.value })), names, of, c.few);
+      return { ...due, chains: (await addMany(run, c.site, c.by, [...due.ended.map(gone), ...due.add.map(x => link(x.a, x.b, x.value))])).length };
+    });
+    c.chains += wrote.chains; row.chains = (row.chains || 0) + wrote.chains;
+    if (wrote.chains) log('[pms] linked ' + born + ' of connection ' + c.by + ' (' + [...names.values()].join(', ') + '): ' + wrote.add.length + ' new, ' + wrote.ended.length + ' ended, ' + wrote.stand + ' now');
   }
 
   async function options(c, born, row, pages) {
@@ -1606,3 +1640,4 @@ module.exports.names = names;
 module.exports.inert = inert;
 module.exports.cut = cut;
 module.exports.PART = PART;
+module.exports.tiesDue = tiesDue;
