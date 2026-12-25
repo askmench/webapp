@@ -147,7 +147,7 @@ module.exports = ({ pool, q, pub, ai, context, under, readers, theirSpaces = asy
   async function answered(me, tag) { onSite(me); const p = await intentAt(me, tag); if (!p) throw new Say(Sx('SayThereIsNoSuchAnswer', "There is no such answer")); return { ok: true, intent: p.hashtag, ...await entities(me, p.id) }; }
   // The context of an entity as text, for a program and an AI outside Mench (/@Handle.md): what everyone may read of it. `where`: the site's address
   async function asText(typed, where) {
-    const u = await find(typed), got = u && !(await context.parts([u.id])).has(u.id) ? await context.entity(u, { them: EVERYONE, room: MOST.asText }) : null; if (!got || !got.text) return null;
+    const u = await find(typed), got = u ? await context.entity(u, { them: EVERYONE, room: MOST.asText, alone: (await context.parts([u.id])).has(u.id) }) : null; if (!got || !got.text) return null;      // (a part of the site, an AI model or a command, is told as what it is: the intents that name one ask it something)
     return { handle: u.handle, text: ['# ' + oneLine(u.name || u.handle, 120), got.text.replace(/\u2060/g, ''), Sx('SayEachEntityNamedHereHasATextOfItsOwnAtHandleM3nh7', "Each {entity} named here has a text of its own at {}/@Handle.md, and each {intent} at {}/Hashtag.md.", where, where)].filter(Boolean).join('\n\n') + '\n' };
   }
   // what can be asked, as the ledger lists it today: the entities under @OptimizeContext that this code knows what to tell a model for

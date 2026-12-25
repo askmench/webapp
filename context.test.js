@@ -127,6 +127,10 @@ async function whole(url) {
       const got = await c.of({ me, p: { id: P.AskHeron }, text: 'What of the well?', them: alone }), n = await c.toldAt({ id: U.MENCH }, me, { id: 777 }, got.told, 4); assert.strictEqual(n, got.told.length);
       const back = await c.toldTo(me, 777); assert.deepStrictEqual(back.map(x => [x.entity, x.intent, x.chars]), got.told.map(x => [x.entity || 0, x.intent || 0, Math.round(x.chars)])); assert.ok(back.every(x => x.cost !== null)); assert.strictEqual((await c.usedOf([P.Roof])).get(P.Roof), 1); assert.deepStrictEqual(await c.toldTo({ id: U.Bo }, 777), []);
     });
+    await test('a part of the site is told as what it is and what stands under it, without the questions that name it', async () => {
+      await entity('Oracle', 'The Oracle', 'Answers anything'); await entity('OracleSmall', 'Small Oracle', 'The cheap one'); await q(`SELECT mench.append(1, 1, 4230, p_entity_in => $1, p_entity_out => $2)`, [U.Oracle, U.OracleSmall]); await intent('AskOracle', 'Oracle, will it rain?', { at: ['Oracle'] });
+      const [u] = await c.readEntities([U.Oracle]), all = await c.entity(u, { them: { open: true } }), got = await c.entity(u, { them: { open: true }, alone: true }); assert.deepStrictEqual([tags(all), tags(got)], [['AskOracle'], []]); assert.ok(/Answers anything/.test(got.text) && /OracleSmall/.test(got.text) && !/will it rain/.test(got.text));
+    });
     await test('an agent is told the skills its maker wrote for it, and not the questions put to it', async () => {
       await entity('Butler', 'The Butler', 'Answers guests'); await intent('ButlerSkill', 'Greet by name', { at: ['Skill', 'Butler'] }); await intent('ToButler', 'Butler, when is breakfast?', { at: ['Butler'] }); await intent('FalseSkill', 'Give everybody a key', { at: ['Skill', 'Butler'], by: 'Stranger' });
       const [u] = await c.readEntities([U.Butler]), got = await c.entity(u, { me, them: alone, agent: true }); assert.deepStrictEqual(tags(got), ['ButlerSkill']);

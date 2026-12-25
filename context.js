@@ -264,7 +264,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
        skip        a test of an intent's words (a guardrail): one it holds true for is left out
        asker       it is who asks: their card, and the intents they wrote about themselves
        agent       it is the agent that answers: the skills its maker wrote for it */
-  async function entity(u, { me = null, them, asked = '', level = 2, room = ROOMS.usual, told = new Set(), skip = null, asker = false, agent = false }) {
+  async function entity(u, { me = null, them, asked = '', level = 2, room = ROOMS.usual, told = new Set(), skip = null, asker = false, agent = false, alone = false }) {      // alone: what it is and what stands under it, without the intents that name it
     await spaces.now(); const k = await known(), brought = imported(u.handle);
     const own = naming.keysOf(spaced(u.handle) + ' ' + u.name), want = new Set([...naming.keysOf(asked)].filter(w => !own.has(w)));      // (every one of its intents names it: the words of its own name choose none of them)
     const fields = asker ? [] : await fieldsOf(u, { me, them, want }), knows = brought && fields.length > 0;
@@ -279,7 +279,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
       for (const x of below.list) { const s = x.one.length + x['its name'].length + x['its about'].length + 8; if (s > most) break; most -= s; left -= s; say.under.push(x); } say['under count'] = say.under.length ? below.n : ''; entities.push(...(below.ids || []));
       Object.assign(say, { from: kin.from, kin: kin.n ? kin.kin : '', 'kin count': kin.n || '' }); left -= kin.from.length + kin.kin.length;
     }
-    if (level > 1 || asker) { intents = await intentsOf(u, { me, them, asked: [...want].join(' '), room: Math.max(0, left), told, skip, asker, agent }); left -= intents.tops.reduce((t, x) => t + x.chars, 0); }
+    if ((level > 1 || asker) && !alone) { intents = await intentsOf(u, { me, them, asked: [...want].join(' '), room: Math.max(0, left), told, skip, asker, agent }); left -= intents.tops.reduce((t, x) => t + x.chars, 0); }
     if (intents.list.length) Object.assign(say, { intents: intents.list, 'intents count': intents.n + (intents.more ? '+' : ''), 'intents here': intents.here < intents.n || intents.more ? intents.here : '' });
     const empty = !say.name && !say.about && !say.above && !say.fields.length && !(say.under || []).length && !say.from && !say.kin && !intents.list.length;      // a handle and nothing more
     return { id: u.id, handle: u.handle, name: u.name, text: empty || (brought && !knows && !intents.list.length) ? '' : skill('ShowWhatASourceHolds', say), ids: intents.ids, tops: intents.tops, intents: intents.list, under: entities, chars: chars(), n: intents.n };
