@@ -1,0 +1,222 @@
+// App 7722704 on mench.com: Mench for Chrome, what Snap puts on Mench. What Mench is, in full: https://mench.com/about
+'use strict';
+/* The extension reads a page in its member's browser and sends what it found:
+
+     look   which of the names on it are on Mench, whether the page is, and which ideas of it were kept before
+     near   which ideas on Mench may say the same as those its member highlighted
+     read   one question to the member's own AI: the ideas of the page, who says each, and what it is about
+     put    what the member kept, on the ledger
+     undo   all of that taken back, for as long as MinutesToTakeAPageBack says
+     always whether their AI reads every page they snap (keeps.js)
+
+   An idea on the ledger is an intent of the member's own, since they read it and ticked it:
+
+     Kelowna goes first, on 1 June 2026. It was the only city to ask.      the idea, clear without the page
+     @Fact                                                                its kind, as an AI's answer says it (answer.js). What somebody only holds to be so has none
+     @Kelowna                                                             what it is about, a line for each
+     @SaidBy Ministry of Housing                                          who says it
+     @TownsLeaveTheRentalRulesSooner                                      the page it is from, an entity (webpages.js)
+
+   Nothing is there twice. A page is known by its address, a thing by its name (things.js), an idea by what it says: one of the member's own that says
+   the same takes this page as a line more, and somebody else's is answered with it.
+
+   Who reads it. Kept to its member or to a space of theirs, no entity is made that everyone would see: the page is one only whoever reads those intents sees,
+   and a name that is new stays a word. A page a stranger cannot open (`closed`, which the browser finds out: extension/open.js) is never public, and no entity
+   is made of it at all: its title and its address stand in the intents themselves.
+
+   What a page says, and what a model says of it, is information: no sign in it references anything, and nothing in it is carried out. */
+const crypto = require('crypto'), often = require('../often'), together = require('../together'), standard = require('../answer'), { canonical } = require('../webpages');
+const { plain } = require('../rank'), { same: key } = require('../things'), { inert, oneLine, whole } = require('./7663199');
+const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const skill = require('../skills').reads({ FindTheIdeasOfAPage: { needs: 'words', may: 'title, website, writer, day, most ideas, most names, kinds, kinds of entity, there', holds: ['"ideas"', '"t"', '"k"', '"by"', '"a"', '"q"', '"same"', '"names"', '"n"', '"w"'], both: true } });
+
+const { MENTION, INCLUDE, INTENT, VOID } = require('../ids'), N = Number;
+const MOST = require('../numbers')({ names: 'NamesLookedUpOnAPage', name: 'CharactersInANameFound', is: 'CharactersAboutANameFound', by: 'CharactersInANameLookedUp', ideas: 'IdeasKeptOfAPage', idea: 'CharactersInAnIdeaOfAPage', found: 'IdeasFoundOnAPage', named: 'NamesFoundOnAPage',
+  text: 'CharactersReadOfAPage', title: 'CharactersInTheTitleOfAKeptPage', about: 'CharactersInTheDescriptionOfAKeptPage', there: 'IdeasAnAIIsToldAreThere', own: 'IntentsComparedWithAnIdea', kept: 'IdeasShownOfAPage', hour: 'PagesReadByAIAnHour', undo: ['MinutesToTakeAPageBack', 60000],
+  sure: ['PercentOfTheSameIdea', 0.01], close: ['PercentOfACloseIdea', 0.01] });      // what may be changed on the ledger
+const READ = 300;                                              // how many intents of one entity a question looks through
+
+/* ---------- what needs no ledger ---------- */
+const list = v => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []);
+/* How much two sentences say the same, from 0 to 1, whatever their language: the share of the words of the shorter one that the other has too. A word counts
+   the more, the fewer of `all` have it, and one of three letters or fewer only where it holds a digit. Two that name different numbers are not one idea */
+const ENDS = [[/(?<=\p{L}{3})ies$/u, 'y'], [/(?<=(?:s|x|z|ch|sh))es$/u, ''], [/(?<=\p{L}{3})(?:ing|ed|(?<!s)s)$/u, '']], bare = w => { for (const [end, to] of ENDS) if (end.test(w)) return w.replace(end, to); return w; };
+const wordsIn = t => new Set((String(t || '').normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase().replace(/(?<=\d)[,. \u00a0\u202f](?=\d{3}(?!\d))/g, '').match(/\d+(?:[.,]\d+)?|[\p{L}\p{N}]+/gu) || []).filter(w => w.length > 3 || /\p{N}/u.test(w)).map(bare));
+function weigh(all) { const seen = new Map(); for (const s of all) for (const w of s) seen.set(w, (seen.get(w) || 0) + 1); return w => Math.log(1 + (all.length + 1) / (seen.get(w) || 1)); }
+function alike(a, b, worth = () => 1) {
+  const sum = s => [...s].reduce((t, w) => t + worth(w), 0), both = [...a].filter(w => b.has(w)); if (Math.min(a.size, b.size) < 3) return 0;
+  const digits = s => [...s].filter(w => /\p{N}/u.test(w)), x = digits(a), y = digits(b);
+  return sum(new Set(both)) / Math.min(sum(a), sum(b)) * (x.length && y.length && !x.some(w => b.has(w)) ? .4 : 1);
+}
+// What a model sent back: { ideas: [{ t, kind, by, about: [places in names], q, same: its place in what was told as there, from 1, or 0 }], names: [{ name, kind, is }] }
+function answerOf(raw, { kinds = [], of = [], there = 0, text = '' } = {}) {
+  const j = standard.read(raw) || {}, names = [], at = [], flat = s => whole(s).toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' '), words = flat(text);
+  for (const x of list(j.names)) {
+    const name = plain(x.n, MOST.name), had = names.findIndex(o => key(o.name) === key(name)); if (had >= 0) { at.push(had); continue; }
+    if (key(name).length < 2 || names.length >= MOST.names) { at.push(-1); continue; }
+    at.push(names.push({ name, kind: of.find(k => key(k.name) === key(x.k)) || null, is: plain(x.w, MOST.is) }) - 1);
+  }
+  const ideas = [], had = new Set();
+  for (const x of list(j.ideas)) {
+    const t = oneLine(x.t, MOST.idea), q = oneLine(x.q, 200); if (t.length < 8 || had.has(t.toLowerCase()) || ideas.length >= MOST.found) continue; had.add(t.toLowerCase());
+    const about = [...new Set((Array.isArray(x.a) ? x.a : []).map(n => at[N(n) - 1]).filter(n => n >= 0))], same = N(x.same);
+    names.forEach((o, i) => { if (!about.includes(i) && flat(t).includes(flat(o.name))) about.push(i); });
+    ideas.push({ t, kind: standard.kindOf(x.k, kinds), by: oneLine(x.by, MOST.by), about, q: q && words.includes(flat(q).slice(0, 60)) ? q : '', same: Number.isInteger(same) && same > 0 && same <= there ? same : 0 });
+  }
+  return { ideas, names };
+}
+// An idea as its member's intent. `limits`: the lines that say who reads it; `from`: the lines that say which page it is from
+// who reads an intent, as its lines say it
+const limitsIn = words => String(words || '').split('\n').map(l => l.trim()).filter(l => /^[:;.,][@#]\d+$/.test(l)).sort().join(' ');
+const intentOf = ({ t, limits = [], kind = 0, about = [], said = 0, by = '', from = [], answers = 0 }) => [inert(oneLine(t, MOST.idea)).replace(/^[\s`~]+/, '') || '-', ...limits, ...(kind ? ['@' + N(kind)] : []), ...about.map(id => '@' + N(id)),
+  ...(said && by ? ['@' + N(said) + ' ' + inert(oneLine(by, MOST.by))] : []), ...from, ...(answers ? ['+#' + N(answers)] : [])].join('\n');
+
+/* q, pool, pub; webPages, things, spaces: webpages.js, things.js and spaces.js; bodies(rows, me): the words of intents as this member may read them; ai: { smallest, aside, say(model) };
+   manage: { removeIntent, removeEntity }; may: { make(me), once(me) }, who makes an entity and how many an hour; keeps: { of(me), keep(site, me, what, value) }; sign(text): what only this site can have written;
+   ids(...births): the entities born so; page(address, me): the page's entity, where this member may see it; opens(me): the choice their next intent starts with */
+module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, may, keeps, ids, page, opens = async () => '', sign, moved = () => {}, log = () => {} }) => {
+  const { Say } = pub, pressed = often(() => MOST.hour);
+  const face = u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover || '', person: u.person || undefined });
+  const titleOf = (words, names) => pub.named(String(words || '').split('\n').find(l => l.trim()) || '', names).trim();
+
+  // The names on a page, each as the entity it has: { name, on } on Mench, { name, no: true } a part of the site or one no intent may reference, { name } none yet
+  async function known(me, names) {
+    const hits = await things.pick(names.map(x => ({ name: x.name || x, kind: x.kind && x.kind.name })), { me, people: 'any' });
+    return names.map((x, i) => ({ name: x.name || x, ...(hits[i] ? { on: face(hits[i]) } : hits[i] === false && !(x.kind && x.kind.hand) ? { no: true } : {}) }));
+  }
+  // The ideas on Mench that speak of the same things or stand on the same page, and the last ones this member wrote (`own`: how many), the newest first: [{ id, hashtag, title, mine, time, version, body }]
+  async function around(me, entities, { most = READ, own = 0 } = {}) {
+    const of = [...new Set(entities.map(N).filter(Boolean))].slice(0, 30); if (!of.length && !own) return [];
+    const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator, p.version, c.time FROM (SELECT DISTINCT n.id FROM (SELECT x.intent_in AS id FROM unnest($1::bigint[]) AS e(id) CROSS JOIN LATERAL (SELECT l.intent_in FROM mench.links l WHERE l.entity_in = e.id AND l.type = ${MENTION} AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.intent_in DESC LIMIT ${READ}) x
+      UNION ALL (SELECT o.id FROM mench.intents o WHERE o.creator = $3 ORDER BY o.id DESC LIMIT $4)) n) f JOIN mench.intents p ON p.id = f.id JOIN mench.chains c ON c.id = p.id WHERE p.body IS NOT NULL ORDER BY p.id DESC LIMIT $2`, [of, most, N(me.id), own]);
+    const open = await bodies(rows, me), read = rows.map(r => ({ r, words: open.get(String(r.id)) ?? open.get(N(r.id)) })).filter(x => x.words), names = await pub.lookup(q, read.map(x => String(x.words).split('\n').find(l => l.trim()) || ''), []);
+    return read.map(({ r, words }) => ({ id: N(r.id), hashtag: r.hashtag, title: titleOf(words, names), mine: N(r.creator) === N(me.id), time: r.time, version: N(r.version), body: r.body })).filter(x => x.title);
+  }
+  const says = x => ({ hashtag: x.hashtag, title: x.title.slice(0, MOST.idea), mine: x.mine || undefined, time: x.time });
+  // For each text, the one that says the same as it, or may: { hashtag, title, mine, time, sure } or null
+  function closest(texts, there) {
+    const all = there.map(x => wordsIn(x.title)), worth = weigh(all);
+    return texts.map(t => { const own = wordsIn(t); let best = null, at = MOST.close; all.forEach((w, i) => { const s = alike(own, w, worth); if (s >= at) { at = s + 1e-9; best = there[i]; } }); return best ? { ...says(best), sure: at >= MOST.sure || undefined } : null; });
+  }
+  const pageHere = async (b, me) => (b.closed ? null : page(canonical(b.url), me));
+  const entitiesOf = async handles => (handles.length ? (await q(`SELECT id, handle FROM mench.entities WHERE lower(handle) = ANY($1::text[])`, [handles.map(h => String(h).toLowerCase())])).map(u => [String(u.handle).toLowerCase(), N(u.id)]) : []);
+
+  /* ---------- look, near ---------- */
+  async function look(site, me, b) {
+    const names = [...new Map((Array.isArray(b.names) ? b.names : []).map(n => plain(n, MOST.name)).filter(n => key(n).length > 1).map(n => [key(n), n])).values()].slice(0, MOST.names);
+    const here = await pageHere(b, me), root = b.closed ? '' : rootOf(b.url), [got, kept, home, make, mine, how, first, all, who] = await Promise.all([known(me, names), here ? around(me, [here.id], { most: MOST.kept }) : [], root ? page(root, me) : null, may.make(me), spaces.told(me), keeps.of(me), opens(me).catch(() => ''), things.kinds(),
+      ai.smallest(me, Math.min(MOST.text, N(b.size) || 6000) + 4000, false).catch(() => null)]);
+    return { ok: true, page: here ? face(here) : null, website: home ? face(home) : null, names: got, kinds: all.filter(k => !k.own).map(k => ({ name: k.name, hand: k.hand || undefined })), kept: kept.map(says), make, most: MOST.idea, model: who ? { name: who.name, cost: who.cost } : null, always: !!how.snap, first: first === 'me' ? 'me' : /^@/.test(first) ? first.split(' ')[0].slice(1) : '',
+      spaces: mine.filter(s => s.opens).map(s => ({ handle: s.handle, name: s.name, cover: s.cover })) };
+  }
+  // The website a page is on, by the address of its front page
+  const rootOf = address => { try { return canonical(new URL('/', String(address)).toString()); } catch (e) { return ''; } };
+  async function near(site, me, b) {
+    const texts = (Array.isArray(b.texts) ? b.texts : []).slice(0, MOST.ideas).map(t => oneLine(t, MOST.idea)), here = await pageHere(b, me), of = await entitiesOf(list(b.names).map(x => x.use).filter(Boolean));
+    return { ok: true, near: closest(texts, await around(me, [...(here ? [here.id] : []), ...of.map(x => x[1])], { own: MOST.own })) };
+  }
+
+  /* ---------- read: one question to the member's own AI ---------- */
+  async function read(site, me, b) {
+    const text = whole(b.text).trim().slice(0, MOST.text); if (text.length < 200) throw new Say(Sx('SayThereAreTooFewWordsOnThisPageToFindIdeasIn', "There are too few words on this page to find ideas in"));
+    const who = await ai.smallest(me, text.length + 4000, true); if (!who) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect {an AI model} with your own key first: it is made with it"));
+    const [kinds, all, here, app] = await Promise.all([standard.kindsOf(q), things.kinds(), pageHere(b, me), ids('ChromeExtension')]), of = all.filter(k => !k.own), title = oneLine(b.title, MOST.title);
+    // what is there already is told, so that the same idea is said to be the same: what was kept of this page, then what comes closest to its words
+    const known$ = await entitiesOf(list(b.names).map(x => x.use).filter(Boolean)), about = await around(me, [...(here ? [here.id] : []), ...known$.map(x => x[1])], { own: MOST.own }), words = wordsIn(text), worth = weigh(about.map(x => wordsIn(x.title)));
+    const there = about.map(x => [x, alike(wordsIn(x.title), words, worth)]).filter(x => x[1] >= .2).sort((x, y) => y[1] - x[1]).slice(0, MOST.there).map(x => x[0]);
+    let got = { ideas: [], names: [] };
+    const told = skill.both('FindTheIdeasOfAPage', { title: title.replace(/"/g, "'"), website: oneLine(b.website, MOST.name) || '-', writer: oneLine(b.writer, MOST.name) || '-', day: oneLine(b.day, 20) || '-', 'most ideas': MOST.found, 'most names': MOST.named, kinds: standard.kindsSay(kinds), 'kinds of entity': of.map(k => '- ' + k.name.toLowerCase() + ': ' + String(k.about || '').split('\n')[0]).join('\n'),
+      there: there.map((x, i) => (i + 1) + '. ' + x.title.slice(0, 200)).join('\n') || '-', words: text });
+    const [au] = app[0] ? await q(`SELECT handle FROM mench.entities WHERE id = $1`, [app[0]]) : [];
+    const made = await ai.aside(site, me, { app: who.app.handle, model: who.h.model, may: () => pressed(me.id), system: told.system, text: told.text, limits: [';@' + me.id], title: Sx('SayTheIdeasOfAPage5zfn', "The ideas of a page: {}", title || '-'), refs: au ? [au.handle] : [],
+      reshape: raw => { got = answerOf(raw, { kinds, of, there: there.length, text }); return got.ideas.map((x, i) => (i + 1) + '. ' + x.t + (x.by ? ' (' + x.by + ')' : '')).join('\n') || (standard.read(raw) ? Sx('SayItSaysNothingWorthKeeping8qpc', "It says nothing worth keeping.") : ''); } });
+    const names = await known(me, got.names), near$ = closest(got.ideas.map(x => x.t), about);
+    log('member ' + me.id + ' had a page read by ' + who.name + ': ' + got.ideas.length + ' ideas about ' + names.length + ' names');
+    return { ok: true, by: { handle: made.by.handle, name: who.name }, cost: made.cost, intent: made.hashtag, names: got.names.map((x, i) => ({ ...names[i], kind: x.kind ? x.kind.name : '', hand: (x.kind && x.kind.hand) || undefined, is: x.is })),
+      ideas: got.ideas.map((x, i) => ({ t: x.t, kind: x.kind ? { handle: x.kind.handle, name: x.kind.name } : null, by: x.by, about: x.about, q: x.q, same: x.same ? { ...says(there[x.same - 1]), sure: true } : near$[i] })) };
+  }
+
+  /* ---------- put: what the member kept, on the ledger ---------- */
+  async function put(site, me, b) {
+    const at = canonical(b.url), title = oneLine(b.title, MOST.title), closed = !!b.closed || !at, day = /^\d{4}-\d{2}-\d{2}$/.test(String(b.day || '')) ? b.day : '';
+    const space = b.who && b.who !== 'me' && b.who !== 'all' ? (await spaces.told(me)).find(s => s.opens && s.handle.toLowerCase() === String(b.who).replace(/^@/, '').toLowerCase()) : null;
+    if (b.who && b.who !== 'me' && b.who !== 'all' && !space) throw new Say(Sx('SayIsNotOneOfYourSpaces17nj', "@{} is not one of your {spaces}", oneLine(String(b.who).replace(/^@/, ''), 60)));
+    const open = b.who === 'all', limits = open ? [] : [';@' + (space ? space.id : me.id)]; if (open && closed) throw new Say(Sx('SayOnlyYouCanOpenThisPageSoItCannotBeMadePublic4kuv', "Only you can open this page, so it cannot be made public"));
+    const kinds = await standard.kindsOf(q), names = list(b.names).slice(0, MOST.names).map(x => ({ name: plain(x.name, MOST.name), kind: plain(x.kind, 40), is: plain(x.is, MOST.is), use: String(x.use || '').replace(/^@/, '').toLowerCase(), make: x.make === true && open }));
+    const ideas = list(b.ideas).slice(0, MOST.ideas).map(x => ({ t: oneLine(x.t, MOST.idea), kind: kinds.find(k => k.handle.toLowerCase() === String(x.kind || '').toLowerCase()) || null, by: oneLine(x.by, MOST.by), about: (Array.isArray(x.about) ? x.about : []).map(N).filter(n => n >= 0 && n < names.length), same: String(x.same || '').replace(/^#/, '').toLowerCase() })).filter(x => x.t.length > 2);
+    if (!ideas.length && (closed || !open)) throw new Say(Sx('SayKeepAnIdeaFirst', "Keep an idea first"));
+    if (names.some(x => x.make) && !(await may.make(me))) throw new Say(Sx('SayNewEntitiesAreMadeByAdministratorsHereChoose0fcr', "New {entities} are made by {administrators} here. Choose one that is on {Mench} already"));
+    const [said] = await ids('SaidBy'), used = await things.pick(names.map(x => ({ name: x.name, kind: x.kind })), { me, people: 'any' }), once = async () => { if (!(await may.once(me))) throw new Say(Sx('SayThatIsALotOfNewEntitiesInOneHourTryAgainALit5q09', "That is a lot of new {entities} in one hour. Try again a little later")); };
+    const same = ideas.map(x => x.same).filter(Boolean), twins = new Map((same.length ? await q(`SELECT id, hashtag, body, creator, version FROM mench.intents WHERE lower(hashtag) = ANY($1::text[])`, [same]) : []).map(r => [String(r.hashtag).toLowerCase(), r])), mayRead = await bodies([...twins.values()], me);
+    const rec = { me: me.id, at: Date.now(), intents: [], entities: [], links: [], edits: [] };
+    const out = await together(pool, async run => {
+      const add = async (type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6, p_voids => $7) AS id`, [N(site.id), N(me.id), type, c.from ?? null, c.to ?? null, c.value ?? null, c.voids ?? null]))[0].id);
+      rec.intents = []; rec.entities = []; rec.links = []; rec.edits = [];      // (a change that is tried once more begins anew)
+      // the page, and the website it is on
+      let own = null, home = null;
+      if (!closed) {
+        [own] = await webPages.write(run, site, me.id, [{ url: at, title: title || at, image: b.image, icon: b.icon, description: oneLine(b.description, MOST.about) }], { looked: !open }); if (own && own.created) rec.entities.push(own.id);
+        const root = open && own ? rootOf(at) : '';
+        if (root && root !== at) { [home] = await webPages.write(run, site, me.id, [{ url: root, title: oneLine(b.website, MOST.name) || new URL(root).hostname.replace(/^www\./, ''), icon: b.icon }]); if (home.created) rec.entities.push(home.id);
+          if (!(await run(`SELECT 1 FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL LIMIT 1`, [home.id, own.id])).length) rec.links.push(await add(INCLUDE, { from: home.id, to: own.id, value: day || null })); }
+      }
+      // what it names: the entity a name has, or a new one where its member ticked it
+      const placed = []; let made = 0;
+      for (const [i, x] of names.entries()) {
+        const u = used[i]; if (u) { placed.push(!x.use || u.handle.toLowerCase() === x.use ? u.id : 0); continue; }
+        if (!x.make) { placed.push(0); continue; }
+        await once(); const [n] = await things.settle(run, site, { by: me.id, me, names: [x], hand: true, people: 'any' }); placed.push(n ? n.id : 0); if (n && n.made) { rec.entities.push(n.id); made++; }
+      }
+      const writer = oneLine(b.writer, MOST.name), byLine = writer ? names.findIndex(x => key(x.name) === key(writer)) : -1;      // an article stands under who wrote it too, once they are an entity
+      if (own && open && byLine >= 0 && placed[byLine] && !(await run(`SELECT 1 FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL LIMIT 1`, [placed[byLine], own.id])).length) rec.links.push(await add(INCLUDE, { from: placed[byLine], to: own.id }));
+      // the ideas: one that is there already takes this page too, every other is an intent of its own
+      const from = own ? ['@' + own.id] : [inert(title || at), addressOf(b.url)].filter(Boolean), fresh = [], joined = [];
+      for (const x of ideas) {
+        const about = [...new Set(x.about.map(n => placed[n]).filter(id => id && !(own && id === own.id)))], twin = x.same ? twins.get(x.same) : null, words = twin ? mayRead.get(String(twin.id)) : null, theirs = words ? limitsIn(words) : '';
+        if (words && theirs === limitsIn(limits.join('\n')) && N(twin.creator) === N(me.id)) {      // one of their own that the same people read takes this page as a line more
+          joined.push(twin.hashtag); if (own && new RegExp('@' + own.id + '(?![0-9])').test(words)) continue;      // (this page is behind it already)
+          const now = [words.replace(/\s+$/, ''), ...from].join('\n'); await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: now, edit: N(twin.id) }); rec.edits.push([N(twin.id), N(twin.version), N((await run(`SELECT version FROM mench.intents WHERE id = $1`, [twin.id]))[0].version)]); continue;
+        }
+        if (words && !theirs) {                               // any other that is open is answered: this page says it too, for whoever may read this one
+          const r = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: intentOf({ t: x.t, limits, kind: x.kind && x.kind.id, about, said, by: x.by, from, answers: N(twin.id) }) });
+          if (limits.length && !r.limited) throw new Error('An idea of a page was not limited to its readers'); rec.intents.push(N(r.id)); joined.push(twin.hashtag); continue;
+        }
+        const r = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: intentOf({ t: x.t, limits, kind: x.kind && x.kind.id, about, said, by: x.by, from }) });
+        if (limits.length && !r.limited) throw new Error('An idea of a page was not limited to its readers');      // never written in the open by mistake: the whole change is taken back
+        rec.intents.push(N(r.id)); fresh.push(r.hashtag);
+      }
+      return { page: own ? { handle: own.handle, name: own.name, created: own.created } : null, website: home ? { handle: home.handle, name: home.name, created: home.created } : null, fresh, joined, made };
+    });
+    moved();
+    log('member ' + me.id + ' put a page on Mench, ' + (open ? 'open' : space ? 'for a space' : 'for themselves') + ': ' + out.fresh.length + ' ideas, ' + out.joined.length + ' that were there, ' + out.made + ' new names');
+    return { ok: true, ...out, who: open ? 'all' : space ? space.name : 'me', undo: await sealed(rec) };
+  }
+  const addressOf = raw => { try { const u = new URL(String(raw || '').trim()); if (!/^https?:$/.test(u.protocol)) return ''; u.hash = ''; u.username = ''; u.password = ''; return u.toString().replace(/@/g, '%40').replace(/#/g, '%23').slice(0, 1000); } catch (e) { return ''; } };
+
+  /* ---------- undo: what was put is said in a word that the browser keeps, sealed by the site: a restart in between loses nothing ---------- */
+  const sealed = async rec => { const said = Buffer.from(JSON.stringify(rec)).toString('base64url'); return said + '.' + await sign(said); };
+  async function opened(word) { const [said, seal] = String(word || '').split('.'), want = Buffer.from(said ? await sign(said) : ''), got = Buffer.from(seal || ''); return said && want.length === got.length && crypto.timingSafeEqual(want, got) ? JSON.parse(Buffer.from(said, 'base64url').toString()) : null; }
+  async function undo(site, me, b) {
+    const r = await opened(b.undo), out = () => new Say(Sx('SayThatHasRunOut58t6', "That has run out.")); if (!r || r.me !== me.id || Date.now() - r.at > MOST.undo) throw out();
+    const own = { ...me, admin: false }, there = async (table, all) => (all.length ? (await q(`SELECT id FROM mench.${table} WHERE id = ANY($1::bigint[]) ORDER BY id`, [all])).map(x => N(x.id)) : []); let took = 0, kept = 0;
+    const take = async does => { try { await does(); took++; } catch (e) { kept++; } };
+    for (const id of await there('intents', r.intents)) await take(() => manage.removeIntent(site, own, id, { confirm: true }));
+    for (const [id, was, now] of r.edits) await take(() => together(pool, async run => {      // (changed since: what it says now stands)
+      const [p] = await run(`SELECT p.version, c.value FROM mench.intents p JOIN mench.chains c ON c.id = $2 AND c.intent_in = p.id AND c.type = ${INTENT} WHERE p.id = $1 AND p.creator = $3`, [id, was, me.id]); if (!p || N(p.version) !== now) throw new Error('changed since');
+      await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: String(p.value).split('\n').slice(1).join('\n'), edit: id }); }));
+    for (const id of await there('links', r.links)) await take(() => q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [N(site.id), N(me.id), VOID, id]));
+    for (const id of (await there('entities', r.entities)).reverse()) await take(() => manage.removeEntity(site, own, id, { confirm: true }));      // (one somebody else used since stays)
+    if (!took && !kept) throw out(); moved(); log('member ' + me.id + ' took back what they put of a page' + (kept ? ', but for ' + kept + ' that others use or that changed since' : ''));
+    return { ok: true, kept };
+  }
+
+  // Their own AI finds the ideas of every page they snap, or of none unless they press
+  async function always(site, me, b) { await keeps.keep(site, me, 'snap', b.on === true); return { ok: true }; }
+
+  async function act(site, me, body) {
+    const b = body && typeof body === 'object' ? body : {}, does = { look, near, read, put, undo, always }[b.do]; if (!does) throw new Say(Sx('SayUnknownAction', "Unknown action"));
+    return does(site, me, b);
+  }
+  return { act, look, near, read, put, undo };
+};
+Object.assign(module.exports, { MOST, wordsIn, weigh, alike, answerOf, intentOf });

@@ -43,7 +43,7 @@ const oneLine = (s, most) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u2028
 /** @param {any} title @param {any} [host] */
 function handleWords(title, host) {
   const t = (oneLine(title, 300).split(/\s+[|–—·•]\s+|\s+-\s+/)[0] || '').replace(/['’]s\b/gi, '').replace(/['’]/g, '');      // (Vancouver's: Vancouver)
-  const words = (t.normalize('NFKD').match(/[A-Za-z0-9]+/g) || []).slice(0, 6).map(w => w[0].toUpperCase() + w.slice(1));
+  const words = (t.normalize('NFKD').replace(/\p{M}+/gu, '').match(/[A-Za-z0-9]+/g) || []).slice(0, 6).map(w => w[0].toUpperCase() + w.slice(1));
   const fromTitle = words.join('').slice(0, 40);
   return fromTitle.length >= 3 ? fromTitle : String(host || 'WebPage').split('.').map(w => w ? w[0].toUpperCase() + w.slice(1) : '').join('').replace(/[^A-Za-z0-9]/g, '').slice(0, 40) || 'WebPage';
 }

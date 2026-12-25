@@ -14,6 +14,7 @@
                                   their entities. None is its first view, the listings their PMS keeps active
      phone    @PhoneForCalls      the phone that rings when they call somebody from Messages
      phones   @PhonesToTell       the phones and computers that are told while Mench is not open on them, a line for each (apps/3898351.phone.js)
+     snap     @SnapWithMyAI       their own AI finds the ideas of every page they snap in Mench for Chrome: the link is there, or it is not
 
    Their entities stand under @PrivateValues: no list, search or download says what is in them. The phone, and
    the devices to tell, are told to their member alone, where they are asked for; the rest comes with the page (`kept`, in what /api/me answers). Which conversations a
@@ -43,6 +44,7 @@ const KEEPS = {
   shut: { born: 'FoldedSpaces', read: v => v.split(' ').map(N).filter(Boolean), write: given => [...new Set((Array.isArray(given) ? given : []).map(N).filter(id => Number.isSafeInteger(id) && id > 0))].slice(-300).join(' ') || null },
   emoji: { born: 'RecentEmoji', read: v => v.split(' ').filter(Boolean), write: given => [...new Set((Array.isArray(given) ? given : []).filter(isEmoji))].slice(0, 24).join(' ') || null },
   blind: { born: 'ArenaNamesHidden', read: () => true, write: given => given ? '' : null },
+  snap: { born: 'SnapWithMyAI', read: () => true, write: given => given ? '' : null },
   calendar: { born: 'MultiCalendarKept', read: narrowed, write: given => {
     const g = given || {}, pms = ['', 'inactive'].includes(g.pms) ? g.pms : 'active', listed = ['listed', 'unlisted'].includes(g.listed) ? g.listed : '', tags = [...new Set((Array.isArray(g.tags) ? g.tags : []).map(N).filter(id => Number.isSafeInteger(id) && id > 0))].slice(0, 20);
     return [pms === 'active' ? '' : 'pms=' + pms, listed && 'listed=' + listed, tags.length ? 'tags=' + tags.join(',') : ''].filter(Boolean).join(' ') || null; } },

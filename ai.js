@@ -1164,7 +1164,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   /* The conversation an intent is a reply in (conversation.js): what every answer is told of it, whoever answers.
        talkOver   the intents above an intent, as its writer may read them, kept twenty seconds: the choosing and each of the answers of one intent ask for the same
        talkTold   what of it this app is told: { whole (is all of it told as it was written), chars, text (its words, for a guardrail to read), intents, left, say(files) } */
-  const quietOfAnswers = () => made('what an answer says of itself', async () => { const f = await fields(), at = await idsOf(q, ['context', harness.BORN.line, ...Object.values(guardRules.BORN)]);
+  const quietOfAnswers = () => made('what an answer says of itself', async () => { const f = await fields(), at = await idsOf(q, ['context', harness.BORN.line, 'SaidBy', ...Object.values(guardRules.BORN)]);
     return new Set([...await settings(), ...measured(f), ...Object.values(at), ...(await apps()).filter(a => a.command).map(a => a.id)].map(N)); });
   const talk = talks({ q, pub, readers, bodies, files: filesIn, down: (...a) => context.down(...a), quiet: quietOfAnswers, says: SAYS }), talkMemo = new Map();
   async function talkOver(me, p, them) {

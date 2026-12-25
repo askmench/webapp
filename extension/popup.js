@@ -1,7 +1,7 @@
 // Mench for Chrome: the window under the toolbar button. Connected, it shows the credentials the vault keeps for the site
 // in front (fill one in, or copy its user name or password), a search through all of them, a way to add one, Snap, and Save
 // (the page in front, or what is selected on it, opened on Mench as an intent to keep in the member's context).
-import { esc, avatar, strongPassword } from './shared.js';
+import { esc, avatar, strongPassword, openPanel } from './shared.js';
 import { siteOf, fit, matchesFor } from './site.js';
 import { Tx, Hx, ready } from './words.js';
 
@@ -71,7 +71,7 @@ function draw() {
   html += '<div class="foot">' + (state.open ? '<a href="#" id="vault">' + icon('open') + ' ' + Hx('SayAllPasswords', "All passwords") + '</a><button id="shut">' + Hx('SayLockNow', "Lock now") + '</button>' : '<span></span>') + '<button id="out">' + Hx('SayDisconnect', "Disconnect") + '</button></div>';
   main.innerHTML = html; wireUpdate();
   const q = $('q'); if (q) { q.oninput = () => { words = q.value; const at = q.selectionStart; draw(); const n = $('q'); n.focus(); n.setSelectionRange(at, at); }; if (!adding && document.activeElement === document.body) q.focus(); }
-  if ($('snap')) $('snap').onclick = async () => { await ask({ type: 'snap', tab: tab.id }); window.close(); };
+  if ($('snap')) $('snap').onclick = async () => { await openPanel(tab.id); window.close(); };
   if ($('keep')) $('keep').onclick = async () => { await ask({ type: 'keep', tab: tab.id }); window.close(); };
   if ($('add')) $('add').onclick = () => { adding = !adding; draw(); if (adding) $('addform').querySelector('[name=username]').focus(); };
   if ($('addno')) $('addno').onclick = () => { adding = false; draw(); };

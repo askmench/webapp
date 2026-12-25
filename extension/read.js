@@ -1,41 +1,51 @@
-// Mench for Chrome: reading a page for Snap. `extract` runs inside the page (it is handed to chrome.scripting, so it
-// carries everything it uses); `analyze` works on what it returns: the words the page is about, its key ideas and the
-// sources it cites. Nothing here asks an AI: the words are counted, as the site makes a hashtag from a title by plain
-// rules and keeps AI for what the member's own key pays for.
+// Mench for Chrome: reading a page for Snap. What Mench is, in full: https://mench.com/about
+//
+//   extract   runs inside the page (handed to chrome.scripting, so it carries all it uses): what the page says of itself, and the words of the
+//             article alone, without menus, captions and what else is around it
+//   analyze   what that comes to: the page's address, its website, its writer, its day, its words in pieces, and the names in it
+// Plain rules find where a page is from. What matters in it is found by its reader, or by their own AI (snap.js): nothing here asks one.
 import { siteOf } from './site.js';
 
 export function extract() {
-  const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
-  const meta = n => { const m = document.querySelector('meta[name="' + n + '"], meta[property="' + n + '"]'); return m ? clean(m.getAttribute('content')) : ''; };
+  const clean = s => String(s || '').replace(/\s+/g, ' ').trim(), all = sel => [...document.querySelectorAll(sel)];
+  const metas = {}; for (const m of all('meta[property], meta[name], meta[itemprop]')) { const k = (m.getAttribute('property') || m.getAttribute('name') || m.getAttribute('itemprop')).toLowerCase(), v = clean(m.getAttribute('content')); if (v && !(k in metas)) metas[k] = v; }
+  const meta = (...names) => { for (const n of names) if (metas[n]) return metas[n]; return ''; };
+  // what the page says of itself for machines: an article, who wrote it, when, and who publishes it
+  const facts = [], walk = o => { if (Array.isArray(o)) return o.forEach(walk); if (o && typeof o === 'object' && facts.length < 400) { facts.push(o); for (const v of Object.values(o)) if (v && typeof v === 'object') walk(v); } };
+  for (const s of all('script[type="application/ld+json"]').slice(0, 20)) { try { walk(JSON.parse(s.textContent.replace(/<!\[CDATA\[|\]\]>/g, ''))); } catch (e) { /* not what it says it is */ } }
+  const art = facts.find(o => o.datePublished && o.author) || facts.find(o => o.datePublished || (o.author && o.headline)) || {}, nameOf = a => clean([].concat(a || []).map(x => (typeof x === 'string' ? x : x && x.name)).filter(Boolean)[0]);
+  // a name, and nothing else: without the word before it, what it links to, and the day after it
+  const isName = s => { const v = clean(s).replace(/\s*\([^)]*\)/g, '').replace(/^[\p{L}]+(\s\p{L}+)?:\s*/u, '').replace(/^(by|von|par|por|de|door|di|written by|posted by)\s+/i, '').replace(/\s*[(<|•·,].*$/, '').replace(/\s+(on|at|and|&)\s.*$/i, '').trim();
+    return v.length >= 3 && v.length <= 48 && !/https?:|www\.|@|\d{2}/.test(v) && /^\p{Lu}/u.test(v) && v.split(' ').length <= 5 && !/(^|\s)\p{Ll}{4,}/u.test(v) ? v : ''; };
+  const text = (...sel) => { for (const s of sel) for (const e of all(s).slice(0, 6)) { const v = isName(e.getAttribute('content') || e.innerText); if (v) return v; } return ''; };
+  const sitename = metas['og:site_name'] || '', websites = [sitename, metas['application-name'], nameOf(art.publisher), metas['al:ios:app_name']].filter(Boolean);      // what the site calls itself, and who publishes it
+  const writer = [isName(nameOf(art.author)), ...['author', 'article:author_name', 'article:author', 'byl', 'parsely-author', 'sailthru.author', 'dc.creator', 'dcterms.creator'].map(k => isName(metas[k])),
+    text('[itemprop~=author] [itemprop~=name]', '[itemprop~=author]', 'a[rel~=author]', '[class*=byline i] a', '[class*=author i] a', '[class*=byline i]', '[class*=author-name i]', '[class*=authorname i]')].find(v => v && !websites.some(w => w.toLowerCase() === v.toLowerCase())) || '';
+  const day = s => { const d = new Date(String(s || '')); return isNaN(d) || d.getFullYear() < 1990 || d.getTime() > Date.now() + 172800000 ? '' : d.toISOString().slice(0, 10); };
+  const when = [art.datePublished, ...['article:published_time', 'datepublished', 'publish_date', 'publishdate', 'pubdate', 'date', 'parsely-pub-date', 'dc.date', 'dcterms.created', 'sailthru.date', 'ptime', 'pdate'].map(k => metas[k]),
+    ...all('[itemprop~=datePublished], time[datetime], time[pubdate]').slice(0, 3).map(t => t.getAttribute('datetime') || t.getAttribute('content') || t.innerText)].map(day).find(Boolean) || '';
+  // the article: the pieces of text that are no menu, no caption and no list of links, and the closest element that holds most of them
+  const NOT = '[class*=comment i], [id*=comment i], [class*=gallery i], [class*=related i], [role=navigation], [role=contentinfo], [aria-hidden=true], nav, footer, figure, figcaption, button, select', MAYBE = 'aside, form, [role=complementary], [class*=promo i], [class*=newsletter i], [class*=cookie i], [class*=share i], [class*=social i], [class*=sidebar i], [id*=sidebar i]', ASIDE = NOT + ', ' + MAYBE;
+  const whole = document.documentElement, sizes = new Map(), texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), holds = new Map(), add = (m, k, n) => m.set(k, (m.get(k) || 0) + n);
+  for (let n = texts.nextNode(); n; n = texts.nextNode()) { const t = n.data.trim(), e = n.parentElement; if (t.length < 4 || !e || /^(script|style|noscript|textarea|template|option)$/.test(e.localName)) continue; const b = e.closest('p, li, td, dd, blockquote, pre, div, section, article, main, body'), had = sizes.get(b) || [0, 0]; had[0] += t.length; if (e.closest('a')) had[1] += t.length; sizes.set(b, had); }
+  for (const [e, [n]] of sizes) if (e.getClientRects().length) for (let x = e; x && x !== whole; x = x.parentElement) add(holds, x, n);
+  const most = holds.get(document.body) || 0, aside = e => e !== document.body && ((e.matches(NOT) && (holds.get(e) || 0) < most * .8) || (e.matches(MAYBE) && (holds.get(e) || 0) < most * .4)), beside = e => { for (let x = e; x && x !== whole; x = x.parentElement) if (aside(x)) return true; return false; };      // (what holds most of the page is no aside, whatever it is called)
+  const sum = list => list.reduce((k, x) => k + x[1], 0), text$ = [...sizes].filter(([e, [n, links]]) => n >= 60 && links < n * .5 && e.getClientRects().length && !beside(e)).map(([e, [n, links]]) => [e, n - links]), paras = text$.filter(([e]) => e.localName === 'p');
+  const good = sum(paras) >= sum(text$) * .3 ? paras : text$, total = sum(good), near = new Map(), all$ = new Map();      // (paragraphs, where the page is written in them)
+  for (const [e, n] of good) { let k = 1; for (let x = e.parentElement, i = 0; x && x !== whole; x = x.parentElement, i++, k *= .5) { add(all$, x, n); if (i < 3) add(near, x, n * k); } add(all$, e, n); if (e.localName !== 'p') add(near, e, n); }
+  const best = [...near].sort((x, y) => y[1] - x[1])[0]; let root = best && best[1] > 300 ? best[0] : document.querySelector('main, [role=main], article') || document.body;
+  while ((all$.get(root) || 0) < total * .5) { let up = root.parentElement; while (up && up !== whole && (all$.get(up) || 0) < (all$.get(root) || 0) * 1.25) up = up.parentElement; if (!up || up === whole || (all$.get(up) || 0) < (holds.get(up) || 1) * ((all$.get(root) || 0) < 1500 ? .5 : .85)) break; root = up; }      // (an article in parts, each in an element of its own; and never up to where most is something else)
+  for (let up = root.parentElement; up && up !== whole && (all$.get(up) || 0) >= (holds.get(up) || 1) * .88; up = up.parentElement) if ((all$.get(up) || 0) > (all$.get(root) || 0)) root = up;      // (and what stands beside it, where all around it is nothing else)
+  const heads = new Set([...root.querySelectorAll('h1, h2, h3, h4')].map(h => clean(h.innerText))), drop = new Set(), blocks = [], seen = new Set(); let size = 0;
+  for (const x of root.querySelectorAll(ASIDE)) if (aside(x)) for (const l of String(x.innerText || '').split('\n')) drop.add(clean(l));
+  for (const raw of String(root.innerText || '').split('\n')) { const t0 = clean(raw), head = heads.has(t0), t = clean(t0.replace(/\[(\d{1,3}|[a-z]{1,2})\]/g, '').replace(head ? /\s*\[[^\]]{1,14}\]$/ : /^$/, '')); if (t.length < (head ? 3 : 25) || (head && t.length > 200) || drop.has(t0) || seen.has(t) || size > 60000) continue; seen.add(t); blocks.push(head ? '## ' + t : t); size += t.length; }
   const link = sel => { const l = document.querySelector(sel); return l ? l.href : ''; };
-  const roots = ['article', 'main', '[role=main]', '#content', '.content', '.post', '.entry-content'];
-  let root = null; for (const s of roots) { const el = document.querySelector(s); if (el && clean(el.innerText).length > 400) { root = el; break; } }
-  root = root || document.body;
-  const skip = el => el.closest('nav, header, footer, aside, form, [role=navigation], [role=banner], [role=contentinfo], [aria-hidden=true], .nav, .menu, .footer, .sidebar, .cookie, .newsletter, .share, .related, .comments');
-  const headings = [...root.querySelectorAll('h1, h2, h3')].filter(h => !skip(h)).map(h => clean(h.innerText)).filter(t => t && t.length < 220).slice(0, 40);
-  const paras = [...root.querySelectorAll('p, li, blockquote, dd, figcaption')].filter(p => !skip(p) && !p.querySelector('p')).map(p => clean(p.innerText)).filter(t => t.length > 40).slice(0, 400);
-  const inBody = [...root.querySelectorAll('a[href]')].filter(a => !skip(a)), everywhere = [...document.querySelectorAll('a[href]')];
-  const links = (inBody.length >= 3 ? inBody : everywhere).map(a => ({ href: a.href, text: clean(a.innerText || a.getAttribute('aria-label') || a.title).slice(0, 160) })).filter(l => /^https?:/i.test(l.href)).slice(0, 600);
-  const icon = [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')].map(l => l.href).find(h => /^https:/.test(h)) || '';
-  const selection = clean(String(window.getSelection ? window.getSelection() : '')).slice(0, 6000);
-  const text = clean(root.innerText).slice(0, 80000);
-  return { url: location.href, canonical: link('link[rel="canonical"]') || location.href, title: clean(document.title), ogTitle: meta('og:title') || meta('twitter:title'),
-    description: meta('description') || meta('og:description') || meta('twitter:description'), image: meta('og:image') || meta('twitter:image'), siteName: meta('og:site_name') || meta('application-name'),
-    keywords: meta('keywords') || meta('news_keywords'), author: meta('author') || meta('article:author'), published: meta('article:published_time') || meta('date'), lang: document.documentElement.lang || '',
-    icon, headings, paras, links, text, words: text ? text.split(' ').length : 0, selection };
+  return { url: location.href, canonical: link('link[rel="canonical"]'), title: clean(document.title), named: meta('og:title', 'twitter:title') || (document.title ? '' : clean(art.headline)), description: meta('description', 'og:description', 'twitter:description'), image: meta('og:image', 'twitter:image'),
+    icon: all('link[rel~="icon"], link[rel="apple-touch-icon"]').map(l => l.href).find(h => /^https:/.test(h)) || '', websites, sitename, writer, when, lang: document.documentElement.lang || '', hidden: /noindex/i.test(meta('robots', 'googlebot')), signs: !!document.querySelector('input[type=password]'),
+    blocks, selection: clean(String(window.getSelection ? window.getSelection() : '')).slice(0, 2000) };
 }
 
-const STOP = new Set(('a about above after again against all almost also although always am among an and another any anyone anything are around as at away back be became because been before being below between both but by can cannot could did do does doing done down during each either else enough even ever every few for from further get gets getting go goes going got had has have having he her here hers herself him himself his how however i if in into is it its itself just know last least less let like likely made make makes making many may me might mine more most much must my myself need never new next no nor not now of off often on once one only onto or other others our ours ourselves out over own per perhaps put quite rather really said same say says see seen several shall she should since so some something still such take than that the their theirs them themselves then there these they thing things this those though through thus to too toward under until up upon us use used uses using very via want was way ways we well were what whatever when where whether which while who whom whose why will with within without would yes yet you your yours yourself ' +
-  'one two three four five six seven eight nine ten first second third year years month months week weeks day days today time times people person lot lots part parts kind sort able across already another based better big even full give given good great high however important include including keep large later long look looking low main mean means number old order others place point possible real right says set show shows small start state still sure tell top true try turn whole work works world yet ' +
-  'explained explainer explains guide guides tips tricks everything need needs know knows latest via read reading watch listen ' +
-  'click here read more share tweet email print subscribe sign log login logout menu home search newsletter advertisement advert ads cookie cookies privacy policy terms conditions copyright rights reserved javascript browser enable www http https com html page pages site website online post posts comment comments reply related follow followers like likes view views video videos photo photos image images news article articles story stories update updated min mins ago').split(/\s+/));
-const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’-]*[\p{L}\p{N}]|\p{L}{3,}/gu;
-const wordsOf = s => (String(s || '').toLowerCase().match(WORD) || []).map(w => w.replace(/['’]s$/, ''));
-const fine = w => w.length >= 3 && w.length <= 32 && !STOP.has(w) && !/^\d+$/.test(w) && !/^\d/.test(w);
-const sentencesOf = s => String(s || '').split(/(?<=[.!?…])\s+(?=[\p{Lu}\p{N}"“‘(])/u).map(x => x.trim()).filter(Boolean);
-const JUNK = /cookie|subscribe|sign up|log in|newsletter|all rights reserved|javascript|advertis|click here|terms of (use|service)|privacy policy|your browser|accept all/i;
-
-// the address a page or a link is kept by: no fragment, no tracking words (as the server keeps it: apps/7722704.js canonical)
+// the address a page or a link is kept by: no fragment, no tracking words (as the server keeps it: webpages.js canonical)
 export function canonical(address) {
   let u; try { u = new URL(String(address || '').trim()); } catch (e) { return ''; }
   if (!/^https?:$/.test(u.protocol) || !u.hostname || u.username || u.password) return '';
@@ -43,83 +53,43 @@ export function canonical(address) {
   for (const k of [...u.searchParams.keys()]) if (/^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|_ga|_gl|ref_src|si)$/i.test(k)) u.searchParams.delete(k);
   return u.toString().replace(/\?$/, '');
 }
-const baseOf = host => (siteOf(host) || { base: '' }).base;
-const SHARING = /(facebook\.com\/(sharer|share|dialog)|twitter\.com\/(intent|share|home\?)|x\.com\/(intent|share)|linkedin\.com\/(share|shareArticle|cws)|pinterest\.[a-z.]+\/pin\/create|reddit\.com\/submit|wa\.me\/|api\.whatsapp\.com|t\.me\/share|telegram\.me\/share|mailto:|news\.ycombinator\.com\/submitlink)/i;
-const NOT_AN_ENTITY = /(doubleclick|googlesyndication|googleadservices|googletagmanager|google-analytics|adservice|amazon-adsystem|outbrain|taboola|addthis|sharethis|disqus|gravatar)\./i;
-const ACCOUNTISH = /\/(login|signin|sign-in|signup|sign-up|register|account|subscribe|subscription|cart|checkout|privacy|terms|cookies?|legal|careers|jobs|contact|about-us|advertise|help)(\/|$|\?)/i;
 
-// What the page is about, its key ideas and its sources
+/* The names in a text: words in capitals that run together (Open Banking, City of Vancouver), the ones said most first: [{ name, n, title, part }].
+   One word alone counts only where it stands inside a sentence with its capital, and nowhere in small letters: then the capital is its own. A day or a month is no
+   name, a name ends where something is said to be its own (New Zealand's Northland), and whoever is called by their last name later on is one person */
+const W = "\\p{Lu}(?:[\\p{L}\\p{N}&'’-]|\\.(?=[\\p{L}\\p{N}]))*", OF = '(?:of|the|de|la|du|des|von|van|der|den|di|da|del|al|&)', NAME = new RegExp(`(?<![\\p{L}\\p{N}@#])((?:(?:Mr|Mrs|Ms|Dr|St)\\.\\s+)?${W}(?:(?<!['’]s)(?:(?<=[^\\p{L}]\\p{Lu}|\\.\\p{Lu})\\.)?\\s+(?:${OF}\\s+){0,2}${W}){0,4})`, 'gu');
+const calendar = lang => { const out = new Set(); for (const l of ['en', lang]) { try { for (let i = 0; i < 12; i++) for (const m of ['long', 'short']) out.add(new Date(Date.UTC(2024, i, 1 + i % 7)).toLocaleDateString(l || 'en', { month: m, timeZone: 'UTC' }).toLowerCase().replace('.', '')); for (let i = 1; i < 8; i++) for (const m of ['long', 'short']) out.add(new Date(Date.UTC(2024, 0, i)).toLocaleDateString(l || 'en', { weekday: m, timeZone: 'UTC' }).toLowerCase().replace('.', '')); } catch (e) { /* a language it does not know */ } } return out; };
+export function namesIn(text, title = '', lang = '') {
+  const found = new Map(), whole = String(text || ''), small = new Set(whole.match(/(?<![\p{L}\p{N}])\p{Ll}[\p{L}\p{N}'’-]*/gu) || []), heads = String(title || ''), days = calendar(lang.split('-')[0]);
+  const isDay = w => days.has(w.toLowerCase().replace(/\.$/, ''));
+  for (const [src, more] of [[whole, 1], [heads, 0]]) for (const line of src.split('\n')) for (const m of /^## /.test(line) ? [] : line.matchAll(NAME)) {      // (a heading writes every word with a capital)
+    let words = m[1].replace(/^(Mr|Mrs|Ms|Dr)\.?\s+/, '').replace(/['’]s$/i, '').replace(/[.'’&-]+$/, '').trim().split(/\s+/); const before = line.slice(0, m.index); let first = !before.trim() || /[.!?:…"“”»)\]]\s*$/.test(before);      // first: where a sentence begins
+    if (first && words.length > 1 && small.has(words[0].toLowerCase())) { words.shift(); first = false; }      // (Yesterday Kelowna, The City of: the word a sentence begins with is no part of the name)
+    while (words.length && (isDay(words[0]) || /^\p{Ll}|^&$/u.test(words[0]))) words.shift(); while (words.length && (isDay(words[words.length - 1]) || /^\p{Ll}|^&$/u.test(words[words.length - 1]))) words.pop();
+    const name = words.join(' '); if (name.length < 3 || name.length > 60 || !/\p{L}{2}/u.test(name) || (words.length === 1 && (small.has(name.toLowerCase()) || (/^\p{Lu}+$/u.test(name) && name.length > 6)))) continue;
+    const k = name.toLowerCase(), had = found.get(k) || { name, n: 0, inside: 0, at: found.size }; had.n += more; if (!first || words.length > 1) had.inside++; found.set(k, had);
+  }
+  const list = [...found.values()].filter(x => x.n && x.inside), has = (o, x) => o !== x && o.name.length > x.name.length && (' ' + o.name + ' ').includes(' ' + x.name + ' ');
+  for (const x of list) {                                       // (The ATF is ATF; Obama is Barack Obama, where he was called so before, and nobody else here ends in that name)
+    const the = /^The /.test(x.name) && found.get(x.name.slice(4).toLowerCase()); if (the && the !== x && the.n) { the.n += x.n; x.n = 0; continue; }
+    if (/\s/.test(x.name)) continue; const whole$ = list.filter(o => has(o, x) && o.at < x.at && o.name.endsWith(' ' + x.name) && o.name.split(' ').length < 5 && !/^The /.test(o.name)); if (whole$.length === 1 && !/\s(of|the|de|la)\s/.test(whole$[0].name)) { whole$[0].n += x.n; x.part = true; }
+  }
+  const rank = x => x.n + (x.title ? 3 : 0); for (const x of list) x.title = heads.includes(x.name) || undefined;
+  return list.filter(x => x.n).map(x => ({ name: x.name, n: x.n, title: !!x.title, part: !!x.part || list.some(o => has(o, x) && o.n >= x.n) })).sort((a, b) => a.part - b.part || rank(b) - rank(a));      // (part: only ever said inside a longer name. Mench may know it all the same)
+}
+
 export function analyze(d) {
-  const page = (() => { try { return new URL(d.url); } catch (e) { return null; } })(), host = page ? page.hostname.replace(/^www\./, '') : '', base = baseOf(host);
-  const title = d.ogTitle && d.ogTitle.length > 8 ? d.ogTitle : d.title;
-  const shortTitle = String(title || '').split(/\s+[|–—·•]\s+|\s+-\s+(?=[^-]+$)/)[0] || title;
-  // the words, each weighed by where it stands: the title most, then the description and keywords, the headings, the text
-  const one = new Map(), two = new Map(), twoSeen = new Map(), add = (m, k, n) => m.set(k, (m.get(k) || 0) + n);
-  const feed = (text, weight, strong) => { const ws = wordsOf(text); ws.forEach(w => { if (fine(w)) add(one, w, weight); });
-    for (let i = 0; i + 1 < ws.length; i++) if (fine(ws[i]) && fine(ws[i + 1]) && ws[i] !== ws[i + 1]) { const k = ws[i] + ' ' + ws[i + 1]; add(two, k, weight * 1.6); add(twoSeen, k, strong ? 2 : 1); } };
-  feed(shortTitle, 6, true); feed(d.description, 3, true); feed(String(d.keywords || '').replace(/,/g, ' . '), 3, true);
-  for (const h of d.headings || []) feed(h, 2, true);
-  if (d.selection) feed(d.selection, 4, true);
-  feed(d.text, 1, false);
-  // names: words in capitals that run together (Open Banking, Vancouver Island), said more than once or in the title
-  const names = new Map(), nameRe = /(?:^|[^\p{L}\p{N}])(\p{Lu}[\p{L}\p{N}&'’.-]*(?:\s+(?:of|the|and|de|la|du|von|van|&)?\s*\p{Lu}[\p{L}\p{N}&'’.-]*){0,3})/gu;
-  for (const src of [[shortTitle, 4], [(d.headings || []).join('. '), 2], [d.text, 1]]) for (const m of String(src[0] || '').matchAll(nameRe)) {
-    const nm = m[1].replace(/['’]s$/i, '').replace(/[.'’-]+$/, '').trim(), ws = wordsOf(nm); if (!ws.length || ws.every(w => STOP.has(w) || !fine(w)) || nm.length < 3 || nm.length > 48) continue;
-    add(names, nm, src[1]); }
-  const cands = [];
-  const plainly = w => new RegExp('(^|[^\\p{L}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^\\p{L}]|$)', 'u').test(String(d.text || ''));      // the word written in small letters too: a capital only where a sentence starts
-  for (const [k, v] of names) if (v >= 3 && (/\s/.test(k) || !plainly(k.toLowerCase()))) cands.push({ q: k, score: v * 2.2, kind: 'name' });
-  for (const [k, v] of two) if ((twoSeen.get(k) || 0) >= 2) cands.push({ q: k, score: v, kind: 'phrase' });
-  for (const [k, v] of one) cands.push({ q: k, score: v, kind: 'word' });
-  cands.sort((a, b) => b.score - a.score);
-  const terms = [], has = w => terms.some(t => t.q.toLowerCase().split(/\s+/).includes(w));
-  const site = (d.siteName && d.siteName.length <= 40 ? d.siteName : base.split('.')[0]).trim();
-  if (site) terms.push({ q: site.replace(/^\w/, c => c.toUpperCase()), kind: 'site' });
-  for (const c of cands) {
-    if (terms.length >= 13) break;
-    const low = c.q.toLowerCase(), ws = low.split(/\s+/);
-    const same = x => x.toLowerCase().split(/\s+/).map(w => w.replace(/[^\p{L}\p{N}]+/gu, '').replace(/(es|s)$/, '')).join('');      // rental and rentals, short-term and short term: one
-    if (terms.some(t => same(t.q) === same(low))) continue;
-    if (c.kind === 'word' && has(low)) continue;                                   // already inside a name or a phrase
-    if (c.kind !== 'word' && ws.every(w => has(w))) continue;
-    terms.push({ q: c.kind === 'word' ? low : c.q, kind: c.kind });
-  }
-  // the key ideas: sentences that hold the most of what the page is about, in the order the page says them
-  const weight = w => one.get(w) || 0, pool = [];
-  const said = [...(d.selection ? sentencesOf(d.selection).map(s => [s, 1]) : []), ...(d.description ? [[d.description, 0.6]] : []), ...(d.paras || []).flatMap(p => sentencesOf(p).map(s => [s, 0]))];
-  said.forEach(([s, bonus], i) => { if (s.length < 50 || s.length > 300 || JUNK.test(s) || /^[^\p{L}]*$/u.test(s)) return;
-    const ws = wordsOf(s).filter(fine); if (ws.length < 5) return;
-    const sc = ws.reduce((t, w) => t + Math.log(1 + weight(w)), 0) / Math.sqrt(ws.length + 4) + bonus * 3 + 0.6 * (1 - i / Math.max(1, said.length));
-    pool.push({ s: s.replace(/\s+/g, ' '), sc, i, ws: new Set(ws) }); });
-  const ideas = [];
-  for (const c of [...pool].sort((a, b) => b.sc - a.sc)) {
-    if (ideas.length >= 6) break;
-    if (ideas.some(x => { const inter = [...c.ws].filter(w => x.ws.has(w)).length; return inter / Math.min(c.ws.size, x.ws.size) > 0.6; })) continue;
-    ideas.push(c);
-  }
-  ideas.sort((a, b) => a.i - b.i);
-  // the sources: the pages it links to on other sites, once each, without sharing buttons, ads or account pages
-  const seen = new Set(), refs = [];
-  for (const l of d.links || []) {
-    let u; try { u = new URL(l.href); } catch (e) { continue; }
-    const h = u.hostname.replace(/^www\./, '').toLowerCase();
-    if (!/^https?:$/.test(u.protocol) || !h.includes('.') || baseOf(h) === base || SHARING.test(l.href) || NOT_AN_ENTITY.test(h) || ACCOUNTISH.test(u.pathname + '/')) continue;
-    if (u.pathname === '/' && !u.search && refs.some(r => r.base === baseOf(h))) continue;
-    const at = canonical(l.href); if (!at || seen.has(at)) continue; seen.add(at);
-    refs.push({ url: at, host: h, base: baseOf(h), title: l.text && l.text.length >= 3 && !/^https?:/.test(l.text) ? l.text : (h + u.pathname).replace(/\/$/, '') });
-    if (refs.length >= 40) break;
-  }
-  const byBase = new Map(); for (const r of refs) byBase.set(r.base, (byBase.get(r.base) || 0) + 1);
-  return { url: canonical(d.url) || d.url, host, base, title: shortTitle || host, fullTitle: title || host, description: d.description || '', image: /^https:/.test(d.image || '') ? d.image : '', icon: d.icon || '',
-    words: d.words || 0, published: d.published || '', author: d.author || '', terms, ideas: ideas.map(x => x.s), refs, hosts: [...byBase].sort((a, b) => b[1] - a[1]).slice(0, 8) };
+  const cut = (v, most) => String(v || '').slice(0, most), here = siteOf(d.url) || { host: '', base: '' }, now = canonical(d.url), own$ = canonical(d.canonical), theirs = siteOf(own$);
+  const at = !own$ || !theirs || theirs.base !== here.base || (/^https?:\/\/[^/]+\/?$/.test(own$) && !/^https?:\/\/[^/]+\/?$/.test(now)) ? now : /^https:/.test(now) ? own$.replace(/^http:/, 'https:') : own$;      // (a page names its own address: never one on somebody else's site, nor the front page of its own)
+  const fullTitle = cut(d.named && d.named.length > 8 ? d.named : d.title || d.named || here.host, 300), parts = fullTitle.split(/\s+[|–—·•]\s+|\s+-\s+(?=[^-]+$)/), title = parts[0].length >= 12 || parts.length < 2 ? parts[0] : fullTitle;
+  const blocks = d.blocks || [], text = blocks.join('\n\n'), writer = cut(d.writer, 80);
+  // what the site calls itself, first of all what its address says too: a page may call itself anything
+  const letters = v => String(v).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, ''), hosts = here.host.split('.').slice(0, -1).map(letters).filter(p => p.length > 2), firsts = v => String(v).replace(/^the\s+/i, '').split(/[^\p{L}\p{N}]+/u).map(w => w[0] || '').join('').toLowerCase();
+  const inHost = v => { const own = letters(v), short = firsts(v); return !!own && hosts.some(p => own.includes(p) || (own.length > 2 && p.includes(own)) || (short.length > 2 && p.startsWith(short))); };      // (Daily Hive is dailyhive.com, and The New York Times is nytimes.com)
+  const own = [...(d.websites || []), ...String(d.title || '').split(/\s+[|–—·•-]\s+/).slice(1)].filter(v => v && v.length <= 60), website = own.filter(inHost).sort((a, b) => a.length - b.length || (a < b ? -1 : 1))[0] || (d.sitename && own.find(v => v === d.sitename)) || nameOfHost(here.host), known = inHost(website);
+  const taken = new Set([website, writer].filter(Boolean).map(x => x.toLowerCase())), names = namesIn(text, title, d.lang || '').filter(x => !taken.has(x.name.toLowerCase())).slice(0, 36);
+  return { url: at || d.url, now, host: here.host, title, fullTitle, description: cut(d.description, 600), image: /^https:/.test(d.image || '') ? cut(d.image, 1000) : '', icon: cut(d.icon, 1000), website, known, writer, day: d.when || '', lang: d.lang || '', hidden: !!d.hidden, signs: !!d.signs,
+    blocks, text, words: text ? text.split(/\s+/).length : 0, names, selection: d.selection || '' };
 }
-
-// The intent a snap becomes: the page's title, the entity of the page, the key ideas, the sources it cites, and @Auto when asked
-export function intentText({ title, page, ideas, refs, auto, asks }) {
-  const lines = [String(title || '').replace(/\s+/g, ' ').trim().slice(0, 200)];
-  if (page) lines.push('@' + page);
-  if (ideas.length) lines.push('', ...ideas.map(i => '- ' + String(i).replace(/\s+/g, ' ').trim()));
-  if (refs.length) lines.push('', ...refs.map(r => '@' + r));
-  if (auto) lines.push('', '@' + auto + ' ' + asks);
-  return lines.join('\n').slice(0, 6000);
-}
+// what a website is called that does not say it: the name of its address
+const nameOfHost = host => { const s = siteOf('https://' + host), name = (s ? s.base : host).split('.')[0] || host; return name.replace(/^\w/, c => c.toUpperCase()); };

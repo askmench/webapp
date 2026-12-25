@@ -74,12 +74,13 @@ module.exports = ({ q, quiet = () => '', imported = () => false, parts = async (
   /* The one of them each name is taken to be of where nobody chooses: [the entity, or null, or false], in the order of `names`, each { name, maker,
      handle, kind }. false: it has one, which what an AI model says does not reference: somebody, a part of the site, one of `never`. null: it has none.
        fine     parts of the site that may be referenced all the same: an AI model
-       people   somebody may be too: 'named', where the intent references them itself (a ranking), or 'any', where its writer still chooses (a draft) */
-  async function pick(names, { me = null, asked = [], never = new Set(), fine = async () => new Set(), people = '', run = q } = {}) {
+       people   somebody may be too: 'named', where the intent references them itself (a ranking), or 'any', where its writer still chooses (a draft)
+       hand     a kind that is only made by hand is made too: its member ticked this very name (Snap) */
+  async function pick(names, { me = null, asked = [], never = new Set(), fine = async () => new Set(), people = '', hand = false, run = q } = {}) {
     const list = await kinds(), hits = await found(names, { me, asked, run }), ids = [...new Set(hits.flat().map(u => u.id))], [part, file, ok] = await Promise.all([parts(ids), files(ids), fine(ids)]);
     return names.map((x, i) => {
       const kind = kindOf(x.kind, list), of = hits[i].filter(u => !file.has(u.id) && (kind && kind.own ? u.kind === kind.id : !list.some(k => k.own && k.id === u.kind)) && !(people === 'named' && u.person && !u.named));
-      const u = of.find(u => !never.has(u.id) && (!part.has(u.id) || ok.has(u.id)) && (!u.person || people)); return u && u === of.find(u => !part.has(u.id) || ok.has(u.id)) ? u : of.length || (kind && kind.hand) ? false : null; });
+      const u = of.find(u => !never.has(u.id) && (!part.has(u.id) || ok.has(u.id)) && (!u.person || people)); return u && u === of.find(u => !part.has(u.id) || ok.has(u.id)) ? u : of.length || (kind && kind.hand && !hand) ? false : null; });
   }
 
   /* Each name as an entity: the one it has, or a new one. `names`: [{ name, maker, handle, kind, is, find }]; `find`: only looked for. Back comes, for

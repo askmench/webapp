@@ -1,4 +1,4 @@
-// Mench for Chrome: what the background, the popup and the Snap page share. The server is the Mench site the extension
+// Mench for Chrome: what the background, the popup and the panel of Snap share. The server is the Mench site the extension
 // was downloaded from (defaults.json), or the one chosen in the popup; the browser's key is kept in this browser alone.
 
 import { Tx } from './words.js';
@@ -10,6 +10,13 @@ export function newer(a, b) {
   const x = String(a || '').split('.').map(Number), y = String(b || '').split('.').map(Number);
   for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; }
   return false;
+}
+
+// The panel beside a page (snap.html). Chrome opens it only within the press that asks for it, so nothing is waited for before; a browser that has
+// no such panel shows the same page in a tab
+export function openPanel(tabId) {
+  const path = 'snap.html?tab=' + tabId, inTab = () => chrome.tabs.create({ url: chrome.runtime.getURL(path) }); if (!chrome.sidePanel || !chrome.sidePanel.open) return inTab();
+  chrome.sidePanel.setOptions({ tabId, path, enabled: true }).catch(() => {}); return chrome.sidePanel.open({ tabId }).catch(inTab);
 }
 
 // Save to my context: the address on Mench that opens the writing window with what would be kept of a page. What is

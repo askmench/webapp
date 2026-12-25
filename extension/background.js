@@ -1,5 +1,5 @@
 // Mench for Chrome: the background. It alone holds the browser's key and talks to Mench; the pages it serves (the popup, the page of all
-// passwords, Snap) and the script in each site ask it. What Mench is, in full: https://mench.com/about
+// passwords) and the script in each site ask it. What Mench is, in full: https://mench.com/about
 //
 //   credentials   The member's vault, opened in this browser alone (vault.js). A script in a page is told which there are for its own site, never
 //                 a password: that is handed only to a page of the site the credential is for, when the member picks it there. While the vault is
@@ -9,7 +9,7 @@
 //                 tab asks. The typed password waits in the browser's memory alone, three minutes at most.
 //   connecting    Connect opens the app's page on Mench with a word made here (?pair=) and the public half of a key this browser signs with
 //                 (?signer=); the member says yes there, and the page hands this browser its key through the script on that page, with the same word.
-import { api, account, server, strongPassword, newer, keepAddress, newSigner, useSigner, VERSION, Refused } from './shared.js';
+import { api, account, server, strongPassword, newer, keepAddress, newSigner, useSigner, openPanel, VERSION, Refused } from './shared.js';
 import { siteOf, siteFor, fit, matchesFor, judge } from './site.js';
 import { codeOf } from './code.js';
 import * as vault from './vault.js';
@@ -79,12 +79,6 @@ chrome.tabs.onActivated.addListener(({ tabId }) => chrome.tabs.get(tabId).then(t
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => { if (info.status === 'complete') badge(tabId, tab.url); });
 chrome.tabs.onRemoved.addListener(tabId => forgetTyped(tabId));
 
-// ---- Snap: the page in front, read in a page of the extension's own ----
-async function snap(tab) {
-  if (!tab || !/^https?:/.test(tab.url || '')) return { ok: false, error: Tx('SayOnlyAWebPageCanBeSnapped1tbu', "Only a web page can be snapped.") };
-  await chrome.tabs.create({ url: chrome.runtime.getURL('snap.html') + '?tab=' + tab.id, index: tab.index + 1, openerTabId: tab.id });
-  return { ok: true };
-}
 // ---- Save to my context: the page in front, or what is selected on it, opened on Mench as an intent to read and publish ----
 // What is selected is read from the page itself (the menu hands over only its beginning), with what the page says of
 // itself. Nothing is sent to Mench from here: a tab opens on Mench with it after the #, and the member reads the intent
@@ -108,8 +102,8 @@ async function menus() {
   });
 }
 chrome.runtime.onInstalled.addListener(() => { menus(); });
-chrome.contextMenus.onClicked.addListener((info, tab) => { if (info.menuItemId === 'snap') snap(tab); else if (info.menuItemId === 'keep') keep(tab, info.selectionText || ''); });
-chrome.commands.onCommand.addListener(async command => { if (command === 'snap') { const [tab] = await chrome.tabs.query({ active: true, currentWindow: true }); snap(tab); } });
+chrome.contextMenus.onClicked.addListener((info, tab) => { if (info.menuItemId === 'snap') { if (tab) openPanel(tab.id); } else if (info.menuItemId === 'keep') keep(tab, info.selectionText || ''); });
+chrome.commands.onCommand.addListener((command, tab) => { if (command === 'snap' && tab) openPanel(tab.id); });
 
 // ---- connecting this browser ----
 async function connect(tabId) {
@@ -218,7 +212,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       case 'vault': { if (sender.origin !== await server() || !(await account())) return { ok: false }; await chrome.tabs.create({ url: chrome.runtime.getURL('passwords.html') + (msg.add ? '?panel=add' : '') }); return { ok: true }; }
       default: break;
     }
-    if (!fromExtension) return null;                       // what follows is asked by the popup and the Snap page alone
+    if (!fromExtension) return null;                       // what follows is asked by the popup and the panel of Snap alone
     switch (msg.type) {
       case 'state': { const a = await account(), base = await server(); const c = a ? await credentials(msg.fresh) : null; const { auto = '' } = await chrome.storage.local.get('auto');
         const still = a ? await account() : null;      // (a key Mench no longer knows was forgotten just now, while the list was asked for)
@@ -237,7 +231,6 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         return chrome.tabs.sendMessage(msg.tab, { type: 'fillNow', username: e.username || '', password: e.password || '', id: String(msg.id) }, { frameId: 0 });
       }
       case 'add': await vault.keep(msg.entry); return { ok: true };
-      case 'snap': return snap(await chrome.tabs.get(msg.tab));
       case 'keep': return keep(await chrome.tabs.get(msg.tab));
       case 'setServer': { const v = String(msg.server || '').trim().replace(/\/+$/, ''); if (v && !/^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(v)) return { ok: false, error: Tx('SayWriteItAsHttpsAndTheHost66tv', "Write it as https:// and the host.") };
         await disconnect(); if (v) await chrome.storage.local.set({ server: v }); else await chrome.storage.local.remove('server'); return { ok: true }; }

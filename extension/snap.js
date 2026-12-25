@@ -1,129 +1,223 @@
-// Mench for Chrome: Snap. The page in front is read (read.js), and what it is about is searched on Mench, a word at a
-// time, so what Mench holds shows up as it is found: the entities and intents it speaks of, and this very page if someone
-// brought it on before. The member keeps the key ideas and sources they want, and Intent to Mench opens the writing window
-// on Mench with them, the page an entity of its own, to read, change and publish.
+// Mench for Chrome: Snap, the panel beside a page. One press shows what Mench knows of the page and what is new; one more puts the new part on Mench.
+// What Mench is, in full: https://mench.com/about
+//
+//   read     the page in front, by plain rules (read.js): its website, its writer, its day, the names in it. Free, and done in this browser
+//   open     can a stranger open it (open.js)? Where only its member can, nothing of it is ever made public, and Mench is not even told its address to look it up
+//   look     which of those names are on Mench, whether the page is, and which ideas of it were kept before (/api/ext/snap, apps/7722704.snap.js)
+//   ideas    what its member selects on the page, or what their own AI finds: at their press, with the cost said first
+//   put      what they left ticked. Undo takes all of it back
+// While it is open the ideas are marked in the page itself (mark.js).
 import { api, server, account, esc, avatar } from './shared.js';
-import { extract, analyze, intentText } from './read.js';
+import { extract, analyze } from './read.js';
+import { openTo } from './open.js';
+import { inPage, YELLOW } from './mark.js';
 import { Tx, Hx, ready } from './words.js';
 
-const $ = id => document.getElementById(id), main = $('main'), bar = $('bar');
-const tabId = Number(new URLSearchParams(location.search).get('tab'));
-let base = '', me = null, auto = '', page = null, found = { entities: new Map(), intents: new Map() }, filter = '', progress = { done: 0, all: 0 };
+const $ = id => document.getElementById(id), main = $('main'), bar = $('bar'), tabId = Number(new URLSearchParams(location.search).get('tab')), NAMES = 12, LONG = () => (S.look && S.look.most) || 280;      // LONG: how long an idea may be, as Mench says it
+const fresh = () => ({ page: null, open: '', look: null, names: [], ideas: [], mode: 'free', who: '', menu: false, kinds: -1, edit: -1, reading: false, found: null, putting: false, done: null, moved: false, all: false, error: '' });
+let S = fresh(), base = '', me = null, line = null, turn = 0, lit = 0;
 
-function fail(text) { main.innerHTML = '<div class="note"><b>' + Hx('SayNothingToSnap', "Nothing to snap") + '</b><span>' + esc(text) + '</span></div>'; }
+const I = { yes: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', add: '<path d="M12 5v14M5 12h14"/>', no: '<path d="M6 6l12 12M18 6L6 18"/>', pen: '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/>', down: '<path d="M6 9.5l6 6 6-6"/>',
+  me: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', space: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="10" r="2.5"/><path d="M16.5 14.5A5 5 0 0 1 21 19"/>', all: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>' };
+const icon = (n, more = '') => '<svg class="ic' + more + '" viewBox="0 0 24 24" aria-hidden="true">' + I[n] + '</svg>';
+const face = (u, size, round) => avatar(u, size).replace('class="av', 'class="' + (round ? 'round ' : '') + 'av'), at = u => esc(base + '/@' + encodeURIComponent(u.handle)), to = p => esc(base + '/' + encodeURIComponent(p.hashtag));
+const dated = (d, year) => { const x = new Date(/^\d{4}-\d\d-\d\d$/.test(d) ? d + 'T12:00:00' : d); return isNaN(x) ? '' : x.toLocaleDateString(undefined, { day: 'numeric', month: 'long', ...(year || x.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }); };
+const about = x => (x < .0095 ? x.toPrecision(1) : x.toFixed(2)), snap = (what, body) => api('/api/ext/snap', { method: 'POST', body: { do: what, ...body } });
+const say = text => { $('said').textContent = text; };
+const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase(), says = (t, name) => { const i = t.toLowerCase().indexOf(name.toLowerCase()), edge = c => !c || !/[\p{L}\p{N}]/u.test(c); return i >= 0 && edge(t[i - 1]) && edge(t[i + name.length]); };
 
-async function start() {
-  await ready();
-  $('home').title = Tx('SayOpenMench678a', "Open {Mench}"); $('home').querySelector('span').textContent = document.title = Tx('SayMench', "{Mench}"); $('tag').textContent = Tx('SaySnap', "Snap"); main.innerHTML = '<div class="wait"><span class="spin"></span><span>' + Hx('SayReadingThePage7qjv', "Reading the page…") + '</span></div>';
-  base = await server();
-  const acc = await account(); me = acc && acc.member; ({ auto = '' } = await chrome.storage.local.get('auto'));
-  $('who').innerHTML = me ? avatar(me, 24) + '<span>@' + esc(me.handle) + '</span>' : '';
-  $('home').onclick = e => { e.preventDefault(); chrome.tabs.create({ url: base }); };
-  let tab; try { tab = await chrome.tabs.get(tabId); } catch (e) { return fail(Tx('SayThePageToSnapWasClosed31o6', "The page to snap was closed.")); }
-  if (!/^https?:/.test(tab.url || '')) return fail(Tx('SayOnlyAWebPageCanBeSnapped1tbu', "Only a web page can be snapped."));
-  let read;
-  try { [{ result: read }] = await chrome.scripting.executeScript({ target: { tabId }, func: extract }); }
-  catch (e) { return fail(Tx('SayChromeDoesNotLetExtensionsReadThisPage4rul', "{Chrome} does not let extensions read this page ({}).", (e.message || Tx('SayRefused9dl5', "refused")))); }
-  if (!read) return fail(Tx('SayThePageCouldNotBeRead6me0', "The page could not be read."));
-  page = analyze(read);
-  page.favicon = /^https:/.test(tab.favIconUrl || '') ? tab.favIconUrl : '';
-  document.title = Tx('SaySnap8b1u', "Snap · {}", page.title);
-  draw();
-  if (me) search(); else drawFound();
+// ---------- what is chosen now ----------
+const shown = () => S.ideas.filter(x => S.mode === 'ai' || x.mine);
+const isNew = x => x.on && !(x.near && x.same && S.look && S.look.kept.some(k => k.hashtag === x.near.hashtag));      // (one that is there with this page behind it already adds nothing)
+const chosen = () => shown().filter(isNew), wanted = () => (S.who === 'all' ? S.names.filter(n => n.want && !n.on) : []);
+const shut = () => S.open !== 'open', space = () => S.look && S.look.spaces.find(s => s.handle === S.who);
+const whom = () => (S.who === 'all' ? Tx('SayEveryone', "Everyone") : S.who === 'me' ? Tx('SayOnlyMe', "Only me") : (space() || {}).name || S.who);
+
+// ---------- the parts of the panel ----------
+function top() {
+  const p = S.page, l = S.look, on = l && l.page;
+  return '<section><div class="is">' + (!l ? '<span class="new wait">' + Hx('SayLookingOnMench03fy', "Looking on {Mench}…") + '</span>' : on ? '<a class="had" href="' + at(on) + '" target="_blank" title="' + Hx('SayOpenThisPageOnMench0rns', "Open this page on {Mench}") + '">' + Hx('SayOnMench3uok', "On {Mench}") + '</a>' : '<span class="new">' + Hx('SayNewToMench9xmg', "New to {Mench}") + '</span>')
+    + '<span>' + [p.website + (p.known ? '' : ' (' + p.host + ')'), p.day && dated(p.day, true), p.writer || Tx('SayNoWriterNamed4tu0', "no writer named")].filter(Boolean).map(esc).join(' · ') + '</span></div><h1 class="name">' + esc(p.title) + '</h1>' + (l ? names() : '<div class="chips"><span class="bone" style="width:96px;height:32px"></span><span class="bone" style="width:124px;height:32px"></span><span class="bone" style="width:84px;height:32px"></span></div>') + '</section>';
 }
+// The names: those Mench has, each a link to it, and those it does not, which a press adds. A person is never added unasked
+function names() {
+  const l = S.look, open = S.who === 'all', site = !shut() && !l.website && S.page.website, on = S.names.filter(n => n.on), had = [...(l.website ? [{ name: l.website.name, on: l.website }] : []), ...on.filter(n => !l.website || n.on.handle !== l.website.handle)], add = open && l.make ? S.names.map((n, i) => ({ ...n, i })).filter(n => !n.on && !n.no && !(site && same(n.name, S.page.website)) && (S.mode !== 'ai' || S.found || n.hand || n.want)) : [];      // (what plain rules took for a name is offered to who goes without an AI)
+  const more = S.all ? 0 : Math.max(0, had.length - NAMES), fresh = (site && open ? 1 : 0) + add.filter(n => n.want).length; if (!had.length && !add.length && !(site && open)) return '';
+  const count = [had.length ? Tx('SayOnMench5bms', "{} on {Mench}", had.length) : '', fresh ? Tx('SayToAdd5xbo', "{} to add", fresh) : ''].filter(Boolean).join(', ');
+  return '<div class="head" style="margin-top:14px"><b>' + Hx('SayEntities', "{Entities}") + '</b><span class="n">' + esc(count) + '</span></div><div class="chips">'
+    + had.slice(0, had.length - more).map(n => '<a class="chip" href="' + at(n.on) + '" target="_blank">' + face(n.on, 20, n.on.person) + '<span class="t">' + esc(n.on.name) + '</span></a>').join('') + (more ? '<button class="chip word" data-do="all" style="padding-left:12px">' + Hx('SayMore4ihj', "{} more", more) + '</button>' : '')
+    + (site && open ? '<span class="chip yes" title="' + esc(S.page.host) + ': ' + Hx('SayTheWebsiteWithThisPageUnderIt7j97', "The website, with this page under it") + '">' + face({ name: S.page.website, cover: S.page.favicon }, 20) + '<span class="t">' + esc(S.page.website) + '</span>' + icon('yes') + '</span>' : '')
+    + add.map(n => '<button class="chip ' + (n.want ? 'yes' : 'no') + '" data-name="' + n.i + '" aria-pressed="' + !!n.want + '"' + (n.is ? ' title="' + esc(n.is) + '"' : '') + '>' + face({ name: n.name }, 20, n.hand) + '<span class="t">' + esc(n.name) + '</span>' + icon(n.want ? 'yes' : 'add') + '</button>').join('') + '</div>'
+    + (S.kinds >= 0 ? '<div class="kinds"><span>' + Hx('SayWhatIs68fz', "What is {}?", '<b>' + esc(S.names[S.kinds].name) + '</b>') + '</span>' + (l.kinds || []).map(k => '<button class="pillbtn small line" data-kind="' + esc(k.name) + '">' + esc(k.name) + '</button>').join('') + '</div>' : '');
+}
+const kept = () => { const k = S.look ? S.look.kept : []; if (!k.length) return ''; const more = S.all ? 0 : Math.max(0, k.length - 3);
+  return '<section><div class="head"><b>' + Hx('SayOnMenchAlready1ict', "On {Mench} already") + '</b><span class="n">' + (k.length === 1 ? Hx('Say1IdeaOfThisPage7ny8', "1 idea of this page") : Hx('SayIdeasOfThisPage7kct', "{} ideas of this page", k.length)) + '</span></div><ul class="ideas">' + k.slice(0, k.length - more).map(x => '<li class="idea"><div class="w"><a class="t" href="' + to(x) + '" target="_blank">' + esc(x.title) + '</a><div class="m">' + whose(x) + '</div></div></li>').join('') + '</ul>'
+    + (more ? '<p style="margin:9px 0 0"><button class="under" data-do="all">' + Hx('SayMore4ihj', "{} more", more) + '</button></p>' : '') + '</section>'; };
+const whose = x => (x.mine ? Hx('SayYourIntentOf9ypt', "Your {intent} of {}", esc(dated(x.time))) : Hx('SayAnIntentOf3uyq', "{An intent} of {}", esc(dated(x.time))));
 
-// ---------- the page, its key ideas and its sources ----------
+function idea(x, n) {
+  const i = S.ideas.indexOf(x), long = x.t.length > LONG(), there = x.on && x.near && x.same && !isNew(x), meta = [x.kind && x.kind.name, x.by].filter(Boolean).map(esc).join(' · '), change = x.mine ? '<button class="under" data-edit="' + i + '">' + Hx('SayChangeTheWords', "Change the words") + '</button>' : '';
+  return '<li class="idea' + (x.on ? '' : ' off') + (lit === n ? ' lit' : '') + '" data-n="' + n + '"><button class="num" data-go="' + n + '" title="' + Hx('SayShowItOnThePage', "Show it on the page") + '">' + n + '</button><div class="w">'
+    + (S.edit === i ? '<textarea class="write" data-words="' + i + '" rows="2" aria-label="' + Hx('SayTheWordsOfIdea5cml', "The words of idea {}", n) + '">' + esc(x.t) + '</textarea><div class="m' + (long ? ' long' : '') + '" id="count">' + counted(x.t) + '</div>' : '<span class="t">' + esc(x.t) + '</span><div class="m">' + (meta ? '<span>' + meta + '</span>' : '') + change + '</div>')
+    + (there ? '<div class="twin">' + Hx('SayOnMenchAlready1ict', "On {Mench} already") + ' · <a class="lnk" href="' + to(x.near) + '" target="_blank">' + whose(x.near) + '</a></div>'
+      : x.near && x.on ? '<div class="twin">' + Hx('SayAlreadyOnMench49g4', "Already on {Mench}?") + ' <a class="lnk" href="' + to(x.near) + '" target="_blank">' + whose(x.near) + '</a><span class="o">' + esc(x.near.title) + '</span><span class="b"><button class="pillbtn small' + (x.same ? '' : ' line') + '" data-same="' + i + '" aria-pressed="' + !!x.same + '">' + Hx('SaySameIdea', "Same idea") + '</button><button class="pillbtn small' + (x.same ? ' line' : '') + '" data-other="' + i + '" aria-pressed="' + !x.same + '">' + Hx('SayDifferent', "Different") + '</button></span></div>' : '')
+    + '</div>' + (x.mine ? '<button class="gone" data-drop="' + i + '" aria-label="' + Hx('SayLeaveOutIdea7bd7', "Leave out idea {}", n) + '">' + icon('no') + '</button>' : '<div class="side"><button class="tick" role="checkbox" aria-checked="' + !!x.on + '" data-tick="' + i + '" aria-label="' + Hx('SayKeepIdea9fsk', "Keep idea {}", n) + '">' + icon('yes') + '</button><button class="gone late" data-edit="' + i + '" title="' + Hx('SayChangeTheWords', "Change the words") + '" aria-label="' + Hx('SayChangeTheWords', "Change the words") + '">' + icon('pen') + '</button></div>') + '</li>';
+}
+const counted = t => (t.length > LONG() ? Hx('SayLettersTooLongSayItInYourOwnWords7n45', "{} letters too long. Say it in your own words.", t.length - LONG()) : Hx('SayPressEnterWhenItSaysWhatYouMean7une', "Press Enter when it says what you mean"));
+function ideas() {
+  const list = shown(), l = S.look, m = l && l.model, few = !S.page.text || S.page.text.length < 200;
+  const how = S.mode !== 'ai' ? (list.length ? '<p class="how">' + Hx('SayFreeSelectWordsOnThePageToKeepThemHere1wc1', "Free. Select words on the page to keep them here.") + '</p>' : '')
+    : S.found ? '<p class="how">' + (S.found.cost ? Hx('SayFoundByForUSOnYourOwnKey8laj', "Found by {} for US${}, on your own key", esc(S.found.name), esc(about(S.found.cost))) : Hx('SayFoundByOnYourOwnKey9m5p', "Found by {}, on your own key", esc(S.found.name))) + '<br><label><input type="checkbox" data-always' + (l.always ? ' checked' : '') + '>' + Hx('SayDoThisOnEveryPageISnap2m4i', "Do this on every page I snap") + '</label></p>' : '';
+  const card = S.reading ? '<div class="reads"><span class="spin"></span><span>' + Hx('SayIsReadingThePage7ajh', "{} is reading the page…", esc((m && m.name) || Tx('SayYourAI25y9', "Your AI"))) + '</span></div>'
+    : S.mode === 'ai' && S.found ? '' : few ? '' : m ? '<div class="ask"><p><b>' + Hx('SayLetYourAIFindThem03wn', "Let your AI find them") + '</b>' + (shut() ? Hx('SayIsSentTheWordsOfThisPageOnYourOwnKey2hu2', "{} is sent the words of this page, on your own key.", esc(m.name)) : Hx('SayReadsThisPageOnceOnYourOwnKey5uy3', "{} reads this page once, on your own key.", esc(m.name))) + (m.cost ? ' ' + Hx('SayAboutUS2tk9', "About US${}.", esc(about(m.cost))) : '') + '</p><button class="pillbtn" data-do="find">' + Hx('SayFindIdeas', "Find ideas") + '</button></div>'
+    : l && S.mode === 'ai' ? '<div class="ask"><p><b>' + Hx('SayYourOwnAICanFindThem55ty', "Your own AI can find them") + '</b>' + Hx('SayConnectAnAIModelOnMenchWithYourOwnKey3icm', "Connect {an AI model} on {Mench} with your own key.") + '</p><a class="pillbtn" style="display:grid;place-items:center" href="' + esc(base + '/aiapps') + '" target="_blank">' + Hx('SayConnect', "Connect") + '</a></div>' : '';
+  const none = !list.length && !S.reading && !(S.mode === 'ai' && !S.found && card) ? (S.found && S.mode === 'ai' ? '<div class="empty"><b>' + Hx('SayItFoundNothingWorthKeeping', "It found nothing worth keeping") + '</b>' + Hx('SaySelectWordsOnThePageAndTheyBecomeAnIdeaHere5xfc', "Select words on the page and they become an idea here.") + '</div>' : '<div class="empty"><b>' + Hx('SayHighlightWhatMatters', "Highlight what matters") + '</b>' + Hx('SaySelectWordsOnThePageAndTheyBecomeAnIdeaHere5xfc', "Select words on the page and they become an idea here.") + '</div>') : '';
+  return '<section><div class="head"><b>' + Hx('SayIdeas', "Ideas") + '</b>' + (shut() && list.length ? '<span class="n">' + Hx('SayHighlighted8sjq', "{} highlighted", list.length) + '</span>' : '') + '<div class="two r" role="group" aria-label="' + Hx('SayHowIdeasAreFound', "How ideas are found") + '"><button data-mode="ai" aria-pressed="' + (S.mode === 'ai') + '">' + Hx('SayWithMyAI9t82', "With my AI") + '</button><button data-mode="free" aria-pressed="' + (S.mode !== 'ai') + '">' + Hx('SayWithoutAI5am3', "Without AI") + '</button></div></div>'
+    + how + (list.length ? '<ul class="ideas">' + list.map((x, k) => idea(x, k + 1)).join('') + '</ul>' : '') + none + card + '</section>';
+}
+// A page a stranger cannot open, or one of which it is not known: who may read what is kept of it
+function closed() {
+  const p = S.page, ask = S.open === 'ask', pick = (k, name, more, off) => '<button class="card" role="radio" aria-checked="' + (S.who === k) + '"' + (off ? ' disabled' : ' data-who="' + esc(k) + '"') + '>' + icon(k === 'me' || k === 'all' ? k : 'space') + '<span class="w"><b>' + esc(name) + '</b><small>' + more + '</small></span>' + (off ? '' : '<span class="o">' + icon('yes') + '</span>') + '</button>';
+  return '<section><div class="shut"><span class="lock">' + icon('me') + '</span><div><h2>' + (ask ? Hx('SayCanEveryoneOpenThisPage65d0', "Can everyone open this page?") : Hx('SayOnlyYouCanOpenThisPage', "Only you can open this page")) + '</h2><small>' + esc([p.website, p.title].filter(Boolean).join(' · ')) + '</small></div></div><p class="says">'
+    + (ask ? Hx('SayAskedForWithoutYourSignInItDidNotComeBackThe3e7l', "Asked for without your sign-in, it did not come back the same. Until you say so, nothing of it is public.") : Hx('SayAStrangerWhoOpensItsAddressIsAskedToSignInOr3jmb', "A stranger who opens its address is asked to sign in, or finds nothing there. So it cannot be made public.")) + '</p>'
+    + (ask ? '<div class="b"><button class="pillbtn" data-do="shut">' + Hx('SayNoOnlyMe6whc', "No, only me") + '</button><button class="pillbtn line" data-do="open">' + Hx('SayYesEveryoneCan9pfp', "Yes, everyone can") + '</button></div>' : '') + '</section>'
+    + (ask ? '' : '<section><div class="head"><b>' + Hx('SayWhoCanReadIt', "Who can read it") + '</b></div><div class="cards" role="radiogroup">' + pick('me', Tx('SayOnlyMe', "Only me"), Hx('SayItsAddressAndYourIdeasStayInYourOwnIntents', "Its address and your ideas stay in your own {intents}")) + (S.look ? S.look.spaces : []).slice(0, S.all ? 99 : 3).map(s => pick(s.handle, s.name, Hx('SayWhoeverIsInThisSpace', "Whoever is in this {space}"))).join('') + pick('all', Tx('SayEveryone', "Everyone"), Hx('SayNotForAPageBehindASignIn97gp', "Not for a page behind a sign-in"), true) + '</div></section>');
+}
+function done() {
+  const d = S.done, one = d.page ? base + '/@' + encodeURIComponent(d.page.handle) : base + '/' + encodeURIComponent([...d.fresh, ...d.joined][0] || ''), row = (c, text) => '<li>' + c + '<span>' + text + '</span></li>', n = (x, y) => '<span class="c' + (y ? ' y' : '') + '">' + x + '</span>';
+  return '<div class="done"><div class="big">' + icon('yes') + '</div><h2>' + Hx('SayOnMench3uok', "On {Mench}") + '</h2><p>' + (d.who === 'all' ? Hx('SayForEveryone', "For everyone") : d.who === 'me' ? Hx('SayForYouAlone', "For you alone") : Hx('SayFor6fw3', "For {}", esc(d.who))) + '</p><ul class="lines">'
+    + (d.website ? row(face({ name: d.website.name, cover: S.page.favicon }, 26), Hx('SayWithThisPageUnderIt1dos', "{}, with this page under it", '<a class="lnk" href="' + at(d.website) + '" target="_blank">' + esc(d.website.name) + '</a>')) : d.page && d.who === 'all' ? row(face({ name: S.page.website, cover: S.page.favicon }, 26), '<a class="lnk" href="' + at(d.page) + '" target="_blank">' + esc(d.page.name) + '</a>') : '')
+    + (d.fresh.length ? row(n(d.fresh.length), d.fresh.length === 1 ? Hx('SayNewIdeaLinkedBackToThePage3z9f', "new idea, linked back to the page") : Hx('SayNewIdeasEachLinkedBackToThePage1n72', "new ideas, each linked back to the page")) : '')
+    + (d.joined.length ? row(n(d.joined.length, true), d.joined.length === 1 ? Hx('SayIdeaThatWasThereNowWithThisPageBehindItToo0gdm', "idea that was there, now with this page behind it too") : Hx('SayIdeasThatWereThereNowWithThisPageBehindThemT8n2u', "ideas that were there, now with this page behind them too")) : '')
+    + (d.made ? row(n(d.made), d.made === 1 ? Hx('SayNewEntityItIsAbout043j', "new {entity} it is about") : Hx('SayNewEntitiesItIsAbout4tjv', "new {entities} it is about")) : '') + '</ul><a class="put" href="' + esc(one) + '" target="_blank">' + Hx('SayOpenOnMench1ay8', "Open on {Mench}") + '</a>' + (S.error ? '<p class="err">' + esc(S.error) + '</p>' : '') + '<button class="undo" data-do="undo">' + Hx('SayUndo', "Undo") + '</button></div>';
+}
+const one = (title, text, button = '') => { main.innerHTML = '<div class="one"><b>' + title + '</b><p>' + text + '</p>' + button + '</div>'; bar.hidden = true; };
+
+// ---------- drawing it ----------
 function draw() {
-  const p = page;
-  main.innerHTML = '<div class="page"><span class="fav">' + (p.favicon ? '<img src="' + esc(p.favicon) + '" alt="">' : esc(p.host.slice(0, 1).toUpperCase())) + '</span>'
-    + '<div><h1 title="' + esc(p.fullTitle) + '">' + esc(p.title) + '</h1><div class="meta"><a href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.host) + '</a>' + (p.author ? '<span>· ' + esc(p.author) + '</span>' : '')
-    + (p.published && !isNaN(new Date(p.published)) ? '<span>· ' + esc(new Date(p.published).toLocaleDateString()) + '</span>' : '') + '<span>' + Hx('SayWords3n40', "· {} words", p.words.toLocaleString()) + '</span><span>' + Hx('SayPagesCited7l16', "· {} pages cited", p.refs.length) + '</span></div>'
-    + (p.description ? '<p class="desc">' + esc(p.description) + '</p>' : '') + '</div>' + (p.image ? '<img class="shot" src="' + esc(p.image) + '" alt="" referrerpolicy="no-referrer">' : '') + '</div>'
-    + '<div class="cols"><div>'
-    + '<section><h2>' + Hx('SayKeyIdeas', "Key ideas") + ' <span class="n">' + p.ideas.length + '</span></h2><ul class="ideas" id="ideas">' + p.ideas.map(ideaRow).join('') + '</ul><button class="addidea" id="addidea">' + Hx('SayAddAnIdea', "Add an idea") + '</button></section>'
-    + '<section><h2>' + Hx('SayPagesItCites', "Pages it cites") + ' <span class="n">' + p.refs.length + '</span></h2>' + (p.hosts.length ? '<div class="hosts">' + p.hosts.map(([h, n]) => '<span class="chip">' + esc(h) + ' <span class="dim">' + n + '</span></span>').join('') + '</div>' : '')
-    + (p.refs.length ? '<ul class="refs" id="refs">' + p.refs.map((r, i) => '<li class="ref"><input type="checkbox" data-ref="' + i + '" aria-label="' + Hx('SayBringOnAsAnEntity', "Bring on as {an entity}") + '"><span class="w"><b>' + esc(r.title) + '</b><small>' + esc(r.host) + '</small></span><a class="go" href="' + esc(r.url) + '" target="_blank" rel="noopener" title="' + Hx('SayOpen', "Open") + '">↗</a></li>').join('') + '</ul><p class="dim small">' + Hx('SayTickTheOnesToBringOnMenchAsEntitiesWithThisP9xjq', "Tick the ones to bring on {Mench} as {entities} with this page.") + '</p>' : '<p class="none">' + Hx('SayItLinksToNoOtherSite6dj1', "It links to no other {site}.") + '</p>') + '</section>'
-    + '</div><div><section><h2>' + Hx('SayOnMench3uok', "On {Mench}") + '</h2><div id="found"></div></section></div></div>';
-  for (const t of main.querySelectorAll('.idea textarea')) grow(t);
-  bar.hidden = false;
-  bar.innerHTML = '<div class="in"><span class="say" id="say">' + (me ? Hx('SayKeepTheIdeasAndEntitiesYouWantThenWriteThemA30vx', "Keep the ideas and {entities} you want, then write them as {an intent} on {Mench}.") : Hx('SayConnectMenchForChromeToSearchMenchAndWriteFr7hy3', "Connect {Mench for Chrome} to search {Mench} and write from here.")) + '</span>'
-    + (me && auto ? '<label><input type="checkbox" id="auto"> ' + Hx('SayAskForTheKeyIdeasTooYourOwnAIKey25d9', "Ask @{} for the key ideas too (your own AI key)", esc(auto)) + '</label>' : '')
-    + '<button class="btn line big" id="copy">' + Hx('SayCopyText', "Copy text") + '</button>' + (me ? '<button class="btn big" id="intent">' + Hx('SayWriteOnMench6lqg', "Write on {Mench}") + '</button>' : '<button class="btn big" id="connect">' + Hx('SayConnectToMench7nc1', "Connect to {Mench}") + '</button>') + '</div>';
-  $('addidea').onclick = () => { $('ideas').insertAdjacentHTML('beforeend', ideaRow('')); const t = $('ideas').lastElementChild.querySelector('textarea'); grow(t); t.focus(); };
-  $('ideas').addEventListener('input', e => { if (e.target.matches('textarea')) grow(e.target); });
-  $('ideas').addEventListener('change', e => { if (e.target.matches('input')) e.target.closest('.idea').classList.toggle('off', !e.target.checked); });
-  $('copy').onclick = copyText;
-  if ($('intent')) $('intent').onclick = intentIt;
-  if ($('connect')) $('connect').onclick = () => chrome.runtime.sendMessage({ type: 'connect' });
+  if (!S.page) return; const box = document.activeElement, was = box && box.dataset && box.dataset.words !== undefined ? [box.selectionStart, box.selectionEnd] : null, scroll = main.scrollTop;
+  main.innerHTML = (S.moved ? '<div class="moved"><span>' + Hx('SayThisTabShowsAnotherPageNow2emz', "This tab shows another page now.") + '</span><button class="pillbtn" data-do="again">' + Hx('SaySnapIt', "Snap it") + '</button></div>' : '') + (S.done ? done() : S.open && shut() ? closed() + ideas() : top() + kept() + (S.look ? ideas() : ''));
+  main.scrollTop = scroll; const w = main.querySelector('.write'); if (w) { w.focus(); const end = w.value.length; w.setSelectionRange(...(was || [end, end])); }
+  foot(); mark();
 }
-const ideaRow = s => '<li class="idea"><input type="checkbox" checked aria-label="' + Hx('SayKeepThisIdea', "Keep this idea") + '"><textarea rows="1" spellcheck="true">' + esc(s) + '</textarea></li>';
-const grow = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
-const keptIdeas = () => [...main.querySelectorAll('.idea')].filter(li => li.querySelector('input').checked).map(li => li.querySelector('textarea').value.trim()).filter(Boolean);
-const keptRefs = () => [...main.querySelectorAll('[data-ref]')].filter(x => x.checked).map(x => page.refs[Number(x.dataset.ref)]);
+function foot() {
+  const n = chosen().length, l = S.look, more = wanted().length; bar.hidden = !!S.done || !l || S.open === 'ask'; if (bar.hidden) { bar.innerHTML = ''; return; } const s = space();
+  const label = S.putting ? Tx('SayPuttingItOnMench1gj0', "Putting it on {Mench}…") : S.who === 'me' ? (n === 1 ? Tx('SayKeep1IdeaToMyself7q4n', "Keep 1 idea to myself") : n ? Tx('SayKeepIdeasToMyself714s', "Keep {} ideas to myself", n) : Tx('SayKeepIdeasToMyself', "Keep ideas to myself")) : s ? (n === 1 ? Tx('SayPut1IdeaIn3gj5', "Put 1 idea in {}", s.name) : n ? Tx('SayPutIdeasIn1cvh', "Put {} ideas in {}", n, s.name) : Tx('SayPutIdeasIn7mqg', "Put ideas in {}", s.name))
+    : n === 1 ? Tx('SayPut1IdeaOnMench45af', "Put 1 idea on {Mench}") : n ? Tx('SayPutIdeasOnMench6zu3', "Put {} ideas on {Mench}", n) : !l.page ? Tx('SayPutThisPageOnMench5vzg', "Put this page on {Mench}") : more ? (more === 1 ? Tx('SayPut1EntityOnMench0jjb', "Put 1 {entity} on {Mench}") : Tx('SayPutEntitiesOnMench9mzs', "Put {} {entities} on {Mench}", more)) : Tx('SayPutIdeasOnMench8vfs', "Put ideas on {Mench}");
+  const can = !S.putting && !S.reading && !shown().some(x => x.on && x.t.length > LONG()) && (n || (S.who === 'all' && (!l.page || more)));
+  bar.innerHTML = (S.error ? '<p class="err" role="alert">' + esc(S.error) + '</p>' : '') + (S.menu ? menu() : '') + '<div class="in">' + (shut() ? '' : '<button class="whom" data-do="menu" aria-haspopup="menu" aria-expanded="' + S.menu + '" title="' + Hx('SayWhoCanReadIt', "Who can read it") + '"><span>' + esc(whom()) + '</span>' + icon('down') + '</button>') + '<button class="put" data-do="put"' + (can ? '' : ' disabled') + '>' + esc(label) + '</button></div>';
+}
+function menu() {
+  const row = (k, name, more) => '<button role="menuitemradio" aria-checked="' + (S.who === k) + '" data-who="' + esc(k) + '">' + icon(k === 'me' || k === 'all' ? k : 'space') + '<span class="w"><b>' + esc(name) + '</b><small>' + more + '</small></span>' + (S.who === k ? icon('yes', ' ok') : '') + '</button>';
+  return '<div class="menu" role="menu">' + row('me', Tx('SayOnlyMe', "Only me"), Hx('SayNobodyElseCanSeeIt', "Nobody else can see it")) + S.look.spaces.map(s => row(s.handle, s.name, Hx('SayWhoeverIsInThisSpace', "Whoever is in this {space}"))).join('') + row('all', Tx('SayEveryone', "Everyone"), Hx('SayItIsPublicOnMench35h7', "It is public on {Mench}")) + '</div>';
+}
+// the ideas marked in the page, as they stand here now
+const tell = m => { if (line) try { line.postMessage(m); } catch (e) { line = null; } };
+let marked = ''; const mark = () => { const list = S.done ? [] : shown().map((x, i) => (x.on && x.q ? { n: i + 1, q: x.q } : null)).filter(Boolean), now = JSON.stringify(list); if (now !== marked) { marked = now; tell({ ideas: list }); } };
 
-// ---------- what Mench holds that the page speaks of ----------
-async function search() {
-  const terms = page.terms; progress = { done: 0, all: terms.length + 1 };
-  page.here = null; drawFound();
-  const one = async () => {                                  // this very page: its entity, and the intents that hold its address
-    try { page.here = await api('/api/ext/page', { method: 'POST', body: { url: page.url } }); for (const u of page.here.entities || []) keep('entities', u, 'this page'); for (const p of page.here.intents || []) keep('intents', p, 'this page'); }
-    catch (e) { page.here = { error: e.message }; }
-    progress.done++; drawFound();
-  };
-  const each = async t => {
-    t.state = 'wait'; drawFound();
-    try { const r = await api('/api/ext/search?q=' + encodeURIComponent(t.q)); t.n = 0;
-      for (const u of r.entities || []) { keep('entities', u, t.q, exact(t.q, u.handle, u.name)); t.n++; }
-      for (const p of r.intents || []) { keep('intents', p, t.q, exact(t.q, p.hashtag, p.title)); t.n++; }
-      t.state = 'done'; }
-    catch (e) { t.state = 'error'; if (e.status === 401) { me = null; draw(); return; } }
-    progress.done++; drawFound();
-  };
-  const queue = [...terms]; await Promise.all([one(), ...Array.from({ length: 3 }, async () => { while (queue.length) await each(queue.shift()); })]);
-}
-const squash = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-const exact = (q, handle, name) => squash(q) === squash(handle) || squash(q) === squash(name);
-function keep(kind, x, why, strong) {
-  const key = kind === 'entities' ? x.handle.toLowerCase() : x.hashtag.toLowerCase(), had = found[kind].get(key) || { x, why: new Set(), score: 0 };
-  had.why.add(why); had.score += strong ? 3 : why === 'this page' ? 5 : 1; found[kind].set(key, had);
-}
-function drawFound() {
-  const box = $('found'); if (!box) return;
-  if (!me) { box.innerHTML = '<div class="note"><span>' + Hx('SayConnectMenchForChromeToYourAccountToSeeTheEn40d4', "Connect {Mench for Chrome} to your account to see the {entities} and {intents} of {Mench} this page speaks of, and to write one about it.") + '</span><button class="btn small" id="connect2">' + Hx('SayConnectToMench7nc1', "Connect to {Mench}") + '</button></div>';
-    $('connect2').onclick = () => chrome.runtime.sendMessage({ type: 'connect' }); return; }
-  const sorted = m => [...m.values()].filter(v => !filter || v.why.has(filter)).sort((a, b) => b.why.size - a.why.size || b.score - a.score);
-  const entities = sorted(found.entities).slice(0, 12), intents = sorted(found.intents).slice(0, 16), doing = progress.done < progress.all;
-  const here = page.here, src = here && here.entity;
-  let html = '<div class="progress"><i style="width:' + Math.round(100 * progress.done / Math.max(1, progress.all)) + '%"></i></div>'
-    + '<p class="status">' + (doing ? Hx('SaySearchingMenchForThingsThisPageSpeaksOfOf43dl', "Searching {Mench} for {} things this page speaks of… {} of {}", page.terms.length, progress.done, progress.all) : Hx('SaySearchedMenchForThingsThisPageSpeaksOfPressO0gl5', "Searched {Mench} for {} things this page speaks of. Press one to see only what it found.", page.terms.length)) + '</p>'
-    + '<div class="terms">' + page.terms.map(t => '<button class="term' + (t.state === 'wait' ? ' wait' : '') + (filter === t.q ? ' on' : '') + '" data-term="' + esc(t.q) + '">' + esc(t.q) + '<span class="c">' + (t.state === 'done' ? t.n : t.state === 'error' ? '!' : '') + '</span></button>').join('') + '</div>';
-  if (here && !here.error) html += src ? '<div class="here">' + avatar(src, 28) + '<span>' + Hx('SayThisPageIsOnMenchAs0z58', "This page is on {Mench} as {}.", '<a href="' + (esc(base + '/@' + src.handle)) + '" target="_blank">@' + esc(src.handle) + '</a>') + '</span></div>'
-    : '<div class="here"><span>' + Hx('SayThisPageIsNotOnMenchYetAnIntentAboutItBrings5kfe', "This page is not on {Mench} yet. {An intent} about it brings it on as {an entity}.") + '</span></div>';
-  html += '<h2>' + Hx('SayEntities', "{Entities}") + ' <span class="n">' + entities.length + '</span></h2>' + (entities.length ? '<ul class="found">' + entities.map(v => { const u = v.x;
-      return '<li><a class="hit" href="' + esc(base + '/@' + u.handle) + '" target="_blank">' + avatar(u, 30) + '<span class="w"><b>' + esc(u.name || u.handle) + ' <span class="h">@' + esc(u.handle) + '</span></b>' + (u.bio ? '<small>' + esc(u.bio) + '</small>' : '') + why(v) + '</span></a></li>'; }).join('') + '</ul>' : '<p class="none">' + (doing ? Hx('SayLooking64uq', "Looking…") : Hx('SayNoEntityFound3ey5', "No {entity} found.")) + '</p>');
-  html += '<h2 style="margin-top:22px">' + Hx('SayIntents', "{Intents}") + ' <span class="n">' + intents.length + '</span></h2>' + (intents.length ? '<ul class="found">' + intents.map(v => { const p = v.x;
-      return '<li><a class="hit" href="' + esc(base + '/' + p.hashtag) + '" target="_blank"><span class="tagicon">#</span><span class="w"><b>' + esc(p.title || '#' + p.hashtag) + '</b><small>' + esc(p.snippet || (p.author ? Tx('SayBy46km', "by @{}", p.author.handle) : '')) + '</small>' + why(v) + '</span></a></li>'; }).join('') + '</ul>' : '<p class="none">' + (doing ? Hx('SayLooking64uq', "Looking…") : Hx('SayNoIntentFound0j9p', "No {intent} found.")) + '</p>');
-  box.innerHTML = html;
-  box.onclick = e => { const t = e.target.closest('[data-term]'); if (!t) return; filter = filter === t.dataset.term ? '' : t.dataset.term; drawFound(); };
-}
-const why = v => '<span class="why">' + [...v.why].slice(0, 5).map(w => '<span>' + esc(w) + '</span>').join('') + '</span>';
+// ---------- the page beside it ----------
+chrome.runtime.onConnect.addListener(port => {
+  if (port.name !== 'snap') return; if (!port.sender || !port.sender.tab || port.sender.tab.id !== tabId || port.sender.frameId) return port.disconnect();
+  line = port; marked = ''; mark(); port.onDisconnect.addListener(() => { if (line === port) line = null; });
+  port.onMessage.addListener(m => { if (typeof m.keep === 'string') add(m.keep); else if (m.press) { light(Number(m.press)); const li = main.querySelector('[data-n="' + Number(m.press) + '"]'); if (li) li.scrollIntoView({ block: 'center', behavior: 'smooth' }); } });
+});
+async function beside() { try { await chrome.scripting.insertCSS({ target: { tabId }, css: YELLOW }); await chrome.scripting.executeScript({ target: { tabId }, func: inPage, args: [{ keep: Tx('SayKeepThisIdea', "Keep this idea") }] }); } catch (e) { /* a page Chrome lets nothing into: ideas are only listed here */ } }
+const light = n => { if (n === lit) return; lit = n; for (const li of main.querySelectorAll('.idea[data-n]')) li.classList.toggle('lit', Number(li.dataset.n) === n); tell({ lit: n }); };
+const bare = u => String(u || '').split('#')[0];
+chrome.tabs.onUpdated.addListener((id, info, tab) => {
+  if (id !== tabId || (!info.url && info.status !== 'complete') || !S.page) return;
+  if (bare(tab.url) === bare(S.page.from)) { if (info.status === 'complete' && !S.done) beside(); return; }      // the same page, loaded again
+  if (info.status !== 'complete' && tab.status !== 'complete') return;
+  if (S.done || !S.ideas.length) start(); else { S.moved = true; draw(); }
+});
+chrome.tabs.onRemoved.addListener(id => { if (id === tabId) window.close(); });
 
-// ---------- posting ----------
-function say(text, bad) { const s = $('say'); if (s) { s.textContent = text; s.classList.toggle('err', !!bad); } }
-async function copyText() {
-  const text = [page.title, page.url, '', ...keptIdeas().map(i => '- ' + i), ...(keptRefs().length ? ['', ...keptRefs().map(r => r.url)] : [])].join('\n');
-  try { await navigator.clipboard.writeText(text); say('Copied.'); } catch (e) { say(Tx('SayCouldNotCopy83en', "Could not copy."), true); }
+// ---------- what is done ----------
+function add(text) {
+  const t = text.replace(/\s+/g, ' ').trim(); if (!t || S.done || !S.page || S.ideas.some(x => x.mine && x.t === t)) return;
+  const x = { t, q: t.slice(0, 160), mine: true, on: true, kind: null, by: '', about: [], near: null, same: false }; S.ideas.push(x); if (t.length > LONG()) S.edit = S.ideas.length - 1; S.error = ''; draw(); say(Tx('SayIdeaIsKeptHere2mjl', "Idea {} is kept here", shown().length)); alike([x]);
+  const last = main.querySelector('.idea[data-n="' + shown().length + '"]'); if (last) last.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
-async function intentIt() {
-  const b = $('intent'); b.disabled = true; say(Tx('SayBringingThePageOnMench3kj0', "Bringing the page on {Mench}…"));
+// which of these may be on Mench already. Of a page only its member can open, only among the ideas they wrote themselves
+async function alike(list) {
+  if (!list.length || !S.look) return; const run = turn;
+  try { const r = await snap('near', { ...(shut() ? { closed: true } : { url: S.page.url }), texts: list.map(x => x.t.slice(0, LONG())), names: S.names.filter(n => n.on).map(n => ({ use: n.on.handle })) }); if (run !== turn) return; list.forEach((x, i) => { x.near = r.near[i]; x.same = !!(r.near[i] && r.near[i].sure); }); if (S.edit < 0) draw(); } catch (e) { /* said where it is put */ }
+}
+async function find() {
+  if (S.reading || !S.look || !S.look.model) return; const run = turn; S.mode = 'ai'; S.reading = true; S.error = ''; draw();
   try {
-    const refs = keptRefs(), r = await api('/api/ext/entities', { method: 'POST', body: { page: { url: page.url, title: page.title, description: page.description, image: page.image, icon: page.favicon || page.icon }, refs: refs.map(x => ({ url: x.url, title: x.title })) } });
-    const text = intentText({ title: page.title, page: r.page && r.page.handle, ideas: keptIdeas(), refs: (r.refs || []).map(x => x.handle), auto: $('auto') && $('auto').checked ? auto : '', asks: Tx('SayListTheKeyIdeasOfThisPageOneALine0b9h', "list the key ideas of this page, one a line") });
-    await chrome.tabs.create({ url: base + '/#compose=' + encodeURIComponent(text) });
-    const at = r.page ? r.page.handle : '';
-    say(r.page && r.page.created ? Tx('SayThePageIsOnMenchAsReadYourIntentInTheWindowT3tcw', "The page is on {Mench} as @{}. Read your {intent} in the window that opened, and publish it.", at) : Tx('SayThePageWasOnMenchAlreadyAsReadYourIntentInTh0uil', "The page was on {Mench} already, as @{}. Read your {intent} in the window that opened, and publish it.", at));
-  } catch (e) { say(e.message, true); }
-  b.disabled = false;
+    const p = S.page, r = await snap('read', { ...(shut() ? { closed: true } : { url: p.url }), title: p.title, website: p.website, writer: p.writer, day: p.day, text: p.text, names: S.names.filter(n => n.on).map(n => ({ name: n.name, use: n.on.handle })) }); if (run !== turn) return;
+    const had = S.names.filter(n => (n.on || n.want) && !r.names.some(x => same(x.name, n.name))); S.names = [...r.names.map(n => ({ ...n, want: !n.on && !n.no && !n.hand })), ...had, ...writer(true).filter(w => ![...r.names, ...had].some(n => same(n.name, w.name)))];
+    S.ideas = [...r.ideas.map(x => ({ ...x, about: x.about.map(i => r.names[i].name), near: x.same, same: !!(x.same && x.same.sure), on: true })), ...S.ideas.filter(x => x.mine)]; S.found = { name: r.by.name, cost: r.cost }; say(r.ideas.length === 1 ? Tx('Say1IdeaFound1a0n', "1 idea found") : Tx('SayIdeasFound1gn0', "{} ideas found", r.ideas.length));
+  } catch (e) { if (run !== turn) return; S.error = e.message; }
+  S.reading = false; draw();
+}
+const writer = again => (S.page.writer && (again || !S.names.some(n => same(n.name, S.page.writer))) ? [{ name: S.page.writer, kind: (S.look.kinds.find(k => k.hand) || {}).name || '', hand: true, is: Tx('SayWritesFor22yu', "Writes for {}", S.page.website) }] : []);
+async function put() {
+  if (S.putting) return; if (S.edit >= 0) { S.edit = -1; } const run = turn, p = S.page, list = shown().filter(x => x.on), all = S.names, open = S.who === 'all'; S.putting = true; S.menu = false; S.error = ''; draw();
+  try {
+    const r = await snap('put', { url: p.url, title: p.title, description: p.description, image: p.image, icon: p.favicon || p.icon, website: p.website, writer: p.writer, day: p.day, closed: shut(), who: open || S.who === 'me' ? S.who : '@' + S.who, names: all.map(n => ({ name: n.name, kind: n.kind || '', is: n.is || '', use: n.on ? n.on.handle : '', make: open && !!n.want && !n.on })),
+      ideas: list.map(x => ({ t: x.t, kind: x.kind ? x.kind.handle : '', by: x.by, about: all.map((n, i) => ((x.about || []).some(a => same(a, n.name)) || says(x.t, n.name) ? i : -1)).filter(i => i >= 0), same: x.near && x.same ? x.near.hashtag : '' })) });
+    if (run !== turn) return; S.done = r; S.putting = false; main.scrollTop = 0; say(Tx('SayOnMench3uok', "On {Mench}"));
+  } catch (e) { if (run !== turn) return; S.putting = false; S.error = e.message; }
+  draw();
+}
+async function undo() {
+  const d = S.done; S.error = ''; try { await snap('undo', { undo: d.undo }); S.done = null; const l = await ask(); if (l) S.look = l; } catch (e) { S.error = e.message; } draw();
+}
+// what Mench says of the page, or, of one only its member can open, no more than which AI and which spaces they have
+const ask = () => snap('look', shut() ? { closed: true, names: [], size: S.page.text.length } : { url: S.page.url, names: S.page.names.map(n => n.name), size: S.page.text.length });
+async function lookUp() {
+  const run = turn, l = await ask(); if (run !== turn) return; S.look = l;
+  const p = S.page, of = new Map(l.names.map(n => [n.name.toLowerCase(), n])), on = p.names.map(n => ({ ...n, ...(of.get(n.name.toLowerCase()) || {}) }));
+  S.names = shut() ? [] : [...on.filter(n => n.on), ...writer(), ...on.filter(n => !n.on && !n.no && !n.part && (n.title || n.n > 1) && (/\s/.test(n.name) || n.n > 2)).slice(0, 5)];
+  S.who = shut() ? 'me' : l.first === 'me' || l.spaces.some(s => s.handle === l.first) ? l.first : 'all'; S.mode = l.model ? 'ai' : 'free'; draw(); if (S.ideas.length) alike(S.ideas.filter(x => x.mine));
+  if (l.always && l.model && S.open === 'open' && !l.kept.length && p.text.length > 600) find();      // (as they chose. A page only they can open is sent to no AI unasked)
+}
+async function start() {
+  const run = ++turn; S = fresh(); lit = 0; marked = ''; bar.hidden = true;
+  main.innerHTML = '<section><div class="bone" style="width:44%;height:22px"></div><div class="bone" style="width:92%;height:20px;margin-top:14px"></div><div class="bone" style="width:70%;height:32px;margin-top:16px"></div></section><section><div class="bone" style="height:92px"></div></section>';
+  if (!me) return one(Hx('SayConnectThisBrowserToMench3hm0', "Connect this browser to {Mench}"), Hx('SayThenOnePressShowsWhatMenchKnowsOfAPageAndOne96q0', "Then one press shows what {Mench} knows of a page, and one more keeps what is new."), '<button class="pillbtn" data-do="connect">' + Hx('SayConnectToMench7nc1', "Connect to {Mench}") + '</button>');
+  let tab, got; try { tab = await chrome.tabs.get(tabId); } catch (e) { return one(Hx('SayNothingToSnap', "Nothing to snap"), Hx('SayThePageToSnapWasClosed31o6', "The page to snap was closed.")); }
+  if (!/^https?:/.test(tab.url || '')) return one(Hx('SayNothingToSnap', "Nothing to snap"), Hx('SayOnlyAWebPageCanBeSnapped1tbu', "Only a web page can be snapped."));
+  try { [{ result: got }] = await chrome.scripting.executeScript({ target: { tabId }, func: extract }); } catch (e) { return one(Hx('SayNothingToSnap', "Nothing to snap"), Hx('SayChromeLetsNoExtensionReadThisPage6gcp', "{Chrome} lets no extension read this page.")); }
+  if (run !== turn) return; if (!got) return one(Hx('SayNothingToSnap', "Nothing to snap"), Hx('SayThePageCouldNotBeRead6me0', "The page could not be read."));
+  S.page = { ...analyze(got), from: tab.url, favicon: /^https:/.test(tab.favIconUrl || '') ? tab.favIconUrl : '' }; draw(); beside(); if (S.page.selection.length > 11) add(S.page.selection);
+  const open = await openTo(S.page); if (run !== turn) return; S.open = open;
+  try { await lookUp(); } catch (e) { if (run === turn) trouble(e); }
+}
+function trouble(e) {
+  const old = e.data && e.data.again, gone = e.status === 401; if (gone) me = null;
+  one(old || gone ? Hx('SayConnectThisBrowserAgain', "Connect this browser again") : Hx('SayThatDidNotWork', "That did not work"), esc(e.message), '<button class="pillbtn" data-do="' + (old || gone ? 'connect' : 'again') + '">' + (old || gone ? Hx('SayConnectToMench7nc1', "Connect to {Mench}") : Hx('SayTryAgain', "Try again")) + '</button>');
 }
 
-start();
+// ---------- presses ----------
+const DOES = { find, put, undo, again: start, connect: () => chrome.runtime.sendMessage({ type: 'connect' }), all: () => { S.all = true; draw(); }, menu: () => { S.menu = !S.menu; foot(); const f = bar.querySelector('[aria-checked=true]'); if (f) f.focus(); },
+  shut: () => { S.open = 'shut'; draw(); }, open: async () => { S.open = 'open'; draw(); try { await lookUp(); } catch (e) { trouble(e); } } };
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (S.menu && !e.target.closest('.menu, .whom')) { S.menu = false; foot(); } if (!b) return; const d = b.dataset, x = i => S.ideas[Number(i)];
+  if (d.do) return DOES[d.do]();
+  if (d.mode) { S.mode = d.mode; S.edit = -1; return draw(); }
+  if (d.who) { S.who = d.who; S.menu = false; draw(); const w = bar.querySelector('.whom'); if (w && !shut()) w.focus(); return; }
+  if (d.go) { light(Number(d.go)); return tell({ go: Number(d.go) }); }
+  if (d.tick) { x(d.tick).on = !x(d.tick).on; draw(); const t = main.querySelector('[data-tick="' + d.tick + '"]'); if (t) t.focus(); return; }
+  if (d.drop) { S.ideas.splice(Number(d.drop), 1); S.edit = -1; return draw(); }
+  if (d.edit) { S.edit = Number(d.edit); return draw(); }
+  if (d.same || d.other) { x(d.same || d.other).same = !!d.same; return draw(); }
+  if (d.name) { const n = S.names[Number(d.name)]; if (n.want) { n.want = false; S.kinds = -1; } else if (n.kind) n.want = true; else S.kinds = S.kinds === Number(d.name) ? -1 : Number(d.name); return draw(); }      // (a name plain rules found: what it is, only its reader can say)
+  if (d.kind) { const n = S.names[S.kinds], k = S.look.kinds.find(o => o.name === d.kind); Object.assign(n, { kind: k.name, hand: k.hand, want: true }); S.kinds = -1; return draw(); }
+});
+main.addEventListener('input', e => { if (e.target.dataset.words === undefined) return; const x = S.ideas[Number(e.target.dataset.words)]; x.t = e.target.value.replace(/\s+/g, ' '); const c = $('count'); c.innerHTML = counted(x.t); c.classList.toggle('long', x.t.length > LONG()); foot(); });
+main.addEventListener('keydown', e => { if (e.target.dataset.words !== undefined && (e.key === 'Escape' || (e.key === 'Enter' && !e.isComposing))) { e.preventDefault(); e.target.blur(); } });
+main.addEventListener('focusout', e => { if (e.target.dataset.words === undefined || !document.hasFocus()) return; const i = Number(e.target.dataset.words), x = S.ideas[i]; if (!x) return; x.t = x.t.trim(); if (!x.t) S.ideas.splice(i, 1); if (S.edit === i) S.edit = -1; setTimeout(() => { draw(); if (x.t) alike([x]); }, 120); });      // (the press that took it away is heard first)
+main.addEventListener('change', async e => { if (e.target.dataset.always === undefined) return; const on = e.target.checked; S.look.always = on; try { await snap('always', { on }); } catch (x) { S.look.always = !on; S.error = x.message; draw(); } });
+for (const [k, on] of [['mouseover', true], ['mouseleave', false]]) main.addEventListener(k, e => { const li = on && e.target.closest('.idea[data-n]'); light(li ? Number(li.dataset.n) : 0); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.menu) { S.menu = false; foot(); const w = bar.querySelector('.whom'); if (w) w.focus(); } });
+
+(async () => {
+  if (!(await chrome.tabs.getCurrent())) document.body.classList.add('beside');      // (Chrome's own panel has its own head, with its own cross)
+  await ready(); base = await server(); const a = await account(); me = a && a.member; document.title = Tx('SayMench', "{Mench}"); $('home').title = Tx('SayOpenMench678a', "Open {Mench}"); $('home').querySelector('span').textContent = Tx('SayMench', "{Mench}"); $('close').setAttribute('aria-label', Tx('SayClose', "Close"));
+  $('who').innerHTML = me ? face(me, 22, true) + '<span>@' + esc(me.handle) + '</span>' : ''; $('home').onclick = e => { e.preventDefault(); chrome.tabs.create({ url: base }); }; $('close').onclick = () => window.close();
+  chrome.storage.onChanged.addListener(async c => { if (c.token) { const b = await account(); me = b && b.member; $('who').innerHTML = me ? face(me, 22, true) + '<span>@' + esc(me.handle) + '</span>' : ''; if (me) start(); } });
+  start();
+})();

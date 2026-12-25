@@ -2265,9 +2265,11 @@ const myData = require('./apps/7663199')({ pool, q, pub, reads: (rows, me) => re
 const { aiChats } = require('./apps/5992479')({ ai, api, myData, q });      // AI Chats
 // Knowledge (apps/7694820.js): a file's words, or a page read from a web address, as a knowledge document in parts
 const knowledge = require('./apps/7694820')({ pool, q, pub, manage, outbound: require('./outbound'), LIMITS, pms: () => pms, claims, context, about: { list: (...a) => contextApp.abouts(...a), id: (...a) => contextApp.aboutId(...a) }, log: line => console.log('[knowledge] ' + line) });
+// Who makes an entity of a name they ticked, and how many an hour: as by hand (managing)
+const mayMakeEntities = { make: async me => isAdmin(me) || (await holds(me.id, 'SuperpowerOfIdeation').catch(() => false)) || !(await underPower('NewSource')), once: async me => isAdmin(me) || (mayEdit(me.id) && (!(await isFresh(me)) || mayFresh(me.id, 'entity', MAY.freshEntities))) };
 // Distill (apps/7694817.js): one of a member's models reads what they point at and breaks it into pieces to keep. `ai` is made further down, so it is read when it is used
 const distillApp = require('./apps/7694817')({ pool, q, pub, ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), chainUp: (...a) => ai.chainUp(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, knowledge, about: { list: (...a) => contextApp.abouts(...a), id: (...a) => contextApp.aboutId(...a) }, LIMITS, things, freeHandle,
-  entities: { make: async me => isAdmin(me) || (await holds(me.id, 'SuperpowerOfIdeation').catch(() => false)) || !(await underPower('NewSource')), once: async me => isAdmin(me) || (mayEdit(me.id) && (!(await isFresh(me)) || mayFresh(me.id, 'entity', MAY.freshEntities))) }, log: line => console.log('[distill] ' + line) });      // who makes an entity, and how many an hour: as by hand (managing)
+  entities: mayMakeEntities, log: line => console.log('[distill] ' + line) });
 // Send to a List (tolist.js): from the dropdown of an intent, its writer sends it by email or by text to a space they run or a list they made
 const toList = require('./tolist')({ q, pool, born, spaces, reach, Say: pub.Say, home: HOME.id, letter: mail.letter, members, as: asApp, log: m => console.log(m), stopping: () => !!stopping.at, wait: Number(standIn('LIST_WAIT_MS')) || undefined, pace: standIn('LIST_PACE_MS') ? { email: Number(standIn('LIST_PACE_MS')), text: Number(standIn('LIST_PACE_MS')) } : undefined,
   audience: async (me, id) => { const [n] = await q(`SELECT id, creator FROM mench.entities WHERE id = $1`, [id]); return n && (await reach.mayWrite(me))(n) ? [...await reach.standsFor(n.id)].filter(x => x !== Number(n.id)) : null; },
@@ -3224,6 +3226,7 @@ async function connectAsk(req, site, me, word) {
 // Mench for Chrome (apps/7722704.js, extension/): a browser connected by its member, the vault through it, and a page
 // snapped to see what Mench holds that it speaks of
 const browserExt = require('./apps/7722704')({ q, pool, pub, born, siteKey, reader, api, webPages, shut: fileShut, apiMay,
+  snap: { things, spaces, manage, keeps, may: mayMakeEntities, bodies: (rows, me) => bodiesFor(rows, me), opens: me => newIntent.who(me), ai: { smallest: (...a) => ai.smallest(...a), aside: (...a) => ai.aside(...a) } },
   keys: () => keys(),
   vault: { list: me => sealed(me), act: (site, me, body) => sealedDo(site, me, body) }, told: (...x) => toldOfSafety(...x),
   enterApp: async () => applayer.enter(await appDir.find('ChromeExtension').catch(() => 0)), said: () => saidNow(),

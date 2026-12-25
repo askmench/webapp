@@ -88,6 +88,7 @@ module.exports = function browserExt(d) {
     for (const [handle, text] of textsOf()) { const says = terms.fill(now[handle] || text, Sx.meant()); if (says !== terms.plain(text)) out[handle] = says; }
     return out; };
   const Say = pub.Say;
+  const snap = d.snap ? require('./7722704.snap')({ q, pool, pub, webPages, ...d.snap, bodies: (rows, me) => d.snap.bodies(rows, asReader(me)), page: (at, me) => (at ? pageOf(at, asReader(me)) : null), ids: async (...births) => { const at = await born.idsOf(q, births).catch(() => ({})); return births.map(h => Number(at[h.toLowerCase()]) || 0); }, sign: async text => crypto.createHmac('sha256', (await keys()).session).update('snap:' + text).digest('base64url'), moved, log: line => log('[snap] ' + line) }) : null;      // a page as what Mench keeps of it
   const field = async () => Number(await born.idOf(q, 'BrowserConnections').catch(() => 0)) || 0;
   const digest = token => crypto.createHash('sha256').update(String(token)).digest('hex');
   const readValue = v => { try { const o = JSON.parse(v); return o && typeof o.d === 'string' ? o : null; } catch (e) { return null; } };
@@ -206,7 +207,7 @@ module.exports = function browserExt(d) {
     const fail = e => { if (e instanceof Say) return json(res, 400, { ok: false, error: e.message }); if (e && e.status) return json(res, e.status, { ok: false, error: e.say }); throw e; };
     try {
       if (post && !/application\/json/.test(req.headers['content-type'] || '')) { req.resume(); return json(res, 415, { ok: false, error: Sx('SaySendJSON175d', "Send JSON") }); }
-      const body = post ? await readJson(req, sub === 'vault' ? 4000000 : sub === 'entities' ? 60000 : 20000) : {};
+      const body = post ? await readJson(req, sub === 'vault' ? 4000000 : sub === 'snap' ? 200000 : sub === 'entities' ? 60000 : 20000) : {};
       if (sub === 'version' && !post) return json(res, 200, { ok: true, version: version(), words: await says() });      // the version this site hands out, for anyone: an installed one older than it is told so; and what the ledger calls the extension's texts
       if (sub === 'pair' || sub === 'browsers' || sub === 'forget') {                  // on the app's page, signed in on the site
         if (!onSite(me)) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first") });
@@ -232,6 +233,7 @@ module.exports = function browserExt(d) {
       }
       if (sub === 'search' && !post) return json(res, 200, await search(site, x, u.searchParams.get('q')));
       if (sub === 'page' && post) return json(res, 200, await page(site, x, body));
+      if (sub === 'snap' && post) return who.signer ? json(res, 200, await snap.act(site, x, body)) : json(res, 400, { ok: false, error: Sx('SayGetTheNewestMenchForChromeAndConnectThisBrow5a7c', "Get the newest {Mench for Chrome} and connect this browser again"), again: true });
       if (sub === 'entities' && post) return json(res, 200, await entities(site, x, body));
       if (sub === 'signout' && post) { await drop(site, x, who.link); return json(res, 200, { ok: true }); }
       return json(res, 404, { ok: false, error: Sx('SayNoSuchAddress', "No such address") });

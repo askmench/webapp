@@ -53,7 +53,7 @@ function unzip(buf) {
   });
   await test('the download is a zip of the extension in one folder, which says the site it came from', () => {
     const files = ext.extensionFiles(), names = files.map(f => f.name);
-    for (const f of ['manifest.json', 'background.js', 'content.js', 'popup.html', 'snap.html', 'read.js', 'shared.js', 'site.js', 'suffixes.js', 'seal.js', 'vault.js', 'unlock.html', 'passwords.html', 'icons/icon128.png']) assert.ok(names.includes(f), f);
+    for (const f of ['manifest.json', 'background.js', 'content.js', 'popup.html', 'snap.html', 'read.js', 'open.js', 'mark.js', 'shared.js', 'site.js', 'suffixes.js', 'seal.js', 'vault.js', 'unlock.html', 'passwords.html', 'icons/icon128.png']) assert.ok(names.includes(f), f);
     assert.ok(!names.some(n => /\.test\.js$|^\.|^package\.json$/.test(n)), 'no test, no hidden file, no package.json of Node');
     const z = ext.zip([...files, { name: 'defaults.json', data: Buffer.from('{"server":"https://atlascamp.org"}') }].map(f => ({ ...f, name: 'mench-for-chrome/' + f.name })));
     const back = unzip(z), m = back.find(f => f.name === 'mench-for-chrome/manifest.json');
@@ -63,7 +63,7 @@ function unzip(buf) {
   });
   await test('the extension asks only for what it uses, and runs no code it was not shipped with', () => {
     const m = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
-    assert.deepStrictEqual(m.permissions.sort(), ['contextMenus', 'favicon', 'idle', 'scripting', 'storage']);      // (none of them, beside every site, says anything more to whoever adds it)
+    assert.deepStrictEqual(m.permissions.sort(), ['contextMenus', 'favicon', 'idle', 'scripting', 'sidePanel', 'storage']);      // (none of them, beside every site, says anything more to whoever adds it)
     for (const f of fs.readdirSync(EXT).filter(f => /\.js$/.test(f))) {
       const src = fs.readFileSync(path.join(EXT, f), 'utf8');
       assert.ok(!/\beval\(|new Function\(|innerHTML\s*=\s*[^'"`]*\bresponse\b/.test(src), f);
@@ -179,17 +179,26 @@ function unzip(buf) {
     assert.strictEqual((await call('POST', '/api/ext/forget', { body: { id }, cookie: ada, fetchSite: 'same-origin' })).data.total, 0);
     assert.strictEqual((await call('GET', '/api/ext/me', { bearer: token })).code, 401);
   });
-  await test('the page reader finds what a page is about, its ideas and its entities', async () => {
-    const read = await import('../extension/read.js');
-    const paras = ['British Columbia now requires every short-term rental host to hold a provincial registration number, and Vancouver enforces its own business licence.', 'Since May, platforms like Airbnb must display a valid registration number on every listing in Vancouver, or remove the listing.', 'Several Vancouver hosts said dynamic pricing with PriceLabs kept occupancy above seventy percent through the winter months.'];
-    const a = read.analyze({ url: 'https://citydesk.example/str?utm_source=x', title: "Vancouver's short-term rental rules | City Desk", siteName: 'City Desk', description: '', headings: ['What changed for hosts'], paras, text: paras.join(' '), words: 60,
-      links: [{ href: 'https://www2.gov.bc.ca/registry', text: 'the registry' }, { href: 'https://twitter.com/intent/tweet?u=1', text: 'Share' }, { href: 'https://citydesk.example/other', text: 'More' }, { href: 'https://www.facebook.com/sharer/sharer.php?u=1', text: 'f' }, { href: 'https://news.example.org/login', text: 'Log in' }] });
-    assert.strictEqual(a.url, 'https://citydesk.example/str'); assert.strictEqual(a.title, "Vancouver's short-term rental rules");
-    assert.strictEqual(a.terms[0].q, 'City Desk'); assert.ok(a.terms.some(t => /vancouver/i.test(t.q)) && a.terms.some(t => /short-term rental/i.test(t.q)), a.terms.map(t => t.q).join(', '));
-    assert.strictEqual(a.terms.filter(t => /^short-term rental/i.test(t.q)).length, 1, 'rental and rentals are one');
-    assert.deepStrictEqual(a.refs.map(r => r.url), ['https://www2.gov.bc.ca/registry'], 'not its own pages, sharing buttons or sign-in pages');
-    assert.ok(a.ideas.length >= 2);
-    assert.strictEqual(read.intentText({ title: 'T', page: 'Page', ideas: ['one', 'two'], refs: ['R'], auto: 'Auto', asks: 'list the key ideas of this page, one a line' }), 'T\n@Page\n\n- one\n- two\n\n@R\n\n@Auto list the key ideas of this page, one a line');
+  await test('a page is read by plain rules: whose it is, where it is kept, and the names in it', async () => {
+    const { analyze, namesIn, canonical } = await import('../extension/read.js'), of = more => analyze({ url: 'https://www.dailyhive.com/a?utm_source=x#top', title: 'Kelowna goes first | Daily Hive', blocks: [], ...more });
+    assert.strictEqual(canonical('https://A.example/b?utm_source=x&c=1&fbclid=2#d'), 'https://a.example/b?c=1'); assert.strictEqual(canonical('javascript:alert(1)'), ''); assert.strictEqual(canonical('https://me:pw@a.example/'), '', 'never one with a password in it');
+    assert.strictEqual(of({ canonical: 'http://dailyhive.com/b' }).url, 'https://dailyhive.com/b', 'by the address it gives itself, as safely as it came'); for (const no of ['https://elsewhere.example/b', 'https://dailyhive.com/', 'not an address']) assert.strictEqual(of({ canonical: no }).url, 'https://www.dailyhive.com/a', no);
+    const site = (host, more) => { const a = analyze({ url: 'https://' + host + '/x', title: '', blocks: [], ...more }); return [a.website, a.known]; }; assert.deepStrictEqual([of({}).title, of({}).website], ['Kelowna goes first', 'Daily Hive']);
+    assert.deepStrictEqual(site('nytimes.com', { title: 'A deal - The New York Times' }), ['The New York Times', true]); assert.deepStrictEqual(site('en.wikipedia.org', { websites: ['Wikimedia Foundation, Inc.'] }), ['Wikipedia', true]); assert.deepStrictEqual(site('evil.example', { websites: ['Reuters'], sitename: 'Reuters' }), ['Reuters', false], 'a name its address does not say: the panel shows the address beside it');
+    const names = (text, title, lang) => namesIn(text, title, lang).filter(n => !n.part).map(n => n.name), text = 'Yesterday Kelowna asked the Ministry of Housing. However, the ministry waited. Barack Obama spoke on Monday, and Obama left in April. We saw New Zealand\u2019s Northland and Kelowna. It rained yesterday. Open the door.';
+    assert.deepStrictEqual(names(text, 'Kelowna goes first').sort(), ['Barack Obama', 'Kelowna', 'Ministry of Housing', 'New Zealand', 'Northland']); assert.ok(namesIn(text).some(n => n.name === 'Obama' && n.part), 'a last name is a part of the whole one, and looked up all the same'); assert.deepStrictEqual(names('Il est venu en mars, un Lundi. La loi de Paris passe.', '', 'fr'), ['Paris']);
+  });
+  await test('a page is open to everyone only where a stranger is shown the same; a sign-in in its place is not, and where nothing tells, its member is asked', async () => {
+    const { judged, secretIn, inside, samples } = await import('../extension/open.js'), blocks = Array.from({ length: 12 }, (_, i) => 'Sentence number ' + i + ' of an article that has quite a few words in it, so that a sample can be taken from its middle.'), page = { url: 'https://news.example/a', title: 'Kelowna leaves the rental rules first', blocks }, same = '<title>' + page.title + '</title>' + blocks.map(b => '<p>' + b.replace('article', '<a>article</a>') + '</p>').join('');
+    const says = more => judged({ status: 200, url: page.url, html: same, ...more }, page); assert.strictEqual(samples(blocks).length, 10); assert.strictEqual(says(), 'open'); assert.strictEqual(says({ html: same.slice(0, 520) }), 'open', 'its beginning alone, as a paper that asks for money shows it');
+    assert.strictEqual(says({ html: '<div id=root></div><script type="application/json">' + JSON.stringify({ t: page.title, b: blocks }) + '</script>' }), 'open', 'words its own code lays out'); assert.strictEqual(says({ url: 'https://accounts.example/in', html: '<h1>Sign in</h1><input type="email">' }), 'shut'); assert.strictEqual(says({ html: '<title>Welcome</title><input name=p type=password>' }), 'shut'); assert.strictEqual(says({ status: 404, html: '' }), 'shut', 'a page that is there for its member alone');
+    for (const [what, more] of [['a page about cookies', { url: 'https://consent.example/', html: '<h1>Before you go on</h1><button>Accept</button>' }], ['an empty shell', { html: '<title>App</title><div id=root></div>' }], ['a site that turns programs away', { status: 403, html: '' }]]) assert.strictEqual(says(more), 'ask', what);
+    for (const yes of ['https://docs.example/d/1AbCdEfGhIjKlMnOpQrStUv/edit', 'https://a.example/reset?token=0a1b2c3d4e5f60718293a4b5c6d7e8f9']) assert.ok(secretIn(yes), yes); for (const no of ['https://a.example/2026/04/kelowna-goes-first-on-1-june-2026.html', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://git.example/commit/4241b83d0c6b5a4f3e2d1c0b9a8f7e6d5c4b3a29']) assert.ok(!secretIn(no), no);
+    for (const h of ['localhost', '10.0.0.4', 'printer.local', '192.168.1.1', '[::1]']) assert.ok(inside(h), h); assert.ok(!inside('mench.com'));
+  });
+  await test('what runs in a page carries all it uses, and leaves nothing there when the panel is closed', () => {
+    const vm = require('vm'); for (const [file, name] of [['read.js', 'extract'], ['mark.js', 'inPage']]) { const src = fs.readFileSync(path.join(EXT, file), 'utf8'), at = src.indexOf('export function ' + name), end = src.indexOf('\n}\n', at) + 2; assert.ok(at >= 0 && end > at, name); const f = src.slice(at + 7, end); new vm.Script('(' + f + ')'); const inFile = [...src.slice(0, at).matchAll(/^(?:export )?(?:const|let|function) (\w+)/gm)].map(m => m[1]); for (const x of inFile) assert.ok(!new RegExp('\\b' + x + '\\b').test(f), name + ' reads ' + x + ', which is not in the page'); }
+    const mark = fs.readFileSync(path.join(EXT, 'mark.js'), 'utf8'); assert.ok(/attachShadow\(\{ mode: 'closed' \}\)/.test(mark) && /e\.isTrusted/.test(mark) && /onDisconnect\.addListener\(end\)/.test(mark));
   });
   console.log('Mench for Chrome: ' + passed + ' tests passed');
 })();

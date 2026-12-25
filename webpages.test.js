@@ -10,7 +10,7 @@ test('an address is kept without what only says how somebody came to it', () => 
 });
 
 test('the handle of a page is made from its title, without the name of the site or a possessive', () => {
-  assert.strictEqual(W.handleWords("Vancouver's new short-term rental rules, explained | City Desk"), 'VancouverNewShortTermRentalRules');
+  assert.strictEqual(W.handleWords("Vancouver's new short-term rental rules, explained | City Desk"), 'VancouverNewShortTermRentalRules'); assert.strictEqual(W.handleWords('West Ham hrozí gigantům, Aktuálně.cz'), 'WestHamHroziGigantumAktualneCz', 'an accent is no end of a word');
   assert.strictEqual(W.handleWords('', 'news.airbnb.com'), 'NewsAirbnbCom'); assert.strictEqual(W.handleWords('Ok', 'example.org'), 'ExampleOrg');
   assert.strictEqual(W.pictureOf('https://e.com/a.png'), 'https://e.com/a.png'); for (const no of ['http://e.com/a.png', 'https://e.com/a b.png']) assert.strictEqual(W.pictureOf(no), '');
 });
