@@ -67,7 +67,6 @@ module.exports = ({ q, pool, fetch = globalThis.fetch }) => {
     if (names.every(h => was.has(h))) return [];
     const words = new Map(), added = [];
     for (const url of WORDS) for (const [c, x] of Object.entries(/** @type {any} */ (Object.values(JSON.parse(await read(url)))[0]).annotations)) words.set(bare(c), /** @type {any} */ (x).default || []);
-    try { for (const g of require('./web/emoji.json')) for (const [c, , more] of g.e) words.set(bare(c), [...new Set([...(words.get(bare(c)) || []), ...String(more).split(' ').filter(Boolean)])]); } catch (e) { /* the words of the list this code held until its emoji were entities */ }
     for (const g of of) {
       const list = all.filter(e => e.group === g.key), at = places(list.map(e => ({ num: have.get(bare(e.emoji)) })));
       const fresh = list.map((e, i) => ({ ...e, num: at[i], handle: handleOf(e.name) })).filter(e => !have.has(bare(e.emoji)) && !was.has('@' + e.handle.toLowerCase()));
