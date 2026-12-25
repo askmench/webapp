@@ -37,14 +37,21 @@ module.exports = {
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
+    // what an AI is told of an answer's parts, as the first answers of real models showed it had to be said
+    { intent: 'AnswerInEntitiesAndIntents', by: '', was: 'Nor is a thing you only mention, or a kind of thing.', now: 'Nor is a thing you only mention, or a kind of thing, such as a smart lock app or a cleaning company.' },
+    { intent: 'AnswerInEntitiesAndIntents', by: '', was: 'Its title says it whole, in at most 15 words.', now: 'Its title says it whole, in at most 15 words, without its kind. What your own title and summary say is no idea: never say it again.' },
+    { intent: 'AnswerInEntitiesAndIntents', by: '', was: '"under" is the number of the idea it belongs to, counting from 0.', now: '"under" is the number of the idea it is a part of, counting from 0, and null for one that stands on its own or only comes after another.' },
+    { intent: 'AnswerInEntitiesAndIntents', by: '', was: 'Asked whether, or which one: a decision, its options, and what speaks for and against each.', now: 'Asked whether, or which one: your answer is the decision, and its ideas are the options and what speaks for and against.' },
+    { intent: 'WeighBothSides', by: '', was: 'each as an idea whose title says which side it is on, in the language of the intent, and whose text', now: 'each as an idea of that kind, whose title is the point itself and whose text' },
+    { intent: 'AnswerInStepsToFollow', by: '', was: 'Each step is one idea: its title', now: 'Each step is one idea, beside the others and never under one: its title' },
+    { intent: 'FindWhereAnswersAgree', by: '', was: 'and which is best supported, and why.', now: 'and which is best supported, and why. Say who by the name after the @ sign, and never by a hashtag, which tells a reader nothing. Where an answer chooses, the things it names stand the best first.' },
+    { handle: 'AIRanking', was: 'A limited intent, and one written through a key or a loop, is answered as any intent is.', now: 'In a limited {intent}, and in one written through a key or by {a loop}, no list is made first: each model ranks the things by the names the {intent} gives them, and the page of the {intent} lays their orders side by side.' },
     { handle: 'PMSAssistant', was: 'An AI model that answers what people write to a number of a messaging connection. It is asked with the AI key of the member who switched it on, is told who is writing when their number is theirs on Mench, and every answer it gives is an intent of the thread, written by the model that gave it with what it took. Its member switches it on and off for each number and says what it is there for.',
       now: 'One of your {Custom Agents}, answering what people write to a number of a messaging {connection}. It is told what it is for, its {skills}, and what the {space} of that {connection} says to everyone, and who is writing when their number is theirs on {Mench}. Your own AI key answers. Each answer is {an intent} of the thread, written by the {AI model} that gave it, with what it took. You switch it on and off for each number.' },
     // an agent answers on WhatsApp: its name, its skills and what the space says of itself, in place of a text box
     { intent: 'AnswerOnWhatsApp', by: '', was: 'What {{company}} says you are there for, and what you may answer:\n{{about}}',
       now: '{{if agent}}You go by the name {{agent}}. {{end}}What you are there for:\n{{about}}\n\n{{if skills}}\nHow you answer and what you know. Where one says when it applies, it counts then, and what it says is true:\n{{each skills}}\n- {{words}}\n{{end}}\n{{end}}\n\n{{if space}}\nWhat {{company}} says of itself to everyone:\n{{each space}}\n- {{if when}}{{when}}: {{end}}{{words}}\n{{end}}\n{{end}}\n\nA name that begins with @ or # is a name inside {Mench}: say what it stands for in plain words, and never write the sign.' },
     { intent: 'AnswerOnWhatsApp', by: '', was: '{{each turns}}\n', now: '{{each turns}}\n{{if gap}}\n({{gap}} messages between are left out here.)\n{{end}}\n' },
-    // two skills nothing reads since AI Edit and the names of hashtags had others: led to no more, by their numbers
-    { intent: 'HelpMembersWriteBetter', was: '\n#7759608', now: '' }, { intent: 'HelpMembersWriteBetter', was: '\n#7759668', now: '' },
     { handle: 'BackgroundJobs', was: 'rename one, reword it or change its picture and the page follows.', now: 'rename one, reword it or change its picture and the page follows. The number on each is how many seconds lie between two of its turns: change it, and the job follows within a minute.' },
     { handle: 'JobLoops', was: 'Every twenty seconds the server looks', now: 'The server looks' },
     { handle: 'JobAIBatches', was: 'Every minute the server asks', now: 'The server asks' },
@@ -64,6 +71,9 @@ module.exports = {
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
+    { key: 'RankTheThingsAnIntentNames', after: 'LetAIsCheckEachOther', refs: ['AIRanking'], by: '',
+      title: 'Rank the things {an intent} names, so that every order is laid beside the others', when: 'When {an intent} references AI Ranking and each AI ranks alone: where only some may read it, or a key or {a loop} wrote it.',
+      words: 'This {intent} asks for a ranking. Others may rank the same things, each alone. Put each thing it asks to rank in "entities", once, by the name the {intent} gives it, whether or not that is a name of its own, the best first: every one of them, and nothing else. "says" is what decided its place. Your title says which comes first, and your summary what you ranked them by.' },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: []
 };

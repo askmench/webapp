@@ -80,6 +80,26 @@ function read(raw) {
   return null;
 }
 
+// A title that begins with the name of its kind ("For: it is cheaper") says it twice: the kind stands beside it wherever it is shown
+function ownTitle(title, kind) { const m = kind && /^(.+?)\s*[:\u2013\u2014]\s+(\S.*)$/.exec(title); return m && key(m[1]) === key(kind.name) ? m[2][0].toUpperCase() + m[2].slice(1) : title; }
+/* Ideas as they stand under one another. A model puts an idea under another for three reasons, and only one of them is that it belongs to it:
+     the steps of a list, each under the one before    an idea that is alone under one of its own kind comes after that one, beside it
+     all of them under the answer said once more       where the answer leads to one idea alone, of its own kind, what stands under that one stands beside it
+     what belongs to it                                stays under it, MOST.deep levels down
+   One that stands under itself stands on its own. Gives the ideas in the order they are read, and `now`: the place each had → the one it has. */
+function laid(said, kind) {
+  const same = (a, b) => !!a && !!b && a.id === b.id, up = i => said[i].under;
+  said.forEach((x, i) => { for (let u = x.under, seen = new Set([i]); u >= 0; u = up(u)) { if (seen.has(u)) { x.under = -1; return; } seen.add(u); } });
+  const order = [], first = treeOf(said), walk = i => { order.push(i); (first.under.get(i) || []).forEach(walk); }; first.top.forEach(walk);
+  const now = said.map((x, i) => order.indexOf(i)), ideas = order.map(i => ({ ...said[i], under: up(i) < 0 ? -1 : now[up(i)] }));
+  for (const [i, kids] of treeOf(ideas).under) if (kids.length === 1 && same(ideas[i].kind, ideas[kids[0]].kind)) ideas[kids[0]].beside = i;
+  for (const x of ideas) if (x.beside !== undefined) { let u = x.beside; while (ideas[u].beside !== undefined) u = ideas[u].beside; x.under = ideas[u].under; }
+  for (const x of ideas) delete x.beside;
+  const { top, under } = treeOf(ideas); if (top.length === 1 && same(ideas[top[0]].kind, kind)) for (const i of under.get(top[0]) || []) ideas[i].under = -1;
+  ideas.forEach(x => { let deep = 1; for (let u = x.under; u >= 0; u = ideas[u].under) if (++deep > MOST.deep) { x.under = -1; return; } });
+  return { ideas, now };
+}
+
 /* The answer a model was asked for, read from what it wrote:
      { kind, title, summary, writing, entities: [{ name, kind, maker, is, says }], ideas: [{ title, text, kind, about, under }], pictures, videos, language, notebook, shaped }
    `kind` is one of `kinds` or null (of an entity: what the model called it); `about` the name of the entity an idea speaks of; `under` the place in
@@ -89,11 +109,11 @@ function planOf(raw, kinds = [], { pictures = MOST.pictures, videos = MOST.video
   const words = String(raw || '').replace(/\r/g, '').trim(), j = read(words), none = { kind: null, writing: '', entities: [], ideas: [], pictures: [], videos: [], language: '', notebook: '' };
   if (!j || !(j.title || j.summary || j.writing)) { const [first, ...rest] = words.split('\n'); return { ...none, title: line(first, MOST.title), summary: body(rest.join('\n'), MOST.plain), shaped: false }; }
   const list = v => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []), told = list(j.ideas).length ? list(j.ideas) : list(j.intents);
-  const at = new Map(), ideas = [];      // at: the place a model gave an idea, and the one it has here
-  told.forEach((x, i) => { const title = line(x.title, MOST.title), text = body(x.text, MOST.text); if ((!title && !text) || ideas.length >= MOST.ideas) return;
-    at.set(i, ideas.length); ideas.push({ title, text, kind: kindOf(x.kind, kinds), about: line(x.about, MOST.name).replace(/^@/, ''), under: Number.isInteger(x.under) ? x.under : -1 }); });
-  for (const x of ideas) x.under = at.has(x.under) ? at.get(x.under) : -1;
-  ideas.forEach((x, i) => { let deep = 1; for (let up = x.under, seen = new Set([i]); up >= 0; up = ideas[up].under) { if (seen.has(up) || ++deep > MOST.deep) { x.under = -1; return; } seen.add(up); } });      // (one that stands under itself, or too deep, stands on its own)
+  const at = new Map(), said = [];      // at: the place a model gave an idea, and the one it has here
+  told.forEach((x, i) => { const kind = kindOf(x.kind, kinds), title = ownTitle(line(x.title, MOST.title), kind), text = body(x.text, MOST.text); if ((!title && !text) || said.length >= MOST.ideas) return;
+    at.set(i, said.length); said.push({ title, text, kind, about: line(x.about, MOST.name).replace(/^@/, ''), under: Number.isInteger(x.under) ? x.under : -1 }); });
+  for (const x of said) x.under = at.has(x.under) ? at.get(x.under) : -1;
+  const { ideas, now } = laid(said, kindOf(j.kind, kinds)); for (const [i, k] of at) at.set(i, now[k]);
   const names = new Set(), things = [];
   for (const x of list(j.entities)) { const name = plain(x.name, MOST.name), k = key(name) || name.toLowerCase(); if (!name || name.includes(CUT) || names.has(k) || things.length >= MOST.entities) continue; names.add(k);
     things.push({ name, kind: plain(x.kind, 40), maker: plain(x.maker, MOST.name), is: plain(x.is, MOST.is).replace(CUT, '…'), says: plain(x.says, MOST.says).replace(CUT, '…') }); }

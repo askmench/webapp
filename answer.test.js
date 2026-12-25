@@ -14,9 +14,9 @@ test('an answer is read into what it names, its intents by kind, and a tree of t
     pictures: [{ prompt: 'A chip', caption: 'The chip', idea: 2 }], videos: [{ prompt: 'It moves', seconds: 99 }] }) + '\n```', KINDS, { seconds: v => Math.min(v, 15) });
   assert.deepStrictEqual([p.shaped, p.kind.handle, p.title, p.summary, p.language, p.writing], [true, 'Decision', 'Bet on Google', 'Its own chips decide.', 'en', '']);
   assert.deepStrictEqual(p.entities.map(x => [x.name, x.kind, x.says]), [['Google', 'thing', 'its own chips'], ['OpenAI', '', 'ships fast']], 'each once, and nothing a reader would take for a reference');
-  assert.deepStrictEqual(p.ideas.map(x => [x.kind && x.kind.handle, x.title, x.about, x.under]), [['ReasonFor', 'It makes its own chips.', 'Google', -1], ['OpenQuestion', 'What are the odds?', '', -1], ['ReasonAgainst', 'Not proven', '', 0], [null, 'Of no kind', '', -1]]);
-  assert.deepStrictEqual([p.pictures[0].idea, p.videos[0].idea, p.videos[0].seconds], [1, -1, 15], 'a picture stays with its intent when an empty one before it is left out');
-  assert.deepStrictEqual([answer.treeOf(p.ideas).top, [...answer.treeOf(p.ideas).under]], [[0, 1, 3], [[0, [2]]]]);
+  assert.deepStrictEqual(p.ideas.map(x => [x.kind && x.kind.handle, x.title, x.about, x.under]), [['ReasonFor', 'It makes its own chips.', 'Google', -1], ['ReasonAgainst', 'Not proven', '', 0], ['OpenQuestion', 'What are the odds?', '', -1], [null, 'Of no kind', '', -1]], 'in the order they are read');
+  assert.deepStrictEqual([p.pictures[0].idea, p.videos[0].idea, p.videos[0].seconds], [2, -1, 15], 'a picture stays with its intent when an empty one before it is left out, and one after it comes before');
+  assert.deepStrictEqual([answer.treeOf(p.ideas).top, [...answer.treeOf(p.ideas).under]], [[0, 2, 3], [[0, [1]]]]);
   assert.ok(answer.wordsOf(p).includes('its own chips') && answer.wordsOf(p).includes('What are the odds?'));
 });
 
@@ -28,10 +28,25 @@ test('ideas by another name are read too, and what is no object is taken as it i
   assert.strictEqual(answer.planOf(JSON.stringify({ writing: 'Dear Ana,\n\nCome at four.' })).title, 'Dear Ana, Come at four.');
 });
 
+test('what only comes after another stands beside it, and what a model put under the answer said once more stands under the answer', () => {
+  const plan = (ideas, more = {}) => answer.planOf(said({ ideas, ...more }), KINDS), shape = p => p.ideas.map(x => [x.title, x.under]);
+  // five steps, each under the one before
+  const steps = [null, 0, 1, 2, 3].map((under, i) => ({ kind: 'step', title: (i + 1) + '. Do it', under }));
+  assert.deepStrictEqual(shape(plan(steps)), steps.map(s => [s.title, -1])); assert.deepStrictEqual(shape(plan([steps[0], { kind: 'step', title: 'B', under: null }, { ...steps[1], under: 0 }])), [['1. Do it', -1], ['2. Do it', -1], ['B', -1]], 'right after the one it follows');
+  // the decision once more, with the options and the reasons under it; the answer is a decision itself
+  const again = [{ kind: 'decision', title: 'Google, all told', under: null }, { kind: 'option', title: 'Google', under: 0 }, { kind: 'for', title: 'For: It makes its own chips', under: 1 }, { kind: 'against', title: 'Against \u2013 it is late', under: 0 }];
+  assert.deepStrictEqual(shape(plan(again)), [['Google, all told', -1], ['Google', -1], ['It makes its own chips', 1], ['It is late', -1]], 'a title does not say its kind again');
+  assert.deepStrictEqual(shape(plan(again, { kind: 'fact' })).map(x => x[1]), [-1, 0, 1, 0], 'under an answer of another kind it belongs there');
+  // what belongs to an idea stays under it
+  assert.deepStrictEqual(shape(plan([{ kind: 'step', title: 'A', under: null }, { kind: 'step', title: 'a1', under: 0 }, { kind: 'step', title: 'a2', under: 0 }, { kind: 'option', title: 'B', under: null }, { kind: 'for', title: 'b1', under: 3 }])).map(x => x[1]), [-1, 0, 0, -1, 3]);
+  assert.deepStrictEqual(plan([{ kind: 'step', title: 'A', under: null }, { kind: 'step', title: 'B', under: null }, { kind: 'step', title: 'after A', under: 0 }], { pictures: [{ prompt: 'x', idea: 1 }, { prompt: 'y', idea: 2 }] }).pictures.map(x => x.idea), [2, 1], 'a picture stays with its idea');
+  assert.strictEqual(plan([{ kind: 'for', title: 'For whom is it?', under: null }]).ideas[0].title, 'For whom is it?');
+});
+
 test('an intent under itself, under nothing, or too deep stands on its own', () => {
-  const at = under => ({ kind: 'fact', title: 'x' + under, under });
-  assert.deepStrictEqual(answer.planOf(said({ ideas: [at(0), at(2), at(1), at(9)] }), KINDS).ideas.map(x => x.under), [-1, -1, 1, -1]);
-  assert.deepStrictEqual(answer.planOf(said({ ideas: [at(null), at(0), at(1), at(2)] }), KINDS).ideas.map(x => x.under), [-1, 0, 1, -1]);
+  const at = (under, i = 0) => ({ kind: i % 2 ? 'fact' : 'option', title: 'x' + under, under });
+  assert.deepStrictEqual(answer.planOf(said({ ideas: [at(0), at(2), at(1, 1), at(9)] }), KINDS).ideas.map(x => [x.title, x.under]), [['x0', -1], ['x2', -1], ['x1', 1], ['x9', -1]]);
+  assert.deepStrictEqual(answer.planOf(said({ ideas: [at(null), at(0, 1), at(1), at(2, 1)] }), KINDS).ideas.map(x => x.under), [-1, 0, 1, -1]);
   assert.strictEqual(answer.planOf(said({ ideas: Array.from({ length: 40 }, (_, i) => ({ title: 'n' + i })) }), KINDS).ideas.length, answer.MOST.ideas);
 });
 
