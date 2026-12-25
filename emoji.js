@@ -8,7 +8,7 @@
      json()              every emoji a page chooses from, read from memory: [{ g: the group's key, e: [[emoji, name, words, edition] …] } …]
      groups()            the ids of the groups
      look({ site, … })   Unicode's list of today is read, and every emoji the ledger never held is written under its group: by a loop that
-                         references @NewEmoji, once a day (apps/3904406.run.js), and by the server at its start on a ledger that holds none. One taken
+                         references @NewEmojis, once a day (apps/3904406.run.js), and by the server at its start on a ledger that holds none. One taken
                          out of its group since stays out */
 const born = require('./born'), pub = require('./publish'), registry = require('./registry'), { UNDER } = require('./ledgerorder'), { MENUS } = require('./menus'), { made } = require('./memory');
 // Which emoji there are is Unicode's to say, and by which words one is found is in its CLDR, what things are called in every language. Each

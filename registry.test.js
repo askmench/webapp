@@ -37,6 +37,10 @@ test('a handle the ledger ever held, and a placement it ever held, are not writt
   const w = ledger({ menus: 50, oldentry: 51, newlist: 60 }, [[50, 51]]), n = await registry.write(w.pool, { domain: 7, ...want });
   assert.deepStrictEqual(n, { entities: 1, links: 1, changes: 0 }); assert.strictEqual(w.wrote[1][3], 60);
 });
+test('a handle that another entity goes by is not written, and that is said', async () => {
+  const w = ledger({ menus: 50, oldentry: 51 }), was = w.pool.query, said = [], query = async (sql, args) => /^SELECT DISTINCT lower/.test(sql) ? { rows: [...(await was(sql, args)).rows, { handle: 'newlist' }] } : was(sql, args); w.pool.query = query; w.pool.connect = async () => ({ query, release() {} });
+  await registry.write(w.pool, { domain: 7, entities: [want.entities[0]], log: m => said.push(m) }); assert.deepStrictEqual([w.wrote.length, said.length], [0, 1]); assert.match(said[0], /@NewList was not written: another entity goes by that handle/);
+});
 test('a parent the ledger does not hold is said, and the rest is written', async () => {
   const w = ledger({ oldentry: 51 }), said = [], n = await registry.write(w.pool, { domain: 7, ...want, log: m => said.push(m) });
   assert.deepStrictEqual(n, { entities: 2, links: 1, changes: 0 }); assert.strictEqual(said.length, 2); assert.ok(/@NewList was not placed under @Menus/.test(said[0]), said[0]);

@@ -37,6 +37,7 @@ async function put(pool, { domain, creator, by = 'Shervin', entities = [], links
   const untrue = async run => (changes.length ? await run(`SELECT id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio FROM mench.entities WHERE id = ANY($1::bigint[])`, [changes.map(c => idOf(c.handle)).filter(Boolean)]) : [])
     .map(u => ({ ...u, says: changes.reduce((t, c) => idOf(c.handle) === N(u.id) && !stands(t, c) ? t.split(c.was).join(c.now) : t, u.name + '\n' + u.bio) })).filter(u => u.says !== u.name + '\n' + u.bio);      // its name and its description, read as one text
   const fresh = await heldNow(q), there = await everOf(q, pairs());
+  for (const u of entities) if (!again && fresh.has(low(u.handle)) && !idOf(u.handle)) log('@' + u.handle + ' was not written: another entity goes by that handle, or once did. Lay it under one nobody ever had');
   if (!entities.some(u => !fresh.has(low(u.handle))) && !placed.some(x => idOf(x.p) && idOf(x.c) && !there.has(idOf(x.p) + ':' + idOf(x.c))) && !(await untrue(q)).length) return { entities: 0, links: 0, changes: 0 };      // the usual start
   const made = { entities: 0, links: 0, changes: 0 };
   await together(pool, async run => {
