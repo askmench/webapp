@@ -54,10 +54,7 @@ module.exports = {
     { handle: 'WhenAReservationChanges', name: 'When {a reservation} changes', named: 'Reservations', cover: 'far fa-bolt', under: [['Loops', 7]],
       bio: 'What starts the works that stand under it besides the times of {a loop}: {a reservation} was made, moved, changed or cancelled, wherever that was done. {A loop} that references one of them does it within a minute, for that {reservation} alone, and asks no {AI model}.\nTake a work from under it, and it is done at the times of its {loop} and no more. Pause {a loop}, and nothing starts it.' },
     { handle: 'LinedUp', name: 'Side by Side', cover: 'far fa-table-columns', under: [['MENCHPlatform', 42]],
-      bio: 'What several {AI models} answered to one {intent}, side by side: what most of them put first, what they name with the place each gave it, and their ideas. One press of whoever asked has a small {model} of theirs read the titles and put the same thoughts together. What it found is {an intent} that references this one, with a line for each thought.' },
-    { handle: 'VaultWay', name: 'Vault Way', cover: 'far fa-key-skeleton', bio: 'One way {a member} opens their {vault}: a passkey one of their computers keeps, or the recovery code they printed. It holds the key of the {vault}, locked for that way alone, so it is of no use to anybody else.', under: [['PrivateValues']] },
-    { handle: 'VaultNever', name: 'Never Saved', cover: 'far fa-ban', bio: 'The sites where {a member} never wants a password saved, locked by them as their {vault} is.', under: [['PrivateValues']] },
-    { handle: 'EmailsYouGetSafety', name: 'Safety', cover: 'far fa-shield-check', bio: 'A browser was connected as you, or your {vault} opens in a new way.', under: [['EmailsYouGet', 8]] }
+      bio: 'What several {AI models} answered to one {intent}, side by side: what most of them put first, what they name with the place each gave it, and their ideas. One press of whoever asked has a small {model} of theirs read the titles and put the same thoughts together. What it found is {an intent} that references this one, with a line for each thought.' }
   ],
   /** @type {any[][]} */ links: [
     ['CommissionRates', 'GenieCommissionRate', 1], ['CommissionRates', 'TypicalPropertyManagerFee', 2],
@@ -67,10 +64,6 @@ module.exports = {
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    { handle: 'Credentials', was: 'each one locked on the ledger and opened only for you.', now: 'each one locked in your own browser with a key that only you have.' },
-    { handle: 'Credentials', was: 'Add one by hand, or bring in an export of LastPass, Apple Passwords, Chrome or Bitwarden, or cells copied from a spreadsheet.', now: 'They open in {Mench for Chrome}, which fills them in where you sign in and brings them over from Apple Passwords, {Chrome}, LastPass or Bitwarden.' },
-    { intent: 'TakeMenchIntoYourBrowser', was: 'fills in and saves your credentials where you sign in.', now: 'fills in and saves your {credentials} where you sign in. They are locked in your browser with a key that only you have: your passkey opens them, or the recovery code you printed, and {Mench} itself cannot.' },
-    { intent: 'KeepPrivateWhatIsPrivate', was: 'Your credentials open for you alone, one at a time.', now: 'Your {credentials} are locked with a key that only you have, and open in your own browser alone.' },
     { intent: 'ChooseYourReaders', was: 'You can name an intent only if it is open to you.', now: 'The box under {an intent} says who reads your {reply}, and how many people that is. You can name {an intent} only if it is open to you.' },
     { intent: 'LetWorkRunByItself', was: 'is every day at nine.', now: 'is every day at nine. Some work does not wait for its time: {a loop} that keeps the cleanings of a rental in step changes one within a minute of a change to its {reservation}, and asks no {AI model} for it.' },
     { intent: 'CompareAnswersAndPickTheBest', was: 'pick the best\n', now: 'pick the best\nUnder {an intent} that several {models} answered stands what most of them put first, each thing they name with its place in every answer, and what speaks for and against it. One press has a small {model} of yours put the same thoughts together, for a fraction of a cent.\n' },
