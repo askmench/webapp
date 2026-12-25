@@ -31,7 +31,7 @@
      missing     no task, though the sync should have made one                           needs a look
      twice       more than one open task                                                 needs a look
      otherday    its open task is due on another day                                     needs a look
-     elsewhere   its open task is for another listing than the one its guest is at       needs a look
+     elsewhere   its open task is for another home than the one its guest is at          needs a look
      dropped     its only task was cancelled, though the checkout still needs a cleaning  needs a look
      extendedopen the guest stays on, but a task is still open                           needs a look */
 'use strict';
@@ -57,10 +57,10 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     const named = [...new Set(book.listings.map(l => low(groupHandle(l.group))).filter(Boolean))];
     const groups = new Map(named.length ? (await q(`SELECT id, handle FROM mench.entities WHERE lower(handle) = ANY($1::text[])`, [named])).map(u => [low(u.handle), N(u.id)]) : []);
     for (const l of book.listings) l.gid = groups.get(low(groupHandle(l.group))) || 0;
-    // booked, and extended: the same guest checks in again at that listing on the day they check out (7691979.checkout.js, plan)
+    // booked, and extended: the same guest checks in again at that home on the day they check out (7691979.checkout.js, plan)
     const booked = b => b.taken !== false;
-    const starts = new Map(); for (const b of book.bookings) if (booked(b) && b.gid) { const key = b.listing + ' ' + b.gid + ' ' + b.in; starts.set(key, [...(starts.get(key) || []), b.id]); }
-    const extended = b => booked(b) && !!b.gid && (starts.get(b.listing + ' ' + b.gid + ' ' + b.out) || []).some(id => id !== b.id);
+    const homeOf = id => (listings.get(id) || {}).home || id, starts = new Map(); for (const b of book.bookings) if (booked(b) && b.gid) { const key = homeOf(b.listing) + ' ' + b.gid + ' ' + b.in; starts.set(key, [...(starts.get(key) || []), b.id]); }
+    const extended = b => booked(b) && !!b.gid && (starts.get(homeOf(b.listing) + ' ' + b.gid + ' ' + b.out) || []).some(id => id !== b.id);
     const byId = new Map(book.bookings.map(b => [b.id, b]));
     // the tasks: every one that references one of these reservations, and those due in the days shown that reference a listing or a task group
     const got = await tasks.mapped(me, { refs: book.bookings.map(b => b.id), near: [...listings.keys(), ...groups.values()], from: today, to });
@@ -76,15 +76,16 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     const rows = [];
     for (const b of book.bookings) {
       if (!booked(b) || !b.out || b.out < today || b.out > to) continue;
-      const l = listings.get(b.listing), mine = (ofBooking.get(b.id) || []).slice().sort((x, y) => y.id - x.id);
+      const l = listings.get(b.listing), roomsOf = t => t.refs.filter(id => listings.has(id)).map(homeOf), here = t => !roomsOf(t).length || roomsOf(t).includes(homeOf(b.listing)), all$ = (ofBooking.get(b.id) || []).slice().sort((x, y) => y.id - x.id);
+      const mine = all$.some(here) ? all$.filter(here) : all$;      // (one that references two reservations is the cleaning of the one at its own home)
       // a task made by hand or imported for that room that day, where none references the reservation
       const byHand = mine.length ? [] : got.tasks.filter(t => !linked.has(t.id) && dayOf(t.due) === b.out && !t.closed
         && (t.refs.includes(b.listing) || (l.gid && t.refs.includes(l.gid) && l.title && low(t.title + '\n' + t.text).includes(low(l.title)))));
-      const all = mine.length ? mine : byHand, open = all.filter(t => !t.closed), ext = extended(b), rooms = open.length === 1 ? open[0].refs.filter(id => listings.has(id)) : [];
+      const all = mine.length ? mine : byHand, open = all.filter(t => !t.closed), ext = extended(b);
       let state;
       if (ext) state = open.length ? 'extendedopen' : 'extended';
       else if (open.length > 1) state = 'twice';
-      else if (open.length === 1) state = dayOf(open[0].due) && dayOf(open[0].due) !== b.out ? 'otherday' : rooms.length && !rooms.includes(b.listing) ? 'elsewhere' : mine.length ? 'linked' : 'byhand';
+      else if (open.length === 1) state = dayOf(open[0].due) && dayOf(open[0].due) !== b.out ? 'otherday' : !here(open[0]) ? 'elsewhere' : mine.length ? 'linked' : 'byhand';
       else if (all.some(t => t.state === 'Finished')) state = 'done';
       else if (all.length) state = 'dropped';
       else if (hiddenOf.has(b.id)) state = 'hidden';

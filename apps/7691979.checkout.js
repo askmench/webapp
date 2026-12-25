@@ -27,6 +27,8 @@
                     and its people are told in a comment
      after all      a reservation booked again, after this sync had cancelled its task: the task is set going again. One that a
                     person cancelled stays so
+     one home       listed more than once is one room to clean: a reservation that moves from one of its listings to the other (Mappings, Same
+                    rental unit) keeps its cleaning
      one cleaning   for a room on a day, however many reservations leave it that day: the task keeps one title, starts when the last
                     of them leaves, and is cancelled when none of them needs it any more
      its title      as the loop says it, with this guest and this listing, unless somebody gave it another
@@ -82,22 +84,23 @@ function managersOf(groups) {
   const shared = groups.filter(g => g.people.length > 1);
   return shared.length > 1 ? new Set(shared[0].people.map(p => p.id).filter(id => shared.every(g => g.people.some(p => p.id === id)))) : new Set();
 }
-// Which checkouts need a cleaning, and why the others do not (exported for the tests). A stay at a listing with no template (0) needs none from here
-function plan(bookings) {
+// Which checkouts need a cleaning, and why the others do not (exported for the tests). A stay at a listing with no template (0) needs none from here.
+// `home`: a listing → the one that stands for the home it is, where that is listed more than once (Mappings, portfolio.js)
+function plan(bookings, home = id => id) {
   const out = [];
   for (const b of bookings) {
     const booked = b.taken !== false && !b.gone;             // its status holds its nights (bookings.js), and its PMS has it still
-    const next = booked && b.guest ? bookings.find(c => c.id !== b.id && c.listing === b.listing && c.guest === b.guest && c.in === b.out && c.taken !== false) : null;
+    const next = booked && b.guest ? bookings.find(c => c.id !== b.id && home(c.listing) === home(b.listing) && c.guest === b.guest && c.in === b.out && c.taken !== false) : null;
     out.push({ b, need: booked && !next && !!b.listing, why: b.gone ? 'deleted' : !booked ? 'cancelled' : next ? 'extended' : !b.listing ? 'elsewhere' : '', ...times(b) });
   }
   return out;
 }
 /* Which task is the cleaning of which stay, and which open task is the cleaning of none any more (exported for the tests). `tasks`: the newest first, each
-   { bookings, listing, day, open }. A stay takes a task that references it at its own listing: the one of its own day before another, and one that
-   another stay leaves that same day has taken already. A task that is wanted by nobody ends only when none of its reservations needs a cleaning at its listing: a second
+   { bookings, listing, day, open }. A stay takes a task that references it at its own home: the one of its own day before another, and one that
+   another stay leaves that same day has taken already. A task that is wanted by nobody ends only when none of its reservations needs a cleaning at its home: a second
    one somebody made for the same stay stays as it is, and so does one that references a reservation nothing is known of */
-function match(stays, tasks) {
-  const of = new Map(), by = new Map(stays.map(x => [x.b.id, x])), here = (t, x) => !t.listing || t.listing === x.b.listing;
+function match(stays, tasks, home = id => id) {
+  const of = new Map(), by = new Map(stays.map(x => [x.b.id, x])), here = (t, x) => !t.listing || (!!x.b.listing && home(t.listing) === home(x.b.listing));
   for (const own of [true, false]) for (const x of stays) {
     if (!x.need || x.task) continue;
     const t = tasks.find(t => t.bookings.includes(x.b.id) && here(t, x) && (t.day === x.b.out) === own && (!of.has(t) || of.get(t)[0].b.out === x.b.out));
@@ -194,7 +197,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     const data = await portfolio.checkouts(me, { from: today, to: end, wait: 90000, also: [...new Set([...(only || []), ...held.filter(t => t.open).flatMap(t => t.bookings)])], now: !!only });
     if (!data) throw Object.assign(new pub.Say(Sx('SayYourReservationsAreStillBeingReadTryAgainInA5ht4', "Your {reservations} are still being read. Try again in a minute")), { again: true });
     // what changed is kept in step with every other stay at the listing it is at, and at the one it was: who comes the day another leaves decides whether that one needs a cleaning
-    if (only) { const near = new Set([...data.bookings.filter(b => only.has(b.id)).map(b => b.listing), ...held.map(t => t.listing)].filter(Boolean)); data.bookings = data.bookings.filter(b => only.has(b.id) || near.has(b.listing)); data.listings = data.listings.filter(l => near.has(l.id)); }
+    if (only) { const near = new Set([...data.bookings.filter(b => only.has(b.id)).map(b => b.listing), ...held.map(t => t.listing)].filter(Boolean).map(data.home)); data.bookings = data.bookings.filter(b => only.has(b.id) || (b.listing && near.has(data.home(b.listing)))); data.listings = data.listings.filter(l => near.has(data.home(l.id))); }
     const report = { ok: true, dry: !!dry, from: today, to: end, listings: data.listings.length, checkouts: 0, created: [], retimed: [], retitled: [], stepped: [], filled: [], adopted: [], cancelled: [], reopened: [], left: [], kept: 0, closed: 0, already: [], past: 0, skipped: [], notes: [] };
     if (!data.listings.length && !held.length) { if (!only) report.notes.push(Sx('SayNoListingHasACleaningTaskTemplate1228', "no {listing} has a Cleaning Task Template")); return report; }
     const handles = new Map((await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...(await idsOf(q, ['todo', 'DueDate', 'StartAfter']).then(x => Object.values(x)).catch(() => []))].map(N).filter(Boolean)])).map(u => [u.handle.toLowerCase(), u.handle]));
@@ -215,7 +218,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     const templateFor = async l => { const key = l.template.toLowerCase(); if (!templates.has(key)) templates.set(key, await templateOf(me, l.template)); return templates.get(key); };
     const listingOf = new Map(data.listings.map(l => [l.id, l])), tasks$ = only || data.bookings.length ? await tasksOf(me, { bookings: data.bookings.map(b => b.id) }) : [], theirs = new Set(tasks$.flatMap(t => t.bookings));
     // a reservation whose checkout moved past the window keeps its task in step with it
-    const stays = plan(data.bookings).filter(x => theirs.has(x.b.id) || (x.b.out >= today && x.b.out <= end)).sort((a, b) => a.b.out.localeCompare(b.b.out) || a.b.id - b.b.id), { of, over } = match(stays, tasks$);
+    const stays = plan(data.bookings, data.home).filter(x => theirs.has(x.b.id) || (x.b.out >= today && x.b.out <= end)).sort((a, b) => a.b.out.localeCompare(b.b.out) || a.b.id - b.b.id), { of, over } = match(stays, tasks$, data.home);
     report.checkouts = stays.filter(x => x.need && x.b.out >= today && x.b.out <= end).length;
     const title = N((await idsOf(q, ['CheckoutTaskTitle']).catch(() => ({}))).checkouttasktitle) || 0;
     const [lp] = loop ? await q(`SELECT p.id, p.body, (SELECT l.value FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 1) AS title
@@ -228,7 +231,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     // the open tasks that are the cleaning of nobody any more
     const ended = [];
     for (const t of over.filter(t => t.day >= today)) {
-      const x = stays.find(x => x.b.id === t.bookings[0]), at = data.title(t.listing || x.b.listing), day = t.day, moved = x.need && x.b.listing !== t.listing;
+      const x = stays.find(x => x.b.id === t.bookings[0]), at = data.title(t.listing || x.b.listing), day = t.day, moved = x.need && data.home(x.b.listing) !== data.home(t.listing);
       if (x.why === 'elsewhere' || (x.why !== 'extended' && begun(x.b, nowAt))) { report.left.push({ hashtag: t.hashtag, listing: at, day, why: x.why || 'elsewhere' }); continue; }
       if (!(await one(t))) continue;
       const why = x.why === 'extended' ? Sx('SayTheGuestExtendedTheirStayTheyCheckInAgainOnS7vzd', "the {guest} extended their stay: they check in again on {}, so there is no checkout to clean", dayName(x.b.out)) : x.why === 'deleted' ? Sx('SayItsReservationWasDeleted7ye6', "its {reservation} was deleted")
@@ -238,7 +241,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
       ended.push(t.hashtag); report.cancelled.push({ hashtag: t.hashtag, listing: at, day, why: x.why || 'elsewhere' });
     }
     // the tasks that are, each once: its title, its steps, when it starts and is due
-    const roomDay = b => b.listing + ' ' + b.out, dayTask = new Map();      // one cleaning a room a day: two checkouts of one listing on one day (a double booking) make one task
+    const roomDay = b => data.home(b.listing) + ' ' + b.out, dayTask = new Map();      // one cleaning a room a day: two checkouts of one listing on one day (a double booking) make one task
     for (const [t, xs] of of) if (t.state !== 'Cancelled') dayTask.set(roomDay(xs[0].b), t.hashtag);
     for (const [t, xs] of of) {
       const last = xs.reduce((a, b) => (b.start > a.start ? b : a)), l = listingOf.get(last.b.listing), key = roomDay(last.b);
@@ -293,10 +296,11 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     return report;
   }
   // a task already in the group for this room on this day: a task (@todo) of the group (any reference to it, ;@ included)
-  // due that day whose words name the listing's title, as "🚨 1hrs CLEAN VASUIT R201-5658ELZ" does. One that was cancelled cleans nothing: another reservation may have taken the day
+  // due that day whose words name the listing's title, as "🚨 1hrs CLEAN VASUIT R201-5658ELZ" does. One that was cancelled cleans nothing, since
+  // another reservation may have taken the day, and one that references a reservation is the cleaning of that one
   async function madeBefore(g, l, day, ended = []) {
     if (!l.title) return '';
-    const k = await idsOf(q, ['todo', 'DueDate', 'Cancelled']).catch(() => ({}));
+    const k = await idsOf(q, ['todo', 'DueDate', 'Cancelled', 'Reservations']).catch(() => ({}));
     if (!N(k.todo) || !N(k.duedate)) return '';
     const [r] = await q(`SELECT p.hashtag FROM mench.intents p
       WHERE p.body IS NOT NULL AND strpos(lower(p.body), lower($4)) > 0
@@ -304,7 +308,8 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
         AND EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = p.id AND w.entity_in = $2 AND w.entity_out IS NULL AND w.intent_out IS NULL)
         AND EXISTS (SELECT 1 FROM mench.links d WHERE d.intent_in = p.id AND d.entity_in = $3 AND d.entity_out IS NULL AND d.intent_out IS NULL AND left(trim(d.value), 10) = $5)
         AND NOT EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = p.id AND s.intent_out = p.id AND s.type = $6 AND s.entity_out IS NULL) AND p.hashtag <> ALL($7::text[])
-      ORDER BY p.id DESC LIMIT 1`, [N(k.todo), g.id, N(k.duedate), l.title, day, N(k.cancelled) || 0, ended]);
+        AND NOT EXISTS (SELECT 1 FROM mench.links r JOIN mench.links o ON o.entity_out = r.entity_in AND o.entity_in = $8 AND o.type = ${INCLUDE} AND o.intent_in IS NULL AND o.intent_out IS NULL WHERE r.intent_in = p.id AND r.entity_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL)
+      ORDER BY p.id DESC LIMIT 1`, [N(k.todo), g.id, N(k.duedate), l.title, day, N(k.cancelled) || 0, ended, N(k.reservations) || 0]);
     return r ? r.hashtag : '';
   }
   /* A cleaning made by hand or imported for that room on that day, taken over by the sync: written again as the sync writes

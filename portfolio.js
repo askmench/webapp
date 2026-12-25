@@ -32,6 +32,7 @@ const born = require('./born');
 const standing = require('./bookings'), onLedger = require('./entities');                // where a booking stands and how a listing is built, by what the ledger says of a PMS's words
 const { means } = require('./theirwords');
 const spaces = require('./spaces');                      // which entities are spaces
+const { joined } = require('./apps/3900242');                 // which of the things that are tied belong together
 const M = require('./apps/3900164.pmsmodel');
 const RT = require('./apps/3900252.ratings');
 const BILL = require('./apps/5733853.billing');                          // what a stay earns, for Genie Billing                             // the windows, the score filter and the patterns of Ratings
@@ -298,6 +299,9 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const at = o => o.kind === 'Listings', links = named.size ? await linksOn(st, [...st.objs.values()].filter(at).map(o => o.id), at, [...named.keys()]) : [];
     return links.filter(l => r.names.has(l.by) || !st.own.has(l.by)).map(l => ({ id: l.id, kind: named.get(l.value), a: l.of, b: l.o.id, by: l.by }));
   }
+  // Which listings are one home, listed more than once, as members say in Mappings: a function from a listing to the one that stands for all it is one with. A
+  // multi-unit is no home of its own, so what ties one says nothing of its units here
+  const homesOf = async (r, st) => joined((await joinsOf(r, st, ['SameRentalUnit'])).filter(l => [l.a, l.b].every(id => kindOfListing(st.objs.get(id)) !== 'multi')));
   // what one entity is placed over: its id → { links, by, at }, by whom and when it first was
   async function placedOver(st, entity, fits) {
     const out = new Map();
@@ -388,8 +392,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   // `also`: reservations told of wherever they stand, with the listing they are at now (0: none with a template). One its PMS has deleted is `gone`,
   // and one these connections do not hold is left out. `now`: what the connections wrote until this moment is read first
   async function checkouts(me, { from, to, wait = 60000, also = [], now = false } = {}) {
-    const { st } = await begin(me);
-    if (!st) return { listings: [], bookings: [], title: () => '' };
+    const { r, st } = await begin(me);
+    if (!st) return { listings: [], bookings: [], title: () => '', home: id => id };
     if (!(await ensure(st, ['listings', 'people', 'bookings'], wait))) return null;
     if (now) { st.checked = 0; if (!(await ensure(st, ['listings', 'people', 'bookings'], wait))) return null; }
     const E = await engine.ids(), values = await cleanValues(st);
@@ -416,7 +420,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
         if (!at.has(N(l.entity_out))) at.set(N(l.entity_out), String(l.value || '').trim());
       for (const b of stays) b.leaves = at.get(b.id) || '';
     }
-    return { listings, bookings: stays, title: id => { const o = st.objs.get(N(id)); return o ? titleOf(o) || o.handle : ''; } };
+    return { listings, bookings: stays, home: await homesOf(r, st), title: id => { const o = st.objs.get(N(id)); return o ? titleOf(o) || o.handle : ''; } };
   }
   /* Custom Fields. The columns: every entity the member's connections mark as one of their fields under @ListingCustomFields,
      each with what each connection's PMS calls it. The rows: every listing Genie is on for, a multi-unit before its rooms. A
@@ -597,15 +601,15 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
      listings, whatever its status or days, each under the listing it shows under elsewhere (a room of a multi-unit before the
      multi-unit). null while the store is still being read. */
   async function checkoutBook(me, wait = 8000) {
-    const { st } = await begin(me);
+    const { r, st } = await begin(me);
     if (!st) return { none: true, listings: [], bookings: [], activated: 0 };
     if (!(await ensure(st, ['listings', 'people', 'bookings'], wait))) return null;
-    const on = await genieOf(st), live = liveOf(st, on), values = await cleanValues(st), listings = new Map(), byHandle = new Map();
+    const on = await genieOf(st), live = liveOf(st, on), values = await cleanValues(st), home = await homesOf(r, st), listings = new Map(), byHandle = new Map();
     const parents = new Set(); for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) parents.add(p.id); }
     for (const o of st.objs.values()) {
       if (o.kind !== 'Listings' || !live(o.id)) continue;
       const v = cleanOf(st, values, o), p = parentOf(st, o);
-      listings.set(o.id, { id: o.id, handle: o.handle, title: titleOf(o) || o.handle, parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id), template: v.template, group: v.group, from: v.from });
+      listings.set(o.id, { id: o.id, handle: o.handle, title: titleOf(o) || o.handle, parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id), template: v.template, group: v.group, from: v.from, home: home(o.id) });
       byHandle.set(o.handle, o.id);
     }
     const bookings = [];

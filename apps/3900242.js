@@ -118,4 +118,4 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
   }
   return { page, count, act };
 };
-Object.assign(module.exports, { homesOf, headsOf, alike, pairsOf, pricesOf });
+Object.assign(module.exports, { joined, homesOf, headsOf, alike, pairsOf, pricesOf });
