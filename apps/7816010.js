@@ -9,8 +9,8 @@
 
    The last four hold a value that no list, search or download shows (they stand under @PrivateValues): it is shown here, to
    whoever made the connection that brought the listing in and whoever runs a space it is shared with, and to nobody else. They
-   alone choose and change. A multi-unit is rented as a whole or unit by unit, never both, so no stay is counted twice: the
-   stays of a multi-unit are those of all its units.
+   alone choose and change. What is rented is a listing by itself or a unit: a multi-unit is never chosen, it only says which
+   units are its own, so no stay is counted twice, and one parked on a multi-unit counts once it is given a unit.
 
    What a month comes to: the homeowner's payout (Owner Revenue, as the PMS works it out) of every confirmed stay whose check-in
    is in that month, whole, less the rent and the hydro of a month. What is not set is zero. The rent and the hydro are what
@@ -54,18 +54,17 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
     const all = await read(me, at, { from: months[0] + '-01', to: months[MONTHS - 1] + '-31' }); if (!all) return { ok: true, ready: true, loading: true };
     const { got, marked, said } = all, title = new Map(got.listings.map(l => [l.id, l.t]));
     if (got.none || !got.any) return { ok: true, ready: true, none: !!got.none, may: false, months, rows: [], choices: [] };
-    const units = id => got.listings.filter(l => l.up === id).map(l => l.id);
-    const rows = got.listings.filter(l => marked.has(l.id)).map(l => { const v = said.get(l.id) || {}, of = new Set([l.id, ...units(l.id)]), stays = got.stays.filter(s => of.has(s.listing));
-      return { h: l.h, t: l.t, up: l.up ? title.get(l.up) : '', units: of.size - 1 || undefined, cur: l.cur || (stays.find(s => s.cur) || {}).cur || '', rent: v.rent ?? null, hydro: v.hydro ?? null, deposit: v.deposit ?? null, landlord: v.landlord || '',
+    const rows = got.listings.filter(l => marked.has(l.id)).map(l => { const v = said.get(l.id) || {}, stays = got.stays.filter(s => s.listing === l.id);
+      return { h: l.h, t: l.t, up: l.up ? title.get(l.up) : '', cur: l.cur || (stays.find(s => s.cur) || {}).cur || '', rent: v.rent ?? null, hydro: v.hydro ?? null, deposit: v.deposit ?? null, landlord: v.landlord || '',
         months: earned(months, stays, { rent: v.rent || 0, hydro: v.hydro || 0, cur: l.cur }) }; });
     const h = new Map(got.listings.map(l => [l.id, l.h]));
-    return { ok: true, ready: true, may: true, months, rows, choices: got.listings.map(l => ({ h: l.h, t: l.t, up: l.up ? h.get(l.up) : '', on: marked.has(l.id) || undefined, inactive: l.inactive })) };
+    return { ok: true, ready: true, may: true, months, rows, choices: got.listings.map(l => ({ h: l.h, t: l.t, up: l.up ? h.get(l.up) : '', multi: l.multi, on: marked.has(l.id) || undefined, inactive: l.inactive })) };
   }
   // The number beside the app in the left menu: the direct rentals this member looks after. null while their listings are still being read
   async function count(me) { const at = me.viaKey ? null : await ids(); if (!at) return 0; const got = await portfolio.payouts(me, [at.mark], { wait: 3000 }); return got ? new Set(got.links.map(l => l.listing)).size : null; }
 
   const chain = (run, site, me, c) => run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6, p_voids => $7)`, [N(site.id), N(me.id), c.voids ? VOID : INCLUDE, c.a ?? null, c.b ?? null, c.v ?? null, c.voids ?? null]);
-  // { do: 'choose', on: [handles], off: [handles], confirmed }: which listings are direct rentals. One taken off keeps its terms on the ledger: chosen again, they are there again
+  // { do: 'choose', on: [handles], off: [handles], confirmed }: which listings are direct rentals, each by itself or a unit. One taken off keeps its terms on the ledger: chosen again, they are there again
   // { do: 'set', listing, what: 'rent' | 'hydro' | 'deposit' | 'landlord', value }: one of the terms of one of them; an empty value takes it back
   async function act(site, me, body = {}) {
     signedIn(me);
@@ -83,8 +82,8 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
       return { ok: true, chains: had.length + (value === null ? 0 : 1) };
     }
     if (body.do !== 'choose') throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
-    const some = list => (Array.isArray(list) ? list : []).slice(0, 1000).map(find), on = some(body.on).filter(l => !marked.has(l.id)), off = some(body.off).filter(l => marked.has(l.id)), then = new Set([...marked, ...on.map(l => l.id)].filter(id => !off.some(l => l.id === id)));
-    const twice = got.listings.find(l => l.up && then.has(l.id) && then.has(l.up)); if (twice) throw new pub.Say(Sx('SayIsAUnitOfChooseTheWholeOrItsUnitsNotBothSoNo51va', "{} is a unit of {}: choose the whole or its units, not both, so no {reservation} is counted twice", twice.t, got.listings.find(l => l.id === twice.up).t));
+    const some = list => (Array.isArray(list) ? list : []).slice(0, 1000).map(find), on = some(body.on).filter(l => !marked.has(l.id)), off = some(body.off).filter(l => marked.has(l.id));
+    const whole = on.find(l => l.multi); if (whole) throw new pub.Say(Sx('SayIsAMultiUnitWhichIsNotRentedItselfChooseItsU9qmx', "{} is {a multi-unit}, which is not rented itself. Choose its units", whole.t));
     if (off.length && body.confirmed !== true) throw new pub.Say(Sx('SayTakingAListingOffIsConfirmedInASecondStep', "Taking {a listing} off is confirmed in a second step"));
     const gone = off.flatMap(l => links.get(l.id).mark);
     if (on.length || gone.length) await together(pool, async run => { for (const id of gone) await chain(run, site, me, { voids: id }); for (const l of on) await chain(run, site, me, { a: at.mark, b: l.id }); });

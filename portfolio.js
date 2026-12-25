@@ -1867,9 +1867,9 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     };
   }
   /* For Direct Rentals (apps/7816010.js): the listings Genie is on for whose settings this member may change, a multi-unit
-     before its units; what stands on them under `entities` (the app's mark, its amounts), the oldest first; and, where `from` is
-     said, what the homeowner is paid for each confirmed stay that begins from that day to `to`, on the unit it was given before
-     that unit's multi-unit. { none } with nothing to read, null while it is still being read after `wait` milliseconds. */
+     before its units; what stands on them under `entities` (the app's mark, its amounts), the oldest first, but for a multi-unit,
+     which is not rented itself; and, where `from` is said, what the homeowner is paid for each confirmed stay that begins from
+     that day to `to`, on the unit it was given before that unit's multi-unit. { none } with nothing to read, null while it is still being read after `wait` milliseconds. */
   async function payouts(me, entities, { from = '', to = '', wait = 8000 } = {}) {
     const { r, st } = await begin(me);
     if (!st) return { none: true, listings: [], links: [], stays: [] };
@@ -1877,7 +1877,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const live = liveOf(st, await genieOf(st)), { any, may } = await sets(me, r), mine = new Map([...st.objs.values()].filter(o => standingListing(o) && live(o.id) && may(o)).map(o => [o.id, o]));
     const listings = [...mine.values()].map(o => { const p = parentOf(st, o), up = p && mine.has(p.id) ? p : null; return { id: o.id, h: o.handle, t: titleOf(o) || '@' + o.handle, up: up ? up.id : 0, multi: kindOfListing(o) === 'multi' || undefined, inactive: yes(o.f.Active) === false || undefined, cur: o.f.Currency || '', group: titleOf(up || o) }; })
       .sort((a, b) => ledgerOrder.titles(a.group, b.group) || (a.up || a.id) - (b.up || b.id) || (a.up ? 1 : 0) - (b.up ? 1 : 0) || ledgerOrder.titles(a.t, b.t)).map(({ group, ...l }) => l);
-    const links = (await linksOn(st, entities, o => mine.has(o.id))).map(l => ({ id: l.id, of: l.of, listing: l.o.id, value: l.value })), stays = [];
+    const links = (await linksOn(st, entities, o => mine.has(o.id) && kindOfListing(o) !== 'multi')).map(l => ({ id: l.id, of: l.of, listing: l.o.id, value: l.value })), stays = [];
     if (from) for (const o of st.objs.values()) {
       const a = o.kind === 'Reservations' ? day(o.f.CheckInDate) : ''; if (!a || a < from || a > to || !standing.wasSure((o.o.ReservationStatus || [])[0])) continue;
       const on = o.rel.map(id => mine.get(id)).filter(Boolean), at = on.find(x => kindOfListing(x) !== 'multi') || on[0]; if (at) stays.push({ listing: at.id, in: a, paid: num(o.f.OwnerRevenue), cur: o.f.Currency || at.f.Currency || '' });

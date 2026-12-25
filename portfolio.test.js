@@ -79,7 +79,7 @@ function make() {
     };
     // two listings of one home, each blocked while the other is booked; a house of two rooms; one that is turned off; and one of a connection somebody else runs
     put('Listings', 101, 'pFam', { Nickname: 'Home, family', Active: 'yes', Currency: 'CAD', CalendarBlocks: '2026-12-24 2027-01-02 owner r1 -' }, [411]);
-    put('Listings', 102, 'pPar', { Nickname: 'Home, party', Active: 'yes', Listed: 'no', Currency: 'CAD', CalendarBlocks: '* 2026-11-30 limit - -\n2026-12-24 2027-01-02 linked r1 pFam\n2026-12-28 2026-12-29 hand - - Painters in\n2027-01-10 * closed - -' }, [411, 412]);
+    put('Listings', 102, 'pPar', { Nickname: 'Home, party', Active: 'yes', Listed: 'no', Currency: 'CAD', CalendarBlocks: '* 2026-11-30 limit - -\n2026-12-24 2027-01-02 linked r1 pFam\n2027-01-04 2027-01-05 linked - pFam\n2026-12-28 2026-12-29 hand - - Painters in\n2027-01-10 * closed - -' }, [411, 412]);
     put('Listings', 103, 'pHouse', { Nickname: 'House', Active: 'yes', Currency: 'CAD' }, [431]); put('Listings', 104, 'pRoom', { Nickname: 'Room 1', Active: 'yes', Currency: 'CAD' }, [432, 103]);
     put('Listings', 105, 'pOff', { Nickname: 'Turned off', Active: 'no', Currency: 'CAD' }); put('Listings', 106, 'pTheirs', { Nickname: 'Theirs', Active: 'yes' }, [], 13);
     const stay = (id, pms, a, z, pay, on, status = 421, by = 11) => put('Reservations', id, pms, { GuestName: 'Guest ' + id, CheckInDate: a, CheckOutDate: z, Currency: 'CAD', ...(pay === null ? {} : { OwnerRevenue: pay }) }, [...on, status], by);
@@ -91,8 +91,9 @@ function make() {
   await test('Multi Calendar draws the nights a listing is blocked: which reservation of a linked listing blocks them, and never its own twice', async () => {
     const r = await ledger().reservations(ME, { view: 'calendar', status: 'booked', every: true, from: '2026-12-20', days: '30' }), lane = t => r.lanes.find(l => l.t === t);
     assert.deepStrictEqual(lane('Home, family').bars.map(b => [b.in, b.out]), [['2026-12-24', '2027-01-03']]); assert.deepStrictEqual(lane('Home, family').blocks, [], 'its own booking is its bar');
-    const [linked, hand, closed, ...more] = lane('Home, party').blocks; assert.deepStrictEqual(more, [], 'one that ended before these days is not among them');
+    const [linked, over, hand, closed, ...more] = lane('Home, party').blocks; assert.deepStrictEqual(more, [], 'one that ended before these days is not among them');
     assert.deepStrictEqual([linked.why, linked.a, linked.z, linked.of, linked.guest, linked.in, linked.out], ['linked', '2026-12-24', '2027-01-02', 'Home, family', 'Guest 201', '2026-12-24', '2027-01-03']); assert.ok(linked.stay && linked.oh);
+    assert.deepStrictEqual([over.why, over.of, over.stay], ['linked', 'Home, family', undefined], 'one a rule carried over from a block set by hand says the listing it was set on');
     assert.deepStrictEqual([hand.why, hand.note, hand.of], ['hand', 'Painters in', undefined]); assert.deepStrictEqual([closed.a, closed.z], ['2027-01-10', '']);
   });
   await test('each row of it says how it stands with its PMS and its tags, and a listing turned off there is given only where all are asked for', async () => {
@@ -104,7 +105,7 @@ function make() {
   await test('Direct Rentals is given the listings a member may change, and each confirmed stay by its check-in, on the room it is in before its house', async () => {
     const p = ledger(), got = await p.payouts(ME, [500], { from: '2026-12-01', to: '2026-12-31' }), by = id => got.listings.find(l => l.id === id);
     assert.deepStrictEqual(got.listings.map(l => l.t), ['Home, family', 'Home, party', 'House', 'Room 1', 'Turned off'], 'none of a connection of a space they do not run'); assert.deepStrictEqual([by(104).up, by(103).multi, by(103).up], [103, true, 0]);
-    assert.deepStrictEqual(got.stays.map(s => [s.listing, s.in, s.paid]), [[101, '2026-12-24', 900.5], [104, '2026-12-05', 200], [103, '2026-12-31', null]], 'a cancelled one earns nothing'); assert.deepStrictEqual(got.links.map(l => l.listing), [101, 102, 103, 105]);
+    assert.deepStrictEqual(got.stays.map(s => [s.listing, s.in, s.paid]), [[101, '2026-12-24', 900.5], [104, '2026-12-05', 200], [103, '2026-12-31', null]], 'a cancelled one earns nothing'); assert.deepStrictEqual(got.links.map(l => l.listing), [101, 102, 105], 'what stands on a multi-unit is not given: its units are rented, not the house');
     assert.strictEqual((await p.payouts({ id: 77 }, [500])).any, false, 'whoever only reads them runs nothing');
   });
   // Genie AI: what it is told of a property and a stay, by who the guest is

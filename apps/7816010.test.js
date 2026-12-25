@@ -4,7 +4,7 @@
 const assert = require('assert'), app = require('./7816010');
 class Say extends Error {} class Refuse extends Error {}
 const ID = { directrental: 1, directrentalrent: 2, directrentalhydro: 3, directrentaldeposit: 4, directrentallandlord: 5 }, SITE = { id: 9 }, ME = { id: 7 };
-// one house with two rooms, and a listing by itself
+// one house with two rooms, and a listing by itself; a stay is parked on the house
 const LISTINGS = [{ id: 10, h: 'House', t: 'House', up: 0, multi: true, cur: 'CAD' }, { id: 11, h: 'RoomA', t: 'Room A', up: 10, cur: 'CAD' }, { id: 12, h: 'RoomB', t: 'Room B', up: 10, cur: 'CAD' }, { id: 20, h: 'Loft', t: 'Loft', up: 0, cur: 'USD' }];
 const STAYS = [{ listing: 11, in: '2026-12-02', paid: 1000, cur: 'CAD' }, { listing: 12, in: '2026-12-31', paid: 500.5, cur: 'CAD' }, { listing: 10, in: '2026-11-30', paid: null, cur: 'CAD' }, { listing: 20, in: '2026-07-01', paid: 90, cur: 'USD' }, { listing: 20, in: '2026-07-09', paid: 70, cur: 'CAD' }];
 function world({ any = true } = {}) {
@@ -33,12 +33,12 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual(['3,200.50', '$3200', ' 45 ', '0', ''].map(app.amountOf), [3200.5, 3200, 45, 0, null]);
     for (const bad of ['abc', '-5', '1.234', '3200 a month', '99999999999']) assert.strictEqual(app.amountOf(bad), undefined, bad);
   });
-  await test('a listing chosen is a line with its terms and its months; a house has the stays of all its rooms', async () => {
-    const w = world(); await w.at.act(SITE, ME, { do: 'choose', on: ['House'] });
-    await w.at.act(SITE, ME, { do: 'set', listing: 'house', what: 'rent', value: '1,000' }); await w.at.act(SITE, ME, { do: 'set', listing: 'House', what: 'landlord', value: ' Ann\r\nann@example.com ' });
+  await test('a listing chosen is a line with its terms and its own months, and a unit says which house it is of', async () => {
+    const w = world(); await w.at.act(SITE, ME, { do: 'choose', on: ['RoomB'] });
+    await w.at.act(SITE, ME, { do: 'set', listing: 'roomb', what: 'rent', value: '1,000' }); await w.at.act(SITE, ME, { do: 'set', listing: 'RoomB', what: 'landlord', value: ' Ann\r\nann@example.com ' });
     const r = await w.at.page(ME, { day: '2026-12-24' }); assert.strictEqual(r.rows.length, 1);
-    const x = r.rows[0]; assert.deepStrictEqual([x.t, x.units, x.cur, x.rent, x.hydro, x.deposit, x.landlord], ['House', 2, 'CAD', 1000, null, null, 'Ann\nann@example.com']);
-    assert.deepStrictEqual(x.months.map(m => m.net), [-1000, -1000, -1000, -1000, -1000, 500.5]); assert.deepStrictEqual(r.choices.filter(c => c.on).map(c => c.h), ['House']); assert.strictEqual(r.choices[1].up, 'House');
+    const x = r.rows[0]; assert.deepStrictEqual([x.t, x.up, x.cur, x.rent, x.hydro, x.deposit, x.landlord], ['Room B', 'House', 'CAD', 1000, null, null, 'Ann\nann@example.com']);
+    assert.deepStrictEqual(x.months.map(m => m.net), [-1000, -1000, -1000, -1000, -1000, -499.5], 'not what the other room earned'); assert.deepStrictEqual(r.choices.map(c => [c.h, c.up, c.multi, c.on]), [['House', '', true, undefined], ['RoomA', 'House', undefined, undefined], ['RoomB', 'House', undefined, true], ['Loft', '', undefined, undefined]]);
     assert.deepStrictEqual(w.asked.pop(), { from: '2026-07-01', to: '2026-12-31' }); assert.strictEqual(await w.at.count(ME), 1);
     assert.ok(w.live().every(l => l.by === ME.id), 'written as the member');
   });
@@ -48,9 +48,9 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual(w.live().filter(l => l.of === 3).map(l => l.value), ['95.5']); assert.strictEqual((await set('')).chains, 1); assert.strictEqual(w.live().filter(l => l.of === 3).length, 0);
     await assert.rejects(set('a lot'), Say); await assert.rejects(w.at.act(SITE, ME, { do: 'set', listing: 'Loft', what: 'landlord', value: 'x'.repeat(4001) }), Say);
   });
-  await test('a house is chosen as a whole or room by room, never both', async () => {
-    const w = world(); await w.at.act(SITE, ME, { do: 'choose', on: ['House'] }); await assert.rejects(w.at.act(SITE, ME, { do: 'choose', on: ['RoomA'] }), Say);
-    await w.at.act(SITE, ME, { do: 'choose', on: ['RoomA', 'RoomB'], off: ['House'], confirmed: true }); assert.deepStrictEqual((await w.at.page(ME, { day: '2026-12-24' })).rows.map(x => [x.t, x.up]), [['Room A', 'House'], ['Room B', 'House']]);
+  await test('a multi-unit is never chosen, only its units are', async () => {
+    const w = world(); await assert.rejects(w.at.act(SITE, ME, { do: 'choose', on: ['RoomA', 'House'] }), e => e instanceof Say && /House is a multi-unit/i.test(e.message)); assert.strictEqual(w.live().length, 0, 'nothing of it is written');
+    await w.at.act(SITE, ME, { do: 'choose', on: ['RoomA', 'RoomB', 'Loft'] }); assert.deepStrictEqual((await w.at.page(ME, { day: '2026-12-24' })).rows.map(x => x.t), ['Room A', 'Room B', 'Loft']);
   });
   await test('taking one off is confirmed, and keeps what was written of it', async () => {
     const w = world(); await w.at.act(SITE, ME, { do: 'choose', on: ['Loft'] }); await w.at.act(SITE, ME, { do: 'set', listing: 'Loft', what: 'rent', value: '2000' });

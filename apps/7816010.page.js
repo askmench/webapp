@@ -34,7 +34,7 @@
   // a month in words, for whoever does not see the chart
   const drStays = k => k === 1 ? Tx('Say1CheckIn66tt', "1 check-in") : Tx('SayCheckIns615p', "{} check-ins", n(k));
   const drSaid = (x, m) => [drMonth(m.month, { month: 'long', year: 'numeric' }), Tx('SayIncomeFrom2mpu', "income {} from {}", drMoney(m.income, x.cur), drStays(m.stays)), Tx('SayRent4ejx', "rent {}", drMoney(x.rent || 0, x.cur)), Tx('SayHydro3q5s', "hydro {}", drMoney(x.hydro || 0, x.cur)), Tx('SayNetProfit69zg', "net profit {}", drMoney(m.net, x.cur))];
-  // the lines added up, one for each currency with more than one in it: a unit and a whole stand apart, so nothing is in two of them
+  // the lines added up, one for each currency with more than one in it
   const drSums = r => [...new Set(r.rows.map(x => x.cur))].map(cur => ({ cur, of: r.rows.filter(x => x.cur === cur) })).filter(s => s.of.length > 1).map(({ cur, of }) => { const add = f => drCents(of.reduce((s, x) => s + (f(x) || 0), 0));
     return { cur, count: of.length, rent: add(x => x.rent), hydro: add(x => x.hydro), deposit: add(x => x.deposit), months: r.months.map((month, i) => ({ month, ...Object.fromEntries(['stays', 'unpaid', 'other', 'income'].map(k => [k, add(x => x.months[i][k])])) })) }; });
   // the terms of a line, in the ledger's order (@DirectRentalsColumns), each under its name: `put` gives the field, or the words, of one
@@ -42,7 +42,7 @@
   function drRow(x) {
     const field = (k, name) => { const at = ' class="field' + (k === 'landlord' && x.landlord ? ' filled' : '') + '" data-drset="' + esc(x.h) + ':' + k + '" aria-label="' + esc(Tx('SayOf0d97', "{} of {}", name, x.t)) + '"';
       return k === 'landlord' ? '<textarea rows="2" maxlength="4000"' + at + '>' + esc(x.landlord) + '</textarea>' : '<input type="text" inputmode="decimal" autocomplete="off" placeholder="0" maxlength="14"' + at + ' value="' + esc(drTyped(x[k])) + '">'; };
-    return '<li class="drr" data-dr="' + esc(x.h) + '"><div class="drt"><button type="button" class="pflink" data-pfone="' + esc(x.h) + '">' + esc(x.t) + '</button><small>' + esc([x.cur, x.units ? pfUnits(x.units) : x.up].filter(Boolean).join(' · ')) + '</small></div>' + drChart(x, x.h) + drTerms(field) + '</li>';
+    return '<li class="drr" data-dr="' + esc(x.h) + '"><div class="drt"><button type="button" class="pflink" data-pfone="' + esc(x.h) + '">' + esc(x.t) + '</button><small>' + esc([x.cur, x.up].filter(Boolean).join(' · ')) + '</small></div>' + drChart(x, x.h) + drTerms(field) + '</li>';
   }
   const drSumsHTML = r => drSums(r).map(s => '<li class="drr"><div class="drt"><b>' + Hx('SayAllTogether24jw', "All {} together", n(s.count)) + '</b><small>' + esc(s.cur) + '</small></div>' + drChart(s, ':' + s.cur) + drTerms(k => k === 'landlord' ? null : '<b>' + esc(drMoney(s[k], s.cur)) + '</b>') + '</li>').join('');
   // What was typed is saved as its field is left. The charts that count it are drawn again; the fields stay as they are, so the next one can be written meanwhile
@@ -73,22 +73,20 @@
     const b = cell.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
     tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, b.left + b.width / 2 - w / 2)) + 'px'; tip.style.top = (b.top - h - 8 > 8 ? b.top - h - 8 : Math.min(innerHeight - h - 8, b.bottom + 8)) + 'px';
   }
-  // which of the listings Genie is on for are direct rentals: a multi-unit as a whole, or its units one by one, never both
+  // which of the listings Genie is on for are direct rentals: a listing by itself or a unit. A multi-unit is not rented itself: it is the heading its units stand under
   function drPick() {
     const r = dr.data; if (!r) return;
-    const title = new Map(r.choices.map(c => [c.h, c.t])), kids = new Map(); for (const c of r.choices) if (c.up) kids.set(c.up, [...(kids.get(c.up) || []), c]);
-    const line = (c, unit) => '<label class="drc' + (unit ? ' unit' : '') + '" data-find="' + esc(low(c.t)) + '"' + (unit ? ' data-up="' + esc(c.up) + '"' : '') + (unit && !kids.get(c.up).some(k => k.on) ? ' hidden' : '') + '><input type="checkbox" value="' + esc(c.h) + '"' + (c.on ? ' checked' : '') + '><span>' + esc(c.t) + (unit ? '<small class="drof">' + esc(title.get(c.up) || '') + '</small>' : '') + '</span>'
-      + (c.inactive ? '<small>' + esc(menuSay('ListingsPMSStatus', 'inactive')) + '</small>' : '') + (kids.has(c.h) ? '<button type="button" class="pflink" data-drunits="' + esc(c.h) + '">' + esc(pfUnits(kids.get(c.h).length)) + '</button>' : '') + '</label>';
+    const line = (c, of) => '<label class="drc" data-find="' + esc(low(of ? of.t + ' ' + c.t : c.t)) + '"><input type="checkbox" value="' + esc(c.h) + '"' + (c.on ? ' checked' : '') + '><span>' + esc(c.t) + '</span>' + (c.inactive ? '<small>' + esc(menuSay('ListingsPMSStatus', 'inactive')) + '</small>' : '') + '</label>';
+    const group = c => { const units = r.choices.filter(k => k.up === c.h); return units.length ? '<div class="drg" role="group" aria-label="' + esc(c.t) + '"><p>' + esc(c.t) + '</p>' + units.map(k => line(k, c)).join('') + '</div>' : ''; };
     const d = dialog(Tx('SayWhichListingsDoYouRentFromALandlord2w48', "Which {listings} do you rent from a landlord?"), pic('DirectRentals'), '<div class="tfind pffind">' + icon('search') + '<input class="field" type="search" data-drfind autofocus aria-label="' + esc(Tx('SaySearchTheListings', "Search the {listings}")) + '"></div>'
-      + '<div class="drlist">' + r.choices.filter(c => !c.up).map(c => line(c) + (kids.get(c.h) || []).map(k => line(k, true)).join('')).join('') + '</div><p class="hint">' + Hx('SayAMultiUnitIsChosenAsAWholeOrItsUnitsOneByOne53hz', "{A multi-unit} is chosen as a whole, or its units one by one: {a reservation} is counted once.") + '</p>' + dlgEnd(Tx('SaySave', "Save")));
+      + '<div class="drlist">' + r.choices.filter(c => !c.up).map(c => c.multi ? group(c) : line(c)).join('') + '</div><p class="hint">' + Hx('SayAMultiUnitIsNotRentedItselfChooseItsUnits6i64', "{A multi-unit} is not rented itself: choose its units.") + '</p>' + dlgEnd(Tx('SaySave', "Save")));
     dlgApp('DirectRentals');
-    const boxes = () => [...d.querySelectorAll('.drc input')], of = h => d.querySelector('.drc input[value="' + CSS.escape(h) + '"]');
-    d.querySelector('[data-drfind]').addEventListener('input', e => { const want = low(e.target.value).split(/\s+/).filter(Boolean); d.querySelector('.drlist').classList.toggle('found', want.length > 0);      // (a unit that is found says which multi-unit it is of)
-      for (const l of d.querySelectorAll('.drc')) l.hidden = want.length ? !want.every(w => l.dataset.find.includes(w)) : !!l.dataset.up && !(kids.get(l.dataset.up) || []).some(k => of(k.h).checked); });
-    d.querySelector('.drlist').addEventListener('click', e => { const b = e.target.closest('[data-drunits]'); if (!b) return; e.preventDefault(); const units = [...d.querySelectorAll('.drc[data-up="' + CSS.escape(b.dataset.drunits) + '"]')], shut = units.some(u => u.hidden); for (const u of units) u.hidden = !shut; });
-    d.querySelector('.drlist').addEventListener('change', e => { const c = r.choices.find(x => x.h === e.target.value); if (!c || !e.target.checked) return; if (c.up) { const head = of(c.up); if (head) head.checked = false; } else for (const k of kids.get(c.h) || []) of(k.h).checked = false; });
+    // a unit is found by its own name and by its multi-unit's; a heading with nothing found under it goes
+    d.querySelector('[data-drfind]').addEventListener('input', e => { const want = low(e.target.value).split(/\s+/).filter(Boolean);
+      for (const l of d.querySelectorAll('.drc')) l.hidden = !want.every(w => l.dataset.find.includes(w));
+      for (const g of d.querySelectorAll('.drg')) g.hidden = !g.querySelector('.drc:not([hidden])'); });
     const form = d.querySelector('form'); form.addEventListener('submit', async e => {
-      e.preventDefault(); const now = new Set(boxes().filter(b => b.checked).map(b => b.value)), on = r.choices.filter(c => !c.on && now.has(c.h)).map(c => c.h), off = r.choices.filter(c => c.on && !now.has(c.h)).map(c => c.h);
+      e.preventDefault(); const now = new Set([...d.querySelectorAll('.drc input:checked')].map(b => b.value)), on = r.choices.filter(c => !c.on && now.has(c.h)).map(c => c.h), off = r.choices.filter(c => c.on && !now.has(c.h)).map(c => c.h);
       if (!on.length && !off.length) return d.close();
       if (off.length && !(await sure(off.length === 1 ? Tx('SayTake1ListingOff74m5', "Take 1 {listing} off?") : Tx('SayTakeListingsOff3jue', "Take {} {listings} off?", n(off.length)), Tx('SayTakeOff', "Take off"), Tx('SayTheRentTheHydroTheDepositAndTheLandlordWritt7ph9', "The rent, the hydro, the deposit and the landlord written of it are kept, and are there again if you choose it again.")))) return;
       const done = await post('/api/directrentals', { do: 'choose', on, off, confirmed: off.length > 0 }).catch(() => null);

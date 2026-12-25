@@ -4899,15 +4899,14 @@ button.automore:hover { background: none; }
 .drtip .drsum .end { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--line); font-weight: 700; }
 .drlist { max-height: min(52vh, 460px); margin: 10px 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
 .drc { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line); cursor: pointer; }
-.drc:first-child { border-top: 0; }
-.drc[hidden] { display: none; }
+.drlist > :first-child { border-top: 0; }
+.drc[hidden], .drg[hidden] { display: none; }
 .drc:hover { background: var(--hover); }
 .drc span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .drc small { color: var(--muted); font-size: 12px; }
-.drc.unit { padding-left: 38px; }
-.drof { display: none; }
-.drlist.found .drc.unit { padding-left: 12px; }
-.drlist.found .drof { display: block; }
+.drg { border-top: 1px solid var(--line); }
+.drg > p { position: sticky; top: 0; z-index: 1; margin: 0; padding: 7px 12px; background: var(--soft); color: var(--muted); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.drg .drc { padding-left: 28px; }
 @media (max-width: 720px) { .drr { grid-template-columns: minmax(0, 1fr); } .drf { grid-template-columns: repeat(3, minmax(0, 1fr)); } .drf .dr-landlord { grid-column: 1 / -1; } }
 .cftip .cftv { margin: 6px 0; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: hidden; }
 .cftab tbody tr:hover > th, .cftab tbody tr:hover > td.none { background: var(--soft); }
