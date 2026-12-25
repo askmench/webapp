@@ -30,7 +30,7 @@ module.exports = ({ LEDGER, asWord, legend, q, quiet, typesNow, under }) => {
       const listed = new Set(typeTree.kinds.flatMap(k => k.types.map(t => t.id))); let gone = 0;
       for (const [id, c] of by) if (!listed.has(id)) { gone += c; by.delete(id); }
       const kinds = typeTree.kinds.map(k => ({ key: k.key, id: k.id, handle: k.handle, name: k.name, cover: k.cover, about: k.about, count: k.types.reduce((sum, t) => sum + (by.get(t.id) || 0), 0),
-        types: k.types.map(t => ({ id: t.id, handle: t.handle, name: t.name, group: t.group, mark: t.prefix === null ? '' : t.prefix + t.sign, icon: t.icon, about: t.about, count: by.get(t.id) || 0 })) }));
+        types: k.types.map(t => ({ id: t.id, handle: t.handle, name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign, icon: t.icon, about: t.about, count: by.get(t.id) || 0 })) }));
       const heads = new Map((await q(`SELECT id, handle, name, cover, bio FROM mench.entities WHERE id = ANY($1)`, [[LEDGER.stats, LEDGER.chains, LEDGER.forms, LEDGER.groups]])).map(u => [Number(u.id), asWord(u)]));
       const ids = async id => (await under(id)).map(x => x.id);
       // under intents: its forms, each with the intents that mention it. Under entities: its groups, each with the entities placed under it,

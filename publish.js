@@ -14,7 +14,7 @@ const born = require('./born');
 const naming = require('./naming');                            // the hashtag a title makes, by fixed rules
 
 const KIND = { follows: 32292, views: 31777, mentions: 13550, ideas: 4486 };   // the four kinds of link: each is an entity that lists its types
-const GROUPS = 3470452, INCLUDE = 4230, INTENT = 12273, ENTITY = 12274, VOID = 44395, LINKS = 31770;           // LINKS: @links, the entity that lists the four kinds in their order
+const INCLUDE = 4230, INTENT = 12273, ENTITY = 12274, VOID = 44395, LINKS = 31770;           // LINKS: @links, the entity that lists the four kinds in their order
 class Say extends Error {}                                  // something to tell the member, not a fault: answered as 400, or as the `status` it carries
 class Refuse extends Say {}                                 // what is not theirs to do: answered as 403 (server.js)
 // A hashtag somebody already holds: said to the member like any refusal, and marked, so that code which can choose another
@@ -80,19 +80,16 @@ async function readTypes(q) {
       (SELECT row_number FROM (SELECT l.entity_out, row_number() OVER (ORDER BY ${ledgerOrder.UNDER('l')}) FROM mench.links l
          WHERE l.entity_in = $2 AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL) o WHERE o.entity_out = u.id LIMIT 1) AS place
     FROM mench.entities u WHERE u.id = ANY($1)`, [Object.values(KIND), LINKS, INCLUDE]);
-  const rows = await q(`SELECT l.entity_in AS kind, l.entity_out AS id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio,
-      (SELECT g.name FROM mench.links gl JOIN mench.entities g ON g.id = gl.entity_in
-         JOIN mench.links gg ON gg.entity_out = g.id AND gg.entity_in = $2 AND gg.type = $3 AND gg.intent_in IS NULL AND gg.intent_out IS NULL
-        WHERE gl.entity_out = l.entity_out AND gl.type = $3 AND gl.intent_in IS NULL AND gl.intent_out IS NULL ORDER BY ${ledgerOrder.UNDER('gg')} LIMIT 1) AS grp
+  const rows = await q(`SELECT l.entity_in AS kind, l.entity_out AS id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio
     FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
-    WHERE l.entity_in = ANY($1) AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [Object.values(KIND), GROUPS, INCLUDE]);
+    WHERE l.entity_in = ANY($1) AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [Object.values(KIND), INCLUDE]);
   const kinds = Object.entries(KIND).map(([key, id]) => { const h = heads.find(x => Number(x.id) === id) || {};
     return { key, id, handle: h.handle || key, name: h.name || key, cover: h.cover || '', about: String(h.bio || '').split('\n')[0], place: Number(h.place || 99), types: [] }; })
     .sort((x, y) => x.place - y.place);
   const byId = new Map(), ref = { '@': new Map(), '#': new Map(), entity: new Map() };
   for (const r of rows) {
     const kind = kinds.find(k => k.id === Number(r.kind)), m = /^([+\-!?:;.,|=_~^*x]?)([@#])$/.exec(r.cover);     // a reference type's cover is its prefix and its sign
-    const t = { id: Number(r.id), kind: kind.key, handle: r.handle, name: r.name, group: r.grp || '', about: r.bio.split('\n')[0],
+    const t = { id: Number(r.id), kind: kind.key, handle: r.handle, name: r.name, about: r.bio.split('\n')[0],
       prefix: m ? (m[1] === 'x' ? '=' : m[1]) : null, sign: m ? m[2] : null, icon: m ? '' : r.cover };
     kind.types.push(t); byId.set(t.id, t);
     if (m && kind.key === 'mentions' && t.sign === '@') ref['@'].set(t.prefix, t);        // in an intent: # to @
@@ -210,7 +207,7 @@ async function preview(q, text, me, edit) {
     const want = s.creates ? null : wantOf(s, current ? Number(current.id) : 0);
     const same = want && before.find(l => !kept.has(l.id) && keyOf(l) === keyOf(want));
     if (same) kept.add(same.id);
-    return { sign: s.sign, prefix: s.prefix, type: s.as.name, about: s.as.about, group: s.as.group, as: s.as.id, creates: !!s.creates, value: s.value || '',
+    return { sign: s.sign, prefix: s.prefix, type: s.as.name, about: s.as.about, as: s.as.id, creates: !!s.creates, value: s.value || '',
       id: s.creates ? null : s.node.id, name: s.creates ? s.name : s.sign === '@' ? s.node.handle : s.node.hashtag, title: s.creates ? '' : s.sign === '@' ? s.node.name : s.node.title,
       hidden: !!parsed.lines[s.line].bare && s.sign === '#', state: !current ? '' : same ? 'kept' : 'new',
       limit: !!(limiter && !s.creates && s.as && limiter.limits.includes(s.as.id)) || undefined };      // a reference that limits who reads the intent: the writer's lock shuts on it

@@ -61,7 +61,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
     if (!s) return null;
     return (await run(/^\d{1,18}$/.test(s) ? `SELECT id, version, handle, name, cover, bio, creator FROM mench.entities WHERE id = $1` : `SELECT id, version, handle, name, cover, bio, creator FROM mench.entities WHERE lower(handle) = lower($1)`, [s]))[0] || null;
   };
-  const followTypes = async () => (await pub.types(q)).kinds.find(k => k.key === 'follows').types.map(t => ({ id: t.id, name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign, group: t.group }));
+  const followTypes = async () => (await pub.types(q)).kinds.find(k => k.key === 'follows').types.map(t => ({ id: t.id, name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign }));
   const viewTypes = async () => (await pub.types(q)).kinds.find(k => k.key === 'views').types.map(t => t.id);
 
   /* ---------- the dropdowns: the ledger's lists, cut down to what this code can carry out ---------- */

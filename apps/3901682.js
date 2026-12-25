@@ -100,7 +100,7 @@ const ENDPOINTS = [
     run: async c => { const r = got(await c.inner('GET', '/ledger.json')); return { chains: num(r.chains), entities: num(r.entities), intents: num(r.intents), links: num(r.links), newest: r.last || null, checked: r.verified ? { chains: num(r.verified.chains), failing: num(r.verified.bad), at: r.verified.at } : undefined }; } },
   { key: 'APITypes', group: 'read', needs: 'none', method: 'GET', path: '/types',
     params: [], answer: { kinds: [{ kind: 'mentions', name: EG.mentions, types: [{ name: EG.mention, mark: '@', about: EG.mentionAbout }] }] },
-    run: async c => ({ kinds: (await c.types()).kinds.map(k => ({ kind: k.key, name: k.name, about: k.about, types: k.types.map(t => ({ name: t.name, handle: t.handle, mark: t.prefix === null ? null : t.prefix + t.sign, group: t.group || undefined, about: t.about })) })) }) },
+    run: async c => ({ kinds: (await c.types()).kinds.map(k => ({ kind: k.key, name: k.name, about: k.about, types: k.types.map(t => ({ name: t.name, handle: t.handle, mark: t.prefix === null ? null : t.prefix + t.sign, about: t.about })) })) }) },
   { key: 'APISearch', group: 'read', needs: 'none', method: 'GET', path: '/search',
     params: [{ name: 'q', in: 'query', required: true, about: () => Sx('SayWhatToLookFor', "What to look for"), eg: 'coffee' }], answer: { q: 'coffee', entities: [{ handle: 'CoffeeClub', name: EG.club }], intents: [{ hashtag: 'HowToBrewFilterCoffee', title: EG.title }] },
     run: async c => { const q = str(c.query.get('q')); if (!q) throw new Fail(400, Sx('SaySayWhatToLookForWithQ8tgk', "Say what to look for with ?q=")); const r = got(await c.inner('GET', '/api/search?full=1&q=' + enc(q.slice(0, 300))));

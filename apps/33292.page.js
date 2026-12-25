@@ -1,15 +1,14 @@
   /* ---------- the ledger in numbers ----------
      Laid out as the ledger lays it out. @stats lists its parts, each part lists what it holds, and every name, icon and
      description on the page is that entity's own on the ledger. Nothing here is named by this code. */
-  const groupsOf = k => { const g = new Map(); for (const t of k.types) { const key = t.group || ''; if (!g.has(key)) g.set(key, []); g.get(key).push(t); } return [...g]; };
   function statValues(s) {
     const v = { chains: s.chains };
     for (const sec of s.sections || []) { v['s_' + sec.id] = sec.count; for (const it of sec.items || []) { v['i_' + it.id] = it.count; for (const r of it.rows || []) v['r_' + it.id + '_' + r.id] = r.count; } }
-    for (const k of s.kinds) { v['k_' + k.key] = k.count; groupsOf(k).forEach(([, list], i) => { v['g_' + k.key + '_' + i] = list.reduce((sum, t) => sum + t.count, 0); }); for (const t of k.types) v['t_' + t.id] = t.count; }
+    for (const k of s.kinds) { v['k_' + k.key] = k.count; for (const t of k.types) v['t_' + t.id] = t.count; }
     return v;
   }
-  // The page is a tree, as the ledger is: the chains, their three parts, what each part holds, the groups inside those,
-  // and under each group its types. Every level opens and closes, and stands further in than the one above it, with a
+  // The page is a tree, as the ledger is: the chains, their three parts, what each part holds, and under each of the four
+  // kinds of link its types, in one list. Every level opens and closes, and stands further in than the one above it, with a
   // line down its side to show what it belongs to. A share is how much of the level above a row makes up. For an
   // administrator each type also leads to its chains themselves, on the ledger page.
   // a share of every chain on the ledger, voids included, to one decimal: the parts of the page add up to 100%
@@ -21,16 +20,16 @@
     const named = u => '<span class="nmn"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '>' + esc(u.name) + '</span>';
     const row = (ic, u, key, type) => '<div class="leaf"><a class="st' + (v[key] ? '' : ' zero') + '" href="/@' + esc(u.handle) + '"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '><span class="ico">' + ic + '</span><span class="nm">' + esc(u.name) + '</span>' + pc(key) + b(key) + '</a>'
       + (type && ME && ME.admin ? '<a class="stgo" href="' + urlOf('ledger') + '?type=' + type + '" title="' + Hx('SayItsChainsOn0mpi', "Its {chains}, on {}", (esc(W('history')))) + '" aria-label="' + Hx('SayTheChainsOf9rey', "The {chains} of {}", esc(u.name)) + '">' + icon('chevron-right') + '</a>' : '') + '</div>';
-    const group = (title, key, of, rows) => '<details class="grp"><summary><h3><span>' + title + '</span>' + (key ? pc(key, of) + b(key) : '') + '</h3></summary><div class="kids">' + rows + '</div></details>';
+    const group = (title, rows) => '<details class="grp"><summary><h3><span>' + title + '</span></h3></summary><div class="kids">' + rows + '</div></details>';
     const kindOf = id => s.kinds.find(k => k.id === id);
     const part = sec => {
       const top = '<h2 class="sec"><span><span class="ico">' + coverIcon(sec.cover) + '</span>' + named(sec) + '</span>' + pc('s_' + sec.id, 'chains') + b('s_' + sec.id) + '</h2>', hint = sec.about ? '<p class="hint pad">' + esc(sec.about) + '</p>' : '';
       const kids = sec.is === 'nodes' ? sec.items.map(it => '<details class="kind" data-h="' + esc(it.handle) + '" id="st-i' + it.id + '"><summary><span class="ico">' + coverIcon(it.cover) + '</span><span class="nm">' + named(it) + '</span>' + pc('i_' + it.id, 's_' + sec.id) + b('i_' + it.id) + '</summary>'
           + (it.about ? '<p class="hint pad">' + esc(it.about) + '</p>' : '')
-          + '<div class="kids">' + (it.list ? group(named(it.list), '', '', it.rows.map(r => row(coverIcon(r.cover), r, 'r_' + it.id + '_' + r.id)).join('')) : it.rows.map(r => row(coverIcon(r.cover), r, 'r_' + it.id + '_' + r.id)).join('')) + '</div></details>').join('')
+          + '<div class="kids">' + (it.list ? group(named(it.list), it.rows.map(r => row(coverIcon(r.cover), r, 'r_' + it.id + '_' + r.id)).join('')) : it.rows.map(r => row(coverIcon(r.cover), r, 'r_' + it.id + '_' + r.id)).join('')) + '</div></details>').join('')
         : sec.is === 'links' ? sec.kinds.map(kindOf).map(k => '<details class="kind" data-h="' + esc(k.handle) + '" id="st-k' + k.id + '"><summary><span class="ico">' + coverIcon(k.cover) + '</span><span class="nm">' + named(k) + '</span>' + pc('k_' + k.key, 's_' + sec.id) + b('k_' + k.key) + '</summary>'
           + (k.about ? '<p class="hint pad">' + esc(k.about) + '</p>' : '')
-          + '<div class="kids">' + groupsOf(k).map(([g, list], i) => { const rows = list.map(t => row(typeIcon(t), t, 't_' + t.id, t.id)).join(''); return g ? group(esc(g), 'g_' + k.key + '_' + i, 'k_' + k.key, rows) : rows; }).join('') + '</div></details>').join('') : '';
+          + '<div class="kids">' + k.types.map(t => row(typeIcon(t), t, 't_' + t.id, t.id)).join('') + '</div></details>').join('') : '';
       return kids ? '<details class="part" data-h="' + esc(sec.handle) + '"' + (sec.is === 'nodes' || sec.is === 'links' ? ' open' : '') + ' id="st-s' + sec.id + '"><summary>' + top + '</summary>' + hint + '<div class="kids">' + kids + '</div></details>' : '<div class="part" id="st-s' + sec.id + '">' + top + hint + '</div>';
     };
     return '<div class="stats' + (ME && ME.admin ? ' stadm' : '') + '"><div class="total">' + b('chains') + (s.total ? '<span><span class="pulse"></span><a href="/@' + esc(s.total.handle) + '"' + (s.total.about ? ' title="' + esc(s.total.about) + '"' : '') + '>' + esc(s.total.name) + '</a></span>' : '') + '</div>'
@@ -47,7 +46,7 @@
   // type, each level set in from the one above with its own count and share. Closing it closes only that one.
   document.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('.stats details.kind') && d.open) d.querySelectorAll('details').forEach(x => { x.open = true; }); }, true);
   const statShape = s => JSON.stringify([s.app, s.total, s.every, (s.sections || []).map(x => [x.id, x.name, x.cover, x.about, x.is, x.kinds, (x.items || []).map(i => [i.id, i.name, i.cover, i.about, i.list, i.rows.map(r => [r.id, r.name, r.cover, r.about])])]),
-    s.kinds.map(k => [k.name, k.cover, k.about, k.types.map(x => [x.id, x.name, x.mark, x.group, x.icon, x.about])])]);
+    s.kinds.map(k => [k.name, k.cover, k.about, k.types.map(x => [x.id, x.name, x.mark, x.icon, x.about])])]);
   let statsDrawn = '';
   const statsPage = s => { statsDrawn = statShape(s); document.title = (s.app ? s.app.name : W('stats')) + ' | ' + SITE.name;
     return '<div class="head"><h1><span class="apn">' + (s.app ? coverIcon(s.app.cover) + esc(s.app.name) : esc(W('stats'))) + '</span><a class="btn line small" href="' + urlOf('ledger') + '">' + esc(W('history')) + '</a></h1></div>' + statsHtml(s); };
