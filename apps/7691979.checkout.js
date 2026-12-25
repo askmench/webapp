@@ -20,7 +20,7 @@
                     extended: the same guest checks in again at the same listing on the day they check out. Its task, while still
                     open, is Cancelled, and the people it is given to are told why in a comment on it
      left           what a person has to look at, in Task Mapper: the task of a reservation that was cancelled or moved once its guest
-                    could be in, since the room may have been slept in, and that of one moved to a listing with no template, as one is
+                    could be in, since the room may have been slept in (when that was, the ledger says: the link its PMS wrote), and that of one moved to a listing with no template, as one is
                     parked until it has a room
      another room   a reservation at another listing than its task: the listing it is at has a template, a space and cleaners of its own, so
                     it gets a task of its own there
@@ -199,6 +199,15 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     return first >= 0 && hands.includes(N(had[first].app));
   }
 
+  // whether the guest of a reservation could be in when it came to stand as it does: the newest of what its PMS wrote of its status and its listing,
+  // on the clock where the home stands. Where the ledger does not say when, it is asked of now
+  async function sleptIn(b, zone, nowAt) {
+    if (!begun(b, nowAt)) return false;
+    const lists = Object.values(await idsOf(q, ['PMSReservationStatus', 'Listings'])).map(N).filter(Boolean), bare = l => `${l}.type = ${INCLUDE} AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL`;
+    const [r] = await q(`SELECT max(c.time) AS at FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_out = $1 AND ${bare('l')} AND EXISTS (SELECT 1 FROM mench.links o WHERE o.entity_out = l.entity_in AND o.entity_in = ANY($2::bigint[]) AND ${bare('o')})`, [b.id, lists]);
+    return !(r && r.at) || begun(b, here(zone, new Date(r.at).getTime()).at);
+  }
+
   async function sync(site, me, { days = AHEAD.days, dry = false, loop = '', only = null } = {}) {
     if (!me) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
     // the days a run says it is of are the site's. It may be a day earlier or later where a home stands, so what is read reaches a day further both ways
@@ -244,8 +253,8 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     const titleOf = (x, l) => plain(fillTitle(format, namesOf(x, l)));
     const tell = async (tag, words) => { if (dry) return; try { await tasks.comment(site, me, { task: tag, text: words }); } catch (e) { report.notes.push(Sx('SayItsPeopleWereNotTold3da0', "#{}: its people were not told ({})", tag, String(e.message || e).slice(0, 80))); } };
     const one = async t => { const c = await tasks.one(site, me, t.hashtag).catch(() => null); return c && c.hashtag && !c.locked ? c : null; };
-    // one left for a look says the room it is for, where it was named after the one its guest moved to
-    const nameItsRoom = async (t, x) => { const own = listingOf.get(t.listing), to = listingOf.get(x.b.listing), c = own && to && own !== to ? await one(t) : null; if (!c || String(c.title || '').trim() !== titleOf(x, to)) return;
+    // one left for a look says the room it is for, where it was named after another its guest was moved to
+    const nameItsRoom = async (t, x) => { const own = listingOf.get(t.listing), c = own ? await one(t) : null, title = String((c || {}).title || '').trim(); if (!c || !data.listings.some(l => l !== own && titleOf(x, l) === title)) return;
       if (!dry) await tasks.edit(site, me, { task: t.hashtag, title: titleOf(x, own) }); report.retitled.push({ hashtag: t.hashtag, listing: own.title, day: t.day }); };
     const roomDay = b => data.home(b.listing) + ' ' + b.out, dayTask = new Map();      // one cleaning a room a day: two checkouts of one listing on one day (a double booking) make one task
     for (const [t, xs] of of) if (t.state !== 'Cancelled') dayTask.set(roomDay(xs[0].b), t.hashtag);
@@ -254,7 +263,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     for (const t of over.filter(t => t.day >= there(t.listing).today)) {
       const x = stays.find(x => x.b.id === t.bookings[0]), at = data.title(t.listing || x.b.listing), day = t.day, moved = x.need && data.home(x.b.listing) !== data.home(t.listing);
       const second = !!t.listing && t.state === 'Pending' && dayTask.has(roomDay({ listing: t.listing, out: day }));      // that room has its cleaning that day, for another guest
-      if (!second && (x.why === 'elsewhere' || (x.why !== 'extended' && begun(x.b, there(t.listing || x.b.listing).at)))) { report.left.push({ hashtag: t.hashtag, listing: at, day, why: x.why || 'elsewhere' }); await nameItsRoom(t, x); continue; }
+      if (!second && (x.why === 'elsewhere' || (x.why !== 'extended' && await sleptIn(x.b, data.zone(t.listing || x.b.listing) || own, there(t.listing || x.b.listing).at)))) { report.left.push({ hashtag: t.hashtag, listing: at, day, why: x.why || 'elsewhere' }); await nameItsRoom(t, x); continue; }
       if (!(await one(t))) continue;
       const why = x.why === 'extended' ? Sx('SayTheGuestExtendedTheirStayTheyCheckInAgainOnS7vzd', "the {guest} extended their stay: they check in again on {}, so there is no checkout to clean", dayName(x.b.out)) : x.why === 'deleted' ? Sx('SayItsReservationWasDeleted7ye6', "its {reservation} was deleted")
         : moved ? Sx('SayTheGuestMovedTo2fqz', "the {guest} moved to {}", data.title(x.b.listing)) : Sx('SayItsReservationWasCancelled5g30', "its {reservation} was cancelled");
