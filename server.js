@@ -1068,6 +1068,11 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   const textOf = r => bodies.get(String(r.id)) ?? '';
   const valueOf = async (intentId, v) => !v ? '' : !limited.has(String(intentId)) || opened.has(String(intentId)) ? v : '';
   const names = await lookup(rows.map(textOf), rows.map(r => r.creator));
+  // an intent that wears a code in place of a hashtag (S and fourteen signs: publish.js) is named in the words of another by what it says first, to whoever may
+  // read it. Not on a line of its own, where it is led on to and shows as itself
+  const coded = [...new Set(rows.flatMap(r => textOf(r).split('\n').filter(l => !/^\s*#\d+\s*$/.test(l)).flatMap(l => [...l.matchAll(/#(\d+)(?![A-Za-z0-9])/g)].map(m => Number(m[1])))))].filter(id => /^S[0-9a-f]{14}$/.test(names.pn.get(id) || '')), titled = new Map();
+  if (coded.length) { const heads = await q(`SELECT p.id, p.hashtag, p.creator, ${pub.TITLE_PLAIN('p.body')} AS body FROM mench.intents p WHERE p.id = ANY($1::bigint[])`, [coded]), { bodies: firsts } = await readFor(heads), call = await lookup([...firsts.values()].filter(Boolean));
+    for (const h of heads) titled.set('#' + h.hashtag, named(String(firsts.get(String(h.id)) || ''), call).trim()); }
   // the photos and videos an intent shows: the entities it references that stand for a file, in the order it names them. And the pages of the web
   // it names, each with its address (webpages.js)
   const shows = new Map(), fileIds = new Set(), sites = new Map(), pagesUnder = await webPages.list(), told = id => !limited.has(id) || opened.has(id);
@@ -1111,7 +1116,7 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
     const secret = limited.has(String(r.id)), said = r.said ? saids.get(String(r.id) + ':' + r.link) : undefined;
     const s = r.stats || {}, n = k => Number(s[k] || 0), ins = within.get(String(r.id)) || {};
     return { id: Number(r.id), hashtag: r.hashtag, title, text, is: isOf(textOf(r), names),
-      known: [...known].map(k => { const at = (sites.get(String(r.id)) || {})[k.slice(1)]; return at && k[0] === '@' ? k + ' ' + at : k; }),      // the references in the text that exist, so the page links those and nothing else; after the name of a page of the web, its address
+      known: [...known].map(k => { const says = k[0] === '@' ? (sites.get(String(r.id)) || {})[k.slice(1)] : titled.get(k); return says ? k + ' ' + says : k; }),      // the references in the text that exist, so the page links those and nothing else; after the name of a page of the web, its address, and after a code what its intent says first
       files: shows.get(String(r.id)) || [],
       time: r.time, author: { id: Number(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' },
       counts: { views: n(T.start) + n(T.cont) + n(T.seen), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply), reposts: social.TYPE.repost ? n(social.TYPE.repost) : 0, quotes: quoted.get(String(r.id)) || 0 }, poll: polls.get(String(r.id)), asked: asks.get(Number(r.id)), quoting: quoting.get(String(r.id)), shape: shaped.has(String(r.id)) ? shapeOut(shaped.get(String(r.id))) : undefined, lang: langOf(r.body), pinned: !!r.pinned, limited: r.open === false, granted: r.granted === true || undefined,

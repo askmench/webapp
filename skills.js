@@ -302,8 +302,9 @@ async function sayAnew({ pool, q, pub, site, by = tray.by, changes, log = () => 
   let said = 0; if (!changes.length) return 0;
   const theirs = await born.idsOf(q, [...new Set([by, ...changes.map(c => c.by)])].filter(h => typeof h === 'string' && h)), who = h => theirs[String(h || '').toLowerCase()] || site.id, writer = who(by);
   for (const { intent, by: own = by, ...says } of changes) {
-    // (an intent keeps an entity it names by its number, so that is how one is looked for, and written)
-    const at = await born.idsOf(q, [...(says.was + says.now).matchAll(/@([A-Za-z0-9]+)/g)].map(m => m[1])), byNumber = t => t.replace(/@([A-Za-z0-9]+)/g, (all, h) => at[h.toLowerCase()] ? '@' + at[h.toLowerCase()] : all), c = { intent, was: byNumber(says.was), now: byNumber(says.now) };
+    // (an intent keeps an entity or an intent it names by its number, so that is how one is looked for, and written: here each by the name it was born with)
+    const all = says.was + '\n' + says.now, named = (/** @type {RegExp} */ of) => [...new Set([...all.matchAll(of)].map(m => m[1]))], at = await born.idsOf(q, named(/@([A-Za-z0-9]+)/g)), tags = await born.intentsOf(q, named(/#([A-Za-z0-9]+)/g));
+    const byNumber = (/** @type {string} */ t) => t.replace(/([@#])([A-Za-z0-9]+)/g, (it, sign, h) => { const id = sign === '@' ? at[h.toLowerCase()] : tags.get(h.toLowerCase()); return id ? sign + id : it; }), c = { intent, was: byNumber(says.was), now: byNumber(says.now) };
     const id = (await born.intentsOf(q, [c.intent])).get(c.intent.toLowerCase()), [p] = id ? await q(`SELECT id, body, creator FROM mench.intents WHERE id = $1`, [id]) : [];
     if (!p || ![N(site.id), N(writer)].includes(N(p.creator)) || !String(p.body).includes(c.was) || (c.now.includes(c.was) && String(p.body).includes(c.now))) continue;      // (what is added to a sentence keeps it: said once, and not at every start)
     await pub.publish(pool, q, { site, me: { id: who(own), admin: true }, text: String(p.body).split(c.was).join(c.now), edit: N(p.id), language: 'en', trusted: true }).then(() => { said++; }, e => log('#' + c.intent + ' was not said anew: ' + String(e && e.message).slice(0, 160)));

@@ -2613,7 +2613,8 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 .frow a b, .frow a small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .frow a small { color: var(--muted); font-size: 12.5px; }
 .ftags { display: flex; flex-wrap: wrap; gap: 8px; }
-.ftag { display: inline-flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border: 1px solid var(--line); border-radius: 999px; }
+.ftag { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 4px 4px 10px; border: 1px solid var(--line); border-radius: 999px; }
+.ftag .tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ftag .btn { flex: none; }
 .fend { margin-top: 18px; text-align: center; }
 @media (max-width: 560px) { .fgrid { grid-template-columns: minmax(0, 1fr); } }
 .vsite { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; color: var(--blue); font-size: 14px; text-decoration: none; }
@@ -3050,7 +3051,7 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 
 /* All Models, the index (models.js) */
 .am { padding-bottom: 40px; }
-.amlead { margin: 0; padding: 12px 16px; font-size: 15px; }
+.amlead { margin: 0; padding: 12px 16px; font-size: 15px; } .amdo { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0 16px 12px; }
 .amchips { padding: 0 16px 10px; }
 .ampromo { margin: 0 16px 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
 .ampromo h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 15px; }
@@ -3964,7 +3965,7 @@ body:has(.tmass:not([hidden])) .toast { bottom: 84px; }
 .agrlist { border-top: 1px solid var(--line); }
 .agrintent { padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .agrhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.agrhead a b { font-size: 16px; } .agrhead small { flex: 1; min-width: 120px; font-size: 13px; }
+.agrhead a b { font-size: 16px; } .agrhead small { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
 .agrhead .btn { flex: none; align-self: center; }
 .agrnone { margin: 8px 0 0; font-size: 14px; }
 .agrline { display: flex; align-items: center; gap: 12px; padding: 10px 0 0; margin-top: 10px; border-top: 1px dashed var(--line); min-width: 0; }
@@ -5287,7 +5288,7 @@ dialog.cxtdlg .fl small { display: block; }
 .agc { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 0 0 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .agh { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: start; }
 .agi { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--soft); }
-.agn p { margin: 2px 0 0; font-size: 14px; }
+.agn { min-width: 0; overflow-wrap: anywhere; } .agn p { margin: 2px 0 0; font-size: 14px; }
 .agn code { font-size: 12.5px; }
 .agr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 14px; }
 .agl { flex: none; width: 104px; color: var(--muted); font-size: 13px; }

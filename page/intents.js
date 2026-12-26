@@ -32,17 +32,18 @@
   // other does. An app that needs a superpower is offered to whoever holds it.
   const appLoad = (name, at) => { const a = at && (LEDGER.appsOnIntent || {})[String(name).toLowerCase()]; if (!a || !opensTo(a)) return '';
     return ' <a class="appref" href="' + esc(a.to.replace('{intent}', encodeURIComponent(at))) + '" title="' + esc(a.app) + '">' + Hx('SayLoadApp', "Load {app}") + '</a>'; };
-  // The references an intent resolved, as the server says them: each name that exists and, after the name of a page of the web, its address.
+  // The references an intent resolved, as the server says them: each name that exists and, after the name of a page of the web, its address,
+  // and after the code of an intent that has no hashtag of its own what it says first, which is what it is called in the words of another.
   // Beside a reference to such a page stands a link to the page itself, named by its site: what an answer cites is one press away
-  const refsOf = known => { const out = new Set(), at = new Map(); for (const k of known || []) { const [name, page] = String(k).split(' '); out.add(name).add(name.toLowerCase()); if (page) at.set(name.toLowerCase(), page); } out.at = at; return out; };
+  const refsOf = known => { const out = new Set(), at = new Map(); for (const k of known || []) { const [name] = String(k).split(' ', 1), says = String(k).slice(name.length + 1); out.add(name).add(name.toLowerCase()); if (says) at.set(name.toLowerCase(), says); } out.at = at; return out; };
   const pageLink = (name, real) => { const at = real && real.at && real.at.get('@' + name.toLowerCase()); let host = ''; try { host = at ? new URL(at).hostname.replace(/^www\./, '') : ''; } catch (e) { /* no address */ }
     return host ? ' <a class="appref" href="' + esc(at) + '" rel="noopener nofollow" target="_blank">' + esc(host) + '</a>' : ''; };
   const refsIn = (escaped, real, at) => escaped.replace(REF_AT, (all, lead, prefix, sign, typed) => {
     const name = typed.replace(/[._]+$/, ''), tail = typed.slice(name.length);     // a full stop after a name belongs to the sentence
     if (real && !real.has(sign + name) && !real.has((sign + name).toLowerCase())) return all;
     const why = limitSay(prefix + sign, sign + name);       // a reference that limits who reads the intent: a lock beside it says how
-    const load = sign === '@' && !prefix ? appLoad(name, at) + pageLink(name, real) : '';
-    return lead + '<a class="' + (sign === '#' ? 'tag' : 'at') + ' ref" href="/' + (sign === '@' ? '@' : '') + name + '">' + prefix + sign + name + '</a>'
+    const load = sign === '@' && !prefix ? appLoad(name, at) + pageLink(name, real) : '', says = sign === '#' && real && real.at && real.at.get('#' + name.toLowerCase());
+    return lead + '<a class="' + (sign === '#' ? 'tag' : 'at') + ' ref" href="/' + (sign === '@' ? '@' : '') + name + '"' + (says ? ' title="#' + name + '">' + esc(shortOf(says, 60).text.replace(/[\s,;:.]+…$/, '…')) : '>' + prefix + sign + name) + '</a>'
       + (why ? '<button type="button" class="rlock" data-rlock="' + esc(why) + '" aria-label="' + esc(why) + '" title="' + esc(why) + '">' + icon('lock') + '</button>' : '') + tail + load;
   });
   // An intent's title as it is shown: its references drawn as they are in its words. `loads`: with the link that loads an app it names
