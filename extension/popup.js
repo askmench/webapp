@@ -13,7 +13,7 @@ const I = {
   key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14.5 8.5l2.5 2.5"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', dice: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/>',
-  code: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', open: '<path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>'
+  tick: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', code: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', open: '<path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>'
 };
 const icon = n => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + I[n] + '</svg>';
 let state = null, tab = null, words = '', adding = false, sites = [];
@@ -34,9 +34,11 @@ function wireUpdate() { const u = $('update'); if (u) u.onclick = e => { e.preve
 function drawSignedOut() {
   $('who').innerHTML = '';
   const host = (() => { try { return new URL(state.server).host; } catch (e) { return state.server; } })();
+  const line = text => '<li>' + icon('tick') + '<span>' + text + '</span></li>';
   main.innerHTML = updateLine() + '<div class="hero"><img class="logo" src="icons/icon.svg" alt=""><h1>' + Hx('SayMenchForChrome1sht', "{Mench for Chrome}") + '</h1>'
-    + '<p>' + Hx('SayYourMenchCredentialsWhereYouSignInSavedAndUp2tl3', "Your {Mench} {credentials} where you sign in, saved and updated when you say so. Snap any page to see what {Mench} holds that it speaks of.") + '</p>'
-    + '<button class="btn wide" id="connect">' + Hx('SayConnectToMench7nc1', "Connect to {Mench}") + '</button>'
+    + '<ul class="gives" aria-label="' + Hx('SayWhatGoesToMench33rc', "What goes to {Mench}") + '">' + line(Hx('SayPasswordsYouSaveAreLockedHereWithAKeyThatOnl55pl', "Passwords you save are locked here with a key that only you have. {Mench} keeps them and can open none.")) + line(Hx('SayAPageYouOpenSnapOnIsReadHereItsAddressTheNam8z0g', "A page you open Snap on is read here. Its address, the names on it and the ideas you pick go to {Mench}."))
+      + line(Hx('SayWhichOtherPagesYouOpenStaysHereNothingIsSold3x8c', "Which other pages you open stays here. Nothing is sold, or used for ads.")) + '</ul>'
+    + '<button class="btn wide" id="connect">' + Hx('SayAgreeAndConnect', "Agree and connect") + '</button>' + (state.policy ? '<a class="quiet" href="' + esc(state.server + state.policy) + '" target="_blank" rel="noopener">' + Hx('SayPrivacyPolicy', "Privacy policy") + '</a>' : '')
     + '<div class="srv"><span>' + Hx('SayServer0rja', "Server: {}", esc(host)) + '</span>·<button id="srvopen">' + Hx('SayChange', "Change") + '</button></div></div>'
     + '<form class="srvform" id="srvform"><input class="field" id="srv" placeholder="https://mench.com" value="' + esc(state.server) + '" spellcheck="false"><button class="btn small">' + Hx('SayUseThisServer', "Use this server") + '</button></form>';
   wireUpdate();

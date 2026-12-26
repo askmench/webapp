@@ -5427,6 +5427,7 @@ dialog.cxtdlg .fl small { display: block; }
 .mfcw { flex: 1; min-width: 0; display: grid; } .mfcw b, .mfcw small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mfcname { display: grid; gap: 6px; font-weight: 500; }
 .mfcpair, .mfcdone { margin: 8px 16px 40px; }
+.mfcgives { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 10px; font-size: 14.5px; } .mfcgives li { display: flex; gap: 10px; } .mfcgives .ic, .mfcgives i { flex: none; margin-top: 3px; color: var(--green); }
 .mfcold { border-color: var(--ink); } .mfcstate.mfcold > .ic, .mfcstate.mfcold > i { color: var(--ink); }
 
 .srck { display: flex; align-items: center; gap: 8px; font-size: 14.5px; cursor: pointer; } .srck input { width: 16px; height: 16px; margin: 0; }

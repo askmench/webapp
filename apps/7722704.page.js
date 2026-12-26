@@ -28,7 +28,7 @@
     const word = new URLSearchParams(location.search).get('pair') || '';
     if (word) return mfcPairPage(word);
     const [r, ext, offered] = await Promise.all([ME ? get('/api/ext/browsers').catch(() => null) : null, mfcAsk('hello'), get('/api/ext/version').catch(() => null)]);
-    const here = urlOf('chromeext'), v = (offered && offered.version) || (r && r.version) || '', old = !!ext && !!ext.version && mfcNewer(v, ext.version);
+    const here = urlOf('chromeext'), v = (offered && offered.version) || (r && r.version) || '', old = !!ext && !!ext.version && !ext.store && mfcNewer(v, ext.version);      // (store: Chrome brings that one up to date by itself)
     const state = !ext ? '' : '<p class="mfcstate">' + icon('circle-check') + '<span>' + (ext.connected ? Hx('SayMenchForChromeIsInstalledInThisBrowserAndCon6n6i', "{Mench for Chrome} is installed in this browser and connected as {}.", '<b>@' + esc(ext.handle || '') + '</b>') : Hx('SayMenchForChromeIsInstalledInThisBrowser0744', "{Mench for Chrome} is installed in this browser.")) + '</span>'
       + (ext.connected ? '' : '<button type="button" class="btn small" data-mfcstart>' + Hx('SayConnectThisBrowser', "Connect this browser") + '</button>') + '</p>'
       // installed from the zip, it does not update itself: an older one than this site hands out is told how to bring it up to date
@@ -45,18 +45,21 @@
       + '<li>' + Mx('SayPressLoadUnpackedAndChooseTheMenchForChromeF9986', "Press <b>Load unpacked</b> and choose the mench-for-chrome folder.") + '</li>'
       + '<li>' + Hx('SayPinItFromThePuzzlePieceInTheToolbarOpenItAnd61am', "Pin it from the puzzle piece in the toolbar, open it, and press {[Connect]}. You are brought back here to say yes.") + '</li></ol>'
       + '<p class="dim small">' + Hx('SayItWorksTheSameInEdgeBraveAndOtherBrowsersMad6j61', "It works the same in {Edge}, {Brave} and other browsers made on {Chrome}. Your {credentials} {vault} is for {members} who were given it; snapping pages is for every {member}.") + '</p></section>'
-      + (ME ? mfcBrowsers(r) : '<p class="mfcsec dim">' + Hx('SaySignInToSeeTheBrowsersYouConnected9e38', "Sign in to see the browsers you connected.") + '</p>') + '</div>';
+      + (ME ? mfcBrowsers(r) : '<p class="mfcsec dim">' + Hx('SaySignInToSeeTheBrowsersYouConnected9e38', "Sign in to see the browsers you connected.") + '</p>') + mfcPolicy(offered) + '</div>';
   };
+  const mfcPolicy = r => r && r.policy ? '<p class="mfcsec small"><a class="u" href="' + esc(r.policy) + '">' + Hx('SayPrivacyPolicy', "Privacy policy") + '</a></p>' : '';      // (once there is one)
   // The page a browser is connected on: who is signing in, what the browser will do, and the answer
   async function mfcPairPage(word) {
     if (!ME) return signInFirst();
+    const offered = await get('/api/ext/version').catch(() => null);
     return appHead('ChromeExtension') + '<form class="agask mfcpair" data-mfcpair="' + esc(word) + '" novalidate>'
       + '<h2><span class="mfclogo small">' + pic('ChromeExtension', 'globe') + '</span><span>' + Hx('SayConnectThisBrowserToYourMench22tx', "Connect this browser to your {Mench}") + '</span></h2>'
       + '<p class="agme">' + Hx('SayYouAreSignedInAs5v2g', "You are signed in as {}.", '<b>@' + esc(ME.handle) + '</b>') + '</p>'
       + '<label class="mfcname"><span>' + Hx('SayNameThisBrowser', "Name this browser") + '</span><input class="field" name="name" maxlength="60" value="' + esc(mfcName()) + '" autocomplete="off"></label>'
-      + '<p class="hint">' + Hx('SayMenchForChromeWillActAsYouFromThisBrowserOnl83c8', "{Mench for Chrome} will act as you, from this browser only: it offers the {credentials} of your {vault} on the sites you sign in to, saves or updates one when you say so, and searches {Mench} for the pages you snap. Disconnect it on this page whenever you like.") + '</p>'
+      + '<ul class="mfcgives">' + [Hx('SayPasswordsYouSaveAreLockedInThisBrowserWithAK6yef', "Passwords you save are locked in this browser with a key that only you have. {Mench} keeps them and can open none."), Hx('SayAPageYouOpenSnapOnIsReadInThisBrowserItsAddr3ve3', "A page you open Snap on is read in this browser. Its address, the names on it and the ideas you pick go to {Mench}."),
+        Hx('SayWhichOtherPagesYouOpenStaysInThisBrowserNoth2r87', "Which other pages you open stays in this browser. Nothing is sold, or used for ads."), Hx('SayItActsAsYouFromThisBrowserOnlyDisconnectItOn9f5c', "It acts as you, from this browser only. Disconnect it on this page whenever you like.")].map(t => '<li>' + icon('check') + '<span>' + t + '</span></li>').join('') + '</ul>' + mfcPolicy(offered)
       + '<p class="err" role="alert" hidden></p>'
-      + '<div class="agbtns"><a class="btn line" href="' + esc(urlOf('chromeext')) + '">' + Hx('SayNotNow', "Not now") + '</a><button class="btn" data-mfcgo>' + Hx('SayConnect', "Connect") + '</button></div></form>';
+      + '<div class="agbtns"><a class="btn line" href="' + esc(urlOf('chromeext')) + '">' + Hx('SayNotNow', "Not now") + '</a><button class="btn" data-mfcgo>' + Hx('SayAgreeAndConnect', "Agree and connect") + '</button></div></form>';
   }
   async function mfcPair(f) {
     const err = f.querySelector('[role=alert]'), go = f.querySelector('[data-mfcgo]'), say = text => { err.textContent = text; err.hidden = false; go.disabled = false; };

@@ -30,11 +30,11 @@ async function latest(fresh = false) {
   if (!fresh && had && had.words && Date.now() - had.at < LATEST_FOR) return had.version;
   try {
     const r = await fetch((await server()) + '/api/ext/version', { credentials: 'omit', cache: 'no-store' }), d = await r.json();
-    if (d && d.version) { await chrome.storage.local.set({ latest: { version: String(d.version), words: d.words || {}, at: Date.now() } }); await menus(); return String(d.version); }
+    if (d && d.version) { await chrome.storage.local.set({ latest: { version: String(d.version), words: d.words || {}, policy: /^\/[A-Za-z0-9]{1,60}$/.test(d.policy || '') ? d.policy : '', at: Date.now() } }); await menus(); return String(d.version); }
   } catch (e) { /* not reached: asked again next time */ }
   return had ? had.version : '';
 }
-const updateOf = async fresh => { const v = await latest(fresh); return newer(v, VERSION) ? v : ''; };
+const updateOf = async fresh => { const v = await latest(fresh); return newer(v, VERSION) && !chrome.runtime.getManifest().update_url ? v : ''; };      // (one from the Chrome Web Store is brought up to date by Chrome: only such a one has an address for that)
 chrome.runtime.onStartup.addListener(() => { latest(true).catch(() => {}); websites.clock().catch(() => {}); });
 // a website its member wants looked at again after some days
 chrome.alarms.onAlarm.addListener(a => { if (a.name === 'websites') ready().then(websites.lookAgain).catch(() => {}); });
@@ -227,7 +227,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       case 'weekly': { if (!fromExtension) return null; await websites.clock(); return { ok: true }; }
       case 'strong': return { password: strongPassword() };
       case 'server': return server();
-      case 'hello': { const base = await server(); if (sender.origin !== base) return null; const a = await account(); latest(true).catch(() => {}); return { version: VERSION, connected: !!a, handle: a && a.member ? a.member.handle : '' }; }
+      case 'hello': { const base = await server(); if (sender.origin !== base) return null; const a = await account(); latest(true).catch(() => {}); return { version: VERSION, store: !!chrome.runtime.getManifest().update_url, connected: !!a, handle: a && a.member ? a.member.handle : '' }; }
       case 'pair': return paired(msg, sender);
       case 'start': { const base = await server(); if (sender.origin !== base) return { ok: false }; return connect(sender.tab && sender.tab.id); }
       case 'vault': { if (sender.origin !== await server() || !(await account())) return { ok: false }; await chrome.tabs.create({ url: chrome.runtime.getURL('passwords.html') + (msg.add ? '?panel=add' : '') }); return { ok: true }; }
@@ -237,7 +237,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     switch (msg.type) {
       case 'state': { const a = await account(), base = await server(); const c = a ? await credentials(msg.fresh) : null; const { auto = '' } = await chrome.storage.local.get('auto');
         const still = a ? await account() : null;      // (a key Mench no longer knows was forgotten just now, while the list was asked for)
-        return { server: base, version: VERSION, update: await updateOf(msg.fresh), connected: !!still, member: still ? still.member : null, auto, allowed: !!(c && c.allowed), set: !!(c && c.set), open: !!(c && c.open), old: (c && c.old) || 0, why: c && c.why, again: !!(c && c.again), rows: (c && c.rows) || [] }; }
+        return { server: base, version: VERSION, update: await updateOf(msg.fresh), policy: ((await chrome.storage.local.get('latest')).latest || {}).policy || '', connected: !!still, member: still ? still.member : null, auto, allowed: !!(c && c.allowed), set: !!(c && c.set), open: !!(c && c.open), old: (c && c.old) || 0, why: c && c.why, again: !!(c && c.again), rows: (c && c.rows) || [] }; }
       case 'connect': return connect();
       case 'disconnect': return disconnect();
       case 'open': return askToOpen(msg.copy ? 'copy=' + encodeURIComponent(msg.copy) + (msg.what === 'code' ? '&what=code' : '') : 'tab=' + (Number(msg.tab) || 0));

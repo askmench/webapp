@@ -3750,7 +3750,7 @@ const serve = async (req, res) => {
     }
     // Mench for Chrome (apps/7722704.js): the extension as a zip, at its app's address, to install
     if (pool && req.method === 'GET' && url.toLowerCase() === (await pathOf('ChromeExtension')) + '/download') {
-      const z = await browserExt.download(cameAt(req));
+      const z = await browserExt.download(cameAt(req), new URL(req.url, 'http://x').searchParams.has('store'));      // (?store: the package the Chrome Web Store takes)
       res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': 'attachment; filename="' + z.name + '"', 'content-length': z.data.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
       return res.end(z.data);
     }

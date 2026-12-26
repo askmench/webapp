@@ -80,10 +80,11 @@ function unzip(buf) {
     if (/SELECT l\.id, l\.entity_out AS member, l\.value/.test(sql)) return links.filter(l => l.entity_in === args[0] && l.num === args[1]).map(l => ({ id: l.id, member: l.entity_out, value: l.value }));
     if (/SELECT id FROM mench\.links WHERE id = \$1/.test(sql)) return links.filter(l => String(l.id) === String(args[0]) && l.entity_in === args[1] && l.entity_out === args[2]).map(l => ({ id: l.id }));
     if (/FROM mench\.entities WHERE id = \$1/.test(sql)) return entities.filter(u => u.id === Number(args[0]));
+    if (/SELECT hashtag FROM mench\.intents WHERE id = \$1/.test(sql)) return [{ hashtag: 'HowMenchKeepsYourData' }];
     throw new Error('not in this test: ' + sql.slice(0, 60));
   };
   class Say extends Error {}
-  const born = { idOf: async (_, h) => ({ browserconnections: 50, webpages: 51, auto: 0 })[h.toLowerCase()] || 0 };
+  let policyIs = 0; const born = { intentsOf: async () => new Map(policyIs ? [['privacypolicy', policyIs]] : []), idOf: async (_, h) => ({ browserconnections: 50, webpages: 51, auto: 0 })[h.toLowerCase()] || 0 };
   let said = {}; const told = [];
   const b = ext({ q, said: async () => said, pool: null, pub: { Say, Refuse: class extends Say {}, INCLUDE: 4230, VOID: 44395 }, born, keys: async () => ({ index: Buffer.alloc(32, 7) }), siteKey: require('../sitekey'), reader: { enterWith() {} },
     api: { search: async (site, t) => ({ entities: [{ id: 9, handle: 'Found', name: 'Found ' + t, cover: '', bio: 'x\ny', intents: 2 }], intents: [] }) }, freeHandle: async () => 'X', apiMay: () => 0,
@@ -120,6 +121,11 @@ function unzip(buf) {
     const back = unzip((await b.download('https://atlascamp.org')).data), read = name => JSON.parse(back.find(f => f.name === 'mench-for-chrome/' + name).data);
     assert.deepStrictEqual(read('words.json'), v.data.words); assert.deepStrictEqual(read('defaults.json'), { server: 'https://atlascamp.org' });
     assert.strictEqual(read('manifest.json').commands.snap.description, 'Snap it'); assert.ok(read('manifest.json').description.length <= 132); assert.strictEqual(back.filter(f => /manifest\.json$/.test(f.name)).length, 1);
+    // as the Chrome Web Store takes it: its files and not a folder of them, and no name of a browser in its own
+    const shop = await b.download('https://mench.com', true), its = unzip(shop.data), m = JSON.parse(its.find(f => f.name === 'manifest.json').data); assert.ok(/^mench-for-the-store-[\d.]+\.zip$/.test(shop.name), shop.name); assert.strictEqual(its.length, back.length); assert.strictEqual(m.name, 'Mench'); assert.ok(!('update_url' in m) && !/chrome/i.test(m.name + m.description));
+    // what goes to Mench is said before anybody connects, in the browser and on the site, and the policy is named once there is one
+    const says = fs.readFileSync(path.join(EXT, 'popup.js'), 'utf8'), page = fs.readFileSync(path.join(__dirname, '7722704.page.js'), 'utf8'); for (const [where, text] of [['the window', says], ['the page', page]]) assert.ok(/"Agree and connect"/.test(text) && /and the ideas you pick go to \{Mench\}\./.test(text) && /and can open none\./.test(text), where);
+    assert.strictEqual(v.data.policy, undefined); policyIs = 77; assert.strictEqual((await call('GET', '/api/ext/version')).data.policy, '/HowMenchKeepsYourData'); policyIs = 0;
     said = {}; require('../say').told({});
     // what words.js says: the ledger's words where it has others, a value as it is given, and the words made safe inside HTML
     global.chrome = { storage: { local: { get: async () => ({ latest: { words: { SayA: 'Now <b>{}</b> of {}' } } }) } }, runtime: { getURL: x => x } };
