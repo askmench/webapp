@@ -67,6 +67,8 @@ What the site does hangs on an entity, on a list of them, or on what an intent r
 
 What a member keeps for themselves is on the ledger too, so it is there on every device (`keeps.js`): the emoji they used last, the phone their calls ring on, how wide a menu is, whether Model Arena hides the names. Whether a chat has something unread is read from the views of its messages. One browser keeps only how its own screen stands: which menus are folded, light or dark before the page is drawn, and a copy of names it can read again.
 
+**A type of link is known by its entity, not by its sign.** The sign a type is written with (`;@`, `+#`) is the cover of its entity, changed there like any cover. From then on the box somebody types in, the lock beside a reference and whatever is written go by the new sign, and what was written with the one before goes on being read as that type, as long as no other type wears it (`readTypes` in `publish.js`).
+
 ## What day it is
 
 A time on the ledger is what the clock on the wall says there (`2026-12-25 16:00`), and names no zone. So whatever asks whether it is past, which month it is or when a period began asks the clock of the place, and only there (`zones.js`).

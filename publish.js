@@ -86,17 +86,20 @@ async function readTypes(q) {
   const kinds = Object.entries(KIND).map(([key, id]) => { const h = heads.find(x => Number(x.id) === id) || {};
     return { key, id, handle: h.handle || key, name: h.name || key, cover: h.cover || '', about: String(h.bio || '').split('\n')[0], place: Number(h.place || 99), types: [] }; })
     .sort((x, y) => x.place - y.place);
-  const byId = new Map(), ref = { '@': new Map(), '#': new Map(), entity: new Map() };
+  const byId = new Map(), ref = { '@': new Map(), '#': new Map(), entity: new Map() }, SIGN = /^([+\-!?:;.,|=_~^*x]?)([@#])$/, prefixOf = m => (m[1] === 'x' ? '=' : m[1]), place = t => t.sign === '#' ? (t.kind === 'ideas' ? ref['#'] : null) : t.kind === 'mentions' ? ref['@'] : t.kind === 'follows' ? ref.entity : null;
   for (const r of rows) {
-    const kind = kinds.find(k => k.id === Number(r.kind)), m = /^([+\-!?:;.,|=_~^*x]?)([@#])$/.exec(r.cover);     // a reference type's cover is its prefix and its sign
+    const kind = kinds.find(k => k.id === Number(r.kind)), m = SIGN.exec(r.cover);     // a reference type's cover is its prefix and its sign
     const t = { id: Number(r.id), kind: kind.key, handle: r.handle, name: r.name, about: r.bio.split('\n')[0],
-      prefix: m ? (m[1] === 'x' ? '=' : m[1]) : null, sign: m ? m[2] : null, icon: m ? '' : r.cover };
+      prefix: m ? prefixOf(m) : null, sign: m ? m[2] : null, icon: m ? '' : r.cover };
     kind.types.push(t); byId.set(t.id, t);
-    if (m && kind.key === 'mentions' && t.sign === '@') ref['@'].set(t.prefix, t);        // in an intent: # to @
-    if (m && kind.key === 'ideas' && t.sign === '#') ref['#'].set(t.prefix, t);           // in an intent: # to #
-    if (m && kind.key === 'follows' && t.sign === '@') ref.entity.set(t.prefix, t);         // in a profile: @ to @
+    if (m && place(t)) place(t).set(t.prefix, t);                                     // in an intent, a mention (# to @) or an idea (# to #); in a profile, a follow (@ to @)
   }
-  return { at: Date.now(), kinds, byId, ref, refIds: [...ref['@'].values(), ...ref['#'].values()].map(t => t.id) };
+  // A sign a type wore before is read as it was, where no other type wears it today: an intent written with it, and a line this code writes, go on meaning what they meant
+  const worn = [...byId.values()].filter(t => t.sign && place(t));
+  for (const r of worn.length ? await q(`SELECT c.entity_in AS id, split_part(c.value, E'\\n', 2) AS cover FROM mench.chains c WHERE c.entity_in = ANY($1::bigint[]) AND c.type = ${ENTITY} ORDER BY c.id DESC`, [worn.map(t => t.id)]) : []) {
+    const m = SIGN.exec(r.cover), t = byId.get(Number(r.id)); if (m && t && m[2] === t.sign && !place(t).has(prefixOf(m))) place(t).set(prefixOf(m), t);
+  }
+  return { at: Date.now(), kinds, byId, ref, refIds: [...new Set([...ref['@'].values(), ...ref['#'].values()].map(t => t.id))] };
 }
 
 /* ---------- reading what a member typed ---------- */

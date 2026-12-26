@@ -1,15 +1,15 @@
-  // What each limiting mark asks of a reader, in words, for the reference it stands before. An intent's author always reads it.
+  // What each limiting mark asks of a reader, in words, for the reference it stands before: by the type the ledger gives that mark to. An intent's author always reads it.
   function limitSay(mark, ref) {
     const you = !!ME && ref.toLowerCase() === '@' + ME.handle.toLowerCase(), who = you ? Tx('SayYou3oc4', "you ({})", ref) : ref;
-    const say = { ';@': Tx('SayLockedToOnlyAndAnyonePlacedUnderCanReadThisW3pmm', "Locked to {}: only {}, and anyone placed under {}, can read this, with its author.", who, (you ? Tx('SayYou8pmq', "you") : ref), (you ? Tx('SayYou8pmq', "you") : ref)),
-      ':@': Tx('SayLockedOnlyPeoplePlacedUnderEveryEntityThisIn9x2e', "Locked: only people placed under every {entity} this {intent} names with :@, {} among them, can read it, with its author.", ref),
-      ',@': Tx('SayLockedAgainstNobodyPlacedUnderCanReadThis0098', "Locked against {}: nobody placed under {} can read this.", who, ref),
-      '.@': Tx('SayLockedNobodyPlacedUnderAllTheEntitiesThisInt57pu', "Locked: nobody placed under all the {entities} this {intent} names with .@, {} among them, can read it.", ref),
-      ';#': Tx('SayLockedToReadersOfOnlyPeopleWhoHaveViewedOrAn0o0p', "Locked to readers of {}: only people who have viewed {}, or another {intent} named with ;#, can read this, with its author.", ref, ref),
-      ':#': Tx('SayLockedOnlyPeopleWhoHaveViewedEveryIntentName8rss', "Locked: only people who have viewed every {intent} named with :#, {} among them, can read this, with its author.", ref),
-      ',#': Tx('SayLockedAgainstReadersOfNobodyWhoHasViewedCanR6grm', "Locked against readers of {}: nobody who has viewed {} can read this.", ref, ref),
-      '.#': Tx('SayLockedNobodyWhoHasViewedAllTheIntentsNamedWi57tt', "Locked: nobody who has viewed all the {intents} named with .#, {} among them, can read this.", ref) };
-    return say[mark] || '';
+    const say = { INCLUDES_ANY: Tx('SayLockedToOnlyAndAnyonePlacedUnderCanReadThisW3pmm', "Locked to {}: only {}, and anyone placed under {}, can read this, with its author.", who, (you ? Tx('SayYou8pmq', "you") : ref), (you ? Tx('SayYou8pmq', "you") : ref)),
+      INCLUDES_ALL: Tx('SayLockedOnlyPeoplePlacedUnderEveryEntityThisIn9x2e', "Locked: only people placed under every {entity} this {intent} names with :@, {} among them, can read it, with its author.", ref),
+      EXCLUDES_ANY: Tx('SayLockedAgainstNobodyPlacedUnderCanReadThis0098', "Locked against {}: nobody placed under {} can read this.", who, ref),
+      EXCLUDES_ALL: Tx('SayLockedNobodyPlacedUnderAllTheEntitiesThisInt57pu', "Locked: nobody placed under all the {entities} this {intent} names with .@, {} among them, can read it.", ref),
+      VIEWED_ANY: Tx('SayLockedToReadersOfOnlyPeopleWhoHaveViewedOrAn0o0p', "Locked to readers of {}: only people who have viewed {}, or another {intent} named with ;#, can read this, with its author.", ref, ref),
+      VIEWED_ALL: Tx('SayLockedOnlyPeopleWhoHaveViewedEveryIntentName8rss', "Locked: only people who have viewed every {intent} named with :#, {} among them, can read this, with its author.", ref),
+      UNVIEWED_ANY: Tx('SayLockedAgainstReadersOfNobodyWhoHasViewedCanR6grm', "Locked against readers of {}: nobody who has viewed {} can read this.", ref, ref),
+      UNVIEWED_ALL: Tx('SayLockedNobodyWhoHasViewedAllTheIntentsNamedWi57tt', "Locked: nobody who has viewed all the {intents} named with .#, {} among them, can read this.", ref) };
+    return say[(LEDGER.limits || {})[mark]] || '';
   }
   // A lock beside a restriction: hovering says what it asks, and a press (on a phone) shows it in a bubble beside it
   document.addEventListener('click', e => {

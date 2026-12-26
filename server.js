@@ -897,6 +897,7 @@ async function legendRead() {
     about: await explained().catch(() => ''),                                         // the intent that says what Mench is, for the button of the home page that leads to it
     // every list among the entities this code names, in the order of its followers (ledgerorder.js): the page draws a menu made
     // of a list's entities in this order and in no order of its own
+    limits: await pub.types(q).then(t => Object.fromEntries(['@', '#'].flatMap(sign => [...t.ref[sign]].filter(([, x]) => LIMITS.includes(x.id)).map(([prefix, x]) => [prefix + sign, Object.keys(ID).find(k => ID[k] === x.id)])))),      // the signs that say who may read an intent, each by what it asks (limitSay, page/intents.js)
     look: sheetV(),                                                                     // the stylesheet of now: a page that is open takes it when a color changed (page/shell.js, designOwn)
     under: await listsInOrder(keyById),
     // every menu, each a tree of entities on the ledger read whole: the page draws a menu from its tree and types nothing of it

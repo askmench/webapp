@@ -23,6 +23,13 @@ test('a text to edit keeps the id of what was removed, so that saving it makes n
 test('what was found to be gone is not looked for again for a while', async () => {
   const before = asked; await lookup(q, ['@11 #21 @12']); assert.strictEqual(asked - before, 2);
 });
+test('a sign changed on the ledger: what was written with the one before goes on meaning what it meant, unless another type wears it now', async () => {
+  const { types } = require('./publish'), { MENTIONS, IDEAS, INCLUDES_ANY, MENTION, REPLY } = require('./ids'), row = (kind, id, cover) => ({ kind, id, handle: 'H' + id, name: 'H' + id, cover, bio: '' });
+  const t = await types(async (sql, args) => /AS place/.test(sql) ? [] : /AS kind/.test(sql) ? [row(MENTIONS, INCLUDES_ANY, '~@'), row(MENTIONS, MENTION, '@'), row(MENTIONS, 7, '*@'), row(IDEAS, REPLY, '+#'), row(IDEAS, 8, 'far fa-eye')]
+    : (assert.ok(/ORDER BY c\.id DESC/.test(sql) && !args[0].includes(8), 'a type that wears a picture is written by no sign'), [{ id: INCLUDES_ANY, cover: '~@' }, { id: INCLUDES_ANY, cover: ';@' }, { id: 7, cover: '~@' }, { id: 7, cover: ';@' }, { id: MENTION, cover: 'far fa-at' }, { id: REPLY, cover: '+@' }, { id: REPLY, cover: 'x#' }]));
+  assert.deepStrictEqual([...t.ref['@']].map(([prefix, x]) => [prefix, x.id]), [['~', INCLUDES_ANY], ['', MENTION], ['*', 7], [';', INCLUDES_ANY]]);
+  assert.deepStrictEqual([[...t.ref['#']].map(([prefix, x]) => [prefix, x.id]), t.byId.get(INCLUDES_ANY).prefix, t.refIds.length], [[['+', REPLY], ['=', REPLY]], '~', 4], 'and it is written with the sign of today');
+});
 if (process.env.MENCH_TEST_PG) test('on a ledger: a line whose value changed is one chain, a line that moved or stayed as before, and one that is gone is taken back', async () => {
   const { Pool } = require('pg'), fs = require('fs'), path = require('path'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG, max: 2 }), run = async (sql, args) => (await pool.query(sql, args)).rows, { writeOne } = require('./publish');
   try {
