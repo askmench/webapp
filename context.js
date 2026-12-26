@@ -109,10 +109,11 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
       ends: (await listed(id(BORN.ends))).map(r => [N(r.id), parseInt(r.value, 10) || 1, / any$/.test(String(r.value || ''))]), rooms: DEPTHS.map(h => rooms.get(id(h)) || ROOMS.usual), depths: face.has(id(BORN.depth)) && DEPTHS.every(h => face.has(id(h))) ? { ...face.get(id(BORN.depth)), choices: DEPTHS.map(h => face.get(id(h))) } : null };
   });
   // In SQL, whether the link `l` brings the context of its entity: its intent references it, or is kept to it where it is a project. No line that an answer says of itself does
-  // (who asked, who pays, as which agent), nor one that names an intent's own writer as its admin (given.js): that says who wrote it, and who wrote an intent is not what it is about
+  // (who asked, who pays, as which agent). And who wrote an intent is not what it is about: it references its own writer only where its words do, not by a link beside them
+  // (intents were written with one, before), nor by naming them as its admin (given.js)
   const BRINGS = (k, put) => `(l.type = ANY(${put(k.about)}::bigint[]) OR (l.type = ANY(${put(k.kept)}::bigint[]) AND l.entity_in = ANY(${put([...spaces.held().byId.keys()])}::bigint[])))
     AND l.entity_in IS NOT NULL AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND NOT (coalesce(l.value, '') = ANY(${put([...says])}::text[]))
-    AND NOT (l.type = ${GRANT} AND EXISTS (SELECT 1 FROM mench.intents w WHERE w.id = l.intent_in AND w.creator = l.entity_in))`;
+    AND NOT EXISTS (SELECT 1 FROM mench.intents w WHERE w.id = l.intent_in AND w.creator = l.entity_in AND (l.type = ${GRANT} OR w.body !~ ('@' || l.entity_in || '\\M')))`;
   // ...and whether an intent is what an AI model answered: a line of it says who asked
   const SAID = (id, put) => `EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = ${id} AND s.entity_in IS NOT NULL AND s.entity_out IS NULL AND s.intent_out IS NULL AND s.value = ANY(${put([...says])}::text[]))`;
   // what AI models answered to these intents, and all of theirs that those answers lead to: [id]. A model asked the same is not told it, so each answers alone.

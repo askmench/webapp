@@ -86,7 +86,7 @@
   document.addEventListener('click', async e => {
     const b = e.target.closest && e.target.closest('.wsbody :is([data-wsremove], [data-wsstaff], [data-wsleave], [data-wsletin], [data-wsdecline], [data-wsgoto], [data-wsadd], [data-wsonly])'); if (!b) return;
     e.preventDefault(); const d = b.dataset, w = spacesBy(b.closest('[data-wsid]').dataset.wsid); if (!w) return;
-    if (d.wsgoto) { const to = spacesBy(d.wsgoto); if (!to || to.shut) return; ws.open = to.id; spaceLook(to); return spacesShow(to); }
+    if (d.wsgoto) { const to = spacesBy(d.wsgoto); if (!to || to.shut) return; ws.open = to.id; spacesAt(); spaceLook(to); return spacesShow(to); }
     if (d.wsadd || d.wsonly) { b.disabled = true; return void spaceAdd(w, { k: 'member', handle: d.wsadd || d.wsonly, name: d.name, role: d.role, only: !!d.wsonly }).then(() => { b.disabled = false; }); }
     if (d.wsletin) { b.disabled = true; const o = { handle: d.wsletin, name: d.name || d.wsletin }; return void spaceSave(w, () => ({ do: 'letin', space: w.handle, member: d.wsletin }), () => toast(Tx('SayLetIn', "Let in")), r => spacePlaces(w, { ...o, name: r.name || o.name }, r)).then(() => { b.disabled = false; }); }
     // taking somebody out, and leaving, is asked once more

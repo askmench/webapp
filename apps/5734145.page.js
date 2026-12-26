@@ -245,6 +245,7 @@
     if (at) { const again = own.isConnected ? own : at.id && at.by ? document.querySelector('[data-wsid="' + at.id + '"] [' + at.by + ']') : null; if (again && document.activeElement !== again) { again.focus({ preventScroll: true }); if (caret && again === own) own.setSelectionRange(...caret); } }
     return true;
   }
+  const spacesAt = () => { const w = spacesBy(ws.open); const to = appOn('spaces', w ? '@' + w.handle : ''); if (location.pathname !== to) { history.replaceState(null, '', to); render.where = location.pathname + location.search; } };      // the address, of the space that is open now
   views.spaces = async arg => {
     document.title = W('Workspaces') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
@@ -252,9 +253,9 @@
     if (!r || !r.ok) return appHead('Workspaces') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
     if (!wsSeen || !ws.busy) spacesTake(r, wsSeen ? n0 : ws.n);
     if (p && open) ws.who.set(open.id, p);
-    // a space opened by its address (/spaces/@Handle), as Tasks links to its people
-    const asked = onOf(arg).entity, want = asked ? spacesList().find(w => w.handle.toLowerCase() === asked.toLowerCase() && !w.shut) : null;
-    if (asked) { history.replaceState(null, '', urlOf('spaces')); if (want) { ws.open = want.id; spaceLook(want); } }
+    // a space opened by its address (/spaces/@Handle), as Tasks links to its people. The address goes on saying which one is open
+    const asked = onOf(arg).entity.toLowerCase(), came = render.where !== location.pathname + location.search, want = came && asked ? spacesList().find(w => w.handle.toLowerCase() === asked && !w.shut) : null;
+    if (came) ws.open = want ? want.id : 0; if (want) spaceLook(want); spacesAt();
     ready = () => { spacesDraw(); if (want) spacesShow(want); };
     const runs = spacesList().some(w => w.runs);
     return appHead('Workspaces') + '<div class="ws">' + spacesBox(null) + '<div class="wshead" data-wshead></div><ul class="wsl wstree"></ul><div class="wsawayh" data-wsawayh></div><ul class="wsl wsaways" data-wsaway></ul><div data-wsfoot></div>'
@@ -271,7 +272,7 @@
     if (on('[data-wsadd1]')) return spacesAdd(w);
     if (on('[data-wsedit]')) return spacesDo('edit', w);
     // anywhere else on the line opens it, in Spaces
-    if (on('.ws .wsl1') && !on('label, input, a, button:not([data-wsopen])') && !w.shut && !w.saving) { ws.open = ws.open === w.id ? 0 : w.id; if (ws.open) spaceLook(w); spacesDraw(); }
+    if (on('.ws .wsl1') && !on('label, input, a, button:not([data-wsopen])') && !w.shut && !w.saving) { ws.open = ws.open === w.id ? 0 : w.id; spacesAt(); if (ws.open) spaceLook(w); spacesDraw(); }
   });
   // its menu, before anything else hears the press (as the ones of Tasks: a press beside an open menu closes it)
   document.addEventListener('click', e => {
