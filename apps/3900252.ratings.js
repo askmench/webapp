@@ -22,10 +22,9 @@ const skill = require('../skills').reads({ LearnFromAGuestRating: { needs: 'patt
 const N = v => Number(v) || 0;
 const one = (s, max) => String(s == null ? '' : s).replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);      // one line of plain words: nothing in it references anything
 
-const COUNTS = require('../numbers')({ window: 'ReviewsARatingIsCountedOver' });
+const COUNTS = require('../numbers')({ windows: 'RatingsAveragedAtATime', window: 'ReviewsARatingIsCountedOver' });
 /* ---------- the windows ---------- */
-const WINDOWS = [10, 100, 1000];
-const windowOf = v => WINDOWS.includes(N(v)) ? N(v) : COUNTS.window;
+const windowOf = v => COUNTS.windows.includes(N(v)) ? N(v) : COUNTS.window;
 // The average of the latest `size` of these ratings (they stand latest first): { rating, of, total }
 function rolling(rows, size = COUNTS.window) {
   const last = rows.slice(0, size), sum = last.reduce((t, x) => t + x.value, 0);
@@ -126,4 +125,4 @@ function addLines(sets) {
   return [...said, ...[...sums].map(([h, v]) => '@' + h + ' ' + amount(v))];
 }
 
-module.exports = { WINDOWS, get WINDOW() { return COUNTS.window; }, windowOf, rolling, scoreOf, scoreFits, NO_REASON, OVERALL, keyOf, MOST, needsAI, silent, fallback, askFor, parse, answer, taskText, taskWords, addLines, get ASK_TITLE() { return ASK_TITLE(); } };
+module.exports = { get WINDOWS() { return COUNTS.windows; }, get WINDOW() { return COUNTS.window; }, windowOf, rolling, scoreOf, scoreFits, NO_REASON, OVERALL, keyOf, MOST, needsAI, silent, fallback, askFor, parse, answer, taskText, taskWords, addLines, get ASK_TITLE() { return ASK_TITLE(); } };

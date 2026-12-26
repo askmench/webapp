@@ -80,7 +80,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   const ASK = { [ID.SINGLE]: 'single', [ID.MULTI]: 'multi', [ID.TEXT]: 'text', [ID.NUMBER]: 'number', [ID.DATE]: 'date', [ID.URL]: 'url', [ID.FILE]: 'file' };
   // the references that put a member on an intent: Mention, Includes Any, Includes All, Admin Entity, Entity Include, Entity Notify
   const ASSIGN = () => [MENTION, NAMED, ALL_OF, ...given.TYPES(), ID.ENTITY_INCLUDE, ID.ENTITY_NOTIFY];
-  const STATES = ['Pending', 'Working', 'Finished', 'Cancelled'];
+  const STATES = require('./3900164.pmsmodel').TASK.states;
   const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
   const tag = s => String(s || '').trim().replace(/^#/, '');
   const handleOf = s => String(s || '').trim().replace(/^[;:_]?@/, '');

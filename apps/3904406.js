@@ -28,7 +28,7 @@
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 
 // how a run stands, each by the handle its entity was born with; and, for a ledger that does not hold one of them, for the turns of a job and for older runs, the words that said so
-const STATES = { found: 'LoopViewsFound', trouble: 'LoopViewsTrouble', open: 'LoopViewsUnderWay', cut: 'LoopViewsCutOff' };
+const { found, trouble, open, cut } = require('./3904406.menus').LoopViewKinds, STATES = { found, trouble, open, cut };
 const NOT_DONE = 'Not done: ', UNDER_WAY = 'Under way: ', BY_HAND = 'run by hand: ', CUT = NOT_DONE + 'cut off';
 const asWords = (state, value) => { const v = String(value == null ? '' : value); return state === 'trouble' ? NOT_DONE + v : state === 'open' ? UNDER_WAY + (v || 'started') : state === 'cut' ? CUT + ': ' + v : v || null; };
 // A run that begins when its time came says so at once (a loop cut off by a deploy is known and run again): its view is

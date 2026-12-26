@@ -10,9 +10,9 @@ const names = n => n.kids.map(k => k.name || '@' + k.handle), keys = n => n.kids
 
 test('a menu is a map from what the code calls a choice to the handle that choice was born with, and no more', () => {
   const seen = new Set(), look = (menu, of) => { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,54}$/.test(menu), menu + ' is no handle');
-    for (const [key, v] of Object.entries(of)) { if (key === '_') { assert.ok(/^(names|tips|names tips|server)$/.test(v), menu + ' asks for ' + v); continue; }
+    for (const [key, v] of Object.entries(of)) { if (key === '_') { assert.ok(/^((names|tips|values)( (names|tips|values))*|server)$/.test(v), menu + ' asks for ' + v); continue; }
       const [h, more] = Array.isArray(v) ? v : [v]; assert.ok(/^[A-Za-z][A-Za-z0-9]{1,54}$/.test(h), menu + '.' + key + ': ' + h + ' is no handle: its name is the ledger\'s to say'); if (more) look(h, more); } };
-  for (const [menu, of] of Object.entries(MENUS)) { assert.ok(!seen.has(low(menu)), menu + ' is written twice'); seen.add(low(menu)); look(menu, of); assert.ok(Object.keys(of).length > 1, menu); }
+  for (const [menu, of] of Object.entries(MENUS)) { assert.ok(!seen.has(low(menu)), menu + ' is written twice'); seen.add(low(menu)); look(menu, of); assert.ok(Object.keys(of).length > 1 || /values/.test(of._), menu); }
   assert.ok(Object.keys(MENUS).length > 100, 'the menus of the apps are read with these');
 });
 
@@ -62,6 +62,16 @@ test('the ledger\'s answer says each choice\'s key, whatever it is called today 
   const l = ledger({ ids, rows: [R(30, 0, 0, '30', '', 'PayrollTabs', 'Payroll tabs'), R(34, 1, 1, '30.1', '30', 'PayTasks', 'Work done'), R(31, 1, 2, '30.2', '30', 'PayrollTabsMyPayroll', 'Mine'), R(77, 1, 3, '30.3', '30', 'Bonuses', 'Bonuses')] });
   const t = (await menus.tree(l.q, l.opt)).payrolltabs;
   assert.deepStrictEqual(t.kids.map(e => [e.key, e.name]), [['tasks', 'Work done'], ['mine', 'Mine'], [undefined, 'Bonuses']]);
+});
+
+test('a choice that stands for a number goes by the number of its link, and one more is offered as soon as it stands there', async () => {
+  const ids = { messagessnooze: 40, messagessnoozecustom: 41, calendarsettings: 50, calendardaystartsat: 51 }, V = (r, value) => ({ ...r, value });
+  const l = ledger({ ids, rows: [R(40, 0, 0, '40', '', 'MessagesSnooze', 'Snooze'), V(R(61, 1, 1, '40.1', '40', 'OneHour', '1 hour'), '1'), V(R(62, 1, 2, '40.2', '40', 'AWeek', 'A week'), '168'), R(41, 1, 3, '40.3', '40', 'MessagesSnoozeCustom', 'Pick a time'), R(63, 1, 4, '40.4', '40', 'Later', 'Later'),
+    R(50, 0, 0, '50', '', 'CalendarSettings', 'Settings'), R(51, 1, 1, '50.1', '50', 'CalendarDayStartsAt', 'Day starts at'), V(R(71, 2, 1, '50.1.1', '50.1', 'Six', '6 am'), '6'), V(R(72, 2, 2, '50.1.2', '50.1', 'Seven', '7 am'), '7, default')] });
+  const t = await menus.tree(l.q, l.opt), sent = menus.wire(t);
+  assert.deepStrictEqual(t.messagessnooze.kids.map(e => e.key), ['1', '168', 'at', undefined], 'one with neither a number nor a key of the code means nothing to the page');
+  assert.deepStrictEqual(sent.messagessnooze.s.map(e => e[0]), ['1', '168', 'at']);
+  const day = t.calendarsettings.kids[0]; assert.deepStrictEqual([day.key, day.kids.map(c => [c.key, !!c.first])], ['dayFrom', [['6', false], ['7', true]]]);
 });
 
 // the page's side: the small functions of page/start.js that read a tree, tried as they are written there

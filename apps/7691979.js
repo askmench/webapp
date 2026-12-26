@@ -41,7 +41,7 @@ const zones = require('../zones');
 const C = require('./7691979.checkout');
 const N = x => Number(x) || 0;
 const low = s => String(s || '').toLowerCase();
-const WINDOWS = [7, 14, 30, 60];
+const MAY = require('../numbers')({ windows: 'DaysOfCheckoutsToChooseFrom' });
 const LOOK = new Set(['missing', 'twice', 'otherday', 'elsewhere', 'dropped', 'extendedopen']);
 // a task group as a listing's Cleaning Task Group names it (@CleanAtousa, or CleanAtousa), as 7691979.checkout.js reads it
 const groupHandle = v => { const h = String(v || '').trim().replace(/^[;:_]?@/, '').split(/\s/)[0]; return /^[A-Za-z0-9_]{1,60}$/.test(h) ? h : ''; };
@@ -53,7 +53,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     if (!book) return { ok: true, loading: true };
     if (book.none) return { ok: true, none: true };
     // the days the page says it shows are the site's; each home goes by the clock where it stands
-    const span = WINDOWS.includes(N(days)) ? N(days) : C.DAYS, { site: own } = await zones.now(q), ms = now(), { today, end: to } = C.here(own, ms, span);
+    const span = MAY.windows.includes(N(days)) ? N(days) : C.DAYS, { site: own } = await zones.now(q), ms = now(), { today, end: to } = C.here(own, ms, span);
     const listings = new Map(book.listings.map(l => [l.id, Object.assign(l, C.here(l.zone || own, ms, span))]));
     // the task groups the listings name, by handle
     const named = [...new Set(book.listings.map(l => low(groupHandle(l.group))).filter(Boolean))];
@@ -124,7 +124,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     for (const r of rows) sums[r.state] = (sums[r.state] || 0) + 1;
     sums.withTask = rows.filter(r => r.tasks.length).length;
     sums.changed = changed.length; sums.cancelledTasks = changed.filter(x => x.task.state === 'Cancelled').length;
-    return { ok: true, today, to, days: span, windows: WINDOWS, syncDays: C.DAYS, listings: book.listings.length, templated: book.listings.filter(l => l.template).length, activated: book.activated, sums, rows, changed: changed.slice(0, 400), more: changed.length > 400 || undefined };
+    return { ok: true, today, to, days: span, windows: MAY.windows, syncDays: C.DAYS, listings: book.listings.length, templated: book.listings.filter(l => l.template).length, activated: book.activated, sums, rows, changed: changed.slice(0, 400), more: changed.length > 400 || undefined };
   }
   // the number beside it in the menu: the checkouts of the days the sync covers, and the changed tasks, that need a look
   async function count(site, me) {
@@ -133,4 +133,4 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
   }
   return { page, count };
 };
-Object.assign(module.exports, { WINDOWS, LOOK, groupHandle });
+Object.assign(module.exports, { LOOK, groupHandle });

@@ -5,11 +5,6 @@
   const chatDraft = new Map(), chatState = { key: '', bottom: true, files: [], reply: null, requests: false,
     source: '', status: 'pending', date: '', from: '', to: '', kind: '', listing: '', group: '', mark: '', assignee: '', panel: false, pick: false, picked: new Set(), lastPick: '' };
   const chatAfresh = () => { Object.assign(chatState, { requests: false, source: '', status: 'pending', date: '', from: '', to: '', kind: '', listing: '', group: '', mark: '', assignee: '', panel: false, pick: false, lastPick: '' }); chatState.picked.clear(); };
-  // each menu of the list: [what it sets, the entity on the ledger that names it], drawn in the order of that menu's followers
-  const MSG_STATUS = [['pending', 'MessagesPending'], ['done', 'MessagesDone'], ['all', 'MessagesAll'], ['snoozed', 'MessagesSnoozed']];
-  const MSG_SHOW = [['', 'MessagesShowEvery'], ['unread', 'MessagesShowUnread'], ['priority', 'MessagesShowPriority'], ['starred', 'MessagesShowStarred'], ['assigned', 'MessagesShowAssigned']];
-  const MSG_DATES = [['', 'MessagesAnyTime'], ['today', 'MessagesToday'], ['yesterday', 'MessagesYesterday'], ['7', 'MessagesLast7Days'], ['30', 'MessagesLast30Days'], ['90', 'MessagesLast90Days'], ['between', 'MessagesBetweenDates']];
-  const MSG_GROUPS = [['', 'MessagesNewestFirst'], ['date', 'MessagesByDate'], ['listing', 'MessagesByProperty'], ['source', 'MessagesByConnection'], ['kind', 'MessagesByKind'], ['state', 'MessagesByStatus']];
   const ymdOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   // the days the date filter covers, in this reader's clock: [from, to], either one '' for no end
   function inRange() {
@@ -129,15 +124,15 @@
     const old = sources.filter(x => x.old > 0 && (src === '' || src === x.handle));
     const opt = (v, now, label) => '<option value="' + esc(v) + '"' + (v === now ? ' selected' : '') + '>' + label + '</option>';
     const count = { pending: box.pending || 0, done: box.done || 0, all: (box.pending || 0) + (box.done || 0), snoozed: box.snoozed || 0 }, f = inFilters(), mk = box.marks || {};
-    const status = src === 'dm' ? '' : '<span class="inst" role="group" aria-label="' + esc(W('MessagesStatus')) + '">' + inOrder('MessagesStatus', MSG_STATUS, x => x[1]).map(([v, h]) => '<button type="button" data-instate="' + v + '" aria-pressed="' + (chatState.status === v) + '">' + esc(W(h)) + ' <b>' + n(count[v]) + '</b></button>').join('') + '</span>';
+    const status = src === 'dm' ? '' : '<span class="inst" role="group" aria-label="' + esc(W('MessagesStatus')) + '">' + menuPairs('MessagesStatus').map(([v, name]) => '<button type="button" data-instate="' + v + '" aria-pressed="' + (chatState.status === v) + '">' + name + ' <b>' + n(count[v]) + '</b></button>').join('') + '</span>';
     const tools = src === 'dm' ? '' : '<div class="intools"><button type="button" class="btn line small" data-inpanel aria-expanded="' + !!chatState.panel + '">' + icon('filter') + '<span>' + Hx('SayFilters', "Filters") + '</span>' + (f ? '<b class="inbadge">' + f + '</b>' : '') + '</button>'
       // only unread, priority, starred or assigned
-      + '<label class="ingroupby inshow">' + pic('MessagesShow', 'eye') + '<select class="field" data-inshow aria-label="' + esc(W('MessagesShow')) + '">' + inOrder('MessagesShow', MSG_SHOW, x => x[1]).map(([v, h]) => opt(v, chatState.mark, esc(W(h)) + (v && mk[v] !== undefined ? ' (' + n(mk[v]) + ')' : ''))).join('') + '</select></label>'
-      + '<label class="ingroupby">' + pic('MessagesGroupBy', 'list-ul') + '<select class="field" data-ingroup aria-label="' + esc(W('MessagesGroupBy')) + '">' + inOrder('MessagesGroupBy', MSG_GROUPS, x => x[1]).map(([v, h]) => opt(v, chatState.group, esc(W(h)))).join('') + '</select></label>'
+      + '<label class="ingroupby inshow">' + pic('MessagesShow', 'eye') + '<select class="field" data-inshow aria-label="' + esc(W('MessagesShow')) + '">' + menuPairs('MessagesShow').map(([v, name]) => opt(v, chatState.mark, name + (v && mk[v] !== undefined ? ' (' + n(mk[v]) + ')' : ''))).join('') + '</select></label>'
+      + '<label class="ingroupby">' + pic('MessagesGroupBy', 'list-ul') + '<select class="field" data-ingroup aria-label="' + esc(W('MessagesGroupBy')) + '">' + menuPairs('MessagesGroupBy').map(([v, name]) => opt(v, chatState.group, name)).join('') + '</select></label>'
       + '<button type="button" class="btn line small" data-inpickmode aria-pressed="' + !!chatState.pick + '">' + icon('square-check') + '<span>' + Hx('SaySelect', "Select") + '</span></button></div>';
     const [from, to] = [chatState.from, chatState.to], lists = box.listings || [], kinds = box.kinds || [];
     const panel = src === 'dm' || !chatState.panel ? '' : '<div class="inpanel">'
-      + '<label><span>' + esc(W('MessagesDates')) + '</span><select class="field" data-indate>' + inOrder('MessagesDates', MSG_DATES, x => x[1]).map(([v, h]) => opt(v, chatState.date, esc(W(h)))).join('') + '</select></label>'
+      + '<label><span>' + esc(W('MessagesDates')) + '</span><select class="field" data-indate>' + menuPairs('MessagesDates').map(([v, name]) => opt(v, chatState.date, name)).join('') + '</select></label>'
       + (chatState.date === 'between' ? '<span class="inbetween"><input class="field" type="date" data-infrom value="' + esc(from) + '" aria-label="' + Hx('SayFrom', "From") + '"><input class="field" type="date" data-into value="' + esc(to) + '" aria-label="' + Hx('SayTo', "To") + '"></span>' : '')
       + '<label><span>' + esc(W('MessagesByProperty')) + '</span><select class="field" data-inlisting>' + opt('', chatState.listing, esc(menuSay('MessagesEvery', 'listing')))
         + lists.map(l => opt(l.handle, chatState.listing, (l.handle === 'none' ? Hx('SayAboutNoListing', "About no {listing}") : esc(l.name)) + ' (' + n(l.count) + ')')).join('') + '</select></label>'
@@ -148,7 +143,7 @@
     const picked = chatState.picked.size, pickBar = !chatState.pick || src === 'dm' ? '' : '<div class="inpickbar" role="toolbar" aria-label="' + esc(W('MessagesPicked')) + '"><b>' + (picked === 1 ? Hx('Say1Picked4kns', "1 picked") : Hx('SayPicked1c8t', "{} picked", n(picked))) + '</b>'
       + (box.matching > picked ? '<button type="button" class="btn line small" data-inpickall>' + Hx('SayPickAll55ma', "Pick all {}", n(box.matching)) + '</button>' : '')
       + (picked ? menuChoices('MessagesPicked').filter(e => (e.key !== 'done' || chatState.status !== 'done') && (e.key !== 'pending' || chatState.status !== 'pending')).map(e => e.key === 'snooze'
-          ? '<label class="inmanysnooze">' + coverIcon(e.cover, 'clock') + '<select class="field" data-inmanysnooze aria-label="' + esc(e.name) + '"><option value="">' + esc(e.name) + '</option>' + inOrder('MessagesSnooze', IN_SNOOZE, x => x[0]).filter(x => x[1]).map(([h, hours]) => '<option value="' + hours + '">' + esc(W(h)) + '</option>').join('') + '</select></label>'
+          ? '<label class="inmanysnooze">' + coverIcon(e.cover, 'clock') + '<select class="field" data-inmanysnooze aria-label="' + esc(e.name) + '"><option value="">' + esc(e.name) + '</option>' + menuPairs('MessagesSnooze').filter(([hours]) => Number(hours) > 0).map(([hours, name]) => '<option value="' + hours + '">' + name + '</option>').join('') + '</select></label>'
           : '<button type="button" class="btn small' + (e.key === 'done' ? '' : ' line') + '" ' + (e.key === 'done' ? 'data-inmark="1"' : e.key === 'pending' ? 'data-inmark="0"' : 'data-inmany="' + e.key + '"') + '>' + coverIcon(e.cover, 'check') + '<span>' + esc(e.name) + '</span></button>').join('')
         + '<button type="button" class="btn line small" data-inunpick>' + Hx('SayClear', "Clear") + '</button>' : '') + '</div>';
     return '<div class="inbar"><select class="field" data-insrc aria-label="' + Hx('SayShowTheConversationsOf', "Show the {conversations} of") + '">' + opt('', src, esc(menuSay('MessagesEvery', 'source')))

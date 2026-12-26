@@ -30,10 +30,10 @@ const cut = (t, most) => t.length <= most ? t : t.slice(0, most).replace(/\s+\S*
 
 /* q, pool   the database.  born, spaces, reach   as they are elsewhere.  sayer  the class of what is said to a person
    audience(me, entity)   the people of a list `me` may write to, or null.  intentOf(me, id)  an intent as its writer reads it
-   quiet     the lists of those whose notifications are off, each with how many days that holds (0: until they are back)
+   quiet()   the lists of those whose notifications are off, each with how many days that holds (0: until they are back)
    email(id, mail, list, site), text(phone, words, site)   one of each, sent.  way(site)  { text: '' or why not, conn, keeps: whether Amazon says who bounced (null: not known yet) }
    letter    mail.letter.  tidy(field, value)   an address or a phone, as it is written to.  members()   the lists every member is on */
-module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet = {}, email, text, way, letter, tidy, members = async () => [], me: memberOf, site: siteOf, home, as = (app, work) => work(), log = () => {}, now = Date.now, stopping = () => false, rest = ms => new Promise(r => setTimeout(r, ms)), pace = { email: 120, text: 1100 }, wait = null }) => {
+module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet = () => ({}), email, text, way, letter, tidy, members = async () => [], me: memberOf, site: siteOf, home, as = (app, work) => work(), log = () => {}, now = Date.now, stopping = () => false, rest = ms => new Promise(r => setTimeout(r, ms)), pace = { email: 120, text: 1100 }, wait = null }) => {
   const ids = async () => { const i = await born.idsOf(q, ['SentToList', 'SentToMember', 'PMSAddress', 'EmailBounced', 'EmailReported']); return { list: N(i.senttolist), one: N(i.senttomember), address: N(i.pmsaddress), bad: [i.emailbounced, i.emailreported].map(N).filter(Boolean) }; };
   async function write(rows) {
     return together(pool, async run => { const out = []; for (const [by, type, o] of rows) out.push(N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_intent_in => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`, [o.site || home, by, type, o.from ?? null, o.to ?? null, o.intent ?? null, o.num ?? null, o.value ?? null, o.voids ?? null]))[0].id)); return out; });
@@ -50,14 +50,14 @@ module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet
     const p = await spaces.now(), how = await spaces.of(me), runs = [...p.byId.values()].filter(t => !t.archived && (how.boss || how.runs.has(t.id))).map(t => ({ id: t.id, handle: t.handle, name: t.name, space: true }));
     const made = await q(`WITH c AS MATERIALIZED (SELECT DISTINCT entity_out AS id FROM mench.links l WHERE entity_in = ANY($2::bigint[]) AND type = ${IN} AND entity_out IS NOT NULL AND ${BARE})
       SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, count(DISTINCT l.entity_out)::int AS n FROM mench.entities u JOIN mench.links l ON l.entity_in = u.id AND l.type = ${IN} AND l.entity_out IS NOT NULL AND ${BARE} JOIN c ON c.id = l.entity_out
-      WHERE u.creator = $1 AND u.id <> ALL($3::bigint[]) GROUP BY 1, 2, 3 HAVING bool_or(coalesce(l.value, '') = '') ORDER BY lower(coalesce(nullif(u.name, ''), u.handle)) LIMIT 2000`, [me.id, [EMAIL, PHONE], [...p.byId.keys(), ...(await members()), ...Object.keys(quiet).map(N)]]);
+      WHERE u.creator = $1 AND u.id <> ALL($3::bigint[]) GROUP BY 1, 2, 3 HAVING bool_or(coalesce(l.value, '') = '') ORDER BY lower(coalesce(nullif(u.name, ''), u.handle)) LIMIT 2000`, [me.id, [EMAIL, PHONE], [...p.byId.keys(), ...(await members()), ...Object.keys(quiet()).map(N)]]);
     return [...runs.sort((a, b) => a.name.localeCompare(b.name)), ...made.map(r => ({ id: N(r.id), handle: r.handle, name: r.name, n: r.n }))];
   }
   // Of these people, who cannot be written to and why: Map(member → a key of @NotReached), and the address or phone of the others
   async function reachable(people, by, list, conn, got) {
     const why = new Map(), at = new Map(), field = by === 'text' ? PHONE : EMAIL, shut = by === 'text' ? await reach.silent(conn) : await reach.gone(), all = new Map();
     for (const r of people.length ? await q(`SELECT l.entity_out, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = ANY($2::bigint[]) AND l.value IS NOT NULL AND ${BARE} ORDER BY l.id DESC`, [field, people]) : []) { const v = tidy(field, r.value), id = N(r.entity_out); if (v) all.set(id, [...(all.get(id) || []), v]); }
-    const off = new Set((people.length ? await q(`SELECT l.entity_out, l.entity_in, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_out = ANY($1::bigint[]) AND l.entity_in = ANY($2::bigint[]) AND l.type = ${IN} AND ${BARE}`, [people, Object.keys(quiet)]) : []).filter(r => !quiet[r.entity_in] || now() - new Date(r.time).getTime() < quiet[r.entity_in] * 86400000).map(r => N(r.entity_out)));
+    const days = quiet(), off = new Set((people.length ? await q(`SELECT l.entity_out, l.entity_in, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_out = ANY($1::bigint[]) AND l.entity_in = ANY($2::bigint[]) AND l.type = ${IN} AND ${BARE}`, [people, Object.keys(days)]) : []).filter(r => !days[r.entity_in] || now() - new Date(r.time).getTime() < days[r.entity_in] * 86400000).map(r => N(r.entity_out)));
     const held = await reach.heldOf(people, 'newsletters', 'e' + list), seen = new Set();
     for (const id of people) {
       const mine = all.get(id) || [], to = mine.find(v => !shut.has(v)), h = held.get(id);

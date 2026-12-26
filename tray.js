@@ -53,76 +53,15 @@ module.exports = {
     { handle: 'PhonesToTell', name: 'Devices That Are Told', cover: 'far fa-mobile', under: [['PrivateValues', null, '']], bio: 'The phones and computers a {member} chose to be told on while {Mench} is not open there. The value of each link holds the address its browser gave for it, which nobody is shown.' },
     { handle: 'DevicesToTell', name: 'Devices to Tell', cover: 'far fa-mobile', under: [['MemberLimits', 90, '8']], bio: 'How many phones and computers one {member} can be told on.' },
     { handle: 'HoursADeviceIsWaitedFor', name: 'Hours a Device Is Waited For', cover: 'far fa-stopwatch', under: [['MemberLimits', 91, '12']], bio: 'How long a message waits for a phone or a computer that is off.' },
+    { handle: 'RatingsAveragedAtATime', name: "{Ratings} Averaged at a Time", cover: 'far fa-star', under: [['HospitalityLimits', 90, '10, 100, 1000']], bio: "How many of the latest {ratings} make up {a rating}: each number is one of the choices in Channels, with a comma between them. Another number added here is one more choice." },
+    { handle: 'DaysOfCheckoutsToChooseFrom', name: "Days of Checkouts to Choose From", cover: 'far fa-broom', under: [['HospitalityLimits', 91, '7, 14, 30, 60']], bio: "How many days ahead the checkouts of Task Mapper can be shown: each number is one of the choices, with a comma between them. Another number added here is one more choice." }
   ],
   /** @type {any[][]} */ links: [
     ['AIUsage', 'AnswerCutShort']
   ],
   /** @type {any[][]} */ his: [],
-  /** @type {any[]} */ changes: [
-    { handle: 'tree', was: 'Discovery Tree', now: 'Discovery Tree\nThe walk through a tree: press Start on {an intent} that leads somewhere.' }
-  ],
+  /** @type {any[]} */ changes: [],
   /** @type {Record<string, string>} */ texts: {},
-  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
-    { key: 'KnowWhatGuestyMeans', title: "Know what {Guesty} means by its own words, so a new word of its is answered here", when: "When {Guesty} hands over {a listing}, {a reservation}, a review, a message or a task.", refs: ['Guesty', 'PMSImporter'], words: `Each line says one thing, and the words Guesty has for it. Where Guesty begins to say it otherwise, add its word to the line. A word that stands on no line is taken as it is.
-
-The words of a line are all that is said, with a comma between one way to say it and the next: a/b stands for either word, [a] for a word that may be missing, a* for every word that begins so, and three dots for more words of any kind. Capitals, accents and the marks between words make no difference. Where two lines have a word, the upper one counts.
-
-booked through @@PMSChannelDirect: direct, website, websitebookings, website bookings, booking engine, bookingengine, be, guesty website, guestywebsite
-booked through @@PMSChannelManual: manual
-booked through @@Airbnb: ... airbnb* ...
-booked through @@Bookingcom: ... booking* ...
-booked through @@VRBO: ... homeaway* ..., ... home away* ..., ... vrbo* ...
-booked through @@Expedia: ... expedia* ...
-booked through @@Tripadvisor: ... tripadvisor* ..., ... trip advisor* ...
-booked through @@RentalsUnited: ... rentals united* ..., ... rentalsunited* ...
-booked through @@Agoda: ... agoda* ...
-booked through @@ChannelGoogle: ... google* ...
-
-a listing is @@PMSListingTypeSingle: single
-a listing is @@PMSListingTypeMulti: mtl
-a listing is @@PMSListingTypeSub: mtl child
-
-a reservation is @@PMSReservationCanceled: canceled, cancelled
-
-a guest rates @@PMSRatingCleanliness: ... clean* ...
-a guest rates @@PMSRatingAccuracy: ... accura* ...
-a guest rates @@PMSRatingCheckIn: ... check in ..., ... checkin* ...
-a guest rates @@PMSRatingCommunication: ... communic* ...
-a guest rates @@PMSRatingLocation: ... location* ...
-a guest rates @@PMSRatingValue: ... value* ...
-a guest rates @@PMSRatingComfort: ... comfort* ...
-a guest rates @@PMSRatingFacilities: ... facilit* ...
-a guest rates @@PMSRatingStaff: ... staff* ..., ... service* ...
-
-a night is closed by @@MultiCalendarBlocksLinkedListing: sr
-a night is closed by @@MultiCalendarBlocksByHand: m
-a night is closed by @@MultiCalendarBlocksAroundAStay: pt
-a night is closed by @@MultiCalendarBlocksOwnersStay: o
-a night is closed by @@MultiCalendarBlocksImported: ic
-a night is closed by @@MultiCalendarBlocksYearlyLimit: abl
-a night is closed by @@MultiCalendarBlocksClosed: bd
-a night is booked: b
-
-a task is finished: completed, done, finished
-a task is called off: canceled, cancelled
-a task is under way: in progress, inprogress, started, working
-
-a message is from the guest: guest
-a message is from the host: host, user
-a message is for the host alone: note
-a message is a line of the log: log
-
-a field holds a number: number
-a field holds a date: date
-a field belongs to a reservation: reserv*
-
-a license form asks for an exemption: ... exempt* ...
-a license form asks for the first name: ... f name, ... fname
-a license form asks for the last name: ... l name, ... lname
-a license form asks for a registration: ... reg num, ... regnum
-a license form asks for its last day: ... expir* ...
-a license form asks for an address: ... street/unit/u num/number, ... zip* ..., ... postal* ..., ... street name ..., ... approval* ...
-a license form asks for its number: ... num/number, ... license number ..., ... lic num ...` }
-  ],
+  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: []
 };

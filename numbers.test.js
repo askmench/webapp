@@ -28,9 +28,18 @@ const ledger = rows => { const ids = new Map([['numbersthatdecide', 1], ['member
   await test('a number is written as a person writes one', () => {
     for (const [v, n] of [['40', 40], [' 0.5 ', 0.5], ['30,000', 30000], ['1,200.5', 1200.5], ['', null], ['many', null], ['30 a day', null], ['-1', null], ['1,20', null], [null, null]]) assert.strictEqual(numbers.numberOf(v), n, String(v));
   });
+  await test('several numbers in one value are a list, and a choice stands for the number of its link', async () => {
+    const several = numbers({ sizes: 'RatingsAveragedAtATime', twice: ['RatingsAveragedAtATime', 2] }); assert.deepStrictEqual([several.sizes, several.twice], [[10, 100, 1000], [20, 200, 2000]]);
+    const delays = numbers.choices('AIResponseDelay'); assert.deepStrictEqual([delays().map(x => x.n), delays.of('Delay10Seconds'), delays.of('Delay15Seconds')], [[0, 5, 10, 30], 10, undefined]);
+    const made = { id: 9 }, rows = [['Delay15Seconds', '15'], ['Delay5Seconds', '5, default'], ['DelayInstant', ''], ['AMinute', 'a minute']];
+    const q = async sql => /AS born, c\.id/.test(sql) ? [{ born: '@airesponsedelay'.slice(1), id: made.id, live: true }] : /l\.entity_in = ANY\(\$1::bigint\[\]\) AND l\.type/.test(sql) ? rows.map(([born, value], i) => ({ list: 9, id: 20 + i, born: born.toLowerCase(), value })) : [];
+    const r = await numbers.ask(q); assert.deepStrictEqual(r.of.get('airesponsedelay'), [{ id: 20, born: 'delay15seconds', n: 15 }, { id: 21, born: 'delay5seconds', n: 5, first: true }], 'one added there is one more, and one with no number is none');
+  });
   await test('every number the code asks for is one a test knows, and nothing else is', () => {
     const said = new Set(); for (const f of files) for (const m of fs.readFileSync(f, 'utf8').matchAll(/require\('\.\.?\/numbers'\)\(\{([\s\S]*?)\}\)/g)) for (const h of m[1].matchAll(/'([A-Za-z0-9]+)'/g)) said.add(h[1]);
-    assert.ok(said.size > 400); assert.deepStrictEqual([...said].filter(h => typeof held[h] !== 'number'), [], 'add it to numbers.test.json, with what it is'); assert.deepStrictEqual(Object.keys(held).filter(h => !said.has(h)), [], 'nothing asks for it any more');
+    const lists = new Set(files.flatMap(f => [...fs.readFileSync(f, 'utf8').matchAll(/\bchoices\('([A-Za-z0-9]+)'\)/g)].map(m => m[1])).filter(h => h !== 'x')), choice = v => !!v && typeof v === 'object' && !Array.isArray(v);
+    assert.ok(said.size > 400); assert.deepStrictEqual([...said].filter(h => typeof held[h] !== 'number' && !Array.isArray(held[h])), [], 'add it to numbers.test.json, with what it is'); assert.deepStrictEqual([...lists].filter(h => !choice(held[h])), [], 'add its choices to numbers.test.json, each with its number');
+    assert.deepStrictEqual(Object.keys(held).filter(h => !said.has(h) && !(choice(held[h]) && lists.has(h))), [], 'nothing asks for it any more');
   });
   await test('no number that decides is typed in the code', () => {
     // how the program goes about its own work, or what a standard fixes: no decision of anybody's

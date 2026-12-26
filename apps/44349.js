@@ -13,23 +13,14 @@
 // opens on them alone, with Past and All beside, and says the same number.
 //
 // A range asked for with `mark` holds every event, each saying whether it is over; the page grays what the choice leaves
-// aside. Each setting is an entity under @CalendarSettings and its choices the entities under it (registry.js);
-// a member's choice is a link from the choice to them, written by them, the newest standing. With none, the first choice.
-const SETTINGS = [
-  ['CalendarWeekStarts', 'weekStart', [['CalendarWeekStartsSunday', 0], ['CalendarWeekStartsMonday', 1], ['CalendarWeekStartsSaturday', 6]]],
-  ['CalendarOpensOn', 'opens', [['CalendarOpensMonth', 'month'], ['CalendarOpensWeek', 'week'], ['CalendarOpensDay', 'day']]],
-  ['CalendarTimeFormat', 'hour12', [['CalendarTime12Hour', true], ['CalendarTime24Hour', false]]],
-  ['CalendarWeekends', 'weekends', [['CalendarWeekendsShown', true], ['CalendarWeekendsHidden', false]]],
-  ['CalendarDayStartsAt', 'dayFrom', [['CalendarDayFrom7', 7], ['CalendarDayFrom6', 6], ['CalendarDayFrom8', 8], ['CalendarDayFrom9', 9], ['CalendarDayFromMidnight', 0]]],
-  ['CalendarPastEvents', 'past', [['CalendarPastGray', 'gray'], ['CalendarPastHidden', 'hidden']]],
-  ['CalendarWrittenPosts', 'written', [['CalendarWrittenShown', true], ['CalendarWrittenHidden', false]]],
-  ['CalendarWeekNumbers', 'weekNumbers', [['CalendarWeekNumbersHidden', false], ['CalendarWeekNumbersShown', true]]]];
+// aside. Each setting is an entity under @CalendarSettings and its choices the entities under it (apps/44349.menus.js);
+// a member's choice is a link from the choice to them, written by them, the newest standing. With none, the one the ledger marks as default, or the first.
 const together = require('../together');
 const { INCLUDE, VOID, MENTION, INCLUDES_ANY, INCLUDES_ALL } = require('../ids');
 const Sx = require('../say');
 const { Say } = require('../publish'), given = require('../given');      // which marks give a task
 // Beside them stand the events of the calendars a member connected (apps/44349.events.js), counted with the rest.
-module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpen = async () => '', events = null }) => {
+module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = async () => null, mineOpen = async () => '', events = null }) => {
   const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()];          // Mention, ;@, :@, and the two that give a task (_@ and =@): the ways an intent names a member
   const DAY = /^\d{4}-\d{2}-\d{2}$/, N = Number;
   const isOpen = at => OPEN.replace('$L', at);
@@ -63,33 +54,27 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpe
     return { all, upcoming, past: all - upcoming };
   }
 
-  // A member's calendar settings: { weekStart, opens, hour12, weekends, dayFrom, past, written, weekNumbers, chosen: {
-  // setting: choice } }
-  const ALL = SETTINGS.flatMap(([h, , cs]) => [h, ...cs.map(c => c[0])]);
+  // A member's calendar settings: { weekStart, opens, hour12, weekends, dayFrom, past, written, weekNumbers, chosen: { setting: choice } }, each by what the
+  // code calls it (apps/44349.menus.js). `menu`: a menu as the ledger has it now
+  const setOf = async () => ((await menu('CalendarSettings')) || { kids: [] }).kids.filter(s => s.key).map(s => ({ key: s.key, choices: s.kids.filter(c => c.key !== undefined) })).filter(s => s.choices.length);
+  const mineOf = (run, me, choices) => run(`SELECT id, entity_in FROM mench.links WHERE type = ${INCLUDE} AND entity_out = $1 AND creator = $1 AND entity_in = ANY($2::bigint[]) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [me.id, choices.map(c => c.id)]);
   async function settings(me) {
-    const at = await born.idsOf(q, ALL).catch(() => ({})), id = h => N(at[h.toLowerCase()]) || 0;
-    const choiceIds = SETTINGS.flatMap(([, , cs]) => cs.map(c => id(c[0]))).filter(Boolean);
-    const rows = me && choiceIds.length ? await q(`SELECT entity_in FROM mench.links WHERE type = ${INCLUDE} AND entity_out = $1 AND creator = $1 AND entity_in = ANY($2::bigint[]) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [me.id, choiceIds]) : [];
-    const out = { chosen: {} };
-    for (const [h, key, cs] of SETTINGS) {
-      const mine = rows.map(r => N(r.entity_in)).filter(x => cs.some(c => id(c[0]) === x)).pop();
-      const c = cs.find(c => id(c[0]) === mine) || cs[0];
-      out[key] = c[1]; out.chosen[h] = c[0];
-    }
-    return out;
+    const all = await setOf(), rows = me && all.length ? await mineOf(q, me, all.flatMap(s => s.choices)) : [], chosen = {};
+    for (const s of all) { const mine = rows.map(r => N(r.entity_in)).filter(x => s.choices.some(c => c.id === x)).pop(); chosen[s.key] = (s.choices.find(c => c.id === mine) || s.choices.find(c => c.first) || s.choices[0]).key; }
+    const whole = (v, most, or) => /^\d{1,2}$/.test(v || '') && N(v) <= most ? N(v) : or, shown = k => chosen[k] !== 'hidden';
+    return { weekStart: whole(chosen.weekStart, 6, 0), opens: chosen.opens || 'month', hour12: chosen.hours !== '24', weekends: shown('weekends'), dayFrom: whole(chosen.dayFrom, 23, 7), past: chosen.past || 'gray', written: shown('written'), weekNumbers: chosen.weekNumbers === 'shown', chosen };
   }
   // a member's choice for one setting: their earlier choice for it taken back, this one written, as them
   async function choose(site, me, { setting, choice } = {}) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
-    const s = SETTINGS.find(x => x[0].toLowerCase() === String(setting || '').toLowerCase()), c = s && s[2].find(x => x[0].toLowerCase() === String(choice || '').toLowerCase());
+    const all = await setOf(); if (!all.length) throw new Say(Sx('SayTheCalendarSettingsAreBeingPreparedTryAgainI69xy', "The {calendar} settings are being prepared. Try again in a minute"));
+    const s = all.find(x => x.key === String(setting || '')), c = s && s.choices.find(x => x.key === String(choice ?? ''));
     if (!c) throw new Say(Sx('SayThatIsNotOneOfTheChoices', "That is not one of the choices"));
-    const at = await born.idsOf(q, [s[0], ...s[2].map(x => x[0])]), id = h => N(at[h.toLowerCase()]) || 0;
-    if (!id(c[0])) throw new Say(Sx('SayTheCalendarSettingsAreBeingPreparedTryAgainI69xy', "The {calendar} settings are being prepared. Try again in a minute"));
     await together(pool, async run => {
-      const had = await run(`SELECT id, entity_in FROM mench.links WHERE type = ${INCLUDE} AND entity_out = $1 AND creator = $1 AND entity_in = ANY($2::bigint[]) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [me.id, s[2].map(x => id(x[0])).filter(Boolean)]);
-      if (!(had.length === 1 && N(had[0].entity_in) === id(c[0]))) {
+      const had = await mineOf(run, me, s.choices);
+      if (!(had.length === 1 && N(had[0].entity_in) === c.id)) {
         for (const l of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(l.id)]);
-        await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5)`, [site.id, me.id, INCLUDE, id(c[0]), me.id]);
+        await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5)`, [site.id, me.id, INCLUDE, c.id, me.id]);
       }
     });
     return { ok: true, settings: await settings(me) };
@@ -126,5 +111,5 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpe
     const more = events && !only ? await events.range(me, from, to, today) : { items: [] }; for (const x of more.items) if (mark || show === 'all' || !x.over === (show === 'upcoming')) items.push(x);
     return { from, to, show, today, ...(only ? { only } : {}), counts: await counts(site, me, today, only), items, ...(more.connected ? { connected: more.connected, own: more.own } : {}), ...(mark ? { marked: true, settings: await settings(me) } : {}) };
   }
-  return { range, counts, settings, choose, SETTINGS };
+  return { range, counts, settings, choose };
 };

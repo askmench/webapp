@@ -346,7 +346,9 @@ How many, how often, how long, how large, after how many days: a number a person
 2. Read it where it decides: `const MAY = require('./numbers')({ intents: 'IntentsAnHour', wait: ['MinutesAnAnswerMayTake', 60000] })`, then `MAY.intents`. The second of a
    pair is what the number is taken times (minutes to milliseconds). Never as a file is loaded: the ledger is not read yet, and the number may change. Where a function
    takes it once, hand over what reads it: `often(() => MAY.intents)`.
-3. A sentence that says the number is given it: `Sx('', "At most {} {intents} an hour", MAY.intents)`.
+3. Several numbers to choose from are one value, `10, 100, 1000`, read as a list. A list of choices that each stand for a number (the delays of an AI model, how often
+   a connection is updated) is read on the server with `require('./numbers').choices('AIResponseDelay')`.
+4. A sentence that says the number is given it: `Sx('', "At most {} {intents} an hour", MAY.intents)`.
 
 What stays in the code is what is no decision: a type's id, a day in milliseconds, what another service or a standard fixes, how the program goes about its own work.
 
@@ -386,6 +388,8 @@ dropdown: whatever a person chooses or reads from is a list of entities on the l
    `apps/<id>.menus.js` (every such file is read by itself; give it its line in `apps/README.md`), one of several apps or none in
    `menus.js`. `_: 'names'` where the page asks for one name at a time (`menuSay`), `_: 'tips'` where it says the descriptions; the
    tests say so when it is missing. A choice with choices of its own is `['ItsHandle', { key: 'Handle' }]`.
+   A choice that stands for a number (3 hours, the last 30 days, 7 am) is not named at all: `_: 'values'`, and its key is the value of the link that places
+   it, so whoever places another there with its number offers one more. `7, default` is the one that holds where nothing was chosen.
 3. On the page (`page/start.js`), by the handle the menu was born with:
    - `menuPairs('X', { key: extra }, { key: [values] })` gives `[key, name (safe for HTML), extra]` for each choice;
      `menuOpts('X', now)` the options of a select; `menuHeads('X')` the headings of a table and `menuCells('X', { key: html })`

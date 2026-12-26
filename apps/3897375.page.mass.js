@@ -47,8 +47,8 @@
     if (m.panel === 'state') {
       const now = new Set(list.map(t => t.state)), only = now.size === 1 ? [...now][0] : '';
       el.setAttribute('aria-label', W('TaskStatus'));
-      el.innerHTML = '<p class="tpoph">' + esc(W('TaskStatus')) + '</p><div class="tmws ddmenu">' + inOrder('TaskStatus', T_STATES).map(s => '<button type="button" role="menuitemradio" aria-checked="' + (s === only) + '" data-tmstate="' + esc(s) + '"' + (s === 'Working' ? ' disabled' : '') + '>'
-        + stateIcon(s) + '<span>' + esc(W(s)) + (s === 'Working' ? '<small>' + Hx('SayOneAtATimeFromItsOwnLine6am3', "one at a time, from its own line") + '</small>' : '') + '</span>' + (s === only ? tick : '') + '</button>').join('') + '</div>';
+      el.innerHTML = '<p class="tpoph">' + esc(W('TaskStatus')) + '</p><div class="tmws ddmenu">' + menuPairs('TaskStatus').map(([s, name]) => '<button type="button" role="menuitemradio" aria-checked="' + (s === only) + '" data-tmstate="' + esc(s) + '"' + (s === 'Working' ? ' disabled' : '') + '>'
+        + stateIcon(s) + '<span>' + name + (s === 'Working' ? '<small>' + Hx('SayOneAtATimeFromItsOwnLine6am3', "one at a time, from its own line") + '</small>' : '') + '</span>' + (s === only ? tick : '') + '</button>').join('') + '</div>';
       return;
     }
     if (m.panel === 'due') {

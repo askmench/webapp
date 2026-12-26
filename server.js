@@ -1811,16 +1811,17 @@ const { drafts, draftSave, draftUnread } = require('./apps/44403.drafts')({ LEDG
 // A member's notifications are in one of the states the ledger lists under @NotificationLevel: @ActiveMembers, where every
 // member starts, or one they chose in their profile (email only, snoozed for some months, unsubscribed until they sign in
 // again). So a member is an entity placed under any of them, not only under @ActiveMembers.
-const SNOOZE = { [ID.SNOOZE_1]: 1, [ID.SNOOZE_3]: 3, [ID.SNOOZE_6]: 6 };      // the months each snooze lasts
+const SNOOZE = require('./numbers').choices('NotificationLevel'), snoozes = () => new Map(SNOOZE().map(x => [x.id, x.n]));      // the months each snooze lasts, by the entity of it
 const members = async () => [ACTIVE, ...(pool ? await under(NOTIFY).catch(() => []) : []).map(x => x.id).filter(id => id !== ACTIVE)];
 // Spaces: who is in one, and what that opens (spaces.js), told where to ask
 spaces.use({ q: (sql, args) => q(sql, args), idsOf: born.idsOf, admins: ADMINS, members: () => members(), domains: T.domains, pulse: () => pulse() });
 const isMember = async id => (await q(`SELECT 1 FROM mench.links WHERE type = $1 AND entity_in = ANY($2::bigint[]) AND entity_out = $3 AND intent_in IS NULL AND intent_out IS NULL LIMIT 1`, [pub.INCLUDE, await members(), Number(id)])).length > 0;      // has this entity an account?
 // Whether a member has asked not to be written to just now: snoozed, and the months are not over, or unsubscribed.
 async function quietNow(id) {
+  const months = snoozes();
   const rows = await q(`SELECT l.entity_in AS level, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l
-    WHERE l.entity_out = $1 AND l.entity_in = ANY($2::bigint[]) AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [id, [...Object.keys(SNOOZE).map(Number), UNTIL_BACK], pub.INCLUDE]);
-  return rows.some(r => Number(r.level) === UNTIL_BACK || Date.now() - new Date(r.time).getTime() < SNOOZE[Number(r.level)] * 30.44 * 86400000);
+    WHERE l.entity_out = $1 AND l.entity_in = ANY($2::bigint[]) AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [id, [...months.keys(), UNTIL_BACK], pub.INCLUDE]);
+  return rows.some(r => Number(r.level) === UNTIL_BACK || Date.now() - new Date(r.time).getTime() < (months.get(Number(r.level)) || 0) * 30.44 * 86400000);
 }
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 async function freeHandle(run, wanted) {                   // made from the name; the handle itself if nobody has it, otherwise with the next number, as before
@@ -2266,7 +2267,7 @@ const toList = require('./tolist')({ q, pool, born, spaces, reach, Say: pub.Say,
   audience: async (me, id) => { const [n] = await q(`SELECT id, creator FROM mench.entities WHERE id = $1`, [id]); return n && (await reach.mayWrite(me))(n) ? [...await reach.standsFor(n.id)].filter(x => x !== Number(n.id)) : null; },
   intentOf: (me, id) => reader.run({ me }, async () => { const [r] = await q(`SELECT id, hashtag, body, creator FROM mench.intents WHERE id = $1`, [id]), [c] = await present([r], { embeds: 'page' }), plain = t => String(t || '').replace(/\u200b/g, '');
     return { hashtag: c.hashtag, title: plain(c.title), words: ownWords(plain(c.text)), photos: c.files.filter(f => f.kind !== 'video' && /^https:/.test(f.url)).slice(0, 12).map(f => f.url), on: (c.embeds || []).filter(x => !x.closed && x.title).slice(0, 40).map(x => ({ title: plain(x.title), hashtag: x.hashtag })), limited: !!c.secret }; }),
-  quiet: Object.fromEntries([[UNTIL_BACK, 0], ...Object.entries(SNOOZE).map(([id, months]) => [id, months * 30.44])]), tidy: (field, v) => field === PHONE ? siteKey.phone(v) : siteKey.email(v),
+  quiet: () => Object.fromEntries([[UNTIL_BACK, 0], ...[...snoozes()].map(([id, months]) => [id, months * 30.44])]), tidy: (field, v) => field === PHONE ? siteKey.phone(v) : siteKey.email(v),
   me: async id => { const [u] = await q(`SELECT id, handle, name, cover FROM mench.entities WHERE id = $1`, [id]); return u ? { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) } : null; },
   site: async id => { const s = (await loadSites().catch(() => [])).find(x => Number(x.id) === Number(id)); return s ? siteFor({ headers: { host: hostsOf(s)[0] || 'mench.com' } }) : null; },
   email: (id, m, list, site) => writeTo(id, { kind: 'newsletters', one: 'e' + list, subject: m.subject, text: m.text, html: m.html, site }), text: (phone, words, site) => sendText(phone, words, site, false),
@@ -2326,7 +2327,7 @@ async function usageOf(me, asked) {
   } catch (e) { return { ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") }; }
 }
 const calEvents = require('./apps/44349.events')({ q, pms, born, GRANTED, Say: pub.Say, log: m => console.log(m) });      // the events of the calendars a member connected
-const calendar = require('./apps/44349')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, mineOpen: (...a) => tasks.mineOpen(...a), events: calEvents });      // every date that bears on a member
+const calendar = require('./apps/44349')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu: async name => { await legend(); return (legendHeld.trees || {})[name.toLowerCase()] || null; }, mineOpen: (...a) => tasks.mineOpen(...a), events: calEvents });      // every date that bears on a member
 const notify = require('./apps/3898351')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, noise, messageSql: (...a) => api.messageSql(...a), messageEntities: (...a) => api.messageEntities(...a), members: () => members(), stops: me => ai.stops(me), ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // what others did that concerns a member
 const phone = require('./apps/3898351.phone')({ keeps, seed: async () => (await keys()).phones, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });      // the phones and computers a member is told on
 const atWork = require('./apps/3898351.work')({ q, CARD, present, names: ids => api.messageEntities(ids), ai: { workOf: (...a) => ai.workOf(...a) }, acts, spaces, agreements, loops: me => loopsWork(me), underWay: me => pms.underWayOf(me), counts: (...a) => menuCount.read(...a), log: m => console.log(m) });      // At Work, a tab of Notifications: what is being done for a member, and what waits for their word

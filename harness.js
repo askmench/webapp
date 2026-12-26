@@ -73,12 +73,12 @@ const skill = require('./skills').reads({ KeepTheAnswerShort: {}, GiveTheAnswerR
 const ASKS = { deepthinking: 'deep', quickanswer: 'quick', websearch: 'web', makepicture: 'draws', makevideo: 'films' };      // what ai.js is told an intent asks, by the handle each command was born with
 // every handle above, as it was born: what ai.js looks up
 const BORN = { profile: 'aiharness', auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', picks: 'routemypicks', seconds: 'answerseconds', rounds: 'actionrounds', failed: 'failedanswer', bestAnswer: 'bestanswer', fallback: 'aifallback', fallbackOff: 'fallbackoff',
-  day: 'aibudgetdaily', week: 'aibudgetweekly', month: 'aibudgetmonthly', alerts: 'aispendalerts', alertHalf: 'alertathalf', alert80: 'alertat80', alertSpent: 'alertatspent', appBudget: 'aiappbudget', modelBudget: 'aimodelbudget', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', batch: 'batch', batchRun: 'batchrun',
-  lengthShort: 'answerlengthshort', lengthLong: 'answerlengthlong', effortLow: 'effortlow', effortMedium: 'effortmedium', effortHigh: 'efforthigh', timeout2: 'timeout2minutes', timeout1: 'timeout1minute', timeout30: 'timeout30seconds',
+  day: 'aibudgetdaily', week: 'aibudgetweekly', month: 'aibudgetmonthly', alerts: 'aispendalerts', appBudget: 'aiappbudget', modelBudget: 'aimodelbudget', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', batch: 'batch', batchRun: 'batchrun',
+  lengthShort: 'answerlengthshort', lengthLong: 'answerlengthlong', effortLow: 'effortlow', effortMedium: 'effortmedium', effortHigh: 'efforthigh',
   answerEmail: 'answeremailon', answerEmailField: 'aiansweremail', costHidden: 'costhidden',
   retryOnce: 'retryonce', followUpsOff: 'followupsoff', askedByLoops: 'askedbysiteandloops', askedBySite: 'askedbysiteonly', askedBy: 'aiaskedby', maxModels: 'aimaxmodels', quiet: 'aiquiethours',
   actionsRead: 'actionsreadonly', actionsOff: 'actionsoff', line: 'aiconnectionsline', lineOff: 'connectionslineoff', mediaPictures: 'mediapictures', mediaNone: 'medianone', media: 'aimedia', batchLoops: 'batchforloops',
-  answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', delay5: 'delay5seconds', delay10: 'delay10seconds', delay30: 'delay30seconds', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto', flow: 'aiworkflow', flowRun: 'workflowrun', sandbox: 'codesandbox', runs: 'coderuns', rank: 'airanking', things: 'rankedthings', lead: 'aiorchestrator', commands: 'aicommands', emails: 'emailanswer' };
+  answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto', flow: 'aiworkflow', flowRun: 'workflowrun', sandbox: 'codesandbox', runs: 'coderuns', rank: 'airanking', things: 'rankedthings', lead: 'aiorchestrator', commands: 'aicommands', emails: 'emailanswer' };
 // One question's turn among its member's questions of the hour (ai.js). `take` counts a question against the hour and
 // says whether there was room. It is called the first time the turn is asked for, and what it said then is what every
 // later asking is told. So an intent asked of forty-four models, done in ten steps or ranked by every version is counted
@@ -224,8 +224,11 @@ const AMOUNTS = ['aibudgetanswer', 'aimaxmodels'], TWINS = { deepthinking: 'effo
 const FIELD_OF = new Map(Object.entries(ANY_INTENT).flatMap(([field, choices]) => choices.split(' ').map((h, at) => [h, { field, at }])));      // a choice, by the handle it was born with → its field, and its place there
 for (const [twin, h] of Object.entries(TWINS)) FIELD_OF.set(twin, FIELD_OF.get(h));
 const LESS = new Set(['aiactions', 'aimedia', 'aifollowups', 'contextdepth']), USUAL = { contextdepth: 1 };      // of these fields each choice allows less than the one before it; USUAL: the place of the choice that holds where a member made none, where it is not the first
-const CHOSEN = [...new Set([...FIELD_OF.keys(), ...AMOUNTS, 'aibudgetdaily', 'aibudgetweekly', 'aibudgetmonthly', 'budgetcheapest', 'ailoopevery', 'alertathalf', 'alertat80', 'alertatspent', 'askedbysiteandloops', 'askedbysiteonly', 'aiquiethours', 'batchforloops', 'costhidden'])];      // everything read of a member, by the handle it was born with
-// rows, intent: [{ entity_in, value }], oldest first; `ids`: the id of each of CHOSEN
+// (a delay, a wait and an alert each stand for the number of their link: DELAYS, WAITS and SHARES, numbers.js)
+const { choices } = require('./numbers'), DELAYS = choices('AIResponseDelay'), WAITS = choices('AIAnswerTimeout'), SHARES = choices('AISpendAlerts');
+const chosen = () => [...new Set([...DELAYS(), ...WAITS(), ...SHARES()].map(x => x.born).concat([...FIELD_OF.keys()], AMOUNTS, 'aibudgetdaily', 'aibudgetweekly', 'aibudgetmonthly', 'budgetcheapest', 'ailoopevery', 'askedbysiteandloops', 'askedbysiteonly', 'aiquiethours', 'batchforloops', 'costhidden'))];      // everything read of a member, by the handle it was born with
+const least = (/** @type {number[]} */ of) => of.length ? Math.min(...of) : 0;
+// rows, intent: [{ entity_in, value }], oldest first; `ids`: the id of each of `chosen`
 function settings(ids, rows, intent = [], { lead = null, byKey = false } = {}) {
   const N = Number, bornAt = new Map(Object.entries(ids || {}).filter(([, id]) => id).map(([h, id]) => [N(id), h])), said = new Map(), amounts = new Map();
   for (const r of intent || []) { const h = bornAt.get(N(r.entity_in)), f = h && FIELD_OF.get(h);
@@ -238,11 +241,11 @@ function settings(ids, rows, intent = [], { lead = null, byKey = false } = {}) {
   const most = h => { const m = own(h), n = amounts.get(h); return n === undefined ? m : byKey && m ? Math.min(m, n) : n; };
   const B = BORN, words = h => { const r = last(h); return r ? String(r.value || '').replace(/\s+/g, ' ').trim().slice(0, 120) : ''; }, models = most(B.maxModels);
   return { policy: on(B.lowest) ? 'lowest' : on(B.best) ? 'best' : on(B.picks) ? 'picks' : 'balanced', fallback: !on(B.fallbackOff), day: own(B.day), week: own(B.week), month: own(B.month),
-    alerts: [[0.5, B.alertHalf], [0.8, B.alert80], [1, B.alertSpent]].filter(([, h]) => on(h)).map(([share]) => share),      // the shares of a budget an email is sent at (@AISpendAlerts)
+    alerts: SHARES().filter(x => on(x.born)).map(x => x.n / 100).sort((a, b) => a - b),      // the shares of a budget an email is sent at (@AISpendAlerts)
     over: on(B.cheapest) ? 'cheapest' : 'stop', answer: most(B.answerCap), loopEvery: own(B.loopEvery), lead,
-    delay: on(B.delay30) ? 30 : on(B.delay10) ? 10 : on(B.delay5) ? 5 : 0,      // seconds between an intent and its answer (@AIResponseDelay)
+    delay: Math.max(0, ...DELAYS().filter(x => on(x.born)).map(x => x.n)),      // seconds between an intent and its answer (@AIResponseDelay)
     length: on(B.lengthShort) ? 'short' : on(B.lengthLong) ? 'long' : 'standard', effort: on(B.effortHigh) ? 'high' : on(B.effortMedium) ? 'medium' : on(B.effortLow) ? 'low' : '',
-    timeout: on(B.timeout30) ? 30 : on(B.timeout1) ? 60 : on(B.timeout2) ? 120 : 0, retry: on(B.retryOnce), followUps: !on(B.followUpsOff),
+    timeout: least(WAITS().filter(x => on(x.born)).map(x => x.n)), retry: on(B.retryOnce), followUps: !on(B.followUpsOff),
     askedBy: on(B.askedBySite) ? 'site' : on(B.askedByLoops) ? 'loops' : 'all', maxModels: models && models >= 1 ? Math.floor(models) : null, quiet: words(B.quiet),
     actions: on(B.actionsOff) ? 'off' : on(B.actionsRead) ? 'read' : 'connections', media: on(B.mediaNone) ? 'none' : on(B.mediaPictures) ? 'pictures' : 'all', batchLoops: on(B.batchLoops), email: on(B.answerEmail), showCost: !on(B.costHidden),
     line: !on(B.lineOff),                                    // whether every answer is told their connections (@AIConnectionsLine): told where nothing is chosen
@@ -257,11 +260,10 @@ const ALLOWS = require('./numbers')({ long: 'TokensALongAnswerMayTake', retry: [
 // What a model is asked with, from what its member chose: the room for its answer (in tokens; a model that thinks hard is
 // given the room a long answer is, since its thinking is counted with its words), how hard it is asked to think, and how
 // long it is waited for. Only what was chosen is here: with nothing chosen it is {}, and every service asks as it does (ai.js, ALLOWS.long).
-const WAITS = { 120: 120000, 60: 60000, 30: 30000 };
 const asking = set => { const s = set || {}, out = {};
   if (s.length === 'long' || s.effort === 'high') out.most = ALLOWS.long;
   if (['low', 'medium', 'high'].includes(s.effort)) out.effort = s.effort;
-  if (WAITS[s.timeout]) out.ms = WAITS[s.timeout];
+  if (WAITS().some(x => x.n === s.timeout)) out.ms = s.timeout * 1000;
   return out; };
 // What a model is told of the length its member asked for, after the rules every answer is told
 const lengthRule = length => length === 'short' ? skill('KeepTheAnswerShort') : length === 'long' ? skill('GiveTheAnswerRoom') : '';
@@ -293,4 +295,4 @@ const askedBySays = (field, loop) => (loop ? Sx('SayNotAskedInYourProfileSaysARu
 const quietSays = (field, hours) => Sx('SayNotAskedItIsInsideYourWhenOnlyAnIntentYouWri5yyl', "Not asked: it is inside your {} ({}), when only {an intent} you write yourself asks {an AI model}.", plainName(field), String(hours || '')).slice(0, 300);
 const mostSays = (field, asked, of, inIntent) => (inIntent ? Sx('SayOfTheModelsThisIntentAsksAnsweredTheBestScor2rec', "{} of the {} {models} this {intent} asks answered, the best scored among them: it says so itself ({}).", asked, of, plainName(field)) : Sx('SayOfTheModelsThisIntentAsksAnsweredTheBestScor4b9p', "{} of the {} {models} this {intent} asks answered, the best scored among them: {} in your {profile} says so.", asked, of, plainName(field))).slice(0, 300);
 const mediaSays = (field, video) => (video ? Sx('SayNoVideoWasMadeInYourProfileSaysNoneIs89p0', "No video was made: {} in your {profile} says none is.", plainName(field)) : Sx('SayNoPictureWasMadeInYourProfileSaysNoneIs5b63', "No picture was made: {} in your {profile} says none is.", plainName(field))).slice(0, 300);
-module.exports = { stopSays, stopRead, settings, number, amountOf, ANY_INTENT, CHOSEN, FIELD_OF, TWINS, AMOUNTS, answerMailTitle, answerMailFoot, quietOf, quietWrong, asking, lengthRule, retries, get RETRY_WAIT() { return ALLOWS.retry; }, most, mayAsk, askedBySays, quietSays, mostSays, mediaSays, turn, turns, limitSays, alertTitle, alertLine, alertFoot, stretch, ASKS, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankLeftSays, sandboxNoneSays, sandboxBatchSays, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, sharedSpentSays, sharedOwnerSays, teamPartSays, teamLeadSays, teamNoneSays, BORN, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { stopSays, stopRead, settings, number, amountOf, ANY_INTENT, get CHOSEN() { return chosen(); }, FIELD_OF, TWINS, AMOUNTS, answerMailTitle, answerMailFoot, quietOf, quietWrong, asking, lengthRule, retries, get RETRY_WAIT() { return ALLOWS.retry; }, most, mayAsk, askedBySays, quietSays, mostSays, mediaSays, turn, turns, limitSays, alertTitle, alertLine, alertFoot, stretch, ASKS, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankLeftSays, sandboxNoneSays, sandboxBatchSays, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, sharedSpentSays, sharedOwnerSays, teamPartSays, teamLeadSays, teamNoneSays, BORN, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };

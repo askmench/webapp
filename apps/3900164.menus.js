@@ -3,7 +3,7 @@
 'use strict';
 module.exports = {
   ConnectionStages: { _: 'names', errors: 'ConnectionStagesConnectionErrors', initiating: 'ConnectionStagesInitiating', live: 'ConnectionStagesLiveConnections' },
-  HowFarBack: { _: 'names', '1': 'HowFarBack1Day', '7': 'HowFarBack1Week', '30': 'HowFarBack1Month' },
+  HowFarBack: { _: 'names values' },      // each so many days
   PhoneAnsweredHere: { _: 'names', chats: 'PhoneAnsweredHereAnsweredOnMench', assistant: 'PMSAssistant', texts: 'PhoneAnsweredHereTextsAnsweredOnMench',
     calls: 'PhoneAnsweredHereCallsAnsweredOnMench' },
   ChangeColumns: { _: 'names', now: 'ChangeColumnsNow', after: 'ChangeColumnsAfter' },

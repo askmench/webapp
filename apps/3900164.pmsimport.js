@@ -84,6 +84,7 @@ const givenTo = require('../given');                            // the marks tha
 // brought in is taken up by the next, which changes it in place and limits it to itself.
 const OWNED = (intent, conn) => `EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = ${intent} AND o.entity_in = ${conn} AND o.type = ${ONLY} AND o.entity_out IS NULL AND o.intent_out IS NULL)`;
 const KEEPS = require('../numbers')({ part: 'CharactersInAnImportedPart', value: 'CharactersInAnImportedField', ops: 'MessagesWrittenInOneChange' });                                          // the most characters of a PMS's words one intent holds: what is longer goes on in a next part
+const HOURS = require('../numbers').choices('PMSUpdateSchedule');
 const WJ = '\u2060';                                         // a word joiner: nothing to the eye, and enough for the intent grammar not to read what follows an @ or a # as a name
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const DELETED = 'gone';                                       // in the place of a record's fingerprint: its app no longer has it (markGone)
@@ -1591,14 +1592,13 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     await write(run => addMany(run, site, connId, [link(at.reports, connId, (JSON.stringify(data).slice(0, KEEPS.value)))]));
   }
   const lastReport = async connId => { const at = await ids(); return at.reports ? keptOf(connId, at.reports) : null; };
-  // The options of the update schedule, as the ledger names them: [{ id, born, handle, name, cover, every: milliseconds }].
-  const EVERY = { pmsupdatehourly: 3600000, pmsupdatedaily: 86400000 };
+  // The options of the update schedule, as the ledger names them: [{ id, born, handle, name, cover, every: milliseconds }]. Each stands for so many hours, the number of its link (HOURS)
   async function schedules() {
     const at = await ids(), field = at.choice.get('UpdateSchedule');
     if (!field) return { field: 0, options: [] };
     const rows = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, lower(substr(split_part((SELECT bc.value FROM mench.chains bc WHERE bc.id = u.id), E'\n', 1), 2)) AS born
       FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [field, INCLUDE]);
-    return { field, options: rows.filter(r => EVERY[r.born]).map(r => ({ id: N(r.id), born: r.born, handle: r.handle, name: r.name || r.handle, cover: r.cover, every: EVERY[r.born] })) };
+    return { field, options: rows.filter(r => HOURS.of(r.born)).map(r => ({ id: N(r.id), born: r.born, handle: r.handle, name: r.name || r.handle, cover: r.cover, every: (HOURS.of(r.born) || 0) * 36e5 })) };
   }
   // Which option each connection is placed under, and by whom: [{ conn, option, by }].
   async function scheduled(connIds = null) {

@@ -7,5 +7,8 @@ module.exports = {
   // (the menu of a space, here and in Spaces; adding a space under one and moving one are Spaces' alone)
   TaskTeamMenu: { edit: 'TaskTeamMenuEdit', add: 'TeamMenuAddUnder', move: 'TeamMenuMoveUnder', duplicate: 'TaskTeamMenuDuplicate', copyHandle: 'CopyHandle', unarchive: 'TaskTeamMenuBringBack', archive: 'TaskTeamMenuArchive',
     delete: 'TaskTeamMenuDelete' },
+  TaskStatus: { _: 'names', Pending: 'Pending', Working: 'Working', Finished: 'Finished', Cancelled: 'Cancelled' },
+  TaskDueGroups: { _: 'names', past: 'TasksOverdue', today: 'TasksDueToday', tomorrow: 'TasksDueTomorrow', week: 'TasksDueThisWeek', next: 'TasksDueNextWeek', later: 'TasksDueLater', none: 'TasksNoDueDate' },
+  tasks: { open: 'PendingTasks', free: 'UnassignedTasks', done: 'CompletedTasks', archived: 'ArchivedTasks', calendar: 'TaskCalendar' },      // the lists of Tasks, which stand under the app itself
   TasksSelected: { state: 'TaskStatus', due: 'DueDate', people: 'TasksSelectedGivenTo', space: 'workspace', unarchive: 'TasksSelectedBringBack', archive: 'TasksSelectedArchive' },
 };

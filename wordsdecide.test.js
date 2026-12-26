@@ -27,7 +27,7 @@ const REASONS = {
 };
 const ACCEPTED = {
   own: ['/^(0|none)$/i', '/\\{\\{(name|title|says|about|card|icon|touch|site|words|v|design|pulse|home|menu)\\}\\}/g', '/\\{(Followers|Followings)\\}/', '/^  const views = \\{/', '/^(words|say|tray)\\.js$/',
-    '/^summary:/', '/^translation:([a-z-]{2,8}):/', '/^(anyone|confirmed|near):(Listings|Reservations)$/', '/^chat:([a-f0-9]{12})$/', '/^genie:(read|sent|auto|dismissed):(\\d+)$/', '/^thread:(\\d+)$/', '/^@?personal$/i', '/^last (\\d{1,4})$/', '/^remove/',      // keys the code gives a thing, and reads again
+    '/^summary:/', '/^translation:([a-z-]{2,8}):/', '/^(anyone|confirmed|near):(Listings|Reservations)$/', '/^chat:([a-f0-9]{12})$/', '/^genie:(read|sent|auto|dismissed):(\\d+)$/', '/^thread:(\\d+)$/', '/^@?personal$/i', '/^last (\\d{1,4})$/', '/,\\s*default$/i', '/^remove/',      // keys the code gives a thing, and reads again
     "r.state === 'not mapped'", "item.event === 'made on Mench'", "got.how === 'no reply in time'", '/^status 5\\d\\d$/', "cover.value === 'far fa-folder-open'", '/^(followers|replies)$/i', '/^(followings|references)$/i', '/texts/',
     '/^free\\b/i',                                             // "Free until 2026-12-15", as the index of models writes a promotion
     '/^(text|number|url|email|tel|date|time|datetime-local|month|color)$/', '/^(node_modules|\\.git|genie|coverage|extension)$/', '/mench\\.append|advisory|nextval|setval|random\\(|FOR UPDATE/'],

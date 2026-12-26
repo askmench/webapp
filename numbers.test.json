@@ -479,5 +479,13 @@
  "HoursWhatIsDoneIsShown": 24,
  "LinesOfWorkAtOnce": 60,
  "DevicesToTell": 8,
- "HoursADeviceIsWaitedFor": 12
+ "HoursADeviceIsWaitedFor": 12,
+ "RatingsAveragedAtATime": [10, 100, 1000],
+ "DaysOfCheckoutsToChooseFrom": [7, 14, 30, 60],
+ "AIResponseDelay": {"DelayInstant": 0, "Delay5Seconds": 5, "Delay10Seconds": 10, "Delay30Seconds": 30},
+ "AIAnswerTimeout": {"Timeout2Minutes": 120, "Timeout1Minute": 60, "Timeout30Seconds": 30},
+ "AISpendAlerts": {"AlertAtHalf": 50, "AlertAt80": 80, "AlertAtSpent": 100},
+ "NotificationLevel": {"Snooze1Month": 1, "Snooze3Months": 3, "Snooze6Months": 6},
+ "PMSUpdateSchedule": {"PMSUpdateHourly": 1, "PMSUpdateDaily": 24},
+ "PayrollFrequency": {"PayrollWeekly": 7, "PayrollBiweekly": 14}
 }

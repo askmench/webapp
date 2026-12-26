@@ -91,30 +91,24 @@
     const step = view === 'month' ? (k => { const d = new Date(first); d.setMonth(d.getMonth() + k); return ymd(d); }) : view === 'week' ? (k => shift(focus, 7 * k)) : (k => shift(focus, k));
     const c = r.counts || { upcoming: 0, past: 0, all: 0 };
     const choice = (k, label) => '<a data-keep href="' + esc(at({ show: k })) + '"' + (show === k ? ' aria-current="page"' : '') + '><span>' + label + '<i>' + n(c[k]) + '</i></span></a>';
-    // Upcoming, Past, All: the entities under @CalendarShow, in their followers' order, by their own names
-    const shows = '<nav class="tabs cshow" aria-label="' + esc(W('CalendarShow') || Tx('SayWhichEvents', "Which events")) + '">' + inOrder('CalendarShow', [['upcoming', 'CalendarUpcoming', () => Tx('SayUpcoming', "Upcoming")], ['past', 'CalendarPast', () => Tx('SayPast', "Past")], ['all', 'CalendarAll', () => Tx('SayAll', "All")]], x => x[1]).map(([k, h, said]) => choice(k, esc(W(h) || said()))).join('') + '</nav>';
-    // Month, Week, Day: the entities under @CalendarViews, in their followers' order, by their own names
-    const VIEWS = [['month', 'CalendarMonthView'], ['week', 'CalendarWeekView'], ['day', 'CalendarDayView']];
-    const views_ = '<span class="cviews" role="group" aria-label="' + esc(W('CalendarViews')) + '">' + inOrder('CalendarViews', VIEWS, x => x[1]).map(([v, h]) => '<a data-keep class="pfchip' + (view === v ? ' on' : '') + '" href="' + esc(at({ v, d: focus })) + '"' + (view === v ? ' aria-current="page"' : '') + '>' + esc(W(h)) + '</a>').join('') + '</span>';
+    const shows = '<nav class="tabs cshow" aria-label="' + esc(W('CalendarShow')) + '">' + menuPairs('CalendarShow').map(([k, name]) => choice(k, name)).join('') + '</nav>';
+    const views_ = '<span class="cviews" role="group" aria-label="' + esc(W('CalendarViews')) + '">' + menuPairs('CalendarViews').map(([v, name]) => '<a data-keep class="pfchip' + (view === v ? ' on' : '') + '" href="' + esc(at({ v, d: focus })) + '"' + (view === v ? ' aria-current="page"' : '') + '>' + name + '</a>').join('') + '</span>';
     const nav = '<span class="cnav"><a class="btn line small" data-keep href="' + esc(at({ d: step(-1) })) + '" aria-label="' + Hx('SayEarlier', "Earlier") + '">' + icon('chevron-left') + '</a><a class="btn line small" data-keep href="' + esc(at({ d: today })) + '">' + Hx('SayToday', "Today") + '</a><a class="btn line small" data-keep href="' + esc(at({ d: step(1) })) + '" aria-label="' + Hx('SayLater', "Later") + '">' + icon('chevron-right') + '</a>'
       + (r.own ? '<button type="button" class="btn small" data-calnew="' + esc(pick) + '" aria-label="' + Hx('SayNewEvent', "New event") + '" title="' + Hx('SayNewEvent', "New event") + '">' + icon('plus') + '</button>' : '')
       + '<button type="button" class="btn line small" data-calset aria-expanded="' + !!cal.open + '" aria-label="' + esc(W('CalendarSettings')) + '" title="' + esc(W('CalendarSettings')) + '">' + icon('gear') + '</button></span>';
     if (r.multi !== undefined) cal.multi = !!r.multi; cal.connected = !!r.connected;
     const onlyBar = only ? '<p class="conly">' + pic('TaskCalendar', 'calendar') + '<span>' + Hx('SayOnlyYourOwnOpenTasks', "Only your own open {tasks}") + '</span><a data-keep href="' + esc(urlOf('calendar') + (location.search ? '?' + (a => { a.delete('only'); return a; })(new URLSearchParams(location.search)) : '')) + '">' + Hx('SayShowEverything', "Show everything") + '</a><a href="' + esc(urlOf('tasks')) + '">' + esc(W('tasks')) + '</a></p>' : '';
-    return appHead('calendar', nav) + (cal.multi ? calKinds('MyCalendar') : '') + onlyBar + shows + (cal.open ? calSettings() : '') + '<div class="cbar"><h2 class="ctitle">' + esc(title) + '</h2>' + views_ + '</div>' + body;
+    return appHead('calendar', nav) + (cal.multi ? calKinds('mine') : '') + onlyBar + shows + (cal.open ? calSettings() : '') + '<div class="cbar"><h2 class="ctitle">' + esc(title) + '</h2>' + views_ + '</div>' + body;
   };
-  // the member's calendar settings: each setting under @CalendarSettings, its choices under it, in their followers' order
+  // the member's calendar settings: each setting under @CalendarSettings, its choices under it
   const cal = { set: null, open: false, multi: false };
-  const calKinds = on => '<nav class="tabs ckinds" aria-label="' + esc(W('CalendarKinds')) + '">' + inOrder('CalendarKinds', [['MyCalendar', urlOf('calendar')], ['MultiCalendar', urlOf('calendar') + '?tab=multi']], x => x[0])
-    .map(([h, href]) => '<a href="' + esc(href) + '"' + (on === h ? ' aria-current="page"' : '') + '><span>' + esc(W(h)) + '</span></a>').join('') + '</nav>';
-  const CAL_SETTINGS = [['CalendarWeekStarts', ['CalendarWeekStartsSunday', 'CalendarWeekStartsMonday', 'CalendarWeekStartsSaturday']], ['CalendarOpensOn', ['CalendarOpensMonth', 'CalendarOpensWeek', 'CalendarOpensDay']],
-    ['CalendarTimeFormat', ['CalendarTime12Hour', 'CalendarTime24Hour']], ['CalendarWeekends', ['CalendarWeekendsShown', 'CalendarWeekendsHidden']], ['CalendarDayStartsAt', ['CalendarDayFromMidnight', 'CalendarDayFrom6', 'CalendarDayFrom7', 'CalendarDayFrom8', 'CalendarDayFrom9']],
-    ['CalendarPastEvents', ['CalendarPastGray', 'CalendarPastHidden']], ['CalendarWrittenPosts', ['CalendarWrittenShown', 'CalendarWrittenHidden']], ['CalendarWeekNumbers', ['CalendarWeekNumbersHidden', 'CalendarWeekNumbersShown']]];
+  const calKinds = on => '<nav class="tabs ckinds" aria-label="' + esc(W('CalendarKinds')) + '">' + menuPairs('CalendarKinds', { mine: '', multi: '?tab=multi' })
+    .map(([k, name, more]) => '<a href="' + esc(urlOf('calendar') + more) + '"' + (on === k ? ' aria-current="page"' : '') + '><span>' + name + '</span></a>').join('') + '</nav>';
   function calSettings() {
     const chosen = (cal.set && cal.set.chosen) || {};
     return '<section class="csets" aria-label="' + esc(W('CalendarSettings')) + '"><h2>' + esc(W('CalendarSettings')) + '</h2><div class="csetgrid">'
-      + inOrder('CalendarSettings', CAL_SETTINGS, x => x[0]).map(([h, cs]) => '<label><span>' + esc(W(h)) + '</span><select data-calsetting="' + h + '">'
-        + inOrder(h, cs).map(c => '<option value="' + c + '"' + (chosen[h] === c ? ' selected' : '') + '>' + esc(W(c)) + '</option>').join('') + '</select></label>').join('')
+      + menuChoices('CalendarSettings').map(s => '<label><span>' + esc(s.name) + '</span><select data-calsetting="' + esc(s.key) + '">'
+        + s.kids.filter(c => c.key !== undefined).map(c => '<option value="' + esc(c.key) + '"' + (chosen[s.key] === c.key ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>').join('')
       + '</div><p class="hint">' + Hx('SayTheseAreYoursAloneEachIsSavedAsSoonAsYouChoo9f7b', "These are yours alone. Each is saved as soon as you choose it.")
       + (ME && ME.admin && !cal.connected ? ' ' + Hx('SayConnectYourGoogleCalendarInAndItsEventsShowH5g8t', "Connect your {Google Calendar} in {}, and its events show here.", '<a class="u" href="' + urlOf('pms') + '">' + esc(W(APP_VIEWS.pms)) + '</a>') : '') + '</p></section>';
   }
@@ -127,6 +121,6 @@
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     cal.set = r.settings; toast(Tx('SaySaved', "Saved"));
     // the view it opens on is the view now, unless one was asked for
-    if (s.dataset.calsetting === 'CalendarOpensOn') { const a = new URLSearchParams(location.search); a.delete('v'); history.replaceState(null, '', location.pathname + (a.toString() ? '?' + a : '')); }
+    if (s.dataset.calsetting === 'opens') { const a = new URLSearchParams(location.search); a.delete('v'); history.replaceState(null, '', location.pathname + (a.toString() ? '?' + a : '')); }
     render();
   });

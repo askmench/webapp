@@ -3,11 +3,9 @@
      them, and the ones in their spaces) by when they are due, with the spaces to filter by on the left. A task
      opens in a window: its words, its steps (the intents it leads to) to check off, its comments and its history. Its state
      and every check are links on the ledger, written by whoever set them (apps/3897375.js). */
-  const T_STATES = ['Pending', 'Working', 'Finished', 'Cancelled'];
-  // TODO's groups, in this order: what is overdue, today, tomorrow, the rest of this week to Sunday, next week (Monday to
-  // Sunday), anything later, and what has no due date the groups by due day: the entities under @TaskDueGroups, in their followers'
-  // order, by their own names. Read when a list is drawn, so a rename or a new order on the ledger shows at once
-  const tGroups = () => inOrder('TaskDueGroups', [['past', 'TasksOverdue', () => Tx('SayOverdue', "Overdue")], ['today', 'TasksDueToday', () => Tx('SayToday', "Today")], ['tomorrow', 'TasksDueTomorrow', () => Tx('SayTomorrow', "Tomorrow")], ['week', 'TasksDueThisWeek', () => Tx('SayThisWeek', "This week")], ['next', 'TasksDueNextWeek', () => Tx('SayNextWeek', "Next week")], ['later', 'TasksDueLater', () => Tx('SayLaterOn', "Later on")], ['none', 'TasksNoDueDate', () => Tx('SayNoDueDate', "No due date")]], x => x[1]).map(([k, h, said]) => [k, W(h) || said()]);
+  // TODO's groups: what is overdue, today, tomorrow, the rest of this week to Sunday, next week (Monday to Sunday), anything later, and what has no due
+  // date: the entities under @TaskDueGroups (menus.js). One taken out of that list comes last, so that no task is lost from sight
+  const tGroups = () => [...menuChoices('TaskDueGroups'), ...((menuNode('TaskDueGroups') || {}).off || [])].map(e => [e.key, e.name]);
   // first: whether each task was closed when the page first read it. A task closed since then stays in the list of what
   // is to do, checked and struck through, so a press takes the check back; one taken back stays among the done ones the
   // same way. Loading the page again is what lets them go.
@@ -15,7 +13,7 @@
   const dayOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   // A task is done when its status is one of the statuses placed under @CompletedTasks (DONE) on the ledger: Finished and
   // Cancelled. Until the ledger lists them, those two.
-  const doneStates = () => { const l = (LEDGER.under || {}).completedtasks || [], s = T_STATES.filter(x => l.includes(x.toLowerCase())); return s.length ? s : ['Finished', 'Cancelled']; };
+  const doneStates = () => { const l = (LEDGER.under || {}).completedtasks || [], s = menuChoices('TaskStatus').map(e => e.key).filter(x => l.includes(x.toLowerCase())); return s.length ? s : ['Finished', 'Cancelled']; };
   const isDone = state => doneStates().includes(state);
   const taskClosed = t => isDone(t.state);
   // which group a task is in, by the reader's own calendar: a week runs Monday to Sunday; tomorrow is its own group even
@@ -187,16 +185,16 @@
     // space they only follow, or one a task of theirs is in
     const others = r.spaces.filter(w => (shelf ? w.archived : !w.archived) && !spacesBy(w.id));
     const side = '<nav class="tside' + (tk.side.open ? ' open' : '') + '" aria-label="' + esc(W('tasks')) + '">' + fold2Btn('tasks') + '<div class="tslists">'
-      // the four lists in the order of @tasks' followers on the ledger, each where it has anything
-      + inOrder('tasks', [
-        ['PendingTasks', '<a href="' + urlOf('tasks') + '"' + (!ws && !closed && !shelf && !free ? ' aria-current="page"' : '') + '>' + pic('PendingTasks', 'list-check') + '<span>' + esc(W('PendingTasks')) + '</span><b>' + openIn(myLive) + '</b></a>'],
-        ['UnassignedTasks', waiting.length || free ? '<a href="' + esc(listHref('', 'free')) + '"' + (!ws && free ? ' aria-current="page"' : '') + ' title="' + Hx('SayTasksNobodyHasTakenYet', "{Tasks} nobody has taken yet") + '">' + pic('UnassignedTasks', 'hand') + '<span>' + esc(freeName) + '</span><b>' + waiting.length + '</b></a>' : ''],
-        ['CompletedTasks', doneIn(myLive) || closed ? '<a href="' + esc(listHref('', 'done')) + '"' + (!ws && closed ? ' aria-current="page"' : '') + '>' + pic('CompletedTasks', 'circle-check') + '<span>' + esc(W('CompletedTasks')) + '</span><b>' + doneIn(myLive) + '</b></a>' : ''],
-        ['ArchivedTasks', myStored.length || wsAway.size || shelf ? '<a href="' + esc(listHref('', 'archived')) + '"' + (!ws && shelf ? ' aria-current="page"' : '') + '>' + pic('ArchivedTasks', 'box-archive') + '<span>' + esc(W('ArchivedTasks') || Tx('SayArchived', "Archived")) + '</span><b>' + myStored.length + '</b></a>' : ''],
+      // the lists that stand under @tasks on the ledger, each where it has anything
+      + (lists => menuChoices('tasks').map(e => lists[e.key] || '').join(''))({
+        open: '<a href="' + urlOf('tasks') + '"' + (!ws && !closed && !shelf && !free ? ' aria-current="page"' : '') + '>' + pic('PendingTasks', 'list-check') + '<span>' + esc(W('PendingTasks')) + '</span><b>' + openIn(myLive) + '</b></a>',
+        free: waiting.length || free ? '<a href="' + esc(listHref('', 'free')) + '"' + (!ws && free ? ' aria-current="page"' : '') + ' title="' + Hx('SayTasksNobodyHasTakenYet', "{Tasks} nobody has taken yet") + '">' + pic('UnassignedTasks', 'hand') + '<span>' + esc(freeName) + '</span><b>' + waiting.length + '</b></a>' : '',
+        done: doneIn(myLive) || closed ? '<a href="' + esc(listHref('', 'done')) + '"' + (!ws && closed ? ' aria-current="page"' : '') + '>' + pic('CompletedTasks', 'circle-check') + '<span>' + esc(W('CompletedTasks')) + '</span><b>' + doneIn(myLive) + '</b></a>' : '',
+        archived: myStored.length || wsAway.size || shelf ? '<a href="' + esc(listHref('', 'archived')) + '"' + (!ws && shelf ? ' aria-current="page"' : '') + '>' + pic('ArchivedTasks', 'box-archive') + '<span>' + esc(W('ArchivedTasks') || Tx('SayArchived', "Archived")) + '</span><b>' + myStored.length + '</b></a>' : '',
         // Calendar: the member's Calendar with only their tasks, those still to come, and how many they are. It leads to
         // another app, so it is never the list shown here, and it is always offered.
-        ['TaskCalendar', '<a class="tcal" href="' + esc(urlOf('calendar') + '?only=tasks') + '" title="' + esc((word('TaskCalendar') || {}).about || W('TaskCalendar')) + '">' + pic('TaskCalendar', 'calendar') + '<span>' + esc(W('TaskCalendar')) + '</span><b data-tcaln>' + (Number.isFinite(tk.cal.n) ? n(tk.cal.n) : '') + '</b></a>']
-      ], x => x[0]).map(x => x[1]).join('') + '</div>'
+        calendar: '<a class="tcal" href="' + esc(urlOf('calendar') + '?only=tasks') + '" title="' + esc((word('TaskCalendar') || {}).about || W('TaskCalendar')) + '">' + pic('TaskCalendar', 'calendar') + '<span>' + esc(W('TaskCalendar')) + '</span><b data-tcaln>' + (Number.isFinite(tk.cal.n) ? n(tk.cal.n) : '') + '</b></a>'
+      }) + '</div>'
       + '<div class="twshd"><h2><a href="' + esc(urlOf('spaces')) + '">' + esc(W('Workspaces')) + '</a></h2>'
       // where the lists are a row (a phone), one press opens the tree under them
       + '<button type="button" class="tstog" data-tstog aria-expanded="' + !!tk.side.open + '"' + (cur ? ' data-on' : '') + '>' + pic('Workspaces', 'building') + '<span>' + esc(W('Workspaces')) + '</span>' + icon('chevron-down') + '</button>'
@@ -207,11 +205,11 @@
     // a space is an entity: its name and its picture (an emoji or a photo) are changed where any entity's are
     const wsHead = cur ? '<div class="twshead">' + wsAbove(cur).reverse().map(x => '<a class="twsup" data-keep href="' + esc(listHref(x.handle, tk.view)) + '" title="' + Hx('SayTheTasksOfAndOfEverySpaceUnderIt3aci', "The {tasks} of {} and of every {space} under it", esc(x.name)) + '">' + esc(x.name) + '</a><i class="twsin" aria-hidden="true">/</i>').join('')
       + wsIcon(cur) + '<a href="/@' + esc(cur.handle) + '" data-glance="@' + esc(cur.handle) + '">' + esc(cur.name) + '</a>'
-      + '<span class="twstabs">' + inOrder('tasks', [      // in the order of @tasks' followers, as the menu beside it
-        ['PendingTasks', '<a data-keep href="' + esc(listHref(cur.handle, '')) + '"' + (closed || free ? '' : ' aria-current="page"') + '>' + esc(W('PendingTasks')) + '</a>'],
-        ['UnassignedTasks', waiting.some(inWs) || free ? '<a data-keep href="' + esc(listHref(cur.handle, 'free')) + '"' + (free ? ' aria-current="page"' : '') + '>' + esc(freeName) + ' <i>' + waiting.filter(inWs).length + '</i></a>' : ''],
-        ['CompletedTasks', '<a data-keep href="' + esc(listHref(cur.handle, 'done')) + '"' + (closed ? ' aria-current="page"' : '') + '>' + esc(W('CompletedTasks')) + '</a>']
-      ], x => x[0]).map(x => x[1]).join('') + '</span>'
+      + '<span class="twstabs">' + (tabs => menuChoices('tasks').map(e => tabs[e.key] || '').join(''))({      // as the menu beside it
+        open: '<a data-keep href="' + esc(listHref(cur.handle, '')) + '"' + (closed || free ? '' : ' aria-current="page"') + '>' + esc(W('PendingTasks')) + '</a>',
+        free: waiting.some(inWs) || free ? '<a data-keep href="' + esc(listHref(cur.handle, 'free')) + '"' + (free ? ' aria-current="page"' : '') + '>' + esc(freeName) + ' <i>' + waiting.filter(inWs).length + '</i></a>' : '',
+        done: '<a data-keep href="' + esc(listHref(cur.handle, 'done')) + '"' + (closed ? ' aria-current="page"' : '') + '>' + esc(W('CompletedTasks')) + '</a>'
+      }) + '</span>'
       + (cur.runs ? '<button type="button" class="btn line small" data-twsedit="' + esc(cur.handle) + '" title="' + Hx('SayItsNameAndItsPictureAnEmojiOrAPhoto4qvy', "Its name and its picture: an emoji or a photo") + '">' + pic('EntityEditor', 'feather') + ' ' + Hx('SayEdit', "Edit") + '</button>' : '')
       // its people are seen and changed where every space's are, in Spaces
       + (cur.member || cur.runs ? '<a class="btn line small" href="' + esc(urlOf('spaces') + '?space=' + encodeURIComponent(cur.handle)) + '">' + icon('user') + ' ' + Hx('SayMembers60oj', "{Members} {}", '<i>' + cur.members.length + '</i>') + '</a>' : '') + '</div>' : '';

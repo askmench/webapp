@@ -48,7 +48,7 @@ const zones = require('../zones');                      // where the days of a s
 
 const N = Number;
 const { INCLUDE, VOID, REPLY, IMAGE } = require('../ids');
-const FREQS = [['weekly', 'PayrollWeekly', 7], ['biweekly', 'PayrollBiweekly', 14], ['semimonthly', 'PayrollSemimonthly', 0], ['monthly', 'PayrollMonthly', 0]];
+const FREQS = [['weekly', 'PayrollWeekly'], ['biweekly', 'PayrollBiweekly'], ['semimonthly', 'PayrollSemimonthly'], ['monthly', 'PayrollMonthly']], DAYS = require('../numbers').choices('PayrollFrequency');      // DAYS: how many days a period has, the number of its link; one with none goes by the calendar
 const NAMES = ['Payroll', 'PayrollFrequency', 'PayrollPayDays', 'PayrollStartsOn', 'PayrollNotes', 'PayrollStart', 'PayrollEnd', 'PayrollPayDate', 'PayrollExpense', 'PayrollAdjustment',
   'PayrollHourlyRate', 'PayrollRent', 'ProjectTeamUser', 'PayrollNextPeriod', 'FixedPayoutCAD', 'FixedPayoutUSD', 'todo', 'Finished', 'Pending', 'Working', 'Cancelled',
   'TimeTracked', 'TimeStarted', 'TimeEnded', ...FREQS.map(f => f[1])];
@@ -78,7 +78,7 @@ function periodOf(set, day) {
     return { start: ymd(y, m, 16), end: ymd(y, m, lastOf(y, m)), pay: ymd(y, m + 1, Math.min(pay[1], lastOf(y, m + 1))) };
   }
   if (set.freq === 'monthly') return { start: ymd(y, m, 1), end: ymd(y, m, lastOf(y, m)), pay: ymd(y, m + 1, Math.min(pay[0], lastOf(y, m + 1))) };
-  const len = set.freq === 'weekly' ? 7 : 14, anchor = isDay(set.anchor) ? set.anchor : '2026-01-05';      // a Monday, unless the space says
+  const len = DAYS.of((FREQS.find(f => f[0] === set.freq) || FREQS[1])[1]) || 14, anchor = isDay(set.anchor) ? set.anchor : '2026-01-05';      // a Monday, unless the space says
   const k = Math.floor((dayNum(day) - dayNum(anchor)) / len), start = addDays(anchor, k * len), end = addDays(start, len - 1);
   return { start, end, pay: addDays(end, pay[0]) };
 }
