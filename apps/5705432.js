@@ -12,8 +12,9 @@
 //   the rule  among the models that can do what it needs and have a price, the lowest cost one whose score is at least a
 //             share of the best: 60% for a light intent, 85% for a standard one, 97% for a heavy one (Balanced). Lowest
 //             Cost leaves the score out; Best Quality takes the best, the cheaper of equals (choose)
-//   cost      what one answer is taken to cost: the tokens of the question, counted from its length, and the tokens an
-//             answer of its weight usually writes, at the model's own prices (estimate, costOf)
+//   cost      what one answer is taken to cost, at the model's own prices (estimate, costOf): the tokens of the question, counted from its
+//             length, with what this model is sent before it and what it writes, by its last answers here (`base` and `writes` of its price). For a
+//             model with none, what an answer of its weight usually takes
 'use strict';
 const N = Number;
 const SHARE = require('../numbers')({ light: ['PercentOfTheBestForALightIntent', 0.01], standard: ['PercentOfTheBestForAUsualIntent', 0.01],
@@ -48,11 +49,25 @@ function weigh({ text = '', chars = null, files = 0, videos = 0, tree = 0, threa
 }
 
 // The tokens one answer is taken to use: the rules, the question by its length (four characters a token), what it shows, and what an answer of its weight writes.
-const estimate = (weight, chars, files = 0) => ({ input: TAKES.rules + Math.ceil((N(chars) || 0) / 4) + (N(files) || 0) * TAKES.file, output: WRITES[weight] || WRITES.standard });
+// `asks`: the question without the rules. `more`: how many times what it usually writes a heavy one does.
+function estimate(weight, chars, files = 0) {
+  const asks = Math.ceil((N(chars) || 0) / 4) + (N(files) || 0) * TAKES.file;
+  return { input: TAKES.rules + asks, output: WRITES[weight] || WRITES.standard, asks, more: weight === 'heavy' ? WRITES.heavy / WRITES.standard : 1 };
+}
 // What a model reads of it in its own tokens. Its maker may count more tokens in the same text than one for every four characters: `per`, how many characters one of its tokens is (@CharactersPerToken on the ledger).
-const reads = (price, est) => Math.ceil(est.input * 4 / (N((price || {}).per) || 4));
+// `base`: what it was sent before a word of the question, as its last answers here say: the rules, and what its maker adds for its tools.
+const reads = (price, est) => { const { per = 4, base = 0 } = price || {}, by = 4 / (N(per) || 4); return Math.ceil(base && est.asks !== undefined ? base + est.asks * by : est.input * by); };
+// what it writes, its thinking included: by its last answers here, else what an answer of this weight usually does
+const writes = (price, est) => Math.round(price && price.writes ? price.writes * (est.more || 1) : est.output);
 // What that costs at a model's prices (dollars a million tokens): null where it has none.
-const costOf = (price, est) => price && Number.isFinite(N(price.input)) && Number.isFinite(N(price.output)) ? (reads(price, est) * N(price.input) + est.output * N(price.output)) / 1e6 : null;
+const costOf = (price, est) => price && Number.isFinite(N(price.input)) && Number.isFinite(N(price.output)) ? (reads(price, est) * N(price.input) + writes(price, est) * N(price.output)) / 1e6 : null;
+/* What each model's answers took, by the last ones written on the ledger: Map(model → { base, writes }). rows: [{ model, input, output }], an answer each. `base` is what the smallest quarter of
+   its questions came to, `writes` the mean: a few long answers cost what they cost. A model with fewer than three has none */
+function took(rows) {
+  const by = new Map(), out = new Map(); for (const r of rows) if (N(r.input) > 0 && N(r.output) > 0) { if (!by.has(r.model)) by.set(r.model, []); by.get(r.model).push(r); }
+  for (const [model, list] of by) if (list.length > 2) out.set(model, { base: list.map(r => N(r.input)).sort((a, b) => a - b)[Math.floor(list.length / 4)], writes: Math.round(list.reduce((t, r) => t + N(r.output), 0) / list.length) });
+  return out;
+}
 
 // A model with no score yet is taken to be as good as the scored model nearest its price (of its own app first); where
 // nothing is scored, the dearer a model writes, the better it is taken to be.
@@ -109,4 +124,4 @@ function choose(cands, { policy = 'balanced', weight = 'standard', need = {}, es
 // The kind of intent a hashtag names: its first word ("FindReliableCleanerYaletown" is Find, "HowLongToBoilAnEgg" is How).
 const kindOf = hashtag => { const m = /^[A-Z]?[a-z]+|^[A-Z]+(?![a-z])|^\d+/.exec(String(hashtag || '')); return m ? m[0][0].toUpperCase() + m[0].slice(1).toLowerCase() : ''; };
 
-module.exports = { needs, weigh, estimate, reads, costOf, choose, scored, kindOf, SHARE, WRITES };
+module.exports = { needs, weigh, estimate, reads, writes, costOf, took, choose, scored, kindOf, SHARE, WRITES };

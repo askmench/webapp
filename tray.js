@@ -32,35 +32,18 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    { handle: 'AnswersACostIsReckonedBy', name: 'Answers a Cost Is Reckoned By', cover: 'far fa-coins', under: [['AskingLimits', 60, '1500']], bio: 'How many of the last answers on the {ledger} are looked at to say what {an AI model} usually takes: what it is sent before a word of the question, and what it writes. What an answer should cost is reckoned by that.' },
   ],
   /** @type {any[][]} */ links: [
     ['AIUsage', 'AnswerCutShort']
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    { handle: 'MyData', was: 'What you bring in is written as {intents} only you can open, and the file is kept in your {Drive}.', now: 'What another service remembers of you is offered as lines, and you tick the ones to keep. What you bring in is written as {intents} only you can open, and the file is kept in your {Drive}.' },
-    { intent: 'TalkWithAnAIModelByReplying', was: 'told the whole {conversation} from its first {intent} on.', now: 'told the whole {conversation} from its first {intent} on, with what its questions referenced.' },
-    { intent: 'NameWhoAnswers', was: 'Some of these are models, and some choose for you or ask many at once.', now: 'Some of these are models, and some choose for you or ask many at once. {An intent} that asks many says first what that should cost, and waits for your yes.' },
-    { intent: 'LetAIModelsWorkTogether', was: 'the model that answers as it, and a {notebook} it keeps.', now: 'the model that answers as it, and a {notebook} it keeps. It can answer {a WhatsApp} number of yours as well.\nAn AI Job is for work too long for one answer. One model plans it in steps, you say yes and the most it may cost, and it does them one after the other. Stop it when you like, or say a word to it on the way.' },
-    { intent: 'HearWhatConcernsYou', was: 'replies, mentions, messages, tasks and follows.', now: 'replies, mentions, messages, tasks and follows. Press Tell this device there, and your phone or computer tells you while {Mench} is closed. An iPhone needs {Mench} on its Home Screen first.' },
-    { intent: 'ShareYourContext', was: 'or with everyone.', now: 'or with everyone. You can also take all of it along, as one file that any {AI model} reads.' },
-    { intent: 'ConnectAnAIAgent', was: 'The steps for each agent are in the replies to this {intent}. {Connectors} shows which are connected.', now: 'The steps for each agent are in the replies to this {intent}, and on {Context Server}, which says by itself when one works.' },
-    { intent: 'BringYourHistory', was: 'and writes yours out in a form they can read.', now: 'and writes yours out in a form they can read. What they remember of you comes as lines, and you tick the ones to keep.' },
-    { intent: 'CompareAnswersAndPickTheBest', was: 'with the names hidden until you pick.', now: 'with the names hidden until you pick. Check This Answer, under any answer you asked for, has a model of another maker look for its mistakes and look things up.' },
-    { intent: 'BringYourHistoryFromOtherAI', was: '- Ask that service for your export, and choose the file here. It is read in your own browser, and you see what is in it before anything is written.\n- {Conversations}, what the service remembered of you, your instructions and your documents become {intents} only you can read.\n- Choose the same file again, and it goes on where it stopped.', now: '- Ask that service for your export, and choose its files here, all at once. They are read in your own browser, and you see what is in them, and what is left out, before anything is written.\n- What the service remembers of you, and what you told it to do, is offered as lines. Tick the ones to keep, change their words if you like, and say whether they are about you or about {a space} of yours. Each becomes {an intent} only you can read.\n- Your documents and your {conversations} come in only when you ask for them. The files are kept in your {Drive}.\n- Choose the same files again, and it goes on where it stopped.' },
-    { intent: 'GiveYourContextToAIElsewhere', was: '- Try It shows what would be given for some words, and sends nothing anywhere.', now: '- The steps to connect each of them are here, and the page says by itself when one works.\n- Try It shows what would be given for some words, and sends nothing anywhere.\n- One press hands you all of your context as one file, which any {AI model} reads.' },
-    { intent: 'SetOnceHowAIWorksForYou', was: 'it is asked once more, or another one takes its place.', now: 'it is asked once more, or another one takes its place. One that fails twice in a row is passed by, and you are told.' },
-    { intent: 'ReadMenchAsAProgram', was: '/hashtag.md: an open {intent} and all it leads to, as text', now: '/hashtag.md: an open {intent} and all it leads to, as text\nThe address of {an entity} with .md after it: what it is, what is linked to it and the open {intents} about it, as text' },
     { intent: 'OpenTheAppsYouNeed', was: 'These are open to you here.', now: 'These are open to you here, and #SeeWhatEachAppDoes says in full what each one does.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
-    { key: 'ReadAnAnswerWhileItIsWritten', title: 'Read an answer while it is written', refs: ['Notifications'], after: 'AskAnyAIModel', words: `
-The words of an answer stand under your {intent} as the {AI model} writes them. One that breaks off goes on from its own last word. Where it cannot, the half is for you alone to read: publish it as it stands, or drop it.
-Where {an AI model} did not answer, its place says why and what to do, and one press asks it again. When the same one fails twice in a row you are told once, and your {loops} pass it by until it answers again.
-Whatever is on its way, and whatever waits for your word, stands in one list: At Work, in {Notifications}.
-` },
     { key: 'SeeWhatEachAppDoes', title: "See what each app does, in full", refs: ['apps'], leads: ['WriteReadAndFindWhatMatters', 'GetWorkDoneWithApps', 'WorkWithAIModelsYourWay', 'RunHomesAndLookAfterGuests', 'BringInTheServicesYouUse', 'OpenASiteAndDecideWhoMay', 'SeeThatAllOfItWorks'],
       words: `Everything you open on {Mench} is an app, and every app is {an entity} with a page of its own. Here each one says what it shows, what you can do in it, who may, and what it keeps.
 When an app changes, its {intent} here is changed with it.` },

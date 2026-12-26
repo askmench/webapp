@@ -106,7 +106,7 @@ const call0 = call;
 // two as one. With too little of it, a model that thinks before it writes uses it up before a word of its answer stands. A
 // member pays for what is used and never for the room. A model that can write less than this says so, and is asked with what
 // it can (ALLOWS.small)
-const ALLOWS = require('./numbers')({ goesOn: 'TimesACutAnswerGoesOn', enough: 'CharactersOfACutAnswerWorthKeeping', many: 'ModelsAskedWithoutAYes', room: 'TokensAnAnswerMayTake', small: 'TokensOfASmallModel', wait: ['MinutesAnAnswerMayTake', 60000], again: ['MinutesToAskAgainAfterARestart', 60000],
+const ALLOWS = require('./numbers')({ lately: 'AnswersACostIsReckonedBy', goesOn: 'TimesACutAnswerGoesOn', enough: 'CharactersOfACutAnswerWorthKeeping', many: 'ModelsAskedWithoutAYes', room: 'TokensAnAnswerMayTake', small: 'TokensOfASmallModel', wait: ['MinutesAnAnswerMayTake', 60000], again: ['MinutesToAskAgainAfterARestart', 60000],
   lost: ['DaysAMissingAnswerIsSaid', 86400000], readers: 'AnswersPreparedAtOnce', writers: 'AnswersWrittenAtOnce', parts: 'PartsAnsweredOneByOne' });
 // One long question to a service (stream.js): its answer read as it is written, and what it took known even where it was cut off.
 // A service that will not send a stream is asked for its answer whole
@@ -2927,11 +2927,19 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       WHERE v.entity_out = $3 AND v.type = $2 AND v.intent_in IS NULL AND v.intent_out IS NULL)) ORDER BY (l.entity_out = $3) DESC, l.id DESC LIMIT 1`, [N(f.perToken.id), INCLUDE, N(id)]), v = Number(r && r.value);
     return v >= 1 && v <= 8 ? v : null;
   }
-  // a version's list price as the rules read it: looked up at most every five minutes (an answer is costed at the price of that moment, priceOf)
+  // What each model's answers took, by the last ones on the ledger, whoever asked (apps/5705432.js, took): read again as the prices are, behind whoever asks
+  const lately$ = { at: 0, by: new Map(), now: null };
+  async function tookLately(f) {
+    if (Date.now() - lately$.at > 300000 && !lately$.now && f.input && f.output) lately$.now = q(`SELECT i.creator AS model, max(l.value) FILTER (WHERE l.entity_in = $1) AS input, max(l.value) FILTER (WHERE l.entity_in = $2) AS output
+        FROM (SELECT intent_in, entity_in, value FROM mench.links WHERE entity_in = ANY(ARRAY[$1, $2]::bigint[]) AND intent_in IS NOT NULL AND value ~ '^[0-9]+$' ORDER BY id DESC LIMIT $3) l JOIN mench.intents i ON i.id = l.intent_in GROUP BY i.creator, l.intent_in`, [N(f.input.id), N(f.output.id), ALLOWS.lately * 2])
+      .then(rows => { lately$.by = route.took(rows.map(r => ({ ...r, model: N(r.model) }))); }, e => log('[ai] what the last answers took could not be read: ' + (e && e.name))).finally(() => { lately$.at = Date.now(); lately$.now = null; });
+    if (!lately$.at) await lately$.now; return lately$.by;
+  }
+  // a version's list price as the rules read it, with what its answers take: looked up at most every five minutes (an answer is costed at the price of that moment, priceOf)
   const listed = new Map();
   async function listPrice(f, id) {
     const had = listed.get(id); if (had && Date.now() - had.at < 300000) return had.p;
-    const p = await priceOf(f, id), usd = f.usd ? N(f.usd.id) : 0, out = p && p.input !== undefined && p.output !== undefined && p.currency === usd ? { input: p.input, output: p.output, per: await perToken(f, id) } : null;
+    const p = await priceOf(f, id), usd = f.usd ? N(f.usd.id) : 0, out = p && p.input !== undefined && p.output !== undefined && p.currency === usd ? { input: p.input, output: p.output, per: await perToken(f, id), ...(await tookLately(f)).get(N(id)) } : null;
     if (listed.size > 2000) listed.clear();
     listed.set(id, { at: Date.now(), p: out });
     return out;
@@ -4239,7 +4247,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     for (const r of ready.slice(0, 60)) {
       const v = (await versions(r.app)).find(x => x.model === r.h.model), price = v ? await listPrice(f, v.id) : null, title = await titleOf(r.app, r.h.model).catch(() => r.h.model);
       const row = { app: flag(r.app), model: r.h.model, title, how: r.how, agent: r.how === 'agent' && agent ? { handle: agent.handle, name: agent.name } : undefined, shared: r.h.shared ? r.h.shared.space.name : undefined,
-        tokens: { input: route.reads(price, est), output: est.output }, cost: route.costOf(price, est), stop: r.how === 'agent' && agent ? await agentPast(agent).catch(() => '') : '' };
+        tokens: { input: route.reads(price, est), output: route.writes(price, est) }, base: price && price.base, cost: route.costOf(price, est), stop: r.how === 'agent' && agent ? await agentPast(agent).catch(() => '') : '' };
       if (!row.stop && !r.h.shared && v) { const over = await overLimit(me, f, r.app.id, v.id).catch(() => null);
         if (over) { const B = harness.BORN, born = over.kind === 'app' ? B.appBudget : B.modelBudget; row.stop = harness.limitSays(over.kind === 'app' ? r.app.name : title, over.spent, over.cap, (await titles([born]))[born] || ''); } }
       if (!row.stop) { const cost0 = route.costOf(price, s.est), noted = !!set.inIntent.answer, own = r.h.shared ? (await harnessOf(r.h.shared.space)).answer : set.answer, cap = r.h.shared && noted ? Math.min(own || Infinity, set.answer) : own;
@@ -4251,7 +4259,8 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     // the connections line, where it is told: how many, how large, and which (theirs to see)
     const lineSaid = lined ? { n: lined.n, tokens: previewRules.tokensOf(lined.chars), list: lined.list, keys: lined.keys, opens: !them.open && them.who.length === 1 && them.who[0] === N(me.id) } : null;
     const { depths } = await context.known();                // how far the entities are followed, and the choices there are
-    return { ...out, depth: depths && { ...depths, now: set.depth }, line: lineSaid, asks: list, held: unasked, intent: note, parts, context: said, total: { tokens: est.input, output: est.output, chars: total.chars }, weight: s.w.weight, most: ALLOWS.many };
+    parts[0].tokens = Math.max(rulesTokens, ...list.map(r => r.base || 0));      // (the rules, and what the makers of these models add for their tools)
+    return { ...out, depth: depths && { ...depths, now: set.depth }, line: lineSaid, asks: list, held: unasked, intent: note, parts, context: said, total: { tokens: Math.max(...list.map(r => r.tokens.input), list.length ? 0 : est.input), output: est.output, chars: total.chars }, weight: s.w.weight, most: ALLOWS.many };
   }
 
   /* ---------- @Batch: the batches in flight, and what is done when one comes back ----------
