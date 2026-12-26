@@ -1877,7 +1877,7 @@ function saidOf() {
 // Who changes an entity, besides the entity itself and an administrator: whoever made it, for as long as it does nothing by itself (somebody who has signed in
 // since changes their own name), and whoever runs the space it is
 const changesEntity = async (me, u) => (Number(u.creator) === Number(me.id) && !(await q(`SELECT 1 FROM mench.chains WHERE creator = $1 AND id <> $1 LIMIT 1`, [u.id])).length) || spacesApp.runsSpace(me, u);
-const manage = require('./manage')({ powered: rights.kept, related, idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: changesEntity, asks: (...a) => ai.wake(...a), profiles, unique: uniqueOr,
+const manage = require('./manage')({ powered: rights.kept, related, idsOf: born.idsOf, pool, q, pub, limits: LIMITS, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: changesEntity, asks: (...a) => ai.wake(...a), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.intents WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./social')({ powered: rights.held, pool, q, pub, LIMITS, OPEN, GRANTED, FILE_SEEN, noise });      // like, save, follow, subscribe, mute, block, report
 Object.assign(api, require('./apps/3445693')({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hiddenValue,
@@ -2252,7 +2252,7 @@ function mayLook(ip, now = Date.now()) {
 // Intents an hour for one member. Messages have a limit of their own: a conversation goes faster than writing intents
 const mayIntent = often(() => MAY.intents), mayMessage = often(() => MAY.messages);
 const media = require('./media.js')({ log: line => console.log(line), store: () => fileStore });      // photos and videos: checked, cleaned, named by their hash, kept in S3
-const copies = require('./copies')({ pool, store: media.apart, keys, compare: require('./db/measure').compare, log: line => console.log(line), code: () => BUILD });      // a locked copy of the whole ledger, every night, in that bucket
+const copies = require('./copies')({ pool, store: media.apart, keys, compare: async run => ({ ...await require('./db/measure').compare(run), open: await readers.opened(run).catch(e => { console.error('[copies] what a deletion opened was not looked for: ' + quiet(e)); }) }), log: line => console.log(line), code: () => BUILD });      // a locked copy of the whole ledger, every night, in that bucket
 const mayUpload = often(() => MAY.files);                               // files a member sends in an hour
 // Every photo and video is an entity on the ledger. The entity is listed under @Image or @Video, its cover is the file's
 // address, and its description says what the file is, down to the SHA-256 of its bytes. An intent shows a file by

@@ -87,7 +87,7 @@ const copiesOf = ({ pool, store, keys, compare = null, now = Date.now, log = () 
         const plain = Buffer.from(b.t), name = 'blocks/' + [String(n).padStart(5, '0'), b.sha.slice(0, 16)].join('-'), file = await lock(k, name, plain);
         await store.put(at + name, file); blocks.push({ n, chains: N(b.n), sha: b.sha, name, bytes: file.length }); chains += N(b.n); written++; sent += file.length;
       }
-      if (compare) try { const r = await compare(run); caches = { at: new Date(now()).toISOString(), rows: r.rows, chains: r.chains }; } catch (e) { log('[copies] the caches could not be compared: ' + String(e && /** @type {any} */ (e).message).slice(0, 200)); }
+      if (compare) try { const r = await compare(run); caches = { at: new Date(now()).toISOString(), rows: r.rows, chains: r.chains, open: r.open }; } catch (e) { log('[copies] the caches could not be compared: ' + String(e && /** @type {any} */ (e).message).slice(0, 200)); }
     });
     const handed = blocks.length && store.handed ? await store.handed(at + blocks[0].name) : null;      // to whoever asks for it by its name (it is locked either way)
     const night = { v: 1, night: nightOf(began), at: new Date(began).toISOString(), latest, chains, size: SIZE, columns: COLUMNS, blocks, caches, handed, code: code() }, text = Buffer.from(JSON.stringify(night));

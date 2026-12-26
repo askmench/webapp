@@ -130,6 +130,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     await fails(copy({ at: new Date(T - 31 * 3600000).toISOString() }), 'TestChainCopied', /^4,786,026 chains lie locked in 2 files \(240 MB\), made 31 hours ago and read back\. A copy is made every night, so one is missing$/);
     await fails({ ...copy(null), started: T - 4 * 3600000 }, 'TestChainCopied', /There is no copy of the ledger in the bucket/);
     await fails(copy({ caches: { at: new Date(T).toISOString(), rows: [{ cache: 'links', held: 3000, same: 2999, lacks: 0, extra: 0, differ: 1 }] } }), 'TestChainCaches', /have come apart, .*links 2,999 \/ 3,000/);
+    await fails(copy({ caches: { at: new Date(T).toISOString(), rows: [], open: ['SLetter', 'SPlan'] } }), 'TestClosedStays', /for is gone.*: #SLetter, #SPlan$/);
     await fails({ numbers: async () => ({ asked: 466, held: 465, lost: ['IntentsAnHour'], missing: [] }) }, 'TestNumbersThatDecide', /^@IntentsAnHour has no number on its list/);
     for (const over of [copy(null, false), copy(null)]) { const r = await health(world(over).x).run(); assert.ok(caseOf(r, 'TestChainCopied').ok && caseOf(r, 'TestChainCaches').ok); }
     await fails({ sealedLeft: async () => 3 }, 'TestNothingSealed', /3 member keys are still kept: something written before 10 December is still encrypted/);

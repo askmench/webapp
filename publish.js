@@ -123,6 +123,8 @@ async function parse(q, text) {
     if (!s.as) { s.ref = false; s.text = s.prefix + s.sign + s.name; }
     return !!s.as;
   });
+  // what the text names by its number and is there no more: it stays as it is typed, and where its mark says who reads the intent it still says so (goneReaders)
+  parsed.gone = parsed.lines.flatMap(ln => ln.segs.filter(s => !s.ref && s.node === null && /^[0-9]+$/.test(s.name || '')).map(s => ({ as: t.ref[s.sign].get(s.prefix), sign: s.sign, id: Number(s.name) })).filter(g => g.as));
   for (const ln of parsed.lines) {                           // a line wires the intent only if what it opens with is still a reference
     const first = ln.segs.findIndex(s => s.ref);
     ln.structural = !ln.code && first >= 0 && ln.segs.slice(0, first).every(s => !(s.text || '').trim());
@@ -212,7 +214,7 @@ async function preview(q, text, me, edit) {
   if (said.added) parsed = await parse(q, said.text);
   let current = null;
   if (edit && me) { [current] = await q(`SELECT id, hashtag, creator FROM mench.intents WHERE id = $1`, [edit]); if (!current || (Number(current.creator) !== me.id && !(await mayChange(q, me, current.id, parsed.refs)) && !(editRules.editors && await editRules.editors(q, me, current)))) current = null; }
-  const before = current ? await linksOf(q, Number(current.id), t) : [], kept = new Set();
+  const before = current ? await linksOf(q, Number(current.id), t) : [], held = goneReaders(parsed, before), kept = new Set(held.map(l => l.id));
   const refs = parsed.refs.map(s => {
     const want = s.creates ? null : wantOf(s, current ? Number(current.id) : 0);
     const same = want && before.find(l => !kept.has(l.id) && keyOf(l) === keyOf(want));
@@ -228,8 +230,8 @@ async function preview(q, text, me, edit) {
     gone.some(l => l.intent_out) ? q(`SELECT id, hashtag FROM mench.intents WHERE id = ANY($1)`, [gone.filter(l => l.intent_out).map(l => l.intent_out)]) : []]);
   const removes = gone.map(l => { const ty = t.byId.get(l.type), row = l.entity_in ? gu.find(x => Number(x.id) === l.entity_in) : gp.find(x => Number(x.id) === l.intent_out);
     return { sign: ty.sign, prefix: ty.prefix, type: ty.name, name: row ? row.handle || row.hashtag : String(l.entity_in ?? l.intent_out), value: l.value || '' }; });
-  const limited = isLimited(parsed);
-  return { title: parsed.title, hashtag: current ? current.hashtag : limited ? '' : parsed.title ? await freeTag(q, intentTag(text, parsed.title).base) : '', limited: limited || undefined, problems: parsed.lost.map(h => Sx('SayDoesNotExistSoItStaysAsPlainText8f14', "@{} does not exist, so it stays as plain text", h)), refs, removes, editing: !!current,
+  const limited = isLimited(parsed) || held.length > 0, readers = held.length || opens(parsed, before, current) ? [GONE()] : [];
+  return { title: parsed.title, hashtag: current ? current.hashtag : limited ? '' : parsed.title ? await freeTag(q, intentTag(text, parsed.title).base) : '', limited: limited || undefined, problems: [...parsed.lost.map(h => Sx('SayDoesNotExistSoItStaysAsPlainText8f14', "@{} does not exist, so it stays as plain text", h)), ...readers], refs, removes, editing: !!current,
     language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined };
 }
 
@@ -242,6 +244,12 @@ let limiter = null;
 const limitWith = l => { limiter = l; };
 const randomTag = () => 'S' + require('crypto').randomBytes(7).toString('hex');
 const isLimited = parsed => !!limiter && parsed.refs.some(r => !r.creates && r.as && limiter.limits.includes(r.as.id));
+/* Who reads an intent is what its words say, and they say it still when whom they name was deleted since: the link that names them stands, nobody stands behind it any more, and
+   whoever wrote the intent reads it alone. Taken back with the next change of its words, it would leave the intent open to everyone. So such a link stays for as long as the words
+   name it, by its number, which is how a text keeps a name. And a text that names nobody but a reader who is gone is not taken where it would be open: a new intent, a version brought back */
+const goneReaders = (parsed, links) => links.filter(l => limiter && limiter.limits.includes(l.type) && parsed.gone.some(g => g.as.id === l.type && g.id === (g.sign === '@' ? l.entity_in : l.intent_out)));
+const opens = (parsed, before, current) => !!limiter && !isLimited(parsed) && parsed.gone.some(g => limiter.limits.includes(g.as.id)) && (!current || before.some(l => limiter.limits.includes(l.type)));
+const GONE = () => Sx('SayWhoThisWasForIsGoneFromTheLedgerNameWhoReads579p', "Who this was for is gone from the {ledger}. Name who reads it instead");
 
 // A reference only a person adds (a conversation is done when a person says so, never an AI). The server names the entities
 // that are such tags (guardWith): an intent written through an API key that would gain a reference to one is refused,
@@ -334,13 +342,15 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
       if (!current) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
       if (Number(current.creator) !== me.id && !(await mayChange(run, me, current.id, parsed.refs)) && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) throw new Say(Sx('SayOnlyItsAuthorOrAnAdministratorCanChangeAnInt0j7b', "Only its author or {an administrator} can change {an intent}"));
     }
-    const limited = isLimited(parsed), author = current ? Number(current.creator) : Number(as) || me.id;
+    const before = current ? await linksOf(run, Number(current.id), t) : [], held = goneReaders(parsed, before);
+    if (!held.length && opens(parsed, before, current)) throw new Say(GONE());
+    const limited = isLimited(parsed) || held.length > 0, author = current ? Number(current.creator) : Number(as) || me.id;
     if (!tag) tag = current ? current.hashtag : limited ? randomTag() : await freeTag(run, intentTag(text, parsed.title).base);      // named from its title, as the first press of Publish names it
     const holder = (await run(`SELECT id FROM mench.intents WHERE lower(hashtag) = lower($1)`, [tag]))[0];
     if (holder && (!current || Number(holder.id) !== Number(current.id))) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another {hashtag}", tag));
     if ((!current || String(current.hashtag).toLowerCase() !== tag.toLowerCase()) && await appNamed(run, tag)) throw new Say(Sx('SayIsTheAddressOfAnAppChooseAnotherHashtag4fqb', "#{} is the address of {an app}. Choose another {hashtag}", tag));
 
-    const made = new Map(), stays = limited && editRules.within && parsed.refs.some(r => r.creates) ? await editRules.within(parsed.refs, me, author, run) : [];      // a #hashtag nobody has yet becomes a new intent of its own, read by whoever reads the one it is written in
+    const made = new Map(), stays = limited && editRules.within && parsed.refs.some(r => r.creates) ? await editRules.within([...parsed.refs, ...held.map(l => ({ as: { id: l.type }, sign: l.entity_in ? '@' : '#', node: { id: l.entity_in || l.intent_out } }))], me, author, run) : [];      // a #hashtag nobody has yet becomes a new intent of its own, read by whoever reads the one it is written in
     for (const r of parsed.refs) {
       if (!r.creates) continue;
       const key = r.name.toLowerCase(), words = r.name.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
@@ -353,9 +363,9 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     const intent = current ? Number(current.id) : chain;
 
     // links: keep the ones that still stand, add the new ones, void the ones that left: a link whose words have not changed is kept as it is.
-    const before = current ? await linksOf(run, intent, t) : [], kept = new Set();
+    const kept = new Set(held.map(l => l.id));
     if (current && editRules.check) { const why = editRules.check(intent, parsed); if (why) throw new Say(why); }
-    if (current && !trusted && editRules.guard) await editRules.guard(run, { me, intent: current, before, want: parsed.refs.map(r => wantOf(r, intent)) });
+    if (current && !trusted && editRules.guard) await editRules.guard(run, { me, intent: current, before, want: [...parsed.refs.map(r => wantOf(r, intent)), ...held] });
     let n = 0, written = 1 + made.size;
     // a line whose value changed is one chain: its new link says which it takes the place of. (stays: the links some line still says word for word)
     const stays$ = new Set(); for (const r of parsed.refs) { const w = keyOf(wantOf(r, intent)), l = before.find(x => !stays$.has(x.id) && keyOf(x) === w); if (l) stays$.add(l.id); }

@@ -90,14 +90,21 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers = async (
     return stop ? [...lines, stop] : lines;
   }
   /** The limits an intent has and this text leaves out: what a program that changes it did not say, and that the intent goes no
-      further than its space, where it says so itself. Nothing where the text names a reader of its own. */
+      further than its space, where it says so itself. Nothing where the text names a reader of its own. A reader who was deleted
+      since is said by their number, so what was closed to them stays closed (publish.js). */
   async function still(id, text, run = q) {
     const parsed = await pub.parse(run, String(text || '')); if (pub.isLimited(parsed)) return [];
-    const limit = r => LIMITS.includes(N(r.type)), { ids } = spaces.held(), says = r => (parsed.refs || []).some(x => x.node && N(x.node.id) === N(r.entity_in));
-    const t = await pub.types(run), rows = await run(`SELECT l.type, l.value, l.entity_in, u.handle, b.hashtag FROM mench.links l LEFT JOIN mench.entities u ON u.id = l.entity_in LEFT JOIN mench.intents b ON b.id = l.intent_out
+    const limit = r => LIMITS.includes(N(r.type)), { ids } = spaces.held(), gone = r => (parsed.gone || []).some(g => N(g.as.id) === N(r.type) && g.id === N(g.sign === '@' ? r.entity_in : r.intent_out)), says = r => (parsed.refs || []).some(x => x.node && N(x.node.id) === N(r.entity_in));
+    const t = await pub.types(run), rows = await run(`SELECT l.type, l.value, l.entity_in, l.intent_out, u.handle, b.hashtag FROM mench.links l LEFT JOIN mench.entities u ON u.id = l.entity_in LEFT JOIN mench.intents b ON b.id = l.intent_out
       WHERE l.intent_in = $1 AND (l.type = ANY($2::bigint[]) OR l.entity_in = ANY($3::bigint[])) AND l.entity_out IS NULL AND num_nonnulls(l.entity_in, l.intent_out) = 1 ORDER BY ${ledgerOrder.LEADS('l')}`, [id, LIMITS, [ids.onlythisteam, ids.onlywhorunstheteam].map(N).filter(Boolean)]);
-    return !rows.some(limit) ? [] : rows.filter(r => limit(r) || !says(r)).map(r => markOf(t)(N(r.type)) + (r.handle || r.hashtag) + said(r.value));
+    return !rows.some(limit) ? [] : rows.filter(r => !gone(r) && (limit(r) || !says(r))).map(r => markOf(t)(N(r.type)) + (r.handle || r.hashtag || r.entity_in || r.intent_out) + said(r.value));
   }
+  /** The intents a deletion opened: their words name a reader who is gone, and the link that kept them closed was taken back with that reader. A deletion leaves such a link standing
+      (manage.js), so there is none since. Every limit ever written is looked through, so it is asked once a night (copies.js). Their hashtags, the newest first */
+  const opened = async (run = q) => (await run(`SELECT DISTINCT p.id, p.hashtag FROM mench.chains c JOIN mench.intents p ON p.id = c.intent_in WHERE c.type = ANY($1::bigint[]) AND (
+        (c.entity_in IS NOT NULL AND c.entity_out IS NULL AND NOT EXISTS (SELECT 1 FROM mench.entities u WHERE u.id = c.entity_in) AND p.body ~ ('@' || c.entity_in || '(?![0-9])'))
+        OR (c.intent_out IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.intents o WHERE o.id = c.intent_out) AND p.body ~ ('#' || c.intent_out || '(?![0-9])')))
+      AND ${OPEN.replace('$L', '$1')} ORDER BY p.id DESC LIMIT 500`, [LIMITS])).map(r => r.hashtag);
   /** What this text of a member's still has to say of who reads it, as it is published: nothing where it names its readers
       (but that it goes no further than its space, where the intent it answers does not), where it answers no intent, and where
       the intents it answers are open. An intent they may not open tells them nothing here. */
@@ -190,7 +197,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers = async (
     for (const id of rest) if (lim.get(id) === them.limits ? (shut.get(id) || 0) <= them.stop : !shut.has(id) && up.includes(lim.get(id))) may.add(id);
     return may;
   }
-  return { of, due, to, count, within, still, limitsOf, everyone, tells };
+  return { of, due, to, count, within, still, opened, limitsOf, everyone, tells };
 };
 /* In SQL, whether the intent `p` is a choice of a question its own writer asked: a part of that intent, and no message of a chat
    and nothing to tell those it names of, whoever may read it. */

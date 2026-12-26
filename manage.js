@@ -43,7 +43,7 @@ const line = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice
 const N = Number;
 
 const born = require('./born'), { may, needs, theirs } = require('./rights'), spaces = require('./spaces');
-module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null, unique = async () => '', asks = null, related = null }) => {
+module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, limits = [], hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null, unique = async () => '', asks = null, related = null }) => {
   const { Say, Refuse } = pub;
   const PLACE = 'MayPlaceEntities', CHANGE = 'MayChangeEntities', BULK = { removeEntity: 'MayRemoveEntities', under: PLACE, notUnder: PLACE, removeIntent: 'MayRemoveIntents' };
   // Placed under a superpower or a key action, or taken out from under one: an administrator's alone, since it says who may do what
@@ -357,12 +357,15 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, hid
       (SELECT count(*) FROM mench.links l WHERE (l.entity_in = $1 OR l.entity_out = $1) AND l.creator <> $3) AS others`, [u.id, CONTACT, me.id]);
     return c.member ? Sx('SayAMemberIsRemovedByAnAdministrator', "{A member} is removed by {an administrator}") : N(c.others) ? Sx('SayOthersHaveLinkedToSoOnlyAnAdministratorCanRe7kqc', "Others have linked to @{}, so only {an administrator} can remove it now", u.handle) : '';
   }
+  /* What is deleted opens nothing. A link that keeps an intent to an entity, or to whoever saw another intent, stands when that one is deleted: nobody stands behind it
+     any more, and the intent is read by whoever wrote it. Taken back with the rest, it would leave a message to somebody, or the work of a space, open to everyone (publish.js, goneReaders) */
+  const KEEPS = side => `(l.type = ANY($2::bigint[]) AND l.intent_in IS NOT NULL AND ${side === 'intent' ? 'l.intent_out = $1 AND l.intent_in <> $1' : 'l.entity_in = $1'})`;
   // Where the entity is a type of link, the links of that type that stand go with it: no link is left without a type.
   const OF_TYPE = `SELECT t.id FROM mench.chains t WHERE t.type = $1 AND NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = t.id)`;
   async function entityRemoval(run, u, me) {
-    const [c] = await run(`SELECT (SELECT count(*) FROM mench.links WHERE entity_in = $1 OR entity_out = $1) AS links, (SELECT count(*) FROM mench.intents WHERE creator = $1) AS intents,
-        EXISTS (SELECT 1 FROM mench.links d WHERE d.entity_in = $2 AND d.entity_out = $1 AND d.value ~ '[.]') AS site,
-        (SELECT count(*) FROM (${OF_TYPE} LIMIT ${MAY.voided + 1}) x) AS typed, $1 = ANY($3::bigint[]) AS typing`, [u.id, DOMAINS, [ENTITY, INTENT, VOID]]);
+    const [c] = await run(`SELECT (SELECT count(*) FROM mench.links l WHERE (l.entity_in = $1 OR l.entity_out = $1) AND NOT ${KEEPS('entity')}) AS links, (SELECT count(DISTINCT l.intent_in) FROM mench.links l WHERE ${KEEPS('entity')}) AS closed,
+        (SELECT count(*) FROM mench.intents WHERE creator = $1) AS intents, EXISTS (SELECT 1 FROM mench.links d WHERE d.entity_in = $3 AND d.entity_out = $1 AND d.value ~ '[.]') AS site,
+        (SELECT count(*) FROM (${OF_TYPE} LIMIT ${MAY.voided + 1}) x) AS typed, $1 = ANY($4::bigint[]) AS typing`, [u.id, limits, DOMAINS, [ENTITY, INTENT, VOID]]);
     const typed = N(c.typed), links = N(c.links) + typed, intents = N(c.intents);
     const mine = await removerOf(run, u, me);
     if (mine === null) throw new Refuse(Sx('SayOnlyAnAdministratorCanRemoveAnEntitySomebody3pmb', "Only {an administrator} can remove {an entity} somebody else made"));
@@ -374,12 +377,12 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, hid
       : intents === 1 ? Sx('SayWrote1IntentRemoveItFirst6sp4', "@{} wrote 1 {intent}. Remove it first", u.handle)
       : intents ? Sx('SayWroteIntentsRemoveThemFirst7qlh', "@{} wrote {} {intents}. Remove them first", u.handle, intents.toLocaleString('en'))
       : links > MAY.voided ? Sx('SayHasLinksMoreThanOneRemovalMayVoidUnlinkSomeF16lw', "@{} has {} {links}, more than one removal may void ({}). Unlink some first", u.handle, links.toLocaleString('en'), MAY.voided.toLocaleString('en')) : '';
-    return { kind: 'entity', id: N(u.id), name: '@' + u.handle, may: !why, why, links, ofType: typed || undefined, intents, typed: links > MAY.typed };
+    return { kind: 'entity', id: N(u.id), name: '@' + u.handle, may: !why, why, links, closed: N(c.closed) || undefined, ofType: typed || undefined, intents, typed: links > MAY.typed };
   }
   async function intentRemoval(run, p) {
-    const [c] = await run(`SELECT (SELECT count(*) FROM mench.links WHERE intent_in = $1 OR intent_out = $1) AS links`, [p.id]);
+    const [c] = await run(`SELECT (SELECT count(*) FROM mench.links l WHERE (l.intent_in = $1 OR l.intent_out = $1) AND NOT ${KEEPS('intent')}) AS links, (SELECT count(DISTINCT l.intent_in) FROM mench.links l WHERE ${KEEPS('intent')}) AS closed`, [p.id, limits]);
     const links = N(c.links), why = engine.needed(p.id) ? Sx('SayMenchWorksByTheSkillChangeItsWordsInstead4q7i', "{Mench} works by the {skill} {}: change its words instead", '#' + p.hashtag) : links > MAY.voided ? Sx('SayHasLinksMoreThanOneRemovalMayVoid5auo', "#{} has {} {links}, more than one removal may void ({})", p.hashtag, links.toLocaleString('en'), MAY.voided.toLocaleString('en')) : '';
-    return { kind: 'intent', id: N(p.id), name: '#' + p.hashtag, may: !why, why, links, intents: 0, typed: links > MAY.typed };
+    return { kind: 'intent', id: N(p.id), name: '#' + p.hashtag, may: !why, why, links, closed: N(c.closed) || undefined, intents: 0, typed: links > MAY.typed };
   }
   const findIntent = async (run, ref) => {
     const s = String(ref ?? '').trim().replace(/^#/, '');
@@ -396,7 +399,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, hid
   }
   const sameName = (typed, name) => String(typed ?? '').trim().replace(/^[@#]/, '').toLowerCase() === name.slice(1).toLowerCase();
 
-  // Remove an entity: every link of its type is voided, where it is one, and every link that has it above or under; then the entity itself.
+  // Remove an entity: every link of its type is voided, where it is one, and every link that has it above or under, but the ones that keep an intent closed; then the entity itself.
   // Nothing is removed on a bare request: the page asks first, and the request says that it did (`confirm`).
   async function removeEntity(site, me, id, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
@@ -408,12 +411,12 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, hid
       if (r.typed && !sameName(body.confirm, r.name)) throw new Say(Sx('SayTypeToRemoveIt1y82', "Type {} to remove it", r.name));
       if (!body.confirm) throw new Say(Sx('SayConfirmThatIsToBeRemoved6uui', "Confirm that {} is to be removed", r.name));
       const typed = r.ofType ? (await run(OF_TYPE, [u.id])).map(x => x.id) : [];
-      const links = (await run(`SELECT id FROM mench.links WHERE (entity_in = $1 OR entity_out = $1) AND id <> ALL($2::bigint[])`, [u.id, typed])).map(x => x.id);
+      const links = (await run(`SELECT l.id FROM mench.links l WHERE (l.entity_in = $1 OR l.entity_out = $1) AND NOT ${KEEPS('entity')} AND l.id <> ALL($3::bigint[])`, [u.id, limits, typed])).map(x => x.id);
       const chains = await voidAll(run, site, me, typed) + await voidAll(run, site, me, links) + await voidAll(run, site, me, [u.version]);
       return { ok: true, name: r.name, chains };
     });
   }
-  // Remove an intent: every link to it and from it is voided, then the intent itself.
+  // Remove an intent: every link to it and from it is voided, but the ones that keep another intent closed, then the intent itself.
   async function removeIntent(site, me, id, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     return write(async run => {
@@ -424,7 +427,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, hid
       if (!r.may) throw new Say(r.why);
       if (r.typed && !sameName(body.confirm, r.name)) throw new Say(Sx('SayTypeToRemoveIt1y82', "Type {} to remove it", r.name));
       if (!body.confirm) throw new Say(Sx('SayConfirmThatIsToBeRemoved6uui', "Confirm that {} is to be removed", r.name));
-      const links = (await run(`SELECT id FROM mench.links WHERE intent_in = $1 OR intent_out = $1`, [p.id])).map(x => x.id);
+      const links = (await run(`SELECT l.id FROM mench.links l WHERE (l.intent_in = $1 OR l.intent_out = $1) AND NOT ${KEEPS('intent')}`, [p.id, limits])).map(x => x.id);
       const chains = await voidAll(run, site, me, links) + await voidAll(run, site, me, [p.version]);
       return { ok: true, name: r.name, chains };
     });

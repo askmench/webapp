@@ -105,6 +105,11 @@ const RUN = {
     return off.length ? fail(Sx('SayWhatThePagesReadAndTheLedgerHaveComeApart5m0c', "What the pages read and the {ledger} have come apart, {}: {}", ago(k.at, x.now()), list(off.map(r => r.cache + ' ' + N(r.same).toLocaleString('en') + ' / ' + N(r.held).toLocaleString('en')))))
       : pass(Sx('SayEntitiesIntentsAndLinksSaidWhatTheChainsSay2vbq', "{} {entities}, {} {intents} and {} {links} said what the {chains} say, {}", held('entities'), held('intents'), held('links'), ago(k.at, x.now())));
   },
+  // ...and no intent stands open that is for somebody who is gone: a deletion leaves it closed (readers.js, opened)
+  async TestClosedStays(x, m) {
+    const c = await (m.copy = m.copy || x.copy()), k = c.night && c.night.caches; if (!k || !k.open) return pass(Sx('SayNothingWasComparedYet', "Nothing was compared yet"));
+    return k.open.length ? fail(Sx('SayOpenToEveryoneThoughWhomTheyWereForIsGoneNam7gmz', "Open to everyone, though whom they were for is gone. Name who reads each instead: {}", list(k.open.map(h => '#' + h), 20))) : pass(Sx('SayNoIntentWasOpenedByADeletion0mdz', "No {intent} was opened by a deletion, {}", ago(k.at, x.now())));
+  },
 
   async TestDatabaseAnswers(x) {
     const t = x.now(); await x.q('SELECT 1'); const ms = x.now() - t;
