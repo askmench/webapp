@@ -32,6 +32,7 @@ const TASKS = [
   T(10, [10, 101, 900], { due: '2026-12-24 16:00', firstDue: '2026-12-24 16:00', state: 'Cancelled', closed: true, stateAt: '2026-12-15T06:00:00Z' }),
   T(14, [13, 101, 900], { due: '2026-12-27 16:00', firstDue: '2026-12-27 16:00' }),
   T(15, [1, 102, 900], { due: '2026-12-16 16:00', firstDue: '2026-12-16 16:00', state: 'Cancelled', closed: true, stateAt: '2026-12-15T06:00:00Z' }),      // the room its guest was moved out of
+  T(16, [3, 101, 900], { due: '2026-12-17 16:00', firstDue: '2026-12-17 16:00', state: 'Cancelled', closed: true, stateAt: '2026-12-15T06:00:00Z' }),      // the same, and its guest waits for a room
   T(13, [900], { due: '2026-12-21 17:00', text: 'another room' })];      // in the group that day, naming another room: no match
 
 let asked = null;
@@ -53,7 +54,7 @@ const deps = at => make({
   const st = h => by.get(h).state;
   assert.strictEqual(st('res1'), 'linked'); assert.strictEqual(by.get('res1').tasks[0].hashtag, 'T1'); assert.strictEqual(by.get('res1').tasks[0].firstDue, '', 'not moved: no first day said');
   assert.strictEqual(st('res2'), 'missing'); assert(by.get('res2').look);
-  assert.strictEqual(st('res3'), 'notemplate'); assert(!by.get('res3').look);
+  assert.strictEqual(st('res3'), 'notemplate', 'and no cleaning is missed: the one of the room its guest has left is settled'); assert(!by.get('res3').look); assert.deepStrictEqual(by.get('res3').tasks, []); assert.strictEqual(new Map(r.changed.map(x => [x.task.hashtag, x])).get('T16').why, 'elsewhere');
   assert.strictEqual(st('res4'), 'extendedopen'); assert.strictEqual(st('res5'), 'missing');
   assert.strictEqual(st('res8'), 'otherday');
   assert.strictEqual(st('res9'), 'byhand'); assert.deepStrictEqual(by.get('res9').tasks.map(t => t.hashtag), ['T9'], 'the task that names the room, not the one that names another');

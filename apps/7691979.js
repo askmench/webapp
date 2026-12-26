@@ -80,7 +80,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     for (const b of book.bookings) {
       const l = listings.get(b.listing); if (!booked(b) || !b.out || b.out < l.today || b.out > l.end) continue;
       const here = t => at(t, b), all$ = (ofBooking.get(b.id) || []).slice().sort((x, y) => y.id - x.id);
-      const mine = all$.some(here) ? all$.filter(here) : all$;      // (one that references two reservations is the cleaning of the one at its own home)
+      const mine = all$.some(here) ? all$.filter(here) : all$.filter(t => !t.closed);      // (one that references two reservations is the cleaning of the one at its own home, and one of a home its guest has left counts while it is open)
       // a task made by hand or imported for that room that day, where none references the reservation
       const byHand = mine.length ? [] : got.tasks.filter(t => !linked.has(t.id) && dayOf(t.due) === b.out && !t.closed
         && (t.refs.includes(b.listing) || (l.gid && t.refs.includes(l.gid) && l.title && low(t.title + '\n' + t.text).includes(low(l.title)))));
