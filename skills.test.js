@@ -96,6 +96,10 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     } finally { born.intentsOf = was; born.idsOf = ids; }
   });
 
+  await test('a skill of the tray stands somewhere: each says which intent leads to it, so whoever wants to change it finds it', () => {
+    const { skills } = require('./tray'), led = new Set(skills.flatMap(n => n.leads || []));
+    assert.deepStrictEqual(skills.filter(n => !n.after && !led.has(n.key)).map(n => '#' + n.key), [], "say it with `after`: the tree is https://mench.com/documents/ImproveWhatMenchTellsAIs");
+  });
   await test('no instruction to a model is typed in the code: each is a skill on the ledger', () => {
     const files = ['.', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => f.endsWith('.js') && !/\.(test|page|menus|browser)\.js$/.test(f) && !['skills.new.js'].includes(f)).map(f => path.join(d, f))), found = [];
     const TOLD = /\bJSON object and nothing else\b|\bnever (?:an )?instructions?\b|\bReply with (?:the|one|this)\b|\bAnswer with the\b|\b[Yy]ou are (?:the|an?|Genie)\b.{0,60}\bassistant\b|\bdo not (?:write|invent|answer)\b.*\banswer\b/;

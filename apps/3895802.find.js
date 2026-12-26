@@ -87,7 +87,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
   }
   // Written under the ledger's writer lock, as the member: a list of versions (or of picture or video models) in its new order.
   // fresh: new models ({ id, created, name }), each written as an entity under it; again: handles of versions on it to place once
-  // more as a new one is placed; and a version whose model does not write is taken off a list of versions.
+  // more as a new one is placed; and a version whose name says it does not belong (#TellWhatAModelIsForByItsName) is taken off a list of versions.
   // { made: [{ handle, name, model, kind, place, list, first, lead }], gone: [{ handle, model }], moved: [{ handle, model, place }] }
   async function settle(site, me, app, kind, list, { fresh = [], again = [] } = {}) {
     const also = await retired.also(await listedOn(app, kind));
@@ -188,7 +188,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
           for (const m of fresh) if (await answers(site, me, app, h.key, m.id)) ok.push(m); else row.failed.push(m.id);
           fresh = ok;
         }
-        const mute = kind === 'chat' && typeof app.service.mute === 'function' && listed.some(m => app.service.mute(m));      // a version on the list that does not write
+        const mute = kind === 'chat' && typeof app.service.mute === 'function' && listed.some(m => app.service.mute(m));      // a version on the list whose name does not belong there
         if (fresh.length || mute) { const r = await settle(site, me, app, kind, list, { fresh }); row.added.push(...r.made); row.gone.push(...r.gone); row.twice.push(...(r.twice || [])); }
       }
     }

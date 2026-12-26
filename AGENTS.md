@@ -285,7 +285,8 @@ ledger that references `@Skill`, `@MENCH` and each entity it is about (`skills.j
    leave out, `lists` what it repeats, `holds` the names the reply is read by, `both` that a line of dashes parts what is told
    from what is shown. Then read it: `skill('ReviewAnAnswer', { answer, by })`.
 2. Write its first words in `tray.js`, under `skills`: the hashtag it is born with, a title that says its intention, one line that says
-   when it applies, the entities it is about, and what it says. The server writes it once at its next start, in
+   when it applies, the entities it is about, what it says, and `after`, the intent of the tree it stands under
+   (https://mench.com/documents/ImproveWhatMenchTellsAIs), where whoever wants to change it finds it. The server writes it once at its next start, in
    the site's own name; once the owner has read it, a `by` of its own says so.
 3. Once it is on mench.com, take it out of the tray. From then on it is changed on the ledger, like any intent, and the
    site does as it says within five minutes. A change that loses what the code needs is refused where it is made.

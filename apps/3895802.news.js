@@ -17,7 +17,7 @@ module.exports = ({ ai, esc, models, pathOf, quiet, reach, writeTo }) => {
     // for the loop's view (apps/3904406.js): what was added or changed, and what could not be done. An app its member never connected is no trouble of this run, unless none could be asked
     const unasked = missed.filter(r => !r.off), noted = found.filter(r => r.note && r.offered);
     const listed = rs => rs.map(r => '@' + r.app + ' (' + r.note + ')').join(', ');
-    const did = [added.length ? Sx('SayAdded7mti', "added {}", added.map(a => '@' + a.handle + ' (' + a.model + ')').join(', ')) : '', gone.length ? Sx('SayTakenOffItsListAsItDoesNotWrite7t40', "taken off its list, as it does not write: {}", gone.join(', ')) : '',
+    const did = [added.length ? Sx('SayAdded7mti', "added {}", added.map(a => '@' + a.handle + ' (' + a.model + ')').join(', ')) : '', gone.length ? Sx('SayTakenOffItsListWhereItsNameDoesNotBelong6nh1', "taken off its list, where its name does not belong: {}", gone.join(', ')) : '',
       ended.length ? Sx('SayShutDownByTheirMakersEachWithItsLastDay0dw0', "shut down by their makers, each with its last day: {}", ended.join(', ')) : '',
       !facts || facts.error || !facts.wrote ? '' : facts.wrote === 1 ? Sx('Say1FactOfTheIndexWritten7fqk', "1 fact of the index written") : Sx('SayFactsOfTheIndexWritten9jj5', "{} facts of the index written", facts.wrote)].filter(Boolean);
     const not = [!asked.length ? Sx('SayNoAIModelCouldBeAskedWhichVersionsItOffers5ru2', "no {AI model} could be asked which {versions} it offers") + (missed.length ? ': ' + listed(missed) : '') : unasked.length ? Sx('SayNotAsked6x93', "not asked: {}", listed(unasked)) : '',
