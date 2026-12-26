@@ -160,6 +160,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     await fails({ texts: async () => ({ set: false }) }, 'TestTextsGo', /No Twilio connection serves this site/);
     await fails({ texts: async () => ({ set: true, via: 'OurTwilio', error: 'its Texts & Calls are not set to Read and write, so nothing is sent through it' }) }, 'TestTextsGo', /@OurTwilio cannot send a text: its Texts & Calls are not set to Read and write/);
     await fails({ files: () => ({ ok: false, at: new Date(1765270000000 - 60000).toISOString(), where: 'bucket (us-west-2)', why: 'AccessDenied (403)', off: '' }) }, 'TestFilesKept', /could not write to bucket \(us-west-2\) when it tried 60 seconds ago: AccessDenied \(403\)/);
+    await fails({ files: () => ({ ok: true, at: new Date(1765270000000).toISOString(), where: 'bucket (us-west-2)', why: '', off: '', keeps: 'The file store lets nothing be deleted' }) }, 'TestFilesKept', /lets nothing be deleted/);
     await fails({ ffmpeg: async () => false }, 'TestVideoRead', /ffmpeg is not on the server/);
     await fails({ loops: () => 1765270000000 - 600000 }, 'TestLoopsLooked', /last looked at 10 minutes ago/);
     const w = world(); w.x.state.ready = false; w.x.state.trouble = 'the database is connected but holds no ledger yet';

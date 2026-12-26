@@ -2267,6 +2267,10 @@ const agreements = require('./apps/7660434')({ pool, q, pub, LIMITS, OPEN, GRANT
 // sealed
 const myData = require('./apps/7663199')({ pool, q, pub, reads: (rows, me) => readFor(rows, me), keys: async () => { await keys(); return keyring; }, ai: { apps: () => ai.apps(), mine: me => ai.mine(me), listedOn: a => ai.listedOn(a) }, context,
   admin: me => isAdmin(me), fresh: me => isFresh(me), moved: () => { beat.at = 0; }, log: m => console.log(m), spaces: me => spaces.told(me) });
+// ...and whoever asks for it erased
+const erasing = require('./apps/7663199.erase')({ pool, q, home: HOME.id, sites: async () => [HOME, ...(await loadSites()).filter(s => Number(s.id) !== HOME.id)], session, admins: ADMINS, powered: async id => !!(await rights.given(id)).powers, holds: id => HELD.has(id), realPeople, limits: LIMITS, models: async () => (await api.aiSets()).flatMap(x => x.ids),
+  connections: { remove: (me, handle) => pms.remove({ id: HOME.id }, me, { connection: handle, confirmed: true }) }, files: media, reached: async id => (await contactsOf(EMAIL, id)).length > 0, tell: (id, { subject, text, site = HOME }) => writeTo(id, { kind: 'safety', subject, text, site }),
+  moved: () => { beat.at = 0; }, log: m => console.log(m) });
 const { aiChats } = require('./apps/5992479')({ ai, api, myData, q });      // AI Chats
 // Knowledge (apps/7694820.js): a file's words, or a page read from a web address, as a knowledge document in parts
 const knowledge = require('./apps/7694820')({ pool, q, pub, manage, outbound: require('./outbound'), LIMITS, pms: () => pms, claims, context, about: { list: (...a) => contextApp.abouts(...a), id: (...a) => contextApp.aboutId(...a) }, log: line => console.log('[knowledge] ' + line) });
@@ -2630,7 +2634,7 @@ Object.assign(api, require('./apps/5736771')({ context: contextApp, agree, story
 Object.assign(api, require('./apps/5736774')({ context: contextApp, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE,
   OPEN, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue,
   importedNames, isAdmin, legend, linkValues, lookup, merging, named, ownContact, pms, portfolio, present, privateFields,
-  privateValues, profileCounts, q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, websiteOf }));      // Profile: the page of an entity
+  privateValues, profileCounts, q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, websiteOf, erasable: id => erasing.isPerson(id) }));      // Profile: the page of an entity
 Object.assign(api, require('./apps/3895642')({ T, ai, followTypes, members, q, social }));      // Who to Follow
 // A file's address as a page reads it: an encrypted one (a file of a limited intent) is read from the site the reader is on (its address on the ledger names
 // the site it was sent from), so a member's own sign-in comes with the request.
@@ -2863,6 +2867,7 @@ jobs.add({ key: 'JobEmailReturns', app: 'Notifications', single: true, run: () =
 jobs.add({ key: 'JobDomains', app: 'Domains', single: true, run: () => domains.tick() });               // a domain on its way is looked at, by one server (apps/7763693.js)
 jobs.add({ key: 'JobKnowledge', app: 'KnowledgeSources', single: true, run: () => knowledge.follow({ id: HOME.id }) });      // a repository somebody added to their knowledge is asked whether it moved, by one server (apps/7694820.step.js)
 jobs.add({ key: 'JobNightlyCopy', app: 'BackgroundView', single: true, run: ({ by }) => copies.turn(!!by) });      // once a night, by one server; at once where an administrator asks for it (copies.js)
+jobs.add({ key: 'JobErase', app: 'MyData', single: true, run: () => erasing.due() });      // whoever asked to be erased, once their day has come (apps/7663199.erase.js)
 jobs.add({ key: 'JobTidyIndexes', app: 'BackgroundView', single: true, run: ({ by }) => tidyIndexes(!!by) });      // once a month, at night; at once where an administrator asks for it (db/keep.js)
 jobs.add({ key: 'JobTestCases', app: 'TestCases', single: true, run: () => testCasesByClock() });
 jobs.add({ key: 'JobAdministrators', fixed: true, run: async () => { await readAdmins('a minute on'); if (state.whole) await standSpaces(); return ''; } });      // who is an administrator, and which sites are spaces: the ledger says, and each server reads it
@@ -3331,6 +3336,7 @@ const DOORS = new Map(Object.entries({
     aiedit: (site, me, body) => aiEdit.act(site, me, body), versions: (site, me, body) => versions.act(site, me, body), distill: (site, me, body) => distillApp.act(site, me, body), knowledgesources: (site, me, body) => knowledge.act(site, me, body),
     mydata: (site, me, body) => (body.begin ? myData.begin(site, me, body.begin) : body.have ? myData.have(site, me, body.have) : body.remove ? myData.remove(site, me, body.remove) : { ok: false, error: Sx('SayThatWasNotReadable', "That was not readable") }),
     'mydata/bring': (site, me, body) => myData.bring(site, me, body),     // a few conversations of an import, read in the member's own browser and written here
+    'mydata/erase': async (site, me, body, x) => { if (await backOf(site, x.req, me)) throw new pub.Refuse(Sx('SayYouAreSignedInAsSomebodyElseGoBackToYourself3v1b', "You are signed in as somebody else. Go back to yourself first")); return asApp('MyData', () => (body.back ? erasing.back(site, me, body) : erasing.ask(site, me, body))); },      // somebody asks to be erased, or takes it back (Login As asks for nobody)
     'fork/make': makeFork,
     tolist: (site, me, body) => asApp('SendToList', () => toList.act(site, me, body)),      // Send to a List: whom an intent could go to, who would get it, and sending it (tolist.js)
     'logout/everywhere': async (site, me, body, x) => { const r = await asApp('logout', () => leaveEverywhere(site, me, body)); x.res.setHeader('set-cookie', session.out); return r; },      // on every device, on this site alone
@@ -3463,7 +3469,7 @@ const READS = new Map(Object.entries({
   },
   here: {
     gifs: site => gifsFor(site),                                            // what the GIF picker asks GIPHY with, from the member's own browser (apps/6293.js)
-    mydata: (site, me) => told(myData.state(site, me)), 'mydata/chats': (site, me, arg) => told(myData.chats(me, some(arg, 'before', 'n'))), 'mydata/memory': (site, me) => told(myData.memory(site, me)), 'mydata/chat': (site, me, arg) => told(myData.conversation(site, me, arg('intent'))),
+    mydata: (site, me) => told(myData.state(site, me)), 'mydata/chats': (site, me, arg) => told(myData.chats(me, some(arg, 'before', 'n'))), 'mydata/memory': (site, me) => told(myData.memory(site, me)), 'mydata/erase': (site, me, arg) => told(erasing.preview(me, arg('entity'))), 'mydata/chat': (site, me, arg) => told(myData.conversation(site, me, arg('intent'))),
     shareresults: (site, me) => shareApp.page(site, me),
     modelarena: (site, me, arg) => told(arenaApp.page(site, me, arg('intent'))), distill: (site, me, arg) => told(distillApp.page(site, me, arg('intent') || '', arg('of') || '')), knowledgesources: (site, me, arg) => told(knowledge.page(site, me, some(arg, 'of'))), customagents: (site, me) => ai.agents.page(site, me),
     duplicatecontacts: (site, me, arg) => dupes.page(site, me, some(arg, 'later')), domains: async (site, me, arg) => arg('look') !== null ? domainLook(me, arg('look')) : { ...(await domains.page(me)), kinds: await domainKinds() }, supplyorders: (site, me, arg) => supplyOrders.page(me, some(arg, 'space')), directrentals: (site, me, arg) => directRentals.page(me, some(arg, 'day')), 'listings/mapping': (site, me) => mapping.page(me),

@@ -562,6 +562,9 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .46); }
 .relat { display: grid; place-items: center; width: 34px; height: 34px; color: var(--muted); }
 .relat .ic { width: 13px; height: 13px; }
 .dlg .say { margin: 0; line-height: 1.5; }
+.dlg h3 { margin: 6px 0 0; font-size: 15px; font-weight: 600; }
+.erlist { display: grid; gap: 7px; margin: 0; padding: 0 0 0 18px; line-height: 1.45; }
+.erlist li::marker { color: var(--muted); }
 .dlg .err, .adder .err { margin: 0; color: var(--red); font-weight: 500; }
 .dlgbtns { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; position: sticky; bottom: 0; margin: 0 -20px -20px; padding: 12px 20px 16px; background: var(--bg); border-top: 1px solid var(--line); }
 .btn.bad { background: var(--red); color: #fff; }

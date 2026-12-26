@@ -6,7 +6,7 @@
      History, which the ledger lists in every one of them and keeps for administrators, opens the ledger page on what the
      dropdown is about: every chain that names that entity or that intent, or the chain of that link, shown whole. */
   const TOGGLES = new Set(['subscribe', 'mute', 'block', 'reportEntity', 'reportIntent']);      // the entries that are a link of the member's own: on, or off
-  const LACKS = { leaveEverywhere: 'arrow-left', loginAs: 'user-secret', verifyWebsite: 'check', inviteLink: 'user', downloadData: 'chevron-down', copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', linkValues: 'feather', mergeEntities: 'user', reportIntent: 'eye', reportEntity: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', aiEdit: 'feather', aiSources: 'list-ul', addContext: 'plus', duplicate: 'plus', editEntity: 'feather', editIntent: 'feather', unlink: 'link', removeEntity: 'times', removeIntent: 'times', history: 'redo' };      // the picture to fall back on
+  const LACKS = { erase: 'user', leaveEverywhere: 'arrow-left', loginAs: 'user-secret', verifyWebsite: 'check', inviteLink: 'user', downloadData: 'chevron-down', copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', linkValues: 'feather', mergeEntities: 'user', reportIntent: 'eye', reportEntity: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', aiEdit: 'feather', aiSources: 'list-ul', addContext: 'plus', duplicate: 'plus', editEntity: 'feather', editIntent: 'feather', unlink: 'link', removeEntity: 'times', removeIntent: 'times', history: 'redo' };      // the picture to fall back on
   const MANY = ['MayChangeEntities', 'MayPlaceEntities', 'MayRemoveEntities', 'MayChangeIntents', 'MayRemoveIntents'];      // what the Mass Editor does to many at once: whoever may do one of them has it, and the server asks for each
   const mayDo = (does, c) => does === 'copyHandle' ? !!c.entity : does === 'copyHashtag' ? !!c.intent : !!ME && (
     does === 'inviteLink' || does === 'downloadData' || does === 'verifyWebsite' || does === 'leaveEverywhere' ? !!c.entity && !!c.own && !!c.page :      // on a member's own profile: their invite link, their data, and signing out everywhere
@@ -22,6 +22,7 @@
     : does === 'history' ? given('MayReadHistory') && (!!c.link || !!c.intent || !!c.entity)
     : does === 'loginAs' ? !!c.entity && !c.own && given('MayLogInAs') && !ME.viaKey           // Login As: on another entity (the server asks again)
     : does === 'linkValues' ? !!c.entity && !!c.lv && !!c.page && !ME.viaKey             // Mass Edit Links: the server says so on the entity's page (it may change the entity and an intent that references it)
+    : does === 'erase' ? !!c.entity && !!c.page && (!!c.own || !!c.erases) && !ME.viaKey      // Erase: a member themselves, and a person somebody who may erases (the server asks again)
     : does === 'mergeEntities' ? !!c.entity && !!c.page && !c.own && given('MayMergeEntities') && !ME.viaKey  // Merge: on another entity's page (the server asks again)
     : does === 'addContext' ? !!c.intent && !!ME && !ME.viaKey                             // Add to My Context: any member signed in on the site, on an intent they can open (the server asks again)
     : does === 'aiSources' ? !!c.intent && !!c.told && !ME.viaKey                        // What It Was Told: on an answer an AI wrote for this reader (the server says which, and asks again)
@@ -47,7 +48,7 @@
     if (!m) return;
     const menu = document.createElement('div');
     menu.className = 'ddmenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', m.name);
-    menu.innerHTML = itemsOf(c.k, c).map(i => '<button type="button" role="menuitem' + (i.on === undefined ? '' : 'checkbox" aria-checked="' + i.on) + '" data-do="' + i.does + '"' + (/^remove/.test(i.does) ? ' class="bad"' : '') + '>'
+    menu.innerHTML = itemsOf(c.k, c).map(i => '<button type="button" role="menuitem' + (i.on === undefined ? '' : 'checkbox" aria-checked="' + i.on) + '" data-do="' + i.does + '"' + (/^remove/.test(i.does) || i.does === 'erase' ? ' class="bad"' : '') + '>'
       + (i.on ? icon('check') : coverIcon(i.cover, LACKS[i.does])) + '<span>' + esc(i.name) + '</span></button>').join('');
     document.body.appendChild(menu);
     const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;

@@ -5,7 +5,7 @@ const assert = require('assert'), fs = require('fs'), os = require('os'), path =
 const copies = require('./copies'), siteKey = require('./sitekey'), restore = require('./tools/restore'), { compare } = require('./db/measure');
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); process.exitCode = 1; } };
 const keysOf = () => siteKey.open({ given: crypto.randomBytes(32).toString('base64') });
-const shelf = () => { const files = new Map(); return { files, on: () => true, put: async (n, b) => { files.set(n, Buffer.from(b)); }, get: async n => files.get(n) || null, size: async n => files.has(n) ? files.get(n).length : -1 }; };
+const shelf = () => { const files = new Map(); return { files, on: () => true, put: async (n, b) => { files.set(n, Buffer.from(b)); }, get: async n => files.get(n) || null, size: async n => files.has(n) ? files.get(n).length : -1, drop: async n => { files.delete(n); } }; };
 
 (async () => {
   await test('a file opens under its own name with its own key, and in no other way', async () => {
@@ -35,6 +35,15 @@ const shelf = () => { const files = new Map(); return { files, on: () => true, p
       await q('ALTER TABLE mench.chains DISABLE TRIGGER chains_guard'); await q(`UPDATE mench.chains SET value = 'changed' WHERE type = 4230 AND entity_out = $1`, [by]); t += 86400000; const { written } = await job.copy(); assert.strictEqual(written, 1);
       // a file somebody took away is written again
       const at = copies.folder(k), gone = at + (await job.last()).blocks[1].name; store.files.delete(gone); assert.strictEqual((await job.copy()).written, 1); assert.ok(store.files.has(gone));
+      // an old night is deleted with the files only it names, and what a night since names stays; a list that does not open stops it, and so does a store that deletes nothing
+      const real = new Map(store.files), names = () => [...store.files.keys()].map(n => n.slice(at.length)).sort(), nights = () => names().filter(n => n.startsWith('nights/')), older = real.get(at + 'blocks/' + night.blocks[0].name.slice(7)); assert.ok(older);
+      assert.strictEqual(await job.tidy(), 0); const days = t; t = Date.UTC(2026, 11, 25, 12) + 120 * 86400000; assert.strictEqual(await job.tidy(), 0, 'where nothing was copied since, however long ago, the last nights are all there is'); t -= 29 * 86400000; await job.copy(); const was = names();
+      store.files.set(at + 'nights/2026-12-27', Buffer.from('MENCHCOPY1\nbroken beyond opening, and long enough')); await assert.rejects(job.tidy(), /does not open/); assert.deepStrictEqual(names(), was); store.files.set(at + 'nights/2026-12-27', real.get(at + 'nights/2026-12-27'));
+      const drop = store.drop; store.drop = async () => { throw new Error('not allowed'); }; await assert.rejects(job.tidy(), /not allowed/); store.drop = drop; assert.deepStrictEqual(names(), was);
+      assert.strictEqual(await job.tidy(), 1); assert.deepStrictEqual(nights(), ['nights/2026-12-26', 'nights/2026-12-27', 'nights/2027-03-26']); assert.ok(store.files.has(at + night.blocks[0].name), 'the night after names it too');
+      t += 86400000; await job.copy(); assert.strictEqual(await job.tidy(), 1); assert.ok(!store.files.has(at + night.blocks[0].name), 'and now none does'); assert.deepStrictEqual(nights(), ['nights/2026-12-27', 'nights/2027-03-26', 'nights/2027-03-27']);
+      for (const b of (await job.last()).blocks) assert.ok(store.files.has(at + b.name)); await restore.read(k, async n => store.files.get(n) || null, '2026-12-27'); await restore.read(k, async n => store.files.get(n) || null); assert.strictEqual(await job.tidy(), 0);
+      store.files.clear(); for (const [n, b] of real) store.files.set(n, b); t = days; job.forget();
       // and back: the first night, into an empty database, from a folder
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mench-copies-')); for (const [n, b] of store.files) { const to = path.join(dir, n); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, b); }
       await assert.rejects(restore.into(pool, k, restore.reader(dir), '2026-12-25'), /holds a ledger already/);

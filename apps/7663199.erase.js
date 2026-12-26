@@ -1,0 +1,225 @@
+// App 7663199 on mench.com: My Data (@MyData).
+// Somebody who asks for it is erased: what the ledger says of them is blanked. What Mench is, in full: https://mench.com/about
+'use strict';
+/* The ledger only adds, and this is the one thing that takes something off it: a chain keeps its number, its time and what it tied together, and what it
+   said is blanked, with a chain beside it that says who asked (mench.takedown, db/schema.sql).
+
+     asked       by themselves, signed in on the site, or for somebody who wrote to us by whoever may take the key action @MayEraseEntities. It is one link, from
+                 @ToBeErased to them, whose value is the day, DaysUntilErased ahead. Until then it is taken back with one press. Their email address is told at
+                 once, so whoever sits down at somebody else's computer erases nobody unseen
+     goes        their name, handle, picture and description; how they sign in and are reached; where they are placed and what was noted of them; their passwords,
+                 those they shared with a space too, their keys and connections; every intent they wrote, for a space as well, with the versions before it, the ones
+                 they took off themselves, and the answers AI models wrote to it; what they answered, liked and saved; and what they made or sent that nobody else has linked to, a file out of the bucket as well
+     stays       what references an entity of the list @StaysWhenErased, and a link of a type on it: what was signed with somebody, what was paid
+                 what others wrote, of them too. Where it named them it now names @Erased and their number
+     in its way  what somebody has to settle first: an administrator, a space nobody else runs, a connection a space works with, a skill the site works by
+     and then    the copies of each night hold it for DaysACopyIsKept more, and are deleted (copies.js)
+
+   On the day everything is worked out anew from the ledger, and done a few hundred chains at a time, so nobody waits for it. What is blank is done: cut off half
+   way, it goes on at the next turn of its job (@JobErase). Their own entity is last, in one change with the request. */
+const Sx = require('../say');
+const born = require('../born'), pub = require('../publish'), spaces = require('../spaces'), zones = require('../zones'), together = require('../together');
+const entities = require('../entities'), skills = require('../skills'), { may, refused, theirs } = require('../rights'), { SHAPE } = require('../merge');
+const { ENTITY, INTENT, VOID, INCLUDE, REPLY, EMAIL, PHONE, IMAGE, VIDEO, AUDIO } = require('../ids'), { sorted } = require('./5840354.share');
+
+const N = Number, DAY = 86400000, AT_ONCE = 300, FEW = 40, KNOWN = 25000, ACTION = 'MayEraseEntities', NAMES = ['ToBeErased', 'StaysWhenErased', 'PMSConnections', 'PMSCompanyOf', 'SignedOutEverywhere', 'VaultEntry'];
+const MAY = require('../numbers')({ wait: 'DaysUntilErased', copies: 'DaysACopyIsKept' });
+const BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`, NODE = a => `num_nonnulls(${a}.entity_in, ${a}.entity_out, ${a}.intent_in, ${a}.intent_out) = 1`, LIVE = a => `EXISTS (SELECT 1 FROM mench.links ll WHERE ll.id = ${a}.id)`;
+const ids$ = rows => rows.map(r => N(r.id));
+
+/* pool, q        the database.  home     the id of the home site.  sites()  every site.  session  apps/4269.session.js
+   admins         who administers the site.  powered(id)  was it given a key action, or is it one?  holds(id)  does the site itself read this entity?
+   realPeople     who among these has an account.  limits  the types that say who reads an intent.  models()  every AI model and its versions
+   connections    { remove(me, handle) }: a connection ended as its member would.  files  media.js: { namesIn(text), drop(name), undeletable() }
+   tell(id, { subject, text, site })  an email to them.  reached(id)  do they keep an address? */
+module.exports = ({ pool, q, home, sites, session, admins, powered, holds, realPeople, limits, models, connections, files, tell, reached, moved = () => {}, now = Date.now, wait = ms => new Promise(done => setTimeout(done, ms)), log = () => {} }) => {
+  const write = work => together(pool, work), Say = pub.Say;
+  const cut = async (list, size, work) => { for (let i = 0; i < list.length; i += size) await work(list.slice(i, i + size)); };
+
+  /* ---------- what there is of somebody ---------- */
+  // themselves, and every entity that was merged into them: the chains still name each of those
+  async function selves(id) {
+    const all = [N(id)];
+    for (let from = all; from.length;) { from = ids$(await q(`SELECT DISTINCT m.entity_in AS id FROM mench.chains m JOIN mench.chains v ON v.id = m.voids WHERE m.entity_out = ANY($1::bigint[]) AND ${SHAPE('m', 'v')}`, [from])).filter(x => !all.includes(x)); all.push(...from); }
+    return all;
+  }
+  /* The passwords of a space whose key they hold (apps/5840354.share.js). Theirs go. `stay`: who is in, where somebody else holds a key too. Their own key goes, and `marks` says in whose
+     place an empty one is put: by that the browsers of the others see that somebody left, and lock what is left anew */
+  async function shares(ids, type) {
+    const at = type ? await q(`SELECT DISTINCT l.entity_in AS id FROM mench.links l WHERE l.type = $1 AND l.entity_out = ANY($2::bigint[]) AND l.entity_in <> ALL($2::bigint[]) AND ${BARE('l')}`, [type, ids]) : [], out = { stay: [], marks: [], rows: 0 }; if (!at.length) return out;
+    const links = await q(`SELECT l.id, l.entity_in AS space, l.entity_out AS who, l.value FROM mench.links l WHERE l.type = $1 AND l.entity_in = ANY($2::bigint[]) AND l.entity_out IS NOT NULL AND ${BARE('l')} ORDER BY l.id`, [type, ids$(at)]);
+    for (const [space, s] of sorted(links)) {
+      if (!s.book || ![...s.keys.keys()].some(who => !ids.includes(who))) continue;      // nobody but them could ever open it: it goes
+      out.stay.push(N(s.book.link)); out.rows += s.rows.filter(r => ids.includes(r.by)).length;
+      for (const [who, k] of s.keys) if (ids.includes(who)) if (k.own || k.w) out.marks.push({ link: N(k.link), space, who, n: k.n }); else out.stay.push(N(k.link));
+    }
+    return out;
+  }
+  /* What goes and what stays, as the ledger stands now. `ties`, `events`: chains. `intents`, `answers`, `made`: nodes, each { id, live }: one they deleted before
+     has words on the ledger still. `own`: the connections that are theirs alone, whose mail and bookings go with them */
+  async function plan(id) {
+    const at = await born.idsOf(q, NAMES), kinds = (await pub.types(q)).kinds, kind = k => (kinds.find(x => x.key === k) || { types: [] }).types.map(x => N(x.id)), views = kind('views'), ideas = kind('ideas'), says = [...kind('mentions'), ...ideas];
+    const ids = await selves(id), stay = (await entities.under(q, at.stayswhenerased || 0)).map(e => e.id), p = await spaces.now(), others = new Map();
+    for (const s of p.byId.keys()) others.set(s, [...(await spaces.readers([s])).keys()].some(who => !ids.includes(who)));
+    const conns = at.pmsconnections ? (await q(`SELECT c.entity_out AS id, b.creator AS maker, u.handle, EXISTS (SELECT 1 FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = c.entity_out AND l.type = ${INCLUDE} AND ${BARE('l')}) AS live,
+        ARRAY(SELECT DISTINCT k.num FROM mench.chains k WHERE k.entity_in = $2 AND k.entity_out = c.entity_out AND k.num IS NOT NULL) AS spaces
+      FROM mench.chains c JOIN mench.chains b ON b.id = c.entity_out LEFT JOIN mench.entities u ON u.id = c.entity_out WHERE c.entity_in = $1 AND c.type = ${INCLUDE} AND c.entity_out IS NOT NULL AND ${BARE('c')} GROUP BY 1, 2, 3`, [at.pmsconnections, at.pmscompanyof || 0]))
+      .map(c => ({ id: N(c.id), handle: c.handle || '', live: c.live, theirs: ids.includes(N(c.maker)), spaces: c.spaces.map(N).filter(s => others.get(s)) })) : [];
+    const own = conns.filter(c => c.theirs && !c.spaces.length), read = [...[...others].filter(x => x[1]).map(x => x[0]), ...conns.filter(c => !own.includes(c)).map(c => c.id)], makers = [...ids, ...own.map(c => c.id)];
+    const WORDS = `(p.id IS NOT NULL OR EXISTS (SELECT 1 FROM mench.chains v WHERE v.intent_in = c.id AND ${NODE('v')} AND v.value IS NOT NULL))`, KEPT = x => `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = ${x} AND k.entity_in = ANY($2::bigint[]))`;
+
+    const wrote = (await q(`SELECT c.id, p.id IS NOT NULL AS live, ${KEPT('c.id')} AS kept, EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = c.id AND l.type = ANY($3::bigint[]) AND l.entity_in = ANY($4::bigint[])) AS work
+      FROM mench.chains c LEFT JOIN mench.intents p ON p.id = c.id WHERE c.id IN (SELECT m.id FROM mench.chains m WHERE m.creator = ANY($1::bigint[]) AND m.type = ${INTENT} AND m.intent_in = m.id UNION SELECT o.intent_in FROM mench.chains o WHERE o.entity_in = ANY($5::bigint[]) AND o.type = ANY($3::bigint[]) AND o.intent_in IS NOT NULL)
+        AND ${WORDS} ORDER BY c.id`, [ids, stay, limits, read, own.map(c => c.id)])).map(r => ({ ...r, id: N(r.id) }));
+    const intents = wrote.filter(r => !r.kept), going = new Set(intents.map(r => r.id)), answers = [], ais = [...await models()].map(N);
+    // what an AI model wrote to it, and the intents its answer is made of, as long as no other intent leads to those
+    for (let from = [...going], n = 0; from.length && ais.length && n < 6; n++) {
+      const next = (await q(`SELECT DISTINCT b.id, p.id IS NOT NULL AS live, ${KEPT('b.id')} AS kept FROM (SELECT x.intent_in AS id FROM mench.chains x WHERE x.intent_out = ANY($1::bigint[]) AND x.type = ${REPLY} AND x.entity_in IS NULL
+          UNION SELECT x.intent_out FROM mench.chains x JOIN mench.chains a ON a.id = x.intent_in AND a.creator = ANY($3::bigint[]) WHERE x.intent_in = ANY($1::bigint[]) AND x.type = ANY($4::bigint[]) AND x.intent_out IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_out = x.intent_out AND o.intent_in <> x.intent_in)) y
+        JOIN mench.chains b ON b.id = y.id AND b.creator = ANY($3::bigint[]) JOIN mench.chains c ON c.id = b.id LEFT JOIN mench.intents p ON p.id = b.id WHERE ${WORDS} ORDER BY b.id`, [from, stay, ais, ideas])).map(r => ({ ...r, id: N(r.id) })).filter(r => !r.kept && !going.has(r.id));
+      next.forEach(r => going.add(r.id)); answers.push(...next); from = next.map(r => r.id);
+    }
+    const share = await shares(ids, at.vaultentry), gone = [...going], ties = await q(`SELECT c.id, c.entity_in FROM mench.chains c WHERE (c.entity_in = ANY($1::bigint[]) OR c.entity_out = ANY($1::bigint[])) AND c.entity_in IS NOT NULL AND c.entity_out IS NOT NULL AND ${BARE('c')} AND c.type <> ALL($2::bigint[])
+      AND (c.value IS NOT NULL OR ${LIVE('c')}) AND c.entity_in <> ALL($3::bigint[]) AND c.id <> ALL($4::bigint[]) ORDER BY c.id`, [ids, stay, [at.signedouteverywhere || 0], share.stay]), last = [EMAIL, PHONE, at.tobeerased || 0];
+    const events = ids$(await q(`SELECT c.id FROM mench.chains c WHERE c.creator = ANY($1::bigint[]) AND (c.entity_in = ANY($1::bigint[]) OR c.entity_out = ANY($1::bigint[])) AND num_nonnulls(c.intent_in, c.intent_out) > 0 AND c.type <> ALL($3::bigint[]) AND c.type <> ALL($2::bigint[])
+      AND (c.value IS NOT NULL OR ${LIVE('c')}) AND NOT ${KEPT('coalesce(c.intent_in, c.intent_out)')} ORDER BY c.id`, [ids, stay, says]));
+    // what they made, and the pictures an AI model made for them: gone unless somebody else has linked to it, or an intent that stays shows it
+    const made = (await q(`SELECT c.id, u.id IS NOT NULL AS live, u.id IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links l WHERE (l.entity_in = u.id OR l.entity_out = u.id) AND l.type <> ALL($3::bigint[])
+          AND ((num_nonnulls(l.intent_in, l.intent_out) = 0 AND l.creator <> ALL($1::bigint[]) AND l.creator <> c.creator) OR (num_nonnulls(l.intent_in, l.intent_out) > 0 AND coalesce(l.intent_in, l.intent_out) <> ALL($2::bigint[])))) AS held,
+        EXISTS (SELECT 1 FROM mench.chains f WHERE f.entity_out = c.id AND f.entity_in IN (${[IMAGE, VIDEO, AUDIO].join(', ')}) AND f.type = ${INCLUDE}) AS file
+      FROM mench.chains c LEFT JOIN mench.entities u ON u.id = c.id
+      WHERE c.id IN (SELECT m.id FROM mench.chains m WHERE m.creator = ANY($1::bigint[]) AND m.type = ${ENTITY} AND m.entity_in = m.id UNION SELECT s.entity_in FROM mench.chains s JOIN mench.chains f ON f.entity_out = s.entity_in AND f.entity_in IN (${[IMAGE, VIDEO, AUDIO].join(', ')}) JOIN mench.chains m ON m.id = s.entity_in AND m.creator = ANY($4::bigint[]) WHERE s.intent_in = ANY($2::bigint[]))
+        AND c.id <> ALL($5::bigint[]) AND (u.id IS NOT NULL OR EXISTS (SELECT 1 FROM mench.chains v WHERE v.entity_in = c.id AND ${NODE('v')} AND v.value IS NOT NULL)) ORDER BY c.id`, [makers, gone, views, ais, ids]))
+      .map(r => ({ ...r, id: N(r.id) })).map(r => ({ ...r, held: r.held || (r.live && (holds(r.id) || others.get(r.id) === true || conns.some(c => c.id === r.id && !own.includes(c)))) }));
+    return { ids, at, views, conns, own, p, others, marks: share.marks, intents, answers, shared: share.rows, events, ties: ids$(ties.filter(r => !last.includes(N(r.entity_in)))), last: ids$(ties.filter(r => last.includes(N(r.entity_in)))), made: made.filter(r => !r.held), stays: { kept: wrote.filter(r => r.live && r.kept).length, made: made.filter(r => r.held).length } };
+  }
+  /* What has to be settled before they can be erased, each a sentence: nothing of a space, or of the site, breaks because somebody left it */
+  function inTheWay(u, x) {
+    const out = [], id = N(u.id), name = '@' + u.handle, space = s => '@' + x.p.byId.get(s).handle;
+    if (admins.has(id)) out.push(Sx('SayIsAnAdministratorTakeThatSuperpowerBackFirst0qv7', "{} is {an administrator}. Take that {superpower} back first, in {Superpowers}.", name));
+    else if (holds(id)) out.push(Sx('SayIsAnEntityTheSiteItselfReadsSoItStays0m64', "{} is {an entity} the {site} itself reads, so it stays.", name));
+    for (const t of x.p.byId.values()) if (t.people.get(id) === 'admin' && x.others.get(t.id) && ![t.id, ...(t.closed ? [] : spaces.above(x.p, t.id))].some(s => [...x.p.byId.get(s).people].some(([who, role]) => role === 'admin' && who !== id)))
+      out.push(Sx('SayNobodyElseRunsMakeSomebodyAnAdministratorThe5it7', "Nobody else runs {}. Make somebody {an administrator} there first, in {Spaces}.", '@' + t.handle));
+    for (const c of x.conns) if (c.theirs && c.live && c.spaces.length) out.push(Sx('SayWorksWithAConnectionThatMadeSomebodyElseTher98z1', "{} works with {}, {a connection} that {} made. Somebody else there connects it first, and then theirs is removed, in {Connectors}.", space(c.spaces[0]), '@' + c.handle, name));
+    const works = x.intents.filter(r => r.live && skills.needed(r.id)).length; if (works) out.push(Sx('SayMenchWorksBySkillsThatWroteAnAdministratorWr5gz5', "{Mench} works by {skills} that {} wrote ({}). {An administrator} writes them anew first.", name, works));
+    return out;
+  }
+
+  /* ---------- asking for it ---------- */
+  // whom it is about, for whoever may ask: { u, own }
+  async function subject(me, ref) {
+    if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
+    const s = String(ref ?? '').trim().replace(/^@/, ''), [u] = await q(`SELECT id, version, handle, name, cover, creator FROM mench.entities WHERE ${!s || /^\d{1,18}$/.test(s) ? 'id = $1' : 'lower(handle) = lower($1)'} ORDER BY id LIMIT 1`, [s || me.id]);
+    if (!u) throw new Say(Sx('SayThereIsNoSuchMember', "There is no such {member}"));
+    const own = N(u.id) === N(me.id);
+    if (!own && !may(me, ACTION)) throw new pub.Refuse(refused());
+    if (!own && !me.admin && await powered(N(u.id))) throw new pub.Refuse(theirs());
+    return { u, own };
+  }
+  const standing = async id => { const at = await born.idsOf(q, NAMES), [l] = at.tobeerased ? await q(`SELECT id, value, creator FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = ${INCLUDE} AND ${BARE('l')} ORDER BY l.id + 0 DESC LIMIT 1`, [at.tobeerased, id]) : []; return l ? { link: N(l.id), day: String(l.value).slice(0, 10), by: N(l.creator) } : null; };
+  const isPerson = async id => (await realPeople([id])).human.has(id) || (await q(`SELECT 1 FROM mench.chains c WHERE c.entity_in IN (${EMAIL}, ${PHONE}) AND c.entity_out = $1 AND ${BARE('c')} LIMIT 1`, [id])).length > 0;
+  const say = (id, mail) => tell(id, mail).then(no => { if (no) log('[erase] entity ' + id + ' was not emailed: ' + no); }, e => log('[erase] entity ' + id + ' was not emailed: ' + String(e && e.message).slice(0, 160)));
+  const dayOf = async (ahead = 0) => zones.dayIn((await zones.now(q)).site, now() + ahead * DAY), shell = id => 'Erased' + id;
+
+  /** What erasing somebody would do, for the window: nothing is written. @param me @param {string} ref their handle; none for themselves */
+  async function preview(me, ref) {
+    const { u, own } = await subject(me, ref), id = N(u.id); if (u.handle === shell(id)) throw new Say(Sx('SayWasErasedAlready43aa', "@{} was erased already", u.handle));
+    const x = await plan(id), why = await isPerson(id) ? inTheWay(u, x) : [Sx('SayIsNotAPersonDeleteItInstead8mys', "{} is not a person. Delete it instead.", '@' + u.handle)], live = list => list.filter(r => r.live).length, asked = await standing(id);
+    return { ok: true, entity: { handle: u.handle, name: u.name || '', cover: u.cover || '' }, own, why, day: await dayOf(MAY.wait), wait: MAY.wait, copies: MAY.copies, asked: asked ? { day: asked.day } : null, told: await reached(id), from: x.conns.filter(c => c.live && !x.own.includes(c) && c.id === N(u.creator)).map(c => '@' + c.handle)[0] || '',
+      goes: { intents: live(x.intents), work: live(x.intents.filter(r => r.work)), shared: x.shared, answers: live(x.answers), files: x.made.filter(r => r.live && r.file).length, made: x.made.filter(r => r.live && !r.file && !x.own.some(c => c.id === r.id)).length, connections: x.own.filter(c => c.live).length }, stays: x.stays };
+  }
+  /** Asked for. body: { entity, confirm: their handle, typed } */
+  async function ask(site, me, body) {
+    const { u, own } = await subject(me, body.entity), id = N(u.id), at = await born.idsOf(q, NAMES);
+    if (!at.tobeerased) throw new Say(Sx('SayThatIsNotSetUpOnThisLedgerYet', "That is not set up on this {ledger} yet"));
+    if (String(body.confirm ?? '').trim().replace(/^@/, '').toLowerCase() !== u.handle.toLowerCase()) throw new Say(Sx('SayTypeToConfirm6u2s', "Type @{} to confirm", u.handle));
+    const why = await isPerson(id) ? inTheWay(u, await plan(id)) : [Sx('SayIsNotAPersonDeleteItInstead8mys', "{} is not a person. Delete it instead.", '@' + u.handle)]; if (why.length) throw new Say(why[0]);
+    const day = await dayOf(MAY.wait);
+    await write(async run => {
+      if ((await run(`SELECT 1 FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = ${INCLUDE} AND ${BARE('l')}`, [at.tobeerased, id])).length) throw new Say(Sx('SayThatWasAskedForAlready', "That was asked for already"));
+      await run(`SELECT mench.append($1, $2, ${INCLUDE}, p_entity_in => $3, p_entity_out => $4, p_value => $5)`, [site.id, me.id, at.tobeerased, id, day]);
+    });
+    moved(); log('[erase] member ' + me.id + ' asked that ' + (own ? 'they' : 'entity ' + id) + ' be erased on ' + day);
+    await say(id, { site, subject: Sx('SayYouWillBeErasedFromOn8pef', "You will be erased from {} on {}", site.name, day), text: [Sx('SayMenchWasAskedToEraseYouItWillBeDoneOnWhoYouA3cxa', "{Mench} was asked to erase you. It will be done on {}: who you are here, what you wrote and the files you sent are blanked, and cannot be brought back.", day), Sx('SayUntilThenYouCanTakeItBackOnYourProfile9kpu', "Until then you can take it back on your {profile}: {}", 'https://' + site.host + '/@' + u.handle), Sx('SayIfItWasNotYouWhoAskedTakeItBackAndSignOutEve50xh', "If it was not you who asked, take it back and sign out everywhere.")].join('\n\n') });
+    return { ok: true, day };
+  }
+  /** Taken back before its day. body: { entity } */
+  async function back(site, me, body) {
+    const { u } = await subject(me, body.entity), id = N(u.id), at = await born.idsOf(q, NAMES);
+    const n = await write(async run => { const rows = ids$(await run(`SELECT l.id FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = ${INCLUDE} AND ${BARE('l')}`, [at.tobeerased || 0, id])); for (const l of rows) await run(`SELECT mench.append($1, $2, ${VOID}, p_voids => $3)`, [site.id, me.id, l]); return rows.length; });
+    if (!n) throw new Say(Sx('SayNobodyAskedForThatOrItIsDone8dqu', "Nobody asked for that, or it is done"));
+    moved(); log('[erase] member ' + me.id + ' took it back that entity ' + id + ' be erased'); return { ok: true };
+  }
+
+  /* ---------- the day ---------- */
+  // What these chains said is blanked, which takes back a link that stands; one that says nothing, or whose words are somebody else's, is only taken back
+  async function take(by, list, words = () => true) {
+    await cut(list, AT_ONCE, some => write(async run => {
+      const rows = await run(`SELECT c.id, c.type, c.creator, c.value IS NOT NULL AS said, ${LIVE('c')} AS live FROM mench.chains c WHERE c.id = ANY($1::bigint[]) ORDER BY c.id`, [some]), blank = rows.filter(r => r.said && words(r)), end = rows.filter(r => r.live && !blank.includes(r));
+      if (end.length) await run(`SELECT count(mench.append($1, $2, ${VOID}, p_voids => x.id)) FROM (SELECT unnest($3::bigint[]) AS id ORDER BY 1) x`, [home, by, ids$(end)]);
+      if (blank.length) await run(`SELECT count(mench.takedown(x.id, $1, ${VOID})) FROM (SELECT unnest($2::bigint[]) AS id ORDER BY 1) x`, [by, ids$(blank)]);
+    }));
+  }
+  // The files these words show, out of the bucket: those that no entity, intent or link that stands shows any more
+  async function fileless(texts) {
+    for (const name of new Set(texts.flatMap(files.namesIn))) {
+      const like = '%' + name + '%', [r] = await q(`SELECT EXISTS (SELECT 1 FROM mench.entities u WHERE u.cover LIKE $1) OR EXISTS (SELECT 1 FROM mench.intents p WHERE p.body LIKE $1)
+        OR EXISTS (SELECT 1 FROM mench.links l WHERE lower(l.value) LIKE $1 AND l.value !~ '^[0-9]{10}' AND l.value !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T') AS shown`, [like]);
+      if (!r.shown) await files.drop(name);
+    }
+  }
+  // Intents or entities, gone: first off every page, then their files out of the bucket, then the words of every version. `side`: which of the two
+  async function nodes(by, x, list, side) {
+    const table = side === 'intent' ? 'intents' : 'entities', ends = a => side === 'intent' ? `(${a}.intent_in = ANY($1::bigint[]) OR ${a}.intent_out = ANY($1::bigint[]))` : `(${a}.entity_in = ANY($1::bigint[]) OR ${a}.entity_out = ANY($1::bigint[]))`;
+    /* Nothing opens on the way. What says who reads an intent goes in the one change that takes the intent off, and what keeps an intent of somebody else closed (to whoever saw this one)
+       stays, as it does when an intent or an entity is deleted (manage.js) */
+    const says = `(l.type IN (${limits.join(', ')}) AND l.intent_in IS NOT NULL)`, theirs = side === 'intent' ? `(${says} AND l.intent_in <> ALL($1::bigint[]))` : says;
+    // a line of an intent, and a tie of an entity, says what they wrote; what somebody else said at it is theirs, and is only taken off
+    const words = r => x.ids.includes(N(r.creator)) || (side === 'intent' ? !x.views.includes(N(r.type)) : true);
+    await cut(list, FEW, async some => {
+      const chains = async (what = '') => ids$(await q(`SELECT c.id FROM mench.chains c WHERE ${side === 'intent' ? 'c.intent_in = ANY($1::bigint[])' : ends('c') + ' AND ' + BARE('c')} AND NOT ${NODE('c')} ${what} ORDER BY c.id`, [some]));
+      await take(by, ids$(await q(`SELECT l.id FROM mench.links l WHERE ${ends('l')} AND NOT ${says} ORDER BY l.id`, [some])), () => false);
+      await write(async run => {
+        for (const l of await run(`SELECT l.id FROM mench.links l WHERE ${ends('l')} AND NOT ${theirs}`, [some])) await run(`SELECT mench.append($1, $2, ${VOID}, p_voids => $3)`, [home, by, l.id]);      // (who reads it, and what was linked to it since)
+        for (const n of await run(`SELECT version AS id FROM mench.${table} WHERE id = ANY($1::bigint[]) ORDER BY id`, [some])) await run(`SELECT mench.append($1, $2, ${VOID}, p_voids => $3)`, [home, by, n.id]);
+      });
+      const versions = await q(`SELECT c.id, c.value FROM mench.chains c WHERE c.${side}_in = ANY($1::bigint[]) AND ${NODE('c')} AND c.value IS NOT NULL ORDER BY c.id`, [some]), said = await q(`SELECT c.value FROM mench.chains c WHERE c.id = ANY($1::bigint[]) AND c.value IS NOT NULL`, [await chains()]);
+      await fileless([...versions, ...said].map(r => String(r.value)));
+      await take(by, await chains('AND c.value IS NOT NULL'), words); await take(by, ids$(versions));
+    });
+  }
+  /** One person, on their day. @param row the request: { id, entity_out, value, creator } */
+  async function erase(row) {
+    const id = N(row.entity_out), by = N(row.creator), [u] = await q(`SELECT id, version, handle FROM mench.entities WHERE id = $1`, [id]); if (!u) return;
+    let x = await plan(id); const why = inTheWay(u, x), sum = { intents: 0, files: 0, chains: 0 }; if (x.made.some(r => r.file)) why.push(...[await files.undeletable()].filter(Boolean)); if (why.length) throw new Error('entity ' + id + ' cannot be erased yet. ' + why.join(' '));      // (nothing is blanked before all of it can be)
+    for (const s of await sites()) if (!await session.everywhere(s, { id })) throw new Error('entity ' + id + ' could not be signed out of @' + s.handle);      // signed out first, of every site, so nothing is written meanwhile
+    for (const c of x.own) if (c.live) await connections.remove({ id, handle: u.handle }, c.handle);
+    for (let n = 0; ; n++) {
+      x = await plan(id); const left = x.ties.length + x.events.length + x.intents.length + x.answers.length + x.made.length; if (!left) break;
+      if (n > 4) throw new Error('entity ' + id + ' is not erased: ' + left + ' things of theirs are still there after five rounds');
+      if (x.marks.length) await write(async run => { for (const k of x.marks) await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6, p_voids => $7)`, [home, by, x.at.vaultentry, k.space, k.who, JSON.stringify({ k: 'key', n: k.n }), k.link]); });
+      await take(by, x.ties); if (!n) await wait(KNOWN);      // their keys and their browsers are gone with that, and a server knows one it has seen for twenty seconds more: from then on nobody writes as them
+      await nodes(by, x, x.made.map(r => r.id), 'entity'); await nodes(by, x, [...x.intents, ...x.answers].map(r => r.id), 'intent'); await take(by, x.events);      // (the answers after their pictures, which are found by them)
+      sum.intents += x.intents.length + x.answers.length; sum.files += x.made.filter(r => r.file).length;
+    }
+    await say(id, { subject: Sx('SayYouAreErasedFromMench9w3f', "You are erased from {Mench}"), text: [Sx('SayWhatMenchHeldOfYouWasBlankedTodayAsYouAsked11lx', "What {Mench} held of you was blanked today, as you asked."), Sx('SayTheCopiesMadeEachNightStillHoldItForDaysLock69qy', "The copies made each night still hold it for {} days, locked, and are then deleted.", MAY.copies), Sx('SayYouCanComeBackWheneverYouLikeAsSomebodyNew1myd', "You can come back whenever you like, as somebody new.")].join('\n\n') });      // (while their address is still known)
+    // and last themselves: what is left is an entity with a number for a name, for whatever others wrote that names them
+    await write(async run => {
+      const [me] = await run(`SELECT version FROM mench.entities WHERE id = $1`, [id]);
+      await run(`SELECT mench.append($1, $2, ${ENTITY}, p_entity_in => $3, p_voids => $4, p_value => $5)`, [home, by, id, me.version, '@' + shell(id) + '\nfar fa-user-slash\n' + Sx('SayErased', "Erased")]);
+      const rows = await run(`SELECT c.id FROM mench.chains c WHERE c.value IS NOT NULL AND ((${NODE('c')} AND c.entity_in = ANY($1::bigint[]) AND c.id <> (SELECT version FROM mench.entities WHERE id = $2)) OR c.id = ANY($3::bigint[])) ORDER BY c.id`, [x.ids, id, x.last]);
+      await run(`SELECT count(mench.takedown(c.id, $1, ${VOID})) FROM (SELECT unnest($2::bigint[]) AS id ORDER BY 1) c`, [by, ids$(rows)]);
+    });
+    moved(); log('[erase] entity ' + id + ' is erased, as ' + (by === id ? 'they' : 'member ' + by) + ' asked: ' + sum.intents + ' intents and ' + sum.files + ' files');
+  }
+  /** The job's turn: whoever's day has come */
+  async function due() {
+    const at = await born.idsOf(q, NAMES), today = await dayOf(), failed = []; let done = 0; if (!at.tobeerased) return '';
+    const rows = await q(`SELECT l.id, l.entity_out, l.value, l.creator FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out IS NOT NULL AND l.type = ${INCLUDE} AND ${BARE('l')} ORDER BY l.id`, [at.tobeerased]);
+    for (const r of rows.filter(r => /^\d{4}-\d{2}-\d{2}/.test(r.value || '') && String(r.value).slice(0, 10) <= today)) try { await erase(r); done++; } catch (e) { failed.push(String((e && e.message) || e)); }
+    if (failed.length) throw new Error(failed.join(' '));
+    return done ? { said: done === 1 ? Sx('Say1PersonWasErasedAsTheyAsked47zu', "1 person was erased, as they asked") : Sx('SayPeopleWereErasedAsTheyAsked93vc', "{} people were erased, as they asked", done), keep: true } : '';
+  }
+  return { preview, ask, back, due, plan, isPerson };
+};

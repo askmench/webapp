@@ -27,6 +27,8 @@ const kindOf = ext => KINDS[ext] || DATA[ext];
 const sniffData = b => (b.length >= 4 && b.readUInt32BE(0) === 0x504B0304 ? 'zip' : /^[\[{]/.test(b.toString('utf8', 0, Math.min(b.length, 64)).replace(/^\ufeff/, '').trimStart()) ? 'json' : null);
 const NAME = /^[0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg)$/;
 const SEALED_NAME = /^s([0-9a-f]{64})\.(jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg|zip|json)$/;          // a sealed file: "s", a keyed fingerprint of its hash, its kind
+// The names of the files kept here that a text shows: the address of a photo, of a video, of an import
+const namesIn = text => [...new Set([...String(text || '').matchAll(/(?<![0-9a-z])s?[0-9a-f]{64}\.(?:jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg|zip|json)(?![0-9a-z])/g)].map(m => m[0]))];
 
 class Refuse extends Error { constructor(say, status = 400) { super(say); this.say = say; this.status = status; } }
 
@@ -339,9 +341,23 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
       const { HeadObjectCommand } = require('@aws-sdk/client-s3');
       try { return await inRooms(async at$ => Number((await client().send(new HeadObjectCommand({ Bucket: at().bucket, Key: at$ + name }))).ContentLength)); } catch (e) { if (gone(e)) return -1; throw e; }
     },
+    async drop(name) { await (dir ? fs.promises.rm(path.join(dir, name), { force: true }) : inRooms(at$ => away(at$ + name)).catch(shut)); },
     // is this file handed to anybody who asks for its address? (null: that could not be asked)
     async handed(name) { if (dir) return false; const s = at(); try { return (await fetch('https://' + s.bucket + '.s3.' + s.region + '.amazonaws.com/' + room + name, { method: 'HEAD' })).status === 200; } catch (e) { return null; } }
   };
+
+  // A file taken away for good, where whoever sent it is erased (apps/7663199.erase.js). One that is not there any more is as good as gone. The key of the bucket has to be
+  // allowed it: where it is not, that is said, and nothing its owner said of it is blanked before it is
+  const away = async key => { const { DeleteObjectCommand } = require('@aws-sdk/client-s3'); await client().send(new DeleteObjectCommand({ Bucket: at().bucket, Key: key })); };
+  const shut = e => { throw /AccessDenied|Forbidden/.test(e.name + ' ' + e.Code) ? new Error(Sx('SayTheFileStoreLetsNothingBeDeletedGiveTheUserO1ntx', "The file store lets nothing be deleted: give the user of its key s3:DeleteObject on the bucket")) : e; };
+  async function drop(name) {
+    if (!NAME.test(name) && !SEALED_NAME.test(name)) return;
+    if (!isOn()) throw new Error(none());
+    await (dir ? fs.promises.rm(path.join(dir, name), { force: true }) : away(prefix + name).catch(shut));
+  }
+  // Does it take a file away again, as it has to for whoever is erased, and for a copy of the ledger that is too old? '' where it does, else why not
+  const DOT = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64'), none = () => Sx('SayNoBucketIsConnectedSoNoFileCanBeDeleted2dcv', "No bucket is connected, so no file can be deleted");
+  const undeletable = async () => (isOn() ? apart.put('copies/trial', DOT).then(() => apart.drop('copies/trial')).then(() => '', e => e.message || e.name) : none());
 
   // The bytes of a file, by the address an entity that stands for it holds: for an AI that is shown what an intent shows. A file
   // kept here is read from where it is kept (a local folder, or the bucket with the server's own key); any other address
@@ -409,15 +425,15 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
 
   // At start: can this server write to the bucket, and does the bucket hand files out? Said once in the log, so whoever
   // runs the site knows before a member finds out. The file it writes is a one-pixel picture, kept like any other.
-  // What that try came to, for whoever asks afterwards (Test Cases): { ok: true | false | null (not tried yet), at, where, why, off }.
-  const tried = { ok: null, at: null, where: '', why: '', off: '' };
+  // What that try came to, for whoever asks afterwards (Test Cases): { ok: true | false | null (not tried yet), at, where, why, off, keeps: why nothing can be deleted }.
+  const tried = { ok: null, at: null, where: '', why: '', off: '', keeps: '' };
   async function check() {
     hasFfmpeg().then(yes => log('[media] ffmpeg ' + (yes ? 'is here: an AI that cannot watch a video is shown frames of it' : 'is not on this server: an AI that cannot watch a video is told it is there')));
-    Object.assign(tried, { ok: null, at: null, where: '', why: '', off: '' });
+    Object.assign(tried, { ok: null, at: null, where: '', why: '', off: '', keeps: '' });
     if (!cloud()) { if (dir) Object.assign(tried, { ok: true, at: new Date().toISOString(), where: Sx('SayALocalFolder1z0y', "a local folder") }); else tried.off = Sx('SayNoAmazonWebServicesConnectionWithAFileBucket44f7', "no {Amazon Web Services} {connection} with a file bucket serves this {site}"); return void log('[media] ' + (dir ? 'development: files are kept in a local folder' : 'uploads are off: no AWS connection with a bucket serves the site')); }
     const { bucket, region, via } = at();
     tried.where = bucket + ' (' + region + '), through @' + via;
-    const dot = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64'), name = crypto.createHash('sha256').update(dot).digest('hex') + '.gif';
+    const dot = DOT, name = crypto.createHash('sha256').update(dot).digest('hex') + '.gif';
     const tmp = path.join(os.tmpdir(), 'mench-up-check-' + process.pid);
     try {
       await fs.promises.writeFile(tmp, dot);
@@ -428,9 +444,10 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
     } catch (e) { Object.assign(tried, { ok: false, at: new Date().toISOString(), why: (e.name || 'Error') + (e.$metadata ? ' (' + e.$metadata.httpStatusCode + ')' : '') });
       log('[media] uploads will fail: ' + (e.name || 'Error') + (e.$metadata ? ' (' + e.$metadata.httpStatusCode + ')' : '') + ' writing to ' + bucket + ' in ' + region); }
     finally { fs.unlink(tmp, () => {}); }
+    if (tried.ok) tried.keeps = await undeletable(); if (tried.keeps) log('[media] ' + tried.keeps);
   }
 
   // where the bucket's files are read from ('' where there is none): an address in an intent that begins so is Mench's own
   const home = () => (at() ? publicUrl('') : '');
-  return { get on() { return isOn(); }, apart, home, take, takeBytes, takeSealed, takeData, DATA, openSealedFile, SEALED_NAME, where, check, tried: () => ({ ...tried }), read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
+  return { get on() { return isOn(); }, apart, drop, undeletable, namesIn, home, take, takeBytes, takeSealed, takeData, DATA, openSealedFile, SEALED_NAME, where, check, tried: () => ({ ...tried }), read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
 };

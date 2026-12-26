@@ -37,6 +37,7 @@ const req = (body, headers = {}) => Object.assign(Readable.from([body]), { heade
   const kept = await media.take(req(jpeg), 'https://mench.test/media');
   const name = crypto.createHash('sha256').update(clean).digest('hex') + '.jpg';
   ok('a file is kept under the SHA-256 of what is kept, and its address is answered', kept.ok && kept.name === name && kept.url === 'https://mench.test/media/' + name && kept.kind === 'photo' && kept.bytes === clean.length && fs.readFileSync(path.join(dir, name)).equals(clean));
+  const sealed = 's' + name.slice(0, 64) + '.zip'; ok('the files a text shows are known by their names, and by nothing else in it', JSON.stringify(media.namesIn('one ' + kept.url + '?a=1, https://x.test/' + sealed + ' and again ' + kept.url + ', not 0' + name + ' nor ' + name + 'x')) === JSON.stringify([name, sealed]));
   ok('the same picture sent again is the same file', (await media.take(req(jpeg), 'https://mench.test/media')).name === name && fs.readdirSync(dir).length === 1);
   const at = await media.where(name);
   ok('it is read back by that name, and by no other', at && at.file === path.join(dir, name) && at.type === 'image/jpeg' && await media.where('../' + name) === null && await media.where(name.replace('.jpg', '.html')) === null && await media.where('a'.repeat(64) + '.jpg') === null);
@@ -69,6 +70,7 @@ const req = (body, headers = {}) => Object.assign(Readable.from([body]), { heade
   ok('a connection that names no bucket keeps no files', led.on === false);
   const both = require('./media.js')({ env: { AWS_ACCESS_KEY_ID: 'test', AWS_SECRET_ACCESS_KEY: 'test' }, store: () => conn });
   ok('and a key in the settings does not stand in where no connection keeps files', both.on === false && await both.where(name) === null);
+  ok('a store that takes a file away again says so, and one that keeps no files says why it does not', await media.undeletable() === '' && !fs.existsSync(path.join(dir, 'copies', 'trial')) && /no file can be deleted/.test(await both.undeletable()));
   // The file of an import (apps/7663199.js): a .zip or a .json another AI service exported. Taken only where it is sent as one,
   // kept sealed or not at all, and never by what takes a photo or a video.
   {

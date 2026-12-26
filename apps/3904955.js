@@ -264,6 +264,7 @@ const RUN = {
     const f = x.files();
     if (f.off) return fail(Sx('SayUploadsAreOff23e1', "Uploads are off: {}", f.off));
     if (f.ok === null) return pass(Sx('SayNotTriedYetSinceTheServerStarted', "Not tried yet since the server started"));
+    if (f.ok && f.keeps) return fail(f.keeps);
     return f.ok ? pass(Sx('SayWrittenToAndReadBack3zyr', "Written to {} and read back, {}", f.where, (ago(f.at, x.now())))) : fail(Sx('SayTheServerCouldNotWriteToWhenItTried64hz', "The server could not write to {} when it tried {}: {}", f.where, (ago(f.at, x.now())), f.why));
   },
   async TestVideoRead(x) {

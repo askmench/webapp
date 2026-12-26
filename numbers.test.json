@@ -524,5 +524,7 @@
  "TimesAnHourOneAsksToBeLetIn": 5,
  "SignInsAnAIAsksForAnHour": 10,
  "MinutesASignInWaits": 3,
- "SecondsAnAIWaitsForAYes": 20
+ "SecondsAnAIWaitsForAYes": 20,
+ "DaysUntilErased": 14,
+ "DaysACopyIsKept": 90
 }

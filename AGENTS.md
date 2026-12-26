@@ -18,9 +18,10 @@ code; what follows here is only what someone changing the code needs on top of i
 One Node.js process answers for many domains; each domain is an entity on the ledger.
 
 **The ledger is everything.** One append-only table, `mench.chains`, holds every entity, intent and link ever written.
-Nothing in it is updated or deleted: a change is a new chain that names the chain it replaces (`voids`). Three tables are
-caches of it (`mench.entities`, `mench.intents`, `mench.links`), kept by the database. There is one way to write,
-`mench.append()`, defined in `db/schema.sql`. An entity (`@handle`) is who or what: a person, a place, a page, an app. An intent
+Nothing in it is updated or deleted: a change is a new chain that names the chain it replaces (`voids`). What a chain says is
+blanked for one reason only: whoever it is about asked for it (`mench.takedown()`; `apps/7663199.erase.js`, a password its owner
+deletes). Three tables are caches of it (`mench.entities`, `mench.intents`, `mench.links`), kept by the database. There is one way to
+write, `mench.append()`, defined in `db/schema.sql`. An entity (`@handle`) is who or what: a person, a place, a page, an app. An intent
 (`#hashtag`) is why: what somebody means to say, ask or do. A message, a reply, a task and an AI's answer are each an intent, called by
 what they are where they stand. What happens between them is a link of a type that is itself an entity, under one of the four kinds
 (`@Follows`, `@Views`, `@Mentions`, `@Ideas`). The database refuses a link of any other type, and a new type from anybody but the owner.
@@ -119,7 +120,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `points.js` points: what a member earned by discovering intents, and by writing intents others discover, counted from the ledger.
 - `social.js` what a member does with one press: like, save, follow, subscribe, mute, block, report.
 - `copies.js` a locked copy of the whole ledger, every night, in the bucket the site keeps its files in: only what came or changed is written, and part of it is read
-  back to prove that it opens. `tools/restore.js` opens a night and writes it into an empty database.
+  back to prove that it opens. A night is kept as long as `@DaysACopyIsKept` says. `tools/restore.js` opens a night and writes it into an empty database.
 - `media.js` photos and videos: checked, stripped, named by their SHA-256, kept in a bucket.
 - `sharecard.js` how a site shows itself outside its own pages: what a pasted link says, and the site kept on a phone as an app.
 - `mail.js` who an email is from, and how it says it can be stopped.
@@ -528,7 +529,7 @@ live database.
 - **Never commit a secret**: a key, a token, a password, a database address. This repository is public. The server has
   two settings, `DATABASE_URL` and `MENCH_SITE_KEY`, and both live only with the host. Every other credential is a
   connection a member made, kept on the ledger as a private value.
-- **Never write to the ledger except through `mench.append()`**, and never `UPDATE` or `DELETE` a chain.
+- **Never write to the ledger except through `mench.append()`**, and never `UPDATE` or `DELETE` a chain. To blank what one says is `mench.takedown()`, for whoever it is about alone.
 - **Never change or delete the site key.** It signs every session and opens every private value.
 - **Never print a private value** (a credential, a sign-in code, a member's email or phone) in a log, a test or a commit.
 - **Never spend AI tokens on the site's own account.**

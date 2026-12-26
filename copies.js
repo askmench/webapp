@@ -13,6 +13,8 @@
 //             under its own name. The folder is named by the site key too, so nobody else can tell where the files lie
 //   proved    the night's list and one of its blocks are read back from the bucket, opened, and held against what the ledger says. Then the three
 //             caches are held against the ledger (db/measure.js). What came of both stands in the night's list: Test Cases reads it there
+//   kept      for DaysACopyIsKept. An older night is deleted, with every file that no night since names: what somebody had on the ledger before they were
+//             erased (apps/7663199.erase.js) lies here until then, and no longer
 //   back      node tools/restore.js opens a night, checks every file of it, and writes it into an empty database
 'use strict';
 const crypto = require('crypto'), zlib = require('zlib'), { promisify } = require('util');
@@ -20,7 +22,7 @@ const Sx = require('./say');                                  // what the job sa
 const { slowly } = require('./db/measure');
 const gzip = promisify(zlib.gzip), gunzip = promisify(zlib.gunzip), N = Number;
 
-const SIZE = 50000, HOUR = 3600000, MARK = Buffer.from('MENCHCOPY1\n');
+const SIZE = 50000, HOUR = 3600000, GAP = 60, MARK = Buffer.from('MENCHCOPY1\n'), KEPT = require('./numbers')({ days: 'DaysACopyIsKept' });      // GAP: where so many days before those have no night, there is no older one
 // a chain as a line: its time in microseconds, and its number (num) as text, since it can be longer than JavaScript counts
 const COLUMNS = ['id', 'time', 'domain', 'creator', 'app', 'type', 'entity_in', 'entity_out', 'intent_in', 'intent_out', 'num', 'voids', 'value'];
 const LINE = 'json_build_array(c.id, (extract(epoch FROM c.time) * 1000000)::bigint, c.domain, c.creator, c.app, c.type, c.entity_in, c.entity_out, c.intent_in, c.intent_out, c.num::text, c.voids, c.value)::text';
@@ -64,7 +66,7 @@ async function block(keys, get, b) {
 }
 
 /* ---------- a night ---------- */
-// store: where the files go ({ on(), put(name, bytes), get(name) → bytes or null, size(name) → how many bytes }, media.js). keys(): the site key's. code(): what the server runs.
+// store: where the files go ({ on(), put(name, bytes), get(name) → bytes or null, size(name) → how many bytes, drop(name) }, media.js). keys(): the site key's. code(): what the server runs.
 /** @param {{ pool: any, store: any, keys: () => Promise<any>, compare?: any, now?: () => number, log?: (line: string) => void, code?: () => string }} given */
 const copiesOf = ({ pool, store, keys, compare = null, now = Date.now, log = () => {}, code = () => '' }) => {
   /** @type {{ at: number, night: any }} */ const held = { at: 0, night: null };
@@ -99,14 +101,24 @@ const copiesOf = ({ pool, store, keys, compare = null, now = Date.now, log = () 
     log('[copies] ' + chains + ' chains up to ' + latest + ' in ' + blocks.length + ' files, ' + written + ' of them written now (' + Math.round(sent / 104857.6) / 10 + ' MB), in ' + Math.round((now() - began) / 1000) + ' s' + (handed === null ? '' : handed ? '; the bucket hands them, locked, to whoever knows their names' : '; the bucket hands them to nobody'));
     return { night, written, sent };
   }
+  // The nights that are too old, deleted. Which files a night names is read from its list, so a list that does not open stops it: nothing is deleted on a guess
+  async function tidy() {
+    const k = await keys(), at = folder(k), kept = new Set(), old = /** @type {any[]} */ ([]), first = nightOf(now() - KEPT.days * 24 * HOUR);
+    for (let d = 0, none = 0; none < GAP; d++) { const day = nightOf(now() - d * 24 * HOUR), n = await open(k, store.get, day); if (!n) { if (day < first) none++; continue; } none = 0; if (day < first) old.push(n); else n.blocks.forEach((/** @type {any} */ b) => kept.add(b.name)); }
+    const newest = await last(true); if (!old.length || !newest || !newest.blocks.every((/** @type {any} */ b) => kept.has(b.name))) return 0;
+    const files = new Set(old.flatMap(n => n.blocks.map((/** @type {any} */ b) => b.name)).filter(name => !kept.has(name)));
+    for (const name of files) await store.drop(at + name);
+    for (const n of old) await store.drop(at + 'nights/' + n.night);      // (its list last: cut off half way, the next turn finds it again)
+    log('[copies] ' + old.length + ' nights before ' + first + ' were deleted, and ' + files.size + ' files only they named'); return old.length;
+  }
   // the job's turn: once a night, or at once where somebody asks for it
   /** @param {boolean} [asked] */
   async function turn(asked) {
     if (!store.on()) return '';
     const was = await last(); if (!asked && was && was.night === nightOf(now())) return '';
-    const { night, written } = await copy();
+    const { night, written } = await copy(); await tidy();
     return { said: Sx('SayChainsLieLockedInFilesOfTheBucketOfThemWritt6iz6', "{} {chains} lie locked in {} files of the bucket, {} of them written now, and were read back", night.chains.toLocaleString('en'), night.blocks.length, written), keep: true };
   }
-  return { turn, copy, last, forget: () => { held.at = 0; } };
+  return { turn, copy, tidy, last, forget: () => { held.at = 0; } };
 };
 module.exports = Object.assign(copiesOf, { SIZE, COLUMNS, BACK, nightOf, lock, unlock, folder, open, block });

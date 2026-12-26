@@ -5,6 +5,7 @@
      'v2.…'                              a credential, locked with the space's key. The link leads to who shared it
      { k: 'key', n, own }                the space's key as one of its people keeps it, locked under the key of their own vault. n: the second it was made, so that a later one is always more
      { k: 'key', n, by, p, o, c, w }     the same, handed to them by somebody who is in, and not opened yet
+     { k: 'key', n }                     an empty one, of somebody who was erased (apps/7663199.erase.js): it opens nothing, and says that somebody left, never who
      { k: 'ask', p, s, m }               a member who asks to be let in: the key everybody may know of theirs, and a proof made with the code they read out
      { k: 'book', n, v }                 who is in, locked with the space's key
 
@@ -45,7 +46,7 @@ module.exports = ({ q, spaces, told = () => {} }) => {
     const face = who => faces.get(who) || { id: S$(who), handle: '', name: '', cover: '' };
     return ids.map(id => {
       const t = p.byId.get(id), s = here(id), mine = s.book ? s.keys.get(N(me.id)) : null, runs = how.runs.has(id), of = [...s.keys.keys()], out = { id: S$(id), handle: t.handle, name: t.name, cover: t.cover, runs, total: s.rows.length, n: s.book ? s.book.n : 0, asking: s.asks.some(a => a.who === N(me.id)), people: of.filter(who => opens(who, id)).map(face) };
-      return !mine ? out : { ...out, mine: { ...mine, link: undefined }, book: { id: s.book.link, v: s.book.v }, rows: s.rows, gone: of.filter(who => !opens(who, id)).map(face), asks: runs ? s.asks.filter(a => opens(a.who, id) && a.who !== N(me.id)).map(a => ({ id: a.link, who: face(a.who), at: a.at, p: a.p, s: a.s, m: a.m })) : [] };
+      return !mine ? out : { ...out, mine: { ...mine, link: undefined }, book: { id: s.book.link, v: s.book.v }, rows: s.rows, gone: of.filter(who => !opens(who, id)).map(who => (s.keys.get(who).own || s.keys.get(who).w ? face(who) : { ...face(0), id: S$(who), name: Sx('SaySomebodyWhoLeft', "Somebody who left") })), asks: runs ? s.asks.filter(a => opens(a.who, id) && a.who !== N(me.id)).map(a => ({ id: a.link, who: face(a.who), at: a.at, p: a.p, s: a.s, m: a.m })) : [] };
     }).filter(s => s.n || s.runs);
   }
 
