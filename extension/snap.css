@@ -167,3 +167,12 @@ a.t:hover { text-decoration: underline; text-underline-offset: 3px; }
 .moved .pillbtn { background: var(--yellow); color: var(--on); height: 30px; padding: 0 13px; font-size: 13px; }
 @media (max-width: 380px) { section, .top, #bar { padding-left: 16px; padding-right: 16px; } .ask { flex-wrap: wrap; } .two button { padding: 0 10px; } }
 @media (prefers-reduced-motion: reduce) { .bone, .spin { animation-duration: 3s; } }
+.more { margin: 0; padding: 16px 20px 24px; border-top: 8px solid var(--soft); }
+/* another article tells of the same */
+.tells { margin: 26px 0 0; padding: 16px 18px 18px; border-radius: 16px; background: var(--soft); text-align: left; font-size: 14px; line-height: 20px; }
+.tells > b { display: block; font-size: 15px; }
+.tells ul { list-style: none; margin: 8px 0 14px; padding: 0; }
+.tells li { padding: 5px 0; }
+.tells small { display: block; color: var(--muted); font-size: 12.5px; }
+.tells p { margin: 9px 0 0; color: var(--muted); }
+.tells .field { margin-bottom: 10px; }

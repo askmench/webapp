@@ -89,3 +89,16 @@
       toast(Tx('SayDisconnected', "Disconnected")); render();
     }
   });
+  /* A story (apps/7722704.story.js): under the intent that references it, what several articles say, side by side. A line for each idea, a column for each outlet, so that
+     who says a thing and who leaves it out shows by itself. The ideas stand in the table, and not among the words of the intent once more. */
+  const storyWords = p => (p.story ? { keep: true, said: p.story.rows.map(r => '#' + r.hashtag.toLowerCase()).concat('@' + p.story.mark.toLowerCase()) } : {});
+  function storyBar(p) {
+    const s = p.story; if (!s) return ''; const of = s.outlets.length, art = o => o.articles[0] || {};
+    const col = o => '<th scope="col"><a href="/@' + esc(art(o).handle || o.handle) + '" title="' + esc(o.articles.map(a => a.title + (a.day ? ' (' + a.day + ')' : '')).join('\n')) + '">' + avatar(o) + '<span>' + esc(o.name) + '</span></a></th>';
+    const row = r => '<tr' + (r.at.length === 1 && of > 1 ? ' class="y"' : '') + '><th scope="row"><a href="/' + esc(r.hashtag) + '">' + esc(r.title) + '</a><small>' + [r.kind, r.by].filter(Boolean).map(esc).join(' · ') + '</small></th>'
+      + '<td class="stn">' + (r.at.length === 1 && of > 1 ? Hx('SayOnlyOne', "Only one") : Hx('SayOf0d97', "{} of {}", r.at.length, of)) + '</td>'
+      + s.outlets.map((o, i) => '<td>' + (r.at.includes(i) ? '<span class="stc on" title="' + Hx('SaySaysIt6ufz', "{} says it", esc(o.name)) + '">' + icon('check') + '</span>' : '<span class="stc" title="' + Hx('SayLeavesItOut8gok', "{} leaves it out", esc(o.name)) + '"></span>') + '</td>').join('') + '</tr>';
+    return '<div class="card story"><p class="sth"><span><b>' + (s.articles === 1 ? Hx('Say1ArticleTellsThisStory9jkd', "1 article tells this story.") : Hx('SayArticlesTellThisStory039x', "{} articles tell this story.", s.articles)) + '</b> ' + Hx('SayEachIdeaStandsHereOnceAndEveryArticleThatSay0hy9', "Each idea stands here once, and every article that says it is behind it.") + '</span></p>'
+      + '<div class="utw"><table class="stt"><thead><tr>' + menuHeads('StoryColumns', { who: 'stn' }) + s.outlets.map(col).join('') + '</tr></thead><tbody>' + s.rows.map(row).join('') + '</tbody></table></div>'
+      + (p.mine ? '<details class="sta"><summary>' + icon('plus') + Hx('SayAddAnArticle', "Add an article") + '</summary><p>' + Hx('SayOpenTheArticleInChromeAndPressSnapOnceItsIde8luv', "Open the article in {Chrome} and press Snap. Once its ideas are on {Mench}, it offers to add them to this story.") + ' <a class="at" href="' + urlOf('chromeext') + '">' + Hx('SayMenchForChrome1sht', "{Mench for Chrome}") + '</a></p></details>' : '') + '</div>';
+  }

@@ -36,9 +36,9 @@ function waysOf({ name, maker = '' }) {
   return [...new Set(out)].filter(x => same(x).length > 1);
 }
 
-/* q: a read. quiet(alias, me): in SQL, what a search keeps out. imported(handle): did a connection bring it in? parts(ids): which of these are
+/* q: a read. quiet(alias, me): in SQL, what a search keeps out. page(alias): in SQL, is it a page inside a website? Such a one is the thing of its name only where the intent references it, or it stands under a kind too. imported(handle): did a connection bring it in? parts(ids): which of these are
    parts of the site. files(ids): which are photos, videos and files. freeHandle(run, name): a handle nobody has */
-module.exports = ({ q, quiet = () => '', imported = () => false, parts = async () => new Set(), files = async () => new Set(), freeHandle }) => {
+module.exports = ({ q, quiet = () => '', page = () => 'false', imported = () => false, parts = async () => new Set(), files = async () => new Set(), freeHandle }) => {
   const recent = require('./often')(() => MOST.hour);
   // What an entity may be, as the ledger lists it: [{ id, born, handle, name, cover, about, hand, own }]
   const kinds = () => made('the kinds of entity', async () => {
@@ -55,8 +55,8 @@ module.exports = ({ q, quiet = () => '', imported = () => false, parts = async (
     const FIELDS = `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, left(split_part(coalesce(u.bio, ''), E'\\n', 1), 160) AS says,
       (SELECT count(*) FROM (SELECT 1 FROM mench.links r WHERE r.entity_in = u.id AND r.intent_in IS NOT NULL LIMIT 99) x)::int AS intents,
       EXISTS (SELECT 1 FROM mench.links p WHERE p.entity_out = u.id AND p.entity_in = ANY($1::bigint[]) AND p.intent_in IS NULL AND p.intent_out IS NULL) AS person,
-      (SELECT p.entity_in FROM mench.links p WHERE p.entity_out = u.id AND p.entity_in = ANY($2::bigint[]) AND p.type = ${INCLUDE} AND p.intent_in IS NULL AND p.intent_out IS NULL ORDER BY p.id LIMIT 1) AS kind`;
-    const read = async (from, more, named = false) => (await run(`SELECT ${FIELDS} FROM ${from}${quiet('u', me)}`, [...args, ...more])).filter(r => named || !imported(r.handle)).map(r => ({ id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, says: r.says, named, person: !!r.person, kind: N(r.kind) || 0, intents: N(r.intents) }));
+      (SELECT p.entity_in FROM mench.links p WHERE p.entity_out = u.id AND p.entity_in = ANY($2::bigint[]) AND p.type = ${INCLUDE} AND p.intent_in IS NULL AND p.intent_out IS NULL ORDER BY p.id LIMIT 1) AS kind, ${page('u')} AS page`;
+    const read = async (from, more, named = false) => (await run(`SELECT ${FIELDS} FROM ${from}${quiet('u', me)}`, [...args, ...more])).filter(r => named || (!imported(r.handle) && !(r.page && !r.kind))).map(r => ({ id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, says: r.says, named, person: !!r.person, kind: N(r.kind) || 0, intents: N(r.intents) }));
     const own = asked.length ? await read(`mench.entities u WHERE u.id IN (SELECT l.entity_in FROM mench.links l WHERE l.intent_in = ANY($3::bigint[]) AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL)`, [asked.map(N)], true) : [], seen = new Set(own.map(u => u.id));
     const met = (await read(`(SELECT DISTINCT e.id FROM unnest($3::text[], $4::text[]) AS n(name, handle) CROSS JOIN LATERAL (SELECT a.id FROM mench.entities a WHERE lower(coalesce(a.name, '')) = n.name UNION SELECT b.id FROM mench.entities b WHERE lower(b.handle) = n.handle) e LIMIT 600) f
       JOIN mench.entities u ON u.id = f.id WHERE true`, [all.map(w => w.low), all.map(w => w.key)])).filter(u => !seen.has(u.id)).sort((a, b) => (b.kind ? 1 : 0) - (a.kind ? 1 : 0) || b.intents - a.intents || a.id - b.id), known = [...own, ...met];

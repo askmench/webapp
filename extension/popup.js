@@ -3,6 +3,7 @@
 // (the page in front, or what is selected on it, opened on Mench as an intent to keep in the member's context).
 import { esc, avatar, strongPassword, openPanel } from './shared.js';
 import { siteOf, fit, matchesFor } from './site.js';
+import { waits } from './again.js';
 import { Tx, Hx, ready } from './words.js';
 
 const $ = id => document.getElementById(id), main = $('main');
@@ -15,7 +16,7 @@ const I = {
   code: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', open: '<path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>'
 };
 const icon = n => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + I[n] + '</svg>';
-let state = null, tab = null, words = '', adding = false;
+let state = null, tab = null, words = '', adding = false, sites = [];
 
 function toast(text) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = text; document.body.appendChild(t); setTimeout(() => t.remove(), 1800); }
 async function copy(text, said) { try { await navigator.clipboard.writeText(text); toast(said); } catch (e) { toast(Tx('SayCouldNotCopy', "Could not copy")); } }
@@ -54,6 +55,7 @@ function draw() {
   let html = updateLine();
   html += here ? '<div class="snapcard">' + (/^https:\/\//.test(tab.favIconUrl || '') ? '<img class="fav" src="' + esc(tab.favIconUrl) + '" alt="">' : '<span class="av letter" style="width:20px;height:20px">' + esc(at.host.slice(0, 1).toUpperCase()) + '</span>') + '<span class="w"><b>' + esc(tab.title || at.host) + '</b><small class="dim">' + esc(at.host) + '</small></span><button class="btn small line" id="keep" title="' + Hx('SaySaveThisPageOrWhatIsSelectedOnItToMyContextO9b0f', "Save this page, or what is selected on it, to my {context} on {Mench}") + '">' + Hx('SaySave', "Save") + '</button><button class="btn small" id="snap">' + icon('camera') + Hx('SaySnap', "Snap") + '</button></div>'
     : '<p class="note">' + Hx('SayOpenAWebPageToSnapItToMench7eeh', "Open a web page to snap it to {Mench}.") + '</p>';
+  html += sites.length ? '<ul class="list sites">' + sites.slice(0, 3).map(s => '<li><button data-site="' + esc(s.root) + '">' + avatar({ name: s.name, cover: s.icon }, 30) + '<span class="w"><b>' + esc(s.name) + '</b><small class="dim">' + esc(s.says) + '</small></span></button></li>').join('') + '</ul>' : '';
   if (!state.allowed) html += '<p class="note">' + esc(state.why || Tx('SayYourVaultDidNotOpen8jl6', "Your {vault} did not open.")) + '</p>' + (state.again ? '<p class="pad"><button class="btn wide" id="connect">' + Hx('SayConnectThisBrowserAgain', "Connect this browser again") + '</button></p>' : '');
   else if (!state.open) html += '<div class="locked"><span class="lockt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><b>' + (state.set ? Hx('SayYourPasswordsAreLocked', "Your passwords are locked") : Hx('SayKeepYourPasswordsHere', "Keep your passwords here")) + '</b><p>'
     + (state.set ? Hx('SayOnlyYouCanOpenThem499n', "Only you can open them.") : state.old ? Hx('SayYouKeepOnMenchLockThemWithAKeyThatOnlyYouHav8t77', "You keep {} on {Mench}. Lock them with a key that only you have, and they are filled in where you sign in.", state.old) : Hx('SayTheyAreFilledInWhereYouSignInAndLockedWithAK3vi6', "They are filled in where you sign in, and locked with a key that only you have.")) + '</p><button class="btn wide" id="unlock">' + (state.set ? Hx('SayOpenMyPasswords', "Open my passwords") : Hx('SayLockMyPasswords', "Lock my passwords")) + '</button></div>';
@@ -71,6 +73,7 @@ function draw() {
   html += '<div class="foot">' + (state.open ? '<a href="#" id="vault">' + icon('open') + ' ' + Hx('SayAllPasswords', "All passwords") + '</a><button id="shut">' + Hx('SayLockNow', "Lock now") + '</button>' : '<span></span>') + '<button id="out">' + Hx('SayDisconnect', "Disconnect") + '</button></div>';
   main.innerHTML = html; wireUpdate();
   const q = $('q'); if (q) { q.oninput = () => { words = q.value; const at = q.selectionStart; draw(); const n = $('q'); n.focus(); n.setSelectionRange(at, at); }; if (!adding && document.activeElement === document.body) q.focus(); }
+  for (const b of main.querySelectorAll('[data-site]')) b.onclick = () => { chrome.tabs.create({ url: chrome.runtime.getURL('website.html?at=' + encodeURIComponent(b.dataset.site)) }); window.close(); };
   if ($('snap')) $('snap').onclick = async () => { await openPanel(tab.id); window.close(); };
   if ($('keep')) $('keep').onclick = async () => { await ask({ type: 'keep', tab: tab.id }); window.close(); };
   if ($('add')) $('add').onclick = () => { adding = !adding; draw(); if (adding) $('addform').querySelector('[name=username]').focus(); };
@@ -102,7 +105,7 @@ function draw() {
 
 async function load(fresh = false) {
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  state = await ask({ type: 'state', fresh });
+  [state, sites] = await Promise.all([ask({ type: 'state', fresh }), waits().catch(() => [])]);
   if (!state || state.ok === false) { main.innerHTML = '<p class="pad err">' + esc((state && state.error) || Tx('SayMenchForChromeCouldNotStart3npi', "{Mench for Chrome} could not start.")) + '</p>'; return; }
   draw();
 }

@@ -48,3 +48,10 @@ h2.sec { margin: 14px 14px 4px; font-size: 12.5px; text-transform: uppercase; le
 .locked b { font-size: 16px; }
 .lockt { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; background: var(--ink); color: var(--bg); margin-bottom: 4px; }
 .lockt svg { width: 24px; height: 24px; }
+/* the websites read page by page, where something waits */
+.sites { padding: 2px 6px 8px; border-bottom: 1px solid var(--line); }
+.sites button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border-radius: 12px; text-align: left; }
+.sites button:hover { background: var(--hover); }
+.sites .w { flex: 1; min-width: 0; display: grid; }
+.sites b, .sites small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sites .av { border-radius: 8px; }

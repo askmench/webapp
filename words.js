@@ -84,7 +84,7 @@ const capital = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 // (head). Tests, the script an app sends to a browser by itself (.browser.js), this file's own kind (the two that define the
 // calls) and the tray, which lays entities by their own names, are not among them.
 // Mench for Chrome's own windows (extension/): programs of their own in a member's browser, each read by itself (alone)
-const EXTENSION = ['popup', 'snap', 'background', 'shared', 'content', 'vault', 'ways', 'unlock', 'passwords'].map(f => 'extension/' + f + '.js');
+const EXTENSION = ['popup', 'snap', 'kept', 'website', 'again', 'background', 'shared', 'content', 'vault', 'ways', 'unlock', 'passwords'].map(f => 'extension/' + f + '.js');
 const APP_SOURCE = /^\d+(\.(?!(?:test|page|browser)\.js$)[a-z0-9]+)?\.js$/;
 function sources(root) {
   const fs = require('fs'), path = require('path'), read = file => fs.readFileSync(path.join(root, file), 'utf8');

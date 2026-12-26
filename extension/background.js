@@ -13,6 +13,7 @@ import { api, account, server, strongPassword, newer, keepAddress, newSigner, us
 import { siteOf, siteFor, fit, matchesFor, judge } from './site.js';
 import { codeOf } from './code.js';
 import * as vault from './vault.js';
+import * as websites from './again.js';
 import { Tx, ready } from './words.js';
 
 const PENDING_FOR = 180000, PAIR_FOR = 600000, IDLE = 600;
@@ -32,7 +33,9 @@ async function latest(fresh = false) {
   return had ? had.version : '';
 }
 const updateOf = async fresh => { const v = await latest(fresh); return newer(v, VERSION) ? v : ''; };
-chrome.runtime.onStartup.addListener(() => { latest(true).catch(() => {}); });
+chrome.runtime.onStartup.addListener(() => { latest(true).catch(() => {}); websites.clock().catch(() => {}); });
+// a website its member wants looked at again after some days
+chrome.alarms.onAlarm.addListener(a => { if (a.name === 'websites') ready().then(websites.lookAgain).catch(() => {}); });
 
 // ---- the member's credentials ----
 // { connected, allowed, why, set: the vault has a lock, open, old: how many wait to be locked anew, rows: what a list needs of each }
@@ -121,14 +124,14 @@ async function paired(msg, sender) {
   await chrome.storage.session.remove('pair'); if (await account()) await api('/api/ext/signout', { method: 'POST', body: {} }).catch(() => {});      // (the connection it had: this one takes its place)
   await vault.forget({ again: true }); await useSigner();
   await chrome.storage.local.set({ token: msg.token, member: msg.member || null });
-  try { const me = await api('/api/ext/me'); await chrome.storage.local.set({ member: me.member, auto: me.auto || '' }); }
+  try { const me = await api('/api/ext/me'); await websites.belong(me.member.id); await chrome.storage.local.set({ member: me.member, auto: me.auto || '' }); }
   catch (e) { await chrome.storage.local.remove(['token', 'member']); return { ok: false, error: e.message }; }
   credentials(true).catch(() => {});
   return { ok: true };
 }
 async function disconnect() {
   try { await api('/api/ext/signout', { method: 'POST', body: {} }); } catch (e) { /* already gone at Mench: forgotten here all the same */ }
-  await chrome.storage.local.remove(['token', 'member', 'auto', 'never', 'neverSaid', 'quiet']); await chrome.storage.session.remove('typed'); await vault.forget();
+  await chrome.storage.local.remove(['token', 'member', 'auto', 'never', 'neverSaid', 'quiet']); await chrome.storage.session.remove('typed'); await vault.forget(); await websites.forget();
   return { ok: true };
 }
 
@@ -204,6 +207,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       case 'captured': return captured(msg, sender);
       case 'pending': return pendingFor(sender);
       case 'answer': return answer(msg, sender);
+      case 'weekly': { if (!fromExtension) return null; await websites.clock(); return { ok: true }; }
       case 'strong': return { password: strongPassword() };
       case 'server': return server();
       case 'hello': { const base = await server(); if (sender.origin !== base) return null; const a = await account(); latest(true).catch(() => {}); return { version: VERSION, connected: !!a, handle: a && a.member ? a.member.handle : '' }; }

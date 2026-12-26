@@ -88,7 +88,7 @@ module.exports = function browserExt(d) {
     for (const [handle, text] of textsOf()) { const says = terms.fill(now[handle] || text, Sx.meant()); if (says !== terms.plain(text)) out[handle] = says; }
     return out; };
   const Say = pub.Say;
-  const snap = d.snap ? require('./7722704.snap')({ q, pool, pub, webPages, ...d.snap, bodies: (rows, me) => d.snap.bodies(rows, asReader(me)), page: (at, me) => (at ? pageOf(at, asReader(me)) : null), ids: async (...births) => { const at = await born.idsOf(q, births).catch(() => ({})); return births.map(h => Number(at[h.toLowerCase()]) || 0); }, sign: async text => crypto.createHmac('sha256', (await keys()).session).update('snap:' + text).digest('base64url'), moved, log: line => log('[snap] ' + line) }) : null;      // a page as what Mench keeps of it
+  const snap = d.snap ? require('./7722704.snap')({ q, pool, pub, webPages, ...d.snap, bodies: (rows, me) => d.snap.bodies(rows, me && asReader(me)), page: (at, me) => (at ? pageOf(at, asReader(me)) : null), ids: async (...births) => { const at = await born.idsOf(q, births).catch(() => ({})); return births.map(h => Number(at[h.toLowerCase()]) || 0); }, sign: async text => crypto.createHmac('sha256', (await keys()).session).update('snap:' + text).digest('base64url'), moved, log: line => log('[snap] ' + line) }) : null;      // a page as what Mench keeps of it
   const field = async () => Number(await born.idOf(q, 'BrowserConnections').catch(() => 0)) || 0;
   const digest = token => crypto.createHash('sha256').update(String(token)).digest('hex');
   const readValue = v => { try { const o = JSON.parse(v); return o && typeof o.d === 'string' ? o : null; } catch (e) { return null; } };
@@ -195,7 +195,7 @@ module.exports = function browserExt(d) {
     let vaultOpen = true, why = '';
     try { await vault.list(me); } catch (e) { if (!(e instanceof Say)) throw e; vaultOpen = false; why = e.message; }
     const auto = Number(await born.idOf(q, 'Auto').catch(() => 0)) || 0, [a] = auto ? await q(`SELECT handle FROM mench.entities WHERE id = $1`, [auto]) : [];
-    return { ok: true, member: { handle: me.handle, name: me.name || '', cover: me.cover || '' }, vault: vaultOpen, why: why || undefined, auto: a ? a.handle : '', version: version() };
+    return { ok: true, member: { id: String(me.id), handle: me.handle, name: me.name || '', cover: me.cover || '' }, vault: vaultOpen, why: why || undefined, auto: a ? a.handle : '', version: version() };
   }
 
   // ---- the addresses: /api/ext/… ----
@@ -223,7 +223,7 @@ module.exports = function browserExt(d) {
       if (off) return json(res, 401, { ok: false, error: Sx('SayThisDidNotComeFromTheBrowserThatWasConnected', "This did not come from the browser that was connected"), ...(off === 'clock' ? { clock: Date.now() } : { connect: !req.headers['x-mench-signed'] }) });
       used.set(who.link, Date.now()); if (used.size > 20000) used.clear();
       const wait = apiMay('ext:' + who.link, MAY.searches);
-      if (wait) { res.setHeader('retry-after', String(wait)); return json(res, 429, { ok: false, error: Sx('SayTooManyRequestsTryAgainInSeconds3qwd', "Too many requests. Try again in {} seconds", wait) }); }
+      if (wait) { res.setHeader('retry-after', String(wait)); return json(res, 429, { ok: false, wait, error: Sx('SayTooManyRequestsTryAgainInSeconds3qwd', "Too many requests. Try again in {} seconds", wait) }); }
       reader.enterWith({ me: asReader(x) });                                          // a limited intent opens for its member alone, as on the site
       if (enterApp) await enterApp();                                                 // what a browser writes is the doing of Mench for Chrome
       if (sub === 'me' && !post) return json(res, 200, await about(x));
@@ -260,6 +260,6 @@ module.exports = function browserExt(d) {
     return { name: file, data: zips.get(key) };
   }
 
-  return { handle, list, make, drop, owner, entities, page, search, about, download, version };
+  return { handle, list, make, drop, owner, entities, page, search, about, download, version, story: snap ? snap.story : { mark: async () => 0, of: async () => null } };
 };
 Object.assign(module.exports, { letterOf, zip, crc32, extensionFiles, TOKEN });

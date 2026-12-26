@@ -85,7 +85,9 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 // An entity's picture as Mench keeps it: an address, an emoji or icon classes. Anything but an address is shown as a letter here.
 export function avatar(u, size = 28) {
   const cover = String((u && u.cover) || ''), name = String((u && (u.name || u.handle)) || '?');
-  if (/^https:\/\/[^\s"'<>]+$/.test(cover)) return '<img class="av" src="' + esc(cover) + '" alt="" width="' + size + '" height="' + size + '" referrerpolicy="no-referrer">';
+  if (/^https:\/\/[^\s"'<>]+$/.test(cover)) return '<img class="av" data-l="' + esc(name.replace(/^@/, '').slice(0, 1).toUpperCase()) + '" src="' + esc(cover) + '" alt="" width="' + size + '" height="' + size + '" referrerpolicy="no-referrer">';
   const emoji = /^\p{Extended_Pictographic}/u.test(cover) ? [...cover][0] : '';
   return '<span class="av letter" style="width:' + size + 'px;height:' + size + 'px">' + esc(emoji || name.replace(/^@/, '').slice(0, 1).toUpperCase()) + '</span>';
 }
+// one that does not come gives way to the letter
+if (typeof document !== 'undefined') document.addEventListener('error', e => { const i = e.target; if (!i || !i.dataset || i.dataset.l === undefined) return; const s = document.createElement('span'); s.className = i.className + ' letter'; s.style.cssText = 'width:' + i.width + 'px;height:' + i.height + 'px'; s.textContent = i.dataset.l; i.replaceWith(s); }, true);

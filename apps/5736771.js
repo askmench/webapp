@@ -3,7 +3,7 @@
 'use strict';
 const conversation = require('../conversation'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
 
-module.exports = ({ context, agree, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE, LEDGER, LIMITS, NOISE, OPEN, REACH, T,
+module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE, LEDGER, LIMITS, NOISE, OPEN, REACH, T,
   TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, isAdmin, legend, lookup, named, present, q, quiet,
   opens, readers, social, typesNow, under, viaOf }) => {
   // One intent, with the lists of its own menu (see below). `tab` is an entry's handle, as in ?links=Quotes.
@@ -29,7 +29,7 @@ module.exports = ({ context, agree, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSID
     if (tab === INSIDE_LINES || tab === INSIDE_ALL) return { card };      // the intent alone, to be opened where it stands: what it leads on to as lines (?inside=lines), or open (?inside=all)
     const nexts = quick ? [] : await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out WHERE l.intent_in = $1 AND l.type = $2 ORDER BY ${ledgerOrder.LEADS('l')}`, [p.id, T.next, LIMITS]);
     const prev = quick ? [] : await q(`SELECT p.hashtag FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.intent_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, all]);
-    const marks = (await q(`SELECT entity_in FROM mench.links WHERE intent_in = $1 AND type = $2 AND entity_in = ANY($3)`, [p.id, T.mention, [T.single, T.multi, T.text, T.required, T.startEntity, INVOICE]])).map(x => Number(x.entity_in));
+    const storyMark = await story.mark().catch(() => 0), marks = (await q(`SELECT entity_in FROM mench.links WHERE intent_in = $1 AND type = $2 AND entity_in = ANY($3)`, [p.id, T.mention, [T.single, T.multi, T.text, T.required, T.startEntity, INVOICE, storyMark || 0]])).map(x => Number(x.entity_in));
     const [size] = quick ? [{ n: 0 }] : await q(REACH, [p.id, T.next]);
     const open = nexts.filter(n => n.open || n.granted || Number(n.creator) === mine || all), shown = await present(open);
     // The intent's own menu, as the ledger lays it out (@IntentMenu): its entries, in its order, under their own names.
@@ -124,11 +124,12 @@ module.exports = ({ context, agree, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSID
     const driveAt = await drive.at(me, p).catch(() => null) || undefined;      // the shortcuts under an intent: the sheet, the document and the presentation it has been opened as (apps/5990204.js)
     const ranking = await ai.rankingFor(me, p.id).catch(() => null) || undefined;      // a ranking (rank.js): the things, each order given, and the average place of each, read from the ledger
     const agreed = await agree.of(me, p.id, { ranking, mine: !!mine && Number(p.creator) === mine }).catch(e => { console.error('[agree] the answers to an intent were not laid side by side: ' + quiet(e)); return null; }) || undefined;      // what several models answered, side by side (agree.js)
+    const told = storyMark && marks.includes(storyMark) ? await story.of(me, p.id).catch(e => { console.error('[story] what articles say was not laid side by side: ' + quiet(e)); return undefined; }) : undefined;      // a story: what several articles say, side by side (apps/7722704.story.js)
     // who follows this hashtag, and whether this reader does (follow a #topic as a person)
     const [tf] = await q(`SELECT count(*) AS n, coalesce(bool_or(entity_in = $3), false) AS mine FROM mench.links WHERE type = $1 AND intent_out = $2 AND entity_in IS NOT NULL AND entity_out IS NULL AND intent_in IS NULL`, [social.TYPE.follow, p.id, mine]);
     const keeps = me && !p.open ? await readers.of(p, me).catch(() => []) : null;      // who a reply written here is read by, and how many people that is
     return { ...card, follow: { count: Number(tf.n), on: !!tf.mine }, above, aboveMore: more || undefined, checks: me && card.answered ? await ai.checksOf(me, p.id).catch(e => { console.error('[ai] the checks of an answer were not read: ' + quiet(e)); return undefined; }) : undefined,
-      ais: Number(p.creator) === mine || card.answered ? await ai.standingAt(me, p.id).catch(e => { console.error('[ai] what stands at an intent was not read: ' + quiet(e)); return undefined; }) : undefined, translations, translators, tongues, flow, ranking, agree: agreed, drive: driveAt, agreement: agreementAt, menu: tabs, list, every, mine: Number(p.creator) === mine, limited: !p.open, readers: keeps ? keeps.filter(x => !x.stop).map(x => x.name) : undefined, reads: keeps && await readers.count(keeps, me).catch(() => 0) || undefined, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
+      ais: Number(p.creator) === mine || card.answered ? await ai.standingAt(me, p.id).catch(e => { console.error('[ai] what stands at an intent was not read: ' + quiet(e)); return undefined; }) : undefined, translations, translators, tongues, flow, ranking, agree: agreed, story: told, drive: driveAt, agreement: agreementAt, menu: tabs, list, every, mine: Number(p.creator) === mine, limited: !p.open, readers: keeps ? keeps.filter(x => !x.stop).map(x => x.name) : undefined, reads: keeps && await readers.count(keeps, me).catch(() => 0) || undefined, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
       input: marks.includes(T.single) ? 'single' : marks.includes(T.multi) ? 'multi' : marks.includes(T.text) ? 'text' : null,
       start: marks.includes(T.startEntity), invoice: marks.includes(INVOICE) || undefined, tree: Number(size.n) };
   }

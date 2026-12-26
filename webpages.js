@@ -40,10 +40,11 @@ const hostOf = address => { try { return new URL(String(address)).hostname.toLow
 /** @param {any} s @param {number} most */
 const oneLine = (s, most) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, most);
 // the site's name after a | or a dash is left out
-/** @param {any} title @param {any} [host] */
-function handleWords(title, host) {
+/** @param {any} title @param {any} [host] @param {boolean} [inner] a page inside a website: a name of one word or two is left to the thing that goes by it, and the site's is added */
+function handleWords(title, host, inner = false) {
   const t = (oneLine(title, 300).split(/\s+[|–—·•]\s+|\s+-\s+/)[0] || '').replace(/['’]s\b/gi, '').replace(/['’]/g, '');      // (Vancouver's: Vancouver)
   const words = (t.normalize('NFKD').replace(/\p{M}+/gu, '').match(/[A-Za-z0-9]+/g) || []).slice(0, 6).map(w => w[0].toUpperCase() + w.slice(1));
+  if (inner && words.length && words.length < 3) { const site = String(host || '').split('.').slice(0, -1).sort((a, b) => b.length - a.length)[0] || ''; if (site && !words.join('').toLowerCase().includes(site)) words.push(site[0].toUpperCase() + site.slice(1).replace(/[^a-z0-9]/gi, '')); }
   const fromTitle = words.join('').slice(0, 40);
   return fromTitle.length >= 3 ? fromTitle : String(host || 'WebPage').split('.').map(w => w ? w[0].toUpperCase() + w.slice(1) : '').join('').replace(/[^A-Za-z0-9]/g, '').slice(0, 40) || 'WebPage';
 }
@@ -144,6 +145,8 @@ module.exports = ({ q, born, freeHandle }) => {
   const SEEN = (a, mine, shown) => !held ? 'TRUE' : `(NOT ${ONLY(a)} OR ${a}.creator = ${N(mine) || 0} OR ${shown})`;
   /** And it is no thing of its name: a page called Policy interest rate is not the rate (things.js) @param {string} a */
   const NOT_A_THING = a => !held ? '' : ` AND NOT ${ONLY(a)}`;
+  /** Nor is a page inside a website, whoever brought it on: one called Parking is not parking. The website itself goes by its name @param {string} a */
+  const INNER = a => !held ? 'false' : `(coalesce(${a}.bio, '') ~ '^https?://[^/[:space:]]+/[^[:space:]]' AND EXISTS (SELECT 1 FROM mench.links l WHERE ${UNDER(a + '.id')}))`;
   /** the pages at these addresses: Map(address → { id, handle, name, cover, open }). open: a person brought it on
       @param {any[]} addresses @param {Mench.Query} [read] */
   async function of(addresses, read = q) {
@@ -163,7 +166,7 @@ module.exports = ({ q, born, freeHandle }) => {
       let is = had.get(p.url); const news = !is || (!looked && !is.open);
       if (news) may();
       if (!is) {
-        const host = hostOf(p.url), title = oneLine(p.title, MOST.name) || nameFrom(p.url), about = oneLine(p.description, MOST.about), handle = await freeHandle(run, handleWords(title, host));
+        const host = hostOf(p.url), title = oneLine(p.title, MOST.name) || nameFrom(p.url), about = oneLine(p.description, MOST.about), handle = await freeHandle(run, handleWords(title, host, /^https?:\/\/[^/]+\/./.test(p.url)));
         const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, by, ENTITY, '@' + handle + '\n' + (pictureOf(p.image) || pictureOf(p.icon) || 'far fa-globe') + '\n' + title + '\n' + p.url + (about ? '\n' + about : '')]);
         is = { id: N(id), handle, name: title, cover: '', open: !looked }; await place(is.id); had.set(p.url, is);
       } else if (news) { await place(is.id); is.open = true; }
@@ -171,6 +174,6 @@ module.exports = ({ q, born, freeHandle }) => {
     }
     return out;
   }
-  return { list, of, write, SEEN, NOT_A_THING };
+  return { list, of, write, SEEN, NOT_A_THING, INNER };
 };
 Object.assign(module.exports, { MOST, LOOKED, canonical, hostOf, handleWords, nameFrom, pictureOf, marked, woven, stands, cited, placed });

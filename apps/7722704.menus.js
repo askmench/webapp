@@ -3,7 +3,8 @@
 'use strict';
 module.exports = {
   ChromeFeatures: { _: 'tips', vault: 'ChromeFeaturesYourCredentialsWhereYouSignIn', save: 'ChromeFeaturesSavedAndUpdatedWhenYouSaySo', snap: 'ChromeFeaturesSnapAnyPage',
-    context: 'ChromeFeaturesSaveToYourContext' },
+    context: 'ChromeFeaturesSaveToYourContext', website: 'ChromeFeaturesReadAWholeWebsite', story: 'ChromeFeaturesPutAStorySideBySide' },
+  StoryColumns: { says: 'StoryColumnsWhatIsSaid', who: 'StoryColumnsWhoSaysIt' },
   Browsers: { _: 'names', edge: 'BrowsersEdge', brave: 'BrowsersBrave', opera: 'BrowsersOpera', chrome: 'BrowsersChrome' },
   BrowserSystems: { _: 'names', mac: 'BrowserSystemsMac', windows: 'BrowserSystemsWindows', chromeos: 'BrowserSystemsChromeOS', android: 'BrowserSystemsAndroid',
     linux: 'BrowserSystemsLinux' },

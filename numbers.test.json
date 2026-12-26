@@ -500,7 +500,7 @@
  "IdeasFoundOnAPage": 12,
  "NamesFoundOnAPage": 16,
  "CharactersReadOfAPage": 30000,
- "PagesReadByAIAnHour": 40,
+ "PagesReadByAIAnHour": 240,
  "IdeasAnAIIsToldAreThere": 40,
  "IdeasKeptOfAPage": 40,
  "CharactersInAnIdeaOfAPage": 280,
@@ -509,5 +509,14 @@
  "PercentOfTheSameIdea": 85,
  "PercentOfACloseIdea": 50,
  "IdeasShownOfAPage": 60,
- "MinutesToTakeAPageBack": 10
+ "MinutesToTakeAPageBack": 10,
+ "PagesOfAWebsiteAtOnce": 200,
+ "SecondsBetweenPagesOfAWebsite": 4,
+ "DaysBeforeAWebsiteIsLookedAtAgain": 7,
+ "PagesPutAnHour": 240,
+ "PagesPutAnHourOfANewAccount": 10,
+ "IdeasOfAStory": 80,
+ "DaysBetweenArticlesOfAStory": 14,
+ "NamesTwoArticlesShare": 2,
+ "PercentOfNamesTwoArticlesShare": 40
 }
