@@ -313,10 +313,12 @@ async function sayAnew({ pool, q, pub, site, by = tray.by, changes, log = () => 
 
 /* ---------- a test ---------- */
 // For a test, which has no ledger: each skill a file reads, standing in as the bare list of what it has to hold. The words
-// a model is told are on the ledger, so no test looks for them; a test finds the values where the skill puts them.
+// a model is told are on the ledger, so no test looks for them; a test finds the values where the skill puts them. What other
+// words mean (theirwords.js) stands in as it was on the day it was written (theirwords.test.json): what a file does hangs on it.
+const stays = new Set();
 function stub() {
   const bare = v => v.replace(/\?$/, ''), line = (n, sep) => '{{if ' + n + '}}' + n + ' = {{' + n + '}}' + sep + '{{end}}';
-  for (const [key, s] of declared) {
+  for (const [key, s] of declared) { if (stays.has(key)) continue;
     const lists = Object.keys(s.lists), each = n => '{{each ' + n.split('.').pop() + '}}\n' + n.split('.').pop() + ': ' + s.lists[n].map(v => line(bare(v), '; ')).join('') + '\n' + lists.filter(x => x.startsWith(n + '.') && !x.slice(n.length + 1).includes('.')).map(each).join('\n') + '\n{{end}}';
     const body = [...s.needs, ...s.may].map(n => line(bare(n), '')).concat(lists.filter(n => !n.includes('.')).map(each), s.holds.join(' ')).filter(Boolean).join('\n');
     const lines = Object.entries(s.lines).map(([n, of1]) => n + ': (' + n + ') ' + of1.map(v => line(bare(v), '; ')).join('')).join('\n');
@@ -324,7 +326,7 @@ function stub() {
   }
   return held.size;
 }
-/** For a test: these words as this skill, or as the skill about an entity where a number is given. `refs`: the entities its lines stand for, { the handle in the line: [id, name] } @param {string | number} key @param {string} words @param {Record<string, any[]>} [refs] */
-const put = (key, words, refs) => { if (typeof key === 'number') abouts.set(key, made(words)); else keep(String(key).toLowerCase(), words, refs ? { refs: new Map(Object.entries(refs).map(([h, [id, name]]) => [h.toLowerCase(), { id, name, born: h.toLowerCase() }])) } : {}); };
+/** For a test: these words as this skill, or as the skill about an entity where a number is given. `refs`: the entities its lines stand for, { the handle in the line: [id, name] }. `stay`: stub() leaves them @param {string | number} key @param {string} words @param {Record<string, any[]>} [refs] @param {boolean} [stay] */
+const put = (key, words, refs, stay) => { if (stay) stays.add(String(key).toLowerCase()); if (typeof key === 'number') abouts.set(key, made(words)); else keep(String(key).toLowerCase(), words, refs ? { refs: new Map(Object.entries(refs).map(([h, [id, name]]) => [h.toLowerCase(), { id, name, born: h.toLowerCase() }])) } : {}); };
 
 module.exports = { OF, EVERY, reads, say, start, read, again, changed, isCore, all, tables, needed, refusal, health, write, sayAnew, stub, put, compile, render, sayings, wrong, told, saysOf, entitiesOf, declared, Missing };

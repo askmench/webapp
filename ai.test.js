@@ -2,9 +2,7 @@
 // video is chosen for a key, and what a refusal is said as. Run: node ai.test.js
 'use strict';
 const assert = require('assert'), http = require('http');
-const { call, drawModel, why, connsOf } = require('./aimakers');
-// the words makers have for being out of credit, asked too often and a small version, as the ledger lists them (theirwords.js)
-require('./skills').put('KnowWhatOtherServicesMean', 'A line for each.\n\na small version: mini, flash, luna, terra, ember, hydrogen, haiku\nout of credit: credit*, billing, prepaid, insufficient quota, spend/spending limit*, per day\nasked too often: per minute/second, rate limit*, too many requests');
+const { call, drawModel, why, connsOf, does } = require('./aimakers');
 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
@@ -41,26 +39,26 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     await s.close();
   });
 
-  const ORDER = [/^grok-imagine-image(?!.*video)/, /^grok-.*image/], LEDGER = ['grok-imagine-image-2.0', 'grok-imagine-image'];
+  const GROK = 3423948, LEDGER = ['grok-imagine-image-2.0', 'grok-imagine-image'];
   await test('the model for a key: the first on the ledger\'s list that the key offers', async () => {
-    assert.strictEqual(await drawModel('t1', 'key-a', async () => ['grok-4.7', 'grok-imagine-image'], ORDER, LEDGER), 'grok-imagine-image');
-    assert.strictEqual(await drawModel('t1', 'key-b', async () => ['grok-imagine-image-2.0-20261101', 'grok-imagine-image'], ORDER, LEDGER), 'grok-imagine-image-2.0', 'a dated release is the model itself');
+    assert.strictEqual(await drawModel('t1', GROK, 'image', 'key-a', async () => ['grok-4.7', 'grok-imagine-image'], LEDGER), 'grok-imagine-image');
+    assert.strictEqual(await drawModel('t1', GROK, 'image', 'key-b', async () => ['grok-imagine-image-2.0-20261101', 'grok-imagine-image'], LEDGER), 'grok-imagine-image-2.0', 'a dated release is the model itself');
   });
   await test('when the key offers none of the ledger\'s: the best of its own, then the ledger\'s first', async () => {
-    assert.strictEqual(await drawModel('t2', 'key-a', async () => ['grok-4.7', 'grok-imagine-image-3.0'], ORDER, LEDGER), 'grok-imagine-image-3.0');
-    assert.strictEqual(await drawModel('t2', 'key-b', async () => ['grok-4.7'], ORDER, LEDGER), 'grok-imagine-image-2.0');
-    assert.strictEqual(await drawModel('t2', 'key-c', async () => ['grok-4.7'], ORDER, []), '', 'with nothing on the ledger and nothing in the key\'s list there is no model');
+    assert.strictEqual(await drawModel('t2', GROK, 'image', 'key-a', async () => ['grok-4.7', 'grok-imagine-image-3.0'], LEDGER), 'grok-imagine-image-3.0');
+    assert.strictEqual(await drawModel('t2', GROK, 'image', 'key-b', async () => ['grok-4.7'], LEDGER), 'grok-imagine-image-2.0');
+    assert.strictEqual(await drawModel('t2', GROK, 'image', 'key-c', async () => ['grok-4.7'], []), '', 'with nothing on the ledger and nothing in the key\'s list there is no model');
   });
   await test('a list that did not arrive says nothing about the key: the ledger\'s first model is tried, and the list is asked for again next time', async () => {
     let asked = 0;
     const gone = async () => { asked++; return null; };
-    assert.strictEqual(await drawModel('t3', 'key-a', gone, ORDER, LEDGER), 'grok-imagine-image-2.0');
-    assert.strictEqual(await drawModel('t3', 'key-a', gone, ORDER, LEDGER), 'grok-imagine-image-2.0');
+    assert.strictEqual(await drawModel('t3', GROK, 'image', 'key-a', gone, LEDGER), 'grok-imagine-image-2.0');
+    assert.strictEqual(await drawModel('t3', GROK, 'image', 'key-a', gone, LEDGER), 'grok-imagine-image-2.0');
     assert.strictEqual(asked, 2, 'a failed list is not remembered');
-    assert.strictEqual(await drawModel('t3', 'key-a', async () => { asked++; return ['grok-imagine-image']; }, ORDER, LEDGER), 'grok-imagine-image');
-    assert.strictEqual(await drawModel('t3', 'key-a', gone, ORDER, LEDGER), 'grok-imagine-image', 'a list that arrived is remembered for ten minutes');
+    assert.strictEqual(await drawModel('t3', GROK, 'image', 'key-a', async () => { asked++; return ['grok-imagine-image']; }, LEDGER), 'grok-imagine-image');
+    assert.strictEqual(await drawModel('t3', GROK, 'image', 'key-a', gone, LEDGER), 'grok-imagine-image', 'a list that arrived is remembered for ten minutes');
     assert.strictEqual(asked, 3);
-    assert.strictEqual(await drawModel('t3', 'key-z', gone, ORDER, []), '');
+    assert.strictEqual(await drawModel('t3', GROK, 'image', 'key-z', gone, []), '');
   });
   await test('a refusal is said in words a member can act on, and payment is said as payment', async () => {
     assert.ok(/out of credit/.test(why(402, 'Meta')) && /Meta/.test(why(402, 'Meta')) && !/Try again/.test(why(402, 'Meta')));
@@ -128,7 +126,7 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     assert.deepStrictEqual(fresh([{ id: 'gemini-nano-banana-3', created: 0 }, { id: 'gemini-nano-banana-2.1', created: 0 }, { id: 'gemini-2.5-flash-image', created: 0 }, { id: 'gemini-3.1-flash-image', created: 0 }, { id: 'gemini-3-pro-image-preview', created: 0 }, { id: 'gemini-nano-banana-2', created: 0 }], listed, also), ['gemini-nano-banana-3', 'gemini-nano-banana-2.1']);
     assert.deepStrictEqual(fresh([{ id: 'gemini-4-flash-image', created: 0 }, { id: 'gemini-2.5-flash-image', created: 0 }], listed, also), ['gemini-4-flash-image'], 'a line that goes by another name brings a new one only above those listed');
     assert.deepStrictEqual(nm.arrange(listed.map(model => ({ model })), [{ model: 'gemini-nano-banana-2.1' }, { model: 'gemini-nano-banana-3' }], also).map(x => x.model), ['gemini-nano-banana-3', 'gemini-nano-banana-2.1', 'gemini-3.1-flash-image', 'gemini-3-pro-image', 'gemini-3.1-flash-lite-image']);
-    assert.strictEqual(nm.SERVICES[3455007].chat('gemini-nano-banana-3'), false);
+    assert.strictEqual(does(3455007, 'gemini-nano-banana-3'), 'image');
     assert.deepStrictEqual(nm.arrange(['gpt-image-2.5-flare', 'gpt-image-2.5-sunburst'].map(model => ({ model })), [{ model: 'gpt-image-2.6-sunburst' }, { model: 'gpt-image-2.6-flare' }]).map(x => x.model)[0], 'gpt-image-2.6-flare');
   });
   const order = (rows, made) => nm.arrange(rows.map(model => ({ model })), made.map(model => ({ model }))).map(x => x.model);
@@ -144,13 +142,22 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     assert.deepStrictEqual(order([], ['muse-ember-1.0', 'muse-wonder-1.1']), ['muse-wonder-1.1', 'muse-ember-1.0'], 'an empty list takes the larger first');
   });
   await test('a voice, live or speech-to-text model is not one that answers intents', async () => {
-    const S = nm.SERVICES;
-    assert.deepStrictEqual(['gpt-live-1.1', 'gpt-realtime-2.1', 'gpt-6.2-astra', 'gpt-6-luna', 'o5-pro'].map(id => S[42858].chat(id)), [false, false, true, true, true]);
-    assert.deepStrictEqual(['gemini-3.5-transcribe', 'gemini-live-4-flash', 'gemini-4-neon', 'gemini-3.5-flash'].map(id => S[3455007].chat(id)), [false, false, true, true]);
-    assert.deepStrictEqual(['muse-ember-1.1', 'muse-voice-1.0', 'grok-4.8', 'grok-voice-1'].map((id, i) => (i < 2 ? S.muse : S[3423948]).chat(id)), [true, false, true, false]);
-    assert.strictEqual(S[3467909].chat('claude-opus-5-6'), true);
+    const S = nm.SERVICES, is = (maker, ...ids) => ids.map(id => does(maker, id));
+    assert.deepStrictEqual(is(42858, 'gpt-live-1.1', 'gpt-realtime-2.1', 'gpt-6.2-astra', 'gpt-6-luna', 'o5-pro'), ['', '', 'chat', 'chat', 'chat']);
+    assert.deepStrictEqual(is(3455007, 'gemini-3.5-transcribe', 'gemini-live-4-flash', 'gemini-4-neon', 'gemini-3.5-flash'), ['', '', 'chat', 'chat']);
+    assert.deepStrictEqual([...is('muse', 'muse-ember-1.1', 'muse-voice-1.0'), ...is(3423948, 'grok-4.8', 'grok-voice-1'), ...is(3467909, 'claude-opus-5-6')], ['chat', '', 'chat', '', 'chat']);
     assert.deepStrictEqual(['gpt-live-1.1', 'gpt-6.2-astra', 'ft:gpt-4o:mine'].map(S[42858].mute), [true, false, false], 'only a model that plainly does not write is taken off a list');
     assert.deepStrictEqual(['gemini-3.5-transcribe', 'gemini-4-neon'].map(S[3455007].mute), [true, false]);
+  });
+  await test('each model of a maker goes on the list its name is a phrase of, and what else a maker offers on none', async () => {
+    const is = (maker, ids) => Object.fromEntries(ids.map(id => [id, does(maker, id)]));
+    assert.deepStrictEqual(is(42858, ['gpt-image-2.6-flare', 'chatgpt-image-latest', 'text-embedding-3-large', 'omni-moderation-latest', 'whisper-1', 'tts-1-hd', 'gpt-4o-search-preview', 'o4-mini-deep-research', 'gpt-3.5-turbo-instruct', 'gpt-5.1-codex', 'sora-2', 'dall-e-3', 'gpt-4o', 'gpt-6.1-terra-healthcare']),
+      { 'gpt-image-2.6-flare': 'image', 'chatgpt-image-latest': '', 'text-embedding-3-large': '', 'omni-moderation-latest': '', 'whisper-1': '', 'tts-1-hd': '', 'gpt-4o-search-preview': '', 'o4-mini-deep-research': '', 'gpt-3.5-turbo-instruct': '', 'gpt-5.1-codex': '', 'sora-2': '', 'dall-e-3': '', 'gpt-4o': 'chat', 'gpt-6.1-terra-healthcare': 'chat' });
+    assert.deepStrictEqual(is(3423948, ['grok-imagine-image-2.0', 'grok-imagine-video-1.5-lite', 'grok-2-vision-1212', 'grok-4.7-fast']), { 'grok-imagine-image-2.0': 'image', 'grok-imagine-video-1.5-lite': 'video', 'grok-2-vision-1212': '', 'grok-4.7-fast': 'chat' });
+    assert.deepStrictEqual(is('muse', ['muse-image-2.0', 'muse-wonder-1.0', 'muse-spark-1.3-contributor', 'muse-embed-1']), { 'muse-image-2.0': 'image', 'muse-wonder-1.0': 'chat', 'muse-spark-1.3-contributor': '', 'muse-embed-1': '' });
+    assert.deepStrictEqual(is(3455007, ['gemini-omni-1.2-flash', 'gemini-3.1-flash-lite-image', 'gemini-nano-banana-2.1', 'gemini-embedding-001', 'gemini-2.5-computer-use-preview-10-2025', 'gemini-robotics-er-1.6', 'gemini-2.5-flash-native-audio-latest', 'gemma-3-27b-it', 'aqa', 'gemini-3.1-pro-preview']),
+      { 'gemini-omni-1.2-flash': 'video', 'gemini-3.1-flash-lite-image': 'image', 'gemini-nano-banana-2.1': 'image', 'gemini-embedding-001': '', 'gemini-2.5-computer-use-preview-10-2025': '', 'gemini-robotics-er-1.6': '', 'gemini-2.5-flash-native-audio-latest': '', 'gemma-3-27b-it': '', 'aqa': '', 'gemini-3.1-pro-preview': 'chat' });
+    assert.deepStrictEqual(is('', ['llama-4-maverick', 'qwen3-embedding-8b', 'llama-guard-4', 'qwen-image-2', 'mistral-small-instruct', 'bge-reranker-v2']), { 'llama-4-maverick': 'chat', 'qwen3-embedding-8b': '', 'llama-guard-4': '', 'qwen-image-2': '', 'mistral-small-instruct': 'chat', 'bge-reranker-v2': '' }, 'a service of any maker\'s models');
   });
 
   // several connections to one AI app, kept on the member's Follow of it

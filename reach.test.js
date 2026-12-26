@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('assert'), crypto = require('crypto');
 const sitekey = require('./sitekey'), mail = require('./mail');
-require('./skills').stub(); require('./skills').put('KnowWhatOtherServicesMean', 'A line for each.\n\nwrite to me no more: stop, unsubscribe, arrêt');      // the words that ask for no more (theirwords.js)
+require('./skills').stub();
 const T = { EmailStopped: 11, EmailBounced: 12, EmailReported: 13, TextStopped: 14, SignInText: 15, EmailsYouGet: 20, AWS: 30, twilio: 31 }, HOME = 2, VOID = 44395;
 const KINDS = [{ key: 'messages', id: 21, name: 'Messages', about: 'Someone <wrote> to you' }, { key: 'loops', id: 22, name: 'Loops', about: '' }, { key: 'alerts', id: 23, name: 'Alerts', about: '' }];
 // a ledger of links alone, as this file asks it: a chain with `voids` takes the link it names away

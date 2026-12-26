@@ -3,7 +3,7 @@
 'use strict';
 const Sx = require('../say');
 const ledgerOrder = require('../ledgerorder');
-const { BORN } = require('../born'), { means } = require('../theirwords'), { has, GENERIC } = require('../aimakers'), { INCLUDE, ENTITY, VOID } = require('../ids');
+const { BORN } = require('../born'), { NAMED, has, GENERIC, isSmall } = require('../aimakers'), { INCLUDE, ENTITY, VOID } = require('../ids');
 const N = Number;
 module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf, twinAmong, PLAIN, tryIt, held, last }) => {
   /* ---------- New Models ----------
@@ -28,13 +28,14 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
        its price    none: answers by it are costed once a price is set under @InputPrice and @OutputPrice (or @ImagePrice) */
   const snapOf = id => String(id).toLowerCase().replace(/[-_](\d{4}-\d{2}-\d{2}|\d{8}|\d{6}|\d{4}|\d{3}|\d{2}-\d{2})$/, '');
   // `also`: the ids the ledger says a model goes by besides the one it is listed under (@OtherModelIDs): model id → the other. An id is read as the line it belongs to
-  const canon = (id, also) => (also && also.get(snapOf(id).replace(/-(preview|exp|experimental)$/, ''))) || String(id);
+  // an early model without the word that says so, and what follows it ("gemini-4-pro-preview-09" is the preview of gemini-4-pro): aimakers.js, NAMED
+  const plainly = id => { const w = String(id).split('-'), at = w.findIndex((x, i) => i > 0 && NAMED.means('early', x)); return at > 0 ? w.slice(0, at).join('-') : String(id); };
+  const canon = (id, also) => (also && also.get(plainly(snapOf(id)))) || String(id);
   const genOf = (id, also) => { const m = /(\d+(?:\.\d+)?)/.exec(canon(id, also).replace(/^[a-z]+-/i, '')); return m ? N(m[1]) : 0; };
   // a model's version as numbers ("gpt-6.2-astra" 6.2, "claude-opus-5-5" 5.5), its line as its name without them ("gpt-#-astra")
   const verOf = (id, also) => (snapOf(canon(id, also)).match(/\d+/g) || []).map(Number);
   const cmpVer = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] || 0) - (b[i] || 0); if (d) return d; } return 0; };
   const lineOf = (id, also) => snapOf(canon(id, also)).replace(/\d+(?:[._-]\d+)*/g, '#');
-  const isSmall = id => means('small', String(id).replace(/nano-banana/i, 'banana'));      // Nano Banana is a name, not a size
   const succeeds = (id, first, also) => !!first && lineOf(id, also) === lineOf(first, also) && cmpVer(verOf(id, also), verOf(first, also)) > 0 && !isSmall(id);
   // The order of a list of versions with new ones placed in it (each { model }): the first keeps its place unless a new one
   // succeeds it; any other goes below the first, before the first version with a lower number, a small one after its equals
@@ -54,7 +55,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
     const known = new Set(listed.flatMap(m => [String(m).toLowerCase(), snapOf(m), canon(m, also).toLowerCase()])), plain = new Set(offered.map(m => String(m.id).toLowerCase()));
     const onLedger = m => known.has(String(m.id).toLowerCase()) || known.has(snapOf(m.id));
     const fresh = offered.filter(m => {
-      const id = String(m.id).toLowerCase(), base = snapOf(id), preview = id.replace(/-(preview|exp|experimental)(-.*)?$/, '');
+      const id = String(m.id).toLowerCase(), base = snapOf(id), preview = plainly(id);
       if (onLedger(m) || GENERIC(id) || passed(id)) return false;                        // a shortcut, not a model; or one of a line its maker went on from
       if (base !== id && plain.has(base)) return false;                                 // a snapshot of a model offered under its own name
       if (preview !== id && (plain.has(preview) || known.has(preview))) return false;   // a preview of one offered or listed plainly
@@ -86,7 +87,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
   }
   // Written under the ledger's writer lock, as the member: a list of versions (or of picture or video models) in its new order.
   // fresh: new models ({ id, created, name }), each written as an entity under it; again: handles of versions on it to place once
-  // more as a new one is placed; and a version whose model does not write (see SPOKEN) is taken off a list of versions.
+  // more as a new one is placed; and a version whose model does not write is taken off a list of versions.
   // { made: [{ handle, name, model, kind, place, list, first, lead }], gone: [{ handle, model }], moved: [{ handle, model, place }] }
   async function settle(site, me, app, kind, list, { fresh = [], again = [] } = {}) {
     const also = await retired.also(await listedOn(app, kind));

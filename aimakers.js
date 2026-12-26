@@ -8,7 +8,7 @@
      drawModel, service.draw, service.film                 pictures and videos */
 const stream = require('./stream'), outbound = require('./outbound'), webpages = require('./webpages'), standard = require('./answer');
 const Sx = require('./say');
-const { means } = require('./theirwords'), retirement = require('./apps/3895802.retired'), ID = require('./ids'), N = Number;
+const theirs = require('./theirwords'), { means } = theirs, retirement = require('./apps/3895802.retired'), ID = require('./ids'), N = Number;
 const skill = require('./skills').reads({
   GoOnFromYourLastWords: { needs: 'words' }
 });
@@ -17,7 +17,22 @@ const MEDIA = require('./numbers')({ pictures: 'PicturesInAnAnswer', videos: 'Vi
 const MB = 1024 * 1024;
 const SECONDS = require('./numbers')({ least: 'SecondsOfTheShortestVideo', most: 'SecondsOfTheLongestVideo', usual: 'SecondsOfAUsualVideo' });          // the length of a video an AI asks for, in seconds
 const base = (env, or) => String(process.env[env] || or).replace(/\/+$/, '');       // the address of each service; a test points these at a stand-in
-const pick = (ids, order) => { for (const re of order) { const hit = ids.find(id => re.test(id)); if (hit) return hit; } return ids[0] || ''; };
+/* What a model is for, by its name: the skill #TellWhatAModelIsForByItsName, a line for each list a maker's models stand on (theirwords.js). A new model lands on
+   the list its name is a phrase of, and one that is named in a new way is added to the line there: no name of a model is typed here. */
+const NAMED = theirs.of('TellWhatAModelIsForByItsName', {
+  means: { speaks: 'a model speaks or listens', mute: 'a model writes no answer', early: 'a model is an early one', shortcut: 'a name is a shortcut', plain: 'a word of a name is no size' },
+  which: { list: 'a model goes on', none: 'a model goes on no list of', changes: 'a video is changed by', begins: 'a connection begins with' } });
+const LISTS = { versions: 'chat', imagemodels: 'image', videomodels: 'video' };      // what a list of models is for, by the end of the handle it was born with
+// a model that plainly does not write: it speaks or listens, or does something else than answering (New Models takes it off a list of versions)
+const mute = (maker, id) => NAMED.means('speaks', id) || NAMED.means('mute', id) || (!!maker && NAMED.is('none', maker, id));
+// what a model of this maker does: 'chat' (it answers), 'image', 'video', or '' where its name says neither. A service of any maker's models: whether it writes
+const does = (maker, id) => { if (!maker) return mute('', id) ? '' : 'chat';
+  const l = NAMED.which('list', id), kind = l ? LISTS[(/(versions|imagemodels|videomodels)$/.exec(l.born) || [])[1]] || '' : '';
+  return kind === 'chat' ? (mute(maker, id) ? '' : kind) : NAMED.means('speaks', id) ? '' : kind; };
+const isSmall = id => means('small', NAMED.without('plain', id));      // (Nano Banana is a name, not a size)
+// several models by their names alone, the best first: a small one after the others, then the higher number, then as they came (the newest first, where a maker says when)
+const numberIn = id => N(((/\d+(?:[.-]\d{1,2}(?!\d))?/.exec(String(id)) || ['0'])[0]).replace('-', '.')) || 0;
+const best = ids => ids.map((id, at) => ({ id, at, small: isSmall(id) ? 1 : 0, n: numberIn(id) })).sort((a, b) => a.small - b.small || b.n - a.n || a.at - b.at).map(x => x.id);
 
 // A question that only reads (a key's list of models, how far a video has come) is asked once more when the line fails
 // before anything comes back: a connection the service closed while it stood idle fails on its next use, at once, and
@@ -47,19 +62,19 @@ const ALLOWS = require('./numbers')({ lately: 'AnswersACostIsReckonedBy', goesOn
 const unstreamed = new Set();
 async function askLong(url, { headers, body, ms, shape, plain = body, hears }) {
   const at = url.split('?')[0] + ' ' + String(body.model || '');
-  if (!unstreamed.has(at)) { const r = await stream.long(url, { headers, body, ms: ms || ALLOWS.wait, shape, hears }); if (r.status !== 400 || !/stream/i.test(errText(r.data))) return r; if (unstreamed.size > 500) unstreamed.clear(); unstreamed.add(at); }
+  if (!unstreamed.has(at)) { const r = await stream.long(url, { headers, body, ms: ms || ALLOWS.wait, shape, hears }); if (r.status !== 400 || !means('whole', errText(r.data))) return r; if (unstreamed.size > 500) unstreamed.clear(); unstreamed.add(at); }
   return call(url.replace(':streamGenerateContent?alt=sse', ':generateContent'), { method: 'POST', ms: ms || ALLOWS.wait, headers, body: plain });
 }
 // whether a service refused a question for the room it asked for: more than this model can write
-const roomy = r => r.status === 400 && /max[ _]?(?:completion[ _]|output[ _])?tokens|output tokens/i.test(errText(r.data));
+const roomy = r => r.status === 400 && means('room', errText(r.data));
 // Whether a key's list of models offers one: by its name, or as a dated or numbered release of it ("claude-opus-5-5-20261001",
 // "gemini-4-carbon-001", "-latest"), which the service takes by the plain name too. A longer name is another model:
 // "claude-opus-5" is not offered by "claude-opus-5-5".
-const has = (offered, model) => offered.some(id => id === model || (id.startsWith(model + '-') && /^(\d{8}|\d{4}-\d{2}-\d{2}|\d{3}|latest)$/.test(id.slice(model.length + 1))));
+const has = (offered, model) => offered.some(id => id === model || (id.startsWith(model + '-') && (r => /^(\d{8}|\d{4}-\d{2}-\d{2}|\d{3})$/.test(r) || (!r.includes('-') && GENERIC(r)))(id.slice(model.length + 1))));
 // A name that is a shortcut, not a model: "gemini-pro-latest", "chatgpt-4o-latest", "gemini-flash-latest" point at whatever
 // model their maker puts behind them that day. Mench routes by its own lists, so such a name is never a version of an app
 // here: not read as one, not written as one, not answered as.
-const GENERIC = model => /(^|[-_.:/])latest($|[-_.:])/i.test(String(model || ''));
+const GENERIC = model => NAMED.means('shortcut', model);
 // Which models an intent asks of an app: the one it answers with today, every one of its versions, or one by its own id
 const LATEST = '\u0000latest', EACH = '\u0000each';
 // How far an answer may go on the web: searches and pages read in one request, the words one page may take, and how often a
@@ -141,14 +156,14 @@ const b64url = p => 'data:' + p.type + ';base64,' + p.b64;
 // its own, written on the ledger by the version that answered. { bytes } or { error }.
 const drawMemo = new Map(), ring = key => require('crypto').createHash('sha256').update(String(key)).digest('hex').slice(0, 24);
 // The model is the first on the app's list on the ledger (@GrokImageModels, @GeminiAIVideoModels...) that the key can
-// use; when the key offers none of those, the best its own list has; when even that finds none, the first on the
-// ledger's list, for the service to accept or refuse. A key's list that did not arrive says nothing about the key:
+// use; when the key offers none of those, the best of its own list that does it (`kind`); when even that finds none, the first on
+// the ledger's list, for the service to accept or refuse. A key's list that did not arrive says nothing about the key:
 // the ledger's first model is tried then too, and the service says itself what is wrong if something is. That choice
 // is not remembered, so the list is asked for again the next time.
-async function drawModel(who, key, list, order, ledger = []) {
-  const k = who + ':' + ring(key) + ':' + ledger.join(','), had = drawMemo.get(k);
+async function drawModel(who, maker, kind, key, list, ledger = []) {
+  const k = who + ':' + kind + ':' + ring(key) + ':' + ledger.join(','), had = drawMemo.get(k);
   if (had && Date.now() - had.at < 600000) return had.model;
-  const ids = await list(), model = ids ? (ledger.find(m => has(ids, m)) || order.map(re => ids.find(id => re.test(id))).find(Boolean) || ledger[0] || '') : ledger[0] || '';
+  const ids = await list(), model = ids ? (ledger.find(m => has(ids, m)) || best(ids.filter(id => does(maker, id) === kind))[0] || ledger[0] || '') : ledger[0] || '';
   if (drawMemo.size > 2000) drawMemo.clear();
   if (ids) drawMemo.set(k, { at: Date.now(), model });
   return model;
@@ -191,8 +206,8 @@ function secondsOf(bytes) {
   });
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
-// Whether a reply was cut short: 'line', the connection broke while it was written; 'late', it was waited for as long as its member waits; 'room', it had used up what it may write (each maker's own word for that)
-const shortOf = (r, why) => r && r.cut ? r.late ? 'late' : 'line' : /^(length|max_tokens|MAX_TOKENS|max_output_tokens|model_context_window_exceeded)$/.test(String(why || '')) ? 'room' : '';
+// Whether a reply was cut short: 'line', the connection broke while it was written; 'late', it was waited for as long as its member waits; 'room', it had used up what it may write (each maker's own word for that: theirwords.js)
+const shortOf = (r, why) => r && r.cut ? r.late ? 'late' : 'line' : why && means('used', why, true) ? 'room' : '';
 /* A question asked to the end. Where the reply was cut short, the same model is shown its own words so far and goes on from the last of them, some times at the most
    (@TimesACutAnswerGoesOn), with no tool of its own; all of it is paid for, and counted. What is not whole then is handed on as far as it goes (answer.js reads it so),
    unless hardly anything had come. `on`: how often it went on; `short`: why it is not whole even so. */
@@ -209,14 +224,6 @@ async function askWhole(service, key, model, system, parts, opts = {}) {
 }
 const clip = s => Math.min(SECONDS.most, Math.max(SECONDS.least, Math.round(N(s) || SECONDS.usual)));
 
-// A model that speaks or listens rather than writes (a voice or live model, speech to text) answers no intent: GPT-Live 1.1 is
-// OpenAI's voice model, offered by the same list as its writing models, and asked to write it only refuses
-const SPOKEN = /(^|[-_.])(live|voice|speech|realtime|audio|tts|transcribe|transcription)([-_.]|$)/i;
-const geminiWrites = id => /^gemini/.test(id) && !/(embedding|tts|image|banana|live|audio|transcribe|robotics|computer-use|aqa)/.test(id);
-// Google's picture models were first named after the Gemini they are made from ("gemini-3.1-flash-image" is Nano Banana 2) and
-// carry their own number since ("gemini-nano-banana-3"). A picture model is told by either name, and the ledger says which older
-// one goes by which newer (@OtherModelIDs), so a new one is known as newer than the one listed and takes its place.
-const geminiDraws = id => /(image|banana)/.test(id) && !/(embedding|tts|live|audio)/.test(id);
 /* Looking things up. A maker's own search, run by it while its model answers, on the member's key: what a model is told of it goes with it
    (`opts.web`), so that one that is asked without it is not told that it can. Every answer says which pages it cites (webpages.js): `pages`,
    marked in its words, and `opened`, those it was shown (`read`: those it opened).
@@ -245,17 +252,17 @@ async function lookUp(who, root, key, model, system, parts, opts, include = '') 
   return text.trim() ? { text, used: took, ...(short ? { short } : {}), ...(calls.length ? { web: true, pages, opened } : {}) }
     : { ...fault(r.status === 200 ? 500 : r.status, who, r.data, r.status === 200 ? (r.data.incomplete_details || {}).reason || r.data.status || '' : undefined), ...(took ? { used: took } : {}) };
 }
+// maker: the app whose lines tell its models apart (by its id, or the handle it was born with), or '' for a service of any maker's models. tokens: what it calls the room of an answer.
+// draws, films: whether it is asked for pictures and videos here, bytes: that it hands a picture over as bytes only where asked to.
 // looks: how it looks things up: 'responses', as above, or the name of a tool of the same chat (OpenRouter's). shows: `include`, above
-const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: call = call0, exact = false, batches = false, edits = '', looks = '', shows = '' } = {}) => ({
-  who, video: false, inline: 15 * MB, total: 24 * MB, url: true, formats: null, draws: !!draws, films: !!films, web: !!looks,
-  chat: id => keep(String(id)),          // whether a model of this service answers intents
-  mute: id => SPOKEN.test(String(id)),   // one that plainly does not write (New Models takes it off a list of versions)
+const openaiLike = (who, env, url, maker, tokens, { via: call = call0, exact = false, batches = false, draws = false, films = false, bytes: inBytes = false, edits = '', looks = '', shows = '' } = {}) => ({
+  who, video: false, inline: 15 * MB, total: 24 * MB, url: true, formats: null, draws, films, web: !!looks,
+  mute: id => mute(maker, id),               // whether a model of this service plainly answers no intent
   // the model a key makes pictures or video with: the ledger's list first (see drawModel)
   async pickMedia(key, kind, ledger) {
-    const order = kind === 'video' ? films : draws;
-    if (!order) return '';
+    if (!(kind === 'video' ? films : draws)) return '';
     const list = async () => { const r = await call(base(env, url) + '/models', { headers: { authorization: 'Bearer ' + key } }); return r.status === 200 && r.data && Array.isArray(r.data.data) ? r.data.data.sort((a, b) => N(b.created || 0) - N(a.created || 0)).map(m => String(m.id)) : null; };
-    return drawModel(who + ':' + kind, key, list, order, ledger);
+    return drawModel(who, maker, kind, key, list, ledger);
   },
   /* one picture: { bytes, model, used } (used: the tokens, from a model priced by the token) or { error }. `of`: one there is, to
      change: { kind, bytes, type, change }. Each maker takes it in its own way (`edits`: OpenAI a list of addresses, xAI one
@@ -264,7 +271,7 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: cal
   async draw(key, prompt, model, of = null) {
     if (!draws) return { error: Sx('SayDoesNotMakePicturesHere033w', "{} does not make pictures here", who) };
     if (!model) return { error: Sx('SayYourKeyOffersNoModelThatMakesPictures3tf0', "Your {} key offers no {model} that makes pictures", who) };
-    const auth = { authorization: 'Bearer ' + key }, asIs = /^dall-e|^grok/.test(model) ? { response_format: 'b64_json' } : {}, ask = (to, body) => call(base(env, url) + to, { method: 'POST', ms: 240000, headers: auth, body });
+    const auth = { authorization: 'Bearer ' + key }, asIs = inBytes ? { response_format: 'b64_json' } : {}, ask = (to, body) => call(base(env, url) + to, { method: 'POST', ms: 240000, headers: auth, body });
     let r = null;
     if (of && of.kind === 'photo' && of.change && edits) {
       const say = { model, prompt: String(of.change).slice(0, 3000), n: 1, ...asIs };
@@ -286,8 +293,8 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: cal
     const ask = async (to, body) => { const r = await call(base(env, url) + to, { method: 'POST', ms: 60000, headers: auth, body }), id = r.status === 200 && r.data ? String(r.data.request_id || r.data.id || '') : ''; return { r, id: /^[\w-]{1,200}$/.test(id) ? id : '' }; };
     const plain = { duration: want, aspect_ratio: '16:9', resolution: '720p' }, long = of && of.kind === 'video' ? await secondsOf(of.bytes) : null, fits = (least, most) => long === null || (long >= least && long <= most);
     let id = '', r = null;
-    if (of && of.kind === 'video' && /mp4/.test(of.type)) {
-      const by = 'grok-imagine-video', video = { url: dataUrl(of) };
+    if (of && of.kind === 'video' && /mp4/.test(of.type) && NAMED.said('changes', maker)) {
+      const by = NAMED.said('changes', maker), video = { url: dataUrl(of) };
       if (of.extend && fits(2, 15)) ({ id, r } = await ask('/videos/extensions', { model: by, prompt: String(of.extend).slice(0, 3000), duration: Math.min(10, want), video }));
       else if (of.change && fits(0, 8.7)) ({ id, r } = await ask('/videos/edits', { model: by, prompt: String(of.change).slice(0, 3000), video }));
       if (id) model = by;
@@ -310,15 +317,15 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: cal
   async models(key) {
     const r = await call(base(env, url) + '/models', { headers: { authorization: 'Bearer ' + key } });
     if (r.status !== 200 || !r.data || !Array.isArray(r.data.data)) return fault(r.status || 500, who, r && r.data);
-    const ids = r.data.data.sort((a, b) => N(b.created || 0) - N(a.created || 0)).map(m => String(m.id)).filter(keep);
-    return { models: ids, first: pick(ids, order) };
+    const ids = r.data.data.sort((a, b) => N(b.created || 0) - N(a.created || 0)).map(m => String(m.id)).filter(id => does(maker, id) === 'chat');
+    return { models: ids, first: (maker ? best(ids) : ids)[0] || '' };
   },
   // every model the key can use, for New Models (apps/3895802.find.js, discover): each with when it came out (seconds) and what the service calls it
   async catalog(key) {
     const r = await call(base(env, url) + '/models', { headers: { authorization: 'Bearer ' + key } });
     if (r.status !== 200 || !r.data || !Array.isArray(r.data.data)) return fault(r.status || 500, who, r && r.data);
-    const all = r.data.data.filter(m => m && m.id).map(m => ({ id: String(m.id), created: N(m.created) || 0, name: '', last: retirement.dayOf(m.shutdown_date) })), any = (pats, id) => !!pats && pats.some(x => x.test(id));
-    return { chat: all.filter(m => keep(m.id)), image: all.filter(m => any(draws, m.id)), video: all.filter(m => any(films, m.id)), days: r.data.data.some(m => m && 'shutdown_date' in m) };      // days: it says of each the day it ends (OpenAI), so none ends unsaid
+    const all = r.data.data.filter(m => m && m.id).map(m => ({ id: String(m.id), created: N(m.created) || 0, name: '', last: retirement.dayOf(m.shutdown_date) })), of = kind => all.filter(m => does(maker, m.id) === kind);
+    return { chat: of('chat'), image: draws ? of('image') : [], video: films ? of('video') : [], days: r.data.data.some(m => m && 'shutdown_date' in m) };      // days: it says of each the day it ends (OpenAI), so none ends unsaid
   },
   // whether its maker knows no model of this id any more
   async gone(key, id) { return (await call(base(env, url) + '/models/' + encodeURIComponent(id), { headers: { authorization: 'Bearer ' + key } })).status === 404; },
@@ -385,13 +392,13 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: cal
 // `url`: whether it fetches a photo by its address; `formats`: the photo types it reads, when it does not read them all.
 const SERVICES = {
   [ID.CLAUDE]: {                                                 // @Claude
-    who: Sx.late(() => Sx('SayAnthropic', "{Anthropic}")), where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'console.anthropic.com')), starts: 'sk-ant-', video: false, inline: 3.7 * MB, total: 22 * MB, url: true, formats: null,
-    chat: id => /^claude/.test(String(id)), mute: () => false,
+    who: Sx.late(() => Sx('SayAnthropic', "{Anthropic}")), where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'console.anthropic.com')), video: false, inline: 3.7 * MB, total: 22 * MB, url: true, formats: null,
+    mute: id => mute(ID.CLAUDE, id),
     async models(key) {
       const r = await call(base('AI_BASE_CLAUDE', 'https://api.anthropic.com/v1') + '/models?limit=100', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' } });
       if (r.status !== 200 || !r.data || !Array.isArray(r.data.data)) return fault(r.status || 500, 'Anthropic', r && r.data);
       const ids = r.data.data.map(m => String(m.id));
-      return { models: ids, first: pick(ids, [/sonnet/, /opus/, /haiku/]) };
+      return { models: ids, first: best(ids)[0] || '' };
     },
     async catalog(key) {
       const r = await call(base('AI_BASE_CLAUDE', 'https://api.anthropic.com/v1') + '/models?limit=100', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' } });
@@ -475,13 +482,13 @@ const SERVICES = {
       return text.trim() ? { text, used: got, ...(short ? { short } : {}), ...(looked ? { web: true, pages, opened: seen } : {}) } : { ...fault(r && r.status === 200 ? 500 : r ? r.status : 0, 'Anthropic', r && r.data, r && r.status === 200 ? (r.data && r.data.stop_reason) || '' : undefined), ...(got ? { used: got } : {}) };
     }
   },
-  [ID.CHATGPT]: { ...openaiLike(Sx.late(() => Sx('SayOpenAI9wo9', "{OpenAI}")), 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|image|tts|transcribe|embedding|moderation|search|instruct|codex)/.test(id) && !SPOKEN.test(id), [/^gpt-5(?!.*(mini|nano))/, /^gpt-4o$/, /^gpt-/], 'max_completion_tokens', [/^gpt-image.*flare/, /^gpt-image-(?!.*mini)/, /^gpt-image/, /^dall-e-3/], null, { batches: true, edits: 'list', looks: 'responses', shows: 'web_search_call.action.sources' }),
-    where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'platform.openai.com')), starts: 'sk-' },      // @ChatGPT
-  [ID.GROK]: { ...openaiLike(Sx.late(() => Sx('SayXAI3c03', "{xAI}")), 'AI_BASE_GROK', 'https://api.x.ai/v1', id => /^grok/.test(id) && !/(image|imagine|vision)/.test(id) && !SPOKEN.test(id), [/^grok-(?!.*(mini|fast))/, /^grok/], 'max_tokens', [/^grok-imagine-image(?!.*video)/, /^grok-.*image/], [/^grok-imagine-video(?!.*lite)/, /^grok-imagine-video/, /^grok-.*video/], { edits: 'one', looks: 'responses' }),
-    where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'console.x.ai')), starts: 'xai-', formats: ['image/jpeg', 'image/png'] },      // @Grok: JPEG and PNG only
+  [ID.CHATGPT]: { ...openaiLike(Sx.late(() => Sx('SayOpenAI9wo9', "{OpenAI}")), 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', ID.CHATGPT, 'max_completion_tokens', { draws: true, batches: true, edits: 'list', looks: 'responses', shows: 'web_search_call.action.sources' }),
+    where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'platform.openai.com')) },      // @ChatGPT
+  [ID.GROK]: { ...openaiLike(Sx.late(() => Sx('SayXAI3c03', "{xAI}")), 'AI_BASE_GROK', 'https://api.x.ai/v1', ID.GROK, 'max_tokens', { draws: true, films: true, bytes: true, edits: 'one', looks: 'responses' }),
+    where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'console.x.ai')), formats: ['image/jpeg', 'image/png'] },      // @Grok: JPEG and PNG only
   // @Muse: Meta's Muse models, through the Meta Model API, which speaks OpenAI's Chat Completions. Pictures by Muse Image.
-  muse: { ...openaiLike(Sx.late(() => Sx('SayMeta', "{Meta}")), 'AI_BASE_MUSE', 'https://api.meta.ai/v1', id => /^muse-(spark|wonder|ember)/.test(id) && !/(contributor|image|voice|transcribe)/.test(id) && !SPOKEN.test(id), [/^muse-wonder/, /^muse-spark/, /^muse/], 'max_completion_tokens', [/^muse-image/], null, { edits: 'file', looks: 'responses' }),
-    where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'dev.meta.ai')), starts: '' },
+  muse: { ...openaiLike(Sx.late(() => Sx('SayMeta', "{Meta}")), 'AI_BASE_MUSE', 'https://api.meta.ai/v1', 'muse', 'max_completion_tokens', { draws: true, edits: 'file', looks: 'responses' }),
+    where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'dev.meta.ai')) },
   // @OpenRouter: the models of every maker through one key, by OpenRouter, which speaks OpenAI's Chat Completions. Its
   // list of models is the same for every key and names each model's prices, so a key is tried where OpenRouter says
   // whose it is (GET /key), and what an answer cost is what OpenRouter says it charged for it (usage.cost). `open`: the
@@ -489,8 +496,8 @@ const SERVICES = {
   // version on the ledger, with its prices, the first time it answers.
   openrouter: (() => {
     const root = () => base('AI_BASE_OPENROUTER', 'https://openrouter.ai/api/v1'), auth = key => ({ authorization: 'Bearer ' + key });
-    const svc = openaiLike(Sx.late(() => Sx('SayOpenRouter8gl4', "{OpenRouter}")), 'AI_BASE_OPENROUTER', 'https://openrouter.ai/api/v1', () => true, [/^openrouter\/auto$/], 'max_tokens', null, null, { exact: true, looks: 'openrouter:web_search' });
-    const writes = m => { const out = (m.architecture && m.architecture.output_modalities) || ['text']; return Array.isArray(out) && out.includes('text') && !out.includes('image') && !out.includes('audio') && !SPOKEN.test(String(m.id)) && /^[\w.:/-]{1,120}$/.test(String(m.id)); };
+    const svc = openaiLike(Sx.late(() => Sx('SayOpenRouter8gl4', "{OpenRouter}")), 'AI_BASE_OPENROUTER', 'https://openrouter.ai/api/v1', '', 'max_tokens', { exact: true, looks: 'openrouter:web_search' });
+    const writes = m => { const out = (m.architecture && m.architecture.output_modalities) || ['text']; return Array.isArray(out) && out.includes('text') && !out.includes('image') && !out.includes('audio') && !NAMED.means('speaks', m.id) && /^[\w.:/-]{1,120}$/.test(String(m.id)); };
     let listed = { at: 0, rows: [] };
     const list = async key => {
       if (Date.now() - listed.at < 3600000 && listed.rows.length) return listed.rows;
@@ -501,13 +508,13 @@ const SERVICES = {
     };
     // a price for one token, as a price for a million of them: null where OpenRouter names none (a model whose price depends on where it is sent)
     const perMillion = x => { const v = N(x); return x !== undefined && x !== null && x !== '' && Number.isFinite(v) && v >= 0 ? Math.round(v * 1e12) / 1e6 : null; };
-    return { ...svc, catalog: undefined, open: true, where: Sx.late(() => Sx('SayUnderKeys7c16', "{}, under Keys", 'openrouter.ai')), starts: 'sk-or-',
+    return { ...svc, catalog: undefined, open: true, where: Sx.late(() => Sx('SayUnderKeys7c16', "{}, under Keys", 'openrouter.ai')),
       async models(key) {
         const who = await call(root() + '/key', { headers: auth(key) });
         if (who.status !== 200) return fault(who.status || 500, 'OpenRouter', who && who.data);
         const rows = await list(key); if (rows.error) return rows;
-        const ids = rows.map(m => String(m.id));
-        return { models: ids, first: pick(ids, [/^openrouter\/auto$/]) };
+        const ids = rows.map(m => String(m.id)), begins = NAMED.said('begins', 'openrouter');
+        return { models: ids, first: ids.includes(begins) ? begins : ids[0] || '' };
       },
       // what OpenRouter lists for one model: its name, and its prices in US dollars a million tokens
       async listing(key, model) {
@@ -516,26 +523,26 @@ const SERVICES = {
       } };
   })(),
   [ID.GEMINI]: {                                                 // @GeminiAI: the one that watches video
-    who: Sx.late(() => Sx('SayGoogle', "{Google}")), where: Sx.late(() => Sx('SayUnderGetAPIKey6p50', "{}, under Get API key", 'aistudio.google.com')), starts: 'AIza', video: true, inline: 15 * MB, total: 15 * MB, url: false, formats: null,
-    chat: id => geminiWrites(String(id)), mute: id => /(embedding|tts|image|banana|live|audio|transcribe|robotics|computer-use|aqa)/.test(String(id)),
+    who: Sx.late(() => Sx('SayGoogle', "{Google}")), where: Sx.late(() => Sx('SayUnderGetAPIKey6p50', "{}, under Get API key", 'aistudio.google.com')), video: true, inline: 15 * MB, total: 15 * MB, url: false, formats: null,
+    mute: id => mute(ID.GEMINI, id),
     async models(key) {
       const r = await call(base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta') + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
       if (r.status !== 200 || !r.data || !Array.isArray(r.data.models)) return fault(r.status === 400 ? 401 : r.status || 500, 'Google', r && r.data);
-      const ids = r.data.models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).replace(/^models\//, '')).filter(geminiWrites);
-      return { models: ids, first: pick(ids, [/pro(?!.*(preview|exp))/, /flash(?!.*(lite|preview|exp))/, /^gemini/]) };
+      const ids = r.data.models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).replace(/^models\//, '')).filter(id => does(ID.GEMINI, id) === 'chat');
+      return { models: ids, first: best(ids)[0] || '' };
     },
     async catalog(key) {      // Google says nothing of when a model came out: New Models goes by the number in its name
       const r = await call(base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta') + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
       if (r.status !== 200 || !r.data || !Array.isArray(r.data.models)) return fault(r.status === 400 ? 401 : r.status || 500, 'Google', r && r.data);
-      const all = r.data.models.filter(m => m && m.name && (m.supportedGenerationMethods || []).includes('generateContent')).map(m => ({ id: String(m.name).replace(/^models\//, ''), created: 0, name: String(m.displayName || '') })).filter(m => /^gemini/.test(m.id));
-      return { chat: all.filter(m => geminiWrites(m.id)), image: all.filter(m => geminiDraws(m.id)), video: [] };
+      const all = r.data.models.filter(m => m && m.name && (m.supportedGenerationMethods || []).includes('generateContent')).map(m => ({ id: String(m.name).replace(/^models\//, ''), created: 0, name: String(m.displayName || '') })), of = kind => all.filter(m => does(ID.GEMINI, m.id) === kind);
+      return { chat: of('chat'), image: of('image'), video: of('video') };
     },
     async gone(key, id) { return (await call(base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta') + '/models/' + encodeURIComponent(id), { headers: { 'x-goog-api-key': key } })).status === 404; },
     draws: true, films: true,
     async pickMedia(key, kind, ledger) {
       const root = base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta');
       const list = async () => { const r = await call(root + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } }); return r.status === 200 && r.data && Array.isArray(r.data.models) ? r.data.models.map(m => String(m.name).replace(/^models\//, '')) : null; };
-      return drawModel('Google:' + kind, key, list, kind === 'video' ? [/omni(?!.*lite)/, /omni/, /veo/] : [/nano-banana-\d(?!.*lite)/, /flash-image(?!.*lite)/, /-image(?!.*lite)/, /image|banana/], ledger);
+      return drawModel('Google', ID.GEMINI, kind, key, list, ledger);
     },
     async draw(key, prompt, model, of = null) {              // of: a picture there is, to change: it goes with the words
       const root = base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta');
@@ -648,11 +655,10 @@ const connsOf = v => { let j = null; try { j = JSON.parse(v); } catch (e) { retu
    In a test, AI_BASE_ENDPOINTS names a stand-in for an address: "https://the.address/v1=http://127.0.0.1:4011/compat/v1". */
 const standIns = () => String(process.env.AI_BASE_ENDPOINTS || '').split(',').map(x => x.trim().split('=')).filter(x => x.length === 2 && x[0] && x[1]).map(([a, b]) => [a.replace(/\/+$/, ''), b.replace(/\/+$/, '')]);
 const toEndpoint = (url, opts) => { for (const [from, to] of standIns()) if (url === from || url.startsWith(from + '/') || url.startsWith(from + '?')) return call(to + url.slice(from.length), opts); return outbound.call(url, opts); };
-const WRITES_TEXT = id => !SPOKEN.test(id) && !/(embed|rerank|moderation|whisper|tts|dall-e|image|guard)/i.test(id);
 const compat = new Map(), owns = new Map();
 function compatible(who, address) {
   const k = who + ' ' + address, had = compat.get(k); if (had) return had;
-  const svc = { ...openaiLike(who, '', address, WRITES_TEXT, [], 'max_tokens', null, null, { via: toEndpoint }), catalog: undefined, open: true, where: '', starts: '', address };
+  const svc = { ...openaiLike(who, '', address, '', 'max_tokens', { via: toEndpoint }), catalog: undefined, open: true, where: '', address };
   if (compat.size > 500) compat.clear();
   compat.set(k, svc);
   return svc;
@@ -662,7 +668,7 @@ function ownAddress(who) {
   const had = owns.get(who); if (had) return had;
   const to = k => { const t = String(k), i = t.indexOf(' '), address = i > 0 ? outbound.endpoint(t.slice(0, i)) : null; return address ? { svc: compatible(who, address), key: t.slice(i + 1) } : null; };
   const none = () => ({ error: Sx('SayThisConnectionHoldsNoAddressToAskRemoveItAnd2jme', "This {connection} holds no address to ask. Remove it, and connect again with the address of your service") });
-  const svc = { ...openaiLike(who, '', 'https://address.invalid', WRITES_TEXT, [], 'max_tokens'), catalog: undefined, open: true, own: true, where: '', starts: '',
+  const svc = { ...openaiLike(who, '', 'https://address.invalid', '', 'max_tokens'), catalog: undefined, open: true, own: true, where: '',
     models: async k => { const t = to(k); return t ? t.svc.models(t.key) : none(); },
     ask: async (k, ...rest) => { const t = to(k); return t ? t.svc.ask(t.key, ...rest) : none(); },
     pickMedia: async () => '', draw: async () => none(), film: async () => none(),
@@ -671,5 +677,5 @@ function ownAddress(who) {
   owns.set(who, svc);
   return svc;
 }
-module.exports = { MEDIA, MB, SECONDS, call, ALLOWS, has, GENERIC, LATEST, EACH, plusUsed, why, drawModel, wait, askWhole, SERVICES, planOf, clock, connsOf,
+module.exports = { MEDIA, MB, SECONDS, call, ALLOWS, NAMED, does, has, GENERIC, isSmall, LATEST, EACH, plusUsed, why, drawModel, wait, askWhole, SERVICES, planOf, clock, connsOf,
   compatible, ownAddress };

@@ -1,7 +1,7 @@
 // Phrases as an intent on the ledger says them, and what the words of other services mean (phrases.js, theirwords.js). Run: node phrases.test.js
 // What Mench is: https://mench.com/about
 'use strict';
-const assert = require('assert'), P = require('./phrases'), skills = require('./skills'), { means, of, KEY } = require('./theirwords'), tray = require('./tray');
+const assert = require('assert'), P = require('./phrases'), skills = require('./skills'), { means, of, KEY } = require('./theirwords');
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 const hits = (line, text, at) => P.pattern(P.listOf(line), at).test(P.flat(text));
@@ -19,16 +19,6 @@ test('marks, capitals and the seam of a joined word part words, and a phrase nev
   assert.strictEqual(P.pattern([]), null, 'no phrase matches nothing, and not everything');
 });
 
-/* What the site means by them at its first start is in tray.js until the ledger holds it. From then on it is changed there, and these are the words a test has */
-const first = tray.skills.find(s => s.key === KEY);
-skills.put(KEY, first ? first.words : `A line for each.
-
-a listing is live: active, live, listed, complete/completed, connected
-a listing is off: inactive, unlist*, not listed, notlisted, error*, disconnect*, reject*, paus*
-write to me no more: stop, unsubscribe, cancel, end, quit, arrêt, alto, baja
-a small version: mini, nano, lite, flash, ember, haiku
-out of credit: credit*, billing, insufficient quota, spend/spending limit*, per day, perday
-asked too often: per minute/second, perminute, rate limit*, too many requests`);
 test('a booking site is live, off, or neither, by the words of the line', () => {
   for (const w of ['ACTIVE', 'Listed', 'connected', 'COMPLETED']) assert.ok(means('live', w, true), w);
   for (const w of ['INACTIVE', 'unlisted', 'NOT_LISTED', 'Error: 4', 'disconnected', 'paused']) assert.ok(means('off', w) && !means('live', w, true), w);

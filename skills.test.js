@@ -116,10 +116,12 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     const read = ['.', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => f.endsWith('.js') && !/\.(test|page|menus|browser)\./.test(f) && !['server.js', 'manage.js', 'skills.js'].includes(f)).map(f => path.join(d, f)))
       .map(f => [f, fs.readFileSync(path.join(__dirname, f), 'utf8')]).filter(([, src]) => /require\('\.\.?\/skills'\)|\bskill: '/.test(src)).map(([f, src]) => [f, acorn.parse(src, { ecmaVersion: 'latest', locations: true, allowReturnOutsideFunction: true, allowHashBang: true })]);
     const names = new Set(), found = [];      // the names a skill's values and lines go by, as each file declares them (reads)
-    for (const [, tree] of read) each(tree, n => { if (n.type === 'CallExpression' && name(n.callee) === 'reads') each(n, x => { for (const t of [textOf(x), x.type === 'Property' ? textOf(x.key) : '']) for (const w of [t, ...t.split(',')]) names.add(w.trim().replace(/\?$/, '')); }); });
+    const declares = n => name(n.callee) === 'reads' || (name(n.callee) === 'of' && n.arguments.length > 1 && /^[A-Z][A-Za-z]+$/.test(textOf(n.arguments[0])));      // (the words of a service, or of a thing: theirwords.js)
+    for (const [, tree] of read) each(tree, n => { if (n.type === 'CallExpression' && declares(n)) each(n, x => { for (const t of [textOf(x), x.type === 'Property' ? textOf(x.key) : '']) for (const w of [t, ...t.split(',')]) names.add(w.trim().replace(/\?$/, '')); }); });
     for (const [f, tree] of read) { const see = n => {
       // said to a person, asked of the database or of the memory by a name, written in the log, or an error of the code's own
       if (n.type === 'CallExpression' && /^(Sx|late|q|run|made|log|error|require|reads)$/.test(name(n.callee))) { if (/^(q|run|made)$/.test(name(n.callee))) for (const x of n.arguments.slice(1)) each(x, see); return false; }
+      if (n.type === 'CallExpression' && declares(n)) return false;
       if (n.type === 'NewExpression' && name(n.callee) === 'Error') return false;
       const t = textOf(n); if (/[A-Za-z]{2,}\)?,?\s+[a-z]{2,}\s+[a-z]{2,}/.test(t) && !/\b(SELECT|FROM mench|WHERE|JOIN|ORDER BY|IS NULL|IS DISTINCT)\b/.test(t) && !names.has(t) && !(FINE[f] && FINE[f].test(t))) found.push(f + ':' + n.loc.start.line + ' ' + t.slice(0, 90)); }; each(tree, see); }
     assert.deepStrictEqual(found, [], 'lay it as a skill, or a line of one, in tray.js and read it with skills.reads');

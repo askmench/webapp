@@ -6,7 +6,6 @@ const assert = require('assert');
 const crypto = require('crypto');
 const messaging = require('./3541686.messaging');
 require('../skills').stub();                                   // what a model is told is on the ledger; here each skill is the bare list of what it holds
-require('../skills').put('KnowWhatOtherServicesMean', 'A line for each.\n\nwrite to me no more: stop, unsubscribe');      // the words that ask for no more (theirwords.js)
 const T = require('./42935'), W = require('./20382');
 const { PmsError } = require('./43017');
 

@@ -12,8 +12,11 @@
 const phrases = require('./phrases');
 const KEY = 'KnowWhatOtherServicesMean';
 const MEANS = { live: 'a listing is live', off: 'a listing is off', never: 'a listing was never there', stop: 'write to me no more', small: 'a small version', credit: 'out of credit', busy: 'asked too often' };
-const MAY = { way: 'how a model is run' };      // a line the intent may go without: nothing is taken to mean it then, and nothing goes wrong
+const MAY = { way: 'how a model is run', whole: 'an answer is sent whole or not at all', room: 'less room for an answer than was asked for', used: 'the room for an answer is used up' };      // a line the intent may go without: nothing is taken to mean it then, and nothing goes wrong
 const skill = require('./skills').reads({ [KEY]: { lines: Object.fromEntries(Object.values(MEANS).map(k => [k, ''])) } });
+/** what a test reads, which has no ledger: the words of a skill as they were on the day each was written @param {string} key */
+const tested = key => require('./theirwords.test.json')[key], isTest = /\.test\.js$/.test(process.argv[1] || '');
+if (isTest) require('./skills').put(KEY, tested(KEY).words, undefined, true);
 let read = { said: '', at: new Map() };
 /** Do these words mean that? `whole`: nothing else is said beside it @param {keyof typeof MEANS | keyof typeof MAY} what @param {string} text @param {boolean} [whole] */
 function means(what, text, whole = false) {
@@ -23,25 +26,34 @@ function means(what, text, whole = false) {
   const re = read.at.get(key); return !!re && re.test(phrases.flat(text));
 }
 /**
- * The words of one service, from the skill that has them. `means`: what the code calls a meaning, and the name of its line; `which`: what it calls a kind of
- * entity, and the words the lines of that kind begin with. A phrase of these lines is all that is said; three dots in it stand for more.
- * @param {string} key @param {{ means: Record<string, string>, which: Record<string, string> }} says @param {() => { words: string, refs: Record<string, any[]> }} [test] what a test reads, which has no ledger
+ * The words of one service, or of one thing, from the skill that has them. `means`: what the code calls a meaning, and the name of its line; `which`: what it
+ * calls a kind of entity, and the words the lines of that kind begin with. A phrase of these lines is all that is said; three dots in it stand for more.
+ * @param {string} key @param {{ means?: Record<string, string>, which: Record<string, string> }} says @param {() => { words: string, refs: Record<string, any[]> }} [test] what a test reads, where a file of its own has it
  */
-function of(key, { means: lines, which: kinds }, test) {
+function of(key, { means: lines = {}, which: kinds }, test = () => tested(key)) {
   const words = require('./skills').reads({ [key]: { lines: Object.fromEntries(Object.values(lines).map(n => [n, ''])), kinds: Object.values(kinds) } });
-  if (test && /\.test\.js$/.test(process.argv[1] || '')) { const t = test(); require('./skills').put(key, t.words, t.refs); }
-  const whole = line => phrases.pattern(phrases.listOf(line), 'whole'), flat = t => phrases.flat(t).replace(/[^\p{L}\p{N}']+/gu, ' ').trim() + ' ';
+  if (isTest) { const t = test(); if (t) require('./skills').put(key, t.words, t.refs, true); }
+  const whole = line => phrases.pattern(phrases.listOf(line), 'whole'), flat = t => phrases.flat(t).replace(/[^\p{L}\p{N}']+/gu, ' ').trim() + ' ', textOf = v => flat(String(v ?? ''));
   /** @type {{ said: any, at: Map<string, any> }} */ let kept = { said: null, at: new Map() };
   const at = (what, make) => { const now = words.held(key); if (now !== kept.said) kept = { said: now, at: new Map() }; if (!kept.at.has(what)) kept.at.set(what, make()); return kept.at.get(what); };
+  /** the lines of one kind, in their order: [{ id, name, born, words }], each with the entity it stands for @param {string} kind @returns {any[]} */
+  const all = kind => at('@' + kind, () => { const list = words.entities(key).filter(l => l.kind === kinds[kind]); if (!list.length) throw new Error('what #' + key + ' says is not read yet'); return list.map(l => ({ id: l.id, name: l.name, born: l.born, words: l.words, re: whole(l.words), own: flat(l.name) })); });
+  const its = who => l => l.id === Number(who) || l.born === String(who).toLowerCase();      // an entity by its id, or by the handle it was born with
   return {
+    all,
     /** do these words mean that? @param {string} what @param {any} text */
-    means: (what, text) => { const re = at('.' + what, () => whole(words.line(key, lines[what]))); return !!re && re.test(flat(String(text ?? ''))); },
+    means: (what, text) => { const re = at('.' + what, () => whole(words.line(key, lines[what]))); return !!re && re.test(textOf(text)); },
+    /** a text without the words of that line @param {string} what @param {any} text */
+    without: (what, text) => { const re = at('-' + what, () => phrases.pattern(phrases.listOf(words.line(key, lines[what])), 'any')); return re ? textOf(text).replace(new RegExp(re.source, 'gu'), ' ') : textOf(text); },
     /** the entity of that kind these words stand for, { id, name, born }, by its line or by what it is called itself; null where they stand for none @param {string} kind @param {any} text */
     which(kind, text) {
-      const said = flat(String(text ?? '')); if (said === ' ') return null;
-      const list = at('@' + kind, () => { const all = words.entities(key).filter(l => l.kind === kinds[kind]); if (!all.length) throw new Error('what #' + key + ' says is not read yet'); return all.map(l => ({ id: l.id, name: l.name, born: l.born, re: whole(l.words), own: flat(l.name) })); });
-      return list.find(l => l.re && l.re.test(said)) || list.find(l => l.own === said) || null;
+      const said = textOf(text); if (said === ' ') return null;
+      const list = all(kind); return list.find(l => l.re && l.re.test(said)) || list.find(l => l.own === said) || null;
     },
+    /** does the line of that kind for this entity have these words? @param {string} kind @param {string | number} who @param {any} text */
+    is: (kind, who, text) => { const said = textOf(text); return all(kind).some(l => its(who)(l) && !!l.re && l.re.test(said)); },
+    /** what the line of that kind says for this entity, as it is written: '' where there is none @param {string} kind @param {string | number} who */
+    said: (kind, who) => (all(kind).find(its(who)) || { words: '' }).words
   };
 }
 module.exports = { means, of, KEY };
