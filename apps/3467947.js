@@ -43,24 +43,31 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
     const hit = returns.find(r => r.at.some(a => a.endsWith('/') ? b.shown.startsWith(a) : b.shown === a)); return hit ? hit.agent : 0; };
   async function agentOf(back) { const g = await ground(), id = agentAt(g.returns, back), app = id ? (await ai.apps()).find(a => a.id === id) : null; return app ? { handle: app.handle, name: app.name, cover: app.cover } : null; }
 
+  // The intents that say how to connect these, each way: Map('agent:kind' → the intent, as a page shows it): the newest an administrator wrote
+  async function stepsFor(about, kinds) {
+    const said = new Map(); if (!kinds.length || !about.length) return said;
+    const rows = await q(`SELECT DISTINCT ON (a.entity_in, k.entity_in) a.entity_in AS agent, k.entity_in AS kind, ${CARD}
+      FROM mench.links k JOIN mench.links a ON a.intent_in = k.intent_in AND a.entity_in = ANY($1) AND a.type = $3 AND a.entity_out IS NULL AND a.intent_out IS NULL JOIN mench.intents p ON p.id = k.intent_in
+      WHERE k.entity_in = ANY($2) AND k.type = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND p.creator = ANY($4) AND ${OPEN.replace('$L', '$5')}
+      ORDER BY a.entity_in, k.entity_in, p.id DESC`, [about, kinds, mention, admins(), LIMITS]);
+    const cards = await present(rows); rows.forEach((r, i) => said.set(r.agent + ':' + r.kind, cards[i])); return said;
+  }
+  // what a member connected from an app outside Mench, each with the agent it belongs to by where it sends them back to
+  const heldBy = async (me, g) => (me ? (await keyList(me)).keys.filter(k => k.via === 'agent') : []).map(k => ({ id: k.id, name: k.name, may: k.may, time: k.time, used: k.used, back: k.back, agent: agentAt(g.returns, k.returns) }));
+  /* How Mench is brought into an app outside it, for Context Server: { apps: each AI model whose own app sends its member back to an address the ledger knows, with the steps and what this
+     member connected from there; other: the steps for any other app; loose: what was connected from those } */
+  async function brings(me) {
+    const g = await ground(); if (!g.full) return { apps: [], other: null, loose: [] };
+    const from = new Set(g.returns.map(r => r.agent)), apps = (await ai.apps()).filter(a => isAgent(a) && from.has(a.id)), said = await stepsFor([...apps.map(a => a.id), ...(g.app ? [g.app.id] : [])], [g.full.id]), held = await heldBy(me, g), how = id => said.get(id + ':' + g.full.id) || null;
+    return { apps: apps.filter(a => how(a.id)).map(a => ({ handle: a.handle, name: a.name, cover: a.cover, steps: how(a.id), connections: held.filter(k => k.agent === a.id) })), other: g.app ? how(g.app.id) : null, loose: held.filter(k => !apps.some(a => a.id === k.agent)) };
+  }
+
   // The page: every agent with what this member has with it, and the intent that says how to connect it each way.
   // An agent is an AI app: not a collection of them (@AllAIAgents, @Auto and the like), and not an AI command, which an
   // intent references beside an agent (@AIRanking, @DeepThinking and the rest of @AICommands).
   async function list(me, where) {
     const g = await ground(), apps = (await ai.apps()).filter(isAgent), kinds = [g.partial, g.full].filter(Boolean).map(k => k.id);
-    const said = new Map();
-    const about = [...apps.map(a => a.id), ...(g.app ? [g.app.id] : [])];
-    if (kinds.length && about.length) {
-      const rows = await q(`SELECT DISTINCT ON (a.entity_in, k.entity_in) a.entity_in AS agent, k.entity_in AS kind, ${CARD}
-        FROM mench.links k JOIN mench.links a ON a.intent_in = k.intent_in AND a.entity_in = ANY($1) AND a.type = $3 AND a.entity_out IS NULL AND a.intent_out IS NULL JOIN mench.intents p ON p.id = k.intent_in
-        WHERE k.entity_in = ANY($2) AND k.type = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND p.creator = ANY($4) AND ${OPEN.replace('$L', '$5')}
-        ORDER BY a.entity_in, k.entity_in, p.id DESC`, [about, kinds, mention, admins(), LIMITS]);
-      const cards = await present(rows);
-      rows.forEach((r, i) => said.set(r.agent + ':' + r.kind, cards[i]));
-    }
-    const how = (id, kind) => (kind && said.get(id + ':' + kind.id)) || null;
-    const mine = me ? (await keyList(me)).keys.filter(k => k.via === 'agent') : [];
-    const held = mine.map(k => ({ id: k.id, name: k.name, may: k.may, time: k.time, used: k.used, back: k.back, agent: agentAt(g.returns, k.returns) }));
+    const said = await stepsFor([...apps.map(a => a.id), ...(g.app ? [g.app.id] : [])], kinds), how = (id, kind) => (kind && said.get(id + ':' + kind.id)) || null, held = await heldBy(me, g);
     const out = [];
     for (const a of apps) {
       const st = await ai.stateOf(me, a.id);
@@ -78,6 +85,6 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
       connections: held.filter(k => !k.agent || !apps.some(a => a.id === k.agent)).map(({ agent, ...k }) => k), most: MAY.agents, scopes: await scopes() };
   }
 
-  return { agentOf, agentAt, list, scopes };
+  return { agentOf, agentAt, list, brings, scopes };
 };
 require('../numbers').live(module.exports, { ROOT, get MOST() { return MAY.agents; }, isAgent });

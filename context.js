@@ -215,7 +215,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
      They are told whole where all of them fit. Where they do not: those pinned to it first, then those that share words with the question (of a long tree, the
      intents of it that do), then the newest, each in short. Two that lead one to the other are told once, as they lead.
        by     only what these members wrote of it, each a word of its own: no reply, and no question an AI model answered */
-  async function intentsOf(u, { me, them, asked, room, told, skip = null, asker = false, agent = false, by: writers = null }) {
+  async function intentsOf(u, { me, them, asked, room, told, skip = null, asker = false, agent = false, by: writers = null, each = MOST.each }) {      // each: how much of one intent; all of it, for a file its member takes along
     const k = await known(), held = spaces.held(), none = { list: [], n: 0, here: 0, ids: [], tops: [] };
     const runs = runnersOf(u), trusted = !!me && held.byId.has(u.id) && spaces.stand(held, me.id).opens.has(u.id);
     // (what a member pins themself is in their left menu, and says nothing of them)
@@ -236,10 +236,10 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     const led = new Set([...d.kids].filter(([up]) => words.has(up)).flatMap(([up, list]) => list.filter(x => x !== up))), tops = [...new Set(roots)].filter(id => words.has(id) && !led.has(id)); if (!tops.length) tops.push(...roots.filter(id => words.has(id)).slice(-1));
     const tree = id => { const out = [], at = new Set(), walk = (x, place) => { if (at.has(x) || !words.has(x)) return; at.add(x); out.push([x, place]); (d.kids.get(x) || []).forEach((y, i) => walk(y, place ? place + '.' + (i + 1) : String(i + 1))); }; walk(id, ''); return out; };      // an intent and all it leads to, each with its place
     const n = tops.length, answered = tops.filter(id => said.has(id) && !pins.includes(id)); if (answered.length) tops.splice(0, n, ...tops.filter(id => !answered.includes(id)));
-    const trees = new Map([...tops, ...answered].map(id => [id, tree(id)])), size = id => trees.get(id).reduce((t, [x]) => t + Math.min(words.get(x).length, MOST.each) + 60, 0), whole = tops.reduce((t, id) => t + size(id), 0) <= room;
+    const trees = new Map([...tops, ...answered].map(id => [id, tree(id)])), size = id => trees.get(id).reduce((t, [x]) => t + Math.min(words.get(x).length, each) + 60, 0), whole = tops.reduce((t, id) => t + size(id), 0) <= room;
     const list = [], ids = new Set(), at = []; let left = room;
     const say = (id, text, top = 0) => { const r = d.rows.get(id); list.push({ id, version: N(r.version), intent: r.hashtag, by: r.handle, pinned: pins.includes(id), runs: trusted && runs.has(N(r.creator)) && N(r.creator) !== N(me.id), 'part of': top ? d.rows.get(top).hashtag : '', against: against.has(id) && words.has(against.get(id)) ? d.rows.get(against.get(id)).hashtag : '', words: text }); };
-    const all = id => trees.get(id).map(([x, place]) => { const w = cut(words.get(x), MOST.each), pad = place ? '  '.repeat(place.split('.').length) : ''; ids.add(x); return place ? pad + place + ' #' + d.rows.get(x).hashtag + ': ' + w.split('\n').join('\n' + pad + '  ') : w; }).join('\n');
+    const all = id => trees.get(id).map(([x, place]) => { const w = cut(words.get(x), each), pad = place ? '  '.repeat(place.split('.').length) : ''; ids.add(x); return place ? pad + place + ' #' + d.rows.get(x).hashtag + ': ' + w.split('\n').join('\n' + pad + '  ') : w; }).join('\n');
     const put = (id, s, how) => { left -= s; at.push({ id, chars: s }); how(); };
     const best = new Map(), mine = whole ? [] : rank(asked, tops.flatMap(id => trees.get(id).map(([x]) => ({ id: x, top: id, title: titleOf(words.get(x)), text: words.get(x) })))); for (const r of mine) if (!best.has(r.doc.top)) best.set(r.doc.top, r.score);
     const first = id => (pins.includes(id) ? 1e9 - pins.indexOf(id) : best.get(id) || 0);

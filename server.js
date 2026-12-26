@@ -2300,7 +2300,7 @@ const arenaApp = require('./apps/7694832')({ q, pub, ai: { traces: (...a) => ai.
 // Share Results (apps/7694844.js): a copy of a chat, an answer or a run, limited to whom its member chooses. `ai` and `pms` are made further down, so they are read when they are used
 const shareApp = require('./apps/7694844')({ pool, q, pub, manage, ai: { readAs: (...a) => ai.readAs(...a), chainUp: (...a) => ai.chainUp(...a), answeredFor: (...a) => ai.answeredFor(...a) }, spaces: async me => (await spaces.told(me)).filter(t => t.opens), LIMITS, sign, files: { among: ids => filesAmong(ids), read: (url, most) => readKept(url, most), shrink: (...a) => media.shrink(...a), send: (...a) => sendSealed(...a) }, log: line => console.log('[share] ' + line) });
 // Context Server (apps/7694841.js): what an AI app a member connected from outside Mench is given, and the lines it sends, which wait for them
-const ctxServer = require('./apps/7694841')({ q, pool, pub, context, depth: me => ai.depthOf(me), connections: me => ai.connectionsFor(me), guard: me => ai.guardFor(me), spaces: me => spaces.told(me), keys: async me => (await keyList(me)).keys,
+const ctxServer = require('./apps/7694841')({ q, pool, pub, brings: me => agents.brings(me), limitsOf: ids => readers.limitsOf(ids), context, depth: me => ai.depthOf(me), connections: me => ai.connectionsFor(me), guard: me => ai.guardFor(me), spaces: me => spaces.told(me), keys: async me => (await keyList(me)).keys,
   remove: (site, me, w) => manage.removeIntent(site, { id: me.id, admin: false }, String(w.id), { confirm: '#' + w.intent }), log: line => console.log('[contextserver] ' + line) });
 const dataKept = new Map();                                // the files of imports a member sent to be kept: five a day
 function mayKeepData(id, kept = false, now = Date.now()) {      // kept: one was kept just now, and is counted
@@ -3203,7 +3203,7 @@ async function connector(req, res, u, site) {
   try { msg = await readJson(req); } catch (e) { return send(e.status === 413 ? 413 : 400, { jsonrpc: '2.0', error: { code: mcp.CODE.parse, message: e.status === 413 ? Sx('SayThatIsTooLongToSend', "That is too long to send") : Sx('SayTheBodyWasNotJSON4khj', "The body was not JSON") } }); }
   try {
     const info = { site: site.name, where, me, agents: page, aiApps: (await ai.apps().catch(() => [])).filter(a => a.service).map(a => a.handle) };
-    const out = await mcp.handle(msg, req.headers, { me, info, named: await apiNames(), run: async (e, x) => { const r = await apiRun(req, site, me, e, x); if (e.group !== 'read') console.log('[mcp] member ' + me.id + ' ' + mcp.TOOLS[e.key]); return r; } });
+    const out = await mcp.handle(msg, req.headers, { me, info, named: await apiNames(), run: async (e, x) => { const r = await apiRun(req, site, me, e, x); ctxServer.heard(site, me).catch(err => console.error('[contextserver] that an app asked was not noted: ' + quiet(err))); if (e.group !== 'read') console.log('[mcp] member ' + me.id + ' ' + mcp.TOOLS[e.key]); return r; } });
     if (!out.body) { res.writeHead(out.status, OPEN_TO_ALL); return res.end(); }
     return send(out.status, out.body);
   } catch (e) {
@@ -3448,7 +3448,7 @@ const READS = new Map(Object.entries({
     payroll: (site, me, arg) => arg('view') === 'mine' ? payroll.history(me, some(arg, 'space', 'page')) : arg('view') === 'form' ? payroll.reimburseForm(me, some(arg, 'space')) : payroll.page(me, some(arg, 'space', 'start', 'end')),
     geniebilling: (site, me, arg) => genieBilling.overview(site, me, some(arg, 'company')), 'geniebilling/would': (site, me, arg) => genieBilling.would(site, me, some(arg, 'from', 'to')),
     loops: (site, me) => loopsOf(me), 'loops/views': (site, me, arg) => loopViewsOf(me, arg('loop'), arg('only'), arg('before')), 'loops/of': (site, me, arg) => loopsOfApp(me, arg('app')),
-    contextserver: async (site, me, arg) => arg('give') ? told(ctxServer.give(site, me, { for: arg('for') || '', about: arg('about') || '', key: arg('key') || '' })) : me.viaKey ? { signin: true } : ctxServer.page(site, me, { key: arg('key') || 0 })      // what a key of the member is given (give=1), or the member's own page
+    contextserver: async (site, me, arg) => arg('give') ? told(ctxServer.give(site, me, { for: arg('for') || '', about: arg('about') || '', key: arg('key') || '' })) : me.viaKey ? { signin: true } : arg('works') ? ctxServer.works(me) : ctxServer.page(site, me, { key: arg('key') || 0 })      // what a key of the member is given (give=1), or the member's own page
   },
   here: {
     gifs: site => gifsFor(site),                                            // what the GIF picker asks GIPHY with, from the member's own browser (apps/6293.js)

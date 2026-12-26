@@ -239,7 +239,7 @@
  "CharactersInALineAnAppAdds": 1200,
  "EntitiesAnAppIsGiven": 20,
  "LinesThatWaitForAYes": 60,
- "CharactersInAContextFile": 60000,
+ "CharactersInAContextFile": 2000000,
  "RoundsOfActionsInAnAnswer": 6,
  "ActionsInOneRound": 6,
  "CharactersFoundByAnAction": 30000,
