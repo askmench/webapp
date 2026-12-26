@@ -23,10 +23,11 @@ const tree = (page, only, other) => ({ notesinside: { kids: [['page', page], ['o
   // a ledger of made-up rows: intent 1 leads on to 2 … 9, intent 2 to 3 and back to 1; 9 is kept from this reader; 3 is by somebody else; 4 is a title alone
   const by = id => (id === 3 ? 200 : 100), leads = { 1: [2, 3, 4, 5, 6, 7, 8, 9], 2: [3, 1] };
   const make = (me, rule = tree('open', 'open', 'closed'), said = {}) => { const asked = [];
-    const it = inside({ pub: { lookup: async () => ({ un: new Map([[200, { handle: 'Ana', name: 'Ana' }]]) }), named: t => t }, legend: async () => ({ tree: rule }), idsOf: async () => ({ notesopen: 11, notesclosed: 12 }), T: { next: 4228, mention: 31835, startEntity: 4235 }, LIMITS: [], OPEN: 'true', CARD: 'p.*', TITLE: x => x, isAdmin: m => !!m.admin, reader: () => me,
+    const it = inside({ pub: { TITLE_PLAIN: () => 'the_title', lookup: async () => ({ un: new Map([[200, { handle: 'Ana', name: 'Ana' }]]) }), named: t => t }, legend: async () => ({ tree: rule }), idsOf: async () => ({ notesopen: 11, notesclosed: 12 }), T: { next: 4228, mention: 31835, startEntity: 4235 }, LIMITS: [], OPEN: 'true', CARD: 'p.*', TITLE: x => x, isAdmin: m => !!m.admin, reader: () => me,
       q: async (sql, args) => {
         if (/^SELECT intent_in, entity_in/.test(sql)) return Object.entries(said).flatMap(([id, us]) => us.map(u => ({ intent_in: id, entity_in: u })));
         if (/^SELECT l\.intent_in, l\.intent_out/.test(sql)) return args[0].flatMap(id => (leads[id] || []).map(x => ({ intent_in: id, intent_out: x })));
+        if (/ AS bare/.test(sql)) assert.ok(/the_title AS body/.test(sql), 'the title of one with a limit is read too: who may read it is asked after (readFor)');
         asked.push(args[0]); return args[0].map(id => ({ id, hashtag: 'N' + id, body: 'Title ' + id, creator: by(Number(id)), bare: Number(id) === 4 })); },
       readFor: async rows => ({ bodies: new Map(rows.map(r => [String(r.id), Number(r.id) === 9 ? null : r.body])) }),
       present: async (rows, o) => { asked.push(['present', o.embeds, o.deep, rows.length]); return rows.map(r => (Number(r.id) === 9 ? { id: 9, hashtag: 'N9', closed: true, title: 'secret' } : { id: Number(r.id), hashtag: r.hashtag, title: 'T', text: 'words', time: 'now', author: { id: by(Number(r.id)) }, opens: 'closed', embeds: [] })); } });

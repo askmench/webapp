@@ -32,7 +32,6 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    { handle: 'AnswersACostIsReckonedBy', name: 'Answers a Cost Is Reckoned By', cover: 'far fa-coins', under: [['AskingLimits', 60, '1500']], bio: 'How many of the last answers on the {ledger} are looked at to say what {an AI model} usually takes: what it is sent before a word of the question, and what it writes. What an answer should cost is reckoned by that.' },
   ],
   /** @type {any[][]} */ links: [
     ['AIUsage', 'AnswerCutShort']
