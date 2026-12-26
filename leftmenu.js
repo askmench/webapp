@@ -31,7 +31,8 @@
 // follows it, and on a site that follows it of everyone there who may open the app: members where it is under
 // @ForSignedInMembersOnly, administrators alone where it is under a superpower. (Being under a superpower does not take an
 // entry out of everyone's menu: @apps itself sits under one on the ledger.) A site or a member that blocks an app
-// leaves it out of their menu, as before.
+// leaves it out of their menu, as before. What a member follows or blocks counts until they have a menu of their own
+// there, or reset theirs to the default (mymenu.js).
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const born = require('./born');

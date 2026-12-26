@@ -17,6 +17,7 @@
 const born = require('./born');
 const { made } = require('./memory');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
+const terms = require('./terms');
 
 const { INCLUDE } = require('./ids');
 const N = Number;
@@ -24,12 +25,12 @@ const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const HOLD = 'LeftMenuWidgets', EDITOR = 'LeftMenuEditor';
 
 module.exports = ({ q }) => {
-  // every widget, in the list's order: { id, born, handle, name, cover, about, on (by default) }
+  // every widget, in the list's order: { id, born, handle, name, one (its name where it counts a single one: AI Chat), cover, about, on (by default) }
   const list = () => made('the widgets', async () => {
     const hold = N(await born.idOf(q, HOLD).catch(() => 0)) || 0;
     return !hold ? [] : (await q(`SELECT u.id, ${born.BORN('u')} AS born, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value
       FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [hold, INCLUDE]))
-      .map(r => ({ id: N(r.id), born: r.born, handle: r.handle, name: r.name, cover: r.cover, about: r.about, on: String(r.value || '').trim().toLowerCase() === 'on' }));
+      .map(r => ({ id: N(r.id), born: r.born, handle: r.handle, name: r.name, one: r.name.replace(/\S+$/, terms.one), cover: r.cover, about: r.about, on: String(r.value || '').trim().toLowerCase() === 'on' }));
   });
   // the same list as one member has it on one site: `chosen` is their own choices (id -> true|false), from their menu
   const forMember = (rows, chosen) => rows.map(w => ({ ...w, by: chosen && chosen.has(w.id) ? 'member' : 'default', on: chosen && chosen.has(w.id) ? chosen.get(w.id) : w.on }));

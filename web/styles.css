@@ -3753,11 +3753,13 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 
 /* Recently Created: at the foot of the menu, one line an entity or an intent; and its own page */
 .recent h2 { display: flex; align-items: center; gap: 4px; }
-.recent h2 a { flex: 1; min-width: 0; }
-.recent h2 > b { flex: none; min-width: 2ch; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }      /* the widget's number, at the far right */
-.recent h2 .tdots { flex: none; }      /* a plus, where a widget has one: just left of the number */
-.recent li a { padding: 4px; gap: 7px; }
-.recent li a span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.recent h2 a { flex: 1; min-width: 0; }      /* the title, on one line: how many there are, and its name */
+.recent h2 a > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent h2 .tdots { flex: none; margin: -6px -3px -6px 0; }      /* a plus, where a widget has one, at the far right: it ends where the menu's numbers do, and makes its title no taller than the others */
+.recent li a { padding: 4px 6px 4px 4px; gap: 7px; }      /* a line's number ends there too */
+.recent li a > span:not(.av) { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.recent li a > span > small { display: block; }      /* what is said of it, under it */
+.recent li a > b { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
 .recent .av { width: 20px; height: 20px; font-size: 10px; }
 .rclist { list-style: none; margin: 0; padding: 0; }
 .rclist li { border-bottom: 1px solid var(--line); }
@@ -3886,7 +3888,7 @@ body:has(.tmass:not([hidden])) .toast { bottom: 84px; }
 
 /* AI Chats: its box in the left menu and its page */
 .aichats h2 .acplus { opacity: 1; }
-.aichats li a b { flex: none; margin-left: auto; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.aichats li a b { font-size: 12px; font-weight: 500; }
 .aichats .acnone { margin: 0; padding: 4px; font-size: 13.5px; }
 .acgo { margin: 0; padding: 0 16px 6px; } .acgo .btn { display: inline-flex; align-items: center; gap: 8px; }
 .aclist a .acl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4135,6 +4137,13 @@ dialog.sortdlg.lme { width: min(1080px, calc(100vw - 24px)); height: min(740px, 
 .lmesw[aria-checked="true"] { background: var(--green); }
 .lmesw[aria-checked="true"] i { transform: translateX(14px); }
 .lme .mmsay { flex: none; margin: 6px 0 0; padding: 0 6px; font-size: 12.5px; overflow-wrap: anywhere; }      /* under the menu's own list: what it holds, and the entity that keeps it */
+/* the way back to the site's default menu: there only while the window holds something else. It comes and goes, and Cancel and Save stay where they are */
+.lme .lmereset { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.lme .lmereset[hidden] { display: none; }
+.lme .lmereset .btn { flex: none; }
+.lme .lmereset small { min-width: 0; font-size: 12.5px; line-height: 1.3; }
+.lme .lmego { flex: none; display: flex; gap: 8px; margin-left: auto; }
+@media (prefers-reduced-motion: no-preference) { .lme .lmereset > * { animation: lmeway .2s ease-out; } @keyframes lmeway { from { opacity: 0; transform: translateY(6px); } } }
 .lme .err:empty { display: none; }
 .lme .err { margin: 0; padding: 6px 16px 0; }
 /* what was just added blinks a few times in the first column */
@@ -4149,8 +4158,10 @@ dialog.sortdlg.lme { width: min(1080px, calc(100vw - 24px)); height: min(740px, 
   .lme .lmecol:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
   .lme .lmerows { flex: none; max-height: 32dvh; }      /* the menu and what can be added each scroll in a third of the screen; the page itself scrolls through the three */
   .lme .lmewl { max-height: none; }
-  .lme .dfoot { gap: 6px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }      /* the three buttons on one line */
-  .lme .dfoot > span { display: flex; gap: 6px; }
+  .lme .dfoot { flex-wrap: wrap; gap: 6px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }      /* the three buttons on one line, and what the first is for on a line above them */
+  .lme .lmereset { display: contents; }
+  .lme .lmereset small { order: -1; flex: 1 0 100%; }
+  .lme .lmego { gap: 6px; }
   .lme .dfoot .btn { min-height: 36px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
 }
 /* under a finger a row is taller, the same in all three columns, and its grip and its buttons are large enough to press */
@@ -4200,13 +4211,13 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
   body.folded .rail .brand > span:not(.av) { display: block; flex: none; visibility: hidden; width: calc(var(--menu) - 48px - 34px - 10px); margin-right: calc(48px + 34px - var(--menu)); }
 }
 @media (min-width: 691px) and (pointer: coarse) { #nav a { height: round(29em / 15, 1px); } }
-/* An icon beside words stands on the middle of their capitals: in the menu's entries, its buttons, Minimize Menu, and the
-   button that signs in on a phone. Letters sit up to a pixel and a half high in the box of their line, by an amount that
+/* An icon beside words stands on the middle of their capitals: in the menu's entries, its buttons, Minimize Menu, the titles
+   of the widgets under it, and the button that signs in on a phone. Letters sit up to a pixel and a half high in the box of their line, by an amount that
    changes with the font and its size, so centring that box leaves an icon low. text-box cuts the box to the capitals,
    and the air put back above and below, the same on both sides, makes it as tall as the line was: room for the tail of
    a g, for an accent and for any script. A browser that does not know text-box centres the line's box. */
 @supports (text-box: trim-both cap alphabetic) {
-  #nav a > span:last-child, #nav .mnum, .rail .btn.big > span, .railtools [data-fold] > span:last-child, .tabsignin > span { text-box: trim-both cap alphabetic; padding-block: calc((1lh - 1cap) / 2); }
+  #nav a > span:last-child, #nav .mnum, .rail .btn.big > span, .railtools [data-fold] > span:last-child, .rail .sugg h2 a > span:last-child, .tabsignin > span { text-box: trim-both cap alphabetic; padding-block: calc((1lh - 1cap) / 2); }
 }
 /* a window of 960 and under shows the menu as its icons whatever the member keeps: the same rows, numbers and logo's row as minimized */
 @media (min-width: 691px) and (max-width: 960px) {

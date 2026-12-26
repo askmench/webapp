@@ -1,6 +1,7 @@
   /* AI Chats: the conversations the member started with AI agents. Its latest stand at the foot of the left menu, above
-     Recently Created, one line each with how many answers it has; the plus opens the writing window with the reference to
-     all the member's agents already in it, so they type the rest. The title leads to the page: every chat, and under it the
+     Recently Created, one line each with how many answers it has, under a title that begins with how many chats there are ("78 AI
+     Chats"); the plus, at the far right, opens the writing window with the reference to all the member's agents already in it, so
+     they type the rest. The title leads to the page: every chat, and under it the
      agents themselves, each with the talk kept with it. Left out and put back as Recently Created is. */
   const ac = { at: '', rows: null, total: 0 };
   const acNew = () => composer({ text: '@' + H('AllAIAgents') + ' ' });
@@ -17,7 +18,7 @@
     if (ac.at !== key) { ac.at = key; get('/api/aichats?n=8').then(r => { if (r && r.rows) { ac.rows = r.rows; ac.total = r.total; aiChatsDraw(); } }).catch(() => {}); }
     box.setAttribute('aria-label', on.name);
     // drawn even with no chat yet, so the plus is there to start the first one
-    box.innerHTML = ac.rows ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'comments') + '<span>' + esc(on.name) + '</span></a><button type="button" class="tdots acplus" data-ainew aria-label="' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your {AI agents}") + '" title="' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your {AI agents}") + '">' + icon('plus') + '</button><b>' + n(ac.total) + '</b></h2>'
+    box.innerHTML = ac.rows ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'comments') + '<span>' + wdgTitle('aichats', on.name, ac.total) + '</span></a><button type="button" class="tdots acplus" data-ainew aria-label="' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your {AI agents}") + '" title="' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your {AI agents}") + '">' + icon('plus') + '</button></h2>'
       + (ac.rows.length ? '<ul>' + ac.rows.map(acRow).join('') + '</ul>' : '<p class="dim acnone">' + Hx('SayNoChatsYetPressToAskAllYourAIAgents3r8s', "No chats yet. Press + to ask all your {AI agents}.") + '</p>') : '';
     box.hidden = !box.innerHTML;
   }

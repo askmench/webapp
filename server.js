@@ -2429,7 +2429,8 @@ async function siteStand(site, me, body) {
   return { ok: true, chains };
 }
 // A member's menu as the page draws it: their apps and their pins in the one order they put them in. With no menu of
-// their own they have the site's, and their pins come after it.
+// their own they have the site's, as what they follow and block themselves shapes it, and their pins come after it. Once they
+// chose the default menu (Reset to default: their menu here is there, and holds nothing), it is the site's and no other.
 const pinEntry = p => ({ pin: p.kind, born: '', handle: p.kind === 'entity' ? p.handle : '', hashtag: p.kind === 'intent' ? p.hashtag : undefined, name: p.kind === 'entity' ? p.name : '#' + p.hashtag, cover: p.cover || '', href: p.kind === 'entity' ? '/@' + p.handle : '/' + p.hashtag, count: p.count });
 /* Customizing the left menu is a key action, for now (@MayChangeMenus, rights.js). Anyone else sees the site's own
    menu: the cog is not drawn for them, the window that edits a menu, its pins and its widgets refuse them, and a menu,
@@ -2440,7 +2441,7 @@ async function menuWhole(site, me) {
   if (!(await customizes(me))) return { own: null, pins: [] };
   const own = await mymenu.own(site, me).catch(e => { console.error('[menu] ' + e.message); return null; });
   const pins = [...((await pinsOf(me).catch(() => null)) || { pins: [] }).pins.map((p, i) => ({ at: p.num ?? 1e9 + i, e: pinEntry(p) })), ...(await mymenu.apart(site, me).catch(e => { console.error('[menu] ' + e.message); return []; })).map((e, i) => ({ at: e.num ?? 2e9 + i, e }))].sort((x, y) => x.at - y.at);
-  if (!own) return { own: null, pins: pins.map(x => x.e) };
+  if (!own) return { own: null, pins: pins.map(x => x.e), ...(await mymenu.chose(site, me).catch(() => false) ? { hide: [], add: [] } : {}) };
   return { own: [...own.map((a, i) => ({ at: a.num ?? i + 1, e: a })), ...pins].sort((x, y) => x.at - y.at).map(x => x.e), pins: [] };
 }
 // What the window that edits a menu asks: everything pinned in it, each with the apps that can open it, and every app that opens on an intent or an entity
@@ -2449,7 +2450,8 @@ async function pinsWhole(site, me) {
   const pins = await Promise.all(all.map(async p => ({ ...p, fits: await opened.fitsOf(p.kind === 'intent' ? '#' + p.hashtag : '@' + p.handle, me) })));
   return { ...r, pins, apps: [...(await opensOn()).values()].filter(a => (!a.gated || rights.opens(me, a.gated))).map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, intent: !!a.on.intent || undefined, entity: !!a.on.entity || undefined, asks: a.asks || undefined })) };
 }
-/* What each widget shows a member, eight lines at the most: { href, title, sub, count, done }. The three the menu had
+/* What each widget shows a member, eight lines at the most: { href, title, sub, count, done }; and, where it counts something, how many there
+   are in all, which begins its title ({ rows, total }). The three the menu had
    before (AI Chats, Recently Created, Who to Follow) are drawn by the page as they were; these are the others. Each is read from the ledger as that member may read it. */
 const trend = { at: 0, key: '', rows: [] };
 const widgetRows = {
@@ -2464,18 +2466,19 @@ const widgetRows = {
   },
   recentlyviewed: async (site, me) => (await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 40) v
       JOIN mench.intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND ${OPEN.replace('$L', '$3')} ORDER BY v.last DESC LIMIT 8`, [me.id, T.seen, LIMITS])).map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag })),
-  saved: async (site, me) => (await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
-      WHERE l.type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND p.body IS NOT NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR ${GRANTED('p', '$1')}) ORDER BY l.id DESC LIMIT 8`, [me.id, LIMITS, T.save])).map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag })),
+  saved: async (site, me) => { const rows = await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title, count(*) OVER ()::int AS total FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
+      WHERE l.type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND p.body IS NOT NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR ${GRANTED('p', '$1')}) ORDER BY l.id DESC LIMIT 8`, [me.id, LIMITS, T.save]);
+    return { total: rows.length ? rows[0].total : 0, rows: rows.map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag })) }; },
   // the member's open tasks that have a due date, the soonest first
   mytasksdue: async (site, me) => { const r = await tasks.list(site, me); const list = (r && r.tasks) || [];
-    return list.filter(t => t.due && !t.done).sort((a, b) => String(a.due).localeCompare(String(b.due))).slice(0, 8)
-      .map(t => ({ href: '/' + t.hashtag, title: t.title || '#' + t.hashtag, sub: String(t.due).slice(0, 10) })); },
+    const due = list.filter(t => t.due && !t.done).sort((a, b) => String(a.due).localeCompare(String(b.due)));
+    return { total: due.length, rows: due.slice(0, 8).map(t => ({ href: '/' + t.hashtag, title: t.title || '#' + t.hashtag, sub: String(t.due).slice(0, 10) })) }; },
   // the member's upcoming events as the Calendar has them (apps/44349.js): every date not over yet on an intent that bears on
   // them in the next four months (the most a calendar reads at once), the soonest first. An intent that says its @EventDate is one of them
   upcomingevents: async (site, me) => { const today = new Date().toISOString().slice(0, 10), to = new Date(Date.now() + 118 * 86400000).toISOString().slice(0, 10);
     const r = await calendar.range(site, me, today, to, 'upcoming', today);
-    return ((r && r.items) || []).filter(x => x.kind === 'date' && x.intent && x.date >= today).sort((x, y) => (x.date + ' ' + x.time).localeCompare(y.date + ' ' + y.time)).slice(0, 8)
-      .map(x => ({ href: '/' + x.intent.hashtag, title: x.intent.title || '#' + x.intent.hashtag, sub: x.date + (x.time ? ' ' + x.time : '') + (x.field && x.field.name ? ' · ' + x.field.name : '') })); },
+    const next = ((r && r.items) || []).filter(x => x.kind === 'date' && x.intent && x.date >= today).sort((x, y) => (x.date + ' ' + x.time).localeCompare(y.date + ' ' + y.time));
+    return { total: next.length, rows: next.slice(0, 8).map(x => ({ href: '/' + x.intent.hashtag, title: x.intent.title || '#' + x.intent.hashtag, sub: x.date + (x.time ? ' ' + x.time : '') + (x.field && x.field.name ? ' · ' + x.field.name : '') })) }; },
   // what the answers this member's keys paid for cost today and this month (the days and months of UTC)
   aiusage: async (site, me, href = '/aiusage') => { const now = new Date(), day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())), month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     const [d, m] = await Promise.all([ai.spent(me, { from: day.toISOString() }), ai.spent(me, { from: month.toISOString() })]);
@@ -2490,7 +2493,8 @@ async function widgetsFor(site, me) {
   const all = mymenu.inOrder(widgetsApp.forMember(await widgetsHere(site), mayChoose ? await mymenu.chosen(site, me).catch(() => new Map()) : new Map()), mayChoose ? await mymenu.placed(site, me).catch(() => new Map()) : new Map()), out = [];
   for (const w of all) { const key = String(w.born || w.handle).toLowerCase(), read = widgetRows[key];
     const href = key === 'aiusage' ? '/' + String(w.handle || 'aiusage').toLowerCase() : widgetMore[key];      // AI Settings: at the handle it goes by today
-    out.push({ key, handle: w.handle, name: w.name, cover: w.cover, on: w.on, href: href || undefined, rows: w.on && read ? await read(site, me, href).catch(e => { console.error('[widgets] ' + key + ': ' + e.message); return []; }) : undefined }); }
+    const got = w.on && read ? await read(site, me, href).catch(e => { console.error('[widgets] ' + key + ': ' + e.message); return []; }) : {}, has = Array.isArray(got) ? { rows: got } : got;
+    out.push({ key, handle: w.handle, name: w.name, one: w.one, cover: w.cover, on: w.on, href: href || undefined, rows: has.rows, total: has.total || undefined }); }
   return { ok: true, widgets: out };
 }
 const entityTwins = require('./apps/7268')({ pulse: () => beat.v, q, quietEntities });      // Duplicate Entities: the entities that share a name

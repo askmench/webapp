@@ -10,8 +10,9 @@
 //     the member's menu   ->  an app, num 1 .. n               (its entries, in order)
 //     the member's menu   ->  an intent or an entity that an app opens, its num its place among them   (pins.js)
 //
-// Until a member saves one, they have the site's menu, and the window opens on that menu so they start from it. A menu
-// that is emptied ("Use the site's menu") is the site's menu again; its entity stays, ready for the next one they make.
+// Until a member saves one, they have the site's menu, with what they follow and block themselves on top of it, and the window
+// opens on that menu so they start from it. A menu that is emptied (Reset to default) is the site's menu to the last entry, with
+// nothing of theirs on top: that is what an entity that holds nothing says. It stays, ready for the next one they make.
 // Each site has its own: a member's menu on one domain says nothing about another.
 //
 // What can be put in a menu is every app the member can open at an address of its own (server.js, menuOffer): the
@@ -78,6 +79,12 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
     return once.length ? once.map(shown) : null;
   }
 
+  // whether the member chose the site's default menu here: their menu is there, and holds nothing
+  async function chose(site, me) {
+    if (!me || me.viaKey || !site) return false;
+    const { entity, rows } = await held(site, me); return !!entity && rows.every(isState);
+  }
+
   // the apps that stand in the member's menu on this site with an intent or an entity to open on, each as the page draws it, with its place
   async function apart(site, me) {
     if (!opened || !me || me.viaKey || !site) return [];
@@ -91,17 +98,18 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
     const { kind, entity } = await held(site, me);
     if (!kind) throw new pub.Say(Sx('SayYourOwnMenuIsNotSetUpOnThisLedgerYet', "Your own menu is not set up on this {ledger} yet"));
     const picked = await chosen(site, me), at = await placed(site, me);
-    return { ok: true, own: await own(site, me), sorted: picked.size > 0 || undefined, entity: entity ? { handle: entity.handle, name: entity.name } : null, title: entity ? entity.name : titleOf(site, me), site: site.host || site.name || '', most: MAY.entries,
+    return { ok: true, own: await own(site, me), entity: entity ? { handle: entity.handle, name: entity.name } : null, title: entity ? entity.name : titleOf(site, me), site: site.host || site.name || '', most: MAY.entries,
       apps: (await offer(site, me)).map(shown).sort((a, b) => a.name.localeCompare(b.name)),
-      widgets: inOrder(await widgets(site), at).map(w => ({ handle: w.handle, name: w.name, cover: w.cover, about: w.about, on: picked.has(w.id) ? picked.get(w.id) : w.on })) };
+      widgets: inOrder(await widgets(site), at).map(w => ({ handle: w.handle, name: w.name, cover: w.cover, about: w.about, on: picked.has(w.id) ? picked.get(w.id) : w.on })),
+      std: (await widgets(site)).map(w => ({ handle: w.handle, on: !!w.on })) };      // the widgets as everyone here has them, which the window holds the member's against
   }
 
   // Save: body.items, everything in the menu in the order wanted: "@handle" for an app or a pinned entity, "#hashtag" for a
   // pinned intent, and either with the app that opens it after it ("#about @Documents"), with body.widgets, { handle: on? }; or body.apps, the handles of the apps alone, as before; or body.reset,
   // to have the site's menu again. A place in the order is one number over apps and pins alike. body.widgetOrder, the
   // handles of the widgets in the order wanted: each is then written under the menu with its place where that differs from
-  // what the member has, or from what everyone has. A reset takes the member's widgets back too (which are on, and their
-  // order), so the default menu is whole again; their pinned entities and intents stay.
+  // what the member has, or from what everyone has. A reset takes back all that was theirs here, their pins and their widgets
+  // too (which are on, and their order), so that what they have is the default menu and nothing else.
   // The menu's entity is written the first time, by the member. An entry that keeps its place is left as it is; one that
   // moves is written again with its new number over the old link; one that is gone has its link voided.
   async function save(site, me, body = {}) {
@@ -141,7 +149,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
       const moves = (seq || turned).map(w => { const had = states.find(r => N(r.entity_out) === w.id), t = turned.find(x => x.id === w.id);
         const to = t ? !!t.to : had ? String(had.value) === 'on' : w.on, std = WIDGETS_FROM + every.findIndex(x => x.id === w.id), num = seq ? WIDGETS_FROM + seq.indexOf(w) : had && had.num !== null && had.num !== undefined ? N(had.num) : std;
         return { ...w, to, num, had, changed: had ? (String(had.value) === 'on') !== to || N(had.num) !== num : to !== w.on || num !== std }; }).filter(w => w.changed);
-      if (!entity && (want.length || moves.length || apps.length)) {
+      if (!entity && (want.length || moves.length || apps.length || body.reset)) {
         const name = titleOf(site, me), handle = await freeHandle(run, name);
         const id = await add(ENTITY, { value: '@' + handle + '\nfar fa-bars\n' + name + '\n' + Sx('SayTheLeftMenuOfOnTheAppsPlacedUnderItInTheOrde7s2z', "The {left menu} of @{} on {}: the {apps} placed under it, in the order of their numbers. Made and changed from the cog at the foot of the open menu.", me.handle, site.host || site.name) });
         await add(INCLUDE, { entity_in: at.kind, entity_out: id });
@@ -161,16 +169,16 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
         // the default menu again: the member's own choice of widgets is taken back with their apps
         if (body.reset) for (const r of states) { await add(VOID, { voids: N(r.id) }); chains++; }
       }
-      if (whole && opened && entity) chains += await opened.place(run, { domain: N(site.id), by: N(me.id), menu: entity.id, wanted: apps, me });
+      if ((whole || body.reset) && opened && entity) chains += await opened.place(run, { domain: N(site.id), by: N(me.id), menu: entity.id, wanted: apps, me });
       // the entities and intents pinned among the apps: each keeps its place in the one order (server.js writes the pins)
-      if (whole && pins) chains += await pins(run, site, me, pinned);
+      if ((whole || body.reset) && pins) chains += await pins(run, site, me, pinned);
     });
     moved();
     if (chains) log('[menu] @' + me.handle + ' ' + (body.reset ? 'has the menu of ' + (site.host || site.name) + ' again' : (made ? 'made' : 'changed') + ' their own menu on ' + (site.host || site.name) + (entity ? ' (@' + entity.handle + ')' : '') + ': ' + want.length + ' apps') + ', ' + chains + ' chains');
     return { ok: true, chains, made: made || undefined, entity: entity ? { handle: entity.handle, name: entity.name } : null, own: want.length ? want.map(shown) : null };
   }
 
-  return { own, apart, read, save, holder, chosen, placed, inOrder };
+  return { own, chose, apart, read, save, holder, chosen, placed, inOrder };
 };
 module.exports.KIND = KIND;
 module.exports.titleOf = titleOf;

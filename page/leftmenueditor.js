@@ -13,8 +13,12 @@
      the ledger keeps for it, on the pointer over the "i" or on a press) and, last, what its column does with it: an x, a plus,
      a switch. There are no arrows ("the overall sorting could happen on them. Maybe you just want to show some indicator upon
      hover that's sortable"): a row of the menu or of the widgets is put in order by dragging it, and a grip at its left edge
-     shows that when the pointer is on the row. Nothing is written until Save menu, which saves all of it; Reset to default
-     gives back the site's apps and widgets, in its order. */
+     shows that when the pointer is on the row. Nothing is written until Save menu, which saves all of it.
+     Reset to default is there only while there is something to reset: what the window holds is held against the site's own
+     menu at every change, and the button comes with the first difference (an entry added, taken out or moved, another app that
+     opens one, a widget turned on, off or moved) and goes with the last. It asks once, then closes the window, takes back
+     all that was the member's here, pins and widgets too, and their menu is the site's again, whatever that becomes. What
+     they follow and block themselves, which shapes the site's menu for them until then, is on top of it no more. */
   menuEdit = windowOnce(menuEdit);                          // it reads the menu before it opens: asked for once, behind the loading window (page/onewindow.js)
   async function menuEdit() {
     if (!ME) return go(loginFor());
@@ -23,9 +27,12 @@
     const can = new Map(r.apps.map(a => [a.handle.toLowerCase(), a])), pinsMost = (pn && pn.most) || 24;
     const itself = x => x.kind === 'intent' ? '#' + x.hashtag : '@' + x.handle, keyOf = x => itself(x) + (x.app ? ' @' + x.app : ''), same = (a, b) => keyOf(a).toLowerCase() === keyOf(b).toLowerCase();
     const openers = new Map(((pn && pn.apps) || []).map(a => [a.handle.toLowerCase(), a])), opener = x => x.app ? openers.get(x.app.toLowerCase()) : null;      // the apps that open on an intent or an entity
-    const apps0 = (r.own || chromeMenu.now || []).map((x, i) => { const a = x.pin ? null : can.get(String(x.handle).toLowerCase()); return a ? { kind: 'app', handle: a.handle, name: a.name, cover: a.cover, at: (r.own && x.num) || i + 1 } : null; }).filter(Boolean);
+    const apps0 = (r.own || []).map((x, i) => { const a = x.pin ? null : can.get(String(x.handle).toLowerCase()); return a ? { kind: 'app', handle: a.handle, name: a.name, cover: a.cover, at: x.num || i + 1 } : null; }).filter(Boolean);
     const pins0 = ((pn && pn.pins) || []).map((p, i) => ({ kind: p.kind, handle: p.handle, hashtag: p.hashtag, name: p.kind === 'entity' ? p.name : p.hashtag, cover: p.cover || '', app: p.app || '', fits: p.fits || [], at: p.num ?? 1e9 + i }));
-    let list = [...apps0, ...pins0].sort((a, b) => a.at - b.at), find = '', turn = 0, hits = [], fresh = '', asks = null;      // asks: the app that waits for what it opens
+    // what the left menu holds as this window opens, and the site's default menu, as this member has it with nothing of their own
+    // (page/shell.js): where they have no menu of their own here the window opens on the first, and it is held against the second
+    const shut = m => (m || []).filter(x => x.kind !== 'app' || can.has(x.handle.toLowerCase())).map(x => ({ ...x })), std = shut(chromeMenu.std), stdWid = r.std || [];
+    let list = r.own ? [...apps0, ...pins0].sort((a, b) => a.at - b.at) : shut(chromeMenu.now).map(x => pins0.find(p => same(p, x)) || x), find = '', turn = 0, hits = [], fresh = '', asks = null;      // asks: the app that waits for what it opens
     // the apps to add are drawn a batch at a time, as far as the reader scrolls, and never more than 250 at once
     const BROWSE_STEP = 55, BROWSE_MOST = 250; let browse = BROWSE_STEP, more = null;
     const wid = Object.fromEntries((r.widgets || []).map(w => [w.handle, !!w.on])), widWas = { ...wid };
@@ -43,9 +50,10 @@
     // which app opens a pinned entity or intent: its own page, or one of the apps that can
     const opensIn = x => x.kind === 'app' || !(x.fits || []).length ? '' : '<select class="lmeopen" data-lmeopen aria-label="' + Hx('SayWhatOpens484r', "What opens {}", esc(itself(x))) + '"><option value="">' + Hx('SayItsOwnPage', "Its own page") + '</option>'
       + x.fits.map(h => openers.get(h.toLowerCase())).filter(Boolean).map(a => '<option value="' + esc(a.handle) + '"' + (opener(x) === a ? ' selected' : '') + '>' + esc(a.name) + '</option>').join('') + '</select>';
-    // asked once for one that was just added; the app it was added with stays only where it can open it
-    const fit = async x => { const f = await get('/api/pins?of=' + encodeURIComponent(itself(x))).catch(() => null); x.fits = (f && f.fits) || [];
-      if (x.app && !x.fits.some(h => h.toLowerCase() === x.app.toLowerCase())) { say(Tx('SayDoesNotOpenItIsInYourMenuWithItsOwnPage0onk', "{} does not open {}. It is in your menu with its own page", opener(x) ? opener(x).name : x.app, itself(x))); x.app = ''; }
+    // asked once for one that was just added, and the app it was added with stays only where it can open it; and for one the site put there, which stays as the site has it
+    const fit = async (x, stays) => { const f = await get('/api/pins?of=' + encodeURIComponent(itself(x))).catch(() => null); if (!f || !f.fits) return;
+      const opens = !x.app || f.fits.some(h => h.toLowerCase() === x.app.toLowerCase()); x.fits = opens || !stays ? f.fits : [x.app, ...f.fits];
+      if (!opens && !stays) { say(Tx('SayDoesNotOpenItIsInYourMenuWithItsOwnPage0onk', "{} does not open {}. It is in your menu with its own page", opener(x) ? opener(x).name : x.app, itself(x))); x.app = ''; }
       if (list.includes(x)) drawList(); };
     const help = label => '<button type="button" class="winfo" data-lmeinfo aria-expanded="false" aria-label="' + label + '">' + icon('circle-info') + '</button>';
     const drawList = () => {
@@ -56,7 +64,12 @@
       counted();
     };
     const counted = () => { const apps = list.filter(x => x.kind === 'app').length;
-      d.querySelector('[data-mmcount]').textContent = Tx('SayAppsOfAtTheMostPinsOf2dhz', "{} {apps} of {} at the most, {} pins of {}", apps, r.most, list.length - apps, pinsMost); };
+      d.querySelector('[data-mmcount]').textContent = Tx('SayAppsOfAtTheMostPinsOf2dhz', "{} {apps} of {} at the most, {} pins of {}", apps, r.most, list.length - apps, pinsMost); resets(); };
+    // whether what stands in the window is the site's default: the same entries in the same order, each opened by the same app, and the same widgets on, in their order
+    const isStd = () => list.length === std.length && list.every((x, i) => same(x, std[i])) && wlist.length === stdWid.length && wlist.every((w, i) => w.handle === stdWid[i].handle && !!wid[w.handle] === !!stdWid[i].on);
+    const stood = !r.own && isStd();                          // the window opened on the default menu, with nothing of theirs saved
+    const resets = () => { const box = d.querySelector('[data-lmereset]'), same = isStd(); if (box.hidden === same) return; box.hidden = same;
+      if (d.open) d.querySelector('[data-lmelive]').textContent = same ? Tx('SayThisIsSDefaultMenu1lii', "This is {}'s default menu", SITE.name) : Tx('SayChangedFromSDefaultMenuResetToDefaultIsAtThe7ld2', "Changed from {}'s default menu. {[Reset to default]} is at the foot of this window", SITE.name); };
     // what can be added: apps by plain words (every app not in the menu when nothing is typed), entities after @, intents after #
     const drawFound = () => {
       const q = find.trim(), have = new Set(list.map(x => keyOf(x).toLowerCase())), out = d.querySelector('.mmfound');
@@ -68,7 +81,7 @@
       if (q[0] === '@' || q[0] === '#') { const left = hits.filter(x => !have.has(keyOf(x).toLowerCase()));
         out.innerHTML = left.map(x => row(x, x.kind === 'entity' ? '<b>' + esc(x.name) + '</b> <span class="dim">@' + esc(x.handle) + '</span>' : '<b>#' + esc(x.hashtag) + '</b>')).join('')
           || '<li class="mmnone">' + (q.length < 3 ? (q[0] === '@' ? Hx('SayTypeANameOrAHandleAfter1n2f', "Type a name or {a handle} after @") : Hx('SayTypeATitleOrAHashtagAfter385x', "Type a title or {a hashtag} after #")) : Hx('SayNoEntityOrIntentByThatName', "No {entity} or {intent} by that name")) + '</li>'; return; }
-      const words = q.toLowerCase().split(/\s+/).filter(Boolean), first = new Set((chromeMenu.now || []).map(x => String(x.handle).toLowerCase()));
+      const words = q.toLowerCase().split(/\s+/).filter(Boolean), first = new Set(std.map(x => String(x.handle).toLowerCase()));
       // the top: the App Store's featured apps in the order @FeaturedApps holds them, then the site's own menu, then A to Z
       const rank = a => a.featured || (first.has(a.handle.toLowerCase()) ? 1e6 : 2e6);
       const left = [...r.apps.filter(a => !have.has('@' + a.handle.toLowerCase())), ...[...openers.values()].filter(a => a.asks && !can.has(a.handle.toLowerCase()))].filter(a => words.every(w => (a.name + ' ' + a.handle).toLowerCase().includes(w)))
@@ -87,7 +100,7 @@
     };
     // a widget's row ends in its switch alone: its description is behind its "i", and its place is where it is dragged to
     const drawWidgets = () => { d.querySelector('.lmewl').innerHTML = wlist.map(w => '<li class="lmer" data-w="' + esc(w.handle) + '">' + grip(w) + '<span class="mmic">' + coverIcon(w.cover, 'grid') + '</span><span class="sname"><b>' + esc(w.name) + '</b></span>' + about({ kind: 'app', handle: w.handle })
-      + '<button type="button" class="lmesw" role="switch" aria-checked="' + !!wid[w.handle] + '" data-lmew="' + esc(w.handle) + '" aria-label="' + esc(w.name) + '"><i></i></button></li>').join(''); };
+      + '<button type="button" class="lmesw" role="switch" aria-checked="' + !!wid[w.handle] + '" data-lmew="' + esc(w.handle) + '" aria-label="' + esc(w.name) + '"><i></i></button></li>').join(''); resets(); };
     d.innerHTML = '<form method="dialog" class="sortform"><div class="dhead"><b>' + esc(title) + ' <span class="dim lmesite">' + esc(r.site) + '</span></b><button type="button" class="tdots" data-sclose aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
       + '<div class="lmebody"><div class="lmecols">'
         + '<section class="lmecol lmemenu" aria-label="' + Hx('SayInYourMenu', "In your menu") + '"><div class="lmecolh"><b>' + Hx('SayInYourMenu', "In your menu") + '</b>' + help(Hx('SayHowYourMenuIsPutInOrder', "How your menu is put in order")) + '</div>'
@@ -104,13 +117,15 @@
           + '<ol class="lmerows lmewl"></ol></section></div>'
       + '<span class="vh" role="status" aria-live="polite" data-lmelive></span></div>'
       + '<p class="err" data-msg role="status"></p>'
-      // Reset to default, always there
-      + '<div class="dfoot"><button type="button" class="btn line" data-mmreset>' + Hx('SayResetToDefault', "Reset to default") + '</button><span><button type="button" class="btn line" data-sclose>' + Hx('SayCancel', "Cancel") + '</button> <button type="button" class="btn" data-ssave>' + Hx('SaySaveMenu', "Save menu") + '</button></span></div></form>';
+      // Reset to default, there while the menu is not the site's own
+      + '<div class="dfoot"><span class="lmereset" data-lmereset hidden><button type="button" class="btn line" data-mmreset>' + Hx('SayResetToDefault', "Reset to default") + '</button><small class="dim">' + Hx('SayChangedFromSDefaultMenu1a01', "Changed from {}'s default menu", esc(SITE.name)) + '</small></span><span class="lmego"><button type="button" class="btn line" data-sclose>' + Hx('SayCancel', "Cancel") + '</button> <button type="button" class="btn" data-ssave>' + Hx('SaySaveMenu', "Save menu") + '</button></span></div></form>';
     document.body.appendChild(d); drawList(); drawFound(); drawWidgets(); d.showModal();
-    const done = async body => { const b = d.querySelector('[data-ssave]'); b.disabled = true;
+    for (const x of list) if (x.kind !== 'app' && !x.fits) fit(x, true);      // what can open an entry the site put there
+    // a reset closes the window at once, with nothing in it left to put right; a menu that is saved closes it once the server has it
+    const done = async body => { const b = d.querySelector('[data-ssave]'); b.disabled = true; if (body.reset) d.close();
       const res = await post('/api/mymenu', body).catch(() => null);
-      if (!res || !res.ok) { b.disabled = false; return say((res && res.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-      d.close(); const me = await get('/api/me').catch(() => null); if (me && me.entity) ME = me.entity;
+      if (!res || !res.ok) { const why = (res && res.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); if (body.reset) return toast(why); b.disabled = false; return say(why); }
+      if (d.open) d.close(); const me = await get('/api/me').catch(() => null); if (me && me.entity) ME = me.entity;
       wdg.at = ''; chrome(chromeAt); menuNums(true); toast(body.reset ? Tx('SayTheDefaultMenuIsRestored', "The default menu is restored") : Tx('SayYourMenuIsSaved', "Your menu is saved")); };
     d.addEventListener('input', async e => { if (!e.target.matches('[data-mmfind]')) return; find = e.target.value; const q = find.trim(), mine = ++turn;
       browse = BROWSE_STEP; d.querySelector('.mmfound').scrollTop = 0;
@@ -123,7 +138,8 @@
        the lists hold is read back from the page when the row is let go. */
     const keep = ol => { const rowsIn = [...ol.children].filter(x => x.dataset.k || x.dataset.w);
       if (ol.classList.contains('lmewl')) { const by = new Map(wlist.map(w => [w.handle, w])); wlist = rowsIn.map(li => by.get(li.dataset.w)).filter(Boolean); }
-      else { const by = new Map(list.map(x => [keyOf(x), x])); list = rowsIn.map(li => by.get(li.dataset.k)).filter(Boolean); } };
+      else { const by = new Map(list.map(x => [keyOf(x), x])); list = rowsIn.map(li => by.get(li.dataset.k)).filter(Boolean); }
+      resets(); };
     const sorter = rowSorter(d, { rows: '.lmelist > li[data-k], .lmewl > li[data-w]', box: () => d.querySelector('.lmebody'), start: () => wiClose(), moved: ol => { keep(ol); say(''); },
       said: (li, at, of) => { d.querySelector('[data-lmelive]').textContent = Tx('SayIsNowOf26j8', "{} is now {} of {}", li.querySelector('.sname b').textContent, at, of); } });
     d.addEventListener('keydown', e => {
@@ -132,7 +148,7 @@
       if (e.target.closest('[data-sclose]')) return d.close();
       if (e.target.closest('[data-lmemore]')) { browse += BROWSE_STEP; return drawFound(); }
       const info = e.target.closest('[data-lmeinfo]'); if (info) { const h = info.closest('.lmecol').querySelector('.lmehelp'); h.hidden = !h.hidden; info.setAttribute('aria-expanded', String(!h.hidden)); return; }
-      const sw = e.target.closest('[data-lmew]'); if (sw) { wid[sw.dataset.lmew] = !wid[sw.dataset.lmew]; sw.setAttribute('aria-checked', String(wid[sw.dataset.lmew])); return; }
+      const sw = e.target.closest('[data-lmew]'); if (sw) { wid[sw.dataset.lmew] = !wid[sw.dataset.lmew]; sw.setAttribute('aria-checked', String(wid[sw.dataset.lmew])); return resets(); }
       const addIt = e.target.closest('[data-mmadd], li[data-add]'), drop = e.target.closest('[data-mmdrop]'), box = d.querySelector('[data-mmfind]'), look = a => { asks = a; find = ''; hits = []; turn++; box.value = ''; say(''); drawFound(); box.focus(); };
       if (e.target.closest('[data-lmeaskno]')) return look(null);
       if (addIt) { const k = addIt.dataset.mmadd || addIt.dataset.add, app = k[0] === '@' && !asks ? can.get(k.slice(1).toLowerCase()) : null, hit = hits.find(h => keyOf(h) === k);
@@ -144,18 +160,18 @@
         // what was added is brought into view in the first column and blinks a few times
         const li = d.querySelector('li.lmenew'); if (li) li.scrollIntoView({ block: 'nearest' }); setTimeout(() => { if (fresh === keyOf(x)) fresh = ''; }, 2600); return; }
       if (drop) { const k = drop.closest('li').dataset.k; list = list.filter(x => keyOf(x) !== k); say(''); drawList(); return drawFound(); }
-      // Save menu saves all of it: what is in the menu and its order, what opens each, which widgets are on, and the widgets' order
-      if (e.target.closest('[data-ssave]')) { const turned = Object.fromEntries(Object.keys(wid).filter(h => wid[h] !== widWas[h]).map(h => [h, wid[h]]));
+      // Save menu saves all of it: what is in the menu and its order, what opens each, which widgets are on, and the widgets' order.
+      // Put back by hand to what the site has, it is the site's again, and follows what the site changes in it
+      if (e.target.closest('[data-ssave]')) { if (isStd()) { if (!stood) return done({ reset: true }); d.close(); return toast(Tx('SayYourMenuIsSaved', "Your menu is saved")); }
+        const turned = Object.fromEntries(Object.keys(wid).filter(h => wid[h] !== widWas[h]).map(h => [h, wid[h]]));
         return done({ items: list.map(keyOf), widgets: turned, widgetOrder: wlist.map(w => w.handle) }); }
-      if (e.target.closest('[data-mmreset]')) {
-        // nothing of their own saved on this site: the window goes back to the site's menu, and nothing is written
-        if (!r.own && !r.sorted) { list = [...apps0, ...pins0].sort((a, b) => a.at - b.at);
-          wlist = (r.widgets || []).slice(); Object.assign(wid, widWas); say(''); drawList(); drawFound(); drawWidgets(); return d.querySelector('[data-lmelive]').textContent = Tx('SayThisIsSDefaultMenu1lii', "This is {}'s default menu", r.site); }
-        if (await sure(Tx('SayResetToDefault10xo', "Reset to default?"), Tx('SayResetToDefault', "Reset to default"), Tx('SayYourAppsAndWidgetsOnGoBackToTheSitesDefaultM0bn4', "Your {apps} and {widgets} on {} go back to the {site}'s default menu, in its order. Your pinned {entities} and {intents} stay. You can make your own menu again at any time.", r.site))) done({ reset: true }); }
+      if (e.target.closest('[data-mmreset]') && await sure(Tx('SayResetToDefault10xo', "Reset to default?"), Tx('SayResetToDefault', "Reset to default"),
+        Tx('SayYourLeftMenuGoesBackToSDefaultMenuItsAppsThe6v5k', "Your {left menu} goes back to {}'s default menu: its {apps}, their order and its {widgets}. What you added, took out, moved or pinned here is lost.", SITE.name)
+        + (pins0.some(x => !x.app) ? ' ' + Tx('SayYourPinsStandInYourMenuOnEverySiteSoTheyGoTh0wun', "Your pins stand in your menu on every {site}, so they go there too.") : ''))) done({ reset: true });      // (pinned without an app that opens it, a pin is the member's everywhere)
     });
     d.addEventListener('change', e => { if (!e.target.matches('[data-lmeopen]')) return; const li = e.target.closest('li'), x = list.find(y => keyOf(y) === li.dataset.k); if (!x) return;
       const was = x.app; x.app = e.target.value; if (list.some(y => y !== x && same(x, y))) { x.app = was; e.target.value = was; return say(Tx('SayItIsInYourMenuSoAlready', "It is in your menu so already")); }
-      say(''); li.dataset.k = keyOf(x); li.querySelector('.mmic').outerHTML = pic(x); li.querySelector('.sname b').textContent = x.app && x.kind === 'intent' ? itself(x) : x.name; });
+      say(''); li.dataset.k = keyOf(x); li.querySelector('.mmic').outerHTML = pic(x); li.querySelector('.sname b').textContent = x.app && x.kind === 'intent' ? itself(x) : x.name; resets(); });
     d.addEventListener('close', () => { sorter.end(); if (more) more.disconnect(); d.remove(); });
   }
   document.addEventListener('click', e => { if (e.target.closest('[data-mymenu]')) { e.preventDefault(); if (given('MayChangeMenus')) menuEdit(); } });      // the cog is drawn for whoever may customize the menu

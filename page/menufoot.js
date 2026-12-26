@@ -43,6 +43,8 @@
      here, a few lines each, after everything else in the menu. */
   const wdg = { at: '', list: null };
   const wdgOn = key => { const w = wdg.list && wdg.list.find(x => x.key === key); return w ? !!w.on : true; };
+  // A widget's title begins with how many it counts, all in one: "78 AI Chats", "1 AI Chat". One that counts nothing, and one that has none yet, is its name alone
+  const wdgTitle = (key, name, count) => { const w = count === 1 && wdg.list && wdg.list.find(x => x.key === key); return (count ? n(count) + ' ' : '') + esc((w && w.one) || name); };
   // Each widget stands where this member put it in the Left Menu Editor: the three drawn by their own code and the
   // ones drawn here are all boxes of the menu's one column, so each is given its place there, after everything
   // else in the menu.
@@ -55,14 +57,14 @@
     const key = pulseSeen + ':' + ME.handle + ':' + location.host;
     if (wdg.at !== key) { wdg.at = key; get('/api/widgets').then(r => { if (r && r.widgets) { wdg.list = r.widgets; recentDraw(); aiChatsDraw(); sugDraw(); widgetsDraw(); } }).catch(() => {}); }
     const row = x => '<li><a href="' + esc(x.href) + '" title="' + esc(x.title) + '"><span>' + (x.done ? icon('check') + ' ' : '') + esc(x.title) + (x.sub ? ' <small class="dim">' + esc(x.sub) + '</small>' : '') + '</span>' + (x.count !== undefined && x.count !== null ? '<b>' + esc(typeof x.count === 'number' ? n(x.count) : x.count) + '</b>' : '') + '</a></li>';
-    box.innerHTML = (wdg.list || []).filter(w => w.on && Array.isArray(w.rows) && w.rows.length).map(w => '<section class="sugg recent" style="order:' + (1000 + wdg.list.indexOf(w)) + '" aria-label="' + esc(w.name) + '"><h2>' + (w.href ? '<a href="' + esc(w.href) + '">' : '<a>') + coverIcon(w.cover, 'grid') + '<span>' + esc(w.name) + '</span></a></h2><ul>' + w.rows.map(row).join('') + '</ul></section>').join('');
+    box.innerHTML = (wdg.list || []).filter(w => w.on && Array.isArray(w.rows) && w.rows.length).map(w => '<section class="sugg recent" style="order:' + (1000 + wdg.list.indexOf(w)) + '" aria-label="' + esc(w.name) + '"><h2>' + (w.href ? '<a href="' + esc(w.href) + '">' : '<a>') + coverIcon(w.cover, 'grid') + '<span>' + wdgTitle(w.key, w.name, w.total) + '</span></a></h2><ul>' + w.rows.map(row).join('') + '</ul></section>').join('');
     box.hidden = !box.innerHTML;
   }
   document.addEventListener('click', e => { if (e.target.closest('[data-menuedit]')) { e.preventDefault(); menuEdit(); } });
   /* Recently Created at the foot of the menu: the ten latest entities and intents the member made, one line each. An entity is its
      picture and its name; an intent is the first line of its words, with no hashtag. Its title leads to the app, which has
-     all of them. A widget carries no x: it is turned on or off in the Left Menu Editor alone. Its number ends the line, at
-     the far right; a plus, where a widget has one, stands just before the number. */
+     all of them. A widget carries no x: it is turned on or off in the Left Menu Editor alone. Its number begins its title; a
+     plus, where a widget has one, stands at the far right, in line with the numbers of the menu above. */
   const rc = { rows: null, total: 0, at: '' };
   const rcRow = x => x.kind === 'entity' ? '<li><a href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '" title="' + esc(x.name) + '">' + avatar(x) + '<span>' + esc(x.name) + '</span></a></li>'
     : '<li><a href="/' + esc(x.hashtag) + '" title="' + esc(x.line) + '"><span>' + esc(x.line) + '</span></a></li>';
@@ -74,7 +76,7 @@
     const key = pulseSeen + ':' + (ME ? ME.handle : '');
     if (rc.at !== key) { rc.at = key; get('/api/created?n=10').then(r => { if (r && r.rows) { rc.rows = r.rows; rc.total = r.total; recentDraw(); } }).catch(() => {}); }
     box.setAttribute('aria-label', on.name);
-    box.innerHTML = rc.rows && rc.rows.length ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'clock') + '<span>' + esc(on.name) + '</span></a><b>' + n(rc.total) + '</b></h2><ul>' + rc.rows.map(rcRow).join('') + '</ul>' : '';
+    box.innerHTML = rc.rows && rc.rows.length ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'clock') + '<span>' + wdgTitle('recentlycreated', on.name, rc.total) + '</span></a></h2><ul>' + rc.rows.map(rcRow).join('') + '</ul>' : '';
     box.hidden = !box.innerHTML;
   }
   const recentSet = async show => { const r = await post('/api/act', { verb: 'block', entity: H('RecentlyCreated'), on: !show }).catch(() => null);

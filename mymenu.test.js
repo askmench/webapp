@@ -98,7 +98,22 @@ const make = L => mymenu({ pool: L.pool, q: L.run, pub: { Say }, freeHandle: asy
     await m.save(SITE, ME, { reset: true });
     const r = await m.read(SITE, ME);
     assert.strictEqual(r.own, null); assert.deepStrictEqual(r.widgets.map(w => w.handle + (w.on ? '+' : '-')), ['AIChats+', 'WhoToFollow+', 'TrendingPosts-', 'saved-']);
+    assert.deepStrictEqual(r.std, [{ handle: 'AIChats', on: true }, { handle: 'WhoToFollow', on: true }, { handle: 'TrendingPosts', on: false }, { handle: 'saved', on: false }], 'the site\'s own widgets, whatever the member has');
     assert.ok(r.entity, 'its entity stays for the next one'); assert.strictEqual(L.state.links.filter(l => l.value === 'on' || l.value === 'off').length, 0, 'no widget of theirs is left under it');
+  });
+  await test('whoever resets a menu they never made keeps that they chose the default', async () => {
+    const L = ledger(), m = make(L); assert.strictEqual(await m.chose(SITE, ME), false, 'nothing of theirs here: what they follow counts');
+    const r = await m.save(SITE, ME, { reset: true }); assert.strictEqual(r.chains, 3); assert.strictEqual(r.own, null); assert.strictEqual(L.state.entities.length, 1);
+    assert.strictEqual(await m.chose(SITE, ME), true); assert.strictEqual(await m.chose({ id: 51, host: 'mench.com' }, ME), false, 'on this site alone'); assert.strictEqual(await m.chose(SITE, { ...ME, viaKey: true }), false);
+    assert.strictEqual((await m.save(SITE, ME, { reset: true })).chains, 0, 'the same again writes nothing');
+    await m.save(SITE, ME, { apps: ['tasks'] }); assert.strictEqual(await m.chose(SITE, ME), false, 'a menu of their own is no default');
+  });
+  await test('a reset takes back what they pinned and what their apps open as well', async () => {
+    const L = ledger(), said = [], opened = { read: async () => ({ kind: 'intent', of: 900, app: 44 }), place: async (run, o) => { said.push(['opened', o.wanted.length]); return 1; }, under: async (run, menu) => [menu], drawn: async rows => rows };
+    const m = mymenu({ pool: L.pool, q: L.run, pub: { Say }, freeHandle: async (run, name) => name.replace(/[^A-Za-z0-9]/g, ''), offer: async () => APPS, widgets: async () => WIDGETS, pins: async (run, site, me, wanted) => { said.push(['pinned', wanted.length]); return 1; }, opened });
+    await m.save(SITE, ME, { items: ['@Search', '#about @Documents', '#other'] }); said.length = 0;
+    const r = await m.save(SITE, ME, { reset: true }); assert.deepStrictEqual(said, [['opened', 0], ['pinned', 0]]); assert.strictEqual(r.chains, 3); assert.strictEqual(r.own, null);
+    said.length = 0; await m.save(SITE, ME, { apps: ['tasks'] }); assert.deepStrictEqual(said, [], 'a list of apps alone leaves both as they are');
   });
   await test('each site and each member has their own', async () => {
     const L = ledger(), m = make(L); await m.save(SITE, ME, { apps: ['Search'] });

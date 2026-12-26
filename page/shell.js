@@ -44,7 +44,7 @@
      whichever entry is opened, Tasks and Messages among them. Only its own control changes it. A small screen shows it
      folded, or as the bar at the foot, whatever is kept. A member's is kept with them (@FoldedMenus, keeps.js), the same on every
      device; a visitor's in this browser. */
-  let chromeAt = '', chromeMenu = { ledgers: false, fold: null, foot: null, now: [] };      // what the ledger's list of the menu says of its fold and its foot, as last drawn
+  let chromeAt = '', chromeMenu = { ledgers: false, fold: null, foot: null, now: [], std: [] };      // what the ledger's list of the menu says of its fold and its foot, as last drawn
   const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* a browser that keeps nothing: the choice lasts the visit */ } };
   const stored = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   let foldsHere = true;                                                    // whether this browser may still keep some from before they went with the member
@@ -185,18 +185,16 @@
     const isCur = e => { const x = onIt(); return x ? at(e) === at(x) : e[0] === name || at(e) === openAt || (!!e[5] && !!APP_VIEWS[name] && String(APP_VIEWS[name]).toLowerCase() === e[5]); };
     const cur = e => isCur(e) ? ' aria-current="page"' : '';
     const label = e => e[1] ? W(e[1]) : e[3], draw = e => (e[4] || (e[1] ? pic(e[1], e[2]) : icon(e[2]))) + (e[0] === 'notifications' || e[5] === 'notifications' ? '<i class="nbadge" data-nbadge hidden></i>' : '');
-    // The menu as the site and the member shape it on the ledger: an app either of them blocks is left out, and an entry
-    // that is had by following is in the menu of a member who follows it and of everyone on a site that follows it.
-    const hide = new Set([...((SITE.menu && SITE.menu.hide) || []), ...((ME && ME.menu && ME.menu.hide) || [])]), bornOf = e => String(e[1]).toLowerCase();
+    // What a member follows and blocks themselves shapes the site's menu for them, until they have a menu of their own here or
+    // the default menu by their own choice (the server then says nothing of either: menuWhole in server.js)
+    const theirs = { add: (ME && ME.menu && ME.menu.add) || [], hide: (ME && ME.menu && ME.menu.hide) || [] }, bornOf = e => String(e[1]).toLowerCase();
     // an app the site follows is in the menu of everyone there who can open it: not a visitor's when it asks for a sign-in,
     // and an administrator's alone while it sits under a superpower
     const sites = ((SITE.menu && SITE.menu.add) || []).filter(a => (ME || !a.members) && opensTo(a));
-    const follows = new Set([...sites, ...((ME && ME.menu && ME.menu.add) || [])].map(a => a.born));
     // an entry as it is drawn: where it leads, no name of this code's (the ledger's own is shown), an icon to fall back on, its name, its picture, what the open page is matched by, the entry itself
     const spare = Object.fromEntries(NAV.map(x => [String(x[1]).toLowerCase(), x[2]]));      // the picture drawn where an entry's own cover cannot be: the one this page drew for it before the list was the ledger's
     const entry = e => [e.href, '', 'grid', e.name, coverIcon(e.cover, spare[e.key] || 'grid'), e.key || e.born, e];
     const profile = role('profile')[0], mine = ME ? ['/@' + ME.handle, '', 'user', ME.name || ME.handle, profile ? coverIcon(profile.cover, 'user') : '', '', profile || null] : null;
-    let menu, all;
     /* The member's own menu on this site: where they made one, from the cog at the foot of the open menu, it is the menu:
        the apps they chose, in their order, then their profile. The big button, the fold and the list at the foot stay as
        the ledger has them. An entry keeps what the ledger's own list calls it here. */
@@ -204,37 +202,46 @@
     // a pinned entity is its picture and name, a pinned intent its hashtag (the picture of the AI app it references, where it
     // references one), and one that an app opens the picture of that app; each stands in the menu where it was put, among the apps
     const pinned = o => [o.href, '', o.pin === 'entity' ? 'user' : 'hashtag', o.pin === 'intent' && !o.app ? o.hashtag : o.name, o.app ? coverIcon(o.cover, 'grid') : o.pin === 'entity' ? avatar(o) : o.cover ? coverIcon(o.cover, 'hashtag') : icon('hashtag'), '', { ...o, says: {} }];
+    /* The site's menu, as it is shaped on the ledger: an app the site blocks is left out, and an entry that is had by following is
+       in the menu of everyone on a site that follows it. `add` and `out`: what one member follows and blocks, on top of it. */
+    const siteMenu = (add, out) => {
+      const hide = new Set([...((SITE.menu && SITE.menu.hide) || []), ...out]), follows = new Set([...sites, ...add].map(a => a.born)); let menu, all;
+      if (ledgers) {
+        // an entry of everyone's menu is offered to whoever can open it: a visitor is not offered one the ledger keeps for members. An entry had by
+        // following is in the menu of whoever follows it (a site's follows are already held to who may open the app, above)
+        const shown = e => opens(e) && !hide.has(e.born) && (e.says.follow ? follows.has(e.born) : (!!ME || !e.members));
+        // An app the site follows is in its menu whether or not the ledger's list names it (Talk To Genie's own menu is made
+        // by links from its entity to the apps): after the list's entries, before the profile
+        const extra = sites.filter(a => !hide.has(a.born) && !listed.some(e => e.born === a.born)).map(a => entry({ ...a, key: '', says: {} }));
+        menu = [...listed.filter(e => plain(e) && shown(e)).map(entry), ...extra];
+        // the member's own profile stands where the ledger places it among the entries
+        all = listed.flatMap(e => e.says.profile ? [...extra, ...(mine ? [mine] : [])] : plain(e) && shown(e) ? [entry(e)] : []);
+        if (!listed.some(e => e.says.profile)) all.push(...extra);
+        /* A site that put its menu in order, in its Default Left Menu: its entries in that order, an entry it does not name
+           after them as they came, then the member's profile, as with a member's own menu. Which entries there are is still
+           what the site follows and blocks. */
+        const order = SITE.menu && Array.isArray(SITE.menu.order) && SITE.menu.order.length ? new Map(SITE.menu.order.map((b, i) => [String(b).toLowerCase(), i])) : null;
+        if (order) {
+          const rank = (e, i) => { const b = String((e[6] && e[6].born) || e[5] || '').toLowerCase(); return order.has(b) ? order.get(b) : 1e6 + i; };
+          menu = menu.map((e, i) => [rank(e, i), e]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+          all = [...menu, ...(mine ? [mine] : [])];
+        }
+        // the apps the site put in it with what they open on (Documents with #about): each at its place, and one with none after the entries
+        const stand = ((SITE.menu && SITE.menu.pins) || []).filter(o => (ME || !o.members) && opensTo(o));
+        for (const o of stand) menu.splice(o.num ? Math.min(o.num - 1, menu.length) : menu.length, 0, pinned(o));
+        if (stand.length) all = [...menu, ...(mine ? [mine] : [])];
+      } else {
+        const seen = new Set(), added = [...sites, ...add].filter(a => !hide.has(a.born) && !NAV.some(e => bornOf(e) === a.born) && !seen.has(a.born) && seen.add(a.born)).map(a => [a.href, '', 'grid', a.name, coverIcon(a.cover, 'grid'), a.born]);
+        menu = [...NAV.filter(e => !hide.has(bornOf(e))), ...added];
+        all = ME ? [...menu, mine] : menu.filter(x => x[0] !== 'saved' && x[0] !== 'messages' && x[0] !== 'tasks' && x[0] !== 'notifications');
+      }
+      return { menu, all };
+    };
+    // the default: the site's menu as this member has it with nothing of their own. The Left Menu Editor holds theirs against it, and Reset to default gives it back
+    const std = siteMenu([], []); let { menu, all } = theirs.add.length || theirs.hide.length ? siteMenu(theirs.add, theirs.hide) : std;
     if (own) {
       menu = own.map(o => { if (o.pin) return pinned(o); const known = listed.find(x => x.born === o.born); return entry({ ...o, key: known ? known.key : '', says: {} }); });
       all = [...menu, ...(mine ? [mine] : [])];
-    } else if (ledgers) {
-      // an entry of everyone's menu is offered to whoever can open it: a visitor is not offered one the ledger keeps for members. An entry had by
-      // following is in the menu of whoever follows it (a site's follows are already held to who may open the app, above)
-      const shown = e => opens(e) && !hide.has(e.born) && (e.says.follow ? follows.has(e.born) : (!!ME || !e.members));
-      // An app the site follows is in its menu whether or not the ledger's list names it (Talk To Genie's own menu is made
-      // by links from its entity to the apps): after the list's entries, before the profile
-      const extra = sites.filter(a => !hide.has(a.born) && !listed.some(e => e.born === a.born)).map(a => entry({ ...a, key: '', says: {} }));
-      menu = [...listed.filter(e => plain(e) && shown(e)).map(entry), ...extra];
-      // the member's own profile stands where the ledger places it among the entries
-      all = listed.flatMap(e => e.says.profile ? [...extra, ...(mine ? [mine] : [])] : plain(e) && shown(e) ? [entry(e)] : []);
-      if (!listed.some(e => e.says.profile)) all.push(...extra);
-      /* A site that put its menu in order, in its Default Left Menu: its entries in that order, an entry it does not name
-         after them as they came, then the member's profile, as with a member's own menu. Which entries there are is still
-         what the site follows and blocks. */
-      const order = SITE.menu && Array.isArray(SITE.menu.order) && SITE.menu.order.length ? new Map(SITE.menu.order.map((b, i) => [String(b).toLowerCase(), i])) : null;
-      if (order) {
-        const rank = (e, i) => { const b = String((e[6] && e[6].born) || e[5] || '').toLowerCase(); return order.has(b) ? order.get(b) : 1e6 + i; };
-        menu = menu.map((e, i) => [rank(e, i), e]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
-        all = [...menu, ...(mine ? [mine] : [])];
-      }
-      // the apps the site put in it with what they open on (Documents with #about): each at its place, and one with none after the entries
-      const stand = ((SITE.menu && SITE.menu.pins) || []).filter(o => (ME || !o.members) && opensTo(o));
-      for (const o of stand) menu.splice(o.num ? Math.min(o.num - 1, menu.length) : menu.length, 0, pinned(o));
-      if (stand.length) all = [...menu, ...(mine ? [mine] : [])];
-    } else {
-      const seen = new Set(), added = [...sites, ...((ME && ME.menu && ME.menu.add) || [])].filter(a => !hide.has(a.born) && !NAV.some(e => bornOf(e) === a.born) && !seen.has(a.born) && seen.add(a.born)).map(a => [a.href, '', 'grid', a.name, coverIcon(a.cover, 'grid'), a.born]);
-      menu = [...NAV.filter(e => !hide.has(bornOf(e))), ...added];
-      all = ME ? [...menu, mine] : menu.filter(x => x[0] !== 'saved' && x[0] !== 'messages' && x[0] !== 'tasks' && x[0] !== 'notifications');
     }
     // with the site's menu, a member's pins come after its entries, but for one the site has in it
     const loose = !own && ME && ME.menu && Array.isArray(ME.menu.pins) ? ME.menu.pins.map(pinned).filter(e => !menu.some(x => at(x) === at(e))) : [];
@@ -242,12 +249,13 @@
     const button = k => role('button').find(e => (k === 'member' ? !e.says.visitor && !e.says.admin : e.says[k])) || null;      // the big button under the menu: a member's, a visitor's, an administrator's second one
     // the list at the foot: an entry that says "site" is offered only on a site that follows it (Who to Follow, on the four sites that adopted it)
     const adopted = new Set(((SITE.menu && SITE.menu.add) || []).map(a => a.born)), footOf = role('foot').find(e => !['recentlycreated', 'aichats'].includes(String(e.born).toLowerCase())) || null;
-    // `now`: the entries drawn, as what a member's own menu starts from
+    // `now`: the entries drawn, as what a member's own menu starts from; `std`: those of the default
+    const held = m => m.map(e => e[6]).filter(Boolean).map(o => ({ kind: o.pin || 'app', handle: o.handle || '', hashtag: o.hashtag, name: o.pin === 'intent' ? o.hashtag : o.name, cover: o.cover || '', app: o.app || '' }));
     // Recently Created is a list at the foot too, of its own: for a signed-in member, on every page but the home page, until
     // the site or the member leaves it out
-    const recentOf = role('foot').find(e => String(e.born).toLowerCase() === 'recentlycreated') || null;
-    chromeMenu = { ledgers, fold: role('fold')[0] || null, foot: footOf && (!footOf.says.site || adopted.has(footOf.born)) ? footOf : null, now: menu.map(e => e[6]).filter(e => e && e.handle && !e.pin).map(e => ({ handle: e.handle, name: e.name, cover: e.cover })), recent: recentOf && ME && name !== 'home' && !hide.has(recentOf.born) ? recentOf : null,
-      aichats: (c => c && ME && name !== 'home' && !hide.has(c.born) ? c : null)(role('foot').find(e => String(e.born).toLowerCase() === 'aichats')) };      // AI Chats: a list at the foot of its own too, above Recently Created
+    const recentOf = role('foot').find(e => String(e.born).toLowerCase() === 'recentlycreated') || null, off = new Set([...((SITE.menu && SITE.menu.hide) || []), ...theirs.hide]);
+    chromeMenu = { ledgers, fold: role('fold')[0] || null, foot: footOf && (!footOf.says.site || adopted.has(footOf.born)) ? footOf : null, now: held(menu), std: held(std.menu), recent: recentOf && ME && name !== 'home' && !off.has(recentOf.born) ? recentOf : null,
+      aichats: (c => c && ME && name !== 'home' && !off.has(c.born) ? c : null)(role('foot').find(e => String(e.born).toLowerCase() === 'aichats')) };      // AI Chats: a list at the foot of its own too, above Recently Created
     document.body.classList.toggle('at-home', name === 'home');
     // Every page keeps the site's one width, so nothing moves left or right from page to page. Only a sheet takes the whole
     // screen, over everything, with its back arrow to return; Focus is a window over the page.
