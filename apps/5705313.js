@@ -132,11 +132,13 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       for (const id of [...keep]) { const w = writer.get(id); if (!types.has(id) && !site.has(id) && id !== S$(HOME) && w !== founder && w !== S$(HOME) && w !== id && !keep.has(w)) { keep.delete(id); changed = true; } }
     }
     // what the platform's own lists hold (WHOLE): the code names the list and reads the rest from the ledger. Only what the founder or the site made and placed there
-    const born$ = new Map(entities.map(u => [S$(u.id), u.born || '']));
+    // (only those lists are asked for, and where each list of versions stands: under others the code names stand everybody, and every booking)
+    const born$ = new Map(entities.map(u => [S$(u.id), u.born || ''])), placed = (end, ids) => q(`SELECT DISTINCT l.entity_in AS list, l.entity_out AS id FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
+      WHERE l.type = $1 AND l.${end} = ANY($2::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.creator = ANY($3::bigint[]) AND u.creator = ANY($3::bigint[])`, [INCLUDE, ids, [founder, S$(HOME)]]);
+    const versions = await placed('entity_out', entities.filter(u => VERSIONS.test(u.born || '')).map(u => u.id));
     for (let front = [...keep]; front.length;) {
-      const got = await q(`SELECT DISTINCT l.entity_in AS list, l.entity_out AS id FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.type = $1 AND l.entity_in = ANY($2::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL
-        AND l.creator = ANY($3::bigint[]) AND u.creator = ANY($3::bigint[])`, [INCLUDE, front, [founder, S$(HOME)]]);
-      front = [...new Set(got.filter(r => WHOLE.test(born$.get(S$(r.list))) || VERSIONS.test(born$.get(S$(r.id)))).map(r => S$(r.id)))].filter(id => !keep.has(id) && !people.has(id) && !theirs.has(id)); front.forEach(id => keep.add(id));
+      const now = new Set(front), got = [...await placed('entity_in', front.filter(id => WHOLE.test(born$.get(id)))), ...versions.filter(r => now.has(S$(r.list)))];
+      front = [...new Set(got.map(r => S$(r.id)))].filter(id => !keep.has(id) && !people.has(id) && !theirs.has(id)); front.forEach(id => keep.add(id));
     }
     // the skills the core engine works by and every intent they lead to, open ones alone, by whoever wrote the skills
     const intents = (await q(`WITH RECURSIVE t AS (SELECT p.id FROM mench.intents p WHERE p.id = ANY($1::bigint[]) UNION
@@ -159,9 +161,11 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       chains.push(r);
     }
     let dropped = 0;
-    const links = await q(`SELECT l.id, c.time, l.type, l.creator, l.entity_in, l.entity_out, l.intent_in, l.intent_out, l.num, l.value FROM mench.links l JOIN mench.chains c ON c.id = l.id
-      WHERE (l.intent_in IS NULL AND l.intent_out IS NULL AND l.entity_in = ANY($1::bigint[]) AND (l.entity_out IS NULL OR l.entity_out = ANY($1::bigint[])))
-        OR (l.intent_in = ANY($2::bigint[]) AND l.entity_out IS NULL AND (l.entity_in = ANY($1::bigint[]) OR (l.entity_in IS NULL AND l.intent_out = ANY($2::bigint[]))) AND l.creator = (SELECT creator FROM mench.intents WHERE id = l.intent_in))`, [entityIds, intents]);
+    // between two of these entities, read from the one that stands under the other (a few lists hold everybody, and nobody stands under many); and what each of these intents says itself
+    const links = await q(`SELECT l.id, c.time, l.type, l.creator, l.entity_in, l.entity_out, l.intent_in, l.intent_out, l.num, l.value FROM (
+        SELECT l.* FROM unnest($1::bigint[]) AS k(id) JOIN mench.links l ON l.entity_out = k.id WHERE l.entity_in = ANY($1::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL
+        UNION ALL SELECT l.* FROM mench.links l WHERE l.intent_in = ANY($2::bigint[]) AND l.entity_out IS NULL AND (l.entity_in = ANY($1::bigint[]) OR (l.entity_in IS NULL AND l.intent_out = ANY($2::bigint[]))) AND l.creator = (SELECT creator FROM mench.intents WHERE id = l.intent_in)
+      ) l JOIN mench.chains c ON c.id = l.id`, [entityIds, intents]);
     for (const l of links) {
       // a value under a private field is a link from that field (to whoever holds it); where the field is placed carries none
       if (!keep.has(S$(l.type)) || hidden.has(S$(l.type)) || secret.has(S$(l.entity_in))) { dropped++; continue; }
