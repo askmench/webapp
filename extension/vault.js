@@ -139,11 +139,11 @@ export async function dropWay(id) { await write({ dropWay: String(id) }); return
 export async function startAgain() { await write({ startAgain: true }); await chrome.storage.local.remove(['pass', 'sites']); await shut(); return kept({ fresh: true }); }
 
 // ---- what their member said once ----
-// The sites never saved for; whether the passkey is asked for each time one is filled in (`each`); and whether AI models may not ask to sign in (`noAsks`).
+// The sites never saved for; whether the passkey is asked for each time one is filled in (`each`, on until its member switches it off); and whether AI models may not ask to sign in (`noAsks`).
 // Kept with the vault, locked as it is, so that every browser of the member knows it; and in this browser as it reads, since it holds while the vault is
 // shut. A site said while it is shut is added to the rest when it opens. What keeps more out is taken over from their other browsers, and is let go here by a
 // press alone: what Mench hands over could be what was kept before.
-const EACH = false;      // for whoever said nothing of it yet
+const EACH = true;      // for whoever said nothing of it yet: as Apple does it
 const HERE = { sites: 'never', each: 'each', noAsks: 'noAsks' }, saidHere = async () => ({ sites: (await local('never')) || [], each: !!((await local('each')) ?? EACH), noAsks: !!(await local('noAsks')) });
 const saidThere = async (raw, v) => (v.never ? unseal(raw, v.owner, v.never).catch(() => ({})) : null);
 export async function said() {

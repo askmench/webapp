@@ -11,6 +11,7 @@ import { esc, avatar, server, account } from './shared.js';
 import { newKey, printOf, wrap, unwrap, newCode, readCode, stretch, random, b64, unb64, ROUNDS } from './seal.js';
 import { askPasskey, makePasskey, lockName } from './ways.js';
 import { codeOf } from './code.js';
+import { siteOf } from './site.js';
 import * as vault from './vault.js';
 import { Tx, Hx, ready } from './words.js';
 
@@ -84,13 +85,13 @@ async function opened(key) {
     await navigator.clipboard.writeText(code ? code.code : e.password || ''); show(art('open') + '<h1>' + (code ? Hx('SayCodeCopied', "Code copied") : Hx('SayPasswordCopied', "Password copied")) + '</h1><p>' + esc(e.title) + '</p>'); setTimeout(() => window.close(), 1100);
   }
   if (into) { const r = await tell({ type: 'putFirst', word: asked.get('fill') }); if (!r || !r.ok) return show(notFilled((r && r.error) || Tx('SayNoSignInFieldOnThisPage5744', "No sign-in field on this page"))); }
-  await tell({ type: 'opened', tab: into ? 0 : Number(asked.get('tab')) || 0 });
+  await tell({ type: 'opened', tab: into ? 0 : Number(asked.get('tab')) || 0, site: from ? from.base : '' });
   if (asked.get('then') === 'passwords') { location.replace('passwords.html' + (asked.get('panel') ? '?panel=' + encodeURIComponent(asked.get('panel')) : '')); return; }
   if (!asked.get('copy')) setTimeout(() => window.close(), 450);
 }
 function openView(v, pass) {
   const passkey = v.ways.some(w => w.k === 'passkey');
-  show((asker ? question() : art() + '<h1>' + (into ? into.what === 'code' ? Hx('SayYourSignInCodeFor146r', "Your sign-in code for {}", esc(into.host)) : Hx('SayYourPasswordFor2f8z', "Your password for {}", esc(into.host)) : Hx('SayOpenYourPasswords', "Open your passwords")) + '</h1>' + (into && into.user ? '<p>' + esc(into.user) + '</p>' : '')) + (pass ? '<form class="form" id="mypass"><label>' + Hx('SayThePasswordOfThisComputer', "The password of this computer") + '<input class="field" type="password" name="p" autocomplete="current-password" required></label><button class="btn wide">' + Hx('SayOpen', "Open") + '</button></form>' : '')
+  show((asker ? question() : art() + '<h1>' + (into ? into.what === 'code' ? Hx('SayYourSignInCodeFor146r', "Your sign-in code for {}", esc(into.host)) : Hx('SayYourPasswordFor2f8z', "Your password for {}", esc(into.host)) : Hx('SayOpenYourPasswords', "Open your passwords")) + '</h1>' + (into && into.user ? '<p>' + esc(into.user) + '</p>' : from ? '<p>' + Hx('SayYouHaveOneFor7w1i', "You have one for {}.", '<b>' + esc(from.host) + '</b>') + '</p>' : '')) + (pass ? '<form class="form" id="mypass"><label>' + Hx('SayThePasswordOfThisComputer', "The password of this computer") + '<input class="field" type="password" name="p" autocomplete="current-password" required></label><button class="btn wide">' + Hx('SayOpen', "Open") + '</button></form>' : '')
     + (passkey ? '<button class="' + (pass ? 'quiet' : 'btn wide') + '" id="go">' + touch() + '</button>' : '') + (pass || passkey ? '' : '<p>' + Hx('SayThisComputerHasNoWayInYet7gui', "This computer has no way in yet.") + '</p>') + '<button class="' + (pass || passkey ? 'quiet' : 'btn wide') + '" id="code">' + Hx('SayUseMyRecoveryCode', "Use my recovery code") + '</button>' + (asker ? '<button class="btn wide line" id="no">' + Hx('SayNo', "No") + '</button>' : ''));
   on('no', refused); const ask = async () => { busy(true); const got = await askPasskey(v.ways); busy(false); await opened(await unwrap(got.secret, 'passkey', v.owner, got.way.w)); };
   on('go', ask); on('code', async () => codeView(v));
@@ -122,7 +123,7 @@ function lostView(v) {
 }
 
 // ---- one that goes into a page ----
-let into = null;
+let into = null, from = null;      // from: the site in front, where it has one. The passkey given here is a yes for that site too, so nobody is asked twice
 const ranOut = () => art() + '<h1>' + Hx('SayThatHasRunOut58t6', "That has run out.") + '</h1>', notFilled = why => art() + '<h1>' + Hx('SayItCouldNotBeFilledIn', "It could not be filled in") + '</h1><p>' + esc(why || '') + '</p>';
 
 // ---- an AI model that asks to sign in ----
@@ -144,6 +145,7 @@ async function chosen() {
   await ready(); document.title = Tx('SayMench', "{Mench}");
   if (asked.get('ask')) { asker = await tell({ type: 'asked', id: asked.get('ask') }); if (!asker || !asker.host) { asker = null; return show(ranOut()); } setTimeout(() => { if (!settled) { settled = true; show(ranOut()); } }, asker.left); }
   if (asked.get('fill')) { into = await tell({ type: 'first', word: asked.get('fill') }); if (!into || !into.host) { into = null; return show(ranOut()); } }
+  if (!asker && !into && asked.get('tab')) { const t = await chrome.tabs.get(Number(asked.get('tab'))).catch(() => null); if (t && t.url && await vault.has(t.url)) from = siteOf(t.url); }
   const v = await vault.kept({ fresh: true }), { pass } = await chrome.storage.local.get('pass');
   if (!v.connected || !v.allowed) return show(art() + '<h1>' + Hx('SayYourVaultDidNotOpen8jl6', "Your {vault} did not open.") + '</h1><p>' + esc(v.why || Tx('SayThisBrowserIsNotConnectedToMench3uv5', "This browser is not connected to {Mench}")) + '</p>');
   if (!v.ways.length) begin(v); else openView(v, pass && pass.f === v.ways[0].f ? pass : null);

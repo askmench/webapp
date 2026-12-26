@@ -65,10 +65,11 @@ async function askToOpen(more = '') {
   return { ok: true };
 }
 // It was opened: what waited for it is saved now, and the page it was opened from offers what it has
-async function wasOpened(tabId) {
+async function wasOpened(tabId, site = '') {
   settle().catch(() => {});      // (what projects share with them, as others left it meanwhile)
   for (const [id, item] of Object.entries(await typedAll())) if (item.wanted) { const r = await save(Number(id), item, item.wanted); chrome.tabs.sendMessage(Number(id), { type: 'kept', ...r }, { frameId: 0 }).catch(() => {}); }
   const t = tabId ? await chrome.tabs.get(tabId).catch(() => null) : (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+  if (t && site && (siteOf(t.url || '') || {}).base === site && await vault.openedLately(10000)) await yesFor(site);
   if (t) { badge(t.id, t.url); if (tabId) chrome.tabs.sendMessage(tabId, { type: 'opened' }).catch(() => {}); }
   return { ok: true };
 }
@@ -196,9 +197,9 @@ async function put(e, { id, tab, doc, at, what = '' }) {
   const code = what === 'code' ? ((await codeOf(e.otp)) || {}).code || '' : '';
   return chrome.tabs.sendMessage(tab, { type: 'fillNow', on: new URL(at).origin, ...(what === 'code' ? { code } : { username: e.username || '', password: e.password || '', id: String(id) }) }, { documentId: doc });
 }
-// A member who wants to be asked each time (vault.said, `each`) gives their passkey before one goes into a page: the window that asks for it has it put in
+// The passkey is asked for before one goes into a page, unless its member switched that off (vault.said, `each`): the window that asks for it has it put in
 // (unlock.js, ?fill=). Their yes holds for that site for two minutes, since its sign-in code comes after its password.
-const SURE_FOR = 120000;
+const SURE_FOR = 120000, yesFor = base => chrome.storage.session.set({ sure: { base, until: Date.now() + SURE_FOR } });
 async function sure(address) { if (!(await vault.said()).each) return true; const { sure: s } = await chrome.storage.session.get('sure'), at = siteOf(address); return !!s && !!at && s.base === at.base && Date.now() < s.until; }
 async function askFirst(to) { const word = crypto.randomUUID(); await chrome.storage.session.set({ first: { ...to, id: String(to.id), word } }); await askToOpen('fill=' + word); return { ok: true, asks: true }; }
 const placeIn = sender => ({ tab: sender.tab && sender.tab.id, doc: sender.documentId, at: placeOf(sender) });
@@ -241,7 +242,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       case 'connect': return connect();
       case 'disconnect': return disconnect();
       case 'open': return askToOpen(msg.copy ? 'copy=' + encodeURIComponent(msg.copy) + (msg.what === 'code' ? '&what=code' : '') : 'tab=' + (Number(msg.tab) || 0));
-      case 'opened': return wasOpened(Number(msg.tab) || 0);
+      case 'opened': return wasOpened(Number(msg.tab) || 0, String(msg.site || ''));
       case 'asked': return asks.asked(String(msg.id));
       case 'refuse': return asks.refuse(String(msg.id), msg.answer === 'none' ? 'none' : 'no');
       case 'signIn': return asks.signIn({ ask: String(msg.ask), entry: String(msg.entry) });
@@ -257,7 +258,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       case 'first': { const { first: f } = await chrome.storage.session.get('first'), e = f && f.word === msg.word && await vault.entry(f.id).catch(() => null); return f && f.word === msg.word ? { host: siteOf(f.at).host, what: f.what || '', user: e ? e.username || e.title : '' } : null; }
       case 'putFirst': {                                   // the window has asked for the passkey: what waited for it goes in
         const { first: f } = await chrome.storage.session.get('first'); await chrome.storage.session.remove('first'); if (!f || f.word !== msg.word || !(await vault.openedLately(10000))) return { ok: false, error: Tx('SayThatHasRunOut58t6', "That has run out.") };
-        const e = await reveal(f.id, f.at); await chrome.storage.session.set({ sure: { base: siteOf(f.at).base, until: Date.now() + SURE_FOR } }); return put(e, f).catch(() => ({ ok: false, error: Tx('SayThatPageIsNoLongerThere5scv', "That page is no longer there.") }));
+        const e = await reveal(f.id, f.at); await yesFor(siteOf(f.at).base); return put(e, f).catch(() => ({ ok: false, error: Tx('SayThatPageIsNoLongerThere5scv', "That page is no longer there.") }));
       }
       case 'add': await vault.keep(msg.entry); return { ok: true };
       case 'keep': return keep(await chrome.tabs.get(msg.tab));
