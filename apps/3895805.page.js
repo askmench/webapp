@@ -122,7 +122,7 @@
     const autoHint = B && B.auto ? '<p class="hint">' + Hx('SayReferenceInAnIntentAndTheRulesAboveChooseWhi40o6', "Reference {}@{}{} in {an intent} and the rules above choose which of your connected {models} answers. Choosing spends no tokens, and the answer says which {model} was chosen and why.", '<a class="at" href="/@' + esc(B.auto.handle) + '" data-glance="@' + esc(B.auto.handle) + '">', esc(B.auto.handle), '</a>') + '</p>' : '';
     /* AI Features (apps/3895805.js). The list, each feature and what it says are the ledger's (@AIFeatures and the entities under
        it). A tick is the feature on, and none is until its member ticks it; beside it, who does it: @Auto, which chooses the
-       lowest cost of their models that is good enough, their Default AI, an AI app they connected, or one of its models. Under
+       lowest cost of their models that is good enough (the percent of the best beside its name), their Default AI, an AI app they connected, or one of its models. Under
        it, what it did for them in the last 30 days and what that cost, and before it is on what one use is taken to cost.
        Apply Changes saves what was changed with the rest. With no AI app connected nothing can be ticked. */
     const F = B && B.features && B.features.list && (B.features.features || []).length ? B.features : null;
@@ -133,7 +133,7 @@
         + F.choices.map(c => '<optgroup label="' + esc(c.app.name) + '"><option value="' + esc(c.app.handle) + '"' + (same(x.to, c.app.handle) ? ' selected' : '') + '>' + esc(menuSay('AIDoneBy', 'any', c.app.name)) + '</option>'
           + c.versions.map(v => '<option value="' + esc(v.handle) + '"' + (same(x.to, v.handle) ? ' selected' : '') + '>' + esc(v.name) + '</option>').join('') + '</optgroup>').join('') + '</select>';
     const featRow = x => '<div class="aif"><label class="aifon"><input type="checkbox" data-aifeat="' + esc(x.handle) + '" data-was="' + (x.on ? '1' : '') + '"' + (x.on ? ' checked' : '') + (F.connected ? '' : ' disabled') + '>'
-        + '<span data-glance="@' + esc(x.handle) + '">' + coverIcon(x.cover, 'wand-magic-sparkles') + '<b>' + esc(x.name) + '</b></span></label>'
+        + '<span data-glance="@' + esc(x.handle) + '">' + coverIcon(x.cover, 'wand-magic-sparkles') + '<b>' + esc(x.name) + '</b></span>' + (x.good ? ' <small class="dim">' + n(x.good) + '%</small>' : '') + '</label>'
         + (F.connected ? featBy(x) : '') + (x.about ? '<p class="aifsay dim">' + esc(x.about) + '</p>' : '')
         + (x.did ? '<p class="aifsay"><a href="/@' + esc(x.handle) + '">' + (x.did.times === 1 ? Hx('SayOnceInTheLast30Days0sov', "Once in the last 30 days") : Hx('SayTimesInTheLast30Days7d0j', "{} times in the last 30 days", n(x.did.times)))
             + (!x.did.cost ? '' : ', ' + (x.did.cost < 0.01 ? Hx('SayForLessThanACent9qrn', "for less than a cent") : Hx('SayFor6xk3', "for {}", cash(x.did.cost)))) + '</a></p>'

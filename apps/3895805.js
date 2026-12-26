@@ -177,7 +177,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
         const d = doer({ chosen: pick, offId: at[BORN.off] || 0, dfltId: at[BORN.dflt] || 0, dflt: dfltId, connected: conns.map(c => ({ app: c.app.id, conn: c.conn })), versions: vmap });
         // `to`: '' is @Auto, which a feature is turned on with; else the handle of who they chose
         const to = !d || d.how === 'auto' ? '' : d.how === 'default' ? du.handle : d.version ? vmap.get(d.version).handle : conns.find(c => c.app.id === d.app).app.handle;
-        return { handle: u.handle, name: u.name || u.handle, cover: u.cover, about: u.about, key: mine.get(N(u.id)) || '', on: !!d, to, auto: a ? { name: a.name, cost: a.cost } : null, did: done.get(N(u.id)) || null };
+        return { handle: u.handle, name: u.name || u.handle, cover: u.cover, about: u.about, key: mine.get(N(u.id)) || '', on: !!d, to, good: Math.round(shareOf(of(u).handle) * 100), auto: a ? { name: a.name, cost: a.cost } : null, did: done.get(N(u.id)) || null };
       }),
       // who can be chosen: each connected app and its versions, the app connected first (their default) first
       choices: [...conns].sort((a, b) => (dflt && b.app.id === dflt.app.id ? 1 : 0) - (dflt && a.app.id === dflt.app.id ? 1 : 0) || a.conn - b.conn).map(c => ({ app: { handle: c.app.handle, name: c.app.name, cover: c.app.cover || '' }, versions: c.versions.map(v => ({ handle: v.handle, name: v.name })) })) };
