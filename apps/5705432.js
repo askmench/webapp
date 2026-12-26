@@ -61,11 +61,15 @@ const reads = (price, est) => { const { per = 4, base = 0 } = price || {}, by = 
 const writes = (price, est) => Math.round(price && price.writes ? price.writes * (est.more || 1) : est.output);
 // What that costs at a model's prices (dollars a million tokens): null where it has none.
 const costOf = (price, est) => price && Number.isFinite(N(price.input)) && Number.isFinite(N(price.output)) ? (reads(price, est) * N(price.input) + writes(price, est) * N(price.output)) / 1e6 : null;
-/* What each model's answers took, by the last ones written on the ledger: Map(model → { base, writes }). rows: [{ model, input, output }], an answer each. `base` is what the smallest quarter of
-   its questions came to, `writes` the mean: a few long answers cost what they cost. A model with fewer than three has none */
-function took(rows) {
-  const by = new Map(), out = new Map(); for (const r of rows) if (N(r.input) > 0 && N(r.output) > 0) { if (!by.has(r.model)) by.set(r.model, []); by.get(r.model).push(r); }
-  for (const [model, list] of by) if (list.length > 2) out.set(model, { base: list.map(r => N(r.input)).sort((a, b) => a - b)[Math.floor(list.length / 4)], writes: Math.round(list.reduce((t, r) => t + N(r.output), 0) / list.length) });
+/* What each model's answers took, by its last `most` ones on the ledger: Map(model → { base, writes }). rows: [{ model, input, output }], an answer each, the newest first. `base` is the least
+   any of its questions came to, `writes` the mean of the half between the shortest and the longest: one that is very long says nothing of the next. A model with fewer than three has none */
+function took(rows, most = Infinity) {
+  const by = new Map(), out = new Map();
+  for (const r of rows) if (N(r.input) > 0 && N(r.output) > 0) { const list = by.get(r.model) || []; if (list.length < most) list.push(r); by.set(r.model, list); }
+  for (const [model, list] of by) if (list.length > 2) {
+    const wrote = list.map(r => N(r.output)).sort((a, b) => a - b).slice(Math.floor(list.length / 4), Math.ceil(list.length * 3 / 4));
+    out.set(model, { base: Math.min(...list.map(r => N(r.input))), writes: Math.round(wrote.reduce((t, x) => t + x, 0) / wrote.length) });
+  }
   return out;
 }
 

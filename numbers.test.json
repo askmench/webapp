@@ -143,7 +143,7 @@
  "TokensAUsualAnswerWrites": 900,
  "TokensAHeavyAnswerWrites": 1800,
  "TokensTheRulesTake": 1100,
- "AnswersACostIsReckonedBy": 1500,
+ "AnswersACostIsReckonedBy": 10,
  "TokensAPictureTakes": 1000,
  "CharactersInAToken": 4,
  "IdeasInAnAnswer": 12,

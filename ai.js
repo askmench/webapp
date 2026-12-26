@@ -793,12 +793,12 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   // what answers took and cost, and the budgets and limits their member set (AI Settings)
   const { measured, fields, priceOf, spent, traces, firstToStand, hiddenCounts, split, standing, picksAll, pickBest, harnessOf, refsIn, paid, flying, paidBy,
     titles, POLICY, spentSays, budgetOf, eachPaid, limitsOf, paidEach, paidAs, agentPast, overLimit, setLimit, budget, ratings, sameModel, picksOf, perToken } = require('./apps/3895805.costs')({ q, log, scores, pub, apps, agentRules, listedOn, picking, write, add, agents, guard, connections, features, versions, plainId });
-  // What each model's answers took, by the last ones on the ledger, whoever asked (apps/5705432.js, took): read again as the prices are, behind whoever asks
+  // What each model's answers took, by its last ones on the ledger, whoever asked (apps/5705432.js, took): read again as the prices are, behind whoever asks
   const lately$ = { at: 0, by: new Map(), now: null };
   async function tookLately(f) {
     if (Date.now() - lately$.at > 300000 && !lately$.now && f.input && f.output) lately$.now = q(`SELECT i.creator AS model, max(l.value) FILTER (WHERE l.entity_in = $1) AS input, max(l.value) FILTER (WHERE l.entity_in = $2) AS output
-        FROM (SELECT intent_in, entity_in, value FROM mench.links WHERE entity_in = ANY(ARRAY[$1, $2]::bigint[]) AND intent_in IS NOT NULL AND value ~ '^[0-9]+$' ORDER BY id DESC LIMIT $3) l JOIN mench.intents i ON i.id = l.intent_in GROUP BY i.creator, l.intent_in`, [N(f.input.id), N(f.output.id), ALLOWS.lately * 2])
-      .then(rows => { lately$.by = route.took(rows.map(r => ({ ...r, model: N(r.model) }))); }, e => log('[ai] what the last answers took could not be read: ' + (e && e.name))).finally(() => { lately$.at = Date.now(); lately$.now = null; });
+        FROM (SELECT intent_in, entity_in, value FROM mench.links WHERE entity_in = ANY(ARRAY[$1, $2]::bigint[]) AND intent_in IS NOT NULL AND value ~ '^[0-9]+$' ORDER BY id DESC LIMIT 6000) l JOIN mench.intents i ON i.id = l.intent_in GROUP BY i.creator, l.intent_in ORDER BY l.intent_in DESC`, [N(f.input.id), N(f.output.id)])
+      .then(rows => { lately$.by = route.took(rows.map(r => ({ ...r, model: N(r.model) })), ALLOWS.lately); }, e => log('[ai] what the last answers took could not be read: ' + (e && e.name))).finally(() => { lately$.at = Date.now(); lately$.now = null; });
     if (!lately$.at) await lately$.now; return lately$.by;
   }
   // a version's list price as the rules read it, with what its answers take: looked up at most every five minutes (an answer is costed at the price of that moment, priceOf)

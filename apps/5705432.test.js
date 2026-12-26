@@ -44,10 +44,11 @@ test('Lowest Cost leaves the score out, Best Quality takes the best', () => {
 });
 test('a cost is reckoned by what the last answers of a model took, and by its weight where it has none', () => {
   const rows = [[7900, 2000], [8000, 1600], [13300, 1900], [52600, 3100], [9000, 0]].map(([input, output]) => ({ model: 1, input, output })), by = route.took([...rows, { model: 2, input: 700, output: 90 }, { model: 2, input: 700, output: 90 }]);
-  assert.deepStrictEqual([...by], [[1, { base: 8000, writes: 2150 }]], 'the smallest quarter says what stands before the question; two answers say nothing yet, and one that wrote nothing is no answer');
+  assert.deepStrictEqual([...by], [[1, { base: 7900, writes: 1950 }]], 'the least one read says what stands before the question; two answers say nothing yet, and one that wrote nothing is no answer');
+  const book = [[8000, 400], [8000, 500], [8000, 42000], [8000, 600], [100, 9000]].map(([input, output]) => ({ model: 3, input, output })); assert.deepStrictEqual(route.took(book, 4).get(3), { base: 8000, writes: 550 }, 'one that wrote a book says nothing of the next, and only the last ones are looked at');
   const e = route.estimate('light', 8000), price = { input: 4, output: 20, per: 3 }; assert.strictEqual(e.asks, 2000);
-  assert.deepStrictEqual([route.reads({ ...price, ...by.get(1) }, e), route.writes({ ...price, ...by.get(1) }, e)], [8000 + 2667, 2150]); assert.deepStrictEqual([route.reads(price, e), route.writes(price, e)], [Math.ceil(e.input * 4 / 3), e.output]);
-  assert.strictEqual(route.costOf({ ...price, ...by.get(1) }, e), (10667 * 4 + 2150 * 20) / 1e6); assert.strictEqual(route.writes(by.get(1), route.estimate('heavy', 8000)), 4300, 'a heavy one writes twice what it usually does');
+  assert.deepStrictEqual([route.reads({ ...price, ...by.get(1) }, e), route.writes({ ...price, ...by.get(1) }, e)], [7900 + 2667, 1950]); assert.deepStrictEqual([route.reads(price, e), route.writes(price, e)], [Math.ceil(e.input * 4 / 3), e.output]);
+  assert.strictEqual(route.costOf({ ...price, ...by.get(1) }, e), (10567 * 4 + 1950 * 20) / 1e6); assert.strictEqual(route.writes(by.get(1), route.estimate('heavy', 8000)), 3900, 'a heavy one writes twice what it usually does');
 });
 test('what only some services do narrows the choice, where one of them can', () => {
   assert.strictEqual(route.choose(KEYS, { policy: 'lowest', weight: 'standard', need: { video: true }, est: est('standard') }).pick.id, 'flash');
