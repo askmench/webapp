@@ -78,7 +78,8 @@ const RUN = {
     return N(f.held) > 60 ? fail(Sx('SayAWriterHasHeldTheLedgersOneTurnForSecondsNot4thc', "A writer has held the {ledger}'s one turn for {} seconds. Nothing else can be written until it lets go", (Math.round(N(f.held))))) : pass(N(f.held) > 0 ? Sx('SayTheFunctionIsThereAndTheWriterAtWorkHasHeldI5aal', "The function is there, and the writer at work has held its turn for {} seconds", N(f.held).toFixed(1)) : Sx('SayTheFunctionIsThereAndNoWriterHoldsItsTurn4wi2', "The function is there, and no writer holds its turn"));
   },
   async TestChainNewest(x) {
-    const [a] = await x.q(`SELECT id, time FROM mench.chains ORDER BY id DESC LIMIT 1`), got = await x.get('/api/stats'), last = got.data && got.data.last;
+    const [a] = await x.q(`SELECT id, time FROM mench.chains ORDER BY id DESC LIMIT 1`), read = async () => { const got = await x.get('/api/stats'); return [got, got.data && got.data.last]; }; let [got, last] = await read();
+    if (last && N(last.id) < N(a.id)) { await pause(x, 1500); [got, last] = await read(); }      // the count it has is given at once, while a new one is made (apps/33292.js): what comes a moment later is the new one
     if (got.status !== 200 || !last) return fail(Sx('SayTheLedgerInNumbersWasNotAnswered95tb', "The {ledger} in numbers was not answered: {}", (got.status || got.error)));
     // a chain written in the last few seconds may not be in the numbers yet: they are read again at most once a second
     return N(last.id) >= N(a.id) || x.now() - new Date(a.time).getTime() < 5000 ? pass(Sx('SayChainsTheNewestWritten56ol', "{} {chains}, the newest written {}", got.data.chains, (ago(last.time, x.now()))))
