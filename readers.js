@@ -162,8 +162,9 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers = async (
     const under = groups.length ? await run(`SELECT DISTINCT entity_out AS id FROM mench.links WHERE entity_in = ANY($1::bigint[]) AND type = $2 AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL LIMIT 2000`, [groups, spaces.IN]) : [];
     const kept = named.filter(id => held.has(id)); let people = [...(await spaces.readers(kept, { only: !!stop })).keys()];
     if (stop === 2) { const run = kept.map(id => spaces.runners(spaces.held(), id)); people = people.filter(w => run.some(r => r.has(w))); }
-    const may = [...new Set([...groups, ...work.map(N), ...under.map(r => N(r.id)), ...people])], { human } = await realPeople(may);
-    const who = [...new Set([N(by), ...also, ...may.filter(id => human.has(id))])].filter(Boolean);
+    const may = [...new Set([...groups, ...work.map(N), ...under.map(r => N(r.id)), ...people])], { human } = await realPeople([...may, N(by)]);
+    // whoever wrote the intent that asks is one of them where they are a person: an AI model reads nothing, so what is told for a check of its answer is what the member it answered may read
+    const who = [...new Set([...(ask.id && !human.has(N(by)) ? [] : [N(by)]), ...also, ...may.filter(id => human.has(id))])].filter(Boolean);
     return { who, limits, stop, far: who.length > MAY.asked };
   }
   /** Which of these intents all of them may read: a Set of ids. `them.spaces`, for an app outside Mench that a member connected

@@ -103,6 +103,9 @@ async function whole(url) {
       const ask = await intent('Ask', 'Which vacuum should I buy?', { at: ['Claude'], to: ['Shervin'] }), got = await c.of({ me, p: { id: ask }, text: 'Which vacuum should I buy?', them: await readers.everyone({ id: ask }) });
       assert.deepStrictEqual(got.entities.map(x => [x.handle, !!x.asks, x.intents]), [['Shervin', true, 2]], 'the AI model it names is a part of the site'); assert.ok(/long-haired cat/.test(got.text) && /plain words/.test(got.text) && !/Ask @Shervin|write to/.test(got.text) && /they wrote of themselves/.test(got.text), got.text);
       const open = await intent('AskOpen', 'Which vacuum should I buy?', { at: ['Claude'] }); assert.ok(!/cat/.test((await c.of({ me, p: { id: open }, text: 'x', them: await readers.everyone({ id: open }) })).text), 'an answer everyone reads is told none of what is kept to them');
+      // an answer an AI model wrote for them, asked about in its turn (a check of it): the model that wrote it is nobody who reads
+      const answer = await intent('ToldShervin', 'The one for long hair', { by: 'Claude', to: ['Shervin'] }), theirs = await intent('FromBo', 'Which one did you buy?', { by: 'Bo', to: ['Shervin'] }), who = async id => (await readers.everyone({ id })).who.sort((a, b) => a - b);
+      assert.deepStrictEqual([await who(answer), await who(theirs)], [[U.Shervin], [U.Shervin, U.Bo].sort((a, b) => a - b)]); assert.ok((await readers.tells(await readers.everyone({ id: answer }), [ask])).has(N(ask)), 'the question it answers is told');
     });
     await test('how far: the entities alone, their intents, and the entities those name', async () => {
       const ask = await intent('AskHeron', 'What of the well?', { at: ['Heron', 'Claude'] }), at = async depth => c.of({ me, p: { id: ask }, text: 'What of the well?', them: alone, depth }), [one, two, three] = [await at(1), await at(2), await at(3)];
