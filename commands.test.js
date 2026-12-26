@@ -1,4 +1,5 @@
 // AI commands (commands.js), and what an intent says over its writer's settings (harness.js, settings). What Mench is, in full: https://mench.com/about
+// With a scratch PostgreSQL database named in MENCH_TEST_PG, which settings those are is read from a real ledger.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const C = require('./commands'), H = require('./harness'), M = require('./menus');
@@ -35,6 +36,10 @@ test('an intent written through a key may only ask for less than its writer allo
   const more = H.settings(ids, mine, [ref('aibudgetanswer', '5'), ref('actionsasconnections'), ref('mediaall')], key); assert.deepStrictEqual([more.answer, more.actions, more.media], [0.5, 'read', 'none']);
   const less = H.settings(ids, mine, [ref('aibudgetanswer', '0.1'), ref('actionsoff')], key); assert.deepStrictEqual([less.answer, less.actions], [0.1, 'off']);
   assert.strictEqual(H.settings(ids, mine, [ref('actionsasconnections')]).actions, 'connections', 'written by hand, it says so for that intent');
+  // a choice with a number allows as much as it says, whichever place it has; where a member chose nothing, the usual one is what they allow
+  const depth = (own, said) => H.settings(ids, own.map(h => ref(h)), [ref(said)], key).depth;
+  assert.deepStrictEqual([depth([], 'contextsources'), depth([], 'contextall'), depth(['contextall'], 'contextall'), depth(['contextsources'], 'contextnotes')], [1, 2, 3, 1]);
+  assert.strictEqual(H.settings(ids, mine, [ref('answerlengthlong')], key).length, 'long', 'a setting that is not on the list of what may only be lowered is said as by anybody');
 });
 test('the commands of an intent, in the order it says them: the last of two that cannot both hold, and a value where one is written', () => {
   const a = C.read(cmds, [{ entity_in: 1 }, { entity_in: 4 }, { entity_in: 2 }, { entity_in: 3, value: '40' }]);
@@ -56,4 +61,20 @@ test('a command that only changes what a model is told needs no code: what it is
   for (const h of ['StepByStep', 'ExplainSimply', 'ProsAndCons', 'DevilsAdvocate', 'AskMeFirst']) assert.ok(!new RegExp("'" + h + "'", 'i').test(ai), h + ' is named in ai.js');
   assert.ok(M.BARS.AICommandGroups.every(h => /^CommandsOf/.test(h)), 'the window knows the groups, and the ledger says what stands in each');
 });
-if (!process.exitCode) console.log('commands: ' + n + ' tests passed');
+// Which settings one intent may set, as the ledger has them: a choice of one with its choices, an amount a member has set, and a setting taken off the list
+async function onALedger(url) {
+  const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows;
+  try {
+    await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(src('db/' + f));
+    const { INCLUDE, ENTITY, DATA_SINGLE } = require('./ids'), add = async (h, id = null) => Number((await q(`SELECT mench.append($1, $1, $1, p_id => $2, p_value => $3) AS id`, [ENTITY, id, '@' + h + '\n\n' + h]))[0].id);
+    const put = (up, one, num = null, value = null) => q(`SELECT mench.append($1, $1, $2, p_entity_in => $3, p_entity_out => $4, p_num => $5, p_value => $6)`, [ENTITY, INCLUDE, up, one, num, value]);
+    const single = await add('DataSingleChoice', DATA_SINGLE), [one, less, depth, cost, near, all, usual, ana] = await Promise.all(['WhatOneIntentMaySet', 'WhatAgentsMayOnlyLower', 'ContextDepth', 'AIBudgetAnswer', 'ContextSources', 'ContextAll', 'ContextNotes', 'ana'].map(h => add(h)));
+    await put(single, depth); await put(one, depth, 1); await put(one, cost, 2); await put(less, cost, 1); await put(depth, near, 1, '8000'); await put(depth, usual, 2, '24000, default'); await put(depth, all, 3, '100000');
+    await put(cost, ana, null, '0.50'); await put(all, ana);      // what a member set for herself stands under the same entities
+    const may = await H.look(q);
+    assert.deepStrictEqual([...may.of.values()].map(x => [x.field, x.born, x.allows, x.usual]), [['contextdepth', 'contextsources', 8000, false], ['contextdepth', 'contextnotes', 24000, true], ['contextdepth', 'contextall', 100000, false]]);
+    assert.deepStrictEqual([may.amounts, [...may.less]], [['aibudgetanswer'], ['aibudgetanswer']], 'whoever set an amount is no choice of it'); assert.deepStrictEqual([...may.ids].sort((a, b) => a - b), [depth, cost, near, all, usual].sort((a, b) => a - b));
+    n++;
+  } finally { await pool.end(); }
+}
+(process.env.MENCH_TEST_PG ? onALedger(process.env.MENCH_TEST_PG) : Promise.resolve()).then(() => { if (!process.exitCode) console.log('commands: ' + n + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to ask a real ledger)')); }, e => { console.error(e); process.exitCode = 1; });

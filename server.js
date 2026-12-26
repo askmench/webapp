@@ -92,6 +92,7 @@ function slow(sql, ms, waited = 0) {
 // minutes behind whoever asks, and at once when a chain changes what it was made of. Whatever is asked while something is
 // being made of the ledger's entities (kept.made: the menus, the words, the apps) is kept; anything else is asked afresh.
 const numbers = require('./numbers');                         // every number the site decides by, as the ledger has it
+const harness = require('./harness');               // the harness as the ledger has it: budgets, routing, what one intent may set
 const colors = require('./colors');                           // the colors it is drawn in, the same way
 const memory = require('./memory'), kept = memory.use(memory({ q: ask, log: line => console.log('[memory] ' + line) })), { made } = memory;
 const q = (sql, args = []) => kept.here(sql) ? kept(sql, args) : kept.once(sql, args);
@@ -172,7 +173,7 @@ const mayBeShut = u => /^(https?:\/)?\//.test(u.cover || '') || /^https?:\/\//.t
 /* ---------- the pulse: how the server and every open page know the ledger has changed ---------- */
 // It moves with every chain (pulse.js): what a page lists of intents is read again when it moves. What the new chains are
 // about is told to the memory, which drops what they touch.
-const { beat, pulse, hush } = require('./pulse')({ q: ask, on: () => !!pool, changed: about => { if (!about) born.heard(); else for (const [, handle] of about) if (handle) born.heard(handle); kept.changed(about); colors.look(q).catch(e => console.error('[colors] not read again: ' + e.message)); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); lookApps().catch(e => console.error('[apps] not read again: ' + quiet(e))); } });
+const { beat, pulse, hush } = require('./pulse')({ q: ask, on: () => !!pool, changed: about => { if (!about) born.heard(); else for (const [, handle] of about) if (handle) born.heard(handle); kept.changed(about); colors.look(q).catch(e => console.error('[colors] not read again: ' + e.message)); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); harness.look(q).catch(e => console.error('[ai] what one intent may set was not read again: ' + quiet(e))); lookApps().catch(e => console.error('[apps] not read again: ' + quiet(e))); } });
 // Called before a page or an API answer is prepared: when the pulse has moved, forget what was remembered of intents.
 async function fresh() {
   const v = await pulse();
@@ -1846,7 +1847,7 @@ const uniqueOr = (run, field, entity, value) => uniq.refuse(run, field, entity, 
 const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contact: [EMAIL, PHONE], kept: [ID.OLD_TWILIO_TOKEN, ID.OLD_TWILIO_SID, ID.OLD_PAYPAL_SECRET, ID.OLD_PAYPAL_ID],
   reveal: async (id, field) => [...new Set((await contactsOf(field, id)).map(tidyContact(field)).filter(Boolean))],
   open: (me, id, links) => pms.profileOf(me, id, links), change: (run, site, me, u, list) => pms.record(run, site, me, Number(u.id), list),
-  wrong: async (field, value, name) => { const harness = require('./harness'); return field === Number(await born.idOf(q, harness.BORN.quiet)) ? harness.quietWrong(value, name) : ''; },      // a value its field cannot be read by, beyond its type
+  wrong: async (field, value, name) => field === Number(await born.idOf(q, harness.BORN.quiet)) ? harness.quietWrong(value, name) : '',      // a value its field cannot be read by, beyond its type
   // a site's Default Left Menu, in its profile: every app a menu can show, checked when the site's menu shows it (leftmenu.js
   // checklist)
   menu: { type: async () => born.idOf(q, leftmenu.MENU_TYPE),
@@ -2207,7 +2208,7 @@ const ai = require('./ai')({ pool, q, made, claims, pub, things, LIMITS, OPEN, G
   tell: (me, what) => phone.tell(me.id, what),               // whoever asked, on the phone or computer they chose
   // a spend alert (AI Settings, @AISpendAlerts): emailed to the member, from the site they asked on
   alert: async (site, me, rows) => {
-    const harness = require('./harness'), { aiusage: app } = await entities.named(kept, ['AIUsage']);
+    const { aiusage: app } = await entities.named(kept, ['AIUsage']);
     const at = 'https://' + site.host + '/' + app.handle.toLowerCase(), subject = harness.alertTitle(rows);
     const text = rows.map(harness.alertLine).join('\n') + '\n\n' + at + '\n\n' + harness.alertFoot(app.name, at);
     const no = await writeTo(me.id, { kind: 'alerts', subject, text, site }); console.log('[ai] a spend alert ' + (no ? 'was not sent (' + reach.WHY[no] + ')' : 'went') + ' to member ' + me.id + ': ' + rows.map(r => Math.round(r.share * 100) + '% of ' + r.which).join(', '));
@@ -2215,7 +2216,7 @@ const ai = require('./ai')({ pool, q, made, claims, pub, things, LIMITS, OPEN, G
   // an answer, emailed to the member who asked (AI Settings, @AIAnswerNotifications): who answered, the answer's title and its address.
   // Not to a member whose notifications are snoozed. The log says who, never the words
   answered: async (site, me, x) => {
-    const harness = require('./harness'), key = harness.BORN.answerEmailField, of = await entities.named(kept, ['AIUsage', key]), app = of.aiusage, field = of[key.toLowerCase()];
+    const key = harness.BORN.answerEmailField, of = await entities.named(kept, ['AIUsage', key]), app = of.aiusage, field = of[key.toLowerCase()];
     const at = 'https://' + site.host + '/' + x.answer, settings = 'https://' + site.host + '/' + app.handle.toLowerCase(), subject = harness.answerMailTitle(x.by);
     const text = (x.title ? x.title + '\n\n' : '') + at + '\n\n' + harness.answerMailFoot(field.name, app.name, settings);
     const no = await writeTo(me.id, { kind: 'answers', subject, text, site }); console.log('[ai] member ' + me.id + (no ? ' was not emailed (' + reach.WHY[no] + ')' : ' was emailed') + ' that #' + x.answer + ' answers their intent');
@@ -2913,6 +2914,7 @@ async function start() {
     await readAdmins('at the start').catch(failed('admins', 'not read at the start, tried again in a minute: '));      // who is an administrator: the ledger says (see ADMINS)
     await colors.look(q).catch(failed('colors', 'the colors of the site were not read: '));
     await numbers.look(q).then(n => console.log('[numbers] ' + n.held + ' of the ' + n.asked + ' numbers the site decides by are read' + (n.lost.length ? '; as they last were: @' + n.lost.join(', @') : '') + (n.missing.length ? '; not on the ledger: @' + n.missing.join(', @') : '')));      // numbers.js: before anything asks for one
+    await harness.look(q).catch(failed('ai', 'what one intent may set was not read: '));      // before any intent is asked for it (harness.js)
     await lookApps();                                            // which apps are open (apps/6287.js)
     await require('./apps/3900164.pmsmodel').look(q).catch(failed('pms', 'the fields a connection brings in were not read: '));      // before any of them is asked for
     await jobs.paced();                                          // how often each has its turn

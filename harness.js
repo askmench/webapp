@@ -61,6 +61,7 @@
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const skill = require('./skills').reads({ KeepTheAnswerShort: {}, GiveTheAnswerRoom: {} });      // what a model is told, as the ledger has it
+const numbers = require('./numbers'), { made: kept } = require('./memory'), { tree, lists } = require('./entities'), { INCLUDE, DATA_SINGLE } = require('./ids');
 
 
 // The limits on one AI app and on one model. A member may set one for any app or model, so neither is a field of the profile:
@@ -80,7 +81,7 @@ const BORN = { profile: 'aiharness', auto: 'auto', balanced: 'routebalanced', lo
   lengthShort: 'answerlengthshort', lengthLong: 'answerlengthlong', effortLow: 'effortlow', effortMedium: 'effortmedium', effortHigh: 'efforthigh',
   answerEmail: 'answeremailon', answerEmailField: 'aiansweremail', costHidden: 'costhidden',
   retryOnce: 'retryonce', followUpsOff: 'followupsoff', askedByLoops: 'askedbysiteandloops', askedBySite: 'askedbysiteonly', askedBy: 'aiaskedby', maxModels: 'aimaxmodels', quiet: 'aiquiethours',
-  actionsRead: 'actionsreadonly', actionsOff: 'actionsoff', line: 'aiconnectionsline', lineOff: 'connectionslineoff', mediaPictures: 'mediapictures', mediaNone: 'medianone', media: 'aimedia', batchLoops: 'batchforloops',
+  actionsRead: 'actionsreadonly', actionsOff: 'actionsoff', line: 'aiconnectionsline', lineOff: 'connectionslineoff', mediaPictures: 'mediapictures', mediaNone: 'medianone', media: 'aimedia', batchLoops: 'batchforloops', contextAll: 'contextall', contextEntities: 'contextsources',
   answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto', flow: 'aiworkflow', flowRun: 'workflowrun', sandbox: 'codesandbox', runs: 'coderuns', rank: 'airanking', things: 'rankedthings', lead: 'aiorchestrator', commands: 'aicommands', emails: 'emailanswer' };
 // One question's turn among its member's questions of the hour (ai.js). `take` counts a question against the hour and
 // says whether there was room. It is called the first time the turn is asked for, and what it said then is what every
@@ -217,31 +218,47 @@ const quietWrong = (value, name) => { const zone = (/\s([A-Za-z][A-Za-z0-9_+\-/]
    says last. A budget for a day, a week or a month, what happens when one is spent, who may ask, the quiet hours and the
    guardrails are not among them: they hold whatever an intent says. An intent written through a key or by an agent may only ask
    for less than its member allows: a lower cost, fewer models, less through a connection, fewer pictures.
-     ANY_INTENT   the fields an intent may say for itself, each a choice of one: its choices in their order, by the handles they were born with;
-                and AMOUNTS, the two numbers
+   Which settings one intent may say for itself, and which of them an agent may only lower, are two lists on the ledger (LISTS). A setting
+   placed in the first is one an intent may say from then on, and one taken off is its member's alone. One that stands under @DataSingleChoice
+   is a choice, and what stands under it are its choices in their order. Any other is an amount: what stands under it are the members who set one.
      TWINS      two commands older than the setting they are: Deep Thinking is High, Quick Answer is Low */
-const ANY_INTENT = { airouting: 'routebalanced routelowestcost routebestquality routemypicks', aifallback: 'fallbackon fallbackoff', airesponsedelay: 'delayinstant delay5seconds delay10seconds delay30seconds',
-  aianswerlength: 'answerlengthshort answerlengthstandard answerlengthlong', aireasoningeffort: 'effortofthemodel effortlow effortmedium efforthigh', aianswertimeout: 'timeoutusual timeout2minutes timeout1minute timeout30seconds',
-  airetry: 'retryoff retryonce', aiactions: 'actionsasconnections actionsreadonly actionsoff', aimedia: 'mediaall mediapictures medianone', aiansweremail: 'answeremailoff answeremailon', aiconnectionsline: 'connectionslineon connectionslineoff', contextdepth: 'contextall contextnotes contextsources', aifollowups: 'followupson followupsoff' };
-const AMOUNTS = ['aibudgetanswer', 'aimaxmodels'], TWINS = { deepthinking: 'efforthigh', quickanswer: 'effortlow' };
-const FIELD_OF = new Map(Object.entries(ANY_INTENT).flatMap(([field, choices]) => choices.split(' ').map((h, at) => [h, { field, at }])));      // a choice, by the handle it was born with → its field, and its place there
-for (const [twin, h] of Object.entries(TWINS)) FIELD_OF.set(twin, FIELD_OF.get(h));
-const LESS = new Set(['aiactions', 'aimedia', 'aifollowups', 'contextdepth']), USUAL = { contextdepth: 1 };      // of these fields each choice allows less than the one before it; USUAL: the place of the choice that holds where a member made none, where it is not the first
+const LISTS = { one: 'WhatOneIntentMaySet', less: 'WhatAgentsMayOnlyLower' }, TWINS = { deepthinking: 'efforthigh', quickanswer: 'effortlow' };
+/** @typedef {{ id?: number, born: string, value?: string }} Said */
+/* { of: a choice, by the handle it was born with → { field, born, allows, usual }, amounts, less: the settings an agent may only lower }. `allows`: how much a choice allows beside the others of
+   its setting: its number where the choices of it have one (how many characters a context may hold), else each less than the one before it. `usual`: the one that holds where
+   nothing was chosen, which its value says ("24000, default"), else the first. `ids`: the settings and their choices, which say how an intent is answered and are no context of it (context.js) */
+const made = (/** @type {(Said & { kids?: Said[] })[]} */ one, /** @type {Said[]} */ less) => {
+  const of = new Map(), amounts = [], ids = new Set(one.flatMap(f => [f, ...(f.kids || [])]).map(x => Number(x.id)).filter(Boolean));
+  for (const f of one) { if (!f.kids) { amounts.push(f.born); continue; } const kids = f.kids.map(k => ({ born: k.born, ...numbers.marked(k.value) })), usual = (kids.find(k => k.first) || kids[0] || {}).born;
+    kids.forEach((k, at) => of.set(k.born, { field: f.born, born: k.born, allows: numbers.numberOf(k.said) ?? -at, usual: k.born === usual })); }
+  for (const [twin, h] of Object.entries(TWINS)) if (of.has(h)) of.set(twin, of.get(h));
+  return { of, amounts, less: new Set(less.map(f => f.born)), ids };
+};
+let MAY = made([], []);
+/** Read both lists, or take them as they are kept: asked of the database again only once a chain changed one of them. @param {Mench.Query} q */
+const look = async q => { MAY = await kept('what one intent may set', async () => {
+  const [one, less] = (await Promise.all([tree(q, LISTS.one), tree(q, LISTS.less)])).map(l => /** @type {(Said & { id: number })[]} */ (l ? l.kids : []));
+  const single = one.length ? (await q(`SELECT l.entity_out AS id FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.entity_out = ANY($3::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL`, [DATA_SINGLE, INCLUDE, one.map(f => f.id)])).map(r => Number(r.id)) : [], choices = await lists(q, single);
+  return made(one.map(f => ({ ...f, kids: choices.get(f.id) })), less); }); return MAY; };
+if (/\.test\.js$/.test(process.argv[1] || '')) { const t = require('./harness.test.json'), of = (/** @type {any[]} */ l) => l.map(([born, value = '']) => ({ born, value })); MAY = made(Object.entries(t.one).map(([born, l]) => ({ born, kids: l ? of(/** @type {any} */ (l)) : undefined })), of(t.less.map((/** @type {string} */ h) => [h]))); }
 // (a delay, a wait and an alert each stand for the number of their link: DELAYS, WAITS and SHARES, numbers.js)
-const { choices } = require('./numbers'), DELAYS = choices('AIResponseDelay'), WAITS = choices('AIAnswerTimeout'), SHARES = choices('AISpendAlerts');
-const chosen = () => [...new Set([...DELAYS(), ...WAITS(), ...SHARES()].map(x => x.born).concat([...FIELD_OF.keys()], AMOUNTS, 'aibudgetdaily', 'aibudgetweekly', 'aibudgetmonthly', 'budgetcheapest', 'ailoopevery', 'askedbysiteandloops', 'askedbysiteonly', 'aiquiethours', 'batchforloops', 'costhidden'))];      // everything read of a member, by the handle it was born with
+const { choices } = numbers, DELAYS = choices('AIResponseDelay'), WAITS = choices('AIAnswerTimeout'), SHARES = choices('AISpendAlerts');
+// everything read of a member, by the handle it was born with: what the settings below ask for, and whatever an intent may say
+const ASKED = ['lowest', 'best', 'picks', 'fallbackOff', 'day', 'week', 'month', 'cheapest', 'answerCap', 'loopEvery', 'lengthShort', 'lengthLong', 'effortLow', 'effortMedium', 'effortHigh', 'retryOnce', 'followUpsOff', 'askedBySite', 'askedByLoops', 'maxModels', 'quiet',
+  'actionsOff', 'actionsRead', 'mediaNone', 'mediaPictures', 'batchLoops', 'answerEmail', 'costHidden', 'lineOff', 'contextAll', 'contextEntities'];
+const chosen = () => [...new Set([...DELAYS(), ...WAITS(), ...SHARES()].map(x => x.born).concat(ASKED.map(k => BORN[k]), [...MAY.of.keys()], MAY.amounts))];
 const least = (/** @type {number[]} */ of) => of.length ? Math.min(...of) : 0;
 // rows, intent: [{ entity_in, value }], oldest first; `ids`: the id of each of `chosen`
 function settings(ids, rows, intent = [], { lead = null, byKey = false } = {}) {
-  const N = Number, bornAt = new Map(Object.entries(ids || {}).filter(([, id]) => id).map(([h, id]) => [N(id), h])), said = new Map(), amounts = new Map();
-  for (const r of intent || []) { const h = bornAt.get(N(r.entity_in)), f = h && FIELD_OF.get(h);
-    if (f) said.set(f.field, f.at);
-    else if (h && AMOUNTS.includes(h)) { const v = amountOf(h, r.value); if (v) amounts.set(h, v); } }
+  const N = Number, bornAt = new Map(Object.entries(ids || {}).filter(([, id]) => id).map(([h, id]) => [N(id), h])), said = new Map(), amounts = new Map();      // said: a setting → the choice of it the intent says
+  for (const r of intent || []) { const h = bornAt.get(N(r.entity_in)), f = h && MAY.of.get(h);
+    if (f) said.set(f.field, f);
+    else if (h && MAY.amounts.includes(h)) { const v = amountOf(h, r.value); if (v) amounts.set(h, v); } }
   const mine = h => !!ids[h] && rows.some(r => N(r.entity_in) === N(ids[h]));
-  if (byKey) for (const f of LESS) if (said.has(f)) { const own = Math.max(USUAL[f] || 0, ...[...FIELD_OF].filter(([h, x]) => x.field === f && !TWINS[h] && mine(h)).map(([, x]) => x.at)); if (said.get(f) < own) said.delete(f); }
-  const on = h => { const f = FIELD_OF.get(h); return f && said.has(f.field) ? said.get(f.field) === f.at : mine(h); };
+  if (byKey) for (const f of MAY.less) if (said.has(f)) { const its = [...MAY.of.values()].filter(x => x.field === f), own = its.filter(x => mine(x.born)), allowed = own.length ? own : its.filter(x => x.usual); if (allowed.some(x => said.get(f).allows > x.allows)) said.delete(f); }
+  const on = h => { const f = MAY.of.get(h); return f && said.has(f.field) ? said.get(f.field).born === f.born : mine(h); };
   const last = h => rows.filter(x => ids[h] && N(x.entity_in) === N(ids[h])).pop(), own = h => { const r = last(h); return r ? number(r.value) : null; };
-  const most = h => { const m = own(h), n = amounts.get(h); return n === undefined ? m : byKey && m ? Math.min(m, n) : n; };
+  const most = h => { const m = own(h), n = amounts.get(h); return n === undefined ? m : byKey && m && MAY.less.has(h) ? Math.min(m, n) : n; };
   const B = BORN, words = h => { const r = last(h); return r ? String(r.value || '').replace(/\s+/g, ' ').trim().slice(0, 120) : ''; }, models = most(B.maxModels);
   return { policy: on(B.lowest) ? 'lowest' : on(B.best) ? 'best' : on(B.picks) ? 'picks' : 'balanced', fallback: !on(B.fallbackOff), day: own(B.day), week: own(B.week), month: own(B.month),
     alerts: SHARES().filter(x => on(x.born)).map(x => x.n / 100).sort((a, b) => a - b),      // the shares of a budget an email is sent at (@AISpendAlerts)
@@ -252,7 +269,7 @@ function settings(ids, rows, intent = [], { lead = null, byKey = false } = {}) {
     askedBy: on(B.askedBySite) ? 'site' : on(B.askedByLoops) ? 'loops' : 'all', maxModels: models && models >= 1 ? Math.floor(models) : null, quiet: words(B.quiet),
     actions: on(B.actionsOff) ? 'off' : on(B.actionsRead) ? 'read' : 'connections', media: on(B.mediaNone) ? 'none' : on(B.mediaPictures) ? 'pictures' : 'all', batchLoops: on(B.batchLoops), email: on(B.answerEmail), showCost: !on(B.costHidden),
     line: !on(B.lineOff),                                    // whether every answer is told their connections (@AIConnectionsLine): told where nothing is chosen
-    depth: on('contextall') ? 3 : on('contextsources') ? 1 : 2,      // how far what an intent references is followed (@ContextDepth; context.js)
+    depth: on(B.contextAll) ? 3 : on(B.contextEntities) ? 1 : 2,      // how far what an intent references is followed (@ContextDepth; context.js)
     inIntent: { answer: amounts.get(B.answerCap) || null, maxModels: amounts.get(B.maxModels) || null } };      // what the intent itself says, for the words that say why
 }
 // a number as a member writes one: "2.50", "$2.50", "US$ 1,200", "3 models". Null where it does not begin with one
@@ -298,4 +315,4 @@ const askedBySays = (field, loop) => (loop ? Sx('SayNotAskedInYourProfileSaysARu
 const quietSays = (field, hours) => Sx('SayNotAskedItIsInsideYourWhenOnlyAnIntentYouWri5yyl', "Not asked: it is inside your {} ({}), when only {an intent} you write yourself asks {an AI model}.", plainName(field), String(hours || '')).slice(0, 300);
 const mostSays = (field, asked, of, inIntent) => (inIntent ? Sx('SayOfTheModelsThisIntentAsksAnsweredTheBestScor2rec', "{} of the {} {models} this {intent} asks answered, the best scored among them: it says so itself ({}).", asked, of, plainName(field)) : Sx('SayOfTheModelsThisIntentAsksAnsweredTheBestScor4b9p', "{} of the {} {models} this {intent} asks answered, the best scored among them: {} in your {profile} says so.", asked, of, plainName(field))).slice(0, 300);
 const mediaSays = (field, video) => (video ? Sx('SayNoVideoWasMadeInYourProfileSaysNoneIs89p0', "No video was made: {} in your {profile} says none is.", plainName(field)) : Sx('SayNoPictureWasMadeInYourProfileSaysNoneIs5b63', "No picture was made: {} in your {profile} says none is.", plainName(field))).slice(0, 300);
-module.exports = { stopSays, stopRead, settings, number, amountOf, ANY_INTENT, get CHOSEN() { return chosen(); }, FIELD_OF, TWINS, AMOUNTS, answerMailTitle, answerMailFoot, quietOf, quietWrong, asking, lengthRule, retries, get RETRY_WAIT() { return ALLOWS.retry; }, most, mayAsk, askedBySays, quietSays, mostSays, mediaSays, turn, turns, limitSays, alertTitle, alertLine, alertFoot, stretch, ASKS, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankLeftSays, sandboxNoneSays, sandboxBatchSays, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, sharedSpentSays, sharedOwnerSays, teamPartSays, teamLeadSays, teamNoneSays, BORN, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { stopSays, stopRead, settings, number, amountOf, look, get MAY() { return MAY; }, get CHOSEN() { return chosen(); }, TWINS, answerMailTitle, answerMailFoot, quietOf, quietWrong, asking, lengthRule, retries, get RETRY_WAIT() { return ALLOWS.retry; }, most, mayAsk, askedBySays, quietSays, mostSays, mediaSays, turn, turns, limitSays, alertTitle, alertLine, alertFoot, stretch, ASKS, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankLeftSays, sandboxNoneSays, sandboxBatchSays, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, sharedSpentSays, sharedOwnerSays, teamPartSays, teamLeadSays, teamNoneSays, BORN, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };

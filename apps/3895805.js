@@ -3,7 +3,9 @@
 // Kept wholly on the ledger, as every setting is:
 //
 //   @AIFeatures               the list AI Settings shows: its name is the section's title, its description the line under
-//                             it, and the entities placed under it are the features, in its order
+//                             it, and the entities placed under it are the features, in its order. The value of the link that
+//                             places one here is how good a model it needs, in percent of the best its member connected: the
+//                             cheapest that good does it, where they left the choice to @Auto
 //   @IntentHashtagSuggestion    a feature: at Publish, the member's AI reads the draft for what it is for and suggests a hashtag
 //   @IntentReferenceSuggestion  a feature: at Publish, the member's AI names the things in the draft, each an entity to reference
 //                             (apps/44403.ai.js, readDraft)
@@ -47,8 +49,10 @@ const { INCLUDE } = require('../ids');
 const skill = require('../skills').reads({ SuggestAHashtagThatSaysWhatANoteIsFor: { needs: 'words', holds: ['"intent"', '"hashtag"'], both: true } });      // what a model is told, as the ledger has it
 const N = Number;
 
-// `weight`: how much of a model each needs, as @Auto weighs an intent. `writes`: asked by the New window, as its writer writes
-const FEATURES = [{ handle: 'PostHashtagSuggestion', weight: 'light', writes: 'hashtag' }, { handle: 'PostReferenceSuggestion', weight: 'standard', writes: 'refs' }, { handle: 'GenieGuestReplies', weight: 'standard' }];
+// `writes`: asked by the New window, as its writer writes
+const FEATURES = [{ handle: 'PostHashtagSuggestion', writes: 'hashtag' }, { handle: 'PostReferenceSuggestion', writes: 'refs' }, { handle: 'GenieGuestReplies' }];
+// How good a model each needs, in percent of the best its member connected: the value of the link that places it in @AIFeatures. With none there, what a usual intent needs
+const GOOD = require('../numbers').choices('AIFeatures'), USUAL = require('../numbers')({ share: 'PercentOfTheBestForAUsualIntent' });
 // each, by the handle it was born with: what the code looks them up by
 const BORN = { list: 'aifeatures', off: 'aifeatureoff', auto: 'auto', dflt: 'defaultai', hashtag: 'posthashtagsuggestion', refs: 'postreferencesuggestion', genie: 'genieguestreplies' };
 
@@ -111,12 +115,12 @@ const askTag = words => skill.both('SuggestAHashtagThatSaysWhatANoteIsFor', { wo
      apps()                  the AI apps as ai.js has them: [{ id, handle, name, cover, service }]
      connections(me)         the member's connections: [{ id, app, ... }]
      versions(app)           an app's versions as the ledger lists them: [{ id, handle, name, model }]
-     auto(me, weight)        who @Auto's rules would choose for work of that weight: { app, h, name, cost } or null (ai.js)
+     auto(me, share)         who @Auto's rules would choose for work that needs a model this good, as a share of the best: { app, h, name, cost } or null (ai.js)
      did(me, ids)            what each of these features did for the member in the last 30 days: Map(id → { times, cost, last }) (ai.js)
      VOID, Say, Refuse       the type that takes a chain back, and the two refusals */
 const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = async () => null, did = async () => new Map(), VOID, Say, Refuse }) => {
   const ids = () => idsOf(q, Object.values(BORN));
-  const weightOf = born => (FEATURES.find(f => f.handle.toLowerCase() === String(born || '').toLowerCase()) || {}).weight || 'standard';
+  const shareOf = born => (GOOD.of(String(born || '')) || USUAL.share) / 100;
   // what the member chose for each feature: feature id → the entity their newest link of that type points to
   async function chosenBy(me, types) {
     const out = new Map(); if (!me || !types.length) return out;
@@ -131,12 +135,12 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
   }
   // (one that took the place of a model its maker shut down answers for whoever chose that one: `was`, apps/3895802.retired.js)
   const versionMap = conns => new Map(conns.flatMap(c => c.versions.flatMap(v => [N(v.id), ...(v.was || [])].map(id => [id, { app: c.app.id, model: v.model, handle: v.handle, name: v.name }]))));
-  // who does one feature for a member (see doer): null, or { app: the app as ai.js has it (null where @Auto's rules are to choose), model, version, how, weight }
+  // who does one feature for a member (see doer): null, or { app: the app as ai.js has it (null where @Auto's rules are to choose), model, version, how, share }
   async function doerOf(me, born) {
     const at = await ids(), type = at[born]; if (!me || !type) return null;
     const picks = await chosenBy(me, [type, at[BORN.dflt]].filter(Boolean)), chosen = picks.get(type) || 0; if (!chosen) return null;
     const conns = await connectedOf(me), d = doer({ chosen, offId: at[BORN.off] || 0, dfltId: at[BORN.dflt] || 0, dflt: picks.get(at[BORN.dflt]) || 0, connected: conns.map(c => ({ app: c.app.id, conn: c.conn })), versions: versionMap(conns) });
-    return d ? { ...d, weight: weightOf(born), app: d.app ? conns.find(c => c.app.id === d.app).app : null } : null;
+    return d ? { ...d, share: shareOf(born), app: d.app ? conns.find(c => c.app.id === d.app).app : null } : null;
   }
   // which of the features the New window asks are on for a member (FEATURES, writes): read with the member at every page, so it is one question to the ledger
   async function writing(me) {
@@ -164,12 +168,12 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     const mine = new Map(Object.entries(BORN).map(([k, b]) => [at[b], k])), feats = listed.filter(u => FEATURES.some(f => at[f.handle.toLowerCase()] === N(u.id)));      // only what the code can do is offered: an entity placed under the list by hand does nothing yet
     const conns = await connectedOf(me), vmap = versionMap(conns), chosen = await chosenBy(me, feats.map(u => N(u.id)));
     const dflt = await defaultOf(me, conns), dfltId = dflt && dflt.how === 'chosen' ? (dflt.version || dflt.app.id) : 0, du = await named(at[BORN.dflt]), of = u => FEATURES.find(x => at[x.handle.toLowerCase()] === N(u.id));
-    const weights = [...new Set(feats.map(u => of(u).weight))], [done, ...picks] = await Promise.all([did(me, feats.map(u => N(u.id))).catch(() => new Map()), ...weights.map(w => conns.length ? auto(me, w).catch(() => null) : null)]), autos = new Map(weights.map((w, i) => [w, picks[i]]));
+    const shares = [...new Set(feats.map(u => shareOf(of(u).handle)))], [done, ...picks] = await Promise.all([did(me, feats.map(u => N(u.id))).catch(() => new Map()), ...shares.map(w => conns.length ? auto(me, w).catch(() => null) : null)]), autos = new Map(shares.map((w, i) => [w, picks[i]]));
     return { list: await named(at[BORN.list]), connected: conns.length,
       // Default AI: its own name and description, what the member chose ('' where it is the app they connected first), and who it is now
       default: du ? { handle: du.handle, name: du.name || du.handle, cover: du.cover, about: du.about, to: dflt && dflt.how === 'chosen' ? dflt.handle : '', now: dflt ? { handle: dflt.handle, name: dflt.name, app: dflt.app.handle, first: dflt.how === 'first' } : null } : null,
       features: feats.map(u => {
-        const pick = chosen.get(N(u.id)) || 0, a = autos.get(of(u).weight);
+        const pick = chosen.get(N(u.id)) || 0, a = autos.get(shareOf(of(u).handle));
         const d = doer({ chosen: pick, offId: at[BORN.off] || 0, dfltId: at[BORN.dflt] || 0, dflt: dfltId, connected: conns.map(c => ({ app: c.app.id, conn: c.conn })), versions: vmap });
         // `to`: '' is @Auto, which a feature is turned on with; else the handle of who they chose
         const to = !d || d.how === 'auto' ? '' : d.how === 'default' ? du.handle : d.version ? vmap.get(d.version).handle : conns.find(c => c.app.id === d.app).app.handle;

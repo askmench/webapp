@@ -120,7 +120,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     return { app, model: of && N(of.app) === id ? String(of.model || '') : '', how: 'shared', handle: app.handle, name: app.name };
   }
   const featuresOf = require('./apps/3895805');
-  const features = featuresOf({ q, idsOf, write: work => write(work), add: (...a) => add(...a), apps: () => apps(), connections: me => connections(q, me), versions: app => versions(app), auto: (me, weight) => autoPick(me, weight, { ask: false }), did: (me, ids) => didBy(me, ids), VOID, Say, Refuse });
+  const features = featuresOf({ q, idsOf, write: work => write(work), add: (...a) => add(...a), apps: () => apps(), connections: me => connections(q, me), versions: app => versions(app), auto: (me, share) => autoPick(me, share, { ask: false }), did: (me, ids) => didBy(me, ids), VOID, Say, Refuse });
   // the line that limits an intent to one member (;@Handle, as a private intent is written), or '' on a ledger that has no such
   // type of link: what an AI made of a member's draft is never kept where others could read it
   const forAlone = async me => { const mark = (await marks()).mark(ID.INCLUDES_ANY); return mark ? mark + me.handle : ''; };
@@ -133,17 +133,17 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   // A version they chose that their key can no longer use is done by its app, with the model it answers with today.
   async function featureDoer(me, born, size = {}) {
     const d = await features.doerOf(me, born); if (!d) return null;
-    if (d.how === 'auto') return autoPick(me, d.weight, size);
+    if (d.how === 'auto') return autoPick(me, d.share, size);
     const h = await held(q, me, d.app.id); if (!h) return null;
     const can = d.model ? await offered(me, d.app, h.key) : null;
     return { app: d.app, h: { key: h.key, model: d.model && (!can || has(can, d.model)) ? d.model : await latest(me, d.app, h), conn: h.conn }, how: d.how };
   }
   // Who does a feature its member left to @Auto: by its rules (apps/5705432.js), the lowest cost of the models their keys offer
-  // that is good enough for work of that weight. { app, h, name, cost: what one use is taken to cost } or null where none can.
+  // that is good enough for it: `share`, of the best of them. { app, h, name, cost: what one use is taken to cost } or null where none can.
   // `ask` false (AI Settings, which only says who it would be): no maker is asked what a key offers, so the page does not wait for six of them
-  async function autoPick(me, weight, { chars = 0, files = 0, videos = 0, ask = true } = {}) {
+  async function autoPick(me, share, { chars = 0, files = 0, videos = 0, ask = true } = {}) {
     const f = await fields(), set = await harnessOf(me);
-    const r = route.choose(await candidates(me, f, new Set(), null, ask), { policy: set.policy === 'lowest' ? 'lowest' : 'balanced', weight, need: route.needs({}, { videos }), est: route.estimate(weight, chars, files), cap: set.answer });
+    const r = route.choose(await candidates(me, f, new Set(), null, ask), { policy: set.policy === 'lowest' ? 'lowest' : 'balanced', weight: share, need: route.needs({}, { videos }), est: route.estimate(share, chars, files), cap: set.answer });
     return r && r.pick ? { app: r.pick.the, h: r.pick.h, name: r.pick.name, cost: r.cost, how: 'auto' } : null;
   }
   // What each of these features did for a member in the last 30 days, from the intents it left: Map(the feature's id → { times, cost: US dollars, last })

@@ -9,7 +9,7 @@
                it is in the New window, and does what the skill says, from that moment
      a setting a choice or an amount of AI Settings, listed here too: @AnswerLengthShort, @AIBudgetAnswer. A setting is a
                member's link to an entity and holds for every intent; an intent that references the same entity says it for that
-               intent alone (harness.js, settings). Every choice of the settings in ANY_INTENT works so, listed here or not
+               intent alone (harness.js, settings). Every choice of a setting that stands in @WhatOneIntentMaySet works so, listed here or not
      done      something the site does: a ranking, a team, a batch, a video of so many seconds
 
    How one is written: a reference, and where it takes a value, on a line of its own with the value after it: @MaxCost 0.10.

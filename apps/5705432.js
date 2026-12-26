@@ -48,9 +48,12 @@ function weigh({ text = '', chars = null, files = 0, videos = 0, tree = 0, threa
   return { weight: 'standard', why: '' };
 }
 
+// The weight whose share of the best is nearest this one: what somebody asked for by its share ("60" beside an AI feature) is taken to write as an intent of that weight does
+const nearest = share => /** @type {['light', 'standard', 'heavy']} */ (['light', 'standard', 'heavy']).slice().sort((a, b) => Math.abs(SHARE[a] - share) - Math.abs(SHARE[b] - share))[0];
 // The tokens one answer is taken to use: the rules, the question by its length (four characters a token), what it shows, and what an answer of its weight writes.
 // `asks`: the question without the rules. `more`: how many times what it usually writes a heavy one does.
 function estimate(weight, chars, files = 0) {
+  if (typeof weight === 'number') weight = nearest(weight);
   const asks = Math.ceil((N(chars) || 0) / 4) + (N(files) || 0) * TAKES.file;
   return { input: TAKES.rules + asks, output: WRITES[weight] || WRITES.standard, asks, more: weight === 'heavy' ? WRITES.heavy / WRITES.standard : 1 };
 }
@@ -91,6 +94,7 @@ function scored(cands) {
 // `picks` (My Picks): how often the member picked each candidate's answer as the best ({ candidate id → times }, and
 // `picksFor`, the kind of intent those picks were made on, when they are for one kind). The model picked most often is
 // chosen, the better scored of equals; where none of the candidates was ever picked, Balanced chooses, and says so.
+// `weight` may be the share of the best itself (0.6), where that is what is asked for: an AI feature (apps/3895805.js).
 // `cap` (the member's budget for one answer, in dollars): the models this answer is taken to cost more at are left out
 // before anything is chosen. Where every one of them costs more, nothing is chosen: { pick: null, capped: { cap, least } }.
 // A model with no price cannot be checked, and stays.
@@ -121,11 +125,11 @@ function choose(cands, { policy = 'balanced', weight = 'standard', need = {}, es
   if (pick) { /* chosen by the member's own picks */ }
   else if (policy === 'lowest') pick = pool.slice().sort(cheaper)[0];
   else if (policy === 'best') pick = pool.slice().sort(better)[0];
-  else { share = SHARE[weight] || SHARE.standard; const ok = pool.filter(c => c.rate >= best * share - 1e-9); within = ok.length; pick = ok.slice().sort(cheaper)[0]; }
+  else { share = typeof weight === 'number' ? weight : SHARE[weight] || SHARE.standard; const ok = pool.filter(c => c.rate >= best * share - 1e-9); within = ok.length; pick = ok.slice().sort(cheaper)[0]; }
   return { pick, policy: picked ? 'picks' : policy, weight, share, among: pool.length, within, cost: pick.cost, kept, priced, ...(picked ? { picked } : {}), ...(capped ? { capped } : {}) };
 }
 
 // The kind of intent a hashtag names: its first word ("FindReliableCleanerYaletown" is Find, "HowLongToBoilAnEgg" is How).
 const kindOf = hashtag => { const m = /^[A-Z]?[a-z]+|^[A-Z]+(?![a-z])|^\d+/.exec(String(hashtag || '')); return m ? m[0][0].toUpperCase() + m[0].slice(1).toLowerCase() : ''; };
 
-module.exports = { needs, weigh, estimate, reads, writes, costOf, took, choose, scored, kindOf, SHARE, WRITES };
+module.exports = { needs, weigh, nearest, estimate, reads, writes, costOf, took, choose, scored, kindOf, SHARE, WRITES };

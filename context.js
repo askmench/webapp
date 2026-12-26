@@ -33,7 +33,8 @@
      @ContextLinks   the types of link that bring the context of an entity. A limit brings that of a project: what is kept to one is about it.
                      Kept to a person, an intent only says who reads it
      @ContextEnds    the lists whose entities bring nothing, being the site's own parts: AI models, commands, the fields of a profile. The value
-                     of each link is how many steps under the list count, and `any` where a link with a value counts too
+                     of each link is how many steps under the list count, and `any` where a link with a value counts too.
+                     Nor does a choice of a setting that one intent may set (@WhatOneIntentMaySet, harness.js)
 
    Read by what an answer is made from and by what is shown of it before (ai.js), by the Context of every entity and every intent
    (apps/7723776.js), by what an app outside Mench is given (apps/7694841.js), and by who answers somebody outside Mench: Genie AI a guest
@@ -44,6 +45,7 @@ const { made } = require('./memory');
 const ledgerOrder = require('./ledgerorder');
 const spaces = require('./spaces');
 const naming = require('./naming');
+const harness = require('./harness');                          // which settings an intent may say for itself
 const Sx = require('./say');                                   // what the server says in its own words: each text an entity on the ledger
 const { own, aloneIn, ANSWERS } = require('./conversation'), standard = require('./answer');
 const skills = require('./skills'), skill = skills.reads({
@@ -127,7 +129,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   });
   async function parts(ids) {
     const list = [...new Set(ids.map(N).filter(Boolean))], { ends } = await known(); if (!list.length || !ends.length) return new Set();
-    const { any, bare } = await holders(ends), own = new Set([...any, ...bare]);
+    const { any, bare } = await holders(ends), own = new Set([...any, ...bare, ...harness.MAY.ids]);
     return new Set([...list.filter(id => own.has(id)), ...(await q(`SELECT DISTINCT a.entity_out AS id FROM (SELECT l.entity_out, l.entity_in, l.value FROM mench.links l WHERE l.entity_out = ANY($1::bigint[]) AND l.type = $2 AND l.entity_in IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL OFFSET 0) a
       WHERE a.entity_in = ANY($3::bigint[]) OR (a.entity_in = ANY($4::bigint[]) AND coalesce(a.value, '') = '')`, [list, INCLUDE, any, bare])).map(r => N(r.id))]);
   }
