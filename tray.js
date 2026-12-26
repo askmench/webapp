@@ -37,7 +37,8 @@ module.exports = {
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    { intent: 'GiveYourContextToAIElsewhere', was: '- Try It shows what would be given for some words, and sends nothing anywhere.', now: '- It says step by step how to connect Claude, {ChatGPT} and others, and whether each one works.\n- Try It shows what would be given for some words, and sends nothing anywhere.\n- All of your context can be taken along as one file.' }
+    { intent: 'GiveYourContextToAIElsewhere', was: '- It says step by step how to connect Claude, {ChatGPT} and others, and whether each one works.\\n', now: '' },
+    { intent: 'GiveYourContextToAIElsewhere', was: '- All of your context can be taken along as one file.\\n', now: '' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
