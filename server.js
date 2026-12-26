@@ -2258,7 +2258,7 @@ const kindOfFile = k => Number(k) === FILE_KIND.video ? 'video' : Number(k) === 
 const agreements = require('./apps/7660434')({ pool, q, pub, LIMITS, OPEN, GRANTED, TITLE, isAdmin: me => isAdmin(me), manages: async (me, p) => !!(await tasks.adminOf(me, p).catch(() => false)), walkOf: (site, tag, who) => api.discover(site, tag, who), drive: () => drive, log: m => console.log(m) });
 // My Data (apps/7663199.js): what a member brings in from other AI services, written as intents only they open, and its file kept
 // sealed
-const myData = require('./apps/7663199')({ pool, q, pub, reads: (rows, me) => readFor(rows, me), keys: async () => { await keys(); return keyring; }, ai: { apps: () => ai.apps(), mine: me => ai.mine(me), versions: a => ai.versions(a) }, context,
+const myData = require('./apps/7663199')({ pool, q, pub, reads: (rows, me) => readFor(rows, me), keys: async () => { await keys(); return keyring; }, ai: { apps: () => ai.apps(), mine: me => ai.mine(me), listedOn: a => ai.listedOn(a) }, context,
   admin: me => isAdmin(me), fresh: me => isFresh(me), moved: () => { beat.at = 0; }, log: m => console.log(m), spaces: me => spaces.told(me) });
 const { aiChats } = require('./apps/5992479')({ ai, api, myData, q });      // AI Chats
 // Knowledge (apps/7694820.js): a file's words, or a page read from a web address, as a knowledge document in parts

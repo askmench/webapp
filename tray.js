@@ -36,10 +36,7 @@ module.exports = {
     ['AIUsage', 'AnswerCutShort']
   ],
   /** @type {any[][]} */ his: [],
-  /** @type {any[]} */ changes: [
-    { intent: 'GiveYourContextToAIElsewhere', was: '- It says step by step how to connect Claude, {ChatGPT} and others, and whether each one works.\n', now: '' },
-    { intent: 'GiveYourContextToAIElsewhere', was: '- All of your context can be taken along as one file.\n', now: '' }
-  ],
+  /** @type {any[]} */ changes: [],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: []

@@ -484,6 +484,7 @@ a time, with no change in what the site does:
 - **On the server**, a group of functions moves to `apps/<id>.js` as a function handed what it reads from `server.js`
   (see `apps/44348.js`).
 
+`names.test.js` fails where a file uses a name it does not declare, and `handed.test.js` where it asks another file, or what it is handed, for a function that is not there.
 Check with `npm test`, then start the server on a development copy and compare what it answers before and after.
 
 ### Type notes
