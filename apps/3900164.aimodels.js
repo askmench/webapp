@@ -12,17 +12,15 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
   retired, treeOf, talk }) => {
   const { Say, Refuse } = pub;
   // The models a member's key can use with an app, asked of the service at most every ten minutes, and once however many ask
-  // meanwhile. Null when it did not say. `ask` false: what it said last, and null where it was not asked yet: nobody waits
+  // meanwhile. What it said last is given at once, and it is asked again behind whoever asks: only the first who asks waits for it.
+  // Null when it never said. `ask` false: what it said last, and null where it was not asked yet: nobody waits
   const offers = new Map();
   async function offered(me, app, key, ask = true) {
-    const k = me.id + ':' + app.id + ':' + key, had = offers.get(k), fresh = had && had.key === key && (had.asking || Date.now() - had.at < 600000);
-    if (!ask) return had && had.key === key && had.models || null;
-    if (fresh) return had.asking || had.models;
-    const asking = Promise.resolve().then(() => app.service.models(key)).then(got => (got && !got.error ? got.models : null), () => null);
-    if (offers.size > 5000) offers.clear();
-    offers.set(k, { at: Date.now(), key, asking, models: had && had.key === key ? had.models : null });
-    const models = await asking; offers.set(k, { at: Date.now(), key, models });
-    return models;
+    const k = me.id + ':' + app.id + ':' + key; let it = offers.get(k);
+    if (!it) { if (!ask) return null; if (offers.size > 5000) offers.clear(); offers.set(k, it = { at: 0, models: null, asking: null }); }
+    if (!ask || (!it.asking && Date.now() - it.at < 600000)) return it.models;
+    if (!it.asking) it.asking = Promise.resolve().then(() => app.service.models(key)).then(got => (got && !got.error ? got.models : null), () => null).then(models => { it.at = Date.now(); it.asking = null; return (it.models = models || it.models); });
+    return it.models || it.asking;
   }
   // The latest version for this key: the first on the app's list the key can use. Without a list, or when the service
   // would not say what the key can use, the first on the list, then the model chosen when the key was connected.

@@ -78,10 +78,6 @@ module.exports = {
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    { intent: 'GiveEveryAITheSameContext', was: "@ContextHub\n#TellAnAIWhatYouKeep\n#TellAnAIAboutNamedSources\n#KeepAConversationInMemory\n#RecallTheConversation", now: "@Context\n#ShowWhatASourceHolds" },
-    { intent: 'AnswerEveryNoteWell', was: "#AnswerANoteInIdeas\n#ShowAnAIAllANoteAsks", now: "#ShowANoteWithWhatItReferences\n#KeepTheWebAndAppsApart" },
-    { intent: 'HelpMembersWriteBetter', was: "#AddWhatRepliesSayToANote", now: "#AddWhatRepliesSayToANote\n#SuggestAHashtagThatSaysWhatANoteIsFor\n#NameWhoAndWhatATextIsAbout" },
-    { intent: 'ActOnlyWithApproval', was: "#WorkInGmail", now: "#WorkInGmail\n#WorkInGoogleCalendar" },
     // what Mench for Chrome does with a page
     { handle: 'ChromeFeaturesSnapAnyPage', was: ' its key ideas with the page as an entity.', now: ' its key ideas with the page as {an entity}, each with who says it. Your own AI finds them when you ask it to, or you select them on the page. A page that only you can open is never made public.' },
     { intent: 'TakeMenchIntoYourBrowser', was: 'as an intent that keeps where it came from.', now: 'as {an intent} that keeps where it came from. One press on any page shows what {Mench} knows of it and what is new, and one more puts the ideas you keep on {Mench}, each with who says it and the page it is from. A whole website is read page by page, at a price you see first. Articles that tell of the same thing stand side by side as a story: each idea once, with who says it and who leaves it out. A page that only you can open is never made public.' },
