@@ -259,7 +259,7 @@ const amountOf = (born, v) => born === BORN.answerCap && !/^\s*(?:US)?\$?\s*[\d.
 const ALLOWS = require('./numbers')({ long: 'TokensALongAnswerMayTake', retry: ['SecondsBeforeAskingAgain', 1000] });
 // What a model is asked with, from what its member chose: the room for its answer (in tokens; a model that thinks hard is
 // given the room a long answer is, since its thinking is counted with its words), how hard it is asked to think, and how
-// long it is waited for. Only what was chosen is here: with nothing chosen it is {}, and every service asks as it does (ai.js, ALLOWS.long).
+// long it is waited for. Only what was chosen is here: with nothing chosen it is {}, and every service asks as it does (aimakers.js, ALLOWS.long).
 const asking = set => { const s = set || {}, out = {};
   if (s.length === 'long' || s.effort === 'high') out.most = ALLOWS.long;
   if (['low', 'medium', 'high'].includes(s.effort)) out.effort = s.effort;

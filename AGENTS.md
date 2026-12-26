@@ -157,7 +157,10 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 **AI**
 
 - `skills.js` the instructions the site works by: each a skill on the ledger, an intent that references `@Skill`, read from memory. See "Telling a model something".
-- `ai.js` AI apps: a member's own key, and the reply an AI app writes when an intent references it.
+- `ai.js` who answers an intent, asking them, and the reply they write: the AI models it references, each with a member's own key.
+- `aimakers.js` how each maker of AI models is asked, and what comes back: an answer, a picture, a video, what a key can use. It reads no ledger.
+- `severalais.js` several AI models at one intent: a team, a workflow, a ranking.
+- `translate.js` an intent in another language, by an AI model its reader connected.
 - `answer.js` what an answer is made of, the one standard for every model: each thing with a name an entity, each idea an intent of one kind (`@IntentKinds`),
   and how both are read back from an intent's own lines.
 - `misses.js` which AI models have stopped answering a member: the last two answers asked of one did not come, read from the ledger. They are told once, and a loop and

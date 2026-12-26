@@ -12,7 +12,7 @@
 // The files under OUTSIDE read what another service sends, as it sends it, and hand on entities and fields: they are left out.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const OUTSIDE = /^(apps\/(43017|42935|20382|20326|19997|7694820(\.browser)?|7663199(\.browser)?|5707369|3303|5711512|6290|3900252\.livepages|3900252\.ratings|3904529|3904545|5840354|5700030)|ai|google|guard|lang|media|outbound|oauth|a2a|mail|registry)\.js$/;
+const OUTSIDE = /^(apps\/(43017|42935|20382|20326|19997|7694820(\.browser)?|7663199(\.browser)?|5707369|3303|5711512|6290|3900252\.livepages|3900252\.ratings|3904529|3904545|5840354|5700030|3895802\.find)|aimakers|google|guard|lang|media|outbound|oauth|a2a|mail|registry)\.js$/;
 // words of formats, not of a language: addresses, kinds of file, tags, keys, statements to the database, names of the platform
 const FORMAT = new Set(`http https html json true false null javascript svg jpeg webp webm weba woff xlsx ascii select insert update delete table sequence function view schema create replace from where join order group limit append mench chains links with begin
   image video audio plain markdown application bearer basic textarea button input arrow left right home meta property description content title class href appref iphone ipad ipod macintosh windows cros android linux brave script style head charame charset nbsp quot apos code strong small mark email time datetime month color font family text null numbers before find name look pmsr
@@ -31,7 +31,7 @@ const ACCEPTED = {
     "r.state === 'not mapped'", "item.event === 'made on Mench'", "got.how === 'no reply in time'", '/^status 5\\d\\d$/', "cover.value === 'far fa-folder-open'", '/^(followers|replies)$/i', '/^(followings|references)$/i', '/texts/',
     '/^free\\b/i',                                             // "Free until 2026-12-15", as the index of models writes a promotion
     '/^(text|number|url|email|tel|date|time|datetime-local|month|color)$/', '/^(node_modules|\\.git|genie|coverage|extension)$/', '/mench\\.append|advisory|nextval|setval|random\\(|FOR UPDATE/'],
-  born: ['/^hiddenapps?$/', '/^icon[a-z0-9]/', '/^icon/', '/^@?\\s*(say|words)/i', '/(id|username|domain|scope)$/', '/(versions|models)$/'],
+  born: ['/^hiddenapps?$/', '/^icon[a-z0-9]/', '/^icon/', '/^@?\\s*(say|words)/i', '/(id|username|domain|scope)$/', '/(versions|models)$/', '/imagemodels$/', '/videomodels$/'],
   old: ['/^nobody was asked/', '/^new models were not looked for/', '/^@\\S+ was not updated: /', '/^@\\S+ (updated|stopped|failed): (\\d+) new, (\\d+) changed(?:, (\\d+) gone)?/', '/^no new model/', '/taken off its list|index: [1-9]\\d* facts written/'],
   sent: ['/throttl|too many|rate exceeded|sending rate/i', '/quota|SendingPaused|AccountSuspended/i',      // Amazon and Twilio, asked to send faster or more than they let
     '/^\\W*(start|unstop)\\W*$/i',                             // the two words Twilio itself takes to text a phone again

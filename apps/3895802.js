@@ -135,7 +135,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
       if (!app.service) continue;
       for (const [i, v] of (await ai.versions(app)).entries()) if (!out.some(x => x.id === v.id)) out.push({ app: { handle: app.handle, name: app.name, who: app.service.who || '' }, place: i + 1, ...v });
     }
-    // who offers each: its maker's own app, and every service that follows it (@OpenRouter; ai.js, routeFollows)
+    // who offers each: its maker's own app, and every service that follows it (@OpenRouter; apps/3900164.aimodels.js, routeFollows)
     const routes = ai.offeredBy ? await ai.offeredBy(out.map(v => v.id)).catch(() => new Map()) : new Map();
     for (const v of out) v.offered = [{ handle: v.app.handle, who: v.app.who || v.app.name }, ...(routes.get(v.id) || []).filter(r => r.handle !== v.app.handle).map(r => ({ handle: r.handle, who: r.who, ids: r.ids }))];
     const entities = out.map(v => v.id), measures = ['InputPrice', 'OutputPrice', ...FACTS].map(h => [h, at[h.toLowerCase()]]).filter(x => x[1]);

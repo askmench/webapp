@@ -56,7 +56,7 @@ The AI apps are the entities the ledger lists under `@AIApps`. A member follows 
   - Not covered: a server that dies without being asked to stop notes nothing, so nothing is asked again.
   - On the usage page such an intent reads "the server restarted before it answered: it is being asked again" for the seconds it stands.
   - Tried through the real `ai.js` on a local PostgreSQL ledger, and end to end on a local server stopped the way a deploy stops it: eight answers cut off, all eight asked again by the next server and written, no intent left; cut off a second time, eight intents `restart` and a third server asks nothing; a loop run by hand, its eight answers cut off and written by the next server as replies to the loop. The two rules that need no ledger are tried at every push (`ai.again.test.js`).
-- **A refusal says what is wrong**. The service's own error is read for what kind it is and never repeated, since it may quote the key (`why` and `troubleOf` in `ai.js`): **out of credit or at a spending limit** (xAI's 403, OpenAI's 429 with `credit_balance_exhausted` or `insufficient_quota`, Anthropic's 400 about its credit balance, Google's billing, Meta's 402) is said as that, with the key itself fine; **too many requests for now** (a 429, or a limit per minute) as that; a **refused key** (401, or a 403 that names no credit) as the key. A refusal of one of those three kinds **clears itself**: while the member's pages ask how the connection is, it is tried again at most once in ten minutes (a key with its list of models, which costs nothing; credit or too many requests with one short question on the member's own key, since a list of models arrives without credit) and cleared the moment it answers. The daily look at a key's models no longer clears a credit refusal.
+- **A refusal says what is wrong**. The service's own error is read for what kind it is and never repeated, since it may quote the key (`why` and `troubleOf` in `aimakers.js`): **out of credit or at a spending limit** (xAI's 403, OpenAI's 429 with `credit_balance_exhausted` or `insufficient_quota`, Anthropic's 400 about its credit balance, Google's billing, Meta's 402) is said as that, with the key itself fine; **too many requests for now** (a 429, or a limit per minute) as that; a **refused key** (401, or a 403 that names no credit) as the key. A refusal of one of those three kinds **clears itself**: while the member's pages ask how the connection is, it is tried again at most once in ten minutes (a key with its list of models, which costs nothing; credit or too many requests with one short question on the member's own key, since a list of models arrives without credit) and cleared the moment it answers. The daily look at a key's models no longer clears a credit refusal.
 
 Services the code speaks to: Anthropic for `@Claude`, OpenAI for `@ChatGPT`, xAI for `@Grok`, Google for `@GeminiAI`, Meta for `@Muse`, OpenRouter for `@OpenRouter`, and any service the ledger gives an address (see The harness: any model, one key). An app under `@AIApps` that is none of these can be followed but not connected yet.
 
@@ -72,7 +72,7 @@ Services the code speaks to: Anthropic for `@Claude`, OpenAI for `@ChatGPT`, xAI
 
 **Who to follow.** The app `@WhoToFollow` ("Suggested Entities to Follow") is a short list at the foot of the menu and a page of its own (`GET /api/tofollow`): the AI apps the reader does not follow yet, in the ledger's order, then the members most followed. Five are shown; each follow keeps its row and brings in one more, up to ten.
 
-**The web**: whatever model answers looks things up by itself, for every member, with the search of its own maker and at the cost of the member's key (`ai.js`, `lookUp` and each service's `ask`):
+**The web**: whatever model answers looks things up by itself, for every member, with the search of its own maker and at the cost of the member's key (`aimakers.js`, `lookUp` and each service's `ask`):
 
 | Maker | How |
 | --- | --- |
@@ -104,7 +104,7 @@ Every model is told the same rules, one skill on the ledger (`#AnswerInEntitiesA
 - **One that broke off for good waits for its reader's word** (`settleHalf`). It is written for whoever asked alone, with the line `@HalfAnswer`, and under it and under the intent it answers stand two presses. Publish it
   as it is: it is read by whoever reads the intent it answers, and the line says `@AnswerCutShort`. Drop it, asked once more: it is taken back with every idea written with it, and stands at the intent as an
   answer that broke off, with what it took, to be asked again. In a loop, a batch, a team or a workflow, and through a key, nobody is there to say: it is published as far as it goes.
-- **An answer that broke off goes on from its own last word** (`askWhole` in `ai.js`). A maker says why it stopped, each in a word of its own (`shortOf`): the room was used up, or the line
+- **An answer that broke off goes on from its own last word** (`askWhole` in `aimakers.js`). A maker says why it stopped, each in a word of its own (`shortOf`): the room was used up, or the line
   was lost. Some say nothing: a reply that began its shape and never closed it broke off too (`answer.unfinished`). The same model is then shown the question again with its own words so far, and writes only what
   comes next (the skill `GoOnFromYourLastWords`): twice at the most (`@TimesACutAnswerGoesOn`), in plain words, with no tool. The halves are put together, and what was said twice is said once (`answer.joined`); one that answers anew, whole, stands alone.
   Every asking is counted in the answer, which says so on a line of its own (`@AnswerCutShort`). One that is not whole even then is read as far as it goes and says that; with hardly a word of it
@@ -216,7 +216,7 @@ What an AI model is told follows the references of the intent that asks. Nothing
 
 ## Shared keys, and who an answer is billed to
 
-A member shares a connection to an AI app with a space, and the space's people are answered with it (`ai.js`: `share`, `sharedFor`, `billedOf`, `split`). Nothing is kept but links.
+A member shares a connection to an AI app with a space, and the space's people are answered with it (`apps/3900164.aimodels.js`: `share`, `sharedFor`, `billedOf`; `apps/3895805.costs.js`: `split`). Nothing is kept but links.
 
 - **Sharing is one link.** The space is placed under the connection, by the connection's own maker: a link anyone else writes is not a share, so nobody shares a key that is not theirs. `POST /api/ai/share` `{ app, space, on }`, signed in on the site and never through an API key; `GET /api/ai/shares?app=` lists the spaces a member made or is a member of, each with whether the connection is shared with it. The AI connection window has a press for each.
 - **Who it answers.** An intent that names the space, written by its maker or a member placed under it, is answered with the shared connection where the intent asks for that app, or for `@Auto` or `@AITeam`, which choose among the shared connections. An intent that does not name the space, or whose writer is no member, is not. Somebody else's key answers what a person wrote signed in: never their loop, agent or API key. The key stays on the server and is never shown, to the space's people least of all.
@@ -227,7 +227,7 @@ A member shares a connection to an AI app with a space, and the space's people a
 
 ## A team: `@AITeam`
 
-`@AITeam` is one of the AI commands (`@AICommands`) (`ai.js`: `teamParts`, `teamRun`). An intent that references it and leads to other intents (`#`) is worked on by a team:
+`@AITeam` is one of the AI commands (`@AICommands`) (`severalais.js`: `teamParts`, `teamRun`). An intent that references it and leads to other intents (`#`) is worked on by a team:
 
 1. **The parts.** Each intent it leads to that its writer may read is a part, eight at the most. Every part is answered at once, in a reply of its own, by the model the rules choose for that part alone (`apps/5705432.js`, by the member's choice of routing and their budget for one answer): a light part goes to a low cost model, a heavy one to a strong one. The answer says `@AITeam Part 2 of 3 of the team's work on PlanSpringOpening.` beside `@Auto` and why that model was chosen.
 2. **The intent itself.** Then the intent is answered with every part's answer in view, each under the part's and the answer's own hashtags, so the lead can reference them: by the AI app the intent names beside `@AITeam`, or the model the rules choose for the whole. It says `@AITeam Answered with the team's 3 parts in view, each answered by: ...`.
@@ -261,7 +261,7 @@ There are 24, of three kinds:
 
 ## A ranking: `@AIRanking`
 
-`@AIRanking` is the first of the AI commands (`rank.js`, and `ai.js`: `rankRun`, `thingsMade`, `rankingOf`). An intent that references it is answered in order, so that every model ranks the very same things:
+`@AIRanking` is the first of the AI commands (`rank.js`, and `severalais.js`: `rankRun`, `thingsMade`, `rankingOf`). An intent that references it is answered in order, so that every model ranks the very same things:
 
 1. **The list.** One model goes first. It reads the intent and what it shows (a photo of a store page, say) and names the things to rank, twelve at the most. Each becomes an entity: found again as every name is (`things.js`), or made by the model's own entity, under `@Thing`, its handle the first five words of its name. Its intent references `@RankedThings`, then each thing on a line of its own with what the intent said of it as the rest of the line (`@iRobotRoombaPlus575SCombo $689.99 after $110 off, was $799.99; rated 4.5 of 5 by 39`), then `@AIRanking` with who listed and why.
 2. **The orders.** Every model asked then ranks those entities, at once. Its answer is an answer like any other, with its words and its ideas, and ends with one line for each thing: the entity, a space, its place (`@iRobotRoombaPlus575SCombo 1`). A mention with a value, as any intent may write.
@@ -278,7 +278,7 @@ There are 24, of three kinds:
 
 ## A workflow: `@AIWorkflow`
 
-`@AIWorkflow` is one of the AI commands (`@AICommands`) (`ai.js`: `flowRun`, `flowAbove`, `flowOf`). An intent that references it and leads to other intents (`#`) is a workflow, and the intents it leads to are its steps, eight at the most.
+`@AIWorkflow` is one of the AI commands (`@AICommands`) (`severalais.js`: `flowRun`, `flowAbove`, `flowOf`). An intent that references it and leads to other intents (`#`) is a workflow, and the intents it leads to are its steps, eight at the most.
 
 - **A run** does the steps in order. Each is answered in a reply to the intent that set the run off, told the workflow, the step's own words and what the steps before it came to, each under its own hashtag. A step is answered by the AI app the workflow names beside `@AIWorkflow`, or the model the rules choose for that step. The run ends at the first step that is not answered. Each answer says `@AIWorkflow Step 2 of 3 of the workflow GuestMessageWorkflow: Draft a reply to the guest.`
 - **What sets one off.** Publishing it runs it once, on its own intent. A schedule runs it then: reference `@Loops` in it, as in any loop. And every reply its writer writes to it runs it on that reply: on the site, or through the API with a key of theirs (`POST /api/v1/intents/{hashtag}/replies`), which is how something outside Mench calls a workflow and reads the answers back. A reply by anyone else runs nothing.
@@ -332,7 +332,7 @@ A second dynamic profile, `@AIGuardrails`, for every member (`guard.js`, `harnes
 
 ## Traces, and the answer you pick
 
-A run is already intents and links, so a trace is a reading of the ledger and nothing is kept beside it (`ai.js`: `traces`, `standing`, `pickBest`).
+A run is already intents and links, so a trace is a reading of the ledger and nothing is kept beside it (`apps/3895805.costs.js`: `traces`, `standing`, `pickBest`).
 
 | Entity | Is |
 | --- | --- |
@@ -390,7 +390,7 @@ The rule:
 
 ## What they are told, before the intent is published
 
-A row of the writing window (`page/sendpreview.js`), under the words once the intent asks an AI model. The reading is `previewDraft` in `ai.js`; `sendpreview.js` counts.
+A row of the writing window (`page/sendpreview.js`), under the words once the intent asks an AI model. The reading is `previewDraft` in `apps/44403.ai.js`; `sendpreview.js` counts.
 
 - **The row:** each entity the models will be told of with how many of its intents, how far the entities are followed (`@ContextDepth`; another choice here is written into the intent as a line), and about how many tokens. The button says the price: "Publish, about $0.04". What a rule of the member's holds back is said under it.
 - **Opened:** who answers, chosen as publishing chooses for an intent written signed in on the site: the AI models it references, every one where it asks for all, the member's Default AI, the model `@Auto` would choose, an agent of theirs, and the model it replies to; each with its tokens and its cost. Then what each part comes to: the rules of the protocol, the intent, the agent's role and notebook, the conversation, the intents it leads to, the entities it references, what it shows, the connections line.

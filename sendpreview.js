@@ -2,7 +2,7 @@
 // model will be told of the entities it references, and on the button what that is taken to cost. What Mench is, in full: https://mench.com/about
 //
 // Previewing asks no model, spends no token and writes nothing: the draft's references are read from its words, as publishing reads them, and the
-// ledger is read as an answer would read it (ai.js, previewDraft; context.js). A size in tokens is the characters divided by four; a cost is that
+// ledger is read as an answer would read it (apps/44403.ai.js, previewDraft; context.js). A size in tokens is the characters divided by four; a cost is that
 // size at the model's list price on the ledger.
 'use strict';
 const SIZE = require('./numbers')({ token: 'CharactersInAToken' });

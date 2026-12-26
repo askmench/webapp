@@ -30,7 +30,7 @@
    with (linesOf), and reads them back from the ledger (partsOf). It asks no model and writes nothing: ai.js does. The entity behind a name is
    things.js. What a model is told is the skill #AnswerInEntitiesAndIntents. */
 const { made } = require('./memory'), entities = require('./entities');
-const { plain, key } = require('./rank');
+const { plain, key } = require('./rank'), { MENTION, NEXT, REPLY, WARNING } = require('./ids');
 
 const N = Number, LIST = 'IntentKinds', RANKED = 'ranked';
 // how many intents and entities one answer is made of, how deep one stands under another, and characters
@@ -185,4 +185,7 @@ function partsOf(words, kinds, { quiet = new Set(), says = new Set() } = {}) {
   return { kind: N(REF.exec(lines[at])[1]), about, named, bare: (!!about || !named.length) && !lines.slice(1, at).some(l => l && !own(l)) && !lines.slice(at + 1 + named.length).some(l => l && !own(l)) };
 }
 
-module.exports = { LIST, MOST, kindsOf, kindsSay, kindOf, joined, unfinished, read, soFar, planOf, wordsOf, treeOf, linesOf, partsOf };
+// the kinds of link an AI may write in its answer, by their ids on the ledger: Mention, Repost (leads to), Public Reply,
+// Community Notes. Restrictions, automations and reports are for members to write, not for an answer.
+const AI_LINKS = [MENTION, NEXT, REPLY, WARNING];
+module.exports = { LIST, AI_LINKS, MOST, kindsOf, kindsSay, kindOf, joined, unfinished, read, soFar, planOf, wordsOf, treeOf, linesOf, partsOf };

@@ -29,7 +29,7 @@ function costOf(p, u) {
 const amount = x => { const s = (Math.round(x * 1e6) / 1e6).toFixed(6).replace(/0+$/, '').replace(/\.$/, ''); return s || '0'; };
 
 /** The lines an answer ends with: what it took (tokens, pictures, seconds of video, searches) and, for each currency its parts are
-    priced in, what that cost: one total per answer. f: the entities each is written as (ai.js, fields)
+    priced in, what that cost: one total per answer. f: the entities each is written as (apps/3895805.costs.js, fields)
     @param {any} f @param {{ used: any, price: any }} text @param {{ kind: string, use: any, price: any }[]} media @returns {string[]} */
 function tally(f, text, media) {
   /** @type {string[]} */ const out = [];
@@ -45,4 +45,13 @@ function tally(f, text, media) {
   for (const [currency, c] of sums) { const to = f.costs.find(x => x.currency.id === currency); if (to) out.push('@' + to.handle + ' ' + amount(c)); }
   return out;
 }
-module.exports = { costOf, amount, tally };
+/* ---------- the lines that say who asked, and who paid ---------- */
+const ASKED = 'asked, with their own key';                  // what the line that names the asker says, on every intent of an answer
+// Shared keys. When the key of a connection shared with a space paid, the asker's line says so, a second line
+// names the member whose key it is, and the cost is theirs: every sum of what a member's answers cost counts the intents
+// that name them with either of PAYS. A third kind of line names who an answer is for (a space, a listing, an
+// owner): what AI Usage splits costs by.
+const ASKED_SHARED = 'asked, with a shared key', PAID = 'paid, with a key they share', BILLED = 'is billed for this answer';
+const PAYS = [ASKED, PAID], ASKS = [ASKED, ASKED_SHARED], SAYS = new Set([...ASKS, PAID, BILLED]);      // SAYS: what the lines that name people say on an answer: they are no part of what it says
+
+module.exports = { costOf, amount, tally, ASKED, ASKED_SHARED, PAID, BILLED, PAYS, ASKS, SAYS };

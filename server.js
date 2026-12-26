@@ -580,7 +580,7 @@ async function namesTick() {
     if (list.length) { const w = await refs.follow(list); if (w.intents || w.bios) beat.at = 0; }
   } finally { renamed.busy = false; }
 }
-// A model wears the icon of its AI app (ai.js, icons): set right at each start and when an administrator saves an AI
+// A model wears the icon of its AI app (apps/3900164.aimodels.js, icons): set right at each start and when an administrator saves an AI
 // app, as the owner. Nothing is written when every model has it.
 async function modelIcons() {
   const sh = await born.idOf(q, 'Shervin').catch(() => 0); if (!sh) return 0;
@@ -1054,7 +1054,7 @@ function readable(body, names, known) {
 // Of which kind an intent is and what it names (answer.js), read from its words as the ledger keeps them: what its page and its card show before its
 // title, and as a list in the place of those lines. `names`: what lookup() read of them; `its`: in SQL, the words of an intent that says a kind, and of no other
 const standard = require('./answer');
-const kindReader = async () => { const kinds = new Map((await standard.kindsOf(q)).map(k => [k.id, k])), ids = new Set(kinds.keys()), of = { quiet: ids.size ? await ai.quietOfAnswers() : new Set(), says: require('./ai').SAYS };
+const kindReader = async () => { const kinds = new Map((await standard.kindsOf(q)).map(k => [k.id, k])), ids = new Set(kinds.keys()), of = { quiet: ids.size ? await ai.quietOfAnswers() : new Set(), says: require('./tally').SAYS };
   return Object.assign((words, names) => { const p = ids.size ? standard.partsOf(words, ids, of) : null, k = p && kinds.get(p.kind); if (!k) return undefined;
     const face = x => { const u = x.id ? names.un.get(x.id) : null; return x.id && !u ? null : { handle: u ? u.handle : '', name: u ? u.name || u.handle : x.name, cover: (u && u.cover) || '', says: x.says || undefined }; };
     return { handle: k.handle, name: k.name, cover: k.cover, ranked: k.ranked || undefined, bare: p.bare || undefined, about: p.about ? face(p.about) || undefined : undefined, named: p.about || !p.named.length ? undefined : p.named.map(face).filter(Boolean) }; },
@@ -1275,7 +1275,7 @@ const api = {
   // who liked, saved or viewed an intent is for its author and administrators, so anyone else is told the number alone.
   // Before a new intent is published: a hashtag that says what the intent is for, free to take. It is made from the title with
   // simple rules and no AI (pub.titleTag; no tokens are spent naming an intent). A smarter hashtag is the member's own AI's
-  // to suggest, where their AI feature @IntentHashtagSuggestion is on (ai.js, tagDraft): the page asks for it beside this.
+  // to suggest, where their AI feature @IntentHashtagSuggestion is on (apps/44403.ai.js, tagDraft): the page asks for it beside this.
   async naming(site, body, me) {
     const text = pub.clean(String(body.text || '')).slice(0, 20000);
     if (!text.trim()) return { hashtag: '' };
@@ -2199,7 +2199,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
 // The context of an intent (context.js): what an AI model is told of the entities and the intents it references. The one rule: every answer, what is shown
 // of it before, the Context of every entity and intent and what an app outside Mench is given are read through it
 const context = require('./context')({ q, pub, idsOf: born.idsOf, readers, LIMITS, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids), isFile: async ids => new Set((await filesAmong(ids)).keys()), values: valuesFor, imported: h => IMPORTED.test(h), titles: (rows, me) => importedNames(rows, me),
-  seen: FILE_SEEN, hidden: me => social.hidden(me), quiet: () => ai.quietOfAnswers(), says: require('./ai').SAYS, log: line => console.log('[context] ' + line) });
+  seen: FILE_SEEN, hidden: me => social.hidden(me), quiet: () => ai.quietOfAnswers(), says: require('./tally').SAYS, log: line => console.log('[context] ' + line) });
 // the entity behind a name: what an AI model names in an answer or a ranking, and what Distill read about (things.js)
 const things = require('./things')({ q, quiet: (alias, me) => quietEntities(alias, '', false, me ? me.id : 0) + webPages.NOT_A_THING(alias), imported: h => IMPORTED.test(h), parts: ids => context.parts(ids), files: async ids => new Set((await filesAmong(ids)).keys()), freeHandle });
 const ai = require('./ai')({ pool, q, made, claims, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms, freeHandle, webPages, home: () => HOME, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids),
@@ -2614,7 +2614,7 @@ async function fileEntity(site, me, kept) {
 const INSIDE_LINES = '\u0000lines', INSIDE_ALL = '\u0000all';      // api.intent asked for one intent to open where it stands, with the intents inside it (inside.js)
 const COUNTS_ONLY = '\u0000counts';                         // api.entity and api.intent asked for their menu's counts alone (a glance)
 // what several models answered to one intent, side by side, and lined up by one press (agree.js)
-const agree = require('./agree')({ q, pub, bodies: (rows, me) => bodiesFor(rows, me), ai: { quiet: () => ai.quietOfAnswers(), says: require('./ai').SAYS, smallest: (...a) => ai.smallest(...a), aside: (...a) => ai.aside(...a), keeps: (...a) => ai.keeps(...a) }, log: line => console.log(line) });
+const agree = require('./agree')({ q, pub, bodies: (rows, me) => bodiesFor(rows, me), ai: { quiet: () => ai.quietOfAnswers(), says: require('./tally').SAYS, smallest: (...a) => ai.smallest(...a), aside: (...a) => ai.aside(...a), keeps: (...a) => ai.keeps(...a) }, log: line => console.log(line) });
 Object.assign(api, require('./apps/5736771')({ context: contextApp, agree, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE: invoices.INVOICE, LEDGER, LIMITS,
   NOISE, OPEN, REACH, T, TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, isAdmin, legend, lookup, named,
   opens: () => !!(reader.getStore() || {}).all, present, q, quiet, readers, social, typesNow, under, viaOf }));      // Intent: the page of an intent
@@ -3407,7 +3407,7 @@ const READS = new Map(Object.entries({
     suggest: async (site, me, arg, rest, req) => { looks(req); const of = arg('of');
       const among = !['members', 'mine'].includes(of) ? '' : ` AND ${of === 'mine' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.links ml WHERE ml.entity_out = u.id AND ml.entity_in IN (${(await members()).map(Number).concat(0).join(',')}) AND ml.type = ${pub.INCLUDE} AND ml.intent_in IS NULL AND ml.intent_out IS NULL)`
         + (of === 'mine' && !(me && ADMINS.has(Number(me.id))) ? ` AND u.creator = ${me ? Number(me.id) : 0}` : '');
-      return pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS, { among, skip: quietEntities('u', arg('q'), false, me ? me.id : 0), last: await things.unused('u', require('./ai').SAYS) }); },
+      return pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS, { among, skip: quietEntities('u', arg('q'), false, me ? me.id : 0), last: await things.unused('u', require('./tally').SAYS) }); },
     // writing
     handle: async (site, me, arg) => ({ handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '' }),      // a handle made from a name, free on the ledger: what a new entity is offered
     formsettings: () => formSettings(), writemenu: () => writeMenu(),

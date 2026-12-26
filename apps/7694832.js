@@ -5,8 +5,8 @@
 // (one answer says where they agree and differ)."
 //
 // The arena itself asks no model anything and writes nothing: it reads what the ledger holds already. Every answer is an
-// intent by the exact version that wrote it, with what it took on lines of its own (ai.js, traces), and the answer a member
-// picks as the best is the link @BestAnswer that AI Usage and @Auto read too (ai.js, pickBest).
+// intent by the exact version that wrote it, with what it took on lines of its own (apps/3895805.costs.js, traces), and the answer a member
+// picks as the best is the link @BestAnswer that AI Usage and @Auto read too (apps/3895805.costs.js, pickBest).
 //
 // On the ledger:
 //   @AIReview       a command (an entity under @AICommands). Referenced in a reply to an answer, the AI app referenced beside

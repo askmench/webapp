@@ -292,7 +292,7 @@
   });
   // what to do about it, as the ledger has it: the description of that kind of trouble
   const aiTodo = why => (menuChoices('AIAnswerTroubles').find(e => e.key === why) || menuChoices('AIAnswerTroubles').find(e => e.key === 'error') || { about: '' }).about;
-  const aiSays = (l, all) => esc(l.error) + (l.told ? ': ' + esc(menuSay('AIAnswerTroubles', l.told)) + (all ? '. ' + esc(aiTodo(l.told)) : '') : '');      // how a model's last answer went wrong: the words of its refusal, or which kind of trouble the ledger has (ai.js, state)
+  const aiSays = (l, all) => esc(l.error) + (l.told ? ': ' + esc(menuSay('AIAnswerTroubles', l.told)) + (all ? '. ' + esc(aiTodo(l.told)) : '') : '');      // how a model's last answer went wrong: the words of its refusal, or which kind of trouble the ledger has (apps/3900164.aimodels.js, state)
   // a missed answer in words: which model, why, and what to do. A rule of the member's own that stopped it is said by the rule's name
   const AI_RULES = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent', aiappbudget: 'AIAppBudget', aimodelbudget: 'AIModelBudget', aiaskedby: 'AIAskedBy', aiquiethours: 'AIQuietHours' };
   const aiWhy = why => { const rule = AI_RULES[why], kind = why === 'againloop' ? 'again' : ['credit', 'busy', 'key', 'empty', 'gone', 'batch', 'restart', 'again', 'stopped', 'short'].includes(why) ? why : 'error'; return { rule, why: esc(rule ? W(rule) : menuSay('AIAnswerTroubles', kind)), todo: rule ? '' : aiTodo(kind) }; };

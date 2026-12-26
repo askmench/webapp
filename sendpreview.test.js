@@ -31,11 +31,11 @@ test('a size in tokens is the characters divided by four, and a part counted in 
   assert.deepStrictEqual(preview.sumOf([{ chars: 400 }, { chars: 5 }, { tokens: 1100 }]), { chars: 405, tokens: 102 + 1100 });
 });
 
-// the source of one function of ai.js, without its comments
-const fnOf = (src, head) => { const at = src.indexOf(head); assert.ok(at >= 0, head + ' is no longer in ai.js'); const end = src.indexOf('\n  }\n', at); return src.slice(at, end).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''); };
+// the source of one function of a file, without its comments
+const fnOf = (src, head) => { const at = src.indexOf(head); assert.ok(at >= 0, head + ' is no longer there'); const end = src.indexOf('\n  }\n', at); return src.slice(at, end).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''); };
 
 test('previewing asks no model, spends nothing and writes nothing', () => {
-  const ai = fs.readFileSync(path.join(__dirname, 'ai.js'), 'utf8'), fn = fnOf(ai, '  async function previewDraft(site, me, body) {');
+  const ai = fs.readFileSync(path.join(__dirname, 'apps/44403.ai.js'), 'utf8'), fn = fnOf(ai, '  async function previewDraft(site, me, body) {');
   for (const no of ['mench.append', 'last.set(', 'failedAt(', 'service.ask(', '.ask(', 'askIt(', 'answer(', 'answerNow(', 'aside(', 'wake(', 'wakeApps(', 'flowRun(', 'teamRun(', 'rankRun(', 'modelEntity(', 'turnOf(', 'toldAt(', 'write(', 'INSERT ', 'UPDATE ', 'DELETE '])
     assert.ok(!fn.includes(no), 'the preview calls ' + no);
   assert.ok(/me\.viaKey \|\| me\.viaLoop\) throw new Refuse/.test(fn), 'only a member signed in on the site previews');

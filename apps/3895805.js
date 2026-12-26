@@ -6,7 +6,7 @@
 //                             it, and the entities placed under it are the features, in its order
 //   @IntentHashtagSuggestion    a feature: at Publish, the member's AI reads the draft for what it is for and suggests a hashtag
 //   @IntentReferenceSuggestion  a feature: at Publish, the member's AI names the things in the draft, each an entity to reference
-//                             (ai.js, readDraft)
+//                             (apps/44403.ai.js, readDraft)
 //   @GenieGuestReplies        a feature: a guest's message about a property Genie is on for is read, matched to a skill of
 //                             the space and answered in a draft (apps/7704294.js)
 //   @AIFeatureOff             what a member's link for a feature points to once they turned that feature off

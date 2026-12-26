@@ -2,7 +2,7 @@
 // video is chosen for a key, and what a refusal is said as. Run: node ai.test.js
 'use strict';
 const assert = require('assert'), http = require('http');
-const { call, drawModel, why, connsOf } = require('./ai');
+const { call, drawModel, why, connsOf } = require('./aimakers');
 // the words makers have for being out of credit, asked too often and a small version, as the ledger lists them (theirwords.js)
 require('./skills').put('KnowWhatOtherServicesMean', 'A line for each.\n\na small version: mini, flash, luna, terra, ember, hydrogen, haiku\nout of credit: credit*, billing, prepaid, insufficient quota, spend/spending limit*, per day\nasked too often: per minute/second, rate limit*, too many requests');
 
@@ -169,7 +169,7 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
   const fakeWith = handler => new Promise(ready => { const seen = []; const s = http.createServer((req, res) => { let b = ''; req.on('data', c => b += c); req.on('end', () => { const one = { url: req.url, headers: req.headers, body: b ? JSON.parse(b) : {} }; seen.push(one); const [status, out] = handler(one, seen.length); res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(out)); }); });
     s.listen(0, '127.0.0.1', () => ready({ root: 'http://127.0.0.1:' + s.address().port, seen, close: () => new Promise(done => { s.closeAllConnections(); s.close(done); }) })); });
   const fake = handler => fakeWith((one, n) => [200, handler(one.body, n)]);
-  const { SERVICES } = require('./ai'), CLAUDE = SERVICES[3467909], GEMINI = SERVICES[3455007];
+  const { SERVICES } = require('./aimakers'), CLAUDE = SERVICES[3467909], GEMINI = SERVICES[3455007];
   await test('Claude runs code in Anthropic\'s sandbox: the tool is asked for by its name, a paused turn goes on in the same container, and the runs are counted', async () => {
     const s = await fake((body, n) => n === 1
       ? { stop_reason: 'pause_turn', container: { id: 'cont_1', expires_at: '2027-01-01T00:00:00Z' }, usage: { input_tokens: 100, output_tokens: 20, server_tool_use: { code_execution_requests: 1 } },

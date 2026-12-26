@@ -109,7 +109,7 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
   });
 
   await test('the files that ask a model hold no sentence of their own: what it is told, and what stands under its answer, is said by a skill or a text of the ledger', () => {
-    const FINE = { 'ai.js': /^(asked|paid), with |^is billed for |^a reply with no words$|^no reply in time$/,      // how the lines that say who asked and who paid are kept on every answer, and read back (SAYS); and the log's
+    const FINE = { 'aimakers.js': /^a reply with no words$|^no reply in time$/,      // what the log says of a maker that did not answer
       'harness.js': /^([a-z0-9]+ )+[a-z0-9]+$|^no reply in time$/, 'theirwords.js': /./, 'mcp.js': /^\/\.well-known\//, 'apps/3904406.run.js': /^ was run by hand|^(nothing to add|something was added) or change/ };      // handles; the names of its lines; what the protocol asks for; the log
     const name = n => n.type === 'Identifier' ? n.name : n.type === 'MemberExpression' && n.property ? n.property.name || '' : '', textOf = n => n.type === 'Literal' && typeof n.value === 'string' ? n.value : n.type === 'TemplateLiteral' ? n.quasis.map(x => x.value.cooked).join(' ') : '';
     const each = (n, see) => { if (!n || typeof n.type !== 'string' || see(n) === false) return; for (const k in n) if (k !== 'loc') for (const x of [n[k]].flat()) if (x && typeof x === 'object') each(x, see); };

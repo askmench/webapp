@@ -6,7 +6,7 @@ const Sx = require('../say');
 module.exports = ({ ai, esc, models, pathOf, quiet, reach, writeTo }) => {
   // New Models: "Every day, at the end of the day, if you did find a new model in that loop, also send me an email
   // notification giving me a report that new models have been added. If the loop runs and there are no new models detected,
-  // there's no email." The run asks each AI app its writer connected (ai.js, discover); what it added is said on the loop,
+  // there's no email." The run asks each AI app its writer connected (apps/3895802.find.js, discover); what it added is said on the loop,
   // and emailed to the writer at the address they keep on the ledger. Nothing found, no email.
   async function newModelsRun(site, me, loop) {
     const found = await ai.discover(site, me), added = found.flatMap(r => r.added.map(a => ({ ...a, app: r.app, appName: r.name, who: r.who })));

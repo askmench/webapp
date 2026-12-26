@@ -2,7 +2,7 @@
 // What each maker is asked with (the room for an answer, how hard to think, how long to wait), and what is known of an answer that
 // did not come
 const test = require('node:test'), assert = require('node:assert'), http = require('node:http');
-const { SERVICES, askWhole } = require('./ai'), CLAUDE = SERVICES[3467909], CHATGPT = SERVICES[42858], GEMINI = SERVICES[3455007];
+const { SERVICES, askWhole } = require('./aimakers'), CLAUDE = SERVICES[3467909], CHATGPT = SERVICES[42858], GEMINI = SERVICES[3455007];
 
 require('./skills').stub();      // each skill stands in as the bare list of what it holds
 

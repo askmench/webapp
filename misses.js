@@ -2,7 +2,7 @@
 // Which AI models have stopped answering a member: the last two answers asked of one did not come, and nothing has come of it since. It is read from
 // the ledger as it stands, and nothing is written to say so: each answer that did not come is a link (@FailedAnswer), each that came is an intent its
 // model wrote, and what puts a stop right is there too (a new key, a trial that was answered). Who asks:
-//   the member     is told once, by the miss that made it two (Notifications), and beside the connection until it answers again (ai.js, state)
+//   the member     is told once, by the miss that made it two (Notifications), and beside the connection until it answers again (apps/3900164.aimodels.js, state)
 //   a loop         leaves it out, asks another in its place where its writer lets one answer for another, and tries it again once a day (ai.js, wakeApps)
 //   Auto, and what stands in for another   choose among the others while there are any (ai.js, candidates)
 // What to do about each kind of trouble is the description of its entity under @AIAnswerTroubles.

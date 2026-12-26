@@ -55,7 +55,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await test('ai.js reads by turns and writes by turns, and never holds a turn while a model answers', async () => {
     const src = fs.readFileSync(path.join(__dirname, 'ai.js'), 'utf8');
     const now = src.slice(src.indexOf('async function answerNow('));
-    const asks = now.indexOf('await app.service.ask('), gives = now.indexOf('air.read();');
+    const asks = now.indexOf('await askIt()'), gives = now.indexOf('air.read();');
     assert.ok(gives > 0 && asks > 0 && gives < asks, 'the turn to read is given back before the model is asked');
   });
   if (!process.exitCode) console.log('harness.turns: ' + passed + ' tests passed');

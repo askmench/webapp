@@ -10,7 +10,8 @@
 // Nothing here reads the ledger or asks a service: ai.js hands these rules what the ledger says of the writers of the
 // intents an intent replies to, and is handed back what to do for each.
 'use strict';
-const N = Number;
+const { REPLY } = require('./ids'), N = Number;
+const ASKING = [REPLY];                                       // the answers that ask again who wrote the intent: a reply. A community note says what is right, and asks nobody
 
 // What to do for each writer of an intent that is replied to. `replied`: the ids of those writers, where the reply does not
 // reference them itself. `rows`: what the ledger says of them, one row for each list of an AI app that holds, or ever
@@ -38,4 +39,4 @@ function plans(replied, rows) {
   return out;
 }
 
-module.exports = { plans };
+module.exports = { plans, ASKING };
