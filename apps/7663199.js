@@ -22,8 +22,9 @@
 //                  that looks for what a member asked an agent takes it for that
 //   a document     of a project: the same, its parts written by the member; one the member means AIs to draw on also names
 //                  the member
-//   memory         what a service remembered of its member, a thing an intent, and what the member told it to do, each naming the
-//                  member: what somebody wrote that names them goes with every question of theirs (context.js)
+//   memory         what a service remembered of its member, a thing an intent, and what the member told it to do, each naming what
+//                  it is about, the member or a space of theirs: it goes with every question of theirs that asks for that (context.js).
+//                  Only the lines the member said yes to, one by one, each with the day the service last changed it
 // Every one of those intents is limited to its member (;@ naming themselves): nobody else opens it on any site of the
 // ledger. Nothing is encrypted on the ledger, so whoever runs its database can read it, as with every intent; and the
 // ledger never deletes, so taking an import back voids its intents and leaves the chains that wrote them.
@@ -46,12 +47,12 @@ const BORN = { app: 'MyData', imports: 'DataImports', files: 'DataFiles' };
 // 'other' is any service with no AI app here: what it remembered can be pasted, and nothing of it is written in a name.
 const PROVIDERS = [
   { key: 'chatgpt', born: 'chatgpt', reads: ['chats', 'memory', 'instructions'] },
-  { key: 'claude', born: 'claude', reads: ['chats', 'memory', 'docs'] },
+  { key: 'claude', born: 'claude', reads: ['chats', 'memory', 'instructions', 'docs'] },
   { key: 'gemini', born: 'gemini1', reads: ['chats'] },
   { key: 'grok', born: 'grok', reads: ['chats'] },
   { key: 'muse', born: 'muse', reads: [] },
   { key: 'other', born: '', reads: [] }];
-const KINDS = { chat: 'c', doc: 'd', memory: 'm', instructions: 'i' };
+const KINDS = { chat: 'c', doc: 'd', memory: 'm', instructions: 'i' }, LISTS = ['memory', 'instructions'];
 // How much: the intents one intent leads to, the conversations of one request, the characters of one message, a day's intents
 // for a member, for an account in its first days and for an administrator, a member's imports, and the intents one step of
 // taking an import back voids.
@@ -100,7 +101,7 @@ function heldWords(text, own) {
 const wordsOf = body => outer(String(body || '').split('\n').filter((l, i) => !(i === 0 && l.endsWith(WJ)) && !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][0-9]+(?:[ \t]+[a-z]:[0-9]+(?::[0-9]+)?)?[ \t]*$/.test(l)).join('\n')).replace(/\n{3,}/g, '\n\n').trim();
 
 const DAY$ = require('../numbers')({ member: 'IntentsImportedADay', fresh: 'IntentsImportedADayByANewAccount', admin: 'IntentsImportedADayByAnAdministrator' });
-module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bodies: new Map(rows.map(r => [String(r.id), r.body])) }), admin = () => false, fresh = async () => false, moved = () => {}, log = () => {} }) => {
+module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bodies: new Map(rows.map(r => [String(r.id), r.body])) }), admin = () => false, fresh = async () => false, moved = () => {}, log = () => {}, spaces = async _me => [] }) => {      // spaces: the ones a member is in (spaces.js)
   const { Say } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
     return together(pool, work);
@@ -124,14 +125,13 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
   }
   const provider = async (me, key) => (await providers(me)).find(p => p.key === String(key || '')) || null;
 
-  // A member's imports, newest first: [{ id, handle, name, provider, at, file: { url, bytes } | null }]
+  // A member's imports, newest first: [{ id, handle, name, provider, at, files: [{ url, bytes }] }]
   async function importsOf(me, run = q) {
     const k = await known(); if (!k.imports || !me) return [];
     return (await run(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = u.id) AS at,
-        (SELECT f.value FROM mench.links f WHERE f.entity_in = $3 AND f.entity_out = u.id AND f.type = $2 AND f.intent_in IS NULL AND f.intent_out IS NULL ORDER BY f.id DESC LIMIT 1) AS file,
-        (SELECT f.num FROM mench.links f WHERE f.entity_in = $3 AND f.entity_out = u.id AND f.type = $2 AND f.intent_in IS NULL AND f.intent_out IS NULL ORDER BY f.id DESC LIMIT 1) AS bytes
+        (SELECT json_agg(json_build_array(f.value, f.num) ORDER BY f.id) FROM mench.links f WHERE f.entity_in = $3 AND f.entity_out = u.id AND f.type = $2 AND f.intent_in IS NULL AND f.intent_out IS NULL) AS files
       FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND u.creator = $4 ORDER BY u.id DESC LIMIT $5`, [k.imports, INCLUDE, k.files || 0, me.id, MOST.imports]))
-      .map(r => ({ id: N(r.id), handle: r.handle, name: r.name, provider: String(r.value || '').split(' ')[0], at: r.at, file: r.file ? { url: String(r.file), bytes: N(r.bytes) || 0 } : null }));
+      .map(r => ({ id: N(r.id), handle: r.handle, name: r.name, provider: String(r.value || '').split(' ')[0], at: r.at, files: (r.files || []).filter(f => f[0]).map(f => ({ url: String(f[0]), bytes: N(f[1]) || 0 })) }));
   }
   // what each import holds, read from the intents that reference it: import id → { chat: { roots, intents }, doc, memory, instructions }
   async function holds(me, ids) {
@@ -165,10 +165,12 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     const total = { chat: 0, messages: 0, doc: 0, memory: 0, instructions: 0 };
     const imports = list.map(x => { const c = counts.get(x.id) || {}, n = v => (c[v] ? c[v].roots : 0), p = v => (c[v] ? c[v].intents : 0);
       total.chat += n('chat'); total.messages += p('chat'); total.doc += n('doc'); total.memory += p('memory'); total.instructions += p('instructions');
-      return { id: String(x.id), handle: x.handle, provider: x.provider, at: x.at, chats: n('chat'), messages: p('chat'), docs: n('doc'), memory: p('memory'), instructions: p('instructions'), file: x.file ? { url: pathOf(x.file.url), bytes: x.file.bytes } : null }; });
-    return { ok: true, ready: !!k.imports, providers: ps.map(p => ({ key: p.key, reads: p.reads, connected: p.connected, app: p.app ? { handle: p.app.handle, name: p.app.name, cover: p.app.cover } : null })), imports, total,
+      return { id: String(x.id), handle: x.handle, provider: x.provider, at: x.at, chats: n('chat'), messages: p('chat'), docs: n('doc'), memory: p('memory'), instructions: p('instructions'), files: x.files.map(f => ({ url: pathOf(f.url), bytes: f.bytes })) }; });
+    return { ok: true, ready: !!k.imports, providers: ps.map(p => ({ key: p.key, reads: p.reads, connected: p.connected, app: p.app ? { handle: p.app.handle, name: p.app.name, cover: p.app.cover } : null })), imports, total, about: await abouts(me),
       limits: { day: await capOf(me), left: await leftToday(me), turns: MOST.turns, piece: MOST.piece, body: MOST.body, items: MOST.items, ids: MOST.ids } };
   }
+  // what a line may be about, beside its member: the spaces they are in
+  const abouts = async me => (await spaces(me)).filter(t => t.opens).map(t => ({ id: String(t.id), handle: t.handle, name: t.name || t.handle }));
   // how many conversations a member has brought in: the number beside My Data in the left menu
   async function total(me) {
     const mine = await mineIds(me); if (!mine.length) return 0;
@@ -235,10 +237,17 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     const leads = (await run(`SELECT intent_out FROM mench.links WHERE intent_in = $1 AND type = $2 AND entity_in IS NULL AND entity_out IS NULL ORDER BY ${ledgerOrder.LEADS('')}`, [r.intent, NEXT])).map(x => N(x.intent_out));
     return { intent: N(r.intent), imp: N(r.imp), mark: String(r.value), leads };
   }
-  // Which of these conversations are on the ledger already, and how far: { id: how many of its messages }. One not there is left out.
+  // The lists that hold what a service remembered or was told, oldest first: one that is full goes on in the next. { lists, next: the mark of the one that is not there yet }
+  async function listsOf(run, me, mine, K, prov, kind) {
+    for (let lists = [], n = 1; ; n++) { const next = blindOf(K, me, prov, kind, kind + (n > 1 ? '~' + n : '')), root = await rootOf(run, me, mine, kind, next); if (!root) return { lists, next }; lists.push(root); }
+  }
+  const firstOf = text => outer(String(text || '').split('\n')[0]).trim().toLowerCase();      // what tells one line from another: its own words, without what this file adds under them
+  const linesOf = async (run, lists) => { const ids = lists.flatMap(l => l.leads); return new Set(ids.length ? (await run(`SELECT body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [ids])).map(r => firstOf(wordsOf(r.body))) : []); };
+  // Which of these conversations are on the ledger already, and how far: { id: how many of its messages }. One not there is left out. `lines`: the lines that are, in short
   async function have(site, me, body) {
     mayUse(me);
     const p = await provider(me, body && body.provider); if (!p) throw new Say(Sx('SayThatIsNotAServiceMyDataKnows51fn', "That is not a service {My Data} knows"));
+    if (body.lines) { const K = await keys(), mine = await mineIds(me), all = []; for (const kind of LISTS) all.push(...(await listsOf(q, me, mine, K, p.key, kind)).lists); return { ok: true, lines: [...await linesOf(q, all)], left: await leftToday(me) }; }
     const kind = KINDS[body.kind] ? body.kind : 'chat', ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, MOST.ids).map(x => String(x).slice(0, 300)), K = await keys(), mine = await mineIds(me);
     const by = new Map(ids.map(id => [blindOf(K, me, p.key, kind, id), id])), out = {};
     if (by.size && mine.length) for (const r of await q(`SELECT split_part(l.value, ':', 2) AS blind, (SELECT count(*) FROM mench.links n WHERE n.intent_in = l.intent_in AND n.type = $4 AND n.entity_in IS NULL AND n.entity_out IS NULL)::int AS n
@@ -256,23 +265,27 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     const kind = KINDS[it.kind] ? it.kind : 'chat', id = String(it.id || '').slice(0, 300), list = (Array.isArray(it.messages) ? it.messages : []).slice(0, MOST.turns);
     if (!id) throw new Say(Sx('SayAConversationWithNoNameOfItsOwnCannotBeBroug0773', "{A conversation} with no name of its own cannot be brought in"));
     if (kind === 'chat' && !c.app) throw new Say(Sx('SayConversationsAreBroughtInForAServiceThatHasA1q47', "{Conversations} are brought in for a service that has {an AI model} here"));
-    const msgs = list.map(m => ({ r: m && m.r === 'a' && kind === 'chat' ? 'a' : 'u', t: whole(m && m.t).trim() })).filter(m => m.t);
+    const listKind = LISTS.includes(kind), about = listKind && it.about && N(it.about) !== N(me.id) ? N(it.about) : N(me.id);
+    if (about !== N(me.id) && !c.about.has(about)) throw new Say(Sx('SayALineIsAboutYouOrAboutASpaceYouAreIn3sy2', "A line is about you, or about {a space} you are in"));
+    const day = t => (listKind && N(t) > 0 && N(t) < 4e12 ? new Date(N(t)).toISOString().slice(0, 10) : '');
+    const msgs = list.map(m => ({ r: m && m.r === 'a' && kind === 'chat' ? 'a' : 'u', t: whole(m && m.t).trim(), day: day(m && m.at) })).filter(m => m.t);
     if (msgs.some(m => m.t.length > MOST.piece)) throw new Say(Sx('SayAMessageIsLongerThanAnIntentHolds', "{A message} is longer than {an intent} holds"));
-    const blind = blindOf(c.K, me, c.imp.provider, kind, id), began = N(it.at) > 0 && N(it.at) < 4e12 ? Math.floor(N(it.at) / 1000) : 0, listKind = kind === 'memory' || kind === 'instructions';
+    const began = N(it.at) > 0 && N(it.at) < 4e12 ? Math.floor(N(it.at) / 1000) : 0;
     return write(async run => {
-      const mine = await mineIds(me, run), root = await rootOf(run, me, mine, kind, blind), leads = root ? root.leads : [];
-      const mark = root ? root.mark : KINDS[kind] + ':' + blind + (kind === 'chat' && began ? ':' + began : '');      // (a mark once written is kept as it is: the intent goes on, and its link with it)
-      let todo = msgs;
-      if (listKind) {                                        // a list has no order to go on from: what it holds already is passed over
-        const had = new Set(leads.length ? (await run(`SELECT body FROM mench.intents WHERE id = ANY($1::bigint[])`, [leads])).map(r => wordsOf(r.body).split('\n')[0].toLowerCase()) : []);
-        todo = msgs.filter(m => { const first = outer(messageText(me.id, m.t).split('\n')[0]).toLowerCase(); if (had.has(first)) return false; had.add(first); return true; });
-      } else if (N(it.from) !== leads.length) return { id, have: leads.length, wrote: 0, moved: true };
+      const mine = await mineIds(me, run); let todo = msgs, root = null, blind = '';
+      if (listKind) {                                        // a list has no order to go on from: what any of them holds already is passed over, and the rest goes in the first with room for it
+        const { lists, next } = await listsOf(run, me, mine, c.K, c.imp.provider, kind), had = await linesOf(run, lists);
+        todo = msgs.filter(m => { const first = firstOf(messageText(me.id, m.t)); if (had.has(first)) return false; had.add(first); return true; });
+        root = lists.find(l => l.leads.length + todo.length <= MOST.turns) || null; blind = next;
+      } else root = await rootOf(run, me, mine, kind, blind = blindOf(c.K, me, c.imp.provider, kind, id));
+      const leads = root ? root.leads : [], mark = root ? root.mark : KINDS[kind] + ':' + blind + (kind === 'chat' && began ? ':' + began : '');      // (a mark once written is kept as it is: the intent goes on, and its link with it)
+      if (!listKind && N(it.from) !== leads.length) return { id, have: leads.length, wrote: 0, moved: true };
       if (leads.length + todo.length > MOST.turns) throw new Say(Sx('SayAnIntentLeadsToIntentsAtTheMost2c1i', "{An intent} leads to {} {intents} at the most", MOST.turns));
       const first = root || !todo.length ? 0 : 1;            // a conversation that is not here yet is an intent too: the one that leads to its messages
       if (todo.length + first > c.left) throw new Say(Sx('SayThatIsAllYouCanBringInTodayIntentsADayTheRes09p4', "That is all you can bring in today: {} {intents} a day. The rest can be brought in tomorrow, from where it stopped", c.cap));
       let chains = 0; const made = [];
       for (const m of todo) {
-        const text = messageText(me.id, m.t, { refs: listKind ? [N(me.id)] : [], named: m.r === 'a' && c.app ? c.app.name : Sx('SayCode', "Code") });
+        const text = messageText(me.id, m.t + (m.day ? '\n\n' + Sx('SayAsHadItOn2n79', "As {} had it on {}", c.name, m.day) : ''), { refs: listKind ? [about] : [], named: m.r === 'a' && c.app ? c.app.name : Sx('SayCode', "Code") });
         const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, as: m.r === 'a' ? c.app.id : undefined, text, language: 'en' });
         if (!res.limited) throw new Error('An intent brought in with My Data was not limited to its member');      // never written in the open: the whole change is taken back
         made.push(res.id); chains += res.chains;
@@ -304,7 +317,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     await ready();
     const imp = await importOf(me, body && body.import); if (!imp) throw new Say(Sx('SayThatImportIsNotYours', "That import is not yours"));
     const p = await provider(me, imp.provider), K = await keys(), cap = await capOf(me);
-    const c = { imp, K, cap, app: p && p.app ? p.app : null, name: p && p.app ? p.app.name : Sx('SayAnotherAIService7m2j', "another AI service"), left: await leftToday(me) };
+    const c = { imp, K, cap, app: p && p.app ? p.app : null, name: p && p.app ? p.app.name : Sx('SayAnotherAIService7m2j', "another AI service"), left: await leftToday(me), about: new Set((await abouts(me)).map(a => N(a.id))) };
     const out = []; let chains = 0, intents = 0;
     for (const it of (Array.isArray(body.items) ? body.items : []).slice(0, MOST.items)) {
       if (!it || typeof it !== 'object') continue;
@@ -316,16 +329,14 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
   }
 
   /* ---------- the file itself, kept ---------- */
-  // The file of an import was kept in the site's file store, sealed (media.js): the link that says where. Once a file an import.
+  // A file of an import was kept in the site's file store, sealed (media.js): the link that says where. An export that comes in parts keeps each of them; the same file is kept once.
   async function fileKept(site, me, id, kept) {
     const k = await ready(), imp = await importOf(me, id);
     if (!imp || !k.files) throw new Say(Sx('SayThatImportIsNotYours', "That import is not yours"));
     return write(async run => {
-      const had = await run(`SELECT id, value FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL`, [k.files, imp.id, INCLUDE]);
-      if (had.some(h => h.value === kept.url)) return { ok: true, chains: 0, bytes: kept.bytes };
-      for (const h of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [N(site.id), me.id, VOID, h.id]);
+      if ((await run(`SELECT 1 FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL AND value = $4 LIMIT 1`, [k.files, imp.id, INCLUDE, kept.url])).length) return { ok: true, chains: 0, bytes: kept.bytes };
       await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7)`, [N(site.id), me.id, INCLUDE, k.files, imp.id, kept.bytes, kept.url]);
-      return { ok: true, chains: had.length + 1, bytes: kept.bytes };
+      return { ok: true, chains: 1, bytes: kept.bytes };
     });
   }
   // May this member open the sealed file of this name? Only the one whose import it is the file of.
@@ -333,10 +344,10 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     const k = await known(); if (!me || !k.files || !/^s[0-9a-f]{64}\.(zip|json)$/.test(String(name || ''))) return false;
     return (await q(`SELECT 1 FROM mench.links f JOIN mench.entities u ON u.id = f.entity_out WHERE f.entity_in = $1 AND f.type = $2 AND f.intent_in IS NULL AND f.intent_out IS NULL AND f.value LIKE '%/' || $3 AND u.creator = $4 LIMIT 1`, [k.files, INCLUDE, name, me.id])).length > 0;
   }
-  // The kept files of a member, for Drive: { n, rows: [{ id, handle, name, provider, url, bytes, at }] }
+  // The kept files of a member, for Drive, an import a row: { n, rows: [{ id, handle, name, provider, url (where it is one file), bytes, at }] }
   async function files(me, before = 0, most = 30) {
-    const all = (await importsOf(me)).filter(x => x.file);
-    return { n: all.length, rows: all.filter(x => !before || x.id < N(before)).slice(0, most).map(x => ({ id: String(x.id), handle: x.handle, name: x.name, provider: x.provider, url: pathOf(x.file.url), bytes: x.file.bytes, at: x.at })) };
+    const all = (await importsOf(me)).filter(x => x.files.length);
+    return { n: all.length, rows: all.filter(x => !before || x.id < N(before)).slice(0, most).map(x => ({ id: String(x.id), handle: x.handle, name: x.name, provider: x.provider, url: x.files.length === 1 ? pathOf(x.files[0].url) : '', bytes: x.files.reduce((t, f) => t + f.bytes, 0), at: x.at })) };
   }
 
   /* ---------- taking an import back ---------- */

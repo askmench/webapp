@@ -348,6 +348,7 @@
  "IntentsImportedADayByANewAccount": 500,
  "IntentsImportedADayByAnAdministrator": 100000,
  "ImportsListed": 300,
+ "ImportedFilesKeptADay": 40,
  "IntentsTakenBackInOneGo": 120,
  "CharactersInOneRequestOfAnImport": 700000,
  "CharactersOfWhatMenchHoldsOfYou": 60000,

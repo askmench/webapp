@@ -2259,7 +2259,7 @@ const agreements = require('./apps/7660434')({ pool, q, pub, LIMITS, OPEN, GRANT
 // My Data (apps/7663199.js): what a member brings in from other AI services, written as intents only they open, and its file kept
 // sealed
 const myData = require('./apps/7663199')({ pool, q, pub, reads: (rows, me) => readFor(rows, me), keys: async () => { await keys(); return keyring; }, ai: { apps: () => ai.apps(), mine: me => ai.mine(me), versions: a => ai.versions(a) }, context,
-  admin: me => isAdmin(me), fresh: me => isFresh(me), moved: () => { beat.at = 0; }, log: m => console.log(m) });
+  admin: me => isAdmin(me), fresh: me => isFresh(me), moved: () => { beat.at = 0; }, log: m => console.log(m), spaces: me => spaces.told(me) });
 const { aiChats } = require('./apps/5992479')({ ai, api, myData, q });      // AI Chats
 // Knowledge (apps/7694820.js): a file's words, or a page read from a web address, as a knowledge document in parts
 const knowledge = require('./apps/7694820')({ pool, q, pub, manage, outbound: require('./outbound'), LIMITS, pms: () => pms, claims, context, about: { list: (...a) => contextApp.abouts(...a), id: (...a) => contextApp.aboutId(...a) }, log: line => console.log('[knowledge] ' + line) });
@@ -2302,11 +2302,11 @@ const shareApp = require('./apps/7694844')({ pool, q, pub, manage, ai: { readAs:
 // Context Server (apps/7694841.js): what an AI app a member connected from outside Mench is given, and the lines it sends, which wait for them
 const ctxServer = require('./apps/7694841')({ q, pool, pub, brings: me => agents.brings(me), limitsOf: ids => readers.limitsOf(ids), context, depth: me => ai.depthOf(me), connections: me => ai.connectionsFor(me), guard: me => ai.guardFor(me), spaces: me => spaces.told(me), keys: async me => (await keyList(me)).keys,
   remove: (site, me, w) => manage.removeIntent(site, { id: me.id, admin: false }, String(w.id), { confirm: '#' + w.intent }), log: line => console.log('[contextserver] ' + line) });
-const dataKept = new Map();                                // the files of imports a member sent to be kept: five a day
+const dataKept = new Map(), DATA = require('./numbers')({ kept: 'ImportedFilesKeptADay' });      // the files of imports a member sent to be kept, and how many of them in a day
 function mayKeepData(id, kept = false, now = Date.now()) {      // kept: one was kept just now, and is counted
   const log = (dataKept.get(id) || []).filter(t => now - t < 86400000);
   if (kept) { if (dataKept.size > 5000) dataKept.clear(); dataKept.set(id, [...log, now]); return true; }
-  return log.length < 5;
+  return log.length < DATA.kept;
 }
 // Drive (apps/5990204.js): a member's files and the sheets, documents and presentations they opened of an intent
 const maySheet = async (me, p) => !!me && !!p && (Number(p.creator) === me.id || isAdmin(me) || !!(await tasks.adminOf(me, p).catch(() => false)));      // whose sheet a member may open: of an intent they wrote, administer, or as an administrator
@@ -3795,7 +3795,7 @@ const serve = async (req, res) => {
         if (!me || me.viaKey || me.viaLoop) return refuse(401, Sx('SaySignInFirst', "Sign in first"));
         if (!media.on) return refuse(503, Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"));
         if (!(await myData.owns(me, u.searchParams.get('import')))) return refuse(400, Sx('SayThatImportIsNotYours', "That import is not yours"));
-        if (!mayKeepData(me.id)) return refuse(429, Sx('SayFiveFilesADayAreKeptAtTheMostTryAgainTomorro8n6u', "Five files a day are kept at the most. Try again tomorrow"));
+        if (!mayKeepData(me.id)) return refuse(429, Sx('SayFilesADayAreKeptAtTheMostTryAgainTomorrow0y1u', "{} files a day are kept at the most. Try again tomorrow", DATA.kept));
         try {
           await keys();
           const kept = await media.takeData(req, 'https://' + site.host + await pathOf('Media'), { name: sha => siteKey.fileName(keyring, sha), key: name => siteKey.fileKey(keyring, name) });

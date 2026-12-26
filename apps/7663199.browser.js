@@ -8,15 +8,20 @@
 
    What it reads, each by its own shape and never by its file name alone:
      ChatGPT   conversations.json, or conversations-000.json and on: each conversation a tree of messages (`mapping`),
-               read along the branch its member last saw (`current_node`)
-     Claude    conversations.json: each conversation a list (`chat_messages`); projects.json, memories.json beside it
+               read along the branch its member last saw (`current_node`). From OpenAI's Privacy Portal the same files, in a .zip inside the .zip
+     Claude    a list of downloads (manifest.json) and a .zip for each part: conversations.json, each conversation a list (`chat_messages`) with
+               its edits and retries in it, read along the newest; projects/<id>.json, a project each; memories/<id>.json, what it keeps of
+               its member as text (`conversations_memory`, `project_memories`) and as files (`memory_files`). Before that autumn one .zip, with
+               projects.json and memories.json
      Grok      prod-grok-backend.json: { conversations: [{ conversation, responses: [{ response }] }] }
      Gemini    Google Takeout, My Activity, Gemini Apps, as JSON: one record a prompt with its answer, by time and not
                by chat, so a day's records are kept together as one conversation
      any       a list of { messages: [{ role, content }] }, the shape most tools write
 
+   Several files are read as one: the parts of an export, chosen together. What is in them and is not read is said by its kind (`left`).
+
    Every conversation comes out the same: { id, title, at, updated, model, messages: [{ r: 'u' | 'a', t, at }] }, times in
-   milliseconds, and no message longer than an intent holds. */
+   milliseconds, and no message longer than an intent holds. What a service remembers comes out as lines under their headings (sections). */
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(); else root.MenchData = make(); })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const MAX_PIECE = 12000;                                  // the most characters of a message one intent holds: a longer one goes on in the next intent
@@ -184,8 +189,8 @@
   function fromChatGPT(c) {
     const map = c.mapping && typeof c.mapping === 'object' ? c.mapping : {};
     let at = c.current_node && map[c.current_node] ? c.current_node : null;
-    if (!at) { let newest = -1;                              // no branch named: the newest message that nothing follows
-      for (const id of Object.keys(map)) { const n = map[id]; if (n && n.message && !(n.children || []).length) { const t = when(n.message.create_time); if (t >= newest) { newest = t; at = id; } } } }
+    if (!at) { let newest = -1; const above = new Set(Object.values(map).map(n => n && n.parent).filter(Boolean));      // no branch named: the newest message that nothing follows (since autumn 2026 a message says only what stands above it)
+      for (const id of Object.keys(map)) { const n = map[id]; if (n && n.message && !above.has(id)) { const t = when(n.message.create_time); if (t >= newest) { newest = t; at = id; } } } }
     const line = [], seen = new Set();
     while (at && map[at] && !seen.has(at)) { seen.add(at); line.push(map[at]); at = map[at].parent; }
     line.reverse();
@@ -213,10 +218,18 @@
     return { provider: 'chatgpt', id: String(c.conversation_id || c.id || ''), title: oneLine(c.title), at: when(c.create_time), updated: when(c.update_time) || when(c.create_time), model: String(model || ''), messages: out, extra };
   }
   const NO_BLOCK = /```\s*\n?This block is not supported on your current device yet\.\s*\n?```/g;
+  // An edit or a retry stands in the list beside what it took the place of. Its newest message and all that stand above it are the
+  // conversation as its member last saw it; where one of them cannot be found, the list is taken as it stands.
+  function newestBranch(list) {
+    const by = new Map(list.map(m => [m.uuid, m])), root = id => !id || /^0{8}-/.test(id); if (by.has(undefined) || !list.some(m => m.parent_message_uuid)) return list;
+    const above = list.map(m => m.parent_message_uuid).filter(id => !root(id)); if (above.length === new Set(above).size && list.filter(m => root(m.parent_message_uuid)).length < 2) return list;      // nothing was written twice
+    const line = []; let at = list.reduce((a, m) => (when(m.created_at) >= when(a.created_at) ? m : a), list[0]);
+    while (at && !line.includes(at)) { line.push(at); if (root(at.parent_message_uuid)) return line.reverse(); at = by.get(at.parent_message_uuid); }
+    return list;
+  }
   function fromClaude(c) {
     const out = [];
-    for (const m of Array.isArray(c.chat_messages) ? c.chat_messages : []) {
-      if (!m) continue;
+    for (const m of newestBranch((Array.isArray(c.chat_messages) ? c.chat_messages : []).filter(Boolean))) {
       const blocks = Array.isArray(m.content) ? m.content.filter(x => x && x.type === 'text' && typeof x.text === 'string').map(x => x.text) : [];
       let text = blocks.length ? blocks.join('\n\n') : typeof m.text === 'string' ? m.text : '';
       text = tidy(text.replace(NO_BLOCK, ''));
@@ -292,36 +305,83 @@
     return out;
   }
 
-  /* ---------- a file a member chose: what is in it ---------- */
+  /* ---------- the files a member chose: what is in them ---------- */
   const isZip = async file => { const v = await view(file, 0, 4); return v.byteLength === 4 && v.getUint32(0, true) === 0x04034b50; };
-  const base = name => String(name || '').split('/').pop().toLowerCase();
-  // What a file holds that this page reads: { zip, sources: [{ name, role, size, open() }], names, html }. role: 'chats',
-  // 'projects' or 'memories'. `html`: it holds Takeout's activity as a page and not as JSON, which is not read.
-  async function open(file) {
-    if (await isZip(file)) {
-      const list = (await zipList(file)).filter(e => e.size > 0 && !/\/$/.test(e.name) && !/(^|\/)(__MACOSX\/|\._)/.test(e.name));
-      const src = (e, role) => ({ name: e.name, role, size: e.size, open: () => zipStream(file, e) });
-      const json = list.filter(e => /\.json$/i.test(e.name));
-      let chats = json.filter(e => /^conversations(-\d+)?\.json$/.test(base(e.name)) || base(e.name) === 'prod-grok-backend.json' || /^(my ?activity|myactivity)\.json$/.test(base(e.name)));
-      const known = new Set(['user.json', 'users.json', 'projects.json', 'memories.json', 'message_feedback.json', 'model_comparisons.json', 'shared_conversations.json', 'sora.json', 'user_settings.json']);
-      if (!chats.length) chats = json.filter(e => !known.has(base(e.name))).sort((a, b) => b.size - a.size).slice(0, 40);      // a file by another name: read by its shape
-      chats.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-      const sources = [...chats.map(e => src(e, 'chats')), ...json.filter(e => base(e.name) === 'projects.json').map(e => src(e, 'projects')), ...json.filter(e => base(e.name) === 'memories.json').map(e => src(e, 'memories'))];
-      return { zip: true, sources, names: list.length, html: !sources.length && list.some(e => /my ?activity\.html$/i.test(base(e.name))) };
-    }
-    const head = new TextDecoder('utf-8').decode(new Uint8Array(await file.slice(0, 2048).arrayBuffer())).replace(/^\ufeff/, '').trimStart();
-    if (head[0] !== '[' && head[0] !== '{') return { zip: false, sources: [], names: 1, html: /<html|<!doctype/i.test(head) };
-    const role = /^projects\.json$/i.test(base(file.name)) ? 'projects' : /^memories\.json$/i.test(base(file.name)) ? 'memories' : 'chats';
-    return { zip: false, sources: [{ name: file.name || 'file.json', role, size: file.size, open: async () => file.stream() }], names: 1, html: false };
+  // What a file of an export is, by where it stands in it. 'chats', 'projects' and 'memories' are read; a .zip is opened in its turn; '' only says which files there are.
+  // Any other is left out, and the page says so: 'page' is the chats once more, as a page to read
+  const READS = ['projects', 'memories', 'chats'];
+  const WHAT = [['artifacts', /(^|\/)artifacts\//], ['designs', /(^|\/)design_chats?([/.]|-)/], ['recaps', /(^|\/)reflections\//], ['routines', /(^|\/)claude_code_cloud\//],
+    ['chats', /(^|\/)(conversations([-_]\d+)?|prod-grok-backend|my ?activity)\.json$/], ['projects', /(^|\/)projects(\/[^/]+)?\.json$/], ['memories', /(^|\/)(memory|memories(\/[^/]+)?)\.json$/], ['zip', /\.zip$/],
+    ['', /(^|\/)[^/]*(manifest|asset_file_names)[^/]*\.json$/], ['account', /(^|\/)(users?|user_settings|login_history)\.json$/], ['ratings', /(^|\/)(message_feedback|model_comparisons)\.json$/], ['page', /(^|\/)(chat|index)\.html$/],
+    ['files', /\.(dat|png|jpe?g|gif|webp|heic|svg|bmp|pdf|docx?|xlsx?|pptx?|csv|txt|md|mp3|mp4|m4a|mov|wav|ogg|webm|zip)$/]];
+  const whatIs = name => (WHAT.find(x => x[1].test(String(name || '').toLowerCase())) || ['other'])[0];
+  // a .zip that lies in a .zip: where it was stored as it is, it is read where it lies, and only a packed one is unpacked first
+  async function inside(blob, e) {
+    if (e.locked || e.method !== 0) return new Response(await zipStream(blob, e)).blob();
+    const h = await view(blob, e.at, e.at + 30), start = e.at + 30 + h.getUint16(26, true) + h.getUint16(28, true); return blob.slice(start, start + e.packed);
   }
-  // Every conversation of an opened file, handed over one at a time as parts ready to be brought in, and beside them what
-  // else it holds: a project of Claude's with its documents, what a service remembered, what its member told it to do.
+  /* What one file holds that this page reads, or several chosen together: { zip, sources: [{ name, role, size, open() }], names, html, left, links, lists }. role: 'projects', 'memories' or 'chats', read in that order.
+       left     what is in them and is not read: [{ kind, n, names: the first few }]
+       links    where one of them is a list of downloads and not the data: [{ name, url }], an address only where it is the service's own; `lists`: the names of such files
+       html     they hold Takeout's activity as a page and not as JSON, which is not read */
+  async function open(given) {
+    const files = (Array.isArray(given) ? given : [given]).slice().sort((a, b) => (String(a.name) < String(b.name) ? -1 : 1)), out = { zip: false, sources: [], names: 0, html: false, left: [], links: [], lists: [] }, left = new Map(), rest = []; let page = false, within = 0;
+    const leave = (name, kind) => { if (!kind) return; const l = left.get(kind) || { kind, n: 0, of: new Set(), names: [] }, one = kind === 'artifacts' ? (/artifacts\/([^/]+)/i.exec(name) || [])[1] || name : name;
+      left.set(kind, l); if (l.of.has(one)) return; l.of.add(one); l.n++; if (l.names.length < 5) l.names.push(String(name).split('/').pop()); };
+    async function bare(file, name) {
+      const head = new TextDecoder('utf-8').decode(new Uint8Array(await file.slice(0, 65536).arrayBuffer())).replace(/^\ufeff/, '').trimStart(), says = k => new RegExp('"(' + k + ')"\\s*:').test(head); let what = whatIs(name); out.names++;
+      if (head[0] !== '[' && head[0] !== '{') { if (/^(<!doctype|<html)/i.test(head)) page = true; else leave(name, what === 'other' ? 'files' : what); return; }
+      if (says('data_files') && file.size < 4e6) { let m = null; try { m = JSON.parse(await file.text()); } catch (e) { /* not the list after all */ }
+        if (m && Array.isArray(m.data_files)) { out.links.push(...m.data_files.filter(Boolean).map(d => ({ name: oneLine(d.filename || d.category, 80), url: /^https:\/\/([a-z0-9-]+\.)*(claude\.ai|claude\.com|anthropic\.com)\//i.test(d.export_url || '') ? String(d.export_url) : '' })).filter(d => d.name)); out.lists.push(name); return; } }
+      if (!READS.includes(what)) { if (what && what !== 'other') return leave(name, what); what = says('conversations_memory|memory_files|project_memories') ? 'memories' : says('prompt_template') && !says('chat_messages') ? 'projects' : 'chats'; }      // a file by another name: read by its shape
+      out.sources.push({ name, role: what, size: file.size, open: async () => file.stream() });
+    }
+    async function look(file, name, deep) {
+      if (!(await isZip(file))) return bare(file, name);
+      out.zip = true;
+      for (const e of await zipList(file)) {
+        if (!e.size || /\/$/.test(e.name) || /(^|\/)(__MACOSX\/|\._)/.test(e.name)) continue;
+        const what = whatIs(e.name), src = { name: e.name, role: what, size: e.size, open: () => zipStream(file, e) };
+        if (what === 'zip' && deep < 3 && within < 60) { within++; try { await look(await inside(file, e), e.name, deep + 1); continue; } catch (err) { /* one of the member's own files, that this page cannot open */ } }
+        out.names++;
+        if (READS.includes(what)) out.sources.push(src); else if (/my ?activity\.html$/i.test(e.name)) page = true; else if (what === 'other' && /\.json$/i.test(e.name)) rest.push(src); else leave(e.name, what === 'zip' ? 'files' : what);
+      }
+    }
+    for (const f of files) await look(f, f.name || 'file.json', 0);
+    const guess = out.sources.length ? [] : rest.sort((a, b) => b.size - a.size).splice(0, 40);      // nothing under a name that is known: the largest are read by their shape
+    out.sources.push(...guess.map(s => ({ ...s, role: 'chats' }))); rest.forEach(s => leave(s.name, 'other'));
+    out.sources = out.sources.map((s, i) => [READS.indexOf(s.role), s.name, i, s]).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[2] - b[2])).map(x => x[3]);
+    out.html = page && !out.sources.length; out.left = [...left.values()].map(({ of, ...l }) => l);
+    return out;
+  }
+  /* What a service keeps of its member, under the headings it keeps it by: [{ title, lines: [{ t, guess }] }]. A line is a point of a list or a paragraph, without its dash or number, without the day it was led with and
+     the marks the service keeps for itself. One that stands under a line ending in a colon is said with it. guess: the service says that it worked this out, and was not told it */
+  const MAX_LINE = 2000;
+  const unmarked = t => t.replace(/\[\[([^\]]+)\]\]/g, (m, x) => x.replace(/-/g, ' ')).replace(/\s*\[s:[^\]]{1,80}\]\s*$/, '').replace(/\s*\(for=(\w+)\)\s*$/, ' (for $1)').trim();
+  function sections(text) {
+    const out = [{ title: '', lines: [] }], seen = new Set(); let up = '', last = null;
+    for (const raw of tidy(text).split('\n')) {
+      const l = raw.trim(), deep = /^(\t| {2,})/.test(raw), head = /^#{1,6}\s+(.+?)[\s#]*$/.exec(l) || /^\*\*([^*]{1,80})\*\*:?$/.exec(l);
+      if (!l || /^(```|~~~|([-*_])\2{2,}$)/.test(l)) { last = null; continue; }
+      if (head) { out.push({ title: oneLine(head[1].replace(/\*\*/g, ''), 80).replace(/:$/, ''), lines: [] }); up = ''; last = null; continue; }
+      const point = /^(?:[-*•–]|\d{1,3}[.)])\s+(.+)$/.exec(l), tag = /^\[(stated|observed|inferred)\]\s*/i.exec(point ? point[1] : l);
+      if (!point && deep && last) { last.t = oneLine(last.t + ' ' + unmarked(l), MAX_LINE); continue; }      // a point that goes on in the next line
+      let t = unmarked((point ? point[1] : l).slice(tag ? tag[0].length : 0).replace(/^\[\d{4}-\d{2}-\d{2}\]\.?\s*/, ''));
+      if (!deep) up = /:$/.test(t) && point ? t : ''; else if (up) t = up + ' ' + t;
+      if ((!deep && up) || t.length < 4 || /^\[[^\]]+\]\([^)]+\)\.?$/.test(t) || seen.has(t.toLowerCase())) { last = null; continue; }      // (a line that only leads to another page says nothing)
+      seen.add(t.toLowerCase()); for (const part of pieces(t, MAX_LINE)) out[out.length - 1].lines.push(last = { t: part, guess: !!tag && tag[1].toLowerCase() === 'inferred' });
+    }
+    return out.filter(s => s.lines.length);
+  }
+  // Every conversation of an opened file, handed over one at a time as parts ready to be brought in, and before them what
+  // else it holds: a project of Claude's with its documents, what a service remembers, what its member told it to do.
   //   on.conv(part, whole)      one part of a conversation (see parts); `whole` says how many parts it has
   //   on.project({ id, name, about, instructions, docs: [{ name, text }] })
-  //   on.memory(text, where)    what the service remembered, in its own words
-  // Answers { provider, conversations, messages, first, last, unread, bad, intents: { about, instructions, memory } }.
+  //   on.memory({ project, path, name, about, at, sections })      what the service remembers: `project` the id of the project it is kept for, '' for the member;
+  //                             `path`, `name`, `about` and `at` where it is a file of the service's own memory
+  // Answers { provider, conversations, messages, first, last, unread, bad, projects, memories, notes: { about, instructions, memory } }.
   async function scan(opened, on, opt) {
-    const out = { provider: '', conversations: 0, messages: 0, first: 0, last: 0, unread: 0, bad: 0, notes: {} }, seen = {}, days = [];
+    const out = { provider: '', conversations: 0, messages: 0, first: 0, last: 0, unread: 0, bad: 0, projects: 0, memories: 0, notes: {} }, seen = {}, days = [];
     const note = (k, text, at) => { if (text && (!out.notes[k] || at >= out.notes[k].at)) out.notes[k] = { text, at }; };
     const give = async conv => {
       if (!conv.messages.length) return;
@@ -332,13 +392,30 @@
       if (to > out.last) out.last = to;
       seen[conv.provider] = (seen[conv.provider] || 0) + 1;
     };
+    const mine = p => { seen[p] = (seen[p] || 0) + 1; };
+    const kept = async (text, more) => { const list = sections(text); if (!list.length) return; out.memories += list.reduce((t, s) => t + s.lines.length, 0); if (on && on.memory) await on.memory({ project: '', path: '', name: '', about: '', at: 0, ...more, sections: list }); };
+    async function project(x) {
+      if (!Array.isArray(x.docs) && typeof x.prompt_template !== 'string') { out.unread++; return; }
+      out.projects++; mine('claude');
+      if (on && on.project) await on.project({ id: String(x.uuid || x.id || ''), name: oneLine(x.name, 120), about: tidy(x.description || '').slice(0, 2000), instructions: tidy(x.prompt_template || ''),
+        docs: (Array.isArray(x.docs) ? x.docs : []).filter(d => d && typeof d.content === 'string' && d.content.trim()).map(d => ({ name: oneLine(d.filename || d.name, 120), text: tidy(d.content) })) });
+    }
+    async function memory(x) {
+      if ('conversations_memory' in x || 'project_memories' in x || 'memory_files' in x) mine('claude');
+      const one = x.conversations_memory || x.memory || x.content || x.text || ''; if (typeof one === 'string') await kept(one, { at: when(x.updated_at || x.created_at) });
+      for (const [id, v] of Object.entries(x.project_memories && typeof x.project_memories === 'object' ? x.project_memories : {})) if (typeof v === 'string') await kept(v, { project: id });
+      for (const f of Array.isArray(x.memory_files) ? x.memory_files : []) { if (!f || typeof f.content !== 'string') continue;
+        const text = tidy(f.content), top = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(text), said = k => top ? oneLine(((new RegExp('^' + k + ':[ \\t]*(.+)$', 'm')).exec(top[1]) || [])[1], 300).replace(/^(["'])(.*)\1$/, '$2') : '';
+        const at = /(?:^|\/)projects\/([^/]+)\/(.+)$/.exec(String(f.path || '')), path = String(at ? at[2] : f.path || '').replace(/^\/+/, '');
+        await kept(top ? text.slice(top[0].length) : text, { project: at ? at[1] : '', path, name: oneLine((path.split('/').pop() || '').replace(/\.\w+$/, '').replace(/[-_]+/g, ' '), 80), about: said('description'), at: when(f.updated_at) }); }
+    }
     for (const s of opened.sources) {
-      const stream = await s.open();
-      const r = await eachOf(stream, KEYS, async x => {
-        if (s.role === 'projects') { if (x && Array.isArray(x.docs) && on && on.project) await on.project({ id: String(x.uuid || x.id || ''), name: oneLine(x.name, 120), about: tidy(x.description || '').slice(0, 2000), instructions: tidy(x.prompt_template || ''),
-          docs: x.docs.filter(d => d && typeof d.content === 'string' && d.content.trim()).map(d => ({ name: oneLine(d.filename || d.name, 120), text: tidy(d.content) })) }); return; }
-        if (s.role === 'memories') { const text = tidy(x && (x.conversations_memory || x.memory || '')); if (text && on && on.memory) await on.memory(text, 'claude');
-          for (const v of Object.values((x && x.project_memories) || {})) { const t = tidy(v); if (t && on && on.memory) await on.memory(t, 'claude'); } return; }
+      if (s.role !== 'chats') {                              // one thing to a file, or a list of them: small beside the chats, and read whole
+        let v = null; try { v = JSON.parse(await new Response(await s.open()).text()); } catch (e) { if (e && e.code) throw e; out.bad++; continue; }
+        for (const x of Array.isArray(v) ? v : [v]) if (x && typeof x === 'object') await (s.role === 'projects' ? project(x) : memory(x));
+        continue;
+      }
+      const r = await eachOf(await s.open(), KEYS, async x => {
         const kind = kindOf(x);
         if (!kind) { out.unread++; return; }
         if (kind === 'gemini') { const rec = geminiRecord(x); if (rec) days.push(rec); else out.unread++; return; }
@@ -353,22 +430,16 @@
     out.provider = Object.keys(seen).sort((a, b) => seen[b] - seen[a])[0] || '';
     return out;
   }
-  // What a service remembered, as the lines it kept: one thing to a line, without the numbers, dashes and dates it led them with.
-  function memoryLines(text) {
-    const out = [], seen = new Set();
-    for (const raw of tidy(text).split('\n')) {
-      const l = raw.replace(/^\s*(?:[-*•–]|\d{1,3}[.)])\s+/, '').replace(/^\[\d{4}-\d{2}-\d{2}\]\.?\s*/, '').replace(/^#{1,6}\s+/, '').replace(/^\*\*(.+)\*\*:?$/, '$1').trim();
-      if (l.length < 8 || /^(```|---+$)/.test(l) || seen.has(l.toLowerCase())) continue;
-      seen.add(l.toLowerCase()); out.push(l.slice(0, 560));
+  // Which files these are, without reading all of them: the size of each, and its first and last megabyte. The same files chosen together are the same, in whatever order.
+  const hex = sum => [...new Uint8Array(sum)].map(b => b.toString(16).padStart(2, '0')).join('');
+  async function print(given) {
+    const files = Array.isArray(given) ? given : [given], MB = 1048576, list = [];
+    for (const file of files) {
+      const head = await file.slice(0, Math.min(file.size, MB)).arrayBuffer(), tail = await file.slice(Math.max(0, file.size - MB)).arrayBuffer();
+      const all = new Uint8Array(head.byteLength + tail.byteLength); all.set(new Uint8Array(head), 0); all.set(new Uint8Array(tail), head.byteLength);
+      list.push(file.size + ':' + hex(await crypto.subtle.digest('SHA-256', all)));
     }
-    return out;
-  }
-  // Which file this is, without reading all of it: its size, and the first and last megabyte of it.
-  async function print(file) {
-    const MB = 1048576, head = await file.slice(0, Math.min(file.size, MB)).arrayBuffer(), tail = await file.slice(Math.max(0, file.size - MB)).arrayBuffer();
-    const all = new Uint8Array(head.byteLength + tail.byteLength); all.set(new Uint8Array(head), 0); all.set(new Uint8Array(tail), head.byteLength);
-    const sum = await crypto.subtle.digest('SHA-256', all);
-    return file.size + ':' + [...new Uint8Array(sum)].map(b => b.toString(16).padStart(2, '0')).join('');
+    return list.length === 1 ? list[0] : files.reduce((t, f) => t + f.size, 0) + ':' + hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(list.sort().join('\n'))));
   }
 
   /* ---------- the other way: what a member has on Mench, in a shape another service takes in ---------- */
@@ -396,5 +467,5 @@
     return convs.map(c => '# ' + (c.title || c.id) + '\n\n' + [c.by, day(c.at)].filter(Boolean).join(', ') + '\n\n' + c.messages.map(m => '**' + (m.r === 'u' ? said.you : m.by || c.by || 'AI') + '**\n\n' + m.t).join('\n\n') + '\n').join('\n---\n\n');
   }
 
-  return { MAX_PIECE, MAX_TURNS, KEYS, zipList, zipStream, zipStore, crc32, eachOf, when, tidy, oneLine, pieces, plain, nameOf, fromChatGPT, fromClaude, fromGrok, fromAny, geminiRecord, geminiDays, kindOf, parts, open, scan, memoryLines, print, toChatGPT, toClaude, toMarkdown };
+  return { MAX_PIECE, MAX_TURNS, KEYS, zipList, zipStream, zipStore, crc32, eachOf, when, tidy, oneLine, pieces, plain, nameOf, fromChatGPT, fromClaude, fromGrok, fromAny, geminiRecord, geminiDays, kindOf, whatIs, parts, open, scan, sections, print, toChatGPT, toClaude, toMarkdown };
 });

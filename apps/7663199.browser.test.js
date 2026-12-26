@@ -136,8 +136,15 @@ test('a conversation of more posts than one leads to goes on as numbered parts, 
   assert.strictEqual(p[1].messages[0].t, 'm' + D.MAX_TURNS);
   const one = D.parts({ id: 'one', messages: [{ r: 'u', t: 'x'.repeat(D.MAX_PIECE + 10), at: 1 }] }); assert.deepStrictEqual(one[0].messages.map(m => m.t.length), [D.MAX_PIECE, 10]);
 });
-test('what a service remembered, a thing to a line', () => {
-  assert.deepStrictEqual(D.memoryLines('## About you\n1. [2025-05-01]. Prefers metric units\n- Has a ragdoll cat\n* has a ragdoll cat\n\n**Work**\n• Runs short-term rentals in Vancouver\nok\n```'), ['About you', 'Prefers metric units', 'Has a ragdoll cat', 'Runs short-term rentals in Vancouver']);
+test('what a service remembers, a thing to a line, under the headings it keeps it by', () => {
+  assert.deepStrictEqual(D.sections('## About you\n1. [2025-05-01]. Prefers metric units\n- Has a ragdoll cat\n* has a ragdoll cat\n\n**Work**\n• Runs short-term rentals in Vancouver\nok\n```'),
+    [{ title: 'About you', lines: [{ t: 'Prefers metric units', guess: false }, { t: 'Has a ragdoll cat', guess: false }] }, { title: 'Work', lines: [{ t: 'Runs short-term rentals in Vancouver', guess: false }] }]);
+  // the marks of Claude's own files are taken off, and what it worked out itself is said to be so
+  assert.deepStrictEqual(D.sections('- [stated] Works with [[amir-omidvar]] on the seed round [s:9f2c]\n- [inferred] Prefers short answers\n- [stated] Use tabs (for=code)\n- [the index](index.md)').flatMap(s => s.lines),
+    [{ t: 'Works with amir omidvar on the seed round', guess: false }, { t: 'Prefers short answers', guess: true }, { t: 'Use tabs (for code)', guess: false }]);
+  // a point under a line that ends in a colon is said with it, and one that goes on in the next line is one line
+  assert.deepStrictEqual(D.sections('- Decisions:\n  - Render, not Heroku\n  - no Kubernetes\n- Hosts guests\n  in the suite downstairs').flatMap(s => s.lines.map(l => l.t)), ['Decisions: Render, not Heroku', 'Decisions: no Kubernetes', 'Hosts guests in the suite downstairs']);
+  const long = D.sections('word '.repeat(900)); assert.ok(long[0].lines.length === 3 && long[0].lines.every(l => l.t.length <= 2000), 'nothing of a long one is dropped');
 });
 
 /* ---------- a whole file ---------- */
@@ -156,8 +163,46 @@ test('a Claude export: its conversations, its projects with their documents, and
   const projects = [{ uuid: 'p1', name: 'Genie', description: 'Hospitality', prompt_template: 'Answer as a host.', docs: [{ uuid: 'd1', filename: 'house-rules.md', content: 'No parties.\n\nQuiet after ten.' }, { filename: 'empty.txt', content: '  ' }] }, { uuid: 'p2', name: 'No docs', docs: [] }];
   const file = named(zipPacked([{ name: 'conversations.json', text: JSON.stringify([claude]) }, { name: 'projects.json', text: JSON.stringify(projects) }, { name: 'memories.json', text: JSON.stringify([{ conversations_memory: 'Works in hospitality.', project_memories: { p1: 'Genie is an AI host.' } }]) }, { name: 'users.json', text: '[{"uuid":"acc"}]' }]), 'data.zip');
   const o = await D.open(file), convs = [], projs = [], mems = [];
-  const r = await D.scan(o, { conv: async p => { convs.push(p.id); }, project: async p => { projs.push([p.name, p.instructions, p.docs.map(d => d.name)]); }, memory: async t => { mems.push(t); } });
-  assert.deepStrictEqual([r.provider, convs, projs, mems], ['claude', ['cl-1'], [['Genie', 'Answer as a host.', ['house-rules.md']], ['No docs', '', []]], ['Works in hospitality.', 'Genie is an AI host.']]);
+  const r = await D.scan(o, { conv: async p => { convs.push(p.id); }, project: async p => { projs.push([p.name, p.instructions, p.docs.map(d => d.name)]); }, memory: async m => { mems.push([m.project, m.sections.flatMap(s => s.lines.map(l => l.t))]); } });
+  assert.deepStrictEqual([r.provider, convs, projs, mems], ['claude', ['cl-1'], [['Genie', 'Answer as a host.', ['house-rules.md']], ['No docs', '', []]], [['', ['Works in hospitality.']], ['p1', ['Genie is an AI host.']]]]);
+  assert.deepStrictEqual([r.projects, r.memories, o.left], [2, 2, [{ kind: 'account', n: 1, names: ['users.json'] }]]);
+});
+test('a Claude export as it comes since autumn 2026: a zip for each part, chosen together, and what is left out is said', async () => {
+  const id = 'aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb', note = '---\nname: food\ndescription: What the household eats, and where it shops\nsources: [chat]\n---\n\n- [stated] Buys most things at Costco\n- [inferred] Watches the price';
+  const files = [named(zipPacked([{ name: 'conversations.json', text: JSON.stringify([claude]) }]), 'conversations-000.zip'),
+    named(zipPacked([{ name: 'projects/' + id + '.json', text: JSON.stringify({ uuid: id, name: 'Mench', description: '', prompt_template: 'Keep the ledger the source of truth.', docs: [{ uuid: 'd', filename: 'plan.md', content: 'One.' }] }) }]), 'projects-000.zip'),
+    named(zipPacked([{ name: 'memories/acc.json', text: JSON.stringify({ account_uuid: 'acc', conversations_memory: '**Work**\n\nRuns short-term rentals.', project_memories: { [id]: '- Deploys to Render' },
+      memory_files: [{ path: '/topics/food.md', content: note, updated_at: '2026-11-02T10:00:00Z' }, { path: '/projects/' + id + '/areas/mench-teams.md', content: '- [stated] Five levels at the most', updated_at: '2026-12-22T10:00:00Z' }] }) }]), 'memories-000.zip'),
+    named(zipPacked([{ name: 'artifacts/one/artifact.json', text: '{}' }, { name: 'artifacts/one/page.md', text: 'x' }, { name: 'artifacts/two/artifact.json', text: '{}' }]), 'frames-000.zip'),
+    named(zipPacked([{ name: 'users.json', text: '[]' }, { name: 'login_history.json', text: '[]' }]), 'light_metadata-000.zip'), named(zipPacked([{ name: 'reflections/2026-10.json', text: '{}' }]), 'feedback-000.zip'),
+    named(zipPacked([{ name: 'claude_code_cloud/routines.json', text: '{}' }]), 'claude_code_cloud-000.zip'), named(zipPacked([{ name: 'duet/chats.json', text: '{}' }]), 'duet-000.zip')];
+  const o = await D.open(files); assert.deepStrictEqual(o.sources.map(s => s.role), ['projects', 'memories', 'chats'], 'the names of the projects are known before what is kept for them is read');
+  assert.deepStrictEqual(o.left.map(l => [l.kind, l.n]).sort(), [['account', 2], ['artifacts', 2], ['other', 1], ['recaps', 1], ['routines', 1]]); assert.deepStrictEqual(o.left.find(l => l.kind === 'other').names, ['chats.json']);
+  const projs = [], mems = []; const r = await D.scan(o, { project: async p => { projs.push([p.id, p.name, p.instructions, p.docs.length]); }, memory: async m => { mems.push([m.project, m.path, m.name, m.about, m.at ? new Date(m.at).toISOString().slice(0, 10) : '', m.sections.map(s => [s.title, s.lines.map(l => l.t + (l.guess ? ' (guess)' : ''))])]); } });
+  assert.deepStrictEqual([r.provider, r.conversations, projs], ['claude', 1, [[id, 'Mench', 'Keep the ledger the source of truth.', 1]]]);
+  assert.deepStrictEqual(mems, [['', '', '', '', '', [['Work', ['Runs short-term rentals.']]]], [id, '', '', '', '', [['', ['Deploys to Render']]]], ['', 'topics/food.md', 'food', 'What the household eats, and where it shops', '2026-11-02', [['', ['Buys most things at Costco', 'Watches the price (guess)']]]],
+    [id, 'areas/mench-teams.md', 'mench teams', '', '2026-12-22', [['', ['Five levels at the most']]]]]);
+  assert.strictEqual(await D.print(files), await D.print([...files].reverse()), 'the same files are the same, in whatever order they were chosen'); assert.ok(/^\d+:[0-9a-f]{64}$/.test(await D.print(files)) && await D.print(files) !== await D.print(files.slice(1)));
+  const alone = await D.open(named(new Blob([JSON.stringify({ account_uuid: 'acc', conversations_memory: 'Runs short-term rentals.', memory_files: [] })]), 'acc.json')); assert.deepStrictEqual(alone.sources.map(s => s.role), ['memories'], 'unpacked, it is read by its shape');
+});
+test('the list of downloads that Claude hands out first is no export: it leads to the files, and only to Claude\'s own', async () => {
+  const o = await D.open(named(new Blob([JSON.stringify({ version: 1, created_at: 'x', total_files: 2, data_files: [{ category: 'memories', filename: 'memories-000.zip', export_url: 'https://claude.ai/export/a?sig=1' }, { category: 'projects', filename: 'projects-000.zip', export_url: 'https://claude.ai.example.com/b' }] })]), 'manifest.json'));
+  assert.deepStrictEqual([o.sources.length, o.links], [0, [{ name: 'memories-000.zip', url: 'https://claude.ai/export/a?sig=1' }, { name: 'projects-000.zip', url: '' }]]);
+});
+test('Claude: a message that was edited or asked again is read once, along the newest', () => {
+  const m = (uuid, up, sender, text, min) => ({ uuid, parent_message_uuid: up, sender, text, content: [{ type: 'text', text }], created_at: '2026-11-02T08:0' + min + ':00Z' }), top = '00000000-0000-4000-8000-000000000000';
+  const said = list => D.fromClaude({ uuid: 'c', name: 'c', chat_messages: list }).messages.map(x => x.t);
+  assert.deepStrictEqual(said([m('a', top, 'human', 'First', 0), m('b', 'a', 'assistant', 'Answer', 1), m('c', top, 'human', 'First, said better', 2), m('d', 'c', 'assistant', 'Better answer', 3)]), ['First, said better', 'Better answer']);
+  assert.deepStrictEqual(said([m('a', top, 'human', 'First', 0), m('b', 'a', 'assistant', 'Answer', 1), m('c', 'gone', 'human', 'Second', 2)]), ['First', 'Answer', 'Second'], 'where one cannot be found, the list as it stands');
+});
+test('a ChatGPT export from the Privacy Portal: a zip inside the zip, its messages naming only what stands above them', async () => {
+  const flat = { conversation_id: 'conv-9', id: 'conv-9', title: 'Portal', create_time: 1760000000, update_time: 1760000100, current_node: 'gone', mapping: { r: { id: 'r', message: null, parent: null }, a: { id: 'a', parent: 'r', message: { id: 'a', author: { role: 'user', name: null }, content: { content_type: 'text', parts: ['Hello there'] }, create_time: 1760000001, metadata: {} } },
+    b: { id: 'b', parent: 'a', message: { id: 'b', author: { role: 'assistant', name: null }, content: { content_type: 'text', parts: ['Hi'] }, create_time: 1760000002, metadata: { model_slug: 'gpt-5' } } } } };
+  const inner = zipPacked([{ name: 'conversations-000.json', text: JSON.stringify([flat]) }, { name: 'conversation_asset_file_names.json', text: '{}' }, { name: 'chat.html', text: '<html>' }, { name: 'ads.json', text: '{}' }, { name: 'file_00001.dat', text: 'x' }, { name: 'file_00002.dat', text: 'y' }]), bytes = Buffer.from(await inner.arrayBuffer());
+  for (const outer of [new Blob(D.zipStore([{ name: 'User Online Activity/Conversations__1-chatgpt-0001.zip', bytes }, { name: 'User Profile/user.json', bytes: enc('{}') }])), zipPacked([{ name: 'User Online Activity/Conversations__1-chatgpt-0001.zip', text: bytes }, { name: 'User Profile/user.json', text: '{}' }])]) {
+    const o = await D.open(named(outer, 'export.zip')), got = []; const r = await D.scan(o, { conv: async p => { got.push([p.id, p.messages.map(m => m.t)]); } });
+    assert.deepStrictEqual([r.provider, got], ['chatgpt', [['conv-9', ['Hello there', 'Hi']]]]); assert.deepStrictEqual(o.left.map(l => [l.kind, l.n]).sort(), [['account', 1], ['files', 2], ['other', 1], ['page', 1]]);
+  }
 });
 test('Grok\'s one file and Takeout\'s activity, in a zip or bare; a file that is neither is said to be so', async () => {
   const grok = { conversations: [{ conversation: { id: 'g1', title: 'One', create_time: '2025-02-20T08:00:00Z' }, responses: [{ response: { message: 'Q', sender: 'human', create_time: { $date: { $numberLong: '1740038400000' } } } }, { response: { message: 'A', sender: 'assistant', create_time: { $date: { $numberLong: '1740038460000' } } } }] }], projects: [], tasks: [] };

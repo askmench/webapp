@@ -3,7 +3,7 @@
 // outside is read as a reference, and that the line which limits an intent to its member always is.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const M = require('./7663199.js'), Mench = require('../engine/mench.js'), page = require('./7663199.browser.js');
+const M = require('./7663199.js'), Mench = require('../engine/mench.js'), page = require('./7663199.browser.js'), N = Number;
 
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e && e.stack || e)); process.exitCode = 1; } };
@@ -76,4 +76,33 @@ test('nothing here asks an AI', () => {
   assert.ok(!/\bwake\s*\(|\.answer\s*\(|\.converse\s*\(|pub\.publish\s*\(/.test(src.replace(/\/\/[^\n]*/g, '')), 'an intent that is brought in is written by the ledger\'s writer alone, and handed to no AI');
 });
 
-console.log(process.exitCode ? 'mydata: some tests failed' : 'mydata: ' + passed + ' tests passed');
+// what an export brings, written on a ledger (a scratch database named in MENCH_TEST_PG): the lines, whom they are about, and the files
+async function whole(url) {
+  const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 3 }), q = async (sql, args) => (await pool.query(sql, args)).rows, ids = require('../ids'), born = require('../born'), db = f => fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8');
+  try {
+    await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(db(f)); born.forget();
+    const E = async (h, id = null, mark = '') => Number((await q(`SELECT mench.append(12274, 12274, 12274, p_id => $2, p_value => $1) AS id`, ['@' + h + '\n' + mark + '\n' + h, id]))[0].id), type = async (h, id, kind, mark) => { await E(h, id, mark); await q(`SELECT mench.append(12274, 12274, 4230, p_entity_in => $1, p_entity_out => $2)`, [kind, id]); };
+    await type('Mention', ids.MENTION, 13550, '@'); await type('ReadBy', ids.INCLUDES_ANY, 13550, ';@'); require('../publish').limitWith({ limits: [ids.INCLUDES_ANY] }); await type('LeadsTo', ids.NEXT, 4486, '#');
+    const U = {}; for (const h of ['Me', 'Bees', 'Shut', 'MyData', 'DataImports', 'DataFiles', 'Anthropic']) U[h] = await E(h); const me = { id: U.Me, handle: 'Me' }, site = { id: U.Me }, Say = class extends Error {};
+    const D = M({ pool, q, pub: { ...require('../publish'), Say }, keys: async () => ({ index: Buffer.alloc(32, 7) }), context: {}, ai: { apps: async () => [{ id: U.Anthropic, handle: 'Anthropic', name: 'Claude', born: 'claude' }], mine: async () => [] },
+      spaces: async () => [{ id: U.Bees, handle: 'Bees', name: 'Bees', opens: true }, { id: U.Shut, handle: 'Shut', name: 'Shut', opens: false }] });
+    const st = await D.state(site, me); assert.deepStrictEqual([st.about.map(a => a.name), st.imports], [['Bees'], []], 'a line may be about a space its member is in, and no other');
+    const imp = (await D.begin(site, me, { provider: 'claude', print: '9:' + 'a'.repeat(64) })).import.id, bring = (about, kind, ...lines) => D.bring(site, me, { import: imp, items: [{ kind, id: kind, about, messages: lines.map(l => (Array.isArray(l) ? { r: 'u', t: l[0], at: l[1] } : { r: 'u', t: l })) }] }).then(r => r.items[0]);
+    const first = await bring(U.Me, 'memory', ['Based in Vancouver', Date.UTC(2026, 11, 1)], 'Answer first'); assert.deepStrictEqual([first.wrote, first.intents], [2, 3], 'two lines, and the list that leads to them');
+    assert.strictEqual((await bring(U.Bees, 'memory', 'Two hives', 'based in vancouver')).wrote, 1, 'what is here already is passed over'); assert.match((await bring(U.Shut, 'memory', 'Not mine')).error, /space|project/i); assert.strictEqual((await bring(U.Bees, 'instructions', 'Say what the bees need.\n\nNever guess.')).wrote, 1);
+    const body = async words => (await q(`SELECT body FROM mench.intents WHERE body LIKE $1 ORDER BY id LIMIT 1`, [words + '%']))[0].body;
+    assert.deepStrictEqual(await Promise.all(['Based in', 'Answer first', 'Two hives', 'Say what'].map(body)), [`Based in Vancouver\n;@${U.Me}\n@${U.Me}\n\nAs Claude had it on 2026-12-01`, `Answer first\n;@${U.Me}\n@${U.Me}`, `Two hives\n;@${U.Me}\n@${U.Bees}`, `Say what the bees need.\n;@${U.Me}\n@${U.Bees}\n\nNever guess.`]);
+    assert.deepStrictEqual((await D.have(site, me, { provider: 'claude', lines: true })).lines.sort(), ['answer first', 'based in vancouver', 'say what the bees need.', 'two hives']);
+    // a list that is full goes on in the next, and nothing of either is written twice
+    const many = Array.from({ length: 470 }, (_, i) => 'Line number ' + i); assert.strictEqual((await bring(U.Me, 'memory', ...many)).wrote, 470); assert.strictEqual((await bring(U.Me, 'memory', ...many.slice(0, 9), 'One more', 'And another', 'And a last one', 'Really the last', 'Or this', 'Then this', 'Enough', 'Enough now')).wrote, 8);
+    const [n] = await q(`SELECT count(*)::int AS lists, sum((SELECT count(*) FROM mench.links x WHERE x.intent_in = l.intent_in AND x.type = $2))::int AS lines FROM mench.links l WHERE l.entity_in = $1 AND l.intent_in IS NOT NULL AND l.value LIKE 'm:%'`, [imp, ids.NEXT]); assert.deepStrictEqual(n, { lists: 2, lines: 481 });
+    // each part of an export is kept, once
+    for (const f of ['a', 'b', 'a']) await D.fileKept(site, me, imp, { url: 'https://mench.com/media/s' + f.repeat(64) + '.zip', bytes: 10 }); const [now] = (await D.state(site, me)).imports; assert.deepStrictEqual([now.files.map(f => f.url), now.memory, now.instructions], [['/media/s' + 'a'.repeat(64) + '.zip', '/media/s' + 'b'.repeat(64) + '.zip'], 481, 1]);
+    assert.deepStrictEqual([await D.fileMay(me, 's' + 'b'.repeat(64) + '.zip'), await D.fileMay({ id: U.Bees }, 's' + 'b'.repeat(64) + '.zip')], [true, false]); assert.deepStrictEqual((await D.files(me)).rows.map(r => [r.bytes, r.url]), [[20, '']], 'Drive lists the export once');
+    let r; do r = await D.remove(site, me, { import: imp, confirmed: true }); while (!r.done); assert.strictEqual(N((await q('SELECT count(*) AS n FROM mench.intents'))[0].n), 0, 'taken back whole');
+  } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
+}
+(async () => {
+  if (process.env.MENCH_TEST_PG) try { await whole(process.env.MENCH_TEST_PG); passed++; } catch (e) { console.error('FAILED: on a real ledger\n  ' + (e && e.stack || e)); process.exitCode = 1; }
+  console.log(process.exitCode ? 'mydata: some tests failed' : 'mydata: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to write on a ledger)'));
+})();
