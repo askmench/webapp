@@ -9,7 +9,8 @@ This repository is the code of mench.com and of every Mench of its own that is m
 | To | Read |
 |---|---|
 | start working on the code | [AGENTS.md](AGENTS.md): the rules, where things are, how to test and push, what never to do |
-| know what an app does | [apps/README.md](apps/README.md), the index of the apps: each has a page of its own, `apps/<id>.md`, beside its code |
+| know what an app does | https://mench.com/documents/SeeWhatEachAppDoes, an intent for each app |
+| know how an app does it | [apps/README.md](apps/README.md), the index of the apps: each has a page of its own, `apps/<id>.md`, beside its code |
 | know how entities, intents and links are kept | [docs/ledger.md](docs/ledger.md) |
 | know what an AI model is asked, told and allowed | [docs/ai.md](docs/ai.md) |
 | know what every page of a site shares | [docs/site.md](docs/site.md) |

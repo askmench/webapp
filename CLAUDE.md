@@ -6,8 +6,8 @@ https://mench.com/about (as plain text for a program: https://mench.com/about.md
 
 @AGENTS.md
 
-Then, as the work needs them: `apps/README.md` (which app each id is), `apps/<id>.md` (what an app does, and how it sits on
-the ledger), `docs/` (what several apps share), https://mench.com/BuildMenchByTheseRules.md (the rules, each an intent on the
+Then, as the work needs them: `apps/README.md` (which app each id is), `apps/<id>.md` (the address of the intent that
+says what an app does, and how it does it), `docs/` (what several apps share), https://mench.com/BuildMenchByTheseRules.md (the rules, each an intent on the
 ledger).
 
 Three things that are easy to get wrong:

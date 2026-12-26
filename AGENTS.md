@@ -2,7 +2,8 @@
 
 For whoever opens this repository to work on it, an AI agent or a person, with no memory of what came before. It is the
 short orientation: what Mench is, the rules, where things are, how to test and push, and what never to do. What an app does,
-in full, and how it sits on the ledger is in `apps/<id>.md`, beside its code; what several apps share is in `docs/`.
+in full, is an intent on mench.com, one for each app, under https://mench.com/documents/SeeWhatEachAppDoes. How it does it, and how it sits on the
+ledger, is in `apps/<id>.md`, beside its code; what several apps share is in `docs/`.
 
 ## What Mench is
 
@@ -52,7 +53,7 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 | Path | What is there |
 |---|---|
 | `server.js` | The web server: sites, sign-in, the API's own table (`api`), the request handler, what runs at a start, the background jobs. Still very large; see "Taking an app out of the shared files". |
-| `apps/` | **Each app's own files, named by the id of the app's entity on mench.com.** `apps/43017.js` is Guesty. `apps/README.md` is the index: every id, its app, and what each file is. `apps/<id>.md` says what the app does, in full: read it before you change the app, and say there what you changed. |
+| `apps/` | **Each app's own files, named by the id of the app's entity on mench.com.** `apps/43017.js` is Guesty. `apps/README.md` is the index: every id, its app, and what each file is. `apps/<id>.md` begins with the address of the intent that says what the app does, and goes on with how it does it: read both before you change the app, and say there what you changed. |
 | `page/` | The page's code that every app shares, in parts. `page/order.json` lists every part in the order they are joined: these, and each app's own (`apps/<id>.page.js`). |
 | `pageparts.js` | Joins the parts into `/app.js` as a browser asks for it, and leaves out the comments and the spaces lines begin with; every line stays where it was. `node pageparts.js <line>` says which part a line of `/app.js` is in; `node pageparts.js <name>` finds a name. |
 | `web/` | What is sent as it is: `index.html`, `styles.css`, the fallback icons, pictures. |
@@ -381,7 +382,8 @@ handle in `DRAWN` (`apps/6287.js`): what this code has a page or a window for. W
    either does gives back the answer, or throws what it has to say: `pub.Say` for a mistake, `pub.Refuse` for what is not theirs to do.
    `doors.test.js` holds that every address the page asks for is there, and that each belongs to its app (`DOING`, `server.js`), so that an app that is closed is closed whole.
 3. The page's side goes in `apps/<id>.page.js`, added to `page/order.json` where it belongs in the order.
-4. Its tests go in `apps/<id>.test.js`. Say what the app does, in full, in `apps/<id>.md`, and add its line to `apps/README.md`.
+4. Its tests go in `apps/<id>.test.js`. Say what the app does in an intent of its own ("Saying what an app does"), how it does it in `apps/<id>.md`, and add its
+   line to `apps/README.md`.
 
 An app that is a tab of another (Licenses, in Listings) is all of the above, with its handle under `tab` in `DRAWN`, a line in `TAB_OF` (`page/start.js`) and its
 entry in the menu of the other's tabs (`TABS`): its own address then leads to the tab. A tab that is only a part of its app (a kind of person, in People) is
@@ -438,6 +440,18 @@ no file. It is the intent `#about` on mench.com, at its own address like any int
   and reference `@EntityList`: never write the list out.
 - **Which references make an intent act** (`@start`, `@todo`, `@Domains`, an AI model) is on the pages of those entities: name
   one in an intent of About and the intent does what it says.
+
+### Saying what an app does
+
+What each app does, in full, is said on mench.com and not here: an intent for each, titled by what it is for, in a tree of its own that About names
+(https://mench.com/documents/SeeWhatEachAppDoes; as text, https://mench.com/SeeWhatEachAppDoes.md). The first lines of `apps/<id>.md` say its address (`layout.test.js`).
+
+- **When a change of the code makes a line of it untrue, or adds what a member can do**, the intent says so the same day: edit it on mench.com, or lay
+  `{ intent: 'ItsHashtag', was, now }` in `tray.js` under `changes`, and it is written with the push.
+- **A new app** gets one laid under `intents`: `{ key, title, words, refs: ['TheApp'], after: 'TheGroupItStandsIn' }`. Say what it shows, what one can do in it, who
+  may, and what it keeps, a line for each, in words a member knows: no name of a file, of a table or of a function.
+- **An entity that would make the intent act** (`@todo`, `@start`, `@Loops`, `@Skill`, `@Domains`, an AI model, a command to one) is written as `{@todo}`: its handle
+  of the day, and no reference.
 
 ### Changing the page
 

@@ -35,6 +35,11 @@ test('every file of apps/ is in the index, and the index names no file that is n
   for (const id of new Set(apps.map(f => f.split('.')[0]))) assert.ok(new RegExp('^\\| ' + id + ' \\|', 'm').test(index), 'the app ' + id + ' has no line in the table of apps/README.md');
 });
 
+test('every app\'s file begins with the address of the intent that says what the app does', () => {
+  const without = apps.filter(f => /\.md$/.test(f)).filter(f => !/^What it does, for whoever uses it: https:\/\/mench\.com\/[A-Za-z0-9]{1,119}$/m.test(read('apps/' + f).split('\n').slice(0, 14).join('\n')));
+  assert.deepStrictEqual(without, [], 'what an app does is said on Mench: lay an intent for it in tray.js ("Saying what an app does" in AGENTS.md), and give its address in the first lines of ' + without.join(', '));
+});
+
 test('the page is its parts: each listed once, each there, none left out', () => {
   assert.ok(!has('web/app.js'), 'web/app.js is no longer a file: the page is written in page/ and apps/<id>.page.js, and joined by pageparts.js. Put what you changed into the part it belongs to (node pageparts.js <a name> finds it) and remove web/app.js.');
   const order = JSON.parse(read('page/order.json'));
