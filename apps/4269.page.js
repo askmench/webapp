@@ -1,5 +1,6 @@
   /* Signing in, and a new member's first profile. */
   views.login = async () => {
+    if (byLinkWord() !== undefined) return byLinkBox();      // a link to a made-up account (apps/27238.page.link.js)
     // an invite link: ?invite=handle is kept through the sign-up, so whoever joins is linked to who invited them
     { const inv = new URLSearchParams(location.search).get('invite') || ''; if (/^[A-Za-z0-9]{1,55}$/.test(inv)) { try { sessionStorage.setItem('mench.invite', inv); } catch (e) { /* kept in the address only */ } } }
     // said here and nowhere else, and not on Mench's own site, which has no need to say what it runs on

@@ -618,7 +618,7 @@ process.on('SIGTERM', () => {
 // a member as a request of theirs would have them, or null where there is no such entity
 async function memberAs(id) {
   const [u] = await q(`SELECT id, handle, name, cover FROM mench.entities WHERE id = $1`, [id]);
-  return u ? { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) } : null;
+  return u && await byLink.stands(u.id) ? { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) } : null;
 }
 /* What the server does by itself in a member's name: `work` is handed the site it is done on and the member as a request of theirs
    would have them, and whatever it reads meanwhile it reads as them (readFor). Else an intent kept to a space would read as closed to
@@ -696,6 +696,7 @@ const MAY = require('./numbers')({ intents: 'IntentsAnHour', messages: 'Messages
 const joinedAt = new Map(), freshDid = often();
 async function isFresh(me) {
   if (!me || isAdmin(me)) return false;
+  if (await byLink.has(me.id)) return true;                  // a made-up account that a link opens is always a new one: whoever has the link writes as it
   let t = joinedAt.get(me.id);
   if (t === undefined) { const [r] = await q(`SELECT extract(epoch FROM time) AS t FROM mench.chains WHERE id = $1`, [me.id]); t = r ? Number(r.t) * 1000 : 0; if (joinedAt.size > 5000) joinedAt.clear(); joinedAt.set(me.id, t); }
   return Date.now() - t < MAY.freshDays * 86400000;
@@ -1807,8 +1808,8 @@ const reach = require('./reach')({ q, pool, keys, sitekey: siteKey, sign, born, 
   memberBy: (field, text) => memberBy(q, field, text), as: (app, work) => asApp(app, work), log: line => console.log(line) });
 const { websiteToken, websiteOf, website } = require('./apps/7763693.website')({ DEV, LEDGER, beat, pool, q, sign });      // Domains: a domain somebody connects by hand
 // Who is signed in: the cookie of a sign-in, on one site, and signing out of that site everywhere (apps/4269.session.js)
-const rights = require('./rights')({ q, admins: ADMINS, realPeople });      // who may take a key action of the site, as the ledger says it
-const session = require('./apps/4269.session')({ admins: ADMINS, given: rights.given, kept, pool, q, sign });
+const rights = require('./rights')({ q, admins: ADMINS, realPeople, lent: id => byLink.has(id) });      // who may take a key action of the site, as the ledger says it
+const session = require('./apps/4269.session')({ admins: ADMINS, given: rights.given, kept, pool, q, sign, letIn: (...a) => byLink.stands(...a) });
 const quiet = e => ((e && e.name ? e.name + ': ' : '') + String((e && e.message) || e)).replace(/\S+@\S+/g, '[address]').replace(/\+?\d[\d\s().-]{6,}\d/g, '[number]').slice(0, 240);
 Object.assign(api, require('./apps/33292')({ LEDGER, asWord, legend, q, quiet, typesNow, under }));      // Stats
 const { drafts, draftSave, draftUnread } = require('./apps/44403.drafts')({ LEDGER, beat, pool, q, quiet });      // New: its drafts
@@ -1885,6 +1886,7 @@ const { trending, ...feedApp } = require('./apps/3897349')({ CARD, HOME, LIMITS,
   under }); Object.assign(api, feedApp);      // Feed
 const { loginAsList, loginAs, backOf, loginAsBack } = require('./apps/27238')({ ADMINS, EMAIL, PHONE, can: rights.can, given: rights.given, holds, kept, ownContact,
   pool, q, quiet, session, sign, social });      // Login As
+const byLink = require('./apps/27238.link')({ admins: ADMINS, pool, q, session, sign, freeHandle, moved: () => { beat.at = 0; }, log: line => console.log(line) });      // a made-up account that a link opens, until a day
 const signInWith = other => require('./apps/4269')({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER,
   PHONE, UNTIL_BACK, ENTITY_CHAIN, beat, contactOf, findMember, freeHandle, ledgerAdmins, legend, memberBy, members, oneLine,
   pool, q, quiet, reach, sendEmail, sendText, session, sign, social, textsVia, ...other });      // Login / Register. (other: what a trial of it is handed instead, apps/3904955.journeys.js)
@@ -2272,7 +2274,7 @@ const agreements = require('./apps/7660434')({ pool, q, pub, LIMITS, OPEN, GRANT
 const myData = require('./apps/7663199')({ pool, q, pub, reads: (rows, me) => readFor(rows, me), keys: async () => { await keys(); return keyring; }, ai: { apps: () => ai.apps(), mine: me => ai.mine(me), listedOn: a => ai.listedOn(a) }, context,
   admin: me => isAdmin(me), fresh: me => isFresh(me), moved: () => { beat.at = 0; }, log: m => console.log(m), spaces: me => spaces.told(me) });
 // ...and whoever asks for it erased
-const erasing = require('./apps/7663199.erase')({ pool, q, home: HOME.id, sites: async () => [HOME, ...(await loadSites()).filter(s => Number(s.id) !== HOME.id)], session, admins: ADMINS, powered: async id => !!(await rights.given(id)).powers, holds: id => HELD.has(id), realPeople, limits: LIMITS, models: async () => (await api.aiSets()).flatMap(x => x.ids),
+const erasing = require('./apps/7663199.erase')({ pool, q, home: HOME.id, sites: async () => [HOME, ...(await loadSites()).filter(s => Number(s.id) !== HOME.id)], session, admins: ADMINS, powered: async id => !!(await rights.given(id)).powers, holds: id => HELD.has(id), lent: id => byLink.has(id), realPeople, limits: LIMITS, models: async () => (await api.aiSets()).flatMap(x => x.ids),
   connections: { remove: (me, handle) => pms.remove({ id: HOME.id }, me, { connection: handle, confirmed: true }) }, files: media, reached: async id => (await contactsOf(EMAIL, id)).length > 0, tell: (id, { subject, text, site = HOME }) => writeTo(id, { kind: 'safety', subject, text, site }),
   moved: () => { beat.at = 0; }, log: m => console.log(m) });
 const { aiChats } = require('./apps/5992479')({ ai, api, myData, q });      // AI Chats
@@ -2370,7 +2372,7 @@ const linkValues = require('./linkvalues')({ pool, q, pub, Refuse: pub.Refuse, G
 const merging = require('./merge')({ pool, q, pub, Refuse: pub.Refuse, born, ENTITY: ID.ENTITY, VOID: pub.VOID,
   isAdmin: async id => ADMINS.has(Number(id)) || await holds(Number(id), 'SuperpowerOfIdeation').catch(() => true),
   extraNames: async () => Object.keys((await legend()).words).filter(k => /^icon/.test(k)),
-  uniqueFields: () => uniq.fields(),
+  uniqueFields: () => uniq.fields(), lent: id => byLink.has(id),
   // who merges: whoever may take that key action, apps and the entities the code knows by name included
   superAdmin: async me => rights.may(me, 'MayMergeEntities'), powered: async id => await rights.kept(q, id) || !!(await rights.given(id)).powers,
   // after a merge the site reads again which entity each birth it knows is now, and every list and word it keeps
@@ -3080,7 +3082,7 @@ function ticketed(req) {                                // null: no ticket · fa
 }
 const { API_LIMIT, keyOwner, keyList, keyMake, keyMember, keyDrop, apiMay, inner, apiNames, whereOf, cameAt, apiDocs, apiPage,
   apiRun, gateway, keysDo } = require('./apps/3901682.keys')({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys,
-  legend, made, mayEdit, pathOf, connectionsPage, pool, q, quiet, readJson, state, tell: (...a) => tell(...a), tickets });      // the API: keys, and the gateway that answers /api/v1
+  legend, letIn: (...a) => byLink.stands(...a), made, mayEdit, pathOf, connectionsPage, pool, q, quiet, readJson, state, tell: (...a) => tell(...a), tickets });      // the API: keys, and the gateway that answers /api/v1
 
 /* ---------- agents: signing one in (oauth.js), and /mcp, where it finds Mench among its tools (mcp.js) ---------- */
 // The All AI Agents app (apps/3467947.js): what its page shows, and the intents that say how to connect each agent.
@@ -3255,7 +3257,7 @@ async function connectAsk(req, site, me, word) {
 const browserExt = require('./apps/7722704')({ q, pool, pub, born, siteKey, reader, api, webPages, shut: fileShut, apiMay,
   snap: { things, spaces, manage, keeps, may: mayMakeEntities, fresh: isFresh, bodies: (rows, me) => bodiesFor(rows, me), opens: me => newIntent.who(me), ai: { smallest: (...a) => ai.smallest(...a), aside: (...a) => ai.aside(...a) } },
   keys: () => keys(), can: (...a) => rights.can(...a), agents: async me => (await keyList(me)).keys.filter(k => k.may !== 'read').length,
-  vault: { list: me => sealed(me), act: (site, me, body) => sealedDo(site, me, body) }, told: (...x) => toldOfSafety(...x),
+  letIn: (...a) => byLink.stands(...a), vault: { list: me => sealed(me), act: (site, me, body) => sealedDo(site, me, body) }, told: (...x) => toldOfSafety(...x),
   enterApp: async () => applayer.enter(await appDir.find('ChromeExtension').catch(() => 0)), said: () => saidNow(),
   log: m => console.log(m), moved: () => { beat.at = 0; } });
 // What might be somebody else's doing in a member's name is told to them by email the moment it happens
@@ -3280,6 +3282,7 @@ const DOORS = new Map(Object.entries({
     'login/start': (site, me, body, x) => signingIn(() => loginStart(site, body, x.from, x.req)),
     'login/verify': (site, me, body, x) => signingIn(() => loginVerify(site, body, x.from, x.req), x.res),
     signup: (site, me, body, x) => signingIn(() => signup(site, body, x.from), x.res),
+    'login/link': (site, me, body, x) => (body.go === true ? signingIn(() => byLink.enter(site, body), x.res) : byLink.look(site, body)),      // a link to a made-up account: whom it opens, and once that is pressed, signed in as them
     new: (site, me, body) => newIntent.choose(site, me, body.who),      // who may read their last new intent: where the next one begins
     order: (site, me, body) => orderSave(site, me, body)                  // an administrator puts the entities under one in an order
   },
@@ -3358,6 +3361,7 @@ const DOORS = new Map(Object.entries({
     tolist: (site, me, body) => asApp('SendToList', () => toList.act(site, me, body)),      // Send to a List: whom an intent could go to, who would get it, and sending it (tolist.js)
     'logout/everywhere': async (site, me, body, x) => { const r = await asApp('logout', () => leaveEverywhere(site, me, body)); x.res.setHeader('set-cookie', session.out); return r; },      // on every device, on this site alone
     loginas: async (site, me, body, x) => { const r = await loginAs(site, me, body); x.res.setHeader('set-cookie', [r.cookie, r.back]); return { ok: true, handle: r.handle }; },
+    'loginas/link': (site, me, body) => asApp('LoginAs', () => (body.close ? byLink.close(site, me, body) : byLink.make(site, me, body))),
     'loginas/back': async (site, me, body, x) => { const r = await loginAsBack(site, x.req, me); x.res.setHeader('set-cookie', [r.cookie, session.out[1]]); return { ok: true, handle: r.handle }; }
   }
 }).flatMap(([who, list]) => Object.entries(list).map(([name, run]) => [name, { name, who, run }])));
@@ -3471,7 +3475,7 @@ const READS = new Map(Object.entries({
     'inbox/languages': (site, me) => inbox.languages(me), 'inbox/translation': (site, me, arg) => inbox.translationOf(me, some(arg, 'thread', 'to')),      // (a thread's messages as they were translated already: no AI is asked)
     'ai/writing': (site, me, arg) => ai.writingOf(me, arg('intent')),      // the answers being written at this moment, as far as each has come
     work: (site, me, arg) => atWork.of(site, me, arg('day')), phone: (site, me) => phone.devices(me),
-    drafts: (site, me) => drafts(me), firststeps: (site, me) => firstSteps(site, me), loginas: (site, me, arg) => told(loginAsList(me, arg('q'))),
+    drafts: (site, me) => drafts(me), firststeps: (site, me) => firstSteps(site, me), loginas: (site, me, arg) => told(loginAsList(me, arg('q'))), 'loginas/links': (site, me) => told(byLink.list(site, me)),
     vault: (site, me) => told(vaultList(me)), pins: async (site, me, arg) => !(await customizes(me)) ? { pins: [] } : arg('of') ? { fits: await opened.fitsOf(arg('of'), me) } : pinsWhole(site, me), created: (site, me, arg) => createdBy(me, arg('before'), arg('n')), drive: (site, me, arg) => drive.mine(me, some(arg, 'tab', 'before', 'n')),
     agreements: (site, me, arg, rest) => rest.length ? agreements.one(site, me, rest.join('/'), arg('by')) : agreements.mine(site, me, { ...some(arg, 'tab', 'before', 'n'), all: arg('all') === '1' }), aichats: (site, me, arg) => aiChats(me, some(arg, 'before', 'n')),
     calendar: (site, me, arg) => told(calendar.range(site, me, arg('from'), arg('to'), arg('show'), arg('today'), arg('mark') === '1', arg('only'))),

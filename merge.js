@@ -98,7 +98,7 @@ function codeNames(dir = __dirname) {
 }
 
 module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin = async () => false, extraNames = async () => [],
-  uniqueFields = async () => new Set(), superAdmin = async _me => false, powered = async _id => false, after = async _done => {}, log = () => {} }) => {
+  uniqueFields = async () => new Set(), lent = async _id => false, superAdmin = async _me => false, powered = async _id => false, after = async _done => {}, log = () => {} }) => {
   const { Say } = pub;
   // who may merge: whoever may take that key action, signed in on the site
   const mayMerge = async me => { if (!me || me.viaKey || me.viaLoop || !(await superAdmin(me).catch(() => false))) throw new Refuse(refused()); };
@@ -141,6 +141,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin = async ()
     if (!a || !b) return Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists");
     if (N(a.id) === N(b.id)) return Sx('SayAnEntityIsNotMergedIntoItself', "{An entity} is not merged into itself");
     if (!me.admin && (await powered(N(a.id)) || await powered(N(b.id)))) return theirs();
+    for (const u of [a, b]) if (await lent(N(u.id))) return Sx('SayIsAMadeUpAccountThatALinkOpensSoItIsMergedWi7omd', "@{} is a made-up account that a link opens, so it is merged with nobody", u.handle);      // whoever has the link would be the other one (apps/27238.link.js)
     return await keeps(run, me, a, aCount) || await takes(me, b);
   }
   // For each of these entities (rows with id and handle): how many links name it or were written by it (`links`), why it is

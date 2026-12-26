@@ -20,7 +20,7 @@
 const Sx = require('./say');
 const born = require('./born'), { made } = require('./memory'), { UNDER } = require('./ledgerorder');
 const { INCLUDE, FOLLOW } = require('./ids');
-const N = Number, IDEATION = 'superpowerofideation', LISTS = ['superpowers', 'keyactions', 'privatevalues'];
+const N = Number, LENT = 'maykeeppasswords', IDEATION = 'superpowerofideation', LISTS = ['superpowers', 'keyactions', 'privatevalues'];
 const low = (/** @type {string} */ h) => String(h || '').toLowerCase(), BETWEEN = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 
 /** @typedef {{ id: number, admin?: boolean, viaKey?: any, viaLoop?: any, powers?: string[], opens?: string[] } | null | undefined} Me */
@@ -32,8 +32,8 @@ const refused = () => Sx('SayOnlyMembersWhoWereGivenThatMayDoItSuperpower59rw', 
 /** @param {Me} me @param {string} action */
 const needs = (me, action) => { if (!may(me, action)) throw new (require('./publish').Refuse)(refused()); };
 
-/** @param {{ q: Mench.Query, admins: Set<number>, realPeople?: (ids: number[]) => Promise<{ human: Set<number> }> }} at */
-const rights = ({ q, admins, realPeople = async ids => ({ human: new Set(ids) }) }) => {
+/** @param {{ q: Mench.Query, admins: Set<number>, realPeople?: (ids: number[]) => Promise<{ human: Set<number> }>, lent?: (id: number) => Promise<boolean> }} at */
+const rights = ({ q, admins, realPeople = async ids => ({ human: new Set(ids) }), lent = async () => false }) => {
   const FIELDS = `u.id, lower(${born.BORN('u')}) AS born, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about`;
   /** the entities placed under a list, in its order @param {number} list */
   const under = async list => (list ? await q(`SELECT ${FIELDS} FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND ${BETWEEN} ORDER BY ${UNDER('l')}`, [list, INCLUDE]) : []).map(u => ({ ...u, id: N(u.id) }));
@@ -46,13 +46,17 @@ const rights = ({ q, admins, realPeople = async ids => ({ human: new Set(ids) })
   });
   /** @param {number} id @returns {Promise<{ powers?: string[], opens?: string[] }>} */
   async function given(id) {
-    const mine = (await actions()).filter(a => a.under.some(x => x.id === N(id) && admins.has(x.by))); if (!mine.length) return {};
+    const all = (await actions()).filter(a => a.under.some(x => x.id === N(id) && admins.has(x.by))), mine = all.length && await lent(id) ? all.filter(a => a.born === LENT) : all; if (!mine.length) return {};      // (lent: a made-up account that a link opens, apps/27238.link.js, keeps passwords and may do nothing else)
     return { powers: mine.map(a => a.born), opens: [...new Set(mine.flatMap(a => a.under.map(x => x.app)).filter(Boolean))] };
   }
   /** @param {number} id @param {string} action */
   const can = async (id, action) => admins.has(N(id)) || ((await given(id)).powers || []).includes(low(action));
   /** @param {string} action */
-  const who = async action => [...new Set([...admins, ...(await actions()).filter(a => a.born === low(action)).flatMap(a => a.under.filter(x => admins.has(x.by) && !x.app).map(x => x.id))])];
+  const who = async action => {
+    const all = (await actions()).filter(a => a.born === low(action)).flatMap(a => a.under.filter(x => admins.has(x.by) && !x.app).map(x => x.id)), out = new Set(admins);
+    for (const id of all) if (low(action) === LENT || !(await lent(id))) out.add(id);
+    return [...out];
+  };
   /** @param {Mench.Query} run @param {number} id @param {string[]} [lists] */
   const held = async (run, id, lists = []) => (await run(`SELECT 1 FROM mench.entities u WHERE u.id = $1 AND (${born.BORN('u')} LIKE 'superpowerof%' OR ${born.BORN('u')} = ANY($2)
     OR EXISTS (SELECT 1 FROM mench.links l JOIN mench.entities k ON k.id = l.entity_in WHERE l.entity_out = u.id AND l.type = $3 AND ${BETWEEN} AND ${born.BORN('k')} = 'keyactions'))`, [id, lists, INCLUDE])).length > 0;

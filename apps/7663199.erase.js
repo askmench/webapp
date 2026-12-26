@@ -29,10 +29,11 @@ const ids$ = rows => rows.map(r => N(r.id));
 
 /* pool, q        the database.  home     the id of the home site.  sites()  every site.  session  apps/4269.session.js
    admins         who administers the site.  powered(id)  was it given a key action, or is it one?  holds(id)  does the site itself read this entity?
+   lent(id)       is it a made-up account that a link opens?
    realPeople     who among these has an account.  limits  the types that say who reads an intent.  models()  every AI model and its versions
    connections    { remove(me, handle) }: a connection ended as its member would.  files  media.js: { namesIn(text), drop(name), undeletable() }
    tell(id, { subject, text, site })  an email to them.  reached(id)  do they keep an address? */
-module.exports = ({ pool, q, home, sites, session, admins, powered, holds, realPeople, limits, models, connections, files, tell, reached, moved = () => {}, now = Date.now, wait = ms => new Promise(done => setTimeout(done, ms)), log = () => {} }) => {
+module.exports = ({ pool, q, home, sites, session, admins, powered, holds, lent = async () => false, realPeople, limits, models, connections, files, tell, reached, moved = () => {}, now = Date.now, wait = ms => new Promise(done => setTimeout(done, ms)), log = () => {} }) => {
   const write = work => together(pool, work), Say = pub.Say;
   const cut = async (list, size, work) => { for (let i = 0; i < list.length; i += size) await work(list.slice(i, i + size)); };
 
@@ -114,6 +115,7 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, realP
     if (!u) throw new Say(Sx('SayThereIsNoSuchMember', "There is no such {member}"));
     const own = N(u.id) === N(me.id);
     if (!own && !may(me, ACTION)) throw new pub.Refuse(refused());
+    if (own && await lent(N(u.id))) throw new pub.Refuse(Sx('SayThisAccountIsNobodysALinkOpensItWhoeverMadeT9qkf', "This account is nobody's: a link opens it. Whoever made the link has it erased"));      // (apps/27238.link.js)
     if (!own && !me.admin && await powered(N(u.id))) throw new pub.Refuse(theirs());
     return { u, own };
   }

@@ -18,8 +18,8 @@ const SESSION = /(?:^|;\s*)mench_session=((\d+)\.(\d+)(?:\.(\d+)\.(\d+))?)\.([A-
 const same = (/** @type {string} */ a, /** @type {string} */ b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const cookiesOf = (/** @type {any} */ req) => String((req && req.headers && req.headers.cookie) || '');
 
-/** @param {{ admins: Set<number>, kept: Mench.Query, pool: any, q: Mench.Query, sign: (text: string) => Promise<string>, given?: (id: number) => Promise<any>, now?: () => number }} at */
-module.exports = ({ admins, kept, pool, q, sign, given = async () => ({}), now = Date.now }) => {
+/** @param {{ admins: Set<number>, kept: Mench.Query, pool: any, q: Mench.Query, sign: (text: string) => Promise<string>, given?: (id: number) => Promise<any>, letIn?: (id: number, begun: { since: number }) => Promise<boolean>, now?: () => number }} at */
+module.exports = ({ admins, kept, pool, q, sign, given = async () => ({}), letIn = async () => true, now = Date.now }) => {
   // How long a sign-in lasts is the ledger's: the value on the link to @LoginCookieExpiryDays (377 days). Browsers keep a
   // cookie for 400 days at the most, and without a number on the ledger it is 30.
   const days = () => made('how long a sign-in lasts', async () => {
@@ -51,7 +51,7 @@ module.exports = ({ admins, kept, pool, q, sign, given = async () => ({}), now =
     try {
       if (!same(await sign(m[1]), m[6]) || (m[5] && Number(m[5]) !== Number(site.id))) return null;
       const id = Number(m[2]), since = m[4] ? Number(m[4]) : Number(m[3]) - await days() * DAY;      // (one that does not say when it began lasts as long as every other)
-      if (await over(id, site, since)) return null;
+      if (await over(id, site, since) || !(await letIn(id, { since }))) return null;      // (letIn: a made-up account is open for as long as its link is, apps/27238.link.js)
       const [u] = await kept(`SELECT id, handle, name, cover FROM mench.entities WHERE id = $1`, [id]);
       if (!u) return null;
       const admin = admins.has(id);      // (what somebody else was given: the key actions they may take, and the apps those open, rights.js)

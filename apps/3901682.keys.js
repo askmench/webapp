@@ -9,7 +9,7 @@ const applayer = require('../applayer'), born = require('../born'), ledgerOrder 
 const Sx = require('../say');
 
 const MAY = require('../numbers')({ keys: 'KeysAMemberHolds', open: 'QuestionsAMinuteWithoutAKey', key: 'QuestionsAMinuteWithAKey' });
-module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys, legend, made, mayEdit, pathOf, connectionsPage, pool, q, quiet,
+module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys, legend, letIn = async () => true, made, mayEdit, pathOf, connectionsPage, pool, q, quiet,
   readJson, state, tell, tickets }) => {
   const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && healthPass.delete(String(req.headers['x-mench-health']));
   /* ---------- the API: a member's keys, and the gateway that answers /api/v1 ---------- */
@@ -28,7 +28,8 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
   const keyOpen = value => { try { const v = JSON.parse(value); return v && typeof v.d === 'string' ? v : null; } catch (e) { return null; } };
   // when each key was last used, while this server runs: what Connectors says of an agent's connection
   const keyUsed = new Map();
-  async function keyOwner(token) {
+  const keyOwner = async token => { const k = await ownerOf(token); return k && await letIn(k.member, { link: k.link }) ? k : null; };      // (letIn: a key of a made-up account is good for as long as the link that opens it, apps/27238.link.js)
+  async function ownerOf(token) {
     if (!/^mench_[A-Za-z0-9_-]{43}$/.test(String(token))) return null;
     const d = keyDigest(token), hit = keyMemo.get(d);
     if (hit && Date.now() - hit.at < 20000) { if (hit.member) { if (keyUsed.size > 20000) keyUsed.clear(); keyUsed.set(hit.link, Date.now()); } return hit.member ? hit : null; }      // remembered for twenty seconds: a key revoked here stops at once (keyDrop), one whose link was voided by hand within that time

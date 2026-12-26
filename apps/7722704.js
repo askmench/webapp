@@ -84,7 +84,7 @@ function letterOf(what, { name = '', link = '', space = '' } = {}) {
 }
 
 module.exports = function browserExt(d) {
-  const { q, pool, pub, born, keys, siteKey, reader, api, vault, webPages, shut = async () => false, apiMay, enterApp, can = async () => false, agents = async () => 0, said = async () => ({}), log = () => {}, moved = () => {}, told = () => {} } = d;
+  const { q, pool, pub, born, keys, siteKey, reader, api, vault, webPages, shut = async () => false, letIn = async () => true, apiMay, enterApp, can = async () => false, agents = async () => 0, said = async () => ({}), log = () => {}, moved = () => {}, told = () => {} } = d;
   // what those texts say today, where that is something else than the extension was written with: the text renamed, or what it
   // speaks of (a word in braces, terms.js). Each is sent whole, so that a browser that has an older one says it too
   const says = async () => { const now = await said().catch(() => ({})), out = {};
@@ -224,7 +224,7 @@ module.exports = function browserExt(d) {
         return json(res, 405, { ok: false });
       }
       const m = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization || '')), who = m ? await owner(m[1]) : null;
-      if (!who) return json(res, 401, { ok: false, error: Sx('SayThisBrowserIsNotConnectedConnectItAgainFromM397y', "This browser is not connected. Connect it again from {Mench}"), connect: true });
+      if (!who || !(await letIn(who.member.id, { link: who.link }))) return json(res, 401, { ok: false, error: Sx('SayThisBrowserIsNotConnectedConnectItAgainFromM397y', "This browser is not connected. Connect it again from {Mench}"), connect: true });
       const x = who.member, off = who.signer ? signs(who, req) : '';
       if (off) return json(res, 401, { ok: false, error: Sx('SayThisDidNotComeFromTheBrowserThatWasConnected', "This did not come from the browser that was connected"), ...(off === 'clock' ? { clock: Date.now() } : { connect: !req.headers['x-mench-signed'] }) });
       used.set(who.link, Date.now()); if (used.size > 20000) used.clear();

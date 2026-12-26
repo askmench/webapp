@@ -27,6 +27,7 @@
  "NewAccountsFromOneAddress": 5,
  "NewAccountsAnHour": 120,
  "HoursBackFromLoginAs": 12,
+ "DaysASignInLinkLasts": 90,
  "MinutesToLetAnAgentIn": 30,
  "SecondsToTakeUpAYes": 60,
  "AgentsAMemberConnects": 20,
