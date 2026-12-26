@@ -1,0 +1,18 @@
+{
+  "ColorBg": "#ffffff, #000000",
+  "ColorInk": "#000000, #f2f3f5",
+  "ColorMuted": "#5d6673, #8b95a3",
+  "ColorLine": "#e7e9ec, #262a30",
+  "ColorSoft": "#f5f6f7, #121418",
+  "ColorHover": "#f0f1f3, #181b20",
+  "ColorBlue": "#1f6bff, #5b93ff",
+  "ColorRed": "#e5383b",
+  "ColorGreen": "#0f9d63, #2fc487",
+  "ColorYellow": "#ffc21a",
+  "ColorAmber": "#dd8a0b",
+  "ColorWarn": "#9a6a00, #ffc21a",
+  "ColorSky": "#1d9bf0",
+  "ColorPink": "#e0245e",
+  "ColorNight": "#0b0f2e",
+  "ColorLit": "#8fb8ff"
+}

@@ -6,6 +6,7 @@
 // is not tried again for an hour. Verify an address in SES and it is used from the next message on: nothing to configure.
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
+const colors = require('./colors');                          // an email knows no stylesheet: its colors are written into it
 
 const ADDRESS = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 const refused = new Map();                                   // address -> when SES last said it is not verified
@@ -50,7 +51,7 @@ function notice({ site, by, words, files, origin, messages }) {
 // How an email is stopped, with one press: the last line of it says where, and two headers
 // tell the reader's mail service, whose own Unsubscribe button then does it with nothing opened (RFC 8058).
 const stoppable = ({ text, html, link }) => ({ text: text + '\n\n' + Sx('SayStopTheseEmails9w04', "Stop these emails: {}", link),
-  html: html ? html + '<p style="max-width:640px;margin:18px auto 0;font:12px/1.5 Arial,sans-serif"><a href="' + esc(link) + '" style="color:#777">' + esc(Sx('SayStopTheseEmails', "Stop these emails")) + '</a></p>' : '',
+  html: html ? html + '<p style="max-width:640px;margin:18px auto 0;font:12px/1.5 Arial,sans-serif"><a href="' + esc(link) + '" style="color:' + colors.of('muted') + '">' + esc(Sx('SayStopTheseEmails', "Stop these emails")) + '</a></p>' : '',
   headers: [{ Name: 'List-Unsubscribe', Value: '<' + link + '>' }, { Name: 'List-Unsubscribe-Post', Value: 'List-Unsubscribe=One-Click' }] });
 
 // The email a loop sends: the answer its agent wrote, and under it the ledger's numbers as Mench read them, drawn as bars. The
@@ -68,30 +69,30 @@ function report({ site, title, words, rows, since, link, why }) {
     link ? Sx('SayOpenItOn9uzk', "Open it on {}", where) + ': ' + link : '', line(why)].filter(Boolean).join('\n\n');
   const bar = r => { const g = Number(r.growth) || 0, w = Math.max(2, Math.round(Math.abs(g) / top * 100));
     return '<tr><td style="padding:6px 10px 6px 0;font:600 14px Arial,sans-serif;white-space:nowrap">' + esc(r.name) + '</td>'
-      + '<td style="padding:6px 0;width:60%"><table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr><td width="' + w + '%" style="background:' + (g < 0 ? '#c0392b' : '#1f6bff') + ';height:18px;border-radius:3px;font-size:0;line-height:0">&nbsp;</td><td style="font-size:0;line-height:0">&nbsp;</td></tr></table></td>'
+      + '<td style="padding:6px 0;width:60%"><table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr><td width="' + w + '%" style="background:' + (g < 0 ? colors.of('red') : colors.of('blue')) + ';height:18px;border-radius:3px;font-size:0;line-height:0">&nbsp;</td><td style="font-size:0;line-height:0">&nbsp;</td></tr></table></td>'
       + '<td style="padding:6px 0 6px 10px;font:600 14px Arial,sans-serif;white-space:nowrap;text-align:right">' + esc(pct(r.growth)) + '</td>'
-      + '<td style="padding:6px 0 6px 14px;font:13px Arial,sans-serif;color:#555;white-space:nowrap;text-align:right">' + esc(num(r.now)) + ' <span style="color:#999">' + esc(Sx('SayFrom372w', "from {}", num(r.before))) + '</span></td></tr>'; };
-  const html = '<div style="max-width:640px;margin:0 auto;font:15px/1.5 Arial,sans-serif;color:#111">'
+      + '<td style="padding:6px 0 6px 14px;font:13px Arial,sans-serif;color:' + colors.of('muted') + ';white-space:nowrap;text-align:right">' + esc(num(r.now)) + ' <span style="color:' + colors.of('muted') + '">' + esc(Sx('SayFrom372w', "from {}", num(r.before))) + '</span></td></tr>'; };
+  const html = '<div style="max-width:640px;margin:0 auto;font:15px/1.5 Arial,sans-serif;color:' + colors.of('ink') + '">'
     + '<h1 style="font:700 20px Arial,sans-serif;margin:0 0 12px">' + esc(subject) + '</h1>'
     + String(words || '').trim().split(/\n{2,}/).filter(Boolean).map(p => '<p style="margin:0 0 12px">' + esc(p).replace(/\n/g, '<br>') + '</p>').join('')
     + (list.length ? '<h2 style="font:700 15px Arial,sans-serif;margin:18px 0 6px">' + esc(since || Sx('SayTheLedgerNowAndSevenDaysAgo9a8v', "The {ledger}, now and seven days ago")) + '</h2><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse">' + list.map(bar).join('') + '</table>' : '')
-    + (link ? '<p style="margin:18px 0 0"><a href="' + esc(link) + '" style="color:#1f6bff">' + esc(Sx('SayOpenItOn9uzk', "Open it on {}", where)) + '</a></p>' : '')
-    + (why ? '<p style="margin:18px 0 0;font-size:12px;color:#777">' + esc(line(why)) + '</p>' : '') + '</div>';
+    + (link ? '<p style="margin:18px 0 0"><a href="' + esc(link) + '" style="color:' + colors.of('blue') + '">' + esc(Sx('SayOpenItOn9uzk', "Open it on {}", where)) + '</a></p>' : '')
+    + (why ? '<p style="margin:18px 0 0;font-size:12px;color:' + colors.of('muted') + '">' + esc(line(why)) + '</p>' : '') + '</div>';
   return { subject, text, html };
 }
 
 // An intent sent to a list (tolist.js): its words as they read, an address in them a link, its photos, and the
 // intents it leads on to. photos: [url]. on: [{ title, link }]. why, address: who sent it to whom, and where they are, at the foot
-const linked = t => esc(t).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g, u => '<a href="' + u + '" style="color:#1f6bff">' + u + '</a>');
+const linked = t => esc(t).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g, u => '<a href="' + u + '" style="color:' + colors.of('blue') + '">' + u + '</a>');
 function letter({ site, title, words, photos = [], on = [], link, why, address }) {
   const line = t => String(t || '').replace(/[\r\n\t]+/g, ' ').trim(), open = Sx('SayOpenItOn9uzk', "Open it on {}", line(site) || 'Mench'), foot = [line(why), line(address)].filter(Boolean);
   const text = [String(words || '').trim(), on.map(x => line(x.title) + ': ' + x.link).join('\n'), open + ': ' + link, foot.join('\n')].filter(Boolean).join('\n\n');
-  const html = '<div style="max-width:640px;margin:0 auto;font:16px/1.55 Arial,sans-serif;color:#111"><h1 style="font:700 24px/1.25 Arial,sans-serif;margin:0 0 16px">' + esc(line(title)) + '</h1>'
+  const html = '<div style="max-width:640px;margin:0 auto;font:16px/1.55 Arial,sans-serif;color:' + colors.of('ink') + '"><h1 style="font:700 24px/1.25 Arial,sans-serif;margin:0 0 16px">' + esc(line(title)) + '</h1>'
     + String(words || '').trim().split(/\n{2,}/).filter(Boolean).map(p => '<p style="margin:0 0 14px">' + linked(p).replace(/\n/g, '<br>') + '</p>').join('')
     + photos.map(u => '<p style="margin:0 0 14px"><img src="' + esc(u) + '" alt="" width="640" style="display:block;width:100%;max-width:640px;height:auto;border:0;border-radius:12px"></p>').join('')
-    + on.map(x => '<p style="margin:0 0 10px"><a href="' + esc(x.link) + '" style="color:#1f6bff;font-weight:700">' + esc(line(x.title)) + '</a></p>').join('')
-    + '<p style="margin:20px 0 0"><a href="' + esc(link) + '" style="color:#1f6bff">' + esc(open) + '</a></p>'
-    + foot.map(x => '<p style="margin:18px 0 0;font-size:12px;color:#777">' + esc(x) + '</p>').join('') + '</div>';
+    + on.map(x => '<p style="margin:0 0 10px"><a href="' + esc(x.link) + '" style="color:' + colors.of('blue') + ';font-weight:700">' + esc(line(x.title)) + '</a></p>').join('')
+    + '<p style="margin:20px 0 0"><a href="' + esc(link) + '" style="color:' + colors.of('blue') + '">' + esc(open) + '</a></p>'
+    + foot.map(x => '<p style="margin:18px 0 0;font-size:12px;color:' + colors.of('muted') + '">' + esc(x) + '</p>').join('') + '</div>';
   return { subject: line(title).slice(0, 180), text, html };
 }
 

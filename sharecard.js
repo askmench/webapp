@@ -13,6 +13,7 @@
    limited intent are the same to whoever asks here, the site's own name and nothing more. The picture of an intent is its first
    photo; of an entity, its own; of anything else, the site's: what stands behind its home page, or its logo. */
 const Sx = require('./say');
+const colors = require('./colors');                          // the colors of the site, as the ledger says them
 
 const isUrl = v => /^https:\/\/\S+$/.test(v || '');
 const flat = (v, most) => { const t = String(v || '').replace(/\u200b/g, '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + '…' : t; };
@@ -60,7 +61,7 @@ module.exports = ({ q, intent, shut = async () => false, appOf = async () => 0, 
     const pic = [site.cover, site.logo].find(isUrl) || '', icon = (src, n, purpose) => ({ src, sizes: n + 'x' + n, type: 'image/png', ...(purpose ? { purpose } : {}) }), shortcuts = [];
     const icons = site.logo === '/logo.svg' ? [icon('/icon-512.png', 512), icon('/apple-touch-icon.png', 180), icon('/icon-mask-512.png', 512, 'maskable')] : !pic ? [] : sized(pic, 1, 1) === pic ? [{ src: pic, sizes: 'any' }] : [512, 192].map(n => icon(sized(pic, n, n, 'png'), n));
     for (const born of ['tasks', 'Messages', 'Notifications']) { const url = await pathOf(born), id = await appOf(url.slice(1)), [u] = id ? await q(`SELECT coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = $1`, [id]) : []; if (u) shortcuts.push({ name: u.name, url }); }
-    return { id: '/', name: site.name, short_name: flat(site.name, 14), description: site.tagline || undefined, start_url: '/', scope: '/', display: 'standalone', background_color: '#ffffff', theme_color: '#ffffff', icons, shortcuts };
+    return { id: '/', name: site.name, short_name: flat(site.name, 14), description: site.tagline || undefined, start_url: '/', scope: '/', display: 'standalone', background_color: colors.of('bg'), theme_color: colors.of('bg'), icons, shortcuts };
   }
   return { link, head, manifest, icon: (site, n) => sized(site.logo, n, n, 'png') };
 };

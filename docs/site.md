@@ -87,6 +87,14 @@ So another font is an entity placed under one of the two fields and listed under
 - **The size** multiplies every size of text. `web/styles.css` writes its sizes plainly, in pixels (`font-size: 14px`); the server sends the file with each one multiplied by `--fs`, so nothing written there has to remember the size. Sizes that follow the window (`clamp`, `min`) are left as they are. On a phone, a size under the usual one never takes a box someone types in below 16px.
 - **Checked before it reaches a page.** A family is letters, digits and spaces; a size is a number in its range. A value that is anything else is not used, and the server says so in its log at the start, where it lists every font and size the ledger offers and how many chose each.
 
+## Colors
+
+The colors are the entities under `@Colors` (`colors.js`): each one's name says what it is for (Background, Text, Quiet Text, Blue), and the value of its link is how it looks, on a light page and, after a comma, on a dark one. One value alone holds on both.
+
+- **Changing one** changes every page within seconds: the server sends the stylesheet with the colors of now under a new address, and a page that is open takes the new sheet by itself (`designOwn` in `page/shell.js`).
+- **A site wears its own** where a link leads from a color to the site with a value of its own: it holds on that site alone, over the others.
+- **What is no color is not worn**: a color given a value that is none, or taken off the list, goes on as the last it had. An email, which knows no stylesheet, has its colors written into it.
+
 ## Asking first
 
 Taking something back is asked first. Unfollowing and unsubscribing open a sheet at the foot of the window with the button that does it; removing an entity, an intent or a link opens a window that says what will happen. The server refuses a removal that does not say it was confirmed.

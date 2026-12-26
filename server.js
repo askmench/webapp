@@ -92,6 +92,7 @@ function slow(sql, ms, waited = 0) {
 // minutes behind whoever asks, and at once when a chain changes what it was made of. Whatever is asked while something is
 // being made of the ledger's entities (kept.made: the menus, the words, the apps) is kept; anything else is asked afresh.
 const numbers = require('./numbers');                         // every number the site decides by, as the ledger has it
+const colors = require('./colors');                           // the colors it is drawn in, the same way
 const memory = require('./memory'), kept = memory.use(memory({ q: ask, log: line => console.log('[memory] ' + line) })), { made } = memory;
 const q = (sql, args = []) => kept.here(sql) ? kept(sql, args) : kept.once(sql, args);
 const emoji = require('./emoji')({ q, pool });      // every emoji, an entity under its group
@@ -170,7 +171,7 @@ const mayBeShut = u => /^(https?:\/)?\//.test(u.cover || '') || /^https?:\/\//.t
 /* ---------- the pulse: how the server and every open page know the ledger has changed ---------- */
 // It moves with every chain (pulse.js): what a page lists of intents is read again when it moves. What the new chains are
 // about is told to the memory, which drops what they touch.
-const { beat, pulse, hush } = require('./pulse')({ q: ask, on: () => !!pool, changed: about => { if (!about) born.heard(); else for (const [, handle] of about) if (handle) born.heard(handle); kept.changed(about); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); lookApps().catch(e => console.error('[apps] not read again: ' + quiet(e))); } });
+const { beat, pulse, hush } = require('./pulse')({ q: ask, on: () => !!pool, changed: about => { if (!about) born.heard(); else for (const [, handle] of about) if (handle) born.heard(handle); kept.changed(about); colors.look(q).catch(e => console.error('[colors] not read again: ' + e.message)); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); lookApps().catch(e => console.error('[apps] not read again: ' + quiet(e))); } });
 // Called before a page or an API answer is prepared: when the pulse has moved, forget what was remembered of intents.
 async function fresh() {
   const v = await pulse();
@@ -880,7 +881,7 @@ async function legendRead() {
   for (const r of await q(`SELECT u.id, u.handle, u.name, u.cover, u.bio, ${born.BORN('u')} AS born FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [await born.idOf(q, 'Interface') || 0, pub.INCLUDE])) if (/^icon[a-z0-9]/.test(r.born || '')) words[r.born] = asWord(r);
   const keyById = new Map(keys.filter(k => idOfWord(k)).map(k => [idOfWord(k), k.toLowerCase()]));      // an entity by the name this code has for it
   const set = await under(LEDGER.defaults), num = (id, low, high, or) => { const v = Number((set.find(x => x.id === id) || {}).value); return v >= low && v <= high ? v : or; };
-  let trees = null;
+  let trees = null; await colors.look(q);                    // (read here too, so that a color that changes makes this reading anew)
   const data = { words, said: await saidNow().catch(e => { console.error('[words] ' + e.message); return {}; }), terms: await meantNow().catch(e => { console.error('[words] ' + e.message); return {}; }), statsEvery: num(LEDGER.stats, 2000, 600000, 8000), perPage: num(LEDGER.perPage, 5, 200, 34),
     codeSeconds: num(LEDGER.codeSeconds, 60, 3600, 600), nameMax: num(LEDGER.nameMax, 20, 400, 233), nameMin: num(LEDGER.nameMin, 1, 20, 2),
     menus: await manage.menus(),
@@ -896,6 +897,7 @@ async function legendRead() {
     about: await explained().catch(() => ''),                                         // the intent that says what Mench is, for the button of the home page that leads to it
     // every list among the entities this code names, in the order of its followers (ledgerorder.js): the page draws a menu made
     // of a list's entities in this order and in no order of its own
+    look: sheetV(),                                                                     // the stylesheet of now: a page that is open takes it when a color changed (page/shell.js, designOwn)
     under: await listsInOrder(keyById),
     // every menu, each a tree of entities on the ledger read whole: the page draws a menu from its tree and types nothing of it
     // (menus.js), and finds a menu's own name there too. Where the ledger cannot be read, as menus.js has them. A menu of one
@@ -2907,6 +2909,7 @@ async function start() {
     applayer.as(0, () => require('./db/keep').keep(pool, line => console.log('[start] ' + line))).then(done => (done.indexes.length ? searchReady() : null)).catch(failed('start', 'the database was not brought to db/schema.sql: '));      // its own functions and its indexes (db/keep.js), beside the start: nothing waits for it
     await keys();
     await readAdmins('at the start').catch(failed('admins', 'not read at the start, tried again in a minute: '));      // who is an administrator: the ledger says (see ADMINS)
+    await colors.look(q).catch(failed('colors', 'the colors of the site were not read: '));
     await numbers.look(q).then(n => console.log('[numbers] ' + n.held + ' of the ' + n.asked + ' numbers the site decides by are read' + (n.lost.length ? '; as they last were: @' + n.lost.join(', @') : '') + (n.missing.length ? '; not on the ledger: @' + n.missing.join(', @') : '')));      // numbers.js: before anything asks for one
     await lookApps();                                            // which apps are open (apps/6287.js)
     await require('./apps/3900164.pmsmodel').look(q).catch(failed('pms', 'the fields a connection brings in were not read: '));      // before any of them is asked for
@@ -2972,14 +2975,16 @@ const PLATFORM = 'Mench (https://mench.com)';
 // The page names its stylesheet and scripts with the version that is running, so a new deploy shows at the next page load
 // and nobody keeps looking at the files of the one before. Render names the commit; elsewhere the start time stands in.
 const packed = new Map();                                    // static files, compressed once per way of compressing
-// The stylesheet is sent with every size of text multiplied by --fs (fonts.js, scaled) and without its comments, worked out once for each version of the file
+// The stylesheet is sent with the colors of the ledger (colors.js), with every size of text multiplied by --fs (fonts.js, scaled) and without its comments,
+// worked out once for each version of the file and of the colors. A page names it with both (sheetV), so a browser takes it anew when either changed
 const SHEET = path.join(WEB, 'styles.css'), sheets = new Map();
 function sheetOf(data, stat) {
-  const key = stat ? stat.size + ':' + stat.mtimeMs : String(data.length);
-  if (!sheets.has(key)) { if (sheets.size > 8) sheets.clear(); sheets.set(key, Buffer.from(pageparts.bareCss(fontsOf.scaled(data.toString('utf8'))))); }
+  const key = colors.mark() + ':' + (stat ? stat.size + ':' + stat.mtimeMs : String(data.length));
+  if (!sheets.has(key)) { if (sheets.size > 8) sheets.clear(); sheets.set(key, Buffer.from(pageparts.bareCss(fontsOf.scaled(colors.dress(data.toString('utf8')))))); }
   return sheets.get(key);
 }
 const BUILD = String(process.env.RENDER_GIT_COMMIT || Date.now().toString(36)).replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
+const sheetV = () => BUILD + '-' + colors.mark();
 // A cover may be a reference to an entity that stands for a photo ("@Image0ba0…"). Wherever an answer carries such a cover,
 // it leaves with the picture's address in its place and the reference beside it (coverRef), so every page draws it as it
 // draws any picture. Answers with no such cover, which is nearly all of them, are sent as they are.
@@ -3643,7 +3648,7 @@ const serve = async (req, res) => {
     if (url === '/api/pulse') return json(res, 200, { v: beat.v, l: pool && state.ledger ? ((await legend().catch(() => null)) || {}).mark || '' : '' });
     const site = await siteFor(req);
     if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.menu = await siteMenu(site, !url.startsWith('/api/')).catch(e => { console.error('[menu] ' + quiet(e)); return { hide: [], add: [] }; });      // what this site leaves out of the menu, and adds to it
-    if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.design = await fonts.pieces(site.id).catch(() => null);                                 // the fonts and the size this site chose in its own profile
+    if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.design = await fonts.pieces(site.id).then(async d => ({ ...d, colors: await made('the colors of ' + site.id, () => colors.own(q, site.id)) })).catch(() => null);                                 // the fonts and the size this site chose in its own profile
     if (url === '/emoji.json' && pool && state.ledger) { const list = await emoji.json(); res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-powered-by': PLATFORM }); return res.end(list); }      // what an emoji is chosen from (emoji.js)
     if (url === '/manifest.webmanifest') {                                         // what a phone needs to keep this site as an app of its own
       res.writeHead(200, { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=600', 'x-powered-by': PLATFORM });
@@ -3866,16 +3871,16 @@ const serve = async (req, res) => {
       readIt(file, async (e, data) => {
         if (e) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end(Sx('SayNotFound', "Not found")); }
         const type = MIME[path.extname(file)] || 'application/octet-stream', html = type.startsWith('text/html'), wordy = /^(text\/|application\/(json|javascript)|image\/svg)/.test(type);
-        const head = { 'content-type': type, 'cache-control': html ? 'no-cache' : u.searchParams.get('v') === BUILD ? 'public, max-age=31536000, immutable' : 'public, max-age=300', vary: 'Accept-Encoding', ...(html ? { 'x-powered-by': PLATFORM } : {}),
+        const head = { 'content-type': type, 'cache-control': html ? 'no-cache' : u.searchParams.get('v') === (file === SHEET ? sheetV() : BUILD) ? 'public, max-age=31536000, immutable' : 'public, max-age=300', vary: 'Accept-Encoding', ...(html ? { 'x-powered-by': PLATFORM } : {}),
           // where a member answers an agent that asks to connect, the page is never drawn inside another page (the page itself refuses as well: the page's code, agentAsk)
           ...(html && u.searchParams.has('connect') ? { 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' } : {}) };
         if (file === SHEET) data = sheetOf(data, stat);                              // the stylesheet as it is sent: every size of text it sets follows the size a reader chose
         if (!html && wordy) {                                                         // the same bytes for everyone: compressed once, at the best quality, and kept
-          const enc = /\bbr\b/.test(req.headers['accept-encoding'] || '') ? 'br' : /\bgzip\b/.test(req.headers['accept-encoding'] || '') ? 'gzip' : '', key = file + '|' + enc + '|' + data.length;
+          const worn = file === SHEET ? sheetV() : BUILD, enc = /\bbr\b/.test(req.headers['accept-encoding'] || '') ? 'br' : /\bgzip\b/.test(req.headers['accept-encoding'] || '') ? 'gzip' : '', key = file + '|' + enc + '|' + data.length + '|' + worn;
           let out = packed.get(key);
           if (!out) { out = enc ? (await squeeze({ headers: { 'accept-encoding': enc } }, data, 11))[0] : data; packed.set(key, out); }
           if (enc && out !== data) head['content-encoding'] = enc;
-          head['content-length'] = out.length; head.etag = '"' + BUILD + '-' + data.length + '"';
+          head['content-length'] = out.length; head.etag = '"' + worn + '-' + data.length + '"';
           if (req.headers['if-none-match'] === head.etag) { res.writeHead(304, head); return res.end(); }
           res.writeHead(200, head); return res.end(out);
         }
@@ -3887,8 +3892,8 @@ const serve = async (req, res) => {
           const says = pool && state.ledger && !reader ? await linkSays(site, u, url).catch(e => { console.error('[link] what a link says was not read: ' + quiet(e)); return null; }) : null;
           const fillIn = { name: esc(site.name), title: esc(says && says.title !== site.name ? says.title + ' | ' + site.name : site.name), says: esc(says ? says.title : site.name), about: esc(says ? says.about : site.tagline || site.name), card: says ? sharecard.head(says, site, esc) : '',
             icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? sharecard.icon(site, 180) : '/apple-touch-icon.png'),
-            site: JSON.stringify(await siteSaid(site)).replace(/</g, '\\u003c'), words: words && words === legendHeld.data ? legendHeld.inline : JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD, design: worn, pulse: beat.v, home: esc(Sx('SayHome', "Home")), menu: esc(Sx('SayMainMenu', "Main menu")) };
-          let page$ = data.toString('utf8').replace(/\{\{(name|title|says|about|card|icon|touch|site|words|v|design|pulse|home|menu)\}\}/g, (all, key) => fillIn[key]);
+            site: JSON.stringify(await siteSaid(site)).replace(/</g, '\\u003c'), words: words && words === legendHeld.data ? legendHeld.inline : JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD, sheet: sheetV(), bg: colors.of('bg'), bgdark: colors.of('bg', true), design: worn, pulse: beat.v, home: esc(Sx('SayHome', "Home")), menu: esc(Sx('SayMainMenu', "Main menu")) };
+          let page$ = data.toString('utf8').replace(/\{\{([a-z]+)\}\}/g, (all, key) => key in fillIn ? fillIn[key] : all);
           if (pool && state.ledger && decodeURIComponent(u.pathname).toLowerCase() === String(await pathOf('AllModels').catch(() => '')).toLowerCase()) page$ = await allModelsPage(page$, site).catch(e => { console.error('[models] the index page was not filled: ' + quiet(e)); return page$; });
           const [out, enc] = await squeeze(req, Buffer.from(page$), 5);
           if (enc) head['content-encoding'] = enc;

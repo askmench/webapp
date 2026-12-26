@@ -150,6 +150,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
   `apps/<id>.menus.js`. See "Adding a menu".
 - `emoji.js` every emoji, an entity under its group: what the emoji list is made of, and Unicode's own list read once a day for new ones.
 - `fonts.js` the header font, the body font and the size of the text.
+- `colors.js` the colors the site is drawn in, each an entity under `@Colors` with how it looks on a light page and on a dark one. See "Drawing in a color".
 - `ranges.js` the ranges of time a page adds its numbers up over.
 
 **AI**
@@ -353,6 +354,16 @@ How many, how often, how long, how large, after how many days: a number a person
 4. A sentence that says the number is given it: `Sx('', "At most {} {intents} an hour", MAY.intents)`.
 
 What stays in the code is what is no decision: a type's id, a day in milliseconds, what another service or a standard fixes, how the program goes about its own work.
+
+### Drawing in a color
+
+Every color is an entity under `@Colors`, and how it looks is the value of the link that places it there: `#1f6bff, #5b93ff`, on a light page and on a dark one. Neither the
+sheet nor the page writes one (`colors.test.js` fails where one is).
+
+- In `web/styles.css`, name it: `var(--blue)` is the entity born `ColorBlue`. A part of it is `color-mix(in srgb, var(--blue) 12%, transparent)`. White and black stand as they
+  are over a picture and in a shadow.
+- On the server, where there is no sheet (an email): `colors.of('blue')`.
+- Use one there is. A new one is a line of `tray.js`, `{ handle: 'ColorTeal', name, cover, under: [['Colors', 17, '#0a7d7d, #4fc3c3']], bio }`, and one of `colors.test.json`.
 
 ### Adding a screen (an app)
 

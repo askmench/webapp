@@ -37,8 +37,23 @@ module.exports = {
     { handle: 'DollarsAJobStopsAt', name: 'Dollars a Job Stops At', cover: 'far fa-dollar-sign', under: [['AskingLimits', 43, '2']], bio: 'The most a job is offered to cost, in US dollars, before its {member} says otherwise.' },
     { handle: 'DaysAPlanWaits', name: 'Days a Plan Waits', cover: 'far fa-calendar', under: [['AskingLimits', 44, '14']], bio: 'For how many days At Work shows a plan nobody has said yes to.' },
     { handle: 'CharactersOfAStepToldToTheNext', name: 'Characters of a Step Told to the Next', cover: 'far fa-text', under: [['AskingLimits', 45, '6000']], bio: 'How much of what a step came to is told to the steps after it.' },
-    { handle: 'RatingsAveragedAtATime', name: "{Ratings} Averaged at a Time", cover: 'far fa-star', under: [['HospitalityLimits', 90, '10, 100, 1000']], bio: "How many of the latest {ratings} make up {a rating}: each number is one of the choices in Channels, with a comma between them. Another number added here is one more choice." },
-    { handle: 'DaysOfCheckoutsToChooseFrom', name: "Days of Checkouts to Choose From", cover: 'far fa-broom', under: [['HospitalityLimits', 91, '7, 14, 30, 60']], bio: "How many days ahead the checkouts of Task Mapper can be shown: each number is one of the choices, with a comma between them. Another number added here is one more choice." }
+    { handle: 'Colors', name: 'Colors', cover: 'far fa-palette', under: [['Legend', 0, '']], bio: "The colors {Mench} is drawn in. The value of each link is how the color looks on a light page and, after a comma, on a dark one: change it here and every page wears it. A link from a color to a site, with a value of its own, holds on that site alone." },
+    { handle: 'ColorBg', name: "Background", cover: 'far fa-droplet', under: [['Colors', 1, '#ffffff, #000000']], bio: "What everything stands on." },
+    { handle: 'ColorInk', name: "Text", cover: 'far fa-droplet', under: [['Colors', 2, '#000000, #f2f3f5']], bio: "Words, and the buttons that matter most." },
+    { handle: 'ColorMuted', name: "Quiet Text", cover: 'far fa-droplet', under: [['Colors', 3, '#5d6673, #8b95a3']], bio: "The words beside the words: a time, a count, a hint." },
+    { handle: 'ColorLine', name: "Lines", cover: 'far fa-droplet', under: [['Colors', 4, '#e7e9ec, #262a30']], bio: "What parts one thing from the next." },
+    { handle: 'ColorSoft', name: "Surface", cover: 'far fa-droplet', under: [['Colors', 5, '#f5f6f7, #121418']], bio: "A box that stands off the page: a card, a field." },
+    { handle: 'ColorHover', name: "Pointed At", cover: 'far fa-droplet', under: [['Colors', 6, '#f0f1f3, #181b20']], bio: "What a line turns to when you point at it." },
+    { handle: 'ColorBlue', name: "Blue", cover: 'far fa-droplet', under: [['Colors', 7, '#1f6bff, #5b93ff']], bio: "A link, and what is chosen." },
+    { handle: 'ColorRed', name: "Red", cover: 'far fa-droplet', under: [['Colors', 8, '#e5383b']], bio: "It failed, it is late, or it takes something away." },
+    { handle: 'ColorGreen', name: "Green", cover: 'far fa-droplet', under: [['Colors', 9, '#0f9d63, #2fc487']], bio: "It is done, it is live, it is paid." },
+    { handle: 'ColorYellow', name: "Yellow", cover: 'far fa-droplet', under: [['Colors', 10, '#ffc21a']], bio: "A mark on what is new, or on what was found." },
+    { handle: 'ColorAmber', name: "Amber", cover: 'far fa-droplet', under: [['Colors', 11, '#dd8a0b']], bio: "It needs a look. Stars wear it too, and the links of Ideas." },
+    { handle: 'ColorWarn', name: "Warning", cover: 'far fa-droplet', under: [['Colors', 12, '#9a6a00, #ffc21a']], bio: "The words of a warning: dark on a light page, light on a dark one." },
+    { handle: 'ColorSky', name: "Sky", cover: 'far fa-droplet', under: [['Colors', 13, '#1d9bf0']], bio: "The next step, and the links of Follows." },
+    { handle: 'ColorPink', name: "Pink", cover: 'far fa-droplet', under: [['Colors', 14, '#e0245e']], bio: "A like, and the links of Views." },
+    { handle: 'ColorNight', name: "Night", cover: 'far fa-droplet', under: [['Colors', 15, '#0b0f2e']], bio: "Behind a photo or a video that fills the page." },
+    { handle: 'ColorLit', name: "Links over a Picture", cover: 'far fa-droplet', under: [['Colors', 16, '#8fb8ff']], bio: "A link where a site wears a picture behind its pages." }
   ],
   /** @type {any[][]} */ links: [
     ['AIUsage', 'AnswerCutShort']

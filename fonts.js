@@ -98,12 +98,12 @@ function scaled(css) {
 /* ---------- what a page wears ---------- */
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // The three pieces a page wears, each the member's where there is one and the site's otherwise.
-const resolve = (site, member) => ({ head: (member && member.head) || (site && site.head) || null, body: (member && member.body) || (site && site.body) || null, size: (member && member.size) || (site && site.size) || null });
+const resolve = (site, member) => ({ head: (member && member.head) || (site && site.head) || null, body: (member && member.body) || (site && site.body) || null, size: (member && member.size) || (site && site.size) || null, ...(site && site.colors ? { colors: site.colors } : {}) });
 // The rules a design comes to. The same text is written by the page when a choice changes (the page's code, designOwn).
 function rules(d) {
   if (!d) return '';
   const root = (d.head ? '--head:' + d.head.css + ';' : '') + (d.body ? '--font:' + d.body.css + ', system-ui, -apple-system, "Segoe UI", sans-serif;' : '') + (d.size && d.size.scale !== 1 ? '--fs:' + d.size.scale + ';' : '');
-  return (root ? ':root{' + root + '}' : '')
+  return (d.colors || '') + (root ? ':root{' + root + '}' : '')      // (the colors a site wears of its own: colors.js)
     // a heading in a font that has one weight is drawn in it, not thickened by the browser
     + (d.head ? 'h1,h2,h3,h4,.text .t{font-synthesis-weight:none}.hero h2{font-family:var(--head)}' : '')
     // on a phone, a box someone types in is never under 16px: Safari would zoom the page to it
@@ -111,7 +111,7 @@ function rules(d) {
 }
 // What goes in the head of a page for a design: the fonts' stylesheets and the rules. '' for none.
 function head(d) {
-  if (!d || !(d.head || d.body || d.size)) return '';
+  if (!d || !(d.head || d.body || d.size || d.colors)) return '';
   const link = (id, f) => f && f.href ? '<link rel="stylesheet" id="' + id + '" href="' + esc(f.href) + '">' : '';
   return link('design-head', d.head) + link('design-body', d.body) + '<style id="design">' + rules(d).replace(/</g, '') + '</style>';
 }

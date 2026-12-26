@@ -53,7 +53,7 @@
   let lookTry = null;                                                      // a look being tried in the editor, not saved yet
   function lookSet(t) {
     if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
-    document.querySelectorAll('meta[name="theme-color"]').forEach((m, i) => { m.content = (t ? t === 'dark' : i === 1) ? '#000000' : '#ffffff'; });      // what a phone draws around the page (light first, then dark, in index.html)
+    document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.dataset.own = m.dataset.own || m.content; m.content = t ? getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || m.dataset.own : m.dataset.own; });      // what a phone draws around the page (light first, then dark, in index.html)
   }
   function lookOwn() {
     if (lookTry !== null) return;
@@ -69,7 +69,7 @@
   let designTry = null, designSeen = null, designAll = null;
   // the rules a design comes to: the same text the server writes (fonts.js, rules)
   const designRules = d => { const root = (d.head ? '--head:' + d.head.css + ';' : '') + (d.body ? '--font:' + d.body.css + ', system-ui, -apple-system, "Segoe UI", sans-serif;' : '') + (d.size && d.size.scale !== 1 ? '--fs:' + d.size.scale + ';' : '');
-    return (root ? ':root{' + root + '}' : '') + (d.head ? 'h1,h2,h3,h4,.text .t{font-synthesis-weight:none}.hero h2{font-family:var(--head)}' : '')
+    return (d.colors || '') + (root ? ':root{' + root + '}' : '') + (d.head ? 'h1,h2,h3,h4,.text .t{font-synthesis-weight:none}.hero h2{font-family:var(--head)}' : '')
       + (d.size && d.size.scale < 1 ? '@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select{font-size:16px!important}}' : ''); };
   function designSet(d) {
     const key = JSON.stringify(d);
@@ -87,7 +87,10 @@
   }
   function designOwn() {
     const pick = k => (designTry && designTry[k]) || (ME && ME.design && ME.design[k]) || (SITE.design && SITE.design[k]) || null;
-    designSet({ head: pick('head'), body: pick('body'), size: pick('size') });
+    designSet({ head: pick('head'), body: pick('body'), size: pick('size'), colors: (SITE.design && SITE.design.colors) || '' });
+    // a color changed on the ledger while this page is open: it takes the sheet of now, where the code of the site is still the one it runs
+    const now = document.querySelector('link[href^="/styles.css"]'), want = LEDGER.look && '/styles.css?v=' + LEDGER.look, code = h => h.split('=')[1].split('-')[0];
+    if (now && want && now.getAttribute('href') !== want && code(now.getAttribute('href')) === code(want)) { const l = now.cloneNode(); l.setAttribute('href', want); l.onload = () => now.remove(); now.after(l); }
   }
   // choosing a font or a size in the editor shows it at once; Save keeps it, and closing without saving puts the page back
   document.addEventListener('change', async e => { const r = e.target; if (!r.matches || !r.matches('.dpf input[type="radio"]') || !r.checked) return;
