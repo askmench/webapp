@@ -256,7 +256,7 @@ const NEEDS = { none: 'APISayNeedsNone', read: 'APISayNeedsRead', write: 'APISay
 const sample = (e, x) => e.path.replace(/\{([a-z]+)\}/g, (m, n) => shown((e.params.find(p => p.name === n) || {}).eg, x) || m);
 // one request as a curl line, the way the page and /api.md show it
 function curl(e, where, x, method = (e.methods || [e.method])[0]) {
-  const with$ = at => e.params.filter(p => p.in === at).map(p => [p.name, shown(p.eg, x)]).filter(([, eg]) => eg), query = with$('query').map(([name, eg]) => name + '=' + encodeURIComponent(eg)).join('&'), body = Object.fromEntries(with$('body'));
+  const with$ = at => e.params.filter(p => p.in === at).map(p => [p.name, shown(p.eg, x)]).filter(([, eg]) => eg), query = with$('query').map(([name, eg]) => name + '=' + encodeURIComponent(eg).replace(/%40/g, '@')).join('&'), body = Object.fromEntries(with$('body'));
   return 'curl ' + (method === 'GET' ? '' : '-X ' + method + ' ') + (e.needs === 'none' ? '' : '-H "Authorization: Bearer $MENCH_KEY" ')
     + (Object.keys(body).length ? '-H "Content-Type: application/json" -d \'' + JSON.stringify(body).replace(/'/g, '\'\\\'\'') + '\' ' : '')
     + '"' + where + BASE + (e.path === '/' ? '' : sample(e, x)) + (query ? '?' + query : '') + '"';

@@ -44,13 +44,13 @@
     const main = $('main'); if (mine !== turn || !got.loops.length || !main || main.querySelector('.loopbar')) return;
     const bar = document.createElement('div'); bar.className = 'loopbar'; bar.setAttribute('role', 'note');
     bar.innerHTML = pic('Loops', 'clock-rotate-left') + '<span>' + (got.loops.length === 1 ? Hx('SayALoopWorksOnThisApp8o57', "{A loop} works on this {app}:") : Hx('SayLoopsWorkOnThisApp3mz4', "{} {loops} work on this {app}:", n(got.loops.length))) + ' '
-      + got.loops.map(l => '<a href="' + urlOf('loops') + '?loop=' + encodeURIComponent(l.hashtag) + '">' + esc(l.title || '#' + l.hashtag) + '</a> <small>' + esc([l.says, l.paused ? Tx('SayPaused', "Paused") : l.next ? Tx('SayIn2tg4', "in {}", loopUntil(l.next)) : ''].filter(Boolean).join(' · ')) + '</small>').join(', ') + '</span>';
+      + got.loops.map(l => '<a href="' + appOn('loops', l.hashtag) + '">' + esc(l.title || '#' + l.hashtag) + '</a> <small>' + esc([l.says, l.paused ? Tx('SayPaused', "Paused") : l.next ? Tx('SayIn2tg4', "in {}", loopUntil(l.next)) : ''].filter(Boolean).join(' · ')) + '</small>').join(', ') + '</span>';
     const head = main.querySelector('.head + .apptabs') || main.querySelector('.head'); if (head) head.after(bar); else main.prepend(bar);
   }
   // A conversation opened beside the list of Messages: its row is marked at once, the right column says it is loading, and
   // the list goes on being scrolled meanwhile. A conversation chosen while another loads takes its place.
   async function msgOpen(arg, mine, page) {
-    const key = arg ? decodeURIComponent(arg) : '', at = key ? chatHref(key) : '', cols = document.querySelector('#main .mcols'), right = cols.querySelector('.mmain');
+    const key = chatKey(arg), at = key ? chatHref(key) : '', cols = document.querySelector('#main .mcols'), right = cols.querySelector('.mmain');
     msgSide.at = at; drawnPage = page; document.title = W('Messages') + ' | ' + SITE.name;
     for (const a of cols.querySelectorAll('.mside .inlist a[href]')) { if (a.getAttribute('href') === at) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
     cols.classList.toggle('open', !!key);
@@ -101,14 +101,15 @@
     // or the intent the page opened on. Drawing the same page again (the ledger moved, a tab of it was chosen) is not
     // another arrival. The app is set before anything is asked, so every answer below is asked as it.
     appPage = appOf(name);
-    { const on = String(arg || '').split(/[?#]/)[0], at = name + ':' + on.toLowerCase();
+    const on = STAYS.has(name) && /\D/.test(arg || '') ? '' : String(arg || '').split(/[?#]/)[0];
+    { const at = name + ':' + on.toLowerCase();
       if (at !== render.at) { render.at = at; appLoaded(appPage, name === 'entity' && on ? { entity: on } : (name === 'intent' || ON_AN_INTENT.has(name)) && /^[A-Za-z0-9]{1,55}$/.test(on) ? { intent: on } : null); } }
     if (mine > 1 || !pulseSeen) ask('/api/pulse').then(p => { if (p && mine === turn) pulseSeen = p.v; });       // read as the page starts to load, so a change made meanwhile is not missed (the first page came with it)
     clearInterval(live); live = 0; ready = null;
     for (const g of [grove, docAt]) if (g.stop) g.stop();     // a tree stops listening when its page is left or drawn again
     chrome(name); backdrop(name === 'home');
     document.title = SITE.name;
-    const page = name + '/' + String(arg || '').split(/[?#]/)[0].toLowerCase();
+    const page = name + '/' + on.toLowerCase();
     // another conversation in Messages: only the right column is drawn again, and the list beside it stays as it is
     if (name === 'messages' && drawnPage && page !== drawnPage && drawnPage.startsWith('messages/') && document.querySelector('#main .mcols .mside')) { heard = null; return msgOpen(arg, mine, page); }
     if (drawnPage && page !== drawnPage && $('main')) { $('main').innerHTML = (ME && tabRow(name) ? appHead(APP_VIEWS[name]) : '') + '<div class="pageload" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>'; tabsDrawn(); }      // (a tab that is pressed is the open one at once, and its page follows)

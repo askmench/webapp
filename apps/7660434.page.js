@@ -3,13 +3,13 @@
      words: signed or not for its reader, and how many signed for who manages it. */
   const agrWhen = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
   const agrBar = p => { const a = p.agreement; if (!a) return '';
-    const mine = urlOf('agreements') + '/' + encodeURIComponent(p.hashtag);
+    const mine = appOn('agreements', p.hashtag);
     return '<div class="agrbar">' + (a.complete ? '<a class="agrchip on done" href="' + mine + '">' + icon('check') + '<span>' + Hx('SayYourAgreementIsCompleteSignedAndGoneThroughT4tjc', "Your {agreement} is complete: signed and gone through to the end on {}", esc(agrWhen(a.complete))) + '</span></a>'
         : a.signed ? '<a class="agrchip on" href="' + mine + '">' + coverIcon('far fa-signature', 'check') + '<span>' + Hx('SayYouSignedThisOn162v', "You signed this on {}", esc(agrWhen(a.signed))) + '</span></a>'
         : '<span class="agrchip">' + coverIcon('far fa-signature', 'pen') + '<span>' + (ME ? Hx('SayThisAsksForYourSignature', "This asks for your signature") : Hx('SayThisAsksForASignature', "This asks for a signature")) + '</span></span>')
       + (a.manage ? '<a class="agrchip link" href="' + urlOf('agreements') + '"><span>' + Hx('SaySigned9f25', "{} signed", '<b>' + n(a.count || 0) + '</b>') + ' · ' + esc(W('Agreements')) + '</span></a>' : '') + '</div>'; };
   const agr = { tab: '', all: false };
-  const agrOne = (tag, by) => urlOf('agreements') + '/' + encodeURIComponent(tag) + (by ? '?by=' + encodeURIComponent(by) : '');
+  const agrOne = (tag, by) => appOn('agreements', [by && '@' + by, tag]);      // one signature of it: /agreements/@Handle/Hashtag
   const agrState = (x, tag, by) => '<a class="agrstate' + (x.complete ? ' done' : '') + '" href="' + agrOne(tag, by) + '">' + (x.complete ? icon('check') + ' ' + Hx('SayComplete', "Complete") : Hx('SaySignedNotGoneThroughToTheEnd90t5', "Signed, not gone through to the end")) + '</a>';
   const agrFlag = x => x.before ? '<small class="agrold" title="' + Hx('SayTheWordsOfTheIntentWereChangedAfterThisSigna6620', "The words of the {intent} were changed after this signature") + '">' + icon('warning') + ' ' + Hx('SaySignedBeforeTheIntentLastChanged', "Signed before the {intent} last changed") + '</small>' : '';
   const agrSig = (s, tag) => '<li class="agrline"><a class="agrwho" href="/@' + esc(s.by.handle) + '">' + avatar(s.by, 's') + '<span><b>' + esc(s.by.name) + '</b><small class="dim">@' + esc(s.by.handle) + '</small></span></a>'
@@ -18,7 +18,7 @@
     + '<button type="button" class="btn small line" data-agrx="' + esc(s.id) + '" data-agrwho="' + esc(s.by.name) + '" aria-label="' + Hx('SayTakeBackTheSignatureOf33g2', "Take back the signature of {}", esc(s.by.name)) + '">' + icon('times') + '</button></li>';
   const agrRow = x => x.signatures
     ? '<li class="agrintent"><div class="agrhead"><a href="/' + esc(x.hashtag) + '"><b>' + esc(x.title) + '</b></a><small class="dim">#' + esc(x.hashtag) + ' · ' + Hx('SaySigned9f25', "{} signed", n(x.signatures.length)) + '</small>'
-      + '<a class="btn small line" href="/sheet/' + esc(x.hashtag) + '">' + esc(W('sheet')) + '</a></div>'
+      + '<a class="btn small line" href="' + appOn('sheet', x.hashtag) + '">' + esc(W('sheet')) + '</a></div>'
       + (x.signatures.length ? '<ul class="agrsigs">' + x.signatures.map(s => agrSig(s, x.hashtag)).join('') + '</ul>' : '<p class="dim agrnone">' + Hx('SayNobodySignedThisYetSendItsLinkToWhoShouldSig5d30', "Nobody signed this yet. Send its link to who should sign: they press {[Sign]} on the {intent}.") + '</p>') + '</li>'
     : '<li class="agrintent mine"><div class="agrhead"><a href="/' + esc(x.hashtag) + '"><b>' + esc(x.title) + '</b></a><small class="dim">#' + esc(x.hashtag) + ' · ' + Hx('SayBy0l3o', "by {}", esc(x.author.name)) + '</small></div>'
       + '<ul class="agrsigs"><li class="agrline"><span class="agrink">' + sigShow(x.name, x.drawn) + '<small class="dim">' + esc(x.name) + (x.drawn ? ' · ' + Hx('SayDrawn30je', "drawn") : ' · ' + Hx('SayWritten6ri1', "written")) + '</small></span>'
@@ -34,8 +34,7 @@
         + (x.file ? '<p class="agrans">' + icon('image') + '<a href="/@' + esc(x.file) + '">@' + esc(x.file) + '</a></p>' : '')
         + (x.skipped ? '<p class="agrans dim">' + Hx('SayPassedWithoutAnAnswer', "Passed without an answer") + '</p>' : ''));
     return '<section class="agrstep"><h2><span class="agrno">' + (i + 1) + '</span><a href="/' + esc(x.hashtag) + '">' + esc(x.title || '#' + x.hashtag) + '</a></h2><div class="text">' + body.html + '</div>' + mediaOf(x, body.media) + ans + '</section>'; };
-  const agreementView = async tag => {
-    const by = new URLSearchParams(location.search).get('by') || '';
+  const agreementView = async (tag, by) => {
     const r = await get('/api/agreements/' + encodeURIComponent(tag) + (by ? '?by=' + encodeURIComponent(by) : '')).catch(() => null);
     const back = '<p class="agrback"><a href="' + urlOf('agreements') + '">' + icon('chevron-left') + ' ' + esc(W('Agreements')) + '</a></p>';
     if (!r) return appHead('Agreements') + back + empty(Tx('SayThatIntentAsksForNoSignature', "That {intent} asks for no signature"), Tx('SayAnAgreementStartsAtAnIntentThatReferencesThe6mqm', "{An agreement} starts at {an intent} that references the {Agreement Sign} {form}."));
@@ -55,9 +54,9 @@
       + '<footer class="agrfoot"><div>' + sigShow(r.signature.name, r.signature.drawn) + '</div><p><b>' + esc(r.signature.name) + '</b> · <a href="/@' + esc(r.by.handle) + '">@' + esc(r.by.handle) + '</a><br><span class="dim">' + Hx('SaySignedOn6mls', "Signed on {}", esc(agrWhen(r.signature.at))) + (r.complete && r.whole !== false ? ' · ' + Hx('SayCompleteOn5wro', "complete on {}", esc(agrWhen(r.complete))) : '') + '</span></p></footer></article>';
   };
   document.addEventListener('click', e => { if (e.target.closest('[data-agrprint]')) window.print(); });
-  const agreementsView = async tag => {
+  const agreementsView = async arg => {
     if (!ME) return signInFirst();
-    if (tag) return agreementView(tag);
+    const { entity, intent } = onOf(arg); if (intent) return agreementView(intent, entity);
     document.title = W('Agreements') + ' | ' + SITE.name;
     const qs = new URLSearchParams(location.search), want = qs.get('tab') || '', all = qs.get('all') === '1';
     const r = await get(agrUrl(want, all));

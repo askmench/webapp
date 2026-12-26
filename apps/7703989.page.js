@@ -23,7 +23,7 @@
   }
   function unaRow(x) {
     const nights = unaNights(x.in, x.out), soon = x.in && unaNights(new Date().toLocaleDateString('en-CA'), x.in) <= 1;
-    const task = x.task ? '<a class="unatask" href="/tasks?task=' + esc(x.task.hashtag) + '"><span class="unast s-' + esc(low(x.task.state)) + '">' + esc(W(x.task.state)) + '</span>' + (x.task.people && x.task.people.length ? '<small>' + esc(x.task.people.join(', ')) + '</small>' : '') + '</a>'
+    const task = x.task ? '<a class="unatask" href="' + esc(appOn('tasks', x.task.hashtag)) + '"><span class="unast s-' + esc(low(x.task.state)) + '">' + esc(W(x.task.state)) + '</span>' + (x.task.people && x.task.people.length ? '<small>' + esc(x.task.people.join(', ')) + '</small>' : '') + '</a>'
       : x.since !== undefined ? '<span class="dim unatask">' + Hx('SayNoTaskYet', "No {task} yet") + '</span>' : '';
     return '<li class="unarow' + (soon ? ' soon' : '') + '">'
       + '<button type="button" class="unaguest" data-pfbook="' + esc(x.h) + '" title="' + esc(Tx('SayOpenTheReservation', "Open the {reservation}")) + '"><b>' + esc(x.guest || x.code || x.h) + '</b><small>' + esc([x.code, x.channel, x.guests ? Tx('SayGuests4wwl', "{} {guests}", x.guests) : ''].filter(Boolean).join(' · ')) + '</small></button>'
@@ -35,7 +35,7 @@
   function unaLoops(r) {
     const ls = r.loops || [];
     if (!ls.length) return '<small class="dim">' + Hx('SayNoLoopKeepsThisListYetALoopThatReferencesUna8fhz', "No {loop} keeps this list yet: {a loop} that references {Unassigned} does.") + '</small>';
-    return ls.map(l => '<small class="dim">' + Hx('SayKeptBy2ws0', "Kept by {}", '<a href="/loops?loop=' + esc(l.hashtag) + '">#' + esc(l.hashtag) + '</a>')
+    return ls.map(l => '<small class="dim">' + Hx('SayKeptBy2ws0', "Kept by {}", '<a href="' + esc(appOn('loops', l.hashtag)) + '">#' + esc(l.hashtag) + '</a>')
       + (l.last ? ' · ' + esc(Tx('SayLastCheckedAgo7gyh', "last checked {} ago", ago(l.last.time) || '1m')) : ' · ' + Hx('SayNotRunYet75kz', "not run yet")) + '</small>').join('');
   }
   document.addEventListener('click', async e => {

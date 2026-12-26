@@ -67,8 +67,7 @@
     return /^(https:\/\/|\/)\S+$/.test(c) ? '<img class="wsi" src="' + esc(c) + '" alt="" loading="lazy">'
       : c && !ICON_CLASS.test(c) && c.length <= 16 && !/[\w<>&\s]/.test(c) ? '<span class="wsi wse" aria-hidden="true">' + esc(c) + '</span>'
       : '<span class="wsi ic">' + (coverIcon(c, 'folder-open') || icon('folder-open')) + '</span>'; };
-  const taskHref = tag => urlOf('tasks') + '?' + (tk.ws ? 'ws=' + encodeURIComponent(tk.ws) + '&' : '') + (tk.view ? 'view=' + tk.view + '&' : '') + 'task=' + encodeURIComponent(tag);
-  const listHref = (ws, view) => { const q = [ws ? 'ws=' + encodeURIComponent(ws) : '', view ? 'view=' + view : ''].filter(Boolean).join('&'); return urlOf('tasks') + (q ? '?' + q : ''); };
+  const taskHref = tag => appOn('tasks', [tk.ws && '@' + tk.ws, tag], { view: tk.view }), listHref = (ws, view) => appOn('tasks', ws && '@' + ws, { view });      // a task over the list it is opened from: /tasks/@Space/Hashtag
   // the eye with a slash: an intent or a task kept to its author, and to whoever else it names with ;@
   // The lock: open by default; shut, it limits what is written to its writer with ;@ and their handle, so only they read it. It
   // shuts by itself when what is written already carries a limit, and says on hover why and to whom.
@@ -212,7 +211,7 @@
       }) + '</span>'
       + (cur.runs ? '<button type="button" class="btn line small" data-twsedit="' + esc(cur.handle) + '" title="' + Hx('SayItsNameAndItsPictureAnEmojiOrAPhoto4qvy', "Its name and its picture: an emoji or a photo") + '">' + pic('EntityEditor', 'feather') + ' ' + Hx('SayEdit', "Edit") + '</button>' : '')
       // its people are seen and changed where every space's are, in Spaces
-      + (cur.member || cur.runs ? '<a class="btn line small" href="' + esc(urlOf('spaces') + '?space=' + encodeURIComponent(cur.handle)) + '">' + icon('user') + ' ' + Hx('SayMembers60oj', "{Members} {}", '<i>' + cur.members.length + '</i>') + '</a>' : '') + '</div>' : '';
+      + (cur.member || cur.runs ? '<a class="btn line small" href="' + esc(appOn('spaces', '@' + cur.handle)) + '">' + icon('user') + ' ' + Hx('SayMembers60oj', "{Members} {}", '<i>' + cur.members.length + '</i>') + '</a>' : '') + '</div>' : '';
     const mine = r.tasks.find(t => t.tracked && t.tracked.mine);
     const now = mine ? '<div class="tnow" role="status"><i class="tdot"></i><span>' + Hx('SayYourClockIsRunningOn', "Your clock is running on") + ' <a href="' + esc(taskHref(mine.hashtag)) + '" data-topen="' + esc(mine.hashtag) + '">' + esc(mine.title || '#' + mine.hashtag) + '</a></span>'
       + '<span class="ttime live mine" data-tclock data-base="0" data-since="' + esc(mine.tracked.mine) + '"><b>' + clockOf(spentNow(0, [mine.tracked.mine])) + '</b></span>' + stateBtn(mine, mine.hashtag) + '</div>' : '';
@@ -249,18 +248,18 @@
     tk.cal.n = r.upcoming;
     for (const b of document.querySelectorAll('[data-tcaln]')) b.textContent = n(r.upcoming);
   }
-  async function tasksView() {
+  async function tasksView(arg) {
     if (!ME) return signInFirst();
     document.title = W('tasks') + ' | ' + SITE.name;
     taskMenuClose(); taskSugClose();
     if (!(tk.pop && tk.pop.busy)) taskPopClose();
-    const sp = new URLSearchParams(location.search), open = sp.get('task');
-    tk.ws = sp.get('ws') || ''; tk.view = sp.get('view') === 'done' ? 'done' : sp.get('view') === 'archived' ? 'archived' : sp.get('view') === 'free' ? 'free' : '';      // free: the tasks nobody has taken
+    const { entity, intent: open } = onOf(arg), view = new URLSearchParams(location.search).get('view');
+    tk.ws = entity; tk.view = ['done', 'archived', 'free'].includes(view) ? view : '';      // free: the tasks nobody has taken
     const n0 = ws.n, read = Date.now(), [r, t] = await Promise.all([get('/api/tasks'), get('/api/spaces').catch(() => null)]);
     if (!r || r.preparing) return appHead('tasks') + empty(Tx('SayTasksAreBeingPrepared', "{Tasks} are being prepared"), Tx('SayTryAgainInAMinute2ogv', "Try again in a minute."));
     for (const t of r.tasks) { titleNow(t, read); if (!tk.first.has(t.hashtag)) tk.first.set(t.hashtag, taskClosed(t)); }
     // a space that was renamed, or is no longer one of theirs: the whole list in its place
-    if (tk.ws && !r.spaces.some(w => w.handle.toLowerCase() === tk.ws.toLowerCase())) { tk.ws = ''; sp.delete('ws'); history.replaceState(null, '', urlOf('tasks') + (sp.toString() ? '?' + sp : '')); }
+    if (tk.ws && !r.spaces.some(w => w.handle.toLowerCase() === tk.ws.toLowerCase())) { tk.ws = ''; history.replaceState(null, '', open ? taskHref(open) : listHref('', tk.view)); }
     tk.data = r; ws.sel.clear(); if (!wsSeen || !ws.busy) spacesTake(t, wsSeen ? n0 : ws.n); tasksTree();
     const side = sideKeep();
     ready = () => {
@@ -272,15 +271,14 @@
     return appHead('tasks', '<button type="button" class="btn small" data-tnew>' + icon('plus') + ' ' + Hx('SayNewTask', "New {task}") + '</button>') + tasksHtml(r);
   }
 
-  // A task, opened in a window over the list: its address is the list's, with ?task= and its hashtag
+  // A task, opened in a window over the list: its address is the list's, with its hashtag after it
   function taskWin() {
     let d = $('tdlg');
     if (d) return d;
     d = document.createElement('dialog'); d.id = 'tdlg'; d.className = 'dlg wr tdlg'; document.body.appendChild(d);
     d.addEventListener('close', () => {
       tk.open = ''; tk.cur = null; taskMenuClose(); taskPopClose(); d.innerHTML = '';
-      const sp = new URLSearchParams(location.search);
-      if (route()[0] === 'tasks' && sp.has('task')) { sp.delete('task'); history.replaceState(null, '', urlOf('tasks') + (sp.toString() ? '?' + sp : '')); }
+      const [app, on] = route(); if (app === 'tasks' && onOf(on).intent) history.replaceState(null, '', listHref(onOf(on).entity, tk.view));
     });
     d.addEventListener('mousedown', e => { d.dataset.down = e.target === d ? '1' : ''; });
     d.addEventListener('click', e => {

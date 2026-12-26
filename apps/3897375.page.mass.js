@@ -177,7 +177,7 @@
     const typed = e.target.value.trim().replace(/^@/, '');
     if (!typed) { m.found = null; return massPanel(); }
     m.timer = setTimeout(async () => {
-      const got = await ask('/api/suggest?sign=%40&q=' + encodeURIComponent(typed));
+      const got = await ask('/api/suggest?sign=@&q=' + encodeURIComponent(typed));
       if (m.panel !== 'people' || !e.target.isConnected || e.target.value.trim().replace(/^@/, '') !== typed) return;
       m.found = (got || []).map(u => ({ handle: u.name, name: u.title || u.name, cover: u.cover || '' })); massPanel();
     }, 150);

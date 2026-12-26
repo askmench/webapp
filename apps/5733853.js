@@ -128,8 +128,8 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     return out;
   }
 
-  // A card added: a page of Stripe's own where the member enters it. body: { company } → { url }
-  async function cardStart(site, me, body, origin) {
+  // A card added: a page of Stripe's own where the member enters it. body: { company } → { url }. `page`: the whole address of this app's page, which Stripe leads back to
+  async function cardStart(site, me, body, page) {
     const { co, st, K } = await asMember(me, body.company);
     const sc = st.conn.id;
     let cus = await customerOf(K, co.id, sc);
@@ -140,7 +140,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
       cus = { id: String(made.id) };
       log('[billing] company ' + co.id + ' is a customer at Stripe now');
     }
-    const back = origin + '/geniebilling?company=' + encodeURIComponent(co.handle) + '&card={CHECKOUT_SESSION_ID}', away = origin + '/geniebilling?company=' + encodeURIComponent(co.handle);
+    const away = page + '/@' + co.handle, back = away + '?card={CHECKOUT_SESSION_ID}';
     const s = await st.client.setup({ customer: cus.id, back, away });
     if (!s || !s.url) throw new Say(Sx('SayStripeDidNotGiveAPageToAddTheCardOn', "{Stripe} did not give a page to add the card on"));
     return { ok: true, url: String(s.url) };

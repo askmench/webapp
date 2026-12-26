@@ -1,8 +1,9 @@
   /* ---------- the ledger: its numbers for everyone, and for administrators every chain (the History app) ----------
      The app @history shows what the ledger holds and its latest hash. An administrator also gets the ledger itself there, chain by
      chain, newest first. The list goes on by itself as the reader scrolls. It is narrowed and ordered from the bar above
-     it, and what was asked for is in the address (?kind= type= not= site= by= up= down= left= right= entity= intent= from= to=
-     state= q= order=), so a narrowed list can be bookmarked and sent. A chain opens in place to show every field it has,
+     it, and what was asked for is in the address, so a narrowed list can be bookmarked and sent: every chain of one entity or one
+     intent stands behind the app (/history/@Handle, /history/Hashtag), and what else after a ? (kind= type= not= site= by= up= down=
+     left= right= from= to= state= q= order=). A chain opens in place to show every field it has,
      and its hash is checked there, in the browser. Its address followed by a number is one chain on its own. Every five seconds an open page
      asks for what was written since, and shows it.
      The app (@history), the fields of a chain (the entities under @ideachains), the kinds, and the words Sort By and Filter By
@@ -12,8 +13,9 @@
   const LG_AT = ['app', 'by', 'up', 'down', 'entity'], LG_TAG = ['left', 'right', 'intent'];     // the filters that name an entity, and the ones that name an intent
   const LG_BY = { new: 'id', old: 'id', late: 'time', early: 'time', long: 'value' };      // the field each order goes by; the orders themselves are the ledger's (@LedgerOrders, menus.js)
   const lg = { open: false, rows: new Map(), entities: {}, intents: {}, types: {}, fields: [], nodes: [], kinds: [], sites: [], lists: [], out: [], tip: 0, pulse: '', order: 'new', again: '', seq: 0 };
-  const lgParams = () => { const sp = new URLSearchParams(location.search), p = {}; for (const k of LG_KEYS) { const v = ((k === 'q' && typedAt()) || sp.get(k) || '').trim(); if (v) p[k] = v; } return p; };
-  const lgHref = ({ q, ...p }) => { const s = new URLSearchParams(p).toString(); return urlOf('ledger') + (s ? '?' + s : '') + typedTo(q); };      // (the words looked for stand after the #: page/start.js, question)
+  const lgParams = () => { const sp = new URLSearchParams(location.search), on = onOf(route()[1]), p = {}; for (const k of LG_KEYS) { const v = ((k === 'q' && typedAt()) || (k === 'entity' && on.entity) || (k === 'intent' && lgNamed(on.intent) && on.intent) || sp.get(k) || '').trim(); if (v) p[k] = v; } return p; };
+  const lgNamed = tag => /\D/.test(tag || '');                // (an intent named by its number is asked for in a field: a number alone behind the app is a chain)
+  const lgHref = ({ q, entity, intent, ...p }) => appOn('ledger', [entity && '@' + entity, lgNamed(intent) && intent], lgNamed(intent) ? p : { ...p, intent }) + typedTo(q);      // (the words looked for stand after the #: page/start.js, question)
   // The types left out (?not=, with commas between), and the same address with one more left out or one let back in.
   const lgNot = p => String(p.not || '').split(',').map(s => s.trim().replace(/^@/, '')).filter(Boolean);
   const lgWithout = (p, ref, back) => {
@@ -42,7 +44,7 @@
   const lgTime = us => new Date(Number(String(us).slice(0, -3) || 0));
   const lgEntity = id => { const u = lg.entities[id]; return u ? '<a class="at" href="/@' + esc(u[0]) + '">@' + esc(u[0]) + '</a>' : '<span class="gone" title="' + Hx('SayThisEntityIsNoLongerOnTheLedger', "This {entity} is no longer on the {ledger}") + '">@' + esc(lg.gone['@' + id] || id) + '</span>'; };
   const lgIntent = id => { const h = lg.intents[id]; return h ? '<a class="tag" href="/' + esc(h) + '">#' + esc(h) + '</a>' : '<span class="gone" title="' + Hx('SayThisWasRemoved', "This was removed") + '">#' + esc(lg.gone['#' + id] || id) + '</span>'; };
-  const lgChain = id => '<a class="cid" href="' + urlOf('ledger') + '/' + esc(id) + '">' + esc(id) + '</a>';
+  const lgChain = id => '<a class="cid" href="' + appOn('ledger', id) + '">' + esc(id) + '</a>';
   // An entity chain holds a handle, a picture, a name and a bio, one to a line.
   const lgProfile = r => { const l = String(r.value || '').split('\n'), u = lg.entities[r.ui] || [];
     return r.value === undefined ? { handle: u[0] || String(r.ui), name: u[1] || '', cover: u[2] || '', bio: '' } : { handle: l[0].replace(/^@/, ''), cover: l[1] || '', name: l[2] || '', bio: l.slice(3).join('\n').trim() }; };
@@ -84,7 +86,7 @@
     const stored = (sign, x) => ' <code class="dim" title="' + Hx('SayHowTheLedgerStoresIt', "How the {ledger} stores it") + '">' + sign + esc(x) + '</code>';
     const entity = x => lgEntity(x) + ((lg.entities[x] || [])[1] ? ' <span class="dim">' + esc(lg.entities[x][1]) + '</span>' : '') + stored('@', x), intent = x => lgIntent(x) + stored('#', x);
     const show = {
-      id: () => '<b>' + r.id + '</b>' + (alone ? '' : ' <a class="btn line small" href="' + urlOf('ledger') + '/' + r.id + '">' + Hx('SayOpenOnItsOwn', "Open on its own") + '</a>'),
+      id: () => '<b>' + r.id + '</b>' + (alone ? '' : ' <a class="btn line small" href="' + appOn('ledger', r.id) + '">' + Hx('SayOpenOnItsOwn', "Open on its own") + '</a>'),
       voids: () => [r.voids === null ? '' : Hx('SayVoids0du4', "Voids {}", lgChain(r.voids)) + ' <span class="dim">' + (r.is === 'void' ? Hx('SayWhichItRemoves2eia', "which it removes") : Hx('SayWhichItReplaces4a8o', "which it replaces")) + '</span>', r.voidedBy === null ? '' : Hx('SayVoidedBy1a00', "Voided by {}", lgChain(r.voidedBy))].filter(Boolean).join('<br>'),
       time: () => esc(when.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })) + ' <code class="dim" title="' + Hx('SayTheTimeOnTheChainInUTCToTheMicrosecond9dtr', "The time on the {chain}, in UTC, to the microsecond") + '">' + esc(utc) + '</code>',
       type: () => via({ name: t.name || '', mark: t.mark }) + stored('@', r.type) + (DIR[t.kind] ? ' <span class="dim">' + DIR[t.kind] + '</span>' : ''),
@@ -94,7 +96,7 @@
       num: () => r.num === null ? '' : '<code>' + esc(r.num) + '</code>',
       value: () => r.hidden ? '<span class="dim">' + icon('lock') + ' ' + Hx('SayAPrivateValueItIsKeptOnTheLedgerAndIsNotShow5c1o', "{A private value}. It is kept on the {ledger} and is not shown here.") + '</span>'
         : r.value === undefined ? (r.empty ? '<span class="dim">' + Hx('SayItsContentWasTakenDown', "Its content was taken down") + '</span>' : '')
-        : '<pre>' + esc(r.value) + '</pre>' + (r.cut ? '<a class="at" href="' + urlOf('ledger') + '/' + r.id + '">' + Hx('SayTheValueGoesOnOpenTheChainOnItsOwnToReadAllO5mzf', "The value goes on. Open the {chain} on its own to read all of it.") + '</a>' : '') + '<span class="sub">' + n(r.size) + (r.size === 1 ? ' ' + Hx('SayByte3kza', "byte") : ' ' + Hx('SayBytes0viy', "bytes")) + '</span>',
+        : '<pre>' + esc(r.value) + '</pre>' + (r.cut ? '<a class="at" href="' + appOn('ledger', r.id) + '">' + Hx('SayTheValueGoesOnOpenTheChainOnItsOwnToReadAllO5mzf', "The value goes on. Open the {chain} on its own to read all of it.") + '</a>' : '') + '<span class="sub">' + n(r.size) + (r.size === 1 ? ' ' + Hx('SayByte3kza', "byte") : ' ' + Hx('SayBytes0viy', "bytes")) + '</span>',
     };
     // the same chain, looked for from each of its fields: one press narrows the list to the chains that share it (what is left out stays left out)
     const stay = !alone && lgParams().not ? { not: lgParams().not } : {};
@@ -217,7 +219,7 @@
     document.title = title + ' | ' + SITE.name;
     if (!c) return top(title) + empty(Tx('SayDoesNotExist4ivq', "{} does not exist", title), Tx('SayTheLedgerHoldsNoChainWithThisNumber4l3v', "The {ledger} holds no {chain} with this number."));
     ready = () => { const d = document.querySelector('details.chain'); if (d) chainOpened(d); };
-    const step = (to, label) => to === null || to === undefined ? '' : '<a class="btn line small" href="' + urlOf('ledger') + '/' + to + '">' + label + '</a>';
+    const step = (to, label) => to === null || to === undefined ? '' : '<a class="btn line small" href="' + appOn('ledger', to) + '">' + label + '</a>';
     return top(title, '<span class="btns">' + step(c.before, Tx('SayBefore', "Before")) + step(c.next, Tx('SayAfter', "After")) + '</span>') + chainRow(c, true, true)
       + '<div class="note"><a class="btn line small" href="' + esc(lgHref({ at: id })) + '">' + pic('history') + esc(W('history')) + '</a><span class="dim">' + Hx('SayTheListStartingAtThisChain0yuq', "The list, starting at this {chain}.") + '</span></div>';
   }
@@ -255,7 +257,7 @@
     const f = e.target; if (!f.matches('[data-lgf]')) return;
     e.preventDefault();
     const d = new FormData(f), chain = String(d.get('chain') || '').replace(/\D/g, ''), p = {}, now = lgParams();
-    if (chain) return go(urlOf('ledger') + '/' + chain);
+    if (chain) return go(appOn('ledger', chain));
     for (const k of LG_KEYS) { const v = String(d.get(k) || '').trim().replace(LG_TAG.includes(k) ? /^#/ : LG_AT.includes(k) ? /^@/ : /^$/, ''); if (v && !(k === 'order' && v === 'new')) p[k] = v; }
     for (const k of ['entity', 'intent']) if (now[k]) p[k] = now[k];      // these two come with the address (the History of an entity, of an intent) and stay until taken off
     const outs = [...new Set([...lgNot(now), String(d.get('out') || '').trim()].filter(Boolean))];      // what is left out stays too, with the one just chosen

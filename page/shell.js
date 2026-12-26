@@ -1,27 +1,35 @@
   /* ---------- shell and routing ---------- */
   let appsOpen = '';                                         // an app the Apps page is to ask for as it opens (its address was typed with nothing to open on)
+  // What an app opened on stood in a field of its address before every app said it the same way (appOn, page/start.js). A link that was written so still leads there, and
+  // is shown as it is written now: each field, with what it holds, an entity (@) or an intent
+  const WAS = { tasks: { ws: '@', task: '' }, spaces: { space: '@' }, ledger: { entity: '@', intent: '' }, loops: { loop: '' }, payroll: { space: '@' }, geniebilling: { company: '@' }, mydata: { chat: '' }, distill: { of: '@' }, knowledgesources: { of: '@' }, domains: { from: '' }, agreements: { by: '@' }, pms: { add: '@' }, backgroundview: { job: '@' } };
+  // The page of these stays the page it is, whichever entity or intent it is opened on: a list that shows another part of itself, or opens one of its lines
+  const STAYS = new Set(['tasks', 'spaces', 'ledger', 'loops', 'payroll', 'geniebilling', 'mydata', 'pms', 'backgroundview']);
   function route() {
     const path = decodeURIComponent(location.pathname).replace(/^\/+|\/+$/g, '');
     const asks = new URLSearchParams(location.search), was = asks.get('team') || asks.get('project');      // a link written before Spaces had its name asks for a space by one of these
     if (was) { asks.delete('team'); asks.delete('project'); asks.set('space', was); history.replaceState(null, '', location.pathname + '?' + asks + location.hash); }
     if (!path) return ['home'];
     if (path.startsWith('@')) return ['entity', path.slice(1)];
-    const [first, second] = path.split('/'), spelled = '/' + first.toLowerCase();
+    const [first, ...behind] = path.split('/'), [second] = behind, spelled = '/' + first.toLowerCase();
     if (spelled === urlOf('doc') && !second) { appsOpen = 'doc'; return ['apps', '']; }      // a document is of an intent: with none named, the Apps page asks which
     const app = PAGES.find(v => spelled === appPath(v));      // an app, at the handle the ledger gives it
     if (app && TAB_OF[app]) { asks.delete('tab'); history.replaceState(null, '', urlOf(app) + (String(asks) ? '&' + asks : '') + location.hash); return [app, '']; }      // one that is a tab of another now: the address it had before leads to its tab, with whatever else it said
     if (app && TABS[app] && asks.get('tab')) {                // one of its tabs: by the handle its app has today, or by the one it was born with, which a link from before says; or what was one, and is an app by itself again
       const at = '/' + asks.get('tab').toLowerCase(), its = Object.keys(TAB_OF).filter(v => TAB_OF[v] === app), tab = its.find(v => appPath(v) === at) || its.find(v => '/' + APP_VIEWS[v].toLowerCase() === at), own = tab || !its.length ? '' : PAGES.find(v => v !== app && !TAB_OF[v] && appPath(v) === at);
-      if (own) { asks.delete('tab'); history.replaceState(null, '', urlOf(own) + (String(asks) ? '?' + asks : '') + location.hash); }
-      if (tab || own) return [tab || own, ''];
+      if (own) { asks.delete('tab'); history.replaceState(null, '', urlOf(own) + (String(asks) ? '?' + asks : '') + location.hash); return route(); }
+      if (tab) return [tab, ''];
     }
-    if (app) return [app, second || ''];
-    if (spelled === '/doc') { history.replaceState(null, '', urlOf('doc') + (second ? '/' + second : '') + location.search + location.hash); return route(); }      // Documents' old address still leads to it
+    if (app) { const on = behind.filter(Boolean), moved = Object.entries(WAS[app] || {}).filter(([k]) => asks.get(k));
+      for (const [k, sign] of moved) { const x = sign + asks.get(k).replace(/^[@#]/, ''); asks.delete(k); if (sign) on.unshift(x); else on.push(x); }
+      if (moved.length) history.replaceState(null, '', appOn(app, on) + (String(asks) ? '?' + asks : '') + location.hash);
+      return [app, on.join('/')]; }
+    if (spelled === '/doc') { history.replaceState(null, '', appOn('doc', second) + location.search + location.hash); return route(); }      // Documents' old address still leads to it
     // An intent's page and an entity's page are apps too (@Intent, @Profile): each also opens at its app's own address followed by
     // what it opens on, like every app that asks for an intent or an entity. /profile alone is the member's own; /intent alone
     // has nothing to open, so it is the Apps page asking which intent.
-    if (['/teams', '/projects', '/workspaces'].includes(spelled)) { history.replaceState(null, '', urlOf('spaces') + (second ? '/' + second : '') + location.search + location.hash); return ['spaces', second || '']; }      // the addresses Spaces had before still lead to it
-    if (['/contexthub', '/contextstore', '/contextcosts'].includes(spelled)) { history.replaceState(null, '', urlOf('context') + (ME ? '/' + encodeURIComponent('@' + ME.handle) : '')); return ['context', ME ? '@' + ME.handle : '']; }      // what those showed is on each entity's own Context
+    if (['/teams', '/projects', '/workspaces'].includes(spelled)) { history.replaceState(null, '', appOn('spaces', second) + location.search + location.hash); return route(); }      // the addresses Spaces had before still lead to it
+    if (['/contexthub', '/contextstore', '/contextcosts'].includes(spelled)) { const own = ME ? '@' + ME.handle : ''; history.replaceState(null, '', appOn('context', own)); return ['context', own]; }      // what those showed is on each entity's own Context
     if (spelled === '/aiusage') return ['usage', second || ''];      // AI Settings' old address still leads to it
     if (spelled === '/' + String(H('Post')).toLowerCase()) { if (second) return ['intent', second]; appsOpen = 'Post'; return ['apps', '']; }
     if (spelled === '/' + String(H('Profile')).toLowerCase()) return second ? ['entity', second.replace(/^@/, '')] : ME ? ['entity', ME.handle] : ['login', ''];
@@ -171,9 +179,10 @@
     const ledgers = listed.some(e => plain(e) && !e.says.follow && opens(e));
     const hrefOf = e => e[0].startsWith('/') ? e[0] : urlOf(e[0]);
     // the open page: the entry that leads to its address (an app, a pin, the member's own profile), or to its app. An app that is open on
-    // something, where the menu holds it with that (Tasks with one space), is that entry and not the app's own
-    const openAt = decodeURIComponent(location.pathname).toLowerCase(), whole = openAt + location.search.toLowerCase(), at = e => String(e[0]).toLowerCase(), onIt = () => !!location.search && all.some(e => at(e) === whole);
-    const isCur = e => onIt() ? at(e) === whole : e[0] === name || at(e) === openAt || (!!e[5] && !!APP_VIEWS[name] && String(APP_VIEWS[name]).toLowerCase() === e[5]);
+    // something, where the menu holds it with that (Tasks with one space, whichever of its tasks is open), is that entry and not the app's own
+    const openAt = decodeURIComponent(location.pathname).toLowerCase(), whole = openAt + location.search.toLowerCase(), at = e => String(e[0]).toLowerCase(), leads = e => at(e).lastIndexOf('/') > 0 && (openAt + '/').startsWith(at(e) + '/');
+    const onIt = () => (location.search && all.find(e => at(e) === whole)) || all.filter(leads).sort((a, b) => at(b).length - at(a).length)[0];
+    const isCur = e => { const x = onIt(); return x ? at(e) === at(x) : e[0] === name || at(e) === openAt || (!!e[5] && !!APP_VIEWS[name] && String(APP_VIEWS[name]).toLowerCase() === e[5]); };
     const cur = e => isCur(e) ? ' aria-current="page"' : '';
     const label = e => e[1] ? W(e[1]) : e[3], draw = e => (e[4] || (e[1] ? pic(e[1], e[2]) : icon(e[2]))) + (e[0] === 'notifications' || e[5] === 'notifications' ? '<i class="nbadge" data-nbadge hidden></i>' : '');
     // The menu as the site and the member shape it on the ledger: an app either of them blocks is left out, and an entry

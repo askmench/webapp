@@ -57,7 +57,7 @@ An intent that leads on to another, by a `#hashtag` in its words (a Next link), 
 
 ## An app referenced can be loaded beside its reference
 
-A reference to an app leads to the app's entity, as every other reference does. Right after it stands a second, smaller link, Load app, which says that the entity is an app and loads it. An app that opens on an intent is loaded with the intent that names it: `/forms/<hashtag>` beside `@Forms`, `/tasks?task=<hashtag>` beside `@Tasks`, `/loops?loop=<hashtag>` beside `@Loops` (`APP_OPEN` in `apps/6287.js`). Any other live app is loaded at its own page. The page reads both from `/api/legend` (`appsOnIntent`), by the handle the app has today.
+A reference to an app leads to the app's entity, as every other reference does. Right after it stands a second, smaller link, Load app, which says that the entity is an app and loads it. An app that opens on an intent is loaded with the intent that names it: `/forms/<hashtag>` beside `@Forms`, `/tasks/<hashtag>` beside `@Tasks`, `/loops/<hashtag>` beside `@Loops` (`APP_OPEN` in `apps/6287.js`). Any other live app is loaded at its own page. The page reads both from `/api/legend` (`appsOnIntent`), by the handle the app has today.
 
 - **Where.** An intent's title and words, on its page, on cards, in the intents shown inside them and on the card a pointer opens. Not in a walk, a message, a task or Documents, which draw the reference alone.
 - **Left out.** A reference with a mark (`;@` and the rest), an app that needs a superpower for whoever does not hold it, the pages that sign in and out, and the entities whose address is the intent itself (`@Intent`, the walk).

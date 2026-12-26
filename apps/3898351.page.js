@@ -78,19 +78,19 @@
     const who = u => u ? '<b>' + esc(u.name || u.handle) + '</b>' : Tx('SaySomeone', "Someone");
     const titled = c => c ? (c.closed ? '#' + esc(c.hashtag) : esc(c.title || '#' + c.hashtag)) : '';
     const line = x => {
-      const [ic, says, href] = x.kind === 'task' ? ['list-check', Hx('SayGaveYouATask9cjh', "{} gave you {a task}", who(x.by)), urlOf('tasks') + '?task=' + encodeURIComponent(x.intent.hashtag)]
+      const [ic, says, href] = x.kind === 'task' ? ['list-check', Hx('SayGaveYouATask9cjh', "{} gave you {a task}", who(x.by)), appOn('tasks', x.intent.hashtag)]
         : x.kind === 'message' ? ['comment', Hx('SaySentYouAMessage6f6g', "{} sent you {a message}", who(x.by)) + (x.more ? ' <span class="dim">' + Hx('SayAndMore9k2r', "and {} more", x.more) + '</span>' : ''), x.chat ? chatHref(x.chat) : '/' + x.intent.hashtag]
         : x.kind === 'reply' ? ['share', (x.yours ? Hx('SayRepliedTo102n', "{} replied to {}", who(x.by), '<i>' + titled(x.yours) + '</i>') : Hx('SayRepliedToYou0z6p', "{} replied to you", who(x.by))), '/' + x.intent.hashtag]
-        : x.kind === 'closed' ? ['circle-check', Hx('SaySetYourTaskTo4uaf', "{} set your {task} to {}", who(x.by), '<b>' + esc(x.state) + '</b>'), urlOf('tasks') + '?task=' + encodeURIComponent(x.intent.hashtag)]      // a task they wrote, finished or called off by somebody else
-        : x.kind === 'handed' ? ['list-check', x.to && x.by && x.to.handle === x.by.handle ? Hx('SayTookYourTask0ui2', "{} took your {task}", who(x.by)) : Hx('SayGaveYourTaskTo19cm', "{} gave your {task} to {}", who(x.by), who(x.to)), urlOf('tasks') + '?task=' + encodeURIComponent(x.intent.hashtag)]      // a task they wrote, with somebody else now
-        : x.kind === 'moved' ? ['calendar', Hx('SayMovedTheDateTo82rc', "{} moved the date to {}", who(x.by), '<b>' + esc(dueLabel(x.day)) + '</b>'), urlOf('tasks') + '?task=' + encodeURIComponent(x.intent.hashtag)]
+        : x.kind === 'closed' ? ['circle-check', Hx('SaySetYourTaskTo4uaf', "{} set your {task} to {}", who(x.by), '<b>' + esc(x.state) + '</b>'), appOn('tasks', x.intent.hashtag)]      // a task they wrote, finished or called off by somebody else
+        : x.kind === 'handed' ? ['list-check', x.to && x.by && x.to.handle === x.by.handle ? Hx('SayTookYourTask0ui2', "{} took your {task}", who(x.by)) : Hx('SayGaveYourTaskTo19cm', "{} gave your {task} to {}", who(x.by), who(x.to)), appOn('tasks', x.intent.hashtag)]      // a task they wrote, with somebody else now
+        : x.kind === 'moved' ? ['calendar', Hx('SayMovedTheDateTo82rc', "{} moved the date to {}", who(x.by), '<b>' + esc(dueLabel(x.day)) + '</b>'), appOn('tasks', x.intent.hashtag)]
         : x.kind === 'paid' ? ['file-invoice', Hx('SayPaid97g3', "{} paid {}", who(x.by), '<b>' + esc(x.sum) + '</b>'), urlOf('invoices') + '?tab=paid']
-        : x.kind === 'placed' ? ['users', x.role === 'admin' ? Hx('SayMadeYouAnAdministratorOf2zs2', "{} made you {an administrator} of {}", who(x.by), who(x.ws)) : Hx('SayAddedYouTo53s5', "{} added you to {}", who(x.by), who(x.ws)), urlOf('spaces') + (x.ws ? '?space=' + encodeURIComponent(x.ws.handle) : '')]
+        : x.kind === 'placed' ? ['users', x.role === 'admin' ? Hx('SayMadeYouAnAdministratorOf2zs2', "{} made you {an administrator} of {}", who(x.by), who(x.ws)) : Hx('SayAddedYouTo53s5', "{} added you to {}", who(x.by), who(x.ws)), appOn('spaces', x.ws && '@' + x.ws.handle)]
         : x.kind === 'gone' ? ['robot', Hx('SayNoLongerOffersChooseAnotherModelForYourConne5t3z', "{} no longer offers {}. Choose another {model} for your {connection}", who(x.by), '<b>' + esc(x.model) + '</b>'), '/@' + x.by.handle]
         : x.kind === 'stopped' ? ['robot', Hx('SayDidNotAnswerYouTheLastTimes3bvy', "{} did not answer you the last {} times: {}. {}", x.model ? '<b>' + esc(x.model) + '</b>' : who(x.by), n(x.times), esc(menuSay('AIAnswerTroubles', x.why)), esc(aiTodo(x.why))), '/@' + x.by.handle]      // (misses.js)
         : x.kind === 'follow' ? ['user', Hx('SayFollowedYou044k', "{} followed you", who(x.by)), '/@' + x.by.handle]
         : x.kind === 'available' ? ['hand', (x.more ? Hx('SayTasksNobodyHasTakenYet3wa6', "{} {tasks} nobody has taken yet", x.more + 1) : Hx('SayANewTaskNobodyHasTakenYet', "A new {task} nobody has taken yet")) + (x.ws ? ' ' + Hx('SayIn2tg4', "in {}", '<b>' + esc(x.ws.name) + '</b>') : ''),
-          x.more || !x.intent ? urlOf('tasks') + '?' + (x.ws ? 'ws=' + encodeURIComponent(x.ws.handle) + '&' : '') + 'view=free' : urlOf('tasks') + '?task=' + encodeURIComponent(x.intent.hashtag)]
+          x.more || !x.intent ? appOn('tasks', x.ws && '@' + x.ws.handle, { view: 'free' }) : appOn('tasks', x.intent.hashtag)]
         : ['at', Hx('SayMentionedYou9hpm', "{} mentioned you", who(x.by)), '/' + x.intent.hashtag];
       const quote = x.intent && x.kind !== 'follow' ? '<span class="ntext">' + titled(x.intent) + '</span>' : '';
       return '<li' + (x.fresh ? ' class="unread"' : '') + '><a href="' + esc(href) + '"><span class="nic">' + icon(ic) + '</span>' + (x.by ? avatar(x.by) : '')

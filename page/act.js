@@ -67,7 +67,7 @@
     }
     if (does === 'massEditor') { sel.on = true; sel.kind = ''; sel.items.clear(); selBar(); return toast(Tx('SayPickRowsThenChooseWhatToDoWithThem3xz4', "Pick rows, then choose what to do with them")); }
     if (does === 'sortFollowers') return sortFollowers(c.entity);
-    if (does === 'history') return go(c.link ? urlOf('ledger') + '/' + encodeURIComponent(c.link) : c.intent ? urlOf('ledger') + '?intent=' + encodeURIComponent(c.intent) : urlOf('ledger') + '?entity=' + encodeURIComponent(c.entity));
+    if (does === 'history') return go(appOn('ledger', c.link || c.intent || '@' + c.entity));
     const entry = entryOf(c.k, does);
     try {
       if (does === 'subscribe' || does === 'mute' || does === 'block') {

@@ -6,7 +6,7 @@
   const acNew = () => composer({ text: '@' + H('AllAIAgents') + ' ' });
   const acAgents = x => (x.agents || []).map(a => '<span class="acav" title="' + esc(a.name) + '">' + avatar(a, 's') + '</span>').join('') + (x.more ? '<small class="dim">+' + n(x.more) + '</small>' : '');
   const acRow = x => '<li><a href="' + esc(acHref(x)) + '" title="' + esc(x.line) + '"><span>' + esc(x.line) + '</span>' + (x.answers ? '<b class="dim">' + n(x.answers) + '</b>' : '') + '</a></li>';
-  const acHref = x => x.brought ? urlOf('mydata') + '?chat=' + encodeURIComponent(x.hashtag) : '/' + x.hashtag;      // one that was brought in opens as a conversation to read (My Data), since its own intent only wires it together
+  const acHref = x => x.brought ? appOn('mydata', x.hashtag) : '/' + x.hashtag;      // one that was brought in opens as a conversation to read (My Data), since its own intent only wires it together
   const acLine = x => '<li><a href="' + esc(acHref(x)) + '"><span class="acl">' + esc(x.line) + (x.brought ? ' <i class="acin" title="' + Hx('SayBroughtInWithMyData7xv1', "Brought in with {My Data}") + '">' + icon('box-archive') + '</i>' : '') + '</span><span class="acw">' + acAgents(x) + '</span><b class="dim" title="' + Hx('SayAnswers', "Answers") + '">' + n(x.answers) + '</b><time class="dim">' + (x.at ? ago(x.at) : '') + '</time></a></li>';
   function aiChatsDraw() {
     let box = $('aichats'); const on = wdgOn('aichats') ? chromeMenu.aichats : null;

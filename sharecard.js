@@ -19,6 +19,8 @@ const isUrl = v => /^https:\/\/\S+$/.test(v || '');
 const flat = (v, most) => { const t = String(v || '').replace(/\u200b/g, '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + '…' : t; };
 // a picture kept at Cloudinary is asked for in the size it is wanted; one kept anywhere else is given as it is
 const sized = (url, w, h, as = 'jpg') => url.replace(/^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(?:[a-z]{1,2}_[^/]*\/)*/, '$1c_fill,g_auto,w_' + w + ',h_' + h + ',q_auto,f_' + as + '/');
+// a value as an address may hold it: @ / : and , stand in one as they are, and are never written %40 (the page says the same: page/start.js, plainly)
+const plainly = v => encodeURIComponent(String(v)).replace(/%(40|2F|3A|2C)/g, decodeURIComponent);
 // the words of an intent, without the lines that only reference something
 const wordsOf = text => String(text || '').split('\n').map(l => l.trim()).filter(l => l && !/^[-+!?:;.,|=_~^*]*[@#][A-Za-z0-9_.]+(\s+\S{1,24})?$/.test(l)).join(' ');
 
@@ -35,7 +37,7 @@ module.exports = ({ q, intent, shut = async () => false, appOf = async () => 0, 
 
   async function link(site, path, origin) {
     const own = { title: site.name, about: site.tagline || site.name, image: ofSite(site, origin), kind: 'website', at: origin + '/' };
-    const parts = String(path || '').split('/').filter(Boolean), last = parts[parts.length - 1] || '', at = origin + '/' + parts.map(encodeURIComponent).join('/').replace(/%40/g, '@');
+    const parts = String(path || '').split('/').filter(Boolean), last = parts[parts.length - 1] || '', at = origin + '/' + parts.map(plainly).join('/');
     if (!parts.length || parts.length > 3) return own;
     if (/^@[A-Za-z0-9_.]{1,120}$/.test(parts[0])) return (await ofEntity('lower(u.handle) = lower($1)', parts[0].slice(1), { ...own, at }, site, origin)) || own;
     if (!/^[A-Za-z0-9_]{1,55}$/.test(last)) return own;
@@ -65,4 +67,4 @@ module.exports = ({ q, intent, shut = async () => false, appOf = async () => 0, 
   }
   return { link, head, manifest, icon: (site, n) => sized(site.logo, n, n, 'png') };
 };
-Object.assign(module.exports, { wordsOf, sized, flat });
+Object.assign(module.exports, { wordsOf, sized, flat, plainly });

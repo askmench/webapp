@@ -55,7 +55,7 @@
     const ways = d.intents.filter(p => p.depth === 1 && !p.closed), many = d.intents.some(p => p.depth > 1);
     return head(W('doc'), true, '<a class="btn line small" href="/' + esc(d.root) + '">#' + esc(d.root) + '</a>')
       + '<div class="docs' + (tree ? '' : ' one') + '">' + (tree ? docTree(d) : '') + '<article class="doc">'
-      + (d.up && d.up.length ? '<p class="dup">' + icon('arrow-up') + d.up.map(u => '<a href="' + urlOf('doc') + '/' + esc(docKey(u.hashtag)) + '#' + esc(d.root) + '">' + esc(u.title || '#' + u.hashtag) + '</a>').join('') + '</p>' : '')
+      + (d.up && d.up.length ? '<p class="dup">' + icon('arrow-up') + d.up.map(u => '<a href="' + esc(appOn('doc', docKey(u.hashtag))) + '#' + esc(d.root) + '">' + esc(u.title || '#' + u.hashtag) + '</a>').join('') + '</p>' : '')
       + d.intents.map(p => {
         if (p.closed) return '<section class="d' + Math.min(p.depth, 3) + '" data-dintentof="' + esc(docKey(p.hashtag)) + '"><p class="hint">' + icon('lock') + ' ' + Hx('SayIsLimited05yz', "#{} is limited.", esc(p.hashtag)) + '</p></section>';
         const body = docBody(p, d), h = 'h' + Math.min(p.depth + 2, 5);

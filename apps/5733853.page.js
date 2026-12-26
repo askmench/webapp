@@ -2,7 +2,7 @@
      and on what income; the rate; each property with its share of this month; the cards it is charged to, kept at
      Stripe, the default first and the backups after it; and its invoices, a row each with what came of it. Adding a card
      opens Stripe's own page: no card number is ever typed on Mench. */
-  const gb = { company: '', busy: false }, gbUrl = space => urlOf('geniebilling') + (space ? '?company=' + encodeURIComponent(space) : '');
+  const gb = { company: '', busy: false }, gbUrl = space => appOn('geniebilling', space && '@' + space);
   const gbMoney = (v, cur) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: String(cur || 'USD').toUpperCase() }).format(Number(v) || 0); } catch (e) { return (Number(v) || 0).toFixed(2) + ' ' + cur; } };
   const gbSums = t => { const cs = Object.keys(t || {}); return cs.length ? cs : ['']; };
   function gbMonth(m) {
@@ -23,23 +23,23 @@
       status: '<td><span class="gbst ' + i.state + '" title="' + esc(i.said || '') + '">' + gbState(i.state) + '</span></td>', paid: '<td>' + (i.paid ? esc(new Date(i.paid).toLocaleDateString()) : '<span class="dim">–</span>') + '</td>', card: '<td>' + (i.card ? esc(i.card.replace(/^\w/, x => x.toUpperCase())) : '<span class="dim">–</span>') + '</td>' })
       + '<td class="gbact">' + (i.state !== 'paid' && cards.length ? '<button type="button" class="btn small" data-gbpay="' + esc(i.tag) + '" data-amount="' + esc(gbMoney(i.amount, i.currency)) + '">' + Hx('SayPayNow', "Pay now") + '</button>' : '') + '</td></tr>';
   }
-  views.geniebilling = async () => {
+  views.geniebilling = async arg => {
     document.title = W('GenieBilling') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
-    const at = new URLSearchParams(location.search);
-    if (at.get('card')) {                                        // back from Stripe's page: the card it kept is added, and the address forgets it
-      const r = await post('/api/geniebilling/card/done', { company: at.get('company') || '', session: at.get('card') }).catch(() => null);
-      history.replaceState(null, '', gbUrl(at.get('company')));
+    const asked = onOf(arg).entity, card = new URLSearchParams(location.search).get('card');
+    if (card) {                                                  // back from Stripe's page: the card it kept is added, and the address forgets it
+      const r = await post('/api/geniebilling/card/done', { company: asked, session: card }).catch(() => null);
+      history.replaceState(null, '', gbUrl(asked));
       setTimeout(() => toast(r && r.ok ? Tx('SayCardAdded', "Card added") : (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")), 50);
     }
-    gb.company = at.get('company') || gb.company || '';
+    gb.company = asked || gb.company || '';
     const r = await get('/api/geniebilling' + (gb.company ? '?company=' + encodeURIComponent(gb.company) : ''));
     if (r && r.loading) { setTimeout(() => { if (route()[0] === 'geniebilling') render(); }, 4000); return appHead('GenieBilling') + '<div class="pf gb"><p class="pad dim">' + Hx('SayReadingYourListingsAndReservations5cox', "Reading your {listings} and {reservations}…") + '</p></div>'; }
     if (!r || !r.ok) return appHead('GenieBilling') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
     const co = r.company;
     const switcher = r.companies.length > 1 ? '<p class="gbcos" role="group" aria-label="' + Hx('SaySpace', "{Space}") + '">' + r.companies.map(c => '<a data-keep class="pfchip" href="' + esc(gbUrl(c.handle)) + '" aria-pressed="' + (co && c.id === co.id) + '">' + esc(c.name) + '</a>').join('') + '</p>' : '';
     const stripeLine = !r.stripe ? '<div class="gbwarn">' + icon('circle-xmark') + '<span>' + (r.admin ? Hx('SayGenieBillingNeedsStripeConnectTalkToGeniesSt2o3b', "{Genie Billing} needs {Stripe}: connect {Talk To Genie}'s {Stripe} account, and {spaces} can add cards and pay.") : Hx('SayCardPaymentsOpenOnceTalkToGenieConnectsItsSt5kbv', "Card payments open once {Talk To Genie} connects its {Stripe} account. What you owe is worked out already.")) + '</span>'
-        + (r.admin ? '<a class="btn small" href="' + urlOf('pms') + '?add=Stripe">' + Hx('SayConnectStripe05st', "Connect {Stripe}") + '</a>' : '') + '</div>'
+        + (r.admin ? '<a class="btn small" href="' + appOn('pms', '@Stripe') + '">' + Hx('SayConnectStripe05st', "Connect {Stripe}") + '</a>' : '') + '</div>'
       : !r.stripe.ready ? '<div class="gbwarn">' + icon('circle-xmark') + '<span>' + Hx('SayTheStripeConnectionCannotBeOpened2nvd', "The {Stripe} {connection} {} cannot be opened: {}", esc(r.stripe.name), esc(r.stripe.why || '')) + '</span></div>'
       : r.stripe.mode === 'test' ? '<div class="gbwarn test">' + icon('circle-info') + '<span>' + Hx('SayStripeIsConnectedWithATestKeyCardsAndPayment0niq', "{Stripe} is connected with a test key: cards and payments are pretend, and no money moves.") + '</span></div>' : '';
     if (!co) return appHead('GenieBilling') + '<div class="pf gb">' + stripeLine + empty(Tx('SayNoSpaceYet', "No {space} yet"), Tx('SayGenieBillingBillsTheSpaceYourConnectionsImpo7i2f', "{Genie Billing} bills the {space} your {connections} import for. Connect your {PMS} in {Connectors}, then turn {Genie} on for your {listings}.")) + '</div>';

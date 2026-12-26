@@ -31,7 +31,7 @@
   // intent in it, where the app opens on one (appsOnIntent in apps/6287.js). The reference itself leads to the entity, as every
   // other does. An app that needs a superpower is offered to whoever holds it.
   const appLoad = (name, at) => { const a = at && (LEDGER.appsOnIntent || {})[String(name).toLowerCase()]; if (!a || !opensTo(a)) return '';
-    return ' <a class="appref" href="' + esc(a.to.replace('{intent}', encodeURIComponent(at))) + '" title="' + esc(a.app) + '">' + Hx('SayLoadApp', "Load {app}") + '</a>'; };
+    return ' <a class="appref" href="' + esc(a.to.replace('{intent}', plainly(at))) + '" title="' + esc(a.app) + '">' + Hx('SayLoadApp', "Load {app}") + '</a>'; };
   // The references an intent resolved, as the server says them: each name that exists and, after the name of a page of the web, its address,
   // and after the code of an intent that has no hashtag of its own what it says first, which is what it is called in the words of another.
   // Beside a reference to such a page stands a link to the page itself, named by its site: what an answer cites is one press away
@@ -616,7 +616,7 @@
   const empty = (title, line) => '<div class="empty"><b>' + esc(title) + '</b>' + esc(line) + '</div>';
   const head = (title, back, extra = '') => '<div class="head"><h1>' + (back ? '<a href="/" data-back aria-label="' + Hx('SayBack', "Back") + '">' + icon('arrow-left') + '</a>' : '') + '<span>' + esc(title) + '</span>' + extra + '</h1></div>';
   // The sign-in page, with the way back to where the reader was: once signed in, they are taken there.
-  const loginFor = () => urlOf('login') + '?next=' + encodeURIComponent(location.pathname + location.search);
+  const loginFor = () => urlOf('login') + '?next=' + plainly(location.pathname + location.search);
   // A page for members, opened by a visitor: they go straight to the sign-in page, which says why and brings them back after.
   // The address is replaced, so Back does not lead to the page again.
   const signInFirst = () => { history.replaceState(null, '', loginFor()); render(); return ''; };

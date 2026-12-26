@@ -192,7 +192,7 @@
     const typed = e.target.value.trim().replace(/^@/, '');
     if (!typed) { p.found = null; taskPopDraw(); return; }
     p.timer = setTimeout(async () => {
-      const got = await ask('/api/suggest?sign=%40&q=' + encodeURIComponent(typed));
+      const got = await ask('/api/suggest?sign=@&q=' + encodeURIComponent(typed));
       if (tk.pop !== p || e.target.value.trim().replace(/^@/, '') !== typed) return;
       p.found = (got || []).map(u => ({ handle: u.name, name: u.title || u.name, cover: u.cover || '' })); taskPopDraw(); taskPopPlace();
     }, 150);

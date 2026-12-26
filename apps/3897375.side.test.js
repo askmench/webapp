@@ -8,7 +8,7 @@ let n = 0; const all = [], test = (name, fn) => all.push([name, fn]), part = (sr
 const tree = () => [[7, 'Genie', 0, 0], [3, 'Superhost', 0, 0], [5, 'USA', 3, 1], [4, 'Canada', 3, 1], [9, 'Cleaners', 4, 2], [8, 'Payroll', 3, 1, { shut: true }]].map(([id, name, under, depth, more]) => ({ id, handle: name, name, cover: '', under, depth, level: depth + 1, kids: 0, ...more }));
 const side = (tk, seen) => new Function('tk', 'spacesList', 'taskClosed', 'esc', 'listHref', 'wsIcon', 'icon', 'spacesGrip', 'spacesTwist', 'Hx',
   'const spacesBy = id => spacesList().find(w => w.id === Number(id)) || null;\n' + part(edit, '  const wsBy = ', '  /* The spaces stand under each other here') + part(edit, '  const wsAbove = ', '  const taskPopValue') + part(page, '  const tasksGo = ', '  // The page is drawn again whenever') + 'return { tasksTree, tasksSpace, tasksWay, wsAbove, wsWithin };')(
-  tk, () => seen, t => t.state === 'Finished', String, (ws, view) => '/tasks?ws=' + ws + (view ? '&view=' + view : ''), () => '', x => '[' + x + ']', () => '<grip>', () => '<twist>', (h, t, ...v) => t.replace(/\{\}/g, () => v.shift()));
+  tk, () => seen, t => t.state === 'Finished', String, (ws, view) => '/tasks/@' + ws + (view ? '?view=' + view : ''), () => '', x => '[' + x + ']', () => '<grip>', () => '<twist>', (h, t, ...v) => t.replace(/\{\}/g, () => v.shift()));
 const data = () => ({ spaces: ['Cleaners', 'Outside', 'Canada', 'Genie', 'USA', 'Superhost'].map(h => ({ id: (tree().find(w => w.name === h) || { id: 50 }).id, handle: h, name: h, under: '', member: h !== 'Outside' })),
   tasks: [['Cleaners'], ['Cleaners'], ['Cleaners', 'Finished'], ['USA'], ['Superhost'], ['Outside'], [''], ['Canada', 'Pending', true]].map(([h, state = 'Pending', archived]) => ({ space: h ? { handle: h } : null, state, archived })) });
 
@@ -23,7 +23,7 @@ test('a number holds the open tasks of a space and of every space under it, and 
 });
 test('a line leads to the tasks of its space at any level; one closed to the reader leads nowhere', () => {
   const tk = { data: data(), ws: 'canada', view: '', side: {} }, s = side(tk, tree()); s.tasksTree(); const line = name => s.tasksSpace(tree().find(w => w.name === name));
-  assert.ok(line('Superhost').includes('href="/tasks?ws=Superhost"') && line('Superhost').includes('<b>4</b>') && line('Cleaners').includes('href="/tasks?ws=Cleaners"')); assert.ok(line('Canada').includes('aria-current="page"') && !line('Superhost').includes('aria-current'));
+  assert.ok(line('Superhost').includes('href="/tasks/@Superhost"') && line('Superhost').includes('<b>4</b>') && line('Cleaners').includes('href="/tasks/@Cleaners"')); assert.ok(line('Canada').includes('aria-current="page"') && !line('Superhost').includes('aria-current'));
   assert.ok(!line('Payroll').includes('href') && line('Payroll').includes('[lock]')); assert.deepStrictEqual([...s.wsWithin('Superhost')].sort(), ['canada', 'cleaners', 'superhost', 'usa'], 'the list of a space holds the tasks of every space under it');
   assert.deepStrictEqual(tree().filter(s.tasksWay).map(w => w.name), ['Superhost', 'Canada'], 'what is on the way to the open one shows wherever it is folded away');
 });

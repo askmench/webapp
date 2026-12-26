@@ -101,7 +101,7 @@ Taking something back is asked first. Unfollowing and unsubscribing open a sheet
 
 ## Every address is on the ledger
 
-A page has an address only if the ledger holds something by that name. There are four shapes and no others:
+A page has an address only if the ledger holds something by that name. There are five shapes and no others:
 
 | Address | What it is on the ledger |
 | --- | --- |
@@ -109,6 +109,14 @@ A page has an address only if the ledger holds something by that name. There are
 | `/@handle` | an entity |
 | `/hashtag` | an intent |
 | `/handle` of an app | an entity listed under `@apps`, such as `@stats`, `@history`, `@Search`, `@login` |
+| `/handle/@handle`, `/handle/hashtag` | an app opened on an entity, or on an intent |
+
+**What an app opens on stands behind it as Mench calls it**, the same way in every app: an entity with its `@`, an intent by its hashtag, and both where an app takes both. So `/context/@MENCH`, `/documents/about`, and `/tasks/@Space/Hashtag` for a task over the list of a space. What else was chosen (a tab, a filter) comes after a `?`. The rule on the ledger is [#GiveEveryAppOneKindOfAddress](https://mench.com/GiveEveryAppOneKindOfAddress).
+
+- **On the page** `appOn('context', '@' + handle)` writes such an address and `onOf(arg)` reads it, from what `route` hands a view (`page/start.js`, `page/shell.js`). No page puts one together itself: `page/addresses.test.js` fails where one does, where one is typed, and where one asks for a page there is none of.
+- **On the server** the App Store says it once (`ON` in `apps/6287.js`): what a left menu pins and what a reference to an app loads open the same way.
+- **An `@` is written `@`**, never `%40`: it may stand in an address as it is. Where a link that led here had it the other way, the reader sees it plainly (the two functions of the history are wrapped, at the top of `page/start.js`).
+- **An address from before** (`/tasks?ws=…&task=…`, `/history?entity=…`, `/messages/Ana`) still leads there, and is shown as it is written now (`WAS` in `page/shell.js`).
 
 The code knows each app by its id and reads the handle when it builds a link, so renaming `@history` on the ledger moves the page with it, and the menu on the left is those entities under their own names and covers. Nothing in the menu, and no page, is named by this code.
 

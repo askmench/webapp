@@ -4,9 +4,10 @@
               /@handle     one entity; ?tab= picks an entry of the ledger's entity menu by its handle, as in ?tab=Followers
               /hashtag     one intent; opening it enters discovery mode, where its author's sequence decides what comes next
               /apphandle   an app: an entity the ledger lists under @apps, at the address its handle spells, as in /stats,
-                           /search, /history. An app that reads one intent is followed by its hashtag (/sheet/hashtag,
-                           /documents/hashtag), and /history/123 is one chain, shown whole. An app's address takes precedence
-                           over a hashtag of the same name.
+                           /search, /history. What it opens on stands behind it as Mench calls it, in every app alike: an
+                           entity with its @ (/context/@handle), an intent by its hashtag (/documents/hashtag), or both
+                           (/tasks/@handle/hashtag). appOn writes such an address and onOf reads it. /history/123 is one
+                           chain, shown whole. An app's address takes precedence over a hashtag of the same name.
    No page has an address of its own making: APP_VIEWS says which entity of the ledger each page of this code stands for,
    and the address is that entity's handle, read from the ledger each time.
    Every page is an app, the three above too: the home page is @Home, an entity's page is @Profile and an intent's page is @Intent,
@@ -23,9 +24,10 @@
      home from every page instead of back. */
   const DEPTH = 'mDepth', depthNow = () => { const s = history.state; return s && typeof s === 'object' ? Number(s[DEPTH]) || 0 : 0; };
   { const push = history.pushState.bind(history), swap = history.replaceState.bind(history), keep = st => st && typeof st === 'object' ? st : {};
-    history.pushState = (st, t, u) => push({ ...keep(st), [DEPTH]: depthNow() + 1 }, t, u);      // one page further in
-    history.replaceState = (st, t, u) => swap({ ...keep(st), [DEPTH]: depthNow() }, t, u);       // the same page, under another address
-    if (!(history.state && typeof history.state === 'object' && DEPTH in history.state)) swap({ ...keep(history.state), [DEPTH]: 0 }, '', location.href); }      // the first page of this load (a reload keeps what it had)
+    const plain = u => typeof u === 'string' ? u.replace(/%40/g, '@') : u;                                     // an address says @ and never %40, whoever wrote the link that led here
+    history.pushState = (st, t, u) => push({ ...keep(st), [DEPTH]: depthNow() + 1 }, t, plain(u));      // one page further in
+    history.replaceState = (st, t, u) => swap({ ...keep(st), [DEPTH]: depthNow() }, t, plain(u));       // the same page, under another address
+    if (!(history.state && typeof history.state === 'object' && DEPTH in history.state) || /%40/.test(location.href)) swap({ [DEPTH]: 0, ...keep(history.state) }, '', plain(location.href)); }      // the first page of this load (a reload keeps what it had)
   // What things are called. A part of this page that stands for an entity on the ledger (an app, a menu entry, a button)
   // shows that entity's own name and cover. They arrive with the page and are read again whenever the ledger changes.
   let LEDGER = window.MENCH_WORDS || { words: {} };
@@ -107,6 +109,12 @@
      its handle after it (/people?tab=guests), and `partAt` says which is open. */
   const TAB_OF = { mapping: 'listings', licenses: 'listings', listingchannels: 'listings', directrentals: 'listings' }, TABS = { listings: 'ListingsTabs', people: 'PeopleTabs', notifications: 'NotificationTabs' };
   const urlOf = view => TAB_OF[view] ? appPath(TAB_OF[view]) + '?tab=' + appPath(view).slice(1) : appPath(view);
+  /* The address of an app opened on something, made the same way for every app: `on` is '@Handle', a hashtag, or a list of both, and stands behind the app as it is
+     called. `more`: what else was chosen, { field: value }, after a ?, the empty ones left out. onOf reads it back, from what route (page/shell.js) hands a page */
+  const plainly = v => encodeURIComponent(String(v)).replace(/%(40|2F|3A|2C)/g, decodeURIComponent);      // as an address may hold it: @ / : and , stand in one as they are
+  const appOn = (view, on, more = {}) => { const fields = Object.entries(more).filter(([, v]) => v || v === 0).map(([k, v]) => k + '=' + plainly(v)).join('&');
+    return urlOf(view) + [].concat(on || []).filter(Boolean).map(x => '/' + plainly(String(x).replace(/^#/, ''))).join('') + (fields ? '?' + fields : ''); };
+  const onOf = arg => { const at = String(arg || '').split('/').filter(Boolean), entity = at.find(x => x[0] === '@') || ''; return { entity: entity.slice(1), intent: at.find(x => x[0] !== '@') || '' }; };
   const partUrl = (view, e) => urlOf(view) + (e.key === menuChoices(TABS[view])[0].key ? '' : '?tab=' + e.handle.toLowerCase());
   const partAt = view => { const all = menuChoices(TABS[view]), at = (new URLSearchParams(location.search).get('tab') || '').toLowerCase(); return (all.find(e => e.handle.toLowerCase() === at) || all[0] || {}).key || ''; };
   const PAGES = ['context', 'chromeext', 'loginas', 'superpowers', 'customagents', 'knowledgesources', 'distill', 'modelarena', 'shareresults', 'contextserver', 'mydata', 'aichats', 'agreements', 'invoices', 'drive', 'forms', 'presentation', 'vault', 'recent', 'spaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'entitydupes', 'pms', 'allmodels', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'payroll', 'expenses', 'duplicatecontacts', 'domains', 'supplyorders', 'unassign', 'skills', 'genieai', 'taskmapper', 'customfields', 'directrentals'];      // the apps this page draws itself; the server answers for the rest (logout, json)
@@ -145,7 +153,7 @@
   // pages of Search and of the Ledger keep the words looked for after a #, which no browser sends (typedTo writes them there,
   // typedAt reads them).
   const question = path => { const i = path.indexOf('?'); return i > 0 && /[?&](q|find|name|look)=[^&]/.test(path) ? [path.slice(0, i), { 'x-asked': path.slice(i + 1) }] : [path, {}]; };
-  const typedAt = () => { const m = /^#q=([\s\S]*)$/.exec(location.hash); try { return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }, typedTo = words => words ? '#q=' + encodeURIComponent(words) : '';
+  const typedAt = () => { const m = /^#q=([\s\S]*)$/.exec(location.hash); try { return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }, typedTo = words => words ? '#q=' + plainly(words) : '';
   // An app was loaded: a page arrived at, or a window opened. Written as the member's view of it, each time (View App); what
   // it opened on (an intent, an entity) is a view of that too, once a visit. A visitor's loads are not written: a view has a viewer.
   const appLoaded = (app, on) => { if (ME && app) post('/api/seen', { ...(on || {}), app, load: true }).catch(() => {}); };

@@ -51,7 +51,7 @@ const ASKED = 'asked, with their own key';                  // what the line tha
 // names the member whose key it is, and the cost is theirs: every sum of what a member's answers cost counts the intents
 // that name them with either of PAYS. A third kind of line names who an answer is for (a space, a listing, an
 // owner): what AI Usage splits costs by.
-const ASKED_SHARED = 'asked, with a shared key', PAID = 'paid, with a key they share', BILLED = 'is billed for this answer';
-const PAYS = [ASKED, PAID], ASKS = [ASKED, ASKED_SHARED], SAYS = new Set([...ASKS, PAID, BILLED]);      // SAYS: what the lines that name people say on an answer: they are no part of what it says
+const ASKED_SHARED = 'asked, with a shared key', PAID = 'paid, with a key they share', BILLED = 'is billed for this answer', AS_AGENT = 'answered as this agent';      // AS_AGENT: at the agent an answer was written as (apps/7694826.js), so a reply to it is answered as the agent again
+const PAYS = [ASKED, PAID], ASKS = [ASKED, ASKED_SHARED], SAYS = new Set([...ASKS, PAID, BILLED, AS_AGENT]);      // SAYS: what the lines that name people, and an agent, say on an answer: they are no part of what it says, and no reference to them (context.js)
 
-module.exports = { costOf, amount, tally, ASKED, ASKED_SHARED, PAID, BILLED, PAYS, ASKS, SAYS };
+module.exports = { costOf, amount, tally, ASKED, ASKED_SHARED, PAID, BILLED, AS_AGENT, PAYS, ASKS, SAYS };

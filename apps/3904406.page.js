@@ -126,12 +126,12 @@
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     toast(r.state === 'none' ? Tx('SayItRanAndFoundNothingToAddOrChange', "It ran and found nothing to add or change") : r.state === 'trouble' ? Tx('SayNotDone8sxc', "Not done: {}", r.said) : r.state === 'open' ? Tx('SayUnderWay0cu0', "Under way: {}", r.said) : r.said || Tx('SayItRan', "It ran")); if (route()[0] === 'loops') render();
   });
-  views.loops = async () => {
+  views.loops = async arg => {
     document.title = W('Loops') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
     const r = await get('/api/loops'), h = H('Loops') || 'Loops';
     loopsNow = { app: r.app, open: {}, asked: loopsNow.asked, loops: r.loops };
-    const asked = new URLSearchParams(location.search).get('loop'); if (asked) loopWide.add(asked.replace(/^#/, '').toLowerCase());      // /loops?loop=… opens that one
+    const asked = onOf(arg).intent; if (asked) loopWide.add(asked.toLowerCase());      // /loops/Hashtag opens that one
     const paused = r.loops.filter(l => l.paused).length;
     // One line a loop, as Live Connections are: what its last run came to, its name and when it runs, when it runs next and when
     // it last ran. Its line opens on its views, what it asks, and what can be done with it.

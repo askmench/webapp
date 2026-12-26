@@ -212,7 +212,7 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
       JSON.stringify(e.answer, (k, v) => { if (['hashtag', 'handle', 'root', 'reply_to', 'under'].includes(k) && v) assert.ok(ours.has(v) || e.key === 'APITypes', e.key + ' answers with ' + v); return v; });
     }
     assert.ok(of('APIWritePost').curl.includes(JSON.stringify({ text: 'A title\nIts words' })), 'a writing example carries the whole text of an intent there is'); assert.ok(of('APIReply').curl.includes('/intents/Next/replies"') && of('APIReply').answer.reply_to === 'Next');
-    assert.ok(of('APIContext').curl.includes('?for=') && of('APIContext').curl.includes('&about=%40Cora')); assert.deepStrictEqual(of('APIUnlink').answer, { unlinked: '55', chains: 1 }); assert.deepStrictEqual(of('APITypes').answer.kinds.map(k => k.kind), ['ideas'], 'a kind of link is shown by its marks');
+    assert.ok(of('APIContext').curl.includes('?for=') && of('APIContext').curl.includes('&about=@Cora')); assert.deepStrictEqual(of('APIUnlink').answer, { unlinked: '55', chains: 1 }); assert.deepStrictEqual(of('APITypes').answer.kinds.map(k => k.kind), ['ideas'], 'a kind of link is shown by its marks');
     const long = api.listing('', named, { ...X, said: { ...X.said, APIReadPost: { ...X.said.APIReadPost, text: 'word '.repeat(90), leads_to: [1, 2, 3], lists: [] } } }).find(e => e.key === 'APIReadPost').answer;
     assert.ok(long.text.length < 125 && long.text.endsWith('word …') && long.leads_to.length === 2 && !('lists' in long), 'shortened: a long text where a word ends, the first of a list, and nothing empty');
     // a new Mench, whose ledger holds none of it: the requests are there, their answers are not made up

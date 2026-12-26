@@ -225,7 +225,7 @@ follows is only which rules there are, so that you know what to look for:
 - **Speak in words the ledger holds, and call each thing by one name** (`#SpeakInTheLedgersWords`): `#MakeEveryTextAnEntity`, `#CallThingsByOneName`, `#LetAReferenceDecideAndNeverAWord`, `#FindWhatIsThereBeforeMovingARule`, `#LeaveEnglishUnsaid`, `#ShowAnIntentAsItWasWritten`.
 - **Spend AI tokens with care, and only the member's own** (`#SpendAITokensWithCare`): `#LetMembersBringTheirOwnAI`, `#SpendNoTokenARuleCanSave`, `#WriteOnEachAnswerWhatItTook`, `#KeepOneEntityForOneModel`.
 - **Keep secrets secret, and every other setting on the ledger** (`#KeepSecretsSecret`): `#KeepTwoSettingsOnTheServer`, `#ShowAPrivateValueToNobodyElse`, `#NeverPutASecretInTheCode`, `#NeverShareTheDatabase`.
-- **Make every screen behave the same way, so what is learned once holds everywhere** (`#MakeEveryScreenBehaveTheSame`): `#ConfirmBeforeTakingAnythingBack`, `#CloseAWindowByItsX`, `#OpenOneWindowAtATime`, `#ShowOrganisationsSquareAndPeopleRound`, `#LetAListGoOnByItself`.
+- **Make every screen behave the same way, so what is learned once holds everywhere** (`#MakeEveryScreenBehaveTheSame`): `#ConfirmBeforeTakingAnythingBack`, `#CloseAWindowByItsX`, `#OpenOneWindowAtATime`, `#ShowOrganisationsSquareAndPeopleRound`, `#LetAListGoOnByItself`, `#GiveEveryAppOneKindOfAddress`.
 - **Keep the code small, plain and tested, so anyone can follow it** (`#KeepTheCodeSmallAndPlain`): `#MakeTheCodeAsSmallAsItCanBe`, `#NameAnAppsFilesByItsNumber`, `#AddNoFrameworkAndNoBuildStep`, `#TestEveryChangeBesideWhatItTests`, `#PushKnowingItIsLive`.
 
 ## How to
@@ -466,6 +466,12 @@ Find the part: `node pageparts.js <a name in the code>`. Edit it. A part is a ru
 function that all parts share, so every part reads every other part's names, a `const` exists only for the lines under
 it in the joined order, and each line keeps the two spaces it begins with. A browser's error names a line of `/app.js`:
 `node pageparts.js <line>` says which part that is. A new part is listed in `page/order.json`.
+
+### Making an address
+
+An app opened on something has it behind its own address, as Mench calls it: `/context/@Handle`, `/documents/Hashtag`, `/tasks/@Space/Hashtag`. Write it with
+`appOn('context', '@' + u.handle, { tab })` and read it with `onOf(arg)`, `arg` being what a view is handed (`views.context = async arg => …`). An app with nothing behind
+it is `urlOf('context')`. Never put one together by hand, type one, or write `%40` (`page/addresses.test.js`). See "Every address is on the ledger" in `docs/site.md`.
 
 ### Opening a window over the page
 

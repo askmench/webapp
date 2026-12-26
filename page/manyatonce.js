@@ -82,7 +82,7 @@
     clearTimeout(addTimer);
     const people = box.form.hasAttribute('data-people'), typed = (people ? '@' : '') + box.value.trim().replace(people ? /^@/ : '', '');      // (a member, where only members are asked for: @ or not)
     if (!/^@[A-Za-z0-9]{1,40}$/.test(typed)) return;
-    addTimer = setTimeout(async () => { const got = await ask('/api/suggest?sign=%40' + (people ? '&of=members' : '') + '&q=' + encodeURIComponent(typed.slice(1))), list = $('addsug'); if (got && list && box.isConnected) list.innerHTML = got.map(x => '<option value="@' + esc(x.name) + '">' + esc(x.title || '') + '</option>').join(''); }, 160);
+    addTimer = setTimeout(async () => { const got = await ask('/api/suggest?sign=@' + (people ? '&of=members' : '') + '&q=' + encodeURIComponent(typed.slice(1))), list = $('addsug'); if (got && list && box.isConnected) list.innerHTML = got.map(x => '<option value="@' + esc(x.name) + '">' + esc(x.title || '') + '</option>').join(''); }, 160);
   });
   document.addEventListener('submit', async e => {
     const form = e.target.closest('[data-adder]');

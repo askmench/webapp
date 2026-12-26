@@ -30,7 +30,7 @@ const OPEN_TO_ALL = { everyone: async () => ({ open: true }), tells: async () =>
 const spaces = require('./spaces');                      // who opens a space, and which spaces are above one
 const { BORN, idsOf } = require('./born');                      // entities this file knows by name are found by the handles they were born with
 const stream = require('./stream');                            // an answer read while its maker writes it
-const { costOf, tally, ASKED, PAID, BILLED, PAYS, ASKS, SAYS } = require('./tally');          // what an answer took and what that cost, and the lines that say who asked and who paid
+const { costOf, tally, ASKED, PAID, BILLED, AS_AGENT, PAYS, ASKS, SAYS } = require('./tally');          // what an answer took and what that cost, and the lines that say who asked and who paid
 const webpages = require('./webpages');                        // the pages of the web an answer cites, each an entity it references
 const misses = require('./misses');                            // which AI models have stopped answering a member
 const retirement = require('./apps/3895802.retired');      // the models their makers shut down, and who answers in their place
@@ -1527,7 +1527,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       if (via.code && !code && f.sandbox) said.push('@' + f.sandbox.handle + ' ' + (via.batch ? harness.sandboxBatchSays() : harness.sandboxNoneSays(app.service.who || app.name)));
       if (told.intents || told.entities.length > 1) { const cu = await bornAs('context'); if (cu) said.push('@' + cu.handle + ' ' + Sx('SayIntentsOfEntities62fb', "{} {intents} of {} {entities}", told.intents, told.entities.length)); }      // what it was told of the entities the intent references
       if (told.line && told.line.n) { const lf = (await idsOf(q, [harness.BORN.line]))[harness.BORN.line], [lu] = lf ? await q(`SELECT handle FROM mench.entities WHERE id = $1`, [lf]) : []; if (lu) said.push('@' + lu.handle + ' ' + told.line.n); }      // told its member's connections, in a line for each: how many, said as every kind told is (which ones is theirs to see, in Entities)
-      if (agent) said.push('@' + agent.handle + ' ' + Sx('SayAnsweredAsThisAgentWhichMade3v03', "answered as this {agent}, which @{} made", me.handle));      // an answer written as a custom agent names it: a reply to it is answered as the agent again
+      if (agent) said.push('@' + agent.handle + ' ' + AS_AGENT);      // an answer written as a custom agent names it: a reply to it is answered as the agent again
       for (const c of (offAsk.all || []).filter(x => !via.rank && (x.of || askedList.some(y => y.id === x.id)))) said.push('@' + c.handle + ' ' + Sx('SayAnsweredThisWayBecauseTheIntentAsksForIt87id', "answered this way because the {intent} asks for it"));      // what the intent asked of the answer is said on it: whoever reads an answer that only argues against knows that it was asked to
       for (const u of billed) said.push('@' + u.handle + ' ' + BILLED);      // who this answer is for: what AI Usage splits costs by
       { const what = guard.masked(g.set, g.mask.counts()); if (what && g.set.entities.mask) said.push('@' + g.set.entities.mask.handle + ' ' + harness.maskSays(app.service.who, what)); }

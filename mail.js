@@ -44,7 +44,7 @@ function notice({ site, by, words, files, origin, messages }) {
   const line = t => String(t || '').replace(/[\r\n\t]+/g, ' ').trim(), handle = line(by.handle), name = line(by.name).slice(0, 80), who = name && name.toLowerCase() !== handle.toLowerCase() ? name + ' (@' + handle + ')' : '@' + handle;
   const n = Number(files) || 0, sent = String(words || '').trim(), where = line(site) || Sx('SayMench', "{Mench}");
   const body = [Sx('SaySentYouAMessageOn32s7', "{} sent you {a message} on {}:", who, where), sent, n === 1 ? Sx('Say1PhotoOrVideoOpenTheChatToSeeIt885m', "[1 photo or video: open the chat to see it]") : n ? Sx('SayPhotosOrVideosOpenTheChatToSeeThem6cl3', "[{} photos or videos: open the chat to see them]", n) : '',
-    Sx('SayReplyHere3s1v', "Reply here: {}", origin + messages + '/' + encodeURIComponent(handle)),
+    Sx('SayReplyHere3s1v', "Reply here: {}", origin + messages + '/@' + encodeURIComponent(handle)),
     Sx('SayYouGetThisEmailBecauseAMemberWroteToYouOnToS554o', "You get this email because {a member} wrote to you on {}. To stop {messages} from @{}, mute them on their {profile}: {}", where, handle, origin + '/@' + encodeURIComponent(handle))];
   return { subject: Sx('SaySentYouAMessageOn1lvo', "{} sent you {a message} on {}", who, where).slice(0, 200), text: body.filter(Boolean).join('\n\n') };
 }

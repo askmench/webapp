@@ -6,8 +6,8 @@ let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 class Say extends Error {}
 const MENU = 500, PIN = 34513, INCLUDE = 4230, VOID = 44395, ME = { id: 7 }, ADMIN = { id: 1, admin: true };
-const APPS = new Map([{ id: 44, handle: 'Documents', name: 'Documents', cover: 'far fa-file', on: { intent: '/documents/{intent}' } }, { id: 45, handle: 'tasks', name: 'Tasks', cover: 'far fa-check', members: true, on: { intent: '/tasks?task={intent}', entity: '/tasks?ws={entity}' } },
-  { id: 46, handle: 'history', name: 'History', cover: '', gated: true, on: { intent: '/history?intent={intent}', entity: '/history?entity={entity}' } }].map(a => [a.id, a]));
+const APPS = new Map([{ id: 44, handle: 'Documents', name: 'Documents', cover: 'far fa-file', on: { intent: '/documents/{intent}' } }, { id: 45, handle: 'tasks', name: 'Tasks', cover: 'far fa-check', members: true, on: { intent: '/tasks/{intent}', entity: '/tasks/@{entity}' } },
+  { id: 46, handle: 'history', name: 'History', cover: '', gated: true, on: { intent: '/history/{intent}', entity: '/history/@{entity}' } }].map(a => [a.id, a]));
 const INTENTS = [{ id: 900, hashtag: 'about', open: true }, { id: 901, hashtag: 'DoIt', open: false, task: true }], ENTITIES = [{ id: 30, handle: 'Crew', name: 'The Crew', cover: '🧹' }];
 function ledger(rows = []) {
   const wrote = []; let next = 1000;
@@ -28,7 +28,7 @@ const ROWS = [{ id: 12, type: PIN, intent_out: '901', num: 5, value: '@45' }, { 
   });
   await test('as a menu draws it: the picture of the app, the name of what it opens, and the address of both', async () => {
     const L = ledger(ROWS), rows = await L.on.under(L.run, MENU), of = l => l.map(x => [x.pin, x.app, x.name, x.href, x.cover]);
-    assert.deepStrictEqual(of(await L.on.drawn(rows, ME)), [['intent', 'Documents', '#about', '/documents/about', 'far fa-file'], ['entity', 'tasks', 'The Crew', '/tasks?ws=Crew', 'far fa-check'], ['intent', 'tasks', '#DoIt', '/tasks?task=DoIt', 'far fa-check']]);
+    assert.deepStrictEqual(of(await L.on.drawn(rows, ME)), [['intent', 'Documents', '#about', '/documents/about', 'far fa-file'], ['entity', 'tasks', 'The Crew', '/tasks/@Crew', 'far fa-check'], ['intent', 'tasks', '#DoIt', '/tasks/DoIt', 'far fa-check']]);
     assert.deepStrictEqual(of(await L.on.drawn(rows, null)), [['intent', 'Documents', '#about', '/documents/about', 'far fa-file'], ['entity', undefined, 'The Crew', '/@Crew', '🧹']], 'a visitor is led to no app that asks for a sign-in, and to no intent they may not read');
     const all = await L.on.drawn(rows, 'all'); assert.deepStrictEqual(all.map(x => [x.name, x.app, x.members]), [['#about', 'Documents', undefined], ['The Crew', 'tasks', true]], 'a menu everyone is sent says what asks for a sign-in, and holds open intents alone');
   });

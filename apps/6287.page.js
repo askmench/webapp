@@ -52,7 +52,7 @@
   let appShelf = new Map(), ain = { turn: 0, got: {} };
   function appEnter(x) {
     const p = ain.got.intent ? ain.got.intent.hashtag : '', u = ain.got.entity ? ain.got.entity.handle : '';
-    const to = String(x.open).replace('{intent}', encodeURIComponent(p)).replace('{entity}', encodeURIComponent(u)).replace(/\{(Followers|Followings)\}/, (m, k) => encodeURIComponent(H(k)));
+    const to = String(x.open).replace('{intent}', plainly(p)).replace('{entity}', plainly(u)).replace(/\{(Followers|Followings)\}/, (m, k) => encodeURIComponent(H(k)));
     const d = $('dlg'); if (d && d.open) d.close();
     if (to.startsWith('map:')) return treeMap({ name: x.name, cover: x.cover }, p);
     if (to.startsWith('ask:')) return composer({ reply: p, text: '@' + x.handle + ' ' });

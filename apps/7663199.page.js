@@ -427,10 +427,10 @@
   for (const ev of ['dragover', 'drop']) document.addEventListener(ev, e => { const box = e.target.closest && e.target.closest('[data-mddrop]'); if (!box) return; e.preventDefault();
     if (ev === 'drop' && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) mdRead(box.dataset.mddrop, e.dataTransfer.files); });
   window.addEventListener('beforeunload', e => { if (md.job && md.job.busy) { e.preventDefault(); e.returnValue = ''; } });      // an import that is running is not left by accident
-  views.mydata = async () => {
+  views.mydata = async arg => {
     if (!ME) return signInFirst();
     document.title = W('MyData') + ' | ' + SITE.name;
-    const chat = new URLSearchParams(location.search).get('chat');
+    const chat = onOf(arg).intent;
     if (chat) {                                             // one conversation that was brought in, to read
       md.data = null;
       const c = await get('/api/mydata/chat?intent=' + encodeURIComponent(chat)).catch(e => ({ ok: false, error: e.message }));

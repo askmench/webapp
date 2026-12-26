@@ -10,25 +10,24 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q }) => {
   // What an app asks for when it opens: the lists under @AppInputs, each an entity on the ledger. An app under one of them is
   // opened with that: one entity, one intent, two intents, an intent and an entity, or either an intent or an entity.
   const INPUTS = { [INPUTS_NOTHING]: '', [INPUTS_ENTITY]: 'entity', [INPUTS_INTENT]: 'intent', [INPUTS_TWO_INTENTS]: 'intent intent', [INPUTS_BOTH]: 'intent entity', [INPUTS_EITHER]: 'intent|entity' };
-  // Where an app that takes an intent or an entity opens, once it has been given one. {Followers} and {Followings} are the
-  // entries of a profile's menu, by the handles the ledger gives them.
-  const APP_OPEN = { forms: '/forms/{intent}', presentation: '/presentation/{intent}', doc: '/doc/{intent}', json: '/json/{intent}', sheet: '/sheet/{intent}', tree: '/{intent}', treemap: 'map:{intent}', up: '/@{entity}?tab={Followings}', community: '/@{entity}?tab={Followers}',
+  // An app that was given an intent or an entity has it behind its own address, called as Mench calls it: /app/Hashtag, /app/@Handle. One form for
+  // every app; the page writes and reads the same (page/start.js, appOn and onOf).
+  const ON = { intent: b => '/' + b + '/{intent}', entity: b => '/' + b + '/@{entity}' };
+  // Which apps take one, and where the ones open that have no address of their own. {Followers} and {Followings} are the entries of a profile's menu, by the handles the
+  // ledger gives them. Tasks opens a task in its window over the list, and Loops a loop in its place. Domains asks for nothing: an intent that names it leads to the maker of a site
+  const APP_OPEN = { ...Object.fromEntries(['forms', 'presentation', 'doc', 'json', 'sheet', 'tasks', 'loops', 'domains'].map(b => [b, ON.intent(b)])), tree: '/{intent}', treemap: 'map:{intent}', up: '/@{entity}?tab={Followings}', community: '/@{entity}?tab={Followers}',
     // every view is an app: an intent's page and an entity's page open on what they are given, and the windows that write an intent or an
     // entity open as windows (new: and edit:, see appEnter in the page's code)
-    post: '/{intent}', profile: '/@{entity}', newidea: 'new:intent', newsource: 'new:entity', ideaeditor: 'edit:{intent}', sourceeditor: 'edit:@{entity}',
-    // two pages of their own that open on an intent they are given: a task in its window over Tasks, a loop opened in Loops
-    tasks: '/tasks?task={intent}', loops: '/loops?loop={intent}',
-    // and Domains, which asks for nothing: an intent that names it leads to the maker of a site (the intent #ConnectYourDomain does)
-    domains: '/domains?from={intent}' };
+    post: '/{intent}', profile: '/@{entity}', newidea: 'new:intent', newsource: 'new:entity', ideaeditor: 'edit:{intent}', sourceeditor: 'edit:@{entity}' };
+  const BEGINS = new Set(['domains']);                        // an intent that names one and leads nowhere further is begun there: its button Start opens the app
   // an address of this code's as the site has it now: an app's page is at the handle the ledger gives the app today
   const spelled = (to, b, handle) => to.replace(new RegExp('^/' + b + '(?=[/?])', 'i'), '/' + String(handle).toLowerCase());
   /* An app opened on one intent or one entity, as a left menu pins it (pins.js): Documents on #about, Tasks on one space. By the handle each
-     was born with: its address with an intent (`intent`: said above, where it is not here) and with an entity (`entity`).
+     was born with, whether it opens on an intent (`intent`: one said above does, without a word here) and on an entity (`entity`).
        needs   what the intent references for it, by the handle that was born with, where not every intent will do
        only    'space': an entity that is a space its reader opens. 'person': one that is a member. 'sheet': an intent whose sheet they may open */
-  const OPENS_ON = { doc: {}, presentation: {}, json: {}, sheet: { only: 'sheet' }, forms: { needs: 'start' }, loops: { needs: 'Loops' }, tasks: { needs: 'ToDo', entity: '/tasks?ws={entity}', only: 'space' },
-    workspaces: { entity: '/workspaces?space={entity}', only: 'space' }, messages: { entity: '/messages/{entity}', only: 'person' },
-    context: { intent: '/context/%23{intent}', entity: '/context/{entity}' }, history: { intent: '/history?intent={intent}', entity: '/history?entity={entity}' } };
+  const OPENS_ON = { doc: {}, presentation: {}, json: {}, sheet: { only: 'sheet' }, forms: { needs: 'start' }, loops: { needs: 'Loops' }, tasks: { needs: 'ToDo', entity: true, only: 'space' },
+    workspaces: { entity: true, only: 'space' }, messages: { entity: true, only: 'person' }, context: { intent: true, entity: true }, history: { intent: true, entity: true } };
   // They are read with what the ledger says of each: { id, handle, name, cover, about, on: { intent, entity }, needs: an id, only, asks: it opens on something or not at all, members, gated }
   const opensOn = () => made('the apps that open on an intent or an entity', async () => {
     const lists = await born.idsOf(q, [...Object.keys(OPENS_ON), ...Object.values(OPENS_ON).map(o => o.needs).filter(Boolean), 'RequireMemberApps', 'HiddenApp', 'HiddenApps']), of = new Map(Object.keys(OPENS_ON).map(b => [Number(lists[b]) || 0, b]));
@@ -36,8 +35,8 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q }) => {
     const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, ${under(lists.requirememberapps)} AS members, ${under(lists.hiddenapp)} OR ${under(lists.hiddenapps)} AS hidden,
         EXISTS (SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated
       FROM mench.entities u WHERE u.id = ANY($1::bigint[]) ORDER BY lower(u.name)`, [[...of.keys()].filter(Boolean)]);
-    return new Map(rows.filter(r => !r.hidden && isOpen(of.get(Number(r.id)))).map(r => { const b = of.get(Number(r.id)), o = OPENS_ON[b], intent = o.intent || APP_OPEN[b], at = to => (to ? spelled(to, b, r.handle) : undefined);
-      return [Number(r.id), { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, on: { intent: at(intent), entity: at(o.entity) }, needs: o.needs ? Number(lists[o.needs.toLowerCase()]) || 0 : 0, only: o.only || '', asks: SCREENS.get(b) !== 'page', members: !!r.members, gated: r.gated ? b : '' }]; }));
+    return new Map(rows.filter(r => !r.hidden && isOpen(of.get(Number(r.id)))).map(r => { const b = of.get(Number(r.id)), o = OPENS_ON[b], intent = o.intent ? ON.intent(b) : APP_OPEN[b], at = to => (to ? spelled(to, b, r.handle) : undefined);
+      return [Number(r.id), { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, on: { intent: at(intent), entity: at(o.entity && ON.entity(b)) }, needs: o.needs ? Number(lists[o.needs.toLowerCase()]) || 0 : 0, only: o.only || '', asks: SCREENS.get(b) !== 'page', members: !!r.members, gated: r.gated ? b : '' }]; }));
   });
   // Where each live app a reference can name is loaded, by the handle the app has today: { to, app: what it is called, gated }. An app that opens
   // on an intent is loaded with the intent that names it ({intent}), any other at its own page. The page draws this as a second link beside the
@@ -53,7 +52,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q }) => {
     const out = {}, opens = new Map();
     for (const [b, to] of at) {
       const r = rows.find(x => Number(x.id) === idOf(b)); if (!r) continue;
-      const one = { to: to.includes('{') ? spelled(to, b, r.handle) : '/' + String(r.handle).toLowerCase(), app: r.name, gated: r.gated ? b : undefined };
+      const one = { to: to.includes('{') ? spelled(to, b, r.handle) : '/' + String(r.handle).toLowerCase(), app: r.name, gated: r.gated ? b : undefined, begins: BEGINS.has(b) || undefined };
       out[String(r.handle).toLowerCase()] = one;
       if (to.includes('{')) opens.set(Number(r.id), one);
     }

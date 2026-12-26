@@ -31,9 +31,9 @@ test('the cleaning loop leaves a title somebody gave by hand, and changes the on
 });
 
 const page = read('3897375.page.title.js'), T = { title: 'Fix <the> lamp', hashtag: 'FixLamp', edit: true };
-const cell = t => new Function('esc', 'taskHref', 'Hx', 'TITLES', part(page, '  const titleAgain', '  // the title in a row') + part(page, '  function titleCell(t) {', '  // a task as it was read') + 'return titleCell;')(x => String(x).replace(/</g, '&lt;'), h => '/tasks?task=' + h, (h, w) => w, new Map())(t);
+const cell = t => new Function('esc', 'taskHref', 'Hx', 'TITLES', part(page, '  const titleAgain', '  // the title in a row') + part(page, '  function titleCell(t) {', '  // a task as it was read') + 'return titleCell;')(x => String(x).replace(/</g, '&lt;'), h => '/tasks/' + h, (h, w) => w, new Map())(t);
 test('a title in the list is a link that a mouse makes a field, and only for whoever may change it', () => {
-  assert.ok(/class="tname" href="\/tasks\?task=FixLamp" data-topen="FixLamp" data-tname="FixLamp">Fix &lt;the> lamp</.test(cell(T)) && cell(T).includes('class="topenb"'));
+  assert.ok(/class="tname" href="\/tasks\/FixLamp" data-topen="FixLamp" data-tname="FixLamp">Fix &lt;the> lamp</.test(cell(T)) && cell(T).includes('class="topenb"'));
   assert.ok(!/data-tname|topenb/.test(cell({ ...T, edit: undefined })), 'a task that is not theirs to change opens with a press on its title, as before');
   assert.strictEqual(cell(T).replace(/<[^>]*>/g, ''), 'Fix &lt;the> lamp', 'nothing but the title is read, or a search of the list for "open" would find every task');
 });

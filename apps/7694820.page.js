@@ -66,7 +66,7 @@
         + '<p class="hint">' + Hx('SayAPDFAWordFileDocxATextFileOrAWebPageAFileIsR1xat', "A PDF, a Word file (.docx), a text file or a web page. A file is read here, in your browser: only its words are sent. You see what was read before anything is kept. No {AI model} is asked, so adding one costs nothing.") + '</p></div>')
       + '<h2 class="sec"><span>' + Hx('SayYourDocuments', "Your documents") + '</span></h2>'
       + (d.docs.length ? d.docs.map(ksRow).join('') : empty(Tx('SayYouAddedNoDocumentYet', "You added no document yet"), Tx('SayAddAFileOrAWebPageAboveAndSayWhatItIsAbout3sqq', "Add a file or a web page above, and say what it is about.")))
-      + '<p class="hint">' + (d.repositories.length ? '' : Hx('SayConnectGitHubInAndARepositoryCanBeKeptHereIn3dsj', "Connect {GitHub} in {} and {a repository} can be kept here, in step by itself.", '<a class="u" href="' + urlOf('connectors') + '">' + esc(W('PMSImporter')) + '</a>') + ' ') + Hx('SayAScanASpreadsheetAndAPresentationAreNotRead540e', "A scan, a spreadsheet and {a presentation} are not read.") + '</p></div>';
+      + '<p class="hint">' + (d.repositories.length ? '' : Hx('SayConnectGitHubInAndARepositoryCanBeKeptHereIn3dsj', "Connect {GitHub} in {} and {a repository} can be kept here, in step by itself.", '<a class="u" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>') + ' ') + Hx('SayAScanASpreadsheetAndAPresentationAreNotRead540e', "A scan, a spreadsheet and {a presentation} are not read.") + '</p></div>';
   }
   views.knowledgesources = async () => {
     if (!ME) return signInFirst();

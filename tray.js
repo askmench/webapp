@@ -47,6 +47,13 @@ module.exports = {
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
+    // only a reference brings an intent into the context of an entity, and one kind of address for every app
+    { intent: 'SeeWhatAnAIModelIsTold', was: 'For {an intent}, its own words and all it leads to.', now: 'For {an intent}, its own words and all it leads to.\n- {An intent} is part of the {context} of {an entity} when it references that {entity}, whoever wrote it. Under each one stand the {entities} it references, and a press on one opens its {context}.' },
+    { intent: 'ChooseWhatEachAIModelIsTold', was: 'leave it out and it is not.', now: 'leave it out and it is not. Of {an entity} it is told the {intents} that reference it, not the ones that {entity} wrote.' },
+    { intent: 'MakeEveryEntityAndIntentAContext', by: '', was: 'what stands under it, and the {intents} that reference it. The context of', now: 'what stands under it, and the {intents} that reference it. That it wrote {an intent}, made it or pinned it brings nothing: only a reference does, so every {intent} says itself whose context it is part of. The context of' },
+    { intent: 'MakeEveryEntityAndIntentAContext', by: '', was: 'the text in it, and the media in it)."', now: 'the text in it, and the media in it)."\nShervin, 26 December 2026: "make sure that the context of a given {entity} is only the {intents} that they are explicitly referenced in, and not the {intents} that they are the creator of."' },
+    { handle: 'ContextLinks', was: 'Kept to a person, {an intent} only says who reads it.', now: 'Kept to a person, {an intent} only says who reads it. One that names its own writer as its admin says who wrote it, and brings nothing.' },
+    { handle: 'URLStructure', was: 'URL Structure', now: 'URL Structure\nHow every address is made. {An entity} is at /@{handle}, {an intent} at /{hashtag}, and {an app} at its own {handle}. What {an app} opens on comes after it, called the same way: /context/@{handle} for {an entity}, /documents/{hashtag} for {an intent}, and both where it takes both.' },
     { handle: 'JobNightlyCopy', was: 'Part of it is read back to prove that it opens, and what the pages read is compared with the {ledger}.', now: 'Part of it is read back to prove that it opens, and what the pages read is compared with the {ledger}. A copy is kept for as many days as @DaysACopyIsKept says, and then deleted.' },
     { intent: 'BringYourHistoryFromOtherAI', was: '- Download everything of yours, for another AI service or as one document.', now: '- Download everything of yours, for another AI service or as one document.\n- Have yourself erased, from the dropdown of your own {profile}: on the day it names, who you are, what you wrote and what you sent are blanked. Until then you can take it back.' },
     { intent: 'WriteEverythingOnOneLedger', was: 'on one ledger, and erase nothing', now: 'on one {ledger}, one {chain} after another' },
@@ -60,5 +67,9 @@ module.exports = {
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
   ],
-  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: []
+  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    { key: 'GiveEveryAppOneKindOfAddress', by: '', after: 'MakeEveryScreenBehaveTheSame', refs: ['Skill', 'MENCH', 'Interface', 'URLStructure'],
+      title: 'Give every app one kind of address, so each link says what it opens',
+      words: 'Whenever the address of {an app} is written, read or shared.\n\nWhat {an app} opens on stands behind it as {Mench} calls it: {an entity} with its @, {an intent} by its {hashtag}, and both where the {app} takes both. So /context/@MENCH, /documents/about, and /tasks/ with {a space} and then {a task}. The @ is written as it is, never as %40. What else was chosen comes after a question mark. A link that was written another way before still leads there, and its reader sees the address as it is written now.\nShervin, 26 December 2026: "{Apps} can either take {intents} or {entities} as their inputs, and when they take {an entity} as their input, the URL would be /apphandle/@entityhandle"' }
+  ]
 };

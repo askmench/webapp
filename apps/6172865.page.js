@@ -122,13 +122,13 @@
   });
   /* Background View: what the server does by itself, for administrators: every background job with how it stands, and
      the server's own state above them. See bgHTML. */
-  views.backgroundview = async () => {
+  views.backgroundview = async arg => {
     document.title = W('BackgroundView') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
     const r = await get('/api/background').catch(() => null);
     if (!r || !r.ok) return appHead('BackgroundView') + empty(Tx('SayTheBackgroundJobsCouldNotBeRead', "The {background jobs} could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     if (r.locked) return appHead('BackgroundView') + '<div class="loops bgv"><p class="say">' + esc((r.app && r.app.about) || (word('BackgroundView') || {}).about || '') + '</p>' + notGiven() + '</div>';
-    const asked = new URLSearchParams(location.search).get('job'); if (asked) bgWide.add(asked.replace(/^@/, '').toLowerCase());      // /backgroundview?job=… opens that one
+    const asked = onOf(arg).entity; if (asked) bgWide.add(asked.toLowerCase());      // /backgroundview/@JobEmailReturns opens that one
     ready = () => { live = setInterval(bgTick, 15000); };
     return appHead('BackgroundView') + '<div class="loops bgv" id="bgv">' + bgHTML(r) + '</div>';
   };

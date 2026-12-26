@@ -5,12 +5,12 @@ const src = fs.readFileSync(path.join(__dirname, 'intents.js'), 'utf8'), from = 
 assert.ok(from > 0 && to > from, 'the part of the page that draws a reference');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cut = (t, most) => ({ text: t.length <= most ? t : t.slice(0, most).replace(/\s+\S*$/, '') + '…' });      // (shortOf, which stands under this part of the page)
-const drawAs = ME => new Function('LEDGER', 'ME', 'opensTo', 'esc', 'Hx', 'icon', 'limitSay', 'shortOf', src.slice(from, to) + '; return refsIn;')(
-  { appsOnIntent: { domains: { to: '/domains?from={intent}', app: 'Domains' }, stats: { to: '/stats', app: 'Stats' }, loginas: { to: '/loginas', app: 'Login As', gated: 'loginas' } } },
-  ME, app => !app.gated || !!(ME && (ME.opens || []).includes(app.gated)), esc, (h, t) => t.replace(/[{}]/g, ''), () => '', m => (m === ';@' ? 'Locked' : ''), cut);
+const drawAs = ME => new Function('LEDGER', 'ME', 'opensTo', 'esc', 'Hx', 'icon', 'limitSay', 'shortOf', 'plainly', src.slice(from, to) + '; return refsIn;')(
+  { appsOnIntent: { domains: { to: '/domains/{intent}', app: 'Domains' }, stats: { to: '/stats', app: 'Stats' }, loginas: { to: '/loginas', app: 'Login As', gated: 'loginas' } } },
+  ME, app => !app.gated || !!(ME && (ME.opens || []).includes(app.gated)), esc, (h, t) => t.replace(/[{}]/g, ''), () => '', m => (m === ';@' ? 'Locked' : ''), cut, String);
 const draw = drawAs(null), links = html => [...html.matchAll(/<a class="([^"]+)" href="([^"]+)"/g)].map(m => m[1] + ' ' + m[2]);
 
-assert.deepStrictEqual(links(draw('Start with @Domains now', null, 'MySite')), ['at ref /@Domains', 'appref /domains?from=MySite'], 'the entity first, then the app with the intent');
+assert.deepStrictEqual(links(draw('Start with @Domains now', null, 'MySite')), ['at ref /@Domains', 'appref /domains/MySite'], 'the entity first, then the app with the intent');
 assert.deepStrictEqual(links(draw('@Stats', null, 'Any')), ['at ref /@Stats', 'appref /stats'], 'an app with a page of its own');
 assert.deepStrictEqual(links(draw('@Shervin and #Domains', null, 'Any')), ['at ref /@Shervin', 'tag ref /Domains'], 'what is no app has one link');
 assert.deepStrictEqual(links(draw(';@Domains', null, 'Any')), ['at ref /@Domains'], 'a reference with a mark is a limit');

@@ -136,9 +136,12 @@
     const before = new URLSearchParams(location.search).get('before') || '';
     const r = await get('/api/messages/' + encodeURIComponent('in:' + tag) + (/^\d{1,6}$/.test(before) ? '?before=' + before : ''));
     const back = '<a class="btn line small mback" href="' + urlOf('messages') + '" aria-label="' + Hx('SayAllYourConversations', "All your {conversations}") + '">' + icon('arrow-left') + '</a>';
-    if (!r || !r.ok) return '<div class="chathead">' + back + '</div>' + empty(Tx('SayThatConversationCannotBeOpened', "That {conversation} cannot be opened"), Tx('SayItIsNotAmongTheConversationsYourConnectionsB83b1', "It is not among the {conversations} your {connections} brought in."));
+    if (!r || !r.ok) {
+      const who = await get('/api/messages/' + encodeURIComponent(tag)).catch(() => null); if (who && !who.missing) return chatPage(tag);      // (a chat, by an address from before a person stood there with their @)
+      return '<div class="chathead">' + back + '</div>' + empty(Tx('SayThatConversationCannotBeOpened', "That {conversation} cannot be opened"), Tx('SayItIsNotAmongTheConversationsYourConnectionsB83b1', "It is not among the {conversations} your {connections} brought in."));
+    }
     document.title = r.title + ' | ' + W('Messages');
-    const key = 'in:' + r.tag;
+    const key = 'in:' + r.tag; chatSaid(key);
     if (chatState.key !== key) { chatState.key = key; chatState.bottom = true; chatState.files = []; chatState.reply = null; }
     // a thread of texts, calls or chat messages is answered from here, through the number it runs through
     // (a conversation a PMS brought in is answered too, sent through that PMS the way the guest last wrote, or another way chosen
@@ -372,7 +375,7 @@
     const back = '<a class="btn line small mback" href="' + urlOf('messages') + '" aria-label="' + Hx('SayAllYourConversations', "All your {conversations}") + '">' + icon('arrow-left') + '</a>';
     if (!r || r.missing) return '<div class="chathead">' + back + '</div>' + empty(Tx('SayThatConversationCannotBeOpened', "That {conversation} cannot be opened"), Tx('SayNoAIModelIsCalled4j29', "No {AI model} is called @{}.", handle));
     document.title = r.app.name + ' | ' + W('Messages');
-    const key = 'ai:' + r.app.handle;
+    const key = 'ai:' + r.app.handle; chatSaid(key);
     if (chatState.key !== key) { chatState.key = key; chatState.bottom = true; chatState.files = []; }
     ready = () => { const box = $('chatbox'); if (box) { box.value = chatDraft.get(key) || ''; chatGrow(box); } drawChatFiles(); if (chatState.bottom) chatToEnd(); };
     const msg = m => { const body = rich((m.title ? m.title + '\n' : '') + String(m.text || ''), m.known, m.files, 'task');      // read as a conversation: the lines that only wire an intent (its ideas, the intent it answers) are left out; the intent itself has them all
@@ -398,7 +401,7 @@
     document.title = (others.length ? others.map(u => u.name || u.handle).join(', ') : ME.name) + ' | ' + W('Messages');
     if (chatState.key !== r.key) { chatState.key = r.key; chatState.bottom = true; chatState.files = []; chatState.reply = null; }
     chatLooked(r.key, r.messages);
-    if (r.key !== key && location.pathname !== chatHref(r.key)) history.replaceState(null, '', chatHref(r.key) + location.search);
+    chatSaid(r.key);
     ready = () => { const box = $('chatbox'); if (box) { box.value = chatDraft.get(r.key) || ''; chatGrow(box); } drawChatFiles(); if (chatState.bottom) chatToEnd(); };
     const msg = m => {
       const drop = m.answers ? new Set(['+#' + m.answers.hashtag.toLowerCase()]) : null;      // the line that names the message it answers is shown as the quote above it
@@ -407,7 +410,7 @@
       return '<li class="msg' + (m.mine ? ' own' : '') + '" data-mid="' + esc(m.hashtag) + '" data-mby="' + esc(m.by.name || m.by.handle) + '" data-msnip="' + esc(snip || Tx('SayAPhotoOrAVideo', "A photo or a video")) + '">' + (group && !m.mine ? '<a class="msgav" href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + avatar(m.by) + '</a>' : '')
         + '<div class="bubble">' + (group && !m.mine ? '<b class="msgby">' + esc(m.by.name || m.by.handle) + '</b>' : '')
         + (m.answers ? '<button type="button" class="msgq" data-mgo="' + esc(m.answers.hashtag) + '"><b>' + esc(m.answers.name) + '</b><span>' + esc(m.answers.text) + '</span></button>' : '')
-        + (m.closed ? '<p class="dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</p>' : (m.task ? '<a class="msgtask" href="' + esc(urlOf('tasks') + '?task=' + encodeURIComponent(m.hashtag)) + '">' + pic('tasks', 'list-check') + esc(W('todo')) + '</a>' : '') + body.html + mediaOf({ files: body.media }, body.media))
+        + (m.closed ? '<p class="dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</p>' : (m.task ? '<a class="msgtask" href="' + esc(appOn('tasks', m.hashtag)) + '">' + pic('tasks', 'list-check') + esc(W('todo')) + '</a>' : '') + body.html + mediaOf({ files: body.media }, body.media))
         + '<a class="msgwhen" href="/' + esc(m.hashtag) + '" title="' + esc(new Date(m.time).toLocaleString()) + '">' + ago(m.time) + '</a>'
         + reactsOf(m.reactions) + '</div>'
         + (m.closed ? '' : '<span class="msgacts"><button type="button" data-mreply aria-label="' + Hx('SayAnswerThisMessage', "Answer this {message}") + '" title="' + Hx('SayAnswerThisMessage', "Answer this {message}") + '">' + icon('comment') + '</button><button type="button" data-mreact aria-haspopup="menu" aria-label="' + Hx('SayReactWithAnEmoji', "React with an emoji") + '" title="' + Hx('SayReactWithAnEmoji', "React with an emoji") + '">' + icon('face-smile') + '</button></span>')
@@ -477,7 +480,7 @@
     clearTimeout(chatToTimer);
     const last = e.target.value.split(/[\s,]+/).pop().replace(/^@/, '');
     if (!last) return;
-    chatToTimer = setTimeout(async () => { const got = await ask('/api/suggest?sign=%40&q=' + encodeURIComponent(last)), list = $('chattolist'), before = e.target.value.replace(/[^\s,]*$/, '');
+    chatToTimer = setTimeout(async () => { const got = await ask('/api/suggest?sign=@&q=' + encodeURIComponent(last)), list = $('chattolist'), before = e.target.value.replace(/[^\s,]*$/, '');
       if (got && list) list.innerHTML = got.map(x => '<option value="' + esc(before + '@' + x.name) + '">' + esc(x.title || '') + '</option>').join(''); }, 150);
   });
   document.addEventListener('submit', e => {

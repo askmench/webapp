@@ -23,7 +23,12 @@
   // brought in, page by page (`rows`, by hashtag, in the order they came).
   const msgSide = { sig: '', own: [], rows: new Map(), more: '', groups: [], box: null, list: null, main: '' };
   const people = list => list.map(u => esc(u.name || u.handle)).join(', ');
-  const chatHref = key => urlOf('messages') + '/' + key.split('+').map(encodeURIComponent).join('+');
+  // A conversation is known by a key: the people in it (Ana+Bo), ai: and the AI model it is with, or in: and the hashtag of the first intent of one a connection brought in. Its
+  // address says them as every app does: /messages/@Ana+@Bo, /messages/@Claude, /messages/Hashtag. (A chat with nobody else is the reader's own)
+  const chatHref = key => appOn('messages', /^in:/i.test(key) ? key.slice(3) : '') + (/^in:/i.test(key) ? '' : '/' + key.replace(/^ai:/i, '').split('+').map(h => '@' + plainly(h || ME.handle)).join('+'));
+  const chatKey = arg => { const at = String(arg || ''); return !at || /^(in|ai):/i.test(at) ? at : at.includes('@') ? at.split('+').map(h => h.replace(/^@/, '')).join('+') : 'in:' + at; };
+  // the conversation that opened, under the address it has today: a link from before may have led there by another, and one with its people in another order
+  const chatSaid = key => { const to = chatHref(key); if (route()[0] !== 'messages' || decodeURIComponent(location.pathname) === decodeURIComponent(to)) return; msgSide.at = to; history.replaceState(null, '', to + location.search); };
   // the page of a conversation, as the right column shows it
   // A conversation shown from its newest message. Beside the list, the page goes down only as far as the conversation's own
   // end, so the list beside it keeps its whole height under the head (a short conversation does not move the page at all);
@@ -195,19 +200,20 @@
   // other side stands on the left, what our side sent on the right, a note of the team's between them. The words are shown
   // as they were written and name nobody: an @ a guest typed is not a reference.
   // Messages: direct and group chats. A chat is the intents limited with ;@ to the same members; a message is one of them,
-  // read by its members alone. /messages lists the chats; /messages/Ana+Bo is the chat with @Ana and @Bo.
+  // read by its members alone. /messages lists the chats; /messages/@Ana+@Bo is the chat with @Ana and @Bo.
   views.messages = async arg => {
     document.title = W('Messages') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
     // two columns, as Tasks: every conversation on the left, the open one beside it (on a phone, one or the other). Opening
     // another conversation draws only the right column again (msgOpen): the list stays as it is, where it is.
-    const key = arg ? decodeURIComponent(arg) : '', at = key ? chatHref(key) : '';
+    const key = chatKey(arg), at = key ? chatHref(key) : '';
     if (!String(drawnPage || '').startsWith('messages/')) { chatAfresh(); msgSide.sig = ''; }      // arriving: pending, every source, newest first
     // what the member's connections brought in is asked for too: one inbox for every source
+    msgSide.at = at;
     const [list, box, main] = await Promise.all([get('/api/messages'), get(inboxUrl()).catch(() => null), key ? threadOf(key) : Promise.resolve('')]);
-    msgSide.at = at; msgSide.main = main || msgNone();
+    msgSide.main = main || msgNone();
     ready = (was => () => { if (was) was(); msgSide.shown = msgSide.main; sideWatch(); })(ready);
     return appHead('Messages', (box && (box.sources || []).some(x => x.lines === 'twilio') ? '<button type="button" class="btn small line" data-innewtext>' + pic('PMSNewThread', 'comment') + '<span>' + esc(W('PMSNewThread')) + '</span></button>' : '') + '<button type="button" class="btn small" data-chatnew>' + Hx('SayNewMessage', "New {message}") + '</button>')
-      + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="' + Hx('SayYourConversations', "Your {conversations}") + '">' + fold2Btn('messages') + chatList(list, at, box) + '</nav><section class="mmain">'
+      + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="' + Hx('SayYourConversations', "Your {conversations}") + '">' + fold2Btn('messages') + chatList(list, msgSide.at, box) + '</nav><section class="mmain">'
       + msgSide.main + '</section></div>';
   };

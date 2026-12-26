@@ -58,7 +58,7 @@
           + '<div class="agr aga"><span class="dim">' + (x.pieces === 1 ? Hx('Say1Piece2sqq', "1 piece") : Hx('SayPieces4b90', "{} pieces", n(x.pieces))) + ' · ' + Hx('SayKept5zx5', "{} kept", n(x.kept)) + ' · ' + esc(x.by.name) + '</span><span>'
           + '<button type="button" class="btn small line" data-dsopen="' + esc(x.intent) + '">' + icon('list-check') + ' ' + Hx('SayOpen', "Open") + '</button> <button type="button" class="btn small line" data-dsremove="' + esc(x.intent) + '">' + icon('xmark') + ' ' + Hx('SayTakeOffTheList', "Take off the list") + '</button></span></div></article>').join('')
         : empty(Tx('SayYouHaveDistilledNothingYet', "You have distilled nothing yet"), Tx('SayPointItAtAnIntentAWebPageOrWordsAboveOneOfYo6ch5', "Point it at {an intent}, a web page or words above. One of your {models} reads it and hands you the pieces worth keeping.")))
-      + '<p class="hint">' + Hx('SayAFileIsDistilledOnceItIsADocumentIn752o', "A file is distilled once it is a document in {}.", '<a class="u" href="' + urlOf('knowledgesources') + location.search + '">' + esc(W('KnowledgeSources')) + '</a>') + '</p></div>';
+      + '<p class="hint">' + Hx('SayAFileIsDistilledOnceItIsADocumentIn752o', "A file is distilled once it is a document in {}.", '<a class="u" href="' + appOn('knowledgesources', ctxFrom() && '@' + ctxFrom()) + '">' + esc(W('KnowledgeSources')) + '</a>') + '</p></div>';
   }
   views.distill = async () => {
     if (!ME) return signInFirst();

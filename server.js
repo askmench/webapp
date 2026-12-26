@@ -3328,7 +3328,7 @@ const DOORS = new Map(Object.entries({
     'listings/genie': (site, me, body) => portfolio.setGenie(site, me, body), 'listings/mapping': (site, me, body) => mapping.act(site, me, body), 'people/genie': (site, me, body) => portfolio.setPeopleGenie(site, me, body), listingchannels: (site, me, body) => portfolio.setChannels(site, me, body),
     licenses: (site, me, body) => (body.do === 'sync' ? portfolio.syncLicenses(site, me) : portfolio.setLicense(site, me, body)), unassign: (site, me, body) => unassign.act(site, me, body), supplyorders: (site, me, body) => supplyOrders.add(site, me, body), directrentals: (site, me, body) => directRentals.act(site, me, body),
     'channels/read': async (site, me, body) => ({ ok: true, reading: body.stop ? ratingsRead.stop(me) : await ratingsRead.start(site, me, { most: body.most }) }), 'channels/task': (site, me, body) => ratingsRead.task(site, me, body),
-    'geniebilling/card/start': (site, me, body, x) => stripe(genieBilling.cardStart(site, me, body, whereAsked(x.req))), 'geniebilling/card/done': (site, me, body) => stripe(genieBilling.cardDone(site, me, body)), 'geniebilling/card': (site, me, body) => stripe(genieBilling.card(site, me, body)),
+    'geniebilling/card/start': async (site, me, body, x) => stripe(genieBilling.cardStart(site, me, body, whereAsked(x.req) + await pathOf('GenieBilling'))), 'geniebilling/card/done': (site, me, body) => stripe(genieBilling.cardDone(site, me, body)), 'geniebilling/card': (site, me, body) => stripe(genieBilling.card(site, me, body)),
     'geniebilling/pay': (site, me, body) => stripe(genieBilling.pay(site, me, body)), 'geniebilling/admin': (site, me, body) => stripe(genieBilling.admin(site, me, body))
   },
   person: {
@@ -3876,7 +3876,7 @@ const serve = async (req, res) => {
     // a visitor who opens an app that is for members goes straight to the sign-in page, which brings them back here after
     if (!asset && pool && state.ledger && req.method === 'GET' && !(/mench_session=/.test(req.headers.cookie || '') && await session.who(req, site).catch(() => null))) {
       const first = (url.split('/')[1] || '').toLowerCase(), g = first && !first.includes('.') ? await gates().catch(() => null) : null;
-      if (g && g.pages.has(first)) { res.writeHead(302, { location: g.login + '?next=' + encodeURIComponent(u.pathname + u.search), 'cache-control': 'no-store' }); return res.end(); }
+      if (g && g.pages.has(first)) { res.writeHead(302, { location: g.login + '?next=' + require('./sharecard').plainly((u.pathname + u.search).replace(/%40/g, '@')), 'cache-control': 'no-store' }); return res.end(); }
     }
     let file = FILES[url] || path.join(WEB, path.normalize(url));
     if (!FILES[url] && !file.startsWith(WEB + path.sep) && file !== WEB) { res.writeHead(403); return res.end(); }

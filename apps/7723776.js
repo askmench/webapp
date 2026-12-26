@@ -5,8 +5,8 @@
    What brings which context, how far it goes and who may be told it is said in one place (context.js), and the ledger holds all of it.
    Nothing is kept here and nothing is chosen here: this shows what that one rule gives.
 
-     an entity   what an intent that references it brings, in the very words a model is told; each intent of it, with who reads it and how many
-                answers it was told to; and, for a question typed into the page, which of them would be told. Of the member themselves also
+     an entity   what an intent that references it brings, in the very words a model is told; each intent of it, with the entities it references, who
+                reads it and how many answers it was told to; and, for a question typed into the page, which of them would be told. Of the member themselves also
                 what goes with every question of theirs
      an intent     what an intent that leads to it brings; what a question in it would be told; and of an answer, what that one was told
      as text    /@Handle.md: what everyone may read of an entity, for a program and for an AI outside Mench
@@ -88,7 +88,7 @@ module.exports = ({ pool, q, pub, ai, context, under, readers, theirSpaces = asy
   }
   // of these intents: who reads each ('everyone', 'me' alone, 'some'), and how many answers each was told to
   async function about(ids, me) { const [lim, used] = await Promise.all([readers.limitsOf(ids), context.usedOf(ids)]), alone = me ? ANY + ':' + N(me.id) + ':' : ''; return id => { const l = lim.get(N(id)) || ''; return { reads: !l ? 'everyone' : l === alone ? 'me' : 'some', used: used.get(N(id)) || 0 }; }; }
-  const rowsOf = async (got, me) => { const say = await about(got.intents.map(x => x.id), me); return got.intents.map(x => ({ intent: x.intent, title: titleOf(x.words), text: cut(x.words, MOST.text), chars: x.words.length, tokens: tokensOf(x.words.length), by: x.by, mine: !!me && x.by === me.handle, when: x.time, pinned: x.pinned || undefined, runs: x.runs || undefined, of: x['part of'] || undefined, against: x.against || undefined, ...say(x.id) })); };
+  const rowsOf = async (got, me) => { const ids = got.intents.map(x => x.id), [say, refs] = await Promise.all([about(ids, me), context.namedIn(ids, me)]); return got.intents.map(x => ({ intent: x.intent, title: titleOf(x.words), text: cut(x.words, MOST.text), chars: x.words.length, tokens: tokensOf(x.words.length), by: x.by, mine: !!me && x.by === me.handle, when: x.time, pinned: x.pinned || undefined, runs: x.runs || undefined, of: x['part of'] || undefined, against: x.against || undefined, refs: refs.get(N(x.id)), ...say(x.id) })); };
   // What an AI is told, for an answer everyone reads and for one its member alone reads, each with its size: { open, mine }. `mine` only where it says more
   const sized = x => (x && x.text ? { text: x.text.replace(/\u2060/g, ''), tokens: tokensOf(x.text.length) } : null);
   const toldTo = (open, mine) => ({ open: sized(open), mine: mine && (!open || mine.text !== open.text) ? sized(mine) : null });

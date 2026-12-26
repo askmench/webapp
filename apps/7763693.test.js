@@ -64,10 +64,10 @@ const state = (d, txt) => { const n = D.needs(d, { target, txt }); return { ok: 
     class Silent { setServers() {} async resolve() { throw Object.assign(new Error('t'), { code: 'ETIMEOUT' }); } } const s = await D.dnsReader({ Resolver: Silent, target })('mybrand.com'); assert.ok(!s.gone && s.failed, 'no answer is not the same as not registered');
   });
   await test('the intent that names Domains is begun there: its button takes the address its reference has', () => {
-    const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'), to = /domains: '([^']+)'/.exec(read('apps/6287.js'))[1].replace('{intent}', 'ConnectYourDomain');
-    const [, rule] = /const begins = [^?]+\? \/(.+)\/i\.exec\(body\.html\)/.exec(read('apps/5736771.page.js')), at = html => (new RegExp(rule, 'i').exec(html) || [])[1];
-    assert.strictEqual(at('<p><a class="at ref" href="/@Domains">@Domains</a> <a class="appref" href="' + to + '" title="Domains">Load app</a></p>'), '/domains?from=ConnectYourDomain');
-    assert.strictEqual(at('<a class="appref" href="/sheet/AnyIntent" title="Sheet">Load app</a>'), undefined, 'an app that only shows an intent begins nothing');
+    const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'); assert.match(read('apps/6287.js'), /BEGINS = new Set\(\['domains'\]\)/);
+    const [, rule] = /const begins = (.+);\n/.exec(read('apps/5736771.page.js')), to = p => { const a = new Function('p', 'LEDGER', 'opensTo', 'return ' + rule)({ nexts: [], ...p }, { appsOnIntent: { domains: { to: '/domains/{intent}', begins: true }, sheet: { to: '/sheet/{intent}' } } }, () => true); return a ? a.to : ''; };
+    assert.strictEqual(to({ known: ['@MENCH', '@Domains'] }), '/domains/{intent}'); assert.strictEqual(to({ known: ['@Domains'], nexts: [{}] }) + to({ known: ['@Domains'], closedNexts: 1 }), '', 'one that leads on is gone through first');
+    assert.strictEqual(to({ known: ['@Sheet', '#Domains'] }), '', 'an app that only shows an intent begins nothing');
   });
   console.log(passed + ' domain tests passed');
 })();

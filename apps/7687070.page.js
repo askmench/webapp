@@ -7,12 +7,12 @@
   const prDay = d => { if (!d) return ''; const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); };
   const prSpan = p => { const [a, b] = [prDay(p.start), prDay(p.end)]; return a.replace(/,? \d{4}$/, '') + ' – ' + b; };
   const prMoney = bag => { const e = Object.entries(bag || {}).filter(([, v]) => v); return e.length ? e.map(([c, v]) => esc(gbMoney(v, c))).join('<br>') : '<span class="dim">–</span>'; };
-  const prUrl = (r, more = {}) => { const a = new URLSearchParams(); if (r.space) a.set('space', r.space.handle); if (pr.tab && pr.tab !== 'mine' && !('tab' in more)) a.set('tab', pr.tab); for (const [k, v] of Object.entries(more)) if (v && !(k === 'tab' && v === 'mine')) a.set(k, v); const qs = a.toString(); return urlOf('payroll') + (qs ? '?' + qs : ''); };
+  const prUrl = (r, more = {}) => { const { tab = pr.tab, ...rest } = more; return appOn('payroll', r.space && '@' + r.space.handle, { tab: tab === 'mine' ? '' : tab, ...rest }); };
   const PR_FREQ = () => Object.fromEntries(menuChoices('PayrollEvery').map(e => [e.key, e.name]));
-  views.payroll = async () => {
+  views.payroll = async arg => {
     document.title = W('Payroll') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
-    const at = new URLSearchParams(location.search);
+    const at = new URLSearchParams(location.search); if (onOf(arg).entity) at.set('space', onOf(arg).entity);
     pr.tab = at.get('tab') || 'mine';
     if (pr.tab === 'mine') return prMineView(at);
     const ask = new URLSearchParams(); for (const k of ['space', 'start']) if (at.get(k)) ask.set(k, at.get(k));
@@ -182,7 +182,7 @@
     const freq = e.target.closest('[data-prsettings] select[name="freq"]');
     if (freq) { const f = freq.value, k = f === 'weekly' || f === 'biweekly' ? 'weeks' : f; for (const l of box.querySelectorAll('[data-prfor]')) l.hidden = l.dataset.prfor !== k; return; }
     const chosen = e.target.closest('[data-prspaces]');
-    if (chosen) { history.pushState(null, '', urlOf('payroll') + '?space=' + encodeURIComponent(chosen.value) + (pr.tab && pr.tab !== 'mine' ? '&tab=' + pr.tab : '')); return render(); }
+    if (chosen) { history.pushState(null, '', prUrl({ space: { handle: chosen.value } })); return render(); }
     const period = e.target.closest('[data-prperiod]');
     if (period) { const a = new URLSearchParams(location.search); a.set('start', period.value); a.set('tab', 'tasks'); history.replaceState(null, '', location.pathname + '?' + a); return render(); }
     const rate = e.target.closest('[data-prrate]'), rent = e.target.closest('[data-prrent]'), el = rate || rent; if (!el) return;

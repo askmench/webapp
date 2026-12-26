@@ -172,7 +172,7 @@
     wsBox.at = 0; spacesSug(input); clearTimeout(wsBox.timer);
     const say = input.value.trim().replace(/\s+/g, ' '), who = spaceOfBox(input), ref = !!who || say.startsWith('@'), to = spacesBoxOf(input); if (ref ? say.replace('@', '').length < 1 : to || say.length < 2) return;
     wsBox.timer = setTimeout(async () => {
-      const r = await ask(ref ? '/api/suggest?sign=%40&of=' + (who ? 'members' : 'mine') + '&q=' + encodeURIComponent(say.replace(/^@/, '')) : '/api/spaces?find=' + encodeURIComponent(say)); if (!input.isConnected || input.value.trim().replace(/\s+/g, ' ') !== say) return;
+      const r = await ask(ref ? '/api/suggest?sign=@&of=' + (who ? 'members' : 'mine') + '&q=' + encodeURIComponent(say.replace(/^@/, '')) : '/api/spaces?find=' + encodeURIComponent(say)); if (!input.isConnected || input.value.trim().replace(/\s+/g, ' ') !== say) return;
       const kept = wsBox.items[wsBox.at], same = o => kept && o.k === kept.k && (o.handle || '') === (kept.handle || '') && o.w === kept.w;
       wsBox.found = ref ? (Array.isArray(r) ? r : []).map(u => ({ handle: u.name, name: u.title || u.name, cover: u.cover })) : (r && r.found) || []; wsBox.for = say;
       if (wsBox.at) wsBox.at = Math.max(0, (who ? spaceOffers(say, who) : spacesOffers(say, to)).findIndex(same)); if (document.activeElement === input) spacesSug(input); }, 130);
@@ -245,16 +245,16 @@
     if (at) { const again = own.isConnected ? own : at.id && at.by ? document.querySelector('[data-wsid="' + at.id + '"] [' + at.by + ']') : null; if (again && document.activeElement !== again) { again.focus({ preventScroll: true }); if (caret && again === own) own.setSelectionRange(...caret); } }
     return true;
   }
-  views.spaces = async () => {
+  views.spaces = async arg => {
     document.title = W('Workspaces') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
     const n0 = ws.n, open = spacesBy(ws.open), [r, p] = await Promise.all([get('/api/spaces'), open ? get('/api/spaces/one?space=' + encodeURIComponent(open.handle)).catch(() => null) : null]);
     if (!r || !r.ok) return appHead('Workspaces') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
     if (!wsSeen || !ws.busy) spacesTake(r, wsSeen ? n0 : ws.n);
     if (p && open) ws.who.set(open.id, p);
-    // a space opened by its address (/spaces?space=Handle), as Tasks links to its people
-    const asked = new URLSearchParams(location.search).get('space'), want = asked ? spacesList().find(w => w.handle.toLowerCase() === asked.toLowerCase() && !w.shut) : null;
-    if (asked) { history.replaceState(null, '', location.pathname); if (want) { ws.open = want.id; spaceLook(want); } }
+    // a space opened by its address (/spaces/@Handle), as Tasks links to its people
+    const asked = onOf(arg).entity, want = asked ? spacesList().find(w => w.handle.toLowerCase() === asked.toLowerCase() && !w.shut) : null;
+    if (asked) { history.replaceState(null, '', urlOf('spaces')); if (want) { ws.open = want.id; spaceLook(want); } }
     ready = () => { spacesDraw(); if (want) spacesShow(want); };
     const runs = spacesList().some(w => w.runs);
     return appHead('Workspaces') + '<div class="ws">' + spacesBox(null) + '<div class="wshead" data-wshead></div><ul class="wsl wstree"></ul><div class="wsawayh" data-wsawayh></div><ul class="wsl wsaways" data-wsaway></ul><div data-wsfoot></div>'

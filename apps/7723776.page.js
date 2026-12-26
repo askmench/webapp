@@ -1,7 +1,8 @@
   /* Context (apps/7723776.js): what an AI model is told when an intent references an entity, or leads to an intent, in the very words it is told, and
-     what that is made of. Drawn at its own address (/context/@Handle, /context/%23Hashtag) and as a tab of every entity and every intent.
+     what that is made of. Drawn at its own address (/context/@Handle, /context/Hashtag) and as a tab of every entity and every intent.
 
-       an entity   the intents of it, those told first; which of them a question would bring; a line to add to it; and what else can be added
+       an entity   the intents that reference it, those told first, each with every entity it references; which of them a question would bring; a line to
+                   add to it; and what else can be added
        an intent     what it brings with it; what a question in it brings of the entities it references; of an answer, what that one was told
 
      Told for an answer everyone reads, and for one the member alone reads, where that is more. Nothing here asks a model but Optimize Context,
@@ -11,7 +12,7 @@
   const CTX = () => ({ data: null, of: '', asked: '', all: false, open: false, opting: false, pick: new Set(), opt: 0, say: '', to: '', run: null, made: [], keep: new Set(), stop: false, said: '', reads: 'me' }), ctx = CTX();      // reads: whose reading is shown, everyone's or theirs alone
   const cxTokens = t => shortNum(Math.round(t || 0));
   const cxCost = c => c === null || c === undefined ? '' : c >= 0.1 ? '$' + c.toFixed(2) : c >= 0.01 ? '$' + c.toFixed(3) : c > 0 ? '$' + c.toFixed(4) : '$0';
-  const ctxAt = of => urlOf('context') + '/' + encodeURIComponent(of), ctxTokens = v => n(Math.round(v || 0));
+  const ctxAt = of => appOn('context', of), ctxTokens = v => n(Math.round(v || 0));      // `of`: '@Handle', or '#Hashtag'
   const ctxChip = (u, extra) => '<a class="ctxu" href="' + ctxAt('@' + u.handle) + '" title="@' + esc(u.handle) + '">' + coverIcon(u.cover, 'user') + '<span>' + esc(u.name || u.handle) + '</span>' + (extra || '') + '</a>';
   const ctxNs = (k, of = k) => k < of ? Hx('SayOfIntents7gid', "{} of {} {intents}", n(k), n(of)) : k === 1 ? Hx('Say1Intent2zao', "1 {intent}") : Hx('SayIntents0htp', "{} {intents}", n(k)), ctxPics = k => k === 1 ? Hx('Say1PictureOrVideo0lhe', "1 picture or video") : Hx('SayPicturesAndVideos5skj', "{} pictures and videos", n(k));      // how many of them, in words
   const ctxDay = iso => { const d = new Date(iso || NaN); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };
@@ -22,12 +23,15 @@
       + '<button class="btn">' + Hx('SayOpen', "Open") + '</button></form>'
       + (s.length ? '<div class="ctxsug" role="group" aria-label="' + Hx('SaySuggested', "Suggested") + '">' + s.map(u => ctxChip(u, u.you ? ' <small class="dim">' + Hx('SayYou8pmq', "you") + '</small>' : '')).join('') + '</div>' : '');
   }
-  // One intent of it: its words, who wrote it and when, who reads it and how many answers it was told to
+  // One intent of it: its words, the entities it references (why it stands here; each leads to its own context), who wrote it and when, who reads it and how many answers it was told to
   function ctxRow(r, pickable) {
+    const here = String(((ctx.data || {}).entity || {}).handle || '').toLowerCase(), of = u => u.handle.toLowerCase() === here, say = u => esc(u.code && u.name ? u.name : '@' + u.handle);
+    const refs = [...(r.refs || [])].sort((a, b) => of(b) - of(a)).map(u => of(u) ? '<b>' + say(u) + '</b>' : '<a class="u" href="' + ctxAt('@' + u.handle) + '" title="' + esc(u.name || u.handle) + '">' + say(u) + '</a>').join(' ');
     const reads = r.reads === 'everyone' ? '' : ' · <span title="' + esc((menuEntry('ContextReaders', r.reads) || {}).about || '') + '">' + icon('lock') + ' ' + esc((menuEntry('ContextReaders', r.reads) || {}).name || '') + '</span>';
     const pick = pickable && r.mine && !r.against ? '<input type="checkbox" class="ctxpk" data-ctxpick="' + esc(r.intent) + '"' + (ctx.pick.has(r.intent) ? ' checked' : '') + ' aria-label="' + Hx('SayRewriteWithOptimizeContext3k9l', "Rewrite {} with {Optimize Context}", esc(r.title)) + '">' : '';
     return '<li class="ctxr' + (r.against ? ' ctxagainst' : '') + '">' + pick + '<span class="ctxt"><a href="/' + encodeURIComponent(r.intent) + '">' + esc(r.text) + '</a>'
-      + '<small class="dim">@' + esc(r.by) + (r.when ? ' · ' + esc(ctxDay(r.when)) : '') + reads + (r.used ? ' · ' + (r.used === 1 ? Hx('SayToldOnce5sdk', "told once") : Hx('SayToldTimes8mgz', "told {} times", n(r.used))) : '') + (r.pinned ? ' · ' + icon('thumbtack') + ' ' + Hx('SayToldFirst4wij', "told first") : '')
+      + (refs ? '<small class="ctxrefs">' + Hx('SayReferences1xcs', "References {}", refs) + '</small>' : '')
+      + '<small class="dim">' + Hx('SayBy0l3o', "by {}", '@' + esc(r.by)) + (r.when ? ' · ' + esc(ctxDay(r.when)) : '') + reads + (r.used ? ' · ' + (r.used === 1 ? Hx('SayToldOnce5sdk', "told once") : Hx('SayToldTimes8mgz', "told {} times", n(r.used))) : '') + (r.pinned ? ' · ' + icon('thumbtack') + ' ' + Hx('SayToldFirst4wij', "told first") : '')
         + (r.of ? ' · ' + Hx('SayPartOf9xm5', "part of {}", '<a class="u" href="/' + encodeURIComponent(r.of) + '">#' + esc(r.of) + '</a>') : '') + (r.against ? ' · ' + Hx('SaySaysIsNotRight2xrc', "says {} is not right", '<a class="u" href="/' + encodeURIComponent(r.against) + '">#' + esc(r.against) + '</a>') : '') 
         + (ME && !r.against ? ' · <button type="button" class="ctxno" data-ctxno="' + esc(r.intent) + '" title="' + Hx('SaySayWhatIsRightItIsToldInPlaceOfThis571k', "Say what is right: it is told in place of this") + '">' + Hx('SayThatsNotRight55o4', "That's not right") + '</button>' : '') + '</small></span></li>';
   }
@@ -87,9 +91,9 @@
   // which entity something added is about: the member, a project of theirs, or the entity whose Context it was opened from (`list`: as the server says them)
   const ctxAbout = (list, now) => fl('ctxabout', Tx('SayWhatItIsAbout', "What it is about"), '<select class="field" id="ctxabout" name="about">' + (list || []).map((x, i) => '<option value="' + esc(x.handle) + '"' + ((now ? now.toLowerCase() === x.handle.toLowerCase() : !i) ? ' selected' : '') + '>' + esc(x.name) + (x.you ? ' (' + Hx('SayYou8pmq', "you") + ')' : '') + '</option>').join('') + '</select>',
     Hx('SayAnAIModelIsToldItWhenAnIntentReferencesThisE5m1a', "{An AI model} is told it when {an intent} references this {entity}. What is about you goes with every question of yours."));
-  const ctxFrom = () => new URLSearchParams(location.search).get('of') || '';      // the entity whose Context a page was opened from
+  const ctxFrom = () => onOf(route()[1]).entity;      // the entity whose Context a page was opened from
   const ctxMore = d => { const u = d.entity; if (!d.signedIn || d.told.machine) return '';
-    const go = (view, ic, words, own) => '<a class="ctxgo2" href="' + urlOf(view) + (own ? '' : '?of=' + encodeURIComponent(u.handle)) + '">' + icon(ic) + '<span>' + words + '</span></a>';
+    const go = (view, ic, words, own) => '<a class="ctxgo2" href="' + appOn(view, own ? '' : '@' + u.handle) + '">' + icon(ic) + '<span>' + words + '</span></a>';
     return '<section class="ctxmore"><h2 class="sec"><span>' + Hx('SayAddMoreToIt', "Add more to it") + '</span></h2><div class="ctxgos">' + go('knowledgesources', 'file-lines', Hx('SayAFileOrAWebPage', "A file or a web page")) + go('distill', 'comments', Hx('SayAConversation', "{A conversation}")) + (u.you ? go('mydata', 'clock-rotate-left', Hx('SayMyHistoryFromClaudeOrChatGPT9lho', "My history from Claude or {ChatGPT}"), true) + go('contextserver', 'globe', Hx('SayWhatMyAppsOutsideMenchAreGiven4gqn', "What my apps outside {Mench} are given"), true) : '')
       + (ctxMine(d).length && d.can && d.optimize ? '<button type="button" class="ctxgo2" data-ctxopting aria-expanded="' + ctx.opting + '">' + coverIcon(d.optimize.cover, 'wand-magic-sparkles') + '<span>' + esc(d.optimize.name) + '</span></button>' : '') + '</div></section>'; };
   // the intents of an entity, and the question that says which of them it would bring
@@ -97,6 +101,7 @@
     const rows = d.intents || [], u = d.entity; if (!d.count && !d.asked) return '';
     return '<section><div class="ctxhd"><h2 class="sec"><span>' + (d.asked ? Hx('SayToldForThatQuestion', "Told for that question") : Hx('SayIntentsThatReferenceIt', "{Intents} that reference it")) + '</span><b>' + (d.here < d.count ? Hx('SayOf0d97', "{} of {}", n(d.here), n(d.count)) : n(d.count)) + '</b></h2>'
       + '<form class="ctxtry" data-ctxtry novalidate role="search"><label class="vh" for="ctxask">' + Hx('SayAQuestionToSeeWhatOfItWouldBeTold5508', "A question, to see what of it would be told") + '</label><input class="field" id="ctxask" name="asked" maxlength="400" autocomplete="off" value="' + esc(d.asked || '') + '" placeholder="' + Hx('SayTryAQuestion', "Try a question") + '"><button class="btn line small">' + Hx('SayTry', "Try") + '</button></form></div>'
+      + '<p class="hint">' + Hx('SayAnIntentIsHereBecauseItReferencesNeverBecaus2ome', "{An intent} is here because it references {}, never because of who wrote it.", '<b>@' + esc(u.handle) + '</b>') + '</p>'
       + (rows.length ? '<ul class="ctxl">' + rows.map(r => ctxRow(r, ctx.opting)).join('') + '</ul>' : '<p class="hint">' + Hx('SayNoneOfItsIntentsWouldBeTold6m93', "None of its {intents} would be told.") + '</p>')
       + (d.here < d.count && !ctx.all ? '<p class="hint">' + Hx('SayWhereThereIsNotRoomForAllOfThemThoseThatShar7j9u', "Where there is not room for all of them, those that share words with the question are told first, then the newest.") + ' <button type="button" class="linkish" data-ctxall2>' + Hx('SayShowAll3ddl', "Show all {}", n(d.count)) + '</button></p>' : '') + '</section>';
   }
@@ -120,7 +125,7 @@
       + (b ? '<section><h2 class="sec"><span>' + Hx('SayWhatAnAnswerToItIsTold', "What an answer to it is told") + '</span><b>' + Hx('SayAboutTokens8r9c', "about {} tokens", ctxTokens(b.tokens)) + '</b></h2><ul class="ctxl">' + b.entities.map(x => '<li class="ctxr"><span class="ctxt"><a href="' + ctxAt('@' + x.handle) + '">' + esc(x.name) + '</a><small class="dim">' + (x.asks ? Hx('SayWhoAsks742a', "who asks") + ' · ' : '')
           + ctxNs(x.intents, x.of) + ' · ' + Hx('SayAboutTokens8r9c', "about {} tokens", ctxTokens(x.tokens)) + '</small></span></li>').join('') + '</ul></section>' : '')
       + ctxTold(d, Hx('SayToldWhenAnIntentLeadsToIt', "Told when {an intent} leads to it"), ' · ' + ctxNs(h.intents) + (h.files ? ' · ' + ctxPics(h.files) : '')) + '<p class="hint">' + Hx('SayItsWordsAndEveryIntentItLeadsToToTheLastOneT4gst', "Its words, and every {intent} it leads to, to the last. One that not everybody who reads the answer may read is left out.") + '</p>'
-      + (h.entities.length ? '<section><h2 class="sec"><span>' + Hx('SayTheEntitiesItNames', "The {entities} it names") + '</span><b>' + n(h.entities.length) + '</b></h2><div class="ctxg">' + h.entities.map(x => ctxChip(x)).join('') + '</div></section>' : '');
+      + (h.entities.length ? '<section><h2 class="sec"><span>' + Hx('SayTheEntitiesItReferences', "The {entities} it references") + '</span><b>' + n(h.entities.length) + '</b></h2><div class="ctxg">' + h.entities.map(x => ctxChip(x)).join('') + '</div></section>' : '');
   }
   const ctxInner = d => d.entity ? ctxEntity(d) : d.intent ? ctxIntent(d) : '';
   function ctxHtml(d) {
@@ -132,13 +137,15 @@
   }
   const ctxDraw = () => { const box = document.querySelector('.ctxp'); if (!box || !ctx.data) return; ctxKeepInputs(); const y = window.scrollY; box.innerHTML = ctxInner(ctx.data); box.removeAttribute('aria-busy'); window.scrollTo(0, y); };
   function ctxKeepInputs() { const s = $('ctxsay'), t = $('ctxto'), r = $('ctxrem'); if (s) ctx.say = s.value; if (t) ctx.to = t.value; if (r) ctx.rem = r.value; document.querySelectorAll('[data-ctxtext2]').forEach(a => { const m = ctx.made[Number(a.dataset.ctxtext2)]; if (m) m.after = a.value; }); }
-  const ctxAsk = () => get('/api/context?of=' + encodeURIComponent(ctx.of) + (ctx.asked ? '&asked=' + encodeURIComponent(ctx.asked) : '') + (ctx.all ? '&all=1' : '')).catch(e => ({ ok: false, error: e.message }));
+  const ctxAsk = () => get('/api/context?of=' + plainly(ctx.of) + (ctx.asked ? '&asked=' + encodeURIComponent(ctx.asked) : '') + (ctx.all ? '&all=1' : '')).catch(e => ({ ok: false, error: e.message }));
   async function ctxAgain() { const of = ctx.of, r = await ctxAsk(); if (ctx.of !== of) return; if (r && r.ok) ctx.data = r; else ctx.said = (r && r.error) || ''; ctxDraw(); }
   const ctxOpen = of => { if (of.toLowerCase() !== ctx.of.toLowerCase()) Object.assign(ctx, CTX(), { of }); };
   views.context = async arg => {
-    const want = String(arg || '').trim(); ctxOpen(!want || /^[@#]/.test(want) ? want : '@' + want);
+    const { entity, intent } = onOf(String(arg || '').replace(/^#/, '')); ctxOpen(entity ? '@' + entity : intent && '#' + intent);
     document.title = W('Context') + ' | ' + SITE.name;
-    const r = await ctxAsk(); if (!r || !r.ok) return appHead('Context') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
+    let r = await ctxAsk(); if (r && r.missing && intent) { ctxOpen('@' + intent); const u = await ctxAsk(); if (u && u.entity) r = u; else ctxOpen('#' + intent); }      // (no intent by that name, and an entity: a link from before an entity stood there with its @)
+    if (!r || !r.ok) return appHead('Context') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
+    const now = r.entity ? '@' + r.entity.handle : r.intent ? r.intent.intent : ''; if (now && route()[0] === 'context' && arg !== now) history.replaceState(null, '', ctxAt(now) + location.search);      // the address says it as it is called today
     ctx.data = r; if (r.entity || r.intent) document.title = W('Context') + ': ' + (r.entity ? r.entity.name : r.intent.title) + ' | ' + SITE.name;
     return ctxHtml(r);
   };
@@ -148,7 +155,7 @@
   document.addEventListener('submit', async e => {
     const f = e.target.closest('[data-ctxfind], [data-ctxtry], [data-ctxremember]'); if (!f) return;
     e.preventDefault();
-    if (f.matches('[data-ctxfind]')) { const v = String(f.elements.of.value || '').trim(); return go(urlOf('context') + (v ? '/' + encodeURIComponent(/^[@#]/.test(v) ? v : '@' + v) : '')); }
+    if (f.matches('[data-ctxfind]')) { const v = String(f.elements.of.value || '').trim(); return go(ctxAt(!v || /^[@#]/.test(v) ? v : '@' + v)); }
     if (f.matches('[data-ctxtry]')) { ctx.asked = String(f.elements.asked.value || '').trim(); ctx.all = false; return ctxAgain(); }
     // remembered: one intent, as if it were typed in the writing window, so that its readers and its references are what they are anywhere
     const words = String(f.elements.text.value || '').trim(), who = f.elements.who.value, u = (ctx.data || {}).entity, b = f.querySelector('button'); if (!u || !words || b.disabled) return f.elements.text.focus();

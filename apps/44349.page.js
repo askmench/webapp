@@ -40,7 +40,7 @@
       if (v !== set.opens || o.v) a.set('v', v); a.set('d', d); if (s !== 'upcoming') a.set('show', s); if (only) a.set('only', only); return urlOf('calendar') + '?' + a; };
     const clock = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return set.hour12 ? ((h % 12) || 12) + (m ? ':' + pad(m) : '') + (h < 12 ? ' am' : ' pm') : pad(h) + ':' + pad(m); };
     const hourName = h => set.hour12 ? ((h % 12) || 12) + (h < 12 ? ' am' : ' pm') : pad(h) + ':00';
-    const hrefOf = p => p.task ? urlOf('tasks') + '?task=' + encodeURIComponent(p.hashtag) : '/' + p.hashtag;
+    const hrefOf = p => p.task ? appOn('tasks', p.hashtag) : '/' + p.hashtag;
     const named = p => p.closed ? '#' + esc(p.hashtag) : esc(p.title || '#' + p.hashtag);
     const dim = x => aside(x) ? ' gone' : '', evOf = x => x.event ? ' data-calev="' + esc(x.intent.hashtag) + '"' : '', kindOf = x => x.intent.task ? ' task' : x.event ? ' ev' : '';      // (an event of a connected calendar opens in a window: apps/44349.page.events.js)
     const span = x => clock(x.time) + (x.until ? ' – ' + clock(x.until) : '');

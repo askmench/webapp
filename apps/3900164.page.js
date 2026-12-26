@@ -139,7 +139,7 @@
       + '<span class="pmsb"><button type="button" class="pmsib pmstg" data-pmswide="' + h + '" aria-expanded="' + (open ? 'true' : 'false') + '"' + pmsTip(Hx('SayDetails', "Details")) + '>' + icon('chevron-down') + '</button></span></div>'
       + '<div class="pmsd"' + (open ? '' : ' hidden') + '>' + (acts ? '<p class="pmsacts">' + acts + '</p>' : '') + details + '</div></article>';
   };
-  views.pms = async () => {
+  views.pms = async arg => {
     document.title = W('PMSImporter') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
     // an agent sends a member here to be let in (?connect=): the page asks that and nothing else (agents are connected
@@ -188,7 +188,7 @@
     cnSet(r, agSeen, aiG);
     const shelfReady = cnReady(fresh || typing);
     ready = () => { shelfReady(); for (const c of r.connections) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); const oq = new URLSearchParams(location.search), d = $('dlg'); if (oq.has('occupancy') && !pmsOccAuto && r.connections.some(c => c.perf) && !(d && d.open)) { pmsOccAuto = true; pmsOccOpen({ tag: oq.get('occupancy') || '', syncing: oq.get('syncing') !== '0' }); }
-      if (oq.get('add') && pmsAdded !== oq.get('add') && !(d && d.open)) { pmsAdded = oq.get('add'); const b = document.createElement('button'); b.dataset.pmsopen = pmsAdded; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); } };      // ?add=Stripe opens that app's window once (Genie Billing sends an administrator here)
+      const add = onOf(arg).entity; if (add && pmsAdded !== add && !(d && d.open)) { pmsAdded = add; const b = document.createElement('button'); b.dataset.pmsopen = pmsAdded; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); } };      // /connectors/@Stripe opens that app's window once (Genie Billing sends an administrator here)
     // Every connector on one shelf, as the apps are: mixed together whatever their group, a filter that opens on All
     // Connectors, a box to find one by its name, and a page at a time. Pressing one opens its window.
     const reads = r.pmss.filter(p => p.reads).map(p => p.name), waits = r.pmss.filter(p => p.connectable && !p.reads).length, later = r.pmss.filter(p => !p.connectable).length;
