@@ -31,7 +31,7 @@ const tile = e => { const s = siteFor(e); return '<span class="tile">' + (s ? '<
 
 // ---- what is wrong with one ----
 let twice = new Set();
-const seenBy = e => couldRead(e.space && (stands.get(e.space.id) || {}).book, e), names = list => list.map(x => x.name).filter((x, i, all) => x && all.indexOf(x) === i).join(', ');
+const seenBy = e => couldRead(e.space && (stands.get(e.space.id) || {}).book, e), names = list => list.map(x => x.name || Tx('SaySomebodyWhoLeft', "Somebody who left")).filter((x, i, all) => all.indexOf(x) === i).join(', ');
 const faults = e => [leaks.get(e.id) ? 'leaked' : '', seenBy(e).length ? 'seen' : '', twice.has(e.id) ? 'twice' : '', weak(e.password) ? 'weak' : ''].filter(Boolean);
 const FAULT = { leaked: () => Hx('SayLeaked', "Leaked"), seen: () => Hx('SayToChange', "To change"), twice: () => Hx('SayUsedTwice', "Used twice"), weak: () => Hx('SayWeak', "Weak") };
 const FAULT_SAYS = { seen: e => Hx('SayCouldReadItUntilAndNoLongerMayChangeItAtItsS3q77', "{} could read it until {} and no longer may. Change it at its {site}, and nobody has it but who should.", esc(names(seenBy(e))), esc(day(seenBy(e).map(x => x.at).sort().pop()))), leaked: e => Hx('SayThisPasswordIsInListsStolenFromOtherSitesSee4ul5', "This password is in lists stolen from other {sites}, seen {} times. Whoever tries passwords tries it early.", leaks.get(e.id).toLocaleString()),
@@ -155,7 +155,8 @@ function waysView(m) {
 }
 
 // ---- what is pressed ----
-async function load() { await spaces.settle().catch(() => {}); v = await vault.kept({ fresh: true }); const e = await vault.entries(v); if (!e || !v.ways.length) { location.replace('unlock.html?then=passwords' + (PANELS[asked] ? '&panel=' + asked : '')); return false; } all = e; stands = new Map(await Promise.all((v.spaces || []).filter(s => s.n).map(async s => [s.id, await spaces.people(v, s)]))); if (tab.startsWith('s:') && !spaceNow()) tab = 'all'; twice = reused(all, x => (siteFor(x) || {}).base); told = await vault.said(); draw(); return true; }
+async function load() { await spaces.settle().catch(() => {}); v = await vault.kept();      // (settle asks Mench what is there now)
+  const e = await vault.entries(v); if (!e || !v.ways.length) { location.replace('unlock.html?then=passwords' + (PANELS[asked] ? '&panel=' + asked : '')); return false; } all = e; stands = new Map(await Promise.all((v.spaces || []).filter(s => s.n).map(async s => [s.id, await spaces.people(v, s)]))); if (tab.startsWith('s:') && !spaceNow()) tab = 'all'; twice = reused(all, x => (siteFor(x) || {}).base); told = await vault.said(); draw(); return true; }
 // while a project is open that somebody waits at, it is looked at again every few seconds; what is being typed stays
 const what = () => JSON.stringify([(v.spaces || []).map(s => [s.id, s.n, s.total, s.people, s.asks, s.asking]), [...stands].map(([k, x]) => [k, x.how])]);
 setInterval(async () => {

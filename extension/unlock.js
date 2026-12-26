@@ -116,10 +116,10 @@ function addView(v, key) {
   on('no', async () => opened(key));
 }
 function lostView(v) {
-  show(art() + '<h1>' + Hx('SayThenNobodyCanOpenThem', "Then nobody can open them") + '</h1><p>' + Hx('SayTryEveryComputerYouUsedFirstOneOfThemMayStil2p1b', "Try every computer you used first: one of them may still open your {vault}. If none does, all you can do is begin again with an empty one, and the {} passwords in it are gone for good.", v.rows.length) + '</p>'
-    + '<form class="form" id="again"><label>' + Hx('SayTypeToRemoveThem4pv3', "Type {} to remove them", v.rows.length) + '<input class="field mono" name="w" autocomplete="off" required></label><button class="btn wide">' + Hx('SayBeginAgain', "Begin again") + '</button></form><button class="quiet" id="back">' + Hx('SayBack', "Back") + '</button>');
+  const n = v.rows.length; show(art() + '<h1>' + Hx('SayThenNobodyCanOpenThem', "Then nobody can open them") + '</h1><p>' + Hx('SayTryEveryComputerYouUsedFirstOneOfThemMayStil37yn', "Try every computer you used first: one of them may still open your {vault}. If none does, all you can do is begin again with an empty one.") + (n ? ' ' + (n === 1 ? Hx('SayThe1PasswordInItIsGoneForGood357r', "The 1 password in it is gone for good.") : Hx('SayThePasswordsInItAreGoneForGood97ow', "The {} passwords in it are gone for good.", n)) : '') + '</p>'
+    + '<form class="form" id="again">' + (n ? '<label>' + (n === 1 ? Hx('SayType1ToRemoveIt0eqz', "Type 1 to remove it") : Hx('SayTypeToRemoveThem4pv3', "Type {} to remove them", n)) + '<input class="field mono" name="w" autocomplete="off" required></label>' : '') + '<button class="btn wide">' + Hx('SayBeginAgain', "Begin again") + '</button></form><button class="quiet" id="back">' + Hx('SayBack', "Back") + '</button>');
   on('back', async () => openView(v, null));
-  $('again').onsubmit = async e => { e.preventDefault(); if (e.target.w.value.trim() !== String(v.rows.length)) return fail(new Error(Tx('SayTypeToGoOn9a4j', "Type {} to go on.", v.rows.length))); try { begin(await vault.startAgain()); } catch (x) { fail(x); } };
+  $('again').onsubmit = async e => { e.preventDefault(); if (n && e.target.w.value.trim() !== String(n)) return fail(new Error(Tx('SayTypeToGoOn9a4j', "Type {} to go on.", n))); try { begin(await vault.startAgain()); } catch (x) { fail(x); } };
 }
 
 // ---- one that goes into a page ----

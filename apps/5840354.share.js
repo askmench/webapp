@@ -38,15 +38,17 @@ module.exports = ({ q, spaces, told = () => {} }) => {
   const may = often(() => MAY.asks), wrong = () => new pub.Say(Sx('SayThatWasNotLockedAsItShouldBeGetTheNewestMenc630d', "That was not locked as it should be. Get the newest {Mench for Chrome}"));
 
   /* What a member's browser is handed of every space they open: [{ id, handle, name, cover, runs, total, n: which key it is under (0: nothing is shared there yet), asking,
-     people: who is in, and for whoever holds a key: mine, book, rows, gone: who holds a key and no longer opens the space, asks: who waits (for whoever runs it) }] */
+     people: who is in, and for whoever holds a key: mine, book, rows, gone: who holds a key and no longer opens the space, asks: who waits (for whoever runs it), erased: whoever
+     held one here once and was erased since, whose name their browser takes out of the book as well }] */
   async function shared(me, type) {
     const p = await spaces.now(), how = spaces.stand(p, N(me.id)), ids = [...how.opens].filter(id => !p.byId.get(id).archived); if (!ids.length) return [];
     const all = sorted(await links(q, type, ids)), opens = (who, id) => spaces.stand(p, who).opens.has(id), here = id => all.get(id) || { keys: new Map(), asks: [], rows: [] };
     const named = [...new Set(ids.flatMap(id => [...here(id).keys.keys(), ...here(id).asks.map(a => a.who)]))], faces = new Map((named.length ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = ANY($1::bigint[])`, [named]) : []).map(u => [N(u.id), { id: S$(u.id), handle: u.handle, name: u.name, cover: u.cover }]));
-    const face = who => faces.get(who) || { id: S$(who), handle: '', name: '', cover: '' };
+    const face = who => faces.get(who) || { id: S$(who), handle: '', name: '', cover: '' }, held = ids.filter(id => here(id).book && here(id).keys.has(N(me.id)));
+    const erased = held.length ? await q(`SELECT DISTINCT c.entity_in AS space, c.entity_out AS who FROM mench.chains c JOIN mench.entities u ON u.id = c.entity_out AND u.handle = 'Erased' || u.id WHERE c.type = $1 AND c.entity_in = ANY($2::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL`, [type, held]) : [];      // (that is what is left of them: apps/7663199.erase.js)
     return ids.map(id => {
       const t = p.byId.get(id), s = here(id), mine = s.book ? s.keys.get(N(me.id)) : null, runs = how.runs.has(id), of = [...s.keys.keys()], out = { id: S$(id), handle: t.handle, name: t.name, cover: t.cover, runs, total: s.rows.length, n: s.book ? s.book.n : 0, asking: s.asks.some(a => a.who === N(me.id)), people: of.filter(who => opens(who, id)).map(face) };
-      return !mine ? out : { ...out, mine: { ...mine, link: undefined }, book: { id: s.book.link, v: s.book.v }, rows: s.rows, gone: of.filter(who => !opens(who, id)).map(who => (s.keys.get(who).own || s.keys.get(who).w ? face(who) : { ...face(0), id: S$(who), name: Sx('SaySomebodyWhoLeft', "Somebody who left") })), asks: runs ? s.asks.filter(a => opens(a.who, id) && a.who !== N(me.id)).map(a => ({ id: a.link, who: face(a.who), at: a.at, p: a.p, s: a.s, m: a.m })) : [] };
+      return !mine ? out : { ...out, mine: { ...mine, link: undefined }, book: { id: s.book.link, v: s.book.v }, rows: s.rows, gone: of.filter(who => !opens(who, id)).map(who => (s.keys.get(who).own || s.keys.get(who).w ? face(who) : { ...face(0), id: S$(who), name: Sx('SaySomebodyWhoLeft', "Somebody who left") })), erased: erased.filter(x => N(x.space) === id).map(x => S$(x.who)), asks: runs ? s.asks.filter(a => opens(a.who, id) && a.who !== N(me.id)).map(a => ({ id: a.link, who: face(a.who), at: a.at, p: a.p, s: a.s, m: a.m })) : [] };
     }).filter(s => s.n || s.runs);
   }
 

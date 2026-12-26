@@ -65,9 +65,9 @@ export async function heard(typed, space, who, ask, rounds) {
 }
 
 // ---- the book ----
-// { people: { id: { p: their key that everybody may know, at, by } }, left: [{ id, name, at }] }
+// { people: { id: { p: their key that everybody may know, at, by } }, left: [{ id, name, at }] }. name: '' for somebody who was erased on Mench since
 export const inBook = (book, id, p, by) => ({ ...book, people: { ...book.people, [id]: { p, at: new Date().toISOString(), by: Number(by) } }, left: (book.left || []).filter(x => String(x.id) !== String(id)) });
-export const outOfBook = (book, gone) => ({ people: Object.fromEntries(Object.entries(book.people).filter(([id]) => !gone.some(g => String(g.id) === id))), left: [...(book.left || []).filter(x => !gone.some(g => String(g.id) === String(x.id))), ...gone.map(g => ({ id: String(g.id), name: g.name, at: new Date().toISOString() }))].slice(-60) });
+export const outOfBook = (book, gone, erased = []) => ({ people: Object.fromEntries(Object.entries(book.people).filter(([id]) => !gone.some(g => String(g.id) === id))), left: [...(book.left || []).filter(x => !gone.some(g => String(g.id) === String(x.id))), ...gone.map(g => ({ id: String(g.id), name: g.name, at: new Date().toISOString() }))].slice(-60).map(x => (erased.includes(String(x.id)) ? { ...x, name: '' } : x)) });
 // who could read this password as it is now, and is out: whoever left the project after it was shared there and before it was changed, and a whole project that
 // shared it once: [{ name, at }]
 export const couldRead = (book, e) => { const from = [e.since, e.shared].filter(Boolean).sort().pop() || ''; return !e.password ? [] : [...((book && book.left) || []).filter(x => x.at > from), ...(e.seen || []).filter(x => x.at > (e.since || ''))]; };

@@ -1,7 +1,8 @@
 // Mench for Chrome: what its member does with the passwords a project shares. What Mench is, in full: https://mench.com/about
 //
 //   settle      what others left to this browser, put in order: a key its member was handed is opened and kept under their own vault's, whoever is in the book
-//               is known from then on, and where somebody is no longer in the project its passwords are locked anew with a key they never had
+//               is known from then on, and where somebody is no longer in the project its passwords are locked anew with a key they never had. Whoever was
+//               erased on Mench is named in no book any more, however long ago they left
 //   share       one of their own given to a project, whose first one makes its key       takeBack   one of a project's, theirs alone again
 //   askIn       their request, with the code they read out                               letIn      somebody else's, by the code they were read
 //   takeOut     somebody put out, by who runs the project                                closeAll   all of it taken away, where nobody can open it any more
@@ -26,7 +27,7 @@ const learn = (me, book) => { let more = false; for (const [id, { p }] of Object
 async function twice(work) { let v = await vault.kept({ fresh: true }), out; try { out = await work(v); } catch (e) { if (!(e.data && e.data.again)) throw e; out = await work(await vault.kept({ fresh: true })); } await vault.kept({ fresh: true }); return out; }
 
 export const settle = () => navigator.locks.request('mench settles', async () => {
-  let v = await vault.kept(); const raw = await vault.key(); if (!raw || !(v.spaces || []).some(s => s.mine)) return false;
+  let v = await vault.kept({ fresh: true }); const raw = await vault.key(); if (!raw || !(v.spaces || []).some(s => s.mine)) return false;
   const me = await pairOf(v); let did = false, more = false;
   for (const s of v.spaces) if (me && s.mine && !s.mine.own) {
     const g = s.mine, asked = me.asks[s.id], known = (me.people[g.by] || {}).p === g.p; if (g.c ? !asked : !known) continue;      // handed over by somebody this vault does not know: their member asks once more (people)
@@ -36,13 +37,16 @@ export const settle = () => navigator.locks.request('mench settles', async () =>
   if (did) { await keepPair(v, me); v = await vault.kept({ fresh: true }); more = false; }
   for (const s of v.spaces) { const k = await vault.keyOf(v, s); if (k && me && learn(me, await openBook(k, s).catch(() => ({ people: {} })))) more = true; }
   if (more) await keepPair(v, me);
-  for (const s of v.spaces) if (s.gone && s.gone.length && await vault.keyOf(v, s)) try { await renew(v, s, s.gone); v = await vault.kept({ fresh: true }); did = true; } catch (e) { /* another browser was faster, or the next time */ }
+  for (const s of v.spaces) {
+    const k = (s.gone || []).length + (s.erased || []).length ? await vault.keyOf(v, s) : null; if (!k) continue;
+    if (s.gone.length || (await openBook(k, s).catch(() => ({ left: [] }))).left.some(x => x.name && s.erased.includes(String(x.id)))) try { await renew(v, s, s.gone); v = await vault.kept({ fresh: true }); did = true; } catch (e) { /* another browser was faster, or the next time */ }
+  }
   return did;
 });
 const numberOf = before => Math.max(before + 1, Math.floor(Date.now() / 1000));      // a key is told by the second it was made: a later one is always more, also where a project began anew
 // All of a project's locked with a new key, for everybody who is in but these
 async function renew(v, s, out) {
-  const raw = await vault.key(), k0 = await vault.keyOf(v, s), me = await pairOf(v), n = numberOf(s.n), k = newKey(), book = outOfBook(await openBook(k0, s), out);
+  const raw = await vault.key(), k0 = await vault.keyOf(v, s), me = await pairOf(v), n = numberOf(s.n), k = newKey(), book = outOfBook(await openBook(k0, s), out, s.erased);
   const stay = s.people.filter(p => p.id !== me.id && book.people[p.id]), rows = await Promise.all(s.rows.map(async r => ({ id: r.id, v: await sealRow(k, s.id, n, await openRow(k0, s, r.v)) })));
   await vault.write({ space: s.id, renew: { n, mine: await keepKey(raw, v.owner, s.id, n, k), book: await sealBook(k, s.id, n, book), was: s.book.id, rows, keys: await Promise.all(stay.map(async p => ({ to: p.id, ...await give(k, { space: s.id, n, by: me, to: { id: p.id, pub: book.people[p.id].p } }) }))) } });
 }
