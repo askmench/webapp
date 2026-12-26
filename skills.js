@@ -279,7 +279,7 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
   const writer = n => n.by === undefined ? me : { id: (n.by && at[n.by.toLowerCase()]) || site.id, admin };      // (one may name its own)
   const depth = n => (n.leads || []).length ? 1 + Math.max(0, ...n.leads.map(k => { const x = all.find(y => y.key === k); return x ? depth(x) : 0; })) : 0;      // what leads to others is written after them, since what it leads to has to be there
   for (const n of all.filter(x => !had.has(x.key.toLowerCase())).sort((a, b) => depth(a) - depth(b))) {
-    const refs = [...new Set([...of, ...(n.refs || [])])], missing = refs.filter(h => !nameOf(h));
+    const refs = [...new Set([...of, ...(n.refs || [])])], missing = [...new Set(refsOf(n))].filter(h => !nameOf(h));      // (those its words name too: a line that stands for nobody is read as saying nothing)
     if (missing.length) log('#' + n.key + ' does not reference ' + missing.map(h => '@' + h).join(', ') + ': the ledger holds no such entity');
     const text = [inert(n.title), ...(of.length ? [inert(n.when), ''] : []), inert(n.words), '', ...refs.map(h => nameOf(h)).filter(Boolean).map(h => '@' + h), ...(n.leads || []).filter(k => !beside.includes(k) || there.has(k.toLowerCase())).map(k => '#' + k)].join('\n').replace(/\n{3,}/g, '\n\n');
     try { const r = await pub.publish(pool, q, { site, me: writer(n), text, hashtag: n.key, language: 'en', trusted: true }); written.push(r.hashtag); }
