@@ -108,6 +108,6 @@
   const tabRow = view => { const menu = TABS[TAB_OF[view] || view], tab = (e, href, on, key, num) => '<a data-keep href="' + href + '"' + (on ? ' aria-current="page"' : '') + key + '><span>' + esc(e.name) + '<i ' + num + ' hidden></i></span></a>';
     return !menu ? '' : '<nav class="tabs sub apptabs" aria-label="' + esc(W(menu)) + '">' + menuChoices(menu).map(e => APP_VIEWS[e.key] ? tab(e, urlOf(e.key), e.key === view, ' data-mkey="' + String(APP_VIEWS[e.key]).toLowerCase() + '"', 'data-mnum')
       : tab(e, partUrl(view, e), e.key === partAt(view), '', 'data-part="' + esc(e.key) + '"')).join('') + '</nav>'; };
-  // an app's own name and icon over its page; over a tab of an app, that app's and the row of its tabs
-  const appHead = (handle, extra = '') => { const view = Object.keys(APP_VIEWS).find(v => APP_VIEWS[v] === handle), over = TAB_OF[view] ? APP_VIEWS[TAB_OF[view]] : handle;
-    return '<div class="head"><h1><span class="apn">' + pic(over) + esc(W(over)) + '</span>' + extra + '</h1></div>' + tabRow(view); };
+  // an app's own name and icon over its page; over a tab of an app, that app's and the row of its tabs, and under that row what belongs to the tab (`extra`)
+  const appHead = (handle, extra = '') => { const view = Object.keys(APP_VIEWS).find(v => APP_VIEWS[v] === handle), over = TAB_OF[view] ? APP_VIEWS[TAB_OF[view]] : handle, tabs = tabRow(view);
+    return '<div class="head"><h1><span class="apn">' + pic(over) + esc(W(over)) + '</span>' + (tabs ? '' : extra) + '</h1></div>' + tabs + (tabs && extra ? '<div class="tabbar2">' + extra + '</div>' : ''); };

@@ -516,7 +516,7 @@ const menuCount = require('./menucount')({
   duplicatecontacts: async (site, me) => dupes.count(me),                            // Duplicate Contacts: the groups of entities that share an email or a phone number, still to look over
   domains: async (site, me) => domains.count(me),
   supplyorders: async (site, me) => supplyOrders.count(me),
-  directrentals: async (site, me) => directRentals.count(me),                        // Tenancy: the listings the member looks after that are rented from a landlord
+  directrentals: async (site, me) => directRentals.count(me),                        // Arbitrage: the listings the member looks after that are rented from a landlord
   genieai: async (site, me) => Promise.race([genie.count(me), new Promise(r => setTimeout(() => r(null), 3000))]),      // Genie AI: its answers that wait for the member. No number rather than a menu that waits, while the properties are still being read after a start
   skill: async (site, me) => skills.count(me),                                        // Skills: the skills in force in the member's spaces
   unassign: async (site, me) => unassign.count(me),                                  // Unassign: the reservations parked on a multi-unit, among those the member reads                         // Supply Orders: the orders the member placed
@@ -2549,7 +2549,7 @@ const taskMapper = require('./apps/7691979')({ q, portfolio, tasks });
 // Payroll (apps/7687070.js): a space's payroll, period by period, from its people's tasks
 const payroll = require('./apps/7687070')({ q, pool, pub, spacesApp, portfolio, idsOf: born.idsOf, OPEN, LIMITS, GRANTED, present, admins: ADMINS, photoKind: FILE_KIND.photo, log: m => console.log(m) });
 // Supply Orders (apps/7703601.js): a supply order for a Genie property, from the form #SupplyOrderForm
-const directRentals = require('./apps/7816010')({ q, pool, pub, portfolio, born });      // Tenancy
+const directRentals = require('./apps/7816010')({ q, pool, pub, portfolio, born });      // Arbitrage
 const mapping = require('./apps/3900242')({ q, pool, pub, portfolio, born });      // Mappings, a tab of Listings: what ties listings to one another, and where it comes from
 const supplyOrders = require('./apps/7703601')({ q, pool, pub, spacesApp, portfolio, born, present, marksOf: ids => discover.marksOf(ids), CARD, log: m => console.log(m) });
 // Skills: a skill is an intent that references @Skill; the app lists a space's skills and adds one

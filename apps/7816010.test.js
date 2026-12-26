@@ -1,4 +1,4 @@
-// Tenancy (apps/7816010.js): what a month comes to, what is an amount, who may choose and change, and what is written. On a stand-in ledger. Run: node apps/7816010.test.js
+// Arbitrage (apps/7816010.js): what a month comes to, what is an amount, who may choose and change, and what is written. On a stand-in ledger. Run: node apps/7816010.test.js
 // What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), app = require('./7816010');
@@ -59,10 +59,16 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     await w.at.act(SITE, ME, { do: 'choose', on: ['Loft'] }); assert.strictEqual((await w.at.page(ME, {})).rows[0].rent, 2000);
   });
   await test('listings mapped to one another are one rental: chosen by any of them, on one line, with one rent and what each earned added up', async () => {
-    const w = world({ ties: [{ id: 1, kind: 'SameRentalUnit', a: 20, b: 21 }] }); await w.at.act(SITE, ME, { do: 'choose', on: ['LoftB', 'Loft'] }); assert.deepStrictEqual(w.live().map(l => l.listing), [20], 'one mark, on the first by name');
-    await w.at.act(SITE, ME, { do: 'set', listing: 'LoftB', what: 'rent', value: '30' }); const r = await w.at.page(ME, { day: '2026-12-24' }); assert.strictEqual(r.rows.length, 1); assert.strictEqual(await w.at.count(ME), 1);
+    const w = world({ ties: [{ id: 1, kind: 'SameRentalUnit', a: 20, b: 21 }] }); await w.at.act(SITE, ME, { do: 'choose', on: ['LoftB', 'Loft'] }); assert.strictEqual(w.live().length, 0, 'the mapping says it, so no mark is written');
+    await w.at.act(SITE, ME, { do: 'set', listing: 'LoftB', what: 'rent', value: '30' }); const r = await w.at.page(ME, { day: '2026-12-24' }); assert.strictEqual(r.rows.length, 1); assert.deepStrictEqual([await w.at.count(ME), r.on, r.all], [2, 2, 4], 'both of its listings are counted, of the four that can be rented');
     const x = r.rows[0], july = x.months[0]; assert.deepStrictEqual([x.h, x.rent, july.month, july.stays, july.income, july.net], ['Loft', 30, '2026-07', 2, 130, 100]); assert.deepStrictEqual(x.each.map(e => [e.t, ...e.months[0]]), [['Loft', 90, 1], ['Loft B', 40, 1]]);
-    assert.deepStrictEqual(r.choices.filter(c => !c.up && !c.multi), [{ h: 'Loft', t: 'Loft', up: '', multi: undefined, on: true, inactive: undefined, with: ['Loft B'] }], 'one box for the home, active as long as one of its listings is');
+    assert.deepStrictEqual(r.choices.filter(c => !c.up && !c.multi), [{ h: 'Loft', t: 'Loft', up: '', multi: undefined, on: true, mapped: true, off: undefined, inactive: undefined, n: 2, with: ['Loft B'] }], 'one box for the home, active as long as one of its listings is');
+  });
+  await test('mapped as the same rental, listings are rented for as long as they are; mapped as one tenancy they are chosen; and one Genie is off for says so', async () => {
+    const w = world({ ties: [{ id: 1, kind: 'SameRentalUnit', a: 20, b: 21 }] }), row = async () => (await w.at.page(ME, { day: '2026-12-24' })).rows.map(x => [x.t, x.rent]); assert.deepStrictEqual(await row(), [['Loft', null]]);
+    await assert.rejects(w.at.act(SITE, ME, { do: 'choose', off: ['Loft'], confirmed: true }), e => e instanceof Say && /how it is mapped/.test(e.message)); await w.at.act(SITE, ME, { do: 'set', listing: 'Loft', what: 'rent', value: '9' }); assert.deepStrictEqual(await row(), [['Loft', 9]]);
+    const was = w.ties.pop(); assert.deepStrictEqual([await row(), await w.at.count(ME)], [[], 0]); w.ties.push({ ...was, kind: 'SameTenancy' }); assert.deepStrictEqual(await row(), []); w.ties[0].kind = 'SameRentalUnit'; assert.deepStrictEqual(await row(), [['Loft', 9]], 'and what was written of it is there again');
+    LISTINGS[3].off = true; const one = (await w.at.page(ME, {})); assert.strictEqual(one.choices.find(c => c.t === 'Loft').off, undefined, 'on for one of them'); w.ties.length = 0; const two = await w.at.page(ME, {}); assert.deepStrictEqual([two.choices.find(c => c.t === 'Loft').off, two.on, two.all], [true, 0, 3]); delete LISTINGS[3].off;
   });
   await test('what was written of two listings before they were mapped: the newest says, the next change writes over both, and apart each is its own again', async () => {
     const w = world(); await w.at.act(SITE, ME, { do: 'choose', on: ['LoftB'] }); await w.at.act(SITE, ME, { do: 'set', listing: 'LoftB', what: 'rent', value: '10' }); await w.at.act(SITE, ME, { do: 'choose', on: ['Loft'] }); await w.at.act(SITE, ME, { do: 'set', listing: 'Loft', what: 'rent', value: '20' });
@@ -72,10 +78,10 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     await w.at.act(SITE, ME, { do: 'choose', off: ['Loft'], confirmed: true }); assert.deepStrictEqual(await row(), []); assert.strictEqual(w.live().filter(l => l.of === 1).length, 0, 'taken off whole');
   });
   await test('a multi-unit that is mapped brings its units, and what is parked on it: one line for all of them, each stay counted once', async () => {
-    const w = world({ ties: [{ id: 1, kind: 'SameTenancy', a: 10, b: 20 }, { id: 2, kind: 'SameRentalUnit', a: 20, b: 21 }] }); await w.at.act(SITE, ME, { do: 'choose', on: ['House'] }); assert.deepStrictEqual(w.live().map(l => l.listing), [20], 'the mark stands on the first that is no multi-unit');
+    const w = world({ ties: [{ id: 1, kind: 'SameTenancy', a: 10, b: 20 }, { id: 2, kind: 'SameRentalUnit', a: 20, b: 21 }] }); await w.at.act(SITE, ME, { do: 'choose', on: ['House'] }); 
     await w.at.act(SITE, ME, { do: 'set', listing: 'RoomB', what: 'rent', value: '100' }); const r = await w.at.page(ME, { day: '2026-12-24' }), [x] = r.rows; assert.strictEqual(r.rows.length, 1); assert.deepStrictEqual([x.h, x.at, x.rent, x.each.map(e => e.t)], ['House', '1 Main Street', 100, ['House', 'Loft', 'Loft B']]);
     const [nov, dec] = x.months.slice(4); assert.deepStrictEqual([nov.stays, nov.unpaid, dec.stays, dec.income, dec.net], [1, 1, 2, 1500.5, 1400.5]); assert.deepStrictEqual(x.each.map(e => e.months[5]), [[1500.5, 2], [0, 0], [0, 0]], 'the rooms count under their house');
-    assert.deepStrictEqual(r.choices, [{ h: 'House', t: 'House', up: '', multi: undefined, on: true, inactive: undefined, with: ['Loft', 'Loft B'] }], 'one box for all of them');
+    assert.deepStrictEqual(r.choices, [{ h: 'House', t: 'House', up: '', multi: undefined, on: true, mapped: true, off: undefined, inactive: undefined, n: 4, with: ['Loft', 'Loft B'] }], 'one box for all of them');
   });
   await test('a multi-unit that is mapped by itself is one line, which says what each of its units earned', async () => {
     const w = world({ ties: [{ id: 1, kind: 'SameTenancy', a: 10, b: 11 }] }); await w.at.act(SITE, ME, { do: 'choose', on: ['RoomB'] }); const r = await w.at.page(ME, { day: '2026-12-24' });
@@ -85,5 +91,5 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     const w = world({ any: false }); await assert.rejects(w.at.page(null, {}), Refuse); await assert.rejects(w.at.page({ id: 7, viaKey: true }, {}), Refuse); await assert.rejects(w.at.act(SITE, { id: 7, viaKey: true }, { do: 'choose', on: ['Loft'] }), Refuse);
     const r = await w.at.page(ME, {}); assert.deepStrictEqual([r.may, r.rows, r.choices], [false, [], []]); await assert.rejects(w.at.act(SITE, ME, { do: 'choose', on: ['Nowhere'] }), Refuse);
   });
-  console.log('Tenancy: ' + passed + ' tests passed');
+  console.log('Arbitrage: ' + passed + ' tests passed');
 })();

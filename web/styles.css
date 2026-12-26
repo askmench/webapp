@@ -2877,6 +2877,10 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .pfchip.clear { border-style: dashed; color: var(--muted); }
 /* the filters of Listings, a group to a row under its own name */
 .pfsum { margin-left: auto; font-size: 14px; font-weight: 400; color: var(--muted); }
+/* what belongs to a tab, under the row of tabs: what it says of itself, then what can be done */
+.tabbar2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.tabbar2 .pfsum { margin: 0 auto 0 0; }
+.pkbar { flex-wrap: wrap; margin-top: 8px; overflow: visible; }
 .pfsum b { color: var(--ink); }
 .pfload .pfbar { display: block; width: min(320px, 80%); height: 6px; margin: 16px auto 0; border-radius: 999px; background: var(--line); overflow: hidden; }
 .pfload .pfbar i { display: block; height: 100%; background: var(--blue); transition: width .4s; }
@@ -4938,7 +4942,7 @@ button.automore:hover { background: none; }
 .cftip[hidden] { display: none; }
 .cftip b { display: block; }
 .cftip small { display: block; color: var(--muted); font-size: 11.5px; }
-/* Tenancy: each with its last six months as a small chart, a bar between a month's name and what it left, and its terms under it, written where they stand */
+/* Arbitrage: each with its last six months as a small chart, a bar between a month's name and what it left, and its terms under it, written where they stand */
 .drl { list-style: none; margin: 0; padding: 0 16px; }
 .drr { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 8px 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .drt { min-width: 0; }

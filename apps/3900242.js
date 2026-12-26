@@ -6,14 +6,14 @@
 
      @MirrorPricing    the second gets the prices of the first. Written by the connection that reads the pricing tool, and changed there alone
      @CalendarSync     a booking of the first closes the second. Written by the connection that reads the PMS, and changed there alone
-     @SameRentalUnit   the two are one rental unit, listed more than once. Written as the member who says so, here or in Tenancy
-     @SameTenancy      the two are let under one lease. Written as the member who says so, here or in Tenancy
+     @SameRentalUnit   the two are one rental unit, listed more than once. Written as the member who says so, here or in Arbitrage
+     @SameTenancy      the two are let under one lease. Written as the member who says so, here or in Arbitrage
 
    Who wrote a link is where it comes from (apps/3900164.pmsimport.js, tie; joinsOf in portfolio.js). What a member's links of one kind join, one listing to the next, is
-   one group, a home below: two listings or ten, tied at once or over time, by one member or by several. Tenancy (apps/7816010.js) shows what either kind joins as one line
+   one group, a home below: two listings or ten, tied at once or over time, by one member or by several. Arbitrage (apps/7816010.js) shows what either kind joins as one line
    with one rent, what its listings earned added up. Everywhere else each listing stays as it is.
 
-   Tied are the listings Genie is on for whose settings the member may change (settable in portfolio.js). A multi-unit stands for its units: tied to another listing it brings
+   Tied are the listings whose settings the member may change, whether Genie is on for them or not (settable in portfolio.js); a price and a calendar are shown of those it is on for. A multi-unit stands for its units: tied to another listing it brings
    them all, and tied by itself, which is a link to the first of them, it says that its units belong together. One that is tied to nothing is no home, only its units are. */
 const together = require('../together'), { titles } = require('../ledgerorder');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
@@ -91,7 +91,7 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
     const says = l => ({ h: l.h, t: l.t, up: (at.get(l.up) || {}).t || '', of: (at.get(l.up) || {}).h, units: l.multi ? got.listings.filter(x => x.up === l.id).length : undefined, pic: l.pic, street: l.street, where: l.where, beds: l.beds, baths: l.baths, guests: l.guests, inactive: l.inactive, multi: l.multi, off: l.off, can: can.has(l.id) || undefined });
     const link = x => x && { ...x, by: names(x.by), ...(x.through ? { of: x.of.map(got.called), through: got.called(x.through) } : {}) }, groups = k => groupsOf(got, k, lines).map(g => ({ ...g, of: hs(g.of), by: names(g.by) }));
     return { ok: true, ready: true, may: true, listings: [...at.values()].sort((x, y) => titles(x.t, y.t)).map(says), pairs: lines.map(x => ({ a: at.get(x.a).h, b: at.get(x.b).h, price: link(x.price), calendar: link(x.calendar) })), groups: { unit: groups('unit'), tenancy: groups('tenancy') },
-      alike: alike(homesOf(got.listings, tiesOf(got, 'unit')), got.links, price).map(x => ({ of: hs(x.homes.flatMap(headsOf)), sure: x.sure })), by: who.map(id => { const { handle, name, cover, app } = got.by.get(id); return { h: handle, name, cover, app }; }) };
+      alike: alike(homesOf(got.listings.filter(l => !l.off), tiesOf(got, 'unit')), got.links, price).map(x => ({ of: hs(x.homes.flatMap(headsOf)), sure: x.sure })), by: who.map(id => { const { handle, name, cover, app } = got.by.get(id); return { h: handle, name, cover, app }; }) };
   }
   // The number beside the tab: its lines, and the groups none of them shows. null while the listings are still being read
   async function count(me) { if (me.viaKey) return 0; const got = await portfolio.linked(me, { wait: 3000 }), lines = got && linesOf(got); return got ? lines.length + Object.keys(MINE).flatMap(k => groupsOf(got, k, lines)).filter(g => !g.seen).length : null; }
@@ -103,7 +103,7 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
     const kind = Object.hasOwn(MINE, String(body.kind)) ? String(body.kind) : '', says = kind && await kindId(kind), got = says && await portfolio.payouts(me, [], { wait: 60000 });
     if (body.do !== 'map' || !says) throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
     if (!got) throw new pub.Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
-    const find = h => { const l = got.listings.find(x => low(x.h) === low(h)); if (!l) throw new pub.Refuse(Sx('SayThatIsNotAListingGenieIsOnForWhoseSettingsYo7hs9', "That is not {a listing} {Genie} is on for whose settings you may change")); return l; };
+    const find = h => { const l = got.listings.find(x => low(x.h) === low(h)); if (!l) throw new pub.Refuse(Sx('SayThatIsNotAListingWhoseSettingsYouMayChange', "That is not {a listing} whose settings you may change")); return l; };
     const some = list => (Array.isArray(list) ? list : []).slice(0, TIES.most), ties = tiesOf(got, kind), tied = (links, l) => links.some(x => x.a === l.id || x.b === l.id), units = l => got.listings.filter(x => x.up === l.id);
     const out = new Set(some(body.out).map(find).flatMap(l => tied(ties, l) ? [l, ...units(l)] : [l]).map(l => l.id)), stay = ties.filter(l => !out.has(l.a) && !out.has(l.b)), gone = ties.filter(l => !stay.includes(l)).map(l => l.id), links = [];
     const homes = some(body.homes).map(list => { const all = headsOf([...new Set(some(list).map(find))]).sort((x, y) => titles(x.t, y.t)), [l] = all; return all.length === 1 && l.multi ? [l, tied(stay, l) ? l : units(l)[0]].filter(Boolean) : all; });

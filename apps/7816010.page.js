@@ -1,10 +1,10 @@
-  /* Tenancy (apps/7816010.js): the listings Genie is on for that are rented from a landlord, one under the other. Of each,
+  /* Arbitrage (apps/7816010.js): the listings that are rented from a landlord, one under the other. Of each,
      what its last six months left, a small chart: the months above, the profit below, a bar between them, up from the line in a
      month that earned and down in one that lost. The pointer (or a press) on a month says how it was worked out: the income of
      the stays that checked in, less the rent, less the hydro. Under it the rent and the hydro of a month, the deposit withheld
      and the landlord's contact, each written where it stands and saved as it is left. Where there are several, the last adds
-     them up, one for each currency. A window lists every listing Genie is on for, to choose which of them are rented. Listings that are mapped to one
-     another as one rental unit or one tenancy are one line and one box, with one rent and one hydro, and a month says what each of them earned: the button
+     them up, one for each currency. A window lists every listing, searched and filtered, to choose which of them are rented; the ones mapped as the same rental are, by that alone. Listings that are mapped to one
+     another as one rental or one tenancy are one line and one box, with one rent and one hydro, and a month says what each of them earned: the button
      under a name opens that mapping (mapOpen, apps/3900242.page.mapping.js). */
   const dr = { data: null };
   views.directrentals = async () => {
@@ -15,9 +15,10 @@
     if (not) return not;
     dr.data = r;
     const pick = r.choices.length ? '<button type="button" class="btn small" data-drpick>' + icon('list-check') + ' ' + Hx('SayChooseTheListings', "Choose the {listings}") + '</button>' : '';
-    if (!r.choices.length) return appHead('DirectRentals') + '<div class="empty"><b>' + Hx('SayGenieIsOnForNoListingYet', "{Genie} is on for no {listing} yet") + '</b>' + Hx('SayTurnItOnInAndChooseHereWhichOfThemAreRentedF0uyx', "Turn it on in {} and choose here which of them are rented from a landlord.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>';
-    if (!r.rows.length) return appHead('DirectRentals') + '<div class="empty"><b>' + Hx('SayNoTenancyYet', "No {tenancy} yet") + '</b>' + Hx('SayChooseWhichOfTheListingsGenieIsOnForYouRentF1a8y', "Choose which of the {listings} {Genie} is on for you rent from a landlord.") + '<p>' + pick + '</p></div>';
-    return appHead('DirectRentals', pick) + '<div class="pf dr"><p class="pfrsum">' + Hx('SayEachMonthWhatThePMSSaysItsOwnerEarnedOnEvery8h3e', "Each month: what the {PMS} says its owner earned on every confirmed {reservation} that checked in, less the rent and the hydro.") + '</p><ul class="drl">' + r.rows.map(drRow).join('') + '</ul><ul class="drl sums">' + drSumsHTML(r) + '</ul></div>';
+    if (!r.choices.length) return pfNone('DirectRentals');
+    const head = appHead('DirectRentals', '<span class="pfsum">' + Hx('SayOfListingsAreOnArbitrage7ywr', "{} of {} {listings} are on {Arbitrage}", '<b>' + n(r.on) + '</b>', n(r.all)) + '</span>' + pick);
+    if (!r.rows.length) return head + '<div class="empty"><b>' + Hx('SayNoListingIsOnArbitrageYet8r2p', "No {listing} is on {Arbitrage} yet") + '</b>' + Hx('SayChooseWhichOfYourListingsYouRentFromALandlor3mde', "Choose which of your {listings} you rent from a landlord.") + '</div>';
+    return head + '<div class="pf dr"><p class="pfrsum">' + Hx('SayEachMonthWhatThePMSSaysItsOwnerEarnedOnEvery8h3e', "Each month: what the {PMS} says its owner earned on every confirmed {reservation} that checked in, less the rent and the hydro.") + '</p><ul class="drl">' + r.rows.map(drRow).join('') + '</ul><ul class="drl sums">' + drSumsHTML(r) + '</ul></div>';
   };
   const drMonth = (m, how) => new Date(m + '-15T12:00:00').toLocaleDateString(undefined, how), drNum = v => (v < 0 ? '−' : '') + Math.abs(Math.round(v)).toLocaleString();
   const drMoney = (v, cur) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol' }).format(v); } catch (e) { return drNum(v); } };
@@ -41,7 +42,7 @@
   function drRow(x) {
     const field = (k, name) => { const at = ' class="field' + (k === 'landlord' && x.landlord ? ' filled' : '') + '" data-drset="' + esc(x.h) + ':' + k + '" aria-label="' + esc(Tx('SayOf0d97', "{} of {}", name, x.t)) + '"';
       return k === 'landlord' ? '<textarea rows="2" maxlength="4000"' + at + '>' + esc(x.landlord) + '</textarea>' : '<input type="text" inputmode="decimal" autocomplete="off" placeholder="0" maxlength="14"' + at + ' value="' + esc(drTyped(x[k])) + '">'; };
-    return '<li class="drr" data-dr="' + esc(x.h) + '"><div class="drt"><button type="button" class="pflink" data-pfone="' + esc(x.h) + '">' + esc(x.t) + '</button><small>' + esc([x.at, x.up, x.cur].filter(Boolean).join(' · ')) + '</small>'
+    return '<li class="drr" data-dr="' + esc(x.h) + '"><div class="drt"><button type="button" class="pflink" data-pfone="' + esc(x.h) + '">' + esc(x.t) + '</button><small>' + esc([x.at, x.up, x.cur, x.off ? Tx('SayGenieIsOff', "{Genie} is off") : ''].filter(Boolean).join(' · ')) + '</small>'
       + (x.each ? '<small>' + Hx('SayWith1333', "with {}", x.each.filter(e => e.h !== x.h).map(e => '<button type="button" class="pflink" data-pfone="' + esc(e.h) + '">' + esc(e.t) + '</button>').join(', ')) + '</small>' : '') + '<button type="button" class="drmap" data-maof=" ' + esc(x.h) + '">' + icon('link') + ' ' + Hx('SayMapListings', "Map {listings}") + '</button></div>' + drChart(x, x.h) + drTerms(field) + '</li>';
   }
   const drSumsHTML = r => drSums(r).map(s => '<li class="drr"><div class="drt"><b>' + Hx('SayAllTogether24jw', "All {} together", n(s.count)) + '</b><small>' + esc(s.cur) + '</small></div>' + drChart(s, ':' + s.cur) + drTerms(k => k === 'landlord' ? null : '<b>' + esc(drMoney(s[k], s.cur)) + '</b>') + '</li>').join('');
@@ -76,15 +77,20 @@
   // which of the listings Genie is on for are rented from a landlord: a listing by itself, a unit, or what is mapped as one. A multi-unit that is not mapped is the heading its units stand under
   function drPick() {
     const r = dr.data; if (!r) return;
-    const line = (c, of) => '<label class="drc" data-find="' + esc(low([of && of.t, c.t, ...(c.with || [])].join(' '))) + '"><input type="checkbox" value="' + esc(c.h) + '"' + (c.on ? ' checked' : '') + '><span>' + esc(c.t) + (c.with ? '<small>' + Hx('SayWith1333', "with {}", esc(c.with.join(', '))) + '</small>' : '') + '</span>' + (c.inactive ? '<small>' + esc(menuSay('ListingsPMSStatus', 'inactive')) + '</small>' : '') + '</label>';
+    const line = (c, of) => '<label class="drc" data-c="' + esc(c.h) + '" data-find="' + esc(low([of && of.t, c.t, ...(c.with || [])].join(' '))) + '"><input type="checkbox" value="' + esc(c.h) + '"' + (c.on ? ' checked' : '') + (c.mapped ? ' disabled' : '') + '><span>' + esc(c.t) + (c.with ? '<small>' + Hx('SayWith1333', "with {}", esc(c.with.join(', '))) + '</small>' : '') + (c.mapped ? '<small>' + icon('link') + ' ' + esc(menuSay('ListingLinks', 'unit')) + '</small>' : '') + '</span><small>'
+      + [c.off ? Hx('SayGenieIsOff', "{Genie} is off") : '', c.inactive ? esc(menuSay('ListingsPMSStatus', 'inactive')) : ''].filter(Boolean).join(' · ') + '</small></label>';
     const group = c => { const units = r.choices.filter(k => k.up === c.h); return units.length ? '<div class="drg" role="group" aria-label="' + esc(c.t) + '"><p>' + esc(c.t) + '</p>' + units.map(k => line(k, c)).join('') + '</div>' : ''; };
-    const d = dialog(Tx('SayWhichListingsDoYouRentFromALandlord2w48', "Which {listings} do you rent from a landlord?"), pic('DirectRentals'), '<div class="tfind pffind">' + icon('search') + '<input class="field" type="search" data-drfind autofocus aria-label="' + esc(Tx('SaySearchTheListings', "Search the {listings}")) + '"></div>'
-      + '<div class="drlist">' + r.choices.filter(c => !c.up).map(c => c.multi ? group(c) : line(c)).join('') + '</div><p class="hint">' + Hx('SayAMultiUnitIsNotRentedItselfChooseItsUnitsOrM4gyb', "{A multi-unit} is not rented itself: choose its units, or map it in {Mappings} to have all of them on one line.") + '</p>' + dlgEnd(Tx('SaySave', "Save")));
+    const d = dialog(Tx('SayWhichListingsDoYouRentFromALandlord2w48', "Which {listings} do you rent from a landlord?"), pic('DirectRentals'), '<div class="tfind pffind">' + icon('search') + '<input class="field" type="search" data-drfind autofocus aria-label="' + esc(Tx('SaySearchTheListings', "Search the {listings}")) + '" placeholder="' + esc(Tx('SaySearchTheListings', "Search the {listings}")) + '"></div><div class="fline pkbar"></div>'
+      + '<div class="drlist">' + r.choices.filter(c => !c.up).map(c => c.multi ? group(c) : line(c)).join('') + '<p class="hint" data-drnone hidden>' + Hx('SayNoListingFitsTheseFilters', "No {listing} fits these filters") + '</p></div><p class="hint"><b data-drn></b> ' + Hx('SayTheOnesMappedAsAreChosenByThatChangeThemInMa2hwo', "The ones mapped as {} are chosen by that. Change them in {Mappings}.", esc(menuSay('ListingLinks', 'unit'))) + '</p>' + dlgEnd(Tx('SaySave', "Save")));
     dlgApp('DirectRentals');
-    // a unit is found by its own name and by its multi-unit's; a heading with nothing found under it goes
-    d.querySelector('[data-drfind]').addEventListener('input', e => { const want = low(e.target.value).split(/\s+/).filter(Boolean);
-      for (const l of d.querySelectorAll('.drc')) l.hidden = !want.every(w => l.dataset.find.includes(w));
-      for (const g of d.querySelectorAll('.drg')) g.hidden = !g.querySelector('.drc:not([hidden])'); });
+    // a unit is found by its own name and by its multi-unit's; a heading with nothing found under it goes. What is ticked stays so while it is out of sight
+    const by = new Map(r.choices.map(c => [c.h, c])), find = d.querySelector('[data-drfind]'), told = () => { const k = [...d.querySelectorAll('.drc input:checked')].reduce((t, b) => t + by.get(b.value).n, 0); d.querySelector('[data-drn]').textContent = k === 1 ? Tx('Say1ListingChosen4fsa', "1 {listing} chosen.") : Tx('SayListingsChosen8aab', "{} {listings} chosen.", n(k)); };
+    const draw = () => { const want = low(find.value).split(/\s+/).filter(Boolean), all = [...d.querySelectorAll('.drc')];
+      for (const l of all) l.hidden = !pkFit(by.get(l.dataset.c)) || !want.every(w => l.dataset.find.includes(w));
+      for (const g of d.querySelectorAll('.drg')) g.hidden = !g.querySelector('.drc:not([hidden])');
+      d.querySelector('[data-drnone]').hidden = all.some(l => !l.hidden); };
+    find.addEventListener('input', e => { e.stopPropagation(); draw(); }); d.querySelector('.drlist').addEventListener('change', told);
+    pkIn(d, () => r.choices.filter(c => !c.multi), draw); draw(); told();
     const form = d.querySelector('form'); form.addEventListener('submit', async e => {
       e.preventDefault(); const now = new Set([...d.querySelectorAll('.drc input:checked')].map(b => b.value)), on = r.choices.filter(c => !c.on && now.has(c.h)).map(c => c.h), off = r.choices.filter(c => c.on && !now.has(c.h)).map(c => c.h);
       if (!on.length && !off.length) return d.close();

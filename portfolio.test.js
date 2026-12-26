@@ -118,7 +118,7 @@ function make() {
     const g = async (p, id) => (await p.person(ME, 'S' + String(id).padStart(14, '0'))).person.g; assert.deepStrictEqual([await g(two, 801), await g(off, 801), await g(off, 802), await g(two, 703)], ['auto', 'away', 'auto', 'off']);
     assert.strictEqual((await off.genieFacts(ME, { reservation: 'S' + String(201).padStart(14, '0') })).listing.live, false, 'and Genie AI does not answer them');
   });
-  await test('Tenancy is given the listings a member may change, and each confirmed stay by its check-in, on the room it is in before its house', async () => {
+  await test('Arbitrage is given the listings a member may change, and each confirmed stay by its check-in, on the room it is in before its house', async () => {
     const p = ledger(), got = await p.payouts(ME, [500], { from: '2026-12-01', to: '2026-12-31' }), by = id => got.listings.find(l => l.id === id);
     assert.deepStrictEqual(got.listings.map(l => l.t), ['Home, family', 'Home, party', 'House', 'Room 1', 'Turned off'], 'none of a connection of a space they do not run'); assert.deepStrictEqual([by(104).up, by(103).multi, by(103).up, by(103).street], [103, true, 0, '1 Main Street']);
     assert.deepStrictEqual(got.stays.map(s => [s.listing, s.in, s.paid]), [[101, '2026-12-24', 900.5], [104, '2026-12-05', 200], [103, '2026-12-31', null]], 'a cancelled one earns nothing'); assert.deepStrictEqual(got.links.map(l => l.listing), [101, 102, 105], 'what stands on a multi-unit is not given: its units are rented, not the house');
@@ -129,7 +129,7 @@ function make() {
     assert.deepStrictEqual(says, [['SameRentalUnit', 101, 102, 1], ['MirrorPricing', 101, 102, 11], ['CalendarSync', 102, 101, 11], ['CalendarSync', 101, 102, 11], ['CalendarSync', 103, 104, 11], ['CalendarSync', 106, 105, 1], ['SameTenancy', 103, 101, 1]], 'not from whoever does not read both, nor from a connection another took the place of');
     assert.deepStrictEqual(got.ties.map(l => [l.kind, l.a, l.b]), [['SameRentalUnit', 101, 102], ['SameTenancy', 103, 101]], 'what members say of them besides'); assert.deepStrictEqual(got.ends.map(l => [l.id, l.t, l.off]), [[106, 'Theirs', undefined]], 'the listing at the other end, though it is not theirs to change');
     assert.deepStrictEqual([...got.by].map(([id, u]) => [id, u.name, u.app]), [[1, 'Ana', ''], [11, 'Mine', 'Guesty']]); assert.deepStrictEqual(Object.keys(got).sort(), ['any', 'by', 'called', 'ends', 'links', 'listings', 'over', 'priced', 'ties']); assert.deepStrictEqual([got.priced.map(l => [l.a, l.b]), [...got.over], got.called(103)], [[[101, 102]], [[104, 103]], 'House']); assert.strictEqual((await p.linked({ id: 77 })).any, false);
-    assert.deepStrictEqual((await p.payouts(ME, [500])).ties.length, 2, 'and Tenancy is given that too');
+    assert.deepStrictEqual((await p.payouts(ME, [500])).ties.length, 2, 'and Arbitrage is given that too');
     const row = (await p.listings(ME)).listings.find(l => l.t === 'Home, party'); assert.ok(!row.parent && !row.up, 'what ties two listings makes neither a unit of the other');
   });
   await test('what day it is at a home: by its own time zone, a room by its house\'s, one that says none by that of the space its connection is shared with', async () => {
@@ -144,6 +144,10 @@ function make() {
       assert.deepStrictEqual(await p.zonesNear(ME), ['America/Vancouver', 'America/Los_Angeles'], 'offered where the time zone of a space is chosen'); assert.deepStrictEqual(await ledger().zonesNear(ME), [], 'and none while nothing is read');
       const plain = Object.fromEntries((await ledger().genieChoices(ME)).rows.map(r => [r.t, r.day])); assert.strictEqual(plain.House, undefined, 'said only where the days are asked for');
     } finally { Date.now = real; zones.stub(); }
+  });
+  await test('a listing Genie is off for can be mapped and rented too, and says so; a price or a calendar is shown only where Genie is on for one of the two', async () => {
+    const p = ledger(({ put, link }) => { for (const id of [107, 108]) put('Listings', id, 'p' + id, { Nickname: 'Quiet ' + id, Active: 'yes', Currency: 'CAD' }); link(107, 108, { value: '@602' }); link(107, 101, { value: '@602' }); link(107, 108, { value: '@600', creator: 1 }); }), got = await p.linked(ME), of = id => got.listings.find(l => l.id === id);
+    assert.deepStrictEqual([of(107).off, of(108).off, of(101).off], [true, true, undefined]); assert.deepStrictEqual(got.links.filter(l => l.a === 107).map(l => [l.kind, l.b]).sort(), [['CalendarSync', 101], ['SameRentalUnit', 108]]); assert.ok((await p.payouts(ME, [500])).listings.some(l => l.id === 107 && l.off));
   });
   // Genie AI: what it is told of a property and a stay, by who the guest is
   const G = require('./portfolio').genie, TODAY = '2026-12-16', under = (tier, keys) => keys.split(' ').map(key => ({ key, tier, name: key }));

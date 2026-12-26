@@ -1913,15 +1913,15 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
           .sort((x, y) => x.in.localeCompare(y.in)).slice(0, 8).map(x => ({ h: x.h, code: x.code, guest: x.guest, in: x.in, out: x.out, status: x.status, listing: x.listing ? x.listing.t : '' })); }
     };
   }
-  /* The listings Genie is on for whose settings this member may change, a multi-unit before its units, as two tabs of Listings show them: Tenancy and
+  /* The listings whose settings this member may change, a multi-unit before its units, `off` where Genie is not on for one, as two tabs of Listings show them: Arbitrage and
      Mappings. `ties`: what members tied to one another, as one rental unit or as one tenancy (apps/3900242.js), each { id, kind, a, b, by }, whether Genie is on for them or
      not, so what belongs together stays so whichever of its listings are shown. { none } with nothing to read, null while it is still being read after `wait` milliseconds */
   async function settable(me, sections, wait = 8000) {
     const { r, st } = await begin(me);
     if (!st) return { none: true, listings: [], ties: [] };
     if (!(await ensure(st, sections, wait))) return null;
-    const live = liveOf(st, await genieOf(st)), { any, may } = await sets(me, r), mine = new Map([...st.objs.values()].filter(o => standingListing(o) && live(o.id) && may(o)).map(o => [o.id, o]));
-    const listings = [...mine.values()].map(o => { const p = parentOf(st, o), up = p && mine.has(p.id) ? p : null; return { ...facts(o), up: up ? up.id : 0, group: titleOf(up || o) }; })
+    const live = liveOf(st, await genieOf(st)), { any, may } = await sets(me, r), mine = new Map([...st.objs.values()].filter(o => standingListing(o) && may(o)).map(o => [o.id, o]));
+    const listings = [...mine.values()].map(o => { const p = parentOf(st, o), up = p && mine.has(p.id) ? p : null; return { ...facts(o), off: !live(o.id) || undefined, up: up ? up.id : 0, group: titleOf(up || o) }; })
       .sort((a, b) => ledgerOrder.titles(a.group, b.group) || (a.up || a.id) - (b.up || b.id) || (a.up ? 1 : 0) - (b.up ? 1 : 0) || ledgerOrder.titles(a.t, b.t)).map(({ group, ...l }) => l);
     return { any, st, r, live, mine, listings, ties: await joinsOf(r, st, ['SameRentalUnit', 'SameTenancy']) };
   }
@@ -1930,7 +1930,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     street: o.f.Street || '', where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), beds: num(o.f.Bedrooms), baths: num(o.f.Bathrooms), guests: num(o.f.Accommodates) });
   // the listing of these a booking is on: the unit it was given, before that unit's multi-unit
   const bookedOn = (mine, o) => { const on = o.rel.map(id => mine.get(id)).filter(Boolean); return on.find(x => kindOfListing(x) !== 'multi') || on[0]; };
-  /* For Tenancy (apps/7816010.js): those listings; what stands on them under `entities` (the app's mark, its amounts), the oldest first, but for a
+  /* For Arbitrage (apps/7816010.js): those listings; what stands on them under `entities` (the app's mark, its amounts), the oldest first, but for a
      multi-unit, which is not rented itself; and, where `from` is said, what the homeowner is paid for each confirmed stay that begins from that day to `to` */
   async function payouts(me, entities, { from = '', to = '', wait } = {}) {
     const got = await settable(me, from ? ['listings', 'bookings'] : ['listings'], wait); if (!got || got.none) return got && { ...got, links: [], stays: [] };
@@ -1942,12 +1942,13 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     }
     return { ...said, links, stays };
   }
-  /* For Mappings (apps/3900242.js): those listings; `links`, everything that ties one of them to another listing, whoever wrote it; `ends`, the listings at the
+  /* For Mappings (apps/3900242.js): those listings; `links`, what members tied to one of them, and every price and calendar that
+     ties one Genie is on for to another listing, whoever wrote it; `ends`, the listings at the
      other end that are not among them, `off` where Genie is not on for one; and `by`, who wrote the links: a connection with its app, or a member. A unit has the
      prices of its multi-unit: so `priced`, every link of a price there is, `over`, the multi-unit of each of these listings, and `called`, what a listing is called */
   async function linked(me, { wait } = {}) {
     const got = await settable(me, ['listings'], wait); if (!got || got.none) return got && { ...got, links: [], ends: [], by: new Map(), priced: [], over: new Map(), called: () => '' };
-    const { st, r, live, mine, ...said } = got, at = id => st.objs.get(id), all = (await joinsOf(r, st, ['MirrorPricing', 'SameRentalUnit', 'SameTenancy', 'CalendarSync'])).filter(l => [l.a, l.b].every(id => !at(id).gone)), links = all.filter(l => mine.has(l.a) || mine.has(l.b));
+    const { st, r, live, mine, ...said } = got, at = id => st.objs.get(id), all = (await joinsOf(r, st, ['MirrorPricing', 'SameRentalUnit', 'SameTenancy', 'CalendarSync'])).filter(l => [l.a, l.b].every(id => !at(id).gone)), said$ = l => l.kind === 'SameRentalUnit' || l.kind === 'SameTenancy', links = all.filter(l => [l.a, l.b].some(id => mine.has(id) && (said$(l) || live(id))));
     const told = [...new Set(links.flatMap(l => [l.a, l.b]))], ends = told.filter(id => !mine.has(id)).map(id => ({ ...facts(at(id)), up: 0, off: !live(id) || undefined })), who = await peopleById(all.map(l => l.by));
     return { ...said, links, ends, by: new Map([...who].map(([id, u]) => [id, { ...u, app: (r.names.get(id) || {}).app || '' }])), priced: all.filter(l => l.kind === 'MirrorPricing'),
       over: new Map(told.flatMap(id => { const p = parentOf(st, at(id)); return p ? [[id, p.id]] : []; })), called: id => titleOf(at(id)) || '@' + at(id).handle };

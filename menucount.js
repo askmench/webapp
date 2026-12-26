@@ -52,7 +52,7 @@ const KINDS = {
   duplicatecontacts: 'total', // Duplicate Contacts: the groups of entities that share an email address or a phone number, still to look over
   domains: 'total',         // Domains: the member's own domains, live or on their way
   supplyorders: 'total',    // Supply Orders: the orders the member placed
-  directrentals: 'total',   // Tenancy: the homes the member looks after that are rented from a landlord
+  directrentals: 'total',   // Arbitrage: the listings the member looks after that are rented from a landlord
   mapping: 'total',         // Mappings, a tab of Listings: every mapping between listings, whatever its type
   genieai: 'total',         // Genie AI: its answers to guests that wait for the member to send or set aside
   skill: 'total',           // Skills: the skills in force in the member's spaces, what Genie AI answers by

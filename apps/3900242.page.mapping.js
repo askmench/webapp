@@ -1,6 +1,6 @@
   /* Mappings, a tab of Listings (apps/3900242.js): what ties listings to one another. Under the tabs of the app stands a row of its own, one for each kind (@ListingLinks) with how many
      there are, and before them all of them. A price and a calendar are linked where they are kept, and only shown here: a line is two listings, the one that leads above the
-     one that follows it. One rental unit and one tenancy are the member's to say: a line is every listing of one. Both are made and changed in one window (mapOpen, which Tenancy
+     one that follows it. One rental and one tenancy are the member's to say: a line is every listing of one. Both are made and changed in one window (mapOpen, which Arbitrage
      opens too). The ones that look like one rental unit, since one closes while the other is booked, are offered together in a window of their own, ticked where
      they are of one size or have one price. */
   const mp = { data: null, q: '', timer: 0, stay: false }, mw = { kind: '', on: [], had: [], q: '', at: '' };
@@ -13,10 +13,10 @@
     if (!ME) return signInFirst();
     const r = mp.stay && mp.data ? mp.data : await get('/api/listings/mapping'), not = pfNot('Mapping', 'mapping', r, Tx('SayListingsAreMappedByWhoeverMadeTheConnectionT0n6t', "{Listings} are mapped by whoever made the {connection} that brings them in, and by whoever runs {a space} it is shared with.")); mp.stay = false;
     if (not) return not;
-    if (!r.listings.length) return appHead('Mapping') + '<div class="empty"><b>' + Hx('SayGenieIsOnForNoListingYet', "{Genie} is on for no {listing} yet") + '</b>' + Hx('SayTurnItOnInAndSeeHereHowTheyAreLinkedToOneAno8es2', "Turn it on in {} and see here how they are linked to one another.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>';
+    if (!r.listings.length) return pfNone('Mapping');
     mp.data = r;
     ready = () => { mpDraw(); const i = $('mpq'), row = $('mpkinds'), on = row && row.querySelector('[aria-current]'); if (i) i.value = mp.q; if (on) row.scrollLeft = on.offsetLeft - row.offsetLeft + (on.offsetWidth - row.clientWidth) / 2; };      // (on a phone the row is wider than the page)
-    return appHead('Mapping', '<button type="button" class="btn small" data-manew="">' + icon('plus') + ' ' + Hx('SayNewMapping', "New {mapping}") + '</button>') + '<nav class="chips" id="mpkinds" aria-label="' + esc(W('ListingLinks')) + '"></nav><div class="pf mp"><p class="pfrsum" id="mpsay"></p><div id="mpask"></div>'
+    return appHead('Mapping') + '<nav class="chips" id="mpkinds" aria-label="' + esc(W('ListingLinks')) + '"></nav><div class="tabbar2"><span class="pfsum" id="mpn"></span><button type="button" class="btn small" data-manew="">' + icon('plus') + ' ' + Hx('SayNewMapping', "New {mapping}") + '</button></div><div class="pf mp"><p class="pfrsum" id="mpsay"></p><div id="mpask"></div>'
       + '<div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input type="search" id="mpq" class="field" placeholder="' + Hx('SaySearchByNameAddressOrCity92sb', "Search by name, address or city") + '" aria-label="' + Hx('SaySearchTheListings', "Search the {listings}") + '" autocomplete="off"></div></div><div id="mplist"></div></div>';
   };
   // what is said of a listing under its name: its size, or its units; where it is, unless that is said over it; and what keeps it from being let
@@ -47,7 +47,9 @@
     if (!mp.data || !$('mplist')) return;
     const at = mpAt(), k = at.key, own = !!mp.data.groups[k], { alike } = mp.data, lines = mpLines(), all = mpShown(k, lines), want = low(mp.q).split(/\s+/).filter(Boolean), shown = all.filter(x => { const text = low(x.of.map(mpOf).map(l => [l.t, l.up, l.street, l.where].join(' ')).join(' ')); return want.every(w => text.includes(w)); });
     $('mpkinds').innerHTML = mpKinds().map(e => '<a data-keep href="' + esc(mpUrl(e)) + '"' + (e.key === k ? ' aria-current="page"' : '') + '>' + esc(e.name) + ' <i>' + n(mpShown(e.key, lines).length) + '</i></a>').join('');
-    $('mpsay').textContent = k ? at.about : Tx('SayPricesAndCalendarsAreLinkedWhereTheyAreKeptA8ep8', "Prices and {calendars} are linked where they are kept, and read from there every hour. Which {listings} are one rental unit or one {tenancy} is yours to say.");
+    const mine = mp.data.listings.filter(l => l.can && !l.multi && !l.off), in$ = new Set(all.flatMap(x => x.of)), many = mine.filter(l => in$.has(l.h) || in$.has(l.of)).length;      // (a multi-unit counts with its units)
+    $('mpn').innerHTML = Hx('SayOfTheListingsGenieIsOnForAreMapped78qq', "{} of the {} {listings} {Genie} is on for are mapped", '<b>' + n(many) + '</b>', n(mine.length));
+    $('mpsay').textContent = k ? at.about : Tx('SayPricesAndCalendarsAreLinkedWhereTheyAreKeptA1h70', "Prices and {calendars} are linked where they are kept, and read from there every hour. Which {listings} are one rental is yours to say.");
     $('mpask').innerHTML = !alike.length || (k && k !== 'unit') ? '' : '<div class="mpask"><p><b>' + (alike.length === 1 ? Hx('Say1RentalUnitLooksListedMoreThanOnce0jpr', "1 rental unit looks listed more than once") : Hx('SayRentalUnitsLookListedMoreThanOnce9mp5', "{} rental units look listed more than once", n(alike.length))) + '</b><small>' + Hx('SayOneListingClosesWhileTheOtherIsBooked6f9m', "One {listing} closes while the other is booked.") + '</small></p><button type="button" class="btn small" data-mpreview>' + Hx('SaySeeThem', "See them") + '</button></div>';
     $('mplist').innerHTML = shown.length ? shown.map(x => mpRow(x, k)).join('') : '<div class="empty"><b>' + (all.length ? Hx('SayNoLinkedListingsFitTheseFilters', "No linked {listings} fit these filters") : own ? Hx('SayNoMappingOfThisKindYet', "No {mapping} of this kind yet") : Hx('SayNoListingIsLinkedToAnotherYet', "No {listing} is linked to another yet")) + '</b>'
       + (all.length ? '' : own ? '<p><button type="button" class="btn" data-manew="">' + icon('plus') + ' ' + Hx('SayNewMapping', "New {mapping}") + '</button></p>' : Hx('SayYourConnectionsAreAskedEveryHourWhichListing7sah', "Your {connections} are asked every hour which {listings} are linked.")) + '</div>';
@@ -63,7 +65,7 @@
   // The ones that look like one rental unit, each a box: ticked where nothing speaks against it
   function mpReview() {
     const rows = mp.data.alike.map((x, i) => '<label class="mph"><input type="checkbox" value="' + i + '"' + (x.sure ? ' checked' : '') + '><span class="mpls">' + x.of.map(mpOf).map(mpLine).join('') + '</span></label>').join('');
-    const d = dialog(Tx('SayWhichOfTheseAreOneRentalUnit38mg', "Which of these are one rental unit?"), pic('Mapping', 'link'), '<p class="hint">' + Hx('SayOneListingClosesWhileTheOtherIsBookedTickedA76or', "One {listing} closes while the other is booked. Ticked are the ones of one size or one price. In {Tenancy} each is one line then.") + '</p><div class="mpbox">' + rows + '</div>' + dlgEnd(Tx('SayMapTheTickedOnes', "Map the ticked ones")));
+    const d = dialog(Tx('SayWhichOfTheseAreOneRentalUnit38mg', "Which of these are one rental unit?"), pic('Mapping', 'link'), '<p class="hint">' + Hx('SayOneListingClosesWhileTheOtherIsBookedTickedA2xwr', "One {listing} closes while the other is booked. Ticked are the ones of one size or one price. Each is one line on {Arbitrage} then.") + '</p><div class="mpbox">' + rows + '</div>' + dlgEnd(Tx('SayMapTheTickedOnes', "Map the ticked ones")));
     dlgApp('Listings');
     const form = d.querySelector('form'); form.addEventListener('submit', async e => {
       e.preventDefault(); const homes = [...d.querySelectorAll('.mph input:checked')].map(b => mp.data.alike[Number(b.value)].of); if (!homes.length) return d.close();
@@ -76,12 +78,12 @@
      these are mapped by */
   async function mapOpen(kind, hs = []) {
     const r = await ask('/api/listings/mapping').catch(() => null); if (!r || !r.ok || !r.listings) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    mp.data = r; Object.assign(mw, { kind: kind || ['tenancy', 'unit'].find(k => hs.some(h => mpGroup(k, h))) || 'tenancy', q: '' }); mwTake(hs); mw.at = mw.on.join(' ');
-    const d = dialog(hs.length && mw.had.length ? Tx('SayEditMapping', "Edit {mapping}") : Tx('SayNewMapping', "New {mapping}"), pic('Mapping', 'link'), '<div class="makinds" role="radiogroup" aria-label="' + esc(W('ListingLinks')) + '"></div><div id="maon"></div><div class="tfind pffind">' + icon('search') + '<input class="field" type="search" id="maq" autocomplete="off" aria-label="' + Hx('SaySearchTheListings', "Search the {listings}") + '" placeholder="' + Hx('SayAddAListingNameAddressOrCity2pza', "Add {a listing}: name, address or city") + '"></div><div id="malist" class="drlist"></div>' + dlgEnd(Tx('SaySave', "Save")));
+    mp.data = r; Object.assign(mw, { kind: kind || ['unit', 'tenancy'].find(k => hs.some(h => mpGroup(k, h))) || 'unit', q: '' }); mwTake(hs); mw.at = mw.on.join(' ');
+    const d = dialog(hs.length && mw.had.length ? Tx('SayEditMapping', "Edit {mapping}") : Tx('SayNewMapping', "New {mapping}"), pic('Mapping', 'link'), '<div class="makinds" role="radiogroup" aria-label="' + esc(W('ListingLinks')) + '"></div><div id="maon"></div><div class="tfind pffind">' + icon('search') + '<input class="field" type="search" id="maq" autocomplete="off" aria-label="' + Hx('SaySearchTheListings', "Search the {listings}") + '" placeholder="' + Hx('SayAddAListingNameAddressOrCity2pza', "Add {a listing}: name, address or city") + '"></div><div class="fline pkbar"></div><div id="malist" class="drlist"></div>' + dlgEnd(Tx('SaySave', "Save")));
     dlgApp('Listings');
     d.querySelector('#maq').addEventListener('input', e => { e.stopPropagation(); mw.q = e.target.value; mwList(); });      // (what is searched for is nothing to save)
     d.querySelector('form').addEventListener('submit', e => { e.preventDefault(); mwSave(d); });
-    mwDraw();
+    pkIn(d, () => mp.data.listings.filter(l => l.can), mwList); mwDraw();
   }
   mapOpen = windowOnce(mapOpen);
   // these listings are chosen, with what each is mapped to by this kind already
@@ -108,13 +110,13 @@
   function mwList() {
     const box = $('malist'), on = mw.on.map(mpOf), want = low(mw.q).split(/\s+/).filter(Boolean), streets = new Set(on.map(l => low(l.street)).filter(Boolean)), linked = mpKinds().filter(e => e.key && !mp.data.groups[e.key]); if (!box) return;
     const tied = l => linked.filter(e => mp.data.pairs.some(x => x[e.key] && [x.a, x.b].includes(l.h) && mw.on.includes(x.a === l.h ? x.b : x.a))), others = (k, l) => { const g = mpGroup(k, l.h); return g ? g.of.filter(h => h !== l.h && h !== l.of).map(h => mpOf(h).t) : []; };      // how it is linked to one of them already; and what it is mapped to
-    const all = mp.data.listings.filter(l => l.can && !mw.on.includes(l.h) && !mw.on.includes(l.of) && want.every(w => low([l.t, l.up, l.street, l.where].join(' ')).includes(w))).map(l => ({ l, by: tied(l), here: streets.has(low(l.street)) })).sort((x, y) => y.by.length - x.by.length || y.here - x.here || !!x.l.inactive - !!y.l.inactive);
+    const all = mp.data.listings.filter(l => l.can && pkFit(l) && !mw.on.includes(l.h) && !mw.on.includes(l.of) && want.every(w => low([l.t, l.up, l.street, l.where].join(' ')).includes(w))).map(l => ({ l, by: tied(l), here: streets.has(low(l.street)) })).sort((x, y) => y.by.length - x.by.length || y.here - x.here || !!x.l.inactive - !!y.l.inactive);
     const notes = ({ l, by, here }) => [...by.map(e => coverIcon(e.cover, 'link') + ' ' + esc(e.name)), ...mpOwn().flatMap(e => { const more = others(e.key, l); return more.length ? [coverIcon(e.cover, 'link') + ' ' + Hx('SayWith1333', "with {}", esc(more.join(', ')))] : []; }), here ? Hx('SaySameAddress', "Same address") : ''].filter(Boolean).map(x => '<small>' + x + '</small>').join('');
     box.innerHTML = all.length ? all.map(x => '<button type="button" class="rul" data-maadd="' + esc(x.l.h) + '">' + mpLine(x.l) + '<span class="ruby">' + notes(x) + '</span></button>').join('') : '<p class="hint">' + Hx('SayNoListingFitsTheseFilters', "No {listing} fits these filters") + '</p>';
   }
   async function mwSave(d) {
     const { homes, out, does } = mwDoes(); if (!does) return d.close();
-    if (out.length && !(await sure(!homes.length ? Tx('SayRemoveThisMapping2xm6', "Remove this {mapping}?") : out.length === 1 ? Tx('SayTakeOutOfThisMapping61ih', "Take {} out of this {mapping}?", mpOf(out[0]).t) : Tx('SayTakeListingsOutOfThisMapping7bok', "Take {} {listings} out of this {mapping}?", n(out.length)), homes.length ? Tx('SayTakeOut', "Take out") : Tx('SayRemove', "Remove"), Tx('SayInTenancyEachListingTakenOutIsALineOfItsOwnA50dt', "In {Tenancy} each {listing} taken out is a line of its own again. Nothing else changes.")))) { d.dataset.dirty = '1'; return; }
+    if (out.length && !(await sure(!homes.length ? Tx('SayRemoveThisMapping2xm6', "Remove this {mapping}?") : out.length === 1 ? Tx('SayTakeOutOfThisMapping61ih', "Take {} out of this {mapping}?", mpOf(out[0]).t) : Tx('SayTakeListingsOutOfThisMapping7bok', "Take {} {listings} out of this {mapping}?", n(out.length)), homes.length ? Tx('SayTakeOut', "Take out") : Tx('SayRemove', "Remove"), Tx('SayListingsThatWereOnArbitrageOnlyBecauseOfThis2ggr', "{Listings} that were on {Arbitrage} only because of this {mapping} leave it. What was written of them is kept.")))) { d.dataset.dirty = '1'; return; }
     if (await mpSend({ kind: mw.kind, homes, out: out.filter(h => mpOf(h).can), confirmed: out.length > 0 }, homes.length ? Tx('SaySaved', "Saved") : Tx('SayMappingRemoved', "{Mapping} removed"))) { d.close(); if (route()[0] === 'mapping') mpLit(mw.kind, homes[0]); else render(); }
   }
   // the line of the mapping that holds these listings is brought into sight, and lit for a moment
