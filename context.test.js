@@ -107,6 +107,11 @@ async function whole(url) {
       const drafted = async links => (await c.of({ me, p: { id: ask }, text: 'What of the well?', them: alone, drafted: links })).text; assert.strictEqual(await drafted([U.Heron, U.Claude]), two.text, 'before it is published it says the same');
       assert.strictEqual(await drafted([[AT, U.Heron], [ANY, U.Shervin], [AT, U.Claude]]), two.text, 'a limit to a person only says who reads it'); const kept = await c.of({ me, p: { id: 0 }, text: 'x', them: alone, drafted: [[ANY, U.Hosts]] }); assert.deepStrictEqual(kept.entities.map(x => x.handle), ['Shervin', 'Hosts'], 'and one to a project is about it');
     });
+    await test('a follow-up is told what the question before it referenced, and not what a model named in its answer', async () => {
+      const ask = await intent('AskWell', 'What of the well?', { at: ['Heron', 'Claude'] }), said = await intent('SaidWell', 'It is deep.\n@' + U.Mill + '\n@' + U.Shervin + ' asked, with their own key', { at: ['Mill'], by: 'Claude' }), more = await intent('MoreWell', 'And how old is it?'); await q(`SELECT mench.append(1, 1, 31835, p_entity_in => $1, p_intent_in => $2, p_value => 'asked, with their own key')`, [U.Shervin, said]);
+      const got = await c.of({ me, p: { id: more }, text: 'And how old is it?', them: alone, also: [ask, said], over: [ask, said] }); assert.ok(got.entities.find(x => x.handle === 'Heron').intents > 3, JSON.stringify(got.entities)); assert.ok(!got.entities.some(x => x.handle === 'Mill') && /^@Mill \(Old Mill\): A mill on the river$/m.test(got.text), 'what the answer names is said in a line');
+      assert.ok(!(await c.of({ me, p: { id: more }, text: 'x', them: alone, also: [ask, said] })).entities.some(x => x.handle === 'Heron')); for (const id of [ask, said, more]) await q(`DELETE FROM mench.links WHERE intent_in = $1`, [id]);
+    });
     await test('a line that only names a part of the site is left out of what an intent says of an entity', async () => {
       const id = await intent('AskedOf', 'Is the well deep?\n@' + U.Claude + '\n@' + U.Mill, { at: ['Mill', 'Claude'] }), got = await src$('Mill', { asked: 'well deep', room: 40000 }); assert.strictEqual(got.intents.find(x => x.intent === 'AskedOf').words, 'Is the well deep?\n@' + U.Mill); await q(`DELETE FROM mench.links WHERE intent_in = $1`, [id]);
     });

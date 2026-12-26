@@ -268,15 +268,15 @@
       + (on ? '<div class="aiw">' + (w.title ? '<p class="aiwt">' + esc(w.title) + '</p>' : '') + (w.text ? '<p>' + esc(w.text) + '</p>' : '') + (w.ideas.length ? '<ul>' + w.ideas.map(i => '<li>' + (i.title ? '<b>' + esc(i.title) + '</b>' : '') + (i.text ? '<span>' + esc(i.text) + '</span>' : '') + '</li>').join('') + '</ul>' : '') + '</div>' : ''); };
   let aiFollows = 0;
   async function aiFollow(id) {
-    if (aiFollows === id) return; aiFollows = id; let had = null;
+    if (aiFollows === id) return; aiFollows = id; let had = null, job = false; const read = new Set();
     while (aiFollows === id) {
       await new Promise(r => setTimeout(r, 1000)); if (document.hidden) continue;
       if (!document.querySelector('[data-aiof="' + id + '"]')) break;      // another page is shown by now
       const r = await ask('/api/ai/writing?intent=' + id); if (!r || !r.now) continue;
       for (const w of r.now) { aiSoFar.set(w.key, w); for (const el of document.querySelectorAll('[data-aiw]')) if (el.dataset.aiw === w.key) { const html = aiWriting({ name: el.dataset.name, check: el.dataset.check }, w); if (el.innerHTML !== html) el.innerHTML = html; } }
-      const now = r.now.map(w => w.key), done = (had || [...document.querySelectorAll('[data-aiw]')].map(el => el.dataset.aiw)).filter(k => !now.includes(k)); had = now;
-      if (done.length) { stale = true; await sync(); }      // one is done: the page as it stands now
-      if (!now.length) break;
+      const now = r.now.map(w => w.key), drawn = [...document.querySelectorAll('[data-aiw]')].map(el => el.dataset.aiw), done = (had || drawn).filter(k => !now.includes(k)), more = now.filter(k => !drawn.includes(k) && !read.has(k)), over = job && !r.job; had = now; job = !!r.job; more.forEach(k => read.add(k));
+      if (done.length || more.length || over) { stale = true; await sync(); }      // one is done, or one more has begun: the page as it stands now
+      if (!now.length && !job) break;
     }
     if (aiFollows === id) aiFollows = 0;
   }
@@ -295,7 +295,8 @@
   const aiSays = (l, all) => esc(l.error) + (l.told ? ': ' + esc(menuSay('AIAnswerTroubles', l.told)) + (all ? '. ' + esc(aiTodo(l.told)) : '') : '');      // how a model's last answer went wrong: the words of its refusal, or which kind of trouble the ledger has (ai.js, state)
   // a missed answer in words: which model, why, and what to do. A rule of the member's own that stopped it is said by the rule's name
   const AI_RULES = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent', aiappbudget: 'AIAppBudget', aimodelbudget: 'AIModelBudget', aiaskedby: 'AIAskedBy', aiquiethours: 'AIQuietHours' };
-  const aiMissed = x => { const rule = AI_RULES[x.why], kind = x.why === 'againloop' ? 'again' : ['credit', 'busy', 'key', 'empty', 'gone', 'batch', 'restart', 'again', 'stopped', 'short'].includes(x.why) ? x.why : 'error', who = '<b>' + esc(x.name) + '</b>', why = esc(rule ? W(rule) : menuSay('AIAnswerTroubles', kind)), todo = rule ? '' : aiTodo(kind);
+  const aiWhy = why => { const rule = AI_RULES[why], kind = why === 'againloop' ? 'again' : ['credit', 'busy', 'key', 'empty', 'gone', 'batch', 'restart', 'again', 'stopped', 'short'].includes(why) ? why : 'error'; return { rule, why: esc(rule ? W(rule) : menuSay('AIAnswerTroubles', kind)), todo: rule ? '' : aiTodo(kind) }; };
+  const aiMissed = x => { const { rule, why, todo } = aiWhy(x.why), who = '<b>' + esc(x.name) + '</b>';
     return (rule || x.why === 'stopped' ? Hx('SayWasNotAsked3vou', "{} was not asked: {}.", who, why) : Hx('SayDidNotAnswer1x4t', "{} did not answer: {}.", who, why)) + (todo ? ' <span class="dim">' + esc(todo) + '</span>' : ''); };
   // what a member can say to an answer that broke off, and to a question that waits for a yes to its price
   const halfBtns = tag => '<button type="button" class="btn small" data-aihalf="' + esc(tag) + '" data-publish="1">' + Hx('SayPublishItAsItIs', "Publish it as it is") + '</button> <button type="button" class="btn small line" data-aihalf="' + esc(tag) + '">' + Hx('SayDropIt', "Drop it") + '</button>';
@@ -304,8 +305,8 @@
   function aisOf(p) {
     const a = p.ais; if (!a) return '';
     const who = x => '<b>' + esc(x.name) + '</b>';
-    if (a.coming.length) ready = (was => () => { if (was) was(); aiFollow(p.id); })(ready);
-    return '<div class="aist" aria-live="polite"' + (a.coming.length ? ' data-aiof="' + p.id + '"' : '') + '>' + a.coming.map(x => '<div data-aiw="' + esc(x.key) + '" data-name="' + esc(x.name) + '"' + (x.check ? ' data-check="1"' : '') + '>' + aiWriting(x, aiSoFar.get(x.key)) + '</div>').join('')
+    const on = a.coming.length || (a.jobs || []).some(j => j.state === 'now'); if (on) ready = (was => () => { if (was) was(); aiFollow(p.id); })(ready);
+    return '<div class="aist" aria-live="polite"' + (on ? ' data-aiof="' + p.id + '"' : '') + '>' + (a.jobs || []).map(jobBar).join('') + a.coming.map(x => '<div data-aiw="' + esc(x.key) + '" data-name="' + esc(x.name) + '"' + (x.check ? ' data-check="1"' : '') + '>' + aiWriting(x, aiSoFar.get(x.key)) + '</div>').join('')
       + (a.halves || []).map(x => '<p class="ailost">' + icon('triangle-exclamation') + '<span>' + Hx('SayBrokeOffBeforeItsEndOnlyYouReadWhatCameOfIt0goa', "{} broke off before its end. Only you read what came of it.", x.here ? '<b>' + esc(x.name) + '</b>' : '<a href="/' + esc(x.hashtag) + '"><b>' + esc(x.name) + '</b></a>') + '</span></p>'
         + '<p>' + halfBtns(x.hashtag) + '</p>').join('')
       + a.lost.map(x => '<p class="ailost">' + icon('triangle-exclamation') + '<span>' + aiMissed(x) + (x.why === 'gone' ? ' <button type="button" class="btn small line" data-aiopen="' + esc(x.handle) + '">' + Hx('SayChooseAnotherModel', "Choose another {model}") + '</button>' : '') + '</span></p>').join('')

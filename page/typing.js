@@ -65,7 +65,7 @@
           return (now.length ? Tx('SayAnswering7aht', ". {} answering", '' + listed(now.map(a => '@' + a)) + (now.length > 1 ? ' ' + Tx('SayAre90sa', "are") : ' ' + Tx('SayIs3rzp', "is"))) : '')
             + (r.stopped ? Tx('SayNotSentToAnAIModelItHolds6l5o', ". Not sent to {an AI model}: it holds “{}” ({})", r.stopped.word, r.stopped.field) : '')
             + (later.length ? Tx('SayWhenItsBatchComesBackWithinADay5uld', ". {} when its {batch} comes back, within a day", listed(later.map(a => '@' + a)) + ' ' + (later.length > 1 ? Tx('SayAnswer3mty', "answer") : Tx('SayAnswers40m8', "answers"))) : '') + notAsked(r); })(), '/' + r.hashtag, '#' + r.hashtag); }      // written over a page: the page stays, with the way to the intent
-      else { go((opens || '/') + r.hashtag); toast((saved ? Tx('SaySaved', "Saved") : Tx('SayPublished', "Published")) + (r.stopped ? Tx('SayNotSentToAnAIModelItHolds6l5o', ". Not sent to {an AI model}: it holds “{}” ({})", r.stopped.word, r.stopped.field) : '') + notAsked(r), '/' + r.hashtag, '#' + r.hashtag); }
+      else { go((opens || '/') + r.hashtag); toast((saved ? Tx('SaySaved', "Saved") : Tx('SayPublished', "Published")) + (r.toJob ? Tx('SayItIsToldToTheNextStepOfTheJob90h7', ". It is told to the next {step} of the job") : '') + (r.stopped ? Tx('SayNotSentToAnAIModelItHolds6l5o', ". Not sent to {an AI model}: it holds “{}” ({})", r.stopped.word, r.stopped.field) : '') + notAsked(r), '/' + r.hashtag, '#' + r.hashtag); }
     } catch (err) { msg.textContent = Tx('SayThatDidNotGoThroughYourTextIsStillHereTryAga6oqy', "That did not go through. Your text is still here: try again in a moment."); btn.disabled = false; }
   });
 

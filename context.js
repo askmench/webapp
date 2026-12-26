@@ -5,7 +5,8 @@
    beside it: whoever wants a model to know something writes an intent that references the entity it is about.
 
      an intent it references     with everything that one leads to, to its last intent (down). Where the intent is a reply, the intent it answers and
-                              those above, up to the first, each with what it leads to (conversation.js)
+                              those above, up to the first, each with what it leads to (conversation.js). What people referenced in those is told
+                              as what the reply references itself, after its own: a follow-up knows what the question before it knew
      an entity it references   1  its card: its name, what it is, what it stands under, and its fields
                               2  the intents that reference it, each with everything it leads to, and what stands under it. What AI models
                                  answered comes after what people wrote, a few and in short; and not at all what they answered to the
@@ -291,11 +292,13 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
        p           the intent, { id }; `drafted`: what an intent not yet published references, in its order: [[the type of the link, the entity]], or an entity's id alone where it is asked for by name
        them        everybody who reads the answer (and whose key pays it)
        also        the intents told already: the conversation above it and the tree it starts. The entities those name are told in a line each
+       over        those of them that stand above it: what a person referenced there, and not a model in its answers, is told as this one's own
        agent       the agent that answers: { id }
        depth       how far, 1 to 3 (@ContextDepth) */
-  async function of({ me, p, text = '', them, also = [], drafted = null, agent = null, depth = 2, skip = null }) {
+  async function of({ me, p, text = '', them, also = [], over = [], drafted = null, agent = null, depth = 2, skip = null }) {
     await spaces.now(); const { rooms } = await known(), told = new Set([N(p.id), ...also.map(N)].filter(Boolean)), not = new Set([...told, ...(told.size ? await answersTo([...told]) : [])]), out = [], done = new Set();
-    const named = (drafted ? await subjects(await bringing(drafted)) : await namedBy([N(p.id)])).filter(id => !(agent && id === N(agent.id))), mine = [...(agent ? [N(agent.id)] : []), ...named].slice(0, MOST.entities); let left = rooms[depth - 1] || ROOMS.usual;
+    const above = over.length ? await namedBy((await asks(put => `SELECT i.id FROM mench.intents i WHERE i.id = ANY(${put(over.map(N))}::bigint[]) AND NOT ${SAID('i.id', put)}`)).map(r => N(r.id))) : [];
+    const named = [...new Set([...(drafted ? await subjects(await bringing(drafted)) : await namedBy([N(p.id)])), ...above])].filter(id => !(agent && id === N(agent.id))), mine = [...(agent ? [N(agent.id)] : []), ...named].slice(0, MOST.entities); let left = rooms[depth - 1] || ROOMS.usual;
     const tell = async (u, more) => { const got = await entity(u, { me, them, asked: text, told: not, skip, ...more }); done.add(u.id); if (!got.text) return null; left -= got.chars; for (const id of got.ids) { told.add(id); not.add(id); } out.push(got); return got; };
     if (!named.includes(N(me.id))) { const [who] = await readEntities([N(me.id)]); if (who) await tell(who, { asker: true, room: Math.floor(left / 4) }); }      // (where the intent references its own writer, they are told as any entity is)
     const own = await readEntities(mine, N(me.id)); let next = [];

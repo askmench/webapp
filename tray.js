@@ -32,27 +32,11 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    { handle: 'NotificationTabs', name: 'Tabs of Notifications', cover: 'far fa-table-columns', under: [['NotificationsMenus', 2]], bio: 'The tabs of {Notifications}: what others did that concerns a {member}, and what is at work for them.' },
-    { handle: 'WhatsNew', name: "What's New", cover: 'far fa-bell', under: [['NotificationTabs', 1]], bio: 'What others did that concerns you.' },
-    { handle: 'AtWork', name: 'At Work', cover: 'far fa-list-check', under: [['NotificationTabs', 2]], bio: 'What waits for your word, what is being done for you, what did not work and what is done: questions to {AI models}, {loops}, {connections}, and people who wait for you.' },
-    { handle: 'AtWorkStates', name: 'What At Work tells', cover: 'far fa-list-ul', under: [['NotificationsMenus', 3]], bio: 'The parts of At Work, in the order they are shown.' },
-    { handle: 'AtWorkStatesWaitsForYou', name: 'Waits for You', cover: 'far fa-hand', under: [['AtWorkStates', 1]], bio: 'Nothing waits for you.' },
-    { handle: 'AtWorkStatesUnderWay', name: 'Under Way', cover: 'far fa-spinner', under: [['AtWorkStates', 2]], bio: 'What is being done at this moment.' },
-    { handle: 'AtWorkStatesDidNotWork', name: 'Did Not Work', cover: 'far fa-triangle-exclamation', under: [['AtWorkStates', 3]], bio: 'What did not come in the last days, and why.' },
-    { handle: 'AtWorkStatesDone', name: 'Done', cover: 'far fa-circle-check', under: [['AtWorkStates', 4]], bio: 'What came of it in the last day.' },
-    { handle: 'DaysWhatFailedIsShown', name: 'Days What Did Not Work Is Shown', cover: 'far fa-calendar', under: [['PageLimits', 90, '7']], bio: 'For how many days At Work shows an answer that did not come.' },
-    { handle: 'HoursWhatIsDoneIsShown', name: 'Hours What Is Done Is Shown', cover: 'far fa-stopwatch', under: [['PageLimits', 91, '24']], bio: 'For how many hours At Work shows what is done.' },
-    { handle: 'LinesOfWorkAtOnce', name: 'Lines of Work at Once', cover: 'far fa-list-ul', under: [['PageLimits', 92, '60']], bio: 'How many lines each part of At Work shows.' },
-    { handle: 'DeviceKinds', name: 'Kinds of devices', cover: 'far fa-mobile', under: [['NotificationsMenus', 4]], bio: 'What a phone or a computer a {member} is told on is called.' },
-    { handle: 'DeviceKindsIPhone', name: 'iPhone', cover: 'fab fa-apple', under: [['DeviceKinds', 1]], bio: 'A phone of Apple.' },
-    { handle: 'DeviceKindsIPad', name: 'iPad', cover: 'fab fa-apple', under: [['DeviceKinds', 2]], bio: 'A tablet of Apple.' },
-    { handle: 'DeviceKindsAndroid', name: 'Android', cover: 'fab fa-android', under: [['DeviceKinds', 3]], bio: 'A phone or a tablet that runs Android.' },
-    { handle: 'DeviceKindsMac', name: 'Mac', cover: 'fab fa-apple', under: [['DeviceKinds', 4]], bio: 'A computer of Apple.' },
-    { handle: 'DeviceKindsWindows', name: 'Windows', cover: 'fab fa-windows', under: [['DeviceKinds', 5]], bio: 'A computer that runs Windows.' },
-    { handle: 'DeviceKindsOther', name: 'Another device', cover: 'far fa-mobile', under: [['DeviceKinds', 6]], bio: 'Any other phone or computer.' },
-    { handle: 'PhonesToTell', name: 'Devices That Are Told', cover: 'far fa-mobile', under: [['PrivateValues', null, '']], bio: 'The phones and computers a {member} chose to be told on while {Mench} is not open there. The value of each link holds the address its browser gave for it, which nobody is shown.' },
-    { handle: 'DevicesToTell', name: 'Devices to Tell', cover: 'far fa-mobile', under: [['MemberLimits', 90, '8']], bio: 'How many phones and computers one {member} can be told on.' },
-    { handle: 'HoursADeviceIsWaitedFor', name: 'Hours a Device Is Waited For', cover: 'far fa-stopwatch', under: [['MemberLimits', 91, '12']], bio: 'How long a message waits for a phone or a computer that is off.' },
+    { handle: 'AIJob', name: 'AI Job', cover: 'far fa-list-check', under: [['AICommands', 24], ['CommandsOfSeveral', 6]], bio: 'Work of many steps: the AI plans it, you say yes and the most it may cost, and it does one step after the other.\nReference it beside the AI you ask. It answers with a plan, and nothing more is done or paid for until you press Start. Each step is {an intent} with what came of it under it, so you read along, stop it, or write under the plan what the next steps should know. It waits for you where the next step may go past what you allowed. Once every step is done it answers your {intent} from all of them. What the AI is told is the skill that references this {entity}.' },
+    { handle: 'StepsOfAJob', name: 'Steps of a Job', cover: 'far fa-list-ol', under: [['AskingLimits', 42, '12']], bio: 'How many steps of a plan are done at the most.' },
+    { handle: 'DollarsAJobStopsAt', name: 'Dollars a Job Stops At', cover: 'far fa-dollar-sign', under: [['AskingLimits', 43, '2']], bio: 'The most a job is offered to cost, in US dollars, before its {member} says otherwise.' },
+    { handle: 'DaysAPlanWaits', name: 'Days a Plan Waits', cover: 'far fa-calendar', under: [['AskingLimits', 44, '14']], bio: 'For how many days At Work shows a plan nobody has said yes to.' },
+    { handle: 'CharactersOfAStepToldToTheNext', name: 'Characters of a Step Told to the Next', cover: 'far fa-text', under: [['AskingLimits', 45, '6000']], bio: 'How much of what a step came to is told to the steps after it.' },
     { handle: 'RatingsAveragedAtATime', name: "{Ratings} Averaged at a Time", cover: 'far fa-star', under: [['HospitalityLimits', 90, '10, 100, 1000']], bio: "How many of the latest {ratings} make up {a rating}: each number is one of the choices in Channels, with a comma between them. Another number added here is one more choice." },
     { handle: 'DaysOfCheckoutsToChooseFrom', name: "Days of Checkouts to Choose From", cover: 'far fa-broom', under: [['HospitalityLimits', 91, '7, 14, 30, 60']], bio: "How many days ahead the checkouts of Task Mapper can be shown: each number is one of the choices, with a comma between them. Another number added here is one more choice." }
   ],
@@ -60,8 +44,60 @@ module.exports = {
     ['AIUsage', 'AnswerCutShort']
   ],
   /** @type {any[][]} */ his: [],
-  /** @type {any[]} */ changes: [],
+  /** @type {any[]} */ changes: [
+    { handle: 'WorkflowRun', was: 'its value what set it off and how far it came.', now: 'its value what set it off and how far it came. It says how an AI job stands too: at the job\'s plan, the {entity} it names the state it is in, its value the most it may cost in US dollars and why it waits.' }
+  ],
   /** @type {Record<string, string>} */ texts: {},
-  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
+  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
+    { key: 'PlanTheStepsBeforeDoingAny', title: 'Plan the steps of a job before doing any of it, so its member says yes to the work and its price', when: 'When an intent references AI Job.', refs: ['AIJob'], after: 'AnswerEveryNoteWell', by: '', words: `
+Do none of this work yet. What you write now is the plan. Its reader says yes to it, tells you what to change, or leaves it.
+
+Each idea is one step, of the kind of a step, and nothing else is an idea. They stand in the order they are done, none under another: two to eight of them, and fewer where fewer will do. A step's title says what is done in it, beginning with a verb. Its text says what will stand there once it is done, so that its reader can tell whether it was.
+
+You will do each step yourself, one after the other, with what came of the earlier ones in view. A step can look things up, read through the connections the intent names, work things out and write. It cannot wait for somebody, and it changes nothing outside Mench: it proposes the change, and its reader approves it.
+
+Your title says in one line what there will be at the end. Your summary says what you take for granted and what you need to know from the reader first, if anything. Where one answer would do, say so there, and give one step.
+` },
+    { key: 'DoOneStepOfAJob', title: 'Do one step of a job, all of it and nothing beyond it, so the next one can build on it', when: 'At each step of an AI Job its member said yes to.', refs: ['AIJob'], after: 'AnswerEveryNoteWell', by: '', words: `
+@{{member}} said yes to the plan #{{plan}}. This intent is step {{n}} of its {{total}}, and you are doing it now.
+
+{{if done}}
+What came of the steps before it:
+
+{{each done}}
+Step {{n}}, #{{step}} ("{{title}}"), answered in #{{answer}}:
+{{words}}
+
+{{end}}
+{{end}}
+{{if said}}
+@{{member}} has written this under the plan since. It holds over the plan:
+
+{{each said}}
+{{words}}
+
+{{end}}
+{{end}}
+Do this step whole, and nothing beyond it. What you write is what the steps after it work from: give them the names, figures and dates they need, and how you know each. Where it cannot be done, say in the title what is missing. Reference an earlier step's answer by its #hashtag where you rely on it.
+` },
+    { key: 'AnswerOnceEveryStepIsDone', title: 'Answer an intent once every step of its job is done, from what the steps came to', when: 'When every step of an AI Job is done.', refs: ['AIJob'], after: 'AnswerEveryNoteWell', by: '', words: `
+@{{member}} said yes to your plan #{{plan}}, and its {{total}} steps are done. What came of each:
+
+{{each done}}
+Step {{n}}, #{{step}} ("{{title}}"), answered in #{{answer}}:
+{{words}}
+
+{{end}}
+{{if said}}
+@{{member}} has written this under the plan since. It holds over the plan:
+
+{{each said}}
+{{words}}
+
+{{end}}
+{{end}}
+Now answer this intent itself, from what the steps came to. Say the result first. Say what could not be found or done, and what its reader has to decide or do next. Plan nothing more. Reference a step's answer by its #hashtag where you rely on it.
+` }
+  ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: []
 };

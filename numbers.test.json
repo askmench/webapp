@@ -487,5 +487,9 @@
  "AISpendAlerts": {"AlertAtHalf": 50, "AlertAt80": 80, "AlertAtSpent": 100},
  "NotificationLevel": {"Snooze1Month": 1, "Snooze3Months": 3, "Snooze6Months": 6},
  "PMSUpdateSchedule": {"PMSUpdateHourly": 1, "PMSUpdateDaily": 24},
- "PayrollFrequency": {"PayrollWeekly": 7, "PayrollBiweekly": 14}
+ "PayrollFrequency": {"PayrollWeekly": 7, "PayrollBiweekly": 14},
+ "StepsOfAJob": 12,
+ "DollarsAJobStopsAt": 2,
+ "DaysAPlanWaits": 14,
+ "CharactersOfAStepToldToTheNext": 6000
 }

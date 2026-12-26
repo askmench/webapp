@@ -10,6 +10,7 @@
  "apps/3897375.page.mass.js",
  "apps/3897375.page.add.js",
  "page/intents.js",
+  "page/job.js",
  "page/agree.js",
  "page/profilelists.js",
  "page/managing.js",

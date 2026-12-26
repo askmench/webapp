@@ -198,7 +198,7 @@ What an AI model is told follows the references of the intent that asks. Nothing
 | What the intent has | Brings |
 | --- | --- |
 | an intent it leads to | that intent with every intent it leads to, to the last (`down`, `tree`), its photos and videos with it |
-| an intent it is a reply to | the conversation from its first intent on (`conversation.js`), each intent with what it leads to |
+| an intent it is a reply to | the conversation from its first intent on (`conversation.js`), each intent with what it leads to. The entities people referenced there bring what they hold too, after the reply's own: a follow-up knows what the question before it knew. What only a model named in its answer is said in a line |
 | an entity it references | the entity's card (name, description, what it stands under, its fields), then the intents that reference it, each with every intent it leads to, and what stands under it; then, where it is to go further, the entities those intents name and those under it, as far each |
 | a project it references, or is kept to | the same: a project is an entity, and an intent kept to it is an intent about it |
 | its writer | their card, and the intents they wrote with their own handle on a line of its own, with every question of theirs. A sentence that names them in passing is not about them. Intents others wrote about them only where the intent references them |
@@ -286,6 +286,19 @@ There are 24, of three kinds:
 - **Connections.** A step that names a connection of its member reads through it, and proposes changes for approval, in a run a person started signed in on the site: never in one a loop, an agent or an API key set off, as for every answer.
 - **The log.** Each run is a link of the hidden type `@WorkflowRun` at the workflow: the member at the intent, its number the minute it began, its value what set it off and how far it came. The workflow's page says how many steps it has and, to its writer, what its latest run came to.
 - Every answer of a run is an intent like any other: it says what it took, keeps the limits of the intent it answers, passes the member's guardrails and counts against their budgets.
+
+## A job: `@AIJob`
+
+`@AIJob` is an AI command for work of many steps (`job.js`; the page's side is `page/job.js`). First the steps, then its member's yes with the most it may cost, then one step after the other, while they read along, stop it, or say what the next steps should know.
+
+- **The plan is an answer.** An intent that references a model and `@AIJob` is answered with nothing but the steps, each an idea of the kind Step (the skill `#PlanTheStepsBeforeDoingAny`). What is written under a plan nobody has said yes to is answered with a plan again. Nothing more is asked of a model before the yes.
+- **The yes** (`POST /api/ai/job { intent, do: 'start', limit }`; `stop` and `leave` beside it) is given signed in on the site: never by a key, an agent or a loop. The most it may cost is offered as `@DollarsAJobStopsAt`, or as much as the plan makes likely where that is more. A model whose price is not known does no job, since no limit would hold.
+- **A step** is answered by the model that planned it, in a reply to the step, told by `#DoOneStepOfAJob`: the plan, what came of the steps before it (`@CharactersOfAStepToldToTheNext` of each) and what its member wrote under the plan since. It is told what the question references, reads through the connections the question names, and proposes changes there, which wait for a yes like any. Its answer says `@AIJob Step 2 of 5 of ThePlan`.
+- **The end.** Once every step has its answer, the model answers the question itself from all of them (`#AnswerOnceEveryStepIsDone`). That answer replies to the question and to the plan, and by that it is known as what came of the job.
+- **On the ledger** a job is those intents and one link: `@WorkflowRun` at the plan, from its member to the state it is in (`@AtWorkStatesUnderWay`, `@AtWorkStatesWaitsForYou`, `@AtWorkStatesDone`, `@Cancelled`), its number the minute it began, its value the most it may cost and why it waits. What it has cost is added up from its answers each time, with what did not come and was paid for all the same.
+- **It waits for a word** where the next step may go past the limit (taken to cost as much as the dearest so far; and once more, by its real size, before it is asked), where a step did not come, and where it was stopped. Go on takes it up from there: a step that has its answer is not done again, and one whose answer was taken back is.
+- **Over a restart.** A server that stops leaves the job under way. The next one takes it up within a minute (`due`, from the background job `@JobAnswersAgain`), at the step that has no answer yet, and one server at a time runs a job (`claims.js`).
+- **Where it shows.** Under the question, on the plan and in At Work, to its member alone; and on the phone or computer they chose, when it waits and when it is done.
 
 ## The code sandbox: `@CodeSandbox`
 

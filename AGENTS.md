@@ -166,6 +166,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
   same, found by one press of whoever asked.
 - `stream.js` an AI model's answer, read while its maker writes it: the pieces of each service put together, and what an answer that was cut off had taken.
 - `tally.js` what an answer took and what that cost, as the lines it ends with.
+- `job.js` an AI job (`@AIJob`): work a model plans, its member says yes to with the most it may cost, and it does step by step. The plan is an answer, its steps the intents it leads
+  to, and one link says how it stands, so a restart loses nothing but the step it was on.
 - `harness.js` the harness as the ledger holds it: routing, budgets, fallbacks, and what one intent says over its writer's settings (`settings`).
 - `commands.js` AI commands: what an intent references beside its AI to say how it is answered. One that only changes what the model is told
   needs no code: an entity under `@AICommands`, and a skill that references it.
