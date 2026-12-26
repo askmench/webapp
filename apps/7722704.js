@@ -67,21 +67,24 @@ let calls = null;
 const textsOf = () => calls || (calls = new Map(words.EXTENSION.flatMap(f => words.calls(fs.readFileSync(path.join(FOLDER, '..', f), 'utf8')).map(c => [c.handle, c.text]))));
 
 // What a member is told by email the moment it happens, since it might be somebody else's doing: a browser connected as them, a lock on their
-// vault, a new way to open it, a vault begun anew. { subject, text }
-function letterOf(what, { name = '', link = '' } = {}) {
+// vault, a new way to open it, a vault begun anew; and what a space shares: somebody asks to be let in, they were, or somebody else was. { subject, text }
+function letterOf(what, { name = '', link = '', space = '' } = {}) {
   const says = { browser: () => [Sx('SayABrowserWasConnectedToYourMench1ium', "A browser was connected to your {Mench}"), Sx('SayWasConnectedToYourMenchJustNowMenchForChrome30lh', "{} was connected to your {Mench} just now. {Mench for Chrome} acts as you there: it searches, adds pages, and holds your {vault}, which it opens only with your passkey or your recovery code.", name),
       Sx('SayIfThisWasNotYouDisconnectItHere8zh6', "If this was not you, disconnect it here: {}", link)],
     lock: () => [Sx('SayOnlyYouCanOpenYourVaultNow', "Only you can open your {vault} now"), Sx('SayYourVaultWasLockedWithAKeyOfYourOwnJustNowIt2g79', "Your {vault} was locked with a key of your own just now. It opens with your passkey or the recovery code you printed, and for nobody else, {Mench} included."),
       Sx('SayKeepTheCodeSomewhereSafeIfEveryComputerAndTh2723', "Keep the code somewhere safe. If every computer and the code are lost, nobody can open the {vault} again.")],
     way: () => [Sx('SayYourVaultOpensInANewWay', "Your {vault} opens in a new way"), name ? Sx('SayWasAddedAsAWayToOpenYourVaultThatTakesSomebo7288', "{} was added as a way to open your {vault}. That takes somebody who had it open already.", name) : Sx('SayYourVaultHasANewRecoveryCodeTheOneBeforeOpen241h', "Your {vault} has a new recovery code. The one before opens nothing any more."),
       Sx('SayIfThisWasNotYouOpenMenchForChromeTakeThatWay33zu', "If this was not you, open {Mench for Chrome}, take that way back, and disconnect the browser here: {}", link)],
+    asks: () => [Sx('SayAsksToOpenThePasswordsOf277h', "{} asks to open the passwords of {}", name, space), Sx('SayTheySeeACodeInMenchForChromeAskThemToReadItO7o7d', "They see a code in {Mench for Chrome}. Ask them to read it out to you, on the phone or face to face. Then open {Mench for Chrome}, press {[All passwords]}, choose {}, and type it in.", space), Sx('SayIfYouDoNotKnowThemLeaveItAsItIsNobodyGetsInW718x', "If you do not know them, leave it as it is: nobody gets in without somebody who is in.")],
+    let: () => [Sx('SayYouCanOpenThePasswordsOfNow2v5p', "You can open the passwords of {} now", space), Sx('SayLetYouInTheyAreFilledInWhereYouSignInAsYourO0rom', "{} let you in. They are filled in where you sign in, as your own are, and they stand under {} in {Mench for Chrome}.", name, space)],
+    joined: () => [Sx('SayCanOpenThePasswordsOfNow122b', "{} can open the passwords of {} now", name, space), Sx('SaySomebodyWhoRunsItLetThemInJustNowIfThatWasNo0i7q', "Somebody who runs it let them in just now. If that was not meant to be, open {Mench for Chrome}, press {[All passwords]}, choose {}, and take them out: everything there is locked anew.", space)],
     again: () => [Sx('SayYourVaultWasBegunAnew', "Your {vault} was begun anew"), Sx('SayEveryCredentialInItWasRemovedWithEveryWayToO434v', "Every {credential} in it was removed, with every way to open it, since it could not be opened any more."), Sx('SayIfThisWasNotYouDisconnectTheBrowserHere4486', "If this was not you, disconnect the browser here: {}", link)] }[what];
   if (!says) return null; const [subject, ...lines] = says();
   return { subject, text: lines.join('\n\n') };
 }
 
 module.exports = function browserExt(d) {
-  const { q, pool, pub, born, keys, siteKey, reader, api, vault, webPages, shut = async () => false, apiMay, enterApp, said = async () => ({}), log = () => {}, moved = () => {}, told = () => {} } = d;
+  const { q, pool, pub, born, keys, siteKey, reader, api, vault, webPages, shut = async () => false, apiMay, enterApp, can = async () => false, agents = async () => 0, said = async () => ({}), log = () => {}, moved = () => {}, told = () => {} } = d;
   // what those texts say today, where that is something else than the extension was written with: the text renamed, or what it
   // speaks of (a word in braces, terms.js). Each is sent whole, so that a browser that has an older one says it too
   const says = async () => { const now = await said().catch(() => ({})), out = {};
@@ -89,6 +92,7 @@ module.exports = function browserExt(d) {
     return out; };
   const Say = pub.Say;
   const snap = d.snap ? require('./7722704.snap')({ q, pool, pub, webPages, ...d.snap, bodies: (rows, me) => d.snap.bodies(rows, me && asReader(me)), page: (at, me) => (at ? pageOf(at, asReader(me)) : null), ids: async (...births) => { const at = await born.idsOf(q, births).catch(() => ({})); return births.map(h => Number(at[h.toLowerCase()]) || 0); }, sign: async text => crypto.createHmac('sha256', (await keys()).session).update('snap:' + text).digest('base64url'), moved, log: line => log('[snap] ' + line) }) : null;      // a page as what Mench keeps of it
+  const asks = require('./7722704.asks')({ Say, can, log: line => log('[browser] ' + line) });      // an AI model that asks to sign in
   const field = async () => Number(await born.idOf(q, 'BrowserConnections').catch(() => 0)) || 0;
   const digest = token => crypto.createHash('sha256').update(String(token)).digest('hex');
   const readValue = v => { try { const o = JSON.parse(v); return o && typeof o.d === 'string' ? o : null; } catch (e) { return null; } };
@@ -204,7 +208,7 @@ module.exports = function browserExt(d) {
   async function handle(req, res, site, me, url, u, { json, readJson }) {
     const sub = url.slice('/api/ext/'.length), post = req.method === 'POST';
     res.setHeader('cache-control', 'no-store');
-    const fail = e => { if (e instanceof Say) return json(res, 400, { ok: false, error: e.message }); if (e && e.status) return json(res, e.status, { ok: false, error: e.say }); throw e; };
+    const fail = e => { if (e instanceof Say) return json(res, e instanceof pub.Refuse ? 403 : 400, { ok: false, error: e.message, again: e.again }); if (e && e.status) return json(res, e.status, { ok: false, error: e.say }); throw e; };
     try {
       if (post && !/application\/json/.test(req.headers['content-type'] || '')) { req.resume(); return json(res, 415, { ok: false, error: Sx('SaySendJSON175d', "Send JSON") }); }
       const body = post ? await readJson(req, sub === 'vault' ? 4000000 : sub === 'snap' ? 200000 : sub === 'entities' ? 60000 : 20000) : {};
@@ -229,8 +233,9 @@ module.exports = function browserExt(d) {
       if (sub === 'me' && !post) return json(res, 200, await about(x));
       if (sub === 'vault') {                                                          // as its member locked it (extension/vault.js), and never opened here (./5840354.keep.js)
         if (!who.signer || (!post && u.searchParams.get('lock') !== '2')) return json(res, 400, { ok: false, error: Sx('SayYourVaultHasALockNowThatOnlyYouOpenGetTheNew4p1u', "Your {vault} has a lock now that only you open. Get the newest {Mench for Chrome} and connect this browser again"), again: true });
-        return json(res, 200, post ? await vault.act(site, x, body) : await vault.list(x));
+        return json(res, 200, post ? await vault.act(site, x, body) : { ...(await vault.list(x)), agents: await agents(x) });
       }
+      if (sub === 'asks') return who.signer ? json(res, 200, post ? asks.answer(x, body) : asks.waiting(x)) : json(res, 200, { ok: true, asks: [] });
       if (sub === 'search' && !post) return json(res, 200, await search(site, x, u.searchParams.get('q')));
       if (sub === 'page' && post) return json(res, 200, await page(site, x, body));
       if (sub === 'snap' && post) return who.signer ? json(res, 200, await snap.act(site, x, body)) : json(res, 400, { ok: false, error: Sx('SayGetTheNewestMenchForChromeAndConnectThisBrow5a7c', "Get the newest {Mench for Chrome} and connect this browser again"), again: true });
@@ -260,6 +265,6 @@ module.exports = function browserExt(d) {
     return { name: file, data: zips.get(key) };
   }
 
-  return { handle, list, make, drop, owner, entities, page, search, about, download, version, story: snap ? snap.story : { mark: async () => 0, of: async () => null } };
+  return { asks, handle, list, make, drop, owner, entities, page, search, about, download, version, story: snap ? snap.story : { mark: async () => 0, of: async () => null } };
 };
 Object.assign(module.exports, { letterOf, zip, crc32, extensionFiles, TOKEN });

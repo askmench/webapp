@@ -82,7 +82,8 @@
 
   // a field for a sign-in code: marked so, or named so and short
   const CODEISH = /one.?time|otp|totp|2fa|mfa|two.?factor|verif\w*.?code|security.?code|auth\w*.?code|passcode/i;
-  const isCode = i => /one-time-code/.test(i.getAttribute('autocomplete') || '') || (/^(text|tel|number|)$/i.test(i.type) && CODEISH.test(said(i)) && !(i.maxLength > 0 && i.maxLength < 6));
+  const card = i => [...scopeOf(i).querySelectorAll('input')].some(x => /\bcc-|card.?(num|holder)|cvv|cvc/i.test(said(x)));      // (the security code of a card is another thing)
+  const isCode = i => (/one-time-code/.test(i.getAttribute('autocomplete') || '') || (/^(text|tel|number|)$/i.test(i.type) && CODEISH.test(said(i)) && !(i.maxLength > 0 && i.maxLength < 6))) && !card(i);
 
   // ---------- the list under a field ----------
   let box = null, boxFor = null, filled = null, filling = false;      // filled: { id, password } of the last credential put in
@@ -127,7 +128,7 @@
     close(); boxFor = field; box = host('mench-list');
     box.root.innerHTML = '<style>' + STYLE + '</style><div class="m" role="listbox" aria-label="' + Hx('SayMenchPasswords', "{Mench} passwords") + '"><div class="h"><img src="' + LOGO + '" alt="">' + Hx('SayMenchPasswords', "{Mench} passwords") + '</div>'
       + (matches.shut ? ROW('data-unlock', LOCK, Hx('SayOpenMyPasswords', "Open my passwords"), Hx('SayYouHaveOneForThisSite', "You have one for this {site}")) : '')
-      + rows.map((r, i) => ROW('data-id="' + esc(r.id) + '"', esc((r.username || r.title || '?').slice(0, 1).toUpperCase()), kind === 'code' ? esc(String((codes[i] || {}).code || '').replace(/^(\d{3})(\d+)$/, '$1 $2')) : esc(r.username || r.title), kind === 'code' ? Hx('SaySignInCodeOf652o', "Sign-in code of {}", esc(r.username || r.title)) : esc([r.keptFor ? Tx('SaySavedFor94fw', "Saved for {}", r.keptFor) : r.username ? r.title : Tx('SayNoUserName', "No user name"), into && r.password ? DOTS : ''].filter(Boolean).join(' · ')))).join('')
+      + rows.map((r, i) => ROW('data-id="' + esc(r.id) + '"', esc((r.username || r.title || '?').slice(0, 1).toUpperCase()), kind === 'code' ? esc(String((codes[i] || {}).code || DOTS).replace(/^(\d{3})(\d+)$/, '$1 $2')) : esc(r.username || r.title), kind === 'code' ? Hx('SaySignInCodeOf652o', "Sign-in code of {}", esc(r.username || r.title)) : esc([r.keptFor ? Tx('SaySavedFor94fw', "Saved for {}", r.keptFor) : r.username ? r.title : Tx('SayNoUserName', "No user name"), r.space, into && r.password ? DOTS : ''].filter(Boolean).join(' · ')))).join('')
       + (strong ? ROW('data-strong="' + esc(strong) + '"', '✦', Hx('SayUseAStrongPassword', "Use a strong password"), esc(strong), true) : '') + '</div>';
     const own = box; own.guard = watch(own.root.querySelector('.m')); drawn.observe(document.documentElement, { childList: true, subtree: true });
     own.root.addEventListener('mousedown', e => e.preventDefault());           // the field keeps the focus
@@ -138,10 +139,10 @@
       if (!(await own.guard.seen())) { close(); return void ask({ type: 'unsure' }); }
       if (gen) { const p = gen.dataset.strong; for (const f of newFields(field).length ? newFields(field) : [field]) setValue(f, p); return close(); }
       const id = (pick || any).dataset.id || any.dataset.anyway;
-      if (kind === 'code') { const c = await ask({ type: 'code', id }); close(); if (c && c.code) { setValue(field, c.code); field.focus(); } return; }
+      if (kind === 'code') { const c = await ask({ type: 'code', id, put: true }); close(); if (c && c.code) { setValue(field, c.code); field.focus(); } return; }
       const to = any ? '' : await elsewhere(field.type === 'password' ? field : passwords(scopeOf(field))[0] || field);
       if (to) { own.root.querySelector('.m').innerHTML = '<div class="h"><img src="' + LOGO + '" alt="">' + Hx('SayThisFormSendsToAnotherSite', "This {form} sends to another {site}") + '</div><div class="p"><span>' + Hx('SayWhatIsFilledInHereGoesToNotTo7t87', "What is filled in here goes to {}, not to {}.", '<b>' + esc(to) + '</b>', '<b>' + esc(location.host) + '</b>') + '</span><div><button type="button" data-no>' + Hx('SayDontFillItIn46wx', "Don't fill it in") + '</button><button type="button" data-anyway="' + esc(id) + '">' + Hx('SayFillItInAllTheSame', "Fill it in all the same") + '</button></div></div>'; place(); return; }
-      const c = await ask({ type: 'fill', id }); close(); if (c && !c.error) fillInto(field, c, id, into);
+      const c = await ask({ type: 'fill', id }); close(); if (c && !c.error && !c.asks) fillInto(field, c, id, into);      // (asks: their passkey is asked for first, and the window that does fills it in)
     });
     place();
   }
@@ -168,11 +169,36 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'Tab') close(); }, true);
   document.addEventListener('input', e => { if (box && e.isTrusted && e.composedPath()[0] === boxFor) close(); }, true);      // typing, not choosing: the list steps aside
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-    if (msg && msg.type === 'fillNow') { const f = passwords().find(p => clear(p, true)) || loneUsers().find(p => clear(p, true)); if (f) fillInto(f, msg, msg.id, f.type === 'password' ? f : null); reply({ ok: !!f }); }
+    if (msg && msg.on && msg.on !== location.origin) return void reply({ ok: false });      // (meant for the page that was here before)
+    if (msg && msg.type === 'fillNow') { const f = 'code' in msg ? codeField() : passwords().find(p => clear(p, true)) || loneUsers().find(p => clear(p, true)), ok = !!f && (!('code' in msg) || (!!msg.code && clear(f, true))); close(); if (ok && msg.code) { setValue(f, msg.code); f.focus(); } else if (ok) fillInto(f, msg, msg.id, f.type === 'password' ? f : null); reply({ ok }); }
+    if (msg && msg.type === 'signIn') { signIn(msg).then(reply, () => reply({ ok: false })); return true; }
     if (msg && msg.type === 'typed') prompt();                                    // a frame of this page's own site heard one sent
     if (msg && msg.type === 'kept' && bar) kept(msg);
     if (msg && msg.type === 'opened') { const el = document.activeElement; close(); if (wanted(el)) open(el, kindOf(el)); }
   });
+
+  // ---------- an AI model that signs in, with its member's yes (asks.js) ----------
+  // While a sign-in form is in front, the background hears every few seconds that there is one, and what it asks for
+  const codeField = () => [...document.querySelectorAll('input')].find(i => shown(i) && i.type !== 'password' && !i.value && isCode(i)), known = () => passwords().find(p => !newFields(p).includes(p) && !p.value);
+  const wants = () => known() ? 'password' : codeField() ? 'code' : loneUsers().some(i => !i.value) ? 'user' : ''; let turns = 0, off = 0;
+  async function form() { const has = document.hidden ? '' : wants(); if (has) { const r = await ask({ type: 'form', has }); if ((!r || !r.on) && ++off > 2) return; } if (++turns < 240) setTimeout(form, 2500); }
+  setTimeout(form, 700);
+  // They said yes: what the form asks for is filled in and sent at once, each once. A password that is still there a moment later is taken out again, so that there is nothing to read for whoever drives this browser
+  async function signIn({ id, username, password, code, did }) {
+    const pw = did.includes('password') ? null : known(), one = pw || did.includes('code') ? null : codeField(), user = pw ? userFieldFor(pw) : one || did.length ? null : loneUsers().find(i => !i.value), field = pw || one || user, out = [];
+    if (!field || !clear(field, true) || (pw && !password) || (one && !code) || (!pw && !one && !username)) return { ok: false }; const to = await elsewhere(field); if (to) return { ok: false, to };
+    close(); filling = true; setTimeout(() => { filling = false; }, 400);
+    if (one) { setValue(one, code); out.push('code'); }
+    if (user && username && clear(user, true)) { setValue(user, username); out.push('user'); }
+    if (pw && clear(pw, true)) { setValue(pw, password); out.push('password'); filled = { id, password }; setTimeout(() => { if (pw.isConnected && pw.value === password) setValue(pw, ''); }, 4000); } else if (pw) return { ok: false };
+    setTimeout(() => press(field), 120); return { ok: true, did: out };
+  }
+  // the button that sends it: of the form's own, one that says so first, and never one that leads to another way in
+  const label = b => (b.innerText || b.value || b.getAttribute('aria-label') || '').slice(0, 60), OTHER = /google|apple|facebook|microsoft|github|sso|passkey|forgot|reset|create|register|sign ?up|join|show|hide|back|cancel/i;
+  function press(field) {
+    const all = [...scopeOf(field).querySelectorAll('button, input[type=submit], input[type=button], [role=button]')].filter(b => shown(b) && !OTHER.test(label(b))), after = all.filter(b => field.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING), sends = b => SENDS.test(label(b));
+    const b = after.find(n => n.type === 'submit' && sends(n)) || after.find(sends) || (field.form ? all.find(n => n.type === 'submit' && n.form === field.form) : null); if (b) b.click(); else if (field.form) field.form.requestSubmit();
+  }
 
   // ---------- a password typed and sent ----------
   let last = 0;
@@ -194,7 +220,7 @@
   document.addEventListener('click', e => {
     const b = e.composedPath().find(n => n instanceof Element && n.matches('button, input[type=submit], input[type=button], [role=button]'));
     if (!b) return; const scope = scopeOf(b);
-    if (passwords(scope).some(p => p.value) || (b.type === 'submit' && loneUsers().some(i => i.value)) || SENDS.test((b.innerText || b.value || b.getAttribute('aria-label') || '').slice(0, 60))) sent(b);
+    if (passwords(scope).some(p => p.value) || (b.type === 'submit' && loneUsers().some(i => i.value)) || SENDS.test(label(b))) sent(b);
   }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement && (e.target.type === 'password' || loneUsers().includes(e.target))) sent(e.target); }, true);
 
@@ -218,7 +244,7 @@
       .n{margin-right:auto;border:0!important;padding:8px 0!important;font-weight:500!important;color:#5d6673!important;font-size:12.5px!important}
       @media (prefers-color-scheme:dark){.d,label,.n{color:#8b95a3!important}input,.b button{border-color:#262a30}.b .y{background:#f2f3f5;color:#000;border-color:#f2f3f5}}</style>`
       + '<div class="m" role="dialog" aria-label="' + Hx('SayMench', "{Mench}") + '"><div class="t"><img src="' + LOGO + '" alt=""><b>' + (update ? Hx('SayUpdateYourPasswordInMench75mv', "Update your password in {Mench}?") : Hx('SaySaveThisPasswordToMench0tnj', "Save this password to {Mench}?")) + '</b></div>'
-      + '<div class="d">' + (update ? Hx('SayMenchKeepsAnotherPasswordForOnReplaceItWithT1srl', "{Mench} keeps another password for {} on {}. Replace it with the one you just used?", '<b>' + esc(p.username) + '</b>', esc(p.host)) : Hx('SayForItIsKeptInYourMenchVaultAndOfferedHereNex8qob', "For {}. It is kept in your {Mench} {vault} and offered here next time.", esc(p.host))) + '</div>'
+      + '<div class="d">' + (update ? Hx('SayMenchKeepsAnotherPasswordForOnReplaceItWithT1srl', "{Mench} keeps another password for {} on {}. Replace it with the one you just used?", '<b>' + esc(p.username) + '</b>', esc(p.host)) + (p.space ? ' ' + Hx('SayItChangesForEverybodyWhoSharesItIn351p', "It changes for everybody who shares it in {}.", '<b>' + esc(p.space) + '</b>') : '') : Hx('SayForItIsKeptInYourMenchVaultAndOfferedHereNex8qob', "For {}. It is kept in your {Mench} {vault} and offered here next time.", esc(p.host))) + '</div>'
       + (update ? '' : '<label>' + Hx('SayUserName', "User name") + '<input name="u" value="' + esc(p.username) + '" autocomplete="off" spellcheck="false"></label>')
       + '<div class="b">' + (update ? '' : '<button type="button" class="n" data-c="never">' + (p.set ? Hx('SayNeverForThisSite', "Never for this site") : Hx('SayDontAskAgain4ark', "Don't ask again")) + '</button>') + '<button type="button" data-c="later">' + Hx('SayNotNow', "Not now") + '</button><button type="button" class="y" data-c="' + (update ? 'update' : 'save') + '">' + (update ? Hx('SayUpdate', "Update") : Hx('SaySave', "Save")) + '</button></div></div>';
     bar.root.addEventListener('click', async e => {

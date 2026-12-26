@@ -5,7 +5,9 @@
 //   a vault with one           the passkey is asked for at once; the recovery code, or a password of this computer's own, are the other ways in.
 //                              ?copy=<id> puts one password on the clipboard once it is open (&what=code its sign-in code), ?then=passwords goes on to
 //                              the page of all of them, ?wait=1 asks only once it is pressed (it was just locked).
-import { esc, server, account } from './shared.js';
+//   ?fill=<word>               one that goes into a page once the passkey was given, for a member who wants to be asked each time
+//   ?ask=<id>                  an AI model asks to sign in (asks.js): who, where and why is said here, and the passkey is asked for each time, once it is pressed
+import { esc, avatar, server, account } from './shared.js';
 import { newKey, printOf, wrap, unwrap, newCode, readCode, stretch, random, b64, unb64, ROUNDS } from './seal.js';
 import { askPasskey, makePasskey, lockName } from './ways.js';
 import { codeOf } from './code.js';
@@ -75,23 +77,24 @@ async function lockIt(v, key, { ways, password, code }) {
 
 // ---- opening it ----
 async function opened(key) {
-  await vault.open(key); const a = $('art'); if (a) { a.classList.remove('busy'); a.classList.add('open'); }
+  await vault.open(key); if (asker) return chosen(); const a = $('art'); if (a) { a.classList.remove('busy'); a.classList.add('open'); }
   if (asked.get('copy')) {
     const e = await vault.entry(asked.get('copy')); if (!e) return fail(new Error(Tx('SayThatCredentialIsNotInYourVault6x4i', "That {credential} is not in your {vault}.")));
     const code = asked.get('what') === 'code' && await codeOf(e.otp);
     await navigator.clipboard.writeText(code ? code.code : e.password || ''); show(art('open') + '<h1>' + (code ? Hx('SayCodeCopied', "Code copied") : Hx('SayPasswordCopied', "Password copied")) + '</h1><p>' + esc(e.title) + '</p>'); setTimeout(() => window.close(), 1100);
   }
-  await tell({ type: 'opened', tab: Number(asked.get('tab')) || 0 });
+  if (into) { const r = await tell({ type: 'putFirst', word: asked.get('fill') }); if (!r || !r.ok) return show(notFilled((r && r.error) || Tx('SayNoSignInFieldOnThisPage5744', "No sign-in field on this page"))); }
+  await tell({ type: 'opened', tab: into ? 0 : Number(asked.get('tab')) || 0 });
   if (asked.get('then') === 'passwords') { location.replace('passwords.html' + (asked.get('panel') ? '?panel=' + encodeURIComponent(asked.get('panel')) : '')); return; }
   if (!asked.get('copy')) setTimeout(() => window.close(), 450);
 }
 function openView(v, pass) {
   const passkey = v.ways.some(w => w.k === 'passkey');
-  show(art() + '<h1>' + Hx('SayOpenYourPasswords', "Open your passwords") + '</h1>' + (pass ? '<form class="form" id="mypass"><label>' + Hx('SayThePasswordOfThisComputer', "The password of this computer") + '<input class="field" type="password" name="p" autocomplete="current-password" required></label><button class="btn wide">' + Hx('SayOpen', "Open") + '</button></form>' : '')
-    + (passkey ? '<button class="' + (pass ? 'quiet' : 'btn wide') + '" id="go">' + touch() + '</button>' : '') + (pass || passkey ? '' : '<p>' + Hx('SayThisComputerHasNoWayInYet7gui', "This computer has no way in yet.") + '</p>') + '<button class="' + (pass || passkey ? 'quiet' : 'btn wide') + '" id="code">' + Hx('SayUseMyRecoveryCode', "Use my recovery code") + '</button>');
-  const ask = async () => { busy(true); const got = await askPasskey(v.ways); busy(false); await opened(await unwrap(got.secret, 'passkey', v.owner, got.way.w)); };
+  show((asker ? question() : art() + '<h1>' + (into ? into.what === 'code' ? Hx('SayYourSignInCodeFor146r', "Your sign-in code for {}", esc(into.host)) : Hx('SayYourPasswordFor2f8z', "Your password for {}", esc(into.host)) : Hx('SayOpenYourPasswords', "Open your passwords")) + '</h1>' + (into && into.user ? '<p>' + esc(into.user) + '</p>' : '')) + (pass ? '<form class="form" id="mypass"><label>' + Hx('SayThePasswordOfThisComputer', "The password of this computer") + '<input class="field" type="password" name="p" autocomplete="current-password" required></label><button class="btn wide">' + Hx('SayOpen', "Open") + '</button></form>' : '')
+    + (passkey ? '<button class="' + (pass ? 'quiet' : 'btn wide') + '" id="go">' + touch() + '</button>' : '') + (pass || passkey ? '' : '<p>' + Hx('SayThisComputerHasNoWayInYet7gui', "This computer has no way in yet.") + '</p>') + '<button class="' + (pass || passkey ? 'quiet' : 'btn wide') + '" id="code">' + Hx('SayUseMyRecoveryCode', "Use my recovery code") + '</button>' + (asker ? '<button class="btn wide line" id="no">' + Hx('SayNo', "No") + '</button>' : ''));
+  on('no', refused); const ask = async () => { busy(true); const got = await askPasskey(v.ways); busy(false); await opened(await unwrap(got.secret, 'passkey', v.owner, got.way.w)); };
   on('go', ask); on('code', async () => codeView(v));
-  if (pass) { $('mypass').onsubmit = async e => { e.preventDefault(); busy(true); try { await opened(await byPassword(e.target.p.value, pass, v.owner)); } catch (x) { fail(x); e.target.p.select(); } }; f0(); } else if (passkey && !asked.get('wait')) inFront().then(() => { if ($('go')) $('go').click(); });
+  if (pass) { $('mypass').onsubmit = async e => { e.preventDefault(); busy(true); try { await opened(await byPassword(e.target.p.value, pass, v.owner)); } catch (x) { fail(x); e.target.p.select(); } }; f0(); } else if (passkey && !asked.get('wait') && !asker) inFront().then(() => { if ($('go')) $('go').click(); });
 }
 function codeView(v) {
   show(art() + '<h1>' + Hx('SayYourRecoveryCode', "Your recovery code") + '</h1><form class="form" id="typed"><label>' + Hx('SayThe32LettersAndDigitsYouPrinted0awa', "The 32 letters and digits you printed") + '<textarea class="field mono" name="c" rows="2" autocomplete="off" spellcheck="false" placeholder="' + Hx('SayXXXXXXXXXXXXXXXX57hx', "XXXX-XXXX-XXXX-XXXX-…") + '" required></textarea></label><button class="btn wide">' + Hx('SayOpen', "Open") + '</button></form><button class="quiet" id="lost">' + Hx('SayIHaveLostIt', "I have lost it") + '</button>');
@@ -118,8 +121,29 @@ function lostView(v) {
   $('again').onsubmit = async e => { e.preventDefault(); if (e.target.w.value.trim() !== String(v.rows.length)) return fail(new Error(Tx('SayTypeToGoOn9a4j', "Type {} to go on.", v.rows.length))); try { begin(await vault.startAgain()); } catch (x) { fail(x); } };
 }
 
+// ---- one that goes into a page ----
+let into = null;
+const ranOut = () => art() + '<h1>' + Hx('SayThatHasRunOut58t6', "That has run out.") + '</h1>', notFilled = why => art() + '<h1>' + Hx('SayItCouldNotBeFilledIn', "It could not be filled in") + '</h1><p>' + esc(why || '') + '</p>';
+
+// ---- an AI model that asks to sign in ----
+let asker = null, settled = false;
+const question = () => '<div class="from">' + avatar({ name: asker.who }, 64) + '<span class="to"><img src="' + esc(chrome.runtime.getURL('/_favicon/') + '?pageUrl=' + encodeURIComponent('https://' + asker.host) + '&size=64') + '" alt=""></span></div><h1>' + Hx('SayAsksToSignInTo1nh6', "{} asks to sign in to {}", esc(asker.who), '<b>' + esc(asker.host) + '</b>') + '</h1>'
+  + (asker.why ? '<p class="why">' + Hx('SayItSays4jqv', "It says: {}", '<q>' + esc(asker.why) + '</q>') + '</p>' : '') + '<p>' + Hx('SaySayYesAndTheFormInTheTabIsFilledInAndSentItI7f8p', "Say yes and the {form} in the tab {} is filled in and sent. It is not told your password.", '<b>' + esc(asker.title || asker.host) + '</b>') + '</p>';
+async function refused() { settled = true; await tell({ type: 'refuse', id: asked.get('ask') }); window.close(); }
+addEventListener('pagehide', () => { if (asker && !settled) tell({ type: 'refuse', id: asked.get('ask') }); });      // (closed without a word: no)
+async function chosen() {
+  const now = await tell({ type: 'asked', id: asked.get('ask') }); if (settled || !now || !now.host) { settled = true; return show(ranOut()); } asker = now; const rows = asker.rows || [];
+  const go = async id => { settled = true; const r = await tell({ type: 'signIn', ask: asked.get('ask'), entry: id }); if (r && r.ok) { show(art('open') + '<h1>' + Hx('SaySigningIn', "Signing in") + '</h1><p>' + esc(asker.host) + '</p>'); return setTimeout(() => window.close(), 900); } show(notFilled(r && r.error)); };
+  if (!rows.length) { settled = true; await tell({ type: 'refuse', id: asked.get('ask'), answer: 'none' }); return show(art('open') + '<h1>' + Hx('SayYouKeepNoneFor84zd', "You keep none for {}", esc(asker.host)) + '</h1><p>' + Hx('SayItWasToldSoSignInYourselfAndMenchForChromeAs5xyb', "It was told so. Sign in yourself, and {Mench for Chrome} asks to keep it.") + '</p>'); }
+  if (rows.length === 1) return go(rows[0].id);
+  show(question() + '<div class="picks">' + rows.map(r => '<button class="pickone" data-pick="' + esc(r.id) + '">' + avatar({ name: r.username || r.title }, 34) + '<span><b>' + esc(r.username || r.title) + '</b><small>' + esc([r.username ? r.title : '', r.space].filter(Boolean).join(' · ')) + '</small></span></button>').join('') + '</div><button class="btn wide line" id="no">' + Hx('SayNo', "No") + '</button>'); on('no', refused);
+  for (const b of main.querySelectorAll('[data-pick]')) b.onclick = () => go(b.dataset.pick);
+}
+
 (async () => {
   await ready(); document.title = Tx('SayMench', "{Mench}");
+  if (asked.get('ask')) { asker = await tell({ type: 'asked', id: asked.get('ask') }); if (!asker || !asker.host) { asker = null; return show(ranOut()); } setTimeout(() => { if (!settled) { settled = true; show(ranOut()); } }, asker.left); }
+  if (asked.get('fill')) { into = await tell({ type: 'first', word: asked.get('fill') }); if (!into || !into.host) { into = null; return show(ranOut()); } }
   const v = await vault.kept({ fresh: true }), { pass } = await chrome.storage.local.get('pass');
   if (!v.connected || !v.allowed) return show(art() + '<h1>' + Hx('SayYourVaultDidNotOpen8jl6', "Your {vault} did not open.") + '</h1><p>' + esc(v.why || Tx('SayThisBrowserIsNotConnectedToMench3uv5', "This browser is not connected to {Mench}")) + '</p>');
   if (!v.ways.length) begin(v); else openView(v, pass && pass.f === v.ways[0].f ? pass : null);

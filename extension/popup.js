@@ -22,7 +22,7 @@ function toast(text) { const t = document.createElement('div'); t.className = 't
 async function copy(text, said) { try { await navigator.clipboard.writeText(text); toast(said); } catch (e) { toast(Tx('SayCouldNotCopy', "Could not copy")); } }
 
 const row = (r, fillable) => '<li class="row" data-id="' + esc(r.id) + '"><span class="av letter" style="width:30px;height:30px">' + esc((r.username || r.title || '?').slice(0, 1).toUpperCase()) + '</span>'
-  + '<span class="w"><b>' + esc(r.title) + '</b><small class="dim">' + esc(r.username || Tx('SayNoUserName', "No user name")) + '</small></span><span class="acts">'
+  + '<span class="w"><b>' + esc(r.title) + '</b><small class="dim">' + esc([r.username || Tx('SayNoUserName', "No user name"), r.space].filter(Boolean).join(' · ')) + '</small></span><span class="acts">'
   + (fillable ? '<button class="fillbtn" data-fill title="' + Hx('SayFillInOnThisPage', "Fill in on this page") + '">' + Hx('SayFill', "Fill") + '</button>' : '')
   + (r.username ? '<button class="iconbtn" data-user title="' + Hx('SayCopyUserName', "Copy user name") + '" aria-label="' + Hx('SayCopyUserName', "Copy user name") + '">' + icon('user') + '</button>' : '')
   + (r.otp ? '<button class="iconbtn" data-code title="' + Hx('SayCopySignInCode2edt', "Copy sign-in code") + '" aria-label="' + Hx('SayCopySignInCode2edt', "Copy sign-in code") + '">' + icon('code') + '</button>' : '') + (r.password ? '<button class="iconbtn" data-pass title="' + Hx('SayCopyPassword', "Copy password") + '" aria-label="' + Hx('SayCopyPassword', "Copy password") + '">' + icon('key') + '</button>' : '') + '</span></li>';
@@ -99,7 +99,7 @@ function draw() {
       const c = await ask({ type: 'secret', id }), code = !!e.target.closest('[data-code]'); if (c && c.ask) { await ask({ type: 'open', copy: id, what: code ? 'code' : '' }); return window.close(); }
       return c && c.ok ? copy(code ? c.code : c.password, code ? Tx('SayCodeCopied', "Code copied") : Tx('SayPasswordCopied', "Password copied")) : toast((c && c.error) || Tx('SayCouldNotOpenIt', "Could not open it"));
     }
-    if (e.target.closest('[data-fill]')) { const c = await ask({ type: 'fillTab', id, tab: tab.id }); if (c && c.ok) window.close(); else toast((c && c.error) || Tx('SayNoSignInFieldOnThisPage5744', "No sign-in field on this page")); }
+    if (e.target.closest('[data-fill]')) { const c = await ask({ type: 'fillTab', id, tab: tab.id }); if (c && (c.ok || c.asks)) window.close(); else toast((c && c.error) || Tx('SayNoSignInFieldOnThisPage5744', "No sign-in field on this page")); }
   };
 }
 

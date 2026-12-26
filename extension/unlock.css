@@ -36,6 +36,11 @@ body.lock { min-height: 100vh; display: grid; place-items: center; padding: 24px
 .bar i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .25s; }
 .sheet { display: none; }
 
+/* an AI model that asks to sign in: who, to where, and which of several */
+.from { position: relative; } .from > .av { border-radius: 20px; } .from > .av.letter { font-size: 28px; } .from .to { position: absolute; right: -14px; bottom: -8px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 11px; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 0 0 3px var(--bg); } .from .to img { width: 20px; height: 20px; }
+.card .why { padding: 10px 14px; border-radius: 14px; background: var(--soft); color: var(--ink); font-size: 14.5px; overflow-wrap: anywhere; } .card h1 b { overflow-wrap: anywhere; }
+.picks { display: grid; gap: 8px; width: 100%; } .pickone { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; text-align: left; } .pickone:hover { background: var(--hover); } .pickone span { min-width: 0; display: grid; } .pickone b, .pickone small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pickone small { color: var(--muted); } .pickone small:empty { display: none; }
+
 @media print {
   body.lock { display: block; background: #fff; color: #000; padding: 0; }
   .card { display: none; }

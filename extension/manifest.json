@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Mench for Chrome",
   "short_name": "Mench",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Your passwords where you sign in, locked so only you can open them. Any page snapped to see what Mench holds of it, or saved to it.",
   "homepage_url": "https://mench.com/chromeextension",
   "minimum_chrome_version": "122",

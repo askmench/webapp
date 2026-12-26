@@ -13,6 +13,8 @@ import { api, account, server, strongPassword, newer, keepAddress, newSigner, us
 import { siteOf, siteFor, fit, matchesFor, judge } from './site.js';
 import { codeOf } from './code.js';
 import * as vault from './vault.js';
+import { settle } from './spaces.js';
+import * as asks from './asks.js';
 import * as websites from './again.js';
 import { Tx, ready } from './words.js';
 
@@ -50,7 +52,7 @@ function placeOf(sender) {
   const at = sender.url || '', around = (sender.tab && sender.tab.url) || at; if (!siteOf(at)) return '';
   return !sender.frameId || (siteOf(around) && siteOf(around).base === siteOf(at).base) ? at : '';
 }
-async function neverFor(address) { const s = siteOf(address); return !!s && (await vault.never()).includes(s.base); }
+async function neverFor(address) { const s = siteOf(address); return !!s && (await vault.said()).sites.includes(s.base); }
 
 // ---- the vault shuts by itself: the computer left alone for ten minutes, or its screen locked ----
 chrome.idle.setDetectionInterval(IDLE);
@@ -64,6 +66,7 @@ async function askToOpen(more = '') {
 }
 // It was opened: what waited for it is saved now, and the page it was opened from offers what it has
 async function wasOpened(tabId) {
+  settle().catch(() => {});      // (what projects share with them, as others left it meanwhile)
   for (const [id, item] of Object.entries(await typedAll())) if (item.wanted) { const r = await save(Number(id), item, item.wanted); chrome.tabs.sendMessage(Number(id), { type: 'kept', ...r }, { frameId: 0 }).catch(() => {}); }
   const t = tabId ? await chrome.tabs.get(tabId).catch(() => null) : (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
   if (t) { badge(t.id, t.url); if (tabId) chrome.tabs.sendMessage(tabId, { type: 'opened' }).catch(() => {}); }
@@ -131,7 +134,7 @@ async function paired(msg, sender) {
 }
 async function disconnect() {
   try { await api('/api/ext/signout', { method: 'POST', body: {} }); } catch (e) { /* already gone at Mench: forgotten here all the same */ }
-  await chrome.storage.local.remove(['token', 'member', 'auto', 'never', 'neverSaid', 'quiet']); await chrome.storage.session.remove('typed'); await vault.forget(); await websites.forget();
+  await chrome.storage.local.remove(['token', 'member', 'auto', 'never', 'neverSaid', 'quiet', 'noAsks', 'each']); await chrome.storage.session.remove(['typed', 'first', 'sure', 'asks', 'signing']); await vault.forget(); await websites.forget();
   return { ok: true };
 }
 
@@ -150,6 +153,7 @@ async function looked(msg, sender) {
   const item = { url: at, host: siteOf(at).host, username: String(msg.username || '').slice(0, 500), password: String(msg.password), at: Date.now(), kind: msg.kind === 'new' ? 'new' : 'login', set: c.set };
   // While it is shut nothing can be compared: a site with nothing kept is asked for, and one that has something only for a password that was just made
   const r = c.open ? await judge(c.rows, item, secretOf) : { found: item.kind === 'new' || !(await vault.has(at)) ? 'new' : 'same' };
+  if (r.found === 'changed') r.space = (c.rows.find(x => x.id === r.id) || {}).space || '';
   await setTyped(tabId, r.found === 'same' ? null : { ...item, ...r }); if (r.found !== 'same' && sender.frameId) chrome.tabs.sendMessage(tabId, { type: 'typed' }, { frameId: 0 }).catch(() => {});
   return { ok: true, found: r.found };
 }
@@ -157,7 +161,7 @@ async function pendingFor(sender) {
   const tabId = sender.tab && sender.tab.id; await Promise.resolve(hearing.get(tabId)).catch(() => {}); const item = tabId ? (await typedAll())[tabId] : null;
   if (!item || item.wanted || Date.now() - item.at > PENDING_FOR) return null;
   const here = sender.url || (sender.tab && sender.tab.url) || ''; if (!siteOf(here) || siteOf(here).base !== siteOf(item.url).base) return null;      // only a page of the same site is asked
-  return { found: item.found, host: item.host, username: item.username, title: item.title || '', kind: item.kind, set: item.set };
+  return { found: item.found, host: item.host, username: item.username, title: item.title || '', space: item.space || '', kind: item.kind, set: item.set };
 }
 async function save(tabId, item, username) {
   try {
@@ -187,6 +191,18 @@ async function reveal(id, address) {
   return e;
 }
 
+// It goes to the one page that was looked at (at, doc), and never to what its tab or its frame went on to meanwhile
+async function put(e, { id, tab, doc, at, what = '' }) {
+  const code = what === 'code' ? ((await codeOf(e.otp)) || {}).code || '' : '';
+  return chrome.tabs.sendMessage(tab, { type: 'fillNow', on: new URL(at).origin, ...(what === 'code' ? { code } : { username: e.username || '', password: e.password || '', id: String(id) }) }, { documentId: doc });
+}
+// A member who wants to be asked each time (vault.said, `each`) gives their passkey before one goes into a page: the window that asks for it has it put in
+// (unlock.js, ?fill=). Their yes holds for that site for two minutes, since its sign-in code comes after its password.
+const SURE_FOR = 120000;
+async function sure(address) { if (!(await vault.said()).each) return true; const { sure: s } = await chrome.storage.session.get('sure'), at = siteOf(address); return !!s && !!at && s.base === at.base && Date.now() < s.until; }
+async function askFirst(to) { const word = crypto.randomUUID(); await chrome.storage.session.set({ first: { ...to, id: String(to.id), word } }); await askToOpen('fill=' + word); return { ok: true, asks: true }; }
+const placeIn = sender => ({ tab: sender.tab && sender.tab.id, doc: sender.documentId, at: placeOf(sender) });
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const fromExtension = sender.id === chrome.runtime.id && (sender.url || '').startsWith(chrome.runtime.getURL(''));
   const work = async () => {
@@ -197,13 +213,14 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       case 'matches': {
         const at = placeOf(sender), c = at ? await credentials() : { connected: false, rows: [] };
         // one kept for another address of the same owner says which: what is offered always says whose it is
-        return { connected: !!c.connected, set: !!c.set, open: !!c.open, shut: !!c.set && !c.open && await vault.has(at), rows: c.open ? matchesFor(c.rows, at).slice(0, 12).map(r => ({ id: r.id, title: r.title, username: r.username, password: r.password, otp: r.otp, keptFor: r.fit === 2 ? '' : siteFor(r).host })) : [] };
+        return { connected: !!c.connected, set: !!c.set, open: !!c.open, shut: !!c.set && !c.open && await vault.has(at), rows: c.open ? matchesFor(c.rows, at).slice(0, 12).map(r => ({ id: r.id, title: r.title, username: r.username, password: r.password, otp: r.otp, space: r.space, keptFor: r.fit === 2 ? '' : siteFor(r).host })) : [] };
       }
-      case 'fill': { const e = await reveal(msg.id, placeOf(sender)); return { username: e.username || '', password: e.password || '', otp: !!e.otp }; }
-      case 'code': { const c = await codeOf((await reveal(msg.id, placeOf(sender))).otp); return { code: c ? c.code : '' }; }
+      case 'fill': { const to = placeIn(sender), e = await reveal(msg.id, to.at); return await sure(to.at) ? { username: e.username || '', password: e.password || '', otp: !!e.otp } : askFirst({ ...to, id: msg.id }); }
+      case 'code': { const to = placeIn(sender), e = await reveal(msg.id, to.at); if (!(await sure(to.at))) return msg.put ? askFirst({ ...to, id: msg.id, what: 'code' }) : { code: '' }; const c = await codeOf(e.otp); return { code: c ? c.code : '' }; }      // (put: pressed, and not only shown in the list)
       case 'same': { const a = siteOf(msg.to), b = siteOf(placeOf(sender)); return { same: !!a && !!b && a.base === b.base && !(/^http:/i.test(msg.to) && /^https:/i.test(sender.url || '')) }; }      // whose a form's address is
       case 'unlock': return askToOpen('tab=' + ((sender.tab && sender.tab.id) || 0));
       case 'unsure': return chrome.action.openPopup().then(() => ({ ok: true }), () => ({ ok: false }));      // the list in the page may not have been seen: the window under the toolbar button, which no page can touch, offers the same
+      case 'form': { const at = placeOf(sender), tab = sender.tab && sender.tab.id; return at && tab && (await account()) ? asks.form({ tab, doc: sender.documentId, at, has: String(msg.has || '') }, askToOpen) : { on: false }; }      // a sign-in form is in front: an AI model may wait for its member's yes there
       case 'captured': return captured(msg, sender);
       case 'pending': return pendingFor(sender);
       case 'answer': return answer(msg, sender);
@@ -225,14 +242,22 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       case 'disconnect': return disconnect();
       case 'open': return askToOpen(msg.copy ? 'copy=' + encodeURIComponent(msg.copy) + (msg.what === 'code' ? '&what=code' : '') : 'tab=' + (Number(msg.tab) || 0));
       case 'opened': return wasOpened(Number(msg.tab) || 0);
+      case 'asked': return asks.asked(String(msg.id));
+      case 'refuse': return asks.refuse(String(msg.id), msg.answer === 'none' ? 'none' : 'no');
+      case 'signIn': return asks.signIn({ ask: String(msg.ask), entry: String(msg.entry) });
       case 'shut': return { ok: true };
       case 'close': await shutVault(); return { ok: true };
       case 'secret': {                                     // for the popup to copy: only while the passkey was asked for a moment ago
         if (!(await vault.openedLately())) return { ok: false, ask: true }; const e = await vault.entry(msg.id); return e ? { ok: true, password: e.password || '', code: e.otp ? ((await codeOf(e.otp)) || {}).code : '' } : { ok: false };
       }
       case 'fillTab': {                                    // the popup fills a credential into the tab in front
-        const tab = await chrome.tabs.get(msg.tab), e = await reveal(msg.id, tab.url);
-        return chrome.tabs.sendMessage(msg.tab, { type: 'fillNow', username: e.username || '', password: e.password || '', id: String(msg.id) }, { frameId: 0 });
+        const tab = Number(msg.tab), [r] = await chrome.scripting.executeScript({ target: { tabId: tab }, func: () => location.href }), to = { id: msg.id, tab, doc: r.documentId, at: r.result }, e = await reveal(msg.id, to.at);
+        return await sure(to.at) ? put(e, to) : askFirst(to);
+      }
+      case 'first': { const { first: f } = await chrome.storage.session.get('first'), e = f && f.word === msg.word && await vault.entry(f.id).catch(() => null); return f && f.word === msg.word ? { host: siteOf(f.at).host, what: f.what || '', user: e ? e.username || e.title : '' } : null; }
+      case 'putFirst': {                                   // the window has asked for the passkey: what waited for it goes in
+        const { first: f } = await chrome.storage.session.get('first'); await chrome.storage.session.remove('first'); if (!f || f.word !== msg.word || !(await vault.openedLately(10000))) return { ok: false, error: Tx('SayThatHasRunOut58t6', "That has run out.") };
+        const e = await reveal(f.id, f.at); await chrome.storage.session.set({ sure: { base: siteOf(f.at).base, until: Date.now() + SURE_FOR } }); return put(e, f).catch(() => ({ ok: false, error: Tx('SayThatPageIsNoLongerThere5scv', "That page is no longer there.") }));
       }
       case 'add': await vault.keep(msg.entry); return { ok: true };
       case 'keep': return keep(await chrome.tabs.get(msg.tab));

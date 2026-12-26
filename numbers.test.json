@@ -518,5 +518,11 @@
  "IdeasOfAStory": 80,
  "DaysBetweenArticlesOfAStory": 14,
  "NamesTwoArticlesShare": 2,
- "PercentOfNamesTwoArticlesShare": 40
+ "PercentOfNamesTwoArticlesShare": 40,
+ "CredentialsASpaceShares": 1000,
+ "PeopleInASharedVault": 100,
+ "TimesAnHourOneAsksToBeLetIn": 5,
+ "SignInsAnAIAsksForAnHour": 10,
+ "MinutesASignInWaits": 3,
+ "SecondsAnAIWaitsForAYes": 20
 }

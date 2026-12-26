@@ -49,14 +49,14 @@ export async function unseal(key, owner, value) {
 
 // ---- the ways the key is opened ----
 // `secret` is what only that way gives: a passkey's own, a recovery code's, or a password's once it is stretched
-async function from(secret, how) {
+export async function derive(secret, how) {
   const base = await subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits']);
   return new Uint8Array(await subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: bytesOf('mench vault 2 ' + how) }, base, 256));
 }
-export const wrap = async (secret, how, owner, key) => 'k2.' + await shut(await from(secret, how), 'key by ' + how, owner, key);
+export const wrap = async (secret, how, owner, key) => 'k2.' + await shut(await derive(secret, how), 'key by ' + how, owner, key);
 export async function unwrap(secret, how, owner, kept) {
   if (!String(kept).startsWith('k2.')) throw new Error('not a way to open a vault');
-  return opened(await from(secret, how), 'key by ' + how, owner, String(kept).slice(3));
+  return opened(await derive(secret, how), 'key by ' + how, owner, String(kept).slice(3));
 }
 // A password of this computer's own, where its passkeys give no secret: trying one takes a quarter of a second or more
 export const ROUNDS = 2000000;
@@ -68,7 +68,7 @@ export async function stretch(password, salt, rounds = ROUNDS) {
 // ---- the recovery code ----
 // 28 letters and digits by chance (140 bits), and four that tell a slip of the hand before anything is tried. None reads like another: O is
 // taken for 0, and I and L for 1, whoever copies it from paper.
-const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+export const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const checkOf = async said => [...new Uint8Array(await subtle.digest('SHA-256', bytesOf('mench vault 2 code ' + said))).slice(0, 4)].map(b => ALPHABET[b % 32]).join('');
 export async function newCode() {
   const said = [...random(28)].map(b => ALPHABET[b % 32]).join('');

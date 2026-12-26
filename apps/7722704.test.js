@@ -53,7 +53,7 @@ function unzip(buf) {
   });
   await test('the download is a zip of the extension in one folder, which says the site it came from', () => {
     const files = ext.extensionFiles(), names = files.map(f => f.name);
-    for (const f of ['manifest.json', 'background.js', 'content.js', 'popup.html', 'snap.html', 'read.js', 'ask.js', 'open.js', 'mark.js', 'kept.js', 'pages.js', 'website.html', 'tick.js', 'again.js', 'shared.js', 'site.js', 'suffixes.js', 'seal.js', 'vault.js', 'unlock.html', 'passwords.html', 'icons/icon128.png']) assert.ok(names.includes(f), f);
+    for (const f of ['manifest.json', 'background.js', 'content.js', 'popup.html', 'snap.html', 'read.js', 'ask.js', 'open.js', 'mark.js', 'kept.js', 'pages.js', 'website.html', 'tick.js', 'again.js', 'shared.js', 'site.js', 'suffixes.js', 'seal.js', 'vault.js', 'share.js', 'spaces.js', 'asks.js', 'unlock.html', 'passwords.html', 'icons/icon128.png']) assert.ok(names.includes(f), f);
     assert.ok(!names.some(n => /\.test\.js$|^\.|^package\.json$/.test(n)), 'no test, no hidden file, no package.json of Node');
     const z = ext.zip([...files, { name: 'defaults.json', data: Buffer.from('{"server":"https://atlascamp.org"}') }].map(f => ({ ...f, name: 'mench-for-chrome/' + f.name })));
     const back = unzip(z), m = back.find(f => f.name === 'mench-for-chrome/manifest.json');
@@ -85,7 +85,7 @@ function unzip(buf) {
   class Say extends Error {}
   const born = { idOf: async (_, h) => ({ browserconnections: 50, webpages: 51, auto: 0 })[h.toLowerCase()] || 0 };
   let said = {}; const told = [];
-  const b = ext({ q, said: async () => said, pool: null, pub: { Say, INCLUDE: 4230, VOID: 44395 }, born, keys: async () => ({ index: Buffer.alloc(32, 7) }), siteKey: require('../sitekey'), reader: { enterWith() {} },
+  const b = ext({ q, said: async () => said, pool: null, pub: { Say, Refuse: class extends Say {}, INCLUDE: 4230, VOID: 44395 }, born, keys: async () => ({ index: Buffer.alloc(32, 7) }), siteKey: require('../sitekey'), reader: { enterWith() {} },
     api: { search: async (site, t) => ({ entities: [{ id: 9, handle: 'Found', name: 'Found ' + t, cover: '', bio: 'x\ny', intents: 2 }], intents: [] }) }, freeHandle: async () => 'X', apiMay: () => 0,
     vault: { list: async me => { if (me.id !== 1) throw new Say('The vault is for members who hold the superpower of Ideation'); return { ok: true, owner: 1, ways: [], rows: [] }; }, act: async (site, me, body) => ({ ok: true, ids: (body.put || []).map(() => '1') }) }, told: (site, me, what, name) => told.push(what + ' ' + name) });
   const call = (method, url, { body, cookie, bearer, fetchSite, signed } = {}) => new Promise(resolve => {
@@ -202,6 +202,28 @@ function unzip(buf) {
     const walk = n => { if (!n || typeof n !== 'object') return; if (Array.isArray(n)) return n.forEach(walk); if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && n.callee.property.name === 'set' && /^(chrome\.storage\.local|box)$/.test(src.slice(n.callee.object.start, n.callee.object.end))) names(n.arguments[0]); for (const k of Object.keys(n)) if (n[k] && typeof n[k] === 'object') walk(n[k]); };
     for (const f of fs.readdirSync(EXT).filter(f => /\.js$/.test(f))) { what = f; src = fs.readFileSync(path.join(EXT, f), 'utf8'); walk(parse(src, { ecmaVersion: 'latest', sourceType: 'module' })); }
     assert.deepStrictEqual([...by].filter(([, files]) => files.size > 1).map(([k, files]) => k + ': ' + [...files].join(', ')), []); assert.ok(by.get('sites').has('vault.js') && by.get('websites').has('website.js') && by.size > 10, [...by.keys()].join(' '));
+  });
+  await test('an AI model asks to sign in: only by a key, and it is told what became of it and nothing more', async () => {
+    let now = 1000000, said = []; const real = setTimeout, pub = require('../publish'), asks = require('./7722704.asks')({ Say: pub.Say, can: async id => id !== 9, log: l => said.push(l), now: () => now }), ada = { id: 1, viaKey: true, keyLink: '71', keyName: 'Claude\u202e\nfrom Mench' }, bob = { id: 2, viaKey: true, keyLink: '72', keyName: 'Claude' };
+    global.setTimeout = (f, ms) => real(f, ms / 100); const soon = ms => new Promise(done => real(done, ms)), at = 'https://www.airbnb.com/login?next=/x', ask = (more = {}, me = ada) => asks.ask(me, { url: at, ...more }), waits = (me = ada) => asks.waiting(me).asks;
+    try {
+      for (const me of [{ id: 1 }, { ...ada, viaLoop: true }, null]) await assert.rejects(asks.ask(me, { url: at }), /connected/); for (const url of ['', 'javascript:1', 'file:///x', 'https://a:b@c.example/', 'x']) await assert.rejects(ask({ url }), /address/);
+      assert.strictEqual((await asks.ask({ id: 9, viaKey: true, keyLink: '9' }, { url: at })).status, 'none', 'nobody who may keep no passwords is asked');
+      // no browser has such a page in front; asked again it is the same question, in the words of now
+      assert.strictEqual((await ask({ why: 'first' })).status, 'nowhere'); const p = ask({ why: 'To read <b>tomorrow</b>\n' }); await soon(5); const [w] = waits();
+      assert.deepStrictEqual([w.who, w.url, w.why, waits().length, Object.keys(w).sort().join()], ['Claude from Mench', 'https://www.airbnb.com/login', 'To read <b>tomorrow</b>', 1, 'id,lives,url,user,who,why'], 'named by its key, and nothing that turns a line around'); assert.deepStrictEqual(waits(bob), [], 'and for its own member alone');
+      asks.answer(bob, { id: w.id, answer: 'done' }); asks.answer(ada, { id: w.id, answer: 'heard' }); asks.answer(ada, { id: w.id, answer: 'anything' }); assert.strictEqual((await p).status, 'waiting', 'nobody else answers it'); const q = ask(); await soon(5); asks.answer(ada, { id: w.id, answer: 'done' });
+      const r = await q; assert.strictEqual(r.status, 'done'); assert.deepStrictEqual(Object.keys(r).sort(), ['ask', 'ok', 'says', 'status']); assert.deepStrictEqual(waits(), []);
+      // told once: asked after that it is another question; a no holds for a minute
+      const q2 = ask(); await soon(5); const [w2] = waits(); assert.notStrictEqual(w2.id, w.id); asks.answer(ada, { id: w2.id, answer: 'no' }); assert.strictEqual((await q2).status, 'no'); assert.strictEqual((await ask()).status, 'no'); assert.deepStrictEqual(waits(), []);
+      now += 61000; const q3 = ask(); await soon(5); assert.strictEqual(waits().length, 1); assert.strictEqual((await q3).status, 'nowhere'); now += 181000; assert.deepStrictEqual(waits(), [], 'and it runs out');
+      for (let i = 0; i < 7; i++) await ask({ url: 'https://s' + i + '.example/' }); await assert.rejects(ask({ url: 'https://more.example/' }), /10 times/); assert.strictEqual((await ask({}, bob)).status, 'nowhere', 'for each member by themselves');
+      assert.ok(said.length && !said.some(l => /airbnb|example|tomorrow|Claude/.test(l)), said.join('; '));
+    } finally { global.setTimeout = real; }
+  });
+  await test('a password goes to the one page it was asked for, and never to what its tab went on to', () => {
+    let n = 0; for (const f of fs.readdirSync(EXT).filter(f => /\.js$/.test(f))) for (const [, call] of fs.readFileSync(path.join(EXT, f), 'utf8').matchAll(/tabs\.sendMessage\(([^\n]*)/g)) if (/password|fillNow|signIn/.test(call.split('catch')[0])) { n++; assert.ok(/\{ documentId: doc \}\)/.test(call) && /\bon: new URL\(at\)\.origin/.test(call), f + ': ' + call.slice(0, 160)); }
+    assert.strictEqual(n, 2); assert.ok(/msg\.on !== location\.origin\) return/.test(fs.readFileSync(path.join(EXT, 'content.js'), 'utf8')), 'and the page looks once more');
   });
   await test('a website\'s pages are those it lists itself, by section, and what it asks of programs is kept to', async () => {
     const { rulesOf, listIn, linksIn, pagesOf, sections, newest } = await import('../extension/pages.js'), at = p => 'https://a.example' + p, says = (...lines) => rulesOf(lines.join('\n'));

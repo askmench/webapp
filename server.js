@@ -1728,7 +1728,7 @@ pub.limitWith({ limits: LIMITS });
 
 /* ---------- values no list shows ---------- */
 // A link's value is shown by every list of links, except these: a member's email and phone (by their field), what a member keeps
-// on their Follow of an app (its key), and the value of any field placed under @PrivateValues on the ledger (a credential, a key,
+// on their Follow of an app (its key), and the value of any field or type of link placed under @PrivateValues on the ledger (a credential, a key,
 // a draft), and every field and kind of the model a connection writes what it brings in by (apps/3900164.pmsmodel.js). The code
 // that needs such a value reads it where it is; no list, page or download shows it.
 const SECRET_FIELDS = new Set([EMAIL, PHONE, ID.OLD_TWILIO_TOKEN, ID.OLD_TWILIO_SID, ID.OLD_PAYPAL_SECRET, ID.OLD_PAYPAL_ID]);      // the contacts, and four fields that once held service secrets
@@ -1754,7 +1754,7 @@ const privateFields = async () => Object.assign(privateValues, await made('the v
     kinds, listed: new Set(listed.filter(f => !custom.includes(f))) };
 })).fields;
 // whether a link's value is kept out of lists (call privateFields() once before, in the same request)
-const hiddenValue = r => !!r && (Number(r.type) === social.TYPE.follow || SECRET_FIELDS.has(Number(r.entity_in)) || privateValues.fields.has(Number(r.entity_in)));
+const hiddenValue = r => !!r && (Number(r.type) === social.TYPE.follow || SECRET_FIELDS.has(Number(r.entity_in)) || privateValues.fields.has(Number(r.entity_in)) || privateValues.fields.has(Number(r.type)));
 
 // One phone number, however it is typed or kept: "The +1 or 1 country code should not be required, and the + sign ...
 // should not be required. And those should map to the same phone numbers." A number is looked up in its plain form first
@@ -3227,13 +3227,13 @@ async function connectAsk(req, site, me, word) {
 // snapped to see what Mench holds that it speaks of
 const browserExt = require('./apps/7722704')({ q, pool, pub, born, siteKey, reader, api, webPages, shut: fileShut, apiMay,
   snap: { things, spaces, manage, keeps, may: mayMakeEntities, fresh: isFresh, bodies: (rows, me) => bodiesFor(rows, me), opens: me => newIntent.who(me), ai: { smallest: (...a) => ai.smallest(...a), aside: (...a) => ai.aside(...a) } },
-  keys: () => keys(),
+  keys: () => keys(), can: (...a) => rights.can(...a), agents: async me => (await keyList(me)).keys.filter(k => k.may !== 'read').length,
   vault: { list: me => sealed(me), act: (site, me, body) => sealedDo(site, me, body) }, told: (...x) => toldOfSafety(...x),
   enterApp: async () => applayer.enter(await appDir.find('ChromeExtension').catch(() => 0)), said: () => saidNow(),
   log: m => console.log(m), moved: () => { beat.at = 0; } });
 // What might be somebody else's doing in a member's name is told to them by email the moment it happens
-function toldOfSafety(site, me, what, name) {
-  (async () => { const m = require('./apps/7722704').letterOf(what, { name, link: hostOf(site) + await pathOf('ChromeExtension') }), no = m && await writeTo(me.id, { kind: 'safety', ...m, site }); if (no) console.log('[browser] member ' + me.id + ' was not emailed (' + what + '): ' + reach.WHY[no]); })()
+function toldOfSafety(site, me, what, name, space) {
+  (async () => { const m = require('./apps/7722704').letterOf(what, { name, space, link: hostOf(site) + await pathOf('ChromeExtension') }), no = m && await writeTo(me.id, { kind: 'safety', ...m, site }); if (no) console.log('[browser] member ' + me.id + ' was not emailed (' + what + '): ' + reach.WHY[no]); })()
     .catch(e => console.error('[browser] member ' + me.id + ' was not emailed (' + what + '): ' + quiet(e)));
 }
 /* ---------- the doors: what is written through each address (POST), and who may go through it ----------
@@ -3280,7 +3280,7 @@ const DOORS = new Map(Object.entries({
     // (what an AI makes of a draft is a help while writing: where it could not be read, the draft goes on without it)
     'ai/read': (site, me, body) => ai.readDraft(site, me, body).catch(draftUnread), 'ai/things': (site, me, body) => ai.draftThings(site, me, body).catch(draftUnread),
     'ai/hashtag': (site, me, body) => ai.tagDraft(site, me, body).catch(e => { console.error('[ai] a hashtag for a draft: ' + quiet(e)); return { ok: true, none: 'answer' }; }),
-    'contextserver/remember': (site, me, body) => ctxServer.remember(site, me, body),
+    'contextserver/remember': (site, me, body) => ctxServer.remember(site, me, body), signin: (site, me, body) => browserExt.asks.ask(me, body),      // (an AI model that works in its member's browser asks to sign in: apps/7722704.asks.js)
     // connections, and what comes in through them
     'pms/connect': (site, me, body, x) => pms.connect(site, me, { ...body, origin: cameAt(x.req) }), 'pms/signin': (site, me, body, x) => pms.signin(site, me, { ...body, origin: cameAt(x.req) }),      // (the address an app's maker sends the member back to is this site's own, never one the page names)
     'pms/preview': (site, me, body) => pms.preview(site, me, body), 'pms/import': (site, me, body) => pms.importNow(site, me, body), 'pms/stop': (site, me, body) => pms.stop(site, me, body), 'pms/update': (site, me, body) => pms.update(site, me, body),
@@ -3339,7 +3339,7 @@ const DOORS = new Map(Object.entries({
 const DOING = { messages: 'messages', inbox: 'messages', msg: 'messages', agreements: 'agreements', drive: 'drive', invoices: 'paypalinvoice', paypalinvoice: 'paypalinvoice', notifications: 'notifications', work: 'notifications', phone: 'notifications', tasks: 'tasks', 'tasks/checkoutsync': '', 'tasks/checkoutsetup': '',
   loops: 'loops', background: 'backgroundview', testcases: 'testcases', 'ai/usage': 'aiusage', 'ai/limit': 'aiusage', 'ai/feature': 'aiusage', contextserver: 'contextserver', reservations: 'reservations', listings: 'listings', people: 'people', listingchannels: 'listingchannels',
   licenses: 'licenses', unassign: 'unassign', supplyorders: 'supplyorders', directrentals: 'directrentals', channels: 'channels', geniebilling: 'geniebilling', genieai: 'genieai', skills: 'skill', multicalendar: 'multicalendar', taskmapper: 'taskmapper', customfields: 'customfields',
-  payroll: 'payroll', domains: 'domains', calendar: 'calendar', 'calendar/count': '', keys: 'api', duplicatecontacts: 'duplicatecontacts', duplicateentities: 'sourceduplicates', allmodels: 'allmodels', chromeextension: 'chromeextension', customagents: 'customagents', shareresults: 'shareresults',
+  payroll: 'payroll', domains: 'domains', calendar: 'calendar', 'calendar/count': '', keys: 'api', duplicatecontacts: 'duplicatecontacts', duplicateentities: 'sourceduplicates', allmodels: 'allmodels', chromeextension: 'chromeextension', signin: 'chromeextension', customagents: 'customagents', shareresults: 'shareresults',
   modelarena: 'modelarena', distill: 'distill', knowledgesources: 'knowledgesources', mydata: 'mydata', fork: 'fork', loginas: 'loginas', 'loginas/back': '', vault: 'credentials', stats: 'stats', feed: 'feed', superpowers: 'superpowers', firststeps: 'firststeps', aichats: 'aichats',
   saved: 'saved', created: 'recentlycreated', tofollow: 'whotofollow', sheet: 'sheet', document: 'doc', discover: 'tree', reports: 'moderation' };
 const appAt = path => DOING[path] ?? DOING[path.split('/')[0]] ?? '';

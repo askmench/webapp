@@ -88,7 +88,7 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
   });
 
   await test('writing asks the site at its own addresses, and nowhere else', async () => {
-    const MAY = [/^\/api\/intents$/, /^\/api\/act$/, /^\/api\/manage\/entity$/, /^\/api\/manage\/entity\/7$/, /^\/api\/manage\/link$/, /^\/api\/manage\/link\/77\/remove$/, /^\/api\/manage\/(intent|entity)\/9\/remove$/, /^\/api\/contextserver\/remember$/];
+    const MAY = [/^\/api\/intents$/, /^\/api\/act$/, /^\/api\/manage\/entity$/, /^\/api\/manage\/entity\/7$/, /^\/api\/manage\/link$/, /^\/api\/manage\/link\/77\/remove$/, /^\/api\/manage\/(intent|entity)\/9\/remove$/, /^\/api\/contextserver\/remember$/, /^\/api\/signin$/];
     for (const e of api.ENDPOINTS.filter(x => x.needs === 'write' || x.needs === 'admin')) for (const m of e.methods || [e.method]) {
       const r = request(m, filled(e), { body: bodyOf(e), query: 'confirm=' + (e.key === 'APIRemoveUser' ? 'Cora' : 'Tag') });
       const out = await r.run(), wrote = r.calls.filter(c => c.method !== 'GET');

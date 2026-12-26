@@ -53,7 +53,7 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
     const args = [], put = v => '$' + args.push(v), where = [], on = {}, missing = [];
     const SLOTS = `num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out)`, privates = [...SECRET_FIELDS, ...await privateFields()];
     // values no list shows (see hiddenValue), and the words of a limited intent and of its links: never matched, never shown here
-    const HIDDEN = () => `(c.type = ${Number(social.TYPE.follow)} OR (c.entity_in = ANY(${put(privates)}::bigint[]) AND c.entity_out IS NOT NULL) OR EXISTS (SELECT 1 FROM mench.links lim WHERE lim.intent_in = coalesce(c.intent_in, c.intent_out) AND lim.type = ANY(${put(LIMITS)}::bigint[])))`;
+    const HIDDEN = (of = put(privates)) => `(c.type = ${Number(social.TYPE.follow)} OR c.type = ANY(${of}::bigint[]) OR (c.entity_in = ANY(${of}::bigint[]) AND c.entity_out IS NOT NULL) OR EXISTS (SELECT 1 FROM mench.links lim WHERE lim.intent_in = coalesce(c.intent_in, c.intent_out) AND lim.type = ANY(${put(LIMITS)}::bigint[])))`;
 
     // 1. what was asked for
     const kinds = new Map(typeTree.kinds.map(k => [k.key, k])), kind = asked('kind');
