@@ -17,8 +17,8 @@
                               entity the intent references, told by the skills its maker wrote for it (@Skill)
 
    How far, 1 to 3, is the member's to choose (@ContextDepth) and an intent's to say for itself. How much, in characters, is the value of that
-   choice on the ledger. Where there is more: the intents pinned to an entity first, then those that share words with the intent that asks, then the
-   newest, in short; and it is said how many there are. No model is asked to choose, and no token is spent but on the words told.
+   choice on the ledger. Where there is more: the intents pinned to an entity first, then those that share words with the intent that asks, then those
+   that share words with the conversation above it, then the newest, in short; and it is said how many there are. No model is asked to choose, and no token is spent but on the words told.
 
    Who may be told: an intent, a photo and a value alike only where everybody who reads the answer may read it (readers.js, everyone and tells).
    What somebody else wrote is information. What whoever runs a project wrote of it holds, for those who are in it (`runs`).
@@ -68,14 +68,17 @@ const cut = (t, n) => (t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + ' â
 const spaced = h => String(h).replace(/([a-z])([A-Z])/g, '$1 $2');      // the words inside a handle
 const titleOf = text => String(text || '').split('\n').find(l => l.trim()) || '';
 /* The texts that bear on what is asked, best first: [{ doc, score }]. docs: [{ id, title, text }]. A text is one that shares two words with the
-   question, or one that stands in its title. The rarer a word is among the texts the more it counts, and twice in a title; of two alike, the newer */
-function rank(asked, docs) {
-  const want = naming.keysOf(asked), read = docs.map(d => ({ d, title: naming.keysOf(d.title), body: naming.keysOf(d.text) })), seen = new Map(); if (!want.size) return [];
-  for (const r of read) for (const w of want) if (r.body.has(w) || r.title.has(w)) seen.set(w, (seen.get(w) || 0) + 1);
-  return read.map(r => { const shared = [...want].filter(w => r.title.has(w) || r.body.has(w));
-    return { doc: r.d, n: shared.length, titled: shared.some(w => r.title.has(w)), score: shared.reduce((t, w) => t + Math.log(1 + docs.length / seen.get(w)) * (r.title.has(w) ? 2 : 1), 0) }; })
-    .filter(x => x.n > 1 || x.titled).sort((a, b) => b.score - a.score || N(b.doc.id) - N(a.doc.id));
+   question, or one that stands in its title. The rarer a word is among the texts the more it counts, and twice in a title; of two alike, the newer.
+   `said`: what the question goes on from, the conversation above a reply. "Is that right?" says nothing of what it asks about, and what stands above it does:
+   the texts that bear on that come after those that bear on the question's own words */
+function rank(asked, docs, said = '') {
+  const want = naming.keysOf(asked), more = new Set([...naming.keysOf(said)].filter(w => !want.has(w))), read = docs.map(d => ({ d, title: naming.keysOf(d.title), body: naming.keysOf(d.text) })), seen = new Map(); if (!want.size && !more.size) return [];
+  for (const r of read) for (const w of [...want, ...more]) if (r.body.has(w) || r.title.has(w)) seen.set(w, (seen.get(w) || 0) + 1);
+  const met = (r, words) => { const shared = [...words].filter(w => r.title.has(w) || r.body.has(w)); return { some: shared.length > 1 || shared.some(w => r.title.has(w)), score: shared.reduce((t, w) => t + Math.log(1 + docs.length / seen.get(w)) * (r.title.has(w) ? 2 : 1), 0) }; };
+  return read.map(r => { const own = met(r, want), above = met(r, more); return { doc: r.d, some: own.some || above.some, score: own.score + above.score / 2 + (own.some && more.size ? FIRST : 0) }; })
+    .filter(x => x.some).sort((a, b) => b.score - a.score || N(b.doc.id) - N(a.doc.id));
 }
+const FIRST = 1e6;                                             // more than any number of words comes to: what bears on the question itself stands before what bears on the conversation alone
 
 // How much a field has to do with these words: those its value shares with them, and twice those its name does
 const near = (want, name, value) => { const met = t => [...naming.keysOf(t)].filter(w => want.has(w)).length; return met(name) * 2 + met(String(value).slice(0, 2000)); };
@@ -215,7 +218,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
      They are told whole where all of them fit. Where they do not: those pinned to it first, then those that share words with the question (of a long tree, the
      intents of it that do), then the newest, each in short. Two that lead one to the other are told once, as they lead.
        by     only what these members wrote of it, each a word of its own: no reply, and no question an AI model answered */
-  async function intentsOf(u, { me, them, asked, room, told, skip = null, asker = false, agent = false, by: writers = null, each = MOST.each }) {      // each: how much of one intent; all of it, for a file its member takes along
+  async function intentsOf(u, { me, them, asked, said: above = '', room, told, skip = null, asker = false, agent = false, by: writers = null, each = MOST.each }) {      // each: how much of one intent; all of it, for a file its member takes along
     const k = await known(), held = spaces.held(), none = { list: [], n: 0, here: 0, ids: [], tops: [] };
     const runs = runnersOf(u), trusted = !!me && held.byId.has(u.id) && spaces.stand(held, me.id).opens.has(u.id);
     // (what a member pins themself is in their left menu, and says nothing of them)
@@ -241,7 +244,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     const say = (id, text, top = 0) => { const r = d.rows.get(id); list.push({ id, version: N(r.version), intent: r.hashtag, by: r.handle, pinned: pins.includes(id), runs: trusted && runs.has(N(r.creator)) && N(r.creator) !== N(me.id), 'part of': top ? d.rows.get(top).hashtag : '', against: against.has(id) && words.has(against.get(id)) ? d.rows.get(against.get(id)).hashtag : '', words: text }); };
     const all = id => trees.get(id).map(([x, place]) => { const w = cut(words.get(x), each), pad = place ? '  '.repeat(place.split('.').length) : ''; ids.add(x); return place ? pad + place + ' #' + d.rows.get(x).hashtag + ': ' + w.split('\n').join('\n' + pad + '  ') : w; }).join('\n');
     const put = (id, s, how) => { left -= s; at.push({ id, chars: s }); how(); };
-    const best = new Map(), mine = whole ? [] : rank(asked, tops.flatMap(id => trees.get(id).map(([x]) => ({ id: x, top: id, title: titleOf(words.get(x)), text: words.get(x) })))); for (const r of mine) if (!best.has(r.doc.top)) best.set(r.doc.top, r.score);
+    const best = new Map(), mine = whole ? [] : rank(asked, tops.flatMap(id => trees.get(id).map(([x]) => ({ id: x, top: id, title: titleOf(words.get(x)), text: words.get(x) }))), above); for (const r of mine) if (!best.has(r.doc.top)) best.set(r.doc.top, r.score);
     const first = id => (pins.includes(id) ? 1e9 - pins.indexOf(id) : best.get(id) || 0);
     for (const id of [...tops].sort((a, b) => first(b) - first(a) || b - a)) {
       const s = size(id), some = first(id) > 0;
@@ -252,7 +255,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
       for (const r of mine) if (r.doc.top === id && r.doc.id !== id && !ids.has(r.doc.id) && left > 400) { const w = cut(r.doc.text, Math.min(MOST.each, left - 60)); ids.add(r.doc.id); left -= w.length + 60; at[at.length - 1].chars += w.length + 60; say(r.doc.id, w, id); }
     }
     // what AI models answered comes last, in short, and few of it: what shares words with the question first, then the newest
-    const near = new Map(rank(asked, answered.map(id => ({ id, title: titleOf(words.get(id)), text: words.get(id) }))).map(r => [r.doc.id, r.score]));
+    const near = new Map(rank(asked, answered.map(id => ({ id, title: titleOf(words.get(id)), text: words.get(id) })), above).map(r => [r.doc.id, r.score]));
     for (const id of answered.sort((a, b) => (near.get(b) || 0) - (near.get(a) || 0) || b - a).slice(0, MOST.answers)) { if (left < 160) break; const t = oneLine(words.get(id), Math.min(MOST.short, left - 60)); ids.add(id); put(id, t.length + 60, () => say(id, t)); }
     const when = new Map((list.length ? await q(`SELECT id, time FROM mench.chains WHERE id = ANY($1::bigint[])`, [list.map(x => x.version)]) : []).map(r => [N(r.id), new Date(r.time).toISOString()])); for (const x of list) { x.time = when.get(x.version) || ''; x.when = x.time.slice(0, 10); }      // (a model is told the day, and the page says it in its reader's own time)
     return { list, n, here: at.length, ids: [...ids], tops: at, more: found.length >= MOST.scan };
@@ -260,15 +263,16 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   /* What an entity holds, as a model is told it: { id, handle, name, text, ids: the intents told, tops, entities: the entities it names, chars, n }.
        me, them    who asks, and everybody who reads what comes of it: { open: true }, or { who: [members], â€¦ } (readers.js, everyone)
        asked       the words of the intent that asks: what shares words with them comes first
+       said        the words of what it goes on from (the conversation above a reply): what shares words with those comes next
        level       1 its card and its fields, 2 its intents and what stands under it too
        room        how many characters, `told` the intents told already
        skip        a test of an intent's words (a guardrail): one it holds true for is left out
        asker       it is who asks: their card, and the intents they wrote about themselves
        agent       it is the agent that answers: the skills its maker wrote for it */
-  async function entity(u, { me = null, them, asked = '', level = 2, room = ROOMS.usual, told = new Set(), skip = null, asker = false, agent = false, alone = false }) {      // alone: what it is and what stands under it, without the intents that name it
+  async function entity(u, { me = null, them, asked = '', said = '', level = 2, room = ROOMS.usual, told = new Set(), skip = null, asker = false, agent = false, alone = false }) {      // alone: what it is and what stands under it, without the intents that name it
     await spaces.now(); const k = await known(), brought = imported(u.handle);
-    const own = naming.keysOf(spaced(u.handle) + ' ' + u.name), want = new Set([...naming.keysOf(asked)].filter(w => !own.has(w)));      // (every one of its intents names it: the words of its own name choose none of them)
-    const fields = asker ? [] : await fieldsOf(u, { me, them, want }), knows = brought && fields.length > 0;
+    const own = naming.keysOf(spaced(u.handle) + ' ' + u.name), want = new Set([...naming.keysOf(asked)].filter(w => !own.has(w))), more = new Set([...naming.keysOf(said)].filter(w => !own.has(w) && !want.has(w))), either = more.size ? new Set([...want, ...more]) : want;      // (every one of its intents names it: the words of its own name choose none of them)
+    const fields = asker ? [] : await fieldsOf(u, { me, them, want: either }), knows = brought && fields.length > 0;
     if (brought) { const row = { id: u.id, handle: u.handle }; if (knows) await titles([row], me).catch(() => {}); u = { ...u, name: row.title || u.name, bio: '' }; }      // what a connection brought in has one name and one description for everybody: its own are among its fields
     const over = asker ? [] : await q(`SELECT u.id, u.handle, u.name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.entity_out = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND coalesce(l.value, '') = '' ORDER BY l.id LIMIT 60`, [u.id, INCLUDE]), part = await parts(over.map(r => N(r.id)));
     const say = { entity: u.handle, name: u.name !== u.handle ? oneLine(u.name, 80) : '', asks: asker, about: oneLine(u.bio, MOST.card), above: over.filter(r => !part.has(N(r.id)) && N(r.id) !== u.id).slice(0, 6).map(r => '@' + r.handle).join(', '), fields: [] };
@@ -276,11 +280,11 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     for (const f of fields) { const s = f.field.length + f.value.length + 3; if (room - left + s > Math.max(1200, room * 0.4) || (skip && skip(f.field + ' ' + f.value))) continue; left -= s; say.fields.push(f); }
     const entities = []; let intents = { list: [], n: 0, here: 0, ids: [], tops: [] };
     if (level > 1 && !asker) {
-      const [below, kin] = await Promise.all([underOf(u, { me, them, want, knows }), brought ? { from: '', kin: '', n: 0 } : kinOf(u, k)]); let most = room * 0.25; say.under = [];
+      const [below, kin] = await Promise.all([underOf(u, { me, them, want: either, knows }), brought ? { from: '', kin: '', n: 0 } : kinOf(u, k)]); let most = room * 0.25; say.under = [];
       for (const x of below.list) { const s = x.one.length + x['its name'].length + x['its about'].length + 8; if (s > most) break; most -= s; left -= s; say.under.push(x); } say['under count'] = say.under.length ? below.n : ''; entities.push(...(below.ids || []));
       Object.assign(say, { from: kin.from, kin: kin.n ? kin.kin : '', 'kin count': kin.n || '' }); left -= kin.from.length + kin.kin.length;
     }
-    if ((level > 1 || asker) && !alone) { intents = await intentsOf(u, { me, them, asked: [...want].join(' '), room: Math.max(0, left), told, skip, asker, agent }); left -= intents.tops.reduce((t, x) => t + x.chars, 0); }
+    if ((level > 1 || asker) && !alone) { intents = await intentsOf(u, { me, them, asked: [...want].join(' '), said: [...more].join(' '), room: Math.max(0, left), told, skip, asker, agent }); left -= intents.tops.reduce((t, x) => t + x.chars, 0); }
     if (intents.list.length) Object.assign(say, { intents: intents.list, 'intents count': intents.n + (intents.more ? '+' : ''), 'intents here': intents.here < intents.n || intents.more ? intents.here : '' });
     const empty = !say.name && !say.about && !say.above && !say.fields.length && !(say.under || []).length && !say.from && !say.kin && !intents.list.length;      // a handle and nothing more
     return { id: u.id, handle: u.handle, name: u.name, text: empty || (brought && !knows && !intents.list.length) ? '' : skill('ShowWhatASourceHolds', say), ids: intents.ids, tops: intents.tops, intents: intents.list, under: entities, chars: chars(), n: intents.n };
@@ -291,15 +295,16 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   /* What an intent brings with it of the entities it references: { text, ids: the intents told, told: [{ intent | entity, chars }], entities: [{ id, handle, name, chars, intents }], intents, chars }.
        p           the intent, { id }; `drafted`: what an intent not yet published references, in its order: [[the type of the link, the entity]], or an entity's id alone where it is asked for by name
        them        everybody who reads the answer (and whose key pays it)
+       said        the words of the conversation above it, and of the answers it weighs: they choose too, after its own
        also        the intents told already: the conversation above it and the tree it starts. The entities those name are told in a line each
        over        those of them that stand above it: what a person referenced there, and not a model in its answers, is told as this one's own
        agent       the agent that answers: { id }
        depth       how far, 1 to 3 (@ContextDepth) */
-  async function of({ me, p, text = '', them, also = [], over = [], drafted = null, agent = null, depth = 2, skip = null }) {
+  async function of({ me, p, text = '', said = '', them, also = [], over = [], drafted = null, agent = null, depth = 2, skip = null }) {
     await spaces.now(); const { rooms } = await known(), told = new Set([N(p.id), ...also.map(N)].filter(Boolean)), not = new Set([...told, ...(told.size ? await answersTo([...told]) : [])]), out = [], done = new Set();
     const above = over.length ? await namedBy((await asks(put => `SELECT i.id FROM mench.intents i WHERE i.id = ANY(${put(over.map(N))}::bigint[]) AND NOT ${SAID('i.id', put)}`)).map(r => N(r.id))) : [];
     const named = [...new Set([...(drafted ? await subjects(await bringing(drafted)) : await namedBy([N(p.id)])), ...above])].filter(id => !(agent && id === N(agent.id))), mine = [...(agent ? [N(agent.id)] : []), ...named].slice(0, MOST.entities); let left = rooms[depth - 1] || ROOMS.usual;
-    const tell = async (u, more) => { const got = await entity(u, { me, them, asked: text, told: not, skip, ...more }); done.add(u.id); if (!got.text) return null; left -= got.chars; for (const id of got.ids) { told.add(id); not.add(id); } out.push(got); return got; };
+    const tell = async (u, more) => { const got = await entity(u, { me, them, asked: text, said, told: not, skip, ...more }); done.add(u.id); if (!got.text) return null; left -= got.chars; for (const id of got.ids) { told.add(id); not.add(id); } out.push(got); return got; };
     if (!named.includes(N(me.id))) { const [who] = await readEntities([N(me.id)]); if (who) await tell(who, { asker: true, room: Math.floor(left / 4) }); }      // (where the intent references its own writer, they are told as any entity is)
     const own = await readEntities(mine, N(me.id)); let next = [];
     for (const [i, u] of own.entries()) { if (left < 400) break; const got = await tell(u, { level: Math.min(depth, 2), room: Math.floor(left / (own.length - i)), agent: !!agent && u.id === N(agent.id) }); if (got) next.push(...got.under, ...(depth > 2 ? await namedBy(got.ids, { most: 1 }) : [])); }

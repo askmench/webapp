@@ -31,6 +31,8 @@ Intents {{if asks}}they wrote of themselves{{else}}about it{{end}}, {{intents co
     assert.deepStrictEqual(C.rank('Key?', docs).map(x => x.doc.id), [3], 'one word shared counts where it stands in the title, and nowhere else');
     assert.deepStrictEqual(C.rank('parking lane', docs).map(x => x.doc.id)[0], 1); assert.deepStrictEqual(C.rank('', docs), []); assert.deepStrictEqual(C.rank('nothing of it', docs), []);
     assert.deepStrictEqual(C.rank('The boiler', [{ id: 5, title: 'Boiler', text: 'Boiler' }, { id: 9, title: 'Boiler', text: 'Boiler' }]).map(x => x.doc.id), [9, 5]);
+    assert.deepStrictEqual(C.rank('Is that right?', docs), []); assert.deepStrictEqual(C.rank('Is that right?', docs, 'Where do guests find the key?').map(x => x.doc.id), [2, 3], 'a reply that says nothing of what it is about is about what stands above it');
+    assert.deepStrictEqual(C.rank('Weather?', docs, 'Where do guests find the key by the lane?').map(x => x.doc.id)[0], 4, 'what bears on its own words stands first, however much more bears on what was said before');
   });
   await test('no text a model is told is typed here, and nothing is written but what an answer was told', () => {
     const own = fs.readFileSync(path.join(__dirname, 'context.js'), 'utf8'); assert.strictEqual((own.match(/mench\.append\(/g) || []).length, 1); assert.ok(!/UPDATE |DELETE /.test(own));
@@ -95,6 +97,7 @@ async function whole(url) {
     await test('where there is not room for all of them: those that share words with the question whole, then the newest in short, and it is said how many there are', async () => {
       for (let i = 0; i < 12; i++) await intent('Log' + i, 'Day ' + i + ' at the desk. ' + 'Nothing much was said of it. '.repeat(20), { at: ['Mill'] }); await intent('Pump', 'The pump behind the wheel needs oil every month. ' + 'It is an old pump. '.repeat(20), { at: ['Mill'] });
       const got = await src$('Mill', { asked: 'What does the pump need?', room: 3000 }); assert.strictEqual(tags(got)[0], 'Pump'); assert.ok(got.tops.length < got.n && got.n === 15, got.tops.length + ' of ' + got.n); assert.ok(got.text.includes('15 in all, ' + got.tops.length + ' of them here')); assert.ok(got.chars <= 3000, String(got.chars)); assert.ok(got.intents[1].words.length <= C.MOST.short + 3);
+      const long = async o => (await src$('Mill', { asked: 'Is that right?', room: 3000, ...o })).intents.find(x => x.intent === 'Pump').words.length > C.MOST.short + 3; assert.deepStrictEqual([await long({ said: 'What does the pump need?\nOil, every month.' }), await long({})], [true, false], 'a reply is told whole what bears on the question above it');
     });
     await test('an intent brings of whoever asks what they wrote of themselves, and nothing others wrote of them', async () => {
       const ask = await intent('Ask', 'Which vacuum should I buy?', { at: ['Claude'], to: ['Shervin'] }), got = await c.of({ me, p: { id: ask }, text: 'Which vacuum should I buy?', them: await readers.everyone({ id: ask }) });

@@ -670,7 +670,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       const names = await pub.lookup(q, [p.body], []), files = [...(await filesOf(p.id)).slice(0, 12), ...tree.files];
       const over = await talkOver(me, p, them), heard = talks.fit(over.intents);
       const through = acts && !me.viaKey && !me.viaLoop ? (await acts.named(me, p.id).catch(() => [])).length > 0 : false;
-      const text = pub.named(String(p.body || ''), names).trim(), told = await toldFor(me, p, text, g, { also: [...over.ids, ...tree.ids], over: over.ids });      // what it will be told is part of what it costs
+      const text = pub.named(String(p.body || ''), names).trim(), told = await toldFor(me, p, text, g, { said: saidIn(heard), also: [...over.ids, ...tree.ids], over: over.ids });      // what it will be told is part of what it costs
       const s = shapeOf(me, text, { tree, files: [...over.intents.flatMap(n => n.files), ...files], thread: over.depth, through, extra: Math.min(told.chars, 60000) + heard.chars, asks: await askedBy(p.id) });
       if (boxApp) s.need.code = true;                         // the intent asks for the sandbox: kept to the models that can run code, where one can
       return s;
@@ -893,11 +893,11 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   // What an intent brings of the entities it references (context.js), and its member's connections in a line each: read once for the choosing
   // and for every model one intent asks, kept twenty seconds. What holds a word its member never sends is left out (guard.js)
   const toldMemo = new Map(), NOTHING = { text: '', ids: [], told: [], entities: [], intents: 0, chars: 0, line: null };
-  function toldFor(me, p, text, g, { agent = null, also = [], over = [], pays = me.id } = {}) {      // agent: the custom agent that answers; also: the other intents the answer is told; over: those above it in the conversation; pays: whose key pays, who reads it too
-    const k = [me.id, p.id, agent ? agent.id : 0, pays].join(':'), had = toldMemo.get(k); if (had && Date.now() - had.at < 20000) return had.told;
+  function toldFor(me, p, text, g, { said = '', agent = null, also = [], over = [], pays = me.id } = {}) {      // said: the words of the conversation above it, and of the answers it weighs; agent: the custom agent that answers; also: the other intents the answer is told; over: those above it in the conversation; pays: whose key pays, who reads it too
+    const k = [me.id, p.id, agent ? agent.id : 0, pays, said.length].join(':'), had = toldMemo.get(k); if (had && Date.now() - had.at < 20000) return had.told;
     const told = (async () => {
       const never = g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null, them = await readers.everyone({ id: p.id, also: [pays] });
-      const got = await context.of({ me, p, text, them, also, over, agent, depth: (await harnessOf(me, p.id)).depth, skip: never }), line = await lineFor(me, { them, spaces: await spacesFor(me, p.id), agent, never });
+      const got = await context.of({ me, p, text, said, them, also, over, agent, depth: (await harnessOf(me, p.id)).depth, skip: never }), line = await lineFor(me, { them, spaces: await spacesFor(me, p.id), agent, never });
       return { ...got, line, chars: got.chars + (line ? line.chars : 0) };
     })().catch(e => { log('[ai] what #' + p.hashtag + ' brings with it could not be read: ' + String(e && e.message).slice(0, 160)); return NOTHING; });
     if (toldMemo.size > 500) toldMemo.clear();
@@ -1167,10 +1167,11 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     talkMemo.set(k, { at: Date.now(), got }); got.catch(() => talkMemo.delete(k));
     return got;
   }
+  const saidIn = f => f.intents.map(n => [n.hashtag, n.words, ...n.ideas.map(x => x.words)].join('\n')).join('\n');      // the words of a conversation, as far as it is told (talks.fit)
   async function talkTold(app, t) {
     const own = app ? new Set([app.id, ...(await listedOn(app).catch(() => [])).map(v => v.id)]) : new Set(), f = talks.fit(t.intents);
     const intents = f.intents.map(n => ({ intent: n.hashtag, by: n.by, answers: n.answers, you: own.has(n.creator), short: n.short, gap: (n.gap || 0) + (n === f.intents[1] ? t.passed : 0), hidden: n.hidden, words: n.words, parts: n.ideas.length, about: n.idea, ideas: n.ideas.map(x => ({ idea: x.hashtag, says: x.words })) }));
-    return { ...f, left: f.left + t.passed, whole: f.whole && !t.passed, text: f.intents.map(n => [n.hashtag, n.words, ...n.ideas.map(x => x.words)].join('\n')).join('\n'), say: files => (intents.length ? skill('ShowAConversationFromItsFirstNote', { intents, files: (files || []).map(x => '- ' + x).join('\n') }) : '') };
+    return { ...f, left: f.left + t.passed, whole: f.whole && !t.passed, text: saidIn(f), say: files => (intents.length ? skill('ShowAConversationFromItsFirstNote', { intents, files: (files || []).map(x => '- ' + x).join('\n') }) : '') };
   }
   // of these pictures and videos, the ones an AI made: their entity was written by a version of an AI app, or by the app itself. Only those are changed or gone on from: a photo a member took is not
   async function madeIn(files) {
@@ -1222,7 +1223,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     // a run of a loop whose writer turned its notebook on: this app is told what it wrote down on the last one, where no agent's notebook is told (apps/7694826.js)
     const ledger = me.viaLoop && me.loopTag && String(p.hashtag).toLowerCase() === String(me.loopTag).toLowerCase() && !(notebook && notebook.on) && !via.rank && !via.flow && !via.team && !via.teamSaid ? await agents.loopBook(me, p.id, app.id, { among: via.together ? via.together.size : 0, standsFor: [...(via.tried || [])][0] }).catch(() => null) : null;
     const book = ledger && ledger.on ? { ...ledger, text: never(ledger.text) ? '' : ledger.text } : null;
-    const told = await toldFor(me, p, say(p.body), g, { agent, also: [...talk.ids, ...tree.ids], over: talk.ids, pays: payer });      // the entities it references, and what the ledger holds of each (context.js)
+    const told = await toldFor(me, p, say(p.body), g, { said: [heard.text, arenaSaid].filter(Boolean).join('\n'), agent, also: [...talk.ids, ...tree.ids], over: talk.ids, pays: payer });      // the entities it references, and what the ledger holds of each (context.js)
     spoken.beside.push(...told.ids, ...(notebook ? notebook.from : []));
     for (const id of told.ids) threadIds.add(id);
     for (const id of via.teamIds || []) threadIds.add(id);      // a team's lead may point to each part's answer
@@ -1797,7 +1798,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     guardFor: async me => { const g = await guardOf(me, []); return { never: g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null, mask: t => g.mask.out(String(t || '')) }; },
     depthOf: async me => (await harnessOf(me)).depth,        // how far what an intent of theirs references is followed (@ContextDepth; context.js)
     // what a question in this intent brings of the entities it references, as an answer to it would be told, for everybody of `them` to read (apps/7723776.js)
-    toldOf: async (me, id, text, them) => { const over = await talkOver(me, { id }, them), tree = await treeOf(me, { id }, them); return context.of({ me, p: { id }, text, them, also: [...over.ids, ...tree.ids], over: over.ids, depth: (await harnessOf(me, id)).depth }); },
+    toldOf: async (me, id, text, them) => { const over = await talkOver(me, { id }, them), tree = await treeOf(me, { id }, them); return context.of({ me, p: { id }, text, said: saidIn(talks.fit(over.intents)), them, also: [...over.ids, ...tree.ids], over: over.ids, depth: (await harnessOf(me, id)).depth }); },
     connectionsFor: me => connectionsLine({ me, outside: true }),      // the connections line as an app outside Mench is given it (apps/7694841.js)
     answeredFor,
     resolveModel: async (me, typed) => features.resolve(me, typed ? await features.choiceId(me, typed) : 0), modelChoices: me => features.choices(me),      // who answers for a member: the app or version they name, else their Default AI (apps/7694817.js)
