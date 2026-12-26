@@ -7,7 +7,7 @@ const born = require('../born'), claimsOf = require('../claims'), mail = require
   spaces = require('../spaces'), livepages = require('./3900252.livepages'), loops = require('./3904406'),
   cron = require('./3904406.cron');
 const Sx = require('../say');
-const { may, refused } = require('../rights');
+const { may, refused } = require('../rights'), { STATS } = require('../ids');
 
 const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage' });
 module.exports = ({ ALL_OF, DEV, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout,
@@ -63,9 +63,11 @@ module.exports = ({ ALL_OF, DEV, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, b
     const referenced = !!mailer && (await q(`SELECT 1 FROM mench.links WHERE intent_in = $1 AND entity_in = $2 AND entity_out IS NULL AND intent_out IS NULL LIMIT 1`, [loop.intent, mailer.id])).length > 0;
     const older = !referenced && !!mailer && loops.olderThan(loop.intent, mailer.id), [was] = older ? await q(`SELECT body FROM mench.intents WHERE id = $1`, [loop.intent]) : [];
     const email = loops.emails({ referenced, intent: loop.intent, mailer: mailer ? mailer.id : 0, words: older ? ownWords(was && was.body) : '' });
-    // the ledger's numbers take the database five seconds to count, so they are counted for a loop that asks somebody, and for no other
+    // the ledger's numbers take the database five seconds to count, and a model that is told them says them whatever it was asked. So they are for a loop that
+    // asks somebody and references @Stats, and for one written before @EmailAnswer was, which nobody had told to
     const refs = await loopRefs(loop.intent), asks = refs.length > 0 && ((await ai.modelsAmong(refs).catch(() => [])).length > 0 || (await ai.apps().catch(() => [])).some(a => refs.includes(Number(a.id))));
-    const rows = asks && await holds(me.id, 'SuperpowerOfIdeation').catch(() => false) ? await ledgerWeek() : null, [l] = email ? await q(`SELECT handle FROM mench.entities WHERE id = $1`, [(await born.idsOf(q, ['Loops'])).loops || 0]) : [], n = v => v.toLocaleString('en-US');
+    const counts = refs.includes(STATS) || (!!mailer && loops.olderThan(loop.intent, mailer.id));
+    const rows = asks && counts && await holds(me.id, 'SuperpowerOfIdeation').catch(() => false) ? await ledgerWeek() : null, [l] = email ? await q(`SELECT handle FROM mench.entities WHERE id = $1`, [(await born.idsOf(q, ['Loops'])).loops || 0]) : [], n = v => v.toLocaleString('en-US');
     const told = core('AnswerALoopWithTrueNumbers', { numbers: rows ? rows.map(r => ({ name: r.name, now: n(r.now), before: n(r.before), growth: mail.pct(r.growth) })) : [], email, loops: l ? l.handle : 'Loops' });
     return { told, rows, email };
   }

@@ -36,7 +36,9 @@ module.exports = {
     ['AIUsage', 'AnswerCutShort']
   ],
   /** @type {any[][]} */ his: [],
-  /** @type {any[]} */ changes: [],
+  /** @type {any[]} */ changes: [
+    { intent: 'AnswerALoopWithTrueNumbers', was: "the writer of this {intent} does not hold the {superpower} of {Ideation}, which is what opens them. Say so", now: "they go to {a loop} that references @Stats and whose writer holds the {superpower} of {Ideation}. Say so", by: '' }
+  ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: []
