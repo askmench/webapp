@@ -32,34 +32,165 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    { handle: 'AIKeyPage', name: 'Where a Key Is Made', cover: 'far fa-key', under: [['AIAppProfile', 3], ['URL', null, 'https://platform.example.com/keys'], ['DynamicInputField']], bio: "The page where {a member} makes a key of this maker, https. The window that connects its {models} leads there." },
-    { handle: 'AILargestPicture', name: 'Largest Picture in MB', cover: 'far fa-image', under: [['AIAppProfile', 4], ['Decimal', null, 'MB, such as 3.7'], ['DynamicInputField']], bio: "The largest picture this maker takes. One that is larger is made smaller before it is sent. With nothing here, the usual one holds." },
-    { handle: 'AILargestQuestion', name: 'Largest Question in MB', cover: 'far fa-box', under: [['AIAppProfile', 5], ['Decimal', null, 'MB, such as 22'], ['DynamicInputField']], bio: "The most that the pictures and videos of one question may come to for this maker. With nothing here, the usual one holds." },
-    { handle: 'AIPictureKinds', name: 'Kinds of Picture It Reads', cover: 'far fa-images', under: [['AIAppProfile', 6], ['Text', null, 'jpeg, png'], ['DynamicInputField']], bio: "The kinds of picture this maker reads, with a comma between them. With nothing here, it reads every kind." },
-    { handle: 'LargestPictureToAnAIModelInMB', name: 'Largest Picture to {an AI Model} in MB', named: 'AIApps', cover: 'far fa-image', under: [['AskingLimits', 46, '15']], bio: 'The largest picture {an AI model} is sent, where nothing else is said of its maker. A larger one is made smaller first.' },
-    { handle: 'LargestQuestionToAnAIModelInMB', name: 'Largest Question to {an AI Model} in MB', named: 'AIApps', cover: 'far fa-box', under: [['AskingLimits', 47, '24']], bio: 'The most that the pictures and videos of one question to {an AI model} may come to, where nothing else is said of its maker.' },
   ],
   /** @type {any[][]} */ links: [
-    ['AIKeyPage', 'Claude', null, 'https://platform.claude.com/settings/keys'],
-    ['AIKeyPage', 'ChatGPT', null, 'https://platform.openai.com/api-keys'],
-    ['AIKeyPage', 'Grok', null, 'https://console.x.ai/team/default/api-keys'],
-    ['AIKeyPage', 'Muse', null, 'https://dev.meta.ai'],
-    ['AIKeyPage', 'Gemini1', null, 'https://aistudio.google.com/api-keys'],
-    ['AIKeyPage', 'OpenRouter', null, 'https://openrouter.ai/settings/keys'],
-    ['AILargestPicture', 'Claude', null, '3.7'],
-    ['AILargestQuestion', 'Claude', null, '22'],
-    ['AILargestQuestion', 'Gemini1', null, '15'],
-    ['AIPictureKinds', 'Grok', null, 'jpeg, png'],
     ['AIUsage', 'AnswerCutShort']
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    { intent: 'KnowWhatOtherServicesMean', was: "too many requests, slow down, retry in", now: "too many requests, slow down, retry in, abuse detection", by: '' },
-    { intent: 'KnowWhatOtherServicesMean', was: "the room for an answer is used up: length, max tokens, max output tokens, model context window exceeded", now: "the room for an answer is used up: length, max tokens, max output tokens, model context window exceeded\nan address to send from is not proven: not verified, message rejected\na sign-in does not reach that: insufficient*, access token scope*\nthe mail before begins: on ... wrote, le ... a écrit, el ... escribió, am ... schrieb ..., il ... ha scritto, em ... escreveu, op ... schreef ..., original message, forwarded message\na page asks for a person: captcha*, recaptcha*, hcaptcha*, challenge*, are you a robot/human, access denied, unusual traffic\n{a rating} is out of 5: airbnb\n{a rating} is out of 10: booking com, vrbo, expedia, hotels com\na file is for a machine: license/licence, copying, notice, robots, humans, requirements ..., cmakelists\na folder is no reading: node modules, bower components, vendor, third party, dist, build, out, target, coverage, venv, site packages\nan activity is with Gemini: gemini, bard\nan activity is a question: prompted, asked, said, used\nan activity is no question: used, gave, selected, created, deleted", by: '' },
-    { intent: 'KnowWhatOtherServicesMean', was: "an AI maker refuses an answer or names a version, or somebody on {WhatsApp} asks to be written to no more.", now: "an AI maker refuses an answer or names a version, somebody on {WhatsApp} asks to be written to no more, or a mail, a page or a file of another service is read.", by: '' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
+    { key: 'TellALanguageByItsSmallWords', title: "Tell which language a text is in by its small words, so it is found by whoever reads that language", when: "When {an intent} is published that names no language, and when a guest writes a message.", refs: ['Languages'], words: `Each line stands for one language that is written in Latin letters, and has the words a sentence of it cannot do without, with a comma between them. A word that English has too is left out of the others, so that an English text is never taken for another language. A language with no line here is not told by its words, and what is written in it is left as it is: a line of its own is enough for it to be told.
+
+A text in other letters (Persian, Chinese, Russian) is told by those, and needs no line.
+
+a text is in @@English: the, and, is, are, was, were, be, been, being, of, to, in, for, on, with, at, by, from, as, that, this, it, its, an, or, but, not, have, has, had, do, does, did, will, would, can, could, should, you, your, we, our, they, their, he, she, his, her, my, me, so, if, when, what, which, who, how, there, here, about, into, than, then, them, these, those
+a text is in @@French: le, la, les, des, et, une, un, du, de, que, qui, pas, dans, ce, il, elle, nous, vous, je, ne, sur, avec, au, aux, se, sont, mais, ou, où, très, être, avoir, cette, ces, comme, fait, pour, est, suis, nos, votre, notre, leur, leurs, chez, aussi, alors, donc, quand
+a text is in @@Spanish: el, la, los, las, y, una, un, del, mi, mis, tu, le, les, de, que, por, para, se, su, al, como, más, pero, ya, este, porque, esta, cuando, muy, sobre, también, hasta, hay, donde, desde, nos, eso, ellos, esto, qué, yo, él, nada, está, están, son, ser, tiene, somos, nuestro, nuestra, usted, ustedes
+a text is in @@German: der, das, und, ist, nicht, ein, eine, ich, zu, von, sich, auf, für, dem, sie, auch, als, wie, nach, bei, aus, wir, oder, aber, wenn, noch, nur, sind, kann, zum, zur, über, sehr, wird, werden, haben, einen, einer, dass, mir, mich, unser, unsere, euch
+a text is in @@Italian: il, la, le, gli, di, da, per, tra, un, una, nel, al, ed, ci, mi, ti, è, non, che, si, se, più, anche, questo, questa, sono, ho, hanno, essere, fatto, molto, tutti, dove, quando, perché, della, del, nella, alla, sul, degli, delle, nostro, nostra, siamo
+a text is in @@Portuguese: os, um, uma, da, das, na, nas, por, para, não, que, se, é, mais, mas, como, foi, ao, ele, ela, seu, sua, ou, quando, muito, já, eu, também, só, pelo, pela, até, isso, entre, depois, sem, mesmo, você, essa, meu, minha, são, está, nosso, nossa
+a text is in @@Dutch: het, een, ik, dat, zijn, je, niet, aan, voor, maar, wat, mijn, dit, ze, zich, bij, ook, mij, uit, naar, heb, heeft, hebben, deze, nog, zal, zij, geen, omdat, iets, worden, veel, meer, moet, kan, dus, alles, onder, hier, altijd, wordt, kunnen, ons, zelf, tegen, niets, andere, onze
+a text is in @@Swedish: och, att, det, som, på, är, av, för, med, till, inte, ett, han, jag, sig, från, när, säger, hon, också, efter, eller, där, vid, mot, ska, skulle, kommer, får, finns, vara, hade, alla, andra, mycket, här, sedan, över, bara, blir, även, vad, vill, våra
+a text is in @@Danish: og, jeg, det, ikke, til, er, som, på, med, han, af, der, mig, sig, et, havde, hun, fra, dem, hvor, eller, hvad, skal, selv, alle, vil, bliver, noget, når, efter, skulle, denne, dette, også, dig, anden, hende, meget, mod, disse, hvis, nogle, blev, mange, vores
+a text is in @@Norwegian: og, jeg, det, ikke, til, er, som, på, med, han, av, der, meg, seg, et, hadde, hun, fra, dem, hvor, eller, hva, skal, selv, alle, vil, blir, noe, når, etter, skulle, denne, dette, også, deg, annen, henne, mye, mot, disse, hvis, noen, ble, mange, våre
+a text is in @@Finnish: ja, on, ei, se, että, oli, hän, mutta, ovat, kun, olen, niin, tämä, minä, sinä, mitä, kuin, myös, jos, vain, nyt, sitten, vielä, tai, joka, kanssa, mukaan, olla, ole, olisi, hänen, sen, sitä, siitä, tässä, hyvin, kaikki, koska
+a text is in @@Polish: nie, się, że, jest, jak, ale, tak, już, był, czy, tylko, przez, są, jego, jej, tym, może, być, dla, ten, tego, bardzo, kiedy, mnie, który, która, gdzie, też, oraz, albo
+a text is in @@Turkish: ve, bir, bu, için, ile, çok, ama, ben, sen, biz, var, yok, gibi, daha, kadar, sonra, değil, her, şey, olan, olarak, veya, çünkü, nasıl, neden
+a text is in @@Indonesian: yang, ini, itu, dengan, untuk, tidak, dari, dalam, akan, pada, juga, saya, karena, ada, mereka, sudah, atau, kami, kita, bisa, oleh, lebih, telah, anda, dia, seperti, hanya, banyak, harus, sangat, apa, bagi, saat
+a text is in @@Romanian: și, în, care, să, este, mai, din, pentru, că, se, ce, sau, dar, lui, sunt, prin, după, fost, dacă, acest, această, foarte, când, unde, cum
+a text is in @@Czech: že, jako, ale, už, tak, jsem, jsou, nebo, jeho, jen, být, když, byl, pro, při, aby, ještě, který, která, které, jejich, také, může, není
+a text is in @@Hungarian: az, és, hogy, nem, egy, ez, én, meg, volt, már, csak, ha, mint, van, még, vagy, azt, lesz, nagyon, itt, ott, mert, akkor, minden, amikor, amely, kell` },
+    { key: 'SuggestAnIconForAName', title: "Suggest an icon for a thing by its name, so nobody starts without a picture", when: "When somebody types the name of {a new entity}, of a new {space} or their own, and no emoji is called that.", refs: ['NewSource'], words: `Each line is one icon, by the name Font Awesome has for it, and the words of a name that ask for it. The first word of a name that stands on a line decides. An icon that is missing is added as a line of its own.
+
+The words are said with a comma between them: a/b stands for either word, [a] for a word that may be missing, a* for every word that begins so. The first line has the words that say nothing of how a thing looks: they are passed over while the name has any other.
+
+no picture: the, and, for, with, our, your, my, of, a, an, to, in, on, at, by, team, space, inc, ltd, llc, co, club
+
+house: house/houses, home/homes, host/hosts
+building: building/buildings, property/properties, apartment/apartments, condo/condos
+city: city/cities, town/towns
+campground: campground/campgrounds, camp/camps, festival/festivals
+tent: tent/tents
+tree: tree/trees
+leaf: leaf/leaves
+seedling: seedling/seedlings, garden/gardens, plant/plants
+sun: sun
+moon: moon
+star: star/stars
+fire: fire/fires
+water: water
+bolt: bolt
+snowflake: snowflake/snowflakes, snow
+mountain: mountain/mountains
+umbrella-beach: beach/beaches, umbrella/umbrellas
+music: music
+guitar: guitar/guitars
+headphones: headphones
+microphone: microphone/microphones
+film: film/films, video/videos, movie/movies
+camera: camera/cameras, photo/photos
+image: image/images, picture/pictures
+palette: palette, art
+paintbrush: paintbrush, design
+book: book/books
+graduation-cap: graduation, learn/learning, cap
+school: school/schools, class/classes
+pen: pen/pens
+code: code, dev, software
+laptop: laptop/laptops
+robot: robot/robots, ai
+microchip: microchip/microchips, tech
+server: server/servers
+database: database/databases
+briefcase: briefcase/briefcases
+chart-line: chart/charts, line, finance, sales
+money-bill: money, bill/bills
+coins: coin/coins
+wallet: wallet/wallets
+credit-card: credit, card/cards
+store: store/stores, shop/shops
+cart-shopping: cart/carts, shopping
+gift: gift/gifts
+tag: tag/tags
+truck: truck/trucks
+car: car/cars
+bicycle: bicycle/bicycles, bike/bikes
+plane: plane/planes, travel, trip/trips
+ship: ship/ships
+train: train/trains
+rocket: rocket/rockets
+globe: globe
+map: map/maps
+compass: compass
+utensils: utensils, food, kitchen/kitchens, restaurant/restaurants
+mug-hot: mug/mugs, hot, cafe/cafes, coffee
+pizza-slice: pizza, slice
+burger: burger/burgers
+wine-glass: wine/wines, glass/glasses
+cake-candles: cake/cakes, candles, party/parties
+heart: heart/hearts
+hand-holding-heart: hand/hands, holding
+users: users, crew, friends, team
+user: user
+people-group: people, group/groups, community, family/families
+child: child/children/kids
+baby: baby/babies
+paw: paw/paws, pet/pets
+dog: dog/dogs
+cat: cat/cats
+horse: horse/horses
+fish: fish
+dove: dove/doves
+hospital: hospital/hospitals
+stethoscope: stethoscope, health, doctor/doctors
+pills: pill/pills
+dumbbell: dumbbell/dumbbells, gym/gyms, fitness
+futbol: futbol, soccer, sport/sports
+basketball: basketball
+gamepad: gamepad, game/games
+dice: dice
+trophy: trophy/trophies
+medal: medal/medals
+flag: flag/flags
+calendar: calendar/calendars
+clock: clock/clocks
+bell: bell/bells
+envelope: envelope/envelopes, mail
+phone: phone/phones
+comments: comments, chat/chats
+bullhorn: bullhorn
+newspaper: newspaper/newspapers, news
+scale-balanced: scale, balanced, law
+gavel: gavel, legal
+shield: shield/shields, security
+lock: lock/locks
+key: key/keys, rental/rentals
+wrench: wrench/wrenches
+hammer: hammer/hammers
+screwdriver-wrench: screwdriver, repair/repairs, maintenance
+broom: broom, clean/cleaning/cleaner/cleaners
+soap: soap
+bed: bed/beds, hotel/hotels
+couch: couch/couches
+church: church/churches
+mosque: mosque/mosques
+synagogue: synagogue/synagogues
+landmark: landmark/landmarks
+flask: flask, science, research
+atom: atom/atoms
+dna: dna
+brain: brain/brains
+lightbulb: lightbulb/lightbulbs, idea/ideas
+puzzle-piece: puzzle/puzzles, piece/pieces
+list-check: list/lists, check, tasks, todo
+folder: folder/folders
+box: box/boxes
+warehouse: warehouse/warehouses
+industry: industry
+tractor: tractor/tractors, farm/farms
+recycle: recycle` },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: []
 };

@@ -63,46 +63,26 @@
      words, or else a Font Awesome icon of the same word. Neither is touched once the person has changed it, and the
      description is always theirs to write. No AI is asked: the matching is by words. A handle is letters and digits
      only, after an @ that stays. */
-  const FA_WORDS = ['house', 'home', 'building', 'city', 'campground', 'tent', 'tree', 'leaf', 'seedling', 'sun', 'moon', 'star', 'fire', 'water', 'bolt', 'snowflake', 'mountain', 'umbrella-beach',
-    'music', 'guitar', 'headphones', 'microphone', 'film', 'camera', 'image', 'palette', 'paintbrush', 'book', 'graduation-cap', 'school', 'pen', 'code', 'laptop', 'robot', 'microchip', 'server', 'database',
-    'briefcase', 'chart-line', 'money-bill', 'coins', 'wallet', 'credit-card', 'store', 'cart-shopping', 'gift', 'tag', 'truck', 'car', 'bicycle', 'plane', 'ship', 'train', 'rocket', 'globe', 'map', 'compass',
-    'utensils', 'mug-hot', 'pizza-slice', 'burger', 'wine-glass', 'cake-candles', 'heart', 'hand-holding-heart', 'users', 'user', 'people-group', 'child', 'baby', 'paw', 'dog', 'cat', 'horse', 'fish', 'dove',
-    'hospital', 'stethoscope', 'pills', 'dumbbell', 'futbol', 'basketball', 'gamepad', 'dice', 'trophy', 'medal', 'flag', 'calendar', 'clock', 'bell', 'envelope', 'phone', 'comments', 'bullhorn', 'newspaper',
-    'scale-balanced', 'gavel', 'shield', 'lock', 'key', 'wrench', 'hammer', 'screwdriver-wrench', 'broom', 'soap', 'bed', 'couch', 'church', 'mosque', 'synagogue', 'landmark', 'flask', 'atom', 'dna', 'brain',
-    'lightbulb', 'puzzle-piece', 'list-check', 'folder', 'box', 'warehouse', 'industry', 'tractor', 'seedling', 'recycle'];
-  const FA_ALSO = { garden: 'seedling', plant: 'seedling', plants: 'seedling', farm: 'tractor', food: 'utensils', kitchen: 'utensils', restaurant: 'utensils', cafe: 'mug-hot', coffee: 'mug-hot', team: 'users', crew: 'users',
-    group: 'people-group', family: 'people-group', friends: 'users', community: 'people-group', camp: 'campground', festival: 'campground', money: 'money-bill', finance: 'chart-line', sales: 'chart-line', shop: 'store',
-    travel: 'plane', trip: 'plane', beach: 'umbrella-beach', health: 'stethoscope', doctor: 'stethoscope', gym: 'dumbbell', fitness: 'dumbbell', sport: 'futbol', soccer: 'futbol', game: 'gamepad', games: 'gamepad',
-    law: 'scale-balanced', legal: 'gavel', security: 'shield', tech: 'microchip', software: 'code', dev: 'code', ai: 'robot', news: 'newspaper', mail: 'envelope', chat: 'comments', clean: 'broom', cleaning: 'broom',
-    repair: 'screwdriver-wrench', maintenance: 'screwdriver-wrench', rental: 'key', rentals: 'key', property: 'building', properties: 'building', hotel: 'bed', host: 'house', art: 'palette', design: 'paintbrush',
-    photo: 'camera', video: 'film', learn: 'graduation-cap', class: 'school', idea: 'lightbulb', ideas: 'lightbulb', science: 'flask', research: 'flask', tasks: 'list-check', todo: 'list-check', party: 'cake-candles' };
-  const STOP = new Set(['the', 'and', 'for', 'with', 'our', 'your', 'my', 'of', 'a', 'an', 'to', 'in', 'on', 'at', 'by', 'team', 'space', 'inc', 'ltd', 'llc', 'co', 'club']);
-  const nameWords = name => String(name).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 1 && !/^\d+$/.test(w));
-  async function pictureFor(name) {
-    const words = nameWords(name), keep = words.filter(w => !STOP.has(w)), use = keep.length ? keep : words;
+  async function pictureFor(use, icon) {                     // use: the words of the name that say how the thing looks; icon: the one they ask for (iconfor.js)
     if (!use.length) return '';
     await emoLoad().catch(() => {});
     let best = null, score = 0;
-    if (EMO.data) for (const g of EMO.data) { if (/flags|symbols/i.test(g.g)) continue;
+    if (EMO.data) for (const g of EMO.data) { if (['Flags', 'Symbols'].includes(g.g)) continue;
       for (const e of g.e) {
         const nm = e[1].toLowerCase().split(/[^a-z0-9]+/), kw = e[2].toLowerCase().split(/\s+/); let sc = 0;
         use.forEach((w, i) => { const lead = i === 0 ? 1.2 : 1; if (nm.includes(w)) sc += 4 * lead; else if (kw.includes(w)) sc += 2.5 * lead; else if (w.length > 3 && (nm.some(x => x.startsWith(w) || w.startsWith(x) && x.length > 3))) sc += 1.5 * lead; });
-        if (/smileys/i.test(g.g) && !use.some(w => nm.includes(w))) sc *= 0.5;      // a face or a heart that only lists the word among many: a weak match
+        if (g.g === 'Smileys & Emotion' && !use.some(w => nm.includes(w))) sc *= 0.5;      // a face or a heart that only lists the word among many: a weak match
         if (sc > score) { score = sc; best = e[0]; } } }
-    if (best && score >= 2.5) return best;
-    for (const w of use) { if (FA_ALSO[w]) return 'far fa-' + FA_ALSO[w]; const hit = FA_WORDS.find(f => f === w || f.split('-').includes(w) || f === w.replace(/s$/, '')); if (hit) return 'far fa-' + hit; }
-    return best && score >= 1.5 ? best : '';
+    return best && score >= 2.5 ? best : icon || (best && score >= 1.5 ? best : '');
   }
   async function fromName(nameBox) {
     const form = nameBox.form; if (!form) return;
     const name = nameBox.value.trim(), handle = form.querySelector('[data-handle], #jhandle'), cover = form.querySelector('[data-cover]');
-    if (!name) return;
-    if (handle && (!handle.value.trim() || handle.dataset.auto === '1') && !(handle.dataset.was)) {
-      const r = await ask('/api/handle?name=' + encodeURIComponent(name)).catch(() => null);
-      if (r && r.handle && nameBox.value.trim() === name && (!handle.value.trim() || handle.dataset.auto === '1')) { handle.value = r.handle; handle.dataset.auto = '1'; handle.dispatchEvent(new Event('input', { bubbles: true })); }
-    }
-    if (cover && (!cover.value.trim() || cover.dataset.auto === '1' || cover.value === 'far fa-folder-open' && !cover.dataset.mine)) {
-      const pic = await pictureFor(name);
+    const named = handle && (!handle.value.trim() || handle.dataset.auto === '1') && !(handle.dataset.was), drawn = cover && (!cover.value.trim() || cover.dataset.auto === '1' || cover.value === 'far fa-folder-open' && !cover.dataset.mine);
+    const r = name && (named || drawn) ? await ask('/api/handle?name=' + encodeURIComponent(name)).catch(() => null) : null; if (!r) return;
+    if (named && r.handle && nameBox.value.trim() === name && (!handle.value.trim() || handle.dataset.auto === '1')) { handle.value = r.handle; handle.dataset.auto = '1'; handle.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (drawn) {
+      const pic = await pictureFor(r.words || [], r.icon || '');
       if (pic && nameBox.value.trim() === name) { cover.dataset.auto = '1'; coverSet(cover, pic, Hx('SaySuggestedFromTheNameChooseAnotherIfYouLike7ve4', "Suggested from the name: {}. Choose another if you like.", (pic.startsWith('far ') ? Hx('SayTheIcon10dx', "the icon {}", '<code>' + esc(pic) + '</code>') : Hx('SayTheEmoji4i6h', "the emoji {}", esc(pic)))), true); }
     }
   }

@@ -130,7 +130,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `numbers.js` every number the site decides by (how often, how many, how long, how large), read from the ledger: `const MOST = require('./numbers')({ title: 'CharactersInTheTitleOfAnAnswer' })`. See "Adding a number that decides".
 - `often.js` how often somebody may do a thing: so many times in an hour. `const intents = often(() => MAY.intents); if (!intents(me.id)) throw …`
 - `shape.js` how long a tree of intents is to walk.
-- `lang.js` which language a text is written in, worked out offline.
+- `lang.js` which language a text is written in, worked out offline: by its letters, or by the small words each language has on the ledger (`#TellALanguageByItsSmallWords`).
 - `answers.js` the answers to an intent that asks several things at once.
 
 **The words of the site**
@@ -150,6 +150,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `menus.js` every other menu, as the ledger lists it: the bar of the New window (a tree), and every row of tabs,
   filter, order, column and state the site shows, in one group for each app. It loads each app's own from
   `apps/<id>.menus.js`. See "Adding a menu".
+- `iconfor.js` an icon for a thing by the words of its name, where nobody chose a picture and no emoji is called that (`#SuggestAnIconForAName`).
 - `emoji.js` every emoji, an entity under its group: what the emoji list is made of, and Unicode's own list read once a day for new ones.
 - `fonts.js` the header font, the body font and the size of the text.
 - `colors.js` the colors the site is drawn in, each an entity under `@Colors` with how it looks on a light page and on a dark one. See "Drawing in a color".

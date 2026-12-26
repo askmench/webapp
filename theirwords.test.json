@@ -70,5 +70,81 @@
     "OpenRouter"
    ]
   }
+ },
+ "TellALanguageByItsSmallWords": {
+  "words": "a text is in @English: the, and, is, are, was, were, be, been, being, of, to, in, for, on, with, at, by, from, as, that, this, it, its, an, or, but, not, have, has, had, do, does, did, will, would, can, could, should, you, your, we, our, they, their, he, she, his, her, my, me, so, if, when, what, which, who, how, there, here, about, into, than, then, them, these, those\na text is in @French: le, la, les, des, et, une, un, du, de, que, qui, pas, dans, ce, il, elle, nous, vous, je, ne, sur, avec, au, aux, se, sont, mais, ou, où, très, être, avoir, cette, ces, comme, fait, pour, est, suis, nos, votre, notre, leur, leurs, chez, aussi, alors, donc, quand\na text is in @Spanish: el, la, los, las, y, una, un, del, mi, mis, tu, le, les, de, que, por, para, se, su, al, como, más, pero, ya, este, porque, esta, cuando, muy, sobre, también, hasta, hay, donde, desde, nos, eso, ellos, esto, qué, yo, él, nada, está, están, son, ser, tiene, somos, nuestro, nuestra, usted, ustedes\na text is in @German: der, das, und, ist, nicht, ein, eine, ich, zu, von, sich, auf, für, dem, sie, auch, als, wie, nach, bei, aus, wir, oder, aber, wenn, noch, nur, sind, kann, zum, zur, über, sehr, wird, werden, haben, einen, einer, dass, mir, mich, unser, unsere, euch\na text is in @Italian: il, la, le, gli, di, da, per, tra, un, una, nel, al, ed, ci, mi, ti, è, non, che, si, se, più, anche, questo, questa, sono, ho, hanno, essere, fatto, molto, tutti, dove, quando, perché, della, del, nella, alla, sul, degli, delle, nostro, nostra, siamo\na text is in @Portuguese: os, um, uma, da, das, na, nas, por, para, não, que, se, é, mais, mas, como, foi, ao, ele, ela, seu, sua, ou, quando, muito, já, eu, também, só, pelo, pela, até, isso, entre, depois, sem, mesmo, você, essa, meu, minha, são, está, nosso, nossa\na text is in @Dutch: het, een, ik, dat, zijn, je, niet, aan, voor, maar, wat, mijn, dit, ze, zich, bij, ook, mij, uit, naar, heb, heeft, hebben, deze, nog, zal, zij, geen, omdat, iets, worden, veel, meer, moet, kan, dus, alles, onder, hier, altijd, wordt, kunnen, ons, zelf, tegen, niets, andere, onze\na text is in @Swedish: och, att, det, som, på, är, av, för, med, till, inte, ett, han, jag, sig, från, när, säger, hon, också, efter, eller, där, vid, mot, ska, skulle, kommer, får, finns, vara, hade, alla, andra, mycket, här, sedan, över, bara, blir, även, vad, vill, våra\na text is in @Danish: og, jeg, det, ikke, til, er, som, på, med, han, af, der, mig, sig, et, havde, hun, fra, dem, hvor, eller, hvad, skal, selv, alle, vil, bliver, noget, når, efter, skulle, denne, dette, også, dig, anden, hende, meget, mod, disse, hvis, nogle, blev, mange, vores\na text is in @Norwegian: og, jeg, det, ikke, til, er, som, på, med, han, av, der, meg, seg, et, hadde, hun, fra, dem, hvor, eller, hva, skal, selv, alle, vil, blir, noe, når, etter, skulle, denne, dette, også, deg, annen, henne, mye, mot, disse, hvis, noen, ble, mange, våre\na text is in @Finnish: ja, on, ei, se, että, oli, hän, mutta, ovat, kun, olen, niin, tämä, minä, sinä, mitä, kuin, myös, jos, vain, nyt, sitten, vielä, tai, joka, kanssa, mukaan, olla, ole, olisi, hänen, sen, sitä, siitä, tässä, hyvin, kaikki, koska\na text is in @Polish: nie, się, że, jest, jak, ale, tak, już, był, czy, tylko, przez, są, jego, jej, tym, może, być, dla, ten, tego, bardzo, kiedy, mnie, który, która, gdzie, też, oraz, albo\na text is in @Turkish: ve, bir, bu, için, ile, çok, ama, ben, sen, biz, var, yok, gibi, daha, kadar, sonra, değil, her, şey, olan, olarak, veya, çünkü, nasıl, neden\na text is in @Indonesian: yang, ini, itu, dengan, untuk, tidak, dari, dalam, akan, pada, juga, saya, karena, ada, mereka, sudah, atau, kami, kita, bisa, oleh, lebih, telah, anda, dia, seperti, hanya, banyak, harus, sangat, apa, bagi, saat\na text is in @Romanian: și, în, care, să, este, mai, din, pentru, că, se, ce, sau, dar, lui, sunt, prin, după, fost, dacă, acest, această, foarte, când, unde, cum\na text is in @Czech: že, jako, ale, už, tak, jsem, jsou, nebo, jeho, jen, být, když, byl, pro, při, aby, ještě, který, která, které, jejich, také, může, není\na text is in @Hungarian: az, és, hogy, nem, egy, ez, én, meg, volt, már, csak, ha, mint, van, még, vagy, azt, lesz, nagyon, itt, ott, mert, akkor, minden, amikor, amely, kell",
+  "refs": {
+   "English": [
+    3504,
+    "English"
+   ],
+   "French": [
+    3539,
+    "French"
+   ],
+   "Spanish": [
+    3596,
+    "Spanish"
+   ],
+   "German": [
+    3541,
+    "German"
+   ],
+   "Italian": [
+    3552,
+    "Italian"
+   ],
+   "Portuguese": [
+    3591,
+    "Portuguese"
+   ],
+   "Dutch": [
+    3532,
+    "Dutch"
+   ],
+   "Swedish": [
+    3612,
+    "Swedish"
+   ],
+   "Danish": [
+    3531,
+    "Danish"
+   ],
+   "Norwegian": [
+    3585,
+    "Norwegian"
+   ],
+   "Finnish": [
+    3536,
+    "Finnish"
+   ],
+   "Polish": [
+    3589,
+    "Polish"
+   ],
+   "Turkish": [
+    3624,
+    "Turkish"
+   ],
+   "Indonesian": [
+    3557,
+    "Indonesian"
+   ],
+   "Romanian": [
+    3594,
+    "Romanian"
+   ],
+   "Czech": [
+    3528,
+    "Czech"
+   ],
+   "Hungarian": [
+    3550,
+    "Hungarian"
+   ]
+  }
+ },
+ "SuggestAnIconForAName": {
+  "words": "The words are said with a comma between them: a/b stands for either word, [a] for a word that may be missing, a* for every word that begins so. The first line has the words that say nothing of how a thing looks: they are passed over while the name has any other.\n\nno picture: the, and, for, with, our, your, my, of, a, an, to, in, on, at, by, team, space, inc, ltd, llc, co, club\n\nhouse: house/houses, home/homes, host/hosts\nbuilding: building/buildings, property/properties, apartment/apartments, condo/condos\ncity: city/cities, town/towns\ncampground: campground/campgrounds, camp/camps, festival/festivals\ntent: tent/tents\ntree: tree/trees\nleaf: leaf/leaves\nseedling: seedling/seedlings, garden/gardens, plant/plants\nsun: sun\nmoon: moon\nstar: star/stars\nfire: fire/fires\nwater: water\nbolt: bolt\nsnowflake: snowflake/snowflakes, snow\nmountain: mountain/mountains\numbrella-beach: beach/beaches, umbrella/umbrellas\nmusic: music\nguitar: guitar/guitars\nheadphones: headphones\nmicrophone: microphone/microphones\nfilm: film/films, video/videos, movie/movies\ncamera: camera/cameras, photo/photos\nimage: image/images, picture/pictures\npalette: palette, art\npaintbrush: paintbrush, design\nbook: book/books\ngraduation-cap: graduation, learn/learning, cap\nschool: school/schools, class/classes\npen: pen/pens\ncode: code, dev, software\nlaptop: laptop/laptops\nrobot: robot/robots, ai\nmicrochip: microchip/microchips, tech\nserver: server/servers\ndatabase: database/databases\nbriefcase: briefcase/briefcases\nchart-line: chart/charts, line, finance, sales\nmoney-bill: money, bill/bills\ncoins: coin/coins\nwallet: wallet/wallets\ncredit-card: credit, card/cards\nstore: store/stores, shop/shops\ncart-shopping: cart/carts, shopping\ngift: gift/gifts\ntag: tag/tags\ntruck: truck/trucks\ncar: car/cars\nbicycle: bicycle/bicycles, bike/bikes\nplane: plane/planes, travel, trip/trips\nship: ship/ships\ntrain: train/trains\nrocket: rocket/rockets\nglobe: globe\nmap: map/maps\ncompass: compass\nutensils: utensils, food, kitchen/kitchens, restaurant/restaurants\nmug-hot: mug/mugs, hot, cafe/cafes, coffee\npizza-slice: pizza, slice\nburger: burger/burgers\nwine-glass: wine/wines, glass/glasses\ncake-candles: cake/cakes, candles, party/parties\nheart: heart/hearts\nhand-holding-heart: hand/hands, holding\nusers: users, crew, friends, team\nuser: user\npeople-group: people, group/groups, community, family/families\nchild: child/children/kids\nbaby: baby/babies\npaw: paw/paws, pet/pets\ndog: dog/dogs\ncat: cat/cats\nhorse: horse/horses\nfish: fish\ndove: dove/doves\nhospital: hospital/hospitals\nstethoscope: stethoscope, health, doctor/doctors\npills: pill/pills\ndumbbell: dumbbell/dumbbells, gym/gyms, fitness\nfutbol: futbol, soccer, sport/sports\nbasketball: basketball\ngamepad: gamepad, game/games\ndice: dice\ntrophy: trophy/trophies\nmedal: medal/medals\nflag: flag/flags\ncalendar: calendar/calendars\nclock: clock/clocks\nbell: bell/bells\nenvelope: envelope/envelopes, mail\nphone: phone/phones\ncomments: comments, chat/chats\nbullhorn: bullhorn\nnewspaper: newspaper/newspapers, news\nscale-balanced: scale, balanced, law\ngavel: gavel, legal\nshield: shield/shields, security\nlock: lock/locks\nkey: key/keys, rental/rentals\nwrench: wrench/wrenches\nhammer: hammer/hammers\nscrewdriver-wrench: screwdriver, repair/repairs, maintenance\nbroom: broom, clean/cleaning/cleaner/cleaners\nsoap: soap\nbed: bed/beds, hotel/hotels\ncouch: couch/couches\nchurch: church/churches\nmosque: mosque/mosques\nsynagogue: synagogue/synagogues\nlandmark: landmark/landmarks\nflask: flask, science, research\natom: atom/atoms\ndna: dna\nbrain: brain/brains\nlightbulb: lightbulb/lightbulbs, idea/ideas\npuzzle-piece: puzzle/puzzles, piece/pieces\nlist-check: list/lists, check, tasks, todo\nfolder: folder/folders\nbox: box/boxes\nwarehouse: warehouse/warehouses\nindustry: industry\ntractor: tractor/tractors, farm/farms\nrecycle: recycle"
  }
 }

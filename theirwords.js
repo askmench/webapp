@@ -16,9 +16,9 @@ const MAY = { way: 'how a model is run', whole: 'an answer is sent whole or not 
   unproven: 'an address to send from is not proven', beyond: 'a sign-in does not reach that', quoted: 'the mail before begins', person: 'a page asks for a person', five: 'a rating is out of 5', ten: 'a rating is out of 10',
   machine: 'a file is for a machine', others: 'a folder is no reading', gemini: 'an activity is with Gemini', asked: 'an activity is a question', other: 'an activity is no question' };
 const skill = require('./skills').reads({ [KEY]: { lines: Object.fromEntries(Object.values(MEANS).map(k => [k, ''])) } });
-/** what a test reads, which has no ledger: the words of a skill as they were on the day each was written @param {string} key */
-const tested = key => require('./theirwords.test.json')[key], isTest = /\.test\.js$/.test(process.argv[1] || '');
-if (isTest) require('./skills').put(KEY, tested(KEY).words, undefined, true);
+/** In a test, which has no ledger, the words of a skill stand in as they were on the day each was written @param {string} key @param {() => { words: string, refs?: Record<string, any[]> }} [words] where a file of its own has them */
+const stand = (key, words = () => require('./theirwords.test.json')[key]) => { const t = /\.test\.js$/.test(process.argv[1] || '') ? words() : null; if (t) require('./skills').put(key, t.words, t.refs, true); };
+stand(KEY);
 let read = { said: '', at: new Map() };
 /** Do these words mean that? `whole`: nothing else is said beside it @param {keyof typeof MEANS | keyof typeof MAY} what @param {string} text @param {boolean} [whole] */
 function means(what, text, whole = false) {
@@ -32,11 +32,11 @@ const wordsOf = what => skill.has(KEY) ? phrases.listOf(skill.line(KEY, { ...MEA
 /**
  * The words of one service, or of one thing, from the skill that has them. `means`: what the code calls a meaning, and the name of its line; `which`: what it
  * calls a kind of entity, and the words the lines of that kind begin with. A phrase of these lines is all that is said; three dots in it stand for more.
- * @param {string} key @param {{ means?: Record<string, string>, which: Record<string, string> }} says @param {() => { words: string, refs: Record<string, any[]> }} [test] what a test reads, where a file of its own has it
+ * @param {string} key @param {{ means?: Record<string, string>, which: Record<string, string> }} says @param {() => { words: string, refs?: Record<string, any[]> }} [test] what a test reads, where a file of its own has it
  */
-function of(key, { means: lines = {}, which: kinds }, test = () => tested(key)) {
+function of(key, { means: lines = {}, which: kinds }, test) {
   const words = require('./skills').reads({ [key]: { lines: Object.fromEntries(Object.values(lines).map(n => [n, ''])), kinds: Object.values(kinds) } });
-  if (isTest) { const t = test(); if (t) require('./skills').put(key, t.words, t.refs, true); }
+  stand(key, test);
   const whole = line => phrases.pattern(phrases.listOf(line), 'whole'), flat = t => phrases.flat(t).replace(/[^\p{L}\p{N}']+/gu, ' ').trim() + ' ', textOf = v => flat(String(v ?? ''));
   /** @type {{ said: any, at: Map<string, any> }} */ let kept = { said: null, at: new Map() };
   const at = (what, make) => { const now = words.held(key); if (now !== kept.said) kept = { said: now, at: new Map() }; if (!kept.at.has(what)) kept.at.set(what, make()); return kept.at.get(what); };
@@ -60,4 +60,4 @@ function of(key, { means: lines = {}, which: kinds }, test = () => tested(key)) 
     said: (kind, who) => (all(kind).find(its(who)) || { words: '' }).words
   };
 }
-module.exports = { means, wordsOf, of, KEY };
+module.exports = { means, wordsOf, of, stand, KEY };
