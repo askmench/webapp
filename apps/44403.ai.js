@@ -9,7 +9,7 @@ const skill = require('../skills').reads({
   FindWhatADraftNames: { needs: 'words, files', may: 'most things, name length, facts length', holds: ['"things"', '"name"', '"about"', '"facts"'], both: true }
 });
 module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers, context, mine, features, featuresOf, guardOf, harnessOf, fields, budgetOf, featureDoer,
-  seeable, modelEntity, noNames, forAlone, kept, apps, titleOf, aside, thingsMade, sharedFor, previewRules, tellsAI, asNow, agents, wholesOf, agentDoer,
+  seeable, modelEntity, noNames, forAlone, kept, apps, titleOf, twinOf, aside, thingsMade, sharedFor, previewRules, tellsAI, asNow, agents, wholesOf, agentDoer,
   writersOf, agentsOut, spacesAmong, held, offered, latest, versions, candidates, titles, spentSays, broughtBy, talkTold, agentRules, lineFor, askedSays,
   askedRule, shapeOf, picksOf, listPrice, agentPast, overLimit }) => {
   const { Say, Refuse } = pub;
@@ -304,7 +304,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     // each model that would be asked: its list price on the ledger, and what its member's limits say of it
     const list = [];
     for (const r of ready.slice(0, 60)) {
-      const v = (await versions(r.app)).find(x => x.model === r.h.model), price = v ? await listPrice(f, v.id) : null, title = await titleOf(r.app, r.h.model).catch(() => r.h.model);
+      const v = (await versions(r.app)).find(x => x.model === r.h.model) || await twinOf(r.app, r.h.model).catch(() => null), price = v ? await listPrice(f, v.id) : null, title = await titleOf(r.app, r.h.model).catch(() => r.h.model);
       const row = { app: flag(r.app), model: r.h.model, title, how: r.how, agent: r.how === 'agent' && agent ? { handle: agent.handle, name: agent.name } : undefined, shared: r.h.shared ? r.h.shared.space.name : undefined,
         tokens: { input: route.reads(price, est), output: route.writes(price, est) }, base: price && price.base, cost: route.costOf(price, est), stop: r.how === 'agent' && agent ? await agentPast(agent).catch(() => '') : '' };
       if (!row.stop && !r.h.shared && v) { const over = await overLimit(me, f, r.app.id, v.id).catch(() => null);

@@ -476,5 +476,5 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
   }
   return { offered, latest, add, connections, held, spacesAmong, spacesFor, sharedFor, shares, share, billedOf, peopleLines, payerOf, stopMemo, stoppedFor,
     state, tryIt, stateOf, write, connect, models, setModel, disconnect, plainId, twinAmong, routeFollows, offeredBy, PLAIN, iconOf, icons, modelsAmong,
-    broughtBy, titleOf, modelEntity };
+    broughtBy, titleOf, twinOf, modelEntity };
 };

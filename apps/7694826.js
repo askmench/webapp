@@ -64,15 +64,15 @@ const nameOf = typed => String(typed ?? '').replace(/[\r\n@#]+/g, ' ').replace(/
      readAs(row, me)                    an intent's words as this member may read them, or null
      keep(site, me, { ... })            ai.js, kept: what a model wrote, kept as an intent by that version
      forAlone(me)                       the line that limits an intent to one member
-     madeFrom(id), fromLines(ids)       the closed intents something in a kept intent came from, and the lines that say so (ai.js)
+     madeFrom(id, of), numbersOf(ids)   the closed intents something in a kept intent came from, as the line that says what it is (`of`) numbers them, and those numbers as it is written (ai.js)
      connections(me)                    the connections a member made: [{ id, handle, name, service }]
      paidAs(agent's id)                 what the answers written as an agent cost in the last 30 days, in US dollars
      publish(site, me, text)            an intent of the member's own
      context                            the one rule of what a model is told (context.js)
      ENTITY, VOID, Say, Refuse */
-const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, readAs, keep, forAlone, publish, madeFrom = async () => [], fromLines = () => [], kindIds = async () => [], connections = async () => [], paidAs = async () => 0, ENTITY = ID.ENTITY, VOID = ID.VOID, Say, Refuse, log = () => {} }) => {
+const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, readAs, keep, forAlone, publish, madeFrom = async () => [], numbersOf = () => '', kindIds = async () => [], connections = async () => [], paidAs = async () => 0, ENTITY = ID.ENTITY, VOID = ID.VOID, Say, Refuse, log = () => {} }) => {
   const ids = () => idsOf(q, Object.values(BORN));
-  const wordsOf = text => { const lines = String(text || '').replace(/\r/g, '').split('\n').slice(1), end = lines.findIndex(l => /^[;:,.]?[@#][A-Za-z0-9]+$/.test(l.trim())); return (end < 0 ? lines : lines.slice(0, end)).join('\n').trim(); };
+  const wordsOf = text => { const lines = String(text || '').replace(/\r/g, '').split('\n').slice(1), end = lines.findIndex(l => /^[;:,.]?[@#][A-Za-z0-9]+(?: [0-9 ]+)?$/.test(l.trim())); return (end < 0 ? lines : lines.slice(0, end)).join('\n').trim(); };
 
   // the agents a member made: the entities they placed under the list themselves. [{ id, handle, name, cover, about, maker, makerId }]
   async function mine(me) {
@@ -142,7 +142,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
     const [l] = await q(`SELECT id, num FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out = $3 AND creator = $3 AND intent_in IS NULL AND intent_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [at[BORN.notebooks], agent.id, me.id]);
     if (!l) return off;
     const [row] = N(l.num) ? await q(`SELECT id, hashtag, body, creator FROM mench.intents WHERE id = $1`, [N(l.num)]) : [], text = row ? await readAs(row, me) : null;
-    return text === null ? { ...off, on: true, link: N(l.id) } : { from: await madeFrom(row.id), on: true, id: N(row.id), hashtag: row.hashtag, text: wordsOf(text), mine: N(row.creator) === me.id, link: N(l.id) };
+    return text === null ? { ...off, on: true, link: N(l.id) } : { from: await madeFrom(row.id, at[BORN.notebooks]), on: true, id: N(row.id), hashtag: row.hashtag, text: wordsOf(text), mine: N(row.creator) === me.id, link: N(l.id) };
   }
   // the notebook is this intent from now on (0: on and empty; null: it keeps none): the link before is voided
   async function notebookSet(site, me, agent, intentId) {
@@ -156,11 +156,11 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
     });
   }
   // After an answer written as an agent: the notebook it handed back is kept, by the version that wrote it (ai.js)
-  // It leads to each closed intent it holds something of (`had`, and `id` where the question was closed): it is told where they may be (ai.js, notebookFor)
+  // It numbers each closed intent it holds something of (`had`, and `id` where the question was closed), on the line that says it is a notebook: it is told where they may be (ai.js, notebookFor). It leads to none of them: under a question stand its answers
   async function intentKeep(site, me, agent, said, by, { had = [], id = 0, closed = false } = {}) {
     const text = intentOf(said); if (!text) return null;
     const at = await ids(), [nu] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [at[BORN.notebooks] || 0]), alone = await forAlone(me); if (!nu || !alone) return null;
-    const made = await keep(site, me, { ...by, got: null, title: Sx('SayNotebookOf9fu7', "{Notebook} of {}", agent.name), body: text, refs: [nu.handle, agent.handle], limits: [alone], more: fromLines([...had, ...(closed && id ? [id] : [])]) });
+    const made = await keep(site, me, { ...by, got: null, title: Sx('SayNotebookOf9fu7', "{Notebook} of {}", agent.name), body: text, refs: [nu.handle + numbersOf([...had, ...(closed && id ? [id] : [])]), agent.handle], limits: [alone] });
     await notebookSet(site, me, agent, made.id);
     return made;
   }
@@ -197,7 +197,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   // After a run of such a loop: what this app wrote down is kept, by the version that wrote it, where it is not what stood there
   async function loopKeep(site, me, loop, app, said, by, { was = '', among = 0 } = {}) {
     const text = intentOf(said), at = await ids(), [nu] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [at[BORN.notebooks] || 0]), alone = await forAlone(me); if (!text || text === was || !nu || !alone) return null;
-    const made = await keep(site, me, { ...by, got: null, title: Sx('SayNotebookOf9fu7', "{Notebook} of {}", '#' + loop.hashtag), body: text, refs: [nu.handle], limits: [alone], more: ['#' + loop.hashtag] });
+    const made = await keep(site, me, { ...by, got: null, title: Sx('SayNotebookOf9fu7', "{Notebook} of {}", '#' + loop.hashtag), body: text, refs: [nu.handle + numbersOf([loop.id])], limits: [alone] });
     await loopSet(site, me, loop.id, N(app), made.id, among === 1);
     return made;
   }
@@ -208,7 +208,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
     const app = apps.find(a => a.handle.toLowerCase() === String(body.app || '').replace(/^@/, '').toLowerCase()), at = await ids(), words = String(body.text ?? '').replace(/\r/g, '').trim().slice(0, MOST.notebook + 300), had = app ? await loopBook(me, loop.id, app.id) : { on: false };
     if (!app || !had.on) throw new Say(Sx('SayThatLoopKeepsNoNotebook', "That {loop} keeps no {notebook}"));
     if (!words) return { ok: true, chains: await loopSet(site, me, loop.id, app.id, 0) }; if (words === had.text) return { ok: true, chains: 0 };
-    const alone = await forAlone(me), [nu] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [at[BORN.notebooks]]), done = await publish(site, me, [Sx('SayNotebookOf9fu7', "{Notebook} of {}", '#' + loop.hashtag).replace(/#(?=\w)/g, '#\u2060'), words.split('\n').map(l => (/^[;:,.=]?[@#]/.test(l.trim()) ? '· ' + l.trim() : l)).join('\n'), '@' + nu.handle, '#' + loop.hashtag, alone].join('\n'));
+    const alone = await forAlone(me), [nu] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [at[BORN.notebooks]]), done = await publish(site, me, [Sx('SayNotebookOf9fu7', "{Notebook} of {}", '#' + loop.hashtag).replace(/#(?=\w)/g, '#\u2060'), words.split('\n').map(l => (/^[;:,.=]?[@#]/.test(l.trim()) ? '· ' + l.trim() : l)).join('\n'), '@' + nu.handle + numbersOf([loop.id]), alone].join('\n'));
     return { ok: true, chains: 1 + await loopSet(site, me, loop.id, app.id, N(done.id)) };
   }
 
@@ -289,7 +289,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
       if (!words) return { ok: true, agent: agent.handle, chains: await notebookSet(site, me, agent, 0) };
       if (nb.on && nb.id && words === nb.text) return { ok: true, agent: agent.handle, chains: 0 };
       const alone = await forAlone(me), [nu] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [at[BORN.notebooks] || 0]); if (!alone || !nu) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "{Custom Agents} is not ready on this {ledger} yet"));
-      const done = await publish(site, me, [Sx('SayNotebookOf9fu7', "{Notebook} of {}", agent.name), words.split('\n').map(l => (/^[;:,.=]?[@#]/.test(l.trim()) ? '· ' + l.trim() : l)).join('\n'), '@' + nu.handle, '@' + agent.handle, alone, ...fromLines(nb.from)].join('\n'));
+      const done = await publish(site, me, [Sx('SayNotebookOf9fu7', "{Notebook} of {}", agent.name), words.split('\n').map(l => (/^[;:,.=]?[@#]/.test(l.trim()) ? '· ' + l.trim() : l)).join('\n'), '@' + nu.handle + numbersOf(nb.from), '@' + agent.handle, alone].join('\n'));
       return { ok: true, agent: agent.handle, chains: 1 + await notebookSet(site, me, agent, N(done.id)) };
     }
     if (does === 'remove') {

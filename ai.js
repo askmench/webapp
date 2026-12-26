@@ -105,7 +105,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   const previewRules = require('./sendpreview');             // what a draft references, and the sizes of what it brings: what is said of an answer before it is asked for
   // Custom Agents with Agent Notebooks (apps/7694826.js): an entity its member made answers as an agent, with a model, a context and a notebook of its own
   const agentRules = require('./apps/7694826');
-  const agents = agentRules({ q, idsOf, madeFrom: id => madeFrom(id), fromLines: ids => fromLines(ids), write: work => write(work), add: (...a) => add(...a), freeHandle, features: { resolve: (...a) => features.resolve(...a), choiceId: (...a) => features.choiceId(...a), choices: (...a) => features.choices(...a) },
+  const agents = agentRules({ q, idsOf, madeFrom: (id, of) => madeFrom(id, of), numbersOf: ids => numbersOf(ids), write: work => write(work), add: (...a) => add(...a), freeHandle, features: { resolve: (...a) => features.resolve(...a), choiceId: (...a) => features.choiceId(...a), choices: (...a) => features.choices(...a) },
     readAs: (row, me) => readAs(row, me), keep: (site, me, o) => kept(site, me, o), forAlone: me => forAlone(me), kindIds: () => contextKinds(), publish: (site, me, text) => pub.publish(pool, q, { site, me, text }), ENTITY, VOID, Say, Refuse,
     paidAs: id => paidAs(id), context, log: line => log('[agents] ' + line),
     connections: async me => (acts && typeof pms.overview === 'function' ? (await pms.overview(me)).filter(c => c.own && c.ready).map(c => ({ id: c.id, handle: c.handle, name: c.name, service: c.service })) : []) });
@@ -338,7 +338,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   // a member's connections to AI models: made, tried, shared with a space, ended (Connectors)
   const { offered, latest, add, connections, held, spacesAmong, spacesFor, sharedFor, shares, share, billedOf, peopleLines, payerOf, stopMemo, stoppedFor,
     state, tryIt, stateOf, write, connect, models, setModel, disconnect, plainId, twinAmong, routeFollows, offeredBy, PLAIN, iconOf, icons, modelsAmong,
-    broughtBy, titleOf, modelEntity } = require('./apps/3900164.aimodels')({ q, log, home, pool, freeHandle, readers, filesAmong, pub, versions, apps, writersOf, features, last, fields: (...a) => fields(...a), costNow, failedAt,
+    broughtBy, titleOf, twinOf, modelEntity } = require('./apps/3900164.aimodels')({ q, log, home, pool, freeHandle, readers, filesAmong, pub, versions, apps, writersOf, features, last, fields: (...a) => fields(...a), costNow, failedAt,
     tries, defaultSays, listedOn, retired, treeOf: (...a) => treeOf(...a), talk: { read: (...a) => talk.read(...a) } });
   // the models a maker lists, and the new ones among them (All Models)
   const { arrange, newOnes, nameOf, listOf, settle, discover, marks } = require('./apps/3895802.find')({ q, log, pub, retired, listedOn, apps, fields: (...a) => fields(...a), write, iconOf, twinAmong, PLAIN, tryIt, held, last });
@@ -1182,10 +1182,11 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   // the conversation an intent is in, by the links alone: the ids from the intent up to its first intent (the last of them)
   const chainUp = async intentId => [N(intentId), ...(await talk.up(intentId, talks.MOST.up)).map(r => r.id)];
   const readAs = async (row, me) => { const body = row ? await openBody({ id: row.id, body: row.body, creator: row.creator }, me) : null; return body === null || body === undefined ? null : pub.named(String(body), await pub.lookup(q, [body], [])).trim(); };
-  // An intent an AI wrote of others for its member alone (an agent's notebook) leads to each closed intent it holds
-  // something of: it is told where every one of them may be, whoever may read the intent itself
-  const madeFrom = async id => (await q(`SELECT DISTINCT intent_out FROM mench.links WHERE intent_in = $1 AND type = ${NEXT} AND intent_out IS NOT NULL AND entity_in IS NULL AND entity_out IS NULL`, [id])).map(r => N(r.intent_out));
-  const fromLines = ids => [...new Set(ids.map(N))].slice(-40).map(id => '#' + id);
+  // An intent an AI wrote of others for its member alone (an agent's notebook) numbers each closed intent it holds something of, on the line that says what it is
+  // (`of`): it is told where every one of them may be, whoever may read the intent itself. One written before that led to them
+  const madeFrom = async (id, of = 0) => (await q(`SELECT intent_out AS id FROM mench.links WHERE intent_in = $1 AND type = ${NEXT} AND intent_out IS NOT NULL AND entity_in IS NULL AND entity_out IS NULL
+    UNION SELECT x::bigint FROM mench.links l CROSS JOIN LATERAL regexp_split_to_table(btrim(l.value), ' +') AS x WHERE l.intent_in = $1 AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value ~ '^[0-9 ]*[0-9][0-9 ]*$'`, [id, N(of)])).map(r => N(r.id));
+  const numbersOf = ids => [...new Set(ids.map(N))].filter(Boolean).slice(-40).map(id => ' ' + id).join('');
   async function answerNow(site, me, p, app, h, { m, keep, tree: read = null, via = {} }, air) {
     let limited = keep.length > 0; const them = await readers.everyone({ id: p.id }), kinds = await kindsNow();      // everybody who reads the answer: what it is told, each of them may read
     // whoever's key pays reads it as well: that counts for what is told beside the question. `spoken`: what of either kind was told, asked about once more as the answer is written (allMay)
@@ -1680,13 +1681,13 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     const tagBase = pub.intentTag(head, head).base;
     let done = null;
     for (let turn = 0; !done; turn++) {
-      try { done = await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text: full, hashtag: await pub.freeTag(q, tagBase), language }); }
+      try { done = await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text: full, hashtag: limits.length ? undefined : await pub.freeTag(q, tagBase), language }); }      // a limited one is named at random, as a limited intent is: a hashtag made from its title would tell what it is about
       catch (e) { if (!(e instanceof Say) || !e.taken || turn >= 5) throw e; }
     }
     paid.delete(me.id);
     log('[ai] @' + by.handle + ' made #' + done.hashtag + ' (' + refs.join(', ') + '), asked by member ' + me.id);
     const c = got && got.used ? costOf(price, got.used) : null, usd = f.usd && c !== null && price && N(price.currency) === N(f.usd.id);
-    return { hashtag: done.hashtag, id: N(done.id), by: { handle: by.handle, name: by.name || by.handle }, cost: usd ? c : undefined };      // (cost: in US dollars, where the ledger prices the model in them)
+    return { hashtag: done.hashtag, id: N(done.id), by: { handle: by.handle, name: by.name || await titleOf(app, model).catch(() => '') || by.handle }, cost: usd ? c : undefined };      // (cost: in US dollars, where the ledger prices the model in them)
   }
 
   // One use of an AI feature of a member's (apps/3895805.js) by another app, asked of who does that feature for them with
@@ -1752,7 +1753,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   }
   // what an AI reads of a draft, and what an answer to it would be made of (New)
   const { readDraft, tagDraft, draftThings, connectionsLine, previewDraft } = require('./apps/44403.ai')({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers, context, mine, features, featuresOf, guardOf, harnessOf, fields, budgetOf, featureDoer,
-    seeable, modelEntity, noNames, forAlone, kept, apps, titleOf, aside, thingsMade, sharedFor, previewRules, tellsAI, asNow, agents, wholesOf, agentDoer,
+    seeable, modelEntity, noNames, forAlone, kept, apps, titleOf, twinOf, aside, thingsMade, sharedFor, previewRules, tellsAI, asNow, agents, wholesOf, agentDoer,
     writersOf, agentsOut, spacesAmong, held, offered, latest, versions, candidates, titles, spentSays, broughtBy, talkTold, agentRules, lineFor, askedSays,
     askedRule, shapeOf, picksOf, listPrice, agentPast, overLimit });
 
