@@ -38,7 +38,7 @@ const Sx = require('../say');                                  // what the serve
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const crypto = require('crypto');
 const { idsOf } = require('../born');
-const sitekey = require('../sitekey');
+const sitekey = require('../sitekey'), theirs = require('../theirwords');
 
 const { INCLUDE, VOID, ENTITY, NEXT, INCLUDES_ANY: ANY } = require('../ids');
 const N = Number, WJ = '⁠';
@@ -166,7 +166,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     const imports = list.map(x => { const c = counts.get(x.id) || {}, n = v => (c[v] ? c[v].roots : 0), p = v => (c[v] ? c[v].intents : 0);
       total.chat += n('chat'); total.messages += p('chat'); total.doc += n('doc'); total.memory += p('memory'); total.instructions += p('instructions');
       return { id: String(x.id), handle: x.handle, provider: x.provider, at: x.at, chats: n('chat'), messages: p('chat'), docs: n('doc'), memory: p('memory'), instructions: p('instructions'), files: x.files.map(f => ({ url: pathOf(f.url), bytes: f.bytes })) }; });
-    return { ok: true, ready: !!k.imports, providers: ps.map(p => ({ key: p.key, reads: p.reads, connected: p.connected, app: p.app ? { handle: p.app.handle, name: p.app.name, cover: p.app.cover } : null })), imports, total, about: await abouts(me),
+    return { ok: true, ready: !!k.imports, providers: ps.map(p => ({ key: p.key, reads: p.reads, connected: p.connected, app: p.app ? { handle: p.app.handle, name: p.app.name, cover: p.app.cover } : null })), imports, total, about: await abouts(me), words: { of: theirs.wordsOf('gemini'), asked: theirs.wordsOf('asked'), other: theirs.wordsOf('other') },      // what a line of Google's activity begins with, for the reader in the browser
       limits: { day: await capOf(me), left: await leftToday(me), turns: MOST.turns, piece: MOST.piece, body: MOST.body, items: MOST.items, ids: MOST.ids } };
   }
   // what a line may be about, beside its member: the spaces they are in

@@ -15,13 +15,13 @@
 //   Vrbo         "guest_rating": 4.6, "guest_rating_count": 4, written escaped inside its page's data, out of 10
 'use strict';
 const Sx = require('../say');                                  // why a page was not read: a text on the ledger
-const N = Number;
+const { means } = require('../theirwords'), N = Number;
 const UA = 'Mozilla/5.0 (compatible; MenchLiveRatings/1.0; +https://mench.com)';
 const READS = require('../numbers')({ most: ['LargestPageOfABookingSiteInMB', 1000000] });                                        // the most of a page that is read
 
 const hostOf = url => { try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch (e) { return ''; } };
-// what a rating is out of, where the page does not say: Airbnb's stars are out of 5, Booking.com's and Vrbo's scores out of 10
-const scaleOf = (host, v) => /(^|\.)airbnb\./.test(host) ? 5 : /(^|\.)(booking\.com|vrbo\.com|expedia\.|hotels\.com)/.test(host) ? 10 : v > 5 ? 10 : 5;
+// what a rating is out of, where the page does not say: Airbnb's stars are out of 5, Booking.com's and Vrbo's scores out of 10 (theirwords.js: a line for each)
+const scaleOf = (host, v) => means('five', host) ? 5 : means('ten', host) || v > 5 ? 10 : 5;
 // a page's data written as a string inside a script, its quotes escaped once or twice: read as it would be once unescaped
 function plain(html) { let s = html; for (let i = 0; i < 3 && /\\"/.test(s); i++) s = s.replace(/\\\\/g, '\\').replace(/\\"/g, '"'); return s; }
 const num = v => { const x = N(v); return Number.isFinite(x) ? x : null; };
@@ -67,7 +67,7 @@ async function read(url, { timeout = 20000, fetcher = fetch, find = [] } = {}) {
     const got = parse(html, at), found = find.length ? shows(html, find) : undefined;
     const also = found ? { found } : {};
     if (got) return { read: got, ...also };
-    if (/captcha|challenge|are you a (robot|human)|access denied|unusual traffic/i.test(html.slice(0, 40000))) return { refused: Sx('SayItAsksForAPerson371y', "it asks for a person") };
+    if (means('person', html.slice(0, 40000))) return { refused: Sx('SayItAsksForAPerson371y', "it asks for a person") };
     return { refused: Sx('SayNoRatingOnThePage0s1l', "no {rating} on the page"), ...also };
   } catch (e) { return { refused: e && e.name === 'AbortError' ? Sx('SayNoAnswer6mnp', "no answer") : Sx('SayCouldNotBeReached29dg', "could not be reached") }; }
   finally { clearTimeout(t); }

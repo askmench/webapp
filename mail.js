@@ -7,6 +7,7 @@
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const colors = require('./colors');                          // an email knows no stylesheet: its colors are written into it
+const { means } = require('./theirwords');
 
 const ADDRESS = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 const refused = new Map();                                   // address -> when SES last said it is not verified
@@ -30,7 +31,7 @@ async function send(deliver, from, now = Date.now()) {
   try { return { id: await deliver(written(from.name, from.address)), from: from.address }; }
   catch (e) {
     const said = String(e && e.name) + ' ' + String(e && e.message);
-    if (!/not verified|MessageRejected/i.test(said)) throw e;
+    if (!means('unproven', said)) throw e;
     const own = said.toLowerCase().includes(from.address);
     if (own) refused.set(from.address, now);
     return { id: await deliver(written(from.name, from.standard)), from: from.standard, refused: own ? from.address : '' };

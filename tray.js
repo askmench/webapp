@@ -31,14 +31,32 @@
    for members alone, and under @LeftMenu with the word "follow", so a member and a site can add it to their menus. */
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
-  /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [],
+  /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    { handle: 'AIKeyPage', name: 'Where a Key Is Made', cover: 'far fa-key', under: [['AIAppProfile', 3], ['URL', null, 'https://platform.example.com/keys'], ['DynamicInputField']], bio: "The page where {a member} makes a key of this maker, https. The window that connects its {models} leads there." },
+    { handle: 'AILargestPicture', name: 'Largest Picture in MB', cover: 'far fa-image', under: [['AIAppProfile', 4], ['Decimal', null, 'MB, such as 3.7'], ['DynamicInputField']], bio: "The largest picture this maker takes. One that is larger is made smaller before it is sent. With nothing here, the usual one holds." },
+    { handle: 'AILargestQuestion', name: 'Largest Question in MB', cover: 'far fa-box', under: [['AIAppProfile', 5], ['Decimal', null, 'MB, such as 22'], ['DynamicInputField']], bio: "The most that the pictures and videos of one question may come to for this maker. With nothing here, the usual one holds." },
+    { handle: 'AIPictureKinds', name: 'Kinds of Picture It Reads', cover: 'far fa-images', under: [['AIAppProfile', 6], ['Text', null, 'jpeg, png'], ['DynamicInputField']], bio: "The kinds of picture this maker reads, with a comma between them. With nothing here, it reads every kind." },
+    { handle: 'LargestPictureToAnAIModelInMB', name: 'Largest Picture to {an AI Model} in MB', named: 'AIApps', cover: 'far fa-image', under: [['AskingLimits', 46, '15']], bio: 'The largest picture {an AI model} is sent, where nothing else is said of its maker. A larger one is made smaller first.' },
+    { handle: 'LargestQuestionToAnAIModelInMB', name: 'Largest Question to {an AI Model} in MB', named: 'AIApps', cover: 'far fa-box', under: [['AskingLimits', 47, '24']], bio: 'The most that the pictures and videos of one question to {an AI model} may come to, where nothing else is said of its maker.' },
+  ],
   /** @type {any[][]} */ links: [
+    ['AIKeyPage', 'Claude', null, 'https://platform.claude.com/settings/keys'],
+    ['AIKeyPage', 'ChatGPT', null, 'https://platform.openai.com/api-keys'],
+    ['AIKeyPage', 'Grok', null, 'https://console.x.ai/team/default/api-keys'],
+    ['AIKeyPage', 'Muse', null, 'https://dev.meta.ai'],
+    ['AIKeyPage', 'Gemini1', null, 'https://aistudio.google.com/api-keys'],
+    ['AIKeyPage', 'OpenRouter', null, 'https://openrouter.ai/settings/keys'],
+    ['AILargestPicture', 'Claude', null, '3.7'],
+    ['AILargestQuestion', 'Claude', null, '22'],
+    ['AILargestQuestion', 'Gemini1', null, '15'],
+    ['AIPictureKinds', 'Grok', null, 'jpeg, png'],
     ['AIUsage', 'AnswerCutShort']
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    { intent: 'TellWhatAModelIsForByItsName', was: "a model goes on no list of @\u2060GeminiAI:", now: "a model goes on no list of @GeminiAI:", by: '' },
-    { intent: 'TellWhatAModelIsForByItsName', was: "... image/images/imagine ..., ... dall e ...", now: "... image/images/imagine/video ..., ... dall e ...", by: '' },
+    { intent: 'KnowWhatOtherServicesMean', was: "too many requests, slow down, retry in", now: "too many requests, slow down, retry in, abuse detection", by: '' },
+    { intent: 'KnowWhatOtherServicesMean', was: "the room for an answer is used up: length, max tokens, max output tokens, model context window exceeded", now: "the room for an answer is used up: length, max tokens, max output tokens, model context window exceeded\nan address to send from is not proven: not verified, message rejected\na sign-in does not reach that: insufficient*, access token scope*\nthe mail before begins: on ... wrote, le ... a écrit, el ... escribió, am ... schrieb ..., il ... ha scritto, em ... escreveu, op ... schreef ..., original message, forwarded message\na page asks for a person: captcha*, recaptcha*, hcaptcha*, challenge*, are you a robot/human, access denied, unusual traffic\n{a rating} is out of 5: airbnb\n{a rating} is out of 10: booking com, vrbo, expedia, hotels com\na file is for a machine: license/licence, copying, notice, robots, humans, requirements ..., cmakelists\na folder is no reading: node modules, bower components, vendor, third party, dist, build, out, target, coverage, venv, site packages\nan activity is with Gemini: gemini, bard\nan activity is a question: prompted, asked, said, used\nan activity is no question: used, gave, selected, created, deleted", by: '' },
+    { intent: 'KnowWhatOtherServicesMean', was: "an AI maker refuses an answer or names a version, or somebody on {WhatsApp} asks to be written to no more.", now: "an AI maker refuses an answer or names a version, somebody on {WhatsApp} asks to be written to no more, or a mail, a page or a file of another service is read.", by: '' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

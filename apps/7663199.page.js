@@ -51,6 +51,7 @@
     if (md.scan[key] !== st) return;
     if (!D) { st.state = 'failed'; st.error = Tx('SayTheReaderDidNotLoadCheckYourConnectionAndCho9hpm', "The reader did not load. Check your connection and choose the file again"); return mdPaint(); }
     try {
+      D.says(md.data.words || {});
       const opened = await D.open(files), sizes = new Map(), order = [], heads = mdHeads(), docs = [], named = new Map(), you = Tx('SayYou', "You");
       st.left = opened.left; st.links = opened.links; st.opened = opened;
       if (!opened.sources.length) { st.state = 'none'; st.html = !!opened.html; return mdPaint(); }

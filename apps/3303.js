@@ -59,7 +59,7 @@ const lanes = require('../lanes');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 require('../skills').reads({ WorkInGitHub: { may: 'lines', entries: true } });      // what a model is told of each action here, as the ledger has it: acts.js reads it
 const crypto = require('crypto');
-const { PmsError } = require('./43017');
+const { PmsError } = require('./43017'), { means } = require('../theirwords');
 
 const BASE = 'https://api.github.com', AUTH = 'https://github.com/login/oauth/authorize', TOKEN = 'https://github.com/login/oauth/access_token', SCOPE = 'repo offline_access';
 const N = Number;
@@ -89,9 +89,9 @@ const SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/, SHORT = /^[0-9a-f]{7,64}$/i;
 // What a file holds, as words: null for one that is not text.
 const wordsOf = b64 => { const buf = Buffer.from(String(b64 || ''), 'base64'); if (buf.includes(0)) return null; const s = buf.toString('utf8'); return Buffer.from(s, 'utf8').equals(buf) ? s : null; };
 // Which files are documents: words written to be read, by how such a file is called. None in a folder that a program made or that
-// holds what others wrote, none in one whose name begins with a dot, and not a license or a list for a machine
-const DOCUMENT = /\.(md|mdx|markdown|mdown|txt|rst|adoc|asciidoc|org|textile)$|(^|\/)readme$/i, MADE = /(^|\/)(\.[^/]+|node_modules|bower_components|vendor|third_party|dist|build|out|target|coverage|venv|site-packages)\//i, MACHINE = /(^|\/)(licen[cs]e|copying|notice|robots|humans|requirements[\w.-]*|cmakelists)(\.[a-z]+)?$/i;
-const isDocument = path => DOCUMENT.test(path) && !MADE.test(path) && !MACHINE.test(path);
+// holds what others wrote, none in one whose name begins with a dot, and not a license or a list for a machine (the names of both: theirwords.js)
+const DOCUMENT = /\.(md|mdx|markdown|mdown|txt|rst|adoc|asciidoc|org|textile)$|(^|\/)readme$/i;
+const isDocument = path => { const at = String(path).split('/'), file = at.pop() || ''; return DOCUMENT.test(path) && !at.some(f => f.startsWith('.') || means('others', f, true)) && !means('machine', file.replace(/\.[a-z]+$/i, ''), true); };
 // How often one passage is found in another.
 const times = (hay, needle) => { let n = 0; for (let i = hay.indexOf(needle); i >= 0; i = hay.indexOf(needle, i + needle.length)) n++; return n; };
 // A change to a file, as the lines that go and the lines that come: for the member who has to approve it.
@@ -148,7 +148,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, 
           throw new PmsError(Sx('SayGitHubNoLongerTakesThisSignInSignInAtGitHubA1uaw', "{GitHub} no longer takes this sign-in. Sign in at {GitHub} again"), { kind: 'pair', path, status: 401 });
         }
         const left = res.headers.get('x-ratelimit-remaining'), after = N(res.headers.get('retry-after'));
-        if (res.status === 429 || (res.status === 403 && (left === '0' || after > 0 || /rate limit|abuse/i.test(said)))) {
+        if (res.status === 429 || (res.status === 403 && (left === '0' || after > 0 || means('busy', said)))) {
           const until = after > 0 ? after : Math.max(1, N(res.headers.get('x-ratelimit-reset')) - Math.floor(now() / 1000));
           lane.limited++;
           if (attempt >= 3 || method !== 'GET' || !(until <= 60)) throw new PmsError(Sx('SayGitHubIsRefusingForBeingAskedTooOftenTryAgai1980', "{GitHub} is refusing for being asked too often. Try again in a few minutes"), { kind: 'busy', path, status: res.status });

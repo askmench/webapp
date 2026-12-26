@@ -21,6 +21,9 @@
 //     @AIEndpoint           a link: the address the app is spoken to at, as OpenAI's Chat Completions are. Any service
 //                           that speaks them becomes an AI app by adding an entity under @AIApps and typing this
 //     @AIEndpointOwn        a flag: each member gives the address of a service of their own when they connect
+//     @AIKeyPage            a link: the page where a key of this maker is made
+//     @AILargestPicture, @AILargestQuestion     in MB: the largest picture it is sent, and the most the pictures and
+//                           videos of one question may come to. @AIPictureKinds: the kinds of picture it reads
 //   @OpenAICompatible       an entity under @AIApps, placed under @AIEndpointOwn
 //   @CachedInputTokens, @CacheWriteTokens     counts under @AIUsage: the part of an answer's input its maker read from
 //                           its cache, and the part it wrote to it. An answer says them beside its other counts
@@ -73,7 +76,7 @@ const skill = require('./skills').reads({ KeepTheAnswerShort: {}, GiveTheAnswerR
 const ASKS = { deepthinking: 'deep', quickanswer: 'quick', websearch: 'web', makepicture: 'draws', makevideo: 'films' };      // what ai.js is told an intent asks, by the handle each command was born with
 // every handle above, as it was born: what ai.js looks up
 const BORN = { profile: 'aiharness', auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', picks: 'routemypicks', seconds: 'answerseconds', rounds: 'actionrounds', failed: 'failedanswer', bestAnswer: 'bestanswer', fallback: 'aifallback', fallbackOff: 'fallbackoff',
-  day: 'aibudgetdaily', week: 'aibudgetweekly', month: 'aibudgetmonthly', alerts: 'aispendalerts', appBudget: 'aiappbudget', modelBudget: 'aimodelbudget', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', batch: 'batch', batchRun: 'batchrun',
+  day: 'aibudgetdaily', week: 'aibudgetweekly', month: 'aibudgetmonthly', alerts: 'aispendalerts', appBudget: 'aiappbudget', modelBudget: 'aimodelbudget', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', keyPage: 'aikeypage', largestPicture: 'ailargestpicture', largestQuestion: 'ailargestquestion', pictureKinds: 'aipicturekinds', batch: 'batch', batchRun: 'batchrun',
   lengthShort: 'answerlengthshort', lengthLong: 'answerlengthlong', effortLow: 'effortlow', effortMedium: 'effortmedium', effortHigh: 'efforthigh',
   answerEmail: 'answeremailon', answerEmailField: 'aiansweremail', costHidden: 'costhidden',
   retryOnce: 'retryonce', followUpsOff: 'followupsoff', askedByLoops: 'askedbysiteandloops', askedBySite: 'askedbysiteonly', askedBy: 'aiaskedby', maxModels: 'aimaxmodels', quiet: 'aiquiethours',

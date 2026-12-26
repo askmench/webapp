@@ -232,7 +232,7 @@ async function start({ every = EVERY, ...at }) {
   return got;
 }
 /** An intent was changed on this site: where it is one of these skills, all are read again at once. @param {number} id */
-const changed = async id => { if (state.ask && state.all.has(N(id))) await again().then(() => (state.busy ? again() : null)); };
+const changed = async id => { if (!state.ask || !state.all.has(N(id))) return; if (state.busy) await state.busy.catch(() => {}); await again(); };      // (a reading under way may have begun before the change: another one follows it)
 /** is this intent a skill of the core engine? @param {number} id */
 const isCore = id => state.all.has(N(id));
 /** every skill of the core engine, by id */

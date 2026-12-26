@@ -10,7 +10,7 @@
    What Mench is, in full: https://mench.com/about */
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const { PmsError } = require('./apps/43017');
-const lanes = require('./lanes');
+const lanes = require('./lanes'), { means } = require('./theirwords');
 const N = Number, TOKEN_URL = 'https://oauth2.googleapis.com/token', AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const waitAtMost = ms => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
 
@@ -56,10 +56,10 @@ module.exports = ({ fetch: ask = globalThis.fetch, base, scope, who, api, tokenU
         try { await lane.enter(); res = await ask(base + path + (qs ? '?' + qs : ''), { method: method || (sending ? 'POST' : 'GET'), headers: { authorization: 'Bearer ' + tok, accept: 'application/json', ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}), signal: waitAtMost(60000) }); got = await res.text(); }
         catch (e) { res = null; }
         if (!res) { if (attempt >= 3 || sending) throw new PmsError(Sx('SayDidNotAnswer50me', "{} did not answer", who), { kind: 'network', path }); await sleep(800 * attempt); continue; }
-        if (res.status === 403 && /insufficient|ACCESS_TOKEN_SCOPE/i.test(got)) throw new PmsError(Sx('SayGoogleHasNotLetMenchDoThatInYetInConnectorsO9l4x', "{Google} has not let {Mench} do that in {} yet. In {Connectors}, open the connection and sign in with {Google} again: {Google} asks once whether {Mench} may", who), { kind: 'refused', path, status: 403 });
+        if (res.status === 403 && means('beyond', got)) throw new PmsError(Sx('SayGoogleHasNotLetMenchDoThatInYetInConnectorsO9l4x', "{Google} has not let {Mench} do that in {} yet. In {Connectors}, open the connection and sign in with {Google} again: {Google} asks once whether {Mench} may", who), { kind: 'refused', path, status: 403 });
         if (res.status >= 200 && res.status < 300) { try { return got ? JSON.parse(got) : null; } catch (e) { throw new PmsError(Sx('SayAnsweredWithSomethingThatIsNotJSON2k01', "{} answered with something that is not JSON", who), { kind: 'error', path, status: res.status }); } }
         if (res.status === 401 && renew && !renewed) { renewed = true; tok = String(await renew()); continue; }
-        if (res.status === 429 || (res.status === 403 && /rateLimitExceeded|userRateLimitExceeded/.test(got))) {
+        if (res.status === 429 || (res.status === 403 && means('busy', got))) {
           lane.limited++; lane.until = Math.max(lane.until, now() + Math.min(60, 2 * attempt) * 1000);
           if (attempt >= 6) throw new PmsError(Sx('SayKeptRefusingForBeingAskedTooOften8n0g', "{} kept refusing for being asked too often", who), { kind: 'busy', path, status: res.status });
           continue;

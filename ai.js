@@ -97,7 +97,8 @@ const cutGroups = (rows, now = Date.now()) => {
     else run.twice = [...(run.twice || []), N(r.id)]; }
   return [...runs.values()];
 };
-const HOUR = require('./numbers')({ answers: 'AIAnswersAnHour', talks: 'AssistantAnswersAnHour' });
+const HOUR = require('./numbers')({ answers: 'AIAnswersAnHour', talks: 'AssistantAnswersAnHour' }), { numberOf } = require('./numbers');
+const typeOf = ext => ext ? 'image/' + String(ext).toLowerCase().replace(/^jpg$/, 'jpeg') : '';      // a kind of picture by the end of its file's name
 module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, bodies = async rows => new Map(rows.map(r => [String(r.id), r.body])), files: filesIn = async () => new Map(), openBody = async row => row.body, acts = null, pms = null, freeHandle, webPages = null, scores = null, admins = () => [], log = () => {}, alert = null, answered = null, writePool = null, home = () => ({ id: 1 }), tell = null, claims = null }) => {      // context: what an intent brings with it, and what an answer is told (context.js); bodies, files: the words of many intents as one member reads them, and what each of them shows; webPages: the pages of the web as entities (webpages.js); alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
   const { Say, Refuse } = pub;
   // AI Features (apps/3895805.js): what a member's connected AI does for them by itself, each an entity under @AIFeatures and a
@@ -199,15 +200,19 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   const turnOf = me => harness.turn(() => asked(me.id, HOUR.answers));
   const manySays = () => Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later");
 
-  // The AI apps the ledger gives an address: app id → the address under @AIEndpoint, or '' where the app is placed under
-  // @AIEndpointOwn and each member gives their own.
-  const endpoints = () => made('the addresses of the AI apps', async () => {
-    const B = harness.BORN, at = await idsOf(q, [B.endpoint, B.endpointOwn]), by = new Map(), ids = Object.values(at);
-    if (ids.length) for (const r of await q(`SELECT entity_in, entity_out, value FROM mench.links WHERE entity_in = ANY($1::bigint[]) AND type = ANY($2) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [ids, PLACED])) {
-      const app = N(r.entity_out);
-      if (N(r.entity_in) === at[B.endpointOwn]) { if (!by.has(app)) by.set(app, ''); continue; }
-      const address = outbound.endpoint(String(r.value || '').split('\n')[0]);
-      if (address) by.set(app, address);
+  /* What the ledger says of each AI maker, in the fields of the profile every AI app takes (@AIAppProfile): app id → { address, own, where, inline, total, formats }
+       address   where it is spoken to (@AIEndpoint), or own: each member gives the address of their own (@AIEndpointOwn)
+       where     the page where a key of it is made (@AIKeyPage)
+       inline    the largest picture it is sent, and total, the most all the pictures and videos of one question may come to, in bytes. What nothing is said of is the usual (numbers.js)
+       formats   the kinds of picture it reads (@AIPictureKinds), where that is not every kind */
+  const makers = () => made('what each AI maker takes', async () => {
+    const B = harness.BORN, FIELD = { [B.endpoint]: 'address', [B.endpointOwn]: 'own', [B.keyPage]: 'where', [B.largestPicture]: 'inline', [B.largestQuestion]: 'total', [B.pictureKinds]: 'formats' };
+    const at = new Map(Object.entries(await idsOf(q, Object.keys(FIELD))).map(([h, id]) => [N(id), FIELD[h]])), by = new Map();
+    if (at.size) for (const r of await q(`SELECT entity_in, entity_out, value FROM mench.links WHERE entity_in = ANY($1::bigint[]) AND type = ANY($2) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [[...at.keys()], PLACED])) {
+      const said = String(r.value || '').split('\n')[0].trim(), field = at.get(N(r.entity_in)), one = by.get(N(r.entity_out)) || {}; by.set(N(r.entity_out), one);
+      const is = field === 'own' ? true : field === 'address' ? outbound.endpoint(said) : field === 'where' ? (/^https:\/\/[^\s"<>]+$/i.test(said) ? said : null)
+        : field === 'formats' ? said.toLowerCase().split(/[\s,]+/).filter(Boolean).map(k => typeOf(k.replace(/^image\//, ''))) : numberOf(said) ? numberOf(said) * MB : null;
+      if (is && (!Array.isArray(is) || is.length)) one[field] = is;
     }
     return by;
   });
@@ -252,13 +257,14 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   }
   const apps = async () => (await made('the AI apps', appsRead)).map(a => ({ ...a }));
   async function appsRead() {
-    const named = await endpoints(), given = u => named.has(N(u.id)) ? (named.get(N(u.id)) ? compatible(u.name || u.handle, named.get(N(u.id))) : ownAddress(u.name || u.handle)) : null;
+    const says = await makers(), given = (u, s) => s.address ? compatible(u.name || u.handle, s.address) : s.own ? ownAddress(u.name || u.handle) : null;
+    const serves = u => { const s = says.get(N(u.id)) || {}, { address, own, ...takes } = s, svc = SERVICES[N(u.id)] || SERVICES[u.born] || given(u, s); return svc ? { ...svc, ...takes } : null; };      // how it is asked, and what the ledger says it takes
     const list = await commandsId(), seen = new Set();
     const rows = (await q(`SELECT u.id, u.handle, ${BORN('u')} AS born, u.name, u.cover, u.bio, (l.entity_in = $3) AS command FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
         WHERE l.type = $2 AND l.entity_in = ANY($1::bigint[]) AND u.id <> $3 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY (l.entity_in = $3), ${ledgerOrder.UNDER('l')}`, [[AI_APPS, list].filter(Boolean), INCLUDE, list]))
       .filter(u => !seen.has(N(u.id)) && seen.add(N(u.id))), one = await listsOfOne(rows.filter(u => u.command).map(u => N(u.id)));
     const starts = new Set([harness.BORN.batch, harness.BORN.team, harness.BORN.flow, harness.BORN.sandbox, harness.BORN.rank, harness.BORN.auto, EVERY, 'defaultai', ...Object.keys(MAKES)]);      // what does something by itself, or has a flag of its own
-    return rows.map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', command: u.command === true || undefined, asks: harness.ASKS[u.born] || arenaRules.ASKS[u.born] || undefined, emails: u.born === harness.BORN.emails || undefined, beside: !!(harness.ASKS[u.born] || arenaRules.ASKS[u.born]) || u.born === harness.BORN.emails || (u.command === true && !starts.has(u.born) && N(u.id) !== ALL && !SERVICES[N(u.id)] && !SERVICES[u.born]) || undefined, of: (u.command === true && one.get(N(u.id))) || undefined, all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, auto: u.born === harness.BORN.auto || undefined, dflt: u.born === 'defaultai' || undefined, batch: u.born === harness.BORN.batch || undefined, team: u.born === harness.BORN.team || undefined, flow: u.born === harness.BORN.flow || undefined, sandbox: u.born === harness.BORN.sandbox || undefined, rank: u.born === harness.BORN.rank || undefined, born: u.born, service: SERVICES[N(u.id)] || SERVICES[u.born] || given(u) }));
+    return rows.map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', command: u.command === true || undefined, asks: harness.ASKS[u.born] || arenaRules.ASKS[u.born] || undefined, emails: u.born === harness.BORN.emails || undefined, beside: !!(harness.ASKS[u.born] || arenaRules.ASKS[u.born]) || u.born === harness.BORN.emails || (u.command === true && !starts.has(u.born) && N(u.id) !== ALL && !SERVICES[N(u.id)] && !SERVICES[u.born]) || undefined, of: (u.command === true && one.get(N(u.id))) || undefined, all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, auto: u.born === harness.BORN.auto || undefined, dflt: u.born === 'defaultai' || undefined, batch: u.born === harness.BORN.batch || undefined, team: u.born === harness.BORN.team || undefined, flow: u.born === harness.BORN.flow || undefined, sandbox: u.born === harness.BORN.sandbox || undefined, rank: u.born === harness.BORN.rank || undefined, born: u.born, service: serves(u) }));
   }
   // The versions of an app, as the ledger lists them: the entities under its list of versions (the entity under the app whose
   // handle ends in "Versions"), in the list's order, newest first. Each answers as one model: the model id is the value of
@@ -365,9 +371,9 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   async function seeable(svc, key, files, most = 12, taken = 0) {      // taken: the bytes other files of the same question took before
     const parts = [], said = [];
     let spent = taken;
-    const room = n => spent + n <= svc.total;
+    const largest = svc.inline || ALLOWS.picture, room = n => spent + n <= (svc.total || ALLOWS.question);
     const photo = (f, got, bytes, type) => {
-      if (bytes && bytes.length <= svc.inline && room(bytes.length) && (!svc.formats || svc.formats.includes(type))) { spent += bytes.length; parts.push({ image: true, type, b64: bytes.toString('base64') }); said.push(seen(f, 'photo')); return true; }
+      if (bytes && bytes.length <= largest && room(bytes.length) && (!svc.formats || svc.formats.includes(type))) { spent += bytes.length; parts.push({ image: true, type, b64: bytes.toString('base64') }); said.push(seen(f, 'photo')); return true; }
       return false;
     };
     for (const f of files.slice(0, most)) {
@@ -375,7 +381,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
         const got = await fileOnce('read:' + f.url + ':' + 25 * MB, () => media.read(f.url, 25 * MB));
         if (got && got.bytes && photo(f, got, got.bytes, got.type)) continue;
         if (got && got.bytes) { const small = await fileOnce('small:' + f.url, () => media.shrink(got.bytes, got.ext)); if (small && photo(f, got, small, 'image/jpeg')) continue; }
-        if (svc.url && /^https:\/\//.test(f.url) && (!svc.formats || /\.(jpe?g|png)(\?|$)/i.test(f.url))) { parts.push({ image: true, url: f.url }); said.push(seen(f, 'photo by address')); continue; }
+        if (svc.url && /^https:\/\//.test(f.url) && (!svc.formats || svc.formats.includes(typeOf((/\.([a-z]{3,4})(\?|$)/i.exec(f.url) || [])[1])))) { parts.push({ image: true, url: f.url }); said.push(seen(f, 'photo by address')); continue; }
         said.push(seen(f, 'photo not shown'));
         continue;
       }
@@ -391,7 +397,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       const shots = await media.frames(got.bytes, got.ext, 6);
       if (shots) {
         const kept = [];
-        for (const fr of shots.frames) if (fr.bytes.length <= svc.inline && room(fr.bytes.length)) { spent += fr.bytes.length; parts.push({ image: true, type: 'image/jpeg', b64: fr.bytes.toString('base64') }); kept.push(clock(fr.at)); }
+        for (const fr of shots.frames) if (fr.bytes.length <= largest && room(fr.bytes.length)) { spent += fr.bytes.length; parts.push({ image: true, type: 'image/jpeg', b64: fr.bytes.toString('base64') }); kept.push(clock(fr.at)); }
         if (kept.length) { said.push(seen(f, 'video in frames', { length: clock(shots.length), count: kept.length, times: kept.join(', ') })); continue; }
       }
       said.push(seen(f, 'video not shown'));

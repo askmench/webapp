@@ -12,7 +12,9 @@
 const phrases = require('./phrases');
 const KEY = 'KnowWhatOtherServicesMean';
 const MEANS = { live: 'a listing is live', off: 'a listing is off', never: 'a listing was never there', stop: 'write to me no more', small: 'a small version', credit: 'out of credit', busy: 'asked too often' };
-const MAY = { way: 'how a model is run', whole: 'an answer is sent whole or not at all', room: 'less room for an answer than was asked for', used: 'the room for an answer is used up' };      // a line the intent may go without: nothing is taken to mean it then, and nothing goes wrong
+const MAY = { way: 'how a model is run', whole: 'an answer is sent whole or not at all', room: 'less room for an answer than was asked for', used: 'the room for an answer is used up',      // a line the intent may go without: nothing is taken to mean it then, and nothing goes wrong
+  unproven: 'an address to send from is not proven', beyond: 'a sign-in does not reach that', quoted: 'the mail before begins', person: 'a page asks for a person', five: 'a rating is out of 5', ten: 'a rating is out of 10',
+  machine: 'a file is for a machine', others: 'a folder is no reading', gemini: 'an activity is with Gemini', asked: 'an activity is a question', other: 'an activity is no question' };
 const skill = require('./skills').reads({ [KEY]: { lines: Object.fromEntries(Object.values(MEANS).map(k => [k, ''])) } });
 /** what a test reads, which has no ledger: the words of a skill as they were on the day each was written @param {string} key */
 const tested = key => require('./theirwords.test.json')[key], isTest = /\.test\.js$/.test(process.argv[1] || '');
@@ -25,6 +27,8 @@ function means(what, text, whole = false) {
   if (!read.at.has(key)) read.at.set(key, phrases.pattern(phrases.listOf(said && skill.line(KEY, { ...MEANS, ...MAY }[what])), whole ? 'whole' : 'any'));
   const re = read.at.get(key); return !!re && re.test(phrases.flat(text));
 }
+/** The phrases of a line as they are written, for what reads them where this file is not (a browser) @param {keyof typeof MEANS | keyof typeof MAY} what @returns {string[]} */
+const wordsOf = what => skill.has(KEY) ? phrases.listOf(skill.line(KEY, { ...MEANS, ...MAY }[what])) : [];
 /**
  * The words of one service, or of one thing, from the skill that has them. `means`: what the code calls a meaning, and the name of its line; `which`: what it
  * calls a kind of entity, and the words the lines of that kind begin with. A phrase of these lines is all that is said; three dots in it stand for more.
@@ -56,4 +60,4 @@ function of(key, { means: lines = {}, which: kinds }, test = () => tested(key)) 
     said: (kind, who) => (all(kind).find(its(who)) || { words: '' }).words
   };
 }
-module.exports = { means, of, KEY };
+module.exports = { means, wordsOf, of, KEY };

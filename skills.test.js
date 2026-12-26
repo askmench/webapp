@@ -43,11 +43,11 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
   });
 
   // A pretend ledger: skill 10 (@Skill) and 11 (@MENCH); intent 100 is TestAnswer, by member 1, who is an administrator
-  const ledger = (intents, chains = []) => { let asked = 0; const q = async (sql, args) => { asked++;
+  const ledger = (intents, chains = []) => { let asked = 0, slow = null; const q = async (sql, args) => { asked++; if (/FROM mench\.intents p WHERE/.test(sql) && slow) { const now = intents.filter(p => p.body !== null).map(p => ({ version: p.id, ...p })), then = slow; slow = null; await then(); return now; }
     if (/split_part\(c\.value/.test(sql)) return intents.filter(p => args[0].includes('#' + p.hashtag.toLowerCase())).map(p => ({ born: p.hashtag.toLowerCase(), id: p.id, creator: p.creator }));
     if (/FROM mench\.intents p WHERE/.test(sql)) return intents.filter(p => p.body !== null).map(p => ({ version: p.id, ...p }));
     if (/ORDER BY id DESC LIMIT 40/.test(sql)) return chains; return []; };
-    return { q, pub: { lookup: async () => new Map(), named: t => t }, admins: () => [1], count: () => asked, intents }; };
+    return { q, pub: { lookup: async () => new Map(), named: t => t }, admins: () => [1], count: () => asked, intents, during: work => { slow = work; } }; };
   await test('read by the name it was born with, only where an administrator wrote it, and again when it changes', async () => {
     const born = require('./born'), was = born.idsOf; born.idsOf = async () => ({ skill: 10, mench: 11 });
     const say = S.reads({ TestAnswer: { needs: 'who' } }), logs = [], L = ledger([{ id: 90, hashtag: 'TestAnswer', creator: 2, body: 'T\n\nNot mine {{who}}' }, { id: 100, hashtag: 'TestAnswer', creator: 1, body: 'T\nwhen\n\nHello {{who}}\n@10\n@11' }, { id: 101, hashtag: 'Rhyme', creator: 1, body: 'T\n\nMake it rhyme.\n@10\n@11\n@55' }]), at = { ...L, log: l => logs.push(l) };
@@ -56,6 +56,7 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     assert.strictEqual(say('TestAnswer', { who: 'Ana' }), 'Hello Ana'); assert.strictEqual(say.about(55), 'Make it rhyme.', 'and any other an administrator wrote, by the entity it is about'); assert.strictEqual(say.about(56), '');
     assert.ok(S.isCore(100) && S.isCore(101) && !S.isCore(90)); assert.ok(S.needed(100) && !S.needed(101), 'only the one the code reads by name cannot be removed');
     L.intents[1].body = 'T\n\nHi {{who}}\n@10\n@11'; const n = L.count(); await S.changed(7); assert.strictEqual(L.count(), n, 'a change of any other intent reads nothing'); await S.changed(100); assert.strictEqual(say('TestAnswer', { who: 'Ana' }), 'Hi Ana');
+    let second = null; L.during(async () => { L.intents[1].body = 'T\n\nHello again {{who}}\n@10\n@11'; second = S.changed(100); }); await S.changed(100); await second; assert.strictEqual(say('TestAnswer', { who: 'Ana' }), 'Hello again Ana', 'changed once more while it was being read: read once more');
     // a version that lost what the code needs is not said: the newest that has it is, and the log and the health say so
     L.intents[1].body = 'T\n\nHi you\n@10'; at.q = L.q; const L2 = ledger(L.intents, [{ id: 3, value: '#TestAnswer\nT\n\nHi you' }, { id: 2, value: '#TestAnswer\nT\n\nHi {{who}} again\n@10' }]);
     await S.read({ ...L2, log: l => logs.push(l) }); assert.strictEqual(say('TestAnswer', { who: 'Ana' }), 'Hi Ana again'); assert.ok(S.health().troubles.length === 1 && logs.some(l => /TestAnswer is read as it was/.test(l)));

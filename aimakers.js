@@ -55,7 +55,7 @@ const call0 = call;
 // two as one. With too little of it, a model that thinks before it writes uses it up before a word of its answer stands. A
 // member pays for what is used and never for the room. A model that can write less than this says so, and is asked with what
 // it can (ALLOWS.small)
-const ALLOWS = require('./numbers')({ lately: 'AnswersACostIsReckonedBy', goesOn: 'TimesACutAnswerGoesOn', enough: 'CharactersOfACutAnswerWorthKeeping', many: 'ModelsAskedWithoutAYes', room: 'TokensAnAnswerMayTake', small: 'TokensOfASmallModel', wait: ['MinutesAnAnswerMayTake', 60000], again: ['MinutesToAskAgainAfterARestart', 60000],
+const ALLOWS = require('./numbers')({ lately: 'AnswersACostIsReckonedBy', goesOn: 'TimesACutAnswerGoesOn', enough: 'CharactersOfACutAnswerWorthKeeping', many: 'ModelsAskedWithoutAYes', room: 'TokensAnAnswerMayTake', small: 'TokensOfASmallModel', wait: ['MinutesAnAnswerMayTake', 60000], again: ['MinutesToAskAgainAfterARestart', 60000], picture: ['LargestPictureToAnAIModelInMB', MB], question: ['LargestQuestionToAnAIModelInMB', MB],
   lost: ['DaysAMissingAnswerIsSaid', 86400000], readers: 'AnswersPreparedAtOnce', writers: 'AnswersWrittenAtOnce', parts: 'PartsAnsweredOneByOne' });
 // One long question to a service (stream.js): its answer read as it is written, and what it took known even where it was cut off.
 // A service that will not send a stream is asked for its answer whole
@@ -256,7 +256,7 @@ async function lookUp(who, root, key, model, system, parts, opts, include = '') 
 // draws, films: whether it is asked for pictures and videos here, bytes: that it hands a picture over as bytes only where asked to.
 // looks: how it looks things up: 'responses', as above, or the name of a tool of the same chat (OpenRouter's). shows: `include`, above
 const openaiLike = (who, env, url, maker, tokens, { via: call = call0, exact = false, batches = false, draws = false, films = false, bytes: inBytes = false, edits = '', looks = '', shows = '' } = {}) => ({
-  who, video: false, inline: 15 * MB, total: 24 * MB, url: true, formats: null, draws, films, web: !!looks,
+  who, video: false, url: true, draws, films, web: !!looks,
   mute: id => mute(maker, id),               // whether a model of this service plainly answers no intent
   // the model a key makes pictures or video with: the ledger's list first (see drawModel)
   async pickMedia(key, kind, ledger) {
@@ -388,11 +388,12 @@ const openaiLike = (who, env, url, maker, tokens, { via: call = call0, exact = f
 });
 
 // Each AI app the code can speak to, by its id on the ledger. An app listed under @AIApps that is not here can be
-// followed but not connected yet. `inline`: the largest photo sent as bytes; `total`: all the bytes of one question;
-// `url`: whether it fetches a photo by its address; `formats`: the photo types it reads, when it does not read them all.
+// followed but not connected yet. `url`: whether it fetches a photo by its address; `video`: whether it watches one. What else a maker
+// takes, and where a key of it is made, stand on its entity (@AIAppProfile; ai.js, makers). Where it is asked stays here: whoever changed that
+// address would be handed the keys of members
 const SERVICES = {
   [ID.CLAUDE]: {                                                 // @Claude
-    who: Sx.late(() => Sx('SayAnthropic', "{Anthropic}")), where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'console.anthropic.com')), video: false, inline: 3.7 * MB, total: 22 * MB, url: true, formats: null,
+    who: Sx.late(() => Sx('SayAnthropic', "{Anthropic}")), video: false, url: true,
     mute: id => mute(ID.CLAUDE, id),
     async models(key) {
       const r = await call(base('AI_BASE_CLAUDE', 'https://api.anthropic.com/v1') + '/models?limit=100', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' } });
@@ -482,13 +483,10 @@ const SERVICES = {
       return text.trim() ? { text, used: got, ...(short ? { short } : {}), ...(looked ? { web: true, pages, opened: seen } : {}) } : { ...fault(r && r.status === 200 ? 500 : r ? r.status : 0, 'Anthropic', r && r.data, r && r.status === 200 ? (r.data && r.data.stop_reason) || '' : undefined), ...(got ? { used: got } : {}) };
     }
   },
-  [ID.CHATGPT]: { ...openaiLike(Sx.late(() => Sx('SayOpenAI9wo9', "{OpenAI}")), 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', ID.CHATGPT, 'max_completion_tokens', { draws: true, batches: true, edits: 'list', looks: 'responses', shows: 'web_search_call.action.sources' }),
-    where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'platform.openai.com')) },      // @ChatGPT
-  [ID.GROK]: { ...openaiLike(Sx.late(() => Sx('SayXAI3c03', "{xAI}")), 'AI_BASE_GROK', 'https://api.x.ai/v1', ID.GROK, 'max_tokens', { draws: true, films: true, bytes: true, edits: 'one', looks: 'responses' }),
-    where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'console.x.ai')), formats: ['image/jpeg', 'image/png'] },      // @Grok: JPEG and PNG only
+  [ID.CHATGPT]: { ...openaiLike(Sx.late(() => Sx('SayOpenAI9wo9', "{OpenAI}")), 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', ID.CHATGPT, 'max_completion_tokens', { draws: true, batches: true, edits: 'list', looks: 'responses', shows: 'web_search_call.action.sources' }) },      // @ChatGPT
+  [ID.GROK]: { ...openaiLike(Sx.late(() => Sx('SayXAI3c03', "{xAI}")), 'AI_BASE_GROK', 'https://api.x.ai/v1', ID.GROK, 'max_tokens', { draws: true, films: true, bytes: true, edits: 'one', looks: 'responses' }) },      // @Grok
   // @Muse: Meta's Muse models, through the Meta Model API, which speaks OpenAI's Chat Completions. Pictures by Muse Image.
-  muse: { ...openaiLike(Sx.late(() => Sx('SayMeta', "{Meta}")), 'AI_BASE_MUSE', 'https://api.meta.ai/v1', 'muse', 'max_completion_tokens', { draws: true, edits: 'file', looks: 'responses' }),
-    where: Sx.late(() => Sx('SayUnderAPIKeys9fa5', "{}, under API keys", 'dev.meta.ai')) },
+  muse: { ...openaiLike(Sx.late(() => Sx('SayMeta', "{Meta}")), 'AI_BASE_MUSE', 'https://api.meta.ai/v1', 'muse', 'max_completion_tokens', { draws: true, edits: 'file', looks: 'responses' }) },
   // @OpenRouter: the models of every maker through one key, by OpenRouter, which speaks OpenAI's Chat Completions. Its
   // list of models is the same for every key and names each model's prices, so a key is tried where OpenRouter says
   // whose it is (GET /key), and what an answer cost is what OpenRouter says it charged for it (usage.cost). `open`: the
@@ -508,7 +506,7 @@ const SERVICES = {
     };
     // a price for one token, as a price for a million of them: null where OpenRouter names none (a model whose price depends on where it is sent)
     const perMillion = x => { const v = N(x); return x !== undefined && x !== null && x !== '' && Number.isFinite(v) && v >= 0 ? Math.round(v * 1e12) / 1e6 : null; };
-    return { ...svc, catalog: undefined, open: true, where: Sx.late(() => Sx('SayUnderKeys7c16', "{}, under Keys", 'openrouter.ai')),
+    return { ...svc, catalog: undefined, open: true,
       async models(key) {
         const who = await call(root() + '/key', { headers: auth(key) });
         if (who.status !== 200) return fault(who.status || 500, 'OpenRouter', who && who.data);
@@ -523,7 +521,7 @@ const SERVICES = {
       } };
   })(),
   [ID.GEMINI]: {                                                 // @GeminiAI: the one that watches video
-    who: Sx.late(() => Sx('SayGoogle', "{Google}")), where: Sx.late(() => Sx('SayUnderGetAPIKey6p50', "{}, under Get API key", 'aistudio.google.com')), video: true, inline: 15 * MB, total: 15 * MB, url: false, formats: null,
+    who: Sx.late(() => Sx('SayGoogle', "{Google}")), video: true, url: false,
     mute: id => mute(ID.GEMINI, id),
     async models(key) {
       const r = await call(base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta') + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
@@ -658,7 +656,7 @@ const toEndpoint = (url, opts) => { for (const [from, to] of standIns()) if (url
 const compat = new Map(), owns = new Map();
 function compatible(who, address) {
   const k = who + ' ' + address, had = compat.get(k); if (had) return had;
-  const svc = { ...openaiLike(who, '', address, '', 'max_tokens', { via: toEndpoint }), catalog: undefined, open: true, where: '', address };
+  const svc = { ...openaiLike(who, '', address, '', 'max_tokens', { via: toEndpoint }), catalog: undefined, open: true, address };
   if (compat.size > 500) compat.clear();
   compat.set(k, svc);
   return svc;
@@ -668,7 +666,7 @@ function ownAddress(who) {
   const had = owns.get(who); if (had) return had;
   const to = k => { const t = String(k), i = t.indexOf(' '), address = i > 0 ? outbound.endpoint(t.slice(0, i)) : null; return address ? { svc: compatible(who, address), key: t.slice(i + 1) } : null; };
   const none = () => ({ error: Sx('SayThisConnectionHoldsNoAddressToAskRemoveItAnd2jme', "This {connection} holds no address to ask. Remove it, and connect again with the address of your service") });
-  const svc = { ...openaiLike(who, '', 'https://address.invalid', '', 'max_tokens'), catalog: undefined, open: true, own: true, where: '',
+  const svc = { ...openaiLike(who, '', 'https://address.invalid', '', 'max_tokens'), catalog: undefined, open: true, own: true,
     models: async k => { const t = to(k); return t ? t.svc.models(t.key) : none(); },
     ask: async (k, ...rest) => { const t = to(k); return t ? t.svc.ask(t.key, ...rest) : none(); },
     pickMedia: async () => '', draw: async () => none(), film: async () => none(),

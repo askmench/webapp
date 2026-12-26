@@ -2,7 +2,7 @@
 // Every file here is made up for the test, in the shape each service documents or is known to write. None is a real export.
 'use strict';
 const assert = require('assert'), zlib = require('zlib');
-const D = require('./7663199.browser.js');
+const D = require('./7663199.browser.js'), { wordsOf } = require('../theirwords'); D.says({ of: wordsOf('gemini'), asked: wordsOf('asked'), other: wordsOf('other') });      // as the page hands them over
 
 let passed = 0; const waits = [];
 const test = (name, fn) => waits.push((async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e && e.stack || e)); process.exitCode = 1; } })());

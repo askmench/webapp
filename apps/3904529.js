@@ -23,7 +23,7 @@
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 require('../skills').reads({ WorkInGmail: { entries: true } });      // what a model is told of each action here, as the ledger has it: acts.js reads it
-const { PmsError } = require('./43017'), google = require('../google');      // signing in at Google, and asking it
+const { PmsError } = require('./43017'), google = require('../google'), { means } = require('../theirwords');      // signing in at Google, and asking it
 const N = Number;
 const BASE = 'https://gmail.googleapis.com/gmail/v1';
 const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send';
@@ -53,12 +53,12 @@ function addresses(value) {
 // Words that came as a web page: what an answer quotes of the mail before it is dropped, its line breaks kept, its tags dropped.
 const fromHtml = html => String(html || '').replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, '').replace(/<(div|blockquote)[^>]*class="[^"]*gmail_(quote|attr)[^"]*"[\s\S]*$/i, '').replace(/<blockquote[\s\S]*$/i, '')
   .replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|tr|li|h[1-6])>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&[#a-z0-9]{2,8};/gi, entities);
-// Plain words: from the line that says who wrote the mail before ("On … wrote:") on, when quoted lines follow it, nothing is kept.
+// Plain words: from the line that says who wrote the mail before ("On … wrote:", in the words theirwords.js has for it) on, when quoted lines follow it, nothing is kept.
 function unquoted(text) {
   const lines = String(text || '').replace(/\r/g, '').split('\n');
   for (let i = 0; i < lines.length; i++) {
     const next = lines.slice(i + 1, i + 4).find(l => l.trim() !== '');
-    if ((/^(On\b.{6,300}\bwrote:|Le\b.{6,300}\ba écrit\s*:|El\b.{6,300}\bescribió:|-{2,}\s*(Original Message|Forwarded message)\s*-{2,})\s*$/i.test(lines[i].trim()) && (next === undefined || /^>/.test(next.trim()) || /^-{2,}/.test(lines[i].trim())))
+    if ((lines[i].length < 400 && means('quoted', lines[i].replace(/^[\s-]+/, ''), true) && (next === undefined || /^>/.test(next.trim()) || /^-{2,}/.test(lines[i].trim())))
       || (/^>/.test(lines[i]) && lines.slice(i).every(l => /^>/.test(l) || l.trim() === ''))) return lines.slice(0, i).join('\n');
   }
   return lines.join('\n');

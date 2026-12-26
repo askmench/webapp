@@ -493,5 +493,7 @@
  "StepsOfAJob": 12,
  "DollarsAJobStopsAt": 2,
  "DaysAPlanWaits": 14,
- "CharactersOfAStepToldToTheNext": 6000
+ "CharactersOfAStepToldToTheNext": 6000,
+ "LargestPictureToAnAIModelInMB": 15,
+ "LargestQuestionToAnAIModelInMB": 24
 }

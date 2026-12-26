@@ -269,13 +269,15 @@
     const id = String(c.id || c.uuid || c.conversation_id || '');
     return { provider: 'other', id: id || nameOf(out.slice(0, 4).map(m => m.r + m.t.slice(0, 400)).join('\n')), title: oneLine(c.title || c.name), at: when(c.created_at || c.create_time || c.timestamp) || (out[0] ? out[0].at : 0), updated: when(c.updated_at || c.update_time) || 0, model: String(c.model || ''), messages: out, extra: {} };
   }
+  // What a line of Takeout's activity begins with, as the ledger lists it (theirwords.js) and the page hands it over: `of` names Gemini, `asked` begins a prompt, `other` a line about a setting or a rating
+  let SAYS = { of: [], asked: [], other: [] };
+  const says = words => { SAYS = { ...SAYS, ...words }; }, begins = (t, list) => list.find(w => (t.toLowerCase() + ' ').startsWith(w + ' ')) || '';
   // One record of Takeout's Gemini Apps activity: a prompt, and the answer as a page of HTML. Null for a record that is neither.
-  const SAID = /^(Prompted|Asked|Said|Used)\s+/;
   function geminiRecord(x) {
-    const mine = [x.header, ...(Array.isArray(x.products) ? x.products : [])].some(v => /gemini|bard/i.test(String(v || '')));
+    const mine = [x.header, ...(Array.isArray(x.products) ? x.products : [])].some(v => SAYS.of.some(w => String(v || '').toLowerCase().includes(w)));
     if (!mine || typeof x.title !== 'string') return null;
-    const asked = tidy(x.title.replace(SAID, '')), html = (Array.isArray(x.safeHtmlItem) ? x.safeHtmlItem : []).map(h => h && h.html).filter(Boolean).join('\n'), answer = plain(html), at = when(x.time);
-    if (!asked || !at || (!answer && /^(Used|Gave|Selected|Created|Deleted)\b/.test(x.title))) return null;      // a line about a setting or a rating, not a prompt
+    const asked = tidy(x.title.slice(begins(x.title, SAYS.asked).length)), html = (Array.isArray(x.safeHtmlItem) ? x.safeHtmlItem : []).map(h => h && h.html).filter(Boolean).join('\n'), answer = plain(html), at = when(x.time);
+    if (!asked || !at || (!answer && begins(x.title, SAYS.other))) return null;      // a line about a setting or a rating, not a prompt
     return { at, asked, answer };
   }
   // A day of those records as one conversation, oldest first. `zone`: minutes east of Greenwich, for which day a record falls on.
@@ -467,5 +469,5 @@
     return convs.map(c => '# ' + (c.title || c.id) + '\n\n' + [c.by, day(c.at)].filter(Boolean).join(', ') + '\n\n' + c.messages.map(m => '**' + (m.r === 'u' ? said.you : m.by || c.by || 'AI') + '**\n\n' + m.t).join('\n\n') + '\n').join('\n---\n\n');
   }
 
-  return { MAX_PIECE, MAX_TURNS, KEYS, zipList, zipStream, zipStore, crc32, eachOf, when, tidy, oneLine, pieces, plain, nameOf, fromChatGPT, fromClaude, fromGrok, fromAny, geminiRecord, geminiDays, kindOf, whatIs, parts, open, scan, sections, print, toChatGPT, toClaude, toMarkdown };
+  return { MAX_PIECE, MAX_TURNS, KEYS, zipList, zipStream, zipStore, crc32, eachOf, when, tidy, oneLine, pieces, plain, nameOf, fromChatGPT, fromClaude, fromGrok, fromAny, says, geminiRecord, geminiDays, kindOf, whatIs, parts, open, scan, sections, print, toChatGPT, toClaude, toMarkdown };
 });
