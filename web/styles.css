@@ -3774,10 +3774,6 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .rclist time { flex: none; font-size: 13px; }
 .head .hnum { margin-left: 10px; font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-/* Pins in the left menu: one line an entity or an intent, its number at the right; and their part of the menu's window */
-.pins li a b { margin-left: auto; padding-left: 8px; font-weight: 500; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.pins li a > svg, .pins li a > i { width: 14px; height: 14px; font-size: 13px; flex: none; color: var(--muted); margin: 0 3px; }
-
 /* Credentials: the vault's list, one line a credential, and its two windows */
 .vbar { display: flex; align-items: center; gap: 8px; padding: 0 16px 10px; }
 .vbar .tfind { flex: 1; min-width: 0; }

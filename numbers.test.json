@@ -87,6 +87,7 @@
  "RepliesAVersionIsMadeFrom": 6,
  "EntitiesInAListOfADocument": 500,
  "SecondsADocumentIsKept": 20,
+ "SecondsAMenuNumberIsKept": 20,
  "DraftsOfAMember": 50,
  "PeopleWeighedToFollow": 600,
  "PeopleToFollowOnAPage": 50,

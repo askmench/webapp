@@ -7,7 +7,7 @@
     + (x.username ? '<button type="button" class="btn small line" data-vcopyname>' + Hx('SayCopyUserName', "Copy user name") + '</button>' : '')
     + (x.password ? '<button type="button" class="btn small line" data-vcopy>' + Hx('SayCopyPassword', "Copy password") + '</button><button type="button" class="btn small line" data-vshow>' + Hx('SayShow', "Show") + '</button>' : x.notes ? '<button type="button" class="btn small line" data-vshow>' + Hx('SayShow', "Show") + '</button>' : '')
     + '<button type="button" class="tdots" data-vdrop aria-label="' + Hx('SayRemove34is', "Remove {}", esc(x.title)) + '" title="' + Hx('SayRemove34is', "Remove {}", esc(x.title)) + '">' + icon('times') + '</button></li>';
-  const vaultPaint = r => { vaultRows = r.rows; const l = $('vlist'), h = document.querySelector('[data-vtotal]'); if (h) h.textContent = n(r.total); menuNums(true);      // the number beside Credentials in the menu follows at once
+  const vaultPaint = r => { vaultRows = r.rows; const l = $('vlist'), h = document.querySelector('[data-vtotal]'); if (h) h.textContent = n(r.total);
     if (l) l.innerHTML = r.rows.map(vRow).join(''); };
   const vaultSend = async body => { const r = await post('/api/vault', body).catch(() => null); if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return null; } return r; };
   // The page of all passwords, in the extension of this browser; where there is none, the page it is had from

@@ -14,13 +14,12 @@
     if (!on) { if (box) box.hidden = true; return; }
     if (!box) { const rail = document.querySelector('.rail'); if (!rail) return; box = document.createElement('section'); box.id = 'aichats'; box.className = 'sugg recent aichats'; const s = $('recent') || $('sugg'); if (s) rail.insertBefore(box, s); else rail.appendChild(box); }
     wdgOrder(box, 'aichats');
-    const key = pulseSeen + ':' + (ME ? ME.handle : '');
-    if (ac.at !== key) { ac.at = key; get('/api/aichats?n=8').then(r => { if (r && r.rows) { ac.rows = r.rows; ac.total = r.total; aiChatsDraw(); } }).catch(() => {}); }
+    const key = footKey();
+    if (ac.at !== key) { ac.at = key; ask('/api/aichats?n=8').then(r => { if (r && r.rows) { ac.rows = r.rows; ac.total = r.total; aiChatsDraw(); } }); }
     box.setAttribute('aria-label', on.name);
     // drawn even with no chat yet, so the plus is there to start the first one
-    box.innerHTML = ac.rows ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'comments') + '<span>' + wdgTitle('aichats', on.name, ac.total) + '</span></a><button type="button" class="tdots acplus" data-ainew aria-label="' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your {AI agents}") + '" title="' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your {AI agents}") + '">' + icon('plus') + '</button></h2>'
-      + (ac.rows.length ? '<ul>' + ac.rows.map(acRow).join('') + '</ul>' : '<p class="dim acnone">' + Hx('SayNoChatsYetPressToAskAllYourAIAgents3r8s', "No chats yet. Press + to ask all your {AI agents}.") + '</p>') : '';
-    box.hidden = !box.innerHTML;
+    footPut(box, ac.rows ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'comments') + '<span>' + wdgTitle('aichats', on.name, ac.total) + '</span></a><button type="button" class="tdots acplus" data-ainew aria-label="' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your {AI agents}") + '" title="' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your {AI agents}") + '">' + icon('plus') + '</button></h2>'
+      + (ac.rows.length ? '<ul>' + ac.rows.map(acRow).join('') + '</ul>' : '<p class="dim acnone">' + Hx('SayNoChatsYetPressToAskAllYourAIAgents3r8s', "No chats yet. Press + to ask all your {AI agents}.") + '</p>') : '');
   }
   const aiChatsSet = async show => { const r = await post('/api/act', { verb: 'block', entity: H('AIChats'), on: !show }).catch(() => null);
     if (!r || r.ok === false) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));

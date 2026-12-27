@@ -264,7 +264,7 @@
     // the entry of the page open wears its icon solid: where its classes say "far " (regular), they say "fas " (solid)
     // instead, and nothing changes for an icon that is not regular
     const drawn = e => { const h = draw(e); return isCur(e) ? h.replace(/(<i class="(?:[^"]*\s)?)far (?=[^"]*")/, '$1fas ') : h; };
-    const numKey = e => e === mine ? 'myprofile' : e[6] && e[6].born ? String(e[6].born).toLowerCase() : String(e[5] || e[0] || '').toLowerCase(), num = e => !e[6] || !e[6].pin ? '<b class="mnum" data-mnum hidden></b>' : e[6].app ? '' : '<b class="mnum">' + n(e[6].count || 0) + '</b>';
+    const numKey = e => e === mine ? 'myprofile' : e[6] && e[6].born ? String(e[6].born).toLowerCase() : String(e[5] || e[0] || '').toLowerCase(), num = e => e[6] && e[6].pin && e[6].app ? '' : '<b class="mnum" data-mnum hidden></b>';      // (an app with what it opens on has none)
     const tip = e => e[6] && e[6].app ? ' title="' + Hx('SayIn8hig', "{} in {}", esc(e[3]), esc(e[6].by)) + '"' : '';      // which app opens it
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + tip(e) + cur(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
     // the one big button: write when signed in, sign in when not. On a ledger that lists the menu, it is the entry the list marks as the button
@@ -289,9 +289,9 @@
     else if (stripAt >= 0) strip.scrollLeft = stripAt;
     else if (here && strip.clientWidth) { const at = here.getBoundingClientRect().left - strip.getBoundingClientRect().left; if (at + here.offsetWidth > strip.clientWidth) strip.scrollLeft = at - (strip.clientWidth - here.offsetWidth) / 2; }
     if (!sug.all && (chromeMenu.foot || !ledgers)) sugLoad(); else sugDraw();
-    pinsDraw(); recentDraw(); aiChatsDraw(); widgetsDraw();
+    recentDraw(); aiChatsDraw(); widgetsDraw();
     if (ME && !refRead) setTimeout(() => { if (!refRead) refData(); }, 200);      // the writing window's menus, read once the page has settled, so they open at once      // a site that does not offer the list does not ask for it
-    bell(); menuNums(); menuPaint();
+    menuNums(); menuPaint();
     chromeAt = name; document.body.classList.toggle('folded', folded()); tools(); lookOwn(); designOwn();
     $('intentbtn').innerHTML = big ? coverIcon(big.cover, ME ? 'feather' : 'user') + '<span>' + esc(big.name) + '</span>' : ME ? pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span>' : pic('login', 'user') + '<span>' + esc(W('login')) + '</span>';
     $('intentbtn').href = ME ? '#' : big ? big.href : urlOf('login'); $('intentbtn').toggleAttribute('data-compose', !!ME);      // signed in, it opens the composer over the page; it has no page of its own

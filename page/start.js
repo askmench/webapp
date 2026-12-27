@@ -131,7 +131,9 @@
   const appOf = view => PAGE_APPS[view] || APP_VIEWS[view] || '';
   const appNow = () => { const open = document.querySelectorAll('dialog[open][data-app]'); for (let i = open.length - 1; i >= 0; i--) if (open[i].dataset.app) return open[i].dataset.app; return appPage; };
   const asked = extra => { const h = { ...extra }, app = appNow(); if (app) h['x-mench-app'] = app; return h; };
-  const post = async (path, body, how) => (await fetch(path, { method: 'POST', headers: asked({ 'content-type': 'application/json' }), body: JSON.stringify(body || {}), ...how })).json();
+  // Whatever is written on a page may change a number of the left menu: they are asked for at once (page/menucount.js). Not after what is only asked for while writing, noted, or seen
+  const STILL = new Set(['seen', 'shown', 'drafts', 'preview', 'sendpreview', 'naming', 'keep', 'ai/read', 'ai/things', 'ai/hashtag'].map(x => '/api/' + x));
+  const post = async (path, body, how) => { const r = await (await fetch(path, { method: 'POST', headers: asked({ 'content-type': 'application/json' }), body: JSON.stringify(body || {}), ...how })).json(); if (!STILL.has(path)) menuNums(); return r; };
   /* What a member keeps for themselves (keeps.js) is with them on every device. The page has it at once; the server is told a moment after the last
      change, or as the page is left. `say`: a choice that did not get there is told */
   const keeping = new Map();

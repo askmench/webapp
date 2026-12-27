@@ -70,7 +70,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
       if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin)) return { ok: true, chains: 0 };
       if ((await run(`SELECT 1 FROM mench.links l WHERE l.type = $1 AND l.entity_in = $2 AND l.intent_in = $3 ${recent} LIMIT 1`, [TYPE.seenIntent, me.id, p.id])).length) return { ok: true, chains: 0 };
       await add(run, site, me, TYPE.seenIntent, { entity_in: me.id, intent_in: p.id });
-      return { ok: true, chains: 1 };
+      return { ok: true, chains: 1, shut: !p.open || undefined };      // shut: not open to everyone, as a message is
     });
   }
 

@@ -126,7 +126,7 @@
       const res = await post('/api/mymenu', body).catch(() => null);
       if (!res || !res.ok) { const why = (res && res.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); if (body.reset) return toast(why); b.disabled = false; return say(why); }
       if (d.open) d.close(); const me = await get('/api/me').catch(() => null); if (me && me.entity) ME = me.entity;
-      wdg.at = ''; chrome(chromeAt); menuNums(true); toast(body.reset ? Tx('SayTheDefaultMenuIsRestored', "The default menu is restored") : Tx('SayYourMenuIsSaved', "Your menu is saved")); };
+      wdg.at = ''; chrome(chromeAt); toast(body.reset ? Tx('SayTheDefaultMenuIsRestored', "The default menu is restored") : Tx('SayYourMenuIsSaved', "Your menu is saved")); };
     d.addEventListener('input', async e => { if (!e.target.matches('[data-mmfind]')) return; find = e.target.value; const q = find.trim(), mine = ++turn;
       browse = BROWSE_STEP; d.querySelector('.mmfound').scrollTop = 0;
       if (asks || q[0] === '@' || q[0] === '#') { hits = []; drawFound(); const words = q.replace(/^[@#]/, ''); if (words.length < 2) return;

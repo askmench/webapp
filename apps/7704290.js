@@ -280,21 +280,15 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     }
     const text = compose({ name, when, how, kind: K.own.handle, listings, space: p.handle });
     const done = await pub.publish(pool, q, { site, me: { id: me.id, admin: !!me.admin }, text });
-    counted.delete(me.id);
     log('[skills] member ' + me.id + ' added a skill for space ' + p.id + (listings.length ? ', for ' + listings.length + ' properties' : '') + ': #' + done.hashtag);
     return { ok: true, hashtag: done.hashtag };
   }
 
-  // the number beside it in a menu: the skills in force in the member's spaces (kept a minute)
-  const counted = new Map();
+  // the number beside it in a menu: the skills in force in the member's spaces
   async function count(me) {
     if (!me) return 0;
-    const had = counted.get(me.id);
-    if (had && now() - had.at < 60000) return had.n;
     const spaces = await spacesOf(me), every = spaces.length ? await all() : [], seen = new Set();
     for (const p of spaces) for (const s of every) if (!inForce(s, p)) seen.add(s.id);
-    if (counted.size > 2000) counted.clear();
-    counted.set(me.id, { at: now(), n: seen.size });
     return seen.size;
   }
 

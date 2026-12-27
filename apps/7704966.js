@@ -77,7 +77,6 @@ function plan(groups, asked) {
 module.exports = ({ q, pub, uniq, merging, Refuse, log = () => {} }) => {
   const { Say } = pub;
   const may = me => rights.may(me, 'MayMergeEntities') && !me.viaKey && !me.viaLoop;      // whoever may merge entities, signed in on the site: as Merge asks
-  const memo = { at: 0, n: 0 };                                // how many groups are left, kept a minute for the menu
 
   // The page: ten groups to look over, and how many are left. `later` names the entities left for later in this sitting.
   async function page(site, me, { later = '' } = {}) {
@@ -85,7 +84,6 @@ module.exports = ({ q, pub, uniq, merging, Refuse, log = () => {} }) => {
     const aside = new Set(String(later || '').split(',').map(N).filter(id => Number.isSafeInteger(id) && id > 0).slice(0, SHOWS.later));
     const all = (await uniq.overlaps()).groups, some = batch(all, aside);
     const left = { groups: all.length, entities: all.reduce((n, g) => n + g.entities.length, 0), later: all.filter(g => g.entities.some(u => aside.has(N(u.id)))).length };
-    memo.at = Date.now(); memo.n = all.length;
     if (!some.length) return { ok: true, size: SHOWS.page, left, groups: [] };
     const entities = some.flatMap(g => g.entities), ids = entities.map(u => N(u.id)), fields = [...await uniq.fields()];
     const [stand, more, values] = await Promise.all([
@@ -138,19 +136,14 @@ module.exports = ({ q, pub, uniq, merging, Refuse, log = () => {} }) => {
       if (did) out.groups++;
     }
     const now = (await uniq.overlaps()).groups;
-    memo.at = Date.now(); memo.n = now.length;
     out.left = { groups: now.length, entities: now.reduce((n, g) => n + g.entities.length, 0) };
     log('member ' + me.id + ': ' + out.merged + ' entities merged and ' + out.apart + ' set apart in ' + out.groups + ' groups' + (out.refused.length ? ', ' + out.refused.length + ' not merged' : '')
       + (out.missing ? ', ' + out.missing + ' no longer where they were shown' : '') + '; ' + out.left.groups + ' groups left');
     return out;
   }
 
-  // The number beside the app in a menu: the groups still to look over. Read again after a minute, and by every page and press.
-  async function count(me) {
-    if (!may(me)) return null;
-    if (Date.now() - memo.at > 60000) { memo.n = (await uniq.overlaps()).groups.length; memo.at = Date.now(); }
-    return memo.n;
-  }
+  // The number beside the app in a menu: the groups still to look over
+  const count = async me => (may(me) ? (await uniq.overlaps()).groups.length : null);
 
   return { page, submit, count, get SIZE() { return SHOWS.page; } };
 };

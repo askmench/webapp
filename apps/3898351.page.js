@@ -74,7 +74,7 @@
     // What is new stands out in the list itself, and nowhere else. Once it has been shown the server is told it was opened;
     // then each new line flashes once and settles to read like the rest. A line keeps its mark when the server could not be
     // told.
-    ready = () => { ask('/api/work?day=' + pfToday()).then(w => { if (w && w.waits) { partNums.work = w.waits.length; menuPaint(); } }); if (r.unread) post('/api/notifications/opened', {}).then(() => { bell(true); setTimeout(notesRead, 1400); }).catch(() => {}); };
+    ready = () => { ask('/api/work?day=' + pfToday()).then(w => { if (w && w.waits) { partNums.work = w.waits.length; menuPaint(); } }); if (r.unread) post('/api/notifications/opened', {}).then(() => setTimeout(notesRead, 1400)).catch(() => {}); };
     const who = u => u ? '<b>' + esc(u.name || u.handle) + '</b>' : Tx('SaySomeone', "Someone");
     const titled = c => c ? (c.closed ? '#' + esc(c.hashtag) : esc(c.title || '#' + c.hashtag)) : '';
     const line = x => {

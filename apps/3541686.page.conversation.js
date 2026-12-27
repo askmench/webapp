@@ -110,7 +110,7 @@
       if (what === 'unsnooze') row.snoozed = undefined;
     }
     toast(menuSay('MessagesDid', what, until ? whenSaid(until) : ''));
-    menuNumsAt = 0; menuNums(true); render();
+    render();
   }
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches) return;
@@ -279,7 +279,7 @@
       made += Math.min(100, tags.length - i);
     }
     toast(Tx('SayConversationsMarked1vkb', "{} {conversations} marked", n(made)));
-    chatState.picked.clear(); chatState.pick = false; menuNumsAt = 0; menuNums(true);
+    chatState.picked.clear(); chatState.pick = false;
     return msgRedraw();
   }
   // A conversation picked, or let go: a press on its box, or on the row while picking (shift picks every row between)
@@ -337,7 +337,7 @@
         made += Math.min(100, tags.length - i); mark.querySelector('span').textContent = n(made) + ' / ' + n(many);
       }
       toast(on ? Tx('SayMarkedAsDone1yrz', "{} marked as done", n(made)) : Tx('SayMarkedAsPending4vrr', "{} marked as pending", n(made)));
-      chatState.picked.clear(); chatState.pick = false; menuNumsAt = 0; menuNums(true);
+      chatState.picked.clear(); chatState.pick = false;
       return msgRedraw();
     }
     if (done) {
@@ -350,7 +350,6 @@
       if (row) { if (chatState.status === 'all') row.done = on; else msgSide.rows.delete(tag); }
       if (bx) { bx.pending = Math.max(0, (bx.pending || 0) + (on ? -1 : 1)); bx.done = Math.max(0, (bx.done || 0) + (on ? 1 : -1)); if (chatState.status !== 'all') bx.matching = Math.max(0, (bx.matching || 0) - 1); }
       sideDraw(true, true);
-      menuNumsAt = 0; menuNums(true);
       return;
     }
     if (more) return sideMore(more);
@@ -365,7 +364,7 @@
     const row = msgSide.rows.get(tag), bx = msgSide.box;
     if (row) { row.snoozed = undefined; if (chatState.status === 'all') row.done = on; else if ((chatState.status === 'done') !== on) msgSide.rows.delete(tag); }
     if (bx) { bx.pending = Math.max(0, (bx.pending || 0) + (on ? -1 : 1)); bx.done = Math.max(0, (bx.done || 0) + (on ? 1 : -1)); }
-    sideDraw(true, true); menuNumsAt = 0; menuNums(true); render();
+    sideDraw(true, true); render();
   });
   // A conversation with an AI app: the member's questions on the right, its answers on the left, each marked private or
   // public; a public one is an intent anyone can open. Writing here asks it in private, as a message to it alone.

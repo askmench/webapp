@@ -20,28 +20,18 @@
     box.setAttribute('aria-label', chromeMenu.foot ? chromeMenu.foot.name : W('WhoToFollow')); box.innerHTML = wdgOn('whotofollow') ? sugHtml() : ''; box.hidden = !box.innerHTML; wdgOrder(box, 'whotofollow');
     if (!box.hidden && box.offsetParent !== null) sugTell();      // only what is on screen: on a narrow screen the menu, and the list in it, are hidden
   }
-  /* Pins: the entities and intents a member pinned in their own left menu, under its apps. An entity is its picture, its name and
-     the number of intents it wrote; an intent is its hashtag alone and the number of intents in the tree it leads to. A press
-     opens it. They are added and taken out in the menu's own window (the cog). */
-  const pins = { rows: null, at: '' };
-  const pinRow = x => x.kind === 'entity' ? '<li><a href="/@' + esc(x.handle) + '" title="' + esc(x.name) + '">' + avatar(x) + '<span>' + esc(x.name) + '</span><b>' + n(x.count) + '</b></a></li>'
-    : '<li><a href="/' + esc(x.hashtag) + '" title="#' + esc(x.hashtag) + '">' + icon('hashtag') + '<span>' + esc(x.hashtag) + '</span><b>' + n(x.count) + '</b></a></li>';
-  function pinsDraw() {
-    let box = $('pins');
-    if (box) box.hidden = true;
-    return;                                                   // (pins stand among the menu's entries, in the one order)
-    if (!ME) { if (box) box.hidden = true; return; }
-    if (!box) { const rail = document.querySelector('.rail'); if (!rail) return; box = document.createElement('section'); box.id = 'pins'; box.className = 'sugg recent pins'; const s = $('recent') || $('sugg'); if (s) rail.insertBefore(box, s); else rail.appendChild(box); }
-    const key = pulseSeen + ':' + ME.handle;
-    if (pins.at !== key) { pins.at = key; get('/api/pins').then(r => { if (r && r.pins) { pins.rows = r.pins; pinsDraw(); } }).catch(() => {}); }
-    box.setAttribute('aria-label', Tx('SayPinned', "Pinned"));
-    box.innerHTML = pins.rows && pins.rows.length ? '<h2><a href="#" data-menuedit>' + icon('thumbtack') + '<span>' + Hx('SayPinned', "Pinned") + '</span></a></h2><ul>' + pins.rows.map(pinRow).join('') + '</ul>' : '';
-    box.hidden = !box.innerHTML;
-  }
   /* The widgets under the menu: the ones the ledger lists under @LeftMenuWidgets, each on or off for this member on this
      site. AI Chats, Recently Created and Who to Follow are drawn as they were, when they are on; the others are read
      here, a few lines each, after everything else in the menu. */
   const wdg = { at: '', list: null };
+  /* The lists at the foot, and the numbers their titles begin with, follow the ledger as the menu's own numbers do (page/menucount.js): they are read
+     again as a page is drawn, at once where the member did something (nums.mark), and else every twenty seconds at the most while the ledger moves.
+     Only while they are on screen, and only what reads differently is drawn, never under a pointer that is down. */
+  const foot = { at: 0, mark: '' }, footKey = () => (ME ? ME.handle : '') + ':' + nums.mark + ':' + pulseSeen, footPut = (box, html) => { if (box.said !== html && !pressed) { box.said = html; box.innerHTML = html; } box.hidden = !html; };
+  function footAgain() {
+    if ((foot.mark === nums.mark && Date.now() - foot.at < 20000) || !['recent', 'aichats', 'wdg'].some(id => $(id) && $(id).getClientRects().length)) return;
+    foot.mark = nums.mark; foot.at = Date.now(); recentDraw(); aiChatsDraw(); widgetsDraw();
+  }
   const wdgOn = key => { const w = wdg.list && wdg.list.find(x => x.key === key); return w ? !!w.on : true; };
   // A widget's title begins with how many it counts, all in one: "78 AI Chats", "1 AI Chat". One that counts nothing, and one that has none yet, is its name alone
   const wdgTitle = (key, name, count) => { const w = count === 1 && wdg.list && wdg.list.find(x => x.key === key); return (count ? n(count) + ' ' : '') + esc((w && w.one) || name); };
@@ -54,11 +44,10 @@
     if (!ME || !rail) { if (box) box.hidden = true; return; }
     if (!box) { box = document.createElement('div'); box.id = 'wdg'; box.className = 'wdg'; }
     if (rail.lastElementChild !== box) rail.appendChild(box);      // after everything else in the menu
-    const key = pulseSeen + ':' + ME.handle + ':' + location.host;
-    if (wdg.at !== key) { wdg.at = key; get('/api/widgets').then(r => { if (r && r.widgets) { wdg.list = r.widgets; recentDraw(); aiChatsDraw(); sugDraw(); widgetsDraw(); } }).catch(() => {}); }
+    const key = footKey();
+    if (wdg.at !== key) { wdg.at = key; ask('/api/widgets').then(r => { if (r && r.widgets) { wdg.list = r.widgets; recentDraw(); aiChatsDraw(); sugDraw(); widgetsDraw(); } }); }
     const row = x => '<li><a href="' + esc(x.href) + '" title="' + esc(x.title) + '"><span>' + (x.done ? icon('check') + ' ' : '') + esc(x.title) + (x.sub ? ' <small class="dim">' + esc(x.sub) + '</small>' : '') + '</span>' + (x.count !== undefined && x.count !== null ? '<b>' + esc(typeof x.count === 'number' ? n(x.count) : x.count) + '</b>' : '') + '</a></li>';
-    box.innerHTML = (wdg.list || []).filter(w => w.on && Array.isArray(w.rows) && w.rows.length).map(w => '<section class="sugg recent" style="order:' + (1000 + wdg.list.indexOf(w)) + '" aria-label="' + esc(w.name) + '"><h2>' + (w.href ? '<a href="' + esc(w.href) + '">' : '<a>') + coverIcon(w.cover, 'grid') + '<span>' + wdgTitle(w.key, w.name, w.total) + '</span></a></h2><ul>' + w.rows.map(row).join('') + '</ul></section>').join('');
-    box.hidden = !box.innerHTML;
+    footPut(box, (wdg.list || []).filter(w => w.on && Array.isArray(w.rows) && w.rows.length).map(w => '<section class="sugg recent" style="order:' + (1000 + wdg.list.indexOf(w)) + '" aria-label="' + esc(w.name) + '"><h2>' + (w.href ? '<a href="' + esc(w.href) + '">' : '<a>') + coverIcon(w.cover, 'grid') + '<span>' + wdgTitle(w.key, w.name, w.total) + '</span></a></h2><ul>' + w.rows.map(row).join('') + '</ul></section>').join(''));
   }
   document.addEventListener('click', e => { if (e.target.closest('[data-menuedit]')) { e.preventDefault(); menuEdit(); } });
   /* Recently Created at the foot of the menu: the ten latest entities and intents the member made, one line each. An entity is its
@@ -73,11 +62,10 @@
     if (!on) { if (box) box.hidden = true; return; }
     if (!box) { const rail = document.querySelector('.rail'); if (!rail) return; box = document.createElement('section'); box.id = 'recent'; box.className = 'sugg recent'; const s = $('sugg'); if (s) rail.insertBefore(box, s); else rail.appendChild(box); }
     wdgOrder(box, 'recentlycreated');
-    const key = pulseSeen + ':' + (ME ? ME.handle : '');
-    if (rc.at !== key) { rc.at = key; get('/api/created?n=10').then(r => { if (r && r.rows) { rc.rows = r.rows; rc.total = r.total; recentDraw(); } }).catch(() => {}); }
+    const key = footKey();
+    if (rc.at !== key) { rc.at = key; ask('/api/created?n=10').then(r => { if (r && r.rows) { rc.rows = r.rows; rc.total = r.total; recentDraw(); } }); }
     box.setAttribute('aria-label', on.name);
-    box.innerHTML = rc.rows && rc.rows.length ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'clock') + '<span>' + wdgTitle('recentlycreated', on.name, rc.total) + '</span></a></h2><ul>' + rc.rows.map(rcRow).join('') + '</ul>' : '';
-    box.hidden = !box.innerHTML;
+    footPut(box, rc.rows && rc.rows.length ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'clock') + '<span>' + wdgTitle('recentlycreated', on.name, rc.total) + '</span></a></h2><ul>' + rc.rows.map(rcRow).join('') + '</ul>' : '');
   }
   const recentSet = async show => { const r = await post('/api/act', { verb: 'block', entity: H('RecentlyCreated'), on: !show }).catch(() => null);
     if (!r || r.ok === false) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));

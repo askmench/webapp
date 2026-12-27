@@ -108,7 +108,7 @@
       if (off.length && !(await sure(off.length === 1 ? Tx('SayTake1ListingOff74m5', "Take 1 {listing} off?") : Tx('SayTakeListingsOff3jue', "Take {} {listings} off?", n(off.length)), Tx('SayTakeOff', "Take off"), Tx('SayTheRentTheHydroTheDepositAndTheLandlordWritt7ph9', "The rent, the hydro, the deposit and the landlord written of it are kept, and are there again if you choose it again.")))) return;
       const done = await post('/api/directrentals', { do: 'choose', on, off, confirmed: off.length > 0 }).catch(() => null);
       if (!done || !done.ok) return sayIn(form, (done && done.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-      d.close(); menuNums(true); render();
+      d.close(); render();
     });
   }
   document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.drset) drSave(e.target); });

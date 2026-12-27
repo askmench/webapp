@@ -10,12 +10,15 @@
 //   entry with nothing new reads 0, as an empty list does. Only an entry whose number could not be read shows nothing.
 //   null    the entry has no number
 //
-// The numbers are read for one member at a time and kept a minute; the page asks for the entries it drew in one request.
+// The page asks for the entries it drew in one request, at once after whatever it writes and as soon as the ledger moves (page/menucount.js). A number
+// is counted for one member, and stands until something may have changed it (due, below).
+// What Mench is, in full: https://mench.com/about
 'use strict';
+const KEPT = require('./numbers')({ number: ['SecondsAMenuNumberIsKept', 1000] });
 
 const KINDS = {
   search: 'total',          // every entity and intent active on the chain: what a search can find
-  notifications: 'new',     // unread notifications (the bell's own count, read on the page)
+  notifications: 'new',     // unread notifications: the bell
   messages: 'new',          // what waits for the member: every pending conversation a connection brought in, and each chat with a message from others since they last wrote or looked (looked: kept in their browser)
   saved: 'total',           // the intents they saved
   tasks: 'total',           // their to-do tasks: the Tasks page's own TODO
@@ -126,28 +129,69 @@ const MEANS = {
 };
 const meansAll = () => Object.fromEntries(Object.keys(MEANS).map(k => [k, MEANS[k]()]));
 
+// A pin, an entity or an intent the member put in their menu, is asked for by where it leads: "/@handle", "/hashtag". Its number is how many there are, too
+const PIN = /^\/@?[a-z0-9_]{1,80}$/;
 const DECIMAL = new Set(['channels']);                     // an average, kept to one decimal: every other number is a count
-// readers: { [key]: async (site, me, ctx) => number | null | { chats } }, given by the server, which knows where each number lives
-module.exports = readers => {
-  const memo = new Map();                                    // member → { at, site, day, counts }
-  async function read(site, me, asked, day) {
-    if (!me) return { counts: {}, means: meansAll() };
-    const want = [...new Set(String(asked || '').toLowerCase().split(',').map(s => s.trim()).filter(k => KINDS[k] && readers[k]))].slice(0, 40);
-    const key = me.id + '|' + site.id + '|' + (day || ''), had = memo.get(key), fresh = had && Date.now() - had.at < 60000 ? had : { at: Date.now(), counts: {}, chats: null };
-    const counts = {};
-    for (const k of want) {
-      if (k in fresh.counts) { counts[k] = fresh.counts[k]; continue; }
-      let v = null;
-      try { v = await readers[k](site, me, { day }); } catch (e) { v = null; }
-      if (k === 'messages') { fresh.chats = v && Array.isArray(v.chats) ? v.chats : null; v = v && Number.isFinite(v.pending) ? v.pending : null; }      // the pending conversations; the page adds the chats with something unread (chats). Not read: no number, rather than 0
-      fresh.counts[k] = counts[k] = Number.isFinite(v) && v >= 0 ? (DECIMAL.has(k) ? Math.round(v * 10) / 10 : Math.round(v)) : null;
-    }
-    if (memo.size > 300) memo.clear();
-    memo.set(key, fresh);
-    return { counts, kinds: Object.fromEntries(want.map(k => [k, KINDS[k]])), means: meansAll(), chats: want.includes('messages') ? fresh.chats : undefined };
+/* How the counting goes about its work, in milliseconds: how long an answer waits for what is still being counted; for how long after a change some of what
+   the numbers are read from is itself kept as it was (the conversations, what a connection brought in); and a minute. How many are counted side by side. And how
+   long a number rests for each millisecond it took to count: after what the member did themselves, and after what was written about them, which a connection
+   may do a thousand times in a row */
+const READY = 120, SETTLES = 6000, MINUTE = 60000, LANES = 3, OWN = 4, TOLD = 60;
+
+/* readers: { [key]: async (site, me, ctx) => number | null | { chats } }, given by the server, which knows where each number lives; `pin` reads the one of the
+   pin ctx.of names ("@handle", "hashtag").
+   pulse: what the ledger's pulse is now (pulse.js).
+   Gives { read, mark, wrote, saw, touched, watched }: what a member's page asks (read), when they last did something or something was done about them (mark,
+   which an open page hears with the pulse), and what the server tells: that they wrote something here (wrote), that they saw something not everyone may read
+   (saw: a message), and whom new chains are by or about (touched), of those it has numbers of (watched). */
+module.exports = (readers, { pulse = () => '', now = () => Date.now(), ready = READY } = {}) => {
+  const members = new Map();                                 // a member → { used, wrote, saw, touched, nums: Map(site|day|entry → { v, chats, from, took, run }) }
+  const beat = { v: null, at: 0 };                           // the pulse as it was last seen, and since when
+  const of = id => { let m = members.get(id); if (!m) { if (members.size >= 300) for (const [who, x] of members) if (now() - x.used > MINUTE * 2) members.delete(who); members.set(id, m = { used: now(), wrote: 0, saw: 0, touched: 0, nums: new Map() }); } return m; };      // (who asks no more is forgotten)
+
+  /* From when on a number is to be counted again. `from` is when it was begun to be counted.
+       at once                    the member wrote something since, here. One that takes long to count rests a little first (OWN)
+       at once                    something was written since by them elsewhere, about them, or about an intent of theirs: a message, a task given to them, their
+                                  own loop. One that takes long to count rests longer (TOLD)
+       a few seconds later        it was counted right after such a change, when what it is read from may still have been kept as it was
+       after KEPT.number          anything else was written since. It may be one of theirs all the same: a booking a connection brought in, a task somebody else finished
+       after a minute             nothing was: what changes with the clock alone, an event that is over */
+  function due(m, k, x) {
+    if (x.from === undefined) return 0;
+    const wrote = k === 'messages' ? Math.max(m.wrote, m.saw) : m.wrote, last = Math.max(wrote, m.touched); let at = x.from + (x.v === null ? Math.min(MINUTE, KEPT.number) : MINUTE);      // (one that could not be read is tried again sooner)
+    if (beat.at + SETTLES > x.from) at = Math.min(at, Math.max(x.from + KEPT.number, beat.at + SETTLES));
+    if (last + SETTLES > x.from) at = Math.min(at, wrote >= x.from ? x.from + x.took * OWN : m.touched >= x.from ? x.from + x.took * TOLD : last + SETTLES);
+    return at;
   }
-  const forget = me => { for (const k of memo.keys()) if (k.startsWith(me.id + '|')) memo.delete(k); };
-  return { read, forget, KINDS, MEANS };
+
+  // `said`: the page holds what each number is in words already. `whole`: whoever asks waits for every number, however long one takes (At Work)
+  async function read(site, me, asked, day, { said = false, whole = false } = {}) {
+    if (!me) return { counts: {}, means: meansAll() };
+    const want = [...new Set(String(asked || '').toLowerCase().split(',').map(s => s.trim()).filter(k => (KINDS[k] && readers[k]) || (PIN.test(k) && readers.pin)))].slice(0, 120);
+    const m = of(me.id), t = now(); m.used = t; if (pulse() !== beat.v) Object.assign(beat, { v: pulse(), at: beat.v === null ? 0 : t });
+    if (m.nums.size > 400) m.nums.clear();
+    const nums = want.map(k => { const key = site.id + '|' + (day || '') + '|' + k; let x = m.nums.get(key); if (!x) m.nums.set(key, x = { v: undefined, chats: null, from: undefined, took: 0, run: null, began: 0 }); return { k, x }; });
+    // what is due is counted a few side by side, the quickest first, and whoever asks meanwhile waits for the same count
+    const queue = nums.filter(({ k, x }) => !x.run && due(m, k, x) <= t).sort((a, b) => a.x.took - b.x.took).map(({ k, x }) => { let done; x.began = t; x.run = new Promise(r => { done = r; }); return async () => { await count(k, x); x.run = null; done(); }; });
+    async function count(k, x) {
+      const from = now(); let v = null;
+      try { v = await (KINDS[k] ? readers[k](site, me, { day }) : readers.pin(site, me, { of: k.slice(1) })); } catch (e) { v = null; }
+      if (k === 'messages') { x.chats = v && Array.isArray(v.chats) ? v.chats : null; v = v && Number.isFinite(v.pending) ? v.pending : null; }      // the pending conversations; the page adds the chats with something unread (chats). Not read: no number, rather than one that is too small
+      Object.assign(x, { from, took: now() - from, v: Number.isFinite(v) && v >= 0 ? (DECIMAL.has(k) ? Math.round(v * 10) / 10 : Math.round(v)) : null });
+    }
+    for (let i = 0; i < LANES; i++) (async () => { while (queue.length) await queue.shift()(); })();
+    // one that takes long keeps no other waiting: it is given as it was, or not yet, and `again` says when to ask once more
+    const all = Promise.all(nums.map(({ x }) => x.run)); let late;
+    if (whole) await all; else { await Promise.race([all, new Promise(r => { late = setTimeout(r, ready); })]); clearTimeout(late); }
+    const known = nums.filter(({ x }) => x.v !== undefined), chats = nums.find(({ k, x }) => k === 'messages' && x.v !== undefined);
+    return { counts: Object.fromEntries(known.map(({ k, x }) => [k, x.v])), kinds: Object.fromEntries(want.map(k => [k, KINDS[k] || 'total'])), means: said ? undefined : meansAll(), chats: chats ? chats.x.chats : undefined,
+      mark: mark(me.id), again: Math.round(Math.max(READY * 2, Math.min(MINUTE, ...nums.map(({ k, x }) => x.run ? (now() - x.began) / 2 : due(m, k, x) - now())))) };
+  }
+  const mark = id => { const m = members.get(id); return m ? Math.max(m.wrote, m.saw, m.touched) : 0; };
+  const wrote = me => { const m = members.get(me.id); if (m) m.wrote = now(); }, saw = me => { const m = members.get(me.id); if (m) m.saw = now(); };
+  const touched = ids => { for (const [id, m] of members) if (!ids || ids.includes(id)) m.touched = now(); };
+  const watched = () => [...members].filter(([, m]) => now() - m.used < MINUTE * 2).map(([id]) => id);
+  return { read, mark, wrote, saw, touched, watched, KINDS, MEANS };
 };
 module.exports.KINDS = KINDS;
 module.exports.MEANS = MEANS;

@@ -59,7 +59,7 @@
     const r = await post('/api/listings/mapping', { do: 'map', ...body }).catch(() => null), again = r && r.ok ? await ask('/api/listings/mapping') : null;
     if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return false; }
     if (again && again.pairs) mp.data = again;
-    toast(says); menuNumsAt = 0; menuNums(true); mpDraw(); return true;
+    toast(says); mpDraw(); return true;
   }
   const mpLine = l => '<span class="mpl">' + pfPic(l.pic, 'pfpic') + '<span class="mpn"><b>' + esc(l.t) + '</b><small>' + esc(mpSays(l)) + '</small></span></span>';
   // The ones that look like one rental unit, each a box: ticked where nothing speaks against it

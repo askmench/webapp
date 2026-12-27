@@ -112,7 +112,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `timed.js` what took the time of a page: an administrator who sends the header `x-timing: 1` with any address is told in `Server-Timing` how long
   the database was at work, how many questions it was asked, and the six longest, each with the line of the code that asks it. With
   `x-timing: plan` the log says besides how the database went about the longest.
-- `pulse.js` the ledger's pulse: what the newest chain is, asked once a second at the most, and what the new ones are about, which `memory.js` is told.
+- `pulse.js` the ledger's pulse: what the newest chain is, asked once a second at the most, and what the new ones are about, which `memory.js` is told, and whose they are, which `menucount.js` is told.
 - `merge.js` Merge, from an entity's dropdown: one entity into another.
 - `linkvalues.js` Mass Edit Links, from an entity's dropdown: the value on each intent that references an entity.
 - `unique.js` Unique per Entity: an email or a phone number belongs to one entity.
@@ -147,7 +147,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `mymenu.js` a member's own left menu on a site.
 - `pins.js` an app that stands in a left menu with the intent or the entity it opens on: Documents with `#about`, Tasks with one space.
 - `widgets.js` the widgets of the left menu, and the window that edits the menu.
-- `menucount.js` the number beside each entry of the left menu.
+- `menucount.js` the number beside each entry of the left menu: what it counts, and when it is counted again.
 - `menus.js` every other menu, as the ledger lists it: the bar of the New window (a tree), and every row of tabs,
   filter, order, column and state the site shows, in one group for each app. It loads each app's own from
   `apps/<id>.menus.js`. See "Adding a menu".

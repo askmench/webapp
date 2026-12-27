@@ -10,7 +10,7 @@ const table = acorn.parse('(' + at('{\n  anyone: {', '\n}).flatMap(') + '\n})', 
 for (const g of table.properties) { groups[g.key.name] = g.value.properties.map(p => p.key.name || p.key.value); for (const name of groups[g.key.name]) { assert.ok(!all.has(name), name + ' is in the table twice'); all.set(name, g.key.name); } }
 assert.deepStrictEqual(Object.keys(groups), ['anyone', 'member', 'here', 'person']); assert.ok(all.size > 100, 'every address is in the table');
 assert.ok(!/req\.method === 'POST' && url === '\/api\/(?!media'|mydata\/file')/.test(src), 'an address written to stands in the table, or takes a file as it is');
-for (const list of ['MORE', 'COUNTED', 'UNSAID']) for (const m of at('const ' + list + ' = new Set([', ']);').matchAll(/'([^']+)'/g)) assert.ok(all.has(m[1]), list + ' names ' + m[1] + ', which is no door');
+for (const list of ['MORE', 'STILL', 'UNSAID']) for (const m of at('const ' + list + ' = new Set([', ']);').matchAll(/'([^']+)'/g)) assert.ok(all.has(m[1]), list + ' names ' + m[1] + ', which is no door');
 
 // What nobody signed in is asked to be: signing in and out, and two that see for themselves who asks
 assert.deepStrictEqual(groups.anyone.sort(), ['login/start', 'login/verify', 'logout', 'new', 'order', 'signup']);
