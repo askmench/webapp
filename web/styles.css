@@ -4943,7 +4943,7 @@ button.automore:hover { background: none; }
 /* Arbitrage: a line for each, in one grid of columns: its name, its terms, its months. Three lines of their own where there is no room beside one another (.pf.dr) */
 .pf.dr { container-type: inline-size; }
 .drl { list-style: none; margin: 0; padding: 0 16px; }
-.drr { display: grid; grid-template-columns: minmax(0, 1fr) 60px 50px 60px 70px minmax(0, 306px); align-items: center; gap: 0 5px; min-height: 48px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.drr { display: grid; grid-template-columns: minmax(0, 1fr) 52px 44px 52px 56px minmax(0, 290px); align-items: center; gap: 0 4px; min-height: 48px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .drf { display: contents; }
 .drhead { min-height: 0; padding: 7px 0 5px; color: var(--muted); font-size: 11px; line-height: 1.2; align-items: end; }
 .drt { min-width: 0; }
@@ -4954,7 +4954,7 @@ button.automore:hover { background: none; }
 .drv { position: relative; min-width: 0; }
 .drv > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .drv > b { font-size: 12px; font-variant-numeric: tabular-nums; }
-.drv .field { display: block; width: 100%; height: 32px; min-height: 0; padding: 4px 7px; border-radius: 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.drv .field { display: block; width: 100%; height: 32px; min-height: 0; padding: 4px 6px; border-radius: 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .dr-landlord { height: 32px; }
 .dr-landlord textarea.field { overflow: hidden; line-height: 22px; white-space: nowrap; resize: none; }
 .dr-landlord textarea.field:focus { position: absolute; top: 0; right: 0; z-index: 3; width: 260px; height: 120px; overflow: auto; line-height: 1.4; white-space: pre-wrap; }
@@ -4970,6 +4970,7 @@ button.automore:hover { background: none; }
 .drm small { display: none; color: var(--muted); font-size: 11px; }
 .drm b { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .drm b.lost { color: var(--red); }
+.sums .drm b { font-size: 10.5px; }
 /* the average of a month is in a color of its own, from its heading down to the last line */
 .drhead .avg { color: var(--blue); font-weight: 700; }
 .drm.avg { margin-left: 4px; background: color-mix(in srgb, var(--blue) 13%, transparent); }
@@ -4997,7 +4998,7 @@ button.automore:hover { background: none; }
 .drg { border-top: 1px solid var(--line); }
 .drg > p { position: sticky; top: 0; z-index: 1; margin: 0; padding: 7px 12px; background: var(--soft); color: var(--muted); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 .drg .drc { padding-left: 28px; }
-@container (max-width: 720px) {
+@container (max-width: 650px) {
   .drhead { display: none; }
   .drr { grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 9px 0; }
   .drf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr); gap: 6px; }
