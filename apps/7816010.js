@@ -14,7 +14,8 @@
 
    Listings that are mapped to one another as the same rental unit, or as the same tenancy (a home below; apps/3900242.js), are one line here: chosen together, with one rent, and
    what each of them earned added up. A multi-unit among them brings all its units, and what is parked on it. The links stand on the first of them that was chosen, or on the first by
-   name that is no multi-unit. Those mapped as the same rental (@SameRentalUnit) are rented from a landlord by that alone, with no mark of their own, for as long as they are mapped; a term is what the newest link says, on whichever of them it was written. No longer mapped, each is a line of its own again, with what stands on it.
+   name that is no multi-unit. How they are mapped says nothing of whether they are rented: one
+   that is rented makes the home it is mapped into rented, choosing a home marks each of its listings, and taking it off takes every mark, so each keeps what it is once the mapping ends. A term is what the newest link says, on whichever of them it was written. No longer mapped, each is a line of its own again, with what stands on it.
 
    What a month comes to: the homeowner's payout (Owner Revenue, as the PMS works it out) of every confirmed stay whose check-in
    is in that month, whole, less the rent and the hydro of a month. What is not set is zero. The rent and the hydro are what
@@ -31,8 +32,10 @@ const cents = v => Math.round(v * 100) / 100;
 // The months up to the one this day is in: ['2026-07', … '2026-12']
 const monthsTo = (day, n = SHOWS.months) => { const [y, m] = String(day).split('-').map(Number); return Array.from({ length: n }, (_, i) => new Date(Date.UTC(y, m - n + i, 1)).toISOString().slice(0, 7)); };
 // What each month came to. `unpaid`: stays the PMS has no payout for yet; `other`: stays in another currency than the listing's. Neither is in the income
-function earned(months, stays, { rent = 0, hydro = 0, cur = '' } = {}) {
+// `from`: the month of the first check-in there ever was. A month before it says nothing of the home (`none`), and counts in no average
+function earned(months, stays, { rent = 0, hydro = 0, cur = '', from = '0' } = {}) {
   return months.map(month => {
+    if (!from || month < from) return { month, stays: 0, income: 0, net: 0, none: true };
     const all = stays.filter(s => s.in.slice(0, 7) === month), of = all.filter(s => !cur || !s.cur || s.cur === cur), income = cents(of.reduce((n, s) => n + (s.paid || 0), 0));
     return { month, stays: of.length, unpaid: of.filter(s => s.paid === null).length || undefined, other: all.length - of.length || undefined, income, net: cents(income - rent - hydro) };
   });
@@ -45,14 +48,13 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
   async function ids() { const at = await born.idsOf(q, [MARK, ...Object.values(FIELDS)]), out = { mark: N(at[low(MARK)]) || 0 }; for (const [k, h] of Object.entries(FIELDS)) out[k] = N(at[low(h)]) || 0; return Object.values(out).every(Boolean) ? out : null; }
   const signedIn = me => { if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
   // what this member may read here: { got, homes }, each home the listings that are one ({ of }, by name) and the ones it is known by ({ top }), the links on any of them ({ links: { mark: [link],
-  // rent: [link], … } }), what the newest of each says ({ said: { rent, … } }), the listing its terms stand on ({ on }), 0 where it is not rented from a landlord, and whether its mapping says it is ({ mapped })
-  const markOf = x => x.top.find(l => !l.multi) || x.of.find(l => !l.multi), rented = homes => homes.filter(x => x.on).flatMap(x => x.of).filter(l => !l.multi).length;
+  // rent: [link], … } }), what the newest of each says ({ said: { rent, … } }), the listing its terms stand on ({ on }), 0 where it is not rented from a landlord, and which of its listings are marked ({ marked })
+  // the listings of a home that choosing it marks, the one it is known by first
+  const toMark = x => [...x.top, ...x.of.filter(l => !x.top.includes(l))].filter(l => !l.multi && !x.marked.has(l.id)), rented = homes => homes.filter(x => x.on).flatMap(x => x.of).filter(l => !l.multi).length;
   async function read(me, at, span) {
     const got = await portfolio.payouts(me, Object.values(at), span); if (!got) return null;
-    const what = new Map(Object.entries(at).map(([k, id]) => [id, k])), same = new Set(got.ties.filter(l => l.kind === 'SameRentalUnit').flatMap(l => [l.a, l.b]));
-    const homes = homesOf(got.listings, got.ties).map(of => ({ of, top: headsOf(of), links: {}, said: {}, on: 0, mapped: of.length > 1 && of.some(l => same.has(l.id)) })), home = new Map(homes.flatMap(x => x.of.map(l => [l.id, x])));
-    for (const l of got.links) { const k = what.get(l.of), x = home.get(l.listing); (x.links[k] = x.links[k] || []).push(l.id); if (k === 'mark') x.on = x.on || l.listing; else x.said[k] = String(l.value ?? ''); }
-    for (const x of homes) if (x.mapped && !x.on) x.on = markOf(x).id;
+    const what = new Map(Object.entries(at).map(([k, id]) => [id, k])), homes = homesOf(got.listings, got.ties).map(of => ({ of, top: headsOf(of), links: {}, said: {}, on: 0, marked: new Set() })), home = new Map(homes.flatMap(x => x.of.map(l => [l.id, x])));
+    for (const l of got.links) { const k = what.get(l.of), x = home.get(l.listing); (x.links[k] = x.links[k] || []).push(l.id); if (k === 'mark') { x.on = x.on || l.listing; x.marked.add(l.listing); } else x.said[k] = String(l.value ?? ''); }
     return { got, homes };
   }
 
@@ -63,13 +65,13 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
     const all = await read(me, at, { from: months[0] + '-01', to: months[SHOWS.months - 1] + '-31' }); if (!all) return { ok: true, ready: true, loading: true };
     const { got, homes } = all, by = new Map(got.listings.map(l => [l.id, l])), first = new Map(homes.map(x => [x.top[0].id, x])), held = new Set(homes.flatMap(x => x.of.map(l => l.id)));
     if (got.none || !got.any) return { ok: true, ready: true, none: !!got.none, may: false, months, rows: [], choices: [] };
-    const rows = homes.filter(x => x.on).map(x => { const [l] = x.top, of = new Set(x.of.map(o => o.id)), stays = got.stays.filter(s => of.has(s.listing)), v = k => amountOf(x.said[k]) ?? null, terms = { rent: v('rent') || 0, hydro: v('hydro') || 0, cur: l.cur };
+    const rows = homes.filter(x => x.on).map(x => { const [l] = x.top, of = new Set(x.of.map(o => o.id)), stays = got.stays.filter(s => of.has(s.listing)), v = k => amountOf(x.said[k]) ?? null, terms = { rent: v('rent') || 0, hydro: v('hydro') || 0, cur: l.cur, from: x.of.map(o => got.first.get(o.id)).filter(Boolean).sort()[0]?.slice(0, 7) || '' };
       const parts = x.top.length > 1 ? x.top : x.of.filter(o => o !== l), its = o => stays.filter(s => s.listing === o.id || by.get(s.listing).up === o.id);
       return { h: l.h, t: l.t, up: l.up ? by.get(l.up).t : '', at: l.street || '', cur: l.cur || (stays.find(s => s.cur) || {}).cur || '', rent: v('rent'), hydro: v('hydro'), deposit: v('deposit'), landlord: x.said.landlord || '', off: x.of.every(o => o.off) || undefined, months: earned(months, stays, terms),
         each: parts.length ? parts.map(o => ({ h: o.h, t: o.t, months: earned(months, its(o), { cur: l.cur }).map(m => [m.income, m.stays]) })) : undefined }; });      // each: what every listing it is known by earned (or every unit of the one multi-unit it is), and on how many stays
     // what can be chosen: a home, by the first of the listings it is known by, and the multi-units that head the units among them
     const choices = got.listings.filter(l => l.multi ? first.has(l.id) || !held.has(l.id) : first.has(l.id)).map(l => { const x = first.get(l.id);
-      return { h: l.h, t: l.t, up: l.up ? by.get(l.up).h : '', multi: l.multi && !x || undefined, ...(x ? { on: !!x.on || undefined, mapped: x.mapped || undefined, n: x.of.filter(o => !o.multi).length, off: x.of.every(o => o.off) || undefined, inactive: x.of.every(o => o.inactive) || undefined, with: x.of.length > 1 ? (x.top.length > 1 ? x.top : x.of).filter(o => o !== l).map(o => o.t) : undefined } : {}) }; });
+      return { h: l.h, t: l.t, up: l.up ? by.get(l.up).h : '', multi: l.multi && !x || undefined, ...(x ? { on: !!x.on || undefined, n: x.of.filter(o => !o.multi).length, off: x.of.every(o => o.off) || undefined, inactive: x.of.every(o => o.inactive) || undefined, with: x.of.length > 1 ? (x.top.length > 1 ? x.top : x.of).filter(o => o !== l).map(o => o.t) : undefined } : {}) }; });
     const on = rented(homes);
     return { ok: true, ready: true, may: true, months, rows, choices, on, all: on + homes.filter(x => !x.on).flatMap(x => x.of).filter(l => !l.multi && !l.off).length };      // how many listings are rented, of those and the ones Genie is on for
   }
@@ -96,12 +98,11 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
       return { ok: true, chains: had.length + (value === null ? 0 : 1) };
     }
     if (body.do !== 'choose') throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
-    const some = list => [...new Set((Array.isArray(list) ? list : []).slice(0, 1000).map(find))], on = some(body.on).filter(x => !x.on), off = some(body.off).filter(x => x.on);
-    const held = off.find(x => x.mapped); if (held) throw new pub.Say(Sx('SayIsHereBecauseOfHowItIsMappedTakeItOutOfItsMa9z64', "{} is here because of how it is mapped. Take it out of its {mapping} first", held.top[0].t));
+    const some = list => [...new Set((Array.isArray(list) ? list : []).slice(0, 1000).map(find))], on = some(body.on).filter(x => toMark(x).length), off = some(body.off).filter(x => x.on);
     if (off.length && body.confirmed !== true) throw new pub.Say(Sx('SayTakingAListingOffIsConfirmedInASecondStep', "Taking {a listing} off is confirmed in a second step"));
     const gone = off.flatMap(x => x.links.mark);
-    if (on.length || gone.length) await together(pool, async run => { for (const id of gone) await chain(run, site, me, { voids: id }); for (const x of on) await chain(run, site, me, { a: at.mark, b: markOf(x).id }); });
-    return { ok: true, chains: on.length + gone.length, on: on.length, off: off.length };
+    if (on.length || gone.length) await together(pool, async run => { for (const id of gone) await chain(run, site, me, { voids: id }); for (const x of on) for (const l of toMark(x)) await chain(run, site, me, { a: at.mark, b: l.id }); });
+    return { ok: true, chains: on.reduce((k, x) => k + toMark(x).length, 0) + gone.length, on: on.length, off: off.length };
   }
   return { page, count, act };
 };

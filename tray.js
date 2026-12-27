@@ -41,6 +41,11 @@ module.exports = {
     { handle: 'DaysUntilErased', name: 'Days Until Somebody Is Erased', cover: 'far fa-gauge', under: [['MemberLimits', 44, '14']], bio: 'After how many days somebody who asked for it is erased. Until then they can take it back. The law of many countries allows a month at the most.' },
     { handle: 'DaysACopyIsKept', name: 'Days a Copy Is Kept', cover: 'far fa-server', under: [['ServerLimits', 9, '90']], bio: 'For how many days a nightly copy of the {ledger} is kept. What somebody had here before they were erased lies in it until then.' },
     { handle: 'TestClosedStays', name: 'What is closed to somebody who is gone stays closed', cover: '🔒', under: [['TestChain', 7]], bio: 'Once a night {intents} are looked for that name who reads them, stand open, and whose reader was deleted.' },
+    // which listings are on Arbitrage, where they are chosen (apps/7816010.page.js)
+    { handle: 'ArbitrageStatus', name: '{Arbitrage}', cover: 'far fa-filter', under: [['DirectRentalsMenus', 2]], named: 'DirectRentals', bio: 'A filter over the {listings}: all of them, the ones on {Arbitrage}, or the ones that are not.' },
+    { handle: 'ArbitrageStatusAll', name: 'All', cover: 'far fa-filter', under: [['ArbitrageStatus', 1]], bio: 'Every {listing}, on {Arbitrage} or not.' },
+    { handle: 'ArbitrageStatusOn', name: 'On', cover: 'far fa-filter', under: [['ArbitrageStatus', 2]], bio: 'The {listings} that are on {Arbitrage}.' },
+    { handle: 'ArbitrageStatusOff', name: 'Off', cover: 'far fa-filter', under: [['ArbitrageStatus', 3]], bio: 'The {listings} that are not on {Arbitrage}.' },
   ],
   /** @type {any[][]} */ links: [
     ['StaysWhenErased', 'AgreementSign', 1], ['StaysWhenErased', 43758, 2], ['StaysWhenErased', 'GenieInvoice', 3], ['StaysWhenErased', 'Payroll', 4], ['StaysWhenErased', 'PayrollAdjustment', 5], ['StaysWhenErased', 'PayrollExpense', 6], ['StaysWhenErased', 44245, 7], ['StaysWhenErased', 26595, 8],

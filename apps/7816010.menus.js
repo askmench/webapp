@@ -3,4 +3,5 @@
 'use strict';
 module.exports = {
   DirectRentalsColumns: { _: 'names tips', listing: 'Listings', rent: 'DirectRentalRent', hydro: 'DirectRentalHydro', deposit: 'DirectRentalDeposit', landlord: 'DirectRentalLandlord', months: 'DirectRentalsMonths' },
+  ArbitrageStatus: { '': 'ArbitrageStatusAll', on: 'ArbitrageStatusOn', off: 'ArbitrageStatusOff' },
 };

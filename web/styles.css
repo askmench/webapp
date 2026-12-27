@@ -4944,7 +4944,7 @@ button.automore:hover { background: none; }
 .cftip small { display: block; color: var(--muted); font-size: 11.5px; }
 /* Arbitrage: each with its last six months as a small chart, a bar between a month's name and what it left, and its terms under it, written where they stand */
 .drl { list-style: none; margin: 0; padding: 0 16px; }
-.drr { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 8px 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.drr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .drt { min-width: 0; }
 .drt .pflink, .drt b { font-size: 15px; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
 .drt small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
@@ -4962,8 +4962,11 @@ button.automore:hover { background: none; }
 .drf .field.saved { border-color: var(--green); }
 .drf .field.bad { border-color: var(--red); }
 .sums .drr { border-bottom: 0; }
-.drms { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.drm { display: grid; gap: 2px; padding: 2px 0; border-radius: 6px; text-align: center; cursor: default; }
+.drms { display: grid; grid-template-columns: repeat(var(--months), minmax(42px, 1fr)) minmax(62px, 1.4fr); overflow-x: auto; scrollbar-width: none; }
+/* what a month came to on average stays in sight, however far the months are moved */
+.drm.avg { position: sticky; right: 0; z-index: 1; border-left: 1px solid var(--line); border-radius: 0; background: var(--bg); }
+.drm.avg small { color: var(--ink); font-weight: 700; } .drm.avg b { font-size: 14px; font-weight: 700; } .drm.avg:hover, .drm.avg:focus-visible { background: var(--soft); }
+.drm { display: grid; align-content: start; gap: 2px; padding: 2px 0; border-radius: 6px; text-align: center; cursor: default; }
 .drm:hover, .drm:focus-visible { background: var(--hover); outline: none; }
 .drm small { color: var(--muted); font-size: 11px; }
 .drm.cur small { color: var(--ink); font-weight: 700; }
@@ -4989,7 +4992,7 @@ button.automore:hover { background: none; }
 .drg { border-top: 1px solid var(--line); }
 .drg > p { position: sticky; top: 0; z-index: 1; margin: 0; padding: 7px 12px; background: var(--soft); color: var(--muted); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 .drg .drc { padding-left: 28px; }
-@media (max-width: 720px) { .drr { grid-template-columns: minmax(0, 1fr); } .drf { grid-template-columns: repeat(3, minmax(0, 1fr)); } .drf .dr-landlord { grid-column: 1 / -1; } }
+@media (max-width: 720px) { .drf { grid-template-columns: repeat(3, minmax(0, 1fr)); } .drf .dr-landlord { grid-column: 1 / -1; } }
 .cftip .cftv { margin: 6px 0; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: hidden; }
 .cftab tbody tr:hover > th, .cftab tbody tr:hover > td.none { background: var(--soft); }
 .cftab td.cfc:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }

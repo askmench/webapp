@@ -35,14 +35,15 @@
   const pfPill = (attr, name, options, now, base = '') => '<label class="fpill' + (now !== base ? ' on' : '') + '"><span>' + name + '</span><select ' + attr + ' aria-label="' + name + '">'
     + options.map(([v, label, count]) => '<option value="' + esc(v) + '"' + (v === now ? ' selected' : '') + '>' + label + (count !== undefined ? ' (' + n(count) + ')' : '') + '</option>').join('') + '</select></label>';
   /* The filters over every list listings are chosen from (Arbitrage, a mapping): whether Genie is on, and whether the PMS has them active. One choice for all
-     of these lists, kept while the page is open; it begins with the ones Genie is on for. A listing says `off` and `inactive`. The number beside a choice is how many
+     of these lists, kept while the page is open; it begins with the ones Genie is on for. A listing says `off` and `inactive`, and in Arbitrage `on`: that filter
+     stands first there, and begins with all of them each time. The number beside a choice is how many
      of `all` it would leave, the other filter as it is */
-  const pk = { genie: 'on', pms: '' }, PK = { genie: x => x.off ? 'off' : 'on', pms: x => x.inactive ? 'inactive' : 'active' };
+  const pk = { arb: '', genie: 'on', pms: '' }, PK = { arb: x => x.on ? 'on' : 'off', genie: x => x.off ? 'off' : 'on', pms: x => x.inactive ? 'inactive' : 'active' };
   const pkFit = (x, but = '') => Object.keys(PK).every(k => k === but || !pk[k] || pk[k] === PK[k](x));
-  const pkBar = all => ['genie', 'pms'].map(k => pfPill('data-pk="' + k + '"', esc(menuSay('ListingsFilters', k)), menuPairs({ genie: 'ListingsGenieStatus', pms: 'ListingsPMSStatus' }[k], { '': all.filter(x => pkFit(x, k)).length, ...Object.fromEntries(['on', 'off', 'active', 'inactive'].map(v => [v, all.filter(x => pkFit(x, k) && PK[k](x) === v).length])) }).filter(o => o[0] !== 'deleted'), pk[k])).join('');
+  const pkBar = (all, keys) => keys.map(k => pfPill('data-pk="' + k + '"', esc(k === 'arb' ? W('ArbitrageStatus') : menuSay('ListingsFilters', k)), menuPairs({ arb: 'ArbitrageStatus', genie: 'ListingsGenieStatus', pms: 'ListingsPMSStatus' }[k], { '': all.filter(x => pkFit(x, k)).length, ...Object.fromEntries(['on', 'off', 'active', 'inactive'].map(v => [v, all.filter(x => pkFit(x, k) && PK[k](x) === v).length])) }).filter(o => o[0] !== 'deleted'), pk[k])).join('');
   // the filters of a window: `draw` shows its list again. What is looked for is nothing to save, so the window does not hear of it
-  function pkIn(d, all, draw) {
-    const box = d.querySelector('.pkbar'), show = () => { box.innerHTML = pkBar(all()); };
+  function pkIn(d, all, draw, keys = ['genie', 'pms']) {
+    const box = d.querySelector('.pkbar'), show = () => { box.innerHTML = pkBar(all(), keys); }; pk.arb = '';
     box.addEventListener('input', e => e.stopPropagation());
     box.addEventListener('change', e => { e.stopPropagation(); const k = e.target.dataset.pk; if (!k) return; pk[k] = e.target.value; show(); draw(); box.querySelector('[data-pk="' + k + '"]').focus(); });
     show(); return show;

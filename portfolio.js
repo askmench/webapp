@@ -1931,16 +1931,17 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   // the listing of these a booking is on: the unit it was given, before that unit's multi-unit
   const bookedOn = (mine, o) => { const on = o.rel.map(id => mine.get(id)).filter(Boolean); return on.find(x => kindOfListing(x) !== 'multi') || on[0]; };
   /* For Arbitrage (apps/7816010.js): those listings; what stands on them under `entities` (the app's mark, its amounts), the oldest first, but for a
-     multi-unit, which is not rented itself; and, where `from` is said, what the homeowner is paid for each confirmed stay that begins from that day to `to` */
+     multi-unit, which is not rented itself; and, where `from` is said, what the homeowner is paid for each confirmed stay that begins from that day to `to`, and the day of the first check-in of each listing (`first`) */
   async function payouts(me, entities, { from = '', to = '', wait } = {}) {
-    const got = await settable(me, from ? ['listings', 'bookings'] : ['listings'], wait); if (!got || got.none) return got && { ...got, links: [], stays: [] };
-    const { st, r, live, mine, ...said } = got, stays = [];
+    const got = await settable(me, from ? ['listings', 'bookings'] : ['listings'], wait); if (!got || got.none) return got && { ...got, links: [], stays: [], first: new Map() };
+    const { st, r, live, mine, ...said } = got, stays = [], first = new Map();
     const links = (await linksOn(st, entities, o => mine.has(o.id) && kindOfListing(o) !== 'multi')).map(l => ({ id: l.id, of: l.of, listing: l.o.id, value: l.value }));
     if (from) for (const o of st.objs.values()) {
-      const a = o.kind === 'Reservations' ? day(o.f.CheckInDate) : ''; if (!a || a < from || a > to || !standing.wasSure((o.o.ReservationStatus || [])[0])) continue;
-      const at = bookedOn(mine, o); if (at) stays.push({ listing: at.id, in: a, paid: num(o.f.OwnerRevenue), cur: o.f.Currency || at.f.Currency || '' });
+      const a = o.kind === 'Reservations' ? day(o.f.CheckInDate) : ''; if (!a || a > to || !standing.wasSure((o.o.ReservationStatus || [])[0])) continue;
+      const at = bookedOn(mine, o); if (at && !(first.get(at.id) <= a)) first.set(at.id, a);
+      if (at && a >= from) stays.push({ listing: at.id, in: a, paid: num(o.f.OwnerRevenue), cur: o.f.Currency || at.f.Currency || '' });
     }
-    return { ...said, links, stays };
+    return { ...said, links, stays, first };
   }
   /* For Mappings (apps/3900242.js): those listings; `links`, what members tied to one of them, and every price and calendar that
      ties one Genie is on for to another listing, whoever wrote it; `ends`, the listings at the

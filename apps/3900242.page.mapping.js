@@ -116,7 +116,7 @@
   }
   async function mwSave(d) {
     const { homes, out, does } = mwDoes(); if (!does) return d.close();
-    if (out.length && !(await sure(!homes.length ? Tx('SayRemoveThisMapping2xm6', "Remove this {mapping}?") : out.length === 1 ? Tx('SayTakeOutOfThisMapping61ih', "Take {} out of this {mapping}?", mpOf(out[0]).t) : Tx('SayTakeListingsOutOfThisMapping7bok', "Take {} {listings} out of this {mapping}?", n(out.length)), homes.length ? Tx('SayTakeOut', "Take out") : Tx('SayRemove', "Remove"), Tx('SayListingsThatWereOnArbitrageOnlyBecauseOfThis2ggr', "{Listings} that were on {Arbitrage} only because of this {mapping} leave it. What was written of them is kept.")))) { d.dataset.dirty = '1'; return; }
+    if (out.length && !(await sure(!homes.length ? Tx('SayRemoveThisMapping2xm6', "Remove this {mapping}?") : out.length === 1 ? Tx('SayTakeOutOfThisMapping61ih', "Take {} out of this {mapping}?", mpOf(out[0]).t) : Tx('SayTakeListingsOutOfThisMapping7bok', "Take {} {listings} out of this {mapping}?", n(out.length)), homes.length ? Tx('SayTakeOut', "Take out") : Tx('SayRemove', "Remove"), Tx('SayOnArbitrageEachListingTakenOutStandsByItself9pbh', "On {Arbitrage} each {listing} taken out stands by itself again, where it was chosen there.")))) { d.dataset.dirty = '1'; return; }
     if (await mpSend({ kind: mw.kind, homes, out: out.filter(h => mpOf(h).can), confirmed: out.length > 0 }, homes.length ? Tx('SaySaved', "Saved") : Tx('SayMappingRemoved', "{Mapping} removed"))) { d.close(); if (route()[0] === 'mapping') mpLit(mw.kind, homes[0]); else render(); }
   }
   // the line of the mapping that holds these listings is brought into sight, and lit for a moment
