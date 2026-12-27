@@ -4949,8 +4949,8 @@ button.automore:hover { background: none; }
 .drt { min-width: 0; }
 .drt p { display: flex; align-items: center; gap: 3px; margin: 0; min-width: 0; }
 .drt p > .pflink, .drt p > b { min-width: 0; font-size: 12.5px; font-weight: 600; line-height: 1.25; text-align: left; overflow-wrap: anywhere; }
-.drt small { display: block; overflow: hidden; color: var(--muted); font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
-.drt small .pflink { font-size: inherit; font-weight: 400; }
+.drt small { display: block; color: var(--muted); font-size: 11px; line-height: 1.3; }
+.drt small .pflink { font-size: inherit; font-weight: 400; text-align: left; }
 .drv { position: relative; min-width: 0; }
 .drv > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .drv > b { font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -4970,7 +4970,7 @@ button.automore:hover { background: none; }
 .drm small { display: none; color: var(--muted); font-size: 11px; }
 .drm b { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .drm b.lost { color: var(--red); }
-.sums .drm b { font-size: 10.5px; }
+.sums .drm:not(.avg) b { font-size: 10.5px; letter-spacing: -.03em; }
 /* the average of a month is in a color of its own, from its heading down to the last line */
 .drhead .avg { color: var(--blue); font-weight: 700; }
 .drm.avg { margin-left: 4px; background: color-mix(in srgb, var(--blue) 13%, transparent); }
