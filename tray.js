@@ -41,11 +41,6 @@ module.exports = {
     { handle: 'DaysUntilErased', name: 'Days Until Somebody Is Erased', cover: 'far fa-gauge', under: [['MemberLimits', 44, '14']], bio: 'After how many days somebody who asked for it is erased. Until then they can take it back. The law of many countries allows a month at the most.' },
     { handle: 'DaysACopyIsKept', name: 'Days a Copy Is Kept', cover: 'far fa-server', under: [['ServerLimits', 9, '90']], bio: 'For how many days a nightly copy of the {ledger} is kept. What somebody had here before they were erased lies in it until then.' },
     { handle: 'TestClosedStays', name: 'What is closed to somebody who is gone stays closed', cover: '🔒', under: [['TestChain', 7]], bio: 'Once a night {intents} are looked for that name who reads them, stand open, and whose reader was deleted.' },
-    // which listings are on Arbitrage, where they are chosen (apps/7816010.page.js)
-    { handle: 'ArbitrageStatus', name: '{Arbitrage}', cover: 'far fa-filter', under: [['DirectRentalsMenus', 2]], named: 'DirectRentals', bio: 'A filter over the {listings}: all of them, the ones on {Arbitrage}, or the ones that are not.' },
-    { handle: 'ArbitrageStatusAll', name: 'All', cover: 'far fa-filter', under: [['ArbitrageStatus', 1]], bio: 'Every {listing}, on {Arbitrage} or not.' },
-    { handle: 'ArbitrageStatusOn', name: 'On', cover: 'far fa-filter', under: [['ArbitrageStatus', 2]], bio: 'The {listings} that are on {Arbitrage}.' },
-    { handle: 'ArbitrageStatusOff', name: 'Off', cover: 'far fa-filter', under: [['ArbitrageStatus', 3]], bio: 'The {listings} that are not on {Arbitrage}.' },
   ],
   /** @type {any[][]} */ links: [
     ['StaysWhenErased', 'AgreementSign', 1], ['StaysWhenErased', 43758, 2], ['StaysWhenErased', 'GenieInvoice', 3], ['StaysWhenErased', 'Payroll', 4], ['StaysWhenErased', 'PayrollAdjustment', 5], ['StaysWhenErased', 'PayrollExpense', 6], ['StaysWhenErased', 44245, 7], ['StaysWhenErased', 26595, 8],
@@ -65,6 +60,8 @@ module.exports = {
     { handle: 'ChromeFeaturesSnapAnyPage', was: 'its key ideas with the page as a source.', now: 'its key ideas with the page as {an entity}, each with who says it. Your own AI finds them when you ask it to, or you select them on the page. A page that only you can open is never made public.' },
     { handle: 'ChromeFeaturesSnapAnyPage', was: 'its key ideas with the page as an entity.', now: 'its key ideas with the page as {an entity}, each with who says it. Your own AI finds them when you ask it to, or you select them on the page. A page that only you can open is never made public.' },
     { handle: 'ChromeFeaturesSnapAnyPage', was: 'its key ideas with the page as a entity.', now: 'its key ideas with the page as {an entity}, each with who says it. Your own AI finds them when you ask it to, or you select them on the page. A page that only you can open is never made public.' },
+    { intent: 'SeeWhatARentedHomeLeaves', was: 'Listings under one lease are one line.', now: '{Listings} that are mapped as one rental are chosen together and are one line, with one rent and one hydro.' },
+    { intent: 'SeeWhatARentedHomeLeaves', was: '- The last six months stand as a small chart. Rest on a month to see how it was worked out: income, less the rent, less the hydro.', now: '- The last twelve months stand as a small chart, and at its end what a month left on average, over the months since the first check-in. Rest on one to see how it was worked out: income, less the rent, less the hydro.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
