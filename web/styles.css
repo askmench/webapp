@@ -4943,12 +4943,12 @@ button.automore:hover { background: none; }
 /* Arbitrage: a line for each, in one grid of columns: its name, its terms, its months. Three lines of their own where there is no room beside one another (.pf.dr) */
 .pf.dr { container-type: inline-size; }
 .drl { list-style: none; margin: 0; padding: 0 16px; }
-.drr { display: grid; grid-template-columns: minmax(0, 1fr) 52px 44px 52px 56px minmax(0, 290px); align-items: center; gap: 0 4px; min-height: 48px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.drr { display: grid; grid-template-columns: minmax(0, 1fr) 52px 44px 52px 52px minmax(0, 284px); align-items: center; gap: 0 4px; min-height: 48px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .drf { display: contents; }
 .drhead { min-height: 0; padding: 7px 0 5px; color: var(--muted); font-size: 11px; line-height: 1.2; align-items: end; }
 .drt { min-width: 0; }
 .drt p { display: flex; align-items: center; gap: 3px; margin: 0; min-width: 0; }
-.drt p > .pflink, .drt p > b { min-width: 0; overflow: hidden; font-size: 13px; font-weight: 600; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+.drt p > .pflink, .drt p > b { min-width: 0; font-size: 12.5px; font-weight: 600; line-height: 1.25; text-align: left; overflow-wrap: anywhere; }
 .drt small { display: block; overflow: hidden; color: var(--muted); font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
 .drt small .pflink { font-size: inherit; font-weight: 400; }
 .drv { position: relative; min-width: 0; }
@@ -5989,7 +5989,7 @@ button.rul { cursor: pointer; } button.rul:hover { background: var(--hover); } b
 .ruby { flex: none; max-width: 40%; text-align: right; }
 .makinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .makinds .dmkind { padding: 9px 11px; } .makinds .hint { grid-column: 1 / -1; margin: 0; }
 @media (max-width: 480px) { .makinds .dmkind > span { display: block; } .makinds .dmkind > span > :not(b) { display: none; } }
-.drmap { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; color: var(--muted); cursor: pointer; }
+.drmap { display: inline-flex; align-items: center; gap: 4px; padding: 0; color: var(--muted); font: inherit; vertical-align: baseline; cursor: pointer; }
 .drmap:hover, .drmap:focus-visible { color: var(--ink); }
 .drmap > svg, .drmap > .ic { width: 11px; height: 11px; }
 /* a story: what several articles say, side by side (apps/7722704.page.js) */
