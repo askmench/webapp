@@ -89,13 +89,13 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     await w.at.act(SITE, ME, { do: 'choose', off: ['Loft'], confirmed: true }); assert.deepStrictEqual(await row(), []); assert.strictEqual(w.live().filter(l => l.of === 1).length, 0, 'taken off whole');
   });
   await test('a multi-unit that is mapped brings its units, and what is parked on it: one line for all of them, each stay counted once', async () => {
-    const w = world({ ties: [{ id: 1, kind: 'SameTenancy', a: 10, b: 20 }, { id: 2, kind: 'SameRentalUnit', a: 20, b: 21 }] }); await w.at.act(SITE, ME, { do: 'choose', on: ['House'] }); 
+    const w = world({ ties: [{ id: 1, kind: 'SameRentalUnit', a: 10, b: 20 }, { id: 2, kind: 'SameRentalUnit', a: 20, b: 21 }] }); await w.at.act(SITE, ME, { do: 'choose', on: ['House'] }); 
     await w.at.act(SITE, ME, { do: 'set', listing: 'RoomB', what: 'rent', value: '100' }); const r = await w.at.page(ME, { day: '2026-12-24' }), [x] = r.rows; assert.strictEqual(r.rows.length, 1); assert.deepStrictEqual([x.h, x.at, x.rent, x.each.map(e => e.t)], ['House', '1 Main Street', 100, ['House', 'Loft', 'Loft B']]);
     const [nov, dec] = x.months.slice(4); assert.deepStrictEqual([nov.stays, nov.unpaid, dec.stays, dec.income, dec.net], [1, 1, 2, 1500.5, 1400.5]); assert.deepStrictEqual(x.each.map(e => e.months[5]), [[1500.5, 2], [0, 0], [0, 0]], 'the rooms count under their house');
     assert.deepStrictEqual(r.choices, [{ h: 'House', t: 'House', up: '', multi: undefined, on: true, off: undefined, inactive: undefined, n: 4, with: ['Loft', 'Loft B'] }], 'one box for all of them');
   });
   await test('a multi-unit that is mapped by itself is one line, which says what each of its units earned', async () => {
-    const w = world({ ties: [{ id: 1, kind: 'SameTenancy', a: 10, b: 11 }] }); await w.at.act(SITE, ME, { do: 'choose', on: ['RoomB'] }); const r = await w.at.page(ME, { day: '2026-12-24' });
+    const w = world({ ties: [{ id: 1, kind: 'SameRentalUnit', a: 10, b: 11 }] }); await w.at.act(SITE, ME, { do: 'choose', on: ['RoomB'] }); const r = await w.at.page(ME, { day: '2026-12-24' });
     assert.deepStrictEqual(r.rows.map(x => [x.t, x.each.map(e => [e.t, ...e.months[5]])]), [['House', [['Room A', 1000, 1], ['Room B', 500.5, 1]]]]); assert.deepStrictEqual(r.choices.map(c => [c.t, c.multi, c.on, c.with]), [['House', undefined, true, ['Room A', 'Room B']], ['Loft', undefined, undefined, undefined], ['Loft B', undefined, undefined, undefined]]);
   });
   await test('nobody but a member signed in on the site, and nothing for whoever looks after no listing', async () => {

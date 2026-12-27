@@ -7,7 +7,6 @@
      @MirrorPricing    the second gets the prices of the first. Written by the connection that reads the pricing tool, and changed there alone
      @CalendarSync     a booking of the first closes the second. Written by the connection that reads the PMS, and changed there alone
      @SameRentalUnit   the two are one rental unit, listed more than once. Written as the member who says so, here or in Arbitrage
-     @SameTenancy      the two are let under one lease. Written as the member who says so, here or in Arbitrage
 
    Who wrote a link is where it comes from (apps/3900164.pmsimport.js, tie; joinsOf in portfolio.js). What a member's links of one kind join, one listing to the next, is
    one group, a home below: two listings or ten, tied at once or over time, by one member or by several. Arbitrage (apps/7816010.js) shows what either kind joins as one line
@@ -20,7 +19,7 @@ const Sx = require('../say');                                 // what the server
 const { INCLUDE, VOID } = require('../ids');
 const TIES = require('../numbers')({ most: 'ListingsTiedAtOnce' });
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^@/, '');
-const READ = { price: 'MirrorPricing', calendar: 'CalendarSync' }, MINE = { unit: 'SameRentalUnit', tenancy: 'SameTenancy' };      // what a connection says, and what a member does: by what the page calls each, as its menu does (apps/3900242.menus.js)
+const READ = { price: 'MirrorPricing', calendar: 'CalendarSync' }, MINE = { unit: 'SameRentalUnit' };      // what a connection says, and what a member does: by what the page calls each, as its menu does (apps/3900242.menus.js)
 
 // What these links ({ a, b }) join: a function from an id to the one that stands for all it is joined with
 function joined(links) {
@@ -80,23 +79,23 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
   const groupsOf = (got, k, lines) => { const ties = tiesOf(got, k); return homesOf([...got.listings, ...got.ends], ties).filter(home => home.length > 1).map(home => { const of = headsOf(home), ids = new Set(home.map(l => l.id));
     return { of, by: [...new Set(ties.filter(l => ids.has(l.a) || ids.has(l.b)).map(l => l.by))], seen: of.length === 2 && lines.some(x => of.every(l => l.id === x.a || l.id === x.b)) || undefined }; }); };
 
-  // What the tab shows: every two listings one of which follows the other (`pairs`); what the member's own kinds join (`groups`: { unit, tenancy }); the listings, `can` where one may be
+  // What the tab shows: every two listings one of which follows the other (`pairs`); what the member's own kinds join (`groups`: { unit }); the listings, `can` where one may be
   // tied; the rental units that look listed more than once (`alike`); and who wrote the links (`by`), which the others name by their place in it
   async function page(me) {
     signedIn(me);
     if (!(await kindId('unit'))) return { ok: true, ready: false };
     const got = await portfolio.linked(me); if (!got) return { ok: true, ready: true, loading: true };
-    if (got.none || !got.any) return { ok: true, ready: true, none: !!got.none, may: false, listings: [], pairs: [], groups: { unit: [], tenancy: [] }, alike: [], by: [] };
+    if (got.none || !got.any) return { ok: true, ready: true, none: !!got.none, may: false, listings: [], pairs: [], groups: { unit: [] }, alike: [], by: [] };
     const price = pricesOf(got.priced, got.over), lines = linesOf(got, price), at = isOf(got), can = new Set(got.listings.map(l => l.id)), who = [...got.by.keys()], hs = list => list.map(l => l.h), names = ids => ids.map(id => who.indexOf(id)).filter(i => i >= 0);
     const says = l => ({ h: l.h, t: l.t, up: (at.get(l.up) || {}).t || '', of: (at.get(l.up) || {}).h, units: l.multi ? got.listings.filter(x => x.up === l.id).length : undefined, pic: l.pic, street: l.street, where: l.where, beds: l.beds, baths: l.baths, guests: l.guests, inactive: l.inactive, multi: l.multi, off: l.off, can: can.has(l.id) || undefined });
     const link = x => x && { ...x, by: names(x.by), ...(x.through ? { of: x.of.map(got.called), through: got.called(x.through) } : {}) }, groups = k => groupsOf(got, k, lines).map(g => ({ ...g, of: hs(g.of), by: names(g.by) }));
-    return { ok: true, ready: true, may: true, listings: [...at.values()].sort((x, y) => titles(x.t, y.t)).map(says), pairs: lines.map(x => ({ a: at.get(x.a).h, b: at.get(x.b).h, price: link(x.price), calendar: link(x.calendar) })), groups: { unit: groups('unit'), tenancy: groups('tenancy') },
+    return { ok: true, ready: true, may: true, listings: [...at.values()].sort((x, y) => titles(x.t, y.t)).map(says), pairs: lines.map(x => ({ a: at.get(x.a).h, b: at.get(x.b).h, price: link(x.price), calendar: link(x.calendar) })), groups: { unit: groups('unit') },
       alike: alike(homesOf(got.listings.filter(l => !l.off), tiesOf(got, 'unit')), got.links, price).map(x => ({ of: hs(x.homes.flatMap(headsOf)), sure: x.sure })), by: who.map(id => { const { handle, name, cover, app } = got.by.get(id); return { h: handle, name, cover, app }; }) };
   }
   // The number beside the tab: its lines, and the groups none of them shows. null while the listings are still being read
   async function count(me) { if (me.viaKey) return 0; const got = await portfolio.linked(me, { wait: 3000 }), lines = got && linesOf(got); return got ? lines.length + Object.keys(MINE).flatMap(k => groupsOf(got, k, lines)).filter(g => !g.seen).length : null; }
 
-  // { do: 'map', kind: 'unit' | 'tenancy', homes: [[handles], …], out: [handles], confirmed }: each of `out` is taken out of what this kind ties it to, whose other listings stay
+  // { do: 'map', kind: 'unit', homes: [[handles], …], out: [handles], confirmed }: each of `out` is taken out of what this kind ties it to, whose other listings stay
   // together; then the listings of each home are tied, with whatever they were tied to already. A multi-unit alone is a home of its units
   async function act(site, me, body = {}) {
     signedIn(me);

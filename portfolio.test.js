@@ -57,14 +57,14 @@ function make() {
   });
   // What two connections brought in, as links of a stand-in ledger: the questions the store asks of it are answered from the list
   function ledger(more = () => {}) {
-    const F = { Nickname: 301, CheckInDate: 302, CheckOutDate: 303, GuestName: 304, OwnerRevenue: 305, Active: 306, Listed: 307, CalendarBlocks: 308, Currency: 309, Street: 310, Timezone: 311 }, C = { ListingTags: 401, ReservationStatus: 402, ListingType: 403 }, GENIE = 500, SAME = 600, PRICE = 601, CALENDAR = 602, TENANCY = 603, INC = 4230;
+    const F = { Nickname: 301, CheckInDate: 302, CheckOutDate: 303, GuestName: 304, OwnerRevenue: 305, Active: 306, Listed: 307, CalendarBlocks: 308, Currency: 309, Street: 310, Timezone: 311 }, C = { ListingTags: 401, ReservationStatus: 402, ListingType: 403 }, GENIE = 500, SAME = 600, PRICE = 601, CALENDAR = 602, INC = 4230;
     const names = { 411: 'Zone: VA', 412: 'Sea view', 421: 'Confirmed', 422: 'Canceled', 431: 'Multi-Unit', 432: 'Sub-Unit' }, links = [], handle = id => 'S' + String(id).padStart(14, '0');
     const link = (a, b, more = {}) => links.push({ id: 1000 + links.length, type: INC, entity_in: a, entity_out: b, creator: 11, num: null, value: null, ...more });
     for (const [c, os] of [[401, [411, 412]], [402, [421, 422]], [403, [431, 432]]]) for (const o of os) link(c, o, { creator: 1 });
     const put = (kind, id, pms, fields, under = [], by = 11) => { link(KIND[kind], id, { num: id, value: pms + '\nprint', creator: by }); for (const [k, v] of Object.entries(fields)) link(F[k], id, { value: String(v), creator: by }); for (const u of under) link(u, id, { creator: by }); };
     const q = async (sql, args) => {
       const inc = (list, x) => [].concat(list).map(Number).includes(x);
-      if (/AS born, c\.id/.test(sql)) return [['genieactivated', GENIE], ['genieuseractivated', 501], ['samerentalunit', SAME], ['mirrorpricing', PRICE], ['calendarsync', CALENDAR], ['sametenancy', TENANCY]].filter(([b]) => args[0].includes('@' + b)).map(([b, id]) => ({ born: b, id, live: true }));
+      if (/AS born, c\.id/.test(sql)) return [['genieactivated', GENIE], ['genieuseractivated', 501], ['samerentalunit', SAME], ['mirrorpricing', PRICE], ['calendarsync', CALENDAR]].filter(([b]) => args[0].includes('@' + b)).map(([b, id]) => ({ born: b, id, live: true }));
       if (/max\(id\)/.test(sql)) return [{ id: 100 }];
       if (/SELECT DISTINCT l\.entity_out AS id/.test(sql)) return [...new Set(links.filter(l => l.num !== null && inc(args[0], l.entity_in) && inc(args[1], l.creator)).map(l => l.entity_out))].map(id => ({ id }));
       if (/u\.name FROM mench\.links l JOIN mench\.entities u/.test(sql)) return links.filter(l => inc(args[0], l.entity_in)).map(l => ({ ...l, name: names[l.entity_out] }));
@@ -88,7 +88,7 @@ function make() {
     // the home listed twice is mapped, and somebody who reads another connection alone says so of one more; its price and its calendar are linked where they are kept, the price said once more by a
     // connection that is no longer there; a house closes with its room, one that is turned off with another space's; and a value that is none of these ties nothing
     link(101, 102, { value: '@' + SAME, creator: 1 }); link(105, 101, { value: '@' + SAME, creator: 66 }); link(101, 102, { value: '@' + PRICE }); link(101, 102, { value: '@' + PRICE, creator: 12 });
-    link(102, 101, { value: '@' + CALENDAR }); link(101, 102, { value: '@' + CALENDAR }); link(103, 104, { value: '@' + CALENDAR }); link(106, 105, { value: '@' + CALENDAR, creator: 1 }); link(101, 105, { value: 'the same', creator: 1 }); link(103, 101, { value: '@' + TENANCY, creator: 1 });
+    link(102, 101, { value: '@' + CALENDAR }); link(101, 102, { value: '@' + CALENDAR }); link(103, 104, { value: '@' + CALENDAR }); link(106, 105, { value: '@' + CALENDAR, creator: 1 }); link(101, 105, { value: 'the same', creator: 1 });
     more({ put, link, links });
     const engine = { ids: async () => ({ ready: true, kind: new Map(Object.entries(KIND)), field: new Map(Object.entries(F)), choice: new Map(Object.entries(C)) }) };
     return require('./portfolio')({ q, pool: null, engine, readable: async m => [{ id: 11, handle: 'Mine', name: 'Mine', spaces: [50], app: { name: 'Guesty' }, kin: [12] }, { id: 13, handle: 'Theirs', name: 'Theirs', spaces: [51] }].filter(c => m.id !== 66 || c.id === 13), Say: class extends Error {}, Refuse: class extends Error {} });
@@ -126,10 +126,10 @@ function make() {
   });
   await test('Mappings is given what ties two listings, each by what the value of an Include link says, with who wrote it', async () => {
     const p = ledger(), got = await p.linked(ME), says = got.links.map(l => [l.kind, l.a, l.b, l.by]);
-    assert.deepStrictEqual(says, [['SameRentalUnit', 101, 102, 1], ['MirrorPricing', 101, 102, 11], ['CalendarSync', 102, 101, 11], ['CalendarSync', 101, 102, 11], ['CalendarSync', 103, 104, 11], ['CalendarSync', 106, 105, 1], ['SameTenancy', 103, 101, 1]], 'not from whoever does not read both, nor from a connection another took the place of');
-    assert.deepStrictEqual(got.ties.map(l => [l.kind, l.a, l.b]), [['SameRentalUnit', 101, 102], ['SameTenancy', 103, 101]], 'what members say of them besides'); assert.deepStrictEqual(got.ends.map(l => [l.id, l.t, l.off]), [[106, 'Theirs', undefined]], 'the listing at the other end, though it is not theirs to change');
+    assert.deepStrictEqual(says, [['SameRentalUnit', 101, 102, 1], ['MirrorPricing', 101, 102, 11], ['CalendarSync', 102, 101, 11], ['CalendarSync', 101, 102, 11], ['CalendarSync', 103, 104, 11], ['CalendarSync', 106, 105, 1]], 'not from whoever does not read both, nor from a connection another took the place of');
+    assert.deepStrictEqual(got.ties.map(l => [l.kind, l.a, l.b]), [['SameRentalUnit', 101, 102]], 'what members say of them besides'); assert.deepStrictEqual(got.ends.map(l => [l.id, l.t, l.off]), [[106, 'Theirs', undefined]], 'the listing at the other end, though it is not theirs to change');
     assert.deepStrictEqual([...got.by].map(([id, u]) => [id, u.name, u.app]), [[1, 'Ana', ''], [11, 'Mine', 'Guesty']]); assert.deepStrictEqual(Object.keys(got).sort(), ['any', 'by', 'called', 'ends', 'links', 'listings', 'over', 'priced', 'ties']); assert.deepStrictEqual([got.priced.map(l => [l.a, l.b]), [...got.over], got.called(103)], [[[101, 102]], [[104, 103]], 'House']); assert.strictEqual((await p.linked({ id: 77 })).any, false);
-    assert.deepStrictEqual((await p.payouts(ME, [500])).ties.length, 2, 'and Arbitrage is given that too');
+    assert.deepStrictEqual((await p.payouts(ME, [500])).ties.length, 1, 'and Arbitrage is given that too');
     const row = (await p.listings(ME)).listings.find(l => l.t === 'Home, party'); assert.ok(!row.parent && !row.up, 'what ties two listings makes neither a unit of the other');
   });
   await test('what day it is at a home: by its own time zone, a room by its house\'s, one that says none by that of the space its connection is shared with', async () => {

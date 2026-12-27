@@ -1,4 +1,4 @@
-// Mappings, a tab of Listings (apps/3900242.js): what ties listings and where it comes from, which are one rental unit or one tenancy or look like one, who may say so, and what is written. On a stand-in ledger. Run: node apps/3900242.test.js
+// Mappings, a tab of Listings (apps/3900242.js): what ties listings and where it comes from, which are one rental unit or look like one, who may say so, and what is written. On a stand-in ledger. Run: node apps/3900242.test.js
 // What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path'), app = require('./3900242');
@@ -8,7 +8,7 @@ const SITE = { id: 9 }, ME = { id: 7 }, size = (beds, baths) => ({ up: 0, beds, 
 const LISTINGS = [{ id: 40, h: 'Building', t: 'Building', multi: true, ...size(0, 0) }, { id: 41, h: 'Unit1', t: 'Unit 1', ...size(1, 1), up: 40 }, { id: 42, h: 'Unit2', t: 'Unit 2', ...size(1, 1), up: 40 }, { id: 11, h: 'FlatB', t: 'Flat B', ...size(2, 1) }, { id: 10, h: 'Flat', t: 'Flat', ...size(2, 1) }, { id: 12, h: 'FlatC', t: 'Flat C', ...size(3, 1), inactive: true },
   { id: 20, h: 'House', t: 'House', ...size(4, 2) }, { id: 21, h: 'Room1', t: 'Room 1', ...size(1, 1) }, { id: 22, h: 'Room2', t: 'Room 2', ...size(1, 1) }];
 const names = homes => homes.map(home => home.map(l => l.t));
-const tie = (kind, a, b, by = 80) => ({ kind, a, b, by }), price = (a, b) => tie('MirrorPricing', a, b, 81), closes = (a, b) => tie('CalendarSync', a, b), ID = { SameRentalUnit: 5, SameTenancy: 6 }, kindOf = v => Object.keys(ID).find(k => '@' + ID[k] === v);
+const tie = (kind, a, b, by = 80) => ({ kind, a, b, by }), price = (a, b) => tie('MirrorPricing', a, b, 81), closes = (a, b) => tie('CalendarSync', a, b), ID = { SameRentalUnit: 5 }, kindOf = v => Object.keys(ID).find(k => '@' + ID[k] === v);
 function world({ any = true, read = [], ends = [], priced = [] } = {}) {
   const links = []; let id = 100;
   const run = async (sql, args) => { if (!/mench\.append/.test(sql)) return { rows: [] };
@@ -62,14 +62,10 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.strictEqual((await w.map([['flat', '@FlatB']])).chains, 0); await w.map([['FlatC', 'FlatB']]); assert.deepStrictEqual(await w.homes(), [['Flat', 'Flat B', 'Flat C'], ['Room 1', 'Room 2']]); assert.strictEqual(await w.at.count(ME), 2);
     await w.map([['Flat', 'Room2']]); assert.deepStrictEqual(await w.homes(), [['Flat', 'Flat B', 'Flat C', 'Room 1', 'Room 2']], 'two units become one'); assert.strictEqual(w.live().length, 4);
   });
-  await test('one tenancy is said beside one rental unit, each by its own links', async () => {
-    const w = world(); await w.map([['Flat', 'FlatB']]); await w.map([['Flat', 'House']], 'tenancy'); assert.deepStrictEqual(w.live().map(l => [l.a, l.b, l.value]), [[10, 11, '@5'], [10, 20, '@6']]);
-    assert.deepStrictEqual([await w.homes(), await w.homes('tenancy')], [[['Flat', 'Flat B']], [['Flat', 'House']]]); await w.take(['House'], [], 'tenancy'); assert.deepStrictEqual([await w.homes(), await w.homes('tenancy')], [[['Flat', 'Flat B']], []]);
-  });
   await test('a multi-unit is mapped with all its units: to others, or by itself, and is taken out with them', async () => {
-    const w = world(); await w.map([['Building']], 'tenancy'); assert.deepStrictEqual(w.live().map(l => [l.a, l.b]), [[40, 41]]); assert.deepStrictEqual(await w.homes('tenancy'), [['Building']]); assert.strictEqual((await w.map([['Building']], 'tenancy')).chains, 0);
-    await w.map([['House', 'Building', 'Unit2']], 'tenancy'); assert.deepStrictEqual(w.live().map(l => [l.a, l.b]), [[40, 41], [40, 20]], 'a unit chosen beside its multi-unit is in it already'); assert.deepStrictEqual(await w.homes('tenancy'), [['Building', 'House']]);
-    await w.map([['House', 'Flat']], 'tenancy'); await w.take(['Building'], [], 'tenancy'); assert.deepStrictEqual(await w.homes('tenancy'), [['Flat', 'House']], 'and none of its units stays behind');
+    const w = world(); await w.map([['Building']]); assert.deepStrictEqual(w.live().map(l => [l.a, l.b]), [[40, 41]]); assert.deepStrictEqual(await w.homes(), [['Building']]); assert.strictEqual((await w.map([['Building']])).chains, 0);
+    await w.map([['House', 'Building', 'Unit2']]); assert.deepStrictEqual(w.live().map(l => [l.a, l.b]), [[40, 41], [40, 20]], 'a unit chosen beside its multi-unit is in it already'); assert.deepStrictEqual(await w.homes(), [['Building', 'House']]);
+    await w.map([['House', 'Flat']]); await w.take(['Building']); assert.deepStrictEqual(await w.homes(), [['Flat', 'House']], 'and none of its units stays behind');
     const v = world(); await v.map([['Unit1', 'Flat']]); await v.map([['Building', 'House']]); assert.deepStrictEqual(await v.homes(), [['Building', 'Flat', 'House']]); await v.take(['House']); assert.deepStrictEqual(await v.homes(), [['Building', 'Flat']], 'what one of its units was mapped to stays with all of them');
   });
   await test('taking a listing out is confirmed, and the others stay one home whichever of them held it together', async () => {
@@ -82,7 +78,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     const w = world(); await assert.rejects(w.map([['Flat', 'Flat']]), Say); await assert.rejects(w.map([]), Say); await assert.rejects(w.map([['Unit1', 'Unit1']]), Say); await assert.rejects(w.map([['Flat', 'FlatB']], 'price'), Say, 'what a connection says is not theirs to say'); await assert.rejects(w.map([['Flat', 'FlatB']], ''), Say);
     await assert.rejects(w.map([['Flat', 'Nowhere']]), Refuse); await assert.rejects(w.at.act(SITE, ME, { do: 'erase', kind: 'unit' }), Say); assert.strictEqual(w.links.length, 0);
     await assert.rejects(w.at.page(null), Refuse); await assert.rejects(w.at.page({ id: 7, viaKey: true }), Refuse); await assert.rejects(w.at.act(SITE, { id: 7, viaKey: true }, { do: 'map', kind: 'unit', homes: [['Flat', 'FlatB']] }), Refuse);
-    const none = await world({ any: false }).at.page(ME); assert.deepStrictEqual([none.may, none.pairs, none.groups, none.alike], [false, [], { unit: [], tenancy: [] }, []]);
+    const none = await world({ any: false }).at.page(ME); assert.deepStrictEqual([none.may, none.pairs, none.groups, none.alike], [false, [], { unit: [] }, []]);
   });
   await test('the tab: every line of two with who wrote each link, every listing, the ones at the other end too, what the member said, and what looks like one rental unit', async () => {
     const far = { id: 60, h: 'Far', t: 'Far away', ...size(2, 1), off: true }, w = world({ read: [price(10, 11), closes(10, 11), closes(20, 21), closes(20, 22), closes(60, 12), closes(40, 41)], ends: [far] }), r = await w.called();
@@ -98,12 +94,12 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   // the page's side: its lines, and what its window is about to do (apps/3900242.page.mapping.js)
   const src = fs.readFileSync(path.join(__dirname, '3900242.page.mapping.js'), 'utf8'), cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return src.slice(i, j); };
   const page = data => new Function('menuChoices', 'mp', 'mw', 'urlOf', 'location', cut('  const mpKinds = ', '  views.mapping = ') + cut('  function mpLines() {', '  /* One line:') + cut('  function mwTake(', '  function mwDraw()') + ' return { mpLines, mpShown, mpAt, mpUrl, mwTake, mwAdd, mwDoes, mw, mp };')(
-    () => [['', 'EveryListingLink'], ['price', 'MirrorPricing'], ['unit', 'SameRentalUnit'], ['tenancy', 'SameTenancy'], ['calendar', 'CalendarSync']].map(([key, handle]) => ({ key, handle })), { data }, { kind: 'unit', on: [], had: [], q: '' }, () => '/listings?tab=mappings', { search: '?tab=mappings&type=sameRentalUnit' });
+    () => [['', 'EveryListingLink'], ['price', 'MirrorPricing'], ['unit', 'SameRentalUnit'], ['calendar', 'CalendarSync']].map(([key, handle]) => ({ key, handle })), { data }, { kind: 'unit', on: [], had: [], q: '' }, () => '/listings?tab=mappings', { search: '?tab=mappings&type=sameRentalUnit' });
   await test('the page: all of it is every line of two with what a member said of both, and every group no such line shows; and each kind is its own', async () => {
-    const w = world({ read: [price(10, 11), closes(10, 11), closes(20, 21)] }); await w.map([['Flat', 'FlatB'], ['Building', 'FlatC']]); await w.map([['House', 'Room1', 'Room2']], 'tenancy');
-    const p = page(await w.at.page(ME)), all = p.mpLines(), says = lines => lines.map(x => [x.of.join(' '), ...['price', 'unit', 'tenancy', 'calendar'].filter(k => x[k])]);
-    assert.deepStrictEqual(says(all), [['Building FlatC', 'unit'], ['Flat FlatB', 'price', 'unit', 'calendar'], ['House Room1', 'tenancy', 'calendar'], ['House Room1 Room2', 'tenancy']]); assert.strictEqual(all.length, await w.at.count(ME), 'the number beside the tab');
-    assert.deepStrictEqual(['price', 'unit', 'tenancy', 'calendar'].map(k => says(p.mpShown(k, all)).map(x => x[0])), [['Flat FlatB'], ['Building FlatC', 'Flat FlatB'], ['House Room1 Room2'], ['Flat FlatB', 'House Room1']]);
+    const w = world({ read: [price(10, 11), closes(10, 11), closes(20, 21)] }); await w.map([['Flat', 'FlatB'], ['Building', 'FlatC']]); await w.map([['House', 'Room1', 'Room2']]);
+    const p = page(await w.at.page(ME)), all = p.mpLines(), says = lines => lines.map(x => [x.of.join(' '), ...['price', 'unit', 'calendar'].filter(k => x[k])]);
+    assert.deepStrictEqual(says(all), [['Building FlatC', 'unit'], ['Flat FlatB', 'price', 'unit', 'calendar'], ['House Room1', 'unit', 'calendar'], ['House Room1 Room2', 'unit']]); assert.strictEqual(all.length, await w.at.count(ME), 'the number beside the tab');
+    assert.deepStrictEqual(['price', 'unit', 'calendar'].map(k => says(p.mpShown(k, all)).map(x => x[0])), [['Flat FlatB'], ['Building FlatC', 'Flat FlatB', 'House Room1 Room2'], ['Flat FlatB', 'House Room1']]);
     assert.deepStrictEqual([p.mpAt().key, p.mpUrl({ key: 'unit', handle: 'SameRentalUnit' }), p.mpUrl({ key: '', handle: 'EveryListingLink' })], ['unit', '/listings?tab=mappings&type=samerentalunit', '/listings?tab=mappings']);
   });
   await test('its window: one chosen brings what it is mapped to, a multi-unit its units, and saving ties what is chosen and takes out what no longer is', async () => {

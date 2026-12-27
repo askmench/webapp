@@ -1,6 +1,6 @@
   /* Mappings, a tab of Listings (apps/3900242.js): what ties listings to one another. Under the tabs of the app stands a row of its own, one for each kind (@ListingLinks) with how many
      there are, and before them all of them. A price and a calendar are linked where they are kept, and only shown here: a line is two listings, the one that leads above the
-     one that follows it. One rental and one tenancy are the member's to say: a line is every listing of one. Both are made and changed in one window (mapOpen, which Arbitrage
+     one that follows it. One rental is the member's to say: a line is every listing of one. It is made and changed in one window (mapOpen, which Arbitrage
      opens too). The ones that look like one rental unit, since one closes while the other is booked, are offered together in a window of their own, ticked where
      they are of one size or have one price. */
   const mp = { data: null, q: '', timer: 0, stay: false }, mw = { kind: '', on: [], had: [], q: '', at: '' };
@@ -78,7 +78,7 @@
      these are mapped by */
   async function mapOpen(kind, hs = []) {
     const r = await ask('/api/listings/mapping').catch(() => null); if (!r || !r.ok || !r.listings) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    mp.data = r; Object.assign(mw, { kind: kind || ['unit', 'tenancy'].find(k => hs.some(h => mpGroup(k, h))) || 'unit', q: '' }); mwTake(hs); mw.at = mw.on.join(' ');
+    mp.data = r; Object.assign(mw, { kind: kind || mpOwn()[0].key, q: '' }); mwTake(hs); mw.at = mw.on.join(' ');
     const d = dialog(hs.length && mw.had.length ? Tx('SayEditMapping', "Edit {mapping}") : Tx('SayNewMapping', "New {mapping}"), pic('Mapping', 'link'), '<div class="makinds" role="radiogroup" aria-label="' + esc(W('ListingLinks')) + '"></div><div id="maon"></div><div class="tfind pffind">' + icon('search') + '<input class="field" type="search" id="maq" autocomplete="off" aria-label="' + Hx('SaySearchTheListings', "Search the {listings}") + '" placeholder="' + Hx('SayAddAListingNameAddressOrCity2pza', "Add {a listing}: name, address or city") + '"></div><div class="fline pkbar"></div><div id="malist" class="drlist"></div>' + dlgEnd(Tx('SaySave', "Save")));
     dlgApp('Listings');
     d.querySelector('#maq').addEventListener('input', e => { e.stopPropagation(); mw.q = e.target.value; mwList(); });      // (what is searched for is nothing to save)
@@ -101,7 +101,7 @@
   function mwDraw() {
     const d = $('dlg'), box = $('maon'); if (!box) return;
     const { whole, does } = mwDoes(), kinds = mpOwn(), at = kinds.find(e => e.key === mw.kind), k = mw.on.length;
-    d.querySelector('.makinds').innerHTML = kinds.map(e => '<label class="dmkind' + (e === at ? ' on' : '') + '"><input type="radio" name="makind" value="' + e.key + '"' + (e === at ? ' checked' : '') + '><span>' + coverIcon(e.cover, 'link') + '<b>' + esc(e.name) + '</b></span></label>').join('') + '<p class="hint">' + esc(at.about) + '</p>';
+    d.querySelector('.makinds').innerHTML = (kinds.length < 2 ? '' : kinds.map(e => '<label class="dmkind' + (e === at ? ' on' : '') + '"><input type="radio" name="makind" value="' + e.key + '"' + (e === at ? ' checked' : '') + '><span>' + coverIcon(e.cover, 'link') + '<b>' + esc(e.name) + '</b></span></label>').join('')) + '<p class="hint">' + esc(at.about) + '</p>';
     box.innerHTML = !k ? '' : '<div class="runow">' + mw.on.map(mpOf).map(l => '<div class="rul">' + mpLine(l) + (!l.can && mw.had.includes(l.h) ? '' : (say => '<button type="button" class="pmsib" data-maout="' + esc(l.h) + '" title="' + say + '" aria-label="' + say + '">' + icon('times') + '</button>')(Hx('SayTakeOut8d51', "Take {} out", esc(l.t)))) + '</div>').join('') + '</div>'
       + (whole ? '<p class="hint">' + Hx('SayAllUnitsOfBelongTogetherAddMoreListingsBelow7zq2', "All {} units of {} belong together. Add more {listings} below, or save it as it is.", n(mpOf(mw.on[0]).units || 0), esc(mpOf(mw.on[0]).t)) + '</p>' : k < 2 && !does ? '<p class="hint">' + Hx('SayAddOneMoreListingAtTheLeast8ce9', "Add one more {listing} at the least.") + '</p>' : '');
     d.dataset.dirty = does && mw.on.join(' ') !== mw.at ? '1' : ''; d.querySelector('.dlgbtns [type=submit]').disabled = !does;

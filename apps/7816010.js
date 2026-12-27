@@ -12,7 +12,7 @@
    alone choose and change. What is rented is a listing by itself or a unit: a multi-unit is not chosen by itself, it only says which
    units are its own, so no stay is counted twice, and one parked on a multi-unit counts once it is given a unit.
 
-   Listings that are mapped to one another as the same rental unit, or as the same tenancy (a home below; apps/3900242.js), are one line here: chosen together, with one rent, and
+   Listings that are mapped to one another as the same rental unit (a home below; apps/3900242.js), are one line here: chosen together, with one rent, and
    what each of them earned added up. A multi-unit among them brings all its units, and what is parked on it. The links stand on the first of them that was chosen, or on the first by
    name that is no multi-unit. How they are mapped says nothing of whether they are rented: one
    that is rented makes the home it is mapped into rented, choosing a home marks each of its listings, and taking it off takes every mark, so each keeps what it is once the mapping ends. A term is what the newest link says, on whichever of them it was written. No longer mapped, each is a line of its own again, with what stands on it.
