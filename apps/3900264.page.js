@@ -226,6 +226,6 @@
       + '<p class="pfbtns">' + ((r.chats || [])[0] ? '<a class="btn small" href="' + esc(chatHref('in:' + r.chats[0].tag)) + '">' + pic('Messages', 'comments') + '<span>' + Hx('SayOpenTheGuestsChat0tm3', "Open the {guest}'s chat") + '</span></a>' : '<span class="btn small line" aria-disabled="true">' + pic('Messages', 'comments') + '<span>' + Hx('SayNoChatBroughtInForItYet', "No chat brought in for it yet") + '</span></span>')
       + (b.listing ? '<button type="button" class="btn small line" data-pfone="' + esc(b.listing.h) + '">' + pic('Listings', 'house') + '<span>' + Hx('SayOpenTheListing', "Open the {listing}") + '</span></button>' : '')
       + (b.gh ? '<button type="button" class="btn small line" data-pfperson="' + esc(b.gh) + '">' + icon('user') + '<span>' + Hx('SayOpenTheGuest', "Open the {guest}") + '</span></button>' : '') + pfEditBtn(b.h)
-      + '<button type="button" class="btn small line" data-pfnew data-from="' + esc(b.h) + '">' + icon('copy') + '<span>' + Hx('SayDuplicate', "Duplicate") + '</span></button></p>' + pfFields(r.fields));
+      + '<button type="button" class="btn small line" data-pfnew data-from="' + esc(b.h) + '">' + icon('copy') + '<span>' + Hx('SayDuplicate', "Duplicate") + '</span></button>' + pfcBtn(b.h, r.change) + '</p>' + pfcSaid(r.change) + pfFields(r.fields));
     dlgApp('Reservations');      // its app's window, wherever it was opened from (a search result, another window)
   }

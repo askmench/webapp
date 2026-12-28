@@ -2300,6 +2300,12 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // A field changed on both sides: who changed it here is asked which of the two stands, and their choice is followed (apps/3900164.both.js)
   const both$ = sides({ q, write, add: (...a) => add(...a), engine, entitiesSaid: list => entitiesSaid(list), task, moved, log, send: connId => { const t = setTimeout(() => { sendWaiting(connId).catch(() => {}); }, 300); if (t.unref) t.unref(); } });
   const whichStands = async (site, me, intent) => both$.decide(await ids(), connById, site, me, intent);
+  // What a member changed at an app from here in one go, taken by it already (a booking given other nights, apps/3900264.change.js): what it was, what it is and why, as the member; and what was changed so before
+  const changedTo = async (way, me, objId, lines) => { const at = await ids(); if (!at.pmschanges) return 0; const id = await write(run => add(run, { id: way.site }, me.id, INCLUDE, { entity_in: at.pmschanges, entity_out: N(objId), num: CH.taken, value: lines.join('\n') })); moved(); return id; };
+  async function changed$(objId, most = 8) {
+    const at = await ids(), rows = at.pmschanges ? await mench.links(q, { with: { u: 'creator' }, entity_in: at.pmschanges, entity_out: N(objId), num: CH.taken, type: INCLUDE, alone: true }, 'l.id, l.value, u.handle, u.name, (SELECT bc.time FROM mench.chains bc WHERE bc.id = l.id) AS at', 'l.id DESC', most) : [];
+    return rows.map(r => ({ id: N(r.id), at: r.at, by: { handle: r.handle, name: r.name || r.handle }, lines: String(r.value || '').split('\n').slice(0, 12) }));
+  }
   // What waits for any connection is sent again: asked by the clock, at most once in ten minutes for a connection.
   async function sendAllWaiting() {
     const at = await ids(); if (!at.pmschanges || !at.pmsconnections) return 0;
@@ -2804,7 +2810,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // What this site says of itself to whoever signs its members in: the document at the address that is its client ID there (apps/5707023.signin.js)
   const clientDocument = async () => { const c = await clientOfSite(); return { client_id: c.id, ...c.about }; };
   return { isPms, clientDocument, bringing: what => adapters.filter(a => a.kinds.some(k => k.born === what)).map(a => a.born), pictures: adapters.flatMap(a => a.pictures || []),      // (the hosts a connector made for pictures lends them from: an intent shows those at once)
-    customFields, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, licensing, listingPages, editing, waitsOf, letGo, recordAll, reread, licenseFields, shareWith, onChange, catalog, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, pricesOf, marketOf, nightly, nights, health, profileOf, loop, record, sendWaiting, whichStands, live, hook, readSoon, readable, overview, engine, signin, oauthBack, startedAt,
+    customFields, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, licensing, listingPages, editing, waitsOf, letGo, recordAll, reread, licenseFields, shareWith, onChange, catalog, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, pricesOf, marketOf, nightly, nights, health, profileOf, loop, record, sendWaiting, whichStands, changedTo, changed: changed$, live, hook, readSoon, readable, overview, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, bare, shut, holding, foundBy, busy, hookBase, note: note$, notesOf, notesFor, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

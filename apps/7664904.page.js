@@ -79,7 +79,8 @@
     const said = pfBlockSaid(b), about = (menuEntry('MultiCalendarBlocks', b.why) || {}).about || '';
     dialog(said.why, icon('calendar'), '<p class="pfrsum"><b>' + esc(said.when) + '</b> · <a href="/@' + esc(l.h) + '" data-pfone="' + esc(l.h) + '">' + esc(l.t) + '</a></p>' + (about ? '<p class="hint">' + esc(about) + '</p>' : '') + (said.note ? '<p>' + esc(said.note) + '</p>' : '')
       + (b.of ? '<p class="pfrsum"><a href="/@' + esc(b.oh) + '" data-pfone="' + esc(b.oh) + '">' + esc(b.of) + '</a>' + (b.guest ? ' · ' + esc(b.guest) : '') + (b.in ? ' · ' + esc(pfDay(b.in)) + ' → ' + esc(pfDay(b.out)) : '') + '</p>' : '')
-      + (b.stay ? '<p class="pfbtns"><button type="button" class="btn small" data-pfbook="' + esc(b.stay) + '">' + icon('calendar') + '<span>' + Hx('SayOpenTheReservation', "Open the {reservation}") + '</span></button></p>' : ''));
+      + (b.stay ? '<p class="pfbtns"><button type="button" class="btn small" data-pfbook="' + esc(b.stay) + '">' + icon('calendar') + '<span>' + Hx('SayOpenTheReservation', "Open the {reservation}") + '</span></button></p>' : '')
+      + (b.why === 'hand' && b.a && b.z ? '<p class="pfbtns"><button type="button" class="btn small line" data-pfcfree="' + esc(l.h) + '" data-a="' + esc(b.a) + '" data-z="' + esc(pfShift(b.z, 1)) + '">' + icon('calendar') + '<span>' + Hx('SayOpenTheseNights', "Open these nights") + '</span></button></p>' : ''));
     dlgApp('MultiCalendar');
   }
   document.addEventListener('click', e => {

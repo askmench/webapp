@@ -418,6 +418,7 @@
  "LargestPageOfABookingSiteInMB": 4,
  "DaysAheadForCleanings": 14,
  "ReservationsReadAgainAtOnce": 300,
+ "ReservationsChangedAnHour": 30,
  "ReservationsMadeAnHour": 20,
  "GuestMessagesAnHour": 200,
  "CallsAnHour": 30,

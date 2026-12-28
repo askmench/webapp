@@ -1886,7 +1886,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const byHandle = (h, kinds) => { const want = low(String(h || '').replace(/^@/, '')); return want ? [...st.objs.values()].find(x => kinds.includes(x.kind) && low(x.handle) === want) || null : null; };
     const days = await daysOf(r, st), on = await genieOf(st), live = o => on.has(o.id) || !!(parentOf(st, o) && on.has(parentOf(st, o).id));      // Reservations shows the bookings of the listings Genie is on for
     const personOf = o => o ? { id: o.id, h: o.handle, kind: o.kind, name: o.f.FullName || o.f.BusinessName || '', email: o.f.Email || '', phone: o.f.Phone || '', keepers: [...o.keepers] } : null;
-    const listingOf = o => { if (!o) return null; const p = parentOf(st, o); return { id: o.id, h: o.handle, t: titleOf(o), parent: p ? titleOf(p) : '', type: kindOfListing(o), active: yes(o.f.Active) !== false, genie: live(o), max: num(o.f.Accommodates), cur: o.f.Currency || '', day: days.at(o), keepers: [...o.keepers],
+    const listingOf = o => { if (!o) return null; const p = parentOf(st, o); return { id: o.id, h: o.handle, t: titleOf(o), parent: p ? titleOf(p) : '', type: kindOfListing(o), active: yes(o.f.Active) !== false, genie: live(o), max: num(o.f.Accommodates), cur: o.f.Currency || '', day: days.at(o), leaves: o.f.CheckOutTime || '', keepers: [...o.keepers],
       owners: o.rel.map(id => st.objs.get(id)).filter(x => x && x.kind === 'HomeOwners').map(personOf) }; };
     // the listings whose nights a booking on this one takes: itself, its units and the multi-unit it belongs to
     const around = o => { const p = parentOf(st, o), ids = new Set([o.id]); if (p) ids.add(p.id); for (const x of st.objs.values()) if (x.kind === 'Listings' && x.id !== o.id && (parentOf(st, x) || {}).id === o.id) ids.add(x.id); return ids; };
@@ -1896,7 +1896,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       listing: h => listingOf(byHandle(h, ['Listings'])),
       person: h => personOf(byHandle(h, PEOPLE)),
       booking: h => { const o = byHandle(h, ['Reservations']); if (!o) return null; const b = bookingRow(st, o), g = o.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests') || null;
-        return { ...b, by: o.by, keepers: [...o.keepers], guestOf: personOf(g), fare: num(o.f.AccommodationFare), cleaning: num(o.f.CleaningFare) }; },
+        return { ...b, id: o.id, by: o.by, keepers: [...o.keepers], guestOf: personOf(g), fare: num(o.f.AccommodationFare), cleaning: num(o.f.CleaningFare) }; },
+      bookingBy: id => { const o = st.objs.get(N(id)); return o && o.kind === 'Reservations' ? bookingRow(st, o) : null; },
       clashes: (h, a, b) => { const o = byHandle(h, ['Listings']); if (!o || !a || !b) return []; const ids = around(o);
         return [...st.objs.values()].filter(x => x.kind === 'Reservations' && x.rel.some(id => ids.has(id))).map(x => bookingRow(st, x)).filter(x => x.in && x.out && x.in < b && x.out > a && standing.taken(x.status) && x.status)
           .sort((x, y) => x.in.localeCompare(y.in)).slice(0, 8).map(x => ({ h: x.h, code: x.code, guest: x.guest, in: x.in, out: x.out, status: x.status, listing: x.listing ? x.listing.t : '' })); }

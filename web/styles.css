@@ -2961,6 +2961,8 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .pfnsee td { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .pfnclash { display: grid; gap: 4px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--soft); font-size: 14px; }
 .pfnwarn { color: var(--red); }
+.pfcsee td { padding-right: 10px; vertical-align: top; }
+.pfcwho, form[data-pfcform] .pfchips { padding-left: 0; padding-right: 0; }
 @media (max-width: 560px) { .pfnrow.four { grid-template-columns: 1fr 1fr; } }
 .pfr { grid-template-columns: 150px minmax(0, 1fr) auto auto 112px; }
 .pfrd, .pfrt, .pfrc { display: grid; }

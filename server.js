@@ -2497,6 +2497,8 @@ async function warmUp() {
 }
 // bookings made at a PMS from the Reservations app: a new one, one like another, an owner's stay (apps/3900264.reserve.js)
 const reserve = require('./apps/3900264.reserve')({ pms, engine: pms.engine, portfolio, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });
+// and one of one's own changed there, and nights closed by hand (apps/3900264.change.js)
+const rebook = require('./apps/3900264.change')({ q, pms, engine: pms.engine, portfolio, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });
 pms.onChange(id => portfolio.forget(id));      // a space switched, a connection shared or taken back: what each member reads is read again
 // Ratings read for what lies behind them (apps/3900252.ratingsread.js): on the member's own key, as a run they start
 const ratingsRead = require('./apps/3900252.ratingsread')({ pool, q, pub, ai, portfolio, log: m => console.log(m), moved: () => { beat.at = 0; } });
@@ -3173,7 +3175,7 @@ const DOORS = new Map(Object.entries({
     'pms/schedule': (site, me, body) => pms.schedule(site, me, body), 'pms/live': (site, me, body) => pms.live(site, me, body), 'pms/company': (site, me, body) => pms.setCompany(site, me, body), 'pms/permit': (site, me, body) => pms.permit(site, me, body),
     'pms/mapcustom': (site, me, body) => pms.mapCustom(site, me, body), 'pms/customaudit': (site, me, body) => pms.auditCustom(site, me, body.listing, true), 'pms/settings': (site, me, body) => pms.settings(site, me, body),
     'pms/remove': async (site, me, body) => { await messaging.leaving(site, me, body.connection); return pms.remove(site, me, body); },      // (a number still answered on Mench is given back first)
-    'reservations/new': (site, me, body) => reserve.make(site, me, body), 'inbox/done': (site, me, body) => inbox.mark(site, me, body),
+    'reservations/new': (site, me, body) => reserve.make(site, me, body), 'reservations/change': (site, me, body) => rebook.change(site, me, body), 'reservations/nights': (site, me, body) => rebook.nights(site, me, body), 'inbox/done': (site, me, body) => inbox.mark(site, me, body),
     'msg/send': async (site, me, body) => { const done = await messaging.send(site, me, body); if (done && done.ok && body.thread) inbox.act(site, me, { thread: body.thread, do: 'read' }).catch(() => {}); return done; },      // answering a conversation has read it
     'msg/call': async (site, me, body) => { const done = await messaging.call(site, me, body); if (done && done.ok) await keeps.keep(site, me, 'phone', body.my).catch(e => console.error('[msg] the phone for calls was not kept: ' + quiet(e))); return done; }, 'msg/line': (site, me, body) => messaging.line(site, me, body)
   },
@@ -3374,7 +3376,8 @@ const READS = new Map(Object.entries({
     // what the connections brought in (portfolio.js)
     listings: (site, me) => portfolio.listings(me), 'listings/one': (site, me, arg) => portfolio.listing(me, arg('listing')), people: (site, me, arg) => portfolio.people(me, some(arg, 'q', 'kind', 'skip', 'genie', 'views', 'source')), 'people/one': (site, me, arg) => portfolio.person(me, arg('person')),
     reservations: (site, me, arg) => portfolio.reservations(me, some(arg, 'view', 'in', 'out', 'stay', 'booked', 'nights', 'guests', 'min', 'max', 'per', 'status', 'channel', 'listing', 'q', 'sort', 'skip', 'from', 'days')), 'reservations/new': (site, me, arg) => reserve.form(me, some(arg, 'from', 'listing')),
-    'reservations/one': async (site, me, arg) => { const { about, ...got } = await portfolio.reservation(me, arg('booking')); return about ? { ...got, chats: await inbox.about(me, about).catch(() => []) } : got; },      // with its guest's conversations, to open in Messages
+    'reservations/change': (site, me, arg) => rebook.form(me, some(arg, 'booking')),
+    'reservations/one': async (site, me, arg) => { const { about, ...got } = await portfolio.reservation(me, arg('booking')); return about ? { ...got, chats: await inbox.about(me, about).catch(() => []), change: await rebook.may(me, arg('booking')).catch(() => undefined) } : got; },      // with its guest's conversations, to open in Messages
     channels: async (site, me, arg) => ({ ...(await portfolio.ratings(me, some(arg, 'tab', 'channel', 'connection', 'listing', 'property', 'skip', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'inwindow'))), reading: ratingsRead.status(me) || undefined }), 'channels/one': (site, me, arg) => portfolio.ratings(me, some(arg, 'rating', 'window')),
     listingchannels: (site, me, arg) => portfolio.exposure(me, some(arg, 'day')), licenses: (site, me, arg) => portfolio.licenses(me, some(arg, 'day')), 'licenses/holders': (site, me, arg) => portfolio.licenseHolders(me, some(arg, 'q', 'listing')),
     multicalendar: (site, me, arg) => portfolio.reservations(me, { view: 'calendar', status: 'booked', every: true, ...some(arg, 'from', 'days') }), taskmapper: (site, me, arg) => taskMapper.page(site, me, some(arg, 'days')),

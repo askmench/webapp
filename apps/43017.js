@@ -130,8 +130,9 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     // Asked again only where that cannot do a thing twice: when Guesty asked to wait, and a PUT that got no answer (it says the
     // same thing each time). What Guesty says of a refusal is kept on the error as `said`, for the member, and never logged.
     // `plain401`: a 401 here is Guesty's answer to what was asked (it declines a booking on taken dates that way), so no
-    // new token is asked for: a pair has five a day.
-    async function send(method, path, body, { plain401 = false } = {}) {
+    // new token is asked for: a pair has five a day. `once`: not even a PUT is sent again (a booking that is changed: what
+    // Guesty tells its guest of a change it tells each time).
+    async function send(method, path, body, { plain401 = false, once = false } = {}) {
       const url = base + path;
       for (let attempt = 1; ; attempt++) {
         let res, text = '';
@@ -139,7 +140,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
         try { await lane.enter(); res = await ask(url, { method, headers: { authorization: 'Bearer ' + token, accept: 'application/json', ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: waitAtMost(60000) }); text = await res.text(); }
         catch (e) { res = null; }
         finally { lane.give(); }
-        if (!res) { if (method === 'PUT' && attempt < 3) { await sleep(800 * attempt); continue; } throw new PmsError(Sx('SayGuestyDidNotAnswer', "{Guesty} did not answer"), { kind: 'network', path }); }
+        if (!res) { if (method === 'PUT' && !once && attempt < 3) { await sleep(800 * attempt); continue; } throw new PmsError(Sx('SayGuestyDidNotAnswer', "{Guesty} did not answer"), { kind: 'network', path }); }
         note(res);
         if (res.status >= 200 && res.status < 300) { if (!text) return null; try { return parse(text); } catch (e) { return null; } }
         if (res.status === 429 && attempt < 6) { const w = N(res.headers.get('retry-after')); lane.limited++; lane.until = Math.max(lane.until, now() + Math.min(120, w > 0 ? w : 2 * attempt) * 1000 + 250); continue; }
@@ -785,6 +786,9 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
         ...(note ? { notes: { other: note } } : {}) }, { plain401: true }));
     },
   };
+  // and one of one's own given other nights or another home, ended or charged for more, and nights closed by hand (apps/43017.change.js). `reasons`: what Guesty calls each reason a night is closed for
+  books.changes = require('./43017.change')({ one: one.Reservations, status: statusOf, closed: closedBy, booked: letter => G.means('booked', letter) });
+  books.reasons = { maintenance: 'Maintenance', owner: 'Owner block', hold: 'Do not sell', emergency: 'Emergency out of order', other: 'Other' };
   // What Guesty holds in one listing's custom fields at this moment, by each of its two routes, and the fields its account
   // defines (a value set in Guesty did not reach Mench; the audit reads Guesty as an import does and says where each value
   // is). A route that does not answer is named with why, never passed over.

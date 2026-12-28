@@ -16,11 +16,11 @@
     const src = r.from || null, first = (src && r.listings.find(x => x.h === src.listing)) || r.listings.find(x => x.h === r.start) || r.listings[0];
     pfn.form = r; pfn.seen = null; pfn.found = [];
     pfn.d = { kind: 'guest', listing: first.h, in: '', out: '', adults: src && src.guests ? String(Math.max(1, src.guests)) : '2', children: '0', infants: '0', pets: '0', gmode: src && src.guestOf ? 'same' : 'new', guest: '', guestName: '', gq: '',
-      first: '', last: '', email: '', phone: '', status: 'confirmed', fare: src && src.fare !== null && src.fare !== undefined ? String(src.fare) : '', cleaning: src && src.cleaning !== null && src.cleaning !== undefined ? String(src.cleaning) : '', cal: false, terms: false, owner: '', note: '' };
+      first: '', last: '', email: '', phone: '', status: 'confirmed', fare: src && src.fare !== null && src.fare !== undefined ? String(src.fare) : '', cleaning: src && src.cleaning !== null && src.cleaning !== undefined ? String(src.cleaning) : '', cal: false, terms: false, owner: '', note: '', reason: 'maintenance', why: '' };
     pfnDraw();
   }
   function pfnDraw(err) {
-    const r = pfn.form, d = pfn.d, src = r.from, l = r.listings.find(x => x.h === d.listing) || r.listings[0], stay = d.kind !== 'guest', conn = r.connections.find(c => c.handle === l.conn) || { name: l.conn, app: '' };
+    const r = pfn.form, d = pfn.d, src = r.from, l = r.listings.find(x => x.h === d.listing) || r.listings[0], stay = d.kind !== 'guest', block = d.kind === 'block', conn = r.connections.find(c => c.handle === l.conn) || { name: l.conn, app: '' };
     const opt = (v, t, on) => '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>';
     const numf = (name, label, min) => '<label class="fl"><span>' + label + '</span><input class="field" type="number" inputmode="numeric" name="' + name + '" min="' + min + '" max="50" value="' + esc(d[name]) + '"></label>';
     const textf = (name, label, type, extra) => '<label class="fl"><span>' + label + '</span><input class="field" type="' + type + '" name="' + name + '" value="' + esc(d[name]) + '" autocomplete="off"' + (extra || '') + '></label>';
@@ -33,12 +33,14 @@
       + (d.gmode === 'new' ? '<div class="pfnrow">' + textf('first', Hx('SayFirstName', "First name"), 'text') + textf('last', Hx('SayLastName', "Last name"), 'text') + '</div><div class="pfnrow">' + textf('email', Hx('SayEmail', "Email"), 'email') + textf('phone', Hx('SayPhoneWithItsCountryCode01q2', "Phone, with its country code"), 'tel', ' placeholder="+1 604 555 0100"') + '</div>' : '')
       + '</fieldset>';
     const body = (src ? '<p class="hint">' + icon('copy') + ' ' + Hx('SayLikeOfItsListingGuestAndPriceAreFilledInChoo7qju', "Like {} of {}: its {listing}, {guest} and price are filled in. Choose the nights.", esc(src.code || ''), esc(src.guest || '')) + '</p>' : '')
-      + '<div class="pfchips pfnkind" role="group" aria-label="' + esc(W('NewReservationKinds')) + '">' + pfnKinds().map(k => '<button type="button" class="pfchip" data-pfnkind="' + k[0] + '" aria-pressed="' + (d.kind === k[0]) + '">' + k[1] + '</button>').join('') + '</div>'
+      + '<div class="pfchips pfnkind" role="group" aria-label="' + esc(W('NewReservationKinds')) + '">' + pfnKinds().filter(k => !(src && k[0] === 'block')).map(k => '<button type="button" class="pfchip" data-pfnkind="' + k[0] + '" aria-pressed="' + (d.kind === k[0]) + '">' + k[1] + '</button>').join('') + '</div>'
       + fl('pfnl', Tx('SayListing', "{Listing}"), '<select class="field" id="pfnl" name="listing">' + r.listings.map(x => opt(x.h, x.t + (x.parent ? ' · ' + x.parent : '') + (x.genie ? '' : ' (' + Tx('SayGenieOff', "{Genie} off") + ')'), x.h === l.h)).join('') + '</select>',
         Hx('SayMadeAtThrough6spb', "Made at {} through {}.", esc(conn.app || ''), esc(conn.name)) + (l.max ? ' ' + Hx('SaySleeps5eqb', "Sleeps {}.", esc(l.max)) : ''))
-      + '<div class="pfnrow">' + textf('in', Hx('SayArrival', "Arrival"), 'date', ' required') + textf('out', Hx('SayDeparture', "Departure"), 'date', ' required') + '</div>'
-      + '<div class="pfnrow four">' + menuPairs('NewReservationGuests').map(([k, name]) => numf(k, name, k === 'adults' ? 1 : 0)).join('') + '</div>'
-      + (stay ? (l.owners.length ? fl('pfnw', Tx('SayOwner', "Owner"), '<select class="field" id="pfnw" name="owner">' + (l.owners.length > 1 ? opt('', Tx('SayChooseTheOwner', "Choose the owner"), !d.owner) : '') + l.owners.map(o => opt(o.h, o.name, d.owner === o.h || l.owners.length === 1)).join('') + '</select>', Hx('SayConfirmedAtOnceWithNoPrice0wce', "Confirmed at once, with no price."))
+      + '<div class="pfnrow">' + textf('in', block ? Hx('SayFirstNight', "First night") : Hx('SayArrival', "Arrival"), 'date', ' required') + textf('out', block ? Hx('SayFreeAgainOn', "Free again on") : Hx('SayDeparture', "Departure"), 'date', ' required') + '</div>'
+      // nights closed by hand (3900264.page.change.js): why, and nobody stays
+      + (block ? fl('pfnr', Tx('SayReason', "Reason"), '<select class="field" id="pfnr" name="reason">' + menuOpts('BlockReasons', d.reason) + '</select>') + textf('why', Hx('SayWhy', "Why"), 'text', ' maxlength="300" required') : '')
+      + (block ? '' : '<div class="pfnrow four">' + menuPairs('NewReservationGuests').map(([k, name]) => numf(k, name, k === 'adults' ? 1 : 0)).join('') + '</div>')
+      + (block ? '' : (stay ? (l.owners.length ? fl('pfnw', Tx('SayOwner', "Owner"), '<select class="field" id="pfnw" name="owner">' + (l.owners.length > 1 ? opt('', Tx('SayChooseTheOwner', "Choose the owner"), !d.owner) : '') + l.owners.map(o => opt(o.h, o.name, d.owner === o.h || l.owners.length === 1)).join('') + '</select>', Hx('SayConfirmedAtOnceWithNoPrice0wce', "Confirmed at once, with no price."))
           : '<p class="hint pfnwarn">' + icon('clock') + ' ' + Hx('SayNamesNoOwnerForThisListingSoAnOwnersStayCann0amt', "{} names no owner for this {listing}, so an owner's stay cannot be made on it.", esc(conn.app || '')) + '</p>') : '')
       + guest
       + (stay ? fl('pfnt', Tx('SayIntent', "{Intent}"), '<textarea class="field" id="pfnt" name="note" rows="2" maxlength="2000">' + esc(d.note) + '</textarea>', Hx('SayOptionalKeptOnTheReservation9rr8', "Optional. Kept on the {reservation}."))
@@ -47,8 +49,8 @@
           + (src && src.fare !== null && src.fare !== undefined ? '<p class="hint">' + Hx('SayTheOriginalWasNightsWithAFareOfClearTheFareT4b1x', "The original was {} nights, with a fare of {}. Clear the fare to have these nights priced anew.", esc(src.nights || ''), esc((src.cur ? src.cur + ' ' : '') + src.fare)) + '</p>' : '')
           + '<p class="hint">' + Hx('SayForTheWholeStayLeftEmptyPricesItItself9bcb', "For the whole stay. Left empty, {} prices it itself.", esc(conn.app || '')) + '</p>'
           + '<label class="ck"><input type="checkbox" name="cal"' + (d.cal ? ' checked' : '') + '><span>' + Hx('SayMakeItEvenIfTheCalendarShowsTheseNightsAsTak3jkr', "Make it even if the {calendar} shows these nights as taken") + '</span></label>'
-          + '<label class="ck"><input type="checkbox" name="terms"' + (d.terms ? ' checked' : '') + '><span>' + Hx('SayPassOverTheListingsTermsMinimumNightsAdvance5qgn', "Pass over the {listing}'s terms: minimum nights, advance notice") + '</span></label>')
-      + dlgEnd(Tx('SayReview', "{Review}"));
+          + '<label class="ck"><input type="checkbox" name="terms"' + (d.terms ? ' checked' : '') + '><span>' + Hx('SayPassOverTheListingsTermsMinimumNightsAdvance5qgn', "Pass over the {listing}'s terms: minimum nights, advance notice") + '</span></label>'))
+      + dlgEnd(Tx('SayNext', "Next"));
     const dlg = dialog(src ? Tx('SayDuplicateReservation', "Duplicate {reservation}") : Tx('SayNewReservation', "New {reservation}"), icon('calendar'), body, { pfnform: '1' });
     dlgApp('Reservations');
     if (err) sayIn(dlg.querySelector('form'), err);
@@ -59,7 +61,7 @@
   // what is typed so far, kept while the window is drawn again
   function pfnRead(f) {
     const d = pfn.d, v = n => f.elements[n];
-    for (const n of ['listing', 'in', 'out', 'adults', 'children', 'infants', 'pets', 'gq', 'first', 'last', 'email', 'phone', 'status', 'fare', 'cleaning', 'owner', 'note']) if (v(n)) d[n] = String(v(n).value || '').trim();
+    for (const n of ['listing', 'in', 'out', 'adults', 'children', 'infants', 'pets', 'gq', 'first', 'last', 'email', 'phone', 'status', 'fare', 'cleaning', 'owner', 'note', 'reason', 'why']) if (v(n)) d[n] = String(v(n).value || '').trim();
     for (const n of ['cal', 'terms']) if (v(n)) d[n] = v(n).checked;
     const g = f.querySelector('input[name=gmode]:checked'); if (g) d.gmode = g.value;
   }
@@ -118,6 +120,7 @@
     if (!making) pfnRead(f);
     const d = pfn.d;
     if (!making && (!d.in || !d.out)) return sayIn(f, Tx('SayChooseTheDayOfArrivalAndTheDayOfDeparture', "Choose the day of arrival and the day of departure"));
+    if (!making && d.kind === 'block') { go.disabled = true; sayIn(f, ''); await pfcNightsAsk({ listing: d.listing, in: d.in, out: d.out, reason: d.reason, why: d.why }, f); go.disabled = false; return; }
     if (!making && d.gmode === 'find' && !d.guest) return sayIn(f, Tx('SayFindTheGuestAndChooseThemOrEnterANewGuest9zur', "Find the {guest} and choose them, or enter a new {guest}"));
     const was = go.textContent; go.disabled = true; go.textContent = making ? Tx('SayMakingIt9j0l', "Making it…") : Tx('SayChecking33iq', "Checking…"); sayIn(f, '');
     let r = null; try { r = await post('/api/reservations/new', pfnBody(d, making)); } catch (err) { r = null; }

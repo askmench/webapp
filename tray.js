@@ -34,15 +34,6 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // every change of a connected app within a minute, and proven once a day (apps/3900164.instep.js)
-    { handle: 'PMSProofs', name: 'Proofs of {Connections}', cover: 'far fa-circle-check', under: [['PMSImporter', 44], ['PrivateValues']], bio: 'Once a day everything {a connection} keeps in step is read whole and compared with what {Mench} holds. Each is a link from here to the {connection}, written by it: its number is the kind that was read, and it says how many records were read and how many differed and were put right.' },
-    { handle: 'ActionBothSides', name: 'Changed on Both Sides', cover: 'far fa-right-left', under: [['ActionsThatCount', 17]], bio: 'A value you changed on {Mench} was changed in its app too, before yours was sent. Nothing was sent, and it waits until you say which of the two stands.' },
-    { handle: 'SecondsBetweenLooksForChanges', name: 'Seconds Between Looks for Changes', cover: 'far fa-hashtag', under: [['HospitalityLimits', 92, '60']], bio: 'How often an app that can say what changed is asked it. What it calls {Mench} about comes at once besides.' },
-    { handle: 'MinutesALookGoesBack', name: 'Minutes a Look for Changes Goes Back', cover: 'far fa-hashtag', under: [['HospitalityLimits', 93, '10']], bio: 'How far before the last change a look begins, for what an app lists a little late.' },
-    { handle: 'ChangesReadInOneLook', name: 'Changes Read in One Look', cover: 'far fa-hashtag', under: [['HospitalityLimits', 94, '40']], bio: 'How many changed records of a kind one look has read again at the most. The next look goes on from there.' },
-    { handle: 'MinutesWithoutALook', name: 'Minutes Without a Look', cover: 'far fa-hashtag', under: [['HospitalityLimits', 95, '15']], bio: 'After how many minutes in which an app could not say what changed its records are read whole on the clock again, and the {connection} says so.' },
-    { handle: 'HoursBetweenProofs', name: 'Hours Between Proofs', cover: 'far fa-hashtag', under: [['HospitalityLimits', 96, '24']], bio: 'How often everything {a connection} is asked about every minute is read whole and compared all the same.' },
-    { handle: 'MinutesBeforeAProof', name: 'Minutes Before a Proof', cover: 'far fa-hashtag', under: [['HospitalityLimits', 97, '20']], bio: 'How long the server has run before it begins to read everything whole for a proof.' },
     // many listings changed at once, at their PMS (apps/3900242.editor.js)
     { handle: 'ListingEditor', name: 'Editor', cover: 'far fa-table-cells-large', under: [['ListingsTabs', 2]], bio: 'Every {listing} a line and what its {PMS} holds of it in the columns, to change many at once: descriptions, times and fees, {custom fields}, amenities and tags. A column can be changed in every {listing} shown, and a table goes into a spreadsheet and comes back. Nothing is sent before you have reviewed every change.' },
     { handle: 'EditorParts', name: 'Columns of the sheet', cover: 'far fa-table-columns', under: [['ListingsMenus', 8]], bio: 'Which columns the tab Editor of {Listings} shows, one choice at a time.' },
@@ -52,9 +43,46 @@ module.exports = {
     { handle: 'ListingChangesAtOnce', name: '{Listing} Changes at Once', cover: 'far fa-hashtag', under: [['HospitalityLimits', 40, '5000']], bio: 'How many changes of {listings} one press may send from the tab Editor of {Listings}.' },
     { handle: 'LargestListingChangesInMB', name: 'Largest {Listing} Changes in MB', cover: 'far fa-hashtag', under: [['HospitalityLimits', 41, '4']], bio: 'How large all the changes one press sends from the tab Editor of {Listings} may be together, in MB.' },
     { handle: 'CountListingChanges', name: 'Changes of {listings} on their way to the {PMS}, or not taken by it', cover: 'far fa-right-left', under: [['NumbersThatWait', 3]], bio: 'What was changed in the tab Editor of {Listings}, or in the window of {a listing}, and is not in its {PMS} yet.' },
+    // a reservation of one's own changed at its PMS, and nights taken off sale (apps/3900264.change.js)
+    { handle: 'OwnChannels', name: 'Our own {channels}', cover: 'far fa-key', under: [['ReservationsMenus', 61]], bio: 'The {channels} whose {reservations} are changed from {Mench}: other nights, another home, a late check-out, the end. {A reservation} of any other {channel} is changed at its booking site, which writes over what is changed anywhere else.' },
+    { handle: 'NewReservationKindsNightsOffSale', name: 'Block nights', cover: 'far fa-ban', under: [['NewReservationKinds', 4]] },
+    { handle: 'ReservationChanges', name: 'What to change', cover: 'far fa-list-tree', under: [['ReservationsMenus', 16]], bio: 'What can be changed on {a reservation} of our own from {Mench}.' },
+    { handle: 'ReservationChangesNights', name: 'Other nights', cover: 'far fa-calendar', under: [['ReservationChanges', 1]] },
+    { handle: 'ReservationChangesHome', name: 'Another home', cover: 'far fa-house', under: [['ReservationChanges', 2]] },
+    { handle: 'ReservationChangesLateCheckOut', name: 'Late check-out', cover: 'far fa-clock', under: [['ReservationChanges', 3]] },
+    { handle: 'ReservationChangesEnd', name: 'Cancel it', cover: 'far fa-ban', under: [['ReservationChanges', 4]] },
+    { handle: 'ReservationChangePrices', name: 'The price after a change', cover: 'far fa-list-tree', under: [['ReservationsMenus', 17]], bio: 'Which price {a reservation} has once its nights or its home are changed. The connected app works it out anew with every change.' },
+    { handle: 'ReservationChangePricesAnew', name: 'What {} asks for these nights', cover: 'far fa-tag', under: [['ReservationChangePrices', 1]] },
+    { handle: 'ReservationChangePricesTheSame', name: 'The fare it has now', cover: 'far fa-tag', under: [['ReservationChangePrices', 2]] },
+    { handle: 'ReservationChangePricesAnother', name: 'Another fare', cover: 'far fa-tag', under: [['ReservationChangePrices', 3]] },
+    { handle: 'ReservationChangeBy', name: 'Who cancels', cover: 'far fa-list-tree', under: [['ReservationsMenus', 18]], bio: 'Who ends {a reservation}, as it is told to the connected app.' },
+    { handle: 'ReservationChangeByUs', name: 'We do', cover: 'far fa-user', under: [['ReservationChangeBy', 1]] },
+    { handle: 'ReservationChangeByTheGuest', name: 'The {guest}', cover: 'far fa-user', under: [['ReservationChangeBy', 2]] },
+    { handle: 'ReservationChangeByTheOwner', name: 'The owner', cover: 'far fa-user', under: [['ReservationChangeBy', 3]] },
+    { handle: 'ReservationChangeReview', name: 'A change, before it is made', cover: 'far fa-list-tree', under: [['ReservationsMenus', 19]], bio: 'What is shown of a change to {a reservation} before it is made, line by line: as it is, and as it would be.' },
+    { handle: 'ReservationChangeReviewLeaves', name: 'Leaves at', cover: 'far fa-list-check', under: [['ReservationChangeReview', 3]] },
+    { handle: 'ReservationChangeReviewCharge', name: 'Charge', cover: 'far fa-list-check', under: [['ReservationChangeReview', 4]] },
+    { handle: 'ReservationChangeReviewFare', name: 'Fare', cover: 'far fa-list-check', under: [['ReservationChangeReview', 5]] },
+    { handle: 'ReservationChangeReviewCleaning', name: 'Cleaning', cover: 'far fa-list-check', under: [['ReservationChangeReview', 6]] },
+    { handle: 'ReservationChangeReviewTaxes', name: 'Taxes', cover: 'far fa-list-check', under: [['ReservationChangeReview', 7]] },
+    { handle: 'ReservationChangeReviewTotal', name: 'Total', cover: 'far fa-list-check', under: [['ReservationChangeReview', 8]] },
+    { handle: 'ReservationChangeReviewReason', name: 'Reason', cover: 'far fa-list-check', under: [['ReservationChangeReview', 10]] },
+    { handle: 'ReservationChangeReviewWhy', name: 'Why', cover: 'far fa-list-check', under: [['ReservationChangeReview', 11]] },
+    { handle: 'ReservationChangeColumns', name: 'A change, beside what there is', cover: 'far fa-list-tree', under: [['ReservationsMenus', 20]], bio: 'The columns of a change to {a reservation} before it is made: as it is, and as it would be.' },
+    { handle: 'ReservationChangeColumnsNow', name: 'Now', cover: 'far fa-list-check', under: [['ReservationChangeColumns', 1]] },
+    { handle: 'ReservationChangeColumnsThen', name: 'Then', cover: 'far fa-list-check', under: [['ReservationChangeColumns', 2]] },
+    { handle: 'BlockReasons', name: 'Why nights are blocked', cover: 'far fa-list-tree', under: [['MultiCalendarMenus', 2]], bio: 'What whoever blocks nights by hand can choose as the reason. The connected app keeps it with the nights.' },
+    { handle: 'BlockReasonsMaintenance', name: 'Maintenance', cover: 'far fa-wrench', under: [['BlockReasons', 1]] },
+    { handle: 'BlockReasonsOwner', name: 'The owner wants them', cover: 'far fa-house-user', under: [['BlockReasons', 2]] },
+    { handle: 'BlockReasonsHold', name: 'Not for sale', cover: 'far fa-ban', under: [['BlockReasons', 3]] },
+    { handle: 'BlockReasonsEmergency', name: 'An emergency', cover: 'far fa-triangle-exclamation', under: [['BlockReasons', 4]] },
+    { handle: 'BlockReasonsOther', name: 'Something else', cover: 'far fa-circle', under: [['BlockReasons', 5]] },
+    { handle: 'ReservationsChangedAnHour', name: '{Reservations} Changed an Hour', cover: 'far fa-hashtag', under: [['HospitalityLimits', 98, '30']], bio: 'How many times {a member} may change {a reservation} or block nights in one hour.' },
   ],
   /** @type {any[][]} */ links: [
     ['EditorParts', 'ListingCustomFields', 3], ['EditorParts', 'Amenities', 4], ['EditorParts', 'ListingTags', 5], ['CountListingChanges', 'ListingEditor'],
+    ['OwnChannels', 'PMSChannelDirect', 1], ['OwnChannels', 'PMSChannelManual', 2],
+    ['ReservationChangeReview', 'NewReservationReviewNights', 1], ['ReservationChangeReview', 'NewReservationReviewListing', 2], ['ReservationChangeReview', 'NewReservationReviewState', 9], ['ReservationChangeReview', 'NewReservationReviewThrough', 12],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
@@ -78,8 +106,8 @@ module.exports = {
     { intent: 'ChooseYourMenu', was: "A site's menu shows the apps the site follows. Members who were given it, as Superpowers says, put apps, people, intents and widgets in an order of their own, with the cog at the foot of the menu. While theirs differs from the site's, the window it opens has Reset to default. To be in a menu",
       now: "What you open often belongs in your {left menu}. Press the three dots beside any {intent} or any {entity}, {an app} among them, and pin it there. Then put it in its place among your {apps}: carry it up or down with the mouse, or press the cog at the foot of the menu, on a phone too. What the {site} puts in its menu later still reaches you. While yours differs from the {site}'s, the window of the cog has Reset to default. To be in a menu" },
     { intent: 'IncludeByFollowingAndLeaveOutByBlocking', was: "It is said on the ledger by these two links and in no other way, for a site's left menu first and for everything after it.", now: 'It is said on the {ledger} by these two links and in no other way. What {a left menu} holds is what is placed under it, and nothing else adds to it or takes from it.' },
-    // changed here and at the PMS as well: whoever changed it here is asked which stands (apps/3900164.both.js)
-    { handle: 'PMSChanges', was: '3 not taken by it.', now: '3 not taken by it, 4 changed there as well meanwhile, so that whoever changed it here is asked which of the two stands.' },
+    // a reservation of one's own is changed from its window (apps/3900264.change.js)
+    { intent: 'SeeEveryBookingAndMakeOne', by: '', was: '- Your booking system decides. When it says no, you are told in its own words.', now: '- One of your own, made by hand or on your own website, you change from here too: give it other nights or another home, charge for a late check-out, or cancel it. Block nights, and open them again. You see how it stands beside how it would, the price included, before anything is changed, and each change is kept with who made it and why. One of a booking site is changed there.\n- Your booking system decides. When it says no, you are told in its own words.' },
     // a message on WhatsApp that came as the site was updated (apps/3541686.messaging.js, missed)
     { handle: 'MessagesEveryAllSources', was: 'All {conversations}', now: 'Everyone' },
     // Editor, a tab of Listings

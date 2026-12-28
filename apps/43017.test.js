@@ -427,6 +427,11 @@ function stub(c, routes) {
     assert.deepStrictEqual(route({ event: 'reservation.updated.v2', data: { reservationId: 'r1' } }), []); assert.deepStrictEqual(route({ event: 'guest-folio.updated', data: { reservationId: 'r1', unitId: 'u1' } }), [], 'money moves no night');
   });
 
+  await test('a change of a booking that got no answer is sent one time only; nights closed by hand, which say the same each time, are sent again', async () => {
+    const c = clock(), sent = []; const dead = guesty({ fetch: async (url, init) => { sent.push(init.method + ' ' + new URL(url).pathname.split('/')[2]); throw new Error('down'); }, ...c }), way = dead.books.changes, cl = dead.open({ lane: 'z', token: 'T' }), gone = work => assert.rejects(work, e => e.kind === 'network');
+    await gone(way.dates(cl, 'r1', { in: '2027-02-10', out: '2027-02-12' })); await gone(way.home(cl, 'r1', { listing: 'L2' })); await gone(way.end(cl, 'r1', { why: 'x' })); await gone(way.charge(cl, 'r1', { title: 'x', amount: 5 })); await gone(way.fare(cl, 'r1', { by: 5 })); assert.strictEqual(sent.length, 5);
+    await gone(way.nights(cl, 'L1', { from: '2027-02-10', to: '2027-02-12' })); assert.strictEqual(sent.length, 8);
+  });
   await test('licenses are read in a few light requests, every listing once, active or not', async () => {
     const c = clock(), s = stub(c, call => { const q = call.query, rows = q.active === 'false' ? [{ _id: 'b', propertyLicenseNumber: '2' }, { _id: 'a' }] : q.active || q.listed || q.pmsActive ? [] : [{ _id: 'a', propertyLicenseNumber: '1' }];
       return answer(200, { results: Number(q.skip) ? [] : rows, count: rows.length }); });
