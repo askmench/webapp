@@ -70,14 +70,14 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     born.idsOf = async () => ids; tray.entities = [{ handle: 'NewSource', name: 'New', cover: 'c' }];
     const q = async sql => /SELECT id, handle FROM mench\.entities/.test(sql) ? [{ id: 2, handle: 'documents' }, { id: 3, handle: 'about' }, ...(ids.newsource ? [{ id: 4, handle: 'NewSource' }] : [])] : /AS born FROM mench\.chains/.test(sql) ? [{ born: 'old' }] : /SELECT hashtag FROM mench\.intents/.test(sql) ? [{ hashtag: 'ThereAlready' }] : [];
     const pub = { publish: async (pool, asked, n) => { wrote.push(n); return { hashtag: n.hashtag }; } }, site = { id: 9 };
-    const all = [{ key: 'Top', title: 'See what it is', words: 'Read on.', refs: ['doc'], leads: ['Leaf', 'Old', 'ThereAlready'] }, { key: 'Leaf', title: 'Name it with an @', words: 'Open @@doc at mench.com/@documents, or write @start. See ##ThereAlready.', refs: ['doc', 'NewSource', 'Gone'] }, { key: 'Old', title: 'Old', words: 'x' }];
+    const all = [{ key: 'Top', title: 'See what it is', words: 'Read on.', refs: ['doc'], leads: ['Leaf', 'Old', 'ThereAlready'] }, { key: 'Leaf', title: 'Name it with an @', words: 'Open @@doc at mench.com/@documents, or write @start. See ##ThereAlready. Write to help@mench.com.', refs: ['doc', 'NewSource', 'Gone'] }, { key: 'Old', title: 'Old', words: 'x' }];
     try {
       const mixed = [{ key: 'Stuck', title: 'Stuck', words: '@@NewSource' }, { key: 'Above', title: 'Above', words: 'x', leads: ['Stuck'] }, { key: 'Naming', title: 'Naming', words: 'See ##Stuck.' }, { key: 'Free', title: 'Free', words: 'y' }];
       assert.deepStrictEqual((await S.write({ pool: {}, q, pub, site, all: mixed, of: [], log: l => logs.push(l) })).written, ['Free'], 'one that waits, and what leads to it or names it, holds nothing else back'); assert.match(logs.pop(), /3 not written until the ledger holds @NewSource/); wrote.length = 0;
       assert.deepStrictEqual(await S.write({ pool: {}, q, pub, site, all, of: [], log: l => logs.push(l) }), { written: [], led: 0 }); assert.match(logs.pop(), /until the ledger holds @NewSource/, 'none is written before an entity the tray lays itself is there');
       ids.newsource = 4; const done = await S.write({ pool: {}, q, pub, site, all, of: [], log: l => logs.push(l) });
       assert.deepStrictEqual(done.written, ['Leaf', 'Top'], 'the one it leads to first, and never one the ledger held before'); assert.match(logs.join(), /#Leaf does not reference @Gone/);
-      assert.strictEqual(wrote[0].text, 'Name it with an @\nOpen @documents at mench.com/@documents, or write @\u2060start. See #ThereAlready.\n\n@documents\n@NewSource');
+      assert.strictEqual(wrote[0].text, 'Name it with an @\nOpen @documents at mench.com/@documents, or write @\u2060start. See #ThereAlready. Write to help@mench.com.\n\n@documents\n@NewSource');
       assert.strictEqual(wrote[1].text, 'See what it is\nRead on.\n\n@documents\n#Leaf\n#Old\n#ThereAlready'); assert.deepStrictEqual([wrote[1].me.id, wrote[1].hashtag, wrote[1].site], [tray.by ? 1 : site.id, 'Top', site], 'in the name the tray says: the site itself, where it names nobody');
     } finally { born.idsOf = was; tray.entities = entities; }
   });
@@ -95,6 +95,9 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
       assert.deepStrictEqual([await more(), await more(), intents[1].body], [1, 0, 'It is a reply.\n@88 the words\n@77']);
       // and so is an intent it leads to
       intents[1].body = 'Read on.\n#55\n#57'; assert.strictEqual(await S.sayAnew({ pool: {}, q: async (sql, [id]) => [intents[id]], pub: { publish: async (pool, asked, x) => { intents[1].body = x.text; return {}; } }, site: { id: 9 }, changes: [{ intent: 'A', was: '#Old', now: '#New\n#Nobody' }] }), 1); assert.strictEqual(intents[1].body, 'Read on.\n#56\n#Nobody\n#57');
+      // the address of a mailbox names nobody, whoever is called as the site in it is, and neither does an address that ends with a handle
+      born.idsOf = async (q, hs) => Object.fromEntries(hs.filter(h => /^(mench|Terms)$/.test(h)).map(h => [h.toLowerCase(), h === 'mench' ? 2738 : 88])); intents[1].body = 'It is a reply.'; await S.sayAnew({ pool: {}, q: async (sql, [id]) => [intents[id]], pub: { publish: async (pool, asked, x) => { intents[1].body = x.text; return {}; } }, site: { id: 9 }, changes: [{ intent: 'A', was: 'a reply.', now: 'a reply. Write to help@mench.com, read mench.com/@Terms (or @Terms).' }] });
+      assert.strictEqual(intents[1].body, 'It is a reply. Write to help@mench.com, read mench.com/@Terms (or @88).');
     } finally { born.intentsOf = was; born.idsOf = ids; }
   });
 

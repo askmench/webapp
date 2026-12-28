@@ -464,6 +464,16 @@ What each app does, in full, is said on mench.com and not here: an intent for ea
 - **An entity that would make the intent act** (`@todo`, `@start`, `@Loops`, `@Skill`, `@Domains`, an AI model, a command to one) is written as `{@todo}`: its handle
   of the day, and no reference.
 
+### Keeping the privacy policy true
+
+https://mench.com/PrivacyPolicy (as text, https://mench.com/PrivacyPolicy.md) says what Mench keeps of a person, who else sees it, and what stays when
+they are erased. It is in the owner's name, and the Chrome Web Store holds Mench for Chrome to it. On the ledger it is the intent `#PrivacyPolicy` and the seven it leads to, one for each part.
+
+- **Read it before you change what is kept, sent or shown of a person**: a new field, a cookie, a company that a browser or the server asks, who reads
+  what, how long a copy lies there.
+- **A change that makes a line of it untrue waits for the owner.** He reads the new words first, and they go up with the change. What matters to people is said on Mench
+  before it takes effect, as the policy promises.
+
 ### Changing the page
 
 Find the part: `node pageparts.js <a name in the code>`. Edit it. A part is a run of whole statements inside one

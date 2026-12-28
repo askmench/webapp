@@ -33,6 +33,7 @@ const Sx = require('./say');                                  // what the server
 const tray = require('./tray');                                // the ones the ledger is still to be given
 const terms = require('./terms');                              // the words a text takes from entities: { space }
 const born = require('./born');
+const Mench = require('./engine/mench');                        // the grammar: which words of a text are references
 
 const { INTENT, MENTION, ENTITY } = require('./ids');
 const N = Number, EVERY = 300000;
@@ -274,8 +275,8 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
   const had = new Set((await q(`SELECT DISTINCT lower(substr(split_part(value, E'\\n', 1), 2)) AS born FROM mench.chains WHERE type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(value, E'\\n', 1), 130)) = ANY($1) AND type = ${INTENT}`, [all.map(n => '#' + n.key.toLowerCase())])).map(r => r.born));
   const beside = all.flatMap(n => [...(n.leads || []), ...[...String(n.words).matchAll(/##([A-Za-z0-9]+)/g)].map(m => m[1])]).filter(k => !all.some(x => x.key === k)), there = new Set((beside.length ? await q(`SELECT hashtag FROM mench.intents WHERE lower(hashtag) = ANY($1)`, [beside.map(k => k.toLowerCase())]) : []).map(r => r.hashtag.toLowerCase())), written = [];
   // a sign in an instruction ("written as @handle") is words, not a reference: a character nobody sees keeps it so, but in an address
-  // (mench.com/@handle), which is no reference and has to stay one that can be copied. @@Name is a reference to an entity, and ##Name to an intent that is there
-  const inert = t => String(t || '').replace(/(^|[^@#/])([@#])(?=[A-Za-z0-9])/g, '$1$2\u2060').replace(/@@([A-Za-z0-9_]+)/g, (m, h) => '@' + (nameOf(h) || '\u2060' + h)).replace(/##([A-Za-z0-9]+)/g, (m, h) => '#' + (there.has(h.toLowerCase()) ? '' : '\u2060') + h);
+  // (mench.com/@handle, or a mailbox: help@mench.com), which is no reference and has to stay one that can be copied. @@Name is a reference to an entity, and ##Name to an intent that is there
+  const inert = t => String(t || '').replace(/(^|[^@#/A-Za-z0-9])([@#])(?=[A-Za-z0-9])/g, '$1$2\u2060').replace(/@@([A-Za-z0-9_]+)/g, (m, h) => '@' + (nameOf(h) || '\u2060' + h)).replace(/##([A-Za-z0-9]+)/g, (m, h) => '#' + (there.has(h.toLowerCase()) ? '' : '\u2060') + h);
   const writer = n => n.by === undefined ? me : { id: (n.by && at[n.by.toLowerCase()]) || site.id, admin };      // (one may name its own)
   const depth = n => (n.leads || []).length ? 1 + Math.max(0, ...n.leads.map(k => { const x = all.find(y => y.key === k); return x ? depth(x) : 0; })) : 0;      // what leads to others is written after them, since what it leads to has to be there
   for (const n of all.filter(x => !had.has(x.key.toLowerCase())).sort((a, b) => depth(a) - depth(b))) {
@@ -302,9 +303,10 @@ async function sayAnew({ pool, q, pub, site, by = tray.by, changes, log = () => 
   let said = 0; if (!changes.length) return 0;
   const theirs = await born.idsOf(q, [...new Set([by, ...changes.map(c => c.by)])].filter(h => typeof h === 'string' && h)), who = h => theirs[String(h || '').toLowerCase()] || site.id, writer = who(by);
   for (const { intent, by: own = by, ...says } of changes) {
-    // (an intent keeps an entity or an intent it names by its number, so that is how one is looked for, and written: here each by the name it was born with)
-    const all = says.was + '\n' + says.now, named = (/** @type {RegExp} */ of) => [...new Set([...all.matchAll(of)].map(m => m[1]))], at = await born.idsOf(q, named(/@([A-Za-z0-9]+)/g)), tags = await born.intentsOf(q, named(/#([A-Za-z0-9]+)/g));
-    const byNumber = (/** @type {string} */ t) => t.replace(/([@#])([A-Za-z0-9]+)/g, (it, sign, h) => { const id = sign === '@' ? at[h.toLowerCase()] : tags.get(h.toLowerCase()); return id ? sign + id : it; }), c = { intent, was: byNumber(says.was), now: byNumber(says.now) };
+    // (an intent keeps an entity or an intent it names by its number, so that is how one is looked for, and written: here each by the name it was born with. Which
+    // words name one is the grammar's to say: the address of a mailbox does not, though the site in it is an entity)
+    const parts = [says.was, says.now].flatMap(t => Mench.tokenize(t).flatMap(l => l.segs.filter(s => s.ref))), named = (/** @type {string} */ sign) => [...new Set(parts.filter(s => s.sign === sign).map(s => s.name))], at = await born.idsOf(q, named('@')), tags = await born.intentsOf(q, named('#'));
+    const byNumber = (/** @type {string} */ t) => Mench.tokenize(t).map(l => l.segs.map(s => s.ref ? s.prefix + s.sign + ((s.sign === '@' ? at[s.name.toLowerCase()] : tags.get(s.name.toLowerCase())) || s.name) : s.text).join('')).join('\n'), c = { intent, was: byNumber(says.was), now: byNumber(says.now) };
     const id = (await born.intentsOf(q, [c.intent])).get(c.intent.toLowerCase()), [p] = id ? await q(`SELECT id, body, creator FROM mench.intents WHERE id = $1`, [id]) : [];
     if (!p || ![N(site.id), N(writer)].includes(N(p.creator)) || !String(p.body).includes(c.was) || (c.now.includes(c.was) && String(p.body).includes(c.now))) continue;      // (what is added to a sentence keeps it: said once, and not at every start)
     await pub.publish(pool, q, { site, me: { id: who(own), admin: true }, text: String(p.body).split(c.was).join(c.now), edit: N(p.id), language: 'en', trusted: true }).then(() => { said++; }, e => log('#' + c.intent + ' was not said anew: ' + String(e && e.message).slice(0, 160)));
