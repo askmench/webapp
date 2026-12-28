@@ -146,5 +146,90 @@
  },
  "SuggestAnIconForAName": {
   "words": "The words are said with a comma between them: a/b stands for either word, [a] for a word that may be missing, a* for every word that begins so. The first line has the words that say nothing of how a thing looks: they are passed over while the name has any other.\n\nno picture: the, and, for, with, our, your, my, of, a, an, to, in, on, at, by, team, space, inc, ltd, llc, co, club\n\nhouse: house/houses, home/homes, host/hosts\nbuilding: building/buildings, property/properties, apartment/apartments, condo/condos\ncity: city/cities, town/towns\ncampground: campground/campgrounds, camp/camps, festival/festivals\ntent: tent/tents\ntree: tree/trees\nleaf: leaf/leaves\nseedling: seedling/seedlings, garden/gardens, plant/plants\nsun: sun\nmoon: moon\nstar: star/stars\nfire: fire/fires\nwater: water\nbolt: bolt\nsnowflake: snowflake/snowflakes, snow\nmountain: mountain/mountains\numbrella-beach: beach/beaches, umbrella/umbrellas\nmusic: music\nguitar: guitar/guitars\nheadphones: headphones\nmicrophone: microphone/microphones\nfilm: film/films, video/videos, movie/movies\ncamera: camera/cameras, photo/photos\nimage: image/images, picture/pictures\npalette: palette, art\npaintbrush: paintbrush, design\nbook: book/books\ngraduation-cap: graduation, learn/learning, cap\nschool: school/schools, class/classes\npen: pen/pens\ncode: code, dev, software\nlaptop: laptop/laptops\nrobot: robot/robots, ai\nmicrochip: microchip/microchips, tech\nserver: server/servers\ndatabase: database/databases\nbriefcase: briefcase/briefcases\nchart-line: chart/charts, line, finance, sales\nmoney-bill: money, bill/bills\ncoins: coin/coins\nwallet: wallet/wallets\ncredit-card: credit, card/cards\nstore: store/stores, shop/shops\ncart-shopping: cart/carts, shopping\ngift: gift/gifts\ntag: tag/tags\ntruck: truck/trucks\ncar: car/cars\nbicycle: bicycle/bicycles, bike/bikes\nplane: plane/planes, travel, trip/trips\nship: ship/ships\ntrain: train/trains\nrocket: rocket/rockets\nglobe: globe\nmap: map/maps\ncompass: compass\nutensils: utensils, food, kitchen/kitchens, restaurant/restaurants\nmug-hot: mug/mugs, hot, cafe/cafes, coffee\npizza-slice: pizza, slice\nburger: burger/burgers\nwine-glass: wine/wines, glass/glasses\ncake-candles: cake/cakes, candles, party/parties\nheart: heart/hearts\nhand-holding-heart: hand/hands, holding\nusers: users, crew, friends, team\nuser: user\npeople-group: people, group/groups, community, family/families\nchild: child/children/kids\nbaby: baby/babies\npaw: paw/paws, pet/pets\ndog: dog/dogs\ncat: cat/cats\nhorse: horse/horses\nfish: fish\ndove: dove/doves\nhospital: hospital/hospitals\nstethoscope: stethoscope, health, doctor/doctors\npills: pill/pills\ndumbbell: dumbbell/dumbbells, gym/gyms, fitness\nfutbol: futbol, soccer, sport/sports\nbasketball: basketball\ngamepad: gamepad, game/games\ndice: dice\ntrophy: trophy/trophies\nmedal: medal/medals\nflag: flag/flags\ncalendar: calendar/calendars\nclock: clock/clocks\nbell: bell/bells\nenvelope: envelope/envelopes, mail\nphone: phone/phones\ncomments: comments, chat/chats\nbullhorn: bullhorn\nnewspaper: newspaper/newspapers, news\nscale-balanced: scale, balanced, law\ngavel: gavel, legal\nshield: shield/shields, security\nlock: lock/locks\nkey: key/keys, rental/rentals\nwrench: wrench/wrenches\nhammer: hammer/hammers\nscrewdriver-wrench: screwdriver, repair/repairs, maintenance\nbroom: broom, clean/cleaning/cleaner/cleaners\nsoap: soap\nbed: bed/beds, hotel/hotels\ncouch: couch/couches\nchurch: church/churches\nmosque: mosque/mosques\nsynagogue: synagogue/synagogues\nlandmark: landmark/landmarks\nflask: flask, science, research\natom: atom/atoms\ndna: dna\nbrain: brain/brains\nlightbulb: lightbulb/lightbulbs, idea/ideas\npuzzle-piece: puzzle/puzzles, piece/pieces\nlist-check: list/lists, check, tasks, todo\nfolder: folder/folders\nbox: box/boxes\nwarehouse: warehouse/warehouses\nindustry: industry\ntractor: tractor/tractors, farm/farms\nrecycle: recycle"
+ },
+ "KnowWhatABankStatementSays": {
+  "words": "A bank says who paid in words of its own, and a spreadsheet names its columns. A line for each: the phrases stand with a comma between them, three dots are a few words of any kind, and a star ends a word that may go on. Capitals and the marks between words make no difference. Where two lines have a word, the upper one counts.\n\npaid by @Airbnb: ... airbnb* ...\npaid by @Bookingcom: ... booking com* ..., ... bookingcom* ..., ... booking b v ...\npaid by @VRBO: ... vrbo* ..., ... homeaway* ..., ... home away ...\npaid by @ChannelHopper: ... hopper* ...\npaid by @Expedia: ... expedia* ...\npaid by @Agoda: ... agoda* ...\npaid by @Tripadvisor: ... tripadvisor* ..., ... trip advisor ...\npaid by @RentalsUnited: ... rentals united ..., ... rentalsunited* ...\npaid by @Stripe: ... stripe* ...\n\nthe tab of the transactions: transactions\nthe column of @PMSTransactionDate: date, posted date, transaction date\nthe column of @PMSTransactionText: description\nthe column of @PMSTransactionAmount: amount\nthe column of @PMSCurrency: currency\nthe column of @PMSTransactionDetails: full description\nthe column of @PMSTransactionAccount: account, account name\nthe column of @PMSTransactionCategory: category\nthe column of @PMSTransactionTags: tag/tags\nthe column of @PMSTransactionReservation: reservation id/ids, reservation, confirmation code, booking id\nthe column of @PMSTransactionProperty: property nickname, listing nickname, property, listing\nthe column of @PMSTransactionID: transaction id",
+  "refs": {
+   "Airbnb": [
+    19976,
+    "Airbnb"
+   ],
+   "Bookingcom": [
+    30372,
+    "Booking.com"
+   ],
+   "VRBO": [
+    30373,
+    "Vrbo"
+   ],
+   "ChannelHopper": [
+    3905885,
+    "hopper"
+   ],
+   "Expedia": [
+    34152,
+    "Expedia"
+   ],
+   "Agoda": [
+    5711354,
+    "Agoda"
+   ],
+   "Tripadvisor": [
+    20347,
+    "Tripadvisor"
+   ],
+   "RentalsUnited": [
+    3900216,
+    "Rentals United"
+   ],
+   "Stripe": [
+    20326,
+    "Stripe"
+   ],
+   "PMSTransactionDate": [
+    7000001,
+    "PMSTransactionDate"
+   ],
+   "PMSTransactionText": [
+    7000002,
+    "PMSTransactionText"
+   ],
+   "PMSTransactionAmount": [
+    7000003,
+    "PMSTransactionAmount"
+   ],
+   "PMSCurrency": [
+    7000004,
+    "PMSCurrency"
+   ],
+   "PMSTransactionDetails": [
+    7000005,
+    "PMSTransactionDetails"
+   ],
+   "PMSTransactionAccount": [
+    7000006,
+    "PMSTransactionAccount"
+   ],
+   "PMSTransactionCategory": [
+    7000007,
+    "PMSTransactionCategory"
+   ],
+   "PMSTransactionTags": [
+    7000008,
+    "PMSTransactionTags"
+   ],
+   "PMSTransactionReservation": [
+    7000009,
+    "PMSTransactionReservation"
+   ],
+   "PMSTransactionProperty": [
+    7000010,
+    "PMSTransactionProperty"
+   ],
+   "PMSTransactionID": [
+    7000011,
+    "PMSTransactionID"
+   ]
+  }
  }
 }
