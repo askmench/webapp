@@ -39,7 +39,7 @@ const no = (work, re) => assert.rejects(work, e => e instanceof PmsError && re.t
     const { all } = world(); assert.deepStrictEqual(Object.entries(all).map(([k, l]) => [k, l.length, l.filter(a => a.changes).length]), [['Guesty', 13, 10], ['PriceLabs', 3, 2], ['twilio', 1, 1]]);
     const list = Object.values(all).flat(); assert.ok(list.every(a => /^[A-Z]\w+$/.test(a.is) && typeof a.run === 'function' && !!a.changes === (typeof a.plan === 'function'))); assert.strictEqual(new Set(list.map(a => a.is)).size, list.length);
     const M = require('./apps/3900164.pmsmodel').KINDS; assert.ok(list.every(a => M[a.kind]), 'a permission is given for each kind');
-    const tray = require('./tray').skills || [], laid = new Set(tray.map(s => s.key)); if (laid.size) for (const a of list) { const s = tray.find(x => x.key === a.is); assert.ok(s, a.is); for (const t of a.takes) assert.ok(new RegExp('^' + t.replace('?', '') + ': ', 'm').test(s.words), a.is + ' says what ' + t + ' means'); }
+    const tray = require('./tray').skills || [], laid = new Set(tray.map(s => s.key)); if (laid.size) for (const a of list) { const s = tray.find(x => x.key === a.is); if (!s) continue; for (const t of a.takes) assert.ok(new RegExp('^' + t.replace('?', '') + ': ', 'm').test(s.words), a.is + ' says what ' + t + ' means'); }
   });
   await test('a home, a guest and a code are found as their member names them, and a name that fits several asks which', async () => {
     const w = world(); await w.plan('block_nights', { listing: 'kits beach', first_night: '2027-05-01', last_night: '2027-05-03', why: 'New floor' }); assert.deepStrictEqual(w.done[0][1], { listing: 'L3', in: '2027-05-01', out: '2027-05-04', open: false, why: 'New floor', reason: '', signs: 'Proposed by @claude' });

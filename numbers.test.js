@@ -46,7 +46,7 @@ const ledger = rows => { const ids = new Map([['numbersthatdecide', 1], ['member
     const WORK = new Set(['memory.js: MOST = 8000', 'pulse.js: MOST = 4000', 'server.js: COUNT_MOST = 4000', 'oauth.js: NAME_MOST = 60', 'oauth.js: URI_MOST = 400', 'oauth.js: STATE_MOST = 2000']);
     const typed = []; for (const f of files) { const s = fs.readFileSync(f, 'utf8'), at = path.relative(__dirname, f); if (at === 'often.js' || at === 'numbers.js') continue;
       for (const m of s.matchAll(/\b(MOST|LIMIT|LIMITS|\w+_MOST) = (?:\{[^}]*?: *\d|\d{2,})|\boften\(\d/g)) if (!WORK.has(at + ': ' + m[0])) typed.push(at + ': ' + m[0].slice(0, 60)); }
-    assert.deepStrictEqual(typed, [], 'lay it in tray.js, in a list under @NumbersThatDecide, and read it with numbers.js (AGENTS.md, Adding a number that decides)');
+    assert.deepStrictEqual(typed, [], 'lay it in tray.js, in a list under @NumbersThatDecide, and read it with numbers.js (https://mench.com/GiveANumberThatDecidesItsEntity)');
   });
   console.log(process.exitCode ? 'numbers: some tests failed' : 'numbers: ' + passed + ' tests passed');
 })();

@@ -1,0 +1,35 @@
+# The rules Mench is built by and the ways of working on its code are intents on mench.com, and are changed there. Once an hour they are
+# printed into the branch "guide" of this repository, for whoever works where mench.com cannot be reached (tools/guide.js).
+# Nobody writes in that branch by hand, and nothing is built from it. What Mench is, in full: https://mench.com/about
+name: guide
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/guide.js', '.github/workflows/guide.yml']
+permissions:
+  contents: write
+concurrency:
+  group: guide
+jobs:
+  print:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - run: node tools/guide.js /tmp/guide
+      - name: keep them in the branch
+        run: |
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth 1 origin guide; then git switch -c guide FETCH_HEAD; else git switch --orphan guide; fi
+          git rm -r -q --ignore-unmatch . && cp /tmp/guide/*.md .
+          git add -A
+          git diff --cached --quiet && echo "nothing changed since" && exit 0
+          git commit -q -m "The rules and the ways of working, as mench.com says them today" && git push -q origin guide

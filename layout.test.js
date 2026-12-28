@@ -4,7 +4,7 @@
 //
 //   apps/     a file that is one app's own, named by the id of the app's entity on mench.com (apps/README.md)
 //   page/     the parts of the page every app shares; page/order.json lists every part, these and each app's own
-//   the root  the server's shared modules, each under a name of its own and named in AGENTS.md
+//   the root  the server's shared modules, each under a name of its own and named in docs/files.md
 //
 // What is checked here is what would otherwise go wrong quietly: a file nobody can place, a part of the page that is
 // never joined, a require() that names a file that moved, a test that is never run.
@@ -37,7 +37,7 @@ test('every file of apps/ is in the index, and the index names no file that is n
 
 test('every app\'s file begins with the address of the intent that says what the app does', () => {
   const without = apps.filter(f => /\.md$/.test(f)).filter(f => !/^What it does, for whoever uses it: https:\/\/mench\.com\/[A-Za-z0-9]{1,119}$/m.test(read('apps/' + f).split('\n').slice(0, 14).join('\n')));
-  assert.deepStrictEqual(without, [], 'what an app does is said on Mench: lay an intent for it in tray.js ("Saying what an app does" in AGENTS.md), and give its address in the first lines of ' + without.join(', '));
+  assert.deepStrictEqual(without, [], 'what an app does is said on Mench: lay an intent for it in tray.js (https://mench.com/SayWhatAnAppDoesInAnIntent), and give its address in the first lines of ' + without.join(', '));
 });
 
 test('the page is its parts: each listed once, each there, none left out', () => {
@@ -82,9 +82,9 @@ test('every require() names a file that is there', () => {
   assert.deepStrictEqual(lost, [], 'a file that moved is required by its old name (apps/README.md says where each went): ' + lost.join('; '));
 });
 
-test('every shared module is named in AGENTS.md', () => {
-  const guide = read('AGENTS.md'), shared = ls('').filter(f => /^[a-z0-9]+\.js$/.test(f)), unnamed = shared.filter(f => !guide.includes('`' + f + '`'));
-  assert.deepStrictEqual(unnamed, [], 'a module at the root is shared by several apps, or is nobody\'s: say in one line of AGENTS.md what it is. One app\'s own file goes to apps/ under that app\'s id instead: ' + unnamed.join(', '));
+test('every shared module is named in docs/files.md', () => {
+  const guide = read('docs/files.md'), shared = ls('').filter(f => /^[a-z0-9]+\.js$/.test(f)), unnamed = shared.filter(f => !guide.includes('`' + f + '`'));
+  assert.deepStrictEqual(unnamed, [], 'a module at the root is shared by several apps, or is nobody\'s: say in one line of docs/files.md what it is. One app\'s own file goes to apps/ under that app\'s id instead: ' + unnamed.join(', '));
 });
 
 test('every Markdown file points to the About page', () => {

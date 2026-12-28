@@ -9,7 +9,7 @@ So:
   entity the ledger lists in the App Store (under `@apps`, hidden ones included), a connector app of Connectors (Guesty,
   Stripe, an MCP server), or an AI app.
 - **A file that serves several apps, or none, is not here.** It keeps a name of its own at the root (`server.js`,
-  `portfolio.js`, `publish.js`) or in `page/`. `AGENTS.md` says what each of those is.
+  `portfolio.js`, `publish.js`) or in `page/`. `docs/files.md` says what each of those at the root is.
 - **The id never changes.** An app's name and handle can be changed on the ledger at any time; the names in the table
   below are what mench.com called each app when its line was written, and "born" is the handle the code finds it by (`born.js`).
 - **These are mench.com's ids.** A fork keeps the id of every entity that existed when it was made (`apps/5705313.js`), so
@@ -132,7 +132,7 @@ day; what several apps share is in `docs/`.
 
 Their code is in the shared files: the parts of `page/`, and what the server answers for them in `server.js` and
 `portfolio.js`. Moving an app's code out of those into a file here is ordinary work, done
-one app at a time (see "Taking an app out of the shared files" in `AGENTS.md`).
+one app at a time (https://mench.com/MoveAnAppOutOfTheSharedFiles).
 
 `1727532` Check My · `1637076` Community · `44184` JSON · `7291` Logout · `42819` New Entity · `31911` Intent Editor · `44335` Tree Map · `1645292` UP · `12524` Uploads · `31912` Entity Editor
 
