@@ -838,3 +838,18 @@ Report what is broken in a home, or what could be better there, and see it throu
 - All of them stand in a list under the form, what is open first: what it is, where, for when, its photos, who reported it, and how it stands. The number beside Fix counts what is open.
 
 #HaveWhatIsBrokenInAHomeFixed @Fix
+
+## Begin the day with what needs you
+
+One page to read every morning, for whoever looks after homes: Today says what the day brings in every home Genie is on for, and what somebody has to settle first.
+
+- On top stands what needs you: guests who wait for an answer, cleanings that are missing or that nobody has, arrivals with no unit, what is to be fixed by now, and guests who have not paid all of it. Press one, and you are where it is settled. The number beside Today in the left menu is the sum of them.
+- Who arrives, the earliest first: when they said they come, for how many nights, and whether somebody leaves that home first.
+- Who leaves, with how the cleaning after them stands, who has it, and when the next guest comes.
+- The guests who wait, with what they wrote last. What is to be fixed. And the money that is late: what a guest still has to pay, and the payouts that did not come.
+- Press a guest for their reservation, a home for all that is known about it, and a cleaning for its task.
+- Look at tomorrow the same way, the evening before.
+
+Each home has the day it is where it stands. No AI model is asked anything for this page.
+
+#BeginTheDayWithWhatNeedsYou @Today

@@ -755,6 +755,7 @@ These views are open to you here, and #SeeWhatEachAppDoes says in full what each
 - **Superpowers** (@Superpowers): Who holds each superpower, and every key action of the site with who may take it.
 - **Task Mapper** (@TaskMapper): Every checkout of the listings Genie is on for, beside the cleaning task made for it: the reservation and the task a press away, when the task was made, its state and its people. Below them, the cleaning tasks that were cancelled or moved, with why: the reservation was cancelled, extended or moved. What needs a look is marked.
 - **Tasks** (@tasks): Your tasks: every intent that references @todo and you, or a project of yours, by when it is due. Open one for its steps, its comments and its history. An app by itself, and the first tab of Operations.
+- **Today** (@Today): What needs you this morning, on one page: who arrives and who leaves, which cleans are done and which nobody has, the guests who wait for an answer, what is to be fixed, and the money that is late. It is of the listings of your projects, by the clock where each home stands.
 
 #OpenTheAppsYouNeed
 
