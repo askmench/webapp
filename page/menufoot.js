@@ -23,7 +23,7 @@
   /* The widgets under the menu: the ones the ledger lists under @LeftMenuWidgets, each on or off for this member on this
      site. AI Chats, Recently Created and Who to Follow are drawn as they were, when they are on; the others are read
      here, a few lines each, after everything else in the menu. */
-  const wdg = { at: '', list: null };
+  const wdg = { at: '', list: null, read: null };      // `read`: the widgets on their way, for a page that says which are on
   /* The lists at the foot, and the numbers their titles begin with, follow the ledger as the menu's own numbers do (page/menucount.js): they are read
      again as a page is drawn, at once where the member did something (nums.mark), and else every twenty seconds at the most while the ledger moves.
      Only while they are on screen, and only what reads differently is drawn, never under a pointer that is down. */
@@ -32,7 +32,8 @@
     if ((foot.mark === nums.mark && Date.now() - foot.at < 20000) || !['recent', 'aichats', 'wdg'].some(id => $(id) && $(id).getClientRects().length)) return;
     foot.mark = nums.mark; foot.at = Date.now(); recentDraw(); aiChatsDraw(); widgetsDraw();
   }
-  const wdgOn = key => { const w = wdg.list && wdg.list.find(x => x.key === key); return w ? !!w.on : true; };
+  // (until the list has come, and for a visitor, who has none, Who to Follow is as the site has it: SITE.menu.foot)
+  const wdgOn = key => { const w = wdg.list && wdg.list.find(x => x.key === key); return w ? !!w.on : key !== 'whotofollow' || !SITE.menu || !!SITE.menu.foot; };
   // A widget's title begins with how many it counts, all in one: "78 AI Chats", "1 AI Chat". One that counts nothing, and one that has none yet, is its name alone
   const wdgTitle = (key, name, count) => { const w = count === 1 && wdg.list && wdg.list.find(x => x.key === key); return (count ? n(count) + ' ' : '') + esc((w && w.one) || name); };
   // Each widget stands where this member put it in the Left Menu Editor: the three drawn by their own code and the
@@ -45,11 +46,10 @@
     if (!box) { box = document.createElement('div'); box.id = 'wdg'; box.className = 'wdg'; }
     if (rail.lastElementChild !== box) rail.appendChild(box);      // after everything else in the menu
     const key = footKey();
-    if (wdg.at !== key) { wdg.at = key; ask('/api/widgets').then(r => { if (r && r.widgets) { wdg.list = r.widgets; recentDraw(); aiChatsDraw(); sugDraw(); widgetsDraw(); } }); }
+    if (wdg.at !== key) { wdg.at = key; wdg.read = ask('/api/widgets').then(r => { if (r && r.widgets) { wdg.list = r.widgets; recentDraw(); aiChatsDraw(); if (!sug.all && wdgOn('whotofollow')) sugLoad(); else sugDraw(); widgetsDraw(); } }); }
     const row = x => '<li><a href="' + esc(x.href) + '" title="' + esc(x.title) + '"><span>' + (x.done ? icon('check') + ' ' : '') + esc(x.title) + (x.sub ? ' <small class="dim">' + esc(x.sub) + '</small>' : '') + '</span>' + (x.count !== undefined && x.count !== null ? '<b>' + esc(typeof x.count === 'number' ? n(x.count) : x.count) + '</b>' : '') + '</a></li>';
     footPut(box, (wdg.list || []).filter(w => w.on && Array.isArray(w.rows) && w.rows.length).map(w => '<section class="sugg recent" style="order:' + (1000 + wdg.list.indexOf(w)) + '" aria-label="' + esc(w.name) + '"><h2>' + (w.href ? '<a href="' + esc(w.href) + '">' : '<a>') + coverIcon(w.cover, 'grid') + '<span>' + wdgTitle(w.key, w.name, w.total) + '</span></a></h2><ul>' + w.rows.map(row).join('') + '</ul></section>').join(''));
   }
-  document.addEventListener('click', e => { if (e.target.closest('[data-menuedit]')) { e.preventDefault(); menuEdit(); } });
   /* Recently Created at the foot of the menu: the ten latest entities and intents the member made, one line each. An entity is its
      picture and its name; an intent is the first line of its words, with no hashtag. Its title leads to the app, which has
      all of them. A widget carries no x: it is turned on or off in the Left Menu Editor alone. Its number begins its title; a
@@ -67,11 +67,7 @@
     box.setAttribute('aria-label', on.name);
     footPut(box, rc.rows && rc.rows.length ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'clock') + '<span>' + wdgTitle('recentlycreated', on.name, rc.total) + '</span></a></h2><ul>' + rc.rows.map(rcRow).join('') + '</ul>' : '');
   }
-  const recentSet = async show => { const r = await post('/api/act', { verb: 'block', entity: H('RecentlyCreated'), on: !show }).catch(() => null);
-    if (!r || r.ok === false) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    const me = await ask('/api/me'); if (me && me.entity) ME = me.entity; render(); };
   document.addEventListener('click', async e => {
-    if (e.target.closest('[data-recenton]')) { e.preventDefault(); return recentSet(true); }
     const more = e.target.closest('[data-recentmore]');
     if (more) { e.preventDefault(); more.disabled = true; const r = await get('/api/created?n=50&before=' + encodeURIComponent(more.dataset.recentmore)).catch(() => null);
       if (!r || !r.rows) { more.disabled = false; return; }

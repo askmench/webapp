@@ -2,7 +2,7 @@
 // Everything the page of an entity shows: who or what it is, and each kind of link it has.
 'use strict';
 const mench = require('../ledger');
-const answersOf = require('../answers'), ledgerOrder = require('../ledgerorder'), pub = require('../publish'), { may } = require('../rights');
+const answersOf = require('../answers'), born = require('../born'), leftmenu = require('../leftmenu'), ledgerOrder = require('../ledgerorder'), pub = require('../publish'), { may } = require('../rights');
 
 const SHOWS = require('../numbers')({ order: 'EntitiesSortedByHand' });
 module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE, OPEN, PHONE, T, erasable = async () => false,
@@ -39,16 +39,18 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     const FILES = a => every ? 'TRUE' : FILE_SEEN(a, mine);      // a list leaves out the files its reader may not see
     // a link is read only where the reader can open the intents on its ends: an intent with a limit keeps its links to itself
     const MAY_INTENT = col => every ? 'TRUE' : `(${col} IS NULL OR EXISTS (SELECT 1 FROM mench.intents p WHERE p.id = ${col} AND ${SEEN}))`;
+    // a member's own left menu, and what they pinned in it, is in no list: neither of what they made or did, nor on what they pinned (leftmenu.js)
+    const menus = Number(await born.idOf(q, leftmenu.KINDS.own).catch(() => 0)) || 0, apart = leftmenu.unlisted(menus);
     // what the code knows how to list: who may see it, what it is made of ($1 the entity, $2 the entry's types, $3 the types that limit an intent), and its order
     const KNOWN = {
       [LEDGER.intents]: { open: true, shape: 'intents', from: `mench.intents p WHERE p.creator = $1 AND $2::bigint[] IS NOT NULL AND ${SEEN}`, at: 'p.id' },
       [K.ideas]: { shape: 'ideas', types: () => kindTypes('ideas'), from: `mench.links l WHERE l.creator = $1 AND l.type = ANY($2) AND l.intent_in IS NOT NULL AND l.intent_out IS NOT NULL AND $3::bigint[] IS NOT NULL AND ${MAY_INTENT('l.intent_in')} AND ${MAY_INTENT('l.intent_out')}`, at: 'l.id' },
       [K.mentions]: { open: true, shape: 'mentions', types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.type = ANY($2) AND l.entity_out IS NULL AND ${every ? '$3::bigint[] IS NOT NULL' : SEEN}`, at: 'l.id' },
-      [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l WHERE (l.creator = $1 OR l.entity_in = $1 OR l.entity_out = $1) AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${MAY_INTENT('l.intent_in')} AND ${MAY_INTENT('l.intent_out')}`, at: 'l.id' },
-      [LEDGER.entities]: { shape: 'entities', from: `mench.entities x WHERE x.creator = $1 AND x.id <> $1 AND ${ALL} AND ${FILES('x')}`, at: 'x.id' },
+      [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l WHERE (l.creator = $1 OR l.entity_in = $1 OR l.entity_out = $1) AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${MAY_INTENT('l.intent_in')} AND ${MAY_INTENT('l.intent_out')}${apart.link('l')}`, at: 'l.id' },
+      [LEDGER.entities]: { shape: 'entities', from: `mench.entities x WHERE x.creator = $1 AND x.id <> $1 AND ${ALL} AND ${FILES('x')}${apart.entity('x.id')}`, at: 'x.id' },
       [LEDGER.followings]: { shape: 'up', some: [social.TYPE.follow], types: () => sideTypes(LEDGER.followings), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_in WHERE l.entity_out = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
       [LEDGER.followers]: { shape: 'down', some: [social.TYPE.follow], types: () => sideTypes(LEDGER.followers), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_out WHERE l.entity_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, byNum: true },
-      [K.follows]: { shape: 'between', types: () => kindTypes('follows'), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_out JOIN mench.entities i ON i.id = l.entity_in WHERE l.creator = $1 AND l.type = ANY($2) AND l.entity_in <> $1 AND l.entity_out <> $1 AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, at: 'l.id' } };
+      [K.follows]: { shape: 'between', types: () => kindTypes('follows'), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_out JOIN mench.entities i ON i.id = l.entity_in WHERE l.creator = $1 AND l.type = ANY($2) AND l.entity_in <> $1 AND l.entity_out <> $1${menus ? ' AND l.entity_in <> ' + menus : ''} AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, at: 'l.id' } };
     // its Context, which the page asks for when it is opened (apps/7723776.js). A part of the site itself brings none
     const ctx = tab === COUNTS_ONLY ? 0 : await context.tabOf(Number(u.id)); if (ctx) KNOWN[ctx] = { open: true, shape: 'context' };
     // Every entry is open to everyone, with the types the ledger hides (@HiddenTransaction) left out: the member and
@@ -137,7 +139,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     // a private value this reader may read is shown, marked private; one they may not is said to be there, and kept back
     const valueOf = r => { const priv = !!r.value && hiddenValue(r), may = priv && opens(r);
       return may ? { value: plainOf(r), private: true } : { hidden: every && priv || undefined, value: every ? shown(r) : '' }; };
-    const typeOf = r => viaOf(r.type) || { name: '' };
+    const typeOf = r => viaOf(r.type) || { name: '' }, bareOf = async rows => { const none = await leftmenu.viewless(q, 'intent', rows.map(r => r.intent).filter(Boolean)); return r => (none.has(Number(r.intent)) ? false : undefined); };      // view: false, a skill or a loop, which stands in no left menu
     if (k.shape === 'intents') {
       out.intents = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM ${k.from}${cut} ${ORDER}`, e.args), 'id'), { embeds: 'else' });
     } else if (k.shape === 'mentions') {
@@ -149,16 +151,16 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
       out.rows = page(await q(`SELECT x.id, x.id AS uid, x.handle, x.name, x.cover, (SELECT c.time FROM mench.chains c WHERE c.id = x.id) AS time FROM ${k.from}${cut} ${ORDER}`, e.args), 'id')
         .map(r => ({ id: String(r.id), uid: Number(r.uid), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '' }));
     } else if (k.shape === 'ideas') {
-      const rows = await q(`SELECT l.id, l.type, ${TIME}, a.hashtag AS from_tag, b.hashtag, ${TITLE('b.body')} AS title, ${admin ? 'true' : `(b.id IS NULL OR ${IS_OPEN.replace('p.id', 'b.id')} OR b.creator = ${Number(mine)})`} AS may
+      const rows = await q(`SELECT l.id, l.type, ${TIME}, a.hashtag AS from_tag, b.id AS intent, b.hashtag, ${TITLE('b.body')} AS title, ${admin ? 'true' : `(b.id IS NULL OR ${IS_OPEN.replace('p.id', 'b.id')} OR b.creator = ${Number(mine)})`} AS may
         FROM (SELECT l.* FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.intents a ON a.id = l.intent_in LEFT JOIN mench.intents b ON b.id = l.intent_out ORDER BY l.id DESC`, e.args);
-      const names = await lookup(rows.filter(r => r.may).map(r => r.title));
-      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag || '', title: r.may ? named(r.title, names) : '', locked: !r.may || undefined, from: r.from_tag || '' }));
+      const names = await lookup(rows.filter(r => r.may).map(r => r.title)), bare = await bareOf(rows);
+      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag || '', title: r.may ? named(r.title, names) : '', locked: !r.may || undefined, from: r.from_tag || '', view: bare(r) }));
     } else if (k.shape === 'views') {
-      const rows = await q(`SELECT l.id, l.type, l.entity_in, l.value, ${TIME}, p.hashtag, ${TITLE('p.body')} AS title, x.hashtag AS chose, o.handle AS other
+      const rows = await q(`SELECT l.id, l.type, l.entity_in, l.value, ${TIME}, p.id AS intent, p.hashtag, ${TITLE('p.body')} AS title, x.hashtag AS chose, o.handle AS other
         FROM (SELECT l.* FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.intents p ON p.id = coalesce(l.intent_in, l.intent_out)
         LEFT JOIN mench.intents x ON x.id = l.intent_out AND l.intent_in IS NOT NULL LEFT JOIN mench.entities o ON o.id = CASE WHEN l.entity_out = $1 THEN l.entity_in ELSE l.entity_out END AND o.id <> $1 ORDER BY l.id DESC`, e.args);
-      const names = await lookup(rows.map(r => r.title));
-      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag || '', title: named(r.title, names), chose: r.chose || '', other: r.other || '', hidden: every && !!r.value && hiddenValue(r) || undefined, value: every ? shown(r) : '' }));
+      const names = await lookup(rows.map(r => r.title)), bare = await bareOf(rows);
+      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag || '', view: bare(r), title: named(r.title, names), chose: r.chose || '', other: r.other || '', hidden: every && !!r.value && hiddenValue(r) || undefined, value: every ? shown(r) : '' }));
     } else if (k.shape === 'between') {
       const rows = await q(`SELECT l.id, l.type, l.entity_in, l.entity_out, l.creator, l.value, ${TIME}, o.id AS uid, o.handle, o.name, o.cover, (SELECT x.creator FROM mench.entities x WHERE x.id = l.entity_out) AS made, i.handle AS above FROM ${k.from}${cut} ${ORDER}`, e.args);
       out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', other: r.above, ...valueOf(r) }));

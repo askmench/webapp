@@ -39,7 +39,11 @@ const MENUS = Object.assign({
   FirstStepsList: { _: 'tips', people: 'FirstStepsListFollowThreePeople', tags: 'FirstStepsListFollowAHashtag', ai: 'FirstStepsListConnectAnAIModel',
     photo: 'FirstStepsListAddYourPhoto', intents: 'FirstStepsListWriteYourFirstNote' },
   AppStoreGroups: { _: 'tips', live: 'AppStoreGroupsLive', ready: 'AppStoreGroupsReadyToBuild', waiting: 'AppStoreGroupsWaiting', retire: 'AppStoreGroupsToRetire' },
-  SiteMenuParts: { _: 'names', apps: 'SiteMenuPartsInTheMenu', appsadd: 'SiteMenuPartsAppsToAdd', widgets: 'SiteMenuPartsWidgetsShown', widgetsadd: 'SiteMenuPartsWidgetsToAdd' },
+  // the Left Menu window (page/leftmenueditor.js): whose menu it changes, who it is seen as, how it is shown, and the parts of its library beside the kinds of apps (@AppKinds)
+  LeftMenuWhose: { _: 'names tips', own: 'LeftMenuWhoseMine', site: 'LeftMenuWhoseEveryone', space: 'LeftMenuWhoseASpace' },
+  LeftMenuSeenAs: { it: 'LeftMenuSeenAsWhoItIsFor', visitor: 'LeftMenuSeenAsAVisitor', member: 'LeftMenuSeenAsAMember', space: 'LeftMenuSeenAsASpace', person: 'LeftMenuSeenAsAPerson' },
+  LeftMenuViews: { open: 'LeftMenuViewsOpen', slim: 'LeftMenuViewsMinimized', phone: 'LeftMenuViewsOnAPhone' },
+  LeftMenuLibrary: { _: 'names tips', all: 'LeftMenuLibraryAll', rest: 'LeftMenuLibraryMoreApps', widgets: 'LeftMenuLibraryWidgets', found: 'LeftMenuLibraryAppsByWhatTheyDo', people: 'LeftMenuLibraryPeopleSpacesAndNotes' },
   Months: { _: 'names values' },
   DaysOfTheWeek: { _: 'names values' },
   DaysInShort: { _: 'names values' }

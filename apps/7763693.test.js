@@ -50,9 +50,9 @@ const state = (d, txt) => { const n = D.needs(d, { target, txt }); return { ok: 
   });
   await test('what a new site starts with is what the ledger places under what it is for', () => {
     const kid = (id, born, value = '', kids = undefined) => ({ id, born, handle: 'Now' + id, name: 'Name ' + id, value, ...(kids ? { kids } : {}) });
-    const got = D.kindsIn({ kids: [kid(1, 'sitekindsacommunity', '', [kid(10, 'feed'), kid(11, 'saved', 'off'), kid(12, 'workspaces')]), kid(2, 'sitekindspropertymanagement', '', []), kid(3, 'sitekindsashop', '', [kid(13, 'orders')])] });
+    const got = D.kindsIn({ kids: [kid(1, 'sitekindsacommunity', '', [kid(10, 'feed'), kid(11, 'saved', '@99'), kid(12, 'workspaces')]), kid(2, 'sitekindspropertymanagement', '', []), kid(3, 'sitekindsashop', '', [kid(13, 'orders')])] }, 99);
     assert.deepStrictEqual(got.map(k => [k.key, k.name, k.apps.map(a => a.id), k.out.map(a => a.id)]), [['community', 'Name 1', [10, 12], [11]], ['manager', 'Name 2', [], []], ['Now3', 'Name 3', [13], []]], 'a kind somebody placed there since goes by its handle');
-    assert.deepStrictEqual(D.kindsIn(null), [], 'a ledger that holds no such list');
+    assert.deepStrictEqual(D.kindsIn(null, 99), [], 'a ledger that holds no such list');
   });
   await test('a host is one of a site\'s whole hosts, never a part of one', () => { assert.deepStrictEqual(D.hostsIn('MyBrand.com, shop.mybrand.com'), ['mybrand.com', 'shop.mybrand.com']); assert.ok(!D.hostsIn('mybrand.com').includes('brand.com')); });
   await test('its DNS is asked of the domain\'s own name servers, and one that is not registered is said to be', async () => {

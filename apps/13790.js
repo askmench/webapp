@@ -2,7 +2,7 @@
 // The sheet of an intent: a row for each member who answered it or each intent that answers, a column for each thing they say.
 'use strict';
 const mench = require('../ledger');
-const answersOf = require('../answers'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
+const answersOf = require('../answers'), leftmenu = require('../leftmenu'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
 const ID = require('../ids');
 
 const SHOWS = require('../numbers')({ rows: 'RowsInASheet', columns: 'ColumnsInASheet' });
@@ -52,7 +52,8 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedO
     // 2. the columns
     const typeTree = await typesNow();
     const mentionTypes = typeTree.kinds.find(k => k.key === 'mentions').types.map(x => x.id);
-    const pins = (await mench.links(q, { type: T.pin, intent_out: intent, entity_in: mench.SOME }, 'entity_in', ledgerOrder.LEADS(''))).map(r => N(r.entity_in)).filter(g => !sites.has(g));
+    // (a left menu an intent is pinned in is no group of it)
+    const by = (await mench.links(q, { type: T.pin, intent_out: intent, entity_in: mench.SOME }, 'entity_in', ledgerOrder.LEADS(''))).map(r => N(r.entity_in)).filter(g => !sites.has(g)), menus = by.length ? await leftmenu.entities(q) : new Set(), pins = by.filter(g => !menus.has(g));
     let cols = [];                                         // ['u', id] or ['p', id], in the order they are shown
     if (pins.length) {
       const us = await mench.links(q, { entity_in: pins, entity_out: mench.SOME, alone: true, type: pub.INCLUDE, given: { pins } }, 'l.entity_out AS id', `array_position(:pins::bigint[], l.entity_in), ${ledgerOrder.UNDER('l')}`);

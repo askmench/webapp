@@ -2,7 +2,7 @@
 // Everything the page of an intent shows: its words, the intents inside it, where it leads next, and each kind of link it has.
 'use strict';
 const mench = require('../ledger');
-const conversation = require('../conversation'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
+const conversation = require('../conversation'), leftmenu = require('../leftmenu'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
 
 module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE, LEDGER, LIMITS, NOISE, OPEN, REACH, T,
   TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, isAdmin, legend, lookup, named, present, q, quiet,
@@ -98,8 +98,8 @@ module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED
       } else if (k.shape === 'references') {
         // an intent this reader may not open is named by its hashtag alone, as it is in the text: its words are kept back
         const rows = await q(`SELECT l.id, l.type, ${TIME}, b.id AS intent, b.hashtag, ${TITLE('b.body')} AS title, ${all ? 'true' : `(${B_OPEN} OR b.creator = ${Number(mine)})`} AS may FROM ${k.from}${cut} ${ORDER}`, e.args);
-        const names = await lookup(rows.filter(r => r.may).map(r => r.title));
-        list.rows = page(rows).map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag, title: r.may ? named(r.title, names) : '', locked: !r.may || undefined, stored: '#' + r.intent }));      // stored: how the ledger keeps the reference
+        const names = await lookup(rows.filter(r => r.may).map(r => r.title)), bare = await leftmenu.viewless(q, 'intent', rows.map(r => r.intent));
+        list.rows = page(rows).map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag, view: bare.has(Number(r.intent)) ? false : undefined, title: r.may ? named(r.title, names) : '', locked: !r.may || undefined, stored: '#' + r.intent }));      // stored: how the ledger keeps the reference
       } else if (k.shape === 'mentions') {
         list.rows = page(await q(`SELECT l.id, l.type, l.value, ${TIME}, o.id AS uid, o.handle, o.name, o.cover FROM ${k.from}${cut} ${ORDER}`, e.args))
           .map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', hidden: shut && !!r.value || undefined, value: plain(r.value), stored: '@' + r.uid }));

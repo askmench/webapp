@@ -41,6 +41,8 @@ const THAN = /** @type {Record<string, string>} */ ({ over: '>', from: '>=', und
 
 // The types of link and chain are said in the statement itself: the indexes that hold a few types alone are found by them
 const kind = /** @param {any} v */ v => Number.isSafeInteger(v) ? ' = ' + v : Array.isArray(v) && v.length && v.length < 100 && v.every(Number.isSafeInteger) ? " = ANY('{" + v.join(',') + "}'::bigint[])" : '';
+// A rule with an OR of its own is held together, so that what is asked beside it is asked of all of it
+const whole = /** @param {string} v */ v => { let deep = 0; for (const [w] of v.matchAll(/[()]|\bOR\b/gi)) { if (w === '(') deep++; else if (w === ')') deep--; else if (!deep) return '(' + v + ')'; } return v; };
 /** A question as the database is asked it: [the statement, what it is sent with]
     @param {string} a @param {Record<string, any>} where @param {string} what @param {string} [order] @param {number} [limit] @returns {[string, any[]]} */
 function asked(a, where, what, order = '', limit) {
@@ -55,7 +57,7 @@ function asked(a, where, what, order = '', limit) {
     if (key === 'with') for (const [to, col] of Object.entries(v)) { const b = to.replace('?', ''); beside += (to.endsWith('?') ? ' LEFT' : '') + ' JOIN mench.' + TABLE[b[0]] + ' ' + b + ' ON ' + b + '.id = ' + at(col); }
     else if (key === 'alone') { if (v) rule(t + '.intent_in IS NULL AND ' + t + '.intent_out IS NULL'); }
     else if (key === 'named') rule('lower(' + t + '.' + NAME[t[0]] + ')' + (Array.isArray(v) ? ' = ANY(' + put(v.map(x => String(x).toLowerCase())) + '::text[])' : ' = ' + put(v === undefined || v === null ? null : String(v).toLowerCase())));
-    else if (key === 'if') rule(v);
+    else if (key === 'if') rule(whole(v));
     else if (key !== 'given' && key !== 'by') rule(is(k, v));
   }
   const sql = 'SELECT ' + what + ' FROM mench.' + TABLE[a[0]] + ' ' + a + beside + rules + (where.by ? ' GROUP BY ' + where.by : '') + (order ? ' ORDER BY ' + order : '') + (limit === undefined || limit === null ? '' : ' LIMIT ' + Math.floor(limit));

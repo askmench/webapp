@@ -18,6 +18,7 @@
       const t = taskOf(m.tag), tag = m.tag;
       if (what === 'edit') return composer({ edit: tag });
       if (what === 'copyHashtag') return copyText('#' + tag);
+      if (what === 'pin' || what === 'unpin') return pinDo(what, { intent: tag });
       if (what === 'take' || what === 'leave') return taskGive(tag, what);
       if (['space', 'people', 'due', 'start'].includes(what)) {            // a field with nothing in it is not shown on the row: it shows while it is being set
         const cell = document.querySelector('.trow[data-task="' + CSS.escape(tag) + '"] [data-tfield="' + what + '"]');
@@ -36,7 +37,7 @@
     if (rb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === rb) return taskMenuClose();
       const t = taskOf(rb.dataset.trowmenu); if (!t) return;
       // the entries are the ledger's (@TaskMenu, menus.js), in the order of its followers; which of them this task offers is said here
-      const can = { edit: t.edit, duplicate: true, copyHashtag: true, leave: t.forMe, space: t.set, people: t.give, start: t.set, due: t.set, unarchive: t.shelve && t.archived, archive: t.shelve && !t.archived, delete: t.mine || (ME && ME.admin) }, had = { space: t.space, start: t.start, due: t.due };
+      const pin = pinCan({ intent: t.hashtag }), can = { edit: t.edit, duplicate: true, pin: pin === 'pin', unpin: pin === 'unpin', copyHashtag: true, leave: t.forMe, space: t.set, people: t.give, start: t.set, due: t.set, unarchive: t.shelve && t.archived, archive: t.shelve && !t.archived, delete: t.mine || (ME && ME.admin) }, had = { space: t.space, start: t.start, due: t.due };
       return dotsMenu(rb, menuChoices('TaskMenu').filter(x => can[x.key]).map(x => [x.key, coverIcon(x.cover, 'circle-info'), x.key in had ? (had[x.key] ? Tx('SayChange963h', "Change {}", x.name.toLowerCase()) : Tx('SaySet3cs3', "Set {}", x.name.toLowerCase())) : x.name, x.key === 'delete'])); }
   }, true);
   function taskMenuClose(back) { if (!tk.menu) return; tk.menu.menu.remove(); tk.menu.btn.setAttribute('aria-expanded', 'false'); if (back && tk.menu.btn.isConnected) tk.menu.btn.focus(); tk.menu = null; }

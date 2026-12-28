@@ -25,6 +25,7 @@ test('who or what a link ties is read beside it, and a rule names its values by 
     ['SELECT u.handle FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out LEFT JOIN mench.chains c ON c.id = l.id WHERE l.type = 5 AND u.creator = $1 AND c.time >= $2', [9, 'T']]);
   assert.deepStrictEqual(await asked(q => mench.links(q, { intent_in: 3, if: '(l.creator = :me OR l.entity_in = :me)', given: { me: 7 }, by: 'l.type' }, 'l.type, count(*) FILTER (WHERE l.num = :n)::int AS n')),
     ['SELECT l.type, count(*) FILTER (WHERE l.num = :n)::int AS n FROM mench.links l WHERE l.intent_in = $1 AND (l.creator = $2 OR l.entity_in = $2) GROUP BY l.type', [3, 7]], 'a cast is no name, and a name nobody gave stays as it is');
+  assert.deepStrictEqual(await asked(q => mench.intents(q, { named: 'a', if: 'EXISTS (SELECT 1 WHERE 1 = 1 OR 2 = 2) OR p.creator = 7' }, 'p.id')), ["SELECT p.id FROM mench.intents p WHERE lower(p.hashtag) = $1 AND (EXISTS (SELECT 1 WHERE 1 = 1 OR 2 = 2) OR p.creator = 7)", ['a']], 'a rule with an OR of its own is asked beside the rest, and not instead of it');
 });
 test('a chain says what it is told and nothing else, a list goes at once in its order, and what is taken back is taken once', async () => {
   const got = [], run = async (sql, args) => writes(sql, args, c => 100 + got.push(c));
@@ -40,9 +41,8 @@ test('a test stands in for the database by the same words: which rows a question
 });
 test('no file asks or writes in words of its own what these can say', () => {
   const still = [], own = []; for (const f of said.files()) { const src = fs.readFileSync(path.join(__dirname, f), 'utf8'); for (const x of said.questions(src)) if (x.to) still.push(f + ':' + x.line); if (/\bmench\.append\(\$/.test(src)) own.push(f); }
-  // the four files of the left menu are being written anew: they follow with their next change
-  const LATER = ['leftmenu.js', 'mymenu.js', 'pins.js', 'widgets.js']; assert.deepStrictEqual(still.filter(x => !LATER.includes(x.split(':')[0])), [], 'say it with ledger.js: node tools/ledger.js --write does it');
-  assert.deepStrictEqual(own.filter(f => !LATER.includes(f)), [], 'mench.write, mench.writeAll or mench.takeBack writes a chain (ledger.js)');
+  assert.deepStrictEqual(still, [], 'say it with ledger.js: node tools/ledger.js --write does it');
+  assert.deepStrictEqual(own, [], 'mench.write, mench.writeAll or mench.takeBack writes a chain (ledger.js)');
 });
 test('a question is read as it was meant, or left as it is', () => {
   const one = src => { const [x] = said.questions(src); return x.to || x.why; };
