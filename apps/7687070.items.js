@@ -3,6 +3,7 @@
 /* Each is one intent, kept to who runs its project and to whom it is for, and a task of whoever approves it:
 
      <what it is for>
+     <what it does to a payroll, in words>
      @Reimbursement 24.50           what somebody spent for the project, paid back to them. @PayrollAdjustment 40 is paid as well, and @PayrollAdjustment -40 is taken off
      @CanadianDollars               the currency, the project's
      @<the home> @<the receipt>     where it was for one, and what shows that it was paid
@@ -63,14 +64,14 @@ const make = ({ q, pool, pub, tasks, present, currencies, log = () => {}, now = 
   /** Which payroll one that counts once is on: { period }, or null while it is on none */
   const on = (x, k, h, book) => { const w = past.where(x.spells, { of: book.of, shut: book.shut, since: x.time, counts: s => s.state === k.Finished && h.counts(s.by, s.id, x.who) }); return w && w.period; };
 
-  /** One is written, as `me`: { project: { id, handle, name, currency }, who: { id, handle, name }, amount (below 0 it is taken off), back: it is money they spent, words, about (a home's name), refs: [handles], every, first, last, due }.
+  /** One is written, as `me`: { project: { id, handle, name, currency }, who: { id, handle, name }, amount (below 0 it is taken off), back: it is money they spent, words, says (what it does to a payroll, under its title), about (a home's name), refs: [handles], every, first, last, due }.
       What needs nobody else's yes is approved as it is written: { hashtag, waits: whether it waits for somebody, for: [who approves] } */
   async function add(site, me, k, x) {
     const p = await spaces.now(), h = await hands(x.project.id), own = x.who.id === me.id, runs = spaces.runners(p, x.project.id).has(me.id), sure = runs && (!own || h.alone(me.id)), heads = sure ? [me.id] : spaces.heads(p, x.project.id, x.who.id).filter(id => id !== x.who.id);
     const amount = Math.round(N(x.amount) * 100) / 100; if (!amount || Math.abs(amount) > PAYS.most) throw new Say(Sx('SayAnAmountIsANumberAbove0SuchAs24503dib', "An amount is a number above 0, such as 24.50"));
     const names = new Map((await mench.entities(q, { id: [k.PayrollExpense, k.PayrollAdjustment, k.EveryPayroll, k.PayrollStart, k.PayrollEnd, k.todo, k.DueDate, x.project.currency.id, ...heads].filter(Boolean) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`)).map(u => [N(u.id), u])), tag = id => '@' + names.get(N(id)).handle, kind = x.back ? k.PayrollExpense : k.PayrollAdjustment;
     const whom = [own ? '' : x.who.name, x.about].filter(Boolean).join(', '), words = inert(x.words).slice(0, 160), title = whom ? (x.back ? Sx('SayExpenseFor0mi7', "{Expense} for {}: {}", inert(whom), words) : Sx('SayAdjustmentFor7enf', "{Adjustment} for {}: {}", inert(whom), words)) : (x.back ? Sx('SayExpense9d3a', "{Expense}: {}", words) : Sx('SayAdjustment0xrc', "{Adjustment}: {}", words));
-    const text = [title, '', tag(kind) + ' ' + (x.back ? Math.abs(amount) : amount).toFixed(2), tag(x.project.currency.id), ...(x.refs || []).map(r => '@' + r), ...(x.every ? [tag(k.EveryPayroll), ...(x.first ? [tag(k.PayrollStart) + ' ' + x.first] : []), ...(x.last ? [tag(k.PayrollEnd) + ' ' + x.last] : [])] : []),
+    const text = [title, '', ...(x.says ? [x.says, ''] : []), tag(kind) + ' ' + (x.back ? Math.abs(amount) : amount).toFixed(2), tag(x.project.currency.id), ...(x.refs || []).map(r => '@' + r), ...(x.every ? [tag(k.EveryPayroll), ...(x.first ? [tag(k.PayrollStart) + ' ' + x.first] : []), ...(x.last ? [tag(k.PayrollEnd) + ' ' + x.last] : [])] : []),
       ...(own ? [] : [';@' + x.who.handle]), tag(k.todo), ...heads.map(id => (id === me.id ? '+' : '_') + tag(id)), ...(x.due ? [tag(k.DueDate) + ' ' + x.due] : []), ';@' + x.project.handle].join('\n');
     const done = await pub.publish(pool, q, { site, me: { id: me.id, handle: me.handle }, text, language: 'en' });
     if (sure) await tasks.setState(site, me, { task: done.hashtag, state: 'Finished' });

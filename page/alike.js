@@ -15,6 +15,7 @@
   const dueLine = () => new RegExp('^@(' + H('DueDate') + '|' + H('StartAfter') + ')(\\s|$)', 'i');      // the lines of a task that hold its two dates: its window shows them as fields
   // a moment, with its time; a day; and a span of days
   const tmStamp = iso => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return ''; return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }) + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
+  const anyOf = names => new Intl.ListFormat(document.documentElement.lang || undefined, { type: 'disjunction' }).format(names);      // one of these: Ana, Bob or Cara
   const prDay = d => { if (!d) return ''; const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); };
   const prSpan = p => { const [a, b] = [prDay(p.start), prDay(p.end)]; return a.replace(/,? \d{4}$/, '') + ' – ' + b; };
   // how long ago: in whole words, and as short as a list says it

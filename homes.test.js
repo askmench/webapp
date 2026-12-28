@@ -1,7 +1,7 @@
 // The homes somebody may ask something for, and how one is found (homes.js). Run: node homes.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
-const assert = require('assert'), make = require('./homes'), spaces = require('./spaces'), { split, addressIn, near, find, wordsOf } = make;
+const assert = require('assert'), make = require('./homes'), spaces = require('./spaces'), { split, addressIn, near, find, wordsOf, asOne } = make;
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
 const ROWS = [{ id: 1, h: 'L1', t: 'VAWEST-1168P-201', title: 'Bright home by the park', address: '1168 Pendrell St, Vancouver, BC', city: 'Vancouver', cur: 'cad', by: [70], more: ['Your address is Suite 201 - 1168 Pendrell Street. The door code is 4417, the lockbox 9002.'] },
@@ -21,13 +21,23 @@ const LIST = ROWS.map(r => ({ ...r, words: wordsOf(r) })), found = typed => find
     assert.deepStrictEqual([addressIn('Press 1168 at the door, code 4417', '1168 Pendrell St'), addressIn('', '1 Main St'), addressIn('Hello', '')], [[], [], []]); assert.deepStrictEqual(split('2131–35th Àve'), ['2131', '35', 'th', 'ave']);
   });
 
+  await test('a multi-unit is not to be chosen and its units are; listings mapped as the same arbitrage are one home, found by the words of each, whose guest checks out when the first of theirs does', () => {
+    const row = (id, t, more = {}) => ({ id, h: 'L' + id, t, at: [10], words: wordsOf({ t }), next: '', cur: 'USD', parent: '', city: '', ...more });
+    const rows = [row(1, 'Suites @ 9', { multi: true }), row(2, 'Suite 9-A', { pid: 1 }), row(3, 'Suite 9-B', { pid: 1 }), row(4, 'House 2131', { next: '2027-01-09' }), row(5, 'Rooms @ 2131', { multi: true, at: [11] }), row(6, 'Room 2131-R1', { pid: 5, next: '2027-01-04' }), row(7, 'Room 2131-R2', { pid: 5 }), row(8, 'Flat 12'), row(9, 'Flat 12B'), row(10, 'Twins @ 5', { multi: true }), row(11, 'Twin 5-A', { pid: 10 }), row(12, 'Pairs @ 5', { multi: true }), row(13, 'Pair 5-A', { pid: 12 })];
+    const homes = asOne(rows, [{ a: 5, b: 4 }, { a: 8, b: 9 }, { a: 10, b: 12 }]); assert.deepStrictEqual(homes.map(x => [x.t, x.also, x.next, x.all.length]), [['Suite 9-A', [], '', 1], ['Suite 9-B', [], '', 1], ['House 2131', ['Rooms @ 2131'], '2027-01-04', 4], ['Flat 12', ['Flat 12B'], '', 2], ['Pairs @ 5', ['Twins @ 5'], '', 4]]);
+    assert.deepStrictEqual([find(homes, 'r2', 9), find(homes, '12b', 9), find(homes, 'twin', 9), find(homes, 'suites', 9)].map(l => l.map(x => x.t)), [['House 2131'], ['Flat 12'], ['Pairs @ 5'], ['Suite 9-A', 'Suite 9-B']]); assert.deepStrictEqual(homes[2].at, [10, 11]);
+    assert.strictEqual(asOne([row(1, 'A')].map(({ next, ...r }) => r), [])[0].next, undefined, 'a checkout that is still to be read is not none');
+  });
+
   /* Whose homes: 70 and 80 are connections, kept by Owner (5) and shared with Company (10), over USA (11) and Canada (12), each with a project of cleaners under it, and Supplies (15) */
   spaces.stub([{ id: 10, handle: 'Company', name: 'Company', people: { 5: 'admin' } }, { id: 11, handle: 'USA', name: 'USA', up: 10 }, { id: 12, handle: 'Canada', name: 'Canada', up: 10 }, { id: 13, handle: 'CleanUSA', name: 'Clean USA', up: 11, people: { 7: 'member' } }, { id: 15, handle: 'Supplies', name: 'Supplies', up: 10 }, { id: 16, handle: 'SuppliesUSA', name: 'Supplies USA', up: 11 }, { id: 20, handle: 'Other', name: 'Other', people: { 9: 'admin' } }]);
   const asked = [], kept = new Map();
-  const homes = make({ q: async () => [], around: async me => (me.id === 9 ? [] : [{ id: 70, creator: 5, spaces: [10], kin: [71] }, { id: 80, creator: 5, spaces: [10, 11], kin: [] }]), choices: async (me, conns, how) => { asked.push([me.id, conns, how.active]); return kept.has('reading') ? null : { rows: ROWS, checkouts: how.next ? true : undefined }; } }), dan = { id: 7 };
+  // (the ledger holds the list of fields a listing is found by, and one field on it)
+  const q = async (sql, args = []) => (Array.isArray(args[0]) && args[0][0] === '@listingsarefoundby' ? [{ born: 'listingsarefoundby', id: 500, live: true }] : /AS list/.test(sql) ? [{ list: 500, id: 501, handle: 'Checkin', name: 'Check-in', born: 'checkin' }] : Array.isArray(args[0]) && args[0][0] === 500 ? [{ id: 500, handle: 'ListingsAreFoundBy', name: 'Found by' }] : []);
+  const homes = make({ q, around: async me => (me.id === 9 ? [] : [{ id: 70, creator: 5, spaces: [10], kin: [71] }, { id: 80, creator: 5, spaces: [10, 11], kin: [] }]), choices: async (me, conns, how) => { asked.push([me.id, conns, how.active, how.finds]); return kept.has('reading') ? null : { rows: ROWS, checkouts: how.next ? true : undefined }; } }), dan = { id: 7 };
   await test('a cleaner is given the homes of the connections shared above their project, read as whoever keeps those, and of each only what it is called', async () => {
-    const r = await homes.page(dan, { find: '2131' }); assert.deepStrictEqual(r, { ok: true, rows: [{ h: 'L3', t: 'SFROOM 2131-R1', parent: 'SFROOM @ 2131', city: 'San Francisco', day: undefined, next: undefined }], total: 3, checkouts: undefined }); assert.ok(!/Pendrell|4417|Avenue|sunshine/i.test(JSON.stringify(await homes.page(dan))));
-    assert.deepStrictEqual(asked, [[5, [70, 71, 80], true]], 'asked once, and kept a moment'); assert.deepStrictEqual([(await homes.page({ id: 9 })).total, await homes.page(null)], [0, { signin: true }]);
+    const r = await homes.page(dan, { find: '2131' }); assert.deepStrictEqual(r, { ok: true, rows: [{ h: 'L3', t: 'SFROOM 2131-R1', parent: 'SFROOM @ 2131', city: 'San Francisco', also: undefined, day: undefined, next: undefined }], total: 3, checkouts: undefined }); assert.ok(!/Pendrell|4417|Avenue|sunshine/i.test(JSON.stringify(await homes.page(dan))));
+    assert.deepStrictEqual(asked, [[5, [70, 71, 80], true, [501]]], 'asked once, with the fields the ledger says a listing is found by, and kept a moment'); assert.deepStrictEqual([(await homes.page({ id: 9 })).total, await homes.page(null)], [0, { signin: true }]);
   });
   await test('a link names a home by its handle or its whole nickname, and nobody else\'s', async () => { assert.deepStrictEqual([(await homes.one(dan, 'l2')).id, (await homes.one(dan, ' sfroom 2131-r1 ')).id, await homes.one(dan, 'SFROOM'), await homes.one({ id: 9 }, 'L1'), await homes.one(dan, '')], [2, 3, null, null, null]); });
   await test('what is asked for a home goes to the nearest of a list of projects, of the home\'s own company', async () => {

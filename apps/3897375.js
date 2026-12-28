@@ -77,7 +77,7 @@ const closed = (lines, names) => lines.map(l => { const r = refOf(l); return r &
 const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.toLowerCase(), r.handle])); return sent.map(h => there.get(h.toLowerCase())).filter(Boolean); };
 
 const MAY = require('../numbers')({ made: 'TasksAndCommentsAnHour', set: 'ChangesOfTasksAnHour', listed: 'TasksInAList', steps: 'StepsReadOfATask', deep: 'LevelsOfSteps', text: 'CharactersInAMessage' });
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, after, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], spaceOrder = async () => [], source, read, IS_FILE = null, readers = null }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, after, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], spaceOrder = async () => [], asked = async () => new Set(), source, read, IS_FILE = null, readers = null }) => {
   const { Say, Refuse } = pub;
   const N = Number;
   const CHOICE_MARKS = [ID.SINGLE, ID.MULTI];         // @SingleChoice and @MultipleChoice: an intent that asks to pick
@@ -181,7 +181,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // A task that is also a form (it references @SingleChoice or @MultipleChoice, as a poll does) leads to its choices:
     // they are what is picked in it, not steps to check off. What a choice leads to is not walked either.
     const forms = new Set((await mench.links(run, { entity_in: CHOICE_MARKS, intent_in: roots.map(r => String(r)), entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => String(r.intent_in)));
-    const opened = new Set(), isTask = new Map();
+    const opened = new Set(), isTask = new Map(), given$ = await asked();
     for (let level = 0; level < MAY.deep && front.size; level++) {
       const from = [...new Set([...front.values()].flat())], kids = new Map(), fresh = new Set();
       for (const e of await mench.links(run, { type: NEXT, intent_in: from, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'intent_in, intent_out', ledgerOrder.LEADS(''))) {
@@ -206,6 +206,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         const o = own.get(root), on = [];
         for (const n of nodes) for (const c of kids.get(n) || []) {
           if (forms.has(n)) continue;      // a form's choices: the task's own, or those of a step that asks to pick
+          if (!level && given$.has(N(c))) continue;      // what was answered at a step of the form the task was written with, as in an order for supplies (saidapp.js)
           const closed = !opened.has(c);
           if (c === root || (closed && !(all && isTask.get(c))) || o.list.includes(c) || o.list.length >= MAY.steps) continue;
           o.list.push(c); if (closed) o.shut.add(c);

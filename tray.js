@@ -21,7 +21,7 @@
                until the owner has read it: `by` then names him
      intents     any other intent the site is to lead somebody to, such as a new one of About: { key, title, words, refs, leads, after }.
                `refs` are entities, each on a line of its own; `leads` the intents it leads to; `after` the intent that is to lead to it.
-               In the words @@Name is a reference to an entity and ##Name to an intent; a sign written once is that sign and nothing more
+               In the words @@Name is a reference to an entity (@@6683 to one the code knows by its number, ids.js) and ##Name to an intent, one of this tray too; a sign written once is that sign and nothing more
 
    What Mench calls a thing stands in braces in any of these, "what is kept to {a space}", and is written as its entity is called that day (terms.js).
 
@@ -35,47 +35,52 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // Upcoming, the first tab of Financials (apps/7930776.js), and what each currency is worth (rates.js)
-    { handle: 'Upcoming', name: 'Upcoming', cover: 'far fa-calendar-check', under: [['FinancialsTabs', 1]],
-      bio: 'What your {reservations} still bring in: every confirmed one whose {guest} is staying now or still to arrive, the same that {Reservations} counts. Each with its total income, what the homeowner gets of it, its cleaning fee and its taxes, and all of them added up by currency, by {channel} and in US dollars.' },
-    { handle: 'ExchangeRates', name: 'Exchange Rates', cover: 'far fa-money-bill-transfer', under: [['FinancialsMenus', 2]],
-      bio: 'How many US dollars one of each currency is worth, and on which day it was so. Read every few hours from Frankfurter (frankfurter.dev), which makes one average of what the central banks of the world published for the day. {Financials} adds money in several currencies up by them: an estimate, and not what a bank would pay.\nA currency stands here once somebody has {a reservation} in it.' },
-    { handle: 'JobExchangeRates', name: 'Read the {Exchange Rates}', cover: 'far fa-money-bill-transfer', under: [['BackgroundJobs', 28]], bio: 'The work of the {loop} #ReadWhatEachCurrencyIsWorth.' },
-    { handle: 'UpcomingColumns', name: 'Columns of Upcoming', cover: 'far fa-table-columns', under: [['FinancialsMenus', 3]], bio: 'What Upcoming says of {a reservation} before its amounts, a column for each.' },
-    { handle: 'UpcomingColumnsStay', name: 'Stay', cover: 'far fa-calendar', under: [['UpcomingColumns', 1]], bio: 'The day of the check-in and the day of the check-out, and how many nights lie between them.' },
-    { handle: 'UpcomingColumnsGuest', name: '{Guest}', cover: 'far fa-user', under: [['UpcomingColumns', 2]], bio: 'Who booked it. A press on the name opens the {reservation}.' },
-    { handle: 'UpcomingColumnsListing', name: '{Listing}', cover: 'far fa-house', under: [['UpcomingColumns', 3]], bio: 'Where they stay.' },
-    { handle: 'UpcomingColumnsChannel', name: '{Channel}', cover: 'far fa-globe', under: [['UpcomingColumns', 4]], bio: 'Where it was booked.' },
-    { handle: 'UpcomingAmounts', name: 'Amounts of Upcoming', cover: 'far fa-coins', under: [['FinancialsMenus', 4]], bio: 'What Upcoming adds up of every {reservation}: by currency, by {channel} and all together.' },
-    { handle: 'UpcomingAmountsTotalIncome', name: 'Total income', cover: 'far fa-coins', under: [['UpcomingAmounts', 1]], bio: 'What the whole stay comes to, its cleaning, its fees and its taxes with it, as the {PMS} says it. The same total that {Reservations} shows.' },
-    { handle: 'UpcomingAmountsHomeownerPayout', name: 'Homeowner payout', cover: 'far fa-house-user', under: [['UpcomingAmounts', 2]], bio: 'What the homeowner gets of it, as the {PMS} works it out.' },
-    { handle: 'UpcomingAmountsCleaningFee', name: 'Cleaning fee', cover: 'far fa-broom', under: [['UpcomingAmounts', 3]], bio: 'What the {guest} pays for the cleaning. It is part of the total income.' },
-    { handle: 'UpcomingAmountsTaxes', name: 'Taxes', cover: 'far fa-landmark', under: [['UpcomingAmounts', 4]], bio: 'The taxes of the stay, part of the total income. Below zero where the {channel} keeps a tax on its own fee back.' },
-    { handle: 'CountUpcomingIncome', name: 'What your upcoming and current {reservations} bring in, in US dollars, estimated', cover: 'far fa-hashtag', under: [['NumbersOfHowMany']], bio: 'The total income of every {reservation} that {Reservations} counts, of the {listings} whose settings you may change. What is in another currency is counted at the average market rate of the day.' },
+    // the forms of Operations: what is broken in a home is reported with one as well, photos are added, and what waits for a checkout gets its day (saidapp.js, apps/7703504.js)
+    { handle: 'Fix', name: 'Fix', cover: 'far fa-screwdriver-wrench', under: [['apps'], ['OperationsTabs', 3], ['RequireMemberApps']],
+      bio: 'A tab of {Operations}. Report what is broken in a home, or could be better: choose the {listing} by its nickname or its address, say what it is, add photos, and say whether it can wait for the next checkout. Each report is {a task} of whoever takes care of that {listing}. Its {form} is a tree of {intents}, #FixRequestForm.' },
+    { handle: 'FixRequest', name: 'Fix Request', cover: 'far fa-screwdriver-wrench', under: [['Fix']], bio: '{An intent} that references this says what is to be fixed or made better in a home. {Fix} lists them all, and writes them.' },
+    { handle: 'FixSpaces', name: '{Spaces} That Fix Things', cover: 'far fa-helmet-safety', under: [['Fix']], bio: 'The {spaces} that take care of repairs. What is reported goes to the one nearest to its {listing}, as {a task} for whoever runs it. With none here it goes to the {space} the {listing} belongs to.' },
+    { handle: 'MayLogForOthers', name: 'Log {Expenses} for Others', cover: 'far fa-hand-holding-dollar', under: [['KeyActions', 31]], bio: 'Say that {an expense} is for somebody else, log one that is for no {listing}, and take something off what somebody is paid with no photo of anything, such as an advance they were given. All of it in the {payrolls} of the {spaces} they run. Everybody else logs what they paid themselves.' },
+    { handle: 'FilesAtAStepOfAForm', name: 'Photos at {a Step} of {a Form}', cover: 'far fa-hashtag', under: [['IntentLimits', 44, '10']], bio: 'How many photos and videos can be added at one {step} of {a form} on the page of {an app}, and to {an expense}.' },
+    { handle: 'JobNextCheckouts', name: 'Set the Day of What Waits for a Checkout', cover: 'far fa-calendar-check', under: [['BackgroundJobs', 29]], bio: 'The work of the {loop} #GiveWhatWaitsForACheckoutItsDay.' },
   ],
   /** @type {any[][]} */ links: [
-    // the number beside Upcoming is that of Reservations, and the one beside Financials what those reservations bring in
-    ['CountReservationsUpcoming', 'Upcoming'], ['CountUpcomingIncome', 'Financials'],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    { handle: 'Financials', was: 'a tab for each part of it: every payout beside', now: 'a tab for each part of it: what your coming {reservations} bring in, every payout beside' },
-    { handle: 'FinancialsTabs', was: 'an {app} each. It opens on the first.', now: 'the first of them what your coming {reservations} bring in, and each of the others {an app}. It opens on the first.' },
-    { intent: 'KeepTheMoneyOfYourHomesInOnePlace', was: '- Reconciliation says how many of your past payouts', now: '- Upcoming says what your coming {reservations} bring in, all together in US dollars.\n- Reconciliation says how many of your past payouts' },
+    { handle: 'Operations', was: 'a calendar of them, the supplies you order,', now: 'a calendar of them, what is to be fixed, the supplies you order,' },
+    { handle: 'Expenses', was: 'say the amount and what it was for, and add the receipt.', now: 'say what you already paid yourself and what it was for, and add the receipt, a photo of what you bought, or both.' },
+    { handle: 'Expenses', was: 'once they approve it, that payroll pays it back.', now: 'once they approve it, it is added to your next {payroll}. An amount below 0 is taken off.' },
+    { handle: 'SupplyOrders', was: 'say whether it comes today or at the next checkout, and how many of each thing.', now: 'say whether it comes today or at the next checkout, also where nobody is booked yet, and how many of each thing.' },
+    { handle: 'AppForm', was: 'a number, a text, a date, a web address, one or several of its answers.', now: 'a number, a text, a date, a web address, photos, one or several of its answers.' },
+    { handle: 'AppAdds', was: 'each becomes a task of theirs.', now: 'each becomes {a task} of theirs. What is written at the first {step} that asks for words and is required is then its title.' },
+    { intent: 'RunEveryDayFromOnePlace', was: '- Order supplies for a home, say what you paid for one,', now: '- Report what is broken in a home, order supplies for one, say what you paid for it,' },
+    { intent: 'OrderSuppliesForAHome', was: '- It is delivered today, or at the next checkout, whose day is shown.', now: '- It is delivered today, or at the next checkout, whose day is shown. Where nobody is booked yet the order waits, and gets its day as soon as somebody is. Where a {guest} stays on or cancels, the day follows.' },
+    { intent: 'BePaidBackWhatYouPaidForAHome', was: 'write the amount and what it was for, and add the receipt. Only whoever may read the expense opens it.', now: 'write what you already paid yourself and what it was for, and add the receipt, a photo of what you bought, or both. Only whoever may read the {expense} opens them.' },
+    { intent: 'BePaidBackWhatYouPaidForAHome', was: "- Something of your own that was bought with the company's money is logged the same way, and taken off your pay.", now: '- It always goes on the next {payroll} of whoever it is for: what they paid is added to it, and an amount below 0 is taken off, such as an advance they were given.' },
+    { intent: 'BePaidBackWhatYouPaidForAHome', was: "- Whoever runs the project sees everybody's, first what waits for them, and logs one for somebody else.", now: "- You log what is yours. Whoever was given the right to log for others chooses whom it is for, and can leave the {listing} out.\n- Whoever runs the {space} sees everybody's, first what waits for them." },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
-    { key: 'SeeWhatYourComingStaysBringIn', title: 'See what your coming {reservations} bring in', refs: ['Upcoming'], after: 'KeepTheMoneyOfYourHomesInOnePlace',
-      words: ['{Financials} opens on Upcoming: the money of every confirmed {reservation} whose {guest} is staying now or still to arrive. They are the same that {Reservations} counts beside its name in the {left menu}.', '',
-        '- One sum says what all of them bring in, in US dollars. It is the number beside {Financials} in the {left menu}.',
-        '- Under it stand the sums of each currency. What is not in US dollars is counted at the average market rate of the day, which is shown with its day. So the sum in US dollars is an estimate.',
-        '- Then what each {channel} brings in, and its share of the whole.',
-        '- Then every {reservation}, the soonest check-in first, in the currency it was booked in: its total income, what the homeowner gets of it, its cleaning fee and its taxes. The total income is the same total that {Reservations} shows, with the taxes in it.',
-        '- Search the list, or keep to one {channel} or one currency. Press a line to open the {reservation}.', '',
-        'It is for whoever connected the {listings}, and for whoever runs {a space} they are shared with.'].join('\n') },
-    // what the server reads by itself (rates.js)
-    { key: 'ReadWhatEachCurrencyIsWorth', by: '', title: 'Read what each currency is worth', after: 'WatchWhatMenchDoesByItself',
-      words: 'The server reads how many US dollars one of each currency under @@ExchangeRates is worth today, so that {Financials} can add money in several currencies up. It asks frankfurter.dev, which makes one average of what the central banks of the world published for the day, and tells it nothing but which currencies.\n\n@@Loops 10800\n@@JobExchangeRates' },
+    // Fix: its form, what its page shows, and what it is for
+    { key: 'FixRequestListing', title: 'Which {listing}', words: 'Type its nickname or its address, and choose it', refs: ['6683', '28239', 'GenieActivated'] },
+    { key: 'FixRequestWhat', title: 'What is broken, or could be better?', words: 'Begin with a few words that say it: they are the title. Then say where it is, and what you tried', refs: ['6683', '28239'] },
+    { key: 'FixRequestPhotos', title: 'Photos or a video', words: 'So that whoever fixes it knows what to bring', refs: ['FileUpload'] },
+    { key: 'FixRequestToday', title: 'Today', words: 'The {guest} cannot wait, or it gets worse' },
+    { key: 'FixRequestNextCheckout', title: 'At the next checkout', words: 'While nobody is in the home', refs: ['PMSCheckOutDate'] },
+    { key: 'FixRequestWhen', title: 'When should it be done?', words: '', refs: ['6684', '28239'], leads: ['FixRequestToday', 'FixRequestNextCheckout'] },
+    { key: 'FixRequestForm', title: 'Fix request', words: 'For anything in a home that is broken, or that could be better.', refs: ['Fix'], leads: ['FixRequestListing', 'FixRequestWhat', 'FixRequestPhotos', 'FixRequestWhen'] },
+    { key: 'ShowWhatIsToBeFixed', title: 'Report what is to be fixed, and see every report',
+      words: '@@AppPage @@Fix\n@@AppForm ##FixRequestForm\n@@AppLists @@FixRequest\n@@AppColumns ##FixRequestWhat What, ##FixRequestListing {Listing}, ##FixRequestWhen When, ##FixRequestPhotos Photos, @@ChainUserCreator Reported by, @@ChainTime Reported, @@TaskStatus State\n@@AppAdds @@todo\n@@AppGoesTo @@FixSpaces' },
+    { key: 'HaveWhatIsBrokenInAHomeFixed', title: 'Have what is broken in a home fixed', refs: ['Fix'], after: 'RunHomesAndLookAfterGuests',
+      words: ['Report what is broken in a home, or what could be better there, and see it through until it is done. {Fix} is a tab of {Operations}.', '',
+        '- Choose the {listing} by its nickname or its address. Two {listings} of one home are one choice.', '- Say what it is in a few words, and more under them. Add photos or a video.',
+        '- Say whether it is for today or can wait for the next checkout. Where nobody is booked yet it waits, and gets its day as soon as somebody is.',
+        '- Each report is {a task}. It goes to whoever runs the {space} the {listing} belongs to, or to the nearest of the {spaces} under @@FixSpaces, due on that day.',
+        '- All of them stand in a list under the {form}, what is open first: what it is, where, for when, its photos, who reported it, and how it stands. The number beside {Fix} counts what is open.'].join('\n') },
+    // what the server does by itself with what waits for a checkout (saidapp.js)
+    { key: 'GiveWhatWaitsForACheckoutItsDay', by: '', title: 'Give what waits for a checkout its day', after: 'WatchWhatMenchDoesByItself',
+      words: 'Supplies and repairs can be asked for at the next checkout of a home, also while nobody is booked there. The server looks whether somebody is by now, and writes the day. While that day is still to come it follows the stay: a {guest} who stays on, one who cancels, another who comes before.\n\n@@Loops 900\n@@JobNextCheckouts' },
   ]
 };

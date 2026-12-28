@@ -5274,6 +5274,14 @@ dialog.dlg:has(.edrv) { width: min(760px, calc(100vw - 24px)); max-width: none; 
 .aifon1 { margin-top: 10px; }
 @media (max-width: 640px) { .aif { grid-template-columns: minmax(0, 1fr); } .aifby { margin-left: 28px; width: calc(100% - 28px); } }
 
+/* Photos added to a form (page/photos.js): each small beside the others, with a cross that takes it out, and how far it is while it is on its way */
+.phbox { display: grid; gap: 8px; justify-items: start; } .phlist { display: flex; flex-wrap: wrap; gap: 8px; }
+.phone { position: relative; width: 84px; height: 84px; margin: 0; } .phone > img, .phfilm { display: grid; place-items: center; width: 100%; height: 100%; object-fit: cover; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); } .phfilm .ic { width: 22px; height: 22px; fill: var(--muted); } .phone.wait > img { opacity: .45; }
+.phpart { position: absolute; inset: auto 6px 6px; padding: 1px 0; border-radius: 6px; background: var(--bg); color: var(--ink); font-size: 11.5px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.phx { position: absolute; top: -7px; right: -7px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--bg); color: var(--ink); cursor: pointer; } .phx .ic { width: 11px; height: 11px; fill: currentColor; }
+.phadd { position: relative; } .phadd input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; } .phadd:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.phbox .exsay { margin: 0; font-size: 13.5px; } .phbox .exsay.bad { color: var(--red); }
+
 /* Expenses: the form a member logs an expense with, and the list under it, each with whose it is where it holds everybody's */
 .ex [hidden] { display: none !important; }
 .ex .exbox { display: flow-root; border-bottom: 1px solid var(--line); background: var(--soft); } .ex .exbox[hidden] { display: none; }
@@ -5285,7 +5293,7 @@ dialog.dlg:has(.edrv) { width: min(760px, calc(100vw - 24px)); max-width: none; 
 .ex .exf > span, .ex .exf > label { font-size: 13px; font-weight: 600; color: var(--muted); }
 .ex .examt { display: flex; align-items: center; gap: 8px; }
 .ex .examt b { font-size: 14px; color: var(--ink); min-width: 34px; }
-.ex .examt input { max-width: 180px; font-size: 18px; font-variant-numeric: tabular-nums; }
+.ex .examt input { max-width: 180px; color: var(--ink); font-size: 18px; font-variant-numeric: tabular-nums; }
 .hpick { display: grid; gap: 6px; min-width: 0; margin: 0; } .hpick > label { font-size: 13px; font-weight: 600; color: var(--muted); } .hpick > small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
 #exto:empty, #sapto:empty { display: none; } #exto > .hint, #sapto > .hint { margin: 0; padding: 0; } #exto { display: grid; gap: 14px; margin-top: -4px; } #sapto { margin-top: -8px; }
 .ex .excombo { position: relative; display: flex; align-items: center; }
@@ -5299,15 +5307,11 @@ dialog.dlg:has(.edrv) { width: min(760px, calc(100vw - 24px)); max-width: none; 
 .ex .exchosen { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .ex .exchosen span { display: grid; }
 .ex .exchosen small { color: var(--muted); font-size: 12px; }
-.ex .exrc { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
-.ex .exup { justify-self: start; }
-.ex .exway { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; } .ex .exway legend { padding: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.ex .exway .pfchip:has(input:checked) { border-color: var(--ink); font-weight: 600; background: var(--soft); } .ex .exway input { margin: 0; accent-color: var(--ink); }
-.ex .exdoc { display: inline-flex; align-items: center; gap: 8px; max-width: 260px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; overflow-wrap: anywhere; } .ex .exdoc .ic { width: 16px; height: 16px; flex: none; }
-.ex .exshot { margin: 0; display: grid; gap: 4px; }
-.ex .exshot img { width: 120px; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
-.ex .exshot figcaption { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
-.ex .exshot figcaption .ic { width: 12px; height: 12px; fill: var(--green); }
+.ex .exf > small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.ex .extwo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ex .exfixed { display: flex; align-items: center; gap: 7px; min-height: 38px; margin: 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ex .exfixed .ic { width: 12px; height: 12px; flex: none; fill: var(--muted); }
+.ex .examt .btn { min-width: 38px; justify-content: center; }
+.ex .exdoes { margin: -4px 0 0; padding: 9px 12px; border-radius: 10px; background: var(--soft); font-size: 13.5px; line-height: 1.45; } .ex .exdoes:empty { display: none; }
 .ex .exsay { margin: 0; font-size: 13.5px; }
 .ex .exsay.bad { color: var(--red); }
 .ex .exgo .btn { min-width: 180px; }
@@ -5480,7 +5484,6 @@ dialog.dlg:has(.pcwin) { width: min(740px, calc(100vw - 24px)); max-width: none;
 .sap .sapopt span { display: grid; gap: 2px; }
 .sap .sapopt small { color: var(--muted); font-size: 12.5px; }
 .sap .sapopt.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink) inset; }
-.sap .sapopt.off { opacity: .55; cursor: default; }
 .sap .saphead { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
 .sap .saphead h3 { margin: 0 0 3px; font-size: 15px; font-weight: 650; }
 .sap .sapitems { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 18px; margin-top: -6px; }
@@ -5505,6 +5508,7 @@ dialog.dlg:has(.pcwin) { width: min(740px, calc(100vw - 24px)); max-width: none;
 .sap .saptw { overflow-x: auto; margin-bottom: 24px; border-top: 1px solid var(--line); }
 .sap .saptab th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; } .sap .saptab td { vertical-align: top; } .sap .saptab td:first-child { font-weight: 600; } .sap .saptab a { color: inherit; } .sap .saptab td small { color: var(--muted); }
 .sap .sapnone { padding: 6px 16px 24px; }
+.sap .saptab tr.over td { color: var(--muted); } .sap .saptab tr.over td:first-child { font-weight: 500; }
 @media (max-width: 690px) {
   .sap .sapbar { bottom: calc(56px + env(safe-area-inset-bottom)); }
   /* a line of the list on a phone: what it is about first, and the rest of it under that, each with what it is called */

@@ -80,6 +80,9 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
       assert.deepStrictEqual(done.written, ['Leaf', 'Top'], 'the one it leads to first, and never one the ledger held before'); assert.match(logs.join(), /#Leaf does not reference @Gone/);
       assert.strictEqual(wrote[0].text, 'Name it with an @\nOpen @documents at mench.com/@documents, or write @\u2060start. See #ThereAlready. Write to help@mench.com.\n\n@documents\n@NewSource');
       assert.strictEqual(wrote[1].text, 'See what it is\nRead on.\n\n@documents\n#Leaf\n#Old\n#ThereAlready'); assert.deepStrictEqual([wrote[1].me.id, wrote[1].hashtag, wrote[1].site], [tray.by ? 1 : site.id, 'Top', site], 'in the name the tray says: the site itself, where it names nobody');
+      // one that names another of the same tray in its words is written after it, and references it; two that name each other are both written; an entity the code knows by its number is named by that
+      wrote.length = 0; const two = await S.write({ pool: {}, q, pub, site, of: [], all: [{ key: 'Page', title: 'Its page', words: '@@doc ##ItsForm\n@@2' }, { key: 'ItsForm', title: 'Its form', words: 'x', refs: ['3'] }, { key: 'One', title: 'One', words: '##Other' }, { key: 'Other', title: 'Other', words: '##One' }] });
+      assert.ok(two.written.indexOf('ItsForm') < two.written.indexOf('Page') && two.written.length === 4); assert.deepStrictEqual(['Page', 'ItsForm'].map(k => wrote.find(x => x.hashtag === k).text), ['Its page\n@documents #ItsForm\n@documents\n', 'Its form\nx\n\n@about']);
     } finally { born.idsOf = was; tray.entities = entities; }
   });
 

@@ -4,15 +4,16 @@
 /* Whoever looks after a home seldom reads the connection that brought it in: a cleaner is placed in a project of their own, and the connection is shared with one above it. They still say which home an order or an
    expense is for. So they are given what it is called, and nothing else that its connection knows.
 
-     which     the listings Genie is on for that are active at their PMS, of every connection shared with a project the member is in, or with one above it
+     which     the listings Genie is on for that are active at their PMS, of every connection shared with a project the member is in, or with one above it. A multi-unit is none of them: its units are. Listings that
+               are mapped as the same arbitrage are one home, by the name it has there, since what is broken, bought or paid for in one of them is so in all (apps/3900242.js)
      found     by what is typed of its nickname, its title and its address, and of what the fields under @ListingsAreFoundBy hold, such as the check-in instructions, where the address a guest is given often stands.
                Of those only the address is looked at (addressIn): a door code beside it finds no home, so nobody comes to know one by trying. All of it is looked for here, and no page is sent it
-     shown     its nickname, that of its multi-unit, and its city
+     shown     its nickname, that of its multi-unit, its city, and what else the same home is listed as
 
    What is typed need not be whole or exact: "35 ave" finds 2131 35th Avenue, and a word of five letters or more may have one wrong. */
-const entities = require('./entities'), spaces = require('./spaces'), { made } = require('./memory');
+const entities = require('./entities'), spaces = require('./spaces'), { made } = require('./memory'), { homesOf, headsOf } = /** @type {any} */ (require('./apps/3900242'));
 const N = Number, LIST = 'ListingsAreFoundBy', KEPT = 60000;
-/** @typedef {{ id: number, h: string, t: string, parent: string, city: string, cur: string, at: number[], day?: string, next?: string, words: { w: string, n: number }[] }} Home */
+/** @typedef {{ id: number, h: string, t: string, parent: string, city: string, cur: string, at: number[], day?: string, next?: string, words: { w: string, n: number }[], also: string[], all: { id: number, h: string, t: string }[] }} Home */
 
 /* ---------- pure ---------- */
 /** a text as the words and the numbers in it, "35th Ave" as 35, th and ave @param {any} text @returns {string[]} */
@@ -50,11 +51,20 @@ function find(list, typed, most) {
 const wordsOf = r => { const out = new Map(), put = (/** @type {string[]} */ list, /** @type {number} */ n) => { for (const w of list) if (!((out.get(w) || 0) >= n)) out.set(w, n); };
   put(split(r.t + ' ' + (r.nick || '')), 3); put(split(r.address), 2); put((r.more || []).flatMap((/** @type {string} */ x) => addressIn(x, r.address)), 2); put(split(r.parent), 2); put(split(r.title), 1); return [...out].map(([w, n]) => ({ w, n })); };
 
+/** The homes some listings are: each one listing, or all that are mapped as the same arbitrage. Multi-units are left out, save as the name of such a home. A home that is listed more than once is found by the words of
+    each, and its next guest checks out when the first of theirs does @param {any[]} rows @param {{ a: number, b: number }[]} ties @returns {any[]} */
+function asOne(rows, ties) {
+  return homesOf(rows.map((/** @type {any} */ r) => ({ ...r, up: r.pid || 0 })), ties).filter((/** @type {any[]} */ of) => of.length > 1 || !of[0].multi).map((/** @type {any[]} */ of) => {
+    const [first, ...rest] = [...headsOf(of)].sort((a, b) => Number(!!a.multi) - Number(!!b.multi)), next = of.map(x => x.next).filter(Boolean).sort()[0], words = new Map(); for (const { w, n } of of.flatMap(x => x.words)) if (!((words.get(w) || 0) >= n)) words.set(w, n);
+    return { ...first, cur: first.cur || (of.find(x => x.cur) || {}).cur || '', ...(first.next === undefined ? {} : { next: next || '' }), words: [...words].map(([w, n]) => ({ w, n })), at: [...new Set(of.flatMap(x => x.at))], also: (rest.length ? rest : of.filter(x => x !== first)).map(x => x.t), all: of.map(({ id, h, t }) => ({ id, h, t })) };
+  });
+}
+
 /* `around`: the connections shared with a project the member is in or with one above it (apps/3900164.js); `choices`: the listings Genie is on for of some of a member's connections (portfolio.js) */
 /** @param {{ q: Mench.Query, around: (me: any) => Promise<any[]>, choices: (me: any, conns: number[], how: any) => Promise<any>, now?: () => number }} x */
 module.exports = ({ q, around, choices, now = Date.now }) => {
   const held = /** @type {Map<string, { at: number, run: Promise<any> }>} */ (new Map());
-  const fields = () => made('what a listing is found by', async () => (await entities.under(q, LIST)).map((/** @type {any} */ x) => N(x.id)));
+  const fields = () => made('what a listing is found by', async () => (((await entities.tree(q, LIST)) || {}).kids || []).map((/** @type {any} */ x) => N(x.id)));
   /** Every home of a member: { rows, checkouts: whether the reservations are read }, null while the listings are. `next`: each with the day its next guest checks out
       @param {any} me @param {{ next?: boolean }} [how] @returns {Promise<{ rows: Home[], checkouts?: boolean } | null>} */
   async function of(me, { next = false } = {}) {
@@ -64,19 +74,19 @@ module.exports = ({ q, around, choices, now = Date.now }) => {
   }
   /** @param {any} me @param {boolean} next */
   async function read(me, next) {
-    const conns = await around(me), p = await spaces.now(), theirs = new Set((await spaces.told(me)).map(t => t.id)), by = new Map(), out = new Map(), finds = conns.length ? await fields() : []; let checkouts = true;
+    const conns = await around(me), p = await spaces.now(), theirs = new Set((await spaces.told(me)).map(t => t.id)), by = new Map(), out = new Map(), ties = /** @type {any[]} */ ([]), finds = conns.length ? await fields() : []; let checkouts = true;
     for (const c of conns) by.set(c.creator, [...(by.get(c.creator) || []), c]);
     for (const [keeper, list] of by) {      // (read as whoever keeps the connections: the member may read none of what they brought in)
-      const got = await choices({ id: keeper }, list.flatMap((/** @type {any} */ c) => [c.id, ...(c.kin || [])]), { next, active: true, finds }); if (!got) return null; if (next && !got.checkouts) checkouts = false;
-      for (const r of got.rows) if (!out.has(r.id)) out.set(r.id, { id: r.id, h: r.h, t: r.t, parent: r.parent || '', city: r.city || '', cur: String(r.cur || '').toUpperCase(), ...(next ? { day: r.day, next: r.next } : {}), words: wordsOf(r),
+      const got = await choices({ id: keeper }, list.flatMap((/** @type {any} */ c) => [c.id, ...(c.kin || [])]), { next, active: true, finds, ties: true }); if (!got) return null; if (next && !got.checkouts) checkouts = false; ties.push(...(got.ties || []));
+      for (const r of got.rows) if (!out.has(r.id)) out.set(r.id, { id: r.id, h: r.h, t: r.t, pid: r.pid, multi: !!r.multi, parent: r.parent || '', city: r.city || '', cur: String(r.cur || '').toUpperCase(), ...(next ? { day: r.day, next: r.next } : {}), words: wordsOf(r),
         // the projects its connections are shared with, the nearest to its people first
         at: [...new Set(list.filter((/** @type {any} */ c) => [c.id, ...(c.kin || [])].some(id => (r.by || []).includes(N(id)))).flatMap((/** @type {any} */ c) => c.spaces || []).map(N))].filter(id => theirs.has(id)).sort((a, b) => spaces.level(p, b) - spaces.level(p, a)) });
     }
-    return { rows: [...out.values()], checkouts: next ? checkouts : undefined };
+    return { rows: asOne([...out.values()], ties), checkouts: next ? checkouts : undefined };
   }
-  const shown = (/** @type {Home} */ { h, t, parent, city, day, next }) => ({ h, t, parent: parent || undefined, city: city || undefined, day, next });
-  /** the one of this handle, or of exactly this nickname @param {any} me @param {any} what @param {{ next?: boolean }} [how] @returns {Promise<Home | null>} */
-  async function one(me, what, how) { const want = String(what || '').replace(/^@/, '').trim().toLowerCase(), got = want ? await of(me, how) : null; return (got && (got.rows.find(x => x.h.toLowerCase() === want) || got.rows.find(x => x.t.trim().toLowerCase() === want))) || null; }
+  const shown = (/** @type {Home} */ { h, t, parent, city, day, next, also }) => ({ h, t, parent: parent || undefined, city: city || undefined, also: also.length ? also : undefined, day, next });
+  /** the one of this handle, or of exactly this nickname, whichever of its listings that is @param {any} me @param {any} what @param {{ next?: boolean }} [how] @returns {Promise<Home | null>} */
+  async function one(me, what, how) { const want = String(what || '').replace(/^@/, '').trim().toLowerCase(), got = want ? await of(me, how) : null; return (got && (got.rows.find(x => x.all.some(y => y.h.toLowerCase() === want)) || got.rows.find(x => x.all.some(y => y.t.trim().toLowerCase() === want)))) || null; }
   /** GET /api/homes?find=&next=&is=: those that fit what is typed, as a page shows them; `is`: the one a link names @param {any} me @param {{ find?: string, next?: any, is?: string }} [query] */
   async function page(me, query = {}) {
     if (!me) return { signin: true }; const next = !!query.next, got = await of(me, { next }); if (!got) return { ok: true, loading: true, rows: [] };
@@ -92,4 +102,4 @@ module.exports = ({ q, around, choices, now = Date.now }) => {
   }
   return { of, one, page, goesTo, shown, forget: () => held.clear() };
 };
-Object.assign(module.exports, { split, addressIn, near, fits, find, wordsOf });
+Object.assign(module.exports, { split, addressIn, near, fits, find, wordsOf, asOne });

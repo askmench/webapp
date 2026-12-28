@@ -4,7 +4,7 @@
        'homepicked'                           an event on that field once a home is picked, or let go: its detail is the home, or null
        homeNamed(next)                        the home the address of the page names, ?p=its nickname, as a link in a message to a cleaner does */
   const hpAll = new Map();
-  const hpWhere = x => [x.parent, x.city].filter(Boolean).join(' · ');
+  const hpWhere = x => [x.parent, x.also ? Tx('SayWith1333', "with {}", x.also.join(', ')) : '', x.city].filter(Boolean).join(' · ');      // (also: what else the same home is listed as)
   const hpChosen = x => '<span><b>' + esc(x.t) + '</b>' + (hpWhere(x) ? '<small>' + esc(hpWhere(x)) + '</small>' : '') + '</span><button type="button" class="btn small line" data-homeclear>' + Hx('SayChange', "Change") + '</button>';
   function homeField(key, { home = null, next = false, hint = '' } = {}) {
     hpAll.set(key, { next, home, rows: null, hot: 0, turn: 0, timer: 0, note: () => '' });

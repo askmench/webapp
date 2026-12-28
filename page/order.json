@@ -40,6 +40,7 @@
  "page/writing.js",
  "apps/7256.page.js",
  "page/media.js",
+ "page/photos.js",
  "page/composer.js",
  "page/sortfollowers.js",
  "page/leftmenueditor.js",
