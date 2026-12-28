@@ -44,7 +44,7 @@ const crypto = require('crypto');
 const { PmsError } = require('./43017'), bank = require('./7930782.words');
 const LOOKS = require('../numbers')({ back: 'DaysOfPaymentsRead' });
 
-const BASE = 'https://api.stripe.com';
+const BASE = 'https://api.stripe.com', VERSION = '2022-11-15';      // VERSION: of the API, the one what is asked and read here is written for. An account goes by the version of the day it was opened, and since 2026-09-30 that one refuses payment_method_types
 const N = Number;
 const waitAtMost = ms => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
 const text = v => typeof v === 'string' ? v.trim().slice(0, 300) : '';
@@ -63,18 +63,20 @@ function form(obj, pre = '', out = new URLSearchParams()) {
 // a card as a list shows it: never its number
 const card = pm => pm && pm.id && pm.card ? { id: String(pm.id), brand: text(pm.card.brand), last4: text(pm.card.last4).slice(-4), month: N(pm.card.exp_month) || 0, year: N(pm.card.exp_year) || 0 } : null;
 
+// an amount in hundredths as Stripe counts it, and back
+const unitsOf = (cents, cur) => (WHOLE.has(String(cur).toUpperCase()) ? Math.round(cents / 100) : cents), centsOf = (units, cur) => (WHOLE.has(String(cur).toUpperCase()) ? units * 100 : units);
 // a payment as a transaction (apps/7930782.words.js): the charge, less what was given back; null where nothing of it is left, or it was never taken
 const WHOLE = new Set('BIF CLP DJF GNF JPY KMF KRW MGA PYG RWF UGX VND VUV XAF XOF XPF'.split(' '));      // the currencies Stripe counts without cents
 const paid = (c, account) => {
   const cur = text(c && c.currency).toUpperCase(), units = c && c.status === 'succeeded' && c.captured ? N(c.amount_captured ?? c.amount) - N(c.amount_refunded || 0) : 0; if (!(units > 0)) return null;
   const said = Object.entries(c.metadata || {}).filter(([, v]) => typeof v === 'string' && v && !/@|^\+?[\d\s().-]{9,}$/.test(v)).map(([k, v]) => k + ': ' + v).join(' · ').slice(0, 500), email = text(c.billing_details && c.billing_details.email).toLowerCase();
-  return { id: String(c.id), tid: String(c.id), day: new Date(N(c.created) * 1000).toISOString().slice(0, 10), cents: WHOLE.has(cur) ? units * 100 : units, cur, text: text(c.description) || text(c.calculated_statement_descriptor), details: said, acct: account, by: typeof c.customer === 'string' && c.customer ? c.customer : email ? crypto.createHash('sha256').update(email).digest('hex').slice(0, 20) : '' };
+  return { id: String(c.id), tid: String(c.id), day: new Date(N(c.created) * 1000).toISOString().slice(0, 10), cents: centsOf(units, cur), cur, text: text(c.description) || text(c.calculated_statement_descriptor), details: said, acct: account, by: typeof c.customer === 'string' && c.customer ? c.customer : email ? crypto.createHash('sha256').update(email).digest('hex').slice(0, 20) : '' };
 };
 
 // a page of Checkout whose card is only held, as the code reads it
 const held = r => {
   const pi = r && r.payment_intent && typeof r.payment_intent === 'object' ? r.payment_intent : null, ch = pi && pi.latest_charge && typeof pi.latest_charge === 'object' ? pi.latest_charge : null, c = ch && ch.payment_method_details && ch.payment_method_details.card, cur = text((r && r.currency) || (pi && pi.currency)).toUpperCase(), units = N((pi && pi.amount) || (r && r.amount_total)) || 0;
-  return { pi: pi ? String(pi.id) : '', state: r && r.status === 'open' ? 'open' : !pi ? 'gone' : pi.status === 'requires_capture' ? 'held' : pi.status === 'succeeded' ? 'taken' : 'gone', cents: WHOLE.has(cur) ? units * 100 : units, cur, until: c && N(c.capture_before) ? new Date(N(c.capture_before) * 1000).toISOString() : '', card: c ? { brand: text(c.brand), last4: text(c.last4).slice(-4) } : null, meta: (r && r.metadata) || {} };
+  return { pi: pi ? String(pi.id) : '', state: r && r.status === 'open' ? 'open' : !pi ? 'gone' : pi.status === 'requires_capture' ? 'held' : pi.status === 'succeeded' ? 'taken' : 'gone', cents: centsOf(units, cur), cur, until: c && N(c.capture_before) ? new Date(N(c.capture_before) * 1000).toISOString() : '', card: c ? { brand: text(c.brand), last4: text(c.last4).slice(-4) } : null, meta: (r && r.metadata) || {} };
 };
 
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
@@ -90,7 +92,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => ne
     async function call(method, path, body, idem) {
       for (let attempt = 1; ; attempt++) {
         let res, got = '';
-        try { lane.made++; res = await ask(base + path, { method, headers: { authorization: 'Bearer ' + key, accept: 'application/json', ...(body ? { 'content-type': 'application/x-www-form-urlencoded' } : {}), ...(idem ? { 'idempotency-key': idem } : {}) }, body: body ? form(body).toString() : undefined, signal: waitAtMost(60000) }); got = await res.text(); }
+        try { lane.made++; res = await ask(base + path, { method, headers: { authorization: 'Bearer ' + key, accept: 'application/json', 'stripe-version': VERSION, ...(body ? { 'content-type': 'application/x-www-form-urlencoded' } : {}), ...(idem ? { 'idempotency-key': idem } : {}) }, body: body ? form(body).toString() : undefined, signal: waitAtMost(60000) }); got = await res.text(); }
         catch (e) { res = null; }
         // a change that got no answer is sent again only with its own key, which Stripe takes once
         if (!res) { if ((method !== 'GET' && !idem) || attempt >= 3) throw new PmsError(Sx('SayStripeDidNotAnswer', "{Stripe} did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
@@ -113,14 +115,14 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => ne
       cards: async id => ((await call('GET', '/v1/customers/' + encodeURIComponent(id) + '/payment_methods?type=card&limit=50')).data || []).map(card).filter(Boolean),
       setDefault: (id, pm) => call('POST', '/v1/customers/' + encodeURIComponent(id), { invoice_settings: { default_payment_method: pm } }),
       detach: pm => call('POST', '/v1/payment_methods/' + encodeURIComponent(pm) + '/detach', {}),
-      setup: ({ customer, back, away }) => call('POST', '/v1/checkout/sessions', { mode: 'setup', customer, payment_method_types: ['card'], success_url: back, cancel_url: away }),
+      setup: ({ customer, back, away, says = '' }) => call('POST', '/v1/checkout/sessions', { mode: 'setup', customer, payment_method_types: ['card'], success_url: back, cancel_url: away, custom_text: says ? { submit: { message: says } } : undefined }),      // (`says`: what stands beside the button there)
       setupDone: id => call('GET', '/v1/checkout/sessions/' + encodeURIComponent(id) + '?expand[]=setup_intent'),
       // one charge, off the session, of a card kept at Stripe. `once`: the key Stripe takes it once by
       charge: ({ amount, currency, customer, pm, description, invoice, once }) => call('POST', '/v1/payment_intents', { amount, currency: String(currency).toLowerCase(), customer, payment_method: pm, off_session: 'true', confirm: 'true', description, metadata: { mench_invoice: String(invoice || '') } }, once),
       // the payment a customer made for one invoice, where one was taken: asked before it is charged, since the answer to an earlier try may have been lost on its way
       paymentOf: async (customer, invoice, from) => ((await call('GET', '/v1/payment_intents?limit=100&customer=' + encodeURIComponent(customer) + '&created%5Bgte%5D=' + from)).data || []).find(p => p && p.status === 'succeeded' && p.metadata && p.metadata.mench_invoice === invoice) || null,
       /* what somebody pays for on Stripe's own page, with their card only held there: nothing is taken before `take`. `cents`: in hundredths; `what`: what it is, for them and for the statement; `minutes`: how long that page stands; `meta`: kept with it. { id, url } */
-      hold: ({ cents, currency, what, minutes, back, away, meta }) => { const units = WHOLE.has(String(currency).toUpperCase()) ? Math.round(cents / 100) : cents, name = text(what); return call('POST', '/v1/checkout/sessions', { mode: 'payment', payment_method_types: ['card'], submit_type: 'book', line_items: { 0: { quantity: 1, price_data: { currency: String(currency).toLowerCase(), unit_amount: units, product_data: { name } } } },
+      hold: ({ cents, currency, what, minutes, back, away, meta }) => { const name = text(what); return call('POST', '/v1/checkout/sessions', { mode: 'payment', payment_method_types: ['card'], submit_type: 'book', line_items: { 0: { quantity: 1, price_data: { currency: String(currency).toLowerCase(), unit_amount: unitsOf(cents, currency), product_data: { name } } } },
         payment_intent_data: { capture_method: 'manual', description: name, metadata: meta }, metadata: meta, expires_at: Math.floor(now() / 1000) + Math.max(30, Math.min(1439, N(minutes) || 30)) * 60, success_url: back, cancel_url: away }); },
       // how that page stands: { pi: the payment, state: 'open', 'held', 'taken' or 'gone', cents, cur, until: the moment the hold ends, card: { brand, last4 }, meta }
       held: async id => held(await call('GET', '/v1/checkout/sessions/' + encodeURIComponent(id) + '?expand[]=payment_intent.latest_charge')),
@@ -149,3 +151,5 @@ module.exports.form = form;
 module.exports.card = card;
 module.exports.paid = paid;
 module.exports.held = held;
+module.exports.unitsOf = unitsOf;
+module.exports.centsOf = centsOf;

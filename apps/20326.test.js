@@ -22,6 +22,11 @@ function at(list, status = 200) { const asked = [], fetch = async url => { const
     assert.deepStrictEqual(await c.held('cs_1'), { pi: 'pi_1', state: 'held', cents: 4050, cur: 'CAD', until: '2027-01-04T12:00:00.000Z', card: { brand: 'visa', last4: '4242' }, meta: { mench_stay: 'S1' } }); await c.take('pi_1', 'k1'); await c.letGo('pi_1', 'k2'); assert.deepStrictEqual(sent.slice(-2).map(x => [x[0], x[1], x[3]]), [['POST', '/v1/payment_intents/pi_1/capture', 'k1'], ['POST', '/v1/payment_intents/pi_1/cancel', 'k2']]);
     const as = (status, pi) => stripe.held({ status, payment_intent: pi && { id: 'pi_1', status: pi, amount: 1 } }).state; assert.deepStrictEqual([as('open'), as('expired'), as('complete', 'succeeded'), as('complete', 'canceled'), stripe.held(null).state], ['open', 'gone', 'taken', 'gone', 'gone']);
   });
+  await test('a card is kept for later on a page that says what for, and every request names the version of the API it is written for, whatever the account goes by', async () => {
+    const sent = [], c = stripe({ base: 'https://stripe.test', sleep: async () => {}, fetch: async (url, o) => { sent.push([o.headers['stripe-version'], Object.fromEntries(new URLSearchParams(o.body || ''))]); return { status: 200, text: async () => '{"url":"https://checkout.test/1"}' }; } }).open({ token: 'rk_test_' + 'k'.repeat(30) });
+    await c.setup({ customer: 'cus_1', back: 'https://mench.com/gueststay?back=1', away: 'https://mench.com/gueststay?back=0', says: 'Nothing is charged now.' }); await c.setup({ customer: 'cus_1', back: 'https://mench.com/a', away: 'https://mench.com/b' });
+    assert.deepStrictEqual(sent.map(([version, b]) => [version, b.mode, b.customer, b['custom_text[submit][message]']]), [['2022-11-15', 'setup', 'cus_1', 'Nothing is charged now.'], ['2022-11-15', 'setup', 'cus_1', undefined]]); assert.deepStrictEqual([stripe.unitsOf(4050, 'cad'), stripe.unitsOf(90000, 'JPY'), stripe.centsOf(900, 'jpy'), stripe.centsOf(4050, 'CAD')], [4050, 900, 90000, 4050]);
+  });
   await test('a key that may not read payments says what it needs', async () => { const s = at([C('c1')], 403); await assert.rejects(s.kind.read(s.client, s.ctx), e => e instanceof PmsError && e.kind === 'refused' && /may not read payments/.test(e.message)); });
   if (!process.exitCode) console.log('stripe: ' + passed + ' tests passed');
 })();

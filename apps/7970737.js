@@ -205,6 +205,6 @@ module.exports = ({ q, pool, pub, pms, portfolio, write, direct = async () => ne
     return [...['early', 'late'].filter(k => offers.has(k)).map(k => { const o = list.find(x => x.key === k); return [OFFER.name(k), !o ? Sx('SayNotPossibleForThisStay3uca', "not possible for this stay") : o.cents ? Sx('SayPossibleAtForOnceAPersonHereAgreesToIt40tc', "possible at {} for {}, once a person here agrees to it", clock(o.at), money(o.cents, b.cur)) : Sx('SayPossibleAtForFreeOnceAPersonHereAgreesToIt6pu4', "possible at {} for free, once a person here agrees to it", clock(o.at))]; }),
       ...list.filter(o => o.side).map(o => [OFFER.name(o.key), o.side === 'after' ? Sx('SayTheHomeIsFreeRightAfterThisStayForNightsAtMo7nsp', "the home is free right after this stay, for {} nights at most, each {} percent less than a night of this stay, once a person here agrees to it", o.nights, o.off) : Sx('SayTheHomeIsFreeRightBeforeThisStayForNightsAtM6i7g', "the home is free right before this stay, for {} nights at most, each {} percent less than a night of this stay, once a person here agrees to it", o.nights, o.off)])];
   }
-  return { forGuest, guestDoes, page, act, count, look, hours, lines, offersOf, askedOf, withStays };
+  return { forGuest, guestDoes, page, act, count, look, hours, lines, offersOf, askedOf, accountOf, askAt, withStays };
 };
 Object.assign(module.exports, { possible, chosen, left, fits, aheadOf, nightOf, titleOf });

@@ -194,12 +194,12 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   /* For the assistant of a phone or WhatsApp number (apps/3541686.assistant.js), which answers as one space: the space as Genie AI has it, or null where no home of its is one Genie is on for; and what is
      told there of a home and a stay (`facts`, as portfolio.genieFacts gives them) with the skills in force, the nearest to what was asked first. `may`: whether whoever writes may be told a skill that says this */
   const place = async (me, space) => (await skills.spacesOf(me)).find(x => x.id === N(space)) || null;
-  // what is known of a stay, with what its guest can add to it (Upsells, apps/7970737.js, handed over once it is there)
-  let adds = null; const withAdds = x => { adds = x; };
-  const known$ = async (me, facts) => { const more = adds && facts && facts.stay ? await adds.lines(me, facts).catch(e => { log('[genie] what a guest can add to their stay was not read: ' + String(e && e.message).slice(0, 160)); return []; }) : []; return more.length ? { ...facts, stay: { ...facts.stay, facts: [...facts.stay.facts, ...more] } } : facts; };
+  // what is known of a stay as its guest may be told it by now (the page of their stay, apps/7966811.js: gate), with what they can add to it (Upsells, apps/7970737.js): both handed over once they are there
+  let adds = null, pages = null; const withAdds = x => { adds = x; }, withPages = x => { pages = x; }, gated = async facts => (pages && facts ? pages.gate(facts) : facts);
+  const known$ = async (me, all) => { const facts = await gated(all), more = adds && facts && facts.stay ? await adds.lines(me, facts).catch(e => { log('[genie] what a guest can add to their stay was not read: ' + String(e && e.message).slice(0, 160)); return []; }) : []; return more.length ? { ...facts, stay: { ...facts.stay, facts: [...facts.stay.facts, ...more] } } : facts; };
   const factsFor = async (me, p, facts, asked = '') => factsText(await known$(me, facts), { asked, wrote: await wroteOf(me, p, facts, asked) });
   async function skillsFor(me, p, facts, asked, { room, may = () => true }) {
-    const { listingId, all } = await inForce(me, p, facts), told = all.filter(s => may([s.name, s.when, s.how].join('\n')));
+    const { listingId, all } = await inForce(me, p, await gated(facts)), told = all.filter(s => may([s.name, s.when, s.how].join('\n')));
     return { text: catalogue(told, listingId, { room, about: asked }).text, kept: all.length - told.length };
   }
 
@@ -503,8 +503,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     inbox.forget(); moved();
     return 'read';
   }
-  // What waits for a person in a space: the questions guests asked on the page of their stay (apps/7966811.js, handed over once it is there), and the answers to conversations
-  let pages = null; const withPages = x => { pages = x; };
+  // What waits for a person in a space: the questions guests asked on the page of their stay (apps/7966811.js), and the answers to conversations
   const waitingFor = async (me, p) => [...(pages ? await pages.waiting(me, p).catch(e => { log('[genie] what was asked on the pages of space ' + p.id + ' was not read: ' + String(e && e.message).slice(0, 160)); return []; }) : []), ...(await waitingIn(me, p))];
   // ...the readings that stand as read, whose message is still the newest of its conversation
   async function waitingIn(me, p) {

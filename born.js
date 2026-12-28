@@ -77,6 +77,8 @@ async function intentsOf(q, tags) {
     AND bc.type = ${INTENT} AND bc.intent_in IS NOT NULL AND bc.entity_in IS NULL AND bc.entity_out IS NULL AND bc.intent_out IS NULL GROUP BY 1`, [want]);
   return new Map(rows.map(r => [String(r.line).slice(1), Number(r.id)]));
 }
+/** what an intent born with this hashtag goes by today, '' where there is none @param {Mench.Query} q @param {string} tag @returns {Promise<string>} */
+const tagOf = async (q, tag) => { const id = (await intentsOf(q, [tag])).get(String(tag).toLowerCase()), [p] = id ? await mench.intents(q, { id }, 'hashtag') : []; return p ? p.hashtag : ''; };
 /** an entity was written or renamed under this handle, or under any: it may be the one that was looked for @param {string} [handle] */
 const heard = handle => { if (handle) absent.delete(String(handle).replace(/^@/, '').toLowerCase()); else absent.clear(); };
 /** what new chains are about, as pulse.js tells it: [an entity, null, the handle it now has], or [an entity, an entity]. null: it may be any @param {[number, number | null, (string | null)?][] | null} about */
@@ -143,4 +145,4 @@ async function settle(q, { keys, apps = [] }) {
 // What was found is found again: after a merge, an entity born with a handle may be another one now
 function forget() { turn++; known.clear(); absent.clear(); }
 
-module.exports = { OWNER, BORN, IS, OWN, BIRTH, idsOf, idOf, typedOf, intentsOf, settle, forget, heard, told, lacking, kept, keep, heirOf, heirs };
+module.exports = { OWNER, BORN, IS, OWN, BIRTH, idsOf, idOf, typedOf, intentsOf, tagOf, settle, forget, heard, told, lacking, kept, keep, heirOf, heirs };

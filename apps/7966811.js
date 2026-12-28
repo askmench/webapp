@@ -12,6 +12,7 @@
                       Done, the same entity is said of the stay, written as the guest: when they arrive; the name they signed with and which version of the agreement; and the file of their photo ID. With
                       @GuestStayStepsFirst said of the space, how to get in is shown only once all of them are done
      the photo ID     is locked as it arrives (media.js takeSealed). Whoever runs the space sees it, and nobody else; no AI model is sent it. It is deleted @DaysAPhotoIDIsKept days after they leave, or once the stay is called off (tidy)
+     the deposit      is a card a guest who pays the host themselves leaves on Stripe's own page (7966811.deposit.js). Nothing is charged or held as they do. Whoever runs the space may charge it afterwards, up to the deposit, and says what for
      what is broken   is reported as Fix has it (saidapp.js report), written as the guest, for whoever looks after that home
      what is asked    is read as a guest's message is (apps/7704294.js reading), by the AI model and with the key of whoever has reading on, and kept as a reading whose place is this page (WHERE). It is answered at
                       once where whoever runs the space said that Genie AI may answer by itself, and it is as sure as they want. Anything else waits for a person, under Waiting for you: what they send stands on the
@@ -23,13 +24,14 @@ const mench = require('../ledger');
 const crypto = require('crypto');
 const often = require('../often'), together = require('../together'), born = require('../born'), named = require('../named');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
-const { inert, REF_LINE } = require('./7704290'), { WHERE, MOST, sends } = require('./7704294'), agreements = require('./7660434'), MENU = require('./7966811.menus'), { siteOf } = require('../bookings');
+const { inert, REF_LINE } = require('./7704290'), { WHERE, MOST, sends } = require('./7704294'), agreements = require('./7660434'), Deposit = require('./7966811.deposit'), { cardOf } = Deposit, MENU = require('./7966811.menus'), { siteOf } = require('../bookings');
 const { INCLUDE, MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, low = s => String(s || '').toLowerCase(), STAY = /^S[0-9a-f]{14}$/, WORD = /^[A-Za-z0-9_-]{43}$/, HOUR = /^([01]\d|2[0-3]):[03]0$/, FEATURE = 'GenieGuestReplies';
 const STEP = named(Object.fromEntries(Object.entries(MENU.GuestStaySteps).filter(([k]) => k !== '_'))), FIRST = named({ first: 'GuestStayStepsFirst' });
-const MAY = require('../numbers')({ days: 'DaysAGuestPageLasts', asks: 'QuestionsOfAGuestAnHour', near: 'DaysBeforeAStayItsKeyIsTold', keeps: 'DaysAPhotoIDIsKept' }), TRIES = 20, SHOWN = 60, ACTS = 40;      // TRIES: links that open nothing, an hour, from one address. SHOWN: the questions a page shows. ACTS: what a guest does besides asking, an hour
+const MAY = require('../numbers')({ days: 'DaysAGuestPageLasts', asks: 'QuestionsOfAGuestAnHour', near: 'DaysBeforeAStayItsKeyIsTold', keeps: 'DaysAPhotoIDIsKept' }), TRIES = 20, SHOWN = 60, ACTS = 40, DAY = 864e5;      // TRIES: links that open nothing, an hour, from one address. SHOWN: the questions a page shows. ACTS: what a guest does besides asking, an hour
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
-const plus = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10), nights = (a, z) => Math.round((Date.parse(z) - Date.parse(a)) / 864e5);
+const dayOf = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const plus = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10), nights = (a, z) => Math.round((Date.parse(z) - Date.parse(a)) / DAY);
 const wordsOf = body => String(body || '').split('\n').filter(l => !REF_LINE.test(l)).join('\n').replace(/[\u200b\u2060]/g, '').trim();      // a person's answer, without the lines that say what it answers and who reads it
 const firstName = name => { const first = String(name || '').trim().split(/\s+/)[0] || ''; return /^[\p{L}'’.-]{2,30}$/u.test(first) ? first : ''; };
 
@@ -44,6 +46,8 @@ function parts(facts, tierOf, keyOf = new Map()) {
   const take = test => all.filter(test).map(({ name, value, how }) => (how ? [name, value, how] : [name, value]));
   return { near: take(x => x.tier === 'near'), stay: take(x => x.tier !== 'near' && x.of === 'stay'), house: [...take(x => x.tier === 'confirmed' && x.of === 'home'), ...take(x => x.tier === 'anyone' && x.of === 'home')] };
 }
+// what a space asks of one guest: the deposit is for those who pay the host themselves (`pays`), and only where there is an account to charge it through
+const forOne = (asks, pays) => (pays && asks.account ? asks : { ...asks, steps: asks.steps.filter(k => k !== 'deposit') });
 /* The steps of a stay, in their order: [{ key, done, value }]. `asks`: what its space asks (asksOf); `did`: Map(a step → { value, num, time }), what the guest did (didOf); `here`: since yesterday or longer: whoever is in the
    home already is not asked when they arrive */
 const stepsOf = (asks, did, here = false) => asks.steps.map(key => ({ key, done: did.has(key), ...(did.get(key) || {}) })).filter(t => t.done || !(here && t.key === 'arrival'));
@@ -95,21 +99,23 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   }
 
   /* ---------- the steps ---------- */
-  // what a space asks of its guests: { steps: [their keys, in the order of the code], first: how to get in waits for them, agreement: the intent, 0 for none }
+  // what a space asks of its guests: { steps: [their keys, in the order of the code], first: how to get in waits for them, agreement: the intent, 0 for none, deposit: how much, account: whether a card can be charged }
   async function asksOf(p) {
-    const by = [...p.runners], rows = await mench.links(q, { type: INCLUDE, entity_in: [...STEP.keys().map(k => STEP.id(k)), FIRST.id('first')].filter(Boolean), entity_out: p.id, alone: true, creator: by }, 'l.entity_in'), on = new Set(rows.map(r => N(r.entity_in)));
+    const by = [...p.runners], rows = await mench.links(q, { type: INCLUDE, entity_in: [...STEP.keys().map(k => STEP.id(k)), FIRST.id('first')].filter(Boolean), entity_out: p.id, alone: true, creator: by }, 'l.entity_in, l.num', 'l.id'), on = new Set(rows.map(r => N(r.entity_in))), deposit = N((rows.filter(r => N(r.entity_in) === STEP.id('deposit')).pop() || {}).num) || 0;
     const [a] = STEP.id('agreement') ? await mench.links(q, { type: LISTED, entity_out: STEP.id('agreement'), entity_in: p.id, intent_in: mench.SOME, intent_out: mench.NONE, creator: by }, 'l.intent_in', 'l.id DESC', 1) : [];
-    return { steps: STEP.keys().filter(k => on.has(STEP.id(k)) && (k !== 'agreement' || a)), first: on.has(FIRST.id('first')), agreement: a ? N(a.intent_in) : 0 };
+    return { steps: STEP.keys().filter(k => on.has(STEP.id(k)) && (k !== 'agreement' || a) && (k !== 'deposit' || deposit)), first: on.has(FIRST.id('first')), agreement: a ? N(a.intent_in) : 0, deposit, account: !!(deposit && extras && await extras.accountOf(p)) };
   }
   // what the guests of these stays did: Map(stay → Map(a step → { value, num, time })). `who`: Map(stay → whom it is written as)
   async function didOf(who) {
     const out = new Map([...who.keys()].map(id => [id, new Map()])), at = new Map(STEP.keys().map(k => [STEP.id(k), k])); at.delete(0); if (!who.size || !at.size) return out;
-    for (const l of await mench.links(q, { with: { c: 'id' }, type: INCLUDE, entity_in: [...at.keys()], entity_out: [...who.keys()], alone: true, creator: [...new Set(who.values())] }, 'l.entity_in, l.entity_out, l.creator, l.value, l.num, c.time', 'l.id')) if (N(l.creator) === who.get(N(l.entity_out))) out.get(N(l.entity_out)).set(at.get(N(l.entity_in)), { value: String(l.value || ''), num: N(l.num) || 0, time: l.time });
+    for (const l of await mench.links(q, { with: { c: 'id' }, type: INCLUDE, entity_in: [...at.keys()], entity_out: [...who.keys()], alone: true, creator: [...new Set(who.values())] }, 'l.entity_in, l.entity_out, l.creator, l.value, l.num, c.time', 'l.id')) if (N(l.creator) === who.get(N(l.entity_out)) && (at.get(N(l.entity_in)) !== 'deposit' || (cardOf(l.value) || {}).pm)) out.get(N(l.entity_out)).set(at.get(N(l.entity_in)), { value: String(l.value || ''), num: N(l.num) || 0, time: l.time });
     return out;
   }
   const did = async (s, x) => (await didOf(new Map([[s.id, x.who]]))).get(s.id);
   // written as the guest, in place of what they said before
   const put = (site, s, x, key, value, num) => together(pool, async run => { const at = { type: INCLUDE, entity_in: STEP.id(key), entity_out: s.id }, had = (await mench.links(run, { ...at, alone: true, creator: x.who }, 'l.id', 'l.id')).map(r => N(r.id)), last = had.pop(); await mench.takeBack(run, site.id, x.who, had); await mench.write(run, site.id, x.who, INCLUDE, { entity_in: at.entity_in, entity_out: s.id, value, num, voids: last }); });
+  // the deposit: a card they leave (7966811.deposit.js)
+  const deposit = Deposit({ q, pub, step: () => STEP.id('deposit'), account: p => (extras ? extras.accountOf(p) : null), askAt: id => extras.askAt(id), put: (site, s, x, value, num) => put(site, s, x, 'deposit', value, num), log, now });
   // the agreement as it reads now: { id, tag, title, words: with everything it leads to, version: its newest change }, or null
   async function agreementOf(me, id) {
     if (!id) return null; const d = await context.down([id], { who: [N(me.id)] }), ids = [id], words = await context.wordsOf(d, me, true), lines = [], walk = at => (d.kids.get(at) || []).filter(k => words.has(k) && !ids.includes(k)).forEach(k => { ids.push(k); lines.push(words.get(k)); walk(k); }); walk(id);
@@ -118,19 +124,23 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   }
 
   /* ---------- the guest ---------- */
+  const cardSays = value => { const k = cardOf(value); return k && k.pm ? k.brand.replace(/^./, c => c.toUpperCase()) + ' ' + k.last4 : ''; };
+  // a reservation as a list shows it, with its currency, its guest's name and its code. null while the reservations are being read
+  const lineOf = async (me, id) => { const all = await portfolio.room(me, [id], { most: 1 }); return (all && all.get(id)) || null; };
   // whether whoever booked on this channel pays the host themselves
   const paysHost = async (s, channel) => { const booked = await portfolio.shown(s.me).catch(() => null); return !!booked && (await direct(booked.channels)).has(siteOf(channel)); };
   const channelOf = async x => { const key = new Map((await portfolio.genieTells()).map(t => [N(t.id), t.key])), f = (x.facts.stay.facts || []).find(y => y[2] && key.get(N(y[2])) === 'Channels'); return f ? f[1] : ''; };
+  const payers = async me => { const booked = await portfolio.shown(me).catch(() => null); return booked ? direct(booked.channels) : new Set(); };
   // everything a page shows, for its guest, and for whoever looks at it as they would (`preview`)
   async function shown(s, x, preview = false) {
-    const { stay, listing } = x.facts, asks = await asksOf(s.p), [done, reads, tells, agreement] = await Promise.all([did(s, x), ai.featureBy(s.me, FEATURE), portfolio.genieTells(), agreementOf(s.me, asks.agreement)]), here = x.facts.today > stay.in, steps = stepsOf(asks, done, here), held = asks.first && !here && steps.some(t => !t.done);      // (whoever is in the home already never loses sight of how to get in)
+    const { stay, listing } = x.facts, pays = await paysHost(s, await channelOf(x)), asks = forOne(await asksOf(s.p), pays), [done, reads, tells, agreement] = await Promise.all([did(s, x), ai.featureBy(s.me, FEATURE), portfolio.genieTells(), agreementOf(s.me, asks.agreement)]), here = x.facts.today > stay.in, steps = stepsOf(asks, done, here), held = asks.first && !here && steps.some(t => !t.done);      // (whoever is in the home already never loses sight of how to get in)
     const tierOf = new Map([...tells, ...x.tells].map(t => [N(t.id), t.tier])), keyOf = new Map(tells.map(t => [N(t.id), t.key])), said = key => { const f = [...(stay.facts || []), ...(listing.facts || [])].find(y => y[2] && keyOf.get(N(y[2])) === key); return f ? f[1] : ''; }, all = parts(x.facts, tierOf, keyOf);
-    const pays = await paysHost(s, said('Channels')), adds = extras && stay.phase !== 'after' ? await extras.forGuest(s, x.who, pays, said('Channels')) : null;
+    const adds = extras && stay.phase !== 'after' ? await extras.forGuest(s, x.who, pays, said('Channels')) : null;
     // what they reported that is still open, in their own words: without the name the team calls the home by, which its title begins with
     const open = !fixes || preview ? [] : (await fixes.open(s.me)).filter(f => f.who === x.who).slice(0, 20), words = new Map((open.length ? await mench.intents(q, { named: open.map(f => low(f.hashtag)), creator: x.who, body: mench.SOME }, 'hashtag, body') : []).map(r => [low(r.hashtag), String(r.body).split('\n')[0].replace(/[\u200b\u2060]/g, '')])), name = listing.t + ': ';
-    return { ok: true, space: { name: s.p.name, cover: s.p.cover || '' }, home: listing.title || listing.t, photo: listing.photo || '', guest: firstName(stay.guest), in: stay.in, out: stay.out, from: said('CheckInTime'), till: said('CheckOutTime'), cur: said('Currency'), here, nights: nights(stay.in, stay.out), phase: stay.phase, opens: stay.phase === 'before' ? plus(stay.in, -MAY.near) : '',
-      steps: steps.map(({ key, done: is, value, time }) => ({ key, done: is, ...(key === 'arrival' ? { value } : {}), ...(key === 'agreement' ? { title: agreement ? agreement.title : '', words: agreement ? agreement.words : '', version: agreement ? agreement.version : 0, name: is ? agreements.parse(value).name : '' } : {}), ...(is ? { time } : {}) })).filter(t => t.key !== 'agreement' || t.title),
-      held, keeps: MAY.keeps, ...all, stay: all.stay.filter(f => (pays ? f[2] !== 'booked' : f[2] !== 'money')), near: held ? [] : all.near, asks: !!reads, extras: adds || undefined, fixes: !!fixes && stay.phase === 'during', reported: open.map(f => ({ title: words.get(low(f.hashtag)) || '', time: f.time })).filter(f => f.title).map(f => ({ ...f, title: f.title.startsWith(name) ? f.title.slice(name.length) : f.title })), talk: preview ? [] : await talk(s) };
+    return { ok: true, space: { name: s.p.name, cover: s.p.cover || '' }, home: listing.title || listing.t, photo: listing.photo || '', guest: firstName(stay.guest), in: stay.in, out: stay.out, from: said('CheckInTime'), till: said('CheckOutTime'), cur: steps.some(t => t.key === 'deposit') ? ((await lineOf(s.me, s.id)) || {}).cur || said('Currency') : said('Currency'), here, nights: nights(stay.in, stay.out), phase: stay.phase, opens: stay.phase === 'before' ? plus(stay.in, -MAY.near) : '',
+      steps: steps.map(({ key, done: is, value, time }) => ({ key, done: is, ...(key === 'arrival' ? { value } : {}), ...(key === 'agreement' ? { title: agreement ? agreement.title : '', words: agreement ? agreement.words : '', version: agreement ? agreement.version : 0, name: is ? agreements.parse(value).name : '' } : {}), ...(key === 'deposit' ? { cents: is ? cardOf(value).most : asks.deposit, value: is ? cardSays(value) : '' } : {}), ...(is ? { time } : {}) })).filter(t => t.key !== 'agreement' || t.title),
+      held, keeps: MAY.keeps, until: x.until, policy: await born.tagOf(q, 'PrivacyPolicy').catch(() => ''), charged: preview ? [] : (await deposit.charges([s.id], [...s.p.runners])).get(s.id), ...all, stay: all.stay.filter(f => (pays ? f[2] !== 'booked' : f[2] !== 'money')), near: held ? [] : all.near, asks: !!reads, extras: adds || undefined, fixes: !!fixes && stay.phase === 'during', reported: open.map(f => ({ title: words.get(low(f.hashtag)) || '', time: f.time })).filter(f => f.title).map(f => ({ ...f, title: f.title.startsWith(name) ? f.title.slice(name.length) : f.title })), talk: preview ? [] : await talk(s) };
   }
   /* POST /api/gueststay { stay, word }: the page; with `text`, a question asked on it; with `do`, what else a guest does there: 'arrival' { at }, 'agreement' { value: the name, agree, version }, 'fix' { words, files }, 'extra', what Upsells takes
      (guestDoes): the page again, or { go }, where to pay. `page`: gives the address of this page */
@@ -139,8 +149,11 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
     const x = await known(s); if (x && x.shut) return over(); if (!x) return { ok: true, loading: true };
     if (body.text !== undefined) return ask(site, s, x, body.text); if (!body.do) return shown(s, x);
     if (!acted(s.id)) throw Object.assign(new Say(Sx('SayThatWasALotInOneHourTryAgainALittleLater0r3s', "That was a lot in one hour. Try again a little later")), { status: 429 });
+    // back from a page of Stripe: whatever they did there is written
+    if (body.do === 'back') { if (extras) await extras.guestDoes(site, { s, who: x.who }, { back: true }); await deposit.look(site, s, x); return shown(s, x); }
     if (body.do === 'extra' && extras && x.facts.stay.phase !== 'after') { const r = await extras.guestDoes(site, { s, who: x.who, pays: await paysHost(s, await channelOf(x)), home: x.facts.listing.title || x.facts.listing.t }, body, await page()); return r && r.go ? { ok: true, go: r.go } : shown(s, x); }
-    const asks = await asksOf(s.p);
+    const asks = forOne(await asksOf(s.p), await paysHost(s, await channelOf(x)));
+    if (body.do === 'deposit' && asks.steps.includes('deposit') && x.facts.stay.phase !== 'after') { const b = await lineOf(s.me, s.id); if (!b) return { ok: true, loading: true }; return { ok: true, go: await deposit.start(site, s, x, { cents: asks.deposit, cur: b.cur, until: dayOf(x.until), name: [b.guest, b.code].filter(Boolean).join(', '), back: await page() }) }; }
     if (body.do === 'arrival' && asks.steps.includes('arrival')) { const at = String(body.at || ''); if (!HOUR.test(at)) throw new Say(Sx('SayChooseATimeFromTheList', "Choose a time from the list")); await put(site, s, x, 'arrival', at); }
     else if (body.do === 'agreement' && asks.steps.includes('agreement')) {
       const a = await agreementOf(s.me, asks.agreement), c = agreements.compose(body); if (c.bad) throw new Say(c.bad); if (!a || N(body.version) !== a.version) throw new Say(Sx('SayTheAgreementChangedMeanwhileReadItAgainFirst1fdn', "The {agreement} changed meanwhile. Read it again first"));
@@ -183,8 +196,9 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   // GET /api/gueststay?stay=: the link of a stay the member reads, for the window of its reservation: { none }, { loading }, or { on, runs, space, link, until, steps }
   async function link(me, h) {
     person(me); const mine = STAY.test(h) ? await portfolio.genieFacts(me, { reservation: h }) : { stay: null }; if (!mine) return { ok: true, loading: true }; if (!mine.stay) return { ok: true, none: true };
-    const s = await stayAt(h), x = s && await known(s); if (s && !x) return { ok: true, loading: true }; if (!s || x.shut) return { ok: true, none: true };
-    return { ok: true, on: s.on, runs: await runs(me, s.p.id), space: s.p.name, link: await linkOf(s), until: x.until, steps: stepsOf(await asksOf(s.p), await did(s, x), x.facts.today > x.facts.stay.in).map(toTeam) };
+    const s = await stayAt(h), x = s && await known(s); if (s && !x) return { ok: true, loading: true }; if (!s || x.shut) return { ok: true, none: true }; const asks = forOne(await asksOf(s.p), await paysHost(s, await channelOf(x))), done = await did(s, x), runsIt = await runs(me, s.p.id), k = done.has('deposit') && cardOf(done.get('deposit').value), charged = (await deposit.charges([s.id], [...s.p.runners])).get(s.id), b = k || charged.length ? await lineOf(me, s.id) : null;
+    return { ok: true, on: s.on, runs: runsIt, space: s.p.name, link: await linkOf(s), until: x.until, steps: stepsOf(asks, done, x.facts.today > x.facts.stay.in).map(toTeam),
+      ...(b ? { deposit: { card: k ? cardSays(done.get('deposit').value) : '', most: k ? k.most : 0, cur: b.cur, from: x.facts.stay.in, may: !!k && runsIt && x.facts.today >= x.facts.stay.in, charged } } : {}) };
   }
   // GET /api/gueststay?preview=: the page of a stay the member reads, as its guest would see it
   async function preview(me, h) {
@@ -192,20 +206,20 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
     const s = mine.stay ? await stayAt(h) : null, x = s && await known(s); if (s && !x) return { ok: true, loading: true }; if (!s || x.shut) throw new Say(Sx('SayThatReservationHasNoPage', "That {reservation} has no page")); return { ...(await shown(s, x, true)), preview: true };
   }
   // a step as whoever looks after the stay is shown it: what the guest said, and never the photo itself
-  const toTeam = t => ({ key: t.key, done: t.done, ...(t.done ? { time: t.time, value: t.key === 'arrival' ? t.value : t.key === 'agreement' ? agreements.parse(t.value).name : '' } : {}) });
+  const toTeam = t => ({ key: t.key, done: t.done, ...(t.done ? { time: t.time, value: t.key === 'arrival' ? t.value : t.key === 'agreement' ? agreements.parse(t.value).name : t.key === 'deposit' ? cardSays(t.value) : '' } : {}) });
   /* GET /api/gueststay?space=: the stays to come and under way of a space, the soonest first, each with its link and how far its guest is; and what the space asks. For whoever may change the settings of its listings */
   async function page(me, { space = '' } = {}) {
     person(me); const spaces = await minds(me), want = String(space).replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want) || spaces[0]; if (!p) return { ok: true, ready: true, none: true };
     const got = await portfolio.ahead(me, {}); if (!got) return { ok: true, ready: true, loading: true }; const at = await field(), asks = await asksOf(p), on = at ? await isOn(p) : false, homes = new Set((p.listings || []).map(l => l.h)), its = got.stays.filter(b => b.listing && homes.has(b.listing.h)).sort((a, b) => a.in.localeCompare(b.in) || a.id - b.id), some = its.slice(0, 200);
-    const who = new Map(some.map(b => [b.id, N(b.who)])), done = await didOf(who), marks = new Map((at && some.length ? await mench.links(q, { type: INCLUDE, entity_in: at, entity_out: some.map(b => b.id), alone: true, creator: [...p.runners] }, 'l.entity_out, l.value', 'l.id') : []).map(l => [N(l.entity_out), String(l.value || '')])), agreement = await agreementOf(me, asks.agreement);
-    const rows = []; for (const b of some) rows.push({ h: b.h, guest: b.guest, code: b.code, listing: b.listing, in: b.in, out: b.out, ch: b.ch, link: on ? await linkOf({ on: true, id: b.id, h: b.h, mark: marks.get(b.id) || '' }) : '', steps: stepsOf(asks, done.get(b.id), got.today > b.in).map(toTeam) });
+    const who = new Map(some.map(b => [b.id, N(b.who)])), done = await didOf(who), marks = new Map((at && some.length ? await mench.links(q, { type: INCLUDE, entity_in: at, entity_out: some.map(b => b.id), alone: true, creator: [...p.runners] }, 'l.entity_out, l.value', 'l.id') : []).map(l => [N(l.entity_out), String(l.value || '')])), agreement = await agreementOf(me, asks.agreement), pays = asks.deposit ? await payers(me) : new Set();
+    const rows = []; for (const b of some) rows.push({ h: b.h, guest: b.guest, code: b.code, listing: b.listing, in: b.in, out: b.out, ch: b.ch, link: on ? await linkOf({ on: true, id: b.id, h: b.h, mark: marks.get(b.id) || '' }) : '', steps: stepsOf(forOne(asks, pays.has(siteOf(b.ch))), done.get(b.id), got.today > b.in).map(toTeam) });
     return { ok: true, ready: true, may: true, spaces: spaces.map(x => ({ handle: x.handle, name: x.name })), space: p.handle, runs: !!p.runs, can: !!at, on: !!on, today: got.today, rows, more: its.length - some.length, near: MAY.near, lasts: MAY.days, keeps: MAY.keeps,
-      asks: { steps: asks.steps, first: asks.first, agreement: agreement ? { tag: agreement.tag, title: agreement.title } : null } };
+      asks: { steps: asks.steps, first: asks.first, deposit: asks.deposit, account: !!(extras && await extras.accountOf(p)), agreement: agreement ? { tag: agreement.tag, title: agreement.title } : null } };
   }
   // the number beside its tab: the guests who arrive in the next days and still have something to do. null while the reservations are being read
   async function count(me) {
     if (!me || me.viaKey) return null; let n = 0; const got = await portfolio.ahead(me, {}); if (!got) return null; if (!got.stays.length || !(await field())) return 0;
-    for (const p of await minds(me)) { if (!(await isOn(p))) continue; const asks = await asksOf(p); if (!asks.steps.length) continue; const homes = new Set((p.listings || []).map(l => l.h)), soon = got.stays.filter(b => b.listing && homes.has(b.listing.h) && b.in >= got.today && b.in <= plus(got.today, MAY.near)), done = await didOf(new Map(soon.map(b => [b.id, N(b.who)]))); n += soon.filter(b => stepsOf(asks, done.get(b.id)).some(t => !t.done)).length; }
+    for (const p of await minds(me)) { if (!(await isOn(p))) continue; const asks = await asksOf(p), pays = asks.deposit ? await payers(me) : new Set(); if (!asks.steps.length) continue; const homes = new Set((p.listings || []).map(l => l.h)), soon = got.stays.filter(b => b.listing && homes.has(b.listing.h) && b.in >= got.today && b.in <= plus(got.today, MAY.near)), done = await didOf(new Map(soon.map(b => [b.id, N(b.who)]))); n += soon.filter(b => stepsOf(forOne(asks, pays.has(siteOf(b.ch))), done.get(b.id)).some(t => !t.done)).length; }
     return n;
   }
   // when guests said they arrive, of these stays, for Today: Map(stay → '15:30'). `who`: Map(stay → its guest)
@@ -214,12 +228,16 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   async function idOf(me, h) { person(me); const s = await stayAt(h), x = s && await known(s); if (!s || !(await runs(me, s.p.id))) throw new pub.Refuse(Sx('SayOnlyWhoeverRunsTheSpaceSeesThat', "Only whoever runs the {space} sees that")); return x && !x.shut ? ((await did(s, x)).get('photo') || {}).value || '' : ''; }
   // whether the guests of a space have pages
   async function isOn(p) { const at = await field(); return at ? !!(await mench.links(q, { type: INCLUDE, entity_in: at, entity_out: p.id, alone: true, creator: [...p.runners] }, '1', '', 1)).length : undefined; }
-  /* POST /api/gueststay/set { do: 'pages', space, on, confirmed } the pages of a space; { do: 'step', space, step, on } what it asks, the agreement with `intent`, a hashtag; { do: 'first', space, on } how to get in waits for the steps;
-     { do: 'link', stay, confirmed } a new link in place of the one there is */
+  /* POST /api/gueststay/set { do: 'pages', space, on, confirmed } the pages of a space; { do: 'step', space, step, on } what it asks, the agreement with `intent`, a hashtag, the deposit with `price`, how much; { do: 'first', space, on } how to get in waits for the steps;
+     { do: 'link', stay, confirmed } a new link in place of the one there is; { do: 'charge', stay, price, why, confirmed } a charge of the deposit of a stay */
   async function set(site, me, body = {}) {
-    person(me); const at = await field(), said = (what, id, value, off = false) => together(pool, async run => { const had = (await mench.links(run, { type: INCLUDE, entity_in: what, entity_out: id, alone: true }, 'l.id', 'l.id')).map(r => N(r.id)), last = off ? undefined : had.pop(); await mench.takeBack(run, site.id, me.id, had); if (!off) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: what, entity_out: id, value, voids: last }); });
-    if (body.do === 'link') {
-      const s = await stayAt(String(body.stay || '')); if (!at || !s || !(await portfolio.genieFacts(me, { reservation: s.h }) || {}).stay) throw new Say(Sx('SayThatReservationHasNoPage', "That {reservation} has no page")); if (!(await runs(me, s.p.id))) throw new Say(Sx('SayOnlyWhoeverRunsMakesANewLink9ela', "Only whoever runs {} makes a new link", s.p.name));
+    person(me); const at = await field(), said = (what, id, value, off = false, num = undefined) => together(pool, async run => { const had = (await mench.links(run, { type: INCLUDE, entity_in: what, entity_out: id, alone: true }, 'l.id', 'l.id')).map(r => N(r.id)), last = off ? undefined : had.pop(); await mench.takeBack(run, site.id, me.id, had); if (!off) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: what, entity_out: id, value, num, voids: last }); }), cents = Math.round(N(body.price) * 100);
+    if (body.do === 'link' || body.do === 'charge') {
+      const s = await stayAt(String(body.stay || '')); if (!at || !s || !(await portfolio.genieFacts(me, { reservation: s.h }) || {}).stay) throw new Say(Sx('SayThatReservationHasNoPage', "That {reservation} has no page")); if (!(await runs(me, s.p.id))) throw new Say(body.do === 'link' ? Sx('SayOnlyWhoeverRunsMakesANewLink9ela', "Only whoever runs {} makes a new link", s.p.name) : Sx('SayOnlyWhoeverRunsChargesADeposit9ynw', "Only whoever runs {} charges a deposit", s.p.name));
+      if (body.do === 'charge') {
+        const x = await known(s), b = x && !x.shut ? await lineOf(me, s.id) : null; if (!x || (!x.shut && !b)) throw new Say(Sx('SayThatStayIsStillBeingReadTryAgainInAMoment50zq', "That stay is still being read. Try again in a moment")); if (x.shut) throw new Say(Sx('SayThatReservationHasNoPage', "That {reservation} has no page")); if (x.facts.today < x.facts.stay.in) throw new Say(Sx('SayTheirStayHasNotBegunYet', "Their stay has not begun yet"));
+        if (body.confirmed !== true) throw new Say(Sx('SayThisChargesTheirCardConfirmThatFirst9fhr', "This charges their card: confirm that first")); await deposit.charge(site, me, s, x, { cur: b.cur, cents, why: body.why, home: x.facts.listing.title || x.facts.listing.t }); moved(); return link(me, s.h);
+      }
       if (body.confirmed !== true) throw new Say(Sx('SayTheLinkThatWasGivenOutStopsWorkingConfirmTha2y86', "The link that was given out stops working: confirm that first")); await said(at, s.id, mark()); log('[gueststay] member ' + me.id + ' made a new link for the page of entity ' + s.id); return link(me, s.h);
     }
     const want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = (await minds(me)).find(x => x.handle.toLowerCase() === want), on = body.on === true; if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours")); if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhatItsGuestsSeeAndAre7bpb', "Only whoever runs {} decides what its {guests} see and are asked", p.name));
@@ -230,21 +248,36 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
         const tag = String(body.intent || '').trim().replace(/^.*\//, '').replace(/^#/, ''), [i] = tag ? await mench.intents(q, { named: tag, body: mench.SOME }, 'id') : [], a = i && await agreementOf(me, N(i.id)); if (!a) throw new Say(Sx('SayNameTheAgreementByItsHashtagAnIntentYouCanRe6akn', "Name the {agreement} by its {hashtag}: {an intent} you can read"));
         const list = { type: LISTED, entity_out: STEP.id('agreement'), entity_in: p.id, intent_out: mench.NONE }; await together(pool, async run => { const had = (await mench.links(run, { ...list, intent_in: mench.SOME }, 'l.id', 'l.id')).map(r => N(r.id)), last = had.pop(); await mench.takeBack(run, site.id, me.id, had); await mench.write(run, site.id, me.id, LISTED, { entity_out: list.entity_out, entity_in: p.id, intent_in: a.id, voids: last }); });
       }
-      await said(STEP.id(body.step), p.id, undefined, !on);
+      if (body.step === 'deposit' && on && (!(cents >= 100 && cents <= 1e6))) throw new Say(Sx('SaySayHowMuchBetween1And100000bua', "Say how much, between 1 and 10,000"));
+      await said(STEP.id(body.step), p.id, undefined, !on, body.step === 'deposit' && on ? cents : undefined);
     } else throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
     log('[gueststay] member ' + me.id + ' set ' + body.do + (body.step ? ' ' + body.step : '') + ' ' + (on ? 'on' : 'off') + ' for space ' + p.id); moved(); return page(me, { space: p.handle });
   }
   // the file of a photo ID, deleted for good: not while it stands with another stay, whose guest sent the very same one
   async function forget(name, link = 0) { const at = STEP.id('photo'); if (!files || !name || (await mench.links(q, { type: INCLUDE, entity_in: at, value: name, id: { not: [N(link)] }, alone: true }, '1', '', 1)).length) return; await files.remove(name); }
-  /* @JobErasePhotoIDs: a photo ID is deleted some days after its guest left, and once the stay was called off: the file, and that it stands with the stay. What it did, in words, or '' */
+  // what guests did of one step and still stands, of every stay: the links, with the handle of each stay. `more`: which of them
+  const stands = async (key, more) => { const at = STEP.id(key); return at ? (await mench.links(q, { with: { c: 'id', u: 'entity_out' }, type: INCLUDE, entity_in: at, alone: true, ...more }, 'l.id, l.creator, l.num, l.value, l.entity_out, u.handle', 'l.id', 500)).filter(l => STAY.test(l.handle)) : []; };
+  // whether a stay is over since more than some days, or was called off. false while it is still being read: at the next turn
+  async function past(h, days) { const s = await stayAt(h), f = s && await portfolio.genieFacts(s.me, { reservation: s.h }); if (s && !f) return false; const stay = f && f.stay; return !(stay && stay.booked && stay.out && f.today <= plus(stay.out, days)); }
+  /* @JobErasePhotoIDs: some days after a guest left, and once the stay was called off, the photo of their ID is deleted, the file and that it stands with the stay, and the card they left is taken off at Stripe. What it did, in words, or '' */
   async function tidy(site) {
-    const at = STEP.id('photo'); if (!at || !files) return ''; let n = 0;
-    for (const l of await mench.links(q, { with: { u: 'entity_out' }, type: INCLUDE, entity_in: at, alone: true, value: mench.SOME }, 'l.id, l.creator, l.value, l.entity_out, u.handle', 'l.id', 500)) {
-      if (!STAY.test(l.handle)) continue; const s = await stayAt(l.handle), f = s && await portfolio.genieFacts(s.me, { reservation: s.h }); if (s && !f) continue;      // (still being read: at the next turn)
-      const stay = f && f.stay; if (stay && stay.booked && stay.out && f.today <= plus(stay.out, MAY.keeps)) continue;
-      await forget(l.value, l.id); await mench.takeBack(q, site.id, N(l.creator), [N(l.id)]); n++;
-    }
-    return !n ? '' : n === 1 ? Sx('Say1PhotoIDWasDeleted1zfm', "1 photo ID was deleted") : Sx('SayPhotoIDsWereDeleted1dcs', "{} photo IDs were deleted", n);
+    let n = 0, cards = 0; for (const l of files ? await stands('photo', { value: mench.SOME }) : []) if (await past(l.handle, MAY.keeps)) { await forget(l.value, l.id); await mench.takeBack(q, site.id, N(l.creator), [N(l.id)]); n++; }
+    for (const l of await stands('deposit', { value: { match: '^cus_' } })) if (await past(l.handle, MAY.days) && await deposit.drop(site, l).catch(e => { if (!e || !e.kind) throw e; log('[gueststay] a card could not be taken off yet: ' + String(e.message).slice(0, 160)); return false; })) cards++;
+    return [!n ? '' : n === 1 ? Sx('Say1PhotoIDWasDeleted1zfm', "1 photo ID was deleted") : Sx('SayPhotoIDsWereDeleted1dcs', "{} photo IDs were deleted", n), !cards ? '' : cards === 1 ? Sx('Say1CardWasTakenOff7sk7', "1 card was taken off") : Sx('SayCardsWereTakenOff5wva', "{} cards were taken off", cards)].filter(Boolean).join('. ');
+  }
+  // the cards guests went to leave at Stripe in the last day, and did not come back from (beside what Upsells looks for, @JobUpsellHolds). How many were left, in words, or ''
+  async function look(site) {
+    let n = 0; for (const l of await stands('deposit', { value: { match: '^cus_' }, 'c.time': { over: new Date(now() - DAY - 36e5) } })) { const s = await stayAt(l.handle); if (s && await deposit.look(site, s, { who: N(l.creator) }).catch(e => { if (!e || !e.kind) throw e; return false; })) n++; }
+    return !n ? '' : n === 1 ? Sx('Say1GuestLeftACardForTheDeposit4pqt', "1 {guest} left a card for the deposit") : Sx('SayGuestsLeftACardForTheDeposit2x4f', "{} {guests} left a card for the deposit", n);
+  }
+
+  /* What Genie AI is told of the guest it answers, wherever they write (apps/7704294.js): what their page still asks of them, and how to get in only once their page says it too. `facts`: as portfolio.genieFacts gives them */
+  async function gate(facts) {
+    const st = facts && facts.stay, s = st && st.booked && st.phase && st.phase !== 'after' ? await stayAt(st.h) : null; if (!s || !s.on) return facts;
+    const x = { facts, who: N(st.who) || s.conn }, asks = forOne(await asksOf(s.p), await paysHost(s, await channelOf(x))), here = facts.today > st.in, left = stepsOf(asks, await did(s, x), here).filter(t => !t.done); if (!left.length) return facts;
+    const held = asks.first && !here, near = new Set(held ? [...await portfolio.genieTells(), ...await genie.tellsFor(s.p)].filter(t => t.tier === 'near').map(t => N(t.id)) : []), keep = list => (list || []).filter(f => !near.has(N(f[2])));
+    const more = [[Sx('SayStillToDoOnThePageOfTheirStay', "Still to do on the page of their stay"), left.map(t => STEP.name(t.key)).join(', ')], ...(held ? [[Sx('SayHowToGetIn', "How to get in"), Sx('SayItStandsOnThatPageFromDaysBeforeTheyArriveOn4ap4', "it stands on that page from {} days before they arrive, once all of this is done", MAY.near)]] : [])];
+    return { ...facts, listing: facts.listing && { ...facts.listing, facts: keep(facts.listing.facts) }, stay: { ...st, facts: [...keep(st.facts), ...more] } };
   }
 
   /* ---------- what waits for a person ---------- */
@@ -270,6 +303,6 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
     let said = id; if (words !== reply) said = N((await pub.publish(pool, q, { site, me, text: [inert(words), '+#' + k.tag, ';@' + s.p.handle].join('\n') })).id);      // in words of their own: a reply to the reading, as open as the reading is
     await genie.stand(site, me.id, id, id, words === reply ? 'sent' : 'edited', said); log('[gueststay] member ' + me.id + ' answered #' + k.tag + (words === reply ? ' as Genie AI wrote it' : ', in words of their own')); moved(); return { ok: true, state: 'sent' };
   }
-  return { guest, photo, link, preview, page, count, arrivals, idOf, set, isOn, tidy, waiting, act, stayAt, minds, wordOf, asksOf };
+  return { guest, photo, link, preview, page, count, arrivals, idOf, set, isOn, tidy, look, gate, waiting, act, stayAt, minds, wordOf, asksOf };
 };
 Object.assign(module.exports, { parts, wordsOf, stepsOf, firstName });

@@ -21,7 +21,7 @@
   document.addEventListener('click', async e => {
     const b = e.target.closest && e.target.closest('[data-upsask], [data-upsoff]'); if (!b || !gs$.r) return; if (b.dataset.upsoff) { if (await sure(Tx('SayCallItOff25df', "Call it off?"), Tx('SayCallItOff', "Call it off"), Tx('SayNothingIsCharged2c27', "Nothing is charged."))) await gyDo({ do: 'extra', off: b.dataset.upsoff }, 'upsnote', Tx('SayOneMoment92e5', "One moment…")); return; }
     const li = b.closest('[data-upsoffer]'), k = li.querySelector('[data-upsn]'), nights = k ? Number(k.value) : 0, r = await gyDo({ do: 'extra', key: li.dataset.upsoffer, side: li.dataset.side, nights, cents: Number(li.dataset.cents) * (nights || 1) }, 'upsnote', Tx('SayOneMoment92e5', "One moment…")); if (!r) return;
-    if (r.go) { try { sessionStorage.setItem('mench.stay', location.hash); } catch (err) { /* their link opens the page again */ } location.href = r.go; return; } gyNote('upsnote', Tx('SayKnowsAboutItWhatTheySayStandsHere5o3p', "{} knows about it. What they say stands here.", r.space.name));
+    if (gyAway(r)) return; gyNote('upsnote', Tx('SayKnowsAboutItWhatTheySayStandsHere5o3p', "{} knows about it. What they say stands here.", r.space.name));
   });
 
   /* ---- the tab of Reservations ---- */

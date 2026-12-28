@@ -1432,7 +1432,7 @@ const documents = require('./apps/44348')({ q, tree: (site, tag, me, o) => api.t
   cards: async (ids, me) => present(await mench.intents(q, { id: ids, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', me ? me.id : 0)} AS granted`)) });
 // Genie Home (apps/7970506.js): what Genie does, as the home page of a site: a tree of intents, with what can be connected today and what it costs
 const genieHome = require('./apps/7970506')({ q, read: documents.read, shelf: () => pms.shelf(), models: () => agents.tiles(null), percent: require('./apps/5733853.billing').percentOf, esc: s => esc(s) });
-const explained = async () => { const id = (await born.intentsOf(q, ['about'])).get('about'), [p] = id ? await mench.intents(q, { id }, 'hashtag') : []; return p ? p.hashtag : ''; };
+const explained = () => born.tagOf(q, 'about');
 
 // A handle or a hashtag that changed keeps leading to its entity or intent: every chain that wrote the entity or the intent is
 // still on the ledger under the name it had then. The newest chain written under an old name says whose it was; the
@@ -2804,8 +2804,8 @@ jobs.add({ key: 'JobPictures', app: 'BackgroundView', single: true, run: () => p
 jobs.add({ key: 'JobTidyIndexes', app: 'BackgroundView', single: true, run: ({ by }) => tidyIndexes(!!by) });      // once a month, at night; at once where an administrator asks for it (db/keep.js)
 jobs.add({ key: 'JobAppServers', app: 'Connectors', single: true, run: ({ by }) => appServers.look({ all: !!by }) });      // the apps with a server of their own are asked how a member gets in
 jobs.add({ key: 'JobConnectorBuilds', app: 'Connectors', single: true, run: () => pms.builds() });      // a connector somebody approved is built, one after another (apps/3900164.builds.js)
-jobs.add({ key: 'JobUpsellHolds', app: 'Upsells', single: true, run: () => upsells.look({ id: HOME.id }) });      // what guests paid for on Stripe's page and did not come back from (apps/7970737.js)
-jobs.add({ key: 'JobErasePhotoIDs', app: 'YourStay', single: true, run: () => guestStay.tidy({ id: HOME.id }) });      // the photo IDs of guests who left are deleted (apps/7966811.js)
+jobs.add({ key: 'JobUpsellHolds', app: 'Upsells', single: true, run: async () => [await upsells.look({ id: HOME.id }), await guestStay.look({ id: HOME.id })].filter(Boolean).join('. ') });      // what guests did on Stripe's page and did not come back from: the cards held for what they asked for (apps/7970737.js), and those left for a deposit (apps/7966811.js)
+jobs.add({ key: 'JobErasePhotoIDs', app: 'YourStay', single: true, run: () => guestStay.tidy({ id: HOME.id }) });      // the photo IDs of guests who left are deleted, and their cards taken off (apps/7966811.js)
 jobs.add({ key: 'JobNextCheckouts', app: 'Operations', single: true, run: () => saidApps.schedule({ id: HOME.id }) });      // what was ordered for a home's next checkout gets its day once there is one (saidapp.js)
 jobs.add({ key: 'JobExchangeRates', app: 'Financials', single: true, run: () => rates.read() });      // what each currency money is in is worth in US dollars (rates.js)
 jobs.add({ key: 'JobTestCases', app: 'TestCases', single: true, run: () => testCasesByClock() });

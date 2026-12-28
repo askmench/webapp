@@ -3,5 +3,5 @@
 'use strict';
 module.exports = {
   // what a guest can be asked to do before they arrive, in the order they are asked
-  GuestStaySteps: { _: 'names tips', arrival: 'GuestStayArrival', agreement: 'GuestStayAgreement', photo: 'GuestStayID' },
+  GuestStaySteps: { _: 'names tips', arrival: 'GuestStayArrival', agreement: 'GuestStayAgreement', photo: 'GuestStayID', deposit: 'GuestStayDeposit' },
 };
