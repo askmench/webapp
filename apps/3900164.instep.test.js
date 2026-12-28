@@ -72,6 +72,12 @@ const min = m => new Date(T0 + m * MINUTE).toISOString();
     assert.strictEqual(w.s.readSince(7, 'Reservations', 'any', w.t - 5000), true, 'and whatever changed before it began was in it');
   });
 
+  await test('what is read on the clock does not wait for a proof, nor a proof for it, and there are never more than two at once', () => {
+    const run = (how, state = 'running', what = 'import') => ({ how, state, what }), room = instepOf.room;
+    assert.deepStrictEqual([room([], 'sync'), room([run('proof')], 'sync'), room([run('sync')], 'proof'), room([run('')], 'sync')], [true, true, true, true]);
+    assert.deepStrictEqual([room([run('sync')], 'sync'), room([run('proof')], 'proof'), room([run('proof'), run('sync')], 'sync'), room([run(''), run('update')], 'proof')], [false, false, false, false]);
+    assert.deepStrictEqual([room([run('sync', 'done'), run('proof', 'failed')], 'sync'), room([run('', 'running', 'preview'), run('proof')], 'sync')], [true, true], 'one that ended, and a preview, take no room');
+  });
   await test('what the app holds is compared with what stood here as the change was made', () => {
     const ch = { set: { Title: 'New', MinNights: '3', Summary: 'Same as there' }, from: { Title: 'Old', MinNights: '2', Summary: '' } };
     assert.deepStrictEqual(sides.elsewhere(ch, { Title: 'Old', MinNights: 2 }), {}, 'nobody changed it there'); assert.deepStrictEqual(sides.elsewhere(ch, { Title: 'Theirs', MinNights: 2, Summary: 'Same as there' }), { Title: 'Theirs' }); assert.deepStrictEqual(sides.elsewhere(ch, { MinNights: 2 }), { Title: '' }, 'emptied there');

@@ -2,8 +2,8 @@
 // Its maker is stood in for by a function that answers as platform.claude.com says it does.
 'use strict';
 const assert = require('assert'), test = require('node:test');
-require('../skills').stub();
 const adapter = require('./7964246'), URL$ = 'https://api.anthropic.com/v1/claude_code/routines/trig_01ABC/fire', TOKEN = 'sk-ant-oat01-abcdefghijklmnop', creds = { url: URL$, token: TOKEN };
+require('../skills').stub();      // once the file has said which skill it reads
 const world = (status = 0) => { const asked = []; return { asked, of: adapter({ call: async (url, how) => { asked.push([url, how]); if (status) return { status, data: { type: 'error', error: { message: 'no to ' + TOKEN } } }; const long = how.body.text.length > 65536; return long ? { status: 400, data: { error: { message: 'text: at most 65536 characters' } } } : { status: 200, data: { type: 'routine_fire', claude_code_session_id: 'session_1', claude_code_session_url: 'https://claude.ai/code/session_1' } }; } }) }; };
 
 test('only the address of a task at its maker is asked, and only with the token of a task', () => {

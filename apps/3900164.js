@@ -1454,8 +1454,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
      The clock is the wall's, shifted for each connection by its id, so two connections do not come due in the same
      minute and nothing has to be kept: after a restart a kind is read at its next turn (at once, if its turn came in
      the ten minutes before). The kinds of one connection that are due together are read in one run. One such run at
-     a time for the whole server, and none while two runs of any kind are under way. One that changed nothing writes
-     nothing. */
+     a time for the whole server, beside the proof of another connection at the most, and none while two runs of any kind
+     are under way. One that changed nothing writes nothing. */
   const PACE = require('../numbers')({ GuestReviews: 'MinutesBetweenReadsOfReviews', PMSBlocks: 'MinutesBetweenReadsOfBlockedNights', Reservations: 'MinutesBetweenReadsOfReservations',
   Conversations: 'MinutesBetweenReadsOfConversations', PMSTasks: 'MinutesBetweenReadsOfPMSTasks' });
   const quick = speed > 0 ? speed : 1;                       // 1 but in a check, where an hour passes in seconds
@@ -1468,7 +1468,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     says: [Sx('SayNothingNewComesInFromItWhatCameBeforeIsStill2ah7', "Nothing new comes in from it: {}. What came before is still here.", b.says.replace(/[.\s]+$/, '')), b.how === 'signin' ? Sx('SayOpenItInConnectorsAndPressSignInAgain5qv0', "Open it in {Connectors} and press {[Sign in again]}.") : b.how === 'key' ? Sx('SayOpenItInConnectorsAndTypeTheNewKey8oy1', "Open it in {Connectors} and type the new key.") : Sx('SayItIsAskedAgainByItselfIfIsWellTakeTheConnect0fmw', "It is asked again by itself. If {} is well, take the {connection} away and connect it anew.", conn.pms ? conn.pms.name : conn.name), Sx('SayThisTaskIsFinishedByItselfOnceItWorksAgain21ia', "This {task} is finished by itself once it works again.")] }) });
   const keeping = require('./3900164.keeps')({ q, write: f => write(f), home: () => N(home), now, log, may: async me => allowed(me, await ids()), settle: over('keptbynobody', () => Sx('SaySomebodyKeepsItAgain48rf', "Somebody keeps it again.")), task: async (conn, people, days) => says$('keptbynobody')(conn, { to: people, due: new Date(now() + days * 86400000).toISOString().slice(0, 10),
     title: Sx('SayTakeOver0h3e', "Take over {}", conn.name), says: [Sx('SayWhoeverKeptItIsInNoneOfItsSpacesAnyMoreItGoe9rrf', "Whoever kept it is in none of its {spaces} any more. It goes on working for {} days, and then it stops.", days), Sx('SayOpenItInConnectorsAndPressTakeItOverYouTypeA4r3h', "Open it in {Connectors} and press Take it over. You type a key of your own, or sign in, and everything it brought in stays."), Sx('SayThisTaskIsFinishedByItselfOnceSomebodyDid2agx', "This {task} is finished by itself once somebody did.")] }) });
-  const instep = require('./3900164.instep')({ fared: (conn, e) => (e ? trouble.wrong(conn, e) : trouble.right(conn)), q, write: f => write(f), add: (...a) => add(...a), engine, kinds: async (at, conn) => (await lastKinds(at, conn)).kinds, client: (conn, me, at) => clientOf({ id: conn.site }, me, at, conn),
+  const INSTEP = require('./3900164.instep'), instep = INSTEP({ fared: (conn, e) => (e ? trouble.wrong(conn, e) : trouble.right(conn)), q, write: f => write(f), add: (...a) => add(...a), engine, kinds: async (at, conn) => (await lastKinds(at, conn)).kinds, client: (conn, me, at) => clientOf({ id: conn.site }, me, at, conn),
     read: (...a) => readSoon(...a), soon: (...a) => again(...a), waits: (...a) => waits(...a), ours: e => e instanceof Say, faster: quick, log, now });
   const paceOf = (adapter, born) => N(adapter && adapter.pace && adapter.pace[born]) || PACE[born] || READS.rest;
   const slotOf = (connId, pace, t) => Math.floor((t * quick / 60000 + (N(connId) * 7919) % pace) / pace);
@@ -1531,8 +1531,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
           const proof = due.length ? null : await instep.due(at, conn, reads);      // the proof of the day: one kind at a time
           if (proof) due.push(proof);
           if (!due.length) continue;
-          const under = [...runs.values()].filter(x => x.state === 'running' && x.what === 'import');
-          if (under.length >= 2 || under.some(x => x.how === 'sync' || x.how === 'proof')) continue;      // it stays due, and is started at a later look
+          if (!INSTEP.room([...runs.values()], proof ? 'proof' : 'sync')) continue;      // it stays due, and is started at a later look
           if (adapter.signin && !(await openOf(q, conn, at.pmsaccount))) continue;      // not signed in to at its maker yet
           const first = due.some(k => unread.has(conn.id + ':' + k.born)), { kinds } = await lastKinds(at, conn);
           const pick = kinds.filter(k => (M.KINDS[k.born] || {}).as === 'self' || due.some(d => d.born === k.born));

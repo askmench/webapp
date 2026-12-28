@@ -13,7 +13,7 @@
 //                request to one account goes through one lane here: one a second (half the minute's limit), two at once
 //                at most, slower when Guesty says little is left, and still for as long as Guesty says after a 429.
 'use strict';
-const lanes = require('../lanes');
+const lanes = require('../lanes'), handover = require('../handover');
 const crypto = require('crypto');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const { AIRBNB, BOOKING, VRBO } = require('../ids'), M = require('./3900164.pmsmodel');
@@ -448,23 +448,24 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   }
   // Every conversation with its messages. Guesty answers for the messages one conversation at a time, and its list carries no time of the
   // last one, so a conversation that the ledger holds is asked for again only where something may be missing: it is still in play
-  // (see convLive), or Guesty says it is unread while the newest message held of it is not the guest's. Once in twenty hours at the most
-  // while the server runs. (A message that is sent now comes by itself: Guesty calls.)
-  const asked = new Map();
+  // (see convLive), or Guesty says it is unread while the newest message held of it is not the guest's. Once in twenty hours at the most.
+  // (A message that is sent now comes by itself: Guesty calls.) Asking for all of them takes longer than a server often runs, so which ones
+  // were read is handed to the next server, and it goes on from there
+  const asked = handover.map('conversations', new Map());
   async function* allConversations(c, ctx) {
+    for (const [key, at] of asked) if (at < now() - 20 * 36e5) asked.delete(key);
     for await (const page of c.cursor('/communication/conversations', {}, { size: 100, list: d => d.conversations || [] })) {
-      const rows = [];
+      const rows = [], read = [];
       for (const cv of page.rows) {
         if (!cv || !cv._id) continue;
         const key = (ctx && ctx.account ? ctx.account.id : '') + ':' + cv._id, state = ctx && ctx.known ? await ctx.known('Conversations', cv._id) : 'new';
-        if (state !== 'new' && !((convLive(cv, now()) || (state === 'ours' && pick(cv, 'state', 'read') === false)) && !(asked.get(key) > now() - 20 * 36e5))) { rows.push({ _id: cv._id, unchanged: true }); continue; }
+        if (state !== 'new' && !((convLive(cv, now()) || (state === 'ours' && pick(cv, 'state', 'read') === false)) && !asked.has(key))) { rows.push({ _id: cv._id, unchanged: true }); continue; }
         try { cv.posts = await messagesOf(c, cv._id); }
         catch (e) { if (!(e instanceof PmsError) || e.kind !== 'missing') throw e; cv.posts = []; }      // Guesty answers 404 for a conversation with no message
-        if (asked.size > 60000) asked.clear();
-        asked.set(key, now());
-        rows.push(cv);
+        read.push(key); rows.push(cv);
       }
       if (rows.length) yield rows;
+      for (const key of read) asked.set(key, now());      // (once they are written: what a server read and did not write any more is read again)
     }
   }
 

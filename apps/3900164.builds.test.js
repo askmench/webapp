@@ -2,8 +2,8 @@
 // Mench, Claude Code and the branch it pushes to are stood in for by what each of them would say.
 'use strict';
 const assert = require('assert'), test = require('node:test'), fs = require('fs'), path = require('path');
-require('../skills').stub();
 const Said = require('./3900164.said'), M = require('./3900164.pmsmodel'), Builds = require('./3900164.builds'), { look } = require('../tools/connector');
+require('../skills').stub();      // once each file has said which skills it reads
 const low = s => String(s).toLowerCase(), EXAMPLE = fs.readFileSync(path.join(__dirname, '../docs/connector.md'), 'utf8').trim();
 const OPEN = 'See what the city says\n\n@ConnectorSpeaksTo @Two\n@ConnectorAddress https://data.city.org\n@ConnectorList @Listings /rows\n@ConnectorRowID id\n@PMSCity city';
 /** a world: apps approved, what is on a branch, whether Claude Code is connected and takes what it is sent */

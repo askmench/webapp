@@ -135,4 +135,7 @@ const instep = ({ q, fared = () => {}, write, add, engine, kinds, client, read, 
   }
   return { touch, later, readSince, told, looksAt, look, due, trying, proved, says, every: () => LOOKS.proof / 60000 };
 };
-module.exports = Object.assign(instep, { LOOK });
+/** May one more reading begin beside the runs under way? Two at the most, and of the clock's (sync) and of a proof one each: a proof may take an hour, and what is read on its clock does not
+    wait for it @param {{ state: string, what: string, how: string }[]} runs @param {string} how */
+const room = (runs, how) => { const under = runs.filter(x => x.state === 'running' && x.what === 'import'); return under.length < 2 && !under.some(x => x.how === how); };
+module.exports = Object.assign(instep, { LOOK, room });
