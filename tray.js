@@ -35,10 +35,6 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // what a program or an AI model reads and changes of the tasks of whom it acts for (apps/3901682.js)
-    { handle: 'APITasks', name: 'Read your {tasks}', cover: 'far fa-list-check', under: [['APIEndpoints', 25]], bio: 'The {tasks} of the {member} the key acts as, as {Tasks} shows them: each with its status, its {space}, its day, whom it is given to, and how many of its {steps} are done. A new one is written as any {intent} is, with a line that says {@todo}.' },
-    { handle: 'APITask', name: 'Read {a task} with its {steps}', cover: 'far fa-square-check', under: [['APIEndpoints', 26]], bio: 'One {task}: its words, every one of its {steps} with its own words and where it stands, and what was said about it. To say something about it, {reply} to it.' },
-    { handle: 'APITaskStatus', name: 'Set where {a task} stands', cover: 'far fa-circle-half-stroke', under: [['APIEndpoints', 27]], bio: 'Sets the status of {a task} or of one of its {steps}, as the {member} the key acts as. {A task} is done after its {steps}, and once the last of them is done it is done by itself.' },
     // connecting an app one thing at a time, whom a connection serves and who takes it over (apps/3900164.page.window.js, apps/3900164.keeps.js, apps/3900164.trouble.js)
     { handle: 'WhereAKeyIsMade', name: 'Where a Key Is Made', cover: 'far fa-key', under: [['PMSImporter', 45]], bio: 'The page of each {app} that makes its keys: the window that connects one opens it. Only a page written by the {site} itself, or by whoever made this {Mench}, counts, since {a member} is sent there.' },
     { handle: 'PMSKeeper', name: 'Keepers of {Connections}', cover: 'far fa-user-shield', under: [['PMSImporter', 46], ['SaysOfTwo']], bio: 'Who keeps {a connection} that was taken over: the number of the link. Any other is kept by whoever made it. Written by the {site} itself as somebody takes one over, and only then.' },
@@ -73,8 +69,6 @@ module.exports = {
     { handle: 'Paypal', was: 'and the connection is what a site takes payments through once that is built; transactions and invoices stay at PayPal.', now: 'and what is sold on {a site} is paid into the {connection} in the {space} of that {site}: {invoices} are made and sent through it, and {PayPal} says when one is paid.' },
     { intent: 'ConnectWhatYouUse', by: '', was: 'For each part of it you choose whether {Mench} may read, or read and write.', now: 'You open the page where the {app} makes its key, paste the key here, and see at once whose account it is. You choose what {Mench} may do there: read, answer, or change.' },
     { intent: 'ConnectWhatYouUse', by: '', was: 'you are asked which of the two stands.', now: 'you are asked which of the two stands. Should a key stop working, whoever keeps the {connection} is asked for a new one. Should they leave, whoever runs one of its {spaces} takes it over, and everything it brought in stays.' },
-    // the tasks a program or an AI model reads and changes (apps/3901682.js)
-    { intent: 'GiveWorkAndSeeItDone', was: '- Tasks is an app by itself, and the first tab of Operations.', now: '- Connect Claude, {ChatGPT} or another {agent} to {Mench}, and it reads your {tasks} there and sets where each stands, as you.\n- Tasks is an app by itself, and the first tab of Operations.' },
     // the left menu of the site that is called Records now
     { handle: 'LeftMenuofChains', was: 'Left Menu of Chains\nThe left menu of Chains,', now: '{Left Menu} of {Records}\nThe {left menu} of {Records},', to: 'LeftMenuofRecords' },
     // what a left menu is, whose it is and what stands in it (leftmenu.js)
@@ -99,10 +93,6 @@ module.exports = {
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
-    // what is left to do on Mench is one task there (AGENTS.md says when this is read)
-    { key: 'WorkFromTheOneListOfWhatIsLeft', by: '', after: 'DoEachThingTheWayItIsDoneHere', refs: ['tasks'], title: 'Work from the one list of what is left, so nobody builds a thing twice',
-      when: 'Before a piece of work on Mench is begun, and once it is done.',
-      words: 'What is left to do on Mench is one {task}, https://mench.com/WorkThroughWhatIsLeft, and each thing on it is one of its {steps}. It is read by the people of the {space} @@MENCH alone.\n\n1. Read it before you begin: `GET /api/tasks/WorkThroughWhatIsLeft` in a browser where one of them is signed in, or the tool `read_task` where they connected you to Mench. Each of its {steps} says what is to be done and what was decided about it.\n2. Build only what the {member} you work for said yes to. What is {Working} is somebody\'s already: leave it to them.\n3. Say that you are on it. Set what you took to {Working} (`POST /api/tasks/state` with `task`, `step` and `state`, or the tool `set_task_status`), and comment on the {task} which chat you are and what you took (`POST /api/tasks/comment` with `task` and `text`, or the tool `reply_to_intent`).\n4. Set it to {Finished} once it is live and you have looked at it there. What stands above it follows by itself.\n5. What you find on the way and leave undone goes on the list the same day: a line `#WithAHashtagOfItsOwn` in the {intent} it belongs under starts it, for the same readers.' },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
   ]

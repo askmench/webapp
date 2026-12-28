@@ -46,7 +46,7 @@ const memory = ({ q, now = Date.now, every = EVERY, log = () => {} }) => {
     counts.asked++;
     if (!h) {
       if (held.size >= MOST) tidy(t);
-      h = { rows: null, text: '', rev: 0, at: 0, used: t, busy: null, has: new Set(), asks: idsIn(args, new Set((sql.match(/\b\d{3,18}\b/g) || []).map(Number))), words: wordsIn(args, new Set()), links: (sql.match(/mench\.links/g) || []).length };
+      h = { rows: null, text: '', rev: 0, at: 0, used: t, busy: null, has: new Set(), asks: idsIn(args, new Set((sql.match(/\b\d{3,18}\b/g) || []).map(Number))), words: wordsIn(args, new Set()), links: (sql.match(/mench\.links|FROM mench\.chains c\b/g) || []).length };      // (`links`: how many times it asks which entities stand under which, of what stands today or of every record there ever was (ledger.js, chains); a birth, born.js, is no such question)
       held.set(key, h);
     }
     h.used = t;
