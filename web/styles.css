@@ -4538,7 +4538,7 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .sent .day, .say .day { white-space: nowrap; }
 .dlg .tickline { display: flex; align-items: center; gap: 9px; margin: 12px 0 0; cursor: pointer; }
 /* Reviews, Listings: a line a listing, a column a channel, its name upright */
-.rtgrid th.rtgl { width: 99%; min-width: 150px; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.rtgrid th.rtgl { width: 99%; min-width: 150px; max-width: 0; padding-inline: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .rtgrid thead th.rtgl { vertical-align: bottom; }
 .rtgrid th.rtgh { vertical-align: bottom; text-align: center; padding: 6px 4px; min-width: 40px; }
 .rtgrid .chv { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 600; color: var(--ink); white-space: nowrap; }
