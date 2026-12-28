@@ -5647,13 +5647,14 @@ ul:has(.tdat:not(:empty)) > .tdrow { grid-template-columns: 66px minmax(0, 1fr) 
    chips, combobox and messages are Skills' and Expenses' own (.sk, .ex) */
 .tabbar2 > :is(.gaspace, .gsspace) { width: auto; max-width: 260px; height: 34px; min-height: 0; padding-block: 0; font-size: 14px; }
 /* Guest Stay (apps/7966811.page.js): the page of one stay, which stands alone; the tab with the stays to come; and the box in the window of a reservation */
-.ys { max-width: 660px; margin: 0 auto; padding: 18px 18px 64px; }
+.ys { padding: 18px clamp(18px, 4vw, 64px) 64px; } .ys .ystop { display: grid; gap: 0 40px; } @media (min-width: 900px) { .ys .ystop:has(.ysphoto) { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; } }
+.ys .cards { margin: 26px -28px 0; } .ys .cards > section { padding: 20px 28px 26px; } @media (max-width: 690px) { .ys .cards { margin-inline: 0; } .ys .cards > section { padding-inline: 0; } }
 .ys header { display: flex; align-items: center; gap: 10px; padding-bottom: 16px; color: var(--muted); font-size: 15px; font-weight: 500; }
 .ys h1 { margin: 0; font-size: 27px; line-height: 1.2; font-weight: 650; text-wrap: balance; } .ys h2 { margin: 0 0 10px; font-size: 18px; font-weight: 650; }
 .ys .ysphoto { display: block; width: 100%; aspect-ratio: 16 / 9; margin: 0 0 18px; border-radius: 16px; object-fit: cover; background: var(--soft); }
 .ys .yswhen { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 14px 0 0; } .ys .yswhen dt { color: var(--muted); font-size: 13px; } .ys .yswhen dd { margin: 0; font-size: 16px; } .ys .yswhen b { font-weight: 600; } .ys .yswhen small { display: block; color: var(--muted); font-size: 14px; }
 .ys .yshi { margin: 14px 0 0; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
-.ys section { margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--line); } .ys section > p { margin: 0; line-height: 1.5; }
+.ys section { border-top: 1px solid var(--line); } .ys section > p { margin: 0; line-height: 1.5; }
 .ys .ysfact { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr); gap: 2px 16px; padding: 8px 0; } .ys .ysfact b { color: var(--muted); font-size: 14px; font-weight: 500; }
 .ys .ysfact p, .ys details p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.5; font-size: 15.5px; } .ys details { padding: 8px 0; } .ys details p { padding: 8px 0 4px; } .ys summary { cursor: pointer; font-size: 15.5px; font-weight: 500; }
 .ys .ysin { padding: 6px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); } .ys .ysfact a, .ys details a, .ys .ysmsg a { color: var(--blue); text-decoration: underline; }
@@ -5671,8 +5672,13 @@ ul:has(.tdat:not(:empty)) > .tdrow { grid-template-columns: 66px minmax(0, 1fr) 
 .ysbox { padding: 14px 0; border-top: 1px solid var(--line); } .ysbox h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 15px; font-weight: 650; } .ysbox .hint { margin: 0 0 8px; } .ysbox .gyc { margin: 0 0 8px; }
 .gyc { display: flex; flex-wrap: wrap; gap: 5px; } .ysbox .skchip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-style: normal; font-weight: 500; } .ysbox .skchip.soft { color: var(--muted); } .ysbox .skchip.good { border-color: var(--green); color: var(--green); } .ysbox .skchip .ic { width: 11px; height: 11px; font-size: 11px; }
 .gys .gyl { margin: 0; padding: 0; list-style: none; } .gyr { display: grid; grid-template-columns: minmax(180px, 1.3fr) 150px minmax(0, 1.4fr) auto; align-items: center; gap: 6px 16px; padding: 10px 16px; border-top: 1px solid var(--line); } .gyr:hover { background: var(--hover); } .gyw { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .gyw b { display: block; font-size: 14.5px; font-weight: 600; } .gyw small, .gyd { color: var(--muted); font-size: 13px; } .gyb { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.gysets { border-bottom: 1px solid var(--line); } .gysets > summary { padding: 12px 16px; font-size: 14.5px; font-weight: 600; cursor: pointer; } .gys .gyo { margin: 0; padding: 0 16px 8px; list-style: none; } .gyo li { display: flex; align-items: center; gap: 16px; max-width: 760px; padding: 10px 0; border-top: 1px solid var(--line); } .gyo li > span { flex: 1; min-width: 0; } .gyo b { display: block; font-size: 14.5px; font-weight: 600; } .gyo small { display: block; color: var(--muted); font-size: 13px; line-height: 1.45; } .gyo .gyag { display: block; max-width: 340px; margin-top: 6px; } .gyo .gywait b { color: var(--warn); } .gys { container-type: inline-size; }
-@container (max-width: 899px) { .gyr { grid-template-columns: minmax(0, 1fr) auto; } .gyr > :is(.gyc, .gyb) { grid-column: 1 / -1; justify-content: flex-start; } }
+.gysets { border-bottom: 1px solid var(--line); } .gysets > summary { padding: 12px 16px; font-size: 14.5px; font-weight: 600; cursor: pointer; } .gys .gyo { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 0 44px; margin: 0; padding: 0 16px 8px; list-style: none; } .gyo li { display: flex; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); } .gyo li > span { flex: 1; min-width: 0; } .gyo b { display: block; font-size: 14.5px; font-weight: 600; } .gyo small { display: block; color: var(--muted); font-size: 13px; line-height: 1.45; } .gyo .gyag { display: block; max-width: 340px; margin-top: 6px; } .gyo .gywait b { color: var(--warn); } .gys { container-type: inline-size; }
+@container (max-width: 899px) { .gyr { grid-template-columns: minmax(0, 1fr) auto; } .gyr > :is(.gyc, .gyb, .upsx) { grid-column: 1 / -1; justify-content: flex-start; } }
+/* Upsells (apps/7970737.page.js): on the page of a stay, what can be added to it and what was asked for; in its tab of Reservations, what waits, and what the space offers */
+.ys .upsl { margin: 0; padding: 0; list-style: none; } .ys .upsl li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 0; border-top: 1px solid var(--line); } .ys .upsl:first-of-type li:first-child { padding-top: 0; border-top: 0; }
+.ys .upsl li > div { flex: 1 1 230px; min-width: 0; } .ys .upsl .upsr { display: inline-flex; align-items: center; gap: 12px; } .ys .upsl div b { display: block; font-size: 16px; font-weight: 600; } .ys .upsl small { display: block; color: var(--muted); font-size: 13.5px; line-height: 1.45; } .ys .upsl .upsp { font-size: 15.5px; font-weight: 600; } .ys .upsl select.field { width: auto; }
+.upsx b { display: block; font-size: 14.5px; font-weight: 600; } .upsx small { display: block; color: var(--muted); font-size: 13px; line-height: 1.45; } .upsx .upserr { display: inline; color: var(--red); font-size: inherit; }
+.gyo .upsf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; color: var(--muted); font-size: 13.5px; } .upsf label { display: inline-flex; align-items: center; gap: 6px; } .upsf .field { width: auto; padding: 6px 10px; font-size: 14.5px; }
 /* Genie Scorecard (apps/7970735.page.js): the figures and the table of Reports, the messages of Genie AI, and how right it was by how sure it was */
 .gsnext { padding: 14px 16px; border-bottom: 1px solid var(--line); } .gsnext p { margin: 0; font-size: 14.5px; line-height: 1.5; } .gsnext a { color: inherit; text-decoration: underline; text-underline-offset: 2px; } .gs .rpcards { border-top: 0; }
 .gsmay { display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; } .rp .gst .gsmay small { display: inline; } .rp .gst td { white-space: nowrap; } .rp .gst tr > :first-child { white-space: normal; min-width: 190px; }
@@ -6652,9 +6658,9 @@ body.folded #memberbtn { width: 50px; }
   .thread:has(+ .duo) { width: 50%; }      /* the conversation above an intent, over the intent; what was said to it begins beside the intent itself */
 }
 /* lines: a listing, a person, a stay, a file, a chat, each a line or two. Side by side in rows, the next one to the right */
-:is(.pfls, .pfps, .pfrs:not(.mini), .rnl:not(.rntk, .rnin), .ivl, .mplist, .vlist, .rclist, .drvlist, .lalist, .notes) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--least, 600px)), 1fr)); }
-:is(.rclist, .drvlist, .lalist, .notes) { --least: 440px; } .pfrs { --least: 680px; }
-:is(.pfls, .pfps, .pfrs:not(.mini), .rnl:not(.rntk, .rnin), .ivl, .mplist, .vlist, .rclist, .drvlist, .lalist, .notes) > * { min-width: 0; box-shadow: -1px 0 0 var(--line); } .mplist > .empty { grid-column: 1 / -1; box-shadow: none; }
+:is(.pfls, .pfps, .pfrs:not(.mini), .rnl:not(.rntk, .rnin), .ivl, .mplist, .vlist, .rclist, .drvlist, .lalist, .notes, .gyl) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--least, 600px)), 1fr)); }
+:is(.rclist, .drvlist, .lalist, .notes) { --least: 440px; } .pfrs { --least: 680px; } .gyl { --least: 840px; }
+:is(.pfls, .pfps, .pfrs:not(.mini), .rnl:not(.rntk, .rnin), .ivl, .mplist, .vlist, .rclist, .drvlist, .lalist, .notes, .gyl) > * { min-width: 0; box-shadow: -1px 0 0 var(--line); } .mplist > .empty { grid-column: 1 / -1; box-shadow: none; }
 /* a task in one line, where the list is wide enough for all of it: whose it is, what it is, then in columns how it stands, when it may begin, when it is due, its project and its time */
 @container (min-width: 900px) {
   .tmain .tlist .trow { grid-template-columns: 36px 44px minmax(0, 1fr) min(46%, 620px) 30px; grid-template-areas: "c p t i m"; padding-block: 5px; }
@@ -6663,7 +6669,7 @@ body.folded #memberbtn { width: 50px; }
   .tmain .tlist .trow > .tinfo { display: grid; grid-template-columns: 88px 100px 104px minmax(0, 1fr) auto; grid-auto-flow: dense; }
   .tmain .tlist .trow > .tinfo > .tsa { grid-column: 2; } .tmain .tlist .trow > .tinfo > .td { grid-column: 3; } .tmain .tlist .trow > .tinfo > .tw { grid-column: 4; } .tmain .tlist .trow > .tinfo > .tti { grid-column: 5; }
 }
-@media (max-width: 690px) { .cards { display: block; } .cards > *, :is(.pfls, .pfps, .pfrs, .rnl, .ivl, .mplist, .vlist, .rclist, .drvlist, .lalist, .notes) > * { box-shadow: none; } }
+@media (max-width: 690px) { .cards { display: block; } .cards > *, :is(.pfls, .pfps, .pfrs, .rnl, .ivl, .mplist, .vlist, .rclist, .drvlist, .lalist, .notes, .gyl) > * { box-shadow: none; } }
 @media print { .cards, .duo { display: block; } }
 
 /* ---------- Genie Home (apps/7970506.page.js): what Genie does, on the first page of a site ----------

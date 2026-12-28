@@ -49,8 +49,8 @@ function parts(facts, tierOf, keyOf = new Map()) {
 const stepsOf = (asks, did, here = false) => asks.steps.map(key => ({ key, done: did.has(key), ...(did.get(key) || {}) })).filter(t => t.done || !(here && t.key === 'arrival'));
 
 /* sign(text)  with the site key.  pms.reach(connection)  who made it.  fixes  the app that takes what is broken: report(site, me, home, text, files, writer) and open(me).  files.remove(name)  deletes a kept file.
-   direct(channels)  of which channels the guests pay the host themselves (apps/7930782.js) */
-module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, context, fixes = null, files = null, direct = async () => new Set(), log = () => {}, moved = () => {}, now = Date.now, mark = () => crypto.randomBytes(6).toString('hex') }) => {
+   direct(channels)  of which channels the guests pay the host themselves (apps/7930782.js).  extras  what a guest can add to their stay (apps/7970737.js): forGuest, guestDoes */
+module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, context, fixes = null, files = null, extras = null, direct = async () => new Set(), log = () => {}, moved = () => {}, now = Date.now, mark = () => crypto.randomBytes(6).toString('hex') }) => {
   const Say = pub.Say, wrong = often(TRIES, { now }), asked = often(Infinity, { now }), acted = often(ACTS, { now }), busy = new Set();
   const field = async () => N(await born.idOf(q, 'GuestPages').catch(() => 0)) || 0;
   const over = () => ({ ok: false, over: true, error: Sx('SayThisPageIsNotOpenAskWhoeverYouBookedWithForI6yzm', "This page is not open. Ask whoever you booked with for its link.") });
@@ -109,23 +109,28 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   }
 
   /* ---------- the guest ---------- */
+  // whether whoever booked on this channel pays the host themselves
+  const paysHost = async (s, channel) => { const booked = await portfolio.shown(s.me).catch(() => null); return !!booked && (await direct(booked.channels)).has(siteOf(channel)); };
+  const channelOf = async x => { const key = new Map((await portfolio.genieTells()).map(t => [N(t.id), t.key])), f = (x.facts.stay.facts || []).find(y => y[2] && key.get(N(y[2])) === 'Channels'); return f ? f[1] : ''; };
   // everything a page shows, for its guest, and for whoever looks at it as they would (`preview`)
   async function shown(s, x, preview = false) {
     const { stay, listing } = x.facts, asks = await asksOf(s.p), [done, reads, tells, agreement] = await Promise.all([did(s, x), ai.featureBy(s.me, FEATURE), portfolio.genieTells(), agreementOf(s.me, asks.agreement)]), here = x.facts.today > stay.in, steps = stepsOf(asks, done, here), held = asks.first && !here && steps.some(t => !t.done);      // (whoever is in the home already never loses sight of how to get in)
     const tierOf = new Map([...tells, ...x.tells].map(t => [N(t.id), t.tier])), keyOf = new Map(tells.map(t => [N(t.id), t.key])), said = key => { const f = [...(stay.facts || []), ...(listing.facts || [])].find(y => y[2] && keyOf.get(N(y[2])) === key); return f ? f[1] : ''; }, all = parts(x.facts, tierOf, keyOf);
-    const booked = await portfolio.shown(s.me).catch(() => null), pays = !!booked && (await direct(booked.channels)).has(siteOf(said('Channels')));
+    const pays = await paysHost(s, said('Channels')), adds = extras && stay.phase !== 'after' ? await extras.forGuest(s, x.who, pays, said('Channels')) : null;
     // what they reported that is still open, in their own words: without the name the team calls the home by, which its title begins with
     const open = !fixes || preview ? [] : (await fixes.open(s.me)).filter(f => f.who === x.who).slice(0, 20), words = new Map((open.length ? await mench.intents(q, { named: open.map(f => low(f.hashtag)), creator: x.who, body: mench.SOME }, 'hashtag, body') : []).map(r => [low(r.hashtag), String(r.body).split('\n')[0].replace(/[\u200b\u2060]/g, '')])), name = listing.t + ': ';
     return { ok: true, space: { name: s.p.name, cover: s.p.cover || '' }, home: listing.title || listing.t, photo: listing.photo || '', guest: firstName(stay.guest), in: stay.in, out: stay.out, from: said('CheckInTime'), till: said('CheckOutTime'), cur: said('Currency'), here, nights: nights(stay.in, stay.out), phase: stay.phase, opens: stay.phase === 'before' ? plus(stay.in, -MAY.near) : '',
       steps: steps.map(({ key, done: is, value, time }) => ({ key, done: is, ...(key === 'arrival' ? { value } : {}), ...(key === 'agreement' ? { title: agreement ? agreement.title : '', words: agreement ? agreement.words : '', version: agreement ? agreement.version : 0, name: is ? agreements.parse(value).name : '' } : {}), ...(is ? { time } : {}) })).filter(t => t.key !== 'agreement' || t.title),
-      held, keeps: MAY.keeps, ...all, stay: all.stay.filter(f => pays || f[2] !== 'money'), near: held ? [] : all.near, asks: !!reads, fixes: !!fixes && stay.phase === 'during', reported: open.map(f => ({ title: words.get(low(f.hashtag)) || '', time: f.time })).filter(f => f.title).map(f => ({ ...f, title: f.title.startsWith(name) ? f.title.slice(name.length) : f.title })), talk: preview ? [] : await talk(s) };
+      held, keeps: MAY.keeps, ...all, stay: all.stay.filter(f => (pays ? f[2] !== 'booked' : f[2] !== 'money')), near: held ? [] : all.near, asks: !!reads, extras: adds || undefined, fixes: !!fixes && stay.phase === 'during', reported: open.map(f => ({ title: words.get(low(f.hashtag)) || '', time: f.time })).filter(f => f.title).map(f => ({ ...f, title: f.title.startsWith(name) ? f.title.slice(name.length) : f.title })), talk: preview ? [] : await talk(s) };
   }
-  /* POST /api/gueststay { stay, word }: the page; with `text`, a question asked on it; with `do`, what else a guest does there: 'arrival' { at }, 'agreement' { value: the name, agree, version }, 'fix' { words, files } */
-  async function guest(site, body = {}, from = '') {
+  /* POST /api/gueststay { stay, word }: the page; with `text`, a question asked on it; with `do`, what else a guest does there: 'arrival' { at }, 'agreement' { value: the name, agree, version }, 'fix' { words, files }, 'extra', what Upsells takes
+     (guestDoes): the page again, or { go }, where to pay. `page`: gives the address of this page */
+  async function guest(site, body = {}, from = '', page = async () => '') {
     const s = await opened(body, from); if (!s) return over();
     const x = await known(s); if (x && x.shut) return over(); if (!x) return { ok: true, loading: true };
     if (body.text !== undefined) return ask(site, s, x, body.text); if (!body.do) return shown(s, x);
     if (!acted(s.id)) throw Object.assign(new Say(Sx('SayThatWasALotInOneHourTryAgainALittleLater0r3s', "That was a lot in one hour. Try again a little later")), { status: 429 });
+    if (body.do === 'extra' && extras && x.facts.stay.phase !== 'after') { const r = await extras.guestDoes(site, { s, who: x.who, pays: await paysHost(s, await channelOf(x)), home: x.facts.listing.title || x.facts.listing.t }, body, await page()); return r && r.go ? { ok: true, go: r.go } : shown(s, x); }
     const asks = await asksOf(s.p);
     if (body.do === 'arrival' && asks.steps.includes('arrival')) { const at = String(body.at || ''); if (!HOUR.test(at)) throw new Say(Sx('SayChooseATimeFromTheList', "Choose a time from the list")); await put(site, s, x, 'arrival', at); }
     else if (body.do === 'agreement' && asks.steps.includes('agreement')) {

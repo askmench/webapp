@@ -592,6 +592,8 @@
  "DaysAGuestPageLasts": 7,
  "QuestionsOfAGuestAnHour": 12,
  "DaysAPhotoIDIsKept": 7,
+ "MostNightsOffered": 14,
+ "MinutesToPayForAnUpsell": 60,
  "AnswersBeforeATopicGoesAlone": 10,
  "PercentRightForATopicToGoAlone": 90,
  "PercentOfHomesThatSayAField": 60,

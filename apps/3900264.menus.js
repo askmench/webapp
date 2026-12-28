@@ -7,7 +7,7 @@ module.exports = {
   ReservationsOrder: { '': 'ReservationsOrderComingUpFirst', in: 'ReservationsOrderByCheckIn', booked: 'ReservationsOrderNewestBookedFirst',
     price: 'ReservationsOrderHighestPriceFirst' },
   // the tabs of the app: each the view it opens (TAB_OF, page/start.js)
-  ReservationsViews: { _: 'names', reservations: 'ReservationsViewsList', multicalendar: 'ReservationsViewsCalendar', unassign: 'Unassigned', gueststay: 'YourStay' },
+  ReservationsViews: { _: 'names', reservations: 'ReservationsViewsList', multicalendar: 'ReservationsViewsCalendar', unassign: 'Unassigned', gueststay: 'YourStay', upsells: 'Upsells' },
   ReservationsFilters: { _: 'names', in: 'ReservationsFiltersCheckIn', out: 'ReservationsFiltersCheckOut', stay: 'ReservationsFiltersStaying',
     booked: 'ReservationsFiltersBookedOn', status: 'ReservationsFiltersStatus', channel: 'ReservationsFiltersChannel', listing: 'ReservationsFiltersListing',
     nights: 'ReservationsFiltersNights', guests: 'ReservationsFiltersGuests', price: 'ReservationsFiltersPrice' },

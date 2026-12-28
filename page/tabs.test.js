@@ -20,7 +20,7 @@ test('a tab opens at the address of the app it stands in, and the address it had
   for (const [address, view, sees] of [['/listings', 'listings'], ['/listings?tab=mappings&type=samerentalunit', 'mapping'], ['/listings?tab=mapping', 'mapping'], ['/listings?tab=directrentals', 'directrentals'], ['/arbitrage', 'directrentals', '/listings?tab=arbitrage'], ['/Listings?tab=Licenses&show=none', 'licenses'], ['/listings?tab=nothing', 'listings'], ['/licenses', 'licenses', '/listings?tab=licenses'], ['/homefile/@Loft', 'homefile', '/listings/@Loft?tab=homefile'], ['/channels', 'listingchannels', '/listings?tab=channels'],
     ['/geniebilling?company=Rentals#cards', 'geniebilling', '/financials/@Rentals?tab=geniebilling#cards'], ['/geniebilling/@Rentals', 'geniebilling', '/financials/@Rentals?tab=geniebilling'], ['/licenses?tab=holders', 'licenses', '/listings?tab=licenses'], ['/reviews', 'channels'], ['/reservations?view=multi', 'reservations'], ['/multicalendar', 'multicalendar', '/reservations?tab=multicalendar'], ['/unassign', 'unassign', '/reservations?tab=unassign'], ['/reservations?tab=multicalendar', 'multicalendar'],
     // the page of a stay is opened at its own address, by a guest with no account; the list of them is a tab
-    ['/gueststay#S00000000000006.word', 'gueststay', '/gueststay#S00000000000006.word'], ['/reservations?tab=gueststay', 'gueststay'],
+    ['/gueststay#S00000000000006.word', 'gueststay', '/gueststay#S00000000000006.word'], ['/reservations?tab=gueststay', 'gueststay'], ['/reservations?tab=upsells', 'upsells'], ['/upsells', 'upsells', '/reservations?tab=upsells'],
     // Operations is nothing but its tabs: it opens on the first of them, which needs no word for it
     ['/operations', 'tasks'], ['/Operations?tab=tasks', 'tasks', '/operations'], ['/operations/@Crew/FixLamp', 'tasks'], ['/operations?tab=nothing', 'tasks'], ['/operations?tab=calendar', 'calendar'],
     // and Tasks and Calendar are apps by themselves too, each at its own address
@@ -68,6 +68,6 @@ test('a part of an app has a tab too: the app opens on the first, and each other
 });
 test('the reservations without a unit have a tab only while there are some, or while it is the one open', () => {
   const row = view => [...at('/reservations').tabRow(view).matchAll(/data-mkey="(\w+)"/g)].map(m => m[1]), has = view => at('/reservations').tabRow(view).includes('data-whileany hidden data-mkey="unassign"');
-  assert.deepStrictEqual(row('reservations'), ['reservations', 'multicalendar', 'unassign', 'yourstay']); assert.deepStrictEqual(['reservations', 'multicalendar', 'unassign'].map(has), [true, true, false]);
+  assert.deepStrictEqual(row('reservations'), ['reservations', 'multicalendar', 'unassign', 'yourstay', 'upsells']); assert.deepStrictEqual(['reservations', 'multicalendar', 'unassign'].map(has), [true, true, false]);
 });
 console.log('tabs: ' + passed + ' tests passed');

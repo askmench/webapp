@@ -18,7 +18,7 @@
   const tdFixes = r => (APP_VIEWS[r.fixIn] ? urlOf(r.fixIn) : '');      // Fix, where this site has it: an app whose page is said on the ledger
   // what needs somebody: a line for each kind there is something of, which leads to where it is settled
   function tdNeeds(r) {
-    const to = { guests: urlOf('messages'), cleans: urlOf('taskmapper'), units: urlOf('unassign'), fix: tdFixes(r) }, some = menuChoices('TodayNeeds').filter(e => r.needs[e.key] > 0), part = k => (k === 'owed' ? 'money' : k);
+    const to = { guests: urlOf('messages'), cleans: urlOf('taskmapper'), units: urlOf('unassign'), fix: tdFixes(r), more: urlOf('upsells') }, some = menuChoices('TodayNeeds').filter(e => r.needs[e.key] > 0), part = k => (k === 'owed' ? 'money' : k);
     return !some.length ? '' : '<div class="tdneeds">' + some.map(e => '<a class="tdneed" href="' + esc(to[e.key] || '#td-' + part(e.key)) + '"' + (to[e.key] ? '' : ' data-tdto="' + esc(part(e.key)) + '"') + ' title="' + esc(e.about || '') + '">' + coverIcon(e.cover, 'circle') + '<b>' + n(r.needs[e.key]) + '</b><span>' + esc(e.name) + '</span></a>').join('') + '</div>';
   }
   const tdLine = (href, title, small, end = '') => '<li class="tdline"><a href="' + esc(href) + '"><b>' + esc(title) + '</b><small>' + esc(small) + '</small></a>' + end + '</li>';

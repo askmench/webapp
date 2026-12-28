@@ -194,7 +194,10 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   /* For the assistant of a phone or WhatsApp number (apps/3541686.assistant.js), which answers as one space: the space as Genie AI has it, or null where no home of its is one Genie is on for; and what is
      told there of a home and a stay (`facts`, as portfolio.genieFacts gives them) with the skills in force, the nearest to what was asked first. `may`: whether whoever writes may be told a skill that says this */
   const place = async (me, space) => (await skills.spacesOf(me)).find(x => x.id === N(space)) || null;
-  const factsFor = async (me, p, facts, asked = '') => factsText(facts, { asked, wrote: await wroteOf(me, p, facts, asked) });
+  // what is known of a stay, with what its guest can add to it (Upsells, apps/7970737.js, handed over once it is there)
+  let adds = null; const withAdds = x => { adds = x; };
+  const known$ = async (me, p, facts) => { const more = adds && facts && facts.stay ? await adds.lines(me, p, facts).catch(e => { log('[genie] what a guest can add to their stay was not read: ' + String(e && e.message).slice(0, 160)); return []; }) : []; return more.length ? { ...facts, stay: { ...facts.stay, facts: [...facts.stay.facts, ...more] } } : facts; };
+  const factsFor = async (me, p, facts, asked = '') => factsText(await known$(me, p, facts), { asked, wrote: await wroteOf(me, p, facts, asked) });
   async function skillsFor(me, p, facts, asked, { room, may = () => true }) {
     const { listingId, all } = await inForce(me, p, facts), told = all.filter(s => may([s.name, s.when, s.how].join('\n')));
     return { text: catalogue(told, listingId, { room, about: asked }).text, kept: all.length - told.length };
@@ -206,7 +209,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
      confidence, reply, person } or { none: why } where nobody reads for this member. */
   async function reading(site, me, { p, facts, turns, asked, where, limits, own = false }) {
     const U = await entities();
-    if (!U.ready) return { none: 'ready' };
+    if (!U.ready) return { none: 'ready' }; facts = await known$(me, p, facts);
     const { listingId, tree, answers, all } = await inForce(me, p, facts);
     const wanted = byNumber => { const at = new Map([...byNumber].map(([n, s]) => [N(s.id), n])); return tree.map(w => ({ number: w.n, name: one(w.name, 120), says: one(w.says, 240), skill: answers.has(w.id) ? at.get(N(answers.get(w.id).skill.id)) || '' : '' })); };
     const words = String(asked || '').trim().slice(0, MOST.ask), about = [words, ...(turns || []).filter(t => t.way === 'in').slice(-3).map(t => t.text)].join(' ');
@@ -396,7 +399,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (!p) throw new Say(Sx('SayChooseAListingGenieIsOnFor7rcj', "Choose {a listing} {Genie} is on for"));
     const facts = await portfolio.genieFacts(me, { listing: lh, reservation: sh, tells: await tellsFor(p) });
     if (facts === null) return { ok: true, loading: true };
-    return { ok: true, text: factsText(facts, { wrote: await wroteOf(me, p, facts) }), stay: facts.stay ? { booked: facts.stay.booked, phase: facts.stay.phase } : undefined };
+    return { ok: true, text: await factsFor(me, p, facts), stay: facts.stay ? { booked: facts.stay.booked, phase: facts.stay.phase } : undefined };
   }
   // POST { do: 'ask', space, listing, stay, chat, text }: one turn of a chat, read as a guest's message would be
   const KEY = /^[a-f0-9]{12}$/;
@@ -601,6 +604,6 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   }
 
   const readBy = me => ai.featureBy(me, BORN.feature, true);      // whose AI model reads for a member, and whether they turned that on
-  return { page, stays, known, tells, act, ask, setAuto, setTell, tellsFor, autoOf, readBy, count, heard, consider, ofThread, lookBack, STANDS, waitingFor, withPages, standing, stand, reading, readingsOf, entities, wants, place, factsFor, skillsFor };
+  return { page, stays, known, tells, act, ask, setAuto, setTell, tellsFor, autoOf, readBy, count, heard, consider, ofThread, lookBack, STANDS, waitingFor, withPages, withAdds, standing, stand, reading, readingsOf, entities, wants, place, factsFor, skillsFor };
 };
 require('../numbers').live(module.exports, { BORN, STANDS, WHERE, TELLS, OF, MOST, SURE, get FRESH() { return WAITS.fresh; }, catalogue, factsText, askFor, readAnswer, settled, replyOf, sends });

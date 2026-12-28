@@ -674,7 +674,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   }
   /* For Today (apps/7970729.js): one day of the homes Genie is on for, each by the clock where it stands. `shift`: 0 is the day it is there now, 1 the one after. Who arrives and who leaves, in a stay that was confirmed, each as a line
      of a list, the earliest first: `at` when they said they would, `given` whether it is known which home it is (it is not while the reservation names a building alone), `turn` for an arrival where somebody leaves that home first, `next`
-     for a departure where somebody arrives there after. `direct`: of the channels there are (an entity → { key }), the keys of those whose guests pay the host themselves; `says`: of these stays (a reservation → its guest), when the guest said on their page that they arrive. One guest who goes on in the same home with another reservation does neither, and is counted under `on`. `owes`: what a guest who arrives, or is staying, has still to pay.
+     for a departure where somebody arrives there after. `direct`: of the channels there are (an entity → { key }), the keys of those whose guests pay the host themselves; `says`: of these stays (a reservation → its guest), when the guest comes and goes, by what they said on their page and by what was agreed with them: { in, out }. One guest who goes on in the same home with another reservation does neither, and is counted under `on`. `owes`: what a guest who arrives, or is staying, has still to pay.
      `homes`, `taken`: how many homes there are, and how many are slept in that night, one that is listed twice once; one the PMS has turned off is a home while somebody sleeps there. null while the listings or the reservations are still being read */
   async function dayBook(me, { shift = 0, wait = 8000, direct = async () => new Set(), says = async () => new Map() } = {}) {
     const { r, st } = await begin(me); if (!st) return { none: true }; if (!(await ensure(st, ['listings', 'bookings'], wait))) return null;
@@ -688,13 +688,39 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     }
     const goesOn = x => stays.some(y => y !== x && x.who && y.who === x.who && y.home === x.home && (x.z === x.at ? y.a === x.at : x.a === x.at && y.z === x.at)), said = await fieldsOf(st, stays.map(x => x.o.id), ['PlannedArrival', 'PlannedDeparture', 'BalanceDue', 'FullyPaid']), pays = await direct(await channelKeys(st));
     const comes = stays.filter(x => x.a === x.at && !goesOn(x)), goes = stays.filter(x => x.z === x.at && !goesOn(x)), sleeps = stays.filter(x => x.z > x.at), hour = v => { const m = /(\d{1,2}):(\d{2})/.exec(String(v || '')); return m ? m[1].padStart(2, '0') + ':' + m[2] : ''; };
-    const told = await says(new Map(comes.map(x => [x.o.id, x.who])));
-    const line = (x, when) => { const b = bookingRow(st, x.o, on), f = said.get(x.o.id); return { h: b.h, code: b.code, guest: b.guest, nights: b.nights, guests: b.guests, ch: b.ch, cur: b.cur, listing: b.listing, in: x.a, out: x.z, at: when ? (when === 'PlannedArrival' && told.get(x.o.id)) || hour(f[when]) : '', given: x.given, owes: x.z === x.at ? undefined : owesOf(b, f, pays) || undefined }; };
+    const told = await says(new Map([...comes, ...goes].map(x => [x.o.id, x.who]))), when$ = { PlannedArrival: 'in', PlannedDeparture: 'out' };
+    const line = (x, when) => { const b = bookingRow(st, x.o, on), f = said.get(x.o.id); return { h: b.h, code: b.code, guest: b.guest, nights: b.nights, guests: b.guests, ch: b.ch, cur: b.cur, listing: b.listing, in: x.a, out: x.z, at: when ? (told.get(x.o.id) || {})[when$[when]] || hour(f[when]) : '', given: x.given, owes: x.z === x.at ? undefined : owesOf(b, f, pays) || undefined }; };
     const sooner = (p, s) => (p.at || '99').localeCompare(s.at || '99') || ledgerOrder.titles(p.listing.t, s.listing.t);
     const taken = new Set(sleeps.filter(x => x.given).map(x => x.home));
     return { day: site, homes: new Set([...homes, ...taken]).size, taken: taken.size, on: stays.filter(x => x.a === x.at && goesOn(x)).length,
       arrivals: comes.map(x => ({ ...line(x, 'PlannedArrival'), turn: (goes.find(y => y.home === x.home) || { o: {} }).o.handle })).sort(sooner), staying: sleeps.filter(x => x.a < x.at).map(x => line(x, '')).filter(x => x.owes).sort(sooner),
-      departures: goes.map(x => { const n = comes.find(y => y.home === x.home); return { ...line(x, 'PlannedDeparture'), next: n ? told.get(n.o.id) || hour(said.get(n.o.id).PlannedArrival) || true : undefined }; }).sort(sooner) };
+      departures: goes.map(x => { const n = comes.find(y => y.home === x.home); return { ...line(x, 'PlannedDeparture'), next: n ? (told.get(n.o.id) || {}).in || hour(said.get(n.o.id).PlannedArrival) || true : undefined }; }).sort(sooner) };
+  }
+  /* For Upsells (apps/7970737.js): these stays, and the room around each: Map(a stay → { ...what its line says (bookingRow), cur, cleaning, taxes, who: its guest, day: the day it is there, before, after: how many nights are free right before it and
+     right after, `most` at most, or as many as the listing takes at least; first: the night before it is free; last: the night of the day it ends is; least: the fewest nights the listing takes; from, till: when it lets in and has a guest leave }).
+     A night is free where nothing stands on it in that home: no booking that takes its nights and no block, on the listing and on any other of the same rental; and no booking on the multi-unit it is a unit of that names none of the units, which may be
+     in this one. A block of a twin that this very stay made is none. null while the listings or the reservations are still being read */
+  async function room(me, ids, { most = 14, wait = 8000 } = {}) {
+    const { r, st } = await begin(me), out = new Map(); if (!st) return out; if (!(await ensure(st, ['listings', 'bookings'], wait))) return null;
+    const next = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10), clock = v => { const m = /(\d{1,2}):(\d{2})/.exec(String(v || '')); return m ? m[1].padStart(2, '0') + ':' + m[2] : ''; };
+    const placeOf$ = o => { const its = o.rel.map(id => st.objs.get(id)).filter(x => x && x.kind === 'Listings'); return its.find(x => !its.some(y => y !== x && parentOf(st, y) === x)) || null; };      // (the unit, where it names one and its multi-unit)
+    const home = await homesOf(r, st), days = await daysOf(r, st), twins = new Map(), units = new Map(), taken = new Map(), add = (at, k, v) => { if (at.has(k)) at.get(k).push(v); else at.set(k, [v]); };
+    for (const o of st.objs.values()) if (o.kind === 'Listings') { add(twins, home(o.id), o); const p = parentOf(st, o); if (p) add(units, p.id, o); }
+      else if (o.kind === 'Reservations') { const status = (o.o.ReservationStatus || [])[0], a = day(o.f.CheckInDate), z = day(o.f.CheckOutDate), l = status && a && z && standing.taken(status) ? placeOf$(o) : null; if (l) add(taken, l.id, { o, a, z }); }
+    const its = []; for (const id of new Set(ids.map(N))) { const o = st.objs.get(id), l = o && o.kind === 'Reservations' ? placeOf$(o) : null, a = l && day(o.f.CheckInDate), z = l && day(o.f.CheckOutDate); if (a && z) its.push({ o, l, up: parentOf(st, l), a, z }); }
+    const said = await fieldsOf(st, [...new Set(its.flatMap(x => [x.l.id, ...(x.up ? [x.up.id] : [])]))], ['MinNights', 'CheckInTime', 'CheckOutTime']), says = (x, k) => said.get(x.l.id)[k] || (x.up ? said.get(x.up.id)[k] : '') || '';
+    for (const x of its) {
+      const same = twins.get(home(x.l.id)) || [x.l], all = new Set(same); for (const l of same) { const p = parentOf(st, l); if (p) all.add(p); for (const u of units.get(l.id) || []) all.add(u); }
+      x.least = Math.max(1, num(says(x, 'MinNights')) || 1); x.most = Math.min(60, Math.max(most, x.least)); const from = next(x.a, -x.most - 1), to = next(x.z, x.most + 1);
+      x.busy = [...all].flatMap(l => (taken.get(l.id) || []).filter(y => y.o !== x.o && y.a < to && y.z > from).map(y => [y.a, y.z])); x.shut = same.flatMap(l => blocksOf(l, from, to));
+    }
+    const stay = await byPmsId(st, 'Reservations', its.flatMap(x => x.shut.map(b => b.booking)));
+    for (const x of its) {
+      const busy = [...x.busy, ...x.shut.filter(b => !b.booking || stay(b.booking) !== x.o).map(b => [b.a || '', b.z ? next(b.z, 1) : '9999'])], free = d => !busy.some(([a, z]) => a <= d && d < z), today = days.at(x.l), f = x.o.f;
+      let before = 0, after = 0; while (before < x.most && next(x.a, -before - 1) >= today && free(next(x.a, -before - 1))) before++; while (after < x.most && free(next(x.z, after))) after++;
+      const b = bookingRow(st, x.o); out.set(x.o.id, { ...b, id: x.o.id, cur: String(b.cur || x.l.f.Currency || '').toUpperCase(), cleaning: num(f.CleaningFare), taxes: num(f.TotalTaxes), who: guestIn(st, x.o), day: today, before, after, first: free(next(x.a, -1)), last: free(x.z), least: x.least, from: clock(says(x, 'CheckInTime')), till: clock(says(x, 'CheckOutTime')) });
+    }
+    return out;
   }
   // The team entities a member's connections brought in, each with whether Genie is on for them, the connections that keep
   // them and the spaces those connections are shared with: who a space's staff is, by default. null while the people
@@ -2063,7 +2089,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   const look = () => { for (const st of stores.values()) st.checked = 0; };      // something was written here: what is held is brought up to it at the next asking, and not a few seconds later
   // the connections whose imported values a member reads in the space they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, look, payouts, paces, ahead, takings, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, dayBook, customGrid, genieChoices, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, look, payouts, paces, ahead, takings, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, dayBook, room, customGrid, genieChoices, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs, owesOf });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

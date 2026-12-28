@@ -8,11 +8,12 @@
                 cleans   departures whose cleaning is missing, there twice, due on another day, or given to nobody (Task Mapper)
                 units    arrivals that name a building, and no unit of it (Unassigned)
                 fix      reports of something broken that are due by that day (Fix)
+                more     what guests asked for beside their stay that waits for an answer, and nights that were agreed to and are not in the calendar yet (Upsells)
                 owed     guests who arrive, or are staying, and have not paid all of it: those who pay the host themselves, as whoever booked directly does
      payouts  what should have come by now and did not (Reconciliation), where an account is connected that would say so. They are said with the money that is late, and are not in that sum: none of them is of today
      late     what another app was still reading: said, and never taken for nothing */
 const { LOOK } = require('./7691979');
-const NEEDS = ['guests', 'cleans', 'units', 'fix', 'owed'], N = Number;
+const NEEDS = ['guests', 'cleans', 'units', 'fix', 'owed', 'more'], N = Number;
 const SHOWS = require('../numbers')({ lines: 'LinesOfAPartOfToday' });      // of the guests who wait, of what is to be fixed, and of late payouts: how many are shown before the rest is opened in its own app
 
 /** How the cleaning after a departure stands, from its line of Task Mapper: { state, tasks: [{ hashtag, title, state, closed, people }], nobody: its open task is given to nobody, look: somebody has to look at it } @param {any} r */
@@ -22,24 +23,24 @@ function cleanOf(r) {
   return { state: r.state, tasks, nobody: nobody || undefined, look: LOOK.has(r.state) || nobody || undefined };
 }
 /** What needs somebody, each a number; null where it is not known yet @param {any} x @returns {Record<string, number | null>} */
-const needsOf = ({ arrivals = [], departures = [], staying = [], guests = 0, fix = 0 }) => ({ guests, cleans: departures.filter((/** @type {any} */ x) => x.clean && x.clean.look).length, units: arrivals.filter((/** @type {any} */ x) => !x.given).length, fix,
-  owed: [...arrivals, ...staying].filter(x => x.owes).length });
+const needsOf = ({ arrivals = [], departures = [], staying = [], guests = 0, fix = 0, more = 0 }) => ({ guests, cleans: departures.filter((/** @type {any} */ x) => x.clean && x.clean.look).length, units: arrivals.filter((/** @type {any} */ x) => !x.given).length, fix,
+  owed: [...arrivals, ...staying].filter(x => x.owes).length, more });
 const sum = (/** @type {Record<string, any>} */ needs) => NEEDS.reduce((n, k) => n + (N(needs[k]) || 0), 0);
 
 /* `portfolio`: the reservations of a day (dayBook); `cleanings`: Task Mapper (7691979.js); `inbox`: Messages (3541686.js); `genie`: Genie AI, how many answers it has ready; `fixes`: { app, open }: Fix, an app whose page is said on the ledger, by the handle it was born with, and what is open in it for a member (saidapp.js);
-   `payouts`: what is late in Reconciliation, and of which channels the guests pay the host themselves (7930782.js, late, direct); `stays`: when guests said on the page of their stay that they
-   arrive (7966811.js, arrivals) */
+   `payouts`: what is late in Reconciliation, and of which channels the guests pay the host themselves (7930782.js, late, direct); `stays`: when guests come and go, by what they said on
+   the page of their stay and by what was agreed with them (7966811.js, arrivals; 7970737.js, hours), and `asks`: how many things they asked for beside it that wait for a member (7970737.js, count) */
 /** @param {any} at */
 module.exports = ({ portfolio, cleanings, inbox, genie, fixes, payouts, stays }) => {
   // no page waits long for what another app is still reading: null where it is not there in time
   const soon = (/** @type {any} */ p, ms = 4000) => Promise.race([Promise.resolve(p).catch(() => null), new Promise(done => { const t = setTimeout(() => done(null), ms); if (t.unref) t.unref(); })]);
   /** What the day holds, and what needs somebody in it. null while the reservations are still being read @param {any} site @param {any} me @param {boolean} now today, and not tomorrow @returns {Promise<any>} */
   async function read(site, me, now) {
-    const [book, map, box, open] = await Promise.all([portfolio.dayBook(me, { shift: now ? 0 : 1, direct: payouts.direct, says: stays.arrivals }), soon(cleanings.page(site, me), 9000), now ? soon(inbox.list(site, me, { kind: 'Conversations', order: 'oldest' })) : { matching: 0, threads: [] }, soon(fixes.open(me))]);
+    const [book, map, box, open, more] = await Promise.all([portfolio.dayBook(me, { shift: now ? 0 : 1, direct: payouts.direct, says: (/** @type {any} */ who) => stays.hours(me, who) }), soon(cleanings.page(site, me), 9000), now ? soon(inbox.list(site, me, { kind: 'Conversations', order: 'oldest' })) : { matching: 0, threads: [] }, soon(fixes.open(me)), now ? soon(stays.asks(me)) : 0]);
     if (!book || book.none) return book; const cleans = new Map(((map && map.rows) || []).map((/** @type {any} */ r) => [r.b.h, cleanOf(r)])), departures = book.departures.map((/** @type {any} */ x) => ({ ...x, clean: cleans.get(x.h) || null })), before = new Map(departures.map((/** @type {any} */ x) => [x.h, x.clean]));
     const arrivals = book.arrivals.map((/** @type {any} */ x) => (x.turn ? { ...x, turn: true, clean: before.get(x.turn) || null } : x)), fix = open && [...open].sort((/** @type {any} */ a, /** @type {any} */ b) => (a.day || '9').localeCompare(b.day || '9')).map((/** @type {any} */ x) => ({ ...x, due: !!x.day && x.day <= book.day }));
-    const waits = box && !box.waiting ? box.threads : null, needs = needsOf({ arrivals, departures, staying: book.staying, guests: waits ? box.matching : null, fix: fix && fix.filter((/** @type {any} */ x) => x.due).length });
-    return { ...book, arrivals, departures, waits, fix, needs, total: sum(needs), late: !map || !!map.loading || waits === null || open === null };
+    const waits = box && !box.waiting ? box.threads : null, needs = needsOf({ arrivals, departures, staying: book.staying, guests: waits ? box.matching : null, fix: fix && fix.filter((/** @type {any} */ x) => x.due).length, more });
+    return { ...book, arrivals, departures, waits, fix, needs, total: sum(needs), late: !map || !!map.loading || waits === null || open === null || more === null };
   }
   /** GET /api/today?day=tomorrow @param {any} site @param {any} me @param {{ day?: string }} [query] @returns {Promise<any>} */
   async function page(site, me, { day = '' } = {}) {
