@@ -8,7 +8,7 @@
                 cleans   departures whose cleaning is missing, there twice, due on another day, or given to nobody (Task Mapper)
                 units    arrivals that name a building, and no unit of it (Unassigned)
                 fix      reports of something broken that are due by that day (Fix)
-                owed     guests who arrive, or are staying, and have not paid all of it
+                owed     guests who arrive, or are staying, and have not paid all of it: those who pay the host themselves, as whoever booked directly does
      payouts  what should have come by now and did not (Reconciliation), where an account is connected that would say so. They are said with the money that is late, and are not in that sum: none of them is of today
      late     what another app was still reading: said, and never taken for nothing */
 const { LOOK } = require('./7691979');
@@ -27,14 +27,14 @@ const needsOf = ({ arrivals = [], departures = [], staying = [], guests = 0, fix
 const sum = (/** @type {Record<string, any>} */ needs) => NEEDS.reduce((n, k) => n + (N(needs[k]) || 0), 0);
 
 /* `portfolio`: the reservations of a day (dayBook); `cleanings`: Task Mapper (7691979.js); `inbox`: Messages (3541686.js); `genie`: Genie AI, how many answers it has ready; `fixes`: { app, open }: Fix, an app whose page is said on the ledger, by the handle it was born with, and what is open in it for a member (saidapp.js);
-   `payouts`: what is late in Reconciliation (7930782.js, late) */
+   `payouts`: what is late in Reconciliation, and of which channels the guests pay the host themselves (7930782.js, late, direct) */
 /** @param {any} at */
 module.exports = ({ portfolio, cleanings, inbox, genie, fixes, payouts }) => {
   // no page waits long for what another app is still reading: null where it is not there in time
   const soon = (/** @type {any} */ p, ms = 4000) => Promise.race([Promise.resolve(p).catch(() => null), new Promise(done => { const t = setTimeout(() => done(null), ms); if (t.unref) t.unref(); })]);
   /** What the day holds, and what needs somebody in it. null while the reservations are still being read @param {any} site @param {any} me @param {boolean} now today, and not tomorrow @returns {Promise<any>} */
   async function read(site, me, now) {
-    const [book, map, box, open] = await Promise.all([portfolio.dayBook(me, { shift: now ? 0 : 1 }), soon(cleanings.page(site, me), 9000), now ? soon(inbox.list(site, me, { kind: 'Conversations', order: 'oldest' })) : { matching: 0, threads: [] }, soon(fixes.open(me))]);
+    const [book, map, box, open] = await Promise.all([portfolio.dayBook(me, { shift: now ? 0 : 1, direct: payouts.direct }), soon(cleanings.page(site, me), 9000), now ? soon(inbox.list(site, me, { kind: 'Conversations', order: 'oldest' })) : { matching: 0, threads: [] }, soon(fixes.open(me))]);
     if (!book || book.none) return book; const cleans = new Map(((map && map.rows) || []).map((/** @type {any} */ r) => [r.b.h, cleanOf(r)])), departures = book.departures.map((/** @type {any} */ x) => ({ ...x, clean: cleans.get(x.h) || null })), before = new Map(departures.map((/** @type {any} */ x) => [x.h, x.clean]));
     const arrivals = book.arrivals.map((/** @type {any} */ x) => (x.turn ? { ...x, turn: true, clean: before.get(x.turn) || null } : x)), fix = open && [...open].sort((/** @type {any} */ a, /** @type {any} */ b) => (a.day || '9').localeCompare(b.day || '9')).map((/** @type {any} */ x) => ({ ...x, due: !!x.day && x.day <= book.day }));
     const waits = box && !box.waiting ? box.threads : null, needs = needsOf({ arrivals, departures, staying: book.staying, guests: waits ? box.matching : null, fix: fix && fix.filter((/** @type {any} */ x) => x.due).length });

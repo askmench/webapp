@@ -107,6 +107,9 @@ const match = (stays, pays, more = {}) => { const r = M.match({ stays, pays, ...
     const r = await world().at.late(ME), all = await world().says(); assert.deepStrictEqual([r.n, r.rows.map(x => x.h), r.none], [all.is.length, ['S17', 'S11', 'S12'], undefined]); assert.deepStrictEqual(r.sums, all.sum.due, 'the same sums as in Reconciliation'); assert.strictEqual((await world().at.late(ME, { most: 1 })).rows.length, 1);
     const w = world(); await w.at.act(SITE, ME, { do: 'match' }); assert.deepStrictEqual((await w.at.late(ME)).rows.map(x => x.h), ['S17', 'S12'], 'one that is matched is not late'); assert.deepStrictEqual([await world({ came: [], conns: [] }).at.late(ME), await world().at.late({ id: 8 }), await world().at.late(null)], [{ n: 0, sums: [], rows: [], none: true }, { n: 0, sums: [], rows: [] }, { n: 0, sums: [], rows: [] }]);
   });
+  await test('whose guests pay the host themselves is what the payout rules say: the channels whose money comes through Stripe, and not into the bank', async () => {
+    assert.deepStrictEqual([...await world().at.direct(CH)], ['direct'], 'Airbnb and Booking.com were paid by their guests'); assert.deepStrictEqual([...await world().at.direct(new Map([[1, { key: 'hopper' }]]))], [], 'of a channel no rule names nobody knows');
+  });
   await test('whoever looks after no listing is shown nothing, and nobody is asked for through a key', async () => {
     const r = await world().at.page({ id: 8 }); assert.deepStrictEqual([r.may, r.rows], [false, []]); await assert.rejects(world().at.act(SITE, { id: 8 }, { do: 'tie', pays: ['P22'], stays: ['S11'] }), Refuse); await assert.rejects(world().at.page(null), Refuse); await assert.rejects(world().at.page({ id: 7, viaKey: true }), Refuse); assert.strictEqual(await world().at.count({ id: 7, viaKey: true }), 0);
   });

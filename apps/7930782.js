@@ -36,13 +36,21 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
   }
   const signedIn = me => { if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
 
+  // the payout rules there are, as the arithmetic reads them. `channels`: every channel, by its entity, with the key bookings.js knows it by (portfolio.js)
+  const terms = async (at, channels) => (await rules.read(q, { of: at.rules, when: new Map([[at.nights, 'nights']]), does: new Map([...at.terms, ...[...channels].map(([id, c]) => [id, 'ch ' + c.key])]), by: await byWhom() })).filter(r => !r.odd.length).map(M.ruleOf);
+  /** For Today (apps/7970729.js): the keys of the channels whose guests pay the host themselves: a payout rule says that their money comes through Stripe, and none that it comes into the bank. Every other channel was paid by its guest and
+      pays the host later, and of one no rule names nobody knows @param {Map<number, { key: string }>} channels */
+  async function direct(channels) {
+    const at = await ids(), said = at ? await terms(at, channels) : [], by = (/** @type {string} */ via) => new Set(said.filter(r => r.via.includes(via)).flatMap(r => [...r.ch])), bank = by('bank'); return new Set([...by('stripe')].filter(k => !bank.has(k)));
+  }
+
   /* Everything this member looks after, weighed: { any, today, stays, pays, ties, apart, settled, aside, rules, sources, ways, since }; null while it is still being read.
      A stay: { id, h, code, l (its listing), ch, name, a, z, due, fee, terms, by (the day its money should have come), is: 'done' | 'open' | 'coming' | 'before' | 'nowhere', state } */
   async function read(me, at, { wait } = {}) {
     const [got, conns] = await Promise.all([portfolio.takings(me, [at.settled, at.aside], [...at.ways.keys()], { wait }), pms.overview(me)]);
     if (!got || got.none || !got.any) return got && { none: !!got.none, any: false };
     const today = dayNo(got.today || new Date().toISOString()), from = new Map(), gives = conns.filter(c => (c.kinds.get('PMSTransactions') || 'none') !== 'none'); for (const c of got.conns) for (const id of [c.id, ...(c.kin || [])]) from.set(N(id), c);
-    const said = (await rules.read(q, { of: at.rules, when: new Map([[at.nights, 'nights']]), does: new Map([...at.terms, ...[...got.channels].map(([id, c]) => [id, 'ch ' + c.key])]), by: await byWhom() })).filter(r => !r.odd.length).map(M.ruleOf);
+    const said = await terms(at, got.channels);
     const by = new Map(got.listings.map(l => [l.id, l])), codes = new Map(), places = new Map(got.listings.map(l => [low(line(l.t)), l.id]));
     const stays = got.stays.map(s => { const l = by.get(s.on), a = dayNo(s.a), z = Math.max(a + 1, dayNo(s.z)), x = { ...s, l, up: l.up || 0, name: s.ch, ch: s.key, a, z, b: Math.min(dayNo(s.b), a), nights: z - a, got: 0 }; x.terms = M.termsFor(x, said, rules.holds); for (const c of idsIn(s.code)) codes.set(c, [...(codes.get(c) || []), s.id]); return x; });
     const stripe = c => !!(c && c.app && low(c.app.born) === 'stripe'), pays = got.came.map(p => {
@@ -192,5 +200,5 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
     }
     throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
   }
-  return { page, count, late, one, act, matchAll };
+  return { page, count, late, direct, one, act, matchAll };
 };
