@@ -23,6 +23,7 @@
 //   list(client, thing, at)      every document in it: { files: [{ path, mark, size, … }], cut }
 //   read(client, thing, file)    the words of one, or null where it is not text
 'use strict';
+const mench = require('../ledger');
 const crypto = require('crypto');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const { idsOf } = require('../born');
@@ -80,7 +81,7 @@ const saying = body => String(body || '').replace(/\r/g, '').split('\n').filter(
 
 module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log = () => {}, now = Date.now }) => {
   const { Say } = pub, stand = new Map();                    // how each repository's intent stands while the server runs: { n, of } as it is read, at, why, next
-  const append = (run, site, by, ids) => run(`SELECT mench.append($1, $2, $3, p_voids => x) FROM unnest($4::bigint[]) x`, [site.id, by, VOID, ids]);
+  const append = (run, site, by, ids) => mench.takeBack(run, site.id, by, ids);
   // The connections of a member's own that hold documents, and what each brought in: [{ id, handle, full, branch, open, conn: { id, handle, name, service }, D }]
   async function things(me) {
     const conns = (await pms().overview(me).catch(() => [])).filter(c => c.own && c.ready && c.adapter && c.adapter.documents && ['read', 'write'].includes(c.kinds.get(c.adapter.documents.kind))); if (!conns.length) return [];
@@ -93,25 +94,20 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
   }
   // The intents that stand for a repository, all of them or one member's: [{ id, hashtag, title, creator, only, mark, name, thing, since }]
   async function roots(k, { me = null, id = 0 } = {}, run = q) {
-    const rows = await run(`SELECT p.id, p.hashtag, split_part(p.body, E'\\n', 1) AS title, p.creator, s.value, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS since,
-        (SELECT x.entity_in FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY($2::bigint[]) AND x.entity_in IS NOT NULL AND x.intent_out IS NULL ORDER BY x.id LIMIT 1) AS only,
-        (SELECT array_agg(x.entity_in) FROM mench.links x WHERE x.intent_in = p.id AND x.entity_in IS NOT NULL AND x.entity_out IS NULL AND x.intent_out IS NULL) AS refs,
-        (SELECT x.entity_in FROM mench.links x WHERE x.intent_in = p.id AND x.type = ${MENTION} AND x.entity_in <> $1 AND x.entity_out IS NULL AND x.intent_out IS NULL AND coalesce(x.value, '') = '' ORDER BY x.id LIMIT 1) AS about
-      FROM mench.links s JOIN mench.intents p ON p.id = s.intent_in WHERE s.entity_in = $1 AND s.value LIKE 'r:%' AND s.entity_out IS NULL AND s.intent_out IS NULL
-        AND ($3::bigint IS NULL OR p.creator = $3) AND ($4::bigint IS NULL OR p.id = $4) ORDER BY p.id`, [k.app, LIMITS, me ? me.id : null, id || null]);
+    const rows = await mench.links(run, { with: { p: 'intent_in' }, entity_in: k.app, value: { like: 'r:%' }, entity_out: mench.NONE, intent_out: mench.NONE, if: '(:x::bigint IS NULL OR p.creator = :x) AND (:x2::bigint IS NULL OR p.id = :x2)', given: { x: me ? me.id : null, x2: id || null, limits: LIMITS, app: k.app } }, `p.id, p.hashtag, split_part(p.body, E'\\n', 1) AS title, p.creator, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS since, (SELECT x.entity_in FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY(:limits::bigint[]) AND x.entity_in IS NOT NULL AND x.intent_out IS NULL ORDER BY x.id LIMIT 1) AS only, (SELECT array_agg(x.entity_in) FROM mench.links x WHERE x.intent_in = p.id AND x.entity_in IS NOT NULL AND x.entity_out IS NULL AND x.intent_out IS NULL) AS refs, (SELECT x.entity_in FROM mench.links x WHERE x.intent_in = p.id AND x.type = ${MENTION} AND x.entity_in <> :app AND x.entity_out IS NULL AND x.intent_out IS NULL AND coalesce(x.value, '') = '' ORDER BY x.id LIMIT 1) AS about`, 'p.id');
     return rows.map(r => { const v = valueRead(r.value); return v && { id: N(r.id), hashtag: r.hashtag, title: String(r.title || '').replace(/\u2060/g, ''), creator: N(r.creator), only: N(r.only) || 0, mark: v.mark, name: v.name, refs: (r.refs || []).map(N), about: N(r.about) || 0, since: r.since }; }).filter(Boolean);
   }
   // what one leads to: each document's intent by its path, { id, mark, creator }
   const held = async (k, root, run = q) => new Map((await run(`SELECT b.id, b.creator, s.value FROM mench.links n JOIN mench.intents b ON b.id = n.intent_out JOIN mench.links s ON s.intent_in = b.id AND s.entity_in = $2 AND s.value LIKE 'g:%' AND s.entity_out IS NULL AND s.intent_out IS NULL
     WHERE n.intent_in = $1 AND n.type = ${NEXT} AND n.entity_in IS NULL AND n.entity_out IS NULL`, [root.id, k.app])).map(r => { const v = valueRead(r.value); return v && [v.name, { id: N(r.id), mark: v.mark, creator: N(r.creator) }]; }).filter(Boolean));
-  const leadsOf = (run, ids) => run(`SELECT DISTINCT ON (b.id) b.id, b.body, b.creator, b.version, n.num FROM mench.links n JOIN mench.intents b ON b.id = n.intent_out WHERE n.intent_in = ANY($1::bigint[]) AND n.type = ${NEXT} AND n.entity_in IS NULL AND n.entity_out IS NULL ORDER BY b.id`, [ids]);
+  const leadsOf = (run, ids) => mench.links(run, { with: { p: 'intent_out' }, intent_in: ids, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'DISTINCT ON (p.id) p.id, p.body, p.creator, p.version, l.num', 'p.id');
   // Documents taken off the ledger, each with its parts: every link of theirs and then their words are taken back, as the connection that wrote them
   async function drop(run, site, list) {
     let gone = 0;
     for (const by of new Set(list.map(x => x.creator))) {
       const ids = list.filter(x => x.creator === by).map(x => x.id), all = [...new Set([...ids, ...(await leadsOf(run, ids)).filter(p => N(p.creator) === by).map(p => N(p.id))])];
-      await append(run, site, by, (await run(`SELECT id FROM mench.links WHERE intent_in = ANY($1::bigint[]) OR intent_out = ANY($1::bigint[])`, [all])).map(r => N(r.id)));
-      await append(run, site, by, (await run(`SELECT version FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [all])).map(r => N(r.version))); gone += ids.length;
+      await append(run, site, by, (await mench.links(run, { if: '(intent_in = ANY(:all::bigint[]) OR intent_out = ANY(:all::bigint[]))', given: { all } }, 'id')).map(r => N(r.id)));
+      await append(run, site, by, (await mench.intents(run, { id: all, body: mench.SOME }, 'version')).map(r => N(r.version))); gone += ids.length;
     }
     return gone;
   }
@@ -179,8 +175,7 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
   // Documents nothing leads to any more are taken off, some at a time so nobody waits long to write: the intent they stood under was removed
   async function sweep(site, k) {
     let gone = 0; if (claims && !(await claims.take('knowledge:sweep').catch(() => false))) return 0;
-    try { for (let turn = 0; turn < 100; turn++) { const left = (await q(`SELECT b.id, b.creator FROM mench.links s JOIN mench.intents b ON b.id = s.intent_in WHERE s.entity_in = $1 AND s.value LIKE 'g:%' AND s.entity_out IS NULL AND s.intent_out IS NULL
-      AND NOT EXISTS (SELECT 1 FROM mench.links n WHERE n.intent_out = b.id AND n.type = ${NEXT} AND n.entity_in IS NULL AND n.entity_out IS NULL) LIMIT ${MOST.sweep}`, [k.app])).map(r => ({ id: N(r.id), creator: N(r.creator) }));
+    try { for (let turn = 0; turn < 100; turn++) { const left = (await mench.links(q, { with: { p: 'intent_in' }, entity_in: k.app, value: { like: 'g:%' }, entity_out: mench.NONE, intent_out: mench.NONE, if: `NOT EXISTS (SELECT 1 FROM mench.links n WHERE n.intent_out = p.id AND n.type = ${NEXT} AND n.entity_in IS NULL AND n.entity_out IS NULL)` }, 'p.id, p.creator', '', MOST.sweep)).map(r => ({ id: N(r.id), creator: N(r.creator) }));
       if (!left.length) break; gone += await write(run => drop(run, site, left)); } return gone; } finally { if (claims) await claims.free('knowledge:sweep').catch(() => {}); }
   }
   // What a repository holds, before anything is written: { name, open, folders: [{ under, n, size }] }
@@ -201,7 +196,7 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
     return { ok: true, intent: res.hashtag, files: files.length };
   }
   // removed: its intent first, so nothing of it is told from then on, and then what it led to
-  const remove = async (site, k, root) => { const n = await write(async run => { const links = (await run(`SELECT id FROM mench.links WHERE intent_in = $1 OR intent_out = $1`, [root.id])).map(r => N(r.id)), [p] = await run(`SELECT version FROM mench.intents WHERE id = $1`, [root.id]);
+  const remove = async (site, k, root) => { const n = await write(async run => { const links = (await mench.links(run, { if: '(intent_in = :root OR intent_out = :root)', given: { root: root.id } }, 'id')).map(r => N(r.id)), [p] = await mench.intents(run, { id: root.id }, 'version');
     await append(run, site, root.creator, links); if (p) await append(run, site, root.creator, [N(p.version)]); stand.delete(root.id); return links.length + 1; }); sweep(site, k).catch(e => log('what a repository led to is taken off at the next look: ' + String(e && e.message).slice(0, 160))); return n; };
   // how a repository's intent stands, for its page: its documents, their parts and size, and when it was last looked at and last changed
   async function said(root) {

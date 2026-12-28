@@ -10,6 +10,7 @@
      look({ site, … })   Unicode's list of today is read, and every emoji the ledger never held is written under its group: by a loop that
                          references @NewEmojis, once a day (apps/3904406.run.js), and by the server at its start on a ledger that holds none. One taken
                          out of its group since stays out */
+const mench = require('./ledger');
 const born = require('./born'), pub = require('./publish'), registry = require('./registry'), { UNDER } = require('./ledgerorder'), { MENUS } = require('./menus'), { made } = require('./memory');
 const { INTENT, ENTITY } = require('./ids');
 // Which emoji there are is Unicode's to say, and by which words one is found is in its CLDR, what things are called in every language. Each
@@ -51,8 +52,7 @@ module.exports = ({ q, pool, fetch = globalThis.fetch }) => {
     const all = Object.entries(MENUS.EmojiGroups).filter(([key]) => key !== '_'), at = await born.idsOf(q, all.map(x => x[1]));
     return all.map(([key, handle]) => ({ key, handle, id: Number(at[handle.toLowerCase()]) || 0 })).filter(g => g.id);
   }
-  const held = async (/** @type {{ id: number }[]} */ of) => of.length ? await q(`SELECT l.entity_in AS at, l.num, l.value AS edition, u.cover, u.name, u.bio FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
-    WHERE l.entity_in = ANY($1::bigint[]) AND l.type = ${pub.INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.entity_in, ${UNDER('l')}`, [of.map(g => g.id)]) : [];
+  const held = async (/** @type {{ id: number }[]} */ of) => of.length ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: of.map(g => g.id), type: pub.INCLUDE, alone: true }, 'l.entity_in AS at, l.num, l.value AS edition, u.cover, u.name, u.bio', `l.entity_in, ${UNDER('l')}`) : [];
   const json = () => made('the emoji', async () => {
     const of = await groups(), rows = (await held(of)).filter(r => EMOJI.test(r.cover || '') && !/[\s<>&"']/.test(r.cover));
     return JSON.stringify(of.map(g => ({ g: g.key, e: rows.filter(r => Number(r.at) === g.id).map(r => [r.cover, r.name || '', String(r.bio || '').toLowerCase().replace(/[,\s]+/g, ' ').trim(), r.edition || '']) })).filter(g => g.e.length));
@@ -64,7 +64,7 @@ module.exports = ({ q, pool, fetch = globalThis.fetch }) => {
     if (all.length < 1000 || of.length < 9) throw new Error('the list holds ' + all.length + ' emoji, and the ledger ' + of.length + ' groups');
     const names = all.filter(e => !have.has(bare(e.emoji))).map(e => '@' + handleOf(e.name).toLowerCase()); if (!names.length) return [];
     // (a handle the ledger ever held is not written again: whoever took an emoji away wanted it gone)
-    const was = new Set((await q(`SELECT DISTINCT lower(split_part(value, E'\\n', 1)) AS h FROM mench.chains WHERE type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(value, E'\\n', 1), 130)) = ANY($1)`, [names])).map(r => r.h));
+    const was = new Set((await mench.chains(q, { type: [INTENT, ENTITY], if: `lower(left(split_part(value, E'\\n', 1), 130)) = ANY(:names)`, given: { names } }, `DISTINCT lower(split_part(value, E'\\n', 1)) AS h`)).map(r => r.h));
     if (names.every(h => was.has(h))) return [];
     const words = new Map(), added = [];
     for (const url of WORDS) for (const [c, x] of Object.entries(/** @type {any} */ (Object.values(JSON.parse(await read(url)))[0]).annotations)) words.set(bare(c), /** @type {any} */ (x).default || []);

@@ -3,6 +3,7 @@
 // A sign-in, kept: the cookie that says who somebody is on one site, and signing out of that site on every device.
 // What Mench is, in full: https://mench.com/about
 'use strict';
+const mench = require('../ledger');
 const crypto = require('crypto');
 const together = require('../together'), born = require('../born'), pub = require('../publish');
 const { made } = require('../memory');
@@ -24,7 +25,7 @@ module.exports = ({ admins, kept, pool, q, sign, given = async () => ({}), letIn
   // cookie for 400 days at the most, and without a number on the ledger it is 30.
   const days = () => made('how long a sign-in lasts', async () => {
     const id = await born.idOf(q, 'LoginCookieExpiryDays');
-    const [r] = id ? await q(`SELECT value FROM mench.links WHERE entity_out = $1 AND entity_in IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL AND value ~ '^[0-9]{1,4}$' ORDER BY id DESC LIMIT 1`, [id]) : [];
+    const [r] = id ? await mench.links(q, { entity_out: id, entity_in: mench.SOME, alone: true, value: { match: '^[0-9]{1,4}$' } }, 'value', 'id DESC', 1) : [];
     return r && Number(r.value) >= 1 ? Math.min(Number(r.value), 400) : 30;
   }).catch(() => 30);
   /** a session begun: the cookie of it @param {number} id @param {{ id: number }} site */
@@ -39,8 +40,7 @@ module.exports = ({ admins, kept, pool, q, sign, given = async () => ({}), letIn
   // the link that says when a member last signed out everywhere on a site: { id, at }
   const last = async (/** @type {Mench.Query} */ ask, /** @type {number} */ id, /** @type {number} */ site) => {
     const field = await born.idOf(q, 'SignedOutEverywhere'); if (!field) return null;
-    const [r] = (await ask(`SELECT l.id, c.domain, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC`,
-      [field, id, pub.INCLUDE])).filter(x => Number(x.domain) === Number(site));
+    const [r] = (await mench.links(ask, { with: { c: 'id' }, entity_in: field, entity_out: id, type: pub.INCLUDE, alone: true }, 'l.id, c.domain, c.time', 'l.id DESC')).filter(x => Number(x.domain) === Number(site));
     return r ? { id: Number(r.id), at: new Date(r.time).getTime() } : null;
   };
   /** did this member sign out everywhere on this site since then? @param {number} id @param {{ id: number }} site @param {number} since */
@@ -52,7 +52,7 @@ module.exports = ({ admins, kept, pool, q, sign, given = async () => ({}), letIn
       if (!same(await sign(m[1]), m[6]) || (m[5] && Number(m[5]) !== Number(site.id))) return null;
       const id = Number(m[2]), since = m[4] ? Number(m[4]) : Number(m[3]) - await days() * DAY;      // (one that does not say when it began lasts as long as every other)
       if (await over(id, site, since) || !(await letIn(id, { since }))) return null;      // (letIn: a made-up account is open for as long as its link is, apps/27238.link.js)
-      const [u] = await kept(`SELECT id, handle, name, cover FROM mench.entities WHERE id = $1`, [id]);
+      const [u] = await mench.entities(kept, { id }, 'id, handle, name, cover');
       if (!u) return null;
       const admin = admins.has(id);      // (what somebody else was given: the key actions they may take, and the apps those open, rights.js)
       return { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin, ...(admin ? {} : await given(id)) };
@@ -63,7 +63,7 @@ module.exports = ({ admins, kept, pool, q, sign, given = async () => ({}), letIn
   async function everywhere(site, me) {
     const field = await born.idOf(q, 'SignedOutEverywhere'); if (!field) return false;
     await together(pool, async run => { const was = await last(run, me.id, site.id);
-      await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_voids => $6)`, [site.id, me.id, pub.INCLUDE, field, me.id, was && was.id]); });
+      await mench.write(run, site.id, me.id, pub.INCLUDE, { entity_in: field, entity_out: me.id, voids: was && was.id }); });
     return true;
   }
   return { begin, known, knows, who, over, everywhere, out: [gone('mench_session'), gone('mench_back')] };

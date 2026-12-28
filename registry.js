@@ -3,6 +3,7 @@
 // taking off it the texts the site says no more (words.js).
 // What Mench is, in full: https://mench.com/about
 'use strict';
+const mench = require('./ledger');
 const together = require('./together');
 const { idsOf, heard } = require('./born');
 const { ENTITY, INCLUDE, VOID, INTENT, FOLLOWS, VIEWS, MENTIONS, IDEAS } = require('./ids');
@@ -30,12 +31,12 @@ async function put(pool, { domain, creator, by = 'Shervin', entities = [], links
   const types = newTypes({ entities, links }); if (types.length) throw new Error('a new type of link is not laid from here: ' + types.join(', '));
   const q = async (sql, args) => (await pool.query(sql, args)).rows;
   const heldNow = async run => new Set(entities.length ? (await run(HELD(again), [[...new Set(entities.map(u => '@' + low(u.handle)))]])).map(r => r.handle) : []);
-  const known = await idsOf(q, [...new Set([by, ...entities.flatMap(u => [u.handle, ...(u.named ? [u.named, 'NamedAfter'] : []), ...(u.under || []).map(x => x[0])]), ...links.flatMap(x => [x[0], x[1]]), ...changes.map(c => c.handle)].filter(h => h && typeof h === 'string'))]), ids = new Set((links.length || entities.length ? await q(`SELECT id FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...entities.flatMap(u => (u.under || []).map(x => x[0])), ...links.flatMap(x => [x[0], x[1]])].filter(x => typeof x === 'number')]) : []).map(r => N(r.id))), idOf = r => typeof r === 'number' ? (ids.has(r) ? r : 0) : known[low(r)] || 0;
+  const known = await idsOf(q, [...new Set([by, ...entities.flatMap(u => [u.handle, ...(u.named ? [u.named, 'NamedAfter'] : []), ...(u.under || []).map(x => x[0])]), ...links.flatMap(x => [x[0], x[1]]), ...changes.map(c => c.handle)].filter(h => h && typeof h === 'string'))]), ids = new Set((links.length || entities.length ? await mench.entities(q, { id: [...entities.flatMap(u => (u.under || []).map(x => x[0])), ...links.flatMap(x => [x[0], x[1]])].filter(x => typeof x === 'number') }, 'id') : []).map(r => N(r.id))), idOf = r => typeof r === 'number' ? (ids.has(r) ? r : 0) : known[low(r)] || 0;
   const everOf = async (run, pairs) => pairs.length ? new Set((await run(EVER, [INCLUDE, [...new Set(pairs.map(x => x[0]))], [...new Set(pairs.map(x => x[1]))]])).map(r => r.k)) : new Set();
   const placed = links.map(([p, c, num, value]) => ({ p, c, num, value })), pairs = () => placed.map(x => [idOf(x.p), idOf(x.c)]).filter(x => x[0] && x[1]);
   // the entities whose description still says what is no longer so, each with what it is to say. (What is added to a sentence keeps the
   // sentence: where the new words stand already, the old ones among them are not said anew at every start)
-  const untrue = async run => (changes.length ? await run(`SELECT id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio FROM mench.entities WHERE id = ANY($1::bigint[])`, [changes.map(c => idOf(c.handle)).filter(Boolean)]) : [])
+  const untrue = async run => (changes.length ? await mench.entities(run, { id: changes.map(c => idOf(c.handle)).filter(Boolean) }, `id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio`) : [])
     .map(u => ({ ...u, says: changes.reduce((t, c) => idOf(c.handle) === N(u.id) && !stands(t, c) ? t.split(c.was).join(c.now) : t, u.name + '\n' + u.bio) })).filter(u => u.says !== u.name + '\n' + u.bio);      // its name and its description, read as one text
   const fresh = await heldNow(q), there = await everOf(q, pairs());
   for (const u of entities) if (!again && fresh.has(low(u.handle)) && !idOf(u.handle)) log('@' + u.handle + ' was not written: another entity goes by that handle, or once did. Lay it under one nobody ever had');
@@ -43,14 +44,14 @@ async function put(pool, { domain, creator, by = 'Shervin', entities = [], links
   const made = { entities: 0, links: 0, changes: 0 };
   await together(pool, async run => {
     const have = await heldNow(run), author = idOf(by) || creator;
-    const place = async (parent, child, num, value) => { await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7)`, [domain, author, INCLUDE, parent, child, num ?? null, value ?? null]); made.links++; };
+    const place = async (parent, child, num, value) => { await mench.write(run, domain, author, INCLUDE, { entity_in: parent, entity_out: child, num: num, value: value }); made.links++; };
     const later = [];                                        // a parent that is itself written further down the list
     for (const u of entities) {
       if (have.has(low(u.handle))) continue;
-      const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [domain, author, ENTITY, '@' + u.handle + '\n' + line(u.cover) + '\n' + line(u.name) + (u.bio ? '\n' + String(u.bio).trim() : '')]);
+      const id = await mench.write(run, domain, author, ENTITY, { value: '@' + u.handle + '\n' + line(u.cover) + '\n' + line(u.name) + (u.bio ? '\n' + String(u.bio).trim() : '') });
       known[low(u.handle)] = N(id); have.add(low(u.handle)); made.entities++;
       for (const [p, num, value] of u.under || []) if (idOf(p)) await place(idOf(p), N(id), num, value); else later.push({ p, c: N(id), num, value, says: u.handle });
-      if (u.named && idOf(u.named) && idOf('NamedAfter')) { await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5)`, [domain, author, idOf('NamedAfter'), idOf(u.named), N(id)]); made.links++; }
+      if (u.named && idOf(u.named) && idOf('NamedAfter')) { await mench.write(run, domain, author, idOf('NamedAfter'), { entity_in: idOf(u.named), entity_out: N(id) }); made.links++; }
     }
     const ever = await everOf(run, pairs());
     for (const x of [...later, ...placed]) {
@@ -58,7 +59,7 @@ async function put(pool, { domain, creator, by = 'Shervin', entities = [], links
       if (!p || !c) log('@' + (x.says || x.c) + ' was not placed under @' + x.p + ': the ledger holds no such entity');
       else if (!ever.has(p + ':' + c)) { await place(p, c, x.num, x.value); ever.add(p + ':' + c); }
     }
-    for (const u of await untrue(run)) { await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_voids => $5, p_value => $6)`, [domain, author, ENTITY, u.id, u.version, '@' + u.handle + '\n' + u.cover + '\n' + u.says.trim()]); made.changes++; }
+    for (const u of await untrue(run)) { await mench.write(run, domain, author, ENTITY, { entity_in: u.id, value: '@' + u.handle + '\n' + u.cover + '\n' + u.says.trim(), voids: u.version }); made.changes++; }
   });
   for (const u of entities) heard(u.handle);
   return made;
@@ -76,8 +77,8 @@ async function say(pool, { domain, creator, by = '', texts }) {
   for (let i = 0; i < texts.length; i += 100) {
     const some = texts.slice(i, i + 100), to = new Map(some.map(t => [N(t.id), t]));
     said += await together(pool, async run => { let n = 0;
-      for (const u of await run(`SELECT id, version, handle, coalesce(cover, '') AS cover FROM mench.entities WHERE id = ANY($1::bigint[]) ORDER BY id`, [some.map(t => t.id)])) { const t = to.get(N(u.id));
-        await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_voids => $5, p_value => $6)`, [domain, author, ENTITY, u.id, u.version, '@' + u.handle + '\n' + u.cover + '\n' + line(t.name) + (t.bio ? '\n' + t.bio : '')]); n++; }
+      for (const u of await mench.entities(run, { id: some.map(t => t.id) }, `id, version, handle, coalesce(cover, '') AS cover`, 'id')) { const t = to.get(N(u.id));
+        await mench.write(run, domain, author, ENTITY, { entity_in: u.id, value: '@' + u.handle + '\n' + u.cover + '\n' + line(t.name) + (t.bio ? '\n' + t.bio : ''), voids: u.version }); n++; }
       return n; });
   }
   return said;
@@ -108,7 +109,7 @@ async function leave(pool, { domain, creator, named, root, keep, views = [] }) {
     if (!(await pool.query(FIND, [root, keep, views, named])).rows.length) return left;
     const found = await together(pool, async run => {
       const found = (await run(FIND, [root, keep, views, named]));
-      await run(`SELECT count(mench.append($1, $2, ${VOID}, p_voids => x.id)) FROM (SELECT id FROM unnest($3::bigint[]) WITH ORDINALITY t(id, n) ORDER BY n) x`, [domain, creator, found.flatMap(u => [...u.links, u.version])]);
+      await mench.writeAll(run, domain, creator, found.flatMap(u => [...u.links, u.version]).map(id => ({ type: VOID, voids: id })));
       return found;
     });
     left += found.length;

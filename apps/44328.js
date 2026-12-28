@@ -16,6 +16,7 @@
 // through from, so every new start goes through it again (a cleaning's checklist is done at every cleaning). The links are the
 // same either way; only what is read back as done differs.
 'use strict';
+const mench = require('../ledger');
 const often = require('../often');
 const ID = require('../ids'), { INVOICE, REQUIRED, MOST_EACH, LEAST_EACH, STOCK, VOID } = ID;
 const together = require('../together');
@@ -43,7 +44,7 @@ const N = Number;                // the longest written answer
 async function marksOf(q, ids, sign = 0) {
   const out = new Map();
   if (!ids.length) return out;
-  for (const r of await q(`SELECT intent_in, entity_in, value FROM mench.links WHERE type = $1 AND intent_in = ANY($2) AND entity_in = ANY($3) AND intent_out IS NULL ORDER BY id`, [TYPE.mention, ids, sign ? [...MARKS, sign] : MARKS])) {
+  for (const r of await mench.links(q, { type: TYPE.mention, intent_in: ids, entity_in: sign ? [...MARKS, sign] : MARKS, intent_out: mench.NONE }, 'intent_in, entity_in, value', 'id')) {
     const m = out.get(String(r.intent_in)) || { input: null, inputs: [], required: false, pay: false, invoice: false }, u = N(r.entity_in);
     // every form the intent references is asked, together, in the order the intent names them; an intent picks one or several,
     // never both: the first of the two it names
@@ -82,9 +83,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
   async function mine(me, root, ids) {
     const out = { started: false, done: {} };
     if (!me || !ids.length) return out;
-    const rows = await q(`SELECT l.type, l.intent_in, l.intent_out, l.value, f.handle AS file FROM mench.links l LEFT JOIN mench.entities f ON f.id = l.entity_out
-      WHERE l.entity_in = $1 AND l.type = ANY($2) AND l.intent_in = ANY($3) AND ((l.type = $4 AND l.intent_out = ANY($3)) OR (l.type <> $4 AND l.intent_out = $5)) ORDER BY l.id`,
-      [me.id, [TYPE.start, TYPE.went, TYPE.skip, TYPE.choose], ids, TYPE.choose, root]);
+    const rows = await mench.links(q, { with: { 'u?': 'entity_out' }, entity_in: me.id, type: [TYPE.start, TYPE.went, TYPE.skip, TYPE.choose], intent_in: ids, if: '((l.type = :choose AND l.intent_out = ANY(:ids)) OR (l.type <> :choose AND l.intent_out = :root))', given: { choose: TYPE.choose, ids, root } }, 'l.type, l.intent_in, l.intent_out, l.value, u.handle AS file', 'l.id');
     const walked = new Set();                                 // gone through from this start
     for (const r of rows) {
       const t = N(r.type), at = String(r.intent_in), d = out.done[at] || (out.done[at] = {});
@@ -102,11 +101,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
     const rest = ids.map(String).filter(id => !walked.has(id) && id !== String(root));
     if (rest.length) {
       const per = await perStart();
-      const again = per ? new Set((await q(`SELECT DISTINCT intent_in FROM mench.links WHERE entity_in = $1 AND intent_in = ANY($2) AND entity_out IS NULL AND intent_out IS NULL`, [per, rest])).map(r => String(r.intent_in))) : new Set();
+      const again = per ? new Set((await mench.links(q, { entity_in: per, intent_in: rest, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => String(r.intent_in))) : new Set();
       for (const id of again) delete out.done[id];
       const once = rest.filter(id => !again.has(id));
-      if (once.length) for (const r of await q(`SELECT l.type, l.intent_in, l.value, f.handle AS file FROM mench.links l LEFT JOIN mench.entities f ON f.id = l.entity_out
-          WHERE l.entity_in = $1 AND l.type = ANY($2) AND l.intent_in = ANY($3) AND l.intent_out <> $4 ORDER BY l.id`, [me.id, [TYPE.went, TYPE.skip], once, root])) {
+      if (once.length) for (const r of await mench.links(q, { with: { 'u?': 'entity_out' }, entity_in: me.id, type: [TYPE.went, TYPE.skip], intent_in: once, intent_out: { not: root } }, 'l.type, l.intent_in, l.value, u.handle AS file', 'l.id')) {
         const at = String(r.intent_in), d = out.done[at] || (out.done[at] = {});
         d.skipped = N(r.type) === TYPE.skip; d.elsewhere = true;
         const v = String(r.value || '');
@@ -139,8 +137,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       const kids = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out WHERE l.type = $3 AND l.intent_in = $1 AND l.entity_in IS NULL AND l.entity_out IS NULL`, [intent.id, LIMITS, TYPE.next]);
       const open = kids.filter(k => k.open || k.granted || N(k.creator) === me.id || me.admin);
       let chains = 0;
-      const add = async (type, c) => { await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_intent_in => $6, p_intent_out => $7, p_value => $8)`, [site.id, me.id, type, me.id, c.entity_out ?? null, c.intent_in, c.intent_out, c.value || await noise(type)]); chains++; };
-      const gone = async ids => { for (const id of ids) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, id]); chains++; } };
+      const add = async (type, c) => { await mench.write(run, site.id, me.id, type, { entity_in: me.id, entity_out: c.entity_out, intent_in: c.intent_in, intent_out: c.intent_out, value: c.value || await noise(type) }); chains++; };
+      const gone = async ids => { for (const id of ids) { await mench.takeBack(run, site.id, me.id, id); chains++; } };
 
       // what was answered. An intent asks for whatever forms it references, all together: what it picks among, the file it is
       // sent, and each thing it is answered in writing. One written answer is kept as its words; several, as one value with
@@ -157,7 +155,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       }
       if (asksFile) {
         const h = String(body.file || '').replace(/^@/, '');
-        if (h) { [file] = await run(`SELECT u.id FROM mench.entities u WHERE lower(u.handle) = lower($1) AND ${IS_FILE('u')}`, [h]); if (!file) throw new Say(Sx('SayThatFileIsNotOnTheLedgerSendItAgain104a', "That file is not on the {ledger}. Send it again")); }
+        if (h) { [file] = await mench.entities(run, { named: h, if: IS_FILE('u') }, 'u.id'); if (!file) throw new Say(Sx('SayThatFileIsNotOnTheLedgerSendItAgain104a', "That file is not on the {ledger}. Send it again")); }
         else if (!many && m.required) throw new Say(Sx('SayThisStepAsksForAPhotoOrAVideo', "This {step} asks for a photo or a video"));
         else if (many) missing.push(Sx('SayAPhotoOrAVideo5d0s', "a photo or a video"));
       }
@@ -185,17 +183,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       const skipped = kinds.length > 0 && (many ? !any : choice ? open.length > 0 && !picks.length : asksFile ? !file : !value);
 
       // the tree is started once, at its first intent
-      if (!(await run(`SELECT 1 FROM mench.links WHERE type = $1 AND entity_in = $2 AND intent_in = $3 AND intent_out = $3 LIMIT 1`, [TYPE.start, me.id, root.id])).length) await add(TYPE.start, { intent_in: root.id, intent_out: root.id });
+      if (!(await mench.links(run, { type: TYPE.start, entity_in: me.id, intent_in: root.id, intent_out: root.id }, '1', '', 1)).length) await add(TYPE.start, { intent_in: root.id, intent_out: root.id });
       // going through the intent: one link, of the type that says whether it was answered or passed. The first intent is
       // marked by Start already, and gets a link of its own only when it asked something.
-      const had = await run(`SELECT id, type, value, entity_out FROM mench.links WHERE type = ANY($1) AND entity_in = $2 AND intent_in = $3 AND intent_out = $4 ORDER BY id`, [[TYPE.went, TYPE.skip], me.id, intent.id, root.id]);
+      const had = await mench.links(run, { type: [TYPE.went, TYPE.skip], entity_in: me.id, intent_in: intent.id, intent_out: root.id }, 'id, type, value, entity_out', 'id');
       const type = skipped ? TYPE.skip : TYPE.went, need = !isRoot || !!value || !!file || skipped;
       const same = had.find(h => N(h.type) === type && String(QUIET.test(h.value || '') ? '' : h.value || '') === value && String(h.entity_out || '') === String(file ? file.id : ''));
       await gone(had.filter(h => h !== same || !need).map(h => h.id));
       if (need && !same) await add(type, { intent_in: intent.id, intent_out: root.id, value, entity_out: file ? file.id : null });
       // the picks: the ones no longer picked are voided, the new ones written
       if (choice) {
-        const was = await run(`SELECT id, intent_out FROM mench.links WHERE type = $1 AND entity_in = $2 AND intent_in = $3 AND intent_out = ANY($4)`, [TYPE.choose, me.id, intent.id, kids.map(k => k.id)]);
+        const was = await mench.links(run, { type: TYPE.choose, entity_in: me.id, intent_in: intent.id, intent_out: kids.map(k => k.id) }, 'id, intent_out');
         const keep = new Set(picks.map(k => String(k.id)));
         await gone(was.filter(w => !keep.has(String(w.intent_out))).map(w => w.id));
         for (const k of picks) if (!was.some(w => String(w.intent_out) === String(k.id))) await add(TYPE.choose, { intent_in: intent.id, intent_out: k.id });

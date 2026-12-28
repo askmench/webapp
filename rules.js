@@ -12,6 +12,7 @@
    one more or takes one away changes what the site does from then on, and no word of theirs is read for it. A line that means nothing here is said (`odd`), and a rule with
    one holds nowhere: better no suggestion than one that left out a condition. Whose rules hold is for the caller to say (`by`): the site's own and an administrator's, never
    those of whoever happens to write one. */
+const mench = require('./ledger');
 const { MENTION } = require('./ids'), { LEADS } = require('./ledgerorder');
 const N = Number;
 const COMPARED = /^(<=|>=|[<>=≤≥])\s*([-−]?\d{1,9}(?:\.\d{1,4})?)\s*%?$/, BY = /^([-+−])\s*(\d{1,4}(?:\.\d{1,2})?)\s*%$/, TO = /^(\d{1,9}(?:\.\d{1,2})?)\s*%?$/;
@@ -26,10 +27,8 @@ const follows = (key, value) => { const v = String(value ?? '').trim(), by = BY.
    code calls it); `by`: whose rules hold */
 async function read(q, { of, when, does, by }) {
   if (!of || !by.length) return [];
-  const rows = await q(`SELECT p.id, p.hashtag, p.body FROM mench.links m JOIN mench.intents p ON p.id = m.intent_in
-    WHERE m.entity_in = $1 AND m.type = ${MENTION} AND m.entity_out IS NULL AND m.intent_out IS NULL AND p.creator = ANY($2::bigint[]) ORDER BY p.id`, [of, by.map(N)]);
-  const all = [...new Map(rows.map(r => [N(r.id), r])).values()], lines = all.length ? await q(`SELECT intent_in, entity_in, value FROM mench.links WHERE intent_in = ANY($1::bigint[]) AND type = ${MENTION} AND entity_in IS NOT NULL
-    AND entity_out IS NULL AND intent_out IS NULL ORDER BY ${LEADS('')}`, [all.map(r => N(r.id))]) : [];
+  const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: of, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, 'p.creator': by.map(N) }, 'p.id, p.hashtag, p.body', 'p.id');
+  const all = [...new Map(rows.map(r => [N(r.id), r])).values()], lines = all.length ? await mench.links(q, { intent_in: all.map(r => N(r.id)), type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in, value', LEADS('')) : [];
   return all.map(r => {
     const words = String(r.body || '').split('\n').map(l => l.trim()), from = words.findIndex(l => l && l[0] !== '@'), end = words.findIndex((l, i) => i > from && l[0] === '@'), x = { id: N(r.id), h: r.hashtag, title: words[from] || '', about: words.slice(from + 1, end < 0 ? undefined : end).filter(Boolean).join(' '), when: [], does: [], odd: [] };
     for (const l of lines) if (N(l.intent_in) === x.id) {

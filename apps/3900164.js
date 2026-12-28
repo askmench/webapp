@@ -66,6 +66,7 @@
 // Who: the member who made a connection. While @PMSImporter sits under a superpower, only administrators; unlink it there
 // and every member may connect their own.
 'use strict';
+const mench = require('../ledger');
 const often = require('../often');
 const together = require('../together');
 const { made } = require('../memory'), rights = require('../rights');
@@ -126,7 +127,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   const kinOf = async (me, at, conn) => (await kinOfEach(at, [{ id: conn.id, creator: me.id }])).get(N(conn.id));
   const totalsOf = async id => { const had = totalsMemo.get(id); if (had && now() - had.at < 60000) return had.data; const data = await engine.totals(id); if (totalsMemo.size > 500) totalsMemo.clear(); totalsMemo.set(id, { at: now(), data }); return data; };
   // the kinds, as the ledger names them: the entities under @PMSObjects, by the handles they were born with
-  const kindsNamed = async at => at.pmsobjects ? q(`SELECT ${WORD('u')} FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [at.pmsobjects, INCLUDE]) : [];
+  const kindsNamed = async at => at.pmsobjects ? mench.links(q, { with: { u: 'entity_out' }, entity_in: at.pmsobjects, type: INCLUDE, alone: true }, WORD('u'), ledgerOrder.UNDER('l')) : [];
   const adapterFor = u => adapters.find(a => a.born.toLowerCase() === u.born || a.born.toLowerCase() === String(u.handle).toLowerCase()) || null;
   const word = u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '' });
   const kindBorn = u => Object.keys(M.KINDS).find(k => k.toLowerCase() === u.born) || u.born;
@@ -136,7 +137,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   const ids = () => idsOf(q, LISTS);
   // While the app sits under a superpower it is for whoever may take the key action @MayConnectApps (rights.js); the ledger says so, not this code.
   async function gated(app) {
-    return !!app && (await q(`SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = $1 AND x.type = $2 AND ${LIVE('x')} AND ${BORN('g')} LIKE 'superpowerof%' LIMIT 1`, [app, INCLUDE])).length > 0;
+    return !!app && (await mench.links(q, { with: { u: 'entity_in' }, entity_out: app, type: INCLUDE, alone: true, if: `${BORN('u')} LIKE 'superpowerof%'` }, '1', '', 1)).length > 0;
   }
   const allowed = async (me, at) => !!me && (admins.has(me.id) || rights.may(me, 'MayConnectApps') || !(await gated(at.pmsimporter)));
 
@@ -144,8 +145,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // lists the ledger places under @ConnectorGroups, in its order (apps/3900164.connectors.js). Before that list is written, and
   // wherever it holds nothing, @PMSApps alone.
   async function groups(at) {
-    const rows = at.connectorgroups ? await q(`SELECT ${WORD('u')} FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [at.connectorgroups, INCLUDE]) : [];
-    return rows.length ? rows : at.pmsapps ? await q(`SELECT ${WORD('u')} FROM mench.entities u WHERE u.id = $1`, [at.pmsapps]) : [];
+    const rows = at.connectorgroups ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: at.connectorgroups, type: INCLUDE, alone: true }, WORD('u'), ledgerOrder.UNDER('l')) : [];
+    return rows.length ? rows : at.pmsapps ? await mench.entities(q, { id: at.pmsapps }, WORD('u')) : [];
   }
   // Whether an entity is one of the apps the groups list: its own page lists the member's connections to it (the profile
   // says so, so the page asks for them there alone; pages that took seconds).
@@ -153,22 +154,20 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const at = await ids();
     if (!at.pmsapps) return false;
     const lists = (await groups(at)).map(g => N(g.id));
-    return lists.length > 0 && (await q(`SELECT 1 FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [lists, N(id), INCLUDE])).length > 0;
+    return lists.length > 0 && (await mench.links(q, { entity_in: lists, entity_out: N(id), type: INCLUDE, alone: true }, '1', '', 1)).length > 0;
   }
   // The apps as the ledger lists them, group by group, each with the fields it asks for and whether this code can
   // speak to it. An app two groups list is the first one's.
   const pmss = async at => !at.pmsapps ? [] : made('the apps a connection is made to', async () => {
     const lists = await groups(at), order = new Map(lists.map((g, i) => [N(g.id), i])), seen = new Set();
-    const rows = (await q(`SELECT l.entity_in AS list, ${WORD('u')} FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [lists.map(g => g.id), INCLUDE]))
+    const rows = (await mench.links(q, { with: { u: 'entity_out' }, entity_in: lists.map(g => g.id), type: INCLUDE, alone: true }, `l.entity_in AS list, ${WORD('u')}`, ledgerOrder.UNDER('l')))
       .sort((a, b) => order.get(N(a.list)) - order.get(N(b.list))).filter(r => !seen.has(N(r.id)) && seen.add(N(r.id)))
       .map(r => ({ ...r, group: lists[order.get(N(r.list))].handle }));
-    const fields = rows.length && at.pmscredentials ? await q(`SELECT f.entity_in AS pms, f.value AS says, ${WORD('x')} FROM mench.links f JOIN mench.entities x ON x.id = f.entity_out
-      WHERE f.entity_in = ANY($1::bigint[]) AND f.type = $2 AND ${LIVE('f')} AND EXISTS (SELECT 1 FROM mench.links s WHERE s.entity_in = $3 AND s.entity_out = f.entity_out AND s.type = $2 AND ${LIVE('s')})
-      ORDER BY ${ledgerOrder.UNDER('f')}`, [rows.map(r => r.id), INCLUDE, at.pmscredentials]) : [];
+    const fields = rows.length && at.pmscredentials ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: rows.map(r => r.id), type: INCLUDE, alone: true, if: `EXISTS (SELECT 1 FROM mench.links s WHERE s.entity_in = :pmscredentials AND s.entity_out = l.entity_out AND s.type = :include AND ${LIVE('s')})`, given: { pmscredentials: at.pmscredentials, include: INCLUDE } }, `l.entity_in AS pms, l.value AS says, ${WORD('u')}`, ledgerOrder.UNDER('l')) : [];
     // the apps somebody has asked for, each on @ConnectorRequests with the task that reviews it
-    const asked = new Set(rows.length && at.connectorrequests ? (await q(`SELECT l.entity_out AS id FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND ${LIVE('l')}`, [at.connectorrequests, INCLUDE])).map(x => N(x.id)) : []);
+    const asked = new Set(rows.length && at.connectorrequests ? (await mench.links(q, { entity_in: at.connectorrequests, type: INCLUDE, alone: true }, 'l.entity_out AS id')).map(x => N(x.id)) : []);
     // and what an administrator decided of it: approved (its connector is being built) or declined
-    const under = async list => new Set(rows.length && list ? (await q(`SELECT l.entity_out AS id FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND ${LIVE('l')}`, [list, INCLUDE])).map(x => N(x.id)) : []);
+    const under = async list => new Set(rows.length && list ? (await mench.links(q, { entity_in: list, type: INCLUDE, alone: true }, 'l.entity_out AS id')).map(x => N(x.id)) : []);
     const approved = await under(at.connectorapproved), declined = await under(at.connectordeclined);
     return rows.map(r => {
       const adapter = adapterFor(r), listed = fields.filter(f => N(f.pms) === N(r.id));
@@ -245,12 +244,12 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return out;
   }
   // Entities as the page names them: { id → { handle, name, cover } }.
-  const entitiesSaid = async list => { const ids = [...new Set(list.map(N).filter(Boolean))]; return new Map((ids.length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = ANY($1::bigint[])`, [ids]) : []).map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }])); };
+  const entitiesSaid = async list => { const ids = [...new Set(list.map(N).filter(Boolean))]; return new Map((ids.length ? await mench.entities(q, { id: ids }, `id, handle, name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }])); };
   // A site as the page names it: its entity's handle, name and cover, and the address it answers at.
   // As the ledger names it, with the address the ledger gives it; the site a request came in on stands in when the ledger has no such site.
   const siteSaid = async (id, known) => { const s = (await siteOf(id).catch(() => null)) || (known && N(known.id) === id ? known : null); return s ? { handle: s.handle || '', name: s.name || s.handle || '', cover: s.cover || '', host: s.host || '' } : { handle: '', name: Sx('SayAnotherSite12vb', "another {site}"), cover: '', host: '' }; };
   const openOf = async (run, conn, field) => {                // the latest value a connection holds under a field. Null when there is none
-    const [l] = await run(`SELECT id, value FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND ${LIVE('mench.links')} AND value IS NOT NULL ORDER BY id + 0 DESC LIMIT 1`, [field, conn.id, INCLUDE]);
+    const [l] = await mench.links(run, { entity_in: field, entity_out: conn.id, type: INCLUDE, alone: true, value: mench.SOME }, 'id, value', 'id + 0 DESC', 1);
     return l ? { link: N(l.id), text: l.value } : null;
   };
 
@@ -258,8 +257,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const out = await together(pool, work);
     moved(); return out;
   }
-  const add = async (run, site, by, type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`,
-    [site.id, by, type, c.entity_in ?? null, c.entity_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
+  const add = async (run, site, by, type, c) => await mench.write(run, site.id, by, type, { entity_in: c.entity_in, entity_out: c.entity_out, num: c.num, value: c.value, voids: c.voids });
 
   // The kinds a connection holds something of, as the ledger names them, each with how many.
   const named$ = (t, named) => named.filter(k => t.kinds[kindBorn(k)] > 0).map(k => ({ handle: k.handle, name: k.name || k.handle, cover: k.cover || '', n: t.kinds[kindBorn(k)], opens: ['object', 'intent'].includes((M.KINDS[kindBorn(k)] || {}).as) }));
@@ -269,7 +267,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function catalog(me, only = '') {
     const at = await ids(); if (!at.pmsimporter || !at.pmsapps) return { may: false, groups: [], list: [], held: new Map() };
     const all = await pmss(at), may = await allowed(me, at), mine = may ? await connectionsOf(me, at, all) : [], theirs = me ? await sharedWith(me, at, all).catch(() => []) : [];
-    const signs = mine.filter(c => c.pms && c.pms.adapter && c.pms.adapter.signin).map(c => c.id), signed = new Set(signs.length && at.pmsaccount ? (await q(`SELECT DISTINCT entity_out AS id FROM mench.links WHERE entity_in = $1 AND entity_out = ANY($2::bigint[]) AND type = $3 AND ${LIVE('mench.links')} AND value IS NOT NULL`, [at.pmsaccount, signs, INCLUDE])).map(r => N(r.id)) : []);
+    const signs = mine.filter(c => c.pms && c.pms.adapter && c.pms.adapter.signin).map(c => c.id), signed = new Set(signs.length && at.pmsaccount ? (await mench.links(q, { entity_in: at.pmsaccount, entity_out: signs, type: INCLUDE, alone: true, value: mench.SOME }, 'DISTINCT entity_out AS id')).map(r => N(r.id)) : []);
     const stuck = c => !!(c.pms && c.pms.adapter) && ((signs.includes(c.id) && !signed.has(c.id)) || !c.company || (runs.get(c.id) || {}).state === 'failed'), held = new Map(), n = new Map(), bad = new Set();
     for (const c of [...mine, ...theirs]) if (c.pms) { held.set(c.id, c.pms.id); n.set(c.pms.id, (n.get(c.pms.id) || 0) + 1); }
     for (const c of mine) if (stuck(c)) bad.add(c.pms.id);
@@ -317,11 +315,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       if (!hk && !wr) continue;
       const asks = !!(c.pms.adapter.poll && !c.pms.adapter.hooks);      // a mailbox is asked for what is new, a PMS calls when something changes
       const ch = wr && at.pmschanges ? await changesOf(at, c.id).catch(() => []) : [], st = asks ? mailStat.get(c.id) : hookStat.get(c.id);
-      both.set(c.id, { calls: hk ? { can: true, ...(asks ? { asks: true, mail: !!c.pms.adapter.poll.mail } : {}), on: !!(at.pmswebhook && (await q(`SELECT 1 FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [at.pmswebhook, c.id, INCLUDE])).length), count: st ? st.calls : 0, read: st ? st.read : 0, last: st && st.last ? new Date(st.last).toISOString() : null } : undefined,
+      both.set(c.id, { calls: hk ? { can: true, ...(asks ? { asks: true, mail: !!c.pms.adapter.poll.mail } : {}), on: !!(at.pmswebhook && (await mench.links(q, { entity_in: at.pmswebhook, entity_out: c.id, type: INCLUDE, alone: true }, '1', '', 1)).length), count: st ? st.calls : 0, read: st ? st.read : 0, last: st && st.last ? new Date(st.last).toISOString() : null } : undefined,
         changes: wr ? { waiting: ch.filter(x => x.state === 'waiting').length, refused: ch.filter(x => x.state === 'refused').length } : undefined });
     }
     // the connections to a server that asks for a sign-in only of its own accord: which of them were signed in to
-    const some = mine.filter(c => c.pms && c.pms.adapter && c.pms.adapter.signin && c.pms.adapter.signin.some).map(c => c.id), signedAt = new Set(some.length ? (await q(`SELECT DISTINCT entity_out AS id FROM mench.links WHERE entity_in = $1 AND entity_out = ANY($2::bigint[]) AND type = $3 AND ${LIVE('mench.links')}`, [at.pmsaccesstoken, some, INCLUDE])).map(r => N(r.id)) : []);
+    const some = mine.filter(c => c.pms && c.pms.adapter && c.pms.adapter.signin && c.pms.adapter.signin.some).map(c => c.id), signedAt = new Set(some.length ? (await mench.links(q, { entity_in: at.pmsaccesstoken, entity_out: some, type: INCLUDE, alone: true }, 'DISTINCT entity_out AS id')).map(r => N(r.id)) : []);
     const told = only === '*' ? all.filter(p => mine.some(c => c.pms && c.pms.id === p.id)) : all;
     const came = me ? cameBack.get(me.id) : null; if (came && now() - came.at >= 30000) cameBack.delete(me.id);      // back from a sign-in at an app's maker: what came of it, for the half minute after
     return { ok: true, ready: true, allowed: may, signedIn: !!me, ...(came && now() - came.at < 30000 ? { came: { ok: came.ok, say: came.say, connection: came.connection, at: came.at } } : {}), gated: await gated(at.pmsimporter), site: await siteSaid(site.id, site), shared, schedules: plan.options.map(o => ({ handle: o.handle, name: o.name, cover: o.cover })),
@@ -352,7 +350,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const typed = oneLine(String(text || '').replace(/^@/, ''), 60), isAdmin = admins.has(me.id), p = await spaces.now(), { opens } = await spaces.of(me);
     const COLS = `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about`;
     const line = (list, out = []) => { for (const id of list) { if (opens.has(id) && !p.byId.get(id).archived) out.push(id); line(p.byId.get(id).kids, out); } return out; }, theirs = typed.length < 2 ? line(await spaceOrder(me)).slice(0, 30) : [];
-    const rows = typed.length < 2 ? (theirs.length ? await q(`SELECT ${COLS}, true AS belongs FROM mench.entities u WHERE u.id = ANY($1::bigint[]) ORDER BY array_position($1::bigint[], u.id)`, [theirs]) : [])
+    const rows = typed.length < 2 ? (theirs.length ? await mench.entities(q, { id: theirs, given: { theirs } }, `${COLS}, true AS belongs`, 'array_position(:theirs::bigint[], u.id)') : [])
       : await q(`SELECT ${COLS}, (u.id = ANY($3::bigint[]) OR (u.creator = $1 AND u.id <> ALL($7::bigint[]))) AS belongs FROM mench.entities u
         WHERE ${COMPANY_OK('u', '$1', '$2')} AND (lower(coalesce(u.name, '')) LIKE $4 OR lower(u.handle) LIKE $4)
         ORDER BY (lower(coalesce(u.name, '')) = $5 OR lower(u.handle) = $5) DESC, (lower(coalesce(u.name, '')) LIKE $6 OR lower(u.handle) LIKE $6) DESC, length(coalesce(u.name, u.handle)), u.id LIMIT 40`,
@@ -360,7 +358,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     // the ones the member opens first; an administrator may choose any, and is placed under it; anyone else only their own
     const out = rows.map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover, about: oneLine(u.about, 160), belongs: u.belongs === true, can: u.belongs === true || isAdmin }));
     // with nothing typed, the member's personal space first: a connection made for it is read by them alone
-    const [self] = typed.length < 2 ? await q(`SELECT handle, coalesce(cover, '') AS cover FROM mench.entities WHERE id = $1`, [me.id]) : [];
+    const [self] = typed.length < 2 ? await mench.entities(q, { id: me.id }, `handle, coalesce(cover, '') AS cover`) : [];
     const personal = self ? [{ handle: self.handle, name: Sx('SayPersonalJustYou2egs', "Personal: just you"), cover: self.cover, about: Sx('SayYourOwnSpaceWhatThisConnectionBringsInIsRead5z94', "Your own {space}: what this {connection} brings in is read by you alone"), belongs: true, can: true, personal: true }] : [];
     return { ok: true, typed, companies: [...personal, ...out.filter(c => c.belongs), ...out.filter(c => !c.belongs)].slice(0, typed.length < 2 ? 31 : 10) };
   }
@@ -369,7 +367,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function companyFor(me, at, handle) {
     const want = String(handle || '').replace(/^@/, '').trim();
     if (!want) throw new Say(Sx('SayChooseTheSpaceThisConnectionImportsFor', "Choose the {space} this {connection} imports for"));
-    const [u] = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.creator, ${COMPANY_OK('u', '$2', '$3')} AS fits FROM mench.entities u WHERE CASE WHEN lower($1) = 'personal' THEN u.id = $2 ELSE lower(u.handle) = lower($1) END`, [want, me.id, at.pmsconnections]);
+    const [u] = await mench.entities(q, { if: `CASE WHEN lower(:want) = 'personal' THEN u.id = :me ELSE lower(u.handle) = lower(:want) END`, given: { want, me: me.id, pmsconnections: at.pmsconnections } }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.creator, ${COMPANY_OK('u', ':me', ':pmsconnections')} AS fits`);
     if (!u) throw new Say(Sx('SayNoEntityIsCalled2wx3', "No {entity} is called @{}", want.slice(0, 60)));
     if (N(u.id) === me.id) return { id: me.id, handle: u.handle, name: u.name || u.handle, cover: u.cover, personal: true, place: false };      // your personal space: read by you alone
     if (!u.fits) throw new Say(Sx('SayCannotStandAsASpace7dnk', "@{} cannot stand as {a space}", u.handle));
@@ -382,10 +380,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // administrator was not yet. Inside the change that makes the connection, or one of its own.
   async function companyLinks(run, site, me, at, conn, company) {
     if (company.place) await add(run, site, me.id, INCLUDE, { entity_in: company.id, entity_out: me.id, value: 'member' });      // an administrator who did not belong yet: placed under it by their own hand, which is what counts for anyone (and said in words, which is what counts under a site's entity)
-    if (!(await run(`SELECT 1 FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND ${LIVE('mench.links')} LIMIT 1`, [company.id, conn, INCLUDE])).length) await add(run, site, me.id, INCLUDE, { entity_in: company.id, entity_out: conn });
+    if (!(await mench.links(run, { entity_in: company.id, entity_out: conn, type: INCLUDE, alone: true }, '1', '', 1)).length) await add(run, site, me.id, INCLUDE, { entity_in: company.id, entity_out: conn });
     await add(run, site, me.id, INCLUDE, { entity_in: at.pmscompanyof, entity_out: conn, num: company.id });
     // and under the member who made it: with its site and its company, the three a connection is linked to
-    if (!(await run(`SELECT 1 FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND ${LIVE('mench.links')} LIMIT 1`, [me.id, conn, INCLUDE])).length) await add(run, site, me.id, INCLUDE, { entity_in: me.id, entity_out: conn });
+    if (!(await mench.links(run, { entity_in: me.id, entity_out: conn, type: INCLUDE, alone: true }, '1', '', 1)).length) await add(run, site, me.id, INCLUDE, { entity_in: me.id, entity_out: conn });
   }
   // Choose the company of a connection made before one was asked for, or change it while the connection has brought nothing in.
   async function setCompany(site, me, body) {
@@ -397,7 +395,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (conn.company === company.id) return { ok: true, connection: conn.handle, company: { handle: company.handle, name: company.name, cover: company.cover } };
     if (conn.company) { const t = await engine.totals(conn.id); if (Object.values(t.kinds).some(n => n > 0)) throw new Say(Sx('SayThisConnectionHasAlreadyImportedForItsSpaceS4zrv', "This {connection} has already imported for its {space}. Share it with more {spaces} in {Spaces}")); }
     await write(async run => {
-      for (const l of await run(`SELECT l.id FROM mench.links l WHERE l.entity_out = $1 AND l.type = $2 AND ${LIVE('l')} AND (l.entity_in = $3 OR (l.entity_in = $4 AND l.entity_in <> $5)) ORDER BY l.id`, [conn.id, INCLUDE, at.pmscompanyof, conn.company || 0, conn.site])) await add(run, own, me.id, VOID, { voids: N(l.id) });
+      for (const l of await mench.links(run, { entity_out: conn.id, type: INCLUDE, alone: true, if: '(l.entity_in = :pmscompanyof OR (l.entity_in = :x AND l.entity_in <> :site))', given: { pmscompanyof: at.pmscompanyof, x: conn.company || 0, site: conn.site } }, 'l.id', 'l.id')) await add(run, own, me.id, VOID, { voids: N(l.id) });
       await companyLinks(run, own, me, at, conn.id, company);
     });
     totalsMemo.delete(conn.id);
@@ -434,10 +432,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         return { ok: false, leaves, lost: lost.length, names: [...(await entitiesSaid(named)).values()].map(u => u.name), platform: (out.includes(N(home)) && admins.has(me.id) && await assigned(me, conn).catch(() => false)) || undefined };
       }
       await write(async run => {
-        const has = await run(`SELECT id, num FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND creator = $3 AND type = $4 AND ${LIVE('mench.links')} ORDER BY id`, [at.pmscompanyof, conn.id, conn.creator, INCLUDE]);
+        const has = await mench.links(run, { entity_in: at.pmscompanyof, entity_out: conn.id, creator: conn.creator, type: INCLUDE, alone: true }, 'id, num', 'id');
         for (const t of into) if (!has.some(l => N(l.num) === t.id)) await companyLinks(run, own, me, at, conn.id, { id: t.id, place: false });
         for (const l of has.filter(l => out.includes(N(l.num)) || (want.size && N(l.num) === me.id))) await add(run, own, me.id, VOID, { voids: N(l.id) });      // out of these, and no longer its maker's alone once it is in one
-        for (const id of out.filter(id => id !== conn.site)) for (const l of await run(`SELECT id FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND creator = $4 AND ${LIVE('mench.links')} ORDER BY id`, [id, conn.id, INCLUDE, me.id])) await add(run, own, me.id, VOID, { voids: N(l.id) });
+        for (const id of out.filter(id => id !== conn.site)) for (const l of await mench.links(run, { entity_in: id, entity_out: conn.id, type: INCLUDE, creator: me.id, alone: true }, 'id', 'id')) await add(run, own, me.id, VOID, { voids: N(l.id) });
         if (!want.size && !has.some(l => N(l.num) === me.id)) await add(run, own, me.id, INCLUDE, { entity_in: at.pmscompanyof, entity_out: conn.id, num: me.id });      // in no space now: its maker's own
       });
       changed();
@@ -450,7 +448,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (on && w.id !== me.id && !(await spaces.of(me)).opens.has(w.id)) throw new Say(Sx('SayYouDoNotBelongToThatSpace', "You do not belong to that {space}"));      // (out of a space they have left, their own connection is still theirs to take)
     if (!on && body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
     await write(async run => {
-      const has = await run(`SELECT id, num FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND creator = $3 AND type = $4 AND ${LIVE('mench.links')} ORDER BY id`, [at.pmscompanyof, conn.id, conn.creator, INCLUDE]);
+      const has = await mench.links(run, { entity_in: at.pmscompanyof, entity_out: conn.id, creator: conn.creator, type: INCLUDE, alone: true }, 'id, num', 'id');
       if (on) {
         if (has.some(l => N(l.num) === w.id)) return;
         await companyLinks(run, own, me, at, conn.id, { id: w.id, place: false });
@@ -460,7 +458,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       const out = has.filter(l => N(l.num) === w.id);
       if (!out.length) return;
       for (const l of out) await add(run, own, me.id, VOID, { voids: N(l.id) });
-      if (w.id !== conn.site) for (const l of await run(`SELECT id FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND creator = $4 AND ${LIVE('mench.links')} ORDER BY id`, [w.id, conn.id, INCLUDE, me.id])) await add(run, own, me.id, VOID, { voids: N(l.id) });
+      if (w.id !== conn.site) for (const l of await mench.links(run, { entity_in: w.id, entity_out: conn.id, type: INCLUDE, creator: me.id, alone: true }, 'id', 'id')) await add(run, own, me.id, VOID, { voids: N(l.id) });
       if (has.length === out.length) await add(run, own, me.id, INCLUDE, { entity_in: at.pmscompanyof, entity_out: conn.id, num: me.id });      // in no space now: its maker's own
     });
     changed();
@@ -550,7 +548,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function seat(run, site, me, at, pms, name, company, on) {
     if (on) {
       const old = [...pms.asks.map(a => a.id), at.pmsaccesstoken, at.pmsaccount, at.pmshowfarback].filter(Boolean);
-      for (const l of await run(`SELECT l.id FROM mench.links l WHERE l.entity_out = $1 AND l.type = $2 AND l.entity_in = ANY($3::bigint[]) AND ${LIVE('l')} ORDER BY l.id`, [on.id, INCLUDE, old])) await add(run, site, me.id, VOID, { voids: N(l.id) });
+      for (const l of await mench.links(run, { entity_out: on.id, type: INCLUDE, entity_in: old, alone: true }, 'l.id', 'l.id')) await add(run, site, me.id, VOID, { voids: N(l.id) });
       return { id: on.id, handle: on.handle };
     }
     const handle = await freeHandle(run, name), cover = /^https?:/i.test(pms.cover) || !pms.cover ? 'far fa-plug' : pms.cover;
@@ -608,10 +606,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!task || !at.connectorrequests || pms.asked || reviewing.has(pms.id)) return {};
     reviewing.add(pms.id);
     try {
-      if ((await q(`SELECT 1 FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [at.connectorrequests, pms.id, INCLUDE])).length) return {};
-      const people = admins.size ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = ANY($1::bigint[]) ORDER BY id`, [[...admins]]) : [];
+      if ((await mench.links(q, { entity_in: at.connectorrequests, entity_out: pms.id, type: INCLUDE, alone: true }, '1', '', 1)).length) return {};
+      const people = admins.size ? await mench.entities(q, { id: [...admins] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`, 'id') : [];
       if (!people.length) return {};
-      const [list] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [at.connectorrequests]);
+      const [list] = await mench.entities(q, { id: at.connectorrequests }, 'handle');
       // what they said they need, as plain words: a name or a hashtag in it is not made a reference of the task
       const scope = pms.asks.find(a => a.born === 'connectorrequestscope'), need = scope ? oneLine(String(creds[scope.key] || '').replace(/(^|[^A-Za-z0-9])[@#;:_]+(?=[A-Za-z0-9])/g, '$1'), 400) : '';
       // what they entered, by the name of each question and never by what was answered: a key stays a private value
@@ -627,7 +625,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       // a request made again after one was declined starts over: the app is no longer among the declined
       await write(async run => {
         await add(run, site, me.id, INCLUDE, { entity_in: at.connectorrequests, entity_out: pms.id, value: '#' + done.hashtag });
-        if (at.connectordeclined) for (const l of await run(`SELECT id FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND ${LIVE('l')}`, [at.connectordeclined, pms.id, INCLUDE])) await add(run, site, me.id, VOID, { voids: N(l.id) });
+        if (at.connectordeclined) for (const l of await mench.links(run, { entity_in: at.connectordeclined, entity_out: pms.id, type: INCLUDE, alone: true }, 'id')) await add(run, site, me.id, VOID, { voids: N(l.id) });
       });
       log('[pms] the first request for @' + pms.handle + ': task #' + done.hashtag + ' given to ' + people.map(p => '@' + p.handle).join(', ') + ', with the choice to approve or decline');
       moved();
@@ -644,22 +642,22 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function decide(site, me, intent) {
     const at = await ids(), tagOf = String(intent || '').replace(/^#/, '');
     if (!me || !(admins.has(N(me.id)) || rights.may(me, 'MayApproveConnectors')) || !at.connectorrequests || !at.connectorapproved || !at.connectordeclined || !tagOf) return null;
-    const find = async list => (await q(`SELECT l.id, l.entity_out AS app, l.creator FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND ${LIVE('l')} AND lower(l.value) = lower($3) ORDER BY l.id DESC LIMIT 1`, [list, INCLUDE, '#' + tagOf]))[0];
+    const find = async list => (await mench.links(q, { entity_in: list, type: INCLUDE, alone: true, if: 'lower(l.value) = lower(:x)', given: { x: '#' + tagOf } }, 'l.id, l.entity_out AS app, l.creator', 'l.id DESC', 1))[0];
     const req = await find(at.connectorrequests), was = req ? null : (await find(at.connectordeclined)) || null;
     if (!req && !was) return null;
     const appId = N((req || was).app);
     // the choice as it stands: the option this administrator picked, the first of the task's two being Yes
-    const [p] = await q(`SELECT id, hashtag, creator FROM mench.intents WHERE lower(hashtag) = lower($1)`, [tagOf]);
+    const [p] = await mench.intents(q, { named: tagOf }, 'id, hashtag, creator');
     if (!p) return null;
-    const options = await q(`SELECT o.id FROM mench.links n JOIN mench.intents o ON o.id = n.intent_out WHERE n.intent_in = $1 AND n.type = $2 AND n.entity_in IS NULL AND n.entity_out IS NULL ORDER BY ${ledgerOrder.LEADS('n')}`, [p.id, NEXT]);
-    const [pick] = await q(`SELECT intent_out FROM mench.links WHERE type = $1 AND entity_in = $2 AND intent_in = $3 AND intent_out = ANY($4::bigint[]) ORDER BY id + 0 DESC LIMIT 1`, [CHOOSE, me.id, p.id, options.map(o => N(o.id))]);
+    const options = await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'p.id', ledgerOrder.LEADS('l'));
+    const [pick] = await mench.links(q, { type: CHOOSE, entity_in: me.id, intent_in: p.id, intent_out: options.map(o => N(o.id)) }, 'intent_out', 'id + 0 DESC', 1);
     if (!pick) return null;
     const yes = String(options[0] && options[0].id) === String(pick.intent_out);      // by its place: Yes is the first
-    const [app] = await q(`SELECT ${WORD('u')} FROM mench.entities u WHERE u.id = $1`, [appId]);
+    const [app] = await mench.entities(q, { id: appId }, WORD('u'));
     if (!app) return null;
     let wrote = false;
     await write(async run => {
-      const live = async list => run(`SELECT id FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND ${LIVE('l')}`, [list, appId, INCLUDE]);
+      const live = async list => mench.links(run, { entity_in: list, entity_out: appId, type: INCLUDE, alone: true }, 'id');
       const [ok, no, asked] = [await live(at.connectorapproved), await live(at.connectordeclined), await live(at.connectorrequests)];
       if (yes) {
         for (const l of no) { await add(run, site, me.id, VOID, { voids: N(l.id) }); wrote = true; }
@@ -700,7 +698,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   const clientOfSite = async () => { const where = String(hookBase).replace(/\/+$/, ''), about = { client_name: (await siteSaid(N(home))).name, client_uri: where, redirect_uris: [returnTo()], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none', application_type: 'web' }; return { id: where + '/api/pms/client.json', about }; };
   const beginAt = async (pms, creds, more) => { if (!pms.adapter.signin.begin) return null; try { return await pms.adapter.signin.begin(creds, { ...more, redirect: returnTo(), client: await clientOfSite() }); } catch (e) { if (e instanceof PmsError) throw new Say(e.message); throw e; } };
   const heldOf = async (at, conn) => { const v = await openOf(q, conn, at.pmsaccesstoken); try { return v ? JSON.parse(v.text) : null; } catch (e) { return null; } };
-  const holds = async (run, site, by, at, connId, value) => { for (const l of await run(`SELECT id FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND ${LIVE('mench.links')} ORDER BY id`, [at.pmsaccesstoken, connId, INCLUDE])) await add(run, site, by, VOID, { voids: N(l.id) }); await add(run, site, by, INCLUDE, { entity_in: at.pmsaccesstoken, entity_out: connId, value: JSON.stringify(value) }); };
+  const holds = async (run, site, by, at, connId, value) => { for (const l of await mench.links(run, { entity_in: at.pmsaccesstoken, entity_out: connId, type: INCLUDE, alone: true }, 'id', 'id')) await add(run, site, by, VOID, { voids: N(l.id) }); await add(run, site, by, INCLUDE, { entity_in: at.pmsaccesstoken, entity_out: connId, value: JSON.stringify(value) }); };
   async function signinStart(site, me, at, pms, name, creds, company, body, want = new Map(), on = null, door = undefined) {
     const wrong = pms.adapter.looksRight(creds);
     if (wrong) throw new Say(wrong);
@@ -760,11 +758,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         const [dup] = await run(`SELECT c.handle FROM mench.links a JOIN mench.entities c ON c.id = a.entity_out AND c.creator = $3 WHERE a.entity_in = $1 AND a.num = $2 AND a.type = $4 AND a.entity_out <> $6 AND ${LIVE('a')}
           AND EXISTS (SELECT 1 FROM mench.links l WHERE l.entity_in = $5 AND l.entity_out = c.id AND l.type = $4 AND ${LIVE('l')}) LIMIT 1`, [at.pmsaccount, blind, me.id, INCLUDE, at.pmsconnections, conn.id]);
         if (dup) throw new Say(Sx('SayThisAccountIsAlreadyConnectedAs31k8', "This {} account is already connected, as @{}", conn.pms.name, dup.handle));
-        for (const l of await run(`SELECT id FROM mench.links WHERE entity_in = ANY($1::bigint[]) AND entity_out = $2 AND type = $3 AND ${LIVE('mench.links')} ORDER BY id`, [[at.pmsaccesstoken, at.pmsaccount], conn.id, INCLUDE])) await add(run, own, me.id, VOID, { voids: N(l.id) });
+        for (const l of await mench.links(run, { entity_in: [at.pmsaccesstoken, at.pmsaccount], entity_out: conn.id, type: INCLUDE, alone: true }, 'id', 'id')) await add(run, own, me.id, VOID, { voids: N(l.id) });
         await add(run, own, me.id, INCLUDE, { entity_in: at.pmsaccesstoken, entity_out: conn.id, value: (JSON.stringify({ t: got.token, u: got.until, r: refresh, ...(got.keep ? { s: got.keep } : {}) })) });
         await add(run, own, me.id, INCLUDE, { entity_in: at.pmsaccount, entity_out: conn.id, num: blind, value: (account.id + '\n' + oneLine(account.name, 120)) });
         // new mail comes by itself from now on: asked for once a minute. Switched off and on again from the connection's line
-        if (adapter.poll && at.pmswebhook && !(await run(`SELECT 1 FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND ${LIVE('mench.links')} LIMIT 1`, [at.pmswebhook, conn.id, INCLUDE])).length)
+        if (adapter.poll && at.pmswebhook && !(await mench.links(run, { entity_in: at.pmswebhook, entity_out: conn.id, type: INCLUDE, alone: true }, '1', '', 1)).length)
           await add(run, own, me.id, INCLUDE, { entity_in: at.pmswebhook, entity_out: conn.id, value: (JSON.stringify({ poll: true })) });
       });
     } catch (e) { if (e instanceof Say) return back(false, e.message, conn); throw e; }
@@ -781,7 +779,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       : Sx('SayIsConnectedWhatItHoldsIsBeingBroughtInAndItS5ym6', "{} is connected. What it holds is being brought in, and it stays in step by itself", oneLine(account.name, 120)), conn);
   }
   // How far back a connection reads from: the moment its member said, less that many days. 0 where none was said.
-  const backOf = async (at, conn) => { const [l] = at.pmshowfarback ? await q(`SELECT l.num, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id + 0 DESC LIMIT 1`, [at.pmshowfarback, conn.id, INCLUDE]) : []; return l && N(l.num) > 0 ? new Date(l.time).getTime() - N(l.num) * 86400000 : 0; };
+  const backOf = async (at, conn) => { const [l] = at.pmshowfarback ? await mench.links(q, { entity_in: at.pmshowfarback, entity_out: conn.id, type: INCLUDE, alone: true }, 'l.num, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time', 'l.id + 0 DESC', 1) : []; return l && N(l.num) > 0 ? new Date(l.time).getTime() - N(l.num) * 86400000 : 0; };
 
   // One of the member's own connections, by its handle, with its PMS. Refused for anyone else.
   // Its member reaches it from any site. `own` is the site it belongs to: whatever is written for it is written there.
@@ -865,11 +863,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const places = [...optionsOf(at).keys(), ...(at.pmswebhook ? [at.pmswebhook] : []), ...(at.pmslines ? [at.pmslines] : []), at.pmsaccesstoken, at.pmsconnections, conn.site, ...(at.pmscompanyof ? [at.pmscompanyof] : []), ...(conn.company ? [conn.company] : []), ...(conn.pms ? [conn.pms.id] : []), me.id];      // what it brought in stays under its site and its company; the connection itself leaves them
     const voided = await write(async run => {
       // its place on the two lists and under its site, its token, and whatever it holds under a field @PMSCredentials lists
-      const links = await run(`SELECT l.id FROM mench.links l WHERE l.entity_out = $1 AND l.type = $3 AND ${LIVE('l')} AND (l.entity_in = ANY($2::bigint[])
-        OR EXISTS (SELECT 1 FROM mench.links s WHERE s.entity_in = $4 AND s.entity_out = l.entity_in AND s.type = $3 AND ${LIVE('s')})) ORDER BY l.id`, [conn.id, places, INCLUDE, at.pmscredentials || 0]);
+      const links = await mench.links(run, { entity_out: conn.id, type: INCLUDE, alone: true, if: `(l.entity_in = ANY(:places::bigint[]) OR EXISTS (SELECT 1 FROM mench.links s WHERE s.entity_in = :x AND s.entity_out = l.entity_in AND s.type = :include AND ${LIVE('s')}))`, given: { places, x: at.pmscredentials || 0, include: INCLUDE } }, 'l.id', 'l.id');
       for (const l of links) await add(run, own, me.id, VOID, { voids: N(l.id) });
       // and one of the member's follows of the PMS: the newest, one for each connection
-      const [f] = conn.pms ? await run(`SELECT l.id FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.creator = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id + 0 DESC LIMIT 1`, [conn.pms.id, me.id, FOLLOW]) : [];
+      const [f] = conn.pms ? await mench.links(run, { entity_in: conn.pms.id, entity_out: me.id, creator: me.id, type: FOLLOW, alone: true }, 'l.id', 'l.id + 0 DESC', 1) : [];
       if (f) await add(run, own, me.id, VOID, { voids: N(f.id) });
       return links.length;
     });
@@ -924,7 +921,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
               k.have = N(have.kinds[k.born]) || 0;
               // the links that place a listing under a holder of the run that the member's connections have not placed it under yet
               const mineAll = [conn.id, ...(await connectionsOf(me, at, await pmss(at))).map(x => x.id)], objs = [...new Set(fit.objects)];
-              const under = objs.length ? await q(`SELECT l.entity_in AS h, count(DISTINCT l.entity_out) AS n FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_out = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} GROUP BY 1`, [holders, objs, mineAll, INCLUDE]) : [];
+              const under = objs.length ? await mench.links(q, { entity_in: holders, entity_out: objs, creator: mineAll, type: INCLUDE, alone: true, by: '1' }, 'l.entity_in AS h, count(DISTINCT l.entity_out) AS n') : [];
               const held = holders.map(h => Math.max(0, objs.length - (N((under.find(r => N(r.h) === h) || {}).n) || 0)));
               k.est = { entities: 0, intents: 0, links: Math.round(per * Math.max(0, fit.matched - k.have)) + held.reduce((a, b) => a + b, 0), held };
               k.matched = fit.matched; k.left = fit.missing.length; k.missing = fit.missing.slice(0, 60);
@@ -1009,7 +1006,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const out = new Map(), opts = optionsOf(at), kinds = offers(conn.pms && conn.pms.adapter);
     if (opts.size < 3 || !kinds.length) return out;
     const born$ = new Map((await kindsNamed(at)).map(u => [N(u.id), u.born]));
-    for (const r of await run(`SELECT l.id, l.entity_in AS option, l.num FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_out = $2 AND l.type = $3 AND l.creator = $4 AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [[...opts.keys()], conn.id, INCLUDE, conn.creator])) {
+    for (const r of await mench.links(run, { entity_in: [...opts.keys()], entity_out: conn.id, type: INCLUDE, creator: conn.creator, num: mench.SOME, alone: true }, 'l.id, l.entity_in AS option, l.num', 'l.id')) {
       const k = kinds.find(x => x.born.toLowerCase() === born$.get(N(r.num)));
       if (k) out.set(k.born, { perm: opts.get(N(r.option)), link: N(r.id) });
     }
@@ -1079,9 +1076,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function oneApiece(connId, born) {
     const E = await engine.ids(), kind = E.kind && E.kind.get(born), said = E.field && E.field.get('MessageAt'), part = (E.field && E.field.get('PartNumber')) || 0;
     if (!kind || !said) return false;
-    return (await q(`SELECT 1 FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.creator = $3 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL
-        AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = l.intent_in AND a.entity_in = $4 AND a.type = $2 AND a.entity_out IS NULL AND a.intent_out IS NULL)
-        AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = l.intent_in AND x.entity_in = $5 AND x.type = $2 AND x.entity_out IS NULL AND x.intent_out IS NULL) LIMIT 1`, [kind, MENTION, connId, said, part])).length > 0;
+    return (await mench.links(q, { entity_in: kind, type: MENTION, creator: connId, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME, if: 'NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = l.intent_in AND a.entity_in = :said AND a.type = :mention AND a.entity_out IS NULL AND a.intent_out IS NULL) AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = l.intent_in AND x.entity_in = :part AND x.type = :mention AND x.entity_out IS NULL AND x.intent_out IS NULL)', given: { said, mention: MENTION, part } }, '1', '', 1)).length > 0;
   }
   // A connection made before permissions were asked for is carried over once, in its member's name: what its last import
   // brought in it goes on reading, what could be changed at its app from Mench still can be, and the rest is none. Its
@@ -1110,7 +1105,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // again from what the PMS answered, as a call from the PMS about it would.
   async function auditCustom(site, me, handle, fix = false) {
     if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInOnTheSiteToCompareAListingWithItsPMS3hyu', "Sign in on the {site} to compare {a listing} with its {PMS}"));
-    const at = await ids(), all = await pmss(at), [u] = await q(`SELECT id, handle FROM mench.entities WHERE lower(handle) = lower($1)`, [String(handle || '').replace(/^@/, '').trim().slice(0, 80)]);
+    const at = await ids(), all = await pmss(at), [u] = await mench.entities(q, { named: String(handle || '').replace(/^@/, '').trim().slice(0, 80) }, 'id, handle');
     if (!u) throw new Say(Sx('SayNotFound', "Not found"));
     const keepers = new Set((await engine.keepers(u.id, 'Listings')).map(N)), out = [];
     for (const conn of (await connectionsOf(me, at, all)).filter(c => keepers.has(N(c.id)) && c.pms && c.pms.adapter && c.pms.adapter.audit && c.pms.adapter.audit.Listings)) {
@@ -1337,7 +1332,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function liveOn(at, conn, me, reads) {
     const adapter = conn.pms.adapter;
     if (!at.pmswebhook || !(adapter.hooks ? adapter.hooks.always || reads.some(k => adapter.one && adapter.one[k.born]) : adapter.poll)) return;
-    if ((await q(`SELECT 1 FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [at.pmswebhook, conn.id, INCLUDE])).length) return;
+    if ((await mench.links(q, { entity_in: at.pmswebhook, entity_out: conn.id, type: INCLUDE, alone: true }, '1', '', 1)).length) return;
     if (now() - (triedLive.get(conn.id) || 0) < 3600000 / quick) return;
     triedLive.set(conn.id, now());
     if (adapter.signin && !(await openOf(q, conn, at.pmsaccount))) return;      // not signed in to at its maker yet
@@ -1533,7 +1528,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     r.stop = true;
     return { ok: true, connection: conn.handle, run: brief(r) };
   }
-  const wroteSoFar = async id => N((await q(`SELECT count(*) AS n FROM mench.chains WHERE creator = $1`, [id]))[0].n);
+  const wroteSoFar = async id => N((await mench.chains(q, { creator: id }, 'count(*) AS n'))[0].n);
   // After a restart: an import that was under way goes on by itself. Every push to main restarts the server, so a long
   // import may be cut short many times: it goes on for as long as each go writes something, and is left to its member
   // after two goes in a row that wrote nothing (a fault that stops it at the same place each time).
@@ -1639,16 +1634,14 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     // what the PMS connections hold on those listings: what each is called, whether it is active and listed, and its tags
     const objs = [...new Set(read.map(x => x.obj).filter(Boolean))], keepers = [...new Set(read.flatMap(x => x.sources))];
-    const handles = new Map(objs.length ? (await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [objs])).map(u => [N(u.id), u.handle]) : []);
+    const handles = new Map(objs.length ? (await mench.entities(q, { id: objs }, 'id, handle')).map(u => [N(u.id), u.handle]) : []);
     const pmsTags = new Map(), tagChoice = E.choice.get('ListingTags');
-    if (objs.length && tagChoice && keepers.length) for (const r of await q(`SELECT DISTINCT l.entity_out AS obj, u.name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in
-        WHERE l.entity_out = ANY($1::bigint[]) AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.value IS NULL AND ${LIVE('l')}
-        AND EXISTS (SELECT 1 FROM mench.links t WHERE t.entity_in = $4 AND t.entity_out = l.entity_in AND t.type = $3 AND ${LIVE('t')})`, [objs, keepers, INCLUDE, tagChoice])) {
+    if (objs.length && tagChoice && keepers.length) for (const r of await mench.links(q, { with: { u: 'entity_in' }, entity_out: objs, creator: keepers, type: INCLUDE, value: mench.NONE, alone: true, if: `EXISTS (SELECT 1 FROM mench.links t WHERE t.entity_in = :tagChoice AND t.entity_out = l.entity_in AND t.type = :include AND ${LIVE('t')})`, given: { tagChoice, include: INCLUDE } }, 'DISTINCT l.entity_out AS obj, u.name')) {
       const list = pmsTags.get(N(r.obj)) || []; if (r.name && !list.includes(r.name)) list.push(String(r.name)); pmsTags.set(N(r.obj), list);
     }
     const keys = ['Nickname', 'Title', 'Active', 'Listed'], fieldIds = keys.map(k => E.field.get(k)).filter(Boolean), said = new Map();
     if (objs.length && keepers.length && fieldIds.length) {
-      const links = await q(`SELECT l.id, l.entity_in AS field, l.entity_out AS obj, l.creator, l.value FROM mench.links l WHERE l.entity_out = ANY($1::bigint[]) AND l.entity_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id DESC`, [objs, fieldIds, keepers, INCLUDE]);
+      const links = await mench.links(q, { entity_out: objs, entity_in: fieldIds, creator: keepers, type: INCLUDE, alone: true }, 'l.id, l.entity_in AS field, l.entity_out AS obj, l.creator, l.value', 'l.id DESC');
       const byObj = new Map(); for (const l of links) { const list = byObj.get(N(l.obj)) || []; list.push(l); byObj.set(N(l.obj), list); }
       for (const [obj, list] of byObj) {
         const opened = await engine.opens(keepers, obj, list), out = {};
@@ -1696,7 +1689,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // The changes an administrator approved for a listing through this connection, newest first: who, when, and what changed.
   async function approvedOf(at, conn, obj) {
     if (!at.pmspricechanges) return [];
-    const rows = await q(`SELECT l.id, l.value, l.creator, (SELECT bc.time FROM mench.chains bc WHERE bc.id = l.id) AS at FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 40`, [at.pmspricechanges, obj, INCLUDE]);
+    const rows = await mench.links(q, { entity_in: at.pmspricechanges, entity_out: obj, type: INCLUDE, alone: true }, 'l.id, l.value, l.creator, (SELECT bc.time FROM mench.chains bc WHERE bc.id = l.id) AS at', 'l.id DESC', 40);
     if (!rows.length) return [];
     const who = await entitiesSaid(rows.map(r => r.creator)), out = [];
     for (const r of rows) { const text = String(r.value || ''); if (text && out.length < 12) out.push({ at: r.at, by: who.get(N(r.creator)) || null, lines: text.split('\n').slice(0, 8) }); }
@@ -1782,7 +1775,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const at = await ids(), out = new Map(); if (!me || !at.pmsconnections) return out;
     const all = await pmss(at), conns = [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)].filter(isTool), E = await engine.ids(); if (!conns.length || !E.ready) return out;
     const of = new Map(Object.keys(TOLD).map(k => [N(E.field.get(k)), TOLD[k]]).filter(x => x[0])), by = new Map(conns.map(c => [c.id, c])), seen = new Map();
-    for (const l of await q(`SELECT l.entity_in, l.entity_out, l.creator, l.value FROM mench.links l WHERE l.creator = ANY($1::bigint[]) AND l.entity_in = ANY($2::bigint[]) AND l.type = $3 AND l.entity_out IS NOT NULL AND l.value IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [[...by.keys()], [...of.keys()], INCLUDE])) {
+    for (const l of await mench.links(q, { creator: [...by.keys()], entity_in: [...of.keys()], type: INCLUDE, entity_out: mench.SOME, value: mench.SOME, alone: true }, 'l.entity_in, l.entity_out, l.creator, l.value', 'l.id')) {
       const key = N(l.entity_out) + ' ' + N(l.creator), x = seen.get(key) || seen.set(key, { obj: N(l.entity_out), conn: by.get(N(l.creator)) }).get(key), k = of.get(N(l.entity_in));
       x[k] = ['base', 'min', 'max', 'recommended'].includes(k) ? N(l.value) || null : k === 'sync' ? l.value === shown(true) : String(l.value);
     }
@@ -1866,12 +1859,12 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const at = await ids();
     if (!at.pmsconnections) return out;
     const born = await engine.bornOf(objId).catch(() => null);
-    const isConn = born ? false : (await q(`SELECT 1 FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [at.pmsconnections, N(objId), INCLUDE])).length > 0;
+    const isConn = born ? false : (await mench.links(q, { entity_in: at.pmsconnections, entity_out: N(objId), type: INCLUDE, alone: true }, '1', '', 1)).length > 0;
     if (!born && !isConn) return out;
     const all = await pmss(at), may = [...(await connectionsOf(me, at, all)), ...(await sharedWith(me, at, all))];
     const got = links.length && may.length ? await engine.opens(may.map(c => c.id), objId, links) : new Map();
     const writers = [...new Set(links.map(l => N(l.creator)))], mayIds = new Set(may.map(c => N(c.id)));
-    const conns = writers.length ? new Set((await q(`SELECT entity_out FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')}`, [at.pmsconnections, writers, INCLUDE])).map(r => N(r.entity_out))) : new Set();
+    const conns = writers.length ? new Set((await mench.links(q, { entity_in: at.pmsconnections, entity_out: writers, type: INCLUDE, alone: true }, 'entity_out')).map(r => N(r.entity_out))) : new Set();
     for (const l of links) if (conns.has(N(l.creator)) && !mayIds.has(N(l.creator))) out.hidden.add(String(l.id));
     const by = [...new Set([...got.values()].map(v => v.by))].map(id => may.find(c => c.id === id)).filter(Boolean);
     for (const [link, v] of got) out.values.set(link, { value: v.value, by: (may.find(c => c.id === v.by) || {}).handle || '' });
@@ -2021,8 +2014,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const who = by ? await find(by) : null;
     if (!who || !admins.has(N(who.id))) { log('[spaces] the standing spaces were not written: @' + by + ' is not an administrator on this ledger'); return 0; }
     const ps = (await Promise.all(spaces.map(find))).filter(Boolean), ms = (await Promise.all(members.map(find))).filter(Boolean);
-    const placed = (run, p) => run(`SELECT 1 FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND ${LIVE('mench.links')} LIMIT 1`, [at.workspaces, p.id, INCLUDE]);
-    const member = (run, p, m) => run(`SELECT 1 FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND value = 'member' AND creator = ANY($4::bigint[]) AND ${LIVE('mench.links')} LIMIT 1`, [p.id, m.id, INCLUDE, [...admins]]);
+    const placed = (run, p) => mench.links(run, { entity_in: at.workspaces, entity_out: p.id, type: INCLUDE, alone: true }, '1', '', 1);
+    const member = (run, p, m) => mench.links(run, { entity_in: p.id, entity_out: m.id, type: INCLUDE, value: 'member', creator: [...admins], alone: true }, '1', '', 1);
     // read first, outside the ledger's lock: a start that has nothing to write does not wait for it
     let lacking = false;
     for (const p of ps) { if (!(await placed(q, p)).length) lacking = true; for (const m of ms) if (!lacking && !(await member(q, p, m)).length) lacking = true; if (lacking) break; }
@@ -2060,17 +2053,17 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!at[list]) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
     return write(async run => {
       const k = await keys();
-      for (const l of await run(`SELECT id FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND ${LIVE('mench.links')} ORDER BY id`, [at[list], N(connId), INCLUDE])) await add(run, site, by, VOID, { voids: N(l.id) });
+      for (const l of await mench.links(run, { entity_in: at[list], entity_out: N(connId), type: INCLUDE, alone: true }, 'id', 'id')) await add(run, site, by, VOID, { voids: N(l.id) });
       if (text !== null && text !== undefined) await add(run, site, by, INCLUDE, { entity_in: at[list], entity_out: N(connId), num: num === null ? null : sitekey.blind(k, at[list], String(num)), value: String(text) });
     });
   }
   // The connection whose kept value under a list was given this blind index: the one a call to Mench names by its address.
   // every connection that keeps something under this list
-  const holding = async list => { const at = await ids(); return at[list] ? (await q(`SELECT DISTINCT l.entity_out AS id FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.entity_out IS NOT NULL AND ${LIVE('l')} ORDER BY 1`, [at[list], INCLUDE])).map(r => N(r.id)) : []; };
+  const holding = async list => { const at = await ids(); return at[list] ? (await mench.links(q, { entity_in: at[list], type: INCLUDE, entity_out: mench.SOME, alone: true }, 'DISTINCT l.entity_out AS id', '1')).map(r => N(r.id)) : []; };
   async function foundBy(list, num) {
     const at = await ids();
     if (!at[list] || !at.pmsconnections) return 0;
-    const [r] = await q(`SELECT l.entity_out AS id FROM mench.links l WHERE l.entity_in = $1 AND l.num = $2 AND l.type = $3 AND ${LIVE('l')} AND EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_in = $4 AND c.entity_out = l.entity_out AND c.type = $3 AND ${LIVE('c')}) ORDER BY l.id DESC LIMIT 1`, [at[list], sitekey.blind(await keys(), at[list], String(num)), INCLUDE, at.pmsconnections]);
+    const [r] = await mench.links(q, { entity_in: at[list], num: sitekey.blind(await keys(), at[list], String(num)), type: INCLUDE, alone: true, if: `EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_in = :pmsconnections AND c.entity_out = l.entity_out AND c.type = :include AND ${LIVE('c')})`, given: { pmsconnections: at.pmsconnections, include: INCLUDE } }, 'l.entity_out AS id', 'l.id DESC', 1);
     return r ? N(r.id) : 0;
   }
   // An intent a connection keeps under one of this file's lists beside others like it, found again by a word
@@ -2091,8 +2084,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const at = await ids(), words = [...new Set((marks || []).map(String))].slice(0, 400);
     if (!at[list] || !at.pmsconnections || !words.length) return [];
     const k = await keys(), blinds = new Map(words.map(w => [String(sitekey.blind(k, at[list], w)), w]));
-    const rows = await q(`SELECT l.id, l.entity_out AS conn, l.creator, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time, l.num, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.num = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')} AND l.value IS NOT NULL
-      AND EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_in = $4 AND c.entity_out = l.entity_out AND c.type = $3 AND ${LIVE('c')}) ORDER BY l.id LIMIT 2000`, [at[list], [...blinds.keys()], INCLUDE, at.pmsconnections]);
+    const rows = await mench.links(q, { entity_in: at[list], num: [...blinds.keys()], type: INCLUDE, alone: true, value: mench.SOME, if: `EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_in = :pmsconnections AND c.entity_out = l.entity_out AND c.type = :include AND ${LIVE('c')})`, given: { pmsconnections: at.pmsconnections, include: INCLUDE } }, 'l.id, l.entity_out AS conn, l.creator, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time, l.num, l.value', 'l.id', 2000);
     return rows.map(r => ({ link: N(r.id), conn: N(r.conn), by: N(r.creator), at: new Date(r.time).getTime(), mark: blinds.get(String(r.num)), text: r.value }));
   }
   // The intents kept under a list on the connections a member made, by their marks' numbers left out: [{ link, conn, by, at, text }], the newest first
@@ -2156,9 +2148,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // What waits for any connection is sent again: asked by the clock, at most once in ten minutes for a connection.
   async function sendAllWaiting() {
     const at = await ids(); if (!at.pmschanges || !at.pmsconnections) return 0;
-    if (!(await q(`SELECT 1 FROM mench.links l WHERE l.entity_in = $1 AND l.num = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [at.pmschanges, CH.waiting, INCLUDE])).length) return 0;
+    if (!(await mench.links(q, { entity_in: at.pmschanges, num: CH.waiting, type: INCLUDE, alone: true }, '1', '', 1)).length) return 0;
     let n = 0;
-    for (const r of await q(`SELECT l.entity_out AS id FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY l.entity_out`, [at.pmsconnections, INCLUDE])) {
+    for (const r of await mench.links(q, { entity_in: at.pmsconnections, type: INCLUDE, alone: true }, 'l.entity_out AS id', 'l.entity_out')) {
       if (now() - (tried.get(N(r.id)) || 0) < 600000) continue;
       try { n += (await sendWaiting(N(r.id))).sent; } catch (e) { log('[pms] the changes of connection ' + r.id + ' were not sent: ' + String(e && e.message).slice(0, 160)); }
     }
@@ -2206,7 +2198,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function freshCalls() {
     const at = await ids(); let n = 0;
     if (!at.pmswebhook || !at.pmsconnections) return 0;
-    for (const l of await q(`SELECT l.id, l.entity_out AS conn, l.num, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.num IS NOT NULL AND l.value IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [at.pmswebhook, INCLUDE])) {
+    for (const l of await mench.links(q, { entity_in: at.pmswebhook, type: INCLUDE, num: mench.SOME, value: mench.SOME, alone: true }, 'l.id, l.entity_out AS conn, l.num, l.value', 'l.id')) {
       let j = null; try { j = JSON.parse(l.value); } catch (e) { j = null; }
       const conn = j && j.id && j.token ? await connById(at, l.conn) : null, hk = conn && conn.company && conn.pms && conn.pms.adapter && conn.pms.adapter.hooks;
       if (!hk || !hk.again) continue;
@@ -2227,7 +2219,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function hook(token, headers, raw) {
     const at = await ids();
     if (!at.pmswebhook || !/^[0-9a-f]{48}$/.test(String(token))) return 404;
-    const k = await keys(), [l] = await q(`SELECT l.entity_out AS conn, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.num = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 1`, [at.pmswebhook, sitekey.blind(k, at.pmswebhook, token), INCLUDE]);
+    const k = await keys(), [l] = await mench.links(q, { entity_in: at.pmswebhook, num: sitekey.blind(k, at.pmswebhook, token), type: INCLUDE, alone: true }, 'l.entity_out AS conn, l.value', 'l.id DESC', 1);
     if (!l) return 404;
     let j = null; try { j = JSON.parse(l.value); } catch (e) { j = null; }
     if (!j || j.token !== token) return 404;
@@ -2375,7 +2367,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!at.pmscallswaiting) return 0;
     let n = 0;
     const waits = [];
-    for (const l of await q(`SELECT l.id, l.entity_out, l.creator, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.entity_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [at.pmscallswaiting, INCLUDE])) {
+    for (const l of await mench.links(q, { entity_in: at.pmscallswaiting, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out, l.creator, l.value', 'l.id')) {
       const conn = await connById(at, l.entity_out);
       let items = []; try { items = JSON.parse(l.value); } catch (e) { items = []; }
       await write(run => add(run, { id: conn ? conn.site : 0 }, N(l.creator), VOID, { voids: N(l.id) }));
@@ -2528,7 +2520,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function health() {
     const at = await ids(), E = await engine.ids(), out = { ready: !!E.ready, lacks: E.lacks || [], connections: 0, running: 0, troubled: [], looked, every };
     if (!at.pmsconnections) return out;
-    const rows = await q(`SELECT c.id, c.handle FROM mench.links l JOIN mench.entities c ON c.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY c.id`, [at.pmsconnections, INCLUDE]);
+    const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: at.pmsconnections, type: INCLUDE, alone: true }, 'u.id, u.handle', 'u.id');
     out.connections = rows.length;
     for (const c of rows) {
       const r = runs.get(N(c.id));
@@ -2566,7 +2558,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const all = await pmss(at), c = [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)].find(x => x.id === N(connId)), ad = c && c.pms && c.pms.adapter, kindId = (await engine.ids()).kind.get('Listings');
     const page = ad && ad.pages && (ad.pages.PMSLicenses || ad.pages.Listings);      // its license page where the PMS has one, else the listing's own
     if (!page || !kindId) return out;
-    for (const r of await q(`SELECT l.entity_out, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = ANY($2::bigint[]) AND l.creator = $3 AND l.type = $4 AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [kindId, objIds.map(N), c.id, INCLUDE])) {
+    for (const r of await mench.links(q, { entity_in: kindId, entity_out: objIds.map(N), creator: c.id, type: INCLUDE, num: mench.SOME, alone: true }, 'l.entity_out, l.value', 'l.id')) {
       const id = String(r.value || '').split('\n')[0]; if (id) out.set(N(r.entity_out), page(id));
     }
     return out;
@@ -2610,7 +2602,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     for (const c of conns) {
       const ad = c.pms && c.pms.adapter, page = ad && ad.pages && (ad.pages[kind] || (of === 'Listings' ? ad.pages.Listings : null)); if (!page) continue;
       const left = objIds.map(N).filter(id => !out.has(id)); if (!left.length) break;
-      for (const r of await q(`SELECT l.entity_out, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = ANY($2::bigint[]) AND l.creator = $3 AND l.type = $4 AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [kindId, left, c.id, INCLUDE])) {
+      for (const r of await mench.links(q, { entity_in: kindId, entity_out: left, creator: c.id, type: INCLUDE, num: mench.SOME, alone: true }, 'l.entity_out, l.value', 'l.id')) {
         const id = String(r.value || '').split('\n')[0].trim(); if (id && !out.has(N(r.entity_out))) out.set(N(r.entity_out), { url: page(id), pms: c.pms.name, connection: c.handle, own: !!ad.pages[kind] });
       }
     }
@@ -2630,7 +2622,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     for (const c of conns) {
       const ad = c.pms && c.pms.adapter; if (!ad || !ad.one || !ad.one[born]) continue;
       const left = [...want.keys()].filter(id => !done.has(id)); if (!left.length) break;
-      const rows = await q(`SELECT l.entity_out, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = ANY($2::bigint[]) AND l.creator = $3 AND l.type = $4 AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [kindId, left, c.id, INCLUDE]);
+      const rows = await mench.links(q, { entity_in: kindId, entity_out: left, creator: c.id, type: INCLUDE, num: mench.SOME, alone: true }, 'l.entity_out, l.value', 'l.id');
       if (!rows.length) continue;
       const run = runs.get(c.id); if ((run && run.state === 'running') || changing.has(c.id)) { out.skipped += rows.length; continue; }
       const { kinds } = await lastKinds(at, c); if (!kinds.some(k => k.born === born)) continue;

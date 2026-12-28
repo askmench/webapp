@@ -17,6 +17,7 @@
      kept(run, id)      or the list of either, or @PrivateValues, the list of what is shown to nobody else: who stands there is an administrator's to say
      actions()          the key actions, in their order, each with what stands under it
      list()             the superpowers and the key actions, each with who has it: the app Superpowers (apps/10957.js) */
+const mench = require('./ledger');
 const Sx = require('./say');
 const born = require('./born'), { made } = require('./memory'), { UNDER } = require('./ledgerorder');
 const { INCLUDE, FOLLOW } = require('./ids');
@@ -36,9 +37,9 @@ const needs = (me, action) => { if (!may(me, action)) throw new (require('./publ
 const rights = ({ q, admins, realPeople = async ids => ({ human: new Set(ids) }), lent = async () => false }) => {
   const FIELDS = `u.id, lower(${born.BORN('u')}) AS born, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about`;
   /** the entities placed under a list, in its order @param {number} list */
-  const under = async list => (list ? await q(`SELECT ${FIELDS} FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND ${BETWEEN} ORDER BY ${UNDER('l')}`, [list, INCLUDE]) : []).map(u => ({ ...u, id: N(u.id) }));
+  const under = async list => (list ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, type: INCLUDE, alone: true }, FIELDS, UNDER('l')) : []).map(u => ({ ...u, id: N(u.id) }));
   /** who stands under these, or follows them: [{ link, at, id, by }] @param {number[]} ids */
-  const below = async ids => (ids.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND l.type = ANY($2::bigint[]) AND l.entity_out IS NOT NULL AND ${BETWEEN} ORDER BY l.id`, [ids, [INCLUDE, FOLLOW]]) : []).map(l => ({ link: N(l.id), at: N(l.entity_in), id: N(l.entity_out), by: N(l.creator) }));
+  const below = async ids => (ids.length ? await mench.links(q, { entity_in: ids, type: [INCLUDE, FOLLOW], entity_out: mench.SOME, alone: true }, 'l.id, l.entity_in, l.entity_out, l.creator', 'l.id') : []).map(l => ({ link: N(l.id), at: N(l.entity_in), id: N(l.entity_out), by: N(l.creator) }));
   // the key actions, each with what stands under it and who placed it there. Read from memory (memory.js), and again when one of them changes
   const actions = () => made('the key actions', async () => {
     const all = await under(N(await born.idOf(q, 'KeyActions').catch(() => 0)) || 0), rows = await below(all.map(a => a.id)), apps = new Map(all.length ? (await under(N(await born.idOf(q, 'apps').catch(() => 0)) || 0)).map(a => [a.id, a.born]) : []);
@@ -58,14 +59,13 @@ const rights = ({ q, admins, realPeople = async ids => ({ human: new Set(ids) })
     return [...out];
   };
   /** @param {Mench.Query} run @param {number} id @param {string[]} [lists] */
-  const held = async (run, id, lists = []) => (await run(`SELECT 1 FROM mench.entities u WHERE u.id = $1 AND (${born.BORN('u')} LIKE 'superpowerof%' OR ${born.BORN('u')} = ANY($2)
-    OR EXISTS (SELECT 1 FROM mench.links l JOIN mench.entities k ON k.id = l.entity_in WHERE l.entity_out = u.id AND l.type = $3 AND ${BETWEEN} AND ${born.BORN('k')} = 'keyactions'))`, [id, lists, INCLUDE])).length > 0;
+  const held = async (run, id, lists = []) => (await mench.entities(run, { id, if: `(${born.BORN('u')} LIKE 'superpowerof%' OR ${born.BORN('u')} = ANY(:lists) OR EXISTS (SELECT 1 FROM mench.links l JOIN mench.entities k ON k.id = l.entity_in WHERE l.entity_out = u.id AND l.type = :include AND ${BETWEEN} AND ${born.BORN('k')} = 'keyactions'))`, given: { lists, include: INCLUDE } }, '1')).length > 0;
   /** @param {Mench.Query} run @param {number} id */
   const kept = (run, id) => held(run, id, LISTS);
   async function list() {
     const at = await born.idsOf(q, ['Superpowers', 'KeyActions']), powers = (await under(N(at.superpowers) || 0)).filter(p => p.born.startsWith('superpowerof')), all = await actions(), holding = await below(powers.map(p => p.id));
     const taken = all.map(a => a.under.filter(x => admins.has(x.by) && !x.app)), { human } = await realPeople([...new Set([...holding, ...taken.flat()].map(x => x.id))]), apps = all.flatMap(a => a.under.filter(x => x.app).map(x => x.id));
-    const faces = new Map((human.size + apps.length ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...human, ...apps]]) : []).map(u => [N(u.id), { handle: u.handle, name: u.name, cover: u.cover }]));
+    const faces = new Map((human.size + apps.length ? await mench.entities(q, { id: [...human, ...apps] }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name, cover: u.cover }]));
     const people = (/** @type {{ link: number, id: number }[]} */ list) => list.filter((x, i) => human.has(x.id) && faces.has(x.id) && list.findIndex(y => y.id === x.id) === i).map(x => ({ ...faces.get(x.id), link: String(x.link) }));
     const face = (/** @type {any} */ e) => ({ id: e.id, handle: e.handle, name: e.name, cover: e.cover, about: String(e.about).split('\n')[0] });
     return { powers: powers.map(p => ({ ...face(p), all: p.born === IDEATION || undefined, people: people(holding.filter(h => h.at === p.id)) })),

@@ -20,6 +20,7 @@
 // Nothing is kept beside those links: what an intent shows under it, and what a member's Drive lists, is read from them.
 // Who opened what stays hidden, as visits do; that an intent has been opened as a sheet, a document or a presentation is all a
 // reader of the intent is shown.
+const mench = require('../ledger');
 const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
@@ -57,8 +58,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     const at = await idsOf(q, [BORN.app, BORN.type, ...FOLDERS.map(f => f[0])]), app = N(at[BORN.app.toLowerCase()] || at[BORN.app]) || 0, type = N(at[BORN.type.toLowerCase()] || at[BORN.type]) || 0;
     const bornOf = new Map(COLLECTS.map(h => [N(at[h] || at[keyOf(h)]) || 0, keyOf(h)]).filter(x => x[0])), kept = new Set(KEEPS.map(keyOf));
     const folderOf = new Map(FOLDERS.map(([h, key]) => [N(at[h] || at[keyOf(h)]) || 0, key]).filter(x => x[0]));
-    const rows = app ? await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
-      WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [app, INCLUDE]) : [];
+    const rows = app ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: app, type: INCLUDE, alone: true }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover`, ledgerOrder.UNDER('l')) : [];
     const apps = rows.filter(r => bornOf.has(N(r.id))).map(r => ({ id: N(r.id), key: bornOf.get(N(r.id)), handle: r.handle, name: r.name, cover: r.cover }));
     // the folders, in the order of @Drive's followers: each once, with the name and picture the ledger gives it
     const seenF = new Set(), folders = rows.filter(r => folderOf.has(N(r.id)) && !seenF.has(N(r.id)) && seenF.add(N(r.id))).map(r => ({ id: N(r.id), key: folderOf.get(N(r.id)), handle: r.handle, name: r.name, cover: r.cover }));
@@ -76,25 +76,25 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !isAdmin(me))) return { ok: true, chains: 0 };
     if (app.key === 'sheet' && !(await maySheet(me, p))) return { ok: true, chains: 0 };
     if (app.key === 'forms' && !(await isForm(p.id))) return { ok: true, chains: 0 };      // only an intent that starts a form is kept as one
-    const has = run => run(`SELECT 1 FROM mench.links WHERE type = $1 AND entity_in = $2 AND intent_in = $3 AND num = $4 AND entity_out IS NULL AND intent_out IS NULL LIMIT 1`, [k.type, me.id, p.id, app.id]);
+    const has = run => mench.links(run, { type: k.type, entity_in: me.id, intent_in: p.id, num: app.id, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1);
     if ((await has(q)).length) return { ok: true, chains: 0 };
     return write(async run => {
       if ((await has(run)).length) return { ok: true, chains: 0 };
-      await run(`SELECT mench.append($1, $2, $3, p_entity_in => $2, p_intent_in => $4, p_num => $5)`, [site.id, me.id, k.type, p.id, app.id]);
+      await mench.write(run, site.id, me.id, k.type, { entity_in: me.id, intent_in: p.id, num: app.id });
       return { ok: true, chains: 1 };
     });
   }
 
   // Is this intent a form? It is one where it references @Start.
   const FORM = a => `EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = ${a}.id AND s.entity_in = ${N(START) || 0} AND s.type = ${MENTION} AND s.entity_out IS NULL AND s.intent_out IS NULL)`;
-  const isForm = async id => !!START && (await q(`SELECT 1 FROM mench.intents p WHERE p.id = $1 AND ${FORM('p')}`, [id])).length > 0;
+  const isForm = async id => !!START && (await mench.intents(q, { id, if: FORM('p') }, '1')).length > 0;
 
   // What an intent shows under it: one shortcut for each app it has ever been opened with, by anyone, in the ledger's order.
   // A sheet lists members and their answers, so its shortcut is shown only to who may open the sheet.
   async function at(me, p) {
     const k = await known();
     if (!k.type || !k.apps.length) return null;
-    const rows = await q(`SELECT num, count(*)::int AS n, bool_or(entity_in = $3) AS mine FROM mench.links WHERE type = $1 AND intent_in = $2 AND entity_out IS NULL AND intent_out IS NULL GROUP BY num`, [k.type, p.id, me ? me.id : 0]);
+    const rows = await mench.links(q, { type: k.type, intent_in: p.id, entity_out: mench.NONE, intent_out: mench.NONE, by: 'num', given: { x: me ? me.id : 0 } }, 'num, count(*)::int AS n, bool_or(entity_in = :x) AS mine');
     const form = k.byKey.has('forms') && await isForm(p.id);      // a form shows that it is one to everyone, opened yet or not; no other intent is offered as a form
     if (!rows.length && !me && !form) return null;
     // a signed-in member is also offered the apps the intent has not been opened with yet (`on` false): opening one is what writes its shortcut
@@ -114,7 +114,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     const tabs = k.folders.map(f => ({ key: f.key, handle: f.handle, name: f.name, cover: f.cover, n: 0 })), set = (key, v) => { const t = tabs.find(x => x.key === key); if (t) t.n = v; };
     const own = await created(me, from, most, made).catch(() => ({ entities: 0, intents: 0, rows: [] }));      // their own entities and intents: counted always, listed in their folders and under everything
     set('entities', N(own.entities)); set('intents', N(own.intents));
-    if (k.type) for (const r of await q(`SELECT l.num, count(*)::int AS n FROM mench.links l WHERE l.type = $1 AND l.entity_in = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL GROUP BY l.num`, [k.type, me.id])) {
+    if (k.type) for (const r of await mench.links(q, { type: k.type, entity_in: me.id, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, by: 'l.num' }, 'l.num, count(*)::int AS n')) {
       const a = k.byId.get(N(r.num)); if (a) set(a.key, r.n); }
     // The Forms folder: every form the member wrote, and every one they opened, whoever wrote it. A form they wrote is an
     // intent of theirs too, so it is counted once in the total.
@@ -140,9 +140,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
         ${MYFORMS} AND ($2::bigint = 0 OR p.id < $2) ORDER BY p.id DESC LIMIT $3`, [me.id, from, most + 1]))
       .map(r => ({ id: String(r.id), kind: 'forms', app: { handle: formsApp.handle, name: formsApp.name, cover: formsApp.cover }, hashtag: r.hashtag, title: r.title || '#' + r.hashtag, at: r.at, cut: r.cut ? String(r.cut) : null })));      // cut: the member's own shortcut to it, if they opened it: that is what can be taken out
     if (onAgrees && signs) rows.push(...signs.rows.map(r => ({ ...r, kind: 'agreements', app: { handle: agrees.handle, name: agrees.name, cover: agrees.cover } })));
-    if (k.type && !onFiles && !onCreds && !made && !onForms && !(onAgrees && signs)) rows.push(...(await q(`SELECT l.id, l.num, p.hashtag, ${TITLE('p.body')} AS title, (SELECT time FROM mench.chains c WHERE c.id = l.id) AS at
-        FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.type = $1 AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL AND ($3::bigint = 0 OR l.id < $3) AND ($4::bigint = 0 OR l.num = $4) AND l.num = ANY($5)
-        ORDER BY l.id DESC LIMIT $6`, [k.type, me.id, from, one ? one.id : 0, k.apps.map(a => a.id), most + 1]))
+    if (k.type && !onFiles && !onCreds && !made && !onForms && !(onAgrees && signs)) rows.push(...(await mench.links(q, { with: { p: 'intent_in' }, type: k.type, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, num: k.apps.map(a => a.id), if: '(:from::bigint = 0 OR l.id < :from) AND (:x::bigint = 0 OR l.num = :x)', given: { from, x: one ? one.id : 0 } }, `l.id, l.num, p.hashtag, ${TITLE('p.body')} AS title, (SELECT time FROM mench.chains c WHERE c.id = l.id) AS at`, 'l.id DESC', most + 1))
       .map(r => { const a = k.byId.get(N(r.num)); return { id: String(r.id), kind: a.key, app: { handle: a.handle, name: a.name, cover: a.cover }, hashtag: r.hashtag, title: r.title || '#' + r.hashtag, at: r.at }; }));
     if (!one && !made && !onCreds) rows.push(...(await q(`SELECT DISTINCT ON (u.id) u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, f.entity_in AS grp, (SELECT time FROM mench.chains c WHERE c.id = u.id) AS at
         ${FILES} AND ($3::bigint = 0 OR u.id < $3) ORDER BY u.id DESC LIMIT $4`, [me.id, kinds, from, most + 1]))
@@ -159,22 +157,22 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     const k = await known(), app = k.byKey.get(keyOf(key));
     if (!k.type || !app || !k.kept.has(app.key)) return 0;
     const work = async run => {
-      if ((await run(`SELECT 1 FROM mench.links WHERE type = $1 AND entity_in = $2 AND intent_in = $3 AND num = $4 AND entity_out IS NULL AND intent_out IS NULL LIMIT 1`, [k.type, member, intentId, app.id])).length) return 0;
-      await run(`SELECT mench.append($1, $2, $3, p_entity_in => $2, p_intent_in => $4, p_num => $5)`, [site.id, member, k.type, intentId, app.id]); return 1; };
+      if ((await mench.links(run, { type: k.type, entity_in: member, intent_in: intentId, num: app.id, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length) return 0;
+      await mench.write(run, site.id, member, k.type, { entity_in: member, intent_in: intentId, num: app.id }); return 1; };
     return run0 ? work(run0) : write(work);
   }
   async function unkeep(site, by, member, intentId, key, run0) {
     const k = await known(), app = k.byKey.get(keyOf(key));
     if (!k.type || !app) return 0;
-    const work = async run => { const rows = await run(`SELECT id FROM mench.links WHERE type = $1 AND entity_in = $2 AND intent_in = $3 AND num = $4 AND entity_out IS NULL AND intent_out IS NULL`, [k.type, member, intentId, app.id]);
-      for (const r of rows) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, by, VOID, r.id]); return rows.length; };
+    const work = async run => { const rows = await mench.links(run, { type: k.type, entity_in: member, intent_in: intentId, num: app.id, entity_out: mench.NONE, intent_out: mench.NONE }, 'id');
+      for (const r of rows) await mench.takeBack(run, site.id, by, r.id); return rows.length; };
     return run0 ? work(run0) : write(work);
   }
   // which of these (intent, member) pairs are kept for an app, and since when: 'intent:member' → time
   async function keptAt(key, intentIds, members) {
     const k = await known(), app = k.byKey.get(keyOf(key)), out = new Map();
     if (!k.type || !app || !intentIds.length) return out;
-    for (const r of await q(`SELECT l.intent_in, l.entity_in, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at FROM mench.links l WHERE l.type = $1 AND l.num = $2 AND l.intent_in = ANY($3) AND ($4::bigint[] IS NULL OR l.entity_in = ANY($4)) AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id`, [k.type, app.id, intentIds, members || null]))
+    for (const r of await mench.links(q, { type: k.type, num: app.id, intent_in: intentIds, entity_out: mench.NONE, intent_out: mench.NONE, if: '(:x::bigint[] IS NULL OR l.entity_in = ANY(:x))', given: { x: members || null } }, 'l.intent_in, l.entity_in, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at', 'l.id'))
       out.set(r.intent_in + ':' + r.entity_in, r.at);
     return out;
   }
@@ -185,10 +183,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     const k = await known();
     if (!/^\d{1,18}$/.test(String(id || '')) || !k.type) throw new Refuse(Sx('SayThatIsNotInYourDrive1287', "That is not in your {Drive}"));
     return write(async run => {
-      const [l] = await run(`SELECT id, num FROM mench.links WHERE id = $1 AND type = $2 AND entity_in = $3 AND entity_out IS NULL AND intent_out IS NULL`, [N(id), k.type, me.id]);
+      const [l] = await mench.links(run, { id: N(id), type: k.type, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE }, 'id, num');
       if (!l) throw new Refuse(Sx('SayThatIsNotInYourDrive1287', "That is not in your {Drive}"));
       if (k.kept.has((k.byId.get(N(l.num)) || {}).key)) throw new Refuse(Sx('SayAFinishedAgreementStaysInYourDriveWhileYourS0kua', "A finished {agreement} stays in your {Drive} while your signature stands. Take the signature back in {Agreements}"));
-      await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, l.id]);
+      await mench.takeBack(run, site.id, me.id, l.id);
       return { ok: true, chains: 1 };
     });
   }

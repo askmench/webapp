@@ -27,6 +27,7 @@
 // The file is made from the ledger as it is, at most once in six hours, and kept until then: GET /fork.sql gives it,
 // /api/fork says what is in it.
 'use strict';
+const mench = require('../ledger');
 const { under } = require('../db/keep');                      // the schema under a postfix
 const fs = require('fs'), path = require('path');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
@@ -101,7 +102,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
   async function basic(withSites) {
     const code = namesInCode();
     const BORN = born.BORN('u');
-    const entities = await q(`SELECT u.id, ${BORN} AS born FROM mench.entities u`);
+    const entities = await mench.entities(q, {}, `u.id, ${BORN} AS born`);
     const sets = async (sql, args) => new Set((await q(sql, args)).map(r => S$(r.id)));
     // people: the members (under @ActiveMembers or a state of @NotificationLevel) and whoever holds an email or a phone
     const people = await sets(`SELECT DISTINCT entity_out AS id FROM mench.links WHERE type = $1 AND intent_in IS NULL AND intent_out IS NULL AND entity_out IS NOT NULL
@@ -109,15 +110,15 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       UNION SELECT DISTINCT entity_out FROM mench.links WHERE entity_in = ANY($4::bigint[]) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [INCLUDE, ACTIVE, NOTIFY, CONTACTS]);
     // other places a fork starts without: every site but the home one, every space (spaces.js)
     const domains = N(DOMAINS) || await born.idOf(q, 'Domains').catch(() => 0);
-    const theirs = await sets(`SELECT DISTINCT entity_out AS id FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [INCLUDE, domains]);
+    const theirs = await mench.links(sets, { type: INCLUDE, entity_in: domains, entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out AS id');
     for (const id of (await spaces.now()).byId.keys()) theirs.add(S$(id));
     theirs.delete(S$(HOME));
-    const siteIds = withSites ? (await q(`SELECT DISTINCT entity_out AS id FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL AND value ~ '[.]'`, [INCLUDE, domains])).map(r => S$(r.id)) : [];
+    const siteIds = withSites ? (await mench.links(q, { type: INCLUDE, entity_in: domains, entity_out: mench.SOME, alone: true, value: { match: '[.]' } }, 'DISTINCT entity_out AS id')).map(r => S$(r.id)) : [];
     const site = new Set(siteIds);
     // the link types: the four kinds, and what is placed under them, two levels down
     const types = new Set(KINDS.map(S$));
     for (let front = [...types], d = 0; d < 2 && front.length; d++) {
-      const got = await q(`SELECT DISTINCT entity_out FROM mench.links WHERE type = $1 AND entity_in = ANY($2::bigint[]) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [INCLUDE, front]);
+      const got = await mench.links(q, { type: INCLUDE, entity_in: front, entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out');
       front = got.map(r => S$(r.entity_out)).filter(x => !types.has(x)); front.forEach(x => types.add(x));
     }
     const keep = new Set([S$(HOME), ...types]);
@@ -125,7 +126,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     for (const id of [...keep]) if ((people.has(id) || theirs.has(id)) && id !== S$(HOME)) keep.delete(id);
     for (const id of site) keep.add(id);      // the sites, with their domains: kept whoever made them
     // written by the founder, the site, or one of these entities: an entity a member made that only shares a word with the code is theirs
-    const writer = new Map((await q(`SELECT id, creator FROM mench.chains WHERE id = ANY($1::bigint[])`, [[...keep]])).map(r => [S$(r.id), S$(r.creator)]));
+    const writer = new Map((await mench.chains(q, { id: [...keep] }, 'id, creator')).map(r => [S$(r.id), S$(r.creator)]));
     const founder = writer.get(S$(HOME));
     for (let changed = true; changed;) {
       changed = false;
@@ -144,19 +145,19 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     const intents = (await q(`WITH RECURSIVE t AS (SELECT p.id FROM mench.intents p WHERE p.id = ANY($1::bigint[]) UNION
         SELECT p.id FROM t JOIN mench.links l ON l.intent_in = t.id AND l.type = ${NEXT} AND l.entity_in IS NULL AND l.entity_out IS NULL JOIN mench.intents p ON p.id = l.intent_out AND p.creator IN (SELECT creator FROM mench.intents WHERE id = ANY($1::bigint[])))
       SELECT t.id FROM t WHERE NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = t.id AND x.type = ANY($2::bigint[]))`, [skills().map(N), LIMITS])).map(r => S$(r.id));
-    for (const r of intents.length ? await q(`SELECT DISTINCT entity_in AS id FROM mench.links WHERE intent_in = ANY($1::bigint[]) AND entity_in IS NOT NULL AND entity_out IS NULL AND intent_out IS NULL`, [intents]) : []) if (!people.has(S$(r.id)) && !theirs.has(S$(r.id))) keep.add(S$(r.id));      // and what they are about
+    for (const r of intents.length ? await mench.links(q, { intent_in: intents, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT entity_in AS id') : []) if (!people.has(S$(r.id)) && !theirs.has(S$(r.id))) keep.add(S$(r.id));      // and what they are about
     const entityIds = [...keep];
 
     // what may not leave: the private fields and the hidden types
     const secret = new Set([...SECRET, ...(await privateFields())].map(S$)), hidden = new Set([...(await hiddenTypes())].map(S$));
 
     // the chains: each entity as it was born and as it reads now, then the live links between them
-    const chains = [], now = new Map((await q(`SELECT id, version FROM mench.entities WHERE id = ANY($1::bigint[])`, [entityIds])).map(r => [S$(r.id), S$(r.version)]));
-    for (const r of await q(`SELECT ${COLUMNS.join(', ')} FROM mench.chains WHERE id = ANY($1::bigint[]) ORDER BY id`, [[...new Set([...entityIds, ...now.values()])]])) {
+    const chains = [], now = new Map((await mench.entities(q, { id: entityIds }, 'id, version')).map(r => [S$(r.id), S$(r.version)]));
+    for (const r of await mench.chains(q, { id: [...new Set([...entityIds, ...now.values()])] }, COLUMNS.join(', '), 'id')) {
       if (S$(r.id) !== S$(r.entity_in)) r.voids = r.entity_in;          // the version it reads as now replaces the one it was born with
       chains.push(r);
     }
-    for (const r of intents.length ? await q(`SELECT ${COLUMNS.join(', ')} FROM mench.chains WHERE id = ANY($1::bigint[]) OR id IN (SELECT version FROM mench.intents WHERE id = ANY($1::bigint[])) ORDER BY id`, [intents]) : []) {
+    for (const r of intents.length ? await mench.chains(q, { if: '(id = ANY(:intents::bigint[]) OR id IN (SELECT version FROM mench.intents WHERE id = ANY(:intents::bigint[])))', given: { intents } }, COLUMNS.join(', '), 'id') : []) {
       if (S$(r.id) !== S$(r.intent_in)) r.voids = r.intent_in;
       chains.push(r);
     }

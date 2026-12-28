@@ -1,6 +1,7 @@
 // App 7663199 on mench.com: My Data (@MyData).
 // Everything the ledger holds of a member, as one file they can take along.
 'use strict';
+const mench = require('../ledger');
 const often = require('../often');
 const answersOf = require('../answers');
 const Sx = require('../say');
@@ -12,7 +13,7 @@ module.exports = ({ EMAIL, NOISE, PHONE, contactsOf, hiddenValue, limitedOf, loo
   const exported = often(() => HOUR.exports);
   async function exportData(res, site, me, kind) {
     if (!exported(me.id)) { res.writeHead(429, { 'content-type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ error: Sx('SayThatIsALotOfDownloadsInOneHourTryAgainALittl7afv', "That is a lot of downloads in one hour. Try again a little later") })); }
-    const [u] = await q(`SELECT id, handle, name, cover, bio FROM mench.entities WHERE id = $1`, [me.id]);
+    const [u] = await mench.entities(q, { id: me.id }, 'id, handle, name, cover, bio');
     const stamp = new Date().toISOString().slice(0, 10), md = kind === 'md';
     res.writeHead(200, { 'content-type': md ? 'text/markdown; charset=utf-8' : 'application/json; charset=utf-8', 'content-disposition': 'attachment; filename="' + site.name.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase() + '-' + u.handle + '-' + stamp + (md ? '.md' : '.json') + '"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
     const contact = async field => { try { return [...new Set((await contactsOf(field, me.id)).map(tidyContact(field)).filter(Boolean))]; } catch (e) { return []; } };
@@ -22,7 +23,7 @@ module.exports = ({ EMAIL, NOISE, PHONE, contactsOf, hiddenValue, limitedOf, loo
     else res.write('{"exported":' + J(new Date().toISOString()) + ',"site":' + J(site.name) + ',"entity":' + J(profile) + ',"intents":[');
     let last = 0, first = true, intents = 0, links = 0;
     for (;;) {
-      const rows = await q(`SELECT p.id, p.hashtag, p.body, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time FROM mench.intents p WHERE p.creator = $1 AND p.id > $2 ORDER BY p.id LIMIT 400`, [me.id, last]);
+      const rows = await mench.intents(q, { creator: me.id, id: { over: last } }, 'p.id, p.hashtag, p.body, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time', 'p.id', 400);
       if (!rows.length) break;
       last = rows[rows.length - 1].id;
       const texts = rows.map(r => r.body || ''), lim = await limitedOf(rows.map(r => r.id));
@@ -39,9 +40,7 @@ module.exports = ({ EMAIL, NOISE, PHONE, contactsOf, hiddenValue, limitedOf, loo
     const ids = (await q(`SELECT id FROM mench.links WHERE creator = $1 UNION SELECT id FROM mench.links WHERE entity_in = $1 UNION SELECT id FROM mench.links WHERE entity_out = $1`, [me.id])).map(r => String(r.id)).sort((a, b) => Number(a) - Number(b));
     first = true; await privateFields();
     for (let i = 0; i < ids.length; i += 2000) {
-      const rows = await q(`SELECT l.id, l.type, l.num, l.value, l.creator, l.entity_in, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time, t.name AS type_name, w.handle AS by, ui.handle AS ui, uo.handle AS uo, pi.hashtag AS pi, po.hashtag AS po, pi.creator AS pi_by
-        FROM mench.links l LEFT JOIN mench.entities t ON t.id = l.type LEFT JOIN mench.entities w ON w.id = l.creator LEFT JOIN mench.entities ui ON ui.id = l.entity_in LEFT JOIN mench.entities uo ON uo.id = l.entity_out
-          LEFT JOIN mench.intents pi ON pi.id = l.intent_in LEFT JOIN mench.intents po ON po.id = l.intent_out WHERE l.id = ANY($1::bigint[]) ORDER BY l.id`, [ids.slice(i, i + 2000)]);
+      const rows = await mench.links(q, { with: { 'u?': 'type', 'u2?': 'creator', 'ui?': 'entity_in', 'uo?': 'entity_out', 'pi?': 'intent_in', 'po?': 'intent_out' }, id: ids.slice(i, i + 2000) }, 'l.id, l.type, l.num, l.value, l.creator, l.entity_in, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time, u.name AS type_name, u2.handle AS by, ui.handle AS ui, uo.handle AS uo, pi.hashtag AS pi, po.hashtag AS po, pi.creator AS pi_by', 'l.id');
       for (const r of rows) {
         let value = NOISE.test(r.value || '') || hiddenValue(r) ? '' : answersOf.unpack(r.value) ? answersOf.plain(r.value) : String(r.value || '');      // (several answers kept together read as their words)      // a value no list shows is left out (their email and phone are given above)
         res.write((first ? '' : ',') + J({ id: Number(r.id), time: r.time, type: r.type_name || String(r.type), by: r.by ? '@' + r.by : undefined, entityUp: r.ui ? '@' + r.ui : undefined, entityDown: r.uo ? '@' + r.uo : undefined,

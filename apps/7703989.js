@@ -25,6 +25,7 @@
         what Guesty says at this moment, not what was last heard
      3. the list is set to what that shows, and the tasks follow */
 'use strict';
+const mench = require('../ledger');
 const together = require('../together');
 const Sx = require('../say');
 const { refused } = require('../rights');
@@ -50,7 +51,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
 
   // the bookings on the list now: booking id → the link that places it
   async function listed(k) {
-    return new Map((await q(`SELECT id, entity_out FROM mench.links WHERE entity_in = $1 AND type = $2 AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [k.list, INCLUDE])).map(r => [N(r.entity_out), N(r.id)]));
+    return new Map((await mench.links(q, { entity_in: k.list, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'id, entity_out', 'id')).map(r => [N(r.entity_out), N(r.id)]));
   }
   // the task of each booking: the newest task of `me` that references the booking and @Unassigned, by booking id
   async function tasksOf(k, me, bookingIds) {
@@ -108,8 +109,8 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
     const mine = off.filter(o => o.x.state !== 'gone' || gone.has(o.x.id));
     if (add.length || mine.length) {
       await together(pool, async run => {
-        for (const x of add) { await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5)`, [site.id, me.id, INCLUDE, k.list, x.id]); report.placed.push(x); }
-        for (const o of mine) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, o.link]); report.taken.push(o.x); }
+        for (const x of add) { await mench.write(run, site.id, me.id, INCLUDE, { entity_in: k.list, entity_out: x.id }); report.placed.push(x); }
+        for (const o of mine) { await mench.takeBack(run, site.id, me.id, o.link); report.taken.push(o.x); }
       });
     }
     // the tasks: one for each booking parked that has none open; one taken off is finished or cancelled
@@ -122,7 +123,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
       try { await tasks.comment(site, me, { task: tag, text: why }); await tasks.setState(site, me, { task: tag, state: to }); report.closed.push({ hashtag: tag, state: to, booking: x.h || '' }); }
       catch (e) { report.notes.push(to === 'Finished' ? Sx('SayWasNotSetToFinished9ruc', "#{} was not set to {Finished}: {}", tag, String(e && e.message || e).slice(0, 100)) : Sx('SayWasNotSetToCancelled689s', "#{} was not set to {Cancelled}: {}", tag, String(e && e.message || e).slice(0, 100))); }
     }
-    const fields = new Map((await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [[k.list, k.due].filter(Boolean)])).map(u => [N(u.id), u.handle]));
+    const fields = new Map((await mench.entities(q, { id: [k.list, k.due].filter(Boolean) }, 'id, handle')).map(u => [N(u.id), u.handle]));
     const listH = fields.get(k.list) || 'Unassigned', dueH = fields.get(k.due) || 'DueDate';
     const pages = await pms.listingPages(me, 'Reservations', parked.map(x => x.id), 'Reservations').catch(() => new Map());
     for (const x of parked) {
@@ -169,7 +170,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
     const seen = await portfolio.parked(me, { wait: 8000, also: [...on.keys()] });
     if (!seen) return { ok: true, ready: true, loading: true, rows: [], loops: await loopsOf(k) };
     const rows = [...on.keys()].map(id => seen.also.get(id)).filter(x => x && x.state === 'parked' && x.keepers.some(c => keepers.has(c)));      // (one given a unit since is no longer waiting, though the next check takes it off the list)
-    const when = new Map((await q(`SELECT l.entity_out, c.time, l.creator FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.id = ANY($1::bigint[])`, [rows.map(x => on.get(x.id))])).map(r => [N(r.entity_out), r.time]));
+    const when = new Map((await mench.links(q, { with: { c: 'id' }, id: rows.map(x => on.get(x.id)) }, 'l.entity_out, c.time, l.creator')).map(r => [N(r.entity_out), r.time]));
     const tks = await tasksOf(k, null, rows.map(x => x.id)), pages = await pms.listingPages(me, 'Reservations', rows.map(x => x.id), 'Reservations').catch(() => new Map());
     const states = new Map(await Promise.all([...new Set(tks.values())].map(async tag => { const t = await tasks.one(null, me, tag).catch(() => null); return [tag, t && t.hashtag ? { state: t.state || 'Pending', people: (t.people || []).map(p => p.name || p.handle).slice(0, 3) } : null]; })));
     const out = rows.sort((a, b) => (a.in || '').localeCompare(b.in || '')).map(x => {
@@ -184,11 +185,9 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
   // the loops that keep the list: each with when it last ran and what that run came to
   async function loopsOf(k) {
     const run = N(await born.idOf(q, 'LoopRun').catch(() => 0));
-    const rows = await q(`SELECT p.id, p.hashtag, (SELECT l.value FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = $2 AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 1) AS every
-      FROM mench.intents p WHERE p.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links u WHERE u.intent_in = p.id AND u.entity_in = $1 AND u.intent_out IS NULL AND u.entity_out IS NULL)
-        AND EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = p.id AND s.entity_in = $2 AND s.intent_out IS NULL) ORDER BY p.id LIMIT 5`, [k.list, k.loops]);
+    const rows = await mench.intents(q, { body: mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.links u WHERE u.intent_in = p.id AND u.entity_in = :list AND u.intent_out IS NULL AND u.entity_out IS NULL) AND EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = p.id AND s.entity_in = :loops AND s.intent_out IS NULL)', given: { list: k.list, loops: k.loops } }, 'p.id, p.hashtag, (SELECT l.value FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = :loops AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 1) AS every', 'p.id', 5);
     return Promise.all(rows.map(async r => {
-      const [last] = run ? await q(`SELECT c.time, l.value, u.name AS state FROM mench.links l JOIN mench.chains c ON c.id = l.id LEFT JOIN mench.entities u ON u.id = l.entity_out WHERE l.intent_out = $1 AND l.type = $2 ORDER BY l.id + 0 DESC LIMIT 1`, [r.id, run]) : [];      // (how the run stands, by the name of the entity its view names)
+      const [last] = run ? await mench.links(q, { with: { c: 'id', 'u?': 'entity_out' }, intent_out: r.id, type: run }, 'c.time, l.value, u.name AS state', 'l.id + 0 DESC', 1) : [];      // (how the run stands, by the name of the entity its view names)
       return { hashtag: r.hashtag, every: r.every || '', last: last ? { time: last.time, said: [last.state, last.value].filter(Boolean).join(': ').slice(0, 300) } : null };
     }));
   }
@@ -207,8 +206,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
     const k = await ids(); if (!k.list) return 0;
     const keepers = (await portfolio.keepersOf(me)).map(N); if (!keepers.length) return 0;
     const now = await portfolio.parked(me, { wait: 3000 }); if (now) return now.rows.filter(x => x.keepers.some(c => keepers.includes(c))).length;
-    const [r] = await q(`SELECT count(*) AS n FROM mench.links u WHERE u.entity_in = $1 AND u.type = $2 AND u.entity_out IS NOT NULL AND u.intent_in IS NULL AND u.intent_out IS NULL
-      AND EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_out = u.entity_out AND c.creator = ANY($3::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL)`, [k.list, INCLUDE, keepers]);
+    const [r] = await mench.links(q, { entity_in: k.list, type: INCLUDE, entity_out: mench.SOME, alone: true, if: 'EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_out = l.entity_out AND c.creator = ANY(:keepers::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL)', given: { keepers } }, 'count(*) AS n');
     return N(r.n);
   }
   return { check, loopRun, page, act, count };

@@ -53,12 +53,12 @@ test('a kept piece as an intent: its limit right under its words, what it is, wh
 test('a name kept: the entity it was found as, or one made once with its member\'s own line; and only by who makes entities here', async () => {
   class Say extends Error {}
   const kinds = [{ id: 71, handle: 'Person', name: 'Person', cover: 'far fa-user', born: 'person' }, { id: 72, handle: 'Place', name: 'Place', cover: 'far fa-location-dot', born: 'place' }, { id: 73, handle: 'Thing', name: 'Thing', cover: 'far fa-cube', born: 'thing' }], wrote = []; let next = 900, mayMake = true, had = [];
-  const q = async (sql, a) => (/SELECT min\(u\.id\) AS id/.test(sql) ? kinds.filter(k => a[0].includes(k.born)).map(k => ({ born: k.born, id: k.id })) : /FROM mench\.entities u WHERE u\.id = ANY/.test(sql) ? kinds.filter(k => a[0].map(Number).includes(k.id)) : /LIKE 's:%'/.test(sql) ? had : []);
+  const q = async (sql, a) => (/SELECT min\(u\.id\) AS id/.test(sql) ? kinds.filter(k => a[0].includes(k.born)).map(k => ({ born: k.born, id: k.id })) : /FROM mench\.entities u WHERE u\.id = ANY/.test(sql) ? kinds.filter(k => a[0].map(Number).includes(k.id)) : /l\.value LIKE \$/.test(sql) ? had : []);
   const run = async (sql, a) => { if (/mench\.append/.test(sql)) { wrote.push(a); return [{ id: ++next }]; } return q(sql, a); };
   const w = W({ q, pub: { Say }, freeHandle: async (r, n) => n, may: { make: async () => mayMake, once: async () => true } }), me = { id: 5 }, site = { id: 1 };
   const got = await w.settle(run, site, me, 13, 77, [{ n: 1, kind: 'p', name: 'Sam Lee', use: 0, says: 'Fixes @gates' }, { n: 2, kind: 'l', name: 'The Lodge', use: 40, says: 'not written' }]);
   assert.deepStrictEqual([[...got.at], got.made, got.linked], [[[1, 901], [2, 40]], 1, 1]);
-  assert.deepStrictEqual(wrote, [[1, 5, 12274, '@SamLee\nfar fa-user\nSam Lee\nFixes gates'], [1, 5, 4230, 71, 901], [1, 5, 13, 77, 901, 's:1'], [1, 5, 13, 77, 40, 's:2']], 'made under its kind, by its member; one found is only chosen, and nothing is written on it');
+  assert.deepStrictEqual(wrote, [[1, 5, 12274, '@SamLee\nfar fa-user\nSam Lee\nFixes gates'], [1, 5, 4230, 71, 901], [1, 5, 13, 5, 77, 901, 's:1'], [1, 5, 13, 5, 77, 40, 's:2']], 'made under its kind, by its member; one found is only chosen, and nothing is written on it');
   had = [{ value: 's:1', num: 901 }]; wrote.length = 0; await w.settle(run, site, me, 13, 77, [{ n: 1, kind: 'p', name: 'Sam Lee', use: 0, says: 'again' }]); assert.strictEqual(wrote.length, 0, 'a name chosen already is passed over');
   mayMake = false; await assert.rejects(w.settle(run, site, me, 13, 77, [{ n: 3, kind: 't', name: 'Ferry Co', use: 0, says: '' }]), Say); assert.strictEqual((await w.settle(run, site, me, 13, 77, [{ n: 3, kind: 't', name: 'Ferry Co', use: 41, says: '' }])).linked, 1, 'one that is on Mench is anybody\'s to choose');
 });
@@ -75,11 +75,11 @@ test('a model is asked once, at a press, for its member alone: never through a k
   const intents = [{ id: 1, hashtag: 'Open', body: 'Open words', creator: 5, handle: 'ann' }, { id: 2, hashtag: 'Closed', body: 'Closed words', creator: 6, handle: 'bob' }];
   const q = async (sql, args) => {
     if (/SELECT min\(u\.id\) AS id/.test(sql)) return [{ born: 'distill', id: 12 }, { born: 'distilled', id: 13 }, { born: 'aimemory', id: 14 }, { born: 'todo', id: 15 }].filter(u => args[0].includes(u.born));      // (born.js: entities by the handle they were born with)
-    if (/SELECT id FROM mench\.intents WHERE lower\(hashtag\)/.test(sql)) return intents.filter(p => p.hashtag.toLowerCase() === String(args[0]).toLowerCase()).map(p => ({ id: p.id }));
+    if (/SELECT id FROM mench\.intents p WHERE lower\(p\.hashtag\)/.test(sql)) return intents.filter(p => p.hashtag.toLowerCase() === String(args[0]).toLowerCase()).map(p => ({ id: p.id }));
     if (/SELECT x FROM/.test(sql)) return args[0] === 1 ? [{ x: 2 }] : [];
-    if (/FROM mench\.intents b JOIN mench\.entities u/.test(sql)) return intents.filter(p => args[0].includes(p.id));
+    if (/FROM mench\.intents p JOIN mench\.entities u/.test(sql)) return intents.filter(p => args[0].includes(p.id));
     if (/SELECT DISTINCT intent_in FROM mench\.links/.test(sql)) return [];
-    if (/SELECT handle FROM mench\.entities WHERE id/.test(sql)) return [{ handle: 'Distill' }];
+    if (/SELECT handle FROM mench\.entities u WHERE u\.id/.test(sql)) return [{ handle: 'Distill' }];
     if (/mench\.append/.test(sql)) { appended.push(args); return [{}]; }
     return [];
   };

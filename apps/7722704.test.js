@@ -1,6 +1,6 @@
 // Mench for Chrome (apps/7722704.js, extension/). Run: node apps/7722704.test.js
 'use strict';
-const assert = require('assert'), zlib = require('zlib'), fs = require('fs'), path = require('path');
+const assert = require('assert'), { fits, writes } = require('../tools/standin'), zlib = require('zlib'), fs = require('fs'), path = require('path');
 const ext = require('./7722704'), EXT = path.join(__dirname, '..', 'extension');
 
 let passed = 0;
@@ -74,13 +74,10 @@ function unzip(buf) {
   const links = [], entities = [{ id: 1, handle: 'ada', name: 'Ada', cover: '' }, { id: 2, handle: 'ben', name: 'Ben', cover: '' }];
   let next = 100;
   const q = async (sql, args) => {
-    if (/mench\.append\(\$1, \$2, \$3, p_entity_in => \$4, p_entity_out => \$2, p_num => \$5, p_value => \$6\)/.test(sql)) { const id = ++next; links.push({ id, entity_in: args[3], entity_out: args[1], num: args[4], value: args[5], time: new Date().toISOString() }); return [{ id }]; }
-    if (/p_voids => \$4/.test(sql)) { const i = links.findIndex(l => String(l.id) === String(args[3])); links.splice(i, 1); return [{ id: ++next }]; }
-    if (/SELECT l\.id, l\.value, c\.time/.test(sql)) return links.filter(l => l.entity_in === args[0] && l.entity_out === args[1]).map(l => ({ id: l.id, value: l.value, time: l.time }));
-    if (/SELECT l\.id, l\.entity_out AS member, l\.value/.test(sql)) return links.filter(l => l.entity_in === args[0] && l.num === args[1]).map(l => ({ id: l.id, member: l.entity_out, value: l.value }));
-    if (/SELECT id FROM mench\.links WHERE id = \$1/.test(sql)) return links.filter(l => String(l.id) === String(args[0]) && l.entity_in === args[1] && l.entity_out === args[2]).map(l => ({ id: l.id }));
-    if (/FROM mench\.entities WHERE id = \$1/.test(sql)) return entities.filter(u => u.id === Number(args[0]));
-    if (/SELECT hashtag FROM mench\.intents WHERE id = \$1/.test(sql)) return [{ hashtag: 'HowMenchKeepsYourData' }];
+    const wrote = writes(sql, args, c => { if (c.voids) links.splice(links.findIndex(l => String(l.id) === String(c.voids)), 1); else links.push({ id: ++next, ...c, time: new Date().toISOString() }); return next; }); if (wrote) return wrote;
+    if (/FROM mench\.links l/.test(sql)) return links.filter(fits(sql, args)).map(l => ({ id: l.id, value: l.value, time: l.time, member: l.entity_out }));
+    if (/FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) return entities.filter(u => u.id === Number(args[0]));
+    if (/SELECT hashtag FROM mench\.intents p WHERE p\.id = \$1/.test(sql)) return [{ hashtag: 'HowMenchKeepsYourData' }];
     throw new Error('not in this test: ' + sql.slice(0, 60));
   };
   class Say extends Error {}

@@ -1,6 +1,7 @@
 // App 27238 on mench.com: Login As (@LoginAs).
 // An administrator signs in as another member, to see the site as they do, and comes back.
 'use strict';
+const mench = require('../ledger');
 const together = require('../together');
 const ledgerOrder = require('../ledgerorder');
 const crypto = require('crypto');
@@ -25,7 +26,7 @@ module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, p
   }
   // whoever was given key actions of their own: only an administrator signs in as them, or their actions would be somebody else's
   const powers = async (me, id) => !me.admin && !!(await given(id)).powers;
-  const ideationIds = async () => { const power = await born.idOf(q, 'SuperpowerOfIdeation'); return new Set(power ? (await q(`SELECT entity_out FROM mench.links WHERE entity_in = $1 AND type = ANY($2::bigint[]) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [power, [pub.INCLUDE, social.TYPE.follow]])).map(r => Number(r.entity_out)) : []); };
+  const ideationIds = async () => { const power = await born.idOf(q, 'SuperpowerOfIdeation'); return new Set(power ? (await mench.links(q, { entity_in: power, type: [pub.INCLUDE, social.TYPE.follow], entity_out: mench.SOME, alone: true }, 'entity_out')).map(r => Number(r.entity_out)) : []); };
   // The members one may sign in as, whose handle or name holds the search (at most 40), and how many there are in all
   async function loginAsList(me, text) {
     await loginAsMay(me);
@@ -67,14 +68,14 @@ module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, p
     try {
       const want = Buffer.from(await sign('loginas-back.' + m[1] + '.' + m[2] + '.' + m[3])), got = Buffer.from(m[4]);
       if (want.length !== got.length || !crypto.timingSafeEqual(want, got) || await session.over(Number(m[1]), site, Number(m[3]) - BACK.hours * 3600000)) return null;      // (they signed out everywhere since: no way back in through it)
-      const [u] = await kept(`SELECT id, handle, name, cover FROM mench.entities WHERE id = $1`, [m[1]]);
+      const [u] = await mench.entities(kept, { id: m[1] }, 'id, handle, name, cover');
       return u ? { id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '' } : null;
     } catch (e) { return null; }
   }
   async function loginAsRecord(site, by, as, said) {
     const type = await born.idOf(q, 'LoginAsTakeover').catch(() => 0);
     if (!type || !pool) return;
-    await together(pool, run => run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6)`, [site.id, by, type, by, as, said]))
+    await together(pool, run => mench.write(run, site.id, by, type, { entity_in: by, entity_out: as, value: said }))
       .catch(e => console.error('[loginas] the takeover was not written on the ledger: ' + quiet(e)));
   }
   async function loginAsBack(site, req, me) {

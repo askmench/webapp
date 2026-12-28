@@ -15,6 +15,7 @@
 // feeds show one and not twelve. Which agent a connection belongs to is read from the ledger too: @AgentReturns lists each agent
 // with the addresses it sends a member back to.
 'use strict';
+const mench = require('../ledger');
 const { IS, idsOf } = require('../born');
 const { made } = require('../memory');
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
@@ -31,10 +32,10 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
   // the entities this app stands on, by the handles they were born with, and what the ledger says of where agents return
   const ground = () => made('what the Agents page stands on', async () => {
     const ids = await idsOf(q, ['AllAIAgents', 'PartialAccess', 'FullAccess', 'AgentReturns']);
-    const rows = Object.keys(ids).length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about FROM mench.entities WHERE id = ANY($1)`, [Object.values(ids)]) : [];
+    const rows = Object.keys(ids).length ? await mench.entities(q, { id: Object.values(ids) }, `id, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about`) : [];
     const of = h => { const r = rows.find(x => N(x.id) === ids[h]); return r ? { id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about.trim() } : null; };
     // an address is taken from the ledger only where an administrator wrote the link
-    const returns = ids.agentreturns ? (await q(`SELECT l.entity_out AS agent, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.creator = ANY($3) AND coalesce(l.value, '') <> '' ORDER BY ${ledgerOrder.UNDER('l')}`, [ids.agentreturns, pub.INCLUDE, admins()]))
+    const returns = ids.agentreturns ? (await mench.links(q, { entity_in: ids.agentreturns, type: pub.INCLUDE, alone: true, creator: admins(), if: `coalesce(l.value, '') <> ''` }, 'l.entity_out AS agent, l.value', ledgerOrder.UNDER('l')))
       .map(r => ({ agent: N(r.agent), at: String(r.value).split(/\s+/).filter(x => /^https:\/\/[^\s]+$/.test(x)) })) : [];
     return { app: of('allaiagents'), partial: of('partialaccess'), full: of('fullaccess'), returns };
   });
@@ -86,7 +87,7 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
         steps: { partial: how(a.id, g.partial), full: how(a.id, g.full) }, connections: held.filter(k => k.agent === a.id).map(({ agent, ...k }) => k) });
     }
     // the member's Default AI (apps/3895805.js): the connection that is it says so in Connectors, and any other can be made it there
-    const dflt = me && ai.defaultOf ? await ai.defaultOf(me).catch(() => null) : null, [du] = dflt ? await q(`SELECT handle, name FROM mench.entities u WHERE ${IS('u', "'defaultai'")} LIMIT 1`) : [];
+    const dflt = me && ai.defaultOf ? await ai.defaultOf(me).catch(() => null) : null, [du] = dflt ? await mench.entities(q, { if: IS('u', "'defaultai'") }, 'handle, name', '', 1) : [];
     if (dflt && du) for (const o of out) if (o.key.on && o.handle === dflt.app.handle) o.default = { handle: du.handle, name: du.name || du.handle, model: dflt.version ? dflt.name : '' };
     return { ok: true, app: g.app, defaultAI: dflt && du ? { handle: du.handle, name: du.name || du.handle } : undefined, address: where + oauth.MCP, partial: g.partial, full: g.full, agents: out, other: g.app ? how(g.app.id, g.full) : null,
       connections: only ? [] : held.filter(k => !k.agent || !every.some(a => a.id === k.agent)).map(({ agent, ...k }) => k), most: MAY.agents, scopes: await scopes() };

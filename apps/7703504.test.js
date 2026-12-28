@@ -18,11 +18,11 @@ function app({ listings = { rows: LISTINGS }, currency = CAD, files = { receipt1
   spaces.ran = async () => by => by === 79;
   const q = async (sql, args) => {
     asked.push({ sql, args });
-    if (/FROM mench.intents p WHERE p.body IS NOT NULL/.test(sql)) return rows.filter(r => r.added || args[0].includes(r.creator));
+    if (/FROM mench.intents p WHERE p.body IS NOT NULL/.test(sql)) return rows.filter(r => r.added || args[1].includes(r.creator));
     if (/nullif\(name, ''\)/.test(sql)) return named.filter(u => args[0].includes(u.id));
     if (/SELECT entity_out FROM mench.links/.test(sql)) return [{ entity_out: 9001 }];
-    if (/SELECT handle FROM mench.entities WHERE id = \$1/.test(sql)) return args[0] === 31 ? [{ handle: 'PayrollExpense' }] : [];
-    if (/FROM mench.entities u WHERE lower\(u.handle\)/.test(sql)) { const f = files[String(args[0]).toLowerCase()]; return f && f.creator === args[3] && args[1] === 4260 ? [f] : []; }
+    if (/SELECT handle FROM mench.entities u WHERE u\.id = \$1/.test(sql)) return args[0] === 31 ? [{ handle: 'PayrollExpense' }] : [];
+    if (/FROM mench.entities u WHERE lower\(u.handle\)/.test(sql)) { const f = files[String(args[0]).toLowerCase()]; return f && f.creator === args[1] && args[2] === 4260 ? [f] : []; }
     return [];
   };
   const spacesApp = { choices: async () => ({ currencies: [CAD, USD] }),

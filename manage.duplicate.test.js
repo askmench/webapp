@@ -2,7 +2,7 @@
 // their values, written by the administrator who duplicates; not its views, its email and phone, private values, or links to an
 // entity that is gone. The ledger is stood in for: every query and every chain written is seen here.
 'use strict';
-const assert = require('assert');
+const assert = require('assert'), { writes } = require('./tools/standin');
 const { Say, Refuse } = require('./publish');
 let n = 0;
 const ANA = 10, BO = 12, CY = 13, GUESTS = 9, FOLLOW = 6, INCLUDE = 5, VIEW = 70, EMAIL = 3288, SECRETF = 30860, KEYF = 80, GONE = 404, CONN = 77;
@@ -25,12 +25,11 @@ const waits = [(async () => {
   const client = { query: async (sql, args) => {
     if (sql === 'BEGIN' || sql === 'ROLLBACK' || /pg_advisory_xact_lock/.test(sql)) return { rows: [] };
     if (sql === 'COMMIT') { committed++; return { rows: [] }; }
-    if (/SELECT 1 FROM mench\.entities WHERE lower\(handle\)/.test(sql)) return { rows: [] };
-    if (/SELECT id, handle FROM mench\.entities WHERE lower\(handle\)/.test(sql)) return { rows: String(args[0]).toLowerCase() === 'ana' ? [{ id: ANA, handle: 'ana' }] : [] };
-    if (/p_value => \$4\) AS id/.test(sql)) { wrote.push({ entity: args[3], by: args[1] }); return { rows: [{ id: 500 }] }; }
+    if (/SELECT 1 FROM mench\.entities u WHERE lower\(u\.handle\)/.test(sql)) return { rows: [] };
+    if (/SELECT id, handle FROM mench\.entities u WHERE lower\(u\.handle\)/.test(sql)) return { rows: String(args[0]).toLowerCase() === 'ana' ? [{ id: ANA, handle: 'ana' }] : [] };
+    const chain = writes(sql, args, c => { wrote.push(c.type === 12274 ? { entity: c.value, by: c.by } : { by: c.by, type: c.type, in: c.entity_in, out: c.entity_out, num: c.num ?? null, value: c.value ?? null }); return 500; }); if (chain) return { rows: chain };
     if (/FROM mench\.links WHERE entity_in = \$1 AND intent_in IS NULL/.test(sql)) return { rows: args[0] === ANA ? LINKS : [] };
-    if (/SELECT id FROM mench\.entities WHERE id = ANY/.test(sql)) return { rows: args[0].filter(id => LIVE.has(id)).map(id => ({ id })) };
-    if (/p_entity_in => \$4, p_entity_out => \$5, p_num => \$6, p_value => \$7/.test(sql)) { wrote.push({ by: args[1], type: args[2], in: args[3], out: args[4], num: args[5], value: args[6] }); return { rows: [{}] }; }
+    if (/SELECT id FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return { rows: args[0].filter(id => LIVE.has(id)).map(id => ({ id })) };
     throw new Error('not stood in for: ' + sql.slice(0, 90));
   }, release: () => {} };
   const pool = { connect: async () => client };
@@ -66,7 +65,7 @@ const waits = [(async () => {
 
   // a name of one letter, as X has, is refused where it is new, and stays when something else of the entity is changed
   { const chains = [], one = { id: 50, version: 51, handle: 'Xapp', name: 'X', cover: 'x', bio: '', creator: 1 };
-    const c = { release: () => {}, query: async (sql, args) => (/^SELECT id, version, handle, name/.test(sql) ? { rows: [one] } : /append/.test(sql) ? (chains.push(args[5]), { rows: [{}] }) : { rows: [] }) };
+    const c = { release: () => {}, query: async (sql, args) => (/^SELECT id, version, handle, name/.test(sql) ? { rows: [one] } : { rows: writes(sql, args, c => chains.push(c.value)) || [] }) };
     const m = require('./manage')({ pool: { connect: async () => c }, q: async sql => (/^SELECT name FROM/.test(sql) ? [{ name: 'X' }] : []), pub, hidden: async () => false, legend: async () => ({}), freeHandle: async () => 'x' });
     assert.strictEqual((await m.saveEntity({ id: 3 }, admin, 50, { handle: 'Xcom', name: 'X', cover: 'x', bio: 'Once Twitter' })).handle, 'Xcom');
     assert.deepStrictEqual(chains, ['@Xcom\nx\nX\nOnce Twitter']);

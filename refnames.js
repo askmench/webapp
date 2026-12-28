@@ -18,6 +18,7 @@
 // one that held that name when the description was written (every chain of an entity or an intent is still on the ledger under
 // the name it had then). A name nobody held then is left alone.
 'use strict';
+const mench = require('./ledger');
 const together = require('./together');
 const Mench = require('./engine/mench.js');
 const { ENTITY, INTENT } = require('./ids'), { mergedInto } = require('./merge');
@@ -47,7 +48,7 @@ const namesIn = text => Mench.tokenize(String(text || '')).flatMap(ln => ln.code
 async function whoHad(q, names) {
   const want = [...new Set(names.map(n => String(n).toLowerCase()))].filter(n => /^[@#][a-z0-9]{1,119}$/.test(n)), last = new Map(); if (!want.length) return last;
   // (no ORDER BY and LIMIT here: with them the planner walks every chain of an entity backward instead of reading the index of names)
-  for (const c of await q(`SELECT c.id, c.entity_in, c.intent_in, lower(left(split_part(c.value, E'\\n', 1), 130)) AS name FROM mench.chains c WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1)`, [want]))
+  for (const c of await mench.chains(q, { type: [INTENT, ENTITY], if: `lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY(:want)`, given: { want } }, `c.id, c.entity_in, c.intent_in, lower(left(split_part(c.value, E'\\n', 1), 130)) AS name`))
     if (!(N((last.get(c.name) || {}).id) > N(c.id))) last.set(c.name, c);
   const out = new Map([...last].map(([name, c]) => [name, N((name[0] === '@' ? c.entity_in : c.intent_in) || c.id)])), into = await mergedInto(q, [...out].filter(([name]) => name[0] === '@').map(x => x[1]));
   for (const [name, id] of out) if (name[0] === '@' && into.has(id)) out.set(name, into.get(id));
@@ -64,8 +65,7 @@ module.exports = function refnames({ q, pool, log = () => {} }) {
       if (!mine.length) continue;
       const type = sign === '@' ? ENTITY : INTENT, col = sign === '@' ? 'entity_in' : 'intent_in';
       // (the same expression as the index chains_old_name, so the lookup is by index)
-      const hit = await q(`SELECT DISTINCT coalesce(c.${col}, c.id) AS t FROM mench.chains c WHERE c.type = $2 AND c.type IN (${INTENT}, ${ENTITY})
-        AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1)`, [mine, type]);
+      const hit = await mench.chains(q, { type, if: `c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY(:mine)`, given: { mine } }, `DISTINCT coalesce(c.${col}, c.id) AS t`);
       const ts = hit.map(r => N(r.t));
       if (!ts.length) continue;
       const rows = await q(`SELECT coalesce(c.${col}, c.id) AS t, c.id, lower(substr(split_part(left(c.value, 200), E'\\n', 1), 2)) AS n FROM mench.chains c
@@ -93,13 +93,12 @@ module.exports = function refnames({ q, pool, log = () => {} }) {
     const held = await holders(keys);
     const ts = { '@': new Set(), '#': new Set() };
     for (const [key, list] of held) for (const h of list) ts[key[0]].add(h.t);
-    const nowU = new Map(ts['@'].size ? (await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...ts['@']]])).map(r => [N(r.id), r.handle]) : []);
-    const nowP = new Map(ts['#'].size ? (await q(`SELECT id, hashtag FROM mench.intents WHERE id = ANY($1::bigint[])`, [[...ts['#']]])).map(r => [N(r.id), r.hashtag]) : []);
+    const nowU = new Map(ts['@'].size ? (await mench.entities(q, { id: [...ts['@']] }, 'id, handle')).map(r => [N(r.id), r.handle]) : []);
+    const nowP = new Map(ts['#'].size ? (await mench.intents(q, { id: [...ts['#']] }, 'id, hashtag')).map(r => [N(r.id), r.hashtag]) : []);
     const current = (sign, t) => (sign === '@' ? nowU : nowP).get(t);
     // an intent's links to the entities and intents it named by text, which say the name was a reference
     const linked = new Set();
-    if (intents.length) for (const r of await q(`SELECT intent_in, entity_in, intent_out FROM mench.links WHERE intent_in = ANY($1::bigint[]) AND (entity_in = ANY($2::bigint[]) OR intent_out = ANY($3::bigint[]))`,
-      [intents.map(p => p.id), [...ts['@']], [...ts['#']]])) linked.add(N(r.intent_in) + (r.entity_in ? '@' + N(r.entity_in) : '#' + N(r.intent_out)));
+    if (intents.length) for (const r of await mench.links(q, { intent_in: intents.map(p => p.id), if: '(entity_in = ANY(:x::bigint[]) OR intent_out = ANY(:x2::bigint[]))', given: { x: [...ts['@']], x2: [...ts['#']] } }, 'intent_in, entity_in, intent_out')) linked.add(N(r.intent_in) + (r.entity_in ? '@' + N(r.entity_in) : '#' + N(r.intent_out)));
     const out = { intents: [], bios: [], unlinked: 0, nobody: 0, gone: 0 };
     for (const p of intents) {
       const at = N(p.version);
@@ -141,14 +140,14 @@ module.exports = function refnames({ q, pool, log = () => {} }) {
       await together(pool, async run => {
         for (const x of all.slice(i, i + 100)) {
           if (x.kind === 'intent') {
-            const [p] = await run(`SELECT version, hashtag, body FROM mench.intents WHERE id = $1`, [x.id]);
+            const [p] = await mench.intents(run, { id: x.id }, 'version, hashtag, body');
             if (!p || N(p.version) !== x.version || p.body !== x.was) continue;
-            await run(`SELECT mench.append($1, $2, $3, p_intent_in => $4, p_voids => $5, p_value => $6)`, [domain, by, INTENT, x.id, x.version, '#' + p.hashtag + '\n' + x.body]);
+            await mench.write(run, domain, by, INTENT, { intent_in: x.id, value: '#' + p.hashtag + '\n' + x.body, voids: x.version });
             intents++;
           } else {
-            const [u] = await run(`SELECT version, handle, name, cover, bio FROM mench.entities WHERE id = $1`, [x.id]);
+            const [u] = await mench.entities(run, { id: x.id }, 'version, handle, name, cover, bio');
             if (!u || N(u.version) !== x.version || u.bio !== x.was) continue;
-            await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_voids => $5, p_value => $6)`, [domain, by, ENTITY, x.id, x.version, '@' + u.handle + '\n' + (u.cover || '') + '\n' + (u.name || '') + (x.bio ? '\n' + x.bio : '')]);
+            await mench.write(run, domain, by, ENTITY, { entity_in: x.id, value: '@' + u.handle + '\n' + (u.cover || '') + '\n' + (u.name || '') + (x.bio ? '\n' + x.bio : ''), voids: x.version });
             bios++;
           }
         }
@@ -171,10 +170,7 @@ module.exports = function refnames({ q, pool, log = () => {} }) {
 
   // The renames since `last`: a new version of an entity or an intent written under another name than the version it voids
   async function renames(last, upto) {
-    return (await q(`SELECT c.id, c.domain, c.creator, c.type, split_part(left(c.value, 200), E'\\n', 1) AS now, split_part(left(v.value, 200), E'\\n', 1) AS was
-      FROM mench.chains c JOIN mench.chains v ON v.id = c.voids
-      WHERE c.id > $1 AND c.id <= $2 AND c.type IN (${INTENT}, ${ENTITY}) AND c.voids IS NOT NULL AND c.entity_out IS NULL AND c.intent_out IS NULL
-        AND split_part(left(c.value, 200), E'\\n', 1) <> split_part(left(v.value, 200), E'\\n', 1) ORDER BY c.id`, [last, upto]))
+    return (await mench.chains(q, { with: { c2: 'voids' }, id: { over: last }, type: [INTENT, ENTITY], voids: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `c.id <= :upto AND split_part(left(c.value, 200), E'\\n', 1) <> split_part(left(c2.value, 200), E'\\n', 1)`, given: { upto } }, `c.id, c.domain, c.creator, c.type, split_part(left(c.value, 200), E'\\n', 1) AS now, split_part(left(c2.value, 200), E'\\n', 1) AS was`, 'c.id'))
       .filter(r => /^[@#][A-Za-z0-9]/.test(r.was) && r.was[0] === r.now[0] && r.was.toLowerCase() !== r.now.toLowerCase()).map(r => ({ id: N(r.id), domain: N(r.domain), by: N(r.creator), was: r.was, now: r.now }));
   }
   // After a rename, the texts that named the old name are written again, as whoever renamed (it follows from their edit)

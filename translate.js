@@ -1,5 +1,6 @@
 // An intent in another language, by an AI model its reader connected. What Mench is, in full: https://mench.com/about
 'use strict';
+const mench = require('./ledger');
 const Sx = require('./say');
 const { idsOf } = require('./born'), harness = require('./harness'), guardRules = require('./guard'), { askWhole, planOf } = require('./aimakers'), { AI_LINKS } = require('./answer');
 const { tally, ASKED } = require('./tally'), { REPLY, GRANT } = require('./ids'), HOUR = require('./numbers')({ answers: 'AIAnswersAnHour' }), N = Number;
@@ -35,12 +36,12 @@ module.exports = ({ q, pub, OPEN, LIMITS, settings, pool, log, apps, held, asked
     const L = await pub.languages(q), want = String(body.to || '').replace(/^@/, '').toLowerCase();
     const to = [...L.byId.values()].find(x => x.handle.toLowerCase() === want || x.code === want);
     if (!to) throw new Say(Sx('SayChooseALanguageToTranslateInto', "Choose a language to translate into"));
-    const [p] = await q(`SELECT p.id, p.hashtag, p.body, p.creator, (${OPEN.replace('$L', '$2')}) AS open FROM mench.intents p WHERE lower(p.hashtag) = lower($1)`, [String(body.intent || '').replace(/^#/, ''), LIMITS]);
+    const [p] = await mench.intents(q, { named: String(body.intent || '').replace(/^#/, ''), given: { limits: LIMITS } }, `p.id, p.hashtag, p.body, p.creator, (${OPEN.replace('$L', ':limits')}) AS open`);
     if (!p || (!p.open && N(p.creator) !== me.id)) throw new Say(Sx('SayThatIntentDoesNotExist', "That {intent} does not exist"));
     if (!p.open) throw new Say(Sx('SayALimitedIntentIsNotTranslatedItsTranslationW04tk', "A limited {intent} is not translated: its translation would be open to everyone"));
     const had = (await translationsOf(p.id)).find(t => t.lang.handle.toLowerCase() === to.handle.toLowerCase());
     if (had) return { ok: true, hashtag: had.hashtag, existing: true };
-    const own = (await q(`SELECT entity_in FROM mench.links WHERE intent_in = $1 AND entity_in IS NOT NULL AND entity_out IS NULL AND intent_out IS NULL`, [p.id])).map(r => N(r.entity_in)).filter(id => L.ids.has(id));
+    const own = (await mench.links(q, { intent_in: p.id, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'entity_in')).map(r => N(r.entity_in)).filter(id => L.ids.has(id));
     if ((own.length ? own.includes(to.id) : to.code === 'en')) throw new Say(Sx('SayIsAlreadyIn7zx0', "#{} is already in {}", p.hashtag, to.name));
     const connected = await mine(me);
     if (!connected.length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstTranslati3wqm', "Connect {an AI model} with your own key first: translations are made with it"));
@@ -65,14 +66,14 @@ module.exports = ({ q, pub, OPEN, LIMITS, settings, pool, log, apps, held, asked
     try { const j = JSON.parse(String(got.text).slice(String(got.text).indexOf('{'), String(got.text).lastIndexOf('}') + 1)); text = String(j.text || '').replace(/\r/g, '').trim().slice(0, 15000); } catch (e) { text = plan.summary; }
     // what it may point to: what the intent itself points to (its references are its own, carried into the translation)
     const f = await fields(), quiet = [f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, ...f.costs].filter(Boolean).map(x => N(x.id));
-    const theirs = (await q(`SELECT intent_out FROM mench.links WHERE intent_in = $1 AND intent_out IS NOT NULL`, [p.id])).map(r => N(r.intent_out));
-    const marksOf = new Set(await q(`SELECT DISTINCT type FROM mench.links WHERE intent_in = $1 AND entity_out IS NULL`, [p.id]).then(rs => rs.map(r => m.mark(N(r.type))).filter(Boolean)));
+    const theirs = (await mench.links(q, { intent_in: p.id, intent_out: mench.SOME }, 'intent_out')).map(r => N(r.intent_out));
+    const marksOf = new Set(await mench.links(q, { intent_in: p.id, entity_out: mench.NONE }, 'DISTINCT type').then(rs => rs.map(r => m.mark(N(r.type))).filter(Boolean)));
     for (const id of AI_LINKS) if (m.mark(id)) marksOf.add(m.mark(id));
     const ok = { marks: marksOf, settings: new Set([...await settings(), ...quiet, ...L.ids]), intents: new Set(theirs) };
     const head = (await protocol(plan.title, ok, { left: 0 })).replace(/\n/g, ' '), said = await protocol(text, ok, { left: 40 });
     const by = await modelEntity(site, app, model, h.key), price = await priceOf(f, by.id);
     const took = got.used ? tally(f, { used: got.used, price }, []) : [];
-    const tid = (await idsOf(q, [TRANSLATION]))[TRANSLATION], [t] = tid ? await q(`SELECT handle FROM mench.entities WHERE id = $1`, [tid]) : [];
+    const tid = (await idsOf(q, [TRANSLATION]))[TRANSLATION], [t] = tid ? await mench.entities(q, { id: tid }, 'handle') : [];
     const stands = await standsNow(p, me, m), limited = stands.keep.length > 0;      // open when it was asked: should it have been limited since, so is its translation
     const full = [head, said, stands.hashtag ? m.mark(REPLY) + stands.hashtag : '', t ? m.mark(AI_LINKS[0]) + t.handle : '', (limited ? m.mark(GRANT) : m.mark(AI_LINKS[0])) + me.handle + ' ' + ASKED, ...stands.keep, ...took].filter(x => x && x.trim()).join('\n');
     const tagBase = pub.intentTag(head + '\n' + said, head).base;

@@ -23,6 +23,7 @@
 // The app says where a chain came from. It is never a reason to refuse one, and it opens nothing: what a member may do
 // is decided as it always was, by who they are. A page can say any app it likes; one that is not an app counts as none.
 'use strict';
+const mench = require('./ledger');
 const { AsyncLocalStorage } = require('node:async_hooks');
 const { made } = require('./memory'), { BORN } = require('./born');
 
@@ -77,8 +78,7 @@ function track(pool, told) {
 // { q, home, include }: how to ask the ledger, the id of @apps, and the type that places an entity under another
 function directory({ q, home, include }) {
   const read = () => made('the apps, by name', async () => {
-    const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, ${BORN('u')} AS born FROM mench.entities u
-      WHERE u.id = $1 OR EXISTS (SELECT 1 FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = u.id AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL) ORDER BY u.id`, [home, include]);
+    const rows = await mench.entities(q, { if: '(u.id = :home OR EXISTS (SELECT 1 FROM mench.links l WHERE l.entity_in = :home AND l.entity_out = u.id AND l.type = :include AND l.intent_in IS NULL AND l.intent_out IS NULL))', given: { home, include } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, ${BORN('u')} AS born`, 'u.id');
     const list = rows.map(r => ({ id: N(r.id), handle: r.handle, name: r.name, born: r.born || '' }));
     return { born: new Map(list.filter(a => a.born).map(a => [a.born, a.id])), handle: new Map(list.map(a => [a.handle.toLowerCase(), a.id])), ids: new Set(list.map(a => a.id)), list };
   });

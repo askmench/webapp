@@ -19,6 +19,7 @@
 
    The newest answer of a model counts, and none its reader may not open. Answers that came since the last lining up are said, and lined up at the
    next press. Which model is asked follows the rules of @Auto: the lowest cost of the member's own that is good enough. */
+const mench = require('./ledger');
 const standard = require('./answer'), { same } = require('./things'), naming = require('./naming'), { meanSays } = require('./rank'), born = require('./born');
 const Sx = require('./say');                                   // what the server says in its own words: each text an entity on the ledger
 const skill = require('./skills').reads({ LineUpWhatAnswersSay: { needs: 'lines', may: 'answers, question', holds: ['"same"'], both: true } });
@@ -71,7 +72,7 @@ module.exports = ({ q, pub, bodies, ai, log = () => {} }) => {
   // The last lining up of an intent's answers that `me` may read: { id, hashtag, by, groups: [[an idea's id]], version } or null
   async function last(me, id) {
     const type = (await born.idsOf(q, [BORN]))[BORN.toLowerCase()]; if (!type) return null;
-    const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator, p.version FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $2 AND l.value = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY p.id DESC LIMIT 1`, [String(id), type]); if (!rows.length) return null;
+    const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: type, value: String(id), entity_out: mench.NONE, intent_out: mench.NONE }, 'p.id, p.hashtag, p.body, p.creator, p.version', 'p.id DESC', 1); if (!rows.length) return null;
     const open = await bodies(rows, me), t = open.get(String(rows[0].id)) ?? open.get(N(rows[0].id)); if (!t) return null;
     return { id: N(rows[0].id), hashtag: rows[0].hashtag, by: N(rows[0].creator), groups: String(t).split('\n').map(l => l.trim().split(' ')).filter(w => w[0] === '@' + type && w.length > 2).map(w => w.slice(1).map(N)) };
   }
@@ -95,13 +96,13 @@ module.exports = ({ q, pub, bodies, ai, log = () => {} }) => {
      while no answer came since. Only for who wrote the intent, signed in on the site */
   async function lineUp(site, me, tag, ranking = async () => null) {
     if (!me || !me.id || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const [p] = await q(`SELECT id, hashtag, body, creator FROM mench.intents WHERE lower(hashtag) = lower($1)`, [String(tag || '').replace(/^#/, '')]);
+    const [p] = await mench.intents(q, { named: String(tag || '').replace(/^#/, '') }, 'id, hashtag, body, creator');
     if (!p || N(p.creator) !== N(me.id)) throw new pub.Say(Sx('SayOnlyWhoWroteAnIntentLinesUpItsAnswers', "Only who wrote {an intent} lines up its answers"));
     const table = await ranking(p.id), got = await read(me, N(p.id), table ? { among: table.columns.map(c => c.hashtag) } : {}), had = got && await last(me, N(p.id));
     if (!got) throw new pub.Say(Sx('SayThereAreNoTwoAnswersToLineUpYet', "There are no two answers to line up yet"));
     if (!had || got.answers.some(a => a.id > had.id)) {
       const lines = asks(got), who = await ai.smallest(me, lines.length, true); if (!who) throw new pub.Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItReadsTh7hb4', "Connect {an AI model} with your own key first: it reads the titles"));
-      const type = (await born.idsOf(q, [BORN]))[BORN.toLowerCase()], [mark] = type ? await q(`SELECT handle FROM mench.entities WHERE id = $1`, [type]) : [], count = Math.min(got.ideas.length, MOST.asked); let groups = [];
+      const type = (await born.idsOf(q, [BORN]))[BORN.toLowerCase()], [mark] = type ? await mench.entities(q, { id: type }, 'handle') : [], count = Math.min(got.ideas.length, MOST.asked); let groups = [];
       const told = skill.both('LineUpWhatAnswersSay', { answers: got.answers.length, question: pub.named(String(p.body || '').split('\n').find(l => l.trim()) || '', await pub.lookup(q, [p.body], [])), lines });
       const done = await ai.aside(site, me, { system: told.system, text: told.text, app: who.app.handle, model: who.h.model, title: Sx('SayTheSameThoughtsInAnswers8zcd', "The same thoughts in {} answers", got.answers.length), limits: await ai.keeps(me, p),
         reshape: raw => { groups = groupsOf(raw, count) || []; return groupsOf(raw, count) === null ? '' : groups.map(g => Sx('SayOf8xj0', "{} of {}: {}", new Set(g.map(i => got.ideas[i].by)).size, got.answers.length, shortest(g.map(i => pub.named(got.ideas[i].title, got.names).trim())))).join('\n') || Sx('SayNoTwoAnswersSayTheSameThing1wkp', "No two answers say the same thing."); },

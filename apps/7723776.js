@@ -19,6 +19,7 @@
    the draft that came of it, an intent by that model limited to the member, referencing @OptimizeContext and the intent it rewrote. Only an intent
    the member wrote. The lines of it that begin with a reference are never sent and never changed. A new version is written only when the
    member presses Save after reading it (pub.publish, edit): the one before stays on the ledger, voided. */
+const mench = require('../ledger');
 const often = require('../often');
 const { made } = require('../memory');
 const { READ: THROUGH } = require('../acts');                  // how what a model read through a connection references @PMSActions
@@ -80,14 +81,14 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
     if (!t) return null;
     if (/^\d{1,15}$/.test(t)) return entityOf(N(t), mine);
     if (!/^[A-Za-z0-9_.]{1,120}$/.test(t)) return null;
-    const [r] = await q(`SELECT id FROM mench.entities WHERE lower(handle) = lower($1) LIMIT 1`, [t]);
+    const [r] = await mench.entities(q, { named: t }, 'id', '', 1);
     if (r) return entityOf(N(r.id), mine);
     const id = await typedOf(q, t); return id ? entityOf(id, mine) : null;
   }
   // an intent by its hashtag, with its words as this member (or a visitor) reads them; null where there is none, or it is not theirs to read
   async function intentAt(me, typed) {
     const tag = String(typed).trim().replace(/^#/, '').slice(0, 80);
-    const [p] = /^[A-Za-z0-9]+$/.test(tag) ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, w.handle AS by, coalesce(nullif(w.name, ''), w.handle) AS byname FROM mench.intents p JOIN mench.entities w ON w.id = p.creator WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL`, [tag]) : [];
+    const [p] = /^[A-Za-z0-9]+$/.test(tag) ? await mench.intents(q, { with: { u: 'creator' }, named: tag, body: mench.SOME }, `p.id, p.hashtag, p.body, p.creator, u.handle AS by, coalesce(nullif(u.name, ''), u.handle) AS byname`) : [];
     const words = p ? await ai.readAs({ id: p.id, body: p.body, creator: p.creator }, me).catch(() => null) : null; return words === null || words === undefined ? null : { ...p, text: String(words) };
   }
   // of these intents: who reads each ('everyone', 'me' alone, 'some'), and how many answers each was told to
@@ -135,7 +136,7 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
   async function entities(me, answer) {
     onSite(me); const id = N(answer), out = { entities: [], read: [], more: 0, tokens: 0, cost: null, line: 0 };
     if (!id || !(await ai.answeredFor(me, [id])).has(id)) return out;      // written for somebody else: what it was told is theirs
-    const told = await context.toldTo(me, id), k = await known(), [l] = k.line ? await q(`SELECT value FROM mench.links WHERE intent_in = $1 AND entity_in = $2 AND entity_out IS NULL AND intent_out IS NULL ORDER BY id LIMIT 1`, [id, k.line]) : [];
+    const told = await context.toldTo(me, id), k = await known(), [l] = k.line ? await mench.links(q, { intent_in: id, entity_in: k.line, entity_out: mench.NONE, intent_out: mench.NONE }, 'value', 'id', 1) : [];
     out.line = l ? N(String(l.value || '').trim()) || 0 : 0;      // told its member's connections, in a line for each (acts.js)
     const ids = told.filter(x => x.intent).map(x => x.intent), rows = new Map((ids.length ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, w.handle AS by, coalesce(nullif(w.name, ''), w.handle) AS byname, ${READ('p.id', 2)} AS read FROM mench.intents p JOIN mench.entities w ON w.id = p.creator WHERE p.id = ANY($1::bigint[]) AND p.body IS NOT NULL`, [ids, k.read]) : []).map(r => [N(r.id), r]));
     const entities = new Map((await context.readEntities(told.filter(x => x.entity).map(x => x.entity), N(me.id))).map(u => [u.id, u])), say = await about(ids, me);
@@ -183,7 +184,7 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
   // An intent of the member's own, as they read it: { row, text, prose, ledger }
   async function ownIntent(me, tag) {
     const t = String(tag || '').replace(/^#/, '').trim();
-    const [p] = /^[A-Za-z0-9]{1,80}$/.test(t) ? await q(`SELECT id, hashtag, body, creator, version FROM mench.intents WHERE lower(hashtag) = lower($1) AND body IS NOT NULL`, [t]) : [];
+    const [p] = /^[A-Za-z0-9]{1,80}$/.test(t) ? await mench.intents(q, { named: t, body: mench.SOME }, 'id, hashtag, body, creator, version') : [];
     if (!p) throw new Say(Sx('SayThereIsNoIntent3tfz', "There is no {intent} #{}", t.slice(0, 80)));
     if (N(p.creator) !== N(me.id)) throw new Say(Sx('SayOnlyTheIntentsYouWroteAreRewrittenHere', "Only the {intents} you wrote are rewritten here"));
     const words = await ai.readAs(p, me);
@@ -203,7 +204,7 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
     if (body.option && !opt) throw new Say(Sx('SayThatIsNotSomethingOptimizeContextCanBeAskedO1tmh', "That is not something {Optimize Context} can be asked. Open {Context} again"));
     if (!tell && say.length < 3) throw new Say(Sx('SayChooseWhatToDoOrSayItInYourOwnWords8u32', "Choose what to do, or say it in your own words"));
     const about = (await find(body.entity, me)) || null, had = refsOf(src.prose), prose = src.prose.slice(0, MOST.read);
-    const [au] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = $1`, [k.optimize]);
+    const [au] = await mench.entities(q, { id: k.optimize }, `handle, coalesce(nullif(name, ''), handle) AS name`);
     const asked = opt ? opt.name : oneLine(say, 60);
     let version = '';
     const made = await ai.aside(site, me, { app: d.app.handle, model: d.model || '', words: true, may: () => pressed(me.id), ...askFor(prose, tell, say, about && about.handle), limits: [';@' + me.id],

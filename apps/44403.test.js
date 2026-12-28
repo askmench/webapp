@@ -1,5 +1,5 @@
 'use strict';
-const test = require('node:test'), assert = require('node:assert');
+const test = require('node:test'), assert = require('node:assert'), { fits, writes } = require('../tools/standin');
 const make = require('./44403'), rule = require('../spaces');
 
 class Say extends Error {} class Refuse extends Error {}
@@ -9,9 +9,9 @@ function ledger(links = [], { spaces = {}, admin = false, ids = { newnotewho: KE
   const wrote = []; let next = 1000;
   rule.stub(Object.entries(spaces).map(([handle, id]) => ({ id, handle, people: { [me.id]: 'member' } })).concat({ id: 99, handle: 'NotMine', people: { 2: 'admin' } }));
   const q = async (sql, args) => {
-    if (/mench\.append/.test(sql)) { const [domain, creator, type, from, to, voids] = args; wrote.push({ domain, creator, type, from, to, voids });
-      if (voids) links.splice(links.findIndex(l => l.id === voids), 1); else links.push({ id: ++next, type, entity_out: to, handle: to === ONLY ? 'OnlyThisTeam' : (Object.entries(spaces).find(([, id]) => id === to) || ['Shervin'])[0] }); return [{ id: next }]; }
-    if (/FROM mench\.links l/.test(sql)) { const l = links.filter(x => args[1].includes(x.type)); return l; }
+    const wrote1 = writes(sql, args, ({ site: domain, by: creator, type, entity_in: from, entity_out: to, voids = null }) => { wrote.push({ domain, creator, type, from, to, voids });
+      if (voids) links.splice(links.findIndex(l => l.id === voids), 1); else links.push({ id: ++next, type, entity_in: from, entity_out: to, handle: to === ONLY ? 'OnlyThisTeam' : (Object.entries(spaces).find(([, id]) => id === to) || ['Shervin'])[0] }); return next; }); if (wrote1) return wrote1;
+    if (/FROM mench\.links l/.test(sql)) return links.filter(l => fits(sql, args)({ entity_in: me.id, ...l }));
     return [];
   };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await q(sql, args || []) }), release() {} }) };

@@ -1,6 +1,7 @@
 // App 3895642 on mench.com: Who to Follow (@WhoToFollow).
 // The entities a member does not follow yet, best first.
 'use strict';
+const mench = require('../ledger');
 const pub = require('../publish');
 
 const SHOWS = require('../numbers')({ pool: 'PeopleWeighedToFollow', page: 'PeopleToFollowOnAPage', most: 'PeopleToFollowInAll' });
@@ -14,7 +15,7 @@ module.exports = ({ T, ai, followTypes, members, q, social }) => {
   //   the page: the same people by rating, best first, fifty at a time as the reader scrolls, 250 at the most
   async function tofollow(site, me, at) {
     const mine = me ? me.id : 0, IMP = social.TYPE.listedEntity;
-    const followed = new Set(mine ? (await q(`SELECT entity_in FROM mench.links WHERE type = $1 AND entity_out = $2 AND intent_in IS NULL AND intent_out IS NULL`, [social.TYPE.follow, mine])).map(r => Number(r.entity_in)) : []);
+    const followed = new Set(mine ? (await mench.links(q, { type: social.TYPE.follow, entity_out: mine, alone: true }, 'entity_in')).map(r => Number(r.entity_in)) : []);
     // followers are counted as a profile counts them: every kind of follow link that points at the entity
     const FOLLOWERS = `(SELECT coalesce(sum((u.stats->>t::text)::bigint), 0) FROM unnest($3::bigint[]) t)`, kinds = await followTypes(false);
     if (!tofollowMemo.rows || Date.now() - tofollowMemo.at > 300000) tofollowMemo = { at: Date.now(), rows: await q(`SELECT u.id, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
@@ -50,7 +51,7 @@ module.exports = ({ T, ai, followTypes, members, q, social }) => {
     // A member who was shown someone twice and did not follow is not interested: those give way to the ones not shown
     // yet. When everyone has had two showings the round starts again, so the list keeps moving until a follow.
     if (mine && rest.length) {
-      const times = new Map((await q(`SELECT entity_in, count(*) AS n FROM mench.links WHERE type = $1 AND entity_out = $2 AND entity_in = ANY($3) AND intent_in IS NULL AND intent_out IS NULL GROUP BY 1`, [IMP, mine, rest.map(x => x.id)])).map(r => [Number(r.entity_in), Number(r.n)]));
+      const times = new Map((await mench.links(q, { type: IMP, entity_out: mine, entity_in: rest.map(x => x.id), alone: true, by: '1' }, 'entity_in, count(*) AS n')).map(r => [Number(r.entity_in), Number(r.n)]));
       rest.forEach((x, i) => { x.round = (times.get(x.id) || 0) >= 2 ? 1 : 0; x.at = i; });
       rest.sort((a, b) => a.round - b.round || a.at - b.at);
     }

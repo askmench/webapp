@@ -1,16 +1,16 @@
 // The AI models their makers shut down, and who answers in their place (apps/3895802.retired.js). Run: node apps/3895802.retired.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
-const assert = require('assert'), born = require('../born'), retirement = require('./3895802.retired'), replying = require('../replies'), featuresOf = require('./3895805');
+const assert = require('assert'), { fits, writes } = require('../tools/standin'), born = require('../born'), retirement = require('./3895802.retired'), replying = require('../replies'), featuresOf = require('./3895805');
 let passed = 0; const waiting = [], test = (name, fn) => waiting.push([name, fn]);
 const { over, dayOf, today } = retirement, DAY = today(), AT = { retiredon: 1, replacedby: 2, othermodelids: 3 };
 const known = rows => new Map(rows.map(([id, day, next = 0, also = '']) => [id, { day, next, also }]));
 
 // a ledger that holds these links, [field, model, value], and what is written on it
 function ledger(links, handles = {}) {
-  const w = { links: links.map(([entity_in, entity_out, value], i) => ({ id: 100 + i, entity_in, entity_out, value })), wrote: [] };
-  const run = async (sql, args) => { if (/mench\.append/.test(sql)) { w.wrote.push(args); return [{ id: 900 }]; } return w.links.filter(l => l.entity_in === args[0] && l.entity_out === args[1]).reverse().slice(0, 1); };
-  const q = async (sql, args) => /lower\(handle\) = ANY/.test(sql) ? args[0].filter(h => handles[h]).map(h => ({ id: handles[h], h })) : /WHERE id = \$1/.test(sql) ? [{ handle: 'M' + args[0], name: 'Model ' + args[0] }] : w.links.filter(l => args[0].includes(l.entity_in));
+  const w = { links: links.map(([entity_in, entity_out, value], i) => ({ id: 100 + i, type: 4230, entity_in, entity_out, value })), wrote: [] };
+  const run = async (sql, args) => writes(sql, args, c => { w.wrote.push([c.site, c.by, c.type, c.entity_in, c.entity_out, c.value, c.voids || null]); return 900; }) || w.links.filter(fits(sql, args)).reverse().slice(0, 1);
+  const q = async (sql, args) => /AS h FROM mench\.entities/.test(sql) ? args[0].filter(h => handles[h]).map(h => ({ id: handles[h], h })) : /FROM mench\.entities u WHERE u\.id = \$1/.test(sql) ? [{ handle: 'M' + args[0], name: 'Model ' + args[0] }] : w.links.filter(fits(sql, args));
   return Object.assign(w, { of: retirement({ q, write: work => work(run) }) });
 }
 

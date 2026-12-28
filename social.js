@@ -11,6 +11,7 @@
 //
 // A reply is not here: it is an intent like any other, whose text names the intent it answers with "+#" (Public Reply).
 'use strict';
+const mench = require('./ledger');
 const often = require('./often');
 const ID = require('./ids'), { IDEATION: MODERATORS, VOID } = ID;
 const together = require('./together');
@@ -38,15 +39,14 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
   const hiddenMemo = new Map();
 
   // a hidden type carries a random value, so its hash cannot be matched against a guess (see noise in server.js)
-  const add = async (run, site, me, type, c) => run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_intent_in => $6, p_intent_out => $7, p_value => $8, p_num => $9) AS id`,
-    [site.id, me.id, type, c.entity_in ?? null, c.entity_out ?? null, c.intent_in ?? null, c.intent_out ?? null, await noise(type), type === TYPE.follow && c.entity_out ? await nextNum(run, c.entity_in) : null]);
+  const add = async (run, site, me, type, c) => mench.write(run, site.id, me.id, type, { ...c, value: await noise(type), num: type === TYPE.follow && c.entity_out ? await nextNum(run, c.entity_in) : null });
   // A list of who follows an entity that has been sorted (its links numbered 1, 2, 3 ...) takes a newcomer at its end; one
   // never sorted (every number 0 or none) takes it as 0, as it always did. Follow and Include alike.
   async function nextNum(run, entityIn) {
-    const [r] = await run(`SELECT coalesce(max(num), 0) AS n FROM mench.links WHERE entity_in = $1 AND type = ANY($2::bigint[]) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [entityIn, [TYPE.follow, pub.INCLUDE]]);
+    const [r] = await mench.links(run, { entity_in: entityIn, type: [TYPE.follow, pub.INCLUDE], entity_out: mench.SOME, alone: true }, 'coalesce(max(num), 0) AS n');
     return Number(r.n) > 0 ? Number(r.n) + 1 : 0;
   }
-  const voidAll = async (run, site, me, ids) => { for (const id of ids) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, id]); return ids.length; };
+  const voidAll = async (run, site, me, ids) => { for (const id of ids) await mench.takeBack(run, site.id, me.id, id); return ids.length; };
   const IS_OPEN = OPEN.replace('$L', '$2');
 
   // A member opened a profile or an intent's page: one link, as the ledger shapes them. View Entity places the viewer under
@@ -60,7 +60,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
     return write(async run => {
       const recent = `AND EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = l.id AND c.time > now() - interval '30 minutes')`;
       if (body.entity) {
-        const [u] = await run(`SELECT id FROM mench.entities WHERE lower(handle) = lower($1)`, [String(body.entity).replace(/^@/, '')]);
+        const [u] = await mench.entities(run, { named: String(body.entity).replace(/^@/, '') }, 'id');
         if (!u || N(u.id) === me.id) return { ok: true, chains: 0 };
         if ((await run(`SELECT 1 FROM mench.links l WHERE l.type = $1 AND l.entity_in = $2 AND l.entity_out = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.value IS NULL ${recent} LIMIT 1`, [TYPE.seenEntity, u.id, me.id])).length) return { ok: true, chains: 0 };
         await add(run, site, me, TYPE.seenEntity, { entity_in: u.id, entity_out: me.id });
@@ -85,7 +85,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
     const id = N(app);
     if (!Number.isSafeInteger(id) || id <= 0 || !TYPE.seenApp || !looked(me.id)) return { ok: true, chains: 0 };
     return write(async run => {
-      if (!(await run(`SELECT 1 FROM mench.entities WHERE id = $1`, [id])).length) return { ok: true, chains: 0 };
+      if (!(await mench.entities(run, { id }, '1')).length) return { ok: true, chains: 0 };
       await add(run, site, me, TYPE.seenApp, { entity_in: id, entity_out: me.id });
       return { ok: true, chains: 1 };
     });
@@ -101,9 +101,8 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
     if (!handles.length || !looked(me.id, HOUR.listed)) return { ok: true, chains: 0 };
     return write(async run => {
       let chains = 0;
-      for (const u of await run(`SELECT id FROM mench.entities WHERE lower(handle) = ANY($1) AND id <> $2`, [handles, me.id])) {
-        if ((await run(`SELECT 1 FROM mench.links l WHERE l.type = $1 AND l.entity_in = $2 AND l.entity_out = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL
-          AND EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = l.id AND c.time > now() - interval '1 day') LIMIT 1`, [TYPE.listedEntity, u.id, me.id])).length) continue;
+      for (const u of await mench.entities(run, { named: handles, id: { not: me.id } }, 'id')) {
+        if ((await mench.links(run, { type: TYPE.listedEntity, entity_in: u.id, entity_out: me.id, alone: true, if: `EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = l.id AND c.time > now() - interval '1 day')` }, '1', '', 1)).length) continue;
         await add(run, site, me, TYPE.listedEntity, { entity_in: u.id, entity_out: me.id }); chains++;
       }
       return { ok: true, chains };
@@ -126,18 +125,18 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
       const turnOn = want === null ? !has.length : want;
       if (turnOn && !has.length) await add(run, site, me, type, save ? { entity_in: me.id, intent_in: p.id, intent_out: p.id } : { entity_in: me.id, intent_out: p.id });
       else if (!turnOn && has.length) await voidAll(run, site, me, has);
-      const [{ n }] = await run(`SELECT coalesce((stats->>$2)::bigint, 0) AS n FROM mench.intents WHERE id = $1`, [p.id, String(type)]);
+      const [{ n }] = await mench.intents(run, { id: p.id, given: { x: String(type) } }, 'coalesce((stats->>:x)::bigint, 0) AS n');
       return { ok: true, verb, on: turnOn, count: N(n) };
     });
     return write(async run => {
-      const [u] = await run(`SELECT id, handle FROM mench.entities WHERE lower(handle) = lower($1)`, [String(body.entity || '').replace(/^@/, '')]);
+      const [u] = await mench.entities(run, { named: String(body.entity || '').replace(/^@/, '') }, 'id, handle');
       if (!u) throw new Say(Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists"));
       if (N(u.id) === me.id) throw new Say(Sx('SayThatIsYou', "That is you"));
       const type = ON_ENTITY[verb], between = `intent_in IS NULL AND intent_out IS NULL`;
-      const has = (await run(`SELECT id FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out = $3 AND ${between}`, [type, u.id, me.id])).map(x => x.id);
+      const has = (await mench.links(run, { type, entity_in: u.id, entity_out: me.id, if: between }, 'id')).map(x => x.id);
       const turnOn = want === null ? !has.length : want;
       if (turnOn && !has.length) {
-        if ((verb === 'follow' || verb === 'subscribe') && (await run(`SELECT 1 FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out = $3 AND ${between} LIMIT 1`, [TYPE.block, me.id, u.id])).length)
+        if ((verb === 'follow' || verb === 'subscribe') && (await mench.links(run, { type: TYPE.block, entity_in: me.id, entity_out: u.id, if: between }, '1', '', 1)).length)
           throw new Refuse(Sx('SayIsNotOpenToYou00wn', "@{} is not open to you", u.handle));
         // A superpower is held, and a key action may be taken, by being placed under it, which an administrator does (rights.js). A member's own press must never give one:
         // holding it opens what the site keeps for its holders
@@ -145,9 +144,9 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
           throw new Refuse(Sx('SayIsGivenByAnAdministratorSoItCannotBeFollowed418a', "@{} is given by {an administrator}, so it cannot be followed", u.handle));
         await add(run, site, me, type, { entity_in: u.id, entity_out: me.id });
         if (verb === 'block')                               // blocking ends the following, both ways
-          await voidAll(run, site, me, (await run(`SELECT id FROM mench.links WHERE type = ANY($1) AND ((entity_in = $2 AND entity_out = $3) OR (entity_in = $3 AND entity_out = $2)) AND ${between}`, [[TYPE.follow, TYPE.subscribe], u.id, me.id])).map(x => x.id));
+          await voidAll(run, site, me, (await mench.links(run, { type: [TYPE.follow, TYPE.subscribe], if: `((entity_in = :u AND entity_out = :me) OR (entity_in = :me AND entity_out = :u)) AND ${between}`, given: { u: u.id, me: me.id } }, 'id')).map(x => x.id));
       } else if (!turnOn && has.length) await voidAll(run, site, me, has);
-      const [{ n }] = await run(`SELECT count(*) AS n FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out IS NOT NULL AND ${between}`, [TYPE.follow, u.id]);
+      const [{ n }] = await mench.links(run, { type: TYPE.follow, entity_in: u.id, entity_out: mench.SOME, if: between }, 'count(*) AS n');
       return { ok: true, verb, on: turnOn, followers: N(n) };
     });
   }
@@ -156,9 +155,9 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
   async function mine(me, ids) {
     const list = [...new Set((ids || []).filter(x => /^\d{1,18}$/.test(String(x))).map(String))].slice(0, 300);
     if (!me || !list.length) return { liked: [], saved: [], reposted: [], picked: {} };
-    const rows = await q(`SELECT type, coalesce(intent_in, intent_out) AS intent FROM mench.links WHERE entity_in = $1 AND entity_out IS NULL AND type = ANY($2) AND (intent_out = ANY($3) OR intent_in = ANY($3))`, [me.id, [TYPE.like, TYPE.save, TYPE.repost || 0], list]);
+    const rows = await mench.links(q, { entity_in: me.id, entity_out: mench.NONE, type: [TYPE.like, TYPE.save, TYPE.repost || 0], if: '(intent_out = ANY(:list) OR intent_in = ANY(:list))', given: { list } }, 'type, coalesce(intent_in, intent_out) AS intent');
     // the options this member chose in the polls among them (a Choose link, 7712, from the member at the poll)
-    const picks = await q(`SELECT l.intent_in, p.hashtag FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out WHERE l.type = ${ID.CHOOSE} AND l.entity_in = $1 AND l.intent_in = ANY($2)`, [me.id, list]);
+    const picks = await mench.links(q, { with: { p: 'intent_out' }, type: ID.CHOOSE, entity_in: me.id, intent_in: list }, 'l.intent_in, p.hashtag');
     const picked = {}; for (const r of picks) (picked[r.intent_in] = picked[r.intent_in] || []).push(r.hashtag);
     return { liked: rows.filter(r => N(r.type) === TYPE.like).map(r => N(r.intent)), saved: rows.filter(r => N(r.type) === TYPE.save).map(r => N(r.intent)), reposted: rows.filter(r => N(r.type) === TYPE.repost).map(r => N(r.intent)), picked };
   }
@@ -168,7 +167,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
       (SELECT count(*) FROM mench.links l JOIN mench.entities o ON o.id = l.entity_in WHERE l.type = $2 AND l.entity_out = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL) AS following`, [entityId, TYPE.follow]);
     const out = { followers: N(c.followers), following: N(c.following) };
     if (me && me.id !== N(entityId)) {
-      const rows = await q(`SELECT type, entity_in FROM mench.links WHERE type = ANY($1) AND intent_in IS NULL AND intent_out IS NULL AND ((entity_in = $2 AND entity_out = $3) OR (type = $4 AND entity_in = $3 AND entity_out = $2))`, [Object.values(ON_ENTITY), entityId, me.id, TYPE.block]);
+      const rows = await mench.links(q, { type: Object.values(ON_ENTITY), alone: true, if: '((entity_in = :entityId AND entity_out = :me) OR (type = :block AND entity_in = :me AND entity_out = :entityId))', given: { entityId, me: me.id, block: TYPE.block } }, 'type, entity_in');
       const mineOn = t => rows.some(r => N(r.type) === t && N(r.entity_in) === N(entityId));
       out.rel = { follow: mineOn(TYPE.follow), subscribe: mineOn(TYPE.subscribe), mute: mineOn(TYPE.mute), block: mineOn(TYPE.block), blockedBy: rows.some(r => N(r.type) === TYPE.block && N(r.entity_in) === me.id) };
     }
@@ -179,8 +178,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
     if (!me) return new Set();
     const m = hiddenMemo.get(me.id);
     if (m && Date.now() - m.at < 20000) return m.set;
-    const rows = await q(`SELECT CASE WHEN entity_out = $1 THEN entity_in ELSE entity_out END AS id FROM mench.links WHERE intent_in IS NULL AND intent_out IS NULL
-      AND ((type = ANY($2) AND entity_out = $1) OR (type = $3 AND entity_in = $1))`, [me.id, [TYPE.mute, TYPE.block], TYPE.block]);
+    const rows = await mench.links(q, { alone: true, if: '((type = ANY(:x) AND entity_out = :me) OR (type = :block AND entity_in = :me))', given: { x: [TYPE.mute, TYPE.block], me: me.id, block: TYPE.block } }, 'CASE WHEN entity_out = :me THEN entity_in ELSE entity_out END AS id');
     const set = new Set(rows.map(r => N(r.id)));
     if (hiddenMemo.size > 2000) hiddenMemo.clear();
     hiddenMemo.set(me.id, { at: Date.now(), set });
@@ -202,7 +200,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
         AND NOT EXISTS (SELECT 1 FROM mench.links had WHERE had.intent_in = $6 AND had.intent_out = p.id AND had.entity_in IS NULL AND had.entity_out IS NULL)) ORDER BY u.id NULLS LAST LIMIT 50`, [me.id, intents, TYPE.block, numbers(intents), LIMITS, of ? N(of) : 0]))
       .map(r => ({ id: N(r.id), why: r.handle ? Sx('SayHasBlockedYouSoTheirIntentsCannotBeRepliedTo7spp', "@{} has blocked you, so their {intents} cannot be replied to or referenced", r.handle)
         : Sx('SayIsNotOpenToYouSoItCannotBeRepliedToOrReferen2vga', "#{} is not open to you, so it cannot be replied to or referenced", said(intents, r.id, r.hashtag)) })));
-    if (entities.length) out.push(...(await q(`SELECT a.id, a.handle FROM mench.entities a WHERE (lower(a.handle) = ANY($1) OR a.id = ANY($2::bigint[])) AND NOT ${FILE_SEEN('a', me.id)} LIMIT 50`, [entities, numbers(entities)]))
+    if (entities.length) out.push(...(await mench.entities(q, { if: `(lower(u.handle) = ANY(:entities) OR u.id = ANY(:x::bigint[])) AND NOT ${FILE_SEEN('u', me.id)}`, given: { entities, x: numbers(entities) } }, 'u.id, u.handle', '', 50))
       .map(r => ({ id: N(r.id), why: Sx('SayIsAPhotoOrAVideoThatIsNotOpenToYouSoAnIntent68vt', "@{} is a photo or a video that is not open to you, so {an intent} of yours cannot show it", said(entities, r.id, r.handle)) })));
     return out;
   }
@@ -214,11 +212,11 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (reported.did(me.id).length >= HOUR.reports) throw new Say(Sx('SayThatIsALotOfReportsInOneHourTryAgainALittleL1l1p', "That is a lot of reports in one hour. Try again a little later"));
     const why = String(body.reason || '').replace(/[@#\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
-    const mods = (await q(`SELECT handle FROM mench.entities WHERE id = ANY($1::bigint[]) ORDER BY id`, [[MODERATORS, N(await require('./born').idOf(q, 'MayReadReports').catch(() => 0)) || 0]])).map(r => '\n:@' + r.handle).join('');
+    const mods = (await mench.entities(q, { id: [MODERATORS, N(await require('./born').idOf(q, 'MayReadReports').catch(() => 0)) || 0] }, 'handle', 'id')).map(r => '\n:@' + r.handle).join('');
     if (!mods) throw new Say(Sx('SayReportsAreNotSetUpOnThisLedger', "Reports are not set up on this {ledger}"));
     let target, line;
     if (body.entity) {
-      const [u] = await q(`SELECT id, handle FROM mench.entities WHERE lower(handle) = lower($1)`, [String(body.entity).replace(/^@/, '')]);
+      const [u] = await mench.entities(q, { named: String(body.entity).replace(/^@/, '') }, 'id, handle');
       if (!u) throw new Say(Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists"));
       if (N(u.id) === me.id) throw new Say(Sx('SayThatIsYou', "That is you"));
       target = '@' + u.handle; line = '?@' + u.handle + (why ? ' ' + why : '');
@@ -234,10 +232,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
   // The reports, newest first, for whoever may read them: who reported what, and why.
   async function reports(me, lookup, named, TITLE) {
     needs(me, 'MayReadReports');
-    const rows = await q(`SELECT l.id, l.type, l.value, p.id AS pid, p.body, p.creator, p.hashtag, ${TITLE('p.body')} AS title, a.handle AS by_handle, a.name AS by_name, u.handle AS about_entity, x.hashtag AS about_intent,
-        (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time
-      FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in JOIN mench.entities a ON a.id = p.creator LEFT JOIN mench.entities u ON u.id = l.entity_in LEFT JOIN mench.intents x ON x.id = l.intent_out
-      WHERE l.type = ANY($1) ORDER BY l.id DESC LIMIT 200`, [[TYPE.reportEntity, TYPE.reportIntent]]);
+    const rows = await mench.links(q, { with: { p: 'intent_in', u: 'p.creator', 'u2?': 'entity_in', 'p2?': 'intent_out' }, type: [TYPE.reportEntity, TYPE.reportIntent] }, `l.id, l.type, l.value, p.id AS pid, p.body, p.creator, p.hashtag, ${TITLE('p.body')} AS title, u.handle AS by_handle, u.name AS by_name, u2.handle AS about_entity, p2.hashtag AS about_intent, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, 'l.id DESC', 200);
     // (a report is limited to the moderators, so no list says its words: this is theirs)
     for (const r of rows) if (r.title === null) r.title = String(r.body || '').split('\n')[0] || '#' + r.hashtag;
     const names = await lookup(rows.map(r => r.title));

@@ -38,6 +38,7 @@
 //                     calls, or its chats, what lets anything be sent, by a person or by the assistant. A kind at none
 //                     is not written however it arrives. Giving a number back is always allowed
 'use strict';
+const mench = require('../ledger');
 const often = require('../often');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const skill = require('../skills').reads({ AnswerOnWhatsApp: { needs: 'company, about', may: 'agent, number, name, from, member, member name', lists: { turns: 'gap?, them, words', 'skills?': 'words, when?', 'space?': 'words, when?' }, both: true } });      // what a model is told, as the ledger has it
@@ -95,7 +96,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   const threadKind = (driver, conn) => driver === 'twilio' ? 'PMSTexts' : driver === 'whatsapp' ? 'PMSWhatsApp' : driver === 'pms' ? answersOf(conn).born : '';
   // What a connection's member said it may do with a kind, and what that kind is called on the ledger.
   const reads = p => p === 'read' || p === 'write';
-  const called = async born => { const id = (await engine.ids()).kind.get(born), [u] = id ? await q(`SELECT name, handle FROM mench.entities WHERE id = $1`, [id]) : []; return (u && (u.name || u.handle)) || born; };
+  const called = async born => { const id = (await engine.ids()).kind.get(born), [u] = id ? await mench.entities(q, { id }, 'name, handle') : []; return (u && (u.name || u.handle)) || born; };
   const maySend = async (connId, born) => { if ((await pms.permOf(connId, born)) !== 'write') throw new Say(Sx('SayThisConnectionReadsAndDoesNotSendInConnector9ytj', "This {connection} reads and does not send. In {Connectors}, give it {Read and write} for {} first", await called(born))); };
   const ask = async work => { try { return await work(); } catch (e) { if (e instanceof PmsError) throw said(e); throw e; } };
 
@@ -105,7 +106,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     const at = await engine.ids(), kindId = at.kind.get(born), acct = await pms.keptOf(r.conn.id, 'pmsaccount');
     if (!kindId || !acct) return null;
     const blind = sitekey.blind(await keys(), kindId, r.conn.pms.id + ':' + acct.text.split('\n')[0] + ':' + recordId);
-    const [p] = await q(`SELECT p.id, p.hashtag FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.type = $2 AND l.value = $3 AND l.creator = $4 AND l.entity_out IS NULL AND l.intent_out IS NULL AND p.body IS NOT NULL ORDER BY l.id DESC LIMIT 1`, [kindId, MENTION, blind, r.conn.id]);
+    const [p] = await mench.links(q, { with: { p: 'intent_in' }, entity_in: kindId, type: MENTION, value: blind, creator: r.conn.id, entity_out: mench.NONE, intent_out: mench.NONE, 'p.body': mench.SOME }, 'p.id, p.hashtag', 'l.id DESC', 1);
     return p ? { id: N(p.id), tag: p.hashtag } : null;
   }
   // What the first intent of a thread keeps: the other side's address, the number it runs through, and their WhatsApp id.
@@ -129,7 +130,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   async function saidIn(t) {
     const conns = [t.f.source.id, ...t.f.source.kin], rows = await engine.threadRows(q, conns, t.f.row.intent, t.f.source.id), ids = rows.filter(x => x.blind).slice(-400).map(x => x.id), said = [];
     let guest = 0;
-    if (ids.length) for (const p of await q(`SELECT id, hashtag, creator, body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL ORDER BY id`, [ids])) {
+    if (ids.length) for (const p of await mench.intents(q, { id: ids, body: mench.SOME }, 'id, hashtag, creator, body', 'id')) {
       const m = inbox.read(await inbox.opened(p)); said.push({ way: m.way, via: m.via });
       if (m.way === 'in' && !conns.includes(N(p.creator))) guest = N(p.creator);
     }
@@ -140,7 +141,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     if (!realPhone(phone)) return null;
     let id = 0; try { id = N(await findMember(MEMBER_PHONE, phone)) || 0; } catch (e) { id = 0; }
     if (!id) return null;
-    const [u] = await q(`SELECT handle, name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = $1`, [id]);
+    const [u] = await mench.entities(q, { id }, `handle, name, coalesce(cover, '') AS cover`);
     return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover } : null;
   }
 
@@ -179,7 +180,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       if (!realPhone(their)) throw new Say(Sx('SayEnterTheNumberToWriteToWithItsCountryCodeSuc1w09', "Enter the number to write to with its country code, such as +1 604 555 0123"));
     }
     await maySend(r.conn.id, threadKind(driver, r.conn));
-    const who = (await q(`SELECT name, handle FROM mench.entities WHERE id = $1`, [me.id]))[0] || {}, client = await ask(() => pms.clientFor(r.conn.id));
+    const who = (await mench.entities(q, { id: me.id }, 'name, handle'))[0] || {}, client = await ask(() => pms.clientFor(r.conn.id));
     // A conversation a PMS brought in: sent through that PMS, the way the guest last wrote unless another is chosen, and
     // written here at once as the member's own intent. The PMS's own word of it, when it comes, finds the message written.
     if (driver === 'pms') {
@@ -287,7 +288,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     // "wrote in themselves": an intent of the thread that came from the other side
     const rows = phone ? await engine.threadRows(q, [t.f.source.id, ...t.f.source.kin], t.f.row.intent, t.f.source.id) : [], ids = rows.filter(x => x.blind).slice(-400).map(x => x.id);
     let cameIn = false;
-    if (ids.length) for (const p of await q(`SELECT id, hashtag, creator, body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL ORDER BY id`, [ids])) { if (inbox.read(await inbox.opened(p)).way === 'in') { cameIn = true; break; } }
+    if (ids.length) for (const p of await mench.intents(q, { id: ids, body: mench.SOME }, 'id, hashtag, creator, body', 'id')) { if (inbox.read(await inbox.opened(p)).way === 'in') { cameIn = true; break; } }
     const st = await keptOf(t.r.conn.id), line = lineOf(st, t.wires.our), kind = threadKind(t.driver, t.r.conn), sends = !!at.ready && (await pms.permOf(t.r.conn.id, kind)) === 'write';
     return { ok: true, app: t.driver, can: { text: sends, call: sends && t.driver === 'twilio' && !!phone }, through: t.wires.our, with: t.wires.their || '', member: cameIn ? await memberBy(phone) : null,
       why: sends ? undefined : Sx('SayToAnswerFromHereItsConnectionNeedsReadAndWri1fse', "To answer from here, its {connection} needs {Read and write} for {} in {Connectors}", await called(kind)),
@@ -460,7 +461,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     const turns = spoken(await inbox.thread(own, me, head.tag));
     if (!turns.length || turns[turns.length - 1].way !== 'in') return false;          // a person, or the assistant, has answered since
     const agent = (await ai.agents.mine(me)).find(a => a.id === N(l.agent)); if (!agent) { log('[msg] the agent that answered connection ' + connId + ' is no more: a person answers'); return false; }
-    const [co] = await q(`SELECT name, handle FROM mench.entities WHERE id = $1`, [r.conn.company]), company = (co && (co.name || co.handle)) || Sx('SayThisBusiness10xm', "this business"), member = await memberBy(chatRaw.their);
+    const [co] = await mench.entities(q, { id: r.conn.company }, 'name, handle'), company = (co && (co.name || co.handle)) || Sx('SayThisBusiness10xm', "this business"), member = await memberBy(chatRaw.their);
     const told = await ai.agents.toldOutside(me, agent, r.conn.company, turns.filter(m => m.way === 'in').slice(-3).map(m => m.text).join(' '));
     const got = await ai.converse(own, me, { agent, ...skill.both('AnswerOnWhatsApp', { company, agent: agent.name, number: chatRaw.our, about: agent.about, ...told, name: chatRaw.name, from: chatRaw.their, member: member && member.handle, 'member name': member && member.name !== member.handle ? member.name : '',
       turns: fit(turns.map(m => ({ them: m.way === 'in', words: String(m.text || '').slice(0, TOLD.one), ideas: [] })), TOLD).intents.map(m => ({ gap: m.gap || '', them: m.them, words: m.words })) }) });

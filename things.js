@@ -17,6 +17,7 @@
    no person chooses among what is found (settle): a person, a part of the site, a file.
 
    An entity is open to everyone, so what a limited intent asks about is only looked for, and none is made of it (`make`). */
+const mench = require('./ledger');
 const { made } = require('./memory'), entities = require('./entities'), { mergedInto } = require('./merge');
 const { plain, key, handleFor } = require('./rank');
 const born = require('./born');
@@ -63,7 +64,7 @@ module.exports = ({ q, quiet = () => '', page = () => 'false', imported = () => 
     const out = list.map(x => { const hits = own.filter(u => x.by && same(u.handle) === x.by); for (const w of x.ways) for (const u of known) if (!hits.includes(u) && (same(u.name) === w.key || same(u.handle) === w.key)) hits.push(u); return hits.sort((a, b) => (b.named ? 1 : 0) - (a.named ? 1 : 0)); });
     // a name no entity goes by today: the handle of one that was renamed since, or was merged into another
     const lost = [...new Set(list.flatMap((x, i) => (out[i].length ? [] : x.ways.map(w => w.key))))];
-    const was = (lost.length ? await run(`SELECT DISTINCT c.entity_in AS id, lower(substr(split_part(c.value, E'\\n', 1), 2)) AS handle FROM mench.chains c WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1::text[]) AND c.type = ${ENTITY} AND c.entity_in IS NOT NULL AND c.entity_out IS NULL LIMIT 200`, [lost.map(k => '@' + k)]) : []).map(r => ({ id: N(r.id), handle: r.handle }));
+    const was = (lost.length ? await mench.chains(run, { type: [INTENT, ENTITY], entity_in: mench.SOME, entity_out: mench.NONE, if: `lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY(:x::text[]) AND c.type = ${ENTITY}`, given: { x: lost.map(k => '@' + k) } }, `DISTINCT c.entity_in AS id, lower(substr(split_part(c.value, E'\\n', 1), 2)) AS handle`, '', 200) : []).map(r => ({ id: N(r.id), handle: r.handle }));
     if (was.length) {
       const into = await mergedInto(run, was.map(r => r.id)).catch(() => new Map()), now = new Map((await read(`mench.entities u WHERE u.id = ANY($3::bigint[])`, [[...new Set(was.map(r => into.get(r.id) || r.id))]])).map(u => [u.id, u]));
       list.forEach((x, i) => { if (!out[i].length) for (const w of x.ways) for (const r of was) { const u = r.handle === w.key && now.get(into.get(r.id) || r.id); if (u && !out[i].includes(u)) out[i].push(u); } });
@@ -96,7 +97,7 @@ module.exports = ({ q, quiet = () => '', page = () => 'false', imported = () => 
       if (!recent(me.id)) { out.push(null); out.full = true; continue; }
       const want = handleFor(name) || (kind ? kind.handle : name), about = plain(x.is, MOST.about); let handle = await freeHandle(run, want);
       if (kind && (born.kept(handle) || (kind.own && handle.toLowerCase() !== want.toLowerCase()))) handle = await freeHandle(run, kind.handle + want);      // (a handle the site keeps for itself is not taken, and a word whose handle is the thing's says that it is a word)
-      const add = async (type, value, from = null, to = null) => N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6) AS id`, [N(site.id), by, type, from, to, value]))[0].id);
+      const add = async (type, value, from = null, to = null) => await mench.write(run, N(site.id), by, type, { entity_in: from, entity_out: to, value });
       const id = await add(ENTITY, '@' + handle + '\n' + (kind ? kind.cover : '') + '\n' + name + (about ? '\n' + about : '')); await add(INCLUDE, null, place, id);
       fresh.set(k, { id, handle, name }); out.push({ id, handle, name, made: true });
     }

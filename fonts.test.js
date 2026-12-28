@@ -22,7 +22,7 @@ const OPTIONS = [
 const UNDER = { 500: [12, 11, 31], 600: [21], 700: [22, 33], 800: [] };      // a member under two header fonts, a site, an entity under what cannot be drawn, nobody
 const ledger = () => {
   const q = async (sql, params) => {
-    if (/AS chosen/.test(sql)) { assert.deepStrictEqual(params.slice(0, 4), [Object.values(FIELD), [4230, 41011], GOOGLE, CSS_FAMILY]); return OPTIONS; }
+    if (/AS chosen/.test(sql)) { assert.deepStrictEqual(params.slice(0, 4), [Object.values(FIELD), GOOGLE, [4230, 41011], CSS_FAMILY]); return OPTIONS; }
     if (/l\.entity_out = \$1 AND l\.entity_in = ANY/.test(sql)) { return (UNDER[params[0]] || []).filter(id => params[1].includes(id)).map(id => ({ id })); }
     return [];                                                // the id of the list of sizes: found or not, the stand-in hands the sizes over
   };

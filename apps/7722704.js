@@ -21,6 +21,7 @@
 //                          already, is told there too (extension/site.js):
 //   a page                 The search the site has, for the words a page is about, and the page itself as an entity: an entity
 //                          under @WebPages whose description opens with the page's address, written once per address.
+const mench = require('../ledger');
 const together = require('../together');
 const crypto = require('crypto'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const Sx = require('../say');
@@ -91,7 +92,7 @@ module.exports = function browserExt(d) {
     for (const [handle, text] of textsOf()) { const says = terms.fill(now[handle] || text, Sx.meant()); if (says !== terms.plain(text)) out[handle] = says; }
     return out; };
   // where the privacy policy is read, once there is one: the intent born #PrivacyPolicy, by the name it has today
-  const policy = async () => { try { const id = (await born.intentsOf(q, ['PrivacyPolicy'])).get('privacypolicy'), [p] = id ? await q(`SELECT hashtag FROM mench.intents WHERE id = $1`, [id]) : []; return p ? { policy: '/' + p.hashtag } : {}; } catch (e) { return {}; } };
+  const policy = async () => { try { const id = (await born.intentsOf(q, ['PrivacyPolicy'])).get('privacypolicy'), [p] = id ? await mench.intents(q, { id }, 'hashtag') : []; return p ? { policy: '/' + p.hashtag } : {}; } catch (e) { return {}; } };
   const Say = pub.Say;
   const snap = d.snap ? require('./7722704.snap')({ q, pool, pub, webPages, ...d.snap, bodies: (rows, me) => d.snap.bodies(rows, me && asReader(me)), page: (at, me) => (at ? pageOf(at, asReader(me)) : null), ids: async (...births) => { const at = await born.idsOf(q, births).catch(() => ({})); return births.map(h => Number(at[h.toLowerCase()]) || 0); }, sign: async text => crypto.createHmac('sha256', (await keys()).session).update('snap:' + text).digest('base64url'), moved, log: line => log('[snap] ' + line) }) : null;      // a page as what Mench keeps of it
   const asks = require('./7722704.asks')({ Say, can, log: line => log('[browser] ' + line) });      // an AI model that asks to sign in
@@ -121,7 +122,7 @@ module.exports = function browserExt(d) {
   const onSite = me => !!me && !me.viaKey && !me.viaLoop && !me.viaExtension;
   async function list(me) {
     const f = await field(); if (!f || !me) return { ok: true, total: 0, rows: [], ready: !!f };
-    const rows = await q(`SELECT l.id, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 50`, [f, me.id, pub.INCLUDE]);
+    const rows = await mench.links(q, { with: { c: 'id' }, entity_in: f, entity_out: me.id, type: pub.INCLUDE, alone: true }, 'l.id, l.value, c.time', 'l.id DESC', 50);
     const out = rows.map(r => { const v = readValue(r.value); return v ? { id: String(r.id), name: String(v.n || Sx('SayChrome', "{Chrome}")), ends: String(v.t || ''), time: r.time, used: used.has(String(r.id)) ? new Date(used.get(String(r.id))).toISOString() : undefined } : null; }).filter(Boolean);
     return { ok: true, total: out.length, most: MAY.browsers, rows: out, ready: true, version: version() };
   }
@@ -131,17 +132,16 @@ module.exports = function browserExt(d) {
     if ((await list(me)).total >= MAY.browsers) throw new Say(Sx('SayYouHaveBrowsersConnectedTheMostAMemberHoldsD1pmc', "You have {} browsers connected, the most {a member} holds. Disconnect one first", MAY.browsers));
     const signer = signerOf(body.signer); if (body.signer && !signer) throw new Say(Sx('SayThatIsNotAKeyABrowserSignsWith', "That is not a key a browser signs with"));
     const name = oneLine(body.name, 60) || Sx('SayChrome', "{Chrome}"), token = 'menchx_' + crypto.randomBytes(32).toString('base64url'), dd = digest(token), k = await keys();
-    const [{ id }] = await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $2, p_num => $5, p_value => $6) AS id`,
-      [site.id, me.id, pub.INCLUDE, f, siteKey.blind(k, f, dd), JSON.stringify({ d: dd, n: name, t: token.slice(-4), ...(signer ? { k: String(body.signer) } : {}) })]);
+    const id = await mench.write(q, site.id, me.id, pub.INCLUDE, { entity_in: f, entity_out: me.id, num: siteKey.blind(k, f, dd), value: JSON.stringify({ d: dd, n: name, t: token.slice(-4), ...(signer ? { k: String(body.signer) } : {}) }) });
     memo.delete(dd); moved();
     log('[browser] member ' + me.id + ' connected a browser (link ' + id + ')'); told(site, me, 'browser', name);
     return { ok: true, token, id: String(id), name, member: { handle: me.handle, name: me.name || '', cover: me.cover || '' } };
   }
   async function drop(site, me, id) {
     const f = await field();
-    const [l] = f && /^\d{1,18}$/.test(String(id)) ? await q(`SELECT id FROM mench.links WHERE id = $1 AND entity_in = $2 AND entity_out = $3 AND type = $4 AND intent_in IS NULL AND intent_out IS NULL`, [String(id), f, me.id, pub.INCLUDE]) : [];
+    const [l] = f && /^\d{1,18}$/.test(String(id)) ? await mench.links(q, { id: String(id), entity_in: f, entity_out: me.id, type: pub.INCLUDE, alone: true }, 'id') : [];
     if (!l) throw new Say(Sx('SayThatBrowserIsAlreadyDisconnected', "That browser is already disconnected"));
-    await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, pub.VOID, l.id]);
+    await mench.takeBack(q, site.id, me.id, l.id);
     for (const [k, v] of memo) if (v.link === String(l.id)) memo.delete(k);
     moved(); log('[browser] member ' + me.id + ' disconnected a browser (link ' + l.id + ')');
     return { ok: true };
@@ -153,11 +153,11 @@ module.exports = function browserExt(d) {
     if (hit && Date.now() - hit.at < 20000) return hit.member ? hit : null;
     if (memo.size > 5000) memo.clear();
     const f = await field(), k = f ? await keys() : null;
-    const rows = f ? await q(`SELECT l.id, l.entity_out AS member, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.num = $2 AND l.type = $3 AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id LIMIT 8`, [f, siteKey.blind(k, f, dd), pub.INCLUDE]) : [];
+    const rows = f ? await mench.links(q, { entity_in: f, num: siteKey.blind(k, f, dd), type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out AS member, l.value', 'l.id', 8) : [];
     for (const r of rows) {
       const v = readValue(r.value);
       if (v && v.d.length === dd.length && crypto.timingSafeEqual(Buffer.from(v.d), Buffer.from(dd))) {
-        const [u] = await q(`SELECT id, handle, name, cover FROM mench.entities WHERE id = $1`, [r.member]);
+        const [u] = await mench.entities(q, { id: r.member }, 'id, handle, name, cover');
         if (!u) break;
         const out = { member: { id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', viaExtension: true, extLink: String(r.id) }, link: String(r.id), signer: signerOf(v.k), at: Date.now() };
         memo.set(dd, out); return out;
@@ -200,7 +200,7 @@ module.exports = function browserExt(d) {
   async function about(me) {
     let vaultOpen = true, why = '';
     try { await vault.list(me); } catch (e) { if (!(e instanceof Say)) throw e; vaultOpen = false; why = e.message; }
-    const auto = Number(await born.idOf(q, 'Auto').catch(() => 0)) || 0, [a] = auto ? await q(`SELECT handle FROM mench.entities WHERE id = $1`, [auto]) : [];
+    const auto = Number(await born.idOf(q, 'Auto').catch(() => 0)) || 0, [a] = auto ? await mench.entities(q, { id: auto }, 'handle') : [];
     return { ok: true, member: { id: String(me.id), handle: me.handle, name: me.name || '', cover: me.cover || '' }, vault: vaultOpen, why: why || undefined, auto: a ? a.handle : '', version: version() };
   }
 
@@ -251,7 +251,7 @@ module.exports = function browserExt(d) {
   // it says of itself and every text of its windows go in as the ledger has them that day
   const zips = new Map();
   async function download(origin, store = false) {
-    const own = await says(), [app] = await q(`SELECT name FROM mench.entities WHERE id = $1`, [Number(await born.idOf(q, 'ChromeExtension').catch(() => 0)) || 0]);
+    const own = await says(), [app] = await mench.entities(q, { id: Number(await born.idOf(q, 'ChromeExtension').catch(() => 0)) || 0 }, 'name');
     const manifest = JSON.parse(fs.readFileSync(path.join(FOLDER, 'manifest.json'), 'utf8'));
     if (app && app.name) manifest.name = String(app.name).slice(0, 75);
     manifest.description = Sx('SayYourPasswordsWhereYouSignInLockedSoOnlyYouCa609k', "Your passwords where you sign in, locked so only you can open them. Any page snapped to see what {Mench} holds of it, or saved to it.").slice(0, 132);      // (as long as Chrome takes)

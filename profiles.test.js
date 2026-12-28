@@ -18,8 +18,8 @@ console.log((good.length + bad.length) + ' profile checks passed');
   const run = async (sql) => {
     if (/SELECT DISTINCT ON \(d\.entity_out\)/.test(sql)) return [{ id: SITE_KIND, handle: 'chaindomain', name: 'Chain Domain' }];
     if (/SELECT p\.entity_in AS id, p\.entity_out AS via/.test(sql)) return [{ id: PROFILE, via: SITE_KIND, type: INCLUDE, handle: 'WebsiteSettings', name: 'Website Settings', cover: '', bio: '', num: 1, place: 1 }];
-    if (/SELECT f\.entity_in AS profile, f\.entity_out AS id/.test(sql)) return [{ profile: PROFILE, id: FIELD, handle: 'DefaultLeftMenu', name: 'Default Left Menu', cover: '', bio: 'The apps in the left menu.' }];
-    if (/SELECT t\.entity_out AS field, t\.entity_in AS type/.test(sql)) return [{ field: FIELD, type: MENU_TYPE, value: '', handle: 'DataMenuApps', name: 'Menu Apps' }];
+    if (/SELECT l\.entity_in AS profile, l\.entity_out AS id/.test(sql)) return [{ profile: PROFILE, id: FIELD, handle: 'DefaultLeftMenu', name: 'Default Left Menu', cover: '', bio: 'The apps in the left menu.' }];
+    if (/SELECT l\.entity_out AS field, l\.entity_in AS type/.test(sql)) return [{ field: FIELD, type: MENU_TYPE, value: '', handle: 'DataMenuApps', name: 'Menu Apps' }];
     if (/SELECT l\.entity_out AS id FROM mench\.links l WHERE l\.entity_in = ANY\(\$1::bigint\[\]\)/.test(sql)) return [{ id: MENU_TYPE }];
     return [];
   };

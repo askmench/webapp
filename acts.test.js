@@ -31,8 +31,8 @@ function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, do
   const q = async (sql, args) => {
     if (/FROM mench\.links l WHERE l\.intent_in = \$1/.test(sql)) return args[0] === 900 ? [{ id: 50 }, { id: 51 }, { id: 60 }, { id: 70 }, { id: 999 }] : args[0] === 901 ? [{ id: 70 }] : args[0] === 902 ? [{ id: 52 }] : args[0] === 903 ? [{ id: 71 }] : args[0] === 904 ? [{ id: 71 }, { id: 52 }] : [];
     // a thing is under the connection that brought it in, by a link that connection wrote itself (apps/3900164.pmsimport.js); or under one its member placed it under
-    if (/l\.entity_out = \$1 AND l\.type = \$2 AND \(l\.creator = l\.entity_in OR l\.creator = \$3\)/.test(sql)) return args[0] === 70 ? [{ id: 12 }, { id: 50 }] : args[0] === 71 ? [{ id: 52 }] : [];
-    if (/FROM mench\.entities WHERE id = \$1/.test(sql)) return [{ id: args[0], handle: args[0] === 4000 ? 'AIActions' : args[0] === 3000 ? 'ModelX' : 'U' + args[0], name: 'Name ' + args[0] }];
+    if (/l\.entity_out = \$1 AND l\.type = \d+ AND \(l\.creator = l\.entity_in OR l\.creator = \$2\)/.test(sql)) return args[0] === 70 ? [{ id: 12 }, { id: 50 }] : args[0] === 71 ? [{ id: 52 }] : [];
+    if (/FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) return [{ id: args[0], handle: args[0] === 4000 ? 'AIActions' : args[0] === 3000 ? 'ModelX' : 'U' + args[0], name: 'Name ' + args[0] }];
     throw new Error('not asked for here: ' + sql.slice(0, 80));
   };
   const pms = {

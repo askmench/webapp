@@ -1,6 +1,7 @@
 // App 3895805 on mench.com: AI Settings (@AISettings, born @AIUsage). What Mench is, in full: https://mench.com/about
 // What answers took and what that cost, read back from the ledger; a member's settings; and the budgets and limits that keep to them.
 'use strict';
+const mench = require('../ledger');
 const Sx = require('../say');
 const ledgerOrder = require('../ledgerorder');
 const { BORN, idsOf } = require('../born'), harness = require('../harness'), guardRules = require('../guard'), route = require('./5705432');
@@ -22,7 +23,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   const measured = f => [f.rank, f.things, f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, f.auto, f.batch, f.team, f.flow, f.runs, f.sandbox, f.fell, f.dayCap, f.weekCap, f.monthCap, f.overCap, f.appCap, f.modelCap, f.time, f.rounds, f.search, ...f.costs].filter(Boolean).map(x => N(x.id));
   async function fields() {
     // found by the handles they were born with, so each can be renamed on the ledger
-    const ids = await idsOf(q, Object.values(FIELD)), rows = await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1)`, [Object.values(ids)]);
+    const ids = await idsOf(q, Object.values(FIELD)), rows = await mench.entities(q, { id: Object.values(ids) }, 'id, handle');
     const of = h => rows.find(x => N(x.id) === ids[h]) || null;
     const f = { costs: [] }; for (const k of Object.keys(FIELD)) f[k] = of(FIELD[k]);
     // every cost entity, with its currency: an entity under @AIUsage that a currency lists as well
@@ -39,7 +40,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   async function priceOf(f, entityId) {
     const lists = [['input', f.inPrice], ['output', f.outPrice], ['cached', f.cachedPrice], ['wrote', f.writePrice], ['each', f.imgPrice], ['second', f.vidPrice], ['search', f.searchPrice]].filter(x => x[1]);
     if (!lists.length || !entityId) return null;
-    const rows = await q(`SELECT entity_in, value FROM mench.links WHERE entity_in = ANY($1) AND entity_out = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL ORDER BY id DESC`, [lists.map(x => x[1].id), entityId, INCLUDE]);
+    const rows = await mench.links(q, { entity_in: lists.map(x => x[1].id), entity_out: entityId, type: INCLUDE, alone: true }, 'entity_in, value', 'id DESC');
     const at = id => { const r = rows.find(x => N(x.entity_in) === N(id)), v = r ? Number(String(r.value || '').replace(/[$,\s]/g, '')) : NaN; return Number.isFinite(v) && v >= 0 ? v : null; };
     const p = {}, from = [];
     for (const [k, u] of lists) { const v = at(u.id); if (v !== null) { p[k] = v; from.push(N(u.id)); } }
@@ -70,7 +71,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
         AND ($7::timestamptz IS NULL OR c.time >= $7) AND ($8::timestamptz IS NULL OR c.time < $8)
       GROUP BY 1, 2, 3, 4 ORDER BY 3 DESC`, [me.id, PAYS, [f.input.id, f.output.id, ...[f.image, f.video, f.cached, f.time].filter(Boolean).map(x => x.id), ...f.costs.map(c => c.id)], INCLUDE, all.map(a => a.id), range.tz || 'UTC', range.from || null, range.to || null]);
     const ids = [...new Set(rows.map(r => N(r.version)))];
-    const who = ids.length ? await q(`SELECT id, handle, name, cover FROM mench.entities WHERE id = ANY($1)`, [ids]) : [];
+    const who = ids.length ? await mench.entities(q, { id: ids }, 'id, handle, name, cover') : [];
     const plus = (t, r) => {
       const field = N(r.field), c = f.costs.find(x => x.id === field);
       if (field === N(f.input.id)) { t.answers += r.n; t.input += r.total; } else if (field === N(f.output.id)) t.output += r.total;
@@ -119,16 +120,16 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
       WHERE k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2) AND a.creator IN (SELECT id FROM versions)
         AND ($5::timestamptz IS NULL OR c.time >= $5) AND ($6::timestamptz IS NULL OR c.time < $6)
       ORDER BY a.id DESC LIMIT ${Number(most) || 60}`, [me.id, PAYS, INCLUDE, all.map(a => a.id), range.from || null, range.to || null, REPLY]);
-    const ids = rows.map(r => N(r.id)), who = ids.length ? await q(`SELECT id, handle, name, cover FROM mench.entities WHERE id = ANY($1)`, [[...new Set(rows.map(r => N(r.version)))]]) : [];
+    const ids = rows.map(r => N(r.id)), who = ids.length ? await mench.entities(q, { id: [...new Set(rows.map(r => N(r.version)))] }, 'id, handle, name, cover') : [];
     // what each says of itself: the values of its lines that name a measure, a choice of the harness, or what it was told of its context
     const measures = { input: f.input, output: f.output, cached: f.cached, wrote: f.wrote, seconds: f.time, rounds: f.rounds, runs: f.runs, searches: f.search, images: f.image, auto: f.auto, fell: f.fell, batch: f.batch, over: f.overCap, team: f.team, flow: f.flow };
     const name = new Map([[N(T.context) || 0, 'told']]); for (const [k, u] of Object.entries(measures)) if (u) name.set(N(u.id), k);
     for (const c of f.costs) name.set(c.id, 'cost:' + c.handle);
-    const lines = ids.length ? await q(`SELECT intent_in, entity_in, value FROM mench.links WHERE intent_in = ANY($1::bigint[]) AND entity_in = ANY($2::bigint[]) AND entity_out IS NULL AND intent_out IS NULL ORDER BY id`, [ids, [...name.keys()]]) : [];
-    const best = new Set(ids.length && T[B.bestAnswer] ? (await q(`SELECT intent_out FROM mench.links WHERE type = $1 AND entity_in = $2 AND intent_out = ANY($3::bigint[]) AND intent_in IS NULL AND entity_out IS NULL`, [T[B.bestAnswer], me.id, ids])).map(r => N(r.intent_out)) : []);
+    const lines = ids.length ? await mench.links(q, { intent_in: ids, entity_in: [...name.keys()], entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in, value', 'id') : [];
+    const best = new Set(ids.length && T[B.bestAnswer] ? (await mench.links(q, { type: T[B.bestAnswer], entity_in: me.id, intent_out: ids, intent_in: mench.NONE, entity_out: mench.NONE }, 'intent_out')).map(r => N(r.intent_out)) : []);
     const num = v => { const x = Number(String(v || '').replace(/[$,\s]/g, '')); return Number.isFinite(x) ? x : 0; };
     // who each was for, and who asked where it was somebody else with a key this member shares: the lines that say so
-    const people = ids.length ? await q(`SELECT l.intent_in, l.value, u.id, u.handle, u.name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = ANY($1::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value = ANY($2) ORDER BY l.id`, [ids, [BILLED, ASKED_SHARED]]) : [];
+    const people = ids.length ? await mench.links(q, { with: { u: 'entity_in' }, intent_in: ids, entity_out: mench.NONE, intent_out: mench.NONE, value: [BILLED, ASKED_SHARED] }, 'l.intent_in, l.value, u.id, u.handle, u.name', 'l.id') : [];
     const answers = rows.map(r => {
       const v = who.find(x => N(x.id) === N(r.version)) || {}, app = all.find(a => a.id === N(r.app)) || {}, out = { intent: r.hashtag, question: r.question || '', at: r.time, version: { handle: v.handle || '', name: v.name || v.handle || '', cover: v.cover || '' }, app: app.handle || '', best: best.has(N(r.id)), cost: {}, told: '' };
       for (const l of lines) if (N(l.intent_in) === N(r.id)) { const k = name.get(N(l.entity_in)) || '';
@@ -139,8 +140,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
       return out;
     });
     // the apps that were asked and did not answer, in the same stretch of time
-    const failed = T[B.failed] ? (await q(`SELECT p.hashtag, l.num AS app, l.value, c.time FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out JOIN mench.chains c ON c.id = l.id
-      WHERE l.type = $1 AND l.entity_in = $2 AND l.intent_in IS NULL AND l.entity_out IS NULL AND ($3::timestamptz IS NULL OR c.time >= $3) AND ($4::timestamptz IS NULL OR c.time < $4) ORDER BY l.id DESC LIMIT 200`, [T[B.failed], me.id, range.from || null, range.to || null]))
+    const failed = T[B.failed] ? (await mench.links(q, { with: { p: 'intent_out', c: 'id' }, type: T[B.failed], entity_in: me.id, intent_in: mench.NONE, entity_out: mench.NONE, if: '(:x::timestamptz IS NULL OR c.time >= :x) AND (:x2::timestamptz IS NULL OR c.time < :x2)', given: { x: range.from || null, x2: range.to || null } }, 'p.hashtag, l.num AS app, l.value, c.time', 'l.id DESC', 200))
       .map(r => ({ question: r.hashtag, at: r.time, app: (all.find(a => a.id === N(r.app)) || {}).handle || '', appName: (all.find(a => a.id === N(r.app)) || {}).name || '', ...harness.stopRead(r.value) })) : [];
     return { answers, failed };
   }
@@ -173,7 +173,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
         LEFT JOIN mench.links n ON n.intent_in = m.id AND n.entity_in = ANY($3::bigint[]) AND n.entity_out IS NULL AND n.intent_out IS NULL
       GROUP BY 1, 2, 3`, [me.id, PAYS, f.costs.map(c => c.id), INCLUDE, all.map(a => a.id), range.from || null, range.to || null, [BILLED, ASKED_SHARED]]);
     if (!rows.length) return none;
-    const entities = await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...new Set(rows.map(r => N(r.who)))]]);
+    const entities = await mench.entities(q, { id: [...new Set(rows.map(r => N(r.who)))] }, `id, handle, name, coalesce(cover, '') AS cover`);
     const by = { [BILLED]: new Map(), [ASKED_SHARED]: new Map() };
     for (const r of rows) { const u = entities.find(x => N(x.id) === N(r.who)); if (!u) continue;
       const row = by[r.kind].get(N(r.who)) || { handle: u.handle, name: u.name || u.handle, cover: u.cover, answers: 0, cost: {} }; by[r.kind].set(N(r.who), row);
@@ -186,13 +186,10 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   // was asked and did not answer. { picked: Map(version entity → times), failed: Map(app id:model → times) }
   async function standing(me, range = {}) {
     const B = harness.BORN, T = await idsOf(q, [B.failed, B.bestAnswer]), picked = new Map(), failed = new Map();
-    if (T[B.bestAnswer]) for (const r of await q(`SELECT a.creator AS version, count(*)::int AS n FROM mench.links b JOIN mench.intents a ON a.id = b.intent_out JOIN mench.chains c ON c.id = a.id
-      WHERE b.type = $1 AND b.entity_in = $2 AND b.intent_in IS NULL AND b.entity_out IS NULL AND ($3::timestamptz IS NULL OR c.time >= $3) AND ($4::timestamptz IS NULL OR c.time < $4) GROUP BY 1`, [T[B.bestAnswer], me.id, range.from || null, range.to || null])) picked.set(N(r.version), r.n);
-    if (T[B.failed]) for (const r of await q(`SELECT l.num AS app, split_part(l.value, ' ', 1) AS model, count(*)::int AS n FROM mench.links l JOIN mench.chains c ON c.id = l.id
-      WHERE l.type = $1 AND l.entity_in = $2 AND l.intent_in IS NULL AND l.entity_out IS NULL AND ($3::timestamptz IS NULL OR c.time >= $3) AND ($4::timestamptz IS NULL OR c.time < $4)
-        AND NOT (split_part(l.value, ' ', 2) = ANY($5)) GROUP BY 1, 2`, [T[B.failed], me.id, range.from || null, range.to || null, RULE_STOPS])) failed.set(N(r.app) + ':' + r.model, r.n);
+    if (T[B.bestAnswer]) for (const r of await mench.links(q, { with: { p: 'intent_out', c: 'p.id' }, type: T[B.bestAnswer], entity_in: me.id, intent_in: mench.NONE, entity_out: mench.NONE, if: '(:x::timestamptz IS NULL OR c.time >= :x) AND (:x2::timestamptz IS NULL OR c.time < :x2)', by: '1', given: { x: range.from || null, x2: range.to || null } }, 'p.creator AS version, count(*)::int AS n')) picked.set(N(r.version), r.n);
+    if (T[B.failed]) for (const r of await mench.links(q, { with: { c: 'id' }, type: T[B.failed], entity_in: me.id, intent_in: mench.NONE, entity_out: mench.NONE, if: `(:x::timestamptz IS NULL OR c.time >= :x) AND (:x2::timestamptz IS NULL OR c.time < :x2) AND NOT (split_part(l.value, ' ', 2) = ANY(:rule_stops))`, by: '1, 2', given: { x: range.from || null, x2: range.to || null, rule_stops: RULE_STOPS } }, `l.num AS app, split_part(l.value, ' ', 1) AS model, count(*)::int AS n`)) failed.set(N(r.app) + ':' + r.model, r.n);
     // by the handles a page knows them by: a version's entity, or (for a model that never answered) its app and its own name
-    const all = await apps(), entities = picked.size ? await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...picked.keys()]]) : [], out = { picked: [], failed: [] };
+    const all = await apps(), entities = picked.size ? await mench.entities(q, { id: [...picked.keys()] }, 'id, handle') : [], out = { picked: [], failed: [] };
     for (const [id, n] of picked) { const u = entities.find(x => N(x.id) === id); if (u) out.picked.push({ version: u.handle, n }); }
     const lists = new Map();
     for (const [k, n] of failed) { const i = k.indexOf(':'), app = all.find(a => a.id === N(k.slice(0, i))), model = k.slice(i + 1);
@@ -206,8 +203,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   async function picksAll() {
     if (Date.now() - pickedAll.at < 60000) return pickedAll.by;
     const type = (await idsOf(q, [harness.BORN.bestAnswer]))[harness.BORN.bestAnswer], by = new Map();
-    if (type) for (const r of await q(`SELECT a.creator AS version, count(*)::int AS n FROM mench.links b JOIN mench.intents a ON a.id = b.intent_out
-      WHERE b.type = $1 AND b.intent_in IS NULL AND b.entity_out IS NULL AND b.entity_in IS NOT NULL GROUP BY 1`, [type])) by.set(N(r.version), r.n);
+    if (type) for (const r of await mench.links(q, { with: { p: 'intent_out' }, type, intent_in: mench.NONE, entity_out: mench.NONE, entity_in: mench.SOME, by: '1' }, 'p.creator AS version, count(*)::int AS n')) by.set(N(r.version), r.n);
     pickedAll = { at: Date.now(), by };
     return by;
   }
@@ -219,14 +215,10 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     if (!type) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
     if (!picking(me.id, HOUR.picks)) throw new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
     // an answer: an intent by a version of an AI app, that says it was written for this member (the line that names who asked)
-    const [a] = await q(`SELECT a.id, a.hashtag FROM mench.intents a WHERE lower(a.hashtag) = lower($1)
-      AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = a.id AND k.entity_in = $2 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($3))
-      AND EXISTS (SELECT 1 FROM mench.links lu JOIN mench.entities v ON v.id = lu.entity_in AND ${BORN('v')} LIKE '%versions'
-          JOIN mench.links lv ON lv.entity_out = v.id AND lv.entity_in = ANY($5::bigint[]) AND lv.type = $4 AND lv.intent_in IS NULL AND lv.intent_out IS NULL
-        WHERE lu.entity_out = a.creator AND lu.type = $4 AND lu.intent_in IS NULL AND lu.intent_out IS NULL)`, [String(body.intent || '').replace(/^#/, '').slice(0, 80), me.id, ASKS, INCLUDE, (await apps()).map(x => x.id)]);
+    const [a] = await mench.intents(q, { named: String(body.intent || '').replace(/^#/, '').slice(0, 80), if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks)) AND EXISTS (SELECT 1 FROM mench.links lu JOIN mench.entities v ON v.id = lu.entity_in AND ${BORN('v')} LIKE '%versions' JOIN mench.links lv ON lv.entity_out = v.id AND lv.entity_in = ANY(:x::bigint[]) AND lv.type = :include AND lv.intent_in IS NULL AND lv.intent_out IS NULL WHERE lu.entity_out = p.creator AND lu.type = :include AND lu.intent_in IS NULL AND lu.intent_out IS NULL)`, given: { me: me.id, asks: ASKS, x: (await apps()).map(x => x.id), include: INCLUDE } }, 'p.id, p.hashtag');
     if (!a) throw new Say(Sx('SayOnlyTheMemberAnAnswerWasWrittenForPicksItAsT8x20', "Only the {member} an answer was written for picks it as the best"));
     return write(async run => {
-      const has = await run(`SELECT id FROM mench.links WHERE type = $1 AND entity_in = $2 AND intent_out = $3 AND intent_in IS NULL AND entity_out IS NULL`, [type, me.id, a.id]);
+      const has = await mench.links(run, { type, entity_in: me.id, intent_out: a.id, intent_in: mench.NONE, entity_out: mench.NONE }, 'id');
       pickedAll.at = 0;
       if (has.length) { for (const l of has) await add(run, site, me.id, VOID, { voids: N(l.id) }); return { ok: true, intent: a.hashtag, on: false }; }
       // the other answers to the same question that this member picked before: let go, so each question has one
@@ -234,7 +226,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
           JOIN mench.links r0 ON r0.intent_in = $3 AND r0.type = $4 AND r0.intent_out = r1.intent_out AND r0.entity_in IS NULL AND r0.entity_out IS NULL
         WHERE b.type = $1 AND b.entity_in = $2 AND b.intent_in IS NULL AND b.entity_out IS NULL AND b.intent_out <> $3`, [type, me.id, a.id, REPLY]);
       for (const l of others) await add(run, site, me.id, VOID, { voids: N(l.id) });
-      await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_out => $5)`, [site.id, me.id, type, me.id, a.id]);
+      await mench.write(run, site.id, me.id, type, { entity_in: me.id, intent_out: a.id });
       return { ok: true, intent: a.hashtag, on: true, moved: others.length };
     });
   }
@@ -252,19 +244,18 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     const [lead] = at[B.lead] ? await q(`SELECT a.entity_in AS app FROM mench.links l JOIN mench.links o ON o.entity_in = $2 AND o.entity_out = l.entity_in AND o.type = ANY($3) AND o.intent_in IS NULL AND o.intent_out IS NULL
         JOIN mench.links a ON a.entity_out = l.entity_in AND a.entity_in = ANY($4::bigint[]) AND a.type = ANY($3) AND a.intent_in IS NULL AND a.intent_out IS NULL
       WHERE l.entity_out = $1 AND l.type = ANY($3) AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id + 0 DESC LIMIT 1`, [me.id, at[B.lead], PLACED, (await apps()).filter(x => x.service).map(x => x.id)]) : [];
-    const rows = ids.length ? await q(`SELECT l.entity_in, l.value FROM mench.links l WHERE l.entity_out = $1 AND l.entity_in = ANY($2::bigint[]) AND l.type = ANY($3) AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id`, [me.id, ids, PLACED]) : [];
+    const rows = ids.length ? await mench.links(q, { entity_out: me.id, entity_in: ids, type: PLACED, alone: true }, 'l.entity_in, l.value', 'l.id') : [];
     return harness.settings(at, rows, intent && ids.length ? await refsIn(intent, ids) : [], { lead: lead ? N(lead.app) : null, byKey: !!me.viaKey });
   }
   // the references of an intent, or of several, that name one of these, in the order they are written: [{ entity_in, value }]
   const refsIn = async (intent, ids) => { if (intent && intent.rows) return intent.rows.filter(r => ids.includes(N(r.entity_in)));
     const intents = [...new Set((Array.isArray(intent) ? intent : [intent]).map(N).filter(Boolean))]; if (!intents.length) return [];
-    return q(`SELECT l.entity_in, l.value FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.entity_in = ANY($2::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY array_position($1::bigint[], l.intent_in), ${ledgerOrder.LEADS('l')}`, [intents, ids]); };
+    return mench.links(q, { intent_in: intents, entity_in: ids, entity_out: mench.NONE, intent_out: mench.NONE, given: { intents } }, 'l.entity_in, l.value', `array_position(:intents::bigint[], l.intent_in), ${ledgerOrder.LEADS('l')}`); };
   // What a member paid for and got nothing: a service that had begun and gave no answer, a new model tried, a reading for an AI
   // feature that came back empty (@FailedAnswer, failedAt). It counts toward their budgets as an answer does
   async function nothingBy(me, { from = null, to = null } = {}) {
     const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (!type) return [];
-    return (await q(`SELECT l.num AS app, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.value ~ ' [0-9]+ [0-9]+ [0-9.-]+$'
-      AND ($3::timestamptz IS NULL OR c.time >= $3) AND ($4::timestamptz IS NULL OR c.time < $4)`, [me.id, type, from, to])).map(r => ({ app: N(r.app), at: +new Date(r.time), ...harness.stopRead(r.value) })).filter(x => x.took);
+    return (await mench.links(q, { with: { c: 'id' }, entity_in: me.id, type, intent_in: mench.NONE, value: { match: ' [0-9]+ [0-9]+ [0-9.-]+$' }, if: '(:from::timestamptz IS NULL OR c.time >= :from) AND (:to::timestamptz IS NULL OR c.time < :to)', given: { from, to } }, 'l.num AS app, l.value, c.time')).map(r => ({ app: N(r.app), at: +new Date(r.time), ...harness.stopRead(r.value) })).filter(x => x.took);
   }
   // What a member's answers cost in the last 24 hours and the last 30 days, in US dollars: the @AICostUSD values on the
   // intents an AI's own entities wrote (a version, a picture or video model, an app) that name the member as the one who
@@ -294,7 +285,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   // What the ledger calls entities of the harness at this moment, by the handles they were born with: every name the harness
   // says is the ledger's, so a renamed option is called what it is called now.
   async function titles(borns) {
-    const at = await idsOf(q, borns), rows = Object.keys(at).length ? await q(`SELECT id, handle, name FROM mench.entities WHERE id = ANY($1::bigint[])`, [Object.values(at)]) : [], out = {};
+    const at = await idsOf(q, borns), rows = Object.keys(at).length ? await mench.entities(q, { id: Object.values(at) }, 'id, handle, name') : [], out = {};
     for (const b of borns) { const r = rows.find(x => N(x.id) === at[b]); out[b] = r ? (r.name || r.handle) : ''; }
     return out;
   }
@@ -320,7 +311,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     const B = harness.BORN, t = await idsOf(q, [B.appBudget, B.modelBudget]), out = { apps: new Map(), models: new Map(), types: t };
     const types = [t[B.appBudget], t[B.modelBudget]].filter(Boolean);
     if (!me || !types.length) return out;
-    const rows = await q(`SELECT type, entity_out, value FROM mench.links WHERE entity_in = $1 AND type = ANY($2::bigint[]) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [me.id, types]);
+    const rows = await mench.links(q, { entity_in: me.id, type: types, entity_out: mench.SOME, alone: true }, 'type, entity_out, value', 'id');
     for (const r of rows) { const v = Number(String(r.value || '').replace(/[$,\s]/g, '')); const to = N(r.type) === t[B.appBudget] ? out.apps : out.models;
       if (Number.isFinite(v) && v > 0) to.set(N(r.entity_out), v); else to.delete(N(r.entity_out)); }
     return out;
@@ -370,7 +361,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   async function setLimit(site, me, body) {
     if (!me || me.viaKey) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const B = harness.BORN, t = await idsOf(q, [B.appBudget, B.modelBudget]);
-    const [u] = await q(`SELECT id, handle, name FROM mench.entities WHERE lower(handle) = lower($1)`, [String(body && body.to || '').replace(/^@/, '').slice(0, 60)]);
+    const [u] = await mench.entities(q, { named: String(body && body.to || '').replace(/^@/, '').slice(0, 60) }, 'id, handle, name');
     if (!u) throw new Say(Sx('SayNoSuchEntity', "No such {entity}"));
     const all = await apps(), app = all.find(a => a.id === N(u.id));
     let type = app ? t[B.appBudget] : 0;
@@ -383,10 +374,10 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     if (value !== null && !(Number.isFinite(value) && value > 0 && value < 1e7)) throw new Say(Sx('SayALimitIsAnAmountInUSDollarsSuchAs108xzw', "A limit is an amount in US dollars, such as 10"));
     const kept = value === null ? null : String(Math.round(value * 100) / 100);
     return write(async run => {
-      const had = await run(`SELECT id, value FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [me.id, u.id, type]);
+      const had = await mench.links(run, { entity_in: me.id, entity_out: u.id, type, alone: true }, 'id, value', 'id');
       if (kept === null ? !had.length : had.length === 1 && String(had[0].value) === kept) return { ok: true, chains: 0, to: u.handle, value: kept };
       for (const l of had) await add(run, site, me.id, VOID, { voids: N(l.id) });
-      if (kept !== null) await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6)`, [site.id, me.id, type, me.id, u.id, kept]);
+      if (kept !== null) await mench.write(run, site.id, me.id, type, { entity_in: me.id, entity_out: u.id, value: kept });
       return { ok: true, chains: had.length + (kept === null ? 0 : 1), to: u.handle, value: kept };
     });
   }
@@ -394,7 +385,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   async function budget(me) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const set = await harnessOf(me), f = await fields(), b = await budgetOf(me, f, set, true), at = await idsOf(q, [harness.BORN.profile, harness.BORN.auto, harness.BORN.guard]);
-    const named = async id => id ? (await q(`SELECT handle, name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = $1`, [id]))[0] || null : null;
+    const named = async id => id ? (await mench.entities(q, { id }, `handle, name, coalesce(cover, '') AS cover`))[0] || null : null;
     // the member's guardrails (guard.js), as AI Usage says them: which masks are on by the names the ledger gives them, and how many words each list holds (never the words)
     const gs = await guard.of(me).catch(() => null), gu = gs ? gs.entities : {};
     const rules = !gs ? null : { profile: await named(at[harness.BORN.guard]), masks: guardRules.KINDS.filter(k => gs.kinds.has(k) && gu[k]).map(k => ({ handle: gu[k].handle, name: gu[k].name })),
@@ -404,10 +395,10 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     const lim = await limitsOf(me), each = await paidEach(me, f), all = await apps(), mine = new Set((await connections(q, me).catch(() => [])).map(c => N(c.app)));
     const appIds = [...new Set([...mine, ...lim.apps.keys(), ...[...each.apps.keys()].filter(id => each.apps.get(id) > 0)])].filter(id => all.some(a => a.id === id));
     const modelIds = [...new Set([...lim.models.keys(), ...[...each.models.keys()].filter(id => each.models.get(id) > 0 && !all.some(a => a.id === id))])];
-    const ids = [...appIds, ...modelIds], who = ids.length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = ANY($1::bigint[])`, [ids]) : [];
+    const ids = [...appIds, ...modelIds], who = ids.length ? await mench.entities(q, { id: ids }, `id, handle, name, coalesce(cover, '') AS cover`) : [];
     const said = (list, caps, spentOf) => list.map(id => { const u = who.find(x => N(x.id) === id); return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover, cap: caps.get(id) || null, spent: Math.round((spentOf.get(id) || 0) * 1e6) / 1e6 } : null; })
       .filter(Boolean).sort((x, y) => (y.cap ? 1 : 0) - (x.cap ? 1 : 0) || y.spent - x.spent || String(x.name).localeCompare(String(y.name)));
-    const T = lim.types, type = async id => id ? (await q(`SELECT handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about FROM mench.entities WHERE id = $1`, [id]))[0] || null : null;
+    const T = lim.types, type = async id => id ? (await mench.entities(q, { id }, `handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about`))[0] || null : null;
     return { ok: true, policy: set.policy, fallback: set.fallback, over: set.over, caps: b.caps, spent: { day: Math.round(b.spent.day * 1e6) / 1e6, week: Math.round((b.spent.week || 0) * 1e6) / 1e6, month: Math.round(b.spent.month * 1e6) / 1e6 }, state: b.state, which: b.which,
       limits: { apps: said(appIds, lim.apps, each.apps), models: said(modelIds, lim.models, each.models), app: await type(T[harness.BORN.appBudget]), model: await type(T[harness.BORN.modelBudget]) },
       alerts: set.alerts,
@@ -456,8 +447,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   // how many characters a model counts as one token, as the ledger says for it or, where it says nothing, for its maker's models; null: four, as anywhere
   async function perToken(f, id) {
     if (!f.perToken || !id) return null;
-    const [r] = await q(`SELECT l.value FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND (l.entity_out = $3 OR l.entity_out IN (SELECT a.entity_in FROM mench.links v JOIN mench.links a ON a.entity_out = v.entity_in AND a.type = $2 AND a.intent_in IS NULL AND a.intent_out IS NULL
-      WHERE v.entity_out = $3 AND v.type = $2 AND v.intent_in IS NULL AND v.intent_out IS NULL)) ORDER BY (l.entity_out = $3) DESC, l.id DESC LIMIT 1`, [N(f.perToken.id), INCLUDE, N(id)]), v = Number(r && r.value);
+    const [r] = await mench.links(q, { entity_in: N(f.perToken.id), type: INCLUDE, alone: true, if: '(l.entity_out = :id OR l.entity_out IN (SELECT a.entity_in FROM mench.links v JOIN mench.links a ON a.entity_out = v.entity_in AND a.type = :include AND a.intent_in IS NULL AND a.intent_out IS NULL WHERE v.entity_out = :id AND v.type = :include AND v.intent_in IS NULL AND v.intent_out IS NULL))', given: { id: N(id), include: INCLUDE } }, 'l.value', '(l.entity_out = :id) DESC, l.id DESC', 1), v = Number(r && r.value);
     return v >= 1 && v <= 8 ? v : null;
   }
   return { measured, fields, priceOf, spent, traces, firstToStand, hiddenCounts, split, standing, picksAll, pickBest, harnessOf, refsIn, paid, flying,

@@ -34,6 +34,7 @@
 //                     (for a first intent) or its message (for a later one). An intent somebody else wrote to look like one,
 //                     or an answer a stranger tacked on, is not read
 'use strict';
+const mench = require('../ledger');
 const together = require('../together');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const skill = require('../skills').reads({ SummarizeAGuestConversation: { needs: 'messages', may: 'language, title, app', both: true }, ShowAMessageOfAConversation: { needs: 'words', may: 'time, from them, a note, to them, who' }, TranslateAGuestConversation: { needs: 'language', holds: ['"messages"', '"n"', '"text"'] } });      // what a model is told, as the ledger has it
@@ -109,9 +110,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     for (const r of rows) Object.assign(r, { readAt: 0, unreadBy: false, priority: false, starred: false, snoozeUntil: 0, assigned: 0 });
     if (!k.ready || !rows.length) { for (const r of rows) { r.read = false; r.snoozed = false; } return; }
     const intents = rows.map(r => r.intent), by = new Map(rows.map(r => [r.intent, r])), who = await writersOf(me, sources);
-    for (const l of await q(`SELECT DISTINCT ON (l.intent_in, l.type) l.id, l.intent_in, l.type, l.entity_in, l.value FROM mench.links l
-        WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ANY($2::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.creator = ANY($3::bigint[]) ORDER BY l.intent_in, l.type, l.id DESC`,
-      [intents, [k.ConversationRead, k.ConversationPriority, k.ConversationSnoozed, k.ConversationAssigned], who])) {
+    for (const l of await mench.links(q, { intent_in: intents, type: [k.ConversationRead, k.ConversationPriority, k.ConversationSnoozed, k.ConversationAssigned], entity_out: mench.NONE, intent_out: mench.NONE, creator: who }, 'DISTINCT ON (l.intent_in, l.type) l.id, l.intent_in, l.type, l.entity_in, l.value', 'l.intent_in, l.type, l.id DESC')) {
       const r = by.get(N(l.intent_in)), t = N(l.type), v = String(l.value || '');
       if (!r) continue;
       if (t === k.ConversationRead) { r.readAt = N(v) || 0; r.unreadBy = !r.readAt; }
@@ -119,13 +118,13 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       else if (t === k.ConversationSnoozed) { r.snoozeUntil = Date.parse(v) || 0; r.snoozeAt = N(l.id); }
       else if (t === k.ConversationAssigned) r.assigned = v === 'assigned' ? N(l.entity_in) : 0;
     }
-    for (const l of await q(`SELECT DISTINCT ON (l.intent_in) l.intent_in, l.value FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.creator = $3 AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.intent_in, l.id DESC`, [intents, k.ConversationStarred, me.id])) {
+    for (const l of await mench.links(q, { intent_in: intents, type: k.ConversationStarred, creator: me.id, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT ON (l.intent_in) l.intent_in, l.value', 'l.intent_in, l.id DESC')) {
       const r = by.get(N(l.intent_in)); if (r) r.starred = String(l.value) === '1';
     }
     const t = now();
     // a conversation its app no longer has (apps/3900164.pmsimport.js markGone): marked by its connection. It waits for nobody
     const goneAt = N(((await engine.ids()).field || new Map()).get('DeletedAt'));
-    if (goneAt) for (const l of await q(`SELECT l.intent_in, l.value FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.entity_in = $2 AND l.type = $4 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.creator = ANY($3::bigint[])`, [intents, goneAt, [...new Set(sources.flatMap(s => [s.id, ...(s.kin || [])]))], MENTION])) { const r = by.get(N(l.intent_in)); if (r) r.gone = N(l.value) ? new Date(N(l.value) * 1000).toISOString().slice(0, 10) : '-'; }
+    if (goneAt) for (const l of await mench.links(q, { intent_in: intents, entity_in: goneAt, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, creator: [...new Set(sources.flatMap(s => [s.id, ...(s.kin || [])]))] }, 'l.intent_in, l.value')) { const r = by.get(N(l.intent_in)); if (r) r.gone = N(l.value) ? new Date(N(l.value) * 1000).toISOString().slice(0, 10) : '-'; }
     for (const r of rows) {
       r.snoozed = !r.done && r.snoozeUntil > t;
       const back = !r.snoozed && r.snoozeUntil && r.snoozeUntil <= t ? Math.floor(r.snoozeUntil / 1000) : 0;      // a snooze that ran out brings it back unread
@@ -141,12 +140,12 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const said = [...counts].sort().join(), key = r => r.tail + '|' + said, lack = rows.filter(r => !ends.has(key(r))); if (!lack.length) return ends;
     if (ends.size > 50000) ends.clear();
     const item = (p, at) => { const x = read(String(p.body || '')); return { way: x.way, by: trusted.has(N(p.creator)) ? 0 : N(p.creator), at, words: x.words }; };
-    const tails = new Map((await q(`SELECT id, creator, body FROM mench.intents WHERE id = ANY($1::bigint[])`, [lack.map(r => r.tail)])).map(p => [N(p.id), p])), deeper = [];
+    const tails = new Map((await mench.intents(q, { id: lack.map(r => r.tail) }, 'id, creator, body')).map(p => [N(p.id), p])), deeper = [];
     for (const r of lack) { const p = tails.get(r.tail), x = p && item(p, r.last); if (x && x.way !== 'note') ends.set(key(r), endOf([x], counts)); else deeper.push(r); }
     for (let i = 0; i < deeper.length; i += 200) { const part = deeper.slice(i, i + 200), of = new Map(part.map(r => [r.intent, []]));
       for (const m of await q(`SELECT t.id AS thread, l.num, p.creator, p.body FROM unnest($1::bigint[]) t(id) CROSS JOIN LATERAL (SELECT l.intent_in, l.num, l.id FROM mench.links l WHERE l.intent_out = t.id AND l.type = ${REPLY} AND ${ledgerOrder.WHEN('l')} AND l.creator = ANY($2::bigint[])
           ORDER BY l.num DESC, l.id DESC LIMIT ${DEEP}) l JOIN mench.intents p ON p.id = l.intent_in ORDER BY l.num DESC, l.id DESC`, [part.map(r => r.intent), [...trusted]])) of.get(N(m.thread)).push(item(m, N(m.num)));
-      const firsts = new Map((await q(`SELECT id, creator, body FROM mench.intents WHERE id = ANY($1::bigint[])`, [part.map(r => r.intent)])).map(p => [N(p.id), p]));
+      const firsts = new Map((await mench.intents(q, { id: part.map(r => r.intent) }, 'id, creator, body')).map(p => [N(p.id), p]));
       for (const r of part) { const list = of.get(r.intent), p = firsts.get(r.intent); if (p && list.length < DEEP) list.push(item(p, r.began)); ends.set(key(r), endOf(list, counts)); } }
     return ends;
   }
@@ -159,7 +158,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     if (lack.length) for (const l of await q(`SELECT l.intent_in, l.entity_in FROM mench.links l JOIN mench.links k ON k.entity_in = $3 AND k.entity_out = l.entity_in AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL
         WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NULL ORDER BY l.id`, [lack, MENTION, kind])) if (!bookingOf.has(N(l.intent_in))) bookingOf.set(N(l.intent_in), N(l.entity_in));
     const about = [...new Set(reviews.map(r => bookingOf.get(r.intent)).filter(b => b && !talks.has(threadOf.get(b))))];
-    if (about.length) for (const l of await q(`SELECT l.entity_in, l.intent_in FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NULL ORDER BY l.id`, [about, MENTION])) if (talks.has(N(l.intent_in))) threadOf.set(N(l.entity_in), N(l.intent_in));
+    if (about.length) for (const l of await mench.links(q, { entity_in: about, type: MENTION, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.NONE }, 'l.entity_in, l.intent_in', 'l.id')) if (talks.has(N(l.intent_in))) threadOf.set(N(l.entity_in), N(l.intent_in));
     for (const r of reviews) { const b = bookingOf.get(r.intent), to = b && talks.get(threadOf.get(b)); if (to) { (to.reviews || (to.reviews = [])).push(r); r.folded = true; } }
   }
   // How each thread stands: what waits, what is unread
@@ -243,9 +242,9 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       const ids = [...new Set(out.rows.map(r => r.listing).filter(Boolean))];
       if (ids.length) {
         const titles = await named(at, ids, trusted);
-        for (const u of await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [ids])) out.listings.set(N(u.id), { handle: u.handle, name: (titles.get(N(u.id)) || {}).text || M.KINDS.Listings.one() });
+        for (const u of await mench.entities(q, { id: ids }, 'id, handle')) out.listings.set(N(u.id), { handle: u.handle, name: (titles.get(N(u.id)) || {}).text || M.KINDS.Listings.one() });
       }
-      for (const u of await q(`SELECT id, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = ANY($1::bigint[])`, [kinds])) out.kinds.set(kindOf.get(N(u.id)), u.name);
+      for (const u of await mench.entities(q, { id: kinds }, `id, coalesce(nullif(name, ''), handle) AS name`)) out.kinds.set(kindOf.get(N(u.id)), u.name);
     }
     if (kept.size > 500) kept.clear();
     kept.set(me.id, out);
@@ -343,7 +342,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       groups = groups.map(x => ({ key: x.key, name: name(x.key), count: x.count, newest: new Date(x.newest * 1000).toISOString() }));
     }
     if (ids) {
-      const some = rows.slice(0, 5000), its = some.filter(r => !r.own), tags = its.length ? await q(`SELECT id, hashtag FROM mench.intents WHERE id = ANY($1::bigint[])`, [its.map(r => r.intent)]) : [], tagOf = new Map(tags.map(p => [N(p.id), p.hashtag])), called = some.length > its.length ? await own().tags(some.filter(r => r.own)) : new Map();
+      const some = rows.slice(0, 5000), its = some.filter(r => !r.own), tags = its.length ? await mench.intents(q, { id: its.map(r => r.intent) }, 'id, hashtag') : [], tagOf = new Map(tags.map(p => [N(p.id), p.hashtag])), called = some.length > its.length ? await own().tags(some.filter(r => r.own)) : new Map();
       return { ok: true, matching, tags: some.map(r => r.own ? called.get(r.key) : tagOf.get(r.intent)).filter(Boolean), cut: rows.length > some.length };
     }
     let start = 0;
@@ -351,7 +350,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     if (g && at) start = Math.min(rows.length, N(at[1]));
     else if (!g && m) { const l = N(m[1]), p = N(m[2]); rows = rows.filter(r => r.last < l || (r.last === l && r.no < p)); }
     const page = rows.slice(start, start + ROWS.inbox), brought = page.filter(r => !r.own), intentIds = [...new Set(brought.flatMap(r => [r.intent, r.tail]))], members = page.filter(r => r.own);
-    const [found, dressed] = await Promise.all([intentIds.length ? q(`SELECT id, hashtag, creator, body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [intentIds]) : [], members.length ? own().dress(me, members) : []]);
+    const [found, dressed] = await Promise.all([intentIds.length ? mench.intents(q, { id: intentIds, body: mench.SOME }, 'id, hashtag, creator, body') : [], members.length ? own().dress(me, members) : []]);
     const intents = new Map(found.map(p => [N(p.id), p])), dress = new Map(members.map((r, i) => [r.key, dressed[i]])), conns = new Set(ix.sources.flatMap(s => [s.id, ...(s.kin || [])]));
     const threads = [];
     for (const r of page) {
@@ -374,7 +373,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
 
   // The first intent of a thread this member reads, by its hashtag: its row of the index, or null.
   async function found(me, tag) {
-    const [p] = await q(`SELECT id, hashtag, creator, body FROM mench.intents WHERE lower(hashtag) = lower($1)`, [String(tag || '').replace(/^#/, '')]);
+    const [p] = await mench.intents(q, { named: String(tag || '').replace(/^#/, '') }, 'id, hashtag, creator, body');
     if (!p) return null;
     const ix = await index(me), row = ix.rows.find(r => r.intent === N(p.id));
     return row ? { ix, row, intent: p, source: ix.sources.find(s => s.id === row.source) } : null;
@@ -383,7 +382,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   async function named(at, ids, trusted) {
     const out = new Map(), fields = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'GuestName'].map(k => at.field.get(k)).filter(Boolean);
     if (!ids.length) return out;
-    for (const l of await q(`SELECT l.entity_in, l.entity_out, l.creator, l.value FROM mench.links l WHERE l.entity_out = ANY($1::bigint[]) AND l.entity_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC`, [ids, fields, trusted])) {
+    for (const l of await mench.links(q, { entity_out: ids, entity_in: fields, creator: trusted, type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, l.creator, l.value', 'l.id DESC')) {
       const rank = fields.indexOf(N(l.entity_in)), had = out.get(N(l.entity_out));
       if (had && had.rank <= rank) continue;
       if (l.value) out.set(N(l.entity_out), { rank, text: String(l.value) });
@@ -393,7 +392,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   // The stay a thread is about, of the reservation its first intent names: { in, out: when it begins and ends, guests, sure: it was confirmed }, or nothing
   async function stayOf(at, about, trusted) {
     const F = ['CheckInDate', 'CheckOutDate', 'GuestsCount'].map(k => N(at.field.get(k)) || 0), f = {}; if (!about.length || !F[0]) return null;
-    for (const l of await q(`SELECT l.entity_in, l.value FROM mench.links l WHERE l.entity_out = ANY($1::bigint[]) AND l.entity_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id`, [about, F, trusted])) f[F.indexOf(N(l.entity_in))] = String(l.value || '');
+    for (const l of await mench.links(q, { entity_out: about, entity_in: F, creator: trusted, type: INCLUDE, alone: true }, 'l.entity_in, l.value', 'l.id')) f[F.indexOf(N(l.entity_in))] = String(l.value || '');
     const when = v => (v ? Date.parse(/T/.test(v) ? v : v.slice(0, 10) + 'T12:00:00Z') : NaN), from = when(f[0]), to = when(f[1]); if (!Number.isFinite(from) || !Number.isFinite(to)) return null;
     const list = idsOf ? N((await idsOf(q, ['PMSReservationStatus']).catch(() => ({}))).pmsreservationstatus) : 0;
     const [s] = list ? await q(`SELECT coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.links l JOIN mench.links k ON k.entity_in = $2 AND k.entity_out = l.entity_in AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL JOIN mench.entities u ON u.id = l.entity_in
@@ -403,8 +402,8 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   // Who of the team looked at a thread, and when: each reading is a mark of its own (@ConversationRead), and what the marks before the last said stays in the ledger's history. [{ who, at, upto: the second it was read at }]
   async function readsOf(me, f) {
     const k = await markIds(), who = await writersOf(me, f.ix.sources), had = new Map(); if (!k.ConversationRead) return [];
-    const rows = (await q(`SELECT c.creator, c.time, c.value FROM mench.chains c WHERE c.intent_in = $1 AND c.type = $2 AND c.creator = ANY($3::bigint[]) AND c.value ~ '^[1-9][0-9]{8,11}$' ORDER BY c.id`, [f.row.intent, k.ConversationRead, who])).map(r => ({ who: N(r.creator), at: r.time, upto: N(r.value) }));
-    for (const u of rows.length ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...new Set(rows.map(r => r.who))]]) : []) had.set(N(u.id), { handle: u.handle, name: u.name, you: N(u.id) === me.id || undefined });
+    const rows = (await mench.chains(q, { intent_in: f.row.intent, type: k.ConversationRead, creator: who, value: { match: '^[1-9][0-9]{8,11}$' } }, 'c.creator, c.time, c.value', 'c.id')).map(r => ({ who: N(r.creator), at: r.time, upto: N(r.value) }));
+    for (const u of rows.length ? await mench.entities(q, { id: [...new Set(rows.map(r => r.who))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []) had.set(N(u.id), { handle: u.handle, name: u.name, you: N(u.id) === me.id || undefined });
     return rows.filter(r => had.has(r.who)).map(r => ({ ...r, ...had.get(r.who) }));
   }
   // One thread, opened: what it is about, and its items, the oldest first. A message says which way it went, who its service says sent it, and whose intent it is on the ledger; a line
@@ -417,12 +416,12 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const all = (await engine.threadRows(q, trusted, f.row.intent, f.source.id)).filter(r => r.blind);
     const cut = /^\d{1,6}$/.test(String(before || '')) ? Math.min(all.length, N(before)) : all.length, page = all.slice(Math.max(0, cut - ROWS.thread), cut), first = cut <= ROWS.thread ? 0 : page[0].at, next = cut < all.length ? all[cut].at : Infinity;
     const reviews = (f.row.reviews || []).filter(r => r.last >= first && r.last < next);
-    const intents = new Map((page.length ? await q(`SELECT id, hashtag, creator, body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [[...page.map(r => r.id), ...reviews.map(r => r.intent)]]) : []).map(p => [N(p.id), p]));
+    const intents = new Map((page.length ? await mench.intents(q, { id: [...page.map(r => r.id), ...reviews.map(r => r.intent)], body: mench.SOME }, 'id, hashtag, creator, body') : []).map(p => [N(p.id), p]));
     const entities = new Map(), who = [...new Set([...intents.values()].map(p => N(p.creator)))];
     // what the first intent names: the things the thread is about (a guest, a booking, a listing), and whom its messages are for
-    const refs = (await q(`SELECT l.intent_in, l.entity_in FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NULL ORDER BY ${ledgerOrder.LEADS('l')}`, [[f.row.intent, ...page.map(r => r.id)], MENTION]));
+    const refs = (await mench.links(q, { intent_in: [f.row.intent, ...page.map(r => r.id)], type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.NONE }, 'l.intent_in, l.entity_in', ledgerOrder.LEADS('l')));
     const about = [...new Set(refs.filter(l => N(l.intent_in) === f.row.intent).map(l => N(l.entity_in)))].filter(id => id !== at.done);
-    for (const u of await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...new Set([...who, ...about, ...refs.map(l => N(l.entity_in))])]])) entities.set(N(u.id), u);
+    for (const u of await mench.entities(q, { id: [...new Set([...who, ...about, ...refs.map(l => N(l.entity_in))])] }, `id, handle, name, coalesce(cover, '') AS cover`)) entities.set(N(u.id), u);
     const opaque = id => { const u = entities.get(id); return !!u && /^S[0-9a-f]{14}$/.test(u.handle); };
     const [titles, stay, reads] = await Promise.all([named(at, [...entities.keys()].filter(opaque), trusted), f.row.kind === 'Conversations' ? stayOf(at, about.filter(opaque), trusted) : null, readsOf(me, f)]);
     const said = id => { const u = entities.get(id); return u ? { handle: u.handle, name: (titles.get(id) || {}).text || u.name || u.handle, cover: u.cover, kind: opaque(id) ? u.name || '' : '' } : null; };
@@ -450,17 +449,17 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       ...(await asidesOf(me, f, all.length ? all[all.length - 1].id : 0)), primary: await primaryOf(me), spoken: spoken || undefined };
   }
   // what a connection and its spaces are called: who may read what it brought in
-  const namesOf = async ids => { const at = new Map((await q(`SELECT id, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = ANY($1::bigint[])`, [ids.map(N)])).map(u => [N(u.id), u.name])); return ids.map(id => at.get(N(id))).filter(Boolean); };
+  const namesOf = async ids => { const at = new Map((await mench.entities(q, { id: ids.map(N) }, `id, coalesce(nullif(name, ''), handle) AS name`)).map(u => [N(u.id), u.name])); return ids.map(id => at.get(N(id))).filter(Boolean); };
   // What was made of a thread: its newest summary (stale where newer messages came since), and the languages it was put into
   async function asidesOf(me, f, newest) {
     const k = await markIds();
     if (!k.ConversationAside) return {};
-    const links = await q(`SELECT l.intent_in, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l WHERE l.type = $1 AND l.intent_out = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND (l.value LIKE 'summary:%' OR l.value LIKE 'translation:%') ORDER BY l.id DESC LIMIT 60`, [k.ConversationAside, f.row.intent]);      // (where Genie AI's readings stand is said by links of this type too, apps/7704294.js: they are not asked for here)
+    const links = await mench.links(q, { type: k.ConversationAside, intent_out: f.row.intent, entity_in: mench.NONE, entity_out: mench.NONE, if: `(l.value LIKE 'summary:%' OR l.value LIKE 'translation:%')` }, 'l.intent_in, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time', 'l.id DESC', 60);      // (where Genie AI's readings stand is said by links of this type too, apps/7704294.js: they are not asked for here)
     const sum = links.find(l => /^summary:/.test(String(l.value || ''))), langs = [...new Set(links.map(l => (/^translation:([a-z-]{2,8}):/.exec(String(l.value || '')) || [])[1]).filter(Boolean))];
     let summary;
     if (sum) {
-      const [p] = await q(`SELECT p.hashtag, p.body, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.intents p JOIN mench.entities u ON u.id = p.creator WHERE p.id = $1 AND p.body IS NOT NULL`, [N(sum.intent_in)]);
-      const [nt] = newest ? await q(`SELECT hashtag FROM mench.intents WHERE id = $1`, [newest]) : [];
+      const [p] = await mench.intents(q, { with: { u: 'creator' }, id: N(sum.intent_in), body: mench.SOME }, `p.hashtag, p.body, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`);
+      const [nt] = newest ? await mench.intents(q, { id: newest }, 'hashtag') : [];
       if (p) summary = { text: asideText(p.body), hashtag: p.hashtag, by: { handle: p.handle, name: p.name }, time: sum.time ? new Date(sum.time).toISOString() : null, stale: !!nt && String(sum.value).slice(8) !== nt.hashtag };
     }
     return { summary, translated: langs };
@@ -476,7 +475,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   async function primaryOf(me) {
     const L = await pub.languages(q);
     if (!me || !L.ids.size) return null;
-    const [l] = await q(`SELECT entity_in FROM mench.links WHERE entity_out = $1 AND type = ANY($2::bigint[]) AND entity_in = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [me.id, [INCLUDE, PIN_ENTITY], [...L.ids]]);
+    const [l] = await mench.links(q, { entity_out: me.id, type: [INCLUDE, PIN_ENTITY], entity_in: [...L.ids], alone: true }, 'entity_in', 'id + 0 DESC', 1);
     const x = l ? L.byId.get(N(l.entity_in)) : null;
     return x ? { handle: x.handle, name: x.name, code: x.code || 'en' } : null;
   }
@@ -492,10 +491,10 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const to = [...L.byId.values()].find(x => x.handle.toLowerCase() === want || x.code === want);
     if (!to) throw new Say(Sx('SayChooseALanguage', "Choose a language"));
     await together(pool, async run => {
-      const had = await run(`SELECT id, entity_in FROM mench.links WHERE entity_out = $1 AND creator = $1 AND type = ANY($2::bigint[]) AND entity_in = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [me.id, [INCLUDE, PIN_ENTITY], [...L.ids]]);
+      const had = await mench.links(run, { entity_out: me.id, creator: me.id, type: [INCLUDE, PIN_ENTITY], entity_in: [...L.ids], alone: true }, 'id, entity_in', 'id');
       if (!(had.length === 1 && N(had[0].entity_in) === to.id)) {
-        for (const l of had) await run(`SELECT mench.append($1, $2, ${VOID}, p_voids => $3)`, [site.id, me.id, N(l.id)]);
-        await run(`SELECT mench.append($1, $2, ${INCLUDE}, p_entity_in => $3, p_entity_out => $4)`, [site.id, me.id, to.id, me.id]);
+        for (const l of had) await mench.takeBack(run, site.id, me.id, N(l.id));
+        await mench.write(run, site.id, me.id, INCLUDE, { entity_in: to.id, entity_out: me.id });
       }
     });
     log('[inbox] member ' + me.id + ' made ' + to.name + ' their primary language');
@@ -505,19 +504,19 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   // A thread's messages as an AI app is given them, oldest first: who wrote each, which way it went, when, and what it said
   async function wordsOf(f, most) {
     const all = (await engine.threadRows(q, [f.source.id, ...f.source.kin], f.row.intent, f.source.id)).filter(r => r.blind).slice(-most);
-    const intents = new Map((all.length ? await q(`SELECT id, hashtag, body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [all.map(r => r.id)]) : []).map(p => [N(p.id), p]));
+    const intents = new Map((all.length ? await mench.intents(q, { id: all.map(r => r.id), body: mench.SOME }, 'id, hashtag, body') : []).map(p => [N(p.id), p]));
     const out = [];
     for (const r of all) { const p = intents.get(r.id); if (!p) continue; const x = read(await open(p)); out.push({ tag: p.hashtag, way: x.way, who: x.who, time: r.at ? new Date(r.at * 1000).toISOString() : '', text: x.words }); }
     return out;
   }
   // the lines that limit a thread to its readers: what limits its first intent
   async function limitsOf(f) {
-    return (await q(`SELECT u.handle FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = $1 AND l.type = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id`, [f.row.intent, ONLY])).map(r => ';@' + r.handle);
+    return (await mench.links(q, { with: { u: 'entity_in' }, intent_in: f.row.intent, type: ONLY, entity_out: mench.NONE, intent_out: mench.NONE }, 'u.handle', 'l.id')).map(r => ';@' + r.handle);
   }
-  const handlesOf = async ids => new Map((await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [ids.filter(Boolean)])).map(u => [N(u.id), u.handle]));
+  const handlesOf = async ids => new Map((await mench.entities(q, { id: ids.filter(Boolean) }, 'id, handle')).map(u => [N(u.id), u.handle]));
   const asideLink = async (site, me, from, to, value) => {
     const k = await markIds();
-    await q(`SELECT mench.append($1, $2, $3, p_intent_in => $4, p_intent_out => $5, p_value => $6)`, [site.id, me.id, k.ConversationAside, from, to, value]);
+    await mench.write(q, site.id, me.id, k.ConversationAside, { intent_in: from, intent_out: to, value });
   };
   const person = me => { if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first")); if (me.viaKey) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteDoesThat', "Only a person signed in on the {site} does that")); };
 
@@ -550,9 +549,9 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   async function translated(f, code) {
     const k = await markIds(), out = new Map();
     if (!k.ConversationAside) return out;
-    const links = await q(`SELECT l.intent_in, l.value FROM mench.links l WHERE l.type = $1 AND l.intent_out = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND l.value LIKE $3 ORDER BY l.id`, [k.ConversationAside, f.row.intent, 'translation:' + code + ':%']);
+    const links = await mench.links(q, { type: k.ConversationAside, intent_out: f.row.intent, entity_in: mench.NONE, entity_out: mench.NONE, value: { like: 'translation:' + code + ':%' } }, 'l.intent_in, l.value', 'l.id');
     if (!links.length) return out;
-    const intents = new Map((await q(`SELECT id, body FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [links.map(l => N(l.intent_in))])).map(p => [N(p.id), p.body]));
+    const intents = new Map((await mench.intents(q, { id: links.map(l => N(l.intent_in)), body: mench.SOME }, 'id, body')).map(p => [N(p.id), p.body]));
     for (const l of links) {
       const tags = String(l.value).split(':').slice(2).join(':').split(',').filter(Boolean), blocks = asideText(intents.get(N(l.intent_in)) || '').split(/\n———\n/);
       tags.forEach((t, i) => { if (blocks[i] !== undefined && blocks[i].trim()) out.set(t, blocks[i].trim()); });
@@ -592,7 +591,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   // the conversations a request names: threads by their hashtag, and the member's own by who is in them ("@Ana+@Bo")
   const named$ = body => { const all = [...new Set((Array.isArray(body.threads) ? body.threads : [body.thread]).map(t => String(t || '').replace(/^#/, '')))].slice(0, 100); return { tags: all.filter(t => /^[A-Za-z0-9]{1,55}$/.test(t)), talks: all.filter(t => /^@[A-Za-z0-9_]{1,80}(\+@[A-Za-z0-9_]{1,80})*$/.test(t)) }; };
   // Pending by hand: a snooze that ran out this moment. One that was done is not any more
-  async function back(run, site, me, k, r) { if (r.done) await engine.retag(run, site.id, me.id, r.intent, false); await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_in => $5, p_value => $6)`, [site.id, me.id, k.ConversationSnoozed, me.id, r.intent, new Date(now() - 1000).toISOString()]); }
+  async function back(run, site, me, k, r) { if (r.done) await engine.retag(run, site.id, me.id, r.intent, false); await mench.write(run, site.id, me.id, k.ConversationSnoozed, { entity_in: me.id, intent_in: r.intent, value: new Date(now() - 1000).toISOString() }); }
   // A person marks threads: read or unread, priority or not, starred or not (their own), snoozed until a time (it counts
   // as done until then: a done thread is made pending first, so that it comes back), or given to a team entity Genie is on
   // for of its connection, or to no one. Refused through an API key, as done is. { threads, do, hours | until, to }
@@ -635,7 +634,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       const value = { read: String(Math.floor(now() / 1000)), unread: '0', priority: '1', unpriority: '0', star: '1', unstar: '0', snooze: new Date(until).toISOString(), unsnooze: new Date(now() - 1000).toISOString(), assign: 'assigned', unassign: 'unassigned' }[what];
       await together(pool, async run => {
         if (what === 'snooze' && r.done) await engine.retag(run, site.id, me.id, r.intent, false);      // snoozed: done until its time, then back
-        await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_in => $5, p_value => $6)`, [site.id, me.id, type, to ? N(to.id) : me.id, r.intent, value || null]);
+        await mench.write(run, site.id, me.id, type, { entity_in: to ? N(to.id) : me.id, intent_in: r.intent, value: value || null });
         if (what === 'unread' && !r.waits) await back(run, site, me, k, r);      // (what is unread waits: it stays pending until it is done or answered)
       });
       out.changed++;
@@ -663,8 +662,8 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
         if (!on) { if (!f.row.done && f.row.waits) return 0; if (k.ConversationSnoozed) { await back(run, site, me, k, f.row); return 1; } return engine.retag(run, site.id, me.id, f.row.intent, false); }
         for (const r of [f.row, ...(f.row.reviews || [])]) if (!r.done) n += await engine.retag(run, site.id, me.id, r.intent, true);
         // done, said by a person, ends a snooze, and an unread by hand
-        if (k.ConversationSnoozed && f.row.snoozeUntil) { await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_in => $5, p_value => NULL)`, [site.id, me.id, k.ConversationSnoozed, me.id, f.row.intent]); n++; }
-        if (k.ConversationRead && f.row.unreadBy) { await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_in => $5, p_value => $6)`, [site.id, me.id, k.ConversationRead, me.id, f.row.intent, String(Math.floor(now() / 1000))]); n++; }
+        if (k.ConversationSnoozed && f.row.snoozeUntil) { await mench.write(run, site.id, me.id, k.ConversationSnoozed, { entity_in: me.id, intent_in: f.row.intent }); n++; }
+        if (k.ConversationRead && f.row.unreadBy) { await mench.write(run, site.id, me.id, k.ConversationRead, { entity_in: me.id, intent_in: f.row.intent, value: String(Math.floor(now() / 1000)) }); n++; }
         return n;
       });
       if (n) { out.changed++; out.chains += n; }
@@ -683,10 +682,10 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     if (!me || !ids.length) return [];
     const ix = await index(me), mine = new Map(ix.rows.filter(r => r.kind === 'Conversations').map(r => [r.intent, r]));
     if (!mine.size) return [];
-    const named = await q(`SELECT DISTINCT l.intent_in AS intent, l.entity_in AS entity FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL`, [ids, MENTION]);
+    const named = await mench.links(q, { entity_in: ids, type: MENTION, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT l.intent_in AS intent, l.entity_in AS entity');
     const hit = new Map(); for (const x of named) { const p = N(x.intent); if (!mine.has(p)) continue; (hit.get(p) || hit.set(p, new Set()).get(p)).add(N(x.entity)); }
     if (!hit.size) return [];
-    const tags = new Map((await q(`SELECT id, hashtag FROM mench.intents WHERE id = ANY($1::bigint[])`, [[...hit.keys()]])).map(p => [N(p.id), p.hashtag]));
+    const tags = new Map((await mench.intents(q, { id: [...hit.keys()] }, 'id, hashtag')).map(p => [N(p.id), p.hashtag]));
     return [...hit].map(([p, us]) => ({ tag: tags.get(p), time: mine.get(p).last ? new Date(mine.get(p).last * 1000).toISOString() : null, names: [...us], done: !mine.get(p).waits, rank: us.has(ids[0]) ? 0 : 1, last: mine.get(p).last }))
       .filter(x => x.tag).sort((a, b) => a.rank - b.rank || b.last - a.last).slice(0, 10).map(({ rank, last, ...x }) => x);
   }

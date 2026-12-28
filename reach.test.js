@@ -1,6 +1,6 @@
 // Tests for reach.js: who may still be written to, and what became of what was sent. Run: node reach.test.js
 'use strict';
-const assert = require('assert'), crypto = require('crypto');
+const assert = require('assert'), { fits, writes } = require('./tools/standin'), crypto = require('crypto');
 const sitekey = require('./sitekey'), mail = require('./mail');
 require('./skills').stub();
 const T = { EmailStopped: 11, EmailBounced: 12, EmailReported: 13, TextStopped: 14, SignInText: 15, EmailsYouGet: 20, AWS: 30, twilio: 31 }, HOME = 2, VOID = 44395;
@@ -9,17 +9,11 @@ const KINDS = [{ key: 'messages', id: 21, name: 'Messages', about: 'Someone <wro
 function make({ members = {} } = {}) {
   const L = { links: [], n: 100, log: [] };
   const run = async (sql, a = []) => {
-    if (/mench\.append/.test(sql)) { const [, by, type, from, to, intent, num, value, voids] = a; if (type === VOID) L.links = L.links.filter(l => l.id !== voids); else L.links.push({ id: ++L.n, creator: by, type, entity_in: from, entity_out: to, intent_in: intent, num, value }); return [{}]; }
-    if (/l\.entity_out = ANY\(\$1::bigint\[\]\) AND l\.type = \$2/.test(sql)) return L.links.filter(l => a[0].includes(l.entity_out) && l.type === a[1]);
-    if (/SELECT l\.value FROM mench\.links l WHERE l\.entity_in = ANY/.test(sql)) return L.links.filter(l => a[0].includes(l.entity_in) && (!a[1] || l.entity_out === a[1]));
-    if (/FROM mench\.links l WHERE l\.entity_out = \$1 AND l\.type = \$2/.test(sql)) return L.links.filter(l => l.entity_out === a[0] && l.type === a[1]);
-    if (/l\.entity_in = ANY\(\$1::bigint\[\]\) AND l\.num = \$2/.test(sql)) return L.links.filter(l => a[0].includes(l.entity_in) && l.num === a[1]);
-    if (/l\.num = \$2 AND l\.entity_out = \$3/.test(sql)) return L.links.filter(l => l.entity_in === a[0] && l.num === a[1] && l.entity_out === a[2]);
-    if (/l\.entity_in = \$1 AND l\.num = \$2/.test(sql)) return L.links.filter(l => l.entity_in === a[0] && l.num === a[1]).reverse();
+    const wrote = writes(sql, a, c => { if (c.type === VOID) L.links = L.links.filter(l => l.id !== c.voids); else L.links.push({ id: ++L.n, creator: c.by, entity_in: null, entity_out: null, intent_in: null, num: null, value: null, ...c }); return L.n; }); if (wrote) return wrote;
     if (/GROUP BY 1/.test(sql)) { const m = new Map(); for (const l of L.links.filter(x => x.entity_in === a[0])) m.set(l.value, (m.get(l.value) || 0) + 1); return [...m].map(([value, n]) => ({ value, n })); }
     if (/count\(\*\)/.test(sql)) { const n = L.links.filter(l => l.entity_in === a[0]).length; return [{ n, late: n }]; }
     if (/^(BEGIN|COMMIT|ROLLBACK|SELECT pg_advisory)/.test(sql) || /FROM mench\.(entities|intents)/.test(sql)) return [];
-    throw new Error('not expected: ' + sql.slice(0, 120));
+    const rows = L.links.filter(fits(sql, a)); return / DESC/.test(sql) ? rows.reverse() : rows;
   };
   const pool = { connect: async () => ({ query: async (s, a) => ({ rows: await run(s, a) }), release() {} }) }, key = Buffer.alloc(32, 7);
   const reach = require('./reach')({ q: run, pool, keys: async () => ({ index: key }), sitekey, sign: async t => crypto.createHmac('sha256', key).update(t).digest('base64url'), home: HOME, menu: async () => KINDS,

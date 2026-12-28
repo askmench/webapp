@@ -63,7 +63,7 @@ const waits = [(async () => {
   const asked = [];
   const q = async (sql, args) => {
     asked.push(sql);
-    if (/FROM mench\.entities WHERE lower\(handle\)/.test(sql)) return entities[String(args[0]).toLowerCase()] ? [entities[String(args[0]).toLowerCase()]] : [];
+    if (/FROM mench\.entities u WHERE lower\(u\.handle\)/.test(sql)) return entities[String(args[0]).toLowerCase()] ? [entities[String(args[0]).toLowerCase()]] : [];
     if (/SELECT EXISTS/.test(sql)) return [{ yes: Object.values(intents).some(p => args[2] || p.creator === args[3]) }];
     if (/count\(DISTINCT/.test(sql)) return [{ n: Object.keys(intents).length }];
     if (/ORDER BY p\.id DESC/.test(sql)) return Object.values(intents).filter(p => args[2] || p.creator === args[3]).sort((a, b) => b.id - a.id).map(p => ({ ...p, title: p.body.split('\n')[0] }));

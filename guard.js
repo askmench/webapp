@@ -23,6 +23,7 @@
 // check. When a rule changes what is sent, the answer says so on a line of its own, as it says its token counts; when
 // one stops an intent from being sent, a link of the hidden type @FailedAnswer at the intent names the rule.
 'use strict';
+const mench = require('./ledger');
 const { made } = require('./memory');
 const { INCLUDE, PIN_ENTITY } = require('./ids');
 const N = Number;
@@ -122,7 +123,7 @@ function masker(rules) {
 module.exports = ({ q, idsOf, PLACED = [INCLUDE, PIN_ENTITY], log = () => {} }) => {
   // the entities the rules are kept under, found by the handles they were born with: { mask: { id, handle, name }, ... }
   const entities = () => made('the entities of the guardrails', async () => {
-    const at = await idsOf(q, Object.values(BORN)), ids = Object.values(at), rows = ids.length ? await q(`SELECT id, handle, name FROM mench.entities WHERE id = ANY($1::bigint[])`, [ids]) : [], by = {};
+    const at = await idsOf(q, Object.values(BORN)), ids = Object.values(at), rows = ids.length ? await mench.entities(q, { id: ids }, 'id, handle, name') : [], by = {};
     for (const [k, born] of Object.entries(BORN)) { const r = rows.find(x => N(x.id) === at[born]); if (r) by[k] = { id: N(r.id), handle: r.handle, name: r.name || r.handle }; }
     return by;
   });
@@ -133,7 +134,7 @@ module.exports = ({ q, idsOf, PLACED = [INCLUDE, PIN_ENTITY], log = () => {} }) 
     const U = await entities(), none = { kinds: new Set(), words: [], never: [], neverAnswer: [], entities: U, any: false };
     const ids = Object.values(U).map(u => u.id);
     if (!me || !ids.length) return none;
-    const rows = await q(`SELECT l.entity_in, l.value FROM mench.links l WHERE l.entity_out = ANY($1::bigint[]) AND l.entity_in = ANY($2::bigint[]) AND l.type = ANY($3) AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id`, [[me.id, ...also.map(N).filter(Boolean)], ids, PLACED]);
+    const rows = await mench.links(q, { entity_out: [me.id, ...also.map(N).filter(Boolean)], entity_in: ids, type: PLACED, alone: true }, 'l.entity_in, l.value', 'l.id');
     const on = k => !!U[k] && rows.some(r => N(r.entity_in) === U[k].id), list = k => U[k] ? listOf(rows.filter(r => N(r.entity_in) === U[k].id).map(r => r.value || '').join('\n')) : [];
     const out = { kinds: new Set(KINDS.filter(on)), words: list('words'), never: list('never'), neverAnswer: list('neverAnswer'), entities: U };
     out.any = out.kinds.size > 0 || out.words.length > 0 || out.never.length > 0 || out.neverAnswer.length > 0;

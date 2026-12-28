@@ -43,6 +43,7 @@
    (apps/7704294.js), an agent a person on WhatsApp (apps/3541686.messaging.js). They are told of an entity what everyone may read, and of that
    only what those wrote who speak for it (`by`). How a model is told of an entity is a skill,
    #ShowWhatAnEntityHolds. */
+const mench = require('./ledger');
 const { made } = require('./memory');
 const ledgerOrder = require('./ledgerorder');
 const spaces = require('./spaces');
@@ -102,9 +103,9 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   // What the ledger says of context, read from memory: { about, kept: the types of link, ends: [[a list, its steps, does a value count]], rooms, depths: how far, as the ledger names the choices }
   const known = () => made('what the ledger says of context', async () => {
     const at = await idsOf(q, [...Object.values(BORN), ...DEPTHS]), id = h => N(at[h.toLowerCase()]) || 0;
-    const listed = async of => (of ? q(`SELECT l.entity_out AS id, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [of, INCLUDE]) : []);
+    const listed = async of => (of ? mench.links(q, { entity_in: of, type: INCLUDE, alone: true }, 'l.entity_out AS id, l.value', ledgerOrder.UNDER('l')) : []);
     const links = (await listed(id(BORN.links))).map(r => N(r.id)), far = await listed(id(BORN.depth)), rooms = new Map(far.map(r => [N(r.id), parseInt(r.value, 10) || 0]));
-    const face = new Map((far.length ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, split_part(coalesce(bio, ''), E'\\n', 1) AS about FROM mench.entities WHERE id = ANY($1::bigint[])`, [[id(BORN.depth), ...far.map(r => N(r.id))]]) : []).map(u => [N(u.id), { handle: u.handle, name: u.name, about: u.about }]));
+    const face = new Map((far.length ? await mench.entities(q, { id: [id(BORN.depth), ...far.map(r => N(r.id))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name, split_part(coalesce(bio, ''), E'\\n', 1) AS about`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name, about: u.about }]));
     return { about: links.length ? links.filter(t => !LIMITS.includes(t)) : [MENTION], kept: links.filter(t => LIMITS.includes(t)), named: id(BORN.named), skill: id(BORN.skill),
       ends: (await listed(id(BORN.ends))).map(r => [N(r.id), parseInt(r.value, 10) || 1, / any$/.test(String(r.value || ''))]), rooms: DEPTHS.map(h => rooms.get(id(h)) || ROOMS.usual), depths: face.has(id(BORN.depth)) && DEPTHS.every(h => face.has(id(h))) ? { ...face.get(id(BORN.depth)), choices: DEPTHS.map(h => face.get(id(h))) } : null };
   });
@@ -165,7 +166,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   /* The tree an intent starts, as its reader sees it: { text, files, ids, intents, levels }. Every intent it leads on to and every one those lead on to,
      numbered by its place, with its words as written (its references are part of what they say). `leads`: a draft has no links yet, so what its words lead to is handed in */
   async function tree(me, p, them) {
-    const top = Array.isArray(p.leads) ? p.leads.map(N) : (await q(`SELECT l.intent_out AS id FROM mench.links l WHERE l.intent_in = $1 AND l.type = ${NEXT} AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY ${ledgerOrder.LEADS('l')}`, [N(p.id)])).map(r => N(r.id));
+    const top = Array.isArray(p.leads) ? p.leads.map(N) : (await mench.links(q, { intent_in: N(p.id), type: NEXT, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_out AS id', ledgerOrder.LEADS('l'))).map(r => N(r.id));
     const d = await down(top, them, { not: [N(p.id)] }); if (!d.rows.size) return { text: '', files: [], ids: [], intents: 0, levels: 0 };
     const words = await wordsOf(d, me), shows = await files([...words.keys()]), lines = [], all = [], ids = [], placed = new Map(); let left = MOST.treeChars, short = 0, levels = 0;
     const walk = (id, place, depth) => {
@@ -188,7 +189,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   /* ---------- entities ---------- */
   // Who speaks for an entity: itself, whoever made it, and of a project whoever runs it. What they pin to it is told first, and what they correct stands
   const runnersOf = u => new Set([u.id, N(u.creator), ...(spaces.held().byId.has(u.id) ? spaces.runners(spaces.held(), u.id) : [])].filter(Boolean));
-  const readEntities = async (ids, reader = 0) => { const at = new Map((ids.length ? await q(`SELECT u.id, u.creator, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio FROM mench.entities u WHERE u.id = ANY($1::bigint[]) AND ${MAY_SEE('u', reader)}`, [ids]) : []).map(r => [N(r.id), { ...r, id: N(r.id) }])); return ids.map(id => at.get(N(id))).filter(Boolean); };
+  const readEntities = async (ids, reader = 0) => { const at = new Map((ids.length ? await mench.entities(q, { id: ids, if: MAY_SEE('u', reader) }, `u.id, u.creator, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio`) : []).map(r => [N(r.id), { ...r, id: N(r.id) }])); return ids.map(id => at.get(N(id))).filter(Boolean); };
   // The entities these intents reference, in the order they name them (`most`: those most of them name first), without the site's own parts and what only is a file: [id]
   async function namedBy(ids, { most = 0 } = {}) {
     if (!ids.length) return []; await spaces.now(); const k = await known();
@@ -219,7 +220,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   // What stands under it, in the ledger's order, what shares a word with the question first: { n, list }. The people of a project are for those who open it to know, and what a connection brought in for those who read that connection (`knows`)
   async function underOf(u, { me, them, want, knows }) {
     if ((spaces.held().byId.has(u.id) && (them.open || them.far || !them.who.every(w => { const s = spaces.stand(spaces.held(), w); return s.opens.has(u.id) || s.runs.has(u.id); }))) || (imported(u.handle) && !knows)) return { n: 0, list: [] };
-    const rows = await q(`SELECT u.id, u.handle, u.name, coalesce(u.bio, '') AS bio, count(*) OVER () AS n FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.entity_out <> $1 AND ${MAY_SEE('u', 0)} ORDER BY ${ledgerOrder.UNDER('l')} LIMIT 400`, [u.id, INCLUDE]); if (!rows.length) return { n: 0, list: [] };
+    const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: u.id, type: INCLUDE, alone: true, entity_out: { not: u.id }, if: MAY_SEE('u', 0) }, `u.id, u.handle, u.name, coalesce(u.bio, '') AS bio, count(*) OVER () AS n`, ledgerOrder.UNDER('l'), 400); if (!rows.length) return { n: 0, list: [] };
     const met = r => ([...naming.keysOf(spaced(r.handle) + ' ' + (r.name || ''))].some(w => want.has(w)) ? 0 : 1), few = rows.map((r, i) => [met(r), i, r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, MOST.under).map(x => x[2]); if (knows) await titles(few, me).catch(() => {});
     return { n: N(rows[0].n), ids: rows.map(r => N(r.id)), list: few.filter(r => r.title || !imported(r.handle)).map(r => ({ id: N(r.id), one: r.handle, 'its name': (r.title || r.name || '') !== r.handle ? oneLine(r.title || r.name, 60) : '', 'its about': imported(r.handle) ? '' : oneLine(r.bio.split('\n')[0], MOST.line) })) };
   }
@@ -278,7 +279,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     // what AI models answered comes last, in short, and few of it: what shares words with the question first, then the newest
     const near = new Map(rank(asked, answered.map(id => ({ id, title: titleOf(words.get(id)), text: words.get(id) })), above).map(r => [r.doc.id, r.score]));
     for (const id of answered.sort((a, b) => (near.get(b) || 0) - (near.get(a) || 0) || b - a).slice(0, MOST.answers)) { if (left < 160) break; const t = oneLine(words.get(id), Math.min(MOST.short, left - 60)); ids.add(id); put(id, t.length + 60, () => say(id, t)); }
-    const when = new Map((list.length ? await q(`SELECT id, time FROM mench.chains WHERE id = ANY($1::bigint[])`, [list.map(x => x.version)]) : []).map(r => [N(r.id), new Date(r.time).toISOString()])); for (const x of list) { x.time = when.get(x.version) || ''; x.when = x.time.slice(0, 10); }      // (a model is told the day, and the page says it in its reader's own time)
+    const when = new Map((list.length ? await mench.chains(q, { id: list.map(x => x.version) }, 'id, time') : []).map(r => [N(r.id), new Date(r.time).toISOString()])); for (const x of list) { x.time = when.get(x.version) || ''; x.when = x.time.slice(0, 10); }      // (a model is told the day, and the page says it in its reader's own time)
     return { list, n, here: at.length, ids: [...ids], tops: at, more: found.length >= MOST.scan };
   }
   /* What an entity holds, as a model is told it: { id, handle, name, text, ids: the intents told, tops, entities: the entities it names, chars, n }.
@@ -295,7 +296,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     const own = naming.keysOf(spaced(u.handle) + ' ' + u.name), want = new Set([...naming.keysOf(asked)].filter(w => !own.has(w))), more = new Set([...naming.keysOf(said)].filter(w => !own.has(w) && !want.has(w))), either = more.size ? new Set([...want, ...more]) : want;      // (every one of its intents names it: the words of its own name choose none of them)
     const fields = asker ? [] : await fieldsOf(u, { me, them, want: either }), knows = brought && fields.length > 0;
     if (brought) { const row = { id: u.id, handle: u.handle }; if (knows) await titles([row], me).catch(() => {}); u = { ...u, name: row.title || u.name, bio: '' }; }      // what a connection brought in has one name and one description for everybody: its own are among its fields
-    const over = asker ? [] : await q(`SELECT u.id, u.handle, u.name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.entity_out = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND coalesce(l.value, '') = '' ORDER BY l.id LIMIT 60`, [u.id, INCLUDE]), part = await parts(over.map(r => N(r.id)));
+    const over = asker ? [] : await mench.links(q, { with: { u: 'entity_in' }, entity_out: u.id, type: INCLUDE, alone: true, if: `coalesce(l.value, '') = ''` }, 'u.id, u.handle, u.name', 'l.id', 60), part = await parts(over.map(r => N(r.id)));
     const say = { entity: u.handle, name: u.name !== u.handle ? oneLine(u.name, 80) : '', asks: asker, about: oneLine(u.bio, MOST.card), above: over.filter(r => !part.has(N(r.id)) && N(r.id) !== u.id).slice(0, 6).map(r => '@' + r.handle).join(', '), fields: [] };
     let left = room - say.about.length - say.above.length - 80; const chars = () => room - left;
     for (const f of fields) { const s = f.field.length + f.value.length + 3; if (room - left + s > Math.max(1200, room * 0.4) || (skip && skip(f.field + ' ' + f.value))) continue; left -= s; say.fields.push(f); }
@@ -343,14 +344,13 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   async function toldAt(site, me, answer, told, perMillion = null) {
     const type = await toldType(), list = (told || []).filter(x => x.entity || x.intent); if (!type || !me || !answer || !answer.id || !list.length) return 0;
     const value = c => String(Math.round(c)) + (perMillion === null || perMillion === undefined ? '' : ' ' + (Math.ceil(c / 4) * N(perMillion) / 1e6).toFixed(6));
-    return N((await q(`SELECT count(mench.append($1, $2, $3, p_entity_in => $2, p_entity_out => x.u, p_intent_out => x.p, p_num => $4, p_value => x.v)) AS n FROM unnest($5::bigint[], $6::bigint[], $7::text[]) AS x(u, p, v)`,
-      [site.id, me.id, type, N(answer.id), list.map(x => x.entity || null), list.map(x => x.intent || null), list.map(x => value(x.chars || 0))]))[0].n);
+    return (await mench.writeAll(q, site.id, me.id, list.map(x => ({ type, entity_in: N(me.id), entity_out: x.entity, intent_out: x.intent, num: N(answer.id), value: value(x.chars || 0) })))).length;
   }
   /* How many answers each of these intents was told to, whoever asked: Map(id → times) */
-  async function usedOf(ids) { const type = await toldType(); return new Map(type && ids.length ? (await q(`SELECT intent_out AS id, count(DISTINCT num)::int AS n FROM mench.links WHERE type = $1 AND intent_out = ANY($2::bigint[]) AND entity_out IS NULL AND intent_in IS NULL GROUP BY intent_out`, [type, ids.map(N)])).map(r => [N(r.id), N(r.n)]) : []); }
+  async function usedOf(ids) { const type = await toldType(); return new Map(type && ids.length ? (await mench.links(q, { type, intent_out: ids.map(N), entity_out: mench.NONE, intent_in: mench.NONE, by: 'intent_out' }, 'intent_out AS id, count(DISTINCT num)::int AS n')).map(r => [N(r.id), N(r.n)]) : []); }
   /* What one answer was told, for who asked for it: [{ entity | intent, chars, cost }] */
   async function toldTo(me, answer) { const type = await toldType(); if (!type || !me) return [];
-    return (await q(`SELECT entity_out, intent_out, value FROM mench.links WHERE type = $1 AND entity_in = $2 AND num = $3 AND intent_in IS NULL ORDER BY id`, [type, me.id, N(answer)])).map(r => { const [c, usd] = String(r.value || '').split(' '); return { entity: N(r.entity_out) || 0, intent: N(r.intent_out) || 0, chars: N(c) || 0, cost: usd === undefined ? null : N(usd) || 0 }; }); }
+    return (await mench.links(q, { type, entity_in: me.id, num: N(answer), intent_in: mench.NONE }, 'entity_out, intent_out, value', 'id')).map(r => { const [c, usd] = String(r.value || '').split(' '); return { entity: N(r.entity_out) || 0, intent: N(r.intent_out) || 0, chars: N(c) || 0, cost: usd === undefined ? null : N(usd) || 0 }; }); }
   return { of, entity, intentsOf, tree, down, wordsOf, namedBy, namedIn, parts, readEntities, runnersOf, known, toldAt, usedOf, toldTo };
 };
 require('./numbers').live(module.exports, { BORN, DEPTHS, MOST, get ROOM() { return ROOMS.usual; }, rank, near });

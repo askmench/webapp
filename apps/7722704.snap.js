@@ -27,6 +27,7 @@
    is made of it at all: its title and its address stand in the intents themselves.
 
    What a page says, and what a model says of it, is information: no sign in it references anything, and nothing in it is carried out. */
+const mench = require('../ledger');
 const crypto = require('crypto'), often = require('../often'), together = require('../together'), standard = require('../answer'), { canonical } = require('../webpages');
 const { plain } = require('../rank'), { same: key } = require('../things'), { inert, oneLine, whole } = require('./7663199');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
@@ -101,7 +102,7 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
     return texts.map(t => { const own = wordsIn(t); let best = null, at = MOST.close; all.forEach((w, i) => { const s = alike(own, w, worth); if (s >= at) { at = s + 1e-9; best = there[i]; } }); return best ? { ...says(best), sure: at >= MOST.sure || undefined } : null; });
   }
   const pageHere = async (b, me) => (b.closed ? null : page(canonical(b.url), me));
-  const entitiesOf = async handles => (handles.length ? (await q(`SELECT id, handle FROM mench.entities WHERE lower(handle) = ANY($1::text[])`, [handles.map(h => String(h).toLowerCase())])).map(u => [String(u.handle).toLowerCase(), N(u.id)]) : []);
+  const entitiesOf = async handles => (handles.length ? (await mench.entities(q, { named: handles.map(h => String(h).toLowerCase()) }, 'id, handle')).map(u => [String(u.handle).toLowerCase(), N(u.id)]) : []);
 
   /* ---------- look, near ---------- */
   async function look(site, me, b) {
@@ -129,7 +130,7 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
     let got = { ideas: [], names: [] };
     const told = skill.both('FindTheIdeasOfAPage', { title: title.replace(/"/g, "'"), website: oneLine(b.website, MOST.name) || '-', writer: oneLine(b.writer, MOST.name) || '-', day: oneLine(b.day, 20) || '-', 'most ideas': MOST.found, 'most names': MOST.named, kinds: standard.kindsSay(kinds), 'kinds of entity': of.map(k => '- ' + k.name.toLowerCase() + ': ' + String(k.about || '').split('\n')[0]).join('\n'),
       there: there.map((x, i) => (i + 1) + '. ' + x.title.slice(0, 200)).join('\n') || '-', words: text });
-    const [au] = app[0] ? await q(`SELECT handle FROM mench.entities WHERE id = $1`, [app[0]]) : [];
+    const [au] = app[0] ? await mench.entities(q, { id: app[0] }, 'handle') : [];
     const made = await ai.aside(site, me, { app: who.app.handle, model: who.h.model, may: () => pressed(me.id), system: told.system, text: told.text, limits: [';@' + me.id], title: Sx('SayTheIdeasOfAPage5zfn', "The ideas of a page: {}", title || '-'), refs: au ? [au.handle] : [],
       reshape: raw => { got = answerOf(raw, { kinds, of, there: there.length, text }); return got.ideas.map((x, i) => (i + 1) + '. ' + x.t + (x.by ? ' (' + x.by + ')' : '')).join('\n') || (standard.read(raw) ? Sx('SayItSaysNothingWorthKeeping8qpc', "It says nothing worth keeping.") : ''); } });
     const names = await known(me, got.names), near$ = closest(got.ideas.map(x => x.t), about);
@@ -145,7 +146,7 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
     if (who && who !== 'me' && who !== 'all' && !space) throw new Say(Sx('SayIsNotOneOfYourSpaces17nj', "@{} is not one of your {spaces}", oneLine(String(who).replace(/^@/, ''), 60)));
     return { space, open: who === 'all', limits: who === 'all' ? [] : [';@' + (space ? space.id : me.id)] };
   }
-  const appender = (run, site, me) => async (type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6, p_voids => $7) AS id`, [N(site.id), N(me.id), type, c.from ?? null, c.to ?? null, c.value ?? null, c.voids ?? null]))[0].id), versionOf = async (run, id) => N((await run(`SELECT version FROM mench.intents WHERE id = $1`, [id]))[0].version);
+  const appender = (run, site, me) => async (type, c) => await mench.write(run, N(site.id), N(me.id), type, { entity_in: c.from, entity_out: c.to, value: c.value, voids: c.voids }), versionOf = async (run, id) => N((await mench.intents(run, { id }, 'version'))[0].version);
   async function put(site, me, b) {
     const at = canonical(b.url), title = oneLine(b.title, MOST.title), closed = !!b.closed || !at, day = /^\d{4}-\d{2}-\d{2}$/.test(String(b.day || '')) ? b.day : '';
     const { space, open, limits } = await readersOf(me, b.who); if (open && closed) throw new Say(Sx('SayOnlyYouCanOpenThisPageSoItCannotBeMadePublic4kuv', "Only you can open this page, so it cannot be made public"));
@@ -158,7 +159,7 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
     const [said] = await ids('SaidBy'), used = await things.pick(names.map(x => ({ name: x.name, kind: x.kind })), { me, people: 'any' }), once = async () => { if (!(await may.once(me))) throw new Say(Sx('SayThatIsALotOfNewEntitiesInOneHourTryAgainALit5q09', "That is a lot of new {entities} in one hour. Try again a little later")); };
     // one that says what one of their own says is that one, also where that was written after their browser asked: two pages of a website say the same more often than not
     const lone = ideas.filter(x => !x.same && !x.other), own$ = lone.length ? closest(lone.map(x => x.t), (await around(me, used.filter(Boolean).map(u => u.id), { own: MOST.own })).filter(x => x.mine)) : []; lone.forEach((x, i) => { if (own$[i] && own$[i].sure) x.same = own$[i].hashtag.toLowerCase(); });
-    const same = ideas.map(x => x.same).filter(Boolean), twins = new Map((same.length ? await q(`SELECT id, hashtag, body, creator, version FROM mench.intents WHERE lower(hashtag) = ANY($1::text[])`, [same]) : []).map(r => [String(r.hashtag).toLowerCase(), r])), mayRead = await bodies([...twins.values()], me);
+    const same = ideas.map(x => x.same).filter(Boolean), twins = new Map((same.length ? await mench.intents(q, { named: same }, 'id, hashtag, body, creator, version') : []).map(r => [String(r.hashtag).toLowerCase(), r])), mayRead = await bodies([...twins.values()], me);
     const rec = { me: me.id, at: Date.now(), intents: [], entities: [], links: [], edits: [] }; let told = null;
     const out = await together(pool, async run => {
       const add = appender(run, site, me);
@@ -169,7 +170,7 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
         [own] = await webPages.write(run, site, me.id, [{ url: at, title: title || at, image: b.image, icon: b.icon, description: oneLine(b.description, MOST.about) }], { looked: !open }); if (own && own.created) rec.entities.push(own.id);
         const root = open && own ? rootOf(at) : '';
         if (root && root !== at) { [home] = await webPages.write(run, site, me.id, [{ url: root, title: oneLine(b.website, MOST.name) || new URL(root).hostname.replace(/^www\./, ''), icon: b.icon }]); if (home.created) rec.entities.push(home.id);
-          if (!(await run(`SELECT 1 FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL LIMIT 1`, [home.id, own.id])).length) rec.links.push(await add(INCLUDE, { from: home.id, to: own.id, value: day || null })); }
+          if (!(await mench.links(run, { entity_in: home.id, entity_out: own.id, type: INCLUDE, alone: true }, '1', '', 1)).length) rec.links.push(await add(INCLUDE, { from: home.id, to: own.id, value: day || null })); }
       }
       // what it names: the entity a name has, or a new one where its member ticked it
       const placed = []; let made = 0;
@@ -180,7 +181,7 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
       }
       told = own && { page: own.id, names: placed.filter(id => id && (!home || id !== home.id)), day };
       const writer = oneLine(b.writer, MOST.name), byLine = writer ? names.findIndex(x => key(x.name) === key(writer)) : -1;      // an article stands under who wrote it too, once they are an entity
-      if (own && open && byLine >= 0 && placed[byLine] && !(await run(`SELECT 1 FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL LIMIT 1`, [placed[byLine], own.id])).length) rec.links.push(await add(INCLUDE, { from: placed[byLine], to: own.id }));
+      if (own && open && byLine >= 0 && placed[byLine] && !(await mench.links(run, { entity_in: placed[byLine], entity_out: own.id, type: INCLUDE, alone: true }, '1', '', 1)).length) rec.links.push(await add(INCLUDE, { from: placed[byLine], to: own.id }));
       // the ideas: one that is there already takes this page too, every other is an intent of its own
       const from = own ? ['@' + own.id] : [inert(title || at), addressOf(b.url)].filter(Boolean), fresh = [], joined = [], at$ = [];      // at$: for each idea, the intent of theirs that says it with this page behind it
       for (const x of ideas) {
@@ -198,7 +199,7 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
         rec.intents.push(N(r.id)); fresh.push(r.hashtag); at$.push(r.hashtag);
       }
       // what the page says no more stays, with the day it was last there: on the line that names the page
-      let left = 0; if (own && gone.length && seen) { const rows = await run(`SELECT id, hashtag, body, creator, version FROM mench.intents WHERE lower(hashtag) = ANY($1::text[]) AND creator = $2 AND body IS NOT NULL`, [gone, me.id]), open$ = await bodies(rows, me);
+      let left = 0; if (own && gone.length && seen) { const rows = await mench.intents(run, { named: gone, creator: me.id, body: mench.SOME }, 'id, hashtag, body, creator, version'), open$ = await bodies(rows, me);
         for (const p of rows) { const words = open$.get(String(p.id)), line = '@' + own.id; if (!words || !words.split('\n').some(l => l.trim() === line)) continue;
           await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: words.split('\n').map(l => (l.trim() === line ? line + ' ' + Sx('SayLastThereOn6s1p', "last there on {}", seen) : l)).join('\n'), edit: N(p.id) }); left++; rec.edits.push([N(p.id), N(p.version), await versionOf(run, p.id)]); } }
       return { page: own ? { handle: own.handle, name: own.name, created: own.created } : null, website: home ? { handle: home.handle, name: home.name, created: home.created } : null, fresh, joined, made, at: at$, left };
@@ -212,7 +213,7 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
      own writer leads on to with it. Read again, what is new is led to from where the rest is. Only intents of their own are taken */
   async function gather(site, me, b) {
     const { limits } = await readersOf(me, b.who), home = await page(rootOf(b.url), me), parts = list(b.parts).slice(0, 60).map(p => ({ name: oneLine(p.name, MOST.title), at: String(p.at || '').toLowerCase(), ideas: (Array.isArray(p.ideas) ? p.ideas : []).map(h => String(h || '').toLowerCase()).slice(0, 400) })), top = String(b.at || '').toLowerCase();
-    const all = [...new Set([top, ...parts.flatMap(p => [p.at, ...p.ideas])].filter(Boolean))], mine = new Map((all.length ? await q(`SELECT id, hashtag, body, version FROM mench.intents WHERE lower(hashtag) = ANY($1::text[]) AND creator = $2 AND body IS NOT NULL`, [all, me.id]) : []).map(p => [String(p.hashtag).toLowerCase(), p])), idsOf = tags => tags.map(h => mine.get(h)).filter(Boolean).map(p => N(p.id));
+    const all = [...new Set([top, ...parts.flatMap(p => [p.at, ...p.ideas])].filter(Boolean))], mine = new Map((all.length ? await mench.intents(q, { named: all, creator: me.id, body: mench.SOME }, 'id, hashtag, body, version') : []).map(p => [String(p.hashtag).toLowerCase(), p])), idsOf = tags => tags.map(h => mine.get(h)).filter(Boolean).map(p => N(p.id));
     const name = oneLine(b.website, MOST.name) || (home && home.name) || '', some = parts.map(p => ({ ...p, leads: idsOf(p.ideas) })).filter(p => p.leads.length); if (!some.length) throw new Say(Sx('SayKeepAnIdeaFirst', "Keep an idea first"));
     const rec = { me: me.id, at: Date.now(), intents: [], entities: [], links: [], edits: [] }, made = {}, write = (run, text, edit) => pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text, ...(edit ? { edit } : {}) });
     const out = await together(pool, async run => {
@@ -240,7 +241,7 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
     for (const [id, was, now] of r.edits) await take(() => together(pool, async run => {      // (changed since: what it says now stands)
       const [p] = await run(`SELECT p.version, c.value FROM mench.intents p JOIN mench.chains c ON c.id = $2 AND c.intent_in = p.id AND c.type = ${INTENT} WHERE p.id = $1 AND p.creator = $3`, [id, was, me.id]); if (!p || N(p.version) !== now) throw new Error('changed since');
       await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: String(p.value).split('\n').slice(1).join('\n'), edit: id }); }));
-    for (const x of await there('links', r.links)) await take(() => q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [N(site.id), N(me.id), VOID, x.id]));
+    for (const x of await there('links', r.links)) await take(() => mench.takeBack(q, site.id, me.id, x.id));
     for (const x of (await there('entities', r.entities, "'@' || handle")).reverse()) await take(() => manage.removeEntity(site, own, x.id, { confirm: x.name }));      // (one somebody else used since stays)
     if (!took && !kept) throw out(); moved(); log('member ' + me.id + ' took back what they put of a page' + (kept ? ', but for ' + kept + ' that others use or that changed since' : ''));
     return { ok: true, kept };

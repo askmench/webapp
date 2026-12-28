@@ -1,6 +1,7 @@
 // App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter). What Mench is, in full: https://mench.com/about
 // A member's connections to AI models: made with a key of theirs, tried, shared with a space, ended; which model each answers with, and what a key can use.
 'use strict';
+const mench = require('../ledger');
 const Sx = require('../say');
 const { BORN, idsOf } = require('../born'), harness = require('../harness'), spaces = require('../spaces'), misses = require('../misses'), together = require('../together'), outbound = require('../outbound');
 const { amount, ASKED, ASKED_SHARED, PAID, ASKS } = require('../tally'), { has, GENERIC, ALLOWS } = require('../aimakers'), { AI_LINKS } = require('../answer'), { INCLUDE, PIN_ENTITY, FOLLOW, ENTITY, VOID, GRANT } = require('../ids');
@@ -34,11 +35,10 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
      is: placed under @Connections (Connections), under the AI app and under the site it was made on. Its key is the
      value of its link under @AIAPIKey, a private value; the model it answers with, the value of its link under the app.
      One for each AI app a member connects. Following the app is a thing apart: unfollowing it leaves the connection be. */
-  const follows = (run, me, appId) => run(`SELECT id, value FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out = $3 AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [FOLLOW, appId, me.id]);
+  const follows = (run, me, appId) => mench.links(run, { type: FOLLOW, entity_in: appId, entity_out: me.id, alone: true }, 'id, value', 'id');
   const at = async () => idsOf(q, ['PMSConnections', 'AIAPIKey']);
-  const add = async (run, site, by, type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`,
-    [N(site.id), by, type, c.entity_in ?? null, c.entity_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
-  const live = (run, inId, outId) => run(`SELECT id FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [inId, outId, INCLUDE]);
+  const add = async (run, site, by, type, c) => await mench.write(run, N(site.id), by, type, { entity_in: c.entity_in, entity_out: c.entity_out, num: c.num, value: c.value, voids: c.voids });
+  const live = (run, inId, outId) => mench.links(run, { entity_in: inId, entity_out: outId, type: INCLUDE, alone: true }, 'id', 'id');
   // the member's connections, one for each AI app they connected (the newest, should there be two): { id, handle, name, cover, app, key, model, since }
   async function connections(run, me) {
     const a = await at(), all = (await apps()).filter(x => x.service);
@@ -67,7 +67,7 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
   // the spaces among these entities that this member opens, four at the most: [{ id, handle, name }]
   const spacesAmong = async (me, ids) => { const p = await spaces.now(), { opens } = await spaces.of(me); return [...new Set(ids.map(N))].filter(id => opens.has(id)).sort((a, b) => a - b).slice(0, 4).map(id => p.byId.get(id)).map(t => ({ id: t.id, handle: t.handle, name: t.name })); };
   // those an intent names
-  const spacesFor = async (me, intentId) => (me ? spacesAmong(me, (await q(`SELECT DISTINCT entity_in FROM mench.links WHERE intent_in = $1 AND entity_in IS NOT NULL AND entity_out IS NULL AND intent_out IS NULL`, [intentId])).map(r => r.entity_in)) : []);
+  const spacesFor = async (me, intentId) => (me ? spacesAmong(me, (await mench.links(q, { intent_in: intentId, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT entity_in')).map(r => r.entity_in)) : []);
   // the connections shared with those spaces: app id → { key, model, conn, handle, name, shared: { owner: { id, handle }, space: { id, handle, name } } }.
   // The member's own shared connection comes first, then the oldest share.
   async function sharedFor(me, spaces) {
@@ -89,7 +89,7 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const app = await appFor(name), h = app.service ? await held(q, me, app.id) : null, p = await spaces.now(), list = [...(await spaces.of(me)).opens].map(id => p.byId.get(id)).filter(t => !t.archived);
     if (!h || !list.length) return { ok: true, connected: !!h, spaces: [] };
-    const on = new Set((await q(`SELECT entity_out FROM mench.links WHERE entity_in = $1 AND entity_out = ANY($2::bigint[]) AND type = $3 AND creator = $4 AND intent_in IS NULL AND intent_out IS NULL`, [h.conn, list.map(t => t.id), INCLUDE, me.id])).map(r => N(r.entity_out)));
+    const on = new Set((await mench.links(q, { entity_in: h.conn, entity_out: list.map(t => t.id), type: INCLUDE, creator: me.id, alone: true }, 'entity_out')).map(r => N(r.entity_out)));
     return { ok: true, connected: true, connection: { handle: h.handle, name: h.name }, spaces: list.sort((a, b) => a.name.localeCompare(b.name)).map(t => ({ handle: t.handle, name: t.name, cover: t.cover, shared: on.has(t.id) })) };
   }
   // share a connection with a space, or stop: { app, space, on }
@@ -102,7 +102,7 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
     if (!mine) throw new Say(Sx('SayShareAKeyWithASpaceYouAreIn', "Share a key with {a space} you are in"));
     const on = body.on !== false;
     return write(async run => {
-      const has = await run(`SELECT id FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND creator = $4 AND intent_in IS NULL AND intent_out IS NULL`, [h.conn, w.id, INCLUDE, me.id]);
+      const has = await mench.links(run, { entity_in: h.conn, entity_out: w.id, type: INCLUDE, creator: me.id, alone: true }, 'id');
       if (on && !has.length) await add(run, site, me.id, INCLUDE, { entity_in: h.conn, entity_out: N(w.id) });
       if (!on) for (const l of has) await add(run, site, me.id, VOID, { voids: N(l.id) });
       log('[ai] member ' + me.id + (on ? ' shares' : ' no longer shares') + ' their connection to @' + app.handle + ' with the space @' + w.handle);
@@ -145,10 +145,10 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
     const had = stopMemo.get(me.id); if (had && Date.now() - had.at < 30000) return had.v;
     const v = (async () => {
       const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (!type) return [];
-      const rows = (await q(`SELECT l.id, l.num AS app, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.entity_in = $2 AND l.intent_in IS NULL AND c.time > now() - make_interval(days => $3) ORDER BY l.id DESC LIMIT 400`, [type, me.id, misses.DAYS]))
+      const rows = (await mench.links(q, { with: { c: 'id' }, type, entity_in: me.id, intent_in: mench.NONE, if: 'c.time > now() - make_interval(days => :days)', given: { days: misses.DAYS } }, 'l.id, l.num AS app, l.value, c.time', 'l.id DESC', 400))
         .map(r => { const x = harness.stopRead(r.value); return { id: N(r.id), app: N(r.app), model: x.model, why: x.why, at: r.time }; });
       const from = misses.since(rows); if (!from) return [];
-      const wrote = new Map((await q(`SELECT a.creator, max(a.id) AS id FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in WHERE k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2) AND k.intent_in > $3 GROUP BY 1`, [me.id, ASKS, from])).map(r => [N(r.creator), N(r.id)]));
+      const wrote = new Map((await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, value: ASKS, intent_in: { over: from }, by: '1' }, 'p.creator, max(p.id) AS id')).map(r => [N(r.creator), N(r.id)]));
       const came = (await writersOf([...wrote.keys()], await apps())).map(w => ({ app: w.app, model: w.was || w.model, id: wrote.get(w.id) }));
       return misses.stopped(rows, came, new Map((await connections(q, me)).map(c => [c.app, c.keyed])));
     })().catch(e => { log('[ai] what has stopped answering member ' + me.id + ' could not be read: ' + String(e && e.message).slice(0, 160)); return []; });
@@ -333,15 +333,15 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
     const id = String(model || '').trim().slice(0, 200);
     if (!app || !app.service || !app.service.open || !entityId || !id) return 0;
     const idsOn = l => String(l.value || '').split('\n').map(x => x.trim()).filter(Boolean);
-    const live = run => run(`SELECT id, value FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out = $3 AND intent_in IS NULL AND intent_out IS NULL ORDER BY id DESC`, [FOLLOW, entityId, app.id]);
+    const live = run => mench.links(run, { type: FOLLOW, entity_in: entityId, entity_out: app.id, alone: true }, 'id, value', 'id DESC');
     if ((await live(q)).some(l => idsOn(l).includes(id))) return 0;                       // it follows the model under this id already
     return write(async run => {
       const had = await live(run);
       if (had.some(l => idsOn(l).includes(id))) return 0;
       const ids = [...new Set([...had.flatMap(idsOn), id])].slice(0, 12);
-      for (const l of had.slice(1)) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, app.id, VOID, l.id]);      // one follow between the two, never several
-      const [{ n }] = had.length ? [{ n: null }] : await run(`SELECT coalesce(max(num), 0) + 1 AS n FROM mench.links WHERE entity_in = $1 AND type = ANY($2::bigint[]) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [entityId, [FOLLOW, INCLUDE]]);
-      await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [site.id, app.id, FOLLOW, entityId, app.id, n, ids.join('\n'), had.length ? had[0].id : null]);
+      for (const l of had.slice(1)) await mench.takeBack(run, site.id, app.id, l.id);      // one follow between the two, never several
+      const [{ n }] = had.length ? [{ n: null }] : await mench.links(run, { entity_in: entityId, type: [FOLLOW, INCLUDE], entity_out: mench.SOME, alone: true }, 'coalesce(max(num), 0) + 1 AS n');
+      await mench.write(run, site.id, app.id, FOLLOW, { entity_in: entityId, entity_out: app.id, num: n, value: ids.join('\n'), voids: had.length ? had[0].id : null });
       log('[ai] @' + app.handle + ' follows entity ' + entityId + ' as ' + ids.join(', '));
       return 1;
     });
@@ -350,7 +350,7 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
   async function offeredBy(entityIds) {
     const routes = (await apps()).filter(a => a.service && a.service.open), out = new Map();
     if (!routes.length || !entityIds.length) return out;
-    for (const l of await q(`SELECT entity_in, entity_out, value FROM mench.links WHERE type = $1 AND entity_in = ANY($2::bigint[]) AND entity_out = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [FOLLOW, entityIds, routes.map(a => a.id)])) {
+    for (const l of await mench.links(q, { type: FOLLOW, entity_in: entityIds, entity_out: routes.map(a => a.id), alone: true }, 'entity_in, entity_out, value', 'id')) {
       const a = routes.find(x => x.id === N(l.entity_out)), list = out.get(N(l.entity_in)) || [];
       if (!list.some(x => x.handle === a.handle)) list.push({ handle: a.handle, name: a.name, who: a.service.who || a.name, ids: String(l.value || '').split('\n').map(x => x.trim()).filter(Boolean) });
       out.set(N(l.entity_in), list);
@@ -366,11 +366,7 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
   async function iconOf(app, run = q) {
     const own = String(app.cover || '').trim();
     if (own && !PLAIN.has(own)) return own;
-    const [firm] = await run(`SELECT p.cover FROM mench.links l JOIN mench.entities p ON p.id = l.entity_in
-      WHERE l.entity_out = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND coalesce(p.cover, '') <> ''
-        AND EXISTS (SELECT 1 FROM mench.links k JOIN mench.links t ON t.entity_out = k.entity_in AND t.type = $2 AND t.intent_in IS NULL AND t.intent_out IS NULL JOIN mench.entities o ON o.id = t.entity_in
-          WHERE k.entity_out = p.id AND k.type = $2 AND k.intent_in IS NULL AND k.intent_out IS NULL AND ${BORN('o')} = 'organizationtype')
-      ORDER BY l.id LIMIT 1`, [app.id, INCLUDE]);
+    const [firm] = await mench.links(run, { with: { u: 'entity_in' }, entity_out: app.id, type: INCLUDE, alone: true, if: `coalesce(u.cover, '') <> '' AND EXISTS (SELECT 1 FROM mench.links k JOIN mench.links t ON t.entity_out = k.entity_in AND t.type = :include AND t.intent_in IS NULL AND t.intent_out IS NULL JOIN mench.entities o ON o.id = t.entity_in WHERE k.entity_out = u.id AND k.type = :include AND k.intent_in IS NULL AND k.intent_out IS NULL AND ${BORN('o')} = 'organizationtype')`, given: { include: INCLUDE } }, 'u.cover', 'l.id', 1);
     const theirs = firm ? String(firm.cover || '').trim() : '';
     return theirs && !PLAIN.has(theirs) ? theirs : 'far fa-robot';
   }
@@ -383,7 +379,7 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
     const all = await apps(), out = [], seen = new Set();
     for (const app of [...all.filter(a => !(a.service && a.service.open)), ...all.filter(a => a.service && a.service.open)]) {
       const to = await iconOf(app); if (PLAIN.has(to)) continue;                       // the app has no icon of its own to hand on
-      const was = new Set((await q(`SELECT value FROM mench.chains WHERE type = $2 AND (id = $1 OR entity_in = $1) AND entity_out IS NULL AND intent_in IS NULL AND intent_out IS NULL`, [app.id, ENTITY]))
+      const was = new Set((await mench.chains(q, { type: ENTITY, entity_out: mench.NONE, alone: true, if: '(id = :app OR entity_in = :app)', given: { app: app.id } }, 'value'))
         .map(c => String(String(c.value || '').split('\n')[1] || '').trim()));          // every icon the app has worn
       const rows = await q(`SELECT DISTINCT u.id, u.handle FROM mench.links lv JOIN mench.entities v ON v.id = lv.entity_out
           JOIN mench.links lu ON lu.entity_in = v.id AND lu.type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL JOIN mench.entities u ON u.id = lu.entity_out
@@ -393,10 +389,10 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
       const made = await write(async run => {
         const done = [];
         for (const r of todo) {
-          const [u] = await run(`SELECT id, version, handle, name, cover, bio FROM mench.entities WHERE id = $1`, [r.id]); if (!u) continue;
+          const [u] = await mench.entities(run, { id: r.id }, 'id, version, handle, name, cover, bio'); if (!u) continue;
           const from = String(u.cover || '').trim();
           if (from === to || !(PLAIN.has(from) || was.has(from))) continue;
-          await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_voids => $5, p_value => $6)`, [site.id, me.id, ENTITY, u.id, u.version, '@' + u.handle + '\n' + to + '\n' + (u.name || '') + '\n' + (u.bio || '')]);
+          await mench.write(run, site.id, me.id, ENTITY, { entity_in: u.id, value: '@' + u.handle + '\n' + to + '\n' + (u.name || '') + '\n' + (u.bio || ''), voids: u.version });
           done.push({ app: app.handle, handle: u.handle, from, to });
         }
         return done;
@@ -411,8 +407,7 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
   async function modelsAmong(ids) {
     const off = await retired.off(), want = [...new Set((ids || []).map(N).filter(Boolean).map(id => off.get(id) || id))];
     if (!want.length) return [];
-    return q(`SELECT DISTINCT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.links lu JOIN mench.entities u ON u.id = lu.entity_out JOIN mench.entities v ON v.id = lu.entity_in
-      WHERE lu.type = $2 AND lu.entity_out = ANY($1::bigint[]) AND ${BORN('v')} LIKE '%versions' AND lu.intent_in IS NULL AND lu.intent_out IS NULL`, [want, INCLUDE]);
+    return mench.links(q, { with: { u: 'entity_out', u2: 'entity_in' }, type: INCLUDE, entity_out: want, alone: true, if: `${BORN('u2')} LIKE '%versions'` }, `DISTINCT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover`);
   }
   // What a draft brings with it: the intents it leads to, the conversation it replies in, and every photo and video the three of them show (`d`: sendpreview.js, refsOf)
   async function broughtBy(me, d) {
@@ -436,7 +431,7 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
       handle = ((named ? '' : app.handle) + tidy).slice(0, 55);      // "claude-opus-4" is @ClaudeOpus4; a model whose name does not say whose it is gets the app's handle in front
     // the app's list of versions: the entity under the app that was born with a handle ending in "Versions", whatever it is called now
     const listHandle = app.handle + 'Versions';
-    const [found] = await q(`SELECT v.id FROM mench.links lv JOIN mench.entities v ON v.id = lv.entity_out WHERE lv.entity_in = $1 AND lv.type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lv.id LIMIT 1`, [app.id, INCLUDE]);
+    const [found] = await mench.links(q, { with: { u: 'entity_out' }, entity_in: app.id, type: INCLUDE, alone: true, if: `${BORN('u')} LIKE '%versions'` }, 'u.id', 'l.id', 1);
     const listId = found ? N(found.id) : 0;
     // One model, one entity: a model its maker lists is that entity, by whatever service it was reached. Asked through a
     // route (@OpenRouter's "meta/muse-ember-1.1:free"), it answers as @MuseEmber11, and no second entity is written for
@@ -447,25 +442,25 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
       const [known] = await run(`SELECT u.id, u.handle FROM mench.entities u JOIN mench.links l ON l.entity_out = u.id AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL
         JOIN mench.entities v ON v.id = l.entity_in WHERE l.entity_in = $1 AND lower(coalesce(nullif(l.value, ''), u.name)) = lower($2) ORDER BY u.id LIMIT 1`, [listId, model, INCLUDE]);
       if (known) return { id: N(known.id), handle: known.handle };
-      const [have] = await run(`SELECT id, handle FROM mench.entities WHERE lower(handle) = lower($1)`, [handle]);
+      const [have] = await mench.entities(run, { named: handle }, 'id, handle');
       if (have) return { id: N(have.id), handle: have.handle };
       let [list] = listId ? [{ id: listId }] : [];
       if (!list) {
-        const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, app.id, ENTITY, '@' + listHandle + '\nfar fa-at\n' + Sx('SayVersions6smw', "{} {Versions}", app.name) + '\n' + Sx('SayEachModelOfThatHasAnsweredOnMenchAsAnEntityO1fbc', "Each {model} of {} that has answered on {Mench}, as {an entity} of its own.", app.name)]);
-        await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5)`, [site.id, app.id, INCLUDE, app.id, id]);
+        const id = await mench.write(run, site.id, app.id, ENTITY, { value: '@' + listHandle + '\nfar fa-at\n' + Sx('SayVersions6smw', "{} {Versions}", app.name) + '\n' + Sx('SayEachModelOfThatHasAnsweredOnMenchAsAnEntityO1fbc', "Each {model} of {} that has answered on {Mench}, as {an entity} of its own.", app.name) });
+        await mench.write(run, site.id, app.id, INCLUDE, { entity_in: app.id, entity_out: id });
         list = { id };
       }
       let listed = null;
       if (key && app.service && app.service.listing) { try { listed = await app.service.listing(key, model); } catch (e) { listed = null; } }
       const name = (listed && listed.name) || model.slice(0, 120);
-      const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, app.id, ENTITY, '@' + handle + '\n' + (app.cover || 'far fa-robot') + '\n' + name + '\n' + Sx('SayTheModelOfItAnswersIntentsThatReferenceOrThi1qde', "The {model} {} of {}. It answers {intents} that reference @{} or this {entity}, with the key of the {member} who asks.", model.slice(0, 120), app.name, app.handle)]);
-      await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6)`, [site.id, app.id, INCLUDE, list.id, id, listed && listed.name ? model : null]);
+      const id = await mench.write(run, site.id, app.id, ENTITY, { value: '@' + handle + '\n' + (app.cover || 'far fa-robot') + '\n' + name + '\n' + Sx('SayTheModelOfItAnswersIntentsThatReferenceOrThi1qde', "The {model} {} of {}. It answers {intents} that reference @{} or this {entity}, with the key of the {member} who asks.", model.slice(0, 120), app.name, app.handle) });
+      await mench.write(run, site.id, app.id, INCLUDE, { entity_in: list.id, entity_out: id, value: listed && listed.name ? model : null });
       let priced = 0;
       if (listed) {
         const f = await fields();
         for (const [to, v] of [[f.inPrice, listed.input], [f.outPrice, listed.output], [f.cachedPrice, listed.cached], [f.writePrice, listed.wrote]]) {
           if (!to || v === null || v === undefined || (listed.input === null || listed.output === null)) continue;      // a model with no price for its tokens is left unpriced
-          await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6)`, [site.id, app.id, INCLUDE, to.id, id, amount(v)]); priced++;
+          await mench.write(run, site.id, app.id, INCLUDE, { entity_in: to.id, entity_out: id, value: amount(v) }); priced++;
         }
       }
       log('[ai] wrote @' + handle + ' under @' + listHandle + (priced ? ' with ' + priced + ' prices from the list of ' + app.service.who : ''));

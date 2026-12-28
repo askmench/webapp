@@ -1,7 +1,7 @@
 // a2a.js: this site as an agent other agents call. The protocol's JSON-RPC binding, against a pretend ledger.
 'use strict';
 const assert = require('assert');
-const a2a = require('./a2a');
+const a2a = require('./a2a'), { fits, writes } = require('./tools/standin');
 const { card, stateOf, wordsOf, configOf, versionOf, errorOf, names, spoken, Fail, CODE, STATE, MOST } = a2a;
 let passed = 0; const waits = [];
 const test = (name, fn) => waits.push((async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } })());
@@ -16,25 +16,19 @@ function world({ apps = [{ id: 1, handle: 'Claude', name: 'Claude', about: 'Answ
   const idsOf = async () => ({ a2atask: T.task, failedanswer: T.failed, workflowrun: T.flowRun });
   const pub = { lookup: async () => ({}), named: body => body };
   const q = async (sql, args) => {
-    if (/^SELECT mench\.append/.test(sql)) { const [, by, type, entityIn, intentOut, num, value] = args; links.push({ id: ++nextId, type, creator: by, entity_in: entityIn, intent_out: intentOut, num, value, time: new Date(clock) }); return [{}]; }
-    if (/FROM mench\.links l JOIN mench\.chains c ON c\.id = l\.id WHERE l\.type = \$1 AND l\.entity_in = \$2 AND l\.entity_out IS NULL AND l\.intent_in IS NULL/.test(sql)) {
-      let rows = links.filter(l => l.type === args[0] && l.entity_in === args[1]);
-      if (/AND l\.intent_out = \$3/.test(sql)) rows = rows.filter(l => l.intent_out === args[2]);
-      if (/split_part\(l\.value/.test(sql)) rows = rows.filter(l => String(l.value).split('\n')[0] === args[2]);
-      const ctx = / AND l\.num = (\d+)/.exec(sql) || (/AND l\.num = \$3/.test(sql) ? [0, args[2]] : null); if (ctx) rows = rows.filter(l => Number(l.num) === Number(ctx[1]));
-      const below = / AND l\.id < (\d+)/.exec(sql); if (below) rows = rows.filter(l => l.id < Number(below[1]));
-      rows = rows.slice().sort((a, b) => (/ORDER BY l\.id DESC/.test(sql) ? b.id - a.id : a.id - b.id));
-      const lim = /LIMIT \$3/.test(sql) ? args[2] : /LIMIT 1/.test(sql) ? 1 : 1000;
-      return rows.slice(0, lim).map(l => ({ id: l.id, intent_out: l.intent_out, num: l.num, value: l.value, time: l.time }));
+    const wrote = writes(sql, args, c => { links.push({ id: ++nextId, creator: c.by, time: new Date(clock), ...c }); return nextId; }), about = () => links.filter(fits(sql, args)); if (wrote) return wrote;
+    if (/^SELECT l\.id, l\.intent_out/.test(sql)) {
+      const id = (/split_part\(l\.value, E'\\n', 1\) = \$(\d+)/.exec(sql) || [])[1], rows = about().filter(l => !id || l.value.split('\n')[0] === args[id - 1]).sort((a, b) => (/ORDER BY l\.id DESC/.test(sql) ? b.id - a.id : a.id - b.id));
+      return rows.slice(0, Number((/ LIMIT (\d+)$/.exec(sql) || [])[1] || 1000));
     }
-    if (/SELECT count\(\*\)::int AS n FROM mench\.links/.test(sql)) { const ctx = / AND l\.num = (\d+)/.exec(sql); return [{ n: links.filter(l => l.type === args[0] && l.entity_in === args[1] && (!ctx || Number(l.num) === Number(ctx[1]))).length }]; }
+    if (/SELECT count\(\*\)::int AS n FROM mench\.links/.test(sql)) return [{ n: about().length }];
     if (/SELECT p\.id, p\.hashtag, p\.body FROM mench\.intents p WHERE p\.id = \$1 AND p\.creator = \$2/.test(sql)) { const p = intents.get(args[0]); return p && p.creator === args[1] && !p.gone ? [{ id: p.id, hashtag: p.hashtag, body: p.body }] : []; }
-    if (/SELECT hashtag FROM mench\.intents WHERE id = \$1 AND creator = \$2/.test(sql)) { const p = intents.get(args[0]); return p && p.creator === args[1] ? [{ hashtag: p.hashtag }] : []; }
-    if (/SELECT a\.id, a\.hashtag, a\.body, u\.handle, u\.name, c\.time FROM mench\.links l JOIN mench\.intents a/.test(sql)) return [...intents.values()].filter(p => p.answers === args[0] && p.askedBy === args[2]).sort((a, b) => a.id - b.id).map(p => ({ id: p.id, hashtag: p.hashtag, body: p.body, handle: p.by, name: p.byName, time: p.time }));
-    if (/SELECT a\.hashtag FROM mench\.links l JOIN mench\.intents a/.test(sql)) return [...intents.values()].filter(p => p.answers === args[0] && p.askedBy === args[2]).sort((a, b) => b.id - a.id).slice(0, 1).map(p => ({ hashtag: p.hashtag }));
-    if (/SELECT l\.value, c\.time FROM mench\.links l JOIN mench\.chains c ON c\.id = l\.id WHERE l\.type = \$1 AND l\.intent_out = \$2 AND l\.entity_in = \$3/.test(sql)) return links.filter(l => l.type === args[0] && l.intent_out === args[1] && l.entity_in === args[2]).map(l => ({ value: l.value, time: l.time }));
-    if (/SELECT 1 FROM mench\.links l JOIN mench\.chains c ON c\.id = l\.id WHERE l\.type = \$1 AND l\.entity_in = \$2 AND c\.time >= \$3/.test(sql)) return links.filter(l => l.type === args[0] && l.entity_in === args[1] && l.time >= args[2] && (l.intent_out === args[4] || String(l.value).includes(args[3]))).slice(0, 1).map(() => ({}));
-    if (/SELECT b\.body FROM mench\.links l JOIN mench\.intents b/.test(sql)) return [...intents.values()].filter(p => p.ideaOf === args[0]).sort((a, b) => a.id - b.id).map(p => ({ body: p.body }));
+    if (/SELECT hashtag FROM mench\.intents p WHERE p\.id = \$1 AND p\.creator = \$2/.test(sql)) { const p = intents.get(args[0]); return p && p.creator === args[1] ? [{ hashtag: p.hashtag }] : []; }
+    if (/SELECT p\.id, p\.hashtag, p\.body, u\.handle, u\.name, c\.time FROM mench\.links l JOIN mench\.intents p/.test(sql)) return [...intents.values()].filter(p => p.answers === args[0] && p.askedBy === args[1]).sort((a, b) => a.id - b.id).map(p => ({ id: p.id, hashtag: p.hashtag, body: p.body, handle: p.by, name: p.byName, time: p.time }));
+    if (/SELECT p\.hashtag FROM mench\.links l JOIN mench\.intents p/.test(sql)) return [...intents.values()].filter(p => p.answers === args[0] && p.askedBy === args[1]).sort((a, b) => b.id - a.id).slice(0, 1).map(p => ({ hashtag: p.hashtag }));
+    if (/^SELECT l\.value, c\.time/.test(sql)) return about();
+    if (/^SELECT 1 FROM mench\.links l/.test(sql)) return about().filter(l => l.time >= args[1] && (l.intent_out === args[2] || String(l.value).includes(args[3]))).slice(0, 1);
+    if (/SELECT p\.body FROM mench\.links l JOIN mench\.intents p/.test(sql)) return [...intents.values()].filter(p => p.ideaOf === args[0]).sort((a, b) => a.id - b.id).map(p => ({ body: p.body }));
     throw new Error('not asked for here: ' + sql.slice(0, 120));
   };
   const intent = (creator, body, more = {}) => { const id = ++nextId; intents.set(id, { id, creator, hashtag: 'P' + id, body, time: new Date(clock), ...more }); return intents.get(id); };

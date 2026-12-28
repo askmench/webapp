@@ -39,6 +39,7 @@
    What each member sees: `history`, every space they are one of the people of whose payroll is set, its payrolls (the periods
    added) newest first, five a page, each with what it pays them and every line of it. What they paid for a home themselves they say in Expenses, which asks here in which
    payroll it is paid back (paidIn). Whoever runs the space has its own payroll, its members and its tasks beside that. */
+const mench = require('../ledger');
 const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');
@@ -110,7 +111,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const got = await idsOf(q, NAMES), k = {};
     for (const n of NAMES) k[n] = N(got[n.toLowerCase()]) || 0;
     const missing = ['todo'].filter(n => !k[n]);
-    if (missing.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.entities WHERE lower(handle) = ANY($1) GROUP BY 1`, [missing.map(x => x.toLowerCase())])) k[missing.find(x => x.toLowerCase() === r.h)] = N(r.id);
+    if (missing.length) for (const r of await mench.entities(q, { named: missing.map(x => x.toLowerCase()), by: '1' }, 'lower(handle) AS h, min(id) AS id')) k[missing.find(x => x.toLowerCase() === r.h)] = N(r.id);
     return k;
   });
   const ready = k => !!(k.Payroll && k.PayrollFrequency && k.PayrollStart && k.PayrollEnd && k.PayrollPayDate);
@@ -160,14 +161,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
 
   // The periods added for a space: intents that reference @Payroll and the space, with their days, by who ran it then
   async function periodsOf(k, p) {
-    const by = await spaces.ran(p.space.id), rows = await q(`SELECT p.id, p.version, p.creator, p.hashtag, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time,
-        (SELECT l.value FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = $3 AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 1) AS start,
-        (SELECT l.value FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = $4 AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 1) AS "end",
-        (SELECT l.value FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = $5 AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 1) AS pay
-      FROM mench.intents p WHERE p.body IS NOT NULL
-        AND p.id IN (SELECT a.intent_in FROM mench.links a WHERE a.entity_in = $1 AND a.intent_in IS NOT NULL AND a.entity_out IS NULL AND a.intent_out IS NULL)
-        AND EXISTS (SELECT 1 FROM mench.links b WHERE b.intent_in = p.id AND b.entity_in = $2 AND b.entity_out IS NULL AND b.intent_out IS NULL)
-      ORDER BY p.id DESC LIMIT 400`, [k.Payroll, p.space.id, k.PayrollStart, k.PayrollEnd, k.PayrollPayDate]);
+    const by = await spaces.ran(p.space.id), rows = await mench.intents(q, { body: mench.SOME, if: 'p.id IN (SELECT a.intent_in FROM mench.links a WHERE a.entity_in = :Payroll AND a.intent_in IS NOT NULL AND a.entity_out IS NULL AND a.intent_out IS NULL) AND EXISTS (SELECT 1 FROM mench.links b WHERE b.intent_in = p.id AND b.entity_in = :id AND b.entity_out IS NULL AND b.intent_out IS NULL)', given: { Payroll: k.Payroll, id: p.space.id, PayrollStart: k.PayrollStart, PayrollEnd: k.PayrollEnd, PayrollPayDate: k.PayrollPayDate } }, 'p.id, p.version, p.creator, p.hashtag, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time, (SELECT l.value FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = :PayrollStart AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 1) AS start, (SELECT l.value FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = :PayrollEnd AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 1) AS "end", (SELECT l.value FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = :PayrollPayDate AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 1) AS pay', 'p.id DESC', 400);
     const seen = new Set(), out = [];
     for (const r of rows) {
       const start = String(r.start || '').trim(), end = String(r.end || '').trim();
@@ -200,21 +194,21 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
           OR EXISTS (SELECT 1 FROM mench.links m2 WHERE m2.type = $1 AND m2.entity_out = t.entity_in AND m2.entity_in = ANY($6::bigint[]) AND m2.intent_in IS NULL AND m2.intent_out IS NULL))
       LIMIT 5000`, [k.TimeTracked, k.TimeStarted, k.TimeEnded, from, to, ids]) : [];
     const timedIds = [...new Set(stretches.map(s => N(s.task)))].filter(id => !done.some(r => N(r.id) === id));
-    const timedRows = timedIds.length ? (await q(`SELECT p.id, p.hashtag, p.body, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted, NULL AS at FROM mench.intents p WHERE p.id = ANY($1::bigint[]) AND p.body IS NOT NULL`, [timedIds, LIMITS, me.id]))
+    const timedRows = timedIds.length ? (await mench.intents(q, { id: timedIds, body: mench.SOME, given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.body, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me')} AS granted, NULL AS at`))
       .filter(r => r.open || N(r.creator) === me.id || r.granted) : [];
     const all = [...done, ...timedRows], taskIds = all.map(r => N(r.id));
     const cards = new Map((all.length ? await present(all) : []).map(c => [N(c.id), c]));
     // who each names among the space's people, its payout, its space
     const names = new Map(), payouts = new Map(), groups = new Map();
     if (taskIds.length) {
-      for (const r of await q(`SELECT DISTINCT intent_in, entity_in FROM mench.links WHERE intent_in = ANY($1::bigint[]) AND entity_in = ANY($2::bigint[]) AND entity_out IS NULL AND intent_out IS NULL`, [taskIds, ids])) {
+      for (const r of await mench.links(q, { intent_in: taskIds, entity_in: ids, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in, entity_in')) {
         const l = names.get(N(r.intent_in)) || []; if (!l.includes(N(r.entity_in))) l.push(N(r.entity_in)); names.set(N(r.intent_in), l);
       }
-      for (const r of await q(`SELECT intent_in, entity_in, value FROM mench.links WHERE intent_in = ANY($1::bigint[]) AND entity_in = ANY($2::bigint[]) AND entity_out IS NULL AND intent_out IS NULL ORDER BY id`, [taskIds, [k.FixedPayoutCAD, k.FixedPayoutUSD].filter(Boolean)])) {
+      for (const r of await mench.links(q, { intent_in: taskIds, entity_in: [k.FixedPayoutCAD, k.FixedPayoutUSD].filter(Boolean), entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in, value', 'id')) {
         const v = amountOf(r.value); if (v !== null) payouts.set(N(r.intent_in), { cur: N(r.entity_in) === k.FixedPayoutCAD ? 'CAD' : 'USD', amount: v });
       }
       const all = (await spaces.now()).byId;                  // the space each is in, where it names one: the first it names
-      if (all.size) for (const r of await q(`SELECT intent_in, entity_in FROM mench.links WHERE intent_in = ANY($1::bigint[]) AND entity_in = ANY($2::bigint[]) AND entity_out IS NULL AND intent_out IS NULL ORDER BY id`, [taskIds, [...all.keys()]]))
+      if (all.size) for (const r of await mench.links(q, { intent_in: taskIds, entity_in: [...all.keys()], entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in', 'id'))
         if (!groups.has(N(r.intent_in))) groups.set(N(r.intent_in), { handle: all.get(N(r.entity_in)).handle, name: all.get(N(r.entity_in)).name });
     }
     const rate = await setFrom(k.PayrollHourlyRate, p.space.id), rent = await setFrom(k.PayrollRent, p.space.id);
@@ -246,9 +240,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
       }
     }
     // what this payroll adds or takes away for each of them: replies to its intent, by who ran the space then
-    const by = await spaces.ran(p.space.id), items = period.id ? (await q(`SELECT p.id, p.version, p.hashtag, p.body, p.creator, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time,
-        (SELECT json_agg(json_build_object('u', l.entity_in, 'v', l.value)) FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL) AS refs
-      FROM mench.intents p WHERE p.body IS NOT NULL AND p.id IN (SELECT r.intent_in FROM mench.links r WHERE r.intent_out = $1 AND r.type = ${REPLY} AND r.intent_in IS NOT NULL) ORDER BY p.id`, [period.id])).filter(r => by(r.creator, r.version)) : [];
+    const by = await spaces.ran(p.space.id), items = period.id ? (await mench.intents(q, { body: mench.SOME, if: `p.id IN (SELECT r.intent_in FROM mench.links r WHERE r.intent_out = :period AND r.type = ${REPLY} AND r.intent_in IS NOT NULL)`, given: { period: period.id } }, `p.id, p.version, p.hashtag, p.body, p.creator, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time, (SELECT json_agg(json_build_object('u', l.entity_in, 'v', l.value)) FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL) AS refs`, 'p.id')).filter(r => by(r.creator, r.version)) : [];
     const itemCards = new Map((items.length ? await present(items) : []).map(c => [N(c.id), c]));
     for (const it of items) {
       const refs = it.refs || [], kind = refs.find(x => N(x.u) === k.PayrollExpense) ? 'expense' : refs.find(x => N(x.u) === k.PayrollAdjustment) ? 'adjustment' : '';
@@ -262,14 +254,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     // the space and @Reimbursement with its amount, paid back to them in the period it was written in (by the space's clock). One
     // that answers an intent is an expense whoever runs the space added to a payroll, counted above.
     const members = people.filter(x => x.kind === 'member').map(x => x.id);
-    const own = k.PayrollExpense && members.length ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, c.time,
-        (SELECT l.value FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 1) AS v
-      FROM mench.intents p JOIN mench.chains c ON c.id = p.id
-      WHERE p.body IS NOT NULL AND p.creator = ANY($2::bigint[]) AND c.time >= $3 AND c.time < $4
-        AND EXISTS (SELECT 1 FROM mench.links e WHERE e.intent_in = p.id AND e.entity_in = $1 AND e.entity_out IS NULL AND e.intent_out IS NULL)
-        AND EXISTS (SELECT 1 FROM mench.links j WHERE j.intent_in = p.id AND j.entity_in = $5 AND j.entity_out IS NULL AND j.intent_out IS NULL)
-        AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = p.id AND r.type = ${REPLY} AND r.intent_out IS NOT NULL)
-      ORDER BY p.id`, [k.PayrollExpense, members, from, to, p.space.id]) : [];
+    const own = k.PayrollExpense && members.length ? await mench.intents(q, { with: { c: 'id' }, body: mench.SOME, creator: members, 'c.time': { from: from }, if: `c.time < :to AND EXISTS (SELECT 1 FROM mench.links e WHERE e.intent_in = p.id AND e.entity_in = :PayrollExpense AND e.entity_out IS NULL AND e.intent_out IS NULL) AND EXISTS (SELECT 1 FROM mench.links j WHERE j.intent_in = p.id AND j.entity_in = :id AND j.entity_out IS NULL AND j.intent_out IS NULL) AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = p.id AND r.type = ${REPLY} AND r.intent_out IS NOT NULL)`, given: { to, PayrollExpense: k.PayrollExpense, id: p.space.id } }, 'p.id, p.hashtag, p.body, p.creator, c.time, (SELECT l.value FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = :PayrollExpense AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 1) AS v', 'p.id') : [];
     const ownCards = new Map((own.length ? await present(own) : []).map(c => [N(c.id), c]));
     for (const it of own) {
       const v = amountOf(it.v), s = sheet.get(N(it.creator));
@@ -297,7 +282,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     // the one asked for; else the first whose payroll is set; else the first they run
     const want = String(query.space || '').replace(/^@/, '').toLowerCase();
     let pick = mine.find(x => x.handle.toLowerCase() === want);
-    if (!pick) { const set = new Set((await q(`SELECT DISTINCT u.handle FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.type = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [k.PayrollFrequency])).map(r => r.handle.toLowerCase())); pick = mine.find(x => set.has(x.handle.toLowerCase())) || mine[0]; }
+    if (!pick) { const set = new Set((await mench.links(q, { with: { u: 'entity_in' }, type: k.PayrollFrequency, alone: true }, 'DISTINCT u.handle')).map(r => r.handle.toLowerCase())); pick = mine.find(x => set.has(x.handle.toLowerCase())) || mine[0]; }
     const p = await spaceFor(me, pick.handle), saved = await settingsOf(k, p);
     // a payroll not set yet is shown as twice a month, paid on the 22nd and the 7th, until it is saved
     const set = saved.freq ? saved : { ...saved, freq: 'semimonthly', pay: DEFAULT_PAY.semimonthly };
@@ -342,7 +327,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     if (!ready(k)) return { ok: true, preparing: true };
     // which spaces to offer: those whose payroll is set, that they are placed in themselves (who is paid) or run; none such, those
     // they run (the one whose payroll would pay the most people first), so the space's own tabs are there to set one
-    const all = await spacesApp.brief(me), set = new Set((await q(`SELECT DISTINCT l.entity_in FROM mench.chains c JOIN mench.links l ON l.id = c.id WHERE c.type = $1 AND l.type = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [k.PayrollFrequency])).map(r => N(r.entity_in)));
+    const all = await spacesApp.brief(me), set = new Set((await mench.chains(q, { with: { l: 'id' }, type: k.PayrollFrequency, 'l.type': k.PayrollFrequency, 'l.alone': true }, 'DISTINCT l.entity_in')).map(r => N(r.entity_in)));
     let mine = all.filter(t => set.has(t.id) && (t.runs || t.role)).sort((a, b) => !!b.role - !!a.role);
     if (!mine.length) {
       const runs = all.filter(t => t.runs), staff = await staffIn(me, runs.map(t => t.id)).catch(() => null) || new Map(), size = t => (staff.get(t.id) || []).length;
@@ -374,8 +359,8 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const k = await ids();
     if (!ready(k)) throw new Say(Sx('SayPayrollIsBeingPreparedTryAgainInAMinute5aza', "{Payroll} is being prepared. Try again in a minute"));
     const p = await spaceFor(me, body.space), pid = p.space.id, what = String(body.do || '');
-    const link = async (run, type, to, value) => N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6) AS id`, [site.id, me.id, type, pid, to, value ?? null]))[0].id);
-    const voidAll = async (run, type, to) => { for (const l of await run(`SELECT id FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out = $3 AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [type, pid, to])) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(l.id)]); };
+    const link = async (run, type, to, value) => await mench.write(run, site.id, me.id, type, { entity_in: pid, entity_out: to, value: value });
+    const voidAll = async (run, type, to) => { for (const l of await mench.links(run, { type, entity_in: pid, entity_out: to, alone: true }, 'id', 'id')) await mench.takeBack(run, site.id, me.id, N(l.id)); };
     const write = work => together(pool, work);
     if (what === 'settings') {
       const f = FREQS.find(x => x[0] === body.freq);
@@ -393,7 +378,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
       return { ok: true };
     }
     if (what === 'person' || what === 'staff') {
-      const h = String(body.person || '').replace(/^@/, '').trim(), [u] = h ? await q(`SELECT id, handle FROM mench.entities WHERE lower(handle) = lower($1)`, [h]) : [];
+      const h = String(body.person || '').replace(/^@/, '').trim(), [u] = h ? await mench.entities(q, { named: h }, 'id, handle') : [];
       if (!u) throw new Say(Sx('SayThatPersonIsNotInThisSpace', "That person is not in this {space}"));
       const uid = N(u.id);
       if (what === 'staff') {
@@ -430,7 +415,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
       if (!who) throw new Say(Sx('SayThatPersonIsNotInThisSpace', "That person is not in this {space}"));
       const kind = body.kind === 'adjustment' ? 'adjustment' : 'expense', amount = amountOf(body.amount);      // 'expense': a reimbursement
       if (amount === null || amount === 0 || Math.abs(amount) > 100000 || (kind === 'expense' && amount < 0)) throw new Say(Sx('SayAnAmountIsANumberSuchAs250usi', "An amount is a number, such as 25"));
-      const [type] = await q(`SELECT handle, name FROM mench.entities WHERE id = $1`, [kind === 'expense' ? k.PayrollExpense : k.PayrollAdjustment]), typeH = type.handle;
+      const [type] = await mench.entities(q, { id: kind === 'expense' ? k.PayrollExpense : k.PayrollAdjustment }, 'handle, name'), typeH = type.handle;
       const note = String(body.note || '').replace(/\s+/g, ' ').trim().slice(0, 120) || type.name;
       // read by who runs the space (@OnlyWhoRunsTheSpace: spaces.js), and by whom it is for
       const text = [Sx('SayFor47q2', "{} for {}: {}", type.name, who.name, note), '@' + typeH + ' ' + amount, (who.id === me.id ? '@' : ';@') + who.handle, '+#' + per.hashtag, ';@' + p.space.handle].join('\n');
@@ -445,7 +430,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   async function addPeriod(site, me, k, p, set, period, loopTag) {
     const had = (await periodsOf(k, p)).find(x => x.start === period.start && x.end === period.end);
     if (had) return { ok: true, already: true, hashtag: had.hashtag, period };
-    const hs = new Map((await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [[k.Payroll, k.PayrollStart, k.PayrollEnd, k.PayrollPayDate]])).map(u => [N(u.id), u.handle]));
+    const hs = new Map((await mench.entities(q, { id: [k.Payroll, k.PayrollStart, k.PayrollEnd, k.PayrollPayDate] }, 'id, handle')).map(u => [N(u.id), u.handle]));
     const label = d => { const [y, m, dd] = parts(d); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); };
     const year = parts(period.end)[0], title = Sx('SayPayrollTo9ko1', "{Payroll}: {}, {} to {}, {}", p.space.name, label(period.start), label(period.end), year);
     const text = [title, '@' + hs.get(k.PayrollStart) + ' ' + period.start, '@' + hs.get(k.PayrollEnd) + ' ' + period.end, '@' + hs.get(k.PayrollPayDate) + ' ' + period.pay, '@' + hs.get(k.Payroll), loopTag ? '+#' + loopTag : '', ';@' + p.space.handle].filter(Boolean).join('\n');
@@ -459,7 +444,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   async function loopRun(site, me, loop, refs = []) {
     const k = await ids();
     if (!ready(k)) return { found: [], trouble: [Sx('SayPayrollIsNotReadyOnThisLedgerYet8bch', "{payroll} is not ready on this {ledger} yet")] };
-    const mine = await runsAll(me), named = await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [refs.map(N)]);
+    const mine = await runsAll(me), named = await mench.entities(q, { id: refs.map(N) }, 'id, handle');
     const some = mine.filter(p => named.some(n => n.handle.toLowerCase() === p.space.handle.toLowerCase())), found = [], trouble = [];
     for (const p of some.length ? some : mine) {
       try {
@@ -489,19 +474,19 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const staff = await portfolio.teamUsers(me, 1500).catch(() => null);
     if (!staff) return null;
     const hand = new Map();
-    if (k.ProjectTeamUser) for (const r of await q(`SELECT entity_in, entity_out, value FROM mench.links WHERE type = $1 AND entity_in = ANY($2::bigint[]) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [k.ProjectTeamUser, [...out.keys()]]))
+    if (k.ProjectTeamUser) for (const r of await mench.links(q, { type: k.ProjectTeamUser, entity_in: [...out.keys()], entity_out: mench.SOME, alone: true }, 'entity_in, entity_out, value', 'id'))
       hand.set(N(r.entity_in) + ':' + N(r.entity_out), String(r.value || '').toLowerCase());
     for (const pid of out.keys()) out.set(pid, staff.filter(t => { const mark = hand.get(pid + ':' + t.id) || ''; return t.genie && (mark === 'in' || (t.spaces.includes(pid) && mark !== 'out')); }).map(t => t.id));
     return out;
   }
   // Which of these spaces have a payroll set: whoever is taken out of one is no longer paid by it (apps/5734145.js says so first)
-  const paying = async list => { const k = await ids(); return new Set(!k.PayrollFrequency || !list.length ? [] : (await q(`SELECT DISTINCT entity_in FROM mench.links WHERE type = $1 AND entity_in = ANY($2::bigint[]) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [k.PayrollFrequency, list])).map(r => N(r.entity_in))); };
+  const paying = async list => { const k = await ids(); return new Set(!k.PayrollFrequency || !list.length ? [] : (await mench.links(q, { type: k.PayrollFrequency, entity_in: list, entity_out: mench.SOME, alone: true }, 'DISTINCT entity_in')).map(r => N(r.entity_in))); };
   // the left menu's number for Payroll: the people of the first payroll the member runs, once one is set
   async function count(me) {
     if (!me) return null;
     const k = await ids(); if (!ready(k)) return null;
     // only the spaces whose payroll is set are looked at, the newest set first
-    const set = new Set((await q(`SELECT DISTINCT l.entity_in FROM mench.chains c JOIN mench.links l ON l.id = c.id WHERE c.type = $1 AND l.type = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [k.PayrollFrequency])).map(r => N(r.entity_in)));
+    const set = new Set((await mench.chains(q, { with: { l: 'id' }, type: k.PayrollFrequency, 'l.type': k.PayrollFrequency, 'l.alone': true }, 'DISTINCT l.entity_in')).map(r => N(r.entity_in)));
     if (!set.size) return 0;
     for (const p of await runsAll(me)) {
       if (!set.has(p.space.id)) continue;

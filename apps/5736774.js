@@ -1,6 +1,7 @@
 // App 5736774 on mench.com: Profile (@Profile).
 // Everything the page of an entity shows: who or what it is, and each kind of link it has.
 'use strict';
+const mench = require('../ledger');
 const answersOf = require('../answers'), ledgerOrder = require('../ledgerorder'), pub = require('../publish'), { may } = require('../rights');
 
 const SHOWS = require('../numbers')({ order: 'EntitiesSortedByHand' });
@@ -24,11 +25,11 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     // letter, so a number is never one.
     // The id of an entity since merged into another leads to that one, as the handles it had do (merge.js).
     if (/^\d{1,18}$/.test(String(handle))) {
-      let [byId] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [handle]);
-      if (!byId) { const into = (await merging.mergedInto([Number(handle)]).catch(() => new Map())).get(Number(handle)); if (into) [byId] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [into]); }
+      let [byId] = await mench.entities(q, { id: handle }, 'handle');
+      if (!byId) { const into = (await merging.mergedInto([Number(handle)]).catch(() => new Map())).get(Number(handle)); if (into) [byId] = await mench.entities(q, { id: into }, 'handle'); }
       return byId ? { moved: byId.handle } : null;
     }
-    const [u] = await q(`SELECT id, handle, name, cover, bio, creator FROM mench.entities WHERE lower(handle) = lower($1)`, [handle]);
+    const [u] = await mench.entities(q, { named: handle }, 'id, handle, name, cover, bio, creator');
     if (!u) { const now = await formerly('@', handle); return now ? { moved: now } : null; }      // a handle it had before: the page goes on to the one it has now
     if (mayBeShut(u) && await fileShut(u.id, me)) return null;      // a photo or a video of an intent this reader may not open, or a page looked up for one
     const typeTree = await typesNow();

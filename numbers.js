@@ -20,6 +20,7 @@
    A new one is laid in tray.js, with its number, and stands from the first start. One that is taken off its list, or no longer written as a number, goes on as
    the last the ledger had for it: a slip of the hand opens no door. Test Cases says which (@TestNumbersThatDecide). A test, which has no ledger, reads
    numbers.test.json: what they were on the day each was written. So does a copy to develop on (MENCH_DEV) that is older than a number. */
+const mench = require('./ledger');
 const born = require('./born'), { made } = require('./memory'), { INCLUDE } = require('./ids'), { UNDER } = require('./ledgerorder');
 
 const LIST = 'NumbersThatDecide', N = Number, low = (/** @type {string} */ h) => String(h).toLowerCase();
@@ -62,8 +63,7 @@ function choices(list) {
 async function ask(q) {
   const at = await born.idsOf(q, [LIST, ...lists.values()]), list = at[low(LIST)] || 0, now = new Map(), lost = [], missing = [], listAt = new Map([...lists.keys()].filter(h => at[h]).map(h => [N(at[h]), h]));
   /** @type {Map<string, Choice[]>} */ const of = new Map([...lists.keys()].map(h => [h, []]));
-  for (const r of listAt.size ? await q(`SELECT l.entity_in AS list, l.entity_out AS id, ${born.BORN('u')} AS born, l.value FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
-    WHERE l.entity_in = ANY($1::bigint[]) AND l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY ${UNDER('l')}`, [[...listAt.keys()]]) : []) {
+  for (const r of listAt.size ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: [...listAt.keys()], type: INCLUDE, alone: true }, `l.entity_in AS list, l.entity_out AS id, ${born.BORN('u')} AS born, l.value`, UNDER('l')) : []) {
     const { said, first } = marked(r.value), n = numberOf(said), on = of.get(listAt.get(N(r.list)) || '') || [];
     if (n !== null && !on.some(x => x.id === N(r.id))) on.push({ id: N(r.id), born: low(r.born), n, ...(first ? { first } : {}) });
   }
@@ -79,7 +79,7 @@ async function ask(q) {
   const without = [...asked.keys()].filter(h => !now.has(h));
   if (without.length) {                                        // the last the ledger ever had for one that has none today
     const ids = await born.idsOf(q, without), handleOf = new Map(without.filter(h => ids[h]).map(h => [ids[h], h]));
-    if (handleOf.size) for (const r of await q(`SELECT c.entity_out AS id, c.value FROM mench.chains c WHERE c.type = ${INCLUDE} AND c.entity_out = ANY($1::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL AND c.value ~ '^\\s*[0-9]' ORDER BY c.id`, [[...handleOf.keys()]])) {
+    if (handleOf.size) for (const r of await mench.chains(q, { type: INCLUDE, entity_out: [...handleOf.keys()], alone: true, value: { match: '^\\s*[0-9]' } }, 'c.entity_out AS id, c.value', 'c.id')) {
       const h = handleOf.get(N(r.id)) || '', n = readOf(r.value); if (n === null) continue; if (!now.has(h)) lost.push(asked.get(h) || h); now.set(h, n); }
     const laid = new Map([...(process.env.MENCH_DEV ? held() : []), ...inTray()]); for (const h of without) if (!now.has(h)) { if (laid.has(h)) now.set(h, laid.get(h)); else missing.push(asked.get(h) || h); }
   }

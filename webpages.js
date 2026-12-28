@@ -19,6 +19,7 @@
      stands       what an answer stands on that cites nothing in its words: the pages it was shown whose site it names, or those it opened
      placed       those marks said as what they stand for, each page once in a line
    And what does: of (a page by its address), write (pages found or written, within one change), SEEN (who sees one, as SQL) */
+const mench = require('./ledger');
 const { INCLUDE, ENTITY } = require('./ids');
 const N = Number, LOOKED = 'looked up';
 const MOST = require('./numbers')({ address: 'CharactersInTheAddressOfAWebPage', name: 'CharactersInTheNameOfAWebPage', about: 'CharactersAboutAWebPage', pages: 'WebPagesCitedInAnAnswer',
@@ -151,8 +152,7 @@ module.exports = ({ q, born, freeHandle }) => {
       @param {any[]} addresses @param {Mench.Query} [read] */
   async function of(addresses, read = q) {
     const at = [...new Set(addresses.map(canonical).filter(Boolean))], out = new Map(); if (!at.length || !await list()) return out;
-    for (const u of await read(`SELECT u.id, u.handle, coalesce(u.name, '') AS name, coalesce(u.cover, '') AS cover, ${AT} AS at, bool_or(l.value IS DISTINCT FROM $2) AS open FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
-        WHERE ${UNDER('u.id')} AND ${AT} = ANY($1::text[]) GROUP BY u.id ORDER BY u.id`, [at, LOOKED])) if (!out.has(u.at)) out.set(u.at, { id: N(u.id), handle: String(u.handle), name: String(u.name), cover: String(u.cover), open: !!u.open });
+    for (const u of await mench.links(read, { with: { u: 'entity_out' }, if: `${UNDER('u.id')} AND ${AT} = ANY(:at::text[])`, by: 'u.id', given: { at, looked: LOOKED } }, `u.id, u.handle, coalesce(u.name, '') AS name, coalesce(u.cover, '') AS cover, ${AT} AS at, bool_or(l.value IS DISTINCT FROM :looked) AS open`, 'u.id')) if (!out.has(u.at)) out.set(u.at, { id: N(u.id), handle: String(u.handle), name: String(u.name), cover: String(u.cover), open: !!u.open });
     return out;
   }
   /** These pages as entities, each found by its address or written by whoever `by` is, within one change (together.js), so that two that name a page
@@ -161,13 +161,13 @@ module.exports = ({ q, born, freeHandle }) => {
       @param {Mench.Query} run @param {{ id: number }} site @param {number} by @param {{ url: string, title?: string, image?: string, icon?: string, description?: string }[]} pages @param {{ looked?: boolean, may?: () => void }} [o] */
   async function write(run, site, by, pages, { looked = false, may = () => {} } = {}) {
     const want = pages.map(p => ({ ...p, url: canonical(p.url) })).filter(p => p.url), had = await of(want.map(p => p.url), run), out = []; if (!held) return [];
-    const place = (/** @type {number} */ id) => run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6)`, [site.id, by, INCLUDE, held, id, looked ? LOOKED : null]);
+    const place = (/** @type {number} */ id) => mench.write(run, site.id, by, INCLUDE, { entity_in: held, entity_out: id, value: looked ? LOOKED : null });
     for (const p of want) {
       let is = had.get(p.url); const news = !is || (!looked && !is.open);
       if (news) may();
       if (!is) {
         const host = hostOf(p.url), title = oneLine(p.title, MOST.name) || nameFrom(p.url), about = oneLine(p.description, MOST.about), handle = await freeHandle(run, handleWords(title, host, /^https?:\/\/[^/]+\/./.test(p.url)));
-        const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, by, ENTITY, '@' + handle + '\n' + (pictureOf(p.image) || pictureOf(p.icon) || 'far fa-globe') + '\n' + title + '\n' + p.url + (about ? '\n' + about : '')]);
+        const id = await mench.write(run, site.id, by, ENTITY, { value: '@' + handle + '\n' + (pictureOf(p.image) || pictureOf(p.icon) || 'far fa-globe') + '\n' + title + '\n' + p.url + (about ? '\n' + about : '') });
         is = { id: N(id), handle, name: title, cover: '', open: !looked }; await place(is.id); had.set(p.url, is);
       } else if (news) { await place(is.id); is.open = true; }
       out.push({ url: p.url, id: is.id, handle: is.handle, name: is.name, created: news });

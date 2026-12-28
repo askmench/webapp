@@ -24,6 +24,7 @@
                       it, and the intent it answers. Published through the window's own door (/api/intents)
 
    What a model sends back is information: nothing it says is carried out, and it makes no link the intent did not make. */
+const mench = require('./ledger');
 const often = require('./often');
 const { made } = require('./memory');
 const Sx = require('./say');
@@ -67,7 +68,7 @@ function asked(text) {
  */
 module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }) => {
   const { Say } = pub;
-  const known = () => made('the entities of AI Edit', async () => { const at = await idsOf(q, [BORN.app, BORN.skill]), id = N(at.aiedit) || 0; const [u] = id ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = $1`, [id]) : []; return { app: id, skill: N(at.skill) || 0, handle: u ? u.handle : '', name: u ? u.name : '' }; });
+  const known = () => made('the entities of AI Edit', async () => { const at = await idsOf(q, [BORN.app, BORN.skill]), id = N(at.aiedit) || 0; const [u] = id ? await mench.entities(q, { id }, `handle, coalesce(nullif(name, ''), handle) AS name`) : []; return { app: id, skill: N(at.skill) || 0, handle: u ? u.handle : '', name: u ? u.name : '' }; });
   const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayAIEditIsNotSetUpOnThisLedgerYet37so', "{AI Edit} is not set up on this {ledger} yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   const pressed = often(() => MOST.hour);                                 // the new versions a member asked for this hour
@@ -92,9 +93,7 @@ module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }
   async function optionsOf(k, me) {
     const all = (await under(k.app)).filter(u => skill.about(u.id)).map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || u.bio || '', replies: skill.asks(u.id).has('replies') }));
     if (!k.skill) return all;
-    const at = await spaces.of(me), opens = [...at.opens], rows = await q(`SELECT p.id, p.version, p.hashtag, p.body, p.creator, ARRAY(SELECT t.entity_in FROM mench.links t WHERE t.intent_in = p.id AND t.entity_in = ANY($3::bigint[]) AND t.entity_out IS NULL AND t.intent_out IS NULL) AS spaces
-        FROM mench.intents p WHERE p.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = p.id AND s.entity_in = $2 AND s.type = ${MENTION} AND s.entity_out IS NULL AND s.intent_out IS NULL)
-         AND p.id IN (SELECT a.intent_in FROM mench.links a WHERE a.entity_in = $1 AND a.type = ${MENTION} AND a.entity_out IS NULL AND a.intent_out IS NULL AND coalesce(a.value, '') = '') ORDER BY p.id LIMIT 200`, [k.app, k.skill, opens]);
+    const at = await spaces.of(me), opens = [...at.opens], rows = await mench.intents(q, { body: mench.SOME, if: `EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = p.id AND s.entity_in = :skill AND s.type = ${MENTION} AND s.entity_out IS NULL AND s.intent_out IS NULL) AND p.id IN (SELECT a.intent_in FROM mench.links a WHERE a.entity_in = :app AND a.type = ${MENTION} AND a.entity_out IS NULL AND a.intent_out IS NULL AND coalesce(a.value, '') = '')`, given: { skill: k.skill, app: k.app, opens } }, 'p.id, p.version, p.hashtag, p.body, p.creator, ARRAY(SELECT t.entity_in FROM mench.links t WHERE t.intent_in = p.id AND t.entity_in = ANY(:opens::bigint[]) AND t.entity_out IS NULL AND t.intent_out IS NULL) AS spaces', 'p.id', 200);
     for (const p of rows) {
       if (skills.isCore(N(p.id)) || all.length >= MOST.own) continue;
       let of = '';                                           // whose it is: a space's, where an administrator of it wrote it
@@ -119,7 +118,7 @@ module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }
   // The window as it opens: the intent, what can be asked, and who would write. Nothing is asked of a model, nothing is written
   async function open(site, me, body) {
     const k = await ready(), n = await versions.intentOf(me, body.intent), [options, choices, d, t, replied] = await Promise.all([optionsOf(k, me), ai.modelChoices(me).catch(() => []), ai.resolveModel(me, '').catch(() => null),
-      n.mine ? tree(site, n.row.hashtag, me).catch(() => null) : null, q(`SELECT count(*)::int AS n FROM mench.links WHERE intent_out = $1 AND type = ANY($2::bigint[])`, [n.row.id, ANSWERS])]);
+      n.mine ? tree(site, n.row.hashtag, me).catch(() => null) : null, mench.links(q, { intent_out: n.row.id, type: ANSWERS }, 'count(*)::int AS n')]);
     if (!n.words.trim()) throw new Say(Sx('SayThatIntentHasNoWordsToWorkOn', "That {intent} has no words to work on"));
     return { ok: true, app: k.handle, intents: [shown(n)], mine: n.mine, inside: t ? t.intents.slice(1).filter(p => !p.closed).length : 0, replies: N(replied[0] && replied[0].n) || 0, options: options.map(({ how, ...o }) => o),
       connected: !!d, choices, dflt: d ? { handle: d.handle, name: d.name } : null, most: { say: MOST.say, models: MOST.models } };
@@ -131,10 +130,10 @@ module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }
   }
   // ...and on a version somebody offered as a reply to an intent of the member's: the intent, and the words offered
   async function offer(site, me, body) {
-    const r = await versions.intentOf(me, body.intent), to = await q(`SELECT p.hashtag FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out WHERE l.intent_in = $1 AND l.type = ANY($2::bigint[]) ORDER BY l.id`, [r.row.id, ANSWERS]);
+    const r = await versions.intentOf(me, body.intent), to = await mench.links(q, { with: { p: 'intent_out' }, intent_in: r.row.id, type: ANSWERS }, 'p.hashtag', 'l.id');
     for (const t of to) {
       const n = await versions.intentOf(me, t.hashtag).catch(() => null); if (!n || !n.mine) continue;
-      const [by] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = $1`, [r.row.creator]);
+      const [by] = await mench.entities(q, { id: r.row.creator }, `handle, coalesce(nullif(name, ''), handle) AS name`);
       return { ...(await open(site, me, { intent: t.hashtag })), offered: { intent: r.row.hashtag, by: by || { handle: '', name: '' }, text: V.revived(r.words, V.refsOf(n.words)) } };
     }
     throw new Say(Sx('SayThatIsNoVersionOfAnIntentOfYours', "That is no {version} of {an intent} of yours"));
@@ -186,8 +185,7 @@ module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }
      wrote. Map(intent → { to: that intent's hashtag, taken }) */
   async function offers(me, ids) {
     const k = await known(); if (!me || !k.app || !ids.length) return new Map();
-    const rows = await q(`SELECT DISTINCT ON (l.intent_in) l.intent_in AS id, p.hashtag, EXISTS (SELECT 1 FROM mench.links v WHERE v.type = $5 AND v.intent_in = p.id AND v.intent_out = l.intent_in) AS taken FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out
-      WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ANY($2::bigint[]) AND p.creator = $3 AND EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = l.intent_in AND a.entity_in = $4 AND a.type = ${MENTION} AND a.entity_out IS NULL AND a.intent_out IS NULL AND a.value <> '') ORDER BY l.intent_in, l.id`, [ids, ANSWERS, me.id, k.app, V.CHOSE]);
+    const rows = await mench.links(q, { with: { p: 'intent_out' }, intent_in: ids, type: ANSWERS, 'p.creator': me.id, if: `EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = l.intent_in AND a.entity_in = :app AND a.type = ${MENTION} AND a.entity_out IS NULL AND a.intent_out IS NULL AND a.value <> '')`, given: { app: k.app, chose: V.CHOSE } }, 'DISTINCT ON (l.intent_in) l.intent_in AS id, p.hashtag, EXISTS (SELECT 1 FROM mench.links v WHERE v.type = :chose AND v.intent_in = p.id AND v.intent_out = l.intent_in) AS taken', 'l.intent_in, l.id');
     return new Map(rows.map(r => [N(r.id), { to: r.hashtag, taken: r.taken || undefined }]));
   }
   return { act, offers, MOST };

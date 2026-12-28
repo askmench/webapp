@@ -11,6 +11,7 @@
      look(q)     read them, or take them as they are kept: asked again only once a chain changed one of them
      css()       the rules that give the sheet its colors, light and dark; `mark` is another one when one of them changed, so a browser takes the sheet anew
      of('blue')  one color as text, for an email, which knows no sheet @param dark on a dark page */
+const mench = require('./ledger');
 const born = require('./born'), { made } = require('./memory'), { INCLUDE } = require('./ids');
 const LIST = 'Colors', HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i, N = Number;
 /** @typedef {[string, string?]} Pair a color on a light page, and on a dark one where it is another */
@@ -27,8 +28,7 @@ const laid = () => require('./tray').entities.flatMap(u => (u.under || []).filte
     @param {Mench.Query} q @returns {Promise<Color[]>} */
 async function ask(q) {
   const list = (await born.idsOf(q, [LIST]))[LIST.toLowerCase()] || 0, had = new Map();
-  for (const r of list ? await q(`SELECT c.entity_out AS id, ${born.BORN('u')} AS born, c.value FROM mench.chains c JOIN mench.entities u ON u.id = c.entity_out
-    WHERE c.entity_in = $1 AND c.type = ${INCLUDE} AND c.intent_in IS NULL AND c.intent_out IS NULL ORDER BY c.id`, [list]) : []) { const name = nameOf(r.born), pair = pairOf(r.value); if (name && pair) had.set(name, { id: N(r.id), name, pair }); }
+  for (const r of list ? await mench.chains(q, { with: { u: 'entity_out' }, entity_in: list, type: INCLUDE, alone: true }, `c.entity_out AS id, ${born.BORN('u')} AS born, c.value`, 'c.id') : []) { const name = nameOf(r.born), pair = pairOf(r.value); if (name && pair) had.set(name, { id: N(r.id), name, pair }); }
   for (const x of [...now, ...laid(), ...(process.env.MENCH_DEV ? held() : [])]) if (!had.has(x.name)) had.set(x.name, x);
   return [...had.values()];
 }
@@ -45,7 +45,7 @@ const css = () => rules(now), of = (/** @type {string} */ name, dark = false) =>
 const mark = () => require('crypto').createHash('sha256').update(css()).digest('hex').slice(0, 6);
 /** what a site wears of its own, as rules: '' where it wears none @param {Mench.Query} q @param {number} site */
 async function own(q, site) {
-  const ids = now.map(x => x.id).filter(id => id > 0), rows = N(site) && ids.length ? await q(`SELECT l.entity_in AS id, l.value FROM mench.links l WHERE l.entity_out = $1 AND l.entity_in = ANY($2::bigint[]) AND l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id`, [N(site), ids]) : [];
+  const ids = now.map(x => x.id).filter(id => id > 0), rows = N(site) && ids.length ? await mench.links(q, { entity_out: N(site), entity_in: ids, type: INCLUDE, alone: true }, 'l.entity_in AS id, l.value', 'l.id') : [];
   return rules(now.map(x => ({ name: x.name, pair: pairOf((rows.filter(r => N(r.id) === x.id).pop() || {}).value) })).filter(/** @returns {x is { name: string, pair: Pair }} */ x => !!x.pair), true);
 }
 /** the sheet with its colors, at the place it keeps for them @param {string} sheet */

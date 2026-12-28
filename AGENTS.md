@@ -42,7 +42,7 @@ to a reader (`#CallThingsByOneName`; `words.test.js` fails where one would). See
 ## The stack
 
 - Node.js 20 or newer (production runs Node 26). The built-in `http` server: no framework.
-- PostgreSQL through `pg`: plain SQL, no ORM.
+- PostgreSQL through `pg`, no ORM: the ledger is read and written in the few words of `ledger.js`, and in plain SQL where they do not reach.
 - The page is plain JavaScript: no framework, no bundler, no build step. It is written in parts that the server joins
   (`pageparts.js`).
 - Five dependencies (`pg`, three of the AWS SDK, `tinyld`), and two for development only (`acorn`, `@types/node`).
@@ -60,7 +60,7 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 | `web/` | What is sent as it is: `index.html`, `styles.css`, the fallback icons, pictures. |
 | `engine/mench.js` | The grammar of `#` and `@` references, with no dependencies: which words of a text are references, and the form it is stored in. |
 | `db/` | The schema (`schema.sql`), the chains a test's ledger begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), what gives an older database the names of today (`rename.js`), and what the ledger weighs and whether its caches are right (`measure.js`). |
-| `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its entity was merged into another (`node tools/appid.js <old id> <new id>`). `suffixes.js` brings the extension's list of shared endings (co.uk, myshopify.com) up to date: run it before a new version of the extension. `restore.js` opens the locked copy of a night, checks it, and writes it into an empty database. |
+| `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its entity was merged into another (`node tools/appid.js <old id> <new id>`). `suffixes.js` brings the extension's list of shared endings (co.uk, myshopify.com) up to date: run it before a new version of the extension. `ledger.js` finds a question or a write still said in SQL that the root's `ledger.js` can say, and says it (`node tools/ledger.js --write`). `standin.js` reads, for a test that stands in for the database, what it is asked and what is written. `restore.js` opens the locked copy of a night, checks it, and writes it into an empty database. |
 | `docs/` | What no app owns: `ledger.md` (how entities, intents and links are written, read and changed), `ai.md` (what an AI model is asked, told and allowed), `site.md` (what every page of a site shares). |
 | `types.d.ts`, `jsconfig.json` | The shapes of the ledger for type notes, and what `npm run types` checks. |
 | `*.test.js` | A test lies beside the file it tests. `npm test` runs every one. |
@@ -73,6 +73,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 **The ledger and the site**
 
 - `server.js` the web server (above).
+- `ledger.js` the one way to read the ledger and to write on it: `mench.links(q, { entity_in: id, type: INCLUDE, alone: true }, 'entity_out')`, `mench.write(run, site.id, me.id, type, { … })`. See "Reading and writing the ledger".
 - `together.js` one change on the ledger, all of it or none, under the writer lock: `await together(pool, async run => { … })`. Whatever writes
   is written with it, and no file takes the lock by hand.
 - `publish.js` writing an intent: what a member typed becomes one intent chain and one link chain per reference.
@@ -343,6 +344,23 @@ What not every member may do is a key action, an entity under `@KeyActions` (`ri
 
 4. Say in the table of `apps/10957.md` what asks for it (`rights.test.js` holds that every action the code names is there). The app Superpowers shows it by itself, with who has it.
 
+### Reading and writing the ledger
+
+Every file does both in the same few words (`const mench = require('./ledger')`, whose first lines list them all):
+
+```js
+const [u] = await mench.entities(q, { named: handle }, 'id, handle, creator');                       // by its handle, capitals aside
+const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, type: INCLUDE, alone: true }, 'u.id, u.name, l.value', UNDER('l'), 200);
+const id = await mench.write(run, site.id, me.id, INCLUDE, { entity_in: list, entity_out: u.id, voids: had && had.id });      // a change names the chain it takes the place of
+await mench.takeBack(run, site.id, me.id, rows.map(r => r.id));                                      // several at once
+```
+
+- A rule of another module stands under `if`, and names its values by name: `if: GRANTED('p', ':me'), given: { me: me.id }`.
+- What joins tables by more than what a link names, adds up over several, or walks a tree stays in SQL (`node tools/ledger.js --rest` lists each, and why).
+- `node tools/ledger.js` finds what is written out and need not be, and `ledger.test.js` fails where there is one: `--write` says it anew by itself. After a merge that
+  met another change in a question, keep your side of it and run that.
+- A test that stands in for the database reads both forms with `tools/standin.js`: `links.filter(fits(sql, args))`, `writes(sql, args, c => …)`.
+
 ### Reading the ledger from memory
 
 What an entity is called and what stands under a list are asked for on every page, and change a few times a day. They are read
@@ -549,7 +567,7 @@ live database.
 - **Never commit a secret**: a key, a token, a password, a database address. This repository is public. The server has
   two settings, `DATABASE_URL` and `MENCH_SITE_KEY`, and both live only with the host. Every other credential is a
   connection a member made, kept on the ledger as a private value.
-- **Never write to the ledger except through `mench.append()`**, and never `UPDATE` or `DELETE` a chain. To blank what one says is `mench.takedown()`, for whoever it is about alone.
+- **Never write to the ledger except through `mench.append()`** (`ledger.js` does it: `write`, `writeAll`, `takeBack`), and never `UPDATE` or `DELETE` a chain. To blank what one says is `mench.takedown()`, for whoever it is about alone.
 - **Never change or delete the site key.** It signs every session and opens every private value.
 - **Never print a private value** (a credential, a sign-in code, a member's email or phone) in a log, a test or a commit.
 - **Never spend AI tokens on the site's own account.**

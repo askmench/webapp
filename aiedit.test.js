@@ -22,7 +22,7 @@ function site({ says = '"A shorter plan. Ask @Ann and @Bob."', skillIntents = []
     if (/WITH RECURSIVE d/.test(sql)) return replies;
     if (/count\(\*\)::int/.test(sql)) return [{ n: replies.length }];
     if (/SELECT p\.hashtag FROM mench\.links l/.test(sql)) return args[0] === 8 ? [{ hashtag: 'Plan' }] : [];
-    if (/FROM mench\.entities WHERE id/.test(sql)) return [{ handle: 'AIEdit', name: 'AI Edit' }];
+    if (/FROM mench\.entities u WHERE u\.id/.test(sql)) return [{ handle: 'AIEdit', name: 'AI Edit' }];
     return [];
   };
   const versions = { save: async (s, me, b) => { saved.push(b); if (b.intent === 'Gone') throw new Say('It was changed'); return { ok: true, hashtag: b.intent, same: b.text === 'the same' }; },

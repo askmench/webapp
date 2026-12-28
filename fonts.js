@@ -21,6 +21,7 @@
 // Everything read from the ledger is checked before it reaches a page: a family is letters, digits and spaces, a size
 // is a number between 0.7 and 1.6, and a value that is anything else is not used.
 'use strict';
+const mench = require('./ledger');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const born = require('./born');
@@ -122,13 +123,7 @@ module.exports = ({ q }) => {
   // whose value cannot be used is kept in `left`, with why, and offered to nobody as a design.
   const catalog = () => made('the fonts and sizes', async () => {
     const sizes = await born.idOf(q, 'CSSFontSize').catch(() => 0);
-    const rows = await q(`SELECT f.entity_in AS field, x.id, x.handle, x.name,
-        (SELECT g.value FROM mench.links g WHERE g.entity_in = $3 AND g.entity_out = x.id AND g.type = ANY($2) AND ${LIVE('g')} ORDER BY g.id DESC LIMIT 1) AS google,
-        (SELECT c.value FROM mench.links c WHERE c.entity_in = $4 AND c.entity_out = x.id AND c.type = ANY($2) AND ${LIVE('c')} ORDER BY c.id DESC LIMIT 1) AS css,
-        (SELECT s.value FROM mench.links s WHERE s.entity_in = $5 AND s.entity_out = x.id AND s.type = ANY($2) AND ${LIVE('s')} ORDER BY s.id DESC LIMIT 1) AS scale,
-        (SELECT count(*) FROM mench.links m WHERE m.entity_in = x.id AND m.type = ANY($2) AND ${LIVE('m')}) AS chosen
-      FROM mench.links f JOIN mench.entities x ON x.id = f.entity_out WHERE f.entity_in = ANY($1::bigint[]) AND f.type = ANY($2) AND ${LIVE('f')}
-      ORDER BY f.entity_in, ${ledgerOrder.UNDER('f')} LIMIT 600`, [Object.values(FIELD), PLACED, GOOGLE, CSS_FAMILY, N(sizes) || 0]);
+    const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: Object.values(FIELD), type: PLACED, alone: true, given: { google: GOOGLE, placed: PLACED, css_family: CSS_FAMILY, x: N(sizes) || 0 } }, `l.entity_in AS field, u.id, u.handle, u.name, (SELECT g.value FROM mench.links g WHERE g.entity_in = :google AND g.entity_out = u.id AND g.type = ANY(:placed) AND ${LIVE('g')} ORDER BY g.id DESC LIMIT 1) AS google, (SELECT c.value FROM mench.links c WHERE c.entity_in = :css_family AND c.entity_out = u.id AND c.type = ANY(:placed) AND ${LIVE('c')} ORDER BY c.id DESC LIMIT 1) AS css, (SELECT s.value FROM mench.links s WHERE s.entity_in = :x AND s.entity_out = u.id AND s.type = ANY(:placed) AND ${LIVE('s')} ORDER BY s.id DESC LIMIT 1) AS scale, (SELECT count(*) FROM mench.links m WHERE m.entity_in = u.id AND m.type = ANY(:placed) AND ${LIVE('m')}) AS chosen`, `l.entity_in, ${ledgerOrder.UNDER('l')}`, 600);
     const data = { head: [], body: [], size: [], by: new Map(), left: [] }, kindOf = id => Object.keys(FIELD).find(k => FIELD[k] === N(id));
     for (const r of rows) {
       const kind = kindOf(r.field), id = N(r.id), base = { id, handle: r.handle, name: r.name || r.handle, chosen: N(r.chosen) };
@@ -154,7 +149,7 @@ module.exports = ({ q }) => {
     if (!id) return none;
     const cat = await catalog();
     if (!cat.by.size) return none;
-    const under = new Set((await q(`SELECT l.entity_in AS id FROM mench.links l WHERE l.entity_out = $1 AND l.entity_in = ANY($2::bigint[]) AND l.type = ANY($3) AND ${LIVE('l')}`, [id, [...cat.by.keys()], PLACED])).map(r => N(r.id)));
+    const under = new Set((await mench.links(q, { entity_out: id, entity_in: [...cat.by.keys()], type: PLACED, alone: true }, 'l.entity_in AS id')).map(r => N(r.id)));
     const pick = kind => { const o = cat[kind].find(x => under.has(x.id)); return o ? (kind === 'size' ? { handle: o.handle, name: o.name, scale: o.scale } : { handle: o.handle, name: o.name, css: o.css, href: o.href }) : null; };
     return { head: pick('head'), body: pick('body'), size: pick('size') };
   });

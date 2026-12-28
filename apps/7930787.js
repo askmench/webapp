@@ -17,6 +17,7 @@
    Nothing here changes a price: a change is reviewed and sent through the connection (settings and nights, apps/3900164.js), by an administrator.
 
    Who: whoever may change the settings of a listing, as in Arbitrage (settable, portfolio.js). The market is read by whoever made the connection to the pricing tool, for everybody who reads the listing. */
+const mench = require('../ledger');
 const together = require('../together'), rules = require('../rules'), often = require('../often'), P = require('./7930787.pace'), MENU = require('./7930787.menus');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
 const { INCLUDE, VOID } = require('../ids');
@@ -73,8 +74,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, home, admins = new Set()
     return { any: true, today, lines, rules: said, goal: usual, every: [...every.values()][0] ?? null, curves: { '': whole, ...Object.fromEntries(curves) }, conns };
   }
   // what is linked to these connections as the goal of all they brought in: Map(connection → percent), the newest of each
-  async function goalsOf(at, conns) { const out = new Map(); if (conns.length) for (const r of await q(`SELECT entity_out, value FROM mench.links WHERE entity_in = $1 AND entity_out = ANY($2::bigint[]) AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [at.goal, conns])) { const v = percentOf(r.value); if (v) out.set(N(r.entity_out), v); } return out; }
-  const timesOf = async list => new Map((list.length ? await q(`SELECT id, time FROM mench.chains WHERE id = ANY($1::bigint[])`, [list]) : []).map(r => [N(r.id), new Date(r.time).toISOString().slice(0, 10)]));
+  async function goalsOf(at, conns) { const out = new Map(); if (conns.length) for (const r of await mench.links(q, { entity_in: at.goal, entity_out: conns, type: INCLUDE, alone: true }, 'entity_out, value', 'id')) { const v = percentOf(r.value); if (v) out.set(N(r.entity_out), v); } return out; }
+  const timesOf = async list => new Map((list.length ? await mench.chains(q, { id: list }, 'id, time') : []).map(r => [N(r.id), new Date(r.time).toISOString().slice(0, 10)]));
   // what is suggested of a home now: nothing that was set aside, and no other setting for some days after one was changed, so that it can show (`set`: the day it was)
   const SETS = ['base', 'min', 'max', 'sync'], waits = (l, today) => !!l.set && today - P.dayNo(l.set) < SAYS.given;
   const open = (l, today) => l.does.filter(d => !l.aside.includes(d.rule.id)).map(d => waits(l, today) ? { ...d, does: d.does.filter(x => !SETS.includes(x.key)) } : d).filter(d => d.does.length);
@@ -108,7 +109,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, home, admins = new Set()
   }
 
   /* ---------- the market, read once a day (a loop that references @PaceReading) and when somebody asks ---------- */
-  const readings = new Map(), tried = new Map(), asks = often(() => SAYS.reads), chain = (run, site, me, c) => run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [N(site.id), N(me.id), c.b ? INCLUDE : VOID, c.a ?? null, c.b ?? null, c.n ?? null, c.v ?? null, c.voids ?? null]);
+  const readings = new Map(), tried = new Map(), asks = often(() => SAYS.reads), chain = (run, site, me, c) => mench.write(run, site.id, me.id, c.b ? INCLUDE : VOID, { entity_in: c.a, entity_out: c.b, num: c.n, value: c.v, voids: c.voids });
   // whether this member can have the market read again: it was not read today, and they connected what prices a home Genie is on for
   const stale = (me, all) => tried.get(me.id) !== all.today && (its => its.length > 0 && !its.some(l => l.readOn >= asDay(all.today)))(all.lines.filter(l => !l.off && !l.inactive && l.price && l.price.mine));
   // What the tools say of the market of every home Genie is on for, written where it is another than the last time: { homes, changed, trouble }
@@ -118,7 +119,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, home, admins = new Set()
       const at = await ids(), all = at && await read(me, at, { wait: 60000 }); if (!all || !all.any) return { homes: 0, changed: 0, trouble: all ? [] : [Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment")] };
       tried.set(me.id, all.today);
       const want = new Map(all.lines.filter(l => !l.off && !l.inactive && l.price && l.price.mine).map(l => [l.on.id, l])), { said, trouble } = await pms.marketOf(me, new Set(want.keys())), writes = [], day = asDay(all.today);
-      const had = new Map((want.size ? await q(`SELECT id, entity_in, entity_out, value FROM mench.links WHERE entity_in = ANY($1::bigint[]) AND entity_out = ANY($2::bigint[]) AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [Object.values(at.read).filter(Boolean), [...want.keys()]]) : []).map(r => [N(r.entity_in) + ' ' + N(r.entity_out), r]));
+      const had = new Map((want.size ? await mench.links(q, { entity_in: Object.values(at.read).filter(Boolean), entity_out: [...want.keys()], type: INCLUDE, alone: true }, 'id, entity_in, entity_out, value', 'id') : []).map(r => [N(r.entity_in) + ' ' + N(r.entity_out), r]));
       for (const [id, x] of said) for (const [k, v] of Object.entries(x)) { const of = at.read[k], was = of && had.get(of + ' ' + id); if (of && !(was && was.value === String(v))) writes.push({ a: of, b: id, n: day, v: String(v), voids: was ? N(was.id) : null }); }
       for (let i = 0; i < writes.length; i += 200) await together(pool, async run => { for (const w of writes.slice(i, i + 200)) await chain(run, site, me, w); });
       if (writes.length) portfolio.look(); log('[pace] member ' + me.id + ' read the market of ' + said.size + ' of ' + want.size + ' homes: ' + writes.length + ' values written' + (trouble.length ? ', ' + trouble.length + ' connections did not answer' : ''));
@@ -143,7 +144,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, home, admins = new Set()
     if (body.do === 'read') { if (!readings.has(me.id)) { if (!asks(me.id)) throw new pub.Say(Sx('SayTheMarketWasReadAMomentAgoTryAgainLater2jwi', "The market was read a moment ago. Try again later")); readMarket(site, me).catch(e => log('[pace] the market was not read for member ' + me.id + ': ' + String(e && e.message || e).slice(0, 160))); } return { ok: true, reading: true }; }
     const at = await ids(), all = at && await read(me, at, { wait: 60000 }); if (!all) throw new pub.Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const find = h => { const l = all.lines.find(x => low(x.on.h) === low(h)); if (!l) throw new pub.Refuse(Sx('SayThatIsNotAListingWhoseSettingsYouMayChange', "That is not {a listing} whose settings you may change")); return l; };
-    const placed = (of, on) => q(`SELECT id, entity_out, value FROM mench.links WHERE entity_in = $1 AND entity_out = ANY($2::bigint[]) AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [of, on]);
+    const placed = (of, on) => mench.links(q, { entity_in: of, entity_out: on, type: INCLUDE, alone: true }, 'id, entity_out, value', 'id');
     // this rule suggests nothing for this home for so many days, or, with none, does again
     const rest = async (l, r, days) => { const had = (await placed(at.aside, [l.on.id, ...l.of.map(o => o.id)])).filter(x => x.value === '#' + r.id);
       await together(pool, async run => { for (const x of had) await chain(run, site, me, { voids: N(x.id) }); if (days) await chain(run, site, me, { a: at.aside, b: l.on.id, n: asDay(all.today + days), v: '#' + r.id }); }); portfolio.look(); };

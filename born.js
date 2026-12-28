@@ -12,6 +12,7 @@
 //     the chains for it row by row.
 'use strict';
 
+const mench = require('./ledger');
 const { ENTITY, INTENT } = require('./ids');
 // The handle an entity was born with, in lower case and without its "@", as SQL: `alias` names a row of mench.entities.
 const OWN = alias => `lower(substr(split_part((SELECT bc.value FROM mench.chains bc WHERE bc.id = ${alias}.id), E'\\n', 1), 2))`;
@@ -54,7 +55,7 @@ async function idsOf(q, handles) {
     const gone = new Map();
     for (const r of await q(BIRTH, [missing.map(h => '@' + h)])) { if (r.live && !got.has(r.born)) learn(r.born, r.id); else if (!r.live && !gone.has(r.born)) gone.set(r.born, Number(r.id)); }
     for (const [h, id] of gone) if (!got.has(h)) { const live = await heirOf(q, id); if (live) learn(h, live); }      // one born so that is no entity now: merged into another, which it leads to
-    if ((missing = missing.filter(h => !got.has(h))).length) for (const r of await q(`SELECT min(u.id) AS id, ${BORN('u')} AS born FROM mench.entities u WHERE ${BORN('u')} = ANY($1) GROUP BY 2`, [missing])) learn(r.born, r.id);
+    if ((missing = missing.filter(h => !got.has(h))).length) for (const r of await mench.entities(q, { if: `${BORN('u')} = ANY(:missing)`, by: '2', given: { missing } }, `min(u.id) AS id, ${BORN('u')} AS born`)) learn(r.born, r.id);
   }
   for (const h of want) if (got.has(h)) { out[h] = got.get(h); absent.delete(h); } else if (!absent.has(h) || missing.includes(h)) absent.set(h, now);
   return out;
@@ -100,8 +101,8 @@ const MERGE = (m, v) => `${m}.voids IS NOT NULL AND ${m}.entity_out IS NOT NULL 
 async function heirOf(q, id) {
   let at = Number(id);
   for (let step = 0; step < 6 && at; step++) {
-    if ((await q(`SELECT 1 FROM mench.entities WHERE id = $1`, [at])).length) return at;
-    const [m] = await q(`SELECT m.entity_out AS into FROM mench.chains m JOIN mench.chains v ON v.id = m.voids WHERE m.entity_in = $1 AND ${MERGE('m', 'v')} ORDER BY m.id DESC LIMIT 1`, [at]);
+    if ((await mench.entities(q, { id: at }, '1')).length) return at;
+    const [m] = await mench.chains(q, { with: { c2: 'voids' }, entity_in: at, if: MERGE('c', 'c2') }, 'c.entity_out AS into', 'c.id DESC', 1);
     at = m ? Number(m.into) : 0;
   }
   return null;
@@ -118,12 +119,11 @@ async function settle(q, { keys, apps = [] }) {
   const want = new Set(keys.map(k => String(k).toLowerCase())), isApp = new Set(apps.map(k => String(k).toLowerCase()));
   const type = await idOf(q, 'MergedInto').catch(() => null), next = new Map();
   if (type) {
-    const rows = await q(`SELECT m.entity_in AS gone, lower(substr(split_part(b.value, E'\\n', 1), 2)) AS born FROM mench.chains m JOIN mench.chains v ON v.id = m.voids
-      JOIN mench.chains b ON b.id = m.entity_in WHERE m.type = $1 AND ${MERGE('m', 'v')} ORDER BY m.id`, [type]);
+    const rows = await mench.chains(q, { with: { c2: 'voids', c3: 'entity_in' }, type, if: MERGE('c', 'c2') }, `c.entity_in AS gone, lower(substr(split_part(c3.value, E'\\n', 1), 2)) AS born`, 'c.id');
     for (const r of rows) {
       if (!want.has(r.born)) continue;
       const heir = await heirOf(q, Number(r.gone)); if (!heir) continue;
-      const [own] = await q(`SELECT ${OWN('u')} AS born FROM mench.entities u WHERE u.id = $1`, [heir]);
+      const [own] = await mench.entities(q, { id: heir }, `${OWN('u')} AS born`);
       if (own && isApp.has(own.born)) continue;                  // an app stays the app it is
       if (!next.has(heir) || (isApp.has(r.born) && !isApp.has(String(next.get(heir))))) next.set(heir, r.born);
     }

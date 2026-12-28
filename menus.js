@@ -16,6 +16,7 @@
              on the ledger with a number, is offered with no change to the code. ", default" after it: the one that holds where nothing was chosen
      server  it is no menu of a page but a rule the server keeps (inside.js): the page is not sent it
    An app's own menus are in apps/<its id>.menus.js; what stands here belongs to several apps, or to none. */
+const mench = require('./ledger');
 const fs = require('fs'), path = require('path'), { UNDER } = require('./ledgerorder'), { marked } = require('./numbers');
 const low = h => String(h).toLowerCase(), N = Number;
 const MENUS = Object.assign({
@@ -86,7 +87,7 @@ async function tree(q, { idsOf, include }) {
   for (const r of rows) { const up = at.get(r.above), n = node(r, up); at.set(r.path, n); if (up) up.kids.push(n); else out[n.k] = n; }
   const gone = [];
   for (const m of ROOTS) { const n = out[low(m)]; if (!n || !flags(m).includes('names')) continue; n.off = []; for (const h of Object.keys(KEYS[low(m)])) if (idOf(h) && !n.kids.some(x => x.k === h)) gone.push([n, idOf(h)]); }
-  if (gone.length) { const is = new Map((await q(`SELECT id, handle, name, cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about FROM mench.entities WHERE id = ANY($1::bigint[])`, [gone.map(x => x[1])])).map(r => [N(r.id), r])); for (const [n, id] of gone) if (is.has(id)) n.off.push(node(is.get(id), n)); }
+  if (gone.length) { const is = new Map((await mench.entities(q, { id: gone.map(x => x[1]) }, `id, handle, name, cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about`)).map(r => [N(r.id), r])); for (const [n, id] of gone) if (is.has(id)) n.off.push(node(is.get(id), n)); }
   return out;
 }
 

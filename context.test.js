@@ -35,7 +35,7 @@ Intents {{if asks}}they wrote of themselves{{else}}about it{{end}}, {{intents co
     assert.deepStrictEqual(C.rank('Weather?', docs, 'Where do guests find the key by the lane?').map(x => x.doc.id)[0], 4, 'what bears on its own words stands first, however much more bears on what was said before');
   });
   await test('no text a model is told is typed here, and nothing is written but what an answer was told', () => {
-    const own = fs.readFileSync(path.join(__dirname, 'context.js'), 'utf8'); assert.strictEqual((own.match(/mench\.append\(/g) || []).length, 1); assert.ok(!/UPDATE |DELETE /.test(own));
+    const own = fs.readFileSync(path.join(__dirname, 'context.js'), 'utf8'); assert.strictEqual((own.match(/mench\.(?:write|writeAll|takeBack|append)\(/g) || []).length, 1); assert.ok(!/UPDATE |DELETE /.test(own));
   });
   if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG).catch(e => { console.error('FAILED: on a real ledger\n', e); process.exitCode = 1; });
   if (!process.exitCode) console.log('context: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to ask a ledger)'));

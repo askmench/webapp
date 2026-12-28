@@ -1,6 +1,7 @@
 // App 7763693 on mench.com: Domains (@Domains).
 // A domain its owner connects by hand: the record that proves it is theirs, looked for in the DNS and on the site.
 'use strict';
+const mench = require('../ledger');
 const often = require('../often');
 const together = require('../together');
 const dns = require('dns').promises, https = require('https'), net = require('net');
@@ -33,16 +34,16 @@ module.exports = ({ DEV, LEDGER, beat, pool, q, sign }) => {
   }
   async function websiteOf(uid) {
     const f = await born.idOf(q, 'VerifiedWebsite').catch(() => 0); if (!f) return '';
-    const [r] = await q(`SELECT value FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND creator <> $2 AND intent_in IS NULL AND intent_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [f, uid, pub.INCLUDE]);
+    const [r] = await mench.links(q, { entity_in: f, entity_out: uid, type: pub.INCLUDE, creator: { not: uid }, alone: true }, 'value', 'id + 0 DESC', 1);
     return r ? domainOf(r.value) : '';
   }
   const checked = often(() => HOUR.checks);
   async function website(site, me, body) {
     const f = await born.idOf(q, 'VerifiedWebsite'); if (!f) throw new pub.Say(Sx('SayWebsiteChecksAreNotSetUpOnThisLedgerYet', "Website checks are not set up on this {ledger} yet"));
-    const mineNow = async run => run(`SELECT id, value FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL`, [f, me.id, pub.INCLUDE]);
+    const mineNow = async run => mench.links(run, { entity_in: f, entity_out: me.id, type: pub.INCLUDE, alone: true }, 'id, value');
     const write = async work => { const out = await together(pool, work);
       beat.at = 0; return out; };
-    if (body.remove) return write(async run => { const had = await mineNow(run); for (const h of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, h.id]); return { ok: true, website: '', chains: had.length }; });
+    if (body.remove) return write(async run => { const had = await mineNow(run); for (const h of had) await mench.takeBack(run, site.id, me.id, h.id); return { ok: true, website: '', chains: had.length }; });
     const domain = domainOf(body.domain);
     if (!domain) throw new pub.Say(Sx('SayEnterADomainSuchAsExampleCom6s2y', "Enter {a domain}, such as example.com"));
     const token = await websiteToken(me.id, domain), how = { ok: true, domain, token, file: 'https://' + domain + '/.well-known/mench-verify.txt', website: await websiteOf(me.id) };
@@ -51,8 +52,8 @@ module.exports = ({ DEV, LEDGER, beat, pool, q, sign }) => {
     const by = await websiteProof(domain, token);
     if (!by) return { ...how, ok: false, error: Sx('SayTheRecordWasNotFoundOnYetANewDNSRecordCanTak2kq0', "The record was not found on {} yet. A new DNS record can take a few minutes to show; then check again.", domain) };
     return write(async run => {
-      for (const h of await mineNow(run)) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, h.id]);
-      await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6)`, [site.id, site.id, pub.INCLUDE, f, me.id, domain]);      // written by the site: it is the site that checked
+      for (const h of await mineNow(run)) await mench.takeBack(run, site.id, me.id, h.id);
+      await mench.write(run, site.id, site.id, pub.INCLUDE, { entity_in: f, entity_out: me.id, value: domain });      // written by the site: it is the site that checked
       console.log('[website] member ' + me.id + ' proved ' + domain + ' by ' + by);
       return { ...how, website: domain, by };
     });

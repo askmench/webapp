@@ -14,6 +14,7 @@
 // An intent's references to entities and to other intents are not changed here: they are written in its text, and the text is
 // where they are changed (the Intent Editor).
 'use strict';
+const mench = require('./ledger');
 const together = require('./together');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const engine = require('./skills');                           // which intents the site works by: those are changed, never removed
@@ -58,7 +59,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     return together(pool, work).catch(e => { throw e && e.code === 'MT003' ? new Say(Sx('SayOnlyWhoeverMadeTheFourKindsOfLinkAddsATypeOf208y', "Only whoever made the four kinds of {link} adds a type of {link} to them")) : e && e.code === 'MT002' ? new Say(Sx('SayLinksOfThatTypeStandSoItStaysUnderOneOfTheFo979x', "{Links} of that type stand, so it stays under one of the four kinds of {link}. Void them first")) : e; });      // (mench.append_via, db/schema.sql)
   }
   const voidAll = async (run, site, me, ids) => !ids.length ? 0
-    : N((await run(`SELECT count(mench.append($1, $2, $3, p_voids => x.id)) AS n FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x`, [site.id, me.id, VOID, ids]))[0].n);
+    : await mench.takeBack(run, site.id, me.id, ids);
   const findEntity = async (run, ref) => {
     const s = String(ref ?? '').trim().replace(/^@/, '');
     if (!s) return null;
@@ -81,7 +82,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
       out[key] = { id: d.id, name: d.name, cover: d.cover, items: (await under(d.id)).filter(e => DOES[e.id] || doesOf.has(Number(e.id))).map(e => ({ id: e.id, name: e.name, cover: /^[^\w\s]{1,2}[@#]$/.test(e.cover || '') ? '' : e.cover, does: DOES[e.id] || doesOf.get(Number(e.id)) })) };      // (a type of link wears its mark, which is no icon)
     }
     // what can be done to many at once, for the bar that appears when rows are selected
-    const named = new Map((await q(`SELECT id, name, cover FROM mench.entities WHERE id = ANY($1)`, [Object.values(BULK_ALSO).flat().map(x => x[0])])).map(r => [N(r.id), r]));
+    const named = new Map((await mench.entities(q, { id: Object.values(BULK_ALSO).flat().map(x => x[0]) }, 'id, name, cover')).map(r => [N(r.id), r]));
     out.bulk = {};
     for (const kind of ['entities', 'intents', 'links']) {
       const list = BULK_LISTS[kind] ? (await under(BULK_LISTS[kind])).filter(e => BULK[e.id]).map(e => ({ id: e.id, name: e.name, cover: e.cover, does: BULK[e.id].does, ask: BULK[e.id].ask })) : [];
@@ -96,7 +97,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
   // A cover is an emoji, icon classes, the address of an image (administrators), or a reference to an entity that stands
   // for a photo ("@Image0ba0…"): the picture is then that entity's, and changes with it.
   const coverOk = async (cover, me, was) => cover === '' || cover === was || isEmoji(cover) || ICON.test(cover) || (!!me.admin && /^https:\/\/[^\s"'<>]{4,400}$/.test(cover))
-    || (/^@[A-Za-z0-9]{1,55}$/.test(cover) && (await q(`SELECT 1 FROM mench.entities u WHERE lower(u.handle) = lower($1) AND u.cover ~* '^https://[^[:space:]]+[.](jpe?g|png|gif|webp)([?][^[:space:]]*)?$'`, [cover.slice(1)])).length > 0);
+    || (/^@[A-Za-z0-9]{1,55}$/.test(cover) && (await mench.entities(q, { named: cover.slice(1), if: `u.cover ~* '^https://[^[:space:]]+[.](jpe?g|png|gif|webp)([?][^[:space:]]*)?$'` }, '1')).length > 0);
   const valueOf = u => '@' + u.handle + '\n' + u.cover + '\n' + u.name + (u.bio ? '\n' + u.bio : '');
   async function readFields(body, was) {
     const set = await legend();
@@ -124,16 +125,14 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     // its dynamic profile: the fields the ledger asks of the members of the entities it is placed under (profiles.js)
     if (profiles) out.profile = profiles.shown(await profiles.of(q, me, u, site));
     if (/^\d{1,18}$/.test(String(linkId || ''))) {
-      const [l] = !may(me, PLACE) ? [] : await q(`SELECT l.id, l.type, l.entity_in, l.entity_out, l.num, l.value, i.handle AS above, i.name AS above_name, o.handle AS below, o.name AS below_name
-        FROM mench.links l JOIN mench.entities i ON i.id = l.entity_in JOIN mench.entities o ON o.id = l.entity_out WHERE l.id = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [linkId]);
+      const [l] = !may(me, PLACE) ? [] : await mench.links(q, { with: { u: 'entity_in', u2: 'entity_out' }, id: linkId, alone: true }, 'l.id, l.type, l.entity_in, l.entity_out, l.num, l.value, u.handle AS above, u.name AS above_name, u2.handle AS below, u2.name AS below_name');
       if (l && (N(l.entity_in) === N(u.id) || N(l.entity_out) === N(u.id))) {
         const fixed = CONTACT.includes(N(l.entity_in)), kept = fixed || (await hidden(l)) || SECRET.includes(N(l.entity_in));
         out.link = { id: String(l.id), type: N(l.type), num: fixed || l.num === null ? '' : String(l.num), value: kept ? '' : l.value || '', hidden: kept && !!l.value || undefined, fixed, kept,
           above: { handle: l.above, name: l.above_name || '' }, below: { handle: l.below, name: l.below_name || '' }, types: await followTypes() };
       }
       // ...or the link of an intent that references this entity: the value is what the intent says after "@handle" on that line
-      const [m] = l || !may(me, 'MayChangeIntents') ? [] : await q(`SELECT l.id, l.type, l.value, l.intent_in, p.hashtag, t.name AS type_name FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in LEFT JOIN mench.entities t ON t.id = l.type
-        WHERE l.id = $1 AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL`, [linkId, u.id]);
+      const [m] = l || !may(me, 'MayChangeIntents') ? [] : await mench.links(q, { with: { p: 'intent_in', 'u?': 'type' }, id: linkId, entity_in: u.id, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.id, l.type, l.value, l.intent_in, p.hashtag, u.name AS type_name');
       const shut = m ? await limited(m.intent_in) : false;      // the words of a limited intent, and so the values of its links, are read by its own readers alone
       if (m) out.link = { id: String(m.id), type: N(m.type), typeName: m.type_name || '', intent: m.hashtag, value: shut ? '' : m.value || '', hidden: shut || undefined, kept: shut };
     }
@@ -161,12 +160,12 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     const typed = await readFields({ ...body, handle: String(body.handle ?? '').trim() || undefined }, undefined);
     if (typed.cover && !(await coverOk(typed.cover, me))) throw new Say(Sx('SayACoverIsAnEmojiAnIconSuchAsFarFaUserOrTheHtt9b5b', "A cover is an emoji, an icon such as far fa-user, or the https address of an image"));
     const made = await write(async run => {
-      if (typed.handle && (await run(`SELECT 1 FROM mench.entities WHERE lower(handle) = lower($1)`, [typed.handle])).length) throw new Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", typed.handle));
-      const from = copyOf ? (await run(`SELECT id, handle FROM mench.entities WHERE lower(handle) = lower($1)`, [copyOf]))[0] : null;
+      if (typed.handle && (await mench.entities(run, { named: typed.handle }, '1')).length) throw new Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", typed.handle));
+      const from = copyOf ? (await mench.entities(run, { named: copyOf }, 'id, handle'))[0] : null;
       if (copyOf && !from) throw new Say(Sx('SayNoLongerExists75oh', "@{} no longer exists", copyOf));
       const handle = typed.handle || await freeHandle(run, typed.name);
       if (!me.admin && born.kept(handle)) throw new Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", handle));
-      const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, ENTITY, valueOf({ ...typed, handle, cover: typed.cover || 'far fa-at' })]);
+      const id = await mench.write(run, site.id, me.id, ENTITY, { value: valueOf({ ...typed, handle, cover: typed.cover || 'far fa-at' }) });
       const out = { ok: true, id: N(id), handle, chains: 1 };
       if (from) { const c = await copyLinks(run, site, me, N(from.id), from.handle, N(id), views); out.copied = c.copied; out.notCopied = c.notCopied; out.chains += c.copied; }
       return out;
@@ -193,14 +192,14 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
       UNION SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.links WHERE entity_out = $1 AND intent_in IS NULL AND intent_out IS NULL AND entity_in IS NOT NULL ORDER BY id`, [from]);
     if (links.length > MAY.copied) throw new Say(Sx('SayHasMoreThanLinksToOtherEntitiesTooManyToCopy3x5d', "@{} has more than {} {links} to other {entities}: too many to copy at once", fromHandle, MAY.copied));
     const swap = x => (N(x) === from ? to : N(x));
-    const live = new Set((await run(`SELECT id FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...new Set(links.flatMap(l => [l.type, l.entity_in, l.entity_out]).map(N))]])).map(r => N(r.id)));
+    const live = new Set((await mench.entities(run, { id: [...new Set(links.flatMap(l => [l.type, l.entity_in, l.entity_out]).map(N))] }, 'id')).map(r => N(r.id)));
     const out = { copied: 0, notCopied: { views: 0, contact: 0, private: 0, gone: 0 } };
     for (const l of links) {
       if (views.has(N(l.type))) { out.notCopied.views++; continue; }
       if (![l.type, l.entity_in, l.entity_out].map(N).every(x => x === from || live.has(x))) { out.notCopied.gone++; continue; }      // its other end, or its type, is no longer an entity
       if (CONTACT.includes(N(l.entity_in)) && N(l.entity_out) === from) { out.notCopied.contact++; continue; }
       if (SECRET.includes(N(l.entity_in)) || (l.value && await hidden(l))) { out.notCopied.private++; continue; }
-      await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, N(l.type), swap(l.entity_in), swap(l.entity_out), l.num, l.value]);
+      await mench.write(run, site.id, me.id, N(l.type), { entity_in: swap(l.entity_in), entity_out: swap(l.entity_out), num: l.num, value: l.value });
       out.copied++;
     }
     return out;
@@ -212,8 +211,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
   // intents themselves say everything.
   async function changeIntentLink(site, me, want, entity) {
     needs(me, 'MayChangeIntents');
-    const [l] = await q(`SELECT l.id, l.type, l.value, l.intent_in, u.handle FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in
-      WHERE l.id = $1 AND l.entity_in = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL`, [String(want.id), entity]);
+    const [l] = await mench.links(q, { with: { u: 'entity_in' }, id: String(want.id), entity_in: entity, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.id, l.type, l.value, l.intent_in, u.handle');
     if (!l) throw new Say(Sx('SayThatLinkNoLongerExists', "That {link} no longer exists"));
     if (await limited(l.intent_in)) throw new Say(Sx('SayAValueOfALimitedIntentIsChangedByItsOwnReade9528', "A value of a limited {intent} is changed by its own readers, not here"));
     const value = String(want.value ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim().slice(0, 4000), was = (l.value || '').trim();
@@ -232,7 +230,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
 
   // A link between two entities, changed: its type, its value, its number. The new link voids the old one.
   async function changeLink(run, site, me, want, entity) {
-    const [l] = await run(`SELECT id, type, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.links WHERE id = $1`, [String(want.id)]);
+    const [l] = await mench.links(run, { id: String(want.id) }, 'id, type, entity_in, entity_out, intent_in, intent_out, num, value');
     if (!l) throw new Say(Sx('SayThatLinkNoLongerExists', "That {link} no longer exists"));
     if (l.intent_in !== null || l.intent_out !== null || l.entity_in === null || l.entity_out === null) throw new Say(Sx('SayOnlyALinkBetweenTwoEntitiesIsChangedHere', "Only {a link} between two {entities} is changed here"));
     if (N(l.entity_in) !== entity && N(l.entity_out) !== entity) throw new Say(Sx('SayThatLinkIsNotThisEntitys4g4c', "That {link} is not this {entity}'s"));
@@ -247,7 +245,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     if (fixed && type !== N(l.type)) throw new Say(Sx('SayAMembersContactIsNotChangedHereTheyChangeItB9g14', "{A member}'s contact is not changed here: they change it by signing in"));
     if (type === N(l.type) && String(num ?? '') === String(l.num ?? '') && (value ?? '') === (l.value ?? '')) return 0;
     if (value && (value ?? '') !== (l.value ?? '')) { const no = await unique(run, N(l.entity_in), N(l.entity_out), value); if (no) throw new Say(no); }      // a value no two entities may share (unique.js)
-    await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [site.id, me.id, type, l.entity_in, l.entity_out, num, value, l.id]);
+    await mench.write(run, site.id, me.id, type, { entity_in: l.entity_in, entity_out: l.entity_out, num, value, voids: l.id });
     return 1;
   }
 
@@ -257,25 +255,25 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
   async function saveEntity(site, me, id, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!/^\d{1,18}$/.test(String(id))) throw new Say(Sx('SayNoSuchEntity', "No such {entity}"));
-    const typed = await readFields(body, (await q(`SELECT name FROM mench.entities WHERE id = $1`, [String(id)]))[0] || null);      // (a name of one letter, as X has, stays as it is)
+    const typed = await readFields(body, (await mench.entities(q, { id: String(id) }, 'name'))[0] || null);      // (a name of one letter, as X has, stays as it is)
     const keys = new Set((related && me.admin && Array.isArray(body.also) ? body.also : []).slice(0, 5000).map(String)), before = keys.size ? await findEntity(q, String(id)) : null, planned = before ? await related.plan(before, typed) : null, with$ = { chains: 0, names: 0, texts: 0, intents: 0, left: [] };
-    const onIntent = !!(body.link && body.link.id) && /^\d{1,18}$/.test(String(body.link.id)) && (await q(`SELECT 1 FROM mench.links WHERE id = $1 AND intent_in IS NOT NULL`, [String(body.link.id)])).length > 0;
+    const onIntent = !!(body.link && body.link.id) && /^\d{1,18}$/.test(String(body.link.id)) && (await mench.links(q, { id: String(body.link.id), intent_in: mench.SOME }, '1')).length > 0;
     const saved = await write(async run => {
-      const [u] = await run(`SELECT id, version, handle, name, cover, bio, creator FROM mench.entities WHERE id = $1`, [String(id)]);
+      const [u] = await mench.entities(run, { id: String(id) }, 'id, version, handle, name, cover, bio, creator');
       if (!u) throw new Say(Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists"));
       const own = me.id === N(u.id) || (!me.admin && await owns(me, u));
       if (!may(me, CHANGE) && !own) throw new Refuse(Sx('SayOnlyAnAdministratorCanChangeAnotherEntity', "Only {an administrator} can change another {entity}"));
       const was = { handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '' };
       if (!(await coverOk(typed.cover, me, was.cover))) throw new Say(me.admin ? Sx('SayAPictureIsAnEmojiAnIconSuchAsFarFaUserAPhoto0zbd', "A picture is an emoji, an icon such as \"far fa-user\", a photo you send, or the https address of an image") : Sx('SayAPictureIsAnEmojiOrAnIconSuchAsFarFaUser39zs', "A picture is an emoji or an icon such as \"far fa-user\""));
       if (typed.handle !== was.handle) {
-        if (typed.handle.toLowerCase() !== was.handle.toLowerCase() && (await run(`SELECT 1 FROM mench.entities WHERE lower(handle) = lower($1) AND id <> $2`, [typed.handle, u.id])).length) throw new Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", typed.handle));
+        if (typed.handle.toLowerCase() !== was.handle.toLowerCase() && (await mench.entities(run, { named: typed.handle, id: { not: u.id } }, '1')).length) throw new Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", typed.handle));
         // an app is opened at /handle, where an intent is opened by its hashtag: an app does not take the name of an intent
-        if (typed.handle.toLowerCase() !== was.handle.toLowerCase() && (await run(`SELECT 1 FROM mench.links WHERE entity_in = ${ID.APPS} AND entity_out = $1 AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL LIMIT 1`, [u.id])).length
-          && (await run(`SELECT 1 FROM mench.intents WHERE lower(hashtag) = lower($1) LIMIT 1`, [typed.handle])).length) throw new Say(Sx('SayIsAnIntentAndAnAppIsOpenedAtTheSameAddressCh53d9', "#{} is {an intent}, and {an app} is opened at the same address. Choose another {handle}", typed.handle));
+        if (typed.handle.toLowerCase() !== was.handle.toLowerCase() && (await mench.links(run, { entity_in: ID.APPS, entity_out: u.id, type: INCLUDE, alone: true }, '1', '', 1)).length
+          && (await mench.intents(run, { named: typed.handle }, '1', '', 1)).length) throw new Say(Sx('SayIsAnIntentAndAnAppIsOpenedAtTheSameAddressCh53d9', "#{} is {an intent}, and {an app} is opened at the same address. Choose another {handle}", typed.handle));
       }
       let chains = 0;
       if (typed.handle !== was.handle || typed.name !== was.name || typed.cover !== was.cover || typed.bio !== was.bio) {
-        await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_voids => $5, p_value => $6)`, [site.id, me.id, ENTITY, u.id, u.version, valueOf(typed)]);
+        await mench.write(run, site.id, me.id, ENTITY, { entity_in: u.id, value: valueOf(typed), voids: u.version });
         chains++;
       }
       if (planned) { Object.assign(with$, await related.write(run, site, me, before, typed, keys, planned)); chains += with$.chains; }
@@ -304,7 +302,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     const value = String(body.value ?? '').replace(/\r/g, '').trim().slice(0, 4000) || null;
     const fresh = who.startsWith('@') ? null : await readFields({ name: who, handle: '', cover: 'far fa-at', bio: '' });
     return write(async run => {
-      const [focus] = await run(`SELECT id, handle FROM mench.entities WHERE id = $1`, [String(body.of)]);
+      const [focus] = await mench.entities(run, { id: String(body.of) }, 'id, handle');
       if (!focus) throw new Say(Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists"));
       let other, created = false;
       if (who.startsWith('@')) {
@@ -312,7 +310,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
         if (!other) throw new Say(Sx('SayDoesNotExistTypeANameWithoutToMakeANewEntity9cnh', "{} does not exist. Type a name without @ to make a new {entity}", (who.split(/\s/)[0])));
       } else {
         const handle = await freeHandle(run, fresh.name);
-        const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, ENTITY, valueOf({ ...fresh, handle })]);
+        const id = await mench.write(run, site.id, me.id, ENTITY, { value: valueOf({ ...fresh, handle }) });
         other = { id, handle }; created = true;
       }
       if (N(other.id) === N(focus.id)) throw new Say(Sx('SayAnEntityIsNotPlacedUnderItself', "{An entity} is not placed under itself"));
@@ -320,11 +318,11 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
       if (CONTACT.includes(N(upper.id))) throw new Say(Sx('SayAContactIsAddedByTheMemberWhenTheySignInOrSi5jq1', "A contact is added by the {member}, when they sign in or sign up"));
       if (SECRET.includes(N(upper.id)) && value) throw new Say(Sx('SayServiceSecretsAreKeptInTheServersSettingsNot1lf2', "Service secrets are kept in the server's settings, not on the {ledger}"));
       if (value) { const no = await unique(run, N(upper.id), N(lower.id), value); if (no) throw new Say(no); }      // a value no two entities may share (unique.js)
-      if ((await run(`SELECT 1 FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL LIMIT 1`, [upper.id, lower.id, type])).length)
+      if ((await mench.links(run, { entity_in: upper.id, entity_out: lower.id, type, alone: true }, '1', '', 1)).length)
         throw new Say(Sx('SayIsAlreadyUnderWithThatType8na3', "@{} is already under @{} with that type", lower.handle, upper.handle));
       // placed under @apps an entity becomes an app, opened at /handle: not while an intent has that name
-      if (N(upper.id) === ID.APPS && N(type) === INCLUDE && (await run(`SELECT 1 FROM mench.intents WHERE lower(hashtag) = lower($1) LIMIT 1`, [lower.handle])).length) throw new Say(Sx('SayIsAnIntentAndAnAppIsOpenedAtTheSameAddressRe3qha', "#{} is {an intent}, and {an app} is opened at the same address. Rename one of the two first", lower.handle));
-      const [{ id: link }] = await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7) AS id`, [site.id, me.id, type, upper.id, lower.id, typedNum === '' ? null : typedNum, value]);
+      if (N(upper.id) === ID.APPS && N(type) === INCLUDE && (await mench.intents(run, { named: lower.handle }, '1', '', 1)).length) throw new Say(Sx('SayIsAnIntentAndAnAppIsOpenedAtTheSameAddressRe3qha', "#{} is {an intent}, and {an app} is opened at the same address. Rename one of the two first", lower.handle));
+      const link = await mench.write(run, site.id, me.id, type, { entity_in: upper.id, entity_out: lower.id, num: typedNum === '' ? null : typedNum, value });
       return { ok: true, created, handle: other.handle, link: String(link), chains: created ? 2 : 1 };
     });
   }
@@ -335,7 +333,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     if (!/^\d{1,18}$/.test(String(id))) throw new Say(Sx('SayNoSuchLink', "No such {link}"));
     const views = await viewTypes();
     return write(async run => {
-      const [l] = await run(`SELECT id, type, entity_in, entity_out, intent_in, intent_out FROM mench.links WHERE id = $1`, [String(id)]);
+      const [l] = await mench.links(run, { id: String(id) }, 'id, type, entity_in, entity_out, intent_in, intent_out');
       if (!l) throw new Say(Sx('SayThatLinkIsAlreadyGone', "That {link} is already gone"));
       const between = l.entity_in !== null && l.entity_out !== null && l.intent_in === null && l.intent_out === null;
       if (between) await placing(run, me, l.entity_in); else admin(me);      // (what somebody did, a view, is an administrator's to take away)
@@ -467,7 +465,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
           if (entry.does === 'removeEntity') r = await removeEntity(site, me, uid, { confirm: name });
           else if (entry.does === 'under') r = await addLink(site, me, { of: uid, side: 'above', who: '@' + other.handle });
           else if (entry.does === 'notUnder') {
-            const links = (await q(`SELECT id FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND intent_in IS NULL AND intent_out IS NULL`, [other.id, u.id])).map(x => x.id);
+            const links = (await mench.links(q, { entity_in: other.id, entity_out: u.id, alone: true }, 'id')).map(x => x.id);
             if (!links.length) { out.same++; continue; }
             r = { chains: 0 }; for (const l of links) r.chains += (await unlink(site, me, l)).chains;
           }

@@ -21,6 +21,7 @@
 // A repository of a connection its member made is kept in step by itself: apps/7694820.step.js. A page from a web address is
 // read again when its member presses for it. Not built: a Google Drive folder, which waits for a connector. A scan is not
 // read: it holds pictures of pages, and reading those takes a model.
+const mench = require('../ledger');
 const often = require('../often');
 const together = require('../together');
 const crypto = require('crypto');
@@ -92,19 +93,12 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
 
   // A member's documents: every intent of theirs that says where it came from, the newest first, each with its parts counted and the entity it is about
   async function docs(me, k, run = q) {
-    const rows = await run(`SELECT p.id, p.hashtag, p.body,
-        (SELECT m.value FROM mench.links m WHERE m.intent_in = p.id AND m.entity_in = $2 AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id DESC LIMIT 1) AS source,
-        (SELECT m.entity_in FROM mench.links m WHERE m.intent_in = p.id AND m.type = $5 AND m.entity_in <> $2 AND m.entity_out IS NULL AND m.intent_out IS NULL AND coalesce(m.value, '') = '' ORDER BY m.id LIMIT 1) AS about,
-        (SELECT count(*)::int FROM mench.links n WHERE n.intent_in = p.id AND n.type = $3 AND n.intent_out IS NOT NULL AND n.entity_in IS NULL AND n.entity_out IS NULL) AS parts,
-        (SELECT coalesce(sum(length(b.body)), 0)::int FROM mench.links n JOIN mench.intents b ON b.id = n.intent_out WHERE n.intent_in = p.id AND n.type = $3 AND n.entity_in IS NULL AND n.entity_out IS NULL) AS chars,
-        (SELECT x.entity_in FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY($4::bigint[]) AND x.entity_in IS NOT NULL AND x.intent_out IS NULL ORDER BY x.id LIMIT 1) AS only
-      FROM mench.intents p WHERE p.creator = $1 AND EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = $2 AND l.type = $5 AND l.value ~ '^[fwr]:' AND l.entity_out IS NULL AND l.intent_out IS NULL)
-      ORDER BY p.id DESC LIMIT $6`, [me.id, k.app, NEXT, LIMITS, MENTION, MOST.docs]);
+    const rows = await mench.intents(run, { creator: me.id, if: `EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = :app AND l.type = :mention AND l.value ~ '^[fwr]:' AND l.entity_out IS NULL AND l.intent_out IS NULL)`, given: { app: k.app, mention: MENTION, ext: NEXT, limits: LIMITS } }, `p.id, p.hashtag, p.body, (SELECT m.value FROM mench.links m WHERE m.intent_in = p.id AND m.entity_in = :app AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id DESC LIMIT 1) AS source, (SELECT m.entity_in FROM mench.links m WHERE m.intent_in = p.id AND m.type = :mention AND m.entity_in <> :app AND m.entity_out IS NULL AND m.intent_out IS NULL AND coalesce(m.value, '') = '' ORDER BY m.id LIMIT 1) AS about, (SELECT count(*)::int FROM mench.links n WHERE n.intent_in = p.id AND n.type = :ext AND n.intent_out IS NOT NULL AND n.entity_in IS NULL AND n.entity_out IS NULL) AS parts, (SELECT coalesce(sum(length(b.body)), 0)::int FROM mench.links n JOIN mench.intents b ON b.id = n.intent_out WHERE n.intent_in = p.id AND n.type = :ext AND n.entity_in IS NULL AND n.entity_out IS NULL) AS chars, (SELECT x.entity_in FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY(:limits::bigint[]) AND x.entity_in IS NOT NULL AND x.intent_out IS NULL ORDER BY x.id LIMIT 1) AS only`, 'p.id DESC', MOST.docs);
     return rows.map(r => ({ id: N(r.id), intent: r.hashtag, title: oneLine(lib.tidy(String(r.body || '')).split('\n')[0].replace(/⁠/g, ''), MOST.title), parts: N(r.parts), chars: N(r.chars) || String(r.body || '').length, only: N(r.only) || 0, about: N(r.about) || 0, source: sourceRead(r.source) }));
   }
   async function page(site, me, { of = '' } = {}) {      // of: the entity whose Context this was opened from
     mayUse(me);
-    const k = await known(), [app] = k.app ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(bio, '') AS about, coalesce(cover, '') AS cover FROM mench.entities WHERE id = $1`, [k.app]) : [];
+    const k = await known(), [app] = k.app ? await mench.entities(q, { id: k.app }, `handle, coalesce(nullif(name, ''), handle) AS name, coalesce(bio, '') AS about, coalesce(cover, '') AS cover`) : [];
     const on = !!k.app, list = on ? await docs(me, k) : [], used = context ? await context.usedOf(list.map(d => d.id)).catch(() => new Map()) : new Map();
     const kept = new Map(); for (const r of on ? await repos.roots(k, { me }) : []) kept.set(r.id, { ...await repos.said(r), name: r.name });
     const at = context ? new Map((await context.readEntities([...new Set(list.map(d => d.about).filter(Boolean))], N(me.id))).map(u => [u.id, u.handle])) : new Map(), open = (await spaces.told(me).catch(() => [])).filter(t => t.opens !== false), nameOf = id => (open.find(t => N(t.id) === id) || {}).name || '';
@@ -115,7 +109,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
         source: r ? { kind: 'repository', name: r.name } : d.source ? { kind: d.source.kind === 'w' ? 'web' : 'file', name: d.source.name.replace(/%40/g, '@') } : null }; }) };
   }
   const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.app) return 0;
-    return N((await q(`SELECT count(*)::int AS n FROM mench.intents p WHERE p.creator = $1 AND EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = $2 AND l.type = $3 AND l.value ~ '^[fwr]:' AND l.entity_out IS NULL AND l.intent_out IS NULL)`, [me.id, k.app, MENTION]))[0].n); };
+    return N((await mench.intents(q, { creator: me.id, if: `EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = :app AND l.type = :mention AND l.value ~ '^[fwr]:' AND l.entity_out IS NULL AND l.intent_out IS NULL)`, given: { app: k.app, mention: MENTION } }, 'count(*)::int AS n'))[0].n); };
 
   // A page at a web address, read: { url, title, parts, chars, over }. Each step it is sent on to is checked as the first was
   async function fetched(me, typed) {
@@ -155,7 +149,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
   const cut = text => reader.partsOf(lib.tidy(text), lib).parts;
   async function dropped(site, me, id) {
     let chains = 0; const own = { id: me.id, admin: false };
-    for (const p of await q(`SELECT b.id, b.hashtag FROM mench.intents b WHERE b.creator = $3 AND b.body IS NOT NULL AND (b.id = $1 OR b.id IN (SELECT n.intent_out FROM mench.links n WHERE n.intent_in = $1 AND n.type = $2 AND n.entity_in IS NULL AND n.entity_out IS NULL)) ORDER BY b.id = $1, b.id`, [N(id), NEXT, me.id]))
+    for (const p of await mench.intents(q, { creator: me.id, body: mench.SOME, if: '(p.id = :id OR p.id IN (SELECT n.intent_out FROM mench.links n WHERE n.intent_in = :id AND n.type = :ext AND n.entity_in IS NULL AND n.entity_out IS NULL))', given: { id: N(id), ext: NEXT } }, 'p.id, p.hashtag', 'p.id = :id, p.id'))
       chains += (await manage.removeIntent(site, own, String(p.id), { confirm: '#' + p.hashtag })).chains;
     return chains;
   }
@@ -183,7 +177,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
   async function mine(me, k, tag, run = q) {
     const d = (await docs(me, k, run)).find(x => String(x.intent).toLowerCase() === String(tag || '').replace(/^#/, '').toLowerCase());
     if (!d || !d.source) throw new Say(Sx('SayThatIsNotADocumentYouAddedHere', "That is not a document you added here"));
-    d.leads = await run(`SELECT b.id, b.hashtag, b.body FROM mench.links n JOIN mench.intents b ON b.id = n.intent_out WHERE n.intent_in = $1 AND n.type = $2 AND n.entity_in IS NULL AND n.entity_out IS NULL AND b.creator = $3 ORDER BY n.num NULLS LAST, n.id`, [d.id, NEXT, me.id]);
+    d.leads = await mench.links(run, { with: { p: 'intent_out' }, intent_in: d.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, 'p.creator': me.id }, 'p.id, p.hashtag, p.body', 'l.num NULLS LAST, l.id');
     return d;
   }
   // a repository of the member's, by its intent's hashtag, or null

@@ -1,6 +1,7 @@
 // App 44403 on mench.com: New (@New, born @NewIdea).
 // What a member began to write and did not publish yet, kept for them on every device.
 'use strict';
+const mench = require('../ledger');
 const together = require('../together');
 const born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
@@ -38,11 +39,11 @@ module.exports = ({ LEDGER, beat, pool, q, quiet }) => {
     return together(pool, async run => {
       const have = await run(`SELECT l.id FROM mench.links l WHERE ${DRAFT_ROWS} AND l.entity_out = $2`, [t, me.id]);
       if (id && !have.some(h => String(h.id) === id)) { if (body.remove) return { ok: true, chains: 0 }; }
-      else if (id) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, id]);
+      else if (id) await mench.takeBack(run, site.id, me.id, id);
       let made = null;
       if (kept) {
         if (have.length - (id && have.some(h => String(h.id) === id) ? 1 : 0) >= MAY.drafts) throw new pub.Say(Sx('SayYouHaveDraftsPublishOrDeleteOneFirst57i0', "You have {} {drafts}. Publish or delete one first", MAY.drafts));
-        [{ id: made }] = await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7) AS id`, [site.id, me.id, t, t, me.id, when ? Math.floor(when / 1000) : null, kept]);
+        made = await mench.write(run, site.id, me.id, t, { entity_in: t, entity_out: me.id, num: when ? Math.floor(when / 1000) : null, value: kept });
       }
       return { ok: true, id: made ? String(made) : null, when };
     }).then(out => { beat.at = 0; return out; });

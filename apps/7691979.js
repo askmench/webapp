@@ -36,6 +36,7 @@
      dropped     its only task was cancelled, though the checkout still needs a cleaning  needs a look
      extendedopen the guest stays on, but a task is still open                           needs a look */
 'use strict';
+const mench = require('../ledger');
 const ledgerOrder = require('../ledgerorder');
 const zones = require('../zones');
 const C = require('./7691979.checkout');
@@ -57,7 +58,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     const listings = new Map(book.listings.map(l => [l.id, Object.assign(l, C.here(l.zone || own, ms, span))]));
     // the task groups the listings name, by handle
     const named = [...new Set(book.listings.map(l => low(groupHandle(l.group))).filter(Boolean))];
-    const groups = new Map(named.length ? (await q(`SELECT id, handle FROM mench.entities WHERE lower(handle) = ANY($1::text[])`, [named])).map(u => [low(u.handle), N(u.id)]) : []);
+    const groups = new Map(named.length ? (await mench.entities(q, { named }, 'id, handle')).map(u => [low(u.handle), N(u.id)]) : []);
     for (const l of book.listings) l.gid = groups.get(low(groupHandle(l.group))) || 0;
     // booked, and extended: the same guest checks in again at that home on the day they check out (7691979.checkout.js, plan)
     const booked = b => b.taken !== false;

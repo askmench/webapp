@@ -2,7 +2,7 @@
 // (Making a connection, sealing and removal are written through the ledger, so they are checked against a database, not here.)
 'use strict';
 const assert = require('assert');
-const { coverage } = require('./3900164');
+const { coverage } = require('./3900164'), { writes } = require('../tools/standin');
 
 const rows = [
   { _id: 'a1', title: 'Loft', address: { city: 'Vancouver', full: '1 Example St' }, tags: ['x', 'y'], prices: { cleaningFee: 0, currency: 'CAD' }, wifiName: '', owners: [], integrations: [{ platform: 'airbnb2', externalId: '123' }], secretNote: null },
@@ -40,14 +40,14 @@ function app({ by = 'fay', of = ['Canada', 'USA'], every = null } = {}) {
   spaces.stub([{ id: 1, handle: 'Ops', people: { 51: 'admin', 55: 'member' } }, { id: 2, handle: 'Canada', up: 1, people: { 52: 'admin' } }, { id: 3, handle: 'Cleaning', up: 2, people: { 56: 'member' } }, { id: 5, handle: 'USA', people: { 51: 'member', 54: 'admin' } }], { admins: [99] });
   const wrote = [], named = Object.entries({ ...P, ...T }).map(([handle, id]) => ({ id, handle, name: handle, cover: '' })), born = new Map();
   const run = async (sql, args = []) => {
-    if (/mench\.append\(/.test(sql)) { wrote.push(args[7] ? 'taken back ' + args[7] : 'placed under ' + args[3] + (args[5] ? ', for ' + args[5] : '')); return [{ id: 9000 + wrote.length }]; }
+    const chain = writes(sql, args, c => { wrote.push(c.voids ? 'taken back ' + c.voids : 'placed under ' + c.entity_in + (c.num ? ', for ' + c.num : '')); return 9000 + wrote.length; }); if (chain) return chain;
     if (Array.isArray(args[0]) && String(args[0][0]).startsWith('@')) return args[0].map(h => ({ born: h.slice(1), id: born.get(h) || (born.set(h, 1000 + born.size), born.get(h)), live: true }));
     if (/ARRAY\(SELECT k\.num/.test(sql)) return args[3] === P[by] && !/<>/.test(sql.split('c.creator')[3] || '') ? [{ id: 800, handle: 'GuestyNorth', name: 'Guesty North', cover: '', creator: P[by], pms: 700, site: 90, company: T[of[0]] || P[by], companies: of.length ? of.map(h => T[h]) : [P[by]] }] : [];
     if (/^SELECT l\.entity_in AS list/.test(sql)) return [{ list: args[0][0], id: 700, handle: 'Hostaway', born: 'hostaway', name: 'Hostaway', cover: '' }];
     if (/FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) return [{ id: args[0], handle: 'PMSApps', born: 'pmsapps', name: 'PMS' }];
-    if (/FROM mench\.entities WHERE id = ANY/.test(sql)) return named.filter(u => args[0].includes(u.id));
+    if (/FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return named.filter(u => args[0].includes(u.id));
     if (/^SELECT id, num FROM mench\.links/.test(sql)) return (of.length ? of.map(h => T[h]) : [P[by]]).map(num => ({ id: 8000 + num, num }));
-    if (/^SELECT id FROM mench\.links WHERE entity_in = \$1 AND entity_out = \$2 AND type/.test(sql)) return [{ id: 8100 + args[0] }];
+    if (/^SELECT id FROM mench\.links l WHERE l\.entity_in = \$1 AND l\.entity_out = \$2 AND l\.type/.test(sql)) return [{ id: 8100 + args[0] }];
     return []; };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await run(sql, args) }), release() {} }) };
   const a = require('./3900164')({ pool, q: run, pub: { Say, Refuse, INCLUDE: 4230, VOID: 44395 }, admins: new Set([99]), home: 1 });

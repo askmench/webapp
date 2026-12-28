@@ -2,6 +2,7 @@
 // A member's vault as the ledger holds it. What is in it is locked in their own browser (extension/seal.js) and opens nowhere else: here it is
 // counted, kept, replaced and taken back, and never read.
 'use strict';
+const mench = require('../ledger');
 const together = require('../together'), ledgerOrder = require('../ledgerorder'), born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
 const { refused } = require('../rights');
@@ -31,9 +32,9 @@ module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), tol
   }
   const LIVE = 'l.intent_in IS NULL AND l.intent_out IS NULL', WHEN = '(SELECT time FROM mench.chains c WHERE c.id = l.id) AS at';
   const rowsOf = (run, at, me, id) => run(`SELECT l.id, l.value, ${WHEN} FROM mench.links l WHERE l.type = $1 AND l.entity_in = $2 AND l.entity_out = $2 AND ${LIVE}${id ? ' AND l.id = $3' : ''} ORDER BY l.id DESC`, id ? [at.type, me.id, id] : [at.type, me.id]);
-  const waysOf = async (run, at, me) => (at.way ? await run(`SELECT l.id, l.value, ${WHEN} FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND ${LIVE} ORDER BY l.id`, [at.way, me.id, pub.INCLUDE]) : [])
+  const waysOf = async (run, at, me) => (at.way ? await mench.links(run, { entity_in: at.way, entity_out: me.id, type: pub.INCLUDE, alone: true }, `l.id, l.value, ${WHEN}`, 'l.id') : [])
     .map(r => { try { return { ...JSON.parse(r.value), id: undefined, key: JSON.parse(r.value).id, link: String(r.id), at: r.at }; } catch (e) { return null; } }).filter(Boolean);
-  const fieldOf = async (run, field, me) => (field ? await run(`SELECT l.id, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND ${LIVE} ORDER BY l.id + 0 DESC LIMIT 1`, [field, me.id, pub.INCLUDE]) : [])[0], neverOf = (run, at, me) => fieldOf(run, at.never, me), pairOf = (run, at, me) => fieldOf(run, at.pair, me);
+  const fieldOf = async (run, field, me) => (field ? await mench.links(run, { entity_in: field, entity_out: me.id, type: pub.INCLUDE, alone: true }, 'l.id, l.value', 'l.id + 0 DESC', 1) : [])[0], neverOf = (run, at, me) => fieldOf(run, at.never, me), pairOf = (run, at, me) => fieldOf(run, at.pair, me);
   const isOld = r => String(r.value || '').startsWith('v1.');
 
   // What Credentials and Drive show of it: how many there are, and how it is opened. The old ones are listed until there is a lock.
@@ -89,7 +90,7 @@ module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), tol
     const at = await vaultFor(me), log = t => console.log('[vault] member ' + me.id + ' ' + t);
     if (body.old) {
       if (!(await waysOf(q, at, me)).length) throw new pub.Say(Sx('SayMakeALockForYourVaultFirst', "Make a lock for your {vault} first"));
-      const all = new Map((await q(`SELECT id, voids, value, time FROM mench.chains WHERE type = $1 AND entity_in = $2 AND value LIKE 'v1.%'`, [at.type, me.id])).map(c => [String(c.id), c]));
+      const all = new Map((await mench.chains(q, { type: at.type, entity_in: me.id, value: { like: 'v1.%' } }, 'id, voids, value, time')).map(c => [String(c.id), c]));
       const read = c => { try { return vault.open(at.root, me.id, c.value); } catch (e) { return null; } };
       const rows = (await rowsOf(q, at, me)).filter(isOld).slice(0, OLD_AT_ONCE).map(r => {
         const e = read(r) || { title: Sx('SayACredentialThatCouldNotBeOpened', "{A credential} that could not be opened"), notes: '' }, was = []; let c = all.get(String(r.id)), now = e.password;
@@ -106,7 +107,7 @@ module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), tol
         if (!given.length || given.some(w => w.f !== print)) throw new pub.Say(Sx('SayThatOpensAnotherVaultNotThisOne1vvc', "That opens another {vault}, not this one"));
         if (codes.length > 1 || (!ways.length && !codes.length)) throw new pub.Say(Sx('SayAVaultNeedsOneRecoveryCode', "{A vault} needs one recovery code"));
         const gone = ways.filter(w => (w.k === 'code' && codes.length) || given.some(g => g.k === 'passkey' && g.id === w.key)); if (ways.length - gone.length + given.length > MAY.ways) throw new pub.Say(Sx('SayAVaultIsOpenedInWaysAtTheMost9hcy', "{A vault} is opened in {} ways at the most", MAY.ways));
-        for (const w of given) await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $2, p_value => $5)`, [site.id, me.id, pub.INCLUDE, at.way, JSON.stringify(w)]);
+        for (const w of given) await mench.write(run, site.id, me.id, pub.INCLUDE, { entity_in: at.way, entity_out: me.id, value: JSON.stringify(w) });
         await blank(run, site, me, gone.map(w => w.link));
         return { log: 'has ' + (ways.length - gone.length + given.length) + ' ways to open their vault', told: ways.length ? 'way' : 'lock', name: (given.find(w => w.n) || {}).n || '' };
       }
@@ -119,15 +120,15 @@ module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), tol
       }
       if (body.remove) {
         const [r] = isId(body.remove) ? await rowsOf(run, at, me, N(body.remove)) : []; if (!r) throw notThere();
-        await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, pub.VOID, r.id]); return { log: 'removed credential ' + r.id };
+        await mench.takeBack(run, site.id, me.id, r.id); return { log: 'removed credential ' + r.id };
       }
       if (body.never !== undefined) {
         if (!ways.length || !at.never || !SEALED.test(String(body.never))) throw new pub.Say(Sx('SayMakeALockForYourVaultFirst', "Make a lock for your {vault} first"));
-        const was = await neverOf(run, at, me); await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $2, p_value => $5, p_voids => $6)`, [site.id, me.id, pub.INCLUDE, at.never, String(body.never), was ? was.id : null]); return { log: 'keeps the sites never to save for' };
+        const was = await neverOf(run, at, me); await mench.write(run, site.id, me.id, pub.INCLUDE, { entity_in: at.never, entity_out: me.id, value: String(body.never), voids: was ? was.id : null }); return { log: 'keeps the sites never to save for' };
       }
       if (body.pair) {
         const p = String(body.pair.p), v = String(body.pair.v); if (!ways.length || !at.pair || !SEALED.test(v) || !/^[A-Za-z0-9_-]{87}$/.test(p)) throw new pub.Say(Sx('SayMakeALockForYourVaultFirst', "Make a lock for your {vault} first"));
-        const was = await pairOf(run, at, me); await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $2, p_value => $5, p_voids => $6)`, [site.id, me.id, pub.INCLUDE, at.pair, JSON.stringify({ p, v }), was ? was.id : null]); return { log: 'keeps the keys passwords are shared with them by' };
+        const was = await pairOf(run, at, me); await mench.write(run, site.id, me.id, pub.INCLUDE, { entity_in: at.pair, entity_out: me.id, value: JSON.stringify({ p, v }), voids: was ? was.id : null }); return { log: 'keeps the keys passwords are shared with them by' };
       }
       const put = Array.isArray(body.put) ? body.put : []; if (!put.length) throw new pub.Say(Sx('SayNothingWasAsked', "Nothing was asked"));
       if (!ways.length) throw new pub.Say(Sx('SayMakeALockForYourVaultFirst', "Make a lock for your {vault} first"));
@@ -136,12 +137,12 @@ module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), tol
       const have = new Map((await rowsOf(run, at, me)).map(r => [String(r.id), r])), ids = []; if (have.size + put.filter(p => !p.replaces).length > MAY.kept) throw new pub.Say(Sx('SayAVaultHoldsCredentialsAtTheMost367j', "{A vault} holds {} {credentials} at the most", MAY.kept));
       for (const p of put) {
         const was = p.replaces ? have.get(String(p.replaces)) : null; if (p.replaces && !was) throw notThere(); if (was) have.delete(String(was.id));
-        const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_entity_in => $2, p_entity_out => $2, p_value => $4, p_voids => $5) AS id`, [site.id, me.id, at.type, String(p.v), was && !isOld(was) ? was.id : null]);
+        const id = await mench.write(run, site.id, me.id, at.type, { entity_in: me.id, entity_out: me.id, value: String(p.v), voids: was && !isOld(was) ? was.id : null });
         if (was && isOld(was)) await blank(run, site, me, [was.id]);
         ids.push(String(id));
       }
       // once none waits under the site's key any more, what the ledger has of the ones before is blanked too
-      if (![...have.values()].some(isOld)) await blank(run, site, me, (await run(`SELECT id FROM mench.chains WHERE type = $1 AND entity_in = $2 AND value LIKE 'v1.%'`, [at.type, me.id])).map(c => c.id));
+      if (![...have.values()].some(isOld)) await blank(run, site, me, (await mench.chains(run, { type: at.type, entity_in: me.id, value: { like: 'v1.%' } }, 'id')).map(c => c.id));
       return { ids, log: 'keeps ' + ids.length + ' credentials locked by themselves' };
     });
     beat.at = 0; log(said.log); if (said.told) told(site, me, said.told, said.name); for (const [who, what, name, space] of said.tell || []) told(site, { id: who }, what, name, space);

@@ -10,6 +10,7 @@
    is the value of its link under @Points: change it there and everybody's points follow. They are a count and no money: they
    cannot be sent, sold or spent. A tree is walked by a member signed in on the site alone (POST /api/step): an API key, an
    agent and a loop earn nobody anything. */
+const mench = require('./ledger');
 const { made } = require('./memory');
 const { START, WENT, INCLUDE } = require('./ids');
 const GONE = [START, WENT];                                 // the links at an intent gone through: Start at the first of a walk, Continue at every other
@@ -20,7 +21,7 @@ module.exports = ({ q, idsOf }) => {
   const num = v => { const x = Number(String(v ?? '').trim()); return Number.isFinite(x) && x > 0 ? x : 0; };
   const worthNow = () => made('what a point is earned by', async () => {
     const ids = await idsOf(q, ['Points', 'PointsDiscovering', 'PointsDiscovered']), list = Number(ids.points) || 0;
-    const rows = list ? await q(`SELECT DISTINCT ON (entity_out) entity_out, value FROM mench.links WHERE entity_in = $1 AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL ORDER BY entity_out, id DESC`, [list]) : [];
+    const rows = list ? await mench.links(q, { entity_in: list, type: INCLUDE, alone: true }, 'DISTINCT ON (entity_out) entity_out, value', 'entity_out, id DESC') : [];
     const of = id => num((rows.find(r => Number(r.entity_out) === Number(id)) || {}).value);
     return { found: !!list, reading: of(ids.pointsdiscovering), written: of(ids.pointsdiscovered) };
   });
@@ -28,7 +29,7 @@ module.exports = ({ q, idsOf }) => {
   // One member's: { points, reading, written }, the last two saying how many of them each side earned
   async function of(id) {
     const w = await worthNow(), had = held.get(id); if (!w.found) return null;
-    const [r] = await q(`SELECT count(DISTINCT l.intent_in) AS n FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.type = ANY($2) AND p.creator <> $1`, [id, GONE]);
+    const [r] = await mench.links(q, { with: { p: 'intent_in' }, entity_in: id, type: GONE, 'p.creator': { not: id } }, 'count(DISTINCT l.intent_in) AS n');
     let mine = had && Date.now() - had.at < AGAIN.points ? had.n : -1;
     if (mine < 0) { const [x] = await q(`SELECT count(DISTINCT (l.entity_in, l.intent_in)) AS n FROM mench.intents p JOIN mench.links l ON l.intent_in = p.id AND l.type = ANY($2) WHERE p.creator = $1 AND p.stats ?| $3::text[] AND l.entity_in <> $1`, [id, GONE, GONE.map(String)]);
       mine = Number(x.n); if (held.size > 2000) held.clear(); held.set(id, { at: Date.now(), n: mine }); }

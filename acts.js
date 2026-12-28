@@ -30,6 +30,7 @@
 //   what a model is told   is on the ledger, each instruction a skill (skills.js): the rules for acting, what a connection
 //                  holds and offers, what an action came to, and for each app what every action does and needs
 'use strict';
+const mench = require('./ledger');
 const older = require('./older');                              // what was kept in the older words
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const { PmsError } = require('./apps/43017');
@@ -88,19 +89,19 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
   const LIVE = a => `NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = ${a}.id)`;
   const deciding = new Set();                                // the proposals being carried out right now: one is carried out once
   const actsOf = adapter => (adapter && Array.isArray(adapter.acts) ? adapter.acts : []);
-  const entity = async id => (await q(`SELECT id, handle, name FROM mench.entities WHERE id = $1`, [N(id)]))[0] || null;
+  const entity = async id => (await mench.entities(q, { id: N(id) }, 'id, handle, name'))[0] || null;
   const listEntity = async at => at[LIST] ? entity(at[LIST]) : null;
 
   // The connections of its writer that an intent names: by the connection itself, or by something a connection keeps.
   // Each with its app's adapter and what its member said it may do with each kind. Only a connection that member made.
   async function named(me, intentId, among = null) {            // among: only these of them, by id (an agent's: apps/7694826.js)
     if (!me || !me.id || (among && !among.size)) return [];
-    const refs = await q(`SELECT DISTINCT l.entity_in AS id FROM mench.links l WHERE l.intent_in = $1 AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND ${LIVE('l')} LIMIT 60`, [N(intentId)]);
+    const refs = await mench.links(q, { intent_in: N(intentId), entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: LIVE('l') }, 'DISTINCT l.entity_in AS id', '', 60);
     const out = new Map();
     for (const { id } of refs) {
       let r = await pms.reach(N(id)).catch(() => null), thing = 0;
       if (!r) {      // not a connection: something one keeps. An import places what it brings in under its connection, in the connection's own name (apps/3900164.pmsimport.js); a member may place something under a connection of theirs too
-        const over = await q(`SELECT DISTINCT l.entity_in AS id FROM mench.links l WHERE l.entity_out = $1 AND l.type = $2 AND (l.creator = l.entity_in OR l.creator = $3) AND l.entity_in <> l.entity_out AND ${LIVE('l')} LIMIT 12`, [N(id), INCLUDE, N(me.id)]);
+        const over = await mench.links(q, { entity_out: N(id), type: INCLUDE, if: `(l.creator = l.entity_in OR l.creator = :me) AND l.entity_in <> l.entity_out AND ${LIVE('l')}`, given: { me: N(me.id) } }, 'DISTINCT l.entity_in AS id', '', 12);
         for (const o of over) { r = await pms.reach(N(o.id)).catch(() => null); if (r) { thing = N(id); break; } }
       }
       if (!r || N(r.conn.creator) !== N(me.id) || (among && !among.has(N(r.conn.id)))) continue;

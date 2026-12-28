@@ -18,9 +18,9 @@ function ledger(merged) {
       return [...out].map(([b, id]) => ({ id, born: b }));
     }
     if (/AS born, c\.id, u\.id IS NOT NULL AS live/.test(sql)) return [[10, 'skill'], [20, 'skills'], [30, 'mergedinto'], [40, 'loops']].filter(([, b]) => args[0].includes('@' + b)).map(([id, b]) => ({ id, born: b, live: entities.has(id) }));      // every chain an entity was born in
-    if (/SELECT 1 FROM mench\.entities WHERE id = \$1/.test(sql)) return entities.has(args[0]) ? [{ 1: 1 }] : [];
-    if (/SELECT m\.entity_out AS into FROM mench\.chains m/.test(sql)) return merged && args[0] === 10 ? [{ into: 20 }] : [];
-    if (/SELECT m\.entity_in AS gone/.test(sql)) return merged ? [{ gone: 10, born: 'skill' }] : [];
+    if (/SELECT 1 FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) return entities.has(args[0]) ? [{ 1: 1 }] : [];
+    if (/SELECT c\.entity_out AS into FROM mench\.chains c/.test(sql)) return merged && args[0] === 10 ? [{ into: 20 }] : [];
+    if (/SELECT c\.entity_in AS gone/.test(sql)) return merged ? [{ gone: 10, born: 'skill' }] : [];
     if (/AS born FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) return entities.has(args[0]) ? [{ born: entities.get(args[0]) }] : [];
     throw new Error('a query the stand-in does not know: ' + sql.slice(0, 80));
   };

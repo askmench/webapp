@@ -21,6 +21,7 @@
 // how it is known. Each idea of it begins with the words it is about, in quotation marks, and those are marked in the answer (checksOf).
 // The model whose answer is replied to is not asked beside the command (it would be reviewing itself), unless the intent
 // references its AI app.
+const mench = require('../ledger');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const skill = require('../skills').reads({ ReviewAnAnswer: { needs: 'answer', may: 'by' }, CheckAnAnswer: { needs: 'answer', may: 'by' }, FindWhereAnswersAgree: { needs: 'question', may: 'count', lists: { answers: 'answer, by?, words' } } });      // what a model is told, as the ledger has it
 const { idsOf } = require('../born');
@@ -65,15 +66,15 @@ const costOf = list => { const out = {}; for (const a of list) for (const [k, v]
 module.exports = ({ q, pub, ai, log = () => {} }) => {
   const { Say } = pub;
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
-  const titleOf = async (me, tags) => { const rows = tags.length ? await q(`SELECT id, hashtag, body, creator FROM mench.intents WHERE hashtag = ANY($1::text[])`, [tags]) : [], out = new Map();
+  const titleOf = async (me, tags) => { const rows = tags.length ? await mench.intents(q, { hashtag: tags }, 'id, hashtag, body, creator') : [], out = new Map();
     for (const r of rows) { const words = await ai.readAs(r, me); out.set(r.hashtag, { id: N(r.id), title: words === null ? '' : String(words).split('\n')[0].replace(/[@#]/g, '').trim().slice(0, MOST.title), text: words === null ? '' : wordsOf(words) }); }
     return out; };
   // The intents several models answered for this member, the newest first; or one of them, its answers side by side
   async function page(site, me, intent = '') {
     mayUse(me);
     const at = await idsOf(q, Object.values(BORN)), ids = Object.fromEntries(Object.entries(BORN).map(([k, b]) => [k, N(at[b.toLowerCase()]) || 0]));
-    const [app] = ids.app ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(bio, '') AS about FROM mench.entities WHERE id = $1`, [ids.app]) : [];
-    const cmds = (ids.review || ids.consensus) ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = ANY($1::bigint[])`, [[ids.review, ids.consensus].filter(Boolean)]) : [];
+    const [app] = ids.app ? await mench.entities(q, { id: ids.app }, `handle, coalesce(nullif(name, ''), handle) AS name, coalesce(bio, '') AS about`) : [];
+    const cmds = (ids.review || ids.consensus) ? await mench.entities(q, { id: [ids.review, ids.consensus].filter(Boolean) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : [];
     const cmd = k => { const u = cmds.find(x => N(x.id) === ids[k]); return u ? { handle: u.handle, name: u.name } : null; };
     const t = await ai.traces(me, {}, MOST.read).catch(() => ({ answers: [] })), arenas = arenasOf(t.answers || []);
     const base = { ok: true, app: app || { handle: BORN.app, name: BORN.app, about: '' }, commands: { review: cmd('review'), consensus: cmd('consensus') } };

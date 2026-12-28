@@ -50,6 +50,7 @@
 // sells it again (sellAgain), which makes the intent the start of a part of its own. @MaxperCart and @MinperCart are how many
 // one member may take, and @TotalAvailable how many there are: the ones on invoices that stand are gone.
 'use strict';
+const mench = require('../ledger');
 const often = require('../often');
 const ID = require('../ids'), { INVOICE, PRICE, CURRENCIES, DUE, LEAST_NOW: MIN, NO_REFUNDS, SINGLE, MULTI, NUMBER, DATE, TICKET, MOST_EACH: MAX, LEAST_EACH: LEAST, STOCK, INCLUDE, VOID } = ID;
 const together = require('../together');
@@ -88,7 +89,7 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
 
   // The entities of the rules that came after the earlier platform's: what a price may be counted by, a tax, and what waits for a payment
   const rules = () => made('what an invoice is priced by', async () => { const id = await born.idsOf(q, ['PriceCountedBy', 'InvoiceTax', 'AfterPayment']), list = id.pricecountedby;
-    const by = list ? await q(`SELECT u.id, u.name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [list, INCLUDE]) : [];
+    const by = list ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, type: INCLUDE, alone: true }, 'u.id, u.name') : [];
     return { tax: id.invoicetax || 0, after: id.afterpayment || 0, by: new Map(by.map(u => [N(u.id), u.name])) }; });
   // The tree that starts at `root`, as far as invoices need it: its intents, what each leads to in its author's order, and
   // the marks each carries. Null when it holds no intent that starts an invoice (the usual tree: one short question).
@@ -96,17 +97,17 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
     const ids = (await q(`WITH RECURSIVE t(id, depth) AS (SELECT $1::bigint, 0 UNION SELECT l.intent_out, t.depth + 1 FROM t JOIN mench.links l ON l.intent_in = t.id AND l.type = $2 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL WHERE t.depth < 60)
       SELECT DISTINCT id FROM t LIMIT ${FORM.most + 1}`, [root, TYPE.next])).map(r => String(r.id));
     if (ids.length > FORM.most) return null;
-    const starts = (await q(`SELECT DISTINCT intent_in FROM mench.links WHERE type = $1 AND entity_in = $2 AND intent_in = ANY($3::bigint[]) AND intent_out IS NULL`, [TYPE.mention, INVOICE, ids])).map(r => String(r.intent_in));
+    const starts = (await mench.links(q, { type: TYPE.mention, entity_in: INVOICE, intent_in: ids, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => String(r.intent_in));
     if (!starts.length) return null;
     const rule = await rules();
-    const rows = await q(`SELECT id, hashtag, creator, body FROM mench.intents WHERE id = ANY($1::bigint[])`, [ids]);
+    const rows = await mench.intents(q, { id: ids }, 'id, hashtag, creator, body');
     const names = await pub.lookup(q, rows.map(p => titleOf(p.body)));      // a title names entities and intents by id: the names they go by now
     const intents = new Map(rows.map(p => [String(p.id), { id: String(p.id), hashtag: p.hashtag, creator: N(p.creator), title: pub.named(titleOf(p.body), names), next: [], marks: new Map(), currency: '' }]));
-    for (const e of await q(`SELECT intent_in, intent_out FROM mench.links WHERE type = $1 AND intent_in = ANY($2::bigint[]) AND intent_out IS NOT NULL AND entity_in IS NULL AND entity_out IS NULL ORDER BY ${ledgerOrder.LEADS('')}`, [TYPE.next, ids])) {
+    for (const e of await mench.links(q, { type: TYPE.next, intent_in: ids, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'intent_in, intent_out', ledgerOrder.LEADS(''))) {
       const a = intents.get(String(e.intent_in)), b = String(e.intent_out);
       if (a && intents.has(b) && !a.next.includes(b)) a.next.push(b);
     }
-    for (const m of await q(`SELECT intent_in, entity_in, value FROM mench.links WHERE type = $1 AND intent_in = ANY($2::bigint[]) AND entity_in = ANY($3::bigint[]) AND intent_out IS NULL ORDER BY id`, [TYPE.mention, ids, [INVOICE, PRICE, DUE, MIN, NO_REFUNDS, SINGLE, MULTI, NUMBER, DATE, TICKET, MAX, LEAST, STOCK, ...[rule.tax, rule.after, ...rule.by.keys()].filter(Boolean)]])) {
+    for (const m of await mench.links(q, { type: TYPE.mention, intent_in: ids, entity_in: [INVOICE, PRICE, DUE, MIN, NO_REFUNDS, SINGLE, MULTI, NUMBER, DATE, TICKET, MAX, LEAST, STOCK, ...[rule.tax, rule.after, ...rule.by.keys()].filter(Boolean)], intent_out: mench.NONE }, 'intent_in, entity_in, value', 'id')) {
       const p = intents.get(String(m.intent_in)); if (p) p.marks.set(N(m.entity_in), String(m.value ?? '').trim());
     }
     // the currency an intent names: an entity the ledger lists under @PaymentCurrency, whose place there says its code (CAD)
@@ -119,8 +120,7 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
   // What this member left in the tree from this start: the intents gone through (with what was answered), passed, and picked
   async function walkOf(me, tree) {
     const ids = [...tree.intents.keys()], went = new Map(), skipped = new Set(), picks = new Map();
-    const rows = await q(`SELECT type, intent_in, intent_out, value FROM mench.links WHERE entity_in = $1 AND type = ANY($2::bigint[]) AND intent_in = ANY($3::bigint[])
-      AND ((type = $4 AND intent_out = ANY($3::bigint[])) OR (type <> $4 AND intent_out = $5)) ORDER BY id`, [me.id, [TYPE.start, TYPE.went, TYPE.skip, TYPE.choose], ids, TYPE.choose, tree.root]);
+    const rows = await mench.links(q, { entity_in: me.id, type: [TYPE.start, TYPE.went, TYPE.skip, TYPE.choose], intent_in: ids, if: '((type = :choose AND intent_out = ANY(:ids::bigint[])) OR (type <> :choose AND intent_out = :root))', given: { choose: TYPE.choose, ids, root: tree.root } }, 'type, intent_in, intent_out, value', 'id');
     let started = false;
     for (const r of rows) {
       const t = N(r.type), at = String(r.intent_in);
@@ -198,19 +198,19 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
   const valueOf = v => [v.id, v.number || '', v.status || '', (v.currency || '') + ' ' + money(v.total || 0), v.print || '', v.url || '', v.left || '', v.due || '', v.lines || '', v.at || ''].join('\n');
   // the invoice this member was last sent for a part, in this tree, or null
   async function sentFor(me, tree, start) {
-    const [l] = await q(`SELECT id, value, creator FROM mench.links WHERE type = $1 AND entity_in = $2 AND intent_in = $3 AND intent_out = $4 ORDER BY id + 0 DESC LIMIT 1`, [TYPE.invoice, me.id, start, tree.root]), v = l ? read(l) : null;
+    const [l] = await mench.links(q, { type: TYPE.invoice, entity_in: me.id, intent_in: start, intent_out: tree.root }, 'id, value, creator', 'id + 0 DESC', 1), v = l ? read(l) : null;
     return v ? { ...v, conn: N(l.creator) } : null;                     // conn: the PayPal connection it went out through
   }
   // Every invoice the ledger holds, or the one PayPal calls by this id: { id, creator, entity_in: who owes it, intent_in: the part, intent_out: the tree, value, site }
-  const all = (id = '') => q(`SELECT l.id, l.creator, l.entity_in, l.intent_in, l.intent_out, l.value, c.domain AS site, c.time FROM mench.chains c JOIN mench.links l ON l.id = c.id WHERE c.type = $1 AND l.type = $1 AND ($2 = '' OR l.value LIKE $2 || '%') ORDER BY l.id DESC LIMIT 5000`, [TYPE.invoice, /^[A-Z0-9-]{0,80}$/.test(id) ? id : '?']);
+  const all = (id = '') => mench.chains(q, { with: { l: 'id' }, type: TYPE.invoice, 'l.type': TYPE.invoice, if: `(:x = '' OR l.value LIKE :x || '%')`, given: { x: /^[A-Z0-9-]{0,80}$/.test(id) ? id : '?' } }, 'l.id, l.creator, l.entity_in, l.intent_in, l.intent_out, l.value, c.domain AS site, c.time', 'l.id DESC', 5000);
   // at: { site, by, who, start, root }. What is written of an invoice: how it stands now, over what stood before, and a payment, once
   async function keep(at, v, voids, paid) {
     return together(pool, async run => {
-      if (voids && !(await run(`SELECT 1 FROM mench.links WHERE id = $1`, [voids])).length) return false;      // another server kept it a moment ago
-      if (voids) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [at.site, at.by, VOID, voids]);
-      const [now] = v ? await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_in => $5, p_intent_out => $6, p_value => $7) AS id`, [at.site, at.by, TYPE.invoice, at.who, at.start, at.root, valueOf(v)]) : [];
-      if (paid) await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_in => $5, p_intent_out => $6, p_value => $7)`, [at.site, at.by, TYPE.paid, at.who, at.start, at.root, paid]);
-      return now && N(now.id) || true;
+      if (voids && !(await mench.links(run, { id: voids }, '1')).length) return false;      // another server kept it a moment ago
+      if (voids) await mench.takeBack(run, at.site, at.by, voids);
+      const now = v ? await mench.write(run, at.site, at.by, TYPE.invoice, { entity_in: at.who, intent_in: at.start, intent_out: at.root, value: valueOf(v) }) : 0;
+      if (paid) await mench.write(run, at.site, at.by, TYPE.paid, { entity_in: at.who, intent_in: at.start, intent_out: at.root, value: paid });
+      return now || true;
     });
   }
   // An invoice as PayPal says it stands now, kept where that is news. A payment is written once, as the earlier platform wrote
@@ -255,7 +255,7 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
   async function after(site, me, body) {
     if (!me) return null;
     const tag = s => String(s || '').replace(/^#/, '').toLowerCase();
-    const [root] = await q(`SELECT id FROM mench.intents WHERE lower(hashtag) = $1`, [tag(body.root)]);
+    const [root] = await mench.intents(q, { named: tag(body.root) }, 'id');
     if (!root) return null;
     const tree = await treeOf(String(root.id));
     if (!tree) return null;
@@ -337,7 +337,7 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
   // Paid is what stands paid on every invoice their way led through; a part that came to nothing asks for nothing, and one paid back closes them again
   const shareOf = v => WHOLE.has(v.status) ? 1 : OVER.has(v.status) || !N(v.total) || v.left === '' ? 0 : Math.max(0, 1 - N(v.left) / N(v.total));
   async function waiting(site, me, root) {
-    const { after } = await rules(), out = new Map(); if (!after || !(await q(`SELECT 1 FROM mench.links WHERE entity_in = $1 AND type = $2 AND intent_out IS NULL LIMIT 1`, [after, TYPE.mention])).length) return out;
+    const { after } = await rules(), out = new Map(); if (!after || !(await mench.links(q, { entity_in: after, type: TYPE.mention, intent_out: mench.NONE }, '1', '', 1)).length) return out;
     const tree = await treeOf(String(root)); if (!tree) return out;
     const least = new Map(), down = (id, n) => { const p = tree.intents.get(id); if (!p) return; const m = p.marks.has(after) ? Math.max(n, partIn(p.marks.get(after)) > 0 ? Math.min(100, partIn(p.marks.get(after))) : 100) : n; if (least.has(id) && least.get(id) <= m) return; least.set(id, m); for (const k of p.next) down(k, m); };
     down(tree.root, 0); if (![...least.values()].some(n => n > 0)) return out;
@@ -363,12 +363,12 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
         if (p.marks.has(PRICE) && (unit !== null || off < 0)) out.set(p.id, { ...(unit === null ? { off: -off } : unit < 0 ? { less: money(-unit) } : { price: money(unit) }), currency, per: [...rule.by].filter(([k]) => p.marks.has(k)).map(([, name]) => name), tax: own ? (own.name ? own.name + ' ' : '') + own.percent + '%' : undefined }); }
       out.set(start, { ...(out.get(start) || {}), currency, terms: { tax: tax && tax.percent ? (/%/.test(tax.name) ? tax.name : (tax.name ? tax.name + ' ' : '') + tax.percent + '%') : '', due: dueIn(m.get(DUE), today()), now: partIn(m.get(MIN)) > 0 ? partIn(m.get(MIN)) + '%' : amountIn(m.get(MIN)) > 0 ? currency + ' ' + money(amountIn(m.get(MIN))) : '', final: m.has(NO_REFUNDS) } });
     }
-    const list = RULES(rule), names = (await q(`SELECT lower(handle) AS h FROM mench.entities WHERE id = ANY($1::bigint[]) OR id IN (SELECT entity_out FROM mench.links WHERE entity_in = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL)`, [list, CURRENCIES, INCLUDE])).map(r => r.h);
+    const list = RULES(rule), names = (await mench.entities(q, { if: '(id = ANY(:list::bigint[]) OR id IN (SELECT entity_out FROM mench.links WHERE entity_in = :currencies AND type = :include AND intent_in IS NULL AND intent_out IS NULL))', given: { list, currencies: CURRENCIES, include: INCLUDE } }, 'lower(handle) AS h')).map(r => r.h);
     const mine = new Set(names); return { on: out, words: t => String(t || '').split('\n').filter(l => { const at = /^\s*@([A-Za-z0-9_.]+)/.exec(l); return !at || !mine.has(at[1].toLowerCase()); }).join('\n').trim() };
   }
   // Why a step cannot be taken yet, or ''
   async function holds(site, me, body) {
-    const tag = v => String(v || '').replace(/^#/, '').toLowerCase(), found = await q(`SELECT id, lower(hashtag) AS h FROM mench.intents WHERE lower(hashtag) = ANY($1)`, [[tag(body.root), tag(body.intent)]]), idIn = h => (found.find(p => p.h === tag(h)) || {}).id;
+    const tag = v => String(v || '').replace(/^#/, '').toLowerCase(), found = await mench.intents(q, { named: [tag(body.root), tag(body.intent)] }, 'id, lower(hashtag) AS h'), idIn = h => (found.find(p => p.h === tag(h)) || {}).id;
     const n = idIn(body.root) && idIn(body.intent) ? (await waiting(site, me, idIn(body.root))).get(String(idIn(body.intent))) : 0;
     return !n ? '' : n < 100 ? Sx('SayThisOpensOnceOfYourInvoiceIsPaid5egb', "This opens once {}% of your {invoice} is paid", n) : Sx('SayThisOpensOnceYourInvoiceIsPaid', "This opens once your {invoice} is paid");
   }
@@ -376,12 +376,12 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
   // says so here. A payment is written once, as the old platform wrote it: a Pay link from the member at the intent.
   async function mine(site, me, rootTag) {
     if (!me) return [];
-    const [root] = await q(`SELECT id FROM mench.intents WHERE lower(hashtag) = lower($1)`, [String(rootTag || '').replace(/^#/, '')]);
+    const [root] = await mench.intents(q, { named: String(rootTag || '').replace(/^#/, '') }, 'id');
     const tree = root ? await treeOf(String(root.id)) : null;
     if (!tree) return [];
     const out = [];
     for (const start of tree.starts) {
-      const [row] = await q(`SELECT l.id, l.creator, l.entity_in, l.intent_in, l.intent_out, l.value, c.domain AS site, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.entity_in = $2 AND l.intent_in = $3 AND l.intent_out = $4 ORDER BY l.id + 0 DESC LIMIT 1`, [TYPE.invoice, me.id, start, tree.root]);
+      const [row] = await mench.links(q, { with: { c: 'id' }, type: TYPE.invoice, entity_in: me.id, intent_in: start, intent_out: tree.root }, 'l.id, l.creator, l.entity_in, l.intent_in, l.intent_out, l.value, c.domain AS site, c.time', 'l.id + 0 DESC', 1);
       let had = row ? read(row) : null; if (!had) continue;
       if (!WHOLE.has(had.status) && !OVER.has(had.status)) had = await settle(row).catch(e => { log('[invoice] the state of ' + had.id + ' was not kept: ' + String(e && e.message).slice(0, 160)); return had; });
       if (had.status !== 'DRAFT') out.push({ intent: tree.intents.get(start).hashtag, ...shown(had, null) });
@@ -404,8 +404,8 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
   const bossOf = me => admins.has(N(me.id)) && !me.viaKey;
   async function theirs(me) {
     const every = await all(), asked = every.map(r => ({ r, v: read(r) })).filter(x => x.v), rows = asked.filter(x => x.v.status !== 'DRAFT'), boss = bossOf(me);      // (one on its way out is nobody's yet)
-    const intents = new Map((rows.length ? await q(`SELECT id, hashtag, creator, body FROM mench.intents WHERE id = ANY($1::bigint[])`, [[...new Set(rows.map(x => String(x.r.intent_in)))]]) : []).map(p => [String(p.id), p]));
-    const made = new Set((await q(`SELECT id FROM mench.entities WHERE id = ANY($1::bigint[]) AND creator = $2`, [[...new Set(rows.map(x => N(x.r.creator)))], me.id])).map(r => N(r.id)));
+    const intents = new Map((rows.length ? await mench.intents(q, { id: [...new Set(rows.map(x => String(x.r.intent_in)))] }, 'id, hashtag, creator, body') : []).map(p => [String(p.id), p]));
+    const made = new Set((await mench.entities(q, { id: [...new Set(rows.map(x => N(x.r.creator)))], creator: me.id }, 'id')).map(r => N(r.id)));
     const seen = rows.filter(x => { x.mine = N(x.r.entity_in) === N(me.id); x.p = intents.get(String(x.r.intent_in)); x.runs = boss || made.has(N(x.r.creator)) || (x.p && N(x.p.creator) === N(me.id)); x.tab = listOf(x.v); return x.mine || x.runs; });
     return { boss, seen, older: boss ? every.length - asked.length : 0 };
   }
@@ -416,7 +416,7 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
     const shut = await closedCount(me, boss); if (shut) tabs.push({ key: 'closed', n: shut, sum: {} });
     if (tab === 'closed' && shut) return { tabs, tab, ...(await closed(me, { before, per })) };
     const now = tabs.some(t => t.key === tab) ? tab : (tabs.find(t => t.key === 'late' && t.n) || tabs.find(t => t.key !== 'closed' && t.n) || tabs[0]).key, of = seen.filter(x => x.tab === now && (!/^\d+$/.test(before) || N(x.r.id) < N(before))), page = of.slice(0, per);
-    const people = new Map((page.length ? await q(`SELECT id, handle, name, cover FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...new Set(page.map(x => N(x.r.entity_in)))]]) : []).map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover || '' }]));
+    const people = new Map((page.length ? await mench.entities(q, { id: [...new Set(page.map(x => N(x.r.entity_in)))] }, 'id, handle, name, cover') : []).map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover || '' }]));
     const names = await pub.lookup(q, page.map(x => titleOf(x.p && x.p.body)));
     return { tabs, tab: now, more: of.length > per ? String(page[page.length - 1].r.id) : '', older,
       rows: page.map(x => ({ id: String(x.r.id), number: x.v.number, state: STATE[x.v.status] || 'sent', currency: x.v.currency, total: money(x.v.total || 0), left: x.v.left ? money(x.v.left) : '', due: x.v.due, at: x.v.at, who: people.get(N(x.r.entity_in)) || null,
@@ -441,11 +441,11 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
   }
   // Sold again, by whoever wrote it or an administrator: the intent starts a part that makes an invoice, as a new version of it
   async function sellAgain(site, me, tag) {
-    const [p] = await q(`SELECT id, hashtag, creator, body FROM mench.intents WHERE lower(hashtag) = lower($1) AND body IS NOT NULL`, [String(tag || '').replace(/^#/, '')]);
+    const [p] = await mench.intents(q, { named: String(tag || '').replace(/^#/, ''), body: mench.SOME }, 'id, hashtag, creator, body');
     if (!p || (N(p.creator) !== N(me.id) && !bossOf(me))) throw new pub.Say(Sx('SayOnlyWhoeverWroteItOrAnAdministratorSellsItAg6t2m', "Only whoever wrote it, or {an administrator}, sells it again"));
-    const marks = new Map((await q(`SELECT entity_in, value FROM mench.links WHERE intent_in = $1 AND type = $2 AND entity_in = ANY($3::bigint[]) AND intent_out IS NULL`, [p.id, TYPE.mention, [TICKET, PRICE, INVOICE]])).map(r => [N(r.entity_in), String(r.value ?? '')]));
+    const marks = new Map((await mench.links(q, { intent_in: p.id, type: TYPE.mention, entity_in: [TICKET, PRICE, INVOICE], intent_out: mench.NONE }, 'entity_in, value')).map(r => [N(r.entity_in), String(r.value ?? '')]));
     if (!marks.has(TICKET) || marks.has(INVOICE)) throw new pub.Say(Sx('SayItIsOnSaleAlready', "It is on sale already"));
-    if (amountIn(marks.get(PRICE)) === null) throw new pub.Say(Sx('SayItHasNoPriceAddOneToTheIntentFirstWithTheAmo336o', "It has no price. Add one to the {intent} first: @{} with the amount after it", (await q(`SELECT handle FROM mench.entities WHERE id = $1`, [PRICE]))[0].handle));
+    if (amountIn(marks.get(PRICE)) === null) throw new pub.Say(Sx('SayItHasNoPriceAddOneToTheIntentFirstWithTheAmo336o', "It has no price. Add one to the {intent} first: @{} with the amount after it", (await mench.entities(q, { id: PRICE }, 'handle'))[0].handle));
     await pub.publish(pool, q, { site, me: { ...me, admin: bossOf(me) }, text: String(p.body).replace(/\s+$/, '') + '\n@' + INVOICE, hashtag: p.hashtag, edit: N(p.id), language: 'en' });
     log('[invoice] member ' + me.id + ' sells #' + p.hashtag + ' again');
     return { ok: true, hashtag: p.hashtag };

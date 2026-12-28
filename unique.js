@@ -20,6 +20,7 @@
 // person, such as two guests booked through one office line. On the ledger it is a Block of @UniquePerEntity by that entity,
 // written by the administrator who said so: exclusion by blocking, as everywhere on Mench. An entity set apart is left out
 // of the overlaps, so it is never offered for a merge again; take the block back and it is counted again.
+const mench = require('./ledger');
 const together = require('./together');
 const Sx = require('./say');
 const { made } = require('./memory');
@@ -44,7 +45,7 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
   // the fields whose values are unique per entity: whoever follows @UniquePerEntity
   const fields = () => made('the fields unique per entity', async () => {
     const id = await idOf();
-    return new Set(!id ? [] : (await q(`SELECT entity_out FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [FOLLOW, id])).map(r => N(r.entity_out)));
+    return new Set(!id ? [] : (await mench.links(q, { type: FOLLOW, entity_in: id, entity_out: mench.SOME, alone: true }, 'entity_out')).map(r => N(r.entity_out)));
   });
 
   // Who else holds this value under this field: the id of another entity, or 0. Asked inside the write it guards.
@@ -52,7 +53,7 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
     if (!(await fields()).has(N(field))) return 0;
     const k = keyOf(field, value);
     if (!k) return 0;
-    const [r] = await run(`SELECT l.entity_out AS id FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out <> $2 AND ${LIVE('l')} AND ${KEY('l.entity_in', 'l.value')} = $3 ORDER BY l.id LIMIT 1`, [N(field), N(entity), k]);
+    const [r] = await mench.links(run, { entity_in: N(field), entity_out: { not: N(entity) }, if: `${LIVE('l')} AND ${KEY('l.entity_in', 'l.value')} = :k`, given: { k } }, 'l.entity_out AS id', 'l.id', 1);
     return r ? N(r.id) : 0;
   }
   // The same, as what the member is told: '' when the value is free. The value itself is never said back.
@@ -60,14 +61,14 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
     if (!(await clash(run, field, entity, value))) return '';
     if (N(field) === PHONE) return Sx('SayThatPhoneNumberIsAlreadyRegisteredSignInWith84ur', "That phone number is already registered. Sign in with it instead");
     if (N(field) === EMAIL) return Sx('SayThatEmailAddressIsAlreadyRegisteredSignInWit7upz', "That email address is already registered. Sign in with it instead");
-    const [f] = await run(`SELECT name, handle FROM mench.entities WHERE id = $1`, [N(field)]);
+    const [f] = await mench.entities(run, { id: N(field) }, 'name, handle');
     return Sx('SayThatValueIsAlreadyRegisteredToAnotherEntityU9hpf', "That value is already registered to another {entity} under {}: no two {entities} share one", (f && (f.name || f.handle)) || '');
   }
 
   // The entities set apart: whoever blocks @UniquePerEntity (above)
   async function apart() {
     const id = await idOf();
-    return new Set(!id ? [] : (await q(`SELECT entity_out FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [BLOCK, id])).map(r => N(r.entity_out)));
+    return new Set(!id ? [] : (await mench.links(q, { type: BLOCK, entity_in: id, entity_out: mench.SOME, alone: true }, 'entity_out')).map(r => N(r.entity_out)));
   }
   // Set these entities apart, as the administrator who said so: one Block of @UniquePerEntity by each that has none. How many were written.
   async function setApart({ domain, creator }, entities) {
@@ -76,9 +77,9 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
     let made = 0;
     await together(pool, async run => {
       for (const u of ids) {
-        if (u === id || !(await run(`SELECT 1 FROM mench.entities WHERE id = $1`, [u])).length) continue;
-        if ((await run(`SELECT 1 FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out = $3 AND intent_in IS NULL AND intent_out IS NULL LIMIT 1`, [BLOCK, id, u])).length) continue;
-        await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5)`, [N(domain), N(creator), BLOCK, id, u]); made++;
+        if (u === id || !(await mench.entities(run, { id: u }, '1')).length) continue;
+        if ((await mench.links(run, { type: BLOCK, entity_in: id, entity_out: u, alone: true }, '1', '', 1)).length) continue;
+        await mench.write(run, N(domain), N(creator), BLOCK, { entity_in: id, entity_out: u }); made++;
       }
     });
     if (made) log('member ' + N(creator) + ' set ' + made + ' entities apart: each shares an email or a phone number with a different person');
@@ -93,7 +94,7 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
     const ids = [...await fields()];
     if (!ids.length) return { fields: [], groups: [] };
     const aside = [...await apart()];
-    const named = new Map((await q(`SELECT id, handle, name FROM mench.entities WHERE id = ANY($1::bigint[])`, [ids])).map(f => [N(f.id), { handle: f.handle, name: f.name || f.handle }]));
+    const named = new Map((await mench.entities(q, { id: ids }, 'id, handle, name')).map(f => [N(f.id), { handle: f.handle, name: f.name || f.handle }]));
     const rows = await q(`WITH c AS (SELECT l.entity_in AS field, l.entity_out AS id, ${KEY('l.entity_in', 'l.value')} AS k FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND ${LIVE('l')} AND l.entity_out <> ALL($2::bigint[]))
       SELECT field, array_agg(DISTINCT id) AS ids FROM c WHERE k <> '' GROUP BY field, k HAVING count(DISTINCT id) > 1 LIMIT 5000`, [ids, aside]);
     const top = new Map(), find = x => { while (top.get(x) !== x) { top.set(x, top.get(top.get(x))); x = top.get(x); } return x; }, shared = new Map();
@@ -104,9 +105,7 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
     }
     const all = [...top.keys()];
     if (!all.length) return { fields: [...named.values()], groups: [] };
-    const info = new Map((await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover,
-        (SELECT count(*) FROM mench.links x WHERE x.entity_in = u.id)::int + (SELECT count(*) FROM mench.links x WHERE x.entity_out = u.id)::int AS links,
-        (SELECT count(*) FROM mench.intents p WHERE p.creator = u.id)::int AS intents FROM mench.entities u WHERE u.id = ANY($1::bigint[])`, [all])).map(u => [N(u.id), u]));
+    const info = new Map((await mench.entities(q, { id: all }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, (SELECT count(*) FROM mench.links x WHERE x.entity_in = u.id)::int + (SELECT count(*) FROM mench.links x WHERE x.entity_out = u.id)::int AS links, (SELECT count(*) FROM mench.intents p WHERE p.creator = u.id)::int AS intents`)).map(u => [N(u.id), u]));
     const by = new Map();
     for (const u of all) { const g = find(u); if (!by.has(g)) by.set(g, []); by.get(g).push(u); }
     const groups = [...by.values()].map(us => {

@@ -2,6 +2,7 @@
 'use strict';
 /* Each is a run: more than one answer, asked in turn or at once, and what comes of them together. One answer is ai.js's, and is asked for here as anybody asks for it
    (answer). The rules of a ranking, which read no ledger, are rank.js. */
+const mench = require('./ledger');
 const Sx = require('./say');
 const ledgerOrder = require('./ledgerorder');
 const { idsOf } = require('./born'), harness = require('./harness'), ranking = require('./rank'), route = require('./apps/5705432');
@@ -46,8 +47,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
      on its own intent, so the whole run is read back from the ledger like any other. */
   // the parts of an intent: the intents it leads to that everybody who reads the answer may read, in its order (to: the intent the answer goes to, where a reply set a workflow off)
   async function teamParts(me, p, to = p) {
-    const rows = await q(`SELECT b.id, b.hashtag, b.body, b.creator FROM mench.links l JOIN mench.intents b ON b.id = l.intent_out
-      WHERE l.intent_in = $1 AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY ${ledgerOrder.LEADS('l')} LIMIT 60`, [p.id, NEXT]), may = await readers.tells(await readers.everyone({ id: to.id }), [p.id, ...rows.map(r => r.id)]);
+    const rows = await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'p.id, p.hashtag, p.body, p.creator', ledgerOrder.LEADS('l'), 60), may = await readers.tells(await readers.everyone({ id: to.id }), [p.id, ...rows.map(r => r.id)]);
     if (to !== p && !may.has(N(p.id))) return [];
     const out = [];
     for (const r of rows.filter(x => may.has(N(x.id))).slice(0, ALLOWS.parts)) { const body = await openBody({ id: r.id, body: r.body, creator: r.creator }, me); if (body !== null && body !== undefined) out.push({ id: N(r.id), hashtag: r.hashtag, body: String(body), creator: N(r.creator) }); }
@@ -81,9 +81,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
     // 2. what each part came to: the newest answer an AI wrote to it for this member since the team began
     const done = [];
     for (const [i, part] of parts.entries()) {
-      const [a] = await q(`SELECT a.id, a.hashtag, a.body, a.creator, u.handle, u.name FROM mench.links l JOIN mench.intents a ON a.id = l.intent_in JOIN mench.entities u ON u.id = a.creator JOIN mench.chains c ON c.id = a.id
-        WHERE l.intent_out = $1 AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND c.time >= $5
-          AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = a.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($4)) ORDER BY a.id + 0 DESC LIMIT 1`, [part.id, REPLY, me.id, ASKS, new Date(began - 2000)]);
+      const [a] = await mench.links(q, { with: { p: 'intent_in', u: 'p.creator', c: 'p.id' }, intent_out: part.id, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'c.time': { from: new Date(began - 2000) }, if: 'EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))', given: { me: me.id, asks: ASKS } }, 'p.id, p.hashtag, p.body, p.creator, u.handle, u.name', 'p.id + 0 DESC', 1);
       if (!a) continue;
       const names = await pub.lookup(q, [a.body, part.body], []), words = pub.named(String(a.body || ''), names).split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+(?:[ \t]|$)/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();      // its words, without the lines that reference
       done.push({ n: i + 1, part, id: N(a.id), hashtag: a.hashtag, by: a.handle, name: a.name || a.handle, words: words.slice(0, 3500), title: (pub.named(String(part.body || ''), names).split('\n').find(l => l.trim()) || '').slice(0, 140) });
@@ -116,22 +114,20 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
      it began, its value what set it off and how far it came. */
   // the workflow an intent replies to, when both are this member's: { id, hashtag, body, creator } or null
   async function flowAbove(me, intentId, flowId) {
-    const [w] = await q(`SELECT o.id, o.hashtag, o.body, o.creator FROM mench.links l JOIN mench.intents o ON o.id = l.intent_out
-      WHERE l.intent_in = $1 AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND o.creator = $3
-        AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = o.id AND k.entity_in = $4 AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '') ORDER BY l.id LIMIT 1`, [intentId, REPLY, me.id, flowId]);
+    const [w] = await mench.links(q, { with: { p: 'intent_out' }, intent_in: intentId, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.creator': me.id, if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :flowId AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, given: { flowId } }, 'p.id, p.hashtag, p.body, p.creator', 'l.id', 1);
     if (!w) return null;
     const body = await openBody({ id: w.id, body: w.body, creator: w.creator }, me);
     return body === null || body === undefined ? null : { id: N(w.id), hashtag: w.hashtag, body: String(body), creator: N(w.creator) };
   }
   // the AI apps an intent names that this member can ask, each with the model that answers for them: [{ app, h }]
   async function leadsOf(me, intentId, shared) {
-    const all = await apps(), refs = new Set((await q(`SELECT DISTINCT entity_in FROM mench.links WHERE intent_in = $1 AND entity_in IS NOT NULL AND entity_out IS NULL AND intent_out IS NULL`, [intentId])).map(r => N(r.entity_in))), out = [];
+    const all = await apps(), refs = new Set((await mench.links(q, { intent_in: intentId, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT entity_in')).map(r => N(r.entity_in))), out = [];
     for (const a of all) { if (!a.service || !refs.has(a.id)) continue; const h = (shared && shared.get(a.id)) || await held(q, me, a.id); if (h) out.push({ app: a, h: { key: h.key, model: await latest(me, a, h), conn: h.conn, ...(h.shared ? { shared: h.shared } : {}) } }); }
     return out;
   }
   const flowing = new Set();                                 // the runs under way: one intent sets off one run at a time
   // whether an intent references @CodeSandbox (a workflow that does: every run of it may run code, whatever set it off)
-  const namesBox = async intentId => { const id = (await idsOf(q, [harness.BORN.sandbox]))[harness.BORN.sandbox]; return !!id && (await q(`SELECT 1 FROM mench.links WHERE intent_in = $1 AND entity_in = $2 AND entity_out IS NULL AND intent_out IS NULL LIMIT 1`, [intentId, id])).length > 0; };
+  const namesBox = async intentId => { const id = (await idsOf(q, [harness.BORN.sandbox]))[harness.BORN.sandbox]; return !!id && (await mench.links(q, { intent_in: intentId, entity_in: id, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0; };
   async function flowRun(site, me, w, input, { m, set, f, steps, flowApp, spaces = [], shared = null, code = false, may = turnOf(me) }) {
     const key = me.id + ':' + input.id; if (flowing.has(key)) return; flowing.add(key);
     const box = () => (code ? { code: true } : {});
@@ -161,9 +157,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
         await answer(site, me, input, app, h, { m, keep, via: { teamSaid: also, teamIds: done.map(d => d.id), flow: harness.flowStepSays(i + 1, total, title, '#' + w.hashtag), actIntent: step, ...(auto ? { auto } : {}), fallback: set.fallback, policy, ...box(app) } })
           .catch(e => log('[ai] step ' + (i + 1) + ' of the workflow #' + w.hashtag + ' was not answered: ' + String(e && e.message || e).slice(0, 160)));
         // what it came to: the newest answer an AI wrote to the intent that set the run off, for this member, since this step began
-        const [a] = await q(`SELECT a.id, a.hashtag, a.body, u.handle FROM mench.links l JOIN mench.intents a ON a.id = l.intent_in JOIN mench.entities u ON u.id = a.creator JOIN mench.chains c ON c.id = a.id
-          WHERE l.intent_out = $1 AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND c.time >= $5
-            AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = a.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($4)) ORDER BY a.id + 0 DESC LIMIT 1`, [input.id, REPLY, me.id, ASKS, new Date(began - 2000)]);
+        const [a] = await mench.links(q, { with: { p: 'intent_in', u: 'p.creator', c: 'p.id' }, intent_out: input.id, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'c.time': { from: new Date(began - 2000) }, if: 'EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))', given: { me: me.id, asks: ASKS } }, 'p.id, p.hashtag, p.body, u.handle', 'p.id + 0 DESC', 1);
         if (!a) { why = harness.flowStopSays(i + 1); break; }
         const an = await pub.lookup(q, [a.body], []), text = pub.named(String(a.body || ''), an).split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+(?:[ \t]|$)/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
         done.push({ n: i + 1, step, id: N(a.id), hashtag: a.hashtag, by: a.handle, title, words: text.slice(0, 3500) });
@@ -172,7 +166,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
     finally {
       flowing.delete(key);
       const type = (await idsOf(q, [harness.BORN.flowRun]).catch(() => ({})))[harness.BORN.flowRun], says = harness.flowRunSays('#' + input.hashtag, own, done.length, total, why);
-      if (type) await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, w.id, minute, says]).catch(e => log('[ai] a run of the workflow #' + w.hashtag + ' was not noted: ' + String(e && e.message).slice(0, 120)));
+      if (type) await mench.write(q, site.id, me.id, type, { entity_in: me.id, intent_out: w.id, num: minute, value: says }).catch(e => log('[ai] a run of the workflow #' + w.hashtag + ' was not noted: ' + String(e && e.message).slice(0, 120)));
       last.set(me.id + ':' + flowApp.id, done.length === total ? { ok: true, at: Date.now(), intent: input.hashtag } : { ok: false, at: Date.now(), error: says });
       log('[ai] the workflow #' + w.hashtag + ' ran for member ' + me.id + (own ? '' : ', set off by #' + input.hashtag) + ': ' + done.length + ' of ' + total + ' steps answered');
     }
@@ -180,11 +174,10 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
   // A workflow as its page says it: how many steps, and for its writer its latest runs: { steps, runs: [{ at, says }] } or null when the intent is none
   async function flowOf(me, intentId) {
     const B = harness.BORN, at = await idsOf(q, [B.flow, B.flowRun]); if (!at[B.flow]) return null;
-    const [is] = await q(`SELECT p.creator, (SELECT count(*)::int FROM mench.links n WHERE n.intent_in = p.id AND n.type = ${NEXT} AND n.entity_in IS NULL AND n.entity_out IS NULL) AS steps FROM mench.intents p WHERE p.id = $1
-      AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = $2 AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, [intentId, at[B.flow]]);
+    const [is] = await mench.intents(q, { id: intentId, if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :x AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, given: { x: at[B.flow] } }, `p.creator, (SELECT count(*)::int FROM mench.links n WHERE n.intent_in = p.id AND n.type = ${NEXT} AND n.entity_in IS NULL AND n.entity_out IS NULL) AS steps`);
     if (!is || !is.steps) return null;
     const mine = !!me && N(is.creator) === me.id;
-    const runs = mine && at[B.flowRun] ? (await q(`SELECT l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.intent_out = $2 AND l.entity_in = $3 ORDER BY l.id DESC LIMIT 5`, [at[B.flowRun], intentId, me.id])).map(r => ({ at: r.time, says: String(r.value || '') })) : [];
+    const runs = mine && at[B.flowRun] ? (await mench.links(q, { with: { c: 'id' }, type: at[B.flowRun], intent_out: intentId, entity_in: me.id }, 'l.value, c.time', 'l.id DESC', 5)).map(r => ({ at: r.time, says: String(r.value || '') })) : [];
     return { steps: Math.min(N(is.steps), ALLOWS.parts), mine, runs };
   }
 
@@ -223,10 +216,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
   async function thingsIn(p) {
     const list = (await idsOf(q, [harness.BORN.things]))[harness.BORN.things];
     if (!list) return [];
-    return (await q(`SELECT u.id, u.handle, u.name, min(l.num) AS at FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in
-      WHERE l.intent_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL
-        AND EXISTS (SELECT 1 FROM mench.links t WHERE t.entity_in = ANY($2::bigint[]) AND t.entity_out = u.id AND t.type = ANY($3) AND t.intent_in IS NULL AND t.intent_out IS NULL)
-      GROUP BY u.id, u.handle, u.name ORDER BY 4 NULLS LAST, u.id LIMIT ${ranking.MOST.things * 2}`, [p.id, [list, ...(things ? (await things.kinds()).filter(k => !k.hand).map(k => k.id) : [])], PLACED])).map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle }));
+    return (await mench.links(q, { with: { u: 'entity_in' }, intent_in: p.id, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.links t WHERE t.entity_in = ANY(:x::bigint[]) AND t.entity_out = u.id AND t.type = ANY(:placed) AND t.intent_in IS NULL AND t.intent_out IS NULL)', by: 'u.id, u.handle, u.name', given: { x: [list, ...(things ? (await things.kinds()).filter(k => !k.hand).map(k => k.id) : [])], placed: PLACED } }, 'u.id, u.handle, u.name, min(l.num) AS at', '4 NULLS LAST, u.id', ranking.MOST.things * 2)).map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle }));
   }
   // What an AI model's words do not reference by a name: what changes what the site does with an intent, and the entities that say who is asked (@AllAIAgents, @AIRanking and the like). `fine`: the AI models themselves, which they may
   const noNames = async () => new Set([...await settings(), ...(await apps()).filter(a => !a.service).map(a => a.id)]);
@@ -268,7 +258,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
       ORDER BY a.id`, [intentId, REPLY, LIMITS, mine]);
     if (!replies.length) return null;
     const t = await pub.types(q), kinds = t.kinds.find(k => k.key === MENTION_KIND).types.map(x => x.id);
-    const refs = await q(`SELECT l.intent_in, l.entity_in, l.value FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.type = ANY($2) ORDER BY l.intent_in, ${ledgerOrder.LEADS('l')}`, [replies.map(r => r.id), kinds]);
+    const refs = await mench.links(q, { intent_in: replies.map(r => r.id), entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, type: kinds }, 'l.intent_in, l.entity_in, l.value', `l.intent_in, ${ledgerOrder.LEADS('l')}`);
     const of = id => refs.filter(r => N(r.intent_in) === N(id)), lists = replies.filter(r => of(r.id).some(x => N(x.entity_in) === ids.things));
     const L = lists[lists.length - 1];
     if (!L) return null;
@@ -277,7 +267,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
     const facts = new Map();
     for (const x of lr.slice(from + 1, to)) if (!facts.has(N(x.entity_in))) facts.set(N(x.entity_in), String(x.value || ''));
     if (facts.size < 2) return null;
-    const entities = new Map((await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...facts.keys()]])).map(u => [N(u.id), u]));
+    const entities = new Map((await mench.entities(q, { id: [...facts.keys()] }, `id, handle, name, coalesce(cover, '') AS cover`)).map(u => [N(u.id), u]));
     const things = [...facts.keys()].filter(id => entities.has(id)).map(id => { const u = entities.get(id); return { id, handle: u.handle, name: u.name || u.handle, cover: u.cover, facts: facts.get(id) }; });
     const who = r => ({ id: N(r.id), hashtag: r.hashtag, by: N(r.creator), handle: r.handle, name: r.name || r.handle, cover: r.cover });
     const cols = new Map();
@@ -299,8 +289,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
     if (!t) {
       const ids = await rankIds();
       if (!ids) return null;
-      const [up] = await q(`SELECT o.id, o.hashtag FROM mench.links l JOIN mench.intents o ON o.id = l.intent_out WHERE l.intent_in = $1 AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL
-        AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = $1 AND k.entity_in = ANY($3::bigint[]) AND k.entity_out IS NULL AND k.intent_out IS NULL) ORDER BY l.id LIMIT 1`, [intentId, REPLY, [ids.things, ids.rank]]);
+      const [up] = await mench.links(q, { with: { p: 'intent_out' }, intent_in: intentId, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = :intentId AND k.entity_in = ANY(:x::bigint[]) AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { intentId, x: [ids.things, ids.rank] } }, 'p.id, p.hashtag', 'l.id', 1);
       t = up ? await rankingOf(me, up.id) : null;
       if (!t || ![t.list.id, ...(t.sum ? [t.sum.id] : []), ...t.columns.map(c => c.id)].includes(N(intentId))) return null;
       of = up.hashtag;
@@ -357,7 +346,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
     // 3. the sum-up: the model that listed answers the intent itself, with every order in view. With one order or none there is nothing to sum up
     const t = await rankingOf(me, p.id).catch(() => null);
     if (!t || t.columns.length < 2) { log('[ai] the ranking of #' + p.hashtag + ' has ' + (t ? t.columns.length : 0) + ' orders: nothing to sum up, for member ' + me.id); return; }
-    const bodies = new Map((await q(`SELECT id, body FROM mench.intents WHERE id = ANY($1::bigint[])`, [t.columns.map(c => c.id)])).map(r => [N(r.id), String(r.body || '')]));
+    const bodies = new Map((await mench.intents(q, { id: t.columns.map(c => c.id) }, 'id, body')).map(r => [N(r.id), String(r.body || '')]));
     const names = await pub.lookup(q, [...bodies.values()], []);
     const wordsOf = id => pub.named(bodies.get(id) || '', names).split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+(?:[ \t]|$)/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 2500);      // its words, without the lines that reference
     const sums = skill.both('SumUpEveryRanking', { orders: t.columns.length, count: t.things.length, list: list.hashtag,

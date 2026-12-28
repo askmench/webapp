@@ -94,13 +94,13 @@ function ledger({ loop = false, core = false } = {}) {
   const entities = new Map([[LOOPS, { handle: 'Loops', name: 'Loops', cover: 'far fa-arrows-rotate' }], [PAYROLL, { handle: 'Payroll', name: 'Payroll', cover: '' }], [1, { handle: 'Shervin', name: 'Shervin' }], [99, { handle: 'helper', name: 'Helper' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [SKILL, { handle: 'Skill', name: 'Skills', cover: 'far fa-book-sparkles', bio: 'A skill.' }]]);
   if (core) entities.set(MENCH, { handle: 'MENCH', name: 'MENCH' });
   const q = async (sql, args) => {
-    if (/FROM mench\.entities WHERE id = \$1/.test(sql)) { const u = entities.get(Number(args[0])); return u ? [{ id: args[0], ...u, about: u.bio || '' }] : []; }
+    if (/FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) { const u = entities.get(Number(args[0])); return u ? [{ id: args[0], ...u, about: u.bio || '' }] : []; }
     if (/FROM mench\.intents p\s+WHERE p\.body IS NOT NULL AND p\.id IN/.test(sql)) return [...intents.values()].filter(p => links.some(l => l.intent_in === p.id && args[0].includes(l.entity_in) && l.type === args[1] && (l.value === null || l.value === ''))).sort((a, b) => b.id - a.id);
     if (/SELECT l\.intent_in, l\.type, l\.entity_in, l\.value FROM mench\.links l/.test(sql)) return links.filter(l => args[0].includes(l.intent_in));
-    if (/SELECT entity_out AS id FROM mench\.links WHERE entity_in = \$2/.test(sql)) return args[1] !== 77 ? [] : args[0].filter(id => [1, 2, 3, 9].includes(id)).map(id => ({ id }));
-    if (/FROM mench\.entities WHERE id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id, ...entities.get(id) }));
-    if (/l\.type = \$2 AND l\.intent_in = ANY\(\$1::bigint\[\]\) AND l\.intent_out = ANY/.test(sql)) return leads.filter(l => args[0].includes(l.intent_in) && args[0].includes(l.intent_out));
-    if (/SELECT intent_in, entity_in, value FROM mench\.links WHERE intent_in = ANY/.test(sql)) return links.filter(l => args[0].includes(l.intent_in) && args[1].includes(l.entity_in) && l.value !== null);
+    if (/SELECT entity_out AS id FROM mench\.links l WHERE l\.entity_in = \$1/.test(sql)) return args[0] !== 77 ? [] : args[1].filter(id => [1, 2, 3, 9].includes(id)).map(id => ({ id }));
+    if (/FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id, ...entities.get(id) }));
+    if (/l\.type = \d+ AND l\.intent_in = ANY\(\$1::bigint\[\]\) AND l\.intent_out = ANY/.test(sql)) return leads.filter(l => args[0].includes(l.intent_in) && args[0].includes(l.intent_out));
+    if (/SELECT intent_in, entity_in, value FROM mench\.links l WHERE l\.intent_in = ANY/.test(sql)) return links.filter(l => args[0].includes(l.intent_in) && args[1].includes(l.entity_in) && l.value !== null);
     throw new Error('a query the stand-in does not know: ' + sql.slice(0, 90));
   };
   return { q, intents };

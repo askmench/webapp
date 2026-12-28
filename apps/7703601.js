@@ -27,6 +27,7 @@
        ;@<the space>, and @OnlyThisSpace: it is about one of the space's own properties, and goes no further (spaces.js)
    So each item's intent holds every order that asked for it, with how many. */
 'use strict';
+const mench = require('../ledger');
 const Sx = require('../say');
 const spaces = require('../spaces'), zones = require('../zones');
 
@@ -78,7 +79,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, born, present, marksOf, 
   async function rootId() {
     const id = (await born.intentsOf(q, [ROOT])).get(ROOT.toLowerCase());
     if (!id) return 0;
-    const [p] = await q(`SELECT id FROM mench.intents WHERE id = $1 AND body IS NOT NULL`, [id]);
+    const [p] = await mench.intents(q, { id, body: mench.SOME }, 'id');
     return p ? N(p.id) : 0;
   }
   // the form, read from the ledger (kept for half a minute)
@@ -91,7 +92,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, born, present, marksOf, 
     const kids = new Map(), met = new Set([String(root)]);
     let front = [String(root)];
     for (let level = 0; front.length && level < 20 && met.size < 400; level++) {
-      const rows = await q(`SELECT l.intent_in AS parent, l.intent_out AS id FROM mench.links l WHERE l.type = $2 AND l.intent_in = ANY($1) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [front, NEXT]);
+      const rows = await mench.links(q, { type: NEXT, intent_in: front, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_in AS parent, l.intent_out AS id', 'l.num NULLS LAST, l.id');
       front = [];
       for (const r of rows) {
         const k = String(r.parent), id = String(r.id);
@@ -100,12 +101,12 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, born, present, marksOf, 
         if (!met.has(id) && met.size < 400) { met.add(id); front.push(id); }
       }
     }
-    const ids = [...met], rows = await q(`SELECT ${CARD} FROM mench.intents p WHERE p.id = ANY($1) AND p.body IS NOT NULL`, [ids]);
+    const ids = [...met], rows = await mench.intents(q, { id: ids, body: mench.SOME }, CARD);
     const cards = new Map((await present(rows)).map(c => [String(c.id), { hashtag: c.hashtag, title: c.title || '', text: wordsOf(c) }]));
     const marks = await marksOf(ids), asks = new Map([...marks].map(([id, m]) => [String(id), m.inputs || []]));
     const k = await born.idsOf(q, BORN), want = { genie: N(k.genieactivated) || 0, checkout: N(k.pmscheckoutdate) || 0 }, refs = new Map();
     const entities = Object.values(want).filter(Boolean);
-    if (entities.length) for (const r of await q(`SELECT intent_in, entity_in FROM mench.links WHERE type = $1 AND intent_in = ANY($2) AND entity_in = ANY($3) AND intent_out IS NULL AND entity_out IS NULL`, [MENTION, ids, entities])) {
+    if (entities.length) for (const r of await mench.links(q, { type: MENTION, intent_in: ids, entity_in: entities, intent_out: mench.NONE, entity_out: mench.NONE }, 'intent_in, entity_in')) {
       const id = String(r.intent_in); if (!refs.has(id)) refs.set(id, new Set()); refs.get(id).add(N(r.entity_in));
     }
     const steps = shapeOf(root, kids, cards, asks, refs, want), byTag = new Map();
@@ -133,18 +134,13 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, born, present, marksOf, 
     const opts = new Map(), stepOf = new Map();
     for (const s of f.steps) if (s.hashtag) stepOf.set(s.hashtag.toLowerCase(), s);
     if (choice) for (const o of choice.options) opts.set(o.hashtag.toLowerCase(), o);
-    const optIds = (await q(`SELECT id, hashtag FROM mench.intents WHERE lower(hashtag) = ANY($1)`, [[...opts.keys()]])).map(r => N(r.id));
+    const optIds = (await mench.intents(q, { named: [...opts.keys()] }, 'id, hashtag')).map(r => N(r.id));
     if (!optIds.length) return [];
-    const rows = await q(`SELECT ${CARD},
-        (SELECT json_agg(json_build_object('u', l.entity_in, 'p', l.intent_out, 'v', l.value) ORDER BY l.num NULLS LAST, l.id) FROM mench.links l WHERE l.intent_in = p.id AND l.type = ANY($5::bigint[]) AND l.entity_out IS NULL) AS refs
-      FROM mench.intents p WHERE p.body IS NOT NULL AND ($1::bigint = 0 OR p.creator = $1) AND p.id <> ALL($6::bigint[])
-        AND EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = $3 AND o.intent_out = ANY($2) AND o.entity_in IS NULL AND o.entity_out IS NULL)
-        AND ($4::bigint = 0 OR EXISTS (SELECT 1 FROM mench.links j WHERE j.intent_in = p.id AND j.entity_in = $4 AND j.entity_out IS NULL AND j.intent_out IS NULL))
-      ORDER BY p.id DESC LIMIT 80`, [who, optIds, NEXT, space, [MENTION, NEXT], f.ids || []]);
+    const rows = await mench.intents(q, { body: mench.SOME, id: { not: f.ids || [] }, if: '(:who::bigint = 0 OR p.creator = :who) AND EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = :ext AND o.intent_out = ANY(:optIds) AND o.entity_in IS NULL AND o.entity_out IS NULL) AND (:space::bigint = 0 OR EXISTS (SELECT 1 FROM mench.links j WHERE j.intent_in = p.id AND j.entity_in = :space AND j.entity_out IS NULL AND j.intent_out IS NULL))', given: { who, ext: NEXT, optIds, space, x: [MENTION, NEXT] } }, `${CARD}, (SELECT json_agg(json_build_object('u', l.entity_in, 'p', l.intent_out, 'v', l.value) ORDER BY l.num NULLS LAST, l.id) FROM mench.links l WHERE l.intent_in = p.id AND l.type = ANY(:x::bigint[]) AND l.entity_out IS NULL) AS refs`, 'p.id DESC', 80);
     if (!rows.length) return [];
     const cards = new Map((await present(rows)).map(c => [N(c.id), c]));
-    const intents = new Map((await q(`SELECT id, hashtag FROM mench.intents WHERE id = ANY($1::bigint[])`, [[...new Set(rows.flatMap(r => (r.refs || []).map(x => N(x.p))).filter(Boolean))]])).map(r => [N(r.id), r.hashtag]));
-    const entities = new Map((await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...new Set(rows.flatMap(r => (r.refs || []).map(x => N(x.u))).filter(Boolean))]])).map(r => [N(r.id), r]));
+    const intents = new Map((await mench.intents(q, { id: [...new Set(rows.flatMap(r => (r.refs || []).map(x => N(x.p))).filter(Boolean))] }, 'id, hashtag')).map(r => [N(r.id), r.hashtag]));
+    const entities = new Map((await mench.entities(q, { id: [...new Set(rows.flatMap(r => (r.refs || []).map(x => N(x.u))).filter(Boolean))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`)).map(r => [N(r.id), r]));
     const named = new Map(listings.map(l => [l.h.toLowerCase(), l.t]));
     return rows.filter(r => cards.has(N(r.id))).map(r => {
       const c = cards.get(N(r.id)), refs = r.refs || [];
@@ -222,8 +218,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, born, present, marksOf, 
     if (!f) return 0;
     const choice = f.steps.find(s => s.kind === 'choice');
     if (!choice) return 0;
-    const [r] = await q(`SELECT count(*) AS n FROM mench.intents p WHERE p.body IS NOT NULL AND p.creator = $1 AND p.id <> ALL($4::bigint[]) AND EXISTS (SELECT 1 FROM mench.links o JOIN mench.intents t ON t.id = o.intent_out
-        WHERE o.intent_in = p.id AND o.type = $3 AND lower(t.hashtag) = ANY($2) AND o.entity_in IS NULL AND o.entity_out IS NULL)`, [me.id, choice.options.map(x => x.hashtag.toLowerCase()), NEXT, f.ids || []]);
+    const [r] = await mench.intents(q, { body: mench.SOME, creator: me.id, id: { not: f.ids || [] }, if: 'EXISTS (SELECT 1 FROM mench.links o JOIN mench.intents t ON t.id = o.intent_out WHERE o.intent_in = p.id AND o.type = :ext AND lower(t.hashtag) = ANY(:x) AND o.entity_in IS NULL AND o.entity_out IS NULL)', given: { ext: NEXT, x: choice.options.map(x => x.hashtag.toLowerCase()) } }, 'count(*) AS n');
     return N(r.n);
   }
 

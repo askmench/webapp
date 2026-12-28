@@ -18,6 +18,7 @@
    On the ledger, besides the version itself: that its writer chose what it came from, as an answer is chosen anywhere: a link of the type
    Choose from them, at the intent, to the intent with those words (what an AI model wrote for them, or what somebody offered them), its number
    the chain of that version. */
+const mench = require('./ledger');
 const Sx = require('./say');
 
 const { INTENT, CHOOSE: CHOSE } = require('./ids');
@@ -87,7 +88,7 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
   /** An intent as this member reads it: { row, text, head, words, tail, mine }. Said, where there is none or it is not theirs to read */
   async function intentOf(me, tag) {
     const t = String(tag || '').replace(/^#/, '').trim();
-    const [p] = /^[A-Za-z0-9]{1,80}$/.test(t) ? await q(`SELECT id, hashtag, body, creator, version FROM mench.intents WHERE lower(hashtag) = lower($1) AND body IS NOT NULL`, [t]) : [];
+    const [p] = /^[A-Za-z0-9]{1,80}$/.test(t) ? await mench.intents(q, { named: t, body: mench.SOME }, 'id, hashtag, body, creator, version') : [];
     if (!p) throw new Say(Sx('SayThereIsNoIntent3tfz', "There is no {intent} #{}", t.slice(0, 80)));
     const words = await readAs(p, me);
     if (words === null || words === undefined) throw new Say(Sx('SayThatIntentIsNotYoursToRead', "That {intent} is not yours to read"));
@@ -106,7 +107,7 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
   // a change of its words never opens an intent: who reads it stays said, where the new words left it out
   async function put(site, me, n, text, from) {
     const kept = await still(N(n.row.id), text), done = await write(site, me, { edit: String(n.row.id), text: kept.length ? text.replace(/\s+$/, '') + '\n' + kept.join('\n') : text });
-    const [now] = await q(`SELECT version FROM mench.intents WHERE id = $1`, [n.row.id]);
+    const [now] = await mench.intents(q, { id: n.row.id }, 'version');
     await came(site, me, n, now && N(now.version), from).catch(e => log('where a version of #' + n.row.hashtag + ' came from was not written: ' + String(e && e.message).slice(0, 160)));
     log('member ' + me.id + ' saved a new version of #' + n.row.hashtag);
     return { ok: true, hashtag: done.hashtag || n.row.hashtag, chains: done.chains || 1, id: N(n.row.id) };
@@ -115,18 +116,16 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
   async function came(site, me, n, version, from) {
     const tags = [...new Set((Array.isArray(from) ? from : [from]).map(t => String(t || '').replace(/^#/, '').toLowerCase()).filter(t => /^[a-z0-9]{1,80}$/.test(t)))].slice(0, MOST.from);
     if (!version || !tags.length) return;
-    for (const r of await q(`SELECT id, hashtag, body, creator FROM mench.intents WHERE lower(hashtag) = ANY($1) AND body IS NOT NULL ORDER BY id`, [tags]))
-      if (N(r.id) !== N(n.row.id) && (await readAs(r, me)) !== null) await q(`SELECT mench.append($1, $2, $3, p_entity_in => $2, p_intent_in => $4, p_intent_out => $5, p_num => $6)`, [site.id, me.id, CHOSE, n.row.id, r.id, version]);
+    for (const r of await mench.intents(q, { named: tags, body: mench.SOME }, 'id, hashtag, body, creator', 'id'))
+      if (N(r.id) !== N(n.row.id) && (await readAs(r, me)) !== null) await mench.write(q, site.id, me.id, CHOSE, { entity_in: me.id, intent_in: n.row.id, intent_out: r.id, num: version });
   }
 
   /** Every version of an intent, the newest first, for whoever may change it: [{ id, n, at, by, app, text, from: [{ hashtag, by }] }] */
   async function list(me, tag) {
     const n = await intentOf(me, tag); if (!n.mine) throw new Say(Sx('SayOnlyWhoeverMayChangeAnIntentReadsItsEarlierV3bfa', "Only whoever may change {an intent} reads its earlier {versions}"));
-    const rows = await q(`SELECT c.id, c.time, c.value, c.creator, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(nullif(a.name, ''), a.handle) AS app, count(*) OVER () AS all_of
-        FROM mench.chains c LEFT JOIN mench.entities u ON u.id = c.creator LEFT JOIN mench.entities a ON a.id = c.app
-       WHERE c.intent_in = $1 AND c.type = ${INTENT} AND c.entity_in IS NULL AND c.entity_out IS NULL AND c.intent_out IS NULL AND c.value IS NOT NULL ORDER BY c.id DESC LIMIT ${MOST.list}`, [n.row.id]);
+    const rows = await mench.chains(q, { with: { 'u?': 'creator', 'u2?': 'app' }, intent_in: n.row.id, type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, `c.id, c.time, c.value, c.creator, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(nullif(u2.name, ''), u2.handle) AS app, count(*) OVER () AS all_of`, 'c.id DESC', MOST.list);
     const bodies = rows.map(r => String(r.value).split('\n').slice(1).join('\n')), names = await pub.lookup(q, bodies, []);
-    const from = await q(`SELECT l.num, p.hashtag, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out JOIN mench.entities u ON u.id = p.creator WHERE l.type = $1 AND l.intent_in = $2 AND l.num > 0 ORDER BY l.id`, [CHOSE, n.row.id]);
+    const from = await mench.links(q, { with: { p: 'intent_out', u: 'p.creator' }, type: CHOSE, intent_in: n.row.id, num: { over: 0 } }, `l.num, p.hashtag, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id');
     const all = N(rows[0] && rows[0].all_of) || 0;
     return { ok: true, intent: n.row.hashtag, version: N(n.row.version), title: laid(n.text).words.split('\n')[0] || '#' + n.row.hashtag, more: Math.max(0, all - rows.length),
       versions: rows.map((r, i) => ({ id: N(r.id), n: all - i, at: r.time, by: { id: N(r.creator), handle: r.handle || '', name: r.name || '' }, app: r.app || '', text: String(pub.named(bodies[i], names)).trim(),
@@ -135,7 +134,7 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
   /** An earlier version is the intent's words again: a new version, read by whoever reads the intent now. What it said of its readers then is not brought back */
   async function back(site, me, { intent, to, version }) {
     const n = await intentOf(me, intent); unlessChanged(n, version);
-    const [r] = /^\d{1,18}$/.test(String(to || '')) ? await q(`SELECT id, value FROM mench.chains WHERE id = $1 AND intent_in = $2 AND type = ${INTENT} AND entity_in IS NULL AND entity_out IS NULL AND intent_out IS NULL AND value IS NOT NULL`, [to, n.row.id]) : [];
+    const [r] = /^\d{1,18}$/.test(String(to || '')) ? await mench.chains(q, { id: to, intent_in: n.row.id, type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'id, value') : [];
     if (!r || N(r.id) === N(n.row.version)) throw new Say(Sx('SayThatIsNotAnEarlierVersionOf6adp', "That is not an earlier {version} of #{}", n.row.hashtag));
     const body = String(r.value).split('\n').slice(1).join('\n'), was = await openly(String(pub.named(body, await pub.lookup(q, [body], []))));
     return was === (await openly(n.text)) ? { ok: true, hashtag: n.row.hashtag, same: true, chains: 0 } : put(site, me, n, was, []);

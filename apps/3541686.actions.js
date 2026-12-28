@@ -21,6 +21,7 @@
      erase     asked to be erased, and wrote for a space they run: what is still needed there is to be kept before that day (apps/7663199.erase.js)
    A line is told by the first chain that made it (`firsts`): a name that only moved in its intent, and one a merge carried over, are written again under a new
    number, and nobody is told of them twice. */
+const mench = require('../ledger');
 const { INCLUDE, FOLLOW, PAID, MENTION, INCLUDES_ANY, INCLUDES_ALL, LIKE, VOID } = require('../ids');
 const born = require('../born'), given = require('../given'), spaces = require('../spaces'), { made } = require('../memory');
 const { CHOICE, ANSWERS } = require('../readers'), { WHEN } = require('../ledgerorder'), { losers } = require('./7663199.erase');
@@ -33,8 +34,8 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people, so
   const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()], GIVES = () => given.TYPES();
   const known = () => made('what Messages reads of what was done', async () => {
     const STATES = require('./3900164.pmsmodel').TASK.states, at = await born.idsOf(q, ['todo', 'DueDate', ...STATES, 'CompletedTasks', 'AgreementSign', 'PMSMessageAt', 'PMSRecordPrint', 'AIFeatures', 'UnassignedTasks', 'ActionsThatCount', 'FailedAnswer', 'ToBeErased']);
-    const under = async id => (id ? await q(`SELECT entity_out AS id FROM mench.links WHERE entity_in = $1 AND type = ${INCLUDE} AND entity_out IS NOT NULL AND ${BARE('mench.links')}`, [id]) : []).map(r => N(r.id));
-    const states = STATES.map(s => N(at[s.toLowerCase()])).filter(Boolean), done = (await under(at.completedtasks)).filter(id => states.includes(id)), [first] = at.actionsthatcount ? await q(`SELECT floor(extract(epoch FROM time))::bigint AS s FROM mench.chains WHERE id = $1`, [at.actionsthatcount]) : [];
+    const under = async id => (id ? await mench.links(q, { entity_in: id, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out AS id') : []).map(r => N(r.id));
+    const states = STATES.map(s => N(at[s.toLowerCase()])).filter(Boolean), done = (await under(at.completedtasks)).filter(id => states.includes(id)), [first] = at.actionsthatcount ? await mench.chains(q, { id: at.actionsthatcount }, 'floor(extract(epoch FROM time))::bigint AS s') : [];
     return { todo: N(at.todo) || 0, due: N(at.duedate) || 0, states, done: done.length ? done : states.slice(2), sign: N(at.agreementsign) || 0, brought: [at.pmsmessageat, at.pmsrecordprint].map(N).filter(Boolean), kept: await under(at.aifeatures),
       fresh: N(ruleFrom) || N(at.unassignedtasks) || 0, since: N(at.actionsthatcount) || 0, sinceAt: first ? N(first.s) : 0, missed: N(at.failedanswer) || 0, erased: N(at.tobeerased) || 0 };
   });
@@ -76,9 +77,7 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people, so
   async function facts(me, list) {
     if (!list.length) return new Map(); const k = await known(), matter = [k.todo, k.sign, ...k.brought, ...k.kept].filter(Boolean);
     const its = (what, where, a = 'l') => `ARRAY(SELECT ${what} FROM mench.links ${a} WHERE ${a}.intent_in = p.id AND ${AT(a)} AND ${a}.entity_in IS NOT NULL AND ${where})`;
-    return new Map((await q(`SELECT p.id, p.creator, ${its('l.entity_in', `l.entity_in = ANY(${ids$(matter)})`)} AS refs, ${its('l.entity_in', `l.type = ${INCLUDES_ANY}`)} AS "to", ${CHOICE('p')} AS choice, (p.creator = $2 OR $3 OR ${OPEN.replace('$L', '$4')} OR ${GRANTED('p', '$2')}) AS may,
-        EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = ANY(${ids$(LIMITS.filter(t => t !== INCLUDES_ANY))})) AS more, EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = p.id AND w.type = ANY(${ids$(ANSWERS)}) AND ${WHEN('w')}) AS told
-      FROM mench.intents p WHERE p.id = ANY($1::bigint[])`, [list, me.id, isAdmin(me), LIMITS])).map(r => [N(r.id), { by: N(r.creator), refs: r.refs.map(N), to: [...new Set(r.to.map(N))], more: r.more, told: r.told, choice: r.choice, may: r.may }]));
+    return new Map((await mench.intents(q, { id: list, given: { limits: LIMITS, me: me.id, x: isAdmin(me) } }, `p.id, p.creator, ${its('l.entity_in', `l.entity_in = ANY(${ids$(matter)})`)} AS refs, ${its('l.entity_in', `l.type = ${INCLUDES_ANY}`)} AS "to", ${CHOICE('p')} AS choice, (p.creator = :me OR :x OR ${OPEN.replace('$L', ':limits')} OR ${GRANTED('p', ':me')}) AS may, EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = ANY(${ids$(LIMITS.filter(t => t !== INCLUDES_ANY))})) AS more, EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = p.id AND w.type = ANY(${ids$(ANSWERS)}) AND ${WHEN('w')}) AS told`)).map(r => [N(r.id), { by: N(r.creator), refs: r.refs.map(N), to: [...new Set(r.to.map(N))], more: r.more, told: r.told, choice: r.choice, may: r.may }]));
   }
   /** An intent of a chat: limited to its writer and somebody else, and to nobody otherwise. `models`: the entities that write as an AI model */
   const isChat = (f, models) => !!f && !f.more && f.to.length > 1 && (f.to.includes(f.by) || models.has(f.by));
@@ -124,7 +123,7 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people, so
      since who may read what changes too. (Chains are written one after another, so none before the newest one read is still to come) */
   const held = new Map();
   async function toward(me) {
-    const [tip] = await q(`SELECT max(id) AS id FROM mench.chains`), upto = N(tip && tip.id), had = held.get(me.id), t = Date.now();
+    const [tip] = await mench.chains(q, {}, 'max(id) AS id'), upto = N(tip && tip.id), had = held.get(me.id), t = Date.now();
     if (had && had.upto === upto && t - had.at < KEEP) return had.list;
     if (had && had.busy) return had.busy;
     const whole = !had || t - had.at >= KEEP, from = whole ? { at: t, upto: 0, list: [], had: new Set() } : had;
@@ -143,7 +142,7 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people, so
   /** What a member did that concerns one of these entities, the oldest first. A space's: whom they placed in it, and that they asked to join */
   async function byMe(me, them) {
     const k = await known(), of = (await spaces.now()).byId, places = them.filter(id => of.has(id)), rows = (await Promise.all(questions(k, { mine: true, named: true, run: [] }).map(sql => q(sql, [me.id, 0, them])))).flat();
-    if (places.length) rows.push(...await q(`SELECT c.id, 'placed' AS kind, c.creator AS line, c.creator AS by, c.entity_out AS whom, NULL::bigint AS intent, c.entity_in AS about, c.value AS said, c.type AS how FROM mench.chains c WHERE c.creator = $1 AND c.entity_in = ANY($2::bigint[]) AND c.type = ${INCLUDE} AND ${BARE('c')} AND c.entity_out <> $1 AND c.value IN ('member', 'admin')`, [me.id, places]));
+    if (places.length) rows.push(...await mench.chains(q, { creator: me.id, entity_in: places, type: INCLUDE, alone: true, entity_out: { not: me.id }, value: ['member', 'admin'] }, `c.id, 'placed' AS kind, c.creator AS line, c.creator AS by, c.entity_out AS whom, NULL::bigint AS intent, c.entity_in AS about, c.value AS said, c.type AS how`));
     return settle(me, rows.filter(r => !(places.includes(N(r.whom)) && ['named', 'follow'].includes(r.kind))), { mine: true });      // (an intent kept to a space names it: that is where it stands, and nothing done to it)
   }
 
@@ -153,11 +152,11 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people, so
     const k = await known(), of = spaces.held().byId, onTask = list.filter(r => ['task', 'free', 'handed', 'moved', 'closed', 'state'].includes(r.kind)).map(r => r.intent), like = list.filter(r => r.kind === 'like'), follow = list.filter(r => r.kind === 'follow'), us = [...new Set(follow.flatMap(r => [r.by, r.whom]))];
     const read = [...new Set(list.flatMap(r => [r.intent, ['reply', 'like'].includes(r.kind) ? r.about : 0]).filter(Boolean))], who = [...new Set(list.flatMap(r => [r.by, r.whom, ['handed', 'placed', 'left', 'asks', 'free', 'state', 'closed'].includes(r.kind) ? r.about : 0]).filter(Boolean))];
     const asked = list.filter(r => r.kind === 'erase'), how = asked.length ? await spaces.of(me) : null;
-    const [shown, names, times, has, stands, likes, follows, requests] = await Promise.all([read.length ? q(`SELECT ${CARD} FROM mench.intents p WHERE p.id = ANY($1::bigint[])`, [read]).then(rows => present(rows)) : [], people(who), q(`SELECT id, time FROM mench.chains WHERE id = ANY($1::bigint[])`, [list.map(r => r.id)]),
+    const [shown, names, times, has, stands, likes, follows, requests] = await Promise.all([read.length ? mench.intents(q, { id: read }, CARD).then(rows => present(rows)) : [], people(who), mench.chains(q, { id: list.map(r => r.id) }, 'id, time'),
       onTask.length ? q(`SELECT l.intent_in, l.entity_in FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ANY(${ids$(GIVES())}) AND l.entity_in IS NOT NULL AND ${AT('l')} ORDER BY l.id`, [onTask]) : [],
       onTask.length ? q(`SELECT DISTINCT ON (l.intent_in) l.intent_in, l.type FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.intent_out = l.intent_in AND l.type = ANY(${ids$(k.states)}) AND l.entity_out IS NULL ORDER BY l.intent_in, l.id DESC`, [onTask]) : [],
-      like.length ? q(`SELECT entity_in, intent_out FROM mench.links WHERE type = ${LIKE} AND intent_out = ANY($1::bigint[]) AND entity_in = ANY($2::bigint[])`, [like.map(r => r.about), like.map(r => r.by)]) : [],
-      us.length ? q(`SELECT entity_in, entity_out FROM mench.links WHERE type = ${FOLLOW} AND entity_in = ANY($1::bigint[]) AND entity_out = ANY($1::bigint[]) AND ${BARE('mench.links')}`, [us]) : [], stillAsked(asked)]);
+      like.length ? mench.links(q, { type: LIKE, intent_out: like.map(r => r.about), entity_in: like.map(r => r.by) }, 'entity_in, intent_out') : [],
+      us.length ? mench.links(q, { type: FOLLOW, entity_in: us, entity_out: us, alone: true }, 'entity_in, entity_out') : [], stillAsked(asked)]);
     const card = new Map(shown.map(c => [N(c.id), c])), at = new Map(times.map(r => [N(r.id), r.time])), hands = new Map(), now = new Map(stands.map(r => [N(r.intent_in), N(r.type)])), pair = (a, b) => a + ':' + b, liked = new Set(likes.map(r => pair(N(r.entity_in), N(r.intent_out)))), followed = new Set(follows.map(r => pair(N(r.entity_in), N(r.entity_out))));
     for (const r of has) (hands.get(N(r.intent_in)) || hands.set(N(r.intent_in), []).get(N(r.intent_in))).push(N(r.entity_in));
     const states = await people([...new Set([...now.values()])]), face = id => { const u = names.get(id); return u ? { handle: u.handle, name: u.name, cover: u.cover } : undefined; }, called = id => { const u = states.get(id) || names.get(id); return u ? u.name : ''; };
@@ -184,6 +183,6 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people, so
     function await$(id) { const u = states.get(id); return u ? { handle: u.handle, name: u.name, cover: u.cover } : { handle: '', name: '' }; }
   }
   // which of these requests to be erased stand: the others were taken back, or done
-  const stillAsked = async list => new Set(list.length ? (await q(`SELECT id FROM mench.links WHERE id = ANY($1::bigint[])`, [list.map(x => x.id)])).map(r => N(r.id)) : []);
+  const stillAsked = async list => new Set(list.length ? (await mench.links(q, { id: list.map(x => x.id) }, 'id')).map(r => N(r.id)) : []);
   return { toward, byMe, cards, levels, known, facts, isChat, questions, stillAsked };
 };

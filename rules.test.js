@@ -4,7 +4,7 @@ const assert = require('assert'), rules = require('./rules');
 let passed = 0; const test = async (what, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + what + '\n', e); process.exitCode = 1; } };
 const WHEN = new Map([[1, 'behind'], [2, 'next30']]), DOES = new Map([[3, 'base'], [4, 'sync'], [5, 'look']]);
 // a ledger of a few intents: { id, body, creator, lines: [[entity, value]] }
-const ledger = intents => async (sql, args) => /FROM mench\.links m JOIN/.test(sql) ? intents.filter(p => args[1].includes(p.creator)).map(p => ({ id: String(p.id), hashtag: 'R' + p.id, body: p.body }))
+const ledger = intents => async (sql, args) => /FROM mench\.links l JOIN/.test(sql) ? intents.filter(p => args[1].includes(p.creator)).map(p => ({ id: String(p.id), hashtag: 'R' + p.id, body: p.body }))
   : intents.flatMap(p => p.lines.map(([entity, value]) => ({ intent_in: String(p.id), entity_in: String(entity), value }))).filter(l => args[0].includes(Number(l.intent_in)));
 const read = (...intents) => rules.read(ledger(intents), { of: 9, when: WHEN, does: DOES, by: [7] });
 (async () => {

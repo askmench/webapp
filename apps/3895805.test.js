@@ -2,7 +2,7 @@
 // how a model's suggestion for a hashtag is read
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const F = require('./3895805');
+const F = require('./3895805'), { fits } = require('../tools/standin');
 require('../skills').stub();                                  // what a model is told is on the ledger: here each skill stands in as the bare list of what it holds
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
@@ -55,10 +55,9 @@ const waiting = [];
 waiting.push(['off until turned on; turned on with nobody chosen it is given to @Auto; the page is told which of them the New window asks', async () => {
   const at = { aifeatures: 1, aifeatureoff: 99, auto: 77, defaultai: 88, posthashtagsuggestion: 2, postreferencesuggestion: 3, genieguestreplies: 5 }, links = [], wrote = []; let next = 1000;
   const entities = [{ id: 1, handle: 'AIFeatures', name: 'AI Features' }, { id: 2, handle: 'NoteHashtagSuggestion', name: 'Hashtag' }, { id: 3, handle: 'NoteReferenceSuggestion', name: 'Entities' }, { id: 5, handle: 'GenieGuestReplies', name: 'Genie Guest Replies' }, { id: 88, handle: 'DefaultAI', name: 'Default AI' }];
-  const q = async (sql, a) => /FROM mench\.links WHERE entity_in = \$1 AND type = ANY/.test(sql) ? links.filter(l => a[1].map(Number).includes(l.type)).map(l => ({ ...l }))
-    : /SELECT id, entity_out FROM mench\.links/.test(sql) ? links.filter(l => l.type === Number(a[1])) : /l\.entity_in = \$1 AND l\.type = 4230/.test(sql) ? entities.slice(1, 4) : /lower\(handle\) = \$1/.test(sql) ? entities.filter(u => u.handle.toLowerCase() === a[0]) : /WHERE id = \$1/.test(sql) ? entities.filter(u => u.id === Number(a[0])) : [];
+  const q = async (sql, a) => /^SELECT (?:id|type), entity_out FROM mench\.links/.test(sql) ? links.filter(fits(sql, a)) : /l\.entity_in = \$1 AND l\.type = 4230/.test(sql) ? entities.slice(1, 4) : /FROM mench\.entities u/.test(sql) ? entities.filter(fits(sql, a)) : [];
   const app = { id: 10, handle: 'ChatGPT', name: 'ChatGPT', service: {} }, picks = [];
-  const part = F({ q, idsOf: async () => at, write: async work => work(q), add: async (run, site, by, type, c) => { wrote.push({ type, ...c }); if (c.voids) links.splice(links.findIndex(l => l.id === c.voids), 1); else links.push({ id: ++next, type, entity_out: c.entity_out }); }, apps: async () => [app], connections: async () => [{ id: 50, app: 10 }], versions: async () => [],
+  const part = F({ q, idsOf: async () => at, write: async work => work(q), add: async (run, site, by, type, c) => { wrote.push({ type, ...c }); if (c.voids) links.splice(links.findIndex(l => l.id === c.voids), 1); else links.push({ id: ++next, type, ...c }); }, apps: async () => [app], connections: async () => [{ id: 50, app: 10 }], versions: async () => [],
     auto: async (me, share) => { picks.push(share); return { app, name: 'Small ' + share, cost: 0.0002 }; }, did: async () => new Map([[2, { times: 5, cost: 0.0229, last: 'x' }]]), VOID: 44395, Say: Error, Refuse: Error }), me = { id: 1 };
   assert.deepStrictEqual(await part.writing(me), []); assert.strictEqual(await part.doerOf(me, F.BORN.hashtag), null, 'on before its member turned it on');
   let s = await part.shown(me); assert.deepStrictEqual(s.features.map(f => [f.handle, f.on, f.to, f.auto.name]), [['NoteHashtagSuggestion', false, '', 'Small 0.6'], ['NoteReferenceSuggestion', false, '', 'Small 0.85'], ['GenieGuestReplies', false, '', 'Small 0.85']]);

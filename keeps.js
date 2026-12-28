@@ -20,6 +20,7 @@
    the devices to tell, are told to their member alone, where they are asked for; the rest comes with the page (`kept`, in what /api/me answers). Which conversations a
    member has looked at needs no such link: a message is seen when a View Intent of it is written (page/inview.js), and the number
    beside Messages is counted by that. */
+const mench = require('./ledger');
 const together = require('./together');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const { INCLUDE, VOID } = require('./ids'), phone$ = /** @type {any} */ (require('./apps/3541686.phone'));
@@ -58,35 +59,35 @@ const SHUT = ['phone', 'phones'];                                       // told 
  * @param {{ q: Mench.Query, pool: any, idsOf: any, tidy: (v: any) => string, own: (id: number) => Promise<string>, Say: any, Refuse: any }} at
  */
 module.exports = ({ q, pool, idsOf, tidy, own, Say, Refuse }) => {
-  const HAD = `FROM mench.links WHERE entity_in = ANY($1::bigint[]) AND entity_out = $2 AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`;
+  const had = (run, fields, member) => mench.links(run, { entity_in: fields, entity_out: N(member), type: INCLUDE, alone: true }, 'id, entity_in, value', 'id');
   const fields = async () => { const at = await idsOf(q, Object.values(KEEPS).map(k => k.born)); return new Map(Object.entries(KEEPS).map(([what, k]) => [what, N(at[k.born.toLowerCase()]) || 0])); };
 
   /** All that this member keeps, but what is told only when asked for: { widths, folds, shut, emoji, blind, calendar } */
   async function of(me) {
     const at = await fields(), out = {}; if (!me) return out;
-    const rows = await q(`SELECT entity_in, value ${HAD}`, [[...at].filter(([what, id]) => id && !SHUT.includes(what)).map(x => x[1]), N(me.id)]);
+    const rows = await had(q, [...at].filter(([what, id]) => id && !SHUT.includes(what)).map(x => x[1]), me.id);
     for (const r of rows) for (const [what, id] of at) if (id === N(r.entity_in)) out[what] = KEEPS[what].read(String(r.value || ''));
     return out;
   }
   /** The phone that rings when this member calls somebody: the one they called with last, else the one in their profile */
   async function phone(me) {
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const id = (await fields()).get('phone'), rows = id ? await q(`SELECT value ${HAD}`, [[id], N(me.id)]) : [];
+    const id = (await fields()).get('phone'), rows = id ? await had(q, [id], me.id) : [];
     return { ok: true, phone: String((rows[rows.length - 1] || {}).value || '') || await own(N(me.id)).catch(() => '') || '' };
   }
   /** What stands of one of them, as it was written, for what the server does with it itself */
-  async function value(member, what) { const id = (await fields()).get(what), rows = id ? await q(`SELECT value ${HAD}`, [[id], N(member)]) : []; return String((rows[rows.length - 1] || {}).value || ''); }
+  async function value(member, what) { const id = (await fields()).get(what), rows = id ? await had(q, [id], member) : []; return String((rows[rows.length - 1] || {}).value || ''); }
   /** One of them kept anew. The same again writes nothing */
   async function keep(site, me, what, given) {
     const k = Object.hasOwn(KEEPS, what) ? KEEPS[what] : null, id = k ? (await fields()).get(what) : 0;
     if (!k) throw new Say(Sx('SayUnknownAction', "Unknown action"));
     if (!id) return { ok: true, chains: 0 };                  // a ledger that does not hold its entity yet: nothing is kept
     return together(pool, async run => {
-      const had = await run(`SELECT id, value ${HAD}`, [[id], N(me.id)]), last = had[had.length - 1], value = k.write(given, String((last || {}).value || ''), tidy);
-      const stands = value === null ? !had.length : had.length === 1 && String(last.value || '') === value;
-      if (!stands) for (const l of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [N(site.id), N(me.id), VOID, l.id]);
-      if (!stands && value !== null) await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6)`, [N(site.id), N(me.id), INCLUDE, id, N(me.id), value || null]);
-      return { ok: true, chains: stands ? 0 : had.length + (value === null ? 0 : 1) };
+      const rows = await had(run, [id], me.id), last = rows[rows.length - 1], value = k.write(given, String((last || {}).value || ''), tidy);
+      const stands = value === null ? !rows.length : rows.length === 1 && String(last.value || '') === value;
+      if (!stands) await mench.takeBack(run, site.id, me.id, rows.map(l => l.id));
+      if (!stands && value !== null) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: id, entity_out: me.id, value: value || null });
+      return { ok: true, chains: stands ? 0 : rows.length + (value === null ? 0 : 1) };
     }).catch(e => { throw e instanceof RangeError ? new Say(e.message) : e; });
   }
   return { of, phone, value, keep };

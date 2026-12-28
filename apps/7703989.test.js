@@ -1,7 +1,7 @@
 // Unassign (apps/7703989.js): "reservations that are explicitly assigned to the parent of multi-units ... put them in the
 // unassigned, mapping them to unassigned ... create a new task ... assigned to the administrator of that team to deal with
 // that unassigned."
-const assert = require('assert');
+const assert = require('assert'), { writes } = require('../tools/standin');
 const make = require('./7703989');
 let passed = 0; const waiting = [];
 const t = (name, fn) => waiting.push(Promise.resolve().then(fn).then(() => passed++, e => { console.error('FAILED: ' + name + '\n  ' + e.stack); process.exitCode = 1; }));
@@ -13,12 +13,12 @@ const B = (id, state, more = {}) => ({ id, h: 'Res' + id, guest: 'Guest ' + id, 
 function world({ parked = [], also = [], listed = [], tasksHad = {}, states = {}, reread = { read: 0, changed: 0, gone: [] }, holds = true, roles = [{ id: 1, handle: 'Shervin', role: 'admin' }, { id: 7, handle: 'Milo', role: 'member' }], above = null } = {}) {
   const appended = [], made = [], said = [], set = [];
   const q = async (sql, args) => {
-    if (/SELECT id, entity_out FROM mench.links WHERE entity_in = \$1 AND type = \$2/.test(sql)) return listed.map(([id, link]) => ({ id: link, entity_out: id }));
+    if (/SELECT id, entity_out FROM mench.links l WHERE l\.entity_in = \$1 AND l\.type = \d+/.test(sql)) return listed.map(([id, link]) => ({ id: link, entity_out: id }));
     if (/DISTINCT ON \(b.entity_in\)/.test(sql)) return Object.entries(tasksHad).filter(([b]) => args[2].includes(Number(b))).map(([b, h]) => ({ booking: b, hashtag: h }));
-    if (/SELECT id, handle FROM mench.entities WHERE id = ANY/.test(sql)) return [{ id: LIST, handle: 'Unassigned' }, { id: DUE, handle: 'DueDate' }];
+    if (/SELECT id, handle FROM mench.entities u WHERE u\.id = ANY/.test(sql)) return [{ id: LIST, handle: 'Unassigned' }, { id: DUE, handle: 'DueDate' }];
     return [];
   };
-  const client = { query: async (sql, args) => { if (/mench.append/.test(sql)) appended.push({ type: args[2], a: args[3], b: args[4] }); return { rows: [] }; }, release: () => {} };
+  const client = { query: async (sql, args) => { return { rows: writes(sql, args, c => appended.push({ type: c.type, a: c.voids || c.entity_in, b: c.entity_out })) || [] }; }, release: () => {} };
   const pool = { connect: async () => client };
   const portfolio = { parked: async (me, o) => ({ rows: parked, also: new Map(also.map(x => [x.id, x]).concat((o.also || []).filter(id => !also.some(x => x.id === id)).map(id => [id, { id, state: 'gone' }]))) }), keepersOf: async () => [10] };
   const spacesApp = { mine: async () => [{ id: 500, handle: 'SuperhostManagement', name: 'Superhost Management', up: above ? 501 : 0, members: roles, connections: [{ id: 10, kin: [] }] }, ...(above ? [{ id: 501, handle: 'Superhost', name: 'Superhost', up: 0, members: above, connections: [] }] : [])] };

@@ -15,7 +15,7 @@ const INTENTS = [{ id: 10, hashtag: 'about', depth: 0, parent: null, title: 'See
 const doc = ({ mark = 3, pulse = () => 1, intents = INTENTS, above = [] } = {}) => { const asked = { tree: [], sql: 0 };
   return Object.assign(make({ tree: async (site, tag, me, o) => { asked.tree.push([tag, o]); return tag === 'none' ? null : { root: 'about', count: intents.length, more: false, intents }; }, idsOf: async () => ({ sourcelist: mark, apps: 6 }),
     q: async (sql, args) => { asked.sql++;
-      if (/FROM mench\.entities WHERE lower/.test(sql)) return ENTITIES.filter(u => args[0].includes(u.handle.toLowerCase()));
+      if (/FROM mench\.entities u WHERE lower/.test(sql)) return ENTITIES.filter(u => args[0].includes(u.handle.toLowerCase()));
       if (/PARTITION BY l\.entity_in/.test(sql)) { assert.ok(!args[0].includes(6), 'the apps are the reader\'s own list, not all that stand there'); return args[0].includes(2) ? [4, 5, 4].map(id => ({ list: 2, ...ENTITIES.find(u => u.id === id) })) : []; }
       if (/l\.intent_out = \$1/.test(sql)) return above; throw new Error('not expected: ' + sql.slice(0, 80)); },
     cards: async ids => ids.map(id => ({ id, hashtag: 'Up' + id, title: 'Above ' + id, closed: id === 21 || undefined })), apps: async () => [{ handle: 'tasks', name: 'Tasks', cover: 'c', about: 'What is to be done', href: '/tasks' }],

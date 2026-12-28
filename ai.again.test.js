@@ -100,7 +100,7 @@ test('every other kind of trouble is nobody\'s to ask again, and a model\'s name
 
 test('each intent is taken back before its answer is asked, so none is asked twice', () => {
   const again = body(ai, '  async function askAgain(');
-  const voids = again.indexOf('p_voids'), wakes = again.indexOf('wakeApps(');
+  const voids = again.indexOf('mench.takeBack('), wakes = again.indexOf('wakeApps(');
   assert.ok(voids > 0 && wakes > voids, 'askAgain asks before it has taken the intents back');
   assert.ok(again.includes('failedAt(site, me, run.intent, a.app, a.model, CUT.over)'), 'what is not asked again is no longer noted as not answered');
   assert.ok(/const now = leave \? \[\] : run\.asks\.filter\(a => !a\.late\)/.test(again), 'a run that is left, or an intent that is late, is asked all the same');

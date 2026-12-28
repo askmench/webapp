@@ -42,7 +42,7 @@ const waits = [(async () => {
   // where an id leads: followed to the live entity, two merges on
   const chains = [{ id: 100, into: 101 }, { id: 101, into: 102 }], live = new Set([102, 7]);
   const q = async (sql, args) => {
-    if (/FROM mench\.chains m JOIN mench\.chains v/.test(sql)) return chains.filter(c => args[0].includes(c.id)).map(c => ({ id: c.id, into: c.into }));
+    if (/FROM mench\.chains c JOIN mench\.chains c2/.test(sql)) return chains.filter(c => args[0].includes(c.id)).map(c => ({ id: c.id, into: c.into }));
     if (/SELECT id FROM mench\.entities/.test(sql)) return args[0].filter(id => live.has(id)).map(id => ({ id }));
     throw new Error(sql);
   };

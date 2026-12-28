@@ -26,6 +26,7 @@
 // group it was shown in is passed over, and counted.
 //
 // When no two entities share a value the page says so, and the app can be retired.
+const mench = require('../ledger');
 const Sx = require('../say');
 const { KEY, LIVE, EMAIL, PHONE } = require('../unique'), rights = require('../rights');
 
@@ -88,12 +89,10 @@ module.exports = ({ q, pub, uniq, merging, Refuse, log = () => {} }) => {
     const entities = some.flatMap(g => g.entities), ids = entities.map(u => N(u.id)), fields = [...await uniq.fields()];
     const [stand, more, values] = await Promise.all([
       merging.standing(me, entities),
-      q(`SELECT u.id, u.creator, c.time AS since, (SELECT count(*) FROM mench.intents p WHERE p.creator = u.id)::int AS intents
-        FROM mench.entities u LEFT JOIN mench.chains c ON c.id = u.id WHERE u.id = ANY($1::bigint[])`, [ids]),
-      q(`SELECT l.entity_out AS id, l.entity_in AS field, l.value, ${KEY('l.entity_in', 'l.value')} AS k FROM mench.links l
-        WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_out = ANY($2::bigint[]) AND ${LIVE('l')} ORDER BY l.id`, [fields, ids])]);
+      mench.entities(q, { with: { 'c?': 'id' }, id: ids }, 'u.id, u.creator, c.time AS since, (SELECT count(*) FROM mench.intents p WHERE p.creator = u.id)::int AS intents'),
+      mench.links(q, { entity_in: fields, entity_out: ids, if: LIVE('l') }, `l.entity_out AS id, l.entity_in AS field, l.value, ${KEY('l.entity_in', 'l.value')} AS k`, 'l.id')]);
     const extra = new Map(more.map(r => [N(r.id), r]));
-    const named = new Map((await q(`SELECT id, handle, name FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...new Set([...fields, ...more.map(r => N(r.creator))])]])).map(r => [N(r.id), r]));
+    const named = new Map((await mench.entities(q, { id: [...new Set([...fields, ...more.map(r => N(r.creator))])] }, 'id, handle, name')).map(r => [N(r.id), r]));
     const kind = f => (N(f) === EMAIL ? 'email' : N(f) === PHONE ? 'phone' : ''), fieldName = f => { const u = named.get(N(f)); return u ? u.name || u.handle : ''; };
     const groups = some.map(g => {
       const mine = new Set(g.entities.map(u => N(u.id))), vals = values.filter(v => mine.has(N(v.id)) && v.k);

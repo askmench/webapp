@@ -1,6 +1,7 @@
 // App 3445693 on mench.com: History (@history).
 // The ledger itself, chain by chain, narrowed and ordered as its reader asks, and what it weighs (db/measure.js).
 'use strict';
+const mench = require('../ledger');
 const born = require('../born'), { SAYS } = require('../db/keep');
 const Sx = require('../say');
 const { may } = require('../rights'), { SAID: MARKED } = require('./3541686.own');      // (MARKED: how a member's own mark on a conversation begins)
@@ -68,7 +69,7 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
       const gone = new Set(), plain = new Set([LEDGER.entities, LEDGER.intents, LEDGER.voided]);
       on.not = [];
       for (const ref of outs) {
-        const [u] = one.test(ref) ? await q(`SELECT id, handle, name FROM mench.entities WHERE id = $1`, [ref]) : await q(`SELECT id, handle, name FROM mench.entities WHERE lower(handle) = lower($1)`, [ref]);
+        const [u] = one.test(ref) ? await mench.entities(q, { id: ref }, 'id, handle, name') : await mench.entities(q, { named: ref }, 'id, handle, name');
         if (!u && !one.test(ref)) { missing.push('@' + ref); continue; }
         const id = u ? N(u.id) : N(ref), held = u && !typeTree.byId.has(id) && !plain.has(id) ? (await under(id)).map(x => x.id) : [];
         for (const t of [id, ...held]) gone.add(String(t));
@@ -80,7 +81,7 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
     const find = async (v, sign) => {
       const s = v.replace(sign === '@' ? /^@/ : /^#/, '').slice(0, 120);
       if (!s) return undefined;
-      const [x] = sign === '@' ? await q(`SELECT id, handle AS name FROM mench.entities WHERE lower(handle) = lower($1)`, [s]) : await q(`SELECT id, hashtag AS name FROM mench.intents WHERE lower(hashtag) = lower($1)`, [s]);
+      const [x] = sign === '@' ? await mench.entities(q, { named: s }, 'id, handle AS name') : await mench.intents(q, { named: s }, 'id, hashtag AS name');
       return x ? { id: String(x.id), name: x.name } : one.test(s) ? { id: s, name: s } : (missing.push(sign + s), null);
     };
     // the app a chain was written through: by its handle, or 0 for the chains that name none (every chain before then)

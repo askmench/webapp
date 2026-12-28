@@ -12,6 +12,7 @@
 // here by fixed rules (a .docx is a few texts in a zip). A PDF is made by the reader's own browser, which has the letters of
 // every language where this server has none: the page is laid out for paper, and the button opens the browser's own window.
 'use strict';
+const mench = require('../ledger');
 const crypto = require('crypto');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const colors = require('../colors');
@@ -154,14 +155,13 @@ module.exports = ({ q, sign, type }) => {
   // the copy an address opens, while its link stands and the copy is its member's still: { intent, by, since }, or null
   async function open(token) {
     const id = await linkOf(token), t = id ? await type() : 0; if (!t) return null;
-    const [r] = await q(`SELECT p.id, p.hashtag, p.body, p.creator, p.version, coalesce(nullif(u.name, ''), u.handle) AS name, c.time FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out JOIN mench.entities u ON u.id = p.creator JOIN mench.chains c ON c.id = l.id
-      WHERE l.id = $1 AND l.type = $2 AND l.entity_in = l.creator AND l.creator = p.creator AND p.body IS NOT NULL`, [id, t]);
+    const [r] = await mench.links(q, { with: { p: 'intent_out', u: 'p.creator', c: 'id' }, id, type: t, 'p.body': mench.SOME, if: 'l.entity_in = l.creator AND l.creator = p.creator' }, `p.id, p.hashtag, p.body, p.creator, p.version, coalesce(nullif(u.name, ''), u.handle) AS name, c.time`);
     return r ? { intent: { id: N(r.id), hashtag: r.hashtag, body: r.body, creator: N(r.creator), version: r.version }, by: r.name, since: r.time } : null;
   }
   // the links that stand at these copies: Map(copy → its address' last part)
   async function standing(me, intents) {
     const t = await type(), out = new Map(); if (!t || !intents.length) return out;
-    for (const r of await q(`SELECT id, intent_out FROM mench.links WHERE type = $1 AND entity_in = $2 AND creator = $2 AND intent_out = ANY($3::bigint[]) ORDER BY id`, [t, me.id, intents])) out.set(N(r.intent_out), { id: N(r.id), token: await tokenOf(r.id) });
+    for (const r of await mench.links(q, { type: t, entity_in: me.id, creator: me.id, intent_out: intents }, 'id, intent_out', 'id')) out.set(N(r.intent_out), { id: N(r.id), token: await tokenOf(r.id) });
     return out;
   }
   return { open, tokenOf, standing };

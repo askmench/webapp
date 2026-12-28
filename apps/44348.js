@@ -1,6 +1,7 @@
 // @ts-check
 // Documents: an intent and every intent it leads to, read as one document. What Mench is, in full: https://mench.com/about
 'use strict';
+const mench = require('../ledger');
 const Sx = require('../say');
 /* About is the intent #about, and the intents it leads to.
 
@@ -54,7 +55,7 @@ module.exports = ({ q, tree, cards, idsOf, apps, include, order, leads, line, se
     // the entities that open a line of these intents: what each is called and its picture, for the page to draw beside the line
     const opens = p => p.closed ? [] : String(p.text).split('\n').map(l => /^[ \t]*@([A-Za-z0-9_.]+)(?=[ \t]|$)/.exec(l)).filter(m => m && p.known.includes('@' + m[1])).map(m => ({ handle: m[1], alone: ALONE.test(m.input) }));
     const names = [...new Set(intents.flatMap(p => opens(p).map(o => low(o.handle))))], entities = {};
-    const rows = names.length ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about FROM mench.entities WHERE lower(handle) = ANY($1)`, [names]) : [];
+    const rows = names.length ? await mench.entities(q, { named: names }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about`) : [];
     for (const r of rows) entities[low(r.handle)] = { id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about };
     const ids = await idsOf(q, [LIST, 'apps']), mark = N(ids[low(LIST)]) || 0, shelf = N(ids.apps) || 0;
     // the lists: of each entity alone on its line, in an intent that asks for them
@@ -72,7 +73,7 @@ module.exports = ({ q, tree, cards, idsOf, apps, include, order, leads, line, se
   // the documents this one is a part of: the intents that lead to the one at its top on a line of their own, as this reader may read them
   async function above(top, me) {
     if (top.closed) return [];
-    const rows = await q(`SELECT DISTINCT l.intent_in AS id FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.intent_out = $1 AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND ${line('l', 'p')} ORDER BY l.intent_in LIMIT 6`, [top.id, leads]);
+    const rows = await mench.links(q, { with: { p: 'intent_in' }, intent_out: top.id, type: leads, entity_in: mench.NONE, entity_out: mench.NONE, if: line('l', 'p') }, 'DISTINCT l.intent_in AS id', 'l.intent_in', 6);
     return rows.length ? (await cards(rows.map(r => r.id), me)).filter(c => !c.closed && c.id !== top.id).slice(0, 3).map(c => ({ hashtag: c.hashtag, title: c.title })) : [];
   }
 

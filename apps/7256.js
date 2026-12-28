@@ -1,6 +1,7 @@
 // App 7256 on mench.com: Search (@Search).
 // What a search finds: entities and intents by their words, the values on their links, and what a member's connections brought in.
 'use strict';
+const mench = require('../ledger');
 const crypto = require('crypto');
 const born = require('../born'), pub = require('../publish'), { SAYS } = require('../db/keep'), { SAID: MARKED } = require('./3541686.own');      // (MARKED: how a member's own mark on a conversation begins)
 
@@ -73,8 +74,8 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     // the entities and intents the restrictors name, and what each restrictor is called on the ledger
     const tt = await pub.types(q), named = [];
     if (marks.length) {
-      const us = await q(`SELECT id, handle, name FROM mench.entities WHERE lower(handle) = ANY($1)`, [marks.filter(x => x.sign === '@').map(x => x.name.toLowerCase())]);
-      const ps = await q(`SELECT id, hashtag, creator FROM mench.intents WHERE lower(hashtag) = ANY($1)`, [marks.filter(x => x.sign === '#').map(x => x.name.toLowerCase())]);
+      const us = await mench.entities(q, { named: marks.filter(x => x.sign === '@').map(x => x.name.toLowerCase()) }, 'id, handle, name');
+      const ps = await mench.intents(q, { named: marks.filter(x => x.sign === '#').map(x => x.name.toLowerCase()) }, 'id, hashtag, creator');
       for (const x of marks) {
         const hit = x.sign === '@' ? us.find(u => u.handle.toLowerCase() === x.name.toLowerCase()) : ps.find(p0 => p0.hashtag.toLowerCase() === x.name.toLowerCase());
         const type = (x.sign === '@' ? tt.ref['@'] : tt.ref['#']).get(x.mark);
@@ -166,7 +167,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
           noP || !byIntent.size ? [] : intents(`p.id = ANY($4::bigint[])`, '65', [[...byIntent.keys()]], undefined, 60, true)]);
         lap('valued');
         const fields = [...new Set(hits.map(h => Number(h.entity_in)).filter(Boolean))];
-        const fname = new Map(fields.length ? (await q(`SELECT id, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = ANY($1::bigint[])`, [fields])).map(r => [Number(r.id), r.name]) : []);
+        const fname = new Map(fields.length ? (await mench.entities(q, { id: fields }, `id, coalesce(nullif(name, ''), handle) AS name`)).map(r => [Number(r.id), r.name]) : []);
         const said = h => ({ field: fname.get(Number(h.entity_in)) || '', value: String(h.value || '').replace(/\s+/g, ' ').trim().slice(0, 160) });
         for (const r of vu) { const h = byEntity.get(String(r.id)); r.tier = rank(h); r.matched = said(h); }
         for (const r of vp) { const h = byIntent.get(String(r.id)); r.tier = rank(h); r.matched = said(h); }
@@ -225,8 +226,8 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       out.deepest = (!noU && served.u.size >= DEEP.u && (rankedU.length > nU || capped.u)) || (!noP && served.p.size >= DEEP.p && (rankedP.length > nP || capped.p));
     }
     if (!deep && !noU && appWords.length && !named.length) {
-      const hid = await born.idOf(q, 'HiddenApp').catch(() => 0), hidden = new Set(hid ? (await q(`SELECT entity_out FROM mench.links WHERE entity_in = $1 AND type = $2 AND intent_in IS NULL AND intent_out IS NULL`, [hid, pub.INCLUDE])).map(x => Number(x.entity_out)) : []);
-      const apps = await q(`SELECT u.id, u.handle, u.name, u.cover, u.bio FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [APPS_HOME, pub.INCLUDE]);
+      const hid = await born.idOf(q, 'HiddenApp').catch(() => 0), hidden = new Set(hid ? (await mench.links(q, { entity_in: hid, type: pub.INCLUDE, alone: true }, 'entity_out')).map(x => Number(x.entity_out)) : []);
+      const apps = await mench.links(q, { with: { u: 'entity_out' }, entity_in: APPS_HOME, type: pub.INCLUDE, alone: true }, 'u.id, u.handle, u.name, u.cover, u.bio');
       out.apps = apps.filter(u => !hidden.has(Number(u.id)) && appWords.every(w => (u.handle + ' ' + (u.name || '')).toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, '').includes(w)))
         .sort((x, y) => (x.handle.toLowerCase() === appWords.join('') ? 0 : 1) - (y.handle.toLowerCase() === appWords.join('') ? 0 : 1) || x.handle.length - y.handle.length).slice(0, 6)
         .map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: String(u.bio || '').split('\n')[0].slice(0, 200), href: '/' + u.handle.toLowerCase() }));
@@ -322,11 +323,10 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     if (!objs.length || !me) return;
     await privateFields();
     // an administrator signed in on the site reads every connection's; anyone else, the connections they read
-    const keepers = admin && !me.viaKey && !me.viaLoop ? (await q(`SELECT DISTINCT creator FROM mench.links WHERE entity_out = ANY($1::bigint[]) AND intent_in IS NULL AND intent_out IS NULL`, [objs.map(r => Number(r.id))])).map(r => Number(r.creator)) : await portfolio.keepersOf(me).catch(() => []);
+    const keepers = admin && !me.viaKey && !me.viaLoop ? (await mench.links(q, { entity_out: objs.map(r => Number(r.id)), alone: true }, 'DISTINCT creator')).map(r => Number(r.creator)) : await portfolio.keepersOf(me).catch(() => []);
     if (!keepers.length) return;
     const E = await pms.engine.ids(), titles = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => Number(E.field.get(k))).filter(Boolean);
-    const links = await q(`SELECT entity_in, entity_out, value FROM mench.links WHERE entity_out = ANY($1::bigint[]) AND entity_in = ANY($2::bigint[]) AND creator = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL`,
-      [objs.map(r => Number(r.id)), [...titles, ...privateValues.kinds.keys()], keepers]);
+    const links = await mench.links(q, { entity_out: objs.map(r => Number(r.id)), entity_in: [...titles, ...privateValues.kinds.keys()], creator: keepers, alone: true }, 'entity_in, entity_out, value');
     for (const r of objs) {
       const its = links.filter(l => Number(l.entity_out) === Number(r.id));
       const t = titles.map(f => its.find(l => Number(l.entity_in) === f && l.value)).find(Boolean), k = its.map(l => privateValues.kinds.get(Number(l.entity_in))).find(Boolean) || '';

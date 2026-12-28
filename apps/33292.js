@@ -1,6 +1,7 @@
 // App 33292 on mench.com: Stats (@stats).
 // The ledger in numbers: its chains by what they are, and each kind of link by its types.
 'use strict';
+const mench = require('../ledger');
 const pub = require('../publish');
 
 module.exports = ({ LEDGER, asWord, legend, q, quiet, typesNow, under }) => {
@@ -9,7 +10,7 @@ module.exports = ({ LEDGER, asWord, legend, q, quiet, typesNow, under }) => {
   // each part lists what it holds, and every name, cover and description shown is that entity's own. Recounted only when
   // the pulse has moved.
   async function stats() {
-    const [last] = await q(`SELECT id, time FROM mench.chains ORDER BY id DESC LIMIT 1`);
+    const [last] = await mench.chains(q, {}, 'id, time', 'id DESC', 1);
     const key = last.id;
     if (statsMemo.data && statsMemo.key === key && Date.now() - statsMemo.at < 600000) return statsMemo.data;
     // counting every chain takes a second, and nearly every reader finds that one was written since: the last count is given at
@@ -21,7 +22,7 @@ module.exports = ({ LEDGER, asWord, legend, q, quiet, typesNow, under }) => {
         (SELECT count(*) FROM mench.entities) AS entities, (SELECT count(*) FROM mench.intents) AS intents, (SELECT count(*) FROM mench.links) AS links`);
       // Everything is counted in chains, the ledger's own unit, so the parts add up to the total: the chains that write an entity
       // or an intent (each version of it), the chains that write a link (live or voided since), and the chains that void.
-      const by = new Map((await q(`SELECT type, count(*) AS n FROM mench.chains GROUP BY type`)).map(r => [Number(r.type), Number(r.n)]));
+      const by = new Map((await mench.chains(q, { by: 'type' }, 'type, count(*) AS n')).map(r => [Number(r.type), Number(r.n)]));
       const entityChains = by.get(LEDGER.entities) || 0, intentChains = by.get(LEDGER.intents) || 0, voidChains = by.get(pub.VOID) || 0;
       const allChains = [...by.values()].reduce((sum, c) => sum + c, 0);      // the same reading, so the three parts make the whole
       for (const id of [LEDGER.entities, LEDGER.intents, pub.VOID]) by.delete(id);      // those three are counted as their own parts, never as a link type
@@ -31,17 +32,17 @@ module.exports = ({ LEDGER, asWord, legend, q, quiet, typesNow, under }) => {
       for (const [id, c] of by) if (!listed.has(id)) { gone += c; by.delete(id); }
       const kinds = typeTree.kinds.map(k => ({ key: k.key, id: k.id, handle: k.handle, name: k.name, cover: k.cover, about: k.about, count: k.types.reduce((sum, t) => sum + (by.get(t.id) || 0), 0),
         types: k.types.map(t => ({ id: t.id, handle: t.handle, name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign, icon: t.icon, about: t.about, count: by.get(t.id) || 0 })) }));
-      const heads = new Map((await q(`SELECT id, handle, name, cover, bio FROM mench.entities WHERE id = ANY($1)`, [[LEDGER.stats, LEDGER.chains, LEDGER.forms, LEDGER.groups]])).map(u => [Number(u.id), asWord(u)]));
+      const heads = new Map((await mench.entities(q, { id: [LEDGER.stats, LEDGER.chains, LEDGER.forms, LEDGER.groups] }, 'id, handle, name, cover, bio')).map(u => [Number(u.id), asWord(u)]));
       const ids = async id => (await under(id)).map(x => x.id);
       // under intents: its forms, each with the intents that mention it. Under entities: its groups, each with the entities placed under it,
       // or under any of its members where the ledger says to count a group that way.
       const forms = await under(LEDGER.forms), groups = await under(LEDGER.groups), through = new Set(await ids(LEDGER.byMembers));
       const mentionOf = await ids(LEDGER.mentionOf), placedBy = await ids(LEDGER.placedBy);
-      const formCount = new Map((await q(`SELECT entity_in, count(*) AS n FROM mench.links WHERE type = ANY($1) AND entity_in = ANY($2) AND intent_in IS NOT NULL GROUP BY 1`, [mentionOf, forms.map(f => f.id)])).map(r => [Number(r.entity_in), Number(r.n)]));
+      const formCount = new Map((await mench.links(q, { type: mentionOf, entity_in: forms.map(f => f.id), intent_in: mench.SOME, by: '1' }, 'entity_in, count(*) AS n')).map(r => [Number(r.entity_in), Number(r.n)]));
       const groupRows = [];
       for (const g of groups) {
         const targets = through.has(g.id) ? await ids(g.id) : [g.id];
-        const [c] = targets.length ? await q(`SELECT count(*) AS n FROM mench.links WHERE type = ANY($1) AND entity_in = ANY($2) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [placedBy, targets]) : [{ n: 0 }];
+        const [c] = targets.length ? await mench.links(q, { type: placedBy, entity_in: targets, entity_out: mench.SOME, alone: true }, 'count(*) AS n') : [{ n: 0 }];
         groupRows.push({ ...g, value: undefined, count: Number(c.n) });
       }
       const sections = [];

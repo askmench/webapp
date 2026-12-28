@@ -16,6 +16,7 @@
      make    a story of them, or one more article in a story of theirs
 
    An article is a page inside a website (webpages.js), an outlet the website it stands under, and its day the value of that link. */
+const mench = require('../ledger');
 const together = require('../together'), standard = require('../answer'), { LEADS } = require('../ledgerorder'), { inert, oneLine } = require('./7663199');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 
@@ -49,7 +50,7 @@ module.exports = ({ q, pool, pub, ids, bodies, readersOf, versionOf, sealed, mov
   const mark = async () => (await ids(BORN))[0];
   // { mark: what the entity Story is referenced by today, articles, outlets: [{ handle, name, cover, articles: [{ handle, title, day }] }], rows: [{ hashtag, title, kind, by, at: [places in outlets] }] }
   async function of(me, id) {
-    const [said, story] = await ids('SaidBy', BORN), [m] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [story]);
+    const [said, story] = await ids('SaidBy', BORN), [m] = await mench.entities(q, { id: story }, 'handle');
     const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out AND p.body IS NOT NULL WHERE l.intent_in = $1 AND l.type = ${NEXT} AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY ${LEADS('l')} LIMIT $2`, [id, MOST.ideas]);
     const open = await bodies(rows, me), read = rows.map(p => ({ p, words: open.get(String(p.id)) ?? open.get(N(p.id)) })).filter(x => x.words), [{ says, pages }, kinds, names] = await Promise.all([articles(read.map(x => N(x.p.id)), me), standard.kindsOf(q), pub.lookup(q, read.map(x => first(x.words)), [])]);
     const outlets = new Map(); for (const p of pages.values()) { if (!outlets.has(p.site.key)) outlets.set(p.site.key, { ...p.site, articles: [], n: 0 }); outlets.get(p.site.key).articles.push({ handle: p.handle, title: p.title, day: p.day }); }
@@ -74,7 +75,7 @@ module.exports = ({ q, pool, pub, ids, bodies, readersOf, versionOf, sealed, mov
         JOIN mench.links m ON m.intent_in = n.intent_in AND m.type = ${MENTION} AND m.entity_in IS NOT NULL AND m.entity_in <> $2 JOIN mench.entities u ON u.id = m.entity_in AND u.bio ${INSIDE}
         JOIN mench.links h ON h.entity_out = m.entity_in AND h.type = ${INCLUDE} AND h.intent_in IS NULL AND h.intent_out IS NULL AND h.value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND abs(h.value::date - $3::date) <= $4
        GROUP BY 1 HAVING count(DISTINCT n.name) >= $5 ORDER BY count(DISTINCT n.name) DESC LIMIT 12`, [own, page, day, MOST.days, MOST.names])).map(r => N(r.page)); if (!near.length) return null;
-    const theirs = await ideasOf(near, me), skip = new Set([list, ...(await standard.kindsOf(q)).map(k => N(k.id))]), of$ = theirs.length ? await q(`SELECT DISTINCT l.intent_in AS idea, l.entity_in AS name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ${MENTION} AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND coalesce(l.value, '') = '' AND coalesce(u.bio, '') !${INSIDE}`, [theirs.map(x => x.id)]) : [];
+    const theirs = await ideasOf(near, me), skip = new Set([list, ...(await standard.kindsOf(q)).map(k => N(k.id))]), of$ = theirs.length ? await mench.links(q, { with: { u: 'entity_in' }, intent_in: theirs.map(x => x.id), type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `coalesce(l.value, '') = '' AND coalesce(u.bio, '') !${INSIDE}` }, 'DISTINCT l.intent_in AS idea, l.entity_in AS name') : [];
     const about = new Map(); for (const x of theirs) for (const n of of$) if (N(n.idea) === x.id && !skip.has(N(n.name))) about.set(x.page, [...new Set([...(about.get(x.page) || []), N(n.name)])]);
     const with$ = near.filter(p => about.has(p) && alike(own, about.get(p)) >= MOST.share).slice(0, 6); if (!with$.length) return null;
     const { pages } = await articles([...new Set(theirs.filter(x => with$.includes(x.page)).map(x => x.id))], me), told = [...new Set(theirs.filter(x => with$.includes(x.page)).map(x => x.answers || x.id))];
@@ -88,10 +89,10 @@ module.exports = ({ q, pool, pub, ids, bodies, readersOf, versionOf, sealed, mov
   async function make(site, me, b) {
     const { limits: lines } = await readersOf(me, b.who), title = oneLine(b.title, MOST.title), [mark] = await ids(BORN), handles = (Array.isArray(b.pages) ? b.pages : []).map(h => String(h || '').replace(/^@/, '').toLowerCase()).slice(0, 20), at = String(b.at || '').replace(/^#/, '').toLowerCase();
     const pages = handles.length ? (await q(`SELECT id FROM mench.entities WHERE lower(handle) = ANY($1::text[]) AND bio ${INSIDE}`, [handles])).map(u => N(u.id)) : []; if (!mark || !pages.length) throw new Say(Sx('SayPutTheArticleOnMenchFirst1uwk', "Put the article on {Mench} first"));
-    const [had] = at ? await q(`SELECT id, hashtag, body, creator, version FROM mench.intents WHERE lower(hashtag) = $1 AND creator = $2 AND body IS NOT NULL`, [at, me.id]) : [], text = had && (await bodies([had], me)).get(String(had.id)); if (at && !text) throw new Say(Sx('SayOnlyWhoeverWroteAStoryAddsAnArticleToIt', "Only whoever wrote a story adds an article to it"));
+    const [had] = at ? await mench.intents(q, { named: at, creator: me.id, body: mench.SOME }, 'id, hashtag, body, creator, version') : [], text = had && (await bodies([had], me)).get(String(had.id)); if (at && !text) throw new Say(Sx('SayOnlyWhoeverWroteAStoryAddsAnArticleToIt', "Only whoever wrote a story adds an article to it"));
     if (!at && title.length < 3) throw new Say(Sx('SaySayWhatTheStoryIs', "Say what the story is"));
     // what everybody who reads the story may read: open, or limited to the same readers. What more of the articles say comes first
-    const mine = lines.join(' '), kept = at ? limits(text) : mine, all = await ideasOf(pages, me), roots = [...new Set(all.map(x => x.answers).filter(x => x && !all.some(o => o.id === x)))], more = roots.length ? await q(`SELECT id, hashtag, body, creator FROM mench.intents WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [roots]) : [], open = await bodies(more, me);
+    const mine = lines.join(' '), kept = at ? limits(text) : mine, all = await ideasOf(pages, me), roots = [...new Set(all.map(x => x.answers).filter(x => x && !all.some(o => o.id === x)))], more = roots.length ? await mench.intents(q, { id: roots, body: mench.SOME }, 'id, hashtag, body, creator') : [], open = await bodies(more, me);
     const fits = words => !!words && (!limits(words) || limits(words) === kept), ideas = [...new Set(all.map(x => (x.answers ? (all.find(o => o.id === x.answers) || more.find(o => N(o.id) === x.answers) || {}).id : x.id)).filter(Boolean).map(N))].filter(id => { const x = all.find(o => o.id === id), m = more.find(o => N(o.id) === id); return fits(x ? x.words : m && (open.get(String(m.id)) ?? open.get(N(m.id)))); });
     if (!ideas.length) throw new Say(Sx('SayKeepAnIdeaFirst', "Keep an idea first")); const { says } = await articles(ideas, me), order = ideas.sort((a, b) => says.get(b).size - says.get(a).size || a - b).slice(0, MOST.ideas), rec = { me: me.id, at: Date.now(), intents: [], entities: [], links: [], edits: [] };
     const out = await together(pool, async run => {

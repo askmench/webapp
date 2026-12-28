@@ -1,7 +1,7 @@
 // What a member keeps for themselves and finds again on every device (keeps.js). Run: node keeps.test.js
 // What Mench is: https://mench.com/about
 'use strict';
-const assert = require('assert');
+const assert = require('assert'), { fits, writes } = require('./tools/standin');
 class Say extends Error {} class Refuse extends Error {}
 const FIELD = { secondmenuwidth: 1, recentemoji: 2, arenanameshidden: 3, phoneforcalls: 4, multicalendarkept: 5, foldedmenus: 6, foldedspaces: 7 };
 // a stand-in ledger: links that are written and taken back, and never changed
@@ -9,9 +9,8 @@ function world(fields = FIELD) {
   const links = []; let id = 100;
   const run = async (sql, args) => {
     if (/^BEGIN|^COMMIT|^ROLLBACK|advisory/.test(sql)) return { rows: [] };
-    if (/p_voids/.test(sql)) { links.find(l => l.id === args[3]).gone = true; return { rows: [] }; }
-    if (/mench\.append/.test(sql)) { links.push({ id: ++id, by: args[1], entity_in: args[3], entity_out: args[4], value: args[5] }); return { rows: [] }; }
-    return { rows: links.filter(l => !l.gone && args[0].includes(l.entity_in) && l.entity_out === args[1]).map(l => ({ ...l })) };
+    const wrote = writes(sql, args, c => { if (c.voids) links.find(l => l.id === c.voids).gone = true; else links.push({ id: ++id, ...c }); return id; }); if (wrote) return { rows: wrote };
+    return { rows: links.filter(l => !l.gone && fits(sql, args)(l)).map(l => ({ ...l })) };
   };
   const at = require('./keeps')({ q: async (sql, args) => (await run(sql, args)).rows, pool: { connect: async () => ({ query: run, release() {} }) }, idsOf: async (q, handles) => Object.fromEntries(handles.map(h => [h.toLowerCase(), fields[h.toLowerCase()]]).filter(x => x[1])),
     tidy: v => /^\+\d{8,15}$/.test(String(v || '').replace(/[\s()-]/g, '')) ? String(v).replace(/[\s()-]/g, '') : '', own: async () => '+16045550100', Say, Refuse });

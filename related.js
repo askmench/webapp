@@ -13,6 +13,7 @@
      plan(u, to)              what would change if it were called `to`: { texts, root, groups, others }, each line with a key of its own
      write(run, …)            the entities and links whose keys were ticked, in the transaction of the rename itself
      intents(site, me, …)       the intents that were, each saved as an edit of it once the rename is written */
+const mench = require('./ledger');
 const born = require('./born'), terms = require('./terms'), order = require('./ledgerorder');
 const { ENTITY, INCLUDE, APPS, FORM_SETTINGS: FIELDS, NEXT } = require('./ids');
 const MAY = require('./numbers')({ related: 'TextsFoundByARename', around: 'CharactersAroundAnOldName' });
@@ -90,21 +91,21 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
   /** the entities named after one, in the order they stand @param {number} id @returns {Promise<any[]>} */
   async function followers(id) {
     const type = await typeId(); if (!type) return [];
-    return q(`SELECT ${COLS} FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY ${order.UNDER('l')} LIMIT ${MAY.related}`, [id, type]);
+    return mench.links(q, { with: { u: 'entity_out' }, entity_in: id, type, alone: true }, COLS, order.UNDER('l'), MAY.related);
   }
   /** the entity this one is another number of: Spaces for Space. It is the one the site's texts go by, so what comes from it comes from both @param {any} u */
   async function rootOf(u) {
     const type = await typeId(); if (!type) return null;
-    const above = await q(`SELECT ${COLS} FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.entity_out = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [u.id, type]);
+    const above = await mench.links(q, { with: { u: 'entity_in' }, entity_out: u.id, type, alone: true }, COLS);
     const single = (/** @type {string} */ s) => { const w = lastOf(s); return (s.slice(0, s.length - w.length) + terms.one(w)).toLowerCase(); };
     return above.find(a => single(a.name || '') === single(u.name || '')) || null;
   }
-  const birthOf = async (/** @type {any} */ id) => { const [r] = await q(`SELECT ${born.BORN('u')} AS born FROM mench.entities u WHERE u.id = $1`, [id]); return r ? String(r.born || '') : ''; };
+  const birthOf = async (/** @type {any} */ id) => { const [r] = await mench.entities(q, { id }, `${born.BORN('u')} AS born`); return r ? String(r.born || '') : ''; };
   // a word for a kind of thing, which the texts say in every form, and one they also say by its last word
   const isTerm = (/** @type {string} */ birth) => [...terms.LOW.values()].some(t => t.born.toLowerCase() === birth);
   const asOf = (/** @type {string} */ birth) => ({ term: isTerm(birth), short: [...terms.LOW.values()].some(t => t.last && t.born.toLowerCase() === birth), often: [...terms.LOW].some(([k, t]) => t.born.toLowerCase() === birth && terms.OFTEN.has(k)), keys: saidAs(birth) });
   // one the platform goes by: it wrote it, or its texts say it (a company, the site itself)
-  const isOurs = async (/** @type {any} */ id, /** @type {string} */ birth) => saying(birth) > 0 || (await q(`SELECT 1 FROM mench.entities u WHERE u.id = $1 AND ${await OURS()}`, [id])).length > 0;
+  const isOurs = async (/** @type {any} */ id, /** @type {string} */ birth) => saying(birth) > 0 || (await mench.entities(q, { id, if: await OURS() }, '1')).length > 0;
 
   // "#intent", "@entity": where an intent or an entity goes by it, it is a reference and follows that one (refnames.js). Where none does, it is said for any of its kind
   async function shown(/** @type {Words} */ w) {
@@ -133,13 +134,13 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
     // one common word that is no term (Save, Home) may be any word of a sentence: what says it is offered, and not ticked. A name that means nothing else (Mench, Guesty) is ticked
     const plainly = as.term || /\s/.test(u.name || '') || terms.CALLED.some(c => terms.bornOf(c).toLowerCase() === birth);
     const near = await followers(N(top.id)), mine = new Map([...(root ? [root] : []), ...near].filter(r => N(r.id) !== N(u.id)).map(r => [N(r.id), r]));
-    const ours = await OURS(), [found, placed, { platform, other }] = await Promise.all([q(`SELECT ${COLS} FROM mench.entities u WHERE (u.name ~ $1 OR u.bio ~ $1) AND ${ours} ORDER BY u.id LIMIT ${MAY.related}`, [w.pattern]),
+    const ours = await OURS(), [found, placed, { platform, other }] = await Promise.all([mench.entities(q, { if: `(u.name ~ :pattern OR u.bio ~ :pattern) AND ${ours}`, given: { pattern: w.pattern } }, COLS, 'u.id', MAY.related),
       q(`SELECT l.id, l.type, l.entity_in, l.entity_out, l.intent_in, l.intent_out, l.value, u.handle, u.name, x.handle AS up FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out JOIN mench.entities x ON x.id = l.entity_in
         WHERE l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.value ~ $1 AND ${ours} ORDER BY l.id LIMIT ${MAY.related}`, [w.pattern]), intentsSaying(w, plainly)]);
     const all = new Map([...found, ...mine.values()].map(r => [N(r.id), r])), people = (await realPeople([...all.keys()])).human, ofAI = await models(), moves = to.handle.toLowerCase() !== String(u.handle).toLowerCase();
     // the handles: each has to be free, and an app's may be no intent's
     const next = new Map([...all.values()].filter(r => N(r.id) !== N(u.id)).map(r => [N(r.id), moves ? tagged(r.handle, w) : r.handle])), want = [...new Set([...next].filter(([id, h]) => h !== all.get(id).handle).map(([, h]) => h.toLowerCase()))];
-    const held = new Map((want.length ? await q(`SELECT id, lower(handle) AS h FROM mench.entities WHERE lower(handle) = ANY($1)`, [want]) : []).map(r => [r.h, N(r.id)])), intents = new Set((want.length ? await q(`SELECT lower(hashtag) AS h FROM mench.intents WHERE lower(hashtag) = ANY($1)`, [want]) : []).map(r => r.h)), given = new Set([to.handle.toLowerCase()]);
+    const held = new Map((want.length ? await mench.entities(q, { named: want }, 'id, lower(handle) AS h') : []).map(r => [r.h, N(r.id)])), intents = new Set((want.length ? await mench.intents(q, { named: want }, 'lower(hashtag) AS h') : []).map(r => r.h)), given = new Set([to.handle.toLowerCase()]);
     const names = [], loose = [], about = [];
     for (const r of [...all.values()].sort((a, b) => (N(b.id) === N(top.id) ? 1 : 0) - (N(a.id) === N(top.id) ? 1 : 0) || order.names(String(a.name), String(b.name)))) {
       const id = N(r.id), its = mine.has(id), name = said(r.name, w), bio = said(r.bio, w);
@@ -152,18 +153,18 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
     }
     // the words on the links that place one entity under another. The hint of a question in a form (its field under the app that asks it) is the
     // platform's, and ticked, unless the word is one that other companies' screens say too; any other is often a person's own (a biography)
-    const asks = [FIELDS, N(await born.idOf(q, 'PMSCredentials')) || 0], links = [], hints = new Set(plainly && !as.often && placed.length ? (await q(`SELECT DISTINCT entity_out FROM mench.links WHERE entity_in = ANY($1::bigint[]) AND entity_out = ANY($2::bigint[]) AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL`, [asks, placed.map(l => l.entity_out)])).map(r => N(r.entity_out)) : []);
+    const asks = [FIELDS, N(await born.idOf(q, 'PMSCredentials')) || 0], links = [], hints = new Set(plainly && !as.often && placed.length ? (await mench.links(q, { entity_in: asks, entity_out: placed.map(l => l.entity_out), type: INCLUDE, alone: true }, 'DISTINCT entity_out')).map(r => N(r.entity_out)) : []);
     for (const l of placed) { const t = said(l.value, w); if (t.spots.length && !people.has(N(l.entity_out)) && !(await hidden(l))) links.push({ key: 'l' + l.id, handle: l.handle, name: l.name || l.handle, under: l.up, say: glimpse(l.value, t.spots), n: t.spots.length, sure: hints.has(N(l.entity_out)) }); }
     const told = new Set(names.map(r => r.key));
     return { texts: saying(birth), shown: [...w.shown], root: root ? { handle: root.handle, name: root.name } : undefined, others: [...mine.values()].filter(r => !told.has('n' + N(r.id))).map(r => ({ handle: r.handle, name: r.name || r.handle })),
       groups: [{ is: 'names', rows: names }, { is: 'about', rows: about }, { is: 'links', rows: links }, { is: 'intents', rows: platform }, { is: 'maybe', rows: [...loose, ...other] }].filter(g => g.rows.length) };
   }
-  const isApp = async (/** @type {number} */ id) => (await q(`SELECT 1 FROM mench.links WHERE entity_in = ${APPS} AND entity_out = $1 AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL LIMIT 1`, [id])).length > 0;
+  const isApp = async (/** @type {number} */ id) => (await mench.links(q, { entity_in: APPS, entity_out: id, type: INCLUDE, alone: true }, '1', '', 1)).length > 0;
 
   // The intents that say it, among those the platform or its administrators wrote on its own site. Those that speak of the site are ticked: what
   // references it (@MENCH: a skill, a rule) or one of its apps, and About, the tree under #about. Any other may mean something else by the word, and is only offered.
   async function intentsSaying(/** @type {Words} */ w, /** @type {boolean} */ plainly) {
-    const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator FROM mench.intents p JOIN mench.chains c ON c.id = p.id WHERE p.body ~ $1 AND c.domain = $2 AND (p.creator = $2 OR p.creator IN (SELECT entity_out FROM mench.links WHERE entity_in = $3 AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL)) ORDER BY p.id LIMIT ${MAY.related}`, [w.pattern, home, N(await born.idOf(q, 'SuperpowerOfIdeation')) || 0]);
+    const rows = await mench.intents(q, { with: { c: 'id' }, body: { match: w.pattern }, 'c.domain': home, if: '(p.creator = :home OR p.creator IN (SELECT entity_out FROM mench.links WHERE entity_in = :x AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL))', given: { home, x: N(await born.idOf(q, 'SuperpowerOfIdeation')) || 0 } }, 'p.id, p.hashtag, p.body, p.creator', 'p.id', MAY.related);
     if (!rows.length) return { platform: [], other: [] };
     const top = (await born.intentsOf(q, ['about'])).get('about') || 0;
     const own = new Set((await q(`WITH RECURSIVE t(id, deep) AS (SELECT $2::bigint, 0 UNION SELECT l.intent_out, t.deep + 1 FROM t JOIN mench.links l ON l.intent_in = t.id AND l.type = ${NEXT} AND l.intent_out IS NOT NULL WHERE t.deep < 8)
@@ -187,17 +188,17 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
     const w = wordsOf(u.name || '', to.name, { ...asOf(await birthOf(planned.top)), shown: planned.shown }); if (!w) return { chains: 0, names: 0, texts: 0 };
     const rows = offered(keys, planned), of = (/** @type {string} */ kind) => rows.filter(r => r.key[0] === kind).map(r => N(r.key.slice(1))), names = new Map(rows.filter(r => r.key[0] === 'n').map(r => [N(r.key.slice(1)), r])), about = new Set(of('a'));
     const out = { chains: 0, names: 0, texts: 0 }, ids = [...new Set([...names.keys(), ...about])], type = await typeId();
-    for (const r of ids.length ? await run(`SELECT ${COLS} FROM mench.entities u WHERE u.id = ANY($1::bigint[]) ORDER BY u.id`, [ids]) : []) {
+    for (const r of ids.length ? await mench.entities(run, { id: ids }, COLS, 'u.id') : []) {
       const id = N(r.id), n = names.get(id), name = n ? said(r.name, w).now : r.name || '', bio = about.has(id) ? said(r.bio, w).now : r.bio, handle = n && id !== N(u.id) ? n.to.handle : r.handle;
       if (name === (r.name || '') && bio === r.bio && handle === r.handle) continue;
-      await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_voids => $5, p_value => $6)`, [site.id, me.id, ENTITY, r.id, r.version, '@' + handle + '\n' + r.cover + '\n' + name + (bio ? '\n' + bio : '')]);
+      await mench.write(run, site.id, me.id, ENTITY, { entity_in: r.id, value: '@' + handle + '\n' + r.cover + '\n' + name + (bio ? '\n' + bio : ''), voids: r.version });
       out.chains++; if (n) out.names++; if (bio !== r.bio) out.texts++;
-      if (n && !n.sure && type) { await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5)`, [site.id, me.id, type, planned.top, r.id]); out.chains++; }
+      if (n && !n.sure && type) { await mench.write(run, site.id, me.id, type, { entity_in: planned.top, entity_out: r.id }); out.chains++; }
     }
     const links = of('l');
-    for (const l of links.length ? await run(`SELECT id, type, entity_in, entity_out, num, value FROM mench.links WHERE id = ANY($1::bigint[]) AND type = ${INCLUDE} AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [links]) : []) {
+    for (const l of links.length ? await mench.links(run, { id: links, type: INCLUDE, alone: true }, 'id, type, entity_in, entity_out, num, value', 'id') : []) {
       const t = said(l.value, w); if (!t.spots.length) continue;
-      await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [site.id, me.id, l.type, l.entity_in, l.entity_out, l.num, t.now, l.id]); out.chains++; out.texts++;
+      await mench.write(run, site.id, me.id, l.type, { entity_in: l.entity_in, entity_out: l.entity_out, num: l.num, value: t.now, voids: l.id }); out.chains++; out.texts++;
     }
     return out;
   }
@@ -205,7 +206,7 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
   async function intents(pool, site, me, was, to, keys, planned) {
     const w = wordsOf(was, to.name, { ...asOf(await birthOf(planned.top)), shown: planned.shown }), out = { chains: 0, intents: 0, left: /** @type {string[]} */ ([]) }, ids = offered(keys, planned).filter(r => r.key[0] === 'p').map(r => N(r.key.slice(1)));
     if (!w || !ids.length) return out;
-    for (const p of await q(`SELECT id, hashtag, body FROM mench.intents WHERE id = ANY($1::bigint[]) ORDER BY id`, [ids])) {
+    for (const p of await mench.intents(q, { id: ids }, 'id, hashtag, body', 'id')) {
       const t = said(p.body, w); if (!t.spots.length) continue; const tag = tagged(p.hashtag, w);
       try { const free = tag === p.hashtag || !(await q(`SELECT 1 FROM mench.intents WHERE lower(hashtag) = lower($1) AND id <> $2 UNION ALL SELECT 1 FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = ${APPS} AND l.type = ${INCLUDE} AND lower(u.handle) = lower($1)`, [tag, p.id])).length;
         const r = await pub.publish(pool, q, { site, me, text: t.now, edit: N(p.id), hashtag: free ? tag : p.hashtag, language: 'en', trusted: true }); out.chains += r.chains || 0; out.intents++; }

@@ -43,7 +43,7 @@ test('the arena asks no model and writes nothing; a member sees only what was an
   assert.ok(!/mench\.append|aside\(|service\.ask|writeOne|publish\(/.test(own), 'it reads, and nothing else');
   const v = h => ({ handle: h, name: h }), seen = [];
   const ai = { traces: async me => { seen.push(me.id); return { answers: me.id === 5 ? [{ question: 'Q1', intent: 'a', version: v('GPT'), cost: {}, at: 't' }, { question: 'Q1', intent: 'b', version: v('Claude'), cost: {}, best: true }] : [] }; }, readAs: async row => row.body };
-  const q = async (sql, args) => /SELECT min\(u\.id\) AS id/.test(sql) ? [{ born: 'modelarena', id: 1 }] : /FROM mench\.intents WHERE hashtag = ANY/.test(sql) ? [{ id: 9, hashtag: 'Q1', body: 'Which kettle?\nmore', creator: 5 }, { id: 10, hashtag: 'a', body: 'Steel\nGet steel.\n@AIInput 5', creator: 2 }, { id: 11, hashtag: 'b', body: 'Glass\nGet glass.', creator: 3 }].filter(p => args[0].includes(p.hashtag)) : [];
+  const q = async (sql, args) => /SELECT min\(u\.id\) AS id/.test(sql) ? [{ born: 'modelarena', id: 1 }] : /FROM mench\.intents p WHERE p\.hashtag = ANY/.test(sql) ? [{ id: 9, hashtag: 'Q1', body: 'Which kettle?\nmore', creator: 5 }, { id: 10, hashtag: 'a', body: 'Steel\nGet steel.\n@AIInput 5', creator: 2 }, { id: 11, hashtag: 'b', body: 'Glass\nGet glass.', creator: 3 }].filter(p => args[0].includes(p.hashtag)) : [];
   const k = A({ q, pub: { Say }, ai });
   const list = await k.page(null, { id: 5 }); assert.deepStrictEqual(list.list.map(x => [x.question, x.title, x.answers, x.picked]), [['Q1', 'Which kettle?', 2, true]]);
   const one = (await k.page(null, { id: 5 }, '#q1')).one; assert.deepStrictEqual(one.answers.map(a => a.text).sort(), ['Glass\nGet glass.', 'Steel\nGet steel.']); assert.ok(one.picked);

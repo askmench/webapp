@@ -17,6 +17,7 @@
    was written in.
    What it shows: their expenses in one space, the newest first, each with the payroll it is paid back in; whoever runs the space sees everybody's, each with whose it is. Among them
    stand the ones whoever ran the space added to a payroll for somebody: a reply to that payroll which references @Reimbursement and them. */
+const mench = require('../ledger');
 const Sx = require('../say');
 const { IMAGE, REPLY } = require('../ids');
 const spaces = require('../spaces');                    // who ran a space when something was written for it
@@ -32,7 +33,7 @@ const cents = v => Math.round(v * 100) / 100;
 /* `paidIn`: which payroll of a space pays back what was written at a moment, and the intents of its payrolls: Payroll's own (apps/7687070.js) */
 module.exports = ({ q, pool, pub, spacesApp, portfolio, paidIn = async () => null, idsOf, present, photoKind = IMAGE, log = () => {} }) => {
   const Say = pub.Say;
-  const handleOf = async id => { const [r] = id ? await q(`SELECT handle FROM mench.entities WHERE id = $1`, [id]) : []; return r ? r.handle : ''; };
+  const handleOf = async id => { const [r] = id ? await mench.entities(q, { id }, 'handle') : []; return r ? r.handle : ''; };
   async function ids() { const k = await idsOf(q, ['PayrollExpense']); return { expense: N(k.payrollexpense) || 0 }; }
 
   // the spaces a member is placed in (`adds`: an expense can be for one) or runs, whose currency is set
@@ -52,28 +53,17 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, paidIn = async () => nul
   // Which expenses there are in a space `p`, newest first: the member's alone, or everybody's where they run it. `at`: its payrolls
   async function found(me, k, p, at) {
     const who = p.runs ? [...new Set([...p.people, me.id])] : [me.id], ran = await spaces.ran(p.id), periods = at ? at.periods.map(x => N(x.id)) : [];
-    return (await q(`SELECT p.id, p.version, p.hashtag, p.body, p.creator, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time,
-        (SELECT max(r.intent_out) FROM mench.links r WHERE r.intent_in = p.id AND r.type = ${REPLY} AND r.intent_out IS NOT NULL) AS added,
-        (SELECT json_agg(json_build_object('u', l.entity_in, 'v', l.value, 't', l.type)) FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL) AS refs
-      FROM mench.intents p WHERE p.body IS NOT NULL
-        AND EXISTS (SELECT 1 FROM mench.links e WHERE e.intent_in = p.id AND e.entity_in = $2 AND e.entity_out IS NULL AND e.intent_out IS NULL)
-        AND ((p.creator = ANY($1::bigint[]) AND EXISTS (SELECT 1 FROM mench.links j WHERE j.intent_in = p.id AND j.entity_in = $3 AND j.entity_out IS NULL AND j.intent_out IS NULL)
-            AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = p.id AND r.type = ${REPLY} AND r.intent_out IS NOT NULL))
-          OR ((${p.runs === true} OR EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = p.id AND w.entity_in = ANY($1::bigint[]) AND w.entity_out IS NULL AND w.intent_out IS NULL))
-            AND EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = p.id AND r.intent_out = ANY($4::bigint[]) AND r.type = ${REPLY})))
-      ORDER BY p.id DESC LIMIT ${N(PAYS.shown) + 1}`, [who, k.expense, p.id, periods])).filter(r => !r.added || ran(r.creator, r.version));
+    return (await mench.intents(q, { body: mench.SOME, if: `EXISTS (SELECT 1 FROM mench.links e WHERE e.intent_in = p.id AND e.entity_in = :expense AND e.entity_out IS NULL AND e.intent_out IS NULL) AND ((p.creator = ANY(:who::bigint[]) AND EXISTS (SELECT 1 FROM mench.links j WHERE j.intent_in = p.id AND j.entity_in = :p AND j.entity_out IS NULL AND j.intent_out IS NULL) AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = p.id AND r.type = ${REPLY} AND r.intent_out IS NOT NULL)) OR ((${p.runs === true} OR EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = p.id AND w.entity_in = ANY(:who::bigint[]) AND w.entity_out IS NULL AND w.intent_out IS NULL)) AND EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = p.id AND r.intent_out = ANY(:periods::bigint[]) AND r.type = ${REPLY})))`, given: { expense: k.expense, who, p: p.id, periods } }, `p.id, p.version, p.hashtag, p.body, p.creator, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time, (SELECT max(r.intent_out) FROM mench.links r WHERE r.intent_in = p.id AND r.type = ${REPLY} AND r.intent_out IS NOT NULL) AS added, (SELECT json_agg(json_build_object('u', l.entity_in, 'v', l.value, 't', l.type)) FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL) AS refs`, 'p.id DESC', N(PAYS.shown) + 1)).filter(r => !r.added || ran(r.creator, r.version));
   }
   // Those, as they are shown
   async function listed(me, k, p, currencies, rows) {
     if (!rows.length) return [];
     const who = p.runs ? [...p.people, me.id] : [me.id];
     const cards = new Map((await present(rows)).map(c => [N(c.id), c]));
-    const named = new Map((await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = ANY($1::bigint[])`,
-      [[...new Set(rows.flatMap(r => [N(r.creator), ...(r.refs || []).map(x => N(x.u))]))]])).map(u => [N(u.id), u]));
+    const named = new Map((await mench.entities(q, { id: [...new Set(rows.flatMap(r => [N(r.creator), ...(r.refs || []).map(x => N(x.u))]))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`)).map(u => [N(u.id), u]));
     // the receipts among what they reference: photos (entities placed under @Image); what is left beside the currency and the
     // person is the listing it was for
-    const files = new Set((await q(`SELECT entity_out FROM mench.links WHERE entity_in = $1 AND type = $2 AND entity_out = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL`,
-      [photoKind, pub.INCLUDE, [...named.keys()]])).map(x => N(x.entity_out)));
+    const files = new Set((await mench.links(q, { entity_in: photoKind, type: pub.INCLUDE, entity_out: [...named.keys()], alone: true }, 'entity_out')).map(x => N(x.entity_out)));
     // a listing's entity says nothing of it: its nickname is told to whoever reads the listing
     const stock = await portfolio.stock(me, { wait: 3000 }).catch(() => null), nick = new Map(((stock && stock.listings) || []).map(l => [l.id, l.t]));
     const face = id => { const u = named.get(id); return u ? { handle: u.handle, name: u.name, cover: u.cover } : null; };
@@ -124,8 +114,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, paidIn = async () => nul
     // the receipt: a photo the member sent from this site, an entity of theirs placed under @Image. Only their own: a sealed
     // file opens for whoever reads an intent that shows it, so an expense never shows somebody else's
     const rh = low(body.receipt);
-    const [file] = rh ? await q(`SELECT u.id, u.handle FROM mench.entities u WHERE lower(u.handle) = lower($1) AND u.creator = $4
-        AND EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = $2 AND k.entity_out = u.id AND k.type = $3 AND k.intent_in IS NULL AND k.intent_out IS NULL)`, [rh, photoKind, pub.INCLUDE, me.id]) : [];
+    const [file] = rh ? await mench.entities(q, { named: rh, creator: me.id, if: 'EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = :photoKind AND k.entity_out = u.id AND k.type = :include AND k.intent_in IS NULL AND k.intent_out IS NULL)', given: { photoKind, include: pub.INCLUDE } }, 'u.id, u.handle') : [];
     if (!file) throw new Say(Sx('SayAddAPhotoOfTheReceipt', "Add a photo of the receipt"));
     const text = [title, '@' + await handleOf(k.expense) + ' ' + amount.toFixed(2), '@' + p.currency.handle, '@' + l.h, '@' + file.handle, ';@' + p.handle].join('\n');
     const done = await pub.publish(pool, q, { site, me: { id: me.id, admin: !!me.admin }, text, language: 'en' });

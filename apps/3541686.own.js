@@ -12,6 +12,7 @@
                 its first message), written by the member and by nobody else: "in messages: read 4390112, done 4390112, starred". The next one takes the place of the
                 last, and what they said before stays in the ledger's history: that is how the eye beside an item knows when it was looked at
    A chat begun by somebody the member does not follow, and is in no space with, is a request: it stands apart until they accept it, answer, or follow. */
+const mench = require('../ledger');
 const { INCLUDE, INCLUDES_ANY, SEEN_ENTITY, SEEN_INTENT, LISTED_INTENT } = require('../ids');
 const Sx = require('../say');
 const together = require('../together'), spaces = require('../spaces'), born = require('../born'), given = require('../given'), { CHOICE } = require('../readers');
@@ -43,11 +44,7 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
      nobody writes to a space from outside. [{ id, by, space }] */
   async function rooms(me) {
     const how = await spacesOf.of(me), shape = spacesOf.held(), opens = [...new Set([...how.in].flatMap(([id]) => [id, ...spacesOf.under(shape, id)]))]; if (!opens.length) return [];
-    const rows = (await q(`SELECT p.id, p.creator AS by, l.entity_in AS space FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
-      WHERE l.entity_in = ANY($1::bigint[]) AND l.type = ${INCLUDES_ANY} AND ${AT('l')} AND p.creator <> l.entity_in
-        AND EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = p.id AND w.entity_in = p.creator AND w.type = ${INCLUDES_ANY} AND ${AT('w')})
-        AND NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = ANY($2::bigint[]) AND NOT (o.type = ${INCLUDES_ANY} AND o.entity_in IN (p.creator, l.entity_in)))
-        AND NOT ${CHOICE('p')}`, [opens, LIMITS])).map(r => ({ id: N(r.id), by: N(r.by), space: N(r.space) })), who = new Map();
+    const rows = (await mench.links(q, { with: { p: 'intent_in' }, entity_in: opens, type: INCLUDES_ANY, if: `${AT('l')} AND p.creator <> l.entity_in AND EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = p.id AND w.entity_in = p.creator AND w.type = ${INCLUDES_ANY} AND ${AT('w')}) AND NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = ANY(:limits::bigint[]) AND NOT (o.type = ${INCLUDES_ANY} AND o.entity_in IN (p.creator, l.entity_in))) AND NOT ${CHOICE('p')}`, given: { limits: LIMITS } }, 'p.id, p.creator AS by, l.entity_in AS space')).map(r => ({ id: N(r.id), by: N(r.by), space: N(r.space) })), who = new Map();
     for (const s of new Set(rows.map(r => r.space))) who.set(s, new Set((await spacesOf.readers([s], { only: true })).keys()));
     return rows.filter(r => r.by === me.id || who.get(r.space).has(r.by));
   }
@@ -100,7 +97,7 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
   const seconds = new Map();
   async function secondsOf(list) {
     const lack = [...new Set(list.filter(id => id && !seconds.has(id)))]; if (seconds.size > 200000) seconds.clear();
-    if (lack.length) for (const r of await q(`SELECT id, floor(extract(epoch FROM time))::bigint AS s FROM mench.chains WHERE id = ANY($1::bigint[])`, [lack])) seconds.set(N(r.id), N(r.s));
+    if (lack.length) for (const r of await mench.chains(q, { id: lack }, 'id, floor(extract(epoch FROM time))::bigint AS s')) seconds.set(N(r.id), N(r.s));
     return seconds;
   }
   // the newest view of each of these intents by a member, opened or come by in a list
@@ -108,8 +105,8 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
   // a member's marks: { key → the state, with the chain it is written in (at) }
   async function marksOf(me, rows) {
     const out = new Map(), few = new Map(rows.filter(c => c.kind === 'groups' && c.first).map(c => [c.first, c.key]));
-    for (const l of await q(`SELECT l.id, l.entity_in, l.value FROM mench.links l WHERE l.entity_out = $1 AND l.type = ${SEEN_ENTITY} AND ${BARE('l')} AND l.value LIKE '${SAID}%' ORDER BY l.id`, [me.id])) out.set(String(l.entity_in), { ...kept(l.value), at: N(l.id) });
-    if (few.size) for (const l of await q(`SELECT l.id, l.intent_in, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.intent_in = ANY($2::bigint[]) AND l.type = ${SEEN_INTENT} AND ${AT('l')} AND l.value LIKE '${SAID}%' ORDER BY l.id`, [me.id, [...few.keys()]])) out.set(few.get(N(l.intent_in)), { ...kept(l.value), at: N(l.id) });
+    for (const l of await mench.links(q, { entity_out: me.id, type: SEEN_ENTITY, alone: true, value: { like: `${SAID}%` } }, 'l.id, l.entity_in, l.value', 'l.id')) out.set(String(l.entity_in), { ...kept(l.value), at: N(l.id) });
+    if (few.size) for (const l of await mench.links(q, { entity_in: me.id, intent_in: [...few.keys()], type: SEEN_INTENT, value: { like: `${SAID}%` }, if: AT('l') }, 'l.id, l.intent_in, l.value', 'l.id')) out.set(few.get(N(l.intent_in)), { ...kept(l.value), at: N(l.id) });
     return out;
   }
   // which of these actions still wait: a task that is the member's and not done, one nobody took, somebody who still asks, a model that still does not answer, a loop that still cannot,
@@ -134,7 +131,7 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
   /** These rows of the list, dressed: whom each is with, and the newest of it, a message or an action */
   async function dress(me, rows) {
     const names = await api.messageEntities([...new Set(rows.flatMap(c => c.who))]), acts = rows.map(c => c.item).filter(Boolean), last = rows.filter(c => !c.item && c.top).map(c => c.top);
-    const [cards, shown] = await Promise.all([actions.cards(me, acts), last.length ? q(`SELECT ${CARD} FROM mench.intents p WHERE p.id = ANY($1::bigint[])`, [last]).then(r => present(r)) : []]);
+    const [cards, shown] = await Promise.all([actions.cards(me, acts), last.length ? mench.intents(q, { id: last }, CARD).then(r => present(r)) : []]);
     const did = new Map(cards.map(x => [x.id, x])), said = new Map(shown.map(c => [N(c.id), c])), itself = rows.some(c => c.kind === 'ai') ? await api.ofItself() : null;
     return rows.map(c => { const who = c.who.map(id => names.get(id)).filter(Boolean); if (!who.length) return null; const p = said.get(c.top), act = c.item && did.get(c.item.id);
       return { tag: tagOf(who), own: true, kind: c.kind, source: '~' + c.kind, with: who.map(face), title: who.map(u => u.name || u.handle).join(', '), time: c.last ? new Date(c.last * 1000).toISOString() : null, done: !c.waits, read: c.read, priority: c.priority, starred: c.starred, request: c.request,
@@ -144,7 +141,7 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
   async function tags(rows) { const names = await api.messageEntities([...new Set(rows.flatMap(c => c.who))]); return new Map(rows.map(c => [c.key, tagOf(c.who.map(id => names.get(id)).filter(Boolean))])); }
   /** Whom an address names, "@Ana+@Bo": { who: their numbers }, or { missing: the ones Mench has nobody by }. A model of an AI app is that app */
   async function whoOf(me, key) {
-    const handles = [...new Set(String(key || '').split('+').map(h => h.replace(/^@/, '').trim().toLowerCase()).filter(Boolean))].slice(0, 49), got = handles.length ? await q(`SELECT id, handle FROM mench.entities WHERE lower(handle) = ANY($1)`, [handles]) : [];
+    const handles = [...new Set(String(key || '').split('+').map(h => h.replace(/^@/, '').trim().toLowerCase()).filter(Boolean))].slice(0, 49), got = handles.length ? await mench.entities(q, { named: handles }, 'id, handle') : [];
     if (!handles.length || got.length !== handles.length) return { missing: handles.filter(h => !got.some(f => f.handle.toLowerCase() === h)) };
     const appOf = new Map((await api.aiSets()).flatMap(s => s.ids.map(id => [N(id), N(s.app.id)]))), ids = got.map(u => N(u.id)).filter(id => id !== me.id), who = ids.length === 1 ? [appOf.get(ids[0]) || ids[0]] : ids;
     return { who: [...new Set(who)].sort((a, b) => a - b) };
@@ -172,22 +169,21 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
   }
   async function chatIds(me, who) {
     const m = await api.messageSql(me), all = [me.id, ...who].sort((a, b) => a - b);
-    if (!who.length) return (await q(`SELECT p.id FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.type = ${INCLUDES_ANY} AND ${AT('l')} AND p.creator = $1
-      AND NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = ANY($2::bigint[]) AND o.id <> l.id)`, [me.id, LIMITS])).map(r => N(r.id));      // to oneself: what is limited to its writer alone
+    if (!who.length) return (await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, type: INCLUDES_ANY, 'p.creator': me.id, if: `${AT('l')} AND NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = ANY(:limits::bigint[]) AND o.id <> l.id)`, given: { limits: LIMITS } }, 'p.id')).map(r => N(r.id));      // to oneself: what is limited to its writer alone
     return (await q(`${m.sql} SELECT id FROM msgs WHERE who = $4::bigint[]`, [...m.args, all])).map(r => N(r.id));
   }
   /** Who can read each of these intents: { open: true }, or { who: [the names it is limited to, without the member's own], in: [the spaces], more: other limits stand on it too } */
   async function locksOf(me, list) {
-    if (!list.length) return new Map(); const rows = await q(`SELECT l.intent_in, l.type, l.entity_in, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.links l LEFT JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ANY($2::bigint[]) ORDER BY l.id`, [list, LIMITS]), out = new Map(list.map(id => [N(id), { open: true }]));
+    if (!list.length) return new Map(); const rows = await mench.links(q, { with: { 'u?': 'entity_in' }, intent_in: list, type: LIMITS }, `l.intent_in, l.type, l.entity_in, coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id'), out = new Map(list.map(id => [N(id), { open: true }]));
     for (const r of rows) { let x = out.get(N(r.intent_in)); if (x.open) out.set(N(r.intent_in), x = { who: [], in: [] }); const to = spacesOf.held().byId.has(N(r.entity_in)) ? x.in : x.who; if (N(r.type) === INCLUDES_ANY && r.entity_in) { if (N(r.entity_in) !== me.id && !to.includes(r.name)) to.push(r.name); } else x.more = true; }
     return out;
   }
   /* Who looked at each of these items, and when: its own view where it is an intent (page/inview.js), or the first time whoever is in the conversation read as far as it. { id → [{ handle, name, at }] } */
   async function looks(me, c, crowd, page, intents) {
     const out = new Map(), others = crowd.filter(id => id !== me.id).slice(0, 200), all = [me.id, ...others]; if (!page.length) return out;
-    const reads = (c.kind === 'groups' ? (c.first ? await q(`SELECT c.entity_in AS who, c.time, c.value FROM mench.chains c WHERE c.intent_in = $1 AND c.type = ${SEEN_INTENT} AND c.entity_in = ANY($2::bigint[]) AND c.value LIKE '${SAID}read %' ORDER BY c.id`, [c.first, all]) : [])
-      : await q(`SELECT c.entity_out AS who, c.time, c.value FROM mench.chains c WHERE c.type = ${SEEN_ENTITY} AND c.value LIKE '${SAID}read %' AND ((c.entity_out = $1 AND c.entity_in = $2) OR (c.entity_in = $3 AND c.entity_out = ANY($4::bigint[]))) ORDER BY c.id`, [me.id, c.who[0], c.kind === 'spaces' ? c.who[0] : me.id, others])).map(r => ({ who: N(r.who), at: r.time, upto: kept(r.value).read }));
-    const at = [...new Set([...intents.values()].filter(Boolean))], views = (at.length ? await q(`SELECT l.intent_in, l.entity_in AS who, l.id, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.intent_in = ANY($1::bigint[]) AND l.entity_in = ANY($2::bigint[]) AND l.type = ${SEEN_INTENT} AND ${AT('l')} AND coalesce(l.value, '') NOT LIKE '${SAID}%' ORDER BY l.id`, [at, all]) : []).map(r => ({ intent: N(r.intent_in), who: N(r.who), id: N(r.id), at: r.time }));
+    const reads = (c.kind === 'groups' ? (c.first ? await mench.chains(q, { intent_in: c.first, type: SEEN_INTENT, entity_in: all, value: { like: `${SAID}read %` } }, 'c.entity_in AS who, c.time, c.value', 'c.id') : [])
+      : await mench.chains(q, { type: SEEN_ENTITY, value: { like: `${SAID}read %` }, if: '((c.entity_out = :me AND c.entity_in = :x) OR (c.entity_in = :id AND c.entity_out = ANY(:others::bigint[])))', given: { me: me.id, x: c.who[0], id: c.kind === 'spaces' ? c.who[0] : me.id, others } }, 'c.entity_out AS who, c.time, c.value', 'c.id')).map(r => ({ who: N(r.who), at: r.time, upto: kept(r.value).read }));
+    const at = [...new Set([...intents.values()].filter(Boolean))], views = (at.length ? await mench.links(q, { with: { c: 'id' }, intent_in: at, entity_in: all, type: SEEN_INTENT, if: `${AT('l')} AND coalesce(l.value, '') NOT LIKE '${SAID}%'` }, 'l.intent_in, l.entity_in AS who, l.id, c.time', 'l.id') : []).map(r => ({ intent: N(r.intent_in), who: N(r.who), id: N(r.id), at: r.time }));
     const names = await api.messageEntities([...new Set([...reads, ...views].map(x => x.who))]);
     for (const x of page) { const first = new Map();
       for (const v of [...reads.filter(r => r.upto >= x.id), ...views.filter(v => v.intent === intents.get(x.id) && v.id > x.id)]) { const had = first.get(v.who); if (!had || v.at < had) first.set(v.who, v.at); }
@@ -203,7 +199,7 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     if (c.kind === 'groups' && !c.first) return null;
     return together(pool, async run => {
       const [had] = c.kind === 'groups' ? await run(`SELECT id, value FROM mench.links WHERE entity_in = $1 AND intent_in = $2 AND type = ${SEEN_INTENT} AND ${AT('mench.links')} AND value LIKE '${SAID}%' ORDER BY id + 0 DESC LIMIT 1`, [me.id, c.first])
-        : await run(`SELECT id, value FROM mench.links WHERE entity_out = $1 AND entity_in = $2 AND type = ${SEEN_ENTITY} AND ${BARE('mench.links')} AND value LIKE '${SAID}%' ORDER BY id + 0 DESC LIMIT 1`, [me.id, c.who[0]]);
+        : await mench.links(run, { entity_out: me.id, entity_in: c.who[0], type: SEEN_ENTITY, alone: true, value: { like: `${SAID}%` } }, 'id, value', 'id + 0 DESC', 1);
       const s = kept(had && had.value), was = { ...s }, top = c.top || 0;
       // what the last mark said and no longer holds: what was answered since, and a snooze that ran out or that something new ended
       if (had && c.mine > N(had.id)) Object.assign(s, { pending: false, unread: false, snoozed: 0 }); else if (s.snoozed && s.snoozed <= now()) Object.assign(s, { snoozed: 0, pending: true }); else if (s.snoozed && !c.snoozed) s.snoozed = 0;
@@ -214,7 +210,7 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
       else if (what === 'star' || what === 'unstar') s.starred = what === 'star'; else if (what === 'priority' || what === 'unpriority') s.priority = what === 'priority';
       else if (what === 'snooze') Object.assign(s, { snoozed: until, unread: false }); else if (what === 'unsnooze') Object.assign(s, { snoozed: 0, pending: true }); else return null;
       if (written(s) === written(was)) return false;
-      await run(c.kind === 'groups' ? `SELECT mench.append($1, $2, ${SEEN_INTENT}, p_entity_in => $2, p_intent_in => $3, p_value => $4, p_voids => $5)` : `SELECT mench.append($1, $2, ${SEEN_ENTITY}, p_entity_in => $3, p_entity_out => $2, p_value => $4, p_voids => $5)`, [site.id, me.id, c.kind === 'groups' ? c.first : c.who[0], written(s), had ? N(had.id) : null]);
+      const at = c.kind === 'groups'; await mench.write(run, site.id, me.id, at ? SEEN_INTENT : SEEN_ENTITY, { ...(at ? { entity_in: me.id, intent_in: c.first } : { entity_in: c.who[0], entity_out: me.id }), value: written(s), voids: had && had.id });
       return true;
     }).finally(() => forget(me));
   }

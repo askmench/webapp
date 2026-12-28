@@ -1,7 +1,7 @@
 // Genie AI (apps/7704294.js): "Every time an inbound message comes, we want to scan that to see what the intent is and if we
 // can match it to one of the skills ... go through the responding process if we have high confidence. If we don't, then we
 // leave it as pending for a human to review." Run: node apps/7704294.test.js
-const assert = require('assert');
+const assert = require('assert'), { fits, writes } = require('../tools/standin');
 const make = require('./7704294');
 const { catalogue, factsText, askFor, readAnswer, replyOf, sends, MOST, SURE, FRESH } = make;
 // what a model is told is on the ledger: here each skill stands in as the bare list of what it holds, and the one a catalogue is made of as a form of its size
@@ -112,26 +112,26 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     items: [{ type: 'msg', tag: 'Msg1', way: 'out', who: 'Space', text: 'Welcome!', time: '2026-12-16T08:00:00Z' }, { type: 'act', kind: 'log', said: 'A line of the log' }, { type: 'msg', tag: 'Msg2', way: 'in', who: 'Ana', text: 'Can we leave at 1 pm?', time: '2026-12-16T09:00:00Z' }] };
   const index = { sources: [{ id: CONN, creator: 1 }], listings: new Map([[5, { handle: 'S00000000000001', name: 'Suite 201' }]]), rows: [{ intent: HEAD, source: CONN, kind: 'Conversations', done: false, snoozed: false, tail: 9002, last: 1797412800, listing: 5 }] };
   const q = async (sql, args) => {
-    if (/SELECT mench\.append/.test(sql)) { const l = { id: ++next, creator: args[1], type: args[2] }; if (/p_intent_in => \$4, p_intent_out => \$5/.test(sql)) Object.assign(l, { intent_in: args[3], intent_out: args[4], value: args[5] }); else if (/p_entity_in => \$4, p_entity_out => \$5/.test(sql)) Object.assign(l, { entity_in: args[3], entity_out: args[4], value: args[5] }); else Object.assign(l, { entity_in: args[1], entity_out: args[3], value: args[4] }); links.push(l); return [{ id: l.id }]; }
-    if (/FROM mench\.entities WHERE id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id, ...entities.get(id) }));
-    if (/FROM mench\.entities WHERE id = \$1/.test(sql)) { const u = entities.get(Number(args[0])); return u ? [u] : []; }
-    if (/SELECT id FROM mench\.entities WHERE handle = \$1/.test(sql)) return [...entities].filter(([, u]) => u.handle === args[0]).map(([id]) => ({ id }));
+    const wrote = writes(sql, args, c => { links.push({ id: ++next, creator: c.by, ...c }); return next; }), about = () => links.filter(fits(sql, args)), last = by => { const out = new Map(); for (const l of about().sort((a, b) => a.id - b.id)) out.set(l[by], l); return [...out.values()]; }; if (wrote) return wrote;
+    if (/FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id, ...entities.get(id) }));
+    if (/FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) { const u = entities.get(Number(args[0])); return u ? [u] : []; }
+    if (/SELECT id FROM mench\.entities u WHERE u\.handle = \$1/.test(sql)) return [...entities].filter(([, u]) => u.handle === args[0]).map(([id]) => ({ id }));
     if (/FROM mench\.intents p JOIN mench\.entities u ON u\.id = p\.creator WHERE p\.id = ANY/.test(sql)) return args[0].filter(id => intents.has(id)).map(id => ({ ...intents.get(id), time: '2026-12-16T09:01:00Z', ...entities.get(intents.get(id).creator) }));
-    if (/SELECT intent_in, entity_in, value FROM mench\.links WHERE intent_in = ANY/.test(sql)) return links.filter(l => args[0].includes(l.intent_in) && args[1].includes(l.entity_in) && l.type === args[2] && l.value != null);
-    if (/SELECT hashtag, body FROM mench\.intents WHERE lower\(hashtag\) = ANY/.test(sql)) return [...intents.values()].filter(p => args[0].includes(p.hashtag.toLowerCase()));
-    if (/SELECT value FROM mench\.links WHERE type = \$1 AND entity_out = \$2/.test(sql)) return links.filter(l => l.type === args[0] && l.entity_out === args[1] && args[2].includes(l.creator) && l.entity_in === l.creator).sort((a, b) => b.id - a.id).slice(0, 1);
+    if (/SELECT intent_in, entity_in, value FROM mench\.links l/.test(sql)) return about();
+    if (/SELECT hashtag, body FROM mench\.intents p WHERE lower\(p\.hashtag\) = ANY/.test(sql)) return [...intents.values()].filter(p => args[0].includes(p.hashtag.toLowerCase()));
+    if (/^SELECT value FROM mench\.links l/.test(sql)) return about().filter(l => l.entity_in === l.creator).sort((a, b) => b.id - a.id).slice(0, 1);
     if (/SELECT l\.intent_in AS id, l\.value FROM mench\.links l WHERE l\.entity_in = \$1/.test(sql)) { const key = args.length === 5 ? args[3] : '', me = args[args.length - 1];
       return links.filter(l => l.entity_in === args[0] && l.type === MENTION && (key ? l.value === key : /^chat:/.test(l.value || '')) && links.some(o => o.intent_in === l.intent_in && o.type === ONLY && o.entity_in === me)).map(l => ({ id: l.intent_in, value: l.value })).sort((a, b) => b.id - a.id); }
-    if (/u\.handle ~ '\^S\[0-9a-f\]\{14\}\$' ORDER BY l\.id/.test(sql)) return [];
-    if (/SELECT DISTINCT ON \(l\.entity_in\) l\.entity_in, l\.value FROM mench\.links l WHERE l\.type = \$1 AND l\.entity_out = \$2/.test(sql)) { const out = new Map(); for (const l of links.filter(x => x.type === args[0] && x.entity_out === args[1] && args[2].includes(x.creator) && x.entity_in).sort((a, b) => a.id - b.id)) out.set(l.entity_in, l); return [...out.values()]; }
-    if (/SELECT id, coalesce\(nullif\(name, ''\), handle\) AS name FROM mench\.entities WHERE id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id, name: entities.get(id).name }));
-    if (/SELECT handle FROM mench\.entities WHERE id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ handle: entities.get(id).handle }));
-    if (/SELECT DISTINCT ON \(l\.intent_out\)/.test(sql)) { const out = new Map(); for (const l of links.filter(x => x.type === args[0] && args[1].includes(x.intent_out) && /^genie:/.test(x.value || '') && args[2].includes(x.creator)).sort((a, b) => a.id - b.id)) out.set(l.intent_out, l); return [...out.values()]; }
-    if (/SELECT 1 FROM mench\.links l WHERE l\.type = \$1 AND l\.intent_out = \$2 AND l\.value LIKE 'genie:%'/.test(sql)) return links.filter(l => l.type === args[0] && l.intent_out === args[1] && /^genie:/.test(l.value || '')).slice(0, 1);
-    if (/SELECT hashtag FROM mench\.intents WHERE id = \$1/.test(sql)) { const p = intents.get(Number(args[0])); return p ? [{ hashtag: p.hashtag }] : []; }
-    if (/SELECT id FROM mench\.intents WHERE lower\(hashtag\) = lower\(\$1\)/.test(sql)) return [...intents.values()].filter(p => p.hashtag.toLowerCase() === String(args[0]).toLowerCase()).map(p => ({ id: p.id }));
-    if (/SELECT u\.handle FROM mench\.links l JOIN mench\.entities u ON u\.id = l\.entity_in WHERE l\.intent_in = \$1 AND l\.type = \$2/.test(sql)) return links.filter(l => l.intent_in === args[0] && l.type === args[1]).map(l => ({ handle: entities.get(l.entity_in).handle }));
-    if (/SELECT id, hashtag, body FROM mench\.intents WHERE id = ANY/.test(sql)) return args[0].filter(id => intents.has(id)).map(id => intents.get(id));
+    if (/^SELECT u\.handle, u\.name FROM mench\.links l/.test(sql)) return [];      // the skills a reading weighed
+    if (/SELECT DISTINCT ON \(l\.entity_in\)/.test(sql)) return last('entity_in');
+    if (/SELECT id, coalesce\(nullif\(name, ''\), handle\) AS name FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id, name: entities.get(id).name }));
+    if (/SELECT handle FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ handle: entities.get(id).handle }));
+    if (/SELECT DISTINCT ON \(l\.intent_out\)/.test(sql)) return last('intent_out');
+    if (/^SELECT 1 FROM mench\.links l/.test(sql)) return about().slice(0, 1);
+    if (/SELECT hashtag FROM mench\.intents p WHERE p\.id = \$1/.test(sql)) { const p = intents.get(Number(args[0])); return p ? [{ hashtag: p.hashtag }] : []; }
+    if (/SELECT id FROM mench\.intents p WHERE lower\(p\.hashtag\) = \$1/.test(sql)) return [...intents.values()].filter(p => p.hashtag.toLowerCase() === String(args[0]).toLowerCase()).map(p => ({ id: p.id }));
+    if (/SELECT u\.handle FROM mench\.links l JOIN mench\.entities u/.test(sql)) return about().map(l => ({ handle: entities.get(l.entity_in).handle }));
+    if (/SELECT id, hashtag, body FROM mench\.intents p WHERE p\.id = ANY/.test(sql)) return args[0].filter(id => intents.has(id)).map(id => intents.get(id));
     throw new Error('a query the stand-in does not know: ' + sql.slice(0, 100));
   };
   // the member's AI, as ai.js hands a feature out: what it is asked is kept, and what it made is written as an intent with its lines

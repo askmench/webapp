@@ -1,7 +1,7 @@
 // Arbitrage (apps/7816010.js): what a month comes to, what is an amount, who may choose and change, and what is written. On a stand-in ledger. Run: node apps/7816010.test.js
 // What Mench is: https://mench.com/about
 'use strict';
-const assert = require('assert'), app = require('./7816010');
+const assert = require('assert'), { writes } = require('../tools/standin'), app = require('./7816010');
 class Say extends Error {} class Refuse extends Error {}
 const ID = { directrental: 1, directrentalrent: 2, directrentalhydro: 3, directrentaldeposit: 4, directrentallandlord: 5 }, SITE = { id: 9 }, ME = { id: 7 };
 // one house with two rooms, a listing by itself, and that one listed again; a stay is parked on the house
@@ -9,8 +9,7 @@ const LISTINGS = [{ id: 10, h: 'House', t: 'House', up: 0, multi: true, cur: 'CA
 const STAYS = [{ listing: 21, in: '2026-07-20', paid: 40, cur: 'USD' }, { listing: 11, in: '2026-12-02', paid: 1000, cur: 'CAD' }, { listing: 12, in: '2026-12-31', paid: 500.5, cur: 'CAD' }, { listing: 10, in: '2026-11-30', paid: null, cur: 'CAD' }, { listing: 20, in: '2026-07-01', paid: 90, cur: 'USD' }, { listing: 20, in: '2026-07-09', paid: 70, cur: 'CAD' }];
 function world({ any = true, ties = [] } = {}) {      // ties: which are mapped to one another as one home, each by one of the two kinds
   const links = []; let id = 100;
-  const run = async (sql, args) => { if (!/mench\.append/.test(sql)) return { rows: [] };
-    if (args[6]) links.find(l => l.id === args[6]).gone = true; else links.push({ id: ++id, by: args[1], of: args[3], listing: args[4], value: args[5] }); return { rows: [] }; };
+  const run = async (sql, args) => ({ rows: writes(sql, args, c => { if (c.voids) links.find(l => l.id === c.voids).gone = true; if (c.entity_out) links.push({ id: ++id, by: c.by, of: c.entity_in, listing: c.entity_out, value: c.value }); return id; }) || [] });
   const live = () => links.filter(l => !l.gone), asked = [];
   const at = app({ q: async () => [], pool: { connect: async () => ({ query: run, release() {} }) }, pub: { Say, Refuse }, born: { idsOf: async (q, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h.toLowerCase()]])) },
     portfolio: { payouts: async (me, entities, span) => { asked.push(span); return { any, ties, listings: LISTINGS, links: live().filter(l => entities.includes(l.of)), stays: span.from ? STAYS : [], first: new Map([...STAYS].reverse().map(s => [s.listing, s.in])) }; } } });

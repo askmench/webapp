@@ -21,6 +21,7 @@
    with a key's number, says that this app has settings of its own. A line that waits references @ContextServer with the number of the
    entity it would be about; one that was kept references that entity, and @ContextServer with nothing. The first question an app asks on a day is
    a view of @ContextServer by its member, its number the key: by that the page says that a connection works. No model is asked anything here. */
+const mench = require('../ledger');
 const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
@@ -48,7 +49,7 @@ const waitsFor = v => (/^\d{1,18}$/.test(String(v || '').trim()) ? N(v) : 0);
 module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null, loose: [] }), context, depth = async _me => 2, connections = async _me => null, guard = async _me => ({ never: null, mask: t => t }), spaces = async _me => [], keys = async _me => [], limitsOf = async ids => new Map(ids.map(id => [N(id), ''])), remove, log = () => {} }) => {
   const { Say } = pub;
   const known = () => made('the entities of Context Server', async () => {
-    const at = await idsOf(q, Object.values(BORN)), id = h => N(at[h.toLowerCase()]) || 0, [l] = id(BORN.line) ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = $1`, [id(BORN.line)]) : [];
+    const at = await idsOf(q, Object.values(BORN)), id = h => N(at[h.toLowerCase()]) || 0, [l] = id(BORN.line) ? await mench.entities(q, { id: id(BORN.line) }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : [];
     return { app: id(BORN.app), type: id(BORN.type), line: l ? { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover } : null };
   });
   const ready = async () => { const k = await known(); if (!k.app || !k.type) throw new Say(Sx('SayContextServerIsNotSetUpOnThisLedgerYet50uy', "{Context Server} is not set up on this {ledger} yet")); return k; };
@@ -56,7 +57,7 @@ module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null
   const theirs = async me => (await spaces(me)).filter(t => t.opens !== false);
   /* What a member turned on, for one key or for every app (0): { own: this key has settings of its own, on: Map(entity → the links that say so), marks } */
   async function settings(me, k, key = 0) {
-    const rows = await q(`SELECT id, entity_out, num FROM mench.links WHERE type = $1 AND entity_in = $2 AND creator = $2 AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [k.type, me.id]);
+    const rows = await mench.links(q, { type: k.type, entity_in: me.id, creator: me.id, entity_out: mench.SOME, alone: true }, 'id, entity_out, num', 'id');
     const marks = key ? rows.filter(r => N(r.num) === N(key) && N(r.entity_out) === k.app).map(r => N(r.id)) : [], own = marks.length > 0, on = new Map();
     for (const r of rows) if ((N(r.num) || 0) === (own ? N(key) : 0) && N(r.entity_out) !== k.app) on.set(N(r.entity_out), [...(on.get(N(r.entity_out)) || []), N(r.id)]);
     return { own, on, marks };
@@ -64,8 +65,8 @@ module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null
   // the links of one change: those voided, and the entities turned on, for a key or for every app. One work, as the member
   async function change(site, me, k, gone, made, key) {
     if (gone.length || made.length) await together(pool, async run => {
-      for (const id of gone) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, id]);
-      for (const to of made) await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6)`, [site.id, me.id, k.type, me.id, to, key || null]);
+      for (const id of gone) await mench.takeBack(run, site.id, me.id, id);
+      for (const to of made) await mench.write(run, site.id, me.id, k.type, { entity_in: me.id, entity_out: to, num: key || null });
     });
     return gone.length + made.length;
   }
@@ -94,7 +95,7 @@ module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null
   // the ids behind some names: { entities, intents }, in the order they were said
   async function idsIn(names) {
     const at = s => names.filter(x => x[0] === s).map(x => x.slice(1).toLowerCase()), us = at('@'), ps = at('#');
-    const [u, p] = await Promise.all([us.length ? q(`SELECT id, lower(handle) AS h FROM mench.entities WHERE lower(handle) = ANY($1)`, [us]) : [], ps.length ? q(`SELECT id, lower(hashtag) AS h FROM mench.intents WHERE lower(hashtag) = ANY($1) AND body IS NOT NULL`, [ps]) : []]);
+    const [u, p] = await Promise.all([us.length ? mench.entities(q, { named: us }, 'id, lower(handle) AS h') : [], ps.length ? mench.intents(q, { named: ps, body: mench.SOME }, 'id, lower(hashtag) AS h') : []]);
     const sorted = (rows, list) => list.map(h => rows.find(r => r.h === h)).filter(Boolean).map(r => N(r.id)); return { entities: sorted(u, us), intents: sorted(p, ps) };
   }
   /* What an app outside Mench is given: for these words (`for`), and about these entities and intents (`about`: "@Handle, #Hashtag"). For the member signed in
@@ -114,10 +115,10 @@ module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null
   async function heard(site, me) {
     if (!me || !me.viaKey || !me.keyLink) return 0; const k = await known(), key = N(me.keyLink), day = dayOf(Date.now()); if (!k.app || heardOn.get(key) === day) return 0;
     if (heardOn.size > 5000) heardOn.clear(); heardOn.set(key, day); const last = (await askedAt(me, k)).get(String(key)); if (last && dayOf(last) === day) return 0;
-    await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $2, p_num => $5)`, [site.id, me.id, SEEN_ENTITY, k.app, key]); return 1;
+    await mench.write(q, site.id, me.id, SEEN_ENTITY, { entity_in: k.app, entity_out: me.id, num: key }); return 1;
   }
   // when each key of a member last asked something: Map(key → time)
-  const askedAt = async (me, k) => new Map(k.app ? (await q(`SELECT l.num, max(c.time) AS at FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.entity_in = $2 AND l.entity_out = $3 AND l.num IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL GROUP BY l.num`, [SEEN_ENTITY, k.app, me.id])).map(r => [String(r.num), r.at]) : []);
+  const askedAt = async (me, k) => new Map(k.app ? (await mench.links(q, { with: { c: 'id' }, type: SEEN_ENTITY, entity_in: k.app, entity_out: me.id, num: mench.SOME, alone: true, by: 'l.num' }, 'l.num, max(c.time) AS at')).map(r => [String(r.num), r.at]) : []);
   // which of a member's keys have asked something so far: what the page asks while it waits for the first question
   const works = async me => { onSite(me); return { ok: true, asked: [...(await askedAt(me, await known())).keys()] }; };
   // One line sent by a key that may write: it waits until its member says yes
@@ -137,7 +138,7 @@ module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null
   }
   // The lines that wait for this member, the newest first: [{ id, intent, text, of: the entity each would be about }]
   async function waiting(me, k) {
-    const rows = k.app ? await q(`SELECT p.id, p.hashtag, p.body, l.value FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.type = $2 AND l.value ~ '^[0-9]{1,18}$' AND l.entity_out IS NULL AND l.intent_out IS NULL AND p.creator = $3 AND p.body IS NOT NULL ORDER BY p.id DESC LIMIT ${MOST.waits}`, [k.app, MENTION, me.id]) : [];
+    const rows = k.app ? await mench.links(q, { with: { p: 'intent_in' }, entity_in: k.app, type: MENTION, value: { match: '^[0-9]{1,18}$' }, entity_out: mench.NONE, intent_out: mench.NONE, 'p.creator': me.id, 'p.body': mench.SOME }, 'p.id, p.hashtag, p.body, l.value', 'p.id DESC', MOST.waits) : [];
     const at = new Map((await context.readEntities(rows.map(r => waitsFor(r.value)).filter(Boolean), N(me.id))).map(u => [u.id, u]));
     return rows.map(r => { const u = at.get(waitsFor(r.value)); return { id: N(r.id), intent: r.hashtag, body: r.body, text: String(r.body).split('\n')[0].replace(/\u2060/g, ''), of: u ? { id: u.id, handle: u.handle, name: u.name } : null }; });
   }
@@ -154,9 +155,9 @@ module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null
   // The page: what every app is given, or one of them (`key`), the apps there are, and the lines that wait
   async function page(site, me, { key = 0 } = {}) {
     onSite(me);
-    const k = await known(), [app] = k.app ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about FROM mench.entities WHERE id = $1`, [k.app]) : [];
+    const k = await known(), [app] = k.app ? await mench.entities(q, { id: k.app }, `handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about`) : [];
     const apps = (await keys(me).catch(() => [])).map(x => ({ id: String(x.id), name: x.name, may: x.may, agent: x.via === 'agent' || undefined })), at = apps.find(x => x.id === String(key)) || null;
-    const owns = k.type ? new Set((await q(`SELECT num FROM mench.links WHERE type = $1 AND entity_in = $2 AND creator = $2 AND entity_out = $3 AND num IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [k.type, me.id, k.app])).map(r => String(r.num))) : new Set();
+    const owns = k.type ? new Set((await mench.links(q, { type: k.type, entity_in: me.id, creator: me.id, entity_out: k.app, num: mench.SOME, alone: true }, 'num')).map(r => String(r.num))) : new Set();
     const now = k.type ? await settings(me, k, at ? N(at.id) : 0) : { own: false, on: new Map() }, all = await offered(me, k).catch(() => []);
     const at$ = await askedAt(me, k), out = await brings(me).catch(e => { log('how to connect an app could not be read: ' + String(e && e.message).slice(0, 160)); return { apps: [], other: null, loose: [] }; }), said = c => ({ id: String(c.id), name: c.name, time: c.time, asked: at$.get(String(c.id)) || undefined });
     return { ok: true, app: app || { handle: BORN.app, name: BORN.app, about: '', cover: '' }, apps: apps.map(x => ({ ...x, own: owns.has(x.id) || undefined })), at: at ? at.id : '', own: now.own || undefined,

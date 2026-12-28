@@ -60,7 +60,7 @@ test('as a Word file: a whole .zip of whole XML, a photo in its place and a vide
 });
 test('a link: its address cannot be guessed, opens one copy while it stands, and is written nowhere', async () => {
   const sign = async t => require('crypto').createHmac('sha256', 'k').update(t).digest('base64url'), links = new Map([[7001, { id: 99, hashtag: 'Copy', body: 'b', creator: 5, version: 99, name: 'Ann', time: new Date() }]]), asked = [];
-  const o = O({ sign, type: async () => 15, q: async (sql, a) => { asked.push(a); return /WHERE l\.id = \$1/.test(sql) ? (links.has(a[0]) && a[1] === 15 ? [links.get(a[0])] : []) : [...links.keys()].map(id => ({ id, intent_out: 99 })); } });
+  const o = O({ sign, type: async () => 15, q: async (sql, a) => { asked.push(a); return /WHERE l\.id = \$1/.test(sql) ? (links.has(a[0]) && /l\.type = 15 /.test(sql) ? [links.get(a[0])] : []) : [...links.keys()].map(id => ({ id, intent_out: 99 })); } });
   const t = await o.tokenOf(7001); assert.ok(O.TOKEN.test(t) && t.startsWith((7001).toString(36) + '-')); assert.strictEqual((await o.open(t)).intent.hashtag, 'Copy'); assert.strictEqual((await o.standing({ id: 5 }, [99])).get(99).token, t);
   asked.length = 0; for (const bad of [t.slice(0, -1) + (t.endsWith('A') ? 'B' : 'A'), (7002).toString(36) + t.slice(t.indexOf('-')), '0' + t, t.slice(0, -2), '', null, '7001']) assert.strictEqual(await o.open(bad), null, String(bad));
   assert.strictEqual(asked.length, 0, 'a wrong address never reaches the ledger'); links.clear(); assert.strictEqual(await o.open(t), null, 'taken back, it opens nothing');
@@ -72,12 +72,12 @@ test('what is copied: the member\'s own intents, the answers written for them an
   const limits = { 2: [5], 4: [5], 5: [5], 21: [5] }, written = [];
   const q = async (sql, args) => {
     if (/SELECT min\(u\.id\) AS id/.test(sql)) return [{ born: 'shareresults', id: 12 }, { born: 'sharedcopy', id: 13 }, { born: 'aitold', id: 14 }].filter(u => args[0].includes(u.born));
-    if (/SELECT id FROM mench\.intents WHERE lower\(hashtag\)/.test(sql)) return intents.filter(p => p.hashtag.toLowerCase() === String(args[0]).toLowerCase()).map(p => ({ id: p.id }));
+    if (/SELECT id FROM mench\.intents p WHERE lower\(p\.hashtag\)/.test(sql)) return intents.filter(p => p.hashtag.toLowerCase() === String(args[0]).toLowerCase()).map(p => ({ id: p.id }));
     if (/SELECT x FROM/.test(sql)) return args[0] === 1 ? [{ x: 2 }, { x: 3 }, { x: 4 }, { x: 5 }] : [];
-    if (/FROM mench\.intents b JOIN mench\.entities u/.test(sql)) return intents.filter(p => args[0].includes(p.id));
+    if (/FROM mench\.intents p JOIN mench\.entities u/.test(sql)) return intents.filter(p => args[0].includes(p.id));
     if (/SELECT intent_in, entity_in FROM mench\.links/.test(sql)) return args[0].flatMap(id => (limits[id] || []).map(u => ({ intent_in: id, entity_in: u })));
-    if (/SELECT DISTINCT l\.intent_out FROM mench\.links l WHERE l\.type = \$1/.test(sql)) return args[2].includes(2) ? [{ intent_out: 20 }, { intent_out: 21 }] : [];
-    if (/FROM mench\.entities WHERE lower\(handle\) = ANY/.test(sql)) return [{ id: 6, handle: 'bea', name: 'Bea' }].filter(u => args[0].includes(u.handle));
+    if (/SELECT DISTINCT l\.intent_out FROM mench\.links l WHERE l\.type = \d+/.test(sql)) return args[2].includes(2) ? [{ intent_out: 20 }, { intent_out: 21 }] : [];
+    if (/FROM mench\.entities u WHERE lower\(u\.handle\) = ANY/.test(sql)) return [{ id: 6, handle: 'bea', name: 'Bea' }].filter(u => args[0].includes(u.handle));
     return [];
   };
   const ai = { chainUp: async id => [id, 1].filter((v, i, a) => a.indexOf(v) === i), readAs: async row => row.body, answeredFor: async (me, ids) => new Set(ids.filter(id => id === 2)) };

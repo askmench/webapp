@@ -16,6 +16,7 @@
    A report is asked for with a task (apps/3897375.js) for each listing, in a space its connection is shared with, given to somebody there: it references @InventoryReport and the listing. Whoever may
    set the state of that task counts, though they read no listing themselves: what the form shows, and that the numbers they send stand, rests on the right of who asked. What they send is a
    comment on the task that references @InventoryReport and each item with its number; the numbers of the listing are then what they counted, and the task is finished. */
+const mench = require('../ledger');
 const together = require('../together'), { homesOf, headsOf } = require('./3900242'), spaces = require('../spaces');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
 const { INCLUDE, VOID, ENTITY, REPLY } = require('../ids');
@@ -49,12 +50,12 @@ module.exports = ({ q, pool, pub, portfolio, tasks, born, admins = new Set(), fr
     for (const x of homes) for (const [item, i] of x.items) if (!i.links.length) x.items.delete(item);      // (counted once, and kept track of no more)
     return { got, homes, home };
   }
-  const facesOf = async list => new Map((list.length ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, creator FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...new Set(list.map(N))]]) : []).map(u => [N(u.id), { h: u.handle, name: u.name, cover: u.cover, by: N(u.creator) }]));
+  const facesOf = async list => new Map((list.length ? await mench.entities(q, { id: [...new Set(list.map(N))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, creator`) : []).map(u => [N(u.id), { h: u.handle, name: u.name, cover: u.cover, by: N(u.creator) }]));
   const face = u => (u ? { handle: u.h, name: u.name, cover: u.cover } : null);
 
   // The items a member may put in a listing: the ones in a home they change, and the ones they made that are in none yet
   async function known(me, at, homes) {
-    const theirs = (await q(`SELECT u.id FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = ${INCLUDE} AND u.creator = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL`, [at.list, me.id])).map(r => N(r.id));
+    const theirs = (await mench.links(q, { with: { u: 'entity_out' }, entity_in: at.list, type: INCLUDE, 'u.creator': me.id, alone: true }, 'u.id')).map(r => N(r.id));
     return facesOf([...theirs, ...homes.filter(x => x.may).flatMap(x => [...x.items.keys()])]);
   }
   // Who can be asked to count in a home: everybody in the spaces its connections are shared with, and in the ones under those: Map(member → the space the task is kept to)
@@ -64,12 +65,9 @@ module.exports = ({ q, pool, pub, portfolio, tasks, born, admins = new Set(), fr
      counted: the newest answer to it that references @InventoryReport too */
   async function reports(me, at, home = new Map(), only = '') {
     const list = await tasks.naming(me, [at.report], MOST.shown, only); if (!list.length) return [];
-    const at$ = list.map(t => t.id), refs = await q(`SELECT l.intent_in, l.entity_in FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL
-      AND EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = $2 AND k.entity_out = l.entity_in AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL) ORDER BY l.id DESC`, [at$, at.kind]);
-    const sent = await q(`SELECT p.id, p.hashtag, p.creator, c.time, r.intent_out AS task, (SELECT json_agg(json_build_object('u', x.entity_in, 'v', x.value) ORDER BY x.id) FROM mench.links x WHERE x.intent_in = p.id AND x.entity_in IS NOT NULL AND x.value IS NOT NULL AND x.entity_out IS NULL AND x.intent_out IS NULL) AS said
-      FROM mench.links r JOIN mench.intents p ON p.id = r.intent_in JOIN mench.chains c ON c.id = p.id WHERE r.intent_out = ANY($1::bigint[]) AND r.type = ${REPLY} AND p.body IS NOT NULL
-        AND EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = p.id AND m.entity_in = $2 AND m.entity_out IS NULL AND m.intent_out IS NULL) ORDER BY p.id`, [at$, at.report]);
-    const listing = new Map(refs.map(r => [N(r.intent_in), N(r.entity_in)])), answer = new Map(sent.map(r => [N(r.task), r])), items = new Set((await q(`SELECT entity_out FROM mench.links WHERE entity_in = $1 AND type = ${INCLUDE} AND entity_out = ANY($2::bigint[]) AND intent_in IS NULL AND intent_out IS NULL`, [at.list, [...new Set(sent.flatMap(r => (r.said || []).map(x => N(x.u))))]])).map(r => N(r.entity_out)));
+    const at$ = list.map(t => t.id), refs = await mench.links(q, { intent_in: at$, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = :kind AND k.entity_out = l.entity_in AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL)`, given: { kind: at.kind } }, 'l.intent_in, l.entity_in', 'l.id DESC');
+    const sent = await mench.links(q, { with: { p: 'intent_in', c: 'p.id' }, intent_out: at$, type: REPLY, 'p.body': mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = p.id AND m.entity_in = :report AND m.entity_out IS NULL AND m.intent_out IS NULL)', given: { report: at.report } }, `p.id, p.hashtag, p.creator, c.time, l.intent_out AS task, (SELECT json_agg(json_build_object('u', x.entity_in, 'v', x.value) ORDER BY x.id) FROM mench.links x WHERE x.intent_in = p.id AND x.entity_in IS NOT NULL AND x.value IS NOT NULL AND x.entity_out IS NULL AND x.intent_out IS NULL) AS said`, 'p.id');
+    const listing = new Map(refs.map(r => [N(r.intent_in), N(r.entity_in)])), answer = new Map(sent.map(r => [N(r.task), r])), items = new Set((await mench.links(q, { entity_in: at.list, type: INCLUDE, entity_out: [...new Set(sent.flatMap(r => (r.said || []).map(x => N(x.u))))], alone: true }, 'entity_out')).map(r => N(r.entity_out)));
     const who = await facesOf([...listing.values(), ...items, ...sent.map(r => N(r.creator))]);
     return list.map(t => { const of = listing.get(t.id), x = home.get(of), l = x ? x.top[0] : null, a = answer.get(t.id);
       return { task: t.hashtag, listing: l ? l.h : (who.get(of) || {}).h || '', t: l ? l.t : t.title, people: t.people, author: t.author, due: t.due, state: t.state, done: t.done, at: t.stateAt || t.time, mine: t.forMe, can: t.on || undefined,
@@ -106,7 +104,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, born, admins = new Set(), fr
   async function reportOf(me, wanted) {
     const at = await ids(), [t] = at && low(wanted) ? await reports(me, at, new Map(), low(wanted)) : [];
     if (!t || !t.listing) throw new pub.Say(Sx('SayThatReportIsNoLongerThereOrNotOpenToYou0m75', "That report is no longer there, or not open to you"));
-    const [row] = await q(`SELECT creator FROM mench.intents WHERE lower(hashtag) = lower($1)`, [low(t.task)]), all = await read(asSelf(row.creator), at, 60000);
+    const [row] = await mench.intents(q, { named: low(t.task) }, 'creator'), all = await read(asSelf(row.creator), at, 60000);
     if (!all) throw new pub.Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const x = all.homes.find(y => y.may && y.of.some(l => low(l.h) === low(t.listing)));
     if (!x) throw new pub.Say(Sx('SayWhoeverAskedForThisReportNoLongerLooksAfterT51am', "Whoever asked for this report no longer looks after that {listing}"));
@@ -114,7 +112,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, born, admins = new Set(), fr
   }
 
   /* ---------- what is changed ---------- */
-  const chain = (run, site, me, c) => run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6, p_voids => $7) AS id`, [N(site.id), N(me.id), c.type ?? INCLUDE, c.a ?? null, c.b ?? null, c.v ?? null, c.voids ?? null]);
+  const chain = (run, site, me, c) => mench.write(run, site.id, me.id, c.type ?? INCLUDE, { entity_in: c.a, entity_out: c.b, value: c.v, voids: c.voids });
   // One number of an item in a home, written over what said it before; `had`: every link that said it. With nothing to say, a count is taken back, and an item stays with no number that should be there
   async function put(run, site, me, x, item, what, value) {
     const i = x.items.get(item) || { links: [], counts: [] }, had = what === 'now' ? i.counts : i.links, v = value === null ? null : String(value), [last] = had.slice(-1);
@@ -151,9 +149,9 @@ module.exports = ({ q, pool, pub, portfolio, tasks, born, admins = new Set(), fr
       const full = homes.find(x => !x.items.has(had) && x.items.size >= MOST.items); if (full) throw new pub.Say(Sx('SayHasItemsAlreadyAsManyAsOneListingMayHave106l', "{} has {} items already, as many as one {listing} may have", full.top[0].t, MOST.items));
       let item = had, made = 0;
       await together(pool, async run => {
-        if (!item) { const handle = await freeHandle(run, name); [{ id: item }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [N(site.id), N(me.id), ENTITY, '@' + handle + '\n' + (iconFor(name).icon || 'far fa-box') + '\n' + name]); item = N(item); await chain(run, site, me, { a: at.list, b: item }); }
+        if (!item) { const handle = await freeHandle(run, name); item = await mench.write(run, site.id, me.id, ENTITY, { value: mench.entityOf({ handle, cover: iconFor(name).icon || 'far fa-box', name }) }); await chain(run, site, me, { a: at.list, b: item }); }
         for (const x of homes) { const i = x.items.get(item); if (i && (should === null || i.should === should)) continue; await put(run, site, me, x, item, 'should', should); made++; } });
-      const [u] = await q(`SELECT handle, name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = $1`, [item]);
+      const [u] = await mench.entities(q, { id: item }, `handle, name, coalesce(cover, '') AS cover`);
       return { ok: true, item: u.handle, name: u.name, cover: u.cover, fresh: !had, homes: made };
     }
     if (body.do === 'untrack') {
@@ -172,10 +170,10 @@ module.exports = ({ q, pool, pub, portfolio, tasks, born, admins = new Set(), fr
     if (!homes.length) throw new pub.Say(Sx('SayChooseTheListingsToCount', "Choose the {listings} to count"));
     if (homes.length > MOST.asked) throw new pub.Say(Sx('SayThatIsMoreThanOneGoAsksForListingsAtMost8021', "That is more than one go asks for: {} {listings} at most", MOST.asked));
     const empty = homes.find(x => !x.items.size); if (empty) throw new pub.Say(Sx('SayNothingIsKeptTrackOfInYetAddItsItemsFirst8vud', "Nothing is kept track of in {} yet: add its items first", empty.top[0].t));
-    const [who] = await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE lower(handle) = lower($1)`, [low(body.who)]), p = await spaces.now(), how = await spaces.of(me);
+    const [who] = await mench.entities(q, { named: low(body.who) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`), p = await spaces.now(), how = await spaces.of(me);
     if (!who) throw new pub.Say(Sx('SayChooseWhoCounts', "Choose who counts"));
     const at$ = homes.map(x => askable(p, how, x).get(N(who.id)) || 0), out = at$.indexOf(0); if (out >= 0) throw new pub.Say(Sx('SayIsInNoSpaceThatIsSharedWith1u5p', "{} is in no {space} that {} is shared with", who.name, homes[out].top[0].t));
-    const named = new Map((await q(`SELECT id, handle FROM mench.entities WHERE id = $1`, [at.report])).map(u => [N(u.id), u.handle])), note = String(body.note || '').replace(/\r\n?/g, '\n').trim().slice(0, 1000);
+    const named = new Map((await mench.entities(q, { id: at.report }, 'id, handle')).map(u => [N(u.id), u.handle])), note = String(body.note || '').replace(/\r\n?/g, '\n').trim().slice(0, 1000);
     const open = new Set((await reports(me, at)).filter(r => !r.done && r.people.some(u => low(u.handle) === low(who.handle))).map(r => low(r.listing))); let made = 0, had = 0;
     for (const [i, x] of homes.entries()) {
       if (x.of.some(l => open.has(low(l.h)))) { had++; continue; }
@@ -192,7 +190,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, born, admins = new Set(), fr
     const { t, x, faces, at } = await reportOf(me, body.task), said = body.counts && typeof body.counts === 'object' ? body.counts : {}; if (!t.can) throw new pub.Refuse(Sx('SayOnlyWhoeverThisReportIsAskedOfSendsIt', "Only whoever this report is asked of sends it"));
     const counts = [...x.items.keys()].map(id => ({ id, u: faces.get(id) })).filter(c => c.u && Object.hasOwn(said, c.u.h)).map(c => ({ ...c, n: numberOf(said[c.u.h]) })), bad = counts.find(c => c.n === undefined); if (bad) throw new pub.Say(Sx('SayWriteANumberForSuchAs66om1', "Write a number for {}, such as 6", bad.u.name));
     const told = counts.filter(c => c.n !== null).sort((a, b) => a.u.name.localeCompare(b.u.name)), note = String(body.note || '').replace(/\r\n?/g, '\n').trim().slice(0, 1000); if (!told.length) throw new pub.Say(Sx('SayCountAtLeastOneItem', "Count at least one item"));
-    const [word] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [at.report]);
+    const [word] = await mench.entities(q, { id: at.report }, 'handle');
     const c = await tasks.comment(site, me, { task: t.task, text: [Sx('SayCountedTheInventoryOf56lo', "Counted the {inventory} of {}", inert(x.top[0].t)), ...(note ? ['', inert(note)] : []), '', ...told.map(z => '@' + z.u.h + ' ' + z.n), '@' + word.handle].join('\n') });
     await together(pool, async run => { for (const z of told) await put(run, site, me, x, z.id, 'now', z.n); });
     const set = t.done ? { ok: true } : await tasks.setState(site, me, { task: t.task, state: 'Finished' });

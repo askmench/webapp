@@ -1,7 +1,7 @@
 // apps/5707369.a2aout.js: an intent that names an agent its writer connected is sent to that agent, and the answer is an intent.
 // Against a pretend ledger and a pretend agent: no database, no network.
 'use strict';
-const assert = require('assert');
+const assert = require('assert'), { fits, writes } = require('../tools/standin');
 const make = require('./5707369.a2aout');
 const { outgoing, shapeOf, STATE, RECORD, MOST } = make, ASKED = make.asked();
 const { PmsError } = require('./43017');
@@ -44,15 +44,14 @@ function world({ perm = 'write', never = [], mask = false, neverAnswer = [], kee
   const pub = { Say: class Say extends Error {}, types: async () => ({ kinds: [{ key: 'mentions', types: [{ id: 31835 }] }] }), lookup: async () => ({}), named: b => b, intentTag: head => ({ base: String(head).split('\n')[0].replace(/[^A-Za-z0-9]/g, '') }), freeTag: async (q, base) => base,
     publish: async (pool, q, { me, text, hashtag }) => { const id = ++nextId; intents.set(id, { id, hashtag: hashtag || 'R' + id, body: text, creator: me.id }); published.push({ id, hashtag: hashtag || 'R' + id, by: me.id, text }); links.push({ id: ++nextId, kind: 'reply', intent_in: id, intent_out: 100, time: new Date(clock) }); return { id, hashtag: hashtag || 'R' + id }; } };
   const q = async (sql, args) => {
-    if (/SELECT DISTINCT entity_in FROM mench\.links WHERE intent_in = \$1/.test(sql)) return /@TripDesk/i.test(intents.get(args[0]).body) ? [{ entity_in: CONN.id }] : [];
-    if (/SELECT DISTINCT o\.id, o\.creator FROM mench\.links l JOIN mench\.intents o/.test(sql)) return replies.filter(r => r.from === args[0]).map(r => ({ id: r.id, creator: r.creator }));
+    if (/SELECT DISTINCT entity_in FROM mench\.links l WHERE l\.intent_in = \$1/.test(sql)) return /@TripDesk/i.test(intents.get(args[0]).body) ? [{ entity_in: CONN.id }] : [];
+    if (/SELECT DISTINCT p\.id, p\.creator FROM mench\.links l JOIN mench\.intents p/.test(sql)) return replies.filter(r => r.from === args[0]).map(r => ({ id: r.id, creator: r.creator }));
     if (/SELECT DISTINCT l\.entity_out AS id FROM mench\.links l JOIN mench\.entities u/.test(sql)) return args[1].includes(CONN.id) && args[3] === CONN.creator ? [{ id: CONN.id }] : [];
     if (/SELECT p\.id, p\.hashtag, p\.body, p\.creator FROM mench\.intents p WHERE p\.id = \$1/.test(sql)) { const p = intents.get(args[0]); return p ? [{ ...p }] : []; }
-    if (/^SELECT mench\.append/.test(sql)) { const [, by, type, entityIn, intentOut, num, value] = args, id = ++nextId; links.push({ id, type, creator: by, entity_in: entityIn, intent_out: intentOut, num, value, time: new Date(clock) }); return [{ id }]; }
-    if (/^SELECT id FROM mench\.links WHERE id = \$1/.test(sql)) return links.filter(l => l.id === args[0] && !l.gone).map(l => ({ id: l.id }));
-    if (/l\.num = ANY\(\$5\)/.test(sql)) return links.filter(l => l.type === args[0] && l.entity_in === args[1] && args[2].includes(l.intent_out) && l.creator === args[3] && args[4].includes(l.num) && !l.gone).sort((a, b) => b.id - a.id).slice(0, 1).map(l => ({ id: l.id, conn: l.entity_in, intent: l.intent_out, member: l.creator, num: l.num, value: l.value, domain: 2738, time: l.time }));
-    if (/l\.num = \$2 AND l\.entity_in IS NOT NULL/.test(sql)) return links.filter(l => l.type === args[0] && l.num === args[1] && !l.gone).map(l => ({ id: l.id, conn: l.entity_in, intent: l.intent_out, member: l.creator, num: l.num, value: l.value, domain: 2738, time: l.time }));
-    if (/SELECT a\.id, a\.hashtag FROM mench\.links l JOIN mench\.intents a ON a\.id = l\.intent_in/.test(sql)) return published.filter(a => a.by === args[2]).slice(0, 1).map(a => ({ id: a.id, hashtag: a.hashtag }));
+    const wrote = writes(sql, args, c => { links.push({ id: ++nextId, creator: c.by, time: new Date(clock), ...c }); return nextId; }), standing = () => links.filter(l => !l.gone && fits(sql, args)(l)); if (wrote) return wrote;
+    if (/^SELECT id FROM mench\.links l WHERE l\.id = \$1/.test(sql)) return standing();
+    if (/^SELECT l\.id, l\.entity_in AS conn/.test(sql)) { const got = standing().map(l => ({ id: l.id, conn: l.entity_in, intent: l.intent_out, member: l.creator, num: l.num, value: l.value, domain: 2738, time: l.time })); return / LIMIT 1$/.test(sql) ? got.sort((a, b) => b.id - a.id).slice(0, 1) : got; }
+    if (/SELECT p\.id, p\.hashtag FROM mench\.links l JOIN mench\.intents p ON p\.id = l\.intent_in/.test(sql)) return published.filter(a => a.by === args[1]).slice(0, 1).map(a => ({ id: a.id, hashtag: a.hashtag }));
     throw new Error('not asked for here: ' + sql.slice(0, 110));
   };
   const write = async work => work(q), add = async (run, site, by, type, c) => { const l = links.find(x => x.id === c.voids); if (l) l.gone = true; return ++nextId; };

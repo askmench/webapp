@@ -14,6 +14,7 @@
 
    Tied are the listings whose settings the member may change, whether Genie is on for them or not (settable in portfolio.js); a price and a calendar are shown of those it is on for. A multi-unit stands for its units: tied to another listing it brings
    them all, and tied by itself, which is a link to the first of them, it says that its units belong together. One that is tied to nothing is no home, only its units are. */
+const mench = require('../ledger');
 const together = require('../together'), { titles } = require('../ledgerorder');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
 const { INCLUDE, VOID } = require('../ids');
@@ -113,8 +114,7 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
     for (const id of ties.flatMap(l => [l.a, l.b])) if (!out.has(id) && left.has(was(id))) falls.set(was(id), (falls.get(was(id)) || new Set()).add(now(id)));
     for (const [a, ...rest] of [...falls.values()].map(s => [...s])) for (const b of rest) tie(a, b);
     for (const [a, ...rest] of homes) for (const b of rest) tie(a.id, b.id);
-    const chain = (run, c) => run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6, p_voids => $7)`, [N(site.id), N(me.id), c.voids ? VOID : INCLUDE, c.a ?? null, c.b ?? null, c.voids ? null : '@' + says, c.voids ?? null]);
-    if (gone.length || links.length) await together(pool, async run => { for (const id of gone) await chain(run, { voids: id }); for (const l of links) await chain(run, l); });
+    if (gone.length || links.length) await together(pool, async run => { await mench.takeBack(run, site.id, me.id, gone); await mench.writeAll(run, site.id, me.id, links.map(l => ({ type: INCLUDE, entity_in: l.a, entity_out: l.b, value: '@' + says }))); });
     return { ok: true, chains: gone.length + links.length };
   }
   return { page, count, act };

@@ -26,6 +26,7 @@
 
    Total score: each of the Intelligence Index and the Arena score taken as a share of the best on the list (the Arena
    score from 1000 up), then the mean of the two; a version with one of them has that one. */
+const mench = require('../ledger');
 const together = require('../together');
 const born = require('../born'), retirement = require('./3895802.retired'), { means } = require('../theirwords');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
@@ -60,7 +61,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
 
   /* ---------- the Artificial Analysis key ---------- */
   async function keyLink(run, me, at) {
-    const rows = await run(`SELECT id, value FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out = $3 AND ${LIVE('mench.links')} ORDER BY id DESC`, [FOLLOW, at.artificialanalysis, me.id]);
+    const rows = await mench.links(run, { type: FOLLOW, entity_in: at.artificialanalysis, entity_out: me.id, alone: true }, 'id, value', 'id DESC');
     return rows.filter(r => { try { const j = JSON.parse(r.value); return !!(j && j.k); } catch (e) { return false; } });
   }
   async function keyFor(me) {
@@ -76,7 +77,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
     const key = String(body.key || '').trim();
     if (body.remove === true) {
       if (body.confirmed !== true) throw new Say(Sx('SayRemovingTheKeyIsConfirmedInASecondStep', "Removing the key is confirmed in a second step"));
-      return write(async run => { let n = 0; for (const r of await keyLink(run, me, at)) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, r.id]); n++; } return { ok: true, removed: n }; });
+      return write(async run => { let n = 0; for (const r of await keyLink(run, me, at)) { await mench.takeBack(run, site.id, me.id, r.id); n++; } return { ok: true, removed: n }; });
     }
     if (!/^[\w.:-]{16,200}$/.test(key)) throw new Say(Sx('SayThatDoesNotLookLikeAnArtificialAnalysisKey2nur', "That does not look like {an Artificial Analysis} key"));
     const r = await get(AA + '?page=1', { 'x-api-key': key });
@@ -84,8 +85,8 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
     if (r.status !== 200 || !r.data) throw new Say(Sx('SayArtificialAnalysisCouldNotBeReachedTryAgainI5azj', "{Artificial Analysis} could not be reached. Try again in a moment"));
     const value = JSON.stringify({ k: key });
     await write(async run => {
-      for (const old of await keyLink(run, me, at)) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, old.id]);
-      await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6)`, [site.id, me.id, FOLLOW, at.artificialanalysis, me.id, value]);
+      for (const old of await keyLink(run, me, at)) await mench.takeBack(run, site.id, me.id, old.id);
+      await mench.write(run, site.id, me.id, FOLLOW, { entity_in: at.artificialanalysis, entity_out: me.id, value });
     });
     log('[models] member ' + me.id + ' connected Artificial Analysis');
     return { ok: true };
@@ -140,7 +141,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
     for (const v of out) v.offered = [{ handle: v.app.handle, who: v.app.who || v.app.name }, ...(routes.get(v.id) || []).filter(r => r.handle !== v.app.handle).map(r => ({ handle: r.handle, who: r.who, ids: r.ids }))];
     const entities = out.map(v => v.id), measures = ['InputPrice', 'OutputPrice', ...FACTS].map(h => [h, at[h.toLowerCase()]]).filter(x => x[1]);
     const facts = new Map();
-    if (entities.length && measures.length) for (const l of await q(`SELECT l.id, l.entity_in, l.entity_out, l.value FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_out = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id`, [measures.map(x => x[1]), entities, INCLUDE])) {
+    if (entities.length && measures.length) for (const l of await mench.links(q, { entity_in: measures.map(x => x[1]), entity_out: entities, type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.entity_out, l.value', 'l.id')) {
       const h = (measures.find(x => x[1] === N(l.entity_in)) || [])[0]; if (!h) continue;
       const f = facts.get(N(l.entity_out)) || {}; f[h] = { id: N(l.id), value: String(l.value ?? '') }; facts.set(N(l.entity_out), f);
     }
@@ -167,7 +168,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
       if (a && a.input === 0 && a.output === 0 && !v.facts.ModelPromo) set('ModelPromo', Sx('SayFreeArtificialAnalysisListsBothItsPricesAtNo54yp', "Free: {Artificial Analysis} lists both its prices at nothing"));
     }
     if (want.length) await write(async run => {
-      for (const w of want) await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6, p_voids => $7)`, [site.id, me.id, INCLUDE, at[w.h.toLowerCase()], w.v, w.value, w.old]);
+      for (const w of want) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: at[w.h.toLowerCase()], entity_out: w.v, value: w.value, voids: w.old });
     });
     log('[models] the index read as member ' + me.id + ': Artificial Analysis ' + (said.aa.error ? '(' + said.aa.error + ')' : said.aa.read + ' rows, ' + said.aa.met + ' versions met') + '; Arena ' + (said.arena.error ? '(' + said.arena.error + ')' : said.arena.read + ' rows, ' + said.arena.met + ' versions met') + '; ' + want.length + ' facts written');
     return { ...said, wrote: want.length };
@@ -177,7 +178,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
   async function released(ids) {
     const at = await born.idsOf(q, ['ReleasedOn']), out = new Map();
     if (!at.releasedon || !ids.length) return out;
-    for (const l of await q(`SELECT l.entity_out, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id`, [at.releasedon, ids, INCLUDE]))
+    for (const l of await mench.links(q, { entity_in: at.releasedon, entity_out: ids, type: INCLUDE, alone: true }, 'l.entity_out, l.value', 'l.id'))
       if (/^\d{4}-\d{2}-\d{2}/.test(String(l.value || ''))) out.set(N(l.entity_out), String(l.value).slice(0, 10));
     return out;
   }
@@ -198,11 +199,11 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
         iq: n(v, 'IntelligenceIndex'), tpt: n(v, 'TimePerTask'), cpt: n(v, 'CostPerTask'), score: parts.length ? Math.round(parts.reduce((s, x) => s + x, 0) / parts.length * 10) / 10 : null };
     }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || String(b.released).localeCompare(String(a.released)) || a.name.localeCompare(b.name));
     list.forEach((x, i) => { x.rank = x.score === null ? null : i + 1; });
-    const when = async h => { const id = at[h.toLowerCase()]; if (!id) return null; const [r] = await q(`SELECT max(c.time) AS t FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = $1 AND l.type = $2`, [id, INCLUDE]); return r && r.t ? new Date(r.t).toISOString() : null; };
+    const when = async h => { const id = at[h.toLowerCase()]; if (!id) return null; const [r] = await mench.links(q, { with: { c: 'id' }, entity_in: id, type: INCLUDE }, 'max(c.time) AS t'); return r && r.t ? new Date(r.t).toISOString() : null; };
     const aaOn = me && me.admin ? !!(await keyFor(me)) : undefined;
     // the ones their makers shut down, the last one first: each app's lists say whose it is, a list it was taken off since among them
     const apps = await ai.apps(), were = off.size ? (await ai.writersOf([...off.keys()], apps)).filter((r, i, all) => all.findIndex(x => x.id === r.id) === i) : [], out = were.length ? await released(were.map(r => r.id)) : new Map();
-    const names = new Map((off.size || list.some(x => x.next) ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...off.values(), ...list.map(x => x.next || 0)].filter(Boolean)]) : []).map(u => [N(u.id), { handle: u.handle, name: u.name }]));
+    const names = new Map((off.size || list.some(x => x.next) ? await mench.entities(q, { id: [...off.values(), ...list.map(x => x.next || 0)].filter(Boolean) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name }]));
     for (const x of list) if (x.next !== undefined) x.next = names.get(x.next);
     const retired = were.map(r => { const app = apps.find(a => a.id === r.app); return { h: r.handle, name: r.name, model: r.was || r.model, app: { handle: app.handle, name: app.name, who: app.service.who || '' }, released: out.get(r.id), day: known.get(r.id).day, next: names.get(off.get(r.id)) }; }).sort((a, b) => b.day.localeCompare(a.day) || a.name.localeCompare(b.name));
     return { ok: true, models: list, retired: retired.length ? retired : undefined, sources: { aa: { at: await when('IntelligenceIndex'), connected: aaOn }, arena: { at: await when('ArenaScore') } }, admin: !!(me && me.admin) || undefined };

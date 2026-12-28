@@ -1,6 +1,7 @@
 // App 3895802 on mench.com: All Models (@AllModels). What Mench is, in full: https://mench.com/about
 // The models a member's keys can use, looked for at each maker: a new one is written on the ledger in its place, and one that is gone is marked so.
 'use strict';
+const mench = require('../ledger');
 const Sx = require('../say');
 const ledgerOrder = require('../ledgerorder');
 const { BORN } = require('../born'), { NAMED, has, GENERIC, isSmall } = require('../aimakers'), { INCLUDE, ENTITY, VOID } = require('../ids');
@@ -81,8 +82,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
   }
   // the list an app keeps its versions, picture models or video models on: the entity under it born with that ending
   async function listOf(app, kind) {
-    const [l] = await q(`SELECT v.id, v.handle FROM mench.links lv JOIN mench.entities v ON v.id = lv.entity_out WHERE lv.entity_in = $1 AND lv.type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${BORN('v')} LIKE $3 ORDER BY lv.id LIMIT 1`,
-      [app.id, INCLUDE, kind === 'chat' ? '%versions' : kind === 'image' ? '%imagemodels' : '%videomodels']);
+    const [l] = await mench.links(q, { with: { u: 'entity_out' }, entity_in: app.id, type: INCLUDE, alone: true, if: `${BORN('u')} LIKE :x`, given: { x: kind === 'chat' ? '%versions' : kind === 'image' ? '%imagemodels' : '%videomodels' } }, 'u.id, u.handle', 'l.id', 1);
     return l ? { id: N(l.id), handle: l.handle } : null;
   }
   // Written under the ledger's writer lock, as the member: a list of versions (or of picture or video models) in its new order.
@@ -94,7 +94,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
     const routeApps = kind === 'chat' && fresh.length ? (await apps()).filter(a => a.service && a.service.open && a.id !== app.id).map(a => a.id) : [];      // the services that are routes to other makers' models
     const routePrices = routeApps.length ? (f => [f.inPrice, f.outPrice, f.cachedPrice, f.writePrice].filter(Boolean).map(x => N(x.id)))(await fields()) : [];
     return write(async run => {
-      const rows = (await run(`SELECT l.id, l.entity_out, l.num, l.value, u.handle, u.name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [list.id, INCLUDE]))
+      const rows = (await mench.links(run, { with: { u: 'entity_out' }, entity_in: list.id, type: INCLUDE, alone: true }, 'l.id, l.entity_out, l.num, l.value, u.handle, u.name', ledgerOrder.UNDER('l')))
         .map(r => ({ ...r, model: String(r.value || r.name || '') }));
       const mute = kind === 'chat' && app.service && typeof app.service.mute === 'function' ? app.service.mute : () => false;
       const gone = rows.filter(r => r.model && mute(r.model)), stay = rows.filter(r => !gone.includes(r));
@@ -116,31 +116,31 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
         const twin = twinAmong(routes.filter(r => !made.some(x => x.id === r.id) && !rows.some(x => N(x.entity_out) === r.id)), m.id);
         if (twin) {
           const cover = icon, bio = Sx('SayMadeByReferenceInAnIntentAndThisVersionAnswe3f97', "{}, made by {} ({}). Reference @{} in {an intent} and this {version} answers it, with your own key for @{}.", name, maker, m.id, twin.handle, app.handle);
-          await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_voids => $5, p_value => $6)`, [site.id, me.id, ENTITY, twin.id, twin.version, '@' + twin.handle + '\n' + cover + '\n' + name + '\n' + bio]);
-          await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, twin.link]);
+          await mench.write(run, site.id, me.id, ENTITY, { entity_in: twin.id, value: '@' + twin.handle + '\n' + cover + '\n' + name + '\n' + bio, voids: twin.version });
+          await mench.takeBack(run, site.id, me.id, twin.link);
           // the prices the route listed were the route's own (nothing, for a free one): the maker's version is priced as any new model is
-          if (routePrices.length) for (const l of await run(`SELECT id FROM mench.links WHERE entity_in = ANY($1::bigint[]) AND entity_out = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL`, [routePrices, twin.id, INCLUDE]))
-            await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, l.id]);
+          if (routePrices.length) for (const l of await mench.links(run, { entity_in: routePrices, entity_out: twin.id, type: INCLUDE, alone: true }, 'id'))
+            await mench.takeBack(run, site.id, me.id, l.id);
           made.push({ id: twin.id, handle: twin.handle, name, model: String(m.id), created: m.created || 0, was: String(twin.model) });
           dup.push({ model: String(m.id), handle: twin.handle, why: 'route', was: String(twin.model) });
           continue;
         }
         let handle = base;
-        for (let i = 2; (await run(`SELECT 1 FROM mench.entities WHERE lower(handle) = lower($1)`, [handle])).length; i++) handle = base + (i === 2 ? 'Model' : i - 1);
+        for (let i = 2; (await mench.entities(run, { named: handle }, '1')).length; i++) handle = base + (i === 2 ? 'Model' : i - 1);
         const cover = !PLAIN.has(icon) ? icon : kind === 'chat' ? 'far fa-robot' : kind === 'image' ? 'far fa-image' : 'far fa-film';
         const bio = kind === 'chat' ? Sx('SayMadeByReferenceInAnIntentAndThisVersionAnswe3f97', "{}, made by {} ({}). Reference @{} in {an intent} and this {version} answers it, with your own key for @{}.", name, maker, m.id, handle, app.handle)
           : kind === 'image' ? Sx('SayMadeByItMakesThePicturesInTheAnswersOfWithYo8cu3', "{}, made by {} ({}). It makes the pictures in the answers of @{}, with your own key.", name, maker, m.id, app.handle) : Sx('SayMadeByItMakesTheVideoInTheAnswersOfWithYourO2xn7', "{}, made by {} ({}). It makes the video in the answers of @{}, with your own key.", name, maker, m.id, app.handle);
-        const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, ENTITY, '@' + handle + '\n' + cover + '\n' + name + '\n' + bio]);
+        const id = await mench.write(run, site.id, me.id, ENTITY, { value: '@' + handle + '\n' + cover + '\n' + name + '\n' + bio });
         made.push({ id: N(id), handle, name, model: String(m.id), created: m.created || 0 });
       }
       if (!made.length && !gone.length && !moved.length) return { made: [], gone: [], moved: [], twice: dup };
-      for (const r of gone) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, r.id]);
+      for (const r of gone) await mench.takeBack(run, site.id, me.id, r.id);
       const order = arrange(kept, [...moved, ...made], also);      // a picture or video model is placed as a version is: the next one of the model that is first takes its place
       for (const [i, x] of order.entries()) {
         const place = i + 1;
         x.place = place;
-        if (x.entity_out === undefined) await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, INCLUDE, list.id, x.id, place, x.model]);
-        else if (N(x.num) !== place) await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [site.id, me.id, INCLUDE, list.id, x.entity_out, place, x.value, x.id]);      // moved a place
+        if (x.entity_out === undefined) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: list.id, entity_out: x.id, num: place, value: x.model });
+        else if (N(x.num) !== place) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: list.id, entity_out: x.entity_out, num: place, value: x.value, voids: x.id });      // moved a place
       }
       const lead = order[0] ? { handle: order[0].handle, name: order[0].name || order[0].handle, model: order[0].model } : null;
       return { made: made.map(x => ({ handle: x.handle, name: x.name, model: x.model, kind, place: x.place, list: list.handle, first: x.place === 1, lead })),

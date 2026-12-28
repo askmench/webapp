@@ -1,6 +1,7 @@
 // App 44403 on mench.com: New (@New, born @NewIdea). What Mench is, in full: https://mench.com/about
 // A draft before it is published: the things and the hashtag an AI model of its writer reads in it, and what an answer to it would be made of, counted (sendpreview.js).
 'use strict';
+const mench = require('../ledger');
 const Sx = require('../say');
 const often = require('../often'), { BORN, idsOf } = require('../born'), harness = require('../harness'), guardRules = require('../guard'), ranking = require('../rank'), replying = require('../replies'), { ASKING } = replying;
 const commands = require('../commands'), talks = require('../conversation'), givenTo = require('../given'), route = require('./5705432'), { sized } = require('../severalais'), { has, LATEST, EACH, ALLOWS } = require('../aimakers');
@@ -47,7 +48,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     if (!draftsRead(me.id, HOUR.drafts)) return none('rest');
     // what the draft references already: the files it shows, and the entities it names
     const handles = [...new Set([...words.matchAll(/(?:^|[^A-Za-z0-9_])@([A-Za-z0-9]{1,80})/g)].map(m => m[1].toLowerCase()))];
-    const refs = handles.length ? await q(`SELECT id, handle, name FROM mench.entities WHERE lower(handle) = ANY($1)`, [handles]) : [];
+    const refs = handles.length ? await mench.entities(q, { named: handles }, 'id, handle, name') : [];
     const fileMap = await filesAmong(refs.map(u => N(u.id))), files = refs.filter(u => fileMap.has(N(u.id))).map(u => fileMap.get(N(u.id))).slice(0, 6);
     const d = await featureDoer(me, featuresOf.BORN.refs, { chars: words.length, files: files.length, videos: files.filter(x => x.kind === 'video').length }); if (!d) return none('app');
     const { app, h } = d, model = h.model;
@@ -67,7 +68,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     // what the reading took is kept as an intent by the version that read, which only its member opens: counted in their
     // budgets as any answer is
     try {
-      const fid = (await idsOf(q, [featuresOf.BORN.refs]))[featuresOf.BORN.refs], [fu] = fid ? await q(`SELECT handle FROM mench.entities WHERE id = $1`, [fid]) : [], alone = await forAlone(me);
+      const fid = (await idsOf(q, [featuresOf.BORN.refs]))[featuresOf.BORN.refs], [fu] = fid ? await mench.entities(q, { id: fid }, 'handle') : [], alone = await forAlone(me);
       if (fu && alone) await kept(site, me, { app, h, model, got, title: out.length ? Sx('SayNamedInADraft5oyv', "Named in {a draft}: {}", out.slice(0, 4).map(t => t.name).join(', ')) : Sx('SayNothingToReferenceWasNamedInADraft', "Nothing to reference was named in {a draft}"),
         body: out.map(t => t.name + (t.found ? ' (' + t.found.handle + ')' : '')).join('\n'), refs: [fu.handle], limits: [alone] });
     } catch (e) { log('[ai] what reading a draft of member ' + me.id + ' took was not kept: ' + String(e && e.message || e).slice(0, 160)); }
@@ -96,7 +97,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     if (pub.isLimited(await pub.parse(q, words))) return none('limited');
     const d = await featureDoer(me, featuresOf.BORN.hashtag);
     if (!d) return none('off');
-    const fid = (await idsOf(q, [featuresOf.BORN.hashtag]))[featuresOf.BORN.hashtag], [fu] = fid ? await q(`SELECT handle FROM mench.entities WHERE id = $1`, [fid]) : [];
+    const fid = (await idsOf(q, [featuresOf.BORN.hashtag]))[featuresOf.BORN.hashtag], [fu] = fid ? await mench.entities(q, { id: fid }, 'handle') : [];
     const alone = await forAlone(me);
     if (!fu || !alone) return none('off');
     let found = null, made = null;
@@ -181,7 +182,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     const d = previewRules.refsOf(parsed, { mention: t.kinds.find(k => k.key === MENTION_KIND).types.map(x => x.id), replies: talks.ANSWERS, asking: ASKING, next: NEXT, limits: LIMITS, work: givenTo.TYPES() });
     // the entities it asks: those it names, and the writers of the intents it replies to (unless its writer chose that a reply asks only what it references)
     const refs = [...d.mentions], replied = [];
-    for (const r of d.asking.length ? await q(`SELECT DISTINCT creator FROM mench.intents WHERE id = ANY($1::bigint[])`, [d.asking]) : []) if (!refs.includes(N(r.creator))) { refs.push(N(r.creator)); replied.push(N(r.creator)); }
+    for (const r of d.asking.length ? await mench.intents(q, { id: d.asking }, 'DISTINCT creator') : []) if (!refs.includes(N(r.creator))) { refs.push(N(r.creator)); replied.push(N(r.creator)); }
     const inDraft = ((parsed && parsed.refs) || []).filter(r => r && r.sign === '@' && !r.creates && r.node).map(r => ({ entity_in: N(r.node.id), value: r.value || '' })), set = await harnessOf(me, { rows: inDraft }), f = await fields();      // the entities it references, in its order: what it says of a setting itself holds over its writer's own
     if (await tellsAI(refs)) return { ...blank, none: true };       // a skill asks nobody
     let followUps = true;
@@ -213,7 +214,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     let agent = null;
     { const made = await agents.usable(me).catch(() => []);
       let ag = made.find(a => refs.includes(a.id)) || null;
-      if (!ag && made.length && d.asking.length && followUps) { const [r] = await q(`SELECT m.entity_in FROM mench.links m WHERE m.intent_in = ANY($1::bigint[]) AND m.entity_in = ANY($2::bigint[]) AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id LIMIT 1`, [[...d.asking, ...await wholesOf(d.asking, true)], made.map(a => a.id)]); ag = r ? made.find(a => a.id === N(r.entity_in)) || null : null; }
+      if (!ag && made.length && d.asking.length && followUps) { const [r] = await mench.links(q, { intent_in: [...d.asking, ...await wholesOf(d.asking, true)], entity_in: made.map(a => a.id), entity_out: mench.NONE, intent_out: mench.NONE }, 'l.entity_in', 'l.id', 1); ag = r ? made.find(a => a.id === N(r.entity_in)) || null : null; }
       if (ag) { const dv = await agentDoer(me, ag).catch(() => null);
         if (!refs.includes(ag.id) || replied.length) drop();
         if (dv) { add(dv.app.id, dv.model || LATEST, 'agent'); agent = ag; }
@@ -259,7 +260,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
       const scores = new Map(); try { for (const c of await candidates(me, f, new Set(), shared)) scores.set(c.the.id + ':' + c.h.model, c.score === undefined ? null : c.score); } catch (e) { /* unscored: the order they were asked in */ }
       const cut = harness.most(ready, set.maxModels, r => scores.has(r.app.id + ':' + r.h.model) ? scores.get(r.app.id + ':' + r.h.model) : null), of = ready.length;
       ready = cut.kept;
-      const field = (await titles([harness.BORN.maxModels]))[harness.BORN.maxModels] || '', f0 = (await idsOf(q, [harness.BORN.maxModels]))[harness.BORN.maxModels], [u] = f0 ? await q(`SELECT handle FROM mench.entities WHERE id = $1`, [f0]) : [];
+      const field = (await titles([harness.BORN.maxModels]))[harness.BORN.maxModels] || '', f0 = (await idsOf(q, [harness.BORN.maxModels]))[harness.BORN.maxModels], [u] = f0 ? await mench.entities(q, { id: f0 }, 'handle') : [];
       say(u ? u.handle : 'AIMaxModels', set.inIntent.maxModels ? Sx('SayOfTheModelsThisIntentAsksWouldAnswerTheBestS4aua', "{} of the {} {models} this {intent} asks would answer, the best scored among them: it says so itself ({}).", cut.kept.length, of, field) : Sx('SayOfTheModelsThisIntentAsksWouldAnswerTheBestS2if9', "{} of the {} {models} this {intent} asks would answer, the best scored among them: {} in your {profile} says so.", cut.kept.length, of, field));
     }
     if (asks.unread.length) return { ...out, stop: commands.unreadSays(asks.unread[0]) };      // a value one of its commands cannot be read by: nobody would be asked

@@ -27,6 +27,7 @@
 //                    signature collected on each, and the agreements the member signed themselves.
 // The terms of signing are a text of the site (an entity under @Words), shown in the box and agreed to before the signature is
 // taken: no signature is written without that agreement.
+const mench = require('../ledger');
 const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
@@ -111,8 +112,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   async function signaturesOf(intentIds) {
     const out = new Map(intentIds.map(id => [String(id), []]));
     if (!intentIds.length) return out;
-    const rows = await q(`SELECT DISTINCT ON (l.intent_in, l.entity_in) l.id, l.intent_in, l.entity_in, l.value, u.handle, u.name AS uname, u.cover, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at
-      FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = ANY($1) AND ${SIGNED} ORDER BY l.intent_in, l.entity_in, l.id DESC`, [intentIds]);
+    const rows = await mench.links(q, { with: { u: 'entity_in' }, intent_in: intentIds, if: SIGNED }, 'DISTINCT ON (l.intent_in, l.entity_in) l.id, l.intent_in, l.entity_in, l.value, u.handle, u.name AS uname, u.cover, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at', 'l.intent_in, l.entity_in, l.id DESC');
     for (const r of rows) if (isSigned(r.value)) out.get(String(r.intent_in)).push(lineOf(r));
     for (const list of out.values()) list.sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : -1));
     return out;
@@ -121,10 +121,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   // What an intent that asks for a signature shows under it: whether this reader signed it, and, to who manages it, how many did.
   async function at(me, p) {
     const form = await formId();
-    if (!form || !(await q(`SELECT 1 FROM mench.links WHERE intent_in = $1 AND type = $2 AND entity_in = $3 AND intent_out IS NULL LIMIT 1`, [p.id, MENTION, form])).length) return null;
+    if (!form || !(await mench.links(q, { intent_in: p.id, type: MENTION, entity_in: form, intent_out: mench.NONE }, '1', '', 1)).length) return null;
     const out = { asks: true };
     if (!me) return out;
-    const [own] = await q(`SELECT l.id, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at FROM mench.links l WHERE l.intent_in = $1 AND l.entity_in = $2 AND ${SIGNED} ORDER BY l.id + 0 DESC LIMIT 1`, [p.id, me.id]);
+    const [own] = await mench.links(q, { intent_in: p.id, entity_in: me.id, if: SIGNED }, 'l.id, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at', 'l.id + 0 DESC', 1);
     if (own && isSigned(own.value)) { out.signed = own.at; const kept = drive() ? await drive().keptAt('agreements', [p.id], [me.id]).catch(() => new Map()) : new Map(); if (kept.size) out.complete = [...kept.values()][0]; }
     if (N(p.creator) === me.id || isAdmin(me) || await manages(me, p)) { out.manage = true; out.count = (await signaturesOf([p.id])).get(String(p.id)).length; }
     return out;
@@ -151,13 +151,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     };
     await settle(site, me).catch(e => log('[agreements] an agreement was not settled: ' + e.message));      // what became whole since is kept now
     const own = await mineIds();
-    const [sg] = await q(`SELECT count(DISTINCT l.intent_in)::int AS n FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND ${SIGNED} AND ${ASKS('p', k.form)}`, [me.id]);
+    const [sg] = await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, if: `${SIGNED} AND ${ASKS('p', k.form)}` }, 'count(DISTINCT l.intent_in)::int AS n');
     const tabs = [{ key: 'collected', n: own.length }, { key: 'signed', n: N(sg.n) }];
     let rows = [];
     if (want === 'collected') {
       const intents = every
-        ? await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS changed FROM mench.intents p WHERE p.body IS NOT NULL AND ${ASKS('p', k.form)} AND ($1::bigint = 0 OR p.id < $1) ORDER BY p.id DESC LIMIT $2`, [from, most + 1])
-        : await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS changed FROM mench.intents p WHERE p.id = ANY($1) AND ($2::bigint = 0 OR p.id < $2) ORDER BY p.id DESC LIMIT $3`, [own, from, most + 1]);
+        ? await mench.intents(q, { body: mench.SOME, if: `${ASKS('p', k.form)} AND (:from::bigint = 0 OR p.id < :from)`, given: { from } }, `p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS changed`, 'p.id DESC', most + 1)
+        : await mench.intents(q, { id: own, if: '(:from::bigint = 0 OR p.id < :from)', given: { from } }, `p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS changed`, 'p.id DESC', most + 1);
       const page = await nameTitles(intents.slice(0, most)), sigs = await signaturesOf(page.map(p => p.id)), kept = drive() ? await drive().keptAt('agreements', page.map(p => p.id), null) : new Map();
       rows = page.map(p => { const list = sigs.get(String(p.id)) || [], changed = p.changed ? Date.parse(p.changed) : 0;
         return { id: String(p.id), hashtag: p.hashtag, title: p.title || '#' + p.hashtag, mine: N(p.creator) === me.id, changed: p.changed,
@@ -201,7 +201,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     // as it does there, and the tree after this intent is the agreement. The walk reads a first intent only from its own
     // start, so the member's signature at this intent is read from the ledger itself.
     if (walk && walk.intents && walk.intents[walk.root] && !isSigned(((walk.done || {})[walk.root] || {}).value)) {
-      const [r] = await q(`SELECT l.value FROM mench.links l WHERE l.entity_in = $1 AND l.intent_in = $2 AND ${SIGNED} ORDER BY l.id + 0 DESC LIMIT 1`, [N(member), walk.intents[walk.root].id]);
+      const [r] = await mench.links(q, { entity_in: N(member), intent_in: walk.intents[walk.root].id, if: SIGNED }, 'l.value', 'l.id + 0 DESC', 1);
       if (r && isSigned(r.value)) { const u = answers.unpack(r.value); walk.done = { ...(walk.done || {}), [walk.root]: { ...((walk.done || {})[walk.root] || {}), value: r.value, values: u || undefined, skipped: false, elsewhere: true } }; }
     }
     return { walk, ...wayOf(walk) };
@@ -211,8 +211,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   async function settle(site, me) {
     const k = await known(), d = drive(), dk = d ? await d.known() : null, app = dk ? dk.byKey.get('agreements') : null;
     if (!k.form || !app || !dk.type || !me) return 0;
-    const waiting = await q(`SELECT DISTINCT p.id, p.hashtag FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND ${SIGNED} AND p.body IS NOT NULL AND ${ASKS('p', k.form)}
-      AND NOT EXISTS (SELECT 1 FROM mench.links s WHERE s.type = $2 AND s.entity_in = $1 AND s.intent_in = p.id AND s.num = $3 AND s.entity_out IS NULL AND s.intent_out IS NULL) ORDER BY p.id DESC LIMIT 12`, [me.id, dk.type, app.id]);
+    const waiting = await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, 'p.body': mench.SOME, if: `${SIGNED} AND ${ASKS('p', k.form)} AND NOT EXISTS (SELECT 1 FROM mench.links s WHERE s.type = :type AND s.entity_in = :me AND s.intent_in = p.id AND s.num = :app AND s.entity_out IS NULL AND s.intent_out IS NULL)`, given: { type: dk.type, me: me.id, app: app.id } }, 'DISTINCT p.id, p.hashtag', 'p.id DESC', 12);
     let made = 0;
     for (const p of waiting) { const st = await standing(site, me.id, p.hashtag); if (st.complete) made += await d.keep(site, me.id, p.id, 'agreements'); }
     return made;
@@ -223,7 +222,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   // intent for any of its signers (`by`, a handle).
   async function one(site, me, tag, by = '') {
     const form = await formId();
-    const [p] = form ? await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS changed FROM mench.intents p WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL AND ${ASKS('p', form)}`, [String(tag || '').replace(/^#/, '')]) : [];
+    const [p] = form ? await mench.intents(q, { named: String(tag || '').replace(/^#/, ''), body: mench.SOME, if: ASKS('p', form) }, `p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS changed`) : [];
     if (!p) return null;
     await nameTitles([p]);
     await settle(site, me).catch(() => 0);
@@ -252,12 +251,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     if (!me || me.viaKey) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const form = await formId(), none = () => new Refuse(Sx('SayThatSignatureIsNotYoursToTakeBack', "That signature is not yours to take back"));
     if (!/^\d{1,18}$/.test(String(id || '')) || !form) throw none();
-    const [l] = await q(`SELECT l.id, l.entity_in, l.intent_in, p.creator, p.id AS pid FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.id = $1 AND ${SIGNED} AND ${ASKS('p', form)}`, [N(id)]);
+    const [l] = await mench.links(q, { with: { p: 'intent_in' }, id: N(id), if: `${SIGNED} AND ${ASKS('p', form)}` }, 'l.id, l.entity_in, l.intent_in, p.creator, p.id AS pid');
     if (!l) throw none();
     if (N(l.entity_in) !== me.id && N(l.creator) !== me.id && !isAdmin(me) && !(await manages(me, { id: l.pid, creator: l.creator }))) throw none();
     return write(async run => {
-      const all = await run(`SELECT l.id FROM mench.links l WHERE l.intent_in = $1 AND l.entity_in = $2 AND ${SIGNED} ORDER BY l.id`, [l.intent_in, l.entity_in]);
-      for (const x of all) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, x.id]);
+      const all = await mench.links(run, { intent_in: l.intent_in, entity_in: l.entity_in, if: SIGNED }, 'l.id', 'l.id');
+      for (const x of all) await mench.takeBack(run, site.id, me.id, x.id);
       const gone = drive() ? await drive().unkeep(site, me.id, N(l.entity_in), l.intent_in, 'agreements', run) : 0;      // and it is no longer a whole agreement in their Drive
       return { ok: true, chains: all.length + gone };
     });

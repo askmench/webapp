@@ -143,7 +143,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
       if (/AS kind,/.test(sql)) return rows.map(r => ({ began: '1.1', ...r }));
       if (/k\.entity_in = \$3/.test(sql) && args[2] === 53) return [100, 101, 102].map(intent => ({ intent, u: 31 }));
       if (/k\.entity_in = \$3/.test(sql) && args[2] === 54) return [{ intent_in: 101, entity_in: 77 }, { intent_in: 102, entity_in: 78 }];      // the reservation each review is about
-      if (/l\.entity_in = ANY\(\$1::bigint\[\]\) AND l\.type = \$2 AND l\.intent_in IS NOT NULL/.test(sql)) return [{ entity_in: 77, intent_in: 100 }];      // and the conversation about the same one
+      if (/l\.entity_in = ANY\(\$1::bigint\[\]\) AND l\.type = \d+ AND l\.intent_in IS NOT NULL/.test(sql)) return [{ entity_in: 77, intent_in: 100 }];      // and the conversation about the same one
       if (/SELECT id, (hashtag, )?creator, body FROM mench\.intents/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[' + (id === 100 ? '→' : '←') + ' 2026-12-01 10:00 UTC · Guest · Airbnb]\nHello' }));
       if (/SELECT id, hashtag FROM mench\.intents/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id }));
       return [];

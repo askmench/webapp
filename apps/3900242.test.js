@@ -1,7 +1,7 @@
 // Mappings, a tab of Listings (apps/3900242.js): what ties listings and where it comes from, which are one rental unit or look like one, who may say so, and what is written. On a stand-in ledger. Run: node apps/3900242.test.js
 // What Mench is: https://mench.com/about
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), app = require('./3900242');
+const assert = require('assert'), fs = require('fs'), path = require('path'), app = require('./3900242'), { writes } = require('../tools/standin');
 class Say extends Error {} class Refuse extends Error {}
 const SITE = { id: 9 }, ME = { id: 7 }, size = (beds, baths) => ({ up: 0, beds, baths, guests: 2, where: 'Vancouver', pic: '' });
 // a flat listed three times, a house with two rooms that are let by themselves too, and a building of units
@@ -11,8 +11,7 @@ const names = homes => homes.map(home => home.map(l => l.t));
 const tie = (kind, a, b, by = 80) => ({ kind, a, b, by }), price = (a, b) => tie('MirrorPricing', a, b, 81), closes = (a, b) => tie('CalendarSync', a, b), ID = { SameRentalUnit: 5 }, kindOf = v => Object.keys(ID).find(k => '@' + ID[k] === v);
 function world({ any = true, read = [], ends = [], priced = [] } = {}) {
   const links = []; let id = 100;
-  const run = async (sql, args) => { if (!/mench\.append/.test(sql)) return { rows: [] };
-    if (args[6]) links.find(l => l.id === args[6]).gone = true; else links.push({ id: ++id, by: args[1], type: args[2], a: args[3], b: args[4], value: args[5] }); return { rows: [] }; };
+  const run = async (sql, args) => ({ rows: writes(sql, args, c => { if (c.voids) links.find(l => l.id === c.voids).gone = true; else links.push({ id: ++id, by: c.by, type: c.type, a: c.entity_in, b: c.entity_out, value: c.value }); return id; }) || [] });
   const live = () => links.filter(l => !l.gone), ties = () => live().map(l => ({ id: l.id, ...tie(kindOf(l.value), l.a, l.b, l.by) })), got = async () => ({ any, listings: LISTINGS.map(l => ({ ...l })), ties: ties() });
   const by = new Map([[80, { handle: 'GuestyHere', name: 'Guesty Here', cover: '', app: 'Guesty' }], [81, { handle: 'PricesHere', name: 'Prices Here', cover: '', app: 'PriceLabs' }], [7, { handle: 'Ana', name: 'Ana', cover: '', app: '' }]]);
   const at = app({ q: async () => [], pool: { connect: async () => ({ query: run, release() {} }) }, pub: { Say, Refuse }, born: { idOf: async (q, h) => ID[h] || 0 }, portfolio: { payouts: got, linked: async () => ({ ...(await got()), ends, by, priced: [...read, ...priced].filter(l => l.kind === 'MirrorPricing'), over: new Map(LISTINGS.filter(l => l.up).map(l => [l.id, l.up])), called: id => ({ 40: 'Building', 50: 'Annex' }[id] || LISTINGS.find(l => l.id === id).t), links: [...read, ...ties()] }) } });

@@ -10,6 +10,7 @@
      tree(q, handle, deep) an entity with `kids`, what stands under it, and under those, `deep` levels down
      called(q, ids)        every name each was ever called, today's too: how a word met yesterday still finds it after a rename
    An entity: { id, born, handle, name, cover, about, bio }: `about` is the first line of its description, `bio` all of it. */
+const mench = require('./ledger');
 const born = require('./born'), { UNDER } = require('./ledgerorder');
 const { INCLUDE, ENTITY } = require('./ids');
 const N = Number;
@@ -18,15 +19,14 @@ const shaped = r => ({ id: N(r.id), born: String(r.born || ''), handle: r.handle
 /** @param {Mench.Query} q @param {string[]} handles @returns {Promise<Record<string, any>>} */
 async function named(q, handles) {
   const at = await born.idsOf(q, handles), ids = [...new Set(Object.values(at))].sort((a, b) => a - b), out = {};
-  const byId = new Map((ids.length ? await q(`SELECT u.id, u.handle, u.name, u.cover, u.bio FROM mench.entities u WHERE u.id = ANY($1::bigint[])`, [ids]) : []).map(r => [N(r.id), r]));
+  const byId = new Map((ids.length ? await mench.entities(q, { id: ids }, 'u.id, u.handle, u.name, u.cover, u.bio') : []).map(r => [N(r.id), r]));
   for (const [h, id] of Object.entries(at)) if (byId.has(id)) out[h] = shaped({ ...byId.get(id), born: h });
   return out;
 }
 /** @param {Mench.Query} q @param {number[]} ids @returns {Promise<Map<number, any[]>>} */
 async function lists(q, ids) {
   const out = new Map(ids.map(id => [N(id), []]));
-  if (ids.length) for (const r of await q(`SELECT l.entity_in AS list, u.id, u.handle, u.name, u.cover, u.bio, l.value, ${born.BORN('u')} AS born FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
-    WHERE l.entity_in = ANY($1::bigint[]) AND l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.entity_in, ${UNDER('l')}`, [ids])) { const at = out.get(N(r.list)); if (!at.some(x => x.id === N(r.id))) at.push(shaped({ ...r, value: r.value || '' })); }
+  if (ids.length) for (const r of await mench.links(q, { with: { u: 'entity_out' }, entity_in: ids, type: INCLUDE, alone: true }, `l.entity_in AS list, u.id, u.handle, u.name, u.cover, u.bio, l.value, ${born.BORN('u')} AS born`, `l.entity_in, ${UNDER('l')}`)) { const at = out.get(N(r.list)); if (!at.some(x => x.id === N(r.id))) at.push(shaped({ ...r, value: r.value || '' })); }
   return out;
 }
 const under = async (q, id) => N(id) ? (await lists(q, [N(id)])).get(N(id)) : [];
@@ -39,7 +39,7 @@ async function tree(q, handle, deep = 1) {
 /** @param {Mench.Query} q @param {number[]} ids @returns {Promise<Map<number, string[]>>} */
 async function called(q, ids) {
   const out = new Map(ids.map(id => [N(id), []]));
-  if (ids.length) for (const r of await q(`SELECT DISTINCT c.entity_in AS id, split_part(c.value, E'\n', 3) AS name FROM mench.chains c WHERE c.entity_in = ANY($1::bigint[]) AND c.type = ${ENTITY} AND c.entity_out IS NULL AND c.intent_in IS NULL AND c.value IS NOT NULL`, [ids])) {
+  if (ids.length) for (const r of await mench.chains(q, { entity_in: ids, type: ENTITY, entity_out: mench.NONE, intent_in: mench.NONE, value: mench.SOME }, `DISTINCT c.entity_in AS id, split_part(c.value, E'\n', 3) AS name`)) {
     const at = out.get(N(r.id)), name = String(r.name || '').replace(/\s+/g, ' ').trim(); if (at && name) at.push(name); }
   return out;
 }

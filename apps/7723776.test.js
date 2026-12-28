@@ -18,9 +18,9 @@ function ledger() {
   const born = Object.fromEntries(Object.values(entities).map(u => [u.handle.toLowerCase(), u.id])), intents = { 501: ['DeepClean', 'Deep clean at @10 every Friday', 2], 503: ['MyNote', 'Deep clean takes four hours\n@10\n;@1', 1] };      // id: [hashtag, body, creator]
   const q = async (sql, args = []) => {
     if (Array.isArray(args[0]) && typeof args[0][0] === 'string') return args[0].map(h => born[String(h).toLowerCase()] ? { id: born[String(h).toLowerCase()], handle: String(h), born: String(h).toLowerCase() } : null).filter(Boolean);
-    if (/SELECT id, hashtag, body, creator, version FROM mench\.intents WHERE lower\(hashtag\)/.test(sql)) { const e = Object.entries(intents).find(([, p]) => p[0].toLowerCase() === String(args[0]).toLowerCase()); return e ? [{ id: Number(e[0]), hashtag: e[1][0], body: e[1][1], creator: e[1][2], version: 9000 + Number(e[0]) }] : []; }
-    if (/SELECT id FROM mench\.entities WHERE lower\(handle\) = lower\(\$1\)/.test(sql)) { const id = born[String(args[0]).toLowerCase()]; return id ? [{ id }] : []; }
-    return /FROM mench\.entities WHERE id = \$1/.test(sql) && entities[args[0]] ? [entities[args[0]]] : [];
+    if (/SELECT id, hashtag, body, creator, version FROM mench\.intents p WHERE lower\(p\.hashtag\)/.test(sql)) { const e = Object.entries(intents).find(([, p]) => p[0].toLowerCase() === String(args[0]).toLowerCase()); return e ? [{ id: Number(e[0]), hashtag: e[1][0], body: e[1][1], creator: e[1][2], version: 9000 + Number(e[0]) }] : []; }
+    if (/SELECT id FROM mench\.entities u WHERE lower\(u\.handle\) = \$1/.test(sql)) { const id = born[String(args[0]).toLowerCase()]; return id ? [{ id }] : []; }
+    return /FROM mench\.entities u WHERE u\.id = \$1/.test(sql) && entities[args[0]] ? [entities[args[0]]] : [];
   };
   return { entities, q };
 }

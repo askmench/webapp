@@ -23,6 +23,7 @@
 //   what it costs  no token of the member's and none of Mench's: no AI app is asked. What the agent itself spends is
 //                  its maker's to say. An agent that did not answer is noted like an AI app that did not (@FailedAnswer)
 'use strict';
+const mench = require('../ledger');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const { PmsError } = require('./43017');
 const guardRules = require('../guard'), harness = require('../harness');
@@ -78,8 +79,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
   // The record an answer of this connection carries, when the member replies to it: the task and the context its agent gave.
   async function recordAt(me, connId, intents) {
     const type = await typeOf(); if (!type || !intents.length) return null;
-    const [r] = await q(`SELECT l.id, l.entity_in AS conn, l.intent_out AS intent, l.creator AS member, l.num, l.value, c.domain, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id
-      WHERE l.type = $1 AND l.entity_in = $2 AND l.intent_out = ANY($3::bigint[]) AND l.creator = $4 AND l.num = ANY($5) AND l.intent_in IS NULL AND l.entity_out IS NULL ORDER BY l.id + 0 DESC LIMIT 1`, [type, connId, intents, me.id, [STATE.answered, STATE.asks]]);
+    const [r] = await mench.links(q, { with: { c: 'id' }, type, entity_in: connId, intent_out: intents, creator: me.id, num: [STATE.answered, STATE.asks], intent_in: mench.NONE, entity_out: mench.NONE }, 'l.id, l.entity_in AS conn, l.intent_out AS intent, l.creator AS member, l.num, l.value, c.domain, c.time', 'l.id + 0 DESC', 1);
     return r ? recordOf(r) : null;
   }
   // The words of an intent for one agent, as they would be sent now.
@@ -94,13 +94,13 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
     const t = await pub.types(q), kinds = (t.kinds.find(k => k.key === 'mentions') || { types: [] }).types.map(x => x.id);
     // an edited intent asks only the agents its edit added, as ai.js does (`intent.added`, publish.js); a new intent asks all it names
     const only = intent && intent.added ? { entities: (intent.added.entities || []).map(N), intents: (intent.added.intents || []).map(N) } : null;
-    const refs = (await q(`SELECT DISTINCT entity_in FROM mench.links WHERE intent_in = $1 AND entity_in IS NOT NULL AND type = ANY($2) AND entity_out IS NULL`, [intent.id, kinds])).map(r => N(r.entity_in)).filter(id => !only || only.entities.includes(id));
-    const above = (await q(`SELECT DISTINCT o.id, o.creator FROM mench.links l JOIN mench.intents o ON o.id = l.intent_out WHERE l.intent_in = $1 AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL`, [intent.id, REPLY])).filter(r => !only || only.intents.includes(N(r.id)));
+    const refs = (await mench.links(q, { intent_in: intent.id, entity_in: mench.SOME, type: kinds, entity_out: mench.NONE }, 'DISTINCT entity_in')).map(r => N(r.entity_in)).filter(id => !only || only.entities.includes(id));
+    const above = (await mench.links(q, { with: { p: 'intent_out' }, intent_in: intent.id, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE }, 'DISTINCT p.id, p.creator')).filter(r => !only || only.intents.includes(N(r.id)));
     const ids = [...new Set([...refs, ...above.map(r => N(r.creator))])];
     if (!ids.length) return out;
     const agents = (await agentsAmong(me, ids)).slice(0, MOST.each);
     if (!agents.length) return out;
-    const [p] = await q(`SELECT p.id, p.hashtag, p.body, p.creator FROM mench.intents p WHERE p.id = $1`, [intent.id]);
+    const [p] = await mench.intents(q, { id: intent.id }, 'p.id, p.hashtag, p.body, p.creator');
     if (!p || N(p.creator) !== N(me.id)) return out;
     p.body = await openBody(p, me);                         // a limited intent is read only by those it is for
     if (p.body === null) return out;
@@ -132,7 +132,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
 
   // An agent did not answer: noted at the intent like an AI app that did not, and its waiting record let go.
   async function fail(site, me, p, conn, kind, rec, why = '') {
-    if (rec) await write(async run => { const [still] = await run(`SELECT id FROM mench.links WHERE id = $1`, [rec.link]); if (still) await add(run, site, me.id, VOID, { voids: rec.link }); }).catch(() => {});
+    if (rec) await write(async run => { const [still] = await mench.links(run, { id: rec.link }, 'id'); if (still) await add(run, site, me.id, VOID, { voids: rec.link }); }).catch(() => {});
     await failedAt(site, me, p.id, conn.id, conn.handle, kind);
     log('[a2a] @' + conn.handle + ' did not answer #' + p.hashtag + ' for member ' + me.id + ' (' + kind + (why ? ': ' + String(why).slice(0, 200) : '') + ')');
     return 'dropped';
@@ -146,13 +146,13 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
     if (got.over) return settle(site, me, p, conn, null, got, mark);
     if (!got.id) return fail(site, me, p, conn, 'error', null, 'a task with no id');
     const type = await typeOf(); if (!type) return fail(site, me, p, conn, 'error', null, 'this ledger is not ready');
-    const [row] = await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_out => $5, p_num => $6, p_value => $7) AS id`, [site.id, me.id, type, conn.id, p.id, STATE.waiting, valueOf(got, mark)]);
-    const rec = { link: N(row.id), conn: N(conn.id), intent: N(p.id), member: N(me.id), state: STATE.waiting, task: got.id, context: got.context, mark, since: now() };
+    const link = await mench.write(q, site.id, me.id, type, { entity_in: conn.id, intent_out: p.id, num: STATE.waiting, value: valueOf(got, mark) });
+    const rec = { link, conn: N(conn.id), intent: N(p.id), member: N(me.id), state: STATE.waiting, task: got.id, context: got.context, mark, since: now() };
     polling.add(rec.link);
     try {
       for (const ms of MOST.steps) {
         await sleep(ms);
-        if (!(await q(`SELECT id FROM mench.links WHERE id = $1`, [rec.link])).length) return '';      // settled meanwhile
+        if (!(await mench.links(q, { id: rec.link }, 'id')).length) return '';      // settled meanwhile
         let t = null; try { t = await client.task(got.id); } catch (e) { if (e instanceof PmsError && e.kind === 'missing') return fail(site, me, p, conn, 'error', rec, e.message); t = null; }
         if (t && t.over) return settle(site, me, p, conn, rec, t, mark);
       }
@@ -172,7 +172,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
       if (keep === null || !type) return await fail(site, me, p, conn, 'error', rec, 'a limit an answer could not keep');
       // an answer written a moment ago by another turn of this (a restart between the intent and its record): the record follows it, and nothing is written twice
       let done = null;
-      if (rec) { const [had] = await q(`SELECT a.id, a.hashtag FROM mench.links l JOIN mench.intents a ON a.id = l.intent_in JOIN mench.chains c ON c.id = a.id WHERE l.intent_out = $1 AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND a.creator = $3 AND c.time >= $4 ORDER BY a.id LIMIT 1`, [p.id, REPLY, conn.id, new Date(rec.since - 1000)]); if (had) done = { id: N(had.id), hashtag: had.hashtag }; }
+      if (rec) { const [had] = await mench.links(q, { with: { p: 'intent_in', c: 'p.id' }, intent_out: p.id, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.creator': conn.id, 'c.time': { from: new Date(rec.since - 1000) } }, 'p.id, p.hashtag', 'p.id', 1); if (had) done = { id: N(had.id), hashtag: had.hashtag }; }
       if (!done) {
         // the member's masks, put back where the intent would be masked today as it was when it was sent
         const g = await guardOf(me, await spacesFor(me, p.id));
@@ -195,8 +195,8 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
       }
       // the record: let go where it waited, and written at the answer, where a reply to it finds the conversation
       await write(async run => {
-        if (rec) { const [still] = await run(`SELECT id FROM mench.links WHERE id = $1`, [rec.link]); if (still) await add(run, site, me.id, VOID, { voids: rec.link }); }
-        if (got.id || got.context) await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_out => $5, p_num => $6, p_value => $7)`, [N(site.id), me.id, type, conn.id, N(done.id), got.state === 'input' ? STATE.asks : STATE.answered, valueOf(got, mark)]);
+        if (rec) { const [still] = await mench.links(run, { id: rec.link }, 'id'); if (still) await add(run, site, me.id, VOID, { voids: rec.link }); }
+        if (got.id || got.context) await mench.write(run, N(site.id), me.id, type, { entity_in: conn.id, intent_out: N(done.id), num: got.state === 'input' ? STATE.asks : STATE.answered, value: valueOf(got, mark) });
       });
       log('[a2a] @' + conn.handle + ' answered #' + p.hashtag + ' for member ' + me.id + ' (' + got.state + '), as #' + done.hashtag);      // who answered what, never what was said
       return 'answered';
@@ -206,13 +206,12 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
   // The tasks agents are still working at, as the ledger holds them: the waiting records, oldest first.
   async function waiting() {
     const type = await typeOf(); if (!type) return [];
-    return (await q(`SELECT l.id, l.entity_in AS conn, l.intent_out AS intent, l.creator AS member, l.num, l.value, c.domain, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id
-      WHERE l.type = $1 AND l.num = $2 AND l.entity_in IS NOT NULL AND l.intent_out IS NOT NULL AND l.intent_in IS NULL AND l.entity_out IS NULL ORDER BY l.id LIMIT 200`, [type, STATE.waiting])).map(recordOf).filter(r => r.task);
+    return (await mench.links(q, { with: { c: 'id' }, type, num: STATE.waiting, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE, entity_out: mench.NONE }, 'l.id, l.entity_in AS conn, l.intent_out AS intent, l.creator AS member, l.num, l.value, c.domain, c.time', 'l.id', 200)).map(recordOf).filter(r => r.task);
   }
   // One waiting task looked at: 'answered', 'dropped', or '' while its agent still works. `me`: the member who asked.
   async function lookAt(site, me, run) {
     if (polling.has(run.link) || settling.has(run.conn + ':' + run.intent)) return '';      // this server is asking about it itself right now
-    const r = await pms.reach(run.conn).catch(() => null), [p] = await q(`SELECT p.id, p.hashtag, p.body, p.creator FROM mench.intents p WHERE p.id = $1`, [run.intent]);
+    const r = await pms.reach(run.conn).catch(() => null), [p] = await mench.intents(q, { id: run.intent }, 'p.id, p.hashtag, p.body, p.creator');
     const late = now() - run.since > MOST.day;
     if (!p || N(p.creator) !== N(me.id)) return fail(site, me, { id: run.intent, hashtag: p ? p.hashtag : String(run.intent) }, { id: run.conn, handle: r ? r.conn.handle : '-' }, 'error', run, 'its intent is gone');
     if (!r || N(r.conn.creator) !== N(me.id)) return fail(site, me, p, { id: run.conn, handle: '-' }, 'error', run, 'its connection is gone');

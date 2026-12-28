@@ -14,6 +14,7 @@
 // names the repository, or the GitHub connection where that reaches one repository, with Read and write. It may name an AI model;
 // else the writer's default one answers.
 'use strict';
+const mench = require('../ledger');
 const vm = require('vm');
 const { INTENT, ENTITY } = require('../ids');
 const { ANSWERS } = require('../readers');
@@ -86,7 +87,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
   }
   // the AI model the loop names, else the one that answers for its writer
   async function modelOf(me, loop) {
-    for (const r of await q(`SELECT u.handle FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id`, [loop.intent])) {
+    for (const r of await mench.links(q, { with: { u: 'entity_in' }, intent_in: loop.intent, entity_out: mench.NONE, intent_out: mench.NONE }, 'u.handle', 'l.id')) {
       const d = await ai.resolveModel(me, r.handle);
       if (d && d.how === 'chosen') return d;
     }
@@ -96,8 +97,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
   }
   // Mench's rules as the ledger has them now, as text: found by the hashtag they were born with
   async function rulesOf(site, me) {
-    const [r] = await q(`SELECT p.hashtag FROM mench.intents p WHERE p.id = (SELECT min(c.id) FROM mench.chains c WHERE c.type IN (${INTENT}, ${ENTITY})
-      AND lower(left(split_part(c.value, E'\\n', 1), 130)) = $1 AND c.type = ${INTENT} AND c.intent_in = c.id)`, [RULES]);
+    const [r] = await mench.intents(q, { if: `p.id = (SELECT min(c.id) FROM mench.chains c WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = :rules AND c.type = ${INTENT} AND c.intent_in = c.id)`, given: { rules: RULES } }, 'p.hashtag');
     const read = r ? await documents.read(site, r.hashtag, me).catch(() => null) : null;
     return read ? documents.markdown(read, 'https://' + site.host).slice(0, 30000) : '';
   }
@@ -109,16 +109,15 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     const open = (await client.call('GET', client.rp(full) + '/pulls?state=open&per_page=100') || []).find(p => String((p.head && p.head.ref) || '').startsWith(BRANCH));
     if (open) return { found: [Sx('SayPullRequestWaitsToBeMergedOrClosedSoNoAIMode0d5t', "pull request #{} waits to be merged or closed, so no {AI model} was asked: {}", N(open.number), String(open.html_url || ''))], trouble };
     const model = await modelOf(me, loop), rules = await rulesOf(site, me);
-    const [says] = await q(`SELECT value FROM mench.links WHERE intent_in = $1 AND entity_in = $2 AND entity_out IS NULL AND intent_out IS NULL ORDER BY id LIMIT 1`, [loop.intent, check]);
+    const [says] = await mench.links(q, { intent_in: loop.intent, entity_in: check, entity_out: mench.NONE, intent_out: mench.NONE }, 'value', 'id', 1);
     // the parts read so far: the write-ups under this loop that reference @CodeCheck
-    const [{ n }] = await q(`SELECT count(*)::int AS n FROM mench.links a WHERE a.type = $1 AND a.intent_out = $2
-      AND EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = a.intent_in AND m.entity_in = $3 AND m.entity_out IS NULL AND m.intent_out IS NULL)`, [ANSWERS[0], loop.intent, check]);
+    const [{ n }] = await mench.links(q, { type: ANSWERS[0], intent_out: loop.intent, if: 'EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = l.intent_in AND m.entity_in = :check AND m.entity_out IS NULL AND m.intent_out IS NULL)', given: { check } }, 'count(*)::int AS n');
     const tree = await client.tree(full, await client.head(full, base)), all = partsOf(tree.files), each = Math.min(READS.most, parseInt(says && says.value, 10) || READS.usual, all.length);
     // each run goes on where the parts read before it ended, and begins again after the last part
     const read = Array.from({ length: each }, (_, i) => all[(n + i) % all.length]);
     let files = new Map();
     for (const path of [...read.map(u => u.path), 'tray.js']) if (!files.has(path) && tree.files.has(path)) files.set(path, await client.blob(full, tree.files.get(path).sha));
-    const reply = (await types()).byId.get(ANSWERS[0]), mark = reply ? (reply.prefix || '') + reply.sign : '', [about] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [check]);
+    const reply = (await types()).byId.get(ANSWERS[0]), mark = reply ? (reply.prefix || '') + reply.sign : '', [about] = await mench.entities(q, { id: check }, 'handle');
     const answers = await Promise.all(read.map(async u => {
       let answer = null;
       try {

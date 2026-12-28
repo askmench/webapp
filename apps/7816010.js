@@ -20,6 +20,7 @@
    What a month comes to: the homeowner's payout (Owner Revenue, as the PMS works it out) of every confirmed stay whose check-in
    is in that month, whole, less the rent and the hydro of a month. What is not set is zero. The rent and the hydro are what
    they are today, for each of the months shown. */
+const mench = require('../ledger');
 const together = require('../together'), { homesOf, headsOf } = require('./3900242');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
 const { INCLUDE, VOID } = require('../ids');
@@ -78,7 +79,7 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
   // The number beside the tab: the listings this member looks after that are rented from a landlord. null while their listings are still being read
   async function count(me) { const at = me.viaKey ? null : await ids(); if (!at) return 0; const all = await read(me, { mark: at.mark }, { wait: 3000 }); return all ? rented(all.homes) : null; }
 
-  const chain = (run, site, me, c) => run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6, p_voids => $7)`, [N(site.id), N(me.id), c.voids ? VOID : INCLUDE, c.a ?? null, c.b ?? null, c.v ?? null, c.voids ?? null]);
+  const chain = (run, site, me, c) => mench.write(run, site.id, me.id, c.voids ? VOID : INCLUDE, { entity_in: c.a, entity_out: c.b, value: c.v, voids: c.voids });
   // { do: 'choose', on: [handles], off: [handles], confirmed }: which homes are rented from a landlord, each by any of its listings. One taken off keeps its terms on the ledger: chosen again, they are there again
   // { do: 'set', listing, what: 'rent' | 'hydro' | 'deposit' | 'landlord', value }: one of the terms of one of them; an empty value takes it back
   async function act(site, me, body = {}) {

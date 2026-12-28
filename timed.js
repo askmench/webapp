@@ -5,7 +5,7 @@
 // x-timing: plan the log says besides how the database went about the longest of them ([plan]).
 'use strict';
 // what stands between the line that asks and the database: the files and the functions of the server's own way to it
-const BETWEEN = ['memory.js:', 'applayer.js:', 'timed.js:', 'node:', 'node_modules', 'asking (', 'ask (', 'q (', 'counted (', 'countOf ('];
+const BETWEEN = ['ledger.js:', 'memory.js:', 'applayer.js:', 'timed.js:', 'node:', 'node_modules', 'asking (', 'ask (', 'q (', 'counted (', 'countOf ('];
 /** @param {Error} e */
 const lineOf = e => String(e.stack).split('\n').slice(1).filter(l => !BETWEEN.some(b => l.includes(b))).map(l => /((?:(?:apps|db|engine)[\\/])?[^()\s\\/]+\.js:\d+):\d+\)?$/.exec(l)).map(m => m && m[1]).filter(Boolean)[0] || 'the server';
 /** @typedef {{ sql: string, args: any[], at: number, from: string, ms: number | null }} Asked */

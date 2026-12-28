@@ -1,7 +1,7 @@
 // Send to a List: who may, who is left out and why, and how a long list goes out (tolist.js). Run: node --test tolist.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
-const assert = require('assert'), { test } = require('node:test');
+const assert = require('assert'), { fits, writes } = require('./tools/standin'), { test } = require('node:test');
 const make = require('./tolist'), mail = require('./mail');
 const T = { senttolist: 1, senttomember: 2, pmsaddress: 3, emailbounced: 4, emailreported: 5 }, EMAIL = 3288, PHONE = 4783, OFF = 26583;
 
@@ -12,22 +12,15 @@ function world({ people = 5, keeps = true, way = '', email = async () => '', ...
   for (let i = 1; i <= people; i++) { add({ type: 4230, entity_in: EMAIL, entity_out: i, value: 'p' + i + '@x.org' }); if (i % 2) add({ type: 4230, entity_in: PHONE, entity_out: i, value: '+1604555' + (1000 + i) }); }
   const run = (sql, a = []) => {
     const L = W.links, count = (id, by) => ({ sent: L.filter(l => l.type === 2 && l.num === id && l.value === by).length, n: L.filter(l => l.type === 2 && l.num === id && l.value !== by).length });
-    if (/FROM mench\.intents WHERE lower/.test(sql)) return [{ id: 50, hashtag: 'News', creator: 1 }];
-    if (/FROM mench\.entities WHERE id = \$1/.test(sql)) return [{ id: a[0], handle: 'Friends', name: 'Friends' }];
-    if (/l\.type = 1 AND/.test(sql)) return L.filter(l => l.type === 1 && (/intent_in = \$1/.test(sql) ? l.intent_in === a[0] : /creator = \$1/.test(sql) ? l.creator === a[0] : !/\n[a-z]/.test(l.value))).sort((x, y) => y.id - x.id);
+    if (/FROM mench\.intents p WHERE lower/.test(sql)) return [{ id: 50, hashtag: 'News', creator: 1 }];
+    if (/FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) return [{ id: a[0], handle: 'Friends', name: 'Friends' }];
     if (/count\(\*\) FILTER/.test(sql)) return [count(a[0], a[1])];
     if (/OFFSET 99/.test(sql)) return L.filter(l => l.type === 2 && l.num === a[0] && l.value === 'email').slice(99, 100);
-    if (/count\(DISTINCT b\.entity_out\)/.test(sql)) return [{ n: W.bounced || 0 }];
-    if (/SELECT 1 FROM mench\.links WHERE type = 2/.test(sql)) return L.filter(l => l.type === 2 && l.num === a[0] && l.entity_out === a[1]);
-    if (/SELECT entity_out, value FROM mench\.links WHERE type = 2/.test(sql)) return L.filter(l => l.type === 2 && l.num === a[0]);
-    if (/SELECT entity_out FROM mench\.links WHERE type = 2 AND intent_in/.test(sql)) return L.filter(l => l.type === 2 && l.intent_in === a[0] && l.value === a[1]);
-    if (/l\.entity_in = \$1 AND l\.entity_out = ANY/.test(sql)) return L.filter(l => l.entity_in === a[0] && a[1].includes(l.entity_out)).reverse();
-    if (/l\.entity_in = ANY\(\$2/.test(sql)) return L.filter(l => a[0].includes(l.entity_out) && a[1].map(Number).includes(l.entity_in));
-    if (/l\.entity_in = 4783/.test(sql)) return L.filter(l => l.entity_in === PHONE && l.entity_out === a[0]);
+    if (/count\(DISTINCT l\.entity_out\)/.test(sql)) return [{ n: W.bounced || 0 }];
+    if (/FROM mench\.links l/.test(sql)) return L.filter(fits(sql, a)).reverse();
     return [];
   };
-  const client = { query: async (sql, a) => { if (!/mench\.append/.test(sql)) return { rows: [] }; const [site, creator, type, entity_in, entity_out, intent_in, num, value, voids] = a;
-    if (voids) W.links.splice(W.links.findIndex(l => l.id === voids), 1); return { rows: [{ id: type === 44395 ? 0 : add({ site, creator, type, entity_in, entity_out, intent_in, num, value }) }] }; }, release() {} };
+  const client = { query: async (sql, a) => ({ rows: writes(sql, a, ({ by: creator, voids, ...c }) => { if (voids) { W.links.splice(W.links.findIndex(l => l.id === voids), 1); if (c.type === 44395) return 0; } return add({ creator, ...c }); }) || [] }), release() {} };
   W.list = make({ q: async (sql, a) => run(sql, a), pool: { connect: async () => client }, born: { idsOf: async () => T }, spaces: { now: async () => ({ byId: new Map() }), of: async () => ({ runs: new Set() }) }, Say: class extends Error {}, home: 9,
     reach: { WHY: { off: 'off', all: 'all', kind: 'kind', one: 'one', nomail: 'nomail', noaddress: 'noaddress' }, heldOf: async () => W.held, gone: async () => W.gone, silent: async () => W.silent },
     audience: async (me, id) => id === 7 ? Array.from({ length: people }, (x, i) => i + 1) : null, intentOf: async () => ({ hashtag: 'News', title: 'The camp opens', words: 'Bring water.', photos: [], on: [] }), quiet: () => ({ [OFF]: 0 }),

@@ -2,7 +2,7 @@
 // Who is in a space and what that opens is spaces.test.js. With a scratch PostgreSQL database named in MENCH_TEST_PG, what is
 // written is written on a real ledger too.
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path');
+const assert = require('assert'), { writes } = require('../tools/standin'), fs = require('fs'), path = require('path');
 const spaces = require('../spaces'), make = require('./5734145');
 const page = ['', '.move', '.space'].map(x => fs.readFileSync(path.join(__dirname, '5734145.page' + x + '.js'), 'utf8')).join('\n'), main = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 // The tree as the page keeps it (its own functions, cut out of it), over a list the server sent
@@ -24,14 +24,14 @@ function app(more = {}) {
   company(); const wrote = [], ids = { workspaces: 900, workspace: 901, subteam: 902, teamorder: 903, closedteams: 904, archivedtasks: 905, projectcurrency: 906, projectlanguage: 907 };
   let last = 5000;
   const run = async (sql, args = []) => {
-    if (/mench\.append\(/.test(sql)) { wrote.push({ by: args[1], type: args[2], from: args[3], to: args[4], num: args[5], value: args[6], voids: args[7] }); return [{ id: ++last }]; }
-    if (/FROM mench\.entities WHERE lower\(handle\) = lower\(\$1\)/.test(sql)) { const at = Object.entries({ ...P, ...T }).find(([h]) => h.toLowerCase() === String(args[0]).toLowerCase()); return at ? [{ id: at[1], handle: at[0], name: at[0], creator: 99 }] : []; }
-    if (/^SELECT id, handle, .* FROM mench\.entities WHERE id = ANY/.test(sql)) return Object.entries(P).filter(([, id]) => args[0].includes(id)).map(([handle, id]) => ({ id, handle, name: handle, cover: '' }));
+    const wrote1 = writes(sql, args, c => { wrote.push({ by: c.by, type: c.type, from: c.entity_in ?? null, to: c.entity_out ?? null, num: c.num ?? null, value: c.value ?? null, voids: c.voids ?? null }); return ++last; }); if (wrote1) return wrote1;
+    if (/= \$1 ORDER BY id LIMIT 1$/.test(sql) && args[0] === 'currency') return [{ id: 76 }];
+    if (/FROM mench\.entities u WHERE lower\(u\.handle\) = \$1/.test(sql)) { const at = Object.entries({ ...P, ...T }).find(([h]) => h.toLowerCase() === String(args[0]).toLowerCase()); return at ? [{ id: at[1], handle: at[0], name: at[0], creator: 99 }] : []; }
+    if (/^SELECT id, handle, .* FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return Object.entries(P).filter(([, id]) => args[0].includes(id)).map(([handle, id]) => ({ id, handle, name: handle, cover: '' }));
     if (/SELECT name, cover, bio FROM mench\.entities/.test(sql)) return [{ name: 'Space', cover: '', bio: '' }];
     if (/u\.name LIMIT/.test(sql)) return [{ id: 77, handle: 'CAD', name: 'Canadian dollar', cover: '' }];
-    if (/^SELECT id FROM mench\.entities WHERE lower\(handle\) = 'currency'/.test(sql)) return [{ id: 76 }];
-    if (/^SELECT id, entity_out FROM mench\.links WHERE type = \$1 AND entity_out = ANY/.test(sql) && args[0] === ids.subteam) return args[1].filter(id => (spaces.held().byId.get(id) || {}).up).map(id => ({ id: 4100 + id, entity_out: id }));
-    if (/^SELECT id FROM mench\.links WHERE entity_in = \$1 AND entity_out = \$2/.test(sql) && args[0] === ids.closedteams) return [{ id: 4200 }];
+    if (sql.startsWith('SELECT id, entity_out FROM mench.links l WHERE l.type = ' + ids.subteam + ' ')) return args[0].filter(id => (spaces.held().byId.get(id) || {}).up).map(id => ({ id: 4100 + id, entity_out: id }));
+    if (/^SELECT id FROM mench\.links l WHERE l\.entity_in = \$1 AND l\.entity_out = \$2/.test(sql) && args[0] === ids.closedteams) return [{ id: 4200 }];
     if (/^SELECT id, value FROM mench\.links/.test(sql)) return [{ id: 4000, value: args[1] === P.lou ? 'join' : 'member' }];
     return []; };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await run(sql, args) }), release() {} }) };

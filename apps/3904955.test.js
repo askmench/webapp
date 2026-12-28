@@ -30,13 +30,13 @@ function world(over = {}) {
       if (/pg_trigger/.test(sql)) return [{ on: 'O' }];
       if (/FROM \(SELECT id FROM mench\.links ORDER BY id DESC LIMIT 3000\)/.test(sql)) return [{ links: 0, entities: 0, intents: 0 }];
       if (/pg_proc/.test(sql)) return [{ there: 3, held: 0 }];
-      if (/SELECT id, time FROM mench\.chains ORDER BY id DESC LIMIT 1/.test(sql)) return [{ id: 507, time: new Date(T0 - 60000).toISOString() }];
+      if (/SELECT id, time FROM mench\.chains c ORDER BY id DESC LIMIT 1/.test(sql)) return [{ id: 507, time: new Date(T0 - 60000).toISOString() }];
       if (/NOT i\.indisvalid/.test(sql)) return [];
       if (/count\(\*\) AS n FROM pg_index/.test(sql)) return [{ n: 31 }];
       if (/max_connections/.test(sql)) return [{ used: 12, own: 9, most: 97, size: 3 * 1073741824 }];
       if (/pg_stat_activity/.test(sql)) return [];
       if (/SELECT p\.hashtag FROM mench\.intents/.test(sql)) return [{ hashtag: 'HelloWorld' }];
-      if (/FROM mench\.chains WHERE creator = \$1 LIMIT 1/.test(sql)) return [];      // nothing of a trial is left
+      if (/FROM mench\.chains c WHERE c\.creator = \$1 LIMIT 1/.test(sql)) return [];      // nothing of a trial is left
       return [{}];
     },
     get: async (p, opts = {}) => {
@@ -191,7 +191,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
   await test('the intent a visitor is shown is one everyone may read: a limited intent is never asked for', async () => {
     const { x, asked } = world(); await health(x).run();
     const a = asked.q.find(k => /SELECT p\.hashtag FROM mench\.intents/.test(k.sql));
-    assert.ok(a && /NOT EXISTS \(SELECT 1 FROM mench\.links l WHERE l\.intent_in = p\.id AND l\.type = ANY\(\$1::bigint\[\]\)\)/.test(a.sql) && a.args[0][0] === 43513, a && a.sql);
+    assert.ok(a && /NOT EXISTS \(SELECT 1 FROM mench\.links l WHERE l\.intent_in = p\.id AND l\.type = ANY\(\$2::bigint\[\]\)\)/.test(a.sql) && a.args[1][0] === 43513, a && a.sql);
   });
 
   await test('a page is its address answered as a page, or leading a visitor on', async () => {

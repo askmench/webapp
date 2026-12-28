@@ -16,6 +16,7 @@
 
    Until that day a parent's administrator could change nothing in the spaces under it, a subspace's could take it out with nobody's
    word, whoever made a space ran it for ever, and nobody could leave one by themselves. */
+const mench = require('../ledger');
 const often = require('../often');
 const together = require('../together');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
@@ -54,14 +55,13 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const out = await together(pool, work);
     moved(); return out;
   }
-  const add = async (run, site, me, type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`,
-    [site.id, me.id, type, c.entity_in ?? null, c.entity_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
+  const add = async (run, site, me, type, c) => await mench.write(run, site.id, me.id, type, { entity_in: c.entity_in, entity_out: c.entity_out, num: c.num, value: c.value, voids: c.voids });
   const take = (run, site, me, id) => add(run, site, me, VOID, { voids: N(id) });
 
   // entities by their ids, as a page shows them: Map(id → { id, handle, name, cover })
   async function named(list) {
     const want = [...new Set([...list].map(N).filter(Boolean))];
-    return new Map((want.length ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = ANY($1::bigint[])`, [want]) : []).map(u => [N(u.id), { id: N(u.id), handle: u.handle, name: u.name, cover: u.cover }]));
+    return new Map((want.length ? await mench.entities(q, { id: want }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { id: N(u.id), handle: u.handle, name: u.name, cover: u.cover }]));
   }
   const shown = t => ({ id: t.id, handle: t.handle, name: t.name, cover: t.cover });
   const find = spaces.find;
@@ -98,7 +98,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
   /* The spaces drawn at the top for a member: those with no space above them that they open. Everyone sees the spaces under one in
      the same order; the order of the ones at the top is each member's own, by the numbers on their links of the type
      @SpaceOrder, and what they never sorted stands after, as the list of spaces has it. [{ id, num, link }] */
-  const sorted = async me => { const at = await ids(); return new Map(!at.teamorder ? [] : (await q(`SELECT id, entity_out, num FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out IS NOT NULL AND ${BARE('mench.links')} ORDER BY id`, [at.teamorder, me.id])).map(l => [N(l.entity_out), { id: N(l.entity_out), num: N(l.num) || 0, link: N(l.id) }])); };
+  const sorted = async me => { const at = await ids(); return new Map(!at.teamorder ? [] : (await mench.links(q, { type: at.teamorder, entity_in: me.id, entity_out: mench.SOME, alone: true }, 'id, entity_out, num', 'id')).map(l => [N(l.entity_out), { id: N(l.entity_out), num: N(l.num) || 0, link: N(l.id) }])); };
   function top(p, how, mine) {
     const rows = [...p.byId.values()].filter(t => how.opens.has(t.id) && !spaces.above(p, t.id).some(a => how.opens.has(a))), own = t => mine.get(t.id) || { id: t.id, num: 0, link: 0 };
     const [sorted, rest] = [t => own(t).num, t => !own(t).num].map(f => rows.filter(f)), order = (list, at) => ledgerOrder.under(list.map(t => ({ ...at(t), t }))).map(x => own(x.t));      // (two with one number: the newer first, as in every list)
@@ -124,8 +124,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const p = await spaces.now(), how = await spaces.of(me), want = only ? [p.byId.get(only)] : (await brief(me)).map(t => p.byId.get(t.id));
     if (!want.length) return [];
     const at = await ids(), conns = await connections(me), who = await named(want.flatMap(t => [...t.people.keys()])), z = await zones.now(q);
-    const set = new Map(); for (const l of await q(`SELECT l.type, l.entity_in AS space, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = ANY($1::bigint[]) AND l.type = ANY($2::bigint[]) AND ${BARE('l')} ORDER BY l.id`,
-      [want.map(t => t.id), [at.projectcurrency, at.projectlanguage].map(N).filter(Boolean)])) set.set(N(l.type) + ':' + N(l.space), { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover });
+    const set = new Map(); for (const l of await mench.links(q, { with: { u: 'entity_out' }, entity_in: want.map(t => t.id), type: [at.projectcurrency, at.projectlanguage].map(N).filter(Boolean), alone: true }, `l.type, l.entity_in AS space, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover`, 'l.id')) set.set(N(l.type) + ':' + N(l.space), { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover });
     return want.map(t => ({ ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, up: t.up, runs: how.runs.has(t.id), role: how.in.get(t.id) || '', runners: [...spaces.runners(p, t.id)],
       members: [...t.people].map(([id, role]) => ({ ...who.get(id), role })).filter(m => m.id), currency: set.get(N(at.projectcurrency) + ':' + t.id) || null, language: set.get(N(at.projectlanguage) + ':' + t.id) || null,
       zone: { own: z.own(t.id), above: z.of(t.up), from: z.from(t.up) ? shown(p.byId.get(z.from(t.up))) : null },      // the one it says itself, and the one it goes by where it says none, with the space above it that says so (none: the site's)
@@ -204,7 +203,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
   }
   async function place(run, site, me, at, { hang, own, gone = [] }) {
     if ((hang.length && !at.subteam) || (own.length && !at.teamorder)) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
-    const had = new Map(); for (const l of hang.length ? await run(`SELECT id, entity_out FROM mench.links WHERE type = $1 AND entity_out = ANY($2::bigint[]) AND entity_in IS NOT NULL AND ${BARE('mench.links')} ORDER BY id`, [at.subteam, hang.map(x => x.id)]) : []) had.set(N(l.entity_out), [...(had.get(N(l.entity_out)) || []), N(l.id)]);
+    const had = new Map(); for (const l of hang.length ? await mench.links(run, { type: at.subteam, entity_out: hang.map(x => x.id), entity_in: mench.SOME, alone: true }, 'id, entity_out', 'id') : []) had.set(N(l.entity_out), [...(had.get(N(l.entity_out)) || []), N(l.id)]);
     let n = 0;
     for (const x of hang) { const old = had.get(x.id) || [];
       for (const l of x.up ? old.slice(0, -1) : old) { await take(run, site, me, l); n++; }
@@ -233,7 +232,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       if (name.length < 2) throw new Say(Sx('SayGiveTheSpaceAName', "Give the {space} a name"));
       if (want && (!/^[A-Za-z0-9]{1,55}$/.test(want) || !/[A-Za-z]/.test(want))) throw new Say(Sx('SayAHandleIsLettersAndDigitsWithAtLeastOneLette2u8b', "{A handle} is letters and digits, with at least one letter"));
       const mine = await sorted(me), out = await write(async run => {
-        if (want && (await run(`SELECT 1 FROM mench.entities WHERE lower(handle) = lower($1) LIMIT 1`, [want])).length) throw new Say(Sx('SayIsTaken0p99', "@{} is taken", want));
+        if (want && (await mench.entities(run, { named: want }, '1', '', 1)).length) throw new Say(Sx('SayIsTaken0p99', "@{} is taken", want));
         const handle = want || await freeHandle(run, name), id = await add(run, site, me, ENTITY, { value: '@' + handle + '\n' + (await coverOf(run, body.cover)) + '\n' + name + (body.bio ? '\n' + String(body.bio).replace(/\r/g, '').trim().slice(0, 2000) : '') });
         await add(run, site, me, IN, { entity_in: at.workspaces, entity_out: id });
         await add(run, site, me, IN, { entity_in: id, entity_out: me.id, value: 'admin' });
@@ -243,13 +242,13 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     // An entity that exists made a space, by whoever made it or a site administrator. It keeps its name and everything it holds; who
     // is placed under it is in it from then on, which is asked once more when there are some
     if (what === 'adopt') {
-      const h = bare(body.entity), [u] = h ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, creator FROM mench.entities WHERE lower(handle) = lower($1)`, [h]) : [];
+      const h = bare(body.entity), [u] = h ? await mench.entities(q, { named: h }, `id, handle, coalesce(nullif(name, ''), handle) AS name, creator`) : [];
       if (!u) throw new Say(Sx('SayNoEntityHasTheHandle0zc6', "No {entity} has the {handle} @{}", h.slice(0, 55)));
-      const id = N(u.id), had = p.byId.get(id), listed = !!had && (await q(`SELECT 1 FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = ${IN} AND ${BARE('l')} LIMIT 1`, [at.workspaces, id])).length > 0;
+      const id = N(u.id), had = p.byId.get(id), listed = !!had && (await mench.links(q, { entity_in: at.workspaces, entity_out: id, type: IN, alone: true }, '1', '', 1)).length > 0;
       if (id === me.id || await isMember(id)) throw new Say(Sx('SayAMemberIsNotMadeASpaceMakeASpaceAndAddThemTo0l5l', "{A member} is not made {a space}. Make {a space} and add them to it"));
       if (!how.boss && N(u.creator) !== me.id) only(Sx('SayOnlyWhoeverMadeOrAnAdministratorMakesItASpac4p34', "Only whoever made @{}, or {an administrator}, makes it {a space}", u.handle));
       if (listed) throw new Say(Sx('SayIsASpaceAlready03hz', "{} is {a space} already", u.name));
-      if (!had) { const [holds] = await q(`SELECT count(DISTINCT m.entity_out) AS n FROM mench.links m WHERE m.entity_in = $1 AND m.type = ${IN} AND m.entity_out IS NOT NULL AND m.entity_out <> $1 AND ${BARE('m')}`, [id]);
+      if (!had) { const [holds] = await mench.links(q, { entity_in: id, type: IN, entity_out: mench.SOME, alone: true, if: 'l.entity_out <> :id', given: { id } }, 'count(DISTINCT l.entity_out) AS n');
         if (N(holds.n) && body.confirmed !== true) return { ok: false, ask: Sx('SayAlreadyHoldsEntitiesAsASpaceTheOnesItsMakerO0of7', "{} already holds {} {entities}. As {a space}, the ones its maker or {an administrator} placed there are its {members}.", u.name, N(holds.n)) }; }
       const mine = await sorted(me);
       await write(async run => { await add(run, site, me, IN, { entity_in: at.workspaces, entity_out: id }); if (!had && N(u.creator) !== me.id) await add(run, site, me, IN, { entity_in: id, entity_out: me.id, value: 'admin' }); if (!had) await settle(run, id, mine); });
@@ -285,20 +284,20 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       if (t.closed === (what === 'close')) return { ok: true, already: true };
       if (what === 'close' && ![...t.people.values()].includes('admin')) throw new Say(Sx('SayGiveAnAdministratorOfItsOwnFirst1g29', "Give {} {an administrator} of its own first", t.name));
       await write(async run => { if (what === 'close') return add(run, site, me, IN, { entity_in: at.closedteams, entity_out: t.id });
-        for (const l of await run(`SELECT id FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = ${IN} AND ${BARE('mench.links')}`, [at.closedteams, t.id])) await take(run, site, me, l.id); });
+        for (const l of await mench.links(run, { entity_in: at.closedteams, entity_out: t.id, type: IN, alone: true }, 'id')) await take(run, site, me, l.id); });
       return done((what === 'close' ? 'closed' : 'opened') + ' space ' + t.id);
     }
     if (what === 'archive' || what === 'unarchive') {
       mustRun(t); if (!at.archivedtasks) throw new Say(Sx('SayArchivingIsBeingPreparedTryAgainInAMinute117y', "Archiving is being prepared. Try again in a minute"));
       if (t.archived === (what === 'archive')) return { ok: true, already: true, handle: t.handle, chains: 0 };
       const chains = await write(async run => { if (what === 'archive') { await add(run, site, me, at.archivedtasks, { entity_in: me.id, entity_out: t.id }); return 1; }
-        const rows = await run(`SELECT id FROM mench.links WHERE type = $1 AND entity_out = $2 AND entity_in IS NOT NULL AND ${BARE('mench.links')}`, [at.archivedtasks, t.id]); for (const l of rows) await take(run, site, me, l.id); return rows.length; });
+        const rows = await mench.links(run, { type: at.archivedtasks, entity_out: t.id, entity_in: mench.SOME, alone: true }, 'id'); for (const l of rows) await take(run, site, me, l.id); return rows.length; });
       return done((what === 'archive' ? 'put away' : 'brought back') + ' space ' + t.id, { handle: t.handle, chains });
     }
     // A new space like this one: its name (and "copy"), picture and description, and the same people, under the same space where
     // whoever makes it runs that one
     if (what === 'duplicate') {
-      mustRun(t); const up = t.up && how.runs.has(t.up) ? p.byId.get(t.up).handle : '', [u] = await q(`SELECT name, cover, bio FROM mench.entities WHERE id = $1`, [t.id]), out = await act(site, me, { do: 'new', under: up, name: Sx('SayCopy4hip', "{} copy", String(u.name).slice(0, MAY.name - 5)), cover: u.cover || '', bio: String(u.bio || '').split('\n').slice(0, 20).join('\n') });
+      mustRun(t); const up = t.up && how.runs.has(t.up) ? p.byId.get(t.up).handle : '', [u] = await mench.entities(q, { id: t.id }, 'name, cover, bio'), out = await act(site, me, { do: 'new', under: up, name: Sx('SayCopy4hip', "{} copy", String(u.name).slice(0, MAY.name - 5)), cover: u.cover || '', bio: String(u.bio || '').split('\n').slice(0, 20).join('\n') });
       const folk = [...t.people].filter(([id]) => id !== me.id);
       if (folk.length) await write(async run => { for (const [id, role] of folk) await add(run, site, me, IN, { entity_in: out.id, entity_out: id, value: role }); });
       return done('made space ' + out.id + ' like space ' + t.id, { handle: out.handle, id: out.id, chains: out.chains + folk.length });
@@ -310,8 +309,8 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       if (t.site || (await connections(me)).some(c => (c.spaces || []).map(N).includes(t.id))) throw new Say(Sx('SayIsAlsoASiteOrHasConnectionsPutItAwayInstead6t4j', "{} is also {a site}, or has {connections}: put it away instead", t.name));
       const to = t.up ? p.byId.get(t.up) : null, plan = to && t.kids.length ? arrange(p, { ...how, id: me.id, runs: new Set(p.byId.keys()) }, new Map(), t.kids.map(k => ({ t: p.byId.get(k), to, before: t }))) : { hang: [], own: [] };
       const chains = await write(async run => { let n = await place(run, site, me, at, { ...plan, own: [] });
-        for (const l of await run(`SELECT id FROM mench.links WHERE (entity_in = $1 OR entity_out = $1) AND ${BARE('mench.links')} ORDER BY id`, [t.id])) { await take(run, site, me, l.id); n++; }
-        const [u] = await run(`SELECT version FROM mench.entities WHERE id = $1`, [t.id]); if (u && u.version) { await take(run, site, me, u.version); n++; }
+        for (const l of await mench.links(run, { alone: true, if: '(entity_in = :t OR entity_out = :t)', given: { t: t.id } }, 'id', 'id')) { await take(run, site, me, l.id); n++; }
+        const [u] = await mench.entities(run, { id: t.id }, 'version'); if (u && u.version) { await take(run, site, me, u.version); n++; }
         return n; });
       return done('took space ' + t.id + ' off the ledger', { handle: t.handle, chains });
     }
@@ -322,10 +321,10 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       const zone = 'zone' in body ? oneLine(body.zone, 60) : null; if (zone && !zones.ok(zone)) throw new Say(Sx('SayThatIsNotOneOfTheChoices', "That is not one of the choices"));
       if (!want.length && zone === null) throw new Say(Sx('SayNothingToChange', "Nothing to change"));
       if (want.some(([type]) => !type) || (zone !== null && !at.spacetimezone)) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
-      await write(async run => { for (const [type, to] of want) { const had = await run(`SELECT id, entity_out FROM mench.links WHERE type = $1 AND entity_in = $2 AND ${BARE('mench.links')} ORDER BY id`, [type, t.id]);
+      await write(async run => { for (const [type, to] of want) { const had = await mench.links(run, { type, entity_in: t.id, alone: true }, 'id, entity_out', 'id');
         if (had.length === 1 && N(had[0].entity_out) === to) continue; for (const l of had) await take(run, site, me, l.id); if (to) await add(run, site, me, type, { entity_in: t.id, entity_out: to }); }
         // its time zone is the value of the link that places it under the field; another takes the place of the one before in one chain
-        const had = zone === null ? [] : await run(`SELECT id, value FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out = $3 AND ${BARE('mench.links')} ORDER BY id`, [IN, at.spacetimezone, t.id]), last = had[had.length - 1];
+        const had = zone === null ? [] : await mench.links(run, { type: IN, entity_in: at.spacetimezone, entity_out: t.id, alone: true }, 'id, value', 'id'), last = had[had.length - 1];
         if (zone === null || (zone && had.length === 1 && last.value === zone)) return;
         for (const l of zone ? had.slice(0, -1) : had) await take(run, site, me, l.id); if (zone) await add(run, site, me, IN, { entity_in: at.spacetimezone, entity_out: t.id, value: zone, voids: last ? N(last.id) : null }); });
       return done('set the currency, the language or the time zone of space ' + t.id);
@@ -338,7 +337,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
        answer is the places, to be asked about. A space closed to the ones above it is not opened from here, so a place there
        always stays */
     if (['add', 'role', 'letin', 'decline', 'remove', 'leave'].includes(what)) {
-      const h = what === 'leave' ? me.handle : bare(body.member), [u] = h ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE lower(handle) = lower($1)`, [h]) : [];
+      const h = what === 'leave' ? me.handle : bare(body.member), [u] = h ? await mench.entities(q, { named: h }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : [];
       if (!u) throw new Say(Sx('SayNoMemberHasThatHandle', "No {member} has that {handle}"));
       const id = N(u.id), self = id === me.id, has = t.people.get(id), out = what === 'remove' || what === 'leave', role = body.role === 'admin' ? 'admin' : 'member';
       if (!(self && out)) mustRun(t);
@@ -357,12 +356,12 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       if (last && (out || (what === 'role' && role === 'member')) && !over) throw new Say(Sx('SayMakeSomebodyElseAnAdministratorFirstSomebody06ik', "Make somebody else {an administrator} first: somebody has to run {}", t.name));
       // what a space says of them, said anew: a role, or nothing; whoever made a space and leaves it is said to be out of it, or it would be theirs again
       const say = async (run, x, value, which = () => true) => { value = value || (which === ASKED || id !== x.creator ? null : 'out');
-        const old = (await run(`SELECT id, value FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = ${IN} AND ${BARE('mench.links')} ORDER BY id`, [x.id, id])).filter(l => (!x.site || ['member', 'admin', 'join', 'out'].includes(l.value)) && which(l)).map(l => N(l.id));      // (a site's own links to who signed up are not Spaces' to take)
+        const old = (await mench.links(run, { entity_in: x.id, entity_out: id, type: IN, alone: true }, 'id, value', 'id')).filter(l => (!x.site || ['member', 'admin', 'join', 'out'].includes(l.value)) && which(l)).map(l => N(l.id));      // (a site's own links to who signed up are not Spaces' to take)
         for (const l of value ? old.slice(0, -1) : old) await take(run, site, me, l);
         if (value) await add(run, site, me, IN, { entity_in: x.id, entity_out: id, value, voids: old[old.length - 1] || null }); };
       await write(async run => {
         // whoever made a space runs it while nobody is said to: said now, when somebody else is made an administrator, so they go on running it
-        const [mk] = !self && role === 'admin' && (what === 'add' || what === 'role') && t.people.get(t.creator) === 'admin' && t.creator !== id ? await run(`SELECT count(*) FILTER (WHERE value = 'admin') AS said FROM mench.links WHERE entity_in = $1 AND type = ${IN} AND entity_out IS NOT NULL AND ${BARE('mench.links')}`, [t.id]) : [];
+        const [mk] = !self && role === 'admin' && (what === 'add' || what === 'role') && t.people.get(t.creator) === 'admin' && t.creator !== id ? await mench.links(run, { entity_in: t.id, type: IN, entity_out: mench.SOME, alone: true }, `count(*) FILTER (WHERE value = 'admin') AS said`) : [];
         if (mk && !N(mk.said)) await add(run, site, me, IN, { entity_in: t.id, entity_out: t.creator, value: 'admin' });
         if (what === 'decline') await say(run, t, null, ASKED); else if (!(has === role && what === 'add')) await say(run, t, out ? null : what === 'letin' ? 'member' : role);
         for (const x of out$) await say(run, x, null);
@@ -378,15 +377,15 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
   // its picture: an emoji, icon classes, the https address of an image, or @ and the handle of a photo on Mench
   async function coverOf(run, wanted, none = 'far fa-building') {
     let c = oneLine(wanted, 400) || none;
-    if (/^@[A-Za-z0-9]{1,60}$/.test(c)) { const [f] = await run(`SELECT cover FROM mench.entities WHERE lower(handle) = lower($1)`, [c.slice(1)]); c = f && /^https:\/\//.test(f.cover || '') ? f.cover : none; }
+    if (/^@[A-Za-z0-9]{1,60}$/.test(c)) { const [f] = await mench.entities(run, { named: c.slice(1) }, 'cover'); c = f && /^https:\/\//.test(f.cover || '') ? f.cover : none; }
     return /^(https:\/\/\S+|(fa[a-z-]* )?fa-[a-z0-9-]+( fa-[a-z0-9-]+)*|\S{1,16})$/u.test(c) ? c : none;
   }
   // the choices a space's settings take: the entities under @Currency and under @Languages, by name
   let kept = null;
   async function choices() {
     if (kept && now() - kept.at < 600000) return kept;
-    const [cur] = await q(`SELECT id FROM mench.entities WHERE lower(handle) = 'currency' ORDER BY id LIMIT 1`);
-    const under = async (id, most) => id ? (await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = ${IN} AND ${BARE('l')} ORDER BY u.name LIMIT ${most}`, [id])).map(u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover })) : [];
+    const [cur] = await mench.entities(q, { named: 'currency' }, 'id', 'id', 1);
+    const under = async (id, most) => id ? (await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, type: IN, alone: true }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover`, 'u.name', most)).map(u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover })) : [];
     kept = { at: now(), currencies: await under(cur ? N(cur.id) : 0, 60), languages: await under(pub.LANGUAGES || 0, 300) };
     return kept;
   }

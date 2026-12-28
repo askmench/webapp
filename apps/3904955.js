@@ -36,6 +36,7 @@
 // This file holds the cases and how each is checked. What it needs to know of the server (the database, the site key, a
 // way to ask the server for a page) is handed in by server.js, so the cases can be tried without one (apps/3904955.test.js).
 'use strict';
+const mench = require('../ledger');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const { SLOWLY } = require('../db/measure');
 
@@ -78,7 +79,7 @@ const RUN = {
     return N(f.held) > 60 ? fail(Sx('SayAWriterHasHeldTheLedgersOneTurnForSecondsNot4thc', "A writer has held the {ledger}'s one turn for {} seconds. Nothing else can be written until it lets go", (Math.round(N(f.held))))) : pass(N(f.held) > 0 ? Sx('SayTheFunctionIsThereAndTheWriterAtWorkHasHeldI5aal', "The function is there, and the writer at work has held its turn for {} seconds", N(f.held).toFixed(1)) : Sx('SayTheFunctionIsThereAndNoWriterHoldsItsTurn4wi2', "The function is there, and no writer holds its turn"));
   },
   async TestChainNewest(x) {
-    const [a] = await x.q(`SELECT id, time FROM mench.chains ORDER BY id DESC LIMIT 1`), read = async () => { const got = await x.get('/api/stats'); return [got, got.data && got.data.last]; }; let [got, last] = await read();
+    const [a] = await mench.chains(x.q, {}, 'id, time', 'id DESC', 1), read = async () => { const got = await x.get('/api/stats'); return [got, got.data && got.data.last]; }; let [got, last] = await read();
     if (last && N(last.id) < N(a.id)) { await pause(x, 1500); [got, last] = await read(); }      // the count it has is given at once, while a new one is made (apps/33292.js): what comes a moment later is the new one
     if (got.status !== 200 || !last) return fail(Sx('SayTheLedgerInNumbersWasNotAnswered95tb', "The {ledger} in numbers was not answered: {}", (got.status || got.error)));
     // a chain written in the last few seconds may not be in the numbers yet: they are read again at most once a second
@@ -215,7 +216,7 @@ const RUN = {
     return shell(got, '/@' + site.handle);
   },
   async TestPagePost(x) {
-    const [p] = await x.q(`SELECT p.hashtag FROM mench.intents p WHERE p.body IS NOT NULL AND p.hashtag ~ '^[A-Za-z0-9_]+$' AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.type = ANY($1::bigint[])) ORDER BY p.id DESC LIMIT 1`, [x.limits || []]);
+    const [p] = await mench.intents(x.q, { body: mench.SOME, hashtag: { match: '^[A-Za-z0-9_]+$' }, if: 'NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.type = ANY(:x::bigint[]))', given: { x: x.limits || [] } }, 'p.hashtag', 'p.id DESC', 1);
     if (!p) return pass(Sx('SayTheLedgerHoldsNoIntentEveryoneMayRead', "The {ledger} holds no {intent} everyone may read"));
     return shell(await x.get('/' + encodeURIComponent(p.hashtag)), '/' + p.hashtag);
   },

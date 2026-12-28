@@ -59,6 +59,7 @@
 // Each is a fixed test. The answer says what a mask did; an intent that was stopped has a link of the hidden type
 // @FailedAnswer whose value names the field that stopped it.
 'use strict';
+const mench = require('./ledger');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const skill = require('./skills').reads({ KeepTheAnswerShort: {}, GiveTheAnswerRoom: {} });      // what a model is told, as the ledger has it
 const numbers = require('./numbers'), { made: kept } = require('./memory'), { tree, lists } = require('./entities'), { INCLUDE, DATA_SINGLE } = require('./ids');
@@ -238,7 +239,7 @@ let MAY = made([], []);
 /** Read both lists, or take them as they are kept: asked of the database again only once a chain changed one of them. @param {Mench.Query} q */
 const look = async q => { MAY = await kept('what one intent may set', async () => {
   const [one, less] = (await Promise.all([tree(q, LISTS.one), tree(q, LISTS.less)])).map(l => /** @type {(Said & { id: number })[]} */ (l ? l.kids : []));
-  const single = one.length ? (await q(`SELECT l.entity_out AS id FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.entity_out = ANY($3::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL`, [DATA_SINGLE, INCLUDE, one.map(f => f.id)])).map(r => Number(r.id)) : [], choices = await lists(q, single);
+  const single = one.length ? (await mench.links(q, { entity_in: DATA_SINGLE, type: INCLUDE, entity_out: one.map(f => f.id), alone: true }, 'l.entity_out AS id')).map(r => Number(r.id)) : [], choices = await lists(q, single);
   return made(one.map(f => ({ ...f, kids: choices.get(f.id) })), less); }); return MAY; };
 if (/\.test\.js$/.test(process.argv[1] || '')) { const t = require('./harness.test.json'), of = (/** @type {any[]} */ l) => l.map(([born, value = '']) => ({ born, value })); MAY = made(Object.entries(t.one).map(([born, l]) => ({ born, kids: l ? of(/** @type {any} */ (l)) : undefined })), of(t.less.map((/** @type {string} */ h) => [h]))); }
 // (a delay, a wait and an alert each stand for the number of their link: DELAYS, WAITS and SHARES, numbers.js)

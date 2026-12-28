@@ -1,6 +1,7 @@
 // App 3897349 on mench.com: Feed (@feed).
 // What a member sees first: the intents of the entities they follow and what is followed most, each with why it is there.
 'use strict';
+const mench = require('../ledger');
 const born = require('../born'), ledgerOrder = require('../ledgerorder'), pub = require('../publish'), { ANSWERS } = require('../readers');
 const { PIN_ENTITY, WARNING } = require('../ids');
 const Sx = require('../say');
@@ -12,7 +13,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     if (!uid) return [];
     const m = mutedMemo.get(uid); if (m && Date.now() - m.at < 15000) return m.list;
     const f = await born.idOf(q, 'MutedWords').catch(() => 0);
-    const [r] = f ? await q(`SELECT value FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [f, uid, [pub.INCLUDE, PIN_ENTITY]]) : [];
+    const [r] = f ? await mench.links(q, { entity_in: f, entity_out: uid, type: [pub.INCLUDE, PIN_ENTITY], alone: true }, 'value', 'id + 0 DESC', 1) : [];
     const v = r ? String(r.value || '') : '';
     const list = [...new Set(v.split(/[,\n]+/).map(w => w.trim().toLowerCase()).filter(w => w.replace(/^[@#]/, '').length >= 2))].slice(0, 200);
     if (mutedMemo.size > 2000) mutedMemo.clear();
@@ -75,7 +76,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
   // Which hashtag a member follows each of these intents references: the first, by the order the member followed them
   async function tagsReferenced(ids, tags) {
     if (!ids.length || !tags.length) return new Map();
-    const rows = await q(`SELECT DISTINCT ON (l.intent_in) l.intent_in, p.hashtag FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out WHERE l.intent_in = ANY($1) AND l.intent_out = ANY($2) ORDER BY l.intent_in, l.id`, [ids, tags]);
+    const rows = await mench.links(q, { with: { p: 'intent_out' }, intent_in: ids, intent_out: tags }, 'DISTINCT ON (l.intent_in) l.intent_in, p.hashtag', 'l.intent_in, l.id');
     return new Map(rows.map(r => [Number(r.intent_in), r.hashtag]));
   }
   // Why each intent of For You is there, in a line. The reason was chosen as the order was made; the names in it (who
@@ -84,8 +85,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     const ids = cards.map(c => c.id), need = w => cards.filter(c => whys.get(c.id) === w).map(c => c.id);
     const proofIds = need('proof'), tagIds = need('tag');
     const [likers, via] = await Promise.all([
-      proofIds.length && follows.length ? q(`SELECT coalesce(l.intent_out, l.intent_in) AS intent, u.handle, l.type FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in
-        WHERE l.type = ANY($1) AND l.entity_in = ANY($2) AND l.entity_out IS NULL AND (l.intent_out = ANY($3) OR l.intent_in = ANY($3)) ORDER BY l.id DESC LIMIT 400`, [[T.agree, T.save, social.TYPE.repost || 0], follows.slice(0, 2000), proofIds]) : [],
+      proofIds.length && follows.length ? mench.links(q, { with: { u: 'entity_in' }, type: [T.agree, T.save, social.TYPE.repost || 0], entity_in: follows.slice(0, 2000), entity_out: mench.NONE, if: '(l.intent_out = ANY(:proofIds) OR l.intent_in = ANY(:proofIds))', given: { proofIds } }, 'coalesce(l.intent_out, l.intent_in) AS intent, u.handle, l.type', 'l.id DESC', 400) : [],
       tagsReferenced(tagIds, tags)]);
     const by = new Map(), reposted = new Map();
     for (const r of likers) { const k = Number(r.intent), l = by.get(k) || []; if (!l.includes(r.handle)) l.push(r.handle); by.set(k, l); if (Number(r.type) === social.TYPE.repost && !reposted.has(k)) reposted.set(k, r.handle); }
@@ -151,10 +151,10 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
       AND NOT EXISTS (SELECT 1 FROM mench.links n JOIN mench.intents o ON o.id = n.intent_in WHERE n.intent_out = p.id AND n.type = ${T.next} AND o.creator = p.creator AND o.id <> p.id)`;
     const out = extra => ({ shape: 'intents', rows: [], tab, tabs, signed: !!me, ...extra });
     const hiddenFrom = await social.hidden(me);
-    const follows = me ? (await q(`SELECT entity_in FROM mench.links WHERE type = $1 AND entity_out = $2 AND intent_in IS NULL AND intent_out IS NULL`, [social.TYPE.follow, me.id])).map(r => N(r.entity_in)).filter(id => !hiddenFrom.has(id)) : [];
+    const follows = me ? (await mench.links(q, { type: social.TYPE.follow, entity_out: me.id, alone: true }, 'entity_in')).map(r => N(r.entity_in)).filter(id => !hiddenFrom.has(id)) : [];
 
     // the hashtags this member follows: a Follow link from the member at the intent
-    const tags = me ? (await q(`SELECT intent_out FROM mench.links WHERE type = $1 AND entity_in = $2 AND intent_out IS NOT NULL AND entity_out IS NULL AND intent_in IS NULL`, [social.TYPE.follow, me.id])).map(r => N(r.intent_out)) : [];
+    const tags = me ? (await mench.links(q, { type: social.TYPE.follow, entity_in: me.id, intent_out: mench.SOME, entity_out: mench.NONE, intent_in: mench.NONE }, 'intent_out')).map(r => N(r.intent_out)) : [];
     const fewerType = social.TYPE.fewer || 0, mine0 = me ? me.id : 0;
 
     if (tab === 'trending') {
@@ -182,7 +182,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
         [LIMITS, REPLIES, follows, tags, [...hiddenFrom], before, rt]);
       const cards = await present(rows.slice(0, PER), { embeds: 'else' }), followed = new Set(follows);
       const via = await tagsReferenced(cards.filter(c => !followed.has(c.author.id)).map(c => c.id), tags);
-      const byIds = [...new Set(rows.map(r => r.reposted_by).filter(Boolean).map(Number))], who = new Map(byIds.length ? (await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1)`, [byIds])).map(u => [Number(u.id), u.handle]) : []);
+      const byIds = [...new Set(rows.map(r => r.reposted_by).filter(Boolean).map(Number))], who = new Map(byIds.length ? (await mench.entities(q, { id: byIds }, 'id, handle')).map(u => [Number(u.id), u.handle]) : []);
       rows.slice(0, PER).forEach((r, i) => { const c = cards[i]; if (!c) return; if (r.reposted_by) c.why = Sx('SayReposted3o4y', "@{} reposted", (who.get(Number(r.reposted_by)) || '')); else if (via.has(c.id)) c.why = Sx('SayReferencesWhichYouFollow9tyk', "References #{}, which you follow", via.get(c.id)); });
       const mutedF = await mutedOf(mine0);
       return out({ intents: cards.filter(c => !isMuted(c, mutedF)), more: rows.length > PER ? String(rows[PER - 1].feed_at) : null });
@@ -214,17 +214,17 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
       if (me) {
         const [a, b, c, d, e, g] = await Promise.all([
           // the authors the people I follow follow
-          follows.length ? q(`SELECT f2.entity_in AS id, count(*) AS n FROM mench.links f2 WHERE f2.type = $1 AND f2.entity_out = ANY($2) AND f2.intent_in IS NULL AND f2.intent_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 500`, [social.TYPE.follow, follows.slice(0, 2000)]) : [],
+          follows.length ? mench.links(q, { type: social.TYPE.follow, entity_out: follows.slice(0, 2000), alone: true, by: '1' }, 'l.entity_in AS id, count(*) AS n', '2 DESC', 500) : [],
           // the authors whose intents I liked, saved or walked
           q(`SELECT p.creator AS id, count(*) AS n FROM (SELECT coalesce(intent_in, intent_out) AS intent FROM mench.links WHERE entity_in = $1 AND entity_out IS NULL AND type = ANY($2) ORDER BY id DESC LIMIT 2000) l JOIN mench.intents p ON p.id = l.intent GROUP BY 1 ORDER BY 2 DESC LIMIT 500`, [me.id, [T.agree, T.save, T.start, T.cont]]),
           // the intents the people I follow liked or saved
-          follows.length ? q(`SELECT coalesce(intent_out, intent_in) AS intent, count(DISTINCT entity_in) AS n FROM mench.links WHERE type = ANY($1) AND entity_in = ANY($2) AND entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 3000`, [[T.agree, T.save, social.TYPE.repost || 0], follows.slice(0, 2000)]) : [],
+          follows.length ? mench.links(q, { type: [T.agree, T.save, social.TYPE.repost || 0], entity_in: follows.slice(0, 2000), entity_out: mench.NONE, by: '1' }, 'coalesce(intent_out, intent_in) AS intent, count(DISTINCT entity_in) AS n', '2 DESC', 3000) : [],
           // what I have seen, liked or saved already
           q(`SELECT DISTINCT coalesce(intent_in, intent_out) AS intent FROM (SELECT intent_in, intent_out FROM mench.links WHERE entity_in = $1 AND entity_out IS NULL AND type = ANY($2) ORDER BY id DESC LIMIT 6000) l`, [me.id, [T.seen, T.start, T.cont, T.agree, T.save]]),
           // what I asked to see fewer of: those intents go, and their authors count for less
-          fewerType ? q(`SELECT l.intent_out AS intent, p.creator FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out WHERE l.type = $1 AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_in IS NULL ORDER BY l.id DESC LIMIT 2000`, [fewerType, me.id]) : [],
+          fewerType ? mench.links(q, { with: { p: 'intent_out' }, type: fewerType, entity_in: me.id, entity_out: mench.NONE, intent_in: mench.NONE }, 'l.intent_out AS intent, p.creator', 'l.id DESC', 2000) : [],
           // the intents that reference a hashtag I follow
-          tags.length ? q(`SELECT DISTINCT intent_in AS intent FROM mench.links WHERE intent_out = ANY($1) AND intent_in IS NOT NULL AND intent_in <> intent_out LIMIT 5000`, [tags]) : []]);
+          tags.length ? mench.links(q, { intent_out: tags, intent_in: mench.SOME, if: 'intent_in <> intent_out' }, 'DISTINCT intent_in AS intent', '', 5000) : []]);
         for (const r of a) near.set(N(r.id), Math.min(N(r.n), 10) * 0.6);
         for (const r of b) { near.set(N(r.id), (near.get(N(r.id)) || 0) + Math.min(N(r.n), 10) * 0.4); liked.set(N(r.id), N(r.n)); }
         for (const r of e) { fewer.add(N(r.intent)); fewerBy.set(N(r.creator), (fewerBy.get(N(r.creator)) || 0) + 1); }

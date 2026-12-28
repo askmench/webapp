@@ -11,6 +11,7 @@
      @OtherModelIDs   another id its maker lists the model by ("gemini-3.1-flash-image" is gemini-nano-banana-2 as well), so that no model is
                       written twice, and a new one is known as newer
    The days are written by the loop that looks for new models, as an administrator whose loop it is (ends), and by hand. */
+const mench = require('../ledger');
 const born = require('../born'), { made } = require('../memory');
 const { INCLUDE } = require('../ids');
 const N = Number, FIELDS = ['RetiredOn', 'ReplacedBy', 'OtherModelIDs'], NAMED = /^\s*@([A-Za-z0-9_]+)/;
@@ -37,10 +38,10 @@ module.exports = ({ q, write = async () => {} }) => {
   /** every model of which the ledger says one of the three, by its entity @returns {Promise<Map<number, Known>>} */
   const all = () => made('the AI models that are retired', async () => {
     const at = await born.idsOf(q, FIELDS), [days, after, other] = FIELDS.map(h => N(at[h.toLowerCase()]) || 0), of = new Map(), fields = [days, after, other].filter(Boolean);
-    const rows = fields.length ? await q(`SELECT entity_in, entity_out, value FROM mench.links WHERE entity_in = ANY($1::bigint[]) AND type = $2 AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [fields, INCLUDE]) : [];
+    const rows = fields.length ? await mench.links(q, { entity_in: fields, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_in, entity_out, value', 'id') : [];
     // (whoever adds the link by hand may name the model by its handle: it is found by either)
     const named = (/** @type {any} */ v) => (NAMED.exec(String(v || '')) || ['', ''])[1].toLowerCase(), names = rows.filter(r => N(r.entity_in) === after).map(r => named(r.value)).filter(h => h && !/^\d+$/.test(h));
-    const ids = new Map((names.length ? await q(`SELECT id, lower(handle) AS h FROM mench.entities WHERE lower(handle) = ANY($1)`, [names]) : []).map(u => [u.h, N(u.id)]));
+    const ids = new Map((names.length ? await mench.entities(q, { named: names }, 'id, lower(handle) AS h') : []).map(u => [u.h, N(u.id)]));
     for (const r of rows) {
       const id = N(r.entity_out), field = N(r.entity_in), m = of.get(id) || { day: '', next: 0, also: '' }; of.set(id, m);
       if (field === days) m.day = dayOf(r.value); else if (field === other) m.also = String(r.value || '').trim().toLowerCase(); else m.next = /^\d+$/.test(named(r.value)) ? N(named(r.value)) : ids.get(named(r.value)) || 0;
@@ -63,15 +64,15 @@ module.exports = ({ q, write = async () => {} }) => {
       if (day && day !== had) out.push({ id: v.id, handle: v.handle, name: v.name, model: v.model, day });
     }
     if (out.length) await write(async run => { for (const e of out) {
-      const [old] = await run(`SELECT id FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL ORDER BY id + 0 DESC LIMIT 1`, [field, e.id, INCLUDE]);
-      await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6, p_voids => $7)`, [site.id, me.id, INCLUDE, field, e.id, e.day, old ? old.id : null]);
+      const [old] = await mench.links(run, { entity_in: field, entity_out: e.id, type: INCLUDE, alone: true }, 'id', 'id + 0 DESC', 1);
+      await mench.write(run, site.id, me.id, INCLUDE, { entity_in: field, entity_out: e.id, value: e.day, voids: old ? old.id : null });
     } });
     return out;
   }
   /** ...said to a reader of one model's page, or null where it has no last day: { day, over, next: { handle, name } }  @param {number} id */
   async function said(id) {
     const m = (await all()).get(N(id)); if (!m || !m.day) return null;
-    const gone = await off(), next = gone.has(N(id)) ? gone.get(N(id)) : m.next, [u] = next ? await q(`SELECT handle, name FROM mench.entities WHERE id = $1`, [next]) : [];
+    const gone = await off(), next = gone.has(N(id)) ? gone.get(N(id)) : m.next, [u] = next ? await mench.entities(q, { id: next }, 'handle, name') : [];
     return { day: m.day, over: gone.has(N(id)) || undefined, next: u ? { handle: u.handle, name: u.name || u.handle } : undefined };
   }
   return { all, off, also, ends, said };

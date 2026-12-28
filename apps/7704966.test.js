@@ -95,7 +95,7 @@ function app({ groups, values = [], admins = new Set(), refuse = {} } = {}) {
     asked.push(sql);
     if (/FROM mench.intents p WHERE p.creator = u.id/.test(sql)) return args[0].map(id => ({ id, creator: id === 2 ? 700 : id, since: '2026-01-0' + (id % 9 + 1) + 'T10:00:00.000Z', intents: id === 1 ? 4 : 0 }));
     if (/AS k FROM mench.links l/.test(sql)) return values.filter(v => args[1].includes(v.id));
-    if (/SELECT id, handle, name FROM mench.entities WHERE id = ANY/.test(sql)) return [{ id: 3288, handle: 'EmailAddress', name: 'Email Address' }, { id: 4783, handle: 'Phone', name: 'Phone' }, { id: 700, handle: 'Guesty', name: 'Guesty' }].filter(r => args[0].includes(r.id));
+    if (/SELECT id, handle, name FROM mench.entities u WHERE u\.id = ANY/.test(sql)) return [{ id: 3288, handle: 'EmailAddress', name: 'Email Address' }, { id: 4783, handle: 'Phone', name: 'Phone' }, { id: 700, handle: 'Guesty', name: 'Guesty' }].filter(r => args[0].includes(r.id));
     throw new Error('a question the stand-in does not know: ' + sql.slice(0, 80));
   };
   const uniq = { overlaps: async () => ({ groups: now.groups }), fields: async () => new Set([3288, 4783]),

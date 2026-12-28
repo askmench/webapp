@@ -15,6 +15,7 @@
 // A range asked for with `mark` holds every event, each saying whether it is over; the page grays what the choice leaves
 // aside. Each setting is an entity under @CalendarSettings and its choices the entities under it (apps/44349.menus.js);
 // a member's choice is a link from the choice to them, written by them, the newest standing. With none, the one the ledger marks as default, or the first.
+const mench = require('../ledger');
 const together = require('../together');
 const { INCLUDE, VOID, MENTION, INCLUDES_ANY, INCLUDES_ALL } = require('../ids');
 const Sx = require('../say');
@@ -58,7 +59,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
   // A member's calendar settings: { weekStart, opens, hour12, weekends, dayFrom, past, written, weekNumbers, chosen: { setting: choice } }, each by what the
   // code calls it (apps/44349.menus.js). `menu`: a menu as the ledger has it now
   const setOf = async () => ((await menu('CalendarSettings')) || { kids: [] }).kids.filter(s => s.key).map(s => ({ key: s.key, choices: s.kids.filter(c => c.key !== undefined) })).filter(s => s.choices.length);
-  const mineOf = (run, me, choices) => run(`SELECT id, entity_in FROM mench.links WHERE type = ${INCLUDE} AND entity_out = $1 AND creator = $1 AND entity_in = ANY($2::bigint[]) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [me.id, choices.map(c => c.id)]);
+  const mineOf = (run, me, choices) => mench.links(run, { type: INCLUDE, entity_out: me.id, creator: me.id, entity_in: choices.map(c => c.id), alone: true }, 'id, entity_in', 'id');
   async function settings(me) {
     const all = await setOf(), rows = me && all.length ? await mineOf(q, me, all.flatMap(s => s.choices)) : [], chosen = {};
     for (const s of all) { const mine = rows.map(r => N(r.entity_in)).filter(x => s.choices.some(c => c.id === x)).pop(); chosen[s.key] = (s.choices.find(c => c.id === mine) || s.choices.find(c => c.first) || s.choices[0]).key; }
@@ -74,8 +75,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
     await together(pool, async run => {
       const had = await mineOf(run, me, s.choices);
       if (!(had.length === 1 && N(had[0].entity_in) === c.id)) {
-        for (const l of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(l.id)]);
-        await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5)`, [site.id, me.id, INCLUDE, c.id, me.id]);
+        for (const l of had) await mench.takeBack(run, site.id, me.id, N(l.id));
+        await mench.write(run, site.id, me.id, INCLUDE, { entity_in: c.id, entity_out: me.id });
       }
     });
     return { ok: true, settings: await settings(me) };
@@ -101,10 +102,10 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
     // the intents they wrote in the range, by the day they were written
     // (an intent that was written is in the past by what it is: not shown among the upcoming)
     // (and none when only tasks are asked for: an intent written on a day is not a task on that day)
-    const wrote = (show === 'upcoming' && !mark) || only ? [] : await q(`SELECT p.id, c.time AS at FROM mench.intents p JOIN mench.chains c ON c.id = p.id WHERE p.creator = $1 AND c.time >= $2::date - 1 AND c.time < $3::date + 2 ORDER BY p.id DESC LIMIT 600`, [me.id, from, to]);
+    const wrote = (show === 'upcoming' && !mark) || only ? [] : await mench.intents(q, { with: { c: 'id' }, creator: me.id, if: 'c.time >= :from::date - 1 AND c.time < :to::date + 2', given: { from, to } }, 'p.id, c.time AS at', 'p.id DESC', 600);
     const ids = [...new Set([...dated.map(r => N(r.intent_in)), ...wrote.map(r => N(r.id))])];
-    const cards = new Map((ids.length ? await present(await q(`SELECT ${CARD} FROM mench.intents p WHERE p.id = ANY($1::bigint[])`, [ids])) : []).map(c => [N(c.id), c]));
-    const tasky = new Set(todo && ids.length ? (await q(`SELECT DISTINCT intent_in FROM mench.links WHERE intent_in = ANY($1::bigint[]) AND entity_in = $2 AND entity_out IS NULL AND intent_out IS NULL`, [ids, todo])).map(r => N(r.intent_in)) : []);
+    const cards = new Map((ids.length ? await present(await mench.intents(q, { id: ids }, CARD)) : []).map(c => [N(c.id), c]));
+    const tasky = new Set(todo && ids.length ? (await mench.links(q, { intent_in: ids, entity_in: todo, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => N(r.intent_in)) : []);
     const intentOf = id => { const c = cards.get(N(id)); return c ? { hashtag: c.hashtag, title: c.closed ? '' : (c.title || ''), closed: !!c.closed, task: tasky.has(N(id)) || undefined, mine: c.author && c.author.id === me.id } : null; };
     const items = [];
     for (const r of dated) { const intent = intentOf(r.intent_in); if (intent) items.push({ kind: 'date', date: r.date, time: r.time, field: { handle: r.handle, name: r.name || r.handle, cover: r.cover }, intent, over: r.over }); }

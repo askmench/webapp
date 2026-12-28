@@ -1,6 +1,7 @@
 // App 13790 on mench.com: Sheet (@sheet).
 // The sheet of an intent: a row for each member who answered it or each intent that answers, a column for each thing they say.
 'use strict';
+const mench = require('../ledger');
 const answersOf = require('../answers'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
 const ID = require('../ids');
 
@@ -17,24 +18,23 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedO
   async function sheet(site, tag, me) {
     if (!me) return { locked: true };
     const N = Number, admin = isAdmin(me), NONE = new Set();
-    const [p] = await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title FROM mench.intents p WHERE lower(p.hashtag) = lower($1)`, [tag]);
+    const [p] = await mench.intents(q, { named: tag }, `p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title`);
     if (!p) return null;
     if (N(p.creator) !== me.id && !admin && !(await tasks.adminOf(me, p))) return { locked: true, hashtag: p.hashtag };      // (a task's admins, the members it names with _@, read who went through it as its author does)
     const intent = N(p.id);
     // what the ledger itself lists under each of those groups
-    const listed = await q(`SELECT entity_in AS grp, entity_out AS id FROM mench.links WHERE entity_in = ANY($1) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL AND type = $2`,
-      [[T.interactions, T.adds, T.domains, T.apps, T.sheetIntents, T.sheetEntities], pub.INCLUDE]);
+    const listed = await mench.links(q, { entity_in: [T.interactions, T.adds, T.domains, T.apps, T.sheetIntents, T.sheetEntities], entity_out: mench.SOME, alone: true, type: pub.INCLUDE }, 'entity_in AS grp, entity_out AS id');
     const under = g => listed.filter(r => N(r.grp) === g).map(r => N(r.id));
     const went = under(T.interactions), sites = new Set(under(T.domains)), apps = new Set(under(T.apps));
 
     // 1. the members: the same eight limits that open or close an intent decide who is on its sheet
-    const lim = await q(`SELECT type, entity_in, intent_out FROM mench.links WHERE intent_in = $1 AND type = ANY($2) AND entity_out IS NULL`, [intent, LIMITS]);
+    const lim = await mench.links(q, { intent_in: intent, type: LIMITS, entity_out: mench.NONE }, 'type, entity_in, intent_out');
     const L = type => [...new Set(lim.filter(l => N(l.type) === type).map(l => N(l.entity_in ?? l.intent_out)).filter(Boolean))];
     const allU = L(ID.INCLUDES_ALL), anyU = L(ID.INCLUDES_ANY), notAllU = L(ID.EXCLUDES_ALL), notAnyU = L(ID.EXCLUDES_ANY), anyP = L(ID.VIEWED_ANY), allP = L(ID.VIEWED_ALL), notAllP = L(ID.UNVIEWED_ALL), notAnyP = L(ID.UNVIEWED_ANY);
     const intents = [...new Set([intent, ...anyP, ...allP, ...notAllP, ...notAnyP])], groups = [...new Set([...allU, ...anyU, ...notAllU, ...notAnyU])];
     const saw = new Map(), within = new Map(), put = (map, key, member, last) => { if (!map.has(key)) map.set(key, new Map()); map.get(key).set(member, last); };
-    for (const r of await q(`SELECT intent_in, entity_in, max(id) AS last FROM mench.links WHERE intent_in = ANY($1) AND type = ANY($2) AND entity_in IS NOT NULL GROUP BY 1, 2`, [intents, went])) put(saw, N(r.intent_in), N(r.entity_in), N(r.last));
-    if (groups.length) for (const r of await q(`SELECT entity_in AS grp, entity_out, max(id) AS last FROM mench.links WHERE entity_in = ANY($1) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL AND type = $2 GROUP BY 1, 2`, [groups, pub.INCLUDE])) put(within, N(r.grp), N(r.entity_out), N(r.last));
+    for (const r of await mench.links(q, { intent_in: intents, type: went, entity_in: mench.SOME, by: '1, 2' }, 'intent_in, entity_in, max(id) AS last')) put(saw, N(r.intent_in), N(r.entity_in), N(r.last));
+    if (groups.length) for (const r of await mench.links(q, { entity_in: groups, entity_out: mench.SOME, alone: true, type: pub.INCLUDE, by: '1, 2' }, 'entity_in AS grp, entity_out, max(id) AS last')) put(within, N(r.grp), N(r.entity_out), N(r.last));
     const has = (x, m) => (saw.get(x) || NONE).has(m), isIn = (g, m) => m === g || (within.get(g) || NONE).has(m);
     // who is considered at all: the first of these the intent names (as the old platform did), else whoever went through the intent itself
     const from = anyP.length ? [saw, anyP] : allP.length ? [saw, allP] : anyU.length ? [within, anyU] : allU.length ? [within, allU] : [saw, [intent]];
@@ -46,30 +46,27 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedO
       && !notAnyU.some(g => isIn(g, m)) && (!notAllU.length || !notAllU.every(g => isIn(g, m)));
     const chosen = [...latest.keys()].filter(passes).sort((a, b) => latest.get(b) - latest.get(a));       // the latest to arrive comes first
     const capped = chosen.length > SHOWS.rows, ask = chosen.slice(0, SHOWS.rows);
-    const people = new Map((ask.length ? await q(`SELECT id, handle, name, cover FROM mench.entities WHERE id = ANY($1)`, [ask]) : []).map(u => [N(u.id), u]));
+    const people = new Map((ask.length ? await mench.entities(q, { id: ask }, 'id, handle, name, cover') : []).map(u => [N(u.id), u]));
     const members = ask.filter(m => people.has(m));
 
     // 2. the columns
     const typeTree = await typesNow();
     const mentionTypes = typeTree.kinds.find(k => k.key === 'mentions').types.map(x => x.id);
-    const pins = (await q(`SELECT entity_in FROM mench.links WHERE type = $1 AND intent_out = $2 AND entity_in IS NOT NULL ORDER BY ${ledgerOrder.LEADS('')}`, [T.pin, intent])).map(r => N(r.entity_in)).filter(g => !sites.has(g));
+    const pins = (await mench.links(q, { type: T.pin, intent_out: intent, entity_in: mench.SOME }, 'entity_in', ledgerOrder.LEADS(''))).map(r => N(r.entity_in)).filter(g => !sites.has(g));
     let cols = [];                                         // ['u', id] or ['p', id], in the order they are shown
     if (pins.length) {
-      const us = await q(`SELECT l.entity_out AS id FROM mench.links l WHERE l.entity_in = ANY($1) AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.type = $2
-        ORDER BY array_position($1::bigint[], l.entity_in), ${ledgerOrder.UNDER('l')}`, [pins, pub.INCLUDE]);
-      const ps = await q(`SELECT x.id FROM mench.intents x WHERE x.id <> $2 AND x.id IN (SELECT l.intent_in FROM mench.links l WHERE l.entity_in = ANY($1) AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.type = ANY($3)) ORDER BY x.hashtag`, [pins, intent, mentionTypes]);
+      const us = await mench.links(q, { entity_in: pins, entity_out: mench.SOME, alone: true, type: pub.INCLUDE, given: { pins } }, 'l.entity_out AS id', `array_position(:pins::bigint[], l.entity_in), ${ledgerOrder.UNDER('l')}`);
+      const ps = await mench.intents(q, { id: { not: intent }, if: 'p.id IN (SELECT l.intent_in FROM mench.links l WHERE l.entity_in = ANY(:pins) AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.type = ANY(:mentionTypes))', given: { pins, mentionTypes } }, 'p.id', 'p.hashtag');
       cols = [...us.map(r => ['u', N(r.id)]), ...ps.map(r => ['p', N(r.id)])];
     } else {
-      const own = await q(`SELECT l.type, l.entity_in, l.intent_out FROM mench.links l WHERE l.intent_in = $1 AND l.entity_out IS NULL
-          AND ((l.type = ANY($2) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL) OR (l.type = ANY($3) AND l.entity_in IS NOT NULL AND l.intent_out IS NULL AND NOT l.entity_in = ANY($4)))
-        ORDER BY ${ledgerOrder.LEADS('l')}`, [intent, under(T.sheetIntents), under(T.sheetEntities), [T.single, T.multi, T.text, T.required, T.startEntity]]);
+      const own = await mench.links(q, { intent_in: intent, entity_out: mench.NONE, if: '((l.type = ANY(:x) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL) OR (l.type = ANY(:x2) AND l.entity_in IS NOT NULL AND l.intent_out IS NULL AND NOT l.entity_in = ANY(:x3)))', given: { x: under(T.sheetIntents), x2: under(T.sheetEntities), x3: [T.single, T.multi, T.text, T.required, T.startEntity] } }, 'l.type, l.entity_in, l.intent_out', ledgerOrder.LEADS('l'));
       cols = own.map(l => l.intent_out ? ['p', N(l.intent_out)] : ['u', N(l.entity_in)]);
     }
     const once = new Set(); cols = cols.filter(([k, id]) => !once.has(k + id) && once.add(k + id));
     const hidden = { apps: cols.filter(([k, id]) => k === 'u' && apps.has(id)).length, entities: 0, intents: 0, more: 0 };
     cols = cols.filter(([k, id]) => !(k === 'u' && apps.has(id)));
-    const colIntents = new Map((cols.some(c => c[0] === 'p') ? await q(`SELECT x.id, x.hashtag, x.creator, ${TITLE('x.body')} AS title FROM mench.intents x WHERE x.id = ANY($1)`, [cols.filter(c => c[0] === 'p').map(c => c[1])]) : []).map(x => [N(x.id), x]));
-    const colEntities = new Map((cols.some(c => c[0] === 'u') ? await q(`SELECT id, handle, name, cover FROM mench.entities WHERE id = ANY($1)`, [cols.filter(c => c[0] === 'u').map(c => c[1])]) : []).map(u => [N(u.id), u]));
+    const colIntents = new Map((cols.some(c => c[0] === 'p') ? await mench.intents(q, { id: cols.filter(c => c[0] === 'p').map(c => c[1]) }, `p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title`) : []).map(x => [N(x.id), x]));
+    const colEntities = new Map((cols.some(c => c[0] === 'u') ? await mench.entities(q, { id: cols.filter(c => c[0] === 'u').map(c => c[1]) }, 'id, handle, name, cover') : []).map(u => [N(u.id), u]));
     cols = cols.filter(([k, id]) => (k === 'u' ? colEntities : colIntents).has(id));
     // The author's own sheet: nothing a member keeps under an entity; and in a column that is an intent, an answer to an intent of the
     // author's own, or one given inside a sequence of the author's own (as when an application reuses someone else's question).
@@ -77,19 +74,17 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedO
     if (!admin) { hidden.entities = cols.filter(c => c[0] === 'u').length; cols = cols.filter(c => c[0] === 'p'); }
      if (cols.length > SHOWS.columns) { hidden.more = cols.length - SHOWS.columns; cols = cols.slice(0, SHOWS.columns); }
     const entityCols = cols.filter(c => c[0] === 'u').map(c => c[1]), intentCols = cols.filter(c => c[0] === 'p').map(c => c[1]);
-    const adders = under(T.adds), sums = new Set(entityCols.length && adders.length ? (await q(`SELECT DISTINCT entity_out FROM mench.links WHERE entity_in = ANY($1) AND entity_out = ANY($2) AND intent_in IS NULL AND intent_out IS NULL AND type = $3`, [adders, entityCols, pub.INCLUDE])).map(r => N(r.entity_out)) : []);
+    const adders = under(T.adds), sums = new Set(entityCols.length && adders.length ? (await mench.links(q, { entity_in: adders, entity_out: entityCols, alone: true, type: pub.INCLUDE }, 'DISTINCT entity_out')).map(r => N(r.entity_out)) : []);
 
     // 3. the cells
     const cells = new Map(members.map(m => [m, {}])), texts = [], optionIds = new Set();
     await privateFields();
-    if (entityCols.length && members.length) for (const r of await q(`SELECT DISTINCT ON (entity_in, entity_out) entity_in, entity_out, value FROM mench.links
-        WHERE entity_out = ANY($1) AND entity_in = ANY($2) AND intent_in IS NULL AND intent_out IS NULL AND type = $3 ORDER BY entity_in, entity_out, id DESC`, [members, entityCols, pub.INCLUDE])) {
+    if (entityCols.length && members.length) for (const r of await mench.links(q, { entity_out: members, entity_in: entityCols, alone: true, type: pub.INCLUDE }, 'DISTINCT ON (entity_in, entity_out) entity_in, entity_out, value', 'entity_in, entity_out, id DESC')) {
       const v = String(r.value || '').trim(), field = N(r.entity_in);
       cells.get(N(r.entity_out))['u' + field] = hiddenValue({ type: pub.INCLUDE, entity_in: field }) ? { s: 1 } : !v ? 1 : /^https?:\/\/\S+$/.test(v) ? { u: v.slice(0, 500) } : { t: v.slice(0, 500) };
     }
     if (intentCols.length && members.length) {
-      for (const r of await q(`SELECT l.type, l.entity_in, l.intent_in, l.intent_out, l.value, (SELECT x.creator FROM mench.intents x WHERE x.id = l.intent_out) AS top_by
-          FROM mench.links l WHERE l.intent_in = ANY($1) AND l.entity_in = ANY($2) AND l.type = ANY($3) AND NOT (l.type = ${T.choose} AND coalesce(l.num, 0) > 0) ORDER BY l.id`, [intentCols, members, went])) {      // (a choice with a number is one among new versions of the intent: versions.js)
+      for (const r of await mench.links(q, { intent_in: intentCols, entity_in: members, type: went, if: `NOT (l.type = ${T.choose} AND coalesce(l.num, 0) > 0)` }, 'l.type, l.entity_in, l.intent_in, l.intent_out, l.value, (SELECT x.creator FROM mench.intents x WHERE x.id = l.intent_out) AS top_by', 'l.id')) {      // (a choice with a number is one among new versions of the intent: versions.js)
         if (!admin && !ownIntent(N(r.intent_in)) && N(r.top_by) !== me.id) continue;
         const row = cells.get(N(r.entity_in)), key = 'p' + r.intent_in, cell = row[key] && row[key] !== 1 ? row[key] : {};
         const v0 = String(r.value || '').trim(), many = answersOf.unpack(v0), sg = !many && v0.includes('\n') ? agreements.parse(v0) : null, v = many ? answersOf.plain(v0) : sg && sg.drawn ? sg.name : v0;      // (several answers kept together read as their parts; a signature as its name)      // a drawn signature (apps/7660434.js) is its name here: the drawing is shown in Agreements
@@ -110,7 +105,7 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedO
       const bare = new Set(intentCols.filter(id => !ownIntent(id) && !members.some(m => cells.get(m)['p' + id] !== undefined)));
       hidden.intents = bare.size; cols = cols.filter(c => !bare.has(c[1]));
     }
-    const optionRows = optionIds.size ? await q(`SELECT x.id, x.hashtag, ${TITLE('x.body')} AS title FROM mench.intents x WHERE x.id = ANY($1)`, [[...optionIds]]) : [];
+    const optionRows = optionIds.size ? await mench.intents(q, { id: [...optionIds] }, `p.id, p.hashtag, ${TITLE('p.body')} AS title`) : [];
     const names = await lookup([p.title, ...texts, ...optionRows.map(o => o.title), ...[...colIntents.values()].map(x => x.title)], [...groups, ...pins]);
     const say = s => named(String(s || ''), names).trim(), options = new Map(optionRows.map(o => [N(o.id), say(o.title) || '#' + o.hashtag]));
     for (const row of cells.values()) for (const key of Object.keys(row)) {
@@ -129,7 +124,7 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedO
       return { key, kind: 'entity', handle: u.handle, name: u.name || u.handle, cover: u.cover || '', count: filled.length, hidden: hiddenValue({ type: pub.INCLUDE, entity_in: id }) || undefined,
         sum: sum ? Math.round(filled.reduce((s, m) => { const c = cells.get(m)[key]; return s + (c === 1 ? 1 : amount(c.t || '')); }, 0) * 100) / 100 : undefined };
     });
-    const tags = new Map((intents.length > 1 ? await q(`SELECT id, hashtag FROM mench.intents WHERE id = ANY($1)`, [intents]) : []).map(x => [N(x.id), x.hashtag]));
+    const tags = new Map((intents.length > 1 ? await mench.intents(q, { id: intents }, 'id, hashtag') : []).map(x => [N(x.id), x.hashtag]));
     const pn = list => list.map(x => tags.get(x)).filter(Boolean).map(h => '#' + h), un = list => list.map(g => (names.un.get(g) || {}).handle).filter(Boolean).map(h => '@' + h);
     const rule = [[allP, 'all', pn], [anyP, 'any', pn], [notAllP, 'notAll', pn], [notAnyP, 'notAny', pn], [allU, 'allU', un], [anyU, 'anyU', un], [notAllU, 'notAllU', un], [notAnyU, 'notAnyU', un]]
       .filter(([list]) => list.length).map(([list, how, name]) => ({ how, names: name(list) }));

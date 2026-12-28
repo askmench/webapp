@@ -12,6 +12,7 @@
 //             which name it was chosen for. A piece kept from then on that is about it references it, so what is known of
 //             somebody or something is what the ledger links to it
 'use strict';
+const mench = require('../ledger');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const born = require('../born');
 const { plain, handleFor } = require('../rank');              // how a name is made plain
@@ -59,7 +60,7 @@ module.exports = ({ q, pub, things, freeHandle, may = { make: async () => false,
   const found = async (me, names, intents = []) => { const hits = await things.found(names.map(name => ({ name })), { me, asked: intents }); return new Map(names.map((n, i) => [n, hits[i].slice(0, MOST.found)])); };
   // The entities a member chose for names of a distillation: Map(which name → the entity's id)
   async function chosen(me, type, intent, run = q) {
-    return new Map((await run(`SELECT l.value, l.num FROM mench.links l JOIN mench.entities u ON u.id = l.num WHERE l.type = $1 AND l.entity_in = $2 AND l.creator = $2 AND l.intent_out = $3 AND l.value LIKE 's:%' ORDER BY l.id`, [type, me.id, intent])).map(r => [N(String(r.value).slice(2)), N(r.num)]));
+    return new Map((await mench.links(run, { with: { u: 'num' }, type, entity_in: me.id, creator: me.id, intent_out: intent, value: { like: 's:%' } }, 'l.value, l.num', 'l.id')).map(r => [N(String(r.value).slice(2)), N(r.num)]));
   }
   // Each name its member ticked as an entity, in the change its intents are written in: the one they said it is, or a new one. picks: [{ n, kind, name, use: an entity's id or 0, says }]
   async function settle(run, site, me, type, intent, picks) {
@@ -71,10 +72,10 @@ module.exports = ({ q, pub, things, freeHandle, may = { make: async () => false,
         if (!(await may.make(me))) throw new Say(Sx('SayNewEntitiesAreMadeByAdministratorsHereChoose0fcr', "New {entities} are made by {administrators} here. Choose one that is on {Mench} already"));
         if (!(await may.once(me))) throw new Say(Sx('SayThatIsALotOfNewEntitiesInOneHourTryAgainALit5q09', "That is a lot of new {entities} in one hour. Try again a little later"));
         let handle = await freeHandle(run, handleFor(name) || name); if (!me.admin && born.kept(handle)) handle = await freeHandle(run, under.handle + handle);      // (a handle the site keeps for itself is not taken: the kind stands before it)
-        id = N((await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, ENTITY, '@' + handle + '\n' + under.cover + '\n' + name + (says ? '\n' + says : '')]))[0].id);
-        await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5)`, [site.id, me.id, INCLUDE, under.id, id]); made++;
+        id = await mench.write(run, site.id, me.id, ENTITY, { value: '@' + handle + '\n' + under.cover + '\n' + name + (says ? '\n' + says : '') });
+        await mench.write(run, site.id, me.id, INCLUDE, { entity_in: under.id, entity_out: id }); made++;
       } else linked++;
-      await run(`SELECT mench.append($1, $2, $3, p_entity_in => $2, p_intent_out => $4, p_num => $5, p_value => $6)`, [site.id, me.id, type, intent, id, 's:' + p.n]); had.set(p.n, id);
+      await mench.write(run, site.id, me.id, type, { entity_in: me.id, intent_out: intent, num: id, value: 's:' + p.n }); had.set(p.n, id);
     }
     return { at: had, made, linked };
   }

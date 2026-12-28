@@ -33,6 +33,7 @@
 // Who reads a kept piece is its member's to choose, only they or everyone, but a piece taken from words only some may
 // read is always limited to its member: nothing private is opened by keeping it.
 // What a model sends back is information: no @handle or #hashtag in it becomes a link, and nothing it says is carried out.
+const mench = require('../ledger');
 const often = require('../often');
 const together = require('../together');
 const { made } = require('../memory');
@@ -101,7 +102,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
   const ready = async () => { const k = await known(); if (!k.app || !k.type) throw new Say(Sx('SayDistillIsNotSetUpOnThisLedgerYet', "Distill is not set up on this {ledger} yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   const pressed = often(() => MOST.hour);                                 // the distillations a member asked for this hour
-  const limitedAmong = async ids => new Set(ids.length ? (await q(`SELECT DISTINCT intent_in FROM mench.links WHERE intent_in = ANY($1::bigint[]) AND type = ANY($2::bigint[])`, [ids, LIMITS])).map(r => N(r.intent_in)) : []);
+  const limitedAmong = async ids => new Set(ids.length ? (await mench.links(q, { intent_in: ids, type: LIMITS }, 'DISTINCT intent_in')).map(r => N(r.intent_in)) : []);
 
   // What is to be read: { from, title, text, chars, cut, intents, limited, intent, url }. Only what its member may read is in it.
   async function sourceOf(me, typed, { fetch = true } = {}) {
@@ -110,7 +111,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
       return { from: 't', title: oneLine(text.split('\n')[0], MOST.title), parts: knowledge.cut(text.slice(0, MOST.paste)), text: text.slice(0, MOST.paste), chars: Math.min(text.length, MOST.paste), cut: Math.max(0, text.length - MOST.paste), intents: 0, limited: false }; }
     if (at.from === 'w') { if (!fetch) return { from: 'w', url: at.url }; const got = await knowledge.fetched(me, at.url), text = got.parts.join('\n\n');
       return { from: 'w', url: got.url, title: oneLine(got.title, MOST.title), parts: got.parts, text: text.slice(0, MOST.read), chars: Math.min(text.length, MOST.read), cut: Math.max(0, text.length - MOST.read) + (got.over ? 1 : 0), intents: 0, limited: false }; }
-    const [p] = await q(`SELECT id FROM mench.intents WHERE lower(hashtag) = lower($1)`, [at.tag]);
+    const [p] = await mench.intents(q, { named: at.tag }, 'id');
     if (!p) throw new Say(Sx('SayThereIsNoIntent3tfz', "There is no {intent} #{}", at.tag));
     // the conversation or the document the intent is in: from its first intent down, by what answers an intent and what an intent leads to
     const chain = await ai.chainUp(N(p.id)), root = chain[chain.length - 1], order = [root], seen = new Set(order);
@@ -119,7 +120,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
         UNION ALL SELECT l.intent_out AS x, l.id FROM mench.links l WHERE l.intent_in = $1 AND l.type = $3 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL) k ORDER BY id`, [order[i], REPLIES, NEXT]);
       for (const k of kids) { const id = N(k.x); if (!seen.has(id) && order.length < MOST.intents) { seen.add(id); order.push(id); } }
     }
-    const rows = await q(`SELECT b.id, b.hashtag, b.body, b.creator, u.handle FROM mench.intents b JOIN mench.entities u ON u.id = b.creator WHERE b.id = ANY($1::bigint[])`, [order]), by = new Map(rows.map(r => [N(r.id), r]));
+    const rows = await mench.intents(q, { with: { u: 'creator' }, id: order }, 'p.id, p.hashtag, p.body, p.creator, u.handle'), by = new Map(rows.map(r => [N(r.id), r]));
     const lim = await limitedAmong(order), parts = []; let size = 0, cut = 0, read = 0, limited = false, title = '';
     for (const id of order) { const r = by.get(id), words = r ? await ai.readAs(r, me) : null; if (words === null) continue;       // (an intent its member may not read is not read for them)
       if (!title) title = oneLine(String(words).split('\n')[0].replace(/[@#]/g, ''), MOST.title);
@@ -130,7 +131,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
     return { from: 'p', intent: root, title, text: parts.join('\n\n'), chars: size, cut, intents: read, limited, ids: order };
   }
   // The conversation a distillation read, as it stands: the intents in it, and whether anything in it is kept to a few (a reply can be, under an intent that is open)
-  const wasRead = async (me, intent) => { const [p] = intent ? await q(`SELECT hashtag FROM mench.intents WHERE id = $1`, [intent]) : []; return p ? sourceOf(me, '#' + p.hashtag).then(s => ({ limited: s.limited, intents: s.ids }), () => ({ limited: true, intents: [] })) : { limited: false, intents: [] }; };
+  const wasRead = async (me, intent) => { const [p] = intent ? await mench.intents(q, { id: intent }, 'hashtag') : []; return p ? sourceOf(me, '#' + p.hashtag).then(s => ({ limited: s.limited, intents: s.ids }), () => ({ limited: true, intents: [] })) : { limited: false, intents: [] }; };
   const modelOf = async (me, to) => { const d = await ai.resolveModel(me, to); if (!d) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect {an AI model} with your own key first: it is made with it")); return d; };
   const shownSource = src => ({ kind: src.from === 'p' ? 'intent' : src.from === 'w' ? 'web' : 'text', title: src.title, url: src.url || '', chars: src.chars, tokens: Math.ceil(src.chars / 4), cut: src.cut, intents: src.intents, limited: src.limited });
 
@@ -143,7 +144,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
   /* The words that were pasted, or the page that was read, as a document of their member's that nobody else reads: its number. The same words are kept once. A page's document
      references the entity that page is, found by its address or written once: only looked up, so nobody sees it by this who may not read an intent that names it */
   async function readKept(run, site, me, k, src) {
-    const value = 'r:' + markOf(src.parts), [had] = await run(`SELECT l.intent_in AS id FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.type = $2 AND l.value = $3 AND p.creator = $4 AND p.body IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 1`, [k.app, MENTION, value, me.id]);
+    const value = 'r:' + markOf(src.parts), [had] = await mench.links(run, { with: { p: 'intent_in' }, entity_in: k.app, type: MENTION, value, 'p.creator': me.id, 'p.body': mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in AS id', 'l.id DESC', 1);
     if (had) return N(had.id);
     const [page] = src.from === 'w' && webPages ? await webPages.write(run, site, me.id, [{ url: src.url, title: src.title }], { looked: true }) : [], day = new Date().toISOString().slice(0, 10);
     return (await knowledge.written(run, site, me, { only: me.id, title: src.title, about: page ? page.id : 0, app: k.app, value, parts: src.parts,
@@ -153,24 +154,23 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
   async function distill(site, me, body) {
     mayUse(me);
     const k = await ready(), src = await sourceOf(me, body.from), d = await modelOf(me, body.to);
-    const [au] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [k.app]);      // what the intent says it is: a distillation, by the handle the app wears today
+    const [au] = await mench.entities(q, { id: k.app }, 'handle');      // what the intent says it is: a distillation, by the handle the app wears today
     let pieces = [], about = [];
     const made = await ai.aside(site, me, { app: d.app.handle, model: d.model || '', may: () => pressed(me.id), ...askFor(src), limits: [';@' + me.id],
       title: Sx('SayDistilled5idp', "Distilled: {}", src.title || '-'), refs: [au.handle],
       reshape: raw => { ({ pieces, about } = answerOf(raw)); return pieces.length ? bodyOf(pieces, about) : Sx('SayNothingInItWasWorthKeeping8r3n', "Nothing in it was worth keeping."); } });
     await write(async run => { if (src.from !== 'p') src.intent = await readKept(run, site, me, k, src);
-      await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, k.type, me.id, N(made.id), pieces.length, valueOf(src, pieces, about)]); });
+      await mench.write(run, site.id, me.id, k.type, { entity_in: me.id, intent_out: N(made.id), num: pieces.length, value: valueOf(src, pieces, about) }); });
     log('member ' + me.id + ' had ' + (src.from === 'p' ? 'a conversation of ' + src.intents + ' intents' : src.from === 'w' ? 'a web page' : 'pasted words') + ' distilled into ' + pieces.length + ' pieces about ' + about.length + ' names');
     return { ok: true, intent: made.hashtag, pieces: pieces.length, names: about.length, by: made.by };
   }
   // A member's distillations, the newest first: each with what was read, its pieces, and which of them they kept
   async function mine(me, k, only = 0) {
-    const rows = await q(`SELECT l.id AS link, l.value, p.id, p.hashtag, p.body, p.creator, u.handle AS by, coalesce(nullif(u.name, ''), u.handle) AS byname FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out JOIN mench.entities u ON u.id = p.creator
-      WHERE l.type = $1 AND l.entity_in = $2 AND l.creator = $2 AND l.entity_out IS NULL AND l.intent_in IS NULL AND l.value NOT LIKE 's:%' AND ($3 = 0 OR p.id = $3) ORDER BY l.id DESC LIMIT $4`, [k.type, me.id, only, MOST.list]);
+    const rows = await mench.links(q, { with: { p: 'intent_out', u: 'p.creator' }, type: k.type, entity_in: me.id, creator: me.id, entity_out: mench.NONE, intent_in: mench.NONE, value: { unlike: 's:%' }, if: '(:only = 0 OR p.id = :only)', given: { only } }, `l.id AS link, l.value, p.id, p.hashtag, p.body, p.creator, u.handle AS by, coalesce(nullif(u.name, ''), u.handle) AS byname`, 'l.id DESC', MOST.list);
     if (!rows.length) return [];
-    const kept = await q(`SELECT m.value, p.hashtag FROM mench.links m JOIN mench.intents p ON p.id = m.intent_in WHERE m.entity_in = $1 AND m.type = $2 AND m.entity_out IS NULL AND m.intent_out IS NULL AND p.creator = $3 AND m.value LIKE 'k:%'`, [k.app, MENTION, me.id]);
+    const kept = await mench.links(q, { with: { p: 'intent_in' }, entity_in: k.app, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, 'p.creator': me.id, value: { like: 'k:%' } }, 'l.value, p.hashtag');
     const keptAt = new Map(); for (const r of kept) { const m = /^k:(\d+):(\d+)$/.exec(String(r.value || '')); if (m) keptAt.set(m[1] + ':' + m[2], r.hashtag); }
-    const sources = rows.map(r => valueRead(r.value)), ps = sources.filter(s => s && s.intent).map(s => s.intent), names = new Map(ps.length ? (await q(`SELECT id, hashtag FROM mench.intents WHERE id = ANY($1::bigint[])`, [ps])).map(r => [N(r.id), r.hashtag]) : []);
+    const sources = rows.map(r => valueRead(r.value)), ps = sources.filter(s => s && s.intent).map(s => s.intent), names = new Map(ps.length ? (await mench.intents(q, { id: ps }, 'id, hashtag')).map(r => [N(r.id), r.hashtag]) : []);
     const out = [];
     for (let i = 0; i < rows.length; i++) { const r = rows[i], src = sources[i]; if (!src) continue;
       const words = await ai.readAs(r, me), lines = String(words || '').split('\n'), pieces = bodyRead(lines.slice(1).join('\n'), src.kinds);
@@ -181,13 +181,13 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
   }
   async function page(site, me, intent = '', of = '') {      // of: the entity whose Context this was opened from
     mayUse(me);
-    const k = await known(), [app] = k.app ? await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(bio, '') AS about FROM mench.entities WHERE id = $1`, [k.app]) : [];
+    const k = await known(), [app] = k.app ? await mench.entities(q, { id: k.app }, `handle, coalesce(nullif(name, ''), handle) AS name, coalesce(bio, '') AS about`) : [];
     const base = { ok: true, abouts: await abouts.list(me, of), app: app || { handle: BORN.app, name: BORN.app, about: '' }, most: { paste: MOST.paste, read: MOST.read, pieces: MOST.pieces, hour: MOST.hour } };
     if (!k.app || !k.type) return { ...base, connected: false, choices: [], dflt: null, list: [] };
-    if (intent) { const [p] = await q(`SELECT id FROM mench.intents WHERE lower(hashtag) = lower($1)`, [String(intent).replace(/^#/, '')]), [one] = p ? await mine(me, k, N(p.id)) : [];
+    if (intent) { const [p] = await mench.intents(q, { named: String(intent).replace(/^#/, '') }, 'id'), [one] = p ? await mine(me, k, N(p.id)) : [];
       if (!one) throw new Say(Sx('SayThatIsNotADistillationOfYours', "That is not a distillation of yours"));
       const { limited, intents } = await wasRead(me, one.source.kind === 'intent' ? one.source.id : 0), at = one.about.length ? await whoAndWhat.kinds() : {}, had = one.about.length ? await whoAndWhat.chosen(me, k.type, one.id) : new Map(), found = await whoAndWhat.found(me, one.about.filter(x => !had.has(x.n)).map(x => x.name), intents);
-      const names = new Map(had.size ? (await q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...had.values()]])).map(u => [N(u.id), u.handle]) : []);
+      const names = new Map(had.size ? (await mench.entities(q, { id: [...had.values()] }, 'id, handle')).map(u => [N(u.id), u.handle]) : []);
       const about = one.about.filter(x => at[x.kind]).map(x => ({ n: x.n, kind: { name: at[x.kind].name, cover: at[x.kind].cover }, name: x.name, says: x.says, pieces: x.pieces.length, kept: names.get(had.get(x.n)) || '', found: (found.get(x.name) || []).map(({ handle, name, cover, says, named }) => ({ handle, name, cover, says, named })) }));
       return { ok: true, abouts: base.abouts, one: { ...one, id: undefined, link: undefined, limited, about, mayMake: about.length ? await whoAndWhat.mayMake(me) : false } }; }
     const choices = await ai.modelChoices(me).catch(() => []), d = await ai.resolveModel(me, '').catch(() => null), list = await mine(me, k);
@@ -195,17 +195,17 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
       list: list.map(x => ({ intent: x.intent, title: x.title, by: x.by, source: { kind: x.source.kind, intent: x.source.intent, url: x.source.url }, pieces: x.pieces.length, kept: x.pieces.filter(p => p.kept).length })) };
   }
   const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.type) return 0;
-    return N((await q(`SELECT count(*)::int AS n FROM mench.links WHERE type = $1 AND entity_in = $2 AND creator = $2 AND intent_out IS NOT NULL AND value NOT LIKE 's:%'`, [k.type, me.id]))[0].n); };
+    return N((await mench.links(q, { type: k.type, entity_in: me.id, creator: me.id, intent_out: mench.SOME, value: { unlike: 's:%' } }, 'count(*)::int AS n'))[0].n); };
 
   // Keep what its member ticked: each piece an intent of theirs, each name an entity, found or made, that the pieces about it reference. What is kept already is passed over.
   async function keep(site, me, body) {
     mayUse(me);
-    const k = await ready(), [p] = await q(`SELECT id FROM mench.intents WHERE lower(hashtag) = lower($1)`, [String(body.intent || '').replace(/^#/, '')]), [d] = p ? await mine(me, k, N(p.id)) : [];
+    const k = await ready(), [p] = await mench.intents(q, { named: String(body.intent || '').replace(/^#/, '') }, 'id'), [d] = p ? await mine(me, k, N(p.id)) : [];
     if (!d) throw new Say(Sx('SayThatIsNotADistillationOfYours', "That is not a distillation of yours"));
     const picks = [...new Set((Array.isArray(body.picks) ? body.picks : []).map(N))].filter(n => d.pieces.some(x => x.n === n && !x.kept));
     const ticked = new Map((Array.isArray(body.about) ? body.about : []).filter(x => x && typeof x === 'object').map(x => [N(x.n), x])), names = d.about.filter(x => ticked.has(x.n));
     if (!picks.length && !names.length) throw new Say(Sx('SayTickThePiecesToKeep', "Tick the pieces to keep"));
-    const source = d.source.id && (await q(`SELECT 1 FROM mench.intents WHERE id = $1`, [d.source.id])).length ? d.source.id : 0;
+    const source = d.source.id && (await mench.intents(q, { id: d.source.id }, '1')).length ? d.source.id : 0;
     const doc = d.source.kind !== 'intent', read = await wasRead(me, doc ? 0 : source), alone = body.alone !== false || read.limited;      // what only some may read is never opened by keeping a piece of it
     // a name is one of the entities it was found as, or a new one with the line its member wrote: never with words of the model they did not send back themselves
     const found = names.length ? await whoAndWhat.found(me, names.map(x => x.name), read.intents) : new Map(), chosen = names.map(x => { const t = ticked.get(x.n), use = String(t.use || '').replace(/^@/, '').toLowerCase(), hit = use ? (found.get(x.name) || []).find(f => f.handle.toLowerCase() === use) : null;
@@ -224,12 +224,12 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
   // was read, go with it, unless a piece that was kept leads back to them or another distillation read them too
   async function remove(site, me, body) {
     mayUse(me);
-    const k = await ready(), [p] = await q(`SELECT id FROM mench.intents WHERE lower(hashtag) = lower($1)`, [String(body.intent || '').replace(/^#/, '')]), [d] = p ? await mine(me, k, N(p.id)) : [];
+    const k = await ready(), [p] = await mench.intents(q, { named: String(body.intent || '').replace(/^#/, '') }, 'id'), [d] = p ? await mine(me, k, N(p.id)) : [];
     if (!d) throw new Say(Sx('SayThatIsNotADistillationOfYours', "That is not a distillation of yours"));
-    const doc = d.source.kind !== 'intent' && d.source.intent ? d.source.id : 0, goes = !!doc && !(await q(`SELECT 1 FROM mench.links WHERE intent_out = $1 AND type = ANY($2::bigint[]) AND intent_in IS NOT NULL AND entity_in IS NULL LIMIT 1`, [doc, REPLIES])).length
-      && !(await q(`SELECT value FROM mench.links WHERE type = $1 AND entity_in = $2 AND creator = $2 AND intent_out IS NOT NULL AND id <> $3`, [k.type, me.id, d.link])).some(r => (valueRead(r.value) || {}).intent === doc);
+    const doc = d.source.kind !== 'intent' && d.source.intent ? d.source.id : 0, goes = !!doc && !(await mench.links(q, { intent_out: doc, type: REPLIES, intent_in: mench.SOME, entity_in: mench.NONE }, '1', '', 1)).length
+      && !(await mench.links(q, { type: k.type, entity_in: me.id, creator: me.id, intent_out: mench.SOME, id: { not: d.link } }, 'value')).some(r => (valueRead(r.value) || {}).intent === doc);
     if (body.confirmed !== true) return { ok: false, ask: goes ? Sx('SayTakeOffYourListTheWordsItReadGoWithItSinceNo4z4y', "Take {} off your list? The words it read go with it, since no piece you kept leads back to them. This cannot be taken back.", d.title) : Sx('SayTakeOffYourListThePiecesYouKeptStayYoursThis5g13', "Take {} off your list? The pieces you kept stay yours. This cannot be taken back.", d.title) };
-    await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, d.link]);
+    await mench.takeBack(q, site.id, me.id, d.link);
     if (goes) await knowledge.dropped(site, me, doc);
     return { ok: true, removed: true };
   }

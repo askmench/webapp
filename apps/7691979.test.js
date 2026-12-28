@@ -37,7 +37,7 @@ const TASKS = [
 
 let asked = null;
 const deps = at => make({
-  q: async (sql, args) => /lower\(handle\) = ANY/.test(sql) ? (args[0].includes('cleana') ? [{ id: 900, handle: 'CleanA' }] : []) : [],
+  q: async (sql, args) => /lower\(u\.handle\) = ANY/.test(sql) ? (args[0].includes('cleana') ? [{ id: 900, handle: 'CleanA' }] : []) : [],
   portfolio: { checkoutBook: async () => ({ listings: L.map(l => ({ ...l })), bookings, activated: 2 }) },
   tasks: { mapped: async (me, a) => { asked = a; return { tasks: TASKS, hidden: [{ refs: [11, 101] }] }; } },
   now: () => Date.parse(at) });

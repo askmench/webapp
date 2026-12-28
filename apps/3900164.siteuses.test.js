@@ -2,7 +2,7 @@
 // Run: node apps/3900164.siteuses.test.js   (the ledger here is a list of links held in memory, written through the same calls)
 'use strict';
 const assert = require('assert');
-const siteuses = require('./3900164.siteuses'), pub = require('../publish');
+const siteuses = require('./3900164.siteuses'), pub = require('../publish'), { fits, writes } = require('../tools/standin');
 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); process.exitCode = 1; } };
@@ -14,10 +14,10 @@ function world({ conns = {}, admins = [SHERVIN] } = {}) {
   const live = () => links.filter(l => l.live).sort((a, b) => b.id - a.id);
   const answer = (sql, args = []) => {
     if (/^(BEGIN|COMMIT|ROLLBACK)/.test(sql) || /pg_advisory_xact_lock/.test(sql)) return [];
-    if (/mench\.append/.test(sql) && /p_voids/.test(sql)) { const [domain, creator, type, voids] = args; assert.strictEqual(type, VOID); const l = links.find(x => x.id === voids); assert.ok(l && l.live, 'a link is taken back once'); l.live = false; chains.push({ domain, creator, type, voids }); v++; return [{}]; }
-    if (/mench\.append/.test(sql)) { const [domain, creator, type, entity_in, entity_out, value] = args; links.push({ id: ++last, type, entity_in, entity_out, creator, value, live: true }); chains.push({ domain, creator, type, entity_in, entity_out, value }); v++; return [{}]; }
-    if (/FROM mench\.links l/.test(sql) && /l\.entity_out = \$3/.test(sql)) return live().filter(l => l.type === args[0] && args[1].includes(l.entity_in) && l.entity_out === args[2]).map(l => ({ id: l.id, conn: l.entity_in, value: l.value || '' }));
-    if (/FROM mench\.links l/.test(sql)) return live().filter(l => l.type === args[0] && args[1].includes(l.entity_in)).map(l => ({ id: l.id, conn: l.entity_in, site: l.entity_out, creator: l.creator, value: l.value || '' }));
+    const wrote = writes(sql, args, ({ site: domain, by: creator, type, voids, ...c }) => { v++;
+      if (voids) { assert.strictEqual(type, VOID); const l = links.find(x => x.id === voids); assert.ok(l && l.live, 'a link is taken back once'); l.live = false; chains.push({ domain, creator, type, voids }); return 0; }
+      links.push({ id: ++last, type, creator, ...c, live: true }); chains.push({ domain, creator, type, value: null, ...c }); return last; }); if (wrote) return wrote;
+    if (/FROM mench\.links l/.test(sql)) return live().filter(fits(sql, args)).map(l => ({ id: l.id, conn: l.entity_in, site: l.entity_out, creator: l.creator, value: l.value || '' }));
     throw new Error('a question this ledger does not know: ' + sql.slice(0, 80));
   };
   const q = async (sql, args) => answer(sql, args);

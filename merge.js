@@ -22,6 +22,7 @@
 // merged into another member who holds the superpower. Whoever was given the action and is no administrator merges neither a
 // superpower or a key action, nor whoever was given one: what they were given would become somebody else's.
 'use strict';
+const mench = require('./ledger');
 const together = require('./together');
 const fs = require('fs'), path = require('path');
 const Sx = require('./say');
@@ -43,15 +44,14 @@ async function mergedInto(q, ids) {
   let ask = [...new Set(ids.map(N).filter(Boolean))];
   const from = new Map(ask.map(id => [id, id]));
   for (let step = 0; step < 5 && ask.length; step++) {
-    const rows = await q(`SELECT m.entity_in AS id, m.entity_out AS into FROM mench.chains m JOIN mench.chains v ON v.id = m.voids
-      WHERE m.entity_in = ANY($1::bigint[]) AND ${SHAPE('m', 'v')}`, [ask]);
+    const rows = await mench.chains(q, { with: { c2: 'voids' }, entity_in: ask, if: SHAPE('c', 'c2') }, 'c.entity_in AS id, c.entity_out AS into');
     const next = [];
     for (const r of rows) {
       const into = N(r.into);
       for (const [start, at] of from) if (at === N(r.id)) { from.set(start, into); next.push(into); }
     }
     if (!next.length) break;
-    const live = new Set((await q(`SELECT id FROM mench.entities WHERE id = ANY($1::bigint[])`, [next])).map(r => N(r.id)));
+    const live = new Set((await mench.entities(q, { id: next }, 'id')).map(r => N(r.id)));
     for (const [start, at] of from) if (live.has(at) && at !== start) out.set(start, at);
     ask = next.filter(id => !live.has(id));
   }
@@ -107,21 +107,20 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin = async ()
   const findEntity = async (run, ref) => {
     const s = String(ref ?? '').trim().replace(/^@/, '');
     if (!/^[A-Za-z0-9]{1,55}$/.test(s)) return null;
-    return (await run(`SELECT id, version, handle, name, cover, bio, creator FROM mench.entities WHERE lower(handle) = lower($1)`, [s]))[0] || null;
+    return (await mench.entities(run, { named: s }, 'id, version, handle, name, cover, bio, creator'))[0] || null;
   };
   const events = async () => new Set(((await pub.types(q)).kinds.find(k => k.key === 'views') || { types: [] }).types.map(t => N(t.id)));
   const LINKS = `SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.links WHERE entity_in = $1
     UNION SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.links WHERE entity_out = $1
     UNION SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.links WHERE creator = $1`;
-  const signsIn = async (run, id) => (await run(`SELECT 1 FROM mench.links WHERE entity_in = ANY($1::bigint[]) AND entity_out = $2 AND intent_in IS NULL AND intent_out IS NULL LIMIT 1`, [[EMAIL, PHONE], id])).length > 0;
+  const signsIn = async (run, id) => (await mench.links(run, { entity_in: [EMAIL, PHONE], entity_out: id, alone: true }, '1', '', 1)).length > 0;
   const card = (u, extra) => ({ id: N(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', ...extra });
 
   // Why this entity is never merged away, whoever it would be merged into, or '' when it may be
   async function keeps(run, me, a, aCount) {
     if (N(a.id) === me.id) return Sx('SayYouAreNotMergedAwayOpenTheOtherEntityAndMerg809l', "You are not merged away: open the other {entity} and merge it into you");
     if (await isAdmin(N(a.id))) return Sx('SayHoldsTheSuperpowerOfIdeationSoItIsNotMergedA2lwc', "@{} holds the {superpower} of {Ideation}, so it is not merged away", a.handle);
-    const [k] = await run(`SELECT EXISTS (SELECT 1 FROM mench.chains WHERE type = $1) AS type, EXISTS (SELECT 1 FROM mench.chains WHERE domain = $1) AS site
-      , EXISTS (SELECT 1 FROM mench.chains WHERE app = $1) AS app, ${born.BORN('u')} AS born FROM mench.entities u WHERE u.id = $1`, [N(a.id)]);
+    const [k] = await mench.entities(run, { id: N(a.id), given: { a: N(a.id) } }, `EXISTS (SELECT 1 FROM mench.chains WHERE type = :a) AS type, EXISTS (SELECT 1 FROM mench.chains WHERE domain = :a) AS site , EXISTS (SELECT 1 FROM mench.chains WHERE app = :a) AS app, ${born.BORN('u')} AS born`);
     if (!k) return Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists");
     if (k.type) return Sx('SayIsATypeOfLinkOnTheLedgerSoItIsNotMergedAway24wx', "@{} is a type of {link} on the {ledger}, so it is not merged away", a.handle);
     if (k.site) return Sx('SayIsASiteSoItIsNotMergedAway9k6p', "@{} is {a site}, so it is not merged away", a.handle);
@@ -130,7 +129,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin = async ()
   }
   // What the site knows the entity merged away as: an app (chains were written through it), an entity its code looks for by name
   async function known(a) {
-    const [k] = await q(`SELECT EXISTS (SELECT 1 FROM mench.chains WHERE app = $1) AS app, ${born.BORN('u')} AS born FROM mench.entities u WHERE u.id = $1`, [N(a.id)]);
+    const [k] = await mench.entities(q, { id: N(a.id), given: { a: N(a.id) } }, `EXISTS (SELECT 1 FROM mench.chains WHERE app = :a) AS app, ${born.BORN('u')} AS born`);
     const names = new Set([...codeNames(), ...(await extraNames()).map(x => String(x).toLowerCase())]);
     return { app: !!(k && k.app), code: !!(k && k.born && names.has(String(k.born).toLowerCase())) };
   }
@@ -198,12 +197,11 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin = async ()
       const bLinks = await run(LINKS, [N(b.id)]), p = plan(a.id, b.id, aLinks, bLinks, kinds);
       const [{ intents, made }] = await run(`SELECT (SELECT count(*) FROM mench.intents WHERE creator = $1) AS intents, (SELECT count(*) FROM mench.entities WHERE creator = $1 AND id <> $1) AS made`, [N(a.id)]);
       let chains = 0;
-      if (p.voids.length) chains += N((await run(`SELECT count(mench.append($1, $2, $3, p_voids => x.id)) AS n FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x`, [site.id, me.id, VOID, p.voids]))[0].n);
+      if (p.voids.length) chains += await mench.takeBack(run, site.id, me.id, p.voids);
       // the merge: @a ends, and is @b
-      await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6, p_voids => $7)`,
-        [site.id, me.id, type, N(a.id), N(b.id), '@' + a.handle + ' merged into @' + b.handle, N(a.version)]);
+      await mench.write(run, site.id, me.id, type, { entity_in: N(a.id), entity_out: N(b.id), value: '@' + a.handle + ' merged into @' + b.handle, voids: N(a.version) });
       chains++;
-      const [gone] = await run(`SELECT 1 FROM mench.entities WHERE id = $1`, [N(a.id)]);
+      const [gone] = await mench.entities(run, { id: N(a.id) }, '1');
       if (gone) throw new Error('the ledger did not take the merge: its write path is not the merging one');
       // one of each value no two entities may share: an email or phone number both had, now held twice by the kept entity, is kept
       // once, the first written
@@ -211,13 +209,13 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin = async ()
       if (unique.length) {
         const twice = await run(`SELECT id FROM (SELECT l.id, row_number() OVER (PARTITION BY l.entity_in, ${KEY('l.entity_in', 'l.value')} ORDER BY l.id) AS k FROM mench.links l
           WHERE l.entity_out = $1 AND l.entity_in = ANY($2::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL AND left(l.value, 4) <> 'enc:') x WHERE k > 1`, [N(b.id), unique]);
-        for (const t of twice) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, N(t.id)]);
+        for (const t of twice) await mench.takeBack(run, site.id, me.id, N(t.id));
         same = twice.length; chains += same;
       }
       // the details the kept entity has from now on
       const pick = f => (keep[f] === 'from' ? a : keep[f] === 'into' ? b : (b[f] ? b : a))[f] || '', next = { handle: pick('handle') || b.handle, name: pick('name'), cover: pick('cover'), bio: pick('bio') };
       if (next.handle !== b.handle || next.name !== (b.name || '') || next.cover !== (b.cover || '') || next.bio !== (b.bio || '')) {
-        await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_voids => $5, p_value => $6)`, [site.id, me.id, ENTITY, N(b.id), N(b.version), valueOf(next)]);
+        await mench.write(run, site.id, me.id, ENTITY, { entity_in: N(b.id), value: valueOf(next), voids: N(b.version) });
         chains++;
       }
       const out = { ok: true, into: next.handle, moved: aLinks.length - p.voids.length, between: p.between.length, twice: p.twice.length + same, intents: N(intents), made: N(made), chains };

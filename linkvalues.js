@@ -13,6 +13,7 @@
 // and may change the intent (its author, an administrator, a task's admins: the Intent Editor's rule, asked again by
 // publishing). A limited intent is listed only for a reader who may open it.
 'use strict';
+const mench = require('./ledger');
 const Sx = require('./say');
 const Mench = require('./engine/mench.js');
 
@@ -70,7 +71,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
   const findEntity = async handle => {
     const h = String(handle ?? '').trim().replace(/^@/, '');
     if (!/^[A-Za-z0-9]{1,55}$/.test(h)) return null;
-    const [u] = await q(`SELECT id, handle, name, cover FROM mench.entities WHERE lower(handle) = lower($1)`, [h]);
+    const [u] = await mench.entities(q, { named: h }, 'id, handle, name, cover');
     return u || null;
   };
   // the Entity Editor's rule: an administrator, the entity itself, or the maker of a space
@@ -114,7 +115,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     });
     const out = { ok: true, entity: { handle: u.handle, name: u.name || '', cover: u.cover || '' }, intents, more, most: MAY.saved };
     if (!cut) {
-      const [all] = await q(`SELECT count(DISTINCT l.intent_in) AS n FROM mench.links l WHERE l.entity_in = $1 AND l.type = ANY($2) AND l.entity_out IS NULL AND l.intent_out IS NULL`, [N(u.id), at]);
+      const [all] = await mench.links(q, { entity_in: N(u.id), type: at, entity_out: mench.NONE, intent_out: mench.NONE }, 'count(DISTINCT l.intent_in) AS n');
       out.total = N(all.n);                                    // every intent that references it, whoever may change it
     }
     return out;

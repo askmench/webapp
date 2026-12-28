@@ -17,6 +17,7 @@
 // with no change to the code. A day is the member's own day: the page works out where it begins and ends by their
 // clock, and asks the server for that stretch of time.
 'use strict';
+const mench = require('./ledger');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const { INCLUDE } = require('./ids');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
@@ -73,8 +74,7 @@ async function resolve(q, born, asked = {}) {
 async function list(q, born) {
   const id = await born.idOf(q, LIST).catch(() => 0);
   if (!id) return [];
-  const rows = await q(`SELECT u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
-    WHERE l.entity_in = $1 AND l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [id]);
+  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, type: INCLUDE, alone: true }, `u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value`, ledgerOrder.UNDER('l'));
   return rows.map(r => { const s = says(r.value); return s ? { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about, ...s } : null; }).filter(Boolean);
 }
 

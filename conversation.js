@@ -21,6 +21,7 @@
    Read by what an answer is made from and by what is shown of it before (ai.js), and by the page of an intent, which shows the
    conversation above it. What a model is told of it is a skill on the ledger, #ShowAConversationFromItsFirstIntent.
    What Mench is, in full: https://mench.com/about */
+const mench = require('./ledger');
 const { ANSWERS } = require('./readers'), { BEFORE } = require('./ledgerorder');
 
 const { NEXT } = require('./ids');
@@ -110,7 +111,7 @@ const conversation = ({ q, pub, readers, bodies, files = async () => new Map(), 
      about; `answers`: the hashtag of what it answers */
   async function read(me, id, { from = false, them = { open: true }, also = [] } = {}) {
     const links = await up(q, id), rows = from ? [{ id: N(id), how: 'answers' }, ...links] : links, depth = rows.length;
-    if (!from && depth) also = (await q(`SELECT l.intent_out AS id FROM mench.links l WHERE l.intent_in = $1 AND l.type = ANY($2::bigint[]) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.id LIMIT 6`, [N(id), ANSWERS])).map(r => r.id);
+    if (!from && depth) also = (await mench.links(q, { intent_in: N(id), type: ANSWERS, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_out AS id', 'l.id', 6)).map(r => r.id);
     // an intent that holds the one under it stands for both: { id, idea }, nearest first
     const chain = [];
     rows.forEach((r, i) => { if (r.how === 'holds' && i > 0) { const under = chain[chain.length - 1]; chain[chain.length - 1] = { id: r.id, idea: under.idea || under.id }; } else chain.push({ id: r.id, idea: 0 }); });

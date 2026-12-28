@@ -16,6 +16,7 @@
 // (pms.ofApp): a connection that was removed serves nobody. This file reads and writes those links and nothing else; what
 // is sent through a connection is server.js's to say (the senders) and media.js's (the files).
 'use strict';
+const mench = require('../ledger');
 const together = require('../together');
 const Sx = require('../say');
 const { made } = require('../memory'), { needs } = require('../rights');
@@ -35,8 +36,7 @@ module.exports = ({ q, pool, pub, pms, admins, who = async () => [...admins], ho
     const conns = (await pms.ofApp(bornAs)).filter(c => c.company && admins.has(N(c.creator)));
     const chose = new Set(conns.length ? await who() : []);
     // (a member who follows a connection is among these rows too: only a site's own entity is ever asked for, below)
-    const rows = conns.length ? (await q(`SELECT l.id, l.entity_in AS conn, l.entity_out AS site, l.creator, coalesce(l.value, '') AS value FROM mench.links l
-      WHERE l.type = $1 AND l.entity_in = ANY($2::bigint[]) AND ${LIVE('l')} ORDER BY l.id DESC`, [FOLLOW, conns.map(c => c.id)]))
+    const rows = conns.length ? (await mench.links(q, { type: FOLLOW, entity_in: conns.map(c => c.id), alone: true }, `l.id, l.entity_in AS conn, l.entity_out AS site, l.creator, coalesce(l.value, '') AS value`, 'l.id DESC'))
       .filter(r => chose.has(N(r.creator))).map(r => ({ id: N(r.id), conn: N(r.conn), site: N(r.site), value: String(r.value).trim() })) : [];
     return { conns, rows };
   });
@@ -70,12 +70,11 @@ module.exports = ({ q, pool, pub, pms, admins, who = async () => [...admins], ho
     let did = 'same';
     await together(pool, async run => {
       // every follow this site has at a connection of this app: it uses one at a time, so setting one takes the others back
-      const had = await run(`SELECT l.id, l.entity_in AS conn, coalesce(l.value, '') AS value FROM mench.links l WHERE l.type = $1 AND l.entity_in = ANY($2::bigint[]) AND l.entity_out = $3 AND ${LIVE('l')} ORDER BY l.id DESC`,
-        [FOLLOW, (await read(app)).conns.map(c => c.id), N(site.id)]);
+      const had = await mench.links(run, { type: FOLLOW, entity_in: (await read(app)).conns.map(c => c.id), entity_out: N(site.id), alone: true }, `l.id, l.entity_in AS conn, coalesce(l.value, '') AS value`, 'l.id DESC');
       const here = had.filter(l => N(l.conn) === found.id), stands = on && had.length === 1 && here.length === 1 && String(here[0].value).trim() === number;
       if (!stands) {
-        for (const l of on ? had : here) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [N(site.id), N(me.id), VOID, N(l.id)]); did = 'off'; }
-        if (on) { await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6)`, [N(site.id), N(me.id), FOLLOW, found.id, N(site.id), number || null]); did = 'on'; }
+        for (const l of on ? had : here) { await mench.takeBack(run, N(site.id), N(me.id), N(l.id)); did = 'off'; }
+        if (on) { await mench.write(run, N(site.id), N(me.id), FOLLOW, { entity_in: found.id, entity_out: N(site.id), value: number || null }); did = 'on'; }
       }
     });
     moved();

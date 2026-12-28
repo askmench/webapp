@@ -1,7 +1,7 @@
 // The invoice a walk comes to: which intents are on the member's way, when the part is complete, and what its lines are.
 // Run: node apps/43758.test.js
 'use strict';
-const assert = require('assert');
+const assert = require('assert'), { writes } = require('../tools/standin');
 const make = require('./43758');
 let passed = 0;
 const waits = [];
@@ -126,10 +126,11 @@ test('a ticket that says how many one member may take is that many of it, as the
 // How invoices stand: a small ledger of invoice links, and a PayPal that says how each stands
 function stand(says, rows) {
   const wrote = [], asked = [], day = '2026-12-22'; let next = 1000;
-  const q = async (sql, args = []) => /c\.type = \$1 AND l\.type = \$1/.test(sql) ? rows.filter(r => !args[1] || String(r.value).startsWith(args[1])) : /FROM mench\.intents WHERE id = ANY/.test(sql) ? [{ id: 3, hashtag: 'Dues', creator: 5, body: 'Camp dues' }]
-    : /SELECT id FROM mench\.entities WHERE id = ANY/.test(sql) ? (args[1] === 6 ? [{ id: 900 }] : []) : /handle, name, cover/.test(sql) ? args[0].map(id => ({ id, handle: 'm' + id, name: 'Member ' + id, cover: '' })) : /count\(\*\)/.test(sql) ? [{ n: 0 }] : [];
+  const q = async (sql, args = []) => /c\.type = \d+ AND l\.type = \d+/.test(sql) ? rows.filter(r => !args[0] || String(r.value).startsWith(args[0])) : /FROM mench\.intents p WHERE p\.id = ANY/.test(sql) ? [{ id: 3, hashtag: 'Dues', creator: 5, body: 'Camp dues' }]
+    : /SELECT id FROM mench\.entities u WHERE u\.id = ANY/.test(sql) ? (args[1] === 6 ? [{ id: 900 }] : []) : /handle, name, cover/.test(sql) ? args[0].map(id => ({ id, handle: 'm' + id, name: 'Member ' + id, cover: '' })) : /count\(\*\)/.test(sql) ? [{ n: 0 }] : [];
   const run = async (sql, args = []) => { if (/^SELECT 1 FROM mench\.links/.test(sql)) return { rows: rows.some(r => r.id === args[0]) ? [{}] : [] };
-    const m = /mench\.append/.test(sql); if (m && /p_voids/.test(sql)) { rows.splice(rows.findIndex(r => r.id === args[3]), 1); wrote.push('void ' + args[3]); } else if (m) { wrote.push((args[2] === 44245 ? 'invoice ' : 'paid ') + args[6].split('\n').slice(0, args[2] === 44245 ? 3 : 2).join(' ')); if (args[2] === 44245) rows.unshift({ id: next++, creator: args[1], entity_in: args[3], intent_in: args[4], intent_out: args[5], value: args[6], site: args[0], time: day }); } return { rows: [] }; };
+    const taken = c => { if (c.voids) { rows.splice(rows.findIndex(r => r.id === c.voids), 1); wrote.push('void ' + c.voids); return 0; } const invoice = c.type === 44245; wrote.push((invoice ? 'invoice ' : 'paid ') + c.value.split('\n').slice(0, invoice ? 3 : 2).join(' ')); if (invoice) rows.unshift({ ...c, id: next, creator: c.by, time: day }); return next++; };
+    return { rows: writes(sql, args, taken) || [] }; };
   const inv = make({ q, pool: { connect: async () => ({ query: run, release() {} }) }, admins: new Set([1]), today: () => day, log: () => {}, clientFor: async id => { asked.push(id); if (id === 666) throw new Error('gone'); return { invoices: { get: async x => says[x] || null } }; } });
   return { inv, wrote, asked, rows };
 }

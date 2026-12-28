@@ -2,7 +2,7 @@
 // a version saved, listed and brought back. No database and no model. Run: node versions.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
-const assert = require('assert');
+const assert = require('assert'), { writes } = require('./tools/standin');
 const V = require('./versions');
 let passed = 0; const waits = [];
 const test = (name, fn) => waits.push((async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } })());
@@ -46,12 +46,12 @@ function site({ body = 'Hello\nAsk @Ann\n;@Crew', me = { id: 1 }, creator = 1, v
   const wrote = [], chains = versions || [{ id: 10, value: '#Plan\n' + body, time: 't', creator, handle: 'S', name: 'S', app: '' }];
   const intent = () => ({ id: 10, hashtag: 'Plan', body: chains[chains.length - 1].value.split('\n').slice(1).join('\n'), creator, version: chains[chains.length - 1].id });
   const q = async (sql, args) => {
-    if (/FROM mench\.intents WHERE lower\(hashtag\) = lower/.test(sql)) return args[0].toLowerCase() === 'plan' ? [intent()] : [];
+    if (/FROM mench\.intents p WHERE lower\(p\.hashtag\) = \$1/.test(sql)) return args[0].toLowerCase() === 'plan' ? [intent()] : [];
     if (/^SELECT version FROM/.test(sql)) return [{ version: intent().version }];
     if (/count\(\*\) OVER/.test(sql)) return [...chains].reverse().map(c => ({ ...c, all_of: chains.length }));
-    if (/^SELECT id, value FROM mench\.chains WHERE id/.test(sql)) return chains.filter(c => String(c.id) === String(args[0]));
-    if (/lower\(hashtag\) = ANY/.test(sql)) return args[0].includes('draft') ? [{ id: 77, hashtag: 'Draft', body: 'x', creator: 5 }] : [];
-    if (/mench\.append/.test(sql)) { wrote.push(args); return [{ id: 99 }]; }
+    if (/^SELECT id, value FROM mench\.chains c WHERE c\.id/.test(sql)) return chains.filter(c => String(c.id) === String(args[0]));
+    if (/lower\(p\.hashtag\) = ANY/.test(sql)) return args[0].includes('draft') ? [{ id: 77, hashtag: 'Draft', body: 'x', creator: 5 }] : [];
+    const chain = writes(sql, args, c => { wrote.push(c); return 99; }); if (chain) return chain;
     return [];
   };
   const pub = { Say, lookup: async () => ({}), named: t => t, parse: async (_, t) => { const lines = t.split('\n').map(raw => ({ raw, structural: /^[;]?@/.test(raw) })), refs = [];
@@ -63,7 +63,7 @@ function site({ body = 'Hello\nAsk @Ann\n;@Crew', me = { id: 1 }, creator = 1, v
 test('a new version is the words between the lines that wire the intent, and says where it came from', async () => {
   const s = site(), r = await s.A.save({ id: 2 }, s.me, { intent: 'Plan', version: 10, text: 'Hello there\nAsk @Ann', from: ['#Draft'] });
   assert.ok(r.ok && s.wrote[0].edit === '10'); assert.strictEqual(s.wrote[0].text, 'Hello there\nAsk @Ann\n;@Crew');
-  assert.deepStrictEqual(s.wrote[1].slice(2), [V.CHOSE, 10, 77, 11], 'its writer chose, at the intent, the intent it came from, with the version');
+  const chose = s.wrote[1]; assert.deepStrictEqual([chose.type, chose.intent_in, chose.intent_out, chose.num], [V.CHOSE, 10, 77, 11], 'its writer chose, at the intent, the intent it came from, with the version');
   assert.ok((await s.A.save({ id: 2 }, s.me, { intent: 'Plan', version: 11, text: 'Hello there\nAsk @Ann' })).same, 'the same words write nothing');
 });
 

@@ -19,6 +19,7 @@
 //                      Charge, or at once when the invoice is made if an administrator turned @GenieAutoCharge on. It is off
 //                      until then
 'use strict';
+const mench = require('../ledger');
 const together = require('../together');
 const { INCLUDE, VOID, INCLUDES_ANY } = require('../ids');
 const ledgerOrder = require('../ledgerorder');
@@ -31,18 +32,17 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
   const { Say } = pub, N = Number;
   const HANDLES = ['GenieBilling', 'GenieAutoCharge', 'GenieInvoice', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'GenieCommissionRate'];
   const ids = async () => { const got = await born.idsOf(q, HANDLES); const K = {}; for (const h of HANDLES) K[h] = N(got[h.toLowerCase()]) || 0; return K; };
-  const add = async (run, site, by, type, slots) => (await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_intent_in => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
-    [site, by, type, slots.entity_in || null, slots.entity_out || null, slots.intent_in || null, slots.num ?? null, slots.value ?? null, slots.voids || null]))[0].id;
+  const add = async (run, site, by, type, slots) => await mench.write(run, site, by, type, { entity_in: slots.entity_in || null, entity_out: slots.entity_out || null, intent_in: slots.intent_in || null, num: slots.num, value: slots.value, voids: slots.voids || null });
   const write = async work => { const out = await together(pool, work);
   moved(); return out; };
 
   // the settings on the ledger: the commission, the value of @GenieCommissionRate's newest link under @TalkToGenieAI, the same for every property (null where it says none, and then nothing is owed); and the switch, by the number of its link under @GenieBilling
   async function settings(K) {
-    const rows = K.GenieBilling ? await q(`SELECT entity_out, num FROM mench.links WHERE entity_in = $1 AND type = $2 AND entity_out = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [K.GenieBilling, INCLUDE, [K.GenieAutoCharge]]) : [];
+    const rows = K.GenieBilling ? await mench.links(q, { entity_in: K.GenieBilling, type: INCLUDE, entity_out: [K.GenieAutoCharge], alone: true }, 'entity_out, num', 'id') : [];
     const num = id => { const r = rows.filter(x => N(x.entity_out) === id).pop(); return r && r.num !== null ? N(r.num) : null; };
     // (the newest link that places it with a value: under Talk To Genie, as the registry wrote it; the site's entity is not
     // looked for by name, since a site's handle is its own to change)
-    const [c] = K.GenieCommissionRate ? await q(`SELECT value FROM mench.links WHERE entity_out = $1 AND type = $2 AND intent_in IS NULL AND intent_out IS NULL AND coalesce(value, '') <> '' ORDER BY id + 0 DESC LIMIT 1`, [K.GenieCommissionRate, INCLUDE]) : [];
+    const [c] = K.GenieCommissionRate ? await mench.links(q, { entity_out: K.GenieCommissionRate, type: INCLUDE, alone: true, if: `coalesce(value, '') <> ''` }, 'value', 'id + 0 DESC', 1) : [];
     const commission = c ? B.percentOf(c.value) : null;
     return { rates: { commission }, auto: num(K.GenieAutoCharge) === 1 };
   }
@@ -53,13 +53,13 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     try { const client = await pms.clientFor(conn.id); return { conn, client }; } catch (e) { return { conn, client: null, why: e instanceof Say ? e.message : Sx('SayItCouldNotBeOpened', "It could not be opened") }; }
   }
   const lastOf = async (sql, args) => (await q(sql, args)).pop() || null;
-  const customerOf = async (K, company, sc) => { const r = await lastOf(`SELECT id, value FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out = $3 ORDER BY id`, [K.StripeCustomer, company, sc]); return r ? { link: N(r.id), id: String(r.value || '') } : null; };
-  const orderOf = async (K, company, sc) => { const r = await lastOf(`SELECT id, value FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out = $3 ORDER BY id`, [K.BillingCards, company, sc]); return r ? { link: N(r.id), list: String(r.value || '').split('\n').filter(Boolean) } : { link: 0, list: [] }; };
+  const customerOf = async (K, company, sc) => { const r = await mench.links(lastOf, { type: K.StripeCustomer, entity_in: company, entity_out: sc }, 'id, value', 'id'); return r ? { link: N(r.id), id: String(r.value || '') } : null; };
+  const orderOf = async (K, company, sc) => { const r = await mench.links(lastOf, { type: K.BillingCards, entity_in: company, entity_out: sc }, 'id, value', 'id'); return r ? { link: N(r.id), list: String(r.value || '').split('\n').filter(Boolean) } : { link: 0, list: [] }; };
   const setOrder = (site, me, K, company, sc, had, list) => write(async run => { await add(run, site, me.id, K.BillingCards, { entity_in: company, entity_out: sc, value: list.join('\n'), voids: had.link || null }); });
 
   // The companies a member reads, each by its entity: those of the connections they read
   async function companiesOf(me, data) {
-    const list = data.companies.length ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = ANY($1::bigint[]) ORDER BY id`, [data.companies]) : [];
+    const list = data.companies.length ? await mench.entities(q, { id: data.companies }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`, 'id') : [];
     return list.map(u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover }));
   }
   const mayRead = (companies, handle) => companies.find(c => c.handle.toLowerCase() === String(handle || '').replace(/^@/, '').toLowerCase()) || null;
@@ -67,9 +67,8 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
   // The invoices of a company, newest first, each with what was paid: [{ intent, tag, month, currency, amount, state, paid, card, at, tries }]
   async function invoicesOf(K, company) {
     if (!K.GenieInvoice) return [];
-    const rows = await q(`SELECT m.intent_in AS intent, m.value, p.hashtag, (SELECT c.time FROM mench.chains c WHERE c.id = m.intent_in) AS made FROM mench.links m JOIN mench.intents p ON p.id = m.intent_in
-      WHERE m.entity_in = $1 AND m.intent_in IS NOT NULL AND m.entity_out IS NULL AND m.intent_out IS NULL AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = m.intent_in AND k.entity_in = $2 AND k.entity_out IS NULL AND k.intent_out IS NULL) ORDER BY m.intent_in DESC`, [K.GenieInvoice, company]);
-    const pays = rows.length ? await q(`SELECT l.intent_in, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.intent_in = ANY($2::bigint[]) ORDER BY l.id`, [K.BillingPayment, rows.map(r => r.intent)]) : [];
+    const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: K.GenieInvoice, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = l.intent_in AND k.entity_in = :company AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { company } }, 'l.intent_in AS intent, l.value, p.hashtag, (SELECT c.time FROM mench.chains c WHERE c.id = l.intent_in) AS made', 'l.intent_in DESC');
+    const pays = rows.length ? await mench.links(q, { with: { c: 'id' }, type: K.BillingPayment, intent_in: rows.map(r => r.intent) }, 'l.intent_in, l.value, c.time', 'l.id') : [];
     return rows.map(r => {
       const [month, currency, amount] = String(r.value || '').trim().split(/\s+/), mine = pays.filter(p => N(p.intent_in) === N(r.intent)).map(p => { let v = {}; try { v = JSON.parse(p.value || '{}'); } catch (e) { v = {}; } return { ...v, at: p.time }; });
       const paid = mine.find(x => x.state === 'paid'), last = mine[mine.length - 1];
@@ -121,7 +120,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     const rows = await q(`SELECT DISTINCT k.entity_in AS company FROM mench.links m JOIN mench.links k ON k.intent_in = m.intent_in AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.type = ${INCLUDES_ANY} WHERE m.entity_in = $1 AND m.intent_in IS NOT NULL`, [K.GenieInvoice]);
     const out = [];
     for (const r of rows.slice(0, 200)) {
-      const [u] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = $1`, [r.company]); if (!u) continue;
+      const [u] = await mench.entities(q, { id: r.company }, `handle, coalesce(nullif(name, ''), handle) AS name`); if (!u) continue;
       const inv = await invoicesOf(K, N(r.company)), open = inv.filter(i => i.state !== 'paid');
       out.push({ handle: u.handle, name: u.name, invoices: inv.length, unpaid: open.reduce((m, i) => { m[i.currency] = Math.round(((m[i.currency] || 0) + i.amount) * 100) / 100; return m; }, {}), failed: open.filter(i => i.state === 'failed').length });
     }
@@ -201,7 +200,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
       const props = data.props.filter(p => p.company === company), zone = z.of(company); if (!props.length) continue;
       if (zones.monthIn(zone, now()) <= ym) { waiting = true; continue; }      // that month is not over yet where the company works: asked again in an hour
       const m = B.month(props, data.stays.filter(s => props.some(p => p.id === s.prop)), ym, { now: now(), open: false, rates: set.rates, zone }), had = await invoicesOf(K, company);
-      const [u] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = $1`, [company]); if (!u) continue;
+      const [u] = await mench.entities(q, { id: company }, `handle, coalesce(nullif(name, ''), handle) AS name`); if (!u) continue;
       for (const [currency, total] of Object.entries(m.totals)) {
         if (total.fee < B.LEAST || had.some(i => i.month === ym && i.currency === currency)) continue;
         const text = B.invoiceText({ company: u.name, ym, currency, total }, m.props) + '\n\n@' + K.GenieInvoice + ' ' + ym + ' ' + currency + ' ' + total.fee.toFixed(2) + '\n;@' + company;
@@ -220,7 +219,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     const cards = await st.client.cards(cus.id), c = await st.client.customer(cus.id), def = c && c.invoice_settings ? String(c.invoice_settings.default_payment_method || '') : '', order = await orderOf(K, company, sc);
     const list = [def, ...order.list, ...cards.map(k => k.id)].filter((x, i, a) => x && a.indexOf(x) === i && cards.some(k => k.id === x));
     if (!list.length) throw new Say(Sx('SayThisSpaceHasNoCardYet', "This {space} has no card yet"));
-    const tries = (await q(`SELECT count(*)::int AS n FROM mench.links WHERE type = $1 AND intent_in = $2`, [K.BillingPayment, inv.intent]))[0].n;
+    const tries = (await mench.links(q, { type: K.BillingPayment, intent_in: inv.intent }, 'count(*)::int AS n'))[0].n;
     const note = (state, k, extra) => write(run => add(run, site.id, by, K.BillingPayment, { entity_in: company, intent_in: inv.intent, value: JSON.stringify({ state, amount: inv.amount, currency: inv.currency, card: k ? (k.brand + ' ' + k.last4).trim() : '', ...extra }) }));
     let lastSaid = '';
     for (const pm of list) {
@@ -253,7 +252,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     if (body.auto !== undefined) {
       if (body.auto === true && body.confirmed !== true) throw new Say(Sx('SayTurningAutomaticChargingOnHasToBeConfirmed', "Turning automatic charging on has to be confirmed"));
       await write(async run => {
-        for (const l of await run(`SELECT id FROM mench.links WHERE entity_in = $1 AND entity_out = $2 AND type = $3 AND intent_in IS NULL AND intent_out IS NULL`, [K.GenieBilling, K.GenieAutoCharge, INCLUDE])) await add(run, site.id, me.id, VOID, { voids: N(l.id) });
+        for (const l of await mench.links(run, { entity_in: K.GenieBilling, entity_out: K.GenieAutoCharge, type: INCLUDE, alone: true }, 'id')) await add(run, site.id, me.id, VOID, { voids: N(l.id) });
         await add(run, site.id, me.id, INCLUDE, { entity_in: K.GenieBilling, entity_out: K.GenieAutoCharge, num: body.auto === true ? 1 : 0 });
       });
       log('[billing] automatic charging was turned ' + (body.auto === true ? 'on' : 'off') + ' by member ' + me.id);
@@ -271,7 +270,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     const last = await lastMonth(); if (ticking || doneFor === last) return; ticking = true;
     try {
       const K = await ids(), gid = N(await born.idOf(q, 'GenieActivated').catch(() => 0)); if (!K.GenieInvoice || !gid) return;
-      const who = (await q(`SELECT DISTINCT creator FROM mench.chains WHERE entity_in = $1 AND type = $2 AND entity_out IS NOT NULL`, [gid, INCLUDE])).map(r => N(r.creator));
+      const who = (await mench.chains(q, { entity_in: gid, type: INCLUDE, entity_out: mench.SOME }, 'DISTINCT creator')).map(r => N(r.creator));
       const set = await settings(K); let waiting = false;
       for (const id of who) {
         const r = await makeFor(site, { id, admin: admins.has(id) }, last).catch(e => { log('[billing] invoices were not made as member ' + id + ': ' + String(e && e.message).slice(0, 160)); return { made: 0, waiting: true }; });

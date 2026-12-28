@@ -1,6 +1,7 @@
 // App 3901682 on mench.com: API (@API).
 // A member's API keys, and the gateway that answers /api/v1 with what the site itself reads and writes.
 'use strict';
+const mench = require('../ledger');
 const crypto = require('crypto'), http = require('http');
 const { REPLY, NEXT } = require('../ids');
 const applayer = require('../applayer'), born = require('../born'), ledgerOrder = require('../ledgerorder'),
@@ -35,7 +36,7 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
     if (hit && Date.now() - hit.at < 20000) { if (hit.member) { if (keyUsed.size > 20000) keyUsed.clear(); keyUsed.set(hit.link, Date.now()); } return hit.member ? hit : null; }      // remembered for twenty seconds: a key revoked here stops at once (keyDrop), one whose link was voided by hand within that time
     if (keyMemo.size > 5000) keyMemo.clear();
     const field = await keyField(), k = field ? await keys() : null;
-    const rows = field ? await q(`SELECT l.id, l.entity_out AS member, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.num = $2 AND l.type = $3 AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id LIMIT 8`, [field, siteKey.blind(k, field, d), pub.INCLUDE]) : [];
+    const rows = field ? await mench.links(q, { entity_in: field, num: siteKey.blind(k, field, d), type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out AS member, l.value', 'l.id', 8) : [];
     for (const r of rows) {
       const v = keyOpen(r.value);
       if (v && v.d.length === d.length && crypto.timingSafeEqual(Buffer.from(v.d), Buffer.from(d))) { const out = { member: Number(r.member), link: String(r.id), scope: ['read', 'write', 'admin'].includes(v.s) ? v.s : 'read', name: String(v.n || ''), aud: typeof v.a === 'string' ? v.a : '', at: Date.now() }; keyMemo.set(d, out); keyUsed.set(out.link, Date.now()); return out; }
@@ -45,7 +46,7 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
   }
   async function keyList(me) {
     const field = await keyField(), out = [];
-    for (const r of field ? await q(`SELECT l.id, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = $1 AND l.entity_out = $2 AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 50`, [field, me.id, pub.INCLUDE]) : []) {
+    for (const r of field ? await mench.links(q, { with: { c: 'id' }, entity_in: field, entity_out: me.id, type: pub.INCLUDE, alone: true }, 'l.id, l.value, c.time', 'l.id DESC', 50) : []) {
       const v = keyOpen(r.value);
       const back = v && v.a ? oauth.parseBack(v.r) : null;
       if (v) out.push({ id: String(r.id), name: String(v.n || ''), may: v.s, ends: String(v.t || ''), time: r.time, used: keyUsed.has(String(r.id)) ? new Date(keyUsed.get(String(r.id))).toISOString() : undefined, ...(v.a ? { via: 'agent', back: back ? (back.loop ? '' : back.host) : '', returns: back ? back.shown : '' } : {}) });
@@ -63,8 +64,7 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
     if (via && held >= agentsOf.MOST) throw new pub.Say(Sx('SayYouHaveConnectionsTheMostAMemberHoldsEndOneF727m', "You have {} {connections}, the most {a member} holds. End one first", agentsOf.MOST));
     if (!via && held >= MAY.keys) throw new pub.Say(Sx('SayYouHaveKeysTheMostAMemberHoldsRevokeOneFirst75e2', "You have {} keys, the most {a member} holds. Revoke one first", MAY.keys));
     const k = await keys(), token = 'mench_' + crypto.randomBytes(32).toString('base64url'), d = keyDigest(token);
-    const [{ id }] = await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7) AS id`,
-      [site.id, me.id, pub.INCLUDE, field, me.id, siteKey.blind(k, field, d), JSON.stringify({ d, n: name, s: scope, t: token.slice(-4), ...(via ? { a: via.aud, r: via.back } : {}) })]);
+    const id = await mench.write(q, site.id, me.id, pub.INCLUDE, { entity_in: field, entity_out: me.id, num: siteKey.blind(k, field, d), value: JSON.stringify({ d, n: name, s: scope, t: token.slice(-4), ...(via ? { a: via.aud, r: via.back } : {}) }) });
     keyMemo.delete(d);
     console.log(via ? '[agents] member ' + me.id + ' connected an agent that may ' + scope + ' (link ' + id + ')' : '[api] member ' + me.id + ' made a key that may ' + scope + ' (link ' + id + ')');
     return { ok: true, key: token, id: String(id), name, may: scope, ends: token.slice(-4) };
@@ -73,9 +73,9 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
   const keyMember = (usr, k) => ({ id: Number(usr.id), handle: usr.handle, name: usr.name || '', cover: usr.cover || '', admin: ADMINS.has(Number(usr.id)) && k.scope === 'admin' && !k.aud, viaKey: true, scope: k.scope === 'admin' && k.aud ? 'write' : k.scope, keyName: k.name, keyLink: k.link });
   async function keyDrop(site, me, id) {
     const field = await keyField();
-    const [l] = field && /^\d{1,18}$/.test(String(id)) ? await q(`SELECT id FROM mench.links WHERE id = $1 AND entity_in = $2 AND entity_out = $3 AND type = $4 AND intent_in IS NULL AND intent_out IS NULL`, [String(id), field, me.id, pub.INCLUDE]) : [];
+    const [l] = field && /^\d{1,18}$/.test(String(id)) ? await mench.links(q, { id: String(id), entity_in: field, entity_out: me.id, type: pub.INCLUDE, alone: true }, 'id') : [];
     if (!l) throw new pub.Say(Sx('SayThatKeyIsAlreadyGone', "That key is already gone"));
-    await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, pub.VOID, l.id]);
+    await mench.takeBack(q, site.id, me.id, l.id);
     for (const [d, v] of keyMemo) if (v.link === String(l.id)) keyMemo.delete(d);
     console.log('[api] member ' + me.id + ' revoked a key (link ' + l.id + ')');
     return { ok: true };
@@ -110,12 +110,11 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
   // The names the ledger gives everything the API shows: its endpoints, scopes, use cases and words, each found by the
   // handle it was born with.
   const apiNames = () => made('the names of the API', async () => {
-    const ids = await born.idsOf(q, apiv1.NAMES), rows = Object.keys(ids).length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio FROM mench.entities WHERE id = ANY($1)`, [Object.values(ids)]) : [];
+    const ids = await born.idsOf(q, apiv1.NAMES), rows = Object.keys(ids).length ? await mench.entities(q, { id: Object.values(ids) }, `id, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio`) : [];
     const byId = new Map(rows.map(r => [Number(r.id), r])), map = new Map();
     // where each one stands in its list: the ledger's order (the number on the link that places it), which the page, /api.md and the index follow
     const lists = ['apiendpoints', 'apiscopes', 'apiusecases'].map(h => ids[h]).filter(Boolean);
-    const placed = lists.length ? await q(`SELECT l.entity_out AS id, row_number() OVER (PARTITION BY l.entity_in ORDER BY ${ledgerOrder.UNDER('l')}) AS at FROM mench.links l
-      WHERE l.entity_in = ANY($1) AND l.type = $2 AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL`, [lists, pub.INCLUDE]) : [];
+    const placed = lists.length ? await mench.links(q, { entity_in: lists, type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, `l.entity_out AS id, row_number() OVER (PARTITION BY l.entity_in ORDER BY ${ledgerOrder.UNDER('l')}) AS at`) : [];
     const at = new Map(); for (const r of placed) if (!at.has(Number(r.id))) at.set(Number(r.id), Number(r.at));
     for (const h of apiv1.NAMES) { const r = byId.get(ids[h.toLowerCase()]); if (r) map.set(h, { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.bio.trim(), on: true, at: at.get(Number(r.id)) }); }
     return k => map.get(k) || { handle: k, name: k, cover: '', about: '', on: false };
@@ -138,8 +137,8 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
     const [[to], [gone], lists, [has]] = await Promise.all([      // (31834: Public Reply; 4228: Leads To)
       top ? q(`SELECT a.hashtag, t.hashtag AS to FROM mench.links n JOIN mench.intents t ON t.id = n.intent_out JOIN mench.links r ON r.intent_out = t.id AND r.type = $3 AND r.entity_in IS NULL AND r.entity_out IS NULL JOIN mench.intents a ON a.id = r.intent_in
           WHERE n.intent_in = $1 AND n.type = $4 AND n.entity_in IS NULL AND n.entity_out IS NULL AND a.creator = ANY($5::bigint[]) AND ${open('t')} AND ${open('a')} ORDER BY r.id LIMIT 1`, [top.id, LIMITS, REPLY, NEXT, who]) : [],
-      q(`SELECT c.voids AS id FROM mench.chains c JOIN mench.chains w ON w.id = c.voids WHERE c.type = $1 AND w.entity_in IS NOT NULL AND w.entity_out IS NOT NULL AND w.intent_in IS NULL AND w.intent_out IS NULL ORDER BY c.id LIMIT 1`, [LEDGER.voided]),
-      q(`SELECT id, handle FROM mench.entities WHERE id = ANY($1::bigint[])`, [[LEDGER.references, LEDGER.followers]]),
+      mench.chains(q, { with: { c2: 'voids' }, type: LEDGER.voided, 'c2.entity_in': mench.SOME, 'c2.entity_out': mench.SOME, 'c2.alone': true }, 'c.voids AS id', 'c.id', 1),
+      mench.entities(q, { id: [LEDGER.references, LEDGER.followers] }, 'id, handle'),
       q(`SELECT (SELECT count(*) FROM mench.links WHERE intent_in = $1 OR intent_out = $1) AS intent, (SELECT count(*) FROM mench.links WHERE (entity_in = $3 OR entity_out = $3) AND intent_in IS NULL AND intent_out IS NULL) AS entity,
           (SELECT count(DISTINCT l.intent_in) FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $3 AND l.entity_out IS NULL AND l.intent_out IS NULL AND ${open('p')}) AS named`, [top ? top.id : 0, LIMITS, entity])]);
     const list = id => (lists.find(u => N(u.id) === id) || {}).handle || '', scopes = named('APIScopes').handle, kept = new Set(apiv1.SCOPES.map(x => named(x[1]).handle));
@@ -165,7 +164,7 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
     if (sent) {
       const wait = apiOver('unknown ' + from, 20);         // an address that keeps sending keys nobody made is slowed down; a key that is known is never counted here
       if (wait) { req.resume(); return send(429, { error: Sx('SayTooManyKeysThatAreNotKnownHereTryAgainInSeco64k3', "Too many keys that are not known here. Try again in {} seconds", wait) }, { 'retry-after': String(wait) }); }
-      const k = await keyOwner(sent[1]), [usr] = k ? await q(`SELECT id, handle, name, cover FROM mench.entities WHERE id = $1`, [k.member]) : [];
+      const k = await keyOwner(sent[1]), [usr] = k ? await mench.entities(q, { id: k.member }, 'id, handle, name, cover') : [];
       if (!usr) { req.resume(); apiMay('unknown ' + from, 20); return send(401, { error: Sx('SayThatKeyIsNotKnownHereItMayHaveBeenRevokedKey3a2e', "That key is not known here. It may have been revoked. Keys are made at {}", '' + where + (await pathOf('API'))) }); }
       if (k.aud) { req.resume(); return send(401, { error: Sx('SayThatKeyIsAConnectionAnAgentSignedInForItOpen4hil', "That key is {a connection} {an agent} signed in for: it opens {} and nothing else. Keys for this API are made at {}", k.aud, '' + where + (await pathOf('API'))) }); }
       me = keyMember(usr, k);

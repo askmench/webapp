@@ -9,7 +9,7 @@ const test = async (name, f) => { try { await f(); passed++; } catch (e) { conso
 const IDS = { appstoregroupslive: 1, appstoregroupsreadytobuild: 2, appstoregroupswaiting: 3, appstoregroupstoretire: 4, superpowerofideation: 9, payroll: 21, history: 22, tasks: 23, licenses: 24, chains: 25, domains: 26 };
 const world = under => { const asked = ledger(under); return { ...store({ APPS_HOME: 6287, EMAIL: 1, PHONE: 2, ai: { apps: async () => [] }, holds: async () => false, isAdmin: me => !!me && me.admin, q: asked }), asked }; };
 const ledger = under => async (sql, args) => /LIKE 'superpowerof%'$/.test(sql) ? [{ id: 9 }] : /split_part\(c\.value/.test(sql) && Array.isArray(args[0]) && typeof args[0][0] === 'string' ? args[0].map(h => ({ born: h.replace('@', ''), id: IDS[h.replace('@', '')], live: true })).filter(r => r.id)
-    : /x\.entity_in AS at/.test(sql) ? Object.entries(under).flatMap(([b, lists]) => lists.map(l => ({ born: b, at: IDS[l] }))).filter(r => args[0].includes(r.at))
+    : /l\.entity_in AS at/.test(sql) ? Object.entries(under).flatMap(([b, lists]) => lists.map(l => ({ born: b, at: IDS[l] }))).filter(r => args[0].includes(r.at))
       : /AS connector/.test(sql) ? ['domains', 'history', 'tasks', 'licenses', 'chains'].map(b => ({ id: IDS[b], handle: b, born: b, name: b, cover: '', about: 'What ' + b + ' is', groups: under[b] || [], powers: (under[b] || []).includes('superpowerofideation') ? ['Ideation'] : [], powerborn: (under[b] || []).filter(l => /^superpower/.test(l)), ids: [], connector: false })) : [];
 
 (async () => {

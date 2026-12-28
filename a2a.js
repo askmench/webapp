@@ -39,6 +39,7 @@
 //                   UnsupportedOperation, -32005 ContentTypeNotSupported, -32009 VersionNotSupported; each with
 //                   data: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason, domain: "a2a-protocol.org" }]
 'use strict';
+const mench = require('./ledger');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 
 const VERSION = '1.0', DOMAIN = 'a2a-protocol.org', PATH = '/a2a', CARD = '/.well-known/agent-card.json';
@@ -148,15 +149,13 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
 
   // One task, read whole from the ledger. `history`: how many of its messages to give (a task has one); `artifacts`: whether to give its answers.
   async function taskOf(me, rec, where, { history, artifacts = true } = {}) {
-    const t = await types(), [intent] = await q(`SELECT p.id, p.hashtag, p.body FROM mench.intents p WHERE p.id = $1 AND p.creator = $2`, [rec.intent, me.id]);
+    const t = await types(), [intent] = await mench.intents(q, { id: rec.intent, creator: me.id }, 'p.id, p.hashtag, p.body');
     // the answers this member asked for, oldest first; and the answers that failed
-    const answers = intent ? await q(`SELECT a.id, a.hashtag, a.body, u.handle, u.name, c.time FROM mench.links l JOIN mench.intents a ON a.id = l.intent_in JOIN mench.entities u ON u.id = a.creator JOIN mench.chains c ON c.id = a.id
-      WHERE l.intent_out = $1 AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL
-        AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = a.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value LIKE 'asked%') ORDER BY a.id LIMIT 40`, [rec.intent, REPLY, me.id]) : [];
-    const failures = intent && t.failed ? await q(`SELECT l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.intent_out = $2 AND l.entity_in = $3 ORDER BY l.id LIMIT 40`, [t.failed, rec.intent, me.id]) : [];
+    const answers = intent ? await mench.links(q, { with: { p: 'intent_in', u: 'p.creator', c: 'p.id' }, intent_out: rec.intent, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value LIKE 'asked%')`, given: { me: me.id } }, 'p.id, p.hashtag, p.body, u.handle, u.name, c.time', 'p.id', 40) : [];
+    const failures = intent && t.failed ? await mench.links(q, { with: { c: 'id' }, type: t.failed, intent_out: rec.intent, entity_in: me.id }, 'l.value, c.time', 'l.id', 40) : [];
     const flow = rec.flags.includes('w');
     // a run is noted at its workflow when it ends: on this intent when the message was the workflow itself, otherwise naming this intent as what set it off
-    const ran = flow && intent && t.flowRun ? (await q(`SELECT 1 FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.entity_in = $2 AND c.time >= $3 AND (l.intent_out = $5 OR position($4 in l.value) > 0) LIMIT 1`, [t.flowRun, me.id, new Date(rec.at - 5000), intent.hashtag, rec.intent])).length > 0 : false;
+    const ran = flow && intent && t.flowRun ? (await mench.links(q, { with: { c: 'id' }, type: t.flowRun, entity_in: me.id, 'c.time': { from: new Date(rec.at - 5000) }, if: '(l.intent_out = :intent OR position(:hashtag in l.value) > 0)', given: { intent: rec.intent, hashtag: intent.hashtag } }, '1', '', 1)).length > 0 : false;
     const last = Math.max(rec.at, ...answers.map(a => new Date(a.time).getTime()), ...failures.map(f => new Date(f.time).getTime()));
     const state = stateOf({ asked: rec.asked.length, answers: answers.length, failures: failures.length, flow, ran, every: rec.flags.includes('e'), batch: rec.flags.includes('b'), removed: !intent, age: now() - rec.at, quiet: now() - last });
     const by = [...new Set(answers.map(a => a.name || a.handle))].slice(0, 6).join(', ');
@@ -171,7 +170,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
       out.artifacts = [];
       for (const a of answers) {
         // an answer is its lead and the ideas the lead leads to, each an intent of the same writer
-        const ideas = await q(`SELECT b.body FROM mench.links l JOIN mench.intents b ON b.id = l.intent_out JOIN mench.intents lead ON lead.id = l.intent_in WHERE l.intent_in = $1 AND l.type = $2 AND b.creator = lead.creator ORDER BY l.id LIMIT $3`, [a.id, NEXT, MOST.ideas]);
+        const ideas = await mench.links(q, { with: { p: 'intent_out', p2: 'intent_in' }, intent_in: a.id, type: NEXT, if: 'p.creator = p2.creator' }, 'p.body', 'l.id', MOST.ideas);
         const lead = spoken(await said(a.body)), rest = []; for (const i of ideas) rest.push(spoken(await said(i.body)));
         const words = [lead, ...rest].filter(Boolean).join('\n\n').slice(0, MOST.words);
         out.artifacts.push({ artifactId: String(a.id), name: (lead.split('\n')[0] || '#' + a.hashtag).slice(0, 200), description: Sx('SayAnsweredBy4uj7', "Answered by {} (@{})", a.name || a.handle, a.handle), parts: [{ text: words || '#' + a.hashtag, mediaType: 'text/plain' }],
@@ -187,10 +186,9 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
   async function tipOf(me, context) {
     const t = await types(), [r] = t.task ? await q(ROWS + ` AND l.num = $3 ORDER BY l.id DESC LIMIT 1`, [t.task, me.id, N(context)]) : [];
     if (!r) return null;
-    const [a] = await q(`SELECT a.hashtag FROM mench.links l JOIN mench.intents a ON a.id = l.intent_in WHERE l.intent_out = $1 AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL
-      AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = a.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value LIKE 'asked%') ORDER BY a.id + 0 DESC LIMIT 1`, [N(r.intent_out), REPLY, me.id]);
+    const [a] = await mench.links(q, { with: { p: 'intent_in' }, intent_out: N(r.intent_out), type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value LIKE 'asked%')`, given: { me: me.id } }, 'p.hashtag', 'p.id + 0 DESC', 1);
     if (a) return a.hashtag;
-    const [p] = await q(`SELECT hashtag FROM mench.intents WHERE id = $1 AND creator = $2`, [N(r.intent_out), me.id]);
+    const [p] = await mench.intents(q, { id: N(r.intent_out), creator: me.id }, 'hashtag');
     return p ? p.hashtag : null;
   }
 
@@ -226,7 +224,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     const flow = apps.find(a => a.flow), ranFlow = (flow && names(body, [flow.handle])) || asked.some(h => of(h).flow);
     const flags = (ranFlow ? 'w' : '') + (apps.some(a => (a.all || a.every) && names(body, [a.handle])) ? 'e' : '') + (Array.isArray(d.batched) && d.batched.length ? 'b' : '') + (d.stopped ? 's' : '');
     const context = m.contextId !== undefined ? N(m.contextId) : N(d.id);
-    await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_intent_out => $5, p_num => $6, p_value => $7)`, [ctx.site.id, me.id, t.task, me.id, N(d.id), context, [m.messageId, asked.join(','), flags].join('\n')]);
+    await mench.write(q, ctx.site.id, me.id, t.task, { entity_in: me.id, intent_out: N(d.id), num: context, value: [m.messageId, asked.join(','), flags].join('\n') });
     log('[a2a] member ' + me.id + ' sent a message: intent ' + N(d.id) + ', context ' + context + ', asked ' + (asked.join(', ') || 'nobody'));      // who was asked, never what was said
     return { task: await settled(me, await recordBy(me, d.id), ctx.where, conf) };
   }

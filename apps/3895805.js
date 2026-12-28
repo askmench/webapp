@@ -44,6 +44,7 @@
 // intent by the version that did it which only that member reads, with what it took on its own lines, so it counts in their
 // budgets, is listed with their other answers, and is added up beside its feature in AI Settings (`did`).
 'use strict';
+const mench = require('../ledger');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
 const { INCLUDE } = require('../ids');
 const skill = require('../skills').reads({ SuggestAHashtagThatSaysWhatANoteIsFor: { needs: 'words', holds: ['"intent"', '"hashtag"'], both: true } });      // what a model is told, as the ledger has it
@@ -124,7 +125,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
   // what the member chose for each feature: feature id → the entity their newest link of that type points to
   async function chosenBy(me, types) {
     const out = new Map(); if (!me || !types.length) return out;
-    for (const r of await q(`SELECT type, entity_out FROM mench.links WHERE entity_in = $1 AND type = ANY($2::bigint[]) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [me.id, types])) out.set(N(r.type), N(r.entity_out));
+    for (const r of await mench.links(q, { entity_in: me.id, type: types, entity_out: mench.SOME, alone: true }, 'type, entity_out', 'id')) out.set(N(r.type), N(r.entity_out));
     return out;
   }
   // the member's connected AI apps, each with its versions: [{ app, conn, versions: [{ id, handle, name, model }] }]
@@ -162,9 +163,8 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
   // what AI Settings shows: the list, its features with what the member chose for each, and who can do them
   async function shown(me) {
     const at = await ids(); if (!me || !at[BORN.list]) return null;
-    const named = async id => id ? (await q(`SELECT handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about FROM mench.entities WHERE id = $1`, [id]))[0] || null : null;
-    const listed = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
-      WHERE l.entity_in = $1 AND l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [at[BORN.list]]);
+    const named = async id => id ? (await mench.entities(q, { id }, `handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about`))[0] || null : null;
+    const listed = await mench.links(q, { with: { u: 'entity_out' }, entity_in: at[BORN.list], type: INCLUDE, alone: true }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about`, 'l.num NULLS LAST, l.id');
     const mine = new Map(Object.entries(BORN).map(([k, b]) => [at[b], k])), feats = listed.filter(u => FEATURES.some(f => at[f.handle.toLowerCase()] === N(u.id)));      // only what the code can do is offered: an entity placed under the list by hand does nothing yet
     const conns = await connectedOf(me), vmap = versionMap(conns), chosen = await chosenBy(me, feats.map(u => N(u.id)));
     const dflt = await defaultOf(me, conns), dfltId = dflt && dflt.how === 'chosen' ? (dflt.version || dflt.app.id) : 0, du = await named(at[BORN.dflt]), of = u => FEATURES.find(x => at[x.handle.toLowerCase()] === N(u.id));
@@ -187,13 +187,13 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
   async function set(site, me, body) {
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids(), want = String(body && body.feature || '').replace(/^@/, '').toLowerCase().slice(0, 60);
-    const [fu] = await q(`SELECT id, handle FROM mench.entities WHERE lower(handle) = $1`, [want]);
+    const [fu] = await mench.entities(q, { named: want }, 'id, handle');
     const isDefault = !!fu && N(fu.id) === N(at[BORN.dflt]);      // Default AI is set the same way: who it is, or '' for the AI app connected first again. It is never off
     if (!fu || !(isDefault || FEATURES.some(f => at[f.handle.toLowerCase()] === N(fu.id)))) throw new Say(Sx('SayThatIsNotAnAIFeature0se4', "That is not an AI feature"));
     const typed = String(body.to ?? '').replace(/^@/, '').trim().slice(0, 60);
     let to = 0;
     if (isDefault && typed.toLowerCase() === 'off') throw new Say(Sx('SayYourDefaultAIModelIsOneOfTheAIModelsYouConne6kjm', "Your default {AI model} is one of the {AI models} you connected: choose which"));
-    const [du] = at[BORN.dflt] ? await q(`SELECT handle FROM mench.entities WHERE id = $1`, [at[BORN.dflt]]) : [];
+    const [du] = at[BORN.dflt] ? await mench.entities(q, { id: at[BORN.dflt] }, 'handle') : [];
     if (typed.toLowerCase() === 'off') { to = at[BORN.off] || 0; if (!to) throw new Say(Sx('SayAIFeaturesAreNotReadyOnThisLedgerYet0ns2', "AI features are not ready on this {ledger} yet")); }
     else if (typed && !isDefault && du && typed.toLowerCase() === du.handle.toLowerCase()) to = at[BORN.dflt];
     else if (typed) {
@@ -207,7 +207,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
       to = at[BORN.auto] || 0; if (!to) throw new Say(Sx('SayAIFeaturesAreNotReadyOnThisLedgerYet0ns2', "AI features are not ready on this {ledger} yet"));
     }
     return write(async run => {
-      const had = await run(`SELECT id, entity_out FROM mench.links WHERE entity_in = $1 AND type = $2 AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL ORDER BY id`, [me.id, fu.id]);
+      const had = await mench.links(run, { entity_in: me.id, type: fu.id, entity_out: mench.SOME, alone: true }, 'id, entity_out', 'id');
       if (to ? had.length === 1 && N(had[0].entity_out) === to : !had.length) return { ok: true, chains: 0, feature: fu.handle };
       for (const l of had) await add(run, site, me.id, VOID, { voids: N(l.id) });
       if (to) await add(run, site, me.id, N(fu.id), { entity_in: me.id, entity_out: to });
@@ -217,7 +217,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
   // the features there are, by name: said once, as a member connects their first AI app, since none is on until they turn it on
   async function offered() {
     const at = await ids(), of = FEATURES.map(f => at[f.handle.toLowerCase()]).filter(Boolean); if (!of.length || !at[BORN.list]) return [];
-    return (await q(`SELECT u.handle, u.name FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = ${INCLUDE} AND l.entity_out = ANY($2::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [at[BORN.list], of])).map(u => ({ handle: u.handle, name: u.name || u.handle }));
+    return (await mench.links(q, { with: { u: 'entity_out' }, entity_in: at[BORN.list], type: INCLUDE, entity_out: of, alone: true }, 'u.handle, u.name', 'l.num NULLS LAST, l.id')).map(u => ({ handle: u.handle, name: u.name || u.handle }));
   }
   // Who answers where a member chose `chosen` (the id of an AI app they connected, or of one of its versions) for something
   // other than a feature, as a custom agent's model is (apps/7694826.js): that app or version while it is connected, else their

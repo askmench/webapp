@@ -17,6 +17,7 @@
 //             erased (apps/7663199.erase.js) lies here until then, and no longer
 //   back      node tools/restore.js opens a night, checks every file of it, and writes it into an empty database
 'use strict';
+const mench = require('./ledger');
 const crypto = require('crypto'), zlib = require('zlib'), { promisify } = require('util');
 const Sx = require('./say');                                  // what the job says of its turn: Background View shows it
 const { slowly } = require('./db/measure');
@@ -81,7 +82,7 @@ const copiesOf = ({ pool, store, keys, compare = null, now = Date.now, log = () 
     const k = await keys(), at = folder(k), was = await last(true), began = now(), had = new Map((was && was.size === SIZE ? was.blocks : []).map((/** @type {any} */ b) => [b.n, b]));
     const blocks = /** @type {any[]} */ ([]); let latest = 0, chains = 0, written = 0, sent = 0, caches = null;
     await slowly(pool, async run => {
-      latest = N((await run('SELECT coalesce(max(id), 0) AS id FROM mench.chains'))[0].id);      // what is written from here on is the next night's
+      latest = N((await mench.chains(run, {}, 'coalesce(max(id), 0) AS id'))[0].id);      // what is written from here on is the next night's
       for (let n = 0; n * SIZE < latest; n++) {
         const was$ = had.get(n), old = was$ && await store.size(at + was$.name) === was$.bytes ? was$ : null;      // (a file that is gone from the bucket is written again)
         const [b] = await run(BLOCK, [n * SIZE, Math.min((n + 1) * SIZE, latest), old ? old.sha : '']); if (!N(b.n)) continue;

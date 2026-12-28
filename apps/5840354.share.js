@@ -16,6 +16,7 @@
      runs the space                      shares the first one, lets people in, takes somebody out, takes any credential back, and begins anew where nobody can open it any more
 
    Whoever no longer opens the space is handed nothing from that moment, key or no key. */
+const mench = require('../ledger');
 const pub = require('../publish'), often = require('../often');
 const Sx = require('../say');
 const N = Number, S$ = String, LIVE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
@@ -34,7 +35,7 @@ function sorted(links) {
   return out;
 }
 module.exports = ({ q, spaces, told = () => {} }) => {
-  const links = (run, type, ids) => run(`SELECT l.id, l.entity_in AS space, l.entity_out AS who, l.value, (SELECT time FROM mench.chains c WHERE c.id = l.id) AS at FROM mench.links l WHERE l.type = $1 AND l.entity_in = ANY($2::bigint[]) AND l.entity_out IS NOT NULL AND ${LIVE} ORDER BY l.id`, [type, ids]);
+  const links = (run, type, ids) => mench.links(run, { type, entity_in: ids, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_in AS space, l.entity_out AS who, l.value, (SELECT time FROM mench.chains c WHERE c.id = l.id) AS at', 'l.id');
   const may = often(() => MAY.asks), wrong = () => new pub.Say(Sx('SayThatWasNotLockedAsItShouldBeGetTheNewestMenc630d', "That was not locked as it should be. Get the newest {Mench for Chrome}"));
 
   /* What a member's browser is handed of every space they open: [{ id, handle, name, cover, runs, total, n: which key it is under (0: nothing is shared there yet), asking,
@@ -43,7 +44,7 @@ module.exports = ({ q, spaces, told = () => {} }) => {
   async function shared(me, type) {
     const p = await spaces.now(), how = spaces.stand(p, N(me.id)), ids = [...how.opens].filter(id => !p.byId.get(id).archived); if (!ids.length) return [];
     const all = sorted(await links(q, type, ids)), opens = (who, id) => spaces.stand(p, who).opens.has(id), here = id => all.get(id) || { keys: new Map(), asks: [], rows: [] };
-    const named = [...new Set(ids.flatMap(id => [...here(id).keys.keys(), ...here(id).asks.map(a => a.who)]))], faces = new Map((named.length ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = ANY($1::bigint[])`, [named]) : []).map(u => [N(u.id), { id: S$(u.id), handle: u.handle, name: u.name, cover: u.cover }]));
+    const named = [...new Set(ids.flatMap(id => [...here(id).keys.keys(), ...here(id).asks.map(a => a.who)]))], faces = new Map((named.length ? await mench.entities(q, { id: named }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { id: S$(u.id), handle: u.handle, name: u.name, cover: u.cover }]));
     const face = who => faces.get(who) || { id: S$(who), handle: '', name: '', cover: '' }, held = ids.filter(id => here(id).book && here(id).keys.has(N(me.id)));
     const erased = held.length ? await q(`SELECT DISTINCT c.entity_in AS space, c.entity_out AS who FROM mench.chains c JOIN mench.entities u ON u.id = c.entity_out AND u.handle = 'Erased' || u.id WHERE c.type = $1 AND c.entity_in = ANY($2::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL`, [type, held]) : [];      // (that is what is left of them: apps/7663199.erase.js)
     return ids.map(id => {
@@ -68,7 +69,7 @@ module.exports = ({ q, spaces, told = () => {} }) => {
   async function act(run, site, me, type, body, p) {
     const id = N(body.space), t = ID.test(S$(body.space)) ? p.byId.get(id) : null, how = spaces.stand(p, N(me.id)), ME = N(me.id); if (!t || !how.opens.has(id)) throw new pub.Refuse(Sx('SayThatSpaceIsNotOpenToYou', "That {space} is not open to you"));
     const s = sorted(await links(run, type, [id])).get(id) || { book: null, keys: new Map(), asks: [], rows: [] }, runs = how.runs.has(id), mine = s.keys.get(ME), n = s.book ? s.book.n : 0;
-    const write = async (who, value, voids = null) => S$((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_value => $6, p_voids => $7) AS id`, [site.id, ME, type, id, who, typeof value === 'string' ? value : JSON.stringify(value), voids]))[0].id), drop = link => run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, ME, pub.VOID, link]);
+    const write = async (who, value, voids = null) => S$(await mench.write(run, site.id, ME, type, { entity_in: id, entity_out: who, value: typeof value === 'string' ? value : JSON.stringify(value), voids })), drop = link => mench.takeBack(run, site.id, ME, link);
     const needsRuns = () => { if (!runs) throw new pub.Refuse(Sx('SayWhoeverRunsTheSpaceDecidesThat', "Whoever runs the {space} decides that")); }, needsKey = () => { if (!mine || !s.book) throw new pub.Refuse(Sx('SayYouHaveNotBeenLetInToThePasswordsOfThisSpace', "You have not been let in to the passwords of this {space}")); };
     const same = was => { if (S$(was) !== s.book.link) throw Object.assign(new pub.Say(Sx('SaySomebodyElseChangedThisAMomentAgoTryAgain93z0', "Somebody else changed this a moment ago. Try again")), { again: true }); }, where = 'space ' + id;
     if (body.begin) {
@@ -88,7 +89,7 @@ module.exports = ({ q, spaces, told = () => {} }) => {
       needsRuns(); const l = body.let, a = s.asks.find(x => x.link === S$(l.ask)); if (!a || !spaces.stand(p, a.who).opens.has(id)) throw new pub.Say(Sx('SayNobodyAsksThatAnyMore', "Nobody asks that any more")); same(l.was);
       if (s.keys.size >= MAY.people && !s.keys.has(a.who)) throw new pub.Say(Sx('SayPeopleAtTheMostOpenThePasswordsOfOneSpace3li9', "{} people at the most open the passwords of one {space}", MAY.people));
       const had = s.keys.get(a.who); await write(a.who, handed(l.key, n), had ? had.link : null); await write(ME, book(l.book, n), s.book.link); await drop(a.link);
-      const [u] = await run(`SELECT handle, name FROM mench.entities WHERE id = $1`, [a.who]), name = u ? u.name || '@' + u.handle : '';
+      const [u] = await mench.entities(run, { id: a.who }, 'handle, name'), name = u ? u.name || '@' + u.handle : '';
       return { log: 'lets member ' + a.who + ' in to the passwords of ' + where, tell: [[a.who, 'let', me.name || '@' + me.handle, t.name], ...[...spaces.runners(p, id)].filter(who => who !== ME && who !== a.who && s.keys.has(who)).map(who => [who, 'joined', name, t.name])] };
     }
     if (body.renew) {
@@ -109,7 +110,7 @@ module.exports = ({ q, spaces, told = () => {} }) => {
     return { ids, log: 'keeps ' + ids.length + ' credentials in ' + where };
   }
   /* what of a member has to go when they begin their vault anew: the keys they were given, and what they asked */
-  const mineOf = (run, type, me) => run(`SELECT l.id FROM mench.links l WHERE l.type = $1 AND l.entity_out = $2 AND l.entity_in IS NOT NULL AND l.entity_in <> $2 AND (l.value LIKE '{"k":"key"%' OR l.value LIKE '{"k":"ask"%') AND ${LIVE}`, [type, N(me.id)]);
+  const mineOf = (run, type, me) => mench.links(run, { type, entity_out: N(me.id), entity_in: mench.SOME, alone: true, if: `l.entity_in <> :me AND (l.value LIKE '{"k":"key"%' OR l.value LIKE '{"k":"ask"%')`, given: { me: N(me.id) } }, 'l.id');
   return { shared, act, mineOf };
 };
 Object.assign(module.exports, { sorted });

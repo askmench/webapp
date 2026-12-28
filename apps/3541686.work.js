@@ -10,6 +10,7 @@
      failed   an answer that did not come, a loop whose last run could not do its work
      done     an answer that came, a loop whose last run did something */
 const N = Number, WAITS_IN = ['genieai', 'contextserver', 'duplicatecontacts'];
+const mench = require('../ledger');
 const SHOWS = require('../numbers')({ failed: ['DaysWhatFailedIsShown', 86400000], done: ['HoursWhatIsDoneIsShown', 3600000], most: 'LinesOfWorkAtOnce' });
 
 /** @param {any} at */
@@ -30,7 +31,7 @@ module.exports = ({ q, CARD, present, names, ai, acts, spaces, agreements, loops
     for (const r of runs || []) { const to = r.state === 'open' ? out.now : r.state === 'trouble' ? out.failed : r.state === 'found' && Date.now() - r.at < SHOWS.done ? out.done : null; if (to) to.push({ kind: 'loop', intent: r.intent, at: r.at, said: String(r.said || '').slice(0, 400) }); }
     // the intents they are about, as this member reads them, and who asks to join
     const all = Object.values(out).flat(), ids = [...new Set(all.flatMap(x => [x.intent, x.answer]).filter(Boolean))];
-    const cards = new Map((ids.length ? await present(await q(`SELECT ${CARD} FROM mench.intents p WHERE p.id = ANY($1::bigint[])`, [ids])) : []).map((/** @type {any} */ c) => [N(c.id), { id: N(c.id), hashtag: c.hashtag, title: c.closed ? '' : c.title || '' }]));
+    const cards = new Map((ids.length ? await present(await mench.intents(q, { id: ids }, CARD)) : []).map((/** @type {any} */ c) => [N(c.id), { id: N(c.id), hashtag: c.hashtag, title: c.closed ? '' : c.title || '' }]));
     const people = await names([...new Set(all.map(x => x.who).filter(Boolean))]);
     /** @type {Record<string, any[]>} */ const told = {};
     for (const [state, lines] of Object.entries(out)) told[state] = lines.filter(x => (!x.intent || cards.has(x.intent)) && (!x.answer || cards.has(x.answer)) && (!x.who || people.has(x.who))).sort((a, b) => (b.at || Infinity) - (a.at || Infinity) || 0).slice(0, SHOWS.most)
@@ -41,7 +42,7 @@ module.exports = ({ q, CARD, present, names, ai, acts, spaces, agreements, loops
   async function asks(me) {
     if (!me || !me.id || me.viaKey) return [];
     const [work, asked] = await Promise.all([ai.workOf(me, { failed: 0, done: 0 }), acts.waiting(me)]), all = [...work.waits.filter((/** @type {any} */ x) => ['half', 'job', 'price'].includes(x.kind)), ...[...asked].map(([answer]) => ({ kind: 'act', answer }))], ids = [...new Set(all.map(x => N(x.answer)).filter(Boolean))];
-    const by = new Map((ids.length ? await q(`SELECT id, creator FROM mench.intents WHERE id = ANY($1::bigint[])`, [ids]) : []).map(r => [N(r.id), N(r.creator)]));
+    const by = new Map((ids.length ? await mench.intents(q, { id: ids }, 'id, creator') : []).map(r => [N(r.id), N(r.creator)]));
     return all.map(x => ({ id: N(x.answer || x.intent), by: x.answer ? by.get(N(x.answer)) || 0 : 0, kind: x.kind, ...(x.kind === 'price' ? { models: x.models, cost: x.cost } : {}) })).filter(x => x.id && (x.by || x.kind === 'price'));
   }
   return { of, asks };
