@@ -35,52 +35,25 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // the forms of Operations: what is broken in a home is reported with one as well, photos are added, and what waits for a checkout gets its day (saidapp.js, apps/7703504.js)
-    { handle: 'Fix', name: 'Fix', cover: 'far fa-screwdriver-wrench', under: [['apps'], ['OperationsTabs', 3], ['RequireMemberApps']],
-      bio: 'A tab of {Operations}. Report what is broken in a home, or could be better: choose the {listing} by its nickname or its address, say what it is, add photos, and say whether it can wait for the next checkout. Each report is {a task} of whoever takes care of that {listing}. Its {form} is a tree of {intents}, #FixRequestForm.' },
-    { handle: 'FixRequest', name: 'Fix Request', cover: 'far fa-screwdriver-wrench', under: [['Fix']], bio: '{An intent} that references this says what is to be fixed or made better in a home. {Fix} lists them all, and writes them.' },
-    { handle: 'FixSpaces', name: '{Spaces} That Fix Things', cover: 'far fa-helmet-safety', under: [['Fix']], bio: 'The {spaces} that take care of repairs. What is reported goes to the one nearest to its {listing}, as {a task} for whoever runs it. With none here it goes to the {space} the {listing} belongs to.' },
-    { handle: 'MayLogForOthers', name: 'Log {Expenses} for Others', cover: 'far fa-hand-holding-dollar', under: [['KeyActions', 31]], bio: 'Say that {an expense} is for somebody else, log one that is for no {listing}, and take something off what somebody is paid with no photo of anything, such as an advance they were given. All of it in the {payrolls} of the {spaces} they run. Everybody else logs what they paid themselves.' },
-    { handle: 'FilesAtAStepOfAForm', name: 'Photos at {a Step} of {a Form}', cover: 'far fa-hashtag', under: [['IntentLimits', 44, '10']], bio: 'How many photos and videos can be added at one {step} of {a form} on the page of {an app}, and to {an expense}.' },
-    { handle: 'JobNextCheckouts', name: 'Set the Day of What Waits for a Checkout', cover: 'far fa-calendar-check', under: [['BackgroundJobs', 29]], bio: 'The work of the {loop} #GiveWhatWaitsForACheckoutItsDay.' },
+    // the apps of Talk To Genie that are being made, each written before its code so that its files can be named by its number. Each is placed under apps with its code
+    { handle: 'Today', name: 'Today', cover: 'far fa-sun', under: [['AppsProperties', 1]],
+      bio: 'What needs you this morning, on one page: who arrives and who leaves, which cleans are done and which nobody has, the {guests} who wait for an answer, what is to be fixed, and the money that is late. It is of the {listings} of your {spaces}, by the clock where each home stands.' },
+    { handle: 'HomeFile', name: 'Home File', cover: 'far fa-house-circle-check', under: [['ListingsMenus']],
+      bio: 'Everything that is known about a home, on one page: what its {PMS} says, what its {custom fields} hold, the {skills} and the {intents} about it, and every question {Genie} could not answer there. It says what is missing, and what nobody has looked at for long.' },
+    { handle: 'ListingStudio', name: 'Listing Studio', cover: 'far fa-star-half-stroke', under: [['ListingsMenus']],
+      bio: 'How good each {listing} is on each {channel}, as a score: its title, its photos, its amenities, its rules and its {ratings}, and what to change first.' },
+    { handle: 'GenieScorecard', name: 'Genie Scorecard', cover: 'far fa-gauge-high', under: [['GenieAIMenus']],
+      bio: 'How well {Genie} answers: what it answered by itself, how often it was right, what it cost, and which topics may go out without anybody looking first.' },
+    { handle: 'Upsells', name: 'Upsells', cover: 'far fa-cart-plus', under: [['ReservationsMenus']],
+      bio: 'What a {guest} can have more of: an early check-in, a late checkout, the empty nights beside their stay and a longer stay. {Genie} offers it where the home is free, and the {guest} pays by card.' },
   ],
   /** @type {any[][]} */ links: [
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    { handle: 'Operations', was: 'a calendar of them, the supplies you order,', now: 'a calendar of them, what is to be fixed, the supplies you order,' },
-    { handle: 'Expenses', was: 'say the amount and what it was for, and add the receipt.', now: 'say what you already paid yourself and what it was for, and add the receipt, a photo of what you bought, or both.' },
-    { handle: 'Expenses', was: 'once they approve it, that payroll pays it back.', now: 'once they approve it, it is added to your next {payroll}. An amount below 0 is taken off.' },
-    { handle: 'SupplyOrders', was: 'say whether it comes today or at the next checkout, and how many of each thing.', now: 'say whether it comes today or at the next checkout, also where nobody is booked yet, and how many of each thing.' },
-    { handle: 'AppForm', was: 'a number, a text, a date, a web address, one or several of its answers.', now: 'a number, a text, a date, a web address, photos, one or several of its answers.' },
-    { handle: 'AppAdds', was: 'each becomes a task of theirs.', now: 'each becomes {a task} of theirs. What is written at the first {step} that asks for words and is required is then its title.' },
-    { intent: 'RunEveryDayFromOnePlace', was: '- Order supplies for a home, say what you paid for one,', now: '- Report what is broken in a home, order supplies for one, say what you paid for it,' },
-    { intent: 'OrderSuppliesForAHome', was: '- It is delivered today, or at the next checkout, whose day is shown.', now: '- It is delivered today, or at the next checkout, whose day is shown. Where nobody is booked yet the order waits, and gets its day as soon as somebody is. Where a {guest} stays on or cancels, the day follows.' },
-    { intent: 'BePaidBackWhatYouPaidForAHome', was: 'write the amount and what it was for, and add the receipt. Only whoever may read the expense opens it.', now: 'write what you already paid yourself and what it was for, and add the receipt, a photo of what you bought, or both. Only whoever may read the {expense} opens them.' },
-    { intent: 'BePaidBackWhatYouPaidForAHome', was: "- Something of your own that was bought with the company's money is logged the same way, and taken off your pay.", now: '- It always goes on the next {payroll} of whoever it is for: what they paid is added to it, and an amount below 0 is taken off, such as an advance they were given.' },
-    { intent: 'BePaidBackWhatYouPaidForAHome', was: "- Whoever runs the project sees everybody's, first what waits for them, and logs one for somebody else.", now: "- You log what is yours. Whoever was given the right to log for others chooses whom it is for, and can leave the {listing} out.\n- Whoever runs the {space} sees everybody's, first what waits for them." },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
-    // Fix: its form, what its page shows, and what it is for
-    { key: 'FixRequestListing', title: 'Which {listing}', words: 'Type its nickname or its address, and choose it', refs: ['6683', '28239', 'GenieActivated'] },
-    { key: 'FixRequestWhat', title: 'What is broken, or could be better?', words: 'Begin with a few words that say it: they are the title. Then say where it is, and what you tried', refs: ['6683', '28239'] },
-    { key: 'FixRequestPhotos', title: 'Photos or a video', words: 'So that whoever fixes it knows what to bring', refs: ['FileUpload'] },
-    { key: 'FixRequestToday', title: 'Today', words: 'The {guest} cannot wait, or it gets worse' },
-    { key: 'FixRequestNextCheckout', title: 'At the next checkout', words: 'While nobody is in the home', refs: ['PMSCheckOutDate'] },
-    { key: 'FixRequestWhen', title: 'When should it be done?', words: '', refs: ['6684', '28239'], leads: ['FixRequestToday', 'FixRequestNextCheckout'] },
-    { key: 'FixRequestForm', title: 'Fix request', words: 'For anything in a home that is broken, or that could be better.', refs: ['Fix'], leads: ['FixRequestListing', 'FixRequestWhat', 'FixRequestPhotos', 'FixRequestWhen'] },
-    { key: 'ShowWhatIsToBeFixed', title: 'Report what is to be fixed, and see every report',
-      words: '@@AppPage @@Fix\n@@AppForm ##FixRequestForm\n@@AppLists @@FixRequest\n@@AppColumns ##FixRequestWhat What, ##FixRequestListing {Listing}, ##FixRequestWhen When, ##FixRequestPhotos Photos, @@ChainUserCreator Reported by, @@ChainTime Reported, @@TaskStatus State\n@@AppAdds @@todo\n@@AppGoesTo @@FixSpaces' },
-    { key: 'HaveWhatIsBrokenInAHomeFixed', title: 'Have what is broken in a home fixed', refs: ['Fix'], after: 'RunHomesAndLookAfterGuests',
-      words: ['Report what is broken in a home, or what could be better there, and see it through until it is done. {Fix} is a tab of {Operations}.', '',
-        '- Choose the {listing} by its nickname or its address. Two {listings} of one home are one choice.', '- Say what it is in a few words, and more under them. Add photos or a video.',
-        '- Say whether it is for today or can wait for the next checkout. Where nobody is booked yet it waits, and gets its day as soon as somebody is.',
-        '- Each report is {a task}. It goes to whoever runs the {space} the {listing} belongs to, or to the nearest of the {spaces} under @@FixSpaces, due on that day.',
-        '- All of them stand in a list under the {form}, what is open first: what it is, where, for when, its photos, who reported it, and how it stands. The number beside {Fix} counts what is open.'].join('\n') },
-    // what the server does by itself with what waits for a checkout (saidapp.js)
-    { key: 'GiveWhatWaitsForACheckoutItsDay', by: '', title: 'Give what waits for a checkout its day', after: 'WatchWhatMenchDoesByItself',
-      words: 'Supplies and repairs can be asked for at the next checkout of a home, also while nobody is booked there. The server looks whether somebody is by now, and writes the day. While that day is still to come it follows the stay: a {guest} who stays on, one who cancels, another who comes before.\n\n@@Loops 900\n@@JobNextCheckouts' },
   ]
 };
