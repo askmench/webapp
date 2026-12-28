@@ -171,7 +171,7 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
       c.only = only;
       return await c.adapter.actsFor(client, { only });
     } catch (e) {
-      if (!(e instanceof PmsError) && !(e instanceof Say)) log('[acts] the actions of connection ' + c.conn.id + ' could not be read: ' + String(e && e.message).slice(0, 160));
+      if (!(e instanceof PmsError) && !(e instanceof Say)) log('[acts] the actions of connection ' + c.conn.id + ' could not be read');
       c.failed = e instanceof PmsError || e instanceof Say ? e.message : came('not reached');
       return [];
     }
@@ -194,7 +194,7 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
       const of = { connection: c.conn.handle, service: c.adapter.whoIn || c.adapter.who, member: me.handle };
       if (c.failed) return skill('ShowWhatAConnectionHolds', { ...of, failed: String(c.failed).slice(0, 200) });
       let holds = [];
-      try { holds = c.adapter.holds ? await c.adapter.holds(await pms.clientFor(c.conn.id), { only: c.only || [] }) : []; } catch (e) { holds = [came('not read', { why: String(e.message).slice(0, 160) })]; }
+      try { holds = c.adapter.holds ? await c.adapter.holds(await pms.clientFor(c.conn.id), { only: c.only || [] }) : []; } catch (e) { holds = [came('not read', { why: e instanceof PmsError || e instanceof Say ? e.message : came('not reached') })]; }
       const can = offer(c);
       return skill('ShowWhatAConnectionHolds', { ...of, holds: holds.map(h => '  ' + h).join('\n'), actions: can.map(a => told1(c, a)), 'read only': (c.acts || []).some(a => a.changes) && !can.some(a => a.changes) });
     };
@@ -231,7 +231,7 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
           }
           if (!c) { const shut = others.find(x => x.conn.handle.toLowerCase() === w.on);
             found.push({ ...note, found: shut ? problem('open it first', { name: shut.conn.handle }) : problem('not named', { member: me.handle, name: w.on || '', others: listed(conns) }) }); continue; }
-          if (!act) { const known = (c.acts || []).find(a => a.key === w.do); found.push({ ...note, found: known ? problem('read only', { member: me.handle }) : problem('no such action', { others: offered(c).map(a => a.key).join(', ') }) }); continue; }
+          if (!act) { const known = (c.acts || []).find(a => a.key === w.do); found.push({ ...note, found: known ? problem('read only', { member: me.handle }) : problem('no such action', { others: offer(c).map(a => a.key).join(', ') }) }); continue; }
           try {
             const client = await pms.clientFor(c.conn.id);
             if (!act.changes) { found.push({ ...note, found: cut(await act.run(client, w.with)) }); continue; }
@@ -240,12 +240,12 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
             proposed.push({ conn: c.conn.id, own: c.own, app: c.adapter.born, who: c.adapter.who, on: String(plan.on || '').slice(0, 200), handle: c.conn.handle, act: act.key, says: String(plan.says || '').replace(/\s+/g, ' ').trim().slice(0, 400), shows: (Array.isArray(plan.shows) ? plan.shows : []).slice(0, 12).map(s => ({ path: String(s.path || '').slice(0, 300), what: String(s.what || ''), lines: (Array.isArray(s.lines) ? s.lines : []).slice(0, MOST.shown).map(l => String(l).slice(0, 320)) })), with: plan.with });
             found.push({ ...note, found: JSON.stringify({ proposed: plan.says, mind: came('proposed', { member: me.handle }) }) });
           } catch (e) {
-            if (!(e instanceof PmsError)) log('[acts] ' + w.do + ' through connection ' + c.conn.id + ' failed: ' + String(e && e.message).slice(0, 160));
+            if (!(e instanceof PmsError)) log('[acts] an action through connection ' + c.conn.id + ' failed');
             found.push({ ...note, found: e instanceof PmsError ? JSON.stringify({ problem: e.said ? Sx('SaySaid3pxy', "{} ({} said: {})", e.message, c.adapter.who, String(e.said).slice(0, 200)) : e.message }) : problem('not done') });
           }
         }
         if (round >= MOST.rounds) over = true;
-        log('[acts] ' + (model || 'a model') + ' acted for member ' + me.id + ' on intent ' + intent.id + ', round ' + round + ': ' + wants.map(w => w.do).join(', '));      // which actions, never what they were given or found
+        log('[acts] ' + (model || 'a model') + ' acted for member ' + me.id + ' on intent ' + intent.id + ', round ' + round + ': ' + wants.length + ' actions');
       },
       proposed: () => proposed.length,
       // The lines its lead carries: one for each proposal, a reference to @PMSActions and what was proposed in plain words.
@@ -256,7 +256,7 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
         for (const p of proposed) {
           n++;
           try { await pms.note(p.own, N(by.id), p.conn, LIST, 'intent:' + answer.id, JSON.stringify({ v: 1, i: n, s: STATE.waiting, intent: N(answer.id), member: N(me.id), model: N(by.id), app: p.app, who: p.who, act: p.act, on: p.on, says: p.says, shows: p.shows, with: p.with, at: now() })); }
-          catch (e) { log('[acts] a proposal of intent ' + answer.id + ' was not kept: ' + String(e && e.message).slice(0, 160)); }
+          catch (e) { log('[acts] a proposal of intent ' + answer.id + ' was not kept'); }
         }
         if (n) log('[acts] ' + n + (n === 1 ? ' proposal is' : ' proposals are') + ' kept for member ' + me.id + ' on intent ' + answer.id + ', by entity ' + by.id);
         return n;
