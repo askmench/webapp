@@ -33,7 +33,7 @@ const { BORN, idsOf } = require('./born');                      // entities this
 const stream = require('./stream');                            // an answer read while its maker writes it
 const { costOf, tally, ASKED, PAID, BILLED, AS_AGENT, PAYS, ASKS, SAYS } = require('./tally');          // what an answer took and what that cost, and the lines that say who asked and who paid
 const webpages = require('./webpages');                        // the pages of the web an answer cites, each an entity it references
-const misses = require('./misses');                            // which AI models have stopped answering a member
+const misses = require('./misses'), handover = require('./handover');      // which AI models have stopped answering a member; and what the next server is told
 const retirement = require('./apps/3895802.retired');      // the models their makers shut down, and who answers in their place
 const standard = require('./answer'), { AI_LINKS } = standard;                      // what an answer is made of: the one standard for every model
 const arenaRules = require('./apps/7694832');      // Model Arena: what a model is told when an intent asks for a review or a consensus
@@ -192,7 +192,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   // What one use of a version cost in US dollars: as its service said, or at the ledger's prices. Null where it has no price there
   const costNow = async (f, id, u, app = 0) => { if (!u || !f || !f.usd) return null; if (u.cost !== undefined) return u.cost;
     const p = await priceOf(f, id), s = u.searches ? await priceOf(f, app) : null, c = p && p.currency === N(f.usd.id) ? costOf(p, { ...u, searches: 0 }) : null; return c === null ? null : c + (s && s.search ? s.search * u.searches : 0); };
-  const last = new Map();                                    // member:app → how the latest answer went, for the member's own eyes (kept in memory only)
+  const last = handover.map('answers', new Map());      // member:app → how the latest answer went, for the member's own eyes. In memory alone, and handed to the next server (handover.js)
   const asked = often();                                     // answers an hour for one member
   const tries = often();                                     // keys tried an hour for one member: a wrong key is not guessed at
   const picking = often();                                   // answers picked as the best, or let go, an hour for one member

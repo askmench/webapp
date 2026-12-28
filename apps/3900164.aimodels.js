@@ -138,22 +138,29 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
     usedMemo.set(me.id, { at: Date.now(), v });
     return v;
   }
-  // Which AI models have stopped answering this member (misses.js), kept half a minute and read anew once one answers or does not
-  const stopMemo = new Map();
-  function stoppedFor(me) {
-    if (!me || !me.id) return Promise.resolve([]);
+  // What did not come of the answers this member asked for (misses.js): the AI models that have stopped, and how the last answer of each app went wrong.
+  // Kept half a minute, and read anew once one answers or does not
+  const stopMemo = new Map(), NOTHING = { stopped: [], late: new Map() };
+  const stoppedFor = async me => (await missedOf(me)).stopped;
+  function missedOf(me) {
+    if (!me || !me.id) return Promise.resolve(NOTHING);
     const had = stopMemo.get(me.id); if (had && Date.now() - had.at < 30000) return had.v;
     const v = (async () => {
-      const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (!type) return [];
+      const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (!type) return NOTHING;
       const rows = (await mench.links(q, { with: { c: 'id' }, type, entity_in: me.id, intent_in: mench.NONE, if: 'c.time > now() - make_interval(days => :days)', given: { days: misses.DAYS } }, 'l.id, l.num AS app, l.value, c.time', 'l.id DESC', 400))
         .map(r => { const x = harness.stopRead(r.value); return { id: N(r.id), app: N(r.app), model: x.model, why: x.why, at: r.time }; });
-      const from = misses.since(rows); if (!from) return [];
+      const keys = new Map((rows.length ? await connections(q, me) : []).map(c => [c.app, c.keyed])), late = misses.lately(rows, keys), from = misses.since(rows); if (!from) return { stopped: [], late };
       const wrote = new Map((await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, value: ASKS, intent_in: { over: from }, by: '1' }, 'p.creator, max(p.id) AS id')).map(r => [N(r.creator), N(r.id)]));
       const came = (await writersOf([...wrote.keys()], await apps())).map(w => ({ app: w.app, model: w.was || w.model, id: wrote.get(w.id) }));
-      return misses.stopped(rows, came, new Map((await connections(q, me)).map(c => [c.app, c.keyed])));
-    })().catch(e => { log('[ai] what has stopped answering member ' + me.id + ' could not be read: ' + String(e && e.message).slice(0, 160)); return []; });
+      return { stopped: misses.stopped(rows, came, keys), late };
+    })().catch(e => { log('[ai] what has stopped answering member ' + me.id + ' could not be read: ' + String(e && e.message).slice(0, 160)); return NOTHING; });
     if (stopMemo.size > 5000) stopMemo.clear();
     stopMemo.set(me.id, { at: Date.now(), v }); return v;
+  }
+  // How the last answer of an app went wrong, as the ledger has it: { ok, at, error, told: which kind of trouble, whose entity says what to do }, or null. used: when it last answered
+  function wentWrong({ stopped, late }, app, model, used) {
+    const stop = misses.among(stopped, app.id, model), x = stop || late.get(app.id); if (!x || (!stop && used && new Date(used).getTime() > x.at)) return null;
+    return { ok: false, at: x.at, told: x.why, ...(['credit', 'busy', 'key'].includes(x.why) ? { trouble: x.why } : {}), error: stop ? Sx('SayDidNotAnswerTheLastTimesItWasAsked0z1m', "{} did not answer the last {} times it was asked", app.service.who, stop.times) : Sx('SayDidNotAnswerTheLastTimeItWasAsked5we4', "{} did not answer the last time it was asked", app.service.who) };
   }
   // What a member sees of an app: do they follow it, is it connected, with which model, and how the last answer went. Never the key.
   async function state(me, app) {
@@ -171,8 +178,7 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
       // the connection as its member sees it: its entity, since when, when the app last answered them. Never its key
       out.connection = { handle: c.handle, name: c.name, cover: c.cover, since: c.since, used: used || undefined };      // when the app last answered them: their one connection to it
     } }
-    const k = me.id + ':' + app.id, stop = out.connected ? misses.among(await stoppedFor(me), app.id, out.model) : null;
-    if (stop && !last.has(k)) last.set(k, { ok: false, at: stop.at, error: Sx('SayDidNotAnswerTheLastTimesItWasAsked0z1m', "{} did not answer the last {} times it was asked", app.service.who, stop.times), told: stop.why, ...(['credit', 'busy', 'key'].includes(stop.why) ? { trouble: stop.why } : {}) });      // what this server has not seen itself, as the ledger has it (told: which kind of trouble, whose entity says what to do)
+    const k = me.id + ':' + app.id, how = out.connected && !last.has(k) ? wentWrong(await missedOf(me), app, out.model, out.connection.used) : null; if (how) last.set(k, how);      // what this server has not seen itself, as the ledger has it
     const l = last.get(k); if (l) out.last = l;
     if (l && !l.ok && l.trouble && out.connected) again(me, app, out.model).catch(() => {});
     return out;

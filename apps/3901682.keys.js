@@ -4,7 +4,7 @@
 const mench = require('../ledger');
 const crypto = require('crypto'), http = require('http');
 const { REPLY, NEXT } = require('../ids');
-const applayer = require('../applayer'), born = require('../born'), ledgerOrder = require('../ledgerorder'),
+const applayer = require('../applayer'), born = require('../born'), handover = require('../handover'), ledgerOrder = require('../ledgerorder'),
   mcp = require('../mcp'), oauth = require('../oauth'), pub = require('../publish'), siteKey = require('../sitekey'),
   agentsOf = require('./3467947'), apiv1 = require('./3901682');
 const Sx = require('../say');
@@ -27,8 +27,8 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
   const keyDigest = token => crypto.createHash('sha256').update(String(token)).digest('hex');
   const keyField = async () => (await born.idsOf(q, ['apikeys'])).apikeys || 0;
   const keyOpen = value => { try { const v = JSON.parse(value); return v && typeof v.d === 'string' ? v : null; } catch (e) { return null; } };
-  // when each key was last used, while this server runs: what Connectors says of an agent's connection
-  const keyUsed = new Map();
+  // when each key was last used, to the minute: what Connectors says of an agent's connection. In memory alone, and handed to the next server (handover.js)
+  const keyUsed = handover.map('keys', new Map());
   const keyOwner = async token => { const k = await ownerOf(token); return k && await letIn(k.member, { link: k.link }) ? k : null; };      // (letIn: a key of a made-up account is good for as long as the link that opens it, apps/27238.link.js)
   async function ownerOf(token) {
     if (!/^mench_[A-Za-z0-9_-]{43}$/.test(String(token))) return null;

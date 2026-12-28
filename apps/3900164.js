@@ -67,7 +67,7 @@
 // and every member may connect their own.
 'use strict';
 const mench = require('../ledger');
-const often = require('../often');
+const often = require('../often'), handover = require('../handover');
 const together = require('../together');
 const { made } = require('../memory'), rights = require('../rights');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
@@ -115,7 +115,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   const looks = often(Infinity, { now });                    // previews an hour by one member: each costs the PMS a few hundred requests
   const runs = new Map();                                    // connection id → its preview or its import as far as it has come. A preview is in memory only: it writes nothing
   const starts = often(Infinity, { now });                   // imports started an hour by one member
-  const checked = new Map();                                 // connection id → when its last run ended, while the server runs: a run by the schedule that changed nothing leaves no report behind
+  const checked = handover.map('connections', new Map());      // connection id → when its last run ended: a run by the schedule that changed nothing leaves no report behind, so the next server is told (handover.js)
   const engine = require('./3900164.pmsimport')({ pool, q, pub, sitekey, keys, freeHandle, log, moved });
   const sayValue = require('./3900164.pmsimport').say;      // a value as an import writes it (trimmed, a list joined)
   const totalsMemo = new Map();                              // what a connection brought in, counted on the ledger, kept a minute

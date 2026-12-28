@@ -25,6 +25,7 @@ const mench = require('../ledger');
 const together = require('../together');
 const crypto = require('crypto'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const Sx = require('../say');
+const handover = require('../handover');
 const words = require('../words'), terms = require('../terms');
 const { canonical } = require('../webpages');
 
@@ -99,7 +100,7 @@ module.exports = function browserExt(d) {
   const field = async () => Number(await born.idOf(q, 'BrowserConnections').catch(() => 0)) || 0;
   const digest = token => crypto.createHash('sha256').update(String(token)).digest('hex');
   const readValue = v => { try { const o = JSON.parse(v); return o && typeof o.d === 'string' ? o : null; } catch (e) { return null; } };
-  const memo = new Map(), used = new Map(), counts = new Map();
+  const memo = new Map(), used = handover.map('browsers', new Map()), counts = handover.map('browsers, this hour', new Map());      // (handed to the next server: handover.js)
   // how many of something a member did this hour (or minute): false once they did `most`
   const within = (key, most, span = 3600000) => { const now = Date.now(), slot = Math.floor(now / span), had = counts.get(key);
     if (counts.size > 20000) counts.clear();
@@ -109,7 +110,7 @@ module.exports = function browserExt(d) {
   // A browser signs each with a key it made when it was connected and cannot hand out (extension/shared.js): the address, the moment and a word
   // used once. So its key on Mench, copied to another computer, opens nothing there. One connected before that signs nothing, and its vault stays shut.
   const signerOf = text => { try { const k = crypto.createPublicKey({ key: Buffer.from(String(text || ''), 'base64url'), format: 'der', type: 'spki' }); return k.asymmetricKeyType === 'ec' && k.asymmetricKeyDetails.namedCurve === 'prime256v1' ? k : null; } catch (e) { return null; } };
-  const SIGNED = /^(\d{13})\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{86})$/, usedOnce = new Map();      // the words used, until their moment is long gone
+  const SIGNED = /^(\d{13})\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{86})$/, usedOnce = handover.map('browsers, signed', new Map());      // the words used, until their moment is long gone
   function signs(who, req) {
     const m = SIGNED.exec(String(req.headers['x-mench-signed'] || '')), now = Date.now(); if (!m) return 'none'; if (Math.abs(now - Number(m[1])) > MAY.clock) return 'clock';
     const word = who.link + '.' + m[2]; if (usedOnce.has(word)) return 'none';

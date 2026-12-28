@@ -2,7 +2,7 @@
 // One server answers for many domains. Each domain is an entity on the ledger (mench.com is @MENCH),
 // and the request's host name decides whose home page loads.
 const mench = require('./ledger');
-const often = require('./often');
+const often = require('./often'), handover = require('./handover');
 const ID = require('./ids'), { GRANT, INCLUDES_ANY: NAMED, INCLUDES_ALL: ALL_OF, FORM_SETTINGS, DATA_TYPES, APPS: APPS_HOME, CHOOSE, EMAIL, PHONE, GUEST, ACTIVE, ANIMALS, ENTITY: ENTITY_CHAIN, HUMANS, NOTIFY, UNTIL_BACK } = ID;
 const together = require('./together');
 const http = require('http');
@@ -2564,6 +2564,11 @@ const unassign = require('./apps/7703989')({ q, pool, pub, pms, spacesApp, portf
    that first, through a door of its own that nobody else can reach, and opens its port after (openDoors): until then the server
    before it answers everybody. */
 const WARM = 25000, DOORS_BY = 45000;                          // the longest this may take, and when the port opens whatever happened
+// What only the server that still answers knows, and Mench does not hold, is asked of it before this one answers (handover.js). On a developer's machine, only where an address is given
+async function takeOver() {
+  const from = DEV ? process.env.MENCH_HANDOVER : hostOf(HOME); if (!from) return;
+  const had = await handover.ask(from + '/api/handover', sign); console.log('[handover] ' + (had.length ? 'taken over: ' + had.join(', ') : 'the server before had nothing to give'));
+}
 async function warmUp() {
   const inner = http.createServer(answer); await new Promise((done, fail) => { inner.once('error', fail); inner.listen(0, '127.0.0.1', done); });
   const port = inner.address().port, admins = [...ADMINS].map(id => ({ id, admin: true })), code = '?v=' + BUILD;
@@ -2909,7 +2914,7 @@ async function start() {
     // the start is whole: said once, and kept on the ledger as a turn of @JobServerStart, so that a server which starts again and again on the same code is known
     if (!state.whole) { state.whole = Date.now(); const m = vitals.memory();
       jobs.said('JobServerStart', Sx('SayStartedWholeAfterSUsingOfMB3w1h', "started, whole after {} s, using {} of {} MB ({}, {})", Math.round((state.whole - STARTED) / 1000), Math.round(m.used / 1048576), Math.round(m.most / 1048576), BUILD.slice(0, 7), SERVER), { ms: state.whole - STARTED }).catch(() => {}); }
-    if (!state.warm) await warmUp().catch(failed('start', 'what everybody asks for was not read ahead: '));
+    if (!state.warm) { const over = takeOver().catch(failed('handover', 'the server before gave nothing: ')); await warmUp().catch(failed('start', 'what everybody asks for was not read ahead: ')); await over; }
   } catch (e) {
     console.error('[start] ' + e.message);
     if (state.ready) { jobs.start();                         // a start that stumbled after sign-in opened still does its work by itself, and says so where the jobs are read
@@ -3613,6 +3618,7 @@ const serve = async (req, res) => {
     // on another device (menucount.js), so the numbers of their left menu follow everywhere
     if (url === '/api/pulse') { const me = pool && /mench_session=/.test(req.headers.cookie || '') ? await session.who(req, await siteFor(req)) : null;
       return json(res, 200, { v: beat.v, l: pool && state.ledger ? ((await legend().catch(() => null)) || {}).mark || '' : '', n: me ? menuCount.mark(me.id) : 0 }); }
+    if (url === '/api/handover') return pool && await handover.holds(req.headers[handover.HEADER], sign) ? json(res, 200, handover.give()) : json(res, 404, { error: Sx('SayNotFound', "Not found") });      // the server that is about to take this one's place asks what only this one knows (handover.js)
     const site = await siteFor(req);
     if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.menu = await siteMenu(site, !url.startsWith('/api/')).catch(e => { console.error('[menu] ' + quiet(e)); return { hide: [], add: [] }; });      // what this site leaves out of the menu, and adds to it
     if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.design = await fonts.pieces(site.id).then(async d => ({ ...d, colors: await made('the colors of ' + site.id, () => colors.own(q, site.id)) })).catch(() => null);                                 // the fonts and the size this site chose in its own profile

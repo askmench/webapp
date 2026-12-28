@@ -1,6 +1,6 @@
 // Which AI models have stopped answering a member (misses.js). Run: node misses.test.js
 'use strict';
-const assert = require('assert'), { stopped, since, among, dueAgain, AGAIN } = require('./misses');      // (two in a row, and a day: numbers.test.json)
+const assert = require('assert'), { stopped, lately, since, among, dueAgain, AGAIN } = require('./misses');      // (two in a row, and a day: numbers.test.json)
 const at = '2026-12-25T20:00:00Z', miss = (id, why = 'error', model = 'gpt-6', app = 1) => ({ id, app, model, why, at });
 const said = (...a) => stopped(...a).map(x => [x.app, x.model, x.why, x.times, x.first, x.last].join(' '));
 
@@ -18,6 +18,10 @@ assert.deepStrictEqual(said([miss(5, 'key'), miss(9, 'key')], [], new Map([[1, 1
 assert.deepStrictEqual(said([miss(5, 'credit'), miss(9, 'credit'), miss(12, 'trial')]), [], 'a trial was answered');
 // a limit of the member's own and a restart are no trouble of the model
 assert.deepStrictEqual(said([miss(5, 'aibudgetspent'), miss(9, 'restart'), miss(12, 'again'), miss(14, 'stopped'), miss(16)]), []);
+// how the last answer of each app went, where one miss is enough to say so: the newest trouble of the app, and nothing where a trial or a newer key came after it
+const late = (...a) => [...lately(...a)].map(([app, x]) => app + ' ' + x.why + ' ' + (x.at === Date.parse(at)));
+assert.deepStrictEqual(late([miss(5), miss(9, 'busy'), miss(7, 'gone', 'x', 2)]), ['1 busy true', '2 gone true']);
+assert.deepStrictEqual([late([miss(5, 'credit'), miss(9, 'trial')]), late([miss(5, 'key')], new Map([[1, 7]])), late([miss(5), miss(9, 'aibudgetspent'), miss(12, 'restart')]), late([])], [[], [], ['1 error true'], []], 'answered again, a new key, and what is no trouble of the model');
 // from where on the ledger is asked for answers: the older of the last two of anything
 assert.deepStrictEqual([since([]), since([miss(5)]), since([miss(5), miss(9), miss(12)]), since([miss(5), miss(9), miss(6, 'gone', 'x', 2), miss(12, 'gone', 'x', 2)]), since([miss(5, 'key', 'a'), miss(9, 'key', 'b')]), since([miss(5, 'restart'), miss(9)])], [0, 0, 9, 5, 5, 0]);
 // each app by itself, and a name with a space in it

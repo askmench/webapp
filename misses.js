@@ -2,7 +2,8 @@
 // Which AI models have stopped answering a member: the last two answers asked of one did not come, and nothing has come of it since. It is read from
 // the ledger as it stands, and nothing is written to say so: each answer that did not come is a link (@FailedAnswer), each that came is an intent its
 // model wrote, and what puts a stop right is there too (a new key, a trial that was answered). Who asks:
-//   the member     is told once, by the miss that made it two (Messages), and beside the connection until it answers again (apps/3900164.aimodels.js, state)
+//   the member     is told once, by the miss that made it two (Messages), and beside the connection until it answers again (apps/3900164.aimodels.js, state).
+//                  One miss alone is said there too, as long as it is the last thing that came of the model (lately)
 //   a loop         leaves it out, asks another in its place where its writer lets one answer for another, and tries it again once a day (ai.js, wakeApps)
 //   Auto, and what stands in for another   choose among the others while there are any (ai.js, candidates)
 // What to do about each kind of trouble is the description of its entity under @AIAnswerTroubles.
@@ -27,6 +28,13 @@ function stopped(rows, came = [], keys = new Map()) {
   }
   return out;
 }
+/* How the last answer of each app went, where it did not come: its newest trouble, unless a trial was answered or its key is a newer one since → Map(app → { why, at }).
+   (Whether an answer has come since is for whoever asks to see, by its time) */
+function lately(rows, keys = new Map()) {
+  /** @type {Map<any, any>} */ const out = new Map();
+  for (const r of rows.filter(r => r.why === 'trial' || TROUBLES.has(r.why)).sort((a, b) => b.id - a.id)) if (!out.has(r.app)) out.set(r.app, r.why === 'trial' || r.id < (keys.get(r.app) || 0) ? null : { why: r.why, at: new Date(r.at).getTime() });
+  return new Map([...out].filter(([, x]) => x));
+}
 // from which chain on an answer would show that none of them has stopped: the smallest of the misses that made two in a row. 0 where there are no two of anything
 const since = rows => { const by = new Map(); for (const r of rows) if (TROUBLES.has(r.why)) for (const k of [r.app + ':' + short(r.model), ...(OF_KEY.has(r.why) ? [String(r.app)] : [])]) by.set(k, [...(by.get(k) || []), r.id]);
   const seconds = [...by.values()].filter(ids => ids.length >= MISS.row).map(ids => ids.sort((a, b) => b - a)[MISS.row - 1]); return seconds.length ? Math.min(...seconds) : 0; };
@@ -35,4 +43,4 @@ const among = (list, app, model) => (list || []).find(x => x.app === Number(app)
 // whether a loop asks it all the same: a day has passed since it last failed
 const dueAgain = (x, now = Date.now()) => !x || now - x.at >= MISS.again;
 
-module.exports = live({ stopped, since, among, dueAgain }, { get DAYS() { return MISS.days; }, get AGAIN() { return MISS.again; } });
+module.exports = live({ stopped, lately, since, among, dueAgain }, { get DAYS() { return MISS.days; }, get AGAIN() { return MISS.again; } });

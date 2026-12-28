@@ -67,18 +67,6 @@ module.exports = {
     // only an app with a view stands in a left menu
     { intent: 'ChooseYourMenu', was: 'An app can stand in a menu with', now: 'To be in a menu {an app} needs {a view}, something to open: {a connector}, {a skill} or {a loop} alone has none. {An app} can stand there with' },
     { handle: 'LeftMenu', was: 'its entries and its buttons, in order.', now: 'its entries and its buttons, in order. An entry is {an app} with {a view}, something to open: {a connector}, {a skill} or {a loop} alone is in no menu.' },
-    // who can read what is limited to its writer: they, and whoever administers the site
-    { handle: 'NewNoteJustMe', was: 'Only you can read it', now: 'Only you and {administrators} can read it' },
-    { handle: 'MyData', was: 'is written as {intents} only you can open,', now: 'is written as {intents} only you and {administrators} can open,' },
-    { intent: 'ChooseYourReaders', was: 'everyone, only you, or {spaces} of yours', now: 'everyone, only you and {administrators}, or {spaces} of yours' },
-    { intent: 'WriteAnIntentInOneWindow', was: 'everyone, only you, or {spaces} of yours', now: 'everyone, only you and {administrators}, or {spaces} of yours' },
-    { intent: 'BringYourHistoryFromOtherAI', was: 'Each becomes {an intent} only you can read.', now: 'Each becomes {an intent} only you and {administrators} can read.' },
-    { intent: 'TurnFilesIntoContext', was: 'Choose who reads it: only you, {a space}, or everyone.', now: 'Choose who it is for: you, {a space}, or everyone.' },
-    { intent: 'TakeWhatMattersOutOfAText', was: 'are kept as {a document} only you can read, once each', now: 'are kept as {a document} that is limited to you, once each' },
-    { intent: 'LetAnAIModelActForYou', was: 'What it read there is kept for you alone, so', now: 'What it read there is kept and limited to you, so' },
-    { intent: 'SeeWhatAnAIModelIsTold', was: 'What it read is kept for you alone, and', now: 'What it read is kept and limited to you, and' },
-    // the spaces of a connection are chosen on its row, which moved to Apps
-    { handle: 'Workspaces', was: 'Make a new one, ask to join one, and choose the {spaces} each of your {connections} belongs to, when you connect it or here.', now: 'Make a new one, or ask to join one. The {spaces} {a connection} belongs to are chosen when you connect it, and changed on its row in {Apps}.' },
     // automatic billing, and an invoice as a PDF (apps/5733853.js)
     { intent: 'SeeWhatGenieCosts', was: 'Add several, and say in which order they are tried.', now: "Add several, and say in which order they are tried.\n- Turn automatic billing on, and each month's {invoice} is charged to your first card by itself, and to the next one where that is refused. Turn it off again whenever you like." },
     { intent: 'SeeWhatGenieCosts', was: 'says what the month before came to, {listing} by {listing}.', now: 'says what the month before came to, {listing} by {listing}.\n- All of them stand in one list with what was paid, on which day and with which card. Each can be kept as a PDF, with your address and tax number on it.' },

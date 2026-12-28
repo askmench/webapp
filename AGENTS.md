@@ -134,6 +134,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `applayer.js` the app layer: which app the work now running belongs to, stamped on every chain it writes.
 - `claims.js` what one server is doing that no other may do meanwhile.
 - `numbers.js` every number the site decides by (how often, how many, how long, how large), read from the ledger: `const MOST = require('./numbers')({ title: 'CharactersInTheTitleOfAnAnswer' })`. See "Adding a number that decides".
+- `handover.js` what a server has in its memory and the ledger does not hold, such as how often somebody did a thing this hour, handed to the server that takes its place at
+  an update: `handover.map('name', map)`.
 - `often.js` how often somebody may do a thing: so many times in an hour. `const intents = often(() => MAY.intents); if (!intents(me.id)) throw …`
 - `shape.js` how long a tree of intents is to walk.
 - `lang.js` which language a text is written in, worked out offline: by its letters, or by the small words each language has on the ledger (`#TellALanguageByItsSmallWords`).
