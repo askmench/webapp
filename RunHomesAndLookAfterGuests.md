@@ -126,12 +126,12 @@ Some reservations name a building with several units, and none of its units. Res
 
 ## Order supplies for a home
 
-Order what a home needs: find the home, say when it comes, and how many of each thing. It is a tab of Operations.
+Order what a home needs: find the home by its nickname or its address, say when it comes, and how many of each thing. It is a tab of Operations.
 
 - It is delivered today, or at the next checkout, whose day is shown.
 - What is not on the list, you write in.
-- The form is a tree of intents. Change an item there, and the form follows.
-- Each order is an intent the people of the project read. All of them stand in a list under the form: which home, when it comes, how many things, who ordered it and when. Find one by a word, and put the list in the order you like.
+- Each thing on the list is an entity with its picture, under @SupplyItems. Add one there, and the form asks for it.
+- Each order is a task. It goes to whoever runs the project that orders supplies for that home, due on the day it comes, and you see how it stands. All of them stand in a list under the form: which home, when it comes, how many things, who ordered it and when. Find one by a word, and put the list in the order you like.
 - What the page shows is said in an intent as well: its form, and the columns of its list. Change that, and the page follows.
 
 #OrderSuppliesForAHome @Supplies
@@ -492,16 +492,18 @@ What each company Genie works for owes, its cards, its invoices, and what was pa
 
 Payroll turns finished tasks into pay, for each project and each period. It is a tab of Operations and of Financials.
 
-- You see every payroll of the projects you are in: its days, its hours and tasks, and what it pays you.
-- What you paid for a home, and said in Expenses, is paid back with the payroll of its day.
-- Whoever runs the project sees everyone's pay, sets how often it is paid, each person's rate and rent, and adds what is owed or taken off.
+- A skill says how often people are paid and by when, such as twice a month. It holds for its project and for every project under it, so two countries can each have a payroll of their own, each in its currency, made by one skill.
+- A task with a fixed payout pays it once it is finished. One without pays the time that was logged on it, at your hourly rate.
+- What you paid for a home, and logged in Expenses, is paid back once it was approved. What else is paid or taken off, once or every time, such as a rent, stands beside it.
+- You see each payroll once its last day is over. Whoever runs the project sees it from its first day, as it grows.
+- What is approved or changed after a payroll was paid counts on the next one.
 - A day begins and ends by the clock of the project.
 
 #PayPeopleForFinishedWork @Payroll
 
 ## Know what every home has in stock
 
-Keep track of what every listing has, such as bath towels or light bulbs, and see what is running short. Inventory is a tab of Operations.
+Keep track of what every listing has, such as bath towels or light bulbs, and see what is running short. Inventory is a tab of Operations, there once something is kept track of in a listing you may see.
 
 - Name an item, and choose the listings that have it. Each item is an entity, with a name and a picture of its own.
 - Say how many there are, and how many there should be. What is short stands in red.
@@ -513,11 +515,13 @@ Keep track of what every listing has, such as bath towels or light bulbs, and se
 
 ## Be paid back what you paid for a home
 
-Say what you paid for a home, with a photo of the receipt, and a payroll pays it back. Expenses is a tab of Operations and of Financials.
+Log what you paid for a home, with the receipt, and once it is approved a payroll pays it back. Expenses is a tab of Operations and of Financials.
 
-- Write the amount, choose the listing, and give it a title. Only whoever may read the expense opens the photo.
+- Choose the listing by its nickname or its address, write the amount and what it was for, and add the receipt. Only whoever may read the expense opens it.
+- Which payroll it belongs to follows from the listing: its company and its currency. Whoever runs that payroll is told at once, and approves it or declines it.
+- Something of your own that was bought with the company's money is logged the same way, and taken off your pay.
 - See each of yours with the payroll it is paid back in, and what is still to be paid back.
-- Whoever runs the project sees everybody's.
+- Whoever runs the project sees everybody's, first what waits for them, and logs one for somebody else.
 
 #BePaidBackWhatYouPaidForAHome @Expenses
 
