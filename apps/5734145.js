@@ -26,7 +26,7 @@ const zones = require('../zones');
 const { VOID, ENTITY, INCLUDES_ANY: KEPT } = require('../ids');
 const MAY = require('../numbers')({ changes: 'ChangesOfSpacesAnHour', name: 'CharactersInTheNameOfASpace' });
 const N = Number, IN = spaces.IN;      // (KEPT: Includes Any, `;@`, what keeps an intent to a space)
-const BORN = ['Workspaces', 'workspace', 'SubTeam', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', zones.FIELD];
+const BORN = ['Workspaces', 'SubTeam', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', zones.FIELD];
 /* The number that puts one at a place in a list its numbers order: the numbers of the others, in order (0 is none, and those
    come after the ones that have one), and the place. A thousand past the last, or before the first; between two, halfway. Only
    where there is no room, or one before it has no number, are they numbered again, a thousand apart. Answers its number and

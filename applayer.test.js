@@ -120,11 +120,19 @@ const tick = ms => new Promise(done => setTimeout(done, ms));
     L.track(pool);
     const define = 'CREATE OR REPLACE FUNCTION mench.append(p_domain bigint) RETURNS bigint';
     await L.as(77, async () => {
-      await L.as(0, async () => { await pool.query(define); const c = await pool.connect(); await c.query(define); assert.strictEqual(L.now(), 0); });
+      await L.as(null, async () => { await pool.query(define); const c = await pool.connect(); await c.query(define); assert.strictEqual(L.now(), 0); });
       assert.strictEqual(L.now(), 77, 'and the app in hand is back once that work is done');
       await pool.query('SELECT mench.append(1, 2, 3)');
     });
     assert.deepStrictEqual(sent, [define, define, 'SELECT mench.append_via(77, 1, 2, 3)']);
+  });
+  await test('what no app started is the server\'s own doing: a timer, its start, a request that names none', async () => {
+    const sent = [], pool = { query: async t => { sent.push(t); return { rows: [] }; }, connect: async () => null }; L.track(pool); L.stands(90);
+    try {
+      await pool.query('SELECT mench.append(1, 2, 3)'); await L.as(7, () => pool.query('SELECT mench.append(1, 2, 3)')); await L.as(0, () => pool.query('SELECT mench.append(1, 2, 3)')); await L.as(null, () => pool.query('SELECT mench.append(1, 2, 3)'));
+      assert.strictEqual(await (async () => { await tick(1); L.enter(0); return L.now(); })(), 90);
+    } finally { L.stands(0); }
+    assert.deepStrictEqual(sent.map(t => (/_via\((\d+)/.exec(t) || [])[1]), ['90', '7', '90', undefined]);
   });
   await test('every statement that writes is told, through the pool or a connection taken from it; a reading is not', async () => {
     let told = 0; const pool = { query: async () => ({ rows: [] }), connect: async () => ({ query: async () => ({ rows: [] }), release() {} }) };

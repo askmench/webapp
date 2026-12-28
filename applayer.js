@@ -14,9 +14,8 @@
 //
 //   2. The stamp: every `mench.append(...)` the server sends to the database goes out as `mench.append_via(<app>, ...)`
 //      (db/schema.sql), so each chain says the app it was written through. No writer has to remember to say it and none
-//      can forget: it is done where statements leave for the database (track), whatever module wrote them. With no app in
-//      hand, a statement goes out as it was written and its chains carry 0: the server's own start (the registry, the
-//      words of the site) is the one place that happens.
+//      can forget: it is done where statements leave for the database (track), whatever module wrote them. What no app
+//      started is the server's own doing (stands): its start, the words of the site, a timer. So no chain is without one.
 //
 //   3. The directory: the entities placed under @apps, and @apps itself (the app that lists them), found by the handle
 //      each was born with or the one it has today.
@@ -32,11 +31,14 @@ const hand = new AsyncLocalStorage();
 
 /* ---------- 1. the app in hand ---------- */
 const idOf = app => { const id = N(app); return Number.isSafeInteger(id) && id > 0 ? id : 0; };
-// run `work` as the doing of one app; everything it starts is that app's too
-const as = (app, work) => hand.run({ app: idOf(app) }, work);
+// The app that stands for what no app started: what the server does by itself, from its start on (@BackgroundView, said once by server.js)
+let own = 0;
+const stands = app => { own = idOf(app); };
+// run `work` as the doing of one app; everything it starts is that app's too. `null`: of none, for what defines the functions a stamp is written into
+const as = (app, work) => hand.run({ app: app === null ? 0 : idOf(app) || own }, work);
 // the rest of what is running now (a request, once it is known which app it came from) is that app's
-const enter = app => hand.enterWith({ app: idOf(app) });
-const now = () => { const s = hand.getStore(); return s ? s.app : 0; };
+const enter = app => hand.enterWith({ app: idOf(app) || own });
+const now = () => { const s = hand.getStore(); return s ? s.app : own; };
 
 /* ---------- 2. the stamp ---------- */
 const CALL = /\bmench\.append\s*\(/g;
@@ -105,4 +107,4 @@ function directory({ q, home, include }) {
   return { read, find, ofRequest };
 }
 
-module.exports = { as, enter, now, stamp, track, through, directory };
+module.exports = { as, enter, now, stands, stamp, track, through, directory };

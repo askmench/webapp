@@ -123,8 +123,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
   target = TARGET, now = Date.now, log = () => {} }) => {
   const { Say, Refuse } = pub;
   const read = dnsReader({ Resolver, target });
-  // (the list of spaces was born @workspace; @Spaces is Spaces, the app)
-  const ids = async () => { const g = await born.idsOf(q, ['ConnectingDomains', 'DomainProof', 'DomainsPerMember', 'DomainsAtMost', 'workspace', 'DueDate']); return { waiting: N(g.connectingdomains) || 0, proof: N(g.domainproof) || 0, per: N(g.domainspermember) || 0, most: N(g.domainsatmost) || 0, spaces: N(g.workspace) || 0, due: N(g.duedate) || 0 }; };
+  const ids = async () => { const g = await born.idsOf(q, ['ConnectingDomains', 'DomainProof', 'DomainsPerMember', 'DomainsAtMost', 'Workspaces', 'DueDate']); return { waiting: N(g.connectingdomains) || 0, proof: N(g.domainproof) || 0, per: N(g.domainspermember) || 0, most: N(g.domainsatmost) || 0, spaces: N(g.workspaces) || 0, due: N(g.duedate) || 0 }; };
   const setting = async (id, otherwise) => { const [r] = id ? await q(`SELECT value FROM mench.links l WHERE l.entity_out = $1 AND l.type = $2 AND ${BARE('l')} AND l.value ~ '^[0-9]{1,5}$' ORDER BY l.id + 0 DESC LIMIT 1`, [id, INCLUDE]) : []; return r ? N(r.value) : otherwise; };
   const write = write$ || (work => together(pool, work));
   const add = async (run, domain, by, type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_intent_out => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,

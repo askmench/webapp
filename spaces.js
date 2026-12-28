@@ -1,7 +1,7 @@
 'use strict';
 /* Spaces: who is in one, and what that opens. The one rule, which every screen and every check goes by.
 
-     a space        an entity placed under @Spaces (Spaces), or under @Space (the spaces Tasks made for itself, spaces like the others), or that a connection imports for. One can stand under another, five levels deep:
+     a space        an entity placed under @Spaces (Spaces), or that a connection imports for. One can stand under another, five levels deep:
                    a link of the type @SubSpace from the space above to the one under it
      in a space     placed under it by somebody who runs it. Asking to join is a link too, its value `join`: it opens nothing. On
                    a space that is also a site, thousands are placed by signing up there: in the space is who is said to be, by
@@ -32,7 +32,7 @@ const N = Number;
 // The kinds of intent placed under the two entities that say an intent goes no further. The ledger's list is what counts; these
 // stand for one that holds nothing yet, as in the first seconds of a ledger that is given it: a payroll is never an ordinary intent
 const KEEPS = { OnlyThisTeam: ['todo', 'Skill', 'GenieInvoice'], OnlyWhoRunsTheTeam: ['Payroll', 'PayrollAdjustment', 'PayrollExpense'] };
-const BORN = ['Workspaces', 'workspace', 'PMSCompanyOf', 'PMSConnections', 'SubTeam', 'ClosedTeams', 'ArchivedTasks', ...Object.entries(KEEPS).flat(2)];
+const BORN = ['Workspaces', 'PMSCompanyOf', 'PMSConnections', 'SubTeam', 'ClosedTeams', 'ArchivedTasks', ...Object.entries(KEEPS).flat(2)];
 const BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const list = ids => `'{${[...ids].map(N).filter(Boolean).join(',')}}'::bigint[]`;
 const pairs = rows => rows.map(([a, b]) => `(${N(a)}::bigint, ${N(b)}::bigint)`).join(', ');
@@ -89,8 +89,8 @@ const stopOf = refs => { const p = held, names = ids => refs.some(r => ids.inclu
        hung (the link that puts it there, and its number), kids: [ids, in order],
        people: Map(member → 'admin' | 'member'), others: [entities placed in it that have no account], asking: [members who asked to join] } */
 async function read() {
-  const { q } = has, ids = await has.idsOf(q, BORN), lists = [ids.workspaces, ids.workspace].map(N).filter(Boolean);
-  const listed = await q(`SELECT l.entity_out AS id, l.num, l.id AS link FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND l.type = ${IN} AND l.entity_out IS NOT NULL AND ${BARE('l')}`, [lists]);
+  const { q } = has, ids = await has.idsOf(q, BORN);
+  const listed = await q(`SELECT l.entity_out AS id, l.num, l.id AS link FROM mench.links l WHERE l.entity_in = $1 AND l.type = ${IN} AND l.entity_out IS NOT NULL AND ${BARE('l')}`, [ids.workspaces || 0]);
   const for$ = ids.pmscompanyof ? await q(`SELECT DISTINCT k.num AS id FROM mench.links k WHERE k.entity_in = $1 AND k.type = ${IN} AND k.num <> k.creator AND ${BARE('k')}`, [ids.pmscompanyof]) : [];
   const every = [...new Set([...listed, ...for$].map(r => N(r.id)).filter(Boolean))], byId = new Map();
   for (const u of every.length ? await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${IS_SITE('u.id')} AS site,

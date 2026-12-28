@@ -1538,14 +1538,8 @@ const explained = async () => { const id = (await born.intentsOf(q, ['about'])).
 // still on the ledger under the name it had then. The newest chain written under an old name says whose it was; the
 // answer is the name that entity or intent goes by today, or nothing if it is gone or nobody had it.
 async function formerly(sign, name) {
-  const key = (sign + String(name || '')).toLowerCase().slice(0, 130);
-  if (!/^[@#][a-z0-9]{1,119}$/.test(key)) return null;
-  const [c] = await q(`SELECT c.id, c.entity_in, c.intent_in FROM mench.chains c WHERE c.type = ${sign === '@' ? ID.ENTITY : ID.INTENT} AND c.type IN (${ID.INTENT}, ${ID.ENTITY})
-    AND lower(left(split_part(c.value, E'\\n', 1), 130)) = $1`, [key]).then(rows => rows.sort((x, y) => Number(y.id) - Number(x.id)), () => []);      // no ORDER BY and LIMIT here: with them the planner walks every entity chain backward instead of reading the index of names
-  if (!c) return null;
-  let id = sign === '@' ? (c.entity_in || c.id) : (c.intent_in || c.id);
-  let [now] = sign === '@' ? await q(`SELECT handle AS name FROM mench.entities WHERE id = $1`, [id]) : await q(`SELECT hashtag AS name FROM mench.intents WHERE id = $1`, [id]);
-  if (!now && sign === '@') { const into = (await merging.mergedInto([id]).catch(() => new Map())).get(Number(id)); if (into) { id = into; [now] = await q(`SELECT handle AS name FROM mench.entities WHERE id = $1`, [id]); } }      // an entity merged into another: its old names lead to that one
+  const key = (sign + String(name || '')).toLowerCase(), id = (await require('./refnames').whoHad(q, [key]).catch(() => new Map())).get(key); if (!id) return null;
+  const [now] = sign === '@' ? await q(`SELECT handle AS name FROM mench.entities WHERE id = $1`, [id]) : await q(`SELECT hashtag AS name FROM mench.intents WHERE id = $1`, [id]);
   return now && now.name.toLowerCase() !== key.slice(1) ? now.name : null;
 }
 // The text of an entity or an intent asked for by a name it had before is at the name it has now, as its page is: where that is, or ''
@@ -2958,7 +2952,8 @@ async function start() {
     const [last] = await q(`SELECT id FROM mench.chains ORDER BY id DESC LIMIT 1`);
     console.log('[start] ledger: latest chain ' + last.id);
     await pulse();                                           // from here on every chain is told to what the server remembers, those this start writes too
-    applayer.as(0, () => require('./db/keep').keep(pool, line => console.log('[start] ' + line))).then(done => (done.indexes.length ? searchReady() : null)).catch(failed('start', 'the database was not brought to db/schema.sql: '));      // its own functions and its indexes (db/keep.js), beside the start: nothing waits for it
+    applayer.stands(await appDir.find('BackgroundView').catch(() => 0));      // what no app started is the server's own doing, and says so
+    applayer.as(null, () => require('./db/keep').keep(pool, line => console.log('[start] ' + line))).then(done => (done.indexes.length ? searchReady() : null)).catch(failed('start', 'the database was not brought to db/schema.sql: '));      // its own functions and its indexes (db/keep.js), beside the start: nothing waits for it
     await keys();
     await readAdmins('at the start').catch(failed('admins', 'not read at the start, tried again in a minute: '));      // who is an administrator: the ledger says (see ADMINS)
     await colors.look(q).catch(failed('colors', 'the colors of the site were not read: '));
@@ -3393,6 +3388,8 @@ const DOING = { messages: 'messages', inbox: 'messages', msg: 'messages', agreem
   modelarena: 'modelarena', distill: 'distill', knowledgesources: 'knowledgesources', mydata: 'mydata', fork: 'fork', loginas: 'loginas', 'loginas/back': '', vault: 'credentials', stats: 'stats', feed: 'feed', superpowers: 'superpowers', firststeps: 'firststeps', aichats: 'aichats',
   saved: 'saved', created: 'recentlycreated', tofollow: 'whotofollow', sheet: 'sheet', document: 'doc', discover: 'tree', reports: 'moderation' };
 const appAt = path => DOING[path] ?? DOING[path.split('/')[0]] ?? '';
+// ...and what a request with no page behind it, a script's, is the doing of: that app, or the editor a change by hand would have been made in
+const doerOf = path => appAt(path) || (path === 'intents' || path.startsWith('manage/intent') ? ID.INTENT_EDITOR : path.startsWith('manage/') ? ID.ENTITY_EDITOR : '');
 const MORE = new Set(['manage', 'keys']);                    // the doors whose address goes on: x.rest
 const BODY = { knowledgesources: () => knowledge.MOST.body, 'mydata/bring': () => myData.MOST.body };      // the ones that take more than most
 const UNSAID = new Set(['seen', 'shown', 'drafts']);         // written all day long: the log does not say each
@@ -3830,7 +3827,7 @@ const serve = async (req, res) => {
       // Which app this request is the doing of (applayer.js). A page says the app in front of its member (a window over a page
       // is the window's), or its address does; a request made with a key is the API's, or the app its ticket carries. It is
       // an intent on what gets written, never a permission: what the member may do is decided below as it always was.
-      applayer.enter(viaKey ? req.menchApp || await appDir.find('API').catch(() => 0) : await appDir.ofRequest(req, PAGE_APPS).catch(() => 0));
+      applayer.enter(viaKey ? req.menchApp || await appDir.find('API').catch(() => 0) : await appDir.ofRequest(req, PAGE_APPS).catch(() => 0) || await appDir.find(doerOf(url.slice(5).split('?')[0])).catch(() => 0));
       if (url.startsWith('/api/ext/')) return browserExt.handle(req, res, site, me, url, u, { json, readJson });      // Mench for Chrome: a browser's own key, or the site's cookie on the app's page (apps/7722704.js)
       if (req.method === 'POST' && url === '/api/media') {                             // a photo or a video: the file itself is the body of the request
         const refuse = (code, error) => { req.resume(); return json(res, code, { ok: false, error }); };

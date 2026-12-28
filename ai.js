@@ -82,6 +82,8 @@ const cutModel = m => String(m || '').replace(/\s+/g, '');      // a model as it
 // may be busy yet with what follows (another app in its place). A page that read the intent of it reads no more of it, so it is told so at once.
 // `asked`: { app, model, since }; `rows`: the intents, { app, value, time }. The two clocks may differ by a quarter of a second
 const stillComing = (asked, rows) => asked.filter(x => !rows.some(r => N(r.app) === x.app && harness.stopRead(r.value).model === cutModel(x.model) && new Date(r.time) >= x.since - 250));
+// A loop is a skill as well (it references @Skill), and a skill asks nobody when it is written or edited. The loop's own turn asks whom it names
+const ownTurn = (me, intent) => !!(me && me.viaLoop && me.loopTag && intent && me.loopTag === intent.hashtag);
 const cutKind = (a, rerun = new Set()) => a.once || !a.plain ? CUT.over : !a.me.viaLoop ? CUT.again : a.me.loopOnce || !a.me.loopTag || rerun.has(N(a.intent.id)) ? CUT.over : CUT.loop;
 // The intents to take up, as runs: one for a member, an intent and a kind (a loop's intent published by hand is answered as any
 // intent is, so one intent can have a run of each). rows: { id, member, intent, app, value, domain, time, hashtag }, oldest first.
@@ -485,7 +487,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     // (publish.js). A new intent has no `added` and asks everything it references, as before.
     const only = intent && intent.added ? { entities: (intent.added.entities || []).map(N), intents: (intent.added.intents || []).map(N) } : null;
     const every = (await q(`SELECT DISTINCT entity_in FROM mench.links WHERE intent_in = $1 AND entity_in IS NOT NULL AND type = ANY($2) AND entity_out IS NULL`, [intent.id, kinds])).map(r => N(r.entity_in)), refs = every.filter(id => !only || only.entities.includes(id));
-    if (refs.length && await tellsAI(every)) return [];              // a skill names an agent, a command or a model because it is about it: it asks nobody
+    if (refs.length && !ownTurn(me, intent) && await tellsAI(every)) return [];      // a skill names an agent, a command or a model because it is about it: it asks nobody, unless it is a loop and this is its turn
     // A reply to an intent an AI wrote is asked of that AI as if it were referenced: the version that wrote it, or the app. As
     // with any reference, only when the member who replies has that AI connected with their own key. `replied`: the writers
     // the intent does not reference itself, so that every one of them that is an AI's entity is asked (replies.js).
@@ -1824,4 +1826,4 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     stops: async me => { const all = await apps(); return Promise.all((await stoppedFor(me)).map(async x => ({ ...x, name: x.model ? await titleOf(all.find(a => a.id === x.app), x.model) : '' }))); },      // what has stopped answering a member, by name (misses.js)
     whoHears, standingAt, workOf, job, writingOf, settleHalf, checkAnswer, checksOf, askOnceMore, hiddenCounts, contextKinds, setFeature: (...a) => features.set(...a), writingFeatures: me => features.writing(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelEntity, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, apps, versions, listedOn, everListed, retired, mediaOf, spent, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, smallest: (me, chars, ask) => autoPick(me, 'light', { chars, ask }), keeps: async (me, p) => (await standsNow(p, me, await marks())).keep, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
 };
-module.exports.CUT = CUT; module.exports.cutKind = cutKind; module.exports.cutGroups = cutGroups; module.exports.stillComing = stillComing;      // an answer a restart cut off, and those still on their way (ai.again.test.js)
+module.exports.CUT = CUT; module.exports.cutKind = cutKind; module.exports.ownTurn = ownTurn; module.exports.cutGroups = cutGroups; module.exports.stillComing = stillComing;      // an answer a restart cut off, and those still on their way (ai.again.test.js)

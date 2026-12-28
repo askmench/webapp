@@ -30,6 +30,15 @@ test('a sign changed on the ledger: what was written with the one before goes on
   assert.deepStrictEqual([...t.ref['@']].map(([prefix, x]) => [prefix, x.id]), [['~', INCLUDES_ANY], ['', MENTION], ['*', 7], [';', INCLUDES_ANY]]);
   assert.deepStrictEqual([[...t.ref['#']].map(([prefix, x]) => [prefix, x.id]), t.byId.get(INCLUDES_ANY).prefix, t.refIds.length], [[['+', REPLY], ['=', REPLY]], '~', 4], 'and it is written with the sign of today');
 });
+test('a name nobody goes by today leads to whoever had it last, and a hashtag nobody ever had still makes a new intent', async () => {
+  const { parse } = require('./publish'), { MENTIONS, IDEAS, MENTION, NEXT } = require('./ids'), row = (kind, id, cover) => ({ kind, id, handle: 'H' + id, name: 'H' + id, cover, bio: '' }); let looked = 0;
+  const ledger = async (sql, args) => /AS place/.test(sql) ? [] : /AS kind/.test(sql) ? [row(MENTIONS, MENTION, '@'), row(IDEAS, NEXT, '#')] : /AS id, split_part/.test(sql) ? []
+    : /AS name FROM mench\.chains c WHERE c\.type IN/.test(sql) ? (looked++, assert.deepStrictEqual(args[0], ['@teams', '@nobody', '#oldplan', '#newthing']), [{ id: 5, entity_in: 10, name: '@teams' }, { id: 9, entity_in: 12, name: '@teams' }, { id: 7, entity_in: 30, name: '@teams' }, { id: 8, intent_in: 21, name: '#oldplan' }])
+    : /FROM mench\.entities/.test(sql) && /lower\(handle\)/.test(sql) ? (args[0].includes('ann') ? [{ id: 1, handle: 'Ann', name: 'Ann', cover: '' }] : args[1].map(Number).filter(id => id === 12).map(id => ({ id, handle: 'Projects', name: 'Projects', cover: '' })))
+    : /FROM mench\.intents/.test(sql) && /lower\(hashtag\)/.test(sql) ? args[1].map(Number).filter(id => id === 21).map(id => ({ id, hashtag: 'NewPlan', creator: 1, title: 'New plan' })) : [];
+  const p = await parse(ledger, 'Ask @Ann\n@Teams 5\n@Nobody\n#OldPlan\n#NewThing');
+  assert.deepStrictEqual(p.refs.map(r => [r.sign, r.node ? r.node.handle || r.node.hashtag : null, !!r.creates, r.value]), [['@', 'Ann', false, null], ['@', 'Projects', false, '5'], ['#', 'NewPlan', false, null], ['#', null, true, null]]); assert.deepStrictEqual([p.lost, looked], [['Nobody'], 1]);
+});
 if (process.env.MENCH_TEST_PG) test('on a ledger: a line whose value changed is one chain, a line that moved or stayed as before, and one that is gone is taken back', async () => {
   const { Pool } = require('pg'), fs = require('fs'), path = require('path'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG, max: 2 }), run = async (sql, args) => (await pool.query(sql, args)).rows, { writeOne } = require('./publish');
   try {

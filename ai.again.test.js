@@ -5,7 +5,7 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const { CUT, cutKind, cutGroups, stillComing } = require('./ai');
+const { CUT, cutKind, cutGroups, stillComing, ownTurn } = require('./ai');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 
 let passed = 0;
@@ -14,8 +14,16 @@ const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('
 const one = (o = {}) => ({ me: { id: 1, ...(o.me || {}) }, intent: { id: o.intent || 50 }, once: !!o.once, plain: o.plain !== false });
 const loopMe = (o = {}) => ({ viaLoop: true, loopTag: 'EveryMorning', ...o });
 
+const ai = read('ai.js'), body = (src, head) => { const i = src.indexOf(head); assert.ok(i >= 0, 'not found in the code: ' + head); return src.slice(i, src.indexOf('\n  }\n', i)); };
+
 test('the three words a restart leaves at an intent', () => {
   assert.deepStrictEqual(CUT, { again: 'again', loop: 'againloop', over: 'restart' });
+});
+
+test('a loop is a skill too: written, it asks nobody, and its own turn asks whom it names', () => {
+  const loop = { id: 50, hashtag: 'EveryMorning' }, wakes = body(ai, '  async function wakeApps(');
+  assert.ok(ownTurn(loopMe(), loop)); assert.ok(!ownTurn({ id: 1 }, loop), 'its writer edits it'); assert.ok(!ownTurn(loopMe(), { id: 51, hashtag: 'AnotherSkill' }), 'a skill the loop writes'); assert.ok(!ownTurn({ viaLoop: true }, { id: 52 }));
+  assert.ok(wakes.includes('if (refs.length && !ownTurn(me, intent) && await tellsAI(every)) return [];'), 'a loop\'s own turn is kept from asking, or a skill asks when it is written');
 });
 
 test('an answer of its own to an intent is asked again', () => {
@@ -89,10 +97,6 @@ test('every other kind of trouble is nobody\'s to ask again, and a model\'s name
   const [run] = cutGroups([{ ...row(7), value: 'some model 2 again' }], T0);
   assert.strictEqual(run.asks[0].model, 'some model 2');
 });
-
-// ---- the pieces, each where the others expect it
-const ai = read('ai.js');
-const body = (src, head) => { const i = src.indexOf(head); assert.ok(i >= 0, 'not found in the code: ' + head); return src.slice(i, src.indexOf('\n  }\n', i)); };
 
 test('each intent is taken back before its answer is asked, so none is asked twice', () => {
   const again = body(ai, '  async function askAgain(');

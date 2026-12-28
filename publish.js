@@ -9,7 +9,7 @@ const { made } = require('./memory'), { may } = require('./rights');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const Mench = require('./engine/mench.js');
-const { mergedInto } = require('./merge');
+const { mergedInto } = require('./merge'), { whoHad } = require('./refnames');
 const lang = require('./lang.js');
 const born = require('./born');
 const naming = require('./naming');                            // the hashtag a title makes, by fixed rules
@@ -110,13 +110,18 @@ async function parse(q, text) {
     if (!s.ref) continue;
     if (/^[0-9]+$/.test(s.name)) { if (s.name.length <= 15) ids[s.sign].add(s.name); } else names[s.sign].add(s.name.toLowerCase());
   }
-  const [us, ps] = await Promise.all([
-    names['@'].size + ids['@'].size ? q(`SELECT id, handle, name, cover FROM mench.entities WHERE lower(handle) = ANY($1) OR id = ANY($2::bigint[])`, [[...names['@']], [...ids['@']]]) : [],
-    names['#'].size + ids['#'].size ? q(`SELECT id, hashtag, creator, ${TITLE('body')} AS title FROM mench.intents WHERE lower(hashtag) = ANY($1) OR id = ANY($2::bigint[])`, [[...names['#']], [...ids['#']]]) : []]);
+  const read = (handles, uids, tags, pids) => Promise.all([
+    handles.length + uids.length ? q(`SELECT id, handle, name, cover FROM mench.entities WHERE lower(handle) = ANY($1) OR id = ANY($2::bigint[])`, [handles, uids]) : [],
+    tags.length + pids.length ? q(`SELECT id, hashtag, creator, ${TITLE('body')} AS title FROM mench.intents WHERE lower(hashtag) = ANY($1) OR id = ANY($2::bigint[])`, [tags, pids]) : []]);
+  const [us, ps] = await read([...names['@']], [...ids['@']], [...names['#']], [...ids['#']]);
+  // a name nobody goes by today, that an entity or an intent had before, leads to it, as its address does
+  const held = new Set([...us.map(u => '@' + u.handle.toLowerCase()), ...ps.map(p => '#' + p.hashtag.toLowerCase())]), had = await whoHad(q, ['@', '#'].flatMap(s => [...names[s]].map(n => s + n)).filter(n => !held.has(n)));
+  if (had.size) { const of = s => [...had].filter(([n]) => n[0] === s).map(x => x[1]), [u2, p2] = await read([], of('@'), [], of('#')); us.push(...u2); ps.push(...p2); }
   const tn = await lookup(q, ps.map(p => p.title));
   const entities = new Map(us.map(u => [Number(u.id), { id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', voided_by: null }]));
   const intents = new Map(ps.map(p => [Number(p.id), { id: Number(p.id), hashtag: p.hashtag, creator: Number(p.creator), title: named(p.title || '', tn), voided_by: null }]));
   const byHandle = new Map([...entities.values()].map(u => [u.handle.toLowerCase(), u])), byTag = new Map([...intents.values()].map(p => [p.hashtag.toLowerCase(), p]));
+  for (const [n, id] of had) { const [by, node] = n[0] === '@' ? [byHandle, entities.get(id)] : [byTag, intents.get(id)]; if (node) by.set(n.slice(1), node); }
   const parsed = Mench.read({ entities, intents, entity: n => byHandle.get(String(n).replace(/^@/, '').toLowerCase()), intent: n => byTag.get(String(n).replace(/^#/, '').toLowerCase()) }, text);
   parsed.refs = parsed.refs.filter(s => {                    // a prefix means something only when this ledger has a type for it
     s.as = t.ref[s.sign].get(s.prefix);

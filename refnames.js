@@ -20,7 +20,7 @@
 'use strict';
 const together = require('./together');
 const Mench = require('./engine/mench.js');
-const { ENTITY, INTENT } = require('./ids');
+const { ENTITY, INTENT } = require('./ids'), { mergedInto } = require('./merge');
 const N = Number;
 const ANY_NAMED = `(^|[[:space:](\\[{"'])[-+!?:;.,|=_~^*]?[@#][0-9]*[A-Za-z]`;          // a reference by name, as SQL finds it first (the engine's tokenizer decides)
 const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -41,6 +41,18 @@ function rewrite(text, to) {
   return { text: out.join('\n'), changed };
 }
 const namesIn = text => Mench.tokenize(String(text || '')).flatMap(ln => ln.code ? [] : ln.segs.filter(s => s.ref && !/^\d+$/.test(s.name)).map(s => s.sign + s.name.toLowerCase()));
+
+/* Whose a name was that nobody goes by today: of '@name' and '#name', the entity or the intent written under it last, or the entity that one was
+   merged into. → Map(name, in small letters → its id). An address and an intent that name one by a name it had before lead to it. */
+async function whoHad(q, names) {
+  const want = [...new Set(names.map(n => String(n).toLowerCase()))].filter(n => /^[@#][a-z0-9]{1,119}$/.test(n)), last = new Map(); if (!want.length) return last;
+  // (no ORDER BY and LIMIT here: with them the planner walks every chain of an entity backward instead of reading the index of names)
+  for (const c of await q(`SELECT c.id, c.entity_in, c.intent_in, lower(left(split_part(c.value, E'\\n', 1), 130)) AS name FROM mench.chains c WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1)`, [want]))
+    if (!(N((last.get(c.name) || {}).id) > N(c.id))) last.set(c.name, c);
+  const out = new Map([...last].map(([name, c]) => [name, N((name[0] === '@' ? c.entity_in : c.intent_in) || c.id)])), into = await mergedInto(q, [...out].filter(([name]) => name[0] === '@').map(x => x[1]));
+  for (const [name, id] of out) if (name[0] === '@' && into.has(id)) out.set(name, into.get(id));
+  return out;
+}
 
 module.exports = function refnames({ q, pool, log = () => {} }) {
   // Who held each of these names, and when: [{ t, from, to }] for each '@name' or '#name' (lower case). An entity or intent
@@ -179,3 +191,4 @@ module.exports = function refnames({ q, pool, log = () => {} }) {
   }
   return { rewrite, namesIn, holders, plan, write, sweep, renames, follow };
 };
+module.exports.whoHad = whoHad;
