@@ -11,6 +11,7 @@
                it has that day. `named`: the entity its name comes from, by the handle that one was born with (New Entity: 'users'), so that whoever renames
                the one is shown the other
      links     [the entity it stands under, the entity, its place, what the link says]: two entities the ledger holds already
+               What a link says may be an entity: '@@Handle', by the handle it was born with
      changes   { handle, was, now }: words of an entity's name or description that this change of the code makes untrue, said anew where it still says them;
                { intent, was, now }: the same of an intent the site itself or its owner wrote, such as one of About. `by: ''` where it is what an AI
                is told: written by the site itself until the owner has read it
@@ -43,8 +44,17 @@ module.exports = {
     { handle: 'ListingChangesAtOnce', name: '{Listing} Changes at Once', cover: 'far fa-hashtag', under: [['HospitalityLimits', 40, '5000']], bio: 'How many changes of {listings} one press may send from the tab Editor of {Listings}.' },
     { handle: 'LargestListingChangesInMB', name: 'Largest {Listing} Changes in MB', cover: 'far fa-hashtag', under: [['HospitalityLimits', 41, '4']], bio: 'How large all the changes one press sends from the tab Editor of {Listings} may be together, in MB.' },
     { handle: 'CountListingChanges', name: 'Changes of {listings} on their way to the {PMS}, or not taken by it', cover: 'far fa-right-left', under: [['NumbersThatWait', 3]], bio: 'What was changed in the tab Editor of {Listings}, or in the window of {a listing}, and is not in its {PMS} yet.' },
+    // what an app is beside a page of its own: a tab, a tab for a while, what an intent begins, what it opens on (apps/6287.js)
+    { handle: 'TabsThatStandAlone', name: 'Tabs That Stand Alone', cover: 'far fa-window-maximize', named: 'apps', under: [['AppsMenus', 20]], bio: '{Apps} listed here are a tab of another {app} and {an app} by themselves as well: at their own address they stand alone, without the tabs, and they are listed in {Apps} and can stand in {a left menu}. Any other {app} that stands in the row of tabs of another is a tab and nothing else.' },
+    { handle: 'TabsWhileThereAreAny', name: 'Tabs Shown While There Are Any', cover: 'far fa-eye', named: 'apps', under: [['AppsMenus', 21]], bio: 'A tab listed here is shown only while its number is above zero, or while it is the one open.' },
+    { handle: 'AppsAnIntentBegins', name: '{Apps} {an Intent} Begins', cover: 'far fa-play', named: 'apps', under: [['AppsMenus', 22]], bio: '{An intent} that references {an app} listed here, and leads nowhere further, is begun in it: its button Start opens the {app}.' },
+    { handle: 'AppsThatOpenOnAnIntent', name: '{Apps} That Open on {an Intent}', cover: 'far fa-hashtag', named: 'apps', under: [['AppsMenus', 23]], bio: 'What {an app} listed here shows can be one {intent}, so {an intent} can be pinned in {a left menu} with it. Where the link that lists one names {an entity}, it opens only on {intents} that reference that {entity}.' },
+    { handle: 'AppsThatOpenOnAnEntity', name: '{Apps} That Open on {an Entity}', cover: 'far fa-at', named: 'apps', under: [['AppsMenus', 24]], bio: 'What {an app} listed here shows can be one {entity}, so {an entity} can be pinned in {a left menu} with it. Where the link that lists one names {Spaces}, it opens on a {space} its reader belongs to; where it names {Members}, on a {member}.' },
   ],
   /** @type {any[][]} */ links: [
+    ['TabsThatStandAlone', 'tasks', 1], ['TabsThatStandAlone', 'calendar', 2], ['TabsWhileThereAreAny', 'Unassign', 1], ['AppsAnIntentBegins', 'Domains', 1],
+    ['AppsThatOpenOnAnIntent', 'doc', 1], ['AppsThatOpenOnAnIntent', 'presentation', 2], ['AppsThatOpenOnAnIntent', 'sheet', 3], ['AppsThatOpenOnAnIntent', 'Forms', 4, '@@start'], ['AppsThatOpenOnAnIntent', 'tasks', 5, '@@ToDo'], ['AppsThatOpenOnAnIntent', 'Context', 6], ['AppsThatOpenOnAnIntent', 'history', 7], ['AppsThatOpenOnAnIntent', 'JSON', 8],
+    ['AppsThatOpenOnAnEntity', 'tasks', 1, '@@Workspaces'], ['AppsThatOpenOnAnEntity', 'Workspaces', 2, '@@Workspaces'], ['AppsThatOpenOnAnEntity', 'Messages', 3, '@@Members'], ['AppsThatOpenOnAnEntity', 'Context', 4], ['AppsThatOpenOnAnEntity', 'history', 5],
     ['EditorParts', 'ListingCustomFields', 3], ['EditorParts', 'Amenities', 4], ['EditorParts', 'ListingTags', 5], ['CountListingChanges', 'ListingEditor'],
   ],
   /** @type {any[][]} */ his: [],

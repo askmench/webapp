@@ -34,6 +34,9 @@ test('what the ledger lacks is written once, as its owner, each entity under its
   assert.deepStrictEqual(w.wrote, [[7, OWNER, ENTITY, '@NewList\nfar fa-list\nNew list\nWhat it is.'], [7, OWNER, INCLUDE, 50, 1001, 3], [7, OWNER, ENTITY, '@NewEntry\nfar fa-star\nNew entry'], [7, OWNER, INCLUDE, 1001, 1003, 1, 'first'], [7, OWNER, INCLUDE, 50, 51, 9]]);
   assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, ...want }), { entities: 0, links: 0, changes: 0 }); assert.strictEqual(w.locks, 1, 'the ledger was locked with nothing to write');
 });
+test('what a link says may be an entity, by the handle it was born with', async () => {
+  const w = ledger({ menus: 50, oldentry: 51, kind: 52 }); await registry.write(w.pool, { domain: 7, links: [['Menus', 'OldEntry', 9, '@@Kind']] }); assert.deepStrictEqual(w.wrote, [[7, OWNER, INCLUDE, 50, 51, 9, '@52']]);
+});
 test('a handle the ledger ever held, and a placement it ever held, are not written again', async () => {
   const w = ledger({ menus: 50, oldentry: 51, newlist: 60 }, [[50, 51]]), n = await registry.write(w.pool, { domain: 7, ...want });
   assert.deepStrictEqual(n, { entities: 1, links: 1, changes: 0 }); assert.strictEqual(w.wrote[1][3], 60);
