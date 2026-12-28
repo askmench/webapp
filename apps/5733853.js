@@ -39,7 +39,7 @@ const MAY = require('../numbers')({ details: 'CharactersOfBillingDetails', again
 const born = require('../born'), { may, refused } = require('../rights');
 const zones = require('../zones');
 
-module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () => {}, moved = () => {}, now = Date.now }) => {
+module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log = () => {}, moved = () => {}, now = Date.now }) => {
   const { Say } = pub, N = Number;
   const HANDLES = ['GenieBilling', 'BillingAccount', 'GenieAutoCharge', 'AutomaticBilling', 'BillingDetails', 'GenieInvoice', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'GenieCommissionRate'];
   const ids = async () => { const got = await born.idsOf(q, HANDLES); const K = {}; for (const h of HANDLES) K[h] = N(got[h.toLowerCase()]) || 0; return K; };
@@ -59,7 +59,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
   // what a company chose or wrote for itself: the newest Include from that field to it (@AutomaticBilling, @BillingDetails), and since when it stands
   const said = async (field, of) => (field && of ? (await mench.links(q, { with: { c: 'id' }, entity_in: field, entity_out: of, type: INCLUDE, alone: true }, 'l.id, l.value, c.time', 'l.id DESC', 1))[0] : null) || null;
   // the Stripe accounts that could be charged through, and the one that is, with a way to ask it: null while none is chosen
-  const accounts = async () => (await pms.ofApp('Stripe').catch(() => [])).filter(c => admins.has(c.creator) && c.company);
+  const accounts = async () => { const out = []; for (const c of (await pms.ofApp('Stripe').catch(() => [])).filter(c => c.company)) if (await can(N(c.creator))) out.push(c); return out; };      // (made by whoever may manage the billing: rights.js)
   async function stripe(K) {
     const [l] = K.BillingAccount ? await mench.links(q, { entity_in: K.BillingAccount, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out', 'id + 0 DESC', 1) : [], conn = l ? (await accounts()).find(c => N(c.id) === N(l.entity_out)) : null; if (!conn) return null;
     try { const client = await pms.clientFor(conn.id); return { conn, client }; } catch (e) { return { conn, client: null, why: e instanceof Say ? e.message : Sx('SayItCouldNotBeOpened', "It could not be opened") }; }
@@ -130,7 +130,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     } catch (e) { out.cardsWhy = e && e.message ? String(e.message).slice(0, 200) : Sx('SayStripeCouldNotBeAskedForTheCards', "{Stripe} could not be asked for the cards"); }
     return out;
   }
-  // for an administrator: every company whose invoices are on the ledger, with what is unpaid
+  // for whoever may manage the billing: every company whose invoices are on the ledger, with what is unpaid
   async function everyone(K) {
     if (!K.GenieInvoice) return [];
     const rows = await q(`SELECT DISTINCT k.entity_in AS company FROM mench.links m JOIN mench.links k ON k.intent_in = m.intent_in AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.type = ${INCLUDES_ANY} WHERE m.entity_in = $1 AND m.intent_in IS NOT NULL AND m.entity_out IS NULL`, [K.GenieInvoice]);
@@ -270,7 +270,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     log('[billing] invoice ' + inv.intent + ' was not paid: every card was refused');
     return { ok: true, paid: false, said: lastSaid };
   }
-  // An invoice paid now, by a member of its company or an administrator. body: { company, invoice: its hashtag, confirmed }
+  // An invoice paid now, by a member of its company or whoever may manage the billing. body: { company, invoice: its hashtag, confirmed }
   async function pay(site, me, body) {
     if (!me || me.viaKey) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
     if (body.confirmed !== true) throw new Say(Sx('SayAPaymentHasToBeConfirmed', "A payment has to be confirmed"));
@@ -330,7 +330,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
       const last = await lastMonth(), K = await ids(), gid = doneFor === last || !K.GenieInvoice ? 0 : N(await born.idOf(q, 'GenieActivated').catch(() => 0));
       if (gid) {
         const who = (await mench.chains(q, { entity_in: gid, type: INCLUDE, entity_out: mench.SOME }, 'DISTINCT creator')).map(r => N(r.creator)); let waiting = false;
-        for (const id of who) if ((await makeFor(site, { id, admin: admins.has(id) }, last).catch(e => { log('[billing] invoices were not made as member ' + id + ': ' + String(e && e.message).slice(0, 160)); return { waiting: true }; })).waiting) waiting = true;
+        for (const id of who) if ((await makeFor(site, { id }, last).catch(e => { log('[billing] invoices were not made as member ' + id + ': ' + String(e && e.message).slice(0, 160)); return { waiting: true }; })).waiting) waiting = true;
         if (!waiting) doneFor = last;
       }
       await due(site, K, await settings(K));

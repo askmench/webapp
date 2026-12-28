@@ -17,6 +17,7 @@
 // same either way; only what is read back as done differs.
 'use strict';
 const mench = require('../ledger');
+const { may } = require('../rights');
 const often = require('../often');
 const ID = require('../ids'), { INVOICE, REQUIRED, MOST_EACH, LEAST_EACH, STOCK, VOID } = ID;
 const together = require('../together');
@@ -129,13 +130,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       const intents = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.intents p WHERE lower(p.hashtag) = ANY($1)`, [[...new Set([tag(body.root), tag(body.intent)])], LIMITS]);
       const root = intents.find(p => p.hashtag.toLowerCase() === tag(body.root)), intent = intents.find(p => p.hashtag.toLowerCase() === tag(body.intent));
       if (!root || !intent) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
-      for (const p of [root, intent]) if (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin) throw new Refuse(Sx('SayThatIntentIsNotOpenToYou', "That {intent} is not open to you"));
+      for (const p of [root, intent]) if (!p.open && !p.granted && N(p.creator) !== me.id && !may(me, 'MayOpenLimitedIntents')) throw new Refuse(Sx('SayThatIntentIsNotOpenToYou', "That {intent} is not open to you"));
       const isRoot = String(root.id) === String(intent.id);
       if (!isRoot && !(await run(`WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.intent_out FROM t JOIN mench.links l ON l.intent_in = t.id AND l.type = $2 AND l.intent_out IS NOT NULL) SELECT 1 FROM t WHERE t.id = $3 LIMIT 1`, [root.id, TYPE.next, intent.id])).length) throw new Say(Sx('SayThatIntentIsNotPartOfThisTree', "That {intent} is not part of this tree"));
       const m = (await marksOf(run, [String(intent.id)], await sign())).get(String(intent.id)) || { input: null, required: false, pay: false };
       if (m.pay && !(await onSale(run, root.id, intent.id))) throw new Say(Sx('SayThisIsNotOnSaleNow', "This is not on sale now"));
       const kids = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out WHERE l.type = $3 AND l.intent_in = $1 AND l.entity_in IS NULL AND l.entity_out IS NULL`, [intent.id, LIMITS, TYPE.next]);
-      const open = kids.filter(k => k.open || k.granted || N(k.creator) === me.id || me.admin);
+      const open = kids.filter(k => k.open || k.granted || N(k.creator) === me.id || may(me, 'MayOpenLimitedIntents'));
       let chains = 0;
       const add = async (type, c) => { await mench.write(run, site.id, me.id, type, { entity_in: me.id, entity_out: c.entity_out, intent_in: c.intent_in, intent_out: c.intent_out, value: c.value || await noise(type) }); chains++; };
       const gone = async ids => { for (const id of ids) { await mench.takeBack(run, site.id, me.id, id); chains++; } };

@@ -22,7 +22,7 @@
 const mench = require('../ledger');
 const Sx = require('../say');
 const born = require('../born'), pub = require('../publish'), spaces = require('../spaces'), zones = require('../zones'), together = require('../together');
-const entities = require('../entities'), skills = require('../skills'), { may, refused, theirs } = require('../rights'), { SHAPE } = require('../merge');
+const entities = require('../entities'), skills = require('../skills'), { may, refused, theirs, mayAll } = require('../rights'), { SHAPE } = require('../merge');
 const { ENTITY, INTENT, VOID, INCLUDE, REPLY, EMAIL, PHONE, IMAGE, VIDEO, AUDIO } = require('../ids'), { sorted } = require('./5840354.share');
 
 const N = Number, DAY = 86400000, AT_ONCE = 300, FEW = 40, KNOWN = 25000, ACTION = 'MayEraseEntities', NAMES = ['ToBeErased', 'StaysWhenErased', 'PMSConnections', 'PMSCompanyOf', 'SignedOutEverywhere', 'VaultEntry', 'SaysOfTwo'];
@@ -125,7 +125,7 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, lent 
     const own = N(u.id) === N(me.id);
     if (!own && !may(me, ACTION)) throw new pub.Refuse(refused());
     if (own && await lent(N(u.id))) throw new pub.Refuse(Sx('SayThisAccountIsNobodysALinkOpensItWhoeverMadeT9qkf', "This account is nobody's: a link opens it. Whoever made the link has it erased"));      // (apps/27238.link.js)
-    if (!own && !me.admin && await powered(N(u.id))) throw new pub.Refuse(theirs());
+    if (!own && !mayAll(me) && await powered(N(u.id))) throw new pub.Refuse(theirs());
     return { u, own };
   }
   const standing = async id => { const at = await born.idsOf(q, NAMES), [l] = at.tobeerased ? await mench.links(q, { entity_in: at.tobeerased, entity_out: id, type: INCLUDE, alone: true }, 'id, value, creator', 'l.id + 0 DESC', 1) : []; return l ? { link: N(l.id), day: String(l.value).slice(0, 10), by: N(l.creator) } : null; };

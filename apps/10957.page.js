@@ -2,13 +2,13 @@
      holds Ideation, which takes them all (its picture beside their name). An administrator gives one here with +, and takes it back from the
      dropdown beside a name. A superpower is given on its own page: it makes somebody an administrator of everything. */
   const supOne = (p, over) => '<span class="supone"><a href="/@' + esc(p.handle) + '" data-glance="@' + esc(p.handle) + '"' + (over ? ' title="' + esc(Tx('SayThrough6ifc', "Through {}", over.name)) + '"' : '') + '>' + avatar(p) + '<b>' + esc(p.name) + '</b>' + (over ? '<i>' + coverIcon(over.cover, 'star') + '</i>' : '') + '</a>'
-    + (p.link && !over && ME.admin ? dd('entityLink', { entity: p.handle, link: p.link, between: true }) : '') + '</span>';
+    + (p.link && !over && mayAll() ? dd('entityLink', { entity: p.handle, link: p.link, between: true }) : '') + '</span>';
   function supRow(e, all) {
     const over = all ? all.people.filter(p => !e.people.some(x => x.handle === p.handle)) : [], many = e.people.length + over.length;
     return '<li class="supr">' + avatar(e) + '<div class="supt"><a href="/@' + esc(e.handle) + '" data-glance="@' + esc(e.handle) + '"><b>' + esc(e.name) + '</b></a><p>' + esc(e.about) + '</p>'
       + (e.apps && e.apps.length ? '<p class="dim">' + Hx('SayOpens6drm', "Opens {}", e.apps.map(a => '<a href="/' + esc(a.handle.toLowerCase()) + '">' + esc(a.name) + '</a>').join(', ')) + '</p>' : '') + '</div>'
       + '<div class="supp"><small>' + (many === 1 ? Hx('Say1Person17jk', "1 person") : Hx('SayPeople4zq0', "{} people", n(many))) + '</small>' + e.people.map(p => supOne(p)).join('') + over.map(p => supOne(p, all)).join('')
-      + (all && ME.admin && !ME.viaKey ? '<button type="button" class="supadd" data-supadd="' + e.id + '" title="' + Hx('SayGiveItToAMember', "Give it to {a member}") + '" aria-label="' + Hx('SayGiveItToAMember', "Give it to {a member}") + '">' + icon('plus') + '</button>' : '') + '</div></li>';
+      + (all && mayAll() && !ME.viaKey ? '<button type="button" class="supadd" data-supadd="' + e.id + '" title="' + Hx('SayGiveItToAMember', "Give it to {a member}") + '" aria-label="' + Hx('SayGiveItToAMember', "Give it to {a member}") + '">' + icon('plus') + '</button>' : '') + '</div></li>';
   }
   views.superpowers = async () => {
     document.title = W('Superpowers') + ' | ' + SITE.name;

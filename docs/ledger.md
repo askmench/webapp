@@ -52,7 +52,7 @@ An intent that leads on to another, by a `#hashtag` in its words (a Next link), 
 | On its own page | Each one open: its words, its photos, and what it leads on to in turn as one line each |
 | As the only reply to the intent being read | Open too: the one answer is what its reader came for |
 | Everywhere else: a feed, a profile, a search, the conversation above an intent, one reply of several | One line each, its title: five of them, and how many more |
-| A walk (`@Start`) not begun yet | None, only how many steps it has. Its writer, and an administrator, can open them |
+| A walk (`@Start`) not begun yet | None, only how many steps it has. Its writer, and whoever may change any intent, can open them |
 
 - **Kept on the ledger.** The list `@IntentsInside` holds the three places, and each place holds the choice that counts there, `@IntentsOpen` or `@IntentsClosed`: move one, and every page follows. An intent that references `@IntentsOpen` or `@IntentsClosed` says so for itself wherever it is read, a walk too. A walk's `References` name its steps to its writer alone, and only its writer is offered to read it as one document.
 - **One line for each, the same open and closed.** A toggle, its title, its reference as it is written with what the line says of it, and whose it is where somebody else wrote it. A press on the line opens it where it stands and closes it again; a press on its words or its hashtag goes to it. The line along the side of an open one closes it too, from however far down, and its title comes back into view.
@@ -293,10 +293,10 @@ An entity in a list carries its counts as an intent does: followers, following a
 | What | Who |
 |---|---|
 | A profile, its open intents, the open intents that mention it | Everyone |
-| An intent with a limit on it (`:@`, `;@`, `.@`, `,@`, `:#`, `;#`, `.#`, `,#`) | Its author and the administrators. Checking a reader against the limit is not connected yet. |
-| The other entries of a profile's menu: Ideas, Views, Players, Followings, Followers, Follows | That member and administrators. They hold what a member did and the values kept about them, so the site keeps them closed although the ledger asks no superpower for them. |
+| An intent with a limit on it (`:@`, `;@`, `.@`, `,@`, `:#`, `;#`, `.#`, `,#`) | Its author, whoever its limits let in, and whoever may take `@MayOpenLimitedIntents` |
+| The other entries of a profile's menu: Ideas, Views, Players, Followings, Followers, Follows | That member, and whoever may take `@MayReadPrivateValues`. They hold what a member did and the values kept about them, so the site keeps them closed although the ledger asks no superpower for them. |
 | An intent's References and Mentions | Everyone who can open the intent |
-| An intent's Replies and Views | Its author and administrators. The ledger asks the Ideation superpower for Replies; Views name the members who came. |
+| An intent's Replies and Views | Its author, and whoever may take `@MayReadPrivateValues`: Views name the members who came. |
 | A member's email and phone | That member alone, on their own profile |
 | Changing an entity, an intent or a link | See "Managing by hand" |
 | What the ledger holds, and its latest chain (`/history`) | Everyone |

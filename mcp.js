@@ -18,7 +18,7 @@
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const skill = require('./skills').reads({ UseMenchFromAnotherApp: { needs: 'site, member, address', may: 'ai models' } });      // what an agent is told as it connects, as the ledger has it
-const apiv1 = require('./apps/3901682');
+const apiv1 = require('./apps/3901682'), { mayAll } = require('./rights');
 
 const MODERN = ['2026-07-28'], LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'], SUPPORTED = [...MODERN, ...LEGACY];
 const META = { version: 'io.modelcontextprotocol/protocolVersion', client: 'io.modelcontextprotocol/clientInfo', caps: 'io.modelcontextprotocol/clientCapabilities', server: 'io.modelcontextprotocol/serverInfo' };
@@ -36,7 +36,7 @@ const removes = e => e.method === 'DELETE' || toggles(e);
 
 // May the member this key acts as use this endpoint? none and read: any key · write: a key that may write · admin: an
 // administrator's key made as Administrator (a connection an agent signed in for never is).
-const allowed = (e, me) => e.needs === 'none' || e.needs === 'read' || (e.needs === 'write' && me.scope !== 'read') || (e.needs === 'admin' && !!me.admin);
+const allowed = (e, me) => e.needs === 'none' || e.needs === 'read' || (e.needs === 'write' && me.scope !== 'read') || (e.needs === 'admin' && mayAll(me));
 
 // One tool, as the protocol lists it. `named` gives what the ledger calls the endpoint's entity today.
 function toolOf(e, named) {

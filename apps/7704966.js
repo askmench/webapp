@@ -13,10 +13,10 @@
 // size, the busiest first, so the pairs go by quickly and a line many people share comes last. For each entity: how many
 // links name it or were written by it and how many intents it wrote (its activity), when it was written and by whom, its
 // own email addresses and phone numbers, and whether the rules of a merge (merge.js) let it be merged away, or anything
-// be merged into it. The values are shown: this page is for administrators, who may read a member's email and phone. In
+// be merged into it. The values are shown: this page is for whoever may read private values as well as merge. In
 // each group the entity kept is the one with the most activity, unless one may not be merged away.
 //
-// What it writes, as the administrator who pressed Merge, and only then:
+// What it writes, as whoever pressed Merge, and only then:
 //   - a merge of each entity left on "Merge" into the entity kept (merge.js: one chain each, by its rules and its refusals);
 //   - for each entity marked "Not a duplicate", a Block of @UniquePerEntity by that entity (unique.js: set apart), so the two
 //     are not offered again.
@@ -77,7 +77,7 @@ function plan(groups, asked) {
 
 module.exports = ({ q, pub, uniq, merging, Refuse, log = () => {} }) => {
   const { Say } = pub;
-  const may = me => rights.may(me, 'MayMergeEntities') && !me.viaKey && !me.viaLoop;      // whoever may merge entities, signed in on the site: as Merge asks
+  const may = me => rights.may(me, 'MayMergeEntities') && rights.may(me, 'MayReadPrivateValues') && !me.viaKey && !me.viaLoop;      // whoever may merge entities and read the emails and phones this shows, signed in on the site
 
   // The page: ten groups to look over, and how many are left. `later` names the entities left for later in this sitting.
   async function page(site, me, { later = '' } = {}) {
@@ -120,7 +120,7 @@ module.exports = ({ q, pub, uniq, merging, Refuse, log = () => {} }) => {
   // A press of Merge: body { confirmed: true, groups: [{ keep, merge: [ids], apart: [ids] }] }. Each entity is merged in a
   // transaction of its own, as Merge does it; one that may not be merged is named with why, and the rest goes on.
   async function submit(site, me, body) {
-    if (!may(me)) throw new Refuse(Sx('SayOnlyAnAdministratorCanDoThat', "Only {an administrator} can do that"));
+    if (!may(me)) throw new Refuse(rights.refused());
     if (!body || body.confirmed !== true) throw new Say(Sx('SayConfirmTheMergeFirst', "Confirm the merge first"));
     const p = plan((await uniq.overlaps()).groups, body.groups);
     if (!p.groups.length) throw new Say(p.missing ? Sx('SayThoseEntitiesAreNoLongerInTheGroupsTheyWereS5zb9', "Those {entities} are no longer in the groups they were shown in. The page was read again") : Sx('SayNothingWasChanged', "Nothing was changed"));

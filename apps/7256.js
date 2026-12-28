@@ -1,14 +1,14 @@
 // App 7256 on mench.com: Search (@Search).
 // What a search finds: entities and intents by their words, the values on their links, and what a member's connections brought in.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../ledger'); const { may } = require('../rights');
 const { LISTED_INTENT: LISTED } = require('../ids');
 const crypto = require('crypto');
 const born = require('../born'), pub = require('../publish'), { SAYS } = require('../db/keep'), { SAID: MARKED } = require('./3541686.own');      // (MARKED: how a member's own mark on a conversation begins)
 
 const DEEP = require('../numbers')({ u: 'EntitiesASearchGoesDownTo', p: 'IntentsASearchGoesDownTo' });
 module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes,
-  homeFeed, isAdmin, pms, pool, portfolio, present, privateFields, privateValues, q, quietEntities, slowPool, social }) => {
+  homeFeed, pms, pool, portfolio, present, privateFields, privateValues, q, quietEntities, slowPool, social }) => {
   // How deep the search page reads, people and intents: a reader who scrolls this far is asked to narrow the search instead
   const SEARCH_DEEP = { u: 400, p: 900 };
   // What each search on the search page has shown so far, by a token its first page hands back: a later page is the best of
@@ -46,11 +46,11 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   // The four marks are the ledger's own restrictors (Includes All, Includes Any, Excludes Any, Excludes All, and the Viewed ones
   // for intents), under the names the ledger gives them. What belongs to an entity: the people under it, and the intents that reference
   // it or were written by it or by the people under it. What belongs to an intent: the intents joined to it (it leads to them, or they
-  // reply to it or reference it), and, for its author and administrators, the people who viewed it. from (the search page only):
+  // reply to it or reference it), and, for its author and whoever may read private values, the people who viewed it. from (the search page only):
   // how many people and intents it shows already, to read the next ones. 'done' leaves that kind out.
   async function search(site, text, me, full, from = {}) {
     const raw = String(text || '').trim().slice(0, 240);
-    const admin = !!me && isAdmin(me), mine = me ? me.id : 0, nU = full ? 20 : 6, nP = full ? 30 : 6;
+    const any = may(me, 'MayOpenLimitedIntents'), personal = may(me, 'MayReadPrivateValues'), mine = me ? me.id : 0, nU = full ? 20 : 6, nP = full ? 30 : 6;
     const uDone = !!full && from.u === 'done', pDone = !!full && from.p === 'done';
     // how long each part took: a search slower than 1.2 seconds says in the log where its time went, so the slowest part is the
     // one made faster
@@ -89,11 +89,11 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     if (!named.length && !phrases.length && (s.length < 2 && !/^\d+$/.test(s))) return out;
     // The narrowing, written once for an entity row (u) and once for an intent row (p), and added to every query below.
     // Ids are numbers read from the ledger just above; words the reader typed go in as parameters.
-    const follow = (await followTypes(admin)).join(',') || '0', seen = [T.seen, T.start, T.cont].join(',');
+    const follow = (await followTypes(personal)).join(',') || '0', seen = [T.seen, T.start, T.cont].join(',');
     // each is a list read once (the people under an entity, the intents that reference it, the intents joined to an intent), not a look-up for every row
     const under = x => `(SELECT m.entity_out FROM mench.links m WHERE m.entity_in = ${x} AND m.type = ANY(ARRAY[${follow}]::bigint[]) AND m.intent_in IS NULL AND m.intent_out IS NULL)`;
     const belongs = { u: x => x.sign === '@' ? `(u.id = ${x.id} OR u.id IN ${under(x.id)})`
-        : (admin || (mine && x.owner === mine) ? `u.id IN (SELECT v.entity_in FROM mench.links v WHERE v.intent_in = ${x.id} AND v.entity_in IS NOT NULL AND v.type = ANY(ARRAY[${seen}]::bigint[]))` : 'false'),      // who viewed an intent is its author's to know
+        : (personal || (mine && x.owner === mine) ? `u.id IN (SELECT v.entity_in FROM mench.links v WHERE v.intent_in = ${x.id} AND v.entity_in IS NOT NULL AND v.type = ANY(ARRAY[${seen}]::bigint[]))` : 'false'),      // who viewed an intent is its author's to know
       p: x => x.sign === '@' ? `(p.creator = ${x.id} OR p.creator IN ${under(x.id)} OR p.id IN (SELECT r.intent_in FROM mench.links r WHERE r.entity_in = ${x.id} AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL))`
         : `(p.id = ${x.id} OR p.id IN (SELECT j.intent_out FROM mench.links j WHERE j.intent_in = ${x.id} AND j.intent_out IS NOT NULL AND j.entity_in IS NULL AND j.entity_out IS NULL)
             OR p.id IN (SELECT j.intent_in FROM mench.links j WHERE j.intent_out = ${x.id} AND j.intent_in IS NOT NULL AND j.entity_in IS NULL AND j.entity_out IS NULL))` };
@@ -116,12 +116,12 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     // Each query is let give its own number on the first page; on a later one, enough to fill that page whole and one more.
     // One that gave all it was let give may have more (capped): the page says more is there.
     const entities = async (where, tier, order, limit, args, loose) => { const n = narrow('u', args.length + 1, loose), L = deep ? uFrom + nU + 1 : limit;
-      const rows = await q(`SELECT ${U}, ${tier} AS tier FROM mench.entities u WHERE (${where})${n.sql}${quietEntities('u', raw, admin, mine)} ORDER BY ${order} LIMIT ${L}`, [...args, ...n.args]);
+      const rows = await q(`SELECT ${U}, ${tier} AS tier FROM mench.entities u WHERE (${where})${n.sql}${quietEntities('u', raw, me)} ORDER BY ${order} LIMIT ${L}`, [...args, ...n.args]);
       if (rows.length >= L) capped.u = true;
       return rows; };
     const intents = async (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60, loose = false) => { const n = narrow('p', 4 + args.length, loose), L = deep ? pFrom + nP + 1 : limit;
       const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, lower(${TITLE('p.body')}) AS low, (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3 OR ${GRANTED('p', '$2')}) AS may
-      FROM (SELECT p.id, ${tier} AS tier FROM mench.intents p WHERE (${where})${n.sql} ORDER BY ${order} LIMIT ${L}) x JOIN mench.intents p ON p.id = x.id`, [LIMITS, mine, admin, ...args, ...n.args]);
+      FROM (SELECT p.id, ${tier} AS tier FROM mench.intents p WHERE (${where})${n.sql} ORDER BY ${order} LIMIT ${L}) x JOIN mench.intents p ON p.id = x.id`, [LIMITS, mine, any, ...args, ...n.args]);
       if (rows.length >= L) capped.p = true;                  // counted before the intents this reader may not open are left out
       return rows.filter(r => r.may); };
     if (!words.length) {                                      // restrictors alone: everything that belongs, the busiest first
@@ -179,7 +179,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       if (searching.fuzzy && !deep && !named.length && !phrases.length && !minus.length && out.entities.length + out.intents.length < 3 && compact.length >= 4) {      // almost nothing: names spelled nearly the same
         const G = searching.trgm, NEAR = `OPERATOR(${G}.%)`;
         const [fu, fp] = await Promise.all([
-          noU ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.entities u WHERE (lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2)${quietEntities('u', raw, admin, mine)}
+          noU ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.entities u WHERE (lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2)${quietEntities('u', raw, me)}
             ORDER BY greatest(${G}.similarity(lower(u.handle), $1), ${G}.similarity(lower(coalesce(u.name, '')), $2)) DESC, u.id LIMIT 5`, [compact, s]),
           noP ? [] : intents(`lower(p.hashtag) ${NEAR} $4`, '20', [compact], `${G}.similarity(lower(p.hashtag), $4) DESC, p.id DESC`, 8)]);
         out.fuzzy = fu.length + fp.length > 0 && out.entities.length + out.intents.length === 0;
@@ -199,7 +199,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     out.entities = topU.map(u => ({ id: Number(u.id), handle: u.handle, name: u.title || u.name || '', cover: u.cover || '', bio: String(u.bio || '').split('\n')[0], intents: Number(u.intents), matched: u.matched, opens: u.opens || undefined }));
     lap('people');
     // the people's counts and the intents' cards, side by side
-    const countsSoon = full ? countsOf(out.entities.map(u => u.id), admin) : null;
+    const countsSoon = full ? countsOf(out.entities.map(u => u.id), personal) : null;
     if (countsSoon) countsSoon.catch(() => {});
     const rankedP = best(out.intents, views).filter(r => !served || !served.p.has(String(r.id))), chosen = rankedP.slice(0, nP);
     if (served) for (const r of chosen) served.p.add(String(r.id));
@@ -248,31 +248,31 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   // reader may find is said just below. A value finds the intent it is on, or else the entity it was written to (a listing by its
   // nickname, say); an intent is shown only to whoever may open it (search's own check). Who finds what by a value:
   //   - a value any list shows: everyone, as before;
-  //   - a member's email or phone (the two contact fields): an administrator, for every entity; anyone else, for themselves
+  //   - a member's email or phone (the two contact fields): whoever may read private values, for every entity; anyone else, for themselves
   //     and for the entities they made, which is the authority over an entity the rest of the code goes by;
-  //   - what a connection brought in (a guest's name, email, phone, a booking's code): an administrator, for every
+  //   - what a connection brought in (a guest's name, email, phone, a booking's code): whoever may read private values, for every
   //     connection; anyone else, for the connections they read in the space they are in, as before;
   //   - a credential, a key, a draft, a vault entry, what a member keeps on their Follow of an app, their mark on a conversation: nobody.
   // The wider reading is for a person signed in on the site: an API key, a loop and an AI app search as a visitor would.
   const valuesBusy = { said: 0, n: 0 };                         // when the log last said a search went without values, and how many did since
   async function valueHits(words, me, raw = '') {
     await privateFields();
-    const onSite = !!me && !me.viaKey && !me.viaLoop, admin = onSite && isAdmin(me), mine = onSite ? Number(me.id) : 0;
+    const onSite = !!me && !me.viaKey && !me.viaLoop, all = onSite && may(me, 'MayReadPrivateValues'), mine = onSite ? Number(me.id) : 0;
     const hidden = [...SECRET_FIELDS, ...privateValues.fields], imported = [...privateValues.imported], contacts = [EMAIL, PHONE];
     const never = [...new Set([...SECRET_FIELDS, ...privateValues.listed])].filter(f => f !== EMAIL && f !== PHONE);
-    const keepers = me && imported.length && !admin ? await portfolio.keepersOf(me).catch(() => []) : [];
+    const keepers = me && imported.length && !all ? await portfolio.keepersOf(me).catch(() => []) : [];
     // a phone number is found by its digits, however it was typed or kept (604-555-0123 finds +1 604 555 0123): looked for
     // among the phone fields alone, since a run of digits is in a great many other values
     const digits = /^[+\d\s().-]+$/.test(String(raw).trim()) ? String(raw).replace(/\D/g, '') : '';
     let phones = [];
     if (digits.length >= 5) { const E = await pms.engine.ids().catch(() => null); phones = [PHONE, ...(E ? ['Phone', 'OtherPhones'].map(k => Number(E.field.get(k))).filter(Boolean) : [])]; }
     // $1 the Follow type, $2 every hidden field, $3 what connections brought in, $4 the connections this reader reads,
-    // $5 what nobody searches, $6 the contact fields, $7 an administrator, $8 the reader
+    // $5 what nobody searches, $6 the contact fields, $7 who may read private values, $8 the reader
     const MAY = `l.type <> $1 AND l.value NOT LIKE '${MARKED}%' AND NOT (coalesce(l.entity_in, 0) = ANY($5::bigint[])) AND NOT (l.type = ${LISTED} AND coalesce(l.entity_out, 0) = ANY($5::bigint[])) AND (l.entity_out IS NOT NULL OR l.intent_in IS NOT NULL OR l.intent_out IS NOT NULL)
           AND (NOT (coalesce(l.entity_in, 0) = ANY($2::bigint[]))
             OR (l.entity_in = ANY($3::bigint[]) AND ($7::boolean OR l.creator = ANY($4::bigint[])))
             OR (l.entity_in = ANY($6::bigint[]) AND ($7::boolean OR ($8::bigint > 0 AND (l.entity_out = $8 OR EXISTS (SELECT 1 FROM mench.entities o WHERE o.id = l.entity_out AND o.creator = $8))))))`;
-    const args = [Number(social.TYPE.follow), hidden, imported, keepers, never, contacts, admin, mine];
+    const args = [Number(social.TYPE.follow), hidden, imported, keepers, never, contacts, all, mine];
     const SHOWN = `l.entity_in, l.entity_out, l.intent_in, l.intent_out, coalesce(l.entity_in = ANY($3::bigint[]), false) AS imported, coalesce(l.entity_in = ANY($6::bigint[]), false) AS contact`;
     // the ledger's own two connections (see slowPool): reading values never holds up the rest of the site. When both are
     // taken for longer than a reader waits (eight seconds), the search answers without what values would have found, as it
@@ -297,9 +297,9 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       await client.query('COMMIT');
       // a word is found where a word starts (or where letters turn to digits, VAN2903), not in the middle of a number or a key;
       // and an email or a phone number written as some other value is not something to look people up by: it is found where
-      // it is a contact this reader may search (above), or what a connection of theirs brought in, or by an administrator
+      // it is a contact this reader may search (above), or what a connection of theirs brought in, or by whoever may read private values
       const seen = new Set(), one = r => { const k = [r.entity_in, r.entity_out, r.intent_in, r.intent_out, r.value].join(':'); if (seen.has(k)) return false; seen.add(k); return true; };
-      return [...byDigits, ...rows.filter(r => words.every(w => startsIn(String(r.value || ''), w)) && (admin || r.imported || r.contact || !(contactish(String(r.value || '').trim()) || holdsEmail(String(r.value || '')))))].filter(one);
+      return [...byDigits, ...rows.filter(r => words.every(w => startsIn(String(r.value || ''), w)) && (all || r.imported || r.contact || !(contactish(String(r.value || '').trim()) || holdsEmail(String(r.value || '')))))].filter(one);
     } catch (e) {
       await client.query('ROLLBACK').catch(() => {});
       if (!/statement timeout|canceling statement/i.test(e.message)) console.error('[search] values: ' + e.message);
@@ -319,12 +319,12 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   // What an imported object found by search is called (its title field, as the member's connections hold it), and which window
   // opens it: a listing, a booking, a person
   const PEOPLE_KINDS = ['Guests', 'TeamUsers', 'HomeOwners'], IMPORTED = /^S[0-9a-f]{14}$/;
-  async function importedNames(rows, me, admin = false) {
+  async function importedNames(rows, me, all = false) {
     const objs = rows.filter(r => IMPORTED.test(r.handle));
     if (!objs.length || !me) return;
     await privateFields();
-    // an administrator signed in on the site reads every connection's; anyone else, the connections they read
-    const keepers = admin && !me.viaKey && !me.viaLoop ? (await mench.links(q, { entity_out: objs.map(r => Number(r.id)), alone: true }, 'DISTINCT creator')).map(r => Number(r.creator)) : await portfolio.keepersOf(me).catch(() => []);
+    // who may read private values, signed in on the site, reads every connection's; anyone else, the connections they read
+    const keepers = all && !me.viaKey && !me.viaLoop ? (await mench.links(q, { entity_out: objs.map(r => Number(r.id)), alone: true }, 'DISTINCT creator')).map(r => Number(r.creator)) : await portfolio.keepersOf(me).catch(() => []);
     if (!keepers.length) return;
     const E = await pms.engine.ids(), titles = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => Number(E.field.get(k))).filter(Boolean);
     const links = await mench.links(q, { entity_out: objs.map(r => Number(r.id)), entity_in: [...titles, ...privateValues.kinds.keys()], creator: keepers, alone: true }, 'entity_in, entity_out, value');

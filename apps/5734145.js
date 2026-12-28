@@ -49,7 +49,7 @@ const bare = h => String(h || '').replace(/^@/, '').trim();
    connections the connections a member reads (apps/3900164.js) staff        who the connections brought into these spaces: Map(space → [ids]), null while they are read
    paying      which of these spaces have a payroll set (apps/7687070.js): a Set
    changed     told when who reads which connections changed    home         the home site's own space, which stands for the whole platform */
-module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandle, admins = new Set(), openers = async () => [...admins], isMember = async () => true, connections = async () => [], staff = async () => null, paying = async () => new Set(), moved = () => {}, changed = () => {}, home = 0, log = () => {}, now = Date.now }) => {
+module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandle, bosses, openers = bosses, isMember = async () => true, connections = async () => [], staff = async () => null, paying = async () => new Set(), moved = () => {}, changed = () => {}, home = 0, log = () => {}, now = Date.now }) => {
   const { Say } = pub;
   const made = often(Infinity, { now });                                      // changes an hour by one member
   const ids = () => idsOf(q, BORN);
@@ -356,7 +356,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       const out$ = body.below === 'out' ? go.map(x => p.byId.get(x.id)) : [];
       if (what === 'add' && has && has === role && !out$.length) return { ok: true, already: true };
       // a space keeps somebody who runs it: another administrator of its own, or whoever runs a space above it
-      const last = has === 'admin' && ![...t.people].some(([x, r]) => x !== id && r === 'admin'), over = !!t.up && !t.closed && [...spaces.runners(p, t.up)].some(x => !admins.has(x));
+      const last = has === 'admin' && ![...t.people].some(([x, r]) => x !== id && r === 'admin'), every = new Set((await bosses()).map(N)), over = !!t.up && !t.closed && [...spaces.runners(p, t.up)].some(x => !every.has(x));
       if (last && (out || (what === 'role' && role === 'member')) && !over) throw new Say(Sx('SayMakeSomebodyElseAnAdministratorFirstSomebody06ik', "Make somebody else {an administrator} first: somebody has to run {}", t.name));
       // what a space says of them, said anew: a role, or nothing; whoever made a space and leaves it is said to be out of it, or it would be theirs again
       const say = async (run, x, value, which = () => true) => { value = value || (which === ASKED || id !== x.creator ? null : 'out');

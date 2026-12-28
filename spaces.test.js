@@ -54,7 +54,7 @@ async function whole(url) {
     await put(spaces.IN, T.camp, P.kim, null, P.kim); await put(spaces.IN, T.camp, P.lou, 'subscribed', P.lou);      // signed up on the camp's site, by their own hand
     await put(spaces.IN, T.usa, P.eve, 'join', P.eve); await put(spaces.IN, T.other, P.di, null, P.di);              // asked to join; and wrote themselves in, which counts for nothing
     await put(spaces.IN, T.canada, robot);                                                                               // an entity with no account
-    let beat = 0; spaces.use({ q, idsOf: async () => L, admins, members: async () => [L.active], domains: L.domains, pulse: async () => String(beat) });
+    let beat = 0, given = []; spaces.use({ q, idsOf: async () => L, admins, members: async () => [L.active], domains: L.domains, pulse: async () => String(beat), bosses: async () => given });
     const S = await spaces.now(), names = new Map(Object.entries(P).map(([h, i]) => [i, h])), said = ids => [...ids].map(i => names.get(i)).sort().join(' ');
     const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; };
     is([...S.byId.keys()].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13], 'every space on the list, and the one a connection imports for');
@@ -68,6 +68,8 @@ async function whole(url) {
     is(await how('gil'), ['hr hrpay', '', ''], 'who is in the closed space opens it and what is under it');
     is(await how('cy'), ['night', '', ''], 'who is only in the deepest space opens no more');
     is((await how('boss'))[1].split(' ').length, 12, 'a site administrator runs every space');
+    given = [P.kim]; beat++; is([(await spaces.of({ id: P.kim })).runs.size, spaces.runners(await spaces.now(), T.usa).has(P.kim)], [12, true], 'and so does whoever was given that (rights.js), as soon as the ledger says so');
+    given = []; beat++; is([(await spaces.of({ id: P.kim })).runs.size, spaces.runners(await spaces.now(), T.usa).has(P.kim)], [0, false], 'and no longer than it does');
 
     // an intent kept to a space, reader by reader, as SQL answers it and as the numbers of New count it
     const all = Object.keys(P), opens = async p => { const out = []; for (const m of all) { const [a] = await q(`SELECT ${GRANTED('p', P[m])} AS ok FROM mench.intents p WHERE p.id = $1`, [p]), [b] = await q(`SELECT ${GRANTED('p', '$2')} AS ok FROM mench.intents p WHERE p.id = $1`, [p, P[m]]); assert.strictEqual(a.ok, b.ok); if (a.ok) out.push(m); } return out.sort().join(' '); };

@@ -17,6 +17,7 @@
    set the state of that task counts, though they read no listing themselves: what the form shows, and that the numbers they send stand, rests on the right of who asked. What they send is a
    comment on the task that references @InventoryReport and each item with its number; the numbers of the listing are then what they counted, and the task is finished. */
 const mench = require('../ledger');
+const { may } = require('../rights');
 const together = require('../together'), { homesOf, headsOf } = require('./3900242'), spaces = require('../spaces');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
 const { INCLUDE, VOID, ENTITY, REPLY } = require('../ids');
@@ -30,10 +31,9 @@ const nameOf = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/^[@#]+/
 // a listing's name in a text that is written as an intent: it names nobody and makes no intent
 const inert = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
 
-module.exports = ({ q, pool, pub, portfolio, tasks, born, admins = new Set(), freeHandle, iconFor = () => ({ icon: '' }), log = () => {} }) => {
+module.exports = ({ q, pool, pub, portfolio, tasks, born, freeHandle, iconFor = () => ({ icon: '' }), log = () => {} }) => {
   async function ids() { const at = await born.idsOf(q, [LIST, REPORT, 'Listings']), out = { list: N(at[low(LIST)]) || 0, report: N(at[low(REPORT)]) || 0, kind: N(at.listings) || 0 }; return out.list && out.report ? out : null; }      // (kind: what every listing stands under)
   const signedIn = me => { if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
-  const asSelf = id => ({ id: N(id), admin: admins.has(N(id)) });      // a member as whom something is asked: no more than their own rights
 
   /* What this member reads: { got, homes }, null while their listings are still being read. A home: `of` its listings, `top` the ones it is known by, `on` the one a new link is written on, `may` whether
      they change it, `items`: Map(item → { should, now, at, by, links: [ids], counts: [ids] }), what the newest of each kind says and every link that says it */
@@ -104,7 +104,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, born, admins = new Set(), fr
   async function reportOf(me, wanted) {
     const at = await ids(), [t] = at && low(wanted) ? await reports(me, at, new Map(), low(wanted)) : [];
     if (!t || !t.listing) throw new pub.Say(Sx('SayThatReportIsNoLongerThereOrNotOpenToYou0m75', "That report is no longer there, or not open to you"));
-    const [row] = await mench.intents(q, { named: low(t.task) }, 'creator'), all = await read(asSelf(row.creator), at, 60000);
+    const [row] = await mench.intents(q, { named: low(t.task) }, 'creator'), all = await read({ id: N(row.creator) }, at, 60000);
     if (!all) throw new pub.Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const x = all.homes.find(y => y.may && y.of.some(l => low(l.h) === low(t.listing)));
     if (!x) throw new pub.Say(Sx('SayWhoeverAskedForThisReportNoLongerLooksAfterT51am', "Whoever asked for this report no longer looks after that {listing}"));
@@ -178,7 +178,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, born, admins = new Set(), fr
     for (const [i, x] of homes.entries()) {
       if (x.of.some(l => open.has(low(l.h)))) { had++; continue; }
       const text = [Sx('SayCountTheInventoryOf41wc', "Count the {inventory} of {}", inert(x.top[0].t)), ...(note ? ['', inert(note)] : []), '', '@' + x.of.find(l => l.id === x.on).h, '@' + named.get(at.report), '_@' + who.handle].join('\n');
-      try { await tasks.create(site, me, { text, private: true, space: p.byId.get(at$[i]).handle, due: body.due || undefined, importing: !!me.admin }); made++; }
+      try { await tasks.create(site, me, { text, private: true, space: p.byId.get(at$[i]).handle, due: body.due || undefined, importing: may(me, 'MayGoPastLimits') }); made++; }
       catch (e) { if (!made || !(e instanceof pub.Say)) throw e; return { ok: true, made, had, left: homes.length - made - had, why: e.message }; }      // (as many as an hour allows)
     }
     log('[inventory] member ' + me.id + ' asked ' + N(who.id) + ' for ' + made + ' reports (' + had + ' open already)');

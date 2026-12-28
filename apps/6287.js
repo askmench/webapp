@@ -15,10 +15,10 @@ const born = require('../born'), ledgerOrder = require('../ledgerorder'), pub = 
 const { MENTION, NEXT, FOLLOW } = require('../ids');
 const { INPUTS_NOTHING, INPUTS_ENTITY, INPUTS_INTENT, INPUTS_TWO_INTENTS, INPUTS_BOTH, INPUTS_EITHER } = require('../ids');
 const Sx = require('../say');
-const { opens, refused } = require('../rights'), { MENUS, KEYS, ROWS } = require('../menus');
+const { opens, refused, may, mayAll } = require('../rights'), { MENUS, KEYS, ROWS } = require('../menus');
 const { for$, isRef } = require('../listed');
 
-module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, parts = null, said = null }) => {      // parts: what the other functions of an app are read from; said: the apps whose page is said on the ledger (saidapp.js)
+module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null }) => {      // parts: what the other functions of an app are read from; said: the apps whose page is said on the ledger (saidapp.js)
   // What an app asks for when it opens: the lists under @AppInputs, each an entity on the ledger. An app under one of them is
   // opened with that: one entity, one intent, two intents, an intent and an entity, or either an intent or an entity.
   const INPUTS = { [INPUTS_NOTHING]: '', [INPUTS_ENTITY]: 'entity', [INPUTS_INTENT]: 'intent', [INPUTS_TWO_INTENTS]: 'intent intent', [INPUTS_BOTH]: 'intent entity', [INPUTS_EITHER]: 'intent|entity' };
@@ -120,7 +120,6 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, parts = null
     const rows = await q(`SELECT u.id, u.handle, ${born.BORN('u')} AS born, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
         ARRAY(SELECT ${born.BORN('g')} FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.intent_in IS NULL AND x.intent_out IS NULL) AS groups,
         ARRAY(SELECT g.name FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' ORDER BY x.id LIMIT 1) AS powers,
-        ARRAY(SELECT ${born.BORN('g')} FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' ORDER BY x.id LIMIT 1) AS powerborn,
         ARRAY(SELECT x.entity_in FROM mench.links x WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS ids,
         EXISTS (SELECT 1 FROM mench.links x JOIN mench.links gx ON gx.entity_out = x.entity_in AND gx.entity_in = $3 AND gx.type = ${pub.INCLUDE} AND gx.intent_in IS NULL AND gx.intent_out IS NULL
           WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS connector
@@ -139,24 +138,21 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, parts = null
     // an app with a page of its own opens that page, an AI app among them (All AI Agents asks for no intent)
     const connectors = new Set(rows.filter(connector).map(r => Number(r.id)));
     const apps = rows.map(r => { const bot = talks.get(Number(r.id)), how = howOf(r.born), paged = how === 'page', speaks = !!bot && !!(bot.service || bot.all || bot.every || bot.makes),
-        status = stand.group.get(r.born) || (how || speaks ? 'live' : ''), live = status === 'live', power = (r.powers || [])[0] || '', powerBorn = (r.powerborn || [])[0] || '';      // the superpower it needs, by the name the ledger gives it today
+        status = stand.group.get(r.born) || (how || speaks ? 'live' : ''), live = status === 'live', power = (r.powers || [])[0] || '';      // the superpower it needs, by the name the ledger gives it today
       // a page's address is the handle of its app, as the ledger spells it today
-      return { id: Number(r.id), born: r.born, handle: r.handle, name: r.name, cover: r.cover, about: r.about, status, href: !live ? '' : r.born === 'home' ? '/' : paged ? '/' + r.handle.toLowerCase() : bot ? '/@' + r.handle : '', power, powerBorn, ai: !!bot || undefined, tab: (live && how === 'tab') || undefined,      // tab: a part of another app, which its address leads to
+      return { id: Number(r.id), born: r.born, handle: r.handle, name: r.name, cover: r.cover, about: r.about, status, href: !live ? '' : r.born === 'home' ? '/' : paged ? '/' + r.handle.toLowerCase() : bot ? '/@' + r.handle : '', power, ai: !!bot || undefined, tab: (live && how === 'tab') || undefined,      // tab: a part of another app, which its address leads to
         hidden: r.groups.some(g => /^hiddenapps?$/.test(g)), members: r.groups.includes('requirememberapps'), featured: featured.get(Number(r.id)) || 0, scheduled: r.groups.includes('cronjobs'),      // featured: its place on @FeaturedApps, from 1
         inputs: INPUTS[(r.ids || []).map(Number).find(id => INPUTS[id] !== undefined)] || '',
         // where the app opens once it has what it asks for: an address with {intent} or {entity} in it, or what the page does with them
         open: !live || paged ? '' : bot ? 'ask:{intent}' : APP_OPEN[r.born] || '' }; })
       .map(a => ({ ...a, inputs: a.open ? ['intent', 'entity'].filter(k => a.open.includes('{' + k + '}')).join(' ') : a.href ? '' : a.inputs }));      // what it is asked before it opens; an app that opens at its own address asks for nothing
-    return apps.filter(a => a.status && !connectors.has(a.id)).map(({ powerBorn, ...a }) => ({ ...a, held: powerBorn === 'superpowerofideation' }));
+    return apps.filter(a => a.status && !connectors.has(a.id));
   }
-  // The same for one reader. Members see the ones that are live. The members in ADMINS see all of them: it is the list of what is left to bring over
+  // The same for one reader. Members see the ones that are live, and one under a superpower who was given it (rights.js). Whoever may place any entity, and so an app in a group of the store, sees every group: it is the list of what is left to bring over
   async function apps(site, me) {
-    const admin = !!me && isAdmin(me), all = await views(), shut = new Set(); for (const a of all) { const d = !admin && sayings().get(a.born); if (d && d.limits && !(await said.opens(a.born, me))) shut.add(a.id); }      // one whose page is kept to some is listed for them alone
+    const admin = may(me, 'MayPlaceEntities'), any = may(me, 'MayOpenLimitedIntents'), all = await views(), shut = new Set(); for (const a of all) { const d = !any && sayings().get(a.born); if (d && d.limits && !(await said.opens(a.born, me))) shut.add(a.id); }      // one whose page is kept to some is listed for them alone
     const real = all.filter(a => !shut.has(a.id));
-    // An app under a superpower is an administrator's, but for the one superpower a member can hold today: Ideation, which
-    // makes entities, so New Entity is in the App Store of a member who holds it
-    const ideation = !admin && !!me && real.some(a => a.held && a.power) ? await holds(me.id, 'SuperpowerOfIdeation').catch(() => false) : false;
-    return { admin, apps: (admin ? real : real.filter(a => a.status === 'live' && (a.href || a.open) && !a.hidden && (!a.power || (ideation && a.held) || opens(me, a.born)))).map(({ held, born: _, members: __, ...a }) => a) };
+    return { admin, apps: real.filter(a => (admin || (a.status === 'live' && (a.href || a.open) && !a.hidden)) && (!a.power || opens(me, a.born))).map(({ born: _, members: __, ...a }) => a) };
   }
   /* ---------- every app, whatever it does ---------- */
   const DOES = ['connector', 'view', 'skill', 'loop'], low = v => String(v || '').toLowerCase(), few = (v, most) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + '…' : t; };
@@ -165,8 +161,8 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, parts = null
   const connectors = (services, models) => { const g = ((services && services.groups) || []).find(x => x.models), of = new Set((models || []).map(m => m.id));
     return [...(models || []).map(m => ({ ...m, does: ['connector'], model: true, group: g ? g.handle : undefined })), ...((services && services.list) || []).filter(p => !of.has(p.id) && !(g && p.group === g.handle)).map(({ acts, skill, adapter, ...p }) => ({ ...p, does: ['connector'] }))]; };
   // `edits`: this member may change it, as its writer or as an administrator; what a connection brought in is changed where it came from
-  const asSkill = me => s => ({ does: ['skill'], tag: s.tag, name: s.name || '', about: few(s.when || s.how, 200), in: s.in, core: s.core, waits: s.waits, every: s.every, listings: s.listings, tags: s.tags.length ? s.tags : undefined, under: s.under, place: s.place, from: s.by.connection, edits: s.mine || (me.admin && !s.by.connection) || undefined });
-  const asLoop = me => l => ({ does: ['loop'], tag: l.tag, name: l.name || '', about: few(l.about, 200), says: l.says, cron: l.cron, often: l.often, next: l.next, last: l.last, paused: l.paused, state: l.state, stands: l.stands, ours: l.ours, every: l.every, ok: l.ok, limited: l.limited, edits: (!l.limited && (l.mine || me.admin)) || undefined });
+  const asSkill = me => s => ({ does: ['skill'], tag: s.tag, name: s.name || '', about: few(s.when || s.how, 200), in: s.in, core: s.core, waits: s.waits, every: s.every, listings: s.listings, tags: s.tags.length ? s.tags : undefined, under: s.under, place: s.place, from: s.by.connection, edits: s.mine || (may(me, 'MayChangeIntents') && !s.by.connection) || undefined });
+  const asLoop = me => l => ({ does: ['loop'], tag: l.tag, name: l.name || '', about: few(l.about, 200), says: l.says, cron: l.cron, often: l.often, next: l.next, last: l.last, paused: l.paused, state: l.state, stands: l.stands, ours: l.ours, every: l.every, ok: l.ok, limited: l.limited, edits: (!l.limited && (l.mine || mayAll(me))) || undefined });
   // One app for each entity and each intent, with everything it does
   const joined = lists => { const by = new Map(); for (const a of lists.flat()) { const key = a.tag ? '#' + low(a.tag) : '@' + low(a.handle), had = by.get(key); by.set(key, had ? { ...had, ...a, about: had.about || a.about, does: DOES.filter(d => had.does.includes(d) || a.does.includes(d)) } : a); } return [...by.values()]; };
   // What each kind gives is read by itself: where one cannot be read just now the others are listed, and `short` says which is missing

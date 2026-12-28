@@ -9,11 +9,11 @@
 // takes the new value, and nothing else in the intent changes. An intent whose edit would change anything but those values is
 // left as it was and named, with the reason.
 //
-// Who: the member may change the entity (an administrator, the entity itself, the maker of a space: the Entity Editor's rule)
-// and may change the intent (its author, an administrator, a task's admins: the Intent Editor's rule, asked again by
+// Who: the member may change the entity (whoever may change any, the entity itself, the maker of a space: the Entity Editor's rule)
+// and may change the intent (its author, whoever may change any, a task's admins: the Intent Editor's rule, asked again by
 // publishing). A limited intent is listed only for a reader who may open it.
 'use strict';
-const mench = require('./ledger');
+const mench = require('./ledger'); const { may } = require('./rights');
 const Sx = require('./say');
 const Mench = require('./engine/mench.js');
 
@@ -74,10 +74,10 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     const [u] = await mench.entities(q, { named: h }, 'id, handle, name, cover');
     return u || null;
   };
-  // the Entity Editor's rule: an administrator, the entity itself, or the maker of a space
-  const mayEntity = async (me, u) => !!me && (!!me.admin || me.id === N(u.id) || !!(await owns(me, u).catch(() => false)));
-  // the intents that reference it that this member may change, as SQL: an administrator any; anyone else their own and those
-  // that name them with _@ (a task's admins, asked again for each). $1 the entity, $2 the reference types, $3 administrator,
+  // the Entity Editor's rule: whoever may change any, the entity itself, or the maker of a space
+  const any$ = me => may(me, 'MayChangeIntents'), mayEntity = async (me, u) => !!me && (may(me, 'MayChangeEntities') || me.id === N(u.id) || !!(await owns(me, u).catch(() => false)));
+  // the intents that reference it that this member may change, as SQL: whoever may change any, them all; anyone else their own and those
+  // that name them with _@ (a task's admins, asked again for each). $1 the entity, $2 the reference types, $3 whether any,
   // $4 the member, $5 the _@ type
   const MINE = `($3 OR p.creator = $4 OR EXISTS (SELECT 1 FROM mench.links g WHERE g.intent_in = p.id AND g.type = $5 AND g.entity_in = $4 AND g.entity_out IS NULL AND g.intent_out IS NULL))`;
   const REFS = `SELECT l.intent_in FROM mench.links l WHERE l.entity_in = $1 AND l.type = ANY($2) AND l.entity_out IS NULL AND l.intent_out IS NULL`;
@@ -87,7 +87,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
   async function any(me, u) {
     if (!me || me.viaKey) return false;
     const { at } = await typing();
-    const [r] = await q(`SELECT EXISTS (SELECT 1 FROM mench.intents p WHERE p.id IN (${REFS}) AND ${MINE}) AS yes`, [N(u.id), at, !!me.admin, me.id, GRANT]);
+    const [r] = await q(`SELECT EXISTS (SELECT 1 FROM mench.intents p WHERE p.id IN (${REFS}) AND ${MINE}) AS yes`, [N(u.id), at, any$(me), me.id, GRANT]);
     return !!(r && r.yes) && await mayEntity(me, u);
   }
 
@@ -96,15 +96,15 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const u = await findEntity(handle);
     if (!u) return null;
-    if (!(await mayEntity(me, u))) throw new Refuse(Sx('SayOnlyAnAdministratorOfChangesTheValuesOfItsLi6ft6', "Only {an administrator} of @{} changes the values of its {links}", u.handle));
+    if (!(await mayEntity(me, u))) throw new Refuse(Sx('SayOnlyWhoeverMayChangeChangesTheValuesOfItsLin0gqi', "Only whoever may change @{} changes the values of its {links}", u.handle));
     const { typed, at } = await typing();
     const cut = /^\d{1,18}$/.test(String(before || '')) ? ` AND p.id < ${N(before)}` : '';
     const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator, ${TITLE_PLAIN('p.body')} AS title FROM mench.intents p
-      WHERE p.id IN (${REFS}) AND ${MINE}${cut} ORDER BY p.id DESC LIMIT ${MAY.listed + 1}`, [N(u.id), at, !!me.admin, me.id, GRANT]);
+      WHERE p.id IN (${REFS}) AND ${MINE}${cut} ORDER BY p.id DESC LIMIT ${MAY.listed + 1}`, [N(u.id), at, any$(me), me.id, GRANT]);
     const more = rows.length > MAY.listed ? String(rows[MAY.listed - 1].id) : null, page = rows.slice(0, MAY.listed);
-    // an intent this member did not write and is not an administrator of is theirs to change only as a task's admin
+    // an intent this member did not write, and may not change as any, is theirs to change only as a task's admin
     const keep = [];
-    for (const p of page) if (me.admin || N(p.creator) === me.id || await adminOf(me, p).catch(() => false)) keep.push(p);
+    for (const p of page) if (any$(me) || N(p.creator) === me.id || await adminOf(me, p).catch(() => false)) keep.push(p);
     const { bodies, limited } = await read(keep, me);
     const open = keep.filter(p => bodies.get(String(p.id)) !== null && bodies.get(String(p.id)) !== undefined);      // limited and not this reader's to open: not listed
     const names = await lookup([...open.map(p => bodies.get(String(p.id))), ...open.map(p => p.title || '')]);
@@ -126,7 +126,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const u = await findEntity(handle);
     if (!u) throw new Say(Sx('SayNoLongerExists75oh', "@{} no longer exists", String(handle || '').replace(/^@/, '')));
-    if (!(await mayEntity(me, u))) throw new Refuse(Sx('SayOnlyAnAdministratorOfChangesTheValuesOfItsLi6ft6', "Only {an administrator} of @{} changes the values of its {links}", u.handle));
+    if (!(await mayEntity(me, u))) throw new Refuse(Sx('SayOnlyWhoeverMayChangeChangesTheValuesOfItsLin0gqi', "Only whoever may change @{} changes the values of its {links}", u.handle));
     const { typed } = await typing();
     const byIntent = new Map();
     for (const c of Array.isArray(body && body.changes) ? body.changes : []) {
@@ -147,7 +147,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     const mine = x => x.sign === '@' && String(x.name).toLowerCase() === u.handle.toLowerCase();
     for (const { tag, edits } of byIntent.values()) {
       try {
-        const s = await source(site, tag, me);                // its author, an administrator or a task's admin, who may open it
+        const s = await source(site, tag, me);                // its author, whoever may change any, or a task's admin, who may open it
         if (!s) { skip(tag, Sx('SayNotYoursToChange', "Not yours to change")); continue; }
         const r = rewrite(s.text, u.handle, typed, [...edits.values()]);
         if (r.stale) { skip(tag, Sx('SayItChangedSinceThisWindowOpenedOpenItAgain6bo0', "It changed since this window opened. Open it again")); continue; }

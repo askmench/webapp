@@ -117,7 +117,7 @@ function app({ loop = false, core = false, runs = true, me = ME, choices = { row
   const born = { idsOf: async () => ({ skill: SKILL, skills: OLD, loops: LOOPS, ...(core ? { mench: MENCH } : {}) }) };
   // what a limited intent opens to: the people placed under the space (the stand-in's members), as the site's own rule would say
   const mayOpen = async (rows, m) => new Set(rows.filter(r => [1, 99].includes(m.id) && r.hashtag !== 'NoteToAnn').map(r => String(r.id)));
-  const a = make({ q, pool: {}, pub, pms, spacesApp, portfolio: { genieChoices: async (m, conns) => conns.includes(CONN) ? choices : { rows: [] } }, born, mayOpen, LIMITS: [ONLY], admins: new Set(core ? [1] : []) });
+  const a = make({ q, pool: {}, pub, pms, spacesApp, portfolio: { genieChoices: async (m, conns) => conns.includes(CONN) ? choices : { rows: [] } }, born, mayOpen, LIMITS: [ONLY], byWhom: async () => (core ? [1] : []) });
   return { a, wrote };
 }
 const refused = async (p, re) => { try { await p; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.message); assert.match(e.message, re); return; } assert.fail('it went through'); };
@@ -183,7 +183,7 @@ t('a skill added here is one intent as the member: its words, @Skill, the proper
   const { a, wrote } = app(), r = await a.add('site', ME, { space: '@superhost', name: '  Early   check-in ', when: 'A guest asks to arrive early', how: 'Check-in is at 4 pm.\r\nEarlier only when the cleaner is done.', listings: ['S0123456789abcd'.replace('0123456789abcd', 'a'), 'Sa'] });
   assert.deepStrictEqual(r, { ok: true, hashtag: 'NewSkill' });
   assert.strictEqual(wrote[0].text, 'Early check-in\nA guest asks to arrive early\n\nCheck-in is at 4 pm.\nEarlier only when the cleaner is done.\n@Skill\n;@Superhost');
-  assert.deepStrictEqual(wrote[0].me, { id: 1, admin: false });
+  assert.deepStrictEqual(wrote[0].me, { id: 1 });
 });
 t('the properties of a skill are chosen among those Genie is on for in its space', async () => {
   const rows = [{ id: 1, pid: 0, h: 'S0123456789abcd', t: 'Suite' }], { a, wrote } = app({ choices: { rows } });

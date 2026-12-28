@@ -161,7 +161,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
   }
   // For each AI app: { app, name, who, added: [{ handle, name, model, kind, place, list, first }], ended: [{ handle, name, model, day }], offered, note }.
   // ended: the models its maker shuts down, each with its last day (apps/3895802.retired.js): the day the maker's list says, or today for one the
-  // list has no more and the maker, asked for it by its id, does not know. Written on the ledger where an administrator's loop looks.
+  // list has no more and the maker, asked for it by its id, does not know. (Whoever looks may bring in new facts: @MayImportFacts, asked by whoever calls this.)
   // note: why it was not asked, or what went wrong
   async function discover(site, me) {
     const out = []; out.made = new Map();
@@ -180,7 +180,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
         if (!offered.length) continue;
         const list = await listOf(app, kind); if (!list) continue;
         const rows = await listedOn(app, kind), listed = rows.map(v => v.model);
-        if (me.admin && !app.service.open) row.ended.push(...await retired.ends(site, me, rows, { offered, days: cat.days, still: id => has(offered.map(m => String(m.id)), id), gone: async id => !!app.service.gone && app.service.gone(h.key, id).catch(() => false) }));
+        if (!app.service.open) row.ended.push(...await retired.ends(site, me, rows, { offered, days: cat.days, still: id => has(offered.map(m => String(m.id)), id), gone: async id => !!app.service.gone && app.service.gone(h.key, id).catch(() => false) }));
         let fresh = newOnes(offered, listed, await retired.also(rows));
         if (fresh.length > 12) { row.note = (row.note ? row.note + '; ' : '') + fresh.length + ' ' + Sx('SayModelsItOffersAreNotListedTooManyAtOnceToBeN9787', "{} {models} it offers are not listed, too many at once to be new: none was added", kind); continue; }
         if (kind === 'chat' && fresh.length) {           // asked first: only a model that answers in writing is added

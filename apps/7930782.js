@@ -28,7 +28,7 @@ const SAYS = require('../numbers')({ late: 'DaysAPayoutMayBeLate', most: 'Reserv
 const listed = menu => Object.entries(MENU[menu]).filter(([k]) => k !== '_'), BOTH = new Set(['bank', 'stripe']);
 const idsIn = s => String(s || '').toUpperCase().match(/[A-Z0-9][A-Z0-9-]{5,}/g) || [];      // what could be the ID of a reservation, in the words of a bank
 
-module.exports = ({ q, pool, pub, pms, portfolio, born, home, admins = new Set(), log = () => {} }) => {
+module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }) => {
   async function ids() {
     const at = await born.idsOf(q, ['PayoutRules', 'PMSNights', 'ReconcileSettled', 'TransactionSetAside', 'ReconcileSince', ...listed('ReconciledBy').map(x => x[1]), ...listed('PayoutTerms').map(x => x[1])]), of = h => N(at[low(h)]) || 0;
     const out = { rules: of('PayoutRules'), nights: of('PMSNights'), settled: of('ReconcileSettled'), aside: of('TransactionSetAside'), since: of('ReconcileSince'), way: Object.fromEntries(listed('ReconciledBy').map(([k, h]) => [k, '@' + of(h)])), terms: listed('PayoutTerms').map(([k, h]) => [of(h), k]).filter(x => x[0]) };
@@ -42,7 +42,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, home, admins = new Set()
     const [got, conns] = await Promise.all([portfolio.takings(me, [at.settled, at.aside], [...at.ways.keys()], { wait }), pms.overview(me)]);
     if (!got || got.none || !got.any) return got && { none: !!got.none, any: false };
     const today = dayNo(got.today || new Date().toISOString()), from = new Map(), gives = conns.filter(c => (c.kinds.get('PMSTransactions') || 'none') !== 'none'); for (const c of got.conns) for (const id of [c.id, ...(c.kin || [])]) from.set(N(id), c);
-    const said = (await rules.read(q, { of: at.rules, when: new Map([[at.nights, 'nights']]), does: new Map([...at.terms, ...[...got.channels].map(([id, c]) => [id, 'ch ' + c.key])]), by: [home, ...admins] })).filter(r => !r.odd.length).map(M.ruleOf);
+    const said = (await rules.read(q, { of: at.rules, when: new Map([[at.nights, 'nights']]), does: new Map([...at.terms, ...[...got.channels].map(([id, c]) => [id, 'ch ' + c.key])]), by: await byWhom() })).filter(r => !r.odd.length).map(M.ruleOf);
     const by = new Map(got.listings.map(l => [l.id, l])), codes = new Map(), places = new Map(got.listings.map(l => [low(line(l.t)), l.id]));
     const stays = got.stays.map(s => { const l = by.get(s.on), a = dayNo(s.a), z = Math.max(a + 1, dayNo(s.z)), x = { ...s, l, up: l.up || 0, name: s.ch, ch: s.key, a, z, b: Math.min(dayNo(s.b), a), nights: z - a, got: 0 }; x.terms = M.termsFor(x, said, rules.holds); for (const c of idsIn(s.code)) codes.set(c, [...(codes.get(c) || []), s.id]); return x; });
     const stripe = c => !!(c && c.app && low(c.app.born) === 'stripe'), pays = got.came.map(p => {

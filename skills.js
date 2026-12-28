@@ -8,7 +8,7 @@
      - its title says its intention; the lines under it, up to the first empty one, say when it applies; the rest is what it
        says. Only the rest is told to a model. A line that begins with a reference wires the intent, and is told to nobody
      - it is found by the hashtag it was born with, which never changes; it may be given another
-     - it is changed by its writer or an administrator, as any intent is, and the site does as it says from then on
+     - it is changed by its writer or whoever may change any intent (rights.js), as any intent is, and the site does as it says from then on
 
    What a skill may hold beside words
      {{member}}                          a value the code fills in each time. A line that holds an empty one alone is left out
@@ -186,16 +186,16 @@ const state = { at: 0, busy: null, timer: null, troubles: new Map(), all: new Se
 
 /**
  * Reads every skill the code uses, in two questions: the intents, and the names of what they reference. The ids are found once.
- * @param {{ q: Mench.Query, pub: any, admins?: () => Iterable<number>, log?: (line: string) => void }} at
+ * @param {{ q: Mench.Query, pub: any, by?: () => Promise<number[]>, log?: (line: string) => void }} at
  */
-async function read({ q, pub, admins = () => [], log = () => {} }) {
-  const want = [...declared.keys()], lost = want.filter(k => !ids.has(k)), mine = new Set([...admins()].map(N));
+async function read({ q, pub, by = async () => [], log = () => {} }) {
+  const want = [...declared.keys()], lost = want.filter(k => !ids.has(k)), mine = new Set((await by()).map(N));
   if (!state.of.length) { const at = await born.idsOf(q, OF); state.of = OF.map(h => N(at[h.toLowerCase()]) || 0).filter(Boolean); if (state.of.length < OF.length) state.of = []; }
   if (lost.length) for (const r of await mench.chains(q, { type: [INTENT, ENTITY], voids: mench.NONE, if: `lower(left(split_part(c.value, E'\n', 1), 130)) = ANY(:x) AND c.type = ${INTENT} AND c.intent_in = c.id`, given: { x: lost.map(k => '#' + k) } }, `lower(substr(split_part(c.value, E'\n', 1), 2)) AS born, c.id, c.creator`, 'c.id')) {
-    // only what an administrator wrote is an instruction of the site's: an intent of that name by anybody else is theirs
+    // only what one of those wrote (`by`: the site itself, and whoever may change any intent) is an instruction of the site's: an intent of that name by anybody else is theirs
     if (!ids.has(r.born) && mine.has(N(r.creator))) ids.set(r.born, N(r.id));
   }
-  // every skill of the core engine: the ones the code reads by name, and any other an administrator wrote that references what they all reference
+  // every skill of the core engine: the ones the code reads by name, and any other one of those wrote that references what they all reference
   const byId = new Map(want.filter(k => ids.has(k)).map(k => [ids.get(k), k])), troubles = new Map(), said = [], each = state.of.map((id, i) => `AND EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = $${i + 2} AND k.type = ${MENTION} AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value IS NULL)`).join(' ');
   const rows = await q(`SELECT p.id, p.hashtag, p.version, p.body, p.creator FROM mench.intents p WHERE p.id = ANY($1::bigint[])${state.of.length ? ` OR (p.id IN (SELECT k.intent_in FROM mench.links k WHERE k.entity_in = $2) ${each})` : ''} ORDER BY p.id`, [[...byId.keys()], ...state.of]), names = await pub.lookup(q, rows.map(r => r.body), []);
   // of a skill whose lines stand for entities: what each of them is called today, and the handle it was born with

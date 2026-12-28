@@ -3,7 +3,7 @@
      ledger's own (the eight lists under @Dropdowns), each under its entity's name and picture; the page shows the entries
      it can carry out for this reader. An administrator may use them all, a member those they were given (Superpowers), and what is
      their own: their profile, and what they made or wrote. The server decides again when it is asked.
-     History, which the ledger lists in every one of them and keeps for administrators, opens the ledger page on what the
+     History, which the ledger lists in every one of them and keeps for whoever may read it, opens the ledger page on what the
      dropdown is about: every chain that names that entity or that intent, or the chain of that link, shown whole. */
   const TOGGLES = new Set(['subscribe', 'mute', 'block', 'reportEntity', 'reportIntent']);      // the entries that are a link of the member's own: on, or off
   const MANY = ['MayChangeEntities', 'MayPlaceEntities', 'MayRemoveEntities', 'MayChangeIntents', 'MayRemoveIntents'];      // what the Mass Editor does to many at once: whoever may do one of them has it, and the server asks for each
@@ -14,10 +14,10 @@
     : does === 'massEditor' ? MANY.some(given) && (!!c.entity || !!c.intent) && !!c.page        // on the page of an entity or an intent, whose lists can then be picked from
     : 
     does === 'editEntity' ? !!c.entity && (given('MayChangeEntities') || !!c.own || !!c.runs || !!c.made) && !(c.own && c.page)       // on a member's own profile the Edit Profile button does this, so the dropdown leaves it out; `runs`: a space or a site they run; `made`: they made it, which the server checks again
-    : does === 'duplicate' ? (c.intent ? !!ME.admin || !!c.mine : !!c.entity && !!ME.admin)        // a copy to change before it is saved: of an intent, whoever may read its source; of an entity, whoever may make one
+    : does === 'duplicate' ? (c.intent ? given('MayChangeIntents') || !!c.mine : !!c.entity && given('MayPlaceEntities'))        // a copy to change before it is saved: of an intent, whoever may read its source; of an entity, whoever may place one where the other stands
     : does === 'removeEntity' ? !!c.entity && !c.own && (given('MayRemoveEntities') || !!c.made)      // whoever was given it; or whoever made it (a photo they sent), which the server checks again
     : does === 'editIntent' || does === 'removeIntent' || does === 'treeMap' ? !!c.intent && (given(does === 'removeIntent' ? 'MayRemoveIntents' : 'MayChangeIntents') || !!c.mine)
-    : does === 'unlink' ? !!c.link && (c.between ? given('MayPlaceEntities') : !!ME.admin && !!c.view)
+    : does === 'unlink' ? !!c.link && (c.between ? given('MayPlaceEntities') : given('MayRemoveIntents') && !!c.view)
     : does === 'history' ? given('MayReadHistory') && (!!c.link || !!c.intent || !!c.entity)
     : does === 'loginAs' ? !!c.entity && !c.own && given('MayLogInAs') && !ME.viaKey           // Login As: on another entity (the server asks again)
     : does === 'linkValues' ? !!c.entity && !!c.lv && !!c.page && !ME.viaKey             // Mass Edit Links: the server says so on the entity's page (it may change the entity and an intent that references it)

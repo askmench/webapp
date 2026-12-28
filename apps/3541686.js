@@ -83,7 +83,7 @@ function endOf(items, counts = new Set()) {
 const spoken = opened => ((opened && opened.items) || []).filter(x => x.type === 'msg' && x.way !== 'note');
 
 const ROWS = require('../numbers')({ inbox: 'ConversationsInTheInboxAtOnce', thread: 'MessagesOfAGuestAtOnce', wait: ['DaysAGuestWaits', 86400] });
-module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff = null, aside = null, own = () => null, actions = () => null, admins = new Set(), moved = () => {}, log = () => {}, now = () => Date.now() }) => {
+module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff = null, aside = null, own = () => null, actions = () => null, moved = () => {}, log = () => {}, now = () => Date.now() }) => {
   const Say = pub.Say;
   const threadKinds = Object.keys(M.KINDS).filter(k => M.KINDS[k].thread);
   // the kinds of thread a property management system brings in about a listing (guest conversations, reviews): only those
@@ -100,10 +100,10 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     k.ready = !!(k.ConversationRead && k.ConversationPriority && k.ConversationStarred && k.ConversationSnoozed && k.ConversationAssigned);
     return k;
   }
-  // whose marks on a thread count: whoever made its connection, everyone who opens a space it is shared with, the administrators, and the member reading
+  // whose marks on a thread count: whoever made its connection, everyone who opens or runs a space it is shared with, and the member reading
   async function writersOf(me, sources) {
-    const ws = [...new Set(sources.flatMap(s => (s.spaces || []).map(N)))], placed = [...(await spaces.readers(ws, { only: true })).keys()];
-    return [...new Set([me.id, ...[...admins].map(N), ...sources.map(s => N(s.creator)).filter(Boolean), ...ws, ...placed])];
+    const ws = [...new Set(sources.flatMap(s => (s.spaces || []).map(N)))], placed = [...(await spaces.readers(ws, { only: true })).keys()], p = await spaces.now();
+    return [...new Set([me.id, ...ws.flatMap(id => [...spaces.runners(p, id)]), ...sources.map(s => N(s.creator)).filter(Boolean), ...ws, ...placed])];
   }
   // each thread's marks, read from the links on its first intent: read, priority, starred, snoozed until, assigned to
   async function marksOf(me, sources, rows) {

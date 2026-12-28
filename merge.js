@@ -29,7 +29,7 @@ const together = require('./together');
 const fs = require('fs'), path = require('path');
 const Sx = require('./say');
 const N = Number;
-const { KEY } = require('./unique'), { refused, theirs } = require('./rights');
+const { KEY } = require('./unique'), { refused, theirs, mayAll } = require('./rights');
 const { INCLUDE, LISTED_INTENT: LISTED } = require('./ids');
 
 const MAY = require('./numbers')({ moved: 'LinksMovedByAMerge' });                                          // the most links of the entity merged away moved at once
@@ -100,7 +100,7 @@ function codeNames(dir = __dirname) {
   return (CODE = set);
 }
 
-module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin = async () => false, extraNames = async () => [],
+module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, holdsAll, extraNames = async () => [],
   uniqueFields = async () => new Set(), lent = async _id => false, superAdmin = async _me => false, powered = async _id => false, after = async _done => {}, log = () => {} }) => {
   const { Say } = pub;
   // who may merge: whoever may take that key action, signed in on the site
@@ -121,7 +121,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin = async ()
   // Why this entity is never merged away, whoever it would be merged into, or '' when it may be
   async function keeps(run, me, a, aCount) {
     if (N(a.id) === me.id) return Sx('SayYouAreNotMergedAwayOpenTheOtherEntityAndMerg809l', "You are not merged away: open the other {entity} and merge it into you");
-    if (await isAdmin(N(a.id))) return Sx('SayHoldsTheSuperpowerOfIdeationSoItIsNotMergedA2lwc', "@{} holds the {superpower} of {Ideation}, so it is not merged away", a.handle);
+    if (await holdsAll(N(a.id))) return Sx('SayHoldsTheSuperpowerOfIdeationSoItIsNotMergedA2lwc', "@{} holds the {superpower} of {Ideation}, so it is not merged away", a.handle);
     const [k] = await mench.entities(run, { id: N(a.id), given: { a: N(a.id) } }, `EXISTS (SELECT 1 FROM mench.chains WHERE type = :a) AS type, EXISTS (SELECT 1 FROM mench.chains WHERE domain = :a) AS site , EXISTS (SELECT 1 FROM mench.chains WHERE app = :a) AS app, ${born.BORN('u')} AS born`);
     if (!k) return Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists");
     if (k.type) return Sx('SayIsATypeOfLinkOnTheLedgerSoItIsNotMergedAway24wx', "@{} is a type of {link} on the {ledger}, so it is not merged away", a.handle);
@@ -136,12 +136,12 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin = async ()
     return { app: !!(k && k.app), code: !!(k && k.born && names.has(String(k.born).toLowerCase())) };
   }
   // Why nothing is merged into this entity, or '' when something may be
-  const takes = async (me, b) => (N(b.id) !== me.id && await isAdmin(N(b.id)) ? Sx('SayNothingIsMergedIntoWhoHoldsTheSuperpowerOfId3v6d', "Nothing is merged into @{}, who holds the {superpower} of {Ideation}", b.handle) : '');
+  const takes = async (me, b) => (N(b.id) !== me.id && await holdsAll(N(b.id)) ? Sx('SayNothingIsMergedIntoWhoHoldsTheSuperpowerOfId3v6d', "Nothing is merged into @{}, who holds the {superpower} of {Ideation}", b.handle) : '');
   // Why this merge is not done, or '' when it may be
   async function refusal(run, me, a, b, aCount) {
     if (!a || !b) return Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists");
     if (N(a.id) === N(b.id)) return Sx('SayAnEntityIsNotMergedIntoItself', "{An entity} is not merged into itself");
-    if (!me.admin && (await powered(N(a.id)) || await powered(N(b.id)))) return theirs();
+    if (!mayAll(me) && (await powered(N(a.id)) || await powered(N(b.id)))) return theirs();
     for (const u of [a, b]) if (await lent(N(u.id))) return Sx('SayIsAMadeUpAccountThatALinkOpensSoItIsMergedWi7omd', "@{} is a made-up account that a link opens, so it is merged with nobody", u.handle);      // whoever has the link would be the other one (apps/27238.link.js)
     return await keeps(run, me, a, aCount) || await takes(me, b);
   }

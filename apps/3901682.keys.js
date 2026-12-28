@@ -2,6 +2,7 @@
 // A member's API keys, and the gateway that answers /api/v1 with what the site itself reads and writes.
 'use strict';
 const mench = require('../ledger');
+const { mayAll } = require('../rights');
 const crypto = require('crypto'), http = require('http');
 const { REPLY, NEXT } = require('../ids');
 const applayer = require('../applayer'), born = require('../born'), handover = require('../handover'), ledgerOrder = require('../ledgerorder'),
@@ -10,7 +11,7 @@ const applayer = require('../applayer'), born = require('../born'), handover = r
 const Sx = require('../say');
 
 const MAY = require('../numbers')({ keys: 'KeysAMemberHolds', open: 'QuestionsAMinuteWithoutAKey', key: 'QuestionsAMinuteWithAKey' });
-module.exports = ({ ADMINS, HOME, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys, legend, letIn = async () => true, made, mayEdit, pathOf, connectionsPage, pool, q, quiet,
+module.exports = ({ ADMINS, byWhom, HOME, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys, legend, letIn = async () => true, made, mayEdit, pathOf, connectionsPage, pool, q, quiet,
   readJson, state, tell, tickets }) => {
   const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && healthPass.delete(String(req.headers['x-mench-health']));
   /* ---------- the API: a member's keys, and the gateway that answers /api/v1 ---------- */
@@ -50,13 +51,13 @@ module.exports = ({ ADMINS, HOME, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, 
       const back = v && v.a ? oauth.parseBack(v.r) : null;
       if (v) out.push({ id: String(r.id), name: String(v.n || ''), may: v.s, ends: String(v.t || ''), time: r.time, used: keyUsed.has(String(r.id)) ? new Date(keyUsed.get(String(r.id))).toISOString() : undefined, ...(v.a ? { via: 'agent', back: back ? (back.loop ? '' : back.host) : '', returns: back ? back.shown : '' } : {}) });
     }
-    return { ok: true, keys: out, most: MAY.keys, admin: !!me.admin, ready: !!field };
+    return { ok: true, keys: out, most: MAY.keys, admin: mayAll(me), ready: !!field };
   }
   // via: for a connection an agent signed in for, { aud: the address it is for, back: where the agent sent the member back to }
   async function keyMake(site, me, body, via) {
     const name = String(body.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60), scope = String(body.may || 'read');
     if (!name) throw new pub.Say(Sx('SayGiveTheKeyANameSoYouCanTellYourKeysApart1ipt', "Give the key a name, so you can tell your keys apart"));
-    if (!['read', 'write', 'admin'].includes(scope) || (scope === 'admin' && (!me.admin || via))) throw new pub.Say(Sx('SayAKeyMayReadOrReadAndWrite3xd6', "A key may read, or read and write"));
+    if (!['read', 'write', 'admin'].includes(scope) || (scope === 'admin' && (!mayAll(me) || via))) throw new pub.Say(Sx('SayAKeyMayReadOrReadAndWrite3xd6', "A key may read, or read and write"));
     const field = await keyField();
     if (!field) throw new pub.Say(Sx('SayKeysAreNotSetUpOnThisLedgerYet', "Keys are not set up on this {ledger} yet"));
     const held = (await keyList(me)).keys.filter(x => (x.via === 'agent') === !!via).length;
@@ -130,7 +131,7 @@ module.exports = ({ ADMINS, HOME, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, 
   // What the documentation shows as examples (apps/3901682.js says what each is), as the ledger has it now: the endpoints that need no key are
   // asked as anybody would ask them, and what an example needs besides is read here
   async function apiExamples(req, site) {
-    const N = Number, named = await apiNames(), who = [N(site.id), ...ADMINS], where = whereOf(req), at = await born.idsOf(q, ['API']), entity = at.api || 0, open = p => OPEN.replace(/\bp\.id\b/g, p + '.id').replace('$L', '$2');
+    const N = Number, named = await apiNames(), who = [N(site.id), ...(await byWhom())], where = whereOf(req), at = await born.idsOf(q, ['API']), entity = at.api || 0, open = p => OPEN.replace(/\bp\.id\b/g, p + '.id').replace('$L', '$2');
     const ask = async (key, params = {}) => apiRun(req, site, null, apiv1.ENDPOINTS.find(e => e.key === key), { method: 'GET', params, query: new URLSearchParams(), body: {} }).catch(() => undefined);
     const born$ = (await born.intentsOf(q, [apiv1.SHOWN])).get(apiv1.SHOWN.toLowerCase()) || 0, [top] = await q(`SELECT p.id, p.hashtag FROM mench.intents p WHERE p.id = $1 AND ${open('p')}`, [born$, LIMITS]);
     const [[to], [gone], lists, [has]] = await Promise.all([      // (31834: Public Reply; 4228: Leads To)
@@ -175,7 +176,7 @@ module.exports = ({ ADMINS, HOME, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, 
     if (found.allow) { req.resume(); return send(405, { error: Sx('SayThisAddressTakesNot0ev0', "This address takes {}, not {}", found.allow.join(' or '), req.method) }, { allow: found.allow.join(', ') }); }
     const e = found.endpoint, page = await pathOf('API');
     if (e.needs !== 'none' && !me) { req.resume(); return send(401, { error: Sx('SayThisNeedsAKeySendItAsAuthorizationBearerKeys6f9o', "This needs a key: send it as \"Authorization: Bearer <key>\". Keys are made at {}", '' + where + page) }, { 'www-authenticate': 'Bearer' }); }
-    if ((e.needs === 'write' && me.scope === 'read') || (e.needs === 'admin' && !me.admin)) { req.resume(); return send(403, { error: e.needs === 'admin' ? Sx('SayThisIsForAdministratorsOfWithAKeyMadeAsAdmin9s6h', "This is for {administrators} of {}, with a key made as {Administrator}", site.name) : Sx('SayThisKeyMayReadAndNothingElseMakeOneThatMayWr21zu', "This key may read and nothing else. Make one that may write at {}", '' + where + page) }); }
+    if ((e.needs === 'write' && me.scope === 'read') || (e.needs === 'admin' && !mayAll(me))) { req.resume(); return send(403, { error: e.needs === 'admin' ? Sx('SayThisIsForAdministratorsOfWithAKeyMadeAsAdmin9s6h', "This is for {administrators} of {}, with a key made as {Administrator}", site.name) : Sx('SayThisKeyMayReadAndNothingElseMakeOneThatMayWr21zu', "This key may read and nothing else. Make one that may write at {}", '' + where + page) }); }
     let body = {};
     if (req.method === 'POST' || req.method === 'PATCH' || req.method === 'PUT') {
       try { body = await readJson(req); } catch (err) { return send(err.status || 400, { error: err.status === 413 ? Sx('SayThatIsTooLongToSend', "That is too long to send") : Sx('SayTheBodyWasNotJSON4khj', "The body was not JSON") }); }

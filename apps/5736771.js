@@ -1,15 +1,15 @@
 // App 5736771 on mench.com: Intent (@Intent, born @Post).
 // Everything the page of an intent shows: its words, the intents inside it, where it leads next, and each kind of link it has.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../ledger'); const { may } = require('../rights');
 const conversation = require('../conversation'), leftmenu = require('../leftmenu'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
 
 module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE, LEDGER, LIMITS, NOISE, OPEN, REACH, T,
-  TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, isAdmin, legend, lookup, named, present, q, quiet,
+  TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, legend, lookup, named, present, q, quiet,
   opens, readers, social, typesNow, under, viaOf }) => {
   // One intent, with the lists of its own menu (see below). `tab` is an entry's handle, as in ?links=Quotes.
   async function intent(site, tag, me, tab, before, only) {
-    const mine = me ? me.id : 0, admin = !!me && isAdmin(me), all = admin || opens();      // `all`: any intent is open to this reader, whoever it is limited to
+    const mine = me ? me.id : 0, all = may(me, 'MayOpenLimitedIntents');      // `all`: any intent is open to this reader, whoever it is limited to
     // An intent's id in place of its hashtag (/7687579): it leads to the intent's own address. A hashtag always holds a
     // letter, so a number is never one. An intent the reader may not open is not named: its hashtag could say what it is
     // about, and ids are easy to count through.
@@ -34,14 +34,14 @@ module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED
     const [size] = quick ? [{ n: 0 }] : await q(REACH, [p.id, T.next]);
     const open = nexts.filter(n => n.open || n.granted || Number(n.creator) === mine || all), shown = await present(open);
     // The intent's own menu, as the ledger lays it out (@IntentMenu): its entries, in its order, under their own names.
-    //   @Replies "Replies"      the intents that link to this one (its author and administrators: the ledger asks a superpower for it)
+    //   @Replies "Replies"      the intents that link to this one (its author, and whoever may read private values)
     //   @References "References"   the intents this one links to, in the order its author gave them
     //   @Mentions              the entities it references, with what each reference says
-    //   @Views                 what people did on it (its author and administrators)
+    //   @Views                 what people did on it (its author, and whoever may read private values)
     //   @Context               what an AI model is told when an intent leads to it, and what a question in it brings
     // An entry with nothing in it is not offered; the one that opens first is the ledger's to say (@IntentLoadingOrder).
     const typeTree = await typesNow();
-    const every = Number(p.creator) === mine || admin, set = await legend(), PER = set.perPage, K = pub.KIND, HIDE = await hiddenTypes();
+    const every = Number(p.creator) === mine || may(me, 'MayReadPrivateValues'), set = await legend(), PER = set.perPage, K = pub.KIND, HIDE = await hiddenTypes();
     const shut = !p.open && !p.granted && Number(p.creator) !== mine && !opens();      // a limited intent whose words this request does not open (an administrator's key): what its links say is kept back
     const kindTypes = key => typeTree.kinds.find(k => k.key === key).types.map(t => t.id), listed = async id => (await under(id)).map(x => x.id);
     const B_OPEN = OPEN.replace('p.id', 'b.id').replace('$L', '$3'), MAY = all ? '$3::bigint[] IS NOT NULL' : `(${OPEN.replace('$L', '$3')} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`;
@@ -51,7 +51,7 @@ module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED
     // by whoever can open that intent too, so a private task's checks are not seen on the public intents it uses as steps
     const CTX = every ? '' : ` AND (l.intent_out IS NULL OR l.intent_out = l.intent_in OR EXISTS (SELECT 1 FROM mench.intents x WHERE x.id = l.intent_out AND (${OPEN.replace('p.id', 'x.id').replace('$L', '$3')} OR x.creator = ${Number(mine)} OR ${GRANTED('x', mine)})))`;
     const KNOWN = {
-      // `some`: the types of this entry that everyone who can open the intent may read. The rest is its author's and administrators'.
+      // `some`: the types of this entry that everyone who can open the intent may read. The rest is its author's, and for whoever may read private values.
       [LEDGER.replies]: { shape: 'replies', some: social.PUBLIC_REPLIES, types: () => listed(LEDGER.replies), from: `mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.intent_out = $1 AND l.entity_in IS NULL AND l.entity_out IS NULL AND l.type = ANY($2) AND ${MAY}${QUIET}`, at: 'l.id' },
       [LEDGER.references]: { open: true, shape: 'references', types: () => listed(LEDGER.references), from: `mench.links l JOIN mench.intents b ON b.id = l.intent_out WHERE l.intent_in = $1 AND l.entity_in IS NULL AND l.entity_out IS NULL AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
       [K.mentions]: { open: true, shape: 'mentions', types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_in WHERE l.intent_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
@@ -59,7 +59,7 @@ module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED
     // its Context, which the page asks for when it is opened (apps/7723776.js)
     const ctx = quick || shut ? 0 : await context.tabOf(0); if (ctx) KNOWN[ctx] = { open: true, shape: 'context', types: () => [] };
     // Every entry is open to whoever can open the intent, with the types the ledger hides (@HiddenTransaction) left out; its
-    // author and administrators read all of it.
+    // author and whoever may read private values read all of it.
     // a copy of each entry for this request: the list itself is shared by every request, and two pages read at once must
     // not write their own intent, types or arguments onto the same entry (a page could then be given another's list)
     const menu = (await under(LEDGER.intentMenu)).filter(e => KNOWN[e.id]).map(e => ({ ...e }));
@@ -91,7 +91,7 @@ module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED
       const cut = (pick ? ` AND l.type = ${pick}` : '') + (!k.byNum && /^\d+$/.test(before || '') ? ` AND l.id < ${before}` : '');
       const ORDER = k.byNum ? `ORDER BY ${ledgerOrder.LEADS('l')} LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY l.id DESC LIMIT ${PER + 1}`;
       const page = rows => { list.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1].link ?? rows[PER - 1].id)) : null; return rows.slice(0, PER); };
-      // a value on a link is the member's own (what they answered, a name they gave): read by its author and administrators only
+      // a value on a link is the member's own (what they answered, a name they gave): read by its author and whoever may read private values
       const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, typeOf = r => viaOf(r.type) || { name: '' }, plain = v => shut || NOISE.test(v || '') || (!every && k.shape === 'views') ? '' : String(v || '').slice(0, 400);
       if (k.shape === 'replies') {                           // the intents that answer this one, as the intents they are, newest first
         list.intents = (await present(page(await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, l.id AS link, l.type AS via FROM ${k.from}${cut} ${ORDER}`, e.args)), { embeds: counts[now.id] === 1 ? 'only' : 'else' })).map(c => ({ ...c, pinned: false, only: counts[now.id] === 1 || undefined }));

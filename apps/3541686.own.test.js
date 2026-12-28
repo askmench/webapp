@@ -48,8 +48,8 @@ async function whole(url) {
     const api = { welcomeFrom: async me => new Set((await q(`SELECT entity_in FROM mench.links WHERE type = ${FOLLOW} AND entity_out = $1`, [me.id])).map(r => N(r.entity_in))), reactionsOf: async () => new Map() }, social = { TYPE: {}, hidden: async me => muted.get(me.id) || new Set() }, made = (key, make) => make();
     const lists$ = require('../ai')({ pool, q, pub, LIMITS, OPEN }).everListed, ai = { apps: async () => [...(E.Route ? [{ id: E.Route, handle: 'Route', name: 'Route', service: { open: true } }] : []), { id: E.Robo, handle: 'Robo', name: 'Robo', service: {} }], everListed: lists$, mine: async () => [{ id: E.Robo }], quietOfAnswers: async () => new Set([E.DueDate]) };
     Object.assign(api, require('./3541686.chats')({ CARD, GRANTED, LIMITS, NAMED: INCLUDES_ANY, OPEN, T: { reply: REPLY }, ai, api, made, pathOf: async () => '', pool, present, q, quiet: String, reach: {}, social, writeTo: async () => '' }));
-    const did = require('./3541686.actions')({ q, LIMITS, OPEN, GRANTED, isAdmin: () => false, CARD, present, people: names, social, menu: async h => ({ kids: (lists[h] || []).map(key => ({ key })) }), aiSets: () => api.aiSets() });
-    let clock = Date.now(); const talks = ownOf({ q, pool, pub, api, actions: did, social, present, CARD, LIMITS, isAdmin: () => false, T: {}, now: () => clock }), site = { id: E.Site }, me = h => ({ id: E[h], handle: h, name: h });
+    const did = require('./3541686.actions')({ q, LIMITS, OPEN, GRANTED, CARD, present, people: names, social, menu: async h => ({ kids: (lists[h] || []).map(key => ({ key })) }), aiSets: () => api.aiSets() });
+    let clock = Date.now(); const talks = ownOf({ q, pool, pub, api, actions: did, social, present, CARD, LIMITS, T: {}, now: () => clock }), site = { id: E.Site }, me = h => ({ id: E[h], handle: h, name: h });
     await entity('UnassignedTasks'); await entity('ActionsThatCount');      // from here on a task may stand with nobody, and what is done is told
 
     // what a member writes: { to: limited to them, in: named in it, task, gives, answers }

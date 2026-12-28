@@ -119,7 +119,7 @@ function match(stays, tasks, home = id => id) {
   return { of, over: tasks.filter(nobodys) };
 }
 
-module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read = async () => null, admins = new Set(), members = async () => [], log = () => {}, now = Date.now }) => {
+module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read = async () => null, bosses, members = async () => [], log = () => {}, now = Date.now }) => {
   // a member of the site: placed under @Members (the list `members()` names)
   async function membersAmong(ids) {
     if (!ids.length) return new Set();
@@ -232,8 +232,8 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
       const all = only ? await portfolio.checkouts(me, { from: today, to: today, wait: 90000 }) : data, own = new Set(data.listings.map(l => String(l.group || '').toLowerCase()));
       for (const l of (all || data).listings) if (l.group && !groups.has(l.group.toLowerCase())) groups.set(l.group.toLowerCase(), await groupOf(l.group));
       const named = [...groups.values()].filter(Boolean);
-      // each group's people apart from its maker and the site's administrators, who are managers wherever they are
-      for (const g of named) g.crew = g.people.filter(p => p.id !== g.creator && !admins.has(p.id));
+      // each group's people apart from its maker and whoever may run every space (rights.js), who are managers wherever they are
+      const every = new Set((await bosses()).map(N)); for (const g of named) g.crew = g.people.filter(p => p.id !== g.creator && !every.has(p.id));
       const everywhere = managersOf(named.map(g => ({ people: g.crew })));
       for (const g of named) g.cleaners = g.crew.filter(p => !everywhere.has(p.id));
       for (const [key, g] of groups) if (g && own.has(key) && !g.cleaners.length) report.notes.push(Sx('SayHasNoCleanerPlacedUnderItApartFromItsManager201e', "@{} has no cleaner placed under it apart from its managers: its {tasks} were given to nobody", g.handle));

@@ -23,6 +23,7 @@
    A line is told by the first chain that made it (`firsts`): a name that only moved in its intent, and one a merge carried over, are written again under a new
    number, and nobody is told of them twice. */
 const mench = require('../ledger');
+const { may } = require('../rights');
 const { INCLUDE, FOLLOW, PAID, MENTION, INCLUDES_ANY, INCLUDES_ALL, LIKE, VOID, LISTED_INTENT: LISTED } = require('../ids');
 const born = require('../born'), given = require('../given'), spaces = require('../spaces'), { made } = require('../memory');
 const { saysFor, wasPut, putOn, firstId } = require('../listed');      // an intent on a list: a task on that of its state
@@ -31,7 +32,7 @@ const N = Number, ids$ = list => `'{${[...list].map(N).filter(Boolean).join(',')
 const AT = a => `${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`, BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;      // a reference of an intent to an entity; a link between two entities
 const KEEP = 600000;                                          // how long what was read for a member is added to, before it is read whole again
 
-module.exports = ({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people, social, menu, aiSets, stops = async () => [], runs = async () => [] }) => {
+module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, menu, aiSets, stops = async () => [], runs = async () => [] }) => {
   // the references that put somebody on an intent, and the ones among them that give a task
   const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()], GIVES = () => given.TYPES();
   const known = () => made('what Messages reads of what was done', async () => {
@@ -82,7 +83,7 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people, so
   async function facts(me, list) {
     if (!list.length) return new Map(); const k = await known(), matter = [k.todo, k.sign, ...k.brought, ...k.kept].filter(Boolean);
     const its = (what, where, a = 'l') => `ARRAY(SELECT ${what} FROM mench.links ${a} WHERE ${a}.intent_in = p.id AND ${AT(a)} AND ${a}.entity_in IS NOT NULL AND ${where})`;
-    return new Map((await mench.intents(q, { id: list, given: { limits: LIMITS, me: me.id, x: isAdmin(me) } }, `p.id, p.creator, ${its('l.entity_in', `l.entity_in = ANY(${ids$(matter)})`)} AS refs, ${its('l.entity_in', `l.type = ${INCLUDES_ANY}`)} AS "to", ${CHOICE('p')} AS choice, (p.creator = :me OR :x OR ${OPEN.replace('$L', ':limits')} OR ${GRANTED('p', ':me')}) AS may, EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = ANY(${ids$(LIMITS.filter(t => t !== INCLUDES_ANY))})) AS more, EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = p.id AND w.type = ANY(${ids$(ANSWERS)}) AND ${WHEN('w')}) AS told`)).map(r => [N(r.id), { by: N(r.creator), refs: r.refs.map(N), to: [...new Set(r.to.map(N))], more: r.more, told: r.told, choice: r.choice, may: r.may }]));
+    return new Map((await mench.intents(q, { id: list, given: { limits: LIMITS, me: me.id, x: may(me, 'MayOpenLimitedIntents') } }, `p.id, p.creator, ${its('l.entity_in', `l.entity_in = ANY(${ids$(matter)})`)} AS refs, ${its('l.entity_in', `l.type = ${INCLUDES_ANY}`)} AS "to", ${CHOICE('p')} AS choice, (p.creator = :me OR :x OR ${OPEN.replace('$L', ':limits')} OR ${GRANTED('p', ':me')}) AS may, EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = ANY(${ids$(LIMITS.filter(t => t !== INCLUDES_ANY))})) AS more, EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = p.id AND w.type = ANY(${ids$(ANSWERS)}) AND ${WHEN('w')}) AS told`)).map(r => [N(r.id), { by: N(r.creator), refs: r.refs.map(N), to: [...new Set(r.to.map(N))], more: r.more, told: r.told, choice: r.choice, may: r.may }]));
   }
   /** An intent of a chat: limited to its writer and somebody else, and to nobody otherwise. `models`: the entities that write as an AI model */
   const isChat = (f, models) => !!f && !f.more && f.to.length > 1 && (f.to.includes(f.by) || models.has(f.by));

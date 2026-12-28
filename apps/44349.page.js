@@ -104,7 +104,7 @@
       + menuChoices('CalendarSettings').map(s => '<label><span>' + esc(s.name) + '</span><select data-calsetting="' + esc(s.key) + '">'
         + s.kids.filter(c => c.key !== undefined).map(c => '<option value="' + esc(c.key) + '"' + (chosen[s.key] === c.key ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>').join('')
       + '</div><p class="hint">' + Hx('SayTheseAreYoursAloneEachIsSavedAsSoonAsYouChoo9f7b', "These are yours alone. Each is saved as soon as you choose it.")
-      + (ME && ME.admin && !cal.connected ? ' ' + Hx('SayConnectYourGoogleCalendarInAndItsEventsShowH5g8t', "Connect your {Google Calendar} in {}, and its events show here.", '<a class="u" href="' + urlOf('pms') + '">' + esc(W(APP_VIEWS.pms)) + '</a>') : '') + '</p></section>';
+      + (given('MayConnectApps') && !cal.connected ? ' ' + Hx('SayConnectYourGoogleCalendarInAndItsEventsShowH5g8t', "Connect your {Google Calendar} in {}, and its events show here.", '<a class="u" href="' + urlOf('pms') + '">' + esc(W(APP_VIEWS.pms)) + '</a>') : '') + '</p></section>';
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-calset]'); if (!b) return; e.preventDefault(); cal.open = !cal.open; render(); });
   document.addEventListener('change', async e => {

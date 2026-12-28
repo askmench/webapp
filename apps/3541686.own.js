@@ -37,7 +37,7 @@ function stands(s, mine, waits, now) {
   return { pending, snoozed: asleep, unread: pending && ((s.unread && own) || back || left.some(x => x.id > s.read && !x.seen)) };
 }
 
-module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, present, CARD, LIMITS, isAdmin, T, stops = async () => [], loopStates = async () => new Map(), waiting = async () => [], now = () => Date.now(), log = () => {} }) => {
+module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, present, CARD, LIMITS, T, stops = async () => [], loopStates = async () => new Map(), waiting = async () => [], now = () => Date.now(), log = () => {} }) => {
   const Say = pub.Say;
   const ids$ = list => `'{${[...list].map(N).filter(Boolean).join(',')}}'::bigint[]`;
 

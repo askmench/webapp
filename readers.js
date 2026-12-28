@@ -30,7 +30,7 @@
    has (still), unless the program says it is public.
 
    What Mench is, in full: https://mench.com/about */
-const mench = require('./ledger');
+const mench = require('./ledger'); const { may } = require('./rights');
 const given = require('./given');
 const ledgerOrder = require('./ledgerorder');
 const spaces = require('./spaces');
@@ -66,7 +66,7 @@ function linesOf(rows, { limits, mark, me, writer = null }) {
 
 const markOf = t => id => { const x = t.byId.get(N(id)); return x && x.prefix !== null && x.prefix !== undefined ? x.prefix + x.sign : ''; };      // the mark a type of link is written with
 const MAY = require('./numbers')({ asked: 'ReadersAskedOneByOne' });
-module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers = async () => [], isAdmin = me => !!(me && me.admin) }) => {
+module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = async me => may(me, 'MayOpenLimitedIntents') }) => {
   /** The lines a reply of this member's to this intent starts with. @param intent { id, creator } an intent they may read */
   async function of(intent, me, run = q) {
     const mark = markOf(await pub.types(run));
@@ -109,7 +109,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers = async (
     if (says && !(p.kept.length + p.own.length && parsed.refs.some(r => r.as && LIMITS.includes(N(r.as.id)) && p.byId.has(at(r))) && !parsed.refs.some(r => [...p.kept, ...p.own].includes(at(r))))) return [];
     const to = [...new Set(parsed.refs.filter(r => r.sign === '#' && !r.creates && r.node && r.as && ANSWERS.includes(N(r.as.id))).map(r => N(r.node.id)))].slice(0, 20);
     if (!to.length) return [];
-    const closed = await run(`SELECT p.id, p.creator FROM mench.intents p WHERE p.id = ANY($1::bigint[]) AND NOT ${OPEN.replace('$L', '$2')} AND (p.creator = $3 OR $4 OR ${GRANTED('p', '$3')}) ORDER BY p.id`, [to, LIMITS, me.id, isAdmin(me)]);
+    const closed = await run(`SELECT p.id, p.creator FROM mench.intents p WHERE p.id = ANY($1::bigint[]) AND NOT ${OPEN.replace('$L', '$2')} AND (p.creator = $3 OR $4 OR ${GRANTED('p', '$3')}) ORDER BY p.id`, [to, LIMITS, me.id, await opens(me)]);
     const out = new Map();
     for (const c of closed) for (const x of await of(c, me, run)) if ((x.stop || !says) && !out.has(x.line.toLowerCase())) out.set(x.line.toLowerCase(), x);
     return [...out.values()];
@@ -117,7 +117,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers = async (
   /** The same, for the window of a reply to the intent of this hashtag: the lines, and whom they name. Empty for an open intent,
       for a visitor, and for an intent that is not open to them. */
   async function to(tag, me) {
-    const [p] = me ? await q(`SELECT p.id, p.creator FROM mench.intents p WHERE lower(p.hashtag) = lower($1) AND (p.creator = $2 OR $3 OR ${OPEN.replace('$L', '$4')} OR ${GRANTED('p', '$2')})`, [String(tag || '').replace(/^#/, ''), me.id, isAdmin(me), LIMITS]) : [];
+    const [p] = me ? await q(`SELECT p.id, p.creator FROM mench.intents p WHERE lower(p.hashtag) = lower($1) AND (p.creator = $2 OR $3 OR ${OPEN.replace('$L', '$4')} OR ${GRANTED('p', '$2')})`, [String(tag || '').replace(/^#/, ''), me.id, await opens(me), LIMITS]) : [];
     const all = p ? await of(p, me) : [], kept = all.filter(x => !x.stop), stop = all.find(x => x.stop);
     return { ok: true, id: p ? N(p.id) : 0, lines: kept.map(x => x.line), names: kept.map(x => x.name), n: await count(all, me) || undefined, stop: stop ? stop.line : undefined };      // (stop: what is added as it is published, where it goes no further than its space; the window counts by it)
   }

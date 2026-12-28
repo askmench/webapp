@@ -27,6 +27,7 @@
    Total score: each of the Intelligence Index and the Arena score taken as a share of the best on the list (the Arena
    score from 1000 up), then the mean of the two; a version with one of them has that one. */
 const mench = require('../ledger'), sitekey = require('../sitekey');
+const { may, needs } = require('../rights');
 const together = require('../together');
 const born = require('../born'), retirement = require('./3895802.retired'), { means } = require('../theirwords');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
@@ -51,7 +52,7 @@ const keyOf = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').repl
 const num = v => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '')); return Number.isFinite(n) ? n : null; };
 const short = (v, d = 2) => v === null || v === undefined ? '' : String(Math.round(v * 10 ** d) / 10 ** d);
 
-module.exports = ({ q, pool, keys, ai, log = () => {}, Say, Refuse }) => {
+module.exports = ({ q, pool, keys, ai, log = () => {}, Say }) => {
   async function get(url, headers = {}, ms = 20000) {
     const stop = new AbortController(), t = setTimeout(() => stop.abort(), ms);
     try { const r = await fetch(url, { headers: { accept: 'application/json', ...headers }, signal: stop.signal }); return { status: r.status, data: r.ok ? await r.json().catch(() => null) : null }; }
@@ -69,9 +70,9 @@ module.exports = ({ q, pool, keys, ai, log = () => {}, Say, Refuse }) => {
     const [row] = await keyLink(q, me, at); return row ? row.key : null;
   }
   // Connect: tried with Artificial Analysis first, and kept only when it answers; a private value on their
-  // link to @ArtificialAnalysis, locked as a connection's is (sitekey.js). An administrator's, for the index the whole site reads. { ok } or a refusal in words
+  // link to @ArtificialAnalysis, locked as a connection's is (sitekey.js). For whoever may bring in new facts (@MayImportFacts, rights.js): the whole site reads the index. { ok } or a refusal in words
   async function connect(site, me, body) {
-    if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorConnectsWhatTheIndexIsRea7skl', "Only {an administrator} connects what the index is read from"));
+    needs(me, 'MayImportFacts');
     const at = await ids(); if (!at.artificialanalysis) throw new Say(Sx('SayArtificialAnalysisIsNotOnThisLedgerYet2qlv', "{Artificial Analysis} is not on this {ledger} yet"));
     const key = String(body.key || '').trim();
     if (body.remove === true) {
@@ -199,13 +200,13 @@ module.exports = ({ q, pool, keys, ai, log = () => {}, Say, Refuse }) => {
     }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || String(b.released).localeCompare(String(a.released)) || a.name.localeCompare(b.name));
     list.forEach((x, i) => { x.rank = x.score === null ? null : i + 1; });
     const when = async h => { const id = at[h.toLowerCase()]; if (!id) return null; const [r] = await mench.links(q, { with: { c: 'id' }, entity_in: id, type: INCLUDE }, 'max(c.time) AS t'); return r && r.t ? new Date(r.t).toISOString() : null; };
-    const aaOn = me && me.admin ? !!(await keyFor(me)) : undefined;
+    const facts = may(me, 'MayImportFacts'), aaOn = facts ? !!(await keyFor(me)) : undefined;
     // the ones their makers shut down, the last one first: each app's lists say whose it is, a list it was taken off since among them
     const apps = await ai.apps(), were = off.size ? (await ai.writersOf([...off.keys()], apps)).filter((r, i, all) => all.findIndex(x => x.id === r.id) === i) : [], out = were.length ? await released(were.map(r => r.id)) : new Map();
     const names = new Map((off.size || list.some(x => x.next) ? await mench.entities(q, { id: [...off.values(), ...list.map(x => x.next || 0)].filter(Boolean) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name }]));
     for (const x of list) if (x.next !== undefined) x.next = names.get(x.next);
     const retired = were.map(r => { const app = apps.find(a => a.id === r.app); return { h: r.handle, name: r.name, model: r.was || r.model, app: { handle: app.handle, name: app.name, who: app.service.who || '' }, released: out.get(r.id), day: known.get(r.id).day, next: names.get(off.get(r.id)) }; }).sort((a, b) => b.day.localeCompare(a.day) || a.name.localeCompare(b.name));
-    return { ok: true, models: list, retired: retired.length ? retired : undefined, sources: { aa: { at: await when('IntelligenceIndex'), connected: aaOn }, arena: { at: await when('ArenaScore') } }, admin: !!(me && me.admin) || undefined };
+    return { ok: true, models: list, retired: retired.length ? retired : undefined, sources: { aa: { at: await when('IntelligenceIndex'), connected: aaOn }, arena: { at: await when('ArenaScore') } }, admin: facts || undefined };
   }
 
   return { connect, collect, index, released, keyOf, FACTS, freeOf };

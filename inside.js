@@ -19,7 +19,7 @@
    (=#) and a limit (:#) are not that, and a poll's intents are its options. An intent a reader may not open comes with its
    hashtag alone. What the page does with this is embedBlock and rich in page/intents.js. What Mench is, in full:
    https://mench.com/about */
-const mench = require('./ledger');
+const mench = require('./ledger'); const { may } = require('./rights');
 const ledgerOrder = require('./ledgerorder');
 const N = Number, BORN = { open: 'notesopen', closed: 'notesclosed' };
 // how many intents show as lines where an intent is passed by; how many open ones of one intent a list sends, and how many of all its intents; and the most of any intent on its own page
@@ -34,9 +34,9 @@ const howOf = (place, { said = '', starts = false } = {}, rule = PLAIN) => said 
 /* The part that reads the ledger, handed what it needs (server.js):
      q, pub, legend      a read, the names, and the menus
      idsOf               an entity by the handle it was born with
-     T, LIMITS, OPEN, CARD, present, readFor, isAdmin, reader    what a card is made of, and who reads it
+     T, LIMITS, OPEN, CARD, present, readFor, reader             what a card is made of, and who reads it
      kinds()             of which kind an intent is, read from its words (answer.js) */
-module.exports = ({ q, pub, legend, idsOf, T, LIMITS, OPEN, CARD, present, readFor, kinds = async () => Object.assign(() => undefined, { its: () => 'NULL' }), isAdmin, reader }) => {
+module.exports = ({ q, pub, legend, idsOf, T, LIMITS, OPEN, CARD, present, readFor, kinds = async () => Object.assign(() => undefined, { its: () => 'NULL' }), reader }) => {
   // what the writers of these intents say of the intents inside them, and which of them begin a walk: { said, starts }
   async function marks(ids) {
     const said = new Map(), starts = new Set(); if (!ids.length) return { said, starts };
@@ -60,7 +60,7 @@ module.exports = ({ q, pub, legend, idsOf, T, LIMITS, OPEN, CARD, present, readF
       const k = String(r.id), all = each.get(k); if (!all) continue;
       let how = place === 'all' ? 'open' : howOf(place === 'lines' ? 'else' : place, { said: at.said.get(k), starts: at.starts.has(k) }, rule);
       if (how === 'open' && deep > 1) how = 'closed';
-      const theirs = !!me && (N(r.creator) === N(me.id) || isAdmin(me));
+      const theirs = !!me && (N(r.creator) === N(me.id) || may(me, 'MayChangeIntents'));
       const list = how === 'steps' ? (theirs ? all.slice(0, MOST.page) : []) : all.slice(0, whole ? MOST.page : how === 'open' ? MOST.open : MOST.lines), into = how === 'open' ? open : lines;
       const sent = whole ? list : list.filter(id => into.has(id) || (into.size < MOST.all && !!into.add(id)));
       for (const id of sent) into.add(id);

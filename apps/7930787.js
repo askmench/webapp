@@ -18,6 +18,7 @@
 
    Who: whoever may change the settings of a listing, as in Arbitrage (settable, portfolio.js). The market is read by whoever made the connection to the pricing tool, for everybody who reads the listing. */
 const mench = require('../ledger');
+const { may } = require('../rights');
 const together = require('../together'), rules = require('../rules'), often = require('../often'), P = require('./7930787.pace'), MENU = require('./7930787.menus');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
 const { INCLUDE, VOID } = require('../ids');
@@ -29,14 +30,14 @@ const listed = menu => Object.entries(MENU[menu]).filter(([k]) => k !== '_');
 const percentOf = v => { const m = /^(\d{1,3})(?:\.\d+)?\s*%?$/.exec(String(v ?? '').trim()); return m && N(m[1]) >= 1 && N(m[1]) <= 100 ? N(m[1]) : null; };
 const asDay = no => N(P.dayOf(no).replace(/-/g, ''));         // the day a link holds as its number: 20261227
 
-module.exports = ({ q, pool, pub, pms, portfolio, born, home, admins = new Set(), log = () => {} }) => {
+module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }) => {
   async function ids() {
     const at = await born.idsOf(q, ['PaceRules', 'PaceGoal', 'PaceSetAside', 'PMSPriceChanges', ...Object.values(READ), ...listed('PaceMeasures').map(x => x[1]), ...listed('PaceChanges').map(x => x[1])]), of = h => N(at[low(h)]) || 0;
     const out = { rules: of('PaceRules'), goal: of('PaceGoal'), aside: of('PaceSetAside'), changed: of('PMSPriceChanges'), read: Object.fromEntries(Object.entries(READ).map(([k, h]) => [k, of(h)])), when: new Map(listed('PaceMeasures').map(([k, h]) => [of(h), k]).filter(x => x[0])), does: new Map(listed('PaceChanges').map(([k, h]) => [of(h), k]).filter(x => x[0])) };
     return out.rules && out.goal && out.aside ? out : null;
   }
   const signedIn = me => { if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
-  const rulesNow = at => rules.read(q, { of: at.rules, when: at.when, does: at.does, by: [home, ...admins] });
+  const rulesNow = async at => rules.read(q, { of: at.rules, when: at.when, does: at.does, by: await byWhom() });
 
   /* What this member looks after, measured: { today, lines, rules, goal, curves }, null while their listings and bookings are still being read.
      A line: { on, t, units, price, goal, is, now, was, ... } (P.measured), `on` the listing it is known and priced by, `leads` the listing whose price it follows, if any */
@@ -93,7 +94,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, home, admins = new Set()
       does: open(l, today).map(d => ({ rule: d.rule.h, why: d.why, does: d.does })), aside: l.does.filter(d => l.aside.includes(d.rule.id)).map(d => d.rule.h), changed: l.changed || undefined, waits: waits(l, today) || undefined,
       cal: { o: l.ahead.open, s: l.ahead.sold, p: l.ahead.paid.map(v => Math.round(v)), r: l.ahead.priced, yo: l.then ? l.then.open : null, ys: l.then ? l.then.sold : null }, py: l.old.length ? days(l.old) : null,
       picks: l.units.flatMap(u => u.stays.filter(s => !s.own && ((s.b >= from && s.b <= today) || (s.c >= from && s.c <= today))).map(s => ({ h: s.h, a: P.dayOf(s.a), z: P.dayOf(s.z), b: P.dayOf(s.b), c: s.c ? P.dayOf(s.c) : undefined, ch: s.ch, r: s.night === null ? null : Math.round(s.night) }))) }));
-    return { ok: true, ready: true, may: true, admin: admins.has(me.id), today: P.dayOf(today), goal: all.every ?? all.goal, usual: all.goal, lines, rules: all.rules.map(r => ({ h: r.h, title: r.title, about: r.about, when: r.when, does: r.does, odd: r.odd.length || undefined })),
+    return { ok: true, ready: true, may: true, admin: may(me, 'MayConnectApps'), today: P.dayOf(today), goal: all.every ?? all.goal, usual: all.goal, lines, rules: all.rules.map(r => ({ h: r.h, title: r.title, about: r.about, when: r.when, does: r.does, odd: r.odd.length || undefined })),
       curves: Object.fromEntries(Object.entries(all.curves).map(([k, c]) => [k, c && c.map(v => P.round(v, 3))])), shown: SAYS.shown, reading: readings.has(me.id) || undefined, stale: stale(me, all) || undefined };
   }
   // The number beside the tab: what is suggested for the homes Genie is on for. null while they are still being read

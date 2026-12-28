@@ -59,7 +59,7 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 | `pageparts.js` | Joins the parts into `/app.js` as a browser asks for it, and leaves out the comments and the spaces lines begin with; every line stays where it was. `node pageparts.js <line>` says which part a line of `/app.js` is in; `node pageparts.js <name>` finds a name. |
 | `web/` | What is sent as it is: `index.html`, `styles.css`, the fallback icons, pictures. |
 | `engine/mench.js` | The grammar of `#` and `@` references, with no dependencies: which words of a text are references, and the form it is stored in. |
-| `db/` | The schema (`schema.sql`), the chains a test's ledger begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), what gives an older one the types of link of today (`types.js`), what is done to it once and then taken out of here (`once.js`), and what the ledger weighs and whether its caches are right (`measure.js`). |
+| `db/` | The schema (`schema.sql`), the chains a test's ledger begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), what gives an older one the types of link of today (`types.js`), and what the ledger weighs and whether its caches are right (`measure.js`). |
 | `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its entity was merged into another (`node tools/appid.js <old id> <new id>`). `suffixes.js` brings the extension's list of shared endings (co.uk, myshopify.com) up to date: run it before a new version of the extension. `ledger.js` finds a question or a write still said in SQL that the root's `ledger.js` can say, and says it (`node tools/ledger.js --write`). `standin.js` reads, for a test that stands in for the database, what it is asked and what is written. `restore.js` opens the locked copy of a night, checks it, and writes it into an empty database. |
 | `docs/` | What no app owns: `ledger.md` (how entities, intents and links are written, read and changed), `ai.md` (what an AI model is asked, told and allowed), `site.md` (what every page of a site shares). |
 | `types.d.ts`, `jsconfig.json` | The shapes of the ledger for type notes, and what `npm run types` checks. |
@@ -117,7 +117,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
   it: only what everybody who reads the answer may read (`everyone`, `tells`). Every part of what an AI is told asks here.
 - `keeps.js` what a member keeps for themselves and finds again on every device: how wide a menu is and which are folded, the emoji they used last, the phone their calls ring on. The page keeps with `keepSoon` (`page/start.js`).
 - `inside.js` the intents inside an intent: which of the intents it leads on to show with it, and how open. One rule, a list on the ledger (`@IntentsInside`).
-- `timed.js` what took the time of a page: an administrator who sends the header `x-timing: 1` with any address is told in `Server-Timing` how long
+- `timed.js` what took the time of a page: whoever may run the background jobs and sends the header `x-timing: 1` with any address is told in `Server-Timing` how long
   the database was at work, how many questions it was asked, and the six longest, each with the line of the code that asks it. With
   `x-timing: plan` the log says besides how the database went about the longest.
 - `pulse.js` the ledger's pulse: what the newest chain is, asked once a second at the most, and what the new ones are about, which `memory.js` is told, and whose they are, which `menucount.js` is told.
@@ -234,7 +234,7 @@ intention, and all of them stand under one intent:
     https://mench.com/BuildMenchByTheseRules         as a page
     https://mench.com/BuildMenchByTheseRules.md      as text: read it before you change anything
 
-A rule is changed there, by an administrator, and holds from then on. A new rule is a new intent under one of these. What
+A rule is changed there, by whoever may change any intent, and holds from then on. A new rule is a new intent under one of these. What
 follows is only which rules there are, so that you know what to look for:
 
 - **Keep the ledger the source of truth, so anyone can see and change what Mench is** (`#KeepTheLedgerTheSourceOfTruth`): `#KeepTheTypesOfLinkFew`, `#ShowNothingFromThinAir`, `#NameEverythingFromTheLedger`, `#WriteEveryInstructionOnTheLedger`, `#PutEveryEntityTheCodeNamesOnTheLedger`, `#TitleEveryIntentByWhatItIsFor`, `#KeepEverythingInTheMenchTables`, `#AddToTheLedgerAndNeverRewriteIt`, `#ReadTheLedgerFromMemory`, `#KeepOneOrderForEveryReader`, `#FollowEveryRename`, `#OpenByNumberAsWellAsName`, `#SayAllOfMenchOnAbout`, `#MakeEveryEntityAndIntentAContext`.
@@ -347,15 +347,14 @@ Whoever renames an entity or writes in another language would change what the si
 
 ### Letting only some members do a thing
 
-What not every member may do is a key action, an entity under `@KeyActions` (`rights.js`), and never `me.admin` in a new place.
+What not every member may do is a key action, an entity under `@KeyActions` (`rights.js`). No file asks whether somebody is an administrator: `rights.test.js` fails where one does.
 
 1. Lay it in `tray.js`: its handle begins with `May` (`MayMergeEntities`), its name says the action, its description what whoever has it may do and
    what it leaves out, and it stands under `KeyActions`. An app under a superpower that it opens is placed under it by a line under `links`.
 2. Ask for it where the thing is done: `needs(me, 'MayMergeEntities')` refuses with the one sentence every such gate says; `may(me, …)` only answers;
    `rights.can(id, …)` answers for a member by their number, for a loop. On the page `given('MayMergeEntities')` says whether to draw what does it.
 3. What would let somebody take more than they were given stays an administrator's: who stands under a superpower or a key action
-   (`rights.kept`), signing in as whoever has one, a loop somebody else wrote.
-
+   (`rights.kept`), signing in as whoever has one, a loop somebody else wrote. That alone is asked with `mayAll(me)`, in the files the test names.
 4. Say in the table of `apps/10957.md` what asks for it (`rights.test.js` holds that every action the code names is there). The app Superpowers shows it by itself, with who has it.
 
 ### Reading and writing the ledger

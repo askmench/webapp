@@ -50,7 +50,7 @@ function app({ by = 'fay', of = ['Canada', 'USA'], every = null } = {}) {
     if (/^SELECT id FROM mench\.links l WHERE l\.entity_in = \$1 AND l\.entity_out = \$2 AND l\.type/.test(sql)) return [{ id: 8100 + args[0] }];
     return []; };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await run(sql, args) }), release() {} }) };
-  const a = require('./3900164')({ pool, q: run, pub: { Say, Refuse, INCLUDE: 4230, VOID: 44395 }, admins: new Set([99]), home: 1 });
+  const a = require('./3900164')({ pool, q: run, pub: { Say, Refuse, INCLUDE: 4230, VOID: 44395 }, asks: async me => me.id === 99, home: 1 });
   a.onHome(async () => every);
   return { wrote, place: (to, more = {}, who = by) => a.shareWith({ id: 90 }, { id: P[who], handle: who }, { do: 'place', connection: 'GuestyNorth', spaces: to, ...more }) };
 }

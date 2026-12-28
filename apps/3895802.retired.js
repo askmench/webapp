@@ -10,7 +10,7 @@
    a new model.
      @OtherModelIDs   another id its maker lists the model by ("gemini-3.1-flash-image" is gemini-nano-banana-2 as well), so that no model is
                       written twice, and a new one is known as newer
-   The days are written by the loop that looks for new models, as an administrator whose loop it is (ends), and by hand. */
+   The days are written by the loop that looks for new models, as whoever's loop it is (ends), and by hand. */
 const mench = require('../ledger');
 const born = require('../born'), { made } = require('../memory');
 const { INCLUDE } = require('../ids');

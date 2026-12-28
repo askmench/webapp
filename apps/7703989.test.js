@@ -26,7 +26,7 @@ function world({ parked = [], also = [], listed = [], tasksHad = {}, states = {}
   const tasks = { one: async (site, me, tag) => ({ hashtag: tag, state: states[tag] || 'Pending' }), create: async (site, me, body) => { made.push(body); return { hashtag: 'Task' + made.length }; },
     comment: async (site, me, body) => { said.push(body); }, setState: async (site, me, body) => { set.push(body); } };
   const born = { idsOf: async () => ({ unassigned: LIST, todo: TODO, duedate: DUE, loops: 903 }), idOf: async () => 0 };
-  const a = make({ q, pool, pub: { Say }, pms, spacesApp, portfolio, tasks, born, admins: new Set([1]), can: async () => holds });
+  const a = make({ q, pool, pub: { Say }, pms, spacesApp, portfolio, tasks, born, bosses: async () => [1], can: async () => holds });
   return { a, appended, made, said, set };
 }
 const SITE = { id: 1 };

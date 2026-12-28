@@ -31,7 +31,7 @@
 // invoice is made from the priced intents on that way, sent through the PayPal connection of the site (apps/3900164.js keeps its
 // client ID and secret; apps/6290.js asks PayPal), and PayPal emails it to the member at the address they sign in with.
 //
-// Who may make one: the intent that starts the part is written by an administrator, or by whoever made the PayPal
+// Who may make one: the intent that starts the part is written by whoever may manage the billing, or by whoever made the PayPal
 // connection the site uses, and a price counts only on an intent one of them wrote. Anyone else's tree walks as any tree
 // does and sends nothing: an invoice goes out under the account's own name.
 //
@@ -51,6 +51,7 @@
 // one member may take, and @TotalAvailable how many there are: the ones on invoices that stand are gone.
 'use strict';
 const mench = require('../ledger'), warns = require('../warns');
+const { may } = require('../rights');
 const often = require('../often');
 const ID = require('../ids'), { INVOICE, PRICE, CURRENCIES, DUE, LEAST_NOW: MIN, NO_REFUNDS, SINGLE, MULTI, NUMBER, DATE, TICKET, MOST_EACH: MAX, LEAST_EACH: LEAST, STOCK, INCLUDE, VOID } = ID;
 const together = require('../together');
@@ -85,7 +86,7 @@ const upTo = marks => { const n = marks.has(TICKET) ? amountIn(marks.get(MAX)) :
 const alone = (held = new Set()) => ({ take: async n => !held.has(n) && !!held.add(n), free: async n => held.delete(n) });      // where one server is all there is
 
 const HOUR = require('../numbers')({ invoices: 'InvoicesAnHour' });
-module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, clientFor = async () => null, emailOf = async () => '', claim = alone(), log = () => {}, today = site => zones.today(q, site ? N(site.id) : 0) }) => {      // today: the day it is where the invoice is made (zones.js)
+module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = async () => null, emailOf = async () => '', claim = alone(), log = () => {}, today = site => zones.today(q, site ? N(site.id) : 0) }) => {      // today: the day it is where the invoice is made (zones.js)
   const maySend = often(() => HOUR.invoices);                                   // invoices an hour for one member: answers changed a few times, and no more
 
   // The entities of the rules that came after the earlier platform's: what a price may be counted by, a tax, and what waits for a payment
@@ -271,12 +272,12 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
     }
     return out.filter(Boolean)[0] || null;
   }
-  const mayOf = conn => creator => admins.has(N(creator)) || N(creator) === N(conn.creator);
+  const mayOf = async conn => { const who = new Set((await bills()).map(N)); return creator => who.has(N(creator)) || N(creator) === N(conn.creator); };      // whose part of a form makes an invoice: whoever may manage the billing (`bills`: rights.js), or made the PayPal connection
   async function send(site, me, tree, start, way, went) {
     const head = tree.intents.get(start), conn = await connFor(site);
     if (!conn) return { held: Sx('SayThisPartMakesAnInvoiceAndNoPayPalAccountIsCo02op', "This part makes {an invoice}, and no {PayPal} account is connected for this {site} yet. Your answers are kept") };
-    const may = mayOf(conn);
-    if (!may(head.creator)) { log('[invoice] #' + head.hashtag + ' sends nothing: its writer is not an administrator and did not make @' + conn.handle); return null; }
+    const may = await mayOf(conn);
+    if (!may(head.creator)) { log('[invoice] #' + head.hashtag + ' sends nothing: its writer may not manage the billing and did not make @' + conn.handle); return null; }
     const day = await today(site), inv = invoiceOf(tree, start, way, may, went, day), at = { site: site.id, by: N(conn.id), who: me.id, start, root: tree.root }, client = await clientFor(conn.id);
     if (inv.bad.length) { log('[invoice] #' + head.hashtag + ': the price of "' + inv.bad[0] + '" cannot be worked out: no invoice for member ' + me.id); return { held: Sx('SayThePriceOfCannotBeWorkedOutSoNothingWasSentY007w', "The price of “{}” cannot be worked out, so nothing was sent. Your answers are kept, and whoever wrote it can put it right", inv.bad[0]) }; }
     let had = await sentFor(me, tree, start);
@@ -342,7 +343,7 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
     const tree = await treeOf(String(root)); if (!tree) return out;
     const least = new Map(), down = (id, n) => { const p = tree.intents.get(id); if (!p) return; const m = p.marks.has(after) ? Math.max(n, partIn(p.marks.get(after)) > 0 ? Math.min(100, partIn(p.marks.get(after))) : 100) : n; if (least.has(id) && least.get(id) <= m) return; least.set(id, m); for (const k of p.next) down(k, m); };
     down(tree.root, 0); if (![...least.values()].some(n => n > 0)) return out;
-    const walk = me ? await walkOf(me, tree) : { started: false, went: new Map(), skipped: new Set(), picks: new Map() }, conn = await connFor(site), may = conn ? mayOf(conn) : () => true, on = new Set(wayOf(tree, walk, tree.root).way.map(w => w.intent.id));
+    const walk = me ? await walkOf(me, tree) : { started: false, went: new Map(), skipped: new Set(), picks: new Map() }, conn = await connFor(site), may = conn ? await mayOf(conn) : () => true, on = new Set(wayOf(tree, walk, tree.root).way.map(w => w.intent.id));
     let paid = me ? 1 : 0;
     for (const start of tree.starts.filter(x => on.has(x) && may(tree.intents.get(x).creator))) {
       const { way, complete } = wayOf(tree, walk, start), had = complete && me ? await sentFor(me, tree, start) : null, inv = complete && !had ? invoiceOf(tree, start, way, may, walk.went) : null;
@@ -401,8 +402,8 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
   const listOf = (v, day) => whole(v.status) || stateOf(v.status) === 'pending' ? 'paid' : over(v.status) ? 'over' : warns.of('InvoiceDueDate').says({ past: warns.past(v.due, day) }).includes('late') ? 'late' : 'owed';
   const add = (sum, currency, amount) => { if (currency) sum[currency] = Math.round(((sum[currency] || 0) + N(amount || 0)) * 100) / 100; };
   // The invoices this reader may see: their own, the ones of a part they wrote, the ones sent through a PayPal connection of
-  // theirs, and every one for an administrator; and, for whoever has them, the sales that are closed.
-  const bossOf = me => admins.has(N(me.id)) && !me.viaKey;
+  // theirs, and every one for whoever may manage the billing (rights.js); and, for whoever has them, the sales that are closed.
+  const bossOf = me => may(me, 'MayManageBilling') && !me.viaKey;
   async function theirs(me) {
     const [every, day] = await Promise.all([all(), today()]), asked = every.map(r => ({ r, v: read(r) })).filter(x => x.v), rows = asked.filter(x => x.v.status !== 'DRAFT'), boss = bossOf(me);      // (one on its way out is nobody's yet)
     const intents = new Map((rows.length ? await mench.intents(q, { id: [...new Set(rows.map(x => String(x.r.intent_in)))] }, 'id, hashtag, creator, body') : []).map(p => [String(p.id), p]));
@@ -440,10 +441,10 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
     const names = await pub.lookup(q, rows.map(r => titleOf(r.body))), page = rows.slice(0, per);
     return { rows: page.map(r => ({ sale: true, hashtag: r.hashtag, title: pub.named(titleOf(r.body), names) || '#' + r.hashtag, price: amountIn(r.price), currency: r.currency || '' })), more: rows.length > per ? String(from + per) : '' };
   }
-  // Sold again, by whoever wrote it or an administrator: the intent starts a part that makes an invoice, as a new version of it
+  // Sold again, by whoever wrote it or may manage the billing: the intent starts a part that makes an invoice, as a new version of it
   async function sellAgain(site, me, tag) {
     const [p] = await mench.intents(q, { named: String(tag || '').replace(/^#/, ''), body: mench.SOME }, 'id, hashtag, creator, body');
-    if (!p || (N(p.creator) !== N(me.id) && !bossOf(me))) throw new pub.Say(Sx('SayOnlyWhoeverWroteItOrAnAdministratorSellsItAg6t2m', "Only whoever wrote it, or {an administrator}, sells it again"));
+    if (!p || (N(p.creator) !== N(me.id) && !bossOf(me))) throw new pub.Say(Sx('SayOnlyWhoeverWroteItOrMayManageTheBillingSells8pnk', "Only whoever wrote it, or may manage the billing, sells it again"));
     const marks = new Map((await mench.links(q, { intent_in: p.id, type: TYPE.mention, entity_in: [TICKET, PRICE, INVOICE], intent_out: mench.NONE }, 'entity_in, value')).map(r => [N(r.entity_in), String(r.value ?? '')]));
     if (!marks.has(TICKET) || marks.has(INVOICE)) throw new pub.Say(Sx('SayItIsOnSaleAlready', "It is on sale already"));
     if (amountIn(marks.get(PRICE)) === null) throw new pub.Say(Sx('SayItHasNoPriceAddOneToTheIntentFirstWithTheAmo336o', "It has no price. Add one to the {intent} first: @{} with the amount after it", (await mench.entities(q, { id: PRICE }, 'handle'))[0].handle));

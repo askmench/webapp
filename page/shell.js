@@ -303,7 +303,7 @@
     document.body.classList.toggle('bare', name === 'login' && !ME);      // the sign-in page stands alone: no menu, no tabs
     let ub = $('memberbtn');                                   // the second button: a new entity, in a window
     // The New Entity button is every signed-in member's. An app the ledger places under a superpower is its holders' alone.
-    const second = button('admin'), makes = !!ME && !!second && (!second.gated || !!ME.ideation);
+    const second = button('admin'), makes = !!ME && !!second && opensTo(second);
     if (makes && !ub) { ub = document.createElement('button'); ub.type = 'button'; ub.id = 'memberbtn'; ub.className = 'btn line big'; ub.setAttribute('data-newentity', ''); $('intentbtn').after(ub); }
     if (ub) { ub.hidden = !makes; if (second) { ub.innerHTML = coverIcon(second.cover, 'user') + '<span>' + esc(second.name) + '</span>'; ub.setAttribute('aria-label', second.name); ub.title = second.name + ' (U)'; } }          // on the sign-in page itself the button would lead nowhere new
     for (const el of [$('brand'), $('mbrand')]) {            // every site wears its own name and logo

@@ -23,7 +23,7 @@ function world({ conns = {}, admins = [SHERVIN] } = {}) {
   const q = async (sql, args) => answer(sql, args);
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: answer(sql, args) }), release() {} }) };
   const pms = { ofApp: async born => conns[born] || [] };
-  const uses = siteuses({ q, pool, pub, pms, admins: new Set(admins), home: HOME, version: async () => String(v) });
+  const uses = siteuses({ q, pool, pub, pms, who: async () => admins, asks: async me => admins.includes(me.id), home: HOME, version: async () => String(v) });
   return { uses, links, chains, follow: (conn, site, creator, value = '') => { links.push({ id: ++last, type: FOLLOW, entity_in: conn, entity_out: site, creator, value, live: true }); v++; } };
 }
 const TW = { id: 9001, handle: 'SuperhostTwilio', name: 'Superhost Twilio', creator: SHERVIN, company: 77 }, TW2 = { id: 9002, handle: 'OtherTwilio', name: 'Other Twilio', creator: SHERVIN, company: 77 };
@@ -104,16 +104,16 @@ const fails = async (work, kind, said) => { try { await work(); } catch (e) { as
     assert.deepStrictEqual([...(await w.uses.said('twilio', [HOME, GENIE]))], []);
   });
 
-  await test('only a connection an administrator made, that imports for a space, serves a site', async () => {
+  await test('only a connection made by whoever may choose what a site uses, that imports for a space, serves a site', async () => {
     const theirs = { id: 9003, handle: 'GuestTwilio', name: 'Guest Twilio', creator: GUEST, company: 77 }, loose = { id: 9004, handle: 'LooseTwilio', name: 'Loose Twilio', creator: SHERVIN, company: 0 };
     const w = world({ conns: { twilio: [theirs, loose], AWS: [AWS] } });
-    for (const h of ['GuestTwilio', 'LooseTwilio', 'NoSuchConnection']) await fails(() => w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: h }), pub.Say, /an administrator made/);
+    for (const h of ['GuestTwilio', 'LooseTwilio', 'NoSuchConnection']) await fails(() => w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: h }), pub.Say, /made by whoever may choose/);
     assert.deepStrictEqual(await w.uses.offered('twilio'), []);
     assert.deepStrictEqual((await w.uses.offered('AWS')).map(c => c.handle), ['MenchAWS']);
     // a connection that was removed from Connectors serves nobody, though the follow still stands on the ledger
     const gone = world({ conns: { twilio: [TW] } });
     await gone.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'SuperhostTwilio' });
-    const after = siteuses({ q: async () => [], pool: null, pub, pms: { ofApp: async () => [] }, admins: new Set([SHERVIN]), home: HOME });
+    const after = siteuses({ q: async () => [], pool: null, pub, pms: { ofApp: async () => [] }, who: async () => [SHERVIN], home: HOME });
     assert.strictEqual(await after.of('twilio', HOME), null);
   });
 
@@ -127,7 +127,7 @@ const fails = async (work, kind, said) => { try { await work(); } catch (e) { as
     assert.strictEqual((await w.uses.of('twilio', HOME)).value, '', 'with none, the account\'s first number that can text is used (server.js)');
   });
 
-  await test('another administrator may set it too, and each change is written as whoever made it', async () => {
+  await test('somebody else who may choose it sets it too, and each change is written as whoever made it', async () => {
     const w = world({ conns: { twilio: [TW, TW2] }, admins: [SHERVIN, NADINE] });
     await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'SuperhostTwilio' });
     await w.uses.set({ id: HOME }, { id: NADINE }, { connection: 'OtherTwilio' });

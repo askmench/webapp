@@ -6,7 +6,7 @@
 //   asked       the domain, and nothing else that has no default: the site's name (made from the domain), its line, its
 //               picture, what it is for, and its first intent, which its owner reads before it is published as theirs
 //   made        an entity of the member's own, that is also a space of theirs, with the left menu its kind starts with and the
-//               first intent pinned on its home. The administrators get a task with the answers, the same day
+//               first intent pinned on its home. Whoever runs every space gets a task with the answers, the same day
 //   waiting     the site under @ConnectingDomains, with the domain as the value of that link, until it is live
 //   proved      by its DNS: only whoever controls a domain can point it here. A subdomain by its CNAME, a root domain by the
 //               CNAME of its www. Where that proves nothing (the domain led here already when it was typed, or two members
@@ -15,12 +15,13 @@
 //               proved: until then nothing is claimed anywhere, and nobody can be shut out of a domain by somebody typing it
 //   live        the site under @chaindomain with its host, as every site is, written by the home site, which is who checked.
 //               Its certificate is waited for, and its owner is told, by email and by an intent, the moment it answers
-//   closed      by its owner or an administrator, asked twice: the domain leaves Render and the ledger's list of sites. The
+//   closed      by its owner or whoever runs every space, asked twice: the domain leaves Render and the ledger's list of sites. The
 //               entity, the space and every intent stay. Moved: a second domain is connected to the same site, and the first closed
 //
 // Nothing is kept but on the ledger. What the DNS says is read again each time, from the domain's own name servers, so a
 // record is seen when it is saved and not when it has spread.
 const mench = require('../ledger');
+const { may } = require('../rights');
 const together = require('../together');
 const { domainToASCII, domainToUnicode } = require('node:url'), net = require('node:net');
 const { publicAddress } = require('../oauth');
@@ -118,7 +119,7 @@ const hostsIn = v => String(v || '').toLowerCase().split(/[^a-z0-9.-]+/).filter(
 const oneLine = (s, most) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, most);
 const BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 
-module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => {}, freeHandle, menu = async () => 0, token, guard = async () => {}, person = async () => false, HOME, isAdmin, admins = new Set(), write$ = null, email = async () => false, Resolver, answers, service = async () => '',
+module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => {}, freeHandle, menu = async () => 0, token, guard = async () => {}, person = async () => false, HOME, who, write$ = null, email = async () => false, Resolver, answers, service = async () => '',
   target, now = Date.now, log = () => {} }) => {      // target: where a domain points, { host: the name its www or a part of it leads to, ip: the address its root does }
   const { Say, Refuse } = pub;
   const read = dnsReader({ Resolver, target });
@@ -142,9 +143,9 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
     const all = await sites(), who = all.length ? new Map((await mench.entities(q, { id: all.map(s => N(s.id)) }, 'id, creator')).map(r => [N(r.id), N(r.creator)])) : new Map();
     return all.map(s => ({ site: N(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', owner: who.get(N(s.id)) || 0, hosts: hostsIn(s.hosts) }));
   }
-  const theirs = (me, x) => !!me && (isAdmin(me) || x.owner === me.id || x.creator === me.id);
-  // The domains of members, live or on their way: what the host may bill for. The administrators' own sites are not counted
-  const used = (on, all) => new Set([...on.filter(c => !isAdmin({ id: c.creator })).map(c => c.host), ...all.filter(s => s.site !== HOME.id && !isAdmin({ id: s.owner })).flatMap(s => s.hosts)]).size;
+  const runsAll = me => may(me, 'MayRunEverySpace'), theirs = (me, x) => !!me && (runsAll(me) || x.owner === me.id || x.creator === me.id);      // (a site is a space: whoever may run every space has them all, rights.js)
+  // The domains of members, live or on their way: what the host may bill for. Those of whoever may go past the limits are not counted
+  const used = async (on, all) => { const free = new Set((await who('MayGoPastLimits')).map(N)); return new Set([...on.filter(c => !free.has(N(c.creator))).map(c => c.host), ...all.filter(s => s.site !== HOME.id && !free.has(N(s.owner))).flatMap(s => s.hosts)]).size; };
   const handleOf = async id => ((await mench.entities(q, { id }, 'handle'))[0] || {}).handle || '';
 
   // What was typed, while it is typed: is it a domain, is it registered, who keeps its DNS, is it a site here already, and
@@ -192,7 +193,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
     if (rivals.length) await write(async run => { const k = await ids(); for (const r of rivals) for (const l of [...await linksAt(run, k.waiting, r.site, r.host), ...await linksAt(run, k.proof, r.site, r.host)]) await add(run, HOME.id, HOME.id, VOID, { voids: N(l.id) }); });
     for (const r of rivals) await tell(r.creator, Sx('SayWasProvedBySomebodyElse23fu', "{} was proved by somebody else", c.host), [Sx('SayAnotherMemberProvedThatIsTheirsSoItIsNoLonge9ou7', "Another {member} proved that {} is theirs, so it is no longer waited for as @{}. Your {site} and its {intents} are kept: connect another {domain} to it in {Domains}.", c.host, r.handle)], r).catch(() => {});
     const at = await atHost(c);
-    if (at.why) { if (troubled.get(c.host) !== at.why) { troubled.set(c.host, at.why); await toAdmins(c, at.why).catch(e => log('the administrators were not told of ' + c.host + ': ' + e.message)); } return { ...out, stage: 'host', held: true }; }
+    if (at.why) { if (troubled.get(c.host) !== at.why) { troubled.set(c.host, at.why); await toAdmins(c, at.why).catch(e => log('whoever runs every space was not told of ' + c.host + ': ' + e.message)); } return { ...out, stage: 'host', held: true }; }
     troubled.delete(c.host);
     if (!at.verified) return { ...out, stage: 'host' };
     await list(c);
@@ -205,7 +206,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
     const made = await write(async run => { if ((await mench.links(run, { entity_in: SITES, entity_out: c.site, type: INCLUDE, alone: true }, 'l.value')).some(l => hostsIn(l.value).includes(c.host))) return false; await add(run, HOME.id, HOME.id, INCLUDE, { entity_in: SITES, entity_out: c.site, value: c.host }); return true; });
     if (made) { forget(); log(c.host + ' is a site of the ledger now: @' + c.handle); }
   }
-  // It answers: no longer on its way. Its owner is told at once, and the administrators' task is done
+  // It answers: no longer on its way. Its owner is told at once, and the task about it is done
   async function arrive(c) {
     const k = await ids(), gone = await write(async run => { const l = [...await linksAt(run, k.waiting, c.site, c.host), ...await linksAt(run, k.proof, c.site, c.host)]; for (const x of l) await add(run, HOME.id, HOME.id, VOID, { voids: N(x.id) }); return l.length; });
     if (!gone) return;
@@ -221,7 +222,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
     await pub.publish(pool, q, { site: HOME, me: { id: HOME.id, handle: HOME.handle, admin: true }, text: [subject, '', ...lines, '', ...(lines.some(l => l.includes('@' + c.handle)) ? [] : ['@' + c.handle]), ';@' + handle].join('\n') }).catch(e => log('member ' + id + ' was not written to: ' + e.message));
     await email(id, subject, lines.join('\n\n')).catch(e => log('member ' + id + ' was not emailed: ' + e.message));
   }
-  // The task the administrators were given for a site (the newest one that names both the list and the site)
+  // The task that whoever runs every space was given for a site (the newest one that names both the list and the site)
   const taskOf = async c => { const k = await ids(), [t] = await q(`SELECT p.hashtag FROM mench.links a JOIN mench.links b ON b.intent_in = a.intent_in JOIN mench.intents p ON p.id = a.intent_in
       WHERE a.entity_in = $1 AND b.entity_in = $2 AND a.entity_out IS NULL AND a.intent_out IS NULL AND b.entity_out IS NULL AND b.intent_out IS NULL AND EXISTS (SELECT 1 FROM mench.links d WHERE d.intent_in = p.id AND d.entity_in = $3) ORDER BY p.id DESC LIMIT 1`, [k.waiting, c.site, k.due]); return t ? t.hashtag : ''; };
   async function toAdmins(c, why) {
@@ -240,16 +241,16 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
     if (me.viaKey) throw new Refuse(Sx('SayASiteIsMadeByItsOwnerSignedInOnMench741r', "{A site} is made by its owner, signed in on {Mench}"));
     const k = await ids(); if (!k.waiting || !k.spaces) throw new Say(Sx('SayDomainsIsBeingPreparedTryAgainInAMinute5evk', "{Domains} is being prepared. Try again in a minute"));
     const t = tidy(body.domain); if (t.bad) throw new Say(t.bad === 'empty' ? Sx('SayTypeYourDomainFirst', "Type your {domain} first") : BAD(t.bad));
-    const all = await listed(), on = await claims(), admin = isAdmin(me), taken = all.find(s => s.hosts.includes(t.host)), wanted = String(body.site || '').replace(/^@/, '').toLowerCase();
+    const all = await listed(), on = await claims(), taken = all.find(s => s.hosts.includes(t.host)), wanted = String(body.site || '').replace(/^@/, '').toLowerCase();
     const there = taken || (wanted ? all.find(s => s.handle.toLowerCase() === wanted) || (await owned(me, wanted)) : null);
     if (taken && !theirs(me, taken)) throw new Say(Sx('SayIsASiteOnMenchAlready7t6e', "{} is {a site} on {Mench} already: @{}", t.host, taken.handle));
     if (wanted && (!there || !theirs(me, there))) throw new Refuse(Sx('SayThatIsNotASiteOfYours', "That is not {a site} of yours"));
     if (taken && taken.site === HOME.id) throw new Say(Sx('SayIsMenchItself9yx9', "{} is {Mench} itself", t.host));
-    if (on.some(c => c.host === t.host && theirs(me, c) && (!admin || c.creator === me.id))) throw new Say(Sx('SayIsOnItsWayAlready7qgj', "{} is on its way already", t.host));
-    if (!admin) {
+    if (on.some(c => c.host === t.host && theirs(me, c) && (!runsAll(me) || c.creator === me.id))) throw new Say(Sx('SayIsOnItsWayAlready7qgj', "{} is on its way already", t.host));
+    if (!may(me, 'MayGoPastLimits')) {
       const mine = new Set([...on.filter(c => c.creator === me.id).map(c => c.host), ...all.filter(s => s.owner === me.id).flatMap(s => s.hosts)]), per = await setting(k.per, 3), most = await setting(k.most, 25);
       if (mine.size >= per) throw new Say(Sx('SayYouHaveDomainsHereWhichIsAsManyAsOneMemberMa4h87', "You have {} {domains} here, which is as many as one {member} may have. Close one first", mine.size));
-      if (used(on, all) >= most) throw new Say(Sx('SayNoMoreDomainsCanBeConnectedJustNowAnAdminist9fzw', "No more {domains} can be connected just now. {An administrator} of {Mench} says how many there may be"));
+      if (await used(on, all) >= most) throw new Say(Sx('SayNoMoreDomainsCanBeConnectedJustNowThereAreAs4tuc', "No more {domains} can be connected just now: there are as many as {Mench} takes"));
     }
     const d = await dnsOf(t.host, true), proof = ledHere(d, target) || on.some(c => c.host === t.host);
     if (there) {
@@ -287,13 +288,13 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
   // An entity of theirs that is there already (Kazbah, made years before kazbah.io was connected): what they made, and never a
   // person. `space`: it is a space already, as every site is; one that is not yet becomes one when its domain is connected
   async function owned(me, handle) {
-    const k = await ids(), [u] = handle ? await mench.entities(q, { named: handle, if: 'u.creator <> u.id AND (u.creator = :me OR :x)', given: { me: me.id, x: isAdmin(me), spaces: k.spaces, include: INCLUDE } }, `u.id, u.handle, u.creator, u.name, EXISTS (SELECT 1 FROM mench.links l WHERE l.entity_in = :spaces AND l.entity_out = u.id AND l.type = :include AND ${BARE('l')}) AS space`) : [];
+    const k = await ids(), [u] = handle ? await mench.entities(q, { named: handle, if: 'u.creator <> u.id AND (u.creator = :me OR :x)', given: { me: me.id, x: runsAll(me), spaces: k.spaces, include: INCLUDE } }, `u.id, u.handle, u.creator, u.name, EXISTS (SELECT 1 FROM mench.links l WHERE l.entity_in = :spaces AND l.entity_out = u.id AND l.type = :include AND ${BARE('l')}) AS space`) : [];
     return u && !(await person(N(u.id)).catch(() => true)) ? { site: N(u.id), handle: u.handle, name: u.name || u.handle, owner: N(u.creator), hosts: [], space: u.space } : null;
   }
-  // The task for the administrators, the same day, with the answers. It is the member's own intent, private to them and the
-  // administrators, as the first request for a connector is; the page says so before they press.
+  // The task for whoever may run every space, the same day, with the answers. It is the member's own intent, private to them and
+  // those it is given to, as the first request for a connector is; the page says so before they press.
   async function askAdmins(site, me, c, a, day) {
-    const k = await ids(), people = admins.size ? await mench.entities(q, { id: [...admins] }, 'id, handle', 'id') : []; if (!people.length) return;
+    const k = await ids(), all = await who('MayRunEverySpace'), people = all.length ? await mench.entities(q, { id: all }, 'id, handle', 'id') : []; if (!people.length) return;
     const [list, due] = [await handleOf(k.waiting), await handleOf(k.due)], quiet = v => String(v || '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1\u200b');
     const text = [Sx('SayNewSite6mda', "New {site}: {}", c.host), '',
       Sx('SayNothingToDoUnlessThisSaysSoTheSiteIsMadeItGo32yt', "Nothing to do unless this says so. The {site} is made; it goes live by itself once its DNS leads here, and this {task} is finished then."), '',
@@ -331,15 +332,15 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
       }
     });
     forget(); seen.delete(t.host);
-    // off the host, so that it costs nothing and its certificate is not renewed; one that cannot be asked now is said, and is an administrator's to remove
+    // off the host, so that it costs nothing and its certificate is not renewed; one that cannot be asked now is said, and is for whoever has the host to remove
     let off = true; try { const h = await hosting(); if (h.why) off = false; else { await h.client.dropDomain(h.id, t.host); if (h.client.dropDomain) await h.client.dropDomain(h.id, 'www.' + t.host).catch(() => {}); } } catch (e) { off = false; log(t.host + ' was not taken off the host: ' + e.message); }
     log('member ' + me.id + ' closed ' + t.host + ' (@' + who.handle + ')' + (off ? '' : ', which is still on the host'));
     return { ok: true, host: t.host, site: who.handle, off };
   }
-  // The page: their sites, each with its domains and how far each is. For an administrator, everybody's.
+  // The page: their sites, each with its domains and how far each is. For whoever may run every space, everybody's.
   async function page(me) {
     if (!me) return { signin: true };
-    const k = await ids(), admin = isAdmin(me), [on, all] = [await claims(), await listed()], mine = all.filter(s => theirs(me, s) && s.site !== HOME.id), out = new Map();
+    const k = await ids(), every = runsAll(me), [on, all] = [await claims(), await listed()], mine = all.filter(s => theirs(me, s) && s.site !== HOME.id), out = new Map();
     const at = (x, host) => { const o = out.get(x.site) || { handle: x.handle, name: x.name, cover: x.cover, owner: x.owner, hosts: [] }; o.hosts.push(host); out.set(x.site, o); };
     for (const c of on) if (theirs(me, c)) at(c, { host: c.host, on: 'way', since: c.since, mine: c.creator === me.id });
     for (const s of mine) for (const h of s.hosts) if (!on.some(c => c.host === h && c.site === s.site)) at(s, { host: h, on: 'site' });
@@ -348,8 +349,8 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
       if (!out.has(N(u.id))) out.set(N(u.id), { handle: u.handle, name: u.name, cover: u.cover, owner: N(u.creator), hosts: [] });
     const people = new Map((out.size ? await mench.entities(q, { id: [...new Set([...out.values()].map(o => o.owner))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name }]));
     const own = on.filter(c => c.creator === me.id).length + all.filter(s => s.owner === me.id && s.site !== HOME.id).flatMap(s => s.hosts).length, per = await setting(k.per, 3);
-    let host; if (admin) { const h = await hosting().catch(e => ({ why: String(e.message || e).slice(0, 200) })); host = { ...(h.why ? { why: h.why } : { ok: true }), used: used(on, all), most: await setting(k.most, 25) }; }
-    return { ok: true, ready: !!k.waiting, admin: admin || undefined, sites: [...out.values()].map(o => ({ ...o, owner: undefined, by: o.owner === me.id ? undefined : people.get(o.owner) })), may: admin || own < per, per, host };
+    let host; if (every) { const h = await hosting().catch(e => ({ why: String(e.message || e).slice(0, 200) })); host = { ...(h.why ? { why: h.why } : { ok: true }), used: await used(on, all), most: await setting(k.most, 25) }; }
+    return { ok: true, ready: !!k.waiting, admin: every || undefined, sites: [...out.values()].map(o => ({ ...o, owner: undefined, by: o.owner === me.id ? undefined : people.get(o.owner) })), may: may(me, 'MayGoPastLimits') || own < per, per, host };
   }
 
   // Their domains, live or on their way: the number beside the app

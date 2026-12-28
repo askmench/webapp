@@ -23,7 +23,7 @@ Who is an administrator is said on the ledger, not in a setting. An administrato
 - The server reads the list from the ledger before sign-in opens and again every minute, and checks a member afresh as they sign in or join, so their session carries what the chain says. Taking someone out from under the superpower ends their administrator rights within a minute.
 - An API key made as Administrator carries those rights only while its member is one.
 
-**Key actions.** What only some members may do is an entity of its own under `@KeyActions` (`rights.js`). An administrator may do them all, and gives one of them to a member by placing them under it. The app Superpowers shows every one with who may take it: `apps/10957.md`.
+**Key actions.** What only some members may do is an entity of its own under `@KeyActions` (`rights.js`). An administrator may do them all, and gives one of them to a member by placing them under it. The app Superpowers shows every one with who may take it, and `apps/10957.md` says what asks for each. Every gate asks for one, and no file asks whether somebody is an administrator but for what stays theirs. Where these notes say an administrator may read or do something, it is whoever may take the action for it.
 - On a new Mench (a fork), the first member to join a ledger with no other member and no administrator is given the superpower by the site.
 
 ## A deploy

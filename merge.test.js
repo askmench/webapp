@@ -81,7 +81,7 @@ async function whole(url) {
     await add(cy, INCLUDE, { ui: Rate, uo: bo, num: anna, v: '30' }); await add(cy, INCLUDE, { ui: Rate, uo: cy, num: anna, v: '20' }); await add(cy, INCLUDE, { ui: Rate, uo: cy, num: ana, v: '25' }); await add(bo, LIST, { ui: bo, uo: Kept, pi: intent, num: anna });
     class Say extends Error {} class Refuse extends Say {}
     const pub = { Say, types: async () => ({ kinds: [{ key: 'views', types: [{ id: VIEW }] }] }) };
-    const m = make({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin: async id => id === boss, superAdmin: async who => !!who.admin });
+    const m = make({ pool, q, pub, Refuse, born, ENTITY, VOID, holdsAll: async id => id === boss, superAdmin: async who => !!who.admin });
     const site = { id: ENTITY }, me = { id: ana, admin: true }, other = { id: bo, admin: true };
 
     // what the window shows
@@ -141,7 +141,7 @@ async function whole(url) {
     const EMAIL = await entity('EmailAddress'), dee = await entity('dee'), dee2 = await add(ENTITY, ENTITY, { v: '@dee2\n\nDee\nthe same Dee' });
     await add(ENTITY, INCLUDE, { ui: EMAIL, uo: dee, v: 'Dee@Example.com' }); await add(dee2, INCLUDE, { ui: EMAIL, uo: dee2, v: ' dee@example.com ' });
     await add(bo, FOLLOW, { ui: dee, uo: bo });
-    const mg = make({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin: async id => id === boss, superAdmin: async who => !!who.admin, uniqueFields: async () => new Set([EMAIL]) });
+    const mg = make({ pool, q, pub, Refuse, born, ENTITY, VOID, holdsAll: async id => id === boss, superAdmin: async who => !!who.admin, uniqueFields: async () => new Set([EMAIL]) });
     await assert.rejects(mg.into(site, { ...other, admin: false }, 'dee2', 'dee'), e => e instanceof Refuse, 'only an administrator');
     const r = await mg.into(site, other, 'dee2', 'dee');
     assert.strictEqual(r.into, 'dee');

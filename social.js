@@ -33,7 +33,7 @@ const REPOSTED = l => `${l}.type = ${TYPE.repost} AND ${l}.creator = ${l}.entity
 const PUBLIC_REPLIES = [TYPE.reply, TYPE.notes];              // the replies everyone who can open an intent may read
 const N = Number;
 
-const { needs } = require('./rights');
+const { may, mayAll, needs } = require('./rights'), opensAny = me => may(me, 'MayOpenLimitedIntents');
 const HOUR = require('./numbers')({ presses: 'LikesAndFollowsAnHour', reports: 'ReportsAnHour', seen: 'ViewsKeptAnHour', listed: 'ViewsInAListKeptAnHour' });
 module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SEEN = () => 'true', noise = async () => null }) => {      // FILE_SEEN: may this reader see this entity, where it is a file (server.js)?
   const { Say, Refuse } = pub;
@@ -72,7 +72,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
         return { ok: true, chains: 1 };
       }
       const [p] = await run(`SELECT p.id, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.intents p WHERE lower(p.hashtag) = lower($1)`, [String(body.intent || '').replace(/^#/, ''), LIMITS]);
-      if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin)) return { ok: true, chains: 0 };
+      if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !opensAny(me))) return { ok: true, chains: 0 };
       if ((await run(`SELECT 1 FROM mench.links l WHERE l.type = $1 AND l.entity_in = $2 AND l.intent_in = $3 AND l.value IS NULL ${recent} LIMIT 1`, [TYPE.seenIntent, me.id, p.id])).length) return { ok: true, chains: 0 };
       await add(run, site, me, TYPE.seenIntent, { entity_in: me.id, intent_in: p.id });
       return { ok: true, chains: 1, shut: !p.open || undefined };      // shut: not open to everyone, as a message is
@@ -124,7 +124,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
     if (ON_INTENT[verb]) return write(async run => {
       const [p] = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.intents p WHERE lower(p.hashtag) = lower($1)`, [String(body.intent || '').replace(/^#/, ''), LIMITS]);
       if (!p) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
-      if (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin) throw new Refuse(Sx('SayThatIntentIsNotOpenToYou', "That {intent} is not open to you"));
+      if (!p.open && !p.granted && N(p.creator) !== me.id && !opensAny(me)) throw new Refuse(Sx('SayThatIntentIsNotOpenToYou', "That {intent} is not open to you"));
       const type = ON_INTENT[verb], save = verb === 'save';
       const has = (await run(`SELECT id FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out IS NULL AND ${save ? 'intent_in = $3' : 'intent_out = $3 AND intent_in IS NULL'}`, [type, me.id, p.id])).map(x => x.id);
       const turnOn = want === null ? !has.length : want;
@@ -150,7 +150,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
           throw new Refuse(Sx('SayIsNotOpenToYou00wn', "@{} is not open to you", u.handle));
         // A superpower is held, and a key action may be taken, by being placed under it, which an administrator does (rights.js). A member's own press must never give one:
         // holding it opens what the site keeps for its holders
-        if ((verb === 'follow' || verb === 'subscribe') && !me.admin && await powered(run, N(u.id)))
+        if ((verb === 'follow' || verb === 'subscribe') && !mayAll(me) && await powered(run, N(u.id)))
           throw new Refuse(Sx('SayIsGivenByAnAdministratorSoItCannotBeFollowed418a', "@{} is given by {an administrator}, so it cannot be followed", u.handle));
         await add(run, site, me, type, { entity_in: u.id, entity_out: me.id });
         if (verb === 'block')                               // blocking ends the following, both ways
@@ -203,7 +203,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
       and a photo, a video or a voice note that no intent they may open shows. An intent that shows a file opens it to its own readers, and an
       entity is found by its number as well: naming one would be all it takes. Also what the preview of an intent says before it is published. */
   async function shut(me, text, of = null) {
-    if (!me || me.admin) return [];
+    if (!me || opensAny(me)) return [];
     const names = sign => [...new Set([...String(text || '').matchAll(new RegExp('(?:^|[\\s(\\[{"\'])[+\\-!?:;.,|=_~^*]?' + sign + '([A-Za-z0-9]{1,60})', 'g'))].map(m => m[1].toLowerCase()))].slice(0, 500), numbers = list => list.filter(n => /^[0-9]{1,15}$/.test(n));
     const said = (list, id, name) => (numbers(list).includes(String(id)) ? String(id) : name);      // as the text names it: what a number leads to is not said to who may not open it
     const intents = names('#'), entities = names('@'), out = [];
@@ -234,7 +234,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
       target = '@' + u.handle; line = '?@' + u.handle + (why ? ' ' + why : '');
     } else {
       const [p] = await q(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.intents p WHERE lower(p.hashtag) = lower($1)`, [String(body.intent || '').replace(/^#/, ''), LIMITS]);
-      if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin)) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
+      if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !opensAny(me))) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
       target = '#' + p.hashtag; line = '?#' + p.hashtag;
     }
     reported(me.id);

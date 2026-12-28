@@ -117,7 +117,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, paidIn = async () => nul
     const [file] = rh ? await mench.entities(q, { named: rh, creator: me.id, if: 'EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = :photoKind AND k.entity_out = u.id AND k.type = :include AND k.intent_in IS NULL AND k.intent_out IS NULL)', given: { photoKind, include: pub.INCLUDE } }, 'u.id, u.handle') : [];
     if (!file) throw new Say(Sx('SayAddAPhotoOfTheReceipt', "Add a photo of the receipt"));
     const text = [title, '@' + await handleOf(k.expense) + ' ' + amount.toFixed(2), '@' + p.currency.handle, '@' + l.h, '@' + file.handle, ';@' + p.handle].join('\n');
-    const done = await pub.publish(pool, q, { site, me: { id: me.id, admin: !!me.admin }, text, language: 'en' });
+    const done = await pub.publish(pool, q, { site, me: { id: me.id }, text, language: 'en' });
     log('[expenses] member ' + me.id + ' added one for space ' + p.id + ': #' + done.hashtag);
     return { ok: true, hashtag: done.hashtag, amount, currency: p.currency.code };
   }

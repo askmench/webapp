@@ -45,7 +45,7 @@ function closing(x) {
 }
 const became = x => x.state === 'assigned' ? Sx('SayAssigned1gna', "assigned") : x.state === 'cancelled' ? Sx('SayCancelled6u8f', "cancelled") : x.state === 'ended' ? Sx('SayEnded9shx', "ended") : Sx('SayGone8lmf', "gone");
 
-module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins = new Set(), can = async () => true, log = () => {} }) => {
+module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, bosses = async () => [], can = async () => true, log = () => {} }) => {
   const Say = pub.Say;
   async function ids() { const k = await born.idsOf(q, ['Unassigned', 'todo', 'DueDate', 'Loops']); return { list: N(k.unassigned) || 0, todo: N(k.todo) || 0, due: N(k.duedate) || 0, loops: N(k.loops) || 0 }; }
 
@@ -66,13 +66,13 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
   }
   // the spaces of the member, and who administers each: connection id → [{ space, admins: [{ id, handle }] }]
   async function spacesByConnection(me) {
-    const all = await spacesApp.mine(me), out = new Map(), up = t => all.find(x => x.id === t.up);
+    const all = await spacesApp.mine(me), every = new Set((await bosses()).map(N)), out = new Map(), up = t => all.find(x => x.id === t.up);
     for (const p of all) {
       if (!p.connections.length) continue;
-      // its administrators, or those of the nearest space above it that names some; a space that names none is run by the
-      // site's administrators among its members; failing those, by whoever runs the check
+      // its administrators, or those of the nearest space above it that names some; a space that names none is run by those
+      // of its members who may run every space (rights.js); failing those, by whoever runs the check
       let heads = []; for (let t = p; t && !heads.length; t = t.closed ? null : up(t)) heads = t.members.filter(m => m.role === 'admin');
-      if (!heads.length) heads = p.members.filter(m => admins.has(N(m.id)));
+      if (!heads.length) heads = p.members.filter(m => every.has(N(m.id)));
       if (!heads.length) heads = [{ id: me.id, handle: me.handle }];
       const x = { space: { id: p.id, handle: p.handle, name: p.name }, admins: heads.map(m => ({ id: N(m.id), handle: m.handle })) };
       for (const c of p.connections) for (const id of [c.id, ...(c.kin || [])].map(N)) { if (!out.has(id)) out.set(id, []); if (!out.get(id).some(y => y.space.id === x.space.id)) out.get(id).push(x); }

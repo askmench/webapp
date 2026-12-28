@@ -34,7 +34,7 @@ function app(more = {}) {
     if (/^SELECT id, value FROM mench\.links/.test(sql)) return [{ id: 4000, value: args[1] === P.lou ? 'join' : 'member' }];
     return []; };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await run(sql, args) }), release() {} }) };
-  return { wrote, ...make({ pool, q: run, pub: { Say, LANGUAGES: 0 }, Refuse, idsOf: async () => ids, freeHandle: async (_, name) => name.replace(/\W/g, ''), admins: new Set([99]), isMember: async id => Object.values(P).includes(id), ...more }) };
+  return { wrote, ...make({ pool, q: run, pub: { Say, LANGUAGES: 0 }, Refuse, idsOf: async () => ids, freeHandle: async (_, name) => name.replace(/\W/g, ''), bosses: async () => [99], isMember: async id => Object.values(P).includes(id), ...more }) };
 }
 
 test('who may do what: every action, for each kind of person, and nothing is written for who may not', async () => {
@@ -177,7 +177,7 @@ async function whole(url) {
     const who = {}; for (const h of ['ada', 'bo', 'cy', 'di']) { const id = await entity(h, 1); who[h] = { id, handle: h }; await add(id, IN, { in: L.active, out: id }); }
     let beat = 0; const born = async (_, list) => Object.fromEntries(list.map(h => [h.toLowerCase(), L[h.toLowerCase()] || 0]));
     spaces.use({ q, idsOf: born, admins: new Set(), members: async () => [L.active], domains: 0, pulse: async () => String(beat) });
-    const a = make({ pool, q, pub: { Say, LANGUAGES: 0 }, Refuse, idsOf: born, freeHandle: async (_, name) => name.replace(/\W/g, ''), isMember: async id => Object.values(who).some(w => w.id === id), moved: () => { beat++; } });
+    const a = make({ pool, q, pub: { Say, LANGUAGES: 0 }, Refuse, idsOf: born, freeHandle: async (_, name) => name.replace(/\W/g, ''), bosses: async () => [], isMember: async id => Object.values(who).some(w => w.id === id), moved: () => { beat++; } });
     const act = (m, body) => a.act({ id: 1 }, who[m], body), no = async (m, body, why) => assert.rejects(act(m, body), why), tree = async m => (await a.list(who[m])).list.map(w => '  '.repeat(w.depth) + w.handle + (w.shut ? ' (closed)' : '') + ' ' + w.members).join('\n');
     const is = (x, y, why) => { assert.deepStrictEqual(x, y, why); n++; };
 

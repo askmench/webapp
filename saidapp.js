@@ -33,6 +33,7 @@
      ;@<the space it is for>, and @OnlyThisSpace: it goes no further than that space (spaces.js)
    So the page of each step holds everything ever given to it. */
 const mench = require('./ledger');
+const { may } = require('./rights');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const Mench = require('./engine/mench.js'), spaces = require('./spaces'), zones = require('./zones'), entities = require('./entities'), { clean } = require('./apps/44328'), { inDays } = require('./workflow'), { LEADS, UNDER } = require('./ledgerorder');
 const ID = require('./ids'), { INCLUDE, MENTION, NEXT, LISTED_INTENT: LISTED } = ID, { onList } = require('./listed'), N = Number, low = v => String(v || '').replace(/^[@#]/, '').toLowerCase();
@@ -86,7 +87,7 @@ function shapeOf(root, { kids, cards, asks, picks = new Map(), days = new Set() 
 const ASKED = new Set(['pick', 'choice', 'several', 'number', 'text', 'date', 'url']);      // the steps something is filled in at
 
 /** @param {any} at what the server hands over: how it reads an intent for somebody (`reads`), writes one as a member (`write`), and says where an app is (`placeOf`) */
-module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, LIMITS, OPEN, GRANTED, seen = () => 'true', reads, write, placeOf, apps, admins, home, moved = () => {}, log = () => {} }) => {
+module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, LIMITS, OPEN, GRANTED, seen = () => 'true', reads, write, placeOf, apps, byWhom, moved = () => {}, log = () => {} }) => {
   const { Say, Refuse } = pub;
   const at = async () => { const ids = await born.idsOf(q, BORN); return Object.fromEntries(BORN.map(h => [low(h), N(ids[low(h)]) || 0])); };
   /* ---------- the apps that are said on the ledger ---------- */
@@ -95,7 +96,7 @@ module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, 
   async function look(fresh = false) {
     if (!fresh && Date.now() - held.at < KEPT) return held.all; if (held.run) return held.run;
     return held.run = (async () => {
-      const t = await at(), parts = new Map(Object.entries(PARTS).map(([h, what]) => [t[h], what])), out = new Map(), hands = new Set([...admins(), home()].map(N));
+      const t = await at(), parts = new Map(Object.entries(PARTS).map(([h, what]) => [t[h], what])), out = new Map(), hands = new Set((await byWhom()).map(N));
       const ids = t.apppage ? (await mench.links(q, { type: MENTION, entity_in: t.apppage, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => N(r.intent_in)) : [];
       const pages = (ids.length ? await mench.intents(q, { with: { c: 'version' }, id: ids, body: mench.SOME }, 'p.id, p.hashtag, p.body, p.creator, c.creator AS hand', 'p.id DESC') : []).map(r => ({ id: N(r.id), hashtag: r.hashtag, body: String(r.body), creator: N(r.creator), hand: N(r.hand), ...readPage(r.body, parts) })).filter(p => p.app);
       const found = new Map((pages.length ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: apps, entity_out: [...new Set(pages.map(p => p.app))], type: INCLUDE, alone: true, given: { member: t.requirememberapps } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${born.BORN('u')} AS born,
@@ -198,7 +199,7 @@ module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, 
     const names = new Map([...pick.of.values()].flat().filter(Boolean).map(x => [low(x.h), x.t]));
     if (query.before) { const l = await linesOf(d, f, me, { before: query.before, names }); return { ok: true, rows: l.rows, more: l.more }; }
     const named = await pub.lookup(q, [words, d.words, ...d.buttons.map(b => b.sign + b.id)], []), [title, ...about] = pub.named(d.words, named).split('\n'), lines = await linesOf(d, f, me, { names }), opened = d.buttons.length ? await buttonsOf(d, me) : [];
-    return { ok: true, app: { handle: d.app.handle, name: d.app.name, cover: d.app.cover }, by: d.hashtag, edits: (!!me && [...admins(), d.app.creator].map(N).includes(N(me.id))) || undefined, title: title.trim(), about: about.join('\n').trim(), form: f ? f.steps.map(shownStep) : undefined, mayFill: !!f && !!me && (list.length > 0 || open), spaces: list.map(({ id, conns, ...s }) => s), space: p ? p.handle : '', open,
+    return { ok: true, app: { handle: d.app.handle, name: d.app.name, cover: d.app.cover }, by: d.hashtag, edits: may(me, 'MayChangeIntents') || (!!me && N(d.app.creator) === N(me.id)) || undefined, title: title.trim(), about: about.join('\n').trim(), form: f ? f.steps.map(shownStep) : undefined, mayFill: !!f && !!me && (list.length > 0 || open), spaces: list.map(({ id, conns, ...s }) => s), space: p ? p.handle : '', open,
       picks: Object.fromEntries([...pick.of].map(([k, all]) => [k, all && all.map(({ id, pid, multi, ...x }) => x)])), checkouts: pick.checkouts, today: zones.dayIn((await zones.now(q)).of(p ? p.id : 0)), columns: heads(lines.columns), rows: lines.rows, more: lines.more, buttons: opened };
   }
   async function buttonsOf(d, me) {

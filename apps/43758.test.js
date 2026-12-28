@@ -131,7 +131,7 @@ function stand(says, rows) {
   const run = async (sql, args = []) => { if (/^SELECT 1 FROM mench\.links/.test(sql)) return { rows: rows.some(r => r.id === args[0]) ? [{}] : [] };
     const taken = c => { if (c.voids) { rows.splice(rows.findIndex(r => r.id === c.voids), 1); wrote.push('void ' + c.voids); return 0; } const invoice = c.type === 44245; wrote.push((invoice ? 'invoice ' : 'paid ') + c.value.split('\n').slice(0, invoice ? 3 : 2).join(' ')); if (invoice) rows.unshift({ ...c, id: next, creator: c.by, time: day }); return next++; };
     return { rows: writes(sql, args, taken) || [] }; };
-  const inv = make({ q, pool: { connect: async () => ({ query: run, release() {} }) }, admins: new Set([1]), today: () => day, log: () => {}, clientFor: async id => { asked.push(id); if (id === 666) throw new Error('gone'); return { invoices: { get: async x => says[x] || null } }; } });
+  const inv = make({ q, pool: { connect: async () => ({ query: run, release() {} }) }, bills: async () => [1], today: () => day, log: () => {}, clientFor: async id => { asked.push(id); if (id === 666) throw new Error('gone'); return { invoices: { get: async x => says[x] || null } }; } });
   return { inv, wrote, asked, rows };
 }
 const link = (id, inv, status, more = {}) => ({ id, creator: 900, entity_in: 7, intent_in: 3, intent_out: 1, site: 4, time: '2026-12-01T00:00:00Z', value: [inv, '1001', status, 'CAD 240.00', 'print', 'https://www.paypal.com/x', more.left || '240.00', more.due || '', '3x2', '2026-12-01T00:00:00.000Z'].join('\n'), ...more.row });
@@ -146,12 +146,12 @@ test('the look asks about the ones still open, each through the account it went 
   assert.strictEqual(await s.inv.look(Date.parse('2026-12-22')), '2 invoices stood otherwise than PayPal had told'); assert.deepStrictEqual([...s.asked].sort(), [666, 900, 901]);
   assert.ok(!s.wrote.some(w => /^paid/.test(w)), 'nothing paid in full'); assert.strictEqual(await s.inv.look(Date.parse('2026-12-22')), '');
 });
-test('who sees an invoice: who owes it, who wrote its part, who made the connection, an administrator; and nobody else', async () => {
+test('who sees an invoice: who owes it, who wrote its part, who made the connection, whoever may manage the billing; and nobody else', async () => {
   const rows = () => [link(10, 'INV2-A', 'SENT', { due: '2026-12-20' }), link(11, 'INV2-B', 'PARTIALLY_PAID', { left: '100.00', due: '2026-12-22' }), link(12, 'INV2-C', 'PARTIALLY_REFUNDED'), { ...link(13, '', ''), value: null }];
-  const s = stand({}, rows()), of = async (id, tab) => { const r = await s.inv.list({ id }, { tab }); return [r.tabs.map(t => t.n).join(), r.tab, r.older, r.rows.map(x => x.state + (x.url ? ' pay' : '') + (x.paypal ? ' paypal' : ''))]; };
+  const s = stand({}, rows()), of = async (id, tab) => { const r = await s.inv.list({ id, admin: id === 1 }, { tab }); return [r.tabs.map(t => t.n).join(), r.tab, r.older, r.rows.map(x => x.state + (x.url ? ' pay' : '') + (x.paypal ? ' paypal' : ''))]; };
   assert.deepStrictEqual(await of(7), ['1,1,1,0', 'late', 0, ['sent pay']], 'late once its day has passed where the site is, not on the day itself, and that is what opens');
   assert.deepStrictEqual(await of(5, 'owed'), ['1,1,1,0', 'owed', 0, ['partly paypal']]); assert.deepStrictEqual(await of(6, 'paid'), ['1,1,1,0', 'paid', 0, ['partback paypal']]);
-  assert.deepStrictEqual(await of(1, 'owed'), ['1,1,1,0', 'owed', 1, ['partly paypal']], 'and how many the earlier platform kept without a number'); assert.deepStrictEqual(await of(8), ['0,0,0,0', 'owed', 0, []]);
+  assert.deepStrictEqual(await of(1, 'owed'), ['1,1,1,0', 'owed', 1, ['partly paypal']], 'and how many the earlier platform kept without a number'); assert.strictEqual((await s.inv.list({ id: 9, powers: ['maymanagebilling'] }, { tab: 'owed' })).older, 1, 'given that alone'); assert.deepStrictEqual(await of(8), ['0,0,0,0', 'owed', 0, []]);
   assert.deepStrictEqual((await s.inv.list({ id: 7 }, { tab: 'owed' })).tabs[0].sum, { CAD: 100 }, 'what is still owed'); assert.strictEqual(await s.inv.unpaid({ id: 7 }), 2);
   assert.deepStrictEqual([...(await s.inv.takenOf())], [['3', 6]], 'two each on the three that stand');
 });

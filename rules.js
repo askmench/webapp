@@ -10,7 +10,7 @@
 
    The code knows the measures, and what may follow, by the entities it is given (`when` and `does`), and none of the rules. Whoever changes a number in one, adds a line, writes
    one more or takes one away changes what the site does from then on, and no word of theirs is read for it. A line that means nothing here is said (`odd`), and a rule with
-   one holds nowhere: better no suggestion than one that left out a condition. Whose rules hold is for the caller to say (`by`): the site's own and an administrator's, never
+   one holds nowhere: better no suggestion than one that left out a condition. Whose rules hold is for the caller to say (`by`): the site's own, and those of whoever may change any intent (rights.js), never
    those of whoever happens to write one. */
 const mench = require('./ledger');
 const { MENTION } = require('./ids'), { LEADS } = require('./ledgerorder');

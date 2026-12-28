@@ -2,25 +2,26 @@
 // The sheet of an intent: a row for each member who answered it or each intent that answers, a column for each thing they say.
 'use strict';
 const mench = require('../ledger');
+const { may } = require('../rights');
 const answersOf = require('../answers'), leftmenu = require('../leftmenu'), ledgerOrder = require('../ledgerorder'), pub = require('../publish');
 const ID = require('../ids');
 
 const SHOWS = require('../numbers')({ rows: 'RowsInASheet', columns: 'ColumnsInASheet' });
-module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedOf, lookup, named, privateFields, q, tasks,
+module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, limitedOf, lookup, named, privateFields, q, tasks,
   typesNow }) => {
   // The sheet of an intent (the old platform's "sheet" and "list" apps). Down the side: the members the intent's limits name, or
   // with no limits whoever went through it. Across the top: the entities listed under the groups that pin the intent, and the intents
   // that mention those groups; with nothing pinned, the intents it leads to and the entities it mentions. A cell holds what that
   // member has under that column: a mark, a value, a written answer, the options they chose.
-  // The whole sheet is for the members in ADMINS. The intent's author gets the members and the columns that are intents of their
-  // own; what a member has under an entity (a name, a status) is for that member and the administrators. A private value, and
+  // The whole sheet is for whoever may read private values (rights.js). The intent's author gets the members and the columns that are intents of their
+  // own; what a member has under an entity (a name, a status) is for that member and for them. A private value, and
   // anything under the email and phone fields, is only ever reported as hidden.
   async function sheet(site, tag, me) {
     if (!me) return { locked: true };
-    const N = Number, admin = isAdmin(me), NONE = new Set();
+    const N = Number, all = may(me, 'MayReadPrivateValues'), NONE = new Set();
     const [p] = await mench.intents(q, { named: tag }, `p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title`);
     if (!p) return null;
-    if (N(p.creator) !== me.id && !admin && !(await tasks.adminOf(me, p))) return { locked: true, hashtag: p.hashtag };      // (a task's admins, the members it names with _@, read who went through it as its author does)
+    if (N(p.creator) !== me.id && !all && !(await tasks.adminOf(me, p))) return { locked: true, hashtag: p.hashtag };      // (a task's admins, the members it names with _@, read who went through it as its author does)
     const intent = N(p.id);
     // what the ledger itself lists under each of those groups
     const listed = await mench.links(q, { entity_in: [T.interactions, T.adds, T.domains, T.apps, T.sheetIntents, T.sheetEntities], entity_out: mench.SOME, alone: true, type: pub.INCLUDE }, 'entity_in AS grp, entity_out AS id');
@@ -72,7 +73,7 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedO
     // The author's own sheet: nothing a member keeps under an entity; and in a column that is an intent, an answer to an intent of the
     // author's own, or one given inside a sequence of the author's own (as when an application reuses someone else's question).
     const ownIntent = id => N(colIntents.get(id).creator) === me.id;
-    if (!admin) { hidden.entities = cols.filter(c => c[0] === 'u').length; cols = cols.filter(c => c[0] === 'p'); }
+    if (!all) { hidden.entities = cols.filter(c => c[0] === 'u').length; cols = cols.filter(c => c[0] === 'p'); }
      if (cols.length > SHOWS.columns) { hidden.more = cols.length - SHOWS.columns; cols = cols.slice(0, SHOWS.columns); }
     const entityCols = cols.filter(c => c[0] === 'u').map(c => c[1]), intentCols = cols.filter(c => c[0] === 'p').map(c => c[1]);
     const adders = under(T.adds), sums = new Set(entityCols.length && adders.length ? (await mench.links(q, { entity_in: adders, entity_out: entityCols, alone: true, type: pub.INCLUDE }, 'DISTINCT entity_out')).map(r => N(r.entity_out)) : []);
@@ -86,7 +87,7 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedO
     }
     if (intentCols.length && members.length) {
       for (const r of await mench.links(q, { intent_in: intentCols, entity_in: members, type: went, if: `NOT (l.type = ${T.choose} AND coalesce(l.num, 0) > 0)` }, 'l.type, l.entity_in, l.intent_in, l.intent_out, l.value, (SELECT x.creator FROM mench.intents x WHERE x.id = l.intent_out) AS top_by', 'l.id')) {      // (a choice with a number is one among new versions of the intent: versions.js)
-        if (!admin && !ownIntent(N(r.intent_in)) && N(r.top_by) !== me.id) continue;
+        if (!all && !ownIntent(N(r.intent_in)) && N(r.top_by) !== me.id) continue;
         const row = cells.get(N(r.entity_in)), key = 'p' + r.intent_in, cell = row[key] && row[key] !== 1 ? row[key] : {};
         const v0 = String(r.value || '').trim(), many = answersOf.unpack(v0), sg = !many && v0.includes('\n') ? agreements.parse(v0) : null, v = many ? answersOf.plain(v0) : sg && sg.drawn ? sg.name : v0;      // (several answers kept together read as their parts; a signature as its name)      // a drawn signature (apps/7660434.js) is its name here: the drawing is shown in Agreements
         if (v) cell.t = v.slice(0, 500);                                                 // a written answer: the latest one stands
@@ -97,12 +98,12 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedO
       const answers = await q(`SELECT l.intent_out, l.creator, b.id AS bid, left(b.body, 600) AS body FROM mench.links l JOIN mench.intents b ON b.id = l.intent_in AND b.creator = l.creator
           WHERE l.type = $1 AND l.intent_out = ANY($2) AND l.creator = ANY($3) AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.id`, [T.next, intentCols, members]), shut = await limitedOf(answers.map(r => r.bid));
       for (const r of answers) {
-        if (!admin && !ownIntent(N(r.intent_out))) continue;
+        if (!all && !ownIntent(N(r.intent_out))) continue;
         const row = cells.get(N(r.creator)), key = 'p' + r.intent_out, cell = row[key] && row[key] !== 1 ? row[key] : {};
         cell.r = shut.has(String(r.bid)) ? '' : String(r.body || '').trim(); texts.push(cell.r); row[key] = cell;
       }
     }
-    if (!admin) {                                          // an intent by someone else with nothing in it for this author is not a column of theirs
+    if (!all) {                                            // an intent by someone else with nothing in it for this author is not a column of theirs
       const bare = new Set(intentCols.filter(id => !ownIntent(id) && !members.some(m => cells.get(m)['p' + id] !== undefined)));
       hidden.intents = bare.size; cols = cols.filter(c => !bare.has(c[1]));
     }
@@ -129,7 +130,7 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedO
     const pn = list => list.map(x => tags.get(x)).filter(Boolean).map(h => '#' + h), un = list => list.map(g => (names.un.get(g) || {}).handle).filter(Boolean).map(h => '@' + h);
     const rule = [[allP, 'all', pn], [anyP, 'any', pn], [notAllP, 'notAll', pn], [notAnyP, 'notAny', pn], [allU, 'allU', un], [anyU, 'anyU', un], [notAllU, 'notAllU', un], [notAnyU, 'notAnyU', un]]
       .filter(([list]) => list.length).map(([list, how, name]) => ({ how, names: name(list) }));
-    return { hashtag: p.hashtag, title: say(p.title) || '#' + p.hashtag, admin, mine: N(p.creator) === me.id, rule, pinned: un(pins), columns,
+    return { hashtag: p.hashtag, title: say(p.title) || '#' + p.hashtag, all, mine: N(p.creator) === me.id, rule, pinned: un(pins), columns,
       rows: members.map(m => { const u = people.get(m); return { id: m, handle: u.handle, name: u.name || u.handle, cover: u.cover || '', c: cells.get(m) }; }),
       count: members.length, capped, hidden };
   }

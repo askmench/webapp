@@ -50,7 +50,7 @@ function world() {
   const p = { id: 500, handle: 'Superhost', name: 'Superhost', runs: true, runners: new Set([1]), conns: new Set([10]), listings: [{ id: 5, pid: 0 }] };
   const list = [{ id: 80, version: 80, hashtag: 'Late', name: 'Late check-out', when: '', how: 'Until 1 pm. Laundry is @LaundryPrice, bags from @BagsFrom.', scope: EVERY, listings: [] }, { id: 81, version: 81, hashtag: 'Towels', name: 'Towels', when: '', how: 'Leave the towels.', scope: EVERY, listings: [] }];
   const pub = { Say, lookup: async () => null, named: body => body.replace(/@21\b/g, '@GuestWants').replace(/@500\b/g, '@Superhost') };
-  const w = make({ q, pub, born: { idsOf: async () => ({ guestwants: 21, answerswhataguestwants: 22, skillfacts: 23 }) }, skills: { spacesOf: async () => [p], forSpace: async () => list }, limits: [ONLY], home: 2738 });
+  const w = make({ q, pub, born: { idsOf: async () => ({ guestwants: 21, answerswhataguestwants: 22, skillfacts: 23 }) }, skills: { spacesOf: async () => [p], forSpace: async () => list }, limits: [ONLY], byWhom: async () => [2738] });
   return { w, p, list, links };
 }
 const refused = async (pr, re) => { try { await pr; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.stack); assert.match(e.message, re); return; } assert.fail('it went through'); };

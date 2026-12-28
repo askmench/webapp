@@ -32,6 +32,7 @@
 // No AI is asked anything here. An intent that is brought in is written by the ledger's own writer (publish.js, writeOne)
 // and never handed to ai.wake: an import costs its member nothing.
 const mench = require('../ledger');
+const { may } = require('../rights');
 const together = require('../together');
 const { made } = require('../memory');
 const { ANSWERS } = require('../readers');
@@ -142,7 +143,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
 
   /* ---------- how much a member may bring in a day ---------- */
   const spent = new Map();                                   // member → { at, n }: read from the ledger once a minute, added to as this server writes
-  const capOf = async me => (admin(me) ? DAY$.admin : await fresh(me).catch(() => false) ? DAY$.fresh : DAY$.member);
+  const capOf = async me => (may(me, 'MayGoPastLimits') ? DAY$.admin : await fresh(me).catch(() => false) ? DAY$.fresh : DAY$.member);
   async function spentToday(me) {
     const had = spent.get(me.id);
     if (had && Date.now() - had.at < 60000) return had.n;

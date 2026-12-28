@@ -37,12 +37,12 @@
 //                     the entities above it is its company is said by its link under @PMSCompanyOf, whose number is that
 //                     entity's id. What an import creates is placed under the connection alone: the connection is what sits under the site, the company and its member (apps/3900164.pmsimport.js)
 //   who belongs       a member belongs to a company when the company's side placed them under it: an Include link from
-//                     the company to the member written by an administrator or by whoever made the company's entity. A
+//                     the company to the member written by whoever runs it or made the company's entity. A
 //                     link a member wrote themself (signing up on a site writes one) does not count. Whoever made the
 //                     company's entity belongs to it too
 //   who reads         the member who made a connection, and the members who belong to its company: they see what it
 //                     brought in and open it, and nothing else. They do not see its credentials, and cannot preview,
-//                     import, update, schedule or remove it. This holds while the app itself is still for administrators
+//                     import, update, schedule or remove it. This holds while the app itself is still for some
 //   an update         the same kinds as the last import, without a preview: when the member presses Update, or by itself
 //                     when the member placed the connection under an option of @PMSUpdateSchedule (every hour, every day).
 //                     A run with nothing changed writes nothing
@@ -53,8 +53,8 @@
 //                     in, found by the PMS's own id for it. One that no such connection holds is left out, and named
 //   its settings      the few things such a tool is steered by (a listing's base, minimum and maximum price, and whether
 //                     it sends prices to the PMS) are asked for when they are needed, and changed from here: the change
-//                     is shown old beside new, and sent only when an administrator confirms it there. Then the tool is
-//                     read again and the ledger takes what it holds; and the administrator's approval is a link of their
+//                     is shown old beside new, and sent only when whoever may connect apps confirms it there. Then the tool is
+//                     read again and the ledger takes what it holds; and their approval is a link of their
 //                     own, from @PMSPriceChanges to the listing, whose value says what changed
 //
 //   a messaging app   holds phone numbers, and what is said through them (Twilio, apps/42935.js; WhatsApp, apps/20382.js). Its connection is made, previewed, imported and updated like any other: its numbers are
@@ -63,7 +63,7 @@
 //                     `take` below: one record, written as a whole run would write it. Read and write, for such an app,
 //                     is what lets a text, a call or an answer be sent, and a number be switched over (`sends`)
 //
-// Who: the member who made a connection. While @PMSImporter sits under a superpower, only administrators; unlink it there
+// Who: the member who made a connection. While @PMSImporter sits under a superpower, whoever was given @MayConnectApps (rights.js); unlink it there
 // and every member may connect their own.
 'use strict';
 const mench = require('../ledger');
@@ -142,7 +142,7 @@ const HOUR = require('../numbers')({ searches: 'SearchesOfAnImportAnHour', tries
   prices: 'PriceChangesAnHour', changes: 'ChangesSentToAConnectionAnHour' });
 const READS = require('../numbers')({ rest: 'MinutesBetweenReadsOfTheRest', grace: ['MinutesAMissedReadIsMadeUp', 60000], glance: ['MinutesBetweenLooksAtListings', 60000],
   lost: 'MissingRecordsAskedForAtOnce' });
-module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(), adapters = [], task = null, settled = null, tell = null, told = async () => {}, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 0, speed = 1, siteOf = async () => null, spaceOrder = async () => (await spaces.now()).tops, hookBase = '', syncs = true }) => {
+module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, action) => rights.may(me, action), who: whoMay, adapters = [], task = null, settled = null, tell = null, told = async () => {}, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 0, speed = 1, siteOf = async () => null, spaceOrder = async () => (await spaces.now()).tops, hookBase = '', syncs = true }) => {
   const { Say, Refuse } = pub;
   const tries = often(Infinity, { now });                    // pairs tried an hour by one member: a wrong pair is not guessed at
   const looks = often(Infinity, { now });                    // previews an hour by one member: each costs the PMS a few hundred requests
@@ -172,7 +172,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function gated(app) {
     return !!app && (await mench.links(q, { with: { u: 'entity_in' }, entity_out: app, type: INCLUDE, alone: true, if: `${BORN('u')} LIKE 'superpowerof%'` }, '1', '', 1)).length > 0;
   }
-  const allowed = async (me, at) => !!me && (admins.has(me.id) || rights.may(me, 'MayConnectApps') || !(await gated(at.pmsimporter)));
+  const allowed = async (me, at) => !!me && (await asks(me, 'MayConnectApps') || !(await gated(at.pmsimporter)));
 
   // The groups of apps (PMS apps, email apps, hospitality finance apps, and more to come, each behind a dropdown of its own): the
   // lists the ledger places under @ConnectorGroups, in its order (apps/3900164.connectors.js). Before that list is written, and
@@ -199,7 +199,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const fields = rows.length && at.pmscredentials ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: rows.map(r => r.id), type: INCLUDE, alone: true, if: `EXISTS (SELECT 1 FROM mench.links s WHERE s.entity_in = :pmscredentials AND s.entity_out = l.entity_out AND s.type = :include AND ${LIVE('s')})`, given: { pmscredentials: at.pmscredentials, include: INCLUDE } }, `l.entity_in AS pms, l.value AS says, ${WORD('u')}`, ledgerOrder.UNDER('l')) : [];
     // the apps somebody has asked for, each on @ConnectorRequests with the task that reviews it
     const asked = new Set(rows.length && at.connectorrequests ? (await mench.links(q, { entity_in: at.connectorrequests, type: INCLUDE, alone: true }, 'l.entity_out AS id')).map(x => N(x.id)) : []);
-    // and what an administrator decided of it: approved (its connector is being built) or declined
+    // and what was decided of it: approved (its connector is being built) or declined
     const under = async list => new Set(rows.length && list ? (await mench.links(q, { entity_in: list, type: INCLUDE, alone: true }, 'l.entity_out AS id')).map(x => N(x.id)) : []);
     const approved = await under(at.connectorapproved), declined = await under(at.connectordeclined);
     return rows.map(r => {
@@ -388,9 +388,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function companies(site, me, text) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids();
-    if (!(await allowed(me, at))) throw new Refuse(Sx('SayThisAppIsOpenToAdministratorsForNow', "This {app} is open to {administrators} for now"));
+    if (!(await allowed(me, at))) throw new Refuse(rights.refused());
     if (!searches(me.id, HOUR.searches)) throw new Say(Sx('SayThatIsALotOfSearchesInOneHourTryAgainALittle6652', "That is a lot of searches in one hour. Try again a little later"));
-    const typed = oneLine(String(text || '').replace(/^@/, ''), 60), isAdmin = admins.has(me.id), p = await spaces.now(), { opens } = await spaces.of(me);
+    const typed = oneLine(String(text || '').replace(/^@/, ''), 60), p = await spaces.now(), { opens, boss } = await spaces.of(me);
     const COLS = `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about`;
     const line = (list, out = []) => { for (const id of list) { if (opens.has(id) && !p.byId.get(id).archived) out.push(id); line(p.byId.get(id).kids, out); } return out; }, theirs = typed.length < 2 ? line(await spaceOrder(me)).slice(0, 30) : [];
     const rows = typed.length < 2 ? (theirs.length ? await mench.entities(q, { id: theirs, given: { theirs } }, `${COLS}, true AS belongs`, 'array_position(:theirs::bigint[], u.id)') : [])
@@ -398,15 +398,15 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         WHERE ${COMPANY_OK('u', '$1', '$2')} AND (lower(coalesce(u.name, '')) LIKE $4 OR lower(u.handle) LIKE $4)
         ORDER BY (lower(coalesce(u.name, '')) = $5 OR lower(u.handle) = $5) DESC, (lower(coalesce(u.name, '')) LIKE $6 OR lower(u.handle) LIKE $6) DESC, length(coalesce(u.name, u.handle)), u.id LIMIT 40`,
       [me.id, at.pmsconnections, [...opens], '%' + typed.toLowerCase().replace(/[%_\\]/g, m => '\\' + m) + '%', typed.toLowerCase(), typed.toLowerCase().replace(/[%_\\]/g, m => '\\' + m) + '%', [...p.byId.keys()]]);
-    // the ones the member opens first; an administrator may choose any, and is placed under it; anyone else only their own
-    const out = rows.map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover, about: oneLine(u.about, 160), belongs: u.belongs === true, can: u.belongs === true || isAdmin }));
+    // the ones the member opens first; whoever runs every space may choose any, and is placed under it; anyone else only their own
+    const out = rows.map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover, about: oneLine(u.about, 160), belongs: u.belongs === true, can: u.belongs === true || boss }));
     // with nothing typed, the member's personal space first: a connection made for it is read by them alone
     const [self] = typed.length < 2 ? await mench.entities(q, { id: me.id }, `handle, coalesce(cover, '') AS cover`) : [];
     const personal = self ? [{ handle: self.handle, name: Sx('SayPersonalJustYou2egs', "Personal: just you"), cover: self.cover, about: Sx('SayYourOwnSpaceWhatThisConnectionBringsInIsRead5z94', "Your own {space}: what this {connection} brings in is read by you alone"), belongs: true, can: true, personal: true }] : [];
     return { ok: true, typed, companies: [...personal, ...out.filter(c => c.belongs), ...out.filter(c => !c.belongs)].slice(0, typed.length < 2 ? 31 : 10) };
   }
-  // The company a member asks for, checked: a space they open, or an entity of theirs that stands as one from then on. An
-  // administrator who does not open it is placed under it when it is chosen (`place`), which is theirs to do for anyone.
+  // The company a member asks for, checked: a space they open, or an entity of theirs that stands as one from then on. Whoever
+  // runs every space and does not open it is placed under it when it is chosen (`place`), which is theirs to do for anyone.
   async function companyFor(me, at, handle) {
     const want = String(handle || '').replace(/^@/, '').trim();
     if (!want) throw new Say(Sx('SayChooseTheSpaceThisConnectionImportsFor', "Choose the {space} this {connection} imports for"));
@@ -414,15 +414,15 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!u) throw new Say(Sx('SayNoEntityIsCalled2wx3', "No {entity} is called @{}", want.slice(0, 60)));
     if (N(u.id) === me.id) return { id: me.id, handle: u.handle, name: u.name || u.handle, cover: u.cover, personal: true, place: false };      // your personal space: read by you alone
     if (!u.fits) throw new Say(Sx('SayCannotStandAsASpace7dnk', "@{} cannot stand as {a space}", u.handle));
-    const p = await spaces.now(), theirs = p.byId.has(N(u.id)) ? (await spaces.of(me)).opens.has(N(u.id)) : N(u.creator) === me.id;
-    if (!theirs && !admins.has(me.id)) throw new Say(Sx('SayYouDoNotBelongToAnAdministratorPlacesYouUnde02f4', "You do not belong to @{}. {An administrator} places you under it first", u.handle));
+    const p = await spaces.now(), how = await spaces.of(me), theirs = p.byId.has(N(u.id)) ? how.opens.has(N(u.id)) : N(u.creator) === me.id;
+    if (!theirs && !how.boss) throw new Say(Sx('SayYouDoNotBelongToWhoeverRunsItPlacesYouUnderI13h4', "You do not belong to @{}. Whoever runs it places you under it first", u.handle));
     return { id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover, place: !theirs };
   }
   // The links that say a connection imports for a company: the connection under the company (unless the company is its
-  // site's own entity, where it already is), which of them is its company, and the member under the company where an
-  // administrator was not yet. Inside the change that makes the connection, or one of its own.
+  // site's own entity, where it already is), which of them is its company, and the member under the company where whoever runs
+  // every space was not yet. Inside the change that makes the connection, or one of its own.
   async function companyLinks(run, site, me, at, conn, company) {
-    if (company.place) await add(run, site, me.id, INCLUDE, { entity_in: company.id, entity_out: me.id, value: 'member' });      // an administrator who did not belong yet: placed under it by their own hand, which is what counts for anyone (and said in words, which is what counts under a site's entity)
+    if (company.place) await add(run, site, me.id, INCLUDE, { entity_in: company.id, entity_out: me.id, value: 'member' });      // who runs every space and did not belong yet: placed under it by their own hand, which is what counts for anyone (and said in words, which is what counts under a site's entity)
     if (!(await mench.links(run, { entity_in: company.id, entity_out: conn, type: INCLUDE, alone: true }, '1', '', 1)).length) await add(run, site, me.id, INCLUDE, { entity_in: company.id, entity_out: conn });
     await add(run, site, me.id, INCLUDE, { entity_in: at.pmscompanyof, entity_out: conn, num: company.id });
     // and under the member who made it: with its site and its company, the three a connection is linked to
@@ -472,7 +472,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       const reads = async ids => new Set([...(await spaces.readers([...ids], { only: true })).keys()].filter(id => id !== me.id)), was = await reads(now$), will = await reads(want.keys()), lost = [...was].filter(id => !will.has(id)), gained = [...will].filter(id => !was.has(id)).length;
       if (out.length && body.confirmed !== true) {
         const seen = new Set([...opens].flatMap(id => [...p.byId.get(id).people.keys()])), named = lost.filter(id => boss || seen.has(id)).slice(0, 5);
-        return { ok: false, leaves, lost: lost.length, names: [...(await entitiesSaid(named)).values()].map(u => u.name), platform: (out.includes(N(home)) && admins.has(me.id) && await assigned(me, conn).catch(() => false)) || undefined };
+        return { ok: false, leaves, lost: lost.length, names: [...(await entitiesSaid(named)).values()].map(u => u.name), platform: (out.includes(N(home)) && await asks(me, 'MayChooseSiteConnections') && await assigned(me, conn).catch(() => false)) || undefined };
       }
       await write(async run => {
         const has = await mench.links(run, { entity_in: at.pmscompanyof, entity_out: conn.id, creator: conn.creator, type: INCLUDE, alone: true }, 'id, num', 'id');
@@ -535,7 +535,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids();
     if (!at.pmsimporter || !at.pmsconnections || !at.pmsaccesstoken || !at.pmsaccount || !at.pmscompanyof) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
-    if (!(await allowed(me, at))) throw new Refuse(Sx('SayThisAppIsOpenToAdministratorsForNow', "This {app} is open to {administrators} for now"));
+    if (!(await allowed(me, at))) throw new Refuse(rights.refused());
     const all = await pmss(at), want = String(body.pms || '').replace(/^@/, '').toLowerCase(), pms = all.find(p => p.handle.toLowerCase() === want);
     if (!pms) throw new Say(Sx('SayThatIsNotOneOfTheAppsListedHere', "That is not one of the {apps} listed here"));
     if (!pms.asks.length) throw new Say(Sx('SayCannotBeConnectedYet2t1g', "@{} cannot be connected yet", pms.handle));
@@ -634,14 +634,14 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   }
 
   // The first request for an app that is not built yet. The task is the requester's own intent, private to them and to the
-  // site's administrators, given to each administrator and due the day it was asked. It names the app, the connection and
+  // members who may decide it (@MayApproveConnectors, rights.js), given to each of them and due the day it was asked. It names the app, the connection and
   // its company, and what the member said they need; never a key. The app is then placed under @ConnectorRequests with
   // the task's hashtag, which is how the next request knows it is not the first.
   // A task that could not be written leaves no mark, so the next request writes it.
   const reviewing = new Set();
   const dayFor = said => { const t = new Date(now()), m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(said || '')), d = m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : NaN;
     return m && Math.abs(d - Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate())) <= 86400000 ? m[0] : t.toISOString().slice(0, 10); };      // the member's own day, where the page said it and it is a day near the server's
-  // (the task carries the two choices, as a poll carries its options; each administrator is emailed as it is written
+  // (the task carries the two choices, as a poll carries its options; each of them is emailed as it is written
   // (`tell.requested`, the server's); being given the task is their notification. What they choose is read by decide(),
   // below)
   const choices = () => [Sx('SayYesApprove18ta', "Yes, approve"), Sx('SayNoDecline49v4', "No, decline")];
@@ -650,7 +650,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     reviewing.add(pms.id);
     try {
       if ((await mench.links(q, { entity_in: at.connectorrequests, entity_out: pms.id, type: INCLUDE, alone: true }, '1', '', 1)).length) return {};
-      const people = admins.size ? await mench.entities(q, { id: [...admins] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`, 'id') : [];
+      const deciders = await whoMay('MayApproveConnectors'), people = deciders.length ? await mench.entities(q, { id: deciders }, `id, handle, coalesce(nullif(name, ''), handle) AS name`, 'id') : [];
       if (!people.length) return {};
       const [list] = await mench.entities(q, { id: at.connectorrequests }, 'handle');
       // what they said they need, as plain words: a name or a hashtag in it is not made a reference of the task
@@ -673,7 +673,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       log('[pms] the first request for @' + pms.handle + ': task #' + done.hashtag + ' given to ' + people.map(p => '@' + p.handle).join(', ') + ', with the choice to approve or decline');
       moved();
       if (tell && tell.requested) tell.requested(site, { app: { handle: pms.handle, name: pms.name, about: pms.about || '' }, by: { id: me.id, handle: me.handle }, connection: kept.connection, space: company.handle, need, gave, left, task: done.hashtag, admins: people.map(p => ({ id: N(p.id), handle: p.handle, name: p.name })) })
-        .catch(e => log('[pms] the administrators were not emailed the request for @' + pms.handle + ': ' + String(e && e.message).slice(0, 200)));
+        .catch(e => log('[pms] who decides was not emailed the request for @' + pms.handle + ': ' + String(e && e.message).slice(0, 200)));
       return { first: true, task: done.hashtag };
     } catch (e) { log('[pms] the task that reviews the first request for @' + pms.handle + ' was not written: ' + String(e && e.message).slice(0, 200)); return {}; }
     finally { reviewing.delete(pms.id); }
@@ -681,15 +681,15 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // What whoever may approve connectors (@MayApproveConnectors) chose in such a task: asked after every choice they make anywhere
   // (the server's /api/step), so it answers null at once for an intent that reviews no request. Yes places the app under
   // @ApprovedConnectors; No places it under @DeclinedConnectors and takes its request back, so the next request for it is
-  // reviewed anew. A choice changed is followed: the other placement is voided. Written as the administrator who chose.
+  // reviewed anew. A choice changed is followed: the other placement is voided. Written as whoever chose.
   async function decide(site, me, intent) {
     const at = await ids(), tagOf = String(intent || '').replace(/^#/, '');
-    if (!me || !(admins.has(N(me.id)) || rights.may(me, 'MayApproveConnectors')) || !at.connectorrequests || !at.connectorapproved || !at.connectordeclined || !tagOf) return null;
+    if (!(await asks(me, 'MayApproveConnectors')) || !at.connectorrequests || !at.connectorapproved || !at.connectordeclined || !tagOf) return null;
     const find = async list => (await mench.links(q, { entity_in: list, type: INCLUDE, alone: true, if: 'lower(l.value) = lower(:x)', given: { x: '#' + tagOf } }, 'l.id, l.entity_out AS app, l.creator', 'l.id DESC', 1))[0];
     const req = await find(at.connectorrequests), was = req ? null : (await find(at.connectordeclined)) || null;
     if (!req && !was) return null;
     const appId = N((req || was).app);
-    // the choice as it stands: the option this administrator picked, the first of the task's two being Yes
+    // the choice as it stands: the option this member picked, the first of the task's two being Yes
     const [p] = await mench.intents(q, { named: tagOf }, 'id, hashtag, creator');
     if (!p) return null;
     const options = await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'p.id', ledgerOrder.LEADS('l'));
@@ -834,19 +834,19 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function mine(me, handle) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids();
-    if (!(await allowed(me, at))) throw new Refuse(Sx('SayThisAppIsOpenToAdministratorsForNow', "This {app} is open to {administrators} for now"));
+    if (!(await allowed(me, at))) throw new Refuse(rights.refused());
     const all = await pmss(at), want = String(handle || '').replace(/^@/, '').toLowerCase(), conn = (await connectionsOf(me, at, all)).find(c => c.handle.toLowerCase() === want);
     if (!conn) throw new Say(Sx('SayThatIsNotOneOfYourConnections', "That is not one of your {connections}"));
     return { at, conn, own: { id: conn.site } };
   }
 
-  // What a connection's listings say of licensing, read straight from its PMS and answered to the member who asks, an
-  // administrator signed in on the site. Every listing in full, every path whose name speaks of a license, a permit, a
+  // What a connection's listings say of licensing, read straight from its PMS and answered to the member who asks, one who
+  // may connect apps, signed in on the site. Every listing in full, every path whose name speaks of a license, a permit, a
   // regulation, a registration or compliance, with its value, and how many listings hold each. Nothing is written or logged. A
   // list of objects that name their channel (integrations: airbnb2, bookingCom...) is shown by it.
   const LICENSE_WORDS = /licen[cs]|permit|regulat|registr|complian|legal/i;
   async function licenseFields(site, me, handle, most = 400) {
-    if (!me || !me.admin || me.viaKey) throw new Refuse(Sx('SayThisAppIsOpenToAdministratorsForNow', "This {app} is open to {administrators} for now"));
+    rights.needs(me && !me.viaKey ? me : null, 'MayConnectApps');
     const { at, conn } = await mine(me, handle);
     const c = await clientOf(site, me, at, conn), paths = new Map(), rows = [];
     const keyOf = k => /^[0-9a-f]{24}$/i.test(k) ? '{id}' : /^\d+$/.test(k) ? '{n}' : String(k).slice(0, 60);
@@ -1214,7 +1214,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function customFieldsAll(site, me) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids();
-    if (!(await allowed(me, at))) throw new Refuse(Sx('SayThisAppIsOpenToAdministratorsForNow', "This {app} is open to {administrators} for now"));
+    if (!(await allowed(me, at))) throw new Refuse(rights.refused());
     const all = await pmss(at), conns = (await connectionsOf(me, at, all)).filter(c => c.pms && c.pms.adapter && offers(c.pms.adapter).some(k => (M.KINDS[k.born] || {}).as === 'field'));
     const named = await kindsNamed(at), kinds = new Map();
     for (const c of conns) {
@@ -1663,7 +1663,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function occupancy(site, me, query = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids();
-    if (!(await allowed(me, at))) throw new Refuse(Sx('SayThisAppIsOpenToAdministratorsForNow', "This {app} is open to {administrators} for now"));
+    if (!(await allowed(me, at))) throw new Refuse(rights.refused());
     const all = await pmss(at), conns = (await connectionsOf(me, at, all)).filter(c => c.pms && c.pms.adapter && typeof c.pms.adapter.performance === 'function');
     if (!conns.length) throw new Say(Sx('SayNoneOfYourConnectionsIsToAPricingToolThatSay4iig', "None of your {connections} is to a pricing tool that says how booked its {listings} are"));
     const E = await engine.ids();
@@ -1731,20 +1731,20 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       tags: [...tagsSeen.values()].sort((a, b) => (b.pricing + b.pms) - (a.pricing + a.pms) || a.name.localeCompare(b.name)).slice(0, 300) };
   }
 
-  /* ---------- a pricing tool's settings: asked for when they are needed, changed once an administrator approves ---------- */
+  /* ---------- a pricing tool's settings: asked for when they are needed, changed once whoever may connect apps approves ---------- */
   // Each night's price stays in the pricing tool. What it is steered by (a listing's base, minimum and maximum price, and
   // whether it sends prices to the PMS) is read when it is needed and changed from here.
   //   body: { connection, listing }                     what the tool holds for this listing right now. Nothing is written
   //         { ..., set: { BasePrice, MinPrice, ... } }   the change, old beside new. Nothing is sent and nothing is written
-  //         { ..., set, seen, confirmed: true }          sent, by an administrator who is signed in on the site, and only when
+  //         { ..., set, seen, confirmed: true }          sent, by whoever may connect apps, signed in on the site, and only when
   //                                                      the tool still holds what the change was shown against (`seen`).
   //                                                      Then the tool is read again, the ledger takes what it holds through
   //                                                      the path an update takes, and the approval is written as a link of
-  //                                                      the administrator's own from @PMSPriceChanges to the listing
+  //                                                      the member's own from @PMSPriceChanges to the listing
   const sends = often(Infinity, { now }), asked = often(Infinity, { now });      // changes sent, and listings asked about, an hour by one member: each costs the tool a request
   const changing = new Set();                                 // the connections a change is being sent through right now: no import or update of one starts until it is written
   const shown = v => v === undefined || v === null ? '' : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v);
-  // The changes an administrator approved for a listing through this connection, newest first: who, when, and what changed.
+  // The changes a member confirmed for a listing through this connection, newest first: who, when, and what changed.
   async function approvedOf(at, conn, obj) {
     if (!at.pmspricechanges) return [];
     const rows = await mench.links(q, { entity_in: at.pmspricechanges, entity_out: obj, type: INCLUDE, alone: true }, 'l.id, l.value, l.creator, (SELECT bc.time FROM mench.chains bc WHERE bc.id = l.id) AS at', 'l.id DESC', 40);
@@ -1770,8 +1770,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const named = await entitiesSaid([...E.field.values()]), word$ = k => { const u = named.get(E.field.get(k)) || {}; return { key: k, handle: u.handle || '', name: u.name || k, cover: u.cover || '' }; };
     const holding = r => [...new Set([...tool.fields.map(f => f.key), ...Object.keys(r.fields || {})])].filter(k => E.field.get(k) && (tool.fields.some(f => f.key === k) || shown(r.fields[k]) !== ''))
       .map(k => ({ ...word$(k), value: shown(r.fields[k]), sets: (tool.fields.find(f => f.key === k) || {}).is || undefined }));
-    const admin = admins.has(me.id) && !me.viaKey;            // who may send a change: an administrator signed in on the site. A key prepares one, and no more
-    const base = { ok: true, connection: conn.handle, app: conn.pms.name, listing: held.handle, may: admin, holds: holding(rec) };
+    const sender = rights.may(me, 'MayConnectApps') && !me.viaKey;            // who may send a change: whoever may connect apps, signed in on the site. A key prepares one, and no more
+    const base = { ok: true, connection: conn.handle, app: conn.pms.name, listing: held.handle, may: sender, holds: holding(rec) };
     if (!body.set || typeof body.set !== 'object') return { ...base, changes: await approvedOf(at, conn, held.obj) };
     // what is asked for: only what this tool lets be changed, each read as what it is
     const want = {};
@@ -1785,10 +1785,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const wrong = review.length ? tool.wrong({ ...rec.fields, ...want }) : '';
     if (wrong) throw new Say(wrong);
     if (body.confirmed !== true) return { ...base, review };
-    // sending it: an administrator, on the site, to what was shown
-    if (me.viaKey) throw new Refuse(Sx('SayAChangeIsConfirmedByAnAdministratorSignedInO6h62', "A change is confirmed by {an administrator} signed in on the {site}, not through a key"));
+    // sending it: who may, on the site, to what was shown
+    if (me.viaKey) throw new Refuse(Sx('SayAChangeIsConfirmedSignedInOnTheSiteNotThroug1ohy', "A change is confirmed signed in on the {site}, not through a key"));
     { const perms = await permsOf(at, conn); if (perms.size && (perms.get('Listings') || {}).perm !== 'write') throw new Say(Sx('SayThisConnectionOnlyReadsFromOpenItsDetailsInC39iu', "This {connection} only reads from {}. Open its details in {Connectors} and choose {Read} and write first", conn.pms.name)); }
-    if (!admin) throw new Refuse(Sx('SayOnlyAnAdministratorSendsAChangeTo8foj', "Only {an administrator} sends a change to {}", conn.pms.name));
+    if (!sender) throw new Refuse(rights.refused());
     if (!review.length) throw new Say(Sx('SayNothingWouldChangeAlreadyHoldsThis5eo7', "Nothing would change: {} already holds this", conn.pms.name));
     const r = runs.get(conn.id);
     if (r && r.state === 'running') throw new Say(Sx('SayWaitForWhatIsUnderWayOnThisConnectionToFinis7r5w', "Wait for what is under way on this {connection} to finish first"));
@@ -1808,7 +1808,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       let after = null; try { after = await tool.read(client, held.id); } catch (e) { if (!(e instanceof PmsError)) throw e; }
       const took = [], kept = [];
       for (const c of review) { const has = after ? shown(after.fields[c.key]) : ''; (after && has === c.to ? took : kept).push({ ...c, holds: has }); }
-      // the approval, on the ledger as the administrator's own link: what changed, and what was asked for and not taken
+      // the approval, on the ledger as the member's own link: what changed, and what was asked for and not taken
       const lines = [...took.map(c => c.name + ': ' + (c.from || Sx('SayNothing4bon', "nothing")) + ' → ' + c.to), ...kept.map(c => after ? Sx('SayWasAskedForAndHolds8brw', "{}: {} was asked for, and {} holds {}", c.name, c.to, conn.pms.name, c.holds || Sx('SayNothing4bon', "nothing")) : Sx('SayWasAskedForAndCouldNotBeReadAfterwards8pmj', "{}: {} was asked for, and {} could not be read afterwards", c.name, c.to, conn.pms.name))];
       await write(async run => { await add(run, own, me.id, INCLUDE, { entity_in: at.pmspricechanges, entity_out: held.obj, value: (lines.join('\n')) }); });
       let chains = 0;
@@ -1868,12 +1868,12 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!asked(me.id, HOUR.asked)) throw new Say(Sx('SayThatIsALotOfAskingInOneHourTryAgainALittleLa92y6', "That is a lot of asking in one hour. Try again a little later"));
     try { return await client.prices(where, from, to); } catch (e) { if (e instanceof PmsError) throw new Say(e.message + (e.said ? ': ' + e.said : '')); throw e; }
   }
-  /* Single nights of a listing changed at its pricing tool, in two steps, as its settings are: first what it would be, then, confirmed by an administrator, sent. body: { connection, listing,
+  /* Single nights of a listing changed at its pricing tool, in two steps, as its settings are: first what it would be, then, confirmed, sent. body: { connection, listing,
      nights: [{ day, pct, stay }], reason, confirmed }: so much less or more than the price the tool works out, and the shortest stay. A night that has a price or a rule of its own there stays as
      it is (`own`), and one at the lowest price the listing may have cannot cost less (`low`): of such a one only the shortest stay changes. Gives { app, may, nights: [{ day, pct, stay, price,
      after }], own, low, min, currency }, and `sent`: how many the tool took */
   async function nights(site, me, body) {
-    const { at, conn, own, held, where, client } = await toolOf(me, body.connection, body.listing), app = conn.pms.name, admin = admins.has(me.id) && !me.viaKey, say = e => new Say(e.message + (e.said ? ': ' + e.said : ''));
+    const { at, conn, own, held, where, client } = await toolOf(me, body.connection, body.listing), app = conn.pms.name, sender = rights.may(me, 'MayConnectApps') && !me.viaKey, say = e => new Say(e.message + (e.said ? ': ' + e.said : ''));
     if (!client.override) throw new Say(Sx('SayHasNothingThatIsChangedFromHere57qw', "{} has nothing that is changed from here", app));
     const want = (Array.isArray(body.nights) ? body.nights : []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.day))).map(x => ({ day: String(x.day), pct: Math.max(-75, Math.min(300, Math.round(N(x.pct) || 0))), stay: Math.max(0, Math.min(60, Math.round(N(x.stay) || 0))) })).filter(x => x.pct || x.stay).sort((a, b) => a.day < b.day ? -1 : 1);
     if (!want.length) throw new Say(Sx('SayNoNightIsLeftToChange', "No night is left to change"));
@@ -1882,10 +1882,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     try { kept = await client.overridden(where, from, to); rec = await conn.pms.adapter.settings.read(client, held.id); costs = await client.prices(where, from, to).catch(e => { if (e instanceof PmsError) return { nights: [], currency: '' }; throw e; }); } catch (e) { if (e instanceof PmsError) throw say(e); throw e; }
     const price = new Map(costs.nights.map(x => [x.day, x.price])), min = N(rec && rec.fields && rec.fields.MinPrice) || 0, free = want.filter(x => !kept.has(x.day));
     const at$ = x => { const p = price.get(x.day), after = p && x.pct ? Math.max(x.pct < 0 ? Math.min(min, p) : 0, Math.round(p * (1 + x.pct / 100))) : p; return p && x.pct && after === p ? { ...x, pct: 0, price: p, after: p, low: true } : { ...x, price: p, after }; }, all = free.map(at$), left = all.filter(x => x.pct || x.stay);
-    const out = { ok: true, connection: conn.handle, app, listing: held.handle, may: admin, nights: left, own: want.length - free.length, low: all.filter(x => x.low).length || undefined, min: min || undefined, currency: costs.currency };
+    const out = { ok: true, connection: conn.handle, app, listing: held.handle, may: sender, nights: left, own: want.length - free.length, low: all.filter(x => x.low).length || undefined, min: min || undefined, currency: costs.currency };
     if (body.confirmed !== true) return out;
-    if (me.viaKey) throw new Refuse(Sx('SayAChangeIsConfirmedByAnAdministratorSignedInO6h62', "A change is confirmed by {an administrator} signed in on the {site}, not through a key"));
-    if (!admin) throw new Refuse(Sx('SayOnlyAnAdministratorSendsAChangeTo8foj', "Only {an administrator} sends a change to {}", app));
+    if (me.viaKey) throw new Refuse(Sx('SayAChangeIsConfirmedSignedInOnTheSiteNotThroug1ohy', "A change is confirmed signed in on the {site}, not through a key"));
+    if (!sender) throw new Refuse(rights.refused());
     { const perms = await permsOf(at, conn); if (perms.size && (perms.get('Listings') || {}).perm !== 'write') throw new Say(Sx('SayThisConnectionOnlyReadsFromOpenItsDetailsInC39iu', "This {connection} only reads from {}. Open its details in {Connectors} and choose {Read} and write first", app)); }
     if (!left.length) throw new Say(Sx('SayNoNightIsLeftToChange', "No night is left to change"));
     if (!sends(me.id, HOUR.prices)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
@@ -2081,26 +2081,26 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return rows.map(r => connOf(r, all));
   }
   // The home site's space stands for the whole platform. Which connection a site uses is apps/3900164.siteuses.js's to
-  // say, so this file only tells whoever listens (server.js) that an administrator assigned a connection to the home
+  // say, so this file only tells whoever listens (server.js) that a connection was assigned to the home
   // space, or took it out. Never in the way of the sharing itself. Told neither (`on` left out), it answers whether every
   // site uses this one now.
   let assigned = async () => false;
   const onHome = fn => { assigned = fn; };
-  const tellHome = async (me, conn, on) => { if (!N(home) || !me || !admins.has(me.id)) return; try { await assigned(me, conn, on); } catch (e) { log('[spaces] connection ' + conn.id + ' was ' + (on ? 'assigned to' : 'taken out of') + ' the home space, and the home site was not told: ' + String(e && e.message).slice(0, 160)); } };
+  const tellHome = async (me, conn, on) => { if (!N(home) || !(await asks(me, 'MayChooseSiteConnections'))) return; try { await assigned(me, conn, on); } catch (e) { log('[spaces] connection ' + conn.id + ' was ' + (on ? 'assigned to' : 'taken out of') + ' the home space, and the home site was not told: ' + String(e && e.message).slice(0, 160)); } };
   // The spaces that stand from the start, and who belongs to them (same message: "add MENCH as a project and
   // TalkToGenie as a project, along with Superhost Management ... I belong to all those three projects with on-chain
   // links"). Each is placed under @Spaces where it is not yet, and each member is placed under each with a link
-  // that says `member`. Written as `by` (an administrator), once: a second start finds every link there and writes
+  // that says `member`. Written as `by` (who may run every space), once: a second start finds every link there and writes
   // nothing.
   async function stand(site, { spaces = [], members = [], by = '' } = {}) {
     const at = await ids();
     if (!at.workspaces || !spaces.length) return 0;
     const find = async h => (await q(`SELECT id, handle FROM mench.entities WHERE ${typeof h === 'number' ? 'id = $1' : 'lower(handle) = lower($1)'} ORDER BY id LIMIT 1`, [h]))[0];
-    const who = by ? await find(by) : null;
-    if (!who || !admins.has(N(who.id))) { log('[spaces] the standing spaces were not written: @' + by + ' is not an administrator on this ledger'); return 0; }
+    const who = by ? await find(by) : null, bosses = await whoMay('MayRunEverySpace');
+    if (!who || !bosses.map(N).includes(N(who.id))) { log('[spaces] the standing spaces were not written: @' + by + ' may not run every space on this ledger'); return 0; }
     const ps = (await Promise.all(spaces.map(find))).filter(Boolean), ms = (await Promise.all(members.map(find))).filter(Boolean);
     const placed = (run, p) => mench.links(run, { entity_in: at.workspaces, entity_out: p.id, type: INCLUDE, alone: true }, '1', '', 1);
-    const member = (run, p, m) => mench.links(run, { entity_in: p.id, entity_out: m.id, type: INCLUDE, value: 'member', creator: [...admins], alone: true }, '1', '', 1);
+    const member = (run, p, m) => mench.links(run, { entity_in: p.id, entity_out: m.id, type: INCLUDE, value: 'member', creator: bosses, alone: true }, '1', '', 1);
     // read first, outside the ledger's lock: a start that has nothing to write does not wait for it
     let lacking = false;
     for (const p of ps) { if (!(await placed(q, p)).length) lacking = true; for (const m of ms) if (!lacking && !(await member(q, p, m)).length) lacking = true; if (lacking) break; }

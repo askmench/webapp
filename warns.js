@@ -23,13 +23,13 @@ const listed = (/** @type {string} */ m) => Object.entries(MENUS[m]).filter(([k]
 /** @type {{ at: number, all: Rule[] | null, ask: null | (() => Promise<Rule[]>), busy: Promise<any> | null, changed: () => void }} */
 const held = { changed: () => {}, at: 0, all: /\.test\.js$/.test(process.argv[1] || '') ? require('./warns.test.json') : null, ask: null, busy: null };
 
-/** Read now, and again by whoever asks a minute later. `by`: whose rules hold; `changed`: told when one says something else than before @param {{ q: Mench.Query, by: () => number[], changed?: () => void }} x */
+/** Read now, and again by whoever asks a minute later. `by`: whose rules hold; `changed`: told when one says something else than before @param {{ q: Mench.Query, by: () => Promise<number[]>, changed?: () => void }} x */
 async function start({ q, by, changed = () => {} }) {
   held.changed = changed;
   held.ask = async () => {
     const at = await born.idsOf(q, [KIND, ...ABOUT, ...listed('AttentionMeasures').map(x => x[1]), ...listed('AttentionSays').map(x => x[1])]), of = (/** @type {string} */ h) => Number(at[h.toLowerCase()]) || 0;
     const map = (/** @type {[string, any][]} */ list) => /** @type {[number, string][]} */ (list.map(([k, h]) => [of(h), k])).filter(x => x[0]);
-    const all = await rules.read(q, { of: of(KIND), when: new Map(map(listed('AttentionMeasures'))), does: new Map([...map(listed('AttentionSays')), ...map(ABOUT.map(h => ['of ' + h, h]))]), by: by() });
+    const all = await rules.read(q, { of: of(KIND), when: new Map(map(listed('AttentionMeasures'))), does: new Map([...map(listed('AttentionSays')), ...map(ABOUT.map(h => ['of ' + h, h]))]), by: await by() });
     return all.map(r => ({ h: r.h, title: r.title, of: r.does.filter(d => d.key.startsWith('of ')).map(d => d.key.slice(3)), when: r.when, does: r.does.filter(d => !d.key.startsWith('of ')), odd: r.odd }));
   };
   return look();

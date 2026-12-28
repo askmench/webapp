@@ -48,7 +48,7 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     if (/split_part\(c\.value/.test(sql)) return intents.filter(p => args[0].includes('#' + p.hashtag.toLowerCase())).map(p => ({ born: p.hashtag.toLowerCase(), id: p.id, creator: p.creator }));
     if (/FROM mench\.intents p WHERE/.test(sql)) return intents.filter(p => p.body !== null).map(p => ({ version: p.id, ...p }));
     if (/ORDER BY id DESC LIMIT 40/.test(sql)) return chains; return []; };
-    return { q, pub: { lookup: async () => new Map(), named: t => t }, admins: () => [1], count: () => asked, intents, during: work => { slow = work; } }; };
+    return { q, pub: { lookup: async () => new Map(), named: t => t }, by: async () => [1], count: () => asked, intents, during: work => { slow = work; } }; };
   await test('read by the name it was born with, only where an administrator wrote it, and again when it changes', async () => {
     const born = require('./born'), was = born.idsOf; born.idsOf = async () => ({ skill: 10, mench: 11 });
     const say = S.reads({ TestAnswer: { needs: 'who' } }), logs = [], L = ledger([{ id: 90, hashtag: 'TestAnswer', creator: 2, body: 'T\n\nNot mine {{who}}' }, { id: 100, hashtag: 'TestAnswer', creator: 1, body: 'T\nwhen\n\nHello {{who}}\n@10\n@11' }, { id: 101, hashtag: 'Rhyme', creator: 1, body: 'T\n\nMake it rhyme.\n@10\n@11\n@55' }]), at = { ...L, log: l => logs.push(l) };

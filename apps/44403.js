@@ -15,14 +15,14 @@
    '+@Space' (public, for it), '+@Space +@Other' (for both), '' (Public).
 
    What Mench is, in full: https://mench.com/about */
-const mench = require('../ledger');
+const mench = require('../ledger'); const { may } = require('../rights');
 const together = require('../together');
 const spaces = require('../spaces');                          // which spaces a member opens
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const { INCLUDE } = require('../ids');
 
 const KEPT = 'NextIntentReaders', ONLY = 'OnlyThisTeam', N = Number;
-module.exports = ({ q, pool, idsOf, isAdmin, VOID, Say, Refuse }) => {
+module.exports = ({ q, pool, idsOf, VOID, Say, Refuse }) => {
   const known = async () => { const at = await idsOf(q, [KEPT, ONLY]); return { kept: N(at[KEPT.toLowerCase()]) || 0, only: N(at[ONLY.toLowerCase()]) || 0 }; };
   const had = (run, k, me) => mench.links(run, { type: INCLUDE, entity_in: k.kept, alone: true, entity_out: me.id }, 'l.id, l.value', 'l.id');
 
@@ -35,7 +35,7 @@ module.exports = ({ q, pool, idsOf, isAdmin, VOID, Say, Refuse }) => {
     return names.length ? names.join(' ') + (ids.includes(k.only) ? ' !' : '') : ids.includes(N(me.id)) ? 'me' : '';
   }
 
-  /** Chosen in the menu of a new intent. One of their spaces only, or one an administrator may write for. */
+  /** Chosen in the menu of a new intent. One of their spaces only, or any for whoever runs them all. */
   async function choose(site, me, said) {
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const to = String(said || '').trim(), k = await known(), want = [];      // want: whom it names
@@ -44,7 +44,7 @@ module.exports = ({ q, pool, idsOf, isAdmin, VOID, Say, Refuse }) => {
     else if (/^(\+@[A-Za-z0-9_]{1,80}( \+@[A-Za-z0-9_]{1,80}){0,19}|@[A-Za-z0-9_]{1,80}( @[A-Za-z0-9_]{1,80}){0,19}( !)?)$/.test(to)) {
       const p = await spaces.now(), opens = (await spaces.of(me)).opens;
       for (const h of to.match(/[A-Za-z0-9_]+/g)) {
-        const u = spaces.find(p, h); if (!u || !(isAdmin(me) || opens.has(u.id))) throw new Say(Sx('SayIsNotOneOfYourSpaces17nj', "@{} is not one of your {spaces}", h));
+        const u = spaces.find(p, h); if (!u || !(may(me, 'MayRunEverySpace') || opens.has(u.id))) throw new Say(Sx('SayIsNotOneOfYourSpaces17nj', "@{} is not one of your {spaces}", h));
         if (!want.includes(N(u.id))) want.push(N(u.id)); }
       if (to.endsWith('!') && k.only) want.push(k.only);
     } else if (to && to !== 'public') throw new Say(Sx('SayChooseEveryoneYourselfOrOneOfYourSpaces4ppu', "Choose everyone, yourself or one of your {spaces}"));

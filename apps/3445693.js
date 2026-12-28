@@ -19,7 +19,7 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
       return (await client.query(sql, args)).rows;
     } finally { client.release(); }
   };
-  // Two readings of the whole ledger, for an administrator (db/measure.js): `compare` and `measure`. Made on a connection of
+  // Two readings of the whole ledger, for whoever may read the history (db/measure.js): `compare` and `measure`. Made on a connection of
   // its own with no time limit; what it said is kept until it is asked for again.
   const measures = require('../db/measure'), measured = {};
   function measureOf(name, again = false) {
@@ -32,8 +32,8 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
       } catch (e) { m.error = quiet(e); } finally { m.busy = null; } })();
     return { reading: !!m.busy, at: m.at, took: m.took, ...m.said, error: m.error || undefined };
   }
-  // The History app: the ledger itself, chain by chain, for the members in ADMINS. On the ledger @history sits under the
-  // Administration superpower, so anyone else is told the list is closed; they keep the numbers the page shows above it.
+  // The History app: the ledger itself, chain by chain, for whoever may read it (@MayReadHistory). On the ledger @history sits under a
+  // superpower, so anyone else is told the list is closed; they keep the numbers the page shows above it.
   // The address says what is asked for, with a name for each field of a chain (the ledger lists the fields under @ideachains):
   //   type= site= by= up= down= left= right=   the chain's type, its domain, its creator, the entity up or down, the intent left or right
   //   app=                                     the app it was written through (its handle; 0 or none: the chains that name no app)

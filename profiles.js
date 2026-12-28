@@ -22,11 +22,11 @@
 //   @DataMenuApps            a site's left menu: said here, how much it holds, and changed in a window of its own
 //                            (leftmenu.js, page/leftmenueditor.js: one editor for every menu)
 //
-// Who reads and writes a profile: the entity itself and administrators, as with the rest of the editor. A value is kept as
-// the earlier platform kept it, on the link, where the site shows it to the member and to administrators only. A choice
+// Who reads and writes a profile: the entity itself, and whoever may change any entity and read private values (rights.js). A value is kept as
+// the earlier platform kept it, on the link, where the site shows it to those alone. A choice
 // is a link like any other, so it is read as the ledger's links are read.
 'use strict';
-const mench = require('./ledger');
+const mench = require('./ledger'); const { may, mayAll } = require('./rights');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const { made } = require('./memory'), entities = require('./entities');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
@@ -109,7 +109,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
       const input = /^(text|number|url|email|tel|date|time|datetime-local|month|color)$/.test(html.get(type) || '') ? html.get(type)
         : type === TYPE.decimal || type === TYPE.percent ? 'number' : type === TYPE.url ? 'url' : type === TYPE.email ? 'email' : type === TYPE.phone ? 'tel' : type === TYPE.date ? 'date' : 'text';
       ready.push({ ...f, type: { id: type, handle: t.handle, name: t.name || t.handle }, kind: choice ? 'choice' : type === TYPE.flag ? 'flag' : 'value', multi: type === MULTI, input,
-        hint: first(t.value), required: required.has(f.id), locked: (locked.has(f.id) && !me.admin) || secret(f), kept: secret(f), options: [], values: [], on: false });
+        hint: first(t.value), required: required.has(f.id), locked: (locked.has(f.id) && !may(me, 'MayChangeEntities')) || secret(f), kept: secret(f), options: [], values: [], on: false });
     }
     // what a choice offers: the entities under the field, in its order. An option placed under a superpower is offered to administrators only
     const choices = ready.filter(f => f.kind === 'choice').map(f => f.id);
@@ -120,7 +120,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
         FROM (SELECT o.*, row_number() OVER (PARTITION BY o.entity_in ORDER BY ${ledgerOrder.UNDER('o')}) AS place FROM mench.links o WHERE o.entity_in = ANY($1::bigint[]) AND o.type = ANY($2) AND ${LIVE('o')}) o
         JOIN mench.entities x ON x.id = o.entity_out WHERE o.place <= ${MAY.options} ORDER BY o.entity_in, o.place`, [choices, PLACED, SUPERPOWERS, id]);
       for (const f of ready) if (f.kind === 'choice') { const had = new Set();
-        f.options = opts.filter(o => N(o.field) === f.id && (!o.power || me.admin) && !had.has(N(o.id)) && had.add(N(o.id)))
+        f.options = opts.filter(o => N(o.field) === f.id && (!o.power || mayAll(me)) && !had.has(N(o.id)) && had.add(N(o.id)))
           .map(o => ({ id: N(o.id), handle: o.handle, name: o.name || o.handle, cover: o.cover, about: first(o.bio), on: o.links.length > 0, links: o.links.map(String) })); }
     }
     // what the others hold: the value on each link that places this entity under the field

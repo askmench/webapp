@@ -20,7 +20,7 @@ const mench = require('../ledger');
 const crypto = require('crypto');
 const Sx = require('../say');
 const born = require('../born'), pub = require('../publish'), zones = require('../zones'), together = require('../together');
-const { made } = require('../memory'), { needs } = require('../rights'), { ENTITY, INCLUDE, ACTIVE } = require('../ids');
+const { made } = require('../memory'), { needs, mayAll } = require('../rights'), { ENTITY, INCLUDE, ACTIVE } = require('../ids');
 
 const N = Number, DAY = 86400000, RIGHT = 'MayLogInAs', WORD = /^[A-Za-z0-9_-]{43}$/, PASSWORDS = 'MayKeepPasswords', FACE = 'far fa-masks-theater';
 const MAY = require('../numbers')({ days: 'DaysASignInLinkLasts' });
@@ -68,7 +68,7 @@ module.exports = ({ admins, pool, q, session, sign, freeHandle, moved = () => {}
   /** The accounts of this site that a link opens, or did, the newest first; and the last day a new one may be good for */
   async function list(site, me) {
     may(me); const day = await today(), rows = [...await all()].filter(([, x]) => x.site === N(site.id)), known = new Map(rows.length ? (await mench.entities(q, { id: rows.map(r => r[0]) }, `id, handle, name, coalesce(cover, '') AS cover`)).map(u => [N(u.id), u]) : []);
-    return { ok: true, day, last: zones.dayIn(await zone(), now() + MAY.days * DAY), passwords: !!me.admin, rows: rows.filter(([id]) => known.has(id)).sort((a, b) => b[1].link - a[1].link).map(([id, x]) => { const u = known.get(id); return { handle: u.handle, name: u.name || '', cover: u.cover, day: x.u, ends: x.t, open: good(id, x, day) || undefined }; }) };
+    return { ok: true, day, last: zones.dayIn(await zone(), now() + MAY.days * DAY), passwords: mayAll(me), rows: rows.filter(([id]) => known.has(id)).sort((a, b) => b[1].link - a[1].link).map(([id, x]) => { const u = known.get(id); return { handle: u.handle, name: u.name || '', cover: u.cover, day: x.u, ends: x.t, open: good(id, x, day) || undefined }; }) };
   }
   const oneOf = async (site, ref) => { const [u] = await mench.entities(q, { named: String(ref ?? '').trim().replace(/^@/, '') }, 'id, handle, name'), x = u && (await all()).get(N(u.id)); if (!x || x.site !== N(site.id)) throw new Say(Sx('SayThatIsNotAnAccountALinkOpens', "That is not an account a link opens")); return { ...u, id: N(u.id), was: x.link }; };
   const said = async (run, site, me, field, id, v, was) => { const [stands] = was ? await mench.links(run, { id: was }, 'id') : []; return mench.write(run, site.id, me.id, INCLUDE, { entity_in: field, entity_out: id, value: JSON.stringify({ ...v, s: await signed(id, site.id, v) }), voids: stands && stands.id }); };
@@ -82,7 +82,7 @@ module.exports = ({ admins, pool, q, session, sign, freeHandle, moved = () => {}
     const id = await together(pool, async run => {
       const add = async (type, c) => await mench.write(run, site.id, me.id, type, { entity_in: c.under, entity_out: c.id, value: c.value });
       const id = u ? u.id : await add(ENTITY, { value: '@' + await freeHandle(run, name) + '\n' + FACE + '\n' + name + '\n' + Sx('SayAMadeUpAccountForTryingMenchItIsNobodys1s1o', "A made-up account, for trying {Mench}. It is nobody's.") });
-      if (!u) { for (const under of new Set([ACTIVE, N(site.id)])) await add(INCLUDE, { under, id }); if (body.passwords === true && me.admin && at.maykeeppasswords) await add(INCLUDE, { under: at.maykeeppasswords, id }); }
+      if (!u) { for (const under of new Set([ACTIVE, N(site.id)])) await add(INCLUDE, { under, id }); if (body.passwords === true && mayAll(me) && at.maykeeppasswords) await add(INCLUDE, { under: at.maykeeppasswords, id }); }
       await said(run, site, me, at.signinlinks, id, { d: digest(word), t: word.slice(-4), u: day }, u && u.was); return id;
     });
     moved(); log('[loginas] member ' + me.id + ' made a link that opens entity ' + id + ' on ' + site.host + ' until ' + day); const [made$] = await mench.entities(q, { id }, 'handle, name');

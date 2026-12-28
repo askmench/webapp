@@ -6,7 +6,7 @@
 const mench = require('./ledger');
 const together = require('./together');
 const { INCLUDE, INTENT, ENTITY, VOID, LINKS, APPS, LANGUAGES, FOLLOWS, VIEWS, MENTIONS, IDEAS, MULTI, SINGLE } = require('./ids');
-const { made } = require('./memory'), { may } = require('./rights');
+const { made } = require('./memory'), { may, mayAll } = require('./rights');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const Mench = require('./engine/mench.js');
@@ -203,7 +203,7 @@ const keyOf = l => l.type + ':' + (l.entity_in ?? '') + ':' + (l.intent_out ?? '
    what it says with the rights of whoever wrote it, so only they, and an administrator, say what that is. */
 async function mayChange(run, me, id, refs) {
   if (!may(me, 'MayChangeIntents')) return false;
-  if (me.admin) return true;
+  if (mayAll(me)) return true;
   const loops = Number(await born.idOf(run, 'Loops').catch(() => 0)) || 0;
   return !refs.some(r => r.sign === '@' && r.node && Number(r.node.id) === loops) && !(await mench.links(run, { intent_in: id, entity_in: loops }, '1', '', 1)).length;
 }
@@ -341,7 +341,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     if (edit) {
       [current] = await mench.intents(run, { id: edit }, 'id, version, hashtag, creator');
       if (!current) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
-      if (Number(current.creator) !== me.id && !(await mayChange(run, me, current.id, parsed.refs)) && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) throw new Say(Sx('SayOnlyItsAuthorOrAnAdministratorCanChangeAnInt0j7b', "Only its author or {an administrator} can change {an intent}"));
+      if (Number(current.creator) !== me.id && !(await mayChange(run, me, current.id, parsed.refs)) && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) throw new Say(Sx('SayOnlyItsAuthorOrWhoeverMayChangeAnyCanChangeA14el', "Only its author, or whoever may change any, can change {an intent}"));
     }
     const before = current ? await linksOf(run, Number(current.id), t) : [], held = goneReaders(parsed, before);
     if (!held.length && opens(parsed, before, current)) throw new Say(GONE());

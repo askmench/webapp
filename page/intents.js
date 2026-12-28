@@ -603,9 +603,9 @@
       if (verb === 'follow' && r.on && b.hasAttribute('data-ai')) aiOpen(b.dataset.entity, true);      // a follow keeps no key: a window offers a connection of its own, named, which unfollowing leaves be
     } catch (err) { toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } finally { b.disabled = false; }
   }, true);
-  // The count of views. For an administrator, and for the intent's author, it opens the list of every view with its type,
+  // The count of views. For the intent's author, and for whoever may read private values, it opens the list of every view with its type,
   // which is the entry the ledger's intent menu calls @Views; a count of none has no list to open.
-  const seesViews = p => !!ME && (ME.admin || ME.id === p.author.id);
+  const seesViews = p => !!ME && (ME.id === p.author.id || given('MayReadPrivateValues'));
   const viewsOf = (p, keep) => seesViews(p) && p.counts.views > 0 ? '<a class="stat"' + (keep ? ' data-keep' : '') + ' href="/' + esc(p.hashtag) + '?links=' + encodeURIComponent(H('Views')) + '#links" title="' + Hx('SaySeeEveryView', "See every view") + '" aria-label="' + Hx('SayViewsSeeEveryOne5qd3', "{} views. See every one", num(p.counts.views)) + '">' + icon('chart-bar') + ' ' + num(p.counts.views) + '</a>'
     : '<span>' + icon('chart-bar') + ' ' + num(p.counts.views) + '</span>';
   // an app, or a part of one, for whoever was given it: one sentence, with the app that says who they are

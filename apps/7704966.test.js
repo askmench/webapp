@@ -113,8 +113,8 @@ function app({ groups, values = [], admins = new Set(), refuse = {} } = {}) {
 }
 const SITE = { id: 2738 }, ADMIN = { id: 1, admin: true };
 
-t('the page is for an administrator signed in on the site: nobody else is told anything', async () => {
-  for (const me of [null, { id: 5 }, { id: 5, admin: false }, { id: 1, admin: true, viaKey: true }, { id: 1, admin: true, viaLoop: true }]) {
+t('the page is for whoever may merge entities and read private values, signed in on the site: nobody else is told anything', async () => {
+  for (const me of [null, { id: 5 }, { id: 5, admin: false }, { id: 5, powers: ['maymergeentities'] }, { id: 5, powers: ['mayreadprivatevalues'] }, { id: 1, admin: true, viaKey: true }, { id: 1, admin: true, viaLoop: true }]) {
     const x = app();
     assert.deepStrictEqual(await x.a.page(SITE, me), { ok: true, locked: true });
     assert.strictEqual(x.asked.length, 0, 'the ledger was read for somebody who may not see it');
@@ -220,7 +220,7 @@ async function whole(url) {
     await add(me, FOLLOW, { ui: dee2, uo: me }); await add(sam, FOLLOW, { ui: dee2, uo: sam }); await add(dee2, 12273, { v: '#DeeNote\nHello' });
     await add(sam2, FOLLOW, { ui: sam, uo: sam2 });
     const pub = { Say, types: async () => ({ kinds: [{ key: 'views', types: [{ id: VIEW }] }] }) };
-    const merging = require('../merge')({ pool, q, pub, Refuse, born: require('../born'), ENTITY, VOID, isAdmin: async id => id === boss || id === me, superAdmin: async who => !!who.admin, uniqueFields: async () => new Set([FIELD]) });
+    const merging = require('../merge')({ pool, q, pub, Refuse, born: require('../born'), ENTITY, VOID, holdsAll: async id => id === boss || id === me, superAdmin: async who => !!who.admin, uniqueFields: async () => new Set([FIELD]) });
     const apart = new Set();
     const read = async () => {                                 // what unique.js reads, on a ledger whose fields have other numbers
       const rows = await q(`SELECT lower(btrim(l.value)) AS k, array_agg(DISTINCT l.entity_out) AS ids FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.entity_out <> ALL($2::bigint[]) GROUP BY 1 HAVING count(DISTINCT l.entity_out) > 1`, [FIELD, [...apart]]);

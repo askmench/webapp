@@ -43,7 +43,7 @@
 'use strict';
 const mench = require('./ledger');
 const born = require('./born');
-const { made } = require('./memory');
+const { made } = require('./memory'), { opens: given } = require('./rights');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const spaces = require('./spaces'), terms = require('./terms'), { calledBy } = require('./naming');
 const together = require('./together');
@@ -261,8 +261,8 @@ function ofSpaces(p, how, T, has) {
      intentOf(tag, me)    one intent they may open, by its hashtag: { id, hashtag, title, cover, open }, or null
      bare(kind, ids)      which of these entities, or intents, are apps with no view (viewless)
      pins                 what an intent or an entity in a menu opens on (pins.js)
-     opens(me, app)  may they open an app under a superpower?     boss(me)  may they change any menu?     may(step, me)  is a step open to them (`rights`)?     runs(me, site)  do they run this site?     admin(id)  is somebody an administrator? */
-module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Map(), intents = async () => [], intentOf = async () => null, bare: bareOf = async () => new Set(), pins, opens: opensTo = me => !!(me && me.admin), openTo = async () => false, boss, may, runs = async () => false, admin = () => false, moved = () => {}, log = () => {} }) => {
+     opens(me, app)  may they open an app under a superpower?     boss(me)  may they change any menu?     may(step, me)  is a step open to them (`rights`)?     runs(me, site)  do they run this site?     as(id)  a member by their number, with what they were given */
+module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Map(), intents = async () => [], intentOf = async () => null, bare: bareOf = async () => new Set(), pins, opens: opensTo = given, openTo = async () => false, boss, may, runs = async () => false, as: member = async id => ({ id }), moved = () => {}, log = () => {} }) => {
   const { Say } = pub, bare = h => String(h || '').trim().replace(/^[@#]/, '').toLowerCase(), byId = async () => new Map((await offer()).map(a => [a.id, a]));
   const here = site => made('the left menus of site ' + N(site.id), () => onSite(q, N(site.id))), mineOn = (site, me) => made('the left menu of ' + N(me.id) + ' on ' + N(site.id), () => ofMember(q, site.id, me.id));
   const stand = async me => (me && me.id ? spaces.stand(await spaces.now(), N(me.id)) : null), numbered = l => l.map((r, i) => ({ ...r, num: i + 1 }));
@@ -368,13 +368,13 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
     return { boss: false, mine: true, own: may('own', me), site: may('site', me) && await runs(me, site), spaces: may('space', me) ? (await stand(me)).runs : new Set() };
   }
   const NOT = () => new Say(Sx('SayThisMenuIsNotYoursToChange', "This menu is not yours to change"));
-  // the menu that is asked for: { kind, whose: the space, menu: as it is kept, r: their rights, p: the spaces, can: the member; in a site's or a space's, as an administrator where they may change any }
+  // the menu that is asked for: { kind, whose: the space, menu: as it is kept, r: their rights, p: the spaces, can: the member; in a site's or a space's, as who may open any app where they may change any menu }
   async function asked(site, me, body) {
     if (!me || me.viaKey) throw SIGN_IN();
     const r = await rights(site, me), p = await spaces.now(), kind = ['site', 'space'].includes(body.of) ? body.of : 'own', whose = kind === 'space' && body.space ? spaces.find(p, body.space) : null;
     if (kind === 'space' ? !whose || !r.spaces.has(whose.id) : kind === 'site' && !r.site) throw NOT();
     const at = await here(site), menu = kind === 'own' ? await mineOn(site, me) : (kind === 'site' ? at.site : at.spaces.get(whose.id));
-    return { kind, whose, r, p, can: kind === 'own' ? me : { ...me, admin: r.boss || !!me.admin }, menu: menu || { entity: null, rows: [], widgets: new Map() } };
+    return { kind, whose, r, p, can: kind === 'own' || !r.boss ? me : { ...me, admin: true }, menu: menu || { entity: null, rows: [], widgets: new Map() } };
   }
   // the menu underneath it, where Reset goes: { from, space: the one above whose menu it is, rows, widgets }
   async function back(site, me, { kind, whose, p }) {
@@ -389,10 +389,10 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
   // What the window opens with, and turns to when another menu is chosen in it
   async function open(site, me, body = {}) {
     const at = await asked(site, me, body), { kind, whose, r, p, can } = at, next = await back(site, me, at), [menu] = await whole([at.menu], me), apps = await byId(), T = (await here(site)).spaces, own = kind === 'own';
-    const reader = own ? me : 'all', held = e => !!e.gated && !can.admin, said = t => ({ handle: t.handle, name: t.name, cover: t.cover, people: t.people.size }), base = await drawn(next.rows, reader);
+    const reader = own ? me : 'all', held = e => !!e.gated && !(own ? opensTo(me, e.gated) : r.boss), said = t => ({ handle: t.handle, name: t.name, cover: t.cover, people: t.people.size }), base = await drawn(next.rows, reader);
     const list = own ? merged(base, menu.rows.filter(x => r.own || x.says !== 'out'), await drawn(menu.rows.filter(x => !x.says), reader)) : menu.rows.length ? await drawn(menu.rows, reader) : base;
     const there = new Set(menu.rows.filter(x => x.what === 'app').map(x => x.of)), shut = await shutTo(can), mine = [...apps.values()].filter(a => there.has(a.id) || (a.offered && shows(a, can, shut)));
-    // in their own menu one the menu underneath has stays, for who may not take entries out; in another's, an app only administrators open
+    // in their own menu one the menu underneath has stays, for who may not take entries out; in another's, an app under a superpower
     const window$ = e => ({ ...one(e), stays: (own && !r.own && !e.own) || undefined, held: (!own && held(e)) || undefined });
     return { ok: true, of: kind, space: whose ? { ...said(whose), mine: whose.people.get(N(me.id)) } : undefined, site: { handle: site.handle, name: site.name || site.host, host: site.host || '', cover: site.logo || '' }, saved: menu.rows.length > 0 || menu.widgets.size > 0 || undefined, entity: menu.entity ? menu.entity.handle : undefined,
       list: list.map(window$), widgets: own && !r.own ? [] : layered(next.widgets, [menu.widgets]).map(w => ({ handle: w.handle, name: w.name, cover: w.cover, about: w.about, on: w.on })),
@@ -407,7 +407,7 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
        body.items    everything in the menu in its order, each said in words (`named`)
        body.out      what was taken out of a member's own menu, of what the menu underneath has; not said, that stays as it was
        body.widgets  every widget in its order: [handle, on]
-     An app only administrators open stays where one of them put it when somebody else saves, and nobody else puts one in. */
+     An app under a superpower stays where whoever may change any menu put it when somebody else saves, and nobody else puts one in. */
   async function wanted(me, { kind, menu, r, can }, body) {
     const apps = [...(await byId()).values()], closed = await shutTo(can), rows = [], lines = x => (Array.isArray(x) ? x : []).slice(0, 200).map(t => String(t || '').trim()).filter(Boolean), gated = id => { const a = apps.find(y => y.id === id); return !!a && a.gated; };
     for (const text of lines(body.items)) {
@@ -417,7 +417,7 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
       if (x.what === 'intent' && kind === 'site' && !x.open) throw new Say(Sx('SayIsNotOpenToEveryoneSoItCannotBeInAMenuEveryo0ybm', "#{} is not open to everyone, so it cannot be in a menu everyone here has", x.hashtag));
       await opens(x, can, menu.rows); rows.push({ what: x.what, of: x.of, by: x.by, says: '', hashtag: x.hashtag, title: x.title, cover: x.cover });
     }
-    if (kind !== 'own' && !can.admin) menu.rows.forEach((x, i) => { if (x.what === 'app' && gated(x.of)) rows.splice(Math.min(i, rows.length), 0, { what: 'app', of: x.of, by: 0, says: '' }); });
+    if (kind !== 'own' && !r.boss) menu.rows.forEach((x, i) => { if (x.what === 'app' && gated(x.of)) rows.splice(Math.min(i, rows.length), 0, { what: 'app', of: x.of, by: 0, says: '' }); });
     const outs = kind === 'own' && r.own && !Array.isArray(body.out) ? menu.rows.filter(x => x.says === 'out' && !rows.some(y => same(y, x))) : [];
     if (kind === 'own' && r.own) for (const text of lines(body.out)) { const x = await named(can, text, apps).catch(() => null); if (x && !rows.some(y => same(y, x))) outs.push({ what: x.what, of: x.of, by: x.by }); }
     const every = await widgets(q), said = (Array.isArray(body.widgets) ? body.widgets : []).slice(0, 200).map(w => ({ w: every.find(x => String(x.handle).toLowerCase() === bare(w && w[0])), on: !!(w && w[1]) })).filter((x, i, l) => x.w && l.findIndex(y => y.w === x.w) === i).map(x => ({ id: x.w.id, on: x.on }));
@@ -446,7 +446,7 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
     return { ok: true, chains: done.chains, entity: done.entity ? done.entity.handle : undefined, menu: own ? await ofMine(site, me) : undefined };
   }
   /* "See it as": the menu somebody would have with what stands in the window, a site's or a space's, before it is saved. body.as: "visitor", "member",
-     "space:handle" (somebody in that space and in no other), or "@handle", a person: whose menu that is, is an administrator's to
+     "space:handle" (somebody in that space and in no other), or "@handle", a person: whose menu that is, is for whoever may change any to
      look at, and of whoever runs a space they are in. */
   async function seen(site, me, body = {}) {
     const at = await asked(site, me, body), want = await wanted(me, at, body), next = await back(site, me, at), as = String(body.as || ''), alike = !at.menu.rows.length && want.rows.length === next.rows.length && want.rows.every((x, i) => same(x, next.rows[i]));
@@ -457,7 +457,7 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
     else if (as !== 'visitor') {
       const [u] = await mench.entities(q, { named: bare(as) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`), how = spaces.stand(at.p, N(u && u.id));
       if (!u || !(at.r.boss || N(u.id) === N(me.id) || [...how.in.keys()].some(t => at.r.spaces.has(t)))) throw new Say(Sx('SayWhoseMenuThatIsIsNotYoursToLookAt7clr', "Whose menu that is, is not yours to look at"));
-      const them = { id: N(u.id), handle: u.handle, admin: admin(N(u.id)) }; who = { me: them, how, own: (await rights(site, them)).own }; name = u.name;
+      const them = await member(N(u.id)); who = { me: them, how, own: (await rights(site, them)).own }; name = u.name;
     }
     const h = await has(site, who, instead), of = l => [...new Set(l.map(m => (at.p.byId.get(m.space) || {}).name).filter(Boolean))];
     return { ok: true, from: h.from, mine: h.mine.length > 0 || undefined, name, given: of(h.given), added: of(h.added), list: (await entries(h, who.me)).map(one), widgets: who.me ? h.widgets.filter(w => w.on).map(w => w.handle) : [] };

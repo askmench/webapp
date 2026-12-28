@@ -37,6 +37,7 @@
        done             never set here. Only a person says a conversation is done (apps/3541686.js) */
 'use strict';
 const mench = require('../ledger');
+const { may } = require('../rights');
 const often = require('../often');
 const ledgerOrder = require('../ledgerorder');
 const { made } = require('../memory');
@@ -144,9 +145,9 @@ const sends = (r, auto) => !!auto && auto.on && !!r.skill && !!r.reply && !r.per
 
 const HOUR = require('../numbers')({ readings: 'GenieReadingsAnHour' });
 /* ---------- the ledger ---------- */
-module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, admins = new Set(), limits: LIMITS = [], home = 0, wants = null, log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = null }) => {
+module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom, limits: LIMITS = [], wants = null, log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = null }) => {
   const Say = pub.Say;
-  wants = wants || Wants({ q, pub, born, skills, limits: LIMITS, admins, home, log, tells: () => portfolio.genieTells() });
+  wants = wants || Wants({ q, pub, born, skills, limits: LIMITS, byWhom, log, tells: () => portfolio.genieTells() });
   const read = often(Infinity, { now });                        // readings an hour for one member: a flood of messages does not run a key dry
   // the entities this app writes by, found by the handles they were born with, with the handle each has today
   const entities = () => made('the entities of Genie AI', async () => {
@@ -300,7 +301,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     // what it tells of itself, in every space: the fields the ledger lists, under the entity that says who is told
     const list = await portfolio.genieTells(), at = await born.idsOf(q, Object.values(told.AT)), names = new Map((await mench.entities(q, { id: Object.values(at) }, 'id, handle')).map(r => [N(r.id), r.handle]));
     const always = told.TIERS.map(tier => ({ tier, handle: names.get(N(at[told.AT[tier].toLowerCase()])) || '', fields: list.filter(x => x.tier === tier).map(x => x.name) }));
-    return { ok: true, can: !!p.runs, ready: !!(await entities()).tells, always, near: told.near, sets: me.admin === true, fields: rows.sort((a, b) => (a.of === 'Listings' ? 0 : 1) - (b.of === 'Listings' ? 0 : 1) || ledgerOrder.names(a.name, b.name)) };
+    return { ok: true, can: !!p.runs, ready: !!(await entities()).tells, always, near: told.near, sets: may(me, 'MayPlaceEntities'), fields: rows.sort((a, b) => (a.of === 'Listings' ? 0 : 1) - (b.of === 'Listings' ? 0 : 1) || ledgerOrder.names(a.name, b.name)) };
   }
   // POST { do: 'tell', space, field: its entity's handle, tier: anyone | confirmed | near | off, confirmed }
   async function setTell(site, me, body = {}) {
@@ -395,7 +396,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
 
   /* ---------- a guest's message, as a connection writes it ---------- */
   // who may say where a reading stands: who reads the conversation's connection (apps/3541686.js writersOf)
-  const writersOf = (me, p, source) => [...new Set([me.id, ...[...admins].map(N), ...(source ? [N(source.creator)] : []), ...(p ? [...p.people, ...p.runners] : [])].filter(Boolean))];
+  const writersOf = (me, p, source) => [...new Set([me.id, ...(source ? [N(source.creator)] : []), ...(p ? [...p.people, ...p.runners] : [])].filter(Boolean))];
   const stand = async (site, by, readingId, head, state, message) => mench.write(q, site.id, by, LISTED, { entity_out: (await entities()).aside, intent_in: readingId, intent_out: head, value: 'genie:' + state + ':' + message });
   // where the conversations stand: Map(first intent → { reading, state, message }), the newest word of who may say
   async function standing(heads, who) {

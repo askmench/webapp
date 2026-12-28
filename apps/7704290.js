@@ -47,6 +47,7 @@
    (forSpace). It is listed like any other, under its tags. */
 'use strict';
 const mench = require('../ledger');
+const { may } = require('../rights');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const spaces = require('../spaces');                    // who ran a space when a skill was written
@@ -120,7 +121,7 @@ function tagsOf(s, fields = new Set()) {
 const appliesTo = (scope, listingId) => !!scope && (scope.every || scope.ids.includes(N(listingId)));
 
 /* ---------- the ledger ---------- */
-module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMITS = [], admins = new Set(), wants = async () => [], facts = async () => new Set(), log = () => {}, now = () => Date.now() }) => {
+module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMITS = [], byWhom, wants = async () => [], facts = async () => new Set(), log = () => {}, now = () => Date.now() }) => {
   const Say = pub.Say;
   // the entities a skill references: { ids: [@Skill, @Skills], own: { id, handle, name, cover } (the app's: what a new skill references) }
   const kinds = () => made('the entities a skill references', async () => {
@@ -153,11 +154,11 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     return out;
   }
   const forget = me => { if (me) spaceKept.delete(me.id); else spaceKept.clear(); };
-  // the platform's own space, whose skills are what the core engine works by: for everyone to read, run by the administrators. What
+  // the platform's own space, whose skills are what the core engine works by: for everyone to read, run by whoever may change any intent (rights.js). What
   // the site wrote in its own name is among them, as the engine reads it (skills.js)
   async function coreSpace(me) {
     const id = N((await born.idsOf(q, ['MENCH'])).mench) || 0, [u] = id ? await mench.entities(q, { id }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : [];
-    return u ? [{ id, handle: u.handle, name: u.name, cover: u.cover, runs: !!me.admin, runners: new Set([...[...admins].map(N), id]), people: new Set(), conns: new Set(), known: true, listings: [], list: [], core: true }] : [];
+    return u ? [{ id, handle: u.handle, name: u.name, cover: u.cover, runs: may(me, 'MayChangeIntents'), runners: new Set([...(await byWhom()).map(N), id]), people: new Set(), conns: new Set(), known: true, listings: [], list: [], core: true }] : [];
   }
 
   /* Every intent that is a skill, as the ledger holds it, with what it references: [{ id, hashtag, body, creator, time,
@@ -282,7 +283,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const asks = String(body.want || '').replace(/^#/, '').toLowerCase(), its = asks ? (await wants(p)).find(w => w.tag.toLowerCase() === asks) : null;
     if (asks && !its) throw new Say(Sx('SayChooseWhatTheGuestWantsFromTheList', "Choose what the {guest} wants from the list"));
     const text = compose({ name, when, how, kind: K.own.handle, listings, space: p.handle, want: its ? its.tag : '', facts: await facts() });
-    const done = await pub.publish(pool, q, { site, me: { id: me.id, admin: !!me.admin }, text });
+    const done = await pub.publish(pool, q, { site, me: { id: me.id }, text });
     log('[skills] member ' + me.id + ' added a skill for space ' + p.id + (listings.length ? ', for ' + listings.length + ' properties' : '') + ': #' + done.hashtag);
     return { ok: true, hashtag: done.hashtag };
   }

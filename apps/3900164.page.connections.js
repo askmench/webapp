@@ -314,18 +314,18 @@
       ? fl('pmsp' + i, h.name, '<select class="field" id="pmsp' + i + '" name="' + esc(h.key) + '" data-was="' + esc(h.value) + '">' + (h.value ? '' : '<option value=""></option>') + ['Yes', 'No'].map(o => '<option' + (was(h) === o ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>')
       : fl('pmsp' + i, h.name, '<input class="field" id="pmsp' + i + '" name="' + esc(h.key) + '" inputmode="decimal" autocomplete="off" maxlength="12" value="' + esc(was(h)) + '" data-was="' + esc(h.value) + '">');
     const rest = r.holds.filter(h => !h.sets && h.value);
-    dialog(...pmsSetHead(), '<p class="hint">' + Hx('SayThisIsWhatHoldsForThisListingRightNowChangeW43iz', "This is what {} holds for this {listing} right now. Change what you want, then review it. Nothing is sent until {an administrator} confirms the change.", esc(r.app)) + '</p>'
+    dialog(...pmsSetHead(), '<p class="hint">' + Hx('SayThisIsWhatHoldsForThisListingRightNowChangeW1amt', "This is what {} holds for this {listing} right now. Change what you want, then review it. Nothing is sent until somebody who may connect {apps} confirms the change.", esc(r.app)) + '</p>'
       + r.holds.filter(h => h.sets).map(field).join('')
       + (rest.length ? '<dl class="pmspdl">' + rest.map(h => '<dt>' + coverIcon(h.cover, '') + esc(h.name) + '</dt><dd>' + esc(pmsSaid(h.value)) + '</dd>').join('') + '</dl>' : '')
       + pmsChanged(r.changes) + dlgEnd(Tx('SayReviewTheChange', "Review the change")), { pmssetform: conn });
   }
-  // the change, old beside new: nothing has been sent, and only an administrator is offered the button that sends it
+  // the change, old beside new: nothing has been sent, and only whoever may connect apps is offered the button that sends it
   function pmsSetReview(r) {
     pmsSet.seen = Object.fromEntries(r.review.map(c => [c.key, c.from]));
     dialog(...pmsSetHead(), '<p class="hint">' + Hx('SayThisIsTheChangeAsItWouldBeSentToNothingHasBe9css', "This is the change as it would be sent to {}. Nothing has been sent.", esc(r.app)) + '</p>'
       + '<table class="pmspt"><thead><tr><td></td><th>' + esc(menuSay('ChangeColumns', 'now')) + '</th><th>' + esc(menuSay('ChangeColumns', 'after')) + '</th></tr></thead><tbody>' + r.review.map(c => '<tr><th>' + coverIcon(c.cover, '') + esc(c.name) + '</th><td>' + esc(c.from || '—') + '</td><td><b>' + esc(c.to) + '</b></td></tr>').join('') + '</tbody></table>'
       + (r.may ? '<p class="hint">' + icon('arrow-right') + ' ' + Hx('SaySendingItChangesItselfForThisListingAtOnceMe611w', "Sending it changes {} itself, for this {listing}, at once. {Mench} then reads the {listing} again, and the {ledger} takes what {} holds.", esc(r.app), esc(r.app)) + '</p>'
-        : '<p class="hint">' + icon('lock') + ' ' + Hx('SayOnlyAnAdministratorSendsAChangeAskOneToOpenT1m76', "Only {an administrator} sends a change. Ask one to open this {listing} here and confirm it.") + '</p>')
+        : '<p class="hint">' + icon('lock') + ' ' + Hx('SayOnlyWhoeverMayConnectAppsSendsAChangeAskSome9bbm', "Only whoever may connect {apps} sends a change. Ask somebody who may to open this {listing} here and confirm it.") + '</p>')
       + '<p class="err" role="alert" hidden></p><div class="dlgbtns"><button type="button" class="btn line" data-pmssetback>' + Hx('SayChangeIt', "Change it") + '</button>' + (r.may ? '<button type="button" class="btn" data-pmssetsend>' + Hx('SaySendTo0w8o', "Send to {}", esc(r.app)) + '</button>' : '') + '</div>', {});
   }
   // what the tool took, read back from it, and what it did not
@@ -446,7 +446,7 @@
     if (asked !== pmsCoAsked || !list.isConnected) return;      // a later search has been asked since
     if (!r || !r.ok) { list.innerHTML = '<p class="hint">' + esc((r && r.error) || Tx('SayTheSpacesCouldNotBeRead', "The {spaces} could not be read")) + '</p>'; return; }
     list.innerHTML = r.companies.length ? r.companies.map(c => '<button type="button" class="pmscoi" data-pmscopick="' + esc(c.handle) + '" data-name="' + esc(c.name) + '" data-cover="' + esc(c.cover) + '" data-belongs="' + (c.belongs ? '1' : '') + '"' + (c.can ? '' : ' disabled') + '>'
-        + '<span class="pmscoic">' + (coverIcon(c.cover, '') || avatar({ cover: c.cover, name: c.name })) + '</span><span><b>' + esc(c.name) + '</b> <small>@' + esc(c.handle) + '</small><small>' + (c.belongs ? Hx('SayYouBelongToIt', "You belong to it") : c.can ? Hx('SayYouAreNotUnderItYetChoosingItPlacesYouThere088v', "You are not under it yet: choosing it places you there") : Hx('SayYouDoNotBelongToItAnAdministratorPlacesYouUn7trb', "You do not belong to it: {an administrator} places you under it first")) + '</small></span></button>').join('')
+        + '<span class="pmscoic">' + (coverIcon(c.cover, '') || avatar({ cover: c.cover, name: c.name })) + '</span><span><b>' + esc(c.name) + '</b> <small>@' + esc(c.handle) + '</small><small>' + (c.belongs ? Hx('SayYouBelongToIt', "You belong to it") : c.can ? Hx('SayYouAreNotUnderItYetChoosingItPlacesYouThere088v', "You are not under it yet: choosing it places you there") : Hx('SayYouDoNotBelongToItWhoeverRunsItPlacesYouUnde44lb', "You do not belong to it: whoever runs it places you under it first")) + '</small></span></button>').join('')
       : '<p class="hint">' + (r.typed ? Hx('SayNoSpaceIsCalledThatMakeOneInSpacesOrChoosePe0x60', "No {space} is called that. Make one in {Spaces}, or choose Personal.") : Hx('SayTypeTheNameOfTheSpaceTheOnesYouBelongToAreOf9mwu', "Type the name of the {space}. The ones you belong to are offered first.")) + '</p>';
   }
   document.addEventListener('input', e => {
@@ -462,7 +462,7 @@
     if (pick.disabled) return;
     val.value = pick.dataset.pmscopick;
     chosen.innerHTML = '<span class="pmschip">' + (coverIcon(pick.dataset.cover, '') || avatar({ cover: pick.dataset.cover, name: pick.dataset.name })) + '<b>' + esc(pick.dataset.name) + '</b>@' + esc(pick.dataset.pmscopick) + '</span> <button type="button" class="u" data-pmscoclear>' + Hx('SayChange', "Change") + '</button>'
-      + (pick.dataset.belongs ? '' : '<small>' + Hx('SayYouAreNotUnderYetSavingPlacesYouUnderItAsAnA89yb', "You are not under @{} yet. Saving places you under it, as {an administrator} may.", esc(pick.dataset.pmscopick)) + '</small>');
+      + (pick.dataset.belongs ? '' : '<small>' + Hx('SayYouAreNotUnderYetSavingPlacesYouUnderIt3slf', "You are not under @{} yet. Saving places you under it.", esc(pick.dataset.pmscopick)) + '</small>');
     chosen.hidden = false; input.hidden = true; list.hidden = true;
     const form = box.closest('form'); if (form) sayIn(form, '');      // what was missing is there now
   });

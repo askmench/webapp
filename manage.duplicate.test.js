@@ -36,7 +36,7 @@ const waits = [(async () => {
   const q = async sql => { throw new Error('not stood in for: ' + sql.slice(0, 90)); };
   const pub = { Say, Refuse, types: async () => ({ kinds: [{ key: 'views', types: [{ id: VIEW }] }, { key: 'follows', types: [{ id: FOLLOW }, { id: INCLUDE }] }] }) };
   const manage = require('./manage')({ pool, q, pub, hidden: async l => Number(l.entity_in) === KEYF, legend: async () => ({}), freeHandle: async (run, name) => 'anacopy' });
-  const admin = { id: 1, admin: true };
+  const admin = { id: 1, admin: true, makes: true };
 
   const r = await manage.createEntity({ id: 3 }, admin, { name: 'Ana copy', bio: 'Stayed in May', cover: '🌷', copyOf: '@ana' });
   assert.deepStrictEqual([r.ok, r.handle, r.copied], [true, 'anacopy', 5]);
@@ -63,12 +63,15 @@ const waits = [(async () => {
   assert.deepStrictEqual(asked, [{ domain: 3, by: 1, from: ANA, to: { id: 500, name: 'Ana copy' } }]);
   n++;
 
-  // who may: an administrator; a member who makes entities but is not one may not copy another's links
-  await assert.rejects(manage.createEntity({ id: 3 }, { id: 2, ideation: true }, { name: 'Ana copy', copyOf: 'ana' }), e => e instanceof Say);
+  // who may: whoever may place any entity (rights.js). What stands where they may put nothing, in a key action or a space, is left out of theirs
+  { require('./spaces').stub([]); wrote.length = 0; const few = require('./manage')({ pool, q, pub, powered: async (run, id) => id === GUESTS, hidden: async l => Number(l.entity_in) === KEYF, legend: async () => ({}), freeHandle: async () => 'anacopy' });
+    const c = await few.createEntity({ id: 3 }, { id: 2, makes: true, powers: ['mayplaceentities'] }, { name: 'Ana copy', copyOf: 'ana' });
+    assert.deepStrictEqual([c.copied, c.notCopied.kept, wrote.some(w => w.in === GUESTS)], [r.copied - 1, 1, false]); }
+  await assert.rejects(manage.createEntity({ id: 3 }, { id: 2, makes: true }, { name: 'Ana copy', copyOf: 'ana' }), e => e instanceof Say);
   await assert.rejects(manage.createEntity({ id: 3 }, admin, { name: 'Ana copy', copyOf: 'nobody' }), e => e instanceof Say && /no longer exists/.test(e.message));
   // a plain new entity copies nothing
   wrote.length = 0;
-  const plain = await manage.createEntity({ id: 3 }, { id: 2, ideation: true }, { name: 'New one' });
+  const plain = await manage.createEntity({ id: 3 }, { id: 2, makes: true }, { name: 'New one' });
   assert.deepStrictEqual([plain.copied, wrote.filter(w => w.type).length], [undefined, 0]);
   n++;
 
@@ -81,18 +84,18 @@ const waits = [(async () => {
     await assert.rejects(m.saveEntity({ id: 3 }, admin, 50, { handle: 'Xcom', name: 'Y', cover: 'x', bio: '' }), e => e instanceof Say && /name/.test(e.message)); n++; }
 
   // who makes an entity: any member while the ledger keeps New Entity under no superpower (the server says so as
-  // `makesEntities`), written as that member; otherwise only the holders of Ideation, as before
+  // `makes`), written as that member; otherwise only who New Entity is open to
   wrote.length = 0;
   // a member's entity that asks for a place in a list is refused before anything is written (it was made, and its place refused)
   const before = wrote.length;
-  await assert.rejects(manage.createEntity({ id: 3 }, { id: 4, makesEntities: true }, { name: 'Placed', under: { of: 9 } }), e => e instanceof Say);
+  await assert.rejects(manage.createEntity({ id: 3 }, { id: 4, makes: true }, { name: 'Placed', under: { of: 9 } }), e => e instanceof Say);
   // and a handle the code reads as a permission is an administrator's to give
-  await assert.rejects(manage.createEntity({ id: 3 }, { id: 4, makesEntities: true }, { name: 'X y', handle: 'SuperpowerOfBilling' }), e => e instanceof Say && /taken/.test(e.message));
+  await assert.rejects(manage.createEntity({ id: 3 }, { id: 4, makes: true }, { name: 'X y', handle: 'SuperpowerOfBilling' }), e => e instanceof Say && /taken/.test(e.message));
   assert.strictEqual(wrote.length, before, 'nothing was written');
-  const member = await manage.createEntity({ id: 3 }, { id: 4, makesEntities: true }, { name: 'Made by a member' });
+  const member = await manage.createEntity({ id: 3 }, { id: 4, makes: true }, { name: 'Made by a member' });
   assert.deepStrictEqual([member.ok, wrote.filter(w => w.entity).map(w => w.by)], [true, [4]]);
   await assert.rejects(manage.createEntity({ id: 3 }, { id: 4 }, { name: 'Not while it is kept' }), e => e instanceof Say);
-  await assert.rejects(manage.createEntity({ id: 3 }, { id: 4, makesEntities: true }, { name: 'Ana copy', copyOf: 'ana' }), e => e instanceof Say, 'Duplicate stays with administrators');
+  await assert.rejects(manage.createEntity({ id: 3 }, { id: 4, makes: true }, { name: 'Ana copy', copyOf: 'ana' }), e => e instanceof Say, 'and nobody else may');
   n++;
 })().catch(e => { console.error(e); process.exitCode = 1; })];
 Promise.all(waits).then(() => { if (!process.exitCode) console.log('manage, duplicate an entity: ' + n + ' tests passed'); });

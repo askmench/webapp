@@ -20,7 +20,7 @@
 // Nothing is kept beside those links: what an intent shows under it, and what a member's Drive lists, is read from them.
 // Who opened what stays hidden, as visits do; that an intent has been opened as a sheet, a document or a presentation is all a
 // reader of the intent is shown.
-const mench = require('../ledger');
+const mench = require('../ledger'); const { may } = require('../rights');
 const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
@@ -46,7 +46,7 @@ const KEEPS = ['Agreements'], COLLECTS = [...OPENS, ...KEEPS], keyOf = h => Stri
 const FOLDERS = [['users', 'entities'], ['posts', 'intents'], ['media', 'files'], ['Credentials', 'credentials'], ...COLLECTS.map(h => [h, keyOf(h)])];      // the member's credentials too
 const N = Number;
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KIND, TITLE, isAdmin = () => false, maySheet = async () => false, created = async () => ({ entities: 0, intents: 0, rows: [] }), data = async () => ({ n: 0, rows: [] }), credentials = async () => 0, agreements = async () => null, START = 0, log = () => {} }) => {      // data: the files of a member's imports that are kept (apps/7663199.js)      // START: the id of @Start, which an intent references to be a form
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KIND, TITLE, maySheet = async () => false, created = async () => ({ entities: 0, intents: 0, rows: [] }), data = async () => ({ n: 0, rows: [] }), credentials = async () => 0, agreements = async () => null, START = 0, log = () => {} }) => {      // data: the files of a member's imports that are kept (apps/7663199.js)      // START: the id of @Start, which an intent references to be a form
   const { Refuse } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
     return together(pool, work);
@@ -77,7 +77,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     const k = await known(), app = k.byKey.get(String(appKey || '').toLowerCase());
     if (!k.list || !app || k.kept.has(app.key)) return { ok: true, chains: 0 };      // (what Drive keeps by itself is never written by opening a page)
     const [p] = await q(`SELECT p.id, p.creator, p.hashtag, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.intents p WHERE lower(p.hashtag) = lower($1)`, [String(tag || '').replace(/^#/, ''), LIMITS]);
-    if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !isAdmin(me))) return { ok: true, chains: 0 };
+    if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !may(me, 'MayOpenLimitedIntents'))) return { ok: true, chains: 0 };
     if (app.key === 'sheet' && !(await maySheet(me, p))) return { ok: true, chains: 0 };
     if (app.key === 'forms' && !(await isForm(p.id))) return { ok: true, chains: 0 };      // only an intent that starts a form is kept as one
     const has = run => kept$(run, k, me.id, p.id, app.id);

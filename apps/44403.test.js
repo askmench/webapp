@@ -5,7 +5,7 @@ const make = require('./44403'), rule = require('../spaces');
 class Say extends Error {} class Refuse extends Error {}
 const KEPT = 90, ONLY = 92, VOID = 44395, INCLUDE = 4230, me = { id: 1, handle: 'Shervin' }, site = { id: 5 };
 // a ledger of what is kept of one member, and what is written on it
-function ledger(links = [], { spaces = {}, admin = false, ids = { nextintentreaders: KEPT, onlythisteam: ONLY } } = {}) {
+function ledger(links = [], { spaces = {}, ids = { nextintentreaders: KEPT, onlythisteam: ONLY } } = {}) {
   const wrote = []; let next = 1000;
   rule.stub(Object.entries(spaces).map(([handle, id]) => ({ id, handle, people: { [me.id]: 'member' } })).concat({ id: 99, handle: 'NotMine', people: { 2: 'admin' } }));
   const q = async (sql, args) => {
@@ -16,7 +16,7 @@ function ledger(links = [], { spaces = {}, admin = false, ids = { nextintentread
     return [];
   };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await q(sql, args || []) }), release() {} }) };
-  return { wrote, links, ...make({ q, pool, idsOf: async () => ids, isAdmin: () => admin, VOID, Say, Refuse }) };
+  return { wrote, links, ...make({ q, pool, idsOf: async () => ids, VOID, Say, Refuse }) };
 }
 
 test('who read the last new intent is one private value of the member\'s', async () => {

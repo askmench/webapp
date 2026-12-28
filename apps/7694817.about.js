@@ -13,6 +13,7 @@
 //             somebody or something is what the ledger links to it
 'use strict';
 const mench = require('../ledger');
+const { mayAll } = require('../rights');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const born = require('../born');
 const { plain, handleFor } = require('../rank');              // how a name is made plain
@@ -71,7 +72,7 @@ module.exports = ({ q, pub, things, freeHandle, may = { make: async () => false,
         const name = plain(p.name, MOST.name), says = plain(p.says, MOST.says), under = at[p.kind]; if (!under || !name) throw new Say(Sx('SayDistillIsNotSetUpOnThisLedgerYet', "Distill is not set up on this {ledger} yet"));
         if (!(await may.make(me))) throw new Say(Sx('SayNewEntitiesAreMadeByAdministratorsHereChoose0fcr', "New {entities} are made by {administrators} here. Choose one that is on {Mench} already"));
         if (!(await may.once(me))) throw new Say(Sx('SayThatIsALotOfNewEntitiesInOneHourTryAgainALit5q09', "That is a lot of new {entities} in one hour. Try again a little later"));
-        let handle = await freeHandle(run, handleFor(name) || name); if (!me.admin && born.kept(handle)) handle = await freeHandle(run, under.handle + handle);      // (a handle the site keeps for itself is not taken: the kind stands before it)
+        let handle = await freeHandle(run, handleFor(name) || name); if (!mayAll(me) && born.kept(handle)) handle = await freeHandle(run, under.handle + handle);      // (a handle the site keeps for itself is not taken: the kind stands before it)
         id = await mench.write(run, site.id, me.id, ENTITY, { value: '@' + handle + '\n' + under.cover + '\n' + name + (says ? '\n' + says : '') });
         await mench.write(run, site.id, me.id, INCLUDE, { entity_in: under.id, entity_out: id }); made++;
       } else linked++;

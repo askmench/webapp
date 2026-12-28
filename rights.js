@@ -12,6 +12,11 @@
      opens(me, app)     may they open this app, one that is under a superpower? By the handle it was born with
      given(id)          what a member was given: { powers, opens }, for their session
      can(id, action)    may(...) of a member by their number, where there is no session: a loop's writer
+     asks(me, action)   may(...) where the server does something in a member's name and knows them by their number alone, or an administrator's own
+                        key asks: `me` with no `admin` said is asked of the ledger
+     canOpen(id, app)   opens(...) of a member by their number
+     mayAll(me)         may they take every one: an administrator. Asked only where a key action would let somebody take more than they were given
+                        (who stands under a superpower or an action, a loop somebody else wrote, signing in as who was given one), and nowhere else
      who(action)        the numbers of everybody who may take it
      held(run, id)      is this entity a superpower or a key action?
      kept(run, id)      or the list of either, or @PrivateValues, the list of what is shown to nobody else: who stands there is an administrator's to say
@@ -26,9 +31,11 @@ const low = (/** @type {string} */ h) => String(h || '').toLowerCase(), BETWEEN 
 
 /** @typedef {{ id: number, admin?: boolean, viaKey?: any, viaLoop?: any, powers?: string[], opens?: string[] } | null | undefined} Me */
 /** @param {Me} me @param {string} action */
-const may = (me, action) => !!me && (me.admin === true || (!me.viaKey && !me.viaLoop && !!me.powers && me.powers.includes(low(action))));
+const may = (me, action) => !!me && (mayAll(me) || (!me.viaKey && !me.viaLoop && !!me.powers && me.powers.includes(low(action))));
+/** @param {Me} me */
+const mayAll = me => !!me && me.admin === true;
 /** @param {Me} me @param {string} app */
-const opens = (me, app) => !!me && (me.admin === true || (!me.viaKey && !me.viaLoop && !!me.opens && me.opens.includes(low(app))));
+const opens = (me, app) => !!me && (mayAll(me) || (!me.viaKey && !me.viaLoop && !!me.opens && me.opens.includes(low(app))));
 const refused = () => Sx('SayOnlyMembersWhoWereGivenThatMayDoItSuperpower59rw', "Only {members} who were given that may do it. {Superpowers} says who they are"), theirs = () => Sx('SayWhoHoldsASuperpowerOrMayTakeAKeyActionIsAnAd7zhd', "Who holds {a superpower} or may take a key action is {an administrator}'s to say");
 /** @param {Me} me @param {string} action */
 const needs = (me, action) => { if (!may(me, action)) throw new (require('./publish').Refuse)(refused()); };
@@ -52,6 +59,10 @@ const rights = ({ q, admins, realPeople = async ids => ({ human: new Set(ids) })
   }
   /** @param {number} id @param {string} action */
   const can = async (id, action) => admins.has(N(id)) || ((await given(id)).powers || []).includes(low(action));
+  /** @param {Me} me @param {string} action */
+  const asks = async (me, action) => !!me && (may(me, action) || admins.has(N(me.id)) || (me.admin === undefined && await can(me.id, action)));
+  /** @param {number} id @param {string} app */
+  const canOpen = async (id, app) => admins.has(N(id)) || ((await given(id)).opens || []).includes(low(app));
   /** @param {string} action */
   const who = async action => {
     const all = (await actions()).filter(a => a.born === low(action)).flatMap(a => a.under.filter(x => admins.has(x.by) && !x.app).map(x => x.id)), out = new Set(admins);
@@ -71,6 +82,6 @@ const rights = ({ q, admins, realPeople = async ids => ({ human: new Set(ids) })
     return { powers: powers.map(p => ({ ...face(p), all: p.born === IDEATION || undefined, people: people(holding.filter(h => h.at === p.id)) })),
       actions: all.map((a, i) => ({ ...face(a), people: people(taken[i]), apps: a.under.filter(x => x.app && faces.has(x.id)).map(x => faces.get(x.id)) })) };
   }
-  return { may, needs, opens, refused, theirs, given, can, who, held, kept, list, actions };
+  return { may, mayAll, needs, opens, refused, theirs, given, can, asks, canOpen, who, held, kept, list, actions };
 };
-module.exports = Object.assign(rights, { may, needs, opens, refused, theirs });
+module.exports = Object.assign(rights, { may, mayAll, needs, opens, refused, theirs });

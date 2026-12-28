@@ -14,7 +14,7 @@
 //                    from the intent they started at. Its value is the full name they signed with; where they drew the
 //                    signature, the drawing follows on a second line, as the strokes of the pen (M x y L x y ...) on a
 //                    600 by 200 sheet. Its time is when they signed. Nothing is kept beside it: no picture, no file.
-//   taken back       a signature the intent's author or an administrator takes back is voided, like any link, and the member
+//   taken back       a signature the intent's author, or whoever may remove any intent, takes back is voided, like any link, and the member
 //                    can sign again. A member who signs again voids their own earlier one the same way.
 //   the agreement    is the whole tree after the intent that asks for the signature: "the entire
 //                    tree after that would be part of that agreement. And once that whole agreement is discovered, that
@@ -27,7 +27,7 @@
 //                    signature collected on each, and the agreements the member signed themselves.
 // The terms of signing are a text of the site (an entity under @Words), shown in the box and agreed to before the signature is
 // taken: no signature is written without that agreement.
-const mench = require('../ledger');
+const mench = require('../ledger'); const { may } = require('../rights');
 const together = require('../together');
 const { made } = require('../memory');
 const { onList } = require('../listed');
@@ -89,7 +89,7 @@ function wayOf(walk) {
   return out;
 }
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, isAdmin = () => false, manages = async () => false, walkOf = async () => null, drive = () => null, log = () => {} }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, manages = async () => false, walkOf = async () => null, drive = () => null, log = () => {} }) => {
   const { Refuse } = pub;
   async function write(work) {                               // one change, under the ledger's writer lock
     return together(pool, work);
@@ -125,7 +125,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     if (!me) return out;
     const [own] = await mench.links(q, { intent_in: p.id, entity_in: me.id, if: SIGNED }, 'l.id, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at', 'l.id + 0 DESC', 1);
     if (own && isSigned(own.value)) { out.signed = own.at; const kept = drive() ? await drive().keptAt('agreements', [p.id], [me.id]).catch(() => new Map()) : new Map(); if (kept.size) out.complete = [...kept.values()][0]; }
-    if (N(p.creator) === me.id || isAdmin(me) || await manages(me, p)) { out.manage = true; out.count = (await signaturesOf([p.id])).get(String(p.id)).length; }
+    if (N(p.creator) === me.id || may(me, 'MayReadPrivateValues') || await manages(me, p)) { out.manage = true; out.count = (await signaturesOf([p.id])).get(String(p.id)).length; }
     return out;
   }
   // The agreements that name this member, written by somebody else, which they have not signed: [{ intent, at }]
@@ -136,9 +136,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   }
 
   // A member's Agreements. `tab` is collected (the intents they wrote or administer, with their signatures) or signed (what
-  // they signed themselves); an administrator of the site may ask for every intent of the site with `all`.
+  // they signed themselves); whoever may read private values may ask for every intent of the site with `all`.
   async function mine(site, me, { tab = '', before = '', all = false, n = 20 } = {}) {
-    const k = await known(), most = Math.min(Math.max(N(n) || 20, 1), 50), from = /^\d{1,18}$/.test(String(before || '')) ? N(before) : 0, admin = isAdmin(me);
+    const k = await known(), most = Math.min(Math.max(N(n) || 20, 1), 50), from = /^\d{1,18}$/.test(String(before || '')) ? N(before) : 0, admin = may(me, 'MayReadPrivateValues');
     const want = String(tab || '').toLowerCase() === 'signed' ? 'signed' : 'collected', every = !!all && admin;
     if (!k.form) return { ok: true, tab: want, tabs: [{ key: 'collected', n: 0 }, { key: 'signed', n: 0 }], rows: [], more: null, total: 0, admin };
     // the intents this member manages: the ones they wrote, and the ones that grant them the intent (then asked one by one)
@@ -168,8 +168,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
         FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in JOIN mench.entities a ON a.id = p.creator WHERE l.entity_in = $1 AND ${SIGNED} AND ${ASKS('p', k.form)} ORDER BY l.intent_in, l.id DESC) x
       WHERE ($3::bigint = 0 OR x.id < $3) ORDER BY x.id DESC LIMIT $4`, [me.id, LIMITS, from, most + 1]);
     const page = await pub.titled(q, signed.slice(0, most)), keptMine = drive() ? await drive().keptAt('agreements', page.map(r => r.pid), [me.id]) : new Map();
-    rows = page.filter(r => isSigned(r.value)).map(r => { const s = parse(r.value), may = r.open || r.granted || N(r.creator) === me.id || admin;
-      return { id: String(r.id), hashtag: r.hashtag, title: may ? r.title || '#' + r.hashtag : '#' + r.hashtag, author: { handle: r.handle, name: r.uname || r.handle, cover: r.cover || '' }, name: s.name, drawn: s.drawn || undefined, at: r.at, complete: keptMine.get(r.pid + ':' + me.id) || undefined,
+    rows = page.filter(r => isSigned(r.value)).map(r => { const s = parse(r.value), reads = r.open || r.granted || N(r.creator) === me.id || may(me, 'MayOpenLimitedIntents');
+      return { id: String(r.id), hashtag: r.hashtag, title: reads ? r.title || '#' + r.hashtag : '#' + r.hashtag, author: { handle: r.handle, name: r.uname || r.handle, cover: r.cover || '' }, name: s.name, drawn: s.drawn || undefined, at: r.at, complete: keptMine.get(r.pid + ':' + me.id) || undefined,
         before: r.changed && Date.parse(r.at) < Date.parse(r.changed) || undefined }; });
     return { ok: true, tab: want, tabs, total: tabs[0].n + tabs[1].n, admin, rows, more: signed.length > most ? String(page[page.length - 1].id) : null };
   }
@@ -225,7 +225,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     if (!p) return null;
     await pub.titled(q, [p]);
     await settle(site, me).catch(() => 0);
-    const manage = N(p.creator) === me.id || isAdmin(me) || await manages(me, p);
+    const manage = N(p.creator) === me.id || may(me, 'MayReadPrivateValues') || await manages(me, p);
     const sigs = (await signaturesOf([p.id])).get(String(p.id)), kept = drive() ? await drive().keptAt('agreements', [p.id], null) : new Map();
     const want = String(by || '').replace(/^@/, '').toLowerCase();
     const sig = want ? sigs.find(s => s.by.handle.toLowerCase() === want) : sigs.find(s => s.uid === String(me.id)) || (manage ? sigs[0] : null);
@@ -244,7 +244,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
           picks: d.picks && x.options ? x.options.filter(o => d.picks.includes(o.hashtag)).map(o => o.title) : undefined }; }) };
   }
 
-  // Taking a signature back: the author of the intent or one of its administrators voids it, and so may the member who signed.
+  // Taking a signature back: the author of the intent, or whoever may remove any, voids it, and so may the member who signed.
   // Every Next of that member at that intent that carries a name goes with it, so an earlier signature does not stand in its place.
   async function remove(site, me, id) {
     if (!me || me.viaKey) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
@@ -252,7 +252,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     if (!/^\d{1,18}$/.test(String(id || '')) || !form) throw none();
     const [l] = await mench.links(q, { with: { p: 'intent_in' }, id: N(id), if: `${SIGNED} AND ${ASKS('p', form)}` }, 'l.id, l.entity_in, l.intent_in, p.creator, p.id AS pid');
     if (!l) throw none();
-    if (N(l.entity_in) !== me.id && N(l.creator) !== me.id && !isAdmin(me) && !(await manages(me, { id: l.pid, creator: l.creator }))) throw none();
+    if (N(l.entity_in) !== me.id && N(l.creator) !== me.id && !may(me, 'MayRemoveIntents') && !(await manages(me, { id: l.pid, creator: l.creator }))) throw none();
     return write(async run => {
       const all = await mench.links(run, { intent_in: l.intent_in, entity_in: l.entity_in, if: SIGNED }, 'l.id', 'l.id');
       for (const x of all) await mench.takeBack(run, site.id, me.id, x.id);

@@ -27,15 +27,15 @@ const ROOT = 'ConnectAnAIAgent';                 // the intent the others answer
 // an AI app a member connects, as the Agents page and Connectors list them: see list()
 const isAgent = a => !a.all && !a.every && !a.makes && !a.auto && !a.dflt && !a.batch && !a.team && !a.flow && !a.sandbox && !a.rank && !a.command && !a.beside;
 
-module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admins, keyList, scopes, log = () => {} }) => {
+module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, byWhom, keyList, scopes, log = () => {} }) => {
   const N = Number;
   // the entities this app stands on, by the handles they were born with, and what the ledger says of where agents return
   const ground = () => made('what the Agents page stands on', async () => {
     const ids = await idsOf(q, ['AllAIAgents', 'PartialAccess', 'FullAccess', 'AgentReturns']);
     const rows = Object.keys(ids).length ? await mench.entities(q, { id: Object.values(ids) }, `id, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about`) : [];
     const of = h => { const r = rows.find(x => N(x.id) === ids[h]); return r ? { id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about.trim() } : null; };
-    // an address is taken from the ledger only where an administrator wrote the link
-    const returns = ids.agentreturns ? (await mench.links(q, { entity_in: ids.agentreturns, type: pub.INCLUDE, alone: true, creator: admins(), if: `coalesce(l.value, '') <> ''` }, 'l.entity_out AS agent, l.value', ledgerOrder.UNDER('l')))
+    // an address is taken from the ledger only where the site, or whoever may change any intent, wrote the link
+    const returns = ids.agentreturns ? (await mench.links(q, { entity_in: ids.agentreturns, type: pub.INCLUDE, alone: true, creator: await byWhom(), if: `coalesce(l.value, '') <> ''` }, 'l.entity_out AS agent, l.value', ledgerOrder.UNDER('l')))
       .map(r => ({ agent: N(r.agent), at: String(r.value).split(/\s+/).filter(x => /^https:\/\/[^\s]+$/.test(x)) })) : [];
     return { app: of('allaiagents'), partial: of('partialaccess'), full: of('fullaccess'), returns };
   });
@@ -44,13 +44,13 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
     const hit = returns.find(r => r.at.some(a => a.endsWith('/') ? b.shown.startsWith(a) : b.shown === a)); return hit ? hit.agent : 0; };
   async function agentOf(back) { const g = await ground(), id = agentAt(g.returns, back), app = id ? (await ai.apps()).find(a => a.id === id) : null; return app ? { handle: app.handle, name: app.name, cover: app.cover } : null; }
 
-  // The intents that say how to connect these, each way: Map('agent:kind' → the intent, as a page shows it): the newest an administrator wrote
+  // The intents that say how to connect these, each way: Map('agent:kind' → the intent, as a page shows it): the newest the site, or whoever may change any intent, wrote
   async function stepsFor(about, kinds) {
     const said = new Map(); if (!kinds.length || !about.length) return said;
     const rows = await q(`SELECT DISTINCT ON (a.entity_in, k.entity_in) a.entity_in AS agent, k.entity_in AS kind, ${CARD}
       FROM mench.links k JOIN mench.links a ON a.intent_in = k.intent_in AND a.entity_in = ANY($1) AND a.type = $3 AND a.entity_out IS NULL AND a.intent_out IS NULL JOIN mench.intents p ON p.id = k.intent_in
       WHERE k.entity_in = ANY($2) AND k.type = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND p.creator = ANY($4) AND ${OPEN.replace('$L', '$5')}
-      ORDER BY a.entity_in, k.entity_in, p.id DESC`, [about, kinds, mention, admins(), LIMITS]);
+      ORDER BY a.entity_in, k.entity_in, p.id DESC`, [about, kinds, mention, await byWhom(), LIMITS]);
     const cards = await present(rows); rows.forEach((r, i) => said.set(r.agent + ':' + r.kind, cards[i])); return said;
   }
   // what a member connected from an app outside Mench, each with the agent it belongs to by where it sends them back to
