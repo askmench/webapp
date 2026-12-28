@@ -123,9 +123,9 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   async function over(agent) { const cap = await limitOf(agent); if (!cap) return null; const spent = await paidAs(agent.id); return spent >= cap ? { cap, spent } : null; }
   /* What it is told besides its role when it answers somebody outside Mench for this space: { skills, space }, each [{ when, words }]. Its skills, where everyone
      may read them or they are kept to that space: what its maker keeps to themselves is not said to a stranger. And what whoever runs the space wrote of it for
-     everyone. What shares words with what was said (`asked`) comes first, as everywhere (context.js) */
+     everyone. What shares words with what was said (`asked`) comes first, as everywhere (context.js). With no agent, where Genie AI is who answers: the second alone */
   async function toldOutside(me, agent, space, asked = '') {
-    const [[a], [t]] = await Promise.all([context.readEntities([agent.id]), space ? context.readEntities([N(space)]) : []]), told = new Set();
+    const [[a], [t]] = await Promise.all([agent ? context.readEntities([agent.id]) : [], space ? context.readEntities([N(space)]) : []]), told = new Set();
     const of = async (u, how) => { if (!u) return []; const got = await context.intentsOf(u, { me, asked, told, ...how }); for (const id of got.ids) told.add(id); return got.list.map(x => ({ when: x.when, words: x.words })); };
     return { skills: await of(a, { them: { who: [N(me.id)], spaces: [N(space)].filter(Boolean) }, agent: true, room: MOST.skills }), space: t ? await of(t, { them: { open: true }, by: context.runnersOf(t), room: MOST.space }) : [] };
   }

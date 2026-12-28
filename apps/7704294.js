@@ -182,6 +182,21 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
       return lines.length ? { ...s, how: [s.how, ...lines].filter(Boolean).join('\n') } : s; });
   }
 
+  // what guests want, which skill answers each in this home, and each skill it is told with every fact in its place
+  async function inForce(me, p, facts) {
+    const listingId = facts && facts.listing ? facts.listing.id : 0, tree = await wants.tree(p), mine = await wants.linked(p, (await skills.forSpace(p, p.listings || [])).filter(s => listingId ? appliesTo(s.scope, listingId) : s.scope.every), tree);
+    const answers = Wants.answering(tree, mine, listingId ? { id: listingId, pid: facts.listing.pid } : null);
+    return { listingId, tree, answers, all: await wants.inWords(p, await whole(me, p, Wants.told(mine, answers)), facts) };
+  }
+  /* For the assistant of a phone or WhatsApp number (apps/3541686.assistant.js), which answers as one space: the space as Genie AI has it, or null where no home of its is one Genie is on for; and what is
+     told there of a home and a stay (`facts`, as portfolio.genieFacts gives them) with the skills in force, the nearest to what was asked first. `may`: whether whoever writes may be told a skill that says this */
+  const place = async (me, space) => (await skills.spacesOf(me)).find(x => x.id === N(space)) || null;
+  const factsFor = async (me, p, facts, asked = '') => factsText(facts, { asked, wrote: await wroteOf(me, p, facts, asked) });
+  async function skillsFor(me, p, facts, asked, { room, may = () => true }) {
+    const { listingId, all } = await inForce(me, p, facts), told = all.filter(s => may([s.name, s.when, s.how].join('\n')));
+    return { text: catalogue(told, listingId, { room, about: asked }).text, kept: all.length - told.length };
+  }
+
   /* One reading. `me`: the member whose AI app is asked ({ id, handle }); `p`: the space (apps/7704290.js spacesOf);
      `facts`: portfolio.genieFacts; `turns`: the conversation before the message; `asked`: the message; `where`: a chat's key
      or a conversation's intent, as WHERE says it; `limits`: the lines that keep the reading to its readers. { reading: { tag, id, by }, intent, want: { tag, name } | null, skill,
@@ -189,9 +204,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function reading(site, me, { p, facts, turns, asked, where, limits, own = false }) {
     const U = await entities();
     if (!U.ready) return { none: 'ready' };
-    // what guests want, which skill answers each in this home, and each skill it is told with every fact in its place
-    const listingId = facts && facts.listing ? facts.listing.id : 0, tree = await wants.tree(p), mine = await wants.linked(p, (await skills.forSpace(p, p.listings || [])).filter(s => listingId ? appliesTo(s.scope, listingId) : s.scope.every), tree);
-    const answers = Wants.answering(tree, mine, listingId ? { id: listingId, pid: facts.listing.pid } : null), all = await wants.inWords(p, await whole(me, p, Wants.told(mine, answers)), facts);
+    const { listingId, tree, answers, all } = await inForce(me, p, facts);
     const wanted = byNumber => { const at = new Map([...byNumber].map(([n, s]) => [N(s.id), n])); return tree.map(w => ({ number: w.n, name: one(w.name, 120), says: one(w.says, 240), skill: answers.has(w.id) ? at.get(N(answers.get(w.id).skill.id)) || '' : '' })); };
     const words = String(asked || '').trim().slice(0, MOST.ask), about = [words, ...(turns || []).filter(t => t.way === 'in').slice(-3).map(t => t.text)].join(' ');
     const wrote = await wroteOf(me, p, facts, about), lead = askFor({ facts, wrote, turns, asked: words, skills: '', wants: wanted(new Map()) }).text.length + tree.length * 13;      // (13: the number of its skill, beside each)
@@ -550,6 +563,6 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     return k ? { reading: k.tag, state: st.state, current: st.message === f.row.tail, intent: k.intent, want: k.want, skill: k.skill, confidence: k.confidence, reply: k.skill ? k.reply : '', note: k.skill ? '' : k.reply } : null;
   }
 
-  return { page, stays, known, tells, act, ask, setAuto, setTell, tellsFor, autoOf, count, heard, consider, ofThread, waitingFor, reading, readingsOf, entities, wants };
+  return { page, stays, known, tells, act, ask, setAuto, setTell, tellsFor, autoOf, count, heard, consider, ofThread, waitingFor, reading, readingsOf, entities, wants, place, factsFor, skillsFor };
 };
 require('../numbers').live(module.exports, { BORN, STANDS, WHERE, TELLS, OF, MOST, SURE, get FRESH() { return WAITS.fresh; }, catalogue, factsText, askFor, readAnswer, settled, replyOf, sends });

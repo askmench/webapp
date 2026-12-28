@@ -35,6 +35,7 @@ const { onList, onLists } = require('./listed');      // what is said of an enti
 const standing = require('./bookings'), onLedger = require('./entities');                // where a booking stands and how a listing is built, by what the ledger says of a PMS's words
 const { means } = require('./theirwords');
 const spaces = require('./spaces');                      // which entities are spaces
+const sitekey = require('./sitekey');                    // the plain form of a phone number
 const { joined } = require('./apps/3900242');                 // which of the things that are tied belong together
 const zones = require('./zones');                        // what day it is where a home stands
 const M = require('./apps/3900164.pmsmodel');
@@ -135,6 +136,7 @@ const theirs = (conns, how) => conns.filter(c => c.own || how.boss || (c.spaces 
 
 // When a channel is quiet, a rating asks for a reset and a license ends soon is said by rules on the ledger (warns.js); these are the numbers they go by, for the sentences that name one
 const warns = require('./warns'), onChannel = warns.of('ListingChannels'), WARNS = { get quiet() { return onChannel.from('quiet'); }, get soon() { return onChannel.from('fewer'); }, get reset() { return onChannel.from('reset'); }, get license() { return warns.of('Licenses').from('renew'); } };
+const KNOWN = require('./numbers')({ after: 'DaysAGuestIsKnownAfterTheirStay' }), sameNumber = (theirs, phone) => { const p = sitekey.phone(String(theirs || '').replace(/^00/, '+')); return !!p && p === phone; };      // (a guest's number as their PMS has it, with or without its marks)
 const COUNTS = require('./numbers')({ rolling: 'ReviewsInARollingRating', kept: ['HoursListingsStayInMemory', 3600000], cells: 'FieldsChangedAtOnce', tasks: 'TasksMadeAtOnce' });
 const ROWS = require('./numbers')({ people: 'PeopleOnAPage', reservations: 'ReservationsOnAPage', reviews: 'ReviewsOnAPage' });
 module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpace = null, licensing = null, listingPages = null, log = () => {} }) => {
@@ -585,6 +587,27 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       out.push({ h: o.handle, guest: String(o.f.GuestName || (guest && guest.f.FullName) || '').trim(), code: String(o.f.ConfirmationCode || ''), in: day(o.f.CheckInDate), out: z, status: low((o.o.ReservationStatus || [])[0] || '') });
     }
     return out.sort((a, b) => String(a.in).localeCompare(String(b.in))).slice(0, 40);
+  }
+  /* Who a phone number belongs to among the guests of these connections, and which bookings these codes name: what the assistant of a number goes by (apps/3541686.who.js). Of the bookings that hold their
+     nights and are not over for longer than @DaysAGuestIsKnownAfterTheirStay: [{ h, guest, code, by: 'phone' | 'code', in, out, booked, phase, listing: { h, t, live } | null }], the one under way first, then the
+     next to come. A guest is known by the number their PMS has of them, and a booking by its confirmation code. null while they are still being read */
+  async function staysBy(me, { phone = '', codes = [], conns = null }, wait = 8000) {
+    const { r, st } = await begin(me);
+    if (!st) return [];
+    if (!(await ensure(st, ['listings', 'people', 'bookings'], wait))) return null;
+    const mine = o => !conns || [...(o.keepers || [])].some(k => conns.has(N(k))), bare = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, ''), want = new Set(codes.map(bare).filter(c => c.length >= 5)), days = await daysOf(r, st), live = liveOf(st, await genieOf(st)), out = [];
+    const theirs = new Set(); if (phone) for (const o of st.objs.values()) if (o.kind === 'Guests' && mine(o) && sameNumber(o.f.Phone, phone)) theirs.add(o.id);
+    if (!theirs.size && !want.size) return [];
+    for (const o of st.objs.values()) {
+      if (o.kind !== 'Reservations' || !mine(o)) continue;
+      const code = bare(o.f.ConfirmationCode), named = !!code && want.has(code), by = (o.rel || []).some(id => theirs.has(id)) ? 'phone' : named ? 'code' : ''; if (!by || !standing.taken((o.o.ReservationStatus || [])[0])) continue;
+      const homes = o.rel.map(id => st.objs.get(id)).filter(x => x && x.kind === 'Listings'), l = homes.find(x => !homes.some(y => y !== x && parentOf(st, y) === x)) || homes[0] || null, today = days.at(l), z = day(o.f.CheckOutDate);
+      if (!z || Date.parse(z) < Date.parse(today) - KNOWN.after * 86400000) continue;
+      const guest = o.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests') || null, at = genieStands((o.o.ReservationStatus || [])[0], o.f.CheckInDate, o.f.CheckOutDate, today);
+      out.push({ h: o.handle, guest: String(o.f.GuestName || (guest && guest.f.FullName) || '').replace(/\s+/g, ' ').trim(), code: String(o.f.ConfirmationCode || ''), said: named, by, in: day(o.f.CheckInDate), out: z, booked: at.booked, phase: at.phase, listing: l ? { h: l.handle, t: titleOf(l) || l.handle, live: live(l.id) } : null });
+    }
+    const rank = x => (x.phase === 'during' ? 0 : x.phase === 'after' ? 2 : 1);
+    return out.sort((a, b) => rank(a) - rank(b) || (rank(a) === 2 ? b.out.localeCompare(a.out) : a.in.localeCompare(b.in))).slice(0, 20);
   }
   /* Unassign: every booking of the member's connections, still to come or under way (checking out today or later) and
      booked, that names a multi-unit and none of its units. A booking given a unit names the unit too (the import ties a
@@ -1989,7 +2012,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   const look = () => { for (const st of stores.values()) st.checked = 0; };      // something was written here: what is held is brought up to it at the next asking, and not a few seconds later
   // the connections whose imported values a member reads in the space they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, look, payouts, paces, takings, stock, edited, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieTells, genieStays, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, look, payouts, paces, takings, stock, edited, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

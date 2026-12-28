@@ -1734,16 +1734,17 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     return app ? { name: app.name, handle: app.handle, on: false } : null;
   };
 
-  // One answer in a conversation a messaging connection carries on (apps/3541686.messaging.js; one of its member's agents answers a WhatsApp
-  // number). Asked of the model that answers as the agent (apps/7694826.js), with that member's own key: Mench pays for none.
+  // One answer in a conversation a messaging connection carries on (apps/3541686.assistant.js: Genie AI or one of its member's agents answers a number). Asked of the model that answers as the agent (apps/7694826.js), with that member's own key: Mench pays for none.
   // Nothing is published here: the answer is handed back with the model's own entity and the lines that say as which agent, who asked and
   // what it took, and whoever sends it writes it as an intent of the thread it answers. Asked with no agent, for a member's own work (the reasons behind their ratings,
-  // apps/3900252.ratingsread.js), the AI model `app` names answers, or the first they connected.
+  // apps/3900252.ratingsread.js), the AI model `app` names answers, or the first they connected; for Genie AI, whoever does that feature for the member (`feature`: its handle).
   //   { text, by: { id, handle, name }, model, app: { handle, name }, lines } or { error }
   const talked = often();                                    // answers an hour for one member's assistant: a loop, or a flood, does not run a key dry
-  async function converse(site, me, { agent = null, app: name = '', system, text }) {
+  async function converse(site, me, { agent = null, feature: born = '', app: name = '', system, text }) {
     if (!me || !me.id) return { error: Sx('SayNoMemberToAskFor', "No {member} to ask for") };
-    const want = String(name).replace(/^@/, '').toLowerCase(), theirs = agent ? [] : await mine(me), chosen = agent ? await agents.modelOf(me, agent) : { app: want ? theirs.find(a => a.handle.toLowerCase() === want) : theirs[0] }, app = chosen ? chosen.app : null;
+    const key = agent ? '' : String(born || '').toLowerCase(), does = key ? await featureDoer(me, key, { chars: String(system || '').length + String(text || '').length }).catch(() => null) : null, want = String(name).replace(/^@/, '').toLowerCase();
+    if (key && !does && await features.isOff(me, key).catch(() => true)) return { error: Sx('SayGenieGuestRepliesIsOffInAISettingsSoNobodyAn0lib', "{Genie Guest Replies} is off in {AI Settings}, so nobody answers"), gone: true };
+    const theirs = agent || does ? [] : await mine(me), chosen = agent ? await agents.modelOf(me, agent) : does ? { app: does.app, model: does.h.model } : { app: want ? theirs.find(a => a.handle.toLowerCase() === want) : theirs[0] }, app = chosen ? chosen.app : null;
     if (!app) return { error: Sx('SayTheAIModelTheAssistantAnswersWithIsNotConnec3yh0', "The {AI model} the assistant answers with is not connected with its {member}'s own key any more"), gone: true };
     const h = await held(q, me, app.id);
     if (!h) return { error: Sx('SayTheAIModelTheAssistantAnswersWithIsNotConnec3yh0', "The {AI model} the assistant answers with is not connected with its {member}'s own key any more"), gone: true };

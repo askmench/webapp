@@ -20,7 +20,7 @@ module.exports = {
     unread: 'MessagesPickedMarkAsUnread', priority: 'MessagesPriority', star: 'MessagesStar', snooze: 'MessagesSnooze' },
   MessagesDid: { _: 'names', read: 'MessagesDidMarkedAsRead', unread: 'MessagesDidMarkedAsUnread', priority: 'MessagesDidFlaggedAsAPriority',
     unpriority: 'MessagesDidNotAPriorityAnyMore', star: 'MessagesDidStarred', unstar: 'MessagesDidUnstarred', snooze: 'MessagesDidSnoozedUntil',
-    unsnooze: 'MessagesDidTheSnoozeIsOver', assign: 'MessagesDidAssigned', unassign: 'MessagesDidAssignedToNoOne' },
+    unsnooze: 'MessagesDidTheSnoozeIsOver', assign: 'MessagesDidAssigned', unassign: 'MessagesDidAssignedToNoOne', mine: 'MessagesDidMine', back: 'MessagesDidBack' },
   MessagesStatus: { pending: 'MessagesPending', done: 'MessagesDone', all: 'MessagesAll', snoozed: 'MessagesSnoozed' },
   MessagesShow: { '': 'MessagesShowEvery', unread: 'MessagesShowUnread', priority: 'MessagesShowPriority', starred: 'MessagesShowStarred', assigned: 'MessagesShowAssigned' },
   MessagesDates: { _: 'values', '': 'MessagesAnyTime', today: 'MessagesToday', yesterday: 'MessagesYesterday', between: 'MessagesBetweenDates' },      // the others: the last so many days

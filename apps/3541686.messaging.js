@@ -15,20 +15,13 @@
 //                     Switching a number over says where it answered until then and has to be confirmed; for Twilio
 //                     that address is kept, a private value, and put back when the number is switched back
 //   its calls         a call to a Twilio number answered on Mench is passed on to the phone its member gave, which
-//                     sees who is calling; when nobody answers, the caller is told to send a text
+//                     sees who is calling; when nobody answers, the number's assistant does, and where it has none the caller is
+//                     told to send a text. With an assistant, whoever picks up presses a key first: a mailbox does not
 //   the calls to Mench each connection has an address of its own, made of a long random word that is kept as a private value on the
 //                     connection and found by a blind index. A call to it is believed only when it is signed: by Twilio
 //                     with the account's Auth Token, by Meta with the app's secret. Anything else is refused
-//   the assistant     one of its member's custom agents (apps/7694826.js) answers what people write to a WhatsApp number (@PMSAssistant),
-//                     when its member switched that on for the number and chose which. What it is told is its context, by the one
-//                     rule (context.js): what it is for, its skills, and what the space says to everyone; and the conversation as any
-//                     is told (conversation.js). It is asked with that member's own AI key (Mench pays for no AI), a few seconds after
-//                     the person stopped writing. It is told who is writing: the name WhatsApp gives, and, when the number is one
-//                     a member of Mench signs in with, who that member is. Its answer is sent, and written as an intent
-//                     of the thread by the model that gave it, as that agent, with what it took. It answers as the business's own
-//                     assistant and for the business alone: Meta does not allow a general-purpose AI on WhatsApp
-//   what it missed    a message waits for its answer in the memory of the server it came to. What that server had not answered when
-//                     it stopped, for an update of the site, is answered by the one that follows (missed)
+//   the assistant     what answers a number by itself, where its member switched that on (@PMSAssistant): Genie AI, or one of
+//                     their custom agents. It is a file of its own: apps/3541686.assistant.js
 //   who is on Mench   looked up when it is asked, for a number that wrote or called in itself, and kept nowhere: a
 //                     connection never learns who is behind a number it only wrote to
 //   who may           its member switches numbers over and sets the assistant. Whoever reads a thread in Messages (its
@@ -41,29 +34,24 @@
 const mench = require('../ledger');
 const often = require('../often');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
-const skill = require('../skills').reads({ AnswerOnWhatsApp: { needs: 'company, about', may: 'agent, number, name, from, member, member name', lists: { turns: 'gap?, them, words', 'skills?': 'words, when?', 'space?': 'words, when?' }, both: true } });      // what a model is told, as the ledger has it
-const { fit } = require('../conversation');
-const { means } = require('../theirwords');          // who asks to be written to no more, in the words the ledger lists
 const crypto = require('crypto');
 const T = require('./42935');
 const W = require('./20382');
 const { PmsError } = require('./43017');
+const Assistant = require('./3541686.assistant');              // what answers a number by itself
 const N = Number;
-const { spoken } = require('./3541686');              // what was said in a conversation
-const { MENTION, REPLY, PHONE: MEMBER_PHONE } = require('../ids');                 // (MEMBER_PHONE: the field a member's own number is kept under: what they sign in with)
+const { MENTION, PHONE: MEMBER_PHONE } = require('../ids');                 // (MEMBER_PHONE: the field a member's own number is kept under: what they sign in with)
 const LIST = 'pmslines';
-const TOLD = require('../numbers')({ all: 'CharactersToldOfAPhoneConversation', short: 'CharactersToldOfAMessageInShort', one: 'CharactersToldOfEachPhoneMessage' });      // characters of a conversation an agent is told, of a message told in short, and of any one message
-const aloud = words => '<Say>' + T.xml(words) + '</Say>';      // what a caller hears
+const RINGS = require('../numbers')({ seconds: 'SecondsACallRings' });
 const TWIML = body => ({ status: 200, type: 'text/xml; charset=utf-8', body: '<?xml version="1.0" encoding="UTF-8"?><Response>' + body + '</Response>' });
 const realPhone = p => /^\+[1-9]\d{6,14}$/.test(String(p || '')) && !/^\+?(\d)\1+$/.test(p) && !/^\+?1?(0{7,}|1234567890|5555555555)$/.test(p);
 const tidy = (v, most) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, most);
 
-const HOUR = require('../numbers')({ genie: 'GenieAnswersAnHour', genieEach: 'GenieAnswersToOneGuestAnHour', answered: 'AssistantAnswersToOnePersonAnHour', sent: 'GuestMessagesAnHour',
-  rung: 'CallsAnHour', switched: 'ChangesOfAnAssistantAnHour', fresh: ['MinutesAGuestMessageIsNew', 60000] });
-module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, pms, inbox, ai, reach = { textHeld: async () => false, textStop: async () => {}, textSaid: async () => {}, textFate: async () => {} }, admins = new Set(), log = () => {}, now = Date.now, moved = () => {}, hookBase = '', wait = 4000, pace = 1, later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t) }) => {
+const HOUR = require('../numbers')({ genie: 'GenieAnswersAnHour', genieEach: 'GenieAnswersToOneGuestAnHour', sent: 'GuestMessagesAnHour', rung: 'CallsAnHour', switched: 'ChangesOfAnAssistantAnHour' });
+module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, pms, inbox, ai, reach = { textHeld: async () => false, textStop: async () => {}, textSaid: async () => {}, textFate: async () => {} }, admins = new Set(), log = () => {}, now = Date.now, moved = () => {}, hookBase = '', wait = 4000, pace = 1, later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), sleep = ms => new Promise(r => { const t = setTimeout(() => r(null), ms); if (t.unref) t.unref(); }), tell = async () => 0, homes = () => ({}) }) => {
   const { Say, Refuse } = pub;
   const engine = pms.engine;
-  const sent = often(Infinity, { now }), rung = often(Infinity, { now }), switched = often(Infinity, { now }), answered = often(Infinity, { now });      // what one member sent, rang and switched this hour; what the assistant answered one person
+  const sent = often(Infinity, { now }), rung = often(Infinity, { now }), switched = often(Infinity, { now });      // what one member sent, rang and switched this hour
   const said = e => new Say(e.message + (e.said ? ': ' + e.said : ''));
   const person = me => { if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first")); if (me.viaKey) throw new Refuse(Sx('SayOnlyAPersonSignedInOnTheSiteDoesThisItCannot0m3c', "Only a person signed in on the {site} does this: it cannot be done through an API key")); };
   const base = () => String(hookBase).replace(/\/+$/, '');
@@ -97,6 +85,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   // What a connection's member said it may do with a kind, and what that kind is called on the ledger.
   const reads = p => p === 'read' || p === 'write';
   const called = async born => { const id = (await engine.ids()).kind.get(born), [u] = id ? await mench.entities(q, { id }, 'name, handle') : []; return (u && (u.name || u.handle)) || born; };
+  const called$ = async id => { const [u] = id ? await mench.entities(q, { id }, 'name, handle') : []; return (u && (u.name || u.handle)) || ''; };
   const maySend = async (connId, born) => { if ((await pms.permOf(connId, born)) !== 'write') throw new Say(Sx('SayThisConnectionReadsAndDoesNotSendInConnector9ytj', "This {connection} reads and does not send. In {Connectors}, give it {Read and write} for {} first", await called(born))); };
   const ask = async work => { try { return await work(); } catch (e) { if (e instanceof PmsError) throw said(e); throw e; } };
 
@@ -136,19 +125,19 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     }
     return { said, guest };
   }
-  // Does a member of Mench sign in with this number? Looked up when asked, for a number that wrote in itself. { handle, name, cover } or null.
+  // Does a member of Mench sign in with this number? Looked up when asked, for a number that wrote in itself. { id, handle, name, cover } or null.
   async function memberBy(phone) {
     if (!realPhone(phone)) return null;
     let id = 0; try { id = N(await findMember(MEMBER_PHONE, phone)) || 0; } catch (e) { id = 0; }
     if (!id) return null;
     const [u] = await mench.entities(q, { id }, `handle, name, coalesce(cover, '') AS cover`);
-    return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover } : null;
+    return u ? { id, handle: u.handle, name: u.name || u.handle, cover: u.cover } : null;
   }
 
   /* ---------- writing what was said ---------- */
-  // One text or call of a Twilio thread, written. `by`: the member who sent it from Mench, when one did.
-  async function writeTwilio(connId, our, their, { texts = [], calls = [] }, by = 0) {
-    const rec = T.thread({ id: our + '|' + their, our, their, texts, calls, all: true });
+  // One text or call of a Twilio thread, written, or what its assistant said (`said`). `by`: the member who sent it from Mench, when one did.
+  async function writeTwilio(connId, our, their, { texts = [], calls = [], said = [] }, by = 0) {
+    const rec = T.thread({ id: our + '|' + their, our, their, texts, calls, said, all: true });
     if (!rec) return null;
     if (by) for (const m of rec.msgs) if (m.side === 'out') m.from = { entity: by };
     return pms.take(connId, 'PMSTexts', [rec]);
@@ -285,14 +274,16 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
         why: gone ? Sx('SayNoLongerHasThisConversationSoItCantBeAnswere2mvi', "{} no longer has this {conversation}, so it can't be answered from here", t.r.conn.pms.name || Sx('SayItsApp', "Its {app}")) : !sends ? Sx('SayToAnswerFromHereItsConnectionNeedsReadAndWri1fse', "To answer from here, its {connection} needs {Read and write} for {} in {Connectors}", await called(kind))
           : !held ? Sx('SayItCanBeAnsweredFromHereOnceItsConnectionHasR0xbe', "It can be answered from here once its {connection} has read it again") : undefined };
     }
-    // "wrote in themselves": an intent of the thread that came from the other side
-    const rows = phone ? await engine.threadRows(q, [t.f.source.id, ...t.f.source.kin], t.f.row.intent, t.f.source.id) : [], ids = rows.filter(x => x.blind).slice(-400).map(x => x.id);
-    let cameIn = false;
-    if (ids.length) for (const p of await mench.intents(q, { id: ids, body: mench.SOME }, 'id, hashtag, creator, body', 'id')) { if (inbox.read(await inbox.opened(p)).way === 'in') { cameIn = true; break; } }
-    const st = await keptOf(t.r.conn.id), line = lineOf(st, t.wires.our), kind = threadKind(t.driver, t.r.conn), sends = !!at.ready && (await pms.permOf(t.r.conn.id, kind)) === 'write';
-    return { ok: true, app: t.driver, can: { text: sends, call: sends && t.driver === 'twilio' && !!phone }, through: t.wires.our, with: t.wires.their || '', member: cameIn ? await memberBy(phone) : null,
+    // "wrote in themselves": a message of the thread that came from the other side
+    const opened = await inbox.thread(site, me, t.f.intent.hashtag), items = (opened && opened.items) || [], cameIn = !!phone && items.some(m => m.type === 'msg' && m.way === 'in');
+    const kind = threadKind(t.driver, t.r.conn), sends = !!at.ready && (await pms.permOf(t.r.conn.id, kind)) === 'write';
+    return { ok: true, app: t.driver, can: { text: sends, call: sends && t.driver === 'twilio' && !!phone }, through: t.wires.our, with: t.wires.their || '', member: cameIn ? (m => m && { handle: m.handle, name: m.name, cover: m.cover })(await memberBy(phone)) : null,
       why: sends ? undefined : Sx('SayToAnswerFromHereItsConnectionNeedsReadAndWri1fse', "To answer from here, its {connection} needs {Read and write} for {} in {Connectors}", await called(kind)),
-      assistant: t.driver === 'whatsapp' && !!line.ai || undefined, most: t.driver === 'twilio' ? 1600 : 4000 };
+      assistant: (await assistant.stands(t.f, t.r, t.wires, t.driver, items)) || undefined, known: (await assistant.known(me, t.r, t.wires, items)) || undefined, most: t.driver === 'twilio' ? 1600 : 4000 };
+  }
+  // Conversations a member gave back to the assistant of their number (3541686.js, act): what waits in one is answered
+  async function givenBack(site, me, tags) {
+    for (const tag of tags) { let t; try { t = await threadFor(me, tag); } catch (e) { if (e instanceof Say) continue; throw e; } const opened = await inbox.thread(site, me, t.f.intent.hashtag); await assistant.givenBack(t.r, t.f, (opened && opened.items) || []); }
   }
   // The numbers a member can start a new text from: every Twilio connection they read, with its numbers that can send one.
   const listed = new Map();
@@ -317,19 +308,21 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     const st = await keptOf(conn.id), client = await ask(() => pms.clientFor(conn.id)), kind = threadKind(driver), said = await pms.permOf(conn.id, kind);
     // what its member gave it: to switch a number over (its numbers, read and write), to write what arrives (its texts or chats, read), to send (read and write)
     const out = { ok: true, connection: conn.handle, app: driver, may: { switch: (await pms.permOf(conn.id, 'PhoneNumbers')) === 'write', read: reads(said), send: said === 'write' }, kind: await called(kind), numbers: [] };
+    const who = await assistant.offered(me, conn.company), answers = (l, here) => { const a = who.find(x => x.id === N(l.agent)); return { on: !!l.ai && here && !!a, agent: a ? a.handle : '', name: a ? a.name : '' }; };
+    out.assistants = who.map(({ id, ...a }) => a); out.space = await called$(conn.company);
     if (driver === 'twilio') {
       for (const n of await ask(() => client.numbers(true))) {
         const rec = T.number(n); if (!rec) continue;
         const l = lineOf(st, rec.id), can = n.capabilities || {}, yes = v => v === true || v === 'true', textsHere = isOurs(n.sms_url) && !n.sms_application_sid, callsHere = isOurs(n.voice_url) && !n.voice_application_sid && !n.trunk_sid;
         out.numbers.push({ number: rec.id, name: rec.name, texts: { can: yes(can.sms), on: !!l.sms && textsHere, goes: textsHere ? '' : rec.fields.TextsGoTo || '' },
-          calls: { can: yes(can.voice), on: !!l.voice && callsHere, to: l.voiceTo || '', goes: callsHere ? '' : rec.fields.CallsGoTo || '', trunk: !!n.trunk_sid } });
+          calls: { can: yes(can.voice), on: !!l.voice && callsHere, to: l.voiceTo || '', goes: callsHere ? '' : rec.fields.CallsGoTo || '', trunk: !!n.trunk_sid },
+          assistant: answers(l, (!!l.sms && textsHere) || (!!l.voice && callsHere)) });
       }
       return out;
     }
     // WhatsApp: is the token's own app one Meta calls for this account at all, and where each number's messages go now
     let sub = null; try { const [app, apps] = [await client.app(), await client.subscribed()]; sub = { app: app.name || '', yes: !unsubscribed(app, apps) }; } catch (e) { sub = null; }
     out.subscribed = sub ? sub.yes : null; out.metaApp = sub ? sub.app : '';
-    const agents = await ai.agents.offered(me, conn.company); out.assistants = agents.map(({ id, ...a }) => a);
     for (const n of await ask(() => client.numbers(true))) {
       const rec = W.number(n); if (!rec) continue;
       const l = lineOf(st, rec.id);
@@ -338,7 +331,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       const elsewhere = !!hook && !!hook.own && !isOurs(hook.own), here = !!l.wa && !elsewhere;
       out.numbers.push({ number: rec.id, name: rec.name, quality: rec.fields.QualityRating || '', status: rec.fields.NumberStatus || '',
         chats: { can: true, on: here, goes: here ? '' : hook ? T.hostOf(hook.own || hook.account || hook.app) : '', own: elsewhere },
-        assistant: (a => ({ on: !!l.ai && here && !!a, agent: a ? a.handle : '', name: a ? a.name : '' }))(agents.find(a => a.id === N(l.agent))) });
+        assistant: answers(l, here) });
     }
     return out;
   }
@@ -356,6 +349,21 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
         if ((await pms.permOf(conn.id, 'PhoneNumbers')) !== 'write') throw new Say(Sx('SaySwitchingANumberOverChangesWhereItAnswersAtI3b82', "Switching a number over changes where it answers at its service. Give this {connection} {Read and write} for {} first", await called('PhoneNumbers')));
         if (!reads(said)) throw new Say(Sx('SayGiveThisConnectionToReadFirstWhatArrivesHere1d17', "Give this {connection} {} to read first: what arrives here would not be written otherwise", await called(kind)));
       }
+    }
+    // its assistant: who answers what arrives here by itself, Genie AI or an agent of its member's. Nothing changes at the service
+    if (what === 'assistant') {
+      const st = await keptOf(conn.id), l = lineOf(st, number);
+      if (!on) { if (st && st.n[number]) { st.n[number] = { ...st.n[number], ai: 0 }; await keep(own, me.id, conn.id, st); moved(); } return { ok: true, connection: conn.handle, number, what, on: false }; }
+      if (!(driver === 'whatsapp' ? l.wa : l.sms || l.voice)) throw new Say(Sx('SaySwitchTheNumberOverToMenchFirstTheAssistantA5p52', "Switch the number over to {Mench} first: the assistant answers what arrives here"));
+      const want = String(body.agent || '').replace(/^@/, '').toLowerCase(), who = (await assistant.offered(me, conn.company)).find(a => a.handle.toLowerCase() === want);
+      if (!who) throw new Say(Sx('SayChooseWhichOfYourAgentsAnswers', "Choose which of your {agents} answers"));
+      if (!who.model) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstUnderAIMo093c', "Connect {an AI model} with your own key first, under {AI Models}: the assistant answers with it"));
+      if (!who.genie && !who.about.trim() && !who.told) throw new Say(Sx('SaySayFirstWhatThisAgentIsForOrGiveItASkillThat6v21', "Say first what this {agent} is for, or give it {a skill} that everyone may read or that is kept to the {space} of this number"));
+      const { app: _app, about: _about, ...rest } = st.n[number];
+      st.n[number] = { ...rest, ai: 1, agent: who.id };
+      await keep(own, me.id, conn.id, st); moved();
+      log('[msg] member ' + me.id + ' switched the assistant on for a number of connection ' + conn.id + ', answered by @' + who.handle);
+      return { ok: true, connection: conn.handle, number, what, on: true, agent: who.handle };
     }
     const client = await ask(() => pms.clientFor(conn.id));
     if (driver === 'twilio' && (what === 'texts' || what === 'calls')) {
@@ -378,30 +386,17 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
         const was = lineOf(st, number)[K.was] || { url: '', method: 'POST', app: '' };
         // given back as it was, when it still answers on Mench; one somebody changed at Twilio since is left as they set it
         if (here) await ask(() => client.route(raw.sid, { [K.Url]: was.url, [K.Method]: was.method || 'POST', [K.App]: was.app || '' }));
-        const { [K.on]: _on, [K.was]: _was, ...rest } = lineOf(st, number);
-        st.n[number] = texts ? rest : (({ voiceTo, ...r }) => r)(rest);
+        const { [K.on]: _on, [K.was]: _was, ...rest } = lineOf(st, number), left = texts ? rest : (({ voiceTo, ...r }) => r)(rest);
+        st.n[number] = left.sms || left.voice ? left : { ...left, ...(left.ai ? { ai: 0 } : {}) };      // (with neither left here, its assistant has nothing to answer)
       }
       await keep(own, me.id, conn.id, st); listed.delete(conn.id); moved();
       log('[msg] member ' + me.id + ' switched the ' + what + ' of a number of connection ' + conn.id + (on ? ' over to Mench' : ' back'));
       return { ok: true, connection: conn.handle, number, what, on };
     }
-    if (driver === 'whatsapp' && (what === 'chats' || what === 'assistant')) {
+    if (driver === 'whatsapp' && what === 'chats') {
       const num = (await ask(() => client.numbers(true))).map(W.number).filter(Boolean).find(n => n.id === number);
       if (!num) throw new Say(Sx('SayThatIsNotOneOfThisAccountsNumbers1lto', "That is not one of this account's numbers"));
       let st = await keptOf(conn.id);
-      if (what === 'assistant') {
-        if (!on) { if (st && st.n[number]) { st.n[number] = { ...st.n[number], ai: 0 }; await keep(own, me.id, conn.id, st); moved(); } return { ok: true, connection: conn.handle, number, what, on: false }; }
-        if (!st || !lineOf(st, number).wa) throw new Say(Sx('SaySwitchTheNumberOverToMenchFirstTheAssistantA5p52', "Switch the number over to {Mench} first: the assistant answers what arrives here"));
-        const want = String(body.agent || '').replace(/^@/, '').toLowerCase(), agent = (await ai.agents.offered(me, conn.company)).find(a => a.handle.toLowerCase() === want);
-        if (!agent) throw new Say(Sx('SayChooseWhichOfYourAgentsAnswers', "Choose which of your {agents} answers"));
-        if (!agent.model) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstUnderAIMo093c', "Connect {an AI model} with your own key first, under {AI Models}: the assistant answers with it"));
-        if (!agent.about.trim() && !agent.told) throw new Say(Sx('SaySayFirstWhatThisAgentIsForOrGiveItASkillThat6v21', "Say first what this {agent} is for, or give it {a skill} that everyone may read or that is kept to the {space} of this number"));
-        const { app: _app, about: _about, ...rest } = st.n[number];
-        st.n[number] = { ...rest, ai: 1, agent: agent.id };
-        await keep(own, me.id, conn.id, st); moved();
-        log('[msg] member ' + me.id + ' switched the assistant on for a number of connection ' + conn.id + ', answered by @' + agent.handle);
-        return { ok: true, connection: conn.handle, number, what, on: true, agent: agent.handle };
-      }
       const hook = await ask(() => client.hookOf(num.at.id)), here = isOurs(hook.own);
       if (on) {
         // Meta calls no app for this account unless the token's own app is subscribed to it: said here when that is plainly so.
@@ -436,91 +431,16 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     if (still) throw new Say(still === 1 ? Sx('SayOneOfItsNumbersIsStillAnsweredOnMenchSwitchI38ct', "One of its numbers is still answered on {Mench}. Switch it back first") : Sx('SayOfItsNumbersAreStillAnsweredOnMenchSwitchThe89g6', "{} of its numbers are still answered on {Mench}. Switch them back first", still));
   }
 
-  /* ---------- the assistant ---------- */
-  const waiting = new Map(), answering = new Map();          // chat → the timer that answers it once the person has stopped writing; and how many answers to it are under way
-  function soon(connId, numberMeta, chatRaw) {
-    const key = connId + ':' + chatRaw.id, had = waiting.get(key);
-    if (had) cancel(had);
-    if (waiting.size > 5000) waiting.clear();
-    waiting.set(key, later(() => { waiting.delete(key); answer(connId, numberMeta, chatRaw).catch(e => log('[msg] the assistant of connection ' + connId + ' did not answer: ' + String(e && e.message).slice(0, 160))); }, wait));
-  }
-  // Whether something was sent, or written that says why not
-  async function answer(connId, numberMeta, chatRaw) {
-    const key = connId + ':' + chatRaw.id; answering.set(key, (answering.get(key) || 0) + 1);
-    try { return await answerNow(connId, numberMeta, chatRaw); } finally { if (answering.get(key) > 1) answering.set(key, answering.get(key) - 1); else answering.delete(key); }
-  }
-  async function answerNow(connId, numberMeta, chatRaw) {
-    const r = await pms.reach(connId), st = r ? await keptOf(connId) : null, l = lineOf(st, chatRaw.our);
-    if (!r || !l.ai || !l.wa || !l.agent || (await pms.permOf(connId, 'PMSWhatsApp')) !== 'write') return false;
-    const last = chatRaw.msgs[chatRaw.msgs.length - 1];
-    if (!last || means('stop', last.words, true) || last.type === 'reaction') return false;      // someone who says stop is left to a person
-    if (!answered(connId + ':' + chatRaw.id, HOUR.answered)) { log('[msg] the assistant of connection ' + connId + ' has answered one person ' + HOUR.answered + ' times this hour: it leaves the rest to a person'); return false; }
-    const head = await headOf(r, 'PMSWhatsApp', chatRaw.id), me = { id: r.conn.creator }, own = r.own;
-    if (!head) return false;
-    inbox.forget(me);
-    const turns = spoken(await inbox.thread(own, me, head.tag));
-    if (!turns.length || turns[turns.length - 1].way !== 'in') return false;          // a person, or the assistant, has answered since
-    const agent = (await ai.agents.mine(me)).find(a => a.id === N(l.agent)); if (!agent) { log('[msg] the agent that answered connection ' + connId + ' is no more: a person answers'); return false; }
-    const [co] = await mench.entities(q, { id: r.conn.company }, 'name, handle'), company = (co && (co.name || co.handle)) || Sx('SayThisBusiness10xm', "this business"), member = await memberBy(chatRaw.their);
-    const told = await ai.agents.toldOutside(me, agent, r.conn.company, turns.filter(m => m.way === 'in').slice(-3).map(m => m.text).join(' '));
-    const got = await ai.converse(own, me, { agent, ...skill.both('AnswerOnWhatsApp', { company, agent: agent.name, number: chatRaw.our, about: agent.about, ...told, name: chatRaw.name, from: chatRaw.their, member: member && member.handle, 'member name': member && member.name !== member.handle ? member.name : '',
-      turns: fit(turns.map(m => ({ them: m.way === 'in', words: String(m.text || '').slice(0, TOLD.one), ideas: [] })), TOLD).intents.map(m => ({ gap: m.gap || '', them: m.them, words: m.words })) }) });
-    if (got.error && got.held) {      // a guardrail of its member held the answer back (guard.js): nothing is sent, and what it took is written as a note of the thread
-      await writeChat(connId, { ...chatRaw, msgs: [{ at: now(), by: { entity: got.by.id }, who: got.app.name + ' (' + got.model + ')', lines: got.lines, id: 'ai:' + crypto.randomBytes(8).toString('hex'), side: 'note', how: Sx('SayNotSent', "Not sent"), words: '(' + got.error + ')' }] });
-      inbox.forget(); moved();
-      log('[msg] the assistant of connection ' + connId + ' wrote an answer that a guardrail of its member held back');
-      return true;
-    }
-    if (got.error) { log('[msg] the assistant of connection ' + connId + ' gave no answer: ' + String(got.error).slice(0, 160)); return false; }
-    const words = tidy(got.text, 3900), baseMsg = { at: now(), by: { entity: got.by.id }, who: got.app.name + ' (' + got.model + ')', lines: got.lines };
-    let sentId = '', why = '';
-    try { const client = await pms.clientFor(connId); sentId = (await client.send({ from: numberMeta, to: chatRaw.their, wa: chatRaw.wa, body: words })).id; }
-    catch (e) { why = e instanceof PmsError || e instanceof Say ? e.message : Sx('SayItCouldNotBeSent97s6', "it could not be sent"); }
-    // written either way, with what it took: an answer that was not sent is a note of the thread, and says why
-    await writeChat(connId, { ...chatRaw, msgs: [sentId ? { ...baseMsg, id: sentId, side: 'out', words } : { ...baseMsg, id: 'ai:' + crypto.randomBytes(8).toString('hex'), side: 'note', how: Sx('SayNotSent', "Not sent"), words: Sx('SayTheAssistantWroteThisAndWhatsAppDidNotTakeIt5gyy', "(The assistant wrote this, and {WhatsApp} did not take it: {})", why) + '\n' + words }] });
-    inbox.forget(); moved();
-    log('[msg] the assistant of connection ' + connId + (sentId ? ' answered a chat' : ' wrote an answer that was not sent'));
-    return true;
-  }
-
-  /* What nobody answered. A person's message waits a few seconds, until they have stopped writing, and then for the model: all of it in the memory of the server it came to. What that
-     server had not answered when it stopped stands on the ledger, and nobody is at it. So with every look for what an update of the site cut off (server.js, answersDue) the chats an
-     assistant answers are looked at: where theirs is the last word, nobody has written so much as a note since, and it is not older than a message may be that is still answered by
-     itself, it is answered now, by the same steps. Not by a server that just started, since the one before it may still be answering; and each once by one server: what gets no answer
-     then is left to a person. How many were answered */
-  const LATE = { up: 120000, after: 60000 }, since = now(), looked = new Map();      // looked: a chat, by its first message → the newest message it had when it was looked at
-  async function missed() {
-    if (now() - since < LATE.up) return 0;
-    const kind = (await engine.ids()).kind.get('PMSWhatsApp'); let n = 0; if (!kind) return 0;
-    for (const connId of await pms.holding(LIST)) {
-      const st = await keptOf(connId); if (!st || !Object.values(st.n).some(l => l && l.wa && l.ai && l.agent)) continue;
-      const r = await pms.reach(connId); if (!r || wiredOf(r.conn) !== 'whatsapp') continue;
-      // the chats something was written in lately, by what the connection wrote last: a message, which answers the first one of its chat, or that first one itself
-      const rows = await q(`SELECT p.id, p.hashtag, p.creator, p.body, t.newest, t.at FROM (SELECT CASE WHEN l.type = ${REPLY} THEN l.intent_out ELSE l.intent_in END AS head, max(l.intent_in) AS newest, max(CASE WHEN l.type = ${REPLY} THEN l.num END) AS at
-          FROM (SELECT * FROM mench.links WHERE creator = $1 ORDER BY id DESC LIMIT 1000) l WHERE l.intent_in IS NOT NULL AND l.entity_out IS NULL AND ((l.type = ${REPLY} AND l.num > $2 AND l.entity_in IS NULL) OR (l.type = ${MENTION} AND l.entity_in = $3 AND l.intent_out IS NULL)) GROUP BY 1) t
-        JOIN mench.intents p ON p.id = t.head WHERE p.body IS NOT NULL ORDER BY p.id`, [connId, Math.floor((now() - HOUR.fresh) / 1000), kind]);
-      const lately = rows.filter(p => looked.get(N(p.id)) !== N(p.newest) && now() - N(p.at) * 1000 > LATE.after), me = { id: r.conn.creator }; if (lately.length) inbox.forget(me);
-      for (const p of lately) {
-        const opened = await inbox.thread(r.own, me, p.hashtag), said = ((opened && opened.items) || []).filter(x => x.type === 'msg'), last = said[said.length - 1], age = last ? now() - Date.parse(last.time) : 0;
-        if (last && age <= LATE.after) continue;               // only just written: looked at the next time
-        if (looked.size > 5000) looked.clear(); looked.set(N(p.id), N(p.newest));
-        if (!last || last.way !== 'in' || age >= HOUR.fresh) continue;
-        const w = await wiresOf({ intent: p }), num = (await pms.clientFor(connId).then(c => c.numbers())).map(W.number).filter(Boolean).find(x => x.id === w.our); if (!num) continue;
-        const id = num.at.id + ':' + (W.phoneOf(w.their) || w.wa), key = connId + ':' + id; if (waiting.has(key) || answering.has(key)) continue;
-        const who = String(last.who || ''), called = ' (' + w.their + ')', name = w.their && who.endsWith(called) ? who.slice(0, -called.length) : who === w.their ? '' : who;
-        if (await answer(connId, num.at.id, { id, our: w.our, their: w.their, wa: w.wa, name, msgs: [{ words: last.text }] }).catch(e => { log('[msg] a message of connection ' + connId + ' that an update cut off was not answered: ' + String(e && e.message).slice(0, 160)); return false; })) n++;
-      }
-    }
-    return n;
-  }
-
   /* ---------- a call from a service ---------- */
-  // Answers { status, type, body } for the HTTP reply. `part`: what follows the connection's address ('sms', 'voice',
-  // 'dial' for Twilio; nothing for WhatsApp). `raw`: the body as it arrived. `query`: what the address was asked with.
+  // Answers { status, type, body } for the HTTP reply. `part`: what follows the connection's address, for Twilio ('sms': a text, 'fate': what became of one; 'voice': a call, 'screen' and 'take': whoever
+  // picks it up is asked first, 'dial': how passing it on came out, 'talk' and 'wait': the assistant's side of it); nothing for WhatsApp. `raw`: the body as it arrived. `query`: what the address was asked
+  // with, and `search` the same as it stood in the address, which Twilio signs with the rest.
   const stat = new Map();                                    // connection → { calls, last, written } while the server runs
   const counted = connId => { const s = stat.get(connId) || { calls: 0, last: 0, written: 0 }; if (stat.size > 2000) stat.clear(); stat.set(connId, s); s.calls++; s.last = now(); return s; };
   const NO = (status = 404) => ({ status, type: 'text/plain; charset=utf-8', body: '' });
-  async function hooked(token, part, method, headers, raw, query) {
+  const ENDED = new Set(['completed', 'busy', 'failed', 'no-answer', 'canceled']);
+  const PARTS = new Set(['sms', 'fate', 'voice', 'screen', 'take', 'dial', 'talk', 'wait']);
+  async function hooked(token, part, method, headers, raw, query, search = '') {
     if (!/^[0-9a-f]{48}$/.test(String(token || ''))) return NO();
     const connId = await pms.foundBy(LIST, 'hook:' + token), r = connId ? await pms.reach(connId) : null, st = r ? await keptOf(connId) : null, driver = r ? wiredOf(r.conn) : '';
     if (!r || !st || st.t !== token || !driver) return NO();
@@ -537,10 +457,10 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       later(() => { tookMeta(connId, r, st, body, s).catch(e => log('[msg] a call from Meta for connection ' + connId + ' was not written: ' + String(e && e.message).slice(0, 160))); }, 0);
       return { status: 200, type: 'text/plain; charset=utf-8', body: 'OK' };
     }
-    if (driver !== 'twilio' || method !== 'POST' || !['sms', 'voice', 'dial', 'fate'].includes(part)) return NO(part ? 405 : 404);
+    if (driver !== 'twilio' || method !== 'POST' || !PARTS.has(part)) return NO(part ? 405 : 404);
     let client; try { client = await pms.clientFor(connId); } catch (e) { return NO(503); }
     const params = [...new URLSearchParams(Buffer.isBuffer(raw) ? raw.toString('utf8') : String(raw || ''))], P = Object.fromEntries(params);
-    if (headers['x-twilio-webhooks-signature-settings'] || !T.signed(client.secret(), hookAt(token, part), params, headers['x-twilio-signature'])) { log('[msg] a call to the address of connection ' + connId + ' was not signed with its Twilio Auth Token: refused'); return NO(401); }
+    if (headers['x-twilio-webhooks-signature-settings'] || !T.signed(client.secret(), hookAt(token, part) + search, params, headers['x-twilio-signature'])) { log('[msg] a call to the address of connection ' + connId + ' was not signed with its Twilio Auth Token: refused'); return NO(401); }
     if (P.AccountSid && P.AccountSid !== client.sid) return NO(401);
     const s = counted(connId), our = T.addr(P.To), their = T.addr(P.From);
     if (part === 'fate') {      // what became of a sign-in text (fateAt): delivered or not, and Twilio's own number for why
@@ -551,20 +471,29 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       const sid = String(P.MessageSid || P.SmsSid || '');
       later(() => { reach.textSaid(connId, T.phoneOf(their), String(P.Body || '')).catch(e => log('[text] a STOP or a START was not written: ' + String(e && e.message).slice(0, 160))); }, 0);
       if (sid && our && their) later(() => { writeTwilio(connId, our, their, { texts: [{ sid, direction: 'inbound', from: their, to: our, body: String(P.Body || ''), num_media: N(P.NumMedia) || 0, status: 'received', date_sent: new Date(now()).toUTCString() }] })
-        .then(res => { if (res && res.chains) { s.written++; inbox.forget(); moved(); } }, e => log('[msg] a text for connection ' + connId + ' was not written: ' + String(e && e.message).slice(0, 160))); }, 0);
+        .then(res => { if (!res || !res.chains) return; s.written++; inbox.forget(); moved(); if (res.intents && assistant.texts(lineOf(st, our), 'twilio')) assistant.soon({ connId, driver, our, their, id: our + '|' + their }); }, e => log('[msg] a text for connection ' + connId + ' was not written: ' + String(e && e.message).slice(0, 160))); }, 0);
       return TWIML('');
     }
-    const l = lineOf(st, our);
+    // whoever picks up hears first what it is, and presses a key to take it (asked on their side of the call, while the caller still hears it ring)
+    if (part === 'screen') { const [co] = await mench.entities(q, { id: r.conn.company }, 'name, handle'), name = (co && (co.name || co.handle)) || ''; return TWIML(T.key(hookAt(token, 'take'), query && query.danger ? Sx('SayUrgentSomebodyOnThePhoneForSaysThereIsDanger5n2p', "Urgent. Somebody on the phone for {} says there is danger. Press any key to take the call.", name) : Sx('SayACallForPressAnyKeyToTakeIt233i', "A call for {}. Press any key to take it.", name))); }
+    if (part === 'take') return TWIML('');
+    const l = lineOf(st, our), sid = String(P.CallSid || ''), ears = assistant.calls(l), over = ENDED.has(String(P.CallStatus || ''));      // (over: whoever called has hung up)
+    if (part === 'talk') return TWIML(await assistant.talk(connId, token, our, their, sid, String(P.SpeechResult || ''), query || {}, over));
+    if (part === 'wait') return TWIML(await assistant.goOn(connId, token, our, their, sid, query || {}));
     if (part === 'voice') {
       // passed on to the phone its member gave, which is shown who is calling; told in the thread when it has ended (dial, below)
-      if (!l.voice || !realPhone(l.voiceTo)) return TWIML(aloud(Sx('SayThisNumberCannotTakeCallsRightNowPleaseSendA8mg0', "This number cannot take calls right now. Please send a text {message} instead.")) + '<Hangup/>');
-      return TWIML('<Dial timeout="25" answerOnBridge="true" action="' + T.xml(hookAt(token, 'dial')) + '" method="POST">' + T.xml(l.voiceTo) + '</Dial>');
+      if (!l.voice || !realPhone(l.voiceTo)) return TWIML(T.say(Sx('SayThisNumberCannotTakeCallsRightNowPleaseSendA8mg0', "This number cannot take calls right now. Please send a text {message} instead.")) + T.hangup());
+      return TWIML(T.ring(l.voiceTo, { to: hookAt(token, 'dial'), screen: ears ? hookAt(token, 'screen') : '', seconds: RINGS.seconds }));
     }
-    // dial: how the passing on came out
-    const how = String(P.DialCallStatus || ''), took = how === 'completed' || how === 'answered', secs = N(P.DialCallDuration) || 0, sid = String(P.CallSid || '');
-    if (sid && our && their) later(() => { writeTwilio(connId, our, their, { calls: [{ sid, direction: 'inbound', from: their, to: our, status: 'completed', start_time: new Date(now() - secs * 1000).toUTCString(), duration: secs, way: 'in', legs: [{ status: took ? 'completed' : how || 'no-answer', duration: took ? Math.max(1, secs) : 0 }] }] })
-      .then(res => { if (res && res.chains) { s.written++; inbox.forget(); moved(); } }, e => log('[msg] a call for connection ' + connId + ' was not written: ' + String(e && e.message).slice(0, 160))); }, 0);
-    return TWIML((took ? '' : aloud(Sx('SaySorryNobodyCouldTakeYourCallPleaseSendATextM57je', "Sorry, nobody could take your call. Please send a text {message} to this number instead."))) + '<Hangup/>');
+    // dial: how the passing on came out. (whoever picked up and pressed no key was connected to nobody: Twilio says so beside the status)
+    const how = String(P.DialCallStatus || ''), took = P.DialBridged === undefined ? how === 'completed' || how === 'answered' : P.DialBridged === 'true', secs = N(P.DialCallDuration) || 0, again = !!(query && query.again);
+    const wrote = !sid || !our || !their || (again && !took) ? Promise.resolve() : new Promise(done => later(() => writeTwilio(connId, our, their, { calls: [{ sid, direction: 'inbound', from: their, to: our, status: 'completed', start_time: new Date(now() - secs * 1000).toUTCString(), duration: secs, way: 'in', legs: [{ status: took ? 'completed' : how === 'completed' ? 'no-answer' : how || 'no-answer', duration: took ? Math.max(1, secs) : 0 }] }] })
+      .then(res => { if (res && res.chains) { s.written++; inbox.forget(); moved(); } }, e => log('[msg] a call for connection ' + connId + ' was not written: ' + String(e && e.message).slice(0, 160))).then(done), 0));
+    if (took || over) return TWIML(T.hangup());
+    if (again) return TWIML(T.say(Sx('SayNobodyCouldTakeTheCallSomebodyWasToldAndWill6xz7', "Nobody could take the call. Somebody was told, and will call you back. If anybody is in danger, hang up and call 911 now.")) + T.hangup());
+    // nobody took it: the assistant does, once the missed call stands in the conversation it goes on in
+    const greets = ears ? await Promise.race([wrote, new Promise(done => later(done, 3000))]).then(() => assistant.greets(connId, token, our, their, sid)).catch(e => { log('[msg] the assistant of connection ' + connId + ' did not take a call: ' + String(e && e.message).slice(0, 160)); return null; }) : null;
+    return TWIML(greets || T.say(Sx('SaySorryNobodyCouldTakeYourCallPleaseSendATextM57je', "Sorry, nobody could take your call. Please send a text {message} to this number instead.")) + T.hangup());
   }
   // What Meta called with, written: each chat that got something new, then what became of what was sent.
   async function tookMeta(connId, r, st, body, s) {
@@ -575,7 +504,8 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
         const raw = { ...c, our, msgs: c.msgs.map(m => ({ ...m, side: m.type === 'reaction' ? 'note' : 'in' })) }, res = await writeChat(connId, raw);      // (a reaction is something that happened: nobody waits for an answer to it)
         if (!res || !res.intents) continue;                     // on the ledger already: Meta calls again when it is not answered in time
         s.written++; inbox.forget(); moved();
-        if (l.ai) soon(connId, part.number, raw);
+        const last = c.msgs[c.msgs.length - 1];
+        if (assistant.texts(l, 'whatsapp') && last && last.type !== 'reaction') assistant.soon({ connId, driver: 'whatsapp', our, their: c.their, id: c.id, name: c.name, from: part.number, chat: { id: c.id, our, their: c.their, wa: c.wa, name: c.name } });
       }
       for (const f of part.fates) {
         if (f.status !== 'failed' || !f.chat) continue;
@@ -584,7 +514,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       }
     }
   }
-  const health = () => ({ connections: stat.size, calls: [...stat.values()].reduce((n, x) => n + x.calls, 0), written: [...stat.values()].reduce((n, x) => n + x.written, 0), waiting: waiting.size });
+  const health = () => ({ connections: stat.size, calls: [...stat.values()].reduce((n, x) => n + x.calls, 0), written: [...stat.values()].reduce((n, x) => n + x.written, 0), waiting: assistant.waiting() });
 
   // Is a phone not to be texted from one of our numbers? It answered STOP, and that number is answered here, so a START would
   // have been heard. Where it is not, Twilio knows better than what was noted here: it is asked, and refuses while the STOP stands
@@ -592,6 +522,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   // The address Twilio tells what became of a text a connection sent, made the first time it is needed
   async function fateAt(connId) { const r = await pms.reach(connId); return hookAt((await ensure(r.own, r.conn.creator, connId)).t, 'fate'); }
 
-  return { send, genieSend, call, about, froms, lines, line, leaving, hooked, health, memberBy, hookAt, fateAt, heldBack, missed };
+  const assistant = Assistant({ q, pms, inbox, ai, pub, log, now, moved, wait, pace, later, cancel, sleep, tell, homes, keptOf, lineOf, headOf, wiresOf, wiredOf, threadKind, writeTwilio, writeChat, follow, memberBy, heldBack, hookAt, realPhone, holding: () => pms.holding(LIST) });
+  return { send, genieSend, call, about, givenBack, froms, lines, line, leaving, hooked, health, memberBy, hookAt, fateAt, heldBack, missed: assistant.missed };
 };
 module.exports.realPhone = realPhone;

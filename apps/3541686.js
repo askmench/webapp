@@ -23,10 +23,11 @@
 //                     so are the check-in and the check-out once they are past, and the review of the same reservation, which is no row of its own then
 //   read, priority, links on a thread's first intent, of hidden types, each written by a
 //   star, snooze,     person who reads its connection, the newest of each kind standing: @ConversationRead (the second it was
-//   assigned          read, or 0: unread; a newer message, or a snooze that ran out, makes it unread again), @ConversationPriority
+//   assigned, answers read, or 0: unread; a newer message, or a snooze that ran out, makes it unread again), @ConversationPriority
 //                     (1 or 0), @ConversationSnoozed (the moment it comes back, or nothing: a snoozed thread counts as done until
 //                     then, or until they write again, and is pending after; a moment already past is how one is made pending by hand), @ConversationAssigned (from a team
-//                     entity Genie is on for, or from whoever took the assignment away), and @ConversationStarred, each member's own (from them, 1 or 0)
+//                     entity Genie is on for, or from whoever took the assignment away), @ConversationAnswered (whether its assistant
+//                     answers, or one of the team does: apps/3541686.assistant.js), and @ConversationStarred, each member's own (from them, 1 or 0)
 //   summaries and     what a member's own AI app made of a thread, kept as an intent limited as the thread is, tied to it by a link
 //   translations      of the list @ConversationAside from that intent to the thread, for what it is (asideLink)
 //   what is trusted   an intent counts as a connection's own only where that connection wrote the line that names its kind
@@ -47,6 +48,7 @@ const bookings = require('../bookings');            // whether a stay was confir
 const N = Number;
 const { MENTION, INCLUDES_ANY: ONLY, INCLUDE, PIN_ENTITY, VOID, REPLY, LISTED_INTENT: LISTED } = require('../ids');
 const WAYS = { '←': 'in', '→': 'out', '•': 'note' };
+const TURN = require('../named')({ assistant: 'AssistantAnswersHere', person: 'PersonAnswersHere' });      // who answers a conversation an assistant may answer, as whoever pressed it said
 
 // An intent of a thread as it was written, taken apart: the line in brackets that opens its words says which way it went and
 // what its service said of it (when, who, how); the rest is what was said. `title` is the first line of the intent.
@@ -62,11 +64,12 @@ function read(text) {
 // What a line of a PMS's log says happened, as the menus of what counts call it (3541686.menus.js), or '' where it is none of these
 const HAPPENED = [['silent', 'silent'], ['hush', 'hush'], ['wanted', 'asked'], ['booked', 'booked'], ['dates', 'dates'], ['guests', 'guests'], ['status', 'status']];
 const happened = text => { const bare = String(text || '').replace(/^[\s([]+|[\s)\].]+$/g, ''); return (HAPPENED.find(([line]) => means(line, bare, line === 'silent')) || ['', ''])[1]; };      // (in brackets, as a message with no words is written)
-/* Whether whoever is on the other side of a thread still waits, from its messages, the newest first: { way, by (0: the connection itself wrote it, as it does a line of the log), at, words }.
+/* Whether whoever is on the other side of a thread still waits, from its messages, the newest first: { way, by (0: the connection itself wrote it, as it does a line of the log), at, words, handed (its assistant passed it on) }.
    Gives { way: who spoke last, 'in' or 'out', at, wait: they wait, what: the line of the log that waits, if it is one }. Pure. `counts`: the actions that count as new */
 function endOf(items, counts = new Set()) {
   let decided = false;                                        // a booking asked for was made or called off since
   for (const m of items) {
+    if (m.handed) return { way: 'in', at: m.at, wait: true, what: 'handed' };      // (the assistant passed it on: it waits for one of the team until they answer)
     if (m.way !== 'note') return { way: m.way, at: m.at, wait: m.way === 'in' };
     if (m.by) continue;                                       // (a note of the team's own answers nobody)
     const what = happened(m.words);
@@ -92,7 +95,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   const open = async p => String(p.body || '');
 
   // The lists a thread is put on, by the handles they were born with, and what else its asides reference
-  const MARK_HANDLES = ['ConversationRead', 'ConversationPriority', 'ConversationStarred', 'ConversationSnoozed', 'ConversationAssigned', 'ConversationAside', 'ConversationSummary', 'translation', 'PrimaryLanguage'];
+  const MARK_HANDLES = ['ConversationRead', 'ConversationPriority', 'ConversationStarred', 'ConversationSnoozed', 'ConversationAssigned', 'ConversationAside', 'ConversationSummary', 'translation', 'PrimaryLanguage', 'ConversationAnswered', 'AssistantSteppedBack'];
   async function markIds() {
     const got = idsOf ? await idsOf(q, MARK_HANDLES).catch(() => ({})) : {}, k = {};
     for (const h of MARK_HANDLES) k[h] = N(got[h.toLowerCase()]) || 0;
@@ -107,16 +110,17 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   // each thread's marks, read from the links on its first intent: read, priority, starred, snoozed until, assigned to
   async function marksOf(me, sources, rows) {
     const k = await markIds();
-    for (const r of rows) Object.assign(r, { readAt: 0, unreadBy: false, priority: false, starred: false, snoozeUntil: 0, assigned: 0 });
+    for (const r of rows) Object.assign(r, { readAt: 0, unreadBy: false, priority: false, starred: false, snoozeUntil: 0, assigned: 0, turn: null });
     if (!k.ready || !rows.length) { for (const r of rows) { r.read = false; r.snoozed = false; } return; }
     const intents = rows.map(r => r.intent), by = new Map(rows.map(r => [r.intent, r])), who = await writersOf(me, sources);
-    for (const l of await mench.links(q, { intent_in: intents, type: LISTED, entity_out: [k.ConversationRead, k.ConversationPriority, k.ConversationSnoozed, k.ConversationAssigned], intent_out: mench.NONE, creator: who }, 'DISTINCT ON (l.intent_in, l.entity_out) l.id, l.intent_in, l.entity_out AS mark, l.entity_in, l.value', 'l.intent_in, l.entity_out, l.id DESC')) {
+    for (const l of await mench.links(q, { intent_in: intents, type: LISTED, entity_out: [k.ConversationRead, k.ConversationPriority, k.ConversationSnoozed, k.ConversationAssigned, k.ConversationAnswered].filter(Boolean), intent_out: mench.NONE, creator: who }, 'DISTINCT ON (l.intent_in, l.entity_out) l.id, l.intent_in, l.entity_out AS mark, l.entity_in, l.value', 'l.intent_in, l.entity_out, l.id DESC')) {
       const r = by.get(N(l.intent_in)), t = N(l.mark), v = String(l.value || '');
       if (!r) continue;
       if (t === k.ConversationRead) { r.readAt = N(v) || 0; r.unreadBy = !r.readAt; }
       else if (t === k.ConversationPriority) r.priority = v === '1';
       else if (t === k.ConversationSnoozed) { r.snoozeUntil = Date.parse(v) || 0; r.snoozeAt = N(l.id); }
       else if (t === k.ConversationAssigned) r.assigned = v === 'assigned' ? N(l.entity_in) : 0;
+      else if (t === k.ConversationAnswered && TURN.of(v)) r.turn = { who: TURN.of(v), by: N(l.entity_in), no: N(l.id) };
     }
     for (const l of await mench.links(q, { intent_in: intents, type: LISTED, entity_out: k.ConversationStarred, creator: me.id, intent_out: mench.NONE }, 'DISTINCT ON (l.intent_in) l.intent_in, l.value', 'l.intent_in, l.id DESC')) {
       const r = by.get(N(l.intent_in)); if (r) r.starred = String(l.value) === '1';
@@ -133,13 +137,15 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   }
   const waits = r => !!r.waits, stateOf = r => r.waits ? 'pending' : r.snoozed ? 'snoozed' : 'done';
 
+  // whether an intent of a thread says that its assistant passed the conversation on: its head references that, as its first lines do what they reference
+  const handedOn = id => body => { const t = String(body || ''), cut = t.indexOf('\n\n'); return !!id && (cut < 0 ? t : t.slice(0, cut)).split('\n').includes('@' + id); };
   // Who spoke last in each of these threads, kept by its newest message: a message never changes, and what counts seldom does. The newest is read of each, and those before it only
   // where it is a line of the log or a note of the team's
   const ends = new Map(), DEEP = 25;
   async function spoke(rows, counts, trusted) {
     const said = [...counts].sort().join(), key = r => r.tail + '|' + said, lack = rows.filter(r => !ends.has(key(r))); if (!lack.length) return ends;
     if (ends.size > 50000) ends.clear();
-    const item = (p, at) => { const x = read(String(p.body || '')); return { way: x.way, by: trusted.has(N(p.creator)) ? 0 : N(p.creator), at, words: x.words }; };
+    const handed = handedOn((await markIds()).AssistantSteppedBack), item = (p, at) => { const x = read(String(p.body || '')); return { way: x.way, by: trusted.has(N(p.creator)) ? 0 : N(p.creator), at, words: x.words, handed: handed(p.body) }; };
     const tails = new Map((await mench.intents(q, { id: lack.map(r => r.tail) }, 'id, creator, body')).map(p => [N(p.id), p])), deeper = [];
     for (const r of lack) { const p = tails.get(r.tail), x = p && item(p, r.last); if (x && x.way !== 'note') ends.set(key(r), endOf([x], counts)); else deeper.push(r); }
     for (let i = 0; i < deeper.length; i += 200) { const part = deeper.slice(i, i + 200), of = new Map(part.map(r => [r.intent, []]));
@@ -425,12 +431,12 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const opaque = id => { const u = entities.get(id); return !!u && /^S[0-9a-f]{14}$/.test(u.handle); };
     const [titles, stay, reads] = await Promise.all([named(at, [...entities.keys()].filter(opaque), trusted), f.row.kind === 'Conversations' ? stayOf(at, about.filter(opaque), trusted) : null, readsOf(me, f)]);
     const said = id => { const u = entities.get(id); return u ? { handle: u.handle, name: (titles.get(id) || {}).text || u.name || u.handle, cover: u.cover, kind: opaque(id) ? u.name || '' : '' } : null; };
-    const head = read(await open(f.intent)), items = [], iso = sec => (sec ? new Date(sec * 1000).toISOString() : null);
+    const head = read(await open(f.intent)), items = [], iso = sec => (sec ? new Date(sec * 1000).toISOString() : null), K = await markIds(), handed = handedOn(K.AssistantSteppedBack);
     for (const r of page) {
       const p = intents.get(r.id); if (!p) continue;
       const x = read(await open(p)), by = conns.has(N(p.creator)) ? null : said(N(p.creator)), what = x.way === 'note' && !by ? happened(x.words) || 'log' : '';
       if (what === 'silent' || (only === 'msgs' && what) || (only === 'acts' && !what)) continue;      // (a message with no words says nothing)
-      items.push(what ? { type: 'act', kind: what, tag: p.hashtag, at: iso(r.at), sec: r.at, said: x.words } : { type: 'msg', tag: p.hashtag, time: iso(r.at), sec: r.at, way: x.way, who: x.who, via: x.via, text: x.words, by, to: refs.filter(l => N(l.intent_in) === r.id && r.id !== f.row.intent).map(l => said(N(l.entity_in))).filter(Boolean).slice(0, 8) });
+      items.push(what ? { type: 'act', kind: what, tag: p.hashtag, at: iso(r.at), sec: r.at, said: x.words } : { type: 'msg', no: r.id, tag: p.hashtag, time: iso(r.at), sec: r.at, way: x.way, who: x.who, via: x.via, text: x.words, by, handed: handed(p.body) || undefined, to: refs.filter(l => N(l.intent_in) === r.id && r.id !== f.row.intent && N(l.entity_in) !== K.AssistantSteppedBack).map(l => said(N(l.entity_in))).filter(Boolean).slice(0, 8) });
     }
     const spoken$ = items.filter(m => m.type === 'msg');
     if (only !== 'msgs') {
@@ -591,8 +597,8 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   async function back(run, site, me, k, r) { if (r.done) await engine.retag(run, site.id, me.id, r.intent, false); await mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: k.ConversationSnoozed, intent_in: r.intent, value: new Date(now() - 1000).toISOString() }); }
   // A person marks threads: read or unread, priority or not, starred or not (their own), snoozed until a time (it counts
   // as done until then: a done thread is made pending first, so that it comes back), or given to a team entity Genie is on
-  // for of its connection, or to no one. Refused through an API key, as done is. { threads, do, hours | until, to }
-  const GIVES = new Set(['assign', 'unassign']), DOES = new Set(['read', 'unread', 'priority', 'unpriority', 'star', 'unstar', 'snooze', 'unsnooze', ...GIVES]);      // (GIVES: of a thread a connection brought in alone)
+  // for of its connection, or to no one; or say who answers it: they (`mine`), or its assistant again (`back`). Refused through an API key, as done is. { threads, do, hours | until, to }
+  const GIVES = new Set(['assign', 'unassign', 'mine', 'back']), DOES = new Set(['read', 'unread', 'priority', 'unpriority', 'star', 'unstar', 'snooze', 'unsnooze', ...GIVES]);      // (GIVES: of a thread a connection brought in alone)
   async function act(site, me, body = {}) {
     person(me);
     const what = String(body.do || '');
@@ -610,7 +616,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     }
     forget(me);
     const out = { ok: true, changed: 0 };
-    if (talks.length && what === 'assign' && !tags.length) throw new Say(Sx('SayOnlyAConversationAConnectionBroughtInCanBeGi55eu', "Only {a conversation} {a connection} brought in can be given to somebody"));
+    if (talks.length && GIVES.has(what) && !tags.length) throw new Say(Sx('SayOnlyAConversationAConnectionBroughtInCanBeGi55eu', "Only {a conversation} {a connection} brought in can be given to somebody"));
     for (const key of talks) { const done = own() && !GIVES.has(what) ? await own().act(site, me, key, what, { until }) : null; if (done === null && !tags.length && talks.length === 1) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here")); if (done) out.changed++; }
     for (const tag of tags) {
       const f = await found(me, tag);
@@ -627,8 +633,9 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       // what does not change is not written again
       if ((what === 'read' && r.read && r.readAt >= r.last) || (what === 'unread' && !r.read) || (what === 'priority' && r.priority) || (what === 'unpriority' && !r.priority) || (what === 'star' && r.starred) || (what === 'unstar' && !r.starred)
         || (what === 'unsnooze' && !r.snoozed) || (what === 'unassign' && !r.assigned)) continue;
-      const list = { read: k.ConversationRead, unread: k.ConversationRead, priority: k.ConversationPriority, unpriority: k.ConversationPriority, star: k.ConversationStarred, unstar: k.ConversationStarred, snooze: k.ConversationSnoozed, unsnooze: k.ConversationSnoozed, assign: k.ConversationAssigned, unassign: k.ConversationAssigned }[what];
-      const value = { read: String(Math.floor(now() / 1000)), unread: '0', priority: '1', unpriority: '0', star: '1', unstar: '0', snooze: new Date(until).toISOString(), unsnooze: new Date(now() - 1000).toISOString(), assign: 'assigned', unassign: 'unassigned' }[what];
+      if ((what === 'mine' || what === 'back') && !k.ConversationAnswered) throw new Say(Sx('SayThisIsBeingPreparedTryAgainInAMinute0fki', "This is being prepared. Try again in a minute"));
+      const list = { read: k.ConversationRead, unread: k.ConversationRead, priority: k.ConversationPriority, unpriority: k.ConversationPriority, star: k.ConversationStarred, unstar: k.ConversationStarred, snooze: k.ConversationSnoozed, unsnooze: k.ConversationSnoozed, assign: k.ConversationAssigned, unassign: k.ConversationAssigned, mine: k.ConversationAnswered, back: k.ConversationAnswered }[what];
+      const value = { read: String(Math.floor(now() / 1000)), unread: '0', priority: '1', unpriority: '0', star: '1', unstar: '0', snooze: new Date(until).toISOString(), unsnooze: new Date(now() - 1000).toISOString(), assign: 'assigned', unassign: 'unassigned', mine: TURN.person, back: TURN.assistant }[what];
       await together(pool, async run => {
         if (what === 'snooze' && r.done) await engine.retag(run, site.id, me.id, r.intent, false);      // snoozed: done until its time, then back
         await mench.write(run, site.id, me.id, LISTED, { entity_in: to ? N(to.id) : me.id, entity_out: list, intent_in: r.intent, value: value || null });
@@ -670,7 +677,14 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     return out;
   }
 
-  // (`found` and `opened`: for apps/3541686.messaging.js, which answers a thread through the number it runs through)
+  /* Since when a conversation is its assistant's to answer: the number of the last chain that gave it back, or that said it was done. What was written or passed on before that is over.
+     `person`: one of the team took it over since */
+  async function turnOf(f) {
+    const at = await engine.ids(), [d] = at.done ? await mench.chains(q, { intent_in: f.row.intent, entity_in: at.done, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, 'max(c.id) AS id') : [], done = N(d && d.id) || 0, t = f.row.turn;
+    return { since: Math.max(done, t && t.who === 'assistant' ? t.no : 0), person: t && t.who === 'person' && t.no > done ? t.by : 0 };
+  }
+
+  // (`found`, `opened` and `turnOf`: for apps/3541686.messaging.js and .assistant.js, which answer a thread through the number it runs through)
   // The conversations this member reads that name any of these entities (a reservation, its guest): newest first, each with the
   // hashtag that opens it in Messages and which of the entities it names. A thread names what it is about in its first intent
   // (apps/3900164.pmsimport.js threadText), so only first intents are looked at, and only the ones the member reads.
@@ -686,6 +700,6 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     return [...hit].map(([p, us]) => ({ tag: tags.get(p), time: mine.get(p).last ? new Date(mine.get(p).last * 1000).toISOString() : null, names: [...us], done: !mine.get(p).waits, rank: us.has(ids[0]) ? 0 : 1, last: mine.get(p).last }))
       .filter(x => x.tag).sort((a, b) => a.rank - b.rank || b.last - a.last).slice(0, 10).map(({ rank, last, ...x }) => x);
   }
-  return { list, pending, thread, mark, act, summarize, translate, translationOf, languages, setPrimary, primaryOf, index, forget, read, found, about, opened: open };
+  return { list, pending, thread, mark, act, summarize, translate, translationOf, languages, setPrimary, primaryOf, index, forget, read, found, about, opened: open, turnOf };
 };
 Object.assign(module.exports, { read, endOf, happened, spoken });

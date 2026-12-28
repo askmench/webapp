@@ -2519,6 +2519,13 @@ details.tcg[open] { margin-bottom: 18px; }
 .pmsnsw > span { display: inline-flex; align-items: center; gap: 5px; }
 .pmsnsw > span .ic, .pmsnsw > span i { width: 14px; height: 14px; font-size: 14px; }
 .pmsnsw small { font-weight: 400; font-size: 12.5px; flex: 1 1 100%; padding-left: 25px; }
+ul.pmsai { margin: 10px 0 0; padding-left: 18px; }
+ul.pmsai li + li { margin-top: 5px; }
+.pmsnsw small .u { margin-left: 4px; text-decoration: underline; }
+.inturn { display: flex; align-items: center; gap: 8px; margin: 10px 12px 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 12px; font-size: 13.5px; }
+.inturn > span { flex: 1; min-width: 0; }
+.inturn .btn { flex: none; }
+.inturn.you { background: var(--soft); }
 @media (max-width: 560px) { .pmsnl, .pmsnum .hint, .pmsnum .pmsrun { margin-left: 14px; padding-left: 0; } .pmsnl { padding: 0; } }
 
 /* A lock beside each reference that limits who reads an intent */

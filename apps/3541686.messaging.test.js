@@ -6,6 +6,7 @@ const assert = require('assert');
 const crypto = require('crypto');
 const messaging = require('./3541686.messaging');
 require('../skills').stub();                                   // what a model is told is on the ledger; here each skill is the bare list of what it holds
+require('../spaces').stub([{ id: 77, handle: 'AtlasStays', people: { 1: 'admin' } }]); require('../zones').stub({ site: 'America/Vancouver' });
 const T = require('./42935'), W = require('./20382');
 const { PmsError } = require('./43017');
 
@@ -44,17 +45,17 @@ function world(opts = {}) {
     take: async (id, born, recs) => { took.push([id, born, recs]); return opts.seen ? { intents: 0, chains: 0 } : { intents: recs[0].msgs.length, chains: 5 }; },
     permOf: async (id, born) => opts.perms ? opts.perms[born] || 'none' : 'write',
     busy: () => false };
-  const inbox = { forget() {}, read: require('./3541686').read, opened: async p => p.body, thread: async () => { w.opened = (w.opened || 0) + 1; return { items: w.messages.map(m => ({ type: 'msg', ...m })) }; },      // (as Messages opens one: `items`, each a message or something that happened)
+  const inbox = { forget() {}, read: require('./3541686').read, opened: async p => p.body, thread: async () => { w.opened = (w.opened || 0) + 1; return { items: w.messages.map((m, i) => ({ type: 'msg', no: i + 1, ...m })) }; }, turnOf: async () => ({ since: 0, person: 0 }),      // (as Messages opens one: `items`, each a message or something that happened)
 
     found: async (me, tag) => { const t = threads.get(tag); return t ? { row: { kind: t.kind, intent: 1 }, intent: { id: 1, body: t.head }, source: { id: t.conn, kin: [] } } : null; } };
   // one agent of the member's (apps/7694826.js), and what it is told outside Mench
   const agent = { id: 900, handle: 'FrontDesk', name: 'Front Desk', cover: '', about: opts.about === undefined ? 'Answers about check-in. Prices are for a person.' : opts.about };
-  const ai = { agents: { mine: async () => opts.noAgent ? [] : [agent], offered: async (me, space) => { w.offered = space; return opts.noAgent ? [] : [{ ...agent, model: opts.noAi ? '' : 'Claude', skills: 3, told: opts.told === undefined ? 2 : opts.told }]; },
+  const ai = { modelsAmong: async ids => ids.filter(id => id === 4242).map(id => ({ id })), agents: { mine: async () => opts.noAgent ? [] : [agent], offered: async (me, space) => { w.offered = space; return opts.noAgent ? [] : [{ ...agent, model: opts.noAi ? '' : 'Claude', skills: 3, told: opts.told === undefined ? 2 : opts.told }]; },
       toldOutside: async (me, a, space, asked) => { w.toldFor = [a.id, space, asked]; return { skills: [{ when: '2026-12-01', words: 'Dogs are welcome.' }], space: [{ when: '2026-11-01', words: 'Homes by the sea.' }] }; } },
     converse: async (site, me, x) => { asked.push({ me: me.id, ...x }); return opts.aiError ? { error: 'no key' } : { text: 'From 1 pm, usually.', by: { id: 4242, handle: 'ClaudeX' }, model: 'claude-x', app: { handle: 'Claude', name: 'Claude' }, lines: ['@Shervin @AskedWithOwnKey', '@InputTokens 10'] }; } };
   const sitekey = { phone: require('../sitekey').phone, blind: (k, f, t) => 'b:' + f + ':' + t };
   const NAMES = { 77: 'Atlas Stays', 501: 'Texts and Calls', 502: 'WhatsApp Chats', 500: 'Phone Numbers' };
-  const q = async (sql, args) => /FROM mench\.entities u WHERE u\.id/.test(sql) ? [{ handle: 'U' + args[0], name: NAMES[args[0]] || 'Member ' + args[0], cover: '' }] : /JOIN mench\.intents p ON p\.id = l\.intent_in/.test(sql) ? [{ id: 1, hashtag: 'Shead' }] : /FROM mench\.intents p WHERE p\.id = ANY/.test(sql) ? w.intents : /AS newest/.test(sql) ? (w.lately || []).filter(p => p.conn === args[0] && (!p.at || p.at > args[1])) : [];
+  const q = async (sql, args) => /FROM mench\.entities u WHERE u\.handle = ANY/.test(sql) ? args[0].map(h => ({ id: h === 'ClaudeX' ? 4242 : 43, handle: h })) : /FROM mench\.entities u WHERE u\.id/.test(sql) ? [{ handle: 'U' + args[0], name: NAMES[args[0]] || 'Member ' + args[0], cover: '' }] : /JOIN mench\.intents p ON p\.id = l\.intent_in/.test(sql) ? [{ id: 1, hashtag: 'Shead' }] : /FROM mench\.intents p WHERE p\.id = ANY/.test(sql) ? w.intents : /AS newest/.test(sql) ? (w.lately || []).filter(p => p.conn === args[0] && (!p.at || p.at > args[1])) : [];
   const later = (fn, ms) => { const t = { fn, ms, off: false }; timers.push(t); return t; };
   w.m = messaging({ q, pool: null, pub: { Say, Refuse }, sitekey, keys: async () => ({}), findMember: async (field, text) => members.get(text) || null, pms, inbox, ai, ...(opts.reach ? { reach: opts.reach } : {}), log: l => logs.push(l), now: () => clock, hookBase: 'https://mench.com', wait: 4000, later, cancel: t => { t.off = true; } });
   // every timer that was not called off, in the order they were set, and whatever each started given the time to finish
@@ -121,7 +122,7 @@ const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; ret
     const w = world(); w.answer(11, WORD, { [OUR]: { voice: 1, voiceTo: '+16045550142' } });
     const ring = { CallSid: 'CA1', AccountSid: SID, From: THEM, To: OUR, CallStatus: 'ringing' };
     const first = await w.m.hooked(WORD, 'voice', 'POST', { 'x-twilio-signature': T.signature(TOKEN, twilioHook('voice'), ring) }, form(ring), {});
-    assert.ok(first.body.includes('<Dial timeout="25" answerOnBridge="true" action="https://mench.com/api/msg/hook/' + WORD + '/dial" method="POST">+16045550142</Dial>'));
+    assert.ok(first.body.includes('<Dial timeout="20" answerOnBridge="true" action="https://mench.com/api/msg/hook/' + WORD + '/dial" method="POST">+16045550142</Dial>'));
     const end = { CallSid: 'CA1', AccountSid: SID, From: THEM, To: OUR, DialCallStatus: 'completed', DialCallDuration: '58' };
     assert.ok(/<Hangup\/>/.test((await w.m.hooked(WORD, 'dial', 'POST', { 'x-twilio-signature': T.signature(TOKEN, twilioHook('dial'), end) }, form(end), {})).body));
     const missed = { ...end, CallSid: 'CA2', DialCallStatus: 'no-answer', DialCallDuration: '0' };
@@ -165,16 +166,16 @@ const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; ret
     assert.strictEqual(w.asked[0].me, 1, 'asked for the connection\'s own member, whose key pays'); assert.strictEqual(w.asked[0].agent.id, 900, 'as the agent it was given');
     const sys = w.asked[0].system;
     for (const says of ['Atlas Stays', '+16045550300']) assert.ok(sys.includes(says), says);
-    assert.ok(sys.includes('agent = Front Desk') && sys.includes('about = Answers about check-in. Prices are for a person.') && /skills: words = Dogs are welcome\.; when = 2026-12-01;/.test(sys) && /space: words = Homes by the sea\.;/.test(sys), 'its role, its skills and what the space says to everyone: ' + sys);
-    assert.deepStrictEqual(w.toldFor, [900, 77, 'Hi there can I bring my dog?'], 'what bears on what was said comes first'); assert.ok(sys.includes('Dana Lee') && sys.includes('+17785550444'));
+    assert.ok(sys.includes('agent = Front Desk') && sys.includes('about = Answers about check-in. Prices are for a person.') && /skills = - Dogs are welcome\./.test(sys) && /space: words = Homes by the sea\.;/.test(sys), 'its role, its skills and what the space says to everyone: ' + sys);
+    assert.deepStrictEqual(w.toldFor, [900, 77, 'Hi there can I bring my dog?'], 'what bears on what was said comes first'); assert.ok(sys.includes('name = Dana Lee'));
     assert.ok(sys.includes('U555'), 'told who on Mench is writing, by their number');
-    for (const says of ['Welcome!', 'Hi there', 'can I bring my dog?']) assert.ok(w.asked[0].text.includes(says), says); assert.ok(!w.asked[0].text.includes('an intent'));
-    assert.deepStrictEqual(w.wa.sent, [{ from: NUM, to: '+17785550444', wa: 'CA.1', body: 'From 1 pm, usually.' }]);
+    for (const says of ['Welcome!', 'Hi there', 'can I bring my dog?']) assert.ok(w.asked[0].text.includes(says), says); assert.ok(!w.asked[0].text.includes('an intent')); assert.ok(sys.includes('stranger = true'), 'nobody is known where the space has no homes');
+    assert.deepStrictEqual(w.wa.sent, [{ from: NUM, to: '+17785550444', wa: 'CA.1', body: 'This is the automated assistant of Atlas Stays. From 1 pm, usually.' }], 'and it says what it is, the first time');
     const written = w.took[w.took.length - 1][2][0].msgs[0];
     assert.strictEqual(written.side, 'out'); assert.deepStrictEqual(written.from, { entity: 4242 }, 'written by the model that answered'); assert.deepStrictEqual(written.lines, ['@Shervin @AskedWithOwnKey', '@InputTokens 10']);
-    assert.ok(/· Claude \(claude-x\) to Dana Lee \(\+17785550444\) · WhatsApp\]\nFrom 1 pm, usually\.$/.test(written.text));
+    assert.ok(/· Claude \(claude-x\) to Dana Lee \(\+17785550444\) · WhatsApp\]\nThis is the automated assistant of Atlas Stays\. From 1 pm, usually\.$/.test(written.text));
     // a long conversation is told as any is: its first message, the last ones, and how many are left out. An agent that is no more answers nobody
-    const long = world(); long.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, agent: 900 } }); long.messages = Array.from({ length: 90 }, (_, i) => ({ way: i % 2 ? 'in' : 'out', text: 'line ' + i + ' ' + 'x'.repeat(900) }));
+    const long = world(); long.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, agent: 900 } }); long.messages = Array.from({ length: 90 }, (_, i) => ({ way: i % 2 ? 'in' : 'out', by: i % 2 ? null : { handle: 'ClaudeX' }, text: 'line ' + i + ' ' + 'x'.repeat(900) }));
     await long.m.hooked(WORD2, '', 'POST', ...mk('wamid.Z', 'Hi'), {}); await long.run(); assert.ok(/words = line 0 /.test(long.asked[0].text) && /words = line 89 x{900};/.test(long.asked[0].text) && /turns: gap = \d+;/.test(long.asked[0].text)); assert.ok(long.asked[0].text.length < 30000);
     const gone = world({ noAgent: true }); gone.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, agent: 900 } }); gone.messages = w.messages; await gone.m.hooked(WORD2, '', 'POST', ...mk('wamid.G', 'Hi'), {}); await gone.run(); assert.strictEqual(gone.asked.length, 0);
     // what Meta sends a second time is on the ledger already: it is not answered again
@@ -192,7 +193,7 @@ const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; ret
     const late = world(); late.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, agent: 900 } }); late.messages = [{ way: 'in', text: 'Hi' }]; late.wa.refuse = new PmsError('WhatsApp only lets a business write freely for 24 hours', { kind: 'error', code: 131047 });
     await late.m.hooked(WORD2, '', 'POST', ...mk('wamid.L', 'Hi'), {}); await late.run();
     const note = late.took[late.took.length - 1][2][0].msgs[0];
-    assert.strictEqual(note.side, 'note'); assert.deepStrictEqual(note.from, { entity: 4242 }); assert.deepStrictEqual(note.lines, ['@Shervin @AskedWithOwnKey', '@InputTokens 10']); assert.ok(/Not sent\]\n\(The assistant wrote this, and WhatsApp did not take it: WhatsApp only lets/.test(note.text));
+    assert.strictEqual(note.side, 'note'); assert.deepStrictEqual(note.from, { entity: 4242 }); assert.deepStrictEqual(note.lines, ['@Shervin @AskedWithOwnKey', '@InputTokens 10']); assert.ok(/Not sent\]\n\(The assistant wrote this, and it was not sent: WhatsApp only lets/.test(note.text));
   });
 
   await test('a message that came as the site was updated is answered by the server that follows, once, and only where nobody is at it', async () => {
@@ -202,7 +203,7 @@ const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; ret
     const w = open([{ way: 'out', text: 'Welcome!', time: ago(9e6) }, said(0)]);
     assert.strictEqual(await w.m.missed(), 0); assert.strictEqual(w.opened, undefined, 'not by a server that just started: the one before it may still be answering');
     w.pass(130000); assert.strictEqual(await w.m.missed(), 1);
-    assert.deepStrictEqual(w.wa.sent, [{ from: NUM, to: '+17785550444', wa: 'CA.1349120865530274', body: 'From 1 pm, usually.' }]); assert.ok(w.asked[0].system.includes('Dana Lee') && !w.asked[0].system.includes('Dana Lee (+'), 'called as WhatsApp called them');
+    assert.deepStrictEqual(w.wa.sent, [{ from: NUM, to: '+17785550444', wa: 'CA.1349120865530274', body: 'This is the automated assistant of Atlas Stays. From 1 pm, usually.' }]); assert.ok(w.asked[0].system.includes('Dana Lee') && !w.asked[0].system.includes('Dana Lee (+'), 'called as WhatsApp called them');
     const wrote = w.took[w.took.length - 1][2][0]; assert.strictEqual(wrote.id, NUM + ':+17785550444'); assert.strictEqual(wrote.title, 'Dana Lee (+17785550444)'); assert.strictEqual(wrote.msgs[0].side, 'out');
     assert.strictEqual(await w.m.missed(), 0, 'the same message is looked at once'); assert.strictEqual(w.asked.length, 1);
     // one only just written waits here still; answered, or noted on by somebody, or older than a message that is answered by itself: a person's
@@ -335,12 +336,11 @@ const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; ret
 
   await test('who is on Mench is said only of a number that wrote in itself', async () => {
     const w = world({ members: [[THEM, 555]] });
-    w.rows = [{ id: 1, blind: 'a' }, { id: 2, blind: 'b' }];
-    w.intents = [{ id: 1, creator: 11, body: 'T\n\n[→ 2026-12-09 19:00 UTC · To ' + THEM + ' · Text]\nHello' }];
+    w.messages = [{ way: 'out', text: 'Hello' }];
     let a = await w.m.about({}, ME, 'Stext');
     assert.deepStrictEqual(a.can, { text: true, call: true }); assert.strictEqual(a.through, OUR); assert.strictEqual(a.with, THEM); assert.strictEqual(a.most, 1600);
     assert.strictEqual(a.member, null, 'a connection never learns who is behind a number it only wrote to');
-    w.intents.push({ id: 2, creator: 9, body: 'T\n\n[← 2026-12-09 19:05 UTC · ' + THEM + ' · Text]\nHi' });
+    w.messages.push({ way: 'in', who: THEM, text: 'Hi' });
     a = await w.m.about({}, ME, 'Stext');
     assert.deepStrictEqual(a.member, { handle: 'U555', name: 'Member 555', cover: '' });
     assert.deepStrictEqual((await w.m.about({}, ME, 'Smail')).can, {}, 'an email thread is not answered from here');

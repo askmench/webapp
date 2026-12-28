@@ -139,11 +139,17 @@ function callOf(c, their) {
   return { id: String(c.sid), at: at || undefined, side: inbound ? 'in' : 'out', from: inbound && tel ? { phone: tel } : null, to: !inbound && tel ? [{ phone: tel }] : [],
     text: '[' + [stamped(at), inbound ? their : Sx('SayTo4wrm', "To {}", their), Sx('SayCall', "Call")].filter(Boolean).join(' · ') + ']\n' + callWords(c) };
 }
+// What an assistant said or sent, what it noted, and what somebody said to it on a call, a turn each: { id, at, side, words, by, who, lines, how }
+function saidOf(m, their) {
+  const side = m.side === 'in' || m.side === 'note' ? m.side : 'out', tel = phoneOf(their), at = when(m.at);
+  return { id: String(m.id), at: at || undefined, side, from: side === 'in' ? (tel ? { phone: tel } : null) : m.by || null, to: side === 'out' && tel ? [{ phone: tel }] : [], lines: m.lines,
+    text: '[' + [stamped(at), side === 'in' ? their : side === 'note' ? m.who || Sx('SayTwilio', "{Twilio}") : m.who ? Sx('SayTo22du', "{} to {}", m.who, their) : Sx('SayTo4wrm', "To {}", their), m.how].filter(Boolean).join(' · ') + ']\n' + m.words };
+}
 // A thread as gathered, in the one shape a thread is written from. Its id is the pair; its first intent keeps the two
 // addresses (private, as every value of a limited intent is), which is what an answer from Mench is sent by.
 function thread(raw) {
   if (!raw || !raw.id || !raw.our || !raw.their) return null;
-  const msgs = [...(raw.texts || []).flatMap(m => textOf(m, raw.their, !!raw.all)), ...(raw.calls || []).map(c => callOf(c, raw.their))];
+  const msgs = [...(raw.texts || []).flatMap(m => textOf(m, raw.their, !!raw.all)), ...(raw.calls || []).map(c => callOf(c, raw.their)), ...(raw.said || []).filter(m => m && m.id && m.words).map(m => saidOf(m, raw.their))];
   if (!msgs.length) return null;
   return { id: String(raw.id), title: raw.their, msgs, lang: 'en', stamp: stampOf(raw), fields: { Phone: raw.their, ViaNumber: raw.our }, options: {}, links: phoneOf(raw.our) ? { PhoneNumbers: [phoneOf(raw.our)] } : {} };
 }
@@ -172,6 +178,16 @@ function signed(token, url, params, given) {
 }
 // What tells Twilio what to do with a call, written safely: a value never ends the attribute or the element it is in.
 const xml = v => String(v ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
+
+/* What Twilio is told to do with a call, in its own language (TwiML): say something, hang up, listen for what the caller says, ring a phone, ask for the next thing.
+   A language is said only where it is known: without one Twilio speaks and listens in English, with the voice the account chose in its Console */
+const inTongue = lang => (/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(String(lang || '')) ? ' language="' + lang + '"' : '');
+const say = (words, lang = '') => (String(words || '').trim() ? '<Say' + inTongue(lang) + '>' + xml(words) + '</Say>' : ''), hangup = () => '<Hangup/>', goOn = to => '<Redirect method="POST">' + xml(to) + '</Redirect>';
+// says something and listens: what was heard goes to `to`, and so does it that nothing was
+const listen = (to, words, lang = '') => '<Gather input="speech" action="' + xml(to) + '" method="POST" speechTimeout="auto" actionOnEmptyResult="true"' + inTongue(lang) + '>' + say(words, lang) + '</Gather>' + goOn(to);
+// rings a phone and connects it; how that came out goes to `to`. `screen`: what whoever picks up hears first, at an address of its own: a mailbox presses no key, so it does not take the call
+const ringing = (phone, { to, screen = '', seconds = 25 }) => '<Dial timeout="' + Math.max(5, N(seconds) || 25) + '" answerOnBridge="true" action="' + xml(to) + '" method="POST">' + (screen ? '<Number url="' + xml(screen) + '" method="POST">' + xml(phone) + '</Number>' : xml(phone)) + '</Dial>';
+const key = (to, words) => '<Gather numDigits="1" timeout="7" action="' + xml(to) + '" method="POST">' + say(words) + '</Gather>' + hangup();
 
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 40, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now, mostTexts = 20000, mostCalls = 5000 } = {}) => {
   const laneFor = lanes({ gap, sleep, now });                // one for each account (lanes.js)
@@ -320,4 +336,5 @@ module.exports.callWords = callWords;
 module.exports.textOf = textOf;
 module.exports.callOf = callOf;
 module.exports.xml = xml;
+Object.assign(module.exports, { say, hangup, goOn, listen, ring: ringing, key });      // what Twilio is told to do with a call
 module.exports.CODE = CODE;

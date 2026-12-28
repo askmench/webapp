@@ -30,7 +30,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     const opened = { ok: true, items: [{ type: 'msg', way: 'out', text: 'Welcome!' }, { type: 'act', kind: 'dates', said: 'Dates changed' }, { type: 'msg', way: 'in', text: 'Hi' }, { type: 'msg', way: 'note', by: { handle: 'Mate' }, text: 'I call her' }] };
     assert.deepStrictEqual(spoken(opened).map(m => m.text), ['Welcome!', 'Hi']); assert.deepStrictEqual([spoken(null), spoken({ missing: true })], [[], []]);
     assert.ok(/items\.push\(what \? \{ type: 'act'[^\n]*\{ type: 'msg'/.test(text('3541686.js')) && /return \{ ok: true, tag: f\.intent\.hashtag[\s\S]{0,400}?\bitems\b/.test(text('3541686.js')), 'a conversation is opened as items, each a message or something that happened: whoever changes that changes `spoken` too');
-    for (const f of ['3541686.messaging.js', '7704294.js']) assert.ok(/spoken\(/.test(text(f)) && !/\bth\.messages\b/.test(text(f)), f + ' asks `spoken`');
+    for (const f of ['3541686.assistant.js', '7704294.js']) assert.ok(/spoken\(/.test(text(f)) && !/\bth\.messages\b/.test(text(f)), f + ' asks `spoken`');
   });
 
   await test('a conversation is said to be done by a person signed in, never through a key', async () => {
@@ -133,6 +133,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     is([log('No need to reply to this message'), m('in')], false, 'somebody said that it needs no reply'); is([m('note', 'He left his umbrella', 12), m('in')], true, 'a note of the team answers nobody');
     is([log('New guest reservation request HM1')], true, 'a booking asked for waits'); is([log('New guest reservation HM1 confirmed'), log('New guest reservation request HM1')], false, 'until it is made'); is([log('Reservation status changed to canceled'), log('New guest reservation request HM1')], false, 'or called off');
     assert.strictEqual(endOf([log('New guest reservation request HM1')], new Set()).wait, false, 'and where that does not count, for nobody'); is([], false);
+    const handed = m => ({ ...m, handed: true }); is([handed(m('note', '(Passed on to one of you)', 7)), m('out'), m('in')], true, 'what its assistant passed on waits for a person'); is([handed(m('out', 'Goodbye', 7)), handed(m('note', 'x', 7))], true, 'whatever the assistant says after that'); is([m('out', 'I am on it', 2), handed(m('note', 'x', 7))], false, 'until one of the team answers');
   });
 
   // A member's own conversations stand in the same list, and the review of a reservation in the conversation about it
