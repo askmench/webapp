@@ -599,5 +599,7 @@
  "PagesOfADescribedList": 400,
  "ValuesAskedForAtOnce": 40,
  "MinutesBetweenReadingsOfAList": 60,
- "RequestsAMinuteToADescribedApp": 120
+ "RequestsAMinuteToADescribedApp": 120,
+ "ConnectorsBuiltADay": 3,
+ "MinutesAConnectorIsBuilt": 90
 }

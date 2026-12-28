@@ -182,4 +182,4 @@ const TIES = ['MirrorPricing', 'CalendarSync'];
 
 // the field kind whose fields a record kind carries the values of: { Listings: 'ListingCustomFields', Reservations: 'ReservationCustomFields' }
 const CUSTOM = Object.fromEntries(Object.entries(KINDS).filter(([, k]) => k.as === 'field' && k.of).map(([born, k]) => [k.of, born]));
-module.exports = { TYPE, KINDS, ORDER, OWN, TASK, CUSTOM, TIES, PROFILES, fieldOf, choiceOf, keysOf, partKeys, keyBorn, look, ask };
+module.exports = { TYPE, KINDS, ORDER, OWN, TASK, CUSTOM, TIES, PROFILES, fieldOf, choiceOf, keysOf, partKeys, keyBorn, look, ask, take };
