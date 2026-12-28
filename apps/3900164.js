@@ -73,7 +73,7 @@ const { made } = require('../memory'), rights = require('../rights');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const { BORN, idsOf } = require('../born');
-const spaces = require('../spaces');                    // which spaces a member opens, and with them the connections shared with those
+const spaces = require('../spaces'), { ROLE } = spaces;      // which spaces a member opens, and with them the connections shared with those; and what a link says of who is in one
 const { PmsError } = require('./43017');
 const entities = require('../entities');                // an option by every name it was ever called
 const M = require('./3900164.pmsmodel');
@@ -422,7 +422,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   // site's own entity, where it already is), which of them is its company, and the member under the company where whoever runs
   // every space was not yet. Inside the change that makes the connection, or one of its own.
   async function companyLinks(run, site, me, at, conn, company) {
-    if (company.place) await add(run, site, me.id, INCLUDE, { entity_in: company.id, entity_out: me.id, value: spaces.ROLE.member });      // who runs every space and did not belong yet: placed under it by their own hand, which is what counts for anyone (and said in words, which is what counts under a site's entity)
+    if (company.place) await add(run, site, me.id, INCLUDE, { entity_in: company.id, entity_out: me.id, value: ROLE.member });      // who runs every space and did not belong yet: placed under it by their own hand, which is what counts for anyone (and said in words, which is what counts under a site's entity)
     if (!(await mench.links(run, { entity_in: company.id, entity_out: conn, type: INCLUDE, alone: true }, '1', '', 1)).length) await add(run, site, me.id, INCLUDE, { entity_in: company.id, entity_out: conn });
     await add(run, site, me.id, INCLUDE, { entity_in: at.pmscompanyof, entity_out: conn, num: company.id });
     // and under the member who made it: with its site and its company, the three a connection is linked to
@@ -2100,7 +2100,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     if (!who || !bosses.map(N).includes(N(who.id))) { log('[spaces] the standing spaces were not written: @' + by + ' may not run every space on this ledger'); return 0; }
     const ps = (await Promise.all(spaces.map(find))).filter(Boolean), ms = (await Promise.all(members.map(find))).filter(Boolean);
     const placed = (run, p) => mench.links(run, { entity_in: at.workspaces, entity_out: p.id, type: INCLUDE, alone: true }, '1', '', 1);
-    const member = (run, p, m) => mench.links(run, { entity_in: p.id, entity_out: m.id, type: INCLUDE, creator: bosses, alone: true, if: spaces.ROLE.is('l.value', 'member') }, '1', '', 1);
+    const member = (run, p, m) => mench.links(run, { entity_in: p.id, entity_out: m.id, type: INCLUDE, creator: bosses, alone: true, if: ROLE.is('l.value', 'member') }, '1', '', 1);
     // read first, outside the ledger's lock: a start that has nothing to write does not wait for it
     let lacking = false;
     for (const p of ps) { if (!(await placed(q, p)).length) lacking = true; for (const m of ms) if (!lacking && !(await member(q, p, m)).length) lacking = true; if (lacking) break; }
@@ -2109,7 +2109,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     await write(async run => {
       for (const p of ps) {
         if (!(await placed(run, p)).length) { await add(run, site, N(who.id), INCLUDE, { entity_in: at.workspaces, entity_out: N(p.id) }); made++; wrote.add(p.handle); }
-        for (const m of ms) if (!(await member(run, p, m)).length) { await add(run, site, N(who.id), INCLUDE, { entity_in: N(p.id), entity_out: N(m.id), value: spaces.ROLE.member }); made++; wrote.add(p.handle); }
+        for (const m of ms) if (!(await member(run, p, m)).length) { await add(run, site, N(who.id), INCLUDE, { entity_in: N(p.id), entity_out: N(m.id), value: ROLE.member }); made++; wrote.add(p.handle); }
       }
     });
     if (made) { changed(); log('[spaces] the standing spaces: ' + [...wrote].map(h => '@' + h).join(', ') + ' with ' + ms.map(m => '@' + m.handle).join(', ') + ', ' + made + ' links written as @' + who.handle + ' (' + ps.length + ' spaces stand in all)'); }
