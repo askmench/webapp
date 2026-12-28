@@ -65,10 +65,9 @@
       + (e.params.length ? '<h4>' + say('APISayTakes') + '</h4><dl class="aparg">' + e.params.map(p => '<dt>' + code(p.name) + '<small>' + say(where[p.in]) + (p.required ? ' · ' + say('APISayRequired') : '') + '</small></dt><dd>' + esc(p.about) + '</dd>').join('') + '</dl>' : '')
       + '<h4>' + say('APISayExample') + '</h4><pre class="apc">' + live(e.curl, e.needs === 'none') + '</pre>' + (e.answer ? '<h4>' + say('APISayAnswer') + '</h4><pre class="apc">' + live(JSON.stringify(e.answer, null, 2)) + '</pre>' : '') + '</div></details>';
     const group = (key, word) => '<h3>' + say(word) + '</h3>' + d.endpoints.filter(e => e.group === key).map(endpoint).join('');
-    return appHead('API') + '<div class="api"><p class="lead">' + esc(d.app.about) + '</p>'
-      + sec(d.lists.keys) + keys
-      + sec({ name: d.words.APISayStart }) + how
+    return appHead('API') + '<p class="note dim">' + esc(d.app.about) + '</p>' + duo('<div class="api">' + sec(d.lists.keys) + keys + '</div>',
+      '<div class="api">' + sec({ name: d.words.APISayStart }) + how
       + sec(d.lists.endpoints, '<b>' + n(d.endpoints.length) + '</b>') + group('read', 'APISayReading') + group('write', 'APISayWriting')
       + sec(d.lists.cases) + '<ul class="apcs">' + d.cases.map(u => '<li><span class="apci">' + coverIcon(u.cover, 'user') + '</span><span><a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '"><b>' + esc(u.name) + '</b></a><small>' + esc(u.about) + '</small></span></li>').join('') + '</ul>'
-      + sec({ name: d.words.APISayMachines }) + '<p class="apmd">' + say('APISayMachinesHow', '<a href="/api.md">' + esc(d.md) + '</a>', '<a href="/openapi.json">' + esc(d.openapi) + '</a>') + '</p></div>';
+      + sec({ name: d.words.APISayMachines }) + '<p class="apmd">' + say('APISayMachinesHow', '<a href="/api.md">' + esc(d.md) + '</a>', '<a href="/openapi.json">' + esc(d.openapi) + '</a>') + '</p></div>', 'form');
   };

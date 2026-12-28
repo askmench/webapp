@@ -37,25 +37,25 @@
       + '<div id="forkmade">' + (forkLast ? forkDone(forkLast) : '') + '</div>'
       + '<h3>' + Hx('SayForksInThisDatabase', "{Forks} in this database") + '</h3><ul class="forklist" id="forklist">' + forkRows(r.forks) + '</ul>'
       + '<p class="hint">' + Hx('SayAForkKeepsTheIdsItsEntitiesHaveHereBecauseTh59jl', "{A fork} keeps the ids its {entities} have here, because the code names many of them by number; its own {records} are numbered on from there. Nothing on this page removes {a fork}.") + '</p></section>';
-    return appHead('fork') + '<div class="relaunch forkpg">' + inside
-      + '<p>' + Hx('SayStartAMenchOfYourOwnTheSameCodeOnYourOwnData9c67', "Start {a Mench} of your own: the same code, on your own database, beginning from the {entities} every {Mench} needs. Nothing of anyone on {} comes with it.", esc(SITE.name)) + '</p>'
+    return appHead('fork') + '<div class="relaunch forkpg cards">' + inside
+      + '<section><p>' + Hx('SayStartAMenchOfYourOwnTheSameCodeOnYourOwnData9c67', "Start {a Mench} of your own: the same code, on your own database, beginning from the {entities} every {Mench} needs. Nothing of anyone on {} comes with it.", esc(SITE.name)) + '</p>'
       + '<h2>' + Hx('Say1TheCode6gka', "1. The code") + '</h2>'
       + '<p>' + Hx('SayItIsOpenForkItOnGitHubAndYourCopyIsYoursToCh1y7l', "It is open. Fork it on {GitHub}, and your copy is yours to change.") + '</p>'
       + '<p class="forkbtns"><a class="btn" href="' + esc(r && r.repo ? r.repo + '/fork' : 'https://github.com/askmench/webapp/fork') + '" target="_blank" rel="noopener">' + icon('code-fork') + '<span>' + Hx('SayForkTheCodeOnGitHub9oqz', "Fork the code on {GitHub}") + '</span></a></p>'
-      + '<h2>' + Hx('Say2TheDatabase5n1t', "2. The database") + '</h2>'
+      + '</section><section><h2>' + Hx('Say2TheDatabase5n1t', "2. The database") + '</h2>'
       + '<p>' + Hx('SayOneSQLFileTheSchemaAndTheEntitiesTheCodeFind172q', "One SQL file: the schema, and the {entities} the code finds by their ids and names, as they read here today: its words, its {link} types, its {apps}, menus, icons and settings.") + '</p>'
       + '<p>' + Hx('SayNotInItNoMemberNoIntentNoSpaceNoOtherSiteNoP180k', "Not in it: no {member}, no {intent}, no {space}, no other {site}, no {private value} and no key. Your {Mench}'s key is your own: you make it in step 3.") + '</p>'
       + '<p class="forkbtns"><a class="btn" href="/fork.sql" download="' + esc(file) + '">' + icon('download') + '<span>' + Hx('SayDownloadTheBasicMench9qql', "Download the basic {Mench}") + '</span></a></p>' + facts
-      + '<h2>' + Hx('Say3StartIt7lt3', "3. Start it") + '</h2>'
+      + '</section><section><h2>' + Hx('Say3StartIt7lt3', "3. Start it") + '</h2>'
       + '<p>' + Hx('SayLoadTheFileOnceIntoAnEmptyPostgreSQLDatabase1bxv', "Load the file once, into an empty {PostgreSQL} database (version 14 or later):") + '</p>'
       + code('psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ' + file)
       + '<p>' + Hx('SayThenMakeYourSitesKeyKeepACopyOfItSomewhereSa75ab', "Then make your {site}'s key, keep a copy of it somewhere safe (a password manager), and run your copy of the code on that database with it. With MENCH_DEV=1 on your own computer, each sign-in code is printed in the log instead of sent:") + '</p>'
       + code('npm install\nopenssl rand -base64 32\nDATABASE_URL=postgres://… MENCH_SITE_KEY=… MENCH_DEV=1 node server.js')
       + '<p>' + Hx('SaySignUpOnItAsItsFirstMemberOnANewMenchTheFirs8lj1', "Sign up on it as its first {member}: on a new {Mench} the first {member} to join is given the {superpower} of {Ideation}, so they are its {administrator}. Others are made {administrators} on {Mench}, by placing them under {@SuperpowerOfIdeation}.") + '</p>'
-      + '<h2>' + Hx('Say4MakeItYours2df7', "4. Make it yours") + '</h2>'
+      + '</section><section><h2>' + Hx('Say4MakeItYours2df7', "4. Make it yours") + '</h2>'
       + '<ul><li>' + Hx('SayYourSiteIsEntityGiveItYourNameAndPictureInTh7ifc', "Your {site} is {entity} {}: give it your name and picture in the {Entity Editor}, and its name in HOME at the top of server.js.", r && r.home ? r.home : '') + '</li>'
       + '<li>' + Hx('SayYourMenuIsTheAppsLeftMenuListsFollowAnAppToA7g9r', "Your menu is the {apps} {@LeftMenu} lists: follow {an app} to add it, block one to take it out.") + '</li>'
       + '<li>' + Hx('SayBeforeItGoesOnlineWhileItStillRunsOnYourComp4ybr', "Before it goes online, while it still runs on your computer: in {Connectors}, connect {Amazon Web Services} (sign-in codes and notices by email, and the bucket photos and videos are kept in) and {Twilio} (codes by text), and in each {connection}'s details press \"Use it for\" your {site}. Then place your {site} under @EmailUs, with the address its email goes out from as the value of the {link}.") + '</li>'
       + '<li>' + Hx('SayToPutItOnlineSetDATABASEURLAndMENCHSITEKEYOn8xpd', "To put it online, set DATABASE_URL and MENCH_SITE_KEY on your host and leave out MENCH_DEV. No other setting is read: what your {site} sends goes through the {connections} it uses. Never change MENCH_SITE_KEY afterwards: a new key signs everyone out.") + '</li></ul>'
-      + '</div>';
+      + '</section></div>';
   };

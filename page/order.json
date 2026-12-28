@@ -136,6 +136,7 @@
  "page/wholemenu.js",
  "page/inview.js",
  "page/current.js",
+ "page/columns.js",
  "page/lists.js",
  "page/typing.js"
 ]

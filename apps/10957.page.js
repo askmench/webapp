@@ -13,7 +13,7 @@
   views.superpowers = async () => {
     document.title = W('Superpowers') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
-    const r = await get('/api/superpowers'), all = r.powers.find(p => p.all), part = (handle, list, over) => !list.length ? '' : '<h2 class="sec"><span>' + pic(handle, 'star') + esc(W(handle)) + '</span><b>' + n(list.length) + '</b></h2><ul class="supl">' + list.map(e => supRow(e, over)).join('') + '</ul>';
+    const r = await get('/api/superpowers'), all = r.powers.find(p => p.all), part = (handle, list, over) => !list.length ? '' : '<h2 class="sec"><span>' + pic(handle, 'star') + esc(W(handle)) + '</span><b>' + n(list.length) + '</b></h2><ul class="supl cards">' + list.map(e => supRow(e, over)).join('') + '</ul>';
     return appHead('Superpowers') + '<div class="sup"><p class="sample">' + (all ? Hx('SayWhoeverHoldsMayDoAllOfThisEachActionCanAlsoB2yv1', "Whoever holds {} may do all of this. Each action can also be given to {a member} by itself: {an administrator} places them under it.", '<b>' + esc(all.name) + '</b>') : '') + '</p>'
       + part('Superpowers', r.powers) + part('KeyActions', r.actions, all) + '</div>';
   };

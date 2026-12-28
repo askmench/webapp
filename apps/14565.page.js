@@ -30,8 +30,9 @@
     function layout() {
       const Wd = box.clientWidth, Hd = box.clientHeight, small = Wd < 560, out = new Map(), ln = [];
       const first = kids(path), few = first.length <= 4, pad = parseFloat(getComputedStyle(box).paddingBottom) || 0;      // a few choices are drawn large
-      const xNow = small ? 42 : 96, x1 = xNow + (small ? 66 : 150), lw = Math.max(110, Math.min(few ? 300 : 340, Wd - x1 - 40 - (small ? 44 : few ? 64 : 110)));
-      const xs = [xNow, x1, x1 + 40 + lw + (small ? 4 : 26)]; while (xs.length < 5 && xs[xs.length - 1] + 56 < Wd - 14) xs.push(xs[xs.length - 1] + 56);
+      const xNow = small ? 42 : 96, x1 = xNow + (small ? 66 : Math.round(Math.min(280, Math.max(150, Wd * .16)))), lw = Math.max(110, Math.min(few ? 300 : 340, Wd - x1 - 40 - (small ? 44 : few ? 64 : 110)));
+      // the steps after those share the room there is, up to five of them where it is wide
+      const xs = [xNow, x1, x1 + 40 + lw + (small ? 4 : 26)], most = Wd > 1100 ? 6 : 5, on = Math.round(Math.min(330, Math.max(56, (Wd - xs[2] - 60) / (most - 3)))); while (xs.length < most && xs[xs.length - 1] + on < Wd - 14) xs.push(xs[xs.length - 1] + on);
       const SLOT = few ? (small ? 74 : 104) : small ? 50 : 54, FAR = few ? 22 : 15, cy = (Hd - pad) / 2;
       box.style.setProperty('--lw', lw + 'px'); box.classList.toggle('few', few);
       if (path.length) { const pp = path.slice(0, -1); out.set(idOf(pp), { path: pp, x: small ? -24 : xNow - 120, y: cy, role: 'past', r: 7 }); ln.push([idOf(pp), idOf(path), 'walked']); }
@@ -144,7 +145,7 @@
       if (box.clientWidth && nodes.size) { const [next, ln] = layout(); want = next; lines = ln; for (const [id, w] of next) if (at.has(id)) at.set(id, { x: w.x, y: w.y, r: w.r, o: 1 }); paint(); signals(); }
     };
     sec.addEventListener('click', onClick); box.addEventListener('keydown', onKey);
-    const seen = 'ResizeObserver' in window ? new ResizeObserver(fit) : null; if (seen) seen.observe(document.documentElement);
+    const seen = 'ResizeObserver' in window ? new ResizeObserver(fit) : null; if (seen) seen.observe(sec);      // the window changed, or the menu beside it was folded or opened
     window.addEventListener('resize', fit);
     grove.stop = () => { cancelAnimationFrame(frame); window.removeEventListener('resize', fit); if (seen) seen.disconnect(); grove.stop = null; };
     fit(); draw(!grove.grown); grove.grown = true;
@@ -156,7 +157,7 @@
     const [feed, forest] = await Promise.all([get('/api/feed'), SITE.homeKind === 'tree' ? get('/api/forest').catch(() => null) : null]);
     const walk = !!forest && !!forest.roots && forest.roots.length > 0;
     if (walk) ready = () => groveStart(forest, $('grove'), grove);
-    return (walk ? groveHtml(forest) : hero) + '<div class="sheet" id="feed">' + (feed.intents.length ? feed.intents.map(homeCard).join('') : empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayIntentsThatStartASequenceOnWillAppearHere700z', "{Intents} that start a sequence on {} will appear here.", SITE.name))) + '</div>'
+    return (walk ? groveHtml(forest) : hero) + '<div class="sheet cards" id="feed">' + (feed.intents.length ? feed.intents.map(homeCard).join('') : empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayIntentsThatStartASequenceOnWillAppearHere700z', "{Intents} that start a sequence on {} will appear here.", SITE.name))) + '</div>'
       + (feed.more ? moreAt('/api/feed?before=' + feed.more, 'feed', true) : '');
   };
   leaving.push(() => { if (grove.stop) grove.stop(); });

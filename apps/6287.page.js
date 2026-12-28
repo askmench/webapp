@@ -73,7 +73,7 @@
       + (x.edits ? '<button type="button" class="stle" data-stedit="' + esc(x.tag) + '" title="' + Hx('SayEdit', "Edit") + '" aria-label="' + Hx('SayEdit', "Edit") + ': ' + name + '">' + pic('IdeaEditor', 'feather') + '</button>' : '') + '</div>'
       + (open ? '<ul>' + under.map(k => stLine(k, kids)).join('') + '</ul>' : '') + '</li>';
   }
-  const stLines = (list, mixed = false) => { const t = mixed ? { tops: list, kids: null } : stTree(list); return '<ul class="stls">' + t.tops.map(x => stLine(x, t.kids, mixed)).join('') + '</ul>'; };
+  const stLines = (list, mixed = false) => { const t = mixed ? { tops: list, kids: null } : stTree(list); return '<ul class="stls cards">' + t.tops.map(x => stLine(x, t.kids, mixed)).join('') + '</ul>'; };
   /* What is said of each function where its apps are listed: of what connects or shows something, the first line of its description on the ledger. A skill and a loop are not opened to have their
      effect: each is in place from the moment it is written, so it is said how many are, and how many are not */
   function stSays(e) {

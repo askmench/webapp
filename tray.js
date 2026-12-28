@@ -59,7 +59,20 @@ module.exports = {
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
+    // a page as wide as the window (page/columns.js, "the width of a page" in web/styles.css)
+    { key: 'GiveEveryPageTheWholeWidth', by: '', after: 'MakeEveryScreenBehaveTheSame', refs: ['Skill', 'MENCH', 'Interface'],
+      title: 'Give every page the whole width of the window, so it shows as much as it can', when: 'Whenever a page, or something on a page, is laid out.',
+      words: ['The left menu stands at the far left of the window on every page, and the page has all the rest, whatever app it is. No page sets a width of its own.', '',
+        'What is on a page uses the width in one of these ways, the same everywhere:', '',
+        '- Things of different heights stand in columns, as many as fit: {intents}, {entities}, {records}, the boxes of a page of settings.', '- Lines that are all alike stand side by side: {listings}, people, {reservations}, files.',
+        '- Two parts of one thing stand beside each other: somebody and what is theirs, {an intent} and what was said to it, a form and what it made.', '- A table, a calendar, a sheet and the box of a search are as wide as the page.', '- Words stay as long as one reads with ease.', '',
+        'On a phone all of it is one column, in the same order, and nothing runs past the edge.', 'Before a page goes live it is looked at on a wide screen, a laptop, a tablet and a phone. How the code does each is in `docs/site.md`, under What a page does with its width.'].join('\n') },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    // About: what a wide window and a phone show
+    { key: 'SeeMoreAtOnceOnAWideScreen', after: 'MakeMenchYourOwn', title: 'See more at once on a wide screen', refs: ['LeftMenu'],
+      words: ['Your left menu stands at the far left of the window, and the page has all the rest, whatever you open. The wider the window, the more of it you see at once:', '',
+        '- {Intents} and {entities} stand in columns side by side.', '- Somebody stands beside what is theirs, and {an intent} beside what was said to it.', '- {Listings}, people and {reservations} stand several to a row, and a calendar shows its days as wide as there is room.', '',
+        'Minimize Menu gives the page more still. On a phone the same page is one column, with your menu in the bar at its foot.'].join('\n') },
   ]
 };

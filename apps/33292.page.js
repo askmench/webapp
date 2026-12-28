@@ -34,7 +34,7 @@
     };
     return '<div class="stats' + (given('MayReadHistory') ? ' stadm' : '') + '"><div class="total">' + b('chains') + (s.total ? '<span><span class="pulse"></span><a href="/@' + esc(s.total.handle) + '"' + (s.total.about ? ' title="' + esc(s.total.about) + '"' : '') + '>' + esc(s.total.name) + '</a></span>' : '') + '</div>'
       + '<nav class="stmap" aria-label="' + Hx('SayOpenOrCloseTheTree', "Open or close the tree") + '"><span class="stall"><button type="button" class="btn line small" data-stall="1">' + Hx('SayOpenAll', "Open all") + '</button><button type="button" class="btn line small" data-stall="0">' + Hx('SayCloseAll', "Close all") + '</button></span></nav>'
-      + s.sections.map(part).join('') + '</div>';
+      + cards(s.sections.map(part).join('')) + '</div>';
   }
   document.addEventListener('click', e => {
     const all = e.target.closest('[data-stall]'), to = e.target.closest('[data-stjump]');

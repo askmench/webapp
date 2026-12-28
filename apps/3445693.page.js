@@ -206,7 +206,7 @@
     const timed = (r.order === 'late' || r.order === 'early') && (p.from || p.to) && !['late', 'early'].includes(p.order || '');
     return appHead('history', side) + lgSummary(l) + lgFilters(p, r)
       + '<div class="sample lgnote"><span>' + icon('lock') + ' ' + Hx('SayOnlyMembersWhoWereGivenItSeeThisListEmailsPh05h1', "Only {members} who were given it see this list. Emails, phone numbers and other {private values} are never shown in it.") + (timed ? ' ' + Hx('SayWithDatesSetTheListFollowsTheTimeEachRecordC6swe', "With dates set, the list follows the time each {record} carries.") : '') + '</span><b id="lgtotal"></b></div>'
-      + '<div id="chains">' + (r.rows.length ? r.rows.map(x => chainRow(x)).join('') : lgEmpty(p, r)) + '</div>'
+      + '<div id="chains" class="cards">' + (r.rows.length ? r.rows.map(x => chainRow(x)).join('') : lgEmpty(p, r)) + '</div>'
       + (r.more ? moreAt(lgQuery(p, { before: r.more }), 'chains') : '');
   }
   // One chain on its own, shown whole.

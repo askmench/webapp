@@ -16,12 +16,12 @@
     const row = p => { const got = d.done && d.done[p.hashtag];
       return '<li' + (got ? ' class="got"' : '') + '><span class="fmk">' + (got ? icon('check') : '') + '</span><span class="fmt">' + esc(p.title || '#' + p.hashtag) + '</span>'
         + '<small class="dim">' + (p.input ? esc(KIND[p.input] || p.input) + (p.options ? ' · ' + n(p.options.length) : '') : Hx('SayToRead', "To read")) + (p.required ? ' · ' + Hx('SayRequired8dng', "required") : '') + '</small></li>'; };
-    return top + '<div class="formpg"><h2 class="fmh">' + esc(first.title || '#' + d.root) + '</h2><div class="text">' + body.html + '</div>'
+    return top + duo('<div class="formpg"><h2 class="fmh">' + esc(first.title || '#' + d.root) + '</h2><div class="text">' + body.html + '</div>'
       + '<p class="fmmeta dim">' + Hx('SayStepsOfThemAskSomething4pkq', "{} {steps}, {} of them ask something.", n(d.count), n(asks.length)) + (d.signed && done ? ' ' + Hx('SayYouHaveBeenThrough1v2j', "You have been through {}.", n(done)) : '') + (d.more ? ' ' + Hx('SayTheTreeGoesOnBeyondTheStepsShownHere11ht', "The tree goes on beyond the {steps} shown here.") : '') + '</p>'
       + '<p class="fmgo">' + (steps.length > 1 || first.input ? '<button type="button" class="btn" data-focus="' + esc(d.root) + '">' + icon('list-check') + '<span>' + (done ? Hx('SayGoOnWithTheForm', "Go on with the {form}") : Hx('SayFillInTheForm', "Fill in the {form}")) + '</span></button>' : '<span class="dim">' + Hx('SayThisFormHasOneStepAndAsksNothingYetGiveItsIn1a96', "This {form} has one {step} and asks nothing yet: give its {intent} a question, or {intents} to lead to.") + '</span>')
-        + (ME && first.author && (ME.id === first.author.id || given('MayReadPrivateValues')) ? ' <a class="btn line" href="' + appOn('sheet', d.root) + '">' + Hx('SaySeeTheAnswers', "See the answers") + '</a>' : '') + '</p>'
-      + '<h3 class="sec"><span>' + Hx('SaySteps', "{Steps}") + '</span><b>' + n(steps.length) + '</b></h3><ol class="fmsteps">' + steps.map(row).join('') + '</ol>'
-      + '<p class="hint">' + Hx('SayTheStepsAreReadFromTheTreeAsItStandsNowWhich44uh', "The {steps} are read from the tree as it stands now. Which ones you meet depends on what you pick.") + '</p></div>';
+        + (ME && first.author && (ME.id === first.author.id || given('MayReadPrivateValues')) ? ' <a class="btn line" href="' + appOn('sheet', d.root) + '">' + Hx('SaySeeTheAnswers', "See the answers") + '</a>' : '') + '</p></div>',
+      '<div class="formpg"><h3 class="sec"><span>' + Hx('SaySteps', "{Steps}") + '</span><b>' + n(steps.length) + '</b></h3><ol class="fmsteps">' + steps.map(row).join('') + '</ol>'
+      + '<p class="hint">' + Hx('SayTheStepsAreReadFromTheTreeAsItStandsNowWhich44uh', "The {steps} are read from the tree as it stands now. Which ones you meet depends on what you pick.") + '</p></div>');
   };
 
   views.forms = formView;      // Drive, and the presentation of an intent (drawn above, beside Recently Created)

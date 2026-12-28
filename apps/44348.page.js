@@ -56,12 +56,13 @@
     return head(W('doc'), true, '<a class="btn line small" href="/' + esc(d.root) + '">#' + esc(d.root) + '</a>')
       + '<div class="docs' + (tree ? '' : ' one') + '">' + (tree ? docTree(d) : '') + '<article class="doc">'
       + (d.up && d.up.length ? '<p class="dup">' + icon('arrow-up') + d.up.map(u => '<a href="' + esc(appOn('doc', docKey(u.hashtag))) + '#' + esc(d.root) + '">' + esc(u.title || '#' + u.hashtag) + '</a>').join('') + '</p>' : '')
-      + d.intents.map(p => {
-        if (p.closed) return '<section class="d' + Math.min(p.depth, 3) + '" data-dintentof="' + esc(docKey(p.hashtag)) + '"><p class="hint">' + icon('lock') + ' ' + Hx('SayIsLimited05yz', "#{} is limited.", esc(p.hashtag)) + '</p></section>';
+      // what an intent leads to stands under it, in columns where there is room; one that leads on goes over all of them
+      + cards(d.intents.map((p, i) => { const kind = 'd' + Math.min(p.depth, 3) + (!p.depth || (d.intents[i + 1] || p).depth > p.depth ? ' across' : '');
+        if (p.closed) return '<section class="' + kind + '" data-dintentof="' + esc(docKey(p.hashtag)) + '"><p class="hint">' + icon('lock') + ' ' + Hx('SayIsLimited05yz', "#{} is limited.", esc(p.hashtag)) + '</p></section>';
         const body = docBody(p, d), h = 'h' + Math.min(p.depth + 2, 5);
-        return '<section class="d' + Math.min(p.depth, 3) + '" data-dintentof="' + esc(docKey(p.hashtag)) + '"><' + h + '>' + '<a href="/' + esc(p.hashtag) + '">' + titleOf(p).replace(/<\/?a\b[^>]*>/g, '') + '</a>' + '</' + h + '>' + body.html + mediaOf(p, body.media)
+        return '<section class="' + kind + '" data-dintentof="' + esc(docKey(p.hashtag)) + '"><' + h + '>' + '<a href="/' + esc(p.hashtag) + '">' + titleOf(p).replace(/<\/?a\b[^>]*>/g, '') + '</a>' + '</' + h + '>' + body.html + mediaOf(p, body.media)
           + (!p.depth && many ? '<ul class="dways">' + ways.map(w => '<li>' + docGo(w, '<b>' + titleOf(w).replace(/<\/?a\b[^>]*>/g, '') + '</b><span>' + esc(docFirst(w)) + '</span>') + '</li>').join('') + '</ul>' : '') + '</section>';
-      }).join('') + (d.more ? '<p class="hint">' + Hx('SayTheTreeGoesOnBeyondWhatIsShownHere9cym', "The tree goes on beyond what is shown here.") + '</p>' : '') + '</article></div>';
+      }).join('')) + (d.more ? '<p class="hint">' + Hx('SayTheTreeGoesOnBeyondWhatIsShownHere9cym', "The tree goes on beyond what is shown here.") + '</p>' : '') + '</article></div>';
   };
 
   /* ---------- the tree beside it ---------- */

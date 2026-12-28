@@ -39,8 +39,8 @@
       + (more.length ? '<select class="field agspace" data-agspace="' + esc(a.handle) + '" aria-label="' + Hx('SayShareItWithASpace', "Share it with {a space}") + '"><option value="">' + (a.spaces.length ? Hx('SayAddASpace', "Add {a space}") : Hx('SayOnlyYou', "Only you")) + '</option>' + more.map(t => '<option value="' + esc(t.handle) + '">' + esc(t.name) + '</option>').join('') + '</select>' : '') + '</span></div>';
   }
   function agHtml(d) {
-    return appHead('CustomAgents') + '<div class="ags">' + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '')
-      + (d.agents.length ? d.agents.map(a => agCard(a, d)).join('') : empty(Tx('SayYouHaveMadeNoAgentYet', "You have made no {agent} yet"), Tx('SayMakeOneBelowANameWhatItIsForAndWhoAnswersAsI5upj', "Make one below: a name, what it is for, and who answers as it.")))
+    return appHead('CustomAgents') + '<div class="ags cards">' + (d.app.about ? '<p class="note dim across">' + esc(d.app.about) + '</p>' : '')
+      + (d.agents.length ? d.agents.map(a => agCard(a, d)).join('') : empty(Tx('SayYouHaveMadeNoAgentYet', "You have made no {agent} yet"), Tx('SayMakeOneANameWhatItIsForAndWhoAnswersAsIt0ek3', "Make one: a name, what it is for, and who answers as it.")))
       + '<form class="agnew" data-agnew novalidate><h2 class="sec"><span>' + Hx('SayANewAgent', "A new {agent}") + '</span></h2>'
       + fl('agname', Tx('SayName', "Name"), '<input class="field" id="agname" name="name" maxlength="' + d.most.name + '" autocomplete="off" placeholder="' + Hx('SaySuchAsContractReviewer9ppt', "Such as Contract Reviewer") + '">')
       + fl('agabout', Tx('SayWhatItIsFor', "What it is for"), '<textarea class="field" id="agabout" name="about" rows="4" maxlength="' + d.most.about + '" placeholder="' + Hx('SayWhoItIsWhatItDoesHowItAnswers000s', "Who it is, what it does, how it answers") + '"></textarea>', Hx('SayToldToTheModelAsItsRoleEachTimeItAnswersAsTh2vd6', "Told to the {model} as its role, each time it answers as this {agent}."))

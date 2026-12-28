@@ -37,7 +37,7 @@
     // the member, their connections and each project that is on, a switch each; the other projects in one list to choose from
     const rows = [...d.gives.filter(g => !g.space), ...d.gives.filter(g => g.space && g.on)], rest = d.gives.filter(g => g.space && !g.on);
     const more = rest.length && !theirs ? '<select class="field" data-cvmore aria-label="' + Hx('SayGiveASpaceToo', "Give {a space} too") + '"><option value="">' + Hx('SayGiveASpaceToo5g52', "Give {a space} too…") + '</option>' + rest.map(g => '<option value="' + esc(g.handle) + '">' + esc(g.name) + '</option>').join('') + '</select>' : '';
-    return appHead('ContextServer') + '<div class="ags">' + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '') + cvWaits(d) + (on ? '' : cvConnect(d, mcp))
+    return appHead('ContextServer') + '<div class="ags cards">' + (d.app.about ? '<p class="note dim across">' + esc(d.app.about) + '</p>' : '') + cvWaits(d) + (on ? '' : cvConnect(d, mcp))
       + '<div class="agnew"><h2 class="sec"><span>' + Hx('SayWhatYourConnectedAppsAreGiven', "What your connected apps are given") + '</span></h2>'
         + who + (!one ? '' : '<p class="cvown">' + (d.own ? Hx('SayHasASettingOfItsOwn70a5', "{} has a setting of its own.", '<b>' + esc(one.name) + '</b>') + ' <button type="button" class="btn small line" data-cvown="off">' + Hx('SayGiveItWhatEveryAppIsGiven', "Give it what every app is given") + '</button>'
             : Hx('SayIsGivenWhatEveryAppIsGiven5jlw', "{} is given what every app is given.", '<b>' + esc(one.name) + '</b>') + ' <button type="button" class="btn small" data-cvown="on">' + Hx('SaySetItApart', "Set it apart") + '</button>') + '</p>')

@@ -3834,9 +3834,9 @@ const serve = async (req, res) => {
           // where a member answers an agent that asks to connect, the page is never drawn inside another page (the page itself refuses as well: the page's code, agentAsk)
           ...(html && u.searchParams.has('connect') ? { 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' } : {}) };
         if (!html && wordy) {                                                         // the same bytes for everyone: compressed once, at the best quality (the words, which change more often, at the next), and kept
-          const enc = /\bbr\b/.test(req.headers['accept-encoding'] || '') ? 'br' : /\bgzip\b/.test(req.headers['accept-encoding'] || '') ? 'gzip' : '', key = file + '|' + enc, of = worn + '|' + data.length, had = packed.get(key), out = had && had.of === of ? had.out : enc ? (await squeeze({ headers: { 'accept-encoding': enc } }, data, url === '/words.js' ? 9 : 11))[0] : data;
-          packed.set(key, { of, out });
-          if (enc && out !== data) head['content-encoding'] = enc;
+          const enc = /\bbr\b/.test(req.headers['accept-encoding'] || '') ? 'br' : /\bgzip\b/.test(req.headers['accept-encoding'] || '') ? 'gzip' : '', key = file + '|' + enc, of = worn + '|' + data.length, had = packed.get(key), [out, by] = had && had.of === of ? had.got : enc ? await squeeze({ headers: { 'accept-encoding': enc } }, data, url === '/words.js' ? 9 : 11) : [data, ''];
+          packed.set(key, { of, got: [out, by] });
+          if (by) head['content-encoding'] = by;      // (what is very short is sent as it is)
           head['content-length'] = out.length; head.etag = '"' + worn + '-' + data.length + '"';
           if (req.headers['if-none-match'] === head.etag) { res.writeHead(304, head); return res.end(); }
           res.writeHead(200, head); return res.end(out);

@@ -259,10 +259,7 @@
     const atFoot = b => role('foot').find(e => String(e.born).toLowerCase() === b) || null, theirOwn = b => (ME && name !== 'home' && atFoot(b)) || null;
     chromeMenu = { drawn: true, list: menu.map(e => e[6]).filter(Boolean), fold: role('fold')[0] || null, foot: atFoot('whotofollow'), recent: theirOwn('recentlycreated'), aichats: theirOwn('aichats') };
     document.body.classList.toggle('at-home', name === 'home');
-    // Every page keeps the site's one width, so nothing moves left or right from page to page; Messages and Tasks, with a list
-    // of their own beside what is open, go on into the empty space at their right. Only a sheet has the whole window, beside the menu's icons
-    document.body.classList.toggle('roomy', name === 'messages' || name === 'tasks');
-    document.body.classList.toggle('sheets', SHEETS.has(name));
+    document.body.classList.toggle('sheets', SHEETS.has(name));      // every page is as wide as the window leaves it beside the menu, a sheet beside the menu's icons
     // the entry of the page open wears its icon solid: where its classes say "far " (regular), they say "fas " (solid)
     // instead, and nothing changes for an icon that is not regular
     const drawn = e => { const h = draw(e); return isCur(e) ? h.replace(/(<i class="(?:[^"]*\s)?)far (?=[^"]*")/, '$1fas ') : h; };
@@ -312,7 +309,7 @@
       el.classList.toggle('long', String(SITE.name).length > (el.id === 'brand' ? 9 : 11));      // in the menu, a name of ten letters is set smaller too, so it stays on one line (Atlas Camp)
     }    railFit(true); wholeHandle();      // on a phone, the handle that brings the whole menu up (page/wholemenu.js)
   }
-  // On a site's home page its background picture or video fills the whole window, behind the three columns.
+  // On a site's home page its background picture or video fills the whole window, behind the menu and the page.
   function backdrop(on) {
     const box = $('backdrop'), bg = SITE.background || '';
     document.body.classList.toggle('lit', on && !!bg);
