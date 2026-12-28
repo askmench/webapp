@@ -5570,7 +5570,8 @@ dialog.dlg:has(.pcwin) { width: min(740px, calc(100vw - 24px)); max-width: none;
 .ga .gawish a:hover { text-decoration: underline; }
 .ga .gawish small, .ga .gawdoes small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
 .ga .gawdoes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
-.ga .gawdoes .linkish { font-size: 13px; }
+.ga .gawdoes .linkish, .ga .gameta .linkish { font-size: 13px; }
+.ga #gapast > summary, .ga #gapast .gawsays, .ga #gapast .dim { padding-inline: 16px; } .ga #gapast > summary { padding-block: 12px; }
 .ga .gawdoes select.field { width: auto; max-width: 190px; padding: 4px 8px; font-size: 13px; }
 .ga .gawby { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
 .ga .gawby a.skchip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
