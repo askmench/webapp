@@ -1973,6 +1973,11 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   async function stock(me, { wait } = {}) { const got = await settable(me, ['listings'], wait, true); return got && (got.none ? { none: true, listings: [], ties: [] } : { listings: got.listings, ties: got.ties }); }
   // For Editor (apps/3900242.editor.js): the listings whose settings this member may change, each with the connections that keep it
   async function edited(me, { wait } = {}) { const got = await settable(me, ['listings'], wait); return got && { any: got.any, none: got.none, listings: got.listings.map(l => ({ ...l, keepers: [...got.mine.get(l.id).keepers] })) }; }
+  // For Listing Studio (apps/7970733.js): the photos of those listings, in their order, each by its address: Map(handle → [url]), and the channels there are (channelKeys)
+  async function shown(me, { wait } = {}) {
+    const got = await settable(me, ['listings'], wait); if (!got || got.none) return got && { photos: new Map(), channels: new Map() }; const its = got.listings.filter(l => !l.off), said = await fieldsOf(got.st, its.map(l => l.id), ['Pictures']);
+    return { photos: new Map(its.map(l => [l.h, String(said.get(l.id).Pictures || '').split('\n').map(x => x.trim()).filter(x => /^https:\/\//.test(x))])), channels: await channelKeys(got.st) };
+  }
   // For Home File (apps/7970731.js): the listings whose settings this member may change, what ties them as one rental, and what is linked to them under `entities`, the oldest first
   async function marked(me, entities, { wait } = {}) {
     const got = await settable(me, ['listings'], wait); if (!got || got.none) return got && { none: true, any: false, listings: [], ties: [], links: [] };
@@ -2054,7 +2059,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   const look = () => { for (const st of stores.values()) st.checked = 0; };      // something was written here: what is held is brought up to it at the next asking, and not a few seconds later
   // the connections whose imported values a member reads in the space they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, look, payouts, paces, ahead, takings, stock, edited, marked, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, dayBook, customGrid, genieChoices, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, look, payouts, paces, ahead, takings, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, dayBook, customGrid, genieChoices, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs, owesOf });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

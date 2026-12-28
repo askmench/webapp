@@ -3,7 +3,7 @@
 'use strict';
 module.exports = {
   // the tabs of the app: each the view it opens (TAB_OF, page/start.js)
-  ListingsTabs: { listings: 'Listings', mapping: 'Mapping', licenses: 'Licenses', listingchannels: 'ListingChannels', directrentals: 'DirectRentals', listingtags: 'ListingsByTag', homefile: 'HomeFile', listingeditor: 'ListingEditor' },
+  ListingsTabs: { listings: 'Listings', mapping: 'Mapping', licenses: 'Licenses', listingchannels: 'ListingChannels', directrentals: 'DirectRentals', listingtags: 'ListingsByTag', listingstudio: 'ListingStudio', homefile: 'HomeFile', listingeditor: 'ListingEditor' },
   // what ties listings to one another: the row of tabs of Mappings, all of them first. The entity of each of the others is what a link's value names (apps/3900242.js)
   ListingLinks: { _: 'names tips', '': 'EveryListingLink', calendar: 'CalendarSync', price: 'MirrorPricing', unit: 'SameRentalUnit' },
   // the three sheets of the tab Editor (PARTS, apps/3900242.editor.js). What stands under the first are its columns
