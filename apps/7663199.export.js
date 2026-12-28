@@ -37,10 +37,12 @@ module.exports = ({ EMAIL, NOISE, PHONE, contactsOf, hiddenValue, limitedOf, loo
     }
     if (md) { res.end('\n' + Sx('SayIntents22hp', "{} {intents}.", intents) + '\n'); return console.log('[export] member ' + me.id + ' downloaded ' + intents + ' intents as Markdown'); }
     res.write('],"links":[');
-    const ids = (await q(`SELECT id FROM mench.links WHERE creator = $1 UNION SELECT id FROM mench.links WHERE entity_in = $1 UNION SELECT id FROM mench.links WHERE entity_out = $1`, [me.id])).map(r => String(r.id)).sort((a, b) => Number(a) - Number(b));
+    const mine = (table, but = '') => `SELECT id FROM mench.${table} WHERE creator = $1${but} UNION SELECT id FROM mench.${table} WHERE entity_in = $1${but} UNION SELECT id FROM mench.${table} WHERE entity_out = $1${but}`;
+    const ids = (await q(`${mine('links')} UNION SELECT c.id FROM (${mine('chains', ' AND mench.rests(type)')}) c WHERE NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = c.id)`, [me.id])).map(r => String(r.id)).sort((a, b) => Number(a) - Number(b));      // (what rests stands on the ledger alone: db/schema.sql)
     first = true; await privateFields();
     for (let i = 0; i < ids.length; i += 2000) {
-      const rows = await mench.links(q, { with: { 'u?': 'type', 'u2?': 'creator', 'ui?': 'entity_in', 'uo?': 'entity_out', 'pi?': 'intent_in', 'po?': 'intent_out' }, id: ids.slice(i, i + 2000) }, 'l.id, l.type, l.num, l.value, l.creator, l.entity_in, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time, u.name AS type_name, u2.handle AS by, ui.handle AS ui, uo.handle AS uo, pi.hashtag AS pi, po.hashtag AS po, pi.creator AS pi_by', 'l.id');
+      const some = ids.slice(i, i + 2000), of = { with: { 'u?': 'type', 'u2?': 'creator', 'ui?': 'entity_in', 'uo?': 'entity_out', 'pi?': 'intent_in', 'po?': 'intent_out' }, id: some }, what = (l, time) => `${l}.id, ${l}.type, ${l}.num, ${l}.value, ${l}.creator, ${l}.entity_in, ${time} AS time, u.name AS type_name, u2.handle AS by, ui.handle AS ui, uo.handle AS uo, pi.hashtag AS pi, po.hashtag AS po, pi.creator AS pi_by`;
+      const rows = [...await mench.links(q, of, what('l', '(SELECT c.time FROM mench.chains c WHERE c.id = l.id)'), 'l.id'), ...await mench.chains(q, { ...of, if: 'mench.rests(c.type)' }, what('c', 'c.time'), 'c.id')].sort((a, b) => Number(a.id) - Number(b.id));
       for (const r of rows) {
         let value = NOISE.test(r.value || '') || hiddenValue(r) ? '' : answersOf.unpack(r.value) ? answersOf.plain(r.value) : String(r.value || '');      // (several answers kept together read as their words)      // a value no list shows is left out (their email and phone are given above)
         res.write((first ? '' : ',') + J({ id: Number(r.id), time: r.time, type: r.type_name || String(r.type), by: r.by ? '@' + r.by : undefined, entityUp: r.ui ? '@' + r.ui : undefined, entityDown: r.uo ? '@' + r.uo : undefined,

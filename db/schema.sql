@@ -184,6 +184,12 @@ BEGIN
   END IF;
 END $$;
 
+-- The emails (29399) and the texts (27676) the platform before this one sent: links of these two types stand on the ledger alone, and in no
+-- cache. Nobody writes one any more, and no page reads one but the history, which reads the chains
+CREATE FUNCTION mench.rests(t bigint) RETURNS boolean LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+  SELECT $1 IN (29399, 27676)
+$$;
+
 CREATE FUNCTION mench.project(c mench.chains) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
   t     mench.chains;                                   -- the chain this one voids, if any
@@ -233,7 +239,7 @@ BEGIN
     INSERT INTO mench.intents (id, version, creator, hashtag, body)
     VALUES (c.intent_in, c.id, c.creator, substr(split_part(c.value, E'\n', 1), 2), nullif(substr(c.value, strpos(c.value, E'\n') + 1), c.value))
     ON CONFLICT (id) DO UPDATE SET version = excluded.version, hashtag = excluded.hashtag, body = excluded.body;
-  ELSIF slots >= 2 AND NOT merged THEN                   -- a merge is a record on the ledger, not a link of the caches
+  ELSIF slots >= 2 AND NOT merged AND NOT mench.rests(c.type) THEN      -- a merge is a record on the ledger, not a link of the caches
     INSERT INTO mench.links (id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value)
     VALUES (c.id, c.type, c.creator, c.entity_in, c.entity_out, c.intent_in, c.intent_out, c.num, c.value);
     IF live THEN PERFORM mench.count_link(c, 1); END IF;
@@ -431,14 +437,14 @@ BEGIN
   stands AS (SELECT l.node, l.is_entity, l.id AS version, coalesce(max(e.id), 0) AS after FROM v l LEFT JOIN ends e ON e.node = l.node WHERE l.next IS NULL GROUP BY 1, 2, 3 HAVING coalesce(max(e.id), 0) < l.id)
   SELECT DISTINCT ON (s.node) s.node, s.is_entity, s.version, v.id AS born, v.creator FROM stands s JOIN v ON v.node = s.node AND v.id > s.after ORDER BY s.node, v.id;
 
-  -- each link nothing voids, naming whom its entities are today. A merge is a record on the ledger, not a link of the caches
+  -- each link nothing voids, naming whom its entities are today. A merge is a record on the ledger, not a link of the caches, and what rests is in none
   CREATE TEMP TABLE now_links ON COMMIT DROP AS
   SELECT c.id, c.type, coalesce(mc.now, c.creator) AS creator, coalesce(mi.now, c.entity_in) AS entity_in, coalesce(mo.now, c.entity_out) AS entity_out, c.intent_in, c.intent_out, c.num, c.value
     FROM mench.chains c
     LEFT JOIN now_merges mc ON mc.was = c.creator  AND c.id < mc.id AND c.id > mc.since
     LEFT JOIN now_merges mi ON mi.was = c.entity_in  AND c.id < mi.id AND c.id > mi.since
     LEFT JOIN now_merges mo ON mo.was = c.entity_out AND c.id < mo.id AND c.id > mo.since
-   WHERE num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out) >= 2
+   WHERE num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out) >= 2 AND NOT mench.rests(c.type)
      AND NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = c.id) AND NOT EXISTS (SELECT 1 FROM now_merges m WHERE m.id = c.id);
 
   CREATE TEMP TABLE now_entities ON COMMIT DROP AS

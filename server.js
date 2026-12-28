@@ -2822,7 +2822,9 @@ async function start() {
     console.log('[start] ledger: latest chain ' + last.id);
     await pulse();                                           // from here on every chain is told to what the server remembers, those this start writes too
     applayer.stands(await appDir.find('BackgroundView').catch(() => 0));      // what no app started is the server's own doing, and says so
-    applayer.as(null, () => require('./db/keep').keep(pool, line => console.log('[start] ' + line))).then(done => (done.indexes.length ? searchReady() : null)).catch(failed('start', 'the database was not brought to db/schema.sql: '));      // its own functions and its indexes (db/keep.js), beside the start: nothing waits for it
+    applayer.as(null, () => require('./db/keep').keep(pool, line => console.log('[start] ' + line))).then(done => (done.indexes.length ? searchReady() : null)).catch(failed('start', 'the database was not brought to db/schema.sql: '))      // its own functions and its indexes (db/keep.js), beside the start: nothing waits for it
+      // and what is done to it once (db/once.js), when whoever came with the start has been answered
+      .then(() => new Promise(done => setTimeout(done, 90000).unref())).then(() => applayer.as(null, () => require('./db/once')(pool, { last: async () => Number(((await copies.last()) || {}).latest) || 0, log: line => console.log('[once] ' + line) }))).catch(failed('once', 'not all of it was done, and the next start goes on: '));
     await keys();
     await loadSites().catch(failed('sites', 'where the site is at was not read: '));      // before anything hands its address on (HOME.host)
     const ruled = () => warns.start({ q, by: () => [HOME.id, ...ADMINS], changed: () => kept.forget('the legend') }).then(all => console.log('[rules] ' + all.length + ' rules say what is late or asks to be looked at' + (all.some(r => r.odd.length) ? '; one that says something they do not know holds nowhere: ' + all.filter(r => r.odd.length).map(r => '#' + r.h).join(', ') : ''))).catch(failed('rules', 'what is late was not read: '));
