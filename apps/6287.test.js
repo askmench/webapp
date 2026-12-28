@@ -36,7 +36,7 @@ const ledger = under => async (sql, args) => /LIKE 'superpowerof%'$/.test(sql) ?
   await test('which app is a tab of which is what stands in their rows on the ledger: one placed there is a tab, one taken out an app by itself', async () => {
     const a = world({ history: ['listingstabs'], payroll: ['operationstabs', 'listingstabs'], tasks: ['operationstabs', 'nowhere'] }); assert.strictEqual(a.overOf('licenses'), 'listings', 'before the ledger is asked, as the code names them'); await a.lookApps();
     assert.deepStrictEqual(['history', 'payroll', 'tasks', 'licenses', 'expenses', 'multicalendar'].map(b => [a.howOf(b), a.placeOf(b, x => x)]), [['tab', '/listings?tab=history'], ['tab', '/listings?tab=payroll'], ['tab', '/operations?tab=tasks'], ['page', '/licenses'], ['tab', '/financials?tab=expenses'], ['tab', '/reservations?tab=multicalendar']]);
-    assert.deepStrictEqual(a.tabsNow(), { rows: require('../menus').ROWS, alone: [], any: [] });
+    assert.deepStrictEqual(a.tabsNow(), { rows: require('../menus').ROWS, alone: [], any: [], sees: {} });
   });
   await test('what an app opens on is listed on the ledger, and the link that lists it names what it takes', async () => {
     const a = world({ forms: ['appsthatopenonanintent @40'], history: ['appsthatopenonanintent', 'appsthatopenonanentity'], tasks: ['appsthatopenonanentity @41'], chains: ['appsthatopenonanentity'] }); await a.lookApps();

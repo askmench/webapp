@@ -223,4 +223,7 @@ t('a loop that is a skill is listed, and Genie never answers a guest by it', asy
   assert.deepStrictEqual(list.map(s => s.hashtag), ['S3d19ce333b2a7e', 'LateCheckoutRoom', 'LateCheckout']);
   assert.ok((await a.list(ME)).skills.some(s => s.tag === 'NextPayroll' && s.loop), 'and it is among the skills all the same');
 });
+t('how a company pays its people is a skill of its own work too, and no guest is told of it', () => {
+  const { inHouse, isLoop } = require('./7704290'), K = { loops: 5, payroll: 6 }; assert.deepStrictEqual([[5], [6], [7], []].map(names => [inHouse({ names }, K), isLoop({ names }, K)]), [[true, true], [true, false], [false, false], [false, false]]); assert.strictEqual(inHouse({ names: [6] }, { loops: 5, payroll: 0 }), false);
+});
 Promise.all(waiting).then(() => console.log('skills: ' + passed + ' passed'));

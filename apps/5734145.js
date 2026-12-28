@@ -134,6 +134,11 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       zone: { own: z.own(t.id), above: z.of(t.up), from: z.from(t.up) ? shown(p.byId.get(z.from(t.up))) : null },      // the one it says itself, and the one it goes by where it says none, with the space above it that says so (none: the site's)
       connections: conns.filter(c => (c.spaces || []).map(N).includes(t.id)).map(c => ({ id: N(c.id), kin: (c.kin || []).map(N), handle: c.handle, name: c.name, app: c.app ? c.app.name : '' })) }));
   }
+  // The currency each of these spaces says it works in: Map(space → { id, handle, name, code })
+  async function money(list) {
+    const at = await ids(), letters = new Map((await choices()).currencies.map(c => [c.id, c.code]));
+    return new Map((at.projectcurrency && list.length ? await q(`SELECT l.entity_out AS space, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.links l JOIN mench.entities u ON u.id = l.num WHERE l.entity_out = ANY($1::bigint[]) AND ${saysOf('l', '$2')} ORDER BY l.id`, [list, at.projectcurrency]) : []).map(l => [N(l.space), { id: N(l.id), handle: l.handle, name: l.name, code: letters.get(N(l.id)) || '' }]));
+  }
   /* One space as whoever opens it sees it:
        members   placed in it, each with their role. `also`: a space above it they are in too; `places`: how many spaces under it
        above     who opens it from a space above it (`via`), for whoever runs it
@@ -389,6 +394,6 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const [currencies, languages] = (await Promise.all([CURRENCIES, pub.LANGUAGES].map(id => entities.under(q, id)))).map(list => list.map(({ id, handle, name, cover, value }) => ({ id, handle, name, cover, code: value.trim().toUpperCase() })).sort((a, b) => a.name.localeCompare(b.name)));
     return { currencies: currencies.filter(c => c.code), languages: languages.map(({ code, ...l }) => l) };
   });
-  return { Refuse, list, order, brief, mine, one, act, among, runsSpace, count, reach, choices };
+  return { Refuse, list, order, brief, mine, one, money, act, among, runsSpace, count, reach, choices };
 };
 module.exports.seat = seat;

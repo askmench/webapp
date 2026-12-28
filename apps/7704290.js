@@ -109,6 +109,8 @@ function scopeOf(named, listings) {
 }
 // is it a loop as well as a skill? (it references @Loops): never what Genie tells a guest
 const isLoop = (s, K) => !!(K && K.loops) && (s.names || []).includes(N(K.loops));
+// is it for the company's own work: a loop, or how its people are paid (it references @Payroll, apps/7687070.skill.js)? What a guest is told never comes from one
+const inHouse = (s, K) => isLoop(s, K) || (!!(K && K.payroll) && (s.names || []).includes(N(K.payroll)));
 /* A skill's tags: the entities its words reference (a save or a like by a member is no reference) that say what it is about. Not the entities it is limited to, the spaces it
    belongs to, the properties it is for, or a field a connection writes a value in (its folder, its language, its part).
      s        { names, limits, spaces, listings }
@@ -125,9 +127,9 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
   const Say = pub.Say;
   // the entities a skill references: { ids: [@Skill, @Skills], own: { id, handle, name, cover } (the app's: what a new skill references) }
   const kinds = () => made('the entities a skill references', async () => {
-    const at = await born.idsOf(q, [...BORN, 'Loops']), ids = BORN.map(h => N(at[h.toLowerCase()]) || 0).filter(Boolean);
+    const at = await born.idsOf(q, [...BORN, 'Loops', 'Payroll']), ids = BORN.map(h => N(at[h.toLowerCase()]) || 0).filter(Boolean);
     const [own] = at.skill ? await mench.entities(q, { id: at.skill }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about`) : [];
-    return { ids, loops: N(at.loops) || 0, own: own ? { id: N(own.id), handle: own.handle, name: own.name, cover: own.cover, about: own.about } : null };
+    return { ids, loops: N(at.loops) || 0, payroll: N(at.payroll) || 0, own: own ? { id: N(own.id), handle: own.handle, name: own.name, cover: own.cover, about: own.about } : null };
   });
   // The spaces a member belongs to whose connections bring in a property Genie is on for, each with who runs it and its connections:
   // [{ id, handle, name, cover, runs (this member does), runners: Set, conns: Set, list: [its connections] }]. Kept half a minute.
@@ -200,7 +202,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
      counts. */
   async function forSpace(p, listings, every = null) {
     const K = await kinds();
-    const rows = (every || await all()).filter(s => !inForce(s, p) && !isLoop(s, K)), words = await wordsOf(rows);
+    const rows = (every || await all()).filter(s => !inForce(s, p) && !inHouse(s, K)), words = await wordsOf(rows);
     return rows.map(s => ({ ...s, ...parse(words.get(s.id)), scope: scopeOf(s.listings, listings) }));
   }
 
@@ -298,4 +300,4 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
 
   return { list, add, count, kinds, all, forSpace, spacesOf, forget };
 };
-Object.assign(module.exports, { BORN, MOST, REF_LINE, parse, inert, compose, inForce, scopeOf, appliesTo, tagsOf, isLoop });
+Object.assign(module.exports, { BORN, MOST, REF_LINE, parse, inert, compose, inForce, scopeOf, appliesTo, tagsOf, isLoop, inHouse });

@@ -601,5 +601,7 @@
  "MinutesBetweenReadingsOfAList": 60,
  "RequestsAMinuteToADescribedApp": 120,
  "ConnectorsBuiltADay": 3,
- "MinutesAConnectorIsBuilt": 90
+ "MinutesAConnectorIsBuilt": 90,
+ "ItemsOfAPayrollRead": 3000,
+ "CharactersInWhatAnExpenseWasFor": 160
 }

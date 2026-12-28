@@ -7,6 +7,7 @@ module.exports = {
   PayrollColumns: { person: 'PayrollColumnsPerson', tasks: 'PayrollColumnsTasks', hours: 'PayrollColumnsHours', extra: 'PayrollColumnsReimbursementsAndAdjustments',
     rent: 'PayrollColumnsRent', pay: 'PayrollColumnsToPay' },
   PayrollTeamColumns: { person: 'PayrollTeamColumnsPerson', in: 'PayrollTeamColumnsIn', rate: 'PayrollTeamColumnsHourlyRate', rent: 'PayrollTeamColumnsRentEachPayroll' },
-  PayrollAdds: { expense: 'PayrollAddsReimbursement', adjustment: 'PayrollAddsAdjustment' },
+  PayrollAdds: { paid: 'PayrollAddsPaid', off: 'PayrollAddsTakenOff' },
+  PayrollOften: { once: 'PayrollOftenOnce', every: 'EveryPayroll' },
   PayrollTasksBy: { person: 'PayrollTasksByByPerson', group: 'PayrollTasksByByTeam' },
 };

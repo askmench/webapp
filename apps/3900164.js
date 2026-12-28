@@ -247,6 +247,13 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const rows = await q(`SELECT x.* FROM (${CONNS(at)} AND ${KEEPS(at)} <> $4) x WHERE EXISTS (SELECT 1 FROM unnest(x.companies) w(id) WHERE w.id <> x.creator AND w.id = ANY($6::bigint[])) ORDER BY x.id`, [at.pmsconnections, INCLUDE, all.map(p => p.id), me.id, at.pmscompanyof, [...opens]]);
     return rows.map(r => connOf(r, all));
   }
+  // The connections shared with a space this member is in, or with one above it, whoever made them: which homes a form may ask them for (homes.js). What
+  // came through one that is shared above them is not theirs to read, and nothing of it is handed to them from here.
+  async function around(me) {
+    const at = await ids(); if (!me || !at.pmsconnections || !at.pmscompanyof) return []; const near = (await spaces.told(me)).map(t => t.id), all = near.length ? await pmss(at) : []; if (!all.length) return [];
+    const list = (await q(`SELECT x.* FROM (${CONNS(at)}) x WHERE EXISTS (SELECT 1 FROM unnest(x.companies) w(id) WHERE w.id <> x.creator AND w.id = ANY($4::bigint[])) ORDER BY x.id`, [at.pmsconnections, INCLUDE, all.map(p => p.id), near, at.pmscompanyof])).map(r => connOf(r, all)), kin = await kinOfEach(at, list);
+    return list.map(c => ({ id: c.id, creator: c.creator, spaces: spacesOf(c), kin: kin.get(c.id) || [] }));
+  }
   // The connections a member reads what was brought in of (every conversation in Messages, whatever entity it came by):
   // the ones they made, and the ones of the companies they belong to. Each with the earlier connections to the same
   // account, removed since, whose intents it took up.
@@ -2903,7 +2910,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   }
   // What this site says of itself to whoever signs its members in: the document at the address that is its client ID there (apps/5707023.signin.js)
   const clientDocument = async () => { const c = await clientOfSite(); return { client_id: c.id, ...c.about }; };
-  return { isPms, clientDocument, keysGo: Said.KEYS, refusal: said.refusal, bringing: what => adapters.filter(a => a.kinds.some(k => k.born === what)).map(a => a.born), pictures: adapters.flatMap(a => a.pictures || []),      // (the hosts a connector made for pictures lends them from: an intent shows those at once)
+  return { isPms, around, clientDocument, keysGo: Said.KEYS, refusal: said.refusal, bringing: what => adapters.filter(a => a.kinds.some(k => k.born === what)).map(a => a.born), pictures: adapters.flatMap(a => a.pictures || []),      // (the hosts a connector made for pictures lends them from: an intent shows those at once)
     customFields, tryKeys, takeOver, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, licensing, listingPages, editing, waitsOf, letGo, recordAll, reread, licenseFields, shareWith, onChange, catalog, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, pricesOf, marketOf, nightly, nights, health, profileOf, loop, record, sendWaiting, whichStands, changedTo, changed: changed$, live, hook, readSoon, builds: () => builds.turn(), readable, overview, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, bare, shut, holding, foundBy, busy, hookBase, note: note$, notesOf, notesFor, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };

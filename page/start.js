@@ -112,16 +112,16 @@
      into the one their left menu has, else into the first of the two, where the address it had by itself leads too.
      One listed under @TabsThatStandAlone is an app by itself as well (ALONE): at its own address it stands alone, without those tabs. A link to it keeps the reader where they are, in the one or in the other; from any other
      page it leads into the app of its tab where their left menu has that and not the app itself (menuApps, the apps in it: menuDraw, page/shell.js). `overOf` says which app a view stands in here, or ''.
-     One under @TabsWhileThereAreAny is there only while it has something to show (WHILE_ANY).
+     One under @TabsWhileThereAreAny is there only while it has something to show, or for whoever has the key action that its link names (WHILE_ANY).
      A choice that is no view is a part of the app itself: a kind of person, in People. The first opens at the app's address and each other with
      its handle after it (/people?tab=guests), and `partAt` says which is open. The tabs of Apps are all parts of one page, which counts what each holds. */
-  const TABS = {}, TAB_OF = {}, ALONE = new Set(), WHILE_ANY = new Set();      // app → its menu of tabs; tab → the apps it stands in; the tabs that are apps by themselves too; and those there only while their number is above zero, or they are the one open
+  const TABS = {}, TAB_OF = {}, ALONE = new Set(), WHILE_ANY = new Map();      // app → its menu of tabs; tab → the apps it stands in; the tabs that are apps by themselves too; and those there only while their number is above zero, or they are the one open
   const viewOf = key => APP_VIEWS[key] ? key : Object.keys(APP_VIEWS).find(v => APP_VIEWS[v].toLowerCase() === String(key).toLowerCase()) || key;      // (an app somebody placed in a row has the handle it was born with for a key)
   const tabsOf = app => menuChoices(TABS[app]).map(e => ({ ...e, key: viewOf(e.key) })), partsOf = app => tabsOf(app).filter(e => app === 'apps' || !APP_VIEWS[e.key]);      // a tab that is no view is a part of the app itself; every tab of Apps is
   // read from what the ledger lists, as the page starts and whenever that was read anew
   function tabsIn() {
     const t = LEDGER.tabs || {}, sets = (set, list) => { set.clear(); for (const b of list || []) set.add(viewOf(b)); }; for (const o of [TABS, TAB_OF]) for (const k of Object.keys(o)) delete o[k];
-    Object.assign(TABS, t.rows); sets(ALONE, t.alone); sets(WHILE_ANY, t.any);
+    Object.assign(TABS, t.rows); sets(ALONE, t.alone); WHILE_ANY.clear(); for (const b of t.any || []) WHILE_ANY.set(viewOf(b), (t.sees || {})[b] || '');
     for (const app of Object.keys(TABS)) for (const { key } of tabsOf(app)) if (APP_VIEWS[key] && !TABS[key]) (TAB_OF[key] = TAB_OF[key] || []).push(app);
   }
   const firstOf = app => { const all = tabsOf(app); return all.length && all.every(e => APP_VIEWS[e.key] && e.key !== app) ? all[0].key : ''; }, urlOf = view => appOn(view); let menuApps = new Set();

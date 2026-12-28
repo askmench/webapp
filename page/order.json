@@ -4,6 +4,7 @@
  "page/renderers.js",
  "page/alike.js",
  "page/bring.js",
+ "page/homepick.js",
  "apps/3541686.page.js",
  "apps/3541686.page.actions.js",
  "apps/3541686.page.conversation.js",

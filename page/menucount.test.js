@@ -20,7 +20,7 @@ function page(entries, bar) {
     await p.asked[0].answer({ counts: { saved: 3, messages: 112, '/@omar': 12345 }, kinds: { saved: 'total', tasks: 'total', messages: 'new' }, means: { saved: 'Intents you saved' }, said: 'a1b2', mark: 77, again: 240 });
     assert.deepStrictEqual(p.shows(), { saved: '3', tasks: null, messages: '112', '/@omar': '12,345' }); assert.strictEqual(p.nums.mark, 77); assert.strictEqual(p.foot, 1);
     assert.strictEqual(p.last().ms, 240); p.last().f(); assert.strictEqual(p.asked.length, 2); assert.ok(p.asked[1].url.endsWith('&said=a1b2')); await p.asked[1].answer({ counts: { tasks: 0, messages: 0 }, kinds: { tasks: 'total' }, again: 60000 });
-    assert.deepStrictEqual(p.shows(), { saved: '3', tasks: '0', messages: '0', '/@omar': '12,345' });
+    assert.deepStrictEqual(p.shows(), { saved: '3', tasks: null, messages: null, '/@omar': '12,345' }, 'a 0 is not shown');
   });
   await test('a share is said in percent, and only what waits is shortened to 99+, in the bar of a phone', async () => {
     const p = page(['channels', 'messages']); p.menuNums(); await p.asked[0].answer({ counts: { channels: 81, messages: 112 }, kinds: { channels: 'share', messages: 'new' }, means: { channels: 'Average' }, said: 'a', again: 60000 }); assert.deepStrictEqual(p.shows(), { channels: '81%', messages: '112' }); assert.strictEqual(p.titles().channels, 'Average: 81%');

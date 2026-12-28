@@ -1,37 +1,38 @@
   /* An app that has no code of its own (saidapp.js on the server): an intent says its words, the form it draws, what it lists, in which columns, and what else it opens. No app is named here.
-     The form is drawn step by step: what is picked from a list is found by typing, a choice shows its answers side by side, a number is counted up and down, and the rest is written in. What was filled in is
-     kept while the page is open, whatever is read again behind it. The list is narrowed by what is typed and by what its lines say, and put in order by a press on a heading */
-  const sapAll = new Map(), sapOf = key => { if (!sapAll.has(key)) sapAll.set(key, { key, space: undefined, given: {}, hot: -1, busy: false, data: null, rows: [], more: 0, by: '', down: false, find: '', only: {} }); return sapAll.get(key); };
+     The form stands behind a button once something is listed, and is drawn step by step: a home is found by its nickname or its address (page/homepick.js; a link with ?p=<nickname> has it picked), what is picked from
+     a list by typing, a choice shows its answers side by side, a number is counted up and down, and the rest is written in. What was filled in is kept while the page is open, whatever is read again behind it. The list is narrowed by what is typed and by what its lines say, and put in order by a press on a heading */
+  const sapAll = new Map(), sapOf = key => { if (!sapAll.has(key)) sapAll.set(key, { key, space: undefined, given: {}, home: null, to: null, named: '', open: null, hot: -1, busy: false, data: null, rows: [], more: 0, by: '', down: false, find: '', only: {} }); return sapAll.get(key); };
   const sapNow = () => { const b = document.querySelector('.sap[data-sap]'); return b ? sapOf(b.dataset.sap) : null; };
   async function saidApp(key) {
     const s = sapOf(key); document.title = W(key) + ' | ' + SITE.name;
     const r = await get('/api/app/' + key + (s.space === undefined ? '' : '?space=' + encodeURIComponent(s.space)));
     if (r && r.signin) return signInFirst(); if (!r || !r.ok) return appHead(key) + empty((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    Object.assign(s, { data: r, space: r.space, rows: r.rows, more: r.more || 0 }); const steps = r.form || [], picks = steps.filter(x => x.kind === 'pick'), wait = picks.some(x => r.picks[x.hashtag] === null) || (steps.some(x => x.day) && r.checkouts === false);
+    Object.assign(s, { data: r, space: r.space, rows: r.rows, more: r.more || 0 }); const steps = r.form || [], picks = steps.filter(x => x.kind === 'pick' && x.hashtag !== r.homes), wait = picks.some(x => r.picks[x.hashtag] === null), p = new URLSearchParams(location.search).get('p') || '';
+    if (r.homes && p && s.named !== p) { s.named = p; const home = await homeNamed(true); if (home) { s.open = true; Object.assign(s, { home, to: null }); s.given[r.homes] = home.h; } } if (s.open === null) s.open = !r.rows.length; if (s.home && !s.to) ready = () => sapTo(s);
     for (const x of picks) if (r.picks[x.hashtag] && !sapPicked(s, x.hashtag)) delete s.given[x.hashtag];      // what was picked is on the list no more
     if (wait) setTimeout(() => { if (sapNow() === s && !s.busy) render(); }, 4000);
-    return appHead(key) + '<div class="pf ex sap" data-sap="' + esc(key) + '">' + (r.about ? '<p class="sapabout">' + esc(r.about) + '</p>' : '') + (r.buttons.length ? '<div class="sapbtns">' + r.buttons.map(b => '<a class="btn small line" href="' + esc(b.href) + '">' + (b.cover ? coverIcon(b.cover, 'grid') + ' ' : '') + esc(b.name) + '</a>').join('') + '</div>' : '')
-      + (!steps.length ? '' : r.mayFill ? sapForm(s, r) : '<div class="sapform">' + (steps[0].text ? '<div class="sapintro"><p>' + sapText(steps[0].text) + '</p></div>' : '') + '<p class="dim">' + (ME ? Hx('SayItIsFilledInForASpaceYouBelongToWhoseConnect9ul0', "It is filled in for {a space} you belong to whose {connections} bring its {listings} in. Ask whoever runs this {space} to add you to it in {Spaces}.") : Hx('SaySignInToFillItIn54s2', "Sign in to fill it in.")) + '</p></div>')
+    return appHead(key, steps.length && r.mayFill ? '<button type="button" class="btn small" data-sapopen aria-expanded="' + !!s.open + '">' + icon('plus') + ' ' + esc(steps[0].title || W(key)) + '</button>' : '') + '<div class="pf ex sap" data-sap="' + esc(key) + '">' + (r.about ? '<p class="sapabout">' + esc(r.about) + '</p>' : '') + (r.buttons.length ? '<div class="sapbtns">' + r.buttons.map(b => '<a class="btn small line" href="' + esc(b.href) + '">' + (b.cover ? coverIcon(b.cover, 'grid') + ' ' : '') + esc(b.name) + '</a>').join('') + '</div>' : '')
+      + (!steps.length ? '' : r.mayFill ? '<div id="sapbox"' + (s.open ? '' : ' hidden') + '>' + sapForm(s, r) + '</div>' : '<div class="sapform">' + (steps[0].text ? '<div class="sapintro"><p>' + sapText(steps[0].text) + '</p></div>' : '') + '<p class="dim">' + (ME ? (r.homes ? Hx('SayNoListingIsOpenToYouForThisYetAskWhoeverRuns5cg2', "No {listing} is open to you for this yet. Ask whoever runs your {space}") : Hx('SayItIsFilledInForASpaceYouBelongToAskWhoeverRu2ih7', "It is filled in for {a space} you belong to. Ask whoever runs one to add you to it in {Spaces}.")) : Hx('SaySignInToFillItIn54s2', "Sign in to fill it in.")) + '</p></div>')
       + '<div id="saplist">' + sapList(s) + '</div>' + (r.edits ? '<div class="sapbtns"><a class="btn small line" href="/' + esc(r.by) + '">' + Hx('SayChangeWhatThisPageShows', "Change what this page shows") + '</a></div>' : '') + '</div>';
   }
   const sapText = t => esc(t || '').replace(/\n/g, '<br>');
   const sapDay = d => { if (!/^\d{4}-\d{2}-\d{2}/.test(d || '')) return d || ''; const [y, m, dd] = d.slice(0, 10).split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); };
   const sapPicked = (s, tag) => { const all = s.data && s.data.picks[tag]; return all && s.given[tag] ? all.find(x => x.h === s.given[tag]) || null : null; };
-  const sapHome = s => { for (const x of s.data.form || []) if (x.kind === 'pick') { const p = sapPicked(s, x.hashtag); if (p && (p.day || p.next !== undefined)) return p; } return null; };      // the home that was picked: whose day it is there, and when its next guest checks out
-  const sapCount = s => { const c = Object.values(s.given).filter(v => (Array.isArray(v) ? v.length : String(v).trim())).length; return c ? Hx('SayFilledIn06wj', "{} filled in", n(c)) : ''; };
+  const sapHome = s => { if (s.data.homes) return s.home; for (const x of s.data.form || []) if (x.kind === 'pick') { const p = sapPicked(s, x.hashtag); if (p && (p.day || p.next !== undefined)) return p; } return null; };      // the home that was picked: whose day it is there, and when its next guest checks out
+  const sapCount = s => { const c = Object.values(s.given).reduce((t, v) => t + (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).length : (Array.isArray(v) ? v.length : String(v).trim()) ? 1 : 0), 0); return c ? Hx('SayFilledIn06wj', "{} filled in", n(c)) : ''; };
   function sapForm(s, r) {
     const out = [], field = (x, inside) => '<label class="sapf"><span>' + esc(x.title) + '</span>' + (x.text ? '<small>' + sapText(x.text) + '</small>' : '') + inside + '</label>', given = x => esc(String(s.given[x.hashtag] || ''));
     const where = r.spaces.length + (r.open ? 1 : 0) < 2 ? '' : '<label class="sapf"><span>' + Hx('SayFor', "For") + '</span><select class="field" data-sapspace>' + r.spaces.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.space ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + (r.open ? '<option value=""' + (r.space ? '' : ' selected') + '>' + Hx('SayEveryone', "Everyone") + '</option>' : '') + '</select></label>';
     for (const x of r.form) {
       if (x.kind === 'intro') out.push((x.text || low(x.title) !== low(W(s.key)) ? '<div class="sapintro">' + (x.title && low(x.title) !== low(W(s.key)) ? '<h2>' + esc(x.title) + '</h2>' : '') + (x.text ? '<p>' + sapText(x.text) + '</p>' : '') + '</div>' : '') + where);
+      else if (x.hashtag === r.homes) out.push(homeField('sap', { home: s.home, next: true, hint: x.text ? sapText(x.text) : '' }) + '<div id="sapto">' + sapSays(s) + '</div>');
       else if (x.kind === 'pick') { const p = sapPicked(s, x.hashtag); out.push('<div class="sapf" data-sappick="' + esc(x.hashtag) + '"><label for="sapq' + esc(x.hashtag) + '">' + esc(x.title) + '</label>' + (x.text ? '<small>' + sapText(x.text) + '</small>' : '')
         + '<div class="excombo sapcombo"' + (p ? ' hidden' : '') + '>' + icon('search') + '<input class="field" id="sapq' + esc(x.hashtag) + '" data-sapq type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" placeholder="' + (r.picks[x.hashtag] === null ? Hx('SayYourListingsAreBeingRead4hhx', "Your {listings} are being read…") : Hx('SayTypePartOfItsName', "Type part of its name")) + '"><ul class="exlist" role="listbox" hidden></ul></div>'
         + '<p class="exchosen"' + (p ? '' : ' hidden') + '>' + (p ? sapChosen(p) : '') + '</p></div>'); }
       else if (x.options) out.push('<fieldset class="sapf"><legend>' + esc(x.title) + '</legend>' + (x.text ? '<small>' + sapText(x.text) + '</small>' : '') + '<div class="sapopts" data-sapopts="' + esc(x.hashtag) + '">' + sapOptions(s, x) + '</div></fieldset>');
       else if (x.kind === 'words') out.push('<div class="saphead"><h3>' + esc(x.title) + '</h3>' + (x.text ? '<small>' + sapText(x.text) + '</small>' : '') + '</div>');
-      else if (x.kind === 'number') { const step = (sign, way) => '<button type="button" class="btn small line" data-sapstep="' + way + '" aria-label="' + (way > 0 ? Hx('SayOneMore60db', "One more {}", esc(x.title)) : Hx('SayOneFewer8w0b', "One fewer {}", esc(x.title))) + '">' + sign + '</button>';
-        out.push('\u0001<div class="sapitem' + (Number(s.given[x.hashtag]) > 0 ? ' on' : '') + '" data-sapitem="' + esc(x.hashtag) + '"><span class="sapname"><b>' + esc(x.title) + '</b>' + (x.text ? '<small>' + sapText(x.text) + '</small>' : '') + '</span><span class="sapstep">' + step('−', -1)
-          + '<input class="field" type="text" inputmode="decimal" maxlength="12" value="' + given(x) + '" placeholder="0" aria-label="' + Hx('SayHowMany6war', "How many {}", esc(x.title)) + '">' + step('+', 1) + '</span></div>'); }
+      else if (x.kind === 'counts') { out.push('<div class="saphead"><h3>' + esc(x.title) + '</h3>' + (x.text ? '<small>' + sapText(x.text) + '</small>' : '') + '</div>'); for (const it of r.picks[x.hashtag] || []) out.push('\u0001' + sapThing(it.t, it.about, (s.given[x.hashtag] || {})[it.h], ' data-sapitem="' + esc(x.hashtag) + '" data-sapthing="' + esc(it.h) + '"', it.cover)); }
+      else if (x.kind === 'number') out.push('\u0001' + sapThing(x.title, x.text, s.given[x.hashtag], ' data-sapitem="' + esc(x.hashtag) + '"', ''));
       else out.push(field(x, x.kind === 'text' ? '<textarea class="field" data-sapgiven="' + esc(x.hashtag) + '" rows="4">' + given(x) + '</textarea>' : '<input class="field" data-sapgiven="' + esc(x.hashtag) + '" type="' + x.kind + '" value="' + given(x) + '">'));
     }
     // the numbers side by side where the page is wide: each run of them in one grid of its own
@@ -39,11 +40,24 @@
     for (const h of out) { if (h[0] === '\u0001') run.push(h.slice(1)); else { flush(); html += h; } } flush();
     return '<form class="sapform" id="sapform" novalidate>' + html + '<div class="sapbar"><span id="sapcount">' + sapCount(s) + '</span><p class="exsay" id="sapsay" role="status" hidden></p><button class="btn" type="submit" id="sapgo">' + icon('check') + ' ' + Hx('SaySendIt', "Send it") + '</button></div></form>';
   }
+  // something to be counted: its picture, its name, and how many
+  function sapThing(name, about, v, data, cover) {
+    const step = (sign, way) => '<button type="button" class="btn small line" data-sapstep="' + way + '" aria-label="' + (way > 0 ? Hx('SayOneMore60db', "One more {}", esc(name)) : Hx('SayOneFewer8w0b', "One fewer {}", esc(name))) + '">' + sign + '</button>';
+    return '<div class="sapitem' + (Number(v) > 0 ? ' on' : '') + '"' + data + '>' + (cover ? '<span class="sappic">' + coverIcon(cover, 'box') + '</span>' : '') + '<span class="sapname"><b>' + esc(name) + '</b>' + (about ? '<small>' + sapText(about) + '</small>' : '') + '</span><span class="sapstep">' + step('−', -1)
+      + '<input class="field" type="text" inputmode="decimal" maxlength="12" value="' + esc(String(v || '')) + '" placeholder="0" aria-label="' + Hx('SayHowMany6war', "How many {}", esc(name)) + '">' + step('+', 1) + '</span></div>';
+  }
+  // where what is sent goes, once the home is picked; and the day its next guest checks out, which may still be read
+  const sapSays = s => (s.home && s.to ? '<p class="hint">' + (s.to.heads.length ? Hx('SayItGoesToTo065v', "It goes to {}, to {}.", esc(s.to.name), esc(s.to.heads.join(', '))) : Hx('SayItGoesTo16xk', "It goes to {}.", esc(s.to.name))) + '</p>' : '');
+  async function sapTo(s) {
+    const home = s.home, r = await get('/api/app/' + s.key + '?for=' + encodeURIComponent(home.h)).catch(() => null); if (s.home !== home) return; s.to = (r && r.ok && r.to) || null; const at = $('sapto'); if (at) at.innerHTML = sapSays(s);
+    if (home.next === undefined && (s.data.form || []).some(x => x.day)) { await new Promise(ok => setTimeout(ok, 3000)); const n = s.home === home && $('sapform') && await get('/api/homes?next=1&is=' + encodeURIComponent(home.h)).catch(() => null); if (n && n.rows && n.rows[0] && s.home === home) { Object.assign(home, n.rows[0]); sapDays(s); if (home.next === undefined) sapTo(s); } }
+  }
+  document.addEventListener('homepicked', e => { const s = e.target.dataset.homepick === 'sap' && sapNow(); if (!s) return; Object.assign(s, { home: e.detail, to: null }); const at = $('sapto'); if (at) at.innerHTML = ''; if (s.home) { s.given[s.data.homes] = s.home.h; sapTo(s); } else delete s.given[s.data.homes]; sapDays(s); sapSay(''); });
   function sapOptions(s, x) {
     const home = sapHome(s), many = x.kind === 'several', on = [].concat(s.given[x.hashtag] || []);
     return x.options.map(o => {
       const day = !x.day ? '' : o.out ? (home ? home.next : '') : (home && home.day) || s.data.today, off = !!o.out && !day;
-      const sub = !x.day ? '' : !o.out ? sapDay(day) : !home ? Tx('SayChooseTheListingFirst', "Choose the {listing} first") : s.data.checkouts === false || home.next === undefined ? Tx('SayReadingItsReservations2da7', "Reading its {reservations}…") : day ? sapDay(day) : Tx('SayNoUpcomingCheckoutIsBooked', "No upcoming checkout is booked"), is = on.includes(o.hashtag) && !off;
+      const sub = !x.day ? '' : !o.out ? sapDay(day) : !home ? Tx('SayChooseTheListingFirst', "Choose the {listing} first") : home.next === undefined ? Tx('SayReadingItsReservations2da7', "Reading its {reservations}…") : day ? sapDay(day) : Tx('SayNoUpcomingCheckoutIsBooked', "No upcoming checkout is booked"), is = on.includes(o.hashtag) && !off;
       return '<label class="sapopt' + (is ? ' on' : '') + (off ? ' off' : '') + '"><input type="' + (many ? 'checkbox' : 'radio') + '" name="sap' + esc(x.hashtag) + '" value="' + esc(o.hashtag) + '"' + (is ? ' checked' : '') + (off ? ' disabled' : '') + '><span><b>' + esc(o.title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + (o.text ? '<small>' + sapText(o.text) + '</small>' : '') + '</span></label>';
     }).join('');
   }
@@ -62,14 +76,15 @@
   }
   const sapSay = (text, bad) => { const c = $('sapcount'), s = sapNow(); if (c && s) c.innerHTML = sapCount(s); const e = $('sapsay'); if (!e) return; e.hidden = !text; e.className = 'exsay' + (bad ? ' bad' : ''); e.innerHTML = text; };
   function sapNumber(s, box, v) {
-    const num = Math.max(0, Math.round((Number(String(v).replace(',', '.').replace(/[^0-9.]/g, '')) || 0) * 100) / 100), input = box.querySelector('input'); if (num) s.given[box.dataset.sapitem] = num; else delete s.given[box.dataset.sapitem];
+    const num = Math.max(0, Math.round((Number(String(v).replace(',', '.').replace(/[^0-9.]/g, '')) || 0) * 100) / 100), input = box.querySelector('input'), key = box.dataset.sapitem, thing = box.dataset.sapthing, all = thing ? s.given[key] || (s.given[key] = {}) : s.given, at = thing || key; if (num) all[at] = num; else delete all[at]; if (thing && !Object.keys(all).length) delete s.given[key];
     if (document.activeElement !== input && String(input.value) !== String(num || '')) input.value = num || ''; box.classList.toggle('on', num > 0); sapSay('');
   }
   async function sapSend(s) {
     if (s.busy) return; s.busy = true; const go = $('sapgo'); if (go) go.disabled = true;
     const done = await post('/api/app/' + s.key, { space: s.space, given: s.given }).catch(() => null); s.busy = false; if (go) go.disabled = false;
     if (!done || !done.ok) return sapSay(esc((done && done.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")), true);
-    s.given = {}; toast(Tx('SaySentItStandsInTheListBelow6qmh', "Sent. It stands in the list below"), '/' + done.hashtag, Tx('SayOpenIt', "Open it")); render(); scrollTo(0, 0);
+    Object.assign(s, { given: {}, home: null, to: null, open: false }); if (location.search.includes('p=')) { const u = new URLSearchParams(location.search); u.delete('p'); history.replaceState(null, '', location.pathname + (u.toString() ? '?' + u : '')); }
+    toast(Tx('SaySentItStandsInTheListBelow6qmh', "Sent. It stands in the list below"), '/' + done.hashtag, Tx('SayOpenIt', "Open it")); render(); scrollTo(0, 0);
   }
   /* ---------- what it lists ---------- */
   const sapPlain = c => !c ? '' : c.w ? c.w : c.t !== undefined ? c.t : c.on ? '1' : c.n !== undefined ? c.n : '', sapNarrow = c => ['choice', 'entity', 'by', 'state', 'linked'].includes(c.how);
@@ -111,7 +126,8 @@
   document.addEventListener('click', async e => {
     const s = e.target.closest && sapNow(); if (!s) return; const at = sel => e.target.closest(sel), pick = at('[data-sapl]'), step = at('[data-sapstep]'), sort = at('[data-sapsort]'), more = at('[data-sapmore]');
     if (pick) { e.preventDefault(); return sapPick(s, pick.closest('[data-sappick]'), pick.dataset.sapl); } if (at('[data-sapclear]')) return sapPick(s, at('[data-sappick]'), '');
-    if (step) { const box = step.closest('[data-sapitem]'); return sapNumber(s, box, (Number(s.given[box.dataset.sapitem]) || 0) + Number(step.dataset.sapstep)); }
+    if (at('[data-sapopen]')) { s.open = !s.open; const box = $('sapbox'); if (box) box.hidden = !s.open; at('[data-sapopen]').setAttribute('aria-expanded', s.open); if (s.open && !s.home) { const q = box && box.querySelector('[data-homeq]'); if (q && !('ontouchstart' in window)) q.focus(); } return; }
+    if (step) { const box = step.closest('[data-sapitem]'); return sapNumber(s, box, (Number(String(box.querySelector('input').value).replace(',', '.')) || 0) + Number(step.dataset.sapstep)); }
     if (sort) { const k = sort.dataset.sapsort; if (s.by !== k) { s.by = k; s.down = false; } else if (!s.down) s.down = true; else s.by = ''; return sapDraw(s); }      // up, then down, then as they came
     if (more) { more.disabled = true; const r = await get('/api/app/' + s.key + '?before=' + s.more).catch(() => null); if (r && r.ok) { s.rows = [...s.rows, ...r.rows]; s.more = r.more || 0; sapDraw(s); } return; }
     if (!at('.sapcombo')) document.querySelectorAll('.sapcombo .exlist').forEach(x => { x.hidden = true; });

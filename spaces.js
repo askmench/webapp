@@ -191,6 +191,12 @@ function stand(p, id) {
 const find = (p, h) => { const want = String(h || '').replace(/^@/, '').trim().toLowerCase(); return !want ? null : [...p.byId.values()].find(t => t.handle.toLowerCase() === want) || p.byId.get(N(want)) || null; };
 // who runs a space, themselves: its administrators, those of the spaces above it (a closed space has none above), and whoever runs them all
 const runners = (p, id, every = true) => { const out = every ? overall(p) : new Set(); for (let t = p.byId.get(N(id)); t; t = t.closed ? null : p.byId.get(t.up)) for (const [who, role] of t.people) if (role === 'admin') out.add(who); return out; };
+// Who answers for a space: the administrators of the nearest one, from it upwards, that has any (above a closed one there is nobody). `who`: for what this member asks of it, those above every
+// space they administer themselves: nobody where there is none, and then they answer for it alone
+const heads = (p, id, who = 0) => { const line = []; for (let t = p.byId.get(N(id)); t; t = t.closed ? null : p.byId.get(t.up)) line.push([...t.people].filter(([, role]) => role === 'admin').map(([x]) => x));
+  return line.slice(line.findLastIndex(l => l.includes(N(who))) + 1).find(l => l.length) || []; };
+// The one of these spaces (a Set) that is nearest to a space: itself, then the first under it, then the same of the space above it, up to the top. 0 where none is
+const nearest = (p, id, among) => { for (let t = p.byId.get(N(id)); t; t = p.byId.get(t.up)) { const got = [t.id, ...under$(p, t.id, true)].find(x => among.has(x)); if (got) return got; } return 0; };
 /* Did somebody run this space when they wrote something for it? Its runners today, whoever made it until they stepped down or
    left, and whoever was one of its administrators, or of a space above it, at the time: a payroll or an instruction that an
    administrator wrote is the space's, and stands after they have left; one they write or change after leaving is not. A chain's
@@ -244,4 +250,4 @@ async function standsFor(id, only = false) {
   return new Set([N(id), ...(await mench.links(has.q, { type: IN, entity_in: id, entity_out: mench.SOME, alone: true }, 'entity_out')).map(r => N(r.entity_out))]);
 }
 
-module.exports = { IN, ROLE, get DEEPEST() { return GOES.deep; }, asSpace, BORN, KEEPS, use, now, of, stand, find, runners, ran, told, under, above, height, level, everyone, over, placed, readers, signedUp, standsFor, READS, WITHIN, stops, stopOf, OPENS, held: () => held, stub };
+module.exports = { IN, ROLE, get DEEPEST() { return GOES.deep; }, asSpace, BORN, KEEPS, use, now, of, stand, find, runners, heads, nearest, ran, told, under, above, height, level, everyone, over, placed, readers, signedUp, standsFor, READS, WITHIN, stops, stopOf, OPENS, held: () => held, stub };

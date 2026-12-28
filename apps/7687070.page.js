@@ -1,187 +1,138 @@
-  /* Payroll (apps/7687070.js), a tab of Operations. It opens on the member's own payroll: their payroll history, five payrolls a page, each opening
-     to what made it up. What they paid for a home they say in Expenses (apps/7703504.page.js).
-     Whoever runs the space also has its payroll, period by period (each added by hand, or by a loop that references
-     @PayrollNextPeriod), its members (their rate and rent), and the tasks it is made of, totalled by person or by
-     space. */
-  const pr = { tab: 'mine', by: 'person' };
+  /* Payroll (apps/7687070.js), a tab of Operations and of Financials. Whoever runs a project with a payroll opens on it: one period at a time, from its first day, with what each person is paid and out of what, what waits for
+     approval, what is on every payroll, and what is due and not finished. Everyone else opens on their own: every payroll whose last day is over, each opening to what made it up. What somebody paid for a home they
+     log in Expenses (apps/7703504.page.js). */
+  const pr = { tab: '', by: 'person', add: false };
   const prMoney = bag => { const e = Object.entries(bag || {}).filter(([, v]) => v); return e.length ? e.map(([c, v]) => esc(gbMoney(v, c))).join('<br>') : '<span class="dim">–</span>'; };
-  const prUrl = (r, more = {}) => { const { tab = pr.tab, ...rest } = more; return appOn('payroll', r.space && '@' + r.space.handle, { view: tab === 'mine' ? '' : tab, ...rest }); };      // (`view`: which of its own tabs, since `tab` is Payroll among those of Operations)
+  const prUrl = (r, more = {}) => { const { tab = pr.tab, ...rest } = more; return appOn('payroll', r.space && '@' + r.space.handle, { view: tab === 'payroll' ? '' : tab, ...rest }); };      // (`view`: which of its own tabs, since `tab` is Payroll among those of Operations)
   const PR_FREQ = () => Object.fromEntries(menuChoices('PayrollEvery').map(e => [e.key, e.name]));
   views.payroll = async arg => {
     document.title = W('Payroll') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
-    const at = new URLSearchParams(location.search); if (onOf(arg).entity) at.set('space', onOf(arg).entity);
-    pr.tab = at.get('view') || 'mine';
-    if (pr.tab === 'mine') return prMineView(at);
-    const ask = new URLSearchParams(); for (const k of ['space', 'start']) if (at.get(k)) ask.set(k, at.get(k));
-    const r = await get('/api/payroll' + (ask.toString() ? '?' + ask : ''));
+    const at = new URLSearchParams(location.search); if (onOf(arg).entity) at.set('space', onOf(arg).entity); pr.tab = at.get('view') || 'payroll';
+    const ask = keys => { const a = new URLSearchParams(); for (const k of keys) if (at.get(k)) a.set(k, at.get(k)); return a; }; let r = null;
+    if (pr.tab !== 'mine') { r = await get('/api/payroll?' + ask(['space', 'start'])); if (r && r.ok && !r.none && !r.preparing) return prTeam(r); }
+    const others = (r && r.others) || []; if (!r || (r.ok && !r.preparing)) { const a = ask(['space', 'page']); a.set('view', 'mine'); r = await get('/api/payroll?' + a); }
     if (!r || !r.ok) return appHead('Payroll') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
     if (r.preparing) { setTimeout(() => { if (route()[0] === 'payroll') render(); }, 5000); return appHead('Payroll') + '<p class="pad dim">' + Hx('SayPayrollIsBeingPreparedTryAgainInAMinute5aza', "{Payroll} is being prepared. Try again in a minute") + '</p>'; }
-    if (r.none) return appHead('Payroll') + empty(Tx('SayNoSpaceYouRunYet', "No {space} you run yet"), Tx('SayAPayrollBelongsToASpaceMakeOneInSpacesAddIts3rk6', "{A payroll} belongs to {a space}. Make one in {Spaces}, add its people and share its {connections} with it, and its {payroll} is here."));
-    if (r.reading) setTimeout(() => { if (route()[0] === 'payroll') render(); }, 5000);
-    const head = (r.spaces.length > 6 ? '<label class="prpick prps"><span>' + Hx('SaySpace', "{Space}") + '</span><select data-prspaces>' + r.spaces.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.space.handle ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>'
-      : r.spaces.length > 1 ? '<p class="pfchips prps" role="group" aria-label="' + Hx('SaySpace', "{Space}") + '">' + r.spaces.map(x => '<a data-keep class="pfchip' + (x.handle === r.space.handle ? ' on' : '') + '" href="' + esc(prUrl({ space: x }, { tab: pr.tab })) + '"' + (x.handle === r.space.handle ? ' aria-pressed="true"' : '') + '>' + esc(x.name) + '</a>').join('') + '</p>' : '')
-      + '<div class="prtop"><h2>' + esc(r.space.name) + '</h2><span class="dim">' + (r.currency ? esc(r.currency.name) + ' (' + esc(r.currency.code) + ')' : Hx('SayNoCurrencySetChooseOneIn5vuj', "No currency set: choose one in {}", '<a class="at" href="' + urlOf('spaces') + '">' + esc(W('Workspaces')) + '</a>')) + '</span></div>';
-    const body = pr.tab === 'members' ? prMembers(r) : pr.tab === 'tasks' ? prTasks(r) : prPayroll(r);
-    return appHead('Payroll', prTabs(r)) + '<div class="pf pr" data-prspace="' + esc(r.space.handle) + '">' + head + (r.reading ? '<p class="pad dim">' + Hx('SayReadingYourTeamFromYourConnections37aq', "Reading your team from your {connections}…") + '</p>' : '') + body + '</div>';
+    if (r.none) return appHead('Payroll') + '<div class="pf pr">' + empty(Tx('SayNoPayrollOfYoursYet', "No {payroll} of yours yet"), others.length ? Tx('SayStartOneForASpaceYouRunItPaysTheWorkOfEveryo62mo', "Start one for {a space} you run: it pays the work of everyone in it and in the {spaces} under it.") : Tx('SayYoursIsHereOnceASpaceYouAreInHasOneWhoeverRu40yl', "Yours is here once {a space} you are in has one. Whoever runs it starts it.")) + prStart(others) + '</div>';
+    pr.tab = 'mine'; return appHead('Payroll', r.spaces.some(x => x.runs) ? prTabs(r) : '') + '<div class="pf pr prme" data-prspace="' + esc(r.space.handle) + '">' + prHead(r) + prHistory(r) + '</div>';
   };
-  // the views of whoever runs the space, the entities under @PayrollTabs: their own payroll first, then the space's
+  // the views of whoever runs the project, the entities under @PayrollTabs
   const prTabs = r => '<span class="pfchips" role="group" aria-label="' + esc(W('PayrollTabs')) + '">' + menuPairs('PayrollTabs').map(([k, name]) => '<a data-keep class="pfchip' + (pr.tab === k ? ' on" aria-current="page"' : '"') + ' href="' + esc(prUrl(r, { tab: k })) + '">' + name + '</a>').join('') + '</span>';
-  // The member's own payroll: its history
-  async function prMineView(at) {
-    const ask = new URLSearchParams({ view: 'mine' }); for (const k of ['space', 'page']) if (at.get(k)) ask.set(k, at.get(k));
-    const r = await get('/api/payroll?' + ask);
-    if (!r || !r.ok) return appHead('Payroll') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
-    if (r.preparing) { setTimeout(() => { if (route()[0] === 'payroll') render(); }, 5000); return appHead('Payroll') + '<p class="pad dim">' + Hx('SayPayrollIsBeingPreparedTryAgainInAMinute5aza', "{Payroll} is being prepared. Try again in a minute") + '</p>'; }
-    if (r.none) return appHead('Payroll') + empty(Tx('SayNoPayrollOfYoursYet', "No {payroll} of yours yet"), Tx('SayYourPayrollIsHereOnceYouAreOneOfThePeopleOfA76of', "Your {payroll} is here once you are one of the people of {a space} whose {payroll} is set. Ask whoever runs this {space} to add you to it in {Spaces}."));
-    const head = (r.spaces.length > 6 ? '<label class="prpick prps"><span>' + Hx('SaySpace', "{Space}") + '</span><select data-prspaces>' + r.spaces.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.space.handle ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>'
-      : r.spaces.length > 1 ? '<p class="pfchips prps" role="group" aria-label="' + Hx('SaySpace', "{Space}") + '">' + r.spaces.map(x => '<a data-keep class="pfchip' + (x.handle === r.space.handle ? ' on' : '') + '" href="' + esc(prUrl({ space: x })) + '"' + (x.handle === r.space.handle ? ' aria-pressed="true"' : '') + '>' + esc(x.name) + '</a>').join('') + '</p>' : '')
-      + '<div class="prtop"><h2>' + esc(r.space.name) + '</h2><span class="dim">' + (r.currency ? esc(r.currency.name) + ' (' + esc(r.currency.code) + ')' : '') + (r.settings.saved ? (r.currency ? ' · ' : '') + esc(PR_FREQ()[r.settings.freq] || '') : '') + '</span></div>';
-    return appHead('Payroll', r.runs ? prTabs(r) : '') + '<div class="pf pr prme" data-prspace="' + esc(r.space.handle) + '">' + head + prHistory(r) + '</div>';
+  // whose payroll it is, among those of the member, and the skill it is made by
+  function prHead(r) {
+    const set = r.set, says = set.freq === 'semimonthly' ? Hx('SayThe1stToThe15thIsPaidByTheThe16thToTheLastDa7shp', "The 1st to the 15th is paid by the {}, the 16th to the last day by the {} of the next month", esc(prNth(set.pay[0])), esc(prNth(set.pay[1]))) : esc(PR_FREQ()[set.freq] || '');
+    return (r.spaces.length > 1 ? '<p class="pfchips prps" role="group" aria-label="' + Hx('SaySpace', "{Space}") + '">' + r.spaces.map(x => '<a data-keep class="pfchip' + (x.handle === r.space.handle ? ' on' : '') + '" href="' + esc(prUrl({ space: x })) + '"' + (x.handle === r.space.handle ? ' aria-pressed="true"' : '') + '>' + esc(x.name) + '</a>').join('') + '</p>' : '')
+      + '<div class="prtop"><h2>' + esc(r.space.name) + '</h2><span class="dim">' + (r.currency ? esc(r.currency.code) : Hx('SayNoCurrencySetChooseOneIn5vuj', "No currency set: choose one in {}", '<a class="at" href="' + urlOf('spaces') + '">' + esc(W('Workspaces')) + '</a>')) + '</span></div>'
+      + '<p class="hint prhow">' + says + '. ' + (set.skill && set.skill.hashtag ? Hx('SayMadeByTheSkill5414', "Made by the {skill} {}", '<a class="at" href="/' + esc(set.skill.hashtag) + '">' + esc(set.skill.title) + '</a>') + '.' : '') + '</p>';
   }
+  const prNth = d => { try { const k = new Intl.PluralRules('en', { type: 'ordinal' }).select(d); return /^en/i.test(document.documentElement.lang || 'en') ? d + { one: 'st', two: 'nd', few: 'rd', other: 'th' }[k] : String(d); } catch (e) { return String(d); } };
+
+  /* ---------- one's own ---------- */
   function prHistory(r) {
-    const title = '<div class="prsec"><h3>' + Hx('SayPayrollHistory', "{Payroll} history") + '</h3>' + (r.total && r.person ? '<small class="dim">' + (r.total === 1 ? Hx('Say1Payroll9y2u', "1 {payroll}") : Hx('SayPayrolls3x77', "{} {payrolls}", n(r.total))) + '</small>' : '') + '</div>';
-    if (!r.person) return '<section class="prbox">' + title + '<p class="pad dim">' + Hx('SayYouAreNotOneOfThisSpacesPeopleSoItsPayrollPa7m07', "You are not one of this {space}'s people, so its {payroll} pays you nothing. Its people are added in {}.", '<a class="at" href="' + urlOf('spaces') + '">' + esc(W('Workspaces')) + '</a>') + '</p></section>';
-    if (!r.settings.saved) return '<section class="prbox">' + title + '<p class="pad dim">' + Hx('SayThisSpacesPayrollIsNotSetYet7j9c', "This {space}'s {payroll} is not set yet.") + '</p></section>';
-    if (!r.history.length) return '<section class="prbox">' + title + '<p class="pad dim">' + Hx('SayNoPayrollHasBeenMadeYetEachOneIsListedHereOn2ddn', "No {payroll} has been made yet: each one is listed here once it begins.") + '</p></section>';
-    const go = (k, label, ic, on) => on ? '<a data-keep class="btn small line" href="' + esc(prUrl(r, { page: k || '' })) + '">' + (ic === 'chevron-left' ? icon(ic) + ' ' + esc(label) : esc(label) + ' ' + icon(ic)) + '</a>' : '<span></span>';
+    const go = (k, label, ic, on) => on ? '<a data-keep class="btn small line" href="' + esc(prUrl(r, { tab: 'mine', page: k || '' })) + '">' + (ic === 'chevron-left' ? icon(ic) + ' ' + esc(label) : esc(label) + ' ' + icon(ic)) + '</a>' : '<span></span>';
     const pager = r.pages > 1 ? '<div class="prpager">' + go(r.page - 1, Tx('SayNewer', "Newer"), 'chevron-left', r.page > 0) + '<span class="dim">' + Hx('SayPageOf3lh9', "Page {} of {}", r.page + 1, r.pages) + '</span>' + go(r.page + 1, Tx('SayOlder', "Older"), 'chevron-right', r.page < r.pages - 1) + '</div>' : '';
-    return '<section class="prbox">' + title + '<ul class="prhl">' + r.history.map(h => prHistRow(r, h)).join('') + '</ul>' + pager + '</section>';
+    const next = r.next ? '<p class="prstate">' + icon('clock') + '<span>' + Hx('SayThePayrollOfIsHereFromOnceItsLastDayIsOver19ua', "The {payroll} of {} is here from {}, once its last day is over.", esc(prSpan(r.next)), esc(prDay(r.next.seen))) + '</span></p>' : '';
+    return next + (r.history.length ? '<ul class="prhl">' + r.history.map(h => prHistRow(r, h)).join('') + '</ul>' + pager : r.next ? '' : '<p class="pad dim">' + Hx('SayNothingInThisPeriod8iox', "Nothing in this period.") + '</p>');
   }
+  const prStands = h => h.paid ? Tx('SayPaidOn0qd6', "paid on {}", prDay(dayOf(new Date(h.paid)))) : h.current ? Tx('SayGrowingPaidBy35g0', "growing, paid by {}", prDay(h.pay)) : Tx('SayPaidBy2xp3', "paid by {}", prDay(h.pay));
   function prHistRow(r, h) {
-    const b = h.breakdown, when = [h.current ? Tx('SayInProgress', "In progress") : '', h.pay ? Tx('SayPayDay3dol', "pay day {}", prDay(h.pay)) : ''].filter(Boolean).join(' · ');
-    const brief = [b.hours ? Tx('SayH37at', "{} h", b.hours) : '', b.fixed.count === 1 ? Tx('Say1Task5avy', "1 {task}") : b.fixed.count ? Tx('SayTasks3pk6', "{} {tasks}", n(b.fixed.count)) : '', b.reimbursed.count === 1 ? Tx('Say1Reimbursement6jwx', "1 {reimbursement}") : b.reimbursed.count ? Tx('SayReimbursements8lbn', "{} {reimbursements}", n(b.reimbursed.count)) : ''].filter(Boolean).join(' · ');
-    return '<li class="prh' + (h.current ? ' prnow' : '') + '"><button type="button" class="prhrow" aria-expanded="false">' + icon('chevron-right')
-      + '<span class="prhwhen"><b>' + esc(prSpan(h)) + '</b><small class="dim">' + esc([when, brief].filter(Boolean).join(' · ')) + '</small></span><b class="prhnet">' + prMoney(h.net) + '</b></button>'
-      + '<div class="prhmore" hidden>' + prParts(r, h) + prLinesOf(r, { tasks: h.lines.tasks, expenses: h.lines.reimbursements, adjustments: h.lines.adjustments, rent: h.lines.rent }, true)
-      + (h.hashtag ? '<p class="prhintent"><a href="/' + esc(h.hashtag) + '">#' + esc(h.hashtag) + '</a></p>' : '') + '</div></li>';
+    return '<li class="prh' + (h.current ? ' prnow' : '') + '"><button type="button" class="prhrow" aria-expanded="false">' + icon('chevron-right') + '<span class="prhwhen"><b>' + esc(prSpan(h)) + '</b><small class="dim">' + esc([prStands(h), prBrief(h.breakdown)].filter(Boolean).join(' · ')) + '</small></span><b class="prhnet">' + prMoney(h.breakdown.net) + '</b></button>'
+      + '<div class="prhmore" hidden>' + prParts(h.breakdown) + prLinesOf(h) + (h.hashtag ? '<p class="prhintent"><a href="/' + esc(h.hashtag) + '">#' + esc(h.hashtag) + '</a></p>' : '') + '</div></li>';
   }
-  // what a payroll paid, in parts: the hours and what they paid, the tasks with a fixed payout, the reimbursements, the adjustments, the rent, and the total
-  function prParts(r, h) {
-    const b = h.breakdown, cur = r.currency && r.currency.code, tile = (label, value, note) => '<div><small>' + esc(label) + '</small><b>' + value + '</b>' + (note ? '<small class="dim">' + note + '</small>' : '') + '</div>';
-    const parts = [tile(Tx('SayHours', "Hours"), b.hours ? esc(Tx('SayH37at', "{} h", b.hours)) : '–', [Object.keys(b.hourly).length ? prMoney(b.hourly) : '', h.rate !== null && h.rate !== undefined && cur ? esc(Tx('SayAtAnHour1zfh', "at {} an hour", gbMoney(h.rate, cur))) : '', b.unpriced ? esc(Tx('SayHWithNoRate0lh2', "{} h with no rate", b.unpriced)) : ''].filter(Boolean).join(' · ')),
-      tile(Tx('SayTasksWithAFixedPayout', "{Tasks} with a fixed payout"), n(b.fixed.count), b.fixed.count ? prMoney(b.fixed.paid) : ''),
-      tile(Tx('SayReimbursements', "{Reimbursements}"), n(b.reimbursed.count), b.reimbursed.count ? prMoney(b.reimbursed.paid) : '')];
-    if (b.adjusted.count) parts.push(tile(Tx('SayAdjustments', "{Adjustments}"), n(b.adjusted.count), prMoney(b.adjusted.paid)));
-    if (b.rent) parts.push(tile(Tx('SayRent', "Rent"), '−' + esc(gbMoney(b.rent, cur)), ''));
-    parts.push(tile(Tx('SayTotal', "Total"), prMoney(h.net), ''));
-    return '<div class="prparts">' + parts.join('') + '</div>';
+  const prCount = (k, one, many) => k === 1 ? one : k ? many : '';
+  const prBrief = b => [prCount(b.fixed.count, Tx('Say1Task5avy', "1 {task}"), Tx('SayTasks3pk6', "{} {tasks}", n(b.fixed.count))), b.hours ? Tx('SayH37at', "{} h", b.hours) : ''].filter(Boolean).join(' · ');
+  // what one is paid, in parts, and what it comes to
+  function prParts(b) {
+    const tile = (label, value, note) => '<div><small>' + label + '</small><b>' + value + '</b>' + (note ? '<small class="dim">' + note + '</small>' : '') + '</div>', out = [];
+    if (b.fixed.count) out.push(tile(Hx('SayTasksWithAFixedPayout', "{Tasks} with a fixed payout"), prMoney(b.fixed.paid), n(b.fixed.count)));
+    if (b.hours) out.push(tile(Hx('SayHours', "Hours"), prMoney(b.hourly), esc(Tx('SayH37at', "{} h", b.hours)) + (b.unpriced ? ' · ' + Hx('SayHWithNoRate0lh2', "{} h with no rate", b.unpriced) : '')));
+    if (b.added.count) out.push(tile(Hx('SayPaidBesides', "Paid besides"), prMoney(b.added.paid), n(b.added.count))); if (b.off.count) out.push(tile(Hx('SayTakenOff', "Taken off"), prMoney(b.off.paid), n(b.off.count)));
+    return out.length ? '<div class="prparts">' + out.join('') + tile(Hx('SayTotal', "Total"), prMoney(b.net), '') + '</div>' : '';
   }
-  // every line of a payroll for one person: its tasks, reimbursements, adjustments and rent (`dated`: with the day of each)
-  function prLinesOf(r, s, dated) {
-    const day = t => dated && t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
-    const out = s.tasks.map(t => '<li><a href="/' + esc(t.hashtag) + '">' + esc(t.title) + '</a><span class="dim">' + esc([day(t.finished), t.custom ? Tx('SayH37at', "{} h", t.hours) + (t.amount === null ? ' · ' + Tx('SayNoRate0i0u', "no rate") : '') : t.split > 1 ? Tx('SaySharedBy7qrk', "shared by {}", n(t.split)) : ''].filter(Boolean).join(' · ')) + '</span><b>' + (t.amount === null ? '–' : esc(gbMoney(t.amount, t.cur))) + '</b></li>');
-    for (const x of s.expenses) out.push('<li><a href="/' + esc(x.hashtag) + '">' + esc(x.note) + '</a><span class="dim">' + esc([day(x.time), Tx('SayReimbursement9erj', "{reimbursement}")].filter(Boolean).join(' · ')) + '</span><b>' + esc(gbMoney(x.amount, x.cur)) + '</b></li>');
-    for (const x of s.adjustments) out.push('<li><a href="/' + esc(x.hashtag) + '">' + esc(x.note) + '</a><span class="dim">' + esc([day(x.time), Tx('SayAdjustment8t6n', "{adjustment}")].filter(Boolean).join(' · ')) + '</span><b>' + esc(gbMoney(x.amount, x.cur)) + '</b></li>');
-    if (s.rent) out.push('<li><span>' + Hx('SayRent', "Rent") + '</span><span></span><b>−' + esc(gbMoney(s.rent, r.currency && r.currency.code)) + '</b></li>');
+  // every line of a payroll for one person: the tasks, then what is paid or taken off besides
+  function prLinesOf(s) {
+    const day = t => (t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''), name = x => (x.hashtag ? '<a href="/' + esc(x.hashtag) + '">' + esc(x.title) + '</a>' : '<span class="dim">' + Hx('SayATaskYouMayNotOpen', "{A task} you may not open") + '</span>');
+    const out = s.tasks.map(t => '<li>' + name(t) + '<span class="dim">' + esc([day(t.at), t.custom ? Tx('SayH37at', "{} h", t.hours) + (t.amount === null ? ' · ' + Tx('SayNoRate0i0u', "no rate") : t.rate ? ' · ' + Tx('SayAtAnHour1zfh', "at {} an hour", gbMoney(t.rate, t.cur)) : '') : t.split > 1 ? Tx('SaySharedBy7qrk', "shared by {}", n(t.split)) : ''].filter(Boolean).join(' · ')) + '</span><b>' + (t.amount === null ? '–' : esc(gbMoney(t.amount, t.cur))) + '</b></li>');
+    for (const x of s.items) out.push('<li>' + name(x) + '<span class="dim">' + esc(x.every ? Tx('SayOnEveryPayroll4ktt', "on every {payroll}") : day(x.at)) + '</span><b' + (x.amount < 0 ? ' class="off"' : '') + '>' + esc(gbMoney(x.amount, x.cur)) + '</b></li>');
     return out.length ? '<ul class="prlines">' + out.join('') + '</ul>' : '<p class="dim">' + Hx('SayNothingInThisPeriod8iox', "Nothing in this period.") + '</p>';
   }
-  function prPeriodBar(r, tabKey) {
-    const p = r.period, freq = PR_FREQ()[r.settings.freq] || '';
-    const go = (start, label, ic) => '<a data-keep class="btn small line" href="' + esc(prUrl(r, { start, tab: tabKey })) + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(ic) + '</a>';
-    return '<div class="prper">' + go(p.before, Tx('SayEarlierPeriod', "Earlier period"), 'chevron-left')
-      + '<div class="prpt"><b>' + esc(prSpan(p)) + '</b><small class="dim">' + esc(freq) + (p.pay ? ' · ' + Hx('SayPaidOn0qd6', "paid on {}", esc(prDay(p.pay))) : '') + (p.current ? ' · ' + Hx('SayNow3bn6', "now") : '') + '</small></div>'
-      + go(p.after, Tx('SayLaterPeriod', "Later period"), 'chevron-right') + (p.current ? '' : '<a data-keep class="pfchip" href="' + esc(prUrl(r, { tab: tabKey })) + '">' + Hx('SayCurrentPeriod', "Current period") + '</a>') + '</div>';
+
+  /* ---------- a project's, for whoever runs it ---------- */
+  const prTeam = r => { pr.data = r; return appHead('Payroll', prTabs(r)) + '<div class="pf pr" data-prspace="' + esc(r.space.handle) + '">' + prHead(r) + (pr.tab === 'members' ? prMembers(r) : pr.tab === 'tasks' ? prTasks(r) : prPayroll(r)) + '</div>'; };
+  function prPeriodBar(r) {
+    const p = r.period, go = (start, label, ic) => start ? '<a data-keep class="btn small line" href="' + esc(prUrl(r, { start })) + '" aria-label="' + label + '" title="' + label + '">' + icon(ic) + '</a>' : '<span class="btn small line" aria-hidden="true" style="visibility:hidden">' + icon(ic) + '</span>';
+    return '<div class="prper">' + go(p.before, Hx('SayEarlierPeriod', "Earlier period"), 'chevron-left') + '<div class="prpt"><b>' + esc(prSpan(p)) + '</b><small class="dim">' + esc(prStands(p)) + '</small></div>' + go(p.after, Hx('SayLaterPeriod', "Later period"), 'chevron-right')
+      + (p.current ? '' : '<button type="button" class="btn small' + (p.paid ? ' line' : '') + '" data-prpaid="' + esc(p.start) + '" data-on="' + (p.paid ? '' : 1) + '">' + (p.paid ? Hx('SayNotPaidAfterAll', "Not paid after all") : icon('check') + ' ' + Hx('SayMarkAsPaid', "Mark as paid")) + '</button>') + '</div>';
   }
+  const prName = (r, h) => (r.people.find(x => x.handle === h) || { name: h }).name;
   function prPayroll(r) {
-    const p = r.period, people = new Map(r.people.map(x => [x.handle, x])), set = r.settings;
-    const state = p.added ? '<p class="prstate ok">' + icon('circle-check') + '<span>' + Hx('SayAddedAs7b2t', "Added as {}", '<a href="/' + esc(p.hashtag) + '">#' + esc(p.hashtag) + '</a>') + '</span></p>'
-      : set.saved ? '<p class="prstate">' + icon('circle-info') + '<span>' + Hx('SayThisIsAPreviewAddThisPayrollToAddReimburseme66sx', "This is a preview. Add this {payroll} to add {reimbursements} and {adjustments} to it.") + '</span><button type="button" class="btn small" data-pradd="' + esc(p.start) + '">' + Hx('SayAddThisPayroll', "Add this {payroll}") + '</button></p>'
-      : '<p class="prstate">' + icon('circle-info') + '<span>' + Hx('SayShownTwiceAMonthPaidOnThe22ndAndThe7thSaveTh6xjg', "Shown twice a month, paid on the 22nd and the 7th. Save the settings below to keep them and add each {payroll}.") + '</span></p>';
-    const totals = '<div class="prtot">' + (Object.keys(r.totals).length ? Object.entries(r.totals).map(([c, v]) => '<div><b>' + esc(gbMoney(v, c)) + '</b><small>' + Hx('SayToPayIn33te', "to pay in {}", esc(c)) + '</small></div>').join('') : '<div><b>' + esc(gbMoney(0, (r.currency && r.currency.code) || 'CAD')) + '</b><small>' + Hx('SayNothingToPayYet1ff9', "nothing to pay yet") + '</small></div>')
-      + '<div><b>' + n(r.sheet.filter(s => Object.values(s.net).some(v => v)).length) + '</b><small>' + Hx('SayOfPeoplePaid16av', "of {} people paid", n(r.people.length)) + '</small></div><div><b>' + n(r.tasks.length) + '</b><small>' + Hx('SayTasks1h66', "{tasks}") + '</small></div></div>';
-    const lines = s => prLinesOf(r, s, false);
-    const extra = s => { const t = {}; for (const x of [...s.expenses, ...s.adjustments]) t[x.cur] = (t[x.cur] || 0) + x.amount; return t; };
-    const rows = r.sheet.length ? '<div class="pftable prsheet"><table><thead><tr>' + menuHeads('PayrollColumns', { tasks: 'num', hours: 'num', extra: 'num', rent: 'num', pay: 'num' }) + '</tr></thead><tbody>'
-      + r.sheet.map(s => { const who = people.get(s.handle) || { name: s.handle };
-        return '<tr class="prrow" data-prperson="' + esc(s.handle) + '">' + menuCells('PayrollColumns', { person: '<th scope="row"><button type="button" class="prwho" aria-expanded="false">' + icon('chevron-right') + '<span>' + esc(who.name) + '</span></button><small class="dim">' + esc(menuSay('TeamRoles', who.kind === 'staff' ? 'staff' : who.role === 'admin' || who.role === 'maker' ? 'admin' : 'member')) + '</small></th>',
-          tasks: '<td class="num">' + n(s.tasks.filter(t => !t.custom).length) + '</td>', hours: '<td class="num">' + (s.hours ? s.hours : '<span class="dim">–</span>') + (s.unpriced ? ' <small class="bad" title="' + Hx('SayHoursWithNoHourlyRateSetOneInSpaceMembers646a', "Hours with no hourly rate: set one in {Space} {members}") + '">' + icon('circle-info') + '</small>' : '') + '</td>',
-          extra: '<td class="num">' + prMoney(extra(s)) + '</td>', rent: '<td class="num">' + (s.rent ? '−' + esc(gbMoney(s.rent, r.currency && r.currency.code)) : '<span class="dim">–</span>') + '</td>', pay: '<td class="num"><b>' + prMoney(s.net) + '</b></td>' }) + '</tr>'
-          + '<tr class="prmore" hidden><td colspan="' + menuChoices('PayrollColumns').length + '">' + lines(s) + '</td></tr>'; }).join('') + '</tbody></table></div>'
-      : '<p class="pad dim">' + Hx('SayNoOneIsInThisSpaceYetAddItsPeopleIn42u1', "No one is in this {space} yet. Add its people in {}.", '<a class="at" href="' + urlOf('spaces') + '">' + esc(W('Workspaces')) + '</a>') + '</p>';
-    const item = p.added && r.people.length ? '<form class="pradd" data-pritem="' + esc(p.hashtag) + '" autocomplete="off"><h3>' + Hx('SayAddAReimbursementOrAnAdjustment', "Add {a reimbursement} or {an adjustment}") + '</h3>'
-      + '<select name="person" required aria-label="' + Hx('SayPerson', "Person") + '"><option value="">' + Hx('SayWho1hsk', "Who…") + '</option>' + r.people.map(x => '<option value="' + esc(x.handle) + '">' + esc(x.name) + '</option>').join('') + '</select>'
-      + '<select name="kind" aria-label="' + esc(W('PayrollAdds')) + '">' + menuOpts('PayrollAdds', null) + '</select>'
-      + '<input name="amount" required inputmode="decimal" placeholder="' + Hx('SayAmountIn894i', "Amount in {}", esc((r.currency && r.currency.code) || '')) + '" aria-label="' + Hx('SayAmount', "Amount") + '"><input name="note" maxlength="120" placeholder="' + Hx('SayWhatItIsFor', "What it is for") + '" aria-label="' + Hx('SayWhatItIsFor', "What it is for") + '"><button class="btn small">' + Hx('SayAdd', "Add") + '</button>'
-      + '<p class="hint">' + Hx('SayAnAdjustmentCanBeNegativeToTakeAnAmountOff1h7i', "{An adjustment} can be negative, to take an amount off.") + '</p></form>' : '';
-    const freq = PR_FREQ(), weeks = set.freq === 'weekly' || set.freq === 'biweekly';
-    const settings = '<details class="prsettings"' + (set.saved ? '' : ' open') + '><summary>' + icon('gear') + Hx('SayPayrollSettings', "{Payroll} settings") + (set.saved ? ' <small class="dim">' + esc(menuSay('PayrollEvery', set.freq)) + '</small>' : '') + '</summary>'
-      + '<form data-prsettings autocomplete="off"><label><span>' + esc(W('PayrollEvery')) + '</span><select name="freq">' + Object.entries(freq).map(([k, v]) => '<option value="' + k + '"' + (set.freq === k ? ' selected' : '') + '>' + esc(v) + '</option>').join('') + '</select></label>'
-      + '<label data-prfor="semimonthly"' + (set.freq === 'semimonthly' ? '' : ' hidden') + '><span>' + Hx('SayThe1stTo15thIsPaidOnThe1v63', "The 1st to 15th is paid on the") + '</span><input name="pay0" type="number" min="16" max="31" value="' + esc(set.freq === 'semimonthly' ? set.pay[0] : 22) + '"></label>'
-      + '<label data-prfor="semimonthly"' + (set.freq === 'semimonthly' ? '' : ' hidden') + '><span>' + Hx('SayThe16thToTheEndIsPaidOnTheNextMonths7pai', "The 16th to the end is paid on the next month's") + '</span><input name="pay1" type="number" min="1" max="28" value="' + esc(set.freq === 'semimonthly' ? set.pay[1] : 7) + '"></label>'
-      + '<label data-prfor="monthly"' + (set.freq === 'monthly' ? '' : ' hidden') + '><span>' + Hx('SayAMonthIsPaidOnTheNextMonths5tgv', "A month is paid on the next month's") + '</span><input name="paym" type="number" min="1" max="28" value="' + esc(set.freq === 'monthly' ? set.pay[0] : 7) + '"></label>'
-      + '<label data-prfor="weeks"' + (weeks ? '' : ' hidden') + '><span>' + Hx('SayPaidThisManyDaysAfterAPeriodEnds', "Paid this many days after a period ends") + '</span><input name="payw" type="number" min="0" max="30" value="' + esc(weeks ? set.pay[0] : 7) + '"></label>'
-      + '<label data-prfor="weeks"' + (weeks ? '' : ' hidden') + '><span>' + Hx('SayAPeriodStartsOn', "A period starts on") + '</span><input name="anchor" type="date" value="' + esc(set.anchor || '') + '"></label>'
-      + '<label class="wide"><span>' + Hx('SayIntents', "{Intents}") + '</span><textarea name="notes" rows="2" maxlength="2000" placeholder="' + Hx('SayAnythingYourPayrollNeedsSaidOfIt', "Anything your {payroll} needs said of it") + '">' + esc(set.notes) + '</textarea></label>'
-      + '<div class="wide"><button class="btn small">' + Hx('SaySave', "Save") + '</button></div></form>'
-      + '<p class="hint">' + Hx('SayAPeriodIsAddedByHandOrByALoopThatReferencesI1q4n', "A period is added by hand, or by {a loop} that references {}: it adds each period once it has begun.", '<a class="at" href="/@PayrollNextPeriod">@PayrollNextPeriod</a>') + '</p></details>';
-    return prPeriodBar(r, 'payroll') + state + totals + rows + item + settings;
+    const people = new Map(r.people.map(x => [x.handle, x])), sums = Object.entries(r.totals).filter(([, v]) => v), tile = (b, small) => '<div><b>' + b + '</b><small>' + small + '</small></div>', count = r.sheet.reduce((t, s) => t + s.tasks.length, 0);
+    const totals = '<div class="prtot">' + (sums.length ? sums.map(([c, v]) => tile(esc(gbMoney(v, c)), Hx('SayToPayIn33te', "to pay in {}", esc(c)))).join('') : tile(esc(gbMoney(0, (r.currency && r.currency.code) || 'CAD')), Hx('SayNothingToPayYet1ff9', "nothing to pay yet"))) + tile(n(r.sheet.filter(s => Object.values(s.breakdown.net).some(v => v)).length), Hx('SayOfPeoplePaid16av', "of {} people paid", n(r.people.length))) + tile(n(count), count === 1 ? Hx('SayTask0a4e', "{task}") : Hx('SayTasks1h66', "{tasks}")) + '</div>';
+    const row = (x, what) => '<li><span class="ext"><a href="/' + esc(x.hashtag) + '"><b>' + esc(x.title) + '</b></a><small>' + esc([prName(r, x.who), ...what].filter(Boolean).join(' · ')) + '</small></span><span class="exa' + (x.amount < 0 ? ' off' : '') + '">' + esc(gbMoney(x.amount, x.cur)) + '</span>', act = (x, to, label, line) => '<button type="button" class="btn small' + (line ? ' line' : '') + '" data-prsays="' + to + '" data-item="' + esc(x.hashtag) + '">' + label + '</button>';
+    const waits = r.waiting.length ? '<h3 class="prh3">' + Hx('SayWaitingForApproval', "Waiting for approval") + ' <small>' + n(r.waiting.length) + '</small></h3><ul class="prit">' + r.waiting.map(x => row(x, [tmStamp(x.at), x.every ? Tx('SayOnEveryPayroll4ktt', "on every {payroll}") : '']) + (x.can ? '<span class="exdo">' + act(x, 'approve', icon('check') + ' ' + Hx('SayApprove', "Approve")) + act(x, 'decline', Hx('SayDecline', "Decline"), true) + '</span>' : '<small class="dim">' + Hx('SayApprovedByWhoeverRunsASpaceAboveYours9c13', "approved by whoever runs {a space} above yours") + '</small>') + '</li>').join('') + '</ul>' : '';
+    const sheet = r.sheet.length ? '<div class="pftable prsheet"><table><thead><tr>' + menuHeads('PayrollColumns', { tasks: 'num', hours: 'num', extra: 'num', rent: 'num', pay: 'num' }) + '</tr></thead><tbody>' + [...r.sheet].sort((a, b) => prName(r, a.handle).localeCompare(prName(r, b.handle))).map(s => { const b = s.breakdown;
+        return '<tr class="prrow">' + menuCells('PayrollColumns', { person: '<th scope="row"><button type="button" class="prwho" aria-expanded="false">' + icon('chevron-right') + '<span>' + esc(prName(r, s.handle)) + '</span></button></th>', tasks: '<td class="num">' + (b.fixed.count || '<span class="dim">–</span>') + '</td>',
+          hours: '<td class="num">' + (b.hours || '<span class="dim">–</span>') + (b.unpriced ? ' <small class="bad" title="' + Hx('SayHoursWithNoHourlyRateSetOneInSpaceMembers646a', "Hours with no hourly rate: set one in {Space} {members}") + '">' + icon('circle-info') + '</small>' : '') + '</td>', extra: '<td class="num">' + prMoney(b.added.paid) + '</td>', rent: '<td class="num">' + prMoney(b.off.paid) + '</td>', pay: '<td class="num"><b>' + prMoney(b.net) + '</b></td>' }) + '</tr>'
+          + '<tr class="prmore" hidden><td colspan="' + menuChoices('PayrollColumns').length + '">' + prLinesOf(s) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+      : '<p class="pad dim">' + Hx('SayNothingCountsForTheseDaysYetATaskCountsOnceI06k8', "Nothing counts for these days yet. {A task} counts once it is finished, and {an expense} once it is approved.") + '</p>';
+    const every = r.every.length ? '<h3 class="prh3">' + Hx('SayOnEveryPayroll', "On every {payroll}") + ' <small>' + n(r.every.length) + '</small></h3><ul class="prit">' + r.every.map(x => row(x, [x.first ? Tx('SayFrom372w', "from {}", prDay(x.first)) : '', x.last ? Tx('SayTo8yns', "to {}", prDay(x.last)) : '']) + '<span class="exdo">' + act(x, 'stop', Hx('SayStop', "Stop"), true) + '</span></li>').join('') + '</ul>' : '';
+    const some = (list, head, say) => list.length ? '<details class="prsettings"><summary>' + icon('circle-info') + head + '</summary><p class="hint">' + say + '</p><ul class="prlines">' + list.map(t => '<li>' + (t.hashtag ? '<a href="/' + esc(t.hashtag) + '">' + esc(t.title) + '</a>' : '<span class="dim">' + Hx('SayATaskYouMayNotOpen', "{A task} you may not open") + '</span>') + '<span class="dim">' + esc([t.due ? prDay(t.due.slice(0, 10)) : '', t.who.join(', ')].filter(Boolean).join(' · ')) + '</span><b>' + esc(gbMoney(t.amount, t.cur)) + '</b></li>').join('') + '</ul></details>' : '';
+    const left = some(r.left, r.left.length === 1 ? Hx('Say1TaskDueInTheseDaysIsNotFinished91dc', "1 {task} due in these days is not finished") : Hx('SayTasksDueInTheseDaysAreNotFinished7h1t', "{} {tasks} due in these days are not finished", n(r.left.length)), Hx('SayEachIsPaidOnceItIsFinishedWithThePayrollOfTh9f65', "Each is paid once it is finished, with the {payroll} of the day it is.")) + some(r.unsure, Hx('SayNotCountedWhoeverWroteThePayoutDoesNotRunIts79uv', "{} not counted: whoever wrote the payout does not run its {space}", n(r.unsure.length)), Hx('SayWriteThePayoutAgainInTheTaskToHaveItCount9dc7', "Write the payout again in the {task} to have it count."));
+    return prPeriodBar(r) + totals + waits + sheet + '<div class="pradds"><button type="button" class="btn small line" data-prnew>' + icon('plus') + ' ' + Hx('SayPayOrTakeOffAnAmount', "Pay or take off an amount") + '</button></div><div id="pradd">' + (pr.add ? prForm(r) : '') + '</div>' + every + left + prSettings(r) + prMore(r);
   }
+  // an amount paid to somebody or taken off, once or on every payroll
+  function prForm(r) {
+    const code = esc((r.currency && r.currency.code) || ''), f = (label, inside) => '<label><span>' + label + '</span>' + inside + '</label>';
+    return '<form class="prform" data-pritem autocomplete="off">' + f(Hx('SayPerson', "Person"), '<select class="field" name="person" required><option value="">' + Hx('SayWho1hsk', "Who…") + '</option>' + r.people.map(x => '<option value="' + esc(x.handle) + '">' + esc(x.name) + '</option>').join('') + '</select>')
+      + f(esc(W('PayrollAdds')), '<select class="field" name="way" required><option value="">' + Hx('SayChoose6573', "Choose…") + '</option>' + menuChoices('PayrollAdds').map(e => '<option value="' + e.key + '">' + esc(e.name) + '</option>').join('') + '</select>') + f(Hx('SayAmountIn894i', "Amount in {}", code), '<input class="field" name="amount" required inputmode="decimal" placeholder="0.00">') + f(Hx('SayWhatItIsFor', "What it is for"), '<input class="field" name="note" required maxlength="120" placeholder="' + Hx('SayRentForExample3e6u', "Rent, for example") + '">')
+      + f(esc(W('PayrollOften')), '<select class="field" name="often">' + menuChoices('PayrollOften').map(e => '<option value="' + e.key + '">' + esc(e.name) + '</option>').join('') + '</select>') + '<span class="prspan" data-prwhile hidden>' + f(Hx('SayFromTheDay', "From the day"), '<input class="field" type="date" name="first" value="' + esc(r.period.start) + '">') + f(Hx('SayToTheDayIfAny84l8', "To the day, if any"), '<input class="field" type="date" name="last">') + '</span>'
+      + '<div class="exgo"><button class="btn small">' + Hx('SayAdd', "Add") + '</button><button type="button" class="btn small line" data-prnew>' + Hx('SayCancel', "Cancel") + '</button></div></form>';
+  }
+  // how often it is paid, while no skill says it: what is chosen is written as one
+  function prSettings(r) {
+    const set = r.set, freq = PR_FREQ(); if (set.skill) return '';
+    const num = (key, name, label, min, max, v) => '<label data-prfor="' + key + '"' + (key === set.freq ? '' : ' hidden') + '><span>' + label + '</span><input class="field" name="' + name + '" type="number" min="' + min + '" max="' + max + '" value="' + v + '"></label>';
+    return '<details class="prsettings"><summary>' + icon('gear') + Hx('SayHowOftenItIsPaid', "How often it is paid") + '</summary><p class="hint">' + Hx('SayWhatYouChooseIsWrittenAsASkillOfThisSpaceWhi09dt', "What you choose is written as {a skill} of this {space}, which the {payrolls} of the {spaces} under it follow too.") + '</p><form data-prskill autocomplete="off"><label><span>' + esc(W('PayrollEvery')) + '</span><select class="field" name="freq">' + Object.entries(freq).map(([k, v]) => '<option value="' + k + '"' + (set.freq === k ? ' selected' : '') + '>' + esc(v) + '</option>').join('') + '</select></label>'
+      + num('semimonthly', 'pay0', Hx('SayThe1stTo15thIsPaidOnThe1v63', "The 1st to 15th is paid on the"), 16, 31, 22) + num('semimonthly', 'pay1', Hx('SayThe16thToTheEndIsPaidOnTheNextMonths7pai', "The 16th to the end is paid on the next month's"), 1, 28, 7) + num('monthly', 'paym', Hx('SayAMonthIsPaidOnTheNextMonths5tgv', "A month is paid on the next month's"), 1, 28, 7) + num('weeks', 'payw', Hx('SayPaidThisManyDaysAfterAPeriodEnds', "Paid this many days after a period ends"), 0, 30, 7)
+      + '<label data-prfor="weeks" hidden><span>' + Hx('SayAPeriodStartsOn', "A period starts on") + '</span><input class="field" name="anchor" type="date"></label><div class="wide"><button class="btn small">' + Hx('SaySave', "Save") + '</button></div></form></details>';
+  }
+  const prStart = others => { const can = others.filter(x => x.code); return can.length ? '<form class="prform" data-prstart><label><span>' + Hx('SayStartAPayrollFor', "Start {a payroll} for") + '</span><select class="field" name="space">' + can.map(x => '<option value="' + esc(x.handle) + '">' + esc(x.name) + ' (' + esc(x.code) + ')</option>').join('') + '</select></label><div class="exgo"><button class="btn small">' + Hx('SayStart', "Start") + '</button></div></form>' : others.length ? '<p class="hint pad">' + Hx('SayAPayrollPaysInTheCurrencyOfItsSpaceChooseOne2eu2', "{A payroll} pays in the currency of its {space}: choose one in {} first.", '<a class="at" href="' + urlOf('spaces') + '">' + esc(W('Workspaces')) + '</a>') + '</p>' : ''; };
+  const prMore = r => '<details class="prsettings"><summary>' + icon('gear') + Hx('SayWhichSpacesHaveAPayroll', "Which {spaces} have {a payroll}") + '</summary>' + prStart(r.others) + '<p class="hint">' + Hx('SayEndingThisPayrollShowsItToNobodyAnyMoreWhatI2qfe', "Ending this {payroll} shows it to nobody any more. What it paid stays on {Mench}.") + '</p><button type="button" class="btn small line" data-prend>' + Hx('SayEndThePayrollOf5nyt', "End the {payroll} of {}", esc(r.space.name)) + '</button></details>';
   function prMembers(r) {
-    const cur = (r.currency && r.currency.code) || '';
-    const rows = r.people.map(x => '<tr>' + menuCells('PayrollTeamColumns', { person: '<th scope="row"><a href="/@' + esc(x.handle) + '">' + esc(x.name) + '</a>' + (x.job ? '<small class="dim">' + esc(x.job) + '</small>' : '') + '</th>',
-      in: '<td>' + esc(menuSay('TeamRoles', x.kind === 'staff' ? 'staff' : x.role === 'admin' ? 'admin' : 'member')) + (x.kind === 'staff' && x.via && x.via.length ? ' <small class="dim">' + esc(x.via.map(v => '@' + v).join(', ')) + '</small>' : '') + '</td>',
-      rate: '<td><input class="prnum" data-prrate="' + esc(x.handle) + '" inputmode="decimal" value="' + (x.rate === null ? '' : esc(x.rate)) + '" placeholder="–" aria-label="' + Hx('SayHourlyRateOf52p4', "Hourly rate of {}", esc(x.name)) + '"></td>',
-      rent: '<td><input class="prnum" data-prrent="' + esc(x.handle) + '" inputmode="decimal" value="' + (x.rent === null ? '' : esc(x.rent)) + '" placeholder="–" aria-label="' + Hx('SayRentOf967u', "Rent of {}", esc(x.name)) + '"></td>' }) + '</tr>').join('');
-    return (r.people.length ? '<div class="pftable prmembers"><table><thead><tr>' + menuPairs('PayrollTeamColumns').map(([k, name]) => '<th scope="col">' + name + (cur && (k === 'rate' || k === 'rent') ? ' (' + esc(cur) + ')' : '') + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
-        : '<p class="pad dim">' + Hx('SayNoOneIsInThisSpaceYet38qq', "No one is in this {space} yet.") + '</p>')
-      + '<p class="hint pad">' + Hx('SayTheRatePaysTheTimeLoggedOnTasksWithNoFixedPa5zms', "The rate pays the time logged on {tasks} with no fixed payout; the rent is taken off every {payroll}. A change is saved when you leave the box. {Members} and staff are added in {}.", '<a class="at" href="' + urlOf('spaces') + '">' + esc(W('Workspaces')) + '</a>') + '</p>';
+    const cur = (r.currency && r.currency.code) || '', every = h => { const out = {}; for (const x of r.every) if (x.who === h) out[x.cur] = Math.round(((out[x.cur] || 0) + x.amount) * 100) / 100; return out; };
+    return (r.people.length ? '<div class="pftable prmembers"><table><thead><tr>' + menuPairs('PayrollTeamColumns').map(([k, name]) => '<th scope="col">' + name + (cur && (k === 'rate' || k === 'rent') ? ' (' + esc(cur) + ')' : '') + '</th>').join('') + '</tr></thead><tbody>' + r.people.map(x => '<tr>' + menuCells('PayrollTeamColumns', { person: '<th scope="row"><a href="/@' + esc(x.handle) + '">' + esc(x.name) + '</a></th>',
+        in: '<td>' + (x.in ? esc(r.space.name) : '<span class="dim">' + Hx('SayInNoSpaceOfIt796z', "in no {space} of it") + '</span>') + '</td>', rate: '<td><input class="prnum" data-prrate="' + esc(x.handle) + '" inputmode="decimal" value="' + (x.rate === null ? '' : esc(x.rate)) + '" placeholder="–" aria-label="' + Hx('SayHourlyRateOf52p4', "Hourly rate of {}", esc(x.name)) + '"></td>', rent: '<td>' + prMoney(every(x.handle)) + '</td>' }) + '</tr>').join('') + '</tbody></table></div>' : '<p class="pad dim">' + Hx('SayNoOneIsInThisSpaceYet38qq', "No one is in this {space} yet.") + '</p>')
+      + '<p class="hint pad">' + Hx('SayTheRatePaysTheTimeLoggedOnTasksWithNoFixedPa1d14', "The rate pays the time logged on {tasks} with no fixed payout. A change is saved when you leave the box, and counts for every {payroll} that is not closed yet. Everyone in this {space} and in the {spaces} under it is here: add and take out people in {}.", '<a class="at" href="' + urlOf('spaces') + '">' + esc(W('Workspaces')) + '</a>') + '</p>';
   }
+  // the tasks a payroll is made of, by the person or by the project they are in
   function prTasks(r) {
-    const people = new Map(r.people.map(x => [x.handle, x])), chip = (v, label) => '<button type="button" class="pfchip' + (pr.by === v ? ' on' : '') + '" data-prby="' + v + '"' + (pr.by === v ? ' aria-pressed="true"' : '') + '>' + esc(label) + '</button>';
-    const periods = r.periods.length ? '<label class="prpick"><span>' + Hx('SayPayroll', "{Payroll}") + '</span><select data-prperiod>' + (r.periods.some(x => x.start === r.period.start) ? '' : '<option value="' + esc(r.period.start) + '" selected>' + esc(prSpan(r.period)) + ' (' + Hx('SayNotAdded44ls', "not added") + ')</option>')
-      + r.periods.map(x => '<option value="' + esc(x.start) + '"' + (x.start === r.period.start ? ' selected' : '') + '>' + esc(prSpan(x)) + '</option>').join('') + '</select></label>' : '';
-    const bar = prPeriodBar(r, 'tasks') + '<div class="pfrow prby">' + periods + menuChoices('PayrollTasksBy').map(e => chip(e.key, e.name)).join('') + '</div>';
-    if (!r.tasks.length) return bar + '<p class="pad dim">' + Hx('SayNoTaskOfThisSpacesPeopleWasFinishedOrLoggedI9ln6', "No {task} of this {space}'s people was finished or logged in this period.") + '</p>';
-    const groups = new Map(), add = (key, label, t, cur, v) => { const g = groups.get(key) || { label, tasks: [], total: {} }; if (!g.tasks.includes(t)) g.tasks.push(t); if (cur && v) g.total[cur] = Math.round(((g.total[cur] || 0) + v) * 100) / 100; groups.set(key, g); };
-    if (pr.by === 'group') for (const t of r.tasks) { const g = t.group ? t.group.handle : ''; const cur = t.payout ? t.payout.cur : (r.currency && r.currency.code); let v = t.payout ? t.payout.amount : 0;
-      if (!t.payout) for (const s of r.sheet) for (const x of s.tasks) if (x.hashtag === t.hashtag && x.amount) v += x.amount;
-      add(g, t.group ? t.group.name : Tx('SayInNoGroup', "In no group"), t, cur, v); }
-    else for (const s of r.sheet) for (const x of s.tasks) { const t = r.tasks.find(y => y.hashtag === x.hashtag); if (t) add(s.handle, (people.get(s.handle) || { name: s.handle }).name, t, x.cur, x.amount || 0); }
-    const list = [...groups.values()].sort((a, b) => b.tasks.length - a.tasks.length);
-    const taskRow = t => '<tr><th scope="row"><a href="/' + esc(t.hashtag) + '">' + esc(t.title) + '</a></th><td>' + esc(t.payees.map(h => (people.get(h) || { name: h }).name).join(', ')) + '</td><td>' + (t.finished ? esc(new Date(t.finished).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) : '<span class="dim">' + Hx('SayLogged5vzv', "logged") + '</span>') + '</td>'
-      + '<td class="num">' + (t.payout ? esc(gbMoney(t.payout.amount, t.payout.cur)) : t.hours ? Hx('SayH37at', "{} h", t.hours) : '<span class="dim">–</span>') + '</td></tr>';
-    return bar + list.map(g => '<section class="prgrp"><h3><span>' + esc(g.label) + ' <small class="dim">' + n(g.tasks.length) + '</small></span><b>' + prMoney(g.total) + '</b></h3><div class="pftable"><table><tbody>' + g.tasks.map(taskRow).join('') + '</tbody></table></div></section>').join('');
+    const chip = (v, label) => '<button type="button" class="pfchip' + (pr.by === v ? ' on' : '') + '" data-prby="' + v + '"' + (pr.by === v ? ' aria-pressed="true"' : '') + '>' + esc(label) + '</button>', bar = prPeriodBar(r) + '<div class="pfrow prby">' + menuChoices('PayrollTasksBy').map(e => chip(e.key, e.name)).join('') + '</div>';
+    const all = r.sheet.flatMap(s => s.tasks.map(t => ({ ...t, name: prName(r, s.handle) }))); if (!all.length) return bar + '<p class="pad dim">' + Hx('SayNoTaskWasFinishedInTheseDaysAndNoTimeLogged4q0a', "No {task} was finished in these days, and no time logged.") + '</p>';
+    const groups = new Map(); for (const t of all) { const key = pr.by === 'group' ? (t.place ? t.place.name : Tx('SayInNoGroup', "In no group")) : t.name, g = groups.get(key) || groups.set(key, { tasks: [], sum: {} }).get(key); g.tasks.push(t); if (t.amount) g.sum[t.cur] = Math.round(((g.sum[t.cur] || 0) + t.amount) * 100) / 100; }
+    return bar + [...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([name, g]) => '<section class="prgrp"><h3><span>' + esc(name) + ' <small class="dim">' + n(g.tasks.length) + '</small></span><b>' + prMoney(g.sum) + '</b></h3>' + prLinesOf({ tasks: g.tasks, items: [] }) + '</section>').join('');
   }
+
+  const prSend = async (box, body, said) => { const r = await post('/api/payroll', { space: box.dataset.prspace, ...body }).catch(() => null); if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return null; } if (said) toast(said); return r; };
   document.addEventListener('click', async e => {
-    if (!e.target.closest || !e.target.closest('.pr')) return;
-    const by = e.target.closest('[data-prby]'), who = e.target.closest('.prwho'), add = e.target.closest('[data-pradd]');
+    const box = e.target.closest && e.target.closest('.pr'); if (!box) return; const at = s => e.target.closest(s), fold = at('.prhrow'), who = at('.prwho'), by = at('[data-prby]'), says = at('[data-prsays]'), paid = at('[data-prpaid]');
     if (by) { e.preventDefault(); pr.by = by.dataset.prby; return render(); }
-    if (who) { const row = who.closest('tr'), more = row.nextElementSibling, open = who.getAttribute('aria-expanded') !== 'true'; who.setAttribute('aria-expanded', open); if (more) more.hidden = !open; return; }
-    const hrow = e.target.closest('.prhrow');
-    if (hrow) { const more = hrow.nextElementSibling, open = hrow.getAttribute('aria-expanded') !== 'true'; hrow.setAttribute('aria-expanded', open); if (more) more.hidden = !open; return; }
-    if (add) {
-      e.preventDefault(); add.disabled = true;
-      const r = await post('/api/payroll', { do: 'period', space: e.target.closest('.pr').dataset.prspace, start: add.dataset.pradd }).catch(() => null);
-      if (!r || !r.ok) { add.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-      toast(r.already ? Tx('SayThisPayrollWasAddedAlready', "This {payroll} was added already") : Tx('SayPayrollAdded', "{Payroll} added")); render();
-    }
+    if (who || fold) { const b = who || fold, more = who ? who.closest('tr').nextElementSibling : fold.nextElementSibling, open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', open); if (more) more.hidden = !open; return; }
+    if (at('[data-prnew]')) { e.preventDefault(); pr.add = !pr.add; $('pradd').innerHTML = pr.add ? prForm(pr.data) : ''; const f = pr.add && $('pradd').querySelector('select'); if (f) f.focus(); return; }
+    if (says) { e.preventDefault(); const to = says.dataset.prsays; if (to === 'stop' && !(await sure(Tx('SayStopThisOnEveryPayrollThatIsNotClosedYet52bj', "Stop this on every {payroll} that is not closed yet?"), Tx('SayStop', "Stop"), says.closest('li').querySelector('b').textContent))) return; says.disabled = true; const r = await prSend(box, { do: 'decide', item: says.dataset.item, to }, to === 'approve' ? Tx('SayApproved', "Approved") : to === 'stop' ? Tx('SayStopped', "Stopped") : Tx('SayDeclined', "Declined")); says.disabled = false; if (r) render(); return; }
+    if (paid) { e.preventDefault(); const on = !!paid.dataset.on, x = pr.data; if (on && !(await sure(Tx('SayMarkThePayrollOfAsPaid4y2u', "Mark the {payroll} of {} as paid?", prSpan(x.period)), Tx('SayMarkAsPaid', "Mark as paid"), Tx('SayWhatIsApprovedOrChangedAfterThisCountsOnTheN0ez3', "What is approved or changed after this counts on the next one."), true))) return; paid.disabled = true; const r = await prSend(box, { do: 'paid', start: paid.dataset.prpaid, on }, on ? Tx('SayMarkedAsPaid', "Marked as paid") : Tx('SaySaved', "Saved")); paid.disabled = false; if (r) render(); return; }
+    if (at('[data-prend]')) { e.preventDefault(); if (!(await sure(Tx('SayEndThisPayroll24dz', "End this {payroll}?"), Tx('SayEndIt', "End it"), Tx('SayNobodySeesItAnyMoreAndNothingMoreIsPaidByIt15yv', "Nobody sees it any more, and nothing more is paid by it.")))) return; if (await prSend(box, { do: 'end', confirmed: true }, Tx('SayEnded', "Ended"))) { history.pushState(null, '', appOn('payroll')); render(); } }
   });
   document.addEventListener('change', async e => {
-    if (!e.target.closest) return;
-    const box = e.target.closest('.pr'); if (!box) return;
-    const freq = e.target.closest('[data-prsettings] select[name="freq"]');
-    if (freq) { const f = freq.value, k = f === 'weekly' || f === 'biweekly' ? 'weeks' : f; for (const l of box.querySelectorAll('[data-prfor]')) l.hidden = l.dataset.prfor !== k; return; }
-    const chosen = e.target.closest('[data-prspaces]');
-    if (chosen) { history.pushState(null, '', prUrl({ space: { handle: chosen.value } })); return render(); }
-    const period = e.target.closest('[data-prperiod]');
-    if (period) { const a = new URLSearchParams(location.search); a.set('start', period.value); a.set('view', 'tasks'); history.replaceState(null, '', location.pathname + '?' + a); return render(); }
-    const rate = e.target.closest('[data-prrate]'), rent = e.target.closest('[data-prrent]'), el = rate || rent; if (!el) return;
-    el.disabled = true;
-    const r = await post('/api/payroll', { do: 'person', space: box.dataset.prspace, person: rate ? rate.dataset.prrate : rent.dataset.prrent, [rate ? 'rate' : 'rent']: el.value }).catch(() => null);
-    el.disabled = false;
-    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    toast(Tx('SaySaved', "Saved"));
+    const box = e.target.closest && e.target.closest('.pr'); if (!box) return; const t = e.target;
+    if (t.name === 'freq' && t.closest('[data-prskill]')) { const k = t.value === 'weekly' || t.value === 'biweekly' ? 'weeks' : t.value; for (const l of box.querySelectorAll('[data-prfor]')) l.hidden = l.dataset.prfor !== k; return; }
+    if (t.name === 'often' && t.closest('[data-pritem]')) { t.form.querySelector('[data-prwhile]').hidden = t.value !== 'every'; return; }
+    if (t.matches('[data-prrate]')) { t.disabled = true; const r = await prSend(box, { do: 'rate', person: t.dataset.prrate, rate: t.value }, Tx('SaySaved', "Saved")); t.disabled = false; if (r) for (const x of pr.data.people) if (x.handle === t.dataset.prrate) x.rate = t.value.trim() ? Number(t.value) || null : null; }
   });
   document.addEventListener('submit', async e => {
-    const f = e.target.closest && e.target.closest('[data-prsettings], [data-pritem]'); if (!f) return;
-    e.preventDefault(); const box = f.closest('.pr'), b = f.querySelector('button'); b.disabled = true;
-    const v = k => f.elements[k] ? f.elements[k].value : '';
-    let body;
-    if (f.matches('[data-prsettings]')) { const fr = v('freq'); body = { do: 'settings', space: box.dataset.prspace, freq: fr, pay: fr === 'semimonthly' ? v('pay0') + ',' + v('pay1') : fr === 'monthly' ? v('paym') : v('payw'), anchor: v('anchor'), notes: v('notes') }; }
-    else body = { do: 'item', space: box.dataset.prspace, period: f.dataset.pritem, person: v('person'), kind: v('kind'), amount: v('amount'), note: v('note') };
-    const r = await post('/api/payroll', body).catch(() => null);
-    if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    toast(body.do === 'settings' ? Tx('SaySaved', "Saved") : Tx('SayAdded', "Added")); render();
+    const f = e.target.closest && e.target.closest('[data-prskill], [data-pritem], [data-prstart]'); if (!f || !f.closest('.pr')) return; e.preventDefault(); const box = f.closest('.pr'), b = f.querySelector('button'), v = k => (f.elements[k] ? f.elements[k].value : ''); b.disabled = true; let r;
+    if (f.matches('[data-prstart]')) { r = await prSend(box, { do: 'start', space: v('space') }, Tx('SayStarted', "Started")); if (r) history.pushState(null, '', appOn('payroll', '@' + v('space'))); }
+    else if (f.matches('[data-prskill]')) { const fr = v('freq'); r = await prSend(box, { do: 'skill', freq: fr, pay: fr === 'semimonthly' ? v('pay0') + ',' + v('pay1') : fr === 'monthly' ? v('paym') : v('payw'), anchor: v('anchor') }, Tx('SaySaved', "Saved")); }
+    else { r = await prSend(box, { do: 'item', person: v('person'), off: v('way') === 'off', amount: v('amount'), note: v('note'), every: v('often') === 'every', first: v('often') === 'every' ? v('first') : '', last: v('often') === 'every' ? v('last') : '' }, Tx('SayAdded', "Added")); if (r) pr.add = false; }
+    b.disabled = false; if (r) render();
   });
-

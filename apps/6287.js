@@ -98,19 +98,20 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
      then it is closed to everyone, with all it does, until it is taken out of there. One under a superpower is open to whoever was given it (rights.js). What this code draws nothing
      of, and stands in no group, is no app of this Mench. Read when a chain changes any of it, and kept: every menu asks */
   const GROUPS = new Map(Object.entries(MENUS.AppStoreGroups).filter(([k]) => k !== '_').map(([k, b]) => [b.toLowerCase(), k]));
-  // what else the ledger says of an app by listing it: the tabs that are apps by themselves too, those that are there only while they have something, the apps an intent that names them begins (its button Start
+  // what else the ledger says of an app by listing it: the tabs that are apps by themselves too, those that are there only while they have something (or for whoever has the key action their link names), the apps an intent that names them begins (its button Start
   // opens the app, where it leads nowhere further), and those that open on an intent or on an entity
   const LISTS = { alone: 'TabsThatStandAlone', any: 'TabsWhileThereAreAny', begins: 'AppsAnIntentBegins', intent: 'AppsThatOpenOnAnIntent', entity: 'AppsThatOpenOnAnEntity' };
   const typed = app => Object.keys(KEYS[ROWS[app].toLowerCase()] || {});
-  let stand = { group: new Map(), gated: new Set(), tabs: tabsOf(Object.keys(ROWS).map(app => [app, typed(app)])), alone: new Set(), any: new Set(), begins: new Set(), on: { intent: new Map(), entity: new Map() } };
+  let stand = { group: new Map(), gated: new Set(), tabs: tabsOf(Object.keys(ROWS).map(app => [app, typed(app)])), alone: new Set(), any: new Map(), begins: new Set(), on: { intent: new Map(), entity: new Map() } };
   const lookApps = async () => { stand = await made('where each app stands', async () => {
     const ids = await born.idsOf(q, [...GROUPS.keys(), ...Object.values(ROWS), ...Object.values(LISTS)]), idOf = h => Number(ids[h.toLowerCase()]) || 0, keyOf = new Map([...GROUPS].filter(([b]) => ids[b]).map(([b, k]) => [Number(ids[b]), k])), powers = (await mench.entities(q, { if: `${born.BORN('u')} LIKE 'superpowerof%'` }, 'u.id')).map(r => Number(r.id));
     const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: [...new Set([...keyOf.keys(), ...powers, ...[...Object.values(ROWS), ...Object.values(LISTS)].map(idOf)])].filter(Boolean), type: pub.INCLUDE, alone: true }, `${born.BORN('u')} AS born, l.entity_in AS at, l.value`, ledgerOrder.UNDER('l'));
     const under = h => rows.filter(r => idOf(h) && Number(r.at) === idOf(h)), names = h => new Set(under(h).map(r => r.born)), takes = h => new Map(under(h).map(r => [r.born, isRef(r.value) ? Number(String(r.value).slice(1)) : 0]));
+    const any = takes(LISTS.any), seers = [...any.values()].filter(Boolean), keys = new Map((seers.length ? await mench.entities(q, { id: seers }, `u.id, ${born.BORN('u')} AS born`) : []).map(r => [Number(r.id), r.born]));
     return { group: new Map(rows.filter(r => keyOf.has(Number(r.at))).map(r => [r.born, keyOf.get(Number(r.at))])), gated: new Set(rows.filter(r => powers.includes(Number(r.at))).map(r => r.born)),
-      tabs: tabsOf(Object.keys(ROWS).map(app => [app, idOf(ROWS[app]) ? under(ROWS[app]).map(r => r.born) : typed(app)])), alone: names(LISTS.alone), any: names(LISTS.any), begins: names(LISTS.begins), on: { intent: takes(LISTS.intent), entity: takes(LISTS.entity) } }; }); };
-  /** what the page is told of it, with every other name: the menu of tabs of each app, and which tabs stand alone or only while they have something */
-  const tabsNow = () => ({ rows: ROWS, alone: [...stand.alone], any: [...stand.any] });
+      tabs: tabsOf(Object.keys(ROWS).map(app => [app, idOf(ROWS[app]) ? under(ROWS[app]).map(r => r.born) : typed(app)])), alone: names(LISTS.alone), any: new Map([...any].map(([b, id]) => [b, keys.get(id) || ''])), begins: names(LISTS.begins), on: { intent: takes(LISTS.intent), entity: takes(LISTS.entity) } }; }); };
+  /** what the page is told of it, with every other name: the menu of tabs of each app, and which tabs stand alone or only while they have something (`sees`: the key action that sees one always) */
+  const tabsNow = () => ({ rows: ROWS, alone: [...stand.alone], any: [...stand.any.keys()], sees: Object.fromEntries([...stand.any].filter(x => x[1])) });
   const isOpen = b => (stand.group.get(b) || 'live') === 'live';
   // why an app is shut to somebody, in words, or ''. Whoever is not signed in is told to sign in, where they come to
   const shutTo = (me, b) => (!b ? '' : !isOpen(b) ? Sx('SayThisAppIsClosedForNow', "This {app} is closed for now") : me && stand.gated.has(b) && !opens(me, b) ? refused() : '');

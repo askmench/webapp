@@ -1,111 +1,48 @@
-// Expenses (apps/7703504.js): what somebody paid for a home, written as they say it, and listed with whose it is and how it is paid back.
+// Expenses (apps/7703504.js): what somebody paid for a home, for the payroll of that home's country, with whose it is and how it stands. What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), make = require('./7703504'), spaces = require('../spaces');
-const { inert, MOST } = make;
-let passed = 0, waiting = [];
-const t = (name, fn) => waiting.push(Promise.resolve().then(fn).then(() => passed++, e => { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; }));
+const { MOST } = make; let passed = 0; const t = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
-class Say extends Error {}
-const ME = { id: 77, handle: 'Cleaner' };
-const SPACE = { id: 500, handle: 'SuperhostManagement', name: 'Superhost Management', cover: '' };
-const CAD = { id: 41, handle: 'CanadianDollars', name: 'Canadian dollars', code: 'CAD' }, USD = { id: 42, handle: 'USDollars', name: 'US dollars', code: 'USD' };
-const LISTINGS = [{ h: 'Listing1', t: 'Cambie Studio', nick: 'Cambie Studio', title: 'Bright studio', address: '1 Cambie St, Vancouver, BC', parent: '' },
-  { h: 'Listing2', t: 'Main 2B', nick: 'Main 2B', title: '', address: '2 Main St, Vancouver, BC', parent: '' }];
-// `rows`: the expenses the ledger holds, as they are read; `runs`: whether the member runs the space; `pays`: the payrolls of a space
-const named = [[31, 'PayrollExpense', 'Reimbursement'], [41, 'CanadianDollars', 'Canadian dollars'], [61, 'Listing1', 'Listing'], [9001, 'receipt1', 'Receipt'], [77, 'Cleaner', 'Cleaner'], [78, 'Ann', 'Ann'], [79, 'Owner', 'Owner']].map(([id, handle, name]) => ({ id, handle, name, cover: '' }));
-function app({ listings = { rows: LISTINGS }, currency = CAD, files = { receipt1: { id: 9001, handle: 'receipt1', creator: 77 } }, rows = [], runs = false, pays = async () => null, stock = [{ id: 61, t: 'Cambie Studio' }] } = {}) {
-  const wrote = [], asked = [];
-  spaces.ran = async () => by => by === 79;
-  const q = async (sql, args) => {
-    asked.push({ sql, args });
-    if (/FROM mench.intents p WHERE p.body IS NOT NULL/.test(sql)) return rows.filter(r => r.added || args[1].includes(r.creator));
-    if (/nullif\(name, ''\)/.test(sql)) return named.filter(u => args[0].includes(u.id));
-    if (/SELECT entity_out FROM mench.links/.test(sql)) return [{ entity_out: 9001 }];
-    if (/SELECT handle FROM mench.entities u WHERE u\.id = \$1/.test(sql)) return args[0] === 31 ? [{ handle: 'PayrollExpense' }] : [];
-    if (/FROM mench.entities u WHERE lower\(u.handle\)/.test(sql)) { const f = files[String(args[0]).toLowerCase()]; return f && f.creator === args[1] && args[2] === 4260 ? [f] : []; }
-    return [];
-  };
-  const spacesApp = { choices: async () => ({ currencies: [CAD, USD] }),
-    mine: async () => [{ ...SPACE, role: 'member', runs, members: [{ id: 77 }, { id: 78 }, { id: 79 }], currency, connections: [{ id: 10, kin: [11] }] }, { id: 501, handle: 'NoCurrencyYet', name: 'NoCurrencyYet', role: 'member', currency: null, connections: [] },
-      { id: 502, handle: 'UnderMine', name: 'UnderMine', role: '', currency, connections: [] }] };      // a space under theirs, which they open and which does not pay them
-  const seen = {};
-  const portfolio = { genieChoices: async (me, conns) => { seen.conns = conns; return listings; }, stock: async () => stock && { listings: stock, ties: [] } };
-  const pub = { Say, INCLUDE: 4230, publish: async (pool, qq, o) => { wrote.push(o); return { hashtag: 'Expense1' }; } };
-  const a = make({ q, pool: {}, pub, spacesApp, portfolio, paidIn: pays, idsOf: async () => ({ payrollexpense: 31 }), present: async rows => rows.map(r => ({ id: r.id, title: r.body ? r.body.split('\n')[0] : '' })) });
-  return { a, wrote, asked, seen };
+class Say extends Error {} class Refuse extends Say {}
+const DAN = { id: 7, handle: 'Dan', name: 'Dan' }, CARA = { id: 8, handle: 'Cara', name: 'Cara' }, K = { Payroll: 1, PayrollExpense: 31, PayrollAdjustment: 32 };
+spaces.stub([{ id: 10, handle: 'Company', name: 'Company', people: { 5: 'admin' } }, { id: 11, handle: 'USA', name: 'Superhost USA', up: 10, people: { 8: 'admin', 7: 'member' } }]);
+const NAMED = [[5, 'Ann'], [7, 'Dan'], [8, 'Cara']].map(([id, handle]) => ({ id, handle, name: handle })), HOMES = [{ id: 61, h: 'Listing1', t: 'SFROOM 2131-R1', city: 'San Francisco', at: [11, 10], cur: 'USD', words: [] }];
+// `rows`: what was logged; `files`: what the member sent; `homes`: null while they are read; `pays`: which payroll pays for the home, or none
+function app({ rows = [], files = { receipt1: { id: 9001, handle: 'receipt1', by: 7 } }, homes = HOMES, pays = true, runs = false } = {}) {
+  const wrote = [], USA = { id: 11, handle: 'USA', name: 'Superhost USA', cover: '', runs, paid: true, code: 'USD', currency: { id: 42, handle: 'USDollars', name: 'US dollars', code: 'USD' }, people: new Set([7, 8]) }, days = { start: '2026-12-16', end: '2026-12-31', pay: '2027-01-07' };
+  const q = async (sql, args) => (/FROM mench\.entities/.test(sql) && args.some(a => a === 'receipt1' || a === 'other') ? Object.values(files).filter(f => args.includes(f.handle) && args.includes(f.by)) : /FROM mench\.entities/.test(sql) ? NAMED.filter(u => args.every(a => (Array.isArray(a) ? a.map(Number).includes(u.id) : !NAMED.some(x => x.handle.toLowerCase() === a) || a === u.handle.toLowerCase()))) : []);
+  const payroll = { ids: async () => K, ready: () => true, theirs: async () => [USA], logged: async () => rows, forHome: async () => (pays ? USA : null), bookOf: async () => ({ today: '2026-12-28', on: () => days }), act: async (site, me, body) => { wrote.push(body); return { ok: true }; },
+    items: { hands: async () => ({ alone: id => id === 5 }), read: async () => rows, add: async (site, me, k, x) => { wrote.push(x); return { ok: true, hashtag: 'E1', waits: me.id !== 5, for: ['Ann'] }; } } };
+  const of = { of: async () => homes && { rows: homes }, one: async (me, h) => (homes || []).find(x => x.h === h) || null, shown: ({ h, t, city }) => ({ h, t, city }) };
+  return { wrote, a: make({ q, pub: { Say, Refuse, INCLUDE: 4230 }, payroll, homes: of, files: async ids => new Map(ids.filter(id => id === 9001).map(id => [id, { url: '/f/1', kind: 'photo', handle: 'receipt1' }])) }) };
 }
-const good = { space: 'SuperhostManagement', amount: '24.50', listing: 'Listing1', title: 'Paper towels', receipt: 'receipt1' };
-const refused = async (p, re) => { try { await p; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.message); assert.match(e.message, re); return; } assert.fail('it went through'); };
+const good = { listing: 'Listing1', amount: '24.50', words: 'Bulbs for the @kitchen', receipt: 'receipt1' }, refused = (p, re) => assert.rejects(p, e => e instanceof Say && re.test(e.message));
 
-t('a member\'s words in the title name nobody', () => {
-  assert.strictEqual(inert('Soap for @Nadine #urgent'), 'Soap for @​Nadine #​urgent');
-  assert.strictEqual(inert('  two\n lines  '), 'two lines');
-});
-t('an expense is one intent, written as the member: the amount, the currency, the listing, the receipt, limited to the space', async () => {
-  const { a, wrote, seen } = app(), r = await a.add('site', ME, good);
-  assert.deepStrictEqual(r, { ok: true, hashtag: 'Expense1', amount: 24.5, currency: 'CAD' });
-  assert.strictEqual(wrote.length, 1);
-  assert.strictEqual(wrote[0].me.id, 77);
-  assert.strictEqual(wrote[0].text, 'Paper towels\n@PayrollExpense 24.50\n@CanadianDollars\n@Listing1\n@receipt1\n;@SuperhostManagement');
-  assert.deepStrictEqual(seen.conns, [10, 11]);
-});
-t('a space in US dollars writes its expense in US dollars', async () => {
-  const { a, wrote } = app({ currency: USD }), r = await a.add('site', ME, good);
-  assert.strictEqual(r.currency, 'USD');
-  assert.match(wrote[0].text, /\n@USDollars\n/);
-});
-t('the title and the receipt are both needed', async () => {
-  await refused(app().a.add('site', ME, { ...good, title: '   ' }), /title/);
-  await refused(app().a.add('site', ME, { ...good, receipt: '' }), /receipt/);
-});
-t('a receipt is a photo the member sent: not another\'s, not a file that is no photo', async () => {
-  await refused(app({ files: { receipt1: { id: 9001, handle: 'receipt1', creator: 12 } } }).a.add('site', ME, good), /receipt/);
-  await refused(app().a.add('site', ME, { ...good, receipt: 'nothing' }), /receipt/);
-});
-t('an amount is a number above 0, and no larger than Payroll takes', async () => {
-  for (const amount of ['', '0', '-5', 'lots', String(MOST + 1)]) await refused(app().a.add('site', ME, { ...good, amount }), /amount/i);
-  assert.strictEqual((await app().a.add('site', ME, { ...good, amount: '$1,250.00' })).amount, 1250);
-});
-t('it is for one of the listings Genie is on for in that space', async () => {
-  await refused(app().a.add('site', ME, { ...good, listing: 'SomeoneElsesListing' }), /a listing from the list/);
-  await refused(app({ listings: null }).a.add('site', ME, good), /being read/);
-});
-t('a space that is not the member\'s, or has no currency, takes no expense', async () => {
-  await refused(app().a.add('site', ME, { ...good, space: 'NoCurrencyYet' }), /currency/);
-  await refused(app().a.add('site', ME, { ...good, space: 'AnotherSpace' }), /currency/);
-  await refused(app().a.add('site', ME, { ...good, space: 'UnderMine' }), /currency/);
-});
-t('the form\'s data: the space asked for, its currency, its listings', async () => {
-  const p = await app().a.form(ME, { space: 'SuperhostManagement' });
-  assert.strictEqual(p.ok, true);
-  assert.strictEqual(p.space, 'SuperhostManagement');
-  assert.strictEqual(p.currency.code, 'CAD');
-  assert.deepStrictEqual(p.listings.map(l => l.h), ['Listing1', 'Listing2']);
-  assert.ok(!('conns' in p) && !('id' in p), 'the page is not sent the ids');
-  assert.strictEqual((await app({ listings: null }).a.form(ME, { space: 'SuperhostManagement' })).loading, true);
-  assert.strictEqual((await app().a.form(ME, { space: 'NoCurrencyYet' })).none, true, 'a space with no currency takes no expense');
-});
-/* ---------- the list ---------- */
-const has = (id, by, amount, more = {}) => ({ id, version: id, hashtag: 'E' + id, body: 'Expense ' + id + '\n…', creator: by, time: '2026-12-2' + (id % 10) + 'T20:00:00Z', refs: [{ u: 31, v: String(amount) }, { u: 41 }, { u: 61 }, { u: 9001 }, { u: 500 }], ...more });
-const PAYS = async () => ({ periods: [{ id: 900, start: '2026-12-21', end: '2027-01-03', pay: '2027-01-10', done: false }], of: time => time < '2026-12-22' ? { start: '2026-12-07', end: '2026-12-20', pay: '2026-12-27', done: true } : { start: '2026-12-21', end: '2027-01-03', pay: '2027-01-10', done: false } });
-t('a member sees their own: each with its title, its listing by the name they know it by, and the payroll that pays it back; what is still owed is added up', async () => {
-  const r = await app({ rows: [has(3, 77, 24.5), has(2, 78, 100), has(1, 77, 10)], pays: PAYS }).a.page(ME);
-  assert.deepStrictEqual(r.rows.map(x => [x.hashtag, x.title, x.amount, x.currency, x.place, x.whose, x.by, x.paid.done]), [['E3', 'Expense 3', 24.5, 'CAD', 'Cambie Studio', null, null, false], ['E1', 'Expense 1', 10, 'CAD', 'Cambie Studio', null, null, true]]);
-  assert.deepStrictEqual([r.owed, r.runs, r.can, r.space.handle, r.spaces.map(p => p.handle)], [{ CAD: 24.5 }, false, true, 'SuperhostManagement', ['SuperhostManagement']]); assert.ok(!JSON.stringify(r).includes('"in"'), 'which intent the payroll is stays here');
-});
-t('whoever runs the space sees everybody\'s, each with whose it is, and what they added to a payroll for somebody', async () => {
-  const added = has(5, 79, 40, { added: 900, refs: [{ u: 31, v: '40' }, { u: 41 }, { u: 78 }] }), r = await app({ rows: [added, has(3, 77, 24.5), has(2, 78, 100)], runs: true, pays: PAYS }).a.page({ id: 79, handle: 'Owner' });
-  assert.deepStrictEqual(r.rows.map(x => [x.hashtag, x.whose && x.whose.handle, x.by, x.place, x.paid.start]), [['E5', 'Ann', null, '', '2026-12-21'], ['E3', 'Cleaner', null, 'Cambie Studio', '2026-12-21'], ['E2', 'Ann', null, 'Cambie Studio', '2026-12-21']]);
-  assert.deepStrictEqual(r.owed, { CAD: 164.5 });
-});
-t('one added by somebody who did not run the space then is not one; a listing the reader does not read has no name; and the number beside the tab is how many it opens on', async () => {
-  const x = app({ rows: [has(5, 78, 40, { added: 900 }), has(3, 77, 24.5)], stock: null }), r = await x.a.page(ME); assert.deepStrictEqual(r.rows.map(y => [y.hashtag, y.place, y.paid]), [['E3', '', null]]); assert.strictEqual(await x.a.count(ME), 1);
-  const most = require('../numbers')({ shown: 'ExpensesShown' }).shown, many = app({ rows: Array.from({ length: most + 1 }, (_, i) => has(1000 - i, 77, 1)) }), all = await many.a.page(ME); assert.deepStrictEqual([all.rows.length, all.more, all.owed, await many.a.count(ME)], [most, true, {}, most], 'more than are listed: nothing is added up from a part of them');
-});
-t('signed out, nothing is read or written', async () => {
-  assert.deepStrictEqual(await app().a.form(null), { signin: true }); assert.deepStrictEqual(await app().a.page(null), { signin: true });
-  await refused(app().a.add('site', null, good), /Sign in/);
-  assert.strictEqual(await app().a.count(null), 0);
-});
-
-Promise.all(waiting).then(() => console.log('expenses: ' + passed + ' passed'));
+(async () => {
+  await t('one is for the payroll of the home: the amount, the home, the receipt and the day it would be paid, as the member, and their words name nobody', async () => {
+    const { a, wrote } = app(), r = await a.act('site', DAN, good), { project, ...x } = wrote[0]; assert.strictEqual(project.handle, 'USA');
+    assert.deepStrictEqual(x, { who: { id: 7, handle: 'Dan', name: 'Dan' }, amount: 24.5, back: true, words: 'Bulbs for the @\u200bkitchen', about: 'SFROOM 2131-R1', refs: ['Listing1', 'receipt1'], due: '2027-01-07' });
+    assert.deepStrictEqual([r.waits, r.currency, r.space, r.period.pay], [true, 'USD', { handle: 'USA', name: 'Superhost USA' }, '2027-01-07']);
+  });
+  await t('something taken off pay needs no receipt, and is below 0', async () => { const { a, wrote } = app(); await a.act('site', DAN, { ...good, receipt: undefined, off: true }); assert.deepStrictEqual([wrote[0].amount, wrote[0].back, wrote[0].refs], [-24.5, false, ['Listing1']]); });
+  await t('what is missing or not theirs is said, and nothing is written', async () => {
+    const { a, wrote } = app({ files: { receipt1: { id: 9001, handle: 'receipt1', by: 7 }, other: { id: 9002, handle: 'other', by: 8 } } }); for (const amount of ['', '0', '-5', 'lots', String(MOST + 1)]) await refused(a.act('site', DAN, { ...good, amount }), /amount/i);
+    await refused(a.act('site', DAN, { ...good, words: '  ' }), /what it was for/); await refused(a.act('site', DAN, { ...good, receipt: '' }), /receipt/); await refused(a.act('site', DAN, { ...good, receipt: 'other' }), /receipt/); await refused(a.act('site', DAN, { ...good, listing: 'SomeoneElses' }), /from the list/); await refused(a.act('site', null, good), /Sign in/); assert.strictEqual(wrote.length, 0);
+    await refused(app({ homes: null }).a.act('site', DAN, good), /being read/); await refused(app({ pays: false }).a.act('site', DAN, good), /pays for that/);
+  });
+  await t('for somebody else only by whoever runs the payroll, and only for one of its people', async () => {
+    await refused(app().a.act('site', DAN, { ...good, person: 'Cara' }), /not in this/); const { a, wrote } = app({ files: { receipt1: { id: 9001, handle: 'receipt1', by: 8 } } }); await a.act('site', CARA, { ...good, person: 'Dan' }); assert.strictEqual(wrote[0].who.handle, 'Dan'); await refused(a.act('site', CARA, { ...good, person: 'Ann' }), /not in this/);
+  });
+  await t('once a home is picked the form says where it goes, who approves it and by when it is paid; whoever runs it can say whom it is for', async () => {
+    const x = await app().a.where(DAN, { listing: 'Listing1' }); assert.deepStrictEqual([x.space.name, x.currency.code, x.period.pay, x.sure, x.heads, x.people], ['Superhost USA', 'USD', '2027-01-07', false, ['Cara'], undefined]);
+    const y = await app().a.where(CARA, { listing: 'Listing1' }); assert.deepStrictEqual([y.heads, y.people.map(p => p.name)], [['Ann'], ['Dan']], 'her own is approved by whoever runs the project above'); assert.deepStrictEqual([(await app({ pays: false }).a.where(DAN, { listing: 'Listing1' })).none, (await app().a.where(DAN, { listing: 'x' })).none], [true, true]);
+  });
+  const row = (id, more) => ({ hashtag: 'E' + id, title: 'Expense ' + id, amount: 10, cur: 'USD', at: id, state: 'approved', who: null, by: null, on: { start: 'a', end: 'b', pay: 'c', shut: false }, refs: [31, 61, 9001], ...more });
+  await t('the list says of each its home, its receipt and how it stands; what is approved and not paid yet is added up, and what is on every payroll is not an expense', async () => {
+    const r = await app({ rows: [row(5, { state: 'waiting', on: null }), row(4), row(3, { amount: -4 }), row(2, { on: { shut: true } }), row(1, { every: true })] }).a.page(DAN); assert.deepStrictEqual(r.rows.map(x => x.hashtag), ['E5', 'E4', 'E3', 'E2']); assert.deepStrictEqual(r.rows[0].place, 'SFROOM 2131-R1'); assert.deepStrictEqual(r.rows[0].receipt, { url: '/f/1', kind: 'photo', handle: 'receipt1' }); assert.ok(!('refs' in r.rows[0]));
+    assert.deepStrictEqual([r.owed, r.can, r.runs, r.waits], [{ USD: 6 }, true, false, 0]); assert.strictEqual(await app({ rows: [row(1), row(2)] }).a.count(DAN), 2);
+  });
+  await t('approving is the payroll\'s to do', async () => { const { a, wrote } = app(); await a.act('site', CARA, { do: 'decide', space: 'USA', item: 'E1', to: 'approve', amount: 5 }); assert.deepStrictEqual(wrote, [{ do: 'decide', space: 'USA', item: 'E1', to: 'approve' }]); });
+  await t('signed out, nothing is read', async () => { assert.deepStrictEqual([await app().a.page(null), await app().a.where(null), await app().a.count(null)], [{ signin: true }, { signin: true }, 0]); });
+  console.log('expenses: ' + passed + ' tests passed');
+})();

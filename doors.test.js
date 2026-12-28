@@ -61,7 +61,7 @@ const readAt = new Function('READS', 'Sx', 'onSite', 'appShut', 'appAt', at('asy
 const drawn = new Set(require('./apps/6287')({ ai: {} }).drawn());
 const doing = new Function(at('const DOING = {', '\nconst appAt') + '\nreturn DOING;')(), appAt = p => doing[p] ?? doing[p.split('/')[0]];
 for (const [k, app] of Object.entries(doing)) assert.ok(!app || drawn.has(app), k + ' is said to be the doing of ' + app + ', and apps/6287.js draws no such app');
-const NONE = 'app logout login signup new order preview intents seen drafts naming shown act report react step website keep leftmenu manage ai pms connect pins spaces sendpreview context aiedit versions tolist me legend ledger chains apps forest menucounts widgets fonts timeline intent entity source tree search searchguide names glance peek mine points suggest handle formsettings writemenu readers agents apidocs gifs'.split(' ');
+const NONE = 'app logout login signup new order preview intents seen drafts naming shown act report react step website keep leftmenu manage ai pms connect pins spaces sendpreview context aiedit versions tolist me legend ledger chains apps forest menucounts widgets fonts timeline intent entity source tree search searchguide names glance peek mine points suggest handle formsettings writemenu readers agents apidocs gifs homes'.split(' ');
 assert.deepStrictEqual([...all.keys(), ...reads.keys()].filter(p => appAt(p) === undefined && !NONE.includes(p.split('/')[0])).sort(), [], 'say in DOING (server.js) which app this is the doing of, or here that it is no single app\'s');
 console.log('doors: ' + all.size + ' addresses written to and ' + reads.size + ' read, each with whom it is for: 1 test passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });

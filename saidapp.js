@@ -11,6 +11,8 @@
                                       A line opens with what was given at the first step of the form, where that is its first column, and otherwise with its title
      @AppButtons #AnIntent Help       what else can be opened from it
      @AppAdds @todo +@Ann             what each intent written with its form references besides: a task given to somebody, an AI model that answers it, a reply to a workflow
+     @AppGoesTo @AListOfSpaces        which space what is written goes to, where its form picks a home: the one of that list nearest to it (homes.js, goesTo), and to whoever runs it. As a task it is given to
+                                      them, due on the day its form chose
 
    Its title and its other words stand over the page. Whoever may read it may open the app, and is shown of the list what they may read: the one rule of every intent, and no other. It counts where an
    administrator, the site, or whoever made the app's entity was the last to write it; of several, the newest does.
@@ -19,15 +21,17 @@
      the first intent                 its title and its words, over the form
      @SingleChoice, @MultiChoice      one, or several, of the intents it leads to. Where one of these references @PMSCheckOutDate (the day a stay ends) it is a choice of a day: that one is the day the
                                       next guest of the home that was picked checks out, any other is today, each by the clock where the home stands
-     a list, with @TextAnswer         an entity that others stand under: one of them is picked. Of @GenieActivated, one of the listings Genie is on for in the space it is for
+     a list, with @TextAnswer         an entity that others stand under: one of them is picked. Of @GenieActivated, one of the homes the member may ask something for (homes.js), found by its nickname or its address
+     a list, with @NumberAnswer       how many of each of those that stand under it
      @NumberAnswer, @TextAnswer, @DateAnswer, @URLAnswer      written in
-     anything else                    a heading over what it leads to. Where it is @Required, something of that is filled in
+     anything else                    a heading over what it leads to. Where it is @Required, something of that is filled in; so it is of a list that is counted, and what that leads to
      @Required                        it is filled in
 
    What is written, as the member:
      <the form's title>: <what was picked>
      @<what was picked>
      #<an answer chosen> <its day>
+     @<one of a list> <how many of it>
      #<a step> <what was written in>
      <what @AppAdds says>
      ;@<the space it is for>, and @OnlyThisSpace: it goes no further than that space (spaces.js)
@@ -38,8 +42,8 @@ const Sx = require('./say');                                  // what the server
 const Mench = require('./engine/mench.js'), spaces = require('./spaces'), zones = require('./zones'), entities = require('./entities'), { clean } = require('./apps/44328'), { inDays } = require('./workflow'), { LEADS, UNDER } = require('./ledgerorder');
 const ID = require('./ids'), { INCLUDE, MENTION, NEXT, LISTED_INTENT: LISTED } = ID, { onList } = require('./listed'), N = Number, low = v => String(v || '').replace(/^[@#]/, '').toLowerCase();
 const SHOWS = require('./numbers')({ rows: 'LinesOfAnAppShown', picks: 'ChoicesOfAListInAForm' });
-const PARTS = { apppage: 'app', appform: 'form', applists: 'lists', appcolumns: 'columns', appbuttons: 'buttons', appadds: 'adds' };      // what a line says, by the handle its first entity was born with
-const BORN = [...Object.keys(PARTS), 'GenieActivated', 'PMSCheckOutDate', 'RequireMemberApps', 'DueDate', 'StartAfter'];
+const PARTS = { apppage: 'app', appform: 'form', applists: 'lists', appcolumns: 'columns', appbuttons: 'buttons', appadds: 'adds', appgoesto: 'goes' };      // what a line says, by the handle its first entity was born with
+const BORN = [...Object.keys(PARTS), 'GenieActivated', 'PMSCheckOutDate', 'RequireMemberApps', 'DueDate', 'StartAfter', 'todo'];
 const ASK = [ID.SINGLE, ID.MULTI, ID.TEXT, ID.NUMBER, ID.DATE, ID.URL, ID.FILE, ID.REQUIRED];      // what a step asks is said by these: none of them is a list to pick from
 const KEPT = 15000;                                          // for how long what an app says of its page is kept before it is read again
 
@@ -48,10 +52,10 @@ const KEPT = 15000;                                          // for how long wha
 const inert = v => String(v || '').replace(/[ \t]+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
 // an intent's words without the lines that only reference (what it asks, where it leads): those the ledger says it references
 const wordsOf = c => { const refs = new Set((c.known || []).map(k => String(k).split(' ')[0].toLowerCase())); return String(c.text || '').split('\n').filter(l => !refs.has(l.trim().split(/\s+/)[0].toLowerCase())).join('\n').trim(); };
-/** What an intent says of an app's page, from its words as the ledger keeps them (references by number): { app, form, lists, columns, buttons, adds, words }, each thing it names { sign, id, mark, words }
+/** What an intent says of an app's page, from its words as the ledger keeps them (references by number): { app, form, lists, columns, buttons, adds, goes, words }, each thing it names { sign, id, mark, words }
     @param {any} body @param {Map<number, string>} parts an entity's number → what its line says */
 function readPage(body, parts) {
-  const out = { app: 0, form: 0, lists: [], columns: [], buttons: [], adds: [], words: '' }, words = [];
+  const out = { app: 0, form: 0, lists: [], columns: [], buttons: [], adds: [], goes: [], words: '' }, words = [];
   for (const ln of Mench.tokenize(String(body || ''))) {
     const first = ln.segs.find(s => s.ref || (s.text || '').trim()), part = first && first.ref && first.sign === '@' && !first.prefix ? parts.get(N(first.name)) : '';
     if (!part) { if (ln.segs.some(s => !s.ref && (s.text || '').trim()) || !ln.segs.some(s => s.ref)) words.push(ln.raw); continue; }      // (a line that only references wires the intent)
@@ -79,15 +83,15 @@ function shapeOf(root, { kids, cards, asks, picks = new Map(), days = new Set() 
       steps.push({ kind: many ? 'several' : 'choice', ...of, day: options.some(k => days.has(k)) || undefined, options: options.map(k => ({ ...said(k), out: days.has(k) || undefined })) });
       for (const k of options) seen.add(k); for (const k of options) for (const g of kids.get(k) || []) walk(g, depth + 2, under); return;
     }
-    const kind = !depth ? 'intro' : picks.has(id) ? 'pick' : ['number', 'text', 'date', 'url'].find(k => a.inputs.includes(k)) || 'words'; steps.push({ kind, ...of, ...(kind === 'pick' ? { list: picks.get(id) } : {}) });
-    for (const k of next) walk(k, depth + 1, kind === 'words' ? [...under, N(id)] : under);
+    const kind = !depth ? 'intro' : picks.has(id) ? (a.inputs.includes('number') ? 'counts' : 'pick') : ['number', 'text', 'date', 'url'].find(k => a.inputs.includes(k)) || 'words'; steps.push({ kind, ...of, ...(picks.has(id) && depth ? { list: picks.get(id) } : {}) });
+    for (const k of next) walk(k, depth + 1, kind === 'words' || kind === 'counts' ? [...under, N(id)] : under);
   };
   walk(String(root), 0, []); return steps;
 }
-const ASKED = new Set(['pick', 'choice', 'several', 'number', 'text', 'date', 'url']);      // the steps something is filled in at
+const ASKED = new Set(['pick', 'counts', 'choice', 'several', 'number', 'text', 'date', 'url']);      // the steps something is filled in at
 
 /** @param {any} at what the server hands over: how it reads an intent for somebody (`reads`), writes one as a member (`write`), and says where an app is (`placeOf`) */
-module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, LIMITS, OPEN, GRANTED, seen = () => 'true', reads, write, placeOf, apps, byWhom, moved = () => {}, log = () => {} }) => {
+module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMITS, OPEN, GRANTED, seen = () => 'true', reads, write, placeOf, apps, byWhom, moved = () => {}, log = () => {} }) => {
   const { Say, Refuse } = pub;
   const at = async () => { const ids = await born.idsOf(q, BORN); return Object.fromEntries(BORN.map(h => [low(h), N(ids[low(h)]) || 0])); };
   /* ---------- the apps that are said on the ledger ---------- */
@@ -125,34 +129,33 @@ module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, 
     const ids = [...met], cards = new Map((await present(await mench.intents(q, { id: ids, body: mench.SOME }, CARD))).map(c => [String(c.id), { hashtag: c.hashtag, title: c.title || '', text: wordsOf(c) }])), marks = await marksOf(ids), picks = new Map(), days = new Set();
     // what each references besides what it asks: the list it picks from, and the day a stay ends
     for (const r of await mench.links(q, { type: MENTION, intent_in: ids, entity_in: { not: [...ASK, d.app.id] }, intent_out: mench.NONE, entity_out: mench.NONE, if: `(l.entity_in IN (:out, :genie) OR EXISTS (SELECT 1 FROM mench.links x WHERE x.entity_in = l.entity_in AND x.type = ${INCLUDE} AND x.entity_out IS NOT NULL AND x.intent_in IS NULL AND x.intent_out IS NULL))`, given: { out: t.pmscheckoutdate, genie: t.genieactivated } }, 'intent_in, entity_in', 'l.id')) {
-      const id = String(r.intent_in), e = N(r.entity_in); if (e === t.pmscheckoutdate) days.add(id); else if (((marks.get(id) || {}).inputs || []).some(k => k === 'text' || k === 'single') && !picks.has(id)) picks.set(id, e); }
+      const id = String(r.intent_in), e = N(r.entity_in); if (e === t.pmscheckoutdate) days.add(id); else if (((marks.get(id) || {}).inputs || []).some(k => k === 'text' || k === 'single' || k === 'number') && !picks.has(id)) picks.set(id, e); }
     const steps = shapeOf(d.form, { kids, cards, asks: new Map([...marks].map(([id, m]) => [String(id), { inputs: m.inputs || [], required: !!m.required }])), picks, days });
     const f = { at: Date.now(), root: d.form, ids: new Set(ids.map(N)), steps, homes: steps.some(s => s.kind === 'pick' && s.list === t.genieactivated), genie: t.genieactivated }; forms.set(d.form, f); return f;
   }
-  // The spaces something written with it can be for: those the member is in; where a home is picked, those whose connections bring one in that Genie is on for; where the page is kept to some, those. `open`: or for everyone
+  // The spaces something written with it can be for: those the member is in; where the page is kept to some, those. `open`: or for everyone. Where a home is picked nobody is asked: the home decides it (goesTo)
   async function spacesFor(me, d, f) {
-    const kept = d.limits && d.limits.filter(l => l.any).map(l => l.id), out = []; if (!me) return { list: out, open: false };
-    for (const p of await spacesApp.mine(me)) {
-      if (kept && !kept.includes(N(p.id))) continue; const conns = [...new Set((p.connections || []).flatMap(c => [c.id, ...(c.kin || [])]).map(N))];
-      if (f && f.homes) { if (!conns.length) continue; const has = await portfolio.genieChoices(me, conns); if (has && !(has.rows || []).length) continue; }      // (null while the listings are read: offered meanwhile)
-      out.push({ id: N(p.id), handle: p.handle, name: p.name, cover: p.cover, conns });
-    }
-    return { list: out, open: !d.limits && !(f && f.homes) };
+    const kept = d.limits && d.limits.filter(l => l.any).map(l => l.id), out = []; if (!me || (f && f.homes)) return { list: out, open: false };
+    for (const p of await spacesApp.brief(me)) if (!p.archived && !(kept && !kept.includes(N(p.id)))) out.push({ id: N(p.id), handle: p.handle, name: p.name, cover: p.cover });
+    return { list: out, open: !d.limits };
+  }
+  // Where what is written for a home goes: the space of the list the page names that is nearest to it, or the one the home is in, with whoever runs it: { id, handle, name, heads }
+  async function goesTo(me, d, home) {
+    const p = await spaces.now(), lists = d.goes.filter(x => x.sign === '@').map(x => x.id), among = new Set((lists.length ? await mench.links(q, { entity_in: lists, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out') : []).map(l => N(l.entity_out)).filter(id => p.byId.has(id)));
+    const id = (among.size && (await homes.goesTo(me, home, among))) || home.at[0], t = p.byId.get(N(id)); return t ? { id: t.id, handle: t.handle, name: t.name, heads: spaces.heads(p, t.id) } : null;
   }
   // What each step that picks can pick from: its hashtag → [{ h, t, … }], or null while the listings are still being read
-  async function choices(me, f, p) {
-    const out = new Map(); let checkouts;
-    for (const s of f.steps.filter(x => x.kind === 'pick')) {
-      if (s.list === f.genie) { const all = p ? await portfolio.genieChoices(me, p.conns, { next: true }) : { rows: [] }; out.set(s.hashtag, all && all.rows); if (all) checkouts = all.checkouts; }
-      else out.set(s.hashtag, (await mench.links(q, { with: { u: 'entity_out' }, entity_in: s.list, type: INCLUDE, alone: true, if: seen('u', me ? me.id : 0) }, `u.id, u.handle AS h, coalesce(nullif(u.name, ''), u.handle) AS t`, UNDER('l'), SHOWS.picks)).map(u => ({ id: N(u.id), h: u.h, t: u.t })));
-    }
-    return { of: out, checkouts };
+  async function choices(me, f) {
+    const out = new Map(), got = f.homes ? await homes.of(me, { next: f.steps.some(s => s.day) }) : null;
+    for (const s of f.steps.filter(x => x.list)) out.set(s.hashtag, s.list === f.genie ? got && got.rows
+      : (await mench.links(q, { with: { u: 'entity_out' }, entity_in: s.list, type: INCLUDE, alone: true, if: seen('u', me ? me.id : 0) }, `u.id, u.handle AS h, coalesce(nullif(u.name, ''), u.handle) AS t${s.kind === 'counts' ? `, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about` : ''}`, UNDER('l'), SHOWS.picks)).map(u => ({ ...u, id: N(u.id) })));
+    return { of: out, checkouts: got ? got.checkouts : undefined };
   }
 
   /* ---------- what it lists ---------- */
-  const MAY = `(${OPEN.replace('$L', ':lim')} OR p.creator = :me OR ${GRANTED('p', ':me')})`;
+  const MAY = () => `(${OPEN.replace('$L', ':lim')} OR p.creator = :me OR ${GRANTED('p', ':me')})`;      // (asked each time: whom a space opens to follows its shape, which moves)
   const which = (d, f, me, more = {}) => { const steps = f ? f.steps.flatMap(s => [...(ASKED.has(s.kind) && !s.options ? [s.id] : []), ...(s.options || []).map(o => o.id)]) : [], by = d.lists.filter(x => x.sign === '@').map(x => x.id); if (!by.length && !steps.length) return null;
-    return { body: mench.SOME, id: { not: [d.id, ...[...held.all.values()].map(x => x.id), ...(f ? f.ids : [])] }, ...more, if: `${MAY} AND ${by.length ? 'EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = :mention AND o.entity_in = ANY(:by::bigint[]) AND o.entity_out IS NULL AND o.intent_out IS NULL)' : 'EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = :next AND o.intent_out = ANY(:steps::bigint[]) AND o.entity_in IS NULL AND o.entity_out IS NULL)'} AND (:before::bigint = 0 OR p.id < :before)`,
+    return { body: mench.SOME, id: { not: [d.id, ...[...held.all.values()].map(x => x.id), ...(f ? f.ids : [])] }, ...more, if: `${MAY()} AND ${by.length ? 'EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = :mention AND o.entity_in = ANY(:by::bigint[]) AND o.entity_out IS NULL AND o.intent_out IS NULL)' : 'EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = :next AND o.intent_out = ANY(:steps::bigint[]) AND o.entity_in IS NULL AND o.entity_out IS NULL)'} AND (:before::bigint = 0 OR p.id < :before)`,
       given: { lim: LIMITS, me: me ? me.id : 0, mention: MENTION, next: NEXT, by, steps, before: 0, ...(more.given || {}) } }; };
   // Its columns, each with what it is called and how it is read
   async function columnsOf(d, f, me) {
@@ -161,7 +164,7 @@ module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, 
     const es = new Map((await mench.entities(q, { id: of$('@') }, "id, coalesce(nullif(name, ''), handle) AS name")).map(u => [N(u.id), u]));
     for (const c of want) {
       const s = c.sign === '#' && f ? f.steps.find(x => x.id === c.id) : null, tag = c.sign === '#' ? named.pn.get(c.id) : '', u = es.get(c.id); if (!s && !tag && !u) continue;      // (what is gone from the ledger is no column any more)
-      const under = (kids.get(c.id) || []).map(x => x.id), how = c.sign === '#' ? (s ? s.kind === 'intro' || s.kind === 'words' ? 'sum' : s.kind === 'pick' ? 'entity' : s.options ? 'choice' : s.kind : 'given') : c.id === ID.CHAIN_TIME ? 'time' : c.id === ID.CHAIN_CREATOR ? 'by' : t.byId.has(c.id) ? 'linked' : under.some(id => lists.has(id)) ? 'state' : under.length ? 'entity' : 'said';
+      const under = (kids.get(c.id) || []).map(x => x.id), how = c.sign === '#' ? (s ? ['intro', 'words', 'counts'].includes(s.kind) ? 'sum' : s.kind === 'pick' ? 'entity' : s.options ? 'choice' : s.kind : 'given') : c.id === ID.CHAIN_TIME ? 'time' : c.id === ID.CHAIN_CREATOR ? 'by' : t.byId.has(c.id) ? 'linked' : under.some(id => lists.has(id)) ? 'state' : under.length ? 'entity' : 'said';
       out.push({ ...c, key: c.sign + c.id, step: s, how, under, states: how === 'state' ? kids.get(c.id) : undefined, name: c.words || (s ? s.title : u ? u.name : tag ? '#' + tag : '') });
     }
     if (!out.length || !out[0].step) out.unshift({ sign: '', id: 0, words: '', key: 'title', step: null, how: 'title', under: [], name: Sx('SayTitle', "Title") });      // a line opens with what was given at the first step of its form, and otherwise with its title
@@ -175,7 +178,7 @@ module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, 
     for (const l of await mench.links(q, { intent_in: page.map(p => p.id), entity_out: mench.NONE, type: [...new Set([MENTION, NEXT, ...at$.kinds.find(k => k.key === 'mentions').types.map(x => x.id)])] }, 'id, intent_in, type, entity_in, intent_out, value', 'id')) { const id = N(l.intent_in); links.set(id, [...(links.get(id) || []), { type: N(l.type), u: N(l.entity_in), p: N(l.intent_out), v: l.intent_out ? said.get(id).get(N(l.intent_out)) || '' : String(l.value || '').trim() }]); }
     const ways = [...new Set(columns.flatMap(c => (c.how === 'state' ? c.under : [])))]; for (const l of ways.length ? await mench.links(q, { type: LISTED, intent_in: page.map(p => p.id), entity_out: ways }, 'intent_in, entity_out', 'id') : []) { const id = N(l.intent_in); states.set(id, [...(states.get(id) || []), N(l.entity_out)]); }
     // (what a step picked is known by the list it stands under, whatever else the line names)
-    const lists = [...new Set(columns.filter(c => c.how === 'entity' && c.step).map(c => c.step.list))], all = [...new Set([...links.values()].flat().map(l => l.u).filter(Boolean))], stands = new Set((lists.length && all.length ? await mench.links(q, { entity_in: lists, entity_out: all, type: INCLUDE, alone: true }, 'entity_in, entity_out') : []).map(l => N(l.entity_in) + ':' + N(l.entity_out)));
+    const counted = c => (c.step && c.step.kind === 'counts' ? [c.step] : c.how === 'sum' ? f.steps.filter(s => s.kind === 'counts' && (c.step.kind === 'intro' || s.in.includes(c.id))) : []), lists = [...new Set(columns.flatMap(c => (c.how === 'entity' && c.step ? [c.step] : counted(c))).map(s => s.list))], all = [...new Set([...links.values()].flat().map(l => l.u).filter(Boolean))], stands = new Set((lists.length && all.length ? await mench.links(q, { entity_in: lists, entity_out: all, type: INCLUDE, alone: true }, 'entity_in, entity_out') : []).map(l => N(l.entity_in) + ':' + N(l.entity_out)));
     const who = new Map((all.length ? await mench.entities(q, { id: all, if: seen('u', me ? me.id : 0) }, "u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name") : []).map(u => [N(u.id), { h: u.handle, t: names.get(u.handle.toLowerCase()) || u.name }])), title = new Map(f ? f.steps.flatMap(s => (s.options || []).map(o => [o.id, o.title])) : []);
     const cell = (c, L, card, S) => {
       const people = list => { const x = list.map(id => who.get(id)).filter(Boolean); return x.length ? { t: x.map(u => u.t).join(', '), h: x.length === 1 ? x[0].h : undefined } : null; };
@@ -183,8 +186,8 @@ module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, 
       if (c.how === 'entity') return people(L.filter(l => l.u && l.type === MENTION && (c.step ? stands.has(c.step.list + ':' + l.u) : c.under.includes(l.u))).map(l => l.u).slice(0, c.step ? 1 : 20));
       if (c.how === 'linked') return people(L.filter(l => l.u && l.type === c.id).map(l => l.u)); if (c.how === 'state') { const on = S.filter(id => c.under.includes(id)).pop() || c.under[0], is = c.states.find(x => x.id === on); return is ? { t: is.name || is.handle } : null; }      // (a task nobody began yet is Pending: the first of its states)
       if (c.how === 'choice') { const got = c.step.options.map(o => ({ o, l: L.find(l => l.type === NEXT && l.p === o.id) })).filter(x => x.l); return got.length ? { t: got.map(x => x.o.title).join(', '), d: c.step.day && got[0].l.v ? got[0].l.v : undefined } : null; }
-      if (c.how === 'sum') { const inside = f.steps.filter(s => ASKED.has(s.kind) && (c.step.kind === 'intro' || s.in.includes(c.id))), got = inside.map(s => [s, L.find(l => l.type === NEXT && l.p === s.id)]).filter(([, l]) => l && l.v), counted = got.filter(([s]) => s.kind === 'number');
-        return got.length ? { n: counted.reduce((a, [, l]) => a + (N(l.v) || 0), 0) || undefined, k: counted.length || undefined, also: got.length - counted.length || undefined, tip: got.map(([s, l]) => s.title + ': ' + l.v).join('\n').slice(0, 1200) } : null; }
+      if (c.how === 'sum') { const inside = f.steps.filter(s => ASKED.has(s.kind) && s.kind !== 'counts' && (c.step.kind === 'intro' || s.in.includes(c.id))), got = inside.map(s => [s, L.find(l => l.type === NEXT && l.p === s.id)]).filter(([, l]) => l && l.v), each = counted(c).flatMap(s => L.filter(l => l.u && N(l.v) > 0 && stands.has(s.list + ':' + l.u)).map(l => [{ kind: 'number', title: (who.get(l.u) || {}).t || '' }, l])), all$ = [...each, ...got], nums = all$.filter(([s]) => s.kind === 'number');
+        return all$.length ? { n: nums.reduce((a, [, l]) => a + (N(l.v) || 0), 0) || undefined, k: nums.length || undefined, also: all$.length - nums.length || undefined, tip: all$.map(([s, l]) => s.title + ': ' + l.v).join('\n').slice(0, 1200) } : null; }
       const l = L.find(x => (c.sign === '#' ? x.type === NEXT && x.p === c.id : x.u === c.id)); return l ? (l.v ? { t: title.get(N(l.v)) || l.v } : { on: true }) : null;
     };
     return { columns, rows: page.filter(p => cards.has(N(p.id))).map(p => { const card = cards.get(N(p.id)), L = links.get(N(p.id)) || []; return { id: N(p.id), hashtag: card.hashtag, title: card.title || '#' + card.hashtag, in: (card.limits || []).map(x => x.name || x.handle).filter(Boolean), cells: columns.map(c => cell(c, L, card, states.get(N(p.id)) || [])) }; }), more: more ? N(page[page.length - 1].id) : undefined };
@@ -195,15 +198,16 @@ module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, 
   /** GET /api/app/<the app>: its words, its form and what can be picked there, what it lists, and what else it opens @param {any} me @param {string} handle @param {any} query */
   async function page(me, handle, query = {}) {
     const d = await of(handle); if (!d) return null; const words = await opens(d, me); if (words === null || (!me && d.app.members)) return me ? { ok: false, locked: true, error: Sx('SayThisAppIsKeptToOthers', "This {app} is kept to others") } : { signin: true };
-    const f = await form(d), { list, open } = await spacesFor(me, d, f), want = low(query.space), p = list.find(x => low(x.handle) === want) || (open && query.space === '' ? null : list[0]) || null, pick = f && me ? await choices(me, f, p) : { of: new Map() };
+    const f = await form(d), { list, open } = await spacesFor(me, d, f), want = low(query.space), p = list.find(x => low(x.handle) === want) || (open && query.space === '' ? null : list[0]) || null, pick = f && me ? await choices(me, f) : { of: new Map() }, own = f && f.homes ? f.steps.find(s => s.list === f.genie) : null, theirs = own && me ? pick.of.get(own.hashtag) : null;
+    if (query.for) { const home = own && me ? await homes.one(me, query.for, { next: true }) : null, to = home && await goesTo(me, d, home), who = to && to.heads.length ? await mench.entities(q, { id: to.heads }, `id, coalesce(nullif(name, ''), handle) AS name`) : []; return { ok: true, to: to ? { name: to.name, heads: who.map(u => u.name) } : null }; }
     const names = new Map([...pick.of.values()].flat().filter(Boolean).map(x => [low(x.h), x.t]));
     if (query.before) { const l = await linesOf(d, f, me, { before: query.before, names }); return { ok: true, rows: l.rows, more: l.more }; }
     const named = await pub.lookup(q, [words, d.words, ...d.buttons.map(b => b.sign + b.id)], []), [title, ...about] = pub.named(d.words, named).split('\n'), lines = await linesOf(d, f, me, { names }), opened = d.buttons.length ? await buttonsOf(d, me) : [];
-    return { ok: true, app: { handle: d.app.handle, name: d.app.name, cover: d.app.cover }, by: d.hashtag, edits: may(me, 'MayChangeIntents') || (!!me && N(d.app.creator) === N(me.id)) || undefined, title: title.trim(), about: about.join('\n').trim(), form: f ? f.steps.map(shownStep) : undefined, mayFill: !!f && !!me && (list.length > 0 || open), spaces: list.map(({ id, conns, ...s }) => s), space: p ? p.handle : '', open,
-      picks: Object.fromEntries([...pick.of].map(([k, all]) => [k, all && all.map(({ id, pid, multi, ...x }) => x)])), checkouts: pick.checkouts, today: zones.dayIn((await zones.now(q)).of(p ? p.id : 0)), columns: heads(lines.columns), rows: lines.rows, more: lines.more, buttons: opened };
+    return { ok: true, app: { handle: d.app.handle, name: d.app.name, cover: d.app.cover }, by: d.hashtag, edits: may(me, 'MayChangeIntents') || (!!me && N(d.app.creator) === N(me.id)) || undefined, title: title.trim(), about: about.join('\n').trim(), form: f ? f.steps.map(shownStep) : undefined, mayFill: !!f && !!me && (own ? !theirs || theirs.length > 0 : list.length > 0 || open), spaces: list.map(({ id, ...s }) => s), space: p ? p.handle : '', open,
+      picks: Object.fromEntries([...pick.of].filter(([k]) => !own || k !== own.hashtag).map(([k, all]) => [k, all && all.map(({ id, ...x }) => x)])), homes: own ? own.hashtag : undefined, today: zones.dayIn((await zones.now(q)).of(p ? p.id : 0)), columns: heads(lines.columns), rows: lines.rows, more: lines.more, buttons: opened };
   }
   async function buttonsOf(d, me) {
-    const out = [], ps = new Map((await mench.intents(q, { id: d.buttons.filter(b => b.sign === '#').map(b => b.id), if: MAY, given: { lim: LIMITS, me: me ? me.id : 0 } }, `p.id, p.hashtag, ${pub.TITLE('p.body')} AS title`)).map(r => [N(r.id), r])), us = new Map((await mench.entities(q, { id: d.buttons.filter(b => b.sign === '@').map(b => b.id) }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, ${born.BORN('u')} AS born`)).map(r => [N(r.id), r]));
+    const out = [], ps = new Map((await mench.intents(q, { id: d.buttons.filter(b => b.sign === '#').map(b => b.id), if: MAY(), given: { lim: LIMITS, me: me ? me.id : 0 } }, `p.id, p.hashtag, ${pub.TITLE('p.body')} AS title`)).map(r => [N(r.id), r])), us = new Map((await mench.entities(q, { id: d.buttons.filter(b => b.sign === '@').map(b => b.id) }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, ${born.BORN('u')} AS born`)).map(r => [N(r.id), r]));
     await pub.titled(q, [...ps.values()]);
     for (const b of d.buttons) { const p = b.sign === '#' && ps.get(b.id), u = b.sign === '@' && us.get(b.id); if (p) out.push({ name: b.words || p.title || '#' + p.hashtag, href: '/' + p.hashtag }); else if (u) out.push({ name: b.words || u.name, cover: u.cover, href: placeOf(u.born, u.handle) || '/@' + u.handle }); }
     return out;
@@ -213,35 +217,40 @@ module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, 
   async function add(site, me, handle, body = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const d = await of(handle), f = d && (await opens(d, me)) !== null ? await form(d) : null; if (!f) throw new Say(Sx('SayThisAppHasNoFormToFillIn', "This {app} has no {form} to fill in"));
-    const { list, open } = await spacesFor(me, d, f), p = list.find(x => low(x.handle) === low(body.space)); if (!p && !(open && !body.space)) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
-    const pick = await choices(me, f, p), given = body.given && typeof body.given === 'object' ? body.given : {}, lines = [], heads = [], filled = new Set(), t = await at(), today = zones.dayIn((await zones.now(q)).of(p ? p.id : 0)); let home = null, first = '';
+    const { list, open } = await spacesFor(me, d, f), p = list.find(x => low(x.handle) === low(body.space)); if (!p && !(f && f.homes) && !(open && !body.space)) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
+    const pick = await choices(me, f), given = body.given && typeof body.given === 'object' ? body.given : {}, lines = [], heads = [], filled = new Set(), t = await at(), today = zones.dayIn((await zones.now(q)).of(p ? p.id : 0)); let home = null, first = '', on = '';
     for (const s of f.steps) {
-      if (!ASKED.has(s.kind)) continue; const raw = given[s.hashtag], none = raw === undefined || raw === null || !String(raw).trim() || (s.kind === 'number' && N(raw) === 0);
-      if (none) { if (s.need) throw new Say(Sx('SayIsStillToBeFilledIn0yqa', "{} is still to be filled in", s.title)); continue; } filled.add(s.id);
+      if (!ASKED.has(s.kind)) continue; const raw = given[s.hashtag], none = raw === undefined || raw === null || !String(raw).trim() || (s.kind === 'number' && N(raw) === 0) || (s.kind === 'counts' && !Object.values(raw).some(v => N(v) > 0));
+      if (none) { if (s.need && s.kind !== 'counts') throw new Say(Sx('SayIsStillToBeFilledIn0yqa', "{} is still to be filled in", s.title)); continue; } filled.add(s.id);
       if (s.kind === 'pick') {
         const all = pick.of.get(s.hashtag); if (!all) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
         const x = all.find(o => low(o.h) === low(raw)); if (!x) throw new Say(Sx('SayChooseOneFromTheList95u9', "{}: choose one from the list", s.title)); if (s.list === f.genie) home = x; heads.push(x.t); lines.push('@' + x.h);
+      } else if (s.kind === 'counts') {
+        const all = pick.of.get(s.hashtag) || []; for (const [h, v] of Object.entries(raw)) { if (!(N(v) > 0)) continue; const x = all.find(o => low(o.h) === low(h)); if (!x || !(N(v) <= 100000)) throw new Say(Sx('SayANumberAbove08vhz', "{}: a number above 0", x ? x.t : s.title)); lines.push('@' + x.h + ' ' + Math.round(N(v) * 100) / 100); }
       } else if (s.options) {
         const got = [...new Set((s.kind === 'several' && Array.isArray(raw) ? raw : [raw]).map(low))].map(h => s.options.find(o => low(o.hashtag) === h)); if (got.includes(undefined)) throw new Say(Sx('SayChooseOneOfItsAnswers2a46', "{}: choose one of its answers", s.title));
         for (const o of got) {
           let day = s.day ? (home && home.day) || today : '';
           if (o.out) { if (!home) throw new Say(Sx('SayChooseTheListing', "Choose the {listing}")); if (!pick.checkouts) throw new Say(Sx('SayTheReservationsAreStillBeingReadTryAgainInAM14nv', "The {reservations} are still being read. Try again in a moment"));
             if (!home.next) throw new Say(Sx('SayNoUpcomingCheckoutIsBookedForThisListingChoo51d9', "No upcoming checkout is booked for this {listing}: choose another day")); day = home.next; }
-          lines.push('#' + o.hashtag + (day ? ' ' + day : ''));
+          if (day) on = day; lines.push('#' + o.hashtag + (day ? ' ' + day : ''));
         }
       } else {
         const { v, bad } = clean(s.kind, raw); if (bad) throw new Say(s.title + ': ' + bad); if (s.kind === 'number' && !(N(v) > 0)) throw new Say(Sx('SayANumberAbove08vhz', "{}: a number above 0", s.title));
         const text = inert(String(v).split('\n').map(x => x.trim()).filter(Boolean).join(' / ')); if (s.kind === 'text' && !first) first = text; lines.push('#' + s.hashtag + ' ' + (s.kind === 'url' ? v : text));
       }
     }
-    for (const s of f.steps) if (s.need && s.kind === 'words' && !f.steps.some(x => x.in.includes(s.id) && filled.has(x.id))) throw new Say(Sx('SayFillInAtLeastOneThingUnder6ox6', "Fill in at least one thing under “{}”", s.title));
+    for (const s of f.steps) if (s.need && (s.kind === 'words' || s.kind === 'counts') && !filled.has(s.id) && !f.steps.some(x => x.in.includes(s.id) && filled.has(x.id))) throw new Say(Sx('SayFillInAtLeastOneThingUnder6ox6', "Fill in at least one thing under “{}”", s.title));
     if (!filled.size) throw new Say(Sx('SayNothingIsFilledInYet', "Nothing is filled in yet"));
     // what it says of every line written with its form: a day as so many days from today
     const names = await pub.lookup(q, d.adds.map(x => x.sign + x.id), []); for (const x of d.adds) lines.push(x.mark + x.sign + (x.sign === '@' ? (names.un.get(x.id) || {}).handle : names.pn.get(x.id)) + (x.words ? ' ' + ([t.duedate, t.startafter].includes(x.id) ? inDays(x.words, today) : x.words) : ''));
     const own = d.lists.filter(x => x.sign === '@' && !d.adds.some(y => y.id === x.id)).slice(0, 1), listed = own.length ? await pub.lookup(q, [], own.map(x => x.id)) : null; for (const x of own) lines.push('@' + (listed.un.get(x.id) || {}).handle);      // what it lists, it lists by this
-    const limits = p ? [spaces.held().marks.kept, ';@' + p.handle].filter(Boolean) : [], head = heads.length ? heads.join(', ') : first.slice(0, 120);
+    // what is written for a home goes to the space that takes care of it: as a task, it is given to whoever runs that space, unless the page names somebody, for the day the form chose
+    const to = home ? await goesTo(me, d, home) : null; if (home && !to) throw new Say(Sx('SayNobodyTakesCareOfThatListingYetAskWhoeverRun5n5e', "Nobody takes care of that {listing} yet. Ask whoever runs your {space}"));
+    if (to && t.todo && d.adds.some(x => x.id === t.todo)) { const who = new Map((await mench.entities(q, { id: [...to.heads, t.duedate].filter(Boolean) }, 'id, handle')).map(u => [N(u.id), u.handle])); if (!d.adds.some(x => x.mark)) for (const id of to.heads) if (who.has(id)) lines.push((id === N(me.id) ? '+@' : '_@') + who.get(id)); if (on && who.has(t.duedate) && !d.adds.some(x => x.id === t.duedate)) lines.push('@' + who.get(t.duedate) + ' ' + on); }
+    const where = to || p, limits = where ? [spaces.held().marks.kept, ';@' + where.handle].filter(Boolean) : [], head = heads.length ? heads.join(', ') : first.slice(0, 120);
     const done = await write(site, me, [inert(f.steps[0].title + (head ? ': ' + head : '')), '', ...lines, ...limits].join('\n'));
-    log('[apps] member ' + me.id + ' wrote with @' + d.app.handle + ': ' + filled.size + ' filled in' + (p ? ', for space ' + p.id : '')); return { ...done, ok: true, app: d.app.handle };
+    log('[apps] member ' + me.id + ' wrote with @' + d.app.handle + ': ' + filled.size + ' filled in' + (where ? ', for space ' + where.id : '')); return { ...done, ok: true, app: d.app.handle, to: to ? { name: to.name } : undefined };
   }
   // The number beside it in a menu: how many it lists for this member
   async function count(me, handle) { const d = await of(handle); if (!d || !me || (await opens(d, me)) === null) return null; const w = which(d, await form(d), me); return w ? N((await mench.intents(q, w, 'count(*) AS n'))[0].n) : null; }
