@@ -43,11 +43,13 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, home, admins = new Set()
     const [got, prices] = await Promise.all([portfolio.paces(me, [at.goal, at.aside, at.changed, ...Object.values(at.read)].filter(Boolean), { wait }), pms.pricesOf(me)]);
     if (!got || got.none || !got.any) return got && { none: !!got.none, any: false, lines: [], rules: [] };
     const today = P.dayNo(/^\d{4}-\d{2}-\d{2}$/.test(day) ? day : [...got.day.values()].sort()[0] || new Date().toISOString()), by = new Map(got.listings.map(l => [l.id, l])), units = new Map();
-    const no = s => s ? P.dayNo(s) : 0, unit = id => units.get(id) || units.set(id, { id, since: 0, shut: (got.shut.get(id) || []).map(([a, z]) => [a ? no(a) : 0, z ? no(z) : today + 1000]), stays: [] }).get(id);
+    const no = s => s ? P.dayNo(s) : 0, unit = id => units.get(id) || units.set(id, { id, since: 0, shut: (got.shut.get(id) || []).map(([a, z]) => [a ? no(a) : 0, z ? no(z) : today + 1000]), stays: [], via: [] }).get(id);
     for (const s of got.stays) { const a = no(s.a), z = no(s.z), u = unit(s.listing); u.stays.push({ a, z, b: Math.min(no(s.b), a), c: no(s.c), night: s.fare > 0 ? s.fare / (z - a) : null, own: s.none, ch: s.ch, h: s.h, cur: s.cur }); if (!s.c && (!u.since || a < u.since)) u.since = a; }
     // what stands on a multi-unit itself is a stay in the first of its units that is free
     const kids = id => got.listings.filter(l => l.up === id);
     for (const l of got.listings) if (l.multi && units.has(l.id)) for (const s of units.get(l.id).stays) { const free = kids(l.id).map(k => unit(k.id)).find(u => u.stays.every(x => x.c || x.z <= s.a || x.a >= s.z)); if (free) free.stays.push(s); }
+    // a home that is listed twice, or as a whole and by the room: a stay on one listing takes the night from the other too, and is told of only once
+    for (const { a, b } of got.closes) if (units.has(a) && units.get(a).stays.length && by.has(b) && !by.get(b).multi && !by.get(a).multi) { const u = unit(b), via = units.get(a).stays.filter(s => !s.own); u.via.push(...via); u.since = Math.min(u.since || Infinity, ...via.filter(s => !s.c).map(s => s.a)); if (u.since === Infinity) u.since = 0; }
     // which are priced together: the units of a multi-unit the tool prices, unless a unit has prices of its own that go out
     const alone = l => { const p = prices.get(l.id); return !!p && p.base > 0 && (p.sync !== false || !(prices.get(l.up) || {}).base); }, groups = new Map();
     for (const l of got.listings) if (!l.multi) { const key = l.up && !alone(l) && (prices.get(l.up) || {}).base > 0 ? l.up : l.id; groups.set(key, [...(groups.get(key) || []), l]); }
@@ -60,7 +62,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, home, admins = new Set()
     const curves = new Map([...cities].map(([k, us]) => [k, P.curveOf(us, today, SAYS.least * 3)]).filter(x => x[1])), said = await rulesNow(at), lines = [];
     for (const [key, of] of groups) {
       const on = by.get(key), own = of.map(l => l.id), any = [key, ...own], p = prices.get(key) || own.map(id => prices.get(id)).find(Boolean) || null, mine = of.map(l => unit(l.id)); if (!on) continue;
-      if (!mine.some(u => u.stays.length) && !p) continue;      // nothing was ever booked here, and nobody prices it: there is nothing to say
+      if (!mine.some(u => u.stays.length || u.via.length) && !p) continue;      // nothing was ever booked here, and nobody prices it: there is nothing to say
       const g = newest(goals, any), goal = percentOf(g && g.value) ?? any.flatMap(id => got.keepers.get(id) || []).map(c => every.get(c)).find(Boolean) ?? usual;
       const said$ = {}; let readOn = 0; for (const [k, map] of Object.entries(market)) { const l = newest(map, any); if (l && l.value !== null && l.value !== '') { said$[k] = N(l.value); readOn = Math.max(readOn, N(l.num) || 0); } }
       const price = p && { ...p, sent: p.sent ? P.dayNo(p.sent) : 0 }, curve = curves.get(on.where) || whole, x = P.measured({ units: mine, goal, curve, market: said$, price, gap: SAYS.gap }, today), last = newest(changed, any), lead = leads.get(key) && by.get(leads.get(key));

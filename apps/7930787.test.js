@@ -23,7 +23,11 @@ const measure = (units, more = {}) => P.measured({ units, goal: 75, curve: null,
   await test('what is measured of a home: its windows, its gaps, its open weekends, how long nobody booked it, and the same nights a year ago', () => {
     const y = -P.YEAR, x = measure([unit([stay(0, 4, -10), stay(6, 4, -3), stay(12, 18, -30), stay(y, 9, y - 20), stay(y + 12, 3, y + 2)])], { price: { base: 220, recommended: 200, min: 110, sync: true, sent: T - 4 }, market: { next30: 90, atMinimum: 12 } }).is;
     assert.deepStrictEqual([x.next30, x.next7, x.open7, x.gaps, x.quiet, x.picked, x.lost], [86.7, 71.4, 2, 4, 3, 4, 0]); assert.deepStrictEqual([x.behindYear, x.behindMarket, x.behind30, x.overRecommended, x.room, x.unsent, x.atMinimum], [-56.7, 3.3, null, 10, 100, 4, 12], 'the second stay of last year was booked after that day');
-    assert.deepStrictEqual([measure([unit([])]).is.quiet, measure([unit([])]).is.rate, measure([unit([])], { price: { sync: false } }).is.unsent], [null, null, 999]);
+    assert.deepStrictEqual([measure([unit([])]).is.quiet, measure([unit([])]).is.rate, measure([unit([])], { price: { sync: false } }).is.unsent], [null, null, null], 'a home whose prices were never sent is not one whose prices stopped');
+  });
+  await test('a stay on another listing of the same home takes the night, and is booked, cancelled and paid there', () => {
+    const x = measure([unit([stay(0, 2, -3)], { via: [stay(1, 5, -1), stay(20, 3, -40)] })]); assert.deepStrictEqual([x.now.next30.sold, x.now.next30.earned, x.is.picked, x.is.quiet, x.is.gaps], [9, 200, 2, 1, 0]);
+    assert.strictEqual(P.curveOf([unit([], { via: Array.from({ length: 200 }, (_, i) => stay(-i - 1, 1, -i - 9)) })], T, 10), null);
   });
   const RULE = (id, when, ...does) => ({ id, h: 'R' + id, when: when.map(([key, op, n]) => ({ key, op, n })), does, odd: [] }), LINE = (is, price) => ({ is, price, units: [] });
   await test('a price is moved by the rule that moves it furthest, and stays between the lowest and the highest one', () => {
@@ -55,7 +59,7 @@ const measure = (units, more = {}) => P.measured({ units, goal: 75, curve: null,
     const prices = new Map([[10, { conn: 'PL', app: 'PriceLabs', mine, base: 200, min: 100, max: 400, recommended: 200, sync: true, sent: P.dayOf(T), cur: 'CAD' }], [20, { conn: 'PL', app: 'PriceLabs', mine, base: 300, min: 100, max: 600, sync: true, sent: P.dayOf(T), cur: 'CAD' }], [21, { conn: 'PL', app: 'PriceLabs', mine, base: 300, sync: true, cur: 'CAD' }]]);
     const at = app({ q, pool: { connect: async () => ({ query: run, release() {} }) }, pub: { Say, Refuse }, home: 9, born: { idsOf: async (_, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), idOf(h)])) },
       pms: { pricesOf: async () => prices, marketOf: async (me, want) => ({ said: new Map([...market].filter(([k]) => want.has(k))), trouble: [] }), nights: async (site, me, b) => { sent.push(b); return { ok: true, sent: b.confirmed ? b.nights.length : undefined }; }, nightly: async (...a) => ({ nights: a.slice(1) }) },
-      portfolio: { look() {}, paces: async (me, entities) => me.id === 7 ? { any: true, listings: LISTINGS, links: live().filter(l => entities.includes(l.of)), stays: [...PAST, booked(10, 3, 5, -4), booked(11, 1, 6, -20), booked(20, 2, 3, -2, { c: P.dayOf(T - 1) }), booked(20, 8, 2, -40, { none: true, fare: null })], shut: new Map(), day: new Map(LISTINGS.map(l => [l.id, '2026-12-28'])), tags: new Map(), keepers: new Map(LISTINGS.map(l => [l.id, [500]])), priced: [{ a: 20, b: 21 }] } : { any: false } } });
+      portfolio: { look() {}, paces: async (me, entities) => me.id === 7 ? { any: true, listings: LISTINGS, links: live().filter(l => entities.includes(l.of)), stays: [...PAST, booked(10, 3, 5, -4), booked(11, 1, 6, -20), booked(20, 2, 3, -2, { c: P.dayOf(T - 1) }), booked(20, 8, 2, -40, { none: true, fare: null })], shut: new Map(), closes: [{ a: 20, b: 21 }, { a: 30, b: 10 }], day: new Map(LISTINGS.map(l => [l.id, '2026-12-28'])), tags: new Map(), keepers: new Map(LISTINGS.map(l => [l.id, [500]])), priced: [{ a: 20, b: 21 }] } : { any: false } } });
     return { at, live, sent, times, setMarket: m => { market = m; } };
   }
   const BEHIND = { id: 901, by: 9, body: 'Lower the price\n\nIt is behind.', lines: [['PaceBehindGoal30', '>= 5'], ['PMSBasePrice', '-10%']] };

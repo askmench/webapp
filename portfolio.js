@@ -1947,11 +1947,11 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     }
     return { ...said, links, stays, first };
   }
-  /* For Pace Report (apps/7930787.js): those listings, what ties them as one rental and which price follows which (`priced`), what is linked to them under `entities`, and every stay there was on
-     one of them, with the day it was booked and the day it was called off: { listing, h, a, z, b, c, fare, cur, ch, none }. Only one that was confirmed counts, whether it stands or not. `none`: it earns
-     nothing, as an owner's own. `shut`: the nights each is closed with no booking, as [first night, day it opens again] ('' where nobody knows); `day`, what day it is at each */
+  /* For Pace Report (apps/7930787.js): those listings, which price follows which (`priced`), a stay of which closes another (`closes`: its calendar follows that one's, or members say both are one rental),
+     what is linked to them under `entities`, and every stay there was on one of them, with the day it was booked and the day it was called off: { listing, h, a, z, b, c, fare, cur, ch, none }. Only one
+     that was confirmed counts, whether it stands or not. `none`: it earns nothing, as an owner's own. `shut`: the nights each is closed with no booking, as [first night, day it opens again] ('' where nobody knows); `day`, what day it is at each */
   async function paces(me, entities, { wait } = {}) {
-    const got = await settable(me, ['listings', 'bookings'], wait); if (!got || got.none) return got && { ...got, links: [], stays: [], shut: new Map(), priced: [], keepers: new Map() };
+    const got = await settable(me, ['listings', 'bookings'], wait); if (!got || got.none) return got && { ...got, links: [], stays: [], shut: new Map(), priced: [], closes: [], keepers: new Map() };
     const { st, r, live, mine, ...said } = got, stays = [], days = await daysOf(r, st), next = d => d ? new Date(Date.parse(d + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10) : '';
     for (const o of st.objs.values()) {
       if (o.kind !== 'Reservations') continue; const a = day(o.f.CheckInDate), z = day(o.f.CheckOutDate), at = a && z > a && bookedOn(mine, o); if (!at) continue;
@@ -1959,7 +1959,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       const fare = num(o.f.AccommodationFare); stays.push({ listing: at.id, h: o.handle, a, z, b, c: off ? day(o.f.CanceledAt) : '', fare, cur: o.f.Currency || at.f.Currency || '', ch: (o.o.Channels || [])[0] || '', none: !(fare > 0) && !(totalOf(o.f) > 0) && !(num(o.f.HostPayout) > 0) || undefined });
     }
     const links = (await linksOn(st, entities, o => mine.has(o.id))).map(l => ({ id: l.id, of: l.of, listing: l.o.id, num: l.num, value: l.value, by: l.by })), shut = new Map([...mine.values()].map(o => [o.id, blocksOf(o, '0', '9').map(b => [b.a, next(b.z)])]).filter(x => x[1].length));
-    return { ...said, links, stays, shut, day: new Map([...mine.values()].map(o => [o.id, days.at(o)])), tags: new Map([...mine.values()].map(o => [o.id, o.o.ListingTags || []])), keepers: new Map([...mine.values()].map(o => [o.id, [...o.keepers]])), priced: (await joinsOf(r, st, ['MirrorPricing'])) };
+    return { ...said, links, stays, shut, day: new Map([...mine.values()].map(o => [o.id, days.at(o)])), tags: new Map([...mine.values()].map(o => [o.id, o.o.ListingTags || []])), keepers: new Map([...mine.values()].map(o => [o.id, [...o.keepers]])), priced: await joinsOf(r, st, ['MirrorPricing']), closes: [...await joinsOf(r, st, ['CalendarSync']), ...(await joinsOf(r, st, ['SameRentalUnit'])).flatMap(({ a, b }) => [{ a, b }, { a: b, b: a }])] };
   }
   /* For Mappings (apps/3900242.js): those listings; `links`, what members tied to one of them, and every price and calendar that
      ties one Genie is on for to another listing, whoever wrote it; `ends`, the listings at the

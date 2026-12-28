@@ -2,8 +2,8 @@
 'use strict';
 /* A day is a number here (dayNo), and a night the day it begins on.
 
-   A unit is one home: { id, since, shut, stays }. `since`: the day of its first check-in there ever was; `shut`: the nights its calendar is closed with no booking, [[from, before]];
-   each of `stays` { a, z, b, c, night, own, ch, h }: check-in, check-out, the day it was booked, the day it was cancelled (0: it stands), what a night of it earns (null: nobody
+   A unit is one home: { id, since, shut, stays, via }. `since`: the day of its first check-in there ever was; `shut`: the nights its calendar is closed with no booking, [[from, before]];
+   `via`: the stays on other listings of the same home, which take its nights and are booked, cancelled and paid there. Each of `stays` { a, z, b, c, night, own, ch, h }: check-in, check-out, the day it was booked, the day it was cancelled (0: it stands), what a night of it earns (null: nobody
    says) and whether it earns nothing (`own`: an owner's own stay, which closes the nights and sells none).
 
    How a window stood on a day: a stay counts from the day it was booked until the day it was cancelled. So the same function says what is booked today, what was booked a
@@ -22,10 +22,10 @@ function nightsOf(units, from, to, at, shut = true) {
   const n = Math.max(0, to - from), out = { from, open: new Array(n).fill(0), sold: new Array(n).fill(0), paid: new Array(n).fill(0), priced: new Array(n).fill(0) };
   for (const u of units) {
     const is = new Uint8Array(n);                            // 1: sold, 2: closed
-    for (const s of u.stays) if (s.a < to && s.z > from && stood(s, at)) for (let d = Math.max(s.a, from); d < Math.min(s.z, to); d++) {
+    for (const list of [u.stays, u.via || []]) for (const s of list) if (s.a < to && s.z > from && stood(s, at)) for (let d = Math.max(s.a, from); d < Math.min(s.z, to); d++) {
       const i = d - from; if (is[i] === 1) continue;         // (two bookings on one night are one night)
       if (s.own) { is[i] = 2; continue; }
-      is[i] = 1; out.sold[i]++; if (s.night !== null) { out.paid[i] += s.night; out.priced[i]++; }
+      is[i] = 1; out.sold[i]++; if (s.night !== null && list === u.stays) { out.paid[i] += s.night; out.priced[i]++; }
     }
     if (shut) for (const [a, z] of u.shut || []) for (let d = Math.max(a, from); d < Math.min(z, to); d++) if (!is[d - from]) is[d - from] = 2;
     for (let i = 0; i < n; i++) if (is[i] !== 2) out.open[i]++;
@@ -60,7 +60,7 @@ function headingOf(x, curve, usual) {
 function gapsOf(units, today, longest, days = 30) {
   const out = [];
   for (const u of units) {
-    const taken = d => u.stays.some(s => s.a <= d && s.z > d && stood(s, today)) || (u.shut || []).some(([a, z]) => a <= d && z > d);
+    const all = [...u.stays, ...(u.via || [])], taken = d => all.some(s => s.a <= d && s.z > d && stood(s, today)) || (u.shut || []).some(([a, z]) => a <= d && z > d);
     for (let d = today; d < today + days;) { if (taken(d)) { d++; continue; } let z = d; while (z < today + days + longest && !taken(z)) z++; if (z - d <= longest && (d === today || taken(d - 1)) && taken(z)) out.push({ unit: u.id, a: d, z }); d = z; }
   }
   return out;
@@ -91,8 +91,8 @@ function measured({ units, goal, curve, market = {}, price = null, gap }, today)
   const was = { last30: before.length ? windowOf(nightsOf(before, today - YEAR - 30, today - YEAR, today - YEAR, false)) : null, next7: then && w(then, 7), next30: then && w(then, 30), next90: then && w(then, 90) };
   const recent = nightsOf(units, today - 90, today, today, false), usual = windowOf(recent).booked, need30 = needOf(goal, curve, 30), need90 = needOf(goal, curve, 90), less = (a, b) => a === null || a === undefined || b === null || b === undefined ? null : round(a - b);
   const openOf = fits => { let open = 0, all = 0; for (let i = 0; i < 30; i++) if (fits(today + i)) { all += ahead.open[i]; open += ahead.open[i] - ahead.sold[i]; } return share(open, all); };
-  const live = units.flatMap(u => u.stays).filter(s => !s.own), booked = Math.max(0, ...live.filter(s => s.b <= today).map(s => s.b)), picked = pickupOf(units, today, 7), per = n => round(n / units.length);
-  const p = price || {}, over = (a, b) => a > 0 && b > 0 ? round((a / b - 1) * 100) : null, sent = p.sync === false ? 999 : p.sent ? Math.max(0, today - p.sent) : null;
+  const live = units.flatMap(u => [...u.stays, ...(u.via || [])]).filter(s => !s.own), booked = Math.max(0, ...live.filter(s => s.b <= today).map(s => s.b)), picked = pickupOf(units, today, 7), per = n => round(n / units.length);
+  const p = price || {}, over = (a, b) => a > 0 && b > 0 ? round((a / b - 1) * 100) : null, sent = p.sent ? Math.max(0, today - p.sent) : null;
   const is = { last30: now.last30.booked, next7: now.next7.booked, next30: now.next30.booked, next90: now.next90.booked, market30: market.next30 ?? null,
     behind30: less(need30, now.next30.booked), behind90: less(need90, now.next90.booked), behindMarket: less(market.next30, now.next30.booked), behindYear: less(was.next30 && was.next30.booked, now.next30.booked),
     quiet: booked ? today - booked : null, picked: picked.booked, lost: picked.lost, open7: per(sum(ahead.open, 0, 7) - sum(ahead.sold, 0, 7)), gaps: sum(gapsOf(units, today, gap).map(g => g.z - g.a)), weekends: openOf(isWeekend), weekdays: openOf(d => !isWeekend(d)),
