@@ -89,7 +89,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
       'today taskmapper genieai domains operations financials contextserver shareresults modelarena distill knowledgesources superpowers customagents ' +
       'context duplicatecontacts channels backgroundview testcases api allaiagents firststeps feed aiusage ' +
       'whotofollow login logout stats apps search saved moderation history sourceduplicates messages tasks calendar paypalinvoice agreements ' +
-      'drive listingchannels licenses directrentals multicalendar unassign expenses inventory payroll reconciliation pacereport geniebilling pmsimporter skill loops',
+      'drive listingchannels licenses directrentals multicalendar unassign expenses inventory payroll reconciliation pacereport hostreports geniebilling pmsimporter skill loops',
     inside: 'post profile newidea newsource ideaeditor sourceeditor home ideation media json doc checkmy up community tree treemap sheet forms presentation' };
   const SCREENS = new Map(Object.entries(DRAWN).flatMap(([how, list]) => list.split(' ').map(b => [b, how])));
   // An app this code draws nothing of has a page all the same where an intent on the ledger says what it shows (saidapp.js), a tab where its entity stands among the tabs of another

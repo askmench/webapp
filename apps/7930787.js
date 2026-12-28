@@ -44,20 +44,13 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
   async function read(me, at, { day = '', wait } = {}) {
     const [got, prices] = await Promise.all([portfolio.paces(me, [at.goal, at.aside, at.changed, ...Object.values(at.read)].filter(Boolean), { wait }), pms.pricesOf(me)]);
     if (!got || got.none || !got.any) return got && { none: !!got.none, any: false, lines: [], rules: [] };
-    const today = P.dayNo(/^\d{4}-\d{2}-\d{2}$/.test(day) ? day : [...got.day.values()].sort()[0] || new Date().toISOString()), by = new Map(got.listings.map(l => [l.id, l])), units = new Map();
-    const no = s => s ? P.dayNo(s) : 0, unit = id => units.get(id) || units.set(id, { id, since: 0, shut: (got.shut.get(id) || []).map(([a, z]) => [a ? no(a) : 0, z ? no(z) : today + 1000]), stays: [], via: [] }).get(id);
-    for (const s of got.stays) { const a = no(s.a), z = no(s.z), u = unit(s.listing); u.stays.push({ a, z, b: Math.min(no(s.b), a), c: no(s.c), night: s.fare > 0 ? s.fare / (z - a) : null, own: s.none, ch: s.ch, h: s.h, cur: s.cur }); if (!s.c && (!u.since || a < u.since)) u.since = a; }
-    // what stands on a multi-unit itself is a stay in the first of its units that is free
-    const kids = id => got.listings.filter(l => l.up === id);
-    for (const l of got.listings) if (l.multi && units.has(l.id)) for (const s of units.get(l.id).stays) { const free = kids(l.id).map(k => unit(k.id)).find(u => u.stays.every(x => x.c || x.z <= s.a || x.a >= s.z)); if (free) free.stays.push(s); }
-    // a home that is listed twice, or as a whole and by the room: a stay on one listing takes the night from the other too, and is told of only once
-    for (const { a, b } of got.closes) if (units.has(a) && units.get(a).stays.length && by.has(b) && !by.get(b).multi && !by.get(a).multi) { const u = unit(b), via = units.get(a).stays.filter(s => !s.own); u.via.push(...via); u.since = Math.min(u.since || Infinity, ...via.filter(s => !s.c).map(s => s.a)); if (u.since === Infinity) u.since = 0; }
+    const today = P.dayNo(/^\d{4}-\d{2}-\d{2}$/.test(day) ? day : [...got.day.values()].sort()[0] || new Date().toISOString()), by = new Map(got.listings.map(l => [l.id, l])), unit = P.unitsOf(got, today);
     // which are priced together: the units of a multi-unit the tool prices, unless a unit has prices of its own that go out
     const alone = l => { const p = prices.get(l.id); return !!p && p.base > 0 && (p.sync !== false || !(prices.get(l.up) || {}).base); }, groups = new Map();
     for (const l of got.listings) if (!l.multi) { const key = l.up && !alone(l) && (prices.get(l.up) || {}).base > 0 ? l.up : l.id; groups.set(key, [...(groups.get(key) || []), l]); }
     const links = kind => { const out = new Map(); for (const l of got.links) if (l.of === kind) out.set(l.listing, [...(out.get(l.listing) || []), l]); return out; }, newest = (map, ids) => ids.flatMap(id => map.get(id) || []).sort((a, b) => b.id - a.id)[0];
-    const goals = links(at.goal), set = links(at.aside), changed = links(at.changed), market = Object.fromEntries(Object.entries(at.read).map(([k, id]) => [k, links(id)])), leads = new Map(got.priced.map(l => [l.b, l.a]));
-    const conns = [...new Set([...got.keepers.values()].flat())], every = await goalsOf(at, conns), usual = SAYS.goal, when = await timesOf([...changed.values()].flat().map(l => l.id));
+    const set = links(at.aside), changed = links(at.changed), market = Object.fromEntries(Object.entries(at.read).map(([k, id]) => [k, links(id)])), leads = new Map(got.priced.map(l => [l.b, l.a]));
+    const conns = [...new Set([...got.keepers.values()].flat())], every = await goalsOf(at, conns), usual = SAYS.goal, goalOf = goalIn(got, at.goal, every), when = await timesOf([...changed.values()].flat().map(l => l.id));
     // how early nights sell: by the city where enough were sold there, else over all of them
     const live = l => !l.off && !l.inactive, all = got.listings.filter(l => !l.multi && live(l)).map(l => unit(l.id)), whole = P.curveOf(all, today, SAYS.least), cities = new Map();
     for (const l of got.listings) if (!l.multi && live(l)) cities.set(l.where, [...(cities.get(l.where) || []), unit(l.id)]);
@@ -65,15 +58,23 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
     for (const [key, of] of groups) {
       const on = by.get(key), own = of.map(l => l.id), any = [key, ...own], p = prices.get(key) || own.map(id => prices.get(id)).find(Boolean) || null, mine = of.map(l => unit(l.id)); if (!on) continue;
       if (!mine.some(u => u.stays.length || u.via.length) && !p) continue;      // nothing was ever booked here, and nobody prices it: there is nothing to say
-      const g = newest(goals, any), goal = percentOf(g && g.value) ?? any.flatMap(id => got.keepers.get(id) || []).map(c => every.get(c)).find(Boolean) ?? usual;
+      const { goal, own: itsOwn } = goalOf(any);
       const said$ = {}; let readOn = 0; for (const [k, map] of Object.entries(market)) { const l = newest(map, any); if (l && l.value !== null && l.value !== '') { said$[k] = N(l.value); readOn = Math.max(readOn, N(l.num) || 0); } }
       const price = p && { ...p, sent: p.sent ? P.dayNo(p.sent) : 0 }, curve = curves.get(on.where) || whole, x = P.measured({ units: mine, goal, curve, market: said$, price, gap: SAYS.gap }, today), last = newest(changed, any), lead = leads.get(key) && by.get(leads.get(key));
-      lines.push({ on, of, units: mine, price, goal, own: !!g, curve: curves.has(on.where) ? on.where : '', market: said$, readOn, ...x, leads: lead && lead.id !== key ? lead : null, aside: any.flatMap(id => set.get(id) || []).filter(l => N(l.num) > asDay(today)).map(l => N(String(l.value).replace('#', ''))),
+      lines.push({ on, of, units: mine, price, goal, own: itsOwn, curve: curves.has(on.where) ? on.where : '', market: said$, readOn, ...x, leads: lead && lead.id !== key ? lead : null, aside: any.flatMap(id => set.get(id) || []).filter(l => N(l.num) > asDay(today)).map(l => N(String(l.value).replace('#', ''))),
         changed: last ? { day: when.get(last.id), says: String(last.value || '').split('\n').slice(0, 3) } : null, set: (l => l && when.get(l.id))(any.flatMap(id => changed.get(id) || []).filter(l => !N(l.num)).sort((a, b) => b.id - a.id)[0]) || '', off: of.every(l => l.off), inactive: of.every(l => l.inactive), tags: [...new Set(any.flatMap(id => got.tags.get(id) || []))] });
     }
     for (const l of lines) l.does = l.leads ? [] : P.suggested(said, rules.holds, l);
     return { any: true, today, lines, rules: said, goal: usual, every: [...every.values()][0] ?? null, curves: { '': whole, ...Object.fromEntries(curves) }, conns };
   }
+  /* The goal of the listings that are one line, by their ids: the newest said of any of them, else what is said of all that the connection brought in, else the usual one. `own`: it is said of them */
+  function goalIn(got, goal, every) {
+    const said = new Map(); for (const l of got.links) if (l.of === goal && !(said.has(l.listing) && said.get(l.listing).id > l.id)) said.set(l.listing, l);
+    return ids => { const g = ids.map(id => said.get(id)).filter(Boolean).sort((a, b) => b.id - a.id)[0]; return { own: !!g, goal: percentOf(g && g.value) ?? ids.flatMap(id => got.keepers.get(id) || []).map(c => every.get(c)).find(Boolean) ?? SAYS.goal }; };
+  }
+  /** For Reports (apps/7966592.js): what `paces` is to be asked for besides, so that what it reads holds the goals; and of what it read, the goal of a home by the ids of its listings */
+  const linked = async () => { const at = await ids(); return at ? [at.goal] : []; };
+  async function goalsIn(got) { const at = await ids(), of = goalIn(got, at ? at.goal : 0, at ? await goalsOf(at, [...new Set([...got.keepers.values()].flat())]) : new Map()); return list => of(list).goal; }
   // what is linked to these connections as the goal of all they brought in: Map(connection → percent), the newest of each
   async function goalsOf(at, conns) { const out = new Map(); if (conns.length) for (const r of await mench.links(q, { entity_in: at.goal, entity_out: conns, type: INCLUDE, alone: true }, 'entity_out, value', 'id')) { const v = percentOf(r.value); if (v) out.set(N(r.entity_out), v); } return out; }
   const timesOf = async list => new Map((list.length ? await mench.chains(q, { id: list }, 'id, time') : []).map(r => [N(r.id), new Date(r.time).toISOString().slice(0, 10)]));
@@ -168,6 +169,6 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
     }
     throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
   }
-  return { page, count, nights, act, readMarket, loopRun };
+  return { page, count, nights, act, readMarket, loopRun, linked, goalsIn };
 };
 Object.assign(module.exports, { READ, percentOf, asDay });

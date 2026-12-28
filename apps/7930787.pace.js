@@ -16,6 +16,17 @@ const dayNo = s => Math.round(Date.parse(String(s).slice(0, 10) + 'T00:00:00Z') 
 const weekday = n => (n + 4) % 7, isWeekend = n => weekday(n) === 5 || weekday(n) === 6;      // the nights of Friday and Saturday
 const stood = (s, at) => s.b <= at && (!s.c || s.c > at), round = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d, share = (a, b) => b ? round(a / b * 100) : null;
 
+/* The homes behind what the bookings say (portfolio.js, paces): a listing's id → its unit, one with no stay where nothing was ever booked. What stands on a multi-unit itself is a stay in the first of its
+   units that is free. Where a home is listed twice, or as a whole and by the room, a stay on one listing takes the night from the other too, and is told of only once. `of`: the stay as the bookings say it */
+function unitsOf(got, today) {
+  const by = new Map(got.listings.map(l => [l.id, l])), units = new Map(), no = s => s ? dayNo(s) : 0;
+  const unit = id => units.get(id) || units.set(id, { id, since: 0, shut: (got.shut.get(id) || []).map(([a, z]) => [a ? no(a) : 0, z ? no(z) : today + 1000]), stays: [], via: [] }).get(id);
+  for (const s of got.stays) { const a = no(s.a), z = no(s.z), u = unit(s.listing); u.stays.push({ a, z, b: Math.min(no(s.b), a), c: no(s.c), night: s.fare > 0 ? s.fare / (z - a) : null, own: s.none, ch: s.ch, h: s.h, cur: s.cur, of: s }); if (!s.c && (!u.since || a < u.since)) u.since = a; }
+  const kids = id => got.listings.filter(l => l.up === id);
+  for (const l of got.listings) if (l.multi && units.has(l.id)) for (const s of units.get(l.id).stays) { const free = kids(l.id).map(k => unit(k.id)).find(u => u.stays.every(x => x.c || x.z <= s.a || x.a >= s.z)); if (free) free.stays.push(s); }
+  for (const { a, b } of got.closes) if (units.has(a) && units.get(a).stays.length && by.has(b) && !by.get(b).multi && !by.get(a).multi) { const u = unit(b), via = units.get(a).stays.filter(s => !s.own); u.via.push(...via); u.since = Math.min(u.since || Infinity, ...via.filter(s => !s.c).map(s => s.a)); if (u.since === Infinity) u.since = 0; }
+  return unit;
+}
 /* The nights of these units from day `from` to before `to`, as they stood on day `at`, a number for each day: { open (could be sold), sold, paid (what the sold ones earn), priced
    (how many of them say what they earn) }. The closed nights are known as they are today, so they are only taken off where `at` is today (`shut`) */
 function nightsOf(units, from, to, at, shut = true) {
@@ -132,4 +143,4 @@ function nightsFor(key, line, today, gap) {
 // the nights still open that a goal needs by now, times what one costs: what is at stake, for the order of a list
 const stakeOf = (line, rate) => line.is.behind30 > 0 && rate > 0 ? Math.round(line.is.behind30 / 100 * line.now.next30.nights * rate) : 0;
 
-module.exports = { YEAR, dayNo, dayOf, weekday, isWeekend, nightsOf, windowOf, curveOf, needOf, headingOf, gapsOf, pickupOf, measured, suggested, nightsFor, stakeOf, sum, share, round };
+module.exports = { YEAR, dayNo, dayOf, weekday, isWeekend, stood, unitsOf, nightsOf, windowOf, curveOf, needOf, headingOf, gapsOf, pickupOf, measured, suggested, nightsFor, stakeOf, sum, share, round };

@@ -35,15 +35,38 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // Reports (apps/7966592.js): the ways it adds a month up, and what it says of one
+    { handle: 'ReportViews', name: 'Ways a Month Is Added Up', cover: 'far fa-table-list', under: [['FinancialsMenus', 5]], bio: 'How {Reports} adds a month up: home by home, by city, by owner, by where the {guests} booked, or one month after the other. It opens on the first.' },
+    { handle: 'ReportViewsByHome', name: 'By home', cover: 'far fa-house', under: [['ReportViews', 1]], bio: 'A line for each home. One that is listed twice is one home.' },
+    { handle: 'ReportViewsByCity', name: 'By city', cover: 'far fa-city', under: [['ReportViews', 2]], bio: 'A line for each city, with all of its homes.' },
+    { handle: 'ReportViewsByOwner', name: 'By owner', cover: 'far fa-user-tie', under: [['ReportViews', 3]], bio: 'A line for each owner, with all of their homes.' },
+    { handle: 'ReportViewsByChannel', name: 'By {channel}', cover: 'far fa-tower-broadcast', under: [['ReportViews', 4]], bio: 'A line for each place the {guests} of the month booked at.' },
+    { handle: 'ReportViewsByMonth', name: 'By month', cover: 'far fa-calendar', under: [['ReportViews', 5]], bio: 'The month, and the eleven before it.' },
+    { handle: 'ReportFigures', name: 'What Is Said of a Month', cover: 'far fa-chart-simple', under: [['FinancialsMenus', 6]], bio: 'The figures of {Reports}, each beside the same month a year before.' },
+    { handle: 'ReportFiguresIncome', name: 'Income', cover: 'far fa-coins', under: [['ReportFigures', 1]], bio: 'What {guests} pay before taxes: the nights, the cleaning and the fees. A stay over two months earns in each by its nights there.' },
+    { handle: 'ReportFiguresOccupancy', name: 'Occupancy', cover: 'far fa-percent', under: [['ReportFigures', 2]], bio: 'The nights sold out of the nights that could be. The mark on the bar is the goal.' },
+    { handle: 'ReportFiguresGoal', name: 'Goal', cover: 'far fa-bullseye', under: [['ReportFigures', 3]], bio: 'How full the home is to be, as {Pace Report} has it, where it is set. With it stands how many nights are missing.' },
+    { handle: 'ReportFiguresAverageNight', name: 'Average night', cover: 'far fa-moon', under: [['ReportFigures', 4]], bio: 'What a night was sold for, without the cleaning and the fees.' },
+    { handle: 'ReportFiguresNightsSold', name: 'Nights', cover: 'far fa-bed', under: [['ReportFigures', 5]], bio: 'The nights sold.' },
+    { handle: 'ReportFiguresStays', name: 'Stays', cover: 'far fa-suitcase-rolling', under: [['ReportFigures', 6]], bio: 'The stays with a night in the month.' },
+    { handle: 'ReportFiguresSinceLastYear', name: 'Since last year', cover: 'far fa-arrow-trend-up', under: [['ReportFigures', 7]], bio: 'Its income beside the same month a year before. A month that is not over stands beside what was booked of it by the same day.' },
   ],
   /** @type {any[][]} */ links: [
+    ['apps', 'HostReports'], ['RequireMemberApps', 'HostReports'], ['FinancialsTabs', 'HostReports', 3], ['AppsWithoutANumber', 'HostReports'],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    { handle: 'TodayNeedsOwed', was: 'An {Airbnb} {guest} is not among them: they paid {Airbnb}.', now: 'Only those who pay you themselves, as whoever booked directly does: on a channel that pays you the {guest} has paid the channel.' },
+    { handle: 'HostReports', was: 'how your homes do, a month at a time and beside last year. Income, occupancy and the average night, by home, by channel, by owner and by month.', now: 'how your homes do, a month at a time, beside their goals and last year. Income, occupancy and the average night, by home, by city, by owner, by {channel} and by month.' },
+    { intent: 'KeepTheMoneyOfYourHomesInOnePlace', was: '- Pace Report says how fast your nights sell, and what to change in your prices.', now: '- Pace Report says how fast your nights sell, and what to change in your prices.\n- {Reports} says what your homes earned in a month, how full they were beside their goals, and how that was a year before.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    { key: 'SeeWhatYourHomesEarn', title: 'See what your homes earn, a month at a time', refs: ['HostReports'], after: 'KeepTheMoneyOfYourHomesInOnePlace',
+      words: ['Income, how full your homes are beside the goal you set for them, what a night is sold for, the nights and the stays, each beside last year. {Reports} is a tab of {Financials}.', '',
+        '- Add a month up by home, by city, by owner or by where the {guests} booked, or see twelve months one after the other. Press a city or an owner for their homes alone.',
+        '- The goal of a home is the one in {Pace Report}: change it there. A home that is behind says how many nights are missing.', '- Income is what {guests} pay before taxes: the nights, the cleaning and the fees.',
+        '- A month that is not over stands beside what was booked of the same month by the same day last year.', '- A home that is listed twice counts once. Each currency stands on its own, and all of it together is estimated in US dollars at the average rate of the day.',
+        '- It is for whoever connected the {listings}, and whoever runs {a space} they are shared with.'].join('\n') },
   ]
 };
