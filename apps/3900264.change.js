@@ -93,6 +93,12 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
   }
   const show = (l, s) => ({ in: s.in, out: s.out, nights: nightsOf(s.in, s.out), listing: l ? { h: l.h, t: l.t, parent: l.parent } : null, money: s.money || null });
 
+  /** The reservations of one's own that are still to come or under way, to pick one from (formlists.js): what is changed on one of a booking site is changed there @param {any} me */
+  async function mine(me) {
+    signed(me); const P = await portfolio.forBooking(me); if (P.none || P.loading) return []; const out = [], day = new Date(now() - 864e5).toISOString().slice(0, 10);
+    for (const b of P.bookings(day)) if (out.length < 400 && await isOwn(b)) out.push({ h: b.h, t: b.guest || b.code || b.h, about: [b.in + ' → ' + b.out, b.listing ? b.listing.t : '', b.code].filter(Boolean).join(' · ') });
+    return out;
+  }
   // What the window begins with: the booking as it stands there, and the homes it could be moved to
   async function form(me, { booking } = {}) {
     const { P, b, way, is, home } = await open(me, booking);
@@ -198,6 +204,6 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
     const back = () => { try { pms.readSoon(way.id, 'PMSBlocks', id); } catch (e) { /* the next reading of the calendars brings it in */ } }; soon(back, 1500); soon(back, 20000);
     return { ok: true, done: preview, app: way.app };
   }
-  return { may, form, change, nights, held };
+  return { may, form, mine, change, nights, held };
 };
 Object.assign(module.exports, { runs, stands });

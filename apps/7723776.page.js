@@ -146,6 +146,8 @@
   };
   // the same as a tab of an entity or of an intent: the box is drawn with the page, and what is in it is read after
   const ctxTab = of => { ctxOpen(of); return '<div class="ctxp" data-ctxof="' + esc(of) + '" aria-busy="true"><p class="hint">' + Hx('SayReadingWhatIsToldOfIt2r33', "Reading what is told of it…") + '</p></div>'; };
+  // what was said on the way through its form on Mench, as the words that are remembered (forms.js): of whoever fills it in, or of a space of theirs, and read by whom they said
+  const ctxWalked = b => { const of = b.of || ME.handle, own = low(of) === low(ME.handle), who = b.who === '0' ? '' : b.who === '1' || own ? ';@' + ME.handle : ';@' + of; return { text: b.words + '\n' + [own || who !== ';@' + of ? '@' + of : '', who].filter(Boolean).join('\n') }; };
   const ctxFill = () => { const box = document.querySelector('.ctxp[data-ctxof]'); if (box) ctxAgain(); };
   document.addEventListener('submit', async e => {
     const f = e.target.closest('[data-ctxfind], [data-ctxtry], [data-ctxremember]'); if (!f) return;

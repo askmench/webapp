@@ -146,7 +146,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
         end     { space, confirmed }                            no payroll any more
         skill   { space, freq, pay: '22, 7', anchor }           how often and by when, where no skill says it yet
         rate    { space, person, rate }                         an hourly rate ('' takes it away)
-        item    { space, person, off, amount, note, every, first, last }     paid to somebody, or taken off
+        item    { space, person, off, amount, note, every, first, last }     paid to somebody, or taken off. A form says `way` (paid, off) and `often` (once, every), the entries of its menus
         decide  { space, item, to: approve | decline | stop }
         paid    { space, start, on }                            a payroll was paid, or was not
         staff   { space, person, on, confirmed }                somebody a connection brought in, added to the staff of a space or taken out (Spaces) */
@@ -189,7 +189,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
       const u = await person(), v = amountOf(body.amount), first = isDay(body.first) ? body.first : '', last = isDay(body.last) ? body.last : '', note = String(body.note || '').trim(); if (v === null || v <= 0) throw new Say(Sx('SayAnAmountIsANumberAbove0SuchAs24503dib', "An amount is a number above 0, such as 24.50"));
       if (!note) throw new Say(Sx('SaySayWhatItIsFor', "Say what it is for")); if (!(await accounts([u.id])).has(u.id)) throw new Say(Sx('SayThatPersonIsNotInThisSpace', "That person is not in this {space}")); if (!x.currency) throw new Say(Sx('SayChooseTheCurrencyOfThisSpaceInSpacesFirst9hsd', "Choose the currency of this {space} in {Spaces} first"));
       if (first && last && last < first) throw new Say(Sx('SayItsLastDayIsBeforeItsFirst', "Its last day is before its first"));
-      return items.add(site, me, k, { project: x, who: u, amount: body.off === true ? -v : v, words: note, every: body.every === true, first, last });
+      return items.add(site, me, k, { project: x, who: u, amount: body.off === true || body.way === 'off' ? -v : v, words: note, every: body.every === true || body.often === 'every', first, last });
     }
     if (what === 'decide') return items.decide(site, me, k, x.id, body);
     if (what === 'paid') {

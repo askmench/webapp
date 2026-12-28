@@ -5551,6 +5551,8 @@ ul:has(.tdat:not(:empty)) > .tdrow { grid-template-columns: 66px minmax(0, 1fr) 
 .sap .sapopt.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink) inset; }
 .sap .saphead { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
 .sap .saphead h3 { margin: 0 0 3px; font-size: 15px; font-weight: 650; }
+.sapsome { display: grid; gap: 8px; } .sapticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 18px; max-height: 44vh; overflow-y: auto; } .saptick { display: flex; gap: 10px; align-items: flex-start; padding: 9px 2px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 14.5px; line-height: 1.35; }
+.saptick input { flex: none; width: 17px; height: 17px; margin: 1px 0 0; } .saptick small { display: block; color: var(--muted); font-size: 12.5px; } .sapevery { border-bottom: 0; padding-bottom: 2px; }
 .sap .sapitems { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 18px; margin-top: -6px; }
 .sap .sapitem { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .sap .sapitem.on .sapname b { color: var(--ink); font-weight: 650; }

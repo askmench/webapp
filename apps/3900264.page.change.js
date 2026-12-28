@@ -31,6 +31,8 @@
       + dlgEnd(Tx('SayNext', "Next"));
     const dlg = dialog(pfcTitle(), icon('calendar'), body, { pfcform: '1' }); dlgApp('Reservations'); if (err) sayIn(dlg.querySelector('form'), err);
   }
+  // what was said on the way through its form on Mench, looked at once more here as what is typed in this window is (forms.js)
+  async function pfcWalked(body, r) { await pfcOpen(body.booking); if (!pfc.d) return; for (const [k, v] of Object.entries(body)) if (k in pfc.d) pfc.d[k] = v; pfc.seen = r.preview; pfcReview(r.preview); }
   const pfcRead = f => { const d = pfc.d; for (const n of ['in', 'out', 'listing', 'price', 'amount', 'time', 'by', 'why']) if (f.elements[n]) d[n] = String(f.elements[n].value || '').trim(); if (f.elements.terms) d.terms = f.elements.terms.checked; };
   const pfcBody = confirm => ({ ...pfc.d, booking: pfc.form.booking.h, seen: pfc.seen ? pfc.seen.seen : undefined, confirm: confirm || undefined });
   function pfcReview(p) {
@@ -61,6 +63,8 @@
       + '<p class="err" role="alert" hidden></p><div class="dlgbtns"><button type="button" class="btn line" data-close>' + Hx('SayCancel', "Cancel") + '</button>' + (p.can ? '<button type="submit" class="btn">' + (p.open ? Hx('SayOpenThemAt4x3j', "Open them at {}", esc(p.app)) : Hx('SayBlockThemAt1djx', "Block them at {}", esc(p.app))) + '</button>' : '') + '</div>', { pfcoff: '1' });
     dlgApp('MultiCalendar');
   }
+
+  const pfbWalked = body => pfcNightsAsk(body);
 
   document.addEventListener('click', e => {
     const open = e.target.closest('[data-pfcopen]'), kind = e.target.closest('[data-pfckind]'), back = e.target.closest('[data-pfcback]'), free = e.target.closest('[data-pfcfree]');

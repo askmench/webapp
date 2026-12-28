@@ -79,46 +79,55 @@
   const fxApp = () => (fx.data && fx.data.signed && fx.data.app) || null, fxStep = tag => ((fxApp() || {}).steps || {})[tag] || {}, fxPhotos = tag => 'fx:' + tag, fxHome = () => (fxApp() && fxApp().homes ? fxAns(fxApp().homes).home || null : null);
   function fxReady(data) {
     Object.assign(data, { done: {}, started: false }); if (!data.signed) return;
-    for (const p of Object.values(data.intents)) { const each = p.input ? [] : p.next.filter(t => (data.app.steps[t] || {}).kind === 'number' && !data.intents[t].next.length); if (each.length > 1) { p.counts = each; p.next = p.next.filter(t => !each.includes(t)); } }
+    for (const p of Object.values(data.intents)) { const each = p.input || p.hashtag === data.root ? [] : p.next.filter(t => (data.app.steps[t] || {}).kind === 'number' && !data.intents[t].next.length); if (each.length > 1) { p.counts = each; p.next = p.next.filter(t => !each.includes(t)); } }
   }
-  const fxThings = tag => { const p = fxIntent(tag); return p.counts ? p.counts.map(t => ({ key: t, name: fxIntent(t).title, about: fxStep(t).about, cover: fxStep(t).cover })) : (fxApp().picks[tag] || []).map(x => ({ key: x.h, name: x.t, about: x.about, cover: x.cover })); };
+  const fxThings = tag => { const p = fxIntent(tag); return p.counts ? p.counts.map(t => ({ key: t, name: fxIntent(t).title, about: fxStep(t).about, cover: fxStep(t).cover })) : fxRows(tag).map(x => ({ key: x.h, name: x.t, about: x.about, cover: x.cover })); };
+  // what a step can pick from: of a list that hangs on another, what belongs to what was picked there (formlists.js)
+  const fxRows = tag => (fxApp().picks[tag] || []).filter(x => !x.in || fx.path.some(y => x.in.includes(fxAns(y.tag).value)));
+  const fxTold = v => Number(v) > 0 || (!!fxApp().zero && v === '0');      // (where what is there is counted, none is a number too)
   const fxDay = (tag, o) => { const day = fxStep(tag).day ? sapWhen(fxStep(tag).out.includes(o), fxHome(), fxApp().today) : ''; return day ? ' <small>' + esc(day) + '</small>' : ''; };
   function fxFills(p, a) {
     const A = fxApp(), k = fxStep(p.hashtag), box = html => '<div class="sap ex fxsap">' + html + '</div>'; if (!A) return '';
     if (p.hashtag === A.homes) return box(homeField('fx', { home: a.home || null, next: Object.values(A.steps).some(x => x.day) }));
-    if (k.kind === 'pick') return '<label class="fxfield"><select class="field" id="fxv"><option value="">' + Hx('SayChoose6573', "Choose…") + '</option>' + (A.picks[p.hashtag] || []).map(x => '<option value="' + esc(x.h) + '"' + (a.value === x.h ? ' selected' : '') + '>' + esc(x.t) + '</option>').join('') + '</select></label>';
+    if ((k.kind === 'pick' || k.kind === 'picks' || k.kind === 'counts') && !fxRows(p.hashtag).length) return '<p class="fxnote">' + icon('circle-info') + '<span>' + (A.why ? esc(A.why) : Hx('SayThereIsNothingToChooseFromHereYet6ru2', "There is nothing to choose from here yet.")) + '</span></p>';
+    if (k.kind === 'picks' || (k.kind === 'pick' && fxRows(p.hashtag).length > 12)) return box(sapSome(p.hashtag, fxRows(p.hashtag), k.kind === 'picks' ? a.picks : [a.value], k.kind === 'pick'));
+    if (k.time) return '<label class="fxfield"><input class="field" id="fxv" type="' + sapType(k) + '" value="' + esc(a.value) + '"></label>';
+    if (k.kind === 'pick') return '<label class="fxfield"><select class="field" id="fxv"><option value="">' + Hx('SayChoose6573', "Choose…") + '</option>' + fxRows(p.hashtag).map(x => '<option value="' + esc(x.h) + '"' + (a.value === x.h ? ' selected' : '') + '>' + esc(x.t) + '</option>').join('') + '</select></label>';
     if (k.kind === 'counts' || p.counts) return box('<div class="sapitems">' + fxThings(p.hashtag).map(x => sapThing(x.name, x.about, a.vals[x.key], ' data-fxthing="' + esc(x.key) + '"', x.cover, 'data-fxmore')).join('') + '</div>');
     if (k.kind === 'file') return box(photoField(fxPhotos(p.hashtag), { label: Hx('SayAddPhotosOrAVideo', "Add photos or a video"), video: true, most: A.files }));
     return '';
   }
   // everything that was filled in on the way that was gone, by the step it was filled in at, as the page of an app sends it
   function fxGiven() {
-    const out = {}; for (const { tag } of fx.path) { const p = fxIntent(tag), a = fxAns(tag), k = fxStep(tag).kind, some = Object.fromEntries(Object.entries(a.vals).filter(([, v]) => Number(v) > 0));
-      if (p.counts) Object.assign(out, some); else if (k === 'counts') { if (Object.keys(some).length) out[tag] = some; } else if (k === 'choice' || k === 'several') { if (a.picks.length) out[tag] = k === 'choice' ? a.picks[0] : a.picks; } else if (k === 'file') out[tag] = photosIn(fxPhotos(tag)); else if (a.value.trim()) out[tag] = a.value; }
+    const out = {}; for (const { tag } of fx.path) { const p = fxIntent(tag), a = fxAns(tag), k = fxStep(tag).kind, some = Object.fromEntries(Object.entries(a.vals).filter(([, v]) => fxTold(v)));
+      if (p.counts) Object.assign(out, some); else if (k === 'counts') { if (Object.keys(some).length) out[tag] = some; } else if (k === 'choice' || k === 'several' || k === 'picks') { if (a.picks.length) out[tag] = k === 'choice' ? a.picks[0] : a.picks; } else if (k === 'file') out[tag] = photosIn(fxPhotos(tag)); else if (a.value.trim()) out[tag] = !fxStep(tag).time || k !== 'date' ? a.value : fxApp().moments ? new Date(a.value).toISOString() : a.value.replace('T', ' '); }
     return out;
   }
   // the last slide of it: what is about to be sent, a line for each answer
   function fxCheck() {
     const A = fxApp(), rows = []; fx.check = true;
     for (const { tag } of fx.path) { const p = fxIntent(tag), a = fxAns(tag), k = fxStep(tag).kind, photos = k === 'file' ? photosIn(fxPhotos(tag)).length : 0, name = p.title || '#' + tag, put = (n, v) => { if (v) rows.push('<li><span>' + esc(n) + '</span><span>' + v + '</span></li>'); };
-      if (p.counts || k === 'counts') for (const x of fxThings(tag)) put(x.name, Number(a.vals[x.key]) > 0 ? esc(String(a.vals[x.key])) : ''); else if (tag === A.homes) put(name, a.home ? esc(a.home.t) : ''); else if (k === 'pick') put(name, esc(((A.picks[tag] || []).find(x => x.h === a.value) || {}).t || ''));
-      else if (k === 'choice' || k === 'several') put(name, a.picks.map(t => esc((fxIntent(t) || {}).title || t) + fxDay(tag, t)).join(', ')); else if (k === 'file') put(name, photos ? n(photos) : ''); else if (k && k !== 'intro' && k !== 'words') put(name, esc(a.value.trim()).replace(/\n/g, '<br>')); }
+      if (p.counts || k === 'counts') for (const x of fxThings(tag)) put(x.name, fxTold(a.vals[x.key]) ? esc(String(a.vals[x.key])) : ''); else if (tag === A.homes) put(name, a.home ? esc(a.home.t) : ''); else if (k === 'pick' || k === 'picks') put(name, fxRows(tag).filter(x => (k === 'pick' ? x.h === a.value : a.picks.includes(x.h))).map(x => esc(x.t)).join(', '));
+      else if (k === 'choice' || k === 'several') put(name, a.picks.map(t => esc((fxIntent(t) || {}).title || t) + fxDay(tag, t)).join(', ')); else if (k === 'file') put(name, photos ? n(photos) : ''); else if (k && k !== 'intro' && k !== 'words') put(name, k === 'date' && a.value ? esc(sapDay(a.value) + (a.value.length > 10 ? ', ' + a.value.slice(11) : '')) : esc(a.value.trim()).replace(/\n/g, '<br>')); }
     const where = A.spaces.length + (A.open ? 1 : 0) < 2 || A.homes ? '' : '<label class="fxfield"><span class="fxhow">' + Hx('SayFor', "For") + '</span><select class="field" id="fxspace">' + A.spaces.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === A.space ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + (A.open ? '<option value=""' + (A.space ? '' : ' selected') + '>' + Hx('SayEveryone', "Everyone") + '</option>' : '') + '</select></label>';
     fxShow('<div class="fxin"><h2 class="fxt">' + Hx('SayReadItOnceMoreThenSendIt8018', "Read it once more, then send it") + '</h2><ul class="fxlines fxsaid">' + (rows.join('') || '<li class="dim">' + Hx('SayNothingIsFilledInYet', "Nothing is filled in yet") + '</li>') + '</ul>' + where + '</div>', 1);
   }
   async function fxSend() {
     const A = fxApp(), data = fx.data, next = fx.box.querySelector('[data-fx=next]'), files = Object.keys(A.steps).filter(t => A.steps[t].kind === 'file'); if (next.disabled) return; next.disabled = true; fx.failed = '';
     for (const t of files) await photosThere(fxPhotos(t)); const given = fxGiven(), key = (t, v) => (A.values[t] ? (Array.isArray(v) ? v.map(o => A.values[t][o]) : A.values[t][v]) : v);
-    const body = A.fields ? { ...A.with, ...Object.fromEntries(Object.entries(given).filter(([t]) => A.fields[t]).map(([t, v]) => [A.fields[t], key(t, v)])) } : { space: A.space, given }, r = await post('/api/' + A.to, body).catch(() => null); if (fx.data !== data) return;
+    // each answer as the part it is of what is sent; a part of a part ('guest.email') stands inside it
+    let body = { space: A.space, given }; if (A.fields) { body = { ...A.with }; for (const [t, v] of Object.entries(given)) if (A.fields[t]) { const [part, of] = A.fields[t].split('.'); if (of) body[part] = { ...body[part], [of]: key(t, v) }; else body[part] = key(t, v); } if (A.made) body = await late(A.made, body); }
+    const r = await post('/api/' + A.to, body).catch(() => null); if (fx.data !== data) return;
     if (!r || !r.ok) { fx.failed = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return fxFoot(); }
     for (const t of files) photosGone(fxPhotos(t)); if (A.then) { fxLeave(); return late(A.then, body, r); }
     Object.assign(fx, { check: false, done: true });
     fxShow('<div class="fxin fxdone"><span class="fxcheck">' + icon('check') + '</span><h2 class="fxt">' + Hx('SaySent', "Sent") + '</h2>' + (r.says ? '<p class="dim">' + esc(r.says) + '</p>' : '') + '<p class="acgo">' + (r.hashtag ? '<a class="btn" href="/' + esc(r.hashtag) + '">' + Hx('SayOpenIt', "Open it") + '</a> ' : '') + (A.href ? '<a class="btn line" href="' + esc(A.href) + '">' + esc(A.name) + '</a>' : '') + '</p></div>', 1);
   }
+  document.addEventListener('sapsome', e => { if (!fxApp() || !e.target.closest('.fxsap')) return; const { tag, on } = e.detail, a = fxAns(tag); if (fxStep(tag).kind === 'pick') a.value = on[0] || ''; else a.picks = on; fx.failed = ''; fxFoot(); });
   document.addEventListener('homepicked', e => { if (e.target.dataset.homepick !== 'fx' || !fxApp()) return; const a = fxAns(fxApp().homes); Object.assign(a, { home: e.detail, value: e.detail ? e.detail.h : '' }); fx.failed = ''; fxFoot(); });
   document.addEventListener('photoschange', e => { const key = e.target.dataset.photos || ''; if (!key.startsWith('fx:') || !fx.data) return; fxAns(key.slice(3)).file = e.target.querySelector('.phone') ? 'photos' : ''; fx.failed = ''; fxFoot(); });
   // how many of a thing: typed, or one more or one fewer
-  function fxMany(box, v) { const el = box.querySelector('input'), num = Math.max(0, Math.round((Number(String(v).replace(',', '.').replace(/[^0-9.]/g, '')) || 0) * 100) / 100), all = fxAns(fxCur().tag).vals; if (num) all[box.dataset.fxthing] = String(num); else delete all[box.dataset.fxthing]; if (document.activeElement !== el) el.value = num || ''; box.classList.toggle('on', num > 0); }
+  function fxMany(box, v) { const el = box.querySelector('input'), num = Math.max(0, Math.round((Number(String(v).replace(',', '.').replace(/[^0-9.]/g, '')) || 0) * 100) / 100), all = fxAns(fxCur().tag).vals, none = !num && fxApp().zero && /^\s*0/.test(String(v)); if (num || none) all[box.dataset.fxthing] = String(num); else delete all[box.dataset.fxthing]; if (document.activeElement !== el) el.value = num || ''; box.classList.toggle('on', num > 0); }
 
   /* A signature: an intent that references @AgreementSign asks whoever walks through it to sign. The full name is written and
      shown as a signature, or the signature is drawn by hand in the box; either way the terms of signing are agreed to first.

@@ -41,6 +41,10 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual(w.asked.pop(), { from: '2026-07-01', to: '2026-12-31' }); assert.strictEqual(await w.at.count(ME), 1);
     assert.ok(w.live().every(l => l.by === ME.id), 'written as the member');
   });
+  await test('what its form says of a home is all of its terms at once: it is rented from then on, what was left empty is not set, and nothing is written where an amount is none', async () => {
+    const w = world(); await assert.rejects(w.at.act(SITE, ME, { do: 'terms', listing: 'RoomB', rent: 'a lot' }), Say); assert.strictEqual(w.live().length, 0);
+    await w.at.act(SITE, ME, { do: 'terms', listing: 'RoomB', rent: '1,000', hydro: ' ', landlord: 'Ann' }); const [x] = (await w.at.page(ME, { day: '2026-12-24' })).rows; assert.deepStrictEqual([x.t, x.rent, x.hydro, x.deposit, x.landlord], ['Room B', 1000, null, null, 'Ann']);
+  });
   await test('a value changed is written over the old one, the same again writes nothing, and an empty one is taken back', async () => {
     const w = world(), set = value => w.at.act(SITE, ME, { do: 'set', listing: 'Loft', what: 'hydro', value }); await w.at.act(SITE, ME, { do: 'choose', on: ['Loft'] });
     assert.strictEqual((await set('80')).chains, 1); assert.strictEqual((await set('80.00')).chains, 0); assert.strictEqual((await set('95.5')).chains, 2);

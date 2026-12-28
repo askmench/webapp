@@ -55,6 +55,11 @@
     dlgApp('Reservations');
     if (err) sayIn(dlg.querySelector('form'), err);
   }
+  // what was said on the way through its form on Mench: looked at once more here, as what is typed in this window is (forms.js)
+  async function pfnWalked(body, r) {
+    await pfnOpen(); if (!pfn.d) return; const g = body.guests || {}, who = body.guest || {}; Object.assign(pfn.d, { kind: body.kind || 'guest', listing: body.listing, in: body.in, out: body.out, adults: g.adults || '1', children: g.children || '0', infants: g.infants || '0', pets: g.pets || '0', gmode: body.guest ? 'new' : 'none', first: who.first || '', last: who.last || '', email: who.email || '', phone: who.phone || '',
+      status: body.status || 'confirmed', fare: body.fare || '', cleaning: body.cleaning || '', owner: body.owner || '', note: body.note || '' }); pfnReview(r.preview);
+  }
   const pfnFound = () => { const d = pfn.d; return (d.guest ? '<span class="fpill on"><b>' + esc(d.guestName) + '</b></span>' : '')
     + pfn.found.filter(x => x.h !== d.guest).slice(0, 8).map(x => '<button type="button" class="pfchip" data-pfnguest="' + esc(x.h) + '" data-name="' + esc(x.name) + '">' + esc(x.name) + (x.sub ? ' <small>' + esc(x.sub) + '</small>' : '') + '</button>').join('')
     || (d.gq ? '<small class="dim">' + Hx('SayNoGuestByThatName35hk', "No {guest} by that name.") + '</small>' : ''); };

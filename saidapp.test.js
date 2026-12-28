@@ -12,7 +12,7 @@ test('what an intent says of a page: a line for each part, in any order, each th
 });
 
 // a form: [its number, what it asks, what it leads to]
-const form = (steps, more = {}) => S.shapeOf(steps[0][0], { kids: new Map(steps.map(([id, , next]) => [String(id), next.map(String)])), cards: new Map(steps.map(([id]) => [String(id), { hashtag: 'S' + id, title: 'Step ' + id, text: '' }])), asks: new Map(steps.map(([id, asks]) => [String(id), { inputs: asks.filter(a => a !== 'required'), required: asks.includes('required') }])), picks: new Map((more.picks || []).map(([a, b]) => [String(a), b])), days: new Set((more.days || []).map(String)) });
+const form = (steps, more = {}) => S.shapeOf(steps[0][0], { kids: new Map(steps.map(([id, , next]) => [String(id), next.map(String)])), cards: new Map(steps.map(([id]) => [String(id), { hashtag: 'S' + id, title: 'Step ' + id, text: '' }])), asks: new Map(steps.map(([id, asks]) => [String(id), { inputs: asks.filter(a => a !== 'required'), required: asks.includes('required') }])), picks: new Map((more.picks || []).map(([a, b]) => [String(a), b])), days: new Set((more.days || []).map(String)), times: new Set((more.times || []).map(String)) });
 test('what was given at a step is what stands after it on its own line, and nothing said in passing or on a line that says something else of it', () => {
   assert.deepStrictEqual([...S.givenOf('Repair: Hall\n\n@5\n#11\n#12 3\n  #13 The tap drips / #14 too\nsee #15 9\n+#16 no\n#12 7\n```\n#17 8\n```')], [[11, ''], [12, '3'], [13, 'The tap drips / #14 too']]); assert.strictEqual(S.givenOf(null).size, 0);
 });
@@ -21,6 +21,7 @@ test('a form is its tree: the first intent over it, what is picked, a choice wit
   assert.deepStrictEqual(f.map(s => [s.kind, s.id, !!s.need, s.in]), [['intro', 1, false, []], ['pick', 2, true, []], ['choice', 3, true, []], ['words', 6, true, []], ['number', 7, false, [6]], ['number', 8, false, [6]], ['text', 9, false, [6]]]);
   assert.deepStrictEqual([f[1].list, f[2].day, f[2].options.map(o => [o.id, !!o.out])], [70, true, [[4, false], [5, true]]]);
   assert.deepStrictEqual(form([[1, [], [2, 5]], [2, ['multi'], [3, 4]], [3, [], []], [4, [], []], [5, ['date'], []]]).map(s => [s.kind, s.day, (s.options || []).length]), [['intro', undefined, 0], ['several', undefined, 2], ['date', undefined, 0]], 'a choice without the day a stay ends is no choice of a day');
+  assert.deepStrictEqual(form([[1, [], [2, 3, 4, 5]], [2, ['multi'], []], [3, ['number'], []], [4, ['date'], []], [5, ['number'], []]], { picks: [[2, 70], [3, 71]], times: [4, 5] }).map(s => [s.kind, s.list, s.time]), [['intro', undefined, undefined], ['picks', 70, undefined], ['counts', 71, undefined], ['date', undefined, true], ['number', undefined, undefined]], 'several of a list, how many of each of one, and a day with a time of it');
 });
 test('what is to be done, as a title and what stands under it: its first line, or how a long one begins, with all of it under it', () => {
   assert.deepStrictEqual(S.titled(' The tap drips \n\nsince  Sunday, ask @Ann'), { title: 'The tap drips', rest: ['since Sunday, ask @\u200bAnn'] }); assert.deepStrictEqual(S.titled(''), { title: '', rest: [] });

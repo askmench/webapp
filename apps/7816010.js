@@ -82,8 +82,13 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
   const chain = (run, site, me, c) => mench.write(run, site.id, me.id, c.voids ? VOID : INCLUDE, { entity_in: c.a, entity_out: c.b, value: c.v, voids: c.voids });
   // { do: 'choose', on: [handles], off: [handles], confirmed }: which homes are rented from a landlord, each by any of its listings. One taken off keeps its terms on the ledger: chosen again, they are there again
   // { do: 'set', listing, what: 'rent' | 'hydro' | 'deposit' | 'landlord', value }: one of the terms of one of them; an empty value takes it back
+  // { do: 'terms', listing, rent, hydro, deposit, landlord }: what a form says of one of them (forms.js). It is rented from a landlord from then on, and each term that was given is set
+  async function terms(site, me, body) {
+    const said = Object.keys(FIELDS).filter(what => String(body[what] ?? '').trim()); if (said.some(what => what !== 'landlord' && amountOf(body[what]) === undefined)) throw new pub.Say(Sx('SayWriteAnAmountSuchAs3200Or3200506fcu', "Write an amount, such as 3200 or 3,200.50"));
+    let { chains } = await act(site, me, { do: 'choose', on: [body.listing] }); for (const what of said) chains += (await act(site, me, { do: 'set', listing: body.listing, what, value: body[what] })).chains; return { ok: true, chains };
+  }
   async function act(site, me, body = {}) {
-    signedIn(me);
+    signedIn(me); if (body.do === 'terms') return terms(site, me, body);
     const at = await ids(), all = at && await read(me, at, { wait: 60000 });
     if (!all) throw new pub.Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const find = h => { const l = all.got.listings.find(x => low(x.h) === low(h)); if (!l) throw new pub.Refuse(Sx('SayThatIsNotAListingWhoseSettingsYouMayChange', "That is not {a listing} whose settings you may change"));

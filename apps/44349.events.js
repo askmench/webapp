@@ -77,8 +77,9 @@ module.exports = ({ q, pms, born, GRANTED, Say, log = () => {}, now = Date.now }
       if (emails(g.guests) === emails(f.EventGuests)) delete g.guests; if (same(g.start, f.EventStarts) && same(g.end || g.start, f.EventEnds)) { delete g.start; delete g.end; }
       const sent = client.bodyOf(g, await client.zone(), had.ev); if (!Object.keys(sent).length) return { ok: true, same: true }; x = await client.change(e.id, sent, tell);
     } else {
-      c = (await conns(me)).find(k => k.handle.toLowerCase() === String(body.connection || '').toLowerCase()); if (!(await may(me, c))) throw NOT(); once(me.id);
-      const client = await pms.clientFor(c.id), cal = (await client.calendars()).find(k => k.id === body.calendar && ['owner', 'writer'].includes(k.role)); if (!cal) throw new Say(Sx('SayChooseOneOfYourCalendars', "Choose one of your calendars"));
+      const [of, at$] = body.connection ? [body.connection, body.calendar] : String(body.calendar || '').split('|');      // (a form picks both in one: formlists.js)
+      c = (await conns(me)).find(k => k.handle.toLowerCase() === String(of || '').toLowerCase()); if (!(await may(me, c))) throw NOT(); once(me.id);
+      const client = await pms.clientFor(c.id), cal = (await client.calendars()).find(k => k.id === at$ && ['owner', 'writer'].includes(k.role)); if (!cal) throw new Say(Sx('SayChooseOneOfYourCalendars', "Choose one of your calendars"));
       x = await client.add(cal.id, client.bodyOf(g, await client.zone()), tell);
     }
     log('[calendar] member ' + me.id + (body.event ? ' changed' : ' added') + ' an event through connection ' + c.id); return { ok: true, event: await soon(c, x.cal + '|' + x.ev.id) };
@@ -95,5 +96,5 @@ module.exports = ({ q, pms, born, GRANTED, Say, log = () => {}, now = Date.now }
   }
   // what Google would not do is told in its own words, like what this site would not
   const told = work => async (...a) => { try { return await work(...a); } catch (e) { throw e instanceof PmsError ? new Say(e.message) : e; } };
-  return { counts, range, open: told(open), save: told(save), remove: told(remove) };
+  return { counts, range, has: async me => (await conns(me)).length > 0, open: told(open), save: told(save), remove: told(remove) };
 };

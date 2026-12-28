@@ -1978,6 +1978,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       person: h => personOf(byHandle(h, PEOPLE)),
       booking: h => { const o = byHandle(h, ['Reservations']); if (!o) return null; const b = bookingRow(st, o), g = o.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests') || null;
         return { ...b, id: o.id, by: o.by, keepers: [...o.keepers], guestOf: personOf(g), fare: num(o.f.AccommodationFare), cleaning: num(o.f.CleaningFare) }; },
+      // every booking from this day on, by the day it begins
+      bookings: day => [...st.objs.values()].filter(o => o.kind === 'Reservations').map(o => bookingRow(st, o)).filter(b => b.in && b.out >= day && standing.taken(b.status)).sort((a, b) => a.in.localeCompare(b.in)),
       bookingBy: id => { const o = st.objs.get(N(id)); return o && o.kind === 'Reservations' ? bookingRow(st, o) : null; },
       clashes: (h, a, b) => { const o = byHandle(h, ['Listings']); if (!o || !a || !b) return []; const ids = around(o);
         return [...st.objs.values()].filter(x => x.kind === 'Reservations' && x.rel.some(id => ids.has(id))).map(x => bookingRow(st, x)).filter(x => x.in && x.out && x.in < b && x.out > a && standing.taken(x.status) && x.status)

@@ -1397,7 +1397,7 @@ const api = {
     const done = {};
     for (const [id, d] of Object.entries(mine.done)) if (tagOf.has(id)) done[tagOf.get(id)] = { ...d, picks: d.picks ? d.picks.map(x => tagOf.get(x)).filter(Boolean) : undefined };
     const [st] = await mench.links(q, { intent_in: tree.intents[0].id, type: T.mention, entity_in: T.startEntity, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1);      // an intent that references @Start is where a form begins
-    const app = st ? await forms.walk(me, tree.intents[0].id).catch(e => { console.error('[forms] what #' + tree.root + ' is a form of was not read: ' + quiet(e)); return null; }) : null;      // a form of an app is sent to it at its end (forms.js)
+    const app = st ? await forms.walk(me, tree.intents[0].id).catch(e => { console.error('[forms] what #' + tree.root + ' is a form of was not read: ' + quiet(e)); throw new pub.Say(Sx('SayThatCouldNotBeReadJustNowTryAgain8lfy', "That could not be read just now. Try again.")); }) : null;      // a form of an app is sent to it at its end (forms.js)
     return { root: tree.root, count: open.length, more: tree.more, signed: !!me, started: mine.started, form: !!st, app: app || undefined, done, intents };
   },
   // The home page of a site listed under @HomeTree: the intents its home opens on, and what each of those leads to, as a
@@ -2501,7 +2501,7 @@ const saidApps = require('./saidapp')({ q, born, pub, spacesApp, homes, present,
   change: (site, me, id, text) => pub.publish(pool, q, { site, me, text, edit: id, trusted: true }), source: (...a) => api.sourceRead(...a), files: ids => filesAmong(ids), IS_FILE: () => IS_FILE,
   placeOf: (b, handle) => (hasPage(b) ? placeOf(b, x => (x === b ? handle : ((legendHeld.data || {}).words || {})[x] ? legendHeld.data.words[x].handle : x)) : ''), apps: APPS_HOME, byWhom, moved: () => kept.forget('the legend'), log: m => console.log(m) });
 // The forms of all apps, each a tree of intents: filled in on the page of its app, or walked on Mench and sent at its end (forms.js)
-const forms = require('./forms')({ q, born, said: saidApps, byWhom, wordOf: b => ((((legendHeld.data || {}).words || {})[b.toLowerCase()]) || { name: b }).name, placeOf: b => (hasPage(b.toLowerCase()) ? placeOf(b.toLowerCase(), x => (((legendHeld.data || {}).words || {})[x] || { handle: x }).handle) : '') });
+const forms = require('./forms')({ q, born, said: saidApps, byWhom, ...require('./formlists')({ q, mench, spacesApp, payroll, inventory: { page: me => inventory.page(me), asked: (...a) => inventory.asked(...a) }, reserve: { form: me => reserve.form(me) }, rebook: { mine: me => rebook.mine(me) }, calEvents, models: async me => (await ai.agents.page(HOME, me)).choices || [], tasks: me => tasks.list(HOME, me), portfolio }), wordOf: b => ((((legendHeld.data || {}).words || {})[b.toLowerCase()]) || { name: b }).name, placeOf: b => (hasPage(b.toLowerCase()) ? placeOf(b.toLowerCase(), x => (((legendHeld.data || {}).words || {})[x] || { handle: x }).handle) : '') });
 // Skills: a skill is an intent that references @Skill; the app lists a space's skills and adds one
 const skills = require('./apps/7704290')({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen: (rows, me) => mayOpen(rows, me), LIMITS, byWhom, wants: p => genie.wants.tree(p), facts: () => genie.wants.names(), log: m => console.log(m) });
 // Genie AI: a guest's message read by the member's own AI, matched to a skill of the space and answered in a draft; its chat;
