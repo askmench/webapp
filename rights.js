@@ -10,7 +10,10 @@
                         which do what their own member's rights say, one by one. The action is named by the handle it was born with
      needs(me, action)  the same, or a refusal: refused(), which every such gate says. theirs() is what is said of who was given what
      opens(me, app)     may they open this app, one that is under a superpower? By the handle it was born with
-     given(id)          what a member was given: { powers, opens }, for their session
+     of(id)             what a member may take, for their session: { powers, opens }. What they were given, and what everybody is who has an account: an
+                        administrator placed @ActiveHumans under the action, the list that holds them all
+     given(id)          the same, but for what everybody may take: what sets them apart from the others
+     everyone(action)   may whoever signs up take it?
      can(id, action)    may(...) of a member by their number, where there is no session: a loop's writer
      asks(me, action)   may(...) where the server does something in a member's name and knows them by their number alone, or an administrator's own
                         key asks: `me` with no `admin` said is asked of the ledger
@@ -25,7 +28,7 @@
 const mench = require('./ledger');
 const Sx = require('./say');
 const born = require('./born'), { made } = require('./memory'), { UNDER } = require('./ledgerorder');
-const { INCLUDE, FOLLOW } = require('./ids');
+const { INCLUDE, FOLLOW, HUMANS } = require('./ids');
 const N = Number, LENT = 'maykeeppasswords', IDEATION = 'superpowerofideation', LISTS = ['superpowers', 'keyactions', 'privatevalues'];
 const low = (/** @type {string} */ h) => String(h || '').toLowerCase(), BETWEEN = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 
@@ -52,20 +55,22 @@ const rights = ({ q, admins, realPeople = async ids => ({ human: new Set(ids) })
     const all = await under(N(await born.idOf(q, 'KeyActions').catch(() => 0)) || 0), rows = await below(all.map(a => a.id)), apps = new Map(all.length ? (await under(N(await born.idOf(q, 'apps').catch(() => 0)) || 0)).map(a => [a.id, a.born]) : []);
     return all.map(a => ({ ...a, under: rows.filter(r => r.at === a.id).map(r => ({ link: r.link, id: r.id, by: r.by, app: apps.get(r.id) || '' })) }));
   });
-  /** @param {number} id @returns {Promise<{ powers?: string[], opens?: string[] }>} */
-  async function given(id) {
-    const all = (await actions()).filter(a => a.under.some(x => x.id === N(id) && admins.has(x.by))), mine = all.length && await lent(id) ? all.filter(a => a.born === LENT) : all; if (!mine.length) return {};      // (lent: a made-up account that a link opens, apps/27238.link.js, keeps passwords and may do nothing else)
+  /** @param {number} id @param {number[]} [as] whom an action is given to that they may take: themselves, or everybody @returns {Promise<{ powers?: string[], opens?: string[] }>} */
+  async function given(id, as = [N(id)]) {
+    const all = (await actions()).filter(a => a.under.some(x => as.includes(x.id) && admins.has(x.by))), mine = all.length && await lent(id) ? all.filter(a => a.born === LENT) : all; if (!mine.length) return {};      // (lent: a made-up account that a link opens, apps/27238.link.js, keeps passwords and may do nothing else)
     return { powers: mine.map(a => a.born), opens: [...new Set(mine.flatMap(a => a.under.map(x => x.app)).filter(Boolean))] };
   }
+  const of = (/** @type {number} */ id) => given(id, [N(id), HUMANS]);
+  const everyone = async (/** @type {string} */ action) => (await actions()).some(a => a.born === low(action) && a.under.some(x => x.id === HUMANS && admins.has(x.by)));
   /** @param {number} id @param {string} action */
-  const can = async (id, action) => admins.has(N(id)) || ((await given(id)).powers || []).includes(low(action));
+  const can = async (id, action) => admins.has(N(id)) || ((await of(id)).powers || []).includes(low(action));
   /** @param {Me} me @param {string} action */
   const asks = async (me, action) => !!me && (may(me, action) || admins.has(N(me.id)) || (me.admin === undefined && await can(me.id, action)));
   /** @param {number} id @param {string} app */
-  const canOpen = async (id, app) => admins.has(N(id)) || ((await given(id)).opens || []).includes(low(app));
+  const canOpen = async (id, app) => admins.has(N(id)) || ((await of(id)).opens || []).includes(low(app));
   /** @param {string} action */
   const who = async action => {
-    const all = (await actions()).filter(a => a.born === low(action)).flatMap(a => a.under.filter(x => admins.has(x.by) && !x.app).map(x => x.id)), out = new Set(admins);
+    const all = (await actions()).filter(a => a.born === low(action)).flatMap(a => a.under.filter(x => admins.has(x.by) && !x.app && x.id !== HUMANS).map(x => x.id)), out = new Set(admins);      // (by name: what everybody may take is asked with `everyone`)
     for (const id of all) if (low(action) === LENT || !(await lent(id))) out.add(id);
     return [...out];
   };
@@ -76,12 +81,12 @@ const rights = ({ q, admins, realPeople = async ids => ({ human: new Set(ids) })
   async function list() {
     const at = await born.idsOf(q, ['Superpowers', 'KeyActions']), powers = (await under(N(at.superpowers) || 0)).filter(p => p.born.startsWith('superpowerof')), all = await actions(), holding = await below(powers.map(p => p.id));
     const taken = all.map(a => a.under.filter(x => admins.has(x.by) && !x.app)), { human } = await realPeople([...new Set([...holding, ...taken.flat()].map(x => x.id))]), apps = all.flatMap(a => a.under.filter(x => x.app).map(x => x.id));
-    const faces = new Map((human.size + apps.length ? await mench.entities(q, { id: [...human, ...apps] }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name, cover: u.cover }]));
+    const faces = new Map((human.size + apps.length + taken.flat().length ? await mench.entities(q, { id: [...human, ...apps, HUMANS] }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name, cover: u.cover }]));
     const people = (/** @type {{ link: number, id: number }[]} */ list) => list.filter((x, i) => human.has(x.id) && faces.has(x.id) && list.findIndex(y => y.id === x.id) === i).map(x => ({ ...faces.get(x.id), link: String(x.link) }));
     const face = (/** @type {any} */ e) => ({ id: e.id, handle: e.handle, name: e.name, cover: e.cover, about: String(e.about).split('\n')[0] });
     return { powers: powers.map(p => ({ ...face(p), all: p.born === IDEATION || undefined, people: people(holding.filter(h => h.at === p.id)) })),
-      actions: all.map((a, i) => ({ ...face(a), people: people(taken[i]), apps: a.under.filter(x => x.app && faces.has(x.id)).map(x => faces.get(x.id)) })) };
+      actions: all.map((a, i) => ({ ...face(a), people: [...taken[i].filter(x => x.id === HUMANS && faces.has(x.id)).slice(0, 1).map(x => ({ ...faces.get(x.id), link: String(x.link), all: true })), ...people(taken[i])], apps: a.under.filter(x => x.app && faces.has(x.id)).map(x => faces.get(x.id)) })) };
   }
-  return { may, mayAll, needs, opens, refused, theirs, given, can, asks, canOpen, who, held, kept, list, actions };
+  return { may, mayAll, needs, opens, refused, theirs, given, of, everyone, can, asks, canOpen, who, held, kept, list, actions };
 };
 module.exports = Object.assign(rights, { may, mayAll, needs, opens, refused, theirs });

@@ -51,7 +51,7 @@
         frame = true;
       }
       if (me && JSON.stringify(me.entity || null) !== JSON.stringify(ME)) { ME = me.entity || null; frame = true; }      // signed out elsewhere, or renamed
-      if (frame) { menuDraw(name); backdrop(name === 'home'); }
+      if (frame) { menuDraw(name); backdrop(onPicture(name)); }
       if (QUIET.has(name) || (name === 'apps' && !arg)) { stale = false; if (renamed && name !== 'explore') render(); else if (frame) document.title = SITE.name; return; }      // (the page of one app is drawn again, the whole store is not)
       // a box someone is typing in (the one that adds to a list) and an open dropdown are not pulled from under them: the next beat tries again
       // (Spaces draws only what changed, and keeps what is typed and where the caret is, so nothing there has to wait: apps/5734145.page.js)

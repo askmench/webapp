@@ -7,7 +7,7 @@
     const over = all ? all.people.filter(p => !e.people.some(x => x.handle === p.handle)) : [], many = e.people.length + over.length;
     return '<li class="supr">' + avatar(e) + '<div class="supt"><a href="/@' + esc(e.handle) + '" data-glance="@' + esc(e.handle) + '"><b>' + esc(e.name) + '</b></a><p>' + esc(e.about) + '</p>'
       + (e.apps && e.apps.length ? '<p class="dim">' + Hx('SayOpens6drm', "Opens {}", e.apps.map(a => '<a href="/' + esc(a.handle.toLowerCase()) + '">' + esc(a.name) + '</a>').join(', ')) + '</p>' : '') + '</div>'
-      + '<div class="supp"><small>' + (many === 1 ? Hx('Say1Person17jk', "1 person") : Hx('SayPeople4zq0', "{} people", n(many))) + '</small>' + e.people.map(p => supOne(p)).join('') + over.map(p => supOne(p, all)).join('')
+      + '<div class="supp"><small>' + (e.people.some(p => p.all) ? Hx('SayEveryoneWithAnAccount', "Everyone with an account") : many === 1 ? Hx('Say1Person17jk', "1 person") : Hx('SayPeople4zq0', "{} people", n(many))) + '</small>' + e.people.map(p => supOne(p)).join('') + over.map(p => supOne(p, all)).join('')
       + (all && mayAll() && !ME.viaKey ? '<button type="button" class="supadd" data-supadd="' + e.id + '" title="' + Hx('SayGiveItToAMember', "Give it to {a member}") + '" aria-label="' + Hx('SayGiveItToAMember', "Give it to {a member}") + '">' + icon('plus') + '</button>' : '') + '</div></li>';
   }
   views.superpowers = async () => {
