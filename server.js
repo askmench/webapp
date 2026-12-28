@@ -2236,7 +2236,8 @@ const sets = require('./setsoff')({ q, made, works: {
   EmailWhoAsked: { needs: ['site', 'me', 'answer'], does: x => aiMails.answered(x.site, x.me, x.answer) },
   EmailTheSpendAlert: { needs: ['site', 'me', 'rows'], does: x => aiMails.alert(x.site, x.me, x.rows) },
   EmailTheAdministrators: { needs: ['site', 'request'], does: x => connectorTell.requested(x.site, x.request) },
-  EmailWhoRequestedIt: { needs: ['site', 'decision'], does: x => connectorTell.decided(x.site, x.decision) }
+  EmailWhoRequestedIt: { needs: ['site', 'decision'], does: x => connectorTell.decided(x.site, x.decision) },
+  EmailWhoRunsTheirSpaces: { needs: ['erasing'], does: x => erasing.emailRunners(x.erasing) }
 } });
 const ai = require('./ai')({ pool, q, made, claims, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms, freeHandle, webPages, home: () => HOME, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids),
   tell: (me, what) => sets.after('WhenAnAIModelIsDone', { me, what }),               // whoever asked, on the phone or computer they chose
@@ -2287,7 +2288,7 @@ const agreements = require('./apps/7660434')({ pool, q, pub, LIMITS, OPEN, GRANT
 const myData = require('./apps/7663199')({ pool, q, pub, reads: (rows, me) => readFor(rows, me), keys: async () => { await keys(); return keyring; }, ai: { apps: () => ai.apps(), mine: me => ai.mine(me), listedOn: a => ai.listedOn(a) }, context,
   admin: me => isAdmin(me), fresh: me => isFresh(me), moved: () => { beat.at = 0; }, log: m => console.log(m), spaces: me => spaces.told(me) });
 // ...and whoever asks for it erased
-const erasing = require('./apps/7663199.erase')({ pool, q, home: HOME.id, sites: async () => [HOME, ...(await loadSites()).filter(s => Number(s.id) !== HOME.id)], session, admins: ADMINS, powered: async id => !!(await rights.given(id)).powers, holds: id => HELD.has(id), lent: id => byLink.has(id), realPeople, limits: LIMITS, models: async () => (await api.aiSets()).flatMap(x => x.ids),
+const erasing = require('./apps/7663199.erase')({ pool, q, after: (...a) => sets.after(...a), home: HOME.id, sites: async () => [HOME, ...(await loadSites()).filter(s => Number(s.id) !== HOME.id)], session, admins: ADMINS, powered: async id => !!(await rights.given(id)).powers, holds: id => HELD.has(id), lent: id => byLink.has(id), realPeople, limits: LIMITS, models: async () => (await api.aiSets()).flatMap(x => x.ids),
   connections: { remove: (me, handle) => pms.remove({ id: HOME.id }, me, { connection: handle, confirmed: true }) }, files: media, reached: async id => (await contactsOf(EMAIL, id)).length > 0, tell: (id, { subject, text, site = HOME }) => writeTo(id, { kind: 'safety', subject, text, site }),
   moved: () => { beat.at = 0; }, log: m => console.log(m) });
 const { aiChats } = require('./apps/5992479')({ ai, api, myData, q });      // AI Chats

@@ -112,20 +112,20 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     if (few.size) for (const l of await q(`SELECT l.id, l.intent_in, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.intent_in = ANY($2::bigint[]) AND l.type = ${SEEN_INTENT} AND ${AT('l')} AND l.value LIKE '${SAID}%' ORDER BY l.id`, [me.id, [...few.keys()]])) out.set(few.get(N(l.intent_in)), { ...kept(l.value), at: N(l.id) });
     return out;
   }
-  // which of these actions still wait: a task that is the member's and not done, one nobody took, somebody who still asks, a model that still does not answer, a loop that still cannot.
-  // Any other until the member did something about the intent it is of
+  // which of these actions still wait: a task that is the member's and not done, one nobody took, somebody who still asks, a model that still does not answer, a loop that still cannot,
+  // somebody who still asks to be erased. Any other until the member did something about the intent it is of
   async function standing(me, list) {
     const out = new Set(), k = await actions.known(), of = spacesOf.held().byId, tasks = [...new Set(list.filter(x => x.kind === 'task' || x.kind === 'free').map(x => x.intent))], loops = list.filter(x => x.kind === 'loopfail').map(x => x.intent), rest = [...new Set(list.map(x => x.intent).filter(Boolean))];
-    const [hands, states, since, off, runs] = await Promise.all([
+    const [hands, states, since, off, runs, asked] = await Promise.all([
       tasks.length ? q(`SELECT l.intent_in, l.entity_in FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ANY(${ids$(given.TYPES())}) AND l.entity_in IS NOT NULL AND ${AT('l')}`, [tasks]) : [],
       tasks.length ? q(`SELECT DISTINCT ON (l.intent_in) l.intent_in, l.type FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.intent_out = l.intent_in AND l.type = ANY(${ids$(k.states)}) ORDER BY l.intent_in, l.id DESC`, [tasks]) : [],
       rest.length ? q(`SELECT x.id, greatest((SELECT max(c.id) FROM mench.chains c WHERE c.intent_in = x.id AND c.creator = $1 AND c.type <> ALL($3::bigint[])), (SELECT max(c.id) FROM mench.chains c WHERE c.intent_out = x.id AND c.creator = $1 AND c.type <> ALL($3::bigint[]))) AS at FROM unnest($2::bigint[]) x(id)`, [me.id, rest, [SEEN_INTENT, LISTED_INTENT]]) : [],
-      list.some(x => x.kind === 'trouble') ? stops(me) : [], loops.length ? loopStates(loops) : new Map()]);
+      list.some(x => x.kind === 'trouble') ? stops(me) : [], loops.length ? loopStates(loops) : new Map(), actions.stillAsked(list.filter(x => x.kind === 'erase'))]);
     const has = new Map(), state = new Map(states.map(r => [N(r.intent_in), N(r.type)])), did = new Map(since.map(r => [N(r.id), N(r.at) || 0]));
     for (const r of hands) (has.get(N(r.intent_in)) || has.set(N(r.intent_in), []).get(N(r.intent_in))).push(N(r.entity_in));
     for (const x of list) { const left = (did.get(x.intent) || 0) <= x.id, open = !k.done.includes(state.get(x.intent));
       if (x.kind === 'task' ? left && open && (has.get(x.intent) || []).includes(x.whom) : x.kind === 'free' ? open && !(has.get(x.intent) || []).length : x.kind === 'asks' ? !!of.get(x.about) && of.get(x.about).asking.includes(x.by)
-        : x.kind === 'trouble' ? x.said === 'gone' || off.some(o => o.app === x.by && o.first === x.id) : x.kind === 'loopfail' ? runs.get(x.intent) === 'trouble' : left) out.add(x.id); }
+        : x.kind === 'trouble' ? x.said === 'gone' || off.some(o => o.app === x.by && o.first === x.id) : x.kind === 'loopfail' ? runs.get(x.intent) === 'trouble' : x.kind === 'erase' ? asked.has(x.id) : left) out.add(x.id); }
     return out;
   }
 

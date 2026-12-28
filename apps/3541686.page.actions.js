@@ -4,7 +4,7 @@
      eye once somebody looked at it, and a lock: closed where only some can read it, open where everyone can. Each says more at a press (the bubble of data-rlock, page/intents.js). */
   const actEntry = kind => menuChoices('ActionsThatCount').find(e => e.key === kind) || menuChoices('ActionsOnlyShown').find(e => e.key === kind) || {};
   const ACT_ICONS = { task: 'list-check', free: 'hand', asks: 'hand', mention: 'at', reply: 'share', closed: 'circle-check', state: 'circle-half-stroke', status: 'circle-half-stroke', handed: 'user', moved: 'calendar', dates: 'calendar', booked: 'calendar-day', paid: 'file-invoice',
-    placed: 'user', left: 'user', guests: 'user', follow: 'user', like: 'heart', trouble: 'robot', loop: 'clock-rotate-left', loopfail: 'circle-info', review: 'star', asked: 'circle-question', arrive: 'home', depart: 'home' };      // (drawn while the icon kit is not there)
+    placed: 'user', left: 'user', guests: 'user', follow: 'user', like: 'heart', trouble: 'robot', loop: 'clock-rotate-left', loopfail: 'circle-info', review: 'star', asked: 'circle-question', arrive: 'home', depart: 'home', erase: 'user' };      // (drawn while the icon kit is not there)
   const actIcon = kind => coverIcon(actEntry(kind).cover, ACT_ICONS[kind] || 'circle');
   const actWho = u => '<b>' + esc(u ? u.name || u.handle : Tx('SaySomeone', "Someone")) + '</b>', actTitle = c => !c ? '' : c.closed || !c.title ? '#' + esc(c.hashtag) : esc(shortOf(c.title, 60).text);      // (its first words: the whole of it is a press away)
   // what an action says, as HTML with no link in it: the sentence, and of what
@@ -25,6 +25,7 @@
       placed: () => [mine ? admin ? Hx('SayYouMadeAnAdministratorOf01k6', "You made {} {an administrator} of {}", to, ws) : Hx('SayYouAddedTo5lv2', "You added {} to {}", to, ws) : admin ? Hx('SayMadeYouAnAdministratorOf2zs2', "{} made you {an administrator} of {}", by, ws) : Hx('SayAddedYouTo53s5', "{} added you to {}", by, ws), ''],
       left: () => [mine ? Hx('SayYouTookOutOf0i4d', "You took {} out of {}", to, ws) : Hx('SayTookYouOutOf60eb', "{} took you out of {}", by, ws), ''],
       asks: () => [mine ? Hx('SayYouAskedToJoin19yu', "You asked to join {}", ws) : Hx('SayAsksToJoin0g81', "{} asks to join {}", by, ws), ''],
+      erase: () => [Hx('SayAskedToBeErasedOnWhatTheyWroteForIsErasedToo45ui', "{} asked to be erased. On {} what they wrote for {} is erased too. Keep what you still need", by, day, '<b>' + esc(listed(x.spaces)) + '</b>'), ''],
       follow: () => [mine ? Hx('SayYouFollowed6mif', "You followed {}", to) : Hx('SayFollowedYou044k', "{} followed you", by), ''],
       like: () => [mine ? Hx('SayYouLikedThis', "You liked this") : Hx('SayLikedThis89je', "{} liked this", by), x.yours ? actTitle(x.yours) : ''],
       trouble: () => [x.why === 'gone' ? Hx('SayNoLongerOffersChooseAnotherModelForYourConne5t3z', "{} no longer offers {}. Choose another {model} for your {connection}", by, '<b>' + esc(x.model) + '</b>')
@@ -36,7 +37,7 @@
   }
   // where an action leads: the task it is about, the intent, the space, the person
   const actHref = x => ['task', 'free', 'closed', 'state', 'handed', 'moved'].includes(x.kind) && x.intent ? appOn('tasks', x.intent.hashtag) : x.kind === 'paid' ? urlOf('invoices') + '?tab=paid' : ['placed', 'left', 'asks'].includes(x.kind) && x.ws ? appOn('spaces', '@' + x.ws.handle)
-    : x.kind === 'follow' || x.kind === 'trouble' ? '/@' + (x.mine && x.to ? x.to : x.by).handle : ['loop', 'loopfail'].includes(x.kind) && x.intent ? appOn('loops', x.intent.hashtag) : x.kind === 'like' && x.yours ? '/' + x.yours.hashtag : x.intent ? '/' + x.intent.hashtag : x.tag ? '/' + x.tag : '';
+    : ['follow', 'trouble', 'erase'].includes(x.kind) ? '/@' + (x.mine && x.to ? x.to : x.by).handle : ['loop', 'loopfail'].includes(x.kind) && x.intent ? appOn('loops', x.intent.hashtag) : x.kind === 'like' && x.yours ? '/' + x.yours.hashtag : x.intent ? '/' + x.intent.hashtag : x.tag ? '/' + x.tag : '';
   // the same in one line of a list, which is a link itself
   const actShort = x => { const [says, of] = actSays(x); return '<span class="acti">' + actIcon(x.kind) + '</span> ' + says + (of ? ': ' + of : ''); };
 

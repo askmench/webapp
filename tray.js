@@ -34,9 +34,12 @@ module.exports = {
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
     // how long a number of the left menu stands once somebody else wrote something (menucount.js)
     { handle: 'SecondsAMenuNumberIsKept', name: 'Seconds a Number of the {Left Menu} Is Kept', cover: 'far fa-hashtag', under: [['IntentLimits', 47, '20']], bio: 'After how many seconds a number of the {left menu} is counted again when others wrote something meanwhile. What {a member} does themselves, and what names them, is counted at once.' },
-    // a made-up account that a link opens (apps/27238.link.js)
-    { handle: 'SignInLinks', name: 'Sign-In Links', cover: 'far fa-link', under: [['PrivateValues']], bio: 'Made-up accounts that a link opens, each until a last day. The link itself is shown once, to whoever made it, and is not kept.' },
-    { handle: 'DaysASignInLinkLasts', name: 'Days a Sign-In Link Lasts', cover: 'far fa-gauge', under: [['MemberLimits', 45, '90']], bio: 'For how many days a link opens a made-up account, at the most. Whoever makes one chooses its last day.' },
+    // whoever runs a space is told when somebody who wrote for it asks to be erased (apps/7663199.erase.js)
+    { handle: 'WhenSomebodyAsksToBeErased', name: 'Somebody Asks to Be Erased', cover: 'far fa-user-slash', under: [['WhatAChangeSetsOff', 14]], bio: 'Somebody asked that who they are and what they wrote here be erased, or whoever may do so asked it for them.' },
+    { handle: 'WhenErasingIsTakenBack', name: 'Erasing Is Taken Back', cover: 'far fa-user-check', under: [['WhatAChangeSetsOff', 15]], bio: 'Whoever was to be erased is not: it was taken back before the day.' },
+    { handle: 'EmailWhoRunsTheirSpaces', name: 'Email Whoever Runs the {Spaces} They Wrote For', cover: 'far fa-envelopes', under: [['WhenSomebodyAsksToBeErased', 1], ['WhenErasingIsTakenBack', 1]], bio: 'An email to whoever runs {a space} that loses something by it: how much, and on which day. {Messages} says it to them as well.' },
+    { handle: 'ActionAskedToBeErased', name: 'Asked to Be Erased', cover: 'far fa-user-slash', under: [['ActionsThatCount', 16]], bio: 'Somebody who wrote for {a space} you run asked to be erased. What they wrote for it is erased on the day it names, so keep what the {space} still needs. It waits until you mark it done, or until they take it back.' },
+    { handle: 'TimesErasingIsAskedADay', name: 'Times Erasing Is Asked For in a Day', cover: 'far fa-gauge', under: [['MemberLimits', 46, '3']], bio: 'How often in a day somebody may ask to be erased, at the most. Each time, whoever runs {a space} they wrote for is written to.' },
   ],
   /** @type {any[][]} */ links: [
   ],
@@ -52,9 +55,7 @@ module.exports = {
     { intent: 'GoOnWithAnAIChat', was: '- The latest stand at the foot of your menu, on every page.', now: '- The latest stand at the foot of your menu, on every page, under a title that begins with how many you have in all.' },
     { intent: 'ChooseYourMenu', was: 'An app can stand there with', now: "While theirs differs from the {site}'s, the window it opens has Reset to default. {An app} can stand in a menu with" },
     { handle: 'MessagesEveryAllSources', was: 'All {conversations}', now: 'Everyone' },
-    // a made-up account that a link opens (apps/27238.link.js)
-    { handle: 'MayLogInAs', was: 'nor as somebody who was given a key action.', now: "nor as somebody who was given a key action. And make an account that is nobody's, with a link that signs in as it until a day." },
-    { intent: 'SeeMenchAsAnotherMember', was: '- Each time it is done is noted in the log of the server.', now: "- Each time it is done is noted in the log of the server.\n- Somebody who has to try {Mench} and cannot be sent a code, such as the reviewer of an app store, gets an account that is nobody's: name it, choose the last day, and send them the link that signs in as it.\n- Close that link whenever you like. Whoever came in by it is signed out, on every device and in every browser." },
+    { intent: 'BringYourHistoryFromOtherAI', was: 'what you wrote and what you sent are blanked. Until then you can take it back.', now: 'what you wrote and what you sent are blanked. Until then you can take it back. Whoever runs {a space} you wrote for is told the day you ask, so that they can keep what they still need.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

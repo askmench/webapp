@@ -46,7 +46,7 @@ const ASKS = { 'server.js': 1, 'ai.js': 1, 'apps/3904406.run.js': 'a loop at its
   await test('an AI is asked after a write in one place', () => assert.deepStrictEqual([...code].filter(([f, s]) => /\b(ai|agentsOut)\.wake\(/.test(s) && !ASKS[f]).map(([f]) => f), []));
   await test('what a file says happened is laid down once, and spelled the same', () => {
     const said = new Set([...code].flatMap(([, s]) => [...s.matchAll(/\bafter\((?:edit \? '(\w+)' : )?'(\w+)'/g)].flatMap(m => [m[1], m[2]]).filter(Boolean)));
-    assert.deepStrictEqual([...said].sort(), ['WhenACommentIsWritten', 'WhenAConnectorIsDecided', 'WhenAConnectorIsRequested', 'WhenAGuestWrites', 'WhenAMessageIsSent', 'WhenASpendAlertIsDue', 'WhenATaskIsChanged', 'WhenATaskIsWritten', 'WhenAnAIModelIsDone', 'WhenAnIntentIsChanged', 'WhenAnIntentIsWritten', 'WhenManyIntentsAreChanged']);
+    assert.deepStrictEqual([...said].sort(), ['WhenACommentIsWritten', 'WhenAConnectorIsDecided', 'WhenAConnectorIsRequested', 'WhenAGuestWrites', 'WhenAMessageIsSent', 'WhenASpendAlertIsDue', 'WhenATaskIsChanged', 'WhenATaskIsWritten', 'WhenAnAIModelIsDone', 'WhenAnIntentIsChanged', 'WhenAnIntentIsWritten', 'WhenErasingIsTakenBack', 'WhenManyIntentsAreChanged', 'WhenSomebodyAsksToBeErased']);
   });
   console.log('sets off: ' + n + ' tests passed');
 })();
