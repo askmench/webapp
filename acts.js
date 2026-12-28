@@ -27,6 +27,9 @@
 //   an app's own   actions are written in its file (apps/5700030.js, apps/3303.js). An MCP server's are its tools, which differ
 //                  from one connection to the next: its app reads them from the server when an intent asks (`actsFor`,
 //                  apps/5707023.js). An intent that names tools a connection keeps is offered those tools and no others
+//   a rental day   what may be done at Guesty, PriceLabs and Twilio needs to know whose booking it is and which home a name means:
+//                  those actions are in hostacts.js (`beside`), and go through the functions the member's own press goes through.
+//                  What they read is about guests, so they are offered in no intent that everybody reads (`everybody`)
 //   Mench itself   is an app nobody has to connect (lookin.js): its member's homes, guests, tasks and dates, as they read them, and
 //                  only to read. It is offered where nobody but that member reads the answer. An intent that names one of those apps is
 //                  told at once what may be looked up; any other may open it, as it may open a connection it does not name. The one part of this
@@ -87,11 +90,12 @@ function lineText(member, list, { more = 0, outside = false, reads = false, keys
       : { ...one, waiting: !c.ready, 'only brings in': c.ready && !c.acts, 'of another': c.ready && c.acts && !c.own }; }) });
 }
 
-module.exports = ({ q, pms, pub, ours = null, log = () => {}, now = Date.now }) => {      // ours: Mench itself, as an app (lookin.js)
+module.exports = ({ q, pms, pub, ours = null, beside = {}, log = () => {}, now = Date.now }) => {      // ours: Mench itself, as an app (lookin.js); beside: more actions of an app, by the name its adapter was born with (hostacts.js)
   const Say = pub.Say;                                       // something to tell the member, not a fault
+  const ofGuests = new Set(Object.values(beside).flat()), held = c => Sx('SayWhatHoldsIsAboutYourGuestsSoItIsLookedAtAndC1zch', "What @{} holds is about your {guests}, so it is looked at and changed only in {an intent} that not everybody reads. Choose who may read this one, and ask again", c.conn.handle);
   const LIVE = a => `NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = ${a}.id)`;
   const deciding = new Set();                                // the proposals being carried out right now: one is carried out once
-  const actsOf = adapter => (adapter && Array.isArray(adapter.acts) ? adapter.acts : []);
+  const actsOf = adapter => (adapter ? [...(Array.isArray(adapter.acts) ? adapter.acts : []), ...(beside[adapter.born] || [])] : []);
   const entity = async id => (await mench.entities(q, { id: N(id) }, 'id, handle, name'))[0] || null;
   const listEntity = async at => at[LIST] ? entity(at[LIST]) : null;
 
@@ -200,7 +204,7 @@ module.exports = ({ q, pms, pub, ours = null, log = () => {}, now = Date.now }) 
 
   // One answer's dealings with the connections its intent names: what the model is told, what it asked for and found, and
   // what it proposed. `signs` is said on what it proposes at a service that keeps a message (a commit, a pull request).
-  async function acting(me, intent, { model = '', signs = '', readOnly = false, open = null, among = null, site = null, alone = false } = {}) {      // site: where they asked it; alone: only Mench itself, and none of their connections (a loop)      // among: the connections it may use, where an agent answers whose maker chose them      // readOnly: its member's AI Settings say an AI reads through a connection and proposes nothing (@AIActions)
+  async function acting(me, intent, { model = '', signs = '', readOnly = false, open = null, among = null, site = null, alone = false, everybody = false } = {}) {      // everybody: this intent is read by everybody, and so is its answer      // site: where they asked it; alone: only Mench itself, and none of their connections (a loop)      // among: the connections it may use, where an agent answers whose maker chose them      // readOnly: its member's AI Settings say an AI reads through a connection and proposes nothing (@AIActions)
     // open: their AI Settings tell every answer their connections (@AIConnectionsLine), so a model may open one the intent does not
     // name: { reads } says whether this intent is its writer's alone to read. Only then: an answer others read is never built on
     // what a model chose to read through a connection its writer did not name
@@ -209,13 +213,14 @@ module.exports = ({ q, pms, pub, ours = null, log = () => {}, now = Date.now }) 
     // (Mench itself: told at once where the intent names one of its apps, and to be opened where the member has something there; a loop has to name it)
     const us = open && open.reads && !among ? await itself(me, site).catch(() => null) : null; if (us) { if (await names(us, intent.id)) conns.unshift(us); else if (!alone && await ours.has(me)) others.unshift(us); }
     if (!conns.length && !others.length) return null;
-    const offer = c => offered(c).filter(a => !readOnly || !a.changes);      // what it may do through a connection: what the connection is given and, read only, nothing that changes anything
+    const offer = c => offered(c).filter(a => (!readOnly || !a.changes) && !(everybody && ofGuests.has(a)));      // what it may do through a connection: what the connection is given and, read only, nothing that changes anything
     const told = [], found = [], proposed = [];
     // what a model is told of one connection: what it holds, and what may be done through it
     const describe = async c => {
       if (!c.acts) c.acts = await actsNow(c);
       const of = { connection: c.conn.handle, service: c.adapter.whoIn || c.adapter.who, member: me.handle };
-      if (c.failed) return skill('ShowWhatAConnectionHolds', { ...of, failed: String(c.failed).slice(0, 200) });
+      if (everybody && !c.failed && (c.acts || []).some(a => ofGuests.has(a))) c.failed = held(c);
+      if (c.failed) return skill('ShowWhatAConnectionHolds', { ...of, failed: String(c.failed).slice(0, 300) });
       let holds = [];
       try { holds = c.adapter.holds ? await c.adapter.holds(await pms.clientFor(c.conn.id), { only: c.only || [] }) : []; } catch (e) { holds = [came('not read', { why: String(e.message).slice(0, 160) })]; }
       const can = offer(c);
@@ -254,12 +259,12 @@ module.exports = ({ q, pms, pub, ours = null, log = () => {}, now = Date.now }) 
           }
           if (!c) { const shut = others.find(x => x.conn.handle.toLowerCase() === w.on);
             found.push({ ...note, found: shut ? problem('open it first', { name: shut.conn.handle }) : problem('not named', { member: me.handle, name: w.on || '', others: listed(conns) }) }); continue; }
-          if (!act) { const known = (c.acts || []).find(a => a.key === w.do); found.push({ ...note, found: known ? problem('read only', { member: me.handle }) : problem('no such action', { others: offered(c).map(a => a.key).join(', ') }) }); continue; }
+          if (!act) { const known = (c.acts || []).find(a => a.key === w.do); found.push({ ...note, found: known && everybody && ofGuests.has(known) ? JSON.stringify({ problem: held(c) }) : known ? problem('read only', { member: me.handle }) : problem('no such action', { others: offered(c).map(a => a.key).join(', ') }) }); continue; }
           try {
             const client = c.client || await pms.clientFor(c.conn.id);
-            if (!act.changes) { found.push({ ...note, read: c, found: cut(await act.run(client, w.with)) }); continue; }
+            if (!act.changes) { found.push({ ...note, read: c, found: cut(await act.run(client, w.with, { me, site, conn: c.conn })) }); continue; }
             if (proposed.length >= MOST.proposals) { found.push({ ...note, found: problem('proposed enough', { most: MOST.proposals }) }); continue; }
-            const plan = await act.plan(client, w.with, { signs });
+            const plan = await act.plan(client, w.with, { signs, me, site, conn: c.conn });
             proposed.push({ conn: c.conn.id, own: c.own, app: c.adapter.born, who: c.adapter.who, on: String(plan.on || '').slice(0, 200), handle: c.conn.handle, act: act.key, says: String(plan.says || '').replace(/\s+/g, ' ').trim().slice(0, 400), shows: (Array.isArray(plan.shows) ? plan.shows : []).slice(0, 12).map(s => ({ path: String(s.path || '').slice(0, 300), what: String(s.what || ''), lines: (Array.isArray(s.lines) ? s.lines : []).slice(0, MOST.shown).map(l => String(l).slice(0, 320)) })), with: plan.with });
             found.push({ ...note, found: JSON.stringify({ proposed: plan.says, mind: came('proposed', { member: me.handle }) }) });
           } catch (e) {
@@ -329,7 +334,7 @@ module.exports = ({ q, pms, pub, ours = null, log = () => {}, now = Date.now }) 
     const all = await asked(reader, ids.slice(0, 60)); return new Map(ids.map(id => [id, (all.get(id) || []).filter(x => x.can)]).filter(([, list]) => list.length));
   }
   // The member who asked approves or declines one proposal of an answer. Approved, it is carried out now.
-  async function decide(me, { intent, n, approve }) {
+  async function decide(me, { intent, n, approve, site = null }) {
     if (!me || !me.id) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     const notes = await pms.notesOf(LIST, ['intent:' + N(intent)]);
     let hit = null;
@@ -350,7 +355,7 @@ module.exports = ({ q, pms, pub, ours = null, log = () => {}, now = Date.now }) 
       if (!act) throw new Say(Sx('SayThisCanNoLongerBeDoneFromHere', "This can no longer be done from here"));
       if ((await pms.permOf(r.conn.id, act.kind)) !== 'write') throw new Say(Sx('SayThisConnectionReadsAndDoesNotChangeAnythingI3mbj', "This {connection} reads and does not change anything. In {Connectors}, give it {Read and write} for this, then approve again"));
       let state = STATE.done, said = '';
-      try { const did = await act.run(await pms.clientFor(r.conn.id), j.with); said = [did && did.said, did && did.address].filter(Boolean).join(' '); }
+      try { const did = await act.run(await pms.clientFor(r.conn.id), j.with, { me, site, conn: r.conn }); said = [did && did.said, did && did.address].filter(Boolean).join(' '); }
       catch (e) {
         if (!(e instanceof PmsError)) throw e;
         // one that got no answer may have been taken all the same: it is not sent again, and the member is told to look

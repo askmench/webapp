@@ -15,7 +15,7 @@ const refused = async (work, like) => { try { await work(); } catch (e) { assert
 // member 2 made connection 60. Intent 900 names all three, and thing 70, which connection 50 keeps.
 // Connection 52 (@Tools, member 1's) is to an app that reads its actions from its service for each connection, as an
 // MCP server's tools are (apps/5707023.js): intent 902 names it, and intent 903 names thing 71, a tool it keeps.
-function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, down = false, overview = null } = {}) {      // overview(conns): what the connections module says of a member's connections (the connections line)
+function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, down = false, overview = null, beside } = {}) {      // overview(conns): what the connections module says of a member's connections (the connections line)
   const ran = [], notes = [], logs = [], asked = []; let link = 1000;
   const TOOLS = [{ key: 'peek', name: 'peek', kind: 'PMSTools', takes: { 'at?': 'what to look at' }, tells: 'Look, and change nothing.', run: async (client, given) => { ran.push(['peek', given]); return { answered: 'saw ' + (given.at || 'it') }; } },
     { key: 'poke', name: 'poke', kind: 'PMSTools', changes: true, takes: { at: 'what to poke' }, tells: 'Poke something.', plan: async (client, given) => ({ on: 'Poke', with: { args: given }, says: 'Call Poke with ' + JSON.stringify(given), shows: [{ path: 'poke', what: 'given', lines: ['{}'] }] }), run: async (client, w) => { ran.push(['poke', w]); return { said: 'Poked' }; } }];
@@ -43,7 +43,7 @@ function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, do
     notesOf: async (list, marks) => notes.filter(n => n.list === list && marks.includes(n.mark)).map(n => ({ ...n })),
     engine: { pmsIdOf: async (connId, kind, objId) => (connId === 52 && kind === 'PMSTools' && objId === 71 ? 'peek' : '') }
   };
-  const pub = { Say }, A = acts({ q, pms, pub, log: l => logs.push(l), now: () => 1765000000000 }); A.pub = pub;
+  const pub = { Say }, A = acts({ q, pms, pub, beside, log: l => logs.push(l), now: () => 1765000000000 }); A.pub = pub;
   return { A, ran, notes, logs, conns, asked };
 }
 const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, handle: 'ModelX' };
@@ -283,6 +283,14 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     assert.ok(!/\(opened enough\)/.test(many.said()));
     const named = await w.A.acting(me, { id: 902 }, { open: { reads: true } });
     assert.ok(named.conns === 1 && named.opens === 2 && /^connections = /m.test(named.rules) && !/^several = /m.test(named.rules) && /^may open = @Host, @Code$/m.test(named.rules), 'a named connection is told at once, the rest may be opened');
+  });
+  await test('what is about guests (hostacts.js) is offered with who asks and where, and in no intent that everybody reads', async () => {
+    const seen = [], stays = [{ key: 'who_stays', kind: 'Things', takes: { 'when?': 'a day' }, tells: 'Who stays.', run: async (client, given, ctx) => { seen.push(['read', ctx.me.id, ctx.site.id, ctx.conn.handle]); return { guest: 'Dana' }; } },
+      { key: 'move', kind: 'Things', changes: true, takes: { to: 'when' }, tells: 'Move a stay.', plan: async (client, given, ctx) => { seen.push(['plan', ctx.me.id, ctx.conn.handle, ctx.signs]); return { on: 'Home', with: { to: given.to }, says: 'Move it to ' + given.to }; }, run: async (client, w, ctx) => { seen.push(['run', ctx.me.id, ctx.site.id, ctx.conn.handle, w.to]); return { said: 'Moved' }; } }], site = { id: 2738 };
+    const { A, notes } = world({ beside: { Render: stays } }), a = await A.acting(me, { id: 901 }, { model: 'ModelX', signs: 'By X', site }); assert.ok(/who_stays/.test(a.rules) && /change/.test(a.rules));
+    await a.round([{ do: 'who_stays', on: '', with: {} }, { do: 'move', on: '', with: { to: 'Friday' } }]); assert.match(a.said(), /Dana/); assert.strictEqual(a.proposed(), 1); await a.keep(by, { id: 950 });
+    const r = await A.decide(me, { intent: 950, n: 1, approve: true, site }); assert.deepStrictEqual([r.state, r.said], ['done', 'Moved']); assert.deepStrictEqual(seen, [['read', 1, 2738, 'Host'], ['plan', 1, 'Host', 'By X'], ['run', 1, 2738, 'Host', 'Friday']]); assert.strictEqual(notes.length, 1);
+    const open = await A.acting(me, { id: 901 }, { model: 'ModelX', site, everybody: true }); assert.ok(!/who_stays/.test(open.rules) && /not everybody reads/.test(open.rules), open.rules); await open.round([{ do: 'who_stays', on: 'host', with: {} }]); assert.ok(/not everybody reads/.test(open.said()) && !/Dana/.test(open.said())); assert.strictEqual(seen.length, 3);
   });
   await test('an answer that read the web opens nothing and does nothing through a connection, whatever it asks for', async () => {
     const w = world({ overview: cs => [50, 51].map(id => seen(cs[id])) }), t = await w.A.acting(me, { id: 905 }, { open: { reads: true } });

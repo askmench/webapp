@@ -581,6 +581,7 @@
  "ChoicesOfAListInAForm": 500,
  "RecordsLookedUpAtOnce": 40,
  "NightsLookedUpAtOnce": 31,
+ "NamesOfferedToAModel": 8,
  "SecondsAFileMayTakeToRead": 20,
  "LargestFileUnpackedInMB": 60,
  "LargestFileOfAFolderInMB": 15,

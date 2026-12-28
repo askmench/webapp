@@ -210,6 +210,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `acts.js` AI actions: an AI app acts through the apps its member connected. What each action does, and what it is given, is a skill of its own (`is`, `actions` in `skills.js`).
 - `lookin.js` what an AI model may look up on Mench itself, as the member who asks and only to read: who arrives, which listings there are, which nights are free, who somebody is, the
   tasks and the calendar. One more is an action in this file and its skill under `#LookIntoMench`.
+- `hostacts.js` what an AI model may do at Guesty, PriceLabs and Twilio: look at a reservation, at the nights and at the prices of a listing, and propose a change of them, an answer to a guest or a text. Each goes
+  through the function the member's own press goes through, and nothing happens before they approve it. One more action is an entry there and a skill of its own.
 - `outbound.js` a request to an address somebody typed: https and a public host only.
 - `lanes.js` how a connection asks another service no faster than it allows: one lane to an account, its requests a gap apart.
 - `oauth.js` signing an AI agent in (OAuth 2.1, as the Model Context Protocol asks).

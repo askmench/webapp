@@ -152,17 +152,14 @@ const both = async (w, body) => { const { preview } = await w.rebook.change(site
   });
 
   /* ---------- what Guesty is asked and told (43017.change.js) ---------- */
-  const guesty = (answers = {}, noted = []) => { const said = [], c = { get: async (path, params) => { said.push(['GET', path, params]); return answers[path] || answers.get || {}; }, send: async (how, path, body) => { said.push([how, path, body]); return answers.sent || {}; } };
-    return { c, said, G: Guesty({ one: async () => ({ _id: 'r1', status: 'confirmed', checkInDateLocalized: '2027-02-10', checkOutDateLocalized: '2027-02-13', guestsCount: 2, money: { currency: 'CAD', fareAccommodationAdjusted: 840, fareCleaning: 90, totalTaxes: 10, subTotalPrice: 930, hostPayout: 900, totalPaid: 500 } }), status: s => ({ confirmed: 'Confirmed' }[s] || s), closed: k => ({ m: 'hand', sr: 'around' }[k]), booked: k => k === 'b', note: x => noted.push(x) }) }; };
-  await test('Guesty: a booking as it stands now, by what two of its three answers agree on, with the money of the list', async () => {
-    const at = (out, more = {}) => ({ _id: 'r1', status: 'confirmed', checkInDateLocalized: '2027-02-10', checkOutDateLocalized: out, unitId: 'u1', ...more }), ask = async (search, byId) => { const noted = [], { c, said, G } = guesty({ '/reservations-v3/search': { results: search }, '/reservations-v3': byId }, noted); return { is: await G.now(c, 'r1'), said, noted }; };
-    // booked until the 20th and shortened since: the booking by its own id still says the 20th
-    const a = await ask([at('2027-02-13', { plannedDeparture: '12:00' })], [{ _id: 'other' }, at('2027-02-20')]);
-    assert.deepStrictEqual([a.is.in, a.is.out, a.is.listing, a.is.status, a.is.leaves, a.is.guests, a.is.money], ['2027-02-10', '2027-02-13', 'u1', 'Confirmed', '12:00', 2, { cur: 'CAD', fare: 840, cleaning: 90, taxes: 10, total: 940, payout: 900, paid: 500, due: null }]);
-    assert.deepStrictEqual([a.said.length, a.noted.length, /by its id 2027-02-10\.\.2027-02-20/.test(a.noted[0])], [2, 1, true]);      // (said with days alone, so that it can be looked into)
-    // changed a moment ago: the list is behind, and the two others have it; and where no two agree, the list
-    assert.strictEqual((await ask([at('2027-02-16')], [at('2027-02-16')])).is.out, '2027-02-16'); assert.strictEqual((await ask([at('2027-02-16')], [at('2027-02-17')])).is.out, '2027-02-13');
-    const same = await ask([at('2027-02-13')], [at('2027-02-13')]); assert.strictEqual(same.noted.length, 0);
+  const guesty = (answers = {}) => { const said = [], c = { get: async (path, params) => { said.push(['GET', path, params]); return answers[path] || answers.get || {}; }, send: async (how, path, body) => { said.push([how, path, body]); return answers.sent || {}; } };
+    return { c, said, G: Guesty({ one: async () => ({ _id: 'r1', status: 'confirmed', checkInDateLocalized: '2027-02-10', checkOutDateLocalized: '2027-02-13', guestsCount: 2, money: { currency: 'CAD', fareAccommodationAdjusted: 840, fareCleaning: 90, totalTaxes: 10, subTotalPrice: 930, hostPayout: 900, totalPaid: 500 } }), status: s => ({ confirmed: 'Confirmed' }[s] || s), closed: k => ({ m: 'hand', sr: 'around' }[k]), booked: k => k === 'b' }) }; };
+  await test('Guesty: a booking as it stands now, by its list, and by its search where it was changed a moment ago', async () => {
+    const ask = async (out, minutes, more = {}) => { const { c, said, G } = guesty({ '/reservations-v3/search': { results: [{ _id: 'other' }, { _id: 'r1', status: 'confirmed', checkInDateLocalized: '2027-02-10', checkOutDateLocalized: out, unitId: 'u1', lastUpdatedAt: new Date(Date.now() - minutes * 60000).toISOString(), ...more }] } }); return { is: await G.now(c, 'r1'), said }; };
+    const a = await ask('2027-02-16', 1, { plannedDeparture: '12:00' });
+    assert.deepStrictEqual([a.is.in, a.is.out, a.is.listing, a.is.status, a.is.leaves, a.is.guests, a.is.money], ['2027-02-10', '2027-02-16', 'u1', 'Confirmed', '12:00', 2, { cur: 'CAD', fare: 840, cleaning: 90, taxes: 10, total: 940, payout: 900, paid: 500, due: null }]);
+    assert.deepStrictEqual(a.said, [['GET', '/reservations-v3/search', { 'filter[reservationId]': 'r1', limit: 1 }]]);
+    assert.strictEqual((await ask('2027-02-20', 60 * 24 * 30)).is.out, '2027-02-13');      // (a month ago: the search can hold the nights it was made with, which were changed since)
   });
   await test('Guesty: the nights that are taken, without the booking\'s own, and without what Guesty closes by itself', async () => {
     const day = (date, blockIds, blocks = {}) => ({ date, blockIds, blocks }), { c, said, G } = guesty({ get: { data: { calendar: [day('2027-02-13', [1]), day('2027-02-14', [2]), day('2027-02-15', [3, 4]), day('2027-02-16', [], { sr: true, bw: true }), day('2027-02-17', [], { an: true })], blocks: { 1: { type: 'b', reservationId: 'r1' }, 2: { type: 'b', reservationId: 'r4' }, 3: { type: 'an' }, 4: { type: 'm', note: ' Painter  comes ' } } } } });

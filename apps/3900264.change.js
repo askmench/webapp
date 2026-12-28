@@ -164,13 +164,19 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
     if (what === 'dates') did.push([Sx('SayArrival', "Arrival"), is.in, then.in], [Sx('SayDeparture', "Departure"), is.out, then.out]); if (what === 'home') did.push([Sx('SayListing', "{Listing}"), home ? home.t : is.listing, to.t]);
     if (what === 'end') did.push([Sx('SayStatus', "Status"), is.status || b.status, asked ? Sx('SayClosed', "Closed") : Sx('SayCanceled', "Canceled")]); if (what === 'late') did.push([Sx('SayLeavesAt', "Leaves at"), extra.was || '?', extra.time]); if (extra && extra.amount > 0 && !extra.uncharged) did.push([Sx('SayLateCheckOut8v4a', "Late check-out"), '0', (is.money && is.money.cur ? is.money.cur + ' ' : '') + extra.amount.toFixed(2)]);
     if (wants) did.push(wanted === null ? [Sx('SayPrice', "Price"), coin(is.money, 'total'), coin(after, 'total')] : [Sx('SayFare', "Fare"), coin(is.money, 'fare'), coin(after, 'fare')]);
-    await pms.changedTo(way, me, b.id, [...did.filter(([, a, z]) => a !== z).map(([k, a, z]) => k + ': ' + a + ' → ' + z), Sx('SayWhy9nmb', "Why: {}", why)]);
+    await pms.changedTo(way, me, b.id, [...did.filter(([, a, z]) => a !== z).map(([k, a, z]) => k + ': ' + a + ' → ' + z), ...(body.signs ? [line(body.signs, 200)] : []), Sx('SayWhy9nmb', "Why: {}", why)]);
     log('[reserve] member ' + me.id + ' changed a booking through connection ' + way.id + ' (@' + way.handle + '): ' + what + ', ' + (b.code || id) + (silent ? ', after no answer' : '') + (notes.length ? ', with ' + notes.length + ' to mind' : ''));
     const back = () => { try { pms.readSoon(way.id, BORN, id, { code: b.code }); for (const l of new Set([is.listing, then.listing].filter(Boolean))) pms.readSoon(way.id, 'PMSBlocks', l); } catch (e) { /* the next look brings it in */ } };
     soon(back, 2500); soon(back, 20000);
     return { ok: true, done: { do: what, code: b.code, money: after }, notes, app: way.app };
   }
 
+  // Who holds which nights of a listing at the PMS at this moment, for whoever may change them: { nights, taken }. body: { listing, in, out: the first day after }
+  async function held(me, body = {}) {
+    signed(me); const P = await ledgerSays(me), l = P.listing(body.listing), a = String(body.in || ''), z = String(body.out || ''); if (!l) throw new Say(Sx('SayChooseTheListing', "Choose the {listing}")); if (![a, z].every(d => DAY.test(d) && !isNaN(Date.parse(d))) || nightsOf(a, z) < 1) throw new Say(Sx('SayChooseTheFirstNightAndTheDayItIsFreeAgain26gn', "Choose the first night, and the day it is free again"));
+    const { way, why } = await wayOf(me, l.keepers); if (!way) throw new Refuse(why); const id = await engine.pmsIdOf(way.id, 'Listings', l.id); if (!id) throw new Say(Sx('SayNoLongerKeepsThisListing9dna', "{} no longer keeps this {listing}", way.name));
+    const client = await pms.clientFor(way.id), got = await said(way, () => way.does.taken(client, id, a, z)); if (!got) throw new Say(Sx('SayDoesNotGiveTheCalendarOfThisHomeJustNow3je2', "{} does not give the {calendar} of this home just now", way.app)); return { nights: nightsOf(a, z), taken: await named(P, way, got) };
+  }
   // Nights of a listing closed by hand, for every booking site at once, or opened again. body: { listing, in, out: the first day that is free again, open, reason, why, confirm }
   async function nights(site, me, body = {}) {
     signed(me); if (body.confirm) byHand(me);
@@ -187,11 +193,11 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
     if (!mayChange(me.id)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later")); busy.add(key);
     try { for (const r of open$ ? runs(some) : [{ from: a, to: z }]) await said(way, () => way.does.nights(client, id, { from: r.from, to: r.to, open: open$, reason: way.reasons[reason], why })); }      // (opened: only the nights that were closed by hand)
     catch (e) { if (e.silent) throw new Say(Sx('SayDidNotAnswerLookThereWhetherTheNightsAreChan6cz8', "{} did not answer. Look there whether the nights are changed before you try again", way.app)); throw e; } finally { busy.delete(key); }
-    await pms.changedTo(way, me, l.id, [(open$ ? Sx('SayNightsOpenedTo0xih', "Nights opened: {} to {}", a, z) : Sx('SayNightsBlockedTo9nqf', "Nights blocked: {} to {}", a, z)), ...(why ? [Sx('SayWhy9nmb', "Why: {}", why)] : [])]);
+    await pms.changedTo(way, me, l.id, [(open$ ? Sx('SayNightsOpenedTo0xih', "Nights opened: {} to {}", a, z) : Sx('SayNightsBlockedTo9nqf', "Nights blocked: {} to {}", a, z)), ...(body.signs ? [line(body.signs, 200)] : []), ...(why ? [Sx('SayWhy9nmb', "Why: {}", why)] : [])]);
     log('[reserve] member ' + me.id + (open$ ? ' opened ' : ' blocked ') + nightsOf(a, z) + ' nights of a listing through connection ' + way.id);
     const back = () => { try { pms.readSoon(way.id, 'PMSBlocks', id); } catch (e) { /* the next reading of the calendars brings it in */ } }; soon(back, 1500); soon(back, 20000);
     return { ok: true, done: preview, app: way.app };
   }
-  return { may, form, change, nights };
+  return { may, form, change, nights, held };
 };
 Object.assign(module.exports, { runs, stands });

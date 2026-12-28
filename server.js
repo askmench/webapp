@@ -1929,6 +1929,8 @@ async function usesSaid(site, me) {
 // AI actions: an AI app a member asks in an intent acts through the connections that intent names. It reads at once, and what would
 // change something waits on the answer for that member to approve it, signed in on the site (acts.js).
 const acts = require('./acts')({ q, pms, pub, log: m => console.log(m),
+  beside: require('./hostacts')({ q, pms, Say: pub.Say, Refuse: pub.Refuse, portfolio: { forBooking: (...a) => portfolio.forBooking(...a), reservations: (...a) => portfolio.reservations(...a), reservation: (...a) => portfolio.reservation(...a), people: (...a) => portfolio.people(...a) },      // what it may propose at Guesty, PriceLabs and Twilio
+    rebook: { change: (...a) => rebook.change(...a), nights: (...a) => rebook.nights(...a), held: (...a) => rebook.held(...a), form: (...a) => rebook.form(...a), may: (...a) => rebook.may(...a) }, reserve: { make: (...a) => reserve.make(...a) }, editor: { act: (...a) => listingEditor.act(...a) }, inbox: { about: (...a) => inbox.about(...a) }, messaging: { send: (...a) => messaging.send(...a), about: (...a) => messaging.about(...a), froms: (...a) => messaging.froms(...a) } }),
   ours: require('./lookin')({ portfolio: { reservations: (...a) => portfolio.reservations(...a), listings: (...a) => portfolio.listings(...a), people: (...a) => portfolio.people(...a), keepersOf: (...a) => portfolio.keepersOf(...a) },
     tasks: { list: (...a) => tasks.list(...a) }, calendar: { range: (...a) => calendar.range(...a) }, today: () => zones.today(q, 0) }) });      // what an AI model may look up on Mench itself, as its member
 // This site as an agent other agents call, by the A2A protocol: a message is an intent written as the member whose key came with it,
@@ -3187,7 +3189,7 @@ const DOORS = new Map(Object.entries({
     payroll: (site, me, body) => payroll.act(site, me, body),
     // an administrator's own
     duplicatecontacts: (site, me, body) => dupes.submit(site, me, body).finally(() => { profileCounts.clear(); entityTwins.forget(); }),      // the groups a page confirmed, each merged as Merge does it
-    'pms/act': (site, me, body) => acts.decide(me, { intent: Number(body.intent), n: Number(body.n), approve: body.approve === true }),
+    'pms/act': (site, me, body) => acts.decide(me, { intent: Number(body.intent), n: Number(body.n), approve: body.approve === true, site }),
     'pms/serve': async (site, me, body) => { const done = await uses.set(site, me, { connection: body.connection, on: body.on !== false, from: body.from }); awsHeld.clear(); textsFrom.clear(); await readFileStore('as an administrator said').catch(() => {}); return done; },      // the site uses a connection for its own texts, email and files: held from now, not a minute from now
     'allmodels/key': async (site, me, body) => { const done = await models.connect(site, me, body); if (done.ok && !body.remove) models.collect(site, me).catch(e => console.error('[models] ' + quiet(e))); return done; }, 'allmodels/read': modelsAgain,
     // AI, in windows of the site

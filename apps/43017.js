@@ -787,7 +787,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     },
   };
   // and one of one's own given other nights or another home, ended or charged for more, and nights closed by hand (apps/43017.change.js). `reasons`: what Guesty calls each reason a night is closed for
-  books.changes = require('./43017.change')({ one: one.Reservations, status: statusOf, closed: closedBy, booked: letter => G.means('booked', letter), note });
+  books.changes = require('./43017.change')({ one: one.Reservations, status: statusOf, closed: closedBy, booked: letter => G.means('booked', letter) });
   books.reasons = { maintenance: 'Maintenance', owner: 'Owner block', hold: 'Do not sell', emergency: 'Emergency out of order', other: 'Other' };
   // What Guesty holds in one listing's custom fields at this moment, by each of its two routes, and the fields its account
   // defines (a value set in Guesty did not reach Mench; the audit reads Guesty as an import does and says where each value
