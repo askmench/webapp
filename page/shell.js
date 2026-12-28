@@ -175,7 +175,7 @@
        falls back on only where a ledger has no such list. */
     const listed = LEDGER.leftMenu || [], role = k => listed.filter(e => e.says && e.says[k]);
     const plain = e => !e.says.profile && !e.says.button && !e.says.fold && !e.says.foot;
-    const opens = e => !!e.page || Object.values(APP_VIEWS).some(v => String(v).toLowerCase() === e.key);      // a page of its own that a menu can lead to
+    const opens = e => !!e.page;                              // an app with a view of its own, which a menu can lead to: the server says which have one (hasView, server.js)
     const ledgers = listed.some(e => plain(e) && !e.says.follow && opens(e));
     const hrefOf = e => e[0].startsWith('/') ? e[0] : urlOf(e[0]);
     // the open page: the entry that leads to its address (an app, a pin, the member's own profile), or to its app. An app that is open on

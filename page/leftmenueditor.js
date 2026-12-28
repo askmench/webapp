@@ -8,6 +8,8 @@
           to the end, 55 more come, and so on up to 250 ("they can fully browse everything"); past 250 the search finds
           the rest. A plus puts one into the first column, where it blinks. An app that opens on an intent or an entity and
           has no page of its own (Documents) asks for that first, in the same search, and can be added again and again.
+          Only an app with a view is here. A connector, a skill or a loop alone is found as the entity or the intent it is,
+          with @ or #: it has no plus, and its row says why.
        3. The widgets (@LeftMenuWidgets), each on or off for this member on this site.
      Every row of the three is one line of the same height: its picture, its name, an "i" that says what it is (the description
      the ledger keeps for it, on the pointer over the "i" or on a press) and, last, what its column does with it: an x, a plus,
@@ -70,16 +72,20 @@
     const stood = !r.own && isStd();                          // the window opened on the default menu, with nothing of theirs saved
     const resets = () => { const box = d.querySelector('[data-lmereset]'), same = isStd(); if (box.hidden === same) return; box.hidden = same;
       if (d.open) d.querySelector('[data-lmelive]').textContent = same ? Tx('SayThisIsSDefaultMenu1lii', "This is {}'s default menu", SITE.name) : Tx('SayChangedFromSDefaultMenuResetToDefaultIsAtThe7ld2', "Changed from {}'s default menu. {[Reset to default]} is at the foot of this window", SITE.name); };
+    // an app that opens on something and has no page of its own: its plus asks for that, whichever way it was found
+    const asker = x => (a => (a && a.asks ? a : null))(x.kind === 'entity' && openers.get(x.handle.toLowerCase()));
+    const withWhat = a => '<b>' + esc(a.name) + '</b>' + (a.asks ? ' <span class="dim">' + (a.intent ? Hx('SayWithAnIntent6so8', "with {an intent}") : Hx('SayWithAnEntity98z1', "with {an entity}")) + '</span>' : '');
     // what can be added: apps by plain words (every app not in the menu when nothing is typed), entities after @, intents after #
     const drawFound = () => {
       const q = find.trim(), have = new Set(list.map(x => keyOf(x).toLowerCase())), out = d.querySelector('.mmfound');
-      const row = (x, label) => '<li class="lmer" data-add="' + esc(keyOf(x)) + '">' + pic(x) + '<span class="sname">' + label + '</span>' + about(x)
+      const row = (x, label) => x.bare && !asks ? '<li class="lmer lmebare" data-lmebare="' + esc(itself(x)) + '">' + pic(x) + '<span class="sname">' + label + '</span><small class="dim">' + Hx('SayNoViewOfItsOwn', "No view of its own") + '</small>' + about(x) + '</li>'
+        : '<li class="lmer" data-add="' + esc(keyOf(x)) + '">' + pic(x) + '<span class="sname">' + label + '</span>' + about(x)
         + '<button type="button" class="tdots lmeplus" data-mmadd="' + esc(keyOf(x)) + '" aria-label="' + Hx('SayAddToYourMenu9nwz', "Add {} to your menu", esc(x.name)) + '" title="' + Hx('SayAddToYourMenu9nwz', "Add {} to your menu", esc(x.name)) + '">' + icon('plus') + '</button></li>';
       // an app waits for what it opens: which one is looked for here, by its title or its name
       const ask = !asks ? '' : '<li class="lmeask">' + coverIcon(asks.cover, 'grid') + '<span>' + (asks.intent ? Hx('SayWhichIntentDoesOpen0ifx', "Which {intent} does {} open?", '<b>' + esc(asks.name) + '</b>') : Hx('SayWhichEntityDoesOpen16zf', "Which {entity} does {} open?", '<b>' + esc(asks.name) + '</b>')) + '</span><button type="button" class="linkish" data-lmeaskno>' + Hx('SayCancel', "Cancel") + '</button></li>';
       if (asks) { out.innerHTML = ask + (hits.map(x => row(x, '<b>' + esc(x.title || x.name) + '</b> <span class="dim">' + esc(itself(x)) + '</span>')).join('') || (q.length > 1 ? '<li class="mmnone">' + Hx('SayNoEntityOrIntentByThatName', "No {entity} or {intent} by that name") + '</li>' : '')); return; }
       if (q[0] === '@' || q[0] === '#') { const left = hits.filter(x => !have.has(keyOf(x).toLowerCase()));
-        out.innerHTML = left.map(x => row(x, x.kind === 'entity' ? '<b>' + esc(x.name) + '</b> <span class="dim">@' + esc(x.handle) + '</span>' : '<b>#' + esc(x.hashtag) + '</b>')).join('')
+        out.innerHTML = left.map(x => asker(x) ? row({ kind: 'app', handle: x.handle, name: x.name, cover: x.cover }, withWhat(asker(x))) : row(x, x.kind === 'entity' ? '<b>' + esc(x.name) + '</b> <span class="dim">@' + esc(x.handle) + '</span>' : '<b>#' + esc(x.hashtag) + '</b>')).join('')
           || '<li class="mmnone">' + (q.length < 3 ? (q[0] === '@' ? Hx('SayTypeANameOrAHandleAfter1n2f', "Type a name or {a handle} after @") : Hx('SayTypeATitleOrAHashtagAfter385x', "Type a title or {a hashtag} after #")) : Hx('SayNoEntityOrIntentByThatName', "No {entity} or {intent} by that name")) + '</li>'; return; }
       const words = q.toLowerCase().split(/\s+/).filter(Boolean), first = new Set(std.map(x => String(x.handle).toLowerCase()));
       // the top: the App Store's featured apps in the order @FeaturedApps holds them, then the site's own menu, then A to Z
@@ -88,11 +94,11 @@
         .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
       if (!words.length) d.querySelector('[data-lmeavail]').textContent = left.length ? String(left.length) : '';
       const upTo = Math.min(browse, BROWSE_MOST, left.length), at = out.scrollTop;
-      out.innerHTML = left.slice(0, upTo).map(a => row({ kind: 'app', handle: a.handle, name: a.name, cover: a.cover }, '<b>' + esc(a.name) + '</b>' + (a.asks ? ' <span class="dim">' + (a.intent ? Hx('SayWithAnIntent6so8', "with {an intent}") : Hx('SayWithAnEntity98z1', "with {an entity}")) + '</span>' : ''))).join('')
+      out.innerHTML = left.slice(0, upTo).map(a => row({ kind: 'app', handle: a.handle, name: a.name, cover: a.cover }, withWhat(a))).join('')
         // more to come: the row at the foot loads the next batch when it is scrolled into view, or when pressed
         + (upTo < Math.min(left.length, BROWSE_MOST) ? '<li class="lmemore"><button type="button" class="linkish" data-lmemore>' + Hx('SayShowMoreMore7e95', "Show more ({} more)", Math.min(BROWSE_STEP, Math.min(left.length, BROWSE_MOST) - upTo)) + '</button></li>'
           : left.length > BROWSE_MOST ? '<li class="mmnone lmeend">' + Hx('SayTheFirstOfAreShownSearchToFindTheRest32vi', "The first {} of {} are shown. Search to find the rest.", BROWSE_MOST, left.length) + '</li>' : '')
-        || '<li class="mmnone">' + (words.length ? Hx('SayNoAppByThatNameIsLeftToAdd', "No {app} by that name is left to add") : Hx('SayEveryAppYouCanOpenIsInYourMenu', "Every {app} you can open is in your menu")) + '</li>';
+        || '<li class="mmnone">' + (words.length ? Hx('SayNoAppWithAViewByThatNameIsLeftToAdd', "No {app} with a view by that name is left to add") : Hx('SayEveryAppYouCanOpenIsInYourMenu', "Every {app} you can open is in your menu")) + '</li>';
       out.scrollTop = at;
       if (more) more.disconnect();
       const foot = out.querySelector('[data-lmemore]');
@@ -109,7 +115,7 @@
           // under the menu's own list: how much it holds of what it may, and the entity on the ledger that keeps it
           + '<p class="dim mmsay"><span data-mmcount></span>' + (r.entity ? ' · <a class="at" href="/@' + esc(r.entity.handle) + '">@' + esc(r.entity.handle) + '</a>' : ' · ' + Hx('SaySavedAs6a5d', "Saved as {}", '<b>' + esc(r.title) + '</b>')) + '</p></section>'
         + '<section class="lmecol lmeadd" aria-label="' + Hx('SayAppsAvailableToAdd', "{Apps} available to add") + '"><div class="lmecolh"><b>' + Hx('SayAppsAvailableToAdd', "{Apps} available to add") + ' <span class="dim lmeavail" data-lmeavail></span></b>' + help(Hx('SayHowToFindAnAppToAdd', "How to find {an app} to add")) + '</div>'
-          + '<p class="hint lmehelp" hidden>' + Hx('SayEveryAppYouCanOpenThatIsNotInYourMenuYetTheA2kt7', "Every {app} you can open that is not in your menu yet, the {App} Store's featured {apps} first. Scroll down to see more, up to 250 of them, or type a name to search them all. Start with @ to search {entities}, or with # to search {intents}. Press the plus of one to add it to your menu, where you can drag it into place or take it out. {An app} that opens {an intent}, such as {}, asks which one. Nothing is saved until you press {[Save]} menu.", esc(W('doc'))) + '</p>'
+          + '<p class="hint lmehelp" hidden>' + Hx('SayEveryAppWithAViewYouCanOpenThatIsNotInYourMe8qim', "Every {app} with a view you can open that is not in your menu yet, the {App} Store's featured {apps} first. Scroll down to see more, up to 250 of them, or type a name to search them all. Start with @ to search {entities}, or with # to search {intents}. Press the plus of one to add it to your menu, where you can drag it into place or take it out. {An app} that opens {an intent}, such as {}, asks which one. Nothing is saved until you press {[Save]} menu.", esc(W('doc'))) + '</p>'
           + '<div class="tfind mmfind lmefind">' + icon('search') + '<input type="search" class="field" data-mmfind placeholder="' + Hx('SaySearchAppsForEntitiesForIntents2kka', "Search {apps}, @ for {entities}, # for {intents}") + '" aria-label="' + Hx('SaySearchAppsForEntitiesForIntents2kka', "Search {apps}, @ for {entities}, # for {intents}") + '" autocomplete="off"></div>'
           + '<ul class="lmerows mmfound" aria-live="polite"></ul></section>'
         + '<section class="lmecol lmew" aria-label="' + esc(widgetsName) + '"><div class="lmecolh"><b>' + esc(widgetsName) + '</b>' + help(Hx('SayHowTheWidgetsWork', "How the {widgets} work")) + '</div>'
@@ -130,8 +136,8 @@
     d.addEventListener('input', async e => { if (!e.target.matches('[data-mmfind]')) return; find = e.target.value; const q = find.trim(), mine = ++turn;
       browse = BROWSE_STEP; d.querySelector('.mmfound').scrollTop = 0;
       if (asks || q[0] === '@' || q[0] === '#') { hits = []; drawFound(); const words = q.replace(/^[@#]/, ''); if (words.length < 2) return;
-        const f = await get('/api/search?q=' + encodeURIComponent(words)).catch(() => null); if (mine !== turn || !f) return;
-        const people = (f.entities || []).slice(0, 12).map(u => ({ kind: 'entity', handle: u.handle, name: u.name || u.handle, cover: u.cover || '' })), intents = (f.intents || []).slice(0, 12).map(p => ({ kind: 'intent', hashtag: p.hashtag, name: p.hashtag, title: p.title, cover: '' }));
+        const f = await get('/api/search?menu=1&q=' + encodeURIComponent(words)).catch(() => null); if (mine !== turn || !f) return;
+        const people = (f.entities || []).slice(0, 12).map(u => ({ kind: 'entity', handle: u.handle, name: u.name || u.handle, cover: u.cover || '', bare: u.view === false })), intents = (f.intents || []).slice(0, 12).map(p => ({ kind: 'intent', hashtag: p.hashtag, name: p.hashtag, title: p.title, cover: '', bare: p.view === false }));
         hits = asks ? [...(asks.intent ? intents : []), ...(asks.entity ? people : [])] : q[0] === '@' ? people : intents; }
       drawFound(); });
     /* Putting rows in order (rowSorter): a row of the menu or of the widgets is moved among the rows of its own list. What
@@ -143,7 +149,7 @@
     const sorter = rowSorter(d, { rows: '.lmelist > li[data-k], .lmewl > li[data-w]', box: () => d.querySelector('.lmebody'), start: () => wiClose(), moved: ol => { keep(ol); say(''); },
       said: (li, at, of) => { d.querySelector('[data-lmelive]').textContent = Tx('SayIsNowOf26j8', "{} is now {} of {}", li.querySelector('.sname b').textContent, at, of); } });
     d.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && e.target.matches('[data-mmfind]')) { e.preventDefault(); const first = d.querySelector('[data-mmadd]'); if (first) first.click(); } });
+      if (e.key === 'Enter' && e.target.matches('[data-mmfind]')) { e.preventDefault(); const first = d.querySelector('[data-mmadd], [data-lmebare]'); if (first) first.click(); } });
     d.addEventListener('click', async e => {
       if (e.target.closest('[data-sclose]')) return d.close();
       if (e.target.closest('[data-lmemore]')) { browse += BROWSE_STEP; return drawFound(); }
@@ -151,8 +157,9 @@
       const sw = e.target.closest('[data-lmew]'); if (sw) { wid[sw.dataset.lmew] = !wid[sw.dataset.lmew]; sw.setAttribute('aria-checked', String(wid[sw.dataset.lmew])); return resets(); }
       const addIt = e.target.closest('[data-mmadd], li[data-add]'), drop = e.target.closest('[data-mmdrop]'), box = d.querySelector('[data-mmfind]'), look = a => { asks = a; find = ''; hits = []; turn++; box.value = ''; say(''); drawFound(); box.focus(); };
       if (e.target.closest('[data-lmeaskno]')) return look(null);
+      const bare = e.target.closest('[data-lmebare]'); if (bare) return say(Tx('SayHasNoViewOfItsOwnSoItCannotBeInALeftMenu3ft9', "{} has no view of its own, so it cannot be in {a left menu}", bare.dataset.lmebare));
       if (addIt) { const k = addIt.dataset.mmadd || addIt.dataset.add, app = k[0] === '@' && !asks ? can.get(k.slice(1).toLowerCase()) : null, hit = hits.find(h => keyOf(h) === k);
-        if (!app && !hit && openers.has(k.slice(1).toLowerCase())) return look(openers.get(k.slice(1).toLowerCase()));      // it opens on something: that is asked for
+        const what = !app && !asks && k[0] === '@' ? asker({ kind: 'entity', handle: k.slice(1) }) : null; if (what) return look(what);      // it opens on something: that is asked for
         const x = app ? { kind: 'app', handle: app.handle, name: app.name, cover: app.cover } : hit && { ...hit, app: asks ? asks.handle : '' }; if (!x || list.some(y => same(x, y))) return;
         if (x.kind === 'app' && list.filter(y => y.kind === 'app').length >= r.most) return say(Tx('SayAMenuHoldsAppsAtTheMost4lkq', "A menu holds {} {apps} at the most", r.most));
         if (x.kind !== 'app' && list.filter(y => y.kind !== 'app').length >= pinsMost) return say(Tx('SayAMenuHoldsPinsAtTheMost4v9u', "A menu holds {} pins at the most", pinsMost));

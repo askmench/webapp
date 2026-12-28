@@ -15,7 +15,7 @@
 // nothing of theirs on top: that is what an entity that holds nothing says. It stays, ready for the next one they make.
 // Each site has its own: a member's menu on one domain says nothing about another.
 //
-// What can be put in a menu is every app the member can open at an address of its own (server.js, menuOffer): the
+// What can be put in a menu is every app with a view of its own that the member can open (leftmenu.js, offered): the
 // entries the ledger lists under @LeftMenu, and the apps of @apps. The member's profile, the big button, the control
 // that folds the menu and the list at its foot are not entries to choose: they stay where the ledger puts them.
 'use strict';
