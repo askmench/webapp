@@ -573,7 +573,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   const recordKept = new Map(), LOOKED = 400;
   async function drafts(me, p, past = false) {
     const U = await entities(), ix = await inbox.index(me).catch(() => null), out = []; if (!U.aside || !ix || !ix.rows || ix.waiting) return null;
-    const since = now() / 1000 - GOOD.days * 86400, rows = new Map(rowsOf(ix, p).filter(r => r.last >= since && r.kind !== REVIEWS).map(r => [r.intent, r]));      // (a review is never sent from here) if (!rows.size) return out;
+    const since = now() / 1000 - GOOD.days * 86400, rows = new Map(rowsOf(ix, p).filter(r => r.last >= since && r.kind !== REVIEWS).map(r => [r.intent, r])); if (!rows.size) return out;      // (a review is never sent from here)
     const who = wordOf(me, p, ix), last = new Map(), said = new Map();      // each reading → how it stands: the newest word on it; and what somebody said of it
     for (const l of await mench.links(q, { type: LISTED, entity_out: U.aside, intent_out: [...rows.keys()], if: OURS(), creator: who }, 'l.id, l.intent_in, l.intent_out, l.entity_in AS stands, l.num', 'l.id')) { const state = STANDS.of('@' + N(l.stands)); if (state) last.set(N(l.intent_in), { state, message: N(l.num), row: rows.get(N(l.intent_out)) }); }
     if (last.size && U.good && U.bad) for (const l of await mench.links(q, { type: LISTED, entity_out: [U.good, U.bad], intent_in: [...last.keys()], intent_out: mench.NONE, creator: who }, 'l.intent_in, l.entity_out', 'l.id')) said.set(N(l.intent_in), N(l.entity_out) === U.good ? 'good' : 'aside');
