@@ -185,7 +185,7 @@ const SITE_MENU = ['@Search', '@Tasks', '@Messages', '@Listings'], EVERYONE = ['
 
   await test('widgets: each is as the closest menu that names it has it, and one no menu names as everyone has it', async () => {
     const L = ledger(), m = make(L, { open: { own: [MAYA.id] } }), on = async (me, site = GENIE) => (await m.widgetsOf(site, me)).filter(w => w.on).map(w => w.handle);
-    assert.deepStrictEqual(await on(MAYA), ['AIChats', 'RecentlyCreated'], 'Who to Follow is off until a menu has it'); assert.strictEqual((await m.ofSite(GENIE)).foot, undefined);
+    assert.deepStrictEqual(await on(MAYA), ['AIChats', 'RecentlyCreated'], 'Who to Follow is off until a menu has it'); assert.deepStrictEqual((await m.ofMine(GENIE, MAYA)).foot, ['aichats', 'recentlycreated'], 'said with the page, so none flashes up that is off'); assert.strictEqual((await m.ofSite(GENIE)).foot, undefined);
     const all = (...l) => WIDGETS.map(w => w[1]).sort((a, b) => (l.includes(b) ? 1 : 0) - (l.includes(a) ? 1 : 0) || l.indexOf(a) - l.indexOf(b)).map(h => [h, l.includes(h)]), same = EVERYONE.map(h => '@' + h);
     const w = await wrote(L, () => m.save(GENIE, HIM, { of: 'site', items: same, widgets: all('WhoToFollow', 'AIChats') })); assert.deepStrictEqual([await on(MAYA), (await m.ofSite(GENIE)).foot], [['WhoToFollow', 'AIChats'], true]);
     assert.deepStrictEqual([(await m.ofSite(GENIE)).list, w.slice(3).map(said)], [undefined, [[72, 1000, null], [70, 1001, null], [71, 1002, OUT]]], 'the entries were as everyone\'s, so none is written, and the site goes on having what is added to everyone\'s');

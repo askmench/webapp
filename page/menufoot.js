@@ -13,11 +13,11 @@
   const sugRow = x => { const on = sug.done.has(x.handle); return '<li><a href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '">' + avatar(x) + '<span><b>' + esc(x.name) + '</b><small>@' + esc(x.handle) + '</small></span></a>'
     + '<button type="button" class="btn small' + (on ? ' line' : '') + '" data-sfollow="' + esc(x.handle) + '"' + (x.ai ? ' data-ai' : '') + (on ? ' disabled' : '') + ' aria-label="' + esc(W('Follow')) + ' @' + esc(x.handle) + '">' + (on ? icon('check') : esc(W('Follow'))) + '</button></li>'; };
   // the list at the foot of the menu is an entry of the ledger's list of the menu too (marked foot): named and pictured by that entity, and gone where the list has no such entry
-  const sugHtml = () => { const foot = chromeMenu.foot; if (!sug.all || !sug.all.length || (chromeMenu.ledgers && !foot)) return '';
-    return '<h2><a href="' + (foot ? esc(foot.href) : urlOf('suggest')) + '">' + (foot ? coverIcon(foot.cover, 'user') : pic('WhoToFollow', 'user')) + '<span>' + esc(foot ? foot.name : W('WhoToFollow')) + '</span></a></h2><ul>' + sug.all.slice(0, sug.shown).map(sugRow).join('') + '</ul>'; };
+  const sugHtml = () => { const foot = chromeMenu.foot; if (!sug.all || !sug.all.length || !foot) return '';
+    return '<h2><a href="' + esc(foot.href) + '">' + coverIcon(foot.cover, 'user') + '<span>' + esc(foot.name) + '</span></a></h2><ul>' + sug.all.slice(0, sug.shown).map(sugRow).join('') + '</ul>'; };
   function sugDraw() {
     let box = $('sugg'); if (!box) { const rail = document.querySelector('.rail'); if (!rail) return; box = document.createElement('section'); box.id = 'sugg'; box.className = 'sugg'; rail.appendChild(box); }
-    box.setAttribute('aria-label', chromeMenu.foot ? chromeMenu.foot.name : W('WhoToFollow')); box.innerHTML = wdgOn('whotofollow') ? sugHtml() : ''; box.hidden = !box.innerHTML; wdgOrder(box, 'whotofollow');
+    box.setAttribute('aria-label', (chromeMenu.foot || {}).name || ''); box.innerHTML = wdgOn('whotofollow') ? sugHtml() : ''; box.hidden = !box.innerHTML; wdgOrder(box, 'whotofollow');
     if (!box.hidden && box.offsetParent !== null) sugTell();      // only what is on screen: on a narrow screen the menu, and the list in it, are hidden
   }
   /* The widgets under the menu: the ones the ledger lists under @LeftMenuWidgets, each on or off for this member on this
@@ -32,8 +32,8 @@
     if ((foot.mark === nums.mark && Date.now() - foot.at < 20000) || !['recent', 'aichats', 'wdg'].some(id => $(id) && $(id).getClientRects().length)) return;
     foot.mark = nums.mark; foot.at = Date.now(); recentDraw(); aiChatsDraw(); widgetsDraw();
   }
-  // (until the list has come, and for a visitor, who has none, Who to Follow is as the site has it: SITE.menu.foot)
-  const wdgOn = key => { const w = wdg.list && wdg.list.find(x => x.key === key); return w ? !!w.on : key !== 'whotofollow' || !SITE.menu || !!SITE.menu.foot; };
+  // (until the list has come it is as the menu said that came with the page: ME.menu.foot, and for a visitor, who has Who to Follow at the most, SITE.menu.foot)
+  const wdgOn = key => { const w = wdg.list && wdg.list.find(x => x.key === key); return w ? !!w.on : ME ? ((ME.menu || {}).foot || []).includes(key) : key === 'whotofollow' && !!(SITE.menu || {}).foot; };
   // A widget's title begins with how many it counts, all in one: "78 AI Chats", "1 AI Chat". One that counts nothing, and one that has none yet, is its name alone
   const wdgTitle = (key, name, count) => { const w = count === 1 && wdg.list && wdg.list.find(x => x.key === key); return (count ? n(count) + ' ' : '') + esc((w && w.one) || name); };
   // Each widget stands where this member put it in the Left Menu Editor: the three drawn by their own code and the

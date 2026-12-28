@@ -312,11 +312,11 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
     const h = await has(site, { me: 'all' });
     return { list: h.from === 'site' ? (await drawn(h.rows, 'all')).map(sent) : undefined, foot: h.widgets.some(w => w.born === 'whotofollow' && w.on) || undefined };
   }
-  // Of a member's: `list` where theirs is not the site's, each entry they pinned saying `own`, and what they may change here: `out`, taking entries out; `any`, more than their own pins and order
+  // Of a member's: `list` where theirs is not the site's, each entry they pinned saying `own`, and what they may change here: `out`, taking entries out; `any`, more than their own pins and order. `foot`: the widgets that are on for them
   async function ofMine(site, me) {
     if (!me || me.viaKey) return {};
     const r = await rights(site, me), h = await has(site, { me, how: await stand(me), own: r.own }), list = await entries(h, me), some = (await offer()).some(a => a.kept && h.rows.some(x => x.of === a.id));
-    return { may: { out: r.own || undefined, any: r.own || r.site || r.spaces.size > 0 || undefined }, from: h.from, mine: h.mine.length > 0 || undefined, list: h.mine.length || h.from === 'space' || h.added.length || some ? list.map(sent) : undefined };
+    return { may: { out: r.own || undefined, any: r.own || r.site || r.spaces.size > 0 || undefined }, from: h.from, mine: h.mine.length > 0 || undefined, foot: h.widgets.filter(w => w.on).map(w => w.born), list: h.mine.length || h.from === 'space' || h.added.length || some ? list.map(sent) : undefined };
   }
   // the widgets a member has, in order, each on or off
   const widgetsOf = async (site, me) => (await has(site, { me, how: await stand(me), own: (await rights(site, me)).own })).widgets;
