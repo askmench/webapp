@@ -70,6 +70,22 @@ t('a fork inside this database: the schema under a postfix names nothing of this
   const noSite = await fork.inside({ postfix: 'genie', domain: 'a.example', handle: 'Ada', email: 'a@example.com', phone: '+16045550123' });
   assert.ok(noSite.ok === false && /domain/.test(noSite.error), 'a domain this Mench does not serve is refused');
 });
+// (on a ledger, where MENCH_TEST_PG names a scratch database)
+if (process.env.MENCH_TEST_PG) t('an intent the site works by keeps what it references, whoever changed it last; what others laid on it stays here', async () => {
+  const fs = require('fs'), path = require('path'), mench = require('../ledger'), born = require('../born'), ID = require('../ids'), { Pool } = require('pg'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, HOME = 2738;
+  try {
+    require('../spaces').stub(); await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const x of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', x), 'utf8'));
+    const make = async (id, handle) => q('SELECT mench.append(1, 1, $1, p_id => $2, p_value => $3)', [ID.ENTITY, id, '@' + handle + '\n\n' + handle]), write = (by, type, says) => mench.write(q, HOME, by, type, says).then(N);
+    for (const [id, h] of [[1, 'Founder'], [HOME, 'MENCH'], [ID.MENTION, 'Mention']]) await make(id, h); await q(`SELECT setval('mench.chains_id_seq', 50000)`); await write(ID.ENTITY, ID.INCLUDE, { entity_in: ID.MENTIONS, entity_out: ID.MENTION });
+    const at = {}; for (const [by, h] of [[1, 'Loops'], [1, 'JobPictures'], [1, 'JobLoops'], [1, 'ActiveMembers'], [1, 'Anna'], [1, 'Boris']]) at[h] = await write(by, ID.ENTITY, { value: '@' + h + '\n\n' + h });
+    await write(1, ID.INCLUDE, { entity_in: at.ActiveMembers, entity_out: at.Boris });
+    const intent = await write(HOME, ID.INTENT, { value: '#LookAtPictures\nLook at the pictures\n\n@Loops 600' }), line = await write(HOME, ID.MENTION, { intent_in: intent, entity_in: at.Loops, value: '600' }); await write(HOME, ID.MENTION, { intent_in: intent, entity_in: at.JobPictures });
+    await write(at.Anna, ID.INTENT, { intent_in: intent, voids: intent, value: '#LookAtPictures\nLook at the pictures\n\n@Loops 660' }); await write(at.Anna, ID.MENTION, { intent_in: intent, entity_in: at.Loops, value: '660', voids: line }); await write(at.Boris, ID.MENTION, { intent_in: intent, entity_in: at.JobLoops, value: 'laid by Boris' });
+    const { sql } = await f({ q, born, HOME, INCLUDE: ID.INCLUDE, FOLLOW: ID.FOLLOW || 1, ACTIVE: at.ActiveMembers, NOTIFY: 3, CONTACTS: [4], SECRET: [5], KINDS: [ID.MENTIONS, ID.VIEWS, ID.FOLLOWS, ID.IDEAS], LIMITS: [], skills: async () => [intent], privateFields: async () => [], hiddenTypes: async () => [] }).get();
+    const said = sql.split('\n').map(l => l.split('\t')).filter(c => c.length === 12 && c[7] === String(intent) && c[5] !== '\\N').map(c => [N(c[5]), c[11]]);
+    assert.deepStrictEqual(said.sort(), [[at.Loops, '660'], [at.JobPictures, '\\N']].sort()); assert.ok(sql.includes('@Loops 660') && !sql.includes('laid by Boris') && !sql.includes('@Boris'));
+  } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE'); await pool.end(); }
+});
 (async () => {
   for (const [name, fn] of list) { try { await fn(); n++; } catch (e) { console.error('fork: ' + name + ' failed'); throw e; } }
   console.log('fork: ' + n + ' tests passed');

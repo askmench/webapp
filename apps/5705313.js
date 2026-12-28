@@ -163,10 +163,10 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       chains.push(r);
     }
     let dropped = 0;
-    // between two of these entities, read from the one that stands under the other (a few lists hold everybody, and nobody stands under many); and what each of these intents says itself
+    // between two of these entities, read from the one that stands under the other (a few lists hold everybody, and nobody stands under many); and what each of these intents says itself: laid by whoever wrote it, or changed it since
     const links = await q(`SELECT l.id, c.time, l.type, l.creator, l.entity_in, l.entity_out, l.intent_in, l.intent_out, l.num, l.value FROM (
         SELECT l.* FROM unnest($1::bigint[]) AS k(id) JOIN mench.links l ON l.entity_out = k.id WHERE l.entity_in = ANY($1::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL
-        UNION ALL SELECT l.* FROM mench.links l WHERE l.intent_in = ANY($2::bigint[]) AND l.entity_out IS NULL AND (l.entity_in = ANY($1::bigint[]) OR (l.entity_in IS NULL AND l.intent_out = ANY($2::bigint[]))) AND l.creator = (SELECT creator FROM mench.intents WHERE id = l.intent_in)
+        UNION ALL SELECT l.* FROM mench.links l WHERE l.intent_in = ANY($2::bigint[]) AND l.entity_out IS NULL AND (l.entity_in = ANY($1::bigint[]) OR (l.entity_in IS NULL AND l.intent_out = ANY($2::bigint[]))) AND l.creator IN (SELECT v.creator FROM mench.chains v WHERE v.intent_in = l.intent_in AND v.type = ${INTENT} AND v.entity_in IS NULL AND v.entity_out IS NULL AND v.intent_out IS NULL)
       ) l JOIN mench.chains c ON c.id = l.id`, [entityIds, intents]);
     for (const l of links) {
       // a value under a private field is a link from that field (to whoever holds it); where the field is placed carries none
