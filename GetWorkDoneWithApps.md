@@ -147,7 +147,7 @@ Operations holds what the work of a day is made of, a tab for each part of it.
 
 - It opens on your tasks: what is overdue, what is due, and what comes next.
 - Calendar shows the same tasks on their days, by the month, the week or the day.
-- Order supplies for a home, say what you paid for one, and see what you are paid, and when.
+- Report what is broken in a home, order supplies for one, say what you paid for it, and see what you are paid, and when.
 - Inventory says what every listing has in stock, and asks somebody to count it.
 - Tasks and Calendar are apps by themselves too, for whoever wants only those in their menu.
 

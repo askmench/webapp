@@ -252,7 +252,7 @@ Operations holds what the work of a day is made of, a tab for each part of it.
 
 - It opens on your tasks: what is overdue, what is due, and what comes next.
 - Calendar shows the same tasks on their days, by the month, the week or the day.
-- Order supplies for a home, say what you paid for one, and see what you are paid, and when.
+- Report what is broken in a home, order supplies for one, say what you paid for it, and see what you are paid, and when.
 - Inventory says what every listing has in stock, and asks somebody to count it.
 - Tasks and Calendar are apps by themselves too, for whoever wants only those in their menu.
 
@@ -615,7 +615,7 @@ Some reservations name a building with several units, and none of its units. Res
 
 Order what a home needs: find the home by its nickname or its address, say when it comes, and how many of each thing. It is a tab of Operations.
 
-- It is delivered today, or at the next checkout, whose day is shown.
+- It is delivered today, or at the next checkout, whose day is shown. Where nobody is booked yet the order waits, and gets its day as soon as somebody is. Where a guest stays on or cancels, the day follows.
 - What is not on the list, you write in.
 - Each thing on the list is an entity with its picture, under @SupplyItems. Add one there, and the form asks for it.
 - Each order is a task. It goes to whoever runs the project that orders supplies for that home, due on the day it comes, and you see how it stands. All of them stand in a list under the form: which home, when it comes, how many things, who ordered it and when. Find one by a word, and put the list in the order you like.
@@ -1004,11 +1004,12 @@ Keep track of what every listing has, such as bath towels or light bulbs, and se
 
 Log what you paid for a home, with the receipt, and once it is approved a payroll pays it back. Expenses is a tab of Operations and of Financials.
 
-- Choose the listing by its nickname or its address, write the amount and what it was for, and add the receipt. Only whoever may read the expense opens it.
+- Choose the listing by its nickname or its address, write what you already paid yourself and what it was for, and add the receipt, a photo of what you bought, or both. Only whoever may read the expense opens them.
 - Which payroll it belongs to follows from the listing: its company and its currency. Whoever runs that payroll is told at once, and approves it or declines it.
-- Something of your own that was bought with the company's money is logged the same way, and taken off your pay.
+- It always goes on the next payroll of whoever it is for: what they paid is added to it, and an amount below 0 is taken off, such as an advance they were given.
 - See each of yours with the payroll it is paid back in, and what is still to be paid back.
-- Whoever runs the project sees everybody's, first what waits for them, and logs one for somebody else.
+- You log what is yours. Whoever was given the right to log for others chooses whom it is for, and can leave the listing out.
+- Whoever runs the project sees everybody's, first what waits for them.
 
 #BePaidBackWhatYouPaidForAHome @Expenses
 
@@ -1311,6 +1312,18 @@ Their terms differ, so they are given time: up to 45 days after check-out, and u
 - @PayoutPercentOff 25
 
 #LookForWhatOtherChannelsPayAfterCheckOut @Expedia @Agoda @Tripadvisor @RentalsUnited @PayoutIntoTheBank @Stripe @PayoutRules
+
+### Have what is broken in a home fixed
+
+Report what is broken in a home, or what could be better there, and see it through until it is done. Fix is a tab of Operations.
+
+- Choose the listing by its nickname or its address. Two listings of one home are one choice.
+- Say what it is in a few words, and more under them. Add photos or a video.
+- Say whether it is for today or can wait for the next checkout. Where nobody is booked yet it waits, and gets its day as soon as somebody is.
+- Each report is a task. It goes to whoever runs the project the listing belongs to, or to the nearest of the projects under @FixSpaces, due on that day.
+- All of them stand in a list under the form, what is open first: what it is, where, for when, its photos, who reported it, and how it stands. The number beside Fix counts what is open.
+
+#HaveWhatIsBrokenInAHomeFixed @Fix
 
 ## Bring in the services you already use
 
@@ -1972,6 +1985,14 @@ The server reads how many US dollars one of each currency under @ExchangeRates i
 - @Loops 10800
 
 #ReadWhatEachCurrencyIsWorth @JobExchangeRates
+
+#### Give what waits for a checkout its day
+
+Supplies and repairs can be asked for at the next checkout of a home, also while nobody is booked there. The server looks whether somebody is by now, and writes the day. While that day is still to come it follows the stay: a guest who stays on, one who cancels, another who comes before.
+
+- @Loops 900
+
+#GiveWhatWaitsForACheckoutItsDay @JobNextCheckouts
 
 ### Make one entity of two that are the same person
 
