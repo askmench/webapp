@@ -89,6 +89,14 @@ async function whole(url) {
     await intent(['crew'], 'boss ira jo', 'a space Tasks made is a space like the others: the camp above opens it, and who signed up there does not');
     is(await opens(await kept(ANY, [T.canada], [L.payroll])), 'bo maya', 'payroll is read by who runs the space, or a space above it');
     is(await opens(await kept(ANY, [T.ops], [L.payroll])), 'maya', 'and by nobody who is only in it');
+    // whom an intent leaves out, whatever else lets them in
+    const but = async (to, how, whom) => { const p = await kept(ANY, to.map(t => T[t])); for (const x of whom) await q(`INSERT INTO mench.links(id, type, creator, entity_in, intent_in) VALUES ($1, $2, $3, $4, $5)`, [++last, how, robot, x, p]); return opens(p); };
+    is(await but(['canada'], ID.EXCLUDES_ANY, [P.fay]), 'ana bo cy maya', 'one of its readers, by name');
+    is(await but(['canada'], ID.EXCLUDES_ANY, [T.night]), 'ana bo fay', 'whoever is in the deepest space, and maya who runs it; not ana, who only opens it from above');
+    is(await but(['night'], ID.EXCLUDES_ANY, [T.ops]), '', 'the people of a company are those of the spaces under it too');
+    is([await but(['canada'], ID.EXCLUDES_ALL, [T.cleaning, T.usa]), await but(['canada'], ID.EXCLUDES_ALL, [T.usa])], ['ana bo cy', 'ana bo cy'], 'only whoever is in all of them: fay and maya');
+    is(await but(['canada'], ID.EXCLUDES_ALL, [T.usa, T.other]), 'ana bo cy fay', 'fay is in one of the two, maya in both');
+    is(await but([], ID.EXCLUDES_ANY, [T.night]), '', 'an intent that only says who must not read it opens to nobody by that');
     // before the ledger holds the list of those kinds, the list it is born with stands: a payroll is never an ordinary intent
     { const p = await kept(ANY, [T.ops], [L.payroll]), born = { ...L, onlywhorunstheteam: 0 };
       spaces.use({ q, idsOf: async () => born, admins, members: async () => [L.active], domains: L.domains, pulse: async () => 'gap' }); await spaces.now(); is(await opens(p), 'maya', 'nor in the gap before the list is written');
@@ -105,7 +113,7 @@ async function whole(url) {
       for (const p of ids) { const them = await rules().everyone({ id: p }), got = await rules().tells(them, ids), those = p === 900 ? { open: true } : { ...them, far: true }, got2 = await rules().tells(those, ids);
         for (const x of ids) { const right = x === 900 || (p !== 900 && sees.get(p).every(m => sees.get(x).includes(m)));
           assert.ok(right || !got.has(x), 'the answer to intent ' + p + ' would tell intent ' + x + ' to somebody who may not read it'); assert.ok(right || !got2.has(x), 'so would an intent with too many readers to ask: ' + p + ', ' + x);
-          if (!alls.has(p)) assert.strictEqual(got.has(x), right, 'the answer to intent ' + p + ' is not told intent ' + x + ', which each of its readers reads'); told += got.has(x); far += got2.has(x); } }
+          if (!alls.has(p) && (p === 900 || sees.get(p).length)) assert.strictEqual(got.has(x), right, 'the answer to intent ' + p + ' is not told intent ' + x + ', which each of its readers reads'); told += got.has(x); far += got2.has(x); } }
       n++; assert.ok(told > ids.length * 2 && far > ids.length && far <= told, told + ' told, ' + far + ' where there are too many to ask');
       const alone = await rules().tells({ who: [P.kim] }, ids); is([...alone].every(x => x === 900 || sees.get(x).includes('kim')), true, 'an answer for one member alone is told what that member reads'); is((await rules().everyone({ by: P.maya, limits: ANY + ':' + T.canada + ':' })).who.map(i => names.get(i)).sort().join(' '), 'ana bo cy fay maya', 'an intent still being written has the readers it will have'); }
 

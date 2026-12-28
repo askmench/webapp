@@ -159,12 +159,16 @@ const OPEN = `NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = p.id A
 // id, or a value of the question by its name or its number (':me', '$4').
 // An entity an intent is kept to may be a space, and then the intent also opens to the spaces above and under it. Who is in which, and
 // what that opens, is spaces.js. No intent names a visitor, so nothing is asked for one.
+// Whom an intent leaves out it opens to in no way, whatever else lets them in: a member it names with ,@ (Excludes Any) or who is in an entity it names so, and one who
+// is in every entity it names with .@ (Excludes All). Few intents say it, and they have an index of their own (links_left_out): so which leave this member out is asked once for a question.
 const { SEEN_ENTITY: SEEN } = require('./ids'), { onList, saysOf, isRef } = require('./listed');      // what a link says without a type of its own
 const spaces = require('./spaces'), zones = require('./zones'), given = require('./given');      // and whom its work is given to (given.js), who reads it whatever its limits
+const LEFT_OUT = w => { const at = `(gx.entity_in = ${w} OR gx.entity_in IN (${spaces.WITHIN(w)}))`, of = type => `SELECT gx.intent_in FROM mench.links gx WHERE gx.type = ${type} AND gx.intent_in IS NOT NULL AND gx.entity_in IS NOT NULL AND gx.entity_out IS NULL AND gx.intent_out IS NULL`;
+  return `ARRAY(${of(ID.EXCLUDES_ANY)} AND ${at} UNION ALL ${of(ID.EXCLUDES_ALL)} GROUP BY gx.intent_in HAVING bool_and(${at}))`; };
 const GRANTED = (alias, who) => { const w = typeof who === 'string' && /^[$:]\w/.test(who) ? who : Number(who) || 0; if (!w) return 'false';
-  return `EXISTS (SELECT 1 FROM mench.links gr WHERE gr.intent_in = ${alias}.id AND gr.entity_out IS NULL AND gr.intent_out IS NULL AND (
+  return `(${alias}.id <> ALL(${LEFT_OUT(w)}) AND EXISTS (SELECT 1 FROM mench.links gr WHERE gr.intent_in = ${alias}.id AND gr.entity_out IS NULL AND gr.intent_out IS NULL AND (
     (gr.type IN (${[...given.TYPES(), NAMED].join(', ')}) AND gr.entity_in = ${w}) OR (gr.type = ${NAMED} AND ${spaces.READS('gr.entity_in', alias, w)})
-    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.intent_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.entity_out IS NULL AND ga.intent_out IS NULL AND ga.entity_in IS NOT NULL AND ga.entity_in <> ${w} AND NOT ${spaces.READS('ga.entity_in', alias, w)}))) OFFSET 0)`; };
+    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.intent_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.entity_out IS NULL AND ga.intent_out IS NULL AND ga.entity_in IS NOT NULL AND ga.entity_in <> ${w} AND NOT ${spaces.READS('ga.entity_in', alias, w)}))) OFFSET 0))`; };
 
 // Who may see a file. A photo, a video or a voice note is an entity of its own, and open to everyone it would be listed under
 // @Image and found by a search, a photo sent in a private task or a message too. A file is read by whoever may open an intent

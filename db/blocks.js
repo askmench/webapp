@@ -10,9 +10,9 @@
      what stood under @HiddenApp or @HiddenApps                                                  a Block from @apps
 
    And what says nothing any more is taken back: the Blocks by which a site once kept an app out of its menu, which is a list of its own since (leftmenu.js); and
-   the five entities themselves, once nothing is linked to them but the lists they stand in and who looked at them. Where there is nothing of this left, nothing is asked twice and nothing is written. */
+   the five entities themselves, once nothing is linked to them but the lists they stand in, what they are named after and who looked at them. Where there is nothing of this left, nothing is asked twice and nothing is written. */
 const mench = require('../ledger'), together = require('../together'), born = require('../born');
-const { INCLUDE, PIN, BLOCK, VOID, CHAIN_DOMAIN, SEEN_ENTITY, LISTED_ENTITY } = require('../ids'), { SAYS } = require('./keep');
+const { INCLUDE, FOLLOW, PIN, BLOCK, VOID, CHAIN_DOMAIN, SEEN_ENTITY, LISTED_ENTITY } = require('../ids'), { SAYS } = require('./keep');
 const N = Number, WORDS = ['LeftMenuLeftOut', 'AIFeatureOff', 'NotInTheFeed', 'HiddenApp', 'HiddenApps'];
 
 /** @param {any} pool @param {{ log?: (line: string) => void }} [how] @returns {Promise<{ blocks: number, back: number, gone: number }>} */
@@ -39,7 +39,7 @@ async function blocks(pool, { log = () => {} } = {}) {
     // the five: one that an intent still references, or that a link still names, stays until it does not
     for (const h of WORDS) { const u = id(h); if (!u) continue;
       const its = await mench.links(run, { if: '(l.entity_in = :u OR l.entity_out = :u OR l.type = :u OR l.creator = :u)', given: { u } }, 'l.id, l.type, l.entity_in, l.entity_out, l.intent_in, l.intent_out'), named = await naming(run, u);
-      const its$ = (/** @type {any} */ l) => l.intent_in === null && l.intent_out === null && (N(l.entity_out) === u ? N(l.type) === INCLUDE : [SEEN_ENTITY, LISTED_ENTITY].includes(N(l.type)));
+      const its$ = (/** @type {any} */ l) => l.intent_in === null && l.intent_out === null && (N(l.entity_out) === u ? [INCLUDE, FOLLOW].includes(N(l.type)) : [SEEN_ENTITY, LISTED_ENTITY].includes(N(l.type)));      // (a Follow says what one of the five is named after: related.js)
       if (named.length || !its.every(its$)) { log('@' + h + ' stays: something is linked to it'); continue; }
       const [e] = await mench.entities(run, { id: u }, 'version, creator, (SELECT c.domain FROM mench.chains c WHERE c.id = u.id) AS site'); if (!e) continue;
       await mench.writeAll(run, N(e.site), N(e.creator), [...its.map(l => N(l.id)), N(e.version)].map(voids => ({ type: VOID, voids }))); done.gone++; }

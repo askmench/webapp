@@ -35,7 +35,7 @@ const given = require('./given');
 const ledgerOrder = require('./ledgerorder');
 const spaces = require('./spaces');
 
-const { INCLUDES_ANY: NAMED, REPLY, WARNING, SINGLE, MULTI, NEXT } = require('./ids');
+const { INCLUDES_ANY: NAMED, EXCLUDES_ANY, EXCLUDES_ALL, REPLY, WARNING, SINGLE, MULTI, NEXT } = require('./ids');
 const ANSWERS = [REPLY, WARNING];                                // Reply and Community Notes: the links that make an intent an answer to another. Who reads one is what its limits say, as of any intent
 const N = Number;
 const said = v => (v ? ' ' + String(v).replace(/\s+/g, ' ').trim().slice(0, 400) : '');
@@ -161,11 +161,13 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
       by = p ? N(p.creator) : 0; work = p ? p.work : []; limits = (await limitsOf([ask.id], run)).get(N(ask.id)) || ''; stop = (limits && (await noFurther([ask.id], run)).get(N(ask.id))) || 0;
     }
     if (!limits) return { open: true };
-    const named = [...new Set(limits.split(' ').map(x => N(x.split(':')[1])).filter(Boolean))], held = spaces.held().byId, groups = named.filter(id => !held.has(id));
+    // whom it leaves out reads it in no way (server.js, LEFT_OUT): who is one of those it excludes, or all of those it excludes together
+    const each = limits.split(' ').map(x => x.split(':').map(N)).filter(x => x[1]), whoIn = how => Promise.all(each.filter(x => x[0] === how).map(x => spaces.standsFor(x[1]))), any = await whoIn(EXCLUDES_ANY), all = await whoIn(EXCLUDES_ALL), left = w => any.some(s => s.has(w)) || (all.length > 0 && all.every(s => s.has(w)));
+    const named = [...new Set(each.filter(x => x[0] !== EXCLUDES_ANY && x[0] !== EXCLUDES_ALL).map(x => x[1]))], held = spaces.held().byId, groups = named.filter(id => !held.has(id));
     const under = groups.length ? await mench.links(run, { entity_in: groups, type: spaces.IN, entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out AS id', '', 2000) : [];
     const kept = named.filter(id => held.has(id)); let people = [...(await spaces.readers(kept, { only: !!stop })).keys()];
     if (stop === 2) { const run = kept.map(id => spaces.runners(spaces.held(), id)); people = people.filter(w => run.some(r => r.has(w))); }
-    const may = [...new Set([...groups, ...work.map(N), ...under.map(r => N(r.id)), ...people])], { human } = await realPeople([...may, N(by)]);
+    const may = [...new Set([...groups, ...work.map(N), ...under.map(r => N(r.id)), ...people])].filter(w => !left(w)), { human } = await realPeople([...may, N(by)]);
     // whoever wrote the intent that asks is one of them where they are a person: an AI model reads nothing, so what is told for a check of its answer is what the member it answered may read
     const who = [...new Set([...(ask.id && !human.has(N(by)) ? [] : [N(by)]), ...also, ...may.filter(id => human.has(id))])].filter(Boolean);
     return { who, limits, stop, far: who.length > MAY.asked };

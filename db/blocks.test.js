@@ -12,7 +12,7 @@ async function whole(url) {
     await q(`SELECT setval('mench.chains_id_seq', 5000000)`);
     const add = async (by, type, c) => N((await q('SELECT mench.append($1, $2, $3, p_id => $4, p_entity_in => $5, p_entity_out => $6, p_intent_in => $7, p_intent_out => $8, p_num => $9, p_value => $10) AS id', [c.at || 12274, by, type, c.id || null, c.a || null, c.b || null, c.pi || null, c.po || null, c.num ?? null, c.v ?? null]))[0].id);
     const entity = async (h, id) => { U[h] = await add(12274, ID.ENTITY, { id, v: '@' + h + '\n\n' + h }); return U[h]; };
-    await entity('Pin', ID.PIN); await entity('Mention', ID.MENTION); await add(12274, ID.INCLUDE, { a: ID.FOLLOWS, b: ID.PIN }); await add(12274, ID.INCLUDE, { a: ID.MENTIONS, b: ID.MENTION }); await entity('Domains', ID.CHAIN_DOMAIN);
+    for (const [h, id] of [['Pin', ID.PIN], ['Follow', ID.FOLLOW]]) { await entity(h, id); await add(12274, ID.INCLUDE, { a: ID.FOLLOWS, b: id }); } await entity('Mention', ID.MENTION); await add(12274, ID.INCLUDE, { a: ID.MENTIONS, b: ID.MENTION }); await entity('Domains', ID.CHAIN_DOMAIN);
     for (const h of ['Him', 'Ann', 'Genie', 'apps', 'feed', 'AIFeatures', 'Replies', 'Auto', 'MenuOfGenie', 'MenuOfAnn', 'Trending', 'Chats', 'Search', 'Saved', 'Documents', 'Skills', 'ToDo', 'Editor', 'Lists', 'LeftMenuLeftOut', 'AIFeatureOff', 'NotInTheFeed', 'HiddenApp', 'HiddenApps']) await entity(h);
     const put = (by, a, b, v, num) => add(U[by], ID.INCLUDE, { a: U[a], b: U[b], v, num }), out = '@' + U.LeftMenuLeftOut, about = await add(U.Him, ID.INTENT, { v: '#About\nAbout' });
     await add(U.Him, ID.INCLUDE, { a: ID.CHAIN_DOMAIN, b: U.Genie, v: 'talktogenie.ai' }); for (const h of ['LeftMenuLeftOut', 'AIFeatureOff', 'NotInTheFeed', 'HiddenApp', 'HiddenApps']) await put('Him', 'Lists', h);
@@ -20,7 +20,7 @@ async function whole(url) {
     await put('Him', 'AIFeatures', 'Replies'); await add(U.Ann, ID.INCLUDE, { a: U.Replies, b: U.Ann, num: U.AIFeatureOff }); await add(U.Him, ID.INCLUDE, { a: U.Replies, b: U.Him, num: U.Auto });
     for (const h of ['Skills', 'ToDo']) await put('Him', 'NotInTheFeed', h, null, 1); for (const h of ['Search', 'Saved', 'Editor']) await put('Him', 'apps', h); await put('Him', 'HiddenApp', 'Editor', null, 3); await put('Him', 'HiddenApp', 'Saved'); await put('Him', 'HiddenApps', 'Saved');
     await add(U.Him, ID.BLOCK, { a: U.feed, b: U.Genie }); await add(U.Him, ID.BLOCK, { a: U.apps, b: U.Genie, num: 1 }); await add(U.Ann, ID.BLOCK, { a: U.Him, b: U.Ann });      // his Blocks of the older left menu, and one that Ann pressed
-    await add(U.Ann, ID.SEEN_ENTITY, { a: U.HiddenApp, b: U.Ann });      // she looked at one of the five
+    await add(U.Ann, ID.SEEN_ENTITY, { a: U.HiddenApp, b: U.Ann }); await add(U.Him, ID.FOLLOW, { a: U.apps, b: U.HiddenApp, v: '@' + U.Lists });      // she looked at one of the five, and that one is named after @apps
     const says = await add(U.Him, ID.INTENT, { v: '#WhatIsLeftOut\nWhat is left out' }); await add(U.Him, ID.MENTION, { a: U.NotInTheFeed, pi: says });
 
     const name = new Map(Object.entries(U).map(([h, id]) => [id, h])), stands = async type => (await q('SELECT l.*, c.domain FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 ORDER BY l.id', [type])).map(l => [name.get(N(l.creator)), name.get(N(l.entity_in)), l.intent_out ? 'about' : name.get(N(l.entity_out)), l.num === null ? null : N(l.num), l.value, ...(N(l.domain) === 12274 ? [] : [name.get(N(l.domain))])]);
