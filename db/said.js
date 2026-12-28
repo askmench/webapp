@@ -2,7 +2,7 @@
 // What a link said by a word typed in the code, said by an entity it names (named.js). What Mench is, in full: https://mench.com/about
 //
 // Done to a ledger once, at a start of the server: each kind finds by itself what is still said by its word, so a start that is cut short leaves the rest to the next. A link is written
-// anew by who wrote it, at the moment it was written, and names the one it takes the place of. Where the same stands on a line of an intent (who asked for an answer), the intent is
+// anew by who wrote it (by the site itself where that entity is gone, such as a model withdrawn since), at the moment it was written, and names the one it takes the place of. Where the same stands on a line of an intent (who asked for an answer), the intent is
 // written anew with it, and references the entity as every line does. This file, its test and its line in server.js are taken out once mench.com has had all of it.
 'use strict';
 const mench = require('../ledger'), together = require('../together'), { INCLUDE, INTENT, MENTION } = require('../ids');
@@ -21,8 +21,8 @@ function line(words, link, now) {
   return words.replace(at, (/** @type {string} */ m, /** @type {string} */ before, /** @type {string} */ whom) => before + whom + ' ' + now);
 }
 
-/** How many of each kind were said anew @param {any} pool @param {Kind[]} kinds @param {(line: string) => void} [log] @returns {Promise<Record<string, number>>} */
-async function said(pool, kinds, log = () => {}) {
+/** How many of each kind were said anew. home: the site itself @param {any} pool @param {number} home @param {Kind[]} kinds @param {(line: string) => void} [log] @returns {Promise<Record<string, number>>} */
+async function said(pool, home, kinds, log = () => {}) {
   const out = /** @type {Record<string, number>} */ ({});
   for (const k of kinds) {
     let done = 0;
@@ -35,6 +35,7 @@ async function said(pool, kinds, log = () => {}) {
           for (const p of texts.values()) if (p.words !== String(p.value ?? '')) all.push({ t: INTENT, site: p.domain, by: p.creator, c: p.id, value: p.words, voids: p.version, at: p.at });
         }
         for (const x of turn) { all.push(anew(x.r, x.now)); if (k.lines) all.push({ t: MENTION, site: x.r.domain, by: x.r.creator, a: N(x.now.slice(1).split(/[ ,]/)[0]), c: x.r.intent_in, num: x.r.num, at: x.r.at }); }
+        const there = new Set((all.length ? await mench.entities(run, { id: [...new Set(all.map(x => N(x.by)))] }, 'id') : []).map(u => N(u.id))); for (const x of all) if (!there.has(N(x.by))) x.by = home;
         if (all.length) await write(run, all); return { n: turn.length, last: rows.length === BATCH ? N(rows[rows.length - 1].id) : 0 };
       });
       done += batch.n; if (!batch.last) break; from = batch.last;
@@ -44,11 +45,11 @@ async function said(pool, kinds, log = () => {}) {
   return out;
 }
 
-/** What is said by a word on a ledger from before, and by which entity it is said now @param {any} pool @param {Mench.Query} q @param {(line: string) => void} log */
-async function turn(pool, q, log) {
+/** What is said by a word on a ledger from before, and by which entity it is said now @param {any} pool @param {Mench.Query} q @param {number} home @param {(line: string) => void} log */
+async function turn(pool, q, home, log) {
   const /** @type {any[]} */ [spaces, harness, { SAID }, { SAYS: PAGE }, own, { WHERE }] = [require('../spaces'), require('../harness'), require('../tally'), require('../webpages'), require('../apps/3541686.own'), require('../apps/7704294')], at = await require('../born').idsOf(q, ['FailedAnswer', 'WebPages', 'GenieAI']);
   const id = (/** @type {string} */ h) => N(at[h]) || 0, words = (/** @type {Record<string, string>} */ map) => Object.values(map), NOTED = 'l.entity_in IS NOT NULL AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL'; await spaces.now();
-  return said(pool, [
+  return said(pool, home, [
     { what: 'people of spaces', if: `l.type = ${INCLUDE} AND l.value = ANY(:words) AND l.entity_in = ANY(:spaces::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL`, given: { words: words(spaces.ROLE.was), spaces: [...spaces.held().byId.keys()] }, now: v => spaces.ROLE[spaces.ROLE.of(v)] },
     { what: 'marks of members on their conversations', if: `l.value LIKE '${own.WAS}%'`, now: v => own.written(own.kept(v)) },
     { what: 'lines that name who asked for an answer, or who paid', lines: true, if: `l.value = ANY(:words) AND ${NOTED}`, given: { words: words(SAID.was) }, now: v => SAID[SAID.of(v)] },
