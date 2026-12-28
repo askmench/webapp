@@ -542,6 +542,19 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     log('[genie] member ' + me.id + ' sent the answer of #' + x.k.tag + (text === x.k.reply ? ' as Genie AI wrote it' : ', changed'));
     return { ok: true, state: 'sent', via: done.via };
   }
+  /* What Genie AI read of guests' messages in the spaces of a member, for the apps that look back on it (Home File, Genie Scorecard): a line for each reading, the newest first, of the conversations about a listing Genie is on for:
+     { id, tag, time, head: its conversation, message, home: the listing it is about, states: how it stood, the newest first, each { state, at, by }, asked, intent, want, skill, confidence, reply, by, and `space` }. Only what was said by who may
+     say it counts (writersOf). null while the conversations are still being read */
+  async function lookBack(me, { days = 90, most = 3000 } = {}) {
+    const U = await entities(), ix = me ? await inbox.index(me).catch(() => null) : null; if (!ix || !ix.rows || ix.waiting) return ix && ix.waiting ? null : []; if (!U.ready || !U.aside) return [];
+    const spaces = await skills.spacesOf(me), at = new Map(ix.rows.filter(r => r.kind === 'Conversations').map(r => [N(r.intent), r])), who = [...new Set([...spaces.flatMap(p => writersOf(me, p, null)), ...ix.sources.map(s => N(s.creator)), me.id])], out = new Map();
+    for (const l of await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: U.aside, if: OURS(), 'c.time': { over: new Date(now() - days * 864e5) }, creator: who, intent_in: mench.SOME }, 'l.intent_in, l.intent_out, l.entity_in AS stands, l.num, l.creator, c.time', 'l.id DESC', most)) {
+      const row = at.get(N(l.intent_out)), state = STANDS.of('@' + N(l.stands)), id = N(l.intent_in); if (!row || !state) continue;
+      const p = spaces.find(x => x.conns.has(N(row.source))); if (!p) continue;
+      (out.get(id) || out.set(id, { id, head: N(l.intent_out), message: N(l.num), home: N(row.listing) || 0, space: p.id, states: [] }).get(id)).states.push({ state, at: l.time, by: N(l.creator) });
+    }
+    const kept = await readingsOf([...out.keys()]); return [...out.values()].filter(x => kept.has(x.id)).map(x => ({ ...kept.get(x.id), ...x })).sort((a, b) => b.id - a.id);
+  }
   // the number beside it in a menu: Genie AI's answers that wait for the member, in every space of theirs
   async function count(me) {
     if (!me) return 0;
@@ -563,6 +576,6 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     return k ? { reading: k.tag, state: st.state, current: st.message === f.row.tail, intent: k.intent, want: k.want, skill: k.skill, confidence: k.confidence, reply: k.skill ? k.reply : '', note: k.skill ? '' : k.reply } : null;
   }
 
-  return { page, stays, known, tells, act, ask, setAuto, setTell, tellsFor, autoOf, count, heard, consider, ofThread, waitingFor, reading, readingsOf, entities, wants, place, factsFor, skillsFor };
+  return { page, stays, known, tells, act, ask, setAuto, setTell, tellsFor, autoOf, count, heard, consider, ofThread, lookBack, waitingFor, reading, readingsOf, entities, wants, place, factsFor, skillsFor };
 };
 require('../numbers').live(module.exports, { BORN, STANDS, WHERE, TELLS, OF, MOST, SURE, get FRESH() { return WAITS.fresh; }, catalogue, factsText, askFor, readAnswer, settled, replyOf, sends });

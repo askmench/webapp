@@ -287,11 +287,12 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
     if (givesWork(d, t)) { w.if += ' AND ' + OPENED; w.given.over = t.completedtasks; } return N((await mench.intents(q, w, 'count(*) AS n'))[0].n);
   }
 
-  /** For another app that says what is open in one that writes tasks (Today, of Fix): each of these a member may read, with the day it is due, '' where it has none yet: [{ hashtag, title, day, by, time }] @param {any} me @param {string} handle */
+  /** For another app that says what is open in one that writes tasks (Today, of Fix): each of these a member may read, with the day it is due, '' where it has none yet, and the entities it is about, by number: [{ hashtag, title, day, by, time, about }] @param {any} me @param {string} handle */
   async function open(me, handle) {
     const d = await of(handle), t = await at(); if (!d || !me || !givesWork(d, t) || (await opens(d, me)) === null) return []; const w = which(d, await form(d), me); if (!w) return []; w.if += ' AND ' + OPENED; w.given.over = t.completedtasks;
-    const cards = await present(await mench.intents(q, w, CARD, 'p.id DESC', SHOWS.rows)), due = new Map(); for (const l of cards.length ? await mench.links(q, { type: MENTION, intent_in: cards.map(c => N(c.id)), entity_in: t.duedate, entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, value', 'id') : []) due.set(N(l.intent_in), String(l.value || '').slice(0, 10));
-    return cards.map(c => ({ hashtag: c.hashtag, title: c.title || '#' + c.hashtag, day: due.get(N(c.id)) || '', by: c.author ? c.author.name || c.author.handle : '', time: c.time }));
+    const cards = await present(await mench.intents(q, w, CARD, 'p.id DESC', SHOWS.rows)), due = new Map(), about = new Map();
+    for (const l of cards.length ? await mench.links(q, { type: MENTION, intent_in: cards.map(c => N(c.id)), entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in, value', 'id') : []) if (N(l.entity_in) === t.duedate) due.set(N(l.intent_in), String(l.value || '').slice(0, 10)); else if (!l.value) about.set(N(l.intent_in), [...(about.get(N(l.intent_in)) || []), N(l.entity_in)]);
+    return cards.map(c => ({ hashtag: c.hashtag, title: c.title || '#' + c.hashtag, day: due.get(N(c.id)) || '', by: c.author ? c.author.name || c.author.handle : '', time: c.time, about: about.get(N(c.id)) || [] }));
   }
 
   /* ---------- the day of what waits for a checkout ---------- */

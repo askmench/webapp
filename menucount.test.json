@@ -50,6 +50,7 @@
     "CountPriceChanges": { "name": "What to change in the prices of your listings", "apps": "PaceReport" },
     "CountMappings": { "name": "Mappings between the listings you look after", "apps": "Mapping" },
     "CountListingTags": { "name": "Tags of the listings Genie is on for", "apps": "ListingsByTag" },
+    "CountWhatIsKnownOfHomes": { "name": "Of what your homes are asked, the share that is known", "apps": "HomeFile" },
     "CountGenieAnswers": { "name": "Answers of Genie AI that wait for you", "apps": "GenieAI" },
     "CountSkillsInForce": { "name": "Skills in force in your spaces", "apps": "Skill" },
     "CountReservationsWithoutAUnit": { "name": "Reservations parked on a multi-unit, waiting for a unit", "apps": "Unassign" },
