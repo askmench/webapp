@@ -76,6 +76,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `together.js` one change on the ledger, all of it or none, under the writer lock: `await together(pool, async run => { … })`. Whatever writes
   is written with it, and no file takes the lock by hand.
 - `publish.js` writing an intent: what a member typed becomes one intent chain and one link chain per reference.
+- `setsoff.js` what a change sets off: whoever writes says what happened, `await after('WhenATaskIsWritten', { site, me, done })`, and what is done then is a list on the ledger
+  (`@WhatAChangeSetsOff`). No other file asks an AI, emails or tells anybody after a write by itself (`setsoff.test.js`).
 - `naming.js` the hashtag of an intent, made from its own title by fixed rules. Which words count for nothing is a skill on the ledger (`#NameAnIntentFromItsTitle`).
 - `phrases.js` phrases as an intent on the ledger says them, made into a pattern: what `naming.js` and `theirwords.js` read by.
 - `theirwords.js` what the words of other services mean here (a listing is live, out of credit, write to me no more): a skill on the ledger (`#KnowWhatOtherServicesMean`).

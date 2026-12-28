@@ -4,7 +4,7 @@
 const born = require('../born'), mail = require('../mail'), pub = require('../publish'), skills = require('../skills'), { CHOICE, ANSWERS } = require('../readers'), { SAYS } = require('../tally');
 const Sx = require('../say');
 
-module.exports = ({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf, pool, present, q,
+module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf, pool, present, q,
   quiet, reach, social, writeTo }) => {
   // Direct and group messages. A message is an intent limited with ;@ (Includes Any) to the members of its chat, its author among
   // them, and to nobody else: no other limit on it. A chat is every such intent that names the same members, in the order they were
@@ -137,7 +137,8 @@ module.exports = ({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf
     await social.guard(me, text);
     const done = await pub.publish(pool, q, { site, me, text, language: 'en' });
     const others = found.filter(f => Number(f.id) !== me.id);
-    if (others.length === 1) emailMessage(site, me, others[0], words, files.length).catch(e => console.error('[message] the email was not sent: ' + quiet(e)));      // a direct message also reaches the other member by email
+    const { AskTheAIItNames: asks } = await after('WhenAMessageIsSent', { site, me, done, words, files: files.length, to: others.length === 1 ? others[0] : undefined });      // to: a direct message reaches the other member by email too
+    if (asks) done.asks = asks;      // an AI model it names answers it, as it does an intent
     return done;
   }
   // A direct message, sent on to the member it is for (one who may not be written to is refused before this, when either has
@@ -151,5 +152,5 @@ module.exports = ({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf
   const messageText = c => String(c.text || '') === '' && !c.title ? '' : [c.title, c.text].filter(x => x !== undefined && x !== null && x !== '').join('\n').split('\n').filter(l => !/^\s*;@[A-Za-z0-9_]+\s*$/.test(l)).join('\n').trim();
   // The entities that stand for AI versions, whose answers in a chat belong to it
   const aiVersionIds = async () => (await api.aiSets()).flatMap(s => s.ids.slice(1));
-  return { conversations, sendMessage, messageSql, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, aiThreads, aiPairs, aiPairsSql, aiSets, asksNothing };
+  return { conversations, sendMessage, emailMessage, messageSql, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, aiThreads, aiPairs, aiPairsSql, aiSets, asksNothing };
 };

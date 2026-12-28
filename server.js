@@ -1877,7 +1877,7 @@ function saidOf() {
 // Who changes an entity, besides the entity itself and an administrator: whoever made it, for as long as it does nothing by itself (somebody who has signed in
 // since changes their own name), and whoever runs the space it is
 const changesEntity = async (me, u) => (Number(u.creator) === Number(me.id) && !(await q(`SELECT 1 FROM mench.chains WHERE creator = $1 AND id <> $1 LIMIT 1`, [u.id])).length) || spacesApp.runsSpace(me, u);
-const manage = require('./manage')({ powered: rights.kept, related, idsOf: born.idsOf, pool, q, pub, limits: LIMITS, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: changesEntity, asks: (...a) => ai.wake(...a), profiles, unique: uniqueOr,
+const manage = require('./manage')({ powered: rights.kept, related, idsOf: born.idsOf, pool, q, pub, limits: LIMITS, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: changesEntity, after: (...a) => sets.after(...a), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.intents WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./social')({ powered: rights.held, pool, q, pub, LIMITS, OPEN, GRANTED, FILE_SEEN, noise });      // like, save, follow, subscribe, mute, block, report
 Object.assign(api, require('./apps/3445693')({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hiddenValue,
@@ -1940,7 +1940,7 @@ const connectorTell = {
       try { await writeTo(a.id, { kind: 'requests', subject, text: lines.join('\n'), site }); } catch (e) { console.error('[pms] member ' + a.id + ' was not emailed the decision on @' + d.app.handle + ': ' + quiet(e)); }
     }
   } };
-const pms = require('./apps/3900164')({ pool, q, pub, spaceOrder: me => spacesApp.order(me), sitekey: siteKey, keys, freeHandle, admins: ADMINS, task: (site, me, body, form) => tasks.create(site, me, body, form), tell: connectorTell, told: (conn, x) => asApp('PayPalInvoice', () => invoices.changed(conn, x.invoice)), log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
+const pms = require('./apps/3900164')({ pool, q, pub, spaceOrder: me => spacesApp.order(me), sitekey: siteKey, keys, freeHandle, admins: ADMINS, task: (site, me, body, form) => tasks.create(site, me, body, form), tell: { requested: (site, request) => sets.after('WhenAConnectorIsRequested', { site, request }), decided: (site, decision) => sets.after('WhenAConnectorIsDecided', { site, decision }) }, told: (conn, x) => asApp('PayPalInvoice', () => invoices.changed(conn, x.invoice)), log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
   // a site by its entity's id, as the ledger names it, with the address it answers at: PMS Importer says which site a connection belongs to
   siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: String(s.hosts || '').split(/[^a-z0-9.-]+/).filter(h => h.includes('.'))[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: 'mench.com' } : null; },
   adapters: [require('./apps/43017')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined, note: m => console.log(m) }),
@@ -2156,7 +2156,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   },
   site: async () => ({ id: HOME.id, handle: HOME.handle, name: HOME.name, host: 'mench.com' }),
   // the journeys (apps/3904955.journeys.js): the way in and the Tasks app made a second time for a trial, the change it is made in, and what is counted of the last day
-  pub, trial: work => healthOf.trial(pool, work), signIn: other => signInWith(other), desk: other => tasksWith({ ...other, pub: { ...pub, editWith: null }, wake: async () => ({}) }), contact: id => contactOf(Number(id), EMAIL),
+  pub, trial: work => healthOf.trial(pool, work), signIn: other => signInWith(other), desk: other => tasksWith({ ...other, pub: { ...pub, editWith: null }, after: async () => ({}) }), contact: id => contactOf(Number(id), EMAIL),
   app: async () => { const id = await born.idOf(q, 'TestCases'), [u] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [id]); return { id: Number(id), handle: u.handle }; },
   answered: hours => ai.lately(hours), guests: async () => { const E = await pms.engine.ids(); return { at: Number(E.field.get('MessageAt')) || 0, list: Number(E.kind.get('Guests')) || 0 }; },
   // the three lists whose entities are cases themselves
@@ -2212,10 +2212,9 @@ const context = require('./context')({ q, pub, idsOf: born.idsOf, readers, LIMIT
   seen: FILE_SEEN, hidden: me => social.hidden(me), quiet: () => ai.quietOfAnswers(), says: require('./tally').SAYS, log: line => console.log('[context] ' + line) });
 // the entity behind a name: what an AI model names in an answer or a ranking, and what Distill read about (things.js)
 const things = require('./things')({ q, quiet: (alias, me) => quietEntities(alias, '', false, me ? me.id : 0) + webPages.NOT_A_THING(alias), page: webPages.INNER, imported: h => IMPORTED.test(h), parts: ids => context.parts(ids), files: async ids => new Set((await filesAmong(ids)).keys()), freeHandle });
-const ai = require('./ai')({ pool, q, made, claims, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms, freeHandle, webPages, home: () => HOME, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids),
-  tell: (me, what) => phone.tell(me.id, what),               // whoever asked, on the phone or computer they chose
-  // a spend alert (AI Settings, @AISpendAlerts): emailed to the member, from the site they asked on
-  alert: async (site, me, rows) => {
+// The emails about AI models: what a member spends came near the most they set (AI Settings, @AISpendAlerts), from the site they asked on, and an answer
+const aiMails = {
+  async alert(site, me, rows) {
     const { aiusage: app } = await entities.named(kept, ['AIUsage']);
     const at = 'https://' + site.host + '/' + app.handle.toLowerCase(), subject = harness.alertTitle(rows);
     const text = rows.map(harness.alertLine).join('\n') + '\n\n' + at + '\n\n' + harness.alertFoot(app.name, at);
@@ -2223,12 +2222,29 @@ const ai = require('./ai')({ pool, q, made, claims, pub, things, LIMITS, OPEN, G
   },
   // an answer, emailed to the member who asked (AI Settings, @AIAnswerNotifications): who answered, the answer's title and its address.
   // Not to a member whose notifications are snoozed. The log says who, never the words
-  answered: async (site, me, x) => {
+  async answered(site, me, x) {
     const key = harness.BORN.answerEmailField, of = await entities.named(kept, ['AIUsage', key]), app = of.aiusage, field = of[key.toLowerCase()];
     const at = 'https://' + site.host + '/' + x.answer, settings = 'https://' + site.host + '/' + app.handle.toLowerCase(), subject = harness.answerMailTitle(x.by);
     const text = (x.title ? x.title + '\n\n' : '') + at + '\n\n' + harness.answerMailFoot(field.name, app.name, settings);
     const no = await writeTo(me.id, { kind: 'answers', subject, text, site }); console.log('[ai] member ' + me.id + (no ? ' was not emailed (' + reach.WHY[no] + ')' : ' was emailed') + ' that #' + x.answer + ' answers their intent');
-  },
+  }
+};
+// What a change sets off (setsoff.js): the works this code can do, each by the handle it was born with. When each is done is the list's to say (@WhatAChangeSetsOff)
+const sets = require('./setsoff')({ q, made, works: {
+  // an AI model or agent it names, or replies to, answers it; an edit asks only what it added (done.added). `sure`: its writer has seen what it costs to ask so many
+  AskTheAIItNames: { needs: ['site', 'me', 'done'], does: async ({ site, me, done, sure }) => (done.added && !done.added.entities.length && !done.added.intents.length ? undefined : ai.wake(site, me, done, sure ? { sure: true } : {})) },
+  EmailWhoItIsFor: { needs: ['site', 'me', 'to', 'words'], does: x => { api.emailMessage(x.site, x.me, x.to, x.words, x.files || 0).catch(e => console.error('[message] the email was not sent: ' + quiet(e))); } },      // (never waited for)
+  ReadItWithGenie: { needs: ['heard'], does: x => genie.heard(x.heard) },
+  TellTheirPhone: { needs: ['me', 'what'], does: x => phone.tell(x.me.id, x.what) },
+  EmailWhoAsked: { needs: ['site', 'me', 'answer'], does: x => aiMails.answered(x.site, x.me, x.answer) },
+  EmailTheSpendAlert: { needs: ['site', 'me', 'rows'], does: x => aiMails.alert(x.site, x.me, x.rows) },
+  EmailTheAdministrators: { needs: ['site', 'request'], does: x => connectorTell.requested(x.site, x.request) },
+  EmailWhoRequestedIt: { needs: ['site', 'decision'], does: x => connectorTell.decided(x.site, x.decision) }
+} });
+const ai = require('./ai')({ pool, q, made, claims, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms, freeHandle, webPages, home: () => HOME, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids),
+  tell: (me, what) => sets.after('WhenAnAIModelIsDone', { me, what }),               // whoever asked, on the phone or computer they chose
+  alert: (site, me, rows) => sets.after('WhenASpendAlertIsDue', { site, me, rows }),
+  answered: (site, me, answer) => sets.after('WhenAnAIModelIsDone', { site, me, answer }),
   media: { read: (url, most) => readKept(url, most), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
   // a picture an AI made: kept like a member's, and written as a file entity by the AI version that made it
   keepFile: async (site, by, bytes, sealed) => { if (sealed) await keys(); const kept = await media.takeBytes(bytes, 'https://' + site.host + await pathOf('Media'), sealed ? { name: sha => siteKey.fileName(keyring, sha), key: name => siteKey.fileKey(keyring, name) } : null), as = await fileEntity(site, { id: by.id }, kept); beat.at = 0; return { ...as, url: kept.url, kind: kept.kind }; },
@@ -2243,7 +2259,7 @@ const { appsOnIntent, opensOn, SCREENS, hasPage, overOf, placeOf, shutTo: appShu
     connections: (site, me, handle, req) => connectionsAt(site, me, req, handle), model: (me, req, handle) => agents.list(me, whereOf(req), handle), acts: adapter => acts.listOf(adapter),
     reads: async id => { const rows = await q(`SELECT ${CARD} FROM mench.intents p WHERE p.id = $1 AND ${OPEN.replace('$L', '$2')}`, [id, LIMITS]); return (await present(rows))[0] || null; } } }); Object.assign(api, { apps: appStore.apps });      // the App Store
 Object.assign(api, require('./apps/3541686.chats')({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api,
-  made, pathOf, pool, present, q, quiet, reach, social, writeTo }));      // Messages: the chats of members
+  after: (...a) => sets.after(...a), made, pathOf, pool, present, q, quiet, reach, social, writeTo }));      // Messages: the chats of members
 const { firstSteps } = require('./apps/3901319')({ ai, api, q, social, trending });      // First Steps
 // Messaging apps: what is sent through a connected number, the calls its service makes to Mench, which numbers are answered
 // here, and the AI assistant of a WhatsApp number, asked with its member's own key.
@@ -2358,7 +2374,7 @@ const talks = require('./apps/3541686.own')({ q, pool, pub, api, actions: did, s
 const phone = require('./apps/3541686.phone')({ keeps, seed: async () => (await keys()).phones, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });      // the phones and computers a member is told on
 const atWork = require('./apps/3541686.work')({ q, CARD, present, names: ids => api.messageEntities(ids), ai: { workOf: (...a) => ai.workOf(...a) }, acts, spaces, agreements, loops: me => loopsWork(me), underWay: me => pms.underWayOf(me), counts: (site, me, which, day) => menuCount.read(site, me, which, day, { whole: true }), log: m => console.log(m) });      // At Work, a tab of Messages: what is being done for a member, and what waits for their word
 const tasksWith = other => require('./apps/3897375')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, IS_FILE, readers, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
-  idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE, NOTIFY, members,
+  idsOf: born.idsOf, social, after: (...a) => sets.after(...a), ACTIVE, NOTIFY, members,
   spaceOrder: me => spacesApp.order(me),      // the spaces at the top of a member's list, in the order they gave them in Spaces
   superOf: me => (me && me.id && !me.viaKey ? holds(me.id, 'SuperpowerOfIdeation').catch(() => false) : false),      // a super admin: who holds the superpower of Ideation
   ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0, ...other });      // (ruleFrom: a local check alone; on Render it is never set. other: what a trial of it is handed instead)
@@ -2571,7 +2587,7 @@ const skills = require('./apps/7704290')({ q, pool, pub, pms, spacesApp, portfol
 // Genie AI: a guest's message read by the member's own AI, matched to a skill of the space and answered in a draft; its chat;
 // and a guest's new message read as a connection writes it (the import says so)
 const genie = require('./apps/7704294')({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });
-pms.engine.onInbound(e => genie.heard(e));
+pms.engine.onInbound(e => { sets.after('WhenAGuestWrites', { heard: e }); });
 // Unassign (apps/7703989.js): the reservations a PMS holds on a multi-unit itself, under @Unassigned, kept by a loop that
 // references it, with a task for the administrators of each one's space
 const inventory = require('./apps/7929284')({ q, pool, pub, portfolio, spacesApp, tasks, born, admins: ADMINS, freeHandle, iconFor, log: m => console.log(m) });      // Inventory
@@ -3569,23 +3585,23 @@ async function writeIntent(site, me, body) {
   const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi });
   if (kept.some(x => !x.stop)) done.kept = kept.filter(x => !x.stop).map(x => x.name);
   beat.at = 0;
-  // an AI app or agent the intent references answers it; an edit asks only the ones it added (done.added). The reader does not wait
-  if (!edit || (done.added && (done.added.entities.length || done.added.intents.length))) try {
-    const asks = done.asks = await ai.wake(site, me, done, { sure: body.sure === true && !me.viaKey });      // sure: they have seen what it costs to ask so many
+  // what follows (setsoff.js): an AI model or agent it names answers it. The reader does not wait for the answer
+  const { AskTheAIItNames: asks } = await sets.after(edit ? 'WhenAnIntentIsChanged' : 'WhenAnIntentIsWritten', { site, me, done, sure: body.sure === true && !me.viaKey });
+  if (asks) {
+    done.asks = asks;
     if (asks.waits) done.waits = asks.waits;
     if (asks.toJob) done.toJob = true;      // told to the next step of a job that is under way (job.js)
     if (asks.batched && asks.batched.length) done.batched = asks.batched;
     if (asks.stopped) done.stopped = asks.stopped;
     if (asks.held && asks.held.length) done.held = asks.held;
-  } catch (e) { console.error('[ai] ' + quiet(e)); }
+  }
   return { ok: true, ...done };
 }
 // a direct message to one or more members: an intent limited to them and its writer
 async function sendMessage(site, me, body) {
   if (!mayMessage(me.id)) throw tell(429, Sx('SayThatIsALotOfMessagesInOneHourTryAgainALittle403v', "That is a lot of {messages} in one hour. Try again a little later"));
   if (await isFresh(me) && !mayFresh(me.id, 'message', MAY.freshMessages)) throw tell(429, Sx('SayANewAccountSendsMessagesAnHourAtMostForItsFi7foj', "A new account sends {} {messages} an hour at most, for its first {} days. Try again a little later", MAY.freshMessages, MAY.freshDays));
-  const done = await api.sendMessage(site, me, body); beat.at = 0;
-  done.asks = await ai.wake(site, me, done).catch(e => { console.error('[ai] ' + quiet(e)); return done.asks; });      // a message to an AI app is answered as an intent referencing it is
+  const done = await api.sendMessage(site, me, body); beat.at = 0;      // (what follows is said there: an AI it names answers, one member is emailed)
   return { ok: true, ...done };
 }
 // a member opened a profile or an intent: written as View Entity or View Intent. `load`: the page or the window arrived, which is a view of its app

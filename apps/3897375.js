@@ -70,7 +70,7 @@ function retitle(lines, title, { dates = [], todo = '' } = {}) {
 const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.toLowerCase(), r.handle])); return sent.map(h => there.get(h.toLowerCase())).filter(Boolean); };
 
 const MAY = require('../numbers')({ made: 'TasksAndCommentsAnHour', set: 'ChangesOfTasksAnHour', listed: 'TasksInAList', steps: 'StepsReadOfATask', deep: 'LevelsOfSteps' });
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, wake, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], superOf = async () => false, spaceOrder = async () => [], source, read, ruleFrom = 0, IS_FILE = null, readers = null }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, after, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], superOf = async () => false, spaceOrder = async () => [], source, read, ruleFrom = 0, IS_FILE = null, readers = null }) => {
   const { Say, Refuse } = pub;
   const N = Number;
   const CHOICE_MARKS = [ID.SINGLE, ID.MULTI];         // @SingleChoice and @MultipleChoice: an intent that asks to pick
@@ -956,7 +956,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // and the task it is a step of now leads to it
     if (parent && !new RegExp('(^|[^A-Za-z0-9])#' + done.hashtag + '(?![A-Za-z0-9])', 'i').test(parent.text))
       chains += (await pub.publish(pool, q, { site, me, text: String(parent.text).replace(/\s+$/, '') + '\n#' + done.hashtag, edit: N(parent.id), trusted: true })).chains;      // (who adds a step to it was settled above)
-    if (!body.importing) try { await wake(site, me, done); } catch (e) { /* an AI that could not answer says so in its own log */ }
+    if (!body.importing) await after('WhenATaskIsWritten', { site, me, done });
     return { ok: true, hashtag: done.hashtag, chains, created: done.created && done.created.length ? done.created : undefined, under: parent ? parent.hashtag : undefined };
   }
 
@@ -1038,7 +1038,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const text = [words, (answer && answer.prefix !== null ? answer.prefix + answer.sign : '+#') + task.hashtag, ...(await readers.of(task, me)).map(x => x.line)].join('\n');
     if (!ours) await social.guard(me, text);
     const done = await pub.publish(pool, q, { site, me, text });
-    try { await wake(site, me, done); } catch (e) { /* as above */ }
+    await after('WhenACommentIsWritten', { site, me, done });
     return { ok: true, hashtag: done.hashtag, chains: done.chains };
   }
 
@@ -1111,7 +1111,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       if (text !== String(src.text).replace(/\s+$/, '')) {
         await social.guard(me, text, intent.id);
         const done = await pub.publish(pool, q, { site, me, text, edit: N(intent.id), trusted: body.title === undefined }); chains += done.chains;      // who may change these lines was settled above; a title may name people, and who a task is given to has a rule of its own (guardEdit)
-        if (done.added && done.added.entities.length) try { await wake(site, me, done); } catch (e) { /* an AI model its new title names answers it, as one named by editing the intent does */ }
+        await after('WhenATaskIsChanged', { site, me, done });      // an AI model its new title names answers it, as one named by editing the intent does
       }
     }
     if (body.people !== undefined) chains += (await assign(site, me, { task: intent.hashtag, people: body.people })).chains;
@@ -1263,7 +1263,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const text = ((c.title || '') + '\n' + String(c.text || '')).replace(/\s+$/, '');
     await social.guard(me, text, row.id);
     const done = await pub.publish(pool, q, { site, me, text });
-    try { await wake(site, me, done); } catch (e) { /* as above */ }
+    await after('WhenATaskIsWritten', { site, me, done });
     return { ok: true, hashtag: done.hashtag, chains: done.chains };
   }
 

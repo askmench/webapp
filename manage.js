@@ -43,7 +43,7 @@ const line = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice
 const N = Number;
 
 const born = require('./born'), { may, needs, theirs } = require('./rights'), spaces = require('./spaces');
-module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, limits = [], hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null, unique = async () => '', asks = null, related = null }) => {
+module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, limits = [], hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null, unique = async () => '', after = async () => ({}), related = null }) => {
   const { Say, Refuse } = pub;
   const PLACE = 'MayPlaceEntities', CHANGE = 'MayChangeEntities', BULK = { removeEntity: 'MayRemoveEntities', under: PLACE, notUnder: PLACE, removeIntent: 'MayRemoveIntents' };
   // Placed under a superpower or a key action, or taken out from under one: an administrator's alone, since it says who may do what
@@ -494,7 +494,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
             if (!pv.editing || pv.problems.length || (entry.does === 'mention' ? pv.removes.length !== 0 || fresh !== 1 : pv.removes.length !== 1 || fresh !== 0)) { skip(name, Sx('SayItsTextAndItsLinksDifferOpenItInTheEditor6wo1', "Its text and its {links} differ. Open it in the {Editor}")); continue; }
             r = await pub.publish(pool, q, { site, me, text: next, edit: pid });
             // an AI model added to many intents at once answers each of them, as one added to an intent by editing it does
-            if (asks && r.added && r.added.entities.length) await asks(site, me, r).catch(() => {});
+            await after('WhenManyIntentsAreChanged', { site, me, done: r });
           }
         }
         if (r && r.chains) { out.done++; out.chains += r.chains; } else out.same++;
