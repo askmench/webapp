@@ -2998,7 +2998,7 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .pfpbulk { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .pfthere { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; } .pfthere i { font-style: normal; font-weight: 400; opacity: .62; }
 .pfgline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
-@media (max-width: 560px) { .pfpl { flex-wrap: wrap; } .pfpl > .pfsw, .pfpl > .pfgen { margin: 0 0 8px 68px; } }
+@media (max-width: 560px) { .pfpl > .pfsw, .pfpl > .pfgen { width: auto; margin-right: 14px; } .pfpl > .pfgen:empty, .pfpl > .pfsw span, .pfpl .pfnum { display: none; } .pfpl .pfp { padding-right: 10px; } }      /* the switch without its word, as on Listings; the number of stays is said under the name */
 .pfface { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--soft); color: var(--muted); font-weight: 600; object-fit: cover; }
 .pfm { display: grid; min-width: 0; }
 .pfm b, .pfm small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -3117,6 +3117,7 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .pfx:hover { background: var(--hover); }
 .pfx svg, .pfx i { width: 14px; height: 14px; font-size: 14px; fill: currentColor; }
 .pfcur { display: block; color: var(--muted); font-size: 13px; }
+@media (min-width: 1000px) { .pfrsum .pfcur { display: inline; } .pfrsum .pfcur::before { content: ' · '; } }
 
 /* All Models, the index (models.js) */
 .am { padding-bottom: 40px; }
@@ -3372,6 +3373,7 @@ body.lit #tabbar .mnum.new { background: #fff; color: #000; text-shadow: none; }
 @media (max-width: 600px) {
   .head h1 > span:not([class]) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .head h1 > .btn, .head h1 > .btns, .head h1 > .dd { flex: 0 0 auto; }
+  .head h1 > .btn:has(+ .btn) > :is(i, svg) + span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }      /* two buttons beside a title: the first shows its icon alone */
 }
 
 /* the AI connection window: the spaces a connection is shared with */
@@ -3380,16 +3382,15 @@ body.lit #tabbar .mnum.new { background: #fff; color: #000; text-shadow: none; }
 .utab.usplit th[scope=row] a { font-weight: 600; color: inherit; }
 
 /* Ratings: the rolling average, its four tabs, the list of ratings and the three roll-ups */
-.rthead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 6px; padding: 16px 16px 12px; }
+.rthead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; padding: 16px 16px 12px; }
 /* over Licenses and Channels: the middle of the percentage is the middle of what is said beside it */
 .lc > .rthead, .chhead { align-items: center; }
-.rthead p { flex: 1 1 260px; margin: 0 0 0 10px; color: var(--muted); font-size: 14px; }
+.rthead p { flex: 1 1 260px; margin: 0; color: var(--muted); font-size: 14px; }
 .rtof { color: var(--muted); font-size: 18px; font-weight: 600; }
 .rtscore { display: inline-block; min-width: 2.6em; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .rtscore.big { min-width: 0; font-size: 44px; line-height: 1; }
 .rtscore.lo { color: var(--red); }
 .rtscore.none { color: var(--muted); font-weight: 400; }
-.rttabs { border-bottom: 1px solid var(--line); }
 .rtf .pfrow select.field { flex: 1 1 150px; min-width: 0; max-width: 260px; }
 .rtlist { list-style: none; margin: 0; padding: 0; }
 .rtrow { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
@@ -3597,7 +3598,7 @@ body.folded .railtools .mcog { display: none; }
 /* Ratings, ranked by when they were received and read for what lies behind them: the three windows under the rating, each
    rating's number, the line where the ratings that count end, what each was mapped to, the task suggested from it, and the
    window a rating opens in. */
-.rtwin { display: flex; gap: 8px; padding: 0 16px 14px; overflow-x: auto; scrollbar-width: none; }
+.rtwin { display: flex; gap: 8px; padding: 12px 16px 14px; overflow-x: auto; scrollbar-width: none; }
 .rtwin::-webkit-scrollbar { display: none; }
 .rtwin a { flex: none; display: inline-flex; align-items: baseline; gap: 8px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 14px; }
 .rtwin a b { color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -4537,8 +4538,7 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .sent .day, .say .day { white-space: nowrap; }
 .dlg .tickline { display: flex; align-items: center; gap: 9px; margin: 12px 0 0; cursor: pointer; }
 /* Reviews, Listings: a line a listing, a column a channel, its name upright */
-.rtgrid table { width: auto; }
-.rtgrid th.rtgl { max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.rtgrid th.rtgl { width: 99%; min-width: 150px; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .rtgrid thead th.rtgl { vertical-align: bottom; }
 .rtgrid th.rtgh { vertical-align: bottom; text-align: center; padding: 6px 4px; min-width: 40px; }
 .rtgrid .chv { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 600; color: var(--ink); white-space: nowrap; }
@@ -4563,7 +4563,7 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .rttab .rtfix small, .rttab .rtat small { display: inline; color: var(--muted); font-size: 12px; }
 .rttab .rtat { display: block; margin-top: 4px; max-width: 60ch; font-weight: 400; font-size: 12.5px; color: var(--muted); white-space: normal; }
 .rttab .rtat a { color: var(--ink); }
-.rttab tbody th:has(.rtfix), .rttab tbody th:has(.rtat) { min-width: 340px; }
+.rttab tbody th:has(.rtfix), .rttab tbody th:has(.rtat) { width: 38%; min-width: 340px; }
 /* The loops that work on the app in front */
 .loopbar { display: flex; gap: 8px; align-items: baseline; margin: 0 16px 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); font-size: 13.5px; color: var(--muted); }
 .apptabs + .loopbar { margin-top: 12px; }
@@ -4624,7 +4624,7 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .lcgrid th.lc-l a.lcpage:hover, .lcgrid th.lc-l a.lcpage:focus-visible { color: var(--ink); background: var(--soft); }
 .lcgrid td.lc-who small.dim, .lcgrid td.lc-n small.dim { color: var(--muted); }
 .lcgrid td.lc-c.ex { color: var(--muted); font-weight: 700; }
-.rthead [data-lcsync] { margin-left: 10px; flex: none; }
+.rthead [data-lcsync] { flex: none; }
 .lc .lcsrc { list-style: none; margin: -4px 16px 10px; padding: 0; font-size: 13px; color: var(--muted); }
 .lc .lcsrc li { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
 .lc .lcsrc li > i:first-child, .lc .lcsrc li > svg:first-child { flex: none; width: 14px; }
@@ -6508,7 +6508,7 @@ body.folded #memberbtn { width: 50px; }
 .cards[data-n] { grid-auto-rows: 1px; }
 .cards > * { min-width: 0; box-shadow: -1px 0 0 var(--line); }
 .cards > :is(.more, .pmsmorebtn, .xend, .empty, .sample, .sec, .across) { grid-column: 1 / -1; box-shadow: none; }
-.cards-wide { --least: 560px; } .cards.agrlist { --least: 640px; }
+.cards-slim { --least: 440px; } .cards-wide { --least: 560px; } .cards.agrlist { --least: 640px; }
 /* boxes with an edge of their own (an agent, a document, a step): with room between them in place of a line */
 :is(.ags, .fsteps).cards, .ags > .cards, .dc > .cards { --least: 440px; column-gap: 12px; }
 :is(.ags, .fsteps).cards > *, .ags > .cards > *, .dc > .cards > * { box-shadow: none; }
@@ -6522,12 +6522,13 @@ body.folded #memberbtn { width: 50px; }
   .duo > :first-child { border-right: 1px solid var(--line); } .duo > :last-child { margin-left: -1px; border-left: 1px solid var(--line); }
   .duo-who { grid-template-columns: clamp(320px, 26%, 440px) minmax(0, 1fr); }
   .duo-who .prof .top .av.l { flex: none; width: min(240px, 100% - 140px); height: auto; aspect-ratio: 1; font-size: 64px; }      /* what can be done stands beside the picture, not on it */
+  .duo-who .tabs.sub { padding-inline: 7px; } .duo-who .tabs.sub a { padding-inline: 9px; }      /* so that all of them are in sight */
   .duo-form { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
   .thread:has(+ .duo) { width: 50%; }      /* the conversation above an intent, over the intent; what was said to it begins beside the intent itself */
 }
 /* lines: a listing, a person, a stay, a file, a chat, each a line or two. Side by side in rows, the next one to the right */
 :is(.pfls, .pfps, .pfrs:not(.mini), .rnl:not(.rntk, .rnin), .ivl, .mplist, .vlist, .rclist, .drvlist, .lalist, .notes) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--least, 600px)), 1fr)); }
-:is(.rclist, .drvlist, .lalist, .notes) { --least: 440px; }
+:is(.rclist, .drvlist, .lalist, .notes) { --least: 440px; } .pfrs { --least: 680px; }
 :is(.pfls, .pfps, .pfrs:not(.mini), .rnl:not(.rntk, .rnin), .ivl, .mplist, .vlist, .rclist, .drvlist, .lalist, .notes) > * { min-width: 0; box-shadow: -1px 0 0 var(--line); } .mplist > .empty { grid-column: 1 / -1; box-shadow: none; }
 /* a task in one line, where the list is wide enough for all of it: whose it is, what it is, then in columns how it stands, when it may begin, when it is due, its project and its time */
 @container (min-width: 900px) {
