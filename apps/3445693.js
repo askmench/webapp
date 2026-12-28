@@ -3,7 +3,7 @@
 'use strict';
 const born = require('../born'), { SAYS } = require('../db/keep');
 const Sx = require('../say');
-const { may } = require('../rights');
+const { may } = require('../rights'), { SAID: MARKED } = require('./3541686.own');      // (MARKED: how a member's own mark on a conversation begins)
 
 module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hiddenValue, legend, limitedOf, loadSites,
   lookup, pool, privateFields, q, quiet, readable, slowPool, social, typesNow, under }) => {
@@ -53,7 +53,7 @@ module.exports = ({ CHAIN_FIELD, LEDGER, LIMITS, SECRET_FIELDS, api, beat, hidde
     const args = [], put = v => '$' + args.push(v), where = [], on = {}, missing = [];
     const SLOTS = `num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out)`, privates = [...SECRET_FIELDS, ...await privateFields()];
     // values no list shows (see hiddenValue), and the words of a limited intent and of its links: never matched, never shown here
-    const HIDDEN = (of = put(privates)) => `(c.type = ${Number(social.TYPE.follow)} OR c.type = ANY(${of}::bigint[]) OR (c.entity_in = ANY(${of}::bigint[]) AND c.entity_out IS NOT NULL) OR EXISTS (SELECT 1 FROM mench.links lim WHERE lim.intent_in = coalesce(c.intent_in, c.intent_out) AND lim.type = ANY(${put(LIMITS)}::bigint[])))`;
+    const HIDDEN = (of = put(privates)) => `(c.type = ${Number(social.TYPE.follow)} OR c.type = ANY(${of}::bigint[]) OR (c.entity_in = ANY(${of}::bigint[]) AND c.entity_out IS NOT NULL) OR c.value LIKE '${MARKED}%' OR EXISTS (SELECT 1 FROM mench.links lim WHERE lim.intent_in = coalesce(c.intent_in, c.intent_out) AND lim.type = ANY(${put(LIMITS)}::bigint[])))`;
 
     // 1. what was asked for
     const kinds = new Map(typeTree.kinds.map(k => [k.key, k])), kind = asked('kind');

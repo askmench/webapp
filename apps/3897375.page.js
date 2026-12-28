@@ -415,6 +415,7 @@
 
   // The state of a task or of one of its steps, set from the list or the window: written, then read back
   async function taskAfter() {
+    if (route()[0] === 'messages') return render();          // (a task taken from a conversation: apps/3541686.page.actions.js)
     if (!['tasks', 'calendar', 'inventory'].includes(route()[0])) return;      // (a list of tasks, and the pages one is opened over: taskOver)
     tk.noOpen = true;
     try { await render(); } finally { tk.noOpen = false; }

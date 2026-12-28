@@ -1,13 +1,4 @@
-  // the lines that were new settle into the list: one flash each, then they read like the rest (at once, for a reader who asked for less motion)
-  function notesRead() {
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    document.querySelectorAll('.notes li.unread').forEach(li => {
-      if (calm) return li.classList.remove('unread');
-      li.addEventListener('animationend', () => li.classList.remove('unread', 'cleared'), { once: true });
-      li.classList.add('cleared');
-    });
-  }
-  /* At Work, a tab of Notifications (apps/3898351.work.js): what waits for the member, what is being done for them, what did not work and what is done, each under the name its
+  /* At Work, a tab of Messages (apps/3541686.work.js): what waits for the member, what is being done for them, what did not work and what is done, each under the name its
      entity has today. What waits for a word is answered where it stands. */
   function workLine(state, x) {
     const name = '<b>' + esc(x.name || '') + '</b>', titled = c => esc(c.title || '#' + c.hashtag), to = c => '/' + c.hashtag, said = x.said ? '<span class="ntext wrap">' + esc(x.said) + '</span>' : '';
@@ -28,13 +19,14 @@
   }
   async function workPage() {
     const r = await get('/api/work?day=' + pfToday());
-    if (!r || !r.waits) return appHead('Notifications') + empty(Tx('SayWhatIsAtWorkCouldNotBeRead', "What is at work could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    partNums.work = r.waits.length;
+    if (!r || !r.waits) return appHead('Messages') + empty(Tx('SayWhatIsAtWorkCouldNotBeRead', "What is at work could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
+    partNums.work = r.waits.length; if (partNums.talks === undefined) ask('/api/menucounts?for=messages&said=1').then(m => { if (m && m.counts && Number.isFinite(m.counts.messages)) { partNums.talks = m.counts.messages; menuPaint(); } });
     const parts = menuChoices('AtWorkStates').filter(e => r[e.key] && (r[e.key].length || e.key === 'waits'));
-    ready = () => phoneDraw();
-    return appHead('Notifications') + parts.map(e => '<section class="work"><h2>' + esc(e.name) + (r[e.key].length ? ' <i>' + n(r[e.key].length) + '</i>' : '') + '</h2>' + (r[e.key].length ? '<ul class="notes">' + r[e.key].map(x => workLine(e.key, x)).join('') + '</ul>' : '<p class="hint pad">' + esc(e.about) + '</p>') + '</section>' + (e.key === 'waits' ? '<section class="work" data-phone></section>' : '')).join('');
+    ready = () => { phoneDraw(); menuPaint(); };
+    return appHead('Messages') + parts.map(e => '<section class="work"><h2>' + esc(e.name) + (r[e.key].length ? ' <i>' + n(r[e.key].length) + '</i>' : '') + '</h2>' + (r[e.key].length ? '<ul class="notes">' + r[e.key].map(x => workLine(e.key, x)).join('') + '</ul>' : '<p class="hint pad">' + esc(e.about) + '</p>') + '</section>' + (e.key === 'waits' ? '<section class="work" data-phone></section>' : '')).join('')
+      + '<p class="hint pad nmail"><a class="u" href="/api/stop" target="_self">' + pic('EmailsYouGet', 'envelope') + ' ' + Hx('SayChooseWhichEmailsYouGet', "Choose which emails you get") + '</a></p>';      // (the page an email's own link opens: reach.js)
   }
-  /* The phones and computers that are told while Mench is not open on them (apps/3898351.phone.js on the server, web/sw.js in the browser). A browser is asked for its leave when the member presses, never before */
+  /* The phones and computers that are told while Mench is not open on them (apps/3541686.phone.js on the server, web/sw.js in the browser). A browser is asked for its leave when the member presses, never before */
   const deviceKind = () => { const ua = navigator.userAgent; return /iPhone/.test(ua) ? 'iphone' : onApple() ? 'ipad' : /Android/.test(ua) ? 'android' : /Macintosh/.test(ua) ? 'mac' : /Windows/.test(ua) ? 'windows' : 'other'; };
   const canTell = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const subHere = async () => { const reg = canTell() ? await navigator.serviceWorker.getRegistration('/').catch(() => null) : null; return reg ? reg.pushManager.getSubscription().catch(() => null) : null; };
@@ -65,38 +57,3 @@
     if (!r || !r.ok) { b.disabled = false; return toast((r && (r.error || r.ask)) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
     render();
   });
-  views.notifications = async () => {
-    if (!ME) return signInFirst();
-    document.title = W('Notifications') + ' | ' + SITE.name;
-    if (partAt('notifications') === 'work') return workPage();
-    const r = await get('/api/notifications');
-    if (!r || !r.items) return appHead('Notifications') + empty(Tx('SayNotificationsCouldNotBeRead', "{Notifications} could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    // What is new stands out in the list itself, and nowhere else. Once it has been shown the server is told it was opened;
-    // then each new line flashes once and settles to read like the rest. A line keeps its mark when the server could not be
-    // told.
-    ready = () => { ask('/api/work?day=' + pfToday()).then(w => { if (w && w.waits) { partNums.work = w.waits.length; menuPaint(); } }); if (r.unread) post('/api/notifications/opened', {}).then(() => setTimeout(notesRead, 1400)).catch(() => {}); };
-    const who = u => u ? '<b>' + esc(u.name || u.handle) + '</b>' : Tx('SaySomeone', "Someone");
-    const titled = c => c ? (c.closed ? '#' + esc(c.hashtag) : esc(c.title || '#' + c.hashtag)) : '';
-    const line = x => {
-      const [ic, says, href] = x.kind === 'task' ? ['list-check', Hx('SayGaveYouATask9cjh', "{} gave you {a task}", who(x.by)), appOn('tasks', x.intent.hashtag)]
-        : x.kind === 'message' ? ['comment', Hx('SaySentYouAMessage6f6g', "{} sent you {a message}", who(x.by)) + (x.more ? ' <span class="dim">' + Hx('SayAndMore9k2r', "and {} more", x.more) + '</span>' : ''), x.chat ? chatHref(x.chat) : '/' + x.intent.hashtag]
-        : x.kind === 'reply' ? ['share', (x.yours ? Hx('SayRepliedTo102n', "{} replied to {}", who(x.by), '<i>' + titled(x.yours) + '</i>') : Hx('SayRepliedToYou0z6p', "{} replied to you", who(x.by))), '/' + x.intent.hashtag]
-        : x.kind === 'closed' ? ['circle-check', Hx('SaySetYourTaskTo4uaf', "{} set your {task} to {}", who(x.by), '<b>' + esc(x.state) + '</b>'), appOn('tasks', x.intent.hashtag)]      // a task they wrote, finished or called off by somebody else
-        : x.kind === 'handed' ? ['list-check', x.to && x.by && x.to.handle === x.by.handle ? Hx('SayTookYourTask0ui2', "{} took your {task}", who(x.by)) : Hx('SayGaveYourTaskTo19cm', "{} gave your {task} to {}", who(x.by), who(x.to)), appOn('tasks', x.intent.hashtag)]      // a task they wrote, with somebody else now
-        : x.kind === 'moved' ? ['calendar', Hx('SayMovedTheDateTo82rc', "{} moved the date to {}", who(x.by), '<b>' + esc(dueLabel(x.day)) + '</b>'), appOn('tasks', x.intent.hashtag)]
-        : x.kind === 'paid' ? ['file-invoice', Hx('SayPaid97g3', "{} paid {}", who(x.by), '<b>' + esc(x.sum) + '</b>'), urlOf('invoices') + '?tab=paid']
-        : x.kind === 'placed' ? ['users', x.role === 'admin' ? Hx('SayMadeYouAnAdministratorOf2zs2', "{} made you {an administrator} of {}", who(x.by), who(x.ws)) : Hx('SayAddedYouTo53s5', "{} added you to {}", who(x.by), who(x.ws)), appOn('spaces', x.ws && '@' + x.ws.handle)]
-        : x.kind === 'gone' ? ['robot', Hx('SayNoLongerOffersChooseAnotherModelForYourConne5t3z', "{} no longer offers {}. Choose another {model} for your {connection}", who(x.by), '<b>' + esc(x.model) + '</b>'), '/@' + x.by.handle]
-        : x.kind === 'stopped' ? ['robot', Hx('SayDidNotAnswerYouTheLastTimes3bvy', "{} did not answer you the last {} times: {}. {}", x.model ? '<b>' + esc(x.model) + '</b>' : who(x.by), n(x.times), esc(menuSay('AIAnswerTroubles', x.why)), esc(aiTodo(x.why))), '/@' + x.by.handle]      // (misses.js)
-        : x.kind === 'follow' ? ['user', Hx('SayFollowedYou044k', "{} followed you", who(x.by)), '/@' + x.by.handle]
-        : x.kind === 'available' ? ['hand', (x.more ? Hx('SayTasksNobodyHasTakenYet3wa6', "{} {tasks} nobody has taken yet", x.more + 1) : Hx('SayANewTaskNobodyHasTakenYet', "A new {task} nobody has taken yet")) + (x.ws ? ' ' + Hx('SayIn2tg4', "in {}", '<b>' + esc(x.ws.name) + '</b>') : ''),
-          x.more || !x.intent ? appOn('tasks', x.ws && '@' + x.ws.handle, { view: 'free' }) : appOn('tasks', x.intent.hashtag)]
-        : ['at', Hx('SayMentionedYou9hpm', "{} mentioned you", who(x.by)), '/' + x.intent.hashtag];
-      const quote = x.intent && x.kind !== 'follow' ? '<span class="ntext">' + titled(x.intent) + '</span>' : '';
-      return '<li' + (x.fresh ? ' class="unread"' : '') + '><a href="' + esc(href) + '"><span class="nic">' + icon(ic) + '</span>' + (x.by ? avatar(x.by) : '')
-        + '<span class="nmid"><span>' + says + '</span>' + quote + '</span><span class="dim nwhen">' + (x.at ? ago(x.at) : '') + '</span></a></li>';
-    };
-    return appHead('Notifications') + (r.items.length ? '<ul class="notes">' + r.items.map(line).join('') + '</ul>'
-      : empty(Tx('SayNothingYet', "Nothing yet"), Tx('SayWhenSomeoneGivesYouATaskMessagesYouMentionsY1sqo', "When someone gives you {a task}, messages you, mentions you, replies to your {intents} or follows you, it shows here.")))
-      + '<p class="hint pad nmail"><a class="u" href="/api/stop" target="_self">' + pic('EmailsYouGet', 'envelope') + ' ' + Hx('SayChooseWhichEmailsYouGet', "Choose which emails you get") + '</a></p>';      // (the page an email's own link opens: reach.js)
-  };

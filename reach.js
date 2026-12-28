@@ -78,7 +78,7 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
       if (what === 'all') s.rows.forEach(r => { if (!is(r)) back(r); });      // every email again: whatever else was stopped comes back with it
       else if (s.all) { s.rows.filter(r => r.from === s.t[LIST]).forEach(back); for (const x of kinds) if (!(k && x.id === k.id) && !s.rows.some(r => r.from === x.id)) stop({ from: x.id }); }      // one of them again: the others stay stopped
     }
-    await as('Notifications', () => write(rows));
+    await as('Messages', () => write(rows));
     if (rows.length) log('[email] member ' + id + (on ? ' wants again: ' : ' stopped: ') + what);
   }
 
@@ -89,7 +89,7 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
     const m = /^(\d{1,18})\.([a-z]{1,24})\.(0|[ie]\d{1,18})\.([A-Za-z0-9_-]{24})$/.exec(String(text || '')); if (!m) return null;
     return (await sign('stop-email:' + m[1] + '.' + m[2] + '.' + m[3])).slice(0, 24) === m[4] ? { id: N(m[1]), kind: m[2], one: m[3] === '0' ? '' : m[3] } : null;
   }
-  // The page a person comes to from an email, or from Notifications ('every': no one email is asked about). Opened, it stops that email by itself and says so, with the way back beside it.
+  // The page a person comes to from an email, or from Messages ('every': no one email is asked about). Opened, it stops that email by itself and says so, with the way back beside it.
   // It does that from the page and not when it is asked for: a mail service opens every link in an email to look at it.
   async function page(site, link, { fresh = false } = {}) {
     const c = await chosen(link.id, link.one), kind = c.kinds.find(k => k.key === link.kind), what = link.one || link.kind, off = c.all || (link.one ? c.one : kind && !kind.on);

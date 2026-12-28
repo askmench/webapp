@@ -88,7 +88,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, parts = null
     page: 'chromeextension loginas mydata aichats credentials recentlycreated fork allmodels listings people reservations workspaces geniebilling customfields ' +
       'taskmapper genieai domains operations contextserver shareresults modelarena distill knowledgesources superpowers customagents ' +
       'context duplicatecontacts channels backgroundview testcases api allaiagents firststeps feed aiusage ' +
-      'whotofollow login logout stats apps search saved moderation history sourceduplicates messages tasks notifications calendar paypalinvoice agreements ' +
+      'whotofollow login logout stats apps search saved moderation history sourceduplicates messages tasks calendar paypalinvoice agreements ' +
       'drive',
     tab: Object.values(TABS).join(' '),
     inside: 'post profile newidea newsource ideaeditor sourceeditor home ideation media json doc checkmy up community tree treemap sheet forms presentation' };

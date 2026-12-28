@@ -13,7 +13,7 @@
 //     vault        the key of the credentials a member keeps (apps/5840354.js): each is locked before it is
 //                  written, so a copy of the database without this key opens none of them
 //     copies       the key of the copies of the ledger that are kept in the file store every night (copies.js)
-//     phones       what the messages to members' phones and computers are signed with (apps/3898351.phone.js)
+//     phones       what the messages to members' phones and computers are signed with (apps/3541686.phone.js)
 //
 // It lives outside the database, in the host's settings, where no change to the database can lose it and no copy of the
 // database (a backup, a fork) carries it. Another key would sign every member out, stop every API key, lock the files of

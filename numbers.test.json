@@ -95,7 +95,7 @@
  "DuplicatesOnAPage": 10,
  "DuplicatesMergedAtOnce": 40,
  "DuplicatesLeftForLater": 2000,
- "NotificationsAtOnce": 60,
+ "DaysAGuestWaits": 30,
  "TasksInAList": 500,
  "StepsReadOfATask": 300,
  "LevelsOfSteps": 40,

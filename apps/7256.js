@@ -2,7 +2,7 @@
 // What a search finds: entities and intents by their words, the values on their links, and what a member's connections brought in.
 'use strict';
 const crypto = require('crypto');
-const born = require('../born'), pub = require('../publish'), { SAYS } = require('../db/keep');
+const born = require('../born'), pub = require('../publish'), { SAYS } = require('../db/keep'), { SAID: MARKED } = require('./3541686.own');      // (MARKED: how a member's own mark on a conversation begins)
 
 const DEEP = require('../numbers')({ u: 'EntitiesASearchGoesDownTo', p: 'IntentsASearchGoesDownTo' });
 module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes,
@@ -250,7 +250,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   //     and for the entities they made, which is the authority over an entity the rest of the code goes by;
   //   - what a connection brought in (a guest's name, email, phone, a booking's code): an administrator, for every
   //     connection; anyone else, for the connections they read in the space they are in, as before;
-  //   - a credential, a key, a draft, a vault entry, what a member keeps on their Follow of an app: nobody.
+  //   - a credential, a key, a draft, a vault entry, what a member keeps on their Follow of an app, their mark on a conversation: nobody.
   // The wider reading is for a person signed in on the site: an API key, a loop and an AI app search as a visitor would.
   const valuesBusy = { said: 0, n: 0 };                         // when the log last said a search went without values, and how many did since
   async function valueHits(words, me, raw = '') {
@@ -266,7 +266,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     if (digits.length >= 5) { const E = await pms.engine.ids().catch(() => null); phones = [PHONE, ...(E ? ['Phone', 'OtherPhones'].map(k => Number(E.field.get(k))).filter(Boolean) : [])]; }
     // $1 the Follow type, $2 every hidden field, $3 what connections brought in, $4 the connections this reader reads,
     // $5 what nobody searches, $6 the contact fields, $7 an administrator, $8 the reader
-    const MAY = `l.type <> $1 AND NOT (l.type = ANY($5::bigint[])) AND NOT (coalesce(l.entity_in, 0) = ANY($5::bigint[])) AND (l.entity_out IS NOT NULL OR l.intent_in IS NOT NULL OR l.intent_out IS NOT NULL)
+    const MAY = `l.type <> $1 AND l.value NOT LIKE '${MARKED}%' AND NOT (l.type = ANY($5::bigint[])) AND NOT (coalesce(l.entity_in, 0) = ANY($5::bigint[])) AND (l.entity_out IS NOT NULL OR l.intent_in IS NOT NULL OR l.intent_out IS NOT NULL)
           AND (NOT (coalesce(l.entity_in, 0) = ANY($2::bigint[]))
             OR (l.entity_in = ANY($3::bigint[]) AND ($7::boolean OR l.creator = ANY($4::bigint[])))
             OR (l.entity_in = ANY($6::bigint[]) AND ($7::boolean OR ($8::bigint > 0 AND (l.entity_out = $8 OR EXISTS (SELECT 1 FROM mench.entities o WHERE o.id = l.entity_out AND o.creator = $8))))))`;

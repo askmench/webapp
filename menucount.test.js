@@ -12,8 +12,8 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual(pages.filter(p => !lines.includes(p)), [], 'a page with no line in KINDS (menucount.js): say what its main count is, or null');
   });
   await test('the entries Shervin named have a number, and what is new is an alert', async () => {
-    for (const k of ['search', 'notifications', 'messages', 'saved', 'tasks', 'apps', 'allaiagents', 'myprofile', 'pmsimporter', 'listings', 'people', 'reservations', 'listingchannels']) assert.ok(menucount.KINDS[k], k);
-    assert.deepStrictEqual(Object.keys(menucount.KINDS).filter(k => menucount.KINDS[k] === 'new').sort(), ['messages', 'notifications', 'testcases']);
+    for (const k of ['search', 'messages', 'saved', 'tasks', 'apps', 'allaiagents', 'myprofile', 'pmsimporter', 'listings', 'people', 'reservations', 'listingchannels']) assert.ok(menucount.KINDS[k], k);
+    assert.deepStrictEqual(Object.keys(menucount.KINDS).filter(k => menucount.KINDS[k] === 'new').sort(), ['messages', 'testcases']);
   });
   await test('the server reads each number it names, and the page asks for the entries it drew', async () => {
     const at = server.indexOf("require('./menucount')({"), block = server.slice(at, server.indexOf('\n});', at));
@@ -22,11 +22,10 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   await test('a member\'s numbers: only what was asked, zero as 0, kept while nothing is written, a failing reader is no number', async () => {
     let calls = 0;
     const mc = menucount({ saved: async () => { calls++; return 3; }, apps: async () => 0, tasks: async () => { throw new Error('x'); },
-      messages: async () => ({ chats: [{ key: 'ann', ids: ['9', '8'] }] }) });
+      messages: async () => 12 });
     const site = { id: 2 }, me = { id: 1 };
     const r = await mc.read(site, me, 'saved,apps,tasks,messages,unknown', '2026-12-10');
-    assert.deepStrictEqual(r.counts, { saved: 3, apps: 0, tasks: null, messages: null }, 'zero is a number (shown 0); a reader that failed has none');
-    assert.deepStrictEqual(r.chats, [{ key: 'ann', ids: ['9', '8'] }]);
+    assert.deepStrictEqual(r.counts, { saved: 3, apps: 0, tasks: null, messages: 12 }, 'zero is a number (shown 0); a reader that failed has none');
     assert.strictEqual(r.kinds.messages, 'new');
     await mc.read(site, me, 'saved', '2026-12-10'); assert.strictEqual(calls, 1, 'counted again though nothing was written');
     assert.deepStrictEqual((await mc.read(site, null, 'saved')).counts, {});
@@ -36,7 +35,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     for (const k of Object.keys(menucount.KINDS).filter(k => menucount.KINDS[k])) { const m = menucount.MEANS[k]; assert.ok(m && String(m()).trim().length > 5, 'no words for ' + k); }
     assert.ok(/Upcoming confirmed reservations/.test(menucount.MEANS.reservations()) && /Active entities and intents/.test(menucount.MEANS.search()));
     const r = await menucount({ saved: async () => 3 }).read({ id: 2 }, { id: 1 }, 'saved', '2026-12-10');
-    assert.strictEqual(r.means.saved, menucount.MEANS.saved()); assert.ok(r.means.notifications);
+    assert.strictEqual(r.means.saved, menucount.MEANS.saved()); assert.ok(r.means.messages);
     assert.strictEqual((await menucount({ saved: async () => 3 }).read({ id: 2 }, { id: 1 }, 'saved', '2026-12-10', { said: true })).means, undefined, 'said again to a page that holds the words');
   });
 
@@ -72,7 +71,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     w.t += 5; w.mc.saw(me); assert.strictEqual(w.mc.mark(1), w.t); assert.deepStrictEqual(w.mc.watched(), [1]); w.t += 200000; assert.deepStrictEqual(w.mc.watched(), [], 'a member who asks no more is still looked for');
   });
   await test('a message seen counts the messages anew, and nothing else', async () => {
-    let messages = 0; const w = world({ messages: async () => ({ pending: ++messages, chats: [] }) }), both = async () => (await w.mc.read(site, me, 'saved,messages', day)).counts; await both(); w.t += 5; w.mc.saw(me); w.t += 5; assert.deepStrictEqual(await both(), { saved: 1, messages: 2 });
+    let messages = 0; const w = world({ messages: async () => ++messages }), both = async () => (await w.mc.read(site, me, 'saved,messages', day)).counts; await both(); w.t += 5; w.mc.saw(me); w.t += 5; assert.deepStrictEqual(await both(), { saved: 1, messages: 2 });
   });
   await test('a pin is counted by where it leads', async () => {
     const asked = [], mc = menucount({ pin: async (s, m, { of }) => { asked.push(of); return 12; } }), r = await mc.read(site, me, '/@Omar,/About,/app/@Tasks/x,nothing', day);

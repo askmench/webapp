@@ -276,7 +276,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       if (how.in.has(t.id)) return { ok: true, already: true };
       // asking: the member places themself under it, saying so. It opens nothing (spaces.js)
       if (!t.asking.includes(me.id)) { await write(run => add(run, site, me, IN, { entity_in: t.id, entity_out: me.id, value: 'join' }));
-        for (const id of spaces.runners(p, t.id)) if (id !== me.id) Promise.resolve(tell(id, { title: Sx('SayAsksToJoin0g81', "{} asks to join {}", me.name || '@' + me.handle, t.name), to: '/@' + me.handle, tag: 'j' + t.id + '-' + me.id })).catch(() => {}); }      // whoever runs it, on their phone (apps/3898351.phone.js)
+        for (const id of spaces.runners(p, t.id)) if (id !== me.id) Promise.resolve(tell(id, { title: Sx('SayAsksToJoin0g81', "{} asks to join {}", me.name || '@' + me.handle, t.name), to: '/@' + me.handle, tag: 'j' + t.id + '-' + me.id })).catch(() => {}); }      // whoever runs it, on their phone (apps/3541686.phone.js)
       return done('asked to join space ' + t.id, { asked: t.handle });
     }
     if (what === 'close' || what === 'open') {

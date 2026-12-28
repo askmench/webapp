@@ -194,7 +194,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, b
     const told = () => { for (const x of run.synced) if (!x.told && ended.has(x.handle)) x.told = ended.get(x.handle); return loops.outcome(run); };
     const says = o => '[loops] #' + loop.hashtag + ' of member ' + me.id + (byHand ? ' was run by hand by member ' + starter : ' ran') + ': ' + (o.state === 'none' ? 'nothing to add or change' : o.state === 'open' ? 'under way' : o.state === 'trouble' ? 'not done' : 'something was added or changed')
       + (run.asked.length ? ', asked ' + run.asked.join(', ') : '') + (run.synced.length ? ', ' + run.synced.filter(x => x.started).length + ' of ' + run.synced.length + ' connections' : '');
-    // one that could not do its work, where the run before could: its writer is told once, on their phone (apps/3898351.phone.js)
+    // one that could not do its work, where the run before could: its writer is told once, on their phone (apps/3541686.phone.js)
     const failed = o => { if (o.state === 'trouble' && !byHand && !(was && states.at.get(Number(was.stood)) === 'trouble')) Promise.resolve(tell(me, { title: Sx('SayALoopCouldNotDoItsWork', "{A loop} could not do its work"), body: '#' + loop.hashtag + ': ' + o.value, to: '/' + loop.hashtag, tag: 'l' + loop.intent })).catch(() => {}); };
     let o = told();
     if (o.state !== 'open') { await write(o, marker); failed(o); console.log(says(o)); return { asked: run.asked, value: o.value, state: o.state }; }
@@ -430,11 +430,21 @@ module.exports = ({ ALL_OF, DEV, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, b
     const app = Number(await born.idOf(q, 'Loops').catch(() => 0)), [au] = app ? await q(`SELECT handle, name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = $1`, [app]) : [];
     return { ok: true, loops: out, others, now: Date.now(), app: au ? { handle: au.handle, name: au.name || au.handle, cover: au.cover } : null };
   }
-  // How the newest run of each loop a member wrote stands, for At Work (apps/3898351.work.js): [{ intent, at, state: 'open' | 'trouble' | 'found' | 'none', said }]
+  // How the newest run of each loop a member wrote stands, for At Work (apps/3541686.work.js): [{ intent, at, state: 'open' | 'trouble' | 'found' | 'none', said }]
   async function loopsWork(me) {
     const own = (await loopLinks(me.id)).slice(0, 200), last = await loopLast(own.map(l => l.intent));
     return own.filter(l => last.has(l.intent)).map(l => { const r = last.get(l.intent), v = loops.read(r.value, r.state); return { intent: l.intent, at: r.num * 60000, state: v.state, said: v.said }; });
   }
+  /* What this member's loops did after a chain, for Messages (3541686.actions.js): each run that did something, and the first of several one after another that could not do its work.
+     [{ id, kind: 'loop' | 'loopfail', by: @Loops, intent, said }], the oldest first */
+  async function loopsDid(me, since = 0) {
+    const [type, by] = (await Promise.all(['LoopRun', 'Loops'].map(h => born.idOf(q, h).catch(() => 0)))).map(Number); if (!type || !by) return [];
+    const states = await runStates(), rows = await q(`SELECT x.* FROM (SELECT l.id, l.intent_out, l.value, l.entity_out, c.time, lag(l.value) OVER w AS was, lag(l.entity_out) OVER w AS stood FROM mench.intents p JOIN mench.links l ON l.intent_out = p.id AND l.type = $2 JOIN mench.chains c ON c.id = l.id
+      WHERE p.creator = $1 WINDOW w AS (PARTITION BY l.intent_out ORDER BY l.id)) x WHERE x.id > $3 AND (coalesce(x.value, '') <> '' OR x.entity_out IS NOT NULL) ORDER BY x.id`, [me.id, type, since]);
+    return rows.flatMap(r => { const v = loopRead(r, states), kind = v.state === 'found' ? 'loop' : v.state === 'trouble' && loops.read(r.was, states.at.get(Number(r.stood))).state !== 'trouble' ? 'loopfail' : ''; return kind ? [{ id: Number(r.id), kind, by, intent: Number(r.intent_out), said: String(v.said || '').slice(0, 600) }] : []; });
+  }
+  /** How the last run of each of these loops ended: { intent → 'found' | 'none' | 'trouble' | 'open' } */
+  const loopsEnd = async intents => new Map([...await loopLast(intents)].map(([intent, r]) => [intent, loops.read(r.value, r.state).state]));
   // its writer turns a loop's notebook on or off, or rewrites what an app wrote down on its last run: { hashtag, on } | { hashtag, app, text }
   async function loopNotebook(site, me, body) {
     const loop = await loopMine(me, body.hashtag); if (!loop || loop.creator !== me.id) throw new pub.Say(Sx('SayThatLoopWasNotFoundAmongYours', "That {loop} was not found among yours"));
@@ -495,5 +505,5 @@ module.exports = ({ ALL_OF, DEV, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, b
     const mine = loopClock.runs().filter(r => r.began), long = mine.filter(r => Date.now() - r.began > 1800000).map(r => ({ hashtag: r.hashtag, minutes: Math.round((Date.now() - r.began) / 60000) }));
     return { loops: all.length, paused: all.filter(l => paused.has(l.intent)).length, open: open.length, running: mine.length, waiting, long, ...loopClock.counts() };
   }
-  return { loopNamed, loopsWork, loopLinks, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopNotebook, loopCheck, loopsStand, starts };
+  return { loopNamed, loopsWork, loopsDid, loopsEnd, loopLinks, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopNotebook, loopCheck, loopsStand, starts };
 };

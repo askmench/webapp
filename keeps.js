@@ -13,7 +13,7 @@
      calendar @MultiCalendarKept  what they narrowed Multi Calendar to: "pms=inactive listed=listed tags=123,456", the tags by the ids of
                                   their entities. None is its first view, the listings their PMS keeps active
      phone    @PhoneForCalls      the phone that rings when they call somebody from Messages
-     phones   @PhonesToTell       the phones and computers that are told while Mench is not open on them, a line for each (apps/3898351.phone.js)
+     phones   @PhonesToTell       the phones and computers that are told while Mench is not open on them, a line for each (apps/3541686.phone.js)
      snap     @SnapWithMyAI       their own AI finds the ideas of every page they snap in Mench for Chrome: the link is there, or it is not
 
    Their entities stand under @PrivateValues: no list, search or download says what is in them. The phone, and
@@ -22,7 +22,7 @@
    beside Messages is counted by that. */
 const together = require('./together');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
-const { INCLUDE, VOID } = require('./ids'), phone$ = /** @type {any} */ (require('./apps/3898351.phone'));
+const { INCLUDE, VOID } = require('./ids'), phone$ = /** @type {any} */ (require('./apps/3541686.phone'));
 const N = Number, WIDE = ['tasks', 'messages'], FOLDS = ['menu', ...WIDE.flatMap(k => [k + '.wide', k + '.slim'])];
 const widthsIn = v => Object.fromEntries([...String(v || '').matchAll(/([a-z]+)=(\d{2,4})/g)].filter(m => WIDE.includes(m[1])).map(m => [m[1], N(m[2])]));
 const isEmoji = e => typeof e === 'string' && e.length <= 16 && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(e) && !/[\s<>&"']/.test(e);

@@ -10,7 +10,7 @@ test('Start After comes before Due Date in a row and in its menu', () => {
   assert.ok(menu.indexOf('start') >= 0 && menu.indexOf('start') < menu.indexOf('due'), 'the start is not before the due date in the menu');
 });
 test('the check stands beside the title and the people under it, three at most', () => {
-  const row = page.slice(page.indexOf('function taskRow('), page.indexOf("+ '</div></li>'")), at = s => row.indexOf(s);
+  const from = page.indexOf('function taskRow('), row = page.slice(from, page.indexOf("+ '</div></li>'", from)), at = s => row.indexOf(s);
   assert.ok(at('data-tsel=') > 0 && at('data-tsel=') < at('<span class="tt">') && at('<span class="tt">') < at('<span class="tp">') && at('<span class="tp">') < at('<div class="tinfo">'), 'the check, the title, the people, then the rest');
   const code = /const peopleOf = (list => [^\n]+);\n/.exec(page)[1], faces = n => Function('esc', 'avatar', 'return ' + code)(String, u => '[' + u.handle + ']')(Array.from({ length: n }, (x, i) => ({ handle: 'p' + (i + 1) })));
   assert.deepStrictEqual([1, 2, 3, 4, 9].map(n => faces(n).replace(/<[^>]+>/g, '')), ['[p1]', '[p1][p2]', '[p1][p2][p3]', '[p1][p2]+', '[p1][p2]+'], 'a fourth person makes the third face a plus');

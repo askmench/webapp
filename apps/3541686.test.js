@@ -5,6 +5,9 @@ const assert = require('assert');
 const pub = require('../publish');
 const inboxOf = require('./3541686');
 
+// what of the actions counts as new, and since when a review does (3541686.actions.js)
+const told = (counts, sinceAt) => ({ levels: async () => ({ counts: new Set(counts), shows: new Set() }), known: async () => ({ sinceAt }) });
+
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 
@@ -60,54 +63,92 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
       { intent: 101, kind: 50, source: 7, act: (NOW - DAY) + ':0', done: false },          // yesterday, Beach House
       { intent: 102, kind: 51, source: 8, act: (NOW - 3 * DAY) + ':0', done: false },      // this week, City Loft, a review
       { intent: 103, kind: 50, source: 8, act: (NOW - 10 * DAY) + ':0', done: true },      // done
-      { intent: 104, kind: 50, source: 8, act: (NOW - 60 * DAY) + ':0', done: false },     // October, about no property
+      { intent: 104, kind: 50, source: 8, act: (NOW - 60 * DAY) + ':0', done: false },     // October, about no property: too long ago to wait for an answer
+      { intent: 105, kind: 50, source: 8, act: (NOW - 2 * DAY) + ':0', done: false },      // two days ago, City Loft: we spoke last
     ];
     const q = async (sql, args) => {
       if (/AS kind,/.test(sql)) return rows.map(r => ({ began: '1.1', ...r }));
-      if (/k\.entity_in = \$3/.test(sql)) { assert.strictEqual(args[2], 53); return [{ intent: 100, u: 31 }, { intent: 101, u: 31 }, { intent: 102, u: 32 }, { intent: 103, u: 32 }]; }
+      if (/k\.entity_in = \$3/.test(sql)) { assert.strictEqual(args[2], 53); return [{ intent: 100, u: 31 }, { intent: 101, u: 31 }, { intent: 102, u: 32 }, { intent: 103, u: 32 }, { intent: 105, u: 32 }]; }
       if (/l\.entity_out = ANY\(\$1::bigint\[\]\) AND l\.entity_in = ANY/.test(sql)) return [{ entity_in: 70, entity_out: 31, creator: 7, value: 'Beach House' }, { entity_in: 70, entity_out: 32, creator: 8, value: 'City Loft' }];
       if (/SELECT id, handle FROM mench\.entities/.test(sql)) return [{ id: 31, handle: 'S0000000000000a' }, { id: 32, handle: 'S0000000000000b' }];
       if (/coalesce\(nullif\(name/.test(sql)) return [{ id: 50, name: 'Conversations' }, { id: 51, name: 'Guest Reviews' }];
-      if (/body IS NOT NULL/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[← 2026-12-01 10:00 UTC · Guest · Airbnb]\nHello' }));
+      if (/SELECT id, (hashtag, )?creator, body FROM mench\.intents/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[' + (id === 105 ? '→' : '←') + ' 2026-12-01 10:00 UTC · Guest · Airbnb]\nHello' }));
       if (/hashtag FROM mench\.intents/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id }));
       return [];
     };
-    const inbox = inboxOf({ q, pool: null, pub, engine: { ids: async () => at }, now: () => NOW * 1000,
+    const inbox = inboxOf({ q, pool: null, pub, engine: { ids: async () => at }, now: () => NOW * 1000, actions: () => told(['review'], NOW - 5 * DAY),
       pms: { readable: async () => [{ id: 7, kin: [], handle: 'GuestyCanada', name: 'Guesty Canada' }, { id: 8, kin: [], handle: 'GuestyUSA', name: 'Guesty USA' }] } });
     const me = { id: 1 }, site = { id: 1 }, tags = r => r.threads.map(t => t.tag);
     let r = await inbox.list(site, me, {});
-    assert.deepStrictEqual(tags(r), ['T100', 'T101', 'T102', 'T104'], 'pending, newest first');
-    assert.deepStrictEqual([r.pending, r.done, r.matching], [4, 1, 4]);
+    assert.deepStrictEqual(tags(r), ['T100', 'T101', 'T102'], 'pending, newest first: whoever spoke last and was not answered, and a new review');
+    assert.deepStrictEqual([r.pending, r.done, r.matching], [3, 3, 3]);
     assert.deepStrictEqual(r.threads[0].listing, { handle: 'S0000000000000a', name: 'Beach House' });
-    assert.strictEqual(r.threads[3].listing, undefined);
-    assert.deepStrictEqual(r.listings.map(l => [l.handle, l.count]), [['S0000000000000a', 2], ['S0000000000000b', 1], ['none', 1]], 'each property with how many it would show, and those about none last');
-    assert.deepStrictEqual(r.kinds.map(k => [k.kind, k.name, k.count]), [['Conversations', 'Conversations', 3], ['GuestReviews', 'Guest Reviews', 1]]);
+    assert.deepStrictEqual(r.listings.map(l => [l.handle, l.count]), [['S0000000000000a', 2], ['S0000000000000b', 1]], 'each property with how many it would show');
+    assert.deepStrictEqual(r.kinds.map(k => [k.kind, k.name, k.count]), [['Conversations', 'Conversations', 2], ['GuestReviews', 'Guest Reviews', 1]]);
+    r = await inbox.list(site, me, { state: 'all' });
+    assert.deepStrictEqual(r.threads.map(t => [t.tag, t.done, t.read]), [['T100', false, false], ['T101', false, false], ['T105', true, true], ['T102', false, false], ['T103', true, true], ['T104', true, true]], 'what waits for nobody is not unread');
+    assert.deepStrictEqual(r.listings.map(l => [l.handle, l.count]), [['S0000000000000a', 2], ['S0000000000000b', 3], ['none', 1]], 'those about none last'); assert.strictEqual(r.threads[5].listing, undefined);
     r = await inbox.list(site, me, { state: 'all', listing: 'S0000000000000b' });
-    assert.deepStrictEqual(tags(r), ['T102', 'T103'], 'a property, pending and done');
-    assert.deepStrictEqual(tags(await inbox.list(site, me, { listing: 'none' })), ['T104']);
+    assert.deepStrictEqual(tags(r), ['T105', 'T102', 'T103'], 'a property, pending and done');
+    assert.deepStrictEqual(tags(await inbox.list(site, me, { listing: 'none', state: 'all' })), ['T104']);
     assert.deepStrictEqual(tags(await inbox.list(site, me, { kind: 'GuestReviews' })), ['T102']);
-    assert.deepStrictEqual(tags(await inbox.list(site, me, { source: 'GuestyUSA' })), ['T102', 'T104']);
+    assert.deepStrictEqual(tags(await inbox.list(site, me, { source: 'GuestyUSA' })), ['T102']);
     // days in the reader's own clock: 13 December in Vancouver is yesterday's thread alone
     assert.deepStrictEqual(tags(await inbox.list(site, me, { from: '2026-12-13', to: '2026-12-13', tz: 480 })), ['T101']);
-    assert.deepStrictEqual(tags(await inbox.list(site, me, { from: '2026-12-08', tz: 480 })), ['T100', 'T101', 'T102']);
+    assert.deepStrictEqual(tags(await inbox.list(site, me, { from: '2026-12-12', tz: 480 })), ['T100', 'T101']);
     // grouped by date: today, yesterday, the last 7 days, then the month, each with its count
-    r = await inbox.list(site, me, { group: 'date', tz: 480 });
-    assert.deepStrictEqual(r.groups.map(g => [g.key, g.count]), [['today', 1], ['yesterday', 1], ['week', 1], ['2026-10', 1]]);
-    assert.deepStrictEqual(r.threads.map(t => t.group), ['today', 'yesterday', 'week', '2026-10']);
+    r = await inbox.list(site, me, { group: 'date', tz: 480, state: 'all' });
+    assert.deepStrictEqual(r.groups.map(g => [g.key, g.count]), [['today', 1], ['yesterday', 1], ['week', 2], ['month', 1], ['2026-10', 1]]);
+    assert.deepStrictEqual(r.threads.map(t => t.group), ['today', 'yesterday', 'week', 'week', 'month', '2026-10']);
     // grouped by property: each group in the order of its newest message, named
     r = await inbox.list(site, me, { group: 'listing', state: 'all' });
-    assert.deepStrictEqual(r.groups.map(g => [g.key, g.name, g.count]), [['S0000000000000a', 'Beach House', 2], ['S0000000000000b', 'City Loft', 2], ['none', '', 1]]);
-    assert.deepStrictEqual(tags(r), ['T100', 'T101', 'T102', 'T103', 'T104']);
+    assert.deepStrictEqual(r.groups.map(g => [g.key, g.name, g.count]), [['S0000000000000a', 'Beach House', 2], ['S0000000000000b', 'City Loft', 3], ['none', '', 1]]);
+    assert.deepStrictEqual(tags(r), ['T100', 'T101', 'T105', 'T102', 'T103', 'T104']);
     assert.strictEqual(r.more, '');
     r = await inbox.list(site, me, { group: 'source' });
-    assert.deepStrictEqual(r.groups.map(g => [g.key, g.name, g.count]), [['GuestyCanada', 'Guesty Canada', 2], ['GuestyUSA', 'Guesty USA', 2]]);
+    assert.deepStrictEqual(r.groups.map(g => [g.key, g.name, g.count]), [['GuestyCanada', 'Guesty Canada', 2], ['GuestyUSA', 'Guesty USA', 1]]);
     // every match, for picking them all at once: tags only
     r = await inbox.list(site, me, { ids: true, state: 'all' });
-    assert.deepStrictEqual(r.tags, ['T100', 'T101', 'T102', 'T103', 'T104']);
+    assert.deepStrictEqual(r.tags, ['T100', 'T101', 'T105', 'T102', 'T103', 'T104']);
     assert.strictEqual(r.threads, undefined);
     // the left menu's number: every pending one, of every source
-    assert.strictEqual(await inbox.pending(me), 4);
+    assert.strictEqual(await inbox.pending(me), 3);
     assert.strictEqual(await inbox.pending(null), null);
+  });
+
+  // Who waits: whoever spoke last, whatever the PMS wrote in its log after it
+  await test('a line of the log is read for what it says happened, and who spoke last is found under it', () => {
+    const { happened, endOf } = inboxOf, says = t => happened(t) || '-';
+    assert.deepStrictEqual(['New guest reservation request HM1', 'New guest reservation HM1 confirmed', 'Reservation dates changed to Dec 1st', 'Number of guests changed to 3 guests', 'No need to reply to this message', '(no words)', 'He left his umbrella'].map(says), ['asked', 'booked', 'dates', 'guests', 'hush', 'silent', '-']);
+    const m = (way, words = 'Hi', by = 0) => ({ way, words, by, at: 1 }), log = words => m('note', words), counts = new Set(['asked']), is = (items, wait, why) => assert.strictEqual(endOf(items, counts).wait, wait, why);
+    is([m('in')], true); is([m('out'), m('in')], false, 'answered'); is([log('Number of guests changed to 3 guests'), m('in'), m('out')], true, 'the guest spoke last, under the log'); is([log('Reservation dates changed to Dec 1st'), m('out')], false);
+    is([log('No need to reply to this message'), m('in')], false, 'somebody said that it needs no reply'); is([m('note', 'He left his umbrella', 12), m('in')], true, 'a note of the team answers nobody');
+    is([log('New guest reservation request HM1')], true, 'a booking asked for waits'); is([log('New guest reservation HM1 confirmed'), log('New guest reservation request HM1')], false, 'until it is made'); is([log('Reservation status changed to canceled'), log('New guest reservation request HM1')], false, 'or called off');
+    assert.strictEqual(endOf([log('New guest reservation request HM1')], new Set()).wait, false, 'and where that does not count, for nobody'); is([], false);
+  });
+
+  // A member's own conversations stand in the same list, and the review of a reservation in the conversation about it
+  await test('one list for everybody: a member\'s own conversations among the ones a connection brought in, requests apart, and a review in the conversation about its stay', async () => {
+    const DAY = 86400, NOW = Date.UTC(2026, 11, 27, 18, 0) / 1000, at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51], ['Listings', 53], ['Reservations', 54]]), field: new Map([['MessageAt', 60], ['PartNumber', 61]]) };
+    const rows = [{ intent: 100, kind: 50, source: 7, act: (NOW - 9 * DAY) + ':0', done: false }, { intent: 101, kind: 51, source: 7, act: (NOW - 2 * DAY) + ':0', done: false }, { intent: 102, kind: 51, source: 7, act: (NOW - 400 * DAY) + ':0', done: false }];
+    const q = async (sql, args) => {
+      if (/AS kind,/.test(sql)) return rows.map(r => ({ began: '1.1', ...r }));
+      if (/k\.entity_in = \$3/.test(sql) && args[2] === 53) return [100, 101, 102].map(intent => ({ intent, u: 31 }));
+      if (/k\.entity_in = \$3/.test(sql) && args[2] === 54) return [{ intent_in: 101, entity_in: 77 }, { intent_in: 102, entity_in: 78 }];      // the reservation each review is about
+      if (/l\.entity_in = ANY\(\$1::bigint\[\]\) AND l\.type = \$2 AND l\.intent_in IS NOT NULL/.test(sql)) return [{ entity_in: 77, intent_in: 100 }];      // and the conversation about the same one
+      if (/SELECT id, (hashtag, )?creator, body FROM mench\.intents/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[' + (id === 100 ? '→' : '←') + ' 2026-12-01 10:00 UTC · Guest · Airbnb]\nHello' }));
+      if (/SELECT id, hashtag FROM mench\.intents/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id }));
+      return [];
+    };
+    const own = [{ own: true, key: '5', kind: 'people', top: 40, last: NOW - 60, waits: true, read: false }, { own: true, key: '6', kind: 'ai', top: 41, last: NOW - 30, waits: false, read: true }, { own: true, key: '8', kind: 'people', top: 42, last: NOW - 10, waits: false, read: true, request: true }], who = { 5: '@Ana', 6: '@Robo', 8: '@Stranger' };
+    const mine = { index: async () => ({ rows: own }), dress: async (me, list) => list.map(c => ({ tag: who[c.key], own: true, kind: c.kind, done: !c.waits })), tags: async list => new Map(list.map(c => [c.key, who[c.key]])), forget: () => {} };
+    const inbox = inboxOf({ q, pool: null, pub, engine: { ids: async () => at }, now: () => NOW * 1000, actions: () => told(['review'], NOW - 5 * DAY), own: () => mine, pms: { readable: async () => [{ id: 7, kin: [], handle: 'G', name: 'G' }] } });
+    const me = { id: 1 }, site = { id: 1 }, list = async o => { const r = await inbox.list(site, me, o); return [r.threads.map(t => t.tag), r]; };
+    let [tags, r] = await list({}); assert.deepStrictEqual(tags, ['@Ana', 'T100'], 'a new review makes the conversation about the stay new, and is no row of its own'); assert.deepStrictEqual([r.pending, r.done, r.requests], [2, 2, 1]); assert.deepStrictEqual(r.threads[1].last, { act: { kind: 'review', said: '' } });
+    assert.deepStrictEqual(r.sources.map(s => [s.handle, s.pending, s.done]), [['~people', 1, 0], ['~ai', 0, 1], ['G', 1, 1]]); assert.strictEqual(await inbox.pending(me), 2);
+    assert.deepStrictEqual((await list({ state: 'all' }))[0], ['@Robo', '@Ana', 'T100', 'T102'], 'a review of a stay with no conversation stands by itself'); assert.deepStrictEqual((await list({ state: 'all', source: '~ai' }))[0], ['@Robo']); assert.deepStrictEqual((await list({ state: 'all', source: 'G' }))[0], ['T100', 'T102']);
+    assert.deepStrictEqual((await list({ source: '~requests' }))[0], ['@Stranger'], 'who is not known asks first, and stands in no other list'); assert.deepStrictEqual((await list({ state: 'all', kind: 'GuestReviews' }))[0], ['T101', 'T102'], 'every review, where reviews are asked for');
+    assert.deepStrictEqual((await inbox.list(site, me, { ids: true, state: 'all' })).tags, ['@Robo', '@Ana', 'T100', 'T102']); assert.deepStrictEqual((await list({ state: 'all', group: 'source' }))[1].groups.map(g => [g.key, g.count]), [['~ai', 1], ['~people', 1], ['G', 2]]);
   });
 
   // Only what is about a property Genie is on for
@@ -125,11 +166,11 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
       if (/AS kind,/.test(sql)) return rows.map(r => ({ began: '1.1', ...r }));
       if (/k\.entity_in = \$3/.test(sql)) return [{ intent: 100, u: 31 }, { intent: 101, u: 32 }, { intent: 104, u: 32 }, { intent: 105, u: 31 }];
       if (/SELECT id, handle FROM mench\.entities/.test(sql)) return [{ id: 31, handle: 'S0000000000000a' }];
-      if (/body IS NOT NULL/.test(sql)) return [100, 101, 102, 103].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[← 2026-12-01 10:00 UTC · Guest · Airbnb]\nHi' }));
+      if (/SELECT id, (hashtag, )?creator, body FROM mench\.intents/.test(sql)) return [100, 101, 102, 103].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[← 2026-12-01 10:00 UTC · Guest · Airbnb]\nHi' }));
       return [];
     };
     let on = new Set([31]);
-    const inbox = inboxOf({ q, pool: null, pub, engine: { ids: async () => at }, genie: async () => on, pms: { readable: async () => [{ id: 7, kin: [], handle: 'GuestyCanada', name: 'Guesty Canada' }] } });
+    const inbox = inboxOf({ q, pool: null, pub, engine: { ids: async () => at }, genie: async () => on, now: () => 1700001000 * 1000, actions: () => told(['review'], 1), pms: { readable: async () => [{ id: 7, kin: [], handle: 'GuestyCanada', name: 'Guesty Canada' }] } });
     const me = { id: 1 }, site = { id: 1 };
     let r = await inbox.list(site, me, {});
     assert.deepStrictEqual(r.threads.map(t => t.tag), ['T100', 'T103'], 'the conversation about a Genie property, and the email; not the review of the other property, nor the one about none');

@@ -1,5 +1,5 @@
 // @ts-check
-// App 3898351 on mench.com: Notifications. What a member's phone or computer is told while Mench is not open on it.
+// App 3541686 on mench.com: Messages (@Messages). What a member's phone or computer is told while Mench is not open on it.
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* Web Push, as the standards say it (RFC 8030, 8188, 8291, 8292), with nothing to install and nobody in between but the maker of the browser. A browser its member allows gives an

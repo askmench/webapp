@@ -39,7 +39,7 @@ i.far, i.fas { width: 1.25em; text-align: center; }
 .nav a:hover { background: var(--hover); }
 .nav a[aria-current="page"] { font-weight: 600; }
 .nav .ic, .nav i { font-size: 18px; flex: none; }
-.nav i:not(.nbadge) { width: 20px; text-align: center; }
+.nav i { width: 20px; text-align: center; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 0 18px; border-radius: 999px; font-weight: 700; background: var(--ink); color: var(--bg); }
 .btn:hover { opacity: .88; }
 .btn[disabled] { opacity: .4; cursor: default; }
@@ -1838,35 +1838,18 @@ dd .tterm b { font-weight: 600; }
 .stats .leaf .st:not(:only-child) { padding-right: 0; }
 .stats .leaf .stgo { box-sizing: border-box; width: var(--stend); padding: 6px 16px 6px 0; text-align: right; }
 @media (max-width: 560px) { .stats { --stn: 5.4em; --stp: 4em; } .stats.stadm { --stend: 40px; } .stats .leaf .stgo { padding-right: 12px; } }
-/* read receipts: under the reader's own newest message, once the others in the chat have seen it */
-.msgseen { display: flex; justify-content: flex-end; align-items: center; gap: 5px; margin: 0; padding: 0 16px 8px; font-size: 12.5px; color: var(--muted); }
-.msgseen .ic { width: 12px; height: 12px; }
 
-/* ---------- notifications: the app @Notifications, and the count on its bell ---------- */
+/* ---------- At Work, a tab of Messages: its lines ---------- */
 #nav a, #tabbar a { position: relative; }
-.nbadge { position: absolute; top: 4px; left: 26px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--red); color: #fff; font: 700 11px/18px system-ui, sans-serif; font-style: normal; text-align: center; box-sizing: border-box; }
-.nbadge[hidden] { display: none; }
 .notes { list-style: none; margin: 0; padding: 0; }
 .notes > li { border-bottom: 1px solid var(--line); }
-/* a notification not read yet: its own background and a bar at its edge, in the list and nowhere else. Once read it
-   flashes and settles. */
-.notes li.unread { background: color-mix(in srgb, var(--blue) 13%, transparent); box-shadow: inset 3px 0 0 var(--blue); }
-.notes li.unread.cleared { animation: noteread 1.1s ease-out forwards; }
-@keyframes noteread {
-  0% { background: color-mix(in srgb, var(--blue) 13%, transparent); box-shadow: inset 3px 0 0 var(--blue); }
-  28% { background: color-mix(in srgb, var(--blue) 32%, transparent); box-shadow: inset 3px 0 0 var(--blue); }
-  100% { background: transparent; box-shadow: inset 3px 0 0 transparent; }
-}
 .notes > li > a { display: grid; grid-template-columns: 28px 36px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 12px 16px; }
 .notes > li > a:hover { background: var(--soft); }
 .notes .nic { color: var(--muted); padding-top: 8px; text-align: center; }
-.notes li.unread .nic { color: var(--blue); }
-.notes li.unread.cleared .nic { transition: color 1.1s ease-out; color: var(--muted); }
 .notes .av { width: 36px; height: 36px; }
 .notes .nmid { display: grid; gap: 2px; min-width: 0; padding-top: 2px; }
 .notes .ntext { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notes .nwhen { padding-top: 2px; font-size: 13px; }
-/* At Work, a tab of Notifications */
 .work h2 { margin: 0; padding: 18px 16px 6px; font-size: 17px; }
 .work h2 i { font-style: normal; font-weight: 400; color: var(--muted); }
 .work .notes > li > a { grid-template-columns: 28px minmax(0, 1fr) auto; }
@@ -3127,14 +3110,13 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 
 /* ---------- the number beside each entry of the left menu ----------
    Open, each entry takes the menu's whole width and its number stands at the right edge, plain and gray; what is new
-   (notifications, messages, failing test cases) is an alert. Folded to its icons, the number stands just right of the
-   icon (below). In a phone's bar only what is new is shown. The bell's own badge on the icon is the folded menu's and the bar's. */
+   (messages, failing test cases) is an alert. Folded to its icons, the number stands just right of the
+   icon (below). In a phone's bar only what is new is shown. */
 #nav a { width: 100%; }
 #nav .av { width: 20px; height: 20px; font-size: 10px; }      /* a pinned entity's picture is the size of the icons around it, so its row is as tall as the others */
 .mnum { order: 2; margin-left: auto; padding-left: 8px; color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Every number in the menu is the same quiet gray, a count of what is new included */
 .mnum[hidden] { display: none; }
-#nav .nbadge { display: none; }
 /* Minimized, the number stands just right of the icon, on the icon's own line, in the open menu's gray. Until then it
    was a pill on the icon's top corner. The entries take the minimized menu's whole width, so an entry's hover holds its
    number as the open menu's does, and each icon stays where it stood, centred under the logo. The numbers start at one
@@ -3146,7 +3128,7 @@ body.folded #nav { align-self: stretch; }
 body.folded #nav a { width: 100%; padding-left: 22px; }
 body.folded #nav .mnum { position: absolute; inset: 0 auto 0 42.5px; height: fit-content; margin: auto 0; padding: 0; font-size: min(10.5px, .7em); font-variant-numeric: normal; letter-spacing: -.2px; }
 /* In a phone's bar a count stands on the icon's corner, small enough that three characters (99+) end before the next icon */
-#tabbar .nbadge, #tabbar .mnum.new { position: absolute; top: 3px; left: 50%; margin-left: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px; line-height: 16px; text-align: center; }
+#tabbar .mnum.new { position: absolute; top: 3px; left: 50%; margin-left: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px; line-height: 16px; text-align: center; }
 #tabbar .mnum.new { background: var(--soft); color: var(--ink); }
 
 /* ---------- the left menu, tighter ----------
@@ -4846,6 +4828,8 @@ button.automore:hover { background: none; }
 .chats li.inrow.unread .chatmid b { font-weight: 800; }
 .chats li.inrow:not(.unread) .chatmid b { font-weight: 500; }
 .indot { display: block; width: 8px; height: 8px; margin: 6px 0 0 auto; border-radius: 50%; background: var(--blue); }
+.mhow { margin-top: 6px; color: var(--muted); font-size: 12.5px; } .mhow summary { cursor: pointer; } .mhow p { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 4px 0 0; } .mhow b { font-weight: 600; }
+.mcols.f2 .inrow.unread .chatav { position: relative; } .mcols.f2 .inrow.unread .chatav::after { content: ''; position: absolute; right: 0; top: 0; width: 10px; height: 10px; border: 2px solid var(--bg); border-radius: 50%; background: var(--blue); }      /* (the list folded to its pictures: the dot stands on the picture) */
 .inms { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 3px; }
 .inm { display: inline-flex; align-items: center; gap: 3px; font-style: normal; font-size: 12px; color: var(--muted); }
 .inm svg, .inm i { width: 11px; height: 11px; font-size: 11px; }
@@ -4857,10 +4841,60 @@ button.automore:hover { background: none; }
 .inmanysnooze svg, .inmanysnooze i { width: 13px; height: 13px; color: var(--muted); }
 .inmanysnooze select { padding: 4px 8px; font-size: 13px; }
 @media (max-width: 690px) { .inhead > div.inmenu { flex: 1 1 100%; justify-content: space-between; margin-left: 0; gap: 6px; } .inact { width: 32px; height: 32px; } .inassign { padding-left: 8px; } .inassign select { max-width: 112px; } .indropmenu { right: -4px; max-width: calc(100vw - 24px); } }
-/* the list's tools on two lines: Filters and Select, then Show and Group by side by side */
-.intools { flex-wrap: wrap; }
-.intools .ingroupby { flex: 1 1 calc(50% - 6px); order: 2; }
-.intools > .btn[data-inpickmode] { margin-left: auto; }
+/* the list's tools on one line: whom the conversations are with, the filters, and picking many */
+.intools > select.field { flex: 1 1 auto; min-width: 0; width: 0; padding: 5px 10px; font-size: 14px; }
+/* what was done, between the messages of a conversation: one thin line each, with who can read it, who looked at it and when it was at its end */
+.mact { display: flex; flex-direction: column; gap: 4px; padding: 2px 4px; font-size: 14px; line-height: 1.4; color: var(--muted); }
+.mact[hidden] { display: none; }
+.mactl { display: flex; align-items: flex-start; gap: 8px; }
+.acti { flex: none; display: inline-grid; place-items: center; width: 18px; height: 20px; color: var(--muted); }
+.acti svg.ic, .acti i { width: 14px; height: 14px; font-size: 14px; }
+.acti img, .acti .cve { width: 16px; height: 16px; font-size: 14px; }
+.chatmid small .acti { display: inline; width: auto; height: auto; }
+.chatmid small .acti i { width: auto; font-size: 11px; }
+.mactt { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.mactt b, .mactt i { color: var(--ink); font-weight: 600; font-style: normal; }
+.mactt i { font-weight: 400; }
+.mactt a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.mactt a:hover { text-decoration-color: currentColor; }
+.mact.gone .mactt { text-decoration: line-through; text-decoration-color: var(--line); }
+.mact.gone .mactt .dim { display: inline-block; text-decoration: none; }
+.mactw { margin-left: 26px; padding-left: 10px; border-left: 2px solid var(--line); color: var(--ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.mactb { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 4px 26px; }
+.mfold { padding-left: 30px; }
+.mend { flex: none; display: inline-flex; align-items: center; gap: 1px; min-height: 20px; }
+.mend .msgwhen { display: inline; font-size: 12px; margin-left: 3px; opacity: 1; color: var(--muted); white-space: nowrap; }
+.mend a.msgwhen:hover { text-decoration: underline; }
+.mend .rlock { margin: 0; vertical-align: 0; }
+.bubble .mend { display: flex; justify-content: flex-end; margin-top: 2px; }
+.msg.own .bubble .mend .msgwhen, .msg.own .bubble .mend .rlock { color: #fff; opacity: .85; }
+.msg.own .bubble .mend .rlock:hover, .msg.own .bubble .mend .rlock:focus-visible { background: rgba(255, 255, 255, .2); opacity: 1; }
+.mend .mlock.open { opacity: .5; }
+.rlockbub { white-space: pre-line; }
+.mday { display: flex; justify-content: center; margin: 10px 0 2px; }
+.mday span { padding: 2px 10px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.mnew { display: flex; align-items: center; gap: 10px; margin: 4px 0; color: var(--blue); font-size: 12.5px; font-weight: 700; }
+.mnew::before, .mnew::after { content: ''; flex: 1; border-top: 1px solid color-mix(in srgb, var(--blue) 45%, transparent); }
+.mlong { max-height: 360px; overflow: hidden; }
+.mlong.whole { max-height: none; }
+.mlong.cut { -webkit-mask-image: linear-gradient(#000 calc(100% - 56px), transparent); mask-image: linear-gradient(#000 calc(100% - 56px), transparent); }
+.mall { display: block; margin: 4px 0 2px; font-weight: 600; }
+.mall[hidden] { display: none; }
+.bubble .mword { margin: 8px 0 6px; font-weight: 600; }
+.bubble .mwordb { display: flex; flex-wrap: wrap; gap: 6px; }
+.chathead > a.mback + a { margin-left: 0; }
+.inhead > div:not(.inmenu) { flex: 1 1 130px; }
+.inhead > div:not(.inmenu) > b, .inhead > div:not(.inmenu) > small { overflow: hidden; text-overflow: ellipsis; }
+.inhead > div:not(.inmenu) > b { white-space: nowrap; }
+.indropmenu [role="menuitemradio"][aria-checked="true"] { font-weight: 700; }
+@media (max-width: 690px) {
+  .mact { font-size: 13.5px; padding: 2px 0; }
+  /* an open conversation is the whole page: its own head stands under the logo in place of the app's, and its box right over the bar at the foot */
+  .main:has(.mcols.open) { padding-bottom: calc(52px + env(safe-area-inset-bottom)); }
+  #main:has(> .mcols.open) > .head, #main:has(> .mcols.open) > .apptabs { display: none; }
+  .mcols.open .inhead { position: sticky; top: 50px; }
+  .mcols.open .mmain { min-height: calc(100vh - 102px); min-height: calc(100dvh - 102px); }
+}
 
 /* Task Mapper: the checkouts of the Genie listings beside their cleaning tasks */
 .tm .tmhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 14px 16px 6px; }
@@ -5962,7 +5996,7 @@ button.pmstm { border: 1px solid var(--line); cursor: pointer; } button.pmstm:ho
 .pmstm > .ic, .pmstm > i, .pmstm > svg { flex: none; font-size: 13px; } .pmstm > svg.ic { width: 13px; height: 13px; }
 @media (max-width: 700px) { .cnx .pmslt { grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto 48px 32px; } .pmstm b, .pmstm small { display: none; } .pmstm .pmstn { display: inline; } }
 @media (max-width: 480px) { .cnx .pmslt { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 40px 32px; row-gap: 0; } .pmslt > * { grid-row: 1 / 3; } .pmslt > .pmsst { grid-area: 1 / 2; } .pmslt > .pmstm { grid-area: 2 / 2; justify-self: end; height: 24px; } .pmslt:has(> .pmsst > .pmsok) > .pmstm { grid-area: 1 / 2 / 3; } }
-.hint.nmail { padding: 16px 16px 20px; }      /* the foot of Notifications: which emails they get */
+.hint.nmail { padding: 16px 16px 20px; }      /* the foot of At Work: which emails they get */
 /* Send to a List (page/tolist.js) */
 .tldlg select.field { width: 100%; } .tlwho p { margin: 0 0 6px; } .tlwho ul { margin: 0 0 8px; padding: 0 0 0 18px; color: var(--muted); font-size: 14px; }
 .tlreads summary { cursor: pointer; font-weight: 600; } .tlreads pre { margin: 8px 0 0; padding: 12px 14px; max-height: 260px; overflow: auto; border-radius: 12px; background: var(--soft); font: inherit; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }

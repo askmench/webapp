@@ -1,4 +1,4 @@
-// What this browser does when it is told something while Mench is not open on it (apps/3898351.phone.js on the server). What Mench is, in full: https://mench.com/about
+// What this browser does when it is told something while Mench is not open on it (apps/3541686.phone.js on the server). What Mench is, in full: https://mench.com/about
 'use strict';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));

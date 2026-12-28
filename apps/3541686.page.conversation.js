@@ -1,6 +1,6 @@
   /* The menu over a conversation: on its left, who it is assigned to (where two or more team entities Genie is on for could
-     take it); on its right, compact: read, snooze, priority, star, done; and More, with a summary and a translation made by
-     the member's own AI app. Each is an entity under @MessagesConversationMenu, drawn in its followers' order with its own
+     take it); on its right, compact: read, snooze, priority, star, done; and More, with what it shows (all of it, the messages or the actions alone) and, for one a
+     connection brought in, a summary and a translation made by the member's own AI app. Each is an entity under @MessagesConversationMenu, drawn in its followers' order with its own
      name. */
   const inTr = { key: '', to: null, map: {}, busy: false }, inLangs = { got: null };
   const whenSaid = iso => { const d = new Date(iso), today = new Date(); return d.toLocaleString(undefined, { weekday: d.toDateString() === today.toDateString() ? undefined : 'short', month: Math.abs(d - today) > 6 * 864e5 ? 'short' : undefined, day: Math.abs(d - today) > 6 * 864e5 ? 'numeric' : undefined, hour: 'numeric', minute: '2-digit' }); };
@@ -15,12 +15,13 @@
             : '<form class="insnoozeat" data-insnoozeat="' + tag + '"><label><span>' + said + '</span><input type="datetime-local" name="at" required min="' + esc(new Date(Date.now() - new Date().getTimezoneOffset() * 6e4 + 6e4).toISOString().slice(0, 16)) + '"></label><button class="btn small">' + esc(W('MessagesSnooze')) + '</button></form>').join('') + '</div></span>'
       : k === 'priority' ? btn(r.priority ? 'unpriority' : 'priority', r.priority, 'flag', cover, r.priority ? Tx('SayNotAPriority', "Not a priority") : name)
       : k === 'star' ? btn(r.starred ? 'unstar' : 'star', r.starred, 'star', cover, r.starred ? Tx('SayUnstar', "Unstar") : name)
-      : k === 'done' ? '<button type="button" class="inact indoneb' + (r.done ? ' on' : '') + '" data-indone="' + tag + '" data-on="' + (r.done ? '0' : '1') + '" aria-pressed="' + !!r.done + '" title="' + esc(r.done ? Tx('SayNotDone', "Not done") : name) + '" aria-label="' + esc(r.done ? Tx('SayNotDone', "Not done") : name) + '">' + coverIcon(cover, 'check') + '</button>'
+      : k === 'done' ? (over => '<button type="button" class="inact indoneb' + (over ? ' on' : '') + '" data-indone="' + tag + '" data-on="' + (over ? '0' : '1') + '" aria-pressed="' + over + '" title="' + esc(over ? Tx('SayMarkAsPending', "Mark as pending") : name) + '" aria-label="' + esc(over ? Tx('SayMarkAsPending', "Mark as pending") : name) + '">' + coverIcon(cover, 'check') + '</button>')(!!r.done && !r.snoozed)
       : '<span class="indrop"><button type="button" class="inact" data-indrop="more" aria-haspopup="true" aria-expanded="false" title="' + esc(name) + '" aria-label="' + esc(name) + '">' + coverIcon(cover, 'bars') + '</button><div class="indropmenu wide" role="menu" hidden>'
-          + '<button type="button" role="menuitem" data-insum="' + tag + '">' + pic('MessagesSummarize', 'list-check') + '<span>' + esc(W('MessagesSummarize')) + '</span></button>'
+          + menuChoices('MessagesOnly').map(e => '<button type="button" role="menuitemradio" aria-checked="' + (chatState.only === e.key) + '" data-inonly="' + e.key + '">' + (chatState.only === e.key ? icon('check') : coverIcon(e.cover, 'circle')) + '<span>' + esc(e.name) + '</span></button>').join('')
+          + (r.own ? '' : '<button type="button" role="menuitem" data-insum="' + tag + '">' + pic('MessagesSummarize', 'list-check') + '<span>' + esc(W('MessagesSummarize')) + '</span></button>'
           + '<form class="intrform" data-intr="' + tag + '"><span>' + pic('MessagesTranslate', 'comment') + esc(W('MessagesTranslate')) + '</span><select name="to" aria-label="' + esc(W('MessagesTranslate')) + '">'
             + (inLangs.got && inLangs.got.languages ? inLangs.got.languages.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === ((r.primary || {}).handle || 'English') ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('')
-              : '<option value="' + esc((r.primary || {}).handle || '') + '">' + esc((r.primary || {}).name || Tx('SayEnglish', "{English}")) + '</option>') + '</select><button class="btn small">' + esc(W('MessagesTranslate')) + '</button></form>'
+              : '<option value="' + esc((r.primary || {}).handle || '') + '">' + esc((r.primary || {}).name || Tx('SayEnglish', "{English}")) + '</option>') + '</select><button class="btn small">' + esc(W('MessagesTranslate')) + '</button></form>')
           + (inTr.to ? '<button type="button" role="menuitem" data-inuntr>' + icon('eye-slash') + '<span>' + Hx('SayHideTheTranslation', "Hide the translation") + '</span></button>' : '') + '</div></span>';
     return '<div class="inmenu" data-inmenu="' + tag + '">' + staff + '<span class="inacts" role="toolbar" aria-label="' + esc(W('MessagesConversationMenu')) + '">' + menuChoices('MessagesConversationMenu').map(item).join('') + '</span></div>';
   }
@@ -49,9 +50,10 @@
   }
   document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('[data-ingenie]') || !inGenieSaid) return; const box = document.querySelector('form[data-insend] textarea'); if (!box) return; box.value = inGenieSaid; inDraft.text = inGenieSaid; box.focus(); box.dispatchEvent(new Event('input', { bubbles: true })); });
   const langName = code => { try { return new Intl.DisplayNames([navigator.language || 'en'], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
-  // read, said as soon as a conversation shows, and in the list beside it
+  // read, said as soon as a conversation shows, and in the list beside it. One the member just marked unread stays so until they open it again
   async function inMarkRead(tag) {
-    const row = msgSide.rows.get(tag); if (row) { row.read = true; sideDraw(true, true); }
+    if (chatState.hold === tag) return;
+    const row = msgSide.rows.get(tag); if (row && row.read === false) { row.read = true; sideDraw(true, true); }
     await post('/api/inbox/act', { thread: tag, do: 'read' }).catch(() => null);
   }
   // every language, with the member's primary one first, once
@@ -79,6 +81,7 @@
     }
     const act = t.closest('[data-inact]:not(.indoneb)'), snooze = t.closest('[data-insnooze]'), sum = t.closest('[data-insum]'), to = t.closest('[data-intrto]'), untr = t.closest('[data-inuntr]');
     if (untr) { e.preventDefault(); Object.assign(inTr, { to: null, map: {} }); return render(); }
+    const only = t.closest('[data-inonly]'); if (only) { e.preventDefault(); chatState.only = only.dataset.inonly; return render(); }
     const prim = t.closest('[data-inprimary]');
     if (prim) { e.preventDefault(); prim.disabled = true; const r = await post('/api/inbox/primary', { language: prim.dataset.inprimary }).catch(() => null);
       if (!r || !r.ok) { prim.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
@@ -102,8 +105,9 @@
   // what a mark changes in the list beside, at once, then the conversation drawn again
   function inAfter(tag, what, until) {
     const row = msgSide.rows.get(tag), bx = msgSide.box;
+    chatState.hold = what === 'unread' ? tag : '';
     if (row) {
-      if (what === 'read' || what === 'unread') row.read = what === 'read';
+      if (what === 'read' || what === 'unread') row.read = what === 'read'; if (what === 'unread') row.done = false;
       if (what === 'priority' || what === 'unpriority') row.priority = what === 'priority';
       if (what === 'star' || what === 'unstar') row.starred = what === 'star';
       if (what === 'snooze') { row.snoozed = until; row.done = false; if (chatState.status === 'pending' && bx) { msgSide.rows.delete(tag); bx.pending = Math.max(0, (bx.pending || 0) - 1); bx.done = (bx.done || 0) + 1; } }
@@ -132,17 +136,25 @@
     const row = msgSide.rows.get(sel.dataset.inassign); if (row) row.assigned = sel.value ? { handle: sel.value, name: sel.options[sel.selectedIndex].textContent.split(' · ')[0] } : undefined;
     inAfter(sel.dataset.inassign, what, '');
   });
+  // which day, said for a stay: "Tue, Dec 30"
+  const stayDay = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  // where the stay of a guest's conversation stands today, for its head
+  const staySays = s => { if (!s || !s.sure) return ''; const now = Date.now(), a = Date.parse(s.in), z = Date.parse(s.out), who = s.guests > 1 ? ', ' + Tx('SayGuests4wwl', "{} {guests}", n(s.guests)) : '';
+    return now < a ? Tx('SayArrivesLeaves7wzq', "Arrives {}, leaves {}", stayDay(s.in), stayDay(s.out)) + who : now < z ? Tx('SayStayingUntil6edv', "Staying until {}", stayDay(s.out)) + who : Tx('SayLeft2nst', "Left {}", stayDay(s.out)); };
+  // a conversation starts at its end, and what was being shown or written in the one before is left behind
+  const talkAt = key => { if (chatState.key === key) return; Object.assign(chatState, { key, bottom: true, files: [], reply: null, only: '', hold: '' }); };
+  const backBtn = () => '<a class="btn line small mback" href="' + urlOf('messages') + '" aria-label="' + Hx('SayAllYourConversations', "All your {conversations}") + '">' + icon('arrow-left') + '</a>';
+  const older = (r, key, before) => (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '?before=' + esc(r.older) + '">' + Hx('SayEarlier', "Earlier") + '</a></p>' : '') + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '">' + Hx('SayTheLatest', "The latest") + '</a></p>' : '');
   async function inThreadPage(tag) {
-    const before = new URLSearchParams(location.search).get('before') || '';
-    const r = await get('/api/messages/' + encodeURIComponent('in:' + tag) + (/^\d{1,6}$/.test(before) ? '?before=' + before : ''));
-    const back = '<a class="btn line small mback" href="' + urlOf('messages') + '" aria-label="' + Hx('SayAllYourConversations', "All your {conversations}") + '">' + icon('arrow-left') + '</a>';
+    const before = new URLSearchParams(location.search).get('before') || '', only = chatState.key === 'in:' + tag ? chatState.only : '';
+    const r = await get('/api/messages/' + encodeURIComponent('in:' + tag) + '?' + new URLSearchParams({ ...(/^\d{1,6}$/.test(before) ? { before } : {}), ...(only ? { only } : {}) }));
     if (!r || !r.ok) {
-      const who = await get('/api/messages/' + encodeURIComponent(tag)).catch(() => null); if (who && !who.missing) return chatPage(tag);      // (a chat, by an address from before a person stood there with their @)
-      return '<div class="chathead">' + back + '</div>' + empty(Tx('SayThatConversationCannotBeOpened', "That {conversation} cannot be opened"), Tx('SayItIsNotAmongTheConversationsYourConnectionsB83b1', "It is not among the {conversations} your {connections} brought in."));
+      const who = await get('/api/messages/' + encodeURIComponent(tag)).catch(() => null); if (who && who.ok) return talkPage(tag);      // (a chat, by an address from before a person stood there with their @)
+      return '<div class="chathead">' + backBtn() + '</div>' + empty(Tx('SayThatConversationCannotBeOpened', "That {conversation} cannot be opened"), Tx('SayItIsNotAmongTheConversationsYourConnectionsB83b1', "It is not among the {conversations} your {connections} brought in."));
     }
     document.title = r.title + ' | ' + W('Messages');
-    const key = 'in:' + r.tag; chatSaid(key);
-    if (chatState.key !== key) { chatState.key = key; chatState.bottom = true; chatState.files = []; chatState.reply = null; }
+    const key = 'in:' + r.tag; chatSaid(key); talkAt(key);
+    const look = !r.read || r.look; if (chatState.hold !== r.tag) r.read = true;      // (shown, it is read: said below as soon as it is on the page)
     // a thread of texts, calls or chat messages is answered from here, through the number it runs through
     // (a conversation a PMS brought in is answered too, sent through that PMS the way the guest last wrote, or another way chosen
     // here)
@@ -150,27 +162,27 @@
     if (inDraft.key !== key) { inDraft.key = key; inDraft.text = ''; inDraft.way = ''; }
     const ways = (a && a.ways) || [], wayNow = ways.some(w => w.key === inDraft.way) ? inDraft.way : ways.length ? ways[0].key : '';
     // opened: read, said once, as soon as it shows
-    ready = () => { if (chatState.bottom) chatToEnd(); if (!r.read) inMarkRead(r.tag); if (!inLangs.got) inLanguages().then(() => { const sel = document.querySelector('.intrform select'); if (sel && sel.options.length < 2 && inLangs.got && inLangs.got.languages) { const first = (r.primary || {}).handle || 'English'; sel.innerHTML = inLangs.got.languages.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === first ? ' selected' : '') + '>' + esc(x.name) + '</option>').join(''); } }); };
+    ready = () => { if (chatState.bottom) chatToEnd(); if (look) inMarkRead(r.tag); if (!inLangs.got) inLanguages().then(() => { const sel = document.querySelector('.intrform select'); if (sel && sel.options.length < 2 && inLangs.got && inLangs.got.languages) { const first = (r.primary || {}).handle || 'English'; sel.innerHTML = inLangs.got.languages.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === first ? ' selected' : '') + '>' + esc(x.name) + '</option>').join(''); } }); };
     if (inTr.key !== key) Object.assign(inTr, { key, to: null, map: {}, busy: false });
     else if (inTr.to) { const again = await get('/api/inbox/translation?thread=' + encodeURIComponent(r.tag) + '&to=' + encodeURIComponent(inTr.to.handle)).catch(() => null); if (again && again.ok) inTr.map = again.messages || {}; }
-    const tr = inTr.to ? inTr.map : {};
-    // (a message here is not reported as seen, as one of a chat is: nobody waits for a receipt, and every one would be a chain)
+    const tr = inTr.to ? inTr.map : {}, lock = { who: [Tx('SayWhoeverMade2r0l', "whoever made {}", (r.readers || [])[0] || r.source.name)], in: (r.readers || []).slice(1) };
+    // (a message here is not reported as seen, as one of a chat is: whoever opened the conversation read it, and that is what its eye says)
     const msg = m => '<li class="msg' + (m.way === 'out' ? ' own' : m.way === 'note' ? ' note' : '') + '" data-inmid="' + esc(m.tag) + '"><div class="bubble"><b class="msgby">' + (m.by ? '<a href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + esc(m.who || m.by.name) + '</a>' : esc(m.who || r.source.name)) + '</b>'
-      + '<p class="intext">' + esc(m.text) + '</p>' + (tr[m.tag] && tr[m.tag] !== m.text ? '<p class="intrans" lang="' + esc(inTr.to.code || '') + '">' + icon('comment') + '<span>' + esc(tr[m.tag]) + '</span></p>' : '') + '<a class="msgwhen" href="/' + esc(m.tag) + '" title="' + esc(m.time ? new Date(m.time).toLocaleString() : '') + '">' + esc(m.via ? m.via + ' · ' : '') + (m.time ? ago(m.time) : '') + '</a></div></li>';
-    return '<div class="chathead inhead">' + back + '<a class="chatav insrc" href="/@' + esc(r.source.handle) + '" data-glance="@' + esc(r.source.handle) + '">' + coverIcon(r.source.cover, 'comment') + '</a><div><b>' + esc(r.title) + '</b><small class="dim">' + esc(r.source.name) + ' · ' + (r.count === 1 ? Hx('Say1Message5257', "1 {message}") : Hx('SayMessages9zej', "{} {messages}", n(r.count))) + '</small></div>'
+      + '<p class="intext">' + esc(m.text) + '</p>' + (tr[m.tag] && tr[m.tag] !== m.text ? '<p class="intrans" lang="' + esc(inTr.to.code || '') + '">' + icon('comment') + '<span>' + esc(tr[m.tag]) + '</span></p>' : '') + itemEnd({ ...m, lock }, m.time, '/' + m.tag, m.via ? m.via + ' · ' : '') + '</div></li>';
+    const stay = staySays(r.stay);
+    return '<div class="chathead inhead">' + backBtn() + '<a class="chatav insrc" href="/@' + esc(r.source.handle) + '" data-glance="@' + esc(r.source.handle) + '">' + coverIcon(r.source.cover, 'comment') + '</a><div><b>' + esc(r.title) + '</b><small class="dim">' + (stay ? esc(stay) + ' · ' : '') + esc(r.source.name) + '</small></div>'
       + inMenu(r) + '</div>' + inAside(r)
       + (r.about.length || (a && a.member) ? '<p class="inabout">' + r.about.map(a => '<a class="pmschip" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + coverIcon(a.cover, 'cube') + esc(a.name) + '</a>').join('')
         // whoever wrote in from a number a member of Mench signs in with: said here, looked up now and kept nowhere
         + (a && a.member ? '<a class="pmschip" href="/@' + esc(a.member.handle) + '" data-glance="@' + esc(a.member.handle) + '">' + coverIcon(a.member.cover, 'user') + Hx('SayOnMench55dy', "On {Mench}: {}", '<b>' + esc(a.member.name) + '</b>') + '</a>' : '') + '</p>' : '')
-      + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '?before=' + esc(r.older) + '">' + Hx('SayEarlierMessages', "Earlier {messages}") + '</a></p>' : '')
-      + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '">' + Hx('SayTheLatestMessages', "The latest {messages}") + '</a></p>' : '')
-      + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">' + Hx('SayNothingHasBeenSaidInItYet59wn', "Nothing has been said in it yet.") + '</p>')
+      + older(r, key, before)
+      + (r.items.length ? '<ol class="msgs">' + itemsHtml(r.items.map(x => x.type === 'act' ? { ...x, lock } : x), msg, r.fresh) + '</ol>' : '<p class="dim chatfirst">' + Hx('SayNothingHasBeenSaidInItYet59wn', "Nothing has been said in it yet.") + '</p>')
       + (can.text ? '<form class="insend" data-insend="' + esc(r.tag) + '"><textarea class="field" name="text" rows="2" maxlength="' + esc(a.most || 1600) + '" placeholder="' + (r.kind === 'PMSWhatsApp' ? Hx('SayWriteAWhatsAppMessage2249', "Write {a WhatsApp} {message}") : r.kind === 'Conversations' ? Hx('SayWriteAnAnswer', "Write an answer") : Hx('SayWriteAText', "Write a text")) + '" aria-label="' + Hx('SayYourAnswer', "Your answer") + '" required>' + esc(inDraft.text) + '</textarea>'
           + '<div class="insendrow"><span class="dim">' + icon('lock') + ' ' + Hx('SaySentThroughAndWrittenHereAsYourIntentReadOnl1gch', "Sent through {} and written here as your {intent}, read only by the {members} of this {connection}.", '<b>' + esc(a.through || r.source.name) + '</b>') + (a.assistant ? ' ' + icon('robot') + ' ' + Hx('SayAnAIAssistantAnswersThisNumberToo253o', "An AI assistant answers this number too.") : '') + '</span>'
           + (ways.length > 1 ? '<label class="insway"><span class="dim">' + Hx('SaySendBy', "Send by") + '</span><select name="way" class="field" aria-label="' + Hx('SaySendBy', "Send by") + '">' + ways.map(w => '<option value="' + esc(w.key) + '"' + (w.key === wayNow ? ' selected' : '') + '>' + esc(w.name) + '</option>').join('') + '</select></label>' : '')
-          + (can.call ? '<button type="button" class="btn small line" data-incall=""' + esc(r.tag) + '" data-with="' + esc(a.with || '') + '">' + pic('PMSCall', 'microphone') + '<span>' + esc(W('PMSCall')) + '</span></button>' : '')
+          + (can.call ? '<button type="button" class="btn small line" data-incall="' + esc(r.tag) + '" data-with="' + esc(a.with || '') + '">' + pic('PMSCall', 'microphone') + '<span>' + esc(W('PMSCall')) + '</span></button>' : '')
           + '<button type="submit" class="btn small">' + pic('PMSSendMessage', 'arrow-right') + '<span>' + esc(W('PMSSendMessage')) + '</span></button></div></form>'
-        : '<div class="inreply"><p class="dim">' + icon('lock') + ' ' + (a ? Hx('SayPrivateReadByWhoeverMadeThisConnectionAndThe6a7l', "Private: read by whoever made this {connection} and the {members} of its {space}.") + (a.why ? ' ' + esc(a.why) + '.' : '') : Hx('SayPrivateReadByWhoeverMadeThisConnectionAndThe0z8k', "Private: read by whoever made this {connection} and the {members} of its {space}. It is answered where it came from for now: answering from here is not built yet.")) + '</p>' + inDoneBtn(r.tag, r.done) + '</div>');
+        : '<div class="inreply"><p class="dim">' + icon('lock') + ' ' + (a ? Hx('SayPrivateReadByWhoeverMadeThisConnectionAndThe6a7l', "Private: read by whoever made this {connection} and the {members} of its {space}.") + (a.why ? ' ' + esc(a.why) + '.' : '') : Hx('SayPrivateReadByWhoeverMadeThisConnectionAndThe0z8k', "Private: read by whoever made this {connection} and the {members} of its {space}. It is answered where it came from for now: answering from here is not built yet.")) + '</p>' + inDoneBtn(r.tag, r.done && !r.snoozed) + '</div>');
   }
   // what is being written in answer to a thread, kept while the page is open: drawing the page again does not lose it
   const inDraft = { key: '', text: '', way: '' };
@@ -243,11 +255,11 @@
     const mine = msgSide.turn = (msgSide.turn || 0) + 1, fresh = msgSide.sig !== inSig();
     const side = document.querySelector('#main .mside'), into = side && side.querySelector('.inlist');
     if (into && fresh) into.classList.add('reading');
-    const [list, box] = await Promise.all([ask('/api/messages'), ask(inboxUrl())]);
+    const box = await ask(inboxUrl());
     if (mine !== msgSide.turn) return;
     if (into) into.classList.remove('reading');
-    if (!list || !list.chats) return toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    sideTake(list, box);
+    if (!box || !box.threads) return toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    sideTake(box); menuPaint();
     if (fresh && side) side.scrollTop = 0;
     sideDraw(true, true);
   }
@@ -255,7 +267,7 @@
   // which source, which status, the filters and the grouping
   document.addEventListener('change', e => {
     const t = e.target; if (!t.closest || !t.closest('#main .mside .intop')) return;
-    if (t.matches('select[data-insrc]')) { chatState.source = t.value; chatState.requests = false; }
+    if (t.matches('select[data-insrc]')) chatState.source = t.value;
     else if (t.matches('select[data-ingroup]')) chatState.group = t.value;
     else if (t.matches('select[data-indate]')) { chatState.date = t.value; if (t.value === 'between' && !chatState.from) { const d = new Date(); chatState.from = ymdOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 29)); chatState.to = ymdOf(d); } }
     else if (t.matches('input[data-infrom]')) chatState.from = t.value;
@@ -315,7 +327,7 @@
     const st = t.closest('[data-instate]'), done = t.closest('[data-indone]'), more = t.closest('[data-inmore]'), box = t.closest('[data-inpick]'), gbox = t.closest('[data-ingpick]');
     if (st) { chatState.status = st.dataset.instate; return msgRedraw(); }
     if (t.closest('[data-inpanel]')) { chatState.panel = !chatState.panel; return toolsDraw(); }
-    if (t.closest('[data-inclear]')) { Object.assign(chatState, { date: '', from: '', to: '', kind: '', listing: '', assignee: '' }); return msgRedraw(); }
+    if (t.closest('[data-inclear]')) { Object.assign(chatState, { date: '', from: '', to: '', kind: '', listing: '', assignee: '', mark: '' }); return msgRedraw(); }
     const many = t.closest('[data-inmany]'); if (many) return inMany(many.dataset.inmany, {});
     if (t.closest('[data-inpickmode]')) { chatState.pick = !chatState.pick; if (!chatState.pick) chatState.picked.clear(); return sideDraw(true, true); }
     if (t.closest('[data-inunpick]')) { chatState.picked.clear(); return sideDraw(true, true); }
@@ -354,79 +366,59 @@
     }
     if (more) return sideMore(more);
   });
-  // the button over a thread that says it is done turns as soon as it is pressed, wherever it is
+  // Done, said over a conversation: the next one that waits opens in its place, and on a phone the list. The word can be taken back for as long as it stands at the foot of the page
   document.addEventListener('click', async e => {
     const over = e.target.closest && e.target.closest('#main .mmain .indoneb[data-indone]'); if (!over || over.disabled) return;
     over.disabled = true;
     const on = over.dataset.on === '1', tag = over.dataset.indone, r = await post('/api/inbox/done', { thread: tag, done: on }).catch(() => null);
     if (!r || !r.ok) { over.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    toast(on ? Tx('SayMarkedAsDone', "Marked as done") : Tx('SayPendingAgain', "Pending again"));
-    const row = msgSide.rows.get(tag), bx = msgSide.box;
-    if (row) { row.snoozed = undefined; if (chatState.status === 'all') row.done = on; else if ((chatState.status === 'done') !== on) msgSide.rows.delete(tag); }
-    if (bx) { bx.pending = Math.max(0, (bx.pending || 0) + (on ? -1 : 1)); bx.done = Math.max(0, (bx.done || 0) + (on ? 1 : -1)); }
-    sideDraw(true, true); render();
+    const row = msgSide.rows.get(tag), bx = msgSide.box, order = [...msgSide.rows.keys()], at = order.indexOf(tag), next = on && chatState.status === 'pending' && at >= 0 ? order[at + 1] || order[at - 1] || '' : null;
+    if (row) { row.snoozed = undefined; if (on) row.read = true; if (chatState.status === 'all') row.done = on; else if ((chatState.status === 'done') !== on) msgSide.rows.delete(tag); }
+    if (bx) { bx.pending = Math.max(0, (bx.pending || 0) + (on ? -1 : 1)); bx.done = Math.max(0, (bx.done || 0) + (on ? 1 : -1)); partNums.talks = chatState.status === 'pending' && !chatState.source && !inFilters() ? bx.pending : partNums.talks; }
+    sideDraw(true, true); menuPaint();
+    if (!on) { toast(Tx('SayPendingAgain', "Pending again")); return render(); }
+    const side = document.querySelector('#main .mside'), beside = side && getComputedStyle(side).display !== 'none', here = location.pathname;
+    toast(Tx('SayMarkedAsDone', "Marked as done"), async () => { const back = await post('/api/inbox/done', { thread: tag, done: false }).catch(() => null); if (!back || !back.ok) return toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); toast(Tx('SayPendingAgain', "Pending again")); msgRedraw(); if (decodeURIComponent(location.pathname) === decodeURIComponent(here)) render(); else go(here); }, Tx('SayUndo', "Undo"));
+    if (!beside) return go(urlOf('messages'));
+    return next ? go(tagHref(next)) : next === '' ? go(urlOf('messages')) : render();
   });
-  // A conversation with an AI app: the member's questions on the right, its answers on the left, each marked private or
-  // public; a public one is an intent anyone can open. Writing here asks it in private, as a message to it alone.
-  async function aiThreadPage(handle) {
-    const before = new URLSearchParams(location.search).get('before') || '';
-    const r = await get('/api/messages/' + encodeURIComponent('ai:' + handle) + (/^\d{1,18}$/.test(before) ? '?before=' + before : ''));
-    const back = '<a class="btn line small mback" href="' + urlOf('messages') + '" aria-label="' + Hx('SayAllYourConversations', "All your {conversations}") + '">' + icon('arrow-left') + '</a>';
-    if (!r || r.missing) return '<div class="chathead">' + back + '</div>' + empty(Tx('SayThatConversationCannotBeOpened', "That {conversation} cannot be opened"), Tx('SayNoAIModelIsCalled4j29', "No {AI model} is called @{}.", handle));
-    document.title = r.app.name + ' | ' + W('Messages');
-    const key = 'ai:' + r.app.handle; chatSaid(key);
-    if (chatState.key !== key) { chatState.key = key; chatState.bottom = true; chatState.files = []; }
-    ready = () => { const box = $('chatbox'); if (box) { box.value = chatDraft.get(key) || ''; chatGrow(box); } drawChatFiles(); if (chatState.bottom) chatToEnd(); };
-    const msg = m => { const body = rich((m.title ? m.title + '\n' : '') + String(m.text || ''), m.known, m.files, 'task');      // read as a conversation: the lines that only wire an intent (its ideas, the intent it answers) are left out; the intent itself has them all
-      return '<li class="msg' + (m.mine ? ' own' : '') + '" data-mid="' + esc(m.hashtag) + '">' + (!m.mine ? '<a class="msgav" href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + avatar(m.by) + '</a>' : '')
-        + '<div class="bubble">' + (!m.mine ? '<b class="msgby">' + esc(m.by.name || m.by.handle) + '</b>' : '')
-        + (m.closed ? '<p class="dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</p>' : body.html + mediaOf({ files: body.media }, body.media))
-        + '<a class="msgwhen" href="/' + esc(m.hashtag) + '" title="' + esc(new Date(m.time).toLocaleString()) + '">' + (m.public ? icon('hashtag') + ' ' + Hx('SayPublicIntent52wg', "Public {intent} ·") + ' ' : icon('lock') + ' ') + ago(m.time) + '</a></div></li>'; };
-    return '<div class="chathead">' + back + '<a href="/@' + esc(r.app.handle) + '" data-glance="@' + esc(r.app.handle) + '">' + avatar(r.app) + '</a><div><b>' + esc(r.app.name) + ' <i class="aitag">' + Hx('SayAI7ibg', "AI") + '</i></b><small class="dim">' + Hx('SayYourQuestionsToAndItsAnswersPrivateAndPublic3rkq', "Your questions to @{} and its answers, private and public", esc(r.app.handle)) + '</small></div></div>'
-      + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '?before=' + esc(r.older) + '">' + Hx('SayEarlier', "Earlier") + '</a></p>' : '')
-      + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '">' + Hx('SayTheLatest', "The latest") + '</a></p>' : '')
-      + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">' + Hx('SayNothingYetAskSomething398w', "Nothing yet. Ask @{} something.", esc(r.app.handle)) + '</p>')
-      + (r.connected ? '<form class="chatsend" data-chatsend="' + esc(r.app.handle) + '"><div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="' + Hx('SayAPhotoOrAVideo', "A photo or a video") + '" aria-label="' + Hx('SayAddAPhotoOrAVideo', "Add a photo or a video") + '">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>'
-          + '<textarea id="chatbox" rows="1" placeholder="' + Hx('SayAskPrivately2bo6', "Ask @{}, privately", esc(r.app.handle)) + '" aria-label="' + Hx('SayAPrivateQuestionTo2mdi', "A private question to {}", esc(r.app.name)) + '"></textarea><button class="btn small">' + Hx('SaySend', "Send") + '</button></div><p class="dim" data-msg aria-live="polite"></p></form>'
-        : '<p class="note dim chatfirst">' + icon('lock') + ' ' + Hx('SayFollowAndConnectYourOwnKeyToAskItHere0u96', "Follow @{} and connect your own key to ask it here.", esc(r.app.handle)) + ' <a class="at" href="/@' + esc(r.app.handle) + '">@' + esc(r.app.handle) + '</a></p>');
-  }
-  async function chatPage(key) {
-    const before = new URLSearchParams(location.search).get('before') || '';
-    const r = await get('/api/messages/' + key.split('+').map(encodeURIComponent).join('+') + (/^\d{1,18}$/.test(before) ? '?before=' + before : ''));
-    const back = '<a class="btn line small mback" href="' + urlOf('messages') + '" aria-label="' + Hx('SayAllYourConversations', "All your {conversations}") + '">' + icon('arrow-left') + '</a>';
-    if (r && r.aiThread) return aiThreadPage(r.aiThread);
-    if (!r || r.missing) return '<div class="chathead">' + back + '</div>' + empty(Tx('SayThatChatCannotBeOpened', "That chat cannot be opened"), r && r.missing ? Tx('SayIsNotOnMench0yjo', "@{} is not on {Mench}.", (r.missing.join(', @'))) : Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    const others = r.members.filter(u => u.id !== ME.id), group = others.length > 1;
-    document.title = (others.length ? others.map(u => u.name || u.handle).join(', ') : ME.name) + ' | ' + W('Messages');
-    if (chatState.key !== r.key) { chatState.key = r.key; chatState.bottom = true; chatState.files = []; chatState.reply = null; }
-    chatLooked(r.key, r.messages);
-    chatSaid(r.key);
-    ready = () => { const box = $('chatbox'); if (box) { box.value = chatDraft.get(r.key) || ''; chatGrow(box); } drawChatFiles(); if (chatState.bottom) chatToEnd(); };
+  // what an AI model's answer says of itself (what it took, how it was answered), folded under its words; without the counts a member chose not to be shown (AI Settings)
+  const howSays = how => { const hides = new Set(ME.hides || []), list = (how || []).filter(([h]) => !hides.has(h.toLowerCase())); return !list.length ? '' : '<details class="mhow"><summary>' + Hx('SayHowItWasAnswered', "How it was answered") + '</summary><p>' + list.map(([, name, says]) => '<span>' + esc(name) + ' <b>' + esc(says) + '</b></span>').join('') + '</p></details>'; };
+  /* A conversation of the member's own, with a person, a few people, an AI model, a space or an app: what was said in bubbles, the reader's own on the right, and what was done between
+     them (apps/3541686.page.actions.js). The box at its end always writes to them in private; an intent anyone can read is answered on its own page. */
+  async function talkPage(who) {
+    const before = new URLSearchParams(location.search).get('before') || '', only = chatState.key.toLowerCase() === who.toLowerCase() ? chatState.only : '';
+    const r = await get('/api/messages/' + who.split('+').map(encodeURIComponent).join('+') + '?' + new URLSearchParams({ ...(/^\d{1,18}$/.test(before) ? { before } : {}), ...(only ? { only } : {}) }));
+    if (!r || !r.ok) return '<div class="chathead">' + backBtn() + '</div>' + empty(Tx('SayThatChatCannotBeOpened', "That chat cannot be opened"), r && r.missing ? Tx('SayIsNotOnMench0yjo', "@{} is not on {Mench}.", (r.missing.join(', @'))) : Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
+    const key = r.tag.replace(/@/g, ''), group = r.with.length > 1, ai = r.kind === 'ai', self = r.kind === 'self', one = r.with[0] || ME, handle = esc(one.handle), many = group || r.space;
+    document.title = r.title + ' | ' + W('Messages');
+    talkAt(key); chatSaid(key); const look = !!r.tag && (!r.read || r.look); if (chatState.hold !== r.tag) r.read = true;
+    ready = () => { const box = $('chatbox'); if (box) { box.value = chatDraft.get(key) || ''; chatGrow(box); } drawChatFiles(); longFit(); if (chatState.bottom) chatToEnd(); if (look) inMarkRead(r.tag); };
     const msg = m => {
       const drop = m.answers ? new Set(['+#' + m.answers.hashtag.toLowerCase()]) : null;      // the line that names the message it answers is shown as the quote above it
-      const body = rich((m.title && !(drop && drop.has(m.title.toLowerCase())) ? m.title + '\n' : '') + String(m.text || ''), m.known, m.files, m.task ? 'task' : 'chat', drop);      // a task in a chat reads as it does in the task app, which it opens in
-      const snip = [m.title || '', ...String(m.text || '').split('\n')].filter(l => !/^\s*[;+][@#]/.test(l)).join(' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-      return '<li class="msg' + (m.mine ? ' own' : '') + '" data-mid="' + esc(m.hashtag) + '" data-mby="' + esc(m.by.name || m.by.handle) + '" data-msnip="' + esc(snip || Tx('SayAPhotoOrAVideo', "A photo or a video")) + '">' + (group && !m.mine ? '<a class="msgav" href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + avatar(m.by) + '</a>' : '')
-        + '<div class="bubble">' + (group && !m.mine ? '<b class="msgby">' + esc(m.by.name || m.by.handle) + '</b>' : '')
+      const body = rich((m.title && !(drop && drop.has(m.title.toLowerCase())) ? m.title + '\n' : '') + String(m.text || ''), m.known, m.files, ai || m.task ? 'task' : 'chat', drop);      // (with an AI model, and of a task, the lines that only wire an intent are left out: its ideas, the intent it answers. The intent itself has them all)
+      const snip = [m.title || '', ...String(m.text || '').split('\n')].filter(l => !/^\s*[;+][@#]/.test(l)).join(' ').replace(/\s+/g, ' ').trim().slice(0, 120), named = (many || ai) && !m.mine;
+      return '<li class="msg' + (m.mine ? ' own' : '') + '" data-mid="' + esc(m.hashtag) + '" data-mby="' + esc(m.by.name || m.by.handle) + '" data-msnip="' + esc(snip || Tx('SayAPhotoOrAVideo', "A photo or a video")) + '">' + (named ? '<a class="msgav" href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + avatar(m.by) + '</a>' : '')
+        + '<div class="bubble">' + (named ? '<b class="msgby">' + esc(m.by.name || m.by.handle) + '</b>' : '')
         + (m.answers ? '<button type="button" class="msgq" data-mgo="' + esc(m.answers.hashtag) + '"><b>' + esc(m.answers.name) + '</b><span>' + esc(m.answers.text) + '</span></button>' : '')
-        + (m.closed ? '<p class="dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</p>' : (m.task ? '<a class="msgtask" href="' + esc(appOn('tasks', m.hashtag)) + '">' + pic('tasks', 'list-check') + esc(W('todo')) + '</a>' : '') + body.html + mediaOf({ files: body.media }, body.media))
-        + '<a class="msgwhen" href="/' + esc(m.hashtag) + '" title="' + esc(new Date(m.time).toLocaleString()) + '">' + ago(m.time) + '</a>'
-        + reactsOf(m.reactions) + '</div>'
-        + (m.closed ? '' : '<span class="msgacts"><button type="button" data-mreply aria-label="' + Hx('SayAnswerThisMessage', "Answer this {message}") + '" title="' + Hx('SayAnswerThisMessage', "Answer this {message}") + '">' + icon('comment') + '</button><button type="button" data-mreact aria-haspopup="menu" aria-label="' + Hx('SayReactWithAnEmoji', "React with an emoji") + '" title="' + Hx('SayReactWithAnEmoji', "React with an emoji") + '">' + icon('face-smile') + '</button></span>')
+        + (m.closed ? '<p class="dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</p>' : (m.task ? '<a class="msgtask" href="' + esc(appOn('tasks', m.hashtag)) + '">' + pic('tasks', 'list-check') + esc(W('todo')) + '</a>' : '') + (ai ? '<div class="mlong">' : '') + body.html + mediaOf({ files: body.media }, body.media) + (ai ? '</div><button type="button" class="linkbtn mall" data-mall hidden>' + Hx('SayShowAllOfIt', "Show all of it") + '</button>' + howSays(m.how) : ''))
+        + (m.asked && m.asked.length ? askedOf({ id: m.id, asked: m.asked }) : '') + (m.half ? '<p class="mword">' + Hx('SayItBrokeOffBeforeItsEndOnlyYouReadWhatCameOfI3gk4', "It broke off before its end. Only you read what came of it.") + '</p><p class="mwordb">' + halfBtns(m.hashtag) + '</p>' : '') + (m.price ? '<p class="mword">' + aiMany(m.price.models, m.price.cost) + '</p><p class="mwordb">' + sureBtns(m.hashtag) + '</p>' : '')
+        + itemEnd(m, m.time, '/' + m.hashtag) + reactsOf(m.reactions) + '</div>'
+        + (m.closed || ai ? '' : '<span class="msgacts"><button type="button" data-mreply aria-label="' + Hx('SayAnswerThisMessage', "Answer this {message}") + '" title="' + Hx('SayAnswerThisMessage', "Answer this {message}") + '">' + icon('comment') + '</button><button type="button" data-mreact aria-haspopup="menu" aria-label="' + Hx('SayReactWithAnEmoji', "React with an emoji") + '" title="' + Hx('SayReactWithAnEmoji', "React with an emoji") + '">' + icon('face-smile') + '</button></span>')
         + '</li>';
     };
     // a request: said above the chat, with the two answers to it
     const asking = !r.request ? '' : '<div class="chatask" role="status">' + pic('MessageRequests', 'comment') + '<span><b>@' + esc(r.request.from) + '</b> ' + Hx('SayIsNotSomeoneYouFollowAcceptToKeepThisChatWit31v6', "is not someone you follow. Accept to keep this chat with your {messages}. Answering accepts it too.") + '</span>'
       + '<span class="row"><button type="button" class="btn small" data-maccept="' + esc(r.request.from) + '">' + Hx('SayAccept', "Accept") + '</button><button type="button" class="btn line small" data-mblock="' + esc(r.request.from) + '">' + Hx('SayBlock', "Block") + '</button></span></div>';
-    return '<div class="chathead">' + back + others.slice(0, 4).map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u) + '</a>').join('') + '<div><b>' + (others.length ? people(others) : Hx('SayIntentsToYourself', "{Intents} to yourself")) + '</b><small class="dim">'
-        + icon('lock') + ' ' + Hx('SayPrivateOnlyCanReadThisChat0epm', "Private: only {} can read this chat", (others.length ? Hx('SayYouAnd3nfc', "you and {}", (group ? Hx('SayThesePeople3vyy', "these {} people", others.length) : '@' + esc(others[0].handle))) : Hx('SayYou8pmq', "you"))) + '</small></div></div>'
-      + asking
-      + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(r.key)) + '?before=' + esc(r.older) + '">' + Hx('SayEarlierMessages', "Earlier {messages}") + '</a></p>' : '')
-      + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(r.key)) + '">' + Hx('SayTheLatestMessages', "The latest {messages}") + '</a></p>' : '')
-      + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">' + Hx('SayNothingHereYetWriteTheFirstMessage54s0', "Nothing here yet. Write the first {message}.") + '</p>')
-      + (r.seen && r.seen.length ? '<p class="msgseen">' + icon('check') + (group ? Hx('SaySeenBy7kt7', "Seen by {}", (r.seen.map(h => '@' + esc(h)).join(', '))) : Hx('SaySeen', "Seen")) + '</p>' : '')
-      + '<form class="chatsend" data-chatsend="' + esc(r.key) + '"><div id="chatre" class="chatre"' + (chatState.reply ? '' : ' hidden') + '>' + chatReHtml() + '</div><div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="' + Hx('SayAPhotoOrAVideo', "A photo or a video") + '" aria-label="' + Hx('SayAddAPhotoOrAVideo', "Add a photo or a video") + '">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>'
-      + '<textarea id="chatbox" rows="1" placeholder="' + Hx('SayAMessage', "{A message}") + '" aria-label="' + Hx('SayAMessageTo8mcq', "{A message} to {}", (esc(others.length ? people(others) : Tx('SayYourself60d3', "yourself")))) + '"></textarea><button class="btn small">' + Hx('SaySend', "Send") + '</button></div><p class="dim" data-msg aria-live="polite"></p></form>';
+    const says = self ? Hx('SayWhatOnlyYouCanRead', "What only you can read") : group ? Hx('SayOnlyYouAndThesePeopleReadWhatIsWrittenHere68s5', "Only you and these {} people read what is written here", r.with.length) : r.app ? Hx('SayWhatItDidForYouByItself', "What it did for you by itself") : ai ? Hx('SayWhatYouAskedWhatItAnsweredAndWhatItDid3yad', "What you asked @{}, what it answered, and what it did", handle) : r.space ? Hx('SayWhatIsWrittenHereIsReadByWhoeverIsInThisSpac23wj', "What is written here is read by whoever is in this {space}") : '@' + handle;
+    const faces = (self ? [ME] : r.with).slice(0, 4).map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u) + '</a>').join('');
+    const box = r.app ? '<p class="dim chatfirst">' + Hx('SayNobodyReadsWhatWouldBeWrittenHereWorksByItse5m4u', "Nobody reads what would be written here: {} works by itself. Change what it does in {}.", esc(one.name), '<a class="at" href="/' + handle + '">' + esc(one.name) + '</a>') + '</p>'
+      : ai && !r.connected ? '<p class="note dim chatfirst">' + icon('lock') + ' ' + Hx('SayFollowAndConnectYourOwnKeyToAskItHere0u96', "Follow @{} and connect your own key to ask it here.", handle) + ' <a class="at" href="/@' + handle + '">@' + handle + '</a></p>'
+      : '<form class="chatsend" data-chatsend="' + esc(key || ME.handle) + '"><div id="chatre" class="chatre"' + (chatState.reply ? '' : ' hidden') + '>' + chatReHtml() + '</div><div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="' + Hx('SayAPhotoOrAVideo', "A photo or a video") + '" aria-label="' + Hx('SayAddAPhotoOrAVideo', "Add a photo or a video") + '">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>'
+        + '<textarea id="chatbox" rows="1" placeholder="' + (ai ? Hx('SayAskPrivately2bo6', "Ask @{}, privately", handle) : Hx('SayWriteToPrivately1080', "Write to {}, privately", esc(self ? Tx('SayYourself60d3', "yourself") : r.title))) + '" aria-label="' + Hx('SayAMessageTo8mcq', "{A message} to {}", esc(self ? Tx('SayYourself60d3', "yourself") : r.title)) + '"></textarea><button class="btn small">' + Hx('SaySend', "Send") + '</button></div><p class="dim" data-msg aria-live="polite"></p></form>';
+    return '<div class="chathead inhead">' + backBtn() + faces + '<div><b>' + (self ? Hx('SayIntentsToYourself', "{Intents} to yourself") : esc(r.title)) + (ai ? ' <i class="aitag">' + Hx('SayAI7ibg', "AI") + '</i>' : '') + '</b><small class="dim">' + says + '</small></div>' + (self ? '' : inMenu(r)) + '</div>' + (self ? '' : inAside(r)) + asking + older(r, key, before)
+      + (r.items.length ? '<ol class="msgs">' + itemsHtml(r.items, msg, r.fresh) + '</ol>' : '<p class="dim chatfirst">' + (only ? Hx('SayNothingOfThatKindBetweenYouYet3aes', "Nothing of that kind between you yet.") : ai ? Hx('SayNothingYetAskSomething398w', "Nothing yet. Ask @{} something.", handle) : Hx('SayNothingHereYetWriteTheFirstMessage54s0', "Nothing here yet. Write the first {message}.")) + '</p>')
+      + box;
   }
   // The reactions under a message: each emoji with how many gave it; the reader's own is marked, and a press takes it back
   const reactsOf = list => !list || !list.length ? '<span class="msgre" data-msgre hidden></span>' : '<span class="msgre" data-msgre>' + list.map(x => '<button type="button" data-mre="' + esc(x.emoji) + '" aria-pressed="' + !!x.mine + '" title="' + (x.mine ? Hx('SayTakeYourReactionBack', "Take your reaction back") : Hx('SayReactWithThisToo', "React with this too")) + '">' + esc(x.emoji) + (x.count > 1 ? '<i>' + x.count + '</i>' : '') + '</button>').join('') + '</span>';
@@ -441,7 +433,7 @@
   }
   document.addEventListener('click', async e => {
     const t = e.target;
-    const asks = t.closest('[data-chatasks]'); if (asks) { chatState.requests = !chatState.requests; return msgRedraw(); }
+    const asks = t.closest('[data-chatasks]'); if (asks) { chatState.source = chatState.source === '~requests' ? '' : '~requests'; return msgRedraw(); }
     const pick = t.closest('.remenu [data-e]'); if (pick && reMenu) { const li = reMenu.li; reClose(); return reactTo(li, pick.dataset.e); }
     if (reMenu && !t.closest('.remenu')) reClose();
     const li = t.closest('li.msg');
@@ -456,9 +448,9 @@
     if (t.closest('[data-mreply]') && li) { chatState.reply = { tag: li.dataset.mid, by: li.dataset.mby, text: li.dataset.msnip }; const at = $('chatre'); if (at) { at.innerHTML = chatReHtml(); at.hidden = false; } const box = $('chatbox'); if (box) box.focus(); return; }
     if (t.closest('[data-mreoff]')) { chatState.reply = null; const at = $('chatre'); if (at) { at.innerHTML = ''; at.hidden = true; } return; }
     const goq = t.closest('[data-mgo]'); if (goq) { const to = document.querySelector('li.msg[data-mid="' + CSS.escape(goq.dataset.mgo) + '"]'); if (to) { to.scrollIntoView({ block: 'center', behavior: 'smooth' }); to.classList.add('flash'); setTimeout(() => to.classList.remove('flash'), 1400); } else go('/' + goq.dataset.mgo); return; }
-    const acc = t.closest('[data-maccept]'); if (acc) { const r = await post('/api/act', { verb: 'acceptMessages', entity: acc.dataset.maccept, on: true }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); chatState.requests = false; toast(Tx('SayAcceptedItIsWithYourMessagesNow6tok', "Accepted: it is with your {messages} now")); return render(); }
+    const acc = t.closest('[data-maccept]'); if (acc) { const r = await post('/api/act', { verb: 'acceptMessages', entity: acc.dataset.maccept, on: true }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); chatState.source = ''; msgRedraw(); toast(Tx('SayAcceptedItIsWithYourMessagesNow6tok', "Accepted: it is with your {messages} now")); return render(); }
     const blk = t.closest('[data-mblock]'); if (blk) { if (!(await sure(Tx('SayBlock5gbh', "Block @{}?", blk.dataset.mblock), Tx('SayBlock', "Block"), Tx('SayNeitherOfYouWillSeeOrReachTheOtherYouCanUnbl42zv', "Neither of you will see or reach the other. You can unblock them from their {profile}.")))) return;
-      const r = await post('/api/act', { verb: 'block', entity: blk.dataset.mblock, on: true }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); chatState.requests = false; go(urlOf('messages')); return; }
+      const r = await post('/api/act', { verb: 'block', entity: blk.dataset.mblock, on: true }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); chatState.source = ''; msgRedraw(); go(urlOf('messages')); return; }
   });
   window.addEventListener('scroll', reClose, { passive: true });
   const chatGrow = box => { box.style.height = 'auto'; box.style.height = Math.min(220, box.scrollHeight + 2) + 'px'; };

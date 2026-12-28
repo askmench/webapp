@@ -173,7 +173,7 @@ const mayBeShut = u => /^(https?:\/)?\//.test(u.cover || '') || /^https?:\/\//.t
 /* ---------- the pulse: how the server and every open page know the ledger has changed ---------- */
 // It moves with every chain (pulse.js): what a page lists of intents is read again when it moves. What the new chains are
 // about is told to the memory, which drops what they touch.
-const { beat, pulse, hush } = require('./pulse')({ q: ask, on: () => !!pool, watched: () => menuCount.watched(), whose: ids => menuCount.touched(ids), changed: about => { if (!about) born.heard(); else for (const [, handle] of about) if (handle) born.heard(handle); kept.changed(about); colors.look(q).catch(e => console.error('[colors] not read again: ' + e.message)); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); harness.look(q).catch(e => console.error('[ai] what one intent may set was not read again: ' + quiet(e))); lookApps().catch(e => console.error('[apps] not read again: ' + quiet(e))); } });
+const { beat, pulse, hush } = require('./pulse')({ q: ask, on: () => !!pool, watched: () => menuCount.watched(), whose: ids => { menuCount.touched(ids); talks.moved(ids); }, changed: about => { if (!about) born.heard(); else for (const [, handle] of about) if (handle) born.heard(handle); kept.changed(about); colors.look(q).catch(e => console.error('[colors] not read again: ' + e.message)); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); harness.look(q).catch(e => console.error('[ai] what one intent may set was not read again: ' + quiet(e))); lookApps().catch(e => console.error('[apps] not read again: ' + quiet(e))); } });
 // Called before a page or an API answer is prepared: when the pulse has moved, forget what was remembered of intents.
 async function fresh() {
   const v = await pulse();
@@ -487,7 +487,6 @@ const counting = new Map(), openTasks = (site, me) => { const key = site.id + ' 
 // a number stands, and what makes it be counted again, is said there once for all of them
 const menuCount = require('./menucount')({
   search: async () => { const l = await api.ledger(); return Number(l.entities || 0) + Number(l.intents || 0); },
-  notifications: async (site, me) => (await notify.count(me)).unread,                  // the bell: what others did that the member has not seen listed yet
   saved: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
       WHERE l.type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1')})`, [me.id, LIMITS, T.save, isAdmin(me)]))[0].n),
   tasks: openTasks, operations: openTasks,
@@ -543,23 +542,7 @@ const menuCount = require('./menucount')({
   superpowers: async () => (await rights.actions()).length,                          // Superpowers: the key actions, whoever may take them
   backgroundview: async (site, me) => (rights.may(me, 'MayRunBackgroundJobs') ? jobs.keys().length : null),
   pin: async (site, me, { of }) => { const kind = of[0] === '@' ? 'entity' : 'intent', x = await findFor(kind, of.replace('@', ''), me); return x && pinCount(kind, x.id); },      // a pin of the member's menu, where they may read it
-  // the chats where someone else wrote since the member last wrote there or saw it: a message is seen when it came on screen
-  // before them, on any device (their View Intent of it, page/inview.js). Requests, talk with AI apps and imported conversations are left out.
-  messages: async (site, me) => {
-    const m = await api.messageSql(me);
-    const chats = await q(`${m.sql} SELECT s.who, max(p.id) FILTER (WHERE p.creator = $1) AS mine, (array_agg(p.id ORDER BY p.id DESC) FILTER (WHERE p.creator <> $1))[1:30] AS others,
-        bool_or(p.creator = $1) AS wrote, (array_agg(p.creator ORDER BY p.id))[1] AS starter
-      FROM msgs s JOIN mench.intents p ON p.id = s.id GROUP BY s.who ORDER BY max(p.id) DESC LIMIT 100`, m.args);
-    const welcome = await api.welcomeFrom(me), aiApps = new Set((await api.aiSets()).map(x => x.app.id));
-    const open = chats.filter(c => (c.wrote || Number(c.starter) === me.id || welcome.has(Number(c.starter))) && !(c.who.length === 2 && c.who.map(Number).some(id => aiApps.has(id))));
-    const people = await api.messageEntities([...new Set(open.flatMap(c => c.who.map(Number)))]), theirs = open.flatMap(c => (c.others || []).map(Number));
-    const saw = new Set(theirs.length ? (await q(`SELECT DISTINCT intent_in FROM mench.links WHERE type = $1 AND entity_in = $2 AND intent_in = ANY($3::bigint[]) AND entity_out IS NULL AND intent_out IS NULL`, [social.TYPE.seenIntent, me.id, theirs])).map(r => Number(r.intent_in)) : []);
-    const upTo = c => Math.max(Number(c.mine) || 0, ...(c.others || []).map(Number).filter(id => saw.has(id)));
-    return { chats: open.map(c => ({ key: c.who.map(Number).filter(id => id !== me.id).map(id => people.get(id)).filter(Boolean).map(x => x.handle).sort((a, b) => a.localeCompare(b)).join('+'),
-      ids: (c.others || []).map(String).filter(id => Number(id) > upTo(c)) })).filter(c => c.key && c.ids.length),
-      // and every conversation a connection brought in that is still pending
-      pending: await inbox.pending(me).catch(() => null) };
-  },
+  messages: async (site, me) => inbox.pending(me),                                   // Messages: every conversation that waits for the member, whoever or whatever it is with
 }, { pulse: () => beat.v });
 // The fork (apps/5705313.js): one file with the schema and the basic entities, for anyone to start a Mench of their own from. Made
 // from the ledger when first asked for, at most once in six hours; nothing of anyone is in it.
@@ -1773,8 +1756,9 @@ const privateFields = async () => Object.assign(privateValues, await made('the v
   return { fields: new Set([...listed, ...model, ...custom]), imported: new Set([...fields.filter(f => !listed.includes(f)), ...custom].filter(f => !SECRET_FIELDS.has(f))),
     kinds, listed: new Set(listed.filter(f => !custom.includes(f))) };
 })).fields;
-// whether a link's value is kept out of lists (call privateFields() once before, in the same request)
-const hiddenValue = r => !!r && (Number(r.type) === social.TYPE.follow || SECRET_FIELDS.has(Number(r.entity_in)) || privateValues.fields.has(Number(r.entity_in)) || privateValues.fields.has(Number(r.type)));
+const { SAID: MARKED } = require('./apps/3541686.own');
+// whether a link's value is kept out of lists (call privateFields() once before, in the same request). A member's own mark on a conversation (done, starred, snoozed) is among them: whoever it is with is not told
+const hiddenValue = r => !!r && (Number(r.type) === social.TYPE.follow || String(r.value || '').startsWith(MARKED) || SECRET_FIELDS.has(Number(r.entity_in)) || privateValues.fields.has(Number(r.entity_in)) || privateValues.fields.has(Number(r.type)));
 
 // One phone number, however it is typed or kept: "The +1 or 1 country code should not be required, and the + sign ...
 // should not be required. And those should map to the same phone numbers." A number is looked up in its plain form first
@@ -1916,7 +1900,7 @@ const standIn = name => process.env.RENDER ? undefined : process.env[name] || un
 // A request for a connector that is not built yet, told to who decides and to who asked (the task carries the two choices, as a
 // poll carries its options; each administrator is emailed as it is written (`tell.requested`, the server's); being given the
 // task is their notification. What they choose is read by decide(), below). The task that carries the two choices is their
-// notification (apps/3898351.js: a task given to a member); this is the email, sent as the task is written, to every
+// notification (apps/3541686.actions.js: a task given to a member); this is the email, sent as the task is written, to every
 // administrator who keeps an address. It goes out whatever an administrator's own notification level is: a decision is waited
 // for, and this is how they hear of it. No key or other answer is in it, only the names of the questions that were answered.
 const hostOf = site => 'https://' + (/\./.test(String(site && site.host || '')) ? site.host : 'mench.com');
@@ -2070,7 +2054,7 @@ const acts = require('./acts')({ q, pms, pub, log: m => console.log(m) });
 // and its task is that intent (a2a.js).
 const a2a = a2aOf({ q, pub, idsOf: born.idsOf, log: m => console.log(m) });
 // The inbox: every conversation a connection brought in, read in Messages, pending until a person says it is done.
-const inbox = require('./apps/3541686')({ q, pool, pub, engine: pms.engine, pms, genie: me => portfolio.genieLive(me), idsOf: born.idsOf, staff: (me, wait) => portfolio.teamUsers(me, wait), aside: (...a) => ai.aside(...a), admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });      // Messages lists only what is about a property Genie is on for
+const inbox = require('./apps/3541686')({ q, pool, pub, engine: pms.engine, pms, genie: me => portfolio.genieLive(me), idsOf: born.idsOf, staff: (me, wait) => portfolio.teamUsers(me, wait), aside: (...a) => ai.aside(...a), own: () => talks, actions: () => did, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });      // Messages lists only what is about a property Genie is on for
 // a conversation is done when a person says so: no intent gains a reference to that tag through an API key
 pub.guardWith(async entity => { const id = await born.idOf(q, 'PMSConversationDone').catch(() => 0); return !!id && Number(entity) === Number(id); });
 // Test Cases (apps/3904955.js): everything that has to hold for the site and its chain to work, checked each time the app is
@@ -2084,7 +2068,7 @@ const STARTED = Date.now(), PORT = process.env.PORT || 3000, healthPass = new Se
 const PAGE_DATA = { context: '/api/context', paypalinvoice: '/api/paypalinvoice', chromeextension: '/api/ext/browsers', payroll: '/api/payroll?view=mine', customagents: '/api/customagents', superpowers: '/api/superpowers', knowledgesources: '/api/knowledgesources', distill: '/api/distill', modelarena: '/api/modelarena', shareresults: '/api/shareresults', contextserver: '/api/contextserver', duplicatecontacts: '/api/duplicatecontacts', domains: '/api/domains', supplyorders: '/api/supplyorders', operations: '/api/tasks', inventory: '/api/inventory', expenses: '/api/expenses', directrentals: '/api/directrentals', unassign: '/api/unassign', skill: '/api/skills', genieai: '/api/genieai', loginas: '/api/loginas', backgroundview: '/api/background', mydata: '/api/mydata', aichats: '/api/aichats', agreements: '/api/agreements', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/spaces', geniebilling: '/api/geniebilling', fork: '/api/fork', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', licenses: '/api/licenses', taskmapper: '/api/taskmapper', customfields: '/api/customfields', multicalendar: '/api/multicalendar', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
   whotofollow: null, login: null, logout: null, stats: '/api/stats', apps: '/api/apps', search: '/api/search?full=1&q=mench', saved: '/api/saved',
   moderation: '/api/reports', history: '/api/chains', sourceduplicates: null,
-  messages: '/api/messages', tasks: '/api/tasks', notifications: '/api/notifications', calendar: () => { const d = new Date(), ymd = x => x.toISOString().slice(0, 10); return '/api/calendar?from=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) + '&to=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); } };
+  messages: '/api/inbox', tasks: '/api/tasks', calendar: () => { const d = new Date(), ymd = x => x.toISOString().slice(0, 10); return '/api/calendar?from=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) + '&to=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); } };
 function healthGet(path, { host, method = 'GET', body, api, me = null, port = PORT, take = '', cookie = '' } = {}) {
   return new Promise(resolve => {
     const t = Date.now(), word = crypto.randomBytes(18).toString('base64url'), data = body === undefined ? null : Buffer.from(JSON.stringify(body));
@@ -2364,10 +2348,13 @@ async function usageOf(me, asked) {
   } catch (e) { return { ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") }; }
 }
 const calEvents = require('./apps/44349.events')({ q, pms, born, GRANTED, Say: pub.Say, log: m => console.log(m) });      // the events of the calendars a member connected
-const calendar = require('./apps/44349')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu: async name => { await legend(); return (legendHeld.trees || {})[name.toLowerCase()] || null; }, mineOpen: (...a) => tasks.mineOpen(...a), events: calEvents });      // every date that bears on a member
-const notify = require('./apps/3898351')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, noise, messageSql: (...a) => api.messageSql(...a), messageEntities: (...a) => api.messageEntities(...a), members: () => members(), stops: me => ai.stops(me), ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // what others did that concerns a member
-const phone = require('./apps/3898351.phone')({ keeps, seed: async () => (await keys()).phones, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });      // the phones and computers a member is told on
-const atWork = require('./apps/3898351.work')({ q, CARD, present, names: ids => api.messageEntities(ids), ai: { workOf: (...a) => ai.workOf(...a) }, acts, spaces, agreements, loops: me => loopsWork(me), underWay: me => pms.underWayOf(me), counts: (site, me, which, day) => menuCount.read(site, me, which, day, { whole: true }), log: m => console.log(m) });      // At Work, a tab of Notifications: what is being done for a member, and what waits for their word
+const treeOf = async name => { await legend(); return (legendHeld.trees || {})[name.toLowerCase()] || null; };      // a menu as the ledger lists it (menus.js), for what the server decides by one
+const calendar = require('./apps/44349')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu: treeOf, mineOpen: (...a) => tasks.mineOpen(...a), events: calEvents });      // every date that bears on a member
+// Messages: what others did that concerns a member, and what they did that concerns others (apps/3541686.actions.js), beside what was said between them, each in its own conversation (apps/3541686.own.js)
+const did = require('./apps/3541686.actions')({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people: ids => api.messageEntities(ids), social, menu: treeOf, aiSets: () => api.aiSets(), stops: me => ai.stops(me), runs: (me, since) => loopsDid(me, since), ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });
+const talks = require('./apps/3541686.own')({ q, pool, pub, api, actions: did, social, present, CARD, LIMITS, isAdmin, T, stops: me => ai.stops(me), loopStates: ids => loopsEnd(ids), waiting: me => atWork.asks(me), log: m => console.log(m) });
+const phone = require('./apps/3541686.phone')({ keeps, seed: async () => (await keys()).phones, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });      // the phones and computers a member is told on
+const atWork = require('./apps/3541686.work')({ q, CARD, present, names: ids => api.messageEntities(ids), ai: { workOf: (...a) => ai.workOf(...a) }, acts, spaces, agreements, loops: me => loopsWork(me), underWay: me => pms.underWayOf(me), counts: (site, me, which, day) => menuCount.read(site, me, which, day, { whole: true }), log: m => console.log(m) });      // At Work, a tab of Messages: what is being done for a member, and what waits for their word
 const tasksWith = other => require('./apps/3897375')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, IS_FILE, readers, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
   idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE, NOTIFY, members,
   spaceOrder: me => spacesApp.order(me),      // the spaces at the top of a member's list, in the order they gave them in Spaces
@@ -2601,7 +2588,7 @@ async function warmUp() {
     (async () => {                                             // what every page asks for, one after the other: the page of each site, its code in both ways of compressing it, and what it reads first
       for (const s of await loadSites().catch(() => [])) await healthGet('/', { host: hostsOf(s)[0] || 'mench.com', port });
       for (const take of ['br', 'gzip']) for (const file of ['/app.js', '/styles.css', '/icons.js']) await healthGet(file + code, { port, take });
-      for (const { id } of admins) { const me = await memberAs(id); for (const path of ['/api/me', '/api/notifications/count', '/api/forest']) await healthGet(path, { me, port }); }
+      for (const { id } of admins) { const me = await memberAs(id); for (const path of ['/api/me', '/api/inbox', '/api/forest']) await healthGet(path, { me, port }); }
     })()];
   await Promise.race([Promise.all(work), new Promise(done => setTimeout(done, WARM))]).catch(e => console.error('[start] ' + quiet(e)));
   inner.close(); if (inner.closeAllConnections) inner.closeAllConnections();
@@ -2730,7 +2717,7 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 // Sign-in opens only once the site key is ready and every value on the ledger reads as it was written, so a half-prepared
 // ledger never looks like a lost code.
 const state = { ledger: false, ready: false, trouble: '', tries: 0 };
-const { loopLinks, loopsWork, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
+const { loopLinks, loopsWork, loopsDid, loopsEnd, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
   loopNow, loopPause, loopNotebook, loopCheck, loopsStand, starts: loopStarts } = require('./apps/3904406.run')({ ALL_OF, DEV, HOME,
   LEDGER, LIMITS, NAMED, acts, ai, asApp, beat, bodiesFor, bodyFor, can: rights.can, checkout, claims, core, documents, emoji, holds, inNameOf, isFresh,
   lookup, made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
@@ -2893,7 +2880,7 @@ jobs.add({ key: 'JobConnections', kept: 'Connectors', paced: ms => pms.pace(ms),
 jobs.add({ key: 'JobGenieBilling', app: 'GenieBilling', single: true, run: async () => { await genieBilling.tick({ id: HOME.id }); await genieCommission().catch(e => console.error('[genie] the commission intents were not kept in step: ' + quiet(e))); return ''; } });      // a month's Genie invoices, made once it is over
 jobs.add({ key: 'JobSendToLists', app: 'SendToList', single: true, run: async () => { const n = await toList.go(); return n ? n + (n === 1 ? ' intent' : ' intents') + ' on the way to a list' : ''; } });      // what is on its way, a stretch further
 jobs.add({ key: 'JobInvoices', app: 'PayPalInvoice', single: true, run: () => invoices.look() });      // the invoices still open, asked of PayPal, should a call have been missed
-jobs.add({ key: 'JobEmailReturns', app: 'Notifications', single: true, run: () => emailReturns() });      // whose address bounced, and who reported an email as spam
+jobs.add({ key: 'JobEmailReturns', app: 'Messages', single: true, run: () => emailReturns() });      // whose address bounced, and who reported an email as spam
 jobs.add({ key: 'JobDomains', app: 'Domains', single: true, run: () => domains.tick() });               // a domain on its way is looked at, by one server (apps/7763693.js)
 jobs.add({ key: 'JobKnowledge', app: 'KnowledgeSources', single: true, run: () => knowledge.follow({ id: HOME.id }) });      // a repository somebody added to their knowledge is asked whether it moved, by one server (apps/7694820.step.js)
 jobs.add({ key: 'JobNightlyCopy', app: 'BackgroundView', single: true, run: ({ by }) => copies.turn(!!by) });      // once a night, by one server; at once where an administrator asks for it (copies.js)
@@ -3305,7 +3292,7 @@ const DOORS = new Map(Object.entries({
     step: stepOn, website: (site, me, body) => website(site, me, body),
     'agreements/remove': (site, me, body) => agreements.remove(site, me, body.id), 'drive/remove': (site, me, body) => drive.remove(site, me, body.id),
     invoices: (site, me, body) => asApp('PayPalInvoice', () => invoices.mine(site, me, body.root)).catch(e => { console.error('[invoice] not read for member ' + me.id + ': ' + quiet(e)); return []; }).then(list => ({ ok: true, invoices: list })),
-    'notifications/opened': (site, me) => notify.opened(site, me), phone: (site, me, body) => phone.set(site, me, { ...body, origin: hostOf(site) }), keep: (site, me, body) => keeps.keep(site, me, String(body.what || ''), body.value),      // a width, the emoji used last ...: what a member keeps for themselves
+    phone: (site, me, body) => phone.set(site, me, { ...body, origin: hostOf(site) }), keep: (site, me, body) => keeps.keep(site, me, String(body.what || ''), body.value),      // a width, the emoji used last ...: what a member keeps for themselves
     mymenu: async (site, me, body) => { await mayCustomize(me); return mymenu.save(site, me, body); },
     manage: managing,                                                     // changing the ledger by hand: manage/entity/<id>, manage/link/<id>/remove ...
     // tasks, loops and what the server does by itself
@@ -3377,7 +3364,7 @@ const DOORS = new Map(Object.entries({
 /* The app an address is the doing of, by the handle it was born with: an app that is closed, or kept to whoever was given it, is so with all it does and gives (appShut, apps/6287.js).
    Said by the first word of the address, or by the whole of it where that is another's. One that is not here is no single app's: writing, reading and changing intents and
    entities, signing in, a choice of who an intent is for. Or it says for itself who may, by what a connection was given (pms, which the rental apps read) */
-const DOING = { messages: 'messages', inbox: 'messages', msg: 'messages', agreements: 'agreements', drive: 'drive', invoices: 'paypalinvoice', paypalinvoice: 'paypalinvoice', notifications: 'notifications', work: 'notifications', phone: 'notifications', tasks: 'tasks', 'tasks/checkoutsync': '', 'tasks/checkoutsetup': '',
+const DOING = { messages: 'messages', inbox: 'messages', msg: 'messages', agreements: 'agreements', drive: 'drive', invoices: 'paypalinvoice', paypalinvoice: 'paypalinvoice', work: 'messages', phone: 'messages', tasks: 'tasks', 'tasks/checkoutsync': '', 'tasks/checkoutsetup': '',
   loops: 'loops', background: 'backgroundview', testcases: 'testcases', 'ai/usage': 'aiusage', 'ai/limit': 'aiusage', 'ai/feature': 'aiusage', contextserver: 'contextserver', reservations: 'reservations', listings: 'listings', people: 'people', listingchannels: 'listingchannels',
   licenses: 'licenses', unassign: 'unassign', supplyorders: 'supplyorders', directrentals: 'directrentals', channels: 'channels', geniebilling: 'geniebilling', genieai: 'genieai', skills: 'skill', multicalendar: 'multicalendar', taskmapper: 'taskmapper', customfields: 'customfields',
   payroll: 'payroll', domains: 'domains', calendar: 'calendar', inventory: 'inventory', expenses: 'expenses', keys: 'api', duplicatecontacts: 'duplicatecontacts', duplicateentities: 'sourceduplicates', allmodels: 'allmodels', chromeextension: 'chromeextension', signin: 'chromeextension', customagents: 'customagents', shareresults: 'shareresults',
@@ -3390,7 +3377,7 @@ const UNSAID = new Set(['seen', 'shown', 'drafts']);         // written all day 
 const STILL = new Set([...UNSAID, 'preview', 'sendpreview', 'naming', 'keep', 'invoices', 'ai/read', 'ai/things', 'ai/hashtag']);      // ...and what is only asked for while writing: these change no number of the left menu
 // A member wrote something here: the numbers of their left menu are counted anew the next time they are asked for (menucount.js), and so is what they
 // are read from. (What a program writes with a key of theirs, or a loop, is heard with the pulse: it may be a thousand things in a row)
-function countAnew(me) { if (me.viaKey || me.viaLoop) return; menuCount.wrote(me); skills.forget(me); portfolio.look(); }
+function countAnew(me) { if (me.viaKey || me.viaLoop) return; menuCount.wrote(me); talks.forget(me); skills.forget(me); portfolio.look(); }
 const doorOf = path => { if (DOORS.has(path)) return { ...DOORS.get(path), rest: [] }; const [first, ...rest] = path.split('/'); return MORE.has(first) ? { ...DOORS.get(first), rest } : null; };
 // Why a door stays shut for whoever asks: [status, words], or null
 function shut(who, me, req) {
@@ -3478,13 +3465,13 @@ const READS = new Map(Object.entries({
   },
   member: {
     superpowers: async () => ({ ok: true, ...(await rights.list()) }),      // who holds each superpower, and who may take each key action (rights.js)
-    messages: (site, me, arg, rest) => { const who = decodeURIComponent(rest[0] || '');
-      return /^ai:/i.test(who) ? api.aiThread(site, me, who.slice(3), arg('before')) : /^in:/i.test(who) ? threadIn(site, me, who.slice(3), arg('before')) : who ? api.conversation(site, me, rest[0], arg('before')) : api.conversations(site, me); },
+    messages: (site, me, arg, rest) => { const who = decodeURIComponent(rest[0] || ''), way = some(arg, 'before', 'only');      // one conversation: a thread a connection brought in by its hashtag, and the member's own by who is in it ("@Ana+@Bo"); with neither, the chats and the talk with AI models as they were before one list held both
+      return !who ? api.conversations(site, me) : /^in:/i.test(who) ? threadIn(site, me, who.slice(3), way.before, way.only) : talks.open(site, me, who.replace(/^ai:/i, ''), way); },
     inbox: (site, me, arg) => inbox.list(site, me, { ...some(arg, 'source', 'state', 'before', 'from', 'to', 'kind', 'listing', 'group', 'tz', 'mark', 'assignee'), ids: arg('ids') === '1' }),      // the conversations the member's connections brought in, newest first
     'inbox/languages': (site, me) => inbox.languages(me), 'inbox/translation': (site, me, arg) => inbox.translationOf(me, some(arg, 'thread', 'to')),      // (a thread's messages as they were translated already: no AI is asked)
     'ai/writing': (site, me, arg) => ai.writingOf(me, arg('intent')),      // the answers being written at this moment, as far as each has come
     work: (site, me, arg) => atWork.of(site, me, arg('day')), phone: (site, me) => phone.devices(me),
-    notifications: (site, me) => notify.list(site, me), 'notifications/count': (site, me) => notify.count(me), drafts: (site, me) => drafts(me), firststeps: (site, me) => firstSteps(site, me), loginas: (site, me, arg) => told(loginAsList(me, arg('q'))),
+    drafts: (site, me) => drafts(me), firststeps: (site, me) => firstSteps(site, me), loginas: (site, me, arg) => told(loginAsList(me, arg('q'))),
     vault: (site, me) => told(vaultList(me)), pins: async (site, me, arg) => !(await customizes(me)) ? { pins: [] } : arg('of') ? { fits: await opened.fitsOf(arg('of'), me) } : pinsWhole(site, me), created: (site, me, arg) => createdBy(me, arg('before'), arg('n')), drive: (site, me, arg) => drive.mine(me, some(arg, 'tab', 'before', 'n')),
     agreements: (site, me, arg, rest) => rest.length ? agreements.one(site, me, rest.join('/'), arg('by')) : agreements.mine(site, me, { ...some(arg, 'tab', 'before', 'n'), all: arg('all') === '1' }), aichats: (site, me, arg) => aiChats(me, some(arg, 'before', 'n')),
     calendar: (site, me, arg) => told(calendar.range(site, me, arg('from'), arg('to'), arg('show'), arg('today'), arg('mark') === '1', arg('only'))),
@@ -3526,8 +3513,8 @@ const READS = new Map(Object.entries({
   }
 }).flatMap(([who, list]) => Object.entries(list).map(([name, run]) => [name, { who, run }])));
 // A thread a connection brought in, with what Genie AI made of it (never waited for long: a conversation opens without it)
-async function threadIn(site, me, tag, before) {
-  const t = await inbox.thread(site, me, tag, before);
+async function threadIn(site, me, tag, before, only) {
+  const t = await inbox.thread(site, me, tag, before, only);
   return t && t.ok ? { ...t, genie: (await Promise.race([genie.ofThread(me, t.tag).catch(() => null), new Promise(r => setTimeout(() => r(null), 2500))])) || undefined } : t;
 }
 // what an address reads: [status, the answer]
@@ -3752,7 +3739,7 @@ const serve = async (req, res) => {
     }
     const moved = req.method === 'GET' && pool && state.ledger && !read ? await textNow(url) : '';
     if (moved) { res.writeHead(302, { location: moved, 'cache-control': 'no-cache', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM }); return res.end(); }
-    if (req.method === 'GET' && pool && url === '/api/stop') {                      // the same page for whoever is signed in, from Notifications
+    if (req.method === 'GET' && pool && url === '/api/stop') {                      // the same page for whoever is signed in, from Messages
       const me = await session.who(req, site); res.writeHead(302, { location: me ? '/api/stop/' + await reach.token(me.id, 'every') + '?done' : await pathOf('login'), 'cache-control': 'no-store' }); return res.end();
     }
     if (req.method === 'GET' && pool && url.startsWith('/api/stop/')) {              // the page an email's own link opens: that email is stopped, and the others can be chosen (reach.js)

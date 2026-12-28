@@ -1,5 +1,5 @@
 // @ts-check
-// App 3898351 on mench.com: Notifications. At Work, a tab of it: what is being done for a member, and what waits for their word.
+// App 3541686 on mench.com: Messages (@Messages). At Work, a tab of it: what is being done for a member, and what waits for their word.
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* Nothing is written for it. Each line is read from where it is kept, by whoever keeps it:
@@ -37,5 +37,12 @@ module.exports = ({ q, CARD, present, names, ai, acts, spaces, agreements, loops
       .map(x => ({ ...x, ...(x.intent ? { intent: cards.get(x.intent) } : {}), ...(x.answer ? { answer: cards.get(x.answer) } : {}), ...(x.who ? { who: (u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover || '' }))(people.get(x.who)) } : {}) }));
     return { ok: true, ...told };
   }
-  return { of };
+  /** What waits for a member's word at an AI model, for its conversation (3541686.own.js): [{ id: the intent, by: who wrote the answer (0: the question itself waits), kind: 'act' | 'half' | 'job' | 'price', models, cost }] @param {any} me */
+  async function asks(me) {
+    if (!me || !me.id || me.viaKey) return [];
+    const [work, asked] = await Promise.all([ai.workOf(me, { failed: 0, done: 0 }), acts.waiting(me)]), all = [...work.waits.filter((/** @type {any} */ x) => ['half', 'job', 'price'].includes(x.kind)), ...[...asked].map(([answer]) => ({ kind: 'act', answer }))], ids = [...new Set(all.map(x => N(x.answer)).filter(Boolean))];
+    const by = new Map((ids.length ? await q(`SELECT id, creator FROM mench.intents WHERE id = ANY($1::bigint[])`, [ids]) : []).map(r => [N(r.id), N(r.creator)]));
+    return all.map(x => ({ id: N(x.answer || x.intent), by: x.answer ? by.get(N(x.answer)) || 0 : 0, kind: x.kind, ...(x.kind === 'price' ? { models: x.models, cost: x.cost } : {}) })).filter(x => x.id && (x.by || x.kind === 'price'));
+  }
+  return { of, asks };
 };

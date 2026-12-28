@@ -1,7 +1,7 @@
 'use strict';
 // A message to a phone: locked as the standard's own example is, signed so that a push service can tell who sends it, and a device that is gone is forgotten
 const test = require('node:test'), assert = require('node:assert'), crypto = require('node:crypto');
-const P = require('./3898351.phone'), un = s => Buffer.from(s, 'base64url');
+const P = require('./3541686.phone'), un = s => Buffer.from(s, 'base64url');
 const VEC = { words: 'When I grow up, I want to be a watermelon', mine: 'yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw', theirs: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg', salt: 'DGv6ra1nlYgDCS1FRnbzlw',
   out: 'DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN' };      // RFC 8291, Appendix A
 // what a browser does with what it is sent

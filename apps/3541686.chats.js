@@ -1,10 +1,9 @@
 // App 3541686 on mench.com: Messages (@Messages).
 // The chats members have with each other and with an AI: intents limited to the same few people, read as conversations.
 'use strict';
-const born = require('../born'), mail = require('../mail'), pub = require('../publish'), { CHOICE, ANSWERS } = require('../readers');
+const born = require('../born'), mail = require('../mail'), pub = require('../publish'), { CHOICE, ANSWERS } = require('../readers'), { SAYS } = require('../tally');
 const Sx = require('../say');
 
-const ROWS = require('../numbers')({ ai: 'AnswersOfAnAIAtOnce', direct: 'DirectMessagesAtOnce' });
 module.exports = ({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf, pool, present, q,
   quiet, reach, social, writeTo }) => {
   // Direct and group messages. A message is an intent limited with ;@ (Includes Any) to the members of its chat, its author among
@@ -60,72 +59,48 @@ module.exports = ({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf
           WHERE o.creator = ANY($2::bigint[])),
       answers AS (SELECT r.id, r.creator AS who FROM mench.intents r JOIN mench.links l ON l.intent_in = r.id AND l.type = ANY($3::bigint[]) AND l.entity_in IS NULL JOIN mench.intents o ON o.id = l.intent_out AND o.creator = $1
           WHERE r.creator = ANY($2::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = r.id AND t.entity_in = $5 AND t.entity_out IS NULL AND t.intent_out IS NULL)),
-      pairs AS (SELECT id, who FROM asks UNION SELECT id, who FROM answers)
-    SELECT x.id, x.who FROM pairs x WHERE NOT EXISTS (SELECT 1 FROM mench.links n WHERE n.intent_in = x.id AND n.type = $4 AND n.entity_in <> $1 AND n.entity_out IS NULL AND n.intent_out IS NULL AND NOT (n.entity_in = ANY($2::bigint[])))`;
+      pairs AS (SELECT id, who, true AS mine FROM asks UNION SELECT id, who, false FROM answers)
+    SELECT x.id, x.who, x.mine FROM pairs x WHERE NOT EXISTS (SELECT 1 FROM mench.links n WHERE n.intent_in = x.id AND n.type = $4 AND n.entity_in <> $1 AND n.entity_out IS NULL AND n.intent_out IS NULL AND NOT (n.entity_in = ANY($2::bigint[])))`;
+  /** { sets, byApp: Map(app → { ids: every intent of that talk, mine: the last they asked, theirs: the last it answered, first }) } */
   async function aiPairs(me) {
     const sets = await api.aiSets(), all = sets.flatMap(x => x.ids), appOf = new Map();
     for (const x of sets) for (const id of x.ids) appOf.set(Number(id), x);
     if (!all.length) return { sets, byApp: new Map() };
     const rows = await q(api.aiPairsSql, [me.id, all, ANSWERS, NAMED, (await born.idOf(q, 'Translation')) || 0]);
     const byApp = new Map();
-    for (const r of rows) { const set = appOf.get(Number(r.who)); if (!set) continue; if (!byApp.has(set.app.id)) byApp.set(set.app.id, new Set()); byApp.get(set.app.id).add(Number(r.id)); }
+    for (const r of rows) { const set = appOf.get(Number(r.who)), id = Number(r.id); if (!set) continue; let x = byApp.get(set.app.id); if (!x) byApp.set(set.app.id, x = { ids: new Set(), mine: 0, theirs: 0, first: id });
+      x.ids.add(id); x[r.mine ? 'mine' : 'theirs'] = Math.max(x[r.mine ? 'mine' : 'theirs'], id); x.first = Math.min(x.first, id); }
     return { sets, byApp };
   }
   async function aiThreads(me) {
     const { sets, byApp } = await api.aiPairs(me), out = [];
-    for (const set of sets) { const ids = byApp.get(set.app.id); if (ids && ids.size) out.push({ set, last: Math.max(...ids), n: ids.size }); }
+    for (const set of sets) { const x = byApp.get(set.app.id); if (x) out.push({ set, last: Math.max(x.mine, x.theirs), n: x.ids.size }); }
     if (!out.length) return [];
     const cards = new Map((await present(await q(`SELECT ${CARD} FROM mench.intents p WHERE p.id = ANY($1)`, [out.map(x => x.last)]))).map(c => [String(c.id), c]));
     return out.map(x => { const c = cards.get(String(x.last)); return { app: x.set.app, count: x.n, last: c ? { hashtag: c.hashtag, by: c.author.handle, time: c.time, text: messageText(c), files: (c.files || []).length } : null }; });
   }
-  async function aiThread(site, me, handle, before) {
-    if (!me) return null;
-    const set = (await api.aiSets()).find(x => x.app.handle.toLowerCase() === String(handle || '').replace(/^@/, '').toLowerCase());
-    if (!set) return { missing: [handle] };
-    const at = /^\d{1,18}$/.test(before || '') ? before : null, mineIds = [...((await api.aiPairs(me)).byApp.get(set.app.id) || [])];
-    const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.intents p WHERE p.id = ANY($1::bigint[])${at ? ' AND p.id < $3' : ''} ORDER BY p.id DESC LIMIT ${ROWS.ai + 1}`, [mineIds, LIMITS, ...(at ? [at] : [])]);
-    const page = rows.slice(0, ROWS.ai), open = new Map(page.map(r => [String(r.id), !!r.open])), cards = (await present(page)).reverse();
-    const connected = !!(await ai.mine(me).catch(() => [])).find(a => Number(a.id) === set.app.id);
-    return { app: set.app, me: me.id, connected,
-      messages: cards.map(c => ({ id: c.id, hashtag: c.hashtag, time: c.time, by: c.author, title: c.title, text: c.text, known: c.known, files: c.files, closed: c.closed, mine: c.author.id === me.id, public: open.get(String(c.id)) })),
-      older: rows.length > ROWS.ai ? String(page[page.length - 1].id) : null };
+  // An AI model's answer taken apart: what was said, and what it says of itself line by line under its words (what it took, how it was answered): { text, how: [[handle, name, what it says]] }.
+  // `own`: the entities it says such a thing with (ai.js, quietOfAnswers), by the handle and the name each has today
+  const ofItself = () => made('the names of what an answer says of itself', async () => new Map((await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...await ai.quietOfAnswers()]])).map(u => [String(u.handle).toLowerCase(), u.name]))).catch(() => new Map());
+  const apart = (own, text) => { const how = [], left = String(text || '').split('\n').filter(l => { const m = /^@([A-Za-z0-9_]+) +(\S.*)$/.exec(l.trim()), name = m && (own.get(m[1].toLowerCase()) || (SAYS.has(m[2]) ? m[1] : '')); if (name) how.push([m[1], name, m[2]]); return !name; }); return how.length ? { text: left.join('\n').replace(/\s+$/, ''), how } : { text }; };
+  /* These messages, as a conversation shows them, the oldest first: { id, hashtag, time, by, title, text, how, known, files, closed, mine, task, reactions, answers, asked, public }.
+     `who`: whom the member talks with, by their numbers; `kind`: what they are (3541686.own.js) */
+  async function messagesIn(me, ids, who, kind) {
+    if (!ids.length) return [];
+    const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.intents p WHERE p.id = ANY($1::bigint[]) ORDER BY p.id`, [ids, LIMITS]), open = new Map(rows.map(r => [String(r.id), !!r.open])), cards = await present(rows);
+    const todo = await born.idOf(q, 'todo'), tasky = new Set(todo ? (await q(`SELECT DISTINCT intent_in FROM mench.links WHERE intent_in = ANY($1::bigint[]) AND entity_in = $2 AND entity_out IS NULL AND intent_out IS NULL`, [ids, todo])).map(r => String(r.intent_in)) : []);      // a task sent to the chat: opened in the task app
+    const reacts = await api.reactionsOf(rows.map(r => r.id), me);
+    // what each message answers: a +# line that names another message, shown above it as a quote
+    const answers = new Map(), links = await q(`SELECT l.intent_in, l.intent_out FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL`, [ids, T.reply]);
+    const here = new Map(cards.map(c => [String(c.id), c])), need = [...new Set(links.map(l => String(l.intent_out)).filter(id => !here.has(id)))];
+    for (const c of need.length ? await present(await q(`SELECT ${CARD} FROM mench.intents p WHERE p.id = ANY($1::bigint[]) AND (p.creator = $2 OR ${OPEN.replace('$L', '$3')} OR ${GRANTED('p', me.id)})`, [need, me.id, LIMITS])) : []) here.set(String(c.id), c);
+    for (const l of links) { const c = here.get(String(l.intent_out)); if (c && !c.closed) answers.set(String(l.intent_in), { hashtag: c.hashtag, by: c.author.handle, name: c.author.name || c.author.handle, text: messageText(c).replace(/^[+]#[A-Za-z0-9]+\s*$/gm, '').replace(/\s+/g, ' ').trim().slice(0, 140) || ((c.files || []).length ? Sx('SayAPhotoOrAVideo', "A photo or a video") : '') }); }
+    const own = kind === 'ai' ? await ofItself() : null, said = new Map(own ? cards.filter(c => c.author.id !== me.id).map(c => [c.id, apart(own, c.text)]) : []);
+    return cards.map(c => ({ id: Number(c.id), hashtag: c.hashtag, time: c.time, by: c.author, title: c.title, text: said.has(c.id) ? said.get(c.id).text : c.text, how: (said.get(c.id) || {}).how, known: c.known, files: c.files, closed: c.closed, mine: c.author.id === me.id || undefined, task: tasky.has(String(c.id)) || undefined,
+      reactions: reacts.get(String(c.id)), answers: answers.get(String(c.id)), asked: kind === 'ai' ? c.asked : undefined, public: open.get(String(c.id)) || undefined }));
   }
-  // one chat: its members (the reader and the handles given), and its messages, oldest first, 40 at a time going back
-  async function conversation(site, me, key, before) {
-    if (!me) return null;
-    const handles = [...new Set(String(key || '').split('+').map(h => h.replace(/^@/, '').trim().toLowerCase()).filter(Boolean))].slice(0, 49);
-    const found = handles.length ? await q(`SELECT id, handle FROM mench.entities WHERE lower(handle) = ANY($1)`, [handles]) : [];
-    if (!handles.length || found.length !== handles.length) return { missing: handles.filter(h => !found.some(f => f.handle.toLowerCase() === h)) };
-    const who = [...new Set([me.id, ...found.map(f => Number(f.id))])].sort((a, b) => a - b);
-    const alone = who.length === 2 ? (await api.aiSets()).find(x => who.includes(x.app.id)) : null;
-    if (alone) return { aiThread: alone.app.handle };                                  // the member and an AI app: that is its conversation
-    const m = await api.messageSql(me), at = /^\d{1,18}$/.test(before || '') ? before : null;
-    const rows = await q(`${m.sql} SELECT ${CARD} FROM mench.intents p WHERE p.id IN (SELECT id FROM msgs WHERE who = $4::bigint[])${at ? ' AND p.id < $5' : ''} ORDER BY p.id DESC LIMIT ${ROWS.direct + 1}`, [...m.args, who, ...(at ? [at] : [])]);
-    const page = rows.slice(0, ROWS.direct), cards = (await present(page)).reverse(), people = await api.messageEntities(who);
-    const todo = await born.idOf(q, 'todo'), tasky = new Set(todo && page.length ? (await q(`SELECT DISTINCT intent_in FROM mench.links WHERE intent_in = ANY($1) AND entity_in = $2 AND entity_out IS NULL AND intent_out IS NULL`, [page.map(r => r.id), todo])).map(r => String(r.intent_in)) : []);      // a task sent to the chat: opened in the task app
-    // read receipts: who else in the chat has seen the newest message, when it is the reader's own (each View Intent of it)
-    const last = !at && cards.length ? cards[cards.length - 1] : null;
-    const seen = last && last.author.id === me.id ? (await q(`SELECT DISTINCT l.entity_in FROM mench.links l WHERE l.type = $1 AND l.intent_in = $2 AND l.entity_in = ANY($3) AND l.entity_out IS NULL AND l.intent_out IS NULL`, [social.TYPE.seenIntent, last.id, who.filter(id => id !== me.id)]))
-      .map(r => people.get(Number(r.entity_in))).filter(Boolean).map(u => u.handle).sort((a, b) => a.localeCompare(b)) : [];
-    // is it a request? nothing of the member's in it, begun by someone they neither follow nor accepted
-    const [edge] = await q(`${m.sql} SELECT bool_or(p.creator = $1) AS wrote, (array_agg(p.creator ORDER BY p.id))[1] AS starter FROM msgs s JOIN mench.intents p ON p.id = s.id WHERE s.who = $4::bigint[]`, [...m.args, who]);
-    const starter = edge && edge.starter ? Number(edge.starter) : 0;
-    const request = edge && !edge.wrote && starter && starter !== me.id && !(await api.welcomeFrom(me)).has(starter) ? { from: (people.get(starter) || {}).handle || '' } : undefined;
-    const reacts = await api.reactionsOf(page.map(r => r.id), me);
-    // what each message answers: a +# line that names another message of the chat, shown above it as a quote
-    const answers = new Map();
-    if (page.length) {
-      const links = await q(`SELECT l.intent_in, l.intent_out FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL`, [page.map(r => r.id), T.reply]);
-      const inPage = new Map(cards.map(c => [String(c.id), c])), need = [...new Set(links.map(l => String(l.intent_out)).filter(id => !inPage.has(id)))];
-      const more = need.length ? await present(await q(`SELECT ${CARD} FROM mench.intents p WHERE p.id = ANY($1::bigint[]) AND ${GRANTED('p', me.id)}`, [need])) : [];
-      for (const c of more) inPage.set(String(c.id), c);
-      for (const l of links) { const c = inPage.get(String(l.intent_out)); if (c && !c.closed) answers.set(String(l.intent_in), { hashtag: c.hashtag, by: c.author.handle, name: c.author.name || c.author.handle, text: messageText(c).replace(/^[+]#[A-Za-z0-9]+\s*$/gm, '').replace(/\s+/g, ' ').trim().slice(0, 140) || ((c.files || []).length ? Sx('SayAPhotoOrAVideo', "A photo or a video") : '') }); }
-    }
-    return { key: who.filter(id => id !== me.id).map(id => people.get(id).handle).sort((a, b) => a.localeCompare(b)).join('+'), members: who.map(id => people.get(id)), me: me.id, seen, request,
-      messages: cards.map(c => ({ id: c.id, hashtag: c.hashtag, time: c.time, by: c.author, title: c.title, text: c.text, known: c.known, files: c.files, closed: c.closed, mine: c.author.id === me.id, task: tasky.has(String(c.id)) || undefined,
-        reactions: reacts.get(String(c.id)), answers: answers.get(String(c.id)) })),
-      older: rows.length > ROWS.direct ? String(page[page.length - 1].id) : null };
-  }
+  /** Did the member connect this AI model, with a key of their own? @param {any} me @param {number} app */
+  const connectedTo = async (me, app) => !!(await ai.mine(me).catch(() => [])).find(a => Number(a.id) === Number(app));
   // a message: the words and files as typed, then a ;@ line for every member of the chat, the sender first. Published as
   // any intent is (it carries a limit, so only its chat reads it), with no language added: a chat says nothing it need not say.
   async function sendMessage(site, me, body) {
@@ -165,5 +140,5 @@ module.exports = ({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf
   const messageText = c => String(c.text || '') === '' && !c.title ? '' : [c.title, c.text].filter(x => x !== undefined && x !== null && x !== '').join('\n').split('\n').filter(l => !/^\s*;@[A-Za-z0-9_]+\s*$/.test(l)).join('\n').trim();
   // The entities that stand for AI versions, whose answers in a chat belong to it
   const aiVersionIds = async () => (await api.aiSets()).flatMap(s => s.ids.slice(1));
-  return { conversations, conversation, sendMessage, messageSql, messageEntities, aiThread, aiThreads, aiPairs, aiPairsSql, aiSets };
+  return { conversations, sendMessage, messageSql, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, aiThreads, aiPairs, aiPairsSql, aiSets };
 };

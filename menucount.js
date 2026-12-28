@@ -18,8 +18,7 @@ const KEPT = require('./numbers')({ number: ['SecondsAMenuNumberIsKept', 1000] }
 
 const KINDS = {
   search: 'total',          // every entity and intent active on the chain: what a search can find
-  notifications: 'new',     // unread notifications: the bell
-  messages: 'new',          // what waits for the member: every pending conversation a connection brought in, and each chat with a message from others since they last wrote or looked (looked: kept in their browser)
+  messages: 'new',          // the conversations that wait for the member, whoever or whatever each is with
   saved: 'total',           // the intents they saved
   tasks: 'total',           // their to-do tasks: the Tasks page's own TODO
   operations: 'total',      // Operations: the same, which is what it opens on
@@ -82,8 +81,7 @@ const KINDS = {
 const Sx = require('./say');
 const MEANS = {
   search: () => Sx('SayActiveEntitiesAndIntentsOnMench2izg', "Active {entities} and {intents} on {Mench}"),
-  notifications: () => Sx('SayUnreadNotifications', "Unread {notifications}"),
-  messages: () => Sx('SayPendingConversationsAndChatsWithUnreadMessag37po', "Pending {conversations}, and chats with unread {messages}"),
+  messages: () => Sx('SayConversationsThatWaitForYou', "{Conversations} that wait for you"),
   saved: () => Sx('SayIntentsYouSaved', "{Intents} you saved"),
   tasks: () => Sx('SayYourOpenTasksNotFinishedOrCancelled37yx', "Your open {tasks}, not finished or cancelled"), operations: () => Sx('SayYourOpenTasksNotFinishedOrCancelled37yx', "Your open {tasks}, not finished or cancelled"),
   apps: () => Sx('SayAppsYouCanOpen', "{Apps} you can open"),
@@ -144,14 +142,14 @@ const DECIMAL = new Set(['channels']);                     // an average, kept t
    may do a thousand times in a row */
 const READY = 120, SETTLES = 6000, MINUTE = 60000, LANES = 3, OWN = 4, TOLD = 60;
 
-/* readers: { [key]: async (site, me, ctx) => number | null | { chats } }, given by the server, which knows where each number lives; `pin` reads the one of the
+/* readers: { [key]: async (site, me, ctx) => number | null }, given by the server, which knows where each number lives; `pin` reads the one of the
    pin ctx.of names ("@handle", "hashtag").
    pulse: what the ledger's pulse is now (pulse.js).
    Gives { read, mark, wrote, saw, touched, watched }: what a member's page asks (read), when they last did something or something was done about them (mark,
    which an open page hears with the pulse), and what the server tells: that they wrote something here (wrote), that they saw something not everyone may read
    (saw: a message), and whom new chains are by or about (touched), of those it has numbers of (watched). */
 module.exports = (readers, { pulse = () => '', now = () => Date.now(), ready = READY } = {}) => {
-  const members = new Map();                                 // a member → { used, wrote, saw, touched, nums: Map(site|day|entry → { v, chats, from, took, run }) }
+  const members = new Map();                                 // a member → { used, wrote, saw, touched, nums: Map(site|day|entry → { v, from, took, run }) }
   const beat = { v: null, at: 0 };                           // the pulse as it was last seen, and since when
   const of = id => { let m = members.get(id); if (!m) { if (members.size >= 300) for (const [who, x] of members) if (now() - x.used > MINUTE * 2) members.delete(who); members.set(id, m = { used: now(), wrote: 0, saw: 0, touched: 0, nums: new Map() }); } return m; };      // (who asks no more is forgotten)
 
@@ -176,21 +174,20 @@ module.exports = (readers, { pulse = () => '', now = () => Date.now(), ready = R
     const want = [...new Set(String(asked || '').toLowerCase().split(',').map(s => s.trim()).filter(k => (KINDS[k] && readers[k]) || (PIN.test(k) && readers.pin)))].slice(0, 120);
     const m = of(me.id), t = now(); m.used = t; if (pulse() !== beat.v) Object.assign(beat, { v: pulse(), at: beat.v === null ? 0 : t });
     if (m.nums.size > 400) m.nums.clear();
-    const nums = want.map(k => { const key = site.id + '|' + (day || '') + '|' + k; let x = m.nums.get(key); if (!x) m.nums.set(key, x = { v: undefined, chats: null, from: undefined, took: 0, run: null, began: 0 }); return { k, x }; });
+    const nums = want.map(k => { const key = site.id + '|' + (day || '') + '|' + k; let x = m.nums.get(key); if (!x) m.nums.set(key, x = { v: undefined, from: undefined, took: 0, run: null, began: 0 }); return { k, x }; });
     // what is due is counted a few side by side, the quickest first, and whoever asks meanwhile waits for the same count
     const queue = nums.filter(({ k, x }) => !x.run && due(m, k, x) <= t).sort((a, b) => a.x.took - b.x.took).map(({ k, x }) => { let done; x.began = t; x.run = new Promise(r => { done = r; }); return async () => { await count(k, x); x.run = null; done(); }; });
     async function count(k, x) {
       const from = now(); let v = null;
       try { v = await (KINDS[k] ? readers[k](site, me, { day }) : readers.pin(site, me, { of: k.slice(1) })); } catch (e) { v = null; }
-      if (k === 'messages') { x.chats = v && Array.isArray(v.chats) ? v.chats : null; v = v && Number.isFinite(v.pending) ? v.pending : null; }      // the pending conversations; the page adds the chats with something unread (chats). Not read: no number, rather than one that is too small
       Object.assign(x, { from, took: now() - from, v: Number.isFinite(v) && v >= 0 ? (DECIMAL.has(k) ? Math.round(v * 10) / 10 : Math.round(v)) : null });
     }
     for (let i = 0; i < LANES; i++) (async () => { while (queue.length) await queue.shift()(); })();
     // one that takes long keeps no other waiting: it is given as it was, or not yet, and `again` says when to ask once more
     const all = Promise.all(nums.map(({ x }) => x.run)); let late;
     if (whole) await all; else { await Promise.race([all, new Promise(r => { late = setTimeout(r, ready); })]); clearTimeout(late); }
-    const known = nums.filter(({ x }) => x.v !== undefined), chats = nums.find(({ k, x }) => k === 'messages' && x.v !== undefined);
-    return { counts: Object.fromEntries(known.map(({ k, x }) => [k, x.v])), kinds: Object.fromEntries(want.map(k => [k, KINDS[k] || 'total'])), means: said ? undefined : meansAll(), chats: chats ? chats.x.chats : undefined,
+    const known = nums.filter(({ x }) => x.v !== undefined);
+    return { counts: Object.fromEntries(known.map(({ k, x }) => [k, x.v])), kinds: Object.fromEntries(want.map(k => [k, KINDS[k] || 'total'])), means: said ? undefined : meansAll(),
       mark: mark(me.id), again: Math.round(Math.max(READY * 2, Math.min(MINUTE, ...nums.map(({ k, x }) => x.run ? (now() - x.began) / 2 : due(m, k, x) - now())))) };
   }
   const mark = id => { const m = members.get(id); return m ? Math.max(m.wrote, m.saw, m.touched) : 0; };

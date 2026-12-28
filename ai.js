@@ -1013,7 +1013,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     keepOf: (...a) => keepOf(...a), openBody: (...a) => openBody(...a), harnessOf: (...a) => harnessOf(...a), wordsOf: arenaRules.wordsOf, agentFor: (me, plan) => agents.asked(me, 0, [], [plan]).catch(() => null), halted: () => !!halt.at,
     heldFor: async (me, app, intent, model) => { const h = (await sharedFor(me, await spacesFor(me, intent))).get(app.id) || await held(q, me, app.id); return h ? { key: h.key, model, conn: h.conn, ...(h.shared ? { shared: h.shared } : {}) } : null; } });
   const keyOf = a => a.app.id + ':' + a.model + ':' + a.at;      // one answer under way
-  // Whoever asked is told what came of it on the phone or computer they chose (apps/3898351.phone.js): not where they read along at that moment, nor of each part of a run they set off. What waits for
+  // Whoever asked is told what came of it on the phone or computer they chose (apps/3541686.phone.js): not where they read along at that moment, nor of each part of a run they set off. What waits for
   // their yes is told of a loop's answer too
   const hears = (me, p, via, air, { waits = false, ...what }) => { if (!tell || me.viaKey || (!waits && (me.viaLoop || via.flow || via.team || via.teamSaid || (via.rank && via.rank.step !== 'sum'))) || Date.now() - (air.looked || 0) < 5000) return;
     Promise.resolve().then(() => tell(me, { tag: (waits ? 'w' : 'i') + p.id, ...what })).catch(e => log('[ai] member ' + me.id + ' was not told of an answer on their phone: ' + String(e && e.message).slice(0, 160))); };
@@ -1066,7 +1066,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     }
     return out;
   }
-  /* What AI models do for a member, for At Work (apps/3898351.work.js): { now, waits, failed, done }, each a line { kind, intent: the one that asked, name: the model, at } and what its
+  /* What AI models do for a member, for At Work (apps/3541686.work.js): { now, waits, failed, done }, each a line { kind, intent: the one that asked, name: the model, at } and what its
      kind needs: the answers on their way or at a maker's batch service, those that wait for the member's word, those that did not come and those that came lately */
   async function workOf(me, { failed = 7 * 86400000, done = 86400000 } = {}) {
     const out = { now: [], waits: [], failed: [], done: [] }, type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], half = await bornAs('halfanswer'), all = await apps();

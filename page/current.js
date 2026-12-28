@@ -29,14 +29,14 @@
     try {
       const p = await ask('/api/pulse');
       if (!p) return;
-      if ((pulseSeen && p.v !== pulseSeen) || (p.n || 0) !== nums.mark) menuNums();      // the ledger moved, or its member did something on another device (page/menucount.js)
+      const did = (p.n || 0) !== nums.mark; if ((pulseSeen && p.v !== pulseSeen) || did) menuNums();      // the ledger moved, or its member did something on another device (page/menucount.js)
       // What things are called and the menus and lists made of them (LEDGER) carry a mark; the pulse repeats the mark of the
       // server's reading. They are read again only when the two differ: an intent, a reply or a view moves the pulse and leaves
       // the mark as it is, so a page asks for its menus again when one of them changed and at no other time.
       const named = !!p.l && p.l !== LEDGER.mark;
       if (!pulseSeen) { pulseSeen = p.v; if (!named) return; stale = true; }
       else if (p.v !== pulseSeen) { pulseSeen = p.v; stale = true; }
-      else if (named) stale = true;
+      else if (named || (did && route()[0] === 'messages')) stale = true;      // (what they read or marked as done on another device, the list of Messages says here too)
       if (!stale || pressed || window.getSelection().toString() || (fx.box && fx.box.open)) return;     // nothing new, or someone is busy, or the page is out of sight under a walk: the next beat tries again
       const [name, arg] = route(), mine = turn;
       const [site, me, legend] = await Promise.all([ask('/site.json'), ask('/api/me'), named || p.l === undefined ? ask('/api/legend?menus=1') : null]);      // (a server that says no mark is asked as before)

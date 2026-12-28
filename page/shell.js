@@ -36,6 +36,7 @@
     // An intent's page and an entity's page are apps too (@Intent, @Profile): each also opens at its app's own address followed by
     // what it opens on, like every app that asks for an intent or an entity. /profile alone is the member's own; /intent alone
     // has nothing to open, so it is the Apps page asking which intent.
+    if (spelled === '/notifications') { const work = asks.get('tab') && menuChoices('MessagesTabs').find(e => e.key === 'work'); history.replaceState(null, '', work ? partUrl('messages', work) : urlOf('messages')); return route(); }      // what others did stands in the conversation with each of them, and what is at work in the other tab of Messages
     if (['/teams', '/projects', '/workspaces'].includes(spelled)) { history.replaceState(null, '', appOn('spaces', second) + location.search + location.hash); return route(); }      // the addresses Spaces had before still lead to it
     if (['/contexthub', '/contextstore', '/contextcosts'].includes(spelled)) { const own = ME ? '@' + ME.handle : ''; history.replaceState(null, '', appOn('context', own)); return ['context', own]; }      // what those showed is on each entity's own Context
     if (spelled === '/aiusage') return ['usage', second || ''];      // AI Settings' old address still leads to it
@@ -46,7 +47,7 @@
   // The menu has no Home: the logo at its top leads there, and on the home page itself the logo steps aside for the page's own.
   // Every entry stands for an entity on the ledger and is named, drawn and addressed by it: Search is @Search, the stats page
   // is @stats, leaving is @logout. [the page in this code, the entity on the ledger, an icon of the small free set]
-  const NAV = [['explore', 'Search', 'search'], ['notifications', 'Notifications', 'bell'], ['messages', 'Messages', 'comment'], ['saved', 'saved', 'bookmark'], ['tasks', 'tasks', 'check'], ['apps', 'apps', 'grid']];      // the stats are an app among the others      // Feed is in Apps only, for now; a member who follows it has it in their menu
+  const NAV = [['explore', 'Search', 'search'], ['messages', 'Messages', 'comment'], ['saved', 'saved', 'bookmark'], ['tasks', 'tasks', 'check'], ['apps', 'apps', 'grid']];      // the stats are an app among the others      // Feed is in Apps only, for now; a member who follows it has it in their menu
   const OUT = ['logout', 'logout', 'arrow-left'];
   /* The menu folds to its icons, and it stays as the reader left it on every page: open stays open and folded stays folded
      whichever entry is opened, Tasks and Messages among them. Only its own control changes it. A small screen shows it
@@ -193,7 +194,7 @@
     // (a tab is its app; and Tasks open by itself is Operations, where the menu has that alone)
     const app = overOf(name) || name, bornAs = v => String(APP_VIEWS[v] || '').toLowerCase(), isCur = e => { const x = onIt(); return x ? at(e) === at(x) : e[0] === app || at(e) === openAt || (!!e[5] && e[5] === bornAs(TAB_OF[app] && !all.some(y => y[5] === bornAs(app)) ? TAB_OF[app] : app)); };
     const cur = e => isCur(e) ? ' aria-current="page"' : '';
-    const label = e => e[1] ? W(e[1]) : e[3], draw = e => (e[4] || (e[1] ? pic(e[1], e[2]) : icon(e[2]))) + (e[0] === 'notifications' || e[5] === 'notifications' ? '<i class="nbadge" data-nbadge hidden></i>' : '');
+    const label = e => e[1] ? W(e[1]) : e[3], draw = e => e[4] || (e[1] ? pic(e[1], e[2]) : icon(e[2]));
     // What a member follows and blocks themselves shapes the site's menu for them, until they have a menu of their own here or
     // the default menu by their own choice (the server then says nothing of either: menuWhole in server.js)
     const theirs = { add: (ME && ME.menu && ME.menu.add) || [], hide: (ME && ME.menu && ME.menu.hide) || [] }, bornOf = e => String(e[1]).toLowerCase();
@@ -242,7 +243,7 @@
       } else {
         const seen = new Set(), added = [...sites, ...add].filter(a => !hide.has(a.born) && !NAV.some(e => bornOf(e) === a.born) && !seen.has(a.born) && seen.add(a.born)).map(a => [a.href, '', 'grid', a.name, coverIcon(a.cover, 'grid'), a.born]);
         menu = [...NAV.filter(e => !hide.has(bornOf(e))), ...added];
-        all = ME ? [...menu, mine] : menu.filter(x => x[0] !== 'saved' && x[0] !== 'messages' && x[0] !== 'tasks' && x[0] !== 'notifications');
+        all = ME ? [...menu, mine] : menu.filter(x => x[0] !== 'saved' && x[0] !== 'messages' && x[0] !== 'tasks');
       }
       return { menu, all };
     };
