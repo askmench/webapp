@@ -1017,7 +1017,7 @@ Keep track of what every listing has, such as bath towels or light bulbs, and se
 
 Log what you paid for a home, with the receipt, and once it is approved a payroll pays it back. Expenses is a tab of Operations and of Financials.
 
-- Choose the listing by its nickname or its address, write what you already paid yourself and what it was for, and add the receipt, a photo of what you bought, or both. Only whoever may read the expense opens them.
+- Choose the listing by its nickname or its address, write what you already paid yourself and what it was for, and add the receipt, a photo of what you bought, or both, each as a photo or a PDF. Only whoever may read the expense opens them.
 - Which payroll it belongs to follows from the listing: its company and its currency. Whoever runs that payroll is told at once, and approves it or declines it.
 - It always goes on the next payroll of whoever it is for: what they paid is added to it, and an amount below 0 is taken off, such as an advance they were given.
 - See each of yours with the payroll it is paid back in, and what is still to be paid back.
@@ -2188,7 +2188,7 @@ Supplies and repairs can be asked for at the next checkout of a home, also while
 
 #### Delete the photo IDs of guests who left, and take off their cards
 
-A guest may be asked for a photo of their ID before they arrive (Guest Stay). It is deleted once they have been gone for as many days as @DaysAPhotoIDIsKept says, and within the hour where the stay is called off. The card they left for a deposit is taken off at Stripe once the page of their stay closes, as many days after they left as @@DaysAGuestPageLasts says.
+A guest may be asked for a photo of their ID before they arrive (Guest Stay). It is deleted once they have been gone for as many days as @DaysAPhotoIDIsKept says, and within the hour where the stay is called off. The card they left for a deposit is taken off at Stripe once the page of their stay closes, as many days after they left as @DaysAGuestPageLasts says.
 
 - @Loops 3600
 
