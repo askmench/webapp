@@ -159,12 +159,11 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `leftmenu.js` the left menus, apps, intents and entities in one list: everyone's, a site's, a space's, and what a member pinned and
   sorted over the one they have; each one entity on the ledger. Which one somebody has, and who may change it. The window that changes
   them is `page/leftmenueditor.js`; pinning from an extended menu and sorting in the menu itself is `page/leftmenupins.js`.
-- `leftmenu.carry.js` once: the menus and the pins of before carried to the one way they are kept. To be taken out once mench.com
-  holds `@SpaceLeftMenus` and `@LeftMenu` none of the buttons, with its test and its lines in `server.js`.
 - `saidapp.js` an app that has no code of its own: an intent on the ledger says what its page shows (`@AppPage`), its form, what it lists, its columns and its buttons. The page draws it with
   `page/saidapp.js`. Supplies is one. See "Adding a screen (an app)".
 - `pins.js` what an intent or an entity in a left menu opens on: its own page, or an app (Documents with `#about`, Tasks with one space).
-- `menucount.js` the number beside each entry of the left menu: what it counts, and when it is counted again.
+- `menucount.js` the number beside each entry of the left menu: what each app's counts, as the ledger says it (`@MenuNumbers`), and when it is counted again. How each is
+  counted is `menuCount` in `server.js`. See "Adding a screen (an app)".
 - `menus.js` every other menu, as the ledger lists it: the bar of the New window (a tree), and every row of tabs,
   filter, order, column and state the site shows, in one group for each app. It loads each app's own from
   `apps/<id>.menus.js`. See "Adding a menu".
@@ -442,6 +441,9 @@ of its own (`page` in `DRAWN`), can stand in a left menu (`hasView`, `server.js`
 3. The page's side goes in `apps/<id>.page.js`, added to `page/order.json` where it belongs in the order.
 4. Its tests go in `apps/<id>.test.js`. Say what the app does in an intent of its own ("Saying what an app does"), how it does it in `apps/<id>.md`, and add its
    line to `apps/README.md`.
+5. Say what the number beside it counts, for whoever puts it in their menu: an entity born `Count` and a name under `@NumbersOfHowMany`, or under `@NumbersThatWait` for what
+   waits for the member, with the app under it (both laid in `tray.js`, each with a line in `menucount.test.json`), and how it is counted in `menuCount` (`server.js`). An app
+   with nothing to count stands under `@AppsWithoutANumber`. `menucount.test.js` names a page that does neither, and so do the Test Cases of the site.
 
 An app that is a tab of another (Licenses, in Listings) is all of the above, with its handle under that app's in `TABS` (`apps/6287.js`) in place of `page`, a line in `TAB_OF` (`page/start.js`) and its
 entry in the menu of the other's tabs (`TABS`, in that file): its own address then leads to the tab. One that is an app by itself as well (Tasks, in Operations) stays under `page` and is named in `ALONE`. A tab that is only a part of its app (a kind of person, in People) is

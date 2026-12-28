@@ -180,7 +180,7 @@ const mayBeShut = u => /^(https?:\/)?\//.test(u.cover || '') || /^https?:\/\//.t
 /* ---------- the pulse: how the server and every open page know the ledger has changed ---------- */
 // It moves with every chain (pulse.js): what a page lists of intents is read again when it moves. What the new chains are
 // about is told to the memory, which drops what they touch.
-const { beat, pulse } = require('./pulse')({ q: ask, on: () => !!pool, watched: () => menuCount.watched(), whose: ids => { menuCount.touched(ids); talks.moved(ids); }, changed: about => { born.told(about); kept.changed(about); colors.look(q).catch(e => console.error('[colors] not read again: ' + e.message)); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); harness.look(q).catch(e => console.error('[ai] what one intent may set was not read again: ' + quiet(e))); lookApps().catch(e => console.error('[apps] not read again: ' + quiet(e))); saidApps.now(); } });
+const { beat, pulse } = require('./pulse')({ q: ask, on: () => !!pool, watched: () => menuCount.watched(), whose: ids => { menuCount.touched(ids); talks.moved(ids); }, changed: about => { born.told(about); kept.changed(about); colors.look(q).catch(e => console.error('[colors] not read again: ' + e.message)); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); menuNumbers.look(q).catch(e => console.error('[menu] what its numbers count was not read again: ' + quiet(e))); harness.look(q).catch(e => console.error('[ai] what one intent may set was not read again: ' + quiet(e))); lookApps().catch(e => console.error('[apps] not read again: ' + quiet(e))); saidApps.now(); } });
 // Called before a page or an API answer is prepared: when the pulse has moved, forget what was remembered of intents.
 async function fresh() {
   const v = await pulse();
@@ -411,72 +411,45 @@ async function genieCommission() {
     beat.at = 0; console.log('[genie] #' + p.hashtag + ' says the rates on the ledger: ' + r + '% and ' + t + '%');
   }
 }
-// A member's own open tasks, as Tasks lists them: the number of Tasks among the tabs of Operations, and of Operations in the menu. Asked for by both at one time, they are counted once
-const counting = new Map(), openTasks = (site, me) => { const key = site.id + ' ' + me.id; if (!counting.has(key)) counting.set(key, (async () => { const r = await tasks.list(site, me); if (!r || !Array.isArray(r.tasks)) return null;
-  const away = new Set((r.spaces || []).filter(w => w.archived).map(w => w.handle.toLowerCase()));
-  return r.tasks.filter(t => t.forMe && !t.archived && !(t.space && away.has(t.space.handle.toLowerCase())) && !t.done).length; })().finally(() => counting.delete(key))); return counting.get(key); };      // done: a status @CompletedTasks lists (apps/3897375.js)
-// The number beside each entry of the left menu (menucount.js): where each one is read. Nothing here is kept for longer than a few seconds: how long
+// The number beside each entry of the left menu (menucount.js): how each thing it can count is counted, under the handle its entity was born with. Which app shows which is
+// said on the ledger (@MenuNumbers), and what each counts stands in its name and its description there. Nothing here is kept for longer than a few seconds: how long
 // a number stands, and what makes it be counted again, is said there once for all of them
-const menuCount = require('./menucount')({
-  search: async () => { const l = await api.ledger(); return Number(l.entities || 0) + Number(l.intents || 0); },
-  saved: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
+const menuNumbers = require('./menucount'), { share, seen: withSeen } = menuNumbers;      // `share`: a share of a hundred, shown in percent; `seen`: one that a message seen changes
+const menuCount = menuNumbers({
+  CountConversationsWaiting: withSeen(async (site, me) => inbox.pending(me)),
+  CountTestCasesFailed: async (site, me) => { const r = health.last(); return rights.may(me, 'MayRunTestCases') && r ? r.failed : null; },
+  CountEntitiesAndIntents: async () => { const l = await api.ledger(); return Number(l.entities || 0) + Number(l.intents || 0); },
+  CountIntentsSaved: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
       WHERE l.type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1')})`, [me.id, LIMITS, T.save, isAdmin(me)]))[0].n),
-  tasks: openTasks, operations: openTasks,
-  apps: async (site, me) => appStore.count(site, me),                                      // Apps: every app its page lists, whatever it does
-  allaiagents: async (site, me) => { const r = await agents.list(me, ''); return (r && r.agents ? r.agents : []).filter(a => (a.key && a.key.on) || (a.connections && a.connections.length)).length; },
-  myprofile: async (site, me) => Number((await mench.intents(q, { creator: me.id }, 'count(*)::int AS n'))[0].n),
-  // Connectors: every connection the member has, of every kind, as its page lists them
-  pmsimporter: async (site, me) => { const r = await pms.state(site, me), a = await agents.list(me, '');
+  CountTasksOpen: async (site, me) => { const r = await tasks.list(site, me); if (!r || !Array.isArray(r.tasks)) return null;      // (done: a status @CompletedTasks lists, apps/3897375.js)
+    const away = new Set((r.spaces || []).filter(w => w.archived).map(w => w.handle.toLowerCase())); return r.tasks.filter(t => t.forMe && !t.archived && !(t.space && away.has(t.space.handle.toLowerCase())) && !t.done).length; },
+  CountApps: async (site, me) => appStore.count(site, me),
+  CountAgentsConnected: async (site, me) => { const r = await agents.list(me, ''); return (r && r.agents ? r.agents : []).filter(a => (a.key && a.key.on) || (a.connections && a.connections.length)).length; },
+  CountIntentsWritten: async (site, me) => Number((await mench.intents(q, { creator: me.id }, 'count(*)::int AS n'))[0].n),
+  CountConnections: async (site, me) => { const r = await pms.state(site, me), a = await agents.list(me, '');      // as the page of Connectors lists them
     return ((r && r.connections) || []).length + (a && a.agents ? a.agents.reduce((t, x) => t + (x.key && x.key.conn ? 1 : 0) + x.connections.length, 0) + a.connections.length : 0); },
-  listings: async (site, me) => portfolio.counts(me, 'listings'),               // the listings Genie is on for
-  people: async (site, me) => { const r = await portfolio.people(me, {}); return r && !r.loading && Number.isFinite(r.total) ? r.total : null; },
-  reservations: async (site, me, { day }) => portfolio.counts(me, 'reservations', { day }),      // confirmed, checking out after the member's today
-  geniebilling: async (site, me) => genieBilling.unpaid(me),
-  credentials: async (site, me) => (await vaultList(me).catch(() => ({ total: 0 }))).total,
-  chromeextension: async (site, me) => (await browserExt.list(me)).total,      // Mench for Chrome: the browsers the member connected
-  loginas: async (site, me) => (await loginAsList(me, '').catch(() => ({ total: null }))).total,      // Login As: the members one may sign in as      // Credentials: how many the member keeps
-  agreements: async (site, me) => agreements.total(site, me),      // Agreements: the intents that ask for a signature which the member wrote or administers
-  paypalinvoice: async (site, me) => invoices.unpaid(me),      // PayPal Invoice: the ones the member still owes, and is still owed
-  drive: async (site, me) => drive.total(me),      // Drive: the member's files and the sheets, documents and presentations they opened
-  calendar: async (site, me, { day } = {}) => (await calendar.counts(site, me, day)).upcoming,      // the member's events that are not yet over on their day
-  taskcalendar: async (site, me, { day } = {}) => (await calendar.counts(site, me, day, 'tasks')).upcoming,      // of those, their open tasks: the Calendar of Operations, and the one Tasks leads to
-  contextserver: async (site, me) => ctxServer.count(me),   // Context Server: the lines an app outside Mench sent, which wait for the member (apps/7694841.js)
-  shareresults: async (site, me) => shareApp.count(me),   // Share Results: the copies the member shared (apps/7694844.js)
-  modelarena: async (site, me) => arenaApp.count(me),   // Model Arena: the intents several models answered for the member (apps/7694832.js)
-  distill: async (site, me) => distillApp.count(me),   // Distill: the distillations on the member's list (apps/7694817.js)
-  knowledgesources: async (site, me) => knowledge.count(me),   // Knowledge: the documents the member keeps as knowledge (apps/7694820.js)
-  customagents: async (site, me) => ai.agents.count(me),   // Custom Agents: the agents the member made (apps/7694826.js)
-  mydata: async (site, me) => myData.total(me),      // My Data: the conversations the member brought in from other AI services
-  aichats: async (site, me) => (await aiChats(me, { n: 1 })).total,      // AI Chats: the conversations the member started with AI agents
-  recentlycreated: async (site, me) => (await createdBy(me, 0, 1)).total,      // Recently Created: every entity and intent the member made
-  workspaces: async (site, me) => spacesApp.count(me),      // Spaces: the spaces they open, without those put away
-  duplicatecontacts: async (site, me) => dupes.count(me),                            // Duplicate Contacts: the groups of entities that share an email or a phone number, still to look over
-  domains: async (site, me) => domains.count(me),
+  CountListings: async (site, me) => portfolio.counts(me, 'listings'), CountCustomFields: async (site, me) => (me.viaKey ? null : portfolio.counts(me, 'customfields')),
+  CountPeople: async (site, me) => { const r = await portfolio.people(me, {}); return r && !r.loading && Number.isFinite(r.total) ? r.total : null; },
+  CountReservationsUpcoming: async (site, me, { day }) => portfolio.counts(me, 'reservations', { day }), CountGuestsStaying: async (site, me, { day } = {}) => portfolio.counts(me, 'staying', { day }),      // (the member's own day)
+  CountChannelsLive: share(async (site, me) => portfolio.counts(me, 'exposure')), CountLicensed: share(async (site, me) => portfolio.counts(me, 'licenses')),
+  CountRatings: share(async (site, me) => { const of10 = await portfolio.counts(me, 'ratings'); return of10 === null ? null : of10 * 10; }),
+  CountPayoutsReconciled: share(async (site, me) => reconcile.count(me)),
+  CountCredentials: async (site, me) => (await vaultList(me).catch(() => ({ total: 0 }))).total, CountMembersToSignInAs: async (site, me) => (await loginAsList(me, '').catch(() => ({ total: null }))).total,
+  CountBrowsersConnected: async (site, me) => (await browserExt.list(me)).total, CountKeyActions: async () => (await rights.actions()).length,
+  CountAgreements: async (site, me) => agreements.total(site, me), CountInvoicesNotPaid: async (site, me) => invoices.unpaid(me), CountGenieInvoices: async (site, me) => genieBilling.unpaid(me),
+  CountFiles: async (site, me) => drive.total(me), CountEventsUpcoming: async (site, me, { day } = {}) => (await calendar.counts(site, me, day)).upcoming, CountTasksUpcoming: async (site, me, { day } = {}) => (await calendar.counts(site, me, day, 'tasks')).upcoming,
+  CountConversationsBroughtIn: async (site, me) => myData.total(me), CountConversationsWithAI: async (site, me) => (await aiChats(me, { n: 1 })).total, CountEverythingCreated: async (site, me) => (await createdBy(me, 0, 1)).total,
+  CountSpaces: async (site, me) => spacesApp.count(me), CountDomains: async (site, me) => domains.count(me), CountDuplicates: async (site, me) => dupes.count(me),
+  CountCheckoutsToLookAt: async (site, me) => taskMapper.count(site, me), CountReservationsWithoutAUnit: async (site, me) => unassign.count(me), CountMappings: async (site, me) => mapping.count(me),
+  CountLinesWaiting: async (site, me) => ctxServer.count(me), CountCopiesShared: async (site, me) => shareApp.count(me), CountIntentsInTheArena: async (site, me) => arenaApp.count(me), CountDistillations: async (site, me) => distillApp.count(me),
+  CountDocumentsKnown: async (site, me) => knowledge.count(me), CountCustomAgents: async (site, me) => ai.agents.count(me),
+  CountExpenses: async (site, me) => expenses.count(me), CountPeopleOnPayroll: async (site, me) => payroll.count(me), CountItemsInStock: async (site, me) => inventory.count(me), CountListingsRented: async (site, me) => directRentals.count(me), CountPriceChanges: async (site, me) => pace.count(me),
+  CountGenieAnswers: async (site, me) => Promise.race([genie.count(me), new Promise(r => setTimeout(() => r(null), 3000))]),      // no number rather than a menu that waits, while the properties are still being read after a start
+  CountSkillsInForce: async (site, me) => skills.count(me), CountLoops: async (site, me) => (await loopLinks(rights.may(me, 'MayManageLoops') ? null : me.id)).length,
+  CountAIModels: async (site, me) => { const r = await models.index(me); return r && Array.isArray(r.models) ? r.models.length : null; },
+  CountBackgroundJobs: async (site, me) => (rights.may(me, 'MayRunBackgroundJobs') ? jobs.keys().length : null),      // (one that is late, stuck or failing fails a test case)
   said: { keys: () => [...saidApps.now().keys()], count: (me, key) => saidApps.count(me, key) },      // an app whose page is said on the ledger: how many it lists
-  expenses: async (site, me) => expenses.count(me), financials: async (site, me) => reconcile.count(me),      // Expenses: the ones it opens on, the member's own or everybody's in a space they run; and Financials, which opens on Reconciliation
-  inventory: async (site, me) => inventory.count(me),                                // Inventory: the items kept track of in the listings the member reads, or the reports asked of them where they read none
-  directrentals: async (site, me) => directRentals.count(me),                        // Arbitrage: the listings the member looks after that are rented from a landlord
-  reconciliation: async (site, me) => reconcile.count(me),                          // Reconciliation: how many of 100 payouts that should have come are matched
-  pacereport: async (site, me) => pace.count(me),                                    // Pace Report: what is suggested for the homes Genie is on for
-  genieai: async (site, me) => Promise.race([genie.count(me), new Promise(r => setTimeout(() => r(null), 3000))]),      // Genie AI: its answers that wait for the member. No number rather than a menu that waits, while the properties are still being read after a start
-  skill: async (site, me) => skills.count(me),                                        // Skills: the skills in force in the member's spaces
-  unassign: async (site, me) => unassign.count(me),                                  // Unassign: the reservations parked on a multi-unit, among those the member reads                         // Supply Orders: the orders the member placed
-  payroll: async (site, me) => payroll.count(me),                                    // Payroll: the people of the first payroll the member runs
-  multicalendar: async (site, me, { day } = {}) => portfolio.counts(me, 'staying', { day }),      // Multi Calendar: the guests staying now
-  mapping: async (site, me) => mapping.count(me),                                     // Mappings: every mapping between listings, whatever its type
-  licenses: async (site, me) => portfolio.counts(me, 'licenses'),                 // Licenses: the share of the listings that count with a license
-  customfields: async (site, me) => (me.viaKey ? null : portfolio.counts(me, 'customfields')),      // Custom Fields: the custom fields that hold a value on a listing Genie is on for
-  taskmapper: async (site, me) => taskMapper.count(site, me),                      // Task Mapper: the checkouts and changed cleaning tasks that need a look
-  listingchannels: async (site, me) => portfolio.counts(me, 'exposure'),        // Channels (born @ListingChannels): every channel live on a listing Genie is on for, added up
-  channels: async (site, me) => portfolio.counts(me, 'ratings'),                // Ratings (born @Channels): the average of the last 100 ratings received, out of 10
-  loops: async (site, me) => (await loopLinks(rights.may(me, 'MayManageLoops') ? null : me.id)).length,
-  allmodels: async (site, me) => { const r = await models.index(me); return r && Array.isArray(r.models) ? r.models.length : null; },
-  testcases: async (site, me) => { const r = health.last(); return rights.may(me, 'MayRunTestCases') && r ? r.failed : null; },
-  // Background View: how many background jobs the server runs, for an administrator (one that is late, stuck or failing fails a test case)
-  superpowers: async () => (await rights.actions()).length,                          // Superpowers: the key actions, whoever may take them
-  backgroundview: async (site, me) => (rights.may(me, 'MayRunBackgroundJobs') ? jobs.keys().length : null),
   pin: async (site, me, { of }) => { const kind = of[0] === '@' ? 'entity' : 'intent', x = await findFor(kind, of.replace('@', ''), me); return x && pinCount(kind, x.id); },      // a pin of the member's menu, where they may read it
-  messages: async (site, me) => inbox.pending(me),                                   // Messages: every conversation that waits for the member, whoever or whatever it is with
 }, { pulse: () => beat.v });
 // The fork (apps/5705313.js): one file with the schema and the basic entities, for anyone to start a Mench of their own from. Made
 // from the ledger when first asked for, at most once in six hours; nothing of anyone is in it.
@@ -2056,7 +2029,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
     return { want: want.length, missing: want.filter(k => !w[k.toLowerCase()]), terms: said.length, bare: said.filter(h => !held[h.toLowerCase()]) }; },      // terms: the entities the texts say their words by (terms.js)
   types: async () => { const want = [...new Set(Object.values(T).filter(v => Number.isInteger(v) && v > 0))], had = new Set((await mench.entities(q, { id: want }, 'id')).map(r => Number(r.id))); return { want: want.length, missing: Object.entries(T).filter(([, v]) => Number.isInteger(v) && v > 0 && !had.has(v)).map(([k, v]) => k + ' (' + v + ')'),
     loose: (await q(`SELECT t.type, u.handle FROM mench.types_carried() t LEFT JOIN mench.entities u ON u.id = t.type WHERE NOT t.ok`)).map(r => (r.handle ? '@' + r.handle : Sx('SayType9p9h', "type {}", r.type))) }; },
-  menu: () => leftmenu.list(q),
+  menu: () => leftmenu.list(q), menuNumbers: () => menuCount.lacks(drawn().filter(b => hasPage(b))),
   numbers: async () => numbers.look(q),                       // the numbers the site decides by: how many the ledger holds, and which it holds no more (numbers.js)
   copy: async () => ({ on: media.apart.on(), night: await copies.last() }),      // the copy of the last night, and what came of comparing what the pages read with the ledger (copies.js)
   importer: () => pms.health(),      // is the model whole, when were connections last looked at, does an import stand stopped
@@ -2846,11 +2819,8 @@ async function start() {
     await settleBirths().catch(failed('merge', 'the births merged entities answer to were not read: '));      // which entity each birth the code knows is now, merges followed, before anything is looked for by its birth
     // what the code needs and the ledger never held (tray.js), written once: the entities, then the texts, then the skills, which reference them
     const laid = terms.through(tray, await meant(terms.keysIn(JSON.stringify(tray))).catch(() => ({})));      // (a term in it is said as its entity is called today)
-    // once: the left menus and the pins, carried to the one way they are kept (leftmenu.carry.js), between what they are said by and the list that tells it is done
-    const carried = await require('./leftmenu.carry').carry({ q, pool, by: HOME.id, lay: () => registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, entities: laid.entities.filter(x => x.handle !== 'SpaceLeftMenus'), log: line => console.log('[registry] ' + line) }),
-      sites: async () => (await loadSites()).map(x => ({ id: Number(x.id), handle: x.handle, name: x.name, host: hostsOf(x)[0] || '' })), offer: menuOffer, tabs: menuTabs, freeHandle, boss: id => ADMINS.has(id) || rights.can(id, 'MayChangeMenus'), forget: () => { kept.forget(); beat.at = 0; }, log: line => console.log('[menu] carried: ' + line) })
-      .catch(e => { failed('menu', 'the left menus were not carried, and are at the next start: ')(e); return false; });
-    await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, entities: carried ? laid.entities : laid.entities.filter(x => x.handle !== 'SpaceLeftMenus'), links: laid.links, changes: laid.changes.filter(c => c.handle), log: line => console.log('[registry] ' + line) }).then(made => { if (made.entities || made.links || made.changes) { console.log('[registry] ' + made.entities + ' entities and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); kept.forget('the sites'); beat.at = 0; } }, failed('registry', 'nothing was written: '));
+    await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, entities: laid.entities, links: laid.links, changes: laid.changes.filter(c => c.handle), log: line => console.log('[registry] ' + line) }).then(made => { if (made.entities || made.links || made.changes) { console.log('[registry] ' + made.entities + ' entities and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); kept.forget('the sites'); beat.at = 0; } }, failed('registry', 'nothing was written: '));
+    await menuNumbers.look(q).catch(failed('menu', 'what its numbers count was not read: '));
     await moveTypes();                                        // before anything reads what is said of a space, a task or a member
     await seedWords().catch(failed('words', 'nothing was written: '));
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, links: laid.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as the owner'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
@@ -3318,7 +3288,7 @@ const READS = new Map(Object.entries({
     app: (site, me, arg, rest) => rest.length === 1 ? saidApps.page(onSite(me), decodeURIComponent(rest[0]), some(arg, 'space', 'before')) : undefined,      // an app whose page is said on the ledger (saidapp.js)
     legend: async (site, me, arg) => { const l = await legend(); return arg('menus') ? l : { ...l, tree: legendHeld.trees || l.tree }; },      // (a page that asks without `menus` draws its menus from whole trees)
     ledger: () => api.ledger(), stats: () => api.stats(), chains: (site, me, arg) => api.chains(site, me, arg), apps: (site, me, arg, rest, req) => rest.length ? appStore.one(site, me, decodeURIComponent(rest[0]), req) : appStore.store(site, me), forest: site => api.forest(site),
-    menucounts: async (site, me, arg) => onSite(me) ? menuCount.read(site, me, arg('for'), arg('day'), { said: !!arg('said') }) : { counts: {} },      // the left menu's numbers, for the entries the page drew
+    menucounts: async (site, me, arg) => onSite(me) ? menuCount.read(site, me, arg('for'), arg('day'), { said: arg('said') || '' }) : { counts: {} },      // the left menu's numbers, for the entries the page drew
     widgets: (site, me) => widgetsFor(site, me), fonts: () => fonts.offered(), testcases: (site, me, arg) => testCases(me, arg('fresh') === '1'), background: (site, me) => backgroundOf(me),
     fork: async (site, me) => {                                           // what the basic Mench holds, and where the code is. Whoever may make a fork inside this database is also told the forks it holds and the domains one can launch on
       try { const inside = rights.may(me, 'MayMakeForks') && !me.viaKey ? { forks: await forkOf().forks(), domains: await forkOf().domains() } : {};

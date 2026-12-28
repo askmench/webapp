@@ -6,21 +6,25 @@ const src = fs.readFileSync(path.join(__dirname, 'menucount.js'), 'utf8'), wait 
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
 // a page with these entries: what it asks the server, answered by hand, and the clock it sets
-function page(entries) {
-  const p = { asked: [], timers: [], foot: 0, heard: {} }, box = k => ({ hidden: true, textContent: '', classList: { toggle() {} }, setAttribute() {}, k }), nav = entries.map(k => { const b = box(k); return { dataset: { mkey: k }, b, querySelector: () => b, closest: () => null }; });
+function page(entries, bar) {
+  const p = { asked: [], timers: [], foot: 0, heard: {} }, box = k => ({ hidden: true, textContent: '', classList: { toggle() {} }, setAttribute() {}, k }), nav = entries.map(k => { const b = box(k); return { dataset: { mkey: k }, b, querySelector: () => b, closest: s => (bar && s === '#tabbar' ? {} : null) }; });
   const document = { hidden: false, addEventListener: (ev, f) => { p.heard[ev] = f; }, querySelector: () => null, querySelectorAll: s => s === '[data-mkey]' ? nav : [] };
   const has = { document, ME: { id: 1 }, pfToday: () => '2026-12-10', W: x => x, Tx: (h, t, ...v) => v.join(' '), urlOf: x => '/' + x, n: x => Number(x).toLocaleString('en-US'), shortNum: x => x > 9999 ? Math.round(x / 1000) + 'K' : String(x), footAgain: () => { p.foot++; },
     ask: url => new Promise(r => p.asked.push({ url, answer: async o => { r(o); await wait(); } })), setTimeout: (f, ms) => { p.timers.push({ f, ms }); return p.timers.length; }, clearTimeout: id => { if (id) p.timers[id - 1].off = true; } };
-  Object.assign(p, new Function(...Object.keys(has), src + '\nreturn { menuNums, nums };')(...Object.values(has)), { document, shows: () => Object.fromEntries(nav.map(a => [a.dataset.mkey, a.b.hidden ? null : a.b.textContent])), last: () => p.timers[p.timers.length - 1] }); return p;
+  Object.assign(p, new Function(...Object.keys(has), src + '\nreturn { menuNums, nums };')(...Object.values(has)), { document, titles: () => Object.fromEntries(nav.map(a => [a.dataset.mkey, a.b.title])), shows: () => Object.fromEntries(nav.map(a => [a.dataset.mkey, a.b.hidden ? null : a.b.textContent])), last: () => p.timers[p.timers.length - 1] }); return p;
 }
 
 (async () => {
   await test('it asks for the entries it drew, draws what it is told, and asks again when the server says', async () => {
-    const p = page(['saved', 'tasks', 'messages', '/@omar']); p.menuNums(); assert.strictEqual(p.asked.length, 1); assert.ok(p.asked[0].url.includes('for=saved,tasks,messages,%2F%40omar') && !p.asked[0].url.includes('said'));
-    await p.asked[0].answer({ counts: { saved: 3, messages: 112, '/@omar': 12345 }, kinds: { saved: 'total', tasks: 'total', messages: 'new' }, means: { search: 'x', saved: 'Saved' }, mark: 77, again: 240 });
+    const p = page(['saved', 'tasks', 'messages', '/@omar']); p.menuNums(); assert.strictEqual(p.asked.length, 1); assert.ok(p.asked[0].url.includes('for=saved,tasks,messages,%2F%40omar') && p.asked[0].url.endsWith('&said='));
+    await p.asked[0].answer({ counts: { saved: 3, messages: 112, '/@omar': 12345 }, kinds: { saved: 'total', tasks: 'total', messages: 'new' }, means: { saved: 'Intents you saved' }, said: 'a1b2', mark: 77, again: 240 });
     assert.deepStrictEqual(p.shows(), { saved: '3', tasks: null, messages: '112', '/@omar': '12,345' }); assert.strictEqual(p.nums.mark, 77); assert.strictEqual(p.foot, 1);
-    assert.strictEqual(p.last().ms, 240); p.last().f(); assert.strictEqual(p.asked.length, 2); assert.ok(p.asked[1].url.endsWith('&said=1')); await p.asked[1].answer({ counts: { tasks: 0, messages: 0 }, kinds: { tasks: 'total' }, again: 60000 });
+    assert.strictEqual(p.last().ms, 240); p.last().f(); assert.strictEqual(p.asked.length, 2); assert.ok(p.asked[1].url.endsWith('&said=a1b2')); await p.asked[1].answer({ counts: { tasks: 0, messages: 0 }, kinds: { tasks: 'total' }, again: 60000 });
     assert.deepStrictEqual(p.shows(), { saved: '3', tasks: '0', messages: '0', '/@omar': '12,345' });
+  });
+  await test('a share is said in percent, and only what waits is shortened to 99+, in the bar of a phone', async () => {
+    const p = page(['channels', 'messages']); p.menuNums(); await p.asked[0].answer({ counts: { channels: 81, messages: 112 }, kinds: { channels: 'share', messages: 'new' }, means: { channels: 'Average' }, said: 'a', again: 60000 }); assert.deepStrictEqual(p.shows(), { channels: '81%', messages: '112' }); assert.strictEqual(p.titles().channels, 'Average: 81%');
+    const bar = page(['channels', 'messages'], true); bar.menuNums(); await bar.asked[0].answer({ counts: { channels: 81, messages: 112 }, kinds: { channels: 'share', messages: 'new' }, again: 60000 }); assert.deepStrictEqual(bar.shows(), { channels: null, messages: '99+' });
   });
   await test('one question at a time: what is written meanwhile is asked about as soon as that one is answered', async () => {
     const p = page(['saved']); p.menuNums(); p.menuNums(); p.menuNums(); assert.strictEqual(p.asked.length, 1); await p.asked[0].answer({ counts: { saved: 1 }, kinds: {}, again: 60000 });

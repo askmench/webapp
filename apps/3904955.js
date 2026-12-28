@@ -195,9 +195,15 @@ const RUN = {
     return t.loose.length ? fail(Sx('SayLinksStandOfATypeUnderNoneOfTheFourKindsOfLi26h9', "{Links} stand of a type under none of the four kinds of {link}: {}", list(t.loose))) : t.missing.length ? fail((t.missing.length === 1 ? Sx('Say1TypeHasNoEntityOnTheLedger9gd3', "1 type has no {entity} on the {ledger}: {}", list(t.missing)) : Sx('SayTypesHaveNoEntityOnTheLedger1bbc', "{} types have no {entity} on the {ledger}: {}", t.missing.length, list(t.missing)))) : pass(Sx('SayTypesEachAnEntityAndEveryLinkThatStandsIsOfA6mpj', "{} types, each {an entity}, and every {link} that stands is of a type under one of the four kinds", t.want));
   },
   async TestMenuHeld(x) {
-    const menu = await x.menu(), has = k => menu.filter(e => e.says && e.says[k]).length, plain = menu.filter(e => !e.says.profile && !e.says.button && !e.says.fold && !e.says.foot && !e.says.follow).length;
+    const menu = await x.menu(), has = k => menu.filter(e => e.says && e.says[k]).length, plain = menu.filter(e => !e.says.profile && !e.says.button && !e.says.fold && !e.says.foot).length;
     const lacks = [!plain && Sx('SayAnEntryForEveryone6ydm', "an entry for everyone"), !has('profile') && Sx('SayTheMembersOwnProfile3yyd', "the {member}'s own {profile}"), !menu.some(e => e.says.button && !e.says.visitor && !e.says.admin) && Sx('SayTheButtonForAMember2b4m', "the button for {a member}"), !menu.some(e => e.says.button && e.says.visitor) && Sx('SayTheButtonForAVisitor2qju', "the button for a visitor")].filter(Boolean);
     return !menu.length ? fail(Sx('SayTheLedgerHoldsNoLeftMenuThePageFallsBackOnTh5cuf', "The {ledger} holds no {@LeftMenu}: the page falls back on the few entries the code keeps")) : lacks.length ? fail(Sx('SayTheLeftMenuLacks2z7m', "The {left menu} lacks {}", lacks.join(', '))) : pass(Sx('SayEntriesUnderLeftMenu5ne4', "{} entries under {@LeftMenu}", menu.length));
+  },
+  // Each number of the left menu is one this server can count, and each app with a page stands under one or among the apps without (menucount.js)
+  async TestMenuNumbers(x) {
+    const n = await x.menuNumbers(); if (!n.counts) return fail(Sx('SayTheLedgerHoldsNothingTheLeftMenuCouldCount', "The {ledger} holds nothing the {left menu} could count"));
+    return n.unknown.length ? fail(Sx('SayAmongTheNumbersOfTheLeftMenuAndNothingTheSer3ivv', "Among the numbers of the {left menu}, and nothing the server can count: {}", list(n.unknown.map(h => '@' + h))))
+      : n.silent.length ? fail(Sx('SayUnderNoNumberOfTheLeftMenuNorAmongTheAppsWit1y2l', "Under no number of the {left menu}, nor among the {apps} without one: {}", list(n.silent.map(b => '@' + b)))) : pass(Sx('SayNumbersEachCountedAndNoAppLeftOut47jm', "{} numbers, each counted, and no {app} left out", n.counts));
   },
   async TestModelHeld(x, m) {
     const i = await (m.importer = m.importer || x.importer());

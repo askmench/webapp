@@ -21,7 +21,7 @@
   async function workPage() {
     const r = await get('/api/work?day=' + pfToday());
     if (!r || !r.waits) return appHead('Messages') + empty(Tx('SayWhatIsAtWorkCouldNotBeRead', "What is at work could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    partNums.work = r.waits.length; if (partNums.talks === undefined) ask('/api/menucounts?for=messages&said=1').then(m => { if (m && m.counts && Number.isFinite(m.counts.messages)) { partNums.talks = m.counts.messages; menuPaint(); } });
+    partNums.work = r.waits.length; if (partNums.talks === undefined) ask('/api/menucounts?for=messages&said=' + menuNumsGot.said).then(m => { if (m && m.counts && Number.isFinite(m.counts.messages)) { partNums.talks = m.counts.messages; menuPaint(); } });
     const parts = menuChoices('AtWorkStates').filter(e => r[e.key] && (r[e.key].length || e.key === 'waits'));
     ready = () => { phoneDraw(); menuPaint(); };
     return appHead('Messages') + parts.map(e => '<section class="work"><h2>' + esc(e.name) + (r[e.key].length ? ' <i>' + n(r[e.key].length) + '</i>' : '') + '</h2>' + (r[e.key].length ? '<ul class="notes">' + r[e.key].map(x => workLine(e.key, x)).join('') + '</ul>' : '<p class="hint pad">' + esc(e.about) + '</p>') + '</section>' + (e.key === 'waits' ? '<section class="work" data-phone></section>' : '')).join('')
