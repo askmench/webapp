@@ -32,6 +32,15 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // Financials: the money of the homes in one app, and its two new parts; and Plaid, the banks a member signs in to there
+    { handle: 'Financials', name: 'Financials', cover: 'far fa-coins', under: [['apps'], ['InputsNothing'], ['RequireMemberApps'], ['LeftMenu', 26, 'follow'], ['Terminology', 72]],
+      bio: 'The money of your homes in one place, a tab for each part of it: every payout beside the money that arrived, the pace of your {reservations}, the {expenses} and the {payroll} of your {spaces}, the homes you rent from a landlord, and what {Genie} costs.' },
+    { handle: 'Reconciliation', name: 'Reconciliation', cover: 'far fa-scale-balanced', under: [['apps'], ['InputsNothing'], ['RequireMemberApps'], ['Terminology', 73]],
+      bio: 'Every payout a {reservation} should have brought by now, beside the money that arrived: which ones are matched to a transaction of your bank or of {Stripe}, which are not, and what is still missing. Match them one by one, or several to one payment.' },
+    { handle: 'PaceReport', name: 'Pace Report', cover: 'far fa-gauge-high', under: [['apps'], ['InputsNothing'], ['RequireMemberApps'], ['Terminology', 74]],
+      bio: 'How fast your nights are filling, and what to do about it: how booked each {listing} is beside its goal, its market and last year, a {calendar} of the pace of every night, what was booked and cancelled in the last days, and the prices to change.' },
+    { handle: 'Plaid', name: 'Plaid', cover: 'https://www.google.com/s2/favicons?domain=plaid.com&sz=128', under: [['FinanceConnectors', 30]],
+      bio: 'Your bank and card accounts, through the service most banks sign in with. Useful for matching every payout to the money that arrived. Would bring in accounts with their balances, and each transaction as the bank gives it; sends nothing.' },
     // how long a number of the left menu stands once somebody else wrote something (menucount.js)
     { handle: 'SecondsAMenuNumberIsKept', name: 'Seconds a Number of the {Left Menu} Is Kept', cover: 'far fa-hashtag', under: [['IntentLimits', 47, '20']], bio: 'After how many seconds a number of the {left menu} is counted again when others wrote something meanwhile. What {a member} does themselves, and what names them, is counted at once.' },
     // whoever asks for it is erased (apps/7663199.erase.js), and a copy of the ledger is kept for so long (copies.js)
