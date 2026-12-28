@@ -36,16 +36,16 @@
     if (does === 'copyHashtag') return copyText('#' + String(c.intent).replace(/^#/, ''));
     if (does === 'pin' || does === 'unpin') return pinDo(does, c);
     if (does === 'verifyWebsite') return websiteAsk();
-    if (does === 'loginAs') return loginAsAsk(String(c.entity).replace(/^@/, ''));
-    if (does === 'leaveEverywhere') return leaveEverywhere();
-    if (does === 'erase') return eraseOpen(String(c.entity).replace(/^@/, ''), entryOf(c.k, does));
+    if (does === 'loginAs') return late('loginAsAsk', String(c.entity).replace(/^@/, ''));
+    if (does === 'leaveEverywhere') return late('leaveEverywhere');
+    if (does === 'erase') return late('eraseOpen', String(c.entity).replace(/^@/, ''), entryOf(c.k, does));
     if (does === 'linkValues') return linkValuesOpen(String(c.entity).replace(/^@/, ''), entryOf(c.k, does));
     if (does === 'toList') return toListOpen(String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
     if (does === 'aiEdit') return aiEditOpen(String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
     if (does === 'checkAnswer') return checkAsk(String(c.intent).replace(/^#/, ''));
     if (does === 'versions') return versionsOpen(String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
-    if (does === 'aiSources') return aiEntitiesOpen(String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
-    if (does === 'addContext') return addContextOpen(String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
+    if (does === 'aiSources') return late('aiEntitiesOpen', String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
+    if (does === 'addContext') return late('addContextOpen', String(c.intent).replace(/^#/, ''), entryOf(c.k, does));
     if (does === 'mergeEntities') return mergeOpen(String(c.entity).replace(/^@/, ''), entryOf(c.k, does));
     if (does === 'inviteLink') return copyText(location.origin + urlOf('login') + '?invite=' + encodeURIComponent(ME.handle));
     if (does === 'downloadData') {

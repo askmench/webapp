@@ -15,6 +15,9 @@
   // the list at the foot of the menu is an entry of the ledger's list of the menu too (marked foot): named and pictured by that entity, and gone where the list has no such entry
   const sugHtml = () => { const foot = chromeMenu.foot; if (!sug.all || !sug.all.length || !foot) return '';
     return '<h2><a href="' + esc(foot.href) + '">' + coverIcon(foot.cover, 'user') + '<span>' + esc(foot.name) + '</span></a></h2><ul>' + sug.all.slice(0, sug.shown).map(sugRow).join('') + '</ul>'; };
+  const sugLoaded = () => { late('sugLoad').catch(() => {}); };      // (read by the app itself: apps/3895642.page.js)
+  const sugAgain = () => { if (sug.all && !sug.done.size) sugLoaded(); };      // followed or unfollowed elsewhere: the list is read again, unless it is mid-way through growing
+  const stepDone = () => { if (route()[0] === 'firststeps') late('firstTick').catch(() => {}); };      // First Steps, where it is on screen, marks what was just done (apps/3901319.page.js)
   function sugDraw() {
     let box = $('sugg'); if (!box) { const rail = document.querySelector('.rail'); if (!rail) return; box = document.createElement('section'); box.id = 'sugg'; box.className = 'sugg'; rail.appendChild(box); }
     box.setAttribute('aria-label', (chromeMenu.foot || {}).name || ''); box.innerHTML = wdgOn('whotofollow') ? sugHtml() : ''; box.hidden = !box.innerHTML; wdgOrder(box, 'whotofollow');
@@ -30,7 +33,7 @@
   const foot = { at: 0, mark: '' }, footKey = () => (ME ? ME.handle : '') + ':' + nums.mark + ':' + pulseSeen, footPut = (box, html) => { if (box.said !== html && !pressed) { box.said = html; box.innerHTML = html; } box.hidden = !html; };
   function footAgain() {
     if ((foot.mark === nums.mark && Date.now() - foot.at < 20000) || !['recent', 'aichats', 'wdg'].some(id => $(id) && $(id).getClientRects().length)) return;
-    foot.mark = nums.mark; foot.at = Date.now(); recentDraw(); aiChatsDraw(); widgetsDraw();
+    foot.mark = nums.mark; foot.at = Date.now(); recentDraw(); aiChatsShow(); widgetsDraw();
   }
   // (until the list has come it is as the menu said that came with the page: ME.menu.foot, and for a visitor, who has Who to Follow at the most, SITE.menu.foot)
   const wdgOn = key => { const w = wdg.list && wdg.list.find(x => x.key === key); return w ? !!w.on : ME ? ((ME.menu || {}).foot || []).includes(key) : key === 'whotofollow' && !!(SITE.menu || {}).foot; };
@@ -40,13 +43,14 @@
   // ones drawn here are all boxes of the menu's one column, so each is given its place there, after everything
   // else in the menu.
   const wdgOrder = (el, key) => { const i = wdg.list ? wdg.list.findIndex(x => x.key === key) : -1; if (el) el.style.order = i < 0 ? '' : String(1000 + i); };
+  const aiChatsShow = () => { if (wdgOn('aichats') || $('aichats')) late('aiChatsDraw').catch(() => {}); };      // (drawn by its app: apps/5992479.page.js)
   function widgetsDraw() {
     let box = $('wdg'); const rail = document.querySelector('.rail');
     if (!ME || !rail) { if (box) box.hidden = true; return; }
     if (!box) { box = document.createElement('div'); box.id = 'wdg'; box.className = 'wdg'; }
     if (rail.lastElementChild !== box) rail.appendChild(box);      // after everything else in the menu
     const key = footKey();
-    if (wdg.at !== key) { wdg.at = key; wdg.read = ask('/api/widgets').then(r => { if (r && r.widgets) { wdg.list = r.widgets; recentDraw(); aiChatsDraw(); if (!sug.all && wdgOn('whotofollow')) sugLoad(); else sugDraw(); widgetsDraw(); } }); }
+    if (wdg.at !== key) { wdg.at = key; wdg.read = ask('/api/widgets').then(r => { if (r && r.widgets) { wdg.list = r.widgets; recentDraw(); aiChatsShow(); if (!sug.all && wdgOn('whotofollow')) sugLoaded(); else sugDraw(); widgetsDraw(); } }); }
     const row = x => '<li><a href="' + esc(x.href) + '" title="' + esc(x.title) + '"><span>' + (x.done ? icon('check') + ' ' : '') + esc(x.title) + (x.sub ? ' <small class="dim">' + esc(x.sub) + '</small>' : '') + '</span>' + (x.count !== undefined && x.count !== null ? '<b>' + esc(typeof x.count === 'number' ? n(x.count) : x.count) + '</b>' : '') + '</a></li>';
     footPut(box, (wdg.list || []).filter(w => w.on && Array.isArray(w.rows) && w.rows.length).map(w => '<section class="sugg recent" style="order:' + (1000 + wdg.list.indexOf(w)) + '" aria-label="' + esc(w.name) + '"><h2>' + (w.href ? '<a href="' + esc(w.href) + '">' : '<a>') + coverIcon(w.cover, 'grid') + '<span>' + wdgTitle(w.key, w.name, w.total) + '</span></a></h2><ul>' + w.rows.map(row).join('') + '</ul></section>').join(''));
   }

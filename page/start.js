@@ -111,7 +111,7 @@
      A tab may stand in two rows: Expenses and Payroll are in Operations and in Financials. The address says in which one the reader is, and a link keeps them there; from any other page it leads
      into the one their left menu has, else into the first of the two, where the address it had by itself leads too.
      One listed under @TabsThatStandAlone is an app by itself as well (ALONE): at its own address it stands alone, without those tabs. A link to it keeps the reader where they are, in the one or in the other; from any other
-     page it leads into the app of its tab where their left menu has that and not the app itself (menuApps, the apps in it: chrome, page/shell.js). `overOf` says which app a view stands in here, or ''.
+     page it leads into the app of its tab where their left menu has that and not the app itself (menuApps, the apps in it: menuDraw, page/shell.js). `overOf` says which app a view stands in here, or ''.
      One under @TabsWhileThereAreAny is there only while it has something to show (WHILE_ANY).
      A choice that is no view is a part of the app itself: a kind of person, in People. The first opens at the app's address and each other with
      its handle after it (/people?tab=guests), and `partAt` says which is open. The tabs of Apps are all parts of one page, which counts what each holds. */
@@ -232,4 +232,8 @@
   const n = x => Number(x || 0).toLocaleString();
 
   let ready = null;                                         // what a view wants done once its HTML is on the page
-  let live = 0;                                             // the timer that keeps /stats current; stopped on every navigation
+  let live = 0;                                             // the timer of a page that reads itself again; stopped on every navigation
+  /* What an app's page asks of the page around it, said by the app as its code comes (page/bring.js), since the shared code names no app's own: `beats`, what a page that reads itself again (live) does each time,
+     and at once when it is looked at again; `leaving`, what is done as a page is left or drawn again; `holds`, whether something of the app is in hand now (a menu that is open), so the page is not drawn again under it;
+     `backs`, what is closed by the way back */
+  const beats = new Map(), leaving = [], holds = [], backs = [], beat = () => { const again = beats.get(route()[0]); if (again) again(); };

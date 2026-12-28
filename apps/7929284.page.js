@@ -174,20 +174,18 @@
     form.addEventListener('submit', async e => {
       e.preventDefault(); const go$ = form.querySelector('button[type=submit]'); go$.disabled = true; sayIn(form, '');
       const counts = Object.fromEntries([...form.querySelectorAll('[data-ivr]')].filter(b => b.value.trim()).map(b => [b.dataset.ivr, b.value])), done = await ivPost({ do: 'report', task: r.task, counts, note: $('ivrnote').value }); go$.disabled = false; if (!done.ok) return sayIn(form, done.error);
-      d.close(); toast(Tx('SayTheReportOfIsSent7y6k', "The report of {} is sent", r.t), '/' + done.hashtag, Tx('SayOpenIt', "Open it")); if (tk.open) await taskAfter(); else render();
+      d.close(); toast(Tx('SayTheReportOfIsSent7y6k', "The report of {} is sent", r.t), '/' + done.hashtag, Tx('SayOpenIt', "Open it")); if ($('tdlg') && $('tdlg').open) await late('taskAfter'); else render();
     });
   };
   ivCount = windowOnce(ivCount);
   // whether a task asks for a report: then its window has the button that opens the form
-  const ivIsReport = t => { const h = H('InventoryReport'); return new RegExp('(^|\\s)@' + rxSafe(h) + '(?![A-Za-z0-9_])', 'im').test(String(t.text || '')); };
-  const ivInTask = t => ivIsReport(t) && t.on && !taskClosed(t) ? '<p class="ivtask"><button type="button" class="btn" data-ivcount="' + esc(t.hashtag) + '">' + pic('InventoryReport', 'list-check') + ' ' + Hx('SayCountNow', "Count now") + '</button></p>' : '';
 
   document.addEventListener('input', e => { if (e.target.matches && e.target.matches('[data-ivfind]')) { iv.q = e.target.value; const list = document.querySelector('[data-ivlist]'); if (list) list.innerHTML = ivRows(); } });
   document.addEventListener('change', e => { const t = e.target; if (!t.closest || !t.closest('[data-ivbar]')) return; if (t.dataset.ivstock !== undefined) iv.stock = t.value; else if (t.dataset.pk) pk[t.dataset.pk] = t.value; else return; ivDraw(); });
   document.addEventListener('click', async e => {
     if (!e.target.closest) return; const at = k => e.target.closest('[data-iv' + k + ']');
     if (at('open')) return ivOpen(at('open').dataset.ivopen); if (at('item')) return ivOne(at('item').dataset.ivitem);
-    if (at('new')) return ivNew(); if (at('more')) return ivNew(at('more').dataset.ivmore); if (at('ask')) return ivAsk(at('ask').dataset.ivask); if (at('count')) return ivCount(at('count').dataset.ivcount); if (at('task')) return taskOver(at('task').dataset.ivtask);
+    if (at('new')) return ivNew(); if (at('more')) return ivNew(at('more').dataset.ivmore); if (at('ask')) return ivAsk(at('ask').dataset.ivask); if (at('count')) return ivCount(at('count').dataset.ivcount); if (at('task')) return late('taskOver', at('task').dataset.ivtask);
     if (at('name')) return act('editEntity', { k: 'entity', entity: at('name').dataset.ivname, own: true });
     if (at('gone')) { const h = at('gone').dataset.ivgone; if (!(await sure(Tx('SayStopCountingEverywhere3j17', "Stop counting {} everywhere?", ivItem(h).name), Tx('SayStopCounting', "Stop counting"), Tx('SayItIsTakenOutOfEveryListingWhatWasCountedSoFa5lo0', "It is taken out of every {listing}. What was counted so far stays on {Mench}.")))) return;
       const r = await ivPost({ do: 'untrack', item: h, every: true, confirmed: true }); if (!r.ok) return toast(r.error); $('dlg').close(); render(); }

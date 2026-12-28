@@ -223,6 +223,7 @@
     return top(title, '<span class="btns">' + step(c.before, Tx('SayBefore', "Before")) + step(c.next, Tx('SayAfter', "After")) + '</span>') + chainRow(c, true, true)
       + '<div class="note"><a class="btn line small" href="' + esc(lgHref({ at: id })) + '">' + pic('history') + esc(W('history')) + '</a><span class="dim">' + Hx('SayTheListStartingAtThisRecord6se2', "The list, starting at this {record}.") + '</span></div>';
   }
+  const chainRows = u => { lgKeep(u); return u.rows.map(x => chainRow(x)).join(''); };      // the next batch of the list (page/lists.js)
   // Staying current: when the ledger has moved, the numbers are read again and whatever was written since is asked for.
   // Read newest first and near the top, the new chains simply arrive; otherwise the reader is told and decides.
   async function lgTick() {
@@ -287,3 +288,4 @@
   });
 
   views.ledger = async id => { return /^\d{1,18}$/.test(id || '') ? chainPage(id) : ledgerPage(); };
+  beats.set('ledger', lgTick);

@@ -11,7 +11,7 @@
     if (l) l.innerHTML = r.rows.map(vRow).join(''); };
   const vaultSend = async body => { const r = await post('/api/vault', body).catch(() => null); if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return null; } return r; };
   // The page of all passwords, in the extension of this browser; where there is none, the page it is had from
-  async function vaultOpen(add = false) { const r = await mfcAsk('vault', { add }); if (!r || !r.ok) go(urlOf('chromeext')); }
+  async function vaultOpen(add = false) { const r = await late('mfcAsk', 'vault', { add }); if (!r || !r.ok) go(urlOf('chromeext')); }
   document.addEventListener('click', async e => {
     const there = e.target.closest('[data-vopen]'); if (there) { e.preventDefault(); there.disabled = true; await vaultOpen(); there.disabled = false; return; }
     const li = e.target.closest('#vlist li[data-vid]'); if (!li) return;
@@ -31,17 +31,16 @@
     for (const li of document.querySelectorAll('#vlist li[data-vid]')) li.hidden = !w.every(x => li.dataset.vsay.includes(x)); });
   // The vault, as its own app and as Drive's Credentials folder
   const vWay = w => '<li><span class="mfcb">' + icon(w.kind === 'code' ? 'file-invoice' : 'key') + '</span><span class="mfcw"><b>' + (w.kind === 'code' ? Hx('SayYourRecoveryCode', "Your recovery code") : esc(w.name || Tx('SayAPasskey', "A passkey"))) + '</b><small class="dim">' + Hx('SaySince9o0d', "Since {}", esc(new Date(w.at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }))) + '</small></span></li>';
-  const vaultBody = r => '<section class="vlock"><span class="vart">' + icon('lock') + '</span><div><h2>' + (r.locked ? Hx('SayOnlyYouCanOpenThese', "Only you can open these") : Hx('SayLockTheseSoOnlyYouCanOpenThem064e', "Lock these, so only you can open them")) + '</h2><p>'
+  const vaultBody = r => (vaultRows = r.rows, '<section class="vlock"><span class="vart">' + icon('lock') + '</span><div><h2>' + (r.locked ? Hx('SayOnlyYouCanOpenThese', "Only you can open these") : Hx('SayLockTheseSoOnlyYouCanOpenThem064e', "Lock these, so only you can open them")) + '</h2><p>'
       + (r.locked ? Hx('SayMenchKeepsYourCredentialsLockedAndCannotRead3iwn', "{Mench} keeps your {credentials} locked and cannot read one. They open in {Mench for Chrome}, with your passkey or your recovery code.")
         : r.total ? Hx('SayMenchsServerCanStillReadTheYouKeptHereOpenTh4pfd', "{Mench}'s server can still read the {} you kept here. Open them in {Mench for Chrome} and it locks them with a key that only you have.", n(r.total)) : Hx('SayYourVaultLivesInMenchForChromeItKeepsAPasswo6sx8', "Your {vault} lives in {Mench for Chrome}. It keeps a password when you sign in somewhere, locks it with a key that only you have, and fills it in the next time."))
       + '</p><button type="button" class="btn" data-vopen>' + Hx('SayOpenMyPasswords', "Open my passwords") + '</button></div></section>'
       + (r.locked ? '<section class="vways"><h3>' + Hx('SayHowItOpens', "How it opens") + '</h3><ul class="mfclist">' + r.ways.map(vWay).join('') + '</ul></section>'
-        : r.rows.length ? '<div class="vbar"><div class="tfind">' + icon('search') + '<input type="search" class="field" data-vfind placeholder="' + Hx('SaySearchYourCredentials', "Search your {credentials}") + '" aria-label="' + Hx('SaySearchYourCredentials', "Search your {credentials}") + '" autocomplete="off"></div></div><ul class="vlist" id="vlist">' + r.rows.map(vRow).join('') + '</ul>' : '');
+        : r.rows.length ? '<div class="vbar"><div class="tfind">' + icon('search') + '<input type="search" class="field" data-vfind placeholder="' + Hx('SaySearchYourCredentials', "Search your {credentials}") + '" aria-label="' + Hx('SaySearchYourCredentials', "Search your {credentials}") + '" autocomplete="off"></div></div><ul class="vlist" id="vlist">' + r.rows.map(vRow).join('') + '</ul>' : ''));
   views.vault = async () => {
     if (!ME) return signInFirst();
     document.title = W('Credentials') + ' | ' + SITE.name;
     const r = await get('/api/vault');
     if (!r || r.error || !r.rows) return appHead('Credentials') + empty(Tx('SayTheVaultIsClosed', "The {vault} is closed"), (r && r.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    vaultRows = r.rows;
     return appHead('Credentials', '<b class="hnum" data-vtotal>' + n(r.total) + '</b>') + vaultBody(r);
   };

@@ -130,13 +130,6 @@
     const parts = Object.entries(r.sums || {}).map(([cur, x]) => Hx('SayReservationsNightsPayout29yd', "{}: {} {reservations}, {} nights, {} (payout {})", esc(cur || '–'), n(x.n), n(x.nights), esc(pfMoney(x.total, cur)), esc(pfMoney(x.payout, cur))));
     return '<p class="pfrsum">' + Hx('SayReservations8a6i', "{} {reservations}", '<b>' + n(r.total) + '</b>') + (parts.length > 1 ? '<span class="pfcur">' + parts.join('</span><span class="pfcur">') + '</span>' : parts.length ? ' · ' + parts[0] : '') + ' <span class="dim">· ' + Hx('SayGenieOnListings11d4', "{Genie} on {} {listings}", n(r.activated)) + '</span></p>';
   }
-  function pfResRow(b, mini) {
-    return '<li><button type="button" class="pfr" data-pfbook="' + esc(b.h) + '"><span class="pfrd"><b>' + esc(pfDay(b.in)) + ' → ' + esc(pfDay(b.out)) + '</b><small>' + (b.nights !== null ? Hx('SayNights2p49', "{} nights", n(b.nights)) : '') + (b.guests ? ' · ' + Hx('SayGuests4wwl', "{} {guests}", n(b.guests)) : '') + '</small></span>'
-      + '<span class="pfm"><b>' + esc(b.guest || b.code || '') + '</b><small>' + esc(b.listing ? b.listing.t + (b.listing.parent ? ' · ' + b.listing.parent : '') : '') + '</small></span>'
-      + (mini ? '' : '<span class="pfrc">' + (b.ch ? '<span class="pfch">' + esc(b.ch) + '</span>' : '') + '<small>' + esc(b.code) + '</small></span>')
-      + '<span class="pfst' + (b.off ? ' off' : '') + '">' + esc(b.status) + '</span>'
-      + '<span class="pfrt"><b>' + esc(pfMoney(b.total, b.cur)) + '</b>' + (b.night !== null ? '<small>' + Hx('SayANight0z88', "{} a night", esc(pfMoney(b.night, b.cur))) + '</small>' : '') + '</span></button></li>';
-  }
   function pfResOut(r) {
     if (!r.activated) return '<div class="empty"><b>' + Hx('SayGenieIsOnForNoListingYet', "{Genie} is on for no {listing} yet") + '</b>' + Hx('SayTurnItOnInAndTheirReservationsShowHere0mc6', "Turn it on in {} and their {reservations} show here.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>';
     const s = pf.r, opt = (v, label) => '<option value="' + v + '"' + (s.sort === v ? ' selected' : '') + '>' + label + '</option>';
@@ -189,33 +182,6 @@
   }
   const pfResRedraw = () => { const f = $('pfrf'); if (f && pf.r.last) f.innerHTML = pfResForm(pf.r.last);
     pfResLoad(false); };
-  // A listing's window: its key details, its units or its multi-unit, and the way on to its entity, where everything is
-  const pfEditBtn = h => { const e = entryOf('entity', 'editEntity'); return '<button type="button" class="btn small line" data-pfedit="' + esc(h) + '">' + coverIcon(e.cover, 'pen') + '<span>' + (e.name ? esc(e.name) : Hx('SayEdit', "Edit")) + '</span></button>'; };
-  document.addEventListener('click', e => { const b = e.target.closest('[data-pfedit]'); if (!b) return; e.preventDefault(); act('editEntity', { k: 'entity', entity: b.dataset.pfedit }); });
-  // the AI connection window: share the connection with a space, or stop. Stopping is asked once more first.
-  document.addEventListener('click', async e => {
-    const b = e.target.closest('[data-aishare-ws]'); if (!b || b.disabled) return;
-    e.preventDefault();
-    const on = b.getAttribute('aria-pressed') !== 'true';
-    if (!on && !(await sure(Tx('SayStopSharingThisKeyWith9684', "Stop sharing this key with {}?", b.innerText.trim()), Tx('SayStopSharing', "Stop sharing"), Tx('SayItsPeopleAreNoLongerAnsweredWithYourKeyWhatI27xe', "Its people are no longer answered with your key. What it paid for so far stays on your {}.", W('AIUsage'))))) return;
-    b.disabled = true;
-    const r = await post('/api/ai/share', { app: b.dataset.app, space: b.dataset.aishareWs, on }).catch(() => null);
-    b.disabled = false;
-    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
-    b.setAttribute('aria-pressed', r.on ? 'true' : 'false');
-    toast(r.on ? Tx('SaySharedWith6c4p', "Shared with @{}", r.space) : Tx('SayNoLongerSharedWith0zz8', "No longer shared with @{}", r.space));
-  });
-  // AI Usage: the star on an answer picks it as the best its question was given (@BestAnswer); pressed again, it is taken back
-  document.addEventListener('click', async e => {
-    const b = e.target.closest('[data-aibest]'); if (!b || b.disabled) return;
-    e.preventDefault(); b.disabled = true;
-    const r = await post('/api/ai/best', { intent: b.dataset.aibest }).catch(() => null);
-    b.disabled = false;
-    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
-    render();
-  });
-  // AI Usage: the member's own editor, opened on the profile the button names (the AI Harness)
-  document.addEventListener('click', e => { const b = e.target.closest('[data-uharness]'); if (!b || !ME) return; e.preventDefault(); act('editEntity', { k: 'entity', entity: ME.handle, own: true, open: b.dataset.uharness }); });
   pfBookOpen = windowOnce(pfBookOpen);                      // read before its window opens (page/onewindow.js)
   async function pfBookOpen(h) {
     const r = await ask('/api/reservations/one?booking=' + encodeURIComponent(h));

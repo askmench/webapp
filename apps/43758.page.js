@@ -28,7 +28,7 @@
       if (!(await sure(Tx('SaySellAgain7xwl', "Sell “{}” again?", b.dataset.name), Tx('SaySellItAgain', "Sell it again"), b.dataset.price ? Tx('SayWhoeverGoesThroughItIsEmailedAPayPalInvoiceF470f', "Whoever goes through it is emailed {a PayPal} {invoice} for {}. The {intent} gets a new version that references {PayPal Invoice}.", b.dataset.price) : Tx('SayWhoeverGoesThroughItIsEmailedAPayPalInvoiceF9o7t', "Whoever goes through it is emailed {a PayPal} {invoice} for its price. The {intent} gets a new version that references {PayPal Invoice}.")))) return;
       b.disabled = true; const r = await post('/api/invoices/sell', { intent: tag }).catch(() => null);
       if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-      if (fx.box && fx.box.open) return focusOpen(fx.data.root);
+      if (holds.some(f => f() === 'over')) return late('walkAgain');
       toast(Tx('SayIsOnSaleAgain67aa', "#{} is on sale again", tag), '/' + tag, Tx('SayOpenIt', "Open it")); render(); return; }
     if (m) { m.disabled = true; const r = await get(invUrl(m.dataset.tab, m.dataset.invmore)).catch(() => null); if (!r || !r.rows) { m.disabled = false; return; }
       $('invlist').insertAdjacentHTML('beforeend', r.rows.map(invRow).join('')); if (r.more) { m.dataset.invmore = r.more; m.disabled = false; } else m.parentNode.remove(); } });

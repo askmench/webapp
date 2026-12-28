@@ -24,4 +24,4 @@
       + '<p class="hint">' + Hx('SayTheStepsAreReadFromTheTreeAsItStandsNowWhich44uh', "The {steps} are read from the tree as it stands now. Which ones you meet depends on what you pick.") + '</p></div>';
   };
 
- views.forms = formView;      // Drive, and the presentation of an intent (drawn above, beside Recently Created)
+  views.forms = formView;      // Drive, and the presentation of an intent (drawn above, beside Recently Created)

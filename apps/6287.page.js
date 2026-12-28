@@ -84,6 +84,8 @@
   }
   const stSec = (title, count, body, { to = '', line = '' } = {}) => '<section class="stsec"><h2 class="sec"><span>' + (to ? '<a href="' + esc(to) + '">' + title + '</a>' : title) + '</span><b>' + n(count) + '</b></h2>' + (line ? '<p class="hint pad">' + line + '</p>' : '') + body + '</section>';
   // What stands under the search: what fits, best first, or each part of the tab under its own title
+  const stSkillNone = r => '<div class="empty"><b>' + Hx('SayNoSkillYet', "No {skill} yet") + '</b><span>' + (r.kind ? Hx('SayASkillIsAnIntentThatReferencesItsFirstLineTh8ejg', "{A skill} is {an intent} that references @{}: its first line the name, then when it applies, an empty line, and what {Genie} says or does.", esc(r.kind.handle)) : Hx('SayASkillBelongsToASpaceWhoseConnectionsBringIt8f0p', "{A skill} belongs to {a space} whose {connections} bring its {listings} in, and applies to the ones {Genie} is on for. Ask whoever runs this {space} to add you to it in {Spaces}.")) + '</span></div>';
+  const stLoopNone = () => '<div class="empty"><b>' + Hx('SayNoLoopsYet', "No {loops} yet") + '</b>' + Hx('SayStartOneAnIntentWithALineSuchAsAndTheAIModel0gvl', "Start one: {an intent} with a line such as {} and the {AI models} to ask.", '<code>@' + esc(H('Loops') || 'Loops') + ' 0 9 * * *</code>') + '</div>';
   function stBody(part) {
     const r = st.data, list = stSort(stOf(part), part), tabs = menuChoices('AppsTabs'), whole = (title, of, more) => !of.length ? '' : stSec(title, of.length, of[0].tag ? stLines(of) : stShelf(of, part), more);
     if (stWords().length) {                                  // found: the squares that fit, then the intents; where nothing does, the tabs in which something would
@@ -92,13 +94,13 @@
     }
     if (part === 'pms') { const off = st.data.apps.filter(x => stNotYet(x) && (!st.group || x.group === st.group)).length; return menuChoices('ConnectorStands').map(e => whole(esc(e.name), list.filter(x => stStands(x) === e.key), { line: esc(e.about) })).join('') + (!off || st.more ? '' : '<p class="stlater"><span>' + (st.group ? Hx('SayMoreOfTheseAreNotHereYetSearchForOneAndOnePr6xv0', "{} more of these are not here yet. Search for one, and one press asks for it.", n(off)) : Hx('SayNotHereSearchForItByItsNameWhatNobodyHasBuil441e', "Not here? Search for it by its name. What nobody has built yet is one press to ask for.")) + '</span> <button type="button" class="btn small line" data-stmore>' + Hx('SayShowAll3ddl', "Show all {}", n(off)) + '</button></p>') || empty(Tx('SayNotReadyYet', "Not ready yet"), Tx('SayMenchDoesNotHoldThisAppsListsYetTheyAreWritt8lhv', "{Mench} does not hold this app's lists yet. They are written when the server next starts.")); }
     if (part === 'loops') {
-      const own = list.filter(x => x.ours), theirs = list.filter(x => !x.ours); if (!own.length) return list.length ? stLines(list) : loopNone();
-      return (whole(Hx('SayWrittenByMembers', "Written by {members}"), theirs) || loopNone()) + whole(Hx('SayWhatMenchDoesByItself35p9', "What {Mench} does by itself"), own, { line: Hx('SayOpenOneToSeeHowItStandsRunItNowOrPauseItHowO4xhh', "Open one to see how it stands, run it now or pause it. How often it runs is the number on its {@Loops} line.") });
+      const own = list.filter(x => x.ours), theirs = list.filter(x => !x.ours); if (!own.length) return list.length ? stLines(list) : stLoopNone();
+      return (whole(Hx('SayWrittenByMembers', "Written by {members}"), theirs) || stLoopNone()) + whole(Hx('SayWhatMenchDoesByItself35p9', "What {Mench} does by itself"), own, { line: Hx('SayOpenOneToSeeHowItStandsRunItNowOrPauseItHowO4xhh', "Open one to see how it stands, run it now or pause it. How often it runs is the number on its {@Loops} line.") });
     }
     if (part === 'skills') {                                 // written in the reader's spaces, what Mench itself works by, and then what each connection brought in, which is long
       const from = [...new Set(list.map(x => x.from).filter(Boolean))];
       return whole(Hx('SayInYourSpaces', "In your {spaces}"), list.filter(x => !x.core && !x.from)) + whole(Hx('SayWhatMenchItselfWorksBy22fm', "What {Mench} itself works by"), list.filter(x => x.core), { line: Hx('SayOpenOneToSeeThoseUnderItWhateverIsChangedInO8atf', "Open one to see those under it. Whatever is changed in one, {Mench} does from then on.") })
-        + from.map(name => whole(Hx('SayBroughtInBy6df4', "Brought in by {}", esc(name)), list.filter(x => x.from === name))).join('') || skNone(r);
+        + from.map(name => whole(Hx('SayBroughtInBy6df4', "Brought in by {}", esc(name)), list.filter(x => x.from === name))).join('') || stSkillNone(r);
     }
     const top = list.filter(x => x.featured && stOpen(x)).sort((a, b) => a.featured - b.featured), first = !top.length ? '' : stSec(esc(W('FeaturedApps')), top.length, stShelf(top, 'views'));
     if (part === 'views') {                                  // an administrator sees where each stands: the groups are the ledger's (@AppStoreGroups), each with the first line of its description
@@ -140,16 +142,17 @@
     if (!held) await stRead();
     if (part === 'pms') { const g = st.data.groups.find(x => low(x.handle) === low(asks.get('group')) || (x.models && location.hash === '#aimodels')); if (g) { st.group = g.handle; history.replaceState(history.state, '', urlOf('pms')); } }
     stCount();
+    const its = part === 'pms' ? await late('cnOver', asks) : part === 'skills' ? await late('skOver') : { extra: '', over: '', under: '', ready: () => {} };      // what stands over the list of a tab whose app has more to say there: Connectors, Skills
     ready = () => {
       const b = $('appq'), d = $('dlg'); if (b) { b.value = st.q; if (!(d && d.open) && document.activeElement === document.body && matchMedia('(hover: hover)').matches) b.focus({ preventScroll: true }); }      // (not on a phone, where its keyboard would cover the page)
       if (kept) window.scrollTo(0, kept.y);
       if (held && old > 5000) stAnew();                      // what was read before is shown at once, and read again behind it
       clearTimeout(st.again); if (st.data.loading) st.again = setTimeout(() => { if ($('stbody') && !st.q) stAnew(); }, 5000);      // the listings the skills are for are still being read
-      if (part === 'skills' && sk.form) skFormOpen(); if (part === 'pms') cnCame(asks);
+      its.ready();
       if (appsOpen) { const want = appShelf.get(low(H(appsOpen))); appsOpen = ''; if (want && want.open) { history.replaceState(null, '', urlOf('apps')); if (want.inputs) appAsk(want); else appEnter(want); } }      // its address had nothing to open on: the page is this one, asking for it
     };
-    const extra = part === 'apps' ? '' : '<p class="stsay">' + stSays({ ...tab, key: part }) + '</p>' + (part === 'pms' ? cnAllLink() : part === 'skills' ? skNew() : part === 'loops' ? '<button type="button" class="btn small" data-loopnew>' + pic('NewLoop', 'plus') + '<span>' + esc(W('NewLoop')) + '</span></button>' : '');
-    return appHead(part === 'apps' || part === 'views' ? 'apps' : APP_VIEWS[part], extra) + (part === 'apps' ? installBox() : '') + (part === 'pms' ? cnRefused(asks) : '') + stBar(part) + (part === 'skills' ? '<div class="pf ex sk" id="skformat"></div>' : '') + '<div id="stbody">' + stBody(part) + stShort() + '</div>';
+    const extra = part === 'apps' ? '' : '<p class="stsay">' + stSays({ ...tab, key: part }) + '</p>' + its.extra + (part === 'loops' ? '<button type="button" class="btn small" data-loopnew>' + pic('NewLoop', 'plus') + '<span>' + esc(W('NewLoop')) + '</span></button>' : '');
+    return appHead(part === 'apps' || part === 'views' ? 'apps' : APP_VIEWS[part], extra) + (part === 'apps' ? installBox() : '') + its.over + stBar(part) + its.under + '<div id="stbody">' + stBody(part) + stShort() + '</div>';
   }
   views.apps = arg => (arg ? stApp(arg) : stPage('apps')); views.skills = () => stPage('skills'); views.loops = () => stPage('loops');
   /* ---------- the page of a connector or a view ---------- */
@@ -165,14 +168,14 @@
     return '<dl class="apxl">' + menuChoices('AppFacts').filter(e => said[e.key]).map(e => '<div><dt>' + esc(e.name) + '</dt><dd>' + said[e.key] + '</dd></div>').join('') + '</dl>';
   }
   async function stApp(arg) {
-    const asked = onOf(arg).entity; if (ME && low(asked) === low(H('PMSConnections'))) return cnEvery();
+    const asked = onOf(arg).entity; if (ME && low(asked) === low(H('PMSConnections'))) return late('cnEvery');
     const r = await get('/api/apps/' + plainly('@' + asked)); if (r && r.signin) return signInFirst();
     document.title = W('apps') + ' | ' + SITE.name;
     if (!r || !r.ok) return appHead('apps') + '<div class="empty">' + icon('grid') + '<b>' + Hx('SayThatIsNoAppYouCanOpenHere', "That is no {app} you can open here") + '</b><a class="btn line small" href="/@' + esc(asked) + '">' + Hx('SayOpen3uj6', "Open {}", esc('@' + asked)) + '</a></div>';
     const x = r.app, does = k => x.does.includes(k), go = [], parts = [], start = [], sec = (title, body, count) => body && parts.push('<section class="apxs">' + (title ? '<h2 class="sec"><span>' + title + '</span>' + (count ? '<b>' + n(count) + '</b>' : '') + '</h2>' : '') + body + '</section>');
     if (does('connector')) appPage = 'PMSImporter'; document.title = stName(x) + ' | ' + SITE.name;      // (what is done with a connection is written as done in Connectors)
     if (does('view') && (x.href || x.open || x.tab)) { appShelf.set(low(x.handle), x); go.push('<a class="btn" href="' + esc(stTo(x) || '/@' + x.handle) + '"' + (x.open && (x.inputs || !x.href) ? ' data-appgo="' + esc(x.handle) + '"' : '') + '>' + Hx('SayOpen', "Open") + '</a>'); }
-    if (does('connector')) cnApp(r, go, sec, start);
+    if (does('connector')) await late('cnApp', r, go, sec, start);
     if (r.says) sec(Hx('SayWhatItDoes', "What it does"), '<div class="text apxt">' + rich(r.says.text, r.says.known, r.says.files, 'home').html + '</div>');
     if (r.with && r.with.length) sec(Hx('SaySkillsAndLoopsThatUseIt', "{Skills} and {loops} that use it"), stLines(r.with, true), r.with.length);
     sec(Hx('SayDetails', "Details"), stFacts(r));
@@ -267,8 +270,6 @@
      Share menu, so there the line says how. It is one line at the top of the Apps page, and there is none where the site
      is open as an app already. */
   let installAsk = null;
-  const asAnApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  const onApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   const installLine = () => asAnApp() ? '' : installAsk ? icon('mobile-screen') + '<span>' + Hx('SayKeepOnThisDeviceAsAnApp1wiv', "Keep {} on this device as an app.", esc(SITE.name)) + '</span><button type="button" class="btn" data-install>' + Hx('SayInstall', "Install") + '</button>'
     : onApple() ? icon('mobile-screen') + '<span>' + Mx('SayKeepOnThisDeviceAsAnAppPressShareThenAddToHo5pos', "Keep {} on this device as an app: press <b>Share</b>, then <b>Add to Home Screen</b>.", esc(SITE.name)) + '</span>' : '';
   const installBox = () => '<div class="instl" id="instl"' + (installLine() ? '' : ' hidden') + '>' + installLine() + '</div>';

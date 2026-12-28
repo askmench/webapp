@@ -1,6 +1,6 @@
   /* Signing in, and a new member's first profile. */
   views.login = async () => {
-    if (byLinkWord() !== undefined) return byLinkBox();      // a link to a made-up account (apps/27238.page.link.js)
+    if (location.hash.startsWith('#link=')) return late('byLinkBox');      // a link to a made-up account (apps/27238.page.link.js)
     // an invite link: ?invite=handle is kept through the sign-up, so whoever joins is linked to who invited them
     { const inv = new URLSearchParams(location.search).get('invite') || ''; if (/^[A-Za-z0-9]{1,55}$/.test(inv)) { try { sessionStorage.setItem('mench.invite', inv); } catch (e) { /* kept in the address only */ } } }
     // said here and nowhere else, and not on Mench's own site, which has no need to say what it runs on
@@ -38,13 +38,6 @@
   // That page is the one they opened before being asked to sign in. Only an address on this
   // site, never the sign-in or sign-out page itself.
   const inviteNow = () => { let v = ''; try { v = sessionStorage.getItem('mench.invite') || ''; } catch (e) { v = ''; } v = v || new URLSearchParams(location.search).get('invite') || ''; return /^[A-Za-z0-9]{1,55}$/.test(v) ? v : ''; };
-  const onward = () => {
-    const next = new URLSearchParams(location.search).get('next') || '';
-    const page = next.split(/[?#]/)[0].toLowerCase();
-    // an agent's request to connect is long, and comes back whole once its member has signed in (Connectors)
-    const most = [appPath('apps'), appPath('pms'), appPath('agents')].includes(page) && /[?&]connect=[A-Za-z0-9_-]{40,6000}$/.test(next) ? 6200 : 600;
-    return next.length <= most && /^\/(?![\/\\])/.test(next) && !/[\s\\]/.test(next) && page !== urlOf('login') && page !== urlOf('logout') ? next : '';
-  };
   // the app a reader was on the way to, by the name the ledger gives it, for the line that says why they are asked to sign in
   const bound = () => { const next = onward(); if (!next) return null; const page = next.split(/[?#]/)[0].toLowerCase(); const k = Object.keys(APP_VIEWS).find(v => appPath(v) === page); return k ? APP_VIEWS[k] : ''; };
   const arrived = () => { const next = onward(); go(next || (ME ? '/@' + ME.handle : '/')); composeWaiting(); keepWaiting(); };

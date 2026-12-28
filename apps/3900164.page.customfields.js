@@ -152,7 +152,6 @@
   const pmsKept = new Map(), pmsOpened = new Map();           // by connection: its latest report, and the kinds standing open in it (kept while the page is open, so a page drawn again shows it as it was)
   const pmsOff = new Map(), pmsLive = new Set();              // by connection: the kinds a member unticked in its preview; the connections with an import under way
   const pmsBox = handle => $('pmsr-' + String(handle).toLowerCase());
-  const pmsAgo = t => ago(t) === 'now' ? Hx('SayJustNow7at0', "just now") : Hx('SayAgo072k', "{} ago", esc(ago(t)));
   const pmsAgoText = t => ago(t) === 'now' ? Tx('SayJustNow7at0', "just now") : Tx('SayAgo072k', "{} ago", ago(t));
   // the site PMS Importer is open on, as the ledger names it: what is connected and imported here is placed under its entity
   // a report names the site its connection belongs to; with none, the site the page is open on

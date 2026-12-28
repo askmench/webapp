@@ -1,7 +1,7 @@
 // @ts-check
 // The page's code, in parts.
 //
-// The page is one program: one function that every part of it is written inside, so each part reads the names of every
+// The page is one program: its parts are written beside each other as if inside one function, so each reads the names of every
 // other. It is written as many files, so that a file is one subject and can be read whole:
 //
 //   page/<name>.js              what the whole page shares: the shell, routing, the writing window, lists, small renderers
@@ -9,34 +9,48 @@
 //   apps/<id>.page.<part>.js    a further part of the same app
 //
 // page/order.json lists them all, in the order they are joined. The order matters: a `const` is there for the lines under
-// it and not for those above. Joined, with the line that opens the function before them and the line that closes it after,
-// they are /app.js. Nothing is built ahead: the server joins the parts when the file is first asked for, leaves out what only
-// a reader of the code needs (its comments and the spaces its lines begin with), and compresses the result once (server.js).
+// it and not for those above. Nothing is built ahead: the server joins the parts when a file is first asked for, leaves out what
+// only a reader of the code needs (its comments and the spaces its lines begin with), and compresses the result once (server.js).
 //
-// Every part keeps the two spaces its lines began with inside the function, and what is sent keeps every line where it was,
-// so a line of /app.js is a line of a part.
+// What every page shares is sent at once, as /app.js. What is one app's own is sent by itself, as /app.<id>.js, when the page needs
+// it: page/bring.js says when, and asks. Each is a script of its own at the top of the page, where they share their names as they
+// would inside one function. What the page has to know for it (which app has which view, what is called of it and what it answers)
+// is read out of the parts themselves (map), but for one thing: page/needs.json, the apps that say one another's names.
+//
+// Every part keeps the two spaces its lines begin with, and what is sent keeps every line where it was, so a line of
+// /app.js or of /app.<id>.js is a line of a part.
 //
 //   node pageparts.js              the parts in order, with the lines each holds
 //   node pageparts.js 5321         the part line 5321 of /app.js is written in (the line a browser's error names)
+//   node pageparts.js 43017:120    the same of line 120 of /app.43017.js
 //   node pageparts.js agoWords     the parts that say this name, with the line of each
 'use strict';
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const OPEN = '(() => {\n', CLOSE = '})();\n';
 
 // The parts, in the order they are joined: paths from the repository's root.
 const files = (root = __dirname) => JSON.parse(fs.readFileSync(path.join(root, 'page', 'order.json'), 'utf8'));
 // One part, as it is written.
 const read = (file, root = __dirname) => fs.readFileSync(path.join(root, file), 'utf8');
-// The whole of the page's code, as /app.js is sent.
+// The whole of the page's code, as one program inside one function: what a test and a tool read.
 const code = (root = __dirname) => OPEN + files(root).map(f => read(f, root)).join('') + CLOSE;
+// The app a part is of, or '' for what every page shares; the apps there are; and the parts of one
+const appOf = (/** @type {string} */ file) => (/^apps\/(\d+)\./.exec(file) || [])[1] || '';
+const apps = (root = __dirname) => [...new Set(files(root).map(appOf))].filter(Boolean);
+const partsOf = (id = '', root = __dirname) => files(root).filter(f => appOf(f) === id);
 // The parts with where each begins in the joined code: [{ file, src, at, line, lines }]. `at` counts characters, `line`
 // counts from 1; the line that opens the function is the first.
 function parts(root = __dirname) {
   let at = OPEN.length, line = 2;
   return files(root).map(file => { const src = read(file, root), lines = src.split('\n').length - 1, part = { file, src, at, line, lines }; at += src.length; line += lines; return part; });
 }
-// The part a line of the joined code is written in, and its line there: { file, line }. Null for the two lines that open
-// and close the function, and for a line the code does not have.
+// The part a line of what is sent is written in, and its line there: { file, line }, or null. `id`: of which app; '' for /app.js
+/** @param {number} line @param {string} [id] */
+function sentAt(line, id = '', root = __dirname) {
+  let at = 1; for (const file of partsOf(id, root)) { const lines = read(file, root).split('\n').length - 1; if (line < at + lines) return { file, line: line - at + 1 }; at += lines; }
+  return null;
+}
+// The same of the joined code. Null for the two lines that open and close the function, and for a line the code does not have.
 function where(line, root = __dirname) {
   for (const p of parts(root)) if (line >= p.line && line < p.line + p.lines) return { file: p.file, line: line - p.line + 1 };
   return null;
@@ -74,14 +88,50 @@ function bare(src) {
 }
 // A stylesheet without its comments and the spaces around its rules
 const bareCss = (/** @type {string} */ css) => css.replace(/("(?:[^"\\]|\\[^])*"|'(?:[^'\\]|\\[^])*')|\/\*[^]*?\*\//g, (all, text) => text || '').replace(/\s*\n\s*/g, '\n').replace(/^\n/, '');
-// What a browser is sent, made once: the parts do not change under a server that runs (on a development copy they do)
-let held = /** @type {Buffer | null} */ (null);
-const sent = () => (held && !process.env.MENCH_DEV ? held : (held = Buffer.from(bare(code()))));
-module.exports = { OPEN, CLOSE, files, read, code, bare, bareCss, sent, parts, where };
+/* What the page has to know of the apps' parts, read out of the parts (page/bring.js):
+     views    which app draws a view: the lines of a part that begin with `views.<name> =`
+     calls    which app has a function that another part calls late: late('taskOpen', …)
+     press    which app answers something that can be pressed and that another part draws: a [data-…] it looks for with closest or matches. Not one that the shared parts or whoever draws it answer too, or keep a value in
+     needs    the apps that are to come with an app, since its parts say their names (page/needs.json) */
+/** @returns {{ views: Record<string, string>, calls: Record<string, string>, press: Record<string, string>, needs: Record<string, string[]> }} */
+function map(root = __dirname) {
+  const all = (/** @type {RegExp} */ re, /** @type {string} */ text) => [...text.matchAll(re)].map(m => m[1]), out = { views: {}, calls: {}, press: {}, needs: JSON.parse(fs.readFileSync(path.join(root, 'page', 'needs.json'), 'utf8')) }, has = new Map();
+  const of = new Map(['', ...apps(root)].map(id => {
+    const text = partsOf(id, root).map(f => read(f, root)).join(''), looks = all(/\.(?:closest|matches)\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g, text).join(',');
+    if (id) for (const line of text.split('\n')) { const m = /^  (?:async )?(?:function|const|let) ([\w$]+)/.exec(line); if (m) has.set(m[1], id); if (/^  \S/.test(line)) for (const v of all(/(?:^  |; )views\.(\w+) = /g, line)) out.views[v] = id; }
+    return [id, { text, looks: new Set(all(/\[(data-[a-z0-9-]+)(?=[\]=~^$*|])/g, looks)), draws: new Set(all(/(?<![[\w-])(data-[a-z0-9-]+)(?=[=\s>'"])/g, text)),
+      own: new Set([...all(/['",]\s*[\w.#-]*\[(data-[a-z0-9-]+)/g, looks), ...all(/\bdataset\.([A-Za-z0-9]+)/g, text).map(k => 'data-' + k.replace(/[A-Z]/g, c => '-' + c.toLowerCase()))]) }]; }));
+  for (const { text } of of.values()) for (const first of all(/(?<![\w$.])late\(([^,)]*)/g, text)) for (const name of all(/'([\w$]+)'/g, first)) if (has.has(name)) out.calls[name] = has.get(name);
+  for (const [id, { looks }] of of) if (id) for (const a of looks) if (!of.get('').own.has(a) && [...of].some(([by, x]) => by !== id && x.draws.has(a) && !x.own.has(a))) out.press[a] = id;
+  return out;
+}
+/* What a browser is sent, made once: the parts do not change under a server that runs. On a development copy they do, and it is made again when one did.
+     sent('')     what every page shares, as /app.js
+     sent(id)     one app's own, as /app.<id>.js. Its last line says that it has come, and hands over what others call of it
+     said()       what a page is told as it is sent (PARTS in page/bring.js): the map, with the version of each app's code (`v`) and of what every page shares (`on`). A page asks for each by its version, so a browser
+                  keeps it until it says something else
+     viewOf(born) the view that stands for an app, by the handle its entity was born with (APP_VIEWS in page/start.js)
+     address(id)  where the page asks for an app's own code: by the version it knows, and saying which shared code it runs */
+let made = /** @type {{ mark: string, sent: Map<string, Buffer>, views: Map<string, string>, said: { on: string, v: Record<string, string> } & ReturnType<typeof map> } | null} */ (null);
+function now() {
+  const mark = process.env.MENCH_DEV ? [...files(), 'page/order.json', 'page/needs.json'].map(f => fs.statSync(path.join(__dirname, f)).mtimeMs).join() : '';
+  if (made && made.mark === mark) return made;
+  const its = map(), sent = new Map(), v = /** @type {Record<string, string>} */ ({});
+  for (const id of ['', ...apps()]) {
+    const text = bare(partsOf(id).map(f => read(f)).join('')), does = Object.keys(its.calls).filter(name => its.calls[name] === id);
+    sent.set(id, Buffer.from(!id ? text : "'use strict'; " + text + "came('" + id + "', { " + does.join(', ') + ' });\n')); v[id] = crypto.createHash('sha256').update(sent.get(id)).digest('hex').slice(0, 10);
+  }
+  const views = new Map([...(/const APP_VIEWS = \{([^}]*)\}/.exec(read('page/start.js')) || ['', ''])[1].matchAll(/(\w+): '(\w+)'/g)].map(m => [m[2].toLowerCase(), m[1]]));
+  const { '': on, ...rest } = v; return (made = { mark, sent, views, said: { on, v: rest, ...its } });
+}
+const sent = (id = '') => /** @type {Buffer} */ (now().sent.get(id)), said = () => now().said;
+const viewOf = (/** @type {string} */ born) => now().views.get(String(born).toLowerCase());
+const address = (/** @type {string} */ id) => '/app.' + id + '.js?v=' + said().v[id] + '&on=' + said().on;
+module.exports = { OPEN, CLOSE, files, read, code, appOf, apps, partsOf, map, bare, bareCss, sent, said, viewOf, address, parts, where, sentAt };
 
 if (require.main === module) {
   const arg = process.argv[2] || '', all = parts();
-  if (/^\d+$/.test(arg)) { const w = where(Number(arg)); console.log(w ? w.file + ':' + w.line : 'Line ' + arg + ' is not in a part: the code has ' + (all.reduce((n, p) => n + p.lines, 0) + 2) + ' lines, and its first and last only open and close the function.'); }
+  if (/^(\d+:)?\d+$/.test(arg)) { const [line, id = ''] = arg.split(':').reverse(), w = sentAt(Number(line), id); console.log(w ? w.file + ':' + w.line : 'Line ' + line + ' is not in a part of ' + (id ? '/app.' + id + '.js' : '/app.js') + '.'); }
   else if (arg) { let found = 0; for (const p of all) p.src.split('\n').forEach((l, i) => { if (l.includes(arg)) { found++; console.log(p.file + ':' + (i + 1) + ': ' + l.trim().slice(0, 140)); } }); if (!found) console.log('No part says ' + arg + '.'); }
   else { for (const p of all) console.log(String(p.line).padStart(6) + '  ' + String(p.lines).padStart(5) + ' lines  ' + p.file); console.log(all.length + ' parts, ' + (all.reduce((n, p) => n + p.lines, 0) + 2) + ' lines joined'); }
 }

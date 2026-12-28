@@ -1,0 +1,45 @@
+  /* ---------- the code of an app comes when it is needed ----------
+     What every page shares comes with the page (/app.js, the parts of page/). What is one app's own (apps/<id>.page*.js) comes by itself (/app.<id>.js), once, as the first of these asks for it:
+
+       a page of it is opened          the app a view is written in is brought before it is drawn (viewAt)
+       something it does is called     late('taskOpen', tag): the app comes, and the function is called. What late gives is a promise of what the function gives
+       something it answers is pressed a button that another part drew: the app comes, and the press is given again
+
+     An app whose code says a name of another app's, and not through late, has that one come along with it: page/needs.json says which (parts.test.js says where one is missing, or needed no more).
+     The server says what is where as it sends the page (PARTS, from pageparts.js): the app of each view, of each function that is called late, and of each thing that can be pressed. A page that is
+     open while the site is updated asks for the code of another day than its own: the server says so, and the page is loaded anew, at the address it is on. */
+  const PARTS = window.MENCH_PARTS || { on: '', v: {}, views: {}, calls: {}, press: {}, needs: {} }, HERE = new Map(), coming = new Map();      // HERE: the apps that have come, each with what it does for others
+  const came = (id, does) => { HERE.set(id, does); };          // the last line of an app's code, as it is sent (pageparts.js)
+  const justNow = () => performance.now() < 20000 && (performance.getEntriesByType('navigation')[0] || {}).type === 'reload';
+  function come(id) {
+    if (coming.has(id)) return coming.get(id);
+    const s = document.createElement('script'); s.src = '/app.' + id + '.js?v=' + PARTS.v[id] + '&on=' + PARTS.on;
+    const got = new Promise((done, fail) => {
+      s.onload = () => HERE.has(id) ? done() : fail(new Error(Tx('SayThatDidNotLoad', "That did not load")));
+      s.onerror = async () => {
+        coming.delete(id); s.remove();
+        const r = await fetch(s.src).catch(() => null);
+        if (r && r.status === 409 && !justNow() && !document.querySelector('dialog[open]')) return location.reload();      // (not where that was done a moment ago, nor under a window somebody may be writing in)
+        fail(new Error(r && r.status === 409 ? Tx('SayTheSiteWasUpdatedLoadThisPageAgain8wna', "The site was updated. Load this page again") : Tx('SayTheServerDidNotAnswer', "The server did not answer")));
+      };
+    });
+    coming.set(id, got); document.head.appendChild(s); return got;
+  }
+  // an app, by its number, by a view of it or by something it does; with what it needs. The bar at the very top shows while one is on its way (pageBar shows it after a tenth of a second)
+  async function bring(what) {
+    const all = new Set(), add = id => { if (id && !all.has(id)) { all.add(id); (PARTS.needs[id] || []).forEach(add); } }; add(PARTS.views[what] || PARTS.calls[what] || (PARTS.v[what] ? what : ''));
+    const ask = [...all].filter(id => !HERE.has(id)); if (!ask.length) return;
+    pageBar(true); try { await Promise.all(ask.map(come)); } finally { pageBar(false); }
+  }
+  async function late(name, ...args) {
+    try { await bring(name); } catch (e) { toast(e.message); throw e; }
+    return HERE.get(PARTS.calls[name])[name](...args);
+  }
+  // the view a page is drawn by: the one of its app, which is brought first, or the home page
+  async function viewAt(name) { if (!views[name]) await bring(PARTS.views[name] ? name : 'home'); return views[name] || views.home; }
+  // A press on something an app answers that has not come yet. It is held, the app comes, and it is given again: by then the app hears it as it hears any other
+  const answers = el => { for (let x = el instanceof Element ? el : null; x; x = x.parentElement) for (const a of x.getAttributeNames()) { const id = PARTS.press[a]; if (id && !HERE.has(id)) return id; } return ''; };
+  for (const kind of ['click', 'submit', 'change']) document.addEventListener(kind, e => {
+    const id = answers(e.target); if (!id) return; e.preventDefault(); e.stopImmediatePropagation(); const on = e.target;
+    bring(id).then(() => { if (!on.isConnected) return; if (kind === 'submit') on.requestSubmit(e.submitter && e.submitter.isConnected ? e.submitter : undefined); else on.dispatchEvent(kind === 'click' ? new MouseEvent('click', e) : new Event(kind, { bubbles: true, cancelable: true })); }, x => toast(x.message));
+  }, true);

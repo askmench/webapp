@@ -45,3 +45,15 @@
       + (r.failed ? '<button type="button" class="btn small line" data-tccopy>' + pic('TestCopyFailures', 'copy') + '<span>' + esc(W('TestCopyFailures')) + '</span></button>' : '') + '</p>'
       + [...r.groups.filter(g => g.failed), ...r.groups.filter(g => !g.failed)].map(group).join('') + '</div>';
   };
+  // Test Cases: Run Again checks every case afresh; Copy What Failed puts the cases that did not pass, each with what it
+  // found, on the clipboard as plain text, for whoever will put them right.
+  let tcFresh = false, tcKept = null;
+  document.addEventListener('click', async e => {
+    const again = e.target.closest('[data-tcagain]'), copy = e.target.closest('[data-tccopy]');
+    if (again) { if (again.disabled) return; again.disabled = true; tcFresh = true; return render(); }
+    if (copy && tcKept) {
+      const lines = tcKept.groups.flatMap(g => g.cases.filter(c => !c.ok).map(c => '- ' + g.name + ' › ' + c.name + ' (@' + c.handle + '): ' + c.says));
+      const text = SITE.name + ', ' + W('TestCases') + ', ' + new Date(tcKept.at).toISOString() + ': ' + Tx('SayOfDoNotPass5ool', "{} of {} do not pass", tcKept.failed, tcKept.total) + '\n' + lines.join('\n');
+      try { await navigator.clipboard.writeText(text); toast(Tx('SayCopied', "Copied")); } catch (err) { toast(Tx('SayCopyingIsNotAllowedHere', "Copying is not allowed here")); }
+    }
+  });

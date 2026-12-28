@@ -97,7 +97,6 @@
     return (alone ? appHead('calendar', does) + '<div class="tabbar2">' + kinds + sum + '</div>' : appHead('calendar', sum + does)) + (cal.open ? calSettings() : '') + '<div class="cbar"><h2 class="ctitle">' + esc(title) + '</h2><span class="cstep">' + go$(step(-1), Hx('SayEarlier', "Earlier"), 'chevron-left') + '<a class="btn line small" data-keep href="' + esc(at({ d: today })) + '">' + Hx('SayToday', "Today") + '</a>' + go$(step(1), Hx('SayLater', "Later"), 'chevron-right') + '</span>' + views_ + '</div>' + body;
   };
   // the member's calendar settings: each setting under @CalendarSettings, its choices under it
-  const cal = { set: null, open: false };
   function calSettings() {
     const chosen = (cal.set && cal.set.chosen) || {};
     return '<section class="csets" aria-label="' + esc(W('CalendarSettings')) + '"><h2>' + esc(W('CalendarSettings')) + '</h2><div class="csetgrid">'

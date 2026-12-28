@@ -6,7 +6,7 @@
   const ks = { data: null, pre: null, busy: '', said: '' };
   let ksWait = null;
   const ksLib = () => window.MenchKnowledge ? Promise.resolve(window.MenchKnowledge) : ksWait || (ksWait = new Promise(done => {
-    const s = document.createElement('script'), v = ((document.querySelector('script[src^="/app.js"]') || {}).src || '').split('?')[1] || '';
+    const s = document.createElement('script'), v = ((document.querySelector('script[src^="/icons.js"]') || {}).src || '').split('?')[1] || '';
     s.src = '/knowledge.js' + (v ? '?' + v : ''); s.onload = () => done(window.MenchKnowledge || null); s.onerror = () => { ksWait = null; s.remove(); done(null); };
     document.head.appendChild(s); }));
   // why a file was not read, in words
@@ -86,7 +86,7 @@
     const inp = e.target && e.target.id === 'ksfile' ? e.target : null, file = inp && inp.files && inp.files[0]; if (!file || !ks.data || ks.busy) return;
     ks.said = ''; ks.busy = Tx('SayReading9m0g', "Reading {}", file.name); await ksAgain();
     let got = null;
-    try { const [lib, K] = await Promise.all([mdLib(), ksLib()]); if (!lib || !K) throw new Error('lib'); const r = await K.read(file, lib);
+    try { const [lib, K] = await Promise.all([late('mdLib'), ksLib()]); if (!lib || !K) throw new Error('lib'); const r = await K.read(file, lib);
       if (r.why) ks.said = ksWhy(r.why, ks.data);
       else { const cut = K.partsOf(r.text, lib); got = { name: file.name, title: r.title || file.name, parts: cut.parts, over: cut.over, pages: r.pages || 0, chars: cut.parts.reduce((t, p) => t + p.length, 0), sample: cut.parts[0].slice(0, 400), who: '1' }; } }
     catch (err) { ks.said = err && err.code === 'inflate' ? Tx('SayThisBrowserCannotUnpackThatFileTryANewerBrow83ke', "This browser cannot unpack that file. Try a newer browser") : Tx('SayThatFileCouldNotBeRead', "That file could not be read"); }

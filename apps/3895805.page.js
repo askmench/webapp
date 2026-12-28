@@ -221,3 +221,30 @@
         + each + lost
         + '<p class="hint pad">' + Hx('SayEveryAnswerSaysOnItsOwnIntentWhatItTookItRef4ty3', "Every answer says on its own {intent} what it took: it references {}{@InputTokens}{} and {}{@OutputTokens}{} with the counts its provider reported, {}{@ImagesMade}{} and {}{@VideoSeconds}{} for the pictures and video it made, and a cost {entity} in the currency its {models} are priced in: one total for the words, pictures and video together. The cost is at list price on the day of the answer, from {}{@InputPrice}{}, {}{@OutputPrice}{}, {}{@ImagePrice}{} and {}{@VideoPrice}{}. What was read from a maker's cache, and an answer that came through {a batch}, are priced as the maker prices them where {Mench} holds those prices. Your provider's bill is the final word: taxes, and a price {Mench} does not hold, can change it.", '<a class="u" href="/@InputTokens">', '</a>', '<a class="u" href="/@OutputTokens">', '</a>', '<a class="u" href="/@ImagesMade">', '</a>', '<a class="u" href="/@VideoSeconds">', '</a>', '<a class="u" href="/@InputPrice">', '</a>', '<a class="u" href="/@OutputPrice">', '</a>', '<a class="u" href="/@ImagePrice">', '</a>', '<a class="u" href="/@VideoPrice">', '</a>') + '</p>');
   };
+  // AI Usage, a range of the member's own: the custom choice opens two dates, and showing them puts them in the address,
+  // where the page reads its range from
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-ucustom]'); if (!b) return;
+    const f = document.querySelector('form[data-udates]'); if (!f) return;
+    f.hidden = !f.hidden; b.setAttribute('aria-expanded', String(!f.hidden));
+    if (!f.hidden) f.querySelector('input').focus();
+  });
+  document.addEventListener('submit', e => {
+    const f = e.target; if (!f.matches || !f.matches('form[data-udates]')) return;
+    e.preventDefault();
+    const from = f.from.value, to = f.to.value;
+    if (!from || !to) return toast(Tx('SayChooseBothDates', "Choose both dates"));
+    if (from > to) return toast(Tx('SayTheFirstDateComesBeforeTheSecond', "The first date comes before the second"));
+    go(urlOf('usage') + '?from=' + from + '&to=' + to, true);
+  });
+  // AI Usage: the star on an answer picks it as the best its question was given (@BestAnswer); pressed again, it is taken back
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-aibest]'); if (!b || b.disabled) return;
+    e.preventDefault(); b.disabled = true;
+    const r = await post('/api/ai/best', { intent: b.dataset.aibest }).catch(() => null);
+    b.disabled = false;
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
+    render();
+  });
+  // AI Usage: the member's own editor, opened on the profile the button names (the AI Harness)
+  document.addEventListener('click', e => { const b = e.target.closest('[data-uharness]'); if (!b || !ME) return; e.preventDefault(); act('editEntity', { k: 'entity', entity: ME.handle, own: true, open: b.dataset.uharness }); });

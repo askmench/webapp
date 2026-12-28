@@ -26,7 +26,6 @@
     sugPageDraw();
   }
   const sugSeen = 'IntersectionObserver' in window ? new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) sugPageMore(false); }, { rootMargin: '600px' }) : null;
-  function sugRefresh() { if (sug.all && !sug.done.size) sugLoad(); }      // followed or unfollowed elsewhere: the list is read again, unless it is mid-way through growing
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-sfollow]'); if (!b) return;
     e.preventDefault(); e.stopPropagation();

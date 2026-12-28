@@ -4,13 +4,11 @@
   // The views of a loop: every run leaves one. A blank one found nothing to add or change; one with words says what was
   // added or changed, or why the run was not done. They are filtered by which of those they are.
   let loopsNow = { app: null, open: {}, asked: 0, tag: '', html: '' };
-  // how long until a loop runs next, as short as the times of its last run are said: "9m", "8h", "3d"
-  const loopUntil = t => { const s = (new Date(t).getTime() - Date.now()) / 1000; return !(s > 30) ? Tx('SayAMoment8apw', "a moment") : s < 3600 ? Tx('SayM26r3', "{}m", Math.max(1, Math.round(s / 60))) : s < 86400 ? Tx('SayH7zlk', "{}h", Math.round(s / 3600)) : Tx('SayD9grl', "{}d", Math.round(s / 86400)); };
   // its notebook (apps/7694826.js): on or off, and what each AI app wrote down on the last run, theirs to rewrite
   document.addEventListener('click', async e => {
     const sw = e.target.closest('[data-loopbookon]'), open = e.target.closest('[data-loopbook]'), of = t => (loopsNow.loops || []).find(l => l.hashtag === t); if (!sw && !open) return;
     e.preventDefault();
-    if (open) { const l = of(open.dataset.loopbook), b = l && l.notebook.books[Number(open.dataset.i)]; return b ? agBook({ name: (l.title || '#' + l.hashtag) + ', ' + b.app.name, text: b.text, form: 'data-loopnsave="' + esc(l.hashtag) + '" data-app="' + esc(b.app.handle) + '"',
+    if (open) { const l = of(open.dataset.loopbook), b = l && l.notebook.books[Number(open.dataset.i)]; return b ? late('agBook', { name: (l.title || '#' + l.hashtag) + ', ' + b.app.name, text: b.text, form: 'data-loopnsave="' + esc(l.hashtag) + '" data-app="' + esc(b.app.handle) + '"',
       hint: Hx('SayWhatItReportedWhatItLearnedWhatIsPendingYour7lot', "What it reported, what it learned, what is pending. Your words stand until its next run, which starts from them. Emptied, it starts again from nothing.") }) : undefined; }
     const l = of(sw.dataset.loopbookon), on = !!(l && l.notebook.on); if (!l || sw.disabled) return;
     if (on && l.notebook.books.length && !(await sure(Tx('SayTurnTheNotebookOffWhatItWroteDownIsLetGoOf0ybn', "Turn the {notebook} off? What it wrote down is let go of."), Tx('SayTurnItOff', "Turn it off")))) return;
@@ -25,26 +23,6 @@
     if (!r || !r.ok) { btn.disabled = false; msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
     const d = f.closest('dialog'); if (d && d.open) d.close(); toast(r.chains ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed")); loopFill();
   });
-  // How often a loop runs, said shortly and in the reader's own clock: "Daily 5:00 pm", "Hourly :34", "Mondays 5:01 pm",
-  // "Every 15 min". The ledger keeps the schedule in UTC; the day and the hour here are moved to where the reader is, so a
-  // loop of Monday 00:01 UTC reads "Sundays 5:01 pm" in Vancouver. Any other schedule is its five fields.
-  const loopOften = l => {
-    if (l.every !== undefined) return l.every > 0 ? bgOften(l.every) : Tx('SayAtAStart', "At a start");      // one Mench keeps for itself: so many seconds, or once at each start of a server
-    const o = l.often; if (!o) return l.cron;
-    const two = v => String(v).padStart(2, '0'), at = new Date(); at.setUTCHours(o.hour || 0, o.minute || 0, 0, 0);
-    const clock = at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/\s?([ap])\.?\s?m\.?$/i, (m, a) => ' ' + a.toLowerCase() + 'm');
-    const shift = at.getDay() - at.getUTCDay(), moved = shift > 1 ? -1 : shift < -1 ? 1 : shift;      // the reader's day against UTC's, at that hour: a day before, the same, or a day after
-    const DAYS = [0, 1, 2, 3, 4, 5, 6].map(d => menuSay('DaysOfTheWeek', d)), SHORT = [0, 1, 2, 3, 4, 5, 6].map(d => menuSay('DaysInShort', d));
-    if (o.kind === 'minute') return Tx('SayEveryMinute', "Every minute");
-    if (o.kind === 'minutes') return Tx('SayEveryMin6vab', "Every {} min", o.every);
-    if (o.kind === 'hourly') return Tx('SayHourly88ob', "Hourly :{}", two(o.minute));
-    if (o.kind === 'hours') return Tx('SayEveryH0iuf', "Every {}h :{}", o.every, two(o.minute));
-    if (o.kind === 'daily') return Tx('SayDaily45g7', "Daily {}", clock);
-    if (o.kind === 'weekly') { const days = o.days.map(d => (d + moved + 7) % 7); if (days.length === 5 && [1, 2, 3, 4, 5].every(d => days.includes(d))) return Tx('SayWeekdays0gdv', "Weekdays {}", clock); return days.length === 7 ? Tx('SayDaily45g7', "Daily {}", clock) : (days.length === 1 ? DAYS[days[0]] : days.map(d => SHORT[d]).join(', ')) + ' ' + clock; }
-    if (o.kind === 'monthly') return moved ? l.cron : Tx('SayMonthlyDay279v', "Monthly, day {} {}", o.day, clock);
-    return l.cron;
-  };
-  const loopWhen = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   // how a run stands, by the name of the entity its view names (@LoopViewKinds); what was found is said by its own words
   const loopStands = v => v.state === 'open' ? menuSay('LoopViewKinds', 'open') : v.cut ? menuSay('LoopViewKinds', 'cut') : v.state === 'trouble' ? menuSay('LoopViewKinds', 'trouble') : '';
   const loopSays = v => v.state === 'none' ? (v.said ? esc(v.said) : Hx('SayNothingToAddOrChange', "Nothing to add or change")) : loopStands(v) ? '<b class="lvlab">' + esc(loopStands(v)) + '</b> ' + esc(v.said) : esc(v.said);
@@ -94,7 +72,7 @@
     (stop || go).disabled = true;
     const r = await post('/api/loops/pause', { hashtag: tag, pause: !!stop }).catch(() => null);
     if (!r || !r.ok) { (stop || go).disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    toast(stop ? Tx('SayPaused', "Paused") : Tx('SayItRunsOnItsTimesAgain', "It runs on its times again")); loopFill(); bgTick();
+    toast(stop ? Tx('SayPaused', "Paused") : Tx('SayItRunsOnItsTimesAgain', "It runs on its times again")); loopFill(); beat();
   });
   document.addEventListener('click', async e => {
     const fresh = e.target.closest('[data-loopnew]'), run = e.target.closest('[data-looprun]');
@@ -110,12 +88,10 @@
     const r = await post('/api/loops/run', { hashtag: run.dataset.looprun }).catch(() => null);
     run.disabled = false;
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    toast(r.state === 'none' ? Tx('SayItRanAndFoundNothingToAddOrChange', "It ran and found nothing to add or change") : r.state === 'trouble' ? Tx('SayNotDone8sxc', "Not done: {}", r.said) : r.state === 'open' ? Tx('SayUnderWay0cu0', "Under way: {}", r.said) : r.said || Tx('SayItRan', "It ran")); loopFill(); bgTick();
+    toast(r.state === 'none' ? Tx('SayItRanAndFoundNothingToAddOrChange', "It ran and found nothing to add or change") : r.state === 'trouble' ? Tx('SayNotDone8sxc', "Not done: {}", r.said) : r.state === 'open' ? Tx('SayUnderWay0cu0', "Under way: {}", r.said) : r.said || Tx('SayItRan', "It ran")); loopFill(); beat();
   });
   // what the tab of the loops says where there is none
-  const loopNone = () => '<div class="empty"><b>' + Hx('SayNoLoopsYet', "No {loops} yet") + '</b>' + Hx('SayStartOneAnIntentWithALineSuchAsAndTheAIModel0gvl', "Start one: {an intent} with a line such as {} and the {AI models} to ask.", '<code>@' + esc(H('Loops') || 'Loops') + ' 0 9 * * *</code>') + '</div>';
   // Where it stands on the page of an intent that references @Loops: as it was drawn last while it is read again
-  const loopOf = p => !!ME && (p.known || []).some(k => low(k.split(' ')[0]) === '@' + low(H('Loops')));
   const loopAt = p => { if (!loopOf(p)) return ''; const had = loopsNow.tag === p.hashtag ? loopsNow.html : ''; return '<section class="loop lpat" id="loopat" data-loop="' + esc(p.hashtag) + '"' + (had ? '' : ' hidden') + '>' + had + '</section>'; };
   async function loopFill() {
     const box = $('loopat'); if (!box) return;

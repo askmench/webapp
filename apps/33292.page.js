@@ -72,3 +72,4 @@
     ready = () => { live = setInterval(tick, s.every || 8000); };      // how often is the ledger's to say (@PlatformDefault lists it for @stats)
     return statsPage(s);
   };
+  beats.set('stats', tick);      // (read again at once when the page is looked at again: page/start.js)

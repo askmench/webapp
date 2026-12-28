@@ -8,7 +8,7 @@ let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 // the part as it runs in the page, over a menu of these entries; `box` gives what it says and what it hands to the sorter
 const page = (list, { out = false, place = {} } = {}) => {
-  const box = { ME: { id: 7, menu: { may: { out } } }, chromeMenu: { list }, sorter: null, posts: [], LEDGER: { viewless: ['guesty'] }, menuMine: () => true, wdg: { at: '' }, chrome: () => {}, chromeAt: '', menuNums: () => {}, toast: () => {}, Tx: (h, t) => t, menuEdit: () => {}, setTimeout: () => {},
+  const box = { ME: { id: 7, menu: { may: { out } } }, chromeMenu: { list }, sorter: null, posts: [], LEDGER: { viewless: ['guesty'] }, menuMine: () => true, wdg: { at: '' }, menuDraw: () => {}, chromeAt: '', menuNums: () => {}, toast: () => {}, Tx: (h, t) => t, menuEdit: () => {}, setTimeout: () => {},
     post: async (to, body) => { box.posts.push([to, body]); return { ok: true, menu: { may: {}, list: [] }, name: 'x' }; }, $: id => place[id], document: { querySelector: s => place[s], querySelectorAll: () => [] }, rowSorter: (root, o) => { box.sorter = o; } };
   vm.createContext(box); vm.runInContext(code + ';this.key = menuKey; this.can = pinCan; this.go = pinDo; this.edge = navEdge;', box); return box;
 };

@@ -12,14 +12,13 @@
   const tmWord = s => menuSay('CheckoutStates', s) || s;
   const tmWhy = (s, r) => { const e = menuEntry('CheckoutStates', s); return e ? menuFill(e.about || '', [r.syncDays]) : ''; };
   const tmDay = d => d === pfToday() ? Tx('SayToday', "Today") : d === pfShift(pfToday(), 1) ? Tx('SayTomorrow', "Tomorrow") : pfDay(d);
-  const tmStamp = iso => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return ''; return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }) + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
   const tmHm = v => String(v || '').slice(11, 16);
   const tmRes = b => '<button type="button" class="tmres" data-pfbook="' + esc(b.h) + '" title="' + esc(Tx('SayOpenTheReservation', "Open the {reservation}")) + '"><b>' + esc(b.guest || b.code || b.h) + '</b><small>' + esc([b.code, b.ch].filter(Boolean).join(' · ')) + '</small><small>' + esc(pfDay(b.in) + ' → ' + pfDay(b.out)) + '</small></button>';
   const tmPlace = l => esc(l.t) + (l.parent ? '<small>' + esc(l.parent) + '</small>' : '') + (l.group ? '<small class="dim">' + esc(l.group) + '</small>' : '');
   // when a task was made on Mench, and by whom
   const tmMade = t => '<small class="tmmade">' + esc(Tx('SayMadeOnMench2v0u', "Made on {Mench} {}", tmStamp(t.time))) + (t.author ? ' · ' + esc(t.author.name) : '') + '</small>';
   // a task: its title, a press away; its state; when it starts and is due; who it is given to; when it was made
-  const tmTask = t => '<div class="tmtask"><a href="' + esc(taskHref(t.hashtag)) + '" data-tmtask="' + esc(t.hashtag) + '">' + icon('list-check') + '<span>' + esc(t.title || '#' + t.hashtag) + '</span></a>'
+  const tmTask = t => '<div class="tmtask"><a href="' + esc(appOn('tasks', t.hashtag)) + '" data-tmtask="' + esc(t.hashtag) + '">' + icon('list-check') + '<span>' + esc(t.title || '#' + t.hashtag) + '</span></a>'
     + '<small><i class="tmts s-' + esc(low(t.state)) + '">' + esc(W(t.state)) + '</i>' + (t.start || t.due ? ' ' + esc([tmHm(t.start), tmHm(t.due)].filter(Boolean).join('–')) : '') + '</small>'
     + (t.people && t.people.length ? '<small class="dim">' + esc(t.people.map(p => p.name).join(', ')) + '</small>' : '') + tmMade(t) + '</div>';
   // the chips narrow the checkouts; Needs a look and the search narrow the changed tasks below them too
@@ -80,7 +79,7 @@
   document.addEventListener('click', e => {
     const task = e.target.closest && e.target.closest('[data-tmtask]');
     if (!task || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
-    e.preventDefault(); e.stopPropagation(); taskOpen(task.dataset.tmtask);
+    e.preventDefault(); e.stopPropagation(); late('taskOpen', task.dataset.tmtask);
   }, true);
   document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-tmdays]')) { tm.days = Number(e.target.value) || 0; render(); } });
   document.addEventListener('input', e => { if (e.target.id !== 'tmq') return; tm.q = e.target.value.trim(); tmRedraw(); });

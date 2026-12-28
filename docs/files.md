@@ -163,4 +163,4 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 
 ## The page
 
-- `pageparts.js` the page's parts, joined (above).
+- `pageparts.js` the page's parts as they are sent: what every page shares, and each app's own by itself (above, and `docs/site.md`).

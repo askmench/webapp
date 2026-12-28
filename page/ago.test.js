@@ -2,8 +2,8 @@
 // The function is cut out of the page's code and run with stand-ins for the two helpers it uses. Run: node page/ago.test.js
 'use strict';
 const assert = require('assert');
-const src = require('../pageparts').code(), i = src.indexOf('  const agoWords = t => {'), j = src.indexOf('  function cnxWhen(how, t) {', i);
-assert(i > 0 && j > i, 'agoWords is in app.js, before cnxWhen');
+const src = require('../pageparts').code(), i = src.indexOf('  const agoWords = t => {'), j = src.indexOf('  const pmsAgo = ', i);
+assert(i > 0 && j > i, 'agoWords is in page/alike.js, before pmsAgo');
 const Tx = (id, text, ...a) => { let k = 0; return text.replace(/\{\}/g, () => a[k++] ?? ''); }, n = v => Number(v).toLocaleString('en-US');
 const agoWords = new Function('Tx', 'n', src.slice(i, j) + '; return agoWords;')(Tx, n), at = secs => agoWords(Date.now() - secs * 1000);
 const want = [[5, 'just now'], [59, 'just now'], [60, '1 minute ago'], [120, '2 minutes ago'], [38 * 60, '38 minutes ago'], [3599, '59 minutes ago'], [3600, '1 hour ago'], [23 * 3600, '23 hours ago'],

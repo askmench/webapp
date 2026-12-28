@@ -25,6 +25,6 @@ function unknown(src, given) {
 const found = [], dirs = ['.', 'apps', 'db', 'engine', 'tools']; let files = 0;
 for (const dir of dirs) for (const f of fs.readdirSync(path.join(__dirname, dir))) if (/\.js$/.test(f) && !/\.page(\..*)?\.js$|\.browser\.js$/.test(f)) { files++;
   for (const [name, line] of unknown(fs.readFileSync(path.join(__dirname, dir, f), 'utf8'), NODE)) found.push(path.join(dir, f) + ':' + line + ' ' + name); }
-for (const [name, line] of unknown(pageparts.sent().toString(), BROWSER)) found.push('/app.js:' + line + ' ' + name + ' (node pageparts.js ' + line + ' says where)');
+for (const [name, line] of unknown(pageparts.code(), BROWSER)) { const w = pageparts.where(line); found.push((w ? w.file + ':' + w.line : 'the page') + ' ' + name); }      // (whether it is there when a part runs: page/bring.test.js)
 assert.deepStrictEqual([...new Set(found)], [], 'names declared nowhere');
 console.log('names: ' + files + ' files and the page, every name declared');

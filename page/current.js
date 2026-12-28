@@ -37,7 +37,7 @@
       if (!pulseSeen) { pulseSeen = p.v; if (!named) return; stale = true; }
       else if (p.v !== pulseSeen) { pulseSeen = p.v; stale = true; }
       else if (named || (did && route()[0] === 'messages')) stale = true;      // (what they read or marked as done on another device, the list of Messages says here too)
-      if (!stale || pressed || window.getSelection().toString() || (fx.box && fx.box.open)) return;     // nothing new, or someone is busy, or the page is out of sight under a walk: the next beat tries again
+      if (!stale || pressed || window.getSelection().toString() || holds.some(f => f() === 'over')) return;     // nothing new, or someone is busy, or the page is out of sight under a walk: the next beat tries again
       const [name, arg] = route(), mine = turn;
       const [site, me, legend] = await Promise.all([ask('/site.json'), ask('/api/me'), named || p.l === undefined ? ask('/api/legend?menus=1') : null]);      // (a server that says no mark is asked as before)
       if (mine !== turn) return;
@@ -51,21 +51,21 @@
         frame = true;
       }
       if (me && JSON.stringify(me.entity || null) !== JSON.stringify(ME)) { ME = me.entity || null; frame = true; }      // signed out elsewhere, or renamed
-      if (frame) { chrome(name); backdrop(name === 'home'); }
+      if (frame) { menuDraw(name); backdrop(name === 'home'); }
       if (QUIET.has(name) || (name === 'apps' && !arg)) { stale = false; if (renamed && name !== 'explore') render(); else if (frame) document.title = SITE.name; return; }      // (the page of one app is drawn again, the whole store is not)
       // a box someone is typing in (the one that adds to a list) and an open dropdown are not pulled from under them: the next beat tries again
       // (Spaces draws only what changed, and keeps what is typed and where the caret is, so nothing there has to wait: apps/5734145.page.js)
-      if (shown || tk.menu || tk.pop || (name !== 'spaces' && document.activeElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) && ($('main').contains(document.activeElement) || ($('tdlg') && $('tdlg').contains(document.activeElement))))) return;
+      if (shown || holds.some(f => f()) || (name !== 'spaces' && document.activeElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) && ($('main').contains(document.activeElement) || ($('tdlg') && $('tdlg').contains(document.activeElement))))) return;
       const kept = ready, said = heard = [];
       ready = null;
       let html, after;
-      try { html = await (views[name] || views.home)(arg); } finally { after = ready; ready = kept; if (heard === said) heard = null; }
+      try { html = await (await viewAt(name))(arg); } finally { after = ready; ready = kept; if (heard === said) heard = null; }
       if (mine !== turn) return;                               // the reader moved on meanwhile, and that page was read fresh
       stale = false;
       if (said.join('\n') === read && !frame) return;          // the server answers as before: leave the page alone
       if (pressed || window.getSelection().toString()) { stale = true; return; }
       if (grown && window.scrollY > 400) return offer();        // deep in a list that has grown: offer the latest; at its top, simply show it
-      if (!(name === 'messages' && msgPatch()) && !(name === 'spaces' && spacesDraw())) swap(html);      // (these two draw what changed in place)
+      if (!(views[name] && views[name].patch && views[name].patch())) swap(html);      // (Messages and Spaces draw what changed in place)
       read = said.join('\n'); grown = false;
       if (after) after();
       watchMore();
@@ -78,8 +78,9 @@
     if (me && JSON.stringify(me.entity || null) !== JSON.stringify(ME)) { ME = me.entity || null; render(); }
   });
   function go(href, keep) { if (sel.on && !keep) selStop(); history.pushState(null, '', href); if (!keep) window.scrollTo(0, 0); render(); }   // keep: stay where you are, for tabs lower on a page
-  document.addEventListener('click', e => {
-    if (e.target.closest('.dd, .ddmenu, dialog, [data-adder], [data-act], [data-zoom], .reply')) return;      // a dropdown, a dialog, a button, a box to type in: not a press on what lies under them
+  // Last of all, on the window: what an app answers itself, on the document, comes first, whenever its code came
+  window.addEventListener('click', e => {
+    if (!e.target.closest || e.target.closest('.dd, .ddmenu, dialog, [data-adder], [data-act], [data-zoom], .reply')) return;      // a dropdown, a dialog, a button, a box to type in: not a press on what lies under them
     const a = e.target.closest('a');
     if (a) {
       const href = a.getAttribute('href') || '';
@@ -93,5 +94,5 @@
       return;
     }
     const intent = e.target.closest('[data-go]');
-    if (intent && !window.getSelection().toString()) { if (intent.dataset.start && !e.target.closest('video, button')) return focusOpen(intent.dataset.start); go(intent.dataset.go); }      // a home page's intent that starts a walk opens the walk
+    if (intent && !window.getSelection().toString()) { if (intent.dataset.start && !e.target.closest('video, button')) return late('focusOpen', intent.dataset.start); go(intent.dataset.go); }      // a home page's intent that starts a walk opens the walk
   });

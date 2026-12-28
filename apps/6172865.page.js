@@ -5,10 +5,8 @@
   const bgWide = new Set();                                    // the jobs whose line stands open, by key, while the page is open
   const BG_BAD = new Set(['late', 'stuck', 'failing']);
   const BG_DOT = { ok: 'found', running: 'open', late: 'trouble', stuck: 'trouble', failing: 'trouble', waiting: 'never', paused: '' };
-  const bgState = st => st === 'ok' ? Tx('SayOnTime', "On time") : st === 'running' ? Tx('SayRunningNow', "Running now") : st === 'late' ? Tx('SayLate', "Late") : st === 'stuck' ? Tx('SayStuck', "Stuck") : st === 'failing' ? Tx('SayFailing', "Failing") : st === 'waiting' ? Tx('SayWaitingForTheServerToStart', "Waiting for the server to start") : st === 'paused' ? Tx('SayPaused', "Paused") : st;
   // how long something took, and how long ago something began, said shortly: "340 ms", "1.2 s", "4 min", "3 h"
   const bgSpan = ms => { ms = Math.max(0, Number(ms) || 0); return ms < 1000 ? Tx('SayMs502x', "{} ms", Math.round(ms)) : ms < 90000 ? Tx('SayS4n1c', "{} s", (ms / 1000).toFixed(ms < 10000 ? 1 : 0)) : ms < 5400000 ? Tx('SayMin1ukc', "{} min", Math.round(ms / 60000)) : ms < 172800000 ? Tx('SayH37at', "{} h", Math.round(ms / 3600000)) : Tx('SayD91ks', "{} d", Math.round(ms / 86400000)); };
-  const bgOften = ms => ms < 60000 ? Tx('SayEveryS9np8', "Every {} s", Math.round(ms / 1000)) : ms < 3600000 ? Tx('SayEveryMin6vab', "Every {} min", Math.round(ms / 60000)) : Tx('SayEveryH6qbt', "Every {} h", Math.round(ms / 360000) / 10);
   // a moment of today with its seconds; an earlier day with its date
   const bgClock = t => { const d = new Date(t); return Math.abs(Date.now() - d.getTime()) < 72000000 ? d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : loopWhen(t); };
   // what a turn came to, as words
@@ -106,3 +104,4 @@
     ready = () => { live = setInterval(bgTick, 15000); };
     return appHead('BackgroundView') + '<div class="loops bgv" id="bgv">' + bgHTML(r) + '</div>';
   };
+  beats.set('backgroundview', bgTick);      // (and at once when the page is looked at again, or a loop was run or paused: page/start.js)

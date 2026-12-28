@@ -244,18 +244,6 @@
     if (into) { into.insertAdjacentHTML('beforebegin', r.rows.map(one).join('')); if (r.more) into.dataset.skip = (skip || 0) + r.rows.length; else into.remove(); return; }
     dialog(r.kind.name, coverIcon(r.kind.cover, 'cube'), '<p class="hint">' + icon('lock') + ' ' + Hx('SayBroughtInByNewestFirstReadByWhoeverMadeTheCo9t1n', "Brought in by @{}, newest first. Read by whoever made the {connection} and by the {members} of the {space} it imports for.", esc(handle)) + '</p><div class="pmsobjs">' + (r.rows.length ? r.rows.map(one).join('') + more : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayThisConnectionHasBroughtInNoneOfThese30c9', "This {connection} has brought in none of these."))) + '</div>' + dlgEnd(''));
   }
-  // Test Cases: Run Again checks every case afresh; Copy What Failed puts the cases that did not pass, each with what it
-  // found, on the clipboard as plain text, for whoever will put them right.
-  let tcFresh = false, tcKept = null;
-  document.addEventListener('click', async e => {
-    const again = e.target.closest('[data-tcagain]'), copy = e.target.closest('[data-tccopy]');
-    if (again) { if (again.disabled) return; again.disabled = true; tcFresh = true; return render(); }
-    if (copy && tcKept) {
-      const lines = tcKept.groups.flatMap(g => g.cases.filter(c => !c.ok).map(c => '- ' + g.name + ' › ' + c.name + ' (@' + c.handle + '): ' + c.says));
-      const text = SITE.name + ', ' + W('TestCases') + ', ' + new Date(tcKept.at).toISOString() + ': ' + Tx('SayOfDoNotPass5ool', "{} of {} do not pass", tcKept.failed, tcKept.total) + '\n' + lines.join('\n');
-      try { await navigator.clipboard.writeText(text); toast(Tx('SayCopied', "Copied")); } catch (err) { toast(Tx('SayCopyingIsNotAllowedHere', "Copying is not allowed here")); }
-    }
-  });
   // Occupancy: the listings the member's pricing tools price, read from them as they stand, from the least booked over the
   // next 30 days. A tag narrows them (the pricing tool's or the PMS's), and so does Syncing Only. Each is shown beside its
   // entity on the ledger, with what the PMS and the pricing tool say of it. Nothing is written.
@@ -528,22 +516,6 @@
     const r = await post('/api/pms/company', { connection: f.dataset.pmscoform, company: f.company.value }).catch(() => null);
     if (!r || !r.ok) { sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); go.disabled = false; return; }
     $('dlg').close(); toast(Tx('SayImportsFor0flz', "@{} imports for @{}", f.dataset.pmscoform, r.company.handle)); render();
-  });
-  // AI Usage, a range of the member's own: the custom choice opens two dates, and showing them puts them in the address,
-  // where the page reads its range from
-  document.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('[data-ucustom]'); if (!b) return;
-    const f = document.querySelector('form[data-udates]'); if (!f) return;
-    f.hidden = !f.hidden; b.setAttribute('aria-expanded', String(!f.hidden));
-    if (!f.hidden) f.querySelector('input').focus();
-  });
-  document.addEventListener('submit', e => {
-    const f = e.target; if (!f.matches || !f.matches('form[data-udates]')) return;
-    e.preventDefault();
-    const from = f.from.value, to = f.to.value;
-    if (!from || !to) return toast(Tx('SayChooseBothDates', "Choose both dates"));
-    if (from > to) return toast(Tx('SayTheFirstDateComesBeforeTheSecond', "The first date comes before the second"));
-    go(urlOf('usage') + '?from=' + from + '&to=' + to, true);
   });
   document.addEventListener('click', async e => {
     const open = e.target.closest('[data-pmsopen]'), look = e.target.closest('[data-pmspreview]'), rm = e.target.closest('[data-pmsremove]'), copy = e.target.closest('[data-pmscopy]');

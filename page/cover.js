@@ -160,7 +160,7 @@
       const [name, arg] = route();
       if (kind === 'entity') {
         toast(!r.chains ? Tx('SayNothingWasChanged', "Nothing was changed") : !r.also ? W('Updated') : (r.also.names + r.also.texts === 1 ? Tx('SayRenamedAnd1MoreWithIt7lvm', "Renamed, and 1 more with it") : Tx('SayRenamedAndMoreWithIt6yta', "Renamed, and {} more with it", n(r.also.names + r.also.texts))) + (r.also.left.length ? '. ' + Tx('SayNotChanged6wvn', "Not changed: {}", r.also.left.join(', ')) : ''));
-        if (ME && ME.id === r.id) { const me = await ask('/api/me'); if (me) ME = me.entity || null; chrome(name); }
+        if (ME && ME.id === r.id) { const me = await ask('/api/me'); if (me) ME = me.entity || null; menuDraw(name); }
         if (name === 'entity' && String(arg).toLowerCase() === String(form.dataset.was).toLowerCase() && r.handle !== form.dataset.was) history.replaceState(null, '', '/@' + r.handle + location.search);
         return render();
       }

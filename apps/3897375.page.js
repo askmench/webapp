@@ -10,12 +10,13 @@
   // is to do, checked and struck through, so a press takes the check back; one taken back stays among the done ones the
   // same way. Loading the page again is what lets them go.
   const tk = { sel: new Set(), mass: { panel: '', busy: '', found: null, last: '' }, view: '', ws: '', data: null, cur: null, open: '', draft: new Map(), menu: null, pop: null, focusAdd: false, noOpen: false, first: new Map(), add: { text: '', row: '', at: '', who: [], due: '', space: '', priv: null, me: null }, adds: new Map(), side: { open: false, at: '', top: 0, left: 0, sum: new Map() } };      // add: the task being written, its words and what is chosen for it (3897375.page.add.js), and in which list. me: whether it is given to its writer, and priv: whether it is kept from everyone else (null: as the list has it). adds: what was chosen in the lists before
-  const dayOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   // A task is done when its status is one of the statuses placed under @CompletedTasks (DONE) on the ledger: Finished and
   // Cancelled. Until the ledger lists them, those two.
   const doneStates = () => { const l = (LEDGER.under || {}).completedtasks || [], s = menuChoices('TaskStatus').map(e => e.key).filter(x => l.includes(x.toLowerCase())); return s.length ? s : ['Finished', 'Cancelled']; };
   const isDone = state => doneStates().includes(state);
   const taskClosed = t => isDone(t.state);
+  // one that asks for a report of Inventory has the button that opens its form (apps/7929284.page.js)
+  const ivInTask = t => ivIsReport(t) && t.on && !taskClosed(t) ? '<p class="ivtask"><button type="button" class="btn" data-ivcount="' + esc(t.hashtag) + '">' + pic('InventoryReport', 'list-check') + ' ' + Hx('SayCountNow', "Count now") + '</button></p>' : '';
   // which group a task is in, by the reader's own calendar: a week runs Monday to Sunday; tomorrow is its own group even
   // when it is the Monday of next week
   function taskGroup(t) {
@@ -26,13 +27,6 @@
     if (d === dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))) return 'tomorrow';
     const sunday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (7 - (now.getDay() || 7))), nextSunday = new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + 7);
     return d <= dayOf(sunday) ? 'week' : d <= dayOf(nextSunday) ? 'next' : 'later';
-  }
-  function dueLabel(due) {
-    if (!due) return '';
-    const [y, m, d] = due.slice(0, 10).split('-').map(Number), at = new Date(y, m - 1, d), now = new Date();
-    const diff = Math.round((at - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000), time = due.length > 10 ? ' ' + due.slice(11) : '';
-    return (diff === 0 ? Tx('SayToday', "Today") : diff === 1 ? Tx('SayTomorrow', "Tomorrow") : diff === -1 ? Tx('SayYesterday', "Yesterday") : diff > 1 && diff < 7 ? at.toLocaleDateString(undefined, { weekday: 'long' })
-      : at.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(y !== now.getFullYear() ? { year: 'numeric' } : {}) })) + time;
   }
   // a date in a row of the list, one shape for every row: the month in three letters and the day, and the year in two
   // digits only when it is not this one ("Dec 8", "Jan 12 '27"). No Today or Tomorrow
@@ -390,7 +384,7 @@
       + '<div class="tbody">'
       + (t.isTask ? '' : '<p class="sample">' + icon('lock') + ' ' + Hx('SayDoesNotReferenceSoItIsNotATask5prk', "#{} does not reference @{}, so it is not {a task}.", esc(t.hashtag), (esc(H('todo')))) + '</p>')
       + '<dl class="tmeta">' + meta.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl>'
-      + ivInTask(t)      // one that asks for a report of Inventory has the button that opens its form (apps/7929284.page.js)
+      + ivInTask(t)
       // The task description is the intent itself, title and all, read as written: every reference, limit and step is a line
       // of it, and it is changed in the same box as any intent, where a new line adds whatever it names. a task that is also a
       // form: its choices, picked here; what was picked, and by whom, shows on each
@@ -564,4 +558,4 @@
       document.body.appendChild(d); d.showModal(); d.querySelector('[data-tno]').focus();
     });
   }
-  views.tasks = tasksView;
+  views.tasks = tasksView; holds.push(() => !!(tk.menu || tk.pop));      // (with a menu of a task open, the page is not drawn again under it)

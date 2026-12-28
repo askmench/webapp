@@ -97,7 +97,7 @@
   document.addEventListener('click', e => {
     if (!e.target.closest || !document.querySelector('.pf.cfg')) return;
     const sort = e.target.closest('[data-cfsort]'), one = e.target.closest('[data-cfone]'), c = e.target.closest('[data-cfcell]'), emptyB = e.target.closest('[data-cfempty]');
-    if (one) { e.preventDefault(); return pfListingOpen(one.dataset.cfone); }
+    if (one) { e.preventDefault(); return late('pfListingOpen', one.dataset.cfone); }
     if (c) return cfOpen(c.dataset.cfcell);
     if (sort) { const i = Number(sort.dataset.cfsort); if (i < 0) { cf.sort = -1; cf.dir = 1; } else if (cf.sort === i) cf.dir = -cf.dir; else { cf.sort = i; cf.dir = 1; } return cfRedraw(); }
     if (emptyB) { cf.empty = !cf.empty; if (!cf.empty && cf.sort >= 0 && !cf.data.fields[cf.sort].n) cf.sort = -1; emptyB.setAttribute('aria-pressed', String(cf.empty)); const none = cf.data.fields.filter(f => !f.n).length; emptyB.textContent = cfEmptySaid(none); return cfRedraw(); }

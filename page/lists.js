@@ -12,8 +12,7 @@
       if (u.locked) return render();                        // the reader was signed out meanwhile: the page is drawn again as it now is for them
       const more = u.list ? u.list.more : u.more;           // an intent's list of links, or a profile's, the home feed's or the ledger's
       const chains = Array.isArray(u.rows) && u.tip !== undefined;      // a batch of chains, on the ledger page
-      if (chains) lgKeep(u);
-      const html = chains ? u.rows.map(x => chainRow(x)).join('') : u.list ? linkRows(u.list) : b.hasAttribute('data-bare') ? u.intents.map(homeCard).join('') : listOf(u);
+      const html = chains ? await late('chainRows', u) : u.list ? linkRows(u.list) : b.hasAttribute('data-bare') ? u.intents.map(homeCard).join('') : listOf(u);
       const into = b.dataset.into && $(b.dataset.into);
       if (into) into.insertAdjacentHTML('beforeend', html); else b.parentElement.insertAdjacentHTML('beforebegin', html);
       grown = true;

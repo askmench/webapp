@@ -11,7 +11,7 @@
     let u = null; try { u = await get('/api/entity/' + encodeURIComponent(handle)); } catch (e) { /* said below */ }
     if (!u || !u.ai) return toast(Tx('SayIsNotAnAIModel42y9', "@{} is not {an AI model}", handle));
     const ai = u.ai, mine = ai.connected ? ai.connection || { handle: '', name: u.name } : null, adding = !mine;
-    let d = $('aid'); if (!d) { d = document.createElement('dialog'); d.id = 'aid'; d.className = 'dlg aid'; document.body.appendChild(d); d.addEventListener('close', () => { d.innerHTML = ''; render(); sugRefresh(); }); d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }); }
+    let d = $('aid'); if (!d) { d = document.createElement('dialog'); d.id = 'aid'; d.className = 'dlg aid'; document.body.appendChild(d); d.addEventListener('close', () => { d.innerHTML = ''; render(); sugAgain(); }); d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }); }
     const top = '<h2>' + avatar(u) + '<span>' + (mine ? esc(mine.name) + ' · @' + esc(u.handle) : fresh ? Hx('SayYouNowFollow33up', "You now follow @{}.", esc(u.handle)) : Hx('SayANewConnectionTo3mx2', "A new {connection} to @{}", esc(u.handle))) + '</span></h2>';
     // every key the member has connected, and the agents that bring Mench in, are on the page of their connections, in Apps
     const allAgents = '<p class="hint aiall">' + Hx('SayEveryConnectionYouHaveToAIModelsAndToEveryOt7g5f', "Every {connection} you have, to {AI models} and to every other app, and the {agents} that bring {Mench} in: {}", '<a class="u" href="' + esc(appOn('apps', '@' + H('PMSConnections'))) + '" data-close>' + esc(W('PMSConnections')) + '</a>') + '</p>';
@@ -63,7 +63,7 @@
     if (!d.open) d.showModal();
     const first = d.querySelector('form[data-aiform=connect] #aikey, [data-close], [data-go]'); if (first) first.focus();
   }
-  const aiDone = (d, handle, model, changed, open) => { d.innerHTML = '<form novalidate><h2>' + icon('check') + '<span>' + Hx('SayIsConnected20we', "@{} is connected", esc(handle)) + '</span></h2><p class="say" data-aidone>' + (changed || Hx('SayYourKeyWasAcceptedAndKept60ds', "Your key was accepted and kept.")) + ' ' + (open ? Hx('SayReferencedAloneItAnswersWithOpenThisConnecti4a7t', "Referenced alone, it answers with {}. Open this {connection} again to choose another of the {versions} your key can use.", '<b>' + esc(model) + '</b>') : Hx('SayReferencedAloneItAnswersWithItsNewestVersion4c3g', "Referenced alone, it answers with its newest {version} your key can use: {}.", '<b>' + esc(model) + '</b>')) + '</p><p class="say">' + Hx('SayWriteAnIntentReferenceInItAndItsReplyAppears4pib', "Write {an intent}, reference {} in it, and its {reply} appears under your {intent}.", '<b>@' + esc(handle) + '</b>') + '</p><div class="dlgbtns"><button type="button" class="btn" data-close>' + Hx('SayDone', "Done") + '</button></div></form>'; d.querySelector('[data-close]').focus(); firstTick(); };
+  const aiDone = (d, handle, model, changed, open) => { d.innerHTML = '<form novalidate><h2>' + icon('check') + '<span>' + Hx('SayIsConnected20we', "@{} is connected", esc(handle)) + '</span></h2><p class="say" data-aidone>' + (changed || Hx('SayYourKeyWasAcceptedAndKept60ds', "Your key was accepted and kept.")) + ' ' + (open ? Hx('SayReferencedAloneItAnswersWithOpenThisConnecti4a7t', "Referenced alone, it answers with {}. Open this {connection} again to choose another of the {versions} your key can use.", '<b>' + esc(model) + '</b>') : Hx('SayReferencedAloneItAnswersWithItsNewestVersion4c3g', "Referenced alone, it answers with its newest {version} your key can use: {}.", '<b>' + esc(model) + '</b>')) + '</p><p class="say">' + Hx('SayWriteAnIntentReferenceInItAndItsReplyAppears4pib', "Write {an intent}, reference {} in it, and its {reply} appears under your {intent}.", '<b>@' + esc(handle) + '</b>') + '</p><div class="dlgbtns"><button type="button" class="btn" data-close>' + Hx('SayDone', "Done") + '</button></div></form>'; d.querySelector('[data-close]').focus(); stepDone(); };
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('[data-aiform]')) return;
     e.preventDefault();
@@ -120,3 +120,16 @@
     $('aid').close(); toast(Tx('SayIsNoLongerConnected8kxr', "@{} is no longer connected", app));
   });
 
+  // the AI connection window: share the connection with a space, or stop. Stopping is asked once more first.
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-aishare-ws]'); if (!b || b.disabled) return;
+    e.preventDefault();
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    if (!on && !(await sure(Tx('SayStopSharingThisKeyWith9684', "Stop sharing this key with {}?", b.innerText.trim()), Tx('SayStopSharing', "Stop sharing"), Tx('SayItsPeopleAreNoLongerAnsweredWithYourKeyWhatI27xe', "Its people are no longer answered with your key. What it paid for so far stays on your {}.", W('AIUsage'))))) return;
+    b.disabled = true;
+    const r = await post('/api/ai/share', { app: b.dataset.app, space: b.dataset.aishareWs, on }).catch(() => null);
+    b.disabled = false;
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
+    b.setAttribute('aria-pressed', r.on ? 'true' : 'false');
+    toast(r.on ? Tx('SaySharedWith6c4p', "Shared with @{}", r.space) : Tx('SayNoLongerSharedWith0zz8', "No longer shared with @{}", r.space));
+  });

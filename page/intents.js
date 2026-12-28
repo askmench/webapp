@@ -598,8 +598,8 @@
     try {
       const r = await post('/api/act', { verb, intent: b.dataset.intent, entity: b.dataset.entity, on: !was });
       if (!r.ok) return toast(r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
-      if (verb === 'followIntent') { b.outerHTML = tagFollowBtn(b.dataset.intent, r.on, r.count); firstTick(); }
-      else if (b.dataset.intent) setPressed(b, r.on, r.count); else if (b.closest('.fsteps') || b.hasAttribute('data-inrow')) { b.setAttribute('aria-pressed', r.on ? 'true' : 'false'); b.innerHTML = r.on ? icon('check') : esc(W('Follow')); b.classList.toggle('line', !!r.on); firstTick(); sugRefresh(); } else { render(); sugRefresh(); }      // a press on an entity redraws the profile: the count, the button, what the menu offers
+      if (verb === 'followIntent') { b.outerHTML = tagFollowBtn(b.dataset.intent, r.on, r.count); stepDone(); }
+      else if (b.dataset.intent) setPressed(b, r.on, r.count); else if (b.closest('.fsteps') || b.hasAttribute('data-inrow')) { b.setAttribute('aria-pressed', r.on ? 'true' : 'false'); b.innerHTML = r.on ? icon('check') : esc(W('Follow')); b.classList.toggle('line', !!r.on); stepDone(); sugAgain(); } else { render(); sugAgain(); }      // a press on an entity redraws the profile: the count, the button, what the menu offers
       if (verb === 'follow' && r.on && b.hasAttribute('data-ai')) aiOpen(b.dataset.entity, true);      // a follow keeps no key: a window offers a connection of its own, named, which unfollowing leaves be
     } catch (err) { toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } finally { b.disabled = false; }
   }, true);

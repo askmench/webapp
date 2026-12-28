@@ -38,7 +38,6 @@
   }
   // The address of a search keeps its words after a # (page/start.js, question, says why). One that still carries them
   // after a ? (a bookmark, a link made before) is read as ever, and changed.
-  const searchAt = text => urlOf('explore') + typedTo(String(text || '').trim());
   const searchWords = () => { const old = new URLSearchParams(location.search).get('q'); if (old !== null) history.replaceState(history.state, '', searchAt(old)); return old !== null ? old : typedAt(); };
   // too little to look for yet: the box shows its guide
   const searchIdle = text => { const t = String(text || '').trim(); return t.replace(/^[@#]/, '').length < 2 && !/^[@#]?\d$/.test(t); };
@@ -66,7 +65,7 @@
     if (!o || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault(); e.stopPropagation();
     const h = o.dataset.h, k = o.dataset.sopen;
-    if (k === 'listing') pfListingOpen(h); else if (k === 'booking') pfBookOpen(h); else pfPersonOpen(h);
+    late(k === 'listing' ? 'pfListingOpen' : k === 'booking' ? 'pfBookOpen' : 'pfPersonOpen', h);
   }, true);
   let xkept = { text: null, html: '' };                     // the last search drawn, so the same one opened again shows at once
   // What a search finds comes in pages, each read when the end of the last one comes near. xPage draws one page's people and

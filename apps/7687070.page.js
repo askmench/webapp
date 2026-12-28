@@ -4,8 +4,6 @@
      @PayrollNextPeriod), its members (their rate and rent), and the tasks it is made of, totalled by person or by
      space. */
   const pr = { tab: 'mine', by: 'person' };
-  const prDay = d => { if (!d) return ''; const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); };
-  const prSpan = p => { const [a, b] = [prDay(p.start), prDay(p.end)]; return a.replace(/,? \d{4}$/, '') + ' – ' + b; };
   const prMoney = bag => { const e = Object.entries(bag || {}).filter(([, v]) => v); return e.length ? e.map(([c, v]) => esc(gbMoney(v, c))).join('<br>') : '<span class="dim">–</span>'; };
   const prUrl = (r, more = {}) => { const { tab = pr.tab, ...rest } = more; return appOn('payroll', r.space && '@' + r.space.handle, { view: tab === 'mine' ? '' : tab, ...rest }); };      // (`view`: which of its own tabs, since `tab` is Payroll among those of Operations)
   const PR_FREQ = () => Object.fromEntries(menuChoices('PayrollEvery').map(e => [e.key, e.name]));

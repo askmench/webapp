@@ -47,35 +47,6 @@
       + got.loops.map(l => '<a href="/' + esc(l.hashtag) + '">' + esc(l.title || '#' + l.hashtag) + '</a> <small>' + esc([l.says, l.paused ? Tx('SayPaused', "Paused") : l.next ? Tx('SayIn2tg4', "in {}", loopUntil(l.next)) : ''].filter(Boolean).join(' · ')) + '</small>').join(', ') + '</span>';
     const head = main.querySelector('.head + .apptabs') || main.querySelector('.head'); if (head) head.after(bar); else main.prepend(bar);
   }
-  // A conversation opened beside the list of Messages: its row is marked at once, the right column says it is loading, and
-  // the list goes on being scrolled meanwhile. A conversation chosen while another loads takes its place.
-  async function msgOpen(arg, mine, page) {
-    const key = chatKey(arg), at = key ? chatHref(key) : '', cols = document.querySelector('#main .mcols'), right = cols.querySelector('.mmain');
-    msgSide.at = at; drawnPage = page; document.title = W('Messages') + ' | ' + SITE.name;
-    for (const a of cols.querySelectorAll('.mside .inlist a[href]')) { if (a.getAttribute('href') === at) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
-    cols.classList.toggle('open', !!key);
-    if (!key) {                                                                  // back to the list alone: on a phone, where it was
-      right.innerHTML = msgSide.main = msgSide.shown = msgNone();
-      if (!sideScrolls(cols.querySelector('.mside')) && msgSide.y) window.scrollTo(0, msgSide.y);
-      return;
-    }
-    right.innerHTML = '<div class="pageload" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>';
-    try {
-      const html = await threadOf(key);
-      if (mine !== turn) return;
-      right.innerHTML = msgSide.main = msgSide.shown = html;
-      if (ready) ready();
-      watchMore();
-    } catch (e) { if (mine === turn) right.innerHTML = empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment60t2', "{}. Try again in a moment.", e.message)); }
-  }
-  // Messages read again as the ledger moves: the list keeps its place and what it has grown to, and the conversation beside
-  // it is drawn again only where it now reads differently
-  function msgPatch() {
-    const cols = document.querySelector('#main .mcols'); if (!cols || !cols.querySelector('.mside .inlist')) return false;
-    sideDraw(true);
-    if (msgSide.main !== msgSide.shown) { cols.querySelector('.mmain').innerHTML = msgSide.shown = msgSide.main; }
-    return true;
-  }
   // The bar at the very top while a page is read: when the reader goes somewhere, a page or a tab of one. It shows after a
   // tenth of a second, so a page that comes at once shows none, and fills and fades when the page is drawn. A page drawn
   // again as the ledger moves shows none.
@@ -96,7 +67,7 @@
   async function render() {
     const [name, arg] = route(), mine = ++turn, said = heard = [];
     closeDd();
-    asBar();                                                 // signed in as someone else through Login As: the bar that says so (apps/27238.page.js)
+    if ((ME && ME.loginAs) || $('asbar')) late('asBar').catch(() => {});      // signed in as someone else through Login As: the bar that says so (apps/27238.page.js)
     // Every page is an app, and arriving at one is a view of it: written to the ledger once per arrival, with the entity
     // or the intent the page opened on. Drawing the same page again (the ledger moved, a tab of it was chosen) is not
     // another arrival. The app is set before anything is asked, so every answer below is asked as it.
@@ -106,17 +77,18 @@
       if (at !== render.at) { render.at = at; appLoaded(appPage, name === 'entity' && on ? { entity: on } : (name === 'intent' || ON_AN_INTENT.has(name)) && /^[A-Za-z0-9]{1,55}$/.test(on) ? { intent: on } : null); } }
     if (mine > 1 || !pulseSeen) ask('/api/pulse').then(p => { if (p && mine === turn) pulseSeen = p.v; });       // read as the page starts to load, so a change made meanwhile is not missed (the first page came with it)
     clearInterval(live); live = 0; ready = null;
-    for (const g of [grove, docAt]) if (g.stop) g.stop();     // a tree stops listening when its page is left or drawn again
-    chrome(name); backdrop(name === 'home');
+    leaving.forEach(f => f());                                // (a tree stops listening when its page is left or drawn again)
+    menuDraw(name); backdrop(name === 'home');
     document.title = SITE.name;
     const page = name + '/' + on.toLowerCase();
     // another conversation in Messages: only the right column is drawn again, and the list beside it stays as it is
-    if (name === 'messages' && drawnPage && page !== drawnPage && drawnPage.startsWith('messages/') && document.querySelector('#main .mcols .mside')) { heard = null; return msgOpen(arg, mine, page); }
+    if (views[name] && views[name].beside && drawnPage && page !== drawnPage && drawnPage.startsWith(name + '/') && document.querySelector('#main .mcols .mside')) { heard = null; return views[name].beside(arg, mine, page); }
     if (drawnPage && page !== drawnPage && $('main')) { $('main').innerHTML = (ME && tabRow(name) ? appHead(APP_VIEWS[name]) : '') + '<div class="pageload" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>'; tabsDrawn(); }      // (a tab that is pressed is the open one at once, and its page follows)
     const where = location.pathname + location.search, going = where !== render.where;      // the reader went somewhere: a page, or a tab of it
     if (going) pageBar(true);
     try {
-      const html = await (views[name] || views.home)(arg);
+      const view = await viewAt(name); if (mine !== turn) { if (heard === said) heard = null; return; }      // (its app comes first, where it has not: page/bring.js)
+      const html = await view(arg);
       if (heard === said) heard = null;
       if (mine !== turn) return;
       $('main').innerHTML = html; read = said.join('\n'); grown = false; drawnPage = page;

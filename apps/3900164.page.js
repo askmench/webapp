@@ -235,6 +235,7 @@
   const cnRefused = at => { const why = agentRefused(at.get('refused') || ''); return why ? '<p class="agno" role="status">' + icon('circle-xmark') + '<span>' + why + '</span></p>' : ''; };
   const cnAllLink = () => { const k = st.data ? st.data.apps.reduce((t, x) => t + (x.does.includes('connector') ? x.n || 0 : 0), 0) : 0; return k ? '<a class="btn small line" href="' + esc(appOn('apps', '@' + H('PMSConnections'))) + '">' + pic('PMSConnections', 'link') + '<span>' + Hx('SayAllConnections', "All {connections}") + '</span><b>' + n(k) + '</b></a>' : ''; };
   // What an address of Connectors may say besides: a sign-in that came back, and how booked the listings are, whose window opens once
+  const cnOver = at => ({ extra: cnAllLink(), over: cnRefused(at), under: '', ready: () => cnCame(at) });      // what Apps shows over the connectors (apps/6287.page.js)
   function cnCame(at) {
     if (at.has('signed')) return go(appOn('apps', '@' + H('PMSConnections')) + '?signed=' + plainly(at.get('signed')));
     const d = $('dlg'); if (at.has('occupancy') && !pmsOccAuto && !(d && d.open)) { pmsOccAuto = true; pmsOccOpen({ tag: at.get('occupancy') || '', syncing: at.get('syncing') !== '0' }); }

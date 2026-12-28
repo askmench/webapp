@@ -26,6 +26,15 @@ Who is an administrator is said on the ledger, not in a setting. An administrato
 **Key actions.** What only some members may do is an entity of its own under `@KeyActions` (`rights.js`). An administrator may do them all, and gives one of them to a member by placing them under it. The app Superpowers shows every one with who may take it, and `apps/10957.md` says what asks for each. Every gate asks for one, and no file asks whether somebody is an administrator but for what stays theirs. Where these notes say an administrator may read or do something, it is whoever may take the action for it.
 - On a new Mench (a fork), the first member to join a ledger with no other member and no administrator is given the superpower by the site.
 
+## What a page is sent
+
+A page is sent what every page shares, `/app.js` (the parts of `page/`), and the code of the one app it opens, `/app.<id>.js` (that app's own parts, `apps/<id>.page*.js`). The code of another app comes when it is needed, once: `page/bring.js` asks for it, by the page's own address where a page of the app opens (`viewAt`), by a call (`late('taskOpen', tag)`), or by a press on something the app answers and another drew, which is held until the app is there and then given again. The server names the code of the address asked for in the page's head (`codeOf`), so it is on its way with the page's own.
+
+- **What is where is read out of the parts themselves** (`map` in `pageparts.js`): which app draws a view, has a function that is called late, and answers a `data-` attribute. The page is told it as it is sent (`MENCH_PARTS`). Only which apps come together is written down: `page/needs.json`, where two apps say one another's names all over (Tasks and Spaces, Connectors and Apps).
+- **The shared code names no app's own.** What an app asks of the page around it, it says as its code comes: `beats` (a page that reads itself again), `leaving` (what is done as a page is left), `holds` (something in hand, so the page is not drawn again under it), `backs` (what the way back closes), and on its view `patch` and `beside` (it draws in place). What several apps say alike is in `page/alike.js`.
+- **Each is a script at the top of the page**, where scripts share their names, so no name may be one a browser has already. `page/bring.test.js` holds all of this, and says which line does otherwise.
+- **A browser keeps each until it changes**: its address holds a version made of what it says. A page that is open while the site is updated asks for the code of another day: the server answers 409, and the page is loaded anew at the address it is on, but never under an open window.
+
 ## A deploy
 
 Several people and agents push all day, and each push starts a new server (59 times).

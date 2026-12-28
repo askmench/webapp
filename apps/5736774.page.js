@@ -15,8 +15,9 @@
     document.title = (u.name || u.handle) + ' (@' + u.handle + ') | ' + SITE.name;
     const at = '/@' + esc(u.handle), who = '@' + esc(u.handle), cur = u.tabs.find(t => t.key === u.tab);
     const chips = cur ? chipsOf(u.types, u.only, cur.count, at + '?tab=' + encodeURIComponent(u.tab), u.shape === 'views') : '';
-    const list = u.shape === 'context' ? ctxTab('@' + u.handle) : listOf(u);
-    ready = () => { stripHold(); pointsFill(); ctxFill(); };
+    // what other apps show of it comes before it is drawn, where it has any: its Context, the member's connections to it where it is a PMS, and that its maker shut it down, of an AI model (page/bring.js)
+    const context = u.shape === 'context', [tab, connected, shut] = await Promise.all([context ? late('ctxTab', '@' + u.handle) : '', ME && u.pms ? late('pmsOf', u.handle) : '', u.shut ? late('shutLine', u.shut) : '']), list = context ? tab : listOf(u);
+    ready = () => { stripHold(); pointsFill(); if (context) late('ctxFill'); };
     views.backHref = '/';
     const so = u.social || { followers: 0, following: 0 }, rel = so.rel || null;
     const follow = !ME ? (u.own ? '' : '<a class="btn small" href="' + urlOf('login') + '">' + esc(W('Follow')) + '</a>') : u.own || !rel || rel.blockedBy ? ''
@@ -28,11 +29,10 @@
       : ai.following ? '<span class="dim">' + Hx('SayFollowingConnectYourOwnKeyAndAnswersTheInten6w8z', "Following. Connect your own {} key and @{} answers the {intents} where you reference it.", esc(ai.who), esc(u.handle)) + '</span><button type="button" class="btn small" data-aiopen="' + esc(u.handle) + '">' + Hx('SayConnect', "Connect") + '</button>'
       : '<span class="dim">' + Hx('SayFollowToConnectItWithYourOwnKey45aa', "Follow @{} to connect it with your own {} key.", esc(u.handle), esc(ai.who)) + '</span>')
       + (ai.last && !ai.last.ok ? '<p class="warn">' + Hx('SayTheLastAnswerDidNotArrive9zjd', "The last answer did not arrive: {}.", aiSays(ai.last, true).replace(/\.$/, '')) + '</p>' : '') + '</div>';
-    const connected = ME && u.pms ? await pmsOf(u.handle) : '';      // a PMS's own page lists the member's connections to it (the profile says it is one: no other page asks)
     return head(u.name || u.handle, true) + connected + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('entity', { entity: u.handle, own: u.own, made: !!u.made, runs: !!u.runs, page: true, sortable: u.sortable || undefined, lv: u.linkValues || undefined, erases: u.erases || undefined, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null })
       + (u.own ? '<button type="button" class="btn small line" data-editme="' + esc(u.handle) + '">' + pic('EditProfile', 'feather') + '<span>' + esc(W('EditProfile')) + '</span></button>' : '') + follow + (u.own ? leave() : '') + '</span></div>'
       + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span>'
-      + (u.website ? '<a class="vsite" href="https://' + esc(u.website) + '" target="_blank" rel="noopener nofollow" title="' + Hx('SayProvedThatIsTheirs17j7', "{}: @{} proved that {} is theirs", (esc((word('VerifiedWebsite') || {}).name || Tx('SayVerifiedWebsite', "Verified website"))), esc(u.handle), esc(u.website)) + '">' + pic('VerifiedWebsite', 'circle-check') + '<span>' + esc(u.website) + '</span></a>' : '') + '<span hidden></span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + shutLine(u.shut) + (u.person ? '<p class="vpts" id="vpts" data-of="' + esc(u.handle) + '" hidden></p>' : '') + (u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + aiLine + '</div>'
+      + (u.website ? '<a class="vsite" href="https://' + esc(u.website) + '" target="_blank" rel="noopener nofollow" title="' + Hx('SayProvedThatIsTheirs17j7', "{}: @{} proved that {} is theirs", (esc((word('VerifiedWebsite') || {}).name || Tx('SayVerifiedWebsite', "Verified website"))), esc(u.handle), esc(u.website)) + '">' + pic('VerifiedWebsite', 'circle-check') + '<span>' + esc(u.website) + '</span></a>' : '') + '<span hidden></span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + shut + (u.person ? '<p class="vpts" id="vpts" data-of="' + esc(u.handle) + '" hidden></p>' : '') + (u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + aiLine + '</div>'
       + menuOf(u.tabs, u.tab, u.first, key => at + (key ? '?tab=' + encodeURIComponent(key) : ''))
       + noteOf(cur, u.own ? '' : '@' + u.handle) + chips + adder(u)
       + list + moreOf(u) + restOf(u);

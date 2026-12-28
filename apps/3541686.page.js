@@ -23,8 +23,6 @@
   const people = list => list.map(u => esc(u.name || u.handle)).join(', ');
   // A conversation is known by a key: the people in it (Ana+Bo), be they a person, an AI model, a space or an app, or in: and the hashtag of the first intent of one a
   // connection brought in. Its address says them as every app does: /messages/@Ana+@Bo, /messages/Hashtag. (A chat with nobody else is the reader's own)
-  const chatHref = key => appOn('messages', /^in:/i.test(key) ? key.slice(3) : '') + (/^in:/i.test(key) ? '' : '/' + key.replace(/^ai:/i, '').split('+').map(h => '@' + plainly(h.replace(/^@/, '') || ME.handle)).join('+'));
-  const chatKey = arg => { const at = String(arg || ''); return !at || /^(in|ai):/i.test(at) ? at : at.includes('@') ? at.split('+').map(h => h.replace(/^@/, '')).join('+') : 'in:' + at; };
   const tagHref = tag => chatHref(tag[0] === '@' ? tag : 'in:' + tag);      // of a row of the list: "@Ana+@Bo", or a hashtag
   // the conversation that opened, under the address it has today: a link from before may have led there by another, and one with its people in another order
   const chatSaid = key => { const to = chatHref(key); if (route()[0] !== 'messages' || decodeURIComponent(location.pathname) === decodeURIComponent(to)) return; msgSide.at = to; history.replaceState(null, '', to + location.search); };
@@ -193,3 +191,33 @@
       + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="' + Hx('SayYourConversations', "Your {conversations}") + '">' + fold2Btn('messages') + chatList(box, msgSide.at) + '</nav><section class="mmain">'
       + msgSide.main + '</section></div>';
   };
+  // A conversation opened beside the list of Messages: its row is marked at once, the right column says it is loading, and
+  // the list goes on being scrolled meanwhile. A conversation chosen while another loads takes its place.
+  async function msgOpen(arg, mine, page) {
+    const key = chatKey(arg), at = key ? chatHref(key) : '', cols = document.querySelector('#main .mcols'), right = cols.querySelector('.mmain');
+    msgSide.at = at; drawnPage = page; document.title = W('Messages') + ' | ' + SITE.name;
+    for (const a of cols.querySelectorAll('.mside .inlist a[href]')) { if (a.getAttribute('href') === at) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+    cols.classList.toggle('open', !!key);
+    if (!key) {                                                                  // back to the list alone: on a phone, where it was
+      right.innerHTML = msgSide.main = msgSide.shown = msgNone();
+      if (!sideScrolls(cols.querySelector('.mside')) && msgSide.y) window.scrollTo(0, msgSide.y);
+      return;
+    }
+    right.innerHTML = '<div class="pageload" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>';
+    try {
+      const html = await threadOf(key);
+      if (mine !== turn) return;
+      right.innerHTML = msgSide.main = msgSide.shown = html;
+      if (ready) ready();
+      watchMore();
+    } catch (e) { if (mine === turn) right.innerHTML = empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment60t2', "{}. Try again in a moment.", e.message)); }
+  }
+  // Messages read again as the ledger moves: the list keeps its place and what it has grown to, and the conversation beside
+  // it is drawn again only where it now reads differently
+  function msgPatch() {
+    const cols = document.querySelector('#main .mcols'); if (!cols || !cols.querySelector('.mside .inlist')) return false;
+    sideDraw(true);
+    if (msgSide.main !== msgSide.shown) { cols.querySelector('.mmain').innerHTML = msgSide.shown = msgSide.main; }
+    return true;
+  }
+  views.messages.beside = msgOpen; views.messages.patch = msgPatch;      // asked by the page around it as it is drawn, and drawn again (page/inview.js, page/current.js)

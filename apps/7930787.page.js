@@ -198,7 +198,7 @@
   // the settings its pricing tool holds, in the window they are changed in, with what is suggested already typed
   async function pcSet(h, rule) {
     const l = pcOf(h), d = rule && l.does.find(x => low(x.rule) === low(rule)), typed = Object.fromEntries(((d && d.does) || []).filter(x => PCSETS[x.key]).map(x => [PCSETS[x.key], x.key === 'sync' ? (x.to ? 'Yes' : 'No') : String(x.to)]));
-    await pmsSetOpen(l.price.conn, l.h, l.t, 'Listings', typed);
+    await late('pmsSetOpen', l.price.conn, l.h, l.t, 'Listings', typed);
     const box = $('dlg'); if (box && box.open) box.addEventListener('close', () => { if (route()[0] === 'pacereport' || route()[0] === 'financials') render(); }, { once: true });
   }
 

@@ -45,7 +45,7 @@
     return ['intent', first];
   }
   // The menu has no Home: the logo at its top leads there, and on the home page itself the logo steps aside for the page's own.
-  // Every entry is an entity on the ledger, or an intent, and is named, drawn and addressed by it (chrome, below)
+  // Every entry is an entity on the ledger, or an intent, and is named, drawn and addressed by it (menuDraw, below)
   /* The menu folds to its icons, and it stays as the reader left it on every page: open stays open and folded stays folded
      whichever entry is opened, Tasks and Messages among them. Only its own control changes it. A small screen shows it
      folded, or as the bar at the foot, whatever is kept. A member's is kept with them (@FoldedMenus, keeps.js), the same on every
@@ -223,7 +223,7 @@
     const a = document.createElement('a'); a.className = 'skip'; a.href = '#main'; a.textContent = Tx('SaySkipToThePage', "Skip to the page"); document.body.prepend(a);
     a.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); $('main').tabIndex = -1; $('main').focus({ preventScroll: true }); });
   }
-  function chrome(name) {
+  function menuDraw(name) {
     skipLink();
     /* The left menu is the ledger's: every entry of it, and every button around it, is an entity placed in a list there (leftmenu.js), so its entries, their order,
        their names and their covers are changed there. The page holds no list of its own: a ledger without one has no menu. */
@@ -290,8 +290,8 @@
     if (!strip) { /* a visitor's bar has no strip */ }
     else if (stripAt >= 0) strip.scrollLeft = stripAt;
     else if (here && strip.clientWidth) { const at = here.getBoundingClientRect().left - strip.getBoundingClientRect().left; if (at + here.offsetWidth > strip.clientWidth) strip.scrollLeft = at - (strip.clientWidth - here.offsetWidth) / 2; }
-    if (!sug.all && chromeMenu.foot && wdgOn('whotofollow')) sugLoad(); else sugDraw();
-    recentDraw(); aiChatsDraw(); widgetsDraw();
+    if (!sug.all && chromeMenu.foot && wdgOn('whotofollow')) sugLoaded(); else sugDraw();
+    recentDraw(); aiChatsShow(); widgetsDraw();
     if (ME && !refRead) setTimeout(() => { if (!refRead) refData(); }, 200);      // the writing window's menus, read once the page has settled, so they open at once      // a site that does not offer the list does not ask for it
     menuNums(); menuPaint();
     chromeAt = name; railDraw(); tools(); lookOwn(); designOwn();

@@ -3,10 +3,8 @@
   const sk = { form: false, busy: false, only: [], scope: 'every', space: '', hot: -1, want: '', wants: null, draft: { name: '', when: '', how: '' } };
   const skSpaces = () => (st.data ? st.data.spaces : []).filter(s => s.runs && !s.core), skListings = () => (st.data ? st.data.listings : []).filter(l => l.in.includes(sk.space));      // the spaces a skill can be added for, and the listings of the one chosen
   const skTitle = h => { const l = st.data && st.data.listings.find(x => x.h === h); return l ? l.t : ''; };
-  const skText = t => esc(t || '').replace(/\n/g, '<br>');
   const skNew = () => (skSpaces().length ? '<button class="btn small" type="button" data-sknew>' + icon('plus') + ' ' + Hx('SayNewSkill', "New {skill}") + '</button>' : '');
   // what the tab of the skills says where there is none
-  const skNone = r => '<div class="empty"><b>' + Hx('SayNoSkillYet', "No {skill} yet") + '</b><span>' + (r.kind ? Hx('SayASkillIsAnIntentThatReferencesItsFirstLineTh8ejg', "{A skill} is {an intent} that references @{}: its first line the name, then when it applies, an empty line, and what {Genie} says or does.", esc(r.kind.handle)) : Hx('SayASkillBelongsToASpaceWhoseConnectionsBringIt8f0p', "{A skill} belongs to {a space} whose {connections} bring its {listings} in, and applies to the ones {Genie} is on for. Ask whoever runs this {space} to add you to it in {Spaces}.")) + '</span></div>';
   function skForm() {
     const all = skSpaces(), d = sk.draft; if (!all.some(s => s.handle === sk.space)) sk.space = (all.find(s => s.handle === st.space) || all[0] || {}).handle || '';
     const p = all.find(s => s.handle === sk.space) || {}, homes = skListings(); sk.only = sk.only.filter(h => homes.some(l => l.h === h));
@@ -48,6 +46,8 @@
   }
   const skSay = (text, bad) => { const s = $('sksay'); if (!s) return; s.hidden = !text; s.className = 'exsay' + (bad ? ' bad' : ''); s.innerHTML = text; };
   const skKeep = () => { for (const k of ['name', 'when', 'how']) { const el = $('sk' + k); if (el) sk.draft[k] = el.value; } };
+  const skOver = () => ({ extra: skNew(), over: '', under: '<div class="pf ex sk" id="skformat"></div>', ready: () => { if (sk.form) skFormOpen(); } });      // what Apps shows over the skills (apps/6287.page.js)
+  const skBegin = x => { Object.assign(sk, x, { form: true }); go(urlOf('skills')); };      // a new skill, begun somewhere else with what it is for
   function skFormOpen(focus) { const at = $('skformat'); if (!at || !skSpaces().length) return; sk.form = true; at.innerHTML = skForm(); skRead(); const f = $(sk.want ? 'skname' : 'skwant'); if (f && focus) f.focus(); }
   function skPick(h) {
     if (!sk.only.includes(h)) sk.only.push(h);

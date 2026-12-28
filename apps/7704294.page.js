@@ -10,6 +10,7 @@
        how it works      who reads for the member, whether guests' messages are read by themselves (an AI feature of
                          theirs), and, for whoever runs the space, whether Genie AI sends by itself and how sure it must be */
   const ga = { space: '', tab: 'chat', listing: '', stay: '', stays: null, chat: '', turns: [], busy: false, data: null, hot: -1, text: '', wants: null };
+  const gaText = t => esc(t || '').replace(/\n/g, '<br>');
   views.genieai = async () => {
     document.title = W('GenieAI') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
@@ -109,12 +110,12 @@
   function gaTurn(t) {
     const meta = t.skill ? '<a class="skchip" href="/' + esc(t.skill.tag) + '">' + icon('book') + ' ' + esc(t.skill.name) + '</a><i class="skchip' + gaSure(t.confidence) + '">' + Hx('SaySure1xk2', "{}% sure", n(t.confidence)) + '</i>'
       : '<i class="skchip warn">' + Hx('SayNoSkillAnswersThis', "No {skill} answers this") + '</i><button type="button" class="linkish" data-gaskill="' + esc(t.intent || t.asked) + '" data-want="' + esc(t.want ? t.want.tag : '') + '">' + Hx('SayAddASkillForIt', "Add {a skill} for it") + '</button>';
-    return '<div class="gaturn"><div class="gamsg in"><p>' + skText(t.asked) + '</p></div><div class="gamsg out' + (t.skill ? '' : ' none') + '"><p>' + skText(t.reply) + '</p><div class="gameta">' + meta + gaWant(t.want) + (t.intent ? '<small>' + esc(t.intent) + '</small>' : '') + '</div></div></div>';
+    return '<div class="gaturn"><div class="gamsg in"><p>' + gaText(t.asked) + '</p></div><div class="gamsg out' + (t.skill ? '' : ' none') + '"><p>' + gaText(t.reply) + '</p><div class="gameta">' + meta + gaWant(t.want) + (t.intent ? '<small>' + esc(t.intent) + '</small>' : '') + '</div></div></div>';
   }
   function gaWaiting(r) {
     if (!r.waiting.length) return '<div class="empty"><b>' + Hx('SayNothingWaitsForYou', "Nothing waits for you") + '</b>' + (r.reader && r.reader.on ? Hx('SayEachNewMessageOfAGuestOfAListingGenieIsOnFor8g3a', "Each new {message} of {a guest} of {a listing} {Genie} is on for is read as it arrives. An answer no person has sent yet is listed here.") : Hx('SayGenieAIReadsNoGuestMessageByItselfYetHowItWo5qhe', "{Genie AI} reads no {guest} {message} by itself yet. How it works says how to turn that on.")) + '</div>';
     return '<ul class="galist">' + r.waiting.map(w => '<li class="gawait" data-gaw="' + esc(w.reading) + '"><p class="gawhead"><b>' + esc(w.title) + '</b>' + (w.listing ? '<i class="skchip">' + esc(w.listing) + '</i>' : '') + '<small>' + esc(w.time ? ago(w.time) : '') + '</small><a href="' + esc(chatHref('in:' + w.thread)) + '">' + Hx('SayOpenTheConversation', "Open the {conversation}") + '</a></p>'
-      + '<div class="gamsg in"><p>' + skText(w.asked) + '</p></div>'
+      + '<div class="gamsg in"><p>' + gaText(w.asked) + '</p></div>'
       + '<p class="gameta">' + (w.skill ? '<a class="skchip" href="/' + esc(w.skill.tag) + '">' + icon('book') + ' ' + esc(w.skill.name) + '</a><i class="skchip' + gaSure(w.confidence) + '">' + Hx('SaySure1xk2', "{}% sure", n(w.confidence)) + '</i>' : '<i class="skchip warn">' + Hx('SayNoSkillAnswersThis', "No {skill} answers this") + '</i><button type="button" class="linkish" data-gaskill="' + esc(w.intent || w.asked) + '" data-want="' + esc(w.want ? w.want.tag : '') + '">' + Hx('SayAddASkillForIt', "Add {a skill} for it") + '</button>') + gaWant(w.want) + (w.intent ? '<small>' + esc(w.intent) + '</small>' : '') + '</p>'
       + '<textarea class="field" data-gawtext rows="4" maxlength="5000" placeholder="' + esc(w.skill ? Tx('SayTheAnswerToSend', "The answer to send") : w.note || Tx('SayWriteTheAnswerYourself', "Write the answer yourself")) + '">' + esc(w.reply || '') + '</textarea>'
       + '<p class="gawgo"><span class="exsay" data-gawsay role="status" hidden></span><button type="button" class="btn small line" data-gawdrop>' + Hx('SaySetAside', "Set aside") + '</button><button type="button" class="btn small" data-gawsend>' + icon('paper-plane') + ' ' + Hx('SaySendToTheGuest', "Send to the {guest}") + '</button></p></li>').join('') + '</ul>';
@@ -188,7 +189,7 @@
     const text = ga.text.trim();
     if (text.length < 2) return gaNote(esc(Tx('SayWriteWhatTheGuestAsks', "Write what the {guest} asks")), true);
     ga.busy = true; const go$ = $('gago'), box = $('gathread'); if (go$) go$.disabled = true;
-    if (box) { if (!ga.turns.length) box.innerHTML = ''; box.insertAdjacentHTML('beforeend', '<div class="gaturn" id="gapending"><div class="gamsg in"><p>' + skText(text) + '</p></div><div class="gamsg out wait"><p>' + Hx('SayGenieAIIsReading74kk', "{Genie AI} is reading…") + '</p></div></div>'); box.lastElementChild.scrollIntoView({ block: 'nearest' }); }
+    if (box) { if (!ga.turns.length) box.innerHTML = ''; box.insertAdjacentHTML('beforeend', '<div class="gaturn" id="gapending"><div class="gamsg in"><p>' + gaText(text) + '</p></div><div class="gamsg out wait"><p>' + Hx('SayGenieAIIsReading74kk', "{Genie AI} is reading…") + '</p></div></div>'); box.lastElementChild.scrollIntoView({ block: 'nearest' }); }
     const done = await post('/api/genieai', { do: 'ask', space: ga.data.space, listing: ga.listing, stay: ga.stay, chat: ga.chat, text }).catch(() => null);
     ga.busy = false; if (go$) go$.disabled = false;
     const wait = $('gapending');
@@ -232,9 +233,9 @@
     if (pick) { e.preventDefault(); return gaPick(pick.dataset.gapick); }
     if (e.target.closest('[data-gaclear]')) { gaKeep(); ga.listing = ''; ga.stay = ''; ga.stays = null; return render(); }
     const add = e.target.closest('[data-gaskill]');
-    if (add) { sk.draft = { name: '', when: add.dataset.want ? '' : add.dataset.gaskill, how: '' }; sk.want = add.dataset.want || ''; sk.form = true; sk.space = ga.space; return go(urlOf('skills')); }      // New skill, for what the guest wanted, or with it as when it applies
+    if (add) return late('skBegin', { draft: { name: '', when: add.dataset.want ? '' : add.dataset.gaskill, how: '' }, want: add.dataset.want || '', space: ga.space });      // New skill, for what the guest wanted, or with it as when it applies
     const write = e.target.closest('[data-gawrite]');
-    if (write) { sk.draft = { name: '', when: '', how: '' }; sk.want = write.dataset.gawrite; sk.form = true; sk.space = ga.space; return go(urlOf('skills')); }
+    if (write) return late('skBegin', { draft: { name: '', when: '', how: '' }, want: write.dataset.gawrite, space: ga.space });
     const un = e.target.closest('[data-gaunput]');
     if (un) { un.disabled = true; if (!(await gaPut({ do: 'answers', want: un.dataset.want, skill: un.dataset.gaunput, off: true }, Tx('SayTakenOut', "Taken out")))) un.disabled = false; return; }
     const li = e.target.closest('[data-gaw]');

@@ -46,9 +46,9 @@ test('nothing is drawn over a title being changed, and a / typed in one is a /',
   assert.ok(/document\.activeElement\.isContentEditable\) && \(/.test(read('../page/current.js')) && /const typing = [^\n]*isContentEditable/.test(read('../page/lists.js')));
 });
 
-const edit = read('3897375.page.edit.js'), tasks = read('3897375.page.js');
+const edit = read('3897375.page.edit.js'), tasks = read('3897375.page.js'), alike = read('../page/alike.js');
 test('a calendar shows six weeks from a Monday, the days of the months beside it gray, and each of them a day to choose', () => {
-  const draw = new Function('p', 'esc', part(tasks, '  const dayOf = ', '\n') + "\n const today = '2026-12-23', first = new Date(p.y, p.m, 1), lead = (first.getDay() + 6) % 7;\n" + part(edit, '    const cells = Array.from(', "    p.el.querySelector('[data-tcalgrid]')") + ' return cells;');
+  const draw = new Function('p', 'esc', part(alike, '  const dayOf = ', '\n') + "\n const today = '2026-12-23', first = new Date(p.y, p.m, 1), lead = (first.getDay() + 6) % 7;\n" + part(edit, '    const cells = Array.from(', "    p.el.querySelector('[data-tcalgrid]')") + ' return cells;');
   for (let m = 0; m < 72; m++) {
     const days = [...draw({ y: 2025 + Math.floor(m / 12), m: m % 12, sel: '2026-12-31' }, String).matchAll(/data-tday="([\d-]+)"( class="off")?/g)].map(x => [x[1], !!x[2]]), month = (2025 + Math.floor(m / 12)) + '-' + String(m % 12 + 1).padStart(2, '0');
     assert.strictEqual(days.length, 42); assert.strictEqual(new Date(days[0][0] + 'T12:00:00').getDay(), 1);
@@ -60,7 +60,7 @@ test('a calendar shows six weeks from a Monday, the days of the months beside it
 const add = read('3897375.page.add.js');
 function box(over = {}) {
   const tk = { ws: '', view: '', adds: new Map(), add: { text: '', at: '', who: [], due: '', space: '', priv: null, me: null }, data: { spaces: [{ handle: 'Cleaners', member: true, members: [{ handle: 'Ana', name: 'Ana Lopez', cover: '' }, { handle: 'Shervin', name: 'Shervin', cover: '' }] }, { handle: 'Garden', member: true, members: [] }], tasks: [] }, ...over };
-  const code = part(add, '  const addNone = ', '  function taskAddSync(') + part(add, '  const givesMe = ', '  // something chosen under the box') + part(add, '  const addPerson = ', '  // the day chosen in the calendar');
+  const code = part(alike, '  const rxSafe = ', '\n') + '\n' + part(add, '  const addNone = ', '  function taskAddSync(') + part(add, '  const givesMe = ', '  // something chosen under the box') + part(add, '  const addPerson = ', '  // the day chosen in the calendar');
   return { tk, ...new Function('tk', 'ME', 'H', 'wsMine', 'wsBy', code + ' return { addKeep, addHere, addChose, addNone, taskAddPriv, shortName };')(tk, { handle: 'Shervin' }, h => h, () => tk.data.spaces, h => tk.data.spaces.find(w => w.handle.toLowerCase() === String(h).toLowerCase()) || null) };
 }
 test('what was chosen for a task stands for the next one, and so does what its words said', () => {

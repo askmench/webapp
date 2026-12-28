@@ -163,7 +163,6 @@
       + '<div class="row"><a class="btn line" href="/' + esc(x.tag) + '" data-close>' + Hx('SayOpenTheReview', "Open the {review}") + '</a><button type="button" class="btn" data-close autofocus>' + Hx('SayClose', "Close") + '</button></div></div>');
     d.classList.add('rtdlg'); d.addEventListener('close', () => d.classList.remove('rtdlg'), { once: true });      // the window is shared: it is wide for a rating only
   }
-  const low = v => String(v || '').toLowerCase();
   function rtTable(r) {
     const last = x => x.last ? rtDay(x.last) : '<span class="dim">–</span>', num$ = x => x.ratings ? n(x.ratings) : '<span class="dim">0</span>';
     const num = { listings: 'num', ratings: 'num', average: 'num', latest: 'num' }, cell = v => '<td class="num">' + v + '</td>';      // the columns are the ledger's (menus.js), in the order of their list's followers

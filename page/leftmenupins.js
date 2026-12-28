@@ -14,7 +14,7 @@
   };
   // the menu as the server has it now, drawn at once. `key`: the entry to bring into sight
   function menuTaken(menu, key) {
-    ME.menu = menu; wdg.at = ''; chrome(chromeAt);
+    ME.menu = menu; wdg.at = ''; menuDraw(chromeAt);
     const low = String(key || '').toLowerCase(); if (!low) return;
     for (const a of document.querySelectorAll('#nav [data-k], #tabstrip [data-k]')) { const k = a.dataset.k.toLowerCase(); if (k !== low && !k.startsWith(low + ' ')) continue;
       a.scrollIntoView({ block: 'nearest', inline: 'nearest' }); a.classList.add('justpinned'); setTimeout(() => a.classList.remove('justpinned'), 2600); }
@@ -27,7 +27,7 @@
     else toast(Tx('SayIsOutOfYourLeftMenu5qwx', "{} is out of your {left menu}", r.name), () => pinDo('pin', c, r.num ?? undefined), Tx('SayUndo', "Undo"));
   }
   async function menuSort(items, was) {
-    const r = await post('/api/leftmenu', { of: 'own', items }).catch(() => null); if (!r || !r.ok) { chrome(chromeAt); return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
+    const r = await post('/api/leftmenu', { of: 'own', items }).catch(() => null); if (!r || !r.ok) { menuDraw(chromeAt); return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
     menuTaken(r.menu); if (was) toast(Tx('SayTheMenuIsSaved', "The menu is saved"), () => menuSort(was), Tx('SayUndo', "Undo"));
   }
   // A menu taller than the window scrolls between the site's logo and the buttons, which keep their place (page/shell.js): an entry held

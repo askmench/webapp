@@ -3,7 +3,6 @@
      last month, this one and the next, and each listing with its share of this month. Adding a card opens Stripe's own page: no card number is ever typed on Mench. Whoever manages the billing
      sees last what is theirs to choose, and opens the invoices of any company */
   const gb = { company: '', data: null }, gbUrl = space => appOn('geniebilling', space && '@' + space);
-  const gbMoney = (v, cur) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: String(cur || 'USD').toUpperCase() }).format(Number(v) || 0); } catch (e) { return (Number(v) || 0).toFixed(2) + ' ' + cur; } };
   const gbDay = (day, how = { month: 'long', day: 'numeric' }) => new Date(String(day).length > 10 ? day : day + 'T12:00:00').toLocaleDateString(undefined, how), gbMonthName = m => gbDay(m + '-15', { month: 'long', year: 'numeric' });
   const gbCap = t => String(t || '').replace(/^\w/, x => x.toUpperCase()), gbCardName = k => gbCap(k.brand) + ' •••• ' + k.last4, gbPaidBy = card => gbCap(card).replace(/ (?=\d{4}$)/, ' •••• ');
   const gbOpen = r => r.invoices.filter(i => i.state !== 'paid'), gbTotal = list => list.reduce((t, i) => ({ ...t, [i.currency]: Math.round(((t[i.currency] || 0) + i.amount) * 100) / 100 }), {});

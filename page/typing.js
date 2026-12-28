@@ -78,18 +78,18 @@
     const box = $('xq'); if (box) { box.focus(); box.select(); return; }
     go(urlOf('explore')); const wait = setInterval(() => { const b = $('xq'); if (b) { clearInterval(wait); b.focus(); } }, 40); setTimeout(() => clearInterval(wait), 3000);
   });     // an editor or a question is on screen: the page under it stays where it is
-  document.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && views.focusTag && route()[0] === 'intent' && !busy() && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); focusOpen(views.focusTag); } });
+  document.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && views.focusTag && route()[0] === 'intent' && !busy() && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); late('focusOpen', views.focusTag); } });
   let y0 = null;
   document.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
   document.addEventListener('touchend', e => {
     if (y0 === null || route()[0] !== 'intent' || !views.focusTag || busy()) return;
     const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-    if (atEnd && y0 - e.changedTouches[0].clientY > 80) focusOpen(views.focusTag);
+    if (atEnd && y0 - e.changedTouches[0].clientY > 80) late('focusOpen', views.focusTag);
     y0 = null;
   }, { passive: true });
   document.addEventListener('error', e => { const img = e.target; if (img.tagName === 'IMG' && img.dataset.letter) img.replaceWith(img.dataset.letter); }, true);   // a picture that is gone
-  document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (live) { tick(); lgTick(); bgTick(); } sync(); });
-  window.addEventListener('popstate', () => { const d = $('dlg'); if (d && d.open) d.close(); if (fx.box && fx.box.open) { fx.box.close(); fx.data = null; } render(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (live) beat(); sync(); });
+  window.addEventListener('popstate', () => { const d = $('dlg'); if (d && d.open) d.close(); backs.forEach(f => f()); render(); });
 
   // The page is drawn once it knows who is reading. Drawn before, a member-only page showed the sign-in screen for a
   // moment to someone who was signed in. If the answer does not come, it is drawn for a visitor.

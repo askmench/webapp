@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@700&family=Dancing+Script:wght@600&family=Roboto+Mono:wght@400;500&family=Rubik:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="/styles.css?v={{sheet}}">
-{{design}}
+{{first}}{{design}}
 </head>
 <body>
 <script>try { var t = localStorage.getItem('mench.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
@@ -38,9 +38,9 @@
   </div>
 </div>
 <nav class="tabbar" id="tabbar" aria-label="{{menu}}"></nav>
-<script>window.MENCH_SITE = {{site}}; window.MENCH_WORDS = {{words}}; window.MENCH_PULSE = '{{pulse}}';</script>
+<script>window.MENCH_SITE = {{site}}; window.MENCH_WORDS = {{words}}; window.MENCH_PULSE = '{{pulse}}'; window.MENCH_PARTS = {{parts}};</script>
 <script src="/icons.js?v={{v}}"></script>
 <script src="https://kit.fontawesome.com/fbf7f3ae67.js" crossorigin="anonymous" async></script>
-<script src="/app.js?v={{v}}"></script>
+<script src="/app.js?v={{code}}"></script>
 </body>
 </html>

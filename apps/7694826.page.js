@@ -6,9 +6,6 @@
      alone, the rest is its maker's. Its name and what it is for are changed in the entity editor, as any entity's are. The names of
      the app and of the notebooks are the ledger's. */
   const ag = { data: null, open: '' };                                   // open: the agent whose connections are being chosen
-  const agModel = (to, choices, label) => '<select class="field aifby agm" ' + label + '><option value=""' + (to ? '' : ' selected') + '>' + esc(W('DefaultAI') === 'DefaultAI' ? Tx('SayYourDefaultAIModel85vz', "Your default {AI model}") : W('DefaultAI')) + '</option>'
-    + choices.map(c => '<optgroup label="' + esc(c.app.name) + '"><option value="' + esc(c.app.handle) + '"' + (String(to).toLowerCase() === c.app.handle.toLowerCase() ? ' selected' : '') + '>' + Hx('SayWhicheverModelItAnswersWith3zvd', "{}, whichever {model} it answers with", esc(c.app.name)) + '</option>'
-      + c.versions.map(v => '<option value="' + esc(v.handle) + '"' + (String(to).toLowerCase() === String(v.handle).toLowerCase() ? ' selected' : '') + '>' + esc(v.name) + '</option>').join('') + '</optgroup>').join('') + '</select>';
   function agCard(a, d) {
     const nb = a.notebook, notes = d.notebooks ? d.notebooks.name : W('AgentNotebooks'), own = !a.maker;
     return '<article class="agc" data-agent="' + esc(a.handle) + '"><div class="agh"><span class="agi">' + coverIcon(a.cover, 'user-gear') + '</span><div class="agn"><a class="u" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '"><b>' + esc(a.name) + '</b></a> <code class="dim">@' + esc(a.handle) + '</code>'

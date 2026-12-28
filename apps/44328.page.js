@@ -77,7 +77,6 @@
      What is kept is the name and, for a drawn one, the strokes of the pen on a sheet of 600 by 200 (apps/7660434.js): no
      picture is made of it. */
   const SIG = { w: 600, h: 200, most: 4400, strokes: [], pen: null };
-  const SIG_OK = /^(?:M\d{1,3} \d{1,3}(?:L\d{1,3} \d{1,3})*){1,200}$/;
   const sigParse = v => { const t = String(v || ''), at = t.indexOf('\n'), rest = at < 0 ? '' : t.slice(at + 1).trim(); return { name: (at < 0 ? t : t.slice(0, at)).trim(), drawn: SIG_OK.test(rest) ? rest : '' }; };
   const sigStrokes = path => (String(path || '').match(/M[^M]+/g) || []).map(st => (st.match(/\d{1,3} \d{1,3}/g) || []).map(x => x.split(' ').map(Number)));
   // the strokes as one line of pen moves, thinned until it fits what the ledger keeps
@@ -86,9 +85,6 @@
     if (out.length <= SIG.most) return out; } return ''; };
   const sigPoints = path => (String(path || '').match(/\d{1,3} \d{1,3}/g) || []).length;
   // a signature as it is shown: the drawing, or the name in a hand
-  const sigShow = (name, drawn, cls) => drawn && SIG_OK.test(drawn)
-    ? '<svg class="agrsig drawn ' + (cls || '') + '" viewBox="0 0 ' + SIG.w + ' ' + SIG.h + '" role="img" aria-label="' + Hx('SayTheDrawnSignatureOf13a2', "The drawn signature of {}", esc(name)) + '"><path d="' + esc(drawn) + '" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-    : '<span class="agrsig hand ' + (cls || '') + '">' + esc(name) + '</span>';
   const sigPaint = () => { const c = fx.box && fx.box.querySelector('.fxslide:not(.out) #fxsigc'); if (!c) return; const g = c.getContext('2d');
     g.clearRect(0, 0, c.width, c.height); g.lineWidth = 3.5; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = getComputedStyle(c).color || '#111';
     for (const st of SIG.strokes) { if (!st.length) continue; g.beginPath(); g.moveTo(st[0][0], st[0][1]); if (st.length === 1) g.lineTo(st[0][0] + 0.1, st[0][1]); for (const pt of st.slice(1)) g.lineTo(pt[0], pt[1]); g.stroke(); } };
@@ -378,3 +374,5 @@
   document.addEventListener('click', e => { const b = e.target.closest('[data-seq]'); if (b && !busy()) { e.preventDefault(); e.stopPropagation(); treeMap({ name: W('TreeMap'), cover: '' }, b.dataset.seq); } }, true);
   document.addEventListener('click', e => { const b = e.target.closest('[data-focus]'); if (b && !busy()) { e.preventDefault(); e.stopPropagation(); focusOpen(b.dataset.focus, b.dataset.pickFirst || ''); } }, true);
 
+  holds.push(() => (fx.box && fx.box.open ? 'over' : '')); backs.push(() => { if (fx.box && fx.box.open) { fx.box.close(); fx.data = null; } });      // the page under a walk is out of sight, and the way back closes the walk
+  const walkAgain = () => focusOpen(fx.data.root);

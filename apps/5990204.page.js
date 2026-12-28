@@ -2,11 +2,6 @@
      (apps/5990204.js). An intent opened with one of those apps shows that shortcut under it from then on, for everyone who can
      open the intent; a signed-in member is also offered the ones not opened yet, more quietly, and opening one is what writes it.
      The apps are named and drawn by their own entities on the ledger. */
-  const driveHref = (a, tag) => '/' + String(a.handle).toLowerCase() + '/' + encodeURIComponent(tag);
-  const driveBar = p => { const list = p.drive || []; if (!list.length) return '';
-    const on = list.filter(a => a.on), off = list.filter(a => !a.on);
-    return '<div class="drvbar" aria-label="' + esc(W('Drive')) + '">' + on.map(a => '<a class="drvchip on" href="' + driveHref(a, p.hashtag) + '">' + coverIcon(a.cover, 'file') + '<span>' + esc(a.name) + '</span></a>').join('')
-      + off.map(a => '<a class="drvchip" href="' + driveHref(a, p.hashtag) + '" title="' + Hx('SayOpenThisAs9n33', "Open this as {}", esc(a.name)) + '">' + icon('plus') + '<span>' + esc(a.name) + '</span></a>').join('') + '</div>'; };
   const drv = { tab: '', tabs: [] };
   // how an agreement stands for the reader: every one of theirs is in the folder, signed or not
   const drvState = x => x.kind !== 'agreements' || !x.state ? '' : ' · ' + (x.state === 'whole' ? Hx('SaySignedAndComplete', "Signed and complete") : x.state === 'signed' ? Hx('SayYouSignedItTheRestIsStillToGoThrough9cau', "You signed it; the rest is still to go through")
@@ -28,7 +23,6 @@
     if (!r || !r.rows) return appHead('Drive') + empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     drv.tab = r.tab; drv.tabs = r.tabs || [];
     const vault = r.tab === 'credentials' ? await get('/api/vault').catch(() => null) : null;
-    if (vault && vault.rows) vaultRows = vault.rows;
     // Files and folders: the Drive opens on its folders, each with how many it holds, and the newest of everything under
     // them; inside a folder, the way back and that folder's own list in the same rows. The folders are the followers of
     // @Drive, in their order, each with its own name and picture as the ledger gives them (no folder drawn behind it, no
@@ -51,7 +45,7 @@
       + '<select class="field" id="drvas" data-drvas aria-label="' + Hx('SayTheKindOfFileToOpenItAs', "The kind of file to open it as") + '"><option value="" selected disabled>' + Hx('SayChooseAType', "Choose a type") + '</option>' + apps.map(t => '<option value="' + esc(t.handle) + '">' + esc(t.name) + '</option>').join('') + '</select>'
       + '<span class="drvup"><input type="file" id="drvfile" accept="image/*,video/*,audio/*" multiple hidden><button type="button" class="btn small" data-drvup>' + icon('upload') + ' ' + Hx('SayUploadFiles', "Upload files") + '</button></span></form><p class="dim drvsay" id="drvsay" role="status"></p>'
       + (here || !r.rows.length ? '' : '<h2 class="sec"><span>' + Hx('SayNewest', "Newest") + '</span></h2>')
-      + (r.tab === 'credentials' ? (vault && vault.rows ? vaultBody(vault) : empty(Tx('SayTheVaultIsClosed', "The {vault} is closed"), (vault && vault.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."))) : r.rows.length ? '<ul class="drvlist" id="drvlist">' + r.rows.map(drvRow).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-drvmore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
+      + (r.tab === 'credentials' ? (vault && vault.rows ? await late('vaultBody', vault) : empty(Tx('SayTheVaultIsClosed', "The {vault} is closed"), (vault && vault.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."))) : r.rows.length ? '<ul class="drvlist" id="drvlist">' + r.rows.map(drvRow).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-drvmore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
         : empty(Tx('SayNothingHereYet', "Nothing here yet"), r.tab === 'files' ? Tx('SayAPhotoAVideoOrAVoiceNoteYouSendShowsHereAndT093z', "A photo, a video or a voice note you send shows here, and the file of what you bring in from another AI service with {My Data}.") : r.tab === 'forms' ? Tx('SayAnIntentThatReferencesStartIsAFormWriteOneOr0lvb', "{An intent} that references {@Start} is {a form}. Write one, or open one, and it is kept here.") : r.tab === 'entities' ? Tx('SayAnEntityYouMakeShowsHere0vdt', "{An entity} you make shows here.") : r.tab === 'intents' ? Tx('SayAnIntentYouWriteShowsHere83t7', "{An intent} you write shows here.") : Tx('SayOpenAnIntentAsASheetADocumentOrAPresentation2i69', "Open {an intent} as {a sheet}, {a document} or {a presentation} and it is kept here. So is every file you send.")));
   };
   // an intent opened as a kind of file: its hashtag typed, then the kind chosen (or chosen first, then Enter in the hashtag)
@@ -75,7 +69,7 @@
     const at = '/' + String(t.handle || '').toLowerCase() + '/';
     if (t.key === 'entities') return newEntity(null);
     if (t.key === 'files') { const f = $('drvfile'); if (f) f.click(); return; }
-    if (t.key === 'credentials') return vaultOpen(true);
+    if (t.key === 'credentials') return late('vaultOpen', true);
     if (t.key === 'forms') return composer({ text: '\n@' + H('start'), atStart: true, open: at });
     if (t.key === 'agreements') return composer({ text: '\n@' + H('AgreementSign'), atStart: true, open: at });
     if (['sheet', 'doc', 'presentation'].includes(t.key)) return composer({ open: at });
@@ -126,4 +120,4 @@
       const r = await sendFile(/^image\//.test(f.type) ? await smaller(f) : f, () => {}); if (r && r.ok) sent++; else bad = (r && r.error) || bad; }
     if (bad && say) { say.textContent = bad; setTimeout(render, 2500); } else render(); });
 
- views.drive = driveView;
+  views.drive = driveView;

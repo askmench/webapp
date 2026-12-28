@@ -10,7 +10,7 @@
   const md = { open: '', tab: 'in', data: null, scan: {}, job: null, paste: {}, out: null, chats: 0 };
   let mdWait = null;
   const mdLib = () => window.MenchData ? Promise.resolve(window.MenchData) : mdWait || (mdWait = new Promise(done => {
-    const s = document.createElement('script'), v = ((document.querySelector('script[src^="/app.js"]') || {}).src || '').split('?')[1] || '';
+    const s = document.createElement('script'), v = ((document.querySelector('script[src^="/icons.js"]') || {}).src || '').split('?')[1] || '';
     s.src = '/mydata.js' + (v ? '?' + v : ''); s.onload = () => done(window.MenchData || null); s.onerror = () => { mdWait = null; s.remove(); done(null); };
     document.head.appendChild(s); }));
   const mdDay = ms => { try { return ms ? new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : ''; } catch (e) { return ''; } };

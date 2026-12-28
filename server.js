@@ -2517,7 +2517,7 @@ async function warmUp() {
     ...admins.map(me => portfolio.warm(me, WARM).catch(e => console.error('[portfolio] not read ahead for member ' + me.id + ': ' + quiet(e)))),
     (async () => {                                             // what every page asks for, one after the other: the page of each site, its code in both ways of compressing it, and what it reads first
       for (const s of await loadSites().catch(() => [])) await healthGet('/', { host: hostsOf(s)[0], port });
-      for (const take of ['br', 'gzip']) for (const file of ['/app.js', '/styles.css', '/icons.js']) await healthGet(file + code, { port, take });
+      for (const take of ['br', 'gzip']) for (const file of ['/app.js?v=' + pageparts.said().on, '/styles.css' + code, '/icons.js' + code, ...pageparts.apps().map(pageparts.address)]) await healthGet(file, { port, take });
       for (const { id } of admins) { const me = await memberAs(id); for (const path of ['/api/me', '/api/inbox', '/api/forest']) await healthGet(path, { me, port }); }
     })()];
   await Promise.race([Promise.all(work), new Promise(done => setTimeout(done, WARM))]).catch(e => console.error('[start] ' + quiet(e)));
@@ -2814,7 +2814,6 @@ async function start() {
     await loadSites().catch(failed('sites', 'where the site is at was not read: '));      // before anything hands its address on (HOME.host)
     const ruled = () => warns.start({ q, by: byWhom, changed: () => kept.forget('the legend') }).then(all => console.log('[rules] ' + all.length + ' rules say what is late or asks to be looked at' + (all.some(r => r.odd.length) ? '; one that says something they do not know holds nowhere: ' + all.filter(r => r.odd.length).map(r => '#' + r.h).join(', ') : ''))).catch(failed('rules', 'what is late was not read: '));
     await readAdmins('at the start').catch(failed('admins', 'not read at the start, tried again in a minute: '));      // who is an administrator: the ledger says (see ADMINS)
-    await require('./db/blocks').blocks(pool, { log: line => console.log('[blocks] ' + line) }).then(d => { if (d.blocks + d.back + d.gone) { beat.at = 0; kept.forget(); } }).catch(failed('blocks', 'what lists leave out was not said anew: '));      // before anything reads what a list leaves out
     await colors.look(q).catch(failed('colors', 'the colors of the site were not read: '));
     await numbers.look(q).then(n => console.log('[numbers] ' + n.held + ' of the ' + n.asked + ' numbers the site decides by are read' + (n.lost.length ? '; as they last were: @' + n.lost.join(', @') : '') + (n.missing.length ? '; not on the ledger: @' + n.missing.join(', @') : '')));      // numbers.js: before anything asks for one
     await ruled();
@@ -2894,6 +2893,17 @@ function sheetOf(data, stat) {
   const key = colors.mark() + ':' + (stat ? stat.size + ':' + stat.mtimeMs : String(data.length));
   if (!sheets.has(key)) { if (sheets.size > 8) sheets.clear(); sheets.set(key, Buffer.from(pageparts.bareCss(fontsOf.scaled(colors.dress(data.toString('utf8')))))); }
   return sheets.get(key);
+}
+// The code of the app an address opens is on its way with the page (page/bring.js asks for it by the same address): the home page's, an entity's, an intent's, or an app's, by its own handle and by that
+// of the tab it is opened on; an app that is nothing but its tabs opens on the first of them
+let byHandle = { of: null, at: new Map() };
+function codeOf(u, legend) {
+  const { views, v, needs } = pageparts.said(), of = (legend && legend.words) || {}, all = new Set(), add = id => { if (id && v[id] && !all.has(id)) { all.add(id); (needs[id] || []).forEach(add); } };
+  let first = ''; try { first = decodeURIComponent(u.pathname).split('/')[1] || ''; } catch (e) { /* a broken % names nothing */ }
+  if (byHandle.of !== of) byHandle = { of, at: new Map(Object.keys(of).map(b => [of[b].handle.toLowerCase(), pageparts.viewOf(b)])) };
+  const view = h => byHandle.at.get(String(h || '').toLowerCase()), app = view(first), row = app && !views[app] && legend.tabs && legend.tree && legend.tree[String((legend.tabs.rows || {})[app]).toLowerCase()], tab = view(u.searchParams.get('tab')) || (row && row.s && row.s[0] && (pageparts.viewOf(row.s[0][0]) || row.s[0][0]));
+  add(views[!first ? 'home' : first[0] === '@' ? 'entity' : !app ? 'intent' : views[tab] ? tab : app]);
+  return [...all].map(x => '<link rel="preload" as="script" href="' + esc(pageparts.address(x)) + '">\n').join('');
 }
 const BUILD = String(process.env.RENDER_GIT_COMMIT || Date.now().toString(36)).replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
 const sheetV = () => BUILD + '-' + colors.mark();
@@ -3807,19 +3817,22 @@ const serve = async (req, res) => {
     if (!FILES[url] && !file.startsWith(WEB + path.sep) && file !== WEB) { res.writeHead(403); return res.end(); }
     // the page carries the ledger's words with it, so its menu is named from the first moment
     const words = !asset && pool && state.ledger ? await legend().catch(e => { console.error('[legend] ' + e.message); return null; }) : null;
-    const joined = url === '/app.js';                                              // the page's code is no file: it is its parts, joined (pageparts.js)
-    const readIt = joined ? (f, done) => { let code = null, bad = null; try { code = pageparts.sent(); } catch (x) { bad = x; console.error('[page] ' + x.message); } done(bad, code); } : fs.readFile;
+    // the page's code is no file: it is its parts, joined (pageparts.js), what every page shares or one app's own. A page that runs the shared code of another day is told so, and loads itself anew (page/bring.js)
+    const code = /^\/app(?:\.(\d{1,18}))?\.js$/.exec(url), its = code && (code[1] ? pageparts.said().v[code[1]] : pageparts.said().on), joined = !!its;
+    if (joined && code[1] && u.searchParams.get('on') && u.searchParams.get('on') !== pageparts.said().on) { res.writeHead(409, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); return res.end('The page is of another version'); }
+    const readIt = joined ? (f, done) => { let text = null, bad = null; try { text = pageparts.sent(code[1]); } catch (x) { bad = x; console.error('[page] ' + x.message); } done(bad, text); } : fs.readFile;
     fs.stat(file, (err, stat) => {
+      if (code && !joined) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end(Sx('SayNotFound', "Not found")); }
       if (!joined && (err || stat.isDirectory())) file = path.join(WEB, 'index.html');          // every other path is the app: /hashtag, /@handle, /login
       readIt(file, async (e, data) => {
         if (e) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end(Sx('SayNotFound', "Not found")); }
-        const type = MIME[path.extname(file)] || 'application/octet-stream', html = type.startsWith('text/html'), wordy = /^(text\/|application\/(json|javascript)|image\/svg)/.test(type);
-        const head = { 'content-type': type, 'cache-control': html ? 'no-cache' : u.searchParams.get('v') === (file === SHEET ? sheetV() : BUILD) ? 'public, max-age=31536000, immutable' : 'public, max-age=300', vary: 'Accept-Encoding', ...(html ? { 'x-powered-by': PLATFORM } : {}),
+        const type = MIME[path.extname(file)] || 'application/octet-stream', html = type.startsWith('text/html'), wordy = /^(text\/|application\/(json|javascript)|image\/svg)/.test(type), worn = joined ? its : file === SHEET ? sheetV() : BUILD;
+        const head = { 'content-type': type, 'cache-control': html ? 'no-cache' : u.searchParams.get('v') === worn ? 'public, max-age=31536000, immutable' : 'public, max-age=300', vary: 'Accept-Encoding', ...(html ? { 'x-powered-by': PLATFORM } : {}),
           // where a member answers an agent that asks to connect, the page is never drawn inside another page (the page itself refuses as well: the page's code, agentAsk)
           ...(html && u.searchParams.has('connect') ? { 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' } : {}) };
         if (file === SHEET) data = sheetOf(data, stat);                              // the stylesheet as it is sent: every size of text it sets follows the size a reader chose
         if (!html && wordy) {                                                         // the same bytes for everyone: compressed once, at the best quality, and kept
-          const worn = file === SHEET ? sheetV() : BUILD, enc = /\bbr\b/.test(req.headers['accept-encoding'] || '') ? 'br' : /\bgzip\b/.test(req.headers['accept-encoding'] || '') ? 'gzip' : '', key = file + '|' + enc + '|' + data.length + '|' + worn;
+          const enc = /\bbr\b/.test(req.headers['accept-encoding'] || '') ? 'br' : /\bgzip\b/.test(req.headers['accept-encoding'] || '') ? 'gzip' : '', key = file + '|' + enc + '|' + data.length + '|' + worn;
           let out = packed.get(key);
           if (!out) { out = enc ? (await squeeze({ headers: { 'accept-encoding': enc } }, data, 11))[0] : data; packed.set(key, out); }
           if (enc && out !== data) head['content-encoding'] = enc;
@@ -3830,12 +3843,12 @@ const serve = async (req, res) => {
         if (html) {                                                                   // the page itself: filled for this site, then compressed
           // the fonts and the size the reader chose, or the site's own, are in the page from its first moment
           const reader = pool && state.ledger && /mench_session=/.test(req.headers.cookie || '') ? await session.who(req, site).catch(() => null) : null;
-          const worn = fontsOf.head(fontsOf.resolve(site.design, reader ? await fonts.pieces(reader.id).catch(() => null) : null));
+          const looks = fontsOf.head(fontsOf.resolve(site.design, reader ? await fonts.pieces(reader.id).catch(() => null) : null));
           // what a link to this page says where it is pasted (sharecard.js). A member's own page needs none of it: the page names itself once it is drawn
           const says = pool && state.ledger && !reader ? await linkSays(site, u, url).catch(e => { console.error('[link] what a link says was not read: ' + quiet(e)); return null; }) : null;
           const fillIn = { name: esc(site.name), title: esc(says && says.title !== site.name ? says.title + ' | ' + site.name : site.name), says: esc(says ? says.title : site.name), about: esc(says ? says.about : site.tagline || site.name), card: says ? sharecard.head(says, site, esc) : '',
             icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? sharecard.icon(site, 180) : homeIs.logo),
-            site: JSON.stringify(await siteSaid(site)).replace(/</g, '\\u003c'), words: words && words === legendHeld.data ? legendHeld.inline : JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD, sheet: sheetV(), bg: colors.of('bg'), bgdark: colors.of('bg', true), design: worn, pulse: beat.v, home: esc(Sx('SayHome', "Home")), menu: esc(Sx('SayMainMenu', "Main menu")) };
+            site: JSON.stringify(await siteSaid(site)).replace(/</g, '\\u003c'), words: words && words === legendHeld.data ? legendHeld.inline : JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD, sheet: sheetV(), bg: colors.of('bg'), bgdark: colors.of('bg', true), design: looks, pulse: beat.v, code: pageparts.said().on, parts: JSON.stringify(pageparts.said()), first: codeOf(u, words), home: esc(Sx('SayHome', "Home")), menu: esc(Sx('SayMainMenu', "Main menu")) };
           let page$ = data.toString('utf8').replace(/\{\{([a-z]+)\}\}/g, (all, key) => key in fillIn ? fillIn[key] : all);
           if (pool && state.ledger && decodeURIComponent(u.pathname).toLowerCase() === String(await pathOf('AllModels').catch(() => '')).toLowerCase()) page$ = await allModelsPage(page$, site).catch(e => { console.error('[models] the index page was not filled: ' + quiet(e)); return page$; });
           const [out, enc] = await squeeze(req, Buffer.from(page$), 5);

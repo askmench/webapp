@@ -113,3 +113,4 @@
     if (tag && plain && docEl(tag)) { e.preventDefault(); e.stopPropagation(); history.replaceState(null, '', location.pathname + location.search + (docKey(tag) === docKey(docAt.root) ? '' : '#' + (docAt.data.intents.find(p => docKey(p.hashtag) === docKey(tag)) || { hashtag: tag }).hashtag)); docAt.asked = location.href; shut(); return docJump(tag); }
     if (!nav) shut();
   }, true);
+  leaving.push(() => { if (docAt.stop) docAt.stop(); });

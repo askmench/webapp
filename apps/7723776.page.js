@@ -10,11 +10,7 @@
      changed if they want, and kept only when ticked and saved, as a new version of its intent. The lines of an intent that begin with a reference are
      never sent and never changed. */
   const CTX = () => ({ data: null, of: '', asked: '', all: false, open: false, opting: false, pick: new Set(), opt: 0, say: '', to: '', run: null, made: [], keep: new Set(), stop: false, said: '', reads: 'me' }), ctx = CTX();      // reads: whose reading is shown, everyone's or theirs alone
-  const cxTokens = t => shortNum(Math.round(t || 0));
-  const cxCost = c => c === null || c === undefined ? '' : c >= 0.1 ? '$' + c.toFixed(2) : c >= 0.01 ? '$' + c.toFixed(3) : c > 0 ? '$' + c.toFixed(4) : '$0';
-  const ctxAt = of => appOn('context', of), ctxTokens = v => n(Math.round(v || 0));      // `of`: '@Handle', or '#Hashtag'
   const ctxChip = (u, extra) => '<a class="ctxu" href="' + ctxAt('@' + u.handle) + '" title="@' + esc(u.handle) + '">' + coverIcon(u.cover, 'user') + '<span>' + esc(u.name || u.handle) + '</span>' + (extra || '') + '</a>';
-  const ctxNs = (k, of = k) => k < of ? Hx('SayOfIntents7gid', "{} of {} {intents}", n(k), n(of)) : k === 1 ? Hx('Say1Intent2zao', "1 {intent}") : Hx('SayIntents0htp', "{} {intents}", n(k)), ctxPics = k => k === 1 ? Hx('Say1PictureOrVideo0lhe', "1 picture or video") : Hx('SayPicturesAndVideos5skj', "{} pictures and videos", n(k));      // how many of them, in words
   const ctxDay = iso => { const d = new Date(iso || NaN); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };
   function ctxFind(d) {
     const s = d.entity || d.intent ? [] : d.suggest || [];                  // (one is open: the way to another is the field)
@@ -88,10 +84,6 @@
       + '<select class="field" name="who" aria-label="' + esc(W('WhoCanReadIt')) + '">' + space + '<option value=";@' + esc(ME.handle) + '">' + esc(menuSay('WhoCanReadIt', '1')) + '</option><option value="">' + esc(menuSay('WhoCanReadIt', '0')) + '</option></select>'
       + '<button class="btn">' + Hx('SayRemember', "Remember") + '</button></form>';
   }
-  // which entity something added is about: the member, a project of theirs, or the entity whose Context it was opened from (`list`: as the server says them)
-  const ctxAbout = (list, now) => fl('ctxabout', Tx('SayWhatItIsAbout', "What it is about"), '<select class="field" id="ctxabout" name="about">' + (list || []).map((x, i) => '<option value="' + esc(x.handle) + '"' + ((now ? now.toLowerCase() === x.handle.toLowerCase() : !i) ? ' selected' : '') + '>' + esc(x.name) + (x.you ? ' (' + Hx('SayYou8pmq', "you") + ')' : '') + '</option>').join('') + '</select>',
-    Hx('SayAnAIModelIsToldItWhenAnIntentReferencesThisE5m1a', "{An AI model} is told it when {an intent} references this {entity}. What is about you goes with every question of yours."));
-  const ctxFrom = () => onOf(route()[1]).entity;      // the entity whose Context a page was opened from
   const ctxMore = d => { const u = d.entity; if (!d.signedIn || d.told.machine) return '';
     const go = (view, ic, words, own) => '<a class="ctxgo2" href="' + appOn(view, own ? '' : '@' + u.handle) + '">' + icon(ic) + '<span>' + words + '</span></a>';
     return '<section class="ctxmore"><h2 class="sec"><span>' + Hx('SayAddMoreToIt', "Add more to it") + '</span></h2><div class="ctxgos">' + go('knowledgesources', 'file-lines', Hx('SayAFileOrAWebPage', "A file or a web page")) + go('distill', 'comments', Hx('SayAConversation', "{A conversation}")) + (u.you ? go('mydata', 'clock-rotate-left', Hx('SayMyHistoryFromClaudeOrChatGPT9lho', "My history from Claude or {ChatGPT}"), true) + go('contextserver', 'globe', Hx('SayWhatMyAppsOutsideMenchAreGiven4gqn', "What my apps outside {Mench} are given"), true) : '')
