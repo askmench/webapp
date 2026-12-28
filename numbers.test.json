@@ -534,5 +534,12 @@
  "MinutesASignInWaits": 3,
  "SecondsAnAIWaitsForAYes": 20,
  "DaysUntilErased": 14,
- "DaysACopyIsKept": 90
+ "DaysACopyIsKept": 90,
+ "OccupancyGoal": 75,
+ "DaysASuggestionIsSetAside": 30,
+ "DaysAPriceChangeIsGiven": 5,
+ "NightsThatSayAPace": 100,
+ "NightsAGapHas": 3,
+ "BookingsShownInPickup": 30,
+ "MarketReadsAnHour": 4
 }

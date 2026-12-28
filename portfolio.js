@@ -57,7 +57,7 @@ const SECTIONS = {
       'Timezone', 'LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration', 'CalendarBlocks', 'DeletedAt'] },      // the clock it goes by; licensing; the nights its calendar is blocked; and when its PMS was found to have deleted it
   people: { kinds: PEOPLE, choices: [], fields: ['FullName', 'Email', 'Phone', 'Picture', 'City', 'Country', 'Company', 'JobTitle', 'BusinessName', 'DeletedAt'] },
   bookings: { kinds: ['Reservations'], choices: ['ReservationStatus', 'Channels'],
-    fields: ['ConfirmationCode', 'GuestName', 'CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount', 'Subtotal', 'TotalTaxes', 'AccommodationFare', 'CleaningFare', 'TotalPaid', 'HostPayout', 'OwnerRevenue', 'Currency', 'BookedAt', 'Source', 'DeletedAt'] }
+    fields: ['ConfirmationCode', 'GuestName', 'CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount', 'Subtotal', 'TotalTaxes', 'AccommodationFare', 'CleaningFare', 'TotalPaid', 'HostPayout', 'OwnerRevenue', 'Currency', 'BookedAt', 'ConfirmedAt', 'CanceledAt', 'HostServiceFee', 'TotalRefunded', 'Source', 'DeletedAt'] }
 };
 // What a PMS's word for a listing's connection to a booking site says: live, not live, or a state between (waiting, in
 // review) that needs a look. No word at all is live: the PMS says nothing against it.
@@ -286,10 +286,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   // one a connection of the store wrote is that connection's word on what it brought in itself. `says`: those between two of these entities with one of these values
   async function linksOn(st, entities, fits, says = null) {
     const want = entities.map(N).filter(Boolean), can = new Map(st.keepers.map(k => [N(k), new Set([N(k)])])), out = [];
-    for (const r of want.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND ${says ? 'l.entity_out = ANY($1::bigint[]) AND l.value = ANY($3::text[])' : 'l.entity_out IS NOT NULL'} AND ${LIVE('l')} ORDER BY l.id`, [want, INCLUDE, ...(says ? [says] : [])]) : []) {
+    for (const r of want.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND ${says ? 'l.entity_out = ANY($1::bigint[]) AND l.value = ANY($3::text[])' : 'l.entity_out IS NOT NULL'} AND ${LIVE('l')} ORDER BY l.id`, [want, INCLUDE, ...(says ? [says] : [])]) : []) {
       const o = st.objs.get(N(r.entity_out)), of = st.objs.get(N(r.entity_in)), by = N(r.creator); if (!o || !fits(o)) continue;
       if (!can.has(by)) can.set(by, new Set((await readerOf({ id: by, admin: admins.has(by) }, true)).keepers));
-      if ([o, of].every(x => !x || [...x.keepers].some(k => can.get(by).has(k)))) out.push({ id: N(r.id), of: N(r.entity_in), o, by, at: r.time, value: r.value });
+      if ([o, of].every(x => !x || [...x.keepers].some(k => can.get(by).has(k)))) out.push({ id: N(r.id), of: N(r.entity_in), o, by, at: r.time, num: r.num, value: r.value });
     }
     return out;
   }
@@ -1947,6 +1947,20 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     }
     return { ...said, links, stays, first };
   }
+  /* For Pace Report (apps/7930787.js): those listings, what ties them as one rental and which price follows which (`priced`), what is linked to them under `entities`, and every stay there was on
+     one of them, with the day it was booked and the day it was called off: { listing, h, a, z, b, c, fare, cur, ch, none }. Only one that was confirmed counts, whether it stands or not. `none`: it earns
+     nothing, as an owner's own. `shut`: the nights each is closed with no booking, as [first night, day it opens again] ('' where nobody knows); `day`, what day it is at each */
+  async function paces(me, entities, { wait } = {}) {
+    const got = await settable(me, ['listings', 'bookings'], wait); if (!got || got.none) return got && { ...got, links: [], stays: [], shut: new Map(), priced: [], keepers: new Map() };
+    const { st, r, live, mine, ...said } = got, stays = [], days = await daysOf(r, st), next = d => d ? new Date(Date.parse(d + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10) : '';
+    for (const o of st.objs.values()) {
+      if (o.kind !== 'Reservations') continue; const a = day(o.f.CheckInDate), z = day(o.f.CheckOutDate), at = a && z > a && bookedOn(mine, o); if (!at) continue;
+      const word = (o.o.ReservationStatus || [])[0], stage = standing.stageOf(word), off = stage === 'off', b = day(o.f.ConfirmedAt) || day(o.f.BookedAt); if (!b || (off ? !(o.f.ConfirmedAt && o.f.CanceledAt) : !standing.wasSure(word))) continue;
+      const fare = num(o.f.AccommodationFare); stays.push({ listing: at.id, h: o.handle, a, z, b, c: off ? day(o.f.CanceledAt) : '', fare, cur: o.f.Currency || at.f.Currency || '', ch: (o.o.Channels || [])[0] || '', none: !(fare > 0) && !(totalOf(o.f) > 0) && !(num(o.f.HostPayout) > 0) || undefined });
+    }
+    const links = (await linksOn(st, entities, o => mine.has(o.id))).map(l => ({ id: l.id, of: l.of, listing: l.o.id, num: l.num, value: l.value, by: l.by })), shut = new Map([...mine.values()].map(o => [o.id, blocksOf(o, '0', '9').map(b => [b.a, next(b.z)])]).filter(x => x[1].length));
+    return { ...said, links, stays, shut, day: new Map([...mine.values()].map(o => [o.id, days.at(o)])), tags: new Map([...mine.values()].map(o => [o.id, o.o.ListingTags || []])), keepers: new Map([...mine.values()].map(o => [o.id, [...o.keepers]])), priced: (await joinsOf(r, st, ['MirrorPricing'])) };
+  }
   /* For Mappings (apps/3900242.js): those listings; `links`, what members tied to one of them, and every price and calendar that
      ties one Genie is on for to another listing, whoever wrote it; `ends`, the listings at the
      other end that are not among them, `off` where Genie is not on for one; and `by`, who wrote the links: a connection with its app, or a member. A unit has the
@@ -1964,7 +1978,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   const look = () => { for (const st of stores.values()) st.checked = 0; };      // something was written here: what is held is brought up to it at the next asking, and not a few seconds later
   // the connections whose imported values a member reads in the space they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, look, payouts, stock, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieTells, genieStays, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, look, payouts, paces, stock, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieTells, genieStays, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

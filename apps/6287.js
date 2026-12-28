@@ -32,7 +32,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, parts = null
   const BEGINS = new Set(['domains']);                        // an intent that names one and leads nowhere further is begun there: its button Start opens the app
   /* The apps that are tabs of another and nothing else (TAB_OF, page/start.js), under the app they stand in, the first of two. That one stands for them in the App Store and in every menu, and the address a tab had by itself leads
      to it (what a tab of Apps is opened on is a page of Apps itself: a connector). Tasks and Calendar, which are tabs of Operations too, are apps of their own here */
-  const TABS = { listings: 'listingchannels licenses directrentals', reservations: 'multicalendar unassign', operations: 'supplyorders expenses inventory payroll', financials: 'geniebilling', apps: 'pmsimporter skill loops' };
+  const TABS = { listings: 'listingchannels licenses directrentals', reservations: 'multicalendar unassign', operations: 'supplyorders expenses inventory payroll', financials: 'pacereport geniebilling', apps: 'pmsimporter skill loops' };
   const OVER = new Map(Object.entries(TABS).flatMap(([app, list]) => list.split(' ').map(b => [b, app])));
   // an address of this code's as the site has it now: an app's page is at the handle the ledger gives the app today (`handleOf`, by the one it was born with), and a tab's at that of its app, with its own after it
   const spelled = (to, b, handleOf) => to.replace(new RegExp('^/' + b + '(?=[/?]|$)([^?]*)(?:[?](.*))?$', 'i'), (all, on, asks) => { const over = OVER.get(b), low = x => String(handleOf(x) || x).toLowerCase(), more = [over && !(over === 'apps' && on) ? 'tab=' + low(b) : '', asks].filter(Boolean).join('&');

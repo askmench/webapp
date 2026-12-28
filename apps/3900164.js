@@ -1766,6 +1766,82 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       return { ...base, holds: after ? holding(after) : base.holds, sent: true, took, kept, errors: sent.errors, unread: !after || undefined, changes: await approvedOf(at, conn, held.obj) };
     } finally { changing.delete(conn.id); }
   }
+  /* ---------- for Pace Report (apps/7930787.js) ---------- */
+  const TOLD = { BasePrice: 'base', MinPrice: 'min', MaxPrice: 'max', RecommendedBasePrice: 'recommended', PriceSync: 'sync', PricesPushedAt: 'sent', Currency: 'cur', PricingGroup: 'group' };
+  const isTool = c => !!(c.pms && c.pms.adapter && c.pms.adapter.settings);
+  /* The prices a pricing tool holds for the listings a PMS brought in, as an import keeps them on the ledger: Map(the listing's id → { conn, app, mine, base, min, max, recommended, sync, sent, cur,
+     group }), of the connections this member reads. `mine`: they made that connection, and so may ask the tool through it. A listing two tools hold is told by the one that sends its prices */
+  async function pricesOf(me) {
+    const at = await ids(), out = new Map(); if (!me || !at.pmsconnections) return out;
+    const all = await pmss(at), conns = [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)].filter(isTool), E = await engine.ids(); if (!conns.length || !E.ready) return out;
+    const of = new Map(Object.keys(TOLD).map(k => [N(E.field.get(k)), TOLD[k]]).filter(x => x[0])), by = new Map(conns.map(c => [c.id, c])), seen = new Map();
+    for (const l of await q(`SELECT l.entity_in, l.entity_out, l.creator, l.value FROM mench.links l WHERE l.creator = ANY($1::bigint[]) AND l.entity_in = ANY($2::bigint[]) AND l.type = $3 AND l.entity_out IS NOT NULL AND l.value IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [[...by.keys()], [...of.keys()], INCLUDE])) {
+      const key = N(l.entity_out) + ' ' + N(l.creator), x = seen.get(key) || seen.set(key, { obj: N(l.entity_out), conn: by.get(N(l.creator)) }).get(key), k = of.get(N(l.entity_in));
+      x[k] = ['base', 'min', 'max', 'recommended'].includes(k) ? N(l.value) || null : k === 'sync' ? l.value === shown(true) : String(l.value);
+    }
+    for (const { obj, conn, ...x } of seen.values()) if (!out.has(obj) || (x.sync && !out.get(obj).sync)) out.set(obj, { conn: conn.handle, app: conn.pms.name, mine: conn.creator === me.id, ...x });
+    return out;
+  }
+  // What the pricing tools say of the market of these listings (`wanted`: a set of their ids), through the connections this member made: Map(id → { next7, next30, next90, last30, rate, atMinimum })
+  async function marketOf(me, wanted) {
+    const at = await ids(), all = await pmss(at), out = new Map(), sends = new Set(), trouble = [];
+    for (const conn of (await connectionsOf(me, at, all)).filter(c => isTool(c) && c.company && typeof c.pms.adapter.performance === 'function')) {
+      try {
+        const client = await clientOf({ id: conn.site }, me, at, conn), list = conn.pms.adapter.performance(await client.listings(true)), fit = await engine.fits(await sourcesOf(at, all, conn), 'Listings', list);
+        for (const [i, r] of list.entries()) {
+          const id = N(fit.met[i]); if (!wanted.has(id) || (out.has(id) && (sends.has(id) || !r.syncing))) continue;
+          const said = client.metrics ? await client.metrics(r.at) : null, x = { next7: r.market7, next30: r.market, ...(said || {}) }; if (r.syncing) sends.add(id);
+          out.set(id, Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined && v !== null)));
+        }
+      } catch (e) { if (!(e instanceof PmsError) && !(e instanceof Say)) throw e; trouble.push(conn.name + ': ' + e.message + (e.said ? ' (' + e.said + ')' : '')); }
+    }
+    return { said: out, trouble };
+  }
+  // The tool that prices a listing, through a connection this member made: { conn, own, client, held }. `listing`: its handle
+  async function toolOf(me, connection, listing) {
+    const { at, conn, own } = await mine(me, connection); if (!isTool(conn) || !conn.company) throw new Say(NEEDS());
+    const held = await engine.holds(conn.id, 'Listings', String(listing || '').replace(/^@/, '').slice(0, 80)); if (!held) throw new Say(Sx('SayThatIsNotAListingThisConnectionHasBroughtIn', "That is not {a listing} this {connection} has brought in"));
+    const where = conn.pms.adapter.whereOf(held.id); if (!where) throw new Say(Sx('SayThatIsNotAListingThisConnectionHasBroughtIn', "That is not {a listing} this {connection} has brought in"));
+    return { at, conn, own, held, where, client: await clientOf(own, me, at, conn) };
+  }
+  // What each night of a listing costs from one day to another, as its pricing tool says now: { nights: [{ day, price, stay, demand, shut }], currency, why }
+  async function nightly(me, connection, listing, from, to) {
+    const { client, where } = await toolOf(me, connection, listing); if (!client.prices) return { nights: [], currency: '', why: '' };
+    if (!asked(me.id, HOUR.asked)) throw new Say(Sx('SayThatIsALotOfAskingInOneHourTryAgainALittleLa92y6', "That is a lot of asking in one hour. Try again a little later"));
+    try { return await client.prices(where, from, to); } catch (e) { if (e instanceof PmsError) throw new Say(e.message + (e.said ? ': ' + e.said : '')); throw e; }
+  }
+  /* Single nights of a listing changed at its pricing tool, in two steps, as its settings are: first what it would be, then, confirmed by an administrator, sent. body: { connection, listing,
+     nights: [{ day, pct, stay }], reason, confirmed }: so much less or more than the price the tool works out, and the shortest stay. A night that has a price or a rule of its own there stays as
+     it is (`own`). Gives { app, may, nights: [{ day, pct, stay, price, after }], own, currency }, and `sent`: how many the tool took */
+  async function nights(site, me, body) {
+    const { at, conn, own, held, where, client } = await toolOf(me, body.connection, body.listing), app = conn.pms.name, admin = admins.has(me.id) && !me.viaKey, say = e => new Say(e.message + (e.said ? ': ' + e.said : ''));
+    if (!client.override) throw new Say(Sx('SayHasNothingThatIsChangedFromHere57qw', "{} has nothing that is changed from here", app));
+    const want = (Array.isArray(body.nights) ? body.nights : []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.day))).map(x => ({ day: String(x.day), pct: Math.max(-75, Math.min(300, Math.round(N(x.pct) || 0))), stay: Math.max(0, Math.min(60, Math.round(N(x.stay) || 0))) })).filter(x => x.pct || x.stay).sort((a, b) => a.day < b.day ? -1 : 1);
+    if (!want.length) throw new Say(Sx('SayNoNightIsLeftToChange', "No night is left to change"));
+    if (!asked(me.id, HOUR.asked)) throw new Say(Sx('SayThatIsALotOfAskingInOneHourTryAgainALittleLa92y6', "That is a lot of asking in one hour. Try again a little later"));
+    const from = want[0].day, to = want[want.length - 1].day; let kept, costs;
+    try { kept = await client.overridden(where, from, to); costs = await client.prices(where, from, to).catch(e => { if (e instanceof PmsError) return { nights: [], currency: '' }; throw e; }); } catch (e) { if (e instanceof PmsError) throw say(e); throw e; }
+    const price = new Map(costs.nights.map(x => [x.day, x.price])), left = want.filter(x => !kept.has(x.day)).map(x => { const p = price.get(x.day); return { ...x, price: p, after: p && x.pct ? Math.round(p * (1 + x.pct / 100)) : p }; });
+    const out = { ok: true, connection: conn.handle, app, listing: held.handle, may: admin, nights: left, own: want.length - left.length, currency: costs.currency };
+    if (body.confirmed !== true) return out;
+    if (me.viaKey) throw new Refuse(Sx('SayAChangeIsConfirmedByAnAdministratorSignedInO6h62', "A change is confirmed by {an administrator} signed in on the {site}, not through a key"));
+    if (!admin) throw new Refuse(Sx('SayOnlyAnAdministratorSendsAChangeTo8foj', "Only {an administrator} sends a change to {}", app));
+    { const perms = await permsOf(at, conn); if (perms.size && (perms.get('Listings') || {}).perm !== 'write') throw new Say(Sx('SayThisConnectionOnlyReadsFromOpenItsDetailsInC39iu', "This {connection} only reads from {}. Open its details in {Connectors} and choose {Read} and write first", app)); }
+    if (!left.length) throw new Say(Sx('SayNoNightIsLeftToChange', "No night is left to change"));
+    if (!sends(me.id, HOUR.prices)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
+    if (changing.has(conn.id)) throw new Say(Sx('SayAChangeIsAlreadyBeingSentThroughThisConnecti56l6', "A change is already being sent through this {connection}. Try again in a moment"));
+    changing.add(conn.id);
+    try {
+      log('[pms] member ' + me.id + ' is sending a change of ' + left.length + ' nights of one listing to @' + conn.pms.handle + ' through connection ' + conn.id);
+      let took; try { took = await client.override(where, left.map(({ day, pct, stay }) => ({ day, pct, stay })), oneLine(body.reason, 120)); }
+      catch (e) { if (e instanceof PmsError) throw e.kind === 'network' ? new Say(Sx('SayDidNotAnswerItMayOrMayNotHaveTakenTheChangeO1bvp', "{} did not answer. It may or may not have taken the change: open this again to see what it holds now", app)) : say(e); throw e; }
+      const n = took.size || left.length, pcts = [...new Set(left.map(x => x.pct).filter(Boolean))], stays = [...new Set(left.map(x => x.stay).filter(Boolean))], span = left[0].day + (left.length > 1 ? ' … ' + left[left.length - 1].day : '');
+      const line = [Sx('SayNightsChanged0gzw', "{} nights changed, {}", n, span), ...pcts.map(p => (p > 0 ? '+' : '−') + Math.abs(p) + '%'), ...stays.map(x => Sx('SayShortestStay4trk', "shortest stay {}", x))].join(' · ');
+      if (at.pmspricechanges) await write(async run => { await add(run, own, me.id, INCLUDE, { entity_in: at.pmspricechanges, entity_out: held.obj, num: n, value: line }); });      // its number, how many nights: a change of the settings has none
+      log('[pms] member ' + me.id + ' sent a change of ' + left.length + ' nights to @' + conn.pms.handle + ': ' + took.size + ' said to be taken');
+      return { ...out, sent: n };
+    } finally { changing.delete(conn.id); }
+  }
   // For the editor of an entity (manage.js, profiles.js). What an import keeps is an entity like any other, placed under its
   // kind, so the editor shows the kind's dynamic profile; its values are private values, and are shown
   // here for a reader who may read that connection: the member who made it, and the members of its company.
@@ -2562,7 +2638,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return out;
   }
   return { isPms, pictures: adapters.flatMap(a => a.pictures || []),      // (the hosts a connector made for pictures lends them from: an intent shows those at once)
-    customFields, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, licensing, listingPages, reread, licenseFields, shareWith, onChange, catalog, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, overview, engine, signin, oauthBack, startedAt,
+    customFields, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, licensing, listingPages, reread, licenseFields, shareWith, onChange, catalog, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, pricesOf, marketOf, nightly, nights, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, overview, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, notesFor, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

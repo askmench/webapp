@@ -192,5 +192,28 @@ const ONE = { id: '5f0a1b2c3d4e5f6a7b8c9d0e', pms: 'guesty', name: 'Sunset Villa
     assert.strictEqual(typeof pricelabs().performance, 'function', 'the adapter offers it, so Connectors shows Occupancy on its connections');
   });
 
+  // Pace Report: the market over more days, what each night costs, and single nights changed
+  const AT = { id: ONE.id, pms: 'guesty' };
+  await test('the market of a listing is read from its measures, each by the days it is over, and a listing PriceLabs keeps none of has none', async () => {
+    const body = { data: { listing_level: { min_prices: { 30: 35 } }, market_level: { occupancy: { 7: 72, 30: 61.44, 90: 40, '-30': 58 }, adjusted_occupancy: { 7: 69 }, adr: { 30: 165.25 } } } };
+    assert.deepStrictEqual(pricelabs.market(body), { next7: 69, next30: 61.4, next90: 40, last30: 58, rate: 165.3, atMinimum: 35 }); assert.deepStrictEqual([pricelabs.market({}), pricelabs.market(null)], [{}, {}]);
+    const c = clock(), s = stub(c, call => call.path === '/v1/listing_metrics' ? answer(200, body) : null), client = pricelabs({ fetch: s.fetch, ...c }).open({ lane: 'm', token: KEY });
+    assert.strictEqual((await client.metrics(AT)).next30, 61.4); const s2 = stub(c, () => answer(404, {})); assert.strictEqual(await pricelabs({ fetch: s2.fetch, ...c }).open({ lane: 'm2', token: KEY }).metrics(AT), null);
+    const s3 = stub(c, () => answer(401, {})); await assert.rejects(pricelabs({ fetch: s3.fetch, ...c }).open({ lane: 'm3', token: KEY }).metrics(AT), e => e.kind === 'pair', 'a key that is refused is said');
+  });
+  await test('what each night costs, and why there are no prices', async () => {
+    const c = clock(), s = stub(c, call => answer(200, [{ id: ONE.id, pms: 'guesty', currency: 'CAD', data: [{ date: '2026-12-31', price: 240, min_stay: 2, demand_desc: 'High Demand', unbookable: 0 }, { date: '2027-01-01', price: -1, unbookable: 1 }, { price: 9 }] }]));
+    assert.deepStrictEqual(await pricelabs({ fetch: s.fetch, ...c }).open({ lane: 'p', token: KEY }).prices(AT, '2026-12-31', '2027-01-01'), { nights: [{ day: '2026-12-31', price: 240, stay: 2, demand: 'High Demand', shut: undefined }, { day: '2027-01-01', price: undefined, stay: undefined, demand: undefined, shut: true }], currency: 'CAD', why: '' });
+    assert.deepStrictEqual(s.calls[0].body, { listings: [{ id: ONE.id, pms: 'guesty', dateFrom: '2026-12-31', dateTo: '2027-01-01' }] });
+    const s2 = stub(c, () => answer(200, [{ id: ONE.id, error: 'x', error_status: 'LISTING_TOGGLE_OFF' }])); assert.deepStrictEqual(await pricelabs({ fetch: s2.fetch, ...c }).open({ lane: 'p2', token: KEY }).prices(AT, 'a', 'b'), { nights: [], currency: '', why: 'LISTING_TOGGLE_OFF' });
+  });
+  await test('single nights are changed by a percentage of their own price and a shortest stay, and the ones with a rule of their own are known', async () => {
+    const c = clock(), s = stub(c, call => call.method === 'POST' ? answer(200, { overrides: call.body.overrides }) : answer(200, { overrides: [{ date: '2026-12-31', price: '400', price_type: 'fixed' }] })), client = pricelabs({ fetch: s.fetch, ...c }).open({ lane: 'v', token: KEY });
+    assert.deepStrictEqual([...await client.overridden(AT, '2026-12-30', '2027-01-02')], ['2026-12-31']);
+    assert.deepStrictEqual([...await client.override(AT, [{ day: '2026-12-30', pct: -15, stay: 0 }, { day: '2027-01-01', pct: 0, stay: 1 }], 'Pace Report')], ['2026-12-30', '2027-01-01']);
+    assert.strictEqual(s.calls[1].path, '/v1/listings/' + ONE.id + '/overrides'); assert.deepStrictEqual(s.calls[1].body, { pms: 'guesty', overrides: [{ date: '2026-12-30', price: '-15', price_type: 'percent', reason: 'Pace Report' }, { date: '2027-01-01', min_stay: 1, reason: 'Pace Report' }] });
+    const s2 = stub(c, () => 'silent'); await assert.rejects(pricelabs({ fetch: s2.fetch, ...c }).open({ lane: 'v2', token: KEY }).override(AT, [{ day: '2026-12-30', pct: -15 }]), e => e.kind === 'network'); assert.strictEqual(s2.calls.length, 1, 'a change that got no answer is not sent twice');
+  });
+
   console.log('pricelabs: ' + passed + ' tests passed' + (process.exitCode ? ', some failed' : ''));
 })();

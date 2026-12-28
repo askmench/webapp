@@ -15,10 +15,14 @@
 //   What is linked the listings that were mapped to one another at PriceLabs, which then have one price: which of them is
 //                  the parent, whose prices the others get (`ties`). Read for the ledger, and changed at PriceLabs alone
 //   What is asked  how booked each listing is over the next 30 days, beside its market, with its tags and whether it is
-//                  syncing (`performance`): read from the same list each time Occupancy is opened, and never written
+//                  syncing (`performance`): read from the same list each time Occupancy is opened, and never written.
+//                  For Pace Report (apps/7930787.js), how booked its market is over more days (`market`), read once a day and kept on the
+//                  ledger, and what each coming night costs (`nightly`), read as a listing is opened there
 //   What is sent   a change of base, minimum or maximum price, or of the sync, for one listing: POST /v1/listings.
 //                  apps/3900164.js sends it only after an administrator has read the change and confirmed it, then reads the
-//                  listing again, so the ledger holds what PriceLabs holds and not what was asked for
+//                  listing again, so the ledger holds what PriceLabs holds and not what was asked for. Or a change of single nights:
+//                  so much less or more than its own price, or a shortest stay, for each (`override`), confirmed the same way. A night that has
+//                  a price or a rule of its own there is left as it is
 //   The key        one API key for the account, sent with every request as X-API-Key. There is no token to ask for and
 //                  none to keep: `keyed` tells apps/3900164.js to read the kept key each time and to keep no second copy
 //   The account    PriceLabs does not say whose key it is, so an account is told apart by a digest of its key. The
@@ -33,6 +37,12 @@
 //   GET  /v1/listings/{id}         one listing
 //   POST /v1/listings              { listings: [{ id, pms, base, min, max, push_enabled: "true" | "false" }] }, answered
 //                                  with what each listing now holds and, where a part was refused, `errors`
+//   GET  /v1/listing_metrics?listing_id=&pms_name=   { data: { listing_level, market_level } }, each measure by the days it is over: "30" the next
+//                                  30, "-30" the last 30
+//   POST /v1/listing_prices        { listings: [{ id, pms, dateFrom, dateTo }] }, answered with [{ id, pms, currency, data: [{ date, price, min_stay,
+//                                  demand_desc, booking_status, unbookable, ... }] }]
+//   GET  /v1/listings/{id}/overrides?pms=&start_date=&end_date=   { overrides: [{ date, price, price_type, min_stay, ... }] }
+//   POST /v1/listings/{id}/overrides   { pms, overrides: [{ date, price, price_type: "percent", min_stay, reason }] }: all of them or none
 'use strict';
 const lanes = require('../lanes');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
@@ -114,6 +124,16 @@ function performance(all) {
   return out;
 }
 
+// How booked the market of a listing is, and how many of its nights stand at its lowest price, from its measures: { next7, next30, next90, last30, rate, atMinimum }, each left out
+// where PriceLabs does not say. Where the account counts blocked nights out, so does its market
+function market(body) {
+  const d = (body && body.data) || {}, m = d.market_level || {}, own = d.listing_level || {}, at = (map, k) => share((map || {})[k]), booked = k => at(m.adjusted_occupancy, k) ?? at(m.occupancy, k), out = {};
+  for (const [k, v] of [['next7', booked('7')], ['next30', booked('30')], ['next90', booked('90')], ['last30', booked('-30')], ['rate', number((m.adr || {})['30'])], ['atMinimum', at(own.min_prices, '30')]]) if (v !== undefined) out[k] = Math.round(v * 10) / 10;
+  return out;
+}
+// What each night of a listing costs, as PriceLabs prices it: [{ day, price, stay, demand, shut }]
+const nightly = row => (row && Array.isArray(row.data) ? row.data : []).map(x => ({ day: day(x.date), price: price(x.price), stay: number(x.min_stay), demand: text(x.demand_desc), shut: number(x.unbookable) === 1 || undefined })).filter(x => x.day);
+
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
   const laneFor = lanes({ gap, sleep, now });                // one for each account (lanes.js)
 
@@ -185,7 +205,28 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, slee
       kept = null;
       return { answered: !!got, errors: got && Array.isArray(got.errors) ? got.errors.filter(e => typeof e === 'string').map(e => e.replace(/\s+/g, ' ').trim().slice(0, 200)).slice(0, 6) : [] };
     }
-    return { listings, mapped, one, change, spent: () => ({ requests: lane.made, limited: lane.limited }), ring: crypto.createHash('sha256').update('pricelabs:' + key).digest('hex').slice(0, 32) };
+    const named = at => ({ id: at.id, pms: at.pms });
+    // The measures of one listing beside its market, or null where PriceLabs keeps none of it
+    async function metrics(at) {
+      try { return market(await call('GET', '/v1/listing_metrics?listing_id=' + encodeURIComponent(at.id) + '&pms_name=' + encodeURIComponent(at.pms))); }
+      catch (e) { if (e instanceof PmsError && [404, 422].includes(e.status)) return null; throw e; }
+    }
+    // What each night from one day to another costs, of one listing. PriceLabs says why where it has no prices for it (its sync is off)
+    async function prices(at, from, to) {
+      const r = await call('POST', '/v1/listing_prices', { listings: [{ ...named(at), dateFrom: from, dateTo: to }] }), row = (Array.isArray(r) ? r : []).find(x => x && String(x.id) === at.id) || (Array.isArray(r) ? r[0] : null);
+      return { nights: nightly(row), currency: text(row && row.currency) || '', why: text(row && (row.error_status || row.error)) || '' };
+    }
+    // The nights that have a price or a rule of their own there: Set('2026-12-31')
+    async function overridden(at, from, to) {
+      const r = await call('GET', '/v1/listings/' + encodeURIComponent(at.id) + '/overrides?pms=' + encodeURIComponent(at.pms) + '&start_date=' + from + '&end_date=' + to);
+      return new Set((r && Array.isArray(r.overrides) ? r.overrides : []).map(x => day(x && x.date)).filter(Boolean));
+    }
+    // Single nights changed: each { day, pct, stay }, so much less or more than the price PriceLabs works out, and the shortest stay. PriceLabs takes all of them or none
+    async function override(at, nights, reason) {
+      const r = await call('POST', '/v1/listings/' + encodeURIComponent(at.id) + '/overrides', { pms: at.pms, overrides: nights.map(x => ({ date: x.day, ...(x.pct ? { price: String(x.pct), price_type: 'percent' } : {}), ...(x.stay ? { min_stay: x.stay } : {}), ...(reason ? { reason } : {}) })) });
+      kept = null; return new Set((r && Array.isArray(r.overrides) ? r.overrides : []).map(x => day(x && x.date)).filter(Boolean));
+    }
+    return { listings, mapped, one, change, metrics, prices, overridden, override, spent: () => ({ requests: lane.made, limited: lane.limited }), ring: crypto.createHash('sha256').update('pricelabs:' + key).digest('hex').slice(0, 32) };
   }
 
   // Which account the key opens. PriceLabs does not say, so it is known by a digest of the key; reading its listings
@@ -211,10 +252,12 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, slee
       : f.MaxPrice !== undefined && f.BasePrice !== undefined && f.BasePrice > f.MaxPrice ? Sx('SayTheBasePriceIsAboveTheMaximumPrice', "The base price is above the maximum price") : ''
   };
 
-  return { born: 'PriceLabs', get who() { return Sx('SayPriceLabs0g6f', "{PriceLabs}"); }, asks, looksRight, issue, keyed: true, adopts: true, open, account, kinds, settings, performance, pace: { Listings: 60 },      /* read whole every hour: three requests (apps/3900164.js, in step by itself) */
+  return { born: 'PriceLabs', whereOf, get who() { return Sx('SayPriceLabs0g6f', "{PriceLabs}"); }, asks, looksRight, issue, keyed: true, adopts: true, open, account, kinds, settings, performance, pace: { Listings: 60 },      /* read whole every hour: three requests (apps/3900164.js, in step by itself) */
     get where() { return Sx('SayInPriceLabsAccountSettingsThenAPIDetailsSwit9611', "In {PriceLabs}: Account Settings, then API Details. Switch the API on there and copy the key. Import the {PMS} first: {PriceLabs} is read onto the {listings} the {PMS} brought in, and makes none of its own."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.listing = listing;
 module.exports.whereOf = whereOf;
 module.exports.plain = plain;
 module.exports.performance = performance;
+module.exports.market = market;
+module.exports.nightly = nightly;

@@ -131,11 +131,11 @@ const olderThan = (intent, mailer) => N(intent) > 0 && N(mailer) > 0 && N(intent
 const emails = ({ referenced = false, intent = 0, mailer = 0, words = '' } = {}) => !!referenced || (olderThan(intent, mailer) && EMAIL_WORD.test(String(words || '')));
 
 // Which references make a loop a loop of an app. The app's own entity does, and so does an entity that does the app's work
-// inside a loop. There is one today: @NewModels fills All Models. The loop that imports new models is not made to
+// inside a loop. @PaceReading reads the market for Pace Report, and @NewModels fills All Models. The loop that imports new models is not made to
 // reference All Models itself, because in an intent that reference has a meaning of its own: it asks every model version.
 // The server had added it for this bar, and 42 versions were answering every run on their member's keys. Handles are the
 // ones the entities were born with.
-const WORKS_FOR = { allmodels: ['NewModels'] };
+const WORKS_FOR = { allmodels: ['NewModels'], pacereport: ['PaceReading'] };
 /** @type {(app: string) => string[]} */
 const about = app => [String(app), ...(WORKS_FOR[String(app).toLowerCase()] || [])];
 

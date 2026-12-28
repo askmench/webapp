@@ -60,6 +60,7 @@ const KINDS = {
   financials: 'total',      // Financials: the same, which is what it opens on
   inventory: 'total',       // Inventory: the items kept track of in the listings they read; where they read none, the reports asked of them
   directrentals: 'total',   // Arbitrage: the listings the member looks after that are rented from a landlord
+  pacereport: 'total',      // Pace Report: what it suggests for the homes Genie is on for
   mapping: 'total',         // Mappings, a tab of Listings: every mapping between listings, whatever its type
   genieai: 'total',         // Genie AI: its answers to guests that wait for the member to send or set aside
   skill: 'total',           // Skills: the skills in force in the member's spaces, what Genie AI answers by
@@ -119,7 +120,7 @@ const MEANS = {
   supplyorders: () => Sx('SaySupplyOrdersYouPlaced', "Supply orders you placed"),
   expenses: () => Sx('SayYourExpensesOrEverybodysWhereYouRunTheSpace7vds', "Your {expenses}, or everybody's where you run the {space}"), financials: () => Sx('SayYourExpensesOrEverybodysWhereYouRunTheSpace7vds', "Your {expenses}, or everybody's where you run the {space}"),
   inventory: () => Sx('SayItemsYouKeepTrackOfInYourListings', "Items you keep track of in your {listings}"),
-  directrentals: () => Sx('SayListingsYouLookAfterThatAreRentedFromALandlo61lj', "{Listings} you look after that are rented from a landlord"),
+  directrentals: () => Sx('SayListingsYouLookAfterThatAreRentedFromALandlo61lj', "{Listings} you look after that are rented from a landlord"), pacereport: () => Sx('SayWhatToChangeInThePricesOfYourListings', "What to change in the prices of your {listings}"),
   mapping: () => Sx('SayMappingsBetweenTheListingsYouLookAfter', "{Mappings} between the {listings} you look after"),
   genieai: () => Sx('SayAnswersOfGenieAIsThatWaitForYou1lpc', "Answers of {Genie AI}'s that wait for you"),
   skill: () => Sx('SaySkillsInForceInYourSpaces', "{Skills} in force in your {spaces}"),
