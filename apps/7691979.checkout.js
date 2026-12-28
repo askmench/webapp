@@ -68,10 +68,8 @@ const plusMinutes = (hm, k) => { const [h, m] = hm.split(':').map(N), t = Math.m
 const plain = v => String(v || '').replace(/\r/g, '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​').trim();
 const dayName = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 // A cleaning task's title. The loop that runs the sync references @CheckoutTaskTitle followed by the title; without it, this.
-// Each {name} is filled in; one it does not know is left as written. A loop written before that entity was says it as it did
-// then, on a line of its words, Task title: "…" (no word of an intent written since decides anything).
+// Each {name} is filled in; one it does not know is left as written.
 const standing = () => Sx('SayCheckoutClean22uq', "{} Checkout Clean {}", '{guest_name}', '{property_nickname}');
-const titleIn = words => { const m = String(words || '').match(/^\s*(?:task\s+)?title\s*:\s*(.+?)\s*$/im); return m ? m[1].replace(/^["“'‘]+|["”'’]+$/g, '').trim() || standing() : standing(); };
 const nameFor = (k, x) => ({ guest_name: x.guest, guest_first_name: String(x.guest || '').split(/\s+/)[0], property_nickname: x.nickname, property_title: x.title, listing_nickname: x.nickname, listing_title: x.title,
   checkout_date: x.day ? dayName(x.day) : '', confirmation_code: x.code })[k.toLowerCase()];
 const fillTitle = (format, x) => String(format || standing()).replace(/\{\s*([a-z_]+)\s*\}/gi, (all, k) => { const v = nameFor(k, x); return v === undefined ? all : String(v || ''); }).replace(/\s+/g, ' ').trim();
@@ -248,8 +246,8 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     const stays = plan(data.bookings, data.home).filter(x => theirs.has(x.b.id) || ahead(x)).sort((a, b) => a.b.out.localeCompare(b.b.out) || a.b.id - b.b.id), { of, over } = match(stays, tasks$, data.home);
     report.checkouts = stays.filter(x => x.need && ahead(x)).length;
     const title = N((await idsOf(q, ['CheckoutTaskTitle']).catch(() => ({}))).checkouttasktitle) || 0;
-    const [lp] = loop ? await mench.intents(q, { named: String(loop).replace(/^#/, ''), body: mench.SOME, given: { title } }, 'p.id, p.body, (SELECT l.value FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = :title AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 1) AS title', 'p.id DESC', 1).catch(() => []) : [];
-    const format = !lp ? standing() : String(lp.title || '').trim() || (!title || N(lp.id) < title ? titleIn(lp.body) : standing());
+    const [lp] = loop ? await mench.intents(q, { named: String(loop).replace(/^#/, ''), body: mench.SOME, given: { title } }, '(SELECT l.value FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = :title AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 1) AS title', 'p.id DESC', 1).catch(() => []) : [];
+    const format = String((lp && lp.title) || '').trim() || standing();
     report.title = format;
     const titleOf = (x, l) => plain(fillTitle(format, namesOf(x, l)));
     const tell = async (tag, words) => { if (dry) return; try { await tasks.comment(site, me, { task: tag, text: words }); } catch (e) { report.notes.push(Sx('SayItsPeopleWereNotTold3da0', "#{}: its people were not told ({})", tag, String(e.message || e).slice(0, 80))); } };
@@ -375,4 +373,4 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
       cancelled: r.cancelled.map(of), adopted: (r.adopted || []).map(of), already: r.already.map(of), skipped: r.skipped.map(of) }); };
   return { sync, said, did, toldOf, byHand };
 };
-require('../numbers').live(module.exports, { plan, match, begun, times, clock, here, addDays, managersOf, titleIn, fillTitle, fillNames, standing, get DAYS() { return AHEAD.days; }, get DUE() { return DUE(); } });
+require('../numbers').live(module.exports, { plan, match, begun, times, clock, here, addDays, managersOf, fillTitle, fillNames, standing, get DAYS() { return AHEAD.days; }, get DUE() { return DUE(); } });

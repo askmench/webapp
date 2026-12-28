@@ -90,7 +90,7 @@ module.exports = ({ q, pub, uniq, merging, Refuse, log = () => {} }) => {
     const [stand, more, values] = await Promise.all([
       merging.standing(me, entities),
       mench.entities(q, { with: { 'c?': 'id' }, id: ids }, 'u.id, u.creator, c.time AS since, (SELECT count(*) FROM mench.intents p WHERE p.creator = u.id)::int AS intents'),
-      mench.links(q, { entity_in: fields, entity_out: ids, if: LIVE('l') }, `l.entity_out AS id, l.entity_in AS field, l.value, ${KEY('l.entity_in', 'l.value')} AS k`, 'l.id')]);
+      mench.links(q, { entity_in: fields, entity_out: ids, if: LIVE('l') }, `l.entity_out AS id, l.entity_in AS field, l.value, ${KEY('l.value')} AS k`, 'l.id')]);
     const extra = new Map(more.map(r => [N(r.id), r]));
     const named = new Map((await mench.entities(q, { id: [...new Set([...fields, ...more.map(r => N(r.creator))])] }, 'id, handle, name')).map(r => [N(r.id), r]));
     const kind = f => (N(f) === EMAIL ? 'email' : N(f) === PHONE ? 'phone' : ''), fieldName = f => { const u = named.get(N(f)); return u ? u.name || u.handle : ''; };

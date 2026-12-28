@@ -6,7 +6,7 @@ if (!acorn) { console.log('ids: not read (no parser here: npm install brings aco
 let n = 0;
 const t = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
 const files = ['.', 'apps', 'page', 'engine', 'tools', 'db'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => /\.js$/.test(f) && !/\.test\.js$/.test(f)).map(f => path.posix.join(d, f)))
-  .filter(f => !['ids.js', 'tray.js', 'db/rename.js'].includes(f));      // (the tray names an entity by its number for a day; rename.js speaks of a database as it was)
+  .filter(f => !['ids.js', 'tray.js'].includes(f));      // (the tray names an entity by its number for a day)
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 
 t('one name for a number, and one number for a name', () => {

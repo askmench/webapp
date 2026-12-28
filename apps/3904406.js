@@ -20,8 +20,8 @@
 //                       is made again (so that minute has this view and the view of the run that was made again)
 //   @LoopRun, no words  the run looked and found nothing to add or change
 //
-// On older runs the first words of a view say how the run stood ("Not done: …", "Under way: …"): they name no state, and are
-// read by those words still, as the turns of a background job are (server.js, jobRecord).
+// On the oldest runs the first words of a view say how the run stood ("Not done: …", "Under way: …"): they name no state, and are
+// read by those words still.
 //
 // This file is the words and the states, with nothing of the server in it: server.js runs the loops.
 'use strict';
@@ -123,15 +123,6 @@ function cutLate(v) {
 // what a run that goes on says it has done so far: its view until its end replaces it (see cutLate)
 const soFar = run => ({ state: 'open', value: [...((run.asked || []).length ? [askedSaid(run.asked)] : []), ...(run.did || [])].join('; ') });
 
-// Whether a loop's answer is emailed. The AI command @EmailAnswer asks for it (`referenced`: the loop's intent references
-// it), and no word of an intent does. A loop written before that entity was could not reference it: its intent is older than
-// the entity (`intent` < `mailer`, both numbers of the one ledger). Such a loop is read as it was written, by the word
-// "email" among its writer's own words (`words`), so that what a member had already set
-// up goes on as they set it up. A loop written since is asked by its reference alone.
-const EMAIL_WORD = /\be-?mail(s|ed|ing)?\b/i;
-const olderThan = (intent, mailer) => N(intent) > 0 && N(mailer) > 0 && N(intent) < N(mailer);
-const emails = ({ referenced = false, intent = 0, mailer = 0, words = '' } = {}) => !!referenced || (olderThan(intent, mailer) && EMAIL_WORD.test(String(words || '')));
-
 // Which references make a loop a loop of an app. The app's own entity does, and so does an entity that does the app's work
 // inside a loop. @PaceReading reads the market for Pace Report, and @NewModels fills All Models. The loop that imports new models is not made to
 // reference All Models itself, because in an intent that reference has a meaning of its own: it asks every model version.
@@ -141,4 +132,4 @@ const WORKS_FOR = { allmodels: ['NewModels'], pacereport: ['PaceReading'] };
 /** @type {(app: string) => string[]} */
 const about = app => [String(app), ...(WORKS_FOR[String(app).toLowerCase()] || [])];
 
-module.exports = { STATES, SECONDS, BY_HAND, CUT, STARTED, asWords, cutOff, leftCut, cutLate, soFar, isCut, isStarted, outcome, read, emails, olderThan, about };
+module.exports = { STATES, SECONDS, BY_HAND, CUT, STARTED, asWords, cutOff, leftCut, cutLate, soFar, isCut, isStarted, outcome, read, about };

@@ -57,17 +57,10 @@ module.exports = ({ ALL_OF, DEV, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, b
       return { name, now, before, growth: before > 0 ? Math.round((now - before) / before * 1000) / 10 : null }; });
   }
   async function loopBrief(me, loop) {
-    // Whether its answer is emailed is said by the AI command the intent references, @EmailAnswer (harness.js). No word of a
-    // loop written since is read for it. A loop written before @EmailAnswer was could not reference it, and is read as it was
-    // written (apps/3904406.js, emails): its words are read only where the reference is not there.
-    const mailer = (await ai.apps().catch(() => [])).find(a => a.emails);
-    const referenced = !!mailer && (await mench.links(q, { intent_in: loop.intent, entity_in: mailer.id, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0;
-    const older = !referenced && !!mailer && loops.olderThan(loop.intent, mailer.id), [was] = older ? await mench.intents(q, { id: loop.intent }, 'body') : [];
-    const email = loops.emails({ referenced, intent: loop.intent, mailer: mailer ? mailer.id : 0, words: older ? ownWords(was && was.body) : '' });
-    // the ledger's numbers take the database five seconds to count, and a model that is told them says them whatever it was asked. So they are for a loop that
-    // asks somebody and references @Stats, and for one written before @EmailAnswer was, which nobody had told to
-    const refs = await loopRefs(loop.intent), asks = refs.length > 0 && ((await ai.modelsAmong(refs).catch(() => [])).length > 0 || (await ai.apps().catch(() => [])).some(a => refs.includes(Number(a.id))));
-    const counts = refs.includes(STATS) || (!!mailer && loops.olderThan(loop.intent, mailer.id));
+    // whether its answer is emailed is said by the AI command the intent references, @EmailAnswer (harness.js)
+    const refs = await loopRefs(loop.intent), mailer = (await ai.apps().catch(() => [])).find(a => a.emails), email = !!mailer && refs.includes(Number(mailer.id));
+    // the ledger's numbers take the database five seconds to count, and a model that is told them says them whatever it was asked. So they are for a loop that asks somebody and references @Stats
+    const asks = refs.length > 0 && ((await ai.modelsAmong(refs).catch(() => [])).length > 0 || (await ai.apps().catch(() => [])).some(a => refs.includes(Number(a.id)))), counts = refs.includes(STATS);
     const rows = asks && counts && await holds(me.id, 'SuperpowerOfIdeation').catch(() => false) ? await ledgerWeek() : null, [l] = email ? await mench.entities(q, { id: (await born.idsOf(q, ['Loops'])).loops || 0 }, 'handle') : [], n = v => v.toLocaleString('en-US');
     const told = core('AnswerALoopWithTrueNumbers', { numbers: rows ? rows.map(r => ({ name: r.name, now: n(r.now), before: n(r.before), growth: mail.pct(r.growth) })) : [], email, loops: l ? l.handle : 'Loops' });
     return { told, rows, email };

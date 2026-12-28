@@ -1133,8 +1133,8 @@ async function shapes(roots) {
   return new Map(roots.map(id => [String(id), shapeMemo.get(String(id))]));
 }
 const { measure } = require('./shape');
-// the emoji of a like on a message: what its value says (before a mark an older one carries), and a heart where a like says none
-const emojiOf = v => String(v || '').split('\u2063')[0] || '❤️';
+// the emoji of a like on a message: what its value says, and a heart where a like says none
+const emojiOf = v => String(v || '') || '❤️';
 const api = {
   async site(site) { return site; },
   // The totals. Counting every row takes most of a second, so that is done every five minutes, behind whoever asks, and the chains written since are added
@@ -1651,22 +1651,12 @@ const hiddenValue = r => !!r && ((Number(r.type) === social.TYPE.follow && !isRe
 // are paid) is no place they stand under: no list of what is above or under an entity shows it
 const listedPrivate = async () => { await privateFields(); return privateValues.listed; };
 
-// One phone number, however it is typed or kept: "The +1 or 1 country code should not be required, and the + sign ...
-// should not be required. And those should map to the same phone numbers." A number is looked up in its plain form first
-// (+ and its digits), then as it may have been kept before that form was the rule: without the +, and a North American one
-// without its 1; last, by its digits alone, for one kept with spaces or dashes.
-const phoneForms = text => { const d = String(text || '').replace(/\D/g, ''); return !d ? [] : [...new Set(['+' + d, d, ...(d.length === 11 && d[0] === '1' ? [d.slice(1), '+' + d.slice(1)] : [])])]; };
-// A member's email or phone, by its one plain form under its field: the one who had it first, when several do
+// Whose email or phone it is, however it is typed ("The +1 or 1 country code should not be required, and the + sign ... should not be
+// required"): both are kept in the one plain form sitekey.js gives them. The one who had it first, when several do
 async function memberBy(run, field, text) {
-  if (![EMAIL, PHONE].includes(Number(field)) || !text) return null;
-  const phone = Number(field) === PHONE, forms = phone ? phoneForms(text) : [String(text)];
-  const [r] = await mench.links(run, { with: { u: 'entity_out' }, entity_in: Number(field), value: forms, entity_out: mench.SOME, alone: true }, 'l.entity_out AS id', 'l.id', 1);      // the field written out, so the index of contacts (start) is used
-  if (r) return Number(r.id);
-  // not in any plain form: one kept as it was once typed (an email in capitals, a number with spaces, brackets or dashes)
-  const [s] = await run(`SELECT l.entity_out AS id FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
-    WHERE l.entity_in = ${Number(field)} AND l.value IS NOT NULL AND left(l.value, 4) <> 'enc:' AND ${phone ? `l.value ~ '[^0-9+]' AND regexp_replace(l.value, '\\D', '', 'g') = ANY($1::text[])` : `l.value <> lower(btrim(l.value)) AND lower(btrim(l.value)) = ANY($1::text[])`}
-      AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id LIMIT 1`, [phone ? forms.filter(f => f[0] !== '+') : forms]);
-  return s ? Number(s.id) : null;
+  const plain = [EMAIL, PHONE].includes(Number(field)) && tidyContact(Number(field))(text); if (!plain) return null;
+  const [r] = await mench.links(run, { with: { u: 'entity_out' }, entity_in: Number(field), value: plain, entity_out: mench.SOME, alone: true }, 'l.entity_out AS id', 'l.id', 1);
+  return r ? Number(r.id) : null;
 }
 // a member's own values under one of the two fields, newest first
 const contactsOf = async (field, id) => (await mench.links(q, { entity_in: field, entity_out: id, alone: true, value: mench.SOME }, 'value', 'id DESC', 4)).map(r => String(r.value));
@@ -2258,7 +2248,7 @@ const calEvents = require('./apps/44349.events')({ q, pms, born, GRANTED, Say: p
 const treeOf = async name => { await legend(); return (legendHeld.trees || {})[name.toLowerCase()] || null; };      // a menu as the ledger lists it (menus.js), for what the server decides by one
 const calendar = require('./apps/44349')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu: treeOf, mineOpen: (...a) => tasks.mineOpen(...a), events: calEvents });      // every date that bears on a member
 // Messages: what others did that concerns a member, and what they did that concerns others (apps/3541686.actions.js), beside what was said between them, each in its own conversation (apps/3541686.own.js)
-const did = require('./apps/3541686.actions')({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people: ids => api.messageEntities(ids), social, menu: treeOf, aiSets: () => api.aiSets(), stops: me => ai.stops(me), runs: (me, since) => loopsDid(me, since), ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });
+const did = require('./apps/3541686.actions')({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people: ids => api.messageEntities(ids), social, menu: treeOf, aiSets: () => api.aiSets(), stops: me => ai.stops(me), runs: (me, since) => loopsDid(me, since) });
 const talks = require('./apps/3541686.own')({ q, pool, pub, api, actions: did, social, present, CARD, LIMITS, isAdmin, T, stops: me => ai.stops(me), loopStates: ids => loopsEnd(ids), waiting: me => atWork.asks(me), log: m => console.log(m) });
 const phone = require('./apps/3541686.phone')({ keeps, seed: async () => (await keys()).phones, home: Sx.late(() => 'https://' + HOME.host), Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });      // the phones and computers a member is told on
 const atWork = require('./apps/3541686.work')({ q, CARD, present, names: ids => api.messageEntities(ids), ai: { workOf: (...a) => ai.workOf(...a) }, acts, spaces, agreements, loops: me => loopsWork(me), underWay: me => pms.underWayOf(me), counts: (site, me, which, day) => menuCount.read(site, me, which, day, { whole: true }), log: m => console.log(m) });      // At Work, a tab of Messages: what is being done for a member, and what waits for their word
@@ -2266,7 +2256,7 @@ const tasksWith = other => require('./apps/3897375')({ pool, q, pub, LIMITS, OPE
   idsOf: born.idsOf, social, after: (...a) => sets.after(...a), ACTIVE, NOTIFY, members,
   spaceOrder: me => spacesApp.order(me),      // the spaces at the top of a member's list, in the order they gave them in Spaces
   superOf: me => (me && me.id && !me.viaKey ? holds(me.id, 'SuperpowerOfIdeation').catch(() => false) : false),      // a super admin: who holds the superpower of Ideation
-  ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0, ...other });      // (ruleFrom: a local check alone; on Render it is never set. other: what a trial of it is handed instead)
+  ...other });      // (other: what a trial of it is handed instead)
 const tasks = tasksWith({});
 Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hiddenValue, isAdmin, limitedOf, lookup, named,
   privateFields, q, tasks, typesNow }));      // Sheet
@@ -2784,11 +2774,16 @@ async function moveTypes() {
   const first = await turn(false).catch(e => { console.error('[types] the links of the older types were not moved, so this server does not start: ' + quiet(e)); process.exit(1); });
   if (first) for (const [seconds, last] of [[40, false], [100, false], [300, true]]) setTimeout(() => turn(last).catch(e => console.error('[types] ' + quiet(e))), seconds * 1000).unref();
 }
+// What stands on the ledger in an older form is written again as it is written today, once (db/once.js)
+async function writtenAnew() {
+  const at = await born.idsOf(q, ['PMSActions', 'todo', 'UnassignedTasks']), site = await keys();
+  return require('./db/once')(pool, { plain: (field, text) => tidyContact(field)(text), proposed: { list: Number(at.pmsactions) || 0, blind: async (list, text) => siteKey.blind(site, list, text) },
+    given: { todo: Number(at.todo) || 0, before: Number(at.unassignedtasks) || 0, members: await members(), puts: [ID.MENTION, NAMED, ALL_OF, GRANT, ID.ENTITY_INCLUDE, ID.ENTITY_NOTIFY], limits: LIMITS }, log: line => console.log('[once] ' + line) });
+}
 async function start() {
   if (!pool) return;
   const failed = (what, more = '') => e => console.error('[' + what + '] ' + more + quiet(e));
   try {
-    await require('./db/rename').rename(pool, line => console.log('[start] ' + line));      // a database made under the older names takes those of today, before anything is asked of it
     if (!(await q(`SELECT to_regclass('mench.chains') IS NOT NULL AS there`))[0].there) throw new Error('the database is connected but holds no ledger yet');
     state.ledger = true;
     const [last] = await mench.chains(q, {}, 'id', 'id DESC', 1);
@@ -2796,8 +2791,8 @@ async function start() {
     await pulse();                                           // from here on every chain is told to what the server remembers, those this start writes too
     applayer.stands(await appDir.find('BackgroundView').catch(() => 0));      // what no app started is the server's own doing, and says so
     applayer.as(null, () => require('./db/keep').keep(pool, line => console.log('[start] ' + line))).then(done => (done.indexes.length ? searchReady() : null)).catch(failed('start', 'the database was not brought to db/schema.sql: '))      // its own functions and its indexes (db/keep.js), beside the start: nothing waits for it
-      // and what is done to it once (db/once.js), when whoever came with the start has been answered: never under a key made for this run alone, which opens nothing after it
-      .then(() => new Promise(done => setTimeout(done, 90000).unref())).then(() => process.env.MENCH_SITE_KEY && applayer.as(null, () => require('./db/once')(pool, { bare: pms.bare, shut: pms.shut, log: line => console.log('[once] ' + line) }))).catch(failed('once', 'not all of it was done, and the next start goes on: '));
+      // and what is done to it once (db/once.js), when whoever came with the start has been answered: never under a key made for this run alone, by which nothing is found after it
+      .then(() => new Promise(done => setTimeout(done, 90000).unref())).then(() => process.env.MENCH_SITE_KEY && applayer.as(null, writtenAnew)).catch(failed('once', 'not all of it was done, and the next start goes on: '));
     await keys();
     await loadSites().catch(failed('sites', 'where the site is at was not read: '));      // before anything hands its address on (HOME.host)
     const ruled = () => warns.start({ q, by: () => [HOME.id, ...ADMINS], changed: () => kept.forget('the legend') }).then(all => console.log('[rules] ' + all.length + ' rules say what is late or asks to be looked at' + (all.some(r => r.odd.length) ? '; one that says something they do not know holds nowhere: ' + all.filter(r => r.odd.length).map(r => '#' + r.h).join(', ') : ''))).catch(failed('rules', 'what is late was not read: '));

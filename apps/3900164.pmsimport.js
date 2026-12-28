@@ -74,7 +74,6 @@ const Sx = require('../say');                                  // what the serve
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const entities = require('../entities');
 const crypto = require('crypto');
-const older = require('../older');                      // what was kept in the older words
 const M = require('./3900164.pmsmodel');
 const { idsOf } = require('../born');
 const spaces = require('../spaces');                    // which spaces there are
@@ -1571,7 +1570,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   const keptOf = async (connId, field) => {
     const [l] = await mench.links(q, { entity_in: field, entity_out: connId, type: INCLUDE, alone: true }, 'l.id, l.creator, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time', 'l.id + 0 DESC', 1);
     if (!l) return null;
-    try { return { link: N(l.id), by: N(l.creator), time: l.time, data: older.read(JSON.parse(l.value)) }; } catch (e) { return { link: N(l.id), by: N(l.creator), time: l.time, data: null }; }
+    try { return { link: N(l.id), by: N(l.creator), time: l.time, data: JSON.parse(l.value) }; } catch (e) { return { link: N(l.id), by: N(l.creator), time: l.time, data: null }; }
   };
   // The mark of an import under way: { site, kinds, tries, by }. Written by the member who started it, replaced as it is taken up again.
   async function mark(site, by, connId, data) {

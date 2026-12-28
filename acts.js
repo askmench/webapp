@@ -35,7 +35,6 @@
 //                  holds and offers, what an action came to, and what each action does and needs, one skill for one action
 'use strict';
 const mench = require('./ledger');
-const older = require('./older');                              // what was kept in the older words
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const { PmsError } = require('./apps/43017');
 const skill = require('./skills').reads({
@@ -307,12 +306,12 @@ module.exports = ({ q, pms, pub, ours = null, log = () => {}, now = Date.now }) 
     const out = new Map(), ids = [...new Set((intentIds || []).map(N).filter(Boolean))];
     if (!reader || !reader.id || !ids.length) return out;
     let notes = [];
-    try { notes = await pms.notesOf(LIST, ids.flatMap(id => older.marks('intent', id))); } catch (e) { return out; }
+    try { notes = await pms.notesOf(LIST, ids.map(id => 'intent:' + id)); } catch (e) { return out; }
     const mineOnly = new Map(), names = new Map();
     for (const nt of notes) {
       if (!mineOnly.has(nt.conn)) { const r = await pms.reach(nt.conn).catch(() => null); mineOnly.set(nt.conn, r && N(r.conn.creator) === N(reader.id) ? r : null); }
       const r = mineOnly.get(nt.conn); if (!r) continue;
-      let j = null; try { j = older.read(JSON.parse(nt.text)); } catch (e) { j = null; }
+      let j = null; try { j = JSON.parse(nt.text); } catch (e) { j = null; }
       if (!j || !j.intent || !j.says) continue;
       if (!names.has(N(j.model))) names.set(N(j.model), await entity(j.model));
       const m = names.get(N(j.model)), list = out.get(N(j.intent)) || [];
@@ -326,15 +325,15 @@ module.exports = ({ q, pms, pub, ours = null, log = () => {}, now = Date.now }) 
 
   // Every proposal that waits for this member, whichever answer carries it: Map(intent → its rows, as above), the newest answer first
   async function waiting(reader) {
-    const ids = []; if (reader && reader.id && pms.notesFor) for (const nt of await pms.notesFor(LIST, reader.id)) { let j = null; try { j = older.read(JSON.parse(nt.text)); } catch (e) { continue; } if (j && j.intent && j.s === STATE.waiting && !ids.includes(N(j.intent))) ids.push(N(j.intent)); }
+    const ids = []; if (reader && reader.id && pms.notesFor) for (const nt of await pms.notesFor(LIST, reader.id)) { let j = null; try { j = JSON.parse(nt.text); } catch (e) { continue; } if (j && j.intent && j.s === STATE.waiting && !ids.includes(N(j.intent))) ids.push(N(j.intent)); }
     const all = await asked(reader, ids.slice(0, 60)); return new Map(ids.map(id => [id, (all.get(id) || []).filter(x => x.can)]).filter(([, list]) => list.length));
   }
   // The member who asked approves or declines one proposal of an answer. Approved, it is carried out now.
   async function decide(me, { intent, n, approve }) {
     if (!me || !me.id) throw new Say(Sx('SaySignInFirst', "Sign in first"));
-    const notes = await pms.notesOf(LIST, older.marks('intent', intent));
+    const notes = await pms.notesOf(LIST, ['intent:' + N(intent)]);
     let hit = null;
-    for (const nt of notes) { let j = null; try { j = older.read(JSON.parse(nt.text)); } catch (e) { j = null; } if (j && N(j.intent) === N(intent) && N(j.i) === N(n)) { hit = { nt, j }; break; } }
+    for (const nt of notes) { let j = null; try { j = JSON.parse(nt.text); } catch (e) { j = null; } if (j && N(j.intent) === N(intent) && N(j.i) === N(n)) { hit = { nt, j }; break; } }
     const r = hit ? await pms.reach(hit.nt.conn).catch(() => null) : null;
     if (!hit || !r || N(r.conn.creator) !== N(me.id)) throw new Say(Sx('SayThatProposalIsNotThere', "That proposal is not there"));
     const { nt, j } = hit;

@@ -10,9 +10,8 @@
 // (@EmailAddress and @Phone to begin with). Nothing else: which fields are unique is read from those follows, so a field
 // that follows it later is unique from then on, and one that stops following it is not.
 //
-// A value is compared in one form: a phone number by its digits (a North American one with its 1, so 604 555 0123,
-// 1 604 555 0123 and +1 (604) 555-0123 are one number), everything else by its letters with capitals and outer spaces
-// aside. Values that overlap already are found for an administrator (overlaps) and gone through in Duplicate Contacts
+// A value is compared in one form: a phone number as sitekey.js writes it (604 555 0123, 1 604 555 0123 and
+// +1 (604) 555-0123 are one number), everything else by its letters with capitals and outer spaces aside. Values that overlap already are found for an administrator (overlaps) and gone through in Duplicate Contacts
 // (apps/7704966.js), where a group is merged only when he presses for it ("Before doing so, just give me a list of those
 // entities that overlap in this way, so I can approve their merger into their most prominent entity that has the most links").
 //
@@ -20,7 +19,7 @@
 // person, such as two guests booked through one office line. On the ledger it is a Block of @UniquePerEntity by that entity,
 // written by the administrator who said so: exclusion by blocking, as everywhere on Mench. An entity set apart is left out
 // of the overlaps, so it is never offered for a merge again; take the block back and it is counted again.
-const mench = require('./ledger');
+const mench = require('./ledger'), sitekey = require('./sitekey');
 const together = require('./together');
 const Sx = require('./say');
 const { made } = require('./memory');
@@ -28,16 +27,10 @@ const { made } = require('./memory');
 const { FOLLOW, BLOCK, PHONE, EMAIL } = require('./ids');
 const N = Number;
 
-// the one form a value is compared in ('' for nothing, and for a value still encrypted)
-const keyOf = (field, value) => {
-  const v = String(value ?? '').trim();
-  if (!v || v.startsWith('enc:')) return '';
-  if (N(field) === PHONE) { const d = v.replace(/\D/g, ''); return d.length === 10 ? '1' + d : d; }
-  return v.toLowerCase();
-};
-// the same form, worked out by the ledger's own database (f: the field, v: the value)
-const KEY = (f, v) => `(CASE WHEN ${f} = ${PHONE} THEN (CASE WHEN length(regexp_replace(${v}, '\\D', '', 'g')) = 10 THEN '1' ELSE '' END) || regexp_replace(${v}, '\\D', '', 'g') ELSE lower(btrim(${v})) END)`;
-const LIVE = l => `${l}.entity_out IS NOT NULL AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL AND ${l}.value IS NOT NULL AND left(${l}.value, 4) <> 'enc:'`;
+// the one form a value is compared in, however it is typed, and the same of one on the ledger: an email and a phone are kept there in the plain form of sitekey.js
+const PLAIN = { [EMAIL]: sitekey.email, [PHONE]: sitekey.phone }, KEY = v => `lower(btrim(${v}))`;
+const keyOf = (field, value) => { const v = String(value ?? '').trim(); return ((PLAIN[N(field)] && PLAIN[N(field)](v)) || v).toLowerCase(); };
+const LIVE = l => `${l}.entity_out IS NOT NULL AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL AND ${l}.value IS NOT NULL`;
 
 module.exports = ({ pool, q, born, log = () => {} }) => {
   const idOf = async () => N(await born.idOf(q, 'UniquePerUser').catch(() => 0)) || 0;
@@ -53,7 +46,7 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
     if (!(await fields()).has(N(field))) return 0;
     const k = keyOf(field, value);
     if (!k) return 0;
-    const [r] = await mench.links(run, { entity_in: N(field), entity_out: { not: N(entity) }, if: `${LIVE('l')} AND ${KEY('l.entity_in', 'l.value')} = :k`, given: { k } }, 'l.entity_out AS id', 'l.id', 1);
+    const [r] = await mench.links(run, { entity_in: N(field), entity_out: { not: N(entity) }, if: `${LIVE('l')} AND ${KEY('l.value')} = :k`, given: { k } }, 'l.entity_out AS id', 'l.id', 1);
     return r ? N(r.id) : 0;
   }
   // The same, as what the member is told: '' when the value is free. The value itself is never said back.
@@ -95,7 +88,7 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
     if (!ids.length) return { fields: [], groups: [] };
     const aside = [...await apart()];
     const named = new Map((await mench.entities(q, { id: ids }, 'id, handle, name')).map(f => [N(f.id), { handle: f.handle, name: f.name || f.handle }]));
-    const rows = await q(`WITH c AS (SELECT l.entity_in AS field, l.entity_out AS id, ${KEY('l.entity_in', 'l.value')} AS k FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND ${LIVE('l')} AND l.entity_out <> ALL($2::bigint[]))
+    const rows = await q(`WITH c AS (SELECT l.entity_in AS field, l.entity_out AS id, ${KEY('l.value')} AS k FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND ${LIVE('l')} AND l.entity_out <> ALL($2::bigint[]))
       SELECT field, array_agg(DISTINCT id) AS ids FROM c WHERE k <> '' GROUP BY field, k HAVING count(DISTINCT id) > 1 LIMIT 5000`, [ids, aside]);
     const top = new Map(), find = x => { while (top.get(x) !== x) { top.set(x, top.get(top.get(x))); x = top.get(x); } return x; }, shared = new Map();
     for (const r of rows) {

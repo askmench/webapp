@@ -6,7 +6,7 @@
 
    What it is called here, and which chain says it. Which of them make a conversation new, and which are only shown in it, two lists on the ledger say
    (@ActionsThatCount, @ActionsOnlyShown): moving one from the one to the other is all it takes, and one that stands in neither is not shown
-     task      gave them a task                      =@ or _@ (given.js) at an intent that references @todo. Before that was how a task is given, any reference did
+     task      gave them a task                      +@ or _@ (given.js) at an intent that references @todo
      sign      asks them to sign                     any other reference to them, where the intent asks for a signature
      mention   named them                            any other reference to them. Not a message of a chat, nor what a connection brought in, nor what an AI feature kept
      reply     answered an intent of theirs          or commented on a task that is theirs to do. One that names them too is told once, as this
@@ -31,15 +31,15 @@ const N = Number, ids$ = list => `'{${[...list].map(N).filter(Boolean).join(',')
 const AT = a => `${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`, BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;      // a reference of an intent to an entity; a link between two entities
 const KEEP = 600000;                                          // how long what was read for a member is added to, before it is read whole again
 
-module.exports = ({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people, social, menu, aiSets, stops = async () => [], runs = async () => [], ruleFrom = 0 }) => {
+module.exports = ({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people, social, menu, aiSets, stops = async () => [], runs = async () => [] }) => {
   // the references that put somebody on an intent, and the ones among them that give a task
   const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()], GIVES = () => given.TYPES();
   const known = () => made('what Messages reads of what was done', async () => {
-    const STATES = require('./3900164.pmsmodel').TASK.states, at = await born.idsOf(q, ['todo', 'DueDate', ...STATES, 'CompletedTasks', 'AgreementSign', 'PMSMessageAt', 'PMSRecordPrint', 'AIFeatures', 'UnassignedTasks', 'ActionsThatCount', 'FailedAnswer', 'ToBeErased', 'PMSChanges']);
+    const STATES = require('./3900164.pmsmodel').TASK.states, at = await born.idsOf(q, ['todo', 'DueDate', ...STATES, 'CompletedTasks', 'AgreementSign', 'PMSMessageAt', 'PMSRecordPrint', 'AIFeatures', 'ActionsThatCount', 'FailedAnswer', 'ToBeErased', 'PMSChanges']);
     const under = async id => (id ? await mench.links(q, { entity_in: id, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out AS id') : []).map(r => N(r.id));
     const states = STATES.map(s => N(at[s.toLowerCase()])).filter(Boolean), done = (await under(at.completedtasks)).filter(id => states.includes(id)), [first] = at.actionsthatcount ? await mench.chains(q, { id: at.actionsthatcount }, 'floor(extract(epoch FROM time))::bigint AS s') : [];
     return { todo: N(at.todo) || 0, due: N(at.duedate) || 0, states, done: done.length ? done : states.slice(2), sign: N(at.agreementsign) || 0, brought: [at.pmsmessageat, at.pmsrecordprint].map(N).filter(Boolean), kept: await under(at.aifeatures),
-      fresh: N(ruleFrom) || N(at.unassignedtasks) || 0, since: N(at.actionsthatcount) || 0, sinceAt: first ? N(first.s) : 0, missed: N(at.failedanswer) || 0, erased: N(at.tobeerased) || 0, changes: N(at.pmschanges) || 0 };
+      since: N(at.actionsthatcount) || 0, sinceAt: first ? N(first.s) : 0, missed: N(at.failedanswer) || 0, erased: N(at.tobeerased) || 0, changes: N(at.pmschanges) || 0 };
   });
   /** Which kinds count as new, and which are only shown, as the ledger lists them today */
   const levels = async () => { const of = async h => new Set((((await menu(h)) || {}).kids || []).map(x => x.key).filter(Boolean)); return { counts: await of('ActionsThatCount'), shows: await of('ActionsOnlyShown') }; };
@@ -71,9 +71,9 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people, so
     return out;
   }
   // The tasks put in these spaces by somebody else that nobody was given as they were written: one line each, in the space's conversation
-  const freeOnes = (k, me, since, places) => (k.todo && k.fresh && places.length ? q(`SELECT DISTINCT ON (c.intent_in) c.id, 'free' AS kind, p.creator AS line, p.creator AS by, NULL::bigint AS whom, c.intent_in AS intent, c.entity_in AS about, NULL::text AS said, c.type AS how
+  const freeOnes = (k, me, since, places) => (k.todo && places.length ? q(`SELECT DISTINCT ON (c.intent_in) c.id, 'free' AS kind, p.creator AS line, p.creator AS by, NULL::bigint AS whom, c.intent_in AS intent, c.entity_in AS about, NULL::text AS said, c.type AS how
       FROM mench.links t JOIN mench.intents p ON p.id = t.intent_in JOIN mench.chains c ON c.intent_in = p.id AND c.entity_in = ANY($3::bigint[]) AND ${AT('c')} AND c.id > $2
-      WHERE t.entity_in = ${k.todo} AND ${AT('t')} AND t.intent_in >= ${k.fresh} AND p.creator <> $1
+      WHERE t.entity_in = ${k.todo} AND ${AT('t')} AND p.creator <> $1
         AND NOT EXISTS (SELECT 1 FROM mench.chains g JOIN mench.chains b ON b.id = p.id AND b.time = g.time WHERE g.intent_in = p.id AND g.type = ANY(${ids$(GIVES())}) AND g.entity_in IS NOT NULL)      -- (written in one change with the task: given from the first)
       ORDER BY c.intent_in, c.id`, [me.id, since, places]) : []);
 
@@ -99,7 +99,7 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people, so
       if (r.kind === 'like' && (!on || !on.may)) continue;
       if (mine && models.has(r.whom) && ['named', 'reply'].includes(r.kind)) continue;      // (what they asked it: a message)
       if (r.kind === 'named') {
-        const task = !!p && p.refs.includes(k.todo), gives = GIVES().includes(r.how) || r.intent < k.fresh;
+        const task = !!p && p.refs.includes(k.todo), gives = GIVES().includes(r.how);
         if (isChat(p, models)) continue;                    // (a task sent to a chat is a message of it)
         if (task && gives) { r.kind = 'task'; r.by = r.line; } else if (answers.has(r.intent) || (models.has(r.by) && !else$.has(r.intent))) continue; else r.kind = p.refs.includes(k.sign) ? 'sign' : 'mention';
         if (mine ? r.by !== me.id : r.by === me.id) continue;

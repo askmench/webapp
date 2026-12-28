@@ -119,27 +119,6 @@ test('a run cut off after its first view is closed with what it had done, and wh
   assert.deepStrictEqual([loops.isStarted(loops.STARTED), loops.isStarted(sent), loops.isStarted({ value: null })], [true, false, false]);
 });
 
-test('a loop\'s answer is emailed where its intent references @EmailAnswer; no word of a loop written since asks for it', () => {
-  const mailer = 5000;                                       // the number of @EmailAnswer on the ledger
-  assert.strictEqual(loops.emails({ referenced: true, intent: 6000, mailer, words: '' }), true, 'the reference asks');
-  assert.strictEqual(loops.emails({ referenced: true, intent: 4000, mailer, words: 'tell me the numbers' }), true, 'in an older loop too');
-  assert.strictEqual(loops.emails({ referenced: false, intent: 6000, mailer, words: 'Email me a report every Monday' }), false, 'a loop written after the command: its words ask for nothing');
-  assert.strictEqual(loops.emails({ referenced: false, intent: 5001, mailer, words: 'email' }), false);
-});
-test('a loop written before @EmailAnswer was is read as it was written: by the word email among its writer\'s own words', () => {
-  const mailer = 5000;
-  for (const words of ['Email me a report', 'send an e-mail to the team', 'what was emailed last week', 'Emails for everyone'])
-    assert.strictEqual(loops.emails({ referenced: false, intent: 4000, mailer, words }), true, words);
-  for (const words of ['Tell me the numbers', 'the mailbox is full', 'emailer', ''])
-    assert.strictEqual(loops.emails({ referenced: false, intent: 4000, mailer, words }), false, words);
-  assert.strictEqual(loops.emails({ referenced: false, intent: '4000', mailer: '5000', words: 'email me' }), true, 'numbers as the ledger hands them');
-  // a ledger with no @EmailAnswer yet, or a loop with no number: nothing is read, nothing is sent
-  assert.strictEqual(loops.emails({ referenced: false, intent: 4000, mailer: 0, words: 'email me' }), false);
-  assert.strictEqual(loops.emails({ referenced: false, intent: 0, mailer, words: 'email me' }), false);
-  assert.strictEqual(loops.emails(), false);
-  assert.deepStrictEqual([loops.olderThan(4999, 5000), loops.olderThan(5000, 5000), loops.olderThan(5001, 5000)], [true, false, false]);
-});
-
 test('a loop is a loop of an app by the app\'s own entity, or by an entity that does the app\'s work in a loop', () => {
   assert.deepStrictEqual(loops.about('tasks'), ['tasks']);
   assert.deepStrictEqual(loops.about('AllModels'), ['AllModels', 'NewModels'], 'All Models names the loop that imports new models by @NewModels');

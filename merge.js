@@ -208,8 +208,8 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin = async ()
       // once, the first written
       let same = 0;
       if (unique.length) {
-        const twice = await run(`SELECT id FROM (SELECT l.id, row_number() OVER (PARTITION BY l.entity_in, ${KEY('l.entity_in', 'l.value')} ORDER BY l.id) AS k FROM mench.links l
-          WHERE l.entity_out = $1 AND l.entity_in = ANY($2::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL AND left(l.value, 4) <> 'enc:') x WHERE k > 1`, [N(b.id), unique]);
+        const twice = await run(`SELECT id FROM (SELECT l.id, row_number() OVER (PARTITION BY l.entity_in, ${KEY('l.value')} ORDER BY l.id) AS k FROM mench.links l
+          WHERE l.entity_out = $1 AND l.entity_in = ANY($2::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL) x WHERE k > 1`, [N(b.id), unique]);
         for (const t of twice) await mench.takeBack(run, site.id, me.id, N(t.id));
         same = twice.length; chains += same;
       }

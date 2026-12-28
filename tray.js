@@ -48,17 +48,9 @@ module.exports = {
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    // what a connection holds lies locked (sitekey.js)
-    { handle: 'TestNothingSealed', was: 'Every value on the ledger reads as it was written', now: 'What {connections} hold lies locked' },
-    { handle: 'TestNothingSealed', was: 'Until 10 December 2026 some values were encrypted on the ledger. The server opened each one at its start and wrote it back as it reads; the member keys that opened them are deleted once none is left.',
-      now: 'The keys, the passwords and the tokens by which {connections} reach their services, older ones too: each lies locked, so that a copy of the database alone opens none of them. This counts the ones that do not.' },
-    { handle: 'TestSiteKeyReady', was: 'It never hides a value on the ledger, and is kept nowhere in the database.', now: 'What {connections} hold is locked with it. It is kept nowhere in the database.' },
-    { handle: 'TestPrivate', was: 'Whether what is private stays private now that every value is written as it reads: nothing is encrypted, and what is nobody else\'s to see is never shown.', now: 'Whether what is private stays private: what {connections} hold lies locked, and what is nobody else\'s to see is never shown.' },
-    { handle: 'PMSCredentials', was: 'and what a member enters is kept as a private value.', now: 'and what {a member} enters is kept locked, as {a private value}.' },
-    { handle: 'PMSAccessToken', was: 'It is kept on the connection as a private value and used until it ends.', now: 'It is kept on the {connection}, locked, and used until it ends.' },
-    { handle: 'AIAPIKey', was: 'then kept as a private value: never shown again,', now: 'then kept locked, as {a private value}: never shown again,' },
-    { handle: 'PMSWebhook', was: 'with the key its calls are signed with: a private value.', now: 'with the key its calls are signed with: {a private value}, and locked.' },
-    { intent: 'KeepPrivateWhatIsPrivate', was: 'A key is never shown again, to you included.', now: 'The key of {a connection} is locked, and never shown again, to you included.' },
+    // two loops from before there was an entity for it say with a reference what they said in words: that the answer is emailed and given the numbers of Stats, and what a cleaning is called
+    { intent: 'MondayChainReport', was: '\n:@SuperpowerOfIdeation', now: '\n@EmailAnswer\n@stats\n:@SuperpowerOfIdeation' },
+    { intent: 'SyncCheckoutCleaningTasksRelated', was: 'Task title: "{guest_name} Checkout Clean {property_nickname}"', now: '@CheckoutTaskTitle {guest_name} Checkout Clean {property_nickname}' },
     // what a left menu is, whose it is and what stands in it (leftmenu.js)
     { handle: 'LeftMenu', was: "The menu at the left of every page: its entries and its buttons, in order. An entry is an app with a view, something to open: a connector, a skill or a loop alone is in no menu. What the link that places one says: nothing, it is in the menu of everyone who can open it; follow, of a member who follows it and of everyone on a site that follows it; no bar, left out of the bar at the bottom of a phone; profile, the member's own profile; button, the big button under the menu (with visitor, the one a visitor sees; with admin, the second one, for every member who may open its app); fold, the control that folds the menu; foot, listed at its foot.",
       now: "The {left menu} of everyone whose {site} or {space} has none of its own. What stands under it, in order, is the menu: its {apps}, then its {widgets}. {An app} needs {a view}, something to open: {a connector}, {a skill} or {a loop} alone is in no menu. {Members} pin {apps}, {intents} and {entities} over the one they have, and sort them all." },

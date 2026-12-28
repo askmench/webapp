@@ -14,7 +14,6 @@
 //                   for whoever has the task. Whoever they give it to is one of the people of its space.
 //                   The intent itself (its words) is changed by its creator and by the members it names with _@, who
 //                   are its admins: so being given a task is being made an admin of it.
-//                   A task written before this rule keeps the people it named in any way, until one of them changes it.
 //   its space        a space it references (spaces.js): a task is its people's, and of those of the spaces above it. when it is due  the value of its link to @DueDate, written in the intent as "@DueDate 2026-12-31" or, with an hour,
 //                   "@DueDate 2026-12-31 17:00". @StartAfter is written the same way: the task is not to be started before it
 //   its time        every stretch of time a member spent on it is an entity of its own, placed under @TimeTracking: see
@@ -77,7 +76,7 @@ const closed = (lines, names) => lines.map(l => { const r = refOf(l); return r &
 const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.toLowerCase(), r.handle])); return sent.map(h => there.get(h.toLowerCase())).filter(Boolean); };
 
 const MAY = require('../numbers')({ made: 'TasksAndCommentsAnHour', set: 'ChangesOfTasksAnHour', listed: 'TasksInAList', steps: 'StepsReadOfATask', deep: 'LevelsOfSteps', text: 'CharactersInAMessage' });
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, after, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], superOf = async () => false, spaceOrder = async () => [], source, read, ruleFrom = 0, IS_FILE = null, readers = null }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, after, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], superOf = async () => false, spaceOrder = async () => [], source, read, IS_FILE = null, readers = null }) => {
   const { Say, Refuse } = pub;
   const N = Number;
   const CHOICE_MARKS = [ID.SINGLE, ID.MULTI];         // @SingleChoice and @MultipleChoice: an intent that asks to pick
@@ -105,7 +104,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // the entities this app reads, found by the handles they were born with (registry.js writes them), so renaming one moves nothing
   const ids = () => made('the entities of Tasks', async () => {
-    const want = ['todo', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks', 'UnassignedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount'], got = await idsOf(q, want);
+    const want = ['todo', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount'], got = await idsOf(q, want);
     const missing = want.map(h => h.toLowerCase()).filter(h => !got[h]);
     if (missing.length) for (const r of await mench.entities(q, { named: missing, by: '1' }, 'lower(handle) AS h, min(id) AS id')) got[r.h] = Number(r.id);      // an entity written by hand is found by the handle it has today
     const k = { todo: got.todo, due: got.duedate, state: {} };
@@ -118,7 +117,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const ty = (await pub.types(q)).byId.get(given.WORK); given.now.mark = ty && ty.prefix && ty.sign === '@' ? ty.prefix + '@' : given.MARK;
     k.perStart = got.viewperstart || 0;                             // a to-do that is done again from every start (see "its steps")
     k.minFiles = got.minfilecount || 0;                             // how many files a step that asks for them needs at least (asksOf)
-    k.fresh = N(ruleFrom) || got.unassignedtasks || 0;              // a task written after this entity was is given only to the members it names with _@ (ruleFrom: a local check says from which intent instead)
     k.time = got.timetracking && got.timetracked && got.timestarted && got.timeended ? { list: got.timetracking, link: got.timetracked, from: got.timestarted, to: got.timeended } : null;
     k.stateIds = STATES.map(s => k.state[s]);
     k.stateOf = new Map(STATES.map(s => [k.state[s], s]));
@@ -343,23 +341,16 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
   const endStretch = async (run, site, me, k, stretch, at) => { await mench.write(run, site.id, me.id, INCLUDE, { entity_in: k.time.to, entity_out: stretch.id, value: at }); return 1; };
 
-  // Who a task is given to: the members it names with +@ or _@ (given.js), and nobody else. A task written before that rule (before
-  // @UnassignedTasks was on the ledger) that names nobody with _@ keeps the people it named in any way, as it did.
+  // Who a task is given to: the members it names with +@ or _@ (given.js), and nobody else. `admins`: those named _@, who may also change its words
   //   named: its references that put an entity on it; folk: which of those entities are members
-  const givenTo = (named, intentId, folk, k) => {
-    const by = types => [...new Set(named.filter(x => types.includes(N(x.type))).map(x => N(x.entity_in)).filter(id => folk.has(id)))];
-    const admins = by([GRANT]), has = by(given.TYPES()), old = !k.fresh || N(intentId) < k.fresh;      // admins: those named _@, who may also change its words
-    return { admins, who: has.length || !old ? has : [...new Set(named.map(x => N(x.entity_in)).filter(id => folk.has(id)))] };
-  };
+  const givenTo = (named, folk) => { const by = types => [...new Set(named.filter(x => types.includes(N(x.type))).map(x => N(x.entity_in)).filter(id => folk.has(id)))]; return { admins: by([GRANT]), who: by(given.TYPES()) }; };
   // A member's own open tasks, in SQL: `col` is a task's id, `who` the member. The same rules as the list's: given to them
   // (givenTo), its latest state not one of those that are done, and not put away. What asks this is the calendar, for its
   // number and for what it shows. '' until the ledger holds what the app needs.
   async function mineOpen(col, who) {
     const k = await ids(); if (!k) return '';
-    const named = (a, types, w) => `EXISTS (SELECT 1 FROM mench.links ${a} WHERE ${a}.intent_in = ${col} AND ${a}.type = ANY('{${types.map(N).join(',')}}'::bigint[]) AND ${a}.entity_in ${w} AND ${a}.entity_out IS NULL AND ${a}.intent_out IS NULL)`;
-    const folk = `IN (SELECT mb.entity_out FROM mench.links mb WHERE mb.type = ${INCLUDE} AND mb.entity_in = ANY('{${(await members()).map(N).join(',')}}'::bigint[]) AND mb.entity_out IS NOT NULL AND mb.intent_in IS NULL AND mb.intent_out IS NULL)`;
     const closed = STATES.filter(isClosed).map(s => N(k.state[s]));
-    return `(${named('ga', given.TYPES(), '= ' + who)} OR (${col} < ${k.fresh ? N(k.fresh) : 'NULL'} AND ${named('gb', ASSIGN(), '= ' + who)} AND NOT ${named('gc', given.TYPES(), folk)}))
+    return `EXISTS (SELECT 1 FROM mench.links ga WHERE ga.intent_in = ${col} AND ga.type = ANY('{${given.TYPES().map(N).join(',')}}'::bigint[]) AND ga.entity_in = ${who} AND ga.entity_out IS NULL AND ga.intent_out IS NULL)
       AND coalesce((SELECT ts.entity_out FROM mench.links ts WHERE ts.intent_out = ${col} AND ts.intent_in = ${col} AND ts.type = ${LISTED} AND ts.entity_out = ANY(${`'{${k.stateIds.map(N).join(',')}}'::bigint[]`}) ORDER BY ts.id DESC LIMIT 1) <> ALL('{${closed.join(',')}}'::bigint[]), true)
       ${k.archive ? `AND NOT EXISTS (SELECT 1 FROM mench.links tr WHERE ${onList('tr', N(k.archive))} AND tr.intent_out = ${col} AND tr.intent_in = ${col})` : ''}`;
   }
@@ -387,7 +378,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // a space it is in, that this member opens or follows (read as it was held before the ledger was locked: spaces.js)
     const p = spaces.held(), theirs = ids.filter(id => p.byId.has(id)), { opens, runs } = spaces.stand(p, me.id), priv = refs.some(r => LIMITS.includes(N(r.type)));
     const [near] = theirs.some(id => opens.has(id)) ? [1] : theirs.length ? await mench.links(run, { type: FOLLOW, entity_out: me.id, entity_in: theirs, alone: true }, '1', '', 1) : [];
-    const { who, admins } = givenTo(named, intent.id, folk, k), mine = N(intent.creator) === me.id;
+    const { who, admins } = givenTo(named, folk), mine = N(intent.creator) === me.id;
     const s = { who, forMe: who.includes(me.id), admin: admins.includes(me.id), mine, circle: mine || ids.includes(me.id) || !!near, priv, kept: !folk.has(N(intent.creator)),
       space: theirs.length > 0, leads: refs.some(r => runs.has(N(r.entity_in)) && (!priv || LIMITS.includes(N(r.type)))) };
     return { ...s, may: rightsOf(s, me, await superOf(me)) };
@@ -424,7 +415,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const named = own.filter(x => ASSIGN().includes(N(x.type)));
       const wsRef = named.find(x => known.has(N(x.entity_in))), ws = wsRef ? known.get(N(wsRef.entity_in)) : null;
       // who it is given to: the members it names with _@. Nobody, and it is unassigned
-      const { who, admins } = givenTo(named, r.id, people, k);
+      const { who, admins } = givenTo(named, people);
       const st = states.get(String(r.id) + ':' + String(r.id)), stp = steps.get(String(r.id)) || { list: [], tasks: new Set(), shut: new Set() };
       // its steps: how many are done (a status DONE lists), of all of them
       const stepStates = stp.list.map(s => stepState(states, r.id, s, stp.tasks.has(s))), counted = stepStates.length, done = stepStates.filter(isClosed).length;
@@ -530,7 +521,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const tasks = shown.map(r => {
       const c = cards.get(String(r.id)) || {}, own = refsOf.get(String(r.id)) || [], st = states.get(String(r.id) + ':' + String(r.id));
       const valueOf = field => { const l = field ? own.find(x => N(x.entity_in) === N(field)) : null; return l ? when(l.value) : ''; };
-      const { who } = givenTo(own.filter(x => ASSIGN().includes(N(x.type))), r.id, folk, k);
+      const { who } = givenTo(own, folk);
       return { id: N(r.id), hashtag: r.hashtag, title: c.title || '', text: String(c.text || ''), time: c.time || null, author: entities.get(N(r.creator)) || null,
         due: valueOf(k.due), start: valueOf(k.start), firstDue: when(firstDue.get(String(r.id))), state: st ? st.state : 'Pending', closed: isClosed(st ? st.state : 'Pending'),
         stateAt: st ? st.at : null, stateBy: st ? entities.get(N(st.by)) || null : null, people: who.map(id => entities.get(id)).filter(Boolean), refs: [...new Set(own.map(x => N(x.entity_in)))] };
@@ -1167,8 +1158,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const plainly = new Set(lines.map(refOf).filter(r => r && !r.rest && r.mark === GIVE()[0]).map(r => r.handle));      // whoever had it without being its admin keeps it so
       lines = lines.filter(l => { const r = refOf(l); return !(r && !r.rest && MARKS().includes(r.mark) && touched.has(r.handle)); });
       // someone it is no longer given to, still named in its words in a way that would keep them on it: that is for whoever edits the intent
-      const words = lines.join('\n'), old = !k.fresh || N(intent.id) < k.fresh, givenIn = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[_|+]@' + h.replace(/[.]/g, '[.]') + '(?![A-Za-z0-9_])', 'i').test(text);
-      const still = gone.find(h => givenIn(words, h) || (old && !asked.length && namedIn(words, h)));
+      const words = lines.join('\n'), givenIn = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[_|+]@' + h.replace(/[.]/g, '[.]') + '(?![A-Za-z0-9_])', 'i').test(text);
+      const still = gone.find(h => givenIn(words, h));
       if (still) throw new Say(Sx('SayIsNamedInTheWordsOfTheTaskItselfOpenEditToTa1pa2', "@{} is named in the words of the {task} itself. Open {[Edit]} to take them out", still));
       for (const f of found) if (!givenIn(lines.join('\n'), f.handle.toLowerCase())) lines.push((N(f.id) === N(intent.creator) || plainly.has(f.handle.toLowerCase()) ? GIVE() : '_@') + f.handle);
       // a private task stays private when a line that limited it goes: to its author, who reads it anyway
@@ -1202,7 +1193,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const named = list => list.filter(l => l.entity_in && ASSIGN().includes(N(l.type))), b = named(before), w = named(want), all = [...new Set([...b, ...w].map(l => N(l.entity_in)))];
     if (!all.length) return;
     const folk = new Set((await mench.links(run, { type: INCLUDE, entity_in: await members(), entity_out: all, alone: true }, 'entity_out')).map(r => N(r.entity_out)));
-    const was = givenTo(b, intent.id, folk, k).who, now = givenTo(w, intent.id, folk, k).who;
+    const was = givenTo(b, folk).who, now = givenTo(w, folk).who;
     if ((was.length === now.length && was.every(id => now.includes(id))) || !was.length || was.includes(me.id)) return;
     throw new Say(Sx('SayOnlyThePeopleThisTaskIsGivenToAndWhoeverRuns42q1', "Only the people this {task} is given to, and whoever runs its {space}, change who it is given to. Leave their lines as they are, and the rest of your change can be saved"));
   }
