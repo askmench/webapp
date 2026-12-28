@@ -589,6 +589,8 @@
  "ChoicesOfAListInAForm": 500,
  "FilesAtAStepOfAForm": 10,
  "LinesOfAPartOfToday": 8,
+ "AnswersBeforeATopicGoesAlone": 10,
+ "PercentRightForATopicToGoAlone": 90,
  "PercentOfHomesThatSayAField": 60,
  "DaysAHomeFileStaysFresh": 180,
  "DaysOfQuestionsInAHomeFile": 90,

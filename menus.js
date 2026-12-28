@@ -62,8 +62,8 @@ const DEPTH = 3, WIDE = 60;                                  // how far under a 
 
 /* The apps with tabs, each with its row: a menu whose choices are apps, or parts of the app itself. What stands in one on the ledger decides what is a tab of what (apps/6287.js, page/start.js);
    where an app stands in two rows, the first named here is where its own address leads. The tabs of Apps are parts of one page, so nothing else is placed there */
-const ROWS = { listings: 'ListingsTabs', reservations: 'ReservationsViews', operations: 'OperationsTabs', financials: 'FinancialsTabs', people: 'PeopleTabs', messages: 'MessagesTabs', apps: 'AppsTabs' };
-const TAKES = new Set(Object.entries(ROWS).filter(([app]) => app !== 'apps').map(([, menu]) => low(menu)));
+const ROWS = { listings: 'ListingsTabs', reservations: 'ReservationsViews', operations: 'OperationsTabs', financials: 'FinancialsTabs', people: 'PeopleTabs', messages: 'MessagesTabs', genieai: 'GenieAITabs', apps: 'AppsTabs' };
+const TAKES = new Set(Object.entries(ROWS).filter(([app]) => app !== 'apps').map(([, menu]) => low(menu))), TABBED = new Set(Object.values(ROWS).map(low));
 
 // { the list's handle, in lower case: { its choice's handle: its key } }, and every handle the menus name
 const KEYS = {}, OWN = new Set(), NAMED = new Set(), VALUED = new Set(), ALL = new Set();
@@ -109,7 +109,7 @@ async function tree(q, { idsOf, include, apps = new Map(), tabs = new Map() }) {
 /* What the page is sent of them. A bar goes as it is. A menu goes in as few words as say it, since every page carries every
    menu: { h: its handle, n: its name, c: its icon, s: [entries], o: [the ones not in it now] }, an entry being [key, name] or
    [key, name, { c: an icon that is not the menu's, a: what it says of itself, where the page says it, h: the handle of an
-   entity the menu holds but was not made for it, s: what stands under it }]. An entity somebody placed there has no key and is
+   entity the menu holds but was not made for it, and of every tab of an app, s: what stands under it }]. An entity somebody placed there has no key and is
    not sent: a press on it could mean nothing. `menuNode` (page/start.js) opens it again. */
 function wire(trees) {
   const out = {}, plainly = /, a menu of the site\.$/;       // (a description that only says which menu the choice is of is not said)
@@ -120,7 +120,7 @@ function wire(trees) {
     const entry = (e, cover) => { const more = {}, kids = ROOTS.some(r => low(r) === e.k) ? [] : e.kids.filter(k => k.key !== undefined);      // (a menu that is a choice of another is sent once, as itself)
       if (e.cover && e.cover !== cover) more.c = e.cover;
       if (tips && e.about && !plainly.test(e.about)) more.a = e.about;
-      if (e.k && !OWN.has(e.k)) more.h = e.handle;
+      if (e.k && (!OWN.has(e.k) || TABBED.has(low(m)))) more.h = e.handle;      // (a tab has an address, written by its handle)
       if (kids.length) more.s = kids.map(k => entry(k, e.cover));
       return Object.keys(more).length ? [e.key, e.name, more] : [e.key, e.name]; };
     const s = n.kids.filter(e => e.key !== undefined).map(e => entry(e, n.cover)), o = (n.off || []).map(e => entry(e, n.cover));

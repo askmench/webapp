@@ -1,5 +1,5 @@
   /* Genie AI (apps/7704294.js): "a portal, similar to how you see an entity interface for ChatGPT or Claude, where you have this
-     chat interface". Four parts, a tab each:
+     chat interface". Four parts, a tab each (partAt, page/start.js), and Genie Scorecard beside them, an app of its own (apps/7970735.page.js):
        the chat          the member asks as a guest would, about a property of the space and, where they choose one, a
                          stay of it. Each answer says the skill it went by and how sure it is, or that no skill fits, with
                          a way to add one. A chat is kept, and the earlier ones are a press away
@@ -9,7 +9,7 @@
                          write one, choose one it has, or take one out; and the facts its skills work with (apps/7704294.wants.js)
        how it works      who reads for the member, whether guests' messages are read by themselves (an AI feature of
                          theirs), and, for whoever runs the space, whether Genie AI sends by itself and how sure it must be */
-  const ga = { space: '', tab: 'chat', listing: '', stay: '', stays: null, chat: '', turns: [], busy: false, data: null, hot: -1, text: '', wants: null };
+  const ga = { space: '', listing: '', stay: '', stays: null, chat: '', turns: [], busy: false, data: null, hot: -1, text: '', wants: null };
   const gaText = t => esc(t || '').replace(/\n/g, '<br>');
   views.genieai = async () => {
     document.title = W('GenieAI') + ' | ' + SITE.name;
@@ -24,13 +24,11 @@
     else if (ga.chat) { ga.chat = ''; ga.turns = []; }
     if (ga.listing && !r.listings.some(l => l.h === ga.listing)) { ga.listing = ''; ga.stay = ''; ga.stays = null; }
     if (ga.listing && ga.stays === null) gaStays();
-    if (ga.tab === 'how') gaTells();
-    if (ga.tab === 'wants') gaWants();
-    const on = k => ' data-gatab="' + k + '"' + (ga.tab === k ? ' aria-current="page"' : '');
-    // the tabs are the ledger's (@GenieAITabs, menus.js): its entries in the order of its followers, each under its own name
-    const tabs = '<nav class="chips gatabs">' + menuChoices('GenieAITabs').map(e => '<a href="#"' + on(e.key) + '>' + esc(e.name) + (e.key === 'waiting' && r.waiting.length ? ' <i>' + n(r.waiting.length) + '</i>' : '') + '</a>').join('') + '</nav>';
+    const tab = partAt('genieai'); partNums.waiting = r.waiting.length;
+    if (tab === 'how') gaTells();
+    if (tab === 'wants') gaWants();
     const pick = r.spaces.length > 1 ? '<select class="field gaspace" data-gaspace aria-label="' + Hx('SaySpace', "{Space}") + '">' + r.spaces.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.space ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '';
-    return appHead('GenieAI') + '<div class="pf ex sk ga">' + tabs + (pick ? '<div class="gabar">' + pick + '</div>' : '') + (ga.tab === 'waiting' ? gaWaiting(r) : ga.tab === 'how' ? gaHow(r) : ga.tab === 'wants' ? '<div class="gawants" id="gawants">' + (ga.wants && ga.wants.space === r.space ? gaTree(ga.wants) : '<p class="dim">' + Hx('SayReading92hy', "Reading…") + '</p>') + '</div>' : gaChat(r)) + '</div>';
+    return appHead('GenieAI', pick) + '<div class="pf ex sk ga">' + (tab === 'waiting' ? gaWaiting(r) : tab === 'how' ? gaHow(r) : tab === 'wants' ? '<div class="gawants" id="gawants">' + (ga.wants && ga.wants.space === r.space ? gaTree(ga.wants) : '<p class="dim">' + Hx('SayReading92hy', "Reading…") + '</p>') + '</div>' : gaChat(r)) + '</div>';
   };
   const gaTitle = h => { const l = ga.data && ga.data.listings.find(x => x.h === h); return l ? l.t : ''; };
   const gaDay = d => { if (!d) return ''; const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }); };
@@ -121,13 +119,14 @@
       + '<p class="gawgo"><span class="exsay" data-gawsay role="status" hidden></span><button type="button" class="btn small line" data-gawdrop>' + Hx('SaySetAside', "Set aside") + '</button><button type="button" class="btn small" data-gawsend>' + icon('paper-plane') + ' ' + Hx('SaySendToTheGuest', "Send to the {guest}") + '</button></p></li>').join('') + '</ul>';
   }
   function gaHow(r) {
-    const p = r.spaces.find(x => x.handle === r.space) || {}, a = r.auto || { on: false, sure: 85 };
+    const p = r.spaces.find(x => x.handle === r.space) || {}, a = { on: false, sure: 85, topics: [], ...r.auto };
     const reads = !r.reader ? '<p>' + Hx('SayNoAIModelIsConnectedWithYourOwnKeyYetSoGenie859k', "No {AI model} is connected with your own key yet, so {Genie AI} cannot answer. Connect one in {Connectors}.") + '</p>'
       : r.reader.on ? '<p><b>' + Hx('SayOn2x70', "On.") + '</b> ' + Hx('SayReadsEachNewMessageOfAGuestOfAListingGenieIs7v3l', "{} reads each new {message} of {a guest} of {a listing} {Genie} is on for, once the {guest} has stopped writing, and drafts the answer. Each {message} is one question to it, paid with your own key. Turn it off, or choose another {model}, under {AI Features} in {AI Settings}.", esc(r.reader.name)) + '</p>'
       : '<p><b>' + Hx('SayOff4w0k', "Off.") + '</b> ' + Hx('SayGenieAIReadsNoGuestMessageByItselfToStartItT0dad', "{Genie AI} reads no {guest} {message} by itself. To start it, turn on {Genie Guest Replies} under {AI Features} in {AI Settings} and choose the {model} that reads: each {message} is one question to it, paid with your own key. The chat here works either way.") + '</p>';
     const sends = r.can.set ? '<label class="skopt"><input type="checkbox" data-gaauto' + (a.on ? ' checked' : '') + '><span>' + Hx('SayGenieAISendsItsAnswerToTheGuestByItselfIn9xp5', "{Genie AI} sends its answer to the {guest} by itself in {}", (esc(p.name || ''))) + '</span></label>'
         + '<label class="gasure"><span>' + Hx('SayWhenItIsAtLeast0eyf', "when it is at least") + '</span><input class="field" type="number" min="50" max="100" step="1" value="' + esc(a.sure) + '" data-gasure><span>' + Hx('SaySure7c7f', "% sure") + '</span></label>'
         + '<p class="gawgo"><span class="exsay" id="gaautosay" role="status" hidden></span><button type="button" class="btn small" data-gaautosave>' + Hx('SaySave', "Save") + '</button></p>'
+        + (a.on ? '' : '<p>' + (a.topics.length === 1 ? Hx('Say1TopicGoesOutAlone65ys', "1 topic goes out alone.") + ' ' : a.topics.length ? Hx('SayTopicsGoOutAlone2o7y', "{} topics go out alone.", n(a.topics.length)) + ' ' : '') + Hx('SaySaysHowOftenItWasRightTopicByTopicAndLetsOne7v48', "{} says how often it was right, topic by topic, and lets one topic out alone.", '<a href="' + esc(urlOf('geniescorecard')) + '">' + esc(W('GenieScorecard')) + '</a>') + '</p>')
       : '<p>' + (a.on ? Hx('SayOnInWhenItIsAtLeastSure6qod', "On in {}, when it is at least {}% sure.", (esc(p.name || '')), n(a.sure)) : Hx('SayOffIn1jgt', "Off in {}.", (esc(p.name || '')))) + ' ' + Hx('SayOnlyWhoeverRunsTheSpaceChangesThis13hy', "Only whoever runs the {space} changes this.") + '</p>';
     return '<div class="gahow"><section><h3>' + Hx('SayHowGenieAIAnswers468l', "How {Genie AI} answers") + '</h3><p>' + Hx('SayItReadsAGuestsMessageWorksOutWhatTheyWantAnd90ir', "It reads {a guest}'s {message}, works out what they want, and looks for the one {skill} of this {space} that answers it, among those in force for the {listing}. Where one does, it writes the {reply} from that {skill} and from what is known of the {listing} and the stay, and says how sure it is. Where none does, it writes nothing, and the {conversation} stays pending for a person.") + '</p>'
       + '<p>' + Hx('SayWhatItIsToldDependsOnTheGuestWhoeverAsksIsTo386q', "What it is told depends on the {guest}. Whoever asks is told what the {listing} says of itself, and the dates they asked about. {A guest} with a confirmed {reservation} is told that {reservation} and the address, until the stay is over. How to get in is told only shortly before a confirmed stay and until it ends.") + '</p><div id="gaalways"></div><p><a href="' + esc(urlOf('skills')) + '">' + Hx('SayOpenSkills9qlo', "Open {Skills}") + '</a></p></section>'
@@ -224,8 +223,6 @@
   });
   document.addEventListener('click', async e => {
     if (!e.target.closest || !document.querySelector('.pf.ga')) return;
-    const tab = e.target.closest('[data-gatab]');
-    if (tab) { e.preventDefault(); gaKeep(); ga.tab = tab.dataset.gatab; return render(); }
     const chat = e.target.closest('[data-gachat]');
     if (chat) { e.preventDefault(); gaKeep(); ga.chat = chat.dataset.gachat; ga.turns = []; return render(); }
     if (e.target.closest('[data-ganew]')) { e.preventDefault(); ga.chat = ''; ga.turns = []; ga.text = ''; return render(); }

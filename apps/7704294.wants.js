@@ -119,7 +119,7 @@ module.exports = ({ q, pub, born, skills, limits = [], byWhom, tells = async () 
     if (F.length && ls.length) for (const r of await mench.links(q, { type: INCLUDE, entity_in: F.map(f => f.id), entity_out: [...new Set(ls)], value: mench.SOME, creator: [...p.runners, ...p.conns].map(N), alone: true }, 'DISTINCT l.entity_in, l.entity_out')) homes.set(N(r.entity_in), (homes.get(N(r.entity_in)) || 0) + 1);
     return { ok: true, ready: !!(await ids()).wants, space: p.handle, can: !!p.runs, loading: p.listings === null || undefined,
       wants: T.map(w => { const own = (byWant.get(w.id) || []).sort((a, b) => N(b.version || b.id) - N(a.version || a.id)), g = general.get(w.id);
-        return { tag: w.tag, name: w.name, says: w.says, depth: w.depth, group: T.some(x => x.up === w.id) || undefined, own: w.own, by: own.map(s => ({ ...chip(s), put: s.put.includes(w.id) || undefined, old: s.scope.every && g && g.skill.id !== s.id && g.from === w.id ? true : undefined })), above: g && g.from !== w.id ? chip(g.skill) : undefined }; }),
+        return { id: w.id, tag: w.tag, name: w.name, says: w.says, depth: w.depth, group: T.some(x => x.up === w.id) || undefined, own: w.own, by: own.map(s => ({ ...chip(s), put: s.put.includes(w.id) || undefined, old: s.scope.every && g && g.skill.id !== s.id && g.from === w.id ? true : undefined })), above: g && g.from !== w.id ? chip(g.skill) : undefined }; }),
       free: list.filter(s => !s.wants.length).map(s => ({ tag: s.hashtag, name: s.name })).sort((a, b) => a.name.localeCompare(b.name)),
       facts: F.map(f => ({ handle: f.handle, name: f.name, about: f.about, value: said.get(f.id) || '', homes: homes.get(f.id) || 0 })), at };
   }

@@ -5470,7 +5470,7 @@ ul:has(.tdat:not(:empty)) > .tdrow { grid-template-columns: 66px minmax(0, 1fr) 
 .rp .rpch { font-weight: 600; font-variant-numeric: tabular-nums; } .rp .rpch.up { color: var(--green); } .rp .rpch.down { color: var(--red); } .rp > .hint.pad { padding-top: 14px; }
 .rp .rptable { width: 100%; border-collapse: collapse; font-size: 14px; } .rp .rptable :is(th, td) { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; font-variant-numeric: tabular-nums; } .rp .rptable tbody tr:hover { background: var(--hover); }
 .rp .rptable thead th { color: var(--muted); font-size: 12.5px; font-weight: 600; } .rp .rptable tr > :first-child { padding-left: 16px; text-align: left; font-weight: 600; } .rp .rptable tr > :last-child { padding-right: 16px; } .rp .rptable :is(small) { display: block; color: var(--muted); font-size: 12.5px; font-weight: 400; } .rp .rptable .rp-income { font-weight: 600; }
-.rp .rptable :is(button, a) { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .rp .rptable :is(button, a):hover { text-decoration: underline; } .rpfull { display: inline-grid; grid-template-columns: 38px minmax(60px, 110px); align-items: center; gap: 8px; } .rpfull .pcb { margin: 0; }
+.rp .rptable :is(button:not(.lmesw), a) { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .rp .rptable :is(button:not(.lmesw), a):hover { text-decoration: underline; } .rpfull { display: inline-grid; grid-template-columns: 38px minmax(60px, 110px); align-items: center; gap: 8px; } .rpfull .pcb { margin: 0; }
 @container (max-width: 720px) {
   .rp .rptable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .rp .rptable :is(tbody, tr, th, td) { display: block; } .rp .rptable tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; padding: 10px 16px 12px; border-bottom: 1px solid var(--line); }
   .rp .rptable tr > * { padding: 0; border: 0; text-align: left; } .rp .rptable tr > :is(:first-child, :last-child) { padding-inline: 0; } .rp .rptable tr > :first-child { grid-area: 1 / 1 / 2 / 3; } .rp .rptable tr > td.rp-change { grid-area: 1 / 3; } .rp .rptable td.rp-change::before { display: none; } .rp .rptable tr > :first-child small { display: inline; margin-left: 6px; }
@@ -5645,9 +5645,16 @@ ul:has(.tdat:not(:empty)) > .tdrow { grid-template-columns: 66px minmax(0, 1fr) 
 
 /* Genie AI (apps/7704294.page.js): a chat as a guest would write it, the answers that wait for a person, and how it works. Its
    chips, combobox and messages are Skills' and Expenses' own (.sk, .ex) */
-.ga .gatabs { border-bottom: 1px solid var(--line); }
-.ga .gabar { padding: 10px 16px 0; }
-.ga .gabar select.field { width: auto; max-width: 260px; }
+.tabbar2 > :is(.gaspace, .gsspace) { width: auto; max-width: 260px; height: 34px; min-height: 0; padding-block: 0; font-size: 14px; }
+/* Genie Scorecard (apps/7970735.page.js): the figures and the table of Reports, the messages of Genie AI, and how right it was by how sure it was */
+.gsnext { padding: 14px 16px; border-bottom: 1px solid var(--line); } .gsnext p { margin: 0; font-size: 14.5px; line-height: 1.5; } .gsnext a { color: inherit; text-decoration: underline; text-underline-offset: 2px; } .gs .rpcards { border-top: 0; }
+.gsmay { display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; } .rp .gst .gsmay small { display: inline; } .rp .gst td { white-space: nowrap; } .rp .gst tr > :first-child { white-space: normal; min-width: 190px; }
+.gsrest > summary { padding: 12px 16px; color: var(--muted); font-size: 14px; cursor: pointer; } .gsrest[open] > summary { border-bottom: 1px solid var(--line); }
+.gs .gsb { margin: 0; padding: 2px 16px 0; list-style: none; } .gsb li { display: grid; grid-template-columns: 84px minmax(60px, 320px) 48px minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: 5px 0; font-size: 14px; font-variant-numeric: tabular-nums; } .gsb small { color: var(--muted); font-size: 12.5px; }
+.gstop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 14px 16px; border-bottom: 1px solid var(--line); } .gstop h2 { margin: 0; font-size: 20px; } .gstop a { color: inherit; } .gstop > small { flex: 1 1 200px; color: var(--muted); font-size: 13px; } .gstop > .gsmay { margin-left: auto; }
+.gsas { margin: 0; padding: 0; list-style: none; } .gsa { display: grid; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); } .gsa .gawhead { margin: 0; } .ga .gsa .gamsg.in { justify-self: start; background: none; color: var(--ink); border: 1px solid var(--line); border-radius: 16px; border-bottom-left-radius: 5px; } .ga .gsa .gamsg.out { justify-self: end; border-radius: 16px; border-bottom-right-radius: 5px; }
+.gsj { display: inline-flex; gap: 6px; margin-left: auto; } .gsj .pfchip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+@media (max-width: 690px) { .gsb li { grid-template-columns: 84px minmax(40px, 1fr) 42px; } .gsb small { grid-column: 2 / -1; } .rp .gst tr > td.gs-may { grid-column: 1 / -1; } .rp .gst tr > td.gs-may::before { display: none; } .rp .gst tr > :first-child { grid-column: 1 / -1; } .gsj { margin-left: 0; flex-basis: 100%; } }
 .ga .gawhere { display: grid; gap: 8px; padding: 12px 16px 6px; max-width: 640px; }
 .ga .gachats { border-bottom: 0; padding-top: 4px; }
 .ga .gaknown { font-size: 13px; }

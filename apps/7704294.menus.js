@@ -2,7 +2,7 @@
 // What they are called, how they look and their order are the ledger's (menus.js). What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
-  GenieAITabs: { chat: 'GenieAITabsChat', waiting: 'GenieAITabsWaitingForYou', wants: 'GuestWants', how: 'GenieAITabsHowItWorks' },
+  GenieAITabs: { chat: 'GenieAITabsChat', waiting: 'GenieAITabsWaitingForYou', wants: 'GuestWants', geniescorecard: 'GenieScorecard', how: 'GenieAITabsHowItWorks' },
   GenieMayTell: { off: 'GenieMayTellNobody', anyone: 'GenieMayTellAnyoneWhoAsks', confirmed: 'GenieMayTellAGuestWithAConfirmedBooking', near: 'GenieMayTellTheSameNearTheirStay' },
   GenieFieldOf: { _: 'names', Reservations: 'GenieFieldOfOfABooking', Listings: 'GenieFieldOfOfAListing' },
   SkillAppliesTo: { _: 'names', every: 'SkillAppliesToEveryPropertyGenieIsOnForIn', only: 'SkillAppliesToOnlyThePropertiesIChoose' },

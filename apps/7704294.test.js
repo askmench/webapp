@@ -99,6 +99,8 @@ t('sent by itself only where the space says so, a skill answered, nothing is lef
   assert.strictEqual(sends({ ...ok, person: 'check the booking' }, { on: true, sure: 85 }), false);
   assert.strictEqual(sends({ ...ok, skill: null }, { on: true, sure: 85 }), false); assert.strictEqual(sends({ ...ok, reply: '' }, { on: true, sure: 85 }), false);
   assert.strictEqual(sends({ ...ok, confidence: 40 }, { on: true, sure: 10 }), false, 'never below ' + SURE.least);
+  // one thing a guest may want, let out alone: as sure as that says, whatever the rest does
+  const one = { on: false, sure: 85, topics: [{ id: 7001, sure: 80 }] }; assert.deepStrictEqual([sends({ ...ok, want: { id: 7001 }, confidence: 80 }, one), sends({ ...ok, want: { id: 7001 }, confidence: 79 }, one), sends({ ...ok, want: { id: 7000 } }, one), sends({ ...ok, want: null }, one), sends({ ...ok, want: { id: 7001 }, person: 'check it' }, one), sends({ ...ok, want: { id: 7001 }, confidence: 80 }, { ...one, on: true })], [true, false, false, false, false, true]);
 });
 t('the words of a reading: what follows its title, without the lines that only reference', () => {
   assert.strictEqual(replyOf('Genie AI: wants a late checkout\nHi Ana,\n\nuntil 1 pm it is free.\n@GenieGuestReplies\n_@Shervin @AskedWithOwnKey\n;@GuestyCanada\n@GenieAI thread:500\n@InputTokens 1200'), 'Hi Ana,\n\nuntil 1 pm it is free.');
@@ -106,7 +108,7 @@ t('the words of a reading: what follows its title, without the lines that only r
 
 /* ---------- the ledger, as a small stand-in ---------- */
 class Say extends Error {}
-const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 13, GenieConfidence: 14, GenieAutoReply: 15, ConversationAside: 16, GenieGuestReplies: 17, GenieTells: 18 };
+const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 13, GenieConfidence: 14, GenieAutoReply: 15, ConversationAside: 16, GenieGuestReplies: 17, GenieTells: 18, GenieDraftWasGood: 19, GenieDraftWasNotGood: 20, AICostUSD: 21 };
 const MENTION = 31835, NEXT = 4228, ONLY = 27984, INCLUDE = 4230, VOID = 44395, LISTED = 3112531, ME = { id: 1 }, CONN = 10, SPACE = 500, HEAD = 9000;
 function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' }, featureOn = true, connected = true, auto = '', runs = true } = {}) {
   const out = { told: [], held: [] };
@@ -135,6 +137,9 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     if (/SELECT DISTINCT ON \(l\.num\)/.test(sql)) return last('num').map(l => ({ field: l.num, value: l.value }));
     if (/SELECT id, coalesce\(nullif\(name, ''\), handle\) AS name FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id, name: entities.get(id).name }));
     if (/SELECT handle FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ handle: entities.get(id).handle }));
+    if (/SELECT DISTINCT ON \(l\.intent_in\)/.test(sql)) return last('intent_in');
+    if (/^SELECT l\.intent_in, l\.intent_out, l\.entity_in AS stands/.test(sql)) return about().sort((a, b) => b.id - a.id).map(l => ({ ...l, stands: l.entity_in, time: '2026-12-16T09:0' + (l.id % 10) + ':00Z' }));
+    if (/^SELECT l\.intent_in, l\.(entity_out|value) FROM/.test(sql)) return about().sort((a, b) => a.id - b.id);
     if (/SELECT DISTINCT ON \(l\.intent_out\)/.test(sql)) return last('intent_out').map(l => ({ ...l, stands: l.entity_in }));
     if (/^SELECT l\.id FROM mench\.links l/.test(sql)) return about().sort((a, b) => a.id - b.id);
     if (/^SELECT 1 FROM mench\.links l/.test(sql)) return about().slice(0, 1);
@@ -300,7 +305,7 @@ t('the chat: a member asks as a guest would; a turn is a reading kept to them, a
   assert.match(w.asks[1].text, /\nasked = And at 3 pm\?\n[\s\S]*turns: guest = true; words = Can we leave at 1 pm\?;\s+turns: words = Until 1 pm it is free\.;/);
   const page = await w.a.page(ME, { chat: r.chat });
   assert.deepStrictEqual(page.chats.map(c => [c.title, c.turns]), [['Can we leave at 1 pm?', 2]]); assert.deepStrictEqual(page.chat.turns.map(x => x.asked), ['Can we leave at 1 pm?', 'And at 3 pm?']);
-  assert.deepStrictEqual(page.reader, { name: 'ChatGPT', handle: 'ChatGPT', on: false }); assert.deepStrictEqual(page.auto, { on: false, sure: 85 }); assert.deepStrictEqual(w.stands(), [], 'a chat is no conversation');
+  assert.deepStrictEqual(page.reader, { name: 'ChatGPT', handle: 'ChatGPT', on: false }); assert.deepStrictEqual(page.auto, { on: false, sure: 85, topics: [] }); assert.deepStrictEqual(w.stands(), [], 'a chat is no conversation');
 });
 t('a skill it could read only the start of is never sure enough to go by itself, and says so', async () => {
   const w = world({ auto: '85' });
@@ -362,9 +367,26 @@ t('only whoever runs the space switches sending by itself, with how sure, and tu
   const w = world();
   await refused(w.a.setAuto({ id: 3 }, ME, { space: 'Superhost', on: true, sure: 90 }), /has to be confirmed/);
   await refused(w.a.setAuto({ id: 3 }, ME, { space: 'Superhost', on: true, sure: 20, confirmed: true }), /a number from 50 to 100/);
-  assert.deepStrictEqual(await w.a.setAuto({ id: 3 }, ME, { space: 'Superhost', on: true, sure: 90, confirmed: true }), { ok: true, auto: { on: true, sure: 90 } });
-  assert.deepStrictEqual(await w.a.setAuto({ id: 3 }, ME, { space: 'Superhost', on: false }), { ok: true, auto: { on: false, sure: 85 } });
+  assert.deepStrictEqual(await w.a.setAuto({ id: 3 }, ME, { space: 'Superhost', on: true, sure: 90, confirmed: true }), { ok: true, auto: { on: true, sure: 90, topics: [] } });
+  assert.deepStrictEqual(await w.a.setAuto({ id: 3 }, ME, { space: 'Superhost', on: false }), { ok: true, auto: { on: false, sure: 85, topics: [] } });
   await refused(world({ runs: false }).a.setAuto({ id: 3 }, ME, { space: 'Superhost', on: true, sure: 90, confirmed: true }), /Only whoever runs Superhost Management/);
+});
+
+const TOPICS = treeOf([{ id: 7000, tag: 'Leave', name: 'Leave', says: '' }, { id: 7001, tag: 'StayPastTheCheckOutTime', name: 'Stay past the check-out time', says: '' }], [{ up: 7000, id: 7001 }]);
+t('one thing a guest may want is let out alone by whoever runs the space, confirmed, and is taken back the same way: the rest still waits', async () => {
+  const w = world({ answer: { intent: 'Wants to leave at one', want: '1.1', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' } }); w.tree = TOPICS; w.replies = { 8000: [7001] }; w.intents.set(7001, { id: 7001, hashtag: 'StayPastTheCheckOutTime', body: 'Stay past the check-out time', creator: 2738 });
+  const let$ = more => w.a.act({ id: 3 }, ME, { do: 'auto', space: 'Superhost', topic: 'StayPastTheCheckOutTime', on: true, sure: 90, ...more }); await refused(let$(), /has to be confirmed/); await refused(let$({ topic: 'Skis', confirmed: true }), /from the list/);
+  assert.deepStrictEqual(await let$({ confirmed: true }), { ok: true, auto: { on: false, sure: 85, topics: [{ id: 7001, sure: 90 }] } }); assert.deepStrictEqual(w.links.filter(l => l.entity_out === ID.GenieAutoReply).map(l => [l.type, l.entity_in, l.intent_in, l.value]), [[LISTED, SPACE, 7001, '90']]);
+  await w.a.consider(EVENT); assert.deepStrictEqual(w.sent.map(s => s.auto), [true]); assert.deepStrictEqual(w.stands(), ['read 9002', 'auto 9002']);
+  assert.deepStrictEqual((await let$({ on: false })).auto.topics, []); await refused(world({ runs: false }).a.setAuto({ id: 3 }, ME, { space: 'Superhost', topic: 'Leave', on: true, confirmed: true }), /Only whoever runs Superhost Management/);
+});
+t('what became of each answer is read back: changed before it was sent, who says it was right, and what it took', async () => {
+  const w = world(); await w.a.consider(EVENT); const [x] = await w.a.waitingFor(ME, w.p), id = [...w.intents.values()].find(p => p.hashtag === x.reading).id; w.links.push({ id: 30000, type: MENTION, creator: 77, entity_in: ID.AICostUSD, intent_in: id, value: '0.0125' });
+  const back = async () => (await w.a.lookBack(ME)).map(r => [r.tag, r.states.map(s => s.state), r.said, r.cost, r.space, r.listing, r.head]); assert.deepStrictEqual(await back(), [[x.reading, ['read'], '', 0.0125, SPACE, 'Suite 201', HEAD]]);
+  await w.a.act({ id: 3 }, ME, { do: 'send', reading: x.reading, text: 'Until 2 pm it is free.' }); assert.deepStrictEqual(w.stands(), ['read 9002', 'edited 9002']); assert.strictEqual((await w.a.ofThread(ME, 'Thread1')).state, 'sent', 'to whoever reads the conversation it was sent');
+  assert.deepStrictEqual(await w.a.act({ id: 3 }, ME, { do: 'good', reading: x.reading }), { ok: true, said: 'good' }); assert.deepStrictEqual((await back())[0].slice(1, 3), [['edited', 'read'], 'good']);
+  await w.a.act({ id: 3 }, ME, { do: 'bad', reading: x.reading }); assert.deepStrictEqual([(await back())[0][2], w.links.filter(l => [ID.GenieDraftWasGood, ID.GenieDraftWasNotGood].includes(l.entity_out)).length], ['bad', 1], 'the newest word stands');
+  const none = world({ answer: { intent: 'Asks where to buy skis', skill: 0, confidence: 0, reply: '', person: '' } }); await none.a.consider(EVENT); const [y] = await none.a.waitingFor(ME, none.p); await refused(none.a.act({ id: 3 }, ME, { do: 'good', reading: y.reading }), /not an answer of Genie AI's/);
 });
 
 Promise.all(waiting).then(() => console.log('genie ai: ' + passed + ' passed'));

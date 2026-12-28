@@ -26,11 +26,13 @@
                         conversation is theirs, where it arrived now and not with an import of old ones, and where the
                         connection's member has the feature on. The reading is limited as the conversation is
        where it stands  on the list @ConversationAside (listed.js), from the reading to the conversation's first intent,
-                        written by a member who reads it, for how it stands (STANDS: it waits for a person, a person sent it,
-                        Genie AI sent it, or it was set aside), its number the message. The newest stands. Only links written
+                        written by a member who reads it, for how it stands (STANDS: it waits for a person, a person sent it
+                        as it is or changed, Genie AI sent it, or it was set aside), its number the message. The newest stands. Only links written
                         by who reads the conversation count: nobody else's intent is taken for a reading
-       sent by itself   only where whoever runs the space switched that on (@GenieAutoReply says it of the space, its
-                        value how sure Genie AI must be), where a skill answered, nothing is
+       whether it was   said by whoever reads the conversation, in Genie Scorecard: the reading on the list @GenieDraftWasGood or
+       right            @GenieDraftWasNotGood. The newest word stands (judge)
+       sent by itself   only where whoever runs the space switched that on (@GenieAutoReply says it of the space, or of one
+                        thing a guest may want there, its value how sure Genie AI must be), where a skill answered, nothing is
                         left for a person, and it is at least that sure. It goes out as a person's answer does, through
                         the PMS (apps/3541686.messaging.js genieSend), and is written by the version that wrote it. With
                         no such link nothing is sent by itself: every reading waits for a person
@@ -55,10 +57,10 @@ const { INCLUDE, LISTED_INTENT: LISTED, NEXT } = require('../ids');      // what
 const Wants = require('./7704294.wants');                      // what guests want, which skill answers each, and the facts
 
 const N = Number;
-const BORN = { app: 'GenieAI', asked: 'GenieAsked', intent: 'GenieIntent', skill: 'GenieSkillUsed', sure: 'GenieConfidence', auto: 'GenieAutoReply', aside: 'ConversationAside', feature: 'GenieGuestReplies', tells: 'GenieTells' };
+const BORN = { app: 'GenieAI', asked: 'GenieAsked', intent: 'GenieIntent', skill: 'GenieSkillUsed', sure: 'GenieConfidence', auto: 'GenieAutoReply', aside: 'ConversationAside', feature: 'GenieGuestReplies', tells: 'GenieTells', good: 'GenieDraftWasGood', bad: 'GenieDraftWasNotGood', cost: 'AICostUSD' }, LATER = ['tells', 'good', 'bad', 'cost'];      // (LATER: the app works on a ledger that does not hold these yet)
 const { MENTION, INCLUDES_ANY: ONLY } = require('../ids');
 // what a link of Genie AI's says, each an entity (named.js): how a reading stands, where one belongs, and who is told a custom field and of what it is one
-const named = require('../named'), STANDS = named({ read: 'GenieWaitsForAPerson', sent: 'GenieAnswerSent', auto: 'GenieAnsweredItself', dismissed: 'GenieAnswerSetAside' }), WHERE = named({ chat: 'GenieChatTurn', thread: 'GenieGuestConversation' });
+const named = require('../named'), STANDS = named({ read: 'GenieWaitsForAPerson', sent: 'GenieAnswerSent', edited: 'GenieAnswerChanged', auto: 'GenieAnsweredItself', dismissed: 'GenieAnswerSetAside' }), WHERE = named({ chat: 'GenieChatTurn', thread: 'GenieGuestConversation' });
 const MOST = require('../numbers')({ skills: 'SkillsGenieWeighs', skill: 'CharactersOfASkillForGenie', short: 'CharactersOfASkillInShort', catalogue: 'CharactersOfAllSkills',
   all: 'CharactersOfAQuestionToGenie', talk: 'CharactersOfAConversationForGenie', turn: 'CharactersOfEachMessageGenieReads',
   ask: 'CharactersOfAGuestQuestion', facts: 'CharactersOfFactsForGenie', wrote: 'CharactersWrittenOfAStayForGenie', reply: 'CharactersInAnAnswerOfGenie',
@@ -143,8 +145,9 @@ function settled(found, tree, answers) {
 const noReply = r => r.person ? r.person : r.skill ? Sx('SayTheSkillFitsAndNothingSureEnoughCanBeSaidFro9f06', "The {skill} {} fits, and nothing sure enough can be said from it.", one(r.skill.name, 120)) : Sx('SayNoSkillOfTheSpaceAnswersThis0abw', "No {skill} of the {space} answers this.");
 // the words of a reading's intent: what follows its title, without the lines that only reference
 const replyOf = body => String(body || '').replace(/\r/g, '').split('\n').slice(1).filter(l => !REF_LINE.test(l)).join('\n').replace(/[​⁠]/g, '').replace(/\n{3,}/g, '\n\n').trim();
-// may Genie AI send this reading by itself? `auto`: { on, sure } of its space
-const sends = (r, auto) => !!auto && auto.on && !!r.skill && !!r.reply && !r.person && r.confidence >= Math.max(SURE.least, N(auto.sure) || SURE.usual);
+// may Genie AI send this reading by itself? `auto`: as autoOf has it of its space: whatever it is about, or what this guest wants
+const sends = (r, auto) => { if (!auto || !r.skill || !r.reply || r.person) return false; const topic = r.want && (auto.topics || []).find(t => t.id === N(r.want.id));
+  return r.confidence >= Math.max(SURE.least, Math.min(auto.on ? N(auto.sure) || SURE.usual : Infinity, topic ? topic.sure : Infinity)); };
 
 const HOUR = require('../numbers')({ readings: 'GenieReadingsAnHour' });
 /* ---------- the ledger ---------- */
@@ -158,7 +161,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     for (const [k, h] of Object.entries(BORN)) out[k] = N(at[h.toLowerCase()]) || 0;
     const rows = await mench.entities(q, { id: Object.keys(BORN).map(k => out[k]).filter(Boolean) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`);
     out.handle = k => (rows.find(r => N(r.id) === out[k]) || {}).handle || '';
-    out.ready = Object.keys(BORN).every(k => out[k] || k === 'tells');      // (what else it may tell came later: the app works on a ledger that does not hold @GenieTells yet)
+    out.ready = Object.keys(BORN).every(k => out[k] || LATER.includes(k));
     return out;
   });
   const withHandle = async me => { const [u] = await mench.entities(q, { id: me.id }, `handle, coalesce(nullif(name, ''), handle) AS name`); return { ...me, handle: u ? u.handle : '', name: u ? u.name : '' }; };
@@ -223,7 +226,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
         ...(usable() ? ['@' + U.handle('skill') + ' ' + found.skill.hashtag] : []), '@' + U.handle('sure') + ' ' + (usable() ? found.confidence : 0),
         ...(facts && facts.listing ? ['@' + facts.listing.h] : []), ...(facts && facts.stay ? ['@' + facts.stay.h] : [])] });
     if (!made) return { none: 'off' };
-    return { reading: { tag: made.hashtag, id: made.id, by: made.by, app: made.app, model: made.model }, intent: found.intent, want: found.want ? { tag: found.want.tag, name: found.want.name } : null, skill: usable() ? { tag: found.skill.hashtag, name: found.skill.name } : null, confidence: usable() ? found.confidence : 0,
+    return { reading: { tag: made.hashtag, id: made.id, by: made.by, app: made.app, model: made.model }, intent: found.intent, want: found.want ? { id: N(found.want.id), tag: found.want.tag, name: found.want.name } : null, skill: usable() ? { tag: found.skill.hashtag, name: found.skill.name } : null, confidence: usable() ? found.confidence : 0,
       reply: usable() ? found.reply : '', note: usable() ? '' : made.text, person: found.person, skills: all.length };
   }
   // Readings as they are kept, read back: Map(intent id → { tag, time, by, asked, intent, want, skill, confidence, reply, where, listing?, stay? })
@@ -246,13 +249,16 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     return out;
   }
 
-  /* ---------- a space's switch: does Genie AI send by itself, and how sure must it be ---------- */
+  /* ---------- a space's switch: does Genie AI send by itself, and how sure must it be ----------
+     Whatever a guest wants (@GenieAutoReply, said of the space), or one thing they may want alone, let out in Genie Scorecard: that want on the list @GenieAutoReply, for the space. Either says how sure.
+     { on, sure, topics: [{ id: the want, sure }] } */
   async function autoOf(p) {
     const U = await entities();
-    if (!U.auto || !p) return { on: false, sure: SURE.usual };
-    const [l] = await mench.links(q, { type: INCLUDE, entity_in: U.auto, alone: true, entity_out: p.id, creator: [...p.runners] }, 'l.value', 'l.id + 0 DESC', 1);
-    const v = l ? String(l.value || '') : '', sure = /^\d{2,3}$/.test(v) ? Math.max(SURE.least, Math.min(100, N(v))) : 0;
-    return { on: !!sure, sure: sure || SURE.usual };
+    if (!U.auto || !p) return { on: false, sure: SURE.usual, topics: [] };
+    const by = { creator: [...p.runners] }, sureOf = l => { const v = String((l && l.value) || ''); return /^\d{2,3}$/.test(v) ? Math.max(SURE.least, Math.min(100, N(v))) : 0; };
+    const [l] = await mench.links(q, { type: INCLUDE, entity_in: U.auto, alone: true, entity_out: p.id, ...by }, 'l.value', 'l.id + 0 DESC', 1), sure = sureOf(l);
+    const topics = (await mench.links(q, { type: LISTED, entity_out: U.auto, entity_in: p.id, intent_in: mench.SOME, intent_out: mench.NONE, ...by }, 'DISTINCT ON (l.intent_in) l.intent_in, l.value', 'l.intent_in, l.id DESC')).map(x => ({ id: N(x.intent_in), sure: sureOf(x) })).filter(x => x.sure);
+    return { on: !!sure, sure: sure || SURE.usual, topics };
   }
   async function setAuto(site, me, body = {}) {
     person(me);
@@ -260,13 +266,15 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (!U.auto) throw new Say(Sx('SayGenieAIIsNotReadyOnThisSiteYet5p52', "{Genie AI} is not ready on this {site} yet"));
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
     if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhetherGenieAIAnswersB458h', "Only whoever runs {} decides whether {Genie AI} answers by itself", p.name));
-    const on = body.on === true, sure = Math.round(N(body.sure)) || SURE.usual;
+    const on = body.on === true, sure = Math.round(N(body.sure)) || SURE.usual, topic = String(body.topic || '').replace(/^#/, '').toLowerCase(), w = topic ? (await wants.tree(p)).find(x => x.tag.toLowerCase() === topic) : null;
+    if (topic && !w) throw new Say(Sx('SayChooseWhatTheGuestWantsFromTheList', "Choose what the {guest} wants from the list"));
     if (on && (sure < SURE.least || sure > 100)) throw new Say(Sx('SayHowSureGenieAIMustBeIsANumberFromTo1006x7p', "How sure {Genie AI} must be is a number from {} to 100", SURE.least));
     if (on && body.confirmed !== true) throw new Say(Sx('SayHavingGenieAIAnswerGuestsByItselfHasToBeConf29bs', "Having {Genie AI} answer {guests} by itself has to be confirmed"));
     // (the switch is the link: switched off there is none, whoever switched it on)
-    await together(pool, async run => { const had = (await mench.links(run, { type: INCLUDE, entity_in: U.auto, alone: true, entity_out: p.id }, 'l.id', 'l.id')).map(r => N(r.id)), last = on ? had.pop() : undefined;
-      await mench.takeBack(run, site.id, me.id, had); if (on) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: U.auto, entity_out: p.id, value: String(sure), voids: last }); });
-    log('[genie] member ' + me.id + ' switched answering by itself ' + (on ? 'on at ' + sure : 'off') + ' for space ' + p.id);
+    const is = w ? { entity_out: U.auto, entity_in: p.id, intent_in: N(w.id) } : { entity_in: U.auto, entity_out: p.id };
+    await together(pool, async run => { const had = (await mench.links(run, w ? { type: LISTED, ...is, intent_out: mench.NONE } : { type: INCLUDE, ...is, alone: true }, 'l.id', 'l.id')).map(r => N(r.id)), last = on ? had.pop() : undefined;
+      await mench.takeBack(run, site.id, me.id, had); if (on) await mench.write(run, site.id, me.id, w ? LISTED : INCLUDE, { ...is, value: String(sure), voids: last }); });
+    log('[genie] member ' + me.id + ' switched answering by itself ' + (on ? 'on at ' + sure : 'off') + (w ? ' about #' + w.tag : '') + ' for space ' + p.id);
     return { ok: true, auto: await autoOf(p) };
   }
 
@@ -505,8 +513,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     return live.map(r => { const k = kept.get(at.get(r.intent).reading), h = heads.get(r.intent), l = r.listing ? (ix.listings || new Map()).get(r.listing) : null;
       return k && h ? { reading: k.tag, thread: h.hashtag, title: one(String(h.body || '').split('\n')[0], 120), listing: l ? l.name : '', time: r.last ? new Date(r.last * 1000).toISOString() : null, asked: k.asked, intent: k.intent, want: k.want, skill: k.skill, confidence: k.confidence, reply: k.skill ? k.reply : '', note: k.skill ? '' : k.reply, by: k.by } : null; }).filter(Boolean);
   }
-  // a reading the member may act on: the reading, its conversation and where it stands
-  async function mine(me, tag) {
+  // a reading the member may act on: the reading, its conversation and where it stands. `any`: one that a newer one took the place of, too
+  async function mine(me, tag, any = false) {
     const [intent] = await mench.intents(q, { named: String(tag || '').replace(/^#/, '').slice(0, 60), body: mench.SOME }, 'id');
     const k = intent ? (await readingsOf([N(intent.id)])).get(N(intent.id)) : null, m = k && WHERE.of(k.where) === 'thread' ? /^@\S+ (\d+)$/.exec(k.where) : null;
     if (!m) throw new Say(Sx('SayThatIsNotAnAnswerOfGenieAIsThatWaitsForYou69rn', "That is not an answer of {Genie AI}'s that waits for you"));
@@ -516,7 +524,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (!f) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here"));
     const spaces = await skills.spacesOf(me), p = spaces.find(x => x.conns.has(N(f.source.id))) || null;
     const st = (await standing([N(m[1])], writersOf(me, p, f.source))).get(N(m[1]));
-    if (!st || st.reading !== N(intent.id)) throw new Say(Sx('SayThatIsNotAnAnswerOfGenieAIsThatWaitsForYou69rn', "That is not an answer of {Genie AI}'s that waits for you"));
+    if (!st || (st.reading !== N(intent.id) && !any)) throw new Say(Sx('SayThatIsNotAnAnswerOfGenieAIsThatWaitsForYou69rn', "That is not an answer of {Genie AI}'s that waits for you"));
     return { k, head: N(m[1]), tag: head.hashtag, st, f, id: N(intent.id) };
   }
   // POST { do: 'send', reading, text }: a person sends Genie AI's answer, as it is or changed, as their own; { do: 'dismiss', reading }
@@ -528,6 +536,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (what === 'tell') return setTell(site, me, body);
     if (what === 'answers') return wants.put(site, me, body);
     if (what === 'fact') return wants.fact(site, me, body);
+    if (what === 'good' || what === 'bad') return judge(site, me, body, what);
     if (what !== 'send' && what !== 'dismiss') throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
     const x = await mine(me, body.reading);
     if (x.st.state !== 'read') throw new Say(x.st.state === 'dismissed' ? Sx('SayThatAnswerWasSetAsideAlready', "That answer was set aside already") : Sx('SayThatAnswerWasSentAlready', "That answer was sent already"));
@@ -537,23 +546,34 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (!x.k.skill && !String(body.text || '').trim()) throw new Say(Sx('SayGenieAIFoundNoSkillForThisWriteTheAnswerYour7lub', "{Genie AI} found no {skill} for this: write the answer yourself"));
     if (!text) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
     const done = await messaging.send(site, me, { thread: x.tag, text });
-    await stand(site, me.id, x.id, x.head, 'sent', x.st.message);
+    const as = text === x.k.reply ? 'sent' : 'edited';
+    await stand(site, me.id, x.id, x.head, as, x.st.message);
     inbox.forget(me); moved();
-    log('[genie] member ' + me.id + ' sent the answer of #' + x.k.tag + (text === x.k.reply ? ' as Genie AI wrote it' : ', changed'));
+    log('[genie] member ' + me.id + ' sent the answer of #' + x.k.tag + (as === 'sent' ? ' as Genie AI wrote it' : ', changed'));
     return { ok: true, state: 'sent', via: done.via };
   }
+  // { do: 'good' | 'bad', reading }: somebody who reads the conversation says whether what Genie AI wrote was right, whoever sent it and even where nobody did. The newest word stands
+  async function judge(site, me, body, what) {
+    const U = await entities(), x = await mine(me, body.reading, true); if (!U.good || !U.bad) throw new Say(Sx('SayGenieAIIsNotReadyOnThisSiteYet5p52', "{Genie AI} is not ready on this {site} yet"));
+    if (!x.k.skill) throw new Say(Sx('SayThatIsNotAnAnswerOfGenieAIsThatWaitsForYou69rn', "That is not an answer of {Genie AI}'s that waits for you"));
+    await together(pool, async run => { await mench.takeBack(run, site.id, me.id, (await mench.links(run, { type: LISTED, entity_out: [U.good, U.bad], intent_in: x.id, intent_out: mench.NONE }, 'l.id', 'l.id')).map(r => N(r.id))); await mench.write(run, site.id, me.id, LISTED, { entity_out: U[what], intent_in: x.id }); });
+    moved(); return { ok: true, said: what };
+  }
   /* What Genie AI read of guests' messages in the spaces of a member, for the apps that look back on it (Home File, Genie Scorecard): a line for each reading, the newest first, of the conversations about a listing Genie is on for:
-     { id, tag, time, head: its conversation, message, home: the listing it is about, states: how it stood, the newest first, each { state, at, by }, asked, intent, want, skill, confidence, reply, by, and `space` }. Only what was said by who may
-     say it counts (writersOf). null while the conversations are still being read */
+     { id, tag, time, head: its conversation, message, home: the listing it is about, and `listing` its name, states: how it stood, the newest first, each { state, at, by }, asked, intent, want, skill, confidence, reply, by, `space`, said: what
+     somebody said of it, 'good', 'bad' or '', and cost: what it took in US dollars, or null where the price of its model is not known }. Only what was said by who may say it counts (writersOf). null while the conversations are still being read */
   async function lookBack(me, { days = 90, most = 3000 } = {}) {
     const U = await entities(), ix = me ? await inbox.index(me).catch(() => null) : null; if (!ix || !ix.rows || ix.waiting) return ix && ix.waiting ? null : []; if (!U.ready || !U.aside) return [];
     const spaces = await skills.spacesOf(me), at = new Map(ix.rows.filter(r => r.kind === 'Conversations').map(r => [N(r.intent), r])), who = [...new Set([...spaces.flatMap(p => writersOf(me, p, null)), ...ix.sources.map(s => N(s.creator)), me.id])], out = new Map();
     for (const l of await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: U.aside, if: OURS(), 'c.time': { over: new Date(now() - days * 864e5) }, creator: who, intent_in: mench.SOME }, 'l.intent_in, l.intent_out, l.entity_in AS stands, l.num, l.creator, c.time', 'l.id DESC', most)) {
       const row = at.get(N(l.intent_out)), state = STANDS.of('@' + N(l.stands)), id = N(l.intent_in); if (!row || !state) continue;
       const p = spaces.find(x => x.conns.has(N(row.source))); if (!p) continue;
-      (out.get(id) || out.set(id, { id, head: N(l.intent_out), message: N(l.num), home: N(row.listing) || 0, space: p.id, states: [] }).get(id)).states.push({ state, at: l.time, by: N(l.creator) });
+      (out.get(id) || out.set(id, { id, head: N(l.intent_out), message: N(l.num), home: N(row.listing) || 0, listing: ((ix.listings || new Map()).get(row.listing) || {}).name || '', space: p.id, states: [] }).get(id)).states.push({ state, at: l.time, by: N(l.creator) });
     }
-    const kept = await readingsOf([...out.keys()]); return [...out.values()].filter(x => kept.has(x.id)).map(x => ({ ...kept.get(x.id), ...x })).sort((a, b) => b.id - a.id);
+    const ids = [...out.keys()], kept = await readingsOf(ids), said = new Map(), cost = new Map(); if (!ids.length) return [];
+    if (U.good && U.bad) for (const l of await mench.links(q, { type: LISTED, entity_out: [U.good, U.bad], intent_in: ids, intent_out: mench.NONE, creator: who }, 'l.intent_in, l.entity_out', 'l.id')) said.set(N(l.intent_in), N(l.entity_out) === U.good ? 'good' : 'bad');
+    if (U.cost) for (const l of await mench.links(q, { entity_in: U.cost, intent_in: ids, entity_out: mench.NONE, intent_out: mench.NONE, value: { match: '^[0-9]+([.][0-9]+)?$' } }, 'l.intent_in, l.value')) cost.set(N(l.intent_in), (cost.get(N(l.intent_in)) || 0) + N(l.value));
+    return [...out.values()].filter(x => kept.has(x.id)).map(x => ({ ...kept.get(x.id), ...x, said: said.get(x.id) || '', cost: cost.get(x.id) ?? null })).sort((a, b) => b.id - a.id);
   }
   // the number beside it in a menu: Genie AI's answers that wait for the member, in every space of theirs
   async function count(me) {
@@ -573,9 +593,10 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const st = (await standing([f.row.intent], writersOf(me, p, f.source))).get(f.row.intent);
     if (!st) return null;
     const k = (await readingsOf([st.reading])).get(st.reading);
-    return k ? { reading: k.tag, state: st.state, current: st.message === f.row.tail, intent: k.intent, want: k.want, skill: k.skill, confidence: k.confidence, reply: k.skill ? k.reply : '', note: k.skill ? '' : k.reply } : null;
+    return k ? { reading: k.tag, state: st.state === 'edited' ? 'sent' : st.state, current: st.message === f.row.tail, intent: k.intent, want: k.want, skill: k.skill, confidence: k.confidence, reply: k.skill ? k.reply : '', note: k.skill ? '' : k.reply } : null;
   }
 
-  return { page, stays, known, tells, act, ask, setAuto, setTell, tellsFor, autoOf, count, heard, consider, ofThread, lookBack, waitingFor, reading, readingsOf, entities, wants, place, factsFor, skillsFor };
+  const readBy = me => ai.featureBy(me, BORN.feature, true);      // whose AI model reads for a member, and whether they turned that on
+  return { page, stays, known, tells, act, ask, setAuto, setTell, tellsFor, autoOf, readBy, count, heard, consider, ofThread, lookBack, STANDS, waitingFor, reading, readingsOf, entities, wants, place, factsFor, skillsFor };
 };
 require('../numbers').live(module.exports, { BORN, STANDS, WHERE, TELLS, OF, MOST, SURE, get FRESH() { return WAITS.fresh; }, catalogue, factsText, askFor, readAnswer, settled, replyOf, sends });
