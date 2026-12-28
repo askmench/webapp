@@ -269,7 +269,7 @@ test('connecting: the server is known by its address and a print of its token, a
   assert.notStrictEqual(acct.id, other.id, 'the same server with another token is another account');
   assert.deepStrictEqual([acct.name, acct.raw], ['WeatherBox', { tools: 2, version: '2.1.0' }]);
   assert.ok(!/tok_2/.test(other.id));
-  assert.deepStrictEqual(a.asks.map(x => [x.key, x.born, !!x.secret, !!x.optional]), [['address', 'PMSDomain', false, false], ['token', 'PMSPersonalToken', true, true]]);
+  assert.deepStrictEqual(a.asks.map(x => [x.key, x.born, !!x.secret, !!x.optional]), [['address', 'PMSDomain', false, false], ['token', 'PMSPersonalToken', true, true], ['clientId', 'ClientID', false, true], ['clientSecret', 'ClientSecret', true, true]]);
   assert.deepStrictEqual([a.born, a.keyed, a.actKinds, a.sends, a.kinds.map(k => k.born)], ['MCPServer', true, ['PMSTools'], { PMSTools: true }, ['PMSTools']]);
   const preview = await a.kinds[0].read(a.open({ lane: 'z', token: t1.token }));
   assert.deepStrictEqual([preview.total, preview.exact, a.kinds[0].shape(preview.sample[0]).fields.ToolName], [2, true, 'get_weather']);

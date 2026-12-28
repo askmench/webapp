@@ -64,11 +64,11 @@ function reader({ status, headers = {}, raw = false, whole = false, until, most 
 }
 
 // One request to an address already checked by endpoint(). { status, data }: status 0 when nothing came back.
-const send = (u, address, family, { method, headers, body, ms, most, raw, whole, until }) => new Promise(resolve => {
+const send = (u, address, family, { method, headers, body, form, ms, most, raw, whole, until }) => new Promise(resolve => {
   let done = false; const end = v => { if (!done) { done = true; resolve(v); } };
-  const text = body === undefined ? null : Buffer.from(JSON.stringify(body));
+  const text = form ? Buffer.from(new URLSearchParams(form).toString()) : body === undefined ? null : Buffer.from(JSON.stringify(body));      // form: a sign-in is asked for as a form is sent, and answered in JSON
   const req = https.request({ host: address, family, port: Number(u.port) || 443, method, path: u.pathname + u.search, servername: u.hostname,
-    headers: { host: u.host, accept: 'application/json', 'user-agent': 'Mench (https://mench.com)', ...(text ? { 'content-type': 'application/json', 'content-length': text.length } : {}), ...headers }, timeout: ms }, res => {
+    headers: { host: u.host, accept: 'application/json', 'user-agent': 'Mench (https://mench.com)', ...(text ? { 'content-type': form ? 'application/x-www-form-urlencoded' : 'application/json', 'content-length': text.length } : {}), ...headers }, timeout: ms }, res => {
     const r = reader({ status: res.statusCode || 0, headers: res.headers, raw, whole, until, most });
     res.on('data', d => { const got = r.take(d); if (got) { req.destroy(); end(got); } });
     res.on('end', () => end(r.end()));
@@ -83,15 +83,15 @@ const send = (u, address, family, { method, headers, body, ms, most, raw, whole,
 // Ask an address somebody typed. `deps.lookup` and `deps.send` stand in for the network in a test.
 // A question that only reads is tried at a second address of the same name when the first did not answer; nothing that
 // writes is ever sent twice.
-async function call(url, { method = 'GET', headers = {}, body, ms = 15000, most = 8 * 1024 * 1024, raw = false, whole = false, until } = {}, deps = {}) {
+async function call(url, { method = 'GET', headers = {}, body, form, ms = 15000, most = 8 * 1024 * 1024, raw = false, whole = false, until } = {}, deps = {}) {
   let u; try { u = new URL(String(url)); } catch (e) { return { status: 0, data: null }; }
   if (!endpoint(u.origin + u.pathname)) return { status: 0, data: null, refused: 'address' };
   let found = [];
   try { found = await (deps.lookup || (h => dns.lookup(h, { all: true, verbatim: true })))(u.hostname); } catch (e) { return { status: 0, data: null }; }
   if (!found.length || found.some(a => !publicAddress(a.address))) return { status: 0, data: null, refused: 'private' };      // one inside address among them is enough to refuse the name
-  const order = [...found].sort((x, y) => (x.family === 6) - (y.family === 6)).slice(0, method === 'GET' && body === undefined ? 2 : 1);
+  const order = [...found].sort((x, y) => (x.family === 6) - (y.family === 6)).slice(0, method === 'GET' && body === undefined && !form ? 2 : 1);
   let got = { status: 0, data: null };
-  for (const a of order) { got = await (deps.send || send)(u, a.address, a.family, { method, headers, body, ms, most, raw, whole, until }); if (got.status || got.late) break; }
+  for (const a of order) { got = await (deps.send || send)(u, a.address, a.family, { method, headers, body, form, ms, most, raw, whole, until }); if (got.status || got.late) break; }
   return got;
 }
 

@@ -32,10 +32,6 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // whether what an AI model read through a member's connections is kept for them (acts.js)
-    { handle: 'AIKeepsWhatItReads', name: 'What {AI Models} Read in Your Apps', cover: 'far fa-box-archive', under: [['AIHarness', 17], ['DynamicInputField'], ['SingleChoiceSources']], bio: 'Whether what {an AI model} read through your {connections} for an answer is kept. Each thing it read is {an intent} only you can read, shown with what the answer was told.' },
-    { handle: 'KeepWhatAIReads', name: 'Kept for Me Alone', cover: 'far fa-lock', under: [['AIKeepsWhatItReads', 1]], bio: 'So you can check later what an answer was built on, or remove it. Chosen where nothing is.' },
-    { handle: 'KeepNothingAIReads', name: 'Not Kept', cover: 'far fa-eraser', under: [['AIKeepsWhatItReads', 2]], bio: 'Only the answer stays. What was read for it is gone once it is written.' },
     // how long a number of the left menu stands once somebody else wrote something (menucount.js)
     { handle: 'SecondsAMenuNumberIsKept', name: 'Seconds a Number of the {Left Menu} Is Kept', cover: 'far fa-hashtag', under: [['IntentLimits', 47, '20']], bio: 'After how many seconds a number of the {left menu} is counted again when others wrote something meanwhile. What {a member} does themselves, and what names them, is counted at once.' },
     // whoever runs a space is told when somebody who wrote for it asks to be erased (apps/7663199.erase.js)
@@ -46,13 +42,15 @@ module.exports = {
     { handle: 'TimesErasingIsAskedADay', name: 'Times Erasing Is Asked For in a Day', cover: 'far fa-gauge', under: [['MemberLimits', 46, '3']], bio: 'How often in a day somebody may ask to be erased, at the most. Each time, whoever runs {a space} they wrote for is written to.' },
   ],
   /** @type {any[][]} */ links: [
+    // an MCP server that signs in only applications its service knows (apps/5707023.signin.js)
+    ['MCPServer', 'ClientID', 3, 'Client ID\nOnly where the server signs in no application but those its service knows: the ID of the one you made there.'],
+    ['MCPServer', 'ClientSecret', 4, 'Client Secret\nOf that same application, where its service gave it one.'],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    // what an AI model read through a member's connections is kept for them (acts.js)
-    { handle: 'PMSActions', was: 'What an AI model proposed to change through a connection, at the request of the member who asked it in an intent. Each is a link', now: 'What {an AI model} did through {a connection}, at the request of the {member} who asked it in {an intent}. What it read there for an answer is {an intent} that references this and that only this {member} can read. What it proposed to change is a link' },
-    { intent: 'SeeWhatAnAIModelIsTold', was: '- For an answer you asked for, it shows what that model was told.', now: '- For an answer you asked for, it shows what that model was told, and what it read in the apps you connected. What it read is kept for you alone, and you can remove it, or choose in AI Settings that nothing is kept.' },
-    { intent: 'LetAnAIModelActForYou', was: 'An AI model that answers you can look things up in the apps you connected.', now: '{An AI model} that answers you can look things up in the apps you connected. What it read there is kept for you alone, so you can check what an answer was built on.' },
+    // signing in at an MCP server that asks for it (apps/5707023.signin.js)
+    { handle: 'MCPServer', was: 'with a token where it asks for one, once for each server.', now: 'with a token where it asks for one, or by signing in where it asks for that, once for each server.' },
+    { intent: 'UseTheToolsOfAnotherService', was: 'Connect any server that speaks the Model Context Protocol, by its address and a token.', now: 'Connect any server that speaks the Model Context Protocol, by its address. Where it asks who you are, you are taken there to sign in, or you give it a token.' },
     // a message on WhatsApp that came as the site was updated (apps/3541686.messaging.js, missed)
     { handle: 'PaceDaysPricesNotSent', was: 'A very large number means that they are not sent at all.', now: 'It is not known for one whose prices were never sent.' },
     { intent: 'SeeHowFastYourNightsSell', was: '- Beside it stand the same nights as they were booked a year ago today', now: '- A home that is listed twice, or as a whole and by the room, is booked on both where one of them is.\n- Beside it stand the same nights as they were booked a year ago today' },
