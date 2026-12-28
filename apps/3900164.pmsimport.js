@@ -475,6 +475,18 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       choices: choices.map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover })).sort((a, b) => ledgerOrder.names(a.name, b.name))
     };
   }
+  // The fields of one kind that a connection has: [{ id: as its PMS knows it, entity, type }]
+  async function fieldsHeld(connId, born) {
+    const at = await ids(), list = at.kind.get(born), marks = list ? (await marksOf(list, connId)).map(r => ({ id: markOf(r.value).id, entity: N(r.id) })).filter(x => x.id) : [];
+    const types = new Map(marks.length ? (await mench.links(q, { entity_out: marks.map(x => x.entity), entity_in: [...TYPE_OF.keys()], type: INCLUDE, alone: true }, 'l.entity_out AS id, l.entity_in AS t')).map(r => [N(r.id), TYPE_OF.get(N(r.t))]) : []);
+    return marks.map(x => ({ ...x, type: types.get(x.entity) || 'text' }));
+  }
+  // The options of a choice (its tags, its amenities) a connection has, and which of them it says of these things: { all: [{ id, handle, name }], on: thing → Set of options }
+  async function optionsHeld(connId, choiceKey, objIds) {
+    const at = await ids(), choice = at.choice.get(choiceKey), all = choice ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: choice, creator: N(connId), type: INCLUDE, alone: true }, `DISTINCT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`) : [], on = new Map();
+    if (all.length && objIds.length) for (const l of await mench.links(q, { entity_in: all.map(u => N(u.id)), entity_out: objIds.map(N), creator: N(connId), type: INCLUDE, value: mench.NONE, alone: true }, 'l.entity_in, l.entity_out')) (on.get(N(l.entity_out)) || on.set(N(l.entity_out), new Set()).get(N(l.entity_out))).add(N(l.entity_in));
+    return { all: all.map(u => ({ id: N(u.id), handle: u.handle, name: u.name })), on };
+  }
   // The entity a connection keeps a record of a kind as, by the id its PMS gave it (the first line of the link that places it under the kind). 0 when it holds none.
   async function objOf(connId, born, pmsId) {
     const at = await ids(), kindId = at.kind.get(born);
@@ -938,11 +950,13 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     return String(r.value || '').split('\n')[0];
   }
   // What a connection holds on an entity under these fields, opened: { field id → text }. The newest of each.
-  async function valuesOf(connId, objId, fieldIds) {
+  const valuesOf = async (connId, objId, fieldIds) => (await valuesHeld(connId, [objId], fieldIds)).get(N(objId)) || new Map();
+  // The same of several things at once: thing → { field id → text }
+  async function valuesHeld(connId, objIds, fieldIds) {
     const out = new Map();
-    for (const l of fieldIds.length ? await mench.links(q, { entity_out: N(objId), entity_in: fieldIds.map(N), creator: N(connId), type: INCLUDE, alone: true }, 'l.entity_in, l.value', 'l.id DESC') : []) {
-      if (out.has(N(l.entity_in)) || l.value === null || l.value === '') continue;
-      out.set(N(l.entity_in), String(l.value));
+    for (const l of fieldIds.length && objIds.length ? await mench.links(q, { entity_out: objIds.map(N), entity_in: fieldIds.map(N), creator: N(connId), type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, l.value', 'l.id DESC') : []) {
+      const of = out.get(N(l.entity_out)) || out.set(N(l.entity_out), new Map()).get(N(l.entity_out));
+      if (!of.has(N(l.entity_in)) && l.value !== null && l.value !== '') of.set(N(l.entity_in), String(l.value));
     }
     return out;
   }
@@ -1621,7 +1635,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       (SELECT max(split_part(m.value, '.', 1)::bigint) FROM mench.links m WHERE m.entity_in = $2 AND m.type = $4 AND m.creator = $1 AND m.value ~ '^[0-9]{10}[.]')) AS n`, [N(connId), f, REPLY, MENTION]);
     return N(r && r.n) || 0;
   }
-  return { idsHeld, customMap, customCounts, customIds, customEntities, heldOf, placesOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, markGone, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop,
+  return { idsHeld, fieldsHeld, optionsHeld, valuesHeld, customMap, customCounts, customIds, customEntities, heldOf, placesOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, markGone, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop,
     onInbound: fn => { heardBy = typeof fn === 'function' ? fn : null; } };
 };
 module.exports.weigh = weigh;

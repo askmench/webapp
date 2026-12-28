@@ -32,11 +32,13 @@ function means(what, text, whole = false) {
 const wordsOf = what => skill.has(KEY) ? phrases.listOf(skill.line(KEY, { ...MEANS, ...MAY }[what])) : [];
 /**
  * The words of one service, or of one thing, from the skill that has them. `means`: what the code calls a meaning, and the name of its line; `which`: what it
- * calls a kind of entity, and the words the lines of that kind begin with. A phrase of these lines is all that is said; three dots in it stand for more.
- * @param {string} key @param {{ means?: Record<string, string>, which: Record<string, string> }} says @param {() => { words: string, refs?: Record<string, any[]> }} [test] what a test reads, where a file of its own has it
+ * calls a kind of entity, and the words the lines of that kind begin with; `may`: a meaning the skill may go without, with nothing taken to mean it then. A phrase
+ * of these lines is all that is said; three dots in it stand for more.
+ * @param {string} key @param {{ means?: Record<string, string>, may?: Record<string, string>, which: Record<string, string> }} says @param {() => { words: string, refs?: Record<string, any[]> }} [test] what a test reads, where a file of its own has it
  */
-function of(key, { means: lines = {}, which: kinds }, test) {
-  const words = require('./skills').reads({ [key]: { lines: Object.fromEntries(Object.values(lines).map(n => [n, ''])), kinds: Object.values(kinds) } });
+function of(key, { means: must = {}, may = {}, which: kinds }, test) {
+  const lines = { ...must, ...may };
+  const words = require('./skills').reads({ [key]: { lines: Object.fromEntries(Object.values(must).map(n => [n, ''])), kinds: Object.values(kinds) } });
   stand(key, test);
   const whole = line => phrases.pattern(phrases.listOf(line), 'whole'), flat = t => phrases.flat(t).replace(/[^\p{L}\p{N}']+/gu, ' ').trim() + ' ', textOf = v => flat(String(v ?? ''));
   /** @type {{ said: any, at: Map<string, any> }} */ let kept = { said: null, at: new Map() };

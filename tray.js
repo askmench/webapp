@@ -43,8 +43,18 @@ module.exports = {
     { handle: 'MinutesWithoutALook', name: 'Minutes Without a Look', cover: 'far fa-hashtag', under: [['HospitalityLimits', 95, '15']], bio: 'After how many minutes in which an app could not say what changed its records are read whole on the clock again, and the {connection} says so.' },
     { handle: 'HoursBetweenProofs', name: 'Hours Between Proofs', cover: 'far fa-hashtag', under: [['HospitalityLimits', 96, '24']], bio: 'How often everything {a connection} is asked about every minute is read whole and compared all the same.' },
     { handle: 'MinutesBeforeAProof', name: 'Minutes Before a Proof', cover: 'far fa-hashtag', under: [['HospitalityLimits', 97, '20']], bio: 'How long the server has run before it begins to read everything whole for a proof.' },
+    // many listings changed at once, at their PMS (apps/3900242.editor.js)
+    { handle: 'ListingEditor', name: 'Editor', cover: 'far fa-table-cells-large', under: [['ListingsTabs', 2]], bio: 'Every {listing} a line and what its {PMS} holds of it in the columns, to change many at once: descriptions, times and fees, {custom fields}, amenities and tags. A column can be changed in every {listing} shown, and a table goes into a spreadsheet and comes back. Nothing is sent before you have reviewed every change.' },
+    { handle: 'EditorParts', name: 'Columns of the sheet', cover: 'far fa-table-columns', under: [['ListingsMenus', 8]], bio: 'Which columns the tab Editor of {Listings} shows, one choice at a time.' },
+    { handle: 'ListingDescriptions', name: 'Descriptions', cover: 'far fa-align-left', under: [['EditorParts', 1]], bio: 'The words of {a listing}: its title, its summary, and what is said of the rooms, the neighborhood and the house rules.' },
+    { handle: 'ListingTerms', name: 'Times and Fees', cover: 'far fa-clock', under: [['EditorParts', 2]], bio: 'The check-in and check-out times, how many {guests} it takes, its size, the cleaning fee, the deposit, and the shortest and the longest stay.' },
+    { handle: 'CharactersInTheTitleOfAListing', name: 'Characters in the Title of {a Listing}', cover: 'far fa-hashtag', under: [['HospitalityLimits', 39, '50']], bio: 'How long the title of {a listing} may be before it stands in red in the tab Editor of {Listings}: {Airbnb} shows no more of it.' },
+    { handle: 'ListingChangesAtOnce', name: '{Listing} Changes at Once', cover: 'far fa-hashtag', under: [['HospitalityLimits', 40, '5000']], bio: 'How many changes of {listings} one press may send from the tab Editor of {Listings}.' },
+    { handle: 'LargestListingChangesInMB', name: 'Largest {Listing} Changes in MB', cover: 'far fa-hashtag', under: [['HospitalityLimits', 41, '4']], bio: 'How large all the changes one press sends from the tab Editor of {Listings} may be together, in MB.' },
+    { handle: 'CountListingChanges', name: 'Changes of {listings} on their way to the {PMS}, or not taken by it', cover: 'far fa-right-left', under: [['NumbersThatWait', 3]], bio: 'What was changed in the tab Editor of {Listings}, or in the window of {a listing}, and is not in its {PMS} yet.' },
   ],
   /** @type {any[][]} */ links: [
+    ['EditorParts', 'ListingCustomFields', 3], ['EditorParts', 'Amenities', 4], ['EditorParts', 'ListingTags', 5], ['CountListingChanges', 'ListingEditor'],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
@@ -72,12 +82,10 @@ module.exports = {
     { handle: 'PMSChanges', was: '3 not taken by it.', now: '3 not taken by it, 4 changed there as well meanwhile, so that whoever changed it here is asked which of the two stands.' },
     // a message on WhatsApp that came as the site was updated (apps/3541686.messaging.js, missed)
     { handle: 'MessagesEveryAllSources', was: 'All {conversations}', now: 'Everyone' },
-    // what guests want, in more of the words they use
-    { intent: 'GetInBeforeTheCheckInTime', was: 'They ask to get in before the home\'s check-in time.', now: 'They ask for an early check-in: to get in before the home\'s check-in time.' },
-    { intent: 'StayPastTheCheckOutTime', was: 'They ask to stay past the home\'s check-out time.', now: 'They ask for a late check-out: to stay past the home\'s check-out time.' },
-    { intent: 'LeaveTheirBags', was: 'They ask to leave bags, or to have something kept for them.', now: 'They ask to leave bags or luggage before or after their stay, or to have something kept for them.' },
-    { intent: 'BeBroughtSomething', was: 'They ask for towels, sheets, blankets, soap, a crib', now: 'They ask for towels, linen, blankets, soap, a crib' },
-    { intent: 'GetBackWhatTheyLeftBehind', was: 'They have left, and something of theirs is still in the home.', now: 'They have left, and something they lost or forgot is still in the home.' },
+    // Editor, a tab of Listings
+    { intent: 'KnowWhatGuestyMeans', was: 'a field holds a date: date', now: 'a field holds a date: date\na field holds yes or no: boolean, bool, checkbox, yes/no' },
+    { intent: 'KeepEveryListingInOnePlace', was: '- Channels, Licenses and Arbitrage are tabs of the same app.', now: '- Editor changes many {listings} at once, as a sheet does: their descriptions, times and fees, {custom fields}, amenities and tags. Press a cell, change a whole column, or copy the table into a spreadsheet and paste it back. You review every change before any is sent to your booking system.\n- Channels, Licenses and {Arbitrage} are tabs of the same app.' },
+    { handle: 'Listings', was: 'Beside them, each in a tab: their {licenses},', now: 'Beside them, each in a tab: a sheet to change many at once, their {licenses},' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

@@ -25,7 +25,8 @@ const G = require('../theirwords').of('KnowWhatGuestyMeans', {
     guest: 'a message is from the guest', host: 'a message is from the host', alone: 'a message is for the host alone', log: 'a message is a line of the log',
     number: 'a field holds a number', date: 'a field holds a date', booking: 'a field belongs to a reservation',
     exempt: 'a license form asks for an exemption', first: 'a license form asks for the first name', last: 'a license form asks for the last name', reg: 'a license form asks for a registration',
-    ends: 'a license form asks for its last day', address: 'a license form asks for an address', license: 'a license form asks for its number' } }, () => require('./43017.words.test.json'));
+    ends: 'a license form asks for its last day', address: 'a license form asks for an address', license: 'a license form asks for its number' },
+  may: { yes: 'a field holds yes or no' } }, () => require('./43017.words.test.json'));
 // Which name of Guesty's fills which field here: the skill #KnowWhichFieldOfGuestyIsWhich, a line for each (theirfields.js). What is typed below is only what no name alone says
 const F = require('../theirfields')('KnowWhichFieldOfGuestyIsWhich', { listing: 'a listing has', reservation: 'a reservation has', person: 'somebody has', address: 'their address has', owner: 'an owner has', team: 'a colleague has', guest: 'a guest has', task: 'a task has', complex: 'a complex has', account: 'the account has' });
 const PAGE_OF = { [AIRBNB]: 'airbnb', [BOOKING]: 'booking', [VRBO]: 'vrbo' };      // the booking sites whose page of a listing is known by its id there
@@ -634,6 +635,12 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     if (ctx && ctx.custom) try { l.customFieldValues = arr(await c.get('/properties-api/custom-fields/' + encodeURIComponent(l._id))); } catch (e) { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; }
     return l;
   };
+  // Several of them in one answer, by their ids: id → the listing. One that is not in the answer (Guesty leaves the inactive ones out) is left to be asked for by itself
+  const someListings = async (c, ctx, ids) => {
+    const want = new Set(ids.map(String)), out = new Map(arr(await c.get('/listings', { ids: [...want].join(','), fields: LISTING_FIELDS(), limit: 100 })).filter(l => l && want.has(String(l._id))).map(l => [String(l._id), l]));
+    if (ctx && ctx.custom) for (const l of out.values()) try { l.customFieldValues = arr(await c.get('/properties-api/custom-fields/' + encodeURIComponent(l._id))); } catch (e) { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; }
+    return out;
+  };
   const writes = { Listings: {
     fields: Object.entries(LISTING_WRITES).map(([key, [is, must]]) => ({ key, is, must: !!must })),
     // set: { a field's key → its new value, as text }; an empty description is taken back. What Guesty holds afterwards is read again (`read`), never assumed
@@ -642,7 +649,39 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       for (const [key, v] of Object.entries(set)) { const w = LISTING_WRITES[key], at = w && F.name('listing', key); if (at) put(body, at, w[0] === 'words' || w[0] === 'time' ? String(v) : N(v)); }
       if (Object.keys(body).length) await c.send('PUT', '/listings/' + encodeURIComponent(id), body);
     },
-    read: oneListing } };
+    read: oneListing, reads: someListings },
+    /* What a listing carries beside its own fields, each with a None, Read, or Read and write of its own (`on`: the kind it stands on, whose record is read back). `set`:
+         its custom fields   { a field's id: what it holds now }, and one that is emptied is taken off
+         its tags, its amenities   { add: [names], drop: [names] }, each every name the entity was ever called. They are put in and taken out of what Guesty holds at that moment (`now`, the
+                             listing as it was read just before), so nothing somebody added there meanwhile is lost. A unit has no amenities of its own: they are its multi-unit's */
+    ListingCustomFields: { on: 'Listings', read: oneListing, send: async (c, id, set, ctx) => {
+      const at = '/properties-api/custom-fields/' + encodeURIComponent(id), now = Object.entries(set), full = now.filter(([, v]) => v !== '');
+      if (full.length) { const holds = await heldIn(c, ctx, full.map(([f]) => f)); await c.send('PUT', at, { customFields: full.map(([fieldId, v]) => ({ fieldId, value: holds(fieldId, v) })) }); }
+      for (const [f] of now.filter(([, v]) => v === '')) await c.send('DELETE', at + '/' + encodeURIComponent(f));
+    } },
+    ListingTags: { on: 'Listings', read: oneListing, send: async (c, id, set, ctx, now) => { const tags = turned(await carried(c, id, 'tags', now), set); if (tags) await c.send('PUT', '/listings/' + encodeURIComponent(id), { tags }); } },
+    Amenities: { on: 'Listings', read: oneListing, send: async (c, id, set, ctx, now) => {
+      const amenities = turned(await carried(c, id, 'amenities', now), set, set.add.length ? await offers(c) : null);
+      if (amenities) await c.send('PUT', '/properties-api/amenities/' + encodeURIComponent(id), { amenities });
+    } } };
+  // what a listing carries under one of these names at this moment
+  const carried = async (c, id, what, now) => words((now || await c.get('/listings/' + encodeURIComponent(id), { fields: what }) || {})[what]);
+  // every amenity Guesty has a word for, the same for every account: asked once an hour
+  let offered = { at: 0, list: [] };
+  const offers = async c => { if (now() - offered.at > 3600000) offered = { at: now(), list: arr(await c.get('/properties-api/amenities/supported')).map(a => typeof a === 'string' ? a : a && a.name).filter(Boolean) }; return offered.list; };
+  // that list with these in and those out, or null where nothing of it changes. `offered`: the words Guesty takes, where it takes no other
+  function turned(has, { add, drop }, offered = null) {
+    const is = (names, word) => names.some(n => n.toLowerCase() === String(word).toLowerCase()), out = has.filter(w => !drop.some(names => is(names, w)));
+    for (const names of add) { if (out.some(w => is(names, w))) continue;
+      const word = offered ? offered.find(w => is(names, w)) : names[0]; if (!word) throw new PmsError(Sx('SayGuestyOffersNoAmenityCalled037s', "{Guesty} offers no amenity called {}", names[0]), { kind: 'error', status: 400 }); out.push(word); }
+    return out.length === has.length && out.every((w, i) => w === has[i]) ? null : out;
+  }
+  // What a custom field holds, a number, yes or no, or words, is said by its account: asked once, and again for a field it did not name then. Gives a value as that field takes it
+  const kindsHeld = new Map();
+  async function heldIn(c, ctx, ids) {
+    if (ids.some(id => !kindsHeld.has(id))) for (const f of arr(await c.get('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields'))) if (f) kindsHeld.set(String(first(f.fieldId, f._id, f.id)), first(f.type, f.fieldType) || '');
+    return (id, v) => G.means('number', kindsHeld.get(id)) && Number.isFinite(N(v)) ? N(v) : G.means('yes', kindsHeld.get(id)) ? /^(yes|true|1)$/i.test(v) : v;
+  }
   // One record read on its own, as the list a whole import reads would give it (so it is written the same): asked after a
   // call from Guesty says it changed. `hint` is what the call itself said. Null when Guesty does not give it this way.
   const one = {

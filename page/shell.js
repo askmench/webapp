@@ -260,7 +260,7 @@
     // Every page keeps the site's one width, so nothing moves left or right from page to page; Messages and Tasks, with a list
     // of their own beside what is open, go on into the empty space at their right. Only a sheet takes the whole screen, over
     // everything, with its back arrow to return; Focus is a window over the page.
-    document.body.classList.toggle('roomy', name === 'messages' || name === 'tasks');
+    document.body.classList.toggle('roomy', name === 'messages' || name === 'tasks' || name === 'listingeditor');
     document.body.classList.toggle('full', name === 'sheet');
     // the entry of the page open wears its icon solid: where its classes say "far " (regular), they say "fas " (solid)
     // instead, and nothing changes for an icon that is not regular

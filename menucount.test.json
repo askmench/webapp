@@ -1,7 +1,8 @@
 {
   "NumbersThatWait": {
     "CountConversationsWaiting": { "name": "Conversations that wait for you", "apps": "Messages" },
-    "CountTestCasesFailed": { "name": "Test cases that failed at the last run", "apps": "TestCases" }
+    "CountTestCasesFailed": { "name": "Test cases that failed at the last run", "apps": "TestCases" },
+    "CountListingChanges": { "name": "Changes of listings on their way to the PMS, or not taken by it", "apps": "ListingEditor" }
   },
   "NumbersOfHowMany": {
     "CountEntitiesAndIntents": { "name": "Active entities and intents on Mench", "apps": "Search" },
