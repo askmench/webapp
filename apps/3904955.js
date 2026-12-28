@@ -38,6 +38,7 @@
 'use strict';
 const mench = require('../ledger');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const warns = require('../warns');                            // what the rules on the ledger call late, or say asks for a task
 const { SLOWLY } = require('../db/measure');
 
 // Three groups whose cases are a list the ledger already holds, after any of their own: its pages, its endpoints, its sites
@@ -296,7 +297,7 @@ const RUN = {
   async TestUpdatesLooked(x, m) {
     const c = await (m.importer = m.importer || x.importer()), at = c.looked, every = c.every || 300000;
     if (!at) return x.now() - x.started < every * 2 ? pass(Sx('SayNotDueYetTheServerLooksEveryMinutes61fa', "Not due yet: the server looks every {} minutes", (Math.round(every / 60000)))) : fail(Sx('SayConnectionsHaveNotBeenLookedAtSinceTheServer11hp', "{Connections} have not been looked at since the server started, {}", (ago(x.started, x.now()))));
-    return x.now() - at > every * 2 + 60000 ? fail(Sx('SayConnectionsWereLastLookedAtAndAreLookedAtEve0ozf', "{Connections} were last looked at {}, and are looked at every {} minutes", (ago(at, x.now())), (Math.round(every / 60000)))) : pass(Sx('SayLastLookedAt6lve', "Last looked at {}", (ago(at, x.now()))));
+    return warns.of('BackgroundJobs').says({ turns: Math.max(0, x.now() - at - 60000) / every }).includes('late') ? fail(Sx('SayConnectionsWereLastLookedAtAndAreLookedAtEve0ozf', "{Connections} were last looked at {}, and are looked at every {} minutes", (ago(at, x.now())), (Math.round(every / 60000)))) : pass(Sx('SayLastLookedAt6lve', "Last looked at {}", (ago(at, x.now()))));
   },
   async TestImportsWhole(x, m) {
     const i = await (m.importer = m.importer || x.importer()), now = x.now();

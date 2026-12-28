@@ -9,6 +9,7 @@
 
    What each is for, and what it is given, is a skill of its own on the ledger, as it is of every other action (`is`: the hashtag it was born with). */
 const Sx = require('./say');
+const warns = require('./warns');
 const { PmsError } = require('./apps/43017');
 const MOST = require('./numbers')({ rows: 'RecordsLookedUpAtOnce', nights: 'NightsLookedUpAtOnce' });
 const N = Number, DAY = 86400000;
@@ -59,7 +60,7 @@ module.exports = ({ portfolio, tasks, calendar, today = async () => new Date().t
       const rows = (got.tasks || []).filter(t => !t.archived && (state === 'all' || (state === 'open' ? !t.done : state === 'done' ? !!t.done : String(t.state).toLowerCase() === state)) && (!g.words || fits(g.words, t.title, t.space && t.space.name)) && (!g.of || fits(g.of, (t.people || []).map(p => [p.name, p.handle])))
         && (!from || (t.due && dayOf(t.due.date || t.due) >= from)) && (!to || (t.due && dayOf(t.due.date || t.due) <= to)));
       const due = t => dayOf((t.due && t.due.date) || t.due) || '9999'; rows.sort((a, b) => due(a).localeCompare(due(b)));
-      return { today: now, ...some(rows.map(t => bare({ title: t.title, state: t.state, due: due(t) === '9999' ? '' : due(t), late: !t.done && due(t) < now ? true : undefined, given_to: (t.people || []).map(p => p.name || p.handle), project: t.space && t.space.name, step_of: t.under && t.under.title, address: '/' + t.hashtag }))) };
+      return { today: now, ...some(rows.map(t => bare({ title: t.title, state: t.state, due: due(t) === '9999' ? '' : due(t), late: !t.done && due(t) < warns.lateBefore(now) ? true : undefined, given_to: (t.people || []).map(p => p.name || p.handle), project: t.space && t.space.name, step_of: t.under && t.under.title, address: '/' + t.hashtag }))) };
     } },
     { key: 'calendar', is: 'SeeWhatTheCalendarHolds', kind: 'calendar', takes: ['from?', 'to?'], run: async ({ me, site }, g) => {
       const { now, from, to } = await between(g, 7); if (nights(from, to) > 120) refuse(Sx('SayAskForFourMonthsAtTheMost', "Ask for four months at the most")); const got = await calendar.range(site, me, from, to, 'all', now, false, '');

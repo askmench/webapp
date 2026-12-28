@@ -82,6 +82,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `naming.js` the hashtag of an intent, made from its own title by fixed rules. Which words count for nothing is a skill on the ledger (`#NameAnIntentFromItsTitle`).
 - `rules.js` rules, each an intent on the ledger that references the entity its kind goes by (`@PaceRules`): a line that names a measure with a number says when it holds, one that names a
   setting says what follows. The code knows the measures and the settings, and no rule.
+- `warns.js` what is late, what ends soon and what asks to be looked at, by rules of that kind (`@AttentionRules`): `warns.of('tasks').says({ past: 2 })` gives what follows, and the
+  code knows the measures and what follows, never the number (`#CallThingsLateByTheseRules`).
 - `phrases.js` phrases as an intent on the ledger says them, made into a pattern: what `naming.js` and `theirwords.js` read by.
 - `theirwords.js` what the words of other services mean here (a listing is live, out of credit, write to me no more): a skill on the ledger (`#KnowWhatOtherServicesMean`).
   A service that says much in words of its own has a skill to itself (`of`), such as `#KnowWhatGuestyMeans`, and so has a thing told by its name (`#TellWhatAModelIsForByItsName`):

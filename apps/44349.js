@@ -19,7 +19,7 @@ const mench = require('../ledger');
 const together = require('../together');
 const { INCLUDE, VOID, MENTION, INCLUDES_ANY, INCLUDES_ALL } = require('../ids');
 const Sx = require('../say');
-const { Say } = require('../publish'), given = require('../given');      // which marks give a task
+const { Say } = require('../publish'), given = require('../given'), warns = require('../warns');      // which marks give a task; and from which day past its own one is late, as a rule on the ledger says
 // Beside them stand the events of the calendars a member connected (apps/44349.events.js), counted with the rest.
 module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = async () => null, mineOpen = async () => '', events = null }) => {
   const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()];          // Mention, ;@, :@, and the two that give a task (_@ and +@): the ways an intent names a member
@@ -37,8 +37,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
   // Only tasks: `only` 'tasks' keeps the events that are tasks, the intents that reference @todo, as the calendar already
   // marks them. The link is @TaskCalendar under @tasks; its number is this count's upcoming.
   // And only the member's own open ones: given to them, not done, not put away, as Tasks itself says it (apps/3897375.js,
-  // mineOpen). The number and what opens behind it are one question. One is overdue when the day it is due is past, as Tasks
-  // says it: one that could start earlier and is due on no day is neither overdue nor still to come.
+  // mineOpen). The number and what opens behind it are one question. One is overdue as Tasks says it, once a rule calls it late
+  // (warns.js): one that could start earlier and is due on no day is neither overdue nor still to come.
   const ONLY = ['tasks'];
   const taskOf = (col, at) => `EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = ${col} AND t.entity_in = ${at} AND t.entity_out IS NULL AND t.intent_out IS NULL)`;
   // How many events the member has: all of them, those not yet over on their day, and those that are
@@ -50,8 +50,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
     const own = todo ? await mineOpen('p.id', '$1') : '';
     // (only tasks: the dated links are kept to those of tasks before they are grouped, which is most of what it costs)
     const [c] = await q(`WITH d AS (SELECT l.intent_in AS id, max(left(l.value, 10)) AS last${todo ? ', max(left(l.value, 10)) FILTER (WHERE l.entity_in = $6) AS due' : ''} FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in IS NOT NULL AND ${DATED}${todo ? ' AND ' + taskOf('l.intent_in', '$5') : ''} GROUP BY l.intent_in)
-      SELECT count(*)::int AS all, count(*) FILTER (WHERE d.last >= $4${todo ? ' AND coalesce(d.due, $4) >= $4' : ''})::int AS upcoming, count(*) FILTER (WHERE ${todo ? 'd.due' : 'd.last'} < $4)::int AS past FROM d JOIN mench.intents p ON p.id = d.id
-      WHERE ${BEARS()}${own ? ' AND ' + own : ''}`, [me.id, MARKS(), LIMITS, dayOf(today), ...(todo ? [todo, duedate || 0] : [])]);
+      SELECT count(*)::int AS all, count(*) FILTER (WHERE ${todo ? '(d.due >= $7 OR d.due IS NULL AND d.last >= $4)' : 'd.last >= $4'})::int AS upcoming, count(*) FILTER (WHERE ${todo ? 'd.due < $7' : 'd.last < $4'})::int AS past FROM d JOIN mench.intents p ON p.id = d.id
+      WHERE ${BEARS()}${own ? ' AND ' + own : ''}`, [me.id, MARKS(), LIMITS, dayOf(today), ...(todo ? [todo, duedate || 0, warns.lateBefore(dayOf(today))] : [])]);
     const e = events && !only ? await events.counts(me, dayOf(today)) : { all: 0, upcoming: 0 };
     return { all: c.all + e.all, upcoming: c.upcoming + e.upcoming, past: c.past + e.all - e.upcoming };
   }
@@ -95,7 +95,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
       [me.id, MARKS(), LIMITS, from, to, ...(only ? [todo || 0] : [])]);
     // each event's last day, read over all its dates and not only those in this range: that is what says whether it is over; of the tasks alone, the day it is due
     const lastOf = new Map((plain.length ? await q(`SELECT l.intent_in, max(left(l.value, 10)) AS last FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = ANY($1::bigint[]) AND ${DATED}${only ? ' AND l.entity_in = $2' : ''} GROUP BY l.intent_in`, [[...new Set(plain.map(r => N(r.intent_in)))], ...(only ? [duedate || 0] : [])]) : []).map(r => [N(r.intent_in), r.last]));
-    const overOf = r => (lastOf.get(N(r.intent_in)) || today) < today;
+    const ends = only ? warns.lateBefore(today) : today, overOf = r => (lastOf.get(N(r.intent_in)) || today) < ends;
     const keeps = r => mark || show === 'all' || !overOf(r) === (show === 'upcoming');
     const dated = [];
     for (const r of plain) { const d = dateOf(r.value); if (d && keeps(r)) dated.push({ ...r, ...d, over: overOf(r) }); }

@@ -19,7 +19,7 @@
 const Sx = require('../say');                                  // what a turn that is kept says: Background View shows it
 
 const CLAIM = 'mench-job-';
-const PACES = require('../numbers')({ long: ['MinutesBeforeAJobIsStuck', 60000] });
+const warns = require('../warns');                            // when it is late, and when it is stuck, is said by rules on the ledger
 // the shortest and the longest a job waits for its turn, whatever the ledger says; from when on it has its turn seldom; how soon its first comes then; how long a turn is before it is called stuck
 const LEAST = 2000, LONGEST = 30 * 86400000, SELDOM = 600000, SOON = 240000;
 
@@ -135,12 +135,11 @@ module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, wo
   // last three turns failed), waiting (it has not been set going yet: the server is still starting), late (its time came
   // and it was not looked at), running, or ok.
   function stand(j) {
-    const t = now();
-    if (j.busy && t - j.since > Math.max(PACES.long, (j.every || 0) * 2)) return 'stuck';
+    const t = now(), paces = ms => (j.every > 0 ? Math.max(0, ms) / j.every : Infinity), said = warns.of('BackgroundJobs').says({ minutes: j.busy ? (t - j.since) / 60000 : null, running: j.busy ? paces(t - j.since) : null, turns: j.every > 0 && j.run ? paces(t - (j.turned || j.firstAt || j.begun) - 60000) : null });
+    if (said.includes('stuck')) return 'stuck';
     if (j.row >= 3) return 'failing';
     if (j.run && !j.once && !j.timer) return 'waiting';
-    if (j.every > 0 && j.run && t - (j.turned || j.firstAt || j.begun) > j.every * 2 + 60000) return 'late';
-    return j.busy ? 'running' : 'ok';
+    return said.includes('late') ? 'late' : j.busy ? 'running' : 'ok';
   }
   const view = e => e ? { at: new Date(e.at).toISOString(), ms: e.ms, state: e.state, said: e.said || '', by: e.by || undefined, n: e.n || undefined } : null;
   // Every job as it stands now. A job another module keeps is asked how it stands.
@@ -149,7 +148,7 @@ module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, wo
     for (const j of jobs.values()) {
       if (j.reads) {
         const r = await Promise.resolve().then(() => j.reads()).catch(e => ({ trouble: quiet(e) }));
-        const due = r.every > 0 && r.turned > 0 && t - r.turned > r.every * 2 + 60000;
+        const due = r.every > 0 && r.turned > 0 && warns.of('BackgroundJobs').says({ turns: Math.max(0, t - r.turned - 60000) / r.every }).includes('late');
         out.push({ key: j.key, kept: j.kept || '', every: r.every || 0, state: r.trouble ? 'failing' : due ? 'late' : r.busy ? 'running' : 'ok', busy: !!r.busy, can: { run: false, pause: false },
           last: r.turned ? { at: new Date(r.turned).toISOString(), ms: 0, state: r.trouble ? 'failed' : r.said ? 'did' : 'none', said: r.trouble || r.said || '' } : null,
           next: r.every > 0 && r.turned ? new Date(r.turned + r.every).toISOString() : null, counts: null, log: [] });

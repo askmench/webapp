@@ -50,7 +50,7 @@
 // sells it again (sellAgain), which makes the intent the start of a part of its own. @MaxperCart and @MinperCart are how many
 // one member may take, and @TotalAvailable how many there are: the ones on invoices that stand are gone.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../ledger'), warns = require('../warns');
 const often = require('../often');
 const ID = require('../ids'), { INVOICE, PRICE, CURRENCIES, DUE, LEAST_NOW: MIN, NO_REFUNDS, SINGLE, MULTI, NUMBER, DATE, TICKET, MOST_EACH: MAX, LEAST_EACH: LEAST, STOCK, INCLUDE, VOID } = ID;
 const together = require('../together');
@@ -397,8 +397,8 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
   }
 
   /* ---------- the app's own page ---------- */
-  // How an invoice stands, in the four lists of the page: owed, late (its day has passed, by the site's clock), paid, and over (cancelled or refunded)
-  const listOf = (v, day) => whole(v.status) || stateOf(v.status) === 'pending' ? 'paid' : over(v.status) ? 'over' : v.due && v.due < day ? 'late' : 'owed';
+  // How an invoice stands, in the four lists of the page: owed, late (as the rules on the ledger call one, by how many days its day has passed by the site's clock), paid, and over (cancelled or refunded)
+  const listOf = (v, day) => whole(v.status) || stateOf(v.status) === 'pending' ? 'paid' : over(v.status) ? 'over' : warns.of('InvoiceDueDate').says({ past: warns.past(v.due, day) }).includes('late') ? 'late' : 'owed';
   const add = (sum, currency, amount) => { if (currency) sum[currency] = Math.round(((sum[currency] || 0) + N(amount || 0)) * 100) / 100; };
   // The invoices this reader may see: their own, the ones of a part they wrote, the ones sent through a PayPal connection of
   // theirs, and every one for an administrator; and, for whoever has them, the sales that are closed.

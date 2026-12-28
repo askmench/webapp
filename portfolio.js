@@ -131,7 +131,8 @@ function genieTold({ list = [], lf = null, lo = {}, bf = null, bo = {}, guest = 
 // The connections a member speaks for, among those they read: the ones they made, and the ones shared with a space they run (`how`: spaces.js, of)
 const theirs = (conns, how) => conns.filter(c => c.own || how.boss || (c.spaces || []).some(w => how.runs.has(N(w))));
 
-const WARNS = require('./numbers')({ quiet: 'DaysWithoutAReservation', soon: 'DaysWithoutAReservationFirstSign', reset: 'PercentThatAsksForAReset', license: 'DaysBeforeALicenseExpires' });
+// When a channel is quiet, a rating asks for a reset and a license ends soon is said by rules on the ledger (warns.js); these are the numbers they go by, for the sentences that name one
+const warns = require('./warns'), onChannel = warns.of('ListingChannels'), WARNS = { get quiet() { return onChannel.from('quiet'); }, get soon() { return onChannel.from('fewer'); }, get reset() { return onChannel.from('reset'); }, get license() { return warns.of('Licenses').from('renew'); } };
 const COUNTS = require('./numbers')({ rolling: 'ReviewsInARollingRating', kept: ['HoursListingsStayInMemory', 3600000], cells: 'FieldsChangedAtOnce', tasks: 'TasksMadeAtOnce' });
 const ROWS = require('./numbers')({ people: 'PeopleOnAPage', reservations: 'ReservationsOnAPage', reviews: 'ReviewsOnAPage' });
 module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, tasks = null, newSpace = null, licensing = null, listingPages = null, log = () => {} }) => {
@@ -1313,10 +1314,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     if (plan) { const c = plan.byName.get(name), gone = c ? plan.seen.gone.get(holder.id + '|' + c) : null;
       if (gone) return { state: 'attention', why: 'gone', pms: word || undefined, gone: gone.said };
       const page = pageOn(holder, name, plan); if (!(page && page.url) && !(c && plan.pageless.has(c))) return { state: 'attention', why: 'nopage', pms: word || undefined };
-      // a live rating under WARNS.reset percent: still live, and it needs a reset
+      // a live rating a rule says asks for a reset: still live, and it needs one
       const s = c ? plan.seen.live.get(holder.id + '|' + c) : null, pct = s && s.n && s.rating !== null && s.of ? s.rating / s.of * 100 : null;
       // (never on a channel placed under @ChannelsWithoutReset: Airbnb, "very strict in listing resetting")
-      if (pct !== null && pct < WARNS.reset && !plan.resetless.has(c)) return { state: 'live', pms: word || undefined, reset: Math.round(pct) }; }
+      if (pct !== null && !plan.resetless.has(c) && onChannel.says({ rating: pct }).includes('reset')) return { state: 'live', pms: word || undefined, reset: Math.round(pct) }; }
     return { state: 'live', pms: word || undefined };
   }
   // A property counts when Genie is on for it and its PMS has it active and listed. The rest are tucked away under the grid:
@@ -1462,7 +1463,6 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const on = await genieOf(st), { props, units, mine } = propertiesOf(st, on), today = day(opts.day) || await siteDay();
     const plan = await planOf(st, r, me, props, units), ahead = booked ? aheadOf(st, mine, today) : new Map(), score = grade(st, plan, props, units, ahead);
     const opened = await chanTasks(me, plan.K, props.map(o => o.id), [...plan.name.keys()]);
-    const since = new Date(Date.parse(today + 'T00:00:00Z') - WARNS.quiet * 86400000).toISOString().slice(0, 10), soon = new Date(Date.parse(today + 'T00:00:00Z') - WARNS.soon * 86400000).toISOString().slice(0, 10);
     const key = (id, c) => id + '|' + low(c), came = new Map(); let anyBooking = false;
     if (booked) for (const o of st.objs.values()) {
       if (o.kind !== 'Reservations') continue;
@@ -1487,10 +1487,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       const core = counts_(o), us = units.get(o.id) || [], g = score.each.get(o.id), chans = [...channelsOf(o, us)].map(([name, holder]) => {
         const at = asCounted(chanOf(holder, name, plan), ahead.get(o.id + '|' + low(name)) || 0), b = came.get(key(o.id, name)) || { last: '', ahead: 0, n: 0 }, rt = rated.get(key(o.id, name)) || { n: 0, sum: 0 }, cid = plan.byName.get(name), seen = cid ? plan.seen.live.get(holder.id + '|' + cid) : null;
         const made = day(holder.f.CreatedAt);      // a listing made in these days has had no time to be booked
-        // quiet: live, and no reservation came from it in WARNS.quiet days (90), or in WARNS.soon (30), and none is ahead. Said
+        // quiet: live, and no reservation came from it in as many days as a rule names (90, or 30 as a first sign), and none is ahead. Said
         // beside it as the number of days; it is not a state, since the PMS says it is live
         const idle = at.state === 'live' && booked && anyBooking && !b.ahead;
-        const quiet = idle && !(made > since) && (!b.last || b.last < since) ? WARNS.quiet : idle && !(made > soon) && (!b.last || b.last < soon) ? WARNS.soon : 0;
+        const for$ = idle ? Math.min(...[b.last, made].map(d => warns.past(d, today) ?? Infinity)) : null, calm = onChannel.says({ idle: for$ }), quiet = calm.includes('quiet') ? WARNS.quiet : calm.includes('fewer') ? WARNS.soon : 0;
         if (core) { const t = sumOf(name); t.listings++; if (g && g.cells[name] && g.cells[name].counts) { t[at.state]++; if (at.reset) t.reset++; if (quiet === WARNS.quiet) t.quiet++; else if (quiet) t.soon++; } t.ratings += rt.n; t.sum += rt.sum; t.ahead += b.ahead; if (b.last > t.last) t.last = b.last; }
         return { name, state: at.state, why: at.why, pms: at.pms, gone: at.gone, reset: at.reset, quiet: quiet || undefined, page: pageOn(holder, name, plan), live: seen ? { rating: seen.rating, of: seen.of, n: seen.n, at: seen.at } : undefined, ratings: rt.n, rating: AVG(rt.sum, rt.n), last: b.last, ahead: b.ahead, bookings: b.n, unit: holder.id !== o.id ? titleOf(holder) : undefined };
       }).sort((a, b) => a.name.localeCompare(b.name));
@@ -1613,8 +1613,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       holder: p ? { h: p.handle, name: p.f.FullName || p.f.BusinessName || '@' + p.handle, kind: p.kind, email: p.f.Email || '', phone: p.f.Phone || '' } : g.holder ? { h: '', name: g.holder, kind: '' } : null }; };
   const licState = (t, g, today) => {
     if (!t) return g && g.exempt ? 'exempt' : 'none';
-    const soon = new Date(Date.parse(today + 'T00:00:00Z') + WARNS.license * 86400000).toISOString().slice(0, 10), d = t.localExp;
-    return d && d < today ? 'expired' : d && d <= soon ? 'soon' : 'ok';
+    const d = t.localExp, gone = warns.past(d, today);
+    return gone === null ? 'ok' : gone > 0 ? 'expired' : warns.of('Licenses').says({ left: -gone }).includes('renew') ? 'soon' : 'ok';
   };
   // where each listing's license comes from: the first connection that brought it in and reads licenses, else the first that
   // brought it in (its licenses not read). Map(listing id → connection) and the connections, as apps/3900164.js licensing gives them.

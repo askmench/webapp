@@ -17,6 +17,7 @@
 // what was found.
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const warns = require('../warns');                            // what the rules on the ledger call late, or say asks for a task
 const skill = require('../skills').reads({ LearnFromAGuestRating: { needs: 'patterns, the stay as a whole, no reason given', may: 'most reasons, why length, most tasks, title length, what length', lists: { ratings: 'n, score, site?, place?, categories?, words' }, holds: ['"ratings"', '"n"', '"reasons"', '"pattern"', '"feel"', '"why"', '"tasks"', '"title"', '"what"'], both: true } });      // what a model is told, as the ledger has it
 
 const N = v => Number(v) || 0;
@@ -55,14 +56,16 @@ const keyOf = born => String(born || '').toLowerCase().replace(/^pattern(?=.)/, 
 
 /* ---------- reading ----------
    A rating with words is read by an AI app its member connected, on that member's own key, several at a time. A rating
-   with no words needs no AI: a 10 says nothing to do, and one below 10 is mapped to "No reason given" with the one task
-   there is, to ask the guest. */
+   with no words needs no AI: where a rule on the ledger asks for a task (warns.js: below 10), it is mapped to "No reason given" with the one task
+   there is, to ask the guest, and else there is nothing to do. */
 const MOST = require('../numbers')({ batch: 'ReviewsReadAtOnce', reasons: 'ReasonsInAReview', tasks: 'TasksFromAReview', title: 'CharactersInTheTitleOfSuchATask',
   what: 'CharactersInWhatToDo', why: 'CharactersInAReason', words: 'CharactersReadOfAReview' });
 const ASK_TITLE = () => Sx('SayAskTheGuestWhatKeptThisStayFromA100g29', "Ask the {guest} what kept this stay from a 10"), ASK_WHAT = rating => Sx('SayTheyRatedTheStayOutOf10AndWroteNothingAboutW6vmh', "They rated the stay {} out of 10 and wrote nothing about why. Message them through the {channel}, thank them, and ask what one thing would have made it a 10. Note the answer on this {rating} so it can be mapped.", rating);
 const needsAI = row => !!String(row.words || '').trim();
-// what a rating with no words comes to, with no AI asked: null when there is nothing to do (a 10)
-const silent = row => row.value >= 10 ? { reasons: [], tasks: [] } : { reasons: [{ pattern: NO_REASON, feel: -1, why: Sx('SayRatedOutOf10WithNoWords7q7s', "Rated {} out of 10 with no words", row.value) }], tasks: [{ pattern: NO_REASON, title: ASK_TITLE(), what: ASK_WHAT(row.value) }] };
+// whether a rating asks for a task, as the rules say it: every one below 10
+const asks = row => warns.of('Channels').says({ score: row.value }).includes('suggest');
+// what a rating with no words comes to, with no AI asked: nothing where there is nothing to do (a 10)
+const silent = row => !asks(row) ? { reasons: [], tasks: [] } : { reasons: [{ pattern: NO_REASON, feel: -1, why: Sx('SayRatedOutOf10WithNoWords7q7s', "Rated {} out of 10 with no words", row.value) }], tasks: [{ pattern: NO_REASON, title: ASK_TITLE(), what: ASK_WHAT(row.value) }] };
 
 // and the batch as it is asked: each rating by its number, its score, where it came from, its category scores, and the guest's words
 const askFor = (patterns, batch) => skill.both('LearnFromAGuestRating', { patterns: patterns.map(p => '- ' + p.key + ': ' + p.name + '. ' + p.about).join('\n'), 'most reasons': MOST.reasons, 'why length': MOST.why, 'the stay as a whole': OVERALL, 'most tasks': MOST.tasks,
@@ -75,7 +78,7 @@ function parse(text) {
   try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
 }
 // What an answer says of each rating of the batch, checked: [{ reasons, tasks } or null where it said nothing usable].
-// Only patterns that exist are kept; a rating below 10 is never left without a task.
+// Only patterns that exist are kept; a rating that asks for a task is never left without one.
 function answer(text, batch, patterns) {
   const j = parse(text), list = j && Array.isArray(j.ratings) ? j.ratings : null, keys = new Set(patterns.map(p => p.key));
   if (!list) return batch.map(() => null);
@@ -93,8 +96,8 @@ function answer(text, batch, patterns) {
       if (!p || title.length < 6 || tasks.length >= MOST.tasks || tasks.some(x => x.title.toLowerCase() === title.toLowerCase())) continue;
       tasks.push({ pattern: p, title, what });
     }
-    if (!reasons.length) reasons.push(row.value >= 10 ? { pattern: OVERALL, feel: 1, why: Sx('SayA10WithNothingParticularNamed2tld', "A 10 with nothing particular named") } : { pattern: tasks[0] ? tasks[0].pattern : NO_REASON, feel: -1, why: Sx('SayRatedOutOf10TheWordsNameNoClearCause6tn1', "Rated {} out of 10; the words name no clear cause", row.value) });
-    if (row.value < 10 && !tasks.length) tasks.push({ pattern: NO_REASON, title: ASK_TITLE(), what: Sx('SayTheyRatedTheStayOutOf10AndTheirWordsDoNotSay00el', "They rated the stay {} out of 10 and their words do not say what cost the points. Message them through the {channel} and ask what one thing would have made it a 10.", row.value) });
+    if (!reasons.length) reasons.push(!asks(row) ? { pattern: OVERALL, feel: 1, why: Sx('SayA10WithNothingParticularNamed2tld', "A 10 with nothing particular named") } : { pattern: tasks[0] ? tasks[0].pattern : NO_REASON, feel: -1, why: Sx('SayRatedOutOf10TheWordsNameNoClearCause6tn1', "Rated {} out of 10; the words name no clear cause", row.value) });
+    if (asks(row) && !tasks.length) tasks.push({ pattern: NO_REASON, title: ASK_TITLE(), what: Sx('SayTheyRatedTheStayOutOf10AndTheirWordsDoNotSay00el', "They rated the stay {} out of 10 and their words do not say what cost the points. Message them through the {channel} and ask what one thing would have made it a 10.", row.value) });
     return { reasons, tasks };
   });
 }

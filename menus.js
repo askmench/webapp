@@ -25,6 +25,9 @@ const MENUS = Object.assign({
     'Food & Drink': 'EmojiGroupsFoodDrink', 'Travel & Places': 'EmojiGroupsTravelPlaces', Activities: 'EmojiGroupsActivities', Objects: 'EmojiGroupsObjects',
     Symbols: 'EmojiGroupsSymbols', Flags: 'EmojiGroupsFlags' },
   NotesInside: { _: 'server', page: ['NotesInsideOnItsPage', { open: 'NotesOpen', closed: 'NotesClosed' }], only: ['NotesInsideOnlyReply', { open: 'NotesOpen', closed: 'NotesClosed' }], else: ['NotesInsideElsewhere', { open: 'NotesOpen', closed: 'NotesClosed' }] },
+  // What a rule about what is late or asks to be looked at measures, and what it says then (warns.js)
+  AttentionMeasures: { _: 'server', past: 'DaysPastDue', turns: 'PacesSinceItsLastRun', minutes: 'MinutesAtOneRun', running: 'PacesAtOneRun', rating: 'LiveRatingInPercent', idle: 'DaysWithoutAReservation', left: 'DaysUntilALicenseExpires', score: 'RatingOutOfTen' },
+  AttentionSays: { _: 'server', late: 'IsLate', stuck: 'IsStuck', reset: 'NeedsAReset', quiet: 'NobodyBooksThere', fewer: 'FewerBookThere', renew: 'EndsSoon', suggest: 'SuggestATask' },
   CoverKinds: { emoji: 'CoverKindsEmoji', icon: 'CoverKindsIcon', upload: 'FileUpload' },
   // Send to a List (tolist.js): how an intent is sent, how a sending stands, and why somebody is not sent it
   SendToListWays: { _: 'names', email: 'SendToListWaysByEmail', text: 'SendToListWaysByText' },

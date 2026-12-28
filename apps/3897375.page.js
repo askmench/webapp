@@ -21,7 +21,7 @@
   function taskGroup(t) {
     if (!t.due) return 'none';
     const d = t.due.slice(0, 10), now = new Date(), today = dayOf(now);
-    if (d < today) return 'past';
+    if (d < today) return LEDGER.late !== null && Math.round((Date.parse(today) - Date.parse(d)) / 86400000) >= LEDGER.late ? 'past' : 'today';      // from which day past its own a task is late is a rule on the ledger (warns.js)
     if (d === today) return 'today';
     if (d === dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))) return 'tomorrow';
     const sunday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (7 - (now.getDay() || 7))), nextSunday = new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + 7);

@@ -99,6 +99,7 @@ function slow(sql, ms, waited = 0) {
 const numbers = require('./numbers');                         // every number the site decides by, as the ledger has it
 const harness = require('./harness');               // the harness as the ledger has it: budgets, routing, what one intent may set
 const colors = require('./colors');                           // the colors it is drawn in, the same way
+const warns = require('./warns');                             // what is late, what ends soon and what asks to be looked at, by rules on the ledger
 const memory = require('./memory'), kept = memory.use(memory({ q: ask, log: line => console.log('[memory] ' + line) })), { made } = memory;
 const q = (sql, args = []) => kept.here(sql) ? kept(sql, args) : kept.once(sql, args);
 const emoji = require('./emoji')({ q, pool });      // every emoji, an entity under its group
@@ -184,6 +185,7 @@ const { beat, pulse } = require('./pulse')({ q: ask, on: () => !!pool, watched: 
 async function fresh() {
   const v = await pulse();
   if (v !== beat.seen) { beat.seen = v; profileCounts.clear(); shapeMemo.clear(); }
+  warns.again();                                             // once a minute at the most: a rule changed since holds from here on (warns.js)
   if (pool) { await spaces.now().catch(e => console.error('[spaces] the spaces were not read: ' + quiet(e))); await webPages.list(); }      // who may read an intent kept to a space is asked with these (GRANTED), and who sees a page (FILE_SEEN)
   return v;
 }
@@ -829,6 +831,7 @@ async function legendRead() {
     // level is sent in as few words as say it (wire)
     tree: menuTrees.wire(trees = await menuTrees.tree(q, { idsOf: born.idsOf, include: pub.INCLUDE, apps: new Map(sayings.map(([b, d]) => [d.app.id, b])) })),
     saidApps: sayings.map(([b, d]) => ({ born: b, over: d.over || undefined })),      // the apps that have no code of their own (saidapp.js), each with the app it is a tab of
+    late: warns.of('tasks').first('late', 'past'),                                    // from which day past its own a task is late (warns.js)
     orgs: await orgHandles() };                                                       // the organisations, drawn square (see orgHandles)
   // its mark: what it holds, in twelve characters. The same reading has the same mark, so a page that holds it is not sent it again
   const text = JSON.stringify(data);
@@ -2822,9 +2825,11 @@ async function start() {
     applayer.as(null, () => require('./db/keep').keep(pool, line => console.log('[start] ' + line))).then(done => (done.indexes.length ? searchReady() : null)).catch(failed('start', 'the database was not brought to db/schema.sql: '));      // its own functions and its indexes (db/keep.js), beside the start: nothing waits for it
     await keys();
     await loadSites().catch(failed('sites', 'where the site is at was not read: '));      // before anything hands its address on (HOME.host)
+    const ruled = () => warns.start({ q, by: () => [HOME.id, ...ADMINS], changed: () => kept.forget('the legend') }).then(all => console.log('[rules] ' + all.length + ' rules say what is late or asks to be looked at' + (all.some(r => r.odd.length) ? '; one that says something they do not know holds nowhere: ' + all.filter(r => r.odd.length).map(r => '#' + r.h).join(', ') : ''))).catch(failed('rules', 'what is late was not read: '));
     await readAdmins('at the start').catch(failed('admins', 'not read at the start, tried again in a minute: '));      // who is an administrator: the ledger says (see ADMINS)
     await colors.look(q).catch(failed('colors', 'the colors of the site were not read: '));
     await numbers.look(q).then(n => console.log('[numbers] ' + n.held + ' of the ' + n.asked + ' numbers the site decides by are read' + (n.lost.length ? '; as they last were: @' + n.lost.join(', @') : '') + (n.missing.length ? '; not on the ledger: @' + n.missing.join(', @') : '')));      // numbers.js: before anything asks for one
+    await ruled();
     await harness.look(q).catch(failed('ai', 'what one intent may set was not read: '));      // before any intent is asked for it (harness.js)
     await lookApps();                                            // which apps are open (apps/6287.js)
     await saidApps.look(true).catch(e => console.error('[apps] the ones said on the ledger were not read: ' + quiet(e)));      // and what the ones with no code of their own show (saidapp.js)
@@ -2849,7 +2854,7 @@ async function start() {
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, links: laid.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as the owner'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
     await engine.write({ pool, q, pub, site: HOME, by: '', all: laid.skills, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written'); await engine.again(); } }).catch(failed('skills', 'not written: '));
     // the intents the ledger is still to be given (tray.js, intents): the ones About leads to, when something new is to be said there
-    await engine.write({ pool, q, pub, site: HOME, all: laid.intents, of: [], log: line => console.log('[intents] ' + line) }).then(done => { if (done.written.length || done.led) { beat.at = 0; kept.forget(); documents.forget(); console.log('[intents] ' + done.written.length + ' intents written as ' + (tray.by ? 'the owner' : 'the site itself')); } }).catch(failed('intents', 'not written: '));
+    await engine.write({ pool, q, pub, site: HOME, all: laid.intents, of: [], log: line => console.log('[intents] ' + line) }).then(async done => { if (done.written.length || done.led) { await ruled(); beat.at = 0; kept.forget(); documents.forget(); console.log('[intents] ' + done.written.length + ' intents written as ' + (tray.by ? 'the owner' : 'the site itself')); } }).catch(failed('intents', 'not written: '));
     await engine.sayAnew({ pool, q, pub, site: HOME, changes: laid.changes.filter(c => c.intent), log: line => console.log('[intents] ' + line) }).then(n => { if (n) { beat.at = 0; documents.forget(); console.log('[intents] ' + n + ' intents of the site said anew'); } }).catch(failed('intents', 'not said anew: '));
     // what is looked up once and used all the time
     await standSpaces().catch(failed('spaces', 'the standing spaces were not written: '));
