@@ -32,6 +32,7 @@
 //   GET  /v1/checkout/sessions/{id}?expand[]=setup_intent  { status, customer, setup_intent: { status, payment_method } }
 //   GET  /v1/charges?limit=100&created[gte]&starting_after   { data: [{ id, created, status, captured, amount_captured, amount_refunded, currency, description, metadata, customer, billing_details: { email } }], has_more }, the newest first
 //   GET  /v1/charges/{id}
+//   GET  /v1/payment_intents?customer=&created[gte]&limit=100   { data: [{ id, status, payment_method, metadata }] }, the newest first
 //   POST /v1/payment_intents                           amount, currency, customer, payment_method, off_session, confirm → { id, status }
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
@@ -105,6 +106,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => ne
       setupDone: id => call('GET', '/v1/checkout/sessions/' + encodeURIComponent(id) + '?expand[]=setup_intent'),
       // one charge, off the session, of a card kept at Stripe. `once`: the key Stripe takes it once by
       charge: ({ amount, currency, customer, pm, description, invoice, once }) => call('POST', '/v1/payment_intents', { amount, currency: String(currency).toLowerCase(), customer, payment_method: pm, off_session: 'true', confirm: 'true', description, metadata: { mench_invoice: String(invoice || '') } }, once),
+      // the payment a customer made for one invoice, where one was taken: asked before it is charged, since the answer to an earlier try may have been lost on its way
+      paymentOf: async (customer, invoice, from) => ((await call('GET', '/v1/payment_intents?limit=100&customer=' + encodeURIComponent(customer) + '&created%5Bgte%5D=' + from)).data || []).find(p => p && p.status === 'succeeded' && p.metadata && p.metadata.mench_invoice === invoice) || null,
       charges: async function* (from) { for (let after = '', more = true; more;) { const r = await call('GET', '/v1/charges?limit=100&created%5Bgte%5D=' + from + (after ? '&starting_after=' + encodeURIComponent(after) : '')), list = (r && r.data) || []; yield list; after = list.length ? String(list[list.length - 1].id) : ''; more = !!(r && r.has_more && after); } },
       chargeOf: id => call('GET', '/v1/charges/' + encodeURIComponent(id)),
       mode: /^(sk|rk)_test_/.test(key) ? 'test' : 'live',      // what the key is: test keys move no money

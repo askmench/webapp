@@ -89,7 +89,7 @@
         if (depthNow() > 0 || (history.length > 1 && document.referrer.startsWith(location.origin + '/'))) return history.back();
         return go(href.startsWith('/') ? href : '/'); }
       if (href === urlOf('logout')) return;                         // the server answers this one itself: it removes the session and sends the reader home
-      if (href.startsWith('/') && !a.target && !e.metaKey && !e.ctrlKey) { e.preventDefault(); go(href, a.hasAttribute('data-keep')); }
+      if (href.startsWith('/') && !a.target && !a.hasAttribute('download') && !e.metaKey && !e.ctrlKey) { e.preventDefault(); go(href, a.hasAttribute('data-keep')); }
       return;
     }
     const intent = e.target.closest('[data-go]');

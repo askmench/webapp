@@ -60,5 +60,16 @@ test('money: cents, the least charged, and an invoice in words', () => {
   assert.deepStrictEqual([B.cents(19.5, 'CAD'), B.cents(19.505, 'usd'), B.cents(1200, 'JPY')], [1950, 1951, 1200]);
   assert.strictEqual(B.money(1234.5, 'CAD'), 'CA$1,234.50');
   const text = B.invoiceText({ company: 'Superhost Management', ym: '2026-11', currency: 'CAD', total: { income: 1300, fee: 19.5, props: 1 } }, [{ title: 'Loft @1 #2', rate: 1.5, share: 1, income: { CAD: 1300 }, fee: { CAD: 19.5 } }, { title: 'Studio', rate: 4.5, share: 0.5, income: { USD: 400 }, fee: { USD: 9 } }]);
-  assert.strictEqual(text, 'Genie invoice for November 2026, CAD\nFor Superhost Management: CA$19.50, on CA$1,300.00 earned by 1 Genie listing.\n\n- Loft 1 2: 1.5% of CA$1,300.00 = CA$19.50');
+  assert.strictEqual(text, 'Genie invoice for November 2026, CAD\nFor Superhost Management: CA$19.50, on CA$1,300.00 earned by 1 Genie listing.\n\nFor each listing: what its stays earned before taxes × the part of the month Genie was on × the rate.\n- Loft @ 1 # 2: CA$1,300.00 × 1.5% = CA$19.50');
+});
+
+test('the lines of an invoice: by name, read back as they were written, and the smallest in one where they are too many', () => {
+  const row = (title, income, share, fee) => ({ title, rate: 2.5, share, income: { CAD: income }, fee: { CAD: fee } }), say = rows => B.invoiceText({ company: 'Homes @Sea', ym: '2026-12', currency: 'CAD', total: { income: 1, fee: rows.reduce((s, r) => s + r.fee.CAD, 0), props: rows.length } }, rows);
+  const text = say([row('Unit 10', 1000, 0.714, 17.85), row('Unit 2: sea = view', 10688.09, 1, 267.2), row('Nothing booked', 0, 1, 0)]);
+  assert.match(text, /For Homes @ Sea: CA\$285\.05/, 'a name in it is words, and no reference');
+  assert.deepStrictEqual(B.linesOf(text), [{ name: 'Unit 2: sea = view', income: 'CA$10,688.09', share: '100%', rate: '2.5%', fee: 'CA$267.20' }, { name: 'Unit 10', income: 'CA$1,000.00', share: '71.4%', rate: '2.5%', fee: 'CA$17.85' }]);
+  const many = Array.from({ length: 600 }, (_, i) => row('A listing with a rather long name, number ' + i, 1000 + i, 1, Math.round((1000 + i) * 2.5) / 100)), long = say(many), lines = B.linesOf(long), rest = lines[lines.length - 1];
+  assert.ok(long.length < 20000 && lines.length > 100); assert.match(rest.name, /^\d+ more listings$/); assert.strictEqual(Number(rest.name.split(' ')[0]) + lines.length - 1, 600); assert.ok(!lines.some(l => l.name.endsWith(' number 0')), 'the smallest');
+  const cents = t => Math.round(Number(t.replace(/[^\d.]/g, '')) * 100); assert.strictEqual(lines.reduce((s, l) => s + cents(l.fee), 0), many.reduce((s, r) => s + Math.round(r.fee.CAD * 100), 0), 'and nothing is lost');
+  assert.deepStrictEqual(B.linesOf('Some words\n- one = two × three\n-nothing'), [], 'what is no line of an invoice is passed over');
 });

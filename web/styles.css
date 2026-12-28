@@ -3683,51 +3683,27 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .chgrid tbody td.chg-c b { position: relative; top: -2px; }
 .chgrid .chg-h.wide { min-width: 44px; }
 
-/* Genie Billing: three months side by side, this month marked; cards a line each; invoices a row each */
-.gb { padding-bottom: 32px; }
-.gb .gbcos { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 16px 0; margin: 0; }
-.gb .gbco { margin: 0; padding: 16px 16px 2px; font-size: 22px; }
-.gb .gbrate { margin: 4px 16px 14px; color: var(--muted); font-size: 14px; max-width: 70ch; }
-.gb .gbrate b { color: var(--ink); }
-.gbwarn { display: flex; align-items: center; gap: 10px; margin: 14px 16px 0; padding: 10px 14px; border: 1px solid var(--red); border-radius: 12px; font-size: 14px; }
-.gbwarn.test { border-color: var(--amber); }
-.gbwarn > span { flex: 1; }
-.gbwarn svg, .gbwarn i { flex: none; width: 15px; height: 15px; font-size: 15px; }
-.gbms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0 16px 14px; }
-.gbm { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; min-width: 0; }
-.gbm.now { border-color: var(--ink); }
-.gbm h3 { margin: 0; font-size: 14px; font-weight: 600; }
-.gbm h3 small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; margin-top: 1px; }
-.gbm .gbfee { margin: 8px 0 0; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; overflow-wrap: anywhere; }
-.gbm .gbon { margin: 2px 0 0; font-size: 13px; }
-.gbprops { margin: 0 0 6px; border-top: 1px solid var(--line); }
-.gbprops summary { padding: 12px 16px; cursor: pointer; font-weight: 600; font-size: 14.5px; }
-.gbprops tr.off th a { color: var(--muted); }
-.gbprops th small { display: block; color: var(--muted); font-weight: 400; }
-.gbsec { border-top: 1px solid var(--line); }
-.gbsec .sec { align-items: center; }
-.gbsec .sec .btn { display: inline-flex; gap: 6px; align-items: center; font-size: 13.5px; }
-.gbsec .sec .btn svg, .gbsec .sec .btn i { width: 11px; height: 11px; font-size: 11px; }
-.gbsec .sec > span svg, .gbsec .sec > span i { width: 17px; height: 17px; font-size: 17px; }
-.gbcs { list-style: none; margin: 0 16px; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-.gbc { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 6px 4px 14px; border-top: 1px solid var(--line); font-size: 14px; }
-.gbc:first-child { border-top: 0; }
-.gbcb { font-weight: 600; min-width: 74px; }
-.gbcn { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-.gbdef { padding: 1px 9px; border-radius: 999px; background: var(--soft); border: 1px solid var(--ink); font-size: 12px; }
-.gbbk { color: var(--muted); font-size: 12.5px; }
-.gbca { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
-.gbhow { margin: 8px 0 0; font-size: 13px; }
-.gbinv .gbst { display: inline-block; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--line); font-size: 12.5px; white-space: nowrap; }
-.gbinv .gbst.paid { border-color: var(--green); color: var(--green); }
-.gbinv .gbst.unpaid { border-color: var(--amber); color: var(--warn); }
-.gbinv .gbst.failed { border-color: var(--red); color: var(--red); }
-.gbinv .gbact { text-align: right; }
-.gbadmin .gbauto { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; cursor: pointer; }
-.gbadmin p { font-size: 13.5px; }
-@media (max-width: 640px) { .gbms { grid-template-columns: 1fr; } .gbc { flex-wrap: wrap; row-gap: 2px; } .gbca { margin-left: 0; } }
-.gb .pad { padding-left: 16px; padding-right: 16px; }
-.gb .gbhow { margin: 8px 0 0; padding: 0 16px; }
+/* Billing: what is due now, the next invoice and the rate, side by side; a card a line, automatic billing under them; an invoice a row; what stands on them; and how it is worked out */
+.gb { padding-bottom: 32px; } .gb .pad { padding-left: 16px; padding-right: 16px; }
+.gb .gbcos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 14px 16px 0; } .gb .gbco { margin: 0; padding: 16px 16px 10px; font-size: 22px; }
+.gb .gbrate { margin: 0 16px 14px; max-width: 70ch; color: var(--muted); font-size: 14px; } .gb .gbrate b { color: var(--ink); } .gb .u { text-decoration: underline; text-underline-offset: 2px; } .gb .gbon .bad { color: var(--red); }
+.gbwarn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 14px 16px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); font-size: 14px; } .gbwarn.bad { border-color: var(--red); color: inherit; }
+.gbwarn > span { flex: 1 1 260px; } .gbwarn > svg, .gbwarn > i { flex: none; width: 15px; height: 15px; font-size: 15px; fill: currentColor; }
+.gbms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0 16px 16px; } .gbm { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; } .gbm > .btn { margin-top: 10px; }
+.gbm h3 { margin: 0; font-family: inherit; font-size: 13.5px; font-weight: 600; } .gbm h3 small { display: block; margin-top: 1px; color: var(--muted); font-size: 12.5px; font-weight: 400; }
+.gbm .gbfee { margin: 6px 0 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; overflow-wrap: anywhere; } .gbm .gbon { margin: 4px 0 0; font-size: 13px; line-height: 1.4; }
+.gbsec { border-top: 1px solid var(--line); } .gbsec .sec { align-items: center; } .gbsec .sec .btn { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; } .gbsec .sec .btn svg, .gbsec .sec .btn i { width: 11px; height: 11px; font-size: 11px; } .gbsec .sec > span svg, .gbsec .sec > span i { width: 17px; height: 17px; font-size: 17px; }
+.gbcs { margin: 0 16px 16px; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; list-style: none; } .gbc { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; border-top: 1px solid var(--line); font-size: 14px; } .gbc:first-child { border-top: 0; }
+.gbcb { display: flex; flex: 0 1 auto; align-items: center; gap: 12px; min-width: 0; } .gbcb > svg, .gbcb > i { flex: none; width: 20px; height: 20px; font-size: 20px; fill: var(--muted); color: var(--muted); } .gbcb > span { display: grid; gap: 1px; } .gbcb b { font-weight: 600; font-variant-numeric: tabular-nums; } .gbcb small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.gbca { display: inline-flex; flex: none; align-items: center; gap: 4px; margin: 0 -6px 0 auto; } .gbc > .lmesw { margin-left: auto; } .lmesw:disabled { opacity: .5; cursor: default; }
+.gbst { display: inline-block; padding: 1px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12.5px; white-space: nowrap; } .gbst.paid { border-color: var(--green); color: var(--green); } .gbst.unpaid { border-color: var(--amber); color: var(--warn); } .gbst.failed { border-color: var(--red); color: var(--red); }
+.gbinv table { font-size: 13px; } .gbinv th, .gbinv td { padding-inline: 6px; } .gbinv tbody th { min-width: 0; white-space: nowrap; } .gbinv .btn { padding-inline: 10px; } .gbinv tr > :first-child { padding-left: 0; } .gbinv tr > :last-child { padding-right: 0; } .gbinv th small, .gbinv td small { display: block; margin-top: 1px; color: var(--muted); font-size: 12.5px; font-weight: 400; white-space: normal; } .gbinv tr:has(+ .gbwhy) > * { border-bottom: 0; } .gbinv .gbwhy td { padding: 0 0 10px; color: var(--red); white-space: normal; } .gbinv .gbact { text-align: right; white-space: nowrap; } .gbinv .gbact svg, .gbinv .gbact i { width: 11px; height: 11px; font-size: 11px; }
+.gbdt { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding-bottom: 16px; } .gbdt p { margin: 0; font-size: 14px; line-height: 1.5; } .gbdt .btn { flex: none; }
+.gbprops { margin: 0 0 6px; border-top: 1px solid var(--line); } .gbprops summary { padding: 12px 16px; font-size: 14.5px; font-weight: 600; cursor: pointer; } .gbprops tr.off th a { color: var(--muted); } .gbprops th small { display: block; color: var(--muted); font-weight: 400; }
+.gbadmin .gbauto { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; } .gbadmin p { font-size: 13.5px; }
+@media (max-width: 640px) { .gbms { grid-template-columns: 1fr; } .gbc { flex-wrap: wrap; row-gap: 6px; } .gbc:last-child { flex-wrap: nowrap; }
+  .gbinv thead { display: none; } .gbinv table, .gbinv tbody { display: block; } .gbinv tr { display: grid; grid-template: "month month amount" "status status act" "paid card act" / auto 1fr auto; align-items: start; gap: 4px 10px; padding: 12px 0; border-bottom: 1px solid var(--line); } .gbinv tr:first-child { border-top: 1px solid var(--line); }
+  .gbinv tr > * { padding: 0; border: 0; } .gbinv .gb-month { grid-area: month; } .gbinv .gb-amount { grid-area: amount; } .gbinv .gb-status { grid-area: status; } .gbinv .gb-paid { grid-area: paid; } .gbinv .gb-card { grid-area: card; } .gbinv .gbact { grid-area: act; align-self: end; } .gbinv .gb-paid, .gbinv .gb-card { color: var(--muted); font-size: 13px; } .gbinv td.none { display: none; } .gbinv tr:has(+ .gbwhy) { border-bottom: 0; } .gbinv tr.gbwhy { display: block; padding: 0; } .gbinv .gbwhy td { display: block; padding: 0 0 12px; } }
 
 /* the settings in the writing window, one beside the other */
 .wslist { list-style: none; margin: 0; padding: 0 16px; }
