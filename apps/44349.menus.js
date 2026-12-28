@@ -5,7 +5,7 @@ const SEEN = (shown, hidden) => ({ shown, hidden });
 module.exports = {
   CalendarShow: { upcoming: 'CalendarUpcoming', past: 'CalendarPast', all: 'CalendarAll' },
   CalendarViews: { month: 'CalendarMonthView', week: 'CalendarWeekView', day: 'CalendarDayView' },
-  CalendarKinds: { mine: 'MyCalendar', multi: 'MultiCalendar' },
+  CalendarKinds: { all: 'MyCalendar', tasks: 'tasks' },
   // the day a week starts on (0 is Sunday), 12 or 24 hours and the hour a day starts at are the numbers of their links
   CalendarSettings: { _: 'values', weekStart: ['CalendarWeekStarts', {}], opens: ['CalendarOpensOn', { month: 'CalendarOpensMonth', week: 'CalendarOpensWeek', day: 'CalendarOpensDay' }], hours: ['CalendarTimeFormat', {}],
     weekends: ['CalendarWeekends', SEEN('CalendarWeekendsShown', 'CalendarWeekendsHidden')], dayFrom: ['CalendarDayStartsAt', {}], past: ['CalendarPastEvents', { gray: 'CalendarPastGray', hidden: 'CalendarPastHidden' }],

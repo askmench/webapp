@@ -672,8 +672,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
      is shared with (zones.js). One reading for one answer: { zone(listing), at(listing): the day there }; no listing: the site's */
   async function daysOf(r, st) {
     const z = await zones.now(q), by = new Map(), seen = new Map(), dayOf = zone => by.get(zone) || by.set(zone, zones.dayIn(zone)).get(zone);
-    const spacesOf = o => [...o.keepers].flatMap(k => (r.conns.find(c => N(c.id) === k || (c.kin || []).map(N).includes(k)) || {}).spaces || []).map(N);
-    const zone = o => { if (!o) return z.site; if (!seen.has(o.id)) seen.set(o.id, z.home(o.f.Timezone || (parentOf(st, o) || o).f.Timezone, spacesOf(o))); return seen.get(o.id); };
+    const zone = o => { if (!o) return z.site; if (!seen.has(o.id)) seen.set(o.id, z.home(o.f.Timezone || (parentOf(st, o) || o).f.Timezone, sharedWith(r, o))); return seen.get(o.id); };
     return { zone, at: o => dayOf(zone(o)) };
   }
   // the day where nobody's own page says it: by the site's clock
@@ -1915,16 +1914,21 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   }
   /* The listings whose settings this member may change, a multi-unit before its units, `off` where Genie is not on for one, as two tabs of Listings show them: Arbitrage and
      Mappings. `ties`: what members tied to one another, as one rental (apps/3900242.js), each { id, kind, a, b, by }, whether Genie is on for them or
-     not, so what belongs together stays so whichever of its listings are shown. { none } with nothing to read, null while it is still being read after `wait` milliseconds */
-  async function settable(me, sections, wait = 8000) {
+     not, so what belongs together stays so whichever of its listings are shown. { none } with nothing to read, null while it is still being read after `wait` milliseconds.
+     `read`: every listing they read, each with whether they `may` change it and the spaces its connections are shared with (`in`) */
+  async function settable(me, sections, wait = 8000, read = false) {
     const { r, st } = await begin(me);
     if (!st) return { none: true, listings: [], ties: [] };
     if (!(await ensure(st, sections, wait))) return null;
-    const live = liveOf(st, await genieOf(st)), { any, may } = await sets(me, r), mine = new Map([...st.objs.values()].filter(o => standingListing(o) && may(o)).map(o => [o.id, o]));
-    const listings = [...mine.values()].map(o => { const p = parentOf(st, o), up = p && mine.has(p.id) ? p : null; return { ...facts(o), off: !live(o.id) || undefined, up: up ? up.id : 0, group: titleOf(up || o) }; })
+    const live = liveOf(st, await genieOf(st)), { any, may } = await sets(me, r), mine = new Map([...st.objs.values()].filter(o => standingListing(o) && (read || may(o))).map(o => [o.id, o]));
+    const listings = [...mine.values()].map(o => { const p = parentOf(st, o), up = p && mine.has(p.id) ? p : null; return { ...facts(o), ...(read ? { may: may(o), in: sharedWith(r, o) } : {}), off: !live(o.id) || undefined, up: up ? up.id : 0, group: titleOf(up || o) }; })
       .sort((a, b) => ledgerOrder.titles(a.group, b.group) || (a.up || a.id) - (b.up || b.id) || (a.up ? 1 : 0) - (b.up ? 1 : 0) || ledgerOrder.titles(a.t, b.t)).map(({ group, ...l }) => l);
     return { any, st, r, live, mine, listings, ties: await joinsOf(r, st, ['SameRentalUnit']) };
   }
+  // the spaces a listing is in: the ones the connections that keep it are shared with
+  const sharedWith = (r, o) => [...o.keepers].flatMap(k => (r.conns.find(c => N(c.id) === k || (c.kin || []).map(N).includes(k)) || {}).spaces || []).map(N);
+  // For Inventory (apps/7929284.js): every listing this member reads, and what ties them as one rental
+  async function stock(me, { wait } = {}) { const got = await settable(me, ['listings'], wait, true); return got && (got.none ? { none: true, listings: [], ties: [] } : { listings: got.listings, ties: got.ties }); }
   // what tells a listing from another where they are chosen or compared
   const facts = o => ({ id: o.id, h: o.handle, t: titleOf(o) || '@' + o.handle, multi: kindOfListing(o) === 'multi' || undefined, inactive: yes(o.f.Active) === false || undefined, cur: o.f.Currency || '', pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '',
     street: o.f.Street || '', where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), beds: num(o.f.Bedrooms), baths: num(o.f.Bathrooms), guests: num(o.f.Accommodates) });
@@ -1960,7 +1964,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   const look = () => { for (const st of stores.values()) st.checked = 0; };      // something was written here: what is held is brought up to it at the next asking, and not a few seconds later
   // the connections whose imported values a member reads in the space they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, look, payouts, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieTells, genieStays, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, look, payouts, stock, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieTells, genieStays, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

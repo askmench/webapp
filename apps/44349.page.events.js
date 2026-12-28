@@ -42,7 +42,8 @@
     const box = e.target.closest('.evtimes'), start = evAt('evs'), end = evAt('eve') + start - Number(box.dataset.start); if (isNaN(end)) return;
     box.dataset.start = start; const t = new Date(end).toISOString(); $('eved').value = t.slice(0, 10); $('evet').value = t.slice(11, 16); });
   document.addEventListener('click', async e => {
-    const a = e.target.closest('[data-calev]'), plus = e.target.closest('[data-calnew]'), b = e.target.closest('[data-evdo]');
+    const a = e.target.closest('[data-calev]'), t = e.target.closest('[data-caltask]'), plus = e.target.closest('[data-calnew]'), b = e.target.closest('[data-evdo]');
+    if (t && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); return taskOver(t.dataset.caltask); }
     if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); e.stopPropagation(); return calEventOpen(a.dataset.calev); }
     if (plus) return calEventOpen('', plus.dataset.calnew);
     if (!b || !evt.r) return; const does = b.dataset.evdo, tell = !!($('evtell') && $('evtell').checked);

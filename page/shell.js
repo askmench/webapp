@@ -3,8 +3,9 @@
   // What an app opened on stood in a field of its address before every app said it the same way (appOn, page/start.js). A link that was written so still leads there, and
   // is shown as it is written now: each field, with what it holds, an entity (@) or an intent
   const WAS = { tasks: { ws: '@', task: '' }, spaces: { space: '@' }, ledger: { entity: '@', intent: '' }, loops: { loop: '' }, payroll: { space: '@' }, geniebilling: { company: '@' }, mydata: { chat: '' }, distill: { of: '@' }, knowledgesources: { of: '@' }, domains: { from: '' }, agreements: { by: '@' }, pms: { add: '@' }, backgroundview: { job: '@' } };
+  const WAS_TABS = new Set(['payroll']);                    // the apps that had tabs of their own, before they were one
   // The page of these stays the page it is, whichever entity or intent it is opened on: a list that shows another part of itself, or opens one of its lines
-  const STAYS = new Set(['tasks', 'spaces', 'ledger', 'payroll', 'geniebilling', 'mydata', 'backgroundview']);
+  const STAYS = new Set(['tasks', 'spaces', 'ledger', 'expenses', 'payroll', 'geniebilling', 'mydata', 'backgroundview']);
   function route() {
     const path = decodeURIComponent(location.pathname).replace(/^\/+|\/+$/g, '');
     const asks = new URLSearchParams(location.search), was = asks.get('team') || asks.get('project');      // a link written before Spaces had its name asks for a space by one of these
@@ -14,17 +15,23 @@
     const [first, ...behind] = path.split('/'), [second] = behind, spelled = '/' + first.toLowerCase();
     if (spelled === urlOf('doc') && !second) { appsOpen = 'doc'; return ['apps', '']; }      // a document is of an intent: with none named, the Apps page asks which
     const app = PAGES.find(v => spelled === appPath(v));      // an app, at the handle the ledger gives it
-    if (app && TAB_OF[app] && !behind.some(Boolean) && !Object.keys(WAS[app] || {}).some(k => asks.get(k))) { asks.delete('tab'); history.replaceState(null, '', urlOf(app) + (String(asks) ? '&' + asks : '') + location.hash); return [app, '']; }      // one that is a tab of another now: the address it had before leads to its tab, with whatever else it said
-    if (app && TABS[app] && asks.get('tab')) {                // one of its tabs: by the handle its app has today, or by the one it was born with, which a link from before says; or what was one, and is an app by itself again
-      const at = '/' + asks.get('tab').toLowerCase(), its = Object.keys(TAB_OF).filter(v => TAB_OF[v] === app), tab = its.find(v => appPath(v) === at) || its.find(v => '/' + APP_VIEWS[v].toLowerCase() === at), own = tab || !its.length ? '' : PAGES.find(v => v !== app && !TAB_OF[v] && appPath(v) === at);
-      if (own) { asks.delete('tab'); history.replaceState(null, '', urlOf(own) + (String(asks) ? '?' + asks : '') + location.hash); return route(); }
-      if (tab) return [tab, ''];
+    if (app) {
+      const on = behind.filter(Boolean), said = (asks.get('tab') || '').toLowerCase(), its = Object.keys(TAB_OF).filter(v => TAB_OF[v] === app), goes = view => history.replaceState(null, '', (to => to + (String(asks) ? (to.includes('?') ? '&' : '?') + asks : ''))(appOn(view, on)) + location.hash);
+      // one that is a tab of another, and no app by itself: the address it had leads to its tab, with what it was opened on and whatever else it said. The tabs Payroll has of its own are its views there, and
+      // the one Calendar had is a tab of Reservations
+      let view = app === 'calendar' && said === 'multi' ? 'multicalendar' : app, moved = view !== app || (!!TAB_OF[app] && !ALONE.has(app));
+      if (moved) { asks.delete('tab'); if (said && WAS_TABS.has(view)) asks.set('view', said); }
+      else if (its.length) {                                  // one of its tabs: by the handle its app has today, or by the one it was born with, which a link from before says; or what was one, and is an app by itself again
+        const tab = said && (its.find(v => appPath(v) === '/' + said) || its.find(v => APP_VIEWS[v].toLowerCase() === said)), own = !said || tab ? '' : PAGES.find(v => v !== app && !TAB_OF[v] && appPath(v) === '/' + said);
+        if (own) { asks.delete('tab'); goes(own); return route(); }
+        view = tab || FIRST_OF[app] || app; moved = !!tab && tab === FIRST_OF[app];      // (the first of them needs no word in its address)
+      }
+      for (const [k, sign] of Object.entries(WAS[view] || {}).filter(([k]) => asks.get(k))) { const x = sign + asks.get(k).replace(/^[@#]/, ''); asks.delete(k); moved = true; if (sign) on.unshift(x); else on.push(x); }
+      // in Apps, a loop or a skill is an intent, which opens on its own page, and what a tab was opened on is a page of Apps itself (a connector)
+      const inApps = on.length && (TAB_OF[view] || view) === 'apps'; if (inApps && on[0][0] !== '@') { asks.delete('tab'); history.replaceState(null, '', '/' + plainly(on[0]) + (String(asks) ? '?' + asks : '') + location.hash); return route(); }
+      if (moved) { if (TAB_OF[view]) asks.delete('tab'); goes(view); }
+      return [inApps ? 'apps' : view, on.join('/')];
     }
-    if (app) { const on = behind.filter(Boolean), moved = Object.entries(WAS[app] || {}).filter(([k]) => asks.get(k));
-      for (const [k, sign] of moved) { const x = sign + asks.get(k).replace(/^[@#]/, ''); asks.delete(k); if (sign) on.unshift(x); else on.push(x); }
-      if (on.length && on[0][0] !== '@' && (TAB_OF[app] || app) === 'apps') { history.replaceState(null, '', '/' + plainly(on[0]) + (String(asks) ? '?' + asks : '') + location.hash); return route(); }      // a loop or a skill: an intent, which opens on its own page
-      if (moved.length || TAB_OF[app]) history.replaceState(null, '', appOn(app, on) + (String(asks) ? '?' + asks : '') + location.hash);
-      return [TAB_OF[app] || app, on.join('/')]; }      // (what a tab was opened on is a page of the app it stands in: a connector, in Apps)
     if (spelled === '/doc') { history.replaceState(null, '', appOn('doc', second) + location.search + location.hash); return route(); }      // Documents' old address still leads to it
     // An intent's page and an entity's page are apps too (@Intent, @Profile): each also opens at its app's own address followed by
     // what it opens on, like every app that asks for an intent or an entity. /profile alone is the member's own; /intent alone
@@ -181,9 +188,10 @@
     const hrefOf = e => e[0].startsWith('/') ? e[0] : urlOf(e[0]);
     // the open page: the entry that leads to its address (an app, a pin, the member's own profile), or to its app. An app that is open on
     // something, where the menu holds it with that (Tasks with one space, whichever of its tasks is open), is that entry and not the app's own
-    const openAt = decodeURIComponent(location.pathname).toLowerCase(), whole = openAt + location.search.toLowerCase(), at = e => String(e[0]).toLowerCase(), leads = e => at(e).lastIndexOf('/') > 0 && (openAt + '/').startsWith(at(e) + '/');
+    const openAt = decodeURIComponent(location.pathname).toLowerCase(), whole = openAt + location.search.toLowerCase(), at = e => String(e[0]).toLowerCase(), leads = e => at(e).lastIndexOf('/') > 0 && (openAt + '/').startsWith(at(e) + '/') && !(TAB_OF[name] && /[?&]tab=/.test(whole));      // (the payroll of a space is not its tasks)
     const onIt = () => (location.search && all.find(e => at(e) === whole)) || all.filter(leads).sort((a, b) => at(b).length - at(a).length)[0];
-    const isCur = e => { const x = onIt(); return x ? at(e) === at(x) : e[0] === name || at(e) === openAt || (!!e[5] && !!APP_VIEWS[name] && String(APP_VIEWS[name]).toLowerCase() === e[5]); };
+    // (a tab is its app; and Tasks open by itself is Operations, where the menu has that alone)
+    const app = overOf(name) || name, bornAs = v => String(APP_VIEWS[v] || '').toLowerCase(), isCur = e => { const x = onIt(); return x ? at(e) === at(x) : e[0] === app || at(e) === openAt || (!!e[5] && e[5] === bornAs(TAB_OF[app] && !all.some(y => y[5] === bornAs(app)) ? TAB_OF[app] : app)); };
     const cur = e => isCur(e) ? ' aria-current="page"' : '';
     const label = e => e[1] ? W(e[1]) : e[3], draw = e => (e[4] || (e[1] ? pic(e[1], e[2]) : icon(e[2]))) + (e[0] === 'notifications' || e[5] === 'notifications' ? '<i class="nbadge" data-nbadge hidden></i>' : '');
     // What a member follows and blocks themselves shapes the site's menu for them, until they have a menu of their own here or
@@ -247,6 +255,7 @@
     // with the site's menu, a member's pins come after its entries, but for one the site has in it
     const loose = !own && ME && ME.menu && Array.isArray(ME.menu.pins) ? ME.menu.pins.map(pinned).filter(e => !menu.some(x => at(x) === at(e))) : [];
     if (loose.length) { menu = [...menu, ...loose]; all = [...all, ...loose]; }
+    menuApps = new Set(menu.map(e => String((e[6] && !e[6].pin && e[6].born) || e[5] || e[1] || '').toLowerCase()));
     const button = k => role('button').find(e => (k === 'member' ? !e.says.visitor && !e.says.admin : e.says[k])) || null;      // the big button under the menu: a member's, a visitor's, an administrator's second one
     // the list at the foot: an entry that says "site" is offered only on a site that follows it (Who to Follow, on the four sites that adopted it)
     const adopted = new Set(((SITE.menu && SITE.menu.add) || []).map(a => a.born)), footOf = role('foot').find(e => !['recentlycreated', 'aichats'].includes(String(e.born).toLowerCase())) || null;

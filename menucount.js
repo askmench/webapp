@@ -22,6 +22,7 @@ const KINDS = {
   messages: 'new',          // what waits for the member: every pending conversation a connection brought in, and each chat with a message from others since they last wrote or looked (looked: kept in their browser)
   saved: 'total',           // the intents they saved
   tasks: 'total',           // their to-do tasks: the Tasks page's own TODO
+  operations: 'total',      // Operations: the same, which is what it opens on
   apps: 'total',            // the apps live on the Apps page
   allaiagents: 'total',     // the AI agents they have connected (with their own key, or Mench inside the agent)
   myprofile: 'total',       // their own intents: what their profile opens on
@@ -37,6 +38,7 @@ const KINDS = {
   paypalinvoice: 'total',   // PayPal Invoice: the invoices the member still owes, and the ones they are still owed
   drive: 'total',      // Drive: the member's files and the sheets, documents and presentations they opened
   calendar: 'total',        // the member's upcoming events, those still running included: the same number the Calendar opens on
+  taskcalendar: 'total',    // of those, their open tasks: the Calendar of Operations
   mydata: 'total',       // My Data: the conversations the member brought in from other AI services
   aichats: 'total',      // AI Chats: the conversations the member started with AI agents
   recentlycreated: 'total',      // Recently Created: every entity and intent the member made
@@ -55,6 +57,8 @@ const KINDS = {
   duplicatecontacts: 'total', // Duplicate Contacts: the groups of entities that share an email address or a phone number, still to look over
   domains: 'total',         // Domains: the member's own domains, live or on their way
   supplyorders: 'total',    // Supply Orders: the orders the member placed
+  expenses: 'total',        // Expenses: the ones it opens on, the member's own or everybody's in a space they run
+  inventory: 'total',       // Inventory: the items kept track of in the listings they read; where they read none, the reports asked of them
   directrentals: 'total',   // Arbitrage: the listings the member looks after that are rented from a landlord
   mapping: 'total',         // Mappings, a tab of Listings: every mapping between listings, whatever its type
   genieai: 'total',         // Genie AI: its answers to guests that wait for the member to send or set aside
@@ -81,7 +85,7 @@ const MEANS = {
   notifications: () => Sx('SayUnreadNotifications', "Unread {notifications}"),
   messages: () => Sx('SayPendingConversationsAndChatsWithUnreadMessag37po', "Pending {conversations}, and chats with unread {messages}"),
   saved: () => Sx('SayIntentsYouSaved', "{Intents} you saved"),
-  tasks: () => Sx('SayYourOpenTasksNotFinishedOrCancelled37yx', "Your open {tasks}, not finished or cancelled"),
+  tasks: () => Sx('SayYourOpenTasksNotFinishedOrCancelled37yx', "Your open {tasks}, not finished or cancelled"), operations: () => Sx('SayYourOpenTasksNotFinishedOrCancelled37yx', "Your open {tasks}, not finished or cancelled"),
   apps: () => Sx('SayAppsYouCanOpen', "{Apps} you can open"),
   allaiagents: () => Sx('SayAIAgentsYouHaveConnected92kq', "{AI agents} you have connected"),
   myprofile: () => Sx('SayIntentsYouHaveWritten', "{Intents} you have written"),
@@ -95,7 +99,7 @@ const MEANS = {
   agreements: () => Sx('SayIntentsOfYoursThatAskForASignature', "{Intents} of yours that ask for a signature"),
   paypalinvoice: () => Sx('SayInvoicesNotPaidYet', "{Invoices} not paid yet"),
   drive: () => Sx('SayFilesSheetsDocumentsAndPresentationsInYourDr4966', "Files, {sheets}, {documents} and {presentations} in your {Drive}"),
-  calendar: () => Sx('SayYourUpcomingEventsThoseStillRunningIncluded5phy', "Your upcoming events, those still running included"),
+  calendar: () => Sx('SayYourUpcomingEventsThoseStillRunningIncluded5phy', "Your upcoming events, those still running included"), taskcalendar: () => Sx('SayYourOpenTasksWithADayStillToCome', "Your open {tasks} with a day still to come"),
   mydata: () => Sx('SayConversationsYouBroughtInFromOtherAIServices8psq', "{Conversations} you brought in from other AI services"),
   aichats: () => Sx('SayConversationsYouStartedWithAIAgents5vpb', "{Conversations} you started with {AI agents}"),
   recentlycreated: () => Sx('SayEntitiesAndIntentsYouCreated', "{Entities} and {intents} you created"),
@@ -114,6 +118,8 @@ const MEANS = {
   duplicatecontacts: () => Sx('SayGroupsOfEntitiesThatShareAnEmailAddressOrAPh7voa', "Groups of {entities} that share an email address or a phone number, still to look over"),
   domains: () => Sx('SayYourOwnDomainsLiveOrOnTheirWay8f1q', "Your own {domains}, live or on their way"),
   supplyorders: () => Sx('SaySupplyOrdersYouPlaced', "Supply orders you placed"),
+  expenses: () => Sx('SayYourExpensesOrEverybodysWhereYouRunTheSpace7vds', "Your {expenses}, or everybody's where you run the {space}"),
+  inventory: () => Sx('SayItemsYouKeepTrackOfInYourListings', "Items you keep track of in your {listings}"),
   directrentals: () => Sx('SayListingsYouLookAfterThatAreRentedFromALandlo61lj', "{Listings} you look after that are rented from a landlord"),
   mapping: () => Sx('SayMappingsBetweenTheListingsYouLookAfter', "{Mappings} between the {listings} you look after"),
   genieai: () => Sx('SayAnswersOfGenieAIsThatWaitForYou1lpc', "Answers of {Genie AI}'s that wait for you"),

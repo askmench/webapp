@@ -347,6 +347,7 @@ function plan(src, acorn, opt = {}) {
         || (parent.type === 'ArrayExpression' && anc[anc.length - 2] && anc[anc.length - 2].type === 'MemberExpression')) logic.add(n.value);
     }
     if (n.type === 'Property' && !n.computed && n.key.type === 'Identifier') logic.add(n.key.name);
+    if (n.type === 'VariableDeclarator' && n.id.name === 'APP_VIEWS') n.init.properties.forEach(p => logic.add(p.value.value));      // (the apps, each by the handle it was born with)
     anc.push(n);
     for (const key of Object.keys(n)) { if (key === 'start' || key === 'end') continue; const c = n[key]; if (Array.isArray(c)) c.forEach(visit); else if (c && typeof c.type === 'string') visit(c); }
     anc.pop();

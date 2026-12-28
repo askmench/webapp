@@ -5,10 +5,9 @@ const menucount = require('./menucount');
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 (async () => {
-  const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), store = fs.readFileSync(path.join(__dirname, 'apps', '6287.js'), 'utf8');
+  const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), screens = require('./apps/6287')({ ai: {} }).SCREENS;
   await test('every page of its own says what its number in the left menu is, or that it has none (an app added to the menu has its count worked out)', async () => {
-    const from = store.indexOf('const DRAWN = {'), state = store.slice(from, store.indexOf("    inside: '", from));
-    const pages = [...state.matchAll(/'([a-z0-9 ]+)'/g)].flatMap(m => m[1].trim().split(' ')), lines = Object.keys(menucount.KINDS);
+    const pages = [...screens].filter(([, how]) => how !== 'inside').map(([b]) => b), lines = Object.keys(menucount.KINDS);
     assert.ok(pages.length >= 25 && pages.includes('tasks') && pages.includes('pmsimporter'), 'the pages were not found in apps/6287.js');
     assert.deepStrictEqual(pages.filter(p => !lines.includes(p)), [], 'a page with no line in KINDS (menucount.js): say what its main count is, or null');
   });
@@ -18,7 +17,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   });
   await test('the server reads each number it names, and the page asks for the entries it drew', async () => {
     const at = server.indexOf("require('./menucount')({"), block = server.slice(at, server.indexOf('\n});', at));
-    for (const k of Object.keys(menucount.KINDS).filter(k => menucount.KINDS[k])) assert.ok(new RegExp('\\n  ' + k + ': async').test(block), 'no reader for ' + k);
+    for (const k of Object.keys(menucount.KINDS).filter(k => menucount.KINDS[k])) assert.ok(new RegExp('(\\n  |, )' + k + ': (async|openTasks\\b)').test(block), 'no reader for ' + k);
   });
   await test('a member\'s numbers: only what was asked, zero as 0, kept while nothing is written, a failing reader is no number', async () => {
     let calls = 0;

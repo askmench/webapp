@@ -58,7 +58,7 @@ const readAt = new Function('READS', 'Sx', 'onSite', 'appShut', 'appAt', at('asy
   
 
 // The app each address is the doing of (DOING, server.js): closed with its app, or kept to whoever was given it. Those that are no single app's are named here, so a new address is one or the other
-const store = fs.readFileSync(path.join(__dirname, 'apps/6287.js'), 'utf8'), drawn = new Set([...store.slice(store.indexOf('const DRAWN = {'), store.indexOf('};', store.indexOf('const DRAWN = {'))).matchAll(/'([a-z0-9 ]+)'/g)].flatMap(m => m[1].trim().split(' ')));
+const drawn = require('./apps/6287')({ ai: {} }).SCREENS;
 const doing = new Function(at('const DOING = {', '\nconst appAt') + '\nreturn DOING;')(), appAt = p => doing[p] ?? doing[p.split('/')[0]];
 for (const [k, app] of Object.entries(doing)) assert.ok(!app || drawn.has(app), k + ' is said to be the doing of ' + app + ', and apps/6287.js draws no such app');
 const NONE = 'logout login signup new order preview intents seen drafts naming shown act report react step website keep mymenu manage ai pms connect pins spaces sendpreview context aiedit versions tolist me legend ledger chains apps forest menucounts widgets fonts timeline intent entity source tree search searchguide names glance peek mine points suggest handle formsettings writemenu readers agents apidocs gifs'.split(' ');

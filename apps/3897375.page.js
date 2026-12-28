@@ -9,7 +9,7 @@
   // first: whether each task was closed when the page first read it. A task closed since then stays in the list of what
   // is to do, checked and struck through, so a press takes the check back; one taken back stays among the done ones the
   // same way. Loading the page again is what lets them go.
-  const tk = { sel: new Set(), mass: { panel: '', busy: '', found: null, last: '' }, cal: { n: NaN, at: 0, busy: false }, view: '', ws: '', data: null, cur: null, open: '', draft: new Map(), menu: null, pop: null, focusAdd: false, noOpen: false, first: new Map(), add: { text: '', row: '', at: '', who: [], due: '', space: '', priv: false, me: null }, adds: new Map(), side: { open: false, at: '', top: 0, left: 0, sum: new Map() } };      // add: the task being written, its words and what is chosen for it (3897375.page.add.js), and in which list. me: whether it is given to its writer (null: as the list has it). adds: what was chosen in the lists before
+  const tk = { sel: new Set(), mass: { panel: '', busy: '', found: null, last: '' }, view: '', ws: '', data: null, cur: null, open: '', draft: new Map(), menu: null, pop: null, focusAdd: false, noOpen: false, first: new Map(), add: { text: '', row: '', at: '', who: [], due: '', space: '', priv: false, me: null }, adds: new Map(), side: { open: false, at: '', top: 0, left: 0, sum: new Map() } };      // add: the task being written, its words and what is chosen for it (3897375.page.add.js), and in which list. me: whether it is given to its writer (null: as the list has it). adds: what was chosen in the lists before
   const dayOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   // A task is done when its status is one of the statuses placed under @CompletedTasks (DONE) on the ledger: Finished and
   // Cancelled. Until the ledger lists them, those two.
@@ -190,9 +190,8 @@
         free: waiting.length || free ? '<a href="' + esc(listHref('', 'free')) + '"' + (!ws && free ? ' aria-current="page"' : '') + ' title="' + Hx('SayTasksNobodyHasTakenYet', "{Tasks} nobody has taken yet") + '">' + pic('UnassignedTasks', 'hand') + '<span>' + esc(freeName) + '</span><b>' + waiting.length + '</b></a>' : '',
         done: doneIn(myLive) || closed ? '<a href="' + esc(listHref('', 'done')) + '"' + (!ws && closed ? ' aria-current="page"' : '') + '>' + pic('CompletedTasks', 'circle-check') + '<span>' + esc(W('CompletedTasks')) + '</span><b>' + doneIn(myLive) + '</b></a>' : '',
         archived: myStored.length || wsAway.size || shelf ? '<a href="' + esc(listHref('', 'archived')) + '"' + (!ws && shelf ? ' aria-current="page"' : '') + '>' + pic('ArchivedTasks', 'box-archive') + '<span>' + esc(W('ArchivedTasks') || Tx('SayArchived', "Archived")) + '</span><b>' + myStored.length + '</b></a>' : '',
-        // Calendar: the member's Calendar with only their tasks, those still to come, and how many they are. It leads to
-        // another app, so it is never the list shown here, and it is always offered.
-        calendar: '<a class="tcal" href="' + esc(urlOf('calendar') + '?only=tasks') + '" title="' + esc((word('TaskCalendar') || {}).about || W('TaskCalendar')) + '">' + pic('TaskCalendar', 'calendar') + '<span>' + esc(W('TaskCalendar')) + '</span><b data-tcaln>' + (Number.isFinite(tk.cal.n) ? n(tk.cal.n) : '') + '</b></a>'
+        // Calendar with only their tasks, and how many are still to come. In Operations it is the tab beside this one
+        calendar: overOf('tasks') ? '' : '<a href="' + esc(appOn('calendar', '', { only: 'tasks' })) + '" data-mkey="taskcalendar" title="' + esc((word('TaskCalendar') || {}).about || W('TaskCalendar')) + '">' + pic('TaskCalendar', 'calendar') + '<span>' + esc(W('TaskCalendar')) + '</span><b data-mnum hidden></b></a>'
       }) + '</div>'
       + '<div class="twshd"><h2><a href="' + esc(urlOf('spaces')) + '">' + esc(W('Workspaces')) + '</a></h2>'
       // where the lists are a row (a phone), one press opens the tree under them
@@ -236,18 +235,6 @@
       : empty(cur ? Tx('SayNoTasksInYet9ood', "No {tasks} in {} yet", cur.name) : Tx('SayNoTasksYet', "No {tasks} yet"), Tx('SayWriteOneAboveATaskIsAnIntentThatReferencesIt2dqt', "Write one above. {A task} is {an intent} that references @{}: it is listed here when you wrote it, when it names you, or when it is in one of your {spaces}.", H('todo')));
     return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + (shown.length ? finder : '') + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + (groups || '<p class="hint pad">' + Hx('SayNoTaskHereHoldsThat2vip', "No {task} here holds that.") + '</p>') : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest {tasks} are shown.") + '</p>' : '') + '<div class="tmass" id="tmass" hidden></div></div></div>';
   }
-  // The number beside Calendar: the member's tasks still to come on their own day, read after the list is drawn so the list
-  // never waits for it, at most every 20 seconds, and the last one known shown meanwhile
-  async function taskCalCount() {
-    if (tk.cal.busy || Date.now() - tk.cal.at < 20000) return;
-    const now = new Date(), day = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
-    tk.cal.busy = true;
-    const r = await get('/api/calendar/count?only=tasks&today=' + day).catch(() => null);
-    tk.cal.busy = false; tk.cal.at = Date.now();
-    if (!r || !Number.isFinite(r.upcoming)) return;
-    tk.cal.n = r.upcoming;
-    for (const b of document.querySelectorAll('[data-tcaln]')) b.textContent = n(r.upcoming);
-  }
   async function tasksView(arg) {
     if (!ME) return signInFirst();
     document.title = W('tasks') + ' | ' + SITE.name;
@@ -263,10 +250,10 @@
     tk.data = r; ws.sel.clear(); if (!wsSeen || !ws.busy) spacesTake(t, wsSeen ? n0 : ws.n); tasksTree();
     const side = sideKeep();
     ready = () => {
-      side(); taskCalCount(); massSync();
+      side(); massSync();
       if (open) { if (!tk.noOpen) taskOpen(open); } else if ($('tdlg') && $('tdlg').open) $('tdlg').close();
       const ta = $('tadd'); addHere();
-      if (ta) { ta.value = tk.add.text; taskAddSync(true); if (tk.focusAdd) { ta.focus(); tk.focusAdd = false; } }
+      if (ta) { ta.value = tk.add.text; taskAddSync(true); if (tk.focusAdd) { if (tk.focusAdd !== true) taskAddSet({ due: tk.focusAdd }); ta.focus(); tk.focusAdd = false; } }
     };
     return appHead('tasks', '<button type="button" class="btn small" data-tnew>' + icon('plus') + ' ' + Hx('SayNewTask', "New {task}") + '</button>') + tasksHtml(r);
   }
@@ -310,6 +297,11 @@
     const nb = d.querySelector('[data-tcomment] textarea');
     if (nb) { nb.value = tk.draft.get(tag.toLowerCase()) || ''; if (typing) { nb.focus(); nb.setSelectionRange(nb.value.length, nb.value.length); } }
     d.scrollTop = again ? at : 0;
+  }
+  // A task opened over a page that is no list of tasks (a day of the Calendar, a report of Inventory): in its window, and the page behind it stays, at its address
+  function taskOver(tag) {
+    if (!tk.data) get('/api/tasks').then(r => { if (r && r.spaces && !tk.data) tk.data = r; }).catch(() => {});      // the spaces and the people its fields offer
+    return taskOpen(tag);
   }
   const closeOnly = (tag, title, line) => '<div class="wrhead"><h2>' + icon('list-check') + '<span>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div><div class="tbody">' + empty(title, line) + '</div>';
   function taskPanel(t, tag) {
@@ -399,6 +391,7 @@
       + '<div class="tbody">'
       + (t.isTask ? '' : '<p class="sample">' + icon('lock') + ' ' + Hx('SayDoesNotReferenceSoItIsNotATask5prk', "#{} does not reference @{}, so it is not {a task}.", esc(t.hashtag), (esc(H('todo')))) + '</p>')
       + '<dl class="tmeta">' + meta.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl>'
+      + ivInTask(t)      // one that asks for a report of Inventory has the button that opens its form (apps/7929284.page.js)
       // The task description is the intent itself, title and all, read as written: every reference, limit and step is a line
       // of it, and it is changed in the same box as any intent, where a new line adds whatever it names. a task that is also a
       // form: its choices, picked here; what was picked, and by whom, shows on each
@@ -422,7 +415,7 @@
 
   // The state of a task or of one of its steps, set from the list or the window: written, then read back
   async function taskAfter() {
-    if (route()[0] !== 'tasks') return;
+    if (!['tasks', 'calendar', 'inventory'].includes(route()[0])) return;      // (a list of tasks, and the pages one is opened over: taskOver)
     tk.noOpen = true;
     try { await render(); } finally { tk.noOpen = false; }
     if (tk.open && $('tdlg') && $('tdlg').open) { await taskOpen(tk.open); const nx = document.querySelector('#tdlg [data-tnext]'); if (nx) nx.scrollIntoView({ block: 'nearest' }); }      // the next thing to do stays in sight

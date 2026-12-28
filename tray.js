@@ -32,36 +32,7 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // Operations: one app for the work of every day, each part of it a tab; and Inventory, the part that is new
-    { handle: 'Operations', name: 'Operations', cover: 'far fa-briefcase', under: [['apps'], ['InputsNothing'], ['RequireMemberApps'], ['LeftMenu', 5], ['Terminology', 70]],
-      bio: 'The work of every day in one place, a tab for each part of it: your {tasks}, a {calendar} of them, the supplies you order, the {expenses} you are paid back, what every {listing} has in stock, and {payroll}.' },
-    { handle: 'Inventory', name: 'Inventory', cover: 'far fa-boxes-stacked', under: [['apps'], ['InputsNothing'], ['RequireMemberApps'], ['Terminology', 71]],
-      bio: 'What every {listing} has in stock: the items you keep track of there, how many there are and how many there should be. Ask somebody for a report, and what they count is what stands there.' },
-    { handle: 'OperationsMenus', name: 'Operations menus', cover: 'far fa-list-tree', named: 'Operations', under: [['Menus', 37]], bio: 'Every menu, filter, column and name that {Operations} shows as a list of {entities}. Each says the names of the {entities} under it, in the order of its {followers}.' },
-    { handle: 'OperationsTabs', name: 'Operations tabs', cover: 'far fa-table-columns', named: 'Operations', under: [['OperationsMenus', 1]], bio: 'The tabs of {Operations}, an {app} each. It opens on {Tasks}.' },
-    { handle: 'InventoryMenus', name: 'Inventory menus', cover: 'far fa-list-tree', named: 'Inventory', under: [['Menus', 38]], bio: 'Every menu, filter, column and name that {Inventory} shows as a list of {entities}. Each says the names of the {entities} under it, in the order of its {followers}.' },
-    { handle: 'InventoryViews', name: 'Inventory views', cover: 'far fa-table-columns', named: 'Inventory', under: [['InventoryMenus', 1]], bio: 'The ways {Inventory} is shown: by {listing}, by item, and the reports.' },
-    { handle: 'InventoryViewsItems', name: 'Items', cover: 'far fa-box', under: [['InventoryViews', 2]], bio: 'Every item you keep track of, with how many there are and how many there should be over all the {listings} it is in.' },
-    { handle: 'InventoryReports', name: 'Reports', cover: 'far fa-clipboard-list-check', under: [['InventoryViews', 3]], bio: 'The reports that were asked for, with who counts and by when, and the ones that were sent, with what was counted.' },
-    { handle: 'InventoryStock', name: 'Stock', cover: 'far fa-filter', under: [['InventoryMenus', 2]], bio: 'A filter over the {listings}: by whether everything that should be there is there.' },
-    { handle: 'InventoryStockAll', name: 'All', cover: 'far fa-filter', under: [['InventoryStock', 1]], bio: 'Every {listing}.' },
-    { handle: 'InventoryStockShort', name: 'Short', cover: 'far fa-filter', under: [['InventoryStock', 2]], bio: 'The {listings} that have fewer of an item than there should be.' },
-    { handle: 'InventoryStockNotCounted', name: 'Not counted yet', cover: 'far fa-filter', under: [['InventoryStock', 3]], bio: 'The {listings} with an item nobody has counted yet.' },
-    { handle: 'InventoryStockNothingTracked', name: 'Nothing tracked', cover: 'far fa-filter', under: [['InventoryStock', 4]], bio: 'The {listings} in which no item is kept track of.' },
-    { handle: 'InventoryColumns', name: 'Inventory columns', cover: 'far fa-table-columns', named: 'Inventory', under: [['InventoryMenus', 3]], bio: 'What {Inventory} says of an item, a column each.' },
-    { handle: 'InventoryColumnsItem', name: 'Item', cover: 'far fa-box', under: [['InventoryColumns', 1]], bio: 'What is kept track of. Each item is {an entity}, with a name and a picture of its own.' },
-    { handle: 'InventoryColumnsThereNow', name: 'There now', cover: 'far fa-hashtag', under: [['InventoryColumns', 3]], bio: 'How many there were when somebody last counted.' },
-    { handle: 'InventoryColumnsShouldBe', name: 'Should be', cover: 'far fa-bullseye', under: [['InventoryColumns', 4]], bio: 'How many there should always be.' },
-    { handle: 'InventoryColumnsShort', name: 'Short', cover: 'far fa-arrow-down', under: [['InventoryColumns', 5]], bio: 'How many are missing until there are as many as there should be.' },
-    { handle: 'InventoryItems', name: 'Inventory Items', cover: 'far fa-boxes-stacked', named: 'Inventory', under: [['PMSImporter', 42]],
-      bio: 'What {members} keep track of in their {listings}, each {an entity} of its own. A {link} from an item to {a listing} says how many there should be, and one from the {listing} to the item how many there are.' },
-    { handle: 'InventoryReport', name: 'Inventory Report', cover: 'far fa-clipboard-list-check', named: 'Inventory', under: [['PMSImporter', 43]],
-      bio: '{A task} that references it asks whoever it is given to how many of each item there are in the {listing} it names. Their answer references it too, with each item and its number.' },
-    { handle: 'ItemsOfOneListing', name: 'Items of One {Listing}', cover: 'far fa-hashtag', named: 'Listings', under: [['HospitalityLimits', 61, '200']], bio: 'How many items can be kept track of in one {listing}.' },
-    { handle: 'InventoryReportsAskedForAtOnce', name: 'Inventory Reports Asked for at Once', cover: 'far fa-hashtag', named: 'Inventory', under: [['HospitalityLimits', 62, '50']], bio: 'Of how many {listings} a report is asked for at once, a {task} for each.' },
-    { handle: 'LargestCountOfAnItem', name: 'Largest Count of an Item', cover: 'far fa-hashtag', under: [['HospitalityLimits', 63, '99999']], bio: 'The largest number an item is counted with.' },
-    { handle: 'CharactersInTheNameOfAnItem', name: 'Characters in the Name of an Item', cover: 'far fa-hashtag', under: [['HospitalityLimits', 64, '60']], bio: 'How long the name of an {inventory} item may be.' },
-    { handle: 'InventoryReportsShown', name: 'Inventory Reports Shown', cover: 'far fa-hashtag', named: 'Inventory', under: [['HospitalityLimits', 65, '100']], bio: 'How many reports {Inventory} lists, the newest first.' },
+    { handle: 'ExpensesShown', name: '{Expenses} Shown', cover: 'far fa-hashtag', named: 'Expenses', under: [['PaymentLimits', 13, '100']], bio: 'How many {expenses} are listed, the newest first.' },
     // how long a number of the left menu stands once somebody else wrote something (menucount.js)
     { handle: 'SecondsAMenuNumberIsKept', name: 'Seconds a Number of the {Left Menu} Is Kept', cover: 'far fa-hashtag', under: [['IntentLimits', 47, '20']], bio: 'After how many seconds a number of the {left menu} is counted again when others wrote something meanwhile. What {a member} does themselves, and what names them, is counted at once.' },
     // whoever asks for it is erased (apps/7663199.erase.js), and a copy of the ledger is kept for so long (copies.js)
@@ -75,12 +46,24 @@ module.exports = {
     { handle: 'TestClosedStays', name: 'What is closed to somebody who is gone stays closed', cover: '🔒', under: [['TestChain', 7]], bio: 'Once a night {intents} are looked for that name who reads them, stand open, and whose reader was deleted.' },
   ],
   /** @type {any[][]} */ links: [
-    ['OperationsTabs', 'tasks', 1], ['OperationsTabs', 'calendar', 2], ['OperationsTabs', 'SupplyOrders', 3], ['OperationsTabs', 'Expenses', 4], ['OperationsTabs', 'Inventory', 5], ['OperationsTabs', 'Payroll', 6],
-    ['InventoryViews', 'Listings', 1], ['InventoryColumns', 'Listings', 2],
+    ['CalendarKinds', 'tasks', 2],
     ['StaysWhenErased', 'AgreementSign', 1], ['StaysWhenErased', 43758, 2], ['StaysWhenErased', 'GenieInvoice', 3], ['StaysWhenErased', 'Payroll', 4], ['StaysWhenErased', 'PayrollAdjustment', 5], ['StaysWhenErased', 'PayrollExpense', 6], ['StaysWhenErased', 44245, 7], ['StaysWhenErased', 26595, 8],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
+    // Tasks and Calendar are apps by themselves and tabs of Operations; Supplies, Expenses and Payroll are tabs of it and nothing else
+    { handle: 'tasks', was: 'Open one for its steps, its comments and its history.', now: 'Open one for its steps, its comments and its history. {An app} by itself, and the first tab of {Operations}.' },
+    { handle: 'calendar', was: 'A month of every date on your {intents} and {tasks}.', now: 'Every date on your {intents} and {tasks}, by the month, the week or the day, with the events of a calendar you connected. In {Operations} it shows your {tasks} alone.' },
+    { handle: 'SupplyOrders', was: 'Place a supply order for a property Genie is on for:', now: 'A tab of {Operations}. Place a supply order for {a listing} {Genie} is on for:' },
+    { handle: 'Expenses', was: 'Log an expense: the amount,', now: 'A tab of {Operations}. Log {an expense}: the amount,' }, { handle: 'Expenses', was: 'the property it was for among the {listings} Genie is on for,', now: 'the {listing} it was for among the ones {Genie} is on for,' },
+    { handle: 'Payroll', was: "Each {space}'s {payroll}, period by period:", now: "A tab of {Operations}. Each {space}'s {payroll}, period by period:" },
+    { handle: 'MyCalendar', was: 'My Calendar\nEvery date', now: 'Everything\nEvery date' },
+    { handle: 'CalendarKinds', was: 'The calendars Calendar holds: your own, and Multi Calendar where Genie is on for a listing you read.', now: 'What {Calendar} holds where it stands by itself: every date that bears on you, or your {tasks} alone.' },
+    { intent: 'SeeEveryDateThatConcernsYou', was: '- Show only your {tasks}, or show the days you wrote something as well.', now: '- Show only your {tasks}, or show the days you wrote something as well.\n- In {Operations} the same {calendar} holds your own open {tasks} alone, the ones overdue in red. Choose a day and press the plus, and you write one that is due then.' },
+    { intent: 'GiveWorkAndSeeItDone', was: '- Archive what you no longer want to see, and bring it back when you need it.', now: '- Archive what you no longer want to see, and bring it back when you need it.\n- {Tasks} is {an app} by itself, and the first tab of {Operations}.' },
+    { intent: 'PayPeopleForFinishedWork', was: 'into pay, for each {space} and each period.', now: 'into pay, for each {space} and each period. It is a tab of {Operations}.' },
+    { intent: 'PayPeopleForFinishedWork', was: '- Add what you paid for a home, with a photo of the receipt, and it is paid back with a {payroll}.', now: '- What you paid for a home, and said in {Expenses}, is paid back with the {payroll} of its day.' },
+    { intent: 'OrderSuppliesForAHome', was: 'find the home, say when it comes, and how many of each thing.', now: 'find the home, say when it comes, and how many of each thing. It is a tab of {Operations}.' },
     { handle: 'JobNightlyCopy', was: 'Part of it is read back to prove that it opens, and what the pages read is compared with the {ledger}.', now: 'Part of it is read back to prove that it opens, and what the pages read is compared with the {ledger}. A copy is kept for as many days as @DaysACopyIsKept says, and then deleted.' },
     { intent: 'BringYourHistoryFromOtherAI', was: '- Download everything of yours, for another AI service or as one document.', now: '- Download everything of yours, for another AI service or as one document.\n- Have yourself erased, from the dropdown of your own {profile}: on the day it names, who you are, what you wrote and what you sent are blanked. Until then you can take it back.' },
     { intent: 'WriteEverythingOnOneLedger', was: 'on one ledger, and erase nothing', now: 'on one {ledger}, one {chain} after another' },
@@ -98,5 +81,12 @@ module.exports = {
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
   ],
-  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: []
+  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    { key: 'RunEveryDayFromOnePlace', title: 'Run the work of every day from one place', refs: ['Operations'], after: 'GetWorkDoneWithApps',
+      words: '{Operations} holds what the work of a day is made of, a tab for each part of it.\n\n- It opens on your {tasks}: what is overdue, what is due, and what comes next.\n- {Calendar} shows the same {tasks} on their days, by the month, the week or the day.\n- Order supplies for a home, say what you paid for one, and see what you are paid, and when.\n- {Inventory} says what every {listing} has in stock, and asks somebody to count it.\n- {Tasks} and {Calendar} are {apps} by themselves too, for whoever wants only those in their menu.' },
+    { key: 'KnowWhatEveryHomeHasInStock', title: 'Know what every home has in stock', refs: ['Inventory'], after: 'RunHomesAndLookAfterGuests',
+      words: 'Keep track of what every {listing} has, such as bath towels or light bulbs, and see what is running short. {Inventory} is a tab of {Operations}.\n\n- Name an item, and choose the {listings} that have it. Each item is {an entity}, with a name and a picture of its own.\n- Say how many there are, and how many there should be. What is short stands in red.\n- Ask somebody for a report. They get {a task} for each {listing}, count on their phone, and what they count is what stands there.\n- Every count is kept, with who counted, and when.\n- Whoever reads {a listing} sees what it has. Whoever made its {connection}, or runs {a space} it is shared with, changes it.' },
+    { key: 'BePaidBackWhatYouPaidForAHome', title: 'Be paid back what you paid for a home', refs: ['Expenses'], after: 'RunHomesAndLookAfterGuests',
+      words: 'Say what you paid for a home, with a photo of the receipt, and a {payroll} pays it back. {Expenses} is a tab of {Operations}.\n\n- Write the amount, choose the {listing}, and give it a title. Only whoever may read the {expense} opens the photo.\n- See each of yours with the {payroll} it is paid back in, and what is still to be paid back.\n- Whoever runs the {space} sees everybody\'s.' }
+  ]
 };

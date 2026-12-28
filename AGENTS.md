@@ -392,8 +392,8 @@ handle in `DRAWN` (`apps/6287.js`): what this code has a page or a window for. W
 4. Its tests go in `apps/<id>.test.js`. Say what the app does in an intent of its own ("Saying what an app does"), how it does it in `apps/<id>.md`, and add its
    line to `apps/README.md`.
 
-An app that is a tab of another (Licenses, in Listings) is all of the above, with its handle under `tab` in `DRAWN`, a line in `TAB_OF` (`page/start.js`) and its
-entry in the menu of the other's tabs (`TABS`): its own address then leads to the tab. A tab that is only a part of its app (a kind of person, in People) is
+An app that is a tab of another (Licenses, in Listings) is all of the above, with its handle under that app's in `TABS` (`apps/6287.js`) in place of `page`, a line in `TAB_OF` (`page/start.js`) and its
+entry in the menu of the other's tabs (`TABS`, in that file): its own address then leads to the tab. One that is an app by itself as well (Tasks, in Operations) stays under `page` and is named in `ALONE`. A tab that is only a part of its app (a kind of person, in People) is
 an entry of that menu and nothing more: `partAt('people')` says which one the address opens, and `partNums` keeps the number each shows.
 
 Until the id is known the files may carry a working name at the root; rename them before the work is called done.

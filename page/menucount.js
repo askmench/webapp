@@ -56,10 +56,10 @@
     menuPaint(); nums.mark = r.mark || 0; footAgain();
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) menuNums(); });      // back at a page that was out of sight
-  // the row of an app's tabs was just drawn: each says its number, the ones known at once and the rest once they are asked for
+  // the page was just drawn: each tab of its app, and whatever else on it says one of these numbers, says it, the ones known at once and the rest once they are asked for
   function tabsDrawn() {
-    const row = document.querySelector('#main .apptabs'); if (!row) return;
-    menuPaint(); if ([...row.querySelectorAll('[data-mkey]')].some(a => !(a.dataset.mkey in menuNumsGot.counts))) menuNums();
+    const said = [...document.querySelectorAll('#main [data-mkey]')]; if (!said.length && !document.querySelector('#main .apptabs')) return;
+    menuPaint(); if (said.some(a => !(a.dataset.mkey in menuNumsGot.counts))) menuNums();
   }
   // Where that row is wider than the page the open tab stands in its middle, and again as the numbers widen it, until the reader moves the row
   function tabInSight() {

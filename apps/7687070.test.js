@@ -1,7 +1,7 @@
 // Payroll's periods and amounts (apps/7687070.js): "We pay out our payroll for all the work done from the 1st to the 15th. We
 // pay out on the 22nd. All the work done from the 16th to the end of the month, we pay out on the 7th of the following month."
 const assert = require('assert');
-const payroll = require('./7687070'), { periodOf, nextOf, beforeOf, payDaysOf, codeOf, amountOf } = payroll;
+const payroll = require('./7687070'), { periodOf, nextOf, beforeOf, payDaysOf, codeOf, amountOf, breakdown } = payroll;
 let passed = 0;
 const t = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 
@@ -45,6 +45,16 @@ t('amounts as written', () => {
   assert.strictEqual(amountOf('12,5'), 12.5);
   assert.strictEqual(amountOf('none'), null);
 });
+t('a payroll\'s breakdown: the hours and what they paid, the tasks with a fixed payout, the reimbursements, the adjustments, the rent', () => {
+  const b = breakdown({ hours: 6.5, unpriced: 0, rent: 500, net: { CAD: 120 },
+    tasks: [{ custom: true, cur: 'CAD', amount: 130, hours: 6.5 }, { cur: 'CAD', amount: 80 }, { cur: 'USD', amount: 40 }, { custom: true, cur: '', amount: null, hours: 1 }],
+    expenses: [{ cur: 'CAD', amount: 24.5 }, { cur: 'CAD', amount: 10 }], adjustments: [{ cur: 'CAD', amount: -15 }] });
+  assert.deepStrictEqual(b.hourly, { CAD: 130 });
+  assert.deepStrictEqual(b.fixed, { count: 2, paid: { CAD: 80, USD: 40 } });
+  assert.deepStrictEqual(b.reimbursed, { count: 2, paid: { CAD: 34.5 } });
+  assert.deepStrictEqual(b.adjusted, { count: 1, paid: { CAD: -15 } });
+  assert.strictEqual(b.rent, 500); assert.deepStrictEqual(b.net, { CAD: 120 }); assert.strictEqual(b.hours, 6.5);
+});
 // A payroll's days begin and end by the clock of its space: at half past midnight in Vancouver on the 1st of January it is still the 31st
 // of December in Los Angeles, and what is finished then falls in the period before
 (async () => {
@@ -57,5 +67,8 @@ t('amounts as written', () => {
   const seen = []; for (const space of ['Canada', 'USA', 'CleanLA']) { asked.length = 0; const r = await app.page({ id: 5 }, { space }); seen.push([space, r.today, r.period.start, r.period.end, ...asked[0]]); }
   assert.deepStrictEqual(seen, [['Canada', '2027-01-01', '2027-01-01', '2027-01-15', '2027-01-01T07:00:00.000Z', '2027-01-16T07:00:00.000Z'],
     ['USA', '2026-12-31', '2026-12-16', '2026-12-31', '2026-12-16T08:00:00.000Z', '2027-01-01T08:00:00.000Z'], ['CleanLA', '2026-12-31', '2026-12-16', '2026-12-31', '2026-12-16T08:00:00.000Z', '2027-01-01T08:00:00.000Z']], 'a space that says none goes by the one above it');
+  const pays = await app.paidIn({ id: 5 }, 'USA'); assert.deepStrictEqual([pays.periods, pays.of('2027-01-01T07:30:00Z')], [[], { id: undefined, start: '2026-12-16', end: '2026-12-31', pay: '2027-01-07', done: false }], 'what was paid for a home is paid back in the payroll of the day it was there, by the clock of the space');
   passed++;
-})().catch(e => { console.error('FAILED: the clock of a space\n  ' + (e.stack || e)); process.exitCode = 1; }).finally(() => console.log('payroll: ' + passed + ' tests passed'));
+})().catch(e => { console.error('FAILED: the clock of a space\n  ' + (e.stack || e)); process.exitCode = 1; }).finally(() => 
+
+console.log('payroll: ' + passed + ' tests passed'));

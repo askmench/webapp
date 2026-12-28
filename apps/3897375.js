@@ -476,14 +476,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // The tasks that name any of these entities, newest first, as the list describes them, and only those the reader may read: the
   // People app shows a person a PMS brought in with the tasks its own connection gave them
-  async function naming(me, entities, most = 60) {
+  async function naming(me, entities, most = 60, only = '') {      // `only`: the one of them with this hashtag
     const k = await ids();
     if (!k || !me || !entities.length) return [];
     const known = await theirSpaces(q, me);
     const rows = await q(`SELECT ${CARD}, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4')} AS granted FROM mench.intents p
       WHERE p.id IN (SELECT r.intent_in FROM mench.links r WHERE r.entity_in = ANY($1::bigint[]) AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL)
-        AND EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = p.id AND t.entity_in = $2 AND t.entity_out IS NULL AND t.intent_out IS NULL)
-      ORDER BY p.id DESC LIMIT ${Math.max(1, Math.min(200, N(most) || 60))}`, [entities.map(N), k.todo, LIMITS, me.id]);
+        AND EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = p.id AND t.entity_in = $2 AND t.entity_out IS NULL AND t.intent_out IS NULL)${only ? ' AND lower(p.hashtag) = lower($5)' : ''}
+        AND (p.creator = $4 OR (${isOpen('$3')}) OR ${GRANTED('p', '$4')})
+      ORDER BY p.id DESC LIMIT ${Math.max(1, Math.min(200, N(most) || 60))}`, [entities.map(N), k.todo, LIMITS, me.id, ...(only ? [tag(only)] : [])]);
     return describe(rows.filter(r => may(r, me)), me, k, known);
   }
 

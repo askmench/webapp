@@ -1,21 +1,17 @@
-  /* ---------- Calendar (@calendar) ----------
-     A month of every date that bears on the member: the dates on the links of their intents and of the intents that name them
-     (a task's due date, when it may start, a date a form asked for), and the days they wrote intents. A day opens its list. */
+  /* ---------- Calendar (@calendar), an app by itself and a tab of Operations ----------
+     By itself, every date that bears on the member: the dates on the links of their intents and of the intents that name them, the events of a calendar they connected, and the days they
+     wrote intents. In Operations, and by itself where they choose so (?only=tasks), their own open tasks alone: the ones Tasks lists as theirs to do, by when they are due and when they may
+     start, the ones overdue in red. A day opens its list. */
   const pad = n => String(n).padStart(2, '0'), ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   views.calendar = async () => {
     if (!ME) return signInFirst();
     document.title = W('calendar') + ' | ' + SITE.name;
     const sp = new URLSearchParams(location.search), today = ymd(new Date());
-    // My Calendar and Multi Calendar: two tabs, for a member with a property Genie is on for. The tabs are the entities under
-    // @CalendarKinds, in their followers' order, by their own names.
-    if (sp.get('tab') === 'multi') return mcView('calendar', 'calendar', calKinds('multi'));
-    // Upcoming, past or all: every event is drawn whichever is chosen, and what the choice leaves aside is light gray (or
-    // left out, as the member's settings say). The number on each choice is how many events it holds; Upcoming's is the
-    // number beside Calendar in the left menu.
-    const show = ['past', 'all'].includes(sp.get('show')) ? sp.get('show') : 'upcoming';
-    // only the member's tasks (Calendar at the foot of Tasks' list, @TaskCalendar): the choice stays as they move through
-    // the days, and Upcoming then says the number Tasks showed beside it
-    const only = sp.get('only') === 'tasks' ? 'tasks' : '';
+    // which calendar: of the tasks alone, in Operations; else one of the two choices under @CalendarKinds
+    const alone = !overOf('calendar'), of = !alone || sp.get('only') === 'tasks' ? 'tasks' : 'all', only = of === 'tasks' ? of : '';
+    // Of everything, upcoming, past or all: every event is drawn whichever is chosen, and what the choice leaves aside is light gray (or
+    // left out, as the member's settings say). The number on each choice is how many events it holds. Of the tasks, all: each is still to be done
+    const show = only ? 'all' : ['past', 'all'].includes(sp.get('show')) ? sp.get('show') : 'upcoming';
     // the member's settings come with the events; the first time, the view they open on is asked for first
     let set = cal.set || { weekStart: 0, opens: 'month', hour12: true, weekends: true, dayFrom: 7, past: 'gray', written: true, weekNumbers: false, chosen: {} };
     const view = ['month', 'week', 'day'].includes(sp.get('v')) ? sp.get('v') : set.opens;
@@ -36,15 +32,14 @@
     for (const x of items) put(x.kind === 'date' ? x.date : ymd(new Date(x.at)), x);
     for (const v of byDay.values()) v.dates.sort((a, b) => (a.time || '').localeCompare(b.time || '') || (a.over - b.over));
     const pick = view === 'month' ? (/^\d{4}-\d{2}-\d{2}$/.test(sp.get('d') || '') ? sp.get('d') : focus) : focus;
-    const at = (o = {}) => { const a = new URLSearchParams(); const v = o.v || view, d = o.d || focus, s = o.show === undefined ? show : o.show;
-      if (v !== set.opens || o.v) a.set('v', v); a.set('d', d); if (s !== 'upcoming') a.set('show', s); if (only) a.set('only', only); return urlOf('calendar') + '?' + a; };
+    const at = (o = {}) => { const v = o.v || view, k = o.of || of, s = o.show || (k === of ? show : 'upcoming'); return appOn('calendar', '', { only: alone && k !== 'all' ? k : '', v: v !== set.opens || o.v ? v : '', d: o.d || focus, show: k === 'all' && s !== 'upcoming' ? s : '' }); };
     const clock = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return set.hour12 ? ((h % 12) || 12) + (m ? ':' + pad(m) : '') + (h < 12 ? ' am' : ' pm') : pad(h) + ':' + pad(m); };
     const hourName = h => set.hour12 ? ((h % 12) || 12) + (h < 12 ? ' am' : ' pm') : pad(h) + ':00';
     const hrefOf = p => p.task ? appOn('tasks', p.hashtag) : '/' + p.hashtag;
     const named = p => p.closed ? '#' + esc(p.hashtag) : esc(p.title || '#' + p.hashtag);
-    const dim = x => aside(x) ? ' gone' : '', evOf = x => x.event ? ' data-calev="' + esc(x.intent.hashtag) + '"' : '', kindOf = x => x.intent.task ? ' task' : x.event ? ' ev' : '';      // (an event of a connected calendar opens in a window: apps/44349.page.events.js)
+    const dim = x => only ? (x.over ? ' late' : '') : aside(x) ? ' gone' : '', evOf = x => x.event || x.intent.task ? ' data-cal' + (x.event ? 'ev' : 'task') + '="' + esc(x.intent.hashtag) + '"' : '', kindOf = x => x.intent.task ? ' task' : x.event ? ' ev' : '';      // (a task opens in its window over the calendar, and so does an event of a connected calendar: apps/44349.page.events.js)
     const span = x => clock(x.time) + (x.until ? ' – ' + clock(x.until) : '');
-    const chip = (x, timed) => '<a class="cchip' + kindOf(x) + dim(x) + '"' + evOf(x) + ' href="' + esc(hrefOf(x.intent)) + '" title="' + esc(x.field.name + ': ' + (x.intent.title || '#' + x.intent.hashtag) + (aside(x) ? ' (' + (x.over ? Tx('SayOver7lys', "over") : Tx('SayStillToCome4inn', "still to come")) + ')' : '')) + '">' + (x.time && !timed ? '<b>' + esc(clock(x.time)) + '</b>' : '') + named(x.intent) + '</a>';
+    const chip = (x, timed) => '<a class="cchip' + kindOf(x) + dim(x) + '"' + evOf(x) + ' href="' + esc(hrefOf(x.intent)) + '" title="' + esc(x.field.name + ': ' + (x.intent.title || '#' + x.intent.hashtag) + (only ? (x.over ? ' (' + Tx('SayOverdue1zr5', "overdue") + ')' : '') : aside(x) ? ' (' + (x.over ? Tx('SayOver7lys', "over") : Tx('SayStillToCome4inn', "still to come")) + ')' : '')) + '">' + (x.time && !timed ? '<b>' + esc(clock(x.time)) + '</b>' : '') + named(x.intent) + '</a>';
     const weekend = d => d.getDay() === 0 || d.getDay() === 6;
     const isoWeek = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const k = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - k); const y = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y) / 86400000 + 1) / 7); };
     const days = Array.from({ length: count }, (_, i) => dayAt(shift(from, i))).filter(d => set.weekends || view === 'day' || !weekend(d));
@@ -89,21 +84,20 @@
           : '<p class="dim">' + Hx('SayNothingOnThisDay7r0e', "Nothing on this day.") + '</p>') + '</section>';
     }
     const step = view === 'month' ? (k => { const d = new Date(first); d.setMonth(d.getMonth() + k); return ymd(d); }) : view === 'week' ? (k => shift(focus, 7 * k)) : (k => shift(focus, k));
-    const c = r.counts || { upcoming: 0, past: 0, all: 0 };
-    const choice = (k, label) => '<a data-keep href="' + esc(at({ show: k })) + '"' + (show === k ? ' aria-current="page"' : '') + '><span>' + label + '<i>' + n(c[k]) + '</i></span></a>';
-    const shows = '<nav class="tabs cshow" aria-label="' + esc(W('CalendarShow')) + '">' + menuPairs('CalendarShow').map(([k, name]) => choice(k, name)).join('') + '</nav>';
-    const views_ = '<span class="cviews" role="group" aria-label="' + esc(W('CalendarViews')) + '">' + menuPairs('CalendarViews').map(([v, name]) => '<a data-keep class="pfchip' + (view === v ? ' on' : '') + '" href="' + esc(at({ v, d: focus })) + '"' + (view === v ? ' aria-current="page"' : '') + '>' + name + '</a>').join('') + '</span>';
-    const nav = '<span class="cnav"><a class="btn line small" data-keep href="' + esc(at({ d: step(-1) })) + '" aria-label="' + Hx('SayEarlier', "Earlier") + '">' + icon('chevron-left') + '</a><a class="btn line small" data-keep href="' + esc(at({ d: today })) + '">' + Hx('SayToday', "Today") + '</a><a class="btn line small" data-keep href="' + esc(at({ d: step(1) })) + '" aria-label="' + Hx('SayLater', "Later") + '">' + icon('chevron-right') + '</a>'
-      + (r.own ? '<button type="button" class="btn small" data-calnew="' + esc(pick) + '" aria-label="' + Hx('SayNewEvent', "New event") + '" title="' + Hx('SayNewEvent', "New event") + '">' + icon('plus') + '</button>' : '')
-      + '<button type="button" class="btn line small" data-calset aria-expanded="' + !!cal.open + '" aria-label="' + esc(W('CalendarSettings')) + '" title="' + esc(W('CalendarSettings')) + '">' + icon('gear') + '</button></span>';
-    if (r.multi !== undefined) cal.multi = !!r.multi; cal.connected = !!r.connected;
-    const onlyBar = only ? '<p class="conly">' + pic('TaskCalendar', 'calendar') + '<span>' + Hx('SayOnlyYourOwnOpenTasks', "Only your own open {tasks}") + '</span><a data-keep href="' + esc(urlOf('calendar') + (location.search ? '?' + (a => { a.delete('only'); return a; })(new URLSearchParams(location.search)) : '')) + '">' + Hx('SayShowEverything', "Show everything") + '</a><a href="' + esc(urlOf('tasks')) + '">' + esc(W('tasks')) + '</a></p>' : '';
-    return appHead('calendar', nav) + (cal.multi ? calKinds('mine') : '') + onlyBar + shows + (cal.open ? calSettings() : '') + '<div class="cbar"><h2 class="ctitle">' + esc(title) + '</h2>' + views_ + '</div>' + body;
+    const c = r.counts || { upcoming: 0, past: 0, all: 0 }, pressed = on => (on ? ' on" aria-current="page"' : '"'), chips = (cls, menu, list) => '<span class="pfchips ' + cls + '" role="group" aria-label="' + esc(W(menu)) + '">' + list.join('') + '</span>';
+    // which calendar; how many tasks are still to come and how many are overdue, or which of the events; and what is done here: a task or an event on the day chosen, and the settings
+    const kinds = !alone ? '' : chips('ckinds', 'CalendarKinds', menuPairs('CalendarKinds').map(([k, name]) => '<a data-keep class="pfchip' + pressed(k === of) + ' href="' + esc(at({ of: k })) + '">' + name + '</a>'));
+    const sum = only ? '<span class="pfsum">' + Hx('SayToCome2f3y', "{} to come", '<b>' + n(c.upcoming) + '</b>') + (c.past ? ' · <span class="late">' + Hx('SayOverdue1r1e', "{} overdue", '<b>' + n(c.past) + '</b>') + '</span>' : '') + '</span>'
+      : chips('cshow', 'CalendarShow', menuPairs('CalendarShow').map(([k, name]) => '<a data-keep class="pfchip' + pressed(k === show) + ' href="' + esc(at({ show: k })) + '">' + name + ' <i>' + n(c[k]) + '</i></a>'));
+    const adds = only ? '<button type="button" class="btn small" data-tnew="' + esc(pick) + '" aria-label="' + Hx('SayNewTask', "New {task}") + '" title="' + Hx('SayNewTask', "New {task}") + '">' + icon('plus') + '</button>'
+      : r.own ? '<button type="button" class="btn small" data-calnew="' + esc(pick) + '" aria-label="' + Hx('SayNewEvent', "New event") + '" title="' + Hx('SayNewEvent', "New event") + '">' + icon('plus') + '</button>' : '';
+    const does = '<span class="cnav">' + adds + '<button type="button" class="btn line small" data-calset aria-expanded="' + !!cal.open + '" aria-label="' + esc(W('CalendarSettings')) + '" title="' + esc(W('CalendarSettings')) + '">' + icon('gear') + '</button></span>';
+    const go$ = (d, name, ic) => '<a class="btn line small" data-keep href="' + esc(at({ d })) + '" aria-label="' + name + '" title="' + name + '">' + icon(ic) + '</a>', views_ = chips('cviews', 'CalendarViews', menuPairs('CalendarViews').map(([v, name]) => '<a data-keep class="pfchip' + pressed(v === view) + ' href="' + esc(at({ v, d: focus })) + '">' + name + '</a>'));
+    cal.connected = !!r.connected;
+    return (alone ? appHead('calendar', does) + '<div class="tabbar2">' + kinds + sum + '</div>' : appHead('calendar', sum + does)) + (cal.open ? calSettings() : '') + '<div class="cbar"><h2 class="ctitle">' + esc(title) + '</h2><span class="cstep">' + go$(step(-1), Hx('SayEarlier', "Earlier"), 'chevron-left') + '<a class="btn line small" data-keep href="' + esc(at({ d: today })) + '">' + Hx('SayToday', "Today") + '</a>' + go$(step(1), Hx('SayLater', "Later"), 'chevron-right') + '</span>' + views_ + '</div>' + body;
   };
   // the member's calendar settings: each setting under @CalendarSettings, its choices under it
-  const cal = { set: null, open: false, multi: false };
-  const calKinds = on => '<nav class="tabs ckinds" aria-label="' + esc(W('CalendarKinds')) + '">' + menuPairs('CalendarKinds', { mine: '', multi: '?tab=multi' })
-    .map(([k, name, more]) => '<a href="' + esc(urlOf('calendar') + more) + '"' + (on === k ? ' aria-current="page"' : '') + '><span>' + name + '</span></a>').join('') + '</nav>';
+  const cal = { set: null, open: false };
   function calSettings() {
     const chosen = (cal.set && cal.set.chosen) || {};
     return '<section class="csets" aria-label="' + esc(W('CalendarSettings')) + '"><h2>' + esc(W('CalendarSettings')) + '</h2><div class="csetgrid">'
@@ -121,6 +115,6 @@
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     cal.set = r.settings; toast(Tx('SaySaved', "Saved"));
     // the view it opens on is the view now, unless one was asked for
-    if (s.dataset.calsetting === 'opens') { const a = new URLSearchParams(location.search); a.delete('v'); history.replaceState(null, '', location.pathname + (a.toString() ? '?' + a : '')); }
+    if (s.dataset.calsetting === 'opens') { const a = new URLSearchParams(location.search); a.delete('v'); history.replaceState(null, '', location.pathname + '?' + a); }
     render();
   });

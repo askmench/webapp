@@ -158,7 +158,8 @@
     const op = e.target.closest('[data-topen]'); if (op && op.isContentEditable) return;      // a title being changed (3897375.page.title.js)
     // a task opens in its window, over the list. The press ends here: the page's own handling of links would otherwise follow it as well, and add a second step to the way back.
     if (op && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); if (tk.open.toLowerCase() !== op.dataset.topen.toLowerCase()) history.pushState(null, '', taskHref(op.dataset.topen)); return taskOpen(op.dataset.topen); }
-    if (e.target.closest('[data-tnew]')) { const f = document.querySelector('[data-tadd]'); if (f) { f.scrollIntoView({ block: 'nearest' }); $('tadd').focus(); } else { tk.focusAdd = true; go(listHref(tk.ws, '')); } return; }
+    const add = e.target.closest('[data-tnew]');      // (from a day of the calendar, one that is due that day)
+    if (add) { const f = document.querySelector('[data-tadd]'); if (f) { f.scrollIntoView({ block: 'nearest' }); $('tadd').focus(); } else { tk.focusAdd = add.dataset.tnew || true; go(listHref(tk.ws, '')); } return; }
     const who = e.target.closest('[data-taddwho]');
     if (who) { e.preventDefault(); const u = addPerson(who.dataset.taddwho), on = tk.add.who.filter(x => !u || x.handle !== u.handle); return taskAddSet({ who: u && on.length === tk.add.who.length ? [...on, u] : on }); }
     if (e.target.closest('[data-taddnone]')) { e.preventDefault(); return taskAddSet(addNone()); }

@@ -19,7 +19,7 @@
        person's hourly rate in the space's currency, shared the same way (or, naming none of them, paid to who logged it);
      a reimbursement or an adjustment written for them in this payroll (a reply to the period's intent that references
        @Reimbursement or @PayrollAdjustment with its amount, and them);
-     a reimbursement they added themselves in the period (Reimbursements, apps/7687070.reimburse.js: an intent of theirs that
+     a reimbursement they added themselves in the period (Expenses, apps/7703504.js: an intent of theirs that
        references the space and @Reimbursement with its amount);
      less their rent, every payroll, where one is set for them (@PayrollRent).
 
@@ -37,17 +37,16 @@
                             @PayrollNextPeriod (it then answers the loop in a public reply, as everything a loop writes does)
 
    What each member sees: `history`, every space they are one of the people of whose payroll is set, its payrolls (the periods
-   added) newest first, five a page, each with what it pays them and every line of it; and under it their reimbursements, with the
-   form that adds one. Whoever runs the space has its own payroll, its members and its tasks beside that, as before. */
+   added) newest first, five a page, each with what it pays them and every line of it. What they paid for a home themselves they say in Expenses, which asks here in which
+   payroll it is paid back (paidIn). Whoever runs the space has its own payroll, its members and its tasks beside that. */
 const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');
-const reimbursements = require('./7687070.reimburse');
 const spaces = require('../spaces');                    // who is in a space, who runs it, and who ran it when something was written
 const zones = require('../zones');                      // where the days of a space begin and end
 
 const N = Number;
-const { INCLUDE, VOID, REPLY, IMAGE } = require('../ids');
+const { INCLUDE, VOID, REPLY } = require('../ids');
 const FREQS = [['weekly', 'PayrollWeekly'], ['biweekly', 'PayrollBiweekly'], ['semimonthly', 'PayrollSemimonthly'], ['monthly', 'PayrollMonthly']], DAYS = require('../numbers').choices('PayrollFrequency');      // DAYS: how many days a period has, the number of its link; one with none goes by the calendar
 const NAMES = ['Payroll', 'PayrollFrequency', 'PayrollPayDays', 'PayrollStartsOn', 'PayrollNotes', 'PayrollStart', 'PayrollEnd', 'PayrollPayDate', 'PayrollExpense', 'PayrollAdjustment',
   'PayrollHourlyRate', 'PayrollRent', 'ProjectTeamUser', 'PayrollNextPeriod', 'FixedPayoutCAD', 'FixedPayoutUSD', 'todo', 'Finished', 'Pending', 'Working', 'Cancelled',
@@ -104,10 +103,9 @@ function breakdown(s) {
   return out;
 }
 
-module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRANTED, present, admins = new Set(), photoKind = IMAGE, log = () => {}, now = Date.now }) => {
+module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRANTED, present, admins = new Set(), log = () => {}, now = Date.now }) => {
   const Say = pub.Say, isOpen = at => OPEN.replace('$L', at);
   const zoneOf = async p => (await zones.now(q)).of(p.space.id);      // the clock a space's payroll goes by
-  const rb = reimbursements({ q, pool, pub, spacesApp, portfolio, idsOf, present, codeOf, amountOf, photoKind, log });
   const ids = () => made('the entities of Payroll', async () => {
     const got = await idsOf(q, NAMES), k = {};
     for (const n of NAMES) k[n] = N(got[n.toLowerCase()]) || 0;
@@ -260,7 +258,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
       const s = sheet.get(who), line = { hashtag: it.hashtag, note: (itemCards.get(N(it.id)) || {}).title || '', amount: kind === 'expense' ? Math.abs(v) : v, cur, time: it.time };
       s[kind === 'expense' ? 'expenses' : 'adjustments'].push(line); addTo(s.earned, cur, line.amount);
     }
-    // the reimbursements its people added themselves (apps/7687070.reimburse.js): an intent one of its members wrote that references
+    // the reimbursements its people added themselves (apps/7703504.js): an intent one of its members wrote that references
     // the space and @Reimbursement with its amount, paid back to them in the period it was written in (by the space's clock). One
     // that answers an intent is an expense whoever runs the space added to a payroll, counted above.
     const members = people.filter(x => x.kind === 'member').map(x => x.id);
@@ -327,8 +325,17 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     return out;
   }
 
-  // GET /api/payroll?view=mine&space=&page=: the member's own payroll history in a space, five payrolls a page, and their
-  // reimbursements there. The spaces offered: those they are one of the people of whose payroll is set, and those they run
+  // Which payroll of a space pays back what was paid for a home (Expenses, apps/7703504.js): { periods: its payrolls, each { id, start, end, pay }, of: a moment → the one it falls in }, by the
+  // space's settings and its clock; null where how often it is paid is not set. `done`: its pay day has come
+  async function paidIn(me, handle) {
+    const k = await ids(); if (!ready(k)) return null;
+    const p = await spacesApp.one(me, handle), set = await settingsOf(k, p); if (!set.freq) return null;
+    const zone = await zoneOf(p), today = zones.dayIn(zone, now()), said = ({ id, start, end, pay }) => ({ id, start, end, pay, done: !!pay && pay <= today });
+    return { periods: (await periodsOf(k, p)).map(said), of: time => said(periodOf(set, zones.dayIn(zone, Date.parse(time)))) };
+  }
+
+  // GET /api/payroll?view=mine&space=&page=: the member's own payroll history in a space, five payrolls a page. The spaces
+  // offered: those they are one of the people of whose payroll is set, and those they run
   async function history(me, query = {}) {
     if (!me) return { signin: true };
     const k = await ids();
@@ -353,18 +360,10 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
         net: s.net, rate: s.rate, lines: { tasks: s.tasks, reimbursements: s.expenses, adjustments: s.adjustments, rent: s.rent }, breakdown: breakdown(s) };
     }));
     const cur = p.currency ? { handle: p.currency.handle, name: p.currency.name, code: codeOf(p.currency) } : null;
-    const rk = await rb.ids(), currencies = new Set((p.currencies || []).map(c => String(c.handle).toLowerCase()));
-    const rbs = person ? await rb.mine(me, rk, currencies, { space: N(p.space.id), periods: periods.map(x => x.id) }) : [];
-    // the payroll each reimbursement is paid back in: the period of the day it was written, by the space's settings and its clock
-    for (const x of rbs) { const d = zones.dayIn(zone, Date.parse(x.time)), per = periodOf(sets, d); x.period = { start: per.start, end: per.end }; if (!x.currency && cur) x.currency = cur.code; }
     return { ok: true, view: 'mine', spaces: mine.map(x => ({ handle: x.handle, name: x.name, runs: !!x.runs })),
       space: { handle: p.space.handle, name: p.space.name, cover: p.space.cover }, runs: !!p.runs, currency: cur, settings: { freq: sets.freq, saved: !!saved.freq },
-      person: !!person, history: lines, page: at, pages, total: periods.length, perPage: PAGES.periods, today, reimbursements: rbs, canAdd: !!(person && cur && rk.expense) };
+      person: !!person, history: lines, page: at, pages, total: periods.length, perPage: PAGES.periods, today };
   }
-  // the reimbursement form's data, and a reimbursement added (Reimbursements, apps/7687070.reimburse.js)
-  const reimburseForm = (me, query) => rb.form(me, query);
-  const reimburse = (site, me, body) => rb.add(site, me, body);
-
   // what a member who runs a space changes in its payroll:
   //   settings  { space, freq, pay: "22,7", anchor, notes }
   //   person    { space, person, rate, rent }              an hourly rate and a rent for one of its people ('' takes it away)
@@ -513,6 +512,6 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     return 0;
   }
 
-  return { page, history, reimburseForm, reimburse, act, loopRun, spaceView, staffIn, paying, count, ids, Say };
+  return { page, history, paidIn, act, loopRun, spaceView, staffIn, paying, count, ids, Say };
 };
 require('../numbers').live(module.exports, { periodOf, nextOf, beforeOf, payDaysOf, codeOf, amountOf, FREQS, breakdown, get PER_PAGE() { return PAGES.periods; } });

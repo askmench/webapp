@@ -38,7 +38,7 @@ const titleOf = (site, me) => Sx('SayLeftMenu5ue3', "{} {} {Left Menu}", String(
 // An entry of the menu has no such value, which is how the two are told apart.
 const STATE = ['on', 'off'], isState = r => STATE.includes(String(r.value || ''));
 
-module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () => {}, widgets = async () => [], pins = null, opened = null }) => {      // opened: the apps that stand there with what they open on (pins.js)
+module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () => {}, widgets = async () => [], pins = null, opened = null, stands = async () => new Map() }) => {      // opened: the apps that stand there with what they open on (pins.js); stands: the apps that are tabs of another, each with the one that stands for it
   // the entity that holds this member's menu on this site: written by the member, under @PersonalLeftMenus and under the site
   async function holder(run, site, me) {
     const kind = N(await born.idOf(run, KIND).catch(() => 0)) || 0;
@@ -68,13 +68,13 @@ module.exports = ({ pool, q, pub, freeHandle, offer, moved = () => {}, log = () 
   const inOrder = (rows, at) => rows.map((w, i) => ({ w, n: at.has(w.id) ? at.get(w.id) : WIDGETS_FROM + i, i })).sort((a, b) => a.n - b.n || a.i - b.i).map(x => x.w);
 
   // The member's own menu on this site, as the page draws it: its entries in order, each one the member can open today
-  // (an app that was removed, or that they may no longer open, is left out). null: they have the site's menu.
+  // (an app that was removed, or that they may no longer open, is left out; one that is a tab of another is that other, once). null: they have the site's menu.
   async function own(site, me) {
     if (!me || me.viaKey || !site) return null;
     const rows = (await held(site, me)).rows.filter(r => !isState(r));
     if (!rows.length) return null;
     const can = new Map((await offer(site, me)).map(a => [a.id, a]));
-    const list = rows.map(r => { const a = can.get(N(r.entity_out)); return a ? { ...a, num: r.num === null ? null : N(r.num) } : null; }).filter(Boolean);
+    const into = await stands(), list = rows.map(r => { const a = can.get(N(r.entity_out)) || can.get(into.get(N(r.entity_out))); return a ? { ...a, num: r.num === null ? null : N(r.num) } : null; }).filter(Boolean);
     const seen = new Set(), once = list.filter(a => !seen.has(a.id) && seen.add(a.id));
     return once.length ? once.map(shown) : null;
   }
