@@ -32,6 +32,9 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // a folder of a connected account, as a thing a connection brings in (apps/3900164.pmsmodel.js)
+    { handle: 'PMSFolderProfile', name: 'Folder {Profile}', cover: '📁', named: 'Profile', under: [['DynamicProfiles', 930]], bio: 'What a connected account holds about a folder of its files.' },
+    { handle: 'PMSFolders', name: 'Folders', cover: '📁', under: [['PMSObjects', 31], ['DynamicSources'], ['PMSFolderProfile']], bio: 'The folder of a connected account whose documents {Knowledge} can keep in step. Read lets {Knowledge} read what is in it, once you add it there. Nothing in it is changed, and no other folder is read.' },
     // an app that has no code of its own: what its page shows is said by an intent (saidapp.js)
     { handle: 'AppPage', name: '{App} Page', cover: 'far fa-table-layout', named: 'apps', under: [['NewNoteAdd', 7]], bio: 'The page of {an app}, said in {an intent}.\n{An intent} that references this, with {an app} after it on the same line, says what the page of that {app} shows: its {form}, what it lists, in which columns, and which buttons it has, each on a line of its own that begins with one of the {entities} under this. No code is needed. The title of the {intent} and its other words stand over the page. Whoever may read the {intent} may open the {app}, and is shown what they may read. It counts where {an administrator}, or whoever made the {entity} of the {app}, was the last to write it. The {app} is {an entity} under {Apps}, and stands among the tabs of another {app} once it is placed there.' },
     { handle: 'AppForm', name: 'Form of {an App}', cover: 'far fa-input-text', under: [['AppPage', 1]], bio: '{A form} on the page of {an app}.\nWrite the {intent} it begins with after this reference, on the same line. What {a member} fills in becomes one {intent} of theirs, kept to the {space} they choose, that leads to each {step} with what was given there. {A step} asks what it references asks: a number, a text, a date, a web address, one or several of its answers. {A step} that asks for a text and references {an entity} with others under it has one of them picked. {A step} that asks nothing is a heading.' },
@@ -46,6 +49,7 @@ module.exports = {
     { handle: 'JobPictures', name: 'Copy Pictures Here', cover: 'far fa-image', under: [['BackgroundJobs', 23]], bio: 'The work of the {loop} #KeepThePicturesWeShow.' },
   ],
   /** @type {any[][]} */ links: [
+    ['PMSFolderProfile', 'PMSTitle', 1],
     ['PicturesFromElsewhere', 'Cloudinary', 1, 'res.cloudinary.com'], ['PicturesFromElsewhere', 'Google', 2, 'google.com gstatic.com googleusercontent.com'],
   ],
   /** @type {any[][]} */ his: [],
