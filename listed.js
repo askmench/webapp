@@ -35,12 +35,12 @@ const for$ = (l, type, what) => `${l}.type = ${type} AND ${l}.value = '@' || ${w
 /** does this value only name the entity a link is for? @param {any} value */
 const isRef = value => /^@\d+$/.test(String(value || ''));
 /** `c`, a chain, put an intent on one of the lists `lists`, whatever became of it since: as it is said now, or by a link that had the list as its
-    type and was not written again since (db/types.js) @param {string} c @param {string} lists */
+    type and was not written again since @param {string} c @param {string} lists */
 const wasPut = (c, lists) => `((${onLists(c, lists)}) OR (${c}.type = ANY(${lists}) AND NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = ${c}.id AND v.type = ${LISTED})))`;
 /** the list it put it on @param {string} c */
 const putOn = c => `CASE WHEN ${c}.type = ${LISTED} THEN ${c}.entity_out ELSE ${c}.type END`;
 /** the number by which a link came before or after others, `c` its chain: its own, or, where it only says anew what stood there, that of the first link that did. A link is written anew
-    at the moment it was written (db/types.js, db/once.js), or was given its type of today: no other names the chain whose place it takes at the very time of that one @param {string} c */
+    at the moment it was written, or was given its type of today: no other names the chain whose place it takes at the very time of that one @param {string} c */
 const firstId = c => `coalesce((WITH RECURSIVE f AS (SELECT o.id, o.voids, o.type, o.time FROM mench.chains o WHERE o.id = ${c}.voids AND (o.type <> ${c}.type OR o.time = ${c}.time) AND o.type <> ${VOID}
   UNION ALL SELECT o.id, o.voids, o.type, o.time FROM f JOIN mench.chains o ON o.id = f.voids AND (o.type <> f.type OR o.time = f.time) AND o.type <> ${VOID}) SELECT min(f.id) FROM f), ${c}.id)`;
 module.exports = { onList, onLists, saysOf, saysAnyOf, saysFor, for$, isRef, wasPut, putOn, firstId };

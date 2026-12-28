@@ -2783,14 +2783,6 @@ async function backgroundOf(me) {
     memory: vitals.memory(), lag: vitals.lag(), answers: vitals.answers(15), claims: claims.mine().length, tests: t ? { at: t.at, total: t.total, passed: t.passed, failed: t.failed } : null } };
 }
 
-// The links written while each thing a link can be about had a type of its own are written again with the types of today (db/types.js), once: at
-// the start, then twice more for what the server before this one still writes, and a last time when it is gone, with which those types leave
-// the ledger. A start that cannot do it ends here, and the server before this one goes on.
-async function moveTypes() {
-  const turn = last => require('./db/types').turn(pool, { domain: HOME.id, creator: HOME.id, by: 'Shervin', last, log: line => console.log('[types] ' + line) }).then(done => { if (done && (done.moved || last)) { beat.at = 0; kept.forget(); } return done; });
-  const first = await turn(false).catch(e => { console.error('[types] the links of the older types were not moved, so this server does not start: ' + quiet(e)); process.exit(1); });
-  if (first) for (const [seconds, last] of [[40, false], [100, false], [300, true]]) setTimeout(() => turn(last).catch(e => console.error('[types] ' + quiet(e))), seconds * 1000).unref();
-}
 async function start() {
   if (!pool) return;
   const failed = (what, more = '') => e => console.error('[' + what + '] ' + more + quiet(e));
@@ -2829,7 +2821,6 @@ async function start() {
     await searchReady().catch(failed('search'));
     if (!laid) await lay();
     await menuNumbers.look(q).catch(failed('menu', 'what its numbers count was not read: '));
-    await moveTypes();                                        // before anything reads what is said of a space, a task or a member
     await seedWords().catch(failed('words', 'nothing was written: '));
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, links: laid.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as the owner'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
     await engine.write({ pool, q, pub, site: HOME, by: '', all: laid.skills, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written'); await engine.again(); } }).catch(failed('skills', 'not written: '));
