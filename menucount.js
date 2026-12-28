@@ -57,9 +57,10 @@ const KINDS = {
   domains: 'total',         // Domains: the member's own domains, live or on their way
   supplyorders: 'total',    // Supply Orders: the orders the member placed
   expenses: 'total',        // Expenses: the ones it opens on, the member's own or everybody's in a space they run
-  financials: 'total',      // Financials: the same, which is what it opens on
+  financials: 'total',      // Financials: that of Reconciliation, which it opens on
   inventory: 'total',       // Inventory: the items kept track of in the listings they read; where they read none, the reports asked of them
   directrentals: 'total',   // Arbitrage: the listings the member looks after that are rented from a landlord
+  reconciliation: 'total',  // Reconciliation: of the payouts that should have come by now, for the homes Genie is on for, the share that is reconciled, in percent
   pacereport: 'total',      // Pace Report: what it suggests for the homes Genie is on for
   mapping: 'total',         // Mappings, a tab of Listings: every mapping between listings, whatever its type
   genieai: 'total',         // Genie AI: its answers to guests that wait for the member to send or set aside
@@ -118,7 +119,7 @@ const MEANS = {
   duplicatecontacts: () => Sx('SayGroupsOfEntitiesThatShareAnEmailAddressOrAPh7voa', "Groups of {entities} that share an email address or a phone number, still to look over"),
   domains: () => Sx('SayYourOwnDomainsLiveOrOnTheirWay8f1q', "Your own {domains}, live or on their way"),
   supplyorders: () => Sx('SaySupplyOrdersYouPlaced', "Supply orders you placed"),
-  expenses: () => Sx('SayYourExpensesOrEverybodysWhereYouRunTheSpace7vds', "Your {expenses}, or everybody's where you run the {space}"), financials: () => Sx('SayYourExpensesOrEverybodysWhereYouRunTheSpace7vds', "Your {expenses}, or everybody's where you run the {space}"),
+  expenses: () => Sx('SayYourExpensesOrEverybodysWhereYouRunTheSpace7vds', "Your {expenses}, or everybody's where you run the {space}"), financials: () => Sx('SayPastPayoutsThatAreReconciledOf10090kq', "Past payouts that are reconciled, of 100"), reconciliation: () => Sx('SayPastPayoutsThatAreReconciledOf10090kq', "Past payouts that are reconciled, of 100"),
   inventory: () => Sx('SayItemsYouKeepTrackOfInYourListings', "Items you keep track of in your {listings}"),
   directrentals: () => Sx('SayListingsYouLookAfterThatAreRentedFromALandlo61lj', "{Listings} you look after that are rented from a landlord"), pacereport: () => Sx('SayWhatToChangeInThePricesOfYourListings', "What to change in the prices of your {listings}"),
   mapping: () => Sx('SayMappingsBetweenTheListingsYouLookAfter', "{Mappings} between the {listings} you look after"),

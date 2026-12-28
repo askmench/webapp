@@ -298,6 +298,20 @@
 "PMSWebAddress",
 "PMSEventID",
 "PMSRecordPrint"
+],
+"PMSTransactionProfile": [
+"PMSTransactionDate",
+"PMSTransactionAmount",
+"PMSCurrency",
+"PMSTransactionText",
+"PMSTransactionDetails",
+"PMSTransactionAccount",
+"PMSTransactionCategory",
+"PMSTransactionTags",
+"PMSTransactionReservation",
+"PMSTransactionProperty",
+"PMSTransactionPayer",
+"PMSTransactionID"
 ]
 },
 "types": {
@@ -501,6 +515,17 @@
 "PMSRatingComfort": "decimal",
 "PMSRatingFacilities": "decimal",
 "PMSRatingStaff": "decimal",
+"PMSTransactionDate": "date",
+"PMSTransactionAmount": "decimal",
+"PMSTransactionText": "text",
+"PMSTransactionDetails": "text",
+"PMSTransactionAccount": "text",
+"PMSTransactionCategory": "text",
+"PMSTransactionTags": "text",
+"PMSTransactionReservation": "text",
+"PMSTransactionProperty": "text",
+"PMSTransactionPayer": "text",
+"PMSTransactionID": "text",
 "PMSListingType": "one",
 "PMSPropertyType": "one",
 "PMSRoomType": "one",

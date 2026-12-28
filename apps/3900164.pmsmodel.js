@@ -120,6 +120,10 @@ const KINDS = {
   PMSCalendars: { as: 'object', one: () => Sx('SayCalendar', "Calendar"), profiles: ['PMSCalendarProfile'], title: ['Title'], sub: ['Timezone', 'Visibility'],
     about: () => Sx('SayACalendarOfAConnectedAccountWhatItIsCalledIs6bki', "A calendar of a connected account. What it is called is shown to the {members} of the connection that brought it in.") },
   PMSEvents: { as: 'intent', one: () => Sx('SayEvent', "Event"), group: 'intents', known: 'EventID', profiles: ['PMSEventProfile'], rel: { PMSCalendars: {} } },
+  // what came into a bank account or was paid through Stripe (apps/20144.js, apps/7930792.js, apps/20326.js), for Reconciliation: only money that came in. `shut`: opened to whoever made the connection and to
+  // whoever runs a space it is shared with, and not to the others in that space
+  PMSTransactions: { as: 'object', one: () => Sx('SayTransaction', "Transaction"), profiles: ['PMSTransactionProfile'], title: ['TransactionText'], sub: ['TransactionDate', 'TransactionAmount'], shut: true,
+    about: () => Sx('SayMoneyThatCameIntoAConnectedAccountHowMuchItI9tgy', "Money that came into a connected account. How much it is and what it says are shown to whoever made the {connection} that brought it in, and to nobody else.") },
   PMSTexts: { as: 'intent', one: () => Sx('SayTextThread2l46', "Text Thread"), group: 'intents', thread: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
   // (`arrives`: its service keeps no list of them to ask for. A chat is written as it arrives, so none is ever counted as gone from the service)
   PMSWhatsApp: { as: 'intent', one: () => Sx('SayWhatsAppChat7x4a', "{WhatsApp Chat}"), group: 'intents', thread: true, arrives: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
@@ -129,7 +133,7 @@ const KINDS = {
 };
 // the order kinds are written in: what others point at comes first
 const ORDER = ['PMSAccount', 'ListingCustomFields', 'ReservationCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Listings', 'PMSLicenses', 'Complexes', 'Guests', 'Reservations', 'PMSBlocks', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
-  'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories', 'PMSTools', 'PMSAgentSkills', 'PMSCalendars', 'PMSEvents'];
+  'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories', 'PMSTools', 'PMSAgentSkills', 'PMSCalendars', 'PMSEvents', 'PMSTransactions'];
 // what a task is on the ledger, by the handles the task engine's entities were born with
 const TASK = { todo: 'todo', space: 'Workspaces', due: 'DueDate', start: 'StartAfter', states: Object.values(require('./3897375.menus').TaskStatus).slice(1) };
 // what the import itself keeps on a connection, by the handles they were born with

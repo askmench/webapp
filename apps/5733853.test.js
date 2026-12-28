@@ -30,5 +30,15 @@ const GB = require('./5733853')({ pool: null, q: async sql => /coalesce\(value/.
   assert.deepStrictEqual(await month('2027-01-01T07:30:00Z'), [1, true, '10 2026-12 CAD 25.00'], 'the other is asked for again in an hour');
   assert.deepStrictEqual(await month('2027-01-01T08:30:00Z'), [1, false, '10 2026-12 CAD 25.00, 11 2026-12 CAD 25.00']);
   assert.deepStrictEqual((await month('2027-01-01T09:30:00Z')).slice(0, 2), [0, false], 'each once');
+  // the account every company pays into is the one somebody who manages the billing chose, and no other one that is connected
+  { const { fits, writes } = require('../tools/standin'), ID = require('../ids'), links = []; let n = 500; class Say extends Error {} const IDS = await born.idsOf(null, ['GenieBilling', 'BillingAccount']), opened = [];
+    const q = async (sql, a) => (/FROM mench\.links/.test(sql) ? links.filter(l => !l.gone).filter(fits(sql, a)).sort((x, y) => y.id - x.id) : []), run = async (sql, a) => ({ rows: writes(sql, a, c => { for (const id of [c.voids].filter(Boolean)) links.find(l => l.id === id).gone = true; if (c.entity_out) links.push({ ...c, id: ++n, intent_in: null, intent_out: null }); return n; }) || await q(sql, a) });
+    const conns = [{ id: 71, handle: 'OwnHomes', name: 'My homes', creator: 1, company: 10 }, { id: 72, handle: 'Genie', name: 'Talk To Genie', creator: 1, company: 11 }, { id: 73, handle: 'Theirs', name: 'Somebody', creator: 5, company: 12 }];
+    const G = require('./5733853')({ pool: { connect: async () => ({ query: run, release() {} }) }, q, admins: new Set([1]), pub: { Say }, pms: { ofApp: async () => conns, clientFor: async id => { opened.push(id); return { mode: 'live' }; } }, portfolio: { billingOf: async () => ({ props: [], stays: [], companies: [] }) } });
+    const ADMIN = { id: 1, admin: true }, see = async me => { const o = await G.overview({ id: 9 }, me); return [o.stripe && o.stripe.name, (o.accounts || []).map(a => a.h + (a.on ? ' on' : ''))]; };
+    assert.deepStrictEqual(await see(ADMIN), [null, ['OwnHomes', 'Genie']], 'none is taken by itself, and the one of somebody who is no administrator is not offered'); assert.deepStrictEqual(opened, []);
+    await assert.rejects(G.admin({ id: 9 }, ADMIN, { account: 'Genie' }), Say, 'it is confirmed first'); await assert.rejects(G.admin({ id: 9 }, ADMIN, { account: 'Theirs', confirmed: true }), Say); await assert.rejects(G.admin({ id: 9 }, { id: 5 }, { account: 'Genie', confirmed: true }), Say);
+    await G.admin({ id: 9 }, ADMIN, { account: '@Genie', confirmed: true }); assert.deepStrictEqual(await see(ADMIN), ['Talk To Genie', ['OwnHomes', 'Genie on']]); await G.admin({ id: 9 }, ADMIN, { account: 'OwnHomes', confirmed: true }); assert.deepStrictEqual([(await see(ADMIN))[0], links.filter(l => !l.gone).map(l => [l.entity_in, l.entity_out, l.type])], ['My homes', [[IDS.billingaccount, 71, ID.INCLUDE]]], 'one at a time');
+    assert.deepStrictEqual(await see({ id: 5 }), ['My homes', []], 'whoever pays is told nothing of the others'); }
   console.log('would: ok');
 })().catch(e => { console.error(e); process.exit(1); });

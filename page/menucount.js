@@ -17,7 +17,7 @@
       const isNew = g.kinds[k] === 'new', inBar = !!a.closest('#tabbar');
       b.hidden = !Number.isFinite(v) || (inBar && (!isNew || !v));
       if (b.hidden) return;
-      b.textContent = isNew && v > 99 && (inBar || k !== 'messages') ? '99+' : k[0] === '/' ? n(v) : k === 'channels' ? Math.round(Number(v) * 10) + '%' : k === 'listingchannels' || k === 'licenses' ? Math.round(Number(v)) + '%' : shortNum(v); b.classList.toggle('new', isNew); b.classList.toggle('zero', !v);      // Ratings: the average out of 10 as a share of a perfect 10, 8.1 as 81%
+      b.textContent = isNew && v > 99 && (inBar || k !== 'messages') ? '99+' : k[0] === '/' ? n(v) : k === 'channels' ? Math.round(Number(v) * 10) + '%' : ['listingchannels', 'licenses', 'reconciliation', 'financials'].includes(k) ? Math.round(Number(v)) + '%' : shortNum(v); b.classList.toggle('new', isNew); b.classList.toggle('zero', !v);      // Ratings: the average out of 10 as a share of a perfect 10, 8.1 as 81%
       // where the pointer rests: what the number is, in words, and the whole number
       const said = g.means[k] ? g.means[k] + ': ' + Number(v).toLocaleString() : Number(v).toLocaleString();
       b.title = said; b.setAttribute('aria-label', said);

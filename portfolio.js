@@ -59,7 +59,9 @@ const SECTIONS = {
       'Timezone', 'LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration', 'CalendarBlocks', 'DeletedAt'] },      // the clock it goes by; licensing; the nights its calendar is blocked; and when its PMS was found to have deleted it
   people: { kinds: PEOPLE, choices: [], fields: ['FullName', 'Email', 'Phone', 'Picture', 'City', 'Country', 'Company', 'JobTitle', 'BusinessName', 'DeletedAt'] },
   bookings: { kinds: ['Reservations'], choices: ['ReservationStatus', 'Channels'],
-    fields: ['ConfirmationCode', 'GuestName', 'CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount', 'Subtotal', 'TotalTaxes', 'AccommodationFare', 'CleaningFare', 'TotalPaid', 'HostPayout', 'OwnerRevenue', 'Currency', 'BookedAt', 'ConfirmedAt', 'CanceledAt', 'HostServiceFee', 'TotalRefunded', 'Source', 'DeletedAt'] }
+    fields: ['ConfirmationCode', 'GuestName', 'CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount', 'Subtotal', 'TotalTaxes', 'AccommodationFare', 'CleaningFare', 'TotalPaid', 'HostPayout', 'OwnerRevenue', 'Currency', 'BookedAt', 'ConfirmedAt', 'CanceledAt', 'HostServiceFee', 'TotalRefunded', 'Source', 'DeletedAt'] },
+  // what came into the accounts members connected: for whoever made the connection, or runs a space it is shared with, alone (takings)
+  transactions: { kinds: ['PMSTransactions'], choices: [], fields: ['TransactionDate', 'TransactionAmount', 'TransactionText', 'TransactionDetails', 'TransactionAccount', 'TransactionCategory', 'TransactionTags', 'TransactionReservation', 'TransactionProperty', 'TransactionPayer', 'TransactionID', 'Currency', 'DeletedAt'] }
 };
 // What a PMS's word for a listing's connection to a booking site says: live, not live, or a state between (waiting, in
 // review) that needs a look. No word at all is live: the PMS says nothing against it.
@@ -169,7 +171,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   // - a store is kept for hours, not twenty minutes (COUNTS.kept): what a connection writes meanwhile is caught up as before;
   // - warm(): the server reads an administrator's store soon after it starts, before anyone opens the app, since every
   //   start empties what was in memory.
-  const FIRST = ['listings', 'people', 'bookings'];
+  const FIRST = ['listings', 'people', 'bookings', 'transactions'];
   function pump(st) {
     if (st.busy || !st.queue.length) return;
     st.queue.sort((a, b) => FIRST.indexOf(a.name) - FIRST.indexOf(b.name));
@@ -282,10 +284,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   const genieId = async () => N(await born.idOf(q, 'GenieActivated').catch(() => 0));
   // The links these entities hold to what the connections brought in, where it `fits`, the oldest first: [{ id, of, o, by, at, value }]. A link
   // counts when the member who wrote it reads one of the connections that keep the object, and of those that keep what holds it, where that was brought in too;
-  // one a connection of the store wrote is that connection's word on what it brought in itself. `says`: those between two of these entities with one of these values
-  async function linksOn(st, entities, fits, says = null) {
+  // one a connection of the store wrote is that connection's word on what it brought in itself. `says`: those with one of these values, between two of these entities, or (`out`) from one of them to any other
+  async function linksOn(st, entities, fits, says = null, out$ = false) {
     const want = entities.map(N).filter(Boolean), can = new Map(st.keepers.map(k => [N(k), new Set([N(k)])])), out = [];
-    for (const r of want.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND ${says ? 'l.entity_out = ANY($1::bigint[]) AND l.value = ANY($3::text[])' : 'l.entity_out IS NOT NULL'} AND ${LIVE('l')} ORDER BY l.id`, [want, INCLUDE, ...(says ? [says] : [])]) : []) {
+    for (const r of want.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND ${says ? (out$ ? 'l.entity_out IS NOT NULL' : 'l.entity_out = ANY($1::bigint[])') + ' AND l.value = ANY($3::text[])' : 'l.entity_out IS NOT NULL'} AND ${LIVE('l')} ORDER BY l.id`, [want, INCLUDE, ...(says ? [says] : [])]) : []) {
       const o = st.objs.get(N(r.entity_out)), of = st.objs.get(N(r.entity_in)), by = N(r.creator); if (!o || !fits(o)) continue;
       if (!can.has(by)) can.set(by, new Set((await readerOf({ id: by, admin: admins.has(by) }, true)).keepers));
       if ([o, of].every(x => !x || [...x.keepers].some(k => can.get(by).has(k)))) out.push({ id: N(r.id), of: N(r.entity_in), o, by, at: r.time, num: r.num, value: r.value });
@@ -1945,6 +1947,23 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const links = (await linksOn(st, entities, o => mine.has(o.id))).map(l => ({ id: l.id, of: l.of, listing: l.o.id, num: l.num, value: l.value, by: l.by })), shut = new Map([...mine.values()].map(o => [o.id, blocksOf(o, '0', '9').map(b => [b.a, next(b.z)])]).filter(x => x[1].length));
     return { ...said, links, stays, shut, day: new Map([...mine.values()].map(o => [o.id, days.at(o)])), tags: new Map([...mine.values()].map(o => [o.id, o.o.ListingTags || []])), keepers: new Map([...mine.values()].map(o => [o.id, [...o.keepers]])), priced: await joinsOf(r, st, ['MirrorPricing']), closes: [...await joinsOf(r, st, ['CalendarSync']), ...(await joinsOf(r, st, ['SameRentalUnit'])).flatMap(({ a, b }) => [{ a, b }, { a: b, b: a }])] };
   }
+  /* For Reconciliation (apps/7930782.js): those listings; every stay on one of them the host is to be paid for (`due`: what its PMS says of it, `fee`: what it says the channel keeps, `paid`: what it says was paid), one that
+     was called off only where something was paid for it; what came into the accounts this member connected, or runs a space of; what is linked to either under `entities`; and what ties a transaction to a stay: an Include
+     link whose value names one of `ways`. Money is in cents. `channels`: every channel there is, by its entity, with the key bookings.js knows it by */
+  async function takings(me, entities, ways, { wait } = {}) {
+    const got = await settable(me, ['listings', 'bookings', 'transactions'], wait); if (!got || got.none) return got && { ...got, stays: [], came: [], ties: [], links: [], conns: [] };
+    const { st, r, live, mine, ...said } = got, { may } = await sets(me, r), days = await daysOf(r, st), cents = v => { const x = num(v); return x === null ? 0 : Math.round(x * 100); }, stays = [], came = [], sites = [...await optionsOf(st, await engine.ids())].filter(([, x]) => x.choice === 'Channels');
+    await standing.readSites(q, sites.map(([id]) => id));
+    for (const o of st.objs.values()) {
+      if (o.kind === 'PMSTransactions') { if (!o.gone && may(o)) { const f = o.f, d = day(f.TransactionDate), c = cents(f.TransactionAmount); if (d && c > 0) came.push({ id: o.id, h: o.handle, from: N([...o.keepers][0]), day: d, cents: c, cur: String(f.Currency || '').toUpperCase(), text: f.TransactionText || '', details: f.TransactionDetails || '', acct: f.TransactionAccount || '', category: f.TransactionCategory || '', tags: f.TransactionTags || '', code: f.TransactionReservation || '', place: f.TransactionProperty || '', by: f.TransactionPayer || '', tid: f.TransactionID || '' }); } continue; }
+      if (o.kind !== 'Reservations') continue; const due = cents(o.f.HostPayout), a = day(o.f.CheckInDate), at = due > 0 && a && bookedOn(mine, o); if (!at) continue;
+      const word = (o.o.ReservationStatus || [])[0], off = standing.stageOf(word) === 'off', paid = cents(o.f.TotalPaid), back = cents(o.f.TotalRefunded); if (off ? !(paid - back > 0) : !standing.wasSure(word)) continue;
+      const z = day(o.f.CheckOutDate) || a, ch = (o.o.Channels || [])[0] || ''; stays.push({ id: o.id, h: o.handle, on: at.id, code: o.f.ConfirmationCode || '', a, z, b: day(o.f.BookedAt) || day(o.f.ConfirmedAt) || a, due, fee: cents(o.f.HostServiceFee), paid, back, cur: String(o.f.Currency || at.f.Currency || '').toUpperCase(), ch, key: standing.siteOf(ch), off: off || undefined });
+    }
+    const isStay = o => o.kind === 'Reservations' && o.rel.some(id => mine.has(id)), ties = came.length ? (await linksOn(st, came.map(x => x.id), isStay, ways, true)).map(l => ({ id: l.id, pay: l.of, stay: l.o.id, value: l.value, by: l.by, at: l.at })) : [];
+    const links = (await linksOn(st, entities, o => isStay(o) || (o.kind === 'PMSTransactions' && may(o)))).map(l => ({ id: l.id, of: l.of, on: l.o.id, num: l.num, value: l.value, by: l.by, at: l.at }));
+    return { ...said, stays, came, ties, links, channels: new Map(sites.map(([id, x]) => [id, { key: standing.siteOf(x.name), name: x.name }])), conns: r.conns.filter(c => c.own || may({ keepers: new Set([N(c.id)]) })), today: [...mine.values()].map(o => days.at(o)).sort()[0] || '', keepers: new Map([...mine.values()].map(o => [o.id, [...o.keepers]])), tags: new Map([...mine.values()].map(o => [o.id, o.o.ListingTags || []])) };
+  }
   /* For Mappings (apps/3900242.js): those listings; `links`, what members tied to one of them, and every price and calendar that
      ties one Genie is on for to another listing, whoever wrote it; `ends`, the listings at the
      other end that are not among them, `off` where Genie is not on for one; and `by`, who wrote the links: a connection with its app, or a member. A unit has the
@@ -1962,7 +1981,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   const look = () => { for (const st of stores.values()) st.checked = 0; };      // something was written here: what is held is brought up to it at the next asking, and not a few seconds later
   // the connections whose imported values a member reads in the space they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, look, payouts, paces, stock, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieTells, genieStays, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, look, payouts, paces, takings, stock, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieTells, genieStays, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

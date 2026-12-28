@@ -6,7 +6,10 @@
 //                  uses the account TalkToGenie connects: each company Genie works for is a customer of it, its cards
 //                  are kept at Stripe, and its monthly invoice is charged to them
 //   What is read   onto the ledger: the account itself (its name, country, currency and whether it can take charges),
-//                  as Guesty's account is. Customers, cards and payments stay at Stripe and are asked for when wanted
+//                  as Guesty's account is; and, where its member lets it read them, the payments guests made through it,
+//                  for Reconciliation (apps/7930782.js): each charge that was taken, less what was given back, of the last
+//                  @DaysOfPaymentsRead days. Of who paid it keeps nothing but what tells one payer from another. Customers
+//                  and cards stay at Stripe and are asked for when wanted
 //   A card         is never seen here. It is entered on Stripe's own page (Checkout, in setup mode): Stripe keeps it and
 //                  hands back an id. What this file reads of a card is its brand, its last four digits and when it runs
 //                  out, which is what a list of cards shows
@@ -27,11 +30,14 @@
 //   POST /v1/payment_methods/{id}/detach
 //   POST /v1/checkout/sessions                         mode=setup, customer, payment_method_types[]=card, success_url, cancel_url → { id, url }
 //   GET  /v1/checkout/sessions/{id}?expand[]=setup_intent  { status, customer, setup_intent: { status, payment_method } }
+//   GET  /v1/charges?limit=100&created[gte]&starting_after   { data: [{ id, created, status, captured, amount_captured, amount_refunded, currency, description, metadata, customer, billing_details: { email } }], has_more }, the newest first
+//   GET  /v1/charges/{id}
 //   POST /v1/payment_intents                           amount, currency, customer, payment_method, off_session, confirm → { id, status }
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const crypto = require('crypto');
-const { PmsError } = require('./43017');
+const { PmsError } = require('./43017'), bank = require('./7930782.words');
+const LOOKS = require('../numbers')({ back: 'DaysOfPaymentsRead' });
 
 const BASE = 'https://api.stripe.com';
 const N = Number;
@@ -50,6 +56,14 @@ function form(obj, pre = '', out = new URLSearchParams()) {
 }
 // a card as a list shows it: never its number
 const card = pm => pm && pm.id && pm.card ? { id: String(pm.id), brand: text(pm.card.brand), last4: text(pm.card.last4).slice(-4), month: N(pm.card.exp_month) || 0, year: N(pm.card.exp_year) || 0 } : null;
+
+// a payment as a transaction (apps/7930782.words.js): the charge, less what was given back; null where nothing of it is left, or it was never taken
+const WHOLE = new Set('BIF CLP DJF GNF JPY KMF KRW MGA PYG RWF UGX VND VUV XAF XOF XPF'.split(' '));      // the currencies Stripe counts without cents
+const paid = (c, account) => {
+  const cur = text(c && c.currency).toUpperCase(), units = c && c.status === 'succeeded' && c.captured ? N(c.amount_captured ?? c.amount) - N(c.amount_refunded || 0) : 0; if (!(units > 0)) return null;
+  const said = Object.entries(c.metadata || {}).filter(([, v]) => typeof v === 'string' && v && !/@|^\+?[\d\s().-]{9,}$/.test(v)).map(([k, v]) => k + ': ' + v).join(' · ').slice(0, 500), email = text(c.billing_details && c.billing_details.email).toLowerCase();
+  return { id: String(c.id), tid: String(c.id), day: new Date(N(c.created) * 1000).toISOString().slice(0, 10), cents: WHOLE.has(cur) ? units * 100 : units, cur, text: text(c.description) || text(c.calculated_statement_descriptor), details: said, acct: account, by: typeof c.customer === 'string' && c.customer ? c.customer : email ? crypto.createHash('sha256').update(email).digest('hex').slice(0, 20) : '' };
+};
 
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
   base = String(base || BASE).replace(/\/+$/, '');
@@ -73,6 +87,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => ne
         if (res.status >= 500 && (method === 'GET' || idem) && attempt < 3) { await sleep(900 * attempt); continue; }
         const said = saidBy(got);
         if (res.status === 401) throw new PmsError(Sx('SayStripeDidNotAcceptThisKeyMakeANewOneInTheStr877z', "{Stripe} did not accept this key. Make a new one in the {Stripe} Dashboard, under Developers, API keys"), { kind: 'auth', path, status: 401 });
+        if (res.status === 403 && path.startsWith('/v1/charges')) throw new PmsError(Sx('SayThisStripeKeyMayNotReadPaymentsARestrictedKe8ou3', "This {Stripe} key may not read payments. A restricted key needs Charges and Refunds set to Read"), { kind: 'refused', path, status: 403 });
         if (res.status === 403) throw new PmsError(Sx('SayThisStripeKeyMayNotDoThatARestrictedKeyNeeds1xjm', "This {Stripe} key may not do that. A restricted key needs Customers, Checkout Sessions, Payment Intents and Payment Methods set to Write"), { kind: 'auth', path, status: 403 });
         const err = new PmsError(said.message ? Sx('SayStripeSaid7fto', "{Stripe} said: {}", said.message.split(key).join('…')) : Sx('SayStripeAnswered5ljk', "{Stripe} answered {}", res.status), { kind: res.status === 404 ? 'missing' : res.status === 402 ? 'card' : 'error', path, status: res.status });
         err.stripe = said;
@@ -90,6 +105,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => ne
       setupDone: id => call('GET', '/v1/checkout/sessions/' + encodeURIComponent(id) + '?expand[]=setup_intent'),
       // one charge, off the session, of a card kept at Stripe. `once`: the key Stripe takes it once by
       charge: ({ amount, currency, customer, pm, description, invoice, once }) => call('POST', '/v1/payment_intents', { amount, currency: String(currency).toLowerCase(), customer, payment_method: pm, off_session: 'true', confirm: 'true', description, metadata: { mench_invoice: String(invoice || '') } }, once),
+      charges: async function* (from) { for (let after = '', more = true; more;) { const r = await call('GET', '/v1/charges?limit=100&created%5Bgte%5D=' + from + (after ? '&starting_after=' + encodeURIComponent(after) : '')), list = (r && r.data) || []; yield list; after = list.length ? String(list[list.length - 1].id) : ''; more = !!(r && r.has_more && after); } },
+      chargeOf: id => call('GET', '/v1/charges/' + encodeURIComponent(id)),
       mode: /^(sk|rk)_test_/.test(key) ? 'test' : 'live',      // what the key is: test keys move no money
       spent: () => ({ requests: lane.made, limited: lane.limited }), ring: crypto.createHash('sha256').update('stripe:' + key).digest('hex').slice(0, 32) };
   }
@@ -102,9 +119,11 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => ne
     return { id: String(a.id), name, email: text(a.email), raw: { id: String(a.id), name, email: text(a.email), currency: text(a.default_currency).toUpperCase(), country: text(a.country), charges: a.charges_enabled === true } };
   }
   const accountOf = a => ({ id: a.id || 'account', fields: { AccountName: a.name, AccountEmail: a.email || undefined, AccountCurrency: a.currency || undefined, AccountCountry: a.country || undefined } });
-  // the one kind an account is read for: itself
-  const kinds = [{ born: 'PMSAccount', read: async (c, ctx) => ({ total: 1, exact: true, sample: [ctx.account.raw] }), pull: async function* (c, ctx) { yield [ctx.account.raw]; }, shape: accountOf }];
-  return { born: 'Stripe', get who() { return Sx('SayStripe', "{Stripe}"); }, asks, looksRight, issue, keyed: true, open, account, kinds, pace: { PMSAccount: 1440 } };      /* its account read once a day */
+  // what an account is read for: itself, and the payments made through it
+  const since = () => Math.floor(now() / 1000) - LOOKS.back * 86400, took = async function* (c, ctx) { for await (const list of c.charges(since())) yield list.map(x => paid(x, ctx.account.name)).filter(Boolean); };
+  const kinds = [{ born: 'PMSTransactions', read: async (c, ctx) => { let total = 0, sample = []; for await (const rows of took(c, ctx)) { total += rows.length; if (!sample.length) sample = rows.slice(0, 5); if (total >= 1000) return { total, exact: false, sample }; } return { total, exact: true, sample }; }, pull: took, shape: bank.shape }, { born: 'PMSAccount', read: async (c, ctx) => ({ total: 1, exact: true, sample: [ctx.account.raw] }), pull: async function* (c, ctx) { yield [ctx.account.raw]; }, shape: accountOf }];
+  return { born: 'Stripe', get who() { return Sx('SayStripe', "{Stripe}"); }, asks, looksRight, issue, keyed: true, open, account, kinds, there: { PMSTransactions: async (c, id) => { try { return !!paid(await c.chargeOf(id), ''); } catch (e) { if (e instanceof PmsError && e.kind === 'missing') return false; throw e; } } }, pace: { PMSAccount: 1440, PMSTransactions: 240 } };      /* its account read once a day, and its payments every four hours */
 };
 module.exports.form = form;
 module.exports.card = card;
+module.exports.paid = paid;

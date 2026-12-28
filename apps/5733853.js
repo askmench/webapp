@@ -4,7 +4,9 @@
 //
 //   who is billed      a company: the entity a connection imports for (apps/3900164.js), which becomes a space. Its members (those
 //                      who read its connections) see its billing and may add, order and remove its cards and pay it
-//   Stripe             the newest Stripe connection an administrator made is the account every company is a customer of.
+//   Stripe             the account every company is a customer of is the Stripe connection whoever manages the billing chose
+//                      for it, one an administrator made (@BillingAccount). No other is ever charged through: an account
+//                      may be connected to read what guests paid (Reconciliation), and that money is another business's.
 //                      Without one, Genie Billing shows what is owed and asks for Stripe to be connected; cards wait
 //   a card             is entered on Stripe's own page and kept there. The ledger holds the order the cards are tried in
 //                      (@BillingCards: the default first, then the backups) and the id of the company's customer
@@ -30,7 +32,7 @@ const zones = require('../zones');
 
 module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () => {}, moved = () => {}, now = Date.now }) => {
   const { Say } = pub, N = Number;
-  const HANDLES = ['GenieBilling', 'GenieAutoCharge', 'GenieInvoice', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'GenieCommissionRate'];
+  const HANDLES = ['GenieBilling', 'BillingAccount', 'GenieAutoCharge', 'GenieInvoice', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'GenieCommissionRate'];
   const ids = async () => { const got = await born.idsOf(q, HANDLES); const K = {}; for (const h of HANDLES) K[h] = N(got[h.toLowerCase()]) || 0; return K; };
   const add = async (run, site, by, type, slots) => await mench.write(run, site, by, type, { entity_in: slots.entity_in || null, entity_out: slots.entity_out || null, intent_in: slots.intent_in || null, num: slots.num, value: slots.value, voids: slots.voids || null });
   const write = async work => { const out = await together(pool, work);
@@ -46,10 +48,10 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     const commission = c ? B.percentOf(c.value) : null;
     return { rates: { commission }, auto: num(K.GenieAutoCharge) === 1 };
   }
-  // the Stripe account: the newest Stripe connection an administrator made, and a way to ask it
-  async function stripe() {
-    const conns = (await pms.ofApp('Stripe').catch(() => [])).filter(c => admins.has(c.creator) && c.company);
-    const conn = conns[conns.length - 1]; if (!conn) return null;
+  // the Stripe accounts that could be charged through, and the one that is, with a way to ask it: null while none is chosen
+  const accounts = async () => (await pms.ofApp('Stripe').catch(() => [])).filter(c => admins.has(c.creator) && c.company);
+  async function stripe(K) {
+    const [l] = K.BillingAccount ? await mench.links(q, { entity_in: K.BillingAccount, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out', 'id + 0 DESC', 1) : [], conn = l ? (await accounts()).find(c => N(c.id) === N(l.entity_out)) : null; if (!conn) return null;
     try { const client = await pms.clientFor(conn.id); return { conn, client }; } catch (e) { return { conn, client: null, why: e instanceof Say ? e.message : Sx('SayItCouldNotBeOpened', "It could not be opened") }; }
   }
   const lastOf = async (sql, args) => (await q(sql, args)).pop() || null;
@@ -83,9 +85,10 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     if (!data) return { ok: true, loading: true };
     const K = await ids(), set = await settings(K), companies = await companiesOf(me, data), admin = may(me, 'MayManageBilling');
     const co = mayRead(companies, query.company) || companies[0] || null;
-    const st = await stripe(), sc = st && st.conn ? st.conn.id : 0;
+    const st = await stripe(K), sc = st && st.conn ? st.conn.id : 0;
     const out = { ok: true, companies, company: co, rates: set.rates, admin: admin || undefined,
-      stripe: st ? { ready: !!st.client, mode: st.client ? st.client.mode : '', why: st.why || undefined, name: st.conn.name } : null, auto: set.auto };
+      stripe: st ? { ready: !!st.client, mode: st.client ? st.client.mode : '', why: st.why || undefined, name: st.conn.name } : null, auto: set.auto,
+      accounts: admin ? (await accounts()).map(c => ({ h: c.handle, name: c.name, on: c.id === sc || undefined })) : undefined };
     if (!co) return { ...out, months: [], props: [], cards: [], invoices: [] };
     const props = data.props.filter(p => p.company === co.id), stays = data.stays.filter(s => props.some(p => p.id === s.prop));
     const zone = (await zones.now(q)).of(co.id), ym = zones.monthIn(zone, now()), months = [B.addMonth(ym, -1), ym, B.addMonth(ym, 1)].map((m, i) => ({ ...B.month(props, stays, m, { now: now(), open: i > 0, rates: set.rates, zone }), when: ['last', 'this', 'next'][i], name: B.nameOf(m) }));
@@ -187,8 +190,8 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     if (!me || me.viaKey) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
     const data = await portfolio.billingOf(me, 15000); if (!data) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMinu71t2', "Your {listings} are still being read. Try again in a minute"));
     const co = mayRead(await companiesOf(me, data), handle); if (!co) throw new Say(Sx('SayThatIsNotASpaceOfYours', "That is not {a space} of yours"));
-    const st = await stripe(); if (!st || !st.client) throw new Say(Sx('SayGenieBillingIsNotConnectedToStripeYet6zu0', "{Genie Billing} is not connected to {Stripe} yet"));
-    return { co, st, K: await ids(), data };
+    const K = await ids(), st = await stripe(K); if (!st || !st.client) throw new Say(Sx('SayGenieBillingIsNotConnectedToStripeYet6zu0', "{Genie Billing} is not connected to {Stripe} yet"));
+    return { co, st, K, data };
   }
 
   // A month's invoices, for every company whose properties earned: one a currency, written once. by: the member whose view is read
@@ -214,7 +217,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
   }
   // An invoice charged: the default card, then each backup, until one is taken. by: whoever charges it
   async function charge(site, by, K, company, inv) {
-    const st = await stripe(); if (!st || !st.client) throw new Say(Sx('SayGenieBillingIsNotConnectedToStripeYet6zu0', "{Genie Billing} is not connected to {Stripe} yet"));
+    const st = await stripe(K); if (!st || !st.client) throw new Say(Sx('SayGenieBillingIsNotConnectedToStripeYet6zu0', "{Genie Billing} is not connected to {Stripe} yet"));
     const sc = st.conn.id, cus = await customerOf(K, company, sc); if (!cus) throw new Say(Sx('SayThisSpaceHasNoCardYet', "This {space} has no card yet"));
     const cards = await st.client.cards(cus.id), c = await st.client.customer(cus.id), def = c && c.invoice_settings ? String(c.invoice_settings.default_payment_method || '') : '', order = await orderOf(K, company, sc);
     const list = [def, ...order.list, ...cards.map(k => k.id)].filter((x, i, a) => x && a.indexOf(x) === i && cards.some(k => k.id === x));
@@ -245,7 +248,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     if (inv.state === 'paid') return { ok: true, paid: true };
     return charge(site, me.id, K, co.id, inv);
   }
-  // Whoever may manage the billing (@MayManageBilling, rights.js): the charging switch, and last month's invoices made now (they are made by themselves at the start of a month). body: { auto: true | false } or { make: true }
+  // Whoever may manage the billing (@MayManageBilling, rights.js): the charging switch, and last month's invoices made now (they are made by themselves at the start of a month). body: { auto: true | false }, { account: the handle of the Stripe connection every company pays into, confirmed } or { make: true }
   async function admin(site, me, body) {
     if (!may(me, 'MayManageBilling') || me.viaKey) throw new pub.Say(refused());
     const K = await ids();
@@ -257,6 +260,12 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
       });
       log('[billing] automatic charging was turned ' + (body.auto === true ? 'on' : 'off') + ' by member ' + me.id);
       return { ok: true, auto: body.auto === true };
+    }
+    if (body.account !== undefined) {
+      const c = (await accounts()).find(x => x.handle.toLowerCase() === String(body.account || '').replace(/^@/, '').toLowerCase()); if (!c || !K.BillingAccount) throw new Say(Sx('SayThatIsNotAStripeAccountYouCanChoose0nlt', "That is not {a Stripe} account you can choose"));
+      if (body.confirmed !== true) throw new Say(Sx('SayChoosingTheAccountHasToBeConfirmed', "Choosing the account has to be confirmed"));
+      await write(async run => { await mench.takeBack(run, site.id, me.id, (await mench.links(run, { entity_in: K.BillingAccount, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'id')).map(l => l.id)); await add(run, site.id, me.id, INCLUDE, { entity_in: K.BillingAccount, entity_out: c.id }); });
+      log('[billing] connection ' + c.id + ' was chosen as the account every company pays into, by member ' + me.id); return { ok: true, account: c.handle };
     }
     if (body.make === true) { const r = await makeFor(site, me, await lastMonth()); return { ok: true, made: r.made }; }
     throw new Say(Sx('SaySayWhatToDo', "Say what to do"));

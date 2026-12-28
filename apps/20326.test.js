@@ -1,0 +1,19 @@
+// Tests for apps/20326.js, Stripe: what guests paid through an account, as transactions. Run: node apps/20326.test.js
+// Stripe is stood in for by a function that answers as its API does. What Mench is: https://mench.com/about
+'use strict';
+const assert = require('assert'), stripe = require('./20326'), { PmsError } = require('./43017');
+let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
+const NOW = Date.parse('2026-12-28T12:00:00Z'), C = (id, more = {}) => ({ id, created: NOW / 1000 - 86400, status: 'succeeded', captured: true, amount: 50000, amount_captured: 50000, amount_refunded: 0, currency: 'cad', description: 'Reservation GY-ABCD1234', metadata: {}, customer: null, billing_details: { email: null }, ...more });
+function at(list, status = 200) { const asked = [], fetch = async url => { const u = new URL(url), q = Object.fromEntries(u.searchParams); asked.push(u.pathname + u.search); const i = q.starting_after ? list.findIndex(c => c.id === q.starting_after) + 1 : 0, one = /charges\/(.+)$/.exec(u.pathname), got = one ? list.find(c => c.id === one[1]) : { data: list.slice(i, i + 2), has_more: i + 2 < list.length }; return { status: got ? status : 404, headers: { get: () => null }, text: async () => JSON.stringify(status === 200 && got ? got : { error: { message: 'no' } }) }; };
+  const a = stripe({ fetch, base: 'https://stripe.test', sleep: async () => {}, now: () => NOW }); return { a, asked, client: a.open({ lane: 'x', token: 'rk_test_' + 'k'.repeat(30) }), ctx: { account: { name: 'Homes', raw: {} } }, kind: a.kinds.find(k => k.born === 'PMSTransactions') }; }
+(async () => {
+  await test('a payment is what was taken, less what was given back, and says nothing of who paid but what tells them apart', () => {
+    assert.deepStrictEqual(stripe.paid(C('c1'), 'Homes'), { id: 'c1', tid: 'c1', day: '2026-12-27', cents: 50000, cur: 'CAD', text: 'Reservation GY-ABCD1234', details: '', acct: 'Homes', by: '' }); assert.strictEqual(stripe.paid(C('c1', { amount_refunded: 20000 })).cents, 30000); assert.strictEqual(stripe.paid(C('c1', { currency: 'jpy', amount: 900, amount_captured: 900 })).cents, 90000);
+    for (const no of [{ amount_refunded: 50000 }, { status: 'failed' }, { captured: false }]) assert.strictEqual(stripe.paid(C('c1', no)), null); const by = stripe.paid(C('c1', { billing_details: { email: 'Ana@Example.com' }, metadata: { reservation: 'GY-1', email: 'ana@example.com', phone: '+1 604 555 0123' } })); assert.strictEqual(by.details, 'reservation: GY-1'); assert.ok(/^[0-9a-f]{20}$/.test(by.by) && !JSON.stringify(by).toLowerCase().includes('example')); assert.strictEqual(stripe.paid(C('c1', { customer: 'cus_1' })).by, 'cus_1');
+  });
+  await test('they are read a page at a time, of as many days as the ledger says, and one is asked for by its ID', async () => {
+    const s = at([C('c1'), C('c2', { status: 'failed' }), C('c3')]), out = []; for await (const l of s.kind.pull(s.client, s.ctx)) out.push(...l); assert.deepStrictEqual(out.map(x => x.id), ['c1', 'c3']); assert.strictEqual(s.asked.length, 2); assert.ok(s.asked[0].includes('created%5Bgte%5D=' + (NOW / 1000 - 730 * 86400)) && s.asked[1].includes('starting_after=c2')); assert.deepStrictEqual([(await s.kind.read(s.client, s.ctx)).total, await s.a.there.PMSTransactions(s.client, 'c1'), await s.a.there.PMSTransactions(s.client, 'c9')], [2, true, false]);
+  });
+  await test('a key that may not read payments says what it needs', async () => { const s = at([C('c1')], 403); await assert.rejects(s.kind.read(s.client, s.ctx), e => e instanceof PmsError && e.kind === 'refused' && /may not read payments/.test(e.message)); });
+  if (!process.exitCode) console.log('stripe: ' + passed + ' tests passed');
+})();

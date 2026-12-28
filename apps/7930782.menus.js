@@ -1,0 +1,15 @@
+// App 7930782 on mench.com, Reconciliation: its menus. Under the handle each was born with, what the code calls each choice and the handle that choice was born with.
+// What they are called, how they look and their order are the ledger's (menus.js). What Mench is, in full: https://mench.com/about
+'use strict';
+module.exports = {
+  // the views of the app
+  ReconcileViews: { open: 'ReconcileViewOpen', done: 'ReconcileViewDone', transactions: 'ReconcileViewTransactions', accounts: 'ReconcileViewAccounts' },
+  // what ties a transaction to a reservation: the value of the link between the two names one of these
+  ReconciledBy: { _: 'names', code: 'ReconciledByCode', amount: 'ReconciledByAmount', together: 'ReconciledTogether', parts: 'ReconciledInParts', hand: 'ReconciledByHand', short: 'ReconciledShort', apart: 'ReconciledApart' },
+  TransactionStates: { _: 'names', open: 'TransactionStateOpen', part: 'TransactionStatePart', done: 'TransactionStateDone', aside: 'TransactionStateAside' },
+  ReconcileOrders: { oldest: 'ReconcileOrderOldest', newest: 'ReconcileOrderNewest', largest: 'ReconcileOrderLargest' },
+  // what is said of a transaction, each a field of it (apps/3900164.pmsmodel.js)
+  ReconcileColumns: { _: 'names', day: 'PMSTransactionDate', cents: 'PMSTransactionAmount', acct: 'PMSTransactionAccount', details: 'PMSTransactionDetails', category: 'PMSTransactionCategory', tags: 'PMSTransactionTags', code: 'PMSTransactionReservation', place: 'PMSTransactionProperty', tid: 'PMSTransactionID' },
+  // what a payout rule says (rules.js): where the money comes in, how many days after which day it is sent, how long it takes, how much may come off, and how often a part of it comes
+  PayoutTerms: { _: 'server', bank: 'PayoutIntoTheBank', stripe: 'Stripe', in: 'PayoutDaysAfterCheckIn', out: 'PayoutDaysAfterCheckOut', arrives: 'PayoutDaysToArrive', less: 'PayoutPercentOff', every: 'PayoutInPartsEvery' },
+};

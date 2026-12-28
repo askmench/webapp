@@ -12,7 +12,7 @@
 // The files under OUTSIDE read what another service sends, as it sends it, and hand on entities and fields: they are left out.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const OUTSIDE = /^(apps\/(43017|42935|20382|20326|19997|7694820(\.browser)?|7663199(\.browser)?|5707369|5711512|6290|3900252\.ratings|3904545|5840354|5700030)|guard|media|outbound|oauth|a2a|registry)\.js$/;
+const OUTSIDE = /^(apps\/(43017|42935|20382|20326|19997|7694820(\.browser)?|7663199(\.browser)?|5707369|5711512|6290|3900252\.ratings|3904545|7930792|5840354|5700030)|guard|media|outbound|oauth|a2a|registry)\.js$/;
 // words of formats, not of a language: addresses, kinds of file, tags, keys, statements to the database, names of the platform
 const FORMAT = new Set(`http https html json true false null javascript svg jpeg webp webm weba woff xlsx ascii select insert update delete table sequence function view schema create replace from where join order group limit append mench chains links with begin
   image video audio plain markdown application bearer basic textarea button input arrow left right home meta property description content title class href appref iphone ipad ipod macintosh windows cros android linux brave script style head charame charset nbsp quot apos code strong small mark email time datetime month color font family text null numbers before find name look pmsr

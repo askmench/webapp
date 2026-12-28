@@ -200,7 +200,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `outbound.js` a request to an address somebody typed: https and a public host only.
 - `lanes.js` how a connection asks another service no faster than it allows: one lane to an account, its requests a gap apart.
 - `oauth.js` signing an AI agent in (OAuth 2.1, as the Model Context Protocol asks).
-- `google.js` signing in at Google and asking it, for each connector to Google (Gmail, Google Calendar).
+- `google.js` signing in at Google and asking it, for each connector to Google (Gmail, Google Calendar, Google Drive).
 - `mcp.js` `/mcp`: the API as tools inside an agent.
 - `a2a.js` `/a2a`: this site as an agent other agents call.
 

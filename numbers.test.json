@@ -542,5 +542,12 @@
  "NightsThatSayAPace": 100,
  "NightsAGapHas": 3,
  "BookingsShownInPickup": 30,
- "MarketReadsAnHour": 4
+ "MarketReadsAnHour": 4,
+ "DaysAPayoutMayBeLate": 60,
+ "ReservationsAddedUpAtMost": 6,
+ "PercentASumMayBeByChance": 1,
+ "TransactionsOfferedAtOnce": 6,
+ "ReconciliationsOnAPage": 60,
+ "MatchesAnHour": 60,
+ "DaysOfPaymentsRead": 730
 }

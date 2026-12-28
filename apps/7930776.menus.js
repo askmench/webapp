@@ -3,5 +3,5 @@
 'use strict';
 module.exports = {
   // the tabs of the app: each an app, and the view it opens (TAB_OF, page/start.js)
-  FinancialsTabs: { pacereport: 'PaceReport', expenses: 'Expenses', payroll: 'Payroll', directrentals: 'DirectRentals', geniebilling: 'GenieBilling' },
+  FinancialsTabs: { reconciliation: 'Reconciliation', pacereport: 'PaceReport', expenses: 'Expenses', payroll: 'Payroll', directrentals: 'DirectRentals', geniebilling: 'GenieBilling' },
 };
