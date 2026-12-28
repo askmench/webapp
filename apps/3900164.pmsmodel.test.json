@@ -129,7 +129,10 @@
 "PMSDeletedAt",
 "CityLicenseState",
 "CityLicenseUntil",
-"CityLicenseHolder"
+"CityLicenseHolder",
+"PMSHouseManual",
+"PMSTrashCollectedOn",
+"PMSHostName"
 ],
 "PMSComplexProfile": [
 "PMSTitle",
@@ -542,6 +545,9 @@
 "Channels": "many",
 "CityLicenseState": "text",
 "CityLicenseUntil": "date",
-"CityLicenseHolder": "text"
+"CityLicenseHolder": "text",
+"PMSHouseManual": "text",
+"PMSTrashCollectedOn": "text",
+"PMSHostName": "text"
 }
 }

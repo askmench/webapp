@@ -79,15 +79,18 @@ const totalOf = f => {
    is:
      anyone            what a listing says of itself to whoever finds it: its type, its size, its times, its rules, what it offers;
                        and of a stay the dates they asked about
-     a confirmed guest their own booking (its guests, what they paid and owe) and, until the stay is over, the address
+     a confirmed guest their own booking (its guests, what they paid and owe) and, until the stay is over, the address, and who
+                       is in their unit the night before and the night after: what an early check-in and a late check-out hang on
      near the stay     what lets someone in (the check-in instructions, a key code): only for a confirmed stay, from a few
                        days before it starts until it ends
    Which field stands in which is the ledger's to say: each is placed under the entity that says who may be told (the choices of @GenieMayTell), in its order, and what
    stands under none of them is told to nobody: cleaning notes, what the host is paid, a listing's notes. What both a listing and a booking hold is told of the booking.
    Where a home is, and what lets someone in, is told no earlier than GENIE_SHUT says, wherever somebody placed it. A guest who asked, holds dates or has yet to pay has no
-   confirmed booking, and so has one whose status this does not know. */
+   confirmed booking, and so has one whose status this does not know. Of a booking whose site took the guest's money itself (bookings.js, paidThere) no
+   amount is told: what a PMS holds of it, and calls unpaid, is between the site and the host. */
 const GENIE_AT = require('./apps/7704294.menus').GenieMayTell, GENIE_TIERS = ['anyone', 'confirmed', 'near'];
-const GENIE_SHUT = { Address: 'confirmed', Street: 'confirmed', PostalCode: 'confirmed', Latitude: 'confirmed', Longitude: 'confirmed', CheckInInstructions: 'near', KeyCode: 'near' };
+const GENIE_SHUT = { Address: 'confirmed', Street: 'confirmed', PostalCode: 'confirmed', Latitude: 'confirmed', Longitude: 'confirmed', CheckInInstructions: 'near', KeyCode: 'near', HouseManual: 'near' };
+const GENIE_MONEY = new Set(['Currency', 'AccommodationFare', 'CleaningFare', 'Subtotal', 'TotalTaxes', 'TotalFees', 'TotalPaid', 'TotalRefunded', 'BalanceDue', 'FullyPaid']);
 const GENIE = require('./numbers')({ near: 'DaysBeforeAStayItsKeyIsTold' });
 const OF_STAY = { has: k => M.keysOf('Reservations').includes(k) }, OF_PLACE = { has: k => !OF_STAY.has(k) && M.keysOf('Listings').includes(k) };
 // the list as the ledger has it, [{ key, tier, name }] in its order: each once, the most open place it stands in, and none more open than it may be
@@ -109,9 +112,10 @@ const genieReads = (list, at = {}) => { const stay = genieOf(list, at, OF_STAY).
 /* What is told, by the tiers above, of a listing (`lf` its values, `lo` its options, `address` where it is, in one line) and
    of a booking (`bf`, `bo`, `guest` its guest's name), on the day `today`. Whatever it is handed, it tells no more than the
    tiers allow. `list`: the fields the ledger lists, with who is told each. `also`: what whoever runs the space chose to have told besides (a PMS's custom fields), as
-   { place: [{ name, value, tier }], stay: [...] }: each told to whom its tier says.
+   { place: [{ name, value, tier }], stay: [...] }: each told to whom its tier says. `paid`: { id, name } where the site it was booked on took the guest's money.
+   `beside`: who is in the unit around the stay (besideOf).
    { stay: { guest, status, booked, in, out, phase, facts } | null, place: facts | null }, facts as [[what, value, its entity]] */
-function genieTold({ list = [], lf = null, lo = {}, bf = null, bo = {}, guest = '', address = '', today = '', also = null } = {}) {
+function genieTold({ list = [], lf = null, lo = {}, bf = null, bo = {}, guest = '', address = '', today = '', also = null, paid = null, beside = null } = {}) {
   const more = (list, at) => (list || []).filter(x => x && GENIE_TIERS.includes(x.tier) && genieMay(x.tier, at) && String(x.name || '').trim() && String(x.value ?? '').trim()).map(x => [String(x.name).replace(/\s+/g, ' ').trim().slice(0, 80), String(x.value).trim().slice(0, 3000), ...byId(x)]);
   const byId = x => (x.id ? [N(x.id)] : []);                    // each with the entity that says it, for a skill that references it (apps/7704294.wants.js)
   // a value, the first option of a choice, or every option of one that takes several
@@ -119,16 +123,32 @@ function genieTold({ list = [], lf = null, lo = {}, bf = null, bo = {}, guest = 
   let stay = null;
   if (bf) {
     const status = String(((bo || {}).ReservationStatus || [])[0] || '').trim(), { booked, phase } = genieStands(status, bf.CheckInDate, bf.CheckOutDate, today), name = String(guest || '').trim();
-    const facts = genieOf(list, { booked, phase }, OF_STAY).map(x => [x.name || x.key, (x.key === 'GuestName' ? name : x.key === 'Channels' ? String(((bo || {}).Channels || [])[0] || '').trim() : said(x.key, bf, bo)).slice(0, booked ? 600 : 60), ...byId(x)]).filter(x => x[1]);
+    const on = String(((bo || {}).Channels || [])[0] || '').trim();
+    const facts = genieOf(list, { booked, phase }, OF_STAY).filter(x => !paid || !GENIE_MONEY.has(x.key)).map(x => [x.key === 'Channels' ? Sx('SayBookedOn', "Booked on") : x.name || x.key, (x.key === 'GuestName' ? name : x.key === 'Channels' ? on : said(x.key, bf, bo)).slice(0, booked ? 600 : 60), ...byId(x)]).filter(x => x[1]);
+    if (paid && booked && on) facts.push([paid.name, on, ...byId(paid)]);
+    if (beside && booked && phase && phase !== 'after') facts.push([Sx('SayInTheirUnitTheNightBeforeTheyArrive', "In their unit the night before they arrive"), beside.before], [Sx('SayInTheirUnitTheNightOfTheDayTheyLeave', "In their unit the night of the day they leave"), beside.after]);
     facts.push(...more(also && also.stay, { booked, phase }));
     stay = { guest: name, status: low(status), booked, in: day(bf.CheckInDate), out: day(bf.CheckOutDate), phase, facts };
   }
   let place = null;
   if (lf) {
-    place = genieOf(list, stay || {}, OF_PLACE).map(x => [x.name || x.key, x.key === 'Address' ? String(address || '').trim().slice(0, 300) : said(x.key, lf, lo).slice(0, x.tier === 'near' ? 3000 : 1500), ...byId(x)]).filter(x => x[1]);
+    const fee = num(lf.ExtraPersonFee) || 0, takes = num(lf.GuestsIncluded) || 0;      // (0 is what a PMS says where nobody filled it in)
+    const of = { Address: () => String(address || '').trim().slice(0, 300), GuestsIncluded: () => (fee && takes ? String(takes) : ''),
+      ExtraPersonFee: () => (fee ? Sx('SayANightForEachGuestBeyondTheOnesThePriceInclu2ugx', "{} a night, for each {guest} beyond the ones the price includes", [String(lf.ExtraPersonFee).trim(), String(lf.Currency || '').trim()].filter(Boolean).join(' ')) : '') };
+    place = genieOf(list, stay || {}, OF_PLACE).map(x => [x.name || x.key, of[x.key] ? of[x.key]() : said(x.key, lf, lo).slice(0, x.tier === 'near' ? 3000 : 1500), ...byId(x)]).filter(x => x[1]);
     place.push(...more(also && also.place, stay || {}));
   }
   return { stay, place };
+}
+/* Who is in the unit the night before a stay and the night after it, in words: { before, after }. `from`, `to`: the days it begins and ends. `stays`: the other bookings
+   that hold nights of the same unit, [{ in, out }]; `loose`: those of its multi-unit that were given no unit yet; `shut`: the nights its calendar is closed, [{ a, z, why }],
+   the first and the last; `multi`: the stay itself has no unit yet. What is not known is said to be not known: no early check-in is promised on a guess */
+function besideOf({ from, to, stays = [], loose = [], shut = [], multi = false }) {
+  if (!from || !to) return null;
+  const holds = (list, night) => list.some(s => s.in && s.out && s.in <= night && s.out > night), closed = night => shut.filter(b => (!b.a || b.a <= night) && (!b.z || b.z >= night)).map(b => b.why);
+  const who = night => { const why = closed(night);
+    return holds(stays, night) || why.includes('linked') || why.includes('owner') ? Sx('SaySomebodyElse69zm', "somebody else") : multi || holds(loose, night) ? Sx('SayNotKnownYetTheirUnitIsStillToBeDecided97mo', "not known yet: their unit is still to be decided") : why.length ? Sx('SayNotKnownTheCalendarIsClosedThatNightAndAPers2459', "not known: the {calendar} is closed that night, and a person has to look") : Sx('SayNobody0pgj', "nobody"); };
+  return { before: who(new Date(Date.parse(from + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10)), after: who(to) };
 }
 
 // The connections a member speaks for, among those they read: the ones they made, and the ones shared with a space they run (`how`: spaces.js, of)
@@ -566,7 +586,18 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const lf = l ? { ...(p ? { ...p.f, ...over.f } : {}), ...l.f, ...more.f } : null, lo = l ? { ...(p ? { ...p.o, ...over.o } : {}), ...l.o, ...more.o } : {};
     const guest = b ? b.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests') || null : null, bf = b ? { ...b.f, ...(mine ? mine.f : {}) } : null;
     const said = (list, f) => list.map(x => ({ id: N(x.id), name: x.name, tier: x.tier, value: (f || {})['@' + N(x.id)] || '' }));
-    const told = genieTold({ list, lf, lo, bf, bo: b ? b.o : {}, guest: b ? b.f.GuestName || (guest && guest.f.FullName) || '' : '',
+    // who holds the unit the night before the stay and the night after it: of a stay that has no unit yet, nobody can say
+    let beside = null;
+    if (b && l && at.booked && at.phase && at.phase !== 'after') {
+      const units = x => [...st.objs.values()].filter(y => y.kind === 'Listings' && parentOf(st, y) === x).map(y => y.id), own = p ? [] : units(l), kin = new Set(p ? units(p) : []), stays = [], loose = [], from = day(b.f.CheckInDate), to = day(b.f.CheckOutDate);
+      for (const o of st.objs.values()) {
+        const a = o !== b && o.kind === 'Reservations' ? day(o.f.CheckInDate) : '', z = a ? day(o.f.CheckOutDate) : ''; if (!a || !z || z < from || a > to || !standing.taken((o.o.ReservationStatus || [])[0])) continue;
+        const rel = o.rel || []; if (rel.includes(l.id)) stays.push({ in: a, out: z }); else if (p && rel.includes(p.id) && !rel.some(id => kin.has(id))) loose.push({ in: a, out: z });
+      }
+      beside = besideOf({ from, to, stays: own.length ? [] : stays, loose, shut: blocksOf(l, '0', '9'), multi: own.length > 0 });
+    }
+    const paid = b && at.booked ? await standing.paidThere(q, String((b.o.Channels || [])[0] || '')) : null;
+    const told = genieTold({ list, lf, lo, bf, bo: b ? b.o : {}, paid, beside, guest: b ? b.f.GuestName || (guest && guest.f.FullName) || '' : '',
       address: l ? [placeOf(lf), String(lf.PostalCode || '').trim()].filter(Boolean).join(' ') : '', today, also: { place: said(ofPlace, lf), stay: said(ofStay, bf) } });
     return { listing: l ? { id: l.id, pid: p ? p.id : 0, h: l.handle, t: titleOf(l) || l.handle, live: live(l.id), keepers: [...(l.keepers || [])].map(N), facts: told.place } : null,
       stay: told.stay ? { id: b.id, h: b.handle, ...told.stay } : null, today };
@@ -2018,4 +2049,4 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   return { warm, keepersOf, forget, look, payouts, paces, takings, stock, edited, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs });
-module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests
+module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, beside: besideOf, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

@@ -182,7 +182,7 @@ function make() {
     assert.deepStrictEqual([nobody.p.get('PropertyType'), nobody.p.get('CheckOutTime'), nobody.p.get('HouseRules'), nobody.p.get('Amenities')], ['Apartment', '11:00', 'No smoking.', 'Wifi, Washer']);
     // who asked, holds the dates or has yet to pay, even for a stay that starts today: the dates they asked about, and no more
     for (const w of ['Inquiry', 'Reserved', 'Awaiting Payment', 'Canceled', 'Alteration']) { const t = told(w, '2026-12-16', '2026-12-19');
-      assert.deepStrictEqual(lets(t), [false, false, false], w); assert.deepStrictEqual([...t.s.keys()], ['GuestName', 'ReservationStatus', 'Channels', 'CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount'], w); assert.strictEqual(t.stay.booked, false); }
+      assert.deepStrictEqual(lets(t), [false, false, false], w); assert.deepStrictEqual([...t.s.keys()], ['GuestName', 'ReservationStatus', 'Booked on', 'CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount'], w); assert.strictEqual(t.stay.booked, false); }
     const before = told('Confirmed', '2026-12-26', '2026-12-29'), soon = told('Confirmed', '2026-12-18', '2026-12-21'), during = told('Checked In', '2026-12-15', '2026-12-18'), after = told('Checked Out', '2026-12-10', '2026-12-13');
     assert.deepStrictEqual(lets(before), [false, false, true], 'ten days ahead: where it is, not how to get in');
     assert.deepStrictEqual([before.s.get('ConfirmationCode'), before.s.get('TotalPaid'), before.p.get('Address')], ['HM123', '900', '5658 Elizabeth Street, Vancouver, BC V5Y 3J9']);
@@ -198,6 +198,35 @@ function make() {
     const say = (status, cin, cout) => { const r = G.told({ list, lf: LF, lo: LO, bf: BF(cin, cout), bo: { ReservationStatus: [status] }, guest: 'Ana', address: '5658 Elizabeth Street', today: TODAY }); return [...r.stay.facts, ...r.place].map(x => x[0]); };
     assert.deepStrictEqual(say('Inquiry', '2026-12-16', '2026-12-19'), ['HostPayout', 'Title']); assert.deepStrictEqual(say('Confirmed', '2026-12-26', '2026-12-29'), ['HostPayout', 'TotalPaid', 'Title', 'Address']); assert.deepStrictEqual(say('Confirmed', '2026-12-17', '2026-12-20'), ['HostPayout', 'TotalPaid', 'KeyCode', 'Title', 'Address', 'CheckInInstructions']);
     assert.deepStrictEqual(G.told({ lf: LF, lo: LO, today: TODAY }).place, [], 'with nothing listed, nothing is told'); assert.deepStrictEqual(G.reads([], { booked: true, phase: 'soon' }), { stay: [], place: [], options: [] });
+  });
+  await test('of a booking whose site took the money itself no amount is told: what a PMS calls unpaid there is between the site and the host', async () => {
+    const bf = { ...BF('2026-12-18', '2026-12-21'), TotalPaid: '0', BalanceDue: '640', Currency: 'CAD' }, say = (paid, status = 'Confirmed') => G.told({ list: LIST, lf: LF, lo: LO, bf, bo: { ReservationStatus: [status], Channels: ['Airbnb'] }, guest: 'Ana', today: TODAY, paid }).stay.facts.map(x => x[0] + ': ' + x[1]);
+    const there = say({ id: 77, name: 'Paid Where It Was Booked' }), here = say(null);
+    assert.ok(here.includes('BalanceDue: 640') && here.includes('Booked on: Airbnb')); assert.ok(there.includes('Paid Where It Was Booked: Airbnb') && there.includes('Booked on: Airbnb') && there.includes('ConfirmationCode: HM123'));
+    assert.ok(!there.some(x => /640|TotalPaid|BalanceDue|Currency/.test(x)), there.join('; ')); assert.ok(!say({ id: 77, name: 'Paid Where It Was Booked' }, 'Inquiry').some(x => /Paid/.test(x)), 'who only asked has paid nothing');
+  });
+  await test('what one more guest costs is told with its currency, and nothing where nobody filled it in; the house manual opens near the stay, wherever it is placed', async () => {
+    const list = G.list(under('anyone', 'Title GuestsIncluded ExtraPersonFee HouseManual')), place = (more, booked = false) => G.told({ list, lf: { ...LF, HouseManual: 'The heat is by the door.', ...more }, bf: booked ? BF('2026-12-17', '2026-12-20') : null, bo: { ReservationStatus: ['Confirmed'] }, today: TODAY }).place.map(x => x[0] + ': ' + x[1]);
+    assert.deepStrictEqual(place({ GuestsIncluded: '2', ExtraPersonFee: '30', Currency: 'CAD' }), ['Title: Suite 201', 'GuestsIncluded: 2', 'ExtraPersonFee: 30 CAD a night, for each guest beyond the ones the price includes']);
+    assert.deepStrictEqual(place({ GuestsIncluded: '1', ExtraPersonFee: '0', Currency: 'CAD' }), ['Title: Suite 201']); assert.deepStrictEqual(place({}, true), ['Title: Suite 201', 'HouseManual: The heat is by the door.']);
+  });
+  await test('who is in the unit the night before a stay and the night after it, and that it is not known where it is not', async () => {
+    const at = more => G.beside({ from: '2026-12-18', to: '2026-12-21', ...more }), stay = (a, z) => ({ in: a, out: z }), shut = (a, z, why) => ({ a, z, why }), pair = x => [x.before, x.after].map(v => v.split(':')[0]);
+    assert.deepStrictEqual([at({}), at({ stays: [stay('2026-12-15', '2026-12-18')] }), at({ stays: [stay('2026-12-21', '2026-12-23'), stay('2026-12-10', '2026-12-17')] })].map(pair), [['nobody', 'nobody'], ['somebody else', 'nobody'], ['nobody', 'somebody else']]);
+    // a stay whose own unit, or that of another one that night, is still to be decided; a calendar closed by hand; and the other listing of the same home booked
+    assert.deepStrictEqual([at({ multi: true }), at({ loose: [stay('2026-12-16', '2026-12-18')] }), at({ shut: [shut('2026-12-21', '', 'hand')] }), at({ shut: [shut('', '2026-12-17', 'linked')] })].map(pair), [['not known yet', 'not known yet'], ['not known yet', 'nobody'], ['nobody', 'not known'], ['somebody else', 'nobody']]);
+    assert.strictEqual(G.beside({ from: '', to: '2026-12-21' }), null);
+    const say = (status, a, z) => G.told({ list: LIST, lf: LF, bf: BF(a, z), bo: { ReservationStatus: [status] }, today: TODAY, beside: at({}) }).stay.facts.filter(x => /^In their unit/.test(x[0])).length;
+    assert.deepStrictEqual([say('Confirmed', '2026-12-18', '2026-12-21'), say('Inquiry', '2026-12-18', '2026-12-21'), say('Checked Out', '2026-12-10', '2026-12-13')], [2, 0, 0], 'to a guest with a confirmed booking, until the stay is over');
+  });
+  await test('the nights around a stay are read from the bookings and the closed nights of its unit', async () => {
+    const S = id => 'S' + String(id).padStart(14, '0');
+    const p = ledger(({ put }) => { const stay = (id, a, z, on, status = 421) => put('Reservations', id, 'b' + id, { GuestName: 'Guest ' + id, CheckInDate: a, CheckOutDate: z }, [...on, status]);
+      stay(211, '2026-12-20', '2026-12-24', [101]); stay(212, '2026-12-22', '2026-12-31', [103, 104]); stay(213, '2027-03-02', '2027-03-05', [103, 104]); stay(214, '2027-03-05', '2027-03-08', [103]); stay(215, '2027-03-01', '2027-03-02', [103, 104], 422); });
+    const around = async id => { const f = await p.genieFacts(ME, { reservation: S(id) }); return f.stay.facts.filter(x => /^In their unit/.test(x[0])).map(x => x[1].split(':')[0]); };
+    assert.deepStrictEqual(await around(201), ['somebody else', 'nobody'], 'the guest of the day before leaves as this one comes');
+    assert.deepStrictEqual(await around(213), ['nobody', 'not known yet'], 'one that was called off holds no night, and one that has no unit yet may be given this one');
+    assert.deepStrictEqual(await around(214), ['not known yet', 'not known yet'], 'a stay that has no unit yet');
   });
   await test('a custom field a space chose is told to whom its tier says, and to nobody under a word that is no tier', async () => {
     const at = (booked, phase) => ({ booked, phase });

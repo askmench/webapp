@@ -142,6 +142,17 @@ test('a call ends after so many turns, and another server goes on with one from 
   const other = world(); other.add('in', 'Is there parking', { via: 'On the phone' }); const xml = await other.a.goOn(11, TOKEN, OUR, THEM, 'CA1', { turn: '3', held: '4000' }); assert.ok(xml.includes('<Say>Yes.</Say>') && xml.includes('turn=4')); assert.ok(other.asked[0].text.includes('Is there parking'));
 });
 
+test('where no assistant answers a number by itself, Genie AI is told what an answer may be drafted from, by the same three steps, and nothing of whom nobody knows', async () => {
+  const off = { sms: 1 }, r = { conn: { id: 11, creator: 1, company: 77 } }, wires = { our: OUR, their: THEM }, ask = w => w.a.drafting({ row: {} }, r, wires, 'twilio', w.items);
+  const w = world({ stays: bookings, line: off }); w.add('in', 'Can we leave at 1?', { who: THEM }); const by = await ask(w);
+  assert.deepStrictEqual([by.space, by.facts.stay.facts, by.may('The wifi password is sun123'), by.may('Check-in is at 3 pm')], [77, [['Check-in Date', '2026-12-27'], ['Check-out Date', '2026-12-30']], false, true]); assert.deepStrictEqual([w.asked.length, w.sent.length], [0, 0], 'no model is asked by it');
+  w.add('in', 'My code is HMABC12345'); const proved = await ask(w); assert.deepStrictEqual([proved.facts.stay.h, proved.may('The wifi password is sun123')], ['S1', true]);
+  w.add('out', 'Sure'); assert.deepStrictEqual(await ask(w), { none: 'quiet' }); const stop = world({ stays: bookings, line: off }); stop.add('in', 'STOP'); assert.deepStrictEqual(await ask(stop), { none: 'quiet' });
+  const nobody = world({ line: off }); nobody.add('in', 'Hello?'); assert.deepStrictEqual(await ask(nobody), { none: 'stranger' }); const soon = world({ line: off, stays: () => null }); soon.add('in', 'Hello?'); assert.deepStrictEqual(await ask(soon), { none: 'reading' });
+  // one that has an assistant is left to it, until one of you took the conversation over
+  const on = world({ stays: bookings }); on.add('in', 'Hi'); assert.deepStrictEqual(await ask(on), { none: 'assistant' }); on.add('out', 'I am on it', { by: { handle: 'Mate' } }); on.add('in', 'Thanks. Can we leave at 1?'); assert.strictEqual((await ask(on)).space, 77);
+});
+
 /* ---------- the rules, and the page ---------- */
 test('whose turn it is, from the messages alone', () => {
   const T = Assistant.whoseTurn, m = (no, way, more) => ({ type: 'msg', no, way, ...more }), ais = new Set(['claudex']);

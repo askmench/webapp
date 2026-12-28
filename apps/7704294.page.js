@@ -4,11 +4,13 @@
                          stay of it. Each answer says the skill it went by, or that it is from the listing and the stay alone, how sure
                          it is and what is left for a person. Where nothing answers, it says so, with a way to add a skill. A chat is kept, and the earlier ones are a press away
        waiting for you   Genie AI's answers to guests' messages that no person has sent yet: the message, what the guest
-                         wants, the skill, the answer to change or send as it is, or to set aside
+                         wants, the skill, the answer to change or send as it is, or to set aside. Under them the drafts the
+                         team wrote past, each beside what they wrote, for somebody to say which were as good
        what guests want  the tree of what guests want, each with the skill that answers it in the space, for whoever runs the space to
                          write one, choose one it has, or take one out; and the facts its skills work with (apps/7704294.wants.js)
        how it works      who reads for the member, whether guests' messages are read by themselves (an AI feature of
-                         theirs), and, for whoever runs the space, whether Genie AI sends by itself and how sure it must be */
+                         theirs), and, for whoever runs the space, how many of its drafts were good, whether Genie AI sends by
+                         itself and how sure it must be */
   const ga = { space: '', tab: 'chat', listing: '', stay: '', stays: null, chat: '', turns: [], busy: false, data: null, hot: -1, text: '', wants: null };
   const gaText = t => esc(t || '').replace(/\n/g, '<br>');
   views.genieai = async () => {
@@ -113,16 +115,38 @@
     + gaWant(t.want) + (t.intent ? '<small>' + esc(t.intent) + '</small>' : '');
   const gaLeft = t => (t.reply && t.person ? '<p class="galeft">' + pic('GenieWaitsForAPerson') + ' <span>' + esc(t.person) + '</span></p>' : '');
   const gaTurn = t => '<div class="gaturn"><div class="gamsg in"><p>' + gaText(t.asked) + '</p></div><div class="gamsg out' + (t.reply ? '' : ' none') + '"><p>' + gaText(t.reply || t.note || '') + '</p>' + gaLeft(t) + '<div class="gameta">' + gaMeta(t) + '</div></div></div>';
-  function gaWaiting(r) {
-    if (!r.waiting.length) return '<div class="empty"><b>' + Hx('SayNothingWaitsForYou', "Nothing waits for you") + '</b>' + (r.reader && r.reader.on ? Hx('SayEachNewMessageOfAGuestOfAListingGenieIsOnFor8g3a', "Each new {message} of {a guest} of {a listing} {Genie} is on for is read as it arrives. An answer no person has sent yet is listed here.") : Hx('SayGenieAIReadsNoGuestMessageByItselfYetHowItWo5qhe', "{Genie AI} reads no {guest} {message} by itself yet. How it works says how to turn that on.")) + '</div>';
-    return '<ul class="galist">' + r.waiting.map(w => '<li class="gawait" data-gaw="' + esc(w.reading) + '"><p class="gawhead"><b>' + esc(w.title) + '</b>' + (w.listing ? '<i class="skchip">' + esc(w.listing) + '</i>' : '') + '<small>' + esc(w.time ? ago(w.time) : '') + '</small><a href="' + esc(chatHref('in:' + w.thread)) + '">' + Hx('SayOpenTheConversation', "Open the {conversation}") + '</a></p>'
+  // the drafts the team wrote past, each beside what they wrote: read once this is opened, and again as somebody says how one was
+  const gaPastBox = r => (r.reader && r.reader.on ? '<details class="gaknown" id="gapast"><summary>' + Hx('SayAnsweredWithoutItWasItsAnswerAsGood81y6', "Answered without it: was its answer as good?") + '</summary><p class="gawsays">' + Hx('SayOneOfYouAnsweredTheseInWordsOfYourOwnSayWhic6h4t', "One of you answered these in words of your own. Say which answers of {Genie AI} you would have sent as well: they count as good ones, and once there are enough, whoever runs the {space} is asked whether it may send by itself.") + '</p><ul class="galist" id="gapastlist"></ul></details>' : '');
+  async function gaPast() {
+    const space = ga.data && ga.data.space, at = $('gapastlist'); if (!space || !at) return;
+    at.innerHTML = '<li class="dim">' + Hx('SayReading92hy', "Reading…") + '</li>';
+    const r = await ask('/api/genieai/past?space=' + encodeURIComponent(space)), now = $('gapastlist'); if (!now || !ga.data || ga.data.space !== space) return;
+    if (!r || !r.ok) { now.innerHTML = '<li class="dim">' + esc((r && r.error) || Tx('SayThatCouldNotBeReadTryAgainInAMoment8e6z', "That could not be read. Try again in a moment")) + '</li>'; return; }
+    now.innerHTML = r.past.length ? r.past.map(x => '<li class="gawait" data-gap="' + esc(x.reading) + '"><p class="gawhead"><b>' + esc(x.title) + '</b><a href="' + esc(chatHref('in:' + x.thread)) + '">' + Hx('SayOpenTheConversation', "Open the {conversation}") + '</a></p>'
+      + '<div class="gamsg in"><p>' + gaText(x.asked) + '</p></div><div class="gaduo"><div><b>' + Hx('SayOneOfYouWrote', "One of you wrote") + '</b><p>' + gaText(x.ours) + '</p></div><div><b>' + Hx('SayGenieAIWouldHaveSent21vg', "{Genie AI} would have sent") + '</b><p>' + gaText(x.reply) + '</p></div></div>'
+      + '<p class="gameta">' + gaMeta(x) + '</p>' + gaLeft(x) + '<p class="gawgo"><button type="button" class="btn small line" data-gajudge="bad">' + Hx('SayNotGood', "Not good") + '</button><button type="button" class="btn small" data-gajudge="good">' + Hx('SayAsGood', "As good") + '</button></p></li>').join('')
+      + (r.more ? '<li class="dim">' + (r.more === 1 ? Hx('Say1MoreOnceTheseAreDone5kqy', "1 more once these are done") : Hx('SayMoreOnceTheseAreDone2pbs', "{} more once these are done", n(r.more))) + '</li>' : '') : '<li class="dim">' + Hx('SayNoneLeftToLookAt', "None left to look at") + '</li>';
+  }
+  async function gaJudge(btn) {
+    const li = btn.closest('[data-gap]'), both = [...li.querySelectorAll('[data-gajudge]')]; both.forEach(b => { b.disabled = true; });
+    const done = await post('/api/genieai', { do: btn.dataset.gajudge, reading: li.dataset.gap }).catch(() => null); both.forEach(b => { b.disabled = false; });
+    if (!done || !done.ok) { toast((done && done.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); return; }
+    const list = li.parentNode; li.remove(); if (!list.querySelector('[data-gap]')) gaPast();
+  }
+  document.addEventListener('toggle', e => { if (e.target && e.target.id === 'gapast' && e.target.open) gaPast(); }, true);
+  const gaWaiting = r => (r.waiting.length ? gaWaits(r) : '<div class="empty"><b>' + Hx('SayNothingWaitsForYou', "Nothing waits for you") + '</b>' + (r.reader && r.reader.on ? Hx('SayEachNewMessageOfAGuestOfAListingGenieIsOnFor8g3a', "Each new {message} of {a guest} of {a listing} {Genie} is on for is read as it arrives. An answer no person has sent yet is listed here.") : Hx('SayGenieAIReadsNoGuestMessageByItselfYetHowItWo5qhe', "{Genie AI} reads no {guest} {message} by itself yet. How it works says how to turn that on.")) + '</div>') + gaPastBox(r);
+  function gaWaits(r) {
+    return '<ul class="galist">' + r.waiting.map(w => '<li class="gawait" data-gaw="' + esc(w.reading) + '"><p class="gawhead"><b>' + esc(w.title) + '</b>' + (w.text ? '<i class="skchip">' + Hx('SayText', "Text") + '</i>' : '') + (w.listing ? '<i class="skchip">' + esc(w.listing) + '</i>' : '') + '<small>' + esc(w.time ? ago(w.time) : '') + '</small><a href="' + esc(chatHref('in:' + w.thread)) + '">' + Hx('SayOpenTheConversation', "Open the {conversation}") + '</a></p>'
       + '<div class="gamsg in"><p>' + gaText(w.asked) + '</p></div>'
       + '<p class="gameta">' + gaMeta(w) + '</p>' + gaLeft(w)
       + '<textarea class="field" data-gawtext rows="4" maxlength="5000" placeholder="' + esc(w.reply ? Tx('SayTheAnswerToSend', "The answer to send") : w.note || Tx('SayWriteTheAnswerYourself', "Write the answer yourself")) + '">' + esc(w.reply || '') + '</textarea>'
       + '<p class="gawgo"><span class="exsay" data-gawsay role="status" hidden></span><button type="button" class="btn small line" data-gawdrop>' + Hx('SaySetAside', "Set aside") + '</button><button type="button" class="btn small" data-gawsend>' + icon('paper-plane') + ' ' + Hx('SaySendToTheGuest', "Send to the {guest}") + '</button></p></li>').join('') + '</ul>';
   }
   function gaHow(r) {
-    const p = r.spaces.find(x => x.handle === r.space) || {}, a = r.auto || { on: false, sure: 85 };
+    const p = r.spaces.find(x => x.handle === r.space) || {}, a = r.auto || { on: false, sure: 85 }, d = r.record;
+    // how its drafts did, while it only drafts: how many were good, of the ones it takes until whoever runs the space is asked; and the skills behind the ones that were not
+    const did = !d ? '' : '<p><b>' + Hx('SayOfGoodAnswersSoFar118z', "{} of {} good answers so far.", n(d.good), n(d.need)) + '</b> ' + Hx('SayGoodIsOneThatWasSentAsGenieAIWroteItOrThatSo0637', "Good is one that was sent as {Genie AI} wrote it, or that somebody said was good. Once there are {}, whoever runs the {space} is asked whether it may send by itself.", n(d.need))
+        + (d.changed + d.aside ? ' ' + Hx('SayChangedBeforeTheyWereSentSetAsideOrSaidNotTo9ek9', "Changed before they were sent: {}. Set aside, or said not to be good: {}.", n(d.changed), n(d.aside)) : '') + (d.skills.length ? ' ' + Hx('SayBehindThose40gn', "Behind those:") + ' ' + d.skills.map(s => (s.tag ? '<a href="/' + esc(s.tag) + '">' + esc(s.name) + '</a>' : esc(W('GenieAnsweredFromFacts'))) + ' (' + n(s.n) + ')').join(', ') : '') + '</p>';
     const reads = !r.reader ? '<p>' + Hx('SayNoAIModelIsConnectedWithYourOwnKeyYetSoGenie859k', "No {AI model} is connected with your own key yet, so {Genie AI} cannot answer. Connect one in {Connectors}.") + '</p>'
       : r.reader.on ? '<p><b>' + Hx('SayOn2x70', "On.") + '</b> ' + Hx('SayReadsEachNewMessageOfAGuestOfAListingGenieIs7v3l', "{} reads each new {message} of {a guest} of {a listing} {Genie} is on for, once the {guest} has stopped writing, and drafts the answer. Each {message} is one question to it, paid with your own key. Turn it off, or choose another {model}, under {AI Features} in {AI Settings}.", esc(r.reader.name)) + '</p>'
       : '<p><b>' + Hx('SayOff4w0k', "Off.") + '</b> ' + Hx('SayGenieAIReadsNoGuestMessageByItselfToStartItT0dad', "{Genie AI} reads no {guest} {message} by itself. To start it, turn on {Genie Guest Replies} under {AI Features} in {AI Settings} and choose the {model} that reads: each {message} is one question to it, paid with your own key. The chat here works either way.") + '</p>';
@@ -134,7 +158,7 @@
       + '<p>' + Hx('SayWhatItIsToldDependsOnTheGuestWhoeverAsksIsTo386q', "What it is told depends on the {guest}. Whoever asks is told what the {listing} says of itself, and the dates they asked about. {A guest} with a confirmed {reservation} is told that {reservation} and the address, until the stay is over. How to get in is told only shortly before a confirmed stay and until it ends.") + '</p><div id="gaalways"></div><p><a href="' + esc(urlOf('skills')) + '">' + Hx('SayOpenSkills9qlo', "Open {Skills}") + '</a></p></section>'
       + '<section><h3>' + Hx('SayWhatElseItMayTellAGuest', "What else it may tell {a guest}") + '</h3><p>' + Hx('SayYourPMSKeepsMoreAboutAListingAndAReservation173w', "Your {PMS} keeps more about {a listing} and {a reservation} in its {custom fields}: some of it is written for {guests}, some of it is your team's own. {Genie AI} is told none of it until whoever runs the {space} says who may be told each field.") + '</p><div id="gatells"><p class="dim">' + Hx('SayReadingTheCustomFields28th', "Reading the {custom fields}…") + '</p></div></section>'
       + '<section><h3>' + Hx('SayReadingGuestsMessages5lhz', "Reading {guests}' {messages}") + '</h3>' + reads + '<p><a href="' + esc(urlOf('usage')) + '">' + Hx('SayOpenAISettings20ps', "Open {AI Settings}") + '</a></p></section>'
-      + '<section><h3>' + Hx('SaySendingByItself', "Sending by itself") + '</h3><p>' + Hx('SayWithThisOnGenieAISendsItsAnswerToTheGuestIts9s74', "With this on, {Genie AI} sends its answer to the {guest} itself when {a skill}, or what is known of the {listing} and the stay, answers the {message}, nothing is left for a person to do, and it is at least as sure as you say. Everything else waits under {Waiting for you}. {A conversation} is never marked done by it.") + '</p>' + sends + '</section></div>';
+      + '<section><h3>' + Hx('SaySendingByItself', "Sending by itself") + '</h3><p>' + Hx('SayWithThisOnGenieAISendsItsAnswerToTheGuestIts9s74', "With this on, {Genie AI} sends its answer to the {guest} itself when {a skill}, or what is known of the {listing} and the stay, answers the {message}, nothing is left for a person to do, and it is at least as sure as you say. Everything else waits under {Waiting for you}. {A conversation} is never marked done by it.") + '</p>' + did + sends + '</section></div>';
   }
   // The custom fields of the space's connections, each with who Genie AI may tell it: read when How it works is opened
   const GA_TIERS = () => menuChoices('GenieMayTell').map(e => [e.key, e.name]);
@@ -241,6 +265,7 @@
     if (un) { un.disabled = true; if (!(await gaPut({ do: 'answers', want: un.dataset.want, skill: un.dataset.gaunput, off: true }, Tx('SayTakenOut', "Taken out")))) un.disabled = false; return; }
     const li = e.target.closest('[data-gaw]');
     if (li && e.target.closest('[data-gawsend]')) return gaAct(li, 'send');
+    const says = e.target.closest('[data-gajudge]'); if (says) return gaJudge(says);
     if (li && e.target.closest('[data-gawdrop]')) return gaAct(li, 'dismiss');
     if (e.target.closest('[data-gaautosave]')) {
       const on = !!(document.querySelector('[data-gaauto]') || {}).checked, sureAt = Number((document.querySelector('[data-gasure]') || {}).value) || 85, say = $('gaautosay');

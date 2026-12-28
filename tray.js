@@ -37,8 +37,25 @@ module.exports = {
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
     // an answer of Genie AI's that no skill gave (apps/7704294.js)
     { handle: 'GenieAnsweredFromFacts', name: 'From the {Listing} and the Stay', cover: 'far fa-house-circle-check', under: [['WhatLinksSay', 17]], bio: 'No {skill} answers what {a guest} asked, and what is known of the {listing} and the stay does: {Genie} wrote the answer from that alone.' },
+    // three more fields of a listing that Guesty keeps for its guests, and who may be told each (portfolio.js, genieTold)
+    { handle: 'PMSHostName', name: 'Host Name', cover: 'far fa-user-tie', under: [['PMSListingProfile', 77], ['DynamicInputField'], [ID.DATA_TEXT], ['PrivateValues'], ['GenieMayTellAnyoneWhoAsks', 23]], bio: 'Who {guests} of {a listing} are told is their host.' },
+    { handle: 'PMSHouseManual', name: 'House Manual', cover: 'far fa-book', under: [['PMSListingProfile', 78], ['DynamicInputField'], [ID.DATA_TEXT], ['PrivateValues'], ['GenieMayTellTheSameNearTheirStay', 3]], bio: 'How to live in {a listing} during a stay: the heat, the TV, the laundry, and whatever else {a guest} is told once they are there.' },
+    { handle: 'PMSTrashCollectedOn', name: 'Trash Collected On', cover: 'far fa-trash-can', under: [['PMSListingProfile', 79], ['DynamicInputField'], [ID.DATA_TEXT], ['PrivateValues'], ['GenieMayTellAGuestWithAConfirmedBooking', 19]], bio: 'The day the trash of {a listing} is collected.' },
+    // the booking sites whose guests owe the host nothing (bookings.js, paidThere)
+    { handle: 'PaidWhereBooked', name: 'Paid Where It Was Booked', cover: 'far fa-credit-card', under: [['PMSImporter', 58]], bio: 'The booking sites that take {a guest}\'s money themselves. {Genie} tells a {guest} who booked on one that the stay is paid there, and nothing of what the {PMS} calls unpaid: that is between the site and the host.' },
+    // what Genie AI missed, and whether its answers were good (apps/7704294.js: missed, record, askToSend)
+    { handle: 'JobGenieCatchUp', name: 'Read What {Genie} Missed', cover: 'far fa-message-exclamation', under: [['BackgroundJobs', 28]], bio: 'The work of the {loop} #ReadEveryGuestMessageThatWasMissed.' },
+    { handle: 'HoursGenieLooksBack', name: 'Hours {Genie} Looks Back', cover: 'far fa-hashtag', under: [['HospitalityLimits', 110, '24']], bio: 'How old {a message} of {a guest} may be that nobody read as it came, and that {Genie} still reads.' },
+    { handle: 'GoodDraftsBeforeGenieAsks', name: 'Good Answers before {Genie} Asks', cover: 'far fa-hashtag', under: [['HospitalityLimits', 111, '20']], bio: 'How many answers of {Genie} have to be good, sent as it wrote them or said to be good, until whoever runs {a space} is asked whether it may send by itself.' },
+    { handle: 'DaysGenieDraftsCount', name: 'Days an Answer of {Genie} Counts', cover: 'far fa-hashtag', under: [['HospitalityLimits', 112, '30']], bio: 'For how many days an answer of {Genie} counts as good or not.' },
+    { handle: 'GenieAnswerChanged', name: 'Changed, Then Sent', cover: 'far fa-pen', under: [['WhatLinksSay', 13]], bio: 'What {Genie} wrote for {a guest} was changed by a person, and then sent.' },
+    { handle: 'GenieDraftWasGood', name: 'As Good as Ours', cover: 'far fa-thumbs-up', under: [['WhatLinksSay', 18]], bio: 'Somebody answered {a guest} in words of their own, and says that what {Genie} had written was as good.' },
+    { handle: 'GenieDraftWasNotGood', name: 'Not Good', cover: 'far fa-thumbs-down', under: [['WhatLinksSay', 19]], bio: 'Somebody answered {a guest} in words of their own, and says that what {Genie} had written was not good.' },
+    { handle: 'GenieAsksToSend', name: '{Genie} Asks to Send by Itself', cover: 'far fa-circle-question', under: [['WhatLinksSay', 20]], bio: 'Enough answers of {Genie} were good in {a space}, and {a task} asks whoever runs it whether it may send by itself from now on. Asked once.' },
   ],
   /** @type {any[][]} */ links: [
+    ['PaidWhereBooked', 'Airbnb', 1], ['PaidWhereBooked', 'ChannelHopper', 2],
+    ['GenieMayTellAnyoneWhoAsks', 'PMSGuestsIncluded', 8], ['GenieMayTellAnyoneWhoAsks', 'PMSExtraPersonFee', 8],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
@@ -68,11 +85,14 @@ module.exports = {
     { intent: 'AnswerAGuestFromOneSkill', by: '', was: '"reply" is the message to send, empty when there is no skill.', now: '"reply" is the {message} to send, empty when neither {a skill} nor what is known answers the {guest}.' },
     { handle: 'GenieSkillUsed', was: 'A reading without it found no skill that fits.', now: 'A reading without it found no {skill} that fits: it was answered from the {listing} and the stay alone, or left to a person.' },
     { handle: 'GenieWaitsForAPerson', was: 'and waits for somebody to say what is answered.', now: 'and waits for somebody to say what is answered. On its answer it says what is left for a person.' },
+    { intent: 'KnowWhichFieldOfGuestyIsWhich', by: '', was: 'publicDescription.interactionWithGuests', now: 'publicDescription.interactionWithGuests\n{a listing} has @PMSHostName: hostName\n{a listing} has @PMSHouseManual: houseManual\n{a listing} has @PMSTrashCollectedOn: trashCollectedOn' },
     { intent: 'HaveGuestsAnsweredFromSkills', was: 'Each answer says what the guest wants, which skill it stands on and how sure it is.', now: 'Each answer says what the {guest} wants, which {skill} it stands on and how sure it is.\n- Where no {skill} fits, it answers from what is known of the {listing} and the stay, and names what is left for a person.' },
+    { intent: 'HaveGuestsAnsweredFromSkills', was: '- Answers wait for you: change one, send it, or set it aside.', now: '- Answers wait for you: change one, send it, or set it aside.\n- {A message} that nobody read as it came is found within ten minutes, and read. A text to a number of yours is read too, where no assistant answers it and its writer is known from {a reservation}.\n- Where one of you answered in other words, say whether its answer was as good. Once twenty were good, whoever runs the {space} is asked whether it may send by itself.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    { key: 'ReadEveryGuestMessageThatWasMissed', by: '', after: 'WatchWhatMenchDoesByItself', title: 'Read every {guest} {message} that was missed', words: '{A message} of {a guest} is read by {Genie} as it comes. One that came while the server was being updated, while its {connection} was down, or before reading was turned on was read by nobody. The server looks for those, as far back as @@HoursGenieLooksBack says, and has them read with the key of the {member} who turned reading on. Nothing is sent by that.\n\nIt also counts how many answers of {Genie} were good. Once there are as many as @@GoodDraftsBeforeGenieAsks says, whoever runs the {space} is asked, once, whether it may send by itself.\n\n@@Loops 600\n@@JobGenieCatchUp' },
   ]
 };

@@ -141,6 +141,8 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     const conns = await connectedOf(me), d = doer({ chosen, dfltId: at[BORN.dflt] || 0, dflt: picks.get(at[BORN.dflt]) || 0, connected: conns.map(c => ({ app: c.app.id, conn: c.conn })), versions: versionMap(conns) });
     return d ? { ...d, share: shareOf(born), app: d.app ? conns.find(c => c.app.id === d.app).app : null } : null;
   }
+  // everyone a feature is on for, by their number: whom something that runs by itself does it for (apps/7704294.js, missed)
+  async function onFor(born) { const feature = (await ids())[String(born || '').toLowerCase()]; return feature ? (await mench.links(q, { type: INCLUDE, entity_in: feature, alone: true, entity_out: mench.SOME, num: mench.SOME }, 'DISTINCT l.entity_out AS id', '1')).map(r => N(r.id)) : []; }
   // which of the features the New window asks are on for a member (FEATURES, writes): read with the member at every page, so it is one question to the ledger
   async function writing(me) {
     const at = await ids(), of = FEATURES.filter(f => f.writes && at[f.handle.toLowerCase()]), picks = await chosenBy(me, of.map(f => at[f.handle.toLowerCase()]));
@@ -235,7 +237,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
   }
   // who can be chosen: each connected app and its versions, as AI Settings lists them
   const choices = async me => { const s = await shown(me).catch(() => null); return s ? s.choices : []; };
-  return { doerOf, writing, defaultOf, isOff, shown, set, offered, resolve, choiceId, choices };
+  return { doerOf, onFor, writing, defaultOf, isOff, shown, set, offered, resolve, choiceId, choices };
 };
 
 module.exports = Object.assign(featuresOf, { BORN, FEATURES, askTag, doer, defaultPick, tagOf, suggestionOf });

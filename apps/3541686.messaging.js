@@ -280,6 +280,8 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       why: sends ? undefined : Sx('SayToAnswerFromHereItsConnectionNeedsReadAndWri1fse', "To answer from here, its {connection} needs {Read and write} for {} in {Connectors}", await called(kind)),
       assistant: (await assistant.stands(t.f, t.r, t.wires, t.driver, items)) || undefined, known: (await assistant.known(me, t.r, t.wires, items)) || undefined, most: t.driver === 'twilio' ? 1600 : 4000 };
   }
+  // What Genie AI may draft an answer from in a text or a chat, for one of the team to send (3541686.assistant.js, drafting). `items`: as inbox.thread gives them
+  async function drafting(me, tag, items) { const t = await threadFor(me, tag); return t.driver === 'pms' ? { none: 'pms' } : assistant.drafting(t.f, t.r, t.wires, t.driver, items); }
   // Conversations a member gave back to the assistant of their number (3541686.js, act): what waits in one is answered
   async function givenBack(site, me, tags) {
     for (const tag of tags) { let t; try { t = await threadFor(me, tag); } catch (e) { if (e instanceof Say) continue; throw e; } const opened = await inbox.thread(site, me, t.f.intent.hashtag); await assistant.givenBack(t.r, t.f, (opened && opened.items) || []); }
@@ -527,6 +529,6 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   async function fateAt(connId) { const r = await pms.reach(connId); return hookAt((await ensure(r.own, r.conn.creator, connId)).t, 'fate'); }
 
   const assistant = Assistant({ q, pms, inbox, ai, pub, log, now, moved, wait, pace, later, cancel, sleep, tell, homes, keptOf, lineOf, headOf, wiresOf, wiredOf, threadKind, writeTwilio, writeChat, follow, memberBy, heldBack, hookAt, realPhone, holding: () => pms.holding(LIST) });
-  return { send, genieSend, call, about, givenBack, froms, lines, line, leaving, hooked, health, memberBy, hookAt, fateAt, heldBack, missed: assistant.missed };
+  return { send, genieSend, drafting, call, about, givenBack, froms, lines, line, leaving, hooked, health, memberBy, hookAt, fateAt, heldBack, missed: assistant.missed };
 };
 module.exports.realPhone = realPhone;

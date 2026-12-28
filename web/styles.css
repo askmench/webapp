@@ -5547,6 +5547,11 @@ dialog.dlg:has(.pcwin) { width: min(740px, calc(100vw - 24px)); max-width: none;
 .ga .gawhead a { margin-left: auto; font-size: 13px; color: var(--blue); }
 .ga .gawait .gamsg.in { justify-self: start; background: var(--soft); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; border-bottom-left-radius: 5px; }
 .ga .gawait textarea { resize: vertical; line-height: 1.45; }
+.ga .gaduo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ga .gaduo > div { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.ga .gaduo b { font-size: 12.5px; color: var(--muted); }
+.ga .gaduo p { margin: 4px 0 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .ga .gaduo { grid-template-columns: 1fr; } }
 .ga .gawgo { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0; }
 .ga .gawgo .exsay { margin-right: auto; }
 .ga .gawants { padding: 6px 16px 24px; }

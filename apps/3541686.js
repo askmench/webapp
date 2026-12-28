@@ -79,6 +79,8 @@ function endOf(items, counts = new Set()) {
   }
   return { way: '', at: 0, wait: false };
 }
+/** The newest of these that somebody said: { no, way, at }, or null. What a service writes into a conversation by itself, and a note of the team's, is said to nobody. Pure */
+const lastSaid = items => { const m = items.find(x => x.way !== 'note'); return m ? { no: m.no || 0, way: m.way, at: m.at } : null; };
 
 /** What was said in a conversation, of what `thread` gives of it (`items`): its messages, the oldest first, without the notes of its service and what happened between them.
     Whoever answers one by itself (an assistant on WhatsApp, Genie AI) asks this whether the last word is theirs. Pure */
@@ -145,14 +147,14 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   async function spoke(rows, counts, trusted) {
     const said = [...counts].sort().join(), key = r => r.tail + '|' + said, lack = rows.filter(r => !ends.has(key(r))); if (!lack.length) return ends;
     if (ends.size > 50000) ends.clear();
-    const handed = handedOn((await markIds()).AssistantSteppedBack), item = (p, at) => { const x = read(String(p.body || '')); return { way: x.way, by: trusted.has(N(p.creator)) ? 0 : N(p.creator), at, words: x.words, handed: handed(p.body) }; };
+    const handed = handedOn((await markIds()).AssistantSteppedBack), item = (p, at) => { const x = read(String(p.body || '')); return { no: N(p.id), way: x.way, by: trusted.has(N(p.creator)) ? 0 : N(p.creator), at, words: x.words, handed: handed(p.body) }; }, end = items => ({ ...endOf(items, counts), said: lastSaid(items) });
     const tails = new Map((await mench.intents(q, { id: lack.map(r => r.tail) }, 'id, creator, body')).map(p => [N(p.id), p])), deeper = [];
-    for (const r of lack) { const p = tails.get(r.tail), x = p && item(p, r.last); if (x && x.way !== 'note') ends.set(key(r), endOf([x], counts)); else deeper.push(r); }
+    for (const r of lack) { const p = tails.get(r.tail), x = p && item(p, r.last); if (x && x.way !== 'note') ends.set(key(r), end([x])); else deeper.push(r); }
     for (let i = 0; i < deeper.length; i += 200) { const part = deeper.slice(i, i + 200), of = new Map(part.map(r => [r.intent, []]));
-      for (const m of await q(`SELECT t.id AS thread, l.num, p.creator, p.body FROM unnest($1::bigint[]) t(id) CROSS JOIN LATERAL (SELECT l.intent_in, l.num, l.id FROM mench.links l WHERE l.intent_out = t.id AND l.type = ${REPLY} AND ${ledgerOrder.WHEN('l')} AND l.creator = ANY($2::bigint[])
+      for (const m of await q(`SELECT t.id AS thread, l.num, p.id, p.creator, p.body FROM unnest($1::bigint[]) t(id) CROSS JOIN LATERAL (SELECT l.intent_in, l.num, l.id FROM mench.links l WHERE l.intent_out = t.id AND l.type = ${REPLY} AND ${ledgerOrder.WHEN('l')} AND l.creator = ANY($2::bigint[])
           ORDER BY l.num DESC, l.id DESC LIMIT ${DEEP}) l JOIN mench.intents p ON p.id = l.intent_in ORDER BY l.num DESC, l.id DESC`, [part.map(r => r.intent), [...trusted]])) of.get(N(m.thread)).push(item(m, N(m.num)));
       const firsts = new Map((await mench.intents(q, { id: part.map(r => r.intent) }, 'id, creator, body')).map(p => [N(p.id), p]));
-      for (const r of part) { const list = of.get(r.intent), p = firsts.get(r.intent); if (p && list.length < DEEP) list.push(item(p, r.began)); ends.set(key(r), endOf(list, counts)); } }
+      for (const r of part) { const list = of.get(r.intent), p = firsts.get(r.intent); if (p && list.length < DEEP) list.push(item(p, r.began)); ends.set(key(r), end(list)); } }
     return ends;
   }
   // The conversation the review of a reservation belongs to: both name the reservation in their first intent, which is kept once it was found
@@ -172,7 +174,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const acts = actions(), counts = acts ? (await acts.levels()).counts : new Set(), since = acts ? (await acts.known()).sinceAt || Infinity : Infinity, t = now(), sec = Math.floor(t / 1000), trusted = new Set(sources.flatMap(s => [s.id, ...(s.kin || [])]));
     await fold(at, rows);
     const old = r => aboutListing.has(r.kind) && r.last < sec - ROWS.wait, ask = rows.filter(r => !r.done && !r.gone && r.kind !== 'GuestReviews' && !old(r)), end = await spoke(ask, counts, trusted), said = [...counts].sort().join();
-    for (const r of rows) r.waits = r.kind === 'GuestReviews' && !r.done && !r.gone && !r.snoozed && counts.has('review') && r.last >= since;
+    for (const r of rows) { r.waits = r.kind === 'GuestReviews' && !r.done && !r.gone && !r.snoozed && counts.has('review') && r.last >= since; const e = end.get(r.tail + '|' + said); r.said = (e && e.said) || { no: r.tail, way: '', at: r.last }; }      // said: the newest message somebody wrote, which an answer of Genie AI's is about (apps/7704294.js)
     for (const r of rows) {
       if (r.kind === 'GuestReviews') continue;
       const e = end.get(r.tail + '|' + said) || { way: '', at: 0, wait: false }; if (r.snoozed && e.wait && r.tail > r.snoozeAt) Object.assign(r, { snoozed: false, snoozeUntil: 0, read: r.readAt >= r.last });      // (they wrote again meanwhile: that ends a snooze)
@@ -698,4 +700,4 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   }
   return { list, pending, thread, mark, act, summarize, translate, translationOf, languages, setPrimary, primaryOf, index, forget, read, found, about, opened: open, turnOf };
 };
-Object.assign(module.exports, { read, endOf, happened, spoken });
+Object.assign(module.exports, { read, endOf, lastSaid, happened, spoken });

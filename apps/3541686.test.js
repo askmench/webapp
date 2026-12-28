@@ -126,13 +126,14 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
 
   // Who waits: whoever spoke last, whatever the PMS wrote in its log after it
   await test('a line of the log is read for what it says happened, and who spoke last is found under it', () => {
-    const { happened, endOf } = inboxOf, says = t => happened(t) || '-';
+    const { happened, endOf, lastSaid } = inboxOf, says = t => happened(t) || '-';
     assert.deepStrictEqual(['New guest reservation request HM1', 'New guest reservation HM1 confirmed', 'Reservation dates changed to Dec 1st', 'Number of guests changed to 3 guests', 'No need to reply to this message', '(no words)', 'He left his umbrella'].map(says), ['asked', 'booked', 'dates', 'guests', 'hush', 'silent', '-']);
     const m = (way, words = 'Hi', by = 0) => ({ way, words, by, at: 1 }), log = words => m('note', words), counts = new Set(['asked']), is = (items, wait, why) => assert.strictEqual(endOf(items, counts).wait, wait, why);
     is([m('in')], true); is([m('out'), m('in')], false, 'answered'); is([log('Number of guests changed to 3 guests'), m('in'), m('out')], true, 'the guest spoke last, under the log'); is([log('Reservation dates changed to Dec 1st'), m('out')], false);
     is([log('No need to reply to this message'), m('in')], false, 'somebody said that it needs no reply'); is([m('note', 'He left his umbrella', 12), m('in')], true, 'a note of the team answers nobody');
     is([log('New guest reservation request HM1')], true, 'a booking asked for waits'); is([log('New guest reservation HM1 confirmed'), log('New guest reservation request HM1')], false, 'until it is made'); is([log('Reservation status changed to canceled'), log('New guest reservation request HM1')], false, 'or called off');
     assert.strictEqual(endOf([log('New guest reservation request HM1')], new Set()).wait, false, 'and where that does not count, for nobody'); is([], false);
+    assert.deepStrictEqual([lastSaid([{ ...log('Number of guests changed to 3 guests'), no: 9 }, { ...m('in'), no: 8 }, { ...m('out'), no: 7 }]), lastSaid([log('A note')]), lastSaid([])], [{ no: 8, way: 'in', at: 1 }, null, null], 'the newest that somebody said, under the log');
     const handed = m => ({ ...m, handed: true }); is([handed(m('note', '(Passed on to one of you)', 7)), m('out'), m('in')], true, 'what its assistant passed on waits for a person'); is([handed(m('out', 'Goodbye', 7)), handed(m('note', 'x', 7))], true, 'whatever the assistant says after that'); is([m('out', 'I am on it', 2), handed(m('note', 'x', 7))], false, 'until one of the team answers');
   });
 
