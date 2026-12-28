@@ -1488,6 +1488,19 @@ What a visitor types into the question at the top stays in their browser.
 
 #OpenASiteOnWhatGenieDoes @GenieHome
 
+### Give each guest a page of their own stay
+
+Guest Stay, a tab of Reservations, gives every stay a page of its own, at a link that opens that stay alone and needs no account.
+
+- Before they arrive the guest says when they come, signs your agreement and shows their ID: whichever of these you ask for.
+- How to get in stands there from a few days before the stay. You can have it wait until everything you ask for is done.
+- They read about the home, ask Genie AI, and report what is broken. A report goes to Fix, for the listing they are in. An answer goes out by itself where you let Genie AI do that, and otherwise waits for you.
+- You see how far each guest is, copy their link, and look at the page as they do. Make a new link, and the one before opens nothing any more.
+- The photo of an ID is kept locked. Only whoever runs the project sees it, and it is deleted a week after they leave.
+- Whoever runs the project turns the pages on and says what is asked.
+
+#GiveEachGuestAPageOfTheirStay @GuestStay
+
 ## Bring in the services you already use
 
 What you connect stays yours: your account, your key, and your say in what Mench may do with it.
@@ -2156,6 +2169,14 @@ Supplies and repairs can be asked for at the next checkout of a home, also while
 - @Loops 900
 
 #GiveWhatWaitsForACheckoutItsDay @JobNextCheckouts
+
+#### Delete the photo IDs of guests who left
+
+A guest may be asked for a photo of their ID before they arrive (Guest Stay). It is deleted once they have been gone for as many days as @DaysAPhotoIDIsKept says, and within the hour where the stay is called off.
+
+- @Loops 3600
+
+#DeleteThePhotoIDsOfGuestsWhoLeft @JobErasePhotoIDs
 
 ### Make one entity of two that are the same person
 
