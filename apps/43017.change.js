@@ -27,14 +27,17 @@ function money(m) {
 }
 
 /** `one`: a booking read on its own, with its money. `status`: how it stands, as it is called here. `closed`: why a night is closed, by the letter Guesty says it with; `booked`: does that letter say a booking? */
-module.exports = ({ one, status, closed, booked }) => {
+module.exports = ({ one, status, closed, booked, note = () => {} }) => {
   const terms = w => (w.terms ? { ignoreTerms: true, ignoreBlocks: true } : {});
   return {
-    // a booking as Guesty holds it at this moment
+    // A booking as Guesty holds it at this moment. Guesty gives one booking in three places, and they do not always agree on its nights: the list with its money, which the ledger is kept by; its search; and
+    // the booking by its own id, which can still say the nights it was booked with after they were changed. Two that agree are believed, else the list; where one does not, that is said, with days alone
     async now(c, id, hint = {}) {
-      // the list with its money can be a moment behind; the booking by its own id is not, and says no money
-      const [r, own] = [await one(c, {}, id, { ...hint }), list(await c.get('/reservations-v3', { reservationIds: id })).find(x => x && String(first(x._id, x.reservationId)) === String(id))]; if (!r && !own) return null;
-      const stay = list(own && own.stay).find(x => x && typeof x === 'object') || {}, old = list(r && r.stay).find(x => x && typeof x === 'object') || {}, of = k => first(own && own[k], stay[k], r && r[k], old[k]), party = of('numberOfGuests') || {}, day = (a, b) => String(first(of(a), of(b)) || '').slice(0, 10);
+      const its = x => list(x).find(y => y && String(first(y.reservationId, y._id, y.id)) === String(id)) || null, or = p => p.catch(() => null);
+      const [r, found, own] = await Promise.all([one(c, {}, id, { ...hint }), or(c.get('/reservations-v3/search', { 'filter[reservationId]': id, limit: 1 })).then(x => its(x && x.results)), or(c.get('/reservations-v3', { reservationIds: id })).then(its)]), all = [r, found, own].filter(Boolean); if (!all.length) return null;
+      const parts = x => [x, ...list(x.stay).filter(y => y && typeof y === 'object').slice(-1)], of = k => { const vs = all.map(x => first(...parts(x).map(p => p[k]))).filter(v => v !== undefined); return vs.find((v, i) => typeof v !== 'object' && vs.indexOf(v) !== i) ?? vs[0]; };
+      const day = (a, b) => { const vs = all.map(x => String(first(...parts(x).map(p => p[a]), ...parts(x).map(p => p[b])) || '').slice(0, 10)).filter(Boolean); return vs.find((v, i) => vs.indexOf(v) !== i) || vs[0] || ''; }, party = of('numberOfGuests') || {};
+      const says = x => (x ? parts(x).map(p => String(p.checkInDateLocalized || '-').slice(0, 10) + '..' + String(p.checkOutDateLocalized || '-').slice(0, 10)).join(' stay(' + list(x.stay).length + ') ') : 'none'), told = [r, found, own].map(says); if (new Set(told.map(t => t.split(' ')[0])).size > 1) note('[guesty] one booking\'s nights are said differently: the list ' + told[0] + ' | search ' + told[1] + ' | by its id ' + told[2]);
       return { in: day('checkInDateLocalized', 'checkIn'), out: day('checkOutDateLocalized', 'checkOut'), listing: String(first(of('unitId'), of('listingId'), of('unitTypeId'), pick(r, 'listing', '_id')) || ''), status: status(of('status')),
         guests: num(of('guestsCount')) || 1, party: { adults: num(party.numberOfAdults), children: num(party.numberOfChildren), infants: num(party.numberOfInfants), pets: num(party.numberOfPets) }, leaves: String(of('plannedDeparture') || ''), money: money(r && r.money) };
     },
