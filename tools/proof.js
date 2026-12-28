@@ -16,39 +16,39 @@ const WAIT = 30000, sleep = ms => new Promise(r => setTimeout(r, ms));
      shows    asks the site: true once it follows */
 const ten = x => {
   const words = async (by = x) => { const h = await by.page('/tasks'), a = h.indexOf('window.MENCH_WORDS = ') + 21; return JSON.parse(h.slice(a, h.indexOf(';</script>', a) < 0 ? undefined : h.lastIndexOf(';', h.indexOf('window.MENCH_PULSE', a))).trim()); };
-  const handleOf = async key => { const w = (await words()).words[key.toLowerCase()]; return w ? w.handle : key; };
-  const entity = async handle => { const r = await x.get('/api/manage/entity/' + encodeURIComponent(handle)); if (!r.entity) throw new Error('@' + handle + ' is not on this Mench'); return r.entity; };
+  const now = async handle => { const r = await x.get('/api/entity/' + encodeURIComponent(handle)); return r.moved || r.handle || handle; };      // what is born with this handle goes by another today, where somebody renamed it
+  const entity = async handle => { const r = await x.get('/api/manage/entity/' + encodeURIComponent(await now(handle))); if (!r.entity) throw new Error('@' + handle + ' is not on this Mench'); return r.entity; };
   const say = (u, to) => x.post('/api/manage/entity/' + u.id, { name: u.name, handle: u.handle, cover: u.coverRef || u.cover || '', bio: u.bio || '', ...to });
   // an entity said otherwise, and as it was
   const entityIs = async (handle, to) => { const u = await entity(handle); await say(u, to); return () => say(u, {}); };
-  const under = async list => { const all = []; for (let r = await x.get('/api/entity/' + encodeURIComponent(list) + '?tab=Followers'); r && r.rows; r = r.more ? await x.get('/api/entity/' + encodeURIComponent(list) + '?tab=Followers&before=' + r.more) : null) all.push(...r.rows); return all; };
+  const under = async list => { const all = [], at = '/api/entity/' + encodeURIComponent(await now(list)) + '?tab=Followers'; for (let r = await x.get(at); r && r.rows; r = r.more ? await x.get(at + '&before=' + r.more) : null) all.push(...r.rows); return all; };
   // the link that places an entity in a list, said otherwise, and as it was
-  const placeIs = async (list, handle, to) => { const l = (await under(list)).find(r => r.handle === handle), u = await entity(handle); if (!l) throw new Error('@' + handle + ' does not stand under @' + list);
-    const set = v => say(u, { link: { id: String(l.id), num: l.num ?? '', value: l.value || '', ...v } }); await set(to); return () => set({}); };
+  const placeIs = async (list, handle, to) => { const u = await entity(handle), find = async () => (await under(list)).find(r => r.handle === u.handle), was = await find(); if (!was) throw new Error('@' + handle + ' does not stand under @' + list);
+    const set = async v => { const r = await say(u, { link: { id: String((await find()).id), num: was.num ?? '', value: was.value || '', ...v } }); if (!r.ok) throw new Error(r.error); }; await set(to); return () => set({}); };      // (a link that says something else is a new one)
   const intentIs = async (tag, turn) => { const p = await x.get('/api/source/' + tag); if (!p.id) throw new Error('#' + tag + ' is not on this Mench'); const text = turn(p.text); if (text === p.text) throw new Error('#' + tag + ' does not say what is changed in it');
     const set = t => x.post('/api/intents', { text: t, edit: p.id }); await set(text); return () => set(p.text); };
   const all = [
     { what: 'a name: what Mench calls a task, in every text of the site',
-      change: async () => { const h = await handleOf('tasks'); all[0].was = (await entity(h)).name; return entityIs(h, { name: 'Errands' }); },
+      change: () => entityIs('tasks', { name: 'Errands' }),
       shows: async on => { const w = await words(), r = await x.post('/api/tasks/comment', { task: 'NoSuchThingAtAll', text: 'x' }); return (w.words.tasks.name === 'Errands') === on && /errand/i.test(r.error || '') === on; } },
     { what: 'a sentence the site says',
       change: () => entityIs('SaySignInFirst', { name: 'Come in first' }),
       shows: async on => ((await x.visitor.post('/api/tasks', { text: 'x' })).error === 'Come in first') === on },
     { what: 'the order of a menu: how a task stands',
-      change: async () => { const h = await handleOf('TaskStatus'), kids = await under(h); return placeIs(h, kids[kids.length - 1].handle, { num: -5 }); },
+      change: async () => placeIs('TaskStatus', (await under('TaskStatus')).pop().handle, { num: -5 }),
       shows: async on => { const first = (((await words()).tree.taskstatus || { s: [] }).s[0] || [])[0]; if (!first) throw new Error('the page is handed no such menu'); all[2].first = all[2].first || first; return (first !== all[2].first) === on; } },
     { what: 'a picture',
-      change: async () => entityIs(await handleOf('calendar'), { cover: 'far fa-hourglass' }),
+      change: () => entityIs('calendar', { cover: 'far fa-hourglass' }),
       shows: async on => ((await words()).words.calendar.cover === 'far fa-hourglass') === on },
     { what: 'a number that decides: how many names are suggested to whoever types',
-      change: async () => { const h = 'NamesSuggestedWhileTyping', on = ((await x.get('/api/entity/' + h + '?tab=Followings')).rows || [])[0]; return placeIs(on.handle, h, { value: '2' }); },
+      change: () => placeIs('IntentLimits', 'NamesSuggestedWhileTyping', { value: '2' }),
       shows: async on => { const r = await x.get('/api/suggest?q=' + encodeURIComponent('@a')); return ((r.items || r.list || r.rows || r || []).length === 2) === on; } },
     { what: 'a color',
       change: () => placeIs('Colors', 'ColorBlue', { value: '#123456, #654321' }),
-      shows: async on => /--blue: ?#123456/.test(await x.page('/styles.css')) === on },
+      shows: async on => { const w = await words(); return /--blue: ?#123456/.test(await x.page('/styles.css?v=' + w.look)) === on; } },
     { what: 'who may do a thing',
-      change: async () => { const who = await x.second(), h = await handleOf('MayMakeForks'), r = await x.post('/api/manage/link', { of: String((await entity(h)).id), side: 'under', who: '@' + who.handle, num: '', value: '' }); return () => x.post('/api/manage/link/' + r.link + '/remove', {}); },
-      shows: async on => { const who = await x.second(), h = await handleOf('MayMakeForks'); return (await under(h)).some(r => r.handle === who.handle) === on && (await who.may()) === on; } },
+      change: async () => { const r = await x.post('/api/manage/link', { of: String((await entity('MayMakeForks')).id), side: 'under', who: '@' + (await x.second()).handle, num: '', value: '' }); return () => x.post('/api/manage/link/' + r.link + '/remove', {}); },
+      shows: async on => (await (await x.second()).may()) === on },
     { what: 'a rule: which words ask for which icon',
       change: () => intentIs('SuggestAnIconForAName', t => t.replace(/^(no picture[^\n]*)$/m, '$1\nhippo: proofword')),
       shows: async on => /fa-hippo/.test(JSON.stringify(await x.get('/api/handle?name=' + encodeURIComponent('Proofword')))) === on },
@@ -56,8 +56,8 @@ const ten = x => {
       change: () => intentIs('KeepThePicturesWeShow', t => t.replace(/^(@\S+) 600$/m, '$1 660')),
       shows: async on => ((((await x.get('/api/background')).jobs || []).find(j => j.key === 'JobPictures') || {}).every === 660000) === on },
     { what: 'an app that did not exist, with no code of its own',
-      change: async () => { const u = await x.post('/api/manage/entity', { name: 'Proof Shelf', handle: 'ProofShelf', cover: 'far fa-hippo', bio: 'Made and taken away again, to try whether an app needs code.' }), apps = await handleOf('apps');
-        const l = await x.post('/api/manage/link', { of: String((await entity(apps)).id), side: 'under', who: '@ProofShelf', num: '', value: '' }), page = await handleOf('AppPage'), lists = await handleOf('AppLists');
+      change: async () => { const u = await x.post('/api/manage/entity', { name: 'Proof Shelf', handle: 'ProofShelf', cover: 'far fa-hippo', bio: 'Made and taken away again, to try whether an app needs code.' });
+        const l = await x.post('/api/manage/link', { of: String((await entity('apps')).id), side: 'under', who: '@ProofShelf', num: '', value: '' }), page = await now('AppPage'), lists = await now('AppLists');
         const p = await x.post('/api/intents', { text: 'What stands on the shelf\n\nEverything that was put there.\n\n@' + page + ' @ProofShelf\n@' + lists + ' @ProofShelf', hashtag: 'WhatStandsOnTheProofShelf', language: 'en' });
         return async () => { await x.post('/api/manage/intent/' + p.id + '/remove', { confirm: p.hashtag, sure: true }); await x.post('/api/manage/link/' + l.link + '/remove', {}); await x.post('/api/manage/entity/' + u.id + '/remove', { confirm: u.handle, sure: true }); }; },
       shows: async on => { const w = await words(), r = await x.get('/api/app/proofshelf').catch(() => ({})); return w.saidApps.some(a => a.born === 'proofshelf') === on && /What stands on the shelf/.test(JSON.stringify(r)) === on; } }];
