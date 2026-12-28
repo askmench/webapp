@@ -115,7 +115,7 @@ async function whole(url) {
     await put(spaces.IN, T.usa, P.eve, 'member', P.maya); beat++; await spaces.now();
     is(await opens(await kept(ANY, [T.usa])), 'ana di eve fay maya', 'let in, eve reads it');
     // whoever made a space steps down and leaves like anybody else, once somebody else runs it; nobody is lost by it
-    const down = await put(spaces.IN, T.usa, P.maya, 'out', P.maya); beat++; await spaces.now();
+    const down = await put(ID.BLOCK, T.usa, P.maya, null, P.maya); beat++; await spaces.now();
     is([await how('maya').then(x => x[1].includes('usa')), spaces.held().byId.get(T.usa).people.has(P.maya)], [true, false], 'maya left usa, which the company she runs stands above');
     await drop(tree.usa); beat++; await spaces.now();
     is(spaces.held().byId.get(T.usa).people.get(P.maya), 'admin', 'at the top with nobody to run it, it is its maker\'s again');

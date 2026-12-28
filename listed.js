@@ -15,8 +15,11 @@
                      another is an Include whose value is @SubTeam, a name that comes from another a Follow whose value is @NamedAfter
      that something  was looked at, by a person, a loop or a job: View Entity and View Intent, hidden too
 
-   What a member does with a press has the type that says it: Follow, Mute, Vote Up, Vote Down, Save, Pin. */
-const { INCLUDE, VOID, LISTED_INTENT: LISTED } = require('./ids');
+     what a list leaves out    what is in a list is placed under it, and what is left out of it is blocked from it: a Block from the list to that entity. No
+                     link that places something says that it is not there
+
+   What a member does with a press has the type that says it: Follow, Mute, Block, Vote Up, Vote Down, Save, Pin. */
+const { INCLUDE, BLOCK, VOID, LISTED_INTENT: LISTED } = require('./ids');
 
 /** `l` puts an intent on the list `list`, as SQL: `l` names a link, `list` is an id, a column or the place of a parameter
     @param {string} l @param {string | number} list */
@@ -25,6 +28,9 @@ const onList = (l, list) => `${l}.type = ${LISTED} AND ${l}.entity_out = ${list}
 const onLists = (l, lists) => `${l}.type = ${LISTED} AND ${l}.entity_out = ANY(${lists})`;
 /** `l` says `what` of an entity (its entity_out) @param {string} l @param {string | number} what */
 const saysOf = (l, what) => `${l}.type = ${INCLUDE} AND ${l}.entity_in = ${what} AND ${l}.entity_out IS NOT NULL AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL`;
+/** `l` leaves an entity (its entity_out) out of `list`, by whoever may place there. The Block somebody presses on an entity is their own, and keeps it from them alone (social.js)
+    @param {string} l @param {string | number} list */
+const leftOut = (l, list) => `${l}.type = ${BLOCK} AND ${l}.entity_in = ${list} AND ${l}.entity_out IS NOT NULL AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL AND ${l}.creator <> ${l}.entity_out`;
 /** the same of any of these @param {string} l @param {string} whats */
 const saysAnyOf = (l, whats) => saysOf(l, `ANY(${whats})`);
 /** `l` says `what` for `whom`: at an intent, which stands on that list for them, or of them alone @param {string} l @param {string | number} what @param {string} whom */
@@ -43,4 +49,4 @@ const putOn = c => `CASE WHEN ${c}.type = ${LISTED} THEN ${c}.entity_out ELSE ${
     at the moment it was written, or was given its type of today: no other names the chain whose place it takes at the very time of that one @param {string} c */
 const firstId = c => `coalesce((WITH RECURSIVE f AS (SELECT o.id, o.voids, o.type, o.time FROM mench.chains o WHERE o.id = ${c}.voids AND (o.type <> ${c}.type OR o.time = ${c}.time) AND o.type <> ${VOID}
   UNION ALL SELECT o.id, o.voids, o.type, o.time FROM f JOIN mench.chains o ON o.id = f.voids AND (o.type <> f.type OR o.time = f.time) AND o.type <> ${VOID}) SELECT min(f.id) FROM f), ${c}.id)`;
-module.exports = { onList, onLists, saysOf, saysAnyOf, saysFor, for$, isRef, wasPut, putOn, firstId };
+module.exports = { onList, onLists, saysOf, saysAnyOf, leftOut, saysFor, for$, isRef, wasPut, putOn, firstId };

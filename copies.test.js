@@ -2,7 +2,7 @@
 // What Mench is: https://mench.com/about. MENCH_TEST_PG names a scratch database: a ledger is written there, copied, changed, copied again and brought back.
 'use strict';
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto');
-const copies = require('./copies'), siteKey = require('./sitekey'), restore = require('./tools/restore'), { compare } = require('./db/measure'), ID = require('./ids'), FAR = copies.SIZE * 80 + 7;
+const copies = require('./copies'), siteKey = require('./sitekey'), restore = require('./tools/restore'), { compare } = require('./db/measure'), FAR = copies.SIZE * 80 + 7;
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); process.exitCode = 1; } };
 const keysOf = () => siteKey.open({ given: crypto.randomBytes(32).toString('base64') });
 const shelf = () => { const files = new Map(); return { files, on: () => true, put: async (n, b) => { files.set(n, Buffer.from(b)); }, get: async n => files.get(n) || null, size: async n => files.has(n) ? files.get(n).length : -1, drop: async n => { files.delete(n); } }; };
@@ -25,10 +25,10 @@ const shelf = () => { const files = new Map(); return { files, on: () => true, p
       const by = Number((await q(`SELECT mench.append(12274, 12274, 12274, p_value => $1) AS id`, ['@Ann\n🌍\nAnn "the first"\nTwo\\lines\n\tand a tab']))[0].id);
       await q(`SELECT mench.append($1, $1, 4230, p_entity_in => 12274, p_entity_out => $1, p_num => 9223372036854775807, p_value => '')`, [by]);
       await q(`SELECT mench.append($1, $1, 12273, p_id => $2, p_value => $3)`, [by, FAR, '#Far\nin a block of its own']);
-      const all = () => q(`SELECT c.*, c.time::text AS time FROM mench.chains c ORDER BY id`), first = await all(); let t = Date.UTC(2026, 11, 25, 12);
+      const all = () => q(`SELECT c.*, c.time::text AS time FROM mench.chains c ORDER BY id`), first = await all(), blocks = [...new Set(first.map(c => Math.floor(Number(c.id) / copies.SIZE)))]; let t = Date.UTC(2026, 11, 25, 12);
       const job = copies({ pool, store, keys: async () => k, compare, now: () => t, code: () => 'abc' }), said = await job.turn();
-      assert.match(said.said, /lie locked in 3 files/); assert.strictEqual(said.keep, true); const night = await job.last();
-      assert.deepStrictEqual([night.night, night.chains, night.latest, night.blocks.map(b => b.n), night.code], ['2026-12-25', first.length, FAR, [0, Math.floor(ID.LISTED_INTENT / copies.SIZE), 80], 'abc']); assert.ok(night.caches.rows.length >= 5 && night.caches.rows.every(r => Number(r.held) === Number(r.same)));
+      assert.ok(said.said.includes('lie locked in ' + blocks.length + ' files'), said.said); assert.strictEqual(said.keep, true); const night = await job.last();
+      assert.deepStrictEqual([night.night, night.chains, night.latest, night.blocks.map(b => b.n), night.code], ['2026-12-25', first.length, FAR, blocks, 'abc']); assert.ok(night.caches.rows.length >= 5 && night.caches.rows.every(r => Number(r.held) === Number(r.same)));
       assert.strictEqual(await job.turn(), ''); t += 86400000;                                  // the same night is copied once
       const held = store.files.size; await job.turn(); assert.strictEqual(store.files.size, held + 1);      // nothing changed: only that night's list is new
       // a chain changed by hand: its block is written anew, and the older night still opens the older one

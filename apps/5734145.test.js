@@ -31,7 +31,7 @@ function app(more = {}) {
     if (/l\.entity_in AS list/.test(sql)) return args[0].includes(CURRENCIES) ? [{ list: CURRENCIES, id: 77, handle: 'CAD', name: 'Canadian dollar', cover: '', value: 'cad ', born: 'cad' }, { list: CURRENCIES, id: 78, handle: 'PayPalPay', name: 'PayPal Pay', cover: '', value: null, born: 'paypalpay' }] : [];
     if (/^SELECT id, entity_out FROM mench\.links l WHERE l\.type = 4230 /.test(sql) && args.includes(spaces.asSpace())) return args.find(Array.isArray).filter(id => (spaces.held().byId.get(id) || {}).up).map(id => ({ id: 4100 + id, entity_out: id }));
     if (/^SELECT id FROM mench\.links l WHERE l\.entity_in = \$1 AND l\.entity_out = \$2/.test(sql) && args[0] === ids.closedteams) return [{ id: 4200 }];
-    if (/^SELECT id, value FROM mench\.links/.test(sql)) return [{ id: 4000, value: args[1] === P.lou ? spaces.ROLE.join : spaces.ROLE.member }];
+    if (/^SELECT id, type, value FROM mench\.links/.test(sql)) return [{ id: 4000, value: args[1] === P.lou ? spaces.ROLE.join : spaces.ROLE.member }];
     return []; };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await run(sql, args) }), release() {} }) };
   return { wrote, ...make({ pool, q: run, pub: { Say, LANGUAGES: 0 }, Refuse, idsOf: async () => ids, freeHandle: async (_, name) => name.replace(/\W/g, ''), bosses: async () => [99], isMember: async id => Object.values(P).includes(id), ...more }) };
@@ -76,9 +76,9 @@ test('whoever is added to a space and is placed in spaces under it is asked abou
   const [ask, none] = await go({ member: 'dee' }); assert.deepStrictEqual([ask.ok, none, ask.name], [false, [], 'dee'], 'nothing is written until it is answered');
   assert.deepStrictEqual(ask.places.map(x => [x.handle, x.role, x.shut || false, x.pays || false]), [['Canada', 'admin', false, false], ['Cleaning', 'member', false, true], ['HR', 'member', true, false]], 'every level under it; the closed one apart, since Ops does not open it; and which has a payroll');
   assert.match(ask.ask, /dee is placed in 2 spaces under Ops/);
-  const IN = 4230, VOID = 44395; assert.deepStrictEqual((await go({ member: 'dee', below: 'keep' })), [{ ok: true, name: 'dee', still: undefined, out: undefined }, [[IN, 1, P.dee, spaces.ROLE.member, 4000]]], 'no: added, and their places stay');
+  const { INCLUDE: IN, BLOCK, VOID } = require('../ids'); assert.deepStrictEqual((await go({ member: 'dee', below: 'keep' })), [{ ok: true, name: 'dee', still: undefined, out: undefined }, [[IN, 1, P.dee, spaces.ROLE.member, 4000]]], 'no: added, and their places stay');
   const [yes, wrote] = await go({ member: 'dee', below: 'out' }); assert.strictEqual(yes.out, 2);
-  assert.deepStrictEqual(wrote, [[IN, 1, P.dee, spaces.ROLE.member, 4000], [VOID, null, null, null, 4000], [IN, 3, P.dee, spaces.ROLE.out, 4000]], 'yes: out of Canada; out of Cleaning, which they made, said as such, or it would be theirs again; and HR is not touched');
+  assert.deepStrictEqual(wrote, [[IN, 1, P.dee, spaces.ROLE.member, 4000], [VOID, null, null, null, 4000], [BLOCK, 3, P.dee, null, 4000]], 'yes: out of Canada; blocked from Cleaning, which they made, or it would be theirs again; and HR is not touched');
   assert.deepStrictEqual((await go({ member: 'uma' }))[0].places.map(x => x.handle), ['USA']); assert.strictEqual((await go({ member: 'gil' }))[0].ok, true, 'only in a closed space: there is nothing to ask'); assert.strictEqual((await go({ member: 'cal' }))[0].ok, true);
   // a place kept then, taken off later: somebody who is in the space already
   const a = app(); spread(); spaces.held().byId.get(1).people.set(P.uma, 'member'); const [r, w] = [await a.act({ id: 1 }, { id: P.fay, handle: 'fay' }, { do: 'add', space: 'Ops', member: 'uma', role: 'member', below: 'out' }), a.wrote.map(x => [x.type, x.voids])]; assert.deepStrictEqual([r.out, w], [1, [[VOID, 4000]]], 'their place in the space itself is not written again');

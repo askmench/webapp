@@ -60,6 +60,12 @@ module.exports = {
     { intent: 'IncludeByFollowingAndLeaveOutByBlocking', was: "It is said on the ledger by these two links and in no other way, for a site's left menu first and for everything after it.", now: 'It is said on {Mench} by these two links and in no other way. What {a left menu} holds is what is placed under it, and nothing else adds to it or takes from it.' },
     // a message on WhatsApp that came as the site was updated (apps/3541686.messaging.js, missed)
     { handle: 'MessagesEveryAllSources', was: 'All {conversations}', now: 'Everyone' },
+    // what a list leaves out is blocked from it (listed.js, leftOut), and what a member blocked is out of their lists (social.js)
+    { intent: 'IncludeByFollowingAndLeaveOutByBlocking', by: '', was: 'It is said on {Mench} by these two links and in no other way.', now: 'It is said on {Mench} by these two links and in no other way: a list has a Block to what it leaves out, and no link that places something says that it is not there. The Block {a member} presses is their own, and every list they are shown goes by it.' },
+    { intent: 'SeeFirstWhatYouMayLike', was: 'leave out {skills}, {loops}, rules and {tasks} as well. @NotInTheFeed says which.', now: 'leave out {skills}, {loops}, rules and {tasks} as well: they are blocked from @feed.' },
+    { intent: 'FollowWhoMattersToYou', was: 'Block hides the two of you from each other. Who to Follow suggests people.', now: 'Block hides the two of you from each other: in the feed, in a search and in the names you are offered. Who to Follow suggests people, but nobody you muted or blocked.' },
+    { handle: 'Block', was: '{A member} blocked {an entity}: neither sees or reaches the other. Hidden.', now: '{A member} blocked {an entity}: neither sees or reaches the other. A list blocks what it leaves out, such as {an app} that {a left menu} does not show. Hidden.' },
+    { handle: 'SiteKinds', was: "one of everyone's whose link says off is left out of it.", now: "one of everyone's that is blocked from it is left out." },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

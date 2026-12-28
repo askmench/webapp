@@ -7,14 +7,14 @@ const menu = require('./leftmenu'), opens = require('./pins'), spaces = require(
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 class Say extends Error {}
-const { INCLUDE, FOLLOW, BLOCK, PIN, ENTITY, VOID } = require('./ids'), N = Number, HOLDS = require('./numbers')({ pins: 'PinsOfAMember' }), OUT = '@112', SORTED = '@111';
+const { INCLUDE, FOLLOW, BLOCK, PIN, ENTITY, VOID } = require('./ids'), N = Number, HOLDS = require('./numbers')({ pins: 'PinsOfAMember' }), OUT = 'blocked', SORTED = '@111';
 
 /* ---------- the stand-in ---------- */
 const GENIE = { id: 50, handle: 'TalkToGenieAI', name: 'Talk To Genie', host: 'talktogenie.ai' }, CIRCLE = { id: 51, handle: 'Circle', name: 'Circle', host: 'circle.ca' };
 const HIM = { id: 7, handle: 'Shervin', name: 'Shervin', admin: true }, OMAR = { id: 8, handle: 'Omar', name: 'Omar' }, MAYA = { id: 9, handle: 'Maya', name: 'Maya' }, PRIYA = { id: 10, handle: 'Priya', name: 'Priya' }, TOMAS = { id: 11, handle: 'Tomas', name: 'Tomas' }, LENA = { id: 12, handle: 'Lena', name: 'Lena' };
 const APPS = [[1, 'Search', 1], [2, 'Tasks', 2], [3, 'Messages', 3], [4, 'Saved', 4, { members: true }], [5, 'Apps', 5], [6, 'Listings', 0], [16, 'Calendar', 0], [17, 'Credentials', 0, { gated: 'credentials' }], [18, 'Loops', 0, { hidden: true, offered: false }]]
   .map(([id, h, everyone, o]) => ({ id, born: h.toLowerCase(), handle: h, name: h, cover: '', about: 'What ' + h + ' does', href: '/' + h.toLowerCase(), members: false, gated: '', hidden: false, offered: true, everyone, ...o }));
-const LISTS = { leftmenu: 100, leftmenuwidgets: 101, siteleftmenus: 102, spaceleftmenus: 103, personalleftmenus: 104, requirememberapps: 105, appkinds: 106, leftmenusorted: 111, leftmenuleftout: 112, leftmenuframeprofile: 121, leftmenuframebutton: 122, leftmenuframevisitorsbutton: 123, leftmenuframesecondbutton: 124, leftmenuframefold: 125 };
+const LISTS = { leftmenu: 100, leftmenuwidgets: 101, siteleftmenus: 102, spaceleftmenus: 103, personalleftmenus: 104, requirememberapps: 105, appkinds: 106, leftmenusorted: 111, leftmenuframeprofile: 121, leftmenuframebutton: 122, leftmenuframevisitorsbutton: 123, leftmenuframesecondbutton: 124, leftmenuframefold: 125 };
 const SPACES = [{ id: 60, handle: 'Crew', people: { 8: 'admin', 9: 'member', 10: 'member', 12: 'member' } }, { id: 61, handle: 'Cleaners', up: 60, people: { 8: 'admin', 9: 'member', 11: 'member' } }, { id: 62, handle: 'Night', up: 61, people: { 8: 'admin', 10: 'member' } }, { id: 63, handle: 'Desk', up: 60, people: { 12: 'admin', 11: 'member' } }];
 const FRAME = [[80, 'MyProfile', 121], [81, 'New', 122], [82, 'Login', 123], [83, 'NewEntity', 124], [84, 'MinimizeMenu', 125]], WIDGETS = [[70, 'AIChats', 1], [71, 'RecentlyCreated', 1], [72, 'WhoToFollow'], [73, 'TrendingPosts']];
 
@@ -49,14 +49,14 @@ const INTENTS = { 500: { hashtag: 'HouseRules', open: true }, 501: { hashtag: 'P
 function make(L, { open = {}, runs = {}, apps = APPS, intents = INTENTS, tabs = [], bare = [17, 503], keptTo = [] } = {}) {
   spaces.stub(SPACES, { admins: [HIM.id] }); const may = (x, me) => x.open || (!!me && x.readers.includes(me.id)), none = async (what, ids) => new Set(ids.filter(id => bare.includes(id)));
   return menu({ q: L.q, pool: L.pool, pub: { Say }, freeHandle, offer: async () => apps, openTo: async (a, me) => keptTo.includes(me.id), stands: async () => new Map(tabs), boss: async me => me.id === HIM.id, may: (step, me) => (open[step] || []).includes(me.id), runs: async (me, site) => (runs[me.id] || []).includes(site.id), as: async id => [HIM, OMAR, MAYA, PRIYA, TOMAS].find(x => x.id === id) || { id }, bare: none,
-    intents: async (ids, me) => L.S.links.filter(l => ids.includes(l.entity_in) && l.type === PIN && l.intent_out && may(intents[l.intent_out], me)).map(l => ({ ...l, menu: l.entity_in, hashtag: intents[l.intent_out].hashtag, cover: '' })),
+    intents: async (ids, me) => L.S.links.filter(l => ids.includes(l.entity_in) && [PIN, BLOCK].includes(l.type) && l.intent_out && may(intents[l.intent_out], me)).map(l => ({ ...l, menu: l.entity_in, hashtag: intents[l.intent_out].hashtag, cover: '' })),
     intentOf: async (tag, me) => { const [id, x] = Object.entries(intents).find(([, x]) => x.hashtag.toLowerCase() === tag) || []; return x && may(x, me) ? { id: N(id), hashtag: x.hashtag, open: x.open } : null; },
     pins: opens({ opensOn: async () => OPENERS, entities: async ids => new Map(ids.map(id => L.S.entities.get(id)).filter(Boolean).map(u => [u.id, u])), fit: async (a, what, id) => what === 'intent' || SPACES.some(x => x.id === id), bare: none }) });
 }
 const names = l => l.map(x => x.name), put = async (m, me, site, of, items, more = {}) => m.save(site, me, { of, items, widgets: undefined, ...more });
 const mine = async (m, site, me) => { const r = await m.ofMine(site, me); return r.list ? names(r.list) : r.from; };
 const says = async f => { try { await f(); return ''; } catch (e) { return e instanceof Say ? e.message : 'broke: ' + e.message; } };
-const wrote = async (L, f) => { const n = L.S.chains.length; await f(); return L.S.chains.slice(n); }, said = c => [c.entity_out || c.intent_out, c.num ?? null, c.value ?? null];
+const wrote = async (L, f) => { const n = L.S.chains.length; await f(); return L.S.chains.slice(n); }, said = c => [c.entity_out || c.intent_out, c.num ?? null, c.type === BLOCK ? [c.value, OUT].filter(Boolean).join(' ') : c.value ?? null];      // (what is out is blocked, and says so by its type)
 const SITE_MENU = ['@Search', '@Tasks', '@Messages', '@Listings'], EVERYONE = ['Search', 'Tasks', 'Messages', 'Saved', 'Apps'];
 
 (async () => {
@@ -120,7 +120,7 @@ const SITE_MENU = ['@Search', '@Tasks', '@Messages', '@Listings'], EVERYONE = ['
   await test('what a member pins is on no list of what it is on, and nobody is anything by the name they gave themselves', async () => {
     const L = ledger(), m = make(L), odd = { id: 13, handle: 'Superpower', name: 'Superpower of Cleaning' }; await m.pin(GENIE, odd, { add: '@Listings' }); await m.pin(GENIE, odd, { add: '@Calendar' }); const u = [...L.S.entities.values()].find(x => x.creator === 13);
     assert.strictEqual(u.handle, 'LeftMenuofSuperpowerofCleaningontalktogenieai', 'an entity born "superpowerof…" keeps the apps under it for administrators'); assert.ok(!L.S.links.some(l => l.entity_in === GENIE.id && l.entity_out === u.id), 'a member\'s own menu is among what the site has');
-    const no = menu.unlisted(104); assert.match(no.entity('x.id'), /^ AND NOT EXISTS \(SELECT 1 FROM mench\.links mk WHERE mk\.entity_in = 104 AND mk\.entity_out = x\.id/); assert.match(no.link('l'), /^ AND NOT \(l\.type = \d+ AND EXISTS .*mk\.entity_out = l\.entity_in/); assert.deepStrictEqual([menu.unlisted(0).entity('x.id'), menu.unlisted(0).link('l')], ['', ''], 'a ledger without the list asks nothing');
+    const no = menu.unlisted(104); assert.match(no.entity('x.id'), /^ AND NOT EXISTS \(SELECT 1 FROM mench\.links mk WHERE mk\.entity_in = 104 AND mk\.entity_out = x\.id/); assert.match(no.link('l'), /^ AND NOT \(l\.type IN \(\d+, \d+\) AND EXISTS .*mk\.entity_out = l\.entity_in/); assert.deepStrictEqual([menu.unlisted(0).entity('x.id'), menu.unlisted(0).link('l')], ['', ''], 'a ledger without the list asks nothing');
   });
 
   await test('sorted: pins go anywhere among the apps, and as long as the menu\'s own entries keep their order only the pins have a place', async () => {
@@ -261,7 +261,7 @@ const SITE_MENU = ['@Search', '@Tasks', '@Messages', '@Listings'], EVERYONE = ['
   });
 
   await test('on a ledger that does not hold what a link of a menu says yet, nothing is written', async () => {
-    const L = ledger(), m = make(L), born = require('./born'); L.S.entities.delete(112); born.forget();      // (what was found by its birth is kept)
+    const L = ledger(), m = make(L), born = require('./born'); L.S.entities.delete(111); born.forget();      // (what was found by its birth is kept)
     assert.strictEqual((await wrote(L, () => m.pin(GENIE, MAYA, { add: '#about' }))).length, 0); born.forget();
   });
 

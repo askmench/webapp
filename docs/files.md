@@ -31,7 +31,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `tray.js` what the code needs and the ledger does not hold yet: entities, links, texts, skills and intents to be written once, and words of a description a change makes untrue. Usually empty. How: `#LayInTheTrayWhatTheCodeNeeds`.
 - `registry.js` writes what is in the tray, once, where the ledger never held it.
 - `memory.js` what the server has read of the ledger's entities and lists, kept: read once, again every five minutes behind whoever asks, and at once when a chain changes what it was made of. How: `#KeepInMemoryWhatEveryPageAsksFor`.
-- `listed.js` what a link says without a type of its own, as SQL: a field said of an entity, an intent on a list, two entities joined by a type whose value names what for; and the 54 types of link there are.
+- `listed.js` what a link says without a type of its own, as SQL: a field said of an entity, an intent on a list, what a list leaves out, two entities joined by a type whose value names what for; and the 54 types of link there are.
 - `named.js` what a link says by naming an entity, in place of a word typed in the code: `const ROLE = require('./named')({ admin: 'TeamRolesAdministrator' })`, then `ROLE.admin` is what the link
   says and `ROLE.of(value)` reads it. How: `#SayWhatALinkIsAboutByAnEntity`.
 - `entities.js` an entity by its birth, what stands under it, and a tree of both, as the ledger says them now.

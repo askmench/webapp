@@ -13,9 +13,10 @@ async function whole(url) {
     for (const r of refs) { const n = r.replace(/^[;^]?[@#]?/, ''); await add(by, ...(r[0] === ';' ? [ID.INCLUDES_ANY, { ui: U[n], pi: P[tag] }] : r[0] === '^' ? [ID.REPLY, { pi: P[tag], po: P[n] }] : r[0] === '@' ? [ID.MENTION, { ui: U[n], pi: P[tag] }] : [ID.NEXT, { pi: P[tag], po: P[n] }])); } };
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); await q(fs.readFileSync(path.join(__dirname, '../db/schema.sql'), 'utf8')); born.forget();
-    for (const h of ['Ann', 'Bob', 'Reader', 'Skill', 'Loops', 'ToDo', 'Crew', 'NotInTheFeed', 'WhatMakesAnIntentTrend', 'Feed', 'ForYou', 'Trending', 'Following']) await entity(h);
+    for (const h of ['Ann', 'Bob', 'Reader', 'Skill', 'Loops', 'ToDo', 'Crew', 'WhatMakesAnIntentTrend', 'Feed', 'ForYou', 'Trending', 'Following']) await entity(h);
     await q('SELECT mench.append(1, 1, $1, p_id => $2, p_value => $3)', [ID.ENTITY, ID.LIKE, '@VoteUp\n\nLike']);
-    for (const h of ['Skill', 'Loops', 'ToDo']) await add(1, ID.INCLUDE, { ui: U.NotInTheFeed, uo: U[h] });
+    for (const h of ['Skill', 'Loops', 'ToDo']) await add(1, ID.BLOCK, { ui: U.Feed, uo: U[h] });
+    await add(U.Crew, ID.BLOCK, { ui: U.Feed, uo: U.Crew }); await intent('OfTheCrew', ['@Crew']);      // somebody who blocked the feed leaves nothing out of anybody else's
     await add(1, ID.INCLUDE, { ui: U.WhatMakesAnIntentTrend, uo: ID.LIKE, v: '3' });
     await intent('Steps'); await intent('Topic'); await intent('Quiet');
     await intent('Said', ['#Topic']); await intent('SaidToo', ['#Topic'], U.Bob); await intent('Answer', ['^Said'], U.Bob);
@@ -27,8 +28,8 @@ async function whole(url) {
       social: { TYPE: { follow: ID.FOLLOW, repost: ID.PIN, fewer: 0 }, hidden: async () => new Set(), REPOSTED: l => `${l}.type = ${ID.PIN}` }, under: async () => [] });
     const read = async (app, tab) => app.timeline({ id: 1, name: 'Mench' }, null, k => ({ tab, seed: '7' })[k]), tags = r => r.intents.map(x => x.hashtag).sort();
     const app = make(), trend = await read(app, 'Trending');
-    assert.deepStrictEqual(tags(await read(app, 'ForYou')), ['Said', 'SaidToo'], 'nor what its own writer leads to');
-    assert.deepStrictEqual(tags(trend), ['Quiet', 'Said', 'SaidToo', 'Steps', 'Topic']);
+    assert.deepStrictEqual(tags(await read(app, 'ForYou')), ['OfTheCrew', 'Said', 'SaidToo'], 'nor what its own writer leads to');
+    assert.deepStrictEqual(tags(trend), ['OfTheCrew', 'Quiet', 'Said', 'SaidToo', 'Steps', 'Topic']);
     assert.deepStrictEqual(trend.tags.map(t => [t.hashtag, t.count]), [['Topic', 2]], 'steps of tasks, and what a skill, a loop or a limited intent leads to, are counted by nobody');
   } finally { await pool.end(); }
 }

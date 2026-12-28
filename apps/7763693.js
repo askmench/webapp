@@ -26,7 +26,7 @@ const together = require('../together');
 const { domainToASCII, domainToUnicode } = require('node:url'), net = require('node:net');
 const { publicAddress } = require('../oauth');
 const Sx = require('../say');
-const entities = require('../entities'), leftmenu = require('../leftmenu');      // what the ledger places under an entity; and the left menu a site begins with
+const entities = require('../entities');                     // what the ledger places under an entity, and what it leaves out
 const { INCLUDE, VOID, ENTITY, CHAIN_DOMAIN: SITES, PIN } = require('../ids');
 const N = Number;
 const lower = s => String(s || '').toLowerCase().replace(/\.$/, '');
@@ -108,11 +108,11 @@ function needs(d, { target, txt = '' }) {
 const ledHere = (d, target) => (d.root ? (d.www || [])[0] === target.host || (d.a || []).some(x => x === target.ip || (d.target || []).includes(x)) : (d.cname || [])[0] === target.host);
 
 /* ---------- the site a member starts with, by what it is for (@SiteKinds) ---------- */
-// What stands under a kind on the ledger is what the left menu of its site has beside everyone's, in that order. One whose link names @LeftMenuLeftOut, as one of a menu
-// does (leftmenu.js), is an app of everyone's that the new site leaves out. A kind somebody places there since is offered like the others; the code has a
+// What stands under a kind on the ledger is what the left menu of its site has beside everyone's, in that order. An app of everyone's that the new site leaves
+// out is blocked from the kind (`outs`: Map(kind → their ids), entities.js). A kind somebody places there since is offered like the others; the code has a
 // name of its own for three of them, for the words their first intent begins with
 const KEYS = Object.fromEntries(Object.entries(require('./7763693.menus').SiteKinds).filter(([k]) => k !== '_').map(([k, h]) => [String(h).toLowerCase(), k]));
-const kindsIn = (list, leftOut) => { const off = a => !!leftOut && a.value === '@' + leftOut; return ((list && list.kids) || []).map(k => ({ key: KEYS[k.born] || k.handle, name: k.name, cover: k.cover, about: k.about, apps: (k.kids || []).filter(a => !off(a)), out: (k.kids || []).filter(off) })); };
+const kindsIn = (list, outs = new Map()) => ((list && list.kids) || []).map(k => ({ key: KEYS[k.born] || k.handle, name: k.name, cover: k.cover, about: k.about, apps: k.kids || [], out: [...(outs.get(k.id) || [])] }));
 const HOUR = 3600000, DAY = 24 * HOUR, WAITS = require('../numbers')({ for: ['DaysADomainIsWaitedFor', DAY] });      // how long a domain is waited for before its owner is told and it is left
 
 const hostsIn = v => String(v || '').toLowerCase().split(/[^a-z0-9.-]+/).filter(h => h.includes('.'));
@@ -129,7 +129,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
   const add = async (run, domain, by, type, c) => await mench.write(run, N(domain), N(by), type, { entity_in: c.entity_in, entity_out: c.entity_out, intent_out: c.intent_out, num: c.num, value: c.value, voids: c.voids });
   const linksAt = (run, list, site, host) => mench.links(run, { entity_in: list, entity_out: site, type: INCLUDE, alone: true, if: 'lower(l.value) = :host', given: { host } }, 'l.id, l.value', 'l.id');
 
-  const kinds = async () => kindsIn(await entities.tree(q, 'SiteKinds', 2), (await leftmenu.marksOf(q)).out);
+  const kinds = async () => { const list = await entities.tree(q, 'SiteKinds', 2); return kindsIn(list, await entities.blocked(q, ((list && list.kids) || []).map(k => k.id))); };
   // Every domain on its way (or the ones on their way to `host`), the first typed first
   async function claims(host = '') {
     const k = await ids(); if (!k.waiting) return [];
@@ -270,7 +270,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
       const handle = await freeHandle(run, name), id = await add(run, site.id, me.id, ENTITY, { value: '@' + handle + '\n' + cover + '\n' + name + (line ? '\n' + line : '') });
       await add(run, site.id, me.id, INCLUDE, { entity_in: k.spaces, entity_out: id });                 // a space, whose first member is its maker
       await add(run, site.id, me.id, INCLUDE, { entity_in: id, entity_out: me.id });
-      await menu(run, { domain: site.id, by: me.id, site: { id, handle, name, host: t.host }, add: kind.apps.map(a => a.id), out: kind.out.map(a => a.id) });      // its left menu: an entity of its own, which says what is in it (leftmenu.js begin)
+      await menu(run, { domain: site.id, by: me.id, site: { id, handle, name, host: t.host }, add: kind.apps.map(a => a.id), out: kind.out });      // its left menu: an entity of its own, which says what is in it (leftmenu.js begin)
       await add(run, site.id, me.id, INCLUDE, { entity_in: k.waiting, entity_out: id, value: t.host });
       if (proof && k.proof) await add(run, site.id, me.id, INCLUDE, { entity_in: k.proof, entity_out: id, value: t.host });
       return { id, handle };

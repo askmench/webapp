@@ -26,7 +26,7 @@ const zones = require('../zones');
 const memory = require('../memory');
 const { saysOf, saysAnyOf } = require('../listed');      // what is said of a member and of a space, by the entities that say it
 
-const { VOID, ENTITY, INCLUDES_ANY: KEPT, CURRENCIES } = require('../ids'), entities = require('../entities');
+const { VOID, ENTITY, BLOCK, INCLUDES_ANY: KEPT, CURRENCIES } = require('../ids'), entities = require('../entities');
 const MAY = require('../numbers')({ changes: 'ChangesOfSpacesAnHour', name: 'CharactersInTheNameOfASpace' });
 const N = Number, IN = spaces.IN;      // (KEPT: Includes Any, `;@`, what keeps an intent to a space)
 const BORN = ['Workspaces', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', zones.FIELD];
@@ -358,12 +358,11 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       // a space keeps somebody who runs it: another administrator of its own, or whoever runs a space above it
       const last = has === 'admin' && ![...t.people].some(([x, r]) => x !== id && r === 'admin'), every = new Set((await bosses()).map(N)), over = !!t.up && !t.closed && [...spaces.runners(p, t.up)].some(x => !every.has(x));
       if (last && (out || (what === 'role' && role === 'member')) && !over) throw new Say(Sx('SayMakeSomebodyElseAnAdministratorFirstSomebody06ik', "Make somebody else {an administrator} first: somebody has to run {}", t.name));
-      // what a space says of them, said anew: a role, or nothing; whoever made a space and leaves it is said to be out of it, or it would be theirs again
-      const say = async (run, x, value, which = () => true) => { value = value || (which === ASKED || id !== x.creator ? '' : 'out');      // (value: a key of ROLE)
-       
-        const old = (await mench.links(run, { entity_in: x.id, entity_out: id, type: IN, alone: true }, 'id, value', 'id')).filter(l => (!x.site || ROLE.of(l.value)) && which(l)).map(l => N(l.id));      // (a site's own links to who signed up are not Spaces' to take)
-        for (const l of value ? old.slice(0, -1) : old) await take(run, site, me, l);
-        if (value) await add(run, site, me, IN, { entity_in: x.id, entity_out: id, value: ROLE[value], voids: old[old.length - 1] || null }); };
+      // what a space says of them, said anew: a role, or nothing; whoever made a space and leaves it is blocked from it, or it would be theirs again
+      const say = async (run, x, value, which = () => true) => { const made = id === x.creator, out = !value && made && which !== ASKED;      // (value: a key of ROLE)
+        const old = (await mench.links(run, { entity_in: x.id, entity_out: id, type: made ? [IN, BLOCK] : IN, alone: true }, 'id, type, value', 'id')).filter(l => (!x.site || N(l.type) === BLOCK || ROLE.of(l.value)) && which(l)).map(l => N(l.id));      // (a site's own links to who signed up are not Spaces' to take)
+        for (const l of value || out ? old.slice(0, -1) : old) await take(run, site, me, l);
+        if (value || out) await add(run, site, me, out ? BLOCK : IN, { entity_in: x.id, entity_out: id, value: out ? null : ROLE[value], voids: old[old.length - 1] || null }); };
       await write(async run => {
         // whoever made a space runs it while nobody is said to: said now, when somebody else is made an administrator, so they go on running it
         const [mk] = !self && role === 'admin' && (what === 'add' || what === 'role') && t.people.get(t.creator) === 'admin' && t.creator !== id ? await mench.links(run, { entity_in: t.id, type: IN, entity_out: mench.SOME, alone: true }, `count(*) FILTER (WHERE ${ROLE.is('l.value', 'admin')}) AS said`) : [];

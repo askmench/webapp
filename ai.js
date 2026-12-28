@@ -103,7 +103,7 @@ const typeOf = ext => ext ? 'image/' + String(ext).toLowerCase().replace(/^jpg$/
 module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, bodies = async rows => new Map(rows.map(r => [String(r.id), r.body])), files: filesIn = async () => new Map(), openBody = async row => row.body, acts = null, works = {}, pms = null, freeHandle, webPages = null, scores = null, admins = () => [], log = () => {}, alert = null, answered = null, writePool = null, home = () => ({ id: 1 }), tell = null, claims = null }) => {      // context: what an intent brings with it, and what an answer is told (context.js); bodies, files: the words of many intents as one member reads them, and what each of them shows; webPages: the pages of the web as entities (webpages.js); alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
   const { Say, Refuse } = pub;
   // AI Features (apps/3895805.js): what a member's connected AI does for them by itself, each an entity under @AIFeatures that says
-  // of the member who does it for them, or @AIFeatureOff
+  // of the member who does it for them
   const previewRules = require('./sendpreview');             // what a draft references, and the sizes of what it brings: what is said of an answer before it is asked for
   // Custom Agents with Agent Notebooks (apps/7694826.js): an entity its member made answers as an agent, with a model, a context and a notebook of its own
   const agentRules = require('./apps/7694826');

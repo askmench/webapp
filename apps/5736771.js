@@ -45,8 +45,8 @@ module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED
     const shut = !p.open && !p.granted && Number(p.creator) !== mine && !opens();      // a limited intent whose words this request does not open (an administrator's key): what its links say is kept back
     const kindTypes = key => typeTree.kinds.find(k => k.key === key).types.map(t => t.id), listed = async id => (await under(id)).map(x => x.id);
     const B_OPEN = OPEN.replace('p.id', 'b.id').replace('$L', '$3'), MAY = all ? '$3::bigint[] IS NOT NULL' : `(${OPEN.replace('$L', '$3')} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`;
-    // a reader does not meet the people they muted or blocked, nor the ones who blocked them (ids from the ledger, so safe to write into the query)
-    const away = [...await social.hidden(me)], QUIET = away.length ? ` AND p.creator <> ALL(ARRAY[${away.join(',')}]::bigint[])` : '';
+    // a reader does not meet the people they muted or blocked, nor the ones who blocked them
+    const QUIET = await social.unheard(me);
     // a link can name a third end, the intent it was made in (a step checked off in a task, a step of a walk): it is read only
     // by whoever can open that intent too, so a private task's checks are not seen on the public intents it uses as steps
     const CTX = every ? '' : ` AND (l.intent_out IS NULL OR l.intent_out = l.intent_in OR EXISTS (SELECT 1 FROM mench.intents x WHERE x.id = l.intent_out AND (${OPEN.replace('p.id', 'x.id').replace('$L', '$3')} OR x.creator = ${Number(mine)} OR ${GRANTED('x', mine)})))`;

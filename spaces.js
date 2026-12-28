@@ -10,7 +10,7 @@
                    its connections, its tasks, everything kept to it
      runs          its administrators (the value says so), and whoever runs a space above it, down to one that is closed. Who may
                    run every space is a key action (@MayRunEverySpace, rights.js): a site's administrators, and whoever was given it. A space with no administrator of its own is run by whoever made it, who can
-                   step down (said to be a member) or leave (said to be out) once somebody runs a space above it: no space is without one
+                   step down (said to be a member) or leave (blocked from it) once somebody runs a space above it: no space is without one
 
    Who reads an intent kept to a space:
 
@@ -27,8 +27,9 @@
 const mench = require('./ledger');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
-const { INCLUDE: IN, INCLUDES_ANY, INCLUDES_ALL } = require('./ids');
-// what the link that places somebody in a space says of them (named.js): that they run it, that they are in it, that they ask to be, or, of whoever made it, that they are out of it
+const { INCLUDE: IN, BLOCK, INCLUDES_ANY, INCLUDES_ALL } = require('./ids');
+// what the link that places somebody in a space says of them (named.js): that they run it, that they are in it, or that they ask to be. Whoever made it and left it is blocked from it
+// (listed.js), and was once placed in it as out, which is read of the past alone (ran)
 const ROLE = require('./named')({ admin: 'TeamRolesAdministrator', member: 'TeamRolesMember', join: 'ActionAsksToJoin', out: 'ActionTakenOut' }, { was: { admin: 'admin', member: 'member', join: 'join', out: 'out' } });
 const GOES = require('./numbers')({ deep: 'LevelsOfSpaces' });
 const N = Number;
@@ -60,7 +61,7 @@ const IS_SITE = x => N(has.domains) ? `(EXISTS (SELECT 1 FROM mench.links sd WHE
 /* The entities a member is in, as SQL for a set of ids: the spaces, and any other entity they are placed under. `w` is the member:
    an id, or the place of a parameter ('$2'). What somebody writes about themselves counts only on a space they made, or where a
    site administrator wrote it. */
-const NOT_IN = a => `(${ROLE.is(a + '.value', 'join', 'out')}) IS NOT TRUE`;      // asked to join, or left
+const NOT_IN = a => `(${ROLE.is(a + '.value', 'join')}) IS NOT TRUE`;             // asked to join
 const PLACED = w => `SELECT gm.entity_in AS id FROM mench.links gm WHERE gm.type = ${IN} AND gm.entity_out = ${w} AND gm.entity_in IS NOT NULL AND ${NOT_IN('gm')} AND ${BARE('gm')}
     AND (gm.creator <> gm.entity_out OR gm.creator = ANY(${list(overall())}) OR NOT ${IS_SPACE('gm.entity_in')}${held.made.length ? ` OR gm.entity_in IN (SELECT mt.id FROM (VALUES ${pairs(held.made)}) mt(id, who) WHERE mt.who = ${w})` : ''})`
   + (held.sites.length ? ` AND (gm.entity_in <> ALL(${list(held.sites)}) OR ${ROLE.is('gm.value', 'member', 'admin')})` : '')
@@ -70,6 +71,9 @@ const OPENS = w => !held.down.length ? `(${PLACED(w)})` : `(WITH gd AS MATERIALI
 // the spaces an intent of which speaks to them, though they do not open it: those above theirs, and the sites they signed up on
 const SPEAKS = w => [held.up.length && `SELECT gu.b FROM (${PLACED(w)}) gd JOIN (VALUES ${pairs(held.up)}) gu(a, b) ON gu.a = gd.id`,
   held.sites.length && `SELECT gs.entity_in FROM mench.links gs WHERE gs.type = ${IN} AND gs.entity_out = ${w} AND gs.entity_in = ANY(${list(held.sites)}) AND ${NOT_IN('gs')} AND ${BARE('gs')}`].filter(Boolean).join(' UNION ALL ');
+/* What a member is in, asked where an intent says who must not read it: the entities they are placed under, the spaces above those, and the sites they
+   signed up on. Not the spaces they only open from above: an intent that leaves out the cleaners is read by whoever runs them. */
+const WITHIN = w => [`SELECT id FROM (${PLACED(w)}) gw`, SPEAKS(w)].filter(Boolean).join(' UNION ALL ');
 // what they run, as far as an intent of payroll asks: whoever runs every space all of them, anyone else the ones the picture says
 const RUNS = w => `(SELECT gn.b FROM (VALUES ${pairs(held.runs.length ? held.runs : [[0, 0]])}) gn(a, b) WHERE gn.a = ${w})`;
 const NAMES = (intent, ids) => `EXISTS (SELECT 1 FROM mench.links gx WHERE gx.intent_in = ${intent}.id AND gx.entity_in = ANY(${list(ids)}) AND gx.entity_out IS NULL AND gx.intent_out IS NULL)`;
@@ -115,10 +119,10 @@ async function read() {
 
   // who is in each (PLACED says the same of one member): on a site, only who is said to be
   const members = await has.members(), stepped = new Set();      // stepped: the spaces whose maker said they no longer run it
-  if (known.length) for (const m of await q(`SELECT m.entity_in AS space, m.entity_out AS who, m.value, m.creator, EXISTS (SELECT 1 FROM mench.links a WHERE a.entity_out = m.entity_out AND a.entity_in = ANY($3::bigint[]) AND a.type = ${IN} AND ${BARE('a')}) AS person
-      FROM mench.links m WHERE m.entity_in = ANY($1::bigint[]) AND m.type = ${IN} AND m.entity_out IS NOT NULL AND ${BARE('m')} AND m.value IS DISTINCT FROM '${asSpace(ids)}' AND (m.entity_in <> ALL($2::bigint[]) OR ${ROLE.is('m.value')})
+  if (known.length) for (const m of await q(`SELECT m.entity_in AS space, m.entity_out AS who, m.type = ${BLOCK} AS out, m.value, m.creator, EXISTS (SELECT 1 FROM mench.links a WHERE a.entity_out = m.entity_out AND a.entity_in = ANY($3::bigint[]) AND a.type = ${IN} AND ${BARE('a')}) AS person
+      FROM mench.links m WHERE m.entity_in = ANY($1::bigint[]) AND m.type IN (${IN}, ${BLOCK}) AND m.entity_out IS NOT NULL AND ${BARE('m')} AND m.value IS DISTINCT FROM '${asSpace(ids)}' AND (m.type = ${BLOCK} OR m.entity_in <> ALL($2::bigint[]) OR ${ROLE.is('m.value')})
         AND NOT EXISTS (SELECT 1 FROM mench.links cx WHERE cx.entity_in = $4 AND cx.entity_out = m.entity_out AND cx.type = ${IN} AND ${BARE('cx')}) ORDER BY m.id`, [known, sites, members, ids.pmsconnections || 0])) {
-    const t = byId.get(N(m.space)), who = N(m.who), by = N(m.creator), role = ROLE.of(m.value); if (who === t.id) continue;
+    const t = byId.get(N(m.space)), who = N(m.who), by = N(m.creator), role = m.out ? 'out' : ROLE.of(m.value); if (who === t.id) continue;
     if (role === 'member' || role === 'out') { if (who === t.creator) stepped.add(t.id); if (role === 'out') continue; }
     if (role === 'join') { if (!t.asking.includes(who)) t.asking.push(who); continue; }
     if (by === who && who !== t.creator && !all.has(who)) continue;
@@ -195,7 +199,7 @@ async function ran(id) {
   const p = await now(), t = p.byId.get(N(id)); if (!t) return () => false;
   const today = runners(p, id), spans = await has.q(`SELECT c.entity_out AS who, c.id AS a, (SELECT min(v.id) FROM mench.chains v WHERE v.voids = c.id) AS b FROM mench.chains c
     WHERE c.entity_in = ANY($1::bigint[]) AND c.type = ${IN} AND ${ROLE.is('c.value', 'admin')} AND c.entity_out IS NOT NULL AND ${BARE('c')}
-    UNION ALL SELECT $2::bigint, 0, (SELECT min(s.id) FROM mench.chains s WHERE s.entity_in = $3 AND s.entity_out = $2 AND s.type = ${IN} AND ${ROLE.is('s.value', 'member', 'out')} AND ${BARE('s')})`, [[t.id, ...(t.closed ? [] : above$(p, t.id))], t.creator, t.id]);
+    UNION ALL SELECT $2::bigint, 0, (SELECT min(s.id) FROM mench.chains s WHERE s.entity_in = $3 AND s.entity_out = $2 AND (s.type = ${BLOCK} OR (s.type = ${IN} AND ${ROLE.is('s.value', 'member', 'out')})) AND ${BARE('s')})`, [[t.id, ...(t.closed ? [] : above$(p, t.id))], t.creator, t.id]);
   return (who, chain) => today.has(N(who)) || spans.some(x => N(x.who) === N(who) && N(x.a) < N(chain) && (!x.b || N(x.b) > N(chain)));
 }
 /* The spaces of a member: the ones they open, and those above them, since a space follows what the spaces above it set. [{ id, handle, name, cover, runs, opens, above: [ids, nearest first] }] */
@@ -233,4 +237,11 @@ async function readers(ids, { only = false } = {}) {
   return out;
 }
 
-module.exports = { IN, ROLE, get DEEPEST() { return GOES.deep; }, asSpace, BORN, KEEPS, use, now, of, stand, find, runners, ran, told, under, above, height, level, everyone, over, placed, readers, signedUp, READS, stops, stopOf, OPENS, held: () => held, stub };
+/* Whom an entity stands for: a space, the people it lists, its own and those of the spaces under it, and who signed up on its site (the spaces above may open an intent
+   kept to it, and are none of its people); any other entity, itself and who is placed under it. WITHIN asks it of one member, as SQL */
+async function standsFor(id, only = false) {
+  if ((await now()).byId.has(N(id))) return new Set([...await readers([id], { only })].filter(([, how]) => how !== 'above').map(([x]) => x));
+  return new Set([N(id), ...(await mench.links(has.q, { type: IN, entity_in: id, entity_out: mench.SOME, alone: true }, 'entity_out')).map(r => N(r.entity_out))]);
+}
+
+module.exports = { IN, ROLE, get DEEPEST() { return GOES.deep; }, asSpace, BORN, KEEPS, use, now, of, stand, find, runners, ran, told, under, above, height, level, everyone, over, placed, readers, signedUp, standsFor, READS, WITHIN, stops, stopOf, OPENS, held: () => held, stub };

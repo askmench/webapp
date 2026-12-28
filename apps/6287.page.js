@@ -103,7 +103,7 @@
     const top = list.filter(x => x.featured && stOpen(x)).sort((a, b) => a.featured - b.featured), first = !top.length ? '' : stSec(esc(W('FeaturedApps')), top.length, stShelf(top, 'views'));
     if (part === 'views') {                                  // an administrator sees where each stands: the groups are the ledger's (@AppStoreGroups), each with the first line of its description
       const rest = list.filter(x => !top.includes(x)), hidden = r.apps.filter(x => x.hidden).length;
-      return (r.admin ? '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayMembersSeeTheLiveViewsOnlyTheHiddenOnesAreLi3vh8', "{Members} see the live {views} only. The {} hidden ones are listed under {}.", n(hidden), '<a class="u" href="/@' + esc(H('HiddenApp')) + '">@' + esc(H('HiddenApp')) + '</a>') + '</p>' : '') + first
+      return (r.admin ? '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayMembersSeeTheLiveViewsOnlyAreHiddenBlockedFr8hgs', "{Members} see the live {views} only. {} are hidden, blocked from {}.", n(hidden), '<a class="u" href="/@' + esc(H('apps')) + '?tab=' + esc(H('Followers')) + '&type=' + r.blocks + '">@' + esc(H('apps')) + '</a>') + '</p>' : '') + first
         + (r.admin ? menuChoices('AppStoreGroups').map(e => whole(esc(e.name), rest.filter(x => x.status === e.key), { line: esc(e.about) })).join('') : whole(Hx('SayMoreViews', "More {views}"), rest));
     }
     // every app: the featured ones, then each function in turn. What does several things stands under the first of them, and a skill that is a loop under the loops; the apps signed in to at the app itself, those not here yet, and the rest of a long list, are in their tab

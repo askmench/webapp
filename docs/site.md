@@ -215,8 +215,9 @@ The arrow at the top of an intent, a profile, a form, a document, a sheet or a p
 | The link names | It says |
 | --- | --- |
 | an app (`@44348`) | the intent or the entity is opened by it: Documents with `#about`. An app that was merged into another is followed. With none, it leads to its own page |
-| `@LeftMenuLeftOut` | it is out of this menu, though the menu underneath has it: a widget, or an entry of a member's own |
 | `@LeftMenuSorted` | in a member's own menu: it is an entry of the menu underneath, at the place they gave it |
+
+**What is out of a menu is blocked from it**: a Block from the menu to a widget the menu underneath has, or in a member's own to an entry of it (`listed.js`, `leftOut`).
 
 **What stands around every menu** is under `@LeftMenuFrame`: five places, each an entity that holds one app. The member's own profile, shown under their own name (`@LeftMenuFrameProfile`); the big button, for a member and for a visitor (`@LeftMenuFrameButton`, `@LeftMenuFrameVisitorsButton`); the second button, for every member who may open its app (`@LeftMenuFrameSecondButton`); and what folds the menu to its icons (`@LeftMenuFrameFold`). Place another app under one, and it stands there on every site.
 

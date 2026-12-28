@@ -30,9 +30,9 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
       : w[0] === '#' ? tag === w.slice(1) || new RegExp('(^|[^a-z0-9])' + w + '(?![a-z0-9])').test(text)
       : new RegExp('(^|[^\\p{L}\\p{N}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'u').test(text));
   }
-  // What is left out of For You and of Trending: an intent that references one of the entities under @NotInTheFeed. What the site works by (a skill, a loop, a rule) and what
+  // What is left out of For You and of Trending: an intent that references one of the entities blocked from @feed. What the site works by (a skill, a loop, a rule) and what
   // somebody is to do (a task) are there for whoever looks for them, and tell a reader nothing. Following shows all that somebody writes
-  const leftOut = async () => (await entities.under(q, await born.idOf(q, 'NotInTheFeed'))).map(x => x.id);
+  const leftOut = async () => { const feed = Number(await born.idOf(q, 'feed')); return [...(await entities.blocked(q, [feed])).get(feed)]; };
   const TELLS = (p, out) => `NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = ${p}.id AND o.entity_in = ANY(${out}) AND o.entity_out IS NULL AND o.intent_out IS NULL)`;
   const IS_OPEN = (p, limits) => OPEN.replace(/\bp\.id\b/g, p + '.id').replace('$L', limits);
   const MEANT = `(l.type <> ${social.TYPE.repost} OR l.creator = l.entity_in)`;      // of the pins only a member's own: a repost (social.js)

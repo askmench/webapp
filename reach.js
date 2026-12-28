@@ -49,10 +49,6 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
   // Everyone in a space they run or on a list they made, themselves, and for an administrator anybody: whoever writes to
   // people has made or administers the list they are on. Gives what says it of one entity ({ id, creator })
   const mayWrite = async me => { const p = await spaces.now(), how = await spaces.of(me); return s => N(s.id) === N(me.id) || how.boss || (p.byId.has(N(s.id)) ? how.runs.has(N(s.id)) : N(s.creator) === N(me.id)); };
-  // Who an entity stands for: a space, the people it lists, its own and those of the spaces under it (the spaces above may open the intent, and
-  // are not written to); any other entity, itself and who is placed under it
-  const standsFor = async (id, only = false) => (await spaces.now()).byId.has(N(id)) ? new Set([...await spaces.readers([id], { only })].filter(([, how]) => how !== 'above').map(([x]) => x))
-    : new Set([N(id), ...(await mench.links(q, { type: spaces.IN, entity_in: id, entity_out: mench.SOME, alone: true }, 'entity_out')).map(r => N(r.entity_out))]);
 
   /* ---------- what a member stopped ---------- */
   // what: 'all', a kind's key ('loops'), or one sender: 'i123' (an intent: a loop) or 'e456' (an entity: a list)
@@ -174,5 +170,5 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
     const [s] = t.TextStopped ? await mench.links(q, { type: INCLUDE, entity_in: t.TextStopped, entity_out: mench.SOME, alone: true }, 'count(*)::int AS n') : [{ n: 0 }];
     return { arrived: rows.filter(r => arrived(r.value)).reduce((a, r) => a + r.n, 0), lost: rows.filter(r => !arrived(r.value)).map(r => ({ said: r.value, n: r.n })), stopped: s.n };
   }
-  return { mayWrite, standsFor, chosen, choose, token, read, page, never, held, heldOf, gone, silent, returned, tally, textHeld, textStop, textSaid, textFate, textFails, texts, SAYS, LIST, WHY };
+  return { mayWrite, standsFor: spaces.standsFor, chosen, choose, token, read, page, never, held, heldOf, gone, silent, returned, tally, textHeld, textStop, textSaid, textFate, textFails, texts, SAYS, LIST, WHY };
 };

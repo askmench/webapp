@@ -12,13 +12,15 @@
 'use strict';
 const mench = require('../ledger');
 const born = require('../born'), ledgerOrder = require('../ledgerorder'), pub = require('../publish'), { made } = require('../memory');
-const { MENTION, NEXT, FOLLOW } = require('../ids');
+const { MENTION, NEXT, FOLLOW, BLOCK } = require('../ids');
 const { INPUTS_NOTHING, INPUTS_ENTITY, INPUTS_INTENT, INPUTS_TWO_INTENTS, INPUTS_BOTH, INPUTS_EITHER } = require('../ids');
 const Sx = require('../say');
 const { opens, refused, may, mayAll } = require('../rights'), { MENUS, KEYS, ROWS } = require('../menus');
-const { for$, isRef } = require('../listed');
+const { for$, isRef, leftOut } = require('../listed');
 
 module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null }) => {      // parts: what the other functions of an app are read from; said: the apps whose page is said on the ledger (saidapp.js)
+  // An app that is hidden from everybody but an administrator is blocked from @apps, as whatever a list leaves out is: `u` names the app
+  const HIDDEN = `EXISTS (SELECT 1 FROM mench.links x WHERE ${leftOut('x', APPS_HOME)} AND x.entity_out = u.id)`;
   // What an app asks for when it opens: the lists under @AppInputs, each an entity on the ledger. An app under one of them is
   // opened with that: one entity, one intent, two intents, an intent and an entity, or either an intent or an entity.
   const INPUTS = { [INPUTS_NOTHING]: '', [INPUTS_ENTITY]: 'entity', [INPUTS_INTENT]: 'intent', [INPUTS_TWO_INTENTS]: 'intent intent', [INPUTS_BOTH]: 'intent entity', [INPUTS_EITHER]: 'intent|entity' };
@@ -47,10 +49,10 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   const KINDS = { workspaces: 'space', members: 'person' };      // a space its reader opens; somebody who is a member (fit, server.js)
   // They are read with what the ledger says of each: { id, handle, name, cover, about, on: { intent, entity }, needs: an id, only, asks: it opens on something or not at all, members, gated }
   const opensOn = () => made('the apps that open on an intent or an entity', async () => {
-    const all = [...new Set([...stand.on.intent.keys(), ...stand.on.entity.keys()])].filter(b => howOf(b)), lists = await born.idsOf(q, [...all, ...Object.keys(ROWS), 'RequireMemberApps', 'HiddenApp', 'HiddenApps', ...Object.keys(KINDS)]), of = new Map(all.map(b => [Number(lists[b]) || 0, b]));
+    const all = [...new Set([...stand.on.intent.keys(), ...stand.on.entity.keys()])].filter(b => howOf(b)), lists = await born.idsOf(q, [...all, ...Object.keys(ROWS), 'RequireMemberApps', ...Object.keys(KINDS)]), of = new Map(all.map(b => [Number(lists[b]) || 0, b]));
     const kinds = new Map(Object.entries(KINDS).map(([b, kind]) => [Number(lists[b]), kind]));
     const under = id => `EXISTS (SELECT 1 FROM mench.links x WHERE x.entity_in = ${Number(id) || 0} AND x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL)`;
-    const rows = await mench.entities(q, { id: [...of.keys(), ...Object.keys(ROWS).map(b => Number(lists[b]))].filter(Boolean) }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, ${under(lists.requirememberapps)} AS members, ${under(lists.hiddenapp)} OR ${under(lists.hiddenapps)} AS hidden, EXISTS (SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated`, 'lower(u.name)'), handleOf = b => (rows.find(r => Number(r.id) === Number(lists[b])) || {}).handle;
+    const rows = await mench.entities(q, { id: [...of.keys(), ...Object.keys(ROWS).map(b => Number(lists[b]))].filter(Boolean) }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, ${under(lists.requirememberapps)} AS members, ${HIDDEN} AS hidden, EXISTS (SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated`, 'lower(u.name)'), handleOf = b => (rows.find(r => Number(r.id) === Number(lists[b])) || {}).handle;
     return new Map(rows.filter(r => of.has(Number(r.id)) && !r.hidden && isOpen(of.get(Number(r.id)))).map(r => { const b = of.get(Number(r.id)), { intent, entity } = stand.on, at = to => (to ? spelled(to, b, handleOf) : undefined);
       return [Number(r.id), { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, on: { intent: at(intent.has(b) && (APP_OPEN[b] || ON.intent(b))), entity: at(entity.has(b) && ON.entity(b)) }, needs: intent.get(b) || 0, only: b === 'sheet' ? 'sheet' : kinds.get(entity.get(b)) || '', asks: howOf(b) === 'inside', members: !!r.members, gated: r.gated ? b : '' }]; }));
   });
@@ -121,10 +123,10 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
         ARRAY(SELECT ${born.BORN('g')} FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.intent_in IS NULL AND x.intent_out IS NULL) AS groups,
         ARRAY(SELECT g.name FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' ORDER BY x.id LIMIT 1) AS powers,
         ARRAY(SELECT x.entity_in FROM mench.links x WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS ids,
-        EXISTS (SELECT 1 FROM mench.links x JOIN mench.links gx ON gx.entity_out = x.entity_in AND gx.entity_in = $3 AND gx.type = ${pub.INCLUDE} AND gx.intent_in IS NULL AND gx.intent_out IS NULL
+        ${HIDDEN} AS hidden, EXISTS (SELECT 1 FROM mench.links x JOIN mench.links gx ON gx.entity_out = x.entity_in AND gx.entity_in = $3 AND gx.type = ${pub.INCLUDE} AND gx.intent_in IS NULL AND gx.intent_out IS NULL
           WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS connector
       FROM mench.links l JOIN mench.entities u ON u.id = l.entity_out
-      WHERE l.entity_in = $1 AND l.type = ${pub.INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL AND u.id <> $1      -- placed under @apps: another kind of link (a site that blocks @apps from its menu) is not
+      WHERE l.entity_in = $1 AND l.type = ${pub.INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL AND u.id <> $1      -- placed under @apps: another kind of link is not
         AND NOT EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_out = u.id AND c.entity_in = ANY($2))         -- a person listed under @apps is not an app
       ORDER BY lower(u.name)`, [APPS_HOME, [EMAIL, PHONE], (await born.idOf(q, 'ConnectorGroups')) || 0]);
     const talks = new Map((await ai.apps()).map(a => [a.id, a]));                       // the AI apps: live where this code can speak to them, or need no key of their own
@@ -141,7 +143,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
         status = stand.group.get(r.born) || (how || speaks ? 'live' : ''), live = status === 'live', power = (r.powers || [])[0] || '';      // the superpower it needs, by the name the ledger gives it today
       // a page's address is the handle of its app, as the ledger spells it today
       return { id: Number(r.id), born: r.born, handle: r.handle, name: r.name, cover: r.cover, about: r.about, status, href: !live ? '' : r.born === 'home' ? '/' : paged ? '/' + r.handle.toLowerCase() : bot ? '/@' + r.handle : '', power, ai: !!bot || undefined, tab: (live && how === 'tab') || undefined,      // tab: a part of another app, which its address leads to
-        hidden: r.groups.some(g => /^hiddenapps?$/.test(g)), members: r.groups.includes('requirememberapps'), featured: featured.get(Number(r.id)) || 0, scheduled: r.groups.includes('cronjobs'),      // featured: its place on @FeaturedApps, from 1
+        hidden: r.hidden === true, members: r.groups.includes('requirememberapps'), featured: featured.get(Number(r.id)) || 0, scheduled: r.groups.includes('cronjobs'),      // featured: its place on @FeaturedApps, from 1
         inputs: INPUTS[(r.ids || []).map(Number).find(id => INPUTS[id] !== undefined)] || '',
         // where the app opens once it has what it asks for: an address with {intent} or {entity} in it, or what the page does with them
         open: !live || paged ? '' : bot ? 'ask:{intent}' : APP_OPEN[r.born] || '' }; })
@@ -172,7 +174,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     const here = me && !me.viaKey ? me : null, { short, from } = reading();
     const [own, services, models, known, again] = await Promise.all([apps(site, me), from('connector', () => parts.services(me)), from('connector', () => parts.models(here)), here ? from('skill', () => parts.skills(here)) : null, me ? from('loop', () => parts.loops(me)) : null]);
     const all = joined([own.apps.filter(a => a.status !== 'live' || a.href || a.open).map(a => ({ ...a, does: ['view'] })), connectors(services, models), ((known && known.skills) || []).map(asSkill(me)), (again || []).map(asLoop(me))]);
-    return { ok: true, admin: own.admin, connects: !!(services && services.may), short: short.size ? [...short] : undefined, loading: (known && known.loading) || undefined, groups: (services && services.groups) || [],
+    return { ok: true, admin: own.admin, blocks: own.admin ? BLOCK : undefined, connects: !!(services && services.may), short: short.size ? [...short] : undefined, loading: (known && known.loading) || undefined, groups: (services && services.groups) || [],
       spaces: (known && known.spaces) || [], listings: (known && known.listings) || [], tags: (known && known.tags) || [], kind: (known && known.kind) || undefined, apps: all };
   }
   const count = async (site, me) => (await store(site, me)).apps.filter(listed).length;

@@ -431,7 +431,7 @@ async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = 
     return rows.slice(0, SUGGESTS.shown).map(u => ({ sign: '@', name: u.handle, title: u.name || '', cover: u.cover || '' }));
   }
   const find = (where, args) => q(`SELECT p.hashtag, ${TITLE('p.body')} AS title FROM (SELECT p.id, p.creator, p.hashtag, p.body, lower(p.hashtag) = $1 AS exact FROM mench.intents p WHERE ${where} ORDER BY exact DESC, length(p.hashtag), p.hashtag LIMIT ${SUGGESTS.weighed}) p
-      WHERE ${openSql.replace('$L', '$2')} OR p.creator = $3 ORDER BY p.exact DESC, length(p.hashtag), p.hashtag LIMIT ${SUGGESTS.shown}`, [s, limits, me ? me.id : 0, ...args]);
+      WHERE (${openSql.replace('$L', '$2')} OR p.creator = $3)${among} ORDER BY p.exact DESC, length(p.hashtag), p.hashtag LIMIT ${SUGGESTS.shown}`, [s, limits, me ? me.id : 0, ...args]);
   const rows = await find(`lower(p.hashtag) LIKE $4`, [begins]);
   if (rows.length < SUGGESTS.shown && s.length >= 2) rows.push(...await find(`to_tsvector('simple', mench.words(p.hashtag) || ' ' || lower(p.hashtag) || ' ' || coalesce(${TITLE_INDEXED('p.body')}, '')) @@ to_tsquery('simple', $4)
       AND lower(${TITLE('p.body')}) LIKE $5 AND NOT lower(p.hashtag) LIKE $6`, [s + ':*', holds, begins]));

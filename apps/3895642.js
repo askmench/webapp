@@ -9,12 +9,12 @@ module.exports = ({ T, ai, followTypes, members, q, social }) => {
   // Who to follow. The AI apps come first, in the ledger's order, since following one is how a member connects it. After
   // them, people: active members rated by how many follow them and how much they write, and, for a member, by how close
   // they are to that member: followed by the people the member follows, and written by the authors of the intents the member
-  // liked, saved, replied to or walked through. Never the reader, never someone they follow already.
+  // liked, saved, replied to or walked through. Never the reader, never someone they follow already, and nobody they muted or blocked, or who blocked them.
   //   the list at the foot of the menu: ten, drawn by lot each time it is asked for, the better rated the more likely,
   //     so a member almost never sees the same people twice; whoever was shown twice and not followed gives way to the rest
   //   the page: the same people by rating, best first, fifty at a time as the reader scrolls, 250 at the most
   async function tofollow(site, me, at) {
-    const mine = me ? me.id : 0, IMP = social.TYPE.listedEntity;
+    const mine = me ? me.id : 0, IMP = social.TYPE.listedEntity, away = await social.hidden(me);
     const followed = new Set(mine ? (await mench.links(q, { type: social.TYPE.follow, entity_out: mine, alone: true }, 'entity_in')).map(r => Number(r.entity_in)) : []);
     // followers are counted as a profile counts them: every kind of follow link that points at the entity
     const FOLLOWERS = `(SELECT coalesce(sum((u.stats->>t::text)::bigint), 0) FROM unnest($3::bigint[]) t)`, kinds = await followTypes(false);
@@ -28,9 +28,9 @@ module.exports = ({ T, ai, followTypes, members, q, social }) => {
     const more = extra.length ? await q(`SELECT u.id, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about, ${FOLLOWERS.replace('$3', '$4')} AS followers, 0 AS intents FROM mench.entities u
       WHERE u.id = ANY($1) AND EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $2 AND a.entity_in = ANY($3::bigint[]) AND a.entity_out = u.id AND a.intent_in IS NULL AND a.intent_out IS NULL)`, [extra, pub.INCLUDE, await members(), kinds]) : [];
     // (an AI command is referenced in an intent, beside an AI app: it is nobody to follow)
-    const bots = (await ai.apps()).filter(a => !a.command && !a.beside && !followed.has(a.id)).map(a => ({ id: a.id, handle: a.handle, name: a.name, cover: a.cover, about: String(a.about || '').split('\n')[0], ai: true, connectable: !!a.service }));
+    const bots = (await ai.apps()).filter(a => !a.command && !a.beside && !followed.has(a.id) && !away.has(a.id)).map(a => ({ id: a.id, handle: a.handle, name: a.name, cover: a.cover, about: String(a.about || '').split('\n')[0], ai: true, connectable: !!a.service }));
     const botIds = new Set((await ai.apps()).map(a => a.id));
-    const people = [...pool, ...more].filter(r => Number(r.id) !== mine && !followed.has(Number(r.id)) && !botIds.has(Number(r.id)))
+    const people = [...pool, ...more].filter(r => Number(r.id) !== mine && !followed.has(Number(r.id)) && !away.has(Number(r.id)) && !botIds.has(Number(r.id)))
       .map((r, i) => ({ id: Number(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: r.about || '', followers: Number(r.followers), rate: (i < pool.length ? 1 - i / (pool.length + 1) : 0.05) + (near.get(Number(r.id)) || 0) / 10 }));
     // a real photo as a profile picture counts heavily: an icon or an emoji in its place does not
     const photo = c => /^https:\/\/\S+$/.test(String(c || '').trim()) || /^@[A-Za-z0-9]{1,55}$/.test(String(c || '').trim());

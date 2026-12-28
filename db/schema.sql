@@ -142,6 +142,7 @@ CREATE INDEX links_member    ON mench.links (entity_out, entity_in)   WHERE enti
 CREATE INDEX links_under     ON mench.links (entity_in, num)        WHERE entity_out IS NOT NULL;  -- everyone under an entity; find an entity by a blind index (email, API key)
 CREATE INDEX links_by        ON mench.links (creator, id DESC);                                -- the links an entity made, newest first
 CREATE INDEX links_contact   ON mench.links (entity_in, value)       WHERE entity_in IN (3288, 4783) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL;  -- a member by an email or a phone number (@EmailAddress, @Phone)
+CREATE INDEX links_left_out  ON mench.links (entity_in, intent_in)   WHERE type IN (26600, 43514);  -- the intents that say who must not read them (Excludes All, Excludes Any)
 CREATE INDEX links_dated     ON mench.links (left(value, 10), intent_in) WHERE entity_out IS NULL AND intent_out IS NULL AND value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}';  -- the links whose value is a date, by their day, for the calendar
 
 -- Search, on PostgreSQL's own text indexes. mench.words() gives the words inside a name ("AtlasCamp2025" is "atlas camp 2025").

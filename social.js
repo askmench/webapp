@@ -137,6 +137,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
       const [u] = await mench.entities(run, { named: String(body.entity || '').replace(/^@/, '') }, 'id, handle');
       if (!u) throw new Say(Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists"));
       if (N(u.id) === me.id) throw new Say(Sx('SayThatIsYou', "That is you"));
+      if (verb === 'block') hiddenMemo.delete(N(u.id));      // it holds for the other too, from now on
       if (verb === 'acceptMessages') {                      // @MessageAccepted says it of the member, its number whose messages
         const has = (await mench.links(run, { type: INCLUDE, entity_in: accepted, alone: true, entity_out: me.id, num: u.id }, 'l.id')).map(x => x.id), on = want === null ? !has.length : want;
         if (on && !has.length) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: accepted, entity_out: me.id, num: u.id }); else if (!on) await voidAll(run, site, me, has);
@@ -185,17 +186,22 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
     }
     return out;
   }
-  // The entities this member does not want to hear from (muted or blocked), and the ones who blocked the member.
-  async function hidden(me) {
-    if (!me) return new Set();
-    const m = hiddenMemo.get(me.id);
-    if (m && Date.now() - m.at < 20000) return m.set;
-    const rows = await mench.links(q, { alone: true, if: '((type = ANY(:x) AND entity_out = :me) OR (type = :block AND entity_in = :me))', given: { x: [TYPE.mute, TYPE.block], me: me.id, block: TYPE.block } }, 'CASE WHEN entity_out = :me THEN entity_in ELSE entity_out END AS id');
-    const set = new Set(rows.map(r => N(r.id)));
+  // Whom this member does not want to hear from: `heard`, everyone they muted or blocked and everyone who blocked them; `met`, those of them where one of the two blocked the other
+  async function apart(me) {
+    if (!me) return { heard: new Set(), met: new Set() };
+    const m = hiddenMemo.get(me.id); if (m && Date.now() - m.at < 20000) return m;
+    const rows = await mench.links(q, { alone: true, if: '((type = ANY(:x) AND entity_out = :me) OR (type = :block AND entity_in = :me))', given: { x: [TYPE.mute, TYPE.block], me: me.id, block: TYPE.block } }, 'type, CASE WHEN entity_out = :me THEN entity_in ELSE entity_out END AS id');
+    const now = { at: Date.now(), heard: new Set(rows.map(r => N(r.id))), met: new Set(rows.filter(r => N(r.type) === TYPE.block).map(r => N(r.id))) };
     if (hiddenMemo.size > 2000) hiddenMemo.clear();
-    hiddenMemo.set(me.id, { at: Date.now(), set });
-    return set;
+    hiddenMemo.set(me.id, now);
+    return now;
   }
+  const hidden = async me => (await apart(me)).heard;
+  /* Every list asks one of these two, as SQL that goes on a question. What somebody wrote is out of the lists of whoever muted them, and of either where one blocked the other
+     (`by`: who wrote it). Somebody is out of the lists of people where one of the two blocked the other, but for whoever types their handle whole: that is how a block is found again */
+  const unheard = async (me, by = 'p.creator') => { const { heard } = await apart(me); return heard.size ? ` AND ${by} <> ALL('{${[...heard].join(',')}}'::bigint[])` : ''; };
+  const unmet = async (me, u = 'u', typed = '') => { const { met } = await apart(me), whole = String(typed || '').trim().replace(/^@/, '').toLowerCase();
+    return met.size ? ` AND (${u}.id <> ALL('{${[...met].join(',')}}'::bigint[])${/^[a-z0-9]{1,55}$/.test(whole) ? ` OR lower(${u}.handle) = '${whole}'` : ''})` : ''; };
   /* Before an intent is published: what it may name with a #. Not an intent of somebody who blocked its writer, and not an intent that is
      not open to its writer. A reply is such a reference, and it would stand among the replies its readers see. Named by its number whoever it is kept to, an intent would tell its hashtag, and its first line where it is a choice of a task. `of`: the intent the words are of already (one that is being changed, or copied): what that one names stays. */
   async function guard(me, text, of = null) { const [no] = await shut(me, text, of); if (no) throw new Say(no.why); }
@@ -257,5 +263,5 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
   }
   let accepted = 0;                                          // @MessageAccepted, once the server has found it on the ledger
   const found = at => { accepted = N(at.accepted) || 0; };
-  return { TYPE, REPOSTED, found, welcome, ON_INTENT, nextNum, seen, loaded, listed, SELF, PUBLIC_REPLIES, act, mine, kin, around, hidden, guard, shut, report, reports };
+  return { TYPE, REPOSTED, found, welcome, ON_INTENT, nextNum, seen, loaded, listed, SELF, PUBLIC_REPLIES, act, mine, kin, around, apart, hidden, unheard, unmet, guard, shut, report, reports };
 };

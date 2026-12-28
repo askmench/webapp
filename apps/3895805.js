@@ -11,7 +11,6 @@
 //                             (apps/44403.ai.js, readDraft)
 //   @GenieGuestReplies        a feature: a guest's message about a property Genie is on for is read, matched to a skill of
 //                             the space and answered in a draft (apps/7704294.js)
-//   @AIFeatureOff             what a member's link for a feature points to once they turned that feature off
 //   @DefaultAI                the member's default AI (below)
 //
 // Default AI: "Auto is something that automatically routes to certain models based on logic. Default is something that, when it's
@@ -29,11 +28,11 @@
 // A feature too says of a member who does it for them, as @AIAppBudget says what an app may cost them (harness.js): the feature,
 // the member, and as its number who does it. The newest stands:
 //   nothing at all    the feature is off
+//   a Block           they turned it off by hand: whoever is left out of a feature is blocked from it, and then nobody does it for them, asked by hand or not
 //   @Auto             the lowest cost of their models that is good enough for it, chosen by @Auto's rules each time
 //                     (apps/5705432.js): what a feature is turned on with, until they choose somebody
 //   @DefaultAI        whoever their Default AI is at that moment
 //   an AI app         whichever model it answers with; or one version of an app
-//   @AIFeatureOff     turned off by hand
 //
 // The one rule for what is on: nothing runs by itself until its member turns it on. Until that day the hashtag and the entities of
 // a draft were on from the first connection, done by the newest and dearest model connected: a hashtag cost half a cent and came
@@ -46,7 +45,7 @@
 'use strict';
 const mench = require('../ledger');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
-const { INCLUDE } = require('../ids');
+const { INCLUDE, BLOCK } = require('../ids');
 const skill = require('../skills').reads({ SuggestAHashtagThatSaysWhatANoteIsFor: { needs: 'words', holds: ['"intent"', '"hashtag"'], both: true } });      // what a model is told, as the ledger has it
 const N = Number;
 
@@ -55,20 +54,19 @@ const FEATURES = [{ handle: 'PostHashtagSuggestion', writes: 'hashtag' }, { hand
 // How good a model each needs, in percent of the best its member connected: the value of the link that places it in @AIFeatures. With none there, what a usual intent needs
 const GOOD = require('../numbers').choices('AIFeatures'), USUAL = require('../numbers')({ share: 'PercentOfTheBestForAUsualIntent' });
 // each, by the handle it was born with: what the code looks them up by
-const BORN = { list: 'aifeatures', off: 'aifeatureoff', auto: 'auto', dflt: 'defaultai', hashtag: 'posthashtagsuggestion', refs: 'postreferencesuggestion', genie: 'genieguestreplies' };
+const BORN = { list: 'aifeatures', auto: 'auto', dflt: 'defaultai', hashtag: 'posthashtagsuggestion', refs: 'postreferencesuggestion', genie: 'genieguestreplies' };
 
 /* Who does a feature for a member. Fixed rules, no AI:
-     chosen     the entity the feature last named for them (an id), or 0 where they never turned it on
-     offId      @AIFeatureOff
+     chosen     the entity the feature last named for them (an id), or 0 where it is off
      dfltId     @DefaultAI, and `dflt` what the member chose as their Default AI (an id), or 0
      connected  their connections, one for each AI app: [{ app, conn }] (conn: the id of the connection's entity, so the oldest is the lowest)
      versions   the versions of those apps, by the id of the entity that stands for each: Map(id → { app, model })
-   Returns null where nobody does (never turned on, turned off, or no AI app connected), or
+   Returns null where nobody does (off, or no AI app connected), or
      { app, model, version, how }   model '' means whichever model that app answers with today;
                                     how: 'chosen', 'default' (their Default AI), or 'auto': @Auto's rules choose, and
                                     also where what they chose is gone: an app disconnected since, a version no longer listed */
-function doer({ chosen = 0, offId = 0, dfltId = 0, dflt = 0, connected = [], versions = new Map() }) {
-  if (!connected.length || !chosen || (offId && N(chosen) === N(offId))) return null;
+function doer({ chosen = 0, dfltId = 0, dflt = 0, connected = [], versions = new Map() }) {
+  if (!connected.length || !chosen) return null;
   const app = connected.find(c => N(c.app) === N(chosen)), v = versions.get(N(chosen));
   if (app) return { app: N(app.app), model: '', version: 0, how: 'chosen' };
   if (v && v.model && connected.some(c => N(c.app) === N(v.app))) return { app: N(v.app), model: String(v.model), version: N(chosen), how: 'chosen' };
@@ -140,13 +138,13 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
   async function doerOf(me, born) {
     const at = await ids(), feature = at[born]; if (!me || !feature) return null;
     const picks = await chosenBy(me, [feature, at[BORN.dflt]].filter(Boolean)), chosen = picks.get(feature) || 0; if (!chosen) return null;
-    const conns = await connectedOf(me), d = doer({ chosen, offId: at[BORN.off] || 0, dfltId: at[BORN.dflt] || 0, dflt: picks.get(at[BORN.dflt]) || 0, connected: conns.map(c => ({ app: c.app.id, conn: c.conn })), versions: versionMap(conns) });
+    const conns = await connectedOf(me), d = doer({ chosen, dfltId: at[BORN.dflt] || 0, dflt: picks.get(at[BORN.dflt]) || 0, connected: conns.map(c => ({ app: c.app.id, conn: c.conn })), versions: versionMap(conns) });
     return d ? { ...d, share: shareOf(born), app: d.app ? conns.find(c => c.app.id === d.app).app : null } : null;
   }
   // which of the features the New window asks are on for a member (FEATURES, writes): read with the member at every page, so it is one question to the ledger
   async function writing(me) {
     const at = await ids(), of = FEATURES.filter(f => f.writes && at[f.handle.toLowerCase()]), picks = await chosenBy(me, of.map(f => at[f.handle.toLowerCase()]));
-    return of.filter(f => { const to = picks.get(at[f.handle.toLowerCase()]); return to && to !== at[BORN.off]; }).map(f => f.writes);
+    return of.filter(f => picks.get(at[f.handle.toLowerCase()])).map(f => f.writes);
   }
   // the member's Default AI: null with no AI app connected, or { app: the app as ai.js has it, model, version, how, handle, name }
   // (handle and name: of the version where they chose one, else of the app)
@@ -159,7 +157,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     return { ...d, app, handle: v ? v.handle : app.handle, name: v ? v.name : app.name };
   }
   // whether a member turned a feature off by hand: then not even a question of their own is answered through it (ai.js, feature)
-  async function isOff(me, born) { const at = await ids(), feature = at[born]; if (!me || !feature || !at[BORN.off]) return false; return (await chosenBy(me, [feature])).get(feature) === at[BORN.off]; }
+  async function isOff(me, born) { const feature = (await ids())[born]; return !!me && !!feature && (await mench.links(q, { type: BLOCK, entity_in: feature, entity_out: me.id, alone: true }, '1', '', 1)).length > 0; }
   // what AI Settings shows: the list, its features with what the member chose for each, and who can do them
   async function shown(me) {
     const at = await ids(); if (!me || !at[BORN.list]) return null;
@@ -174,7 +172,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
       default: du ? { handle: du.handle, name: du.name || du.handle, cover: du.cover, about: du.about, to: dflt && dflt.how === 'chosen' ? dflt.handle : '', now: dflt ? { handle: dflt.handle, name: dflt.name, app: dflt.app.handle, first: dflt.how === 'first' } : null } : null,
       features: feats.map(u => {
         const pick = chosen.get(N(u.id)) || 0, a = autos.get(shareOf(of(u).handle));
-        const d = doer({ chosen: pick, offId: at[BORN.off] || 0, dfltId: at[BORN.dflt] || 0, dflt: dfltId, connected: conns.map(c => ({ app: c.app.id, conn: c.conn })), versions: vmap });
+        const d = doer({ chosen: pick, dfltId: at[BORN.dflt] || 0, dflt: dfltId, connected: conns.map(c => ({ app: c.app.id, conn: c.conn })), versions: vmap });
         // `to`: '' is @Auto, which a feature is turned on with; else the handle of who they chose
         const to = !d || d.how === 'auto' ? '' : d.how === 'default' ? du.handle : d.version ? vmap.get(d.version).handle : conns.find(c => c.app.id === d.app).app.handle;
         return { handle: u.handle, name: u.name || u.handle, cover: u.cover, about: u.about, key: mine.get(N(u.id)) || '', on: !!d, to, good: Math.round(shareOf(of(u).handle) * 100), auto: a ? { name: a.name, cost: a.cost } : null, did: done.get(N(u.id)) || null };
@@ -183,7 +181,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
       choices: [...conns].sort((a, b) => (dflt && b.app.id === dflt.app.id ? 1 : 0) - (dflt && a.app.id === dflt.app.id ? 1 : 0) || a.conn - b.conn).map(c => ({ app: { handle: c.app.handle, name: c.app.name, cover: c.app.cover || '' }, versions: c.versions.map(v => ({ handle: v.handle, name: v.name })) })) };
   }
   // A member's choice for one feature: { feature, to } with `to` '' (on, and @Auto chooses who does it), 'off', or the handle
-  // of @DefaultAI, of an AI app they connected or of one of its versions. The link before it is voided.
+  // of @DefaultAI, of an AI app they connected or of one of its versions. The link before it is voided, and off is a Block.
   async function set(site, me, body) {
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids(), want = String(body && body.feature || '').replace(/^@/, '').toLowerCase().slice(0, 60);
@@ -191,10 +189,10 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     const isDefault = !!fu && N(fu.id) === N(at[BORN.dflt]);      // Default AI is set the same way: who it is, or '' for the AI app connected first again. It is never off
     if (!fu || !(isDefault || FEATURES.some(f => at[f.handle.toLowerCase()] === N(fu.id)))) throw new Say(Sx('SayThatIsNotAnAIFeature0se4', "That is not an AI feature"));
     const typed = String(body.to ?? '').replace(/^@/, '').trim().slice(0, 60);
-    let to = 0;
-    if (isDefault && typed.toLowerCase() === 'off') throw new Say(Sx('SayYourDefaultAIModelIsOneOfTheAIModelsYouConne6kjm', "Your default {AI model} is one of the {AI models} you connected: choose which"));
+    let to = 0; const off = typed.toLowerCase() === 'off';
+    if (isDefault && off) throw new Say(Sx('SayYourDefaultAIModelIsOneOfTheAIModelsYouConne6kjm', "Your default {AI model} is one of the {AI models} you connected: choose which"));
     const [du] = at[BORN.dflt] ? await mench.entities(q, { id: at[BORN.dflt] }, 'handle') : [];
-    if (typed.toLowerCase() === 'off') { to = at[BORN.off] || 0; if (!to) throw new Say(Sx('SayAIFeaturesAreNotReadyOnThisMenchYet6gnn', "AI features are not ready on this {Mench} yet")); }
+    if (off) { /* nobody does it */ }
     else if (typed && !isDefault && du && typed.toLowerCase() === du.handle.toLowerCase()) to = at[BORN.dflt];
     else if (typed) {
       const conns = await connectedOf(me), low = typed.toLowerCase();
@@ -202,16 +200,16 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
       if (!app && !v) throw new Say(Sx('SayChooseAnAIModelYouHaveConnectedOrOneOfItsVer9xhv', "Choose {an AI model} you have connected, or one of its {versions}"));
       to = app ? app.app.id : N(v.id);
     }
-    if (!to && !isDefault) {                                // turned on, with nobody chosen
+    if (!to && !isDefault && !off) {                        // turned on, with nobody chosen
       if (!(await connectedOf(me)).length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItDoesThi1c8m', "Connect {an AI model} with your own key first: it does this for you"));
       to = at[BORN.auto] || 0; if (!to) throw new Say(Sx('SayAIFeaturesAreNotReadyOnThisMenchYet6gnn', "AI features are not ready on this {Mench} yet"));
     }
     return write(async run => {
-      const had = await mench.links(run, { type: INCLUDE, entity_in: fu.id, alone: true, entity_out: me.id }, 'l.id, l.num', 'l.id');
-      if (to ? had.length === 1 && N(had[0].num) === to : !had.length) return { ok: true, chains: 0, feature: fu.handle };
+      const had = await mench.links(run, { type: [INCLUDE, BLOCK], entity_in: fu.id, alone: true, entity_out: me.id }, 'l.id, l.type, l.num', 'l.id'), says = off ? { type: BLOCK } : to ? { type: INCLUDE, num: to } : null;
+      if (says ? had.length === 1 && N(had[0].type) === says.type && (N(had[0].num) || 0) === to : !had.length) return { ok: true, chains: 0, feature: fu.handle };
       for (const l of had) await add(run, site, me.id, VOID, { voids: N(l.id) });
-      if (to) await add(run, site, me.id, INCLUDE, { entity_in: N(fu.id), entity_out: me.id, num: to });
-      return { ok: true, chains: had.length + (to ? 1 : 0), feature: fu.handle };
+      if (says) await add(run, site, me.id, says.type, { entity_in: N(fu.id), entity_out: me.id, num: says.num });
+      return { ok: true, chains: had.length + (says ? 1 : 0), feature: fu.handle };
     });
   }
   // the features there are, by name: said once, as a member connects their first AI app, since none is on until they turn it on

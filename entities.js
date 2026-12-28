@@ -8,11 +8,13 @@
      named(q, handles)     { "taskstatus": entity } by the handle each was born with, in lower case
      under(q, id)          the entities under one, in the order of its followers, each with `value`, what the link that places it says
      tree(q, handle, deep) an entity with `kids`, what stands under it, and under those, `deep` levels down
+     blocked(q, ids)       what each of these lists leaves out, by number: Map(list → Set). What is in a list is placed under it, and what is left out of it is
+                           blocked from it (listed.js, leftOut)
      called(q, ids)        every name each was ever called, today's too: how a word met yesterday still finds it after a rename
    An entity: { id, born, handle, name, cover, about, bio }: `about` is the first line of its description, `bio` all of it. */
 const mench = require('./ledger');
 const born = require('./born'), { UNDER } = require('./ledgerorder');
-const { INCLUDE, ENTITY } = require('./ids');
+const { INCLUDE, ENTITY } = require('./ids'), { leftOut } = require('./listed');
 const N = Number;
 const shaped = r => ({ id: N(r.id), born: String(r.born || ''), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: String(r.bio || '').split('\n')[0], bio: r.bio || '', ...(r.value === undefined ? {} : { value: r.value || '' }) });
 
@@ -36,6 +38,12 @@ async function tree(q, handle, deep = 1) {
   for (let level = [root], d = 0; d < deep && level.length; d++) { const got = await lists(q, level.map(x => x.id)); for (const x of level) x.kids = got.get(x.id); level = level.flatMap(x => x.kids); }
   return root;
 }
+/** @param {Mench.Query} q @param {number[]} ids @returns {Promise<Map<number, Set<number>>>} */
+async function blocked(q, ids) {
+  const out = new Map(ids.map(id => [N(id), new Set()]));
+  if (ids.length) for (const r of await mench.links(q, { if: leftOut('l', 'ANY(:ids::bigint[])'), given: { ids: ids.map(N) } }, 'l.entity_in AS list, l.entity_out AS id')) out.get(N(r.list)).add(N(r.id));
+  return out;
+}
 /** @param {Mench.Query} q @param {number[]} ids @returns {Promise<Map<number, string[]>>} */
 async function called(q, ids) {
   const out = new Map(ids.map(id => [N(id), []]));
@@ -43,4 +51,4 @@ async function called(q, ids) {
     const at = out.get(N(r.id)), name = String(r.name || '').replace(/\s+/g, ' ').trim(); if (at && name) at.push(name); }
   return out;
 }
-module.exports = { named, lists, under, tree, called, shaped };
+module.exports = { named, lists, under, tree, blocked, called, shaped };
