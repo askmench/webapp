@@ -556,5 +556,10 @@
  "LinesOfAnAppShown": 100,
  "ChoicesOfAListInAForm": 500,
  "RecordsLookedUpAtOnce": 40,
- "NightsLookedUpAtOnce": 31
+ "NightsLookedUpAtOnce": 31,
+ "SecondsAFileMayTakeToRead": 20,
+ "LargestFileUnpackedInMB": 60,
+ "LargestFileOfAFolderInMB": 15,
+ "FoldersOfADriveLookedIn": 300,
+ "MinutesBetweenLooksAtAFolder": 5
 }

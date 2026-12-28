@@ -1,4 +1,4 @@
-// App 7694820 on mench.com: Knowledge (@Knowledge), the documents of a repository, kept in step with it.
+// App 7694820 on mench.com: Knowledge (@Knowledge), the documents of a repository or of a folder, kept in step with it.
 // What Mench is, in full: https://mench.com/about
 //
 // A repository a connection brought in is an entity. Its documents become intents that reference it: its context, as anything written
@@ -13,13 +13,17 @@
 //                           asked for; of the repository's intent, the fingerprint of every path with its mark, and only zeros until
 //                           all of it was read
 //
+// A folder of a Drive is the same: what is said of a repository here holds for it.
+//
 // Once a minute (the job @JobKnowledge) one request asks whether the repository moved. Where it did, the documents that changed are
 // read and written again in place, each part that says what it said left as it stands; a new one comes in, and one that is gone is
 // taken off. A reading that a deploy cut off is gone on with the same way: what is missing is what is read. No model is asked anything.
 //
-// What a connector gives for this is its adapter's `documents` (apps/3303.js, for GitHub):
+// What a connector gives for this is its adapter's `documents` (apps/3303.js for GitHub, apps/20144.folder.js for Google Drive):
 //   kind                         the kind of its things that hold documents
-//   at(client, thing)            where the thing stands now, in one request. thing: { full, branch }, as the ledger holds them of it
+//   whole                        such a thing has no branches, and its name is one word of a path (a repository's is two: whose it is, and what it is called)
+//   every()                      how long after a look the next one is, where that is more than a minute
+//   at(client, thing)            where the thing stands now, in as few requests as it takes. thing: { full, branch }, as the ledger holds them of it
 //   list(client, thing, at)      every document in it: { files: [{ path, mark, size, … }], cut }
 //   read(client, thing, file)    the words of one, or null where it is not text
 'use strict';
@@ -89,7 +93,7 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
     const field = f => `(SELECT l.value FROM mench.links l WHERE l.entity_in = ${of(FIELDS[f])} AND l.entity_out = t.id AND l.creator = k.creator AND l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id + 0 DESC LIMIT 1) AS ${f}`;
     for (const c of conns) for (const r of await q(`SELECT t.id, t.handle, ${Object.keys(FIELDS).map(field).join(', ')} FROM mench.links k JOIN mench.entities t ON t.id = k.entity_out
       WHERE k.entity_in = $1 AND k.creator = $2 AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL ORDER BY k.id LIMIT 500`, [of(c.adapter.documents.kind), c.id]))
-      if (r.full && r.branch) out.push({ id: N(r.id), handle: r.handle, full: r.full, branch: r.branch, open: r.seen === 'Public', conn: { id: c.id, handle: c.handle, name: c.name, service: c.service }, D: c.adapter.documents });
+      if (r.full && (r.branch || c.adapter.documents.whole)) out.push({ id: N(r.id), handle: r.handle, full: r.full, branch: r.branch, open: r.seen === 'Public', conn: { id: c.id, handle: c.handle, name: c.name, service: c.service }, D: c.adapter.documents });
     return out;
   }
   // The intents that stand for a repository, all of them or one member's: [{ id, hashtag, title, creator, only, mark, name, thing, since }]
@@ -156,13 +160,13 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
     try {
       const list = mine || await things({ id: root.creator }), t = list.find(x => root.refs.includes(x.id));
       if (!t) { tell({ at: now(), why: Sx('SayItsConnectionIsGoneOrMayNoLongerReadItItIsKe21wz', "Its {connection} is gone, or may no longer read it: it is kept as it stands"), next: now() + 3600000, fails: 0 }); return null; }
-      if (!(root.name + '/').startsWith(t.full + '/')) { const under = root.name.split('/').slice(2).join('/'); root = { ...root, name: t.full + (under ? '/' + under : ''), mark: NONE }; }      // the repository goes by another name now: its intent says that one
+      if (!(root.name + '/').startsWith(t.full + '/')) { const under = root.name.split('/').slice(t.D.whole ? 1 : 2).join('/'); root = { ...root, name: t.full + (under ? '/' + under : ''), mark: NONE }; }      // the repository goes by another name now: its intent says that one
       const did = await step(site, k, root, t);
-      tell({ at: now(), why: '', head: did.head, next: now() + 55000, fails: 0 }); if (!did.same) log('a repository was read: ' + did.read + ' documents written, ' + did.gone + ' taken off, ' + did.n + ' in all');
+      tell({ at: now(), why: '', head: did.head, next: now() + Math.max(55000, (t.D.every ? t.D.every() : 0) - 5000), fails: 0 }); if (!did.same) log('what is kept in step was read: ' + did.read + ' documents written, ' + did.gone + ' taken off, ' + did.n + ' in all');
       return did;
     } catch (e) {
       const fails = (s.fails || 0) + 1; tell({ at: now(), why: e instanceof Say || e.kind ? e.message : Sx('SayItCouldNotBeRead', "It could not be read"), next: now() + Math.min(60, 5 * fails * fails) * 60000, fails });
-      log('a repository could not be read (' + (e.kind || (e instanceof Say ? 'said' : String(e && e.message).slice(0, 160))) + '), to be tried again'); return null;
+      log('what is kept in step could not be read (' + (e.kind || (e instanceof Say ? 'said' : String(e && e.message).slice(0, 160))) + '), to be tried again'); return null;
     } finally { if (claims) await claims.free(key).catch(() => {}); }
   }
   // Every repository somebody added, looked at in its turn: the work of @JobKnowledge. What it did in words, '' where nothing changed
@@ -180,9 +184,9 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
   }
   // What a repository holds, before anything is written: { name, open, folders: [{ under, n, size }] }
   async function holds(me, handle) {
-    const t = (await things(me)).find(x => x.handle.toLowerCase() === String(handle || '').replace(/^@/, '').toLowerCase()); if (!t) throw new Say(Sx('SayThatIsNotARepositoryOfAConnectionOfYours', "That is not {a repository} of {a connection} of yours"));
+    const t = (await things(me)).find(x => x.handle.toLowerCase() === String(handle || '').replace(/^@/, '').toLowerCase()); if (!t) throw new Say(Sx('SayThatIsNotARepositoryOrAFolderOfAConnectionOf7uxs', "That is not {a repository} or a folder of {a connection} of yours"));
     const client = await pms().clientFor(t.conn.id), got = await t.D.list(client, t, await t.D.at(client, t)); if (!got.files.length) throw new Say(Sx('SayHoldsNoDocumentsThisReads1ymw', "{} holds no documents this reads", t.full));
-    return { t, name: t.full, open: t.open, service: t.conn.service, folders: foldersOf(got.files), cut: got.cut, files: got.files };
+    return { t, name: t.full, whole: !!t.D.whole, open: t.open, service: t.conn.service, folders: foldersOf(got.files), cut: got.cut, files: got.files };
   }
   // Added: its intent is written, and what it leads to follows by itself. only: the member or the space it is kept to, 0 for everyone; about: the entity it is added to
   async function add(site, me, body, only, about = 0) {
@@ -192,12 +196,12 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
     if (files.length > MOST.files) throw new Say(Sx('SayHoldsDocumentsAndAtTheMostAreKeptInStepChoos5fz8', "{} holds {} documents, and {} at the most are kept in step: choose one of its folders", name, files.length, MOST.files));
     const root = { id: 0, title: under === './' ? Sx('SayTheDocumentsAtItsTop6rcy', "{}, the documents at its top", t.full) : name.replace(/\/$/, ''), creator: me.id, only, about, name, mark: NONE, refs: [t.id] };
     const res = await write(async run => { if ((await roots(k, { me }, run)).some(r => r.name === name)) throw new Say(Sx('SayIsInYourKnowledgeAlready7f8n', "{} is in your knowledge already", name)); return writeRoot(run, site, k, root, t, NONE, [], files.length); });
-    look(site, k, { ...root, id: N(res.id) }).catch(e => log('a repository was not read: ' + e.message)); stand.set(N(res.id), { n: 0, of: files.length });
+    look(site, k, { ...root, id: N(res.id) }).catch(e => log('what is kept in step was not read: ' + e.message)); stand.set(N(res.id), { n: 0, of: files.length });
     return { ok: true, intent: res.hashtag, files: files.length };
   }
   // removed: its intent first, so nothing of it is told from then on, and then what it led to
   const remove = async (site, k, root) => { const n = await write(async run => { const links = (await mench.links(run, { if: '(intent_in = :root OR intent_out = :root)', given: { root: root.id } }, 'id')).map(r => N(r.id)), [p] = await mench.intents(run, { id: root.id }, 'version');
-    await append(run, site, root.creator, links); if (p) await append(run, site, root.creator, [N(p.version)]); stand.delete(root.id); return links.length + 1; }); sweep(site, k).catch(e => log('what a repository led to is taken off at the next look: ' + String(e && e.message).slice(0, 160))); return n; };
+    await append(run, site, root.creator, links); if (p) await append(run, site, root.creator, [N(p.version)]); stand.delete(root.id); return links.length + 1; }); sweep(site, k).catch(e => log('what it led to is taken off at the next look: ' + String(e && e.message).slice(0, 160))); return n; };
   // how a repository's intent stands, for its page: its documents, their parts and size, and when it was last looked at and last changed
   async function said(root) {
     const [c] = await q(`WITH f AS (SELECT n.intent_out AS id FROM mench.links n WHERE n.intent_in = $1 AND n.type = ${NEXT} AND n.entity_in IS NULL AND n.entity_out IS NULL), p AS (SELECT n.intent_out AS id FROM f JOIN mench.links n ON n.intent_in = f.id AND n.type = ${NEXT} AND n.entity_in IS NULL AND n.entity_out IS NULL)

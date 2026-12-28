@@ -328,7 +328,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       groups: (await groups(at)).map(g => ({ handle: g.handle, born: g.born, name: g.name || g.handle, cover: g.cover || '', about: g.about || '', apps: told.filter(p => p.group === g.handle).map(p => p.handle) })),
       pmss: told.map(p => ({ handle: p.handle, name: p.name, cover: p.cover, about: p.about, group: p.group, connectable: p.asks.length > 0, reads: !!p.adapter, asked: (!p.adapter && p.asked) || undefined, approved: (!p.adapter && p.approved) || undefined, declined: (!p.adapter && p.declined) || undefined, where: p.where, example: (p.adapter && p.adapter.example) || undefined,
         // an app the member signs in to at its maker (a mailbox at Google): the address its maker sends them back to, which its application has to list (none where the sign-in is begun by a question, as at Plaid); how far back it may be asked to go, in days, and whether it reads what is ahead too
-        ...(p.adapter && p.adapter.signin && !p.adapter.signin.some ? { signs: true, returns: p.adapter.signin.begin ? undefined : returnTo(), back: p.adapter.back || undefined, ahead: p.adapter.ahead || undefined, mail: !!(p.adapter.poll && p.adapter.poll.mail) } : {}),
+        ...(p.adapter && p.adapter.signin && !p.adapter.signin.some ? { signs: true, returns: p.adapter.signin.begin ? undefined : returnTo(), back: p.adapter.back || undefined, backFor: (p.asks.find(a => a.key === p.adapter.backFor) || {}).handle, ahead: p.adapter.ahead || undefined, mail: !!(p.adapter.poll && p.adapter.poll.mail) } : {}),
         // a messaging app: how far back its texts and calls may be asked for, and that its numbers can be answered on Mench (apps/3541686.messaging.js)
         ...(p.adapter && !p.adapter.signin && p.adapter.back ? { back: p.adapter.back } : {}), ...(p.adapter && p.adapter.lines ? { lines: p.adapter.lines } : {}),
         // what can be chosen before a preview: every kind its adapter reads but the account itself, which is always brought in
@@ -513,7 +513,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (wrong) throw new Say(wrong);
     // a messaging app also asks how far back its texts and calls are to be brought in: a day, a week or a month
     const days = N(body.back);
-    if (pms.adapter.back && (!pms.adapter.back.includes(days) || !at.pmshowfarback)) throw new Say(BACK());
+    if (goesBack(pms.adapter, creds) && (!pms.adapter.back.includes(days) || !at.pmshowfarback)) throw new Say(BACK());
     if (!tries(me.id, HOUR.tries)) throw new Say(Sx('SayThatIsALotOfTriesInOneHourTryAgainALittleLat1ixg', "That is a lot of tries in one hour. Try again a little later"));
     let token, account;
     try { token = await pms.adapter.issue(creds); account = await pms.adapter.account(pms.adapter.open({ lane: 'connect:' + me.id + ':' + now(), token: token.token })); }
@@ -531,7 +531,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       if (!pms.adapter.keyed) await add(run, site, me.id, INCLUDE, { entity_in: at.pmsaccesstoken, entity_out: id, value: (JSON.stringify({ t: token.token, u: token.until })) });
       await add(run, site, me.id, INCLUDE, { entity_in: at.pmsaccount, entity_out: id, num: blind, value: (account.id + '\n' + oneLine(account.name, 120)) });
       await setPerms(run, site, me.id, at, id, on ? await permsOf(at, on, run) : new Map(), given);
-      if (pms.adapter.back) await add(run, site, me.id, INCLUDE, { entity_in: at.pmshowfarback, entity_out: id, num: days });
+      if (goesBack(pms.adapter, creds)) await add(run, site, me.id, INCLUDE, { entity_in: at.pmshowfarback, entity_out: id, num: days });
       return { id, handle };
     });
     log('[pms] member ' + me.id + ' connected @' + pms.handle + ' as @' + made.handle + ' (entity ' + made.id + ') on site ' + site.id + ', for company ' + company.id + ': ' + ([...given].filter(([, v]) => v !== 'none').map(([k, v]) => k + ' ' + v).join(', ') || 'nothing to read yet'));
@@ -684,6 +684,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // in, and comes back with a code that is exchanged for a token to read with and one to renew it with. Nothing of the
   // account's own password is ever seen. A mailbox also asks how far back to go: a day, a week or a month.
   const BACK = () => Sx('SaySayHowFarBackToGo', "Say how far back to go");
+  // whether it has to be said: of an app that brings in what came since a day, and, where that is only one of the things it can be asked for (`backFor`, the answer it hangs on), only once that is asked for
+  const goesBack = (adapter, creds) => !!adapter.back && (!adapter.backFor || creds[adapter.backFor] !== undefined);
   // One return address for every site: an app's maker is given this server's own address, whichever site the member
   // started on, so one application at the maker serves them all. The site they started on is carried in the signed
   // state, and the server sends them on to it (server.js), where they are signed in.
@@ -706,9 +708,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const wrong = pms.adapter.looksRight(creds);
     if (wrong) throw new Say(wrong);
     const days = N(body.back);
-    if (pms.adapter.back && (!pms.adapter.back.includes(days) || !at.pmshowfarback)) throw new Say(BACK());
+    if (goesBack(pms.adapter, creds) && (!pms.adapter.back.includes(days) || !at.pmshowfarback)) throw new Say(BACK());
     const begun = await beginAt(pms, creds, { door, days, member: me.id });         // before anything is written: one that cannot be begun leaves nothing behind
-    const made = await keep(site, me, at, pms, name, creds, company, async (run, id) => { if (begun && begun.waits) await holds(run, site, me.id, at, id, { w: begun.waits }); if (pms.adapter.back) await add(run, site, me.id, INCLUDE, { entity_in: at.pmshowfarback, entity_out: id, num: days }); await setPerms(run, site, me.id, at, id, on ? await permsOf(at, on, run) : new Map(), want); }, on);
+    const made = await keep(site, me, at, pms, name, creds, company, async (run, id) => { if (begun && begun.waits) await holds(run, site, me.id, at, id, { w: begun.waits }); if (goesBack(pms.adapter, creds)) await add(run, site, me.id, INCLUDE, { entity_in: at.pmshowfarback, entity_out: id, num: days }); await setPerms(run, site, me.id, at, id, on ? await permsOf(at, on, run) : new Map(), want); }, on);
     const { id, ...said } = made, state = await stateFor(at, id, me, body.origin);
     return { ...said, reads: true, signin: begun ? await sentTo(site, me, at, id, begun, state) : pms.adapter.signin.url(creds, returnTo(body.origin), state) };
   }

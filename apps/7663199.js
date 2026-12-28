@@ -65,7 +65,7 @@ const MOST = require('../numbers')({ turns: 'MessagesOfAnImportedConversation', 
 // half a character left by a cut is dropped, and so are a zero byte and the joiner this file itself adds
 const whole = s => String(s === null || s === undefined ? '' : s).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]|\u0000|⁠/g, '').replace(/\r\n?/g, '\n');
 // An @ or a # before a letter would be read as a reference: a word joiner after the sign, which the eye does not see, and it is not
-const inert = s => whole(s).replace(/([@#])(?=\S)/g, '$1' + WJ);
+const inert = s => whole(s).replace(/^( {0,3}#{1,6})(?=[ \t])|([@#])(?=\S)/gm, (m, heading, sign) => heading || sign + WJ);      // (the signs a heading opens with name nothing, and stay as they are)
 // the same with nothing added, for a text that is nearly all signs: the wide forms of the two signs
 const flat = s => whole(s).replace(/@(?=\S)/g, '＠').replace(/#(?=\S)/g, '＃');
 const outer = s => String(s || '').replace(/⁠/g, '');     // as it came: the joiner taken out again

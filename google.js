@@ -12,9 +12,11 @@ const Sx = require('./say');                                  // what the server
 const { PmsError } = require('./apps/43017');
 const lanes = require('./lanes'), { means } = require('./theirwords');
 const N = Number, TOKEN_URL = 'https://oauth2.googleapis.com/token', AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
+// a file as it comes, or null once it is more than may be held
+async function bytesOf(res, most) { const parts = []; let size = 0; for await (const x of res.body) { size += x.length; if (size > most) return null; parts.push(x); } return Buffer.concat(parts); }
 const waitAtMost = ms => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
 
-/* scope: what Google is asked to let Mench do. who, api: what the service and its API are called, for the words of an error */
+/* scope: what Google is asked to let Mench do, or what says it of what a member typed (c => scope). who, api: what the service and its API are called, for the words of an error */
 module.exports = ({ fetch: ask = globalThis.fetch, base, scope, who, api, tokenUrl = TOKEN_URL, authUrl = AUTH_URL, gap = 60, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now }) => {
   const laneFor = lanes({ gap, sleep, now });                // one for each account (lanes.js)
   // What a member is asked for, by the handle the field was born with on the ledger.
@@ -34,8 +36,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base, scope, who, api, tokenU
   }
   // Signing in at Google: where the member is sent, and the code Google sends them back with exchanged for tokens.
   const signin = {
-    scope,
-    url: (c, redirect, state, hint = '') => authUrl + '?' + new URLSearchParams({ client_id: String(c.clientId).trim(), redirect_uri: redirect, response_type: 'code', scope, access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state, ...(hint ? { login_hint: hint } : {}) }).toString(),
+    url: (c, redirect, state, hint = '') => authUrl + '?' + new URLSearchParams({ client_id: String(c.clientId).trim(), redirect_uri: redirect, response_type: 'code', scope: typeof scope === 'function' ? scope(c) : scope, access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state, ...(hint ? { login_hint: hint } : {}) }).toString(),
     exchange: (c, code, redirect) => token({ grant_type: 'authorization_code', code: String(code), client_id: String(c.clientId).trim(), client_secret: String(c.clientSecret).trim(), redirect_uri: redirect })
   };
   // A new token to ask with, for the one kept to renew it with (`had.r`). Without that one the member signs in again.
@@ -46,15 +47,16 @@ module.exports = ({ fetch: ask = globalThis.fetch, base, scope, who, api, tokenU
   // A way to ask one account. `lane` names it; `token` reads it; `renew` gives a new token when Google stops taking this one.
   //   ask(path, query, body, method)   what Google answers. One that changes something (`body`, or a method) is made once: one that got no
   //                                    answer may have been taken, and is not made again
+  //   bytes(path, query, most)         a file, as it is: a Buffer. One of more than `most` bytes is refused ('large'), whatever Google said of its size
   function line({ lane: laneKey, token: first, renew = null }) {
     const lane = laneFor(String(laneKey));
     let tok = String(first || '');
-    async function get(path, query = {}, body, method = '') {
+    async function get(path, query = {}, body, method = '', most = 0) {
       const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString(), sending = body !== undefined || !!method;
       for (let attempt = 1, renewed = false; ; attempt++) {
         let res, got = '';
-        try { await lane.enter(); res = await ask(base + path + (qs ? '?' + qs : ''), { method: method || (sending ? 'POST' : 'GET'), headers: { authorization: 'Bearer ' + tok, accept: 'application/json', ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}), signal: waitAtMost(60000) }); got = await res.text(); }
-        catch (e) { res = null; }
+        try { await lane.enter(); res = await ask(base + path + (qs ? '?' + qs : ''), { method: method || (sending ? 'POST' : 'GET'), headers: { authorization: 'Bearer ' + tok, accept: 'application/json', ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}), signal: waitAtMost(60000) }); if (most && res.ok) { const file = await bytesOf(res, most); if (file) return file; throw new PmsError(Sx('SayThatFileIsTooLargeToBeRead', "That file is too large to be read"), { kind: 'large', path }); } got = await res.text(); }
+        catch (e) { if (e instanceof PmsError) throw e; res = null; }
         if (!res) { if (attempt >= 3 || sending) throw new PmsError(Sx('SayDidNotAnswer50me', "{} did not answer", who), { kind: 'network', path }); await sleep(800 * attempt); continue; }
         if (res.status === 403 && means('beyond', got)) throw new PmsError(Sx('SayGoogleHasNotLetMenchDoThatInYetInConnectorsO9l4x', "{Google} has not let {Mench} do that in {} yet. In {Connectors}, open the connection and sign in with {Google} again: {Google} asks once whether {Mench} may", who), { kind: 'refused', path, status: 403 });
         if (res.status >= 200 && res.status < 300) { try { return got ? JSON.parse(got) : null; } catch (e) { throw new PmsError(Sx('SayAnsweredWithSomethingThatIsNotJSON2k01', "{} answered with something that is not JSON", who), { kind: 'error', path, status: res.status }); } }
@@ -69,7 +71,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base, scope, who, api, tokenU
         throw new PmsError(Sx('SayAnswered2639', "{} answered {}", who, res.status), { kind: res.status === 404 || res.status === 410 ? 'missing' : 'error', path, status: res.status });
       }
     }
-    return { ask: get, spent: () => ({ requests: lane.made, limited: lane.limited }) };
+    return { ask: (path, query, body, method) => get(path, query, body, method), bytes: (path, query, most) => get(path, query, undefined, '', most), spent: () => ({ requests: lane.made, limited: lane.limited }) };
   }
   return { asks, looksRight, signin, issue, line };
 };

@@ -1918,8 +1918,8 @@ const pms = require('./apps/3900164')({ pool, q, pub, spaceOrder: me => spacesAp
     require('./apps/3904529')({ base: standIn('PMS_BASE_GMAIL'), tokenUrl: standIn('PMS_TOKEN_GMAIL'), authUrl: standIn('PMS_AUTH_GMAIL') }),
     // a Google Calendar: its events are intents kept to the connection, shown in Calendar, and changed from there (apps/5711512.js, apps/44349.events.js)
     require('./apps/5711512')({ base: standIn('PMS_BASE_GCAL'), tokenUrl: standIn('PMS_TOKEN_GMAIL'), authUrl: standIn('PMS_AUTH_GMAIL') }),
-    // where bank transactions come from, for Reconciliation: a spreadsheet at Google Drive, and a bank through Plaid (apps/20144.js, apps/7930792.js)
-    require('./apps/20144')({ base: standIn('PMS_BASE_GSHEETS'), tokenUrl: standIn('PMS_TOKEN_GMAIL'), authUrl: standIn('PMS_AUTH_GMAIL') }), require('./apps/7930792')({ base: standIn('PMS_BASE_PLAID') }),
+    // where bank transactions come from, for Reconciliation: a spreadsheet at Google Drive, which holds a folder for Knowledge too, and a bank through Plaid (apps/20144.js, apps/7930792.js)
+    require('./apps/20144')({ base: standIn('PMS_BASE_GSHEETS'), files: standIn('PMS_BASE_GDRIVE'), tokenUrl: standIn('PMS_TOKEN_GMAIL'), authUrl: standIn('PMS_AUTH_GMAIL') }), require('./apps/7930792')({ base: standIn('PMS_BASE_PLAID') }),
     require('./apps/3904545')({ base: standIn('PMS_BASE_PRICELABS'), gap: standIn('PMS_GAP_PRICELABS') === undefined ? undefined : Number(standIn('PMS_GAP_PRICELABS')) }),
     // messaging apps: the numbers of a phone account and what is said through them, and a business's number on WhatsApp
     // (apps/42935.js, apps/20382.js)

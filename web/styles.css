@@ -2409,6 +2409,7 @@ details.tcg[open] { margin-bottom: 18px; }
 .shelf [hidden], .shelf[hidden], h2.sec[hidden], .hint[hidden] { display: none !important; }
 .pmsret code { overflow-wrap: anywhere; user-select: all; }
 .pmsback { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 14px 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.pmsback[hidden] { display: none; }
 .pmsback legend { font-weight: 600; font-size: 14px; padding: 0 4px; }
 .pmsback label { display: inline-flex; align-items: center; gap: 6px; }
 .pmsback small { flex: 1 1 100%; color: var(--muted); font-size: 13px; }
@@ -5079,7 +5080,7 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .ex .examt b { font-size: 14px; color: var(--ink); min-width: 34px; }
 .ex .examt input { max-width: 180px; font-size: 18px; font-variant-numeric: tabular-nums; }
 .ex .excombo { position: relative; display: flex; align-items: center; }
-.ex .excombo > .ic { position: absolute; left: 11px; width: 14px; height: 14px; fill: var(--muted); pointer-events: none; }
+.ex .excombo > .ic, .ex .excombo > i { position: absolute; left: 11px; width: 14px; height: 14px; font-size: 14px; line-height: 14px; color: var(--muted); fill: var(--muted); pointer-events: none; }
 .ex .excombo input { padding-left: 32px; }
 .ex .exlist { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20; max-height: 300px; overflow: auto; margin: 0; padding: 4px; list-style: none; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); box-shadow: 0 10px 30px rgba(0, 0, 0, .14); }
 .ex .exlist li { display: grid; padding: 7px 10px; border-radius: 7px; cursor: pointer; }

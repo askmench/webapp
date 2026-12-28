@@ -18,9 +18,9 @@
 // public host, never an address of this site's own network), by the member signed in on the site, never through a
 // key, an agent or a loop. No model is asked anything: the words are taken out, and cut, by fixed rules.
 //
-// A repository of a connection its member made is kept in step by itself: apps/7694820.step.js. A page from a web address is
-// read again when its member presses for it. Not built: a Google Drive folder, which waits for a connector. A scan is not
-// read: it holds pictures of pages, and reading those takes a model.
+// A repository or a folder of a Drive, of a connection its member made, is kept in step by itself: apps/7694820.step.js. A page
+// from a web address is read again when its member presses for it. A scan is not read: it holds pictures of pages, and reading
+// those takes a model.
 const mench = require('../ledger');
 const often = require('../often');
 const together = require('../together');
@@ -104,9 +104,9 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
     const at = context ? new Map((await context.readEntities([...new Set(list.map(d => d.about).filter(Boolean))], N(me.id))).map(u => [u.id, u.handle])) : new Map(), open = (await spaces.told(me).catch(() => [])).filter(t => t.opens !== false), nameOf = id => (open.find(t => N(t.id) === id) || {}).name || '';
     return { ok: true, app: app || { handle: BORN.app, name: BORN.app, about: '', cover: '' }, most: { parts: MOST.parts, each: MOST.each, file: reader.MOST.file, address: MOST.address }, abouts: await about.list(me, of),
       // the repositories of the member's own connections, and the spaces a document can be kept to
-      repositories: (on ? await repos.things(me).catch(() => []) : []).map(t => ({ handle: t.handle, name: t.full, service: t.conn.service, open: t.open })), spaces: open.map(t => ({ handle: t.handle, name: t.name })),
+      repositories: (on ? await repos.things(me).catch(() => []) : []).map(t => ({ handle: t.handle, name: t.full, service: t.conn.service, open: t.open, whole: !!t.D.whole || undefined })), spaces: open.map(t => ({ handle: t.handle, name: t.name })),
       docs: list.map(d => { const r = kept.get(d.id), chars = r ? r.chars : d.chars; return { intent: d.intent, title: d.title, parts: r ? r.parts : d.parts, files: r ? r.files : 0, step: r ? r.step : null, chars, tokens: Math.ceil(chars / 4), alone: d.only === N(me.id), about: at.get(d.about) || '', space: d.only && d.only !== N(me.id) ? nameOf(d.only) || '…' : '', told: used.get(d.id) || 0,
-        source: r ? { kind: 'repository', name: r.name } : d.source ? { kind: d.source.kind === 'w' ? 'web' : 'file', name: d.source.name.replace(/%40/g, '@') } : null }; }) };
+        source: r ? { kind: 'kept', name: r.name } : d.source ? { kind: d.source.kind === 'w' ? 'web' : 'file', name: d.source.name.replace(/%40/g, '@') } : null }; }) };
   }
   const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.app) return 0;
     return N((await mench.intents(q, { creator: me.id, if: `EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = :app AND l.type = :mention AND l.value ~ '^[fwr]:' AND l.entity_out IS NULL AND l.intent_out IS NULL)`, given: { app: k.app, mention: MENTION } }, 'count(*)::int AS n'))[0].n); };
@@ -215,7 +215,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
   async function remove(site, me, body) {
     mayUse(me);
     const k = await ready(), root = await repoOf(me, k, body.intent);
-    if (root) { if (body.confirmed !== true) return { ok: false, ask: Sx('SayRemoveAndItsDocumentsYourAIModelsAreToldNone798b', "Remove {} and its documents? Your {AI models} are told none of it after that, and it is followed no longer. The {repository} itself is not touched.", root.title) }; await repos.remove(site, k, root); return { ok: true, removed: true }; }
+    if (root) { if (body.confirmed !== true) return { ok: false, ask: Sx('SayRemoveAndItsDocumentsYourAIModelsAreToldNone1sa5', "Remove {} and its documents? Your {AI models} are told none of it after that, and it is followed no longer. Nothing is touched where they were read from.", root.title) }; await repos.remove(site, k, root); return { ok: true, removed: true }; }
     const d = await mine(me, k, body.intent);
     if (body.confirmed !== true) return { ok: false, ask: Sx('SayRemoveAndItsPartsYourAIModelsAreToldNoneOfIt6w99', "Remove {} and its {} parts? Your {AI models} are told none of it after that. This cannot be taken back.", d.title, d.leads.length) };
     const chains = await dropped(site, me, d.id);
@@ -226,7 +226,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
   async function act(site, me, body) {
     mayUse(me); body = body && typeof body === 'object' ? body : {};
     if (body.do === 'read') { await ready(); const got = await fetched(me, body.url); return { ok: true, ...got, sample: got.parts[0].slice(0, MOST.sample) }; }
-    if (body.do === 'holds') { await ready(); if (!asked(me.id)) throw new Say(Sx('SayThatIsAddressesInAnHourTryAgainLater58vk', "That is {} addresses in an hour. Try again later", MOST.hour)); const h = await said(() => repos.holds(me, body.repository)); return { ok: true, repository: h.t.handle, name: h.name, open: h.open, service: h.service, folders: h.folders, cut: h.cut }; }
+    if (body.do === 'holds') { await ready(); if (!asked(me.id)) throw new Say(Sx('SayThatIsAddressesInAnHourTryAgainLater58vk', "That is {} addresses in an hour. Try again later", MOST.hour)); const h = await said(() => repos.holds(me, body.repository)); return { ok: true, repository: h.t.handle, name: h.name, open: h.open, whole: h.whole, service: h.service, folders: h.folders, cut: h.cut }; }
     if (body.do === 'follow') { await ready(); return said(async () => repos.add(site, me, body, await onlyFor(me, body), await about.id(me, body.about))); }
     if (body.do === 'add') return add(site, me, body);
     if (body.do === 'refresh') return refresh(site, me, body);

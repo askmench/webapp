@@ -106,6 +106,9 @@ const KINDS = {
     about: () => Sx('SayAServiceOfAHostingAccountWhatItIsCalledAndWh5y0d', "A service of a hosting account. What it is called and where it runs are shown to the {members} of the {connection} that brought it in.") },
   PMSRepositories: { as: 'object', one: () => Sx('SayRepository', "{Repository}"), profiles: ['PMSRepositoryProfile'], title: ['Title'], sub: ['Visibility', 'CodeLanguage'],
     about: () => Sx('SayARepositoryOfACodeAccountWhatItIsCalledAndWh6455', "{A repository} of a code account. What it is called and what it holds are shown to the {members} of the {connection} that brought it in.") },
+  // a folder of a member's Google Drive (apps/20144.folder.js), whose documents Knowledge keeps in step: what it is called is all that is written of it here
+  PMSFolders: { as: 'object', one: () => Sx('SayFolder', "Folder"), profiles: ['PMSFolderProfile'], title: ['Title'], sub: [],
+    about: () => Sx('SayAFolderOfAConnectedAccountWhatItIsCalledIsSh60gj', "A folder of a connected account. What it is called is shown to the {members} of the {connection} that brought it in.") },
   // AI tool apps. A tool of an MCP server is an object like any other: what it is called and what it does are private values
   // on it. What a tool answers is never written on the ledger: it is read from the server when an AI app is asked, through
   // the connection (acts.js, apps/5707023.js)
@@ -133,7 +136,7 @@ const KINDS = {
 };
 // the order kinds are written in: what others point at comes first
 const ORDER = ['PMSAccount', 'ListingCustomFields', 'ReservationCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Listings', 'PMSLicenses', 'Complexes', 'Guests', 'Reservations', 'PMSBlocks', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
-  'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories', 'PMSTools', 'PMSAgentSkills', 'PMSCalendars', 'PMSEvents', 'PMSTransactions'];
+  'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories', 'PMSFolders', 'PMSTools', 'PMSAgentSkills', 'PMSCalendars', 'PMSEvents', 'PMSTransactions'];
 // what a task is on the ledger, by the handles the task engine's entities were born with
 const TASK = { todo: 'todo', space: 'Workspaces', due: 'DueDate', start: 'StartAfter', states: Object.values(require('./3897375.menus').TaskStatus).slice(1) };
 // what the import itself keeps on a connection, by the handles they were born with

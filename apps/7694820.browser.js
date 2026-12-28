@@ -11,10 +11,14 @@
      text     .txt, .md, .csv, .json and the like: as written, UTF-8 (or UTF-16 where the file says so)
      HTML     a page: its title, and the words of its article (or its body), without scripts, menus and forms
      Word     .docx: a .zip whose word/document.xml holds the paragraphs; a heading stays a heading, a list a list
+     Excel    .xlsx: a .zip of the same kind. Each sheet under its name, and each row says what its cells are called, by the
+              first row of its table, so that it can be read by itself wherever the text is cut. A hidden sheet is left out
+     PowerPoint   .pptx: what each slide says, under its title. A hidden slide is left out
      PDF      the text each page draws, in the order it is drawn: every font's own table says which letter a code is
               (ToUnicode) and how wide (Widths), so words are spaced where the page spaces them, and a line or a
               paragraph ends where the page moves down. Pages inside object streams are read too.
-   What it does not read: an older Word file (.doc), a spreadsheet, a presentation, a picture. */
+   What it does not read: an older file of Office (.doc, .xls, .ppt), a picture.
+   What is packed is unpacked no further than a file may hold (`inflated`), so that a small one can fill nobody's memory. */
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(); else root.MenchKnowledge = make(); })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const MOST = { file: 30 * 1048576, each: 1800, parts: 200, inflated: 80 * 1048576, pages: 3000, title: 120 };
@@ -51,6 +55,16 @@
     return { title, text: unent(plain(body)) };
   }
 
+  /* ---------- what is packed ---------- */
+  // everything a reader gives, no more than what is left of what a file may hold unpacked
+  async function whole(reader, had) {
+    const parts = []; let size = 0;
+    try { for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); size += value.length; had.left -= value.length; if (had.left < 0) { reader.cancel().catch(() => {}); throw Object.assign(new Error('too large'), { code: 'large' }); } } }
+    catch (e) { if (!parts.length || e.code === 'large') throw e; }      // (bytes after the end of what was packed: what came out before them is whole)
+    const out = new Uint8Array(size); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  }
+
   /* ---------- a Word file: word/document.xml ---------- */
   function docxText(xml) {
     const out = [];
@@ -66,15 +80,66 @@
     return out.join('\n\n').replace(/(^|\n)(- [^\n]*)\n\n(?=- )/g, '$1$2\n');      // the lines of one list stay together
   }
 
+  /* ---------- a spreadsheet: xl/workbook.xml and its sheets ---------- */
+  const attr = (tag, name) => unent((new RegExp('(?:^|\\s)' + name + '="([^"]*)"').exec(tag) || [])[1] || ''), told = (xml, tag) => [...String(xml).matchAll(new RegExp('<' + tag + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + tag + '>', 'g'))].map(m => unent(m[1])).join('');
+  // what a file inside the .zip leads to: by which name, and which file that is
+  const leads = (xml, from) => new Map([...String(xml).matchAll(/<Relationship\b[^>]*>/g)].map(m => { const to = attr(m[0], 'Target'); return [attr(m[0], 'Id'), to.startsWith('/') ? to.slice(1) : from + to]; }));
+  // a day as Excel keeps it: how many since the last one of 1899 (or of a book that counts from 1904)
+  const dayText = (v, from) => { const d = new Date(Math.round((v + from - 25569) * 86400) * 1000); if (isNaN(d.getTime())) return String(v); const t = d.toISOString(); return v < 1 ? t.slice(11, 16) : v % 1 ? t.slice(0, 10) + ' ' + t.slice(11, 16) : t.slice(0, 10); };
+  // which looks of a cell show a day: those Excel has from the start, and those written with the letters of one
+  function dayLooks(styles) {
+    const own = new Map([...String(styles).matchAll(/<numFmt\b[^>]*>/g)].map(m => [Number(attr(m[0], 'numFmtId')), attr(m[0], 'formatCode').replace(/"[^"]*"|\\.|\[[^\]]*\]/g, '')])), out = new Set();
+    [...((/<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(styles) || [])[1] || '').matchAll(/<xf\b[^>]*>/g)].forEach((m, i) => { const id = Number(attr(m[0], 'numFmtId')); if ((id >= 14 && id <= 22) || (id >= 27 && id <= 36) || (id >= 45 && id <= 47) || (id >= 50 && id <= 58) || (own.has(id) && /[dmyhs]/i.test(own.get(id)) && !/general/i.test(own.get(id)))) out.add(i); });
+    return out;
+  }
+  const columnOf = ref => { let n = 0; for (const c of (/^[A-Z]+/.exec(ref) || [''])[0]) n = n * 26 + c.charCodeAt(0) - 64; return n - 1; };
+  function sheetRows(xml, { shared = [], days = new Set(), from = 0 } = {}) {
+    const out = [];
+    for (const row of String(xml).matchAll(/<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+      const cells = []; let next = 0;
+      for (const c of (row[1] || '').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const ref = attr(c[1], 'r'), at = ref ? columnOf(ref) : next, type = attr(c[1], 't').replace(/^n$/, ''), inside = c[2] || '', v = type === 'inlineStr' ? '' : told(inside, 'v'), n = v.trim() ? Number(v) : NaN; next = at + 1; if (at < 0 || at > 16383) continue;
+        const says = type === 's' ? shared[n] || '' : type === 'inlineStr' ? told(inside, 't') : type === 'b' ? (v ? (n ? 'TRUE' : 'FALSE') : '') : type === 'e' ? '' : type || isNaN(n) ? v : days.has(Number(attr(c[1], 's'))) ? dayText(n, from) : String(Number(n.toPrecision(15)));
+        if (says.trim()) cells[at] = says.replace(/\s+/g, ' ').trim();
+      }
+      if (cells.length) out.push(cells);
+    }
+    return out;
+  }
+  // A table as words. Its columns are called what the first full row of words calls them; what stands over that row is said as it is. A table that names no columns is said cell by cell
+  function tableText(rows) {
+    const held = r => r.filter(Boolean), widest = rows.reduce((w, r) => Math.max(w, held(r).length), 0);
+    const at = widest < 2 ? -1 : rows.slice(0, 12).findIndex(r => { const c = held(r); return c.length > 1 && c.length >= widest * 0.6 && c.every(x => x.length <= 80 && !/^[-+$€£(]?[\d.,:/ -]+%?\)?$/.test(x)) && new Set(c).size === c.length; }), names = at < 0 ? [] : rows[at];
+    return rows.map((r, i) => i === at ? '' : at < 0 || i < at ? held(r).join(' | ') : Array.from(r, (x, k) => x ? (names[k] ? names[k] + ': ' : '') + x : '').filter(Boolean).join('; ')).filter(Boolean).join('\n');
+  }
+  async function bookText(get) {
+    const book = await get('xl/workbook.xml'), at = leads(await get('xl/_rels/workbook.xml.rels'), 'xl/'), from = /<workbookPr\b[^>]*date1904="(?:1|true)"/.test(book) ? 1462 : 0, days = dayLooks(await get('xl/styles.xml')), out = [];
+    const shared = [...(await get('xl/sharedStrings.xml')).matchAll(/<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g)].map(m => told((m[1] || '').replace(/<rPh\b[\s\S]*?<\/rPh>/g, ''), 't')), sheets = [...book.matchAll(/<sheet\b[^>]*>/g)].map(m => m[0]).filter(t => !/hidden/i.test(attr(t, 'state')));
+    for (const t of sheets) { const words = tableText(sheetRows(await get(at.get(attr(t, 'r:id')) || ''), { shared, days, from })); if (words) out.push((sheets.length > 1 ? '## ' + attr(t, 'name') + '\n\n' : '') + words); }
+    return out.join('\n\n');
+  }
+
+  /* ---------- a presentation: ppt/presentation.xml and its slides ---------- */
+  function slideText(xml) {
+    const out = [], said = x => String(x).split(/<a:p(?=[ >])/).slice(1).map(p => { let t = ''; for (const m of p.matchAll(/<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>|<a:br\b/g)) t += m[1] === undefined ? '\n' : unent(m[1]); return t.trim(); }).filter(Boolean); let title = '';
+    for (const [box] of String(xml).matchAll(/<p:sp[ >][\s\S]*?<\/p:sp>|<a:tbl[ >][\s\S]*?<\/a:tbl>/g)) {
+      if (box.startsWith('<a:tbl')) { out.push(tableText([...box.matchAll(/<a:tr[ >][\s\S]*?<\/a:tr>/g)].map(r => [...r[0].matchAll(/<a:tc[ >][\s\S]*?<\/a:tc>/g)].map(c => said(c[0]).join(' '))))); continue; }
+      const as = attr((/<p:ph\b[^>]*>/.exec(box) || [''])[0], 'type'), words = said(box); if (/^(sldNum|dt|ftr)$/.test(as)) continue;      // (the number of the slide, the day and the footer are said on every one)
+      if (/^(title|ctrTitle)$/.test(as) && !title) title = words.join(' ').replace(/\s+/g, ' '); else out.push(words.join('\n'));
+    }
+    return [title && '## ' + title, ...out].filter(Boolean).join('\n\n');
+  }
+  async function showText(get) {
+    const show = await get('ppt/presentation.xml'), at = leads(await get('ppt/_rels/presentation.xml.rels'), 'ppt/'), out = [];
+    for (const m of ((/<p:sldIdLst>([\s\S]*?)<\/p:sldIdLst>/.exec(show) || [])[1] || '').matchAll(/<p:sldId\b[^>]*>/g)) { const xml = await get(at.get(attr(m[0], 'r:id')) || ''); if (!/<p:sld\b[^>]*\sshow="(?:0|false)"/.test(xml)) out.push(slideText(xml)); }
+    return out.filter(Boolean).join('\n\n');
+  }
+
   /* ---------- a PDF ---------- */
   const latin = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return s; };
   async function inflate(u8) {
     if (typeof DecompressionStream === 'undefined') throw Object.assign(new Error('this browser cannot unpack'), { code: 'inflate' });
-    const reader = new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate')).getReader(), parts = []; let size = 0;
-    try { for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); size += value.length; if (size > MOST.inflated) throw Object.assign(new Error('too large'), { code: 'large' }); } }
-    catch (e) { if (!parts.length || e.code === 'large') throw e; }      // (bytes after the end of what was packed: what came out before them is whole)
-    const out = new Uint8Array(size); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; }
-    return out;
+    return whole(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate')).getReader(), { left: MOST.inflated });
   }
   // bytes written as letters, five letters for four bytes (ASCII85) or two for one (hex)
   function a85(u8) {
@@ -274,7 +339,7 @@
 
   /* ---------- one file ---------- */
   // { kind, title, text, pages, why }. `lib` is My Data's reader (apps/7663199.browser.js): a .zip opened where it lies, tags as lines.
-  // why: 'large', 'kind' (not a file this reads), 'office' (a spreadsheet or a presentation), 'olddoc' (.doc), 'locked', 'scan', 'none', 'empty'
+  // why: 'large', 'kind' (not a file this reads), 'olddoc' (.doc, .xls, .ppt), 'locked', 'scan', 'none', 'empty'
   async function read(file, lib) {
     const name = String(file.name || ''), title = name.replace(/\.[A-Za-z0-9]{1,8}$/, '').replace(/[_\s]+/g, ' ').trim().slice(0, MOST.title), ext = ((/\.([A-Za-z0-9]{1,8})$/.exec(name) || [])[1] || '').toLowerCase();
     if (file.size > MOST.file) return { kind: '', title, text: '', why: 'large' };
@@ -282,9 +347,9 @@
     const done = (kind, text, more) => ({ kind, title, pages: 0, why: String(text || '').trim() ? '' : 'empty', ...more, text: lib.tidy(text) });
     if (at >= 0 && at < 1000) { const r = await pdfText(new Uint8Array(await file.arrayBuffer())); return { kind: 'pdf', title, text: lib.tidy(r.text), pages: r.pages, why: r.why }; }
     if (head[0] === 0x50 && head[1] === 0x4B) {
-      const list = await lib.zipList(file).catch(() => []), doc = list.find(e => e.name === 'word/document.xml');
-      if (!doc) return { kind: '', title, text: '', why: list.some(e => /^(ppt|xl)\//.test(e.name)) ? 'office' : 'kind' };
-      return done('docx', docxText(bytesText(new Uint8Array(await new Response(await lib.zipStream(file, doc)).arrayBuffer()))));
+      const list = new Map((await lib.zipList(file).catch(() => [])).map(e => [e.name, e])), had = { left: MOST.inflated }, get = async name => { const e = list.get(name); return e ? bytesText(await whole((await lib.zipStream(file, e)).getReader(), had)) : ''; };
+      const as = [['word/document.xml', 'docx', async () => docxText(await get('word/document.xml'))], ['xl/workbook.xml', 'xlsx', () => bookText(get)], ['ppt/presentation.xml', 'pptx', () => showText(get)]].find(([name]) => list.has(name)); if (!as) return { kind: '', title, text: '', why: 'kind' };
+      try { return done(as[1], await as[2]()); } catch (e) { if (e && e.code === 'large') return { kind: as[1], title, text: '', why: 'large' }; throw e; }
     }
     if (head[0] === 0xD0 && head[1] === 0xCF) return { kind: '', title, text: '', why: 'olddoc' };
     const u8 = new Uint8Array(await file.arrayBuffer());
@@ -296,5 +361,5 @@
   // A document's words as its parts: none longer than a part holds, cut where a paragraph ends. { parts, over } (over: how many more there were)
   function partsOf(text, lib) { const all = lib.pieces(text, MOST.each); return { parts: all.slice(0, MOST.parts), over: Math.max(0, all.length - MOST.parts) }; }
 
-  return { MOST, bytesText, looksText, wordy, unent, htmlDoc, docxText, cmap, val, pdfText, read, partsOf };
+  return { MOST, bytesText, looksText, wordy, unent, htmlDoc, docxText, dayLooks, sheetRows, tableText, slideText, cmap, val, pdfText, read, partsOf };
 });

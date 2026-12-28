@@ -1,4 +1,4 @@
-  /* Knowledge (apps/7694820.js): a file, a web page or a repository as knowledge in parts. A file is read here, in
+  /* Knowledge (apps/7694820.js): a file, a web page, a repository or a folder of a Drive as knowledge in parts. A file is read here, in
      the member's own browser (apps/7694820.browser.js, sent by itself as /knowledge.js, with My Data's reader beside it):
      only its words are sent. A web address is read by the server. Either way what was read is shown first, with its name
      to change and who may read it to choose, and nothing is written until its member says so. Everything the page shows
@@ -14,19 +14,18 @@
     : why === 'locked' ? Tx('SayThatPDFIsLockedWithAPasswordSaveACopyWithout4s55', "That PDF is locked with a password. Save a copy without one, and add that")
     : why === 'scan' ? Tx('SayNoWordsCouldBeReadFromThatPDFAScanHoldsPictu6lj1', "No words could be read from that PDF. A scan holds pictures of its pages and no words, and this reads words only")
     : why === 'none' ? Tx('SayNoPageWasFoundInThatPDF86jv', "No page was found in that PDF")
-    : why === 'olddoc' ? Tx('SayThatIsAnOlderWordFileDocSaveItAsDocxOrAsAPDF7y1a', "That is an older Word file (.doc). Save it as .docx or as a PDF, and add that")
-    : why === 'office' ? Tx('SayASpreadsheetOrAPresentationIsNotReadYetSaveI37x2', "A spreadsheet or {a presentation} is not read yet. Save it as a PDF, and add that")
+    : why === 'olddoc' ? Tx('SayThatIsAnOlderFileOfWordExcelOrPowerPointSave5hcd', "That is an older file of Word, Excel or PowerPoint. Save it as .docx, .xlsx, .pptx or as a PDF, and add that")
     : why === 'empty' ? Tx('SayThatFileHoldsNoWords', "That file holds no words")
-    : Tx('SayThatIsNotAKindOfFileThisReadsAPDFAWordFileDo4u72', "That is not a kind of file this reads: a PDF, a Word file (.docx), a text file or a page of HTML");
+    : Tx('SayThatIsNotAKindOfFileThisReadsAPDFAFileOfWord519w', "That is not a kind of file this reads: a PDF, a file of Word, Excel or PowerPoint, a text file or a page of HTML");
   // who may read it: only its member, everyone, or a space of theirs
   const ksWho = (p, d) => fl('kswho', W('WhoCanReadIt'), '<select class="field" id="kswho" name="who">' + menuOpts('WhoCanReadIt', p.who || '1') + (d.spaces.length ? '<optgroup label="' + esc(W('Workspaces')) + '">' + d.spaces.map(t => '<option value="' + esc(t.handle) + '"' + (p.who === t.handle ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</optgroup>' : '') + '</select>',
     Hx('SayAnAIModelIsToldItOnlyWhereEverybodyWhoWillRe293f', "{An AI model} is told it only where everybody who will read the answer may read it too."));
-  // a repository, before anything of it is kept: which of its folders, and who may read it
+  // a repository or a folder, before anything of it is kept: which of its folders, and who may read it
   function ksRepo(p, d) {
-    const said = f => (f.under === '' ? Tx('SayEveryDocument', "Every document") : f.under === './' ? Tx('SayThoseAtItsTop', "Those at its top") : f.under) + ' (' + n(f.n) + '), ' + Tx('SayAboutTokens8r9c', "about {} tokens", n(Math.ceil(f.size / 4)));
+    const said = f => (f.under === '' ? Tx('SayEveryDocument', "Every document") : f.under === './' ? Tx('SayThoseAtItsTop', "Those at its top") : f.under) + ' (' + n(f.n) + ')' + (f.size ? ', ' + Tx('SayAboutTokens8r9c', "about {} tokens", n(Math.ceil(f.size / 4))) : '');
     return '<form class="agnew kspre" data-ksfollow novalidate><h2 class="sec"><span>' + esc(p.name) + '</span></h2>'
       + fl('ksunder', Tx('SayWhatToKeep', "What to keep"), '<select class="field" id="ksunder" name="under">' + p.folders.map(f => '<option value="' + esc(f.under) + '"' + (f.under === p.under ? ' selected' : '') + '>' + esc(said(f)) + '</option>').join('') + '</select>',
-        Hx('SayItsTextFilesREADMEFilesAndDocumentationNotIt56dt', "Its text files: README files and documentation, not its code. Of what does not fit, an answer is told the parts that share words with what is asked."))
+        (p.whole ? Hx('SayWhatIsWrittenInItDocumentsSheetsAndPresentat4tac', "What is written in it: {documents}, {sheets} and {presentations}, PDFs, files of Word, Excel and PowerPoint, texts. No scan, picture or video.") : Hx('SayItsTextFilesREADMEFilesAndDocumentationNotIt7wi4', "Its text files: README files and documentation, not its code.")) + ' ' + Hx('SayOfWhatDoesNotFitAnAnswerIsToldThePartsThatSh1s9z', "Of what does not fit, an answer is told the parts that share words with what is asked."))
       + ctxAbout(d.abouts, p.about) + ksWho(p, d) + (p.open ? '' : '<p class="hint">' + icon('lock') + ' ' + Hx('SayItIsPrivateAtWhoeverMayReadItHereReadsItsWor8wqu', "It is private at {}. Whoever may read it here reads its words.", esc(p.service)) + '</p>')
       + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button type="button" class="btn line" data-kscancel>' + Hx('SayCancel', "Cancel") + '</button><button class="btn">' + Hx('SayAddIt', "Add it") + '</button></div></form>';
   }
@@ -59,14 +58,14 @@
     const busy = ks.busy ? '<p class="ksbusy" role="status">' + icon('spinner') + ' ' + esc(ks.busy) + '</p>' : '';
     return appHead('KnowledgeSources') + '<div class="ags">' + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '')
       + (ks.pre ? ksPre(ks.pre, d) : '<div class="agnew ksnew"><h2 class="sec"><span>' + Hx('SayAddADocument', "Add a document") + '</span></h2>'
-        + '<div class="ksadd"><label class="btn line ksfile">' + icon('file-arrow-up') + ' ' + Hx('SayChooseAFile', "Choose a file") + '<input type="file" id="ksfile" hidden accept=".pdf,.docx,.txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.log,text/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>'
+        + '<div class="ksadd"><label class="btn line ksfile">' + icon('file-arrow-up') + ' ' + Hx('SayChooseAFile', "Choose a file") + '<input type="file" id="ksfile" hidden accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.log,text/*,application/pdf"></label>'
         + '<form class="ksurl" data-ksurl novalidate><input class="field" name="url" inputmode="url" autocomplete="off" maxlength="' + d.most.address + '" placeholder="' + Hx('SayHttps6g0c', "https://") + '" aria-label="' + Hx('SayAWebAddress', "A web address") + '"><button class="btn line">' + Hx('SayReadThePage', "Read the page") + '</button></form>'
-        + (d.repositories.length ? '<select class="field ksrepo" id="ksrepo" aria-label="' + Hx('SayARepository', "{A repository}") + '"><option value="">' + Hx('SayARepositoryOf7uew', "{A repository} of {}", esc([...new Set(d.repositories.map(r => r.service))].join(', '))) + '</option>' + d.repositories.map(r => '<option value="' + esc(r.handle) + '">' + esc(r.name) + '</option>').join('') + '</select>' : '') + '</div>'
+        + (d.repositories.length ? '<select class="field ksrepo" id="ksrepo" aria-label="' + Hx('SayARepositoryOrAFolder', "{A repository} or a folder") + '"><option value="">' + Hx('SayFrom7kzy', "From {}", esc([...new Set(d.repositories.map(r => r.service))].join(', '))) + '</option>' + d.repositories.map(r => '<option value="' + esc(r.handle) + '">' + esc(r.name) + '</option>').join('') + '</select>' : '') + '</div>'
         + (ks.said ? '<p class="err" role="alert">' + esc(ks.said) + '</p>' : '') + busy
-        + '<p class="hint">' + Hx('SayAPDFAWordFileDocxATextFileOrAWebPageAFileIsR1xat', "A PDF, a Word file (.docx), a text file or a web page. A file is read here, in your browser: only its words are sent. You see what was read before anything is kept. No {AI model} is asked, so adding one costs nothing.") + '</p></div>')
+        + '<p class="hint">' + Hx('SayAPDFAFileOfWordExcelOrPowerPointATextFileOrA2rgq', "A PDF, a file of Word, Excel or PowerPoint, a text file or a web page. A file is read here, in your browser: only its words are sent. You see what was read before anything is kept. No {AI model} is asked, so adding one costs nothing.") + '</p></div>')
       + '<h2 class="sec"><span>' + Hx('SayYourDocuments', "Your documents") + '</span></h2>'
       + (d.docs.length ? d.docs.map(ksRow).join('') : empty(Tx('SayYouAddedNoDocumentYet', "You added no document yet"), Tx('SayAddAFileOrAWebPageAboveAndSayWhatItIsAbout3sqq', "Add a file or a web page above, and say what it is about.")))
-      + '<p class="hint">' + (d.repositories.length ? '' : Hx('SayConnectGitHubInAndARepositoryCanBeKeptHereIn3dsj', "Connect {GitHub} in {} and {a repository} can be kept here, in step by itself.", '<a class="u" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>') + ' ') + Hx('SayAScanASpreadsheetAndAPresentationAreNotRead540e', "A scan, a spreadsheet and {a presentation} are not read.") + '</p></div>';
+      + '<p class="hint">' + (d.repositories.length ? '' : Hx('SayConnectGitHubOrGoogleDriveInAndARepositoryOr3yor', "Connect {GitHub} or {Google Drive} in {}, and {a repository} or a folder can be kept here, in step by itself.", '<a class="u" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>') + ' ') + Hx('SayAScanIsNotReadItHoldsPicturesOfPagesAndNoWor2k9t', "A scan is not read: it holds pictures of pages, and no words.") + '</p></div>';
   }
   views.knowledgesources = async () => {
     if (!ME) return signInFirst();
@@ -82,7 +81,7 @@
   document.addEventListener('change', async e => {
     const repo = e.target && e.target.id === 'ksrepo' && e.target.value ? e.target : null;
     if (repo && ks.data && !ks.busy) { const to = repo.value; ks.said = ''; ks.busy = Tx('SayReading9m0g', "Reading {}", repo.selectedOptions[0].textContent); await ksAgain();
-      const r = await ksSend({ do: 'holds', repository: to }); ks.busy = ''; if (!r.ok) ks.said = r.error; else ks.pre = { repository: r.repository, name: r.name, open: r.open, service: r.service, folders: r.folders, under: '', who: '1' }; return ksAgain(); }
+      const r = await ksSend({ do: 'holds', repository: to }); ks.busy = ''; if (!r.ok) ks.said = r.error; else ks.pre = { repository: r.repository, name: r.name, open: r.open, whole: r.whole, service: r.service, folders: r.folders, under: '', who: '1' }; return ksAgain(); }
     const inp = e.target && e.target.id === 'ksfile' ? e.target : null, file = inp && inp.files && inp.files[0]; if (!file || !ks.data || ks.busy) return;
     ks.said = ''; ks.busy = Tx('SayReading9m0g', "Reading {}", file.name); await ksAgain();
     let got = null;

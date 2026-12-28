@@ -258,6 +258,9 @@
 "PMSCreatedAt",
 "PMSUpdatedAt"
 ],
+"PMSFolderProfile": [
+"PMSTitle"
+],
 "PMSRepositoryProfile": [
 "PMSTitle",
 "PMSAbout",
