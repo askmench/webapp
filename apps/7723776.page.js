@@ -45,7 +45,7 @@
       + (!mine.length ? '<p class="hint">' + Hx('SayNoneOfTheIntentsInThisContextAreYoursOnlyThe0lo7', "None of the {intents} in this {context} are yours: only the {intents} you wrote are rewritten.") + '</p>'
         : '<div class="aeopts" role="group" aria-label="' + Hx('SayWhatToDoWithTheIntents', "What to do with the {intents}") + '">' + c.options.map(x => '<button type="button" class="aeopt' + (ctx.opt === x.id ? ' on' : '') + '" data-ctxopt="' + x.id + '" aria-pressed="' + (ctx.opt === x.id) + '" title="' + esc(x.about) + '"' + (running ? ' disabled' : '') + '>' + coverIcon(x.cover, 'wand-magic-sparkles') + ' ' + esc(x.name) + '</button>').join('') + '</div>'
           + '<label class="vh" for="ctxsay">' + Hx('SayWhatToDoInYourOwnWords296v', "What to do, in your own words") + '</label><textarea class="field" id="ctxsay" rows="2" maxlength="' + d.most.say + '" placeholder="' + Hx('SayOrSayWhatToDoWithEachIntentInYourOwnWords7lyz', "Or say what to do with each {intent}, in your own words") + '"' + (running ? ' disabled' : '') + '>' + esc(ctx.say) + '</textarea>'
-          + (c.connected ? fl('ctxto', Tx('SayWrittenBy', "Written by"), agModel(ctx.to, c.choices, 'id="ctxto" aria-label="' + Hx('SayTheModelThatWrites', "The {model} that writes") + '"' + (running ? ' disabled' : '')), Hx('SayOneQuestionAnIntentPaidWithYourOwnKeyAtMostA5otw', "One question {an intent}, paid with your own key, at most {} an hour. What each takes is written on its {draft}, which only you read.", n(d.most.hour)))
+          + (c.connected ? fl('ctxto', Tx('SayWrittenBy', "Written by"), agModel(ctx.to, c.choices, 'id="ctxto" aria-label="' + Hx('SayTheModelThatWrites', "The {model} that writes") + '"' + (running ? ' disabled' : '')), Hx('SayOneQuestionAnIntentPaidWithYourOwnKeyAtMostA2dqo', "One question {an intent}, paid with your own key, at most {} an hour. What each takes is written on its {draft}, which is kept to you.", n(d.most.hour)))
             : '<p class="hint">' + Hx('SayItWritesOnceYouHaveConnectedAnAIModelWithYou0wn9', "It writes once you have connected {an AI model} with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>')
           + '<div class="ctxgo"><button type="button" class="btn line small" data-ctxall' + (running ? ' disabled' : '') + '>' + (picked.length === mine.length ? Hx('SayTickNone', "Tick none") : Hx('SayTickAllOfMine3vbx', "Tick all {} of mine", n(mine.length))) + '</button>'
             + '<span class="dim">' + Hx('SayTickedAboutTokensToRead9qn2', "{} ticked, about {} tokens to read", n(picked.length), ctxTokens(toks)) + '</span>'
@@ -65,7 +65,7 @@
         + (m.dropped && m.dropped.length ? '<p class="small err">' + Hx('SayItNoLongerSaysWriteThemBackInToKeepTheirLink0enh', "It no longer says {}: write them back in to keep their {links}.", esc(m.dropped.join(', '))) + '</p>' : '')
         + (m.kept && m.kept.length ? '<p class="small dim">' + Hx('SayKeptAsTheyAre9cc5', "Kept as they are: {}", esc(m.kept.join('  '))) + '</p>' : '') + '</li>').join('');
     const left = ctx.made.filter((m, i) => !m.error && !m.saved && ctx.keep.has(i)).length;
-    return '<h3 class="sec">' + Hx('SayReadEachNewVersion', "Read each new {version}") + '</h3><p class="hint">' + Hx('SayChangeWhatYouWantTickTheOnesToKeepAndSaveEac2t64', "Change what you want, tick the ones to keep, and save: each becomes a new {version} of its {intent}, and the one before stays on the {ledger}. Its {draft} is kept for you alone.") + '</p>'
+    return '<h3 class="sec">' + Hx('SayReadEachNewVersion', "Read each new {version}") + '</h3><p class="hint">' + Hx('SayChangeWhatYouWantTickTheOnesToKeepAndSaveEac5ec9', "Change what you want, tick the ones to keep, and save: each becomes a new {version} of its {intent}, and the one before stays on the {ledger}. Its {draft} stays kept to you.") + '</p>'
       + '<ol class="ctxrvs">' + rows + '</ol><div class="ctxgo"><button type="button" class="btn line" data-ctxdrop>' + Hx('SayPutThemAside', "Put them aside") + '</button><button type="button" class="btn" data-ctxsave' + (left ? '' : ' disabled') + '>' + Hx('SaySaveTicked6mg1', "Save {} ticked", n(left)) + '</button></div>';
   }
   /* What an AI is told: how much, the words as they are sent, and what to do with them. Two readings where they differ: an answer everyone
@@ -113,7 +113,7 @@
     return ctxAdd(d) + ctxEvery(d) + ctxTold(d, u.you ? Hx('SayToldWhenAnIntentReferencesYou', "Told when {an intent} references you") : Hx('SayToldWhenAnIntentReferences3jpj', "Told when {an intent} references {}", esc(u.name))) + ctxIntents(rest) + ctxMore(d) + ctxOptimize(d);
   }
   // of an answer: what its model read through the connections of whoever asked, each kept as an intent only they read
-  const ctxRead = (w, tag) => !(w.read || []).length ? '' : '<h3 class="ctxsh">' + icon('plug') + ' ' + Hx('SayReadInYourAppsAndKeptForYouAlone16xm', "Read in your apps, and kept for you alone") + '</h3><ul class="ctxl">' + w.read.map(r => '<li class="ctxr"><span class="ctxt"><a href="/' + encodeURIComponent(r.intent) + '">' + esc(r.title) + '</a><small class="dim">'
+  const ctxRead = (w, tag) => !(w.read || []).length ? '' : '<h3 class="ctxsh">' + icon('plug') + ' ' + Hx('SayReadInYourAppsAndKeptToYou008o', "Read in your apps, and kept to you") + '</h3><ul class="ctxl">' + w.read.map(r => '<li class="ctxr"><span class="ctxt"><a href="/' + encodeURIComponent(r.intent) + '">' + esc(r.title) + '</a><small class="dim">'
     + Hx('SayThrough22xe', "through {}", '<a class="u" href="/@' + esc(r.by) + '">' + esc(r.name) + '</a>') + ' · ' + Hx('SayAboutTokens8r9c', "about {} tokens", ctxTokens(r.tokens)) + '</small></span></li>').join('') + '</ul><p class="hint"><button type="button" class="linkish" data-ctxdropread="' + esc(tag) + '">' + Hx('SayRemoveWhatItRead', "Remove what it read") + '</button></p>';
   // of an answer: the entities it was told of, each with its intents, how much of each and what that cost
   function ctxWas(w, tag) {
@@ -218,7 +218,7 @@
     if (t('ctxgo')) { ctxKeepInputs(); return ctxRun(); }
     if (t('ctxstop')) { ctx.stop = true; return; }
     if (t('ctxsave')) return ctxSave();
-    if (t('ctxdrop')) { if (!ctx.made.some(m => !m.saved && !m.error) || await sure(Tx('SayPutTheseNewVersionsAsideTheirDraftsStayForYo7wv2', "Put these new {versions} aside? Their drafts stay, for you alone."), Tx('SayPutThemAside', "Put them aside"))) { ctx.made = []; ctx.keep.clear(); ctxDraw(); } }
+    if (t('ctxdrop')) { if (!ctx.made.some(m => !m.saved && !m.error) || await sure(Tx('SayPutTheseNewVersionsAsideTheirDraftsStayKeptT6341', "Put these new {versions} aside? Their drafts stay, kept to you."), Tx('SayPutThemAside', "Put them aside"))) { ctx.made = []; ctx.keep.clear(); ctxDraw(); } }
   });
   // What a model read in the apps of whoever asked, taken off: on the page of the answer's context and in the window of its dropdown
   document.addEventListener('click', async e => {

@@ -13,7 +13,7 @@
       + '<p class="ksn"><b>' + esc(p.title || '') + '</b></p>'
       + '<p class="ksn"><span class="dim">' + (p.kind === 'intent' ? (p.intents === 1 ? Hx('Say1Intent2zao', "1 {intent}") : Hx('SayIntents0htp', "{} {intents}", n(p.intents))) + ', ' : '') + Hx('SayCharactersAboutTokensToRead7n9n', "{} characters, about {} tokens to read", n(p.chars), n(p.tokens)) + '</span></p>'
       + '<p class="ksn">' + Hx('SayOneQuestionToPaidWithYourOwnKeyWhatItTakesIs2qux', "One question to {}, paid with your own key. What it takes is written on the {intent} it makes.", '<b>' + esc(p.model.name) + '</b>') + (p.model.dflt ? ' <span class="dim">' + Hx('SayItIsYourDefaultAIModel72o7', "It is your default {AI model}.") + '</span>' : '') + '</p>'
-      + (p.kind === 'intent' ? '' : '<p class="ksn"><span class="dim">' + Hx('SayItIsKeptAsADocumentOnlyYouCanReadSoEachPiece40k0', "It is kept as a document only you can read, so each piece leads back to it.") + '</span></p>')
+      + (p.kind === 'intent' ? '' : '<p class="ksn"><span class="dim">' + Hx('SayItIsKeptAsADocumentThatIsLimitedToYouSoEachP813k', "It is kept as a document that is limited to you, so each piece leads back to it.") + '</span></p>')
       + (p.cut ? '<p class="err">' + Hx('SayItIsLongerThanOneReadingTakesTheFirstCharact8j1s', "It is longer than one reading takes: the first {} characters are read, and the rest is left out.", n(p.chars)) + '</p>' : '')
       + (p.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayNotEveryoneCanReadThisWhatYouKeepFromItIsLim4rbc', "Not everyone can read this. What you keep from it is limited to you.") + '</p>' : '')
       + '<blockquote class="kssample">' + esc(p.sample) + (p.chars > p.sample.length ? ' …' : '') + '</blockquote>'

@@ -73,7 +73,7 @@ async function whole(url) {
     });
     await test('everything of them and their projects as one file, each intent once, with who reads it', async () => {
       await link(AT, { ui: U.Shift, pi: P.Cat }); const f = (await c.act(site, me, { do: 'file' }, 'https://mench.com')).text, at = h => f.indexOf('\n## ' + h + '\n'); assert.ok(/^# Context of @Ann on https:\/\/mench\.com\n/.test(f) && at('Ann') > 0 && at('Ann') < at('Crew') && at('Crew') < at('Shift'), 'themselves first, a project before those under it: ' + f.slice(0, 600));
-      assert.strictEqual(f.split('Answer in plain words').length, 2); assert.strictEqual(f.split('We live with a cat').length, 2, 'once, though it is about two of them'); assert.match(f, /- #Cat, [^\n]*@Ann, read by you alone:\n {2}We live with a cat/); assert.match(f, /- #Plain, [^\n]*@Ann, read by everyone:/);
+      assert.strictEqual(f.split('Answer in plain words').length, 2); assert.strictEqual(f.split('We live with a cat').length, 2, 'once, though it is about two of them'); assert.match(f, /- #Cat, [^\n]*@Ann, read by you and administrators:\n {2}We live with a cat/); assert.match(f, /- #Plain, [^\n]*@Ann, read by everyone:/);
     });
   } finally { spaces.use({}); born.forget(); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }

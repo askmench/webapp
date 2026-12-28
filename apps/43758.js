@@ -57,6 +57,7 @@ const together = require('../together');
 const pub = require('../publish');                            // a title's ids, named
 const Sx = require('../say');
 const born = require('../born'), { made } = require('../memory');
+const zones = require('../zones');
 const ledgerOrder = require('../ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const crypto = require('crypto');
 
@@ -69,7 +70,7 @@ const amountIn = v => { const m = /^\s*(-?\d{1,9}(?:[.,]\d{1,2})?)\s*$/.exec(Str
 const dayIn = v => { const m = /^\s*(\d{4}-\d{2}-\d{2})/.exec(String(v ?? '')); return m && !isNaN(Date.parse(m[1])) ? m[1] : ''; };
 // "25%" → 25. "14 days" → that many days from today. "GST 5% + PST 7%" → both, as one tax of 12% that says what it is made of: PayPal takes one tax a line
 const partIn = v => { const m = /^\s*(-?\d{1,3}(?:[.,]\d{1,3})?)\s*%\s*$/.exec(String(v ?? '')); return m ? N(m[1].replace(',', '.')) : null; };
-const dueIn = (v, now) => { const m = /^\s*(\d{1,3})(?:\s+[a-z]+)?\s*$/i.exec(String(v ?? '')); return m ? new Date(Date.parse(now) + N(m[1]) * 86400000).toISOString().slice(0, 10) : dayIn(v); };
+const dueIn = (v, now) => { const m = /^\s*(\d{1,3})(?:\s+[a-z]+)?\s*$/i.exec(String(v ?? '')); return !m ? dayIn(v) : now ? new Date(Date.parse(now) + N(m[1]) * 86400000).toISOString().slice(0, 10) : ''; };
 const taxIn = v => { const all = [...String(v ?? '').matchAll(/([^\d%+&,]*?)\s*(\d{1,2}(?:[.,]\d{1,4})?)\s*%/g)].map(m => [m[1].trim(), N(m[2].replace(',', '.'))]); if (!all.length) return null;
   return { name: (all.length === 1 ? all[0][0] : all.map(([n, p]) => (n ? n + ' ' : '') + p + '%').join(' + ')).slice(0, 100), percent: Math.round(all.reduce((t, x) => t + x[1], 0) * 1e4) / 1e4 }; };
 // the words of an intent that are its own: its first line that is not only a reference, without the marks of emphasis
@@ -84,7 +85,7 @@ const upTo = marks => { const n = marks.has(TICKET) ? amountIn(marks.get(MAX)) :
 const alone = (held = new Set()) => ({ take: async n => !held.has(n) && !!held.add(n), free: async n => held.delete(n) });      // where one server is all there is
 
 const HOUR = require('../numbers')({ invoices: 'InvoicesAnHour' });
-module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, clientFor = async () => null, emailOf = async () => '', claim = alone(), log = () => {}, today = () => new Date().toISOString().slice(0, 10) }) => {
+module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, clientFor = async () => null, emailOf = async () => '', claim = alone(), log = () => {}, today = site => zones.today(q, site ? N(site.id) : 0) }) => {      // today: the day it is where the invoice is made (zones.js)
   const maySend = often(() => HOUR.invoices);                                   // invoices an hour for one member: answers changed a few times, and no more
 
   // The entities of the rules that came after the earlier platform's: what a price may be counted by, a tax, and what waits for a payment
@@ -164,8 +165,8 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
     return numbers.length ? numbers.reduce((t, p) => t + Math.max(0, Math.floor(amountIn(went.get(p.id)) || 0)), 0) : null;
   }
   // The invoice a way through the part comes to: its lines, its discount, its tax, its total and its terms; or why there is none.
-  // went: what the member answered in the whole tree. bad: the priced intents whose price cannot be worked out, and nothing is sent
-  function invoiceOf(tree, start, way, may, went = new Map()) {
+  // went: what the member answered in the whole tree. day: today, by which "14 days" is a date. bad: the priced intents whose price cannot be worked out, and nothing is sent
+  function invoiceOf(tree, start, way, may, went = new Map(), day = '') {
     const head = tree.intents.get(start), rule = tree.rule || { tax: 0, after: 0, by: new Map() }, all = taxIn(head.marks.get(rule.tax)), lines = [], offs = [], bad = [], chose = [];
     let discount = 0, share = 0, left = 0;
     for (const w of way) {
@@ -187,7 +188,7 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
     const rest = gross ? (gross - discount) / gross : 0, taxes = new Map(); for (const l of lines) if (l.tax) { const k = l.tax.name + '\n' + l.tax.percent, t = taxes.get(k) || { ...l.tax, on: 0 }; t.on += l.qty * l.unit * rest; taxes.set(k, t); }
     const tax = [...taxes.values()].map(t => ({ name: t.name, percent: t.percent, amount: cents(t.on * t.percent / 100) })), total = cents(gross - discount + tax.reduce((n, t) => n + t.amount, 0));
     const currency = head.currency || (way.map(w => w.intent.currency).find(Boolean) || ''), now = head.marks.get(MIN), min = amountIn(now) ?? (partIn(now) > 0 ? cents(total * partIn(now) / 100) : null);
-    return { lines, offs, bad, discount, tax, total, currency, due: dueIn(head.marks.get(DUE), today()), min: min !== null && min > 0 && min < total ? min : null, noRefunds: head.marks.has(NO_REFUNDS), left,
+    return { lines, offs, bad, discount, tax, total, currency, due: dueIn(head.marks.get(DUE), day), min: min !== null && min > 0 && min < total ? min : null, noRefunds: head.marks.has(NO_REFUNDS), left,
       print: printOf([currency, lines.map(l => [l.intent, l.qty, money(l.unit)]), money(discount), tax]) + '.' + printOf([start, chose]) };
   }
   // The link that says an invoice was sent keeps it line by line: PayPal's id, the number it wears, how it stands, "CAD 105.00",
@@ -276,7 +277,7 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
     if (!conn) return { held: Sx('SayThisPartMakesAnInvoiceAndNoPayPalAccountIsCo02op', "This part makes {an invoice}, and no {PayPal} account is connected for this {site} yet. Your answers are kept") };
     const may = mayOf(conn);
     if (!may(head.creator)) { log('[invoice] #' + head.hashtag + ' sends nothing: its writer is not an administrator and did not make @' + conn.handle); return null; }
-    const inv = invoiceOf(tree, start, way, may, went), at = { site: site.id, by: N(conn.id), who: me.id, start, root: tree.root }, client = await clientFor(conn.id);
+    const day = await today(site), inv = invoiceOf(tree, start, way, may, went, day), at = { site: site.id, by: N(conn.id), who: me.id, start, root: tree.root }, client = await clientFor(conn.id);
     if (inv.bad.length) { log('[invoice] #' + head.hashtag + ': the price of "' + inv.bad[0] + '" cannot be worked out: no invoice for member ' + me.id); return { held: Sx('SayThePriceOfCannotBeWorkedOutSoNothingWasSentY007w', "The price of “{}” cannot be worked out, so nothing was sent. Your answers are kept, and whoever wrote it can put it right", inv.bad[0]) }; }
     let had = await sentFor(me, tree, start);
     const old = had && had.conn !== N(conn.id) ? await clientFor(had.conn) : client;
@@ -310,8 +311,8 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
     // whose account it goes out under, where the app may read that: PayPal asks for the merchant's own address
     const names = String(me.name || me.handle || '').trim().split(/\s+/), who = conn.email ? null : await client.me().catch(() => null), acct = conn.email || (who && who.email) || '', worth = value => ({ currency_code: inv.currency, value: money(value) });
     const draft = {
-      detail: { currency_code: inv.currency, invoice_date: today(), reference: ('#' + head.hashtag + ' @' + me.handle).slice(0, 120), note: Sx('SayMadeFromYourAnswersOn76ym', "{}Made from your answers on {}.", head.title ? head.title + '. ' : '', site.name),
-        ...(inv.noRefunds ? { term: Sx('SayFinalSaleNoRefunds0fzp', "Final sale: no refunds.") } : {}), payment_term: inv.due && inv.due >= today() ? { due_date: inv.due } : { term_type: 'DUE_ON_RECEIPT' } },
+      detail: { currency_code: inv.currency, invoice_date: day, reference: ('#' + head.hashtag + ' @' + me.handle).slice(0, 120), note: Sx('SayMadeFromYourAnswersOn76ym', "{}Made from your answers on {}.", head.title ? head.title + '. ' : '', site.name),
+        ...(inv.noRefunds ? { term: Sx('SayFinalSaleNoRefunds0fzp', "Final sale: no refunds.") } : {}), payment_term: inv.due && inv.due >= day ? { due_date: inv.due } : { term_type: 'DUE_ON_RECEIPT' } },
       ...(acct ? { invoicer: { email_address: acct } } : {}),
       primary_recipients: [{ billing_info: { email_address: email, ...(names[0] ? { name: { given_name: names[0].slice(0, 140), ...(names.length > 1 ? { surname: names.slice(1).join(' ').slice(0, 140) } : {}) } } : {}) } }],
       items: inv.lines.map(l => ({ name: l.name, ...(l.about ? { description: l.about } : {}), quantity: String(l.qty), unit_amount: worth(l.unit), ...(l.tax ? { tax: { name: l.tax.name || Sx('SayTax', "Tax"), percent: String(l.tax.percent) } } : {}), unit_of_measure: 'QUANTITY' })),
@@ -353,15 +354,15 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
   // What a member is told of each priced intent of a tree before they choose it: id → { price or off (in percent), currency, per: what it is counted by, tax }, and
   // of the intent that starts the part its terms. Its own words then say it no second time: the lines that reference these entities are left out (words)
   const RULES = rule => [PRICE, DUE, MIN, NO_REFUNDS, INVOICE, TICKET, MAX, LEAST, STOCK, rule.tax, rule.after, ...rule.by.keys()].filter(Boolean);
-  async function told(root) {
+  async function told(root, site) {
     const out = new Map(), tree = await treeOf(String(root)); if (!tree) return { on: out, words: t => t };
-    const { rule } = tree;
+    const { rule } = tree, day = await today(site);
     for (const start of tree.starts) {
       const head = tree.intents.get(start), m = head.marks, seen = new Set(), tax = taxIn(m.get(rule.tax)), ids = []; let currency = head.currency;
       const down = id => { const p = tree.intents.get(id); if (!p || seen.has(id) || (id !== start && p.marks.has(rule.after))) return; seen.add(id); ids.push(p); currency = currency || p.currency; p.next.forEach(down); }; down(start);
       for (const p of ids) { const own = p.marks.has(rule.tax) && p !== head ? taxIn(p.marks.get(rule.tax)) : null, said = p.marks.get(PRICE), unit = amountIn(said), off = partIn(said);
         if (p.marks.has(PRICE) && (unit !== null || off < 0)) out.set(p.id, { ...(unit === null ? { off: -off } : unit < 0 ? { less: money(-unit) } : { price: money(unit) }), currency, per: [...rule.by].filter(([k]) => p.marks.has(k)).map(([, name]) => name), tax: own ? (own.name ? own.name + ' ' : '') + own.percent + '%' : undefined }); }
-      out.set(start, { ...(out.get(start) || {}), currency, terms: { tax: tax && tax.percent ? (/%/.test(tax.name) ? tax.name : (tax.name ? tax.name + ' ' : '') + tax.percent + '%') : '', due: dueIn(m.get(DUE), today()), now: partIn(m.get(MIN)) > 0 ? partIn(m.get(MIN)) + '%' : amountIn(m.get(MIN)) > 0 ? currency + ' ' + money(amountIn(m.get(MIN))) : '', final: m.has(NO_REFUNDS) } });
+      out.set(start, { ...(out.get(start) || {}), currency, terms: { tax: tax && tax.percent ? (/%/.test(tax.name) ? tax.name : (tax.name ? tax.name + ' ' : '') + tax.percent + '%') : '', due: dueIn(m.get(DUE), day), now: partIn(m.get(MIN)) > 0 ? partIn(m.get(MIN)) + '%' : amountIn(m.get(MIN)) > 0 ? currency + ' ' + money(amountIn(m.get(MIN))) : '', final: m.has(NO_REFUNDS) } });
     }
     const list = RULES(rule), names = (await mench.entities(q, { if: '(id = ANY(:list::bigint[]) OR id IN (SELECT entity_out FROM mench.links WHERE entity_in = :currencies AND type = :include AND intent_in IS NULL AND intent_out IS NULL))', given: { list, currencies: CURRENCIES, include: INCLUDE } }, 'lower(handle) AS h')).map(r => r.h);
     const mine = new Set(names); return { on: out, words: t => String(t || '').split('\n').filter(l => { const at = /^\s*@([A-Za-z0-9_.]+)/.exec(l); return !at || !mine.has(at[1].toLowerCase()); }).join('\n').trim() };
@@ -396,17 +397,17 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
   }
 
   /* ---------- the app's own page ---------- */
-  // How an invoice stands, in the four lists of the page: owed, late (its day has passed, everywhere on earth), paid, and over (cancelled or refunded)
-  const listOf = v => WHOLE.has(v.status) || v.status === 'PAYMENT_PENDING' ? 'paid' : OVER.has(v.status) ? 'over' : v.due && Date.parse(v.due) + 86400000 < Date.parse(today()) ? 'late' : 'owed';
+  // How an invoice stands, in the four lists of the page: owed, late (its day has passed, by the site's clock), paid, and over (cancelled or refunded)
+  const listOf = (v, day) => WHOLE.has(v.status) || v.status === 'PAYMENT_PENDING' ? 'paid' : OVER.has(v.status) ? 'over' : v.due && v.due < day ? 'late' : 'owed';
   const add = (sum, currency, amount) => { if (currency) sum[currency] = Math.round(((sum[currency] || 0) + N(amount || 0)) * 100) / 100; };
   // The invoices this reader may see: their own, the ones of a part they wrote, the ones sent through a PayPal connection of
   // theirs, and every one for an administrator; and, for whoever has them, the sales that are closed.
   const bossOf = me => admins.has(N(me.id)) && !me.viaKey;
   async function theirs(me) {
-    const every = await all(), asked = every.map(r => ({ r, v: read(r) })).filter(x => x.v), rows = asked.filter(x => x.v.status !== 'DRAFT'), boss = bossOf(me);      // (one on its way out is nobody's yet)
+    const [every, day] = await Promise.all([all(), today()]), asked = every.map(r => ({ r, v: read(r) })).filter(x => x.v), rows = asked.filter(x => x.v.status !== 'DRAFT'), boss = bossOf(me);      // (one on its way out is nobody's yet)
     const intents = new Map((rows.length ? await mench.intents(q, { id: [...new Set(rows.map(x => String(x.r.intent_in)))] }, 'id, hashtag, creator, body') : []).map(p => [String(p.id), p]));
     const made = new Set((await mench.entities(q, { id: [...new Set(rows.map(x => N(x.r.creator)))], creator: me.id }, 'id')).map(r => N(r.id)));
-    const seen = rows.filter(x => { x.mine = N(x.r.entity_in) === N(me.id); x.p = intents.get(String(x.r.intent_in)); x.runs = boss || made.has(N(x.r.creator)) || (x.p && N(x.p.creator) === N(me.id)); x.tab = listOf(x.v); return x.mine || x.runs; });
+    const seen = rows.filter(x => { x.mine = N(x.r.entity_in) === N(me.id); x.p = intents.get(String(x.r.intent_in)); x.runs = boss || made.has(N(x.r.creator)) || (x.p && N(x.p.creator) === N(me.id)); x.tab = listOf(x.v, day); return x.mine || x.runs; });
     return { boss, seen, older: boss ? every.length - asked.length : 0 };
   }
   const unpaid = async me => (await theirs(me)).seen.filter(x => x.tab === 'owed' || x.tab === 'late').length;

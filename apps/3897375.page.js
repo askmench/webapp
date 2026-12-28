@@ -71,7 +71,7 @@
   // the eye with a slash: an intent or a task kept to its author, and to whoever else it names with ;@
   // The lock: open by default; shut, it limits what is written to its writer with ;@ and their handle, so only they read it. It
   // shuts by itself when what is written already carries a limit, and says on hover why and to whom.
-  const lockSay = on => on ? Tx('SayLockedOnlyYouAndWhoeverItNamesWithCanReadItP1qnq', "Locked: only you and whoever it names with ;@ can read it. Press to unlock it.") : Tx('SayUnlockedAnyoneCanReadItPressToLockItToYou9lta', "Unlocked: anyone can read it. Press to lock it to you{}.", (ME ? ' (;@' + ME.handle + ')' : ''));
+  const lockSay = on => on ? Tx('SayLockedOnlyYouAdministratorsAndWhoeverItNames1oc1', "Locked: only you, {administrators} and whoever it names with ;@ can read it. Press to unlock it.") : Tx('SayUnlockedAnyoneCanReadItPressToLockItToYou9lta', "Unlocked: anyone can read it. Press to lock it to you{}.", (ME ? ' (;@' + ME.handle + ')' : ''));
   const privBtn = (attr, on, why) => '<button type="button" class="ins priv" ' + attr + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(why || lockSay(on)) + '" title="' + esc(why || lockSay(on)) + '">' + icon(on ? 'lock' : 'unlock') + '</button>';
   // One field of a task, in the list and in its window alike: a press on it opens what changes it (a list of
   // spaces, the people on it, a calendar). Whoever may not change the task sees the same thing, without the press.

@@ -153,7 +153,7 @@ const OPEN = `NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = p.id A
 // id, or a value of the question by its name or its number (':me', '$4').
 // An entity an intent is kept to may be a space, and then the intent also opens to the spaces above and under it. Who is in which, and
 // what that opens, is spaces.js. No intent names a visitor, so nothing is asked for one.
-const spaces = require('./spaces'), given = require('./given');      // and whom its work is given to (given.js), who reads it whatever its limits
+const spaces = require('./spaces'), zones = require('./zones'), given = require('./given');      // and whom its work is given to (given.js), who reads it whatever its limits
 const GRANTED = (alias, who) => { const w = typeof who === 'string' && /^[$:]\w/.test(who) ? who : Number(who) || 0; if (!w) return 'false';
   return `EXISTS (SELECT 1 FROM mench.links gr WHERE gr.intent_in = ${alias}.id AND gr.entity_out IS NULL AND gr.intent_out IS NULL AND (
     (gr.type IN (${[...given.TYPES(), NAMED].join(', ')}) AND gr.entity_in = ${w}) OR (gr.type = ${NAMED} AND ${spaces.READS('gr.entity_in', alias, w)})
@@ -1462,7 +1462,7 @@ const api = {
     const sale = new Set(), reach$ = h => { if (sale.has(h) || !by.has(h)) return; sale.add(h); by.get(h).next.forEach(reach$); }; for (const p of open) if ((marks.get(String(p.id)) || {}).invoice) reach$(p.hashtag);
     const gone = [...marks.values()].some(m => m.stock !== undefined) ? await invoices.takenOf().catch(() => new Map()) : new Map();
     const wait = await invoices.waiting(site, me, tree.intents[0].id).catch(e => { console.error('[invoice] what waits for a payment was not read: ' + quiet(e)); return new Map(); });      // the intents that open once the invoice before them is paid
-    const told = await invoices.told(tree.intents[0].id).catch(e => { console.error('[invoice] what a tree asks to be paid was not read: ' + quiet(e)); return { on: new Map(), words: t => t }; });      // each price, said before it is chosen
+    const told = await invoices.told(tree.intents[0].id, site).catch(e => { console.error('[invoice] what a tree asks to be paid was not read: ' + quiet(e)); return { on: new Map(), words: t => t }; });      // each price, said before it is chosen
     const intents = {};
     for (const p of open) {
       const m = marks.get(String(p.id)) || { input: null, required: false, pay: false }, next = p.next.filter(h => by.has(h));
@@ -2469,12 +2469,12 @@ const widgetRows = {
     return { total: due.length, rows: due.slice(0, 8).map(t => ({ href: '/' + t.hashtag, title: t.title || '#' + t.hashtag, sub: String(t.due).slice(0, 10) })) }; },
   // the member's upcoming events as the Calendar has them (apps/44349.js): every date not over yet on an intent that bears on
   // them in the next four months (the most a calendar reads at once), the soonest first. An intent that says its @EventDate is one of them
-  upcomingevents: async (site, me) => { const today = new Date().toISOString().slice(0, 10), to = new Date(Date.now() + 118 * 86400000).toISOString().slice(0, 10);
+  upcomingevents: async (site, me) => { const today = await zones.today(q, Number(site.id)), to = new Date(Date.parse(today) + 118 * 86400000).toISOString().slice(0, 10);
     const r = await calendar.range(site, me, today, to, 'upcoming', today);
     const next = ((r && r.items) || []).filter(x => x.kind === 'date' && x.intent && x.date >= today).sort((x, y) => (x.date + ' ' + x.time).localeCompare(y.date + ' ' + y.time));
     return { total: next.length, rows: next.slice(0, 8).map(x => ({ href: '/' + x.intent.hashtag, title: x.intent.title || '#' + x.intent.hashtag, sub: x.date + (x.time ? ' ' + x.time : '') + (x.field && x.field.name ? ' · ' + x.field.name : '') })) }; },
-  // what the answers this member's keys paid for cost today and this month (the days and months of UTC)
-  aiusage: async (site, me, href = '/aiusage') => { const now = new Date(), day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())), month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  // what the answers this member's keys paid for cost today and this month, by the site's clock
+  aiusage: async (site, me, href = '/aiusage') => { const zone = (await zones.now(q)).of(Number(site.id)), today = zones.dayIn(zone), day = new Date(zones.startOf(today, zone)), month = new Date(zones.startOf(today.slice(0, 8) + '01', zone));
     const [d, m] = await Promise.all([ai.spent(me, { from: day.toISOString() }), ai.spent(me, { from: month.toISOString() })]);
     const money = r => ((r && r.currencies) || []).map(c => ((c.currency && c.currency.name) || c.name || '') + ' ' + (Math.round((r.total.cost[c.cost] || 0) * 100) / 100).toFixed(2)).join(', ') || '0.00';
     const line = (title, r) => ({ href, title, sub: Sx('SayAnswers0bff', "{} answers", ((r && r.total && r.total.answers) || 0).toLocaleString()), count: money(r) });

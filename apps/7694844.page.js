@@ -8,7 +8,7 @@
   const srUrl = token => location.origin + '/shared/' + token;
   const srFiles = args => { const at = as => '/api/shareresults/copy?' + new URLSearchParams({ ...args, as, tz: new Date().getTimezoneOffset() });      // a copy to keep: Word, or a page that opens the browser's own print window, where it is saved as a PDF
     return '<a class="btn small line" href="' + esc(at('word')) + '" download>' + icon('file-lines') + ' ' + Hx('SayWord', "Word") + '</a> <a class="btn small line" href="' + esc(at('page')) + '" target="_blank" rel="noopener">' + icon('print') + ' ' + Hx('SayPDFOrPrint9imm', "PDF or print") + '</a>'; };
-  const srTo = x => x.to === 'me' ? Tx('SayOnlyYou', "Only you") : x.to === 'link' ? Tx('SayAnyoneWithItsLink', "Anyone with its link") : x.to === 'everyone' ? Tx('SayEveryone', "Everyone") : (x.names || []).join(', ') || (x.to === 'space' ? Tx('SayASpace', "{A space}") : Tx('SayNamedPeople', "Named people"));
+  const srTo = x => x.to === 'me' ? Tx('SayYouAndAdministrators', "You and {administrators}") : x.to === 'link' ? Tx('SayAnyoneWithItsLink', "Anyone with its link") : x.to === 'everyone' ? Tx('SayEveryone', "Everyone") : (x.names || []).join(', ') || (x.to === 'space' ? Tx('SayASpace', "{A space}") : Tx('SayNamedPeople', "Named people"));
   function srPre(p) {
     return '<div class="agnew kspre srpre"><h2 class="sec"><span>' + Hx('SayToBeShared', "To be shared") + '</span></h2>'
       + '<p class="ksn"><b>' + esc(p.title || '#' + p.from) + '</b></p>'

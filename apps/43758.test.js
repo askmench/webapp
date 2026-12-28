@@ -68,7 +68,7 @@ test('the same answers make the same print, and other answers another', () => {
 // the rules a note's price may say beside its amount: 900 nights, 901 people, 902 tax, 903 after the payment
 const RULE = { tax: 902, after: 903, by: new Map([[900, 'Per Night'], [901, 'Per Person']]) }, DATE = 30350;
 const ruled = (...intents) => ({ root: '1', starts: ['3'], rule: RULE, intents: new Map(intents) });
-const bill = (t, w) => INV.invoiceOf(t, '3', INV.wayOf(t, w, '3').way, all, w.went);
+const bill = (t, w) => INV.invoiceOf(t, '3', INV.wayOf(t, w, '3').way, all, w.went, '2026-12-27');
 test('a price for each night and each person is that many of it, asked anywhere in the tree', () => {
   const t = ruled(intent(1, 'Join', [10, 11, 12, 3]), intent(10, 'Nights?', [], { [NUMBER]: '', 900: '' }), intent(11, 'Adults?', [], { [NUMBER]: '', 901: '' }), intent(12, 'Children?', [], { [NUMBER]: '', 901: '' }),
     intent(3, 'Dues', [4], { [INVOICE]: '' }, 1, 'CAD'), intent(4, 'Dinner', [], { [PRICE]: '12', 900: '', 901: '' }));
@@ -83,9 +83,9 @@ test('nights are also the days between two dates, over a month and a change of t
 });
 test('a discount in percent, then the tax on what is left, then a part due now in percent, and so many days to pay', () => {
   const t = ruled(intent(1, 'Join', [3]), intent(3, 'Dues', [4, 5, 6], { [INVOICE]: '', [MIN]: '25%', [DUE]: '14 days', 902: 'GST 5%' }, 1, 'CAD'), intent(4, 'Ticket', [], { [PRICE]: '155' }), intent(5, 'Dinners', [], { [PRICE]: '96' }), intent(6, 'Early bird', [], { [PRICE]: '-10%' }));
-  const inv = bill(t, walk({ 3: '', 4: '', 5: '', 6: '' }));
+  const w = walk({ 3: '', 4: '', 5: '', 6: '' }), inv = bill(t, w);
   assert.strictEqual(inv.discount, 25.1); assert.deepStrictEqual(inv.tax, [{ name: 'GST', percent: 5, amount: 11.3 }]); assert.strictEqual(inv.total, 237.2); assert.strictEqual(inv.min, 59.3);
-  assert.strictEqual(inv.due, new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10));
+  assert.strictEqual(inv.due, '2027-01-10', 'fourteen days from the day it is made'); assert.strictEqual(INV.invoiceOf(t, '3', INV.wayOf(t, w, '3').way, all, w.went).due, '', 'no day is made up where none is told');
 });
 test('a line has its own tax where it says one: none, or two in one', () => {
   const t = ruled(intent(1, 'Join', [3]), intent(3, 'Dues', [4, 5, 6], { [INVOICE]: '', 902: 'GST 5%' }, 1, 'CAD'), intent(4, 'Ticket', [], { [PRICE]: '100' }), intent(5, 'Gift', [], { [PRICE]: '40', 902: '0%' }), intent(6, 'Room', [], { [PRICE]: '100', 902: 'GST 5% + PST 8%' }));
@@ -147,9 +147,9 @@ test('the look asks about the ones still open, each through the account it went 
   assert.ok(!s.wrote.some(w => /^paid/.test(w)), 'nothing paid in full'); assert.strictEqual(await s.inv.look(Date.parse('2026-12-22')), '');
 });
 test('who sees an invoice: who owes it, who wrote its part, who made the connection, an administrator; and nobody else', async () => {
-  const rows = () => [link(10, 'INV2-A', 'SENT', { due: '2026-12-20' }), link(11, 'INV2-B', 'PARTIALLY_PAID', { left: '100.00', due: '2026-12-21' }), link(12, 'INV2-C', 'PARTIALLY_REFUNDED'), { ...link(13, '', ''), value: null }];
+  const rows = () => [link(10, 'INV2-A', 'SENT', { due: '2026-12-20' }), link(11, 'INV2-B', 'PARTIALLY_PAID', { left: '100.00', due: '2026-12-22' }), link(12, 'INV2-C', 'PARTIALLY_REFUNDED'), { ...link(13, '', ''), value: null }];
   const s = stand({}, rows()), of = async (id, tab) => { const r = await s.inv.list({ id }, { tab }); return [r.tabs.map(t => t.n).join(), r.tab, r.older, r.rows.map(x => x.state + (x.url ? ' pay' : '') + (x.paypal ? ' paypal' : ''))]; };
-  assert.deepStrictEqual(await of(7), ['1,1,1,0', 'late', 0, ['sent pay']], 'late once the day has passed everywhere, and that is what opens');
+  assert.deepStrictEqual(await of(7), ['1,1,1,0', 'late', 0, ['sent pay']], 'late once its day has passed where the site is, not on the day itself, and that is what opens');
   assert.deepStrictEqual(await of(5, 'owed'), ['1,1,1,0', 'owed', 0, ['partly paypal']]); assert.deepStrictEqual(await of(6, 'paid'), ['1,1,1,0', 'paid', 0, ['partback paypal']]);
   assert.deepStrictEqual(await of(1, 'owed'), ['1,1,1,0', 'owed', 1, ['partly paypal']], 'and how many the earlier platform kept without a number'); assert.deepStrictEqual(await of(8), ['0,0,0,0', 'owed', 0, []]);
   assert.deepStrictEqual((await s.inv.list({ id: 7 }, { tab: 'owed' })).tabs[0].sum, { CAD: 100 }, 'what is still owed'); assert.strictEqual(await s.inv.unpaid({ id: 7 }), 2);

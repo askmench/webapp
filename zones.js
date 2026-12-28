@@ -12,7 +12,8 @@
    winter Los Angeles is an hour behind it.
 
      const z = await zones.now(q);   z.of(space), z.home(own, spaces), z.site: a zone
-     zones.dayIn(zone), timeIn(zone), monthIn(zone), startOf(day, zone) */
+     zones.dayIn(zone), timeIn(zone), monthIn(zone), startOf(day, zone)
+     await zones.today(q): the day it is on the site's clock; zones.today(q, space): on that of a space */
 const { made } = require('./memory'), entities = require('./entities'), spaces = require('./spaces');
 const { SETTINGS } = require('./ids');
 const N = Number, FIELD = 'SpaceTimeZone', HOUR = 3600000;
@@ -62,4 +63,6 @@ async function now(q) {
 /** In a test, which has no ledger: the site's zone, those of the spaces that say one, and which stands under which. Nothing: as the ledger has them again
     @param {{ site?: string, own?: Record<string, string>, up?: Record<string, number> }} [says] */
 const stub = says => { stubbed = says ? whole({ site: says.site || 'UTC', own: new Map(Object.entries(says.own || {}).map(([id, z]) => [N(id), z])) }, id => { const out = []; for (let x = (says.up || {})[id]; x; x = (says.up || {})[x]) out.push(x); return out; }) : null; };
-module.exports = { FIELD, ok, wall, dayIn, timeIn, monthIn, startOf, now, stub };
+/** the day it is now, by the clock of a space, or of the site where none is named @param {Mench.Query} q @param {number} [space] @param {number} [ms] */
+const today = async (q, space = 0, ms = Date.now()) => { const z = await now(q); return dayIn(space ? z.of(space) : z.site, ms); };
+module.exports = { FIELD, ok, wall, dayIn, timeIn, monthIn, startOf, now, today, stub };

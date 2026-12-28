@@ -43,7 +43,7 @@
 
   const whenAt = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), hourAt = t => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   const lockSays = l => { if (l.open) return Tx('SayEveryoneCanReadThis', "Everyone can read this"); const who = [...(l.who || []), ...(l.in || []).map(x => Tx('SayWhoeverIsIn4rtq', "whoever is in {}", x))];
-    return (who.length ? Tx('SayOnlyYouAndCanReadThis3nnb', "Only you and {} can read this", listed(who)) : Tx('SayOnlyYouCanReadThis', "Only you can read this")) + (l.more ? '\n' + Tx('SayItIsLimitedInAnotherWayTooOpenItToSeeHow4znt', "It is limited in another way too: open it to see how") : ''); };
+    return (who.length ? Tx('SayOnlyYouAdministratorsAndCanReadThis96bd', "Only you, {administrators} and {} can read this", who.join(', ')) : Tx('SayOnlyYouAndAdministratorsCanReadThis', "Only you and {administrators} can read this")) + (l.more ? '\n' + Tx('SayItIsLimitedInAnotherWayTooOpenItToSeeHow4znt', "It is limited in another way too: open it to see how") : ''); };
   const bub = (cls, ic, says) => '<button type="button" class="rlock ' + cls + '" data-rlock="' + esc(says) + '" title="' + esc(says) + '" aria-label="' + esc(says) + '">' + icon(ic) + '</button>';
   const seenSays = list => list.map(v => v.you ? Tx('SayYouLookedAtThisOn8kjd', "You looked at this on {}", whenAt(v.at)) : Tx('SayLookedAtThisOn9low', "{} looked at this on {}", v.name, whenAt(v.at))).join('\n');
   // when an item was, who looked at it and who can read it. `lead`: what stands before the time, such as the way a message came

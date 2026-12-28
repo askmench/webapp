@@ -180,7 +180,7 @@ module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null
   // who reads each of these intents, in words: everyone, its member alone, or the entities it is kept to
   async function readBy(ids, me) {
     const lim = await limitsOf(ids), at = new Map([...lim].map(([id, l]) => [id, [...new Set(l.split(' ').map(x => N(x.split(':')[1])).filter(Boolean))]])), names = new Map((await context.readEntities([...new Set([...at.values()].flat())], N(me.id))).map(u => [u.id, '@' + u.handle]));
-    return new Map(ids.map(id => { const to = at.get(N(id)) || []; return [id, !lim.get(N(id)) ? Sx('SayReadByEveryone9mhn', "read by everyone") : !to.length || to.every(x => x === N(me.id)) ? Sx('SayReadByYouAlone8ehv', "read by you alone") : Sx('SayReadBy4n9h', "read by {}", to.map(x => names.get(x) || '@' + x).join(', '))]; }));
+    return new Map(ids.map(id => { const to = at.get(N(id)) || []; return [id, !lim.get(N(id)) ? Sx('SayReadByEveryone9mhn', "read by everyone") : !to.length || to.every(x => x === N(me.id)) ? Sx('SayReadByYouAndAdministrators0613', "read by you and {administrators}") : Sx('SayReadBy4n9h', "read by {}", to.map(x => names.get(x) || '@' + x).join(', '))]; }));
   }
   const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); return k.type ? (await waiting(me, k)).length : 0; };      // how many lines wait for them
   async function act(site, me, body, where = '') {

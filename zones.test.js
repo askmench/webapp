@@ -34,3 +34,8 @@ test('a space goes by its own word, else by that of the one above it, else by th
   assert.strictEqual((await zones.now(async () => [])).site, 'UTC', 'a ledger that says nothing: the world\'s own clock'); spaces.stub();
   zones.stub({ site: LA, own: { 7: VAN }, up: { 8: 7 } }); assert.deepStrictEqual([(await zones.now(null)).of(8), (await zones.now(null)).of(9)], [VAN, LA]); zones.stub();
 });
+test('today is asked in one word: the site\'s, or that of a space', async () => {
+  // a quarter past five on a December afternoon in Vancouver: the world's own clock calls it tomorrow, and nobody there does
+  const t = at('2026-12-28T01:15:00Z'); zones.stub({ site: VAN, own: { 7: 'Asia/Tokyo' } });
+  assert.deepStrictEqual([await zones.today(null, 0, t), await zones.today(null, 9, t), await zones.today(null, 7, t), new Date(t).toISOString().slice(0, 10)], ['2026-12-27', '2026-12-27', '2026-12-28', '2026-12-28']); zones.stub();
+});

@@ -124,7 +124,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
     const others = found.filter(u => N(u.id) !== me.id); if (!others.length) throw new Say(Sx('SayNameSomebodyOtherThanYourselfOrChooseOnlyYou5edp', "Name somebody other than yourself, or choose only you"));
     return { kind, limits: others.map(u => N(u.id)), names: others.map(u => u.name) };
   }
-  const audienceSaid = a => a.kind === 'me' ? Sx('SayOnlyYou87xm', "only you") : a.kind === 'link' ? Sx('SayWhoeverHasItsLink5wz7', "whoever has its link") : a.kind === 'everyone' ? Sx('SayEveryone2erj', "everyone") : a.kind === 'space' ? Sx('SayTheMembersOf4ssg', "the {members} of {}", a.names[0]) : a.names.join(', ');
+  const audienceSaid = a => a.kind === 'me' ? Sx('SayYouAndAdministrators5smg', "you and {administrators}") : a.kind === 'link' ? Sx('SayWhoeverHasItsLink5wz7', "whoever has its link") : a.kind === 'everyone' ? Sx('SayEveryone2erj', "everyone") : a.kind === 'space' ? Sx('SayTheMembersOf4ssg', "the {members} of {}", a.names[0]) : a.names.join(', ');
   // The context behind the answers: the intents they were told that are open to everyone, and how many were not
   async function contextOf(me, k, answers) {
     if (!k.told || !answers.length) return { open: [], closed: 0 };

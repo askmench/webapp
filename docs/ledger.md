@@ -88,6 +88,7 @@ A time on the ledger is what the clock on the wall says there (`2026-12-25 16:00
 - **A home** goes by the time zone its PMS says it stands in (a room that says none, by its multi-unit's), and only without one by that of a space its connection is shared with.
 - **By the space's clock:** when the periods of its payroll begin and end and which period work and reimbursements fall in, and which month its invoices from Genie are for and when that month is over.
 - **By the home's clock:** which checkouts get a cleaning and which cleanings are over (Task Mapper), the day a supply order is for, the day the task of an unassigned booking is due, and where in their stay a guest is, which is what Genie may tell them by.
+- **By the site's clock:** the day an invoice through PayPal is made and the day it is due ("14 days"), from when it is late, and in the left menu the events still to come and what AI models cost today and this month (`zones.today`).
 - **By the reader's own:** what a page counts for whoever reads it (who is staying now, how soon somebody arrives).
 
 ## Photos and videos

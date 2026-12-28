@@ -51,6 +51,18 @@ module.exports = {
     // signing in at an MCP server that asks for it (apps/5707023.signin.js)
     { handle: 'MCPServer', was: 'with a token where it asks for one, once for each server.', now: 'with a token where it asks for one, or by signing in where it asks for that, once for each server.' },
     { intent: 'UseTheToolsOfAnotherService', was: 'Connect any server that speaks the Model Context Protocol, by its address and a token.', now: 'Connect any server that speaks the Model Context Protocol, by its address. Where it asks who you are, you are taken there to sign in, or you give it a token.' },
+    // who can read what is limited to its writer: they, and whoever administers the site
+    { handle: 'NewNoteJustMe', was: 'Only you can read it', now: 'Only you and {administrators} can read it' },
+    { handle: 'MyData', was: 'is written as {intents} only you can open,', now: 'is written as {intents} only you and {administrators} can open,' },
+    { intent: 'ChooseYourReaders', was: 'everyone, only you, or {spaces} of yours', now: 'everyone, only you and {administrators}, or {spaces} of yours' },
+    { intent: 'WriteAnIntentInOneWindow', was: 'everyone, only you, or {spaces} of yours', now: 'everyone, only you and {administrators}, or {spaces} of yours' },
+    { intent: 'BringYourHistoryFromOtherAI', was: 'Each becomes {an intent} only you can read.', now: 'Each becomes {an intent} only you and {administrators} can read.' },
+    { intent: 'TurnFilesIntoContext', was: 'Choose who reads it: only you, {a space}, or everyone.', now: 'Choose who it is for: you, {a space}, or everyone.' },
+    { intent: 'TakeWhatMattersOutOfAText', was: 'are kept as {a document} only you can read, once each', now: 'are kept as {a document} that is limited to you, once each' },
+    { intent: 'LetAnAIModelActForYou', was: 'What it read there is kept for you alone, so', now: 'What it read there is kept and limited to you, so' },
+    { intent: 'SeeWhatAnAIModelIsTold', was: 'What it read is kept for you alone, and', now: 'What it read is kept and limited to you, and' },
+    // the spaces of a connection are chosen on its row, which moved to Apps
+    { handle: 'Workspaces', was: 'Make a new one, ask to join one, and choose the {spaces} each of your {connections} belongs to, when you connect it or here.', now: 'Make a new one, or ask to join one. The {spaces} {a connection} belongs to are chosen when you connect it, and changed on its row in {Apps}.' },
     // a message on WhatsApp that came as the site was updated (apps/3541686.messaging.js, missed)
     { handle: 'MessagesEveryAllSources', was: 'All {conversations}', now: 'Everyone' },
   ],
