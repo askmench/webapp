@@ -81,8 +81,8 @@
     menuDraw(name); backdrop(name === 'home');
     document.title = SITE.name;
     const page = name + '/' + on.toLowerCase();
-    // another conversation in Messages: only the right column is drawn again, and the list beside it stays as it is
-    if (views[name] && views[name].beside && drawnPage && page !== drawnPage && drawnPage.startsWith(name + '/') && document.querySelector('#main .mcols .mside')) { heard = null; return views[name].beside(arg, mine, page); }
+    // Messages draws a conversation beside its list by itself, and the list stays as it is (apps/3541686.page.js). It says false where the page has to be drawn whole
+    if (views[name] && views[name].beside && drawnPage.startsWith(name + '/')) { heard = null; const own = views[name].beside(arg, mine, page); if (own) return own; heard = said; }
     if (drawnPage && page !== drawnPage && $('main')) { $('main').innerHTML = (ME && tabRow(name) ? appHead(APP_VIEWS[name]) : '') + '<div class="pageload" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>'; tabsDrawn(); }      // (a tab that is pressed is the open one at once, and its page follows)
     const where = location.pathname + location.search, going = where !== render.where;      // the reader went somewhere: a page, or a tab of it
     if (going) pageBar(true);

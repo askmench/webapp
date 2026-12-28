@@ -23,7 +23,7 @@
     const r = b.getBoundingClientRect(), w = bub.offsetWidth;
     bub.style.left = Math.max(8, Math.min(r.left - 12, innerWidth - w - 8)) + 'px'; bub.style.top = (r.bottom + 6) + 'px';
   }, true);
-  window.addEventListener('scroll', () => { const o = document.querySelector('.rlockbub'); if (o) o.remove(); }, { passive: true });
+  document.addEventListener('scroll', () => { const o = document.querySelector('.rlockbub'); if (o) o.remove(); }, { capture: true, passive: true });      // the page's own scrolling, and that of a column in it
   // Every reference to an entity or an intent, in a line already escaped, drawn as a link in the colour of references: in an
   // intent's words and in its title alike. `real`: the references the ledger resolved; without it every name is drawn.
   const REF_AT = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})/g;

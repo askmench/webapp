@@ -53,7 +53,7 @@
   // read, said as soon as a conversation shows, and in the list beside it. One the member just marked unread stays so until they open it again
   async function inMarkRead(tag) {
     if (chatState.hold === tag) return;
-    const row = msgSide.rows.get(tag); if (row && row.read === false) { row.read = true; sideDraw(true, true); }
+    const row = msgSide.rows.get(tag); if (row && row.read === false) { row.read = true; sideDraw(true); }
     await post('/api/inbox/act', { thread: tag, do: 'read' }).catch(() => null);
   }
   // every language, with the member's primary one first, once
@@ -276,7 +276,7 @@
     if (fresh && side) side.scrollTop = 0;
     sideDraw(true, true);
   }
-  const toolsDraw = () => { const h = document.querySelector('#main .mside .intop'); if (h) h.innerHTML = sideTools(); };
+  const toolsDraw = () => { const top = document.querySelector('#main .mside .intop'); if (top) toolsInto(top); };
   // which source, which status, the filters and the grouping
   document.addEventListener('change', e => {
     const t = e.target; if (!t.closest || !t.closest('#main .mside .intop')) return;
@@ -464,13 +464,14 @@
     const blk = t.closest('[data-mblock]'); if (blk) { if (!(await sure(Tx('SayBlock5gbh', "Block @{}?", blk.dataset.mblock), Tx('SayBlock', "Block"), Tx('SayNeitherOfYouWillSeeOrReachTheOtherYouCanUnbl42zv', "Neither of you will see or reach the other. You can unblock them from their {profile}.")))) return;
       const r = await post('/api/act', { verb: 'block', entity: blk.dataset.mblock, on: true }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); chatState.source = ''; msgRedraw(); go(urlOf('messages')); return; }
   });
-  window.addEventListener('scroll', reClose, { passive: true });
   const chatGrow = box => { box.style.height = 'auto'; box.style.height = Math.min(220, box.scrollHeight + 2) + 'px'; };
   function drawChatFiles() {
     const at = $('chatfiles'); if (!at) return;
     at.innerHTML = chatState.files.map((f, i) => '<span class="chatf">' + (f.kind === 'video' ? icon('film') : f.kind === 'audio' ? icon('microphone') : '<img src="' + esc(f.url) + '" alt="">') + (f.busy ? '<i>' + Math.round(f.busy * 100) + '%</i>' : '') + '<button type="button" data-chatunf="' + i + '" aria-label="' + Hx('SayTakeItOut', "Take it out") + '">' + icon('times') + '</button></span>').join('');
   }
-  window.addEventListener('scroll', () => { if (route()[0] === 'messages') chatState.bottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 80; }, { passive: true });
+  // whether the reader is at the end of the conversation, as its column scrolls, or on a phone the page. Whoever is there stays there as a picture comes that makes it longer
+  document.addEventListener('scroll', e => { reClose(); if (route()[0] === 'messages' && e.target === (talkBox() || document)) chatState.bottom = chatAtEnd(); }, { capture: true, passive: true });
+  for (const came of ['load', 'loadedmetadata']) document.addEventListener(came, e => { if (chatState.bottom && e.target.closest && e.target.closest('#main .mmain .msgs')) chatToEnd(); }, true);
   document.addEventListener('input', e => { if (e.target.id === 'chatbox') { chatDraft.set(chatState.key, e.target.value); chatGrow(e.target); } });
   document.addEventListener('keydown', e => { if (e.target.id === 'chatbox' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } });
   document.addEventListener('click', e => {

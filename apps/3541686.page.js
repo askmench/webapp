@@ -19,25 +19,26 @@
   const inSig = () => JSON.stringify([chatState.source, chatState.status, inRange(), chatState.kind, chatState.listing, chatState.group, chatState.mark, chatState.assignee]);
   // What the list holds, kept while Messages is open so that it can grow, be read again in place, and be drawn again with
   // boxes to pick from: every conversation, page by page (`rows`, by its tag, in the order they came).
-  const msgSide = { sig: '', rows: new Map(), more: '', groups: [], box: null, main: '' };
+  const msgSide = { sig: '', rows: new Map(), more: '', groups: [], box: null, main: '', at: '', before: '' };
+  const beforeAt = () => new URLSearchParams(location.search).get('before') || '';      // how far back the open conversation is shown from, where the address says one
   const people = list => list.map(u => esc(u.name || u.handle)).join(', ');
   // A conversation is known by a key: the people in it (Ana+Bo), be they a person, an AI model, a space or an app, or in: and the hashtag of the first intent of one a
   // connection brought in. Its address says them as every app does: /messages/@Ana+@Bo, /messages/Hashtag. (A chat with nobody else is the reader's own)
   const tagHref = tag => chatHref(tag[0] === '@' ? tag : 'in:' + tag);      // of a row of the list: "@Ana+@Bo", or a hashtag
   // the conversation that opened, under the address it has today: a link from before may have led there by another, and one with its people in another order
-  const chatSaid = key => { const to = chatHref(key); if (route()[0] !== 'messages' || decodeURIComponent(location.pathname) === decodeURIComponent(to)) return; msgSide.at = to; history.replaceState(null, '', to + location.search); };
-  // the page of a conversation, as the right column shows it
-  // A conversation shown from its newest message. Beside the list, the page goes down only as far as the conversation's own
-  // end, so the list beside it keeps its whole height under the head (a short conversation does not move the page at all);
-  // on a phone, where the conversation is the page, to the page's end, above the bar at the bottom.
-  const chatToEnd = () => { const right = document.querySelector('#main .mmain'), side = document.querySelector('#main .mside');
-    if (!right || !side || getComputedStyle(side).display === 'none') return window.scrollTo(0, document.documentElement.scrollHeight);
-    const over = right.getBoundingClientRect().bottom - window.innerHeight; if (over > 1) window.scrollBy(0, over); };
+  const chatSaid = key => { const to = chatHref(key); if (route()[0] !== 'messages' || decodeURIComponent(location.pathname) === decodeURIComponent(to)) return; msgSide.at = to; rowMark(); history.replaceState(null, '', to + location.search); };
+  // Beside the list a conversation has a column of its own, which scrolls by itself (web/styles.css): nothing that is opened or done in it moves the page or the list. On a phone, where one of
+  // the two is the page, the page scrolls. `talkBox`: that column, or null on a phone
+  const talkBox = () => { const box = document.querySelector('#main .mmain'); return box && getComputedStyle(box).overflowY === 'auto' ? box : null; };
+  // a conversation is shown from its newest message, at its end; and whether the reader is there
+  const chatToEnd = () => { const box = talkBox(); if (box) box.scrollTop = box.scrollHeight; else window.scrollTo(0, document.documentElement.scrollHeight); };
+  const chatAtEnd = () => { const box = talkBox(); return box ? box.scrollTop + box.clientHeight >= box.scrollHeight - 80 : window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 80; };
+  // the page of a conversation, as its column shows it
   const threadOf = key => /^in:/i.test(key) ? inThreadPage(key.slice(3)) : talkPage(key.replace(/^ai:/i, ''));
   const msgNone = () => '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your {conversations}") + '</b><span class="dim">' + Hx('SayOpenOneToSeeAllThatPassedBetweenYouWhatWasSa7kg3', "Open one to see all that passed between you: what was said, and what was done. A lock beside {a message} or an action says who can read it, and an eye who looked at it and when.") + '</span></div>';
   // A row of the left column: whom the conversation is with, and the newest of it, a message or an action. One with a guest has the picture of the connection it came through and the
   // property it is about. The button at its end says it is done.
-  const inRow = (t, at, src) => { const href = tagHref(t.tag), last = t.last || {}, pick = chatState.pick, on = chatState.picked.has(t.tag), who = t.with || [];
+  const inRow = (t, src) => { const href = tagHref(t.tag), last = t.last || {}, pick = chatState.pick, on = chatState.picked.has(t.tag), who = t.with || [];
     // what it is marked with: unread in bold with a dot, a flag for a priority, a star, when a snooze ends, who it is assigned to
     const marks = (t.priority ? '<i class="inm pri" title="' + esc(W('MessagesPriority')) + '">' + icon('flag') + '</i>' : '') + (t.starred ? '<i class="inm star" title="' + esc(W('MessagesStar')) + '">' + icon('star') + '</i>' : '')
       + (t.gone ? '<i class="inm" title="' + Hx('SayDeletedInItsApp', "Deleted in its {app}") + '">' + icon('trash') + '</i>' : '') + (t.snoozed ? '<i class="inm" title="' + esc(Tx('SaySnoozedUntil3mhs', "Snoozed until {}", whenSaid(t.snoozed))) + '">' + icon('clock') + '<small>' + esc(whenSaid(t.snoozed)) + '</small></i>' : '')
@@ -45,7 +46,7 @@
     const face = t.own ? '<span class="chatav' + (who.length > 1 ? ' many' : '') + '">' + who.slice(0, 2).map(u => avatar(u)).join('') + '</span>' : '<span class="chatav insrc" title="' + esc(src ? src.name : '') + '">' + coverIcon(src ? src.cover : '', t.kind === 'GuestReviews' ? 'heart' : 'comment') + '</span>';
     const newest = last.act ? actShort(last.act) : (t.own ? last.way === 'out' ? Hx('SayYou0yqt', "You:") + ' ' : last.who ? esc(last.who) + ': ' : '' : (last.way === 'out' ? icon('arrow-right') + ' ' : '') + (last.who ? esc(last.who) + ': ' : '')) + esc(last.text || (last.files ? Tx('SayAPhotoOrAVideo', "A photo or a video") : ''));
     return '<li class="inrow' + (pick ? ' picking' : '') + (on ? ' picked' : '') + (t.read === false ? ' unread' : '') + '" data-intag="' + esc(t.tag) + '">' + (pick ? '<label class="inpick"><input type="checkbox" data-inpick="' + esc(t.tag) + '"' + (on ? ' checked' : '') + ' aria-label="' + Hx('SayPick4m0c', "Pick {}", esc(t.title)) + '"></label>' : '')
-      + '<a href="' + esc(href) + '"' + (at === href ? ' aria-current="page"' : '') + '>' + face + '<span class="chatmid"><b>' + esc(t.title) + (t.kind === 'ai' ? ' <i class="aitag">' + Hx('SayAI7ibg', "AI") + '</i>' : '') + '</b><small>' + newest + '</small>'
+      + '<a href="' + esc(href) + '">' + face + '<span class="chatmid"><b>' + esc(t.title) + (t.kind === 'ai' ? ' <i class="aitag">' + Hx('SayAI7ibg', "AI") + '</i>' : '') + '</b><small>' + newest + '</small>'
       + (t.listing && chatState.group !== 'listing' ? '<i class="inprop">' + esc(t.listing.name) + '</i>' : '') + (marks ? '<span class="inms">' + marks + '</span>' : '') + '</span><span class="dim chatwhen">' + (t.read === false ? '<i class="indot" aria-label="' + esc(Tx('SayUnread', "Unread")) + '"></i>' : '') + (t.time ? ago(t.time) : '') + '</span></a>'
       + (pick ? '' : t.done && !t.snoozed ? '<button type="button" class="indone on" data-indone="' + esc(t.tag) + '" data-on="0" title="' + Hx('SayMarkAsPending', "Mark as pending") + '" aria-label="' + Hx('SayMarkAsPending', "Mark as pending") + '">' + icon('clock-rotate-left') + '</button>'
         : '<button type="button" class="indone" data-indone="' + esc(t.tag) + '" data-on="1" title="' + Hx('SayMarkAsDone', "Mark as done") + '" aria-label="' + Hx('SayMarkAsDone', "Mark as done") + '">' + icon('check') + '</button>') + '</li>'; };
@@ -79,20 +80,20 @@
     msgSide.sig = sig;
   }
   // the rows of the list as it stands, in order, each group of a grouped list after its heading
-  function sideRows(at) {
+  function sideRows() {
     const srcOf = new Map(((msgSide.box && msgSide.box.sources) || []).map(x => [x.handle, x])); let was = null;
     return [...msgSide.rows.values()].map(t => {
       let head = '';
       if (chatState.group && t.group !== was) { was = t.group; const g = msgSide.groups.find(y => y.key === was) || { key: was, count: 0 };
         head = '<li class="ingroup" data-ing="' + esc(was) + '">' + (chatState.pick ? '<label class="inpick"><input type="checkbox" data-ingpick="' + esc(was) + '" aria-label="' + Hx('SayPickEveryConversationIn5oht', "Pick every {conversation} in {}", esc(inGroupName(chatState.group, g))) + '"></label>' : '') + '<span>' + esc(inGroupName(chatState.group, g)) + '</span><b>' + n(g.count) + '</b></li>'; }
-      return head + inRow(t, at, srcOf.get(t.source));
+      return head + inRow(t, srcOf.get(t.source));
     }).join('');
   }
   // the end of the list: read on as it comes into sight, or said to be the end
   const sideEnd = () => msgSide.more ? '<p class="chatolder" data-inmore="' + esc(msgSide.more) + '"><span class="pagespin" aria-hidden="true"></span><button type="button" class="btn line small">' + Hx('SayOlderConversations', "Older {conversations}") + '</button></p>' : '';
   // the list itself: its rows and its end, or what to do when it is empty
-  function sideList(at) {
-    return msgSide.rows.size ? '<ul class="chats">' + sideRows(at) + '</ul>' + sideEnd()
+  function sideList() {
+    return msgSide.rows.size ? '<ul class="chats">' + sideRows() + '</ul>' + sideEnd()
       : inFilters() || chatState.source ? empty(Tx('SayNoConversationMatches', "No {conversation} matches"), Tx('SayChangeOrClearTheFiltersAbove0njo', "Change or clear the filters above."))
       : chatState.status === 'done' ? empty(Tx('SayNothingDoneYet', "Nothing done yet"), Tx('SayAConversationYouMarkAsDoneIsKeptHere5fzq', "{A conversation} you mark as done is kept here."))
       : chatState.status === 'snoozed' ? empty(Tx('SayNothingIsSnoozed', "Nothing is snoozed"), Tx('SayAConversationYouSnoozeWaitsHereUntilItsTimeC0ioe', "{A conversation} you snooze waits here until its time comes, or until something new happens in it."))
@@ -137,21 +138,39 @@
       + tools + panel + said + pickBar + asksBar;
   }
   // the whole left column's content: the form to start a chat, the tools, and the list
-  function chatList(box, at) {
+  function chatList(box) {
     const start = '<form class="chatnew" data-chatto hidden><label for="chatto">' + Hx('SayTo', "To") + '</label><input id="chatto" name="to" list="chattolist" autocomplete="off" placeholder="' + Hx('SayHandleAnotherForAGroup9rpu', "@{handle}, @another for a group") + '" aria-describedby="chattosay"><datalist id="chattolist"></datalist>'
       + '<button class="btn small">' + Hx('SayOpenTheChat', "Open the chat") + '</button><p class="dim" id="chattosay" aria-live="polite"></p></form>';
     if (!box || !box.threads) return start + empty(Tx('SayYourMessagesCouldNotBeRead', "Your {messages} could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     sideTake(box);
-    return start + '<div class="intop">' + sideTools() + '</div><div class="inlist">' + sideList(at) + '</div>';
+    return start + '<div class="intop">' + sideTools() + '</div><div class="inlist">' + sideList() + '</div>';
   }
-  // The list drawn again where it stands, from what it holds: the row being read stays where it was in the column
+  /* The rows as they read now, put among the ones that stand there. A row that reads the same stays the element it is, so a list that is drawn again while a conversation is opened or answered
+     beside it shows what changed and nothing else: no row flashes or moves, and no picture is loaded again. `said`: what a row was drawn from, whatever became of it on the page since (a
+     picture that is gone left its letter) */
+  const rowsSaid = list => { for (const li of list) li.said = li.said || li.outerHTML; return list; };
+  function rowsInto(into, html) {
+    const next = document.createElement('div'); next.innerHTML = html;
+    const now = next.querySelector('ul.chats'), was = into.querySelector('ul.chats'), fresh = rowsSaid(now ? [...now.children] : []); if (!now || !was) { into.replaceChildren(...next.childNodes); return; }
+    const keyOf = li => li.dataset.intag === undefined ? 'group ' + li.dataset.ing : li.dataset.intag, had = new Map([...was.children].map(li => [keyOf(li), li]));
+    const rows = fresh.map(li => { const key = keyOf(li), old = had.get(key); if (!old || old.said !== li.said) return li; had.delete(key); return old; }), stay = new Set(rows);
+    for (const li of [...was.children]) if (!stay.has(li)) li.remove();
+    rows.forEach((li, i) => { if (was.children[i] !== li) was.insertBefore(li, was.children[i] || null); });
+    const end = into.querySelector('[data-inmore]'), to = next.querySelector('[data-inmore]'); if (end && to && end.dataset.inmore === to.dataset.inmore) return;      // (it may be reading on already)
+    if (end) end.remove(); if (to) into.append(to);
+  }
+  // the row of the open conversation is marked: said beside the rows and not in them, so that opening another draws neither of the two again
+  const rowMark = () => { for (const a of document.querySelectorAll('#main .mside .inlist li > a[href]')) if (a.getAttribute('href') === msgSide.at) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); };
+  // the tools above it, where they say something else now; the row of states stays where it was scrolled to
+  function toolsInto(top) { const html = sideTools(); if (top.said === html) return; const x = (top.querySelector('.inst') || {}).scrollLeft || 0; top.innerHTML = top.said = html; const row = top.querySelector('.inst'); if (row) row.scrollLeft = x; }
+  // The list drawn again where it stands, from what it holds. Scrolled down, the row at the top of the column stays there, whatever came or went above it
   function sideDraw(tools, force) {      // force: the tools too, even where a box among them is being used (a choice was just made in it)
     const side = document.querySelector('#main .mside'), into = side && side.querySelector('.inlist'); if (!into) return;
-    if (tools) { const h = side.querySelector('.intop'); if (h && (force || !h.contains(document.activeElement))) h.innerHTML = sideTools(); }
-    let key = '', top = 0; const box = side.getBoundingClientRect();
-    for (const li of into.querySelectorAll('li[data-intag]')) { const r = li.getBoundingClientRect(); if (r.bottom > box.top + 4) { key = li.dataset.intag; top = r.top; break; } }
-    into.innerHTML = sideList(msgSide.at);
-    if (key) { const now = [...into.querySelectorAll('li[data-intag]')].find(li => li.dataset.intag === key); if (now) side.scrollTop += now.getBoundingClientRect().top - top; }
+    if (tools) { const top = side.querySelector('.intop'); if (top && (force || !top.contains(document.activeElement))) toolsInto(top); }
+    let key = '', at = 0; const box = side.getBoundingClientRect();
+    if (side.scrollTop > 8) for (const li of into.querySelectorAll('li[data-intag]')) { const r = li.getBoundingClientRect(); if (r.bottom > box.top + 4) { key = li.dataset.intag; at = r.top; break; } }
+    rowsInto(into, sideList()); rowMark();
+    if (key) { const now = [...into.querySelectorAll('li[data-intag]')].find(li => li.dataset.intag === key), by = now ? now.getBoundingClientRect().top - at : 0; if (by) side.scrollTop += by; }
     sideWatch();
   }
   // the end of the list read on as it comes into sight in the column (the column scrolls by itself, beside the conversation)
@@ -183,41 +202,42 @@
     // another conversation draws only the right column again (msgOpen): the list stays as it is, where it is.
     const key = chatKey(arg), at = key ? chatHref(key) : '';
     if (!String(drawnPage || '').startsWith('messages/')) { chatAfresh(); msgSide.sig = ''; }      // arriving: pending, every conversation, newest first
-    msgSide.at = at;
+    msgSide.at = at; msgSide.before = beforeAt();
     const [box, main] = await Promise.all([get(inboxUrl()).catch(() => null), key ? threadOf(key) : Promise.resolve('')]);
     msgSide.main = main || msgNone(); if (partNums.work === undefined) ask('/api/work?day=' + pfToday()).then(w => { if (w && w.waits) { partNums.work = w.waits.length; menuPaint(); } });
-    ready = (was => () => { if (was) was(); msgSide.shown = msgSide.main; sideWatch(); menuPaint(); })(ready);
+    msgSide.icons = kit; ready = (was => () => { rowsSaid(document.querySelectorAll('#main .mside ul.chats > li')); rowMark(); if (was) was(); msgSide.shown = msgSide.main; sideWatch(); menuPaint(); })(ready);
     return appHead('Messages', '', (box && (box.sources || []).some(x => x.lines === 'twilio') ? '<button type="button" class="btn small line" data-innewtext>' + pic('PMSNewThread', 'comment') + '<span>' + esc(W('PMSNewThread')) + '</span></button>' : '') + '<button type="button" class="btn small" data-chatnew>' + icon('plus') + '<span>' + Hx('SayNewMessage', "New {message}") + '</span></button>')
-      + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="' + Hx('SayYourConversations', "Your {conversations}") + '">' + fold2Btn('messages') + chatList(box, msgSide.at) + '</nav><section class="mmain">'
+      + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="' + Hx('SayYourConversations', "Your {conversations}") + '">' + fold2Btn('messages') + chatList(box) + '</nav><section class="mmain">'
       + msgSide.main + '</section></div>';
   };
-  // A conversation opened beside the list of Messages: its row is marked at once, the right column says it is loading, and
-  // the list goes on being scrolled meanwhile. A conversation chosen while another loads takes its place.
-  async function msgOpen(arg, mine, page) {
-    const key = chatKey(arg), at = key ? chatHref(key) : '', cols = document.querySelector('#main .mcols'), right = cols.querySelector('.mmain');
-    msgSide.at = at; drawnPage = page; document.title = W('Messages') + ' | ' + SITE.name;
-    for (const a of cols.querySelectorAll('.mside .inlist a[href]')) { if (a.getAttribute('href') === at) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
-    cols.classList.toggle('open', !!key);
-    if (!key) {                                                                  // back to the list alone: on a phone, where it was
+  /* A conversation opened beside the list, or the open one again once something was done in it: its column is drawn, and nothing else. The list stays where it is and goes on being scrolled:
+     the row of the open one is marked at once, and what was done in a conversation is read into its row in place. The column says it is loading; the open one stands until it is read again,
+     where it was being read. A conversation chosen while another loads takes its place. It gives false where the page has to be drawn whole: the list is not on it, its other tab is opened, or the
+     icons have come since it was drawn (page/icons.js) */
+  function msgOpen(arg, mine, page) {
+    const cols = document.querySelector('#main .mcols'); if (!ME || !cols || !cols.querySelector('.mside .inlist') || msgSide.icons !== kit || (!arg && partAt('messages') === 'work')) return false;
+    const key = chatKey(arg), at = key ? chatHref(key) : '', before = beforeAt(), again = msgSide.at === at, same = again && msgSide.before === before, right = cols.querySelector('.mmain');
+    msgSide.at = at; msgSide.before = before; drawnPage = page; document.title = W('Messages') + ' | ' + SITE.name;
+    rowMark(); cols.classList.toggle('open', !!key);
+    if (again) msgRedraw();
+    if (!key) {                                                                  // the list alone: on a phone, where it was; asked for once more, at its top
       right.innerHTML = msgSide.main = msgSide.shown = msgNone();
-      if (!sideScrolls(cols.querySelector('.mside')) && msgSide.y) window.scrollTo(0, msgSide.y);
-      return;
+      if (again) cols.querySelector('.mside').scrollTop = 0; else if (!talkBox() && msgSide.y) window.scrollTo(0, msgSide.y);
+      return true;
     }
-    right.innerHTML = '<div class="pageload" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>';
-    try {
-      const html = await threadOf(key);
-      if (mine !== turn) return;
-      right.innerHTML = msgSide.main = msgSide.shown = html;
-      if (ready) ready();
-      watchMore();
-    } catch (e) { if (mine === turn) right.innerHTML = empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment60t2', "{}. Try again in a moment.", e.message)); }
+    if (again && !same) chatState.bottom = true;                                 // what was said earlier, or the latest again: from its end too
+    if (!same) right.innerHTML = '<div class="pageload" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>';
+    return threadOf(key).then(html => { if (mine !== turn) return; talkInto(right, msgSide.main = html); if (ready) ready(); watchMore(); })
+      .catch(e => { if (mine === turn) right.innerHTML = empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment60t2', "{}. Try again in a moment.", e.message)); });
   }
+  // the column of the conversation drawn anew: where it was being read, it stays (a view that shows it at its end does that after this)
+  function talkInto(right, html) { const y = right.scrollTop; right.innerHTML = msgSide.shown = html; if (y) right.scrollTop = y; }
   // Messages read again as the ledger moves: the list keeps its place and what it has grown to, and the conversation beside
   // it is drawn again only where it now reads differently
   function msgPatch() {
-    const cols = document.querySelector('#main .mcols'); if (!cols || !cols.querySelector('.mside .inlist')) return false;
+    const cols = document.querySelector('#main .mcols'); if (!ME || !cols || !cols.querySelector('.mside .inlist')) return false;
     sideDraw(true);
-    if (msgSide.main !== msgSide.shown) { cols.querySelector('.mmain').innerHTML = msgSide.shown = msgSide.main; }
+    if (msgSide.main !== msgSide.shown) talkInto(cols.querySelector('.mmain'), msgSide.main);
     return true;
   }
   views.messages.beside = msgOpen; views.messages.patch = msgPatch;      // asked by the page around it as it is drawn, and drawn again (page/inview.js, page/current.js)
