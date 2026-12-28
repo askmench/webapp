@@ -9,7 +9,10 @@
 //                  at none nothing is offered, at read the model reads, at read and write it may also propose a change
 //   reading        is done at once. The model answers with the actions it wants in place of its answer; each is
 //                  carried out, what it found is put before the model, and it is asked again: a few rounds at most,
-//                  then it has to answer. What it read is passed to the model and kept nowhere
+//                  then it has to answer. What it read is passed to the model and kept for that member: an intent for each
+//                  reading, written as the connection it came through, which they alone read (`kept`), unless they chose
+//                  that nothing is kept (@AIKeepsWhatItReads). The answer is tied to it as to all it was told
+//                  (context.js, @AITold). It references no connection, so no later question is told it by itself
 //   a change       is never carried out because a model asked for it. It is looked up, said in one line with the
 //                  lines that would go and come, and kept as a proposal: an intent on the connection, a private value, under
 //                  @PMSActions, written by the model that proposed it, found again by the intent that carries it. The
@@ -40,8 +43,9 @@ const skill = require('./skills').reads({
 });
 const came = (as, values) => skill.line('SayWhatAnActionCameTo', as, values), problem = (as, values) => JSON.stringify({ problem: came(as, values) });
 
+const { inert, oneLine } = require('./apps/7663199');          // a text made safe to stand in an intent: no sign in it references anything
 const { INCLUDE } = require('./ids');
-const LIST = 'pmsactions', N = Number;
+const LIST = 'pmsactions', READ = 'r:', N = Number;            // READ: how the reference of what was read begins, before the action it was read with
 const STATE = { waiting: 1, done: 2, refused: 3, declined: 4 };
 const MOST = require('./numbers')({ rounds: 'RoundsOfActionsInAnAnswer', each: 'ActionsInOneRound', found: 'CharactersFoundByAnAction', kept: 'CharactersKeptOfAllActions',
   proposals: 'ChangesProposedInAnAnswer', shown: 'LinesShownOfAChange', line: 'ConnectionsNamedToAModel', open: 'ConnectionsAnAnswerKnows',
@@ -61,6 +65,10 @@ function wantsOf(raw) {
 }
 // What an action found, as it is put before a model: no longer than a model should be handed at once.
 const cut = found => { const s = JSON.stringify(found); return s.length <= MOST.found ? s : JSON.stringify({ cut_short: came('cut short', { most: MOST.found }), found: s.slice(0, MOST.found) }); };
+// The same as a person reads it: each thing under its name, with every value it holds
+const inLines = (v, pad = '') => (Array.isArray(v) ? v.flatMap((x, i) => (x && typeof x === 'object' ? inLines(x, pad + '   ').map((l, j) => (j ? l : pad + (i + 1) + '. ' + l.trimStart())) : [pad + '- ' + x]))
+  : v && typeof v === 'object' ? Object.entries(v).filter(([, x]) => x !== null && x !== undefined && x !== '').flatMap(([k, x]) => (typeof x === 'object' ? [pad + k + ':', ...inLines(x, pad + '   ')] : [pad + k + ': ' + String(x).split('\n').join('\n' + pad + '   ')]))
+  : [pad + String(v ?? '').split('\n').join('\n' + pad)]);
 // A line of an intent that says what was proposed: plain words, nothing an intent would read as a reference.
 const plain = s => String(s || '').replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 180);
 
@@ -234,7 +242,7 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
           if (!act) { const known = (c.acts || []).find(a => a.key === w.do); found.push({ ...note, found: known ? problem('read only', { member: me.handle }) : problem('no such action', { others: offered(c).map(a => a.key).join(', ') }) }); continue; }
           try {
             const client = await pms.clientFor(c.conn.id);
-            if (!act.changes) { found.push({ ...note, found: cut(await act.run(client, w.with)) }); continue; }
+            if (!act.changes) { found.push({ ...note, read: c, found: cut(await act.run(client, w.with)) }); continue; }
             if (proposed.length >= MOST.proposals) { found.push({ ...note, found: problem('proposed enough', { most: MOST.proposals }) }); continue; }
             const plan = await act.plan(client, w.with, { signs });
             proposed.push({ conn: c.conn.id, own: c.own, app: c.adapter.born, who: c.adapter.who, on: String(plan.on || '').slice(0, 200), handle: c.conn.handle, act: act.key, says: String(plan.says || '').replace(/\s+/g, ' ').trim().slice(0, 400), shows: (Array.isArray(plan.shows) ? plan.shows : []).slice(0, 12).map(s => ({ path: String(s.path || '').slice(0, 300), what: String(s.what || ''), lines: (Array.isArray(s.lines) ? s.lines : []).slice(0, MOST.shown).map(l => String(l).slice(0, 320)) })), with: plan.with });
@@ -248,6 +256,19 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
         log('[acts] ' + (model || 'a model') + ' acted for member ' + me.id + ' on intent ' + intent.id + ', round ' + round + ': ' + wants.map(w => w.do).join(', '));      // which actions, never what they were given or found
       },
       proposed: () => proposed.length,
+      /* What it read, kept within the change `run` is part of: an intent for each reading, written as the connection it came through and limited to the member who asked. It references
+         @PMSActions with `r:<the action>`. As context.js notes what an answer was told: [{ intent, chars }], in the order it was read */
+      async kept(run, site, title) {
+        const read = found.filter(f => f.read), list = read.length ? await listEntity(read[0].read.at) : null, out = []; if (!list) return out;
+        for (const { read: c, ...f } of read) {
+          const given = Object.values(f.with).filter(x => x !== null && typeof x !== 'object').map(plain).filter(Boolean).join(', '), name = plain(f.do.replace(/_/g, ' '));
+          const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: N(c.conn.id), admin: false }, text: [name.charAt(0).toUpperCase() + name.slice(1) + (given ? ': ' + oneLine(given, 100) : ''), ';@' + N(me.id), '@' + N(list.id) + ' ' + READ + f.do.replace(/[@#\s]/g, '-'), '',
+            inert(Sx('SayReadInByOnFor88ls', "Read in {} by {} on {}, for “{}”.", c.adapter.who, plain(model), new Date(now()).toISOString().slice(0, 10), plain(title))), '', inert(inLines(JSON.parse(f.found)).join('\n'))].join('\n') });
+          if (!res.limited) throw new Error('What was read through a connection was not limited to its member');      // never written in the open by mistake: the whole change is taken back
+          out.push({ intent: N(res.id), chars: f.found.length });
+        }
+        return out;
+      },
       // The lines its lead carries: one for each proposal, a reference to @PMSActions and what was proposed in plain words.
       async lines() { if (!proposed.length) return []; const u = await listEntity(conns[0].at); return u ? proposed.map(p => '@' + u.handle + ' ' + plain(p.says)) : []; },
       // The proposals kept, once the answer that carries them is published: each an intent on its connection (a private value), written by the model.
@@ -333,3 +354,5 @@ module.exports.wantsOf = wantsOf;
 module.exports.STATE = STATE;
 module.exports.MOST = MOST;
 module.exports.lineText = lineText;
+module.exports.inLines = inLines;
+module.exports.READ = READ;

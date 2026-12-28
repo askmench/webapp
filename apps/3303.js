@@ -7,7 +7,8 @@
 //                  pull requests. Nothing here is a listing, a guest or a booking
 //   What is read   the repositories the sign-in reaches, each with what it says it is, who can see it and the branch
 //                  it opens on. That is all that is brought onto the ledger. What a repository holds (its code) is
-//                  read from GitHub when an AI app is asked about it, and is never written on the ledger
+//                  read from GitHub when an AI app is asked about it. What was read for an answer is kept for the
+//                  member who asked alone (acts.js), unless they chose that nothing is
 //   What it is for being asked of by an AI app (acts.js). A member writes an intent that names the connection and an AI
 //                  app; the model is told what the connection holds and what may be done through it (`acts`, below),
 //                  reads what it needs at once (files, commits, branches, pull requests), and proposes what would

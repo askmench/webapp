@@ -2326,7 +2326,7 @@ async function valuesFor(rows, them, me) {
   return rows.filter(r => !NOISE.test(r.value || '') && (brought(r) ? !!keep && keep.every(k => k.has(Number(r.creator))) : !hiddenValue(r) && others.every(id => id === Number(r.entity_out) || id === Number(r.creator)))).map(r => ({ ...r, value: unpack.unpack(r.value) ? unpack.plain(r.value) : String(r.value) }));
 }
 // Context (apps/7723776.js): the context of any entity and any intent, as an AI is told it, and Optimize Context
-const contextApp = require('./apps/7723776')({ pool, q, pub, context, readers, under: id => under(id), theirSpaces: async me => (await spaces.told(me)).filter(t => t.opens),
+const contextApp = require('./apps/7723776')({ pool, q, pub, context, manage, readers, under: id => under(id), theirSpaces: async me => (await spaces.told(me)).filter(t => t.opens),
   ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), depthOf: (...a) => ai.depthOf(...a), toldOf: (...a) => ai.toldOf(...a), answeredFor: (...a) => ai.answeredFor(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, log: line => console.log('[context] ' + line) });
 // Model Arena (apps/7694832.js): the intents several models answered for a member, side by side. It reads what the ledger holds and asks no model
 const arenaApp = require('./apps/7694832')({ q, pub, ai: { traces: (...a) => ai.traces(...a), readAs: (...a) => ai.readAs(...a) }, log: line => console.log('[arena] ' + line) });

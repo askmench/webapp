@@ -1571,7 +1571,9 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     air.written = true;      // the answer stands on the ledger: a server that stops from here on does not note it as cut off (cutShort)
     // what it was told is noted at each of those intents and entities, with the characters told and what they cost at this model's input price
     // where that is in US dollars (apps/7723776.js, toldAt). An answer stands whether or not this is written
-    try { const usd = f.usd && textPrice && textPrice.input !== undefined && textPrice.currency === N(f.usd.id); await context.toldAt(site, me, done, told.told, usd ? textPrice.input : null); }
+    // What it read through a connection is part of it: kept for the member who asked (acts.js), unless they chose that nothing is
+    const looked = through && chose.keeps !== false ? await write(run => through.kept(run, site, String(plan.title || plan.summary || '').split('\n')[0])).catch(e => { log('[ai] what #' + done.hashtag + ' read through a connection could not be kept: ' + String(e && e.message).slice(0, 160)); return []; }) : [];
+    try { const usd = f.usd && textPrice && textPrice.input !== undefined && textPrice.currency === N(f.usd.id); await context.toldAt(site, me, done, [...told.told, ...looked], usd ? textPrice.input : null); }
     catch (e) { log('[ai] what #' + done.hashtag + ' was told could not be noted: ' + String(e && e.message).slice(0, 160)); }
     // an agent that keeps a notebook: the one this answer handed back stands from now on, kept as an intent by the version that wrote it
     if (book && plan.notebook) agents.loopKeep(site, me, { id: N(p.id), hashtag: p.hashtag }, app.id, webpages.placed(plan.notebook), { app, h, model: h.model }, { was: book.text, among: via.together ? via.together.size : 0 }).catch(e => log('[ai] the notebook of loop #' + p.hashtag + ' was not kept: ' + String(e && e.message).slice(0, 160)));

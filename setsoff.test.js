@@ -7,7 +7,7 @@ let n = 0; const test = async (name, fn) => { try { await fn(); n++; } catch (e)
 // Who writes an intent and sets nothing off, each with the reason. A file that writes and is not here has to say what happened: after('When…', { site, me, done })
 const SILENT = {
   'publish.js': 'it is the writing itself: whoever called it says what happened', 'ai.js': 'an AI model\'s own answer: an answer never asks another model',
-  'translate.js': 'an AI model\'s translation', 'related.js': 'a rename: names change, nobody is named anew', 'skills.js': 'what the site is told by, laid from the tray',
+  'acts.js': 'what a model read through a connection, kept to its member', 'translate.js': 'an AI model\'s translation', 'related.js': 'a rename: names change, nobody is named anew', 'skills.js': 'what the site is told by, laid from the tray',
   'linkvalues.js': 'values alone: it refuses an edit that would name anybody else', 'social.js': 'a report to the moderators: Messages shows it to them',
   'apps/3900164.pmsimport.js': 'an import: hundreds at once, and what a guest wrote is told by its own word (WhenAGuestWrites)',
   'apps/5707369.a2aout.js': 'an outside agent\'s own answer', 'apps/7663199.js': 'a history brought in from another AI', 'apps/7691979.checkout.js': 'a loop\'s cleaning, whose people are the ones it had',

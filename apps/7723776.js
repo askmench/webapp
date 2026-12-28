@@ -21,6 +21,7 @@
    member presses Save after reading it (pub.publish, edit): the one before stays on the ledger, voided. */
 const often = require('../often');
 const { made } = require('../memory');
+const { READ: THROUGH } = require('../acts');                  // how what a model read through a connection references @PMSActions
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const skill = require('../skills').reads({ RewriteContextAsAsked: { needs: 'to do, own words, words', may: 'about', both: true } });      // what a model is told, as the ledger has it
 const { idsOf, typedOf } = require('../born');
@@ -28,7 +29,7 @@ const { inert, oneLine, whole } = require('./7663199');        // a text made sa
 
 const { INCLUDES_ANY: ANY } = require('../ids');
 const N = Number, WJ = '\u2060';
-const BORN = { app: 'Context', optimize: 'OptimizeContext', line: 'AIConnectionsLine' };
+const BORN = { app: 'Context', optimize: 'OptimizeContext', line: 'AIConnectionsLine', read: 'PMSActions' };
 const MOST = require('../numbers')({ hour: 'ContextsRewrittenAnHour', text: 'CharactersShownOfAnIntentInContext', title: 'CharactersInATitleInContext', whole: 'CharactersOfAWholeContext',
   asText: 'CharactersOfAnEntityAsText', ask: 'CharactersInAQuestionToContext', read: 'CharactersReadToRewrite', say: 'CharactersAskedOfARewrite',
   out: 'CharactersInARewrittenIntent' });      // characters; `hour`: the intents a member has rewritten in an hour
@@ -58,7 +59,10 @@ function versionOf(raw, had) {
   return s.replace(/(?<![A-Za-z0-9_@#\u2060])([@#])([A-Za-z0-9_]+)/g, (m, sign, name) => had.has((sign + name).toLowerCase()) ? m : sign + WJ + name).trim();
 }
 
-module.exports = ({ pool, q, pub, ai, context, under, readers, theirSpaces = async _me => [], log = () => {} }) => {
+// In SQL, whether an intent is what a model read through a connection: it references @PMSActions so (acts.js). `at`: which argument is that entity
+const READ = (id, at) => `EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = ${id} AND x.entity_in = $${at} AND x.value LIKE '${THROUGH}%' AND x.entity_out IS NULL AND x.intent_out IS NULL)`;
+
+module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpaces = async _me => [], log = () => {} }) => {
   const { Say } = pub;
   const known = () => made('the entities of Context', async () => { const at = await idsOf(q, Object.values(BORN)); return Object.fromEntries(Object.entries(BORN).map(([k, h]) => [k, N(at[h.toLowerCase()]) || 0])); });
   const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayContextIsNotSetUpOnThisLedgerYet', "{Context} is not set up on this {ledger} yet")); return k; };
@@ -126,22 +130,33 @@ module.exports = ({ pool, q, pub, ai, context, under, readers, theirSpaces = asy
       brings: brings && brings.entities.length ? { tokens: tokensOf(brings.chars), entities: brings.entities.map(x => ({ handle: x.handle, name: x.name, tokens: tokensOf(x.chars), intents: x.intents, of: x.of, asks: x.asks })) } : null, was: was && was.entities.length ? was : null };
   }
   /* What one answer written for this member was told: each entity, with the intents told of it, how much of each and, where its model has a price,
-     what that cost. An intent that is gone since, or no longer theirs to read, is counted and not named (`more`) */
+     what that cost. An intent that is gone since, or no longer theirs to read, is counted and not named (`more`). `read`: what its model read through their
+     connections, kept for them alone (acts.js) */
   async function entities(me, answer) {
-    onSite(me); const id = N(answer), out = { entities: [], more: 0, tokens: 0, cost: null, line: 0 };
+    onSite(me); const id = N(answer), out = { entities: [], read: [], more: 0, tokens: 0, cost: null, line: 0 };
     if (!id || !(await ai.answeredFor(me, [id])).has(id)) return out;      // written for somebody else: what it was told is theirs
     const told = await context.toldTo(me, id), k = await known(), [l] = k.line ? await q(`SELECT value FROM mench.links WHERE intent_in = $1 AND entity_in = $2 AND entity_out IS NULL AND intent_out IS NULL ORDER BY id LIMIT 1`, [id, k.line]) : [];
     out.line = l ? N(String(l.value || '').trim()) || 0 : 0;      // told its member's connections, in a line for each (acts.js)
-    const ids = told.filter(x => x.intent).map(x => x.intent), rows = new Map((ids.length ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, w.handle AS by FROM mench.intents p JOIN mench.entities w ON w.id = p.creator WHERE p.id = ANY($1::bigint[]) AND p.body IS NOT NULL`, [ids]) : []).map(r => [N(r.id), r]));
+    const ids = told.filter(x => x.intent).map(x => x.intent), rows = new Map((ids.length ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, w.handle AS by, coalesce(nullif(w.name, ''), w.handle) AS byname, ${READ('p.id', 2)} AS read FROM mench.intents p JOIN mench.entities w ON w.id = p.creator WHERE p.id = ANY($1::bigint[]) AND p.body IS NOT NULL`, [ids, k.read]) : []).map(r => [N(r.id), r]));
     const entities = new Map((await context.readEntities(told.filter(x => x.entity).map(x => x.entity), N(me.id))).map(u => [u.id, u])), say = await about(ids, me);
     for (const x of told) {
       out.tokens += tokensOf(x.chars); if (x.cost !== null) out.cost = (out.cost || 0) + x.cost;
       if (x.entity) { const u = entities.get(x.entity); out.entities.push({ ...(u ? { handle: u.handle, name: u.name, cover: u.cover } : { handle: '', name: '' }), tokens: tokensOf(x.chars), intents: [] }); continue; }
       const r = rows.get(x.intent), words = r ? await ai.readAs(r, me).catch(() => null) : null; if (words === null || words === undefined) { out.more++; continue; }
+      if (r.read) { out.read.push({ intent: r.hashtag, title: titleOf(words), by: r.by, name: r.byname, tokens: tokensOf(x.chars) }); continue; }
       if (!out.entities.length) out.entities.push({ handle: '', name: '', tokens: 0, intents: [] });
       out.entities[out.entities.length - 1].intents.push({ intent: r.hashtag, title: titleOf(words), by: r.by, mine: N(r.creator) === N(me.id), tokens: tokensOf(x.chars), ...say(x.intent) });
     }
     return out;
+  }
+  // What a model read through their connections for one answer, taken off: asked once more, and removed as the connection that wrote it. The answer stays
+  async function dropRead(site, me, body) {
+    onSite(me); const p = await intentAt(me, body.answer), k = await known(), theirs = p && (await ai.answeredFor(me, [N(p.id)])).has(N(p.id)) ? (await context.toldTo(me, N(p.id))).map(x => x.intent).filter(Boolean) : [];
+    const rows = theirs.length ? await q(`SELECT p.id, p.hashtag, p.creator FROM mench.intents p WHERE p.id = ANY($1::bigint[]) AND p.body IS NOT NULL AND ${READ('p.id', 2)} ORDER BY p.id`, [theirs, k.read]) : [], alone = await readers.limitsOf(rows.map(r => N(r.id)));
+    const own = rows.filter(r => alone.get(N(r.id)) === ANY + ':' + N(me.id) + ':'); if (!own.length) throw new Say(Sx('SayNothingItReadIsKept', "Nothing it read is kept"));
+    if (body.confirmed !== true) return { ok: false, ask: own.length === 1 ? Sx('SayRemoveTheOneThingItReadInYourAppsTheAnswerSt58aq', "Remove the one thing it read in your {apps}? The answer stays. This cannot be taken back.") : Sx('SayRemoveTheThingsItReadInYourAppsTheAnswerStay61nm', "Remove the {} things it read in your {apps}? The answer stays. This cannot be taken back.", own.length) };
+    for (const r of own) await manage.removeIntent(site, { id: N(r.creator), admin: false }, String(r.id), { confirm: '#' + r.hashtag });
+    return { ok: true, removed: own.length };
   }
   // the same, asked for by the answer's hashtag: the window an answer's dropdown opens
   async function answered(me, tag) { onSite(me); const p = await intentAt(me, tag); if (!p) throw new Say(Sx('SayThereIsNoSuchAnswer', "There is no such answer")); return { ok: true, intent: p.hashtag, ...await entities(me, p.id) }; }
@@ -218,6 +233,7 @@ module.exports = ({ pool, q, pub, ai, context, under, readers, theirSpaces = asy
     onSite(me); body = body && typeof body === 'object' ? body : {};
     if (body.do === 'make') return make(site, me, body);
     if (body.do === 'save') return save(site, me, body);
+    if (body.do === 'dropread') return dropRead(site, me, body);
     throw new Say(Sx('SayThatWasNotReadable', "That was not readable"));
   }
   // Context as an entry of an entity's own menu, or of an intent's (id 0): its id, or 0 where the ledger lists none or the entity is a part of the site itself

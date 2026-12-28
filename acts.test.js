@@ -43,12 +43,30 @@ function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, do
     notesOf: async (list, marks) => notes.filter(n => n.list === list && marks.includes(n.mark)).map(n => ({ ...n })),
     engine: { pmsIdOf: async (connId, kind, objId) => (connId === 52 && kind === 'PMSTools' && objId === 71 ? 'peek' : '') }
   };
-  const A = acts({ q, pms, pub: { Say }, log: l => logs.push(l), now: () => 1765000000000 });
+  const pub = { Say }, A = acts({ q, pms, pub, log: l => logs.push(l), now: () => 1765000000000 }); A.pub = pub;
   return { A, ran, notes, logs, conns, asked };
 }
 const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, handle: 'ModelX' };
 
 (async () => {
+  await test('what was read is kept for the member who asked alone: as the connection it came through, with what was asked for and found', async () => {
+    const { A, notes } = world(), a = await A.acting(me, intent, { model: 'ModelX' }), wrote = [], write = pubLike => { let id = 700; return async (run, o) => { wrote.push(o); return { id: ++id, limited: pubLike }; }; };
+    await a.round([{ do: 'look', on: 'host', with: { what: 'a @gate' } }, { do: 'look', on: 'code', with: { what: 'boom' } }, { do: 'change', on: 'host', with: { to: 'blue' } }, { do: 'look', on: 'code', with: {} }]);
+    A.pub.writeOne = write(true); const told = await a.kept(null, { id: 2738 }, 'Is the #gate shut?');
+    assert.deepStrictEqual(told.map(t => t.intent), [701, 702], 'what was read: not what failed, nor a change it only proposed'); assert.strictEqual(notes.length, 0); assert.ok(told[0].chars > 0);
+    assert.deepStrictEqual(wrote.map(w => [w.me, w.site]), [[{ id: 50, admin: false }, { id: 2738 }], [{ id: 51, admin: false }, { id: 2738 }]], 'written as the connection');
+    const lines = wrote[0].text.split('\n'); assert.deepStrictEqual(lines.slice(0, 4), ['Look: a gate', ';@1', '@4000 r:look', ''], 'its limit right under its title');
+    assert.ok(/ModelX/.test(lines[4]) && /2025-12-06/.test(lines[4]) && /Is the gate shut\?/.test(lines[4]) && lines.slice(6).join('\n').startsWith('saw: '), wrote[0].text);
+    assert.ok(!/[@#](?=[A-Za-z])/.test(wrote.map(w => w.text).join('\n').replace(/^[;]?@\d+.*$/gm, '')), 'and nothing it found references anything');
+    A.pub.writeOne = write(false); await assert.rejects(a.kept(null, { id: 2738 }, 'x'), /not limited/, 'never written in the open by mistake');
+    const none = await A.acting(me, intent, { model: 'ModelX' }); assert.deepStrictEqual(await none.kept(null, { id: 2738 }, 'x'), []);
+  });
+  await test('what was found is said in lines: each thing under its name, with every value it holds', () => {
+    assert.deepStrictEqual(acts.inLines({ stays: [{ guest: 'Sam', nights: 2, paid: false, note: 'two\nlines', none: null, home: { name: 'Kits' } }], tags: ['a'], total: 0 }),
+      ['stays:', '   1. guest: Sam', '      nights: 2', '      paid: false', '      note: two\n         lines', '      home:', '         name: Kits', 'tags:', '   - a', 'total: 0']);
+    assert.deepStrictEqual([acts.inLines('words\nof a tool'), acts.inLines(null)], [['words\nof a tool'], ['']]);
+  });
+
   await test('a reply is read as actions only when it is nothing but actions', () => {
     assert.deepStrictEqual(acts.wantsOf('{"actions":[{"do":" Look ","on":"@Host","with":{"what":"a"}},{"do":"x"},{"nothing":1},"text"]}'), [{ do: 'look', on: 'host', with: { what: 'a' } }, { do: 'x', on: '', with: {} }]);
     assert.deepStrictEqual(acts.wantsOf('```json\n{"actions":[{"do":"look","with":["not","this"]}]}\n```'), [{ do: 'look', on: '', with: {} }]);

@@ -81,7 +81,7 @@ const BORN = { profile: 'aiharness', auto: 'auto', balanced: 'routebalanced', lo
   lengthShort: 'answerlengthshort', lengthLong: 'answerlengthlong', effortLow: 'effortlow', effortMedium: 'effortmedium', effortHigh: 'efforthigh',
   answerEmail: 'answeremailon', answerEmailField: 'aiansweremail', costHidden: 'costhidden',
   retryOnce: 'retryonce', followUpsOff: 'followupsoff', askedByLoops: 'askedbysiteandloops', askedBySite: 'askedbysiteonly', askedBy: 'aiaskedby', maxModels: 'aimaxmodels', quiet: 'aiquiethours',
-  actionsRead: 'actionsreadonly', actionsOff: 'actionsoff', line: 'aiconnectionsline', lineOff: 'connectionslineoff', mediaPictures: 'mediapictures', mediaNone: 'medianone', media: 'aimedia', batchLoops: 'batchforloops', contextAll: 'contextall', contextEntities: 'contextsources',
+  actionsRead: 'actionsreadonly', actionsOff: 'actionsoff', keepsNothing: 'keepnothingaireads', line: 'aiconnectionsline', lineOff: 'connectionslineoff', mediaPictures: 'mediapictures', mediaNone: 'medianone', media: 'aimedia', batchLoops: 'batchforloops', contextAll: 'contextall', contextEntities: 'contextsources',
   answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto', flow: 'aiworkflow', flowRun: 'workflowrun', sandbox: 'codesandbox', runs: 'coderuns', rank: 'airanking', things: 'rankedthings', lead: 'aiorchestrator', commands: 'aicommands', emails: 'emailanswer' };
 // One question's turn among its member's questions of the hour (ai.js). `take` counts a question against the hour and
 // says whether there was room. It is called the first time the turn is asked for, and what it said then is what every
@@ -268,6 +268,7 @@ function settings(ids, rows, intent = [], { lead = null, byKey = false } = {}) {
     timeout: least(WAITS().filter(x => on(x.born)).map(x => x.n)), retry: on(B.retryOnce), followUps: !on(B.followUpsOff),
     askedBy: on(B.askedBySite) ? 'site' : on(B.askedByLoops) ? 'loops' : 'all', maxModels: models && models >= 1 ? Math.floor(models) : null, quiet: words(B.quiet),
     actions: on(B.actionsOff) ? 'off' : on(B.actionsRead) ? 'read' : 'connections', media: on(B.mediaNone) ? 'none' : on(B.mediaPictures) ? 'pictures' : 'all', batchLoops: on(B.batchLoops), email: on(B.answerEmail), showCost: !on(B.costHidden),
+    keeps: !on(B.keepsNothing),                              // whether what a model read through a connection of theirs is kept for them (@AIKeepsWhatItReads; acts.js): kept where nothing is chosen
     line: !on(B.lineOff),                                    // whether every answer is told their connections (@AIConnectionsLine): told where nothing is chosen
     depth: on(B.contextAll) ? 3 : on(B.contextEntities) ? 1 : 2,      // how far what an intent references is followed (@ContextDepth; context.js)
     inIntent: { answer: amounts.get(B.answerCap) || null, maxModels: amounts.get(B.maxModels) || null } };      // what the intent itself says, for the words that say why

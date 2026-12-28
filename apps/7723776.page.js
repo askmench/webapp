@@ -112,12 +112,15 @@
     const u = d.entity, seen = new Set(((d.every || {}).intents || []).map(r => r.intent)), rest = d.every ? { ...d, intents: d.intents.filter(r => !seen.has(r.intent)), count: Math.max(0, d.count - seen.size), here: Math.max(0, d.here - d.intents.filter(r => seen.has(r.intent)).length) } : d;
     return ctxAdd(d) + ctxEvery(d) + ctxTold(d, u.you ? Hx('SayToldWhenAnIntentReferencesYou', "Told when {an intent} references you") : Hx('SayToldWhenAnIntentReferences3jpj', "Told when {an intent} references {}", esc(u.name))) + ctxIntents(rest) + ctxMore(d) + ctxOptimize(d);
   }
+  // of an answer: what its model read through the connections of whoever asked, each kept as an intent only they read
+  const ctxRead = (w, tag) => !(w.read || []).length ? '' : '<h3 class="ctxsh">' + icon('plug') + ' ' + Hx('SayReadInYourAppsAndKeptForYouAlone16xm', "Read in your apps, and kept for you alone") + '</h3><ul class="ctxl">' + w.read.map(r => '<li class="ctxr"><span class="ctxt"><a href="/' + encodeURIComponent(r.intent) + '">' + esc(r.title) + '</a><small class="dim">'
+    + Hx('SayThrough22xe', "through {}", '<a class="u" href="/@' + esc(r.by) + '">' + esc(r.name) + '</a>') + ' · ' + Hx('SayAboutTokens8r9c', "about {} tokens", ctxTokens(r.tokens)) + '</small></span></li>').join('') + '</ul><p class="hint"><button type="button" class="linkish" data-ctxdropread="' + esc(tag) + '">' + Hx('SayRemoveWhatItRead', "Remove what it read") + '</button></p>';
   // of an answer: the entities it was told of, each with its intents, how much of each and what that cost
   function ctxWas(w, tag) {
     const intents = w.entities.reduce((t, x) => t + x.intents.length, 0) + w.more;
     return '<p class="dim">' + Hx('SayWasToldIntentsOfEntitiesAboutTokens177o', "{} was told {} {intents} of {} {entities}, about {} tokens{}.", '<a class="u" href="/' + esc(tag) + '">#' + esc(tag) + '</a>', n(intents), n(w.entities.length), cxTokens(w.tokens), w.cost ? ', ' + cxCost(w.cost) : '') + (w.line ? ' ' + Hx('SayAndOfYourConnectionsALineEach7xb9', "And {} of your {connections}, a line each.", n(w.line)) : '') + '</p>'
       + w.entities.map(s => '<h3 class="ctxsh">' + (s.handle ? '<a href="' + ctxAt('@' + s.handle) + '">' + coverIcon(s.cover, 'user') + ' ' + esc(s.name || s.handle) + '</a>' : '') + '</h3>' + (s.intents.length ? '<ul class="ctxl">' + s.intents.map(r => ctxRow({ ...r, text: r.title }, false)).join('') + '</ul>' : '<p class="hint">' + Hx('SayWhatItIsAndNoIntentOfIt2fgk', "What it is, and no {intent} of it.") + '</p>')).join('')
-      + (w.more ? '<p class="hint">' + Hx('SayMoreWereRemovedSinceOrAreNoLongerYoursToRead5mag', "{} more were removed since, or are no longer yours to read.", n(w.more)) + '</p>' : '');
+      + ctxRead(w, tag) + (w.more ? '<p class="hint">' + Hx('SayMoreWereRemovedSinceOrAreNoLongerYoursToRead5mag', "{} more were removed since, or are no longer yours to read.", n(w.more)) + '</p>' : '');
   }
   function ctxIntent(d) {
     const h = d.holds, b = d.brings;
@@ -217,13 +220,20 @@
     if (t('ctxsave')) return ctxSave();
     if (t('ctxdrop')) { if (!ctx.made.some(m => !m.saved && !m.error) || await sure(Tx('SayPutTheseNewVersionsAsideTheirDraftsStayForYo7wv2', "Put these new {versions} aside? Their drafts stay, for you alone."), Tx('SayPutThemAside', "Put them aside"))) { ctx.made = []; ctx.keep.clear(); ctxDraw(); } }
   });
+  // What a model read in the apps of whoever asked, taken off: on the page of the answer's context and in the window of its dropdown
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-ctxdropread]'); if (!b) return; const answer = b.dataset.ctxdropread, inside = !!b.closest('dialog');
+    const send = more => post('/api/context', { do: 'dropread', answer, ...more }).catch(x => ({ ok: false, error: x.message })), first = await send({});
+    if (!first.ask) return toast(first.error); if (!(await sure(first.ask, Tx('SayRemoveIt', "Remove it")))) return;
+    const r = await send({ confirmed: true }); toast(r.ok ? Tx('SayRemoved', "Removed") : r.error); return inside ? aiEntitiesOpen(answer) : ctxAgain();
+  });
   /* What an answer was told, from its dropdown: the entities and the intents, with how much of each. Only the member who asked is shown it */
   async function aiEntitiesOpen(tag, entry) {
     const title = (entry && entry.name) || W('AISources'), pict = coverIcon(entry && entry.cover, 'list-ul'), d = dialog(title, pict, '<p class="say dim">' + Hx('SayReading8m1r', "Reading #{}…", esc(tag)) + '</p>' + dlgEnd(''), {});
     d.addEventListener('close', () => d.classList.remove('wide'), { once: true });      // the next window opens at its own width
     const r = await get('/api/context?answer=' + encodeURIComponent(tag)).catch(e => ({ ok: false, error: e.message })); if (!d.open || !d.querySelector('.say')) return;
     if (!r || !r.ok) { d.querySelector('.say').textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
-    dialog(title, pict, (r.entities.length ? ctxWas(r, r.intent) : '<p class="say dim">' + Hx('SayWasToldNothingBesideTheIntentItAnswers1heg', "{} was told nothing beside the {intent} it answers.", '<a class="u" href="/' + esc(tag) + '">#' + esc(tag) + '</a>') + '</p>') + dlgEnd(''), {}).classList.add('wide');
+    dialog(title, pict, (r.entities.length || r.read.length || r.more ? ctxWas(r, r.intent) : '<p class="say dim">' + Hx('SayWasToldNothingBesideTheIntentItAnswers1heg', "{} was told nothing beside the {intent} it answers.", '<a class="u" href="/' + esc(tag) + '">#' + esc(tag) + '</a>') + '</p>') + dlgEnd(''), {}).classList.add('wide');
   }
   /* Any intent added to one's own context: an intent of the member's that leads to it and names them, so it goes with their questions, all it leads to with it */
   const addContextOpen = tag => composer({ text: '\n#' + tag + '\n@' + ME.handle + '\n;@' + ME.handle, atStart: true });
