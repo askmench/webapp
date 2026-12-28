@@ -155,7 +155,7 @@ module.exports = ({ q, write, add, idsOf, pub, Say, Refuse, claims = null, tell 
   /** The jobs of a member, for At Work: { waits, now, done }, each a line { kind: 'job', answer: the plan, intent: the question, name, at, job } @param {any} me */
   async function work(me) {
     const t = await at(), /** @type {Record<string, any[]>} */ out = { waits: [], now: [], done: [] }; if (!t.job || !t.run) return out;
-    const stood = await mench.links(q, { with: { c: 'id' }, type: t.run, entity_in: me.id, intent_out: mench.SOME, entity_out: [t.waits, t.now, t.done, t.closed].filter(Boolean) }, 'DISTINCT ON (l.intent_out) l.intent_out AS id, l.entity_out AS state, c.time', 'l.intent_out, l.id DESC');
+    const stood = await mench.links(q, { with: { c: 'id' }, type: t.run, entity_in: me.id, intent_out: mench.SOME, intent_in: mench.NONE, entity_out: [t.waits, t.now, t.done, t.closed].filter(Boolean) }, 'DISTINCT ON (l.intent_out) l.intent_out AS id, l.entity_out AS state, c.time', 'l.intent_out, l.id DESC');
     // the plans that wait for a yes: written lately, and not taken the place of by a newer one, which answers what its member said of it
     const plans = await mench.links(q, { with: { p: 'intent_in', c: 'p.id' }, entity_in: t.job, entity_out: mench.NONE, intent_out: mench.NONE, 'p.creator': { not: N(me.id) }, 'c.time': { over: new Date(Date.now() - MOST.days) }, if: `NOT (p.id = ANY(:x::bigint[])) AND ${PLAN('p', t, me)} AND NOT EXISTS (SELECT 1 FROM mench.links a JOIN mench.intents i ON i.id = a.intent_in AND i.creator = ${N(me.id)} JOIN mench.links b ON b.intent_out = i.id AND b.type = ${REPLY} JOIN mench.links n ON n.intent_in = b.intent_in AND n.entity_in = :job AND n.entity_out IS NULL AND n.intent_out IS NULL WHERE a.intent_out = p.id AND a.type = ${REPLY} AND ${ONE('a')})`, given: { x: stood.map(r => N(r.id)), job: t.job } }, 'p.id, c.time', 'p.id DESC', 40);
     for (const r of [...plans, ...stood.filter(x => [t.waits, t.now].includes(N(x.state)) || (N(x.state) === t.done && Date.now() - new Date(x.time).getTime() < 86400000))].slice(0, 40)) {
@@ -175,7 +175,7 @@ module.exports = ({ q, write, add, idsOf, pub, Say, Refuse, claims = null, tell 
   /** The jobs that are under way and that no server runs: what a restart left. [{ member, site, plan }] */
   async function due() {
     const t = await at(); if (!t.run || !t.now) return [];
-    return (await mench.links(q, { with: { c: 'id' }, type: t.run, entity_out: t.now, entity_in: mench.SOME, intent_out: mench.SOME }, 'l.entity_in AS member, l.intent_out AS plan, c.domain AS site', 'l.id', 100)).map(r => ({ member: N(r.member), plan: N(r.plan), site: N(r.site) })).filter(r => !going.has(r.plan));
+    return (await mench.links(q, { with: { c: 'id' }, type: t.run, entity_out: t.now, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE }, 'l.entity_in AS member, l.intent_out AS plan, c.domain AS site', 'l.id', 100)).map(r => ({ member: N(r.member), plan: N(r.plan), site: N(r.site) })).filter(r => !going.has(r.plan));
   }
   /* What the commands of an intent ask of an answer, where a job is in play. What is said to a plan nobody has said yes to asks for a plan again, whatever it references; and a step, or
      the answer once every step is done, is no plan. `asked`: what the intent asks (commands.js); `command`: gives @AIJob as a command */

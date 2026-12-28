@@ -120,7 +120,7 @@ module.exports = ({ context, agree, story, APPS_HOME, CARD, COUNTS_ONLY, GRANTED
     // its translations, and whether this reader can ask for one: only with an AI app of their own connected
     const translations = await ai.translationsOf(p.id).catch(() => []), translators = p.open && me ? (await ai.mine(me).catch(() => [])).map(a => ({ handle: a.handle, name: a.name })) : [];
     const tongues = translators.length ? [...(await pub.languages(q)).byId.values()].map(x => ({ handle: x.handle, name: x.name, code: x.code })).sort((a, b) => a.name.localeCompare(b.name)) : undefined;
-    const flow = await ai.flowOf(me, p.id).catch(() => null) || undefined;      // a workflow (ai.js): how many steps, and for its writer its latest runs
+    const flow = await ai.flow.card(site, me, p.id).catch(() => null) || undefined;      // a workflow (workflow.js): its steps, and for its writer its latest runs
     const agreementAt = await agreements.at(me, p).catch(() => null) || undefined;      // an intent that asks for a signature: whether this reader signed, and for who manages it how many did (apps/7660434.js)
     const driveAt = await drive.at(me, p).catch(() => null) || undefined;      // the shortcuts under an intent: the sheet, the document and the presentation it has been opened as (apps/5990204.js)
     const ranking = await ai.rankingFor(me, p.id).catch(() => null) || undefined;      // a ranking (rank.js): the things, each order given, and the average place of each, read from the ledger

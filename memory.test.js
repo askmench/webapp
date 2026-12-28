@@ -51,4 +51,10 @@ test('one page asks each question once, until it writes or two seconds have pass
 });
 test('more changes than can be told drop everything', async () => { const w = world(); await w.menu(); w.kept.changed(null); await w.menu(); assert.strictEqual(w.asked, 4); });
 
+test('no two places keep something under one name: the second would be handed what the first made', () => {
+  const fs = require('fs'), path = require('path'), at = new Map();
+  for (const f of ['.', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(x => x.endsWith('.js') && !/\.(test|page|menus|browser)\./.test(x)).map(x => path.join(d, x)))) fs.readFileSync(path.join(__dirname, f), 'utf8').split('\n').forEach((l, i) => { for (const m of l.matchAll(/\bmade\('([^']+)',/g)) at.set(m[1], [...(at.get(m[1]) || []), f + ':' + (i + 1)]); });
+  assert.ok(at.size > 20); assert.deepStrictEqual([...at].filter(([, all]) => all.length > 1), []);
+});
+
 (async () => { for (const [name, fn] of waiting) { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e && e.stack || e)); process.exitCode = 1; } } console.log('memory: ' + passed + ' tests passed'); })();

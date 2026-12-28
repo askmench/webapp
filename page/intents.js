@@ -306,8 +306,8 @@
   function aisOf(p) {
     const a = p.ais; if (!a) return '';
     const who = x => '<b>' + esc(x.name) + '</b>';
-    const on = a.coming.length || (a.jobs || []).some(j => j.state === 'now'); if (on) ready = (was => () => { if (was) was(); aiFollow(p.id); })(ready);
-    return '<div class="aist" aria-live="polite"' + (on ? ' data-aiof="' + p.id + '"' : '') + '>' + (a.jobs || []).map(jobBar).join('') + a.coming.map(x => '<div data-aiw="' + esc(x.key) + '" data-name="' + esc(x.name) + '"' + (x.check ? ' data-check="1"' : '') + '>' + aiWriting(x, aiSoFar.get(x.key)) + '</div>').join('')
+    const on = a.coming.length || (a.jobs || []).some(j => j.state === 'now') || (a.flows || []).some(f => f.state === 'now' && !f.rests); if (on) ready = (was => () => { if (was) was(); aiFollow(p.id); })(ready);
+    return '<div class="aist" aria-live="polite"' + (on ? ' data-aiof="' + p.id + '"' : '') + '>' + (a.jobs || []).map(jobBar).join('') + (a.flows || []).map(f => flowRunBar(f)).join('') + a.coming.map(x => '<div data-aiw="' + esc(x.key) + '" data-name="' + esc(x.name) + '"' + (x.check ? ' data-check="1"' : '') + '>' + aiWriting(x, aiSoFar.get(x.key)) + '</div>').join('')
       + (a.halves || []).map(x => '<p class="ailost">' + icon('triangle-exclamation') + '<span>' + Hx('SayBrokeOffBeforeItsEndOnlyYouReadWhatCameOfIt0goa', "{} broke off before its end. Only you read what came of it.", x.here ? '<b>' + esc(x.name) + '</b>' : '<a href="/' + esc(x.hashtag) + '"><b>' + esc(x.name) + '</b></a>') + '</span></p>'
         + '<p>' + halfBtns(x.hashtag) + '</p>').join('')
       + a.lost.map(x => '<p class="ailost">' + icon('triangle-exclamation') + '<span>' + aiMissed(x) + (x.why === 'gone' ? ' <button type="button" class="btn small line" data-aiopen="' + esc(x.handle) + '">' + Hx('SayChooseAnotherModel', "Choose another {model}") + '</button>' : '') + '</span></p>').join('')
@@ -405,9 +405,6 @@
   const transBar = p => (!p.translations || !p.translations.length) && !(p.translators || []).length ? '' : '<div class="trn">' + icon('language')
     + (p.translations.length ? '<span>' + (p.translations.length === 1 ? Hx('SayTranslation', "Translation") : Hx('SayTranslations', "Translations")) + ': ' + p.translations.map(t => '<a href="/' + esc(t.hashtag) + '" lang="' + esc(t.lang.code || '') + '" title="' + Hx('SayBy2a9v', "By @{}", esc(t.by.handle)) + '">' + esc(t.lang.name) + '</a>').join(', ') + '</span>' : '')
     + ((p.translators || []).length ? '<button type="button" class="btn line small" data-translate="' + esc(p.hashtag) + '">' + Hx('SayTranslate', "Translate") + '</button>' : '') + '</div>';
-  // A workflow (ai.js): under its intent, how many steps it has, and for its writer what its latest run came to
-  const flowBar = p => !p.flow ? '' : '<div class="trn pkb">' + pic('AIWorkflow', 'diagram-next') + '<span>' + esc(W('AIWorkflow')) + ': ' + (p.flow.steps === 1 ? Hx('Say1Step0div', "1 {step}") : Hx('SaySteps4j5b', "{} {steps}", n(p.flow.steps))) + '</span>'
-    + (p.flow.runs && p.flow.runs.length ? '<span class="flr">' + Hx('SayLastRun7jzt', "Last run ({}): {}", ago(p.flow.runs[0].at), esc(p.flow.runs[0].says)) + '</span>' : p.flow.mine ? '<span class="dim">' + Hx('SayReplyToItToRunItOnYourReply8i8t', "Reply to it to run it on your {reply}.") + '</span>' : '') + '</div>';
   // A ranking (rank.js on the server): the things an intent asked several AI apps to rank, the place each answer gave each
   // thing, and each thing's average place, best first. Every cell is the value of a line on the ledger: an answer's own
   // "@thing 2". A reply that gives places in such lines is a column like any model's.

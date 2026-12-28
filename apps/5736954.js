@@ -14,9 +14,9 @@ module.exports = ({ IS_FILE, ownWords, q }) => {
         SELECT u.id, 'entity' AS kind, u.handle AS tag, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, NULL::text AS body FROM mench.entities u WHERE ${own('u')}${only === 'intents' ? ' AND false' : ''}
         UNION ALL SELECT p.id, 'intent', p.hashtag, NULL, NULL, p.body FROM mench.intents p WHERE p.creator = $1${only === 'entities' ? ' AND false' : ''}) x
       WHERE ($2::bigint = 0 OR x.id < $2) ORDER BY x.id DESC LIMIT $3`, [me.id, from, most + 1]);
-    const line = b => (ownWords(b).split('\n').map(l => l.trim()).find(Boolean) || '').slice(0, 160);
+    const line = b => (ownWords(b).split('\n').map(l => l.trim()).find(Boolean) || '').slice(0, 400), page = rows.slice(0, most).map(r => ({ ...r, line: r.kind === 'intent' ? line(r.body) : '' })); await pub.titled(q, page, 'line');
     return { ok: true, entities: Number(c.entities), intents: Number(c.intents), total: Number(c.entities) + Number(c.intents), more: rows.length > most ? String(rows[most - 1].id) : null,
-      rows: rows.slice(0, most).map(r => r.kind === 'entity' ? { kind: 'entity', id: String(r.id), handle: r.tag, name: r.name, cover: r.cover, at: r.at } : { kind: 'intent', id: String(r.id), hashtag: r.tag, line: line(r.body) || '#' + r.tag, at: r.at }) };
+      rows: page.map(r => r.kind === 'entity' ? { kind: 'entity', id: String(r.id), handle: r.tag, name: r.name, cover: r.cover, at: r.at } : { kind: 'intent', id: String(r.id), hashtag: r.tag, line: r.line.slice(0, 160) || '#' + r.tag, at: r.at }) };
   }
   return { createdBy };
 };

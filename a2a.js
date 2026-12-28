@@ -43,7 +43,7 @@ const mench = require('./ledger');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 
 const VERSION = '1.0', DOMAIN = 'a2a-protocol.org', PATH = '/a2a', CARD = '/.well-known/agent-card.json';
-const BORN = { task: 'a2atask', failed: 'failedanswer', flowRun: 'workflowrun' };
+const BORN = { task: 'a2atask', failed: 'failedanswer', flowRun: 'workflowrun', done: 'atworkstatesdone', ended: 'cancelled' };
 const CODE = { parse: -32700, request: -32600, method: -32601, params: -32602, internal: -32603, taskNotFound: -32001, notCancelable: -32002, noPush: -32003, unsupported: -32004, contentType: -32005, version: -32009 };
 const REASON = { [-32001]: 'TASK_NOT_FOUND', [-32002]: 'TASK_NOT_CANCELABLE', [-32003]: 'PUSH_NOTIFICATION_NOT_SUPPORTED', [-32004]: 'UNSUPPORTED_OPERATION', [-32005]: 'CONTENT_TYPE_NOT_SUPPORTED', [-32009]: 'VERSION_NOT_SUPPORTED' };
 const STATE = { working: 'TASK_STATE_WORKING', completed: 'TASK_STATE_COMPLETED', failed: 'TASK_STATE_FAILED', canceled: 'TASK_STATE_CANCELED', rejected: 'TASK_STATE_REJECTED' };
@@ -138,7 +138,7 @@ function card({ name, where, page, version, apps = [] }) {
 }
 
 module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
-  const types = async () => { const at = await idsOf(q, Object.values(BORN)); return { task: at[BORN.task] || 0, failed: at[BORN.failed] || 0, flowRun: at[BORN.flowRun] || 0 }; };
+  const types = async () => { const at = await idsOf(q, Object.values(BORN)); return { task: at[BORN.task] || 0, failed: at[BORN.failed] || 0, flowRun: at[BORN.flowRun] || 0, over: [at[BORN.done], at[BORN.ended]].filter(Boolean) }; };
   // The record of one task, as its link keeps it: { link, intent, context, at, messageId, asked: [handles], flags }.
   const recordOf = r => { const [messageId = '', asked = '', flags = ''] = String(r.value || '').split('\n'); return { link: N(r.id), intent: N(r.intent_out), context: N(r.num) || N(r.intent_out), at: new Date(r.time).getTime(), messageId, asked: asked ? asked.split(',') : [], flags }; };
   const ROWS = `SELECT l.id, l.intent_out, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_in IS NULL`;
@@ -154,8 +154,8 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     const answers = intent ? await mench.links(q, { with: { p: 'intent_in', u: 'p.creator', c: 'p.id' }, intent_out: rec.intent, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value LIKE 'asked%')`, given: { me: me.id } }, 'p.id, p.hashtag, p.body, u.handle, u.name, c.time', 'p.id', 40) : [];
     const failures = intent && t.failed ? await mench.links(q, { with: { c: 'id' }, type: t.failed, intent_out: rec.intent, entity_in: me.id }, 'l.value, c.time', 'l.id', 40) : [];
     const flow = rec.flags.includes('w');
-    // a run is noted at its workflow when it ends: on this intent when the message was the workflow itself, otherwise naming this intent as what set it off
-    const ran = flow && intent && t.flowRun ? (await mench.links(q, { with: { c: 'id' }, type: t.flowRun, entity_in: me.id, 'c.time': { from: new Date(rec.at - 5000) }, if: '(l.intent_out = :intent OR position(:hashtag in l.value) > 0)', given: { intent: rec.intent, hashtag: intent.hashtag } }, '1', '', 1)).length > 0 : false;
+    // the run this intent set off, where it is done or ended (workflow.js)
+    const ran = flow && intent && t.flowRun ? (await mench.links(q, { type: t.flowRun, entity_in: me.id, intent_in: rec.intent, entity_out: t.over }, '1', '', 1)).length > 0 : false;
     const last = Math.max(rec.at, ...answers.map(a => new Date(a.time).getTime()), ...failures.map(f => new Date(f.time).getTime()));
     const state = stateOf({ asked: rec.asked.length, answers: answers.length, failures: failures.length, flow, ran, every: rec.flags.includes('e'), batch: rec.flags.includes('b'), removed: !intent, age: now() - rec.at, quiet: now() - last });
     const by = [...new Set(answers.map(a => a.name || a.handle))].slice(0, 6).join(', ');

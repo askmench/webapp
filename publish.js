@@ -57,6 +57,8 @@ const named = (text, { pn, un, was }, seen) => String(text || '').replace(REF, (
   if (name && seen) seen.add(sign + name);                  // which names in a text are real references
   return name || last ? lead + prefix + sign + (name || last) : all;
 });
+// The titles of these rows, each reference in one by the name it goes by today: a list that shows titles asks once for all of them
+async function titled(q, rows, key = 'title') { const names = rows.some(r => r[key]) ? await lookup(q, rows.map(r => r[key] || '')) : null; if (names) for (const r of rows) if (r[key]) r[key] = named(r[key], names); return rows; }
 // An intent's title, in SQL: its first line that has text and does not open with a reference by id (such a line wires the intent).
 // The search index on an intent's name (db/schema.sql, intents_name_search) was built on the older rule, where no line that
 // opens with a reference is a title. Search keeps to that expression so the index answers it; everything shown uses TITLE.
@@ -431,4 +433,4 @@ async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = 
   return best.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
-module.exports = { KIND, INTENT, VOID, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, clean, lookup, named, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { KIND, INTENT, VOID, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, clean, lookup, named, titled, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };

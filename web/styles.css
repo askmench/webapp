@@ -5724,6 +5724,13 @@ dialog.cxtdlg .fl small { display: block; }
 .job .jobm { display: inline-flex; align-items: center; gap: 4px; }
 .job .jobm input { width: 76px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
 .job .jobn { display: block !important; margin-top: 8px !important; font-size: 13px !important; color: var(--muted) !important; }
+/* a workflow: what each step does, and what is about to go in a run of it */
+.flowb { margin: 10px 0 0; }
+.flow .fldo { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.flow .fldo > svg, .flow .fldo > i { width: 12px; height: 12px; font-size: 12px; }
+.flow .flw { width: 100%; box-sizing: border-box; margin: 6px 0 10px; font: inherit; resize: vertical; }
+.flow .flsay { margin: 8px 0 10px; padding: 8px 12px; border-left: 3px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.flow .flch { margin: 8px 0 10px; padding-left: 18px; }
 /* an answer while its model writes it */
 .aist p.aion { flex-wrap: nowrap; align-items: flex-start; }
 .aist p.aion > .pagespin { margin-top: 3px; }

@@ -1,7 +1,7 @@
 // App 5992479 on mench.com: AI Chats (@AIChats).
 // The conversations a member began with an AI model, newest first.
 'use strict';
-const { ANSWERS } = require('../readers');
+const { ANSWERS } = require('../readers'), pub = require('../publish');
 
 module.exports = ({ ai, api, myData, q }) => {
   // Recently Created: the entities and intents a member made themselves, newest first, each as one line: an entity by its picture
@@ -34,11 +34,11 @@ module.exports = ({ ai, api, myData, q }) => {
           FROM t JOIN mench.intents x ON x.id = t.id GROUP BY t.root`, [page.map(r => r.id), REPLY, all])) under.set(String(r.root), r);
     const brought = imports.length && page.length ? await myData.broughtAmong(me, page.map(r => r.id)).catch(() => new Map()) : new Map();
     // its first line of words: the references a line starts with are left out (the agent it asks is shown beside it), and so is a line that is only a schedule
-    const line = b => { for (const l of String(b || '').replace(/\u200b/g, '').split('\n')) { const t = l.trim().replace(/^(?:[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+[\s,]*)+/, '').trim(); if (t && !/^[\d*\/,\- ]+$/.test(t)) return t.slice(0, 160); } return ''; };
+    const line = b => { for (const l of String(b || '').replace(/\u200b/g, '').split('\n')) { const t = l.trim().replace(/^(?:[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+[\s,]*)+/, '').trim(); if (t && !/^[\d*\/,\- ]+$/.test(t)) return t.slice(0, 400); } return ''; }; for (const r of page) r.line = line(r.body); await pub.titled(q, page, 'line');
     return { ok: true, total: Number(c.n), more: rows.length > most ? String(page[page.length - 1].id) : null,
       rows: page.map(r => { const b = brought.get(String(r.id)), u = b ? { answers: b.answers, who: b.who } : under.get(String(r.id)) || { answers: 0, who: [] }, seen = new Map();
         for (const id of u.who || []) { const a = appOf.get(Number(id)); if (a && !seen.has(a.handle)) seen.set(a.handle, { handle: a.handle, name: a.name, cover: a.cover || '' }); }
-        return { id: String(r.id), hashtag: r.hashtag, line: line(r.body) || '#' + r.hashtag, at: b && b.at ? new Date(b.at).toISOString() : r.at, answers: u.answers, agents: [...seen.values()].slice(0, 4), more: Math.max(0, seen.size - 4), brought: !!b || undefined }; }) };
+        return { id: String(r.id), hashtag: r.hashtag, line: r.line.slice(0, 160) || '#' + r.hashtag, at: b && b.at ? new Date(b.at).toISOString() : r.at, answers: u.answers, agents: [...seen.values()].slice(0, 4), more: Math.max(0, seen.size - 4), brought: !!b || undefined }; }) };
   }
   return { aiChats };
 };

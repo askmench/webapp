@@ -192,7 +192,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     // what it sets off that chooses as it runs (a team, a workflow, a ranking), and what it asks for besides an answer
     const flowApp = all.find(a => a.flow), runs = all.filter(a => refs.includes(a.id) && (a.team || a.flow || a.rank)).map(flag);
     if (flowApp && d.asking.length && !runs.some(x => x.handle === flowApp.handle)) {      // a reply to a workflow of its writer's sets off a run
-      const [w] = await q(`SELECT 1 AS n FROM mench.intents o JOIN mench.links k ON k.intent_in = o.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '' WHERE o.id = ANY($1::bigint[]) AND o.creator = $2 LIMIT 1`, [d.asking, me.id, flowApp.id]);
+      const [w] = await q(`SELECT 1 AS n FROM mench.intents o JOIN mench.links k ON k.intent_in = o.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL WHERE o.id = ANY($1::bigint[]) AND o.creator = $2 LIMIT 1`, [d.asking, me.id, flowApp.id]);
       if (w) runs.push(flag(flowApp)); }
     const more = all.filter(a => refs.includes(a.id) && (a.batch || a.sandbox || a.makes || a.asks === 'review' || a.asks === 'consensus')).map(flag);
     // which models, as wakeApps reads them

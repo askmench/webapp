@@ -287,6 +287,18 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     return saved;
   }
 
+  // One field of one entity, as its editor has it (a step of a workflow: workflow.js). Without `to`, what it says now: { name, was, pms }, or null where the entity has no such field or it is not this
+  // member's to change. With it, it says that from now on, checked and saved as the editor does
+  async function field(site, me, id, key, to) {
+    const [u] = profiles && me ? await mench.entities(q, { id }, 'id, handle, name, creator') : []; if (!u || !(may(me, CHANGE) || me.id === N(u.id) || await owns(me, u))) return null;
+    const f = (await profiles.of(q, me, u, site)).profiles.flatMap(p => p.fields).find(x => x.id === N(key)); if (!f || f.locked || f.kind === 'menu') return null;
+    if (to === undefined) return { name: f.name, was: f.kind === 'choice' ? f.options.filter(o => o.on).map(o => o.name).join(', ') : f.kind === 'flag' ? '' : f.values.map(v => v.value).join(', '), pms: f.pms || undefined };
+    const said = String(to).trim(), low = s => String(s).trim().replace(/^@/, '').toLowerCase(), options = f.kind !== 'choice' ? [] : (f.multi ? said.split(',') : [said]).map(s => { const o = f.options.find(x => [x.handle, x.name].some(n => low(n) === low(s))); if (!o) throw new Say(Sx('SayIsNoChoiceOf8ke5', "{} is no choice of {}", s.trim() || '""', f.name)); return o.id; });
+    if (f.kind === 'value' && !said) throw new Say(Sx('SayTakesAValueAfterItOnTheSameLine2a4r', "{} takes a value after it, on the same line", f.name));
+    if (f.kind === 'value' && f.values.length > 1) throw new Say(Sx('SaySaysSeveralThingsAlreadyChangeItByHand14h2', "{} says several things already. Change it by hand", f.name));
+    return { chains: await write(run => profiles.save(run, site, me, u, { fields: { [f.id]: f.kind === 'choice' ? { options } : f.kind === 'flag' ? { on: true } : { values: [{ link: (f.values[0] || {}).link || '', value: said }] } }, sure: true })) };
+  }
+
   /* ---------- a link between two entities ---------- */
   // Add one. `who` is "@handle" for an entity that exists, or a name: then the entity is made first, as the earlier platform
   // made one (a handle from the name, the plain picture), by the administrator who typed it.
@@ -504,5 +516,5 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     return out;
   }
 
-  return { menus, entityEditor, relatedTo, saveEntity, createEntity, addLink, unlink, removalOf, removeEntity, removeIntent, bulk, get MOST() { return MAY.voided; }, get TYPED() { return MAY.typed; }, get MANY() { return MAY.many; } };
+  return { menus, entityEditor, relatedTo, saveEntity, field, createEntity, addLink, unlink, removalOf, removeEntity, removeIntent, bulk, get MOST() { return MAY.voided; }, get TYPED() { return MAY.typed; }, get MANY() { return MAY.many; } };
 };

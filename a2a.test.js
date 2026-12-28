@@ -12,8 +12,8 @@ const M = (text, more = {}) => ({ messageId: 'm-' + Math.random().toString(36).s
 function world({ apps = [{ id: 1, handle: 'Claude', name: 'Claude', about: 'Answers as Claude.' }, { id: 2, handle: 'Auto', name: 'Auto', about: 'One model answers, chosen by fixed rules.', auto: true }, { id: 3, handle: 'AIWorkflow', name: 'AI Workflow', about: 'Steps in order.', flow: true }, { id: 4, handle: 'AllModels', name: 'All Models', about: 'Every model.', every: true }], asks = text => (/@claude\b/i.test(text) ? ['Claude'] : /@auto\b/i.test(text) ? ['Claude'] : /@allmodels\b/i.test(text) ? ['Claude', 'ChatGPT'] : /@aiworkflow\b|\+#Flow/i.test(text) ? ['AIWorkflow'] : []) } = {}) {
   let clock = 1765400000000, nextId = 5000;
   const intents = new Map(), links = [], published = [], logs = [];
-  const T = { task: 900, failed: 901, flowRun: 902 };
-  const idsOf = async () => ({ a2atask: T.task, failedanswer: T.failed, workflowrun: T.flowRun });
+  const T = { task: 900, failed: 901, flowRun: 902, done: 903 };
+  const idsOf = async () => ({ a2atask: T.task, failedanswer: T.failed, workflowrun: T.flowRun, atworkstatesdone: T.done, cancelled: 904 });
   const pub = { lookup: async () => ({}), named: body => body };
   const q = async (sql, args) => {
     const wrote = writes(sql, args, c => { links.push({ id: ++nextId, creator: c.by, time: new Date(clock), ...c }); return nextId; }), about = () => links.filter(fits(sql, args)); if (wrote) return wrote;
@@ -27,7 +27,7 @@ function world({ apps = [{ id: 1, handle: 'Claude', name: 'Claude', about: 'Answ
     if (/SELECT p\.id, p\.hashtag, p\.body, u\.handle, u\.name, c\.time FROM mench\.links l JOIN mench\.intents p/.test(sql)) return [...intents.values()].filter(p => p.answers === args[0] && p.askedBy === args[1]).sort((a, b) => a.id - b.id).map(p => ({ id: p.id, hashtag: p.hashtag, body: p.body, handle: p.by, name: p.byName, time: p.time }));
     if (/SELECT p\.hashtag FROM mench\.links l JOIN mench\.intents p/.test(sql)) return [...intents.values()].filter(p => p.answers === args[0] && p.askedBy === args[1]).sort((a, b) => b.id - a.id).slice(0, 1).map(p => ({ hashtag: p.hashtag }));
     if (/^SELECT l\.value, c\.time/.test(sql)) return about();
-    if (/^SELECT 1 FROM mench\.links l/.test(sql)) return about().filter(l => l.time >= args[1] && (l.intent_out === args[2] || String(l.value).includes(args[3]))).slice(0, 1);
+    if (/^SELECT 1 FROM mench\.links l/.test(sql)) return about().slice(0, 1);
     if (/SELECT p\.body FROM mench\.links l JOIN mench\.intents p/.test(sql)) return [...intents.values()].filter(p => p.ideaOf === args[0]).sort((a, b) => a.id - b.id).map(p => ({ body: p.body }));
     throw new Error('not asked for here: ' + sql.slice(0, 120));
   };
@@ -282,7 +282,7 @@ test('how a task ended is said in words: held back by a rule, failed, a workflow
   w.answer(Number(t.id), me, 'Step one\nSorted.');
   assert.strictEqual((await w.call(me, 'GetTask', { id: t.id })).body.result.status.state, 'TASK_STATE_WORKING', 'one step in, more to come');
   w.answer(Number(t.id), me, 'Step two\nDrafted.');
-  w.links.push({ id: 9002, type: w.T.flowRun, creator: 1, entity_in: 1, intent_out: Number(t.id), num: 5, value: 'Run on its own intent: 2 of 2 steps answered', time: new Date(w.now()) });
+  w.links.push({ id: 9002, type: w.T.flowRun, creator: 1, entity_in: 1, entity_out: w.T.done, intent_in: Number(t.id), intent_out: Number(t.id), time: new Date(w.now()) });
   t = (await w.call(me, 'GetTask', { id: t.id })).body.result;
   assert.deepStrictEqual([t.status.state, t.status.message.parts[0].text, t.artifacts.map(a => a.name)], ['TASK_STATE_COMPLETED', '2 answers, by Claude Fable 5.2.', ['Step one', 'Step two']]);
   // every model: the count of who was asked is a floor, so the task ends once it has been quiet for a moment

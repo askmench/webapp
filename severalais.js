@@ -1,4 +1,4 @@
-// Several AI models at one intent: a team (@AITeam), a workflow (@AIWorkflow), a ranking (@AIRanking). What Mench is, in full: https://mench.com/about
+// Several AI models at one intent: a team (@AITeam), a step of a workflow (workflow.js), a ranking (@AIRanking). What Mench is, in full: https://mench.com/about
 'use strict';
 /* Each is a run: more than one answer, asked in turn or at once, and what comes of them together. One answer is ai.js's, and is asked for here as anybody asks for it
    (answer). The rules of a ranking, which read no ledger, are rank.js. */
@@ -13,8 +13,7 @@ const skill = require('./skills').reads({
   GatherTheFactsToRankBy: { needs: 'things', may: 'others, asked, count, facts length', holds: ['"things"', '"handle"', '"facts"', '"ranked"'], both: true },
   RankTheSameThings: { needs: 'things', may: 'list', holds: ['"ranks"'], both: true },
   SumUpEveryRanking: { may: 'orders, count, list', lists: { things: 'handle, place?, name?, facts?, mean?, ranks', said: 'by, intent?, words' }, both: true },
-  DrawATeamsAnswersTogether: { lists: { parts: 'n?, part, title?, by, answer, words' }, may: 'missing, total' },
-  DoOneStepOfAWorkflow: { needs: 'words', may: 'workflow, title, member, total, n, step', lists: { done: 'n?, step?, title?, by?, answer, words' } }
+  DrawATeamsAnswersTogether: { lists: { parts: 'n?, part, title?, by, answer, words' }, may: 'missing, total' }
 });
 // A ranking (rank.js): what the model that goes first, each model that ranks, and the one that sums up are told beyond the rules of every answer
 const sized = () => ({ 'most things': ranking.MOST.things, 'name length': ranking.MOST.name, 'facts length': ranking.MOST.facts });
@@ -24,7 +23,7 @@ const RANK_RULE = {
   rank: () => skill.both('RankTheSameThings', {}).system, sum: () => skill.both('SumUpEveryRanking', {}).system };
 module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, settings, OPEN, GRANTED, LIMITS, budgetOf, harnessOf, turnOf, guardOf, treeOf, toldFor, shapeOf,
   askedBy, picksOf, candidates, keepOf, failedAt, titles, POLICY, answer, last, apps, held, latest, manySays, write, add, protocol, standsNow, marks,
-  spacesFor, asked, writersOf }) => {
+  spacesFor, sharedFor, asked, writersOf, fields, spentSays }) => {
   const { Say } = pub;
   // A key shared with a space answers only while two budgets hold: its owner's own (everything their keys pay for) and
   // the space's (everything billed to it), each read from that entity's @AIHarness profile. '' when it may answer, else what to say.
@@ -100,85 +99,35 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
     log('[ai] the team for #' + p.hashtag + ' answered ' + done.length + ' of ' + total + ' parts and the intent itself, for member ' + me.id);
   }
 
-  /* ---------- a workflow: @AIWorkflow ----------
-     An intent that references @AIWorkflow and leads to other intents is a workflow: the intents it leads to are its steps.
-     A run does them in order. Each step is answered in a reply to the intent that set the run off (the workflow itself,
-     or a reply its writer wrote to it: on the site, or through the API, which is how something outside Mench calls
-     it), with the answers of the steps before it in view. A step is answered by the AI app the workflow names beside
-     @AIWorkflow, or the model the rules choose for that step. It ends at the first step that is not answered.
-     What sets one off: publishing it; its @Loops schedule, as any loop; and every reply of its writer to it. Nothing
-     is asked of a model to decide what a run does: the steps are intents, their order is the ledger's. A step that names a
-     connection of its member reads through it, and proposes changes for approval, only in a run a person started
-     signed in on the site: never in one a loop, an agent or an API key set off (as for every answer).
-     Each run is a link of the hidden type @WorkflowRun at the workflow: the member at the intent, its number the minute
-     it began, its value what set it off and how far it came. */
-  // the workflow an intent replies to, when both are this member's: { id, hashtag, body, creator } or null
-  async function flowAbove(me, intentId, flowId) {
-    const [w] = await mench.links(q, { with: { p: 'intent_out' }, intent_in: intentId, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.creator': me.id, if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :flowId AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, given: { flowId } }, 'p.id, p.hashtag, p.body, p.creator', 'l.id', 1);
-    if (!w) return null;
-    const body = await openBody({ id: w.id, body: w.body, creator: w.creator }, me);
-    return body === null || body === undefined ? null : { id: N(w.id), hashtag: w.hashtag, body: String(body), creator: N(w.creator) };
-  }
-  // the AI apps an intent names that this member can ask, each with the model that answers for them: [{ app, h }]
+  /* ---------- a step of a workflow that asks (workflow.js) ---------- */
+  // the AI apps an intent names that this member can ask, each with the model that answers for them: [{ app, h }]. A version it names answers as itself
   async function leadsOf(me, intentId, shared) {
-    const all = await apps(), refs = new Set((await mench.links(q, { intent_in: intentId, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT entity_in')).map(r => N(r.entity_in))), out = [];
-    for (const a of all) { if (!a.service || !refs.has(a.id)) continue; const h = (shared && shared.get(a.id)) || await held(q, me, a.id); if (h) out.push({ app: a, h: { key: h.key, model: await latest(me, a, h), conn: h.conn, ...(h.shared ? { shared: h.shared } : {}) } }); }
+    const all = await apps(), rows = await mench.links(q, { intent_in: intentId, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT entity_in'), refs = new Set(rows.map(r => N(r.entity_in))), as = await writersOf([...refs], all), out = [];
+    for (const a of all) { const v = as.find(x => x.app === a.id && x.id !== a.id && x.kind === 'chat'); if (!a.service || !(refs.has(a.id) || v)) continue; const h = (shared && shared.get(a.id)) || await held(q, me, a.id); if (h) out.push({ app: a, h: { key: h.key, model: v && !refs.has(a.id) ? v.model : await latest(me, a, h), conn: h.conn, ...(h.shared ? { shared: h.shared } : {}) } }); }
     return out;
   }
-  const flowing = new Set();                                 // the runs under way: one intent sets off one run at a time
   // whether an intent references @CodeSandbox (a workflow that does: every run of it may run code, whatever set it off)
   const namesBox = async intentId => { const id = (await idsOf(q, [harness.BORN.sandbox]))[harness.BORN.sandbox]; return !!id && (await mench.links(q, { intent_in: intentId, entity_in: id, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0; };
-  async function flowRun(site, me, w, input, { m, set, f, steps, flowApp, spaces = [], shared = null, code = false, may = turnOf(me) }) {
-    const key = me.id + ':' + input.id; if (flowing.has(key)) return; flowing.add(key);
-    const box = () => (code ? { code: true } : {});
-    const minute = Math.floor(Date.now() / 60000), total = steps.length, own = input.id === w.id, done = [];
-    let why = '';
-    try {
-      const g = await guardOf(me, spaces), keep = await keepOf(input.id, m), leads = await leadsOf(me, w.id, shared);
-      if (keep === null) { why = Sx('SayThisIntentCarriesALimitAnAnswerCouldNotKeepS4i4m', "This {intent} carries a limit an answer could not keep, so nothing was asked"); return; }
-      const names = await pub.lookup(q, [w.body, ...steps.map(x => x.body)], []), wTitle = (pub.named(String(w.body || ''), names).split('\n').find(l => l.trim()) || '').slice(0, 140);
-      for (const [i, step] of steps.entries()) {
-        if (!may()) { why = manySays(); break; }
-        const words = pub.named(String(step.body || ''), names).trim(), title = (words.split('\n').find(l => l.trim()) || '').slice(0, 140), began = Date.now();
-        // what this step is told: the workflow, its own words, and what the steps before it came to
-        const also = skill('DoOneStepOfAWorkflow', { workflow: w.hashtag, title: wTitle, member: me.handle, total, n: i + 1, step: step.hashtag, words: words.slice(0, 6000), done: done.map(d => ({ n: d.n, step: d.step.hashtag, title: d.title, by: d.by, answer: d.hashtag, words: d.words })) });
-        // who answers it: the app the workflow names, or the model the rules choose for this step (by what it is and the AI commands it references)
-        let app = null, h = null, auto = '', policy = set.policy;
-        if (leads.length) ({ app, h } = leads[0]);
-        else {
-          const told = await toldFor(me, input, pub.named(String(input.body || ''), await pub.lookup(q, [input.body], [])).trim(), g), s = shapeOf(me, words + '\n' + String(input.body || ''), { tree: null, files: [], thread: 1, through: false, extra: Math.min(told.chars, 60000) + also.length, asks: await askedBy(w.id, step.id) });
-          const mine = set.policy === 'picks' ? await picksOf(me, route.kindOf(step.hashtag)) : null;
-          if (code) s.need.code = true;
-          const r = route.choose(await candidates(me, f, new Set(), shared), { policy: set.policy, weight: s.w.weight, need: s.need, est: s.est, picks: mine ? mine.by : null, picksFor: mine ? mine.kind : '', cap: set.answer });
-          if (!r || !r.pick) { if (r && r.capped) await failedAt(site, me, input.id, flowApp.id, '', harness.BORN.answerCap); why = harness.flowStopSays(i + 1); break; }
-          app = r.pick.the; h = r.pick.h; policy = r.policy; auto = harness.autoSays(r, s.w, r.pick.name, 0, (await titles([POLICY[r.policy]]))[POLICY[r.policy]]);
-        }
-        if (await sharedStop(h, f)) { await failedAt(site, me, input.id, app.id, h.model, harness.BORN.spent); why = harness.flowStopSays(i + 1); break; }
-        await answer(site, me, input, app, h, { m, keep, via: { teamSaid: also, teamIds: done.map(d => d.id), flow: harness.flowStepSays(i + 1, total, title, '#' + w.hashtag), actIntent: step, ...(auto ? { auto } : {}), fallback: set.fallback, policy, ...box(app) } })
-          .catch(e => log('[ai] step ' + (i + 1) + ' of the workflow #' + w.hashtag + ' was not answered: ' + String(e && e.message || e).slice(0, 160)));
-        // what it came to: the newest answer an AI wrote to the intent that set the run off, for this member, since this step began
-        const [a] = await mench.links(q, { with: { p: 'intent_in', u: 'p.creator', c: 'p.id' }, intent_out: input.id, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'c.time': { from: new Date(began - 2000) }, if: 'EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))', given: { me: me.id, asks: ASKS } }, 'p.id, p.hashtag, p.body, u.handle', 'p.id + 0 DESC', 1);
-        if (!a) { why = harness.flowStopSays(i + 1); break; }
-        const an = await pub.lookup(q, [a.body], []), text = pub.named(String(a.body || ''), an).split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+(?:[ \t]|$)/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
-        done.push({ n: i + 1, step, id: N(a.id), hashtag: a.hashtag, by: a.handle, title, words: text.slice(0, 3500) });
-      }
-    } catch (e) { why = why || Sx('SayItCouldNotBeRun0nh6', "it could not be run"); log('[ai] the workflow #' + w.hashtag + ' failed for member ' + me.id + ': ' + String(e && e.message || e).slice(0, 200)); }
-    finally {
-      flowing.delete(key);
-      const type = (await idsOf(q, [harness.BORN.flowRun]).catch(() => ({})))[harness.BORN.flowRun], says = harness.flowRunSays('#' + input.hashtag, own, done.length, total, why);
-      if (type) await mench.write(q, site.id, me.id, type, { entity_in: me.id, intent_out: w.id, num: minute, value: says }).catch(e => log('[ai] a run of the workflow #' + w.hashtag + ' was not noted: ' + String(e && e.message).slice(0, 120)));
-      last.set(me.id + ':' + flowApp.id, done.length === total ? { ok: true, at: Date.now(), intent: input.hashtag } : { ok: false, at: Date.now(), error: says });
-      log('[ai] the workflow #' + w.hashtag + ' ran for member ' + me.id + (own ? '' : ', set off by #' + input.hashtag) + ': ' + done.length + ' of ' + total + ' steps answered');
+  // One step, answered in a reply to the intent that set the run off: by the AI app or the version the step names, else the one the workflow names beside @AIWorkflow, else the model the rules
+  // choose for this step (by what it is and the AI commands it references). { came: the answer } or { why: in words }.   also: what it is told of the workflow and the steps before it
+  async function flowStep(site, me, { run, w, input, step, words, also, ids, says, n, may }) {
+    const m = await marks(), set = await harnessOf(me, input.id), f = await fields(), b = await budgetOf(me, f, set), keep = await keepOf(input.id, m); if (b.state === 'spent') return { why: await spentSays(b) };
+    if (keep === null) return { why: Sx('SayThisIntentCarriesALimitAnAnswerCouldNotKeepS4i4m', "This {intent} carries a limit an answer could not keep, so nothing was asked") };
+    if (!may()) return { why: manySays() };
+    const spaces = await spacesFor(me, w.id), shared = me.viaKey || me.viaLoop ? new Map() : await sharedFor(me, spaces), code = await namesBox(w.id) || await namesBox(input.id), box = code ? { code: true } : {}, own = await leadsOf(me, step.id, shared), leads = own.length ? own : await leadsOf(me, w.id, shared);
+    let app = null, h = null, auto = '', policy = set.policy;
+    if (leads.length) ({ app, h } = leads[0]);
+    else {
+      const told = await toldFor(me, input, pub.named(String(input.body || ''), await pub.lookup(q, [input.body], [])).trim(), await guardOf(me, spaces)), s = shapeOf(me, words + '\n' + String(input.body || ''), { tree: null, files: [], thread: 1, through: false, extra: Math.min(told.chars, 60000) + also.length, asks: await askedBy(w.id, step.id) });
+      const mine = set.policy === 'picks' ? await picksOf(me, route.kindOf(step.hashtag)) : null;
+      if (code) s.need.code = true;
+      const r = route.choose(await candidates(me, f, new Set(), shared), { policy: set.policy, weight: s.w.weight, need: s.need, est: s.est, picks: mine ? mine.by : null, picksFor: mine ? mine.kind : '', cap: set.answer });
+      if (!r || !r.pick) return { why: r && r.capped ? harness.capNoneSays(r.capped.cap, r.capped.least, (await titles([harness.BORN.answerCap]))[harness.BORN.answerCap] || '') : harness.noneSays('Auto') };
+      app = r.pick.the; h = r.pick.h; policy = r.policy; auto = harness.autoSays(r, s.w, r.pick.name, 0, (await titles([POLICY[r.policy]]))[POLICY[r.policy]]);
     }
-  }
-  // A workflow as its page says it: how many steps, and for its writer its latest runs: { steps, runs: [{ at, says }] } or null when the intent is none
-  async function flowOf(me, intentId) {
-    const B = harness.BORN, at = await idsOf(q, [B.flow, B.flowRun]); if (!at[B.flow]) return null;
-    const [is] = await mench.intents(q, { id: intentId, if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :x AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, given: { x: at[B.flow] } }, `p.creator, (SELECT count(*)::int FROM mench.links n WHERE n.intent_in = p.id AND n.type = ${NEXT} AND n.entity_in IS NULL AND n.entity_out IS NULL) AS steps`);
-    if (!is || !is.steps) return null;
-    const mine = !!me && N(is.creator) === me.id;
-    const runs = mine && at[B.flowRun] ? (await mench.links(q, { with: { c: 'id' }, type: at[B.flowRun], intent_out: intentId, entity_in: me.id }, 'l.value, c.time', 'l.id DESC', 5)).map(r => ({ at: r.time, says: String(r.value || '') })) : [];
-    return { steps: Math.min(N(is.steps), ALLOWS.parts), mine, runs };
+    const stopped = await sharedStop(h, f); if (stopped) return { why: stopped };
+    const came = await answer(site, me, input, app, h, { m, keep, via: { teamSaid: also, teamIds: ids, flow: says, run, actIntent: step, ...(auto ? { auto } : {}), fallback: set.fallback, policy, ...box } }).catch(e => { log('[ai] a step of the workflow #' + w.hashtag + ' was not answered: ' + String(e && e.message || e).slice(0, 160)); return null; });
+    return came ? { came } : { why: harness.flowStopSays(n) };
   }
 
   // A2A agents (apps/5707369.a2aout.js): an intent that names an agent its writer connected is sent to that agent, and what the
@@ -355,6 +304,6 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
     if (await may(first)) await ask(first, { rank: { step: 'sum', table: t, list: list.hashtag }, teamSaid: sums, teamIds: [N(list.id), ...t.columns.map(c => c.id)] }, null);
     log('[ai] the ranking of #' + p.hashtag + ': ' + things.length + ' things listed in #' + list.hashtag + ', ' + t.columns.length + ' of ' + ready.length + ' models gave an order, for member ' + me.id);
   }
-  return { sharedStop, teamParts, teamRun, flowAbove, namesBox, flowRun, flowOf, agentsOut, namesOf, noNames, thingsMade, rankingOf, rankingFor, rankRun };
+  return { sharedStop, teamParts, teamRun, flowStep, namesBox, agentsOut, namesOf, noNames, thingsMade, rankingOf, rankingFor, rankRun };
 };
 Object.assign(module.exports, { sized, RANK_RULE });

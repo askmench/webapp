@@ -301,6 +301,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     return out;
   }
 
+  /** Where each of these stands that is a task: Map(its number → Pending, Working ...) */
+  async function states(ids) {
+    if (!ids.length) return new Map(); const k = await ready(), are = (await mench.links(q, { intent_in: ids, entity_in: k.todo, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => N(r.intent_in)), at = await statesOf(q, are.map(String), k);
+    return new Map(are.map(id => [id, (at.get(id + ':' + id) || {}).state || STATES[0]]));
+  }
+
   /* ---------- time tracked ----------
      Every stretch of time a member spent on a task is an entity of its own, written by that member and placed under
      @TimeTracking. What it belongs to is said by links of one type, @TimeTracked: from the stretch at the task, from the
@@ -950,7 +956,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (parent && !new RegExp('(^|[^A-Za-z0-9])#' + done.hashtag + '(?![A-Za-z0-9])', 'i').test(parent.text))
       chains += (await pub.publish(pool, q, { site, me, text: String(parent.text).replace(/\s+$/, '') + '\n#' + done.hashtag, edit: N(parent.id), trusted: true })).chains;      // (who adds a step to it was settled above)
     if (!body.importing) await after('WhenATaskIsWritten', { site, me, done });
-    return { ok: true, hashtag: done.hashtag, chains, created: done.created && done.created.length ? done.created : undefined, under: parent ? parent.hashtag : undefined };
+    return { ok: true, id: done.id, hashtag: done.hashtag, chains, created: done.created && done.created.length ? done.created : undefined, under: parent ? parent.hashtag : undefined };
   }
 
   // A step that asks something, answered in the task (the cleaner's guest review first): what the step's intent asks is
@@ -1300,7 +1306,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     });
   }
 
-  return { STATES, known: ids, list, mineOpen, naming, mapped, one, setState, answer, create, comment, edit, assign, settle, adminOf: (me, intent) => adminOf(q, me, intent), addTime, removeTime, archive, duplicate };
+  return { STATES, known: ids, states, list, mineOpen, naming, mapped, one, setState, answer, create, comment, edit, assign, settle, adminOf: (me, intent) => adminOf(q, me, intent), addTime, removeTime, archive, duplicate };
 };
 /* What somebody may do with a task, from how they stand with it (the table is where `standing` is). `s`: who (it is given to), forMe (they are one
    of those), admin (named _@), mine (they wrote it), circle (they have it in front of them), leads (they run its space, or one above it), priv (it has a

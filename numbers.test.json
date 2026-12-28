@@ -549,5 +549,7 @@
  "TransactionsOfferedAtOnce": 6,
  "ReconciliationsOnAPage": 60,
  "MatchesAnHour": 60,
- "DaysOfPaymentsRead": 730
+ "DaysOfPaymentsRead": 730,
+ "ValuesAStepChanges": 20,
+ "RunsOfAWorkflowShown": 3
 }
