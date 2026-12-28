@@ -109,9 +109,9 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     const people = await sets(`SELECT DISTINCT entity_out AS id FROM mench.links WHERE type = $1 AND intent_in IS NULL AND intent_out IS NULL AND entity_out IS NOT NULL
       AND (entity_in = $2 OR entity_in IN (SELECT entity_out FROM mench.links WHERE entity_in = $3 AND type = $1 AND intent_in IS NULL AND intent_out IS NULL))
       UNION SELECT DISTINCT entity_out FROM mench.links WHERE entity_in = ANY($4::bigint[]) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [INCLUDE, ACTIVE, NOTIFY, CONTACTS]);
-    // other places a fork starts without: every site but the home one, every space (spaces.js)
-    const domains = N(DOMAINS) || await born.idOf(q, 'Domains').catch(() => 0);
-    const theirs = await mench.links(sets, { type: INCLUDE, entity_in: domains, entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out AS id');
+    // what a fork starts without: every site but the home one, every connection a member made, every space (spaces.js)
+    const domains = N(DOMAINS) || await born.idOf(q, 'Domains').catch(() => 0), connections = await born.idOf(q, 'PMSConnections').catch(() => 0);
+    const theirs = await mench.links(sets, { type: INCLUDE, entity_in: [domains, connections], entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out AS id');
     for (const id of (await spaces.now()).byId.keys()) theirs.add(S$(id));
     theirs.delete(S$(HOME));
     const siteIds = withSites ? (await mench.links(q, { type: INCLUDE, entity_in: domains, entity_out: mench.SOME, alone: true, value: { match: '[.]' } }, 'DISTINCT entity_out AS id')).map(r => S$(r.id)) : [];
