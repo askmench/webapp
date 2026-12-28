@@ -112,7 +112,7 @@ class Say extends Error {}
 const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 13, GenieConfidence: 14, GenieAutoReply: 15, ConversationAside: 16, GenieGuestReplies: 17, GenieTells: 18, GenieAnsweredFromFacts: 19, GenieWaitsForAPerson: STANDS.id('read'), GenieDraftWasGood: 21, GenieDraftWasNotGood: 22, GenieAsksToSend: 23 };
 const MENTION = 31835, NEXT = 4228, ONLY = 27984, INCLUDE = 4230, VOID = 44395, LISTED = 3112531, ME = { id: 1 }, CONN = 10, SPACE = 500, HEAD = 9000;
 function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' }, featureOn = true, connected = true, auto = '', runs = true } = {}) {
-  const out = { told: [], held: [] };
+  const out = { told: [], stays: [], held: [] };
   const entities = new Map([[1, { handle: 'Shervin', name: 'Shervin' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [77, { handle: 'GPT6', name: 'GPT 6' }], ...Object.entries(ID).map(([h, id]) => [id, { handle: h, name: h }])]);
   const intents = new Map([[HEAD, { id: HEAD, hashtag: 'Thread1', body: 'Ana, 18 to 21 December\n;@GuestyCanada', creator: CONN }], [9001, { id: 9001, hashtag: 'Msg1', body: 'x', creator: CONN }], [9002, { id: 9002, hashtag: 'Msg2', body: 'x', creator: CONN }],
     [8000, { id: 8000, hashtag: 'LateCheckout', body: 'Late checkout\n\nUntil 1 pm it is free.', creator: 1 }]]);
@@ -168,7 +168,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
   const skillsList = [{ id: 8000, hashtag: 'LateCheckout', name: 'Late checkout', when: 'A guest asks to leave later', how: 'Until 1 pm it is free.', scope: { every: true, ids: [], off: 0 } }];
   const skills = { spacesOf: async () => [p], forSpace: async () => skillsList };
   const facts = { listing: { id: 5, pid: 0, h: 'S00000000000001', t: 'Suite 201', live: true, facts: [['Check-out time', '11:00']] }, stay: { id: 6, h: 'S00000000000002', guest: 'Ana', status: 'confirmed', booked: true, in: '2026-12-18', out: '2026-12-21', phase: 'soon', facts: [['Guest', 'Ana']] }, today: '2026-12-16' };
-  const portfolio = { genieTells: async () => [{ key: 'Title', tier: 'anyone', name: 'Title' }, { key: 'KeyCode', tier: 'near', name: 'Key Code' }], genieFacts: async (me, o) => { out.told.push(o.tells || []); return (out.noPlace ? { listing: null, stay: null } : o.reservation || o.listing ? facts : { listing: null, stay: null }); }, genieStays: async () => [{ h: 'S00000000000002', guest: 'Ana', code: 'HM1', in: '2026-12-18', out: '2026-12-21', status: 'confirmed' }] };
+  const portfolio = { genieTells: async () => [{ key: 'Title', tier: 'anyone', name: 'Title' }, { key: 'KeyCode', tier: 'near', name: 'Key Code' }], genieFacts: async (me, o) => { out.told.push(o.tells || []); out.stays.push(o.reservation); return (out.noPlace ? { listing: null, stay: null } : o.reservation || o.listing ? facts : { listing: null, stay: null }); }, genieStays: async () => [{ h: 'S00000000000002', guest: 'Ana', code: 'HM1', in: '2026-12-18', out: '2026-12-21', status: 'confirmed' }] };
   const inbox = { forget: () => {}, thread: async () => thread, index: async () => index, found: async (me, tag) => (out.found ? out.found(tag) : tag === 'Thread1' ? { row: index.rows[0], source: index.sources[0], intent: intents.get(HEAD) } : null) };
   const messaging = { drafting: async (me, tag, items) => (out.drafting ? out.drafting(items) : { none: 'pms' }), genieSend: async (me, tag, o) => { sent.push({ auto: true, tag, ...o }); return { ok: true, state: 'sent', via: 'Airbnb' }; }, send: async (site, me, o) => { sent.push({ by: me.id, ...o }); return { ok: true, via: 'Airbnb' }; } };
   // the member's custom fields, as apps/3900164.js lists them: two of this space's connection, one of another's
@@ -216,9 +216,10 @@ t('a guest\'s new message is read once they have stopped writing; one from an im
   const w = world();
   w.a.heard(EVENT); w.a.heard(EVENT);
   assert.deepStrictEqual(w.timers.map(x => [x.ms, x.off]), [[20000, true], [20000, false]], 'the second message waits anew');
-  for (const e of [{ ...EVENT, at: EVENT.at - FRESH - 120 }, { ...EVENT, born: 'GuestReviews' }, { ...EVENT, head: 0 }, null]) w.a.heard(e);
+  for (const e of [{ ...EVENT, at: EVENT.at - FRESH - 120 }, { ...EVENT, born: 'PMSEmails' }, { ...EVENT, born: 'GuestReviews', at: EVENT.at - 8 * 86400 }, { ...EVENT, head: 0 }, null]) w.a.heard(e);
   assert.strictEqual(w.timers.length, 2);
   w.a.heard({ ...EVENT, head: 9100, newest: false }); assert.strictEqual(w.timers.length, 3, 'a line of the log may stand after it: whether it is the last word is asked as it is read');
+  w.a.heard({ ...EVENT, head: 9200, born: 'GuestReviews', at: EVENT.at - 3 * 86400 }); assert.strictEqual(w.timers.length, 4, 'a review reaches a PMS days after it was written');
 });
 t('a message that comes while the properties are still being read after a start is looked at again, five times at most', async () => {
   const w = world(); w.index.waiting = true;
@@ -331,10 +332,24 @@ t('what nobody read as it came is looked for: of the last day, where the last wo
   assert.strictEqual(await w.a.missed(SITE), '', 'and once'); assert.strictEqual(w.asks.length, 1);
   const none = async (what, set, at = AT + 2 * HOUR, more) => { const x = world(more); x.now = at; set(x); assert.strictEqual(await x.a.missed(SITE), '', what); assert.strictEqual(x.asks.length, 0, what); };
   await none('older than a day', () => {}, AT + 25 * HOUR); await none('we had the last word', x => { x.index.rows[0].said.way = 'out'; }); await none('done', x => { x.index.rows[0].done = true; }); await none('snoozed', x => { x.index.rows[0].snoozed = true; });
-  await none('reading is off', () => {}, undefined, { featureOn: false }); await none('somebody else\'s connection', x => { x.index.sources[0].creator = 2; }); await none('the listings are still being read', x => { x.index.waiting = true; }); await none('a review', x => { x.index.rows[0].kind = 'GuestReviews'; });
+  await none('reading is off', () => {}, undefined, { featureOn: false }); await none('somebody else\'s connection', x => { x.index.sources[0].creator = 2; }); await none('the listings are still being read', x => { x.index.waiting = true; });
   // one whose key answers no more is asked once a turn, and one that is being read already is left to that
   const bad = world({ answer: 'No idea.' }); bad.now = AT + 2 * HOUR; bad.index.rows.push({ ...bad.index.rows[0], said: { ...bad.index.rows[0].said } }); await bad.a.missed(SITE); assert.strictEqual(bad.asks.length, 1);
   const two = world(); two.now = AT + 2 * HOUR; assert.deepStrictEqual(await Promise.all([two.a.consider(EVENT), two.a.consider(EVENT)]), ['read', 'busy']); assert.strictEqual(two.asks.length, 1);
+});
+t('a review is drafted from what the listing says to anyone, never from the stay, and answered where it stands: its draft is copied, and never sent from here', async () => {
+  const HOUR = 3600000, AT = Date.parse('2026-12-16T09:00:00Z'), review = (answer = { intent: 'Loved the view, found the bed hard', skill: 0, confidence: 88, reply: 'Thank you, Ana! We heard you about the bed.', person: 'Look at the bed' }) => { const w = world({ auto: '80', answer }); w.index.rows[0].kind = 'GuestReviews'; w.index.rows[0].said = { no: 9002, way: '', at: AT / 1000 };
+    Object.assign(w.thread, { kind: 'GuestReviews', title: '7.6 out of 10 · Airbnb review', about: [...w.thread.about, { handle: 'S00000000000003', name: 'Ana', kind: 'Guest' }], items: [{ type: 'msg', tag: 'Msg2', way: 'in', who: 'Guest', text: 'Great view, hard bed.', time: '2026-12-16T09:00:00Z' }] }); return w; };
+  const w = review(); assert.strictEqual(await w.a.consider({ ...EVENT, born: 'GuestReviews' }), 'read'); const { text, system } = w.asks[0];
+  assert.ok(/^\(AnswerAGuestReview/.test(system) && /^space = /m.test(text)); for (const line of ['guest = Ana', 'where = 7.6 out of 10 · Airbnb review', 'asked = Great view, hard bed.', 'listing = Suite 201']) assert.ok(text.split('\n').includes(line), line);
+  assert.deepStrictEqual([w.stays, w.told], [[''], [[]]], 'nothing of the stay is even read'); assert.ok(!/wants|What guests want/.test(text)); assert.deepStrictEqual([w.stands(), w.sent], [['read 9002'], []], 'never by itself, however sure');
+  const [x] = await w.a.waitingFor(ME, w.p); assert.deepStrictEqual([x.review, x.text, x.reply, x.person, x.confidence], [true, undefined, 'Thank you, Ana! We heard you about the bed.', 'Look at the bed', 88]);
+  await assert.rejects(w.a.act({ id: 3 }, ME, { do: 'send', reading: x.reading }), /answered where it stands/); assert.deepStrictEqual(w.sent, []); assert.strictEqual((await w.a.ofThread(ME, 'Thread1')).review, true); assert.strictEqual((await w.a.record(ME, w.p)).good, 0);
+  await w.a.act({ id: 3 }, ME, { do: 'dismiss', reading: x.reading }); assert.deepStrictEqual(w.stands(), ['read 9002', 'dismissed 9002'].slice(-w.stands().length));
+  // looked for later: as old as a week, once, and one that has its answer is opened no second time
+  const late = review(); late.now = AT + 100 * HOUR; assert.strictEqual(await late.a.missed({ id: 3 }), '1 message that nobody had read was read'); assert.strictEqual(await late.a.missed({ id: 3 }), ''); assert.strictEqual(late.asks.length, 1);
+  const old = review(); old.now = AT + 8 * 24 * HOUR; assert.strictEqual(await old.a.missed({ id: 3 }), ''); const had = review(); had.now = AT + 2 * HOUR; had.thread.items.push({ type: 'msg', tag: 'Msg1', way: 'out', who: 'Host', text: 'Thanks!', time: '2026-12-16T10:00:00Z' });
+  let opened = 0; const items = had.thread.items; Object.defineProperty(had.thread, 'items', { get: () => { opened++; return items; } }); await had.a.missed({ id: 3 }); const first = opened; await had.a.missed({ id: 3 }); assert.ok(first > 0 && opened === first); assert.strictEqual(old.asks.length + had.asks.length, 0);
 });
 t('a text is read where no assistant answers it and its writer is known, as far as they may be told, and never answered by itself', async () => {
   const text = more => { const w = world({ auto: '80', ...more }); w.thread.kind = 'PMSTexts'; w.index.rows[0].kind = 'PMSTexts'; w.thread.about = []; w.skillsList.push({ ...w.skillsList[0], id: 8001, hashtag: 'DoorCode', name: 'Door code', when: '', how: 'The code of the door is on the booking.' }); return w; }, E = { ...EVENT, born: 'PMSTexts' };
