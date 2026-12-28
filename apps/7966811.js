@@ -35,8 +35,8 @@ const firstName = name => { const first = String(name || '').trim().split(/\s+/)
 
 // how a field is shown there: what the page says already in words of its own, what is counted or chosen and stands in a few words, money in the currency of the stay, and where the home is. Any other is its name and what it says.
 // (What the PMS says a stay costs is what the host is paid: it is shown only to a guest who pays the host, and never to one who paid a channel another sum)
-const SAID = new Set('Title GuestName CheckInDate CheckOutDate CheckIn CheckOut CheckInTime CheckOutTime Nights ReservationStatus Currency City State Country MinNights MaxNights'.split(' '));
-const HOW = new Map(Object.entries({ chip: 'PropertyType RoomType Bedrooms Beds Bathrooms', sleeps: 'Accommodates', money: 'AccommodationFare CleaningFare Subtotal TotalTaxes TotalPaid BalanceDue', map: 'Address' }).flatMap(([how, keys]) => keys.split(' ').map(k => [k, how])));
+const SAID = new Set('Title GuestName CheckInDate CheckOutDate CheckIn CheckOut CheckInTime CheckOutTime PlannedArrival PlannedDeparture Nights ReservationStatus Currency City State Country MinNights MaxNights'.split(' '));
+const HOW = new Map(Object.entries({ chip: 'PropertyType RoomType Bedrooms Beds Bathrooms GuestsCount Adults Children Infants', sleeps: 'Accommodates', booked: 'Channels', money: 'AccommodationFare CleaningFare Subtotal TotalTaxes TotalPaid BalanceDue', map: 'Address' }).flatMap(([how, keys]) => keys.split(' ').map(k => [k, how])));
 /* What a page shows of the facts Genie AI may tell a guest: the ones a field says, each a part of the page by who may be told it, and by what it is of: [name, what it says, how it is shown]. What is worked out for Genie AI
    alone (who is in the unit around the stay, where it was paid) is no field, and stands on no page. `tierOf`: a field's number → who may be told it; `keyOf`: → what the code calls it */
 function parts(facts, tierOf, keyOf = new Map()) {

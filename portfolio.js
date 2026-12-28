@@ -546,7 +546,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   const genieTells = () => made('what Genie may tell a guest', async () => {
     const E = await engine.ids(), keyOf = new Map([...E.field, ...E.choice].map(([k, id]) => [N(id), k])), at = await born.idsOf(q, GENIE_TIERS.map(t => GENIE_AT[t])), tierOf = new Map(GENIE_TIERS.map(t => [N(at[GENIE_AT[t].toLowerCase()]), t]).filter(x => x[0]));
     const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: [...tierOf.keys()], type: INCLUDE, alone: true }, `l.entity_in AS at, l.entity_out AS id, coalesce(nullif(u.name, ''), u.handle) AS name`, ledgerOrder.UNDER('l'));
-    return genieList(rows.filter(r => keyOf.has(N(r.id))).map(r => ({ key: keyOf.get(N(r.id)), tier: tierOf.get(N(r.at)) || '', name: r.name, id: N(r.id) })));
+    const [where] = await mench.entities(q, { id: N(await born.idOf(q, 'ListingChannels')) }, 'name');      // (the entity the channels stand under is the app Reviews as well, and is called that: what a stay was booked on is said by the name of the channels)
+    return genieList(rows.filter(r => keyOf.has(N(r.id))).map(r => ({ key: keyOf.get(N(r.id)), tier: tierOf.get(N(r.at)) || '', name: (keyOf.get(N(r.id)) === 'Channels' && where && where.name) || r.name, id: N(r.id) })));
   });
   /* What Genie AI is told about a property and a stay, by the tiers genieTold keeps (above). `listing`, `reservation`: handles.
      { listing: { id, pid, h, t, live, keepers, title: what it is called to guests, photo, facts } | null, stay: { id, h, who: the guest's entity, guest, status, booked, in, out, phase, facts } | null,
