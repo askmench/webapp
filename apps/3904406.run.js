@@ -390,9 +390,10 @@ module.exports = ({ ALL_OF, DEV, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, b
     return { all: Number(n.n), found: t.found, trouble: t.trouble, open: t.open, none: Number(n.n) - t.found - t.trouble - t.open, lastFound: last ? last.time : null };
   }
   // The loops among the apps (apps/6287.js): a member's own (every loop, for whoever manages them), each by its name, with when it runs next, when it last ran and how that run stands
-  // `app`: those alone that work on this one, { id, handle }: they reference it, or an entity that does its work in a loop (loops.about)
-  async function loopTiles(me, app = null) {
-    const all = (await loopLinks(may(me, 'MayManageLoops') ? null : me.id)).slice(0, 200), on = app && all.length ? new Set((await q(`SELECT DISTINCT intent_in FROM mench.links WHERE intent_in = ANY($1::bigint[]) AND entity_in = ANY($2::bigint[]) AND entity_out IS NULL AND intent_out IS NULL`, [all.map(l => l.intent), [app.id, ...Object.values(await born.idsOf(q, loops.about(app.handle)))]])).map(r => Number(r.intent_in))) : null;
+  // `app`: the id of an app, for those alone that work on it: they reference it, or an entity that does its work in a loop (loops.about, by what the app was born as)
+  async function loopTiles(me, app = 0) {
+    const all = (await loopLinks(may(me, 'MayManageLoops') ? null : me.id)).slice(0, 200), [was] = app && all.length ? await q(`SELECT ${born.BORN('u')} AS born FROM mench.entities u WHERE u.id = $1`, [app]) : [], works = was ? loops.about(was.born).slice(1) : [];
+    const on = app && all.length ? new Set((await q(`SELECT DISTINCT intent_in FROM mench.links WHERE intent_in = ANY($1::bigint[]) AND entity_in = ANY($2::bigint[]) AND entity_out IS NULL AND intent_out IS NULL`, [all.map(l => l.intent), [app, ...(works.length ? Object.values(await born.idsOf(q, works)) : [])]])).map(r => Number(r.intent_in))) : null;
     const list = on ? all.filter(l => on.has(l.intent)) : all, ids = list.map(l => l.intent); if (!ids.length) return [];
     const [paused, last, words] = await Promise.all([loopPaused(ids), loopLast(ids), q(`SELECT id, body, creator FROM mench.intents WHERE id = ANY($1::bigint[])`, [ids]).then(rows => bodiesFor(rows, me))]);
     const said = new Map(ids.map(id => { const body = words.get(String(id)); return [id, body === null || body === undefined ? null : parse(body)]; })), first = x => (x.when || x.how).slice(0, 400), names = await lookup([...said.values()].filter(Boolean).flatMap(x => [x.name, first(x)]));      // (one this reader may not open is listed by its hashtag alone)

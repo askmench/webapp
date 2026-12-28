@@ -74,7 +74,7 @@
   /* What is said of each function where its apps are listed: of what connects or shows something, the first line of its description on the ledger. A skill and a loop are not opened to have their
      effect: each is in place from the moment it is written, so it is said how many are, and how many are not */
   function stSays(e) {
-    const of = stAll(e.key), few = (list, say) => (list.length ? ' ' + say(n(list.length)) : '');
+    const of = stAll(e.key), few = (list, say) => (list.length ? ' <span class="stfew">' + say(n(list.length)) + '</span>' : '');
     return e.key === 'skills' ? Hx('SayInPlaceEachAppliesByItselfEditOneToChangeWha5cqo', "{} in place. Each applies by itself: edit one to change what is done.", '<b>' + n(of.filter(x => !x.waits).length) + '</b>') + few(of.filter(x => x.waits), k => Hx('SayNotInForce0i0v', "{} not in force.", k))
       : e.key === 'loops' ? Hx('SayInPlaceEachRunsByItselfAtItsTimesEditOneToCh50cc', "{} in place. Each runs by itself at its times: edit one to change what it does, or when.", '<b>' + n(of.filter(x => x.ok && !x.paused).length) + '</b>') + few(of.filter(x => x.ok && x.paused), k => Hx('SayPaused3tvd', "{} paused.", k)) + few(of.filter(x => !x.ok), k => Hx('SayWithNoTimesItCanRunAt9ymj', "{} with no times it can run at.", k))
       : esc(String(e.about || '').split('\n')[0]);

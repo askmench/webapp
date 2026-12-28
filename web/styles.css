@@ -1326,7 +1326,7 @@ a.app:hover .appic { transform: translateY(-2px) scale(1.04); }
 .appnone { padding: 26px 16px 34px; text-align: center; } .appnone p { margin: 0 0 12px; } .stelse { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .stelse:empty { display: none; }
 .stsec .shelf { padding-bottom: 6px; } .stsec .sec a { color: inherit; } .stsec > .hint.pad, .apxs > .hint.pad { padding-left: 16px; }
 .stmore { margin: 0; padding: 2px 16px 12px; text-align: center; } .stls + .stmore { padding-top: 14px; } .cnbar + #stbody > .stls, #skformat + #stbody > .stls { margin-top: 12px; }
-.stsay { flex: 1 1 260px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.stsay { flex: 1 1 260px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.4; } .stfew { display: inline-block; }
 .tabbar2 .btn { display: inline-flex; align-items: center; gap: 7px; } .tabbar2 .btn .ic, .tabbar2 .btn i { width: 12px; height: 12px; font-size: 12px; } .tabbar2 .btn b { font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 .stback { margin: 0; padding: 12px 16px 0; font-size: 14px; } .stback a { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); } .stback a:hover { color: var(--ink); } .stback .ic, .stback i { width: 12px; height: 12px; font-size: 12px; }
 .cnfoot { display: grid; gap: 14px; padding: 22px 16px 0; } .cnfoot > * { margin: 0; }
@@ -1338,7 +1338,6 @@ a.app:hover .appic { transform: translateY(-2px) scale(1.04); }
 .stla small { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 2px; color: var(--muted); font-size: 13px; } .stla small .bad { color: var(--red); font-weight: 600; } .stla small .stw { color: var(--warn); } .stla small .stdo { font-weight: 600; } .stla small .ic, .stla small i { width: 10px; height: 10px; font-size: 10px; }
 .stlo, .stln, .stle { flex: none; display: grid; place-items: center; min-width: 32px; height: 32px; margin-top: 6px; padding: 0 6px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; cursor: pointer; } .stlo { margin-left: -10px; }
 .stlo:hover, .stln:hover, .stle:hover { background: var(--hover); color: var(--ink); } .stlo .ic, .stlo i { width: 12px; height: 12px; font-size: 12px; transition: transform .15s; } .stlo[aria-expanded="true"] .ic, .stlo[aria-expanded="true"] i { transform: rotate(90deg); } .stle .ic, .stle i { width: 13px; height: 13px; font-size: 13px; }
-@media (hover: hover) { .stle { opacity: 0; } .stl:hover .stle, .stle:focus-visible { opacity: 1; } }
 @media (max-width: 520px) { .stls ul { margin-left: 14px; padding-left: 8px; } }
 /* a loop on its intent's own page */
 .loop.lpat { margin: 14px 0 6px; padding: 4px 14px 12px; border: 1px solid var(--line); border-radius: 14px; } .lpat[hidden] { display: none; } .lpat .lwhen > .ic, .lpat .lwhen > i { width: 14px; height: 14px; font-size: 14px; color: var(--muted); }

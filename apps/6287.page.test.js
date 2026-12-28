@@ -41,7 +41,7 @@ const APPS = [{ handle: 'tasks', name: 'Tasks', about: 'What is to be done', sta
     assert.deepStrictEqual(at(t.tops), ['Top', 'Alone', 'Self', 'RingA']); assert.deepStrictEqual(at(t.kids.get('Top')), ['First', 'Last']); assert.deepStrictEqual(at(t.kids.get('First')), ['Deep']); assert.deepStrictEqual(at(t.kids.get('RingA')), ['RingB']);
   });
   await test('a skill and a loop are in place by themselves: how many are is said, whatever is typed, and how many are not; of the others, what their entity says', async () => {
-    const x = (tag, does, o) => ({ tag, name: tag, does, ...o }), p = await page([x('A', ['skill']), x('B', ['skill'], { waits: true }), x('C', ['skill', 'loop'], { ok: true }), x('D', ['loop'], { ok: true, paused: true }), x('E', ['loop'], { ok: false })]), says = (key, about) => p.stSays({ key, about }).replace(/<\/?b>/g, ''); p.st.q = 'zebra';
+    const x = (tag, does, o) => ({ tag, name: tag, does, ...o }), p = await page([x('A', ['skill']), x('B', ['skill'], { waits: true }), x('C', ['skill', 'loop'], { ok: true }), x('D', ['loop'], { ok: true, paused: true }), x('E', ['loop'], { ok: false })]), says = (key, about) => p.stSays({ key, about }).replace(/<[^>]+>/g, ''); p.st.q = 'zebra';
     assert.match(says('skills'), /^2 in place\..+ 1 not in force\.$/); assert.match(says('loops'), /^1 in place\..+ 1 paused\. 1 with no times it can run at\.$/); assert.strictEqual(says('pms', 'What Mench connects to.\nMore of it'), 'What Mench connects to.');
   });
   console.log(process.exitCode ? 'apps page: some tests failed' : 'apps page: ' + passed + ' tests passed');
