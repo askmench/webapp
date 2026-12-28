@@ -58,9 +58,9 @@ const titleOf = (home, w) => w.key === 'early' ? Sx('SayCheckInAtOn371a', "{}: c
   : w.side === 'before' ? (w.nights === 1 ? Sx('Say1NightEarlierFrom6akr', "{}: 1 night earlier, from {}", home, dayOf(w.day)) : Sx('SayNightsEarlierFrom4byv', "{}: {} nights earlier, from {}", home, w.nights, dayOf(w.day))) : w.nights === 1 ? Sx('Say1MoreNightUntil33ex', "{}: 1 more night, until {}", home, dayOf(w.day)) : Sx('SayMoreNightsUntil3ace', "{}: {} more nights, until {}", home, w.nights, dayOf(w.day));
 
 /* pms.ofApp(app), pms.clientFor(connection)  the connections of an app, and a way to ask one.  write(site, who, text)  an intent written as an entity that is no member.  direct(channels)  of which channels the guests pay the host themselves.
-   stayOf(handle)  the stay a guest's page is of (apps/7966811.js stayAt, handed over once it is there: withStays) */
-module.exports = ({ q, pool, pub, pms, portfolio, skills, write, direct = async () => new Set(), log = () => {}, moved = () => {}, now = Date.now }) => {
-  const Say = pub.Say, busy = new Set(), seen = new Map(); let stayOf = async () => null; const withStays = f => { stayOf = f; };
+   stays  the page of a stay (apps/7966811.js), handed over once it is there (withStays): stayAt(handle), the stay and the space that looks after it, and minds(member), the spaces of a member that look after stays */
+module.exports = ({ q, pool, pub, pms, portfolio, write, direct = async () => new Set(), log = () => {}, moved = () => {}, now = Date.now }) => {
+  const Say = pub.Say, busy = new Set(), seen = new Map(); let stays = { stayAt: async () => null, minds: async () => [] }; const withStays = x => { stays = x; };
   const person = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteDoesThat', "Only a person signed in on the {site} does that")); };
   const known = of => of.keys().map(k => of.id(k)).filter(Boolean);
 
@@ -135,7 +135,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, write, direct = async 
     const written = new Set((await mench.links(q, { type: MENTION, entity_in: at, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `split_part(l.value, ' ', 1) = ANY(:cs::text[])`, given: { cs: rows.map(r => r.value) } }, 'l.value')).map(l => String(l.value).split(' ')[0])); let n = 0;
     for (const r of rows) {
       if (written.has(r.value) || (!stay && busy.has(N(r.entity_out)))) continue; const h = await heldAt(N(r.num), r.value, true); if (!h || (h.state !== 'held' && h.state !== 'taken') || h.meta.mench_stay !== r.handle) continue;
-      const s = await stayOf(r.handle), all = s && await portfolio.room(s.me, [s.id], { most: MAY.nights }), b = all && all.get(s.id), m = h.meta; if (!b || !OFFER.keys().includes(m.mench_offer)) continue;
+      const s = await stays.stayAt(r.handle), all = s && await portfolio.room(s.me, [s.id], { most: MAY.nights }), b = all && all.get(s.id), m = h.meta; if (!b || !OFFER.keys().includes(m.mench_offer)) continue;
       await note(site, s, b, N(r.creator), { key: m.mench_offer, side: m.mench_side || '', at: m.mench_at || '', nights: N(m.mench_nights) || 0, day: m.mench_day, cents: h.cents }, { cs: r.value, conn: N(r.num) }); n++;
     }
     return n;
@@ -145,7 +145,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, write, direct = async 
   const letGo = async a => { const h = await heldAt(a.conn, a.cs, true); if (h && h.state === 'held') { await (await askAt(a.conn)).letGo(h.pi, 'mench-let-go-' + h.pi); seen.delete(a.cs); } };
 
   /* ---------- whoever looks after the stays ---------- */
-  const spaceOf = async (me, want) => { const all = await skills.spacesOf(me), w = low(String(want || '').replace(/^@/, '')); return { all, p: all.find(x => low(x.handle) === w) || (want ? null : all[0]) || null }; };
+  const spaceOf = async (me, want) => { const all = await stays.minds(me), w = low(String(want || '').replace(/^@/, '')); return { all, p: all.find(x => low(x.handle) === w) || (want ? null : all[0]) || null }; };
   /* GET /api/upsells?space= : what the guests of a space asked for: those that wait, the nights that were agreed to and are not in the calendar yet (`change`), and the rest; the stays to come and under way that could have more, the soonest first, each with what is possible; and what the space offers. For whoever may change the
      settings of its listings */
   async function page(me, { space = '' } = {}) {
@@ -163,7 +163,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, write, direct = async 
   const todo = (a, b) => aheadOf(a, b) && b.day <= (a.side === 'after' ? b.out : b.in);
   // the number beside its tab, in the spaces this member runs: what guests asked for that waits for an answer, and the nights that were agreed to and are not in the calendar yet
   async function count(me) {
-    if (!me || me.viaKey) return null; let n = 0; const nights = []; for (const p of await skills.spacesOf(me)) if (p.runs) for (const a of await askedOf(p)) if (!a.state) n++; else if (a.state === 'yes' && a.side) nights.push(a);
+    if (!me || me.viaKey) return null; let n = 0; const nights = []; for (const p of await stays.minds(me)) if (p.runs) for (const a of await askedOf(p)) if (!a.state) n++; else if (a.state === 'yes' && a.side) nights.push(a);
     const all = nights.length ? await portfolio.room(me, nights.map(a => a.stay)) : null; return n + (all ? nights.filter(a => all.has(a.stay) && todo(a, all.get(a.stay))).length : 0);
   }
   /* POST /api/upsells, by whoever runs the space: { do: 'offer', space, key, on, price, at } for an hour, { …, off } for nights; { do: 'account', space, account: a Stripe connection of it, or '' }; { do: 'yes' | 'no', space, ask: the hashtag of what was
@@ -197,10 +197,10 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, write, direct = async 
 
   /* ---------- what other apps are told of it ---------- */
   // for Today: when guests come and go by what was agreed with them, in the spaces of this member: Map(a stay → { in, out })
-  async function hours(me) { const out = new Map(); for (const p of me && !me.viaKey ? await skills.spacesOf(me) : []) for (const a of await askedOf(p)) if (a.state === 'yes' && a.at) out.set(a.stay, { ...out.get(a.stay), [a.key === 'early' ? 'in' : 'out']: a.at }); return out; }
+  async function hours(me) { const out = new Map(); for (const p of me && !me.viaKey ? await stays.minds(me) : []) for (const a of await askedOf(p)) if (a.state === 'yes' && a.at) out.set(a.stay, { ...out.get(a.stay), [a.key === 'early' ? 'in' : 'out']: a.at }); return out; }
   /* For Genie AI (apps/7704294.js), of the guest it answers: what of it is possible, a line for each thing their space offers, [[what it is called, how it stands]]. Of a stay that was confirmed and is not over; [] where nothing is offered */
-  async function lines(me, p, facts) {
-    const s = facts && facts.stay; if (!s || !s.booked || !s.phase || s.phase === 'after' || !known(OFFER).length) return []; const offers = await offersOf(p); if (!offers.size) return [];
+  async function lines(me, facts) {
+    const s = facts && facts.stay; if (!s || !s.booked || !s.phase || s.phase === 'after' || !known(OFFER).length) return []; const at = await stays.stayAt(s.h), offers = at ? await offersOf(at.p) : new Map(); if (!offers.size) return [];
     const all = await portfolio.room(me, [s.id], { most: MAY.nights }), b = all && all.get(s.id); if (!b) return []; const list = possible(b, offers, MAY.nights);
     return [...['early', 'late'].filter(k => offers.has(k)).map(k => { const o = list.find(x => x.key === k); return [OFFER.name(k), !o ? Sx('SayNotPossibleForThisStay3uca', "not possible for this stay") : o.cents ? Sx('SayPossibleAtForOnceAPersonHereAgreesToIt40tc', "possible at {} for {}, once a person here agrees to it", clock(o.at), money(o.cents, b.cur)) : Sx('SayPossibleAtForFreeOnceAPersonHereAgreesToIt6pu4', "possible at {} for free, once a person here agrees to it", clock(o.at))]; }),
       ...list.filter(o => o.side).map(o => [OFFER.name(o.key), o.side === 'after' ? Sx('SayTheHomeIsFreeRightAfterThisStayForNightsAtMo7nsp', "the home is free right after this stay, for {} nights at most, each {} percent less than a night of this stay, once a person here agrees to it", o.nights, o.off) : Sx('SayTheHomeIsFreeRightBeforeThisStayForNightsAtM6i7g', "the home is free right before this stay, for {} nights at most, each {} percent less than a night of this stay, once a person here agrees to it", o.nights, o.off)])];

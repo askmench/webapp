@@ -196,8 +196,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   const place = async (me, space) => (await skills.spacesOf(me)).find(x => x.id === N(space)) || null;
   // what is known of a stay, with what its guest can add to it (Upsells, apps/7970737.js, handed over once it is there)
   let adds = null; const withAdds = x => { adds = x; };
-  const known$ = async (me, p, facts) => { const more = adds && facts && facts.stay ? await adds.lines(me, p, facts).catch(e => { log('[genie] what a guest can add to their stay was not read: ' + String(e && e.message).slice(0, 160)); return []; }) : []; return more.length ? { ...facts, stay: { ...facts.stay, facts: [...facts.stay.facts, ...more] } } : facts; };
-  const factsFor = async (me, p, facts, asked = '') => factsText(await known$(me, p, facts), { asked, wrote: await wroteOf(me, p, facts, asked) });
+  const known$ = async (me, facts) => { const more = adds && facts && facts.stay ? await adds.lines(me, facts).catch(e => { log('[genie] what a guest can add to their stay was not read: ' + String(e && e.message).slice(0, 160)); return []; }) : []; return more.length ? { ...facts, stay: { ...facts.stay, facts: [...facts.stay.facts, ...more] } } : facts; };
+  const factsFor = async (me, p, facts, asked = '') => factsText(await known$(me, facts), { asked, wrote: await wroteOf(me, p, facts, asked) });
   async function skillsFor(me, p, facts, asked, { room, may = () => true }) {
     const { listingId, all } = await inForce(me, p, facts), told = all.filter(s => may([s.name, s.when, s.how].join('\n')));
     return { text: catalogue(told, listingId, { room, about: asked }).text, kept: all.length - told.length };
@@ -209,7 +209,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
      confidence, reply, person } or { none: why } where nobody reads for this member. */
   async function reading(site, me, { p, facts, turns, asked, where, limits, own = false }) {
     const U = await entities();
-    if (!U.ready) return { none: 'ready' }; facts = await known$(me, p, facts);
+    if (!U.ready) return { none: 'ready' }; facts = await known$(me, facts);
     const { listingId, tree, answers, all } = await inForce(me, p, facts);
     const wanted = byNumber => { const at = new Map([...byNumber].map(([n, s]) => [N(s.id), n])); return tree.map(w => ({ number: w.n, name: one(w.name, 120), says: one(w.says, 240), skill: answers.has(w.id) ? at.get(N(answers.get(w.id).skill.id)) || '' : '' })); };
     const words = String(asked || '').trim().slice(0, MOST.ask), about = [words, ...(turns || []).filter(t => t.way === 'in').slice(-3).map(t => t.text)].join(' ');

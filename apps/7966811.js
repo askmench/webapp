@@ -58,12 +58,21 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   const whose = s => [...new Set([s.me.id, ...s.p.runners])];
 
   /* ---------- a stay, its link and what stands on its page ---------- */
+  // the space that looks after what a connection brings in: the one it was made for, else the first it is shared with. `r`: the connection, as pms.reach gives it
+  async function keeperOf(r) { const all = await skills.spacesOf({ id: N(r.conn.creator) }); return all.find(x => x.id === N(r.conn.company) && x.conns.has(N(r.conn.id))) || all.find(x => x.conns.has(N(r.conn.id))) || null; }
+  // the spaces of a member that look after stays. Another one their connection is shared with reads the same stays, and what was said there would reach no guest
+  const minded = new Map();
+  async function minds(me) {
+    const mine = await skills.spacesOf(me), had = minded.get(me.id); if (had && now() - had.at < 60000) return mine.filter(p => had.ids.has(p.id)); const ids = new Set();
+    for (const c of new Set(mine.flatMap(p => p.list.map(x => N(x.id))))) { const r = await pms.reach(c).catch(() => null); if (r && r.conn.pms && (r.conn.pms.adapter.kinds || []).some(k => k.born === 'Reservations')) { const p = await keeperOf(r); if (p) ids.add(p.id); } }
+    if (minded.size > 500) minded.clear(); minded.set(me.id, { at: now(), ids }); return mine.filter(p => ids.has(p.id));
+  }
   // the stay with this handle: { id, h, me: with whose rights it is read, p: the space that looks after it, conn, on: its guests have pages, mark: of its newest link }, or null
   async function stayAt(h) {
     const at = await field(), [u] = STAY.test(h) ? await mench.entities(q, { handle: h }, 'id, handle, creator') : []; if (!u) return null;
     let r = null; for (const c of new Set([N(u.creator), ...(await mench.links(q, { entity_out: u.id, type: INCLUDE, alone: true }, 'DISTINCT l.creator')).map(l => N(l.creator))])) { r = await pms.reach(c).catch(() => null); if (r) break; }      // (what a connection brought in may be written by the one it took the place of)
     if (!r) return null;
-    const [who] = await mench.entities(q, { id: N(r.conn.creator) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`), all = who ? await skills.spacesOf({ id: N(who.id) }) : [], p = all.find(x => x.id === N(r.conn.company) && x.conns.has(N(r.conn.id))) || all.find(x => x.conns.has(N(r.conn.id))); if (!p) return null;
+    const [who] = await mench.entities(q, { id: N(r.conn.creator) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`), p = who ? await keeperOf(r) : null; if (!p) return null;
     const s = { id: N(u.id), h: u.handle, me: { id: N(who.id), handle: who.handle, name: who.name }, p, conn: N(r.conn.id) }, said = at ? await mench.links(q, { type: INCLUDE, entity_in: at, entity_out: [p.id, s.id], alone: true, creator: whose(s) }, 'l.entity_out, l.value', 'l.id + 0 DESC') : [], of = id => said.find(l => N(l.entity_out) === id);
     return { ...s, on: !!of(p.id), mark: String((of(s.id) || {}).value || '') };
   }
@@ -186,7 +195,7 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   const toTeam = t => ({ key: t.key, done: t.done, ...(t.done ? { time: t.time, value: t.key === 'arrival' ? t.value : t.key === 'agreement' ? agreements.parse(t.value).name : '' } : {}) });
   /* GET /api/gueststay?space=: the stays to come and under way of a space, the soonest first, each with its link and how far its guest is; and what the space asks. For whoever may change the settings of its listings */
   async function page(me, { space = '' } = {}) {
-    person(me); const spaces = await skills.spacesOf(me), want = String(space).replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want) || spaces[0]; if (!p) return { ok: true, ready: true, none: true };
+    person(me); const spaces = await minds(me), want = String(space).replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want) || spaces[0]; if (!p) return { ok: true, ready: true, none: true };
     const got = await portfolio.ahead(me, {}); if (!got) return { ok: true, ready: true, loading: true }; const at = await field(), asks = await asksOf(p), on = at ? await isOn(p) : false, homes = new Set((p.listings || []).map(l => l.h)), its = got.stays.filter(b => b.listing && homes.has(b.listing.h)).sort((a, b) => a.in.localeCompare(b.in) || a.id - b.id), some = its.slice(0, 200);
     const who = new Map(some.map(b => [b.id, N(b.who)])), done = await didOf(who), marks = new Map((at && some.length ? await mench.links(q, { type: INCLUDE, entity_in: at, entity_out: some.map(b => b.id), alone: true, creator: [...p.runners] }, 'l.entity_out, l.value', 'l.id') : []).map(l => [N(l.entity_out), String(l.value || '')])), agreement = await agreementOf(me, asks.agreement);
     const rows = []; for (const b of some) rows.push({ h: b.h, guest: b.guest, code: b.code, listing: b.listing, in: b.in, out: b.out, ch: b.ch, link: on ? await linkOf({ on: true, id: b.id, h: b.h, mark: marks.get(b.id) || '' }) : '', steps: stepsOf(asks, done.get(b.id), got.today > b.in).map(toTeam) });
@@ -196,7 +205,7 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   // the number beside its tab: the guests who arrive in the next days and still have something to do. null while the reservations are being read
   async function count(me) {
     if (!me || me.viaKey) return null; let n = 0; const got = await portfolio.ahead(me, {}); if (!got) return null; if (!got.stays.length || !(await field())) return 0;
-    for (const p of await skills.spacesOf(me)) { if (!(await isOn(p))) continue; const asks = await asksOf(p); if (!asks.steps.length) continue; const homes = new Set((p.listings || []).map(l => l.h)), soon = got.stays.filter(b => b.listing && homes.has(b.listing.h) && b.in >= got.today && b.in <= plus(got.today, MAY.near)), done = await didOf(new Map(soon.map(b => [b.id, N(b.who)]))); n += soon.filter(b => stepsOf(asks, done.get(b.id)).some(t => !t.done)).length; }
+    for (const p of await minds(me)) { if (!(await isOn(p))) continue; const asks = await asksOf(p); if (!asks.steps.length) continue; const homes = new Set((p.listings || []).map(l => l.h)), soon = got.stays.filter(b => b.listing && homes.has(b.listing.h) && b.in >= got.today && b.in <= plus(got.today, MAY.near)), done = await didOf(new Map(soon.map(b => [b.id, N(b.who)]))); n += soon.filter(b => stepsOf(asks, done.get(b.id)).some(t => !t.done)).length; }
     return n;
   }
   // when guests said they arrive, of these stays, for Today: Map(stay → '15:30'). `who`: Map(stay → its guest)
@@ -213,7 +222,7 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
       const s = await stayAt(String(body.stay || '')); if (!at || !s || !(await portfolio.genieFacts(me, { reservation: s.h }) || {}).stay) throw new Say(Sx('SayThatReservationHasNoPage', "That {reservation} has no page")); if (!(await runs(me, s.p.id))) throw new Say(Sx('SayOnlyWhoeverRunsMakesANewLink9ela', "Only whoever runs {} makes a new link", s.p.name));
       if (body.confirmed !== true) throw new Say(Sx('SayTheLinkThatWasGivenOutStopsWorkingConfirmTha2y86', "The link that was given out stops working: confirm that first")); await said(at, s.id, mark()); log('[gueststay] member ' + me.id + ' made a new link for the page of entity ' + s.id); return link(me, s.h);
     }
-    const want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = (await skills.spacesOf(me)).find(x => x.handle.toLowerCase() === want), on = body.on === true; if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours")); if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhatItsGuestsSeeAndAre7bpb', "Only whoever runs {} decides what its {guests} see and are asked", p.name));
+    const want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = (await minds(me)).find(x => x.handle.toLowerCase() === want), on = body.on === true; if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours")); if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhatItsGuestsSeeAndAre7bpb', "Only whoever runs {} decides what its {guests} see and are asked", p.name));
     if (body.do === 'pages') { if (!at) throw new Say(Sx('SayGuestStayIsNotReadyOnThisSiteYet8ynv', "{Guest Stay} is not ready on this {site} yet")); if (!on && body.confirmed !== true) throw new Say(Sx('SayEveryPageThatIsOpenClosesConfirmThatFirst4ssq', "Every page that is open closes: confirm that first")); await said(at, p.id, undefined, !on); }
     else if (body.do === 'first') await said(FIRST.id('first'), p.id, undefined, !on);
     else if (body.do === 'step' && STEP.keys().includes(body.step)) {
@@ -261,6 +270,6 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
     let said = id; if (words !== reply) said = N((await pub.publish(pool, q, { site, me, text: [inert(words), '+#' + k.tag, ';@' + s.p.handle].join('\n') })).id);      // in words of their own: a reply to the reading, as open as the reading is
     await genie.stand(site, me.id, id, id, words === reply ? 'sent' : 'edited', said); log('[gueststay] member ' + me.id + ' answered #' + k.tag + (words === reply ? ' as Genie AI wrote it' : ', in words of their own')); moved(); return { ok: true, state: 'sent' };
   }
-  return { guest, photo, link, preview, page, count, arrivals, idOf, set, isOn, tidy, waiting, act, stayAt, wordOf, asksOf };
+  return { guest, photo, link, preview, page, count, arrivals, idOf, set, isOn, tidy, waiting, act, stayAt, minds, wordOf, asksOf };
 };
 Object.assign(module.exports, { parts, wordsOf, stepsOf, firstName });
