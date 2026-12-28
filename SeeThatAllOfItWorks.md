@@ -265,9 +265,9 @@ Supplies and repairs can be asked for at the next checkout of a home, also while
 
 #GiveWhatWaitsForACheckoutItsDay @JobNextCheckouts
 
-### Delete the photo IDs of guests who left
+### Delete the photo IDs of guests who left, and take off their cards
 
-A guest may be asked for a photo of their ID before they arrive (Guest Stay). It is deleted once they have been gone for as many days as @DaysAPhotoIDIsKept says, and within the hour where the stay is called off.
+A guest may be asked for a photo of their ID before they arrive (Guest Stay). It is deleted once they have been gone for as many days as @DaysAPhotoIDIsKept says, and within the hour where the stay is called off. The card they left for a deposit is taken off at Stripe once the page of their stay closes, as many days after they left as @@DaysAGuestPageLasts says.
 
 - @Loops 3600
 
@@ -275,7 +275,7 @@ A guest may be asked for a photo of their ID before they arrive (Guest Stay). It
 
 ### Look whether guests who went to pay for more of their stay did
 
-A guest who adds something to their stay may enter their card on the page of Stripe and never come back to the page of their stay. Every ten minutes the pages of the last day are looked at, and what was asked on one that holds a card is written as asked for, so whoever runs the project sees it in Upsells. Where nobody was sent to such a page, nothing is asked.
+A guest who adds something to their stay may enter their card on the page of Stripe and never come back to the page of their stay. Every ten minutes the pages of the last day are looked at, and what was asked on one that holds a card is written as asked for, so whoever runs the project sees it in Upsells. A card a guest left for a deposit is written the same way. Where nobody was sent to such a page, nothing is asked.
 
 - @Loops 600
 
