@@ -35,16 +35,16 @@
   let turn = 0, read = '', grown = false;                   // read: what the server answered for the page on screen; grown: its list was lengthened with "Show more"
   /* The loops that work on the app in front: a loop works on an app when its intent references the app's entity, or an entity that
      does the app's work in a loop (@NewModels, for All Models). A bar under the app's head names each, how often it runs
-     and when next, and leads to it in Loops. Asked again once a minute at the most. */
+     and when next, and leads to it. Asked again once a minute at the most. */
   const loopsOn = new Map();                                // app → { at, loops }
   async function loopBar(app, mine) {
-    if (!ME || !app || app === 'Loops' || PAGE_APPS.home === app) return;
+    if (!ME || !app || PAGE_APPS.home === app || document.querySelector('#stbody, #main .apx')) return;      // (Apps lists the loops itself, and the page of an app the ones it works with)
     let got = loopsOn.get(app);
     if (!got || Date.now() - got.at > 60000) { const r = await ask('/api/loops/of?app=' + encodeURIComponent(app)); got = { at: Date.now(), loops: (r && r.loops) || [] }; loopsOn.set(app, got); }
     const main = $('main'); if (mine !== turn || !got.loops.length || !main || main.querySelector('.loopbar')) return;
     const bar = document.createElement('div'); bar.className = 'loopbar'; bar.setAttribute('role', 'note');
     bar.innerHTML = pic('Loops', 'clock-rotate-left') + '<span>' + (got.loops.length === 1 ? Hx('SayALoopWorksOnThisApp8o57', "{A loop} works on this {app}:") : Hx('SayLoopsWorkOnThisApp3mz4', "{} {loops} work on this {app}:", n(got.loops.length))) + ' '
-      + got.loops.map(l => '<a href="' + appOn('loops', l.hashtag) + '">' + esc(l.title || '#' + l.hashtag) + '</a> <small>' + esc([l.says, l.paused ? Tx('SayPaused', "Paused") : l.next ? Tx('SayIn2tg4', "in {}", loopUntil(l.next)) : ''].filter(Boolean).join(' · ')) + '</small>').join(', ') + '</span>';
+      + got.loops.map(l => '<a href="/' + esc(l.hashtag) + '">' + esc(l.title || '#' + l.hashtag) + '</a> <small>' + esc([l.says, l.paused ? Tx('SayPaused', "Paused") : l.next ? Tx('SayIn2tg4', "in {}", loopUntil(l.next)) : ''].filter(Boolean).join(' · ')) + '</small>').join(', ') + '</span>';
     const head = main.querySelector('.head + .apptabs') || main.querySelector('.head'); if (head) head.after(bar); else main.prepend(bar);
   }
   // A conversation opened beside the list of Messages: its row is marked at once, the right column says it is loading, and

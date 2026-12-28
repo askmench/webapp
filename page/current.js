@@ -4,7 +4,7 @@
      place. Nothing is touched while someone is typing, pressing or selecting, and a list the reader lengthened with
      "Show more" is not pulled from under them: they are offered the latest instead. The site's own name and pictures and
      the signed-in member's name are read again the same way. */
-  const QUIET = new Set(['login', 'explore', 'stats', 'backgroundview', 'ledger', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'directrentals', 'mapping', 'taskmapper', 'customfields', 'duplicatecontacts']);      // the lists before the last are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time; Duplicate Contacts is being looked over, and reads the next groups when its button is pressed    // pages someone types on, and the three that already keep themselves current
+  const QUIET = new Set(['login', 'explore', 'stats', 'backgroundview', 'ledger', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'directrentals', 'mapping', 'taskmapper', 'customfields', 'duplicatecontacts', 'pms', 'skills', 'loops']);      // the lists before the last are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time; Duplicate Contacts is being looked over, and reads the next groups when its button is pressed    // pages someone types on, and the three that already keep themselves current
   let pulseSeen = window.MENCH_PULSE || '', stale = false, syncing = false, pressed = false, siteSeen = JSON.stringify(window.MENCH_SITE || null);
   document.addEventListener('pointerdown', () => { pressed = true; }, true);
   for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { pressed = false; }, true);
@@ -52,7 +52,7 @@
       }
       if (me && JSON.stringify(me.entity || null) !== JSON.stringify(ME)) { ME = me.entity || null; frame = true; }      // signed out elsewhere, or renamed
       if (frame) { chrome(name); backdrop(name === 'home'); }
-      if (QUIET.has(name)) { stale = false; if (renamed && name !== 'explore') render(); else if (frame) document.title = SITE.name; return; }
+      if (QUIET.has(name) || (name === 'apps' && !arg)) { stale = false; if (renamed && name !== 'explore') render(); else if (frame) document.title = SITE.name; return; }      // (the page of one app is drawn again, the whole store is not)
       // a box someone is typing in (the one that adds to a list) and an open dropdown are not pulled from under them: the next beat tries again
       // (Spaces draws only what changed, and keeps what is typed and where the caret is, so nothing there has to wait: apps/5734145.page.js)
       if (shown || tk.menu || tk.pop || (name !== 'spaces' && document.activeElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) && ($('main').contains(document.activeElement) || ($('tdlg') && $('tdlg').contains(document.activeElement))))) return;

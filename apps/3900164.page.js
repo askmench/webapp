@@ -1,5 +1,5 @@
   /* ---------- PMS Importer: connecting, previewing, importing, reading back, removing ---------- */
-  let pmsSeen = null, pmsTimer = 0, agSeen = null;      // agSeen: the AI models of Connectors' first group, as /api/agents last said
+  let pmsSeen = null, pmsTimer = 0;
   // A connection is one line: its name, which opens its entity; what is under way or what it holds, in a few words; and a button
   // for everything that can be done with it. The rest (the kinds it brought in, its loops, a preview or an import as it goes)
   // stands under the line, closed until it is opened or a preview starts. Drawn in the app and on the page of the app it
@@ -139,66 +139,69 @@
       + '<span class="pmsb"><button type="button" class="pmsib pmstg" data-pmswide="' + h + '" aria-expanded="' + (open ? 'true' : 'false') + '"' + pmsTip(Hx('SayDetails', "Details")) + '>' + icon('chevron-down') + '</button></span></div>'
       + '<div class="pmsd"' + (open ? '' : ' hidden') + '>' + (acts ? '<p class="pmsacts">' + acts + '</p>' : '') + details + '</div></article>';
   };
-  views.pms = async arg => {
-    document.title = W('PMSImporter') + ' | ' + SITE.name;
-    if (!ME) return signInFirst();
-    // an agent sends a member here to be let in (?connect=): the page asks that and nothing else (agents are connected
-    // in Connectors, under AI Models)
-    const at = new URLSearchParams(location.search), asking = at.get('connect') || '';      // (not `word`: that reads the ledger's words here)
-    const fresh = !$('cnq'), typing = !fresh && document.activeElement === $('cnq'); if (fresh) { cnQ = ''; cnG = ''; cnP = 0; }      // arriving starts on every connector; a page drawn again keeps what was chosen
-    if (asking) return appHead('PMSImporter') + agentAsk(asking, await get('/api/connect?r=' + encodeURIComponent(asking)).catch(() => null));
-    const [r, ag] = await Promise.all([get('/api/pms'), get('/api/agents').catch(() => null)]);
-    // AI Models, the first group, for every member: what the ledger names it, and every AI app as its models
-    const aiG = ((r && r.groups) || []).find(g => g.born === 'aimodels') || { handle: 'AIModels', name: Tx('SayAIModels9f7d', "{AI Models}"), cover: '', about: '', apps: [] };
-    agSeen = ag && ag.agents ? ag : null;
-    // Live Connections: one list of every connection, whatever its app, the latest active first. Each is live, so no
-    // column says so. One with something wrong (a sign-in to finish, a key refused, a reading that failed) stands in a
-    // list of its own above, Connection Errors, which is not there when nothing is wrong.
-    const why = agentRefused(at.get('refused') || ''), refused = why ? '<p class="agno" role="status">' + icon('circle-xmark') + '<span>' + why + '</span></p>' : '';
-    // One whose app has no connector yet is not live: it is Initiating, in a list of its own between the two, there only
-    // while something waits.
-    // Live Connections stand group by group: each group of connectors that has a connection, in the order of the filter
-    // above, under its name in grey. The name is not a control of the list; pressing it sets the filter above to that
-    // group, so its connectors can be browsed. Within a group, the latest active first.
-    const list = (mine = []) => { const rows = [...mine.map(c => ({ at: pmsAt$(c), html: pmsCard(c, r), bad: pmsBad(c), wait: !c.reads, group: cnGroupOf('p:' + (c.pms ? c.pms.handle : '')) })), ...(agSeen ? agentRows(agSeen).map(x => ({ ...x, group: aiG.handle })) : [])].sort((x, y) => (new Date(y.at || 0) - new Date(x.at || 0)));
-      const wrong = rows.filter(x => x.bad), waits = rows.filter(x => !x.bad && x.wait), live = rows.filter(x => !x.bad && !x.wait);
-      return (wrong.length ? '<h2 class="sec cnxbadh" id="connectionerrors"><span>' + icon('circle-xmark') + esc(menuSay('ConnectionStages', 'errors')) + '</span><b>' + n(wrong.length) + '</b></h2><div class="pmscs cnx cnxbad">' + wrong.map(x => x.html).join('') + '</div>' : '')
-        // the title, its number and the clock over the times are one line: the list has no line of column titles
-        + (waits.length ? '<h2 class="sec cnxh cnxwaith" id="initiating"><span>' + pic('ConnectorRequests', 'clock') + esc(menuSay('ConnectionStages', 'initiating')) + '<b>' + n(waits.length) + '</b></span></h2><div class="pmscs cnx cnxwait">' + waits.map(x => x.html).join('') + '</div>' : '')
-        + '<h2 class="sec cnxh" id="connections"><span>' + pic('PMSConnections', 'link') + esc(menuSay('ConnectionStages', 'live')) + '<b>' + n(live.length) + '</b></span>' + pmsCfAllBtn(mine) + (live.length ? cnxClock() : '') + '</h2>'
-        + (live.length ? cnByGroup(live) : rows.length ? '' : empty(Tx('SayNoConnectionsYet', "No {connections} yet"), Tx('SayChooseAConnectorAboveToAddYourFirstConnectio29sx', "Choose {a connector} above to add your first {connection}.")))
-        + (agSeen ? agentAddress(agSeen) : ''); };
-    // a member who may not connect the other apps yet: AI Models, which every member connects, and their connections
-    const aiOnly = () => { cnSet(null, agSeen, aiG); ready = cnReady(fresh); return (agSeen ? cnBar() + '<div id="cnshelf">' + cnShelf() + '</div>' : '') + refused + list(); };
-    const about = '<p class="note dim">' + esc((word('PMSImporter') || {}).about || '') + '</p>';
+  /* A member's connections, where Apps draws them (apps/6287.page.js): those to one app on the page of that app, and every one, whatever its app, on a page of its own (/apps/@Connections).
+     Each is a row: { at: when it was last active, html, bad: something is wrong with it, wait: its app has no connector yet, app }. The latest active first */
+  const cnRows = (r, ag) => [...((r && r.connections) || []).map(c => ({ at: pmsAt$(c), html: pmsCard(c, r), bad: pmsBad(c), wait: !c.reads, app: c.pms ? c.pms.handle : '' })), ...(ag && ag.agents ? agentRows(ag).map(x => ({ ...x, models: true })) : [])].sort((x, y) => new Date(y.at || 0) - new Date(x.at || 0));
+  // what the member's spaces brought in through somebody else's: read here, nothing else
+  const cnShared = r => { const of = (r && r.shared) || []; return !of.length ? '' : '<h2 class="sec cnxh"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourSpaces', "From your {spaces}") + '<b>' + n(of.length) + '</b></span>' + cnxClock() + '</h2><div class="pmscs cnx">' + of.map(c => pmsCard(c, r, true)).join('') + '</div>'; };
+  // Read before the rows are drawn: back from signing in at an app's maker, what came of it is said once, and that connection's details stand open. Gives what is done once they stand: an import under way is followed
+  function cnLive(r) {
+    pmsSeen = r; for (const c of r.connections || []) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
+    if (new URLSearchParams(location.search).has('signed')) history.replaceState(history.state, '', location.pathname);
+    if (r.came && r.came.at !== pmsCame) { pmsCame = r.came.at; if (r.came.connection) pmsWide.add(String(r.came.connection).toLowerCase()); const say = r.came.say; if (say) setTimeout(() => toast(say), 50); }
+    return () => { pmsMailOpen(); for (const c of r.connections || []) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); };
+  }
+  // The part of an app's page that is about connecting to it: what adds a connection, the ones there are, and, while there is none, what it takes or what would be brought in
+  function cnApp(r, go, sec, start) {
+    const x = r.app, h = esc(x.handle), title = esc(W('PMSConnections'));
+    if (!ME) { go.push('<a class="btn" href="' + esc(loginFor()) + '">' + esc(W('login')) + '</a>'); }
+    if (r.model) {                                           // an AI model: connected by a key of the member's own, and by its own app, which brings Mench in
+      const d = r.model, a = (d.agents || [])[0]; if (!a) return;
+      if (ME && a.key.can) go.push('<button type="button" class="btn" data-aiopen="' + h + '">' + (a.key.conn ? Hx('SayManage', "Manage") : pic('PMSConnect', 'plus') + ' ' + esc(W('PMSConnect'))) + '</button>');
+      const rows = ME ? agentRows(d) : [], steps = [!a.key.conn && a.steps.partial, !a.connections.length && a.steps.full].filter(Boolean);
+      if (rows.length) sec(title, '<div class="pmscs cnx">' + rows.map(c => c.html).join('') + '</div>', rows.length);
+      if (steps.length || (a.steps.full && ME)) sec(Hx('SayHowToConnectIt', "How to connect it"), steps.map(agentSteps).join('') + (a.steps.full ? agentAddress(d) : ''));
+      return;
+    }
+    const c = r.connections; if (!c || !c.ready || !ME) return; start.push(cnLive(c));
+    const p = (c.pmss || [])[0], rows = cnRows(c), shared = cnShared(c);
+    if (c.allowed && p && p.connectable) go.push('<button type="button" class="btn" data-pmsopen="' + h + '">' + (p.reads ? pic('PMSConnect', 'plus') + ' ' + esc(W('PMSConnect')) : pic('ConnectorRequests', 'clock') + ' ' + Hx('SayRequest', "Request")) + '</button>');
+    if (rows.length) sec(title, '<div class="pmscs cnx">' + [...rows.filter(y => y.bad), ...rows.filter(y => !y.bad)].map(y => y.html).join('') + '</div>', rows.length);
+    if (shared) sec(rows.length ? '' : title, shared);
+    if (!c.allowed) return sec(rows.length || shared ? '' : title, notGiven());
+    if (r.acts) sec(Hx('SayWhatAnAIModelCanDoThroughIt4att', "What {an AI model} can do through it"), r.acts.length ? '<ul class="apxd">' + r.acts.map(a => '<li>' + esc(a.does) + (a.changes ? ' <small>' + icon('check') + ' ' + Hx('SayWaitsForYourYes0ugd', "waits for your yes") + '</small>' : '') + '</li>').join('') + '</ul>' : (r.with || []).some(y => y.does.includes('skill')) ? '' : '<p class="hint pad">' + Hx('SayWhatItsServiceOffersItsToolsAreReadOnceItIsC9k05', "What its service offers: its tools are read once it is connected.") + '</p>');
+    if (rows.length || !p) return;
+    const stand = menuEntry('ConnectorStands', stStands(x)), kinds = p.kinds || [];
+    sec(title, '<p class="hint pad">' + (p.reads ? Hx('SayNoneYetAddAConnectionAndItStaysInStepByItsel4sna', "None yet. Add {a connection} and it stays in step by itself from then on. Add as many as you like.") : p.approved ? Hx('SayAnAdministratorApprovedThisRequestItsConnect8qgp', "{An administrator} approved this request. Its {connector} is being built, and this {connection} starts working once it is") : esc((stand && stand.about) || '')) + '</p>'
+      + (kinds.length ? '<p class="apxkh">' + Hx('SayWhatItCanBringIn', "What it can bring in") + '</p><ul class="apxk">' + kinds.map(k => '<li>' + coverIcon(k.cover, 'cube') + '<span><b>' + esc(k.name) + '</b><small>' + esc(k.about || '') + '</small></span></li>').join('') + '</ul>' : ''));
+  }
+  // Every connection, whatever its app. What needs its member comes first (Connection Errors), then what waits for its connector to be built (Initiating), then the live ones, group by group
+  async function cnEvery() {
+    document.title = W('PMSConnections') + ' | ' + SITE.name; appPage = 'PMSImporter';
+    const [r, ag] = await Promise.all([get('/api/pms?app=*'), get('/api/agents').catch(() => null)]), back = '<p class="stback"><a data-keep href="' + esc(urlOf('pms')) + '">' + icon('arrow-left') + ' ' + esc(W('PMSImporter')) + '</a></p>';
+    const live$ = r && r.ready ? cnLive(r) : () => {}; ready = () => { live$(); stBehind(); };
+    const groups = (r && r.groups) || [], models = groups.find(g => g.born === 'aimodels'), rows = cnRows(r, ag).map(x => ({ ...x, group: x.models ? (models || {}).handle : (groups.find(g => g.apps.includes(x.app)) || {}).handle })), wrong = rows.filter(x => x.bad), waits = rows.filter(x => !x.bad && x.wait), live = rows.filter(x => !x.bad && !x.wait);
+    const part = (g, of) => !of.length ? '' : '<section class="cnxg"><p class="cnxgh">' + (g ? '<a href="' + esc(urlOf('pms') + '&group=' + plainly(g.handle)) + '">' + esc(g.name) + '</a>' : Hx('SayOtherConnectors582j', "Other {Connectors}")) + '<b>' + n(of.length) + '</b></p><div class="pmscs cnx">' + of.map(x => x.html).join('') + '</div></section>';
     // which site this is: a connection belongs to the site it is made on, and what it imports is placed under that site's entity
     const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>' + Hx('SayYouAreOnAConnectionMadeHereBelongsToThisSite6hxv', "You are on {}. {A connection} made here belongs to this {site} for good, and imports for {a space} you choose when you make it. The {connection} is placed under three {entities}: this {site} ({}), that {space}, and you ({}). Everything it brings in is placed under the {connection} alone. The {members} of the {space} read it too. Your {connections} are listed and managed from every {site} you sign in on; each stays with the {site} it was made on.", '<b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : ''), pmsAt(r.site), pmsAt(ME)) + '</span></p>' : '';
-    // what the companies this member belongs to brought in through other members' connections: read here, nothing else
-    const sharedCard = c => pmsCard(c, r, true);
-    const shared = r && r.shared && r.shared.length ? '<h2 class="sec cnxh"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourSpaces', "From your {spaces}") + '<b>' + n(r.shared.length) + '</b></span>' + cnxClock() + '</h2><div class="pmscs cnx">' + r.shared.map(sharedCard).join('') + '</div>' : '';
-    if (r && r.ready) pmsSeen = r;
-    if (!r || !r.ready) return appHead('PMSImporter') + about + aiOnly() + empty(Tx('SayNotReadyYet', "Not ready yet"), Tx('SayTheLedgerDoesNotHoldThisAppsListsYetTheyAreW34zs', "The {ledger} does not hold this app's lists yet. They are written when the server next starts."));
-    if (!r.allowed) return appHead('PMSImporter') + about + aiOnly() + (shared || notGiven())
-      + (shared ? '<p class="hint pad">' + Hx('SayConnectingAndImportingAreForWhoeverWasGivenI7nq3', "Connecting and importing are for whoever was given it, for now. What your {spaces} brought in is yours to read.") + '</p>' : '');
-    pmsSeen = r;
-    for (const c of r.connections) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
-    // back from signing in at an app's maker: what came of it is said once, and that connection's details stand open
-    if (new URLSearchParams(location.search).has('signed')) history.replaceState(null, '', location.pathname);
-    if (r.came && r.came.at !== pmsCame) { pmsCame = r.came.at; if (r.came.connection) pmsWide.add(String(r.came.connection).toLowerCase()); const say = r.came.say; if (say) setTimeout(() => toast(say), 50); }
-    cnSet(r, agSeen, aiG);
-    const shelfReady = cnReady(fresh || typing);
-    ready = () => { shelfReady(); for (const c of r.connections) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); const oq = new URLSearchParams(location.search), d = $('dlg'); if (oq.has('occupancy') && !pmsOccAuto && r.connections.some(c => c.perf) && !(d && d.open)) { pmsOccAuto = true; pmsOccOpen({ tag: oq.get('occupancy') || '', syncing: oq.get('syncing') !== '0' }); }
-      const add = onOf(arg).entity; if (add && pmsAdded !== add && !(d && d.open)) { pmsAdded = add; const b = document.createElement('button'); b.dataset.pmsopen = pmsAdded; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); } };      // /connectors/@Stripe opens that app's window once (Genie Billing sends an administrator here)
-    // Every connector on one shelf, as the apps are: mixed together whatever their group, a filter that opens on All
-    // Connectors, a box to find one by its name, and a page at a time. Pressing one opens its window.
-    const reads = r.pmss.filter(p => p.reads).map(p => p.name), waits = r.pmss.filter(p => p.connectable && !p.reads).length, later = r.pmss.filter(p => !p.connectable).length;
-    return appHead('PMSImporter') + about
-      + cnBar() + '<div id="cnshelf">' + cnShelf() + '</div>'
-      + '<p class="hint pad">' + Hx('SayChooseAConnectorToAddAConnectionFromThenOnIt78sq', "Choose {a connector} to add {a connection}: from then on it stays in sync by itself. Add as many {connections} as you like, of the same {connector} or of another.")
-        + (reads.length ? ' ' + Hx('SayReadFromToday8ndv', "Read from today: {}.", esc(reads.join(', '))) : '') + (waits ? ' ' + Hx('SayMoreCanBeRequestedTheFirstRequestForOneSends9zdn', "{} more can be requested: the first request for one sends it to {an administrator} to have its {connector} built.", n(waits)) : '')
-        + (later === 1 ? ' ' + Hx('SayOneIsListedAndCannotBeConnectedYet0qui', "One is listed and cannot be connected yet.") : later ? ' ' + Hx('SayAreListedAndCannotBeConnectedYet6dfa', "{} are listed and cannot be connected yet.", n(later)) : '') + '</p>'
-      + refused + list(r.connections)
-      + shared
-      + here
-      + '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsKeptOnTheLedgerAsPrivateValues9mry', "What you enter is kept on the {ledger} as {private values}, after it is tried with the app where {Mench} can ask it. A key, a secret, a token or a password is never shown again, here or anywhere. {A connection} reads and changes only what you gave it, and removing it keeps what it brought in.") + '</p>';
+    return appHead('apps') + '<div class="apx">' + back
+      + (wrong.length ? '<h2 class="sec cnxbadh" id="connectionerrors"><span>' + icon('circle-xmark') + esc(menuSay('ConnectionStages', 'errors')) + '</span><b>' + n(wrong.length) + '</b></h2><div class="pmscs cnx cnxbad">' + wrong.map(x => x.html).join('') + '</div>' : '')
+      + (waits.length ? '<h2 class="sec cnxh cnxwaith" id="initiating"><span>' + pic('ConnectorRequests', 'clock') + esc(menuSay('ConnectionStages', 'initiating')) + '<b>' + n(waits.length) + '</b></span></h2><div class="pmscs cnx cnxwait">' + waits.map(x => x.html).join('') + '</div>' : '')
+      // the title, its number and the clock over the times are one line: the list has no line of column titles
+      + '<h2 class="sec cnxh" id="connections"><span>' + pic('PMSConnections', 'link') + esc(menuSay('ConnectionStages', 'live')) + '<b>' + n(live.length) + '</b></span>' + pmsCfAllBtn((r && r.connections) || []) + (live.length ? cnxClock() : '') + '</h2>'
+      + (live.length ? groups.map(g => part(g, live.filter(x => x.group === g.handle))).join('') + part(null, live.filter(x => !groups.some(g => g.handle === x.group))) : rows.length ? '' : empty(Tx('SayNoConnectionsYet', "No {connections} yet"), Tx('SayChooseAConnectorInConnectorsToAddYourFirstCo4jn4', "Choose {a connector} in {Connectors} to add your first {connection}.")))
+      + cnShared(r) + '<div class="cnfoot">' + (ag && ag.address ? agentAddress(ag) : '') + here + '</div>'
+      + '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsKeptOnTheLedgerAsPrivateValues9mry', "What you enter is kept on the {ledger} as {private values}, after it is tried with the app where {Mench} can ask it. A key, a secret, a token or a password is never shown again, here or anywhere. {A connection} reads and changes only what you gave it, and removing it keeps what it brought in.") + '</p></div>';
+  }
+  // The connectors, in Apps. An agent sends a member here to be let in (?connect=): the page asks that and nothing else
+  views.pms = async () => {
+    const at = new URLSearchParams(location.search), asking = at.get('connect') || ''; if (!asking || !ME) return stPage('pms');
+    document.title = W('PMSImporter') + ' | ' + SITE.name; return appHead('PMSImporter') + agentAsk(asking, await get('/api/connect?r=' + encodeURIComponent(asking)).catch(() => null));
   };
+  const cnRefused = at => { const why = agentRefused(at.get('refused') || ''); return why ? '<p class="agno" role="status">' + icon('circle-xmark') + '<span>' + why + '</span></p>' : ''; };
+  const cnAllLink = () => { const k = st.data ? st.data.apps.reduce((t, x) => t + (x.does.includes('connector') ? x.n || 0 : 0), 0) : 0; return k ? '<a class="btn small line" href="' + esc(appOn('apps', '@' + H('PMSConnections'))) + '">' + pic('PMSConnections', 'link') + '<span>' + Hx('SayAllConnections', "All {connections}") + '</span><b>' + n(k) + '</b></a>' : ''; };
+  // What an address of Connectors may say besides: a sign-in that came back, and how booked the listings are, whose window opens once
+  function cnCame(at) {
+    if (at.has('signed')) return go(appOn('apps', '@' + H('PMSConnections')) + '?signed=' + plainly(at.get('signed')));
+    const d = $('dlg'); if (at.has('occupancy') && !pmsOccAuto && !(d && d.open)) { pmsOccAuto = true; pmsOccOpen({ tag: at.get('occupancy') || '', syncing: at.get('syncing') !== '0' }); }
+  }

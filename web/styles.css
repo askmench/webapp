@@ -1312,6 +1312,49 @@ a.app:hover .appic { transform: translateY(-2px) scale(1.04); }
 .appic svg.ic { width: 30px; height: 30px; }
 @media (max-width: 900px) { .shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 10px 6px 18px; } .appic { width: 60px; height: 60px; font-size: 26px; border-radius: 18px; } }
+/* a square of Apps: under its name what it does, in the corner of its picture how it stands, and the small i that leads to its page, there where the pointer is, and always where nothing can point */
+.appx { position: relative; min-width: 0; display: grid; } #skformat:empty { display: none; }
+.app small { max-width: 100%; margin-top: -5px; color: var(--muted); font-size: 12px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.appbd { position: absolute; top: 8px; left: calc(50% + 20px); display: grid; place-items: center; min-width: 21px; height: 21px; padding: 0 5px; border: 2px solid var(--bg); border-radius: 999px; background: var(--muted); color: var(--bg); font-size: 11px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.appbd.yes { background: var(--green); } .appbd.no { background: var(--red); }
+.appbd .ic, .appbd i { width: 9px; height: 9px; font-size: 9px; }
+.appi { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; color: var(--muted); opacity: 0; transition: opacity .15s; }
+.appi .ic, .appi i { width: 15px; height: 15px; font-size: 15px; }
+.appx:hover .appi, .appi:focus-visible { opacity: 1; } .appi:hover { color: var(--ink); background: var(--hover); }
+@media (hover: none) { .appi { display: none; } .appi.on { display: grid; opacity: .55; } }
+.appnone { padding: 26px 16px 34px; text-align: center; } .appnone p { margin: 0 0 12px; } .stelse { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .stelse:empty { display: none; }
+.stsec .shelf { padding-bottom: 6px; } .stsec .sec a { color: inherit; } .stsec > .hint.pad, .apxs > .hint.pad { padding-left: 16px; }
+.stmore { margin: 0; padding: 2px 16px 12px; text-align: center; } .stls + .stmore { padding-top: 14px; } .cnbar + #stbody > .stls, #skformat + #stbody > .stls { margin-top: 12px; }
+.stsay { flex: 1 1 260px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.tabbar2 .btn { display: inline-flex; align-items: center; gap: 7px; } .tabbar2 .btn .ic, .tabbar2 .btn i { width: 12px; height: 12px; font-size: 12px; } .tabbar2 .btn b { font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stback { margin: 0; padding: 12px 16px 0; font-size: 14px; } .stback a { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); } .stback a:hover { color: var(--ink); } .stback .ic, .stback i { width: 12px; height: 12px; font-size: 12px; }
+.cnfoot { display: grid; gap: 14px; padding: 22px 16px 0; } .cnfoot > * { margin: 0; }
+/* the intents of Apps, skills and loops: a line each, by its title and what it says, drawn in under the one that leads to it */
+.stls, .stls ul { margin: 0; padding: 0; list-style: none; } .stls { border-top: 1px solid var(--line); } .stls ul { padding-left: 22px; border-left: 2px solid var(--line); margin-left: 26px; } .stls li { min-width: 0; }
+.stl { position: relative; display: flex; align-items: flex-start; gap: 4px; padding: 0 10px 0 16px; border-bottom: 1px solid var(--line); } .stl:hover { background: var(--soft); } .stls ul .stl { padding-left: 10px; }
+.stla { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 11px 0; color: inherit; } .stla b { font-size: 15px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; } .stla > span { color: var(--muted); font-size: 14px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.stla:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 6px; } .stla b .ic, .stla b i { width: 12px; height: 12px; font-size: 12px; color: var(--muted); }
+.stla small { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 2px; color: var(--muted); font-size: 13px; } .stla small .bad { color: var(--red); font-weight: 600; } .stla small .stw { color: var(--warn); } .stla small .stdo { font-weight: 600; } .stla small .ic, .stla small i { width: 10px; height: 10px; font-size: 10px; }
+.stlo, .stln, .stle { flex: none; display: grid; place-items: center; min-width: 32px; height: 32px; margin-top: 6px; padding: 0 6px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; cursor: pointer; } .stlo { margin-left: -10px; }
+.stlo:hover, .stln:hover, .stle:hover { background: var(--hover); color: var(--ink); } .stlo .ic, .stlo i { width: 12px; height: 12px; font-size: 12px; transition: transform .15s; } .stlo[aria-expanded="true"] .ic, .stlo[aria-expanded="true"] i { transform: rotate(90deg); } .stle .ic, .stle i { width: 13px; height: 13px; font-size: 13px; }
+@media (hover: hover) { .stle { opacity: 0; } .stl:hover .stle, .stle:focus-visible { opacity: 1; } }
+@media (max-width: 520px) { .stls ul { margin-left: 14px; padding-left: 8px; } }
+/* a loop on its intent's own page */
+.loop.lpat { margin: 14px 0 6px; padding: 4px 14px 12px; border: 1px solid var(--line); border-radius: 14px; } .lpat[hidden] { display: none; } .lpat .lwhen > .ic, .lpat .lwhen > i { width: 14px; height: 14px; font-size: 14px; color: var(--muted); }
+/* the page of an app: its picture and its name with what can be done, what it is, a part for each of its functions, and its facts */
+.apx { padding-bottom: 32px; }
+.apxh { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 16px; padding: 20px 16px 12px; }
+.apxh .appic { flex: none; } .apxh > div { flex: 1 1 220px; min-width: 0; } .apxh h1 { margin: 0; font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; }
+.apxc { display: flex; flex-wrap: wrap; gap: 6px; margin: 7px 0 0; } .apxc a { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 13px; } .apxc a:hover { background: var(--hover); color: var(--ink); } .apxc .ic, .apxc i { width: 12px; height: 12px; font-size: 12px; }
+.apxgo { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; } .apxgo .btn { display: inline-flex; align-items: center; gap: 7px; } .apxgo .btn .ic, .apxgo .btn i { width: 13px; height: 13px; font-size: 13px; }
+.apxa { padding: 0 16px 6px; max-width: 70ch; line-height: 1.5; } .apxa p { margin: 0 0 8px; } .apxt { margin: 0; padding: 2px 16px 8px; max-width: 74ch; line-height: 1.55; overflow-wrap: anywhere; }
+.apxs > .sec { padding-top: 22px; } .apxs .pmscs { margin-top: 0; } .apxs .aghow, .apxs .agaddr { margin-inline: 16px; } .apxs .empty { border: 0; }
+.apxd { margin: 0; padding: 0 16px 8px 34px; line-height: 1.5; } .apxd li { margin: 0 0 4px; } .apxd small { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; color: var(--muted); white-space: nowrap; } .apxd small .ic, .apxd small i { width: 10px; height: 10px; font-size: 10px; }
+.apxkh { margin: 0; padding: 8px 16px 4px; font-weight: 600; font-size: 14px; }
+.apxk { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 18px; margin: 0; padding: 4px 16px 8px; list-style: none; } .apxk li { display: flex; gap: 10px; min-width: 0; } .apxk .ic, .apxk i, .apxk img { flex: none; width: 17px; height: 17px; margin-top: 3px; font-size: 16px; color: var(--muted); } .apxk b { font-size: 14px; } .apxk small { display: block; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.apxl { margin: 0; padding: 0 16px; } .apxl > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 4px 14px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14.5px; } .apxl dt { color: var(--muted); } .apxl dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .appbd { left: calc(50% + 16px); } .apxh h1 { font-size: 21px; } .apxgo { flex: 1 1 100%; } .apxgo .btn { flex: 1 1 auto; justify-content: center; } .apxl > div { grid-template-columns: 118px minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .app, .appic { transition: none; } a.app:hover .appic { transform: none; } }
 /* what an app asks for before it opens */
 .ainf { margin: 10px 0 4px; }
@@ -2205,8 +2248,6 @@ body.full .main { border: 0; max-width: none; }
 /* following a hashtag, on its page */
 .btn.tagf b { font-weight: 600; margin-left: 4px; opacity: .75; }
 /* PMS Importer: the PMSs as a shelf like the apps', what a connection brought in, a preview with its ticks, and reading back */
-button.app { background: none; border: 0; font: inherit; cursor: pointer; }
-button.app:hover .appic { transform: translateY(-2px) scale(1.04); }
 .pmst { padding: 2px 14px 10px 62px; font-size: 14px; }
 .pmst p { margin: 0 0 6px; }
 .pmschips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
@@ -2370,13 +2411,11 @@ details.tcg[open] { margin-bottom: 18px; }
 .pollset [data-poff] { margin-left: auto; color: var(--muted); }
 .compose .row [data-pollbtn][aria-pressed="true"] { background: var(--hover); color: var(--ink); }
 
-/* The Apps page's search box, at the top in the middle */
-.appqbox { display: flex; flex-direction: column; align-items: center; padding: 14px 16px 4px; }
-.appqin { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 440px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--muted); }
+/* The search of Apps, and what narrows a tab of it beside it */
+.appqin { display: flex; align-items: center; gap: 8px; flex: 1 1 240px; max-width: 440px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--muted); }
 .appqin:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 10%, transparent); }
 .appqin .ic, .appqin i { width: 16px; height: 16px; font-size: 15px; flex: none; }
 .appqin input { flex: 1; min-width: 0; height: 42px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; outline: 0; }
-.appqbox .appnone { margin: 14px 0 0; }
 .vpts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 10px 0 0; font-size: 14px; }      /* what a member earned by discovering (points.js) */
 .vpts[hidden] { display: none; }
 .vpts > span { color: var(--muted); font-size: 13px; }
@@ -2415,32 +2454,15 @@ details.tcg[open] { margin-bottom: 18px; }
 .pmscochosen small{flex-basis:100%;color:var(--muted);font-size:13px}
 .pmssite{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:14px;line-height:1.45}
 .pmssite>i,.pmssite>img,.pmssite>.emo{flex:0 0 auto;margin-top:2px}
-/* Connectors: every connector on one shelf, as the apps are: a filter and a box to find one above it, a page of them at
-   a time. The pointer on one fades it under a plus: pressing it adds a connection */
 .cnbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 14px 16px 4px; scroll-margin-top: 58px; }
+.cnbar.many .appqin { flex: 1 1 100%; max-width: none; } .cnbar.many .cnpick { flex: 1 1 0; min-width: 150px; } .cnbar.many .cnpick select { flex: 1; min-width: 0; }
 .cnpick { position: relative; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--muted); }
 .cnpick:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 10%, transparent); }
 .cnpick select { appearance: none; -webkit-appearance: none; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; font-weight: 600; height: 42px; padding: 0 22px 0 0; max-width: 62vw; outline: 0; cursor: pointer; text-overflow: ellipsis; }
 .cnpick select option { color: #000; background: #fff; font-weight: 400; }
 .cnpick > .ic, .cnpick > i { width: 16px; height: 16px; font-size: 15px; flex: none; }
 .cnpick > .ic:last-child, .cnpick > i:last-child { position: absolute; right: 12px; width: 13px; height: 13px; font-size: 12px; pointer-events: none; }
-.cnqin { flex: 1 1 240px; max-width: 440px; }
-.cnshelf { padding-bottom: 12px; }
-.cnt { width: 100%; cursor: pointer; }
-.cnt .appic { position: relative; }
-.cnt .appic > :not(.cnplus) { transition: opacity .15s; }
-.cnplus { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity .15s; color: var(--ink); }
-.cnplus svg.ic, .cnplus i { width: 30px; height: 30px; font-size: 28px; }
-.cnt:not(.off):hover .appic > :not(.cnplus), .cnt:not(.off):focus-visible .appic > :not(.cnplus) { opacity: .16; }
-.cnt:not(.off):hover .cnplus, .cnt:not(.off):focus-visible .cnplus { opacity: 1; }
-.cnt:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-.cnpages { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0 12px 16px; font-size: 13px; }
-.cnpages .btn { display: inline-flex; align-items: center; gap: 6px; }
-.cnpages .btn[disabled] { opacity: .35; cursor: default; }
-.cnpages .btn .ic, .cnpages .btn i { width: 12px; height: 12px; font-size: 12px; }
-.cnnone { margin: 0; padding: 26px 16px 30px; text-align: center; }
-@media (max-width: 560px) { .cnbar { padding: 12px 12px 2px; } .cnpick, .cnqin { flex: 1 1 100%; max-width: none; } .cnpick select { flex: 1; max-width: none; } }
-@media (prefers-reduced-motion: reduce) { .cnt .appic > *, .cnplus { transition: none; } }
+@media (max-width: 560px) { .cnbar { padding: 12px 12px 2px; } .cnpick, .cnbar .appqin { flex: 1 1 100%; max-width: none; } .cnpick select { flex: 1; max-width: none; } }
 .pmsev { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 14px 10px 62px; margin: 0; font-size: 13px; }
 .pmsev label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .pmsev select.field { width: auto; min-width: 150px; padding: 4px 8px; font-size: 13px; }
@@ -3169,7 +3191,7 @@ button.cnxgh:hover, button.cnxgh:focus-visible { color: var(--ink); outline: non
 .cnx .pmsst { display: flex; justify-content: center; align-items: center; min-width: 0; font-size: 13px; }
 .cnx .pmswhen { font-size: 13px; color: var(--muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cnx .pmsnm .pmsls { color: var(--muted); font-size: 13px; }
-.cnx .pmsst .agbad { color: var(--red); }
+.cnx .pmsst .agbad { color: var(--red); } .cnx .pmsst .ok { margin-top: 0; }
 @media (max-width: 480px) { .cnx .pmsl { grid-template-columns: minmax(0, 1fr) 36px 92px 32px; } }
 /* Live Connections: every one listed is live, so no column says so. What stands in one's way is said in words before
    its time; the ones with something wrong stand in a list of their own above, in red */
@@ -3493,8 +3515,6 @@ body.folded .railtools .mcog { display: none; }
 
 /* Loops: every run leaves a view. One line a view: a dot for what it came to (green: it added or changed something;
    red: it was not done; hollow: it found nothing), when, who started it, and what it says. */
-.loops > .lhow { margin-top: -6px; font-size: 14px; max-width: 64ch; }
-.loops .ltop { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 14px; }
 .loop .lpaused { display: inline-flex; align-items: baseline; gap: 6px; font-weight: 500; }
 .loop .lpaused svg, .loop .lpaused i { width: 11px; height: 11px; font-size: 11px; flex: none; }
 .loop .lpaused a { color: inherit; text-decoration: underline; }
@@ -5143,27 +5163,10 @@ dialog.dlg.cfdlg { width: min(560px, calc(100vw - 24px)); }
 .sup .supgive .err { flex-basis: 100%; margin: 0; }
 @media (max-width: 690px) { .sup .supr { grid-template-columns: 40px minmax(0, 1fr); } .sup .supp { grid-column: 2; justify-content: flex-start; } }
 
-/* Skills (apps/7704290.page.js): a bar that finds a skill, a line a skill that opens to what it says, and the form that
-   adds one. Its combobox and its messages are Expenses' own (.ex) */
-.sk .skbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 12px 16px 6px; }
-.sk .skbar .skfind { flex: 1 1 150px; }
-.sk .skbar select.field { width: auto; max-width: 200px; flex: 0 1 auto; text-overflow: ellipsis; }
-.sk .sksum { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 4px 16px 10px; font-size: 13px; color: var(--muted); }
-.sk .sklist { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-.sk .skrow { border-bottom: 1px solid var(--line); padding-left: calc(var(--skd, 0) * 22px); }
-.sk .skhead { display: grid; gap: 3px; width: 100%; padding: 11px 16px; text-align: left; background: none; border: 0; border-radius: 0; color: inherit; font: inherit; cursor: pointer; }
-.sk .skhead:hover, .sk .skrow.open .skhead { background: var(--soft); }
-.sk .skname { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.sk .skname b { font-weight: 650; }
+/* The form that adds a skill (apps/7704290.page.js). Its combobox and its messages are Expenses' own (.ex) */
 .sk .skchip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-style: normal; font-weight: 500; white-space: nowrap; color: var(--ink); }
 .sk .skchip.soft { color: var(--muted); }
 .sk .skchip.warn { border-color: var(--amber); color: var(--warn); }
-.sk .skwhen { color: var(--ink); font-size: 13.5px; line-height: 1.4; }
-.sk .skprev { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sk .skfull { padding: 0 16px 14px; background: var(--soft); }
-.sk .skhow { margin: 0 0 8px; padding: 10px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
-.sk .skmeta { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; font-size: 12.5px; color: var(--muted); }
-.sk .skmeta a { color: var(--blue); }
 .sk .skform { display: grid; gap: 14px; max-width: 640px; margin: 4px 16px 18px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; }
 .sk .skf { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .sk .skf > span, .sk .skf > legend { font-size: 14px; font-weight: 650; padding: 0; }
@@ -5747,19 +5750,6 @@ dialog.dlg.wide.aefull { width: min(1180px, calc(100vw - 24px)); }
 .fa-spin-reverse { animation-direction: reverse; --fa-animation-direction: reverse; }
 @media (prefers-reduced-motion: reduce) { .fa-spin-super-slow, .fa-spin-slow, .fa-spin-fast, .fa-spin-super-fast { animation: none; } }
 [class*="rotate-"].fa, [class*="rotate-"][class*="fa-"] { display: inline-block; }
-
-/* Skills by tag (apps/7704290.page.js): a row of the tags its skills carry, most used first, that narrows the list, and
-   the list drawn in a section a tag when it is grouped. */
-.sk .skhint { margin: 0; padding: 14px 16px 0; }
-.sk .sktags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 16px 10px; }
-.sk .sktag b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
-.sk .sktag[aria-pressed="true"] b { color: inherit; }
-.sk .sktag svg, .sk .sktag img, .sk .sktag > i { flex: none; width: 14px; height: 14px; font-size: 13px; border-radius: 3px; }
-.sk .skgroup { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 13px; color: var(--muted); cursor: pointer; }
-.sk .sksec { display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin: 0; padding: 16px 16px 6px; font-size: 16px; }
-.sk .sksec b { font-size: 13px; font-weight: 500; color: var(--muted); }
-.sk .sksec svg, .sk .sksec img, .sk .sksec > i { width: 16px; height: 16px; font-size: 15px; }
-@media (max-width: 690px) { .sk .skgroup { margin-left: 0; flex: 0 0 100%; } }
 
 .gcount[hidden] { display: none; }
 /* Spaces (apps/5734145.page.js): a tree of lines, one a space, drawn in by its level (--d, a step of --step each). Compact enough

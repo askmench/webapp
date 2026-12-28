@@ -62,11 +62,18 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
     return { apps: apps.filter(a => how(a.id)).map(a => ({ handle: a.handle, name: a.name, cover: a.cover, steps: how(a.id), connections: held.filter(k => k.agent === a.id) })), other: g.app ? how(g.app.id) : null, loose: held.filter(k => !apps.some(a => a.id === k.agent)) };
   }
 
-  // The page: every agent with what this member has with it, and the intent that says how to connect it each way.
+  // The AI models among the apps (apps/6287.js), each with how many connections this member has with it, both ways, and whether it stopped answering them
+  async function tiles(me) {
+    const g = await ground(), held = await heldBy(me, g);
+    return Promise.all((await ai.apps()).filter(isAgent).map(async a => { const st = me ? await ai.stateOf(me, a.id) : {};
+      return { id: a.id, handle: a.handle, name: a.name, cover: a.cover, about: String(a.about || '').split('\n')[0], works: !!a.service, n: (st.connection ? 1 : 0) + held.filter(k => k.agent === a.id).length, bad: !!(st.connection && st.last && !st.last.ok) || undefined }; }));
+  }
+
+  // The page: every agent with what this member has with it, and the intent that says how to connect it each way. `only`: one alone, by its handle.
   // An agent is an AI app: not a collection of them (@AllAIAgents, @Auto and the like), and not an AI command, which an
   // intent references beside an agent (@AIRanking, @DeepThinking and the rest of @AICommands).
-  async function list(me, where) {
-    const g = await ground(), apps = (await ai.apps()).filter(isAgent), kinds = [g.partial, g.full].filter(Boolean).map(k => k.id);
+  async function list(me, where, only = '') {
+    const g = await ground(), every = (await ai.apps()).filter(isAgent), apps = every.filter(a => !only || a.handle.toLowerCase() === only.toLowerCase()), kinds = [g.partial, g.full].filter(Boolean).map(k => k.id);
     const said = await stepsFor([...apps.map(a => a.id), ...(g.app ? [g.app.id] : [])], kinds), how = (id, kind) => (kind && said.get(id + ':' + kind.id)) || null, held = await heldBy(me, g);
     const out = [];
     for (const a of apps) {
@@ -82,9 +89,9 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
     const dflt = me && ai.defaultOf ? await ai.defaultOf(me).catch(() => null) : null, [du] = dflt ? await q(`SELECT handle, name FROM mench.entities u WHERE ${IS('u', "'defaultai'")} LIMIT 1`) : [];
     if (dflt && du) for (const o of out) if (o.key.on && o.handle === dflt.app.handle) o.default = { handle: du.handle, name: du.name || du.handle, model: dflt.version ? dflt.name : '' };
     return { ok: true, app: g.app, defaultAI: dflt && du ? { handle: du.handle, name: du.name || du.handle } : undefined, address: where + oauth.MCP, partial: g.partial, full: g.full, agents: out, other: g.app ? how(g.app.id, g.full) : null,
-      connections: held.filter(k => !k.agent || !apps.some(a => a.id === k.agent)).map(({ agent, ...k }) => k), most: MAY.agents, scopes: await scopes() };
+      connections: only ? [] : held.filter(k => !k.agent || !every.some(a => a.id === k.agent)).map(({ agent, ...k }) => k), most: MAY.agents, scopes: await scopes() };
   }
 
-  return { agentOf, agentAt, list, brings, scopes };
+  return { agentOf, agentAt, list, tiles, brings, scopes };
 };
 require('../numbers').live(module.exports, { ROOT, get MOST() { return MAY.agents; }, isAgent });

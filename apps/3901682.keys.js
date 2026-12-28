@@ -9,7 +9,7 @@ const applayer = require('../applayer'), born = require('../born'), ledgerOrder 
 const Sx = require('../say');
 
 const MAY = require('../numbers')({ keys: 'KeysAMemberHolds', open: 'QuestionsAMinuteWithoutAKey', key: 'QuestionsAMinuteWithAKey' });
-module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys, legend, made, mayEdit, pathOf, pool, q, quiet,
+module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys, legend, made, mayEdit, pathOf, connectionsPage, pool, q, quiet,
   readJson, state, tell, tickets }) => {
   const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && healthPass.delete(String(req.headers['x-mench-health']));
   /* ---------- the API: a member's keys, and the gateway that answers /api/v1 ---------- */
@@ -126,7 +126,7 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
   // What the documentation is made from: the names, the marks the ledger knows, its numbers, and the AI apps by name.
   async function apiDocs(req, site) {
     const [named, typed, ledger, page] = [await apiNames(), await pub.types(q), (await inner(req, null, 'GET', '/ledger.json')).data || {}, await pathOf('API')];
-    return { where: whereOf(req), page, site, named, kinds: typed.kinds, ledger, limits: API_LIMIT, examples: await apiExamples(req, site), tools: mcp.TOOLS, agents: await pathOf('PMSImporter'), aiApps: (await ai.apps().catch(() => [])).filter(a => a.service).map(a => a.handle) };
+    return { where: whereOf(req), page, site, named, kinds: typed.kinds, ledger, limits: API_LIMIT, examples: await apiExamples(req, site), tools: mcp.TOOLS, agents: await connectionsPage(), aiApps: (await ai.apps().catch(() => [])).filter(a => a.service).map(a => a.handle) };
   }
   // What the documentation shows as examples (apps/3901682.js says what each is), as the ledger has it now: the endpoints that need no key are
   // asked as anybody would ask them, and what an example needs besides is read here

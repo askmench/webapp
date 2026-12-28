@@ -159,6 +159,8 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
     const s = c.adapter.skill ? skill.entries(c.adapter.skill, c.adapter.sizes).get(a.key) : { words: a.tells, takes: new Map(Object.entries(a.takes || {}).map(([k, v]) => [k.replace(/\?$/, ''), v])) };
     return s && { action: a.key, changes: !!a.changes, does: s.words, takes: (Array.isArray(a.takes) ? a.takes : Object.keys(a.takes || {})).map(k => { const what = k.replace(/\?$/, ''); return { what, optional: k.endsWith('?'), means: s.takes.get(what) || what }; }) };
   }
+  // What an AI model can do in a service, as the page of its app says it (apps/6287.js): [{ does, changes }]. An MCP server's tools are its own, and are not known before it is connected
+  const listOf = adapter => (adapter ? actsOf(adapter) : []).map(a => told1({ adapter }, a)).filter(Boolean).map(({ does, changes }) => ({ does, changes }));
   const offered = c => (c.acts || []).filter(a => { const p = c.may.get(a.kind); return (a.changes ? p === 'write' : p === 'read' || p === 'write') && told1(c, a); });
   // The actions of a connection whose app reads them from its service: asked for now. Where the intent names things the
   // connection keeps that are such actions (the entities an import made for an MCP server's tools), only those are offered.
@@ -324,7 +326,7 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
     } finally { deciding.delete(nt.link); }
   }
 
-  return { acting, asked, waiting, decide, named, lineFor, openable, Say, LIST };
+  return { acting, asked, waiting, decide, named, lineFor, listOf, openable, Say, LIST };
 };
 module.exports.objectIn = objectIn;
 module.exports.wantsOf = wantsOf;

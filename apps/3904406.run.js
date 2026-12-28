@@ -7,10 +7,10 @@ const born = require('../born'), claimsOf = require('../claims'), mail = require
   spaces = require('../spaces'), livepages = require('./3900252.livepages'), loops = require('./3904406'),
   cron = require('./3904406.cron');
 const Sx = require('../say');
-const { may, refused } = require('../rights'), { STATS } = require('../ids');
+const { may, refused } = require('../rights'), { STATS } = require('../ids'), { parse } = require('./7704290');
 
 const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage' });
-module.exports = ({ ALL_OF, DEV, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, bodyFor, checkout,
+module.exports = ({ ALL_OF, DEV, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, bodiesFor, bodyFor, checkout,
   acts, can, claims, core, documents, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords,
   payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, unassign, writeTo }) => {
   const codeCheck = require('./3904406.codecheck')({ q, ai, acts, pms, documents });
@@ -389,9 +389,20 @@ module.exports = ({ ALL_OF, DEV, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, b
     const last = said.find(r => loopRead(r, states).state === 'found');
     return { all: Number(n.n), found: t.found, trouble: t.trouble, open: t.open, none: Number(n.n) - t.found - t.trouble - t.open, lastFound: last ? last.time : null };
   }
-  // the Loops app: a member's own loops (every loop, for an administrator), each with when it runs next, whether it is paused, and its views
-  async function loopsOf(me) {
-    const every = await loopNamed(may(me, 'MayManageLoops') ? null : me.id), list = every.filter(l => !l.why), bots = await ai.apps(), events = await happens().catch(() => []), out = [], paused = await loopPaused(list.map(l => l.intent));
+  // The loops among the apps (apps/6287.js): a member's own (every loop, for whoever manages them), each by its name, with when it runs next, when it last ran and how that run stands
+  // `app`: those alone that work on this one, { id, handle }: they reference it, or an entity that does its work in a loop (loops.about)
+  async function loopTiles(me, app = null) {
+    const all = (await loopLinks(may(me, 'MayManageLoops') ? null : me.id)).slice(0, 200), on = app && all.length ? new Set((await q(`SELECT DISTINCT intent_in FROM mench.links WHERE intent_in = ANY($1::bigint[]) AND entity_in = ANY($2::bigint[]) AND entity_out IS NULL AND intent_out IS NULL`, [all.map(l => l.intent), [app.id, ...Object.values(await born.idsOf(q, loops.about(app.handle)))]])).map(r => Number(r.intent_in))) : null;
+    const list = on ? all.filter(l => on.has(l.intent)) : all, ids = list.map(l => l.intent); if (!ids.length) return [];
+    const [paused, last, words] = await Promise.all([loopPaused(ids), loopLast(ids), q(`SELECT id, body, creator FROM mench.intents WHERE id = ANY($1::bigint[])`, [ids]).then(rows => bodiesFor(rows, me))]);
+    const said = new Map(ids.map(id => { const body = words.get(String(id)); return [id, body === null || body === undefined ? null : parse(body)]; })), first = x => (x.when || x.how).slice(0, 400), names = await lookup([...said.values()].filter(Boolean).flatMap(x => [x.name, first(x)]));      // (one this reader may not open is listed by its hashtag alone)
+    return list.map(l => { const x = said.get(l.intent), stop = paused.has(l.intent), r = last.get(l.intent), v = r ? loops.read(r.value, r.state) : null, next = l.spec && !stop ? cron.next(l.spec, new Date()) : null;
+      return { tag: l.hashtag, name: x ? named(x.name, names) : '', about: x ? named(first(x), names) : '', limited: !x || undefined, mine: l.creator === me.id || undefined, says: l.spec ? cron.say(l.spec) : '', cron: l.spec ? l.spec.text : String(l.value || '').slice(0, 60), often: l.spec ? cron.often(l.spec) : null, ok: !!l.spec, next: next ? next.getTime() : null, paused: stop || undefined, last: r ? r.num * 60000 : null,
+        state: !v ? '' : v.state === 'open' && Date.now() - r.num * 60000 > LOOPS.wait + 600000 ? 'trouble' : v.state }; });
+  }
+  // a member's own loops (every loop, for an administrator), or the one that is asked for, each with when it runs next, whether it is paused, and its views
+  async function loopsOf(me, only = '') {
+    const every = (await loopNamed(may(me, 'MayManageLoops') ? null : me.id)).filter(l => !only || l.hashtag.toLowerCase() === only.toLowerCase()), list = every.filter(l => !l.why), bots = await ai.apps(), events = await happens().catch(() => []), out = [], paused = await loopPaused(list.map(l => l.intent));
     const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)), [scout] = nm ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = $1`, [nm]) : [];      // New Models is asked too, by a loop that references it
     const books = await ai.notebooks.loopBooks(me, list.filter(l => l.creator === me.id).map(l => l.intent)).catch(() => new Map()), said = a => { const b = bots.find(x => x.id === a); return b ? { handle: b.handle, name: b.name } : null; };      // the notebooks the member's own loops keep (apps/7694826.js)
     for (const loop of list.slice(0, 200)) {
@@ -483,5 +494,5 @@ module.exports = ({ ALL_OF, DEV, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, b
     const mine = loopClock.runs().filter(r => r.began), long = mine.filter(r => Date.now() - r.began > 1800000).map(r => ({ hashtag: r.hashtag, minutes: Math.round((Date.now() - r.began) / 60000) }));
     return { loops: all.length, paused: all.filter(l => paused.has(l.intent)).length, open: open.length, running: mine.length, waiting, long, ...loopClock.counts() };
   }
-  return { loopNamed, loopsWork, loopLinks, loopPaused, loopBrief, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopNotebook, loopCheck, loopsStand, starts };
+  return { loopNamed, loopsWork, loopLinks, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopNotebook, loopCheck, loopsStand, starts };
 };

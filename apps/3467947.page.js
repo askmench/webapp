@@ -3,15 +3,15 @@
      entity where the ledger knows where it sends people back to, and by the name it gives itself otherwise; where they will
      be sent once they answer; and what it may do, which nothing chooses for them. Their answer goes to the server, which
      says where to go next. It is never drawn inside another page. */
-  /* The connections of AI agents, as rows of Connectors' one list of connections. Each row says whether it is live and
+  // how to connect: the intent that says it, whole, with where it is on the ledger
+  const agentSteps = p => !p ? '' : '<details class="aghow"><summary>' + icon('list-check') + '<span>' + esc(p.title) + '</span>' + icon('chevron-down') + '</summary><div class="text">' + rich(p.text, p.known, p.files, 'home').html + '</div>'
+    + '<p class="agsrc"><a class="tag" href="/' + esc(p.hashtag) + '">#' + esc(p.hashtag) + '</a> <a class="at" href="/@' + esc(p.author.handle) + '">@' + esc(p.author.handle) + '</a></p></details>';
+  /* The connections of AI agents, as rows of a list of connections (apps/3900164.page.js). Each row says whether it is live and
      when it was last used; what else there is to say of it is under it. Two kinds: a member's connection to an AI app
      with a key of theirs, an entity they named (one to each app); and an agent that brings Mench in (@FullAccess), signed
      in from its own app. d: /api/agents. Each row: { at: when it was last active, html }. */
   function agentRows(d) {
     const mayName = k => (d.scopes.find(x => x.key === k) || { name: k }).name;
-    // how to connect: the intent that says it, whole, with where it is on the ledger
-    const steps = p => !p ? '' : '<details class="aghow"><summary>' + icon('list-check') + '<span>' + esc(p.title) + '</span>' + icon('chevron-down') + '</summary><div class="text">' + rich(p.text, p.known, p.files, 'home').html + '</div>'
-      + '<p class="agsrc"><a class="tag" href="/' + esc(p.hashtag) + '">#' + esc(p.hashtag) + '</a> <a class="at" href="/@' + esc(p.author.handle) + '">@' + esc(p.author.handle) + '</a></p></details>';
     const row = (key, iconHtml, name, href, sub, live, when, details) => { const open = pmsWide.has(key);
       return '<article class="pmsc' + (open ? ' open' : '') + '" data-pmskey="' + esc(key) + '"><div class="pmsl">'
         + '<span class="pmsnm"><a class="pmsln" href="' + esc(href) + '"' + (href.startsWith('/@') ? ' data-glance="' + esc(href.slice(1)) + '"' : '') + '><span class="pmsci">' + iconHtml + '</span><b>' + esc(name) + '</b></a><span class="pmsls">' + sub + '</span></span>'
@@ -33,7 +33,7 @@
           // Default AI, the same setting as in AI Settings: the connection that is it says so, any other is made it with one press
           + (a.default ? '<p class="pmsev">' + icon('star') + '<span>' + Hx('SayThisIsYourItAnswersAnIntentThatReferencesAnd3u6v', "This is your {}: it answers {an intent} that references @{}, and does the AI features you gave to nobody else.", esc(a.default.name), esc(a.default.handle)) + '</span></p>' : '')
           + '<p class="pmsacts"><button type="button" class="btn small line" data-aiopen="' + esc(a.handle) + '">' + Hx('SayManage', "Manage") + '</button>'
-          + (!a.default && d.defaultAI ? ' <button type="button" class="btn small line" data-aidefault="' + esc(a.handle) + '" data-aidfof="' + esc(d.defaultAI.handle) + '">' + icon('star') + ' ' + Hx('SayMakeItMy02s3', "Make it my {}", esc(d.defaultAI.name)) + '</button>' : '') + '</p>' + steps(a.steps.partial)) });
+          + (!a.default && d.defaultAI ? ' <button type="button" class="btn small line" data-aidefault="' + esc(a.handle) + '" data-aidfof="' + esc(d.defaultAI.handle) + '">' + icon('star') + ' ' + Hx('SayMakeItMy02s3', "Make it my {}", esc(d.defaultAI.name)) + '</button>' : '') + '</p>' + agentSteps(a.steps.partial)) });
       }
       for (const k of a.connections) out.push({ at: k.used || k.time || 0, html: inRow(k, a) });
     }
@@ -44,7 +44,7 @@
         k.used ? cnxWhen('used', k.used) : cnxWhen('connected', k.time),
         '<p class="pmsm">' + esc(mayName(k.may)) + (k.back ? ' ' + Hx('SayReturnsTo0tln', "· returns to {}", esc(k.back)) : '') + ' ' + Hx('SayConnected7q58', "· connected {}", pmsAgo(k.time)) + '</p>'
         + '<p class="pmsacts"><button type="button" class="btn small line bad" data-keydrop="' + esc(k.id) + '" data-ask="' + Hx('SayEndTheConnectionTheAgentStopsReachingMenchAt3swc', "End the {connection} {}? The {agent} stops reaching {Mench} at once.", esc(k.name)) + '" data-word="' + Hx('SayEnd', "End") + '" data-failed="' + Hx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again") + '">' + Hx('SayEnd', "End") + '</button></p>'
-        + steps(a ? a.steps.full : d.other));
+        + agentSteps(a ? a.steps.full : d.other));
     }
     return out;
   }
@@ -112,6 +112,6 @@
      every key is added, changed and removed and agents are let in. Referenced in an intent, @AllAIAgents still has every agent
      the member connected answer it (ai.js). */
   views.agents = async () => {      // not in the App Store: the AI apps are in Connectors, so its address leads there, an agent's sign-in included
-    location.replace(urlOf('pms') + location.search + '#aimodels');
+    const asks = location.search.slice(1); location.replace(urlOf('pms') + (asks ? '&' + asks : '') + '#aimodels');
     return appHead('AllAIAgents') + '<p class="hint pad">' + Hx('SayTakingYouTo3bpy', "Taking you to {}…", esc(W('PMSImporter'))) + '</p>';
   };

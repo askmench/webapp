@@ -1,4 +1,4 @@
-// App 7704290 on mench.com: Skills (@Skill).
+// App 7704290 on mench.com: Skills (@Skill), a part of Apps (apps/6287.js).
 /* Skills: "For Genie-activated properties, we want to create a new app called Skills. The idea here is that every skill is
    basically an intent that's referencing a skill ... When we identify a certain intent as a skill, essentially it means it's a
    foundational truth for the scope of that skill, depending on how it's been constrained. Regardless of that, that skill would
@@ -29,20 +29,22 @@
                          else's intent that names the space is not a skill of it, whatever it says
        a tree            a skill that leads to another skill (#hashtag on a line of its own) is shown above it
 
-   Who reads the list: the member, for the spaces they belong to. Who adds a skill here: whoever runs the space.
+   Who reads the list: the member, for the spaces they belong to. Who adds a skill: whoever runs the space.
 
    Tags. A skill's tags are the entities it references that say what it is about: not the kind, the spaces, the properties, the
-   entities it is limited to, or a field a connection writes a value in. A saved reply's folder is a tag too. The page groups and
-   narrows the skills by them.
+   entities it is limited to, or a field a connection writes a value in. A saved reply's folder is a tag too. The page narrows
+   the skills by them.
+
+   They are shown in Apps (apps/6287.js), each an app of its own, beside the connectors, the views and the loops.
 
    The core engine works by skills as well (skills.js): what Mench tells an AI, and the rules it is built by, are skills of the
-   space @MENCH, the platform itself. Everyone reads them here, last in the list of spaces; an administrator changes them, as any
+   space @MENCH, the platform itself. Every member reads them, after their own; an administrator changes them, as any
    intent. They name a space that runs no property, so Genie answers no guest by them, and they are not counted beside the app's
    name.
 
    A loop is a skill too when it references @Skill. Genie answers guests by the skills of a space, and a loop is work the
    site runs on a schedule, never something to say to a guest: Genie leaves out every skill that references @Loops
-   (forSpace). It is listed here like any other, under its tags. */
+   (forSpace). It is listed like any other, under its tags. */
 'use strict';
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
@@ -127,13 +129,13 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
   // The spaces a member belongs to whose connections bring in a property Genie is on for, each with who runs it and its connections:
   // [{ id, handle, name, cover, runs (this member does), runners: Set, conns: Set, list: [its connections] }]. Kept half a minute.
   const spaceKept = new Map();
-  async function spacesOf(me) {
-    const had = spaceKept.get(me.id);
+  async function spacesOf(me, patience = 0) {
+    const had = spaceKept.get(me.id), soon = work => (patience ? Promise.race([work, new Promise(r => setTimeout(() => r(null), patience))]) : work);      // patience: how long somebody waits for the listings, who asks for something else besides
     if (had && now() - had.at < 30000) return had.list;
     const out = [], read = (await spacesApp.mine(me)).filter(p => p.connections.length)
       .map(p => ({ p, conns: [...new Set(p.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))] }));
     // the properties of each that Genie is on for, asked side by side: null while the listings are read (it is offered meanwhile)
-    const held = await Promise.all(read.map(x => portfolio.genieChoices(me, x.conns).catch(() => null))), wrote = await Promise.all(read.map(x => spaces.ran(x.p.id)));
+    const held = await Promise.all(read.map(x => soon(portfolio.genieChoices(me, x.conns).catch(() => null)))), wrote = await Promise.all(read.map(x => spaces.ran(x.p.id)));
     read.forEach(({ p, conns }, i) => {
       const has = held[i];
       if (has && !(has.rows || []).length) return;                               // a space whose connections bring no property Genie is on for (MENCH's: AWS, PayPal)
@@ -201,55 +203,54 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     return rows.map(s => ({ ...s, ...parse(words.get(s.id)), scope: scopeOf(s.listings, listings) }));
   }
 
-  // GET /api/skills: the spaces, the properties of the one chosen that Genie is on for, and its skills as this member reads them
-  async function page(me, query = {}) {
+  /* GET /api/skills, and the skills among the apps (apps/6287.js): every skill this member reads, each once, newest first: what stands in their spaces, and what Mench itself
+     works by. Each says the spaces it stands in (`in`), the skill that leads to it (`under`) and its place there,
+     and that it is not in force (`waits`) where it is in force in none of them. With them the spaces, the listings
+     Genie is on for in each, and the tags, most used first */
+  async function list(me, patience = 0) {
     if (!me) return { signin: true };
     const K = await kinds();
-    if (!K.own) return { ok: true, ready: false, spaces: [], skills: [] };
-    const theirs = await spacesOf(me), spaces = [...theirs, ...(await coreSpace(me)).filter(c => !theirs.some(x => x.id === c.id))], want = String(query.space || '').replace(/^@/, '').toLowerCase();
-    const p = spaces.find(x => x.handle.toLowerCase() === want) || spaces[0] || null;
-    const said = spaces.map(x => ({ handle: x.handle, name: x.name, cover: x.cover, runs: x.runs, ...(x.core ? { core: true } : {}) }));
-    const kind = { handle: K.own.handle, name: K.own.name, about: K.own.about };
-    if (!p) return { ok: true, ready: true, kind, spaces: said, space: '', listings: [], skills: [], can: { add: false } };
-    const listings = p.listings || [];                             // (null while the listings are read: said as loading, and asked again)
-    const every = await all(), scoped = p;
-    // The space's skills, and what its own people wrote that is not in force yet (not written by whoever runs it). What this
-    // member may read of them: their own, what is open to everyone, what names them or a group they are placed under,
-    // and what one of the space's connections brought in (they read that connection: it is their space's)
-    const cand = every.filter(s => { if (p.core) return s.spaces.includes(p.id) && !inForce(s, p); const why = inForce(s, scoped); return !why || (why === 'writer' && (s.creator === me.id || p.people.has(s.creator))); });
-    const opened = cand.length ? await mayOpen(cand.filter(s => s.limited && s.creator !== me.id), me) : new Set();
-    const mine = cand.filter(s => s.creator === me.id || !s.limited || opened.has(String(s.id)) || (s.limits.some(id => p.conns.has(id)) && p.conns.has(s.creator)));
-    const words = await wordsOf(mine), ids = mine.map(s => s.id);
-    // who wrote each, and the tree: a skill another skill leads to
+    if (!K.own) return { ok: true, ready: false, spaces: [], listings: [], skills: [], tags: [] };
+    const theirs = await spacesOf(me, patience), spaces = [...theirs, ...(await coreSpace(me)).filter(c => !theirs.some(x => x.id === c.id))], every = spaces.length ? await all() : [], homes = new Map();
+    // What stands in a space: what is in force there, and what its own people wrote that is not yet (not written by whoever runs it)
+    for (const p of spaces) for (const s of every) {
+      if (p.core && !s.spaces.includes(p.id)) continue;
+      const why = inForce(s, p); if (!why || (!p.core && why === 'writer' && (s.creator === me.id || p.people.has(s.creator)))) homes.set(s, [...(homes.get(s) || []), { p, why }]);
+    }
+    // What this member may read of it: their own, what is open to everyone, what names them or a group they are placed under, and what one of
+    // the space's connections brought in (they read that connection: it is their space's)
+    const cand = [...homes.keys()], opened = cand.length ? await mayOpen(cand.filter(s => s.limited && s.creator !== me.id), me) : new Set();
+    const mine = cand.filter(s => s.creator === me.id || !s.limited || opened.has(String(s.id)) || homes.get(s).some(({ p }) => s.limits.some(id => p.conns.has(id)) && p.conns.has(s.creator))).sort((a, b) => b.id - a.id);
+    const words = await wordsOf(mine), ids = mine.map(s => s.id), conns = new Map(spaces.flatMap(p => p.list.flatMap(c => [[c.id, c.name], ...c.kin.map(k => [k, c.name])])));
+    // who wrote each, and the skill it stands under: one another skill leads to
     const who = new Map((mine.length ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...new Set(mine.map(s => s.creator))]]) : []).map(u => [N(u.id), u]));
     const up = new Map();
-    if (ids.length > 1) for (const l of await q(`SELECT l.intent_in, l.intent_out FROM mench.links l WHERE l.type = $2 AND l.intent_in = ANY($1::bigint[]) AND l.intent_out = ANY($1::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [ids, NEXT])) if (!up.has(N(l.intent_out)) && N(l.intent_in) !== N(l.intent_out)) up.set(N(l.intent_out), { id: N(l.intent_in), place: up.size });
+    if (ids.length > 1) for (const [i, l] of (await q(`SELECT l.intent_in, l.intent_out FROM mench.links l WHERE l.type = $2 AND l.intent_in = ANY($1::bigint[]) AND l.intent_out = ANY($1::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [ids, NEXT])).entries()) if (!up.has(N(l.intent_out)) && N(l.intent_in) !== N(l.intent_out)) up.set(N(l.intent_out), { id: N(l.intent_in), place: i });
     // what a connection keeps of a saved reply besides its words: its folder and its language
     const E = await pms.engine.ids().catch(() => null), fField = E ? N(E.field.get('ReplyFolder')) || 0 : 0, lField = E ? N(E.field.get('Language')) || 0 : 0, kept = new Map();
-    const brought = mine.filter(s => p.conns.has(s.creator)).map(s => s.id);
+    const brought = mine.filter(s => conns.has(s.creator)).map(s => s.id);
     if (brought.length && (fField || lField)) for (const l of await q(`SELECT intent_in, entity_in, value FROM mench.links WHERE intent_in = ANY($1::bigint[]) AND entity_in = ANY($2::bigint[]) AND type = $3 AND entity_out IS NULL AND intent_out IS NULL AND value IS NOT NULL ORDER BY id`, [brought, [fField, lField].filter(Boolean), MENTION])) {
       const k = kept.get(N(l.intent_in)) || {}; if (N(l.entity_in) === fField) k.folder = String(l.value).slice(0, 80); else k.language = String(l.value).slice(0, 12); kept.set(N(l.intent_in), k);
     }
-    const tagOf = new Map(mine.map(s => [s.id, s.hashtag])), byId = new Map(listings.map(l => [N(l.id), l])), connName = new Map(p.list.flatMap(c => [[c.id, c.name], ...c.kin.map(k => [k, c.name])]));
     // the tags: the entities the skills reference that say what they are about, and the folders their connections kept them in
     const fields = new Set(E && E.field ? [...E.field.values()].map(N).filter(Boolean) : []), tagIds = new Map(mine.map(s => [s.id, tagsOf(s, fields)]));
     const tagEntities = new Map(tagIds.size ? (await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.entities WHERE id = ANY($1::bigint[])`, [[...new Set([...tagIds.values()].flat())]])).map(u => [N(u.id), u]) : []);
     const keysOf = s => { const k = kept.get(s.id); return [...(tagIds.get(s.id) || []).filter(id => tagEntities.has(id)).map(id => '@' + tagEntities.get(id).handle), ...(k && k.folder ? ['f:' + k.folder] : [])]; };
-    const tally = new Map();
+    const tally = new Map(), tagOf = new Map(mine.map(s => [s.id, s.hashtag])), entityOf = new Map([...tagEntities.values()].map(u => ['@' + u.handle, u]));
     for (const s of mine) for (const key of keysOf(s)) tally.set(key, (tally.get(key) || 0) + 1);
-    const tags = [...tally].map(([key, count]) => { const u = key.startsWith('@') ? [...tagEntities.values()].find(x => '@' + x.handle === key) : null;
-      return { key, name: u ? u.name : key.slice(2), cover: u ? u.cover : '', folder: !u || undefined, count }; })
-      .sort((a, b) => b.count - a.count || String(a.name).localeCompare(String(b.name)));
+    const tags = [...tally].map(([key, count]) => { const u = entityOf.get(key); return { key, name: u ? u.name : key.slice(2), cover: u ? u.cover : '', folder: !u || undefined, count }; }).sort((a, b) => b.count - a.count || String(a.name).localeCompare(String(b.name)));
+    // the listings of these spaces, each once
+    const listed = hs => [...new Map(hs.flatMap(({ p }) => (p.listings || []).map(l => [N(l.id), l]))).values()], listings = listed(spaces.map(p => ({ p }))), byId = new Map(listings.map(l => [N(l.id), l]));
     const skills = mine.map(s => {
-      const x = parse(words.get(s.id)), scope = scopeOf(s.listings, listings), why = inForce(s, scoped), u = who.get(s.creator), k = kept.get(s.id);
-      return { tag: s.hashtag, name: x.name, when: x.when.slice(0, MOST.when * 2), how: x.how.slice(0, MOST.how * 2), time: s.time, mine: s.creator === me.id || undefined,
-        by: p.conns.has(s.creator) ? { connection: connName.get(s.creator) || (u ? u.name : ''), folder: k && k.folder || undefined, language: k && k.language || undefined } : { handle: u ? u.handle : '', name: u ? u.name : '' },
+      const x = parse(words.get(s.id)), hs = homes.get(s), scope = scopeOf(s.listings, listed(hs)), u = who.get(s.creator), k = kept.get(s.id);
+      return { tag: s.hashtag, name: x.name, when: x.when.slice(0, MOST.when * 2), how: x.how.slice(0, MOST.how * 2), time: s.time, mine: s.creator === me.id || undefined, in: hs.map(h => h.p.handle), core: hs.every(h => h.p.core) || undefined,
+        by: conns.has(s.creator) ? { connection: conns.get(s.creator), folder: k && k.folder || undefined, language: k && k.language || undefined } : { handle: u ? u.handle : '', name: u ? u.name : '' },
         every: scope.every || undefined, listings: scope.every ? undefined : scope.ids.map(id => byId.get(id).h), off: scope.off || undefined, limited: s.limited || undefined,
-        waits: why === 'writer' ? true : undefined, under: up.has(s.id) ? tagOf.get(up.get(s.id).id) : undefined, place: up.has(s.id) ? up.get(s.id).place : undefined, tags: keysOf(s), loop: isLoop(s, K) || undefined };
+        waits: hs.every(h => h.why) || undefined, under: up.has(s.id) ? tagOf.get(up.get(s.id).id) : undefined, place: up.has(s.id) ? up.get(s.id).place : undefined, tags: keysOf(s), loop: isLoop(s, K) || undefined };
     });
-    return { ok: true, ready: true, kind, spaces: said, space: p.handle, loading: p.listings === null || undefined,
-      listings: listings.map(l => ({ h: l.h, t: l.t, parent: l.parent || undefined, multi: l.multi || undefined, address: l.address || undefined })), skills, tags,
-      loopTag: K.loops && tagEntities.has(K.loops) ? '@' + tagEntities.get(K.loops).handle : undefined, ...(p.core ? { core: true } : {}), can: { add: p.runs && !p.core } };
+    return { ok: true, ready: true, kind: { handle: K.own.handle, name: K.own.name, about: K.own.about }, loading: spaces.some(p => p.listings === null) || undefined,
+      spaces: spaces.map(x => ({ handle: x.handle, name: x.name, cover: x.cover, runs: x.runs, ...(x.core ? { core: true } : {}) })),
+      listings: listings.map(l => ({ h: l.h, t: l.t, parent: l.parent || undefined, multi: l.multi || undefined, address: l.address || undefined, in: spaces.filter(p => (p.listings || []).some(y => N(y.id) === N(l.id))).map(p => p.handle) })), skills, tags };
   }
 
   // POST /api/skills { space, name, when, how, listings: [handles] }: one skill, written as the member, kept to the space
@@ -257,7 +258,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     if (me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteAddsASkill', "Only a person signed in on the {site} adds {a skill}"));
     const K = await kinds();
-    if (!K.own) throw new Say(Sx('SayGenieSkillsIsNotReadyOnThisSiteYet946s', "{Genie Skills} is not ready on this {site} yet"));
+    if (!K.own) throw new Say(Sx('SaySkillsAreNotReadyOnThisSiteYet', "{Skills} are not ready on this {site} yet"));
     forget(me);
     const spaces = await spacesOf(me), want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want);
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
@@ -292,6 +293,6 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     return seen.size;
   }
 
-  return { page, add, count, kinds, all, forSpace, spacesOf, forget };
+  return { list, add, count, kinds, all, forSpace, spacesOf, forget };
 };
 Object.assign(module.exports, { BORN, MOST, REF_LINE, parse, inert, compose, inForce, scopeOf, appliesTo, tagsOf, isLoop });

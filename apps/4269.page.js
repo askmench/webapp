@@ -41,7 +41,7 @@
     const next = new URLSearchParams(location.search).get('next') || '';
     const page = next.split(/[?#]/)[0].toLowerCase();
     // an agent's request to connect is long, and comes back whole once its member has signed in (Connectors)
-    const most = (page === urlOf('pms') || page === urlOf('agents')) && /^\?connect=[A-Za-z0-9_-]{40,6000}$/.test(next.slice(page.length)) ? 6200 : 600;
+    const most = [appPath('apps'), appPath('pms'), appPath('agents')].includes(page) && /[?&]connect=[A-Za-z0-9_-]{40,6000}$/.test(next) ? 6200 : 600;
     return next.length <= most && /^\/(?![\/\\])/.test(next) && !/[\s\\]/.test(next) && page !== urlOf('login') && page !== urlOf('logout') ? next : '';
   };
   // the app a reader was on the way to, by the name the ledger gives it, for the line that says why they are asked to sign in

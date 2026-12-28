@@ -36,7 +36,7 @@
   function unaLoops(r) {
     const ls = r.loops || [];
     if (!ls.length) return '<small class="dim">' + Hx('SayNoLoopKeepsThisListYetALoopThatReferencesUna8fhz', "No {loop} keeps this list yet: {a loop} that references {Unassigned} does.") + '</small>';
-    return ls.map(l => '<small class="dim">' + Hx('SayKeptBy2ws0', "Kept by {}", '<a href="' + esc(appOn('loops', l.hashtag)) + '">#' + esc(l.hashtag) + '</a>')
+    return ls.map(l => '<small class="dim">' + Hx('SayKeptBy2ws0', "Kept by {}", '<a href="/' + esc(l.hashtag) + '">#' + esc(l.hashtag) + '</a>')
       + (l.last ? ' · ' + esc(Tx('SayLastCheckedAgo7gyh', "last checked {} ago", ago(l.last.time) || '1m')) : ' · ' + Hx('SayNotRunYet75kz', "not run yet")) + '</small>').join('');
   }
   document.addEventListener('click', async e => {

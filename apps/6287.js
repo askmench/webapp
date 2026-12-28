@@ -1,12 +1,22 @@
-// App 6287 on mench.com: the App Store (@apps).
-// Every app the ledger lists under @apps, with what each says of itself there and how it stands: live, in the making, or kept to some.
+// App 6287 on mench.com: Apps, the App Store (@apps).
+/* Everything Mench can do is an app. What one does (`does`) is said by one link, and an app may do several things:
+
+     connector   it connects a service outside Mench: an entity the ledger lists under @ConnectorGroups (apps/3900164.js), the AI models a member gives a key of theirs among them (apps/3467947.js)
+     view        it shows something of Mench: an entity the ledger lists under @apps, that this code draws, with what it says of itself there and how it stands
+     skill       it is something Mench knows how to do: an intent that references @Skill (apps/7704290.js)
+     loop        it does its work again and again, by itself: an intent that references @Loops (apps/3904406.run.js)
+
+   So an app is an entity (`handle`), which has a picture, a name and a page here that says the same facts of each; or an intent (`tag`), which is shown as intents are, by its title
+   and what it says, with those it leads to, and opens on its own page, where it is read and changed. `store` lists them all for one reader, and `one` says all there is to say of an entity.
+   What Mench is, in full: https://mench.com/about */
 'use strict';
 const born = require('../born'), ledgerOrder = require('../ledgerorder'), pub = require('../publish'), { made } = require('../memory');
+const { MENTION, NEXT } = require('../ids');
 const { INPUTS_NOTHING, INPUTS_ENTITY, INPUTS_INTENT, INPUTS_TWO_INTENTS, INPUTS_BOTH, INPUTS_EITHER } = require('../ids');
 const Sx = require('../say');
 const { opens, refused } = require('../rights'), { MENUS } = require('../menus');
 
-module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q }) => {
+module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, parts = null }) => {      // parts: what the other functions of an app are read from
   // What an app asks for when it opens: the lists under @AppInputs, each an entity on the ledger. An app under one of them is
   // opened with that: one entity, one intent, two intents, an intent and an entity, or either an intent or an entity.
   const INPUTS = { [INPUTS_NOTHING]: '', [INPUTS_ENTITY]: 'entity', [INPUTS_INTENT]: 'intent', [INPUTS_TWO_INTENTS]: 'intent intent', [INPUTS_BOTH]: 'intent entity', [INPUTS_EITHER]: 'intent|entity' };
@@ -14,8 +24,8 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q }) => {
   // every app; the page writes and reads the same (page/start.js, appOn and onOf).
   const ON = { intent: b => '/' + b + '/{intent}', entity: b => '/' + b + '/@{entity}' };
   // Which apps take one, and where the ones open that have no address of their own. {Followers} and {Followings} are the entries of a profile's menu, by the handles the
-  // ledger gives them. Tasks opens a task in its window over the list, and Loops a loop in its place. Domains asks for nothing: an intent that names it leads to the maker of a site
-  const APP_OPEN = { ...Object.fromEntries(['forms', 'presentation', 'doc', 'json', 'sheet', 'tasks', 'loops', 'domains'].map(b => [b, ON.intent(b)])), tree: '/{intent}', treemap: 'map:{intent}', up: '/@{entity}?tab={Followings}', community: '/@{entity}?tab={Followers}',
+  // ledger gives them. Tasks opens a task in its window over the list. Domains asks for nothing: an intent that names it leads to the maker of a site
+  const APP_OPEN = { ...Object.fromEntries(['forms', 'presentation', 'doc', 'json', 'sheet', 'tasks', 'domains'].map(b => [b, ON.intent(b)])), tree: '/{intent}', treemap: 'map:{intent}', up: '/@{entity}?tab={Followings}', community: '/@{entity}?tab={Followers}',
     // every view is an app: an intent's page and an entity's page open on what they are given, and the windows that write an intent or an
     // entity open as windows (new: and edit:, see appEnter in the page's code)
     post: '/{intent}', profile: '/@{entity}', newidea: 'new:intent', newsource: 'new:entity', ideaeditor: 'edit:{intent}', sourceeditor: 'edit:@{entity}' };
@@ -26,7 +36,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q }) => {
      was born with, whether it opens on an intent (`intent`: one said above does, without a word here) and on an entity (`entity`).
        needs   what the intent references for it, by the handle that was born with, where not every intent will do
        only    'space': an entity that is a space its reader opens. 'person': one that is a member. 'sheet': an intent whose sheet they may open */
-  const OPENS_ON = { doc: {}, presentation: {}, json: {}, sheet: { only: 'sheet' }, forms: { needs: 'start' }, loops: { needs: 'Loops' }, tasks: { needs: 'ToDo', entity: true, only: 'space' },
+  const OPENS_ON = { doc: {}, presentation: {}, json: {}, sheet: { only: 'sheet' }, forms: { needs: 'start' }, tasks: { needs: 'ToDo', entity: true, only: 'space' },
     workspaces: { entity: true, only: 'space' }, messages: { entity: true, only: 'person' }, context: { intent: true, entity: true }, history: { intent: true, entity: true } };
   // They are read with what the ledger says of each: { id, handle, name, cover, about, on: { intent, entity }, needs: an id, only, asks: it opens on something or not at all, members, gated }
   const opensOn = () => made('the apps that open on an intent or an entity', async () => {
@@ -71,11 +81,11 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q }) => {
      on, and the home page. What an app is, its description on the ledger says */
   const DRAWN = {
     page: 'chromeextension loginas mydata aichats credentials recentlycreated fork allmodels listings people reservations workspaces geniebilling customfields ' +
-      'taskmapper skill genieai domains supplyorders contextserver shareresults modelarena distill knowledgesources superpowers customagents ' +
-      'context duplicatecontacts payroll channels backgroundview testcases loops api allaiagents firststeps feed aiusage pmsimporter ' +
+      'taskmapper genieai domains supplyorders contextserver shareresults modelarena distill knowledgesources superpowers customagents ' +
+      'context duplicatecontacts payroll channels backgroundview testcases api allaiagents firststeps feed aiusage ' +
       'whotofollow login logout stats apps search saved moderation history sourceduplicates messages tasks notifications calendar paypalinvoice agreements ' +
       'drive',
-    tab: 'listingchannels licenses directrentals multicalendar unassign',
+    tab: 'listingchannels licenses directrentals multicalendar unassign pmsimporter skill loops',
     inside: 'post profile newidea newsource ideaeditor sourceeditor home ideation media json doc checkmy up community tree treemap sheet forms presentation' };
   const SCREENS = new Map(Object.entries(DRAWN).flatMap(([how, list]) => list.split(' ').map(b => [b, how])));
   /* Whether an app is open is the ledger's to say as well. One this code draws is live, unless it was placed in another group of @AppStoreGroups (ready to build, waiting, to retire):
@@ -133,5 +143,48 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q }) => {
     const ideation = !admin && !!me && real.some(a => a.held && a.power) ? await holds(me.id, 'SuperpowerOfIdeation').catch(() => false) : false;
     return { admin, apps: (admin ? real : real.filter(a => a.status === 'live' && (a.href || a.open) && !a.hidden && (!a.power || (ideation && a.held) || opens(me, a.born)))).map(({ held, born: _, ...a }) => a) };
   }
-  return { appsOnIntent, opensOn, SCREENS, hasPage, shutTo, lookApps, apps };
+  /* ---------- every app, whatever it does ---------- */
+  const DOES = ['connector', 'view', 'skill', 'loop'], low = v => String(v || '').toLowerCase(), few = (v, most) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + '…' : t; };
+  const listed = a => !a.hidden && (a.status === undefined || a.status === 'live');      // what the page lists for everyone: an app that is hidden or not live yet is told an administrator alone
+  // The connectors, the AI models among them, which stand in a group of their own: what the ledger lists there and is no AI model is not one of them
+  const connectors = (services, models) => { const g = ((services && services.groups) || []).find(x => x.models), of = new Set((models || []).map(m => m.id));
+    return [...(models || []).map(m => ({ ...m, does: ['connector'], model: true, group: g ? g.handle : undefined })), ...((services && services.list) || []).filter(p => !of.has(p.id) && !(g && p.group === g.handle)).map(({ acts, skill, adapter, ...p }) => ({ ...p, does: ['connector'] }))]; };
+  // `edits`: this member may change it, as its writer or as an administrator; what a connection brought in is changed where it came from
+  const asSkill = me => s => ({ does: ['skill'], tag: s.tag, name: s.name || '', about: few(s.when || s.how, 200), in: s.in, core: s.core, waits: s.waits, every: s.every, listings: s.listings, tags: s.tags.length ? s.tags : undefined, under: s.under, place: s.place, from: s.by.connection, edits: s.mine || (me.admin && !s.by.connection) || undefined });
+  const asLoop = me => l => ({ does: ['loop'], tag: l.tag, name: l.name || '', about: few(l.about, 200), says: l.says, cron: l.cron, often: l.often, next: l.next, last: l.last, paused: l.paused, state: l.state, ok: l.ok, limited: l.limited, edits: (!l.limited && (l.mine || me.admin)) || undefined });
+  // One app for each entity and each intent, with everything it does
+  const joined = lists => { const by = new Map(); for (const a of lists.flat()) { const key = a.tag ? '#' + low(a.tag) : '@' + low(a.handle), had = by.get(key); by.set(key, had ? { ...had, ...a, about: had.about || a.about, does: DOES.filter(d => had.does.includes(d) || a.does.includes(d)) } : a); } return [...by.values()]; };
+  // What each kind gives is read by itself: where one cannot be read just now the others are listed, and `short` says which is missing
+  const reading = () => { const short = new Set(); return { short, from: (does, work) => Promise.resolve().then(work).catch(e => { console.error('[apps] the ' + does + 's could not be read: ' + (e && e.message)); short.add(does); return null; }) }; };
+  // GET /api/apps: every app this reader has, whatever it does (a tab of another app is no app beside it), and what the page narrows them by: the groups of the connectors, and the spaces, listings and tags of the skills
+  async function store(site, me) {
+    const here = me && !me.viaKey ? me : null, { short, from } = reading();
+    const [own, services, models, known, again] = await Promise.all([apps(site, me), from('connector', () => parts.services(me)), from('connector', () => parts.models(here)), here ? from('skill', () => parts.skills(here)) : null, me ? from('loop', () => parts.loops(me)) : null]);
+    const all = joined([own.apps.filter(a => a.status !== 'live' || a.href || a.open).map(a => ({ ...a, does: ['view'] })), connectors(services, models), ((known && known.skills) || []).map(asSkill(me)), (again || []).map(asLoop(me))]);
+    return { ok: true, admin: own.admin, connects: !!(services && services.may), short: short.size ? [...short] : undefined, loading: (known && known.loading) || undefined, groups: (services && services.groups) || [],
+      spaces: (known && known.spaces) || [], listings: (known && known.listings) || [], tags: (known && known.tags) || [], kind: (known && known.kind) || undefined, apps: all };
+  }
+  const count = async (site, me) => (await store(site, me)).apps.filter(listed).length;
+  // What a view does, in full: the intent about it among those that say what each app does (#SeeWhatEachAppDoes, in its groups). One that names several apps is about the last, on the lines that wire it
+  const saidOf = async id => { const root = (await born.intentsOf(q, ['SeeWhatEachAppDoes'])).get('seewhateachappdoes'); if (!root) return null;
+    const rows = await q(`WITH of AS (SELECT a.intent_out AS id FROM mench.links a WHERE a.type = $2 AND a.intent_out IS NOT NULL AND (a.intent_in = $1 OR a.intent_in IN (SELECT b.intent_out FROM mench.links b WHERE b.intent_in = $1 AND b.type = $2 AND b.intent_out IS NOT NULL)))
+      SELECT m.intent_in AS id, (SELECT array_agg(x.entity_in ORDER BY x.num NULLS LAST, x.id) FROM mench.links x WHERE x.intent_in = m.intent_in AND x.type = $4 AND x.entity_in IS NOT NULL AND x.intent_out IS NULL AND x.entity_out IS NULL) AS refs
+      FROM mench.links m WHERE m.entity_in = $3 AND m.type = $4 AND m.intent_out IS NULL AND m.entity_out IS NULL AND m.intent_in IN (SELECT id FROM of) ORDER BY m.intent_in`, [root, NEXT, id, MENTION]);
+    const best = rows.find(r => Number((r.refs || []).at(-1)) === Number(id)) || rows.find(r => (r.refs || []).length === 1); return best ? parts.reads(Number(best.id)) : null; };
+  /* GET /api/apps/@Handle: one entity's app. `app` is what `store` lists of it, whole; then the same of every one: who made it (`by`), since when, who may open it (`open`), and the skills and loops
+     whose intents reference it (`with`). And what it does: `says` of a view, `connections` or `model` of a connector, with `acts`, what an AI model can do through it */
+  async function one(site, me, asked, req) {
+    const here = me && !me.viaKey ? me : null, key = low(String(asked || '').trim().replace(/^@/, '')); if (!/^[a-z0-9_]{1,60}$/.test(key)) return null;
+    const { from } = reading(), [own, services, models, known] = await Promise.all([apps(site, me), from('connector', () => parts.services(me, key)), from('connector', () => parts.models(here)), here ? from('skill', () => parts.skills(here)) : null]);
+    const view = own.apps.find(a => low(a.handle) === key), link = connectors(services, models).find(a => low(a.handle) === key), app = joined([view ? [{ ...view, does: ['view'] }] : [], link ? [link] : []])[0]; if (!app) return me ? null : { signin: true };
+    const service = link && !link.model ? services.list.find(p => p.id === link.id) : null, lists = await born.idsOf(q, ['RequireMemberApps']);
+    const [[u], says, again, connections, model] = await Promise.all([
+      q(`SELECT coalesce(u.bio, '') AS about, m.handle, coalesce(nullif(m.name, ''), m.handle) AS name, (SELECT c.time FROM mench.chains c WHERE c.id = u.id) AS since, EXISTS (SELECT 1 FROM mench.links x WHERE x.entity_in = $2 AND x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS members
+        FROM mench.entities u JOIN mench.entities m ON m.id = u.creator WHERE u.id = $1`, [app.id, Number(lists.requirememberapps) || 0]),
+      view ? saidOf(app.id).catch(() => null) : null, me ? from('loop', () => parts.loops(me, { id: app.id, handle: app.handle })) : null, service ? parts.connections(site, me, service.handle, req) : undefined, link && link.model ? parts.model(here, req, link.handle) : undefined]);
+    const g = link && ((services && services.groups) || []).find(x => x.handle === link.group), at = '@' + app.handle;
+    return { ok: true, app: { ...app, about: u ? u.about : app.about }, by: u ? { handle: u.handle, name: u.name } : undefined, since: u ? u.since : undefined, open: view && view.power ? { kind: 'power', name: view.power } : { kind: link || (u && u.members) ? 'members' : 'everyone' },
+      with: joined([((known && known.skills) || []).filter(s => (s.tags || []).includes(at)).map(asSkill(me)), (again || []).map(asLoop(me))]), group: g ? { handle: g.handle, name: g.name } : undefined, says: says || undefined, connects: service ? !!services.may : undefined, connections, model, acts: service && service.acts ? parts.acts(service.adapter) : undefined };
+  }
+  return { appsOnIntent, opensOn, SCREENS, hasPage, shutTo, lookApps, apps, store, one, count };
 };

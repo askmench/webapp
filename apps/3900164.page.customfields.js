@@ -102,7 +102,7 @@
     pmscf.q = q.value.trim(); pmsCfDraw();
   });
   // Open or close what stands under a connection's line, and remember it while the page is open.
-  let pmsCame = 0, pmsAdded = '';                                            // what came of a sign-in at an app's maker is said once: this is the one that was
+  let pmsCame = 0;                                             // what came of a sign-in at an app's maker is said once: this is the one that was
   function pmsOpenUp(handle, open = true) {
     const key = String(handle).toLowerCase();
     if (open) pmsWide.add(key); else pmsWide.delete(key);
@@ -123,10 +123,10 @@
     let moved = false;
     for (const a of document.querySelectorAll('.pmsc[data-pmsconn]')) { const at = a.dataset.pmskey === key ? a.querySelector('[data-pmsstate]') : null; if (at && c) { at.innerHTML = pmsMark(c, run); if (a.closest('.cnx') && pmsBad(c, run) !== !!a.closest('.cnxbad')) moved = true; } }
     // one that went wrong, or came right, belongs in the other list: the page is drawn again, once
-    if (moved && !pmsMoving) { pmsMoving = true; setTimeout(() => { pmsMoving = false; if (route()[0] === 'pms') render(); }, 400); }
+    if (moved && !pmsMoving) { pmsMoving = true; setTimeout(() => { pmsMoving = false; if (onApp()) render(); }, 400); }
   };
   let pmsMoving = false;
-  const pmsHere = () => route()[0] === 'pms' || !!document.querySelector('.pmsc');
+  const pmsHere = () => onApp() || !!document.querySelector('.pmsc');
   document.addEventListener('change', async e => {
     const sel = e.target.closest && e.target.closest('select[data-pmsperm]'); if (!sel) return;
     const box = sel.closest('[data-pmsperms]'), handle = box && box.dataset.pmsperms; if (!handle) return;
@@ -142,15 +142,9 @@
   });
   // On the page of a PMS: the member's connections to it, each managed there as in the app, and a way to add one.
   async function pmsOf(handle) {
-    const r = await get('/api/pms').catch(() => null);
-    if (!r || !r.ready) return '';
-    const p = (r.pmss || []).find(x => x.handle.toLowerCase() === String(handle).toLowerCase());
-    if (!p) return '';
-    const mine = (r.connections || []).filter(c => c.pms && c.pms.handle === p.handle);
-    if (!r.allowed && !mine.length) return '';
-    pmsSeen = r;
-    for (const c of mine) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
-    ready = () => { pmsMailOpen(); for (const c of mine) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); };
+    const r = await get('/api/pms?app=' + encodeURIComponent(handle)).catch(() => null), p = r && r.ready ? (r.pmss || [])[0] : null, mine = p ? r.connections || [] : [];
+    if (!p || (!r.allowed && !mine.length)) return '';
+    ready = cnLive(r);
     return '<section class="pmsat"><h2 class="sec cnxh"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '<b>' + n(mine.length) + '</b></span>' + (mine.length ? cnxClock() : '') + '</h2>'
       + (mine.length ? '<div class="pmscs cnx">' + mine.map(c => pmsCard(c, r)).join('') + '</div>' : '')
       + (r.allowed && p.connectable ? '<p class="pad"><button type="button" class="btn small" data-pmsopen="' + esc(p.handle) + '">' + pic('PMSConnect', 'plus') + esc(W('PMSConnect')) + '</button></p>' : '') + '</section>';

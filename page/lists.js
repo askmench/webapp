@@ -66,7 +66,7 @@
       e.preventDefault();
       const box = $('xq');
       if (box) { box.focus(); box.select(); } else go(urlOf('explore'));
-    } else if (bare && e.key === '/') { e.preventDefault(); if (route()[0] !== 'apps') go(urlOf('apps')); }
+    } else if (bare && e.key === '/') { e.preventDefault(); const box = $('appq'); if (box) box.focus(); else go(urlOf('apps')); }
     // N: a new intent, for anyone signed in. U: a new entity, where the New Entity button is shown. Each does what its button in the
     // menu does
     else if (bare && !e.repeat && ME && e.key.toLowerCase() === 'n') { e.preventDefault(); composer(); }

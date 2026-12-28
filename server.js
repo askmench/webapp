@@ -489,7 +489,7 @@ const menuCount = require('./menucount')({
   tasks: async (site, me) => { const r = await tasks.list(site, me); if (!r || !Array.isArray(r.tasks)) return null;
     const away = new Set((r.spaces || []).filter(w => w.archived).map(w => w.handle.toLowerCase()));
     return r.tasks.filter(t => t.forMe && !t.archived && !(t.space && away.has(t.space.handle.toLowerCase())) && !t.done).length; },      // done: a status @CompletedTasks lists (apps/3897375.js)
-  apps: async (site, me) => { const r = await api.apps(site, me); return (r && r.apps ? r.apps : []).filter(a => a.status === 'live' && !a.hidden).length; },
+  apps: async (site, me) => appStore.count(site, me),                                      // Apps: every app its page lists, whatever it does
   allaiagents: async (site, me) => { const r = await agents.list(me, ''); return (r && r.agents ? r.agents : []).filter(a => (a.key && a.key.on) || (a.connections && a.connections.length)).length; },
   myprofile: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.intents WHERE creator = $1`, [me.id]))[0].n),
   // Connectors: every connection the member has, of every kind, as its page lists them
@@ -785,6 +785,8 @@ async function pathOf(key) {
   const w = pool ? (await legend().catch(() => null)) : null, word = w && w.words[key.toLowerCase()];
   return '/' + String(word ? word.handle : key).toLowerCase();
 }
+// where a member's connections stand, to every app and from every agent: a page of Apps (cnEvery, apps/3900164.page.js)
+const connectionsPage = async () => (await pathOf('apps')) + '/@' + (await pathOf('PMSConnections')).slice(1);
 // What the site says in its own words (words.js). Each text the page or the server writes itself is an entity on the
 // ledger, born with the text as its name, written by the site and listed under @Words by the part of the site it stands
 // in. They are written once, at the start, from the calls found in the sources. The page is then told only what has
@@ -1943,7 +1945,7 @@ const connectorTell = {
       const subject = yes ? Sx('SayYourRequestWasApproved1rk7', "{}: your request was approved", d.app.name) : Sx('SayYourRequestWasDeclined8vfp', "{}: your request was declined", d.app.name), lines = [yes
         ? Sx('SayApprovedYourRequestToConnectOnItsConnectorIs1qu4', "@{} approved your request to connect {} on {}. Its {connector} is being built: your {connection} @{} starts working once it is, with nothing more to do.", d.by.handle, d.app.name, site.name, a.connection)
         : Sx('SayDeclinedYourRequestToConnectOnYourConnection29rt', "@{} declined your request to connect {} on {}. Your {connection} @{} stays as it is and reads nothing. You can ask again from {Connectors}.", d.by.handle, d.app.name, site.name, a.connection),
-        '', Sx('SayYourConnections3sgj', "Your {connections}: {}", origin + (await pathOf('PMSImporter').catch(() => '/connectors')))];
+        '', Sx('SayYourConnections3sgj', "Your {connections}: {}", origin + (await connectionsPage().catch(() => '/connectors')))];
       try { await writeTo(a.id, { kind: 'requests', subject, text: lines.join('\n'), site }); } catch (e) { console.error('[pms] member ' + a.id + ' was not emailed the decision on @' + d.app.handle + ': ' + quiet(e)); }
     }
   } };
@@ -2037,7 +2039,9 @@ const USED_FOR = { twilio: ['texts'], AWS: ['email', 'files'], Paypal: ['payment
 const gifsFor = require('./apps/6293').pickerOf({ uses, pms }), gifsOn = async site => !!site && !!((await uses.of('GIPHY', site.id).catch(() => null)) || {}).conn;
 // the site as a page is told it: with what a connection of its own, or the home site's, lets an intent hold (paypal: this domain has a PayPal connection of its own, so its PayPal forms are offered)
 const siteSaid = async site => ({ ...site, paypal: await paypalOn(site).catch(() => false), gifs: await gifsOn(site).catch(() => false) });
-// For the Connectors page: which of an administrator's connections a site could use, and which this site uses now
+// What a member connected, as the page of an app and the list of every connection draw it; `only`: to one app alone
+const connectionsAt = async (site, me, req, only = '') => ({ ...(await pms.state(site, me, only)), where: cameAt(req), loops: me ? await loopsNaming(me).catch(() => ({})) : {}, uses: await usesSaid(site, me).catch(() => null) });
+// ...with which of an administrator's connections a site could use, and which this site uses now
 async function usesSaid(site, me) {
   if (!me || !ADMINS.has(Number(me.id))) return null;
   const out = {}, named = new Map((await loadSites().catch(() => [])).map(x => [Number(x.id), { handle: x.handle, name: x.name || x.handle }]));
@@ -2243,7 +2247,10 @@ const ai = require('./ai')({ pool, q, made, claims, pub, things, LIMITS, OPEN, G
   scores: async () => new Map((await models.index(null)).models.filter(x => x.score !== null && x.h).map(x => [String(x.h).toLowerCase(), x.score])),
   settings: async () => { const ids = new Set(await quietIds()), loop = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (loop) ids.add(loop); return ids; },      // (and @Loops: a loop is made by its member, never by an answer's own words)
   openBody: (row, me) => bodyFor(row, me) });      // a member's own connection to an AI app, and its answers
-const { appsOnIntent, opensOn, SCREENS, hasPage, shutTo: appShut, lookApps, ...appStore } = require('./apps/6287')({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q }); Object.assign(api, appStore);      // the App Store
+const { appsOnIntent, opensOn, SCREENS, hasPage, shutTo: appShut, lookApps, ...appStore } = require('./apps/6287')({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q,
+  parts: { services: (me, only) => pms.catalog(me, only), models: me => agents.tiles(me), skills: me => skills.list(me, 1200), loops: (me, app) => loopTiles(me, app),
+    connections: (site, me, handle, req) => connectionsAt(site, me, req, handle), model: (me, req, handle) => agents.list(me, whereOf(req), handle), acts: adapter => acts.listOf(adapter),
+    reads: async id => { const rows = await q(`SELECT ${CARD} FROM mench.intents p WHERE p.id = $1 AND ${OPEN.replace('$L', '$2')}`, [id, LIMITS]); return (await present(rows))[0] || null; } } }); Object.assign(api, { apps: appStore.apps });      // the App Store
 Object.assign(api, require('./apps/3541686.chats')({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api,
   made, pathOf, pool, present, q, quiet, reach, social, writeTo }));      // Messages: the chats of members
 const { firstSteps } = require('./apps/3901319')({ ai, api, q, social, trending });      // First Steps
@@ -2714,9 +2721,9 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 // Sign-in opens only once the site key is ready and every value on the ledger reads as it was written, so a half-prepared
 // ledger never looks like a lost code.
 const state = { ledger: false, ready: false, trouble: '', tries: 0 };
-const { loopLinks, loopsWork, loopPaused, loopBrief, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
+const { loopLinks, loopsWork, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
   loopNow, loopPause, loopNotebook, loopCheck, loopsStand, starts: loopStarts } = require('./apps/3904406.run')({ ALL_OF, DEV, HOME,
-  LEDGER, LIMITS, NAMED, acts, ai, asApp, beat, bodyFor, can: rights.can, checkout, claims, core, documents, emoji, holds, inNameOf, isFresh,
+  LEDGER, LIMITS, NAMED, acts, ai, asApp, beat, bodiesFor, bodyFor, can: rights.can, checkout, claims, core, documents, emoji, holds, inNameOf, isFresh,
   lookup, made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
   realPeople, social, state, stopping, tell: (me, what) => phone.tell(me.id, what), unassign, writeTo });      // Loops: how one runs
 // Settings that became ledger values:
@@ -3077,7 +3084,7 @@ function ticketed(req) {                                // null: no ticket · fa
 }
 const { API_LIMIT, keyOwner, keyList, keyMake, keyMember, keyDrop, apiMay, inner, apiNames, whereOf, cameAt, apiDocs, apiPage,
   apiRun, gateway, keysDo } = require('./apps/3901682.keys')({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys,
-  legend, made, mayEdit, pathOf, pool, q, quiet, readJson, state, tell: (...a) => tell(...a), tickets });      // the API: keys, and the gateway that answers /api/v1
+  legend, made, mayEdit, pathOf, connectionsPage, pool, q, quiet, readJson, state, tell: (...a) => tell(...a), tickets });      // the API: keys, and the gateway that answers /api/v1
 
 /* ---------- agents: signing one in (oauth.js), and /mcp, where it finds Mench among its tools (mcp.js) ---------- */
 // The All AI Agents app (apps/3467947.js): what its page shows, and the intents that say how to connect each agent.
@@ -3213,13 +3220,13 @@ async function connector(req, res, u, site) {
   if (req.method !== 'POST') {
     req.resume();
     // a person who opens the address in a browser is shown the page that says what it is for
-    if (req.method === 'GET' && /text\/html/.test(req.headers.accept || '')) { res.writeHead(302, { location: await pathOf('PMSImporter'), 'cache-control': 'no-store' }); return res.end(); }
+    if (req.method === 'GET' && /text\/html/.test(req.headers.accept || '')) { res.writeHead(302, { location: await connectionsPage(), 'cache-control': 'no-store' }); return res.end(); }
     return send(405, { jsonrpc: '2.0', error: { code: mcp.CODE.request, message: Sx('SayThisAddressTakesPOSTOneJSONRPCMessageInEachR9w2g', "This address takes POST: one JSON-RPC message in each request") } }, { allow: 'POST' });
   }
   const origin = req.headers.origin;
   if (origin !== undefined && !/^(null|https?:\/\/[A-Za-z0-9.\-:\[\]]{1,255})$/.test(String(origin))) { req.resume(); return send(403, { jsonrpc: '2.0', error: { code: mcp.CODE.request, message: Sx('SayThatOriginIsNotOneThisAddressAnswers', "That origin is not one this address answers") } }); }
   if (!pool || !state.ledger) { req.resume(); return send(503, { error: Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The {ledger} is not ready yet. Try again in a moment") }); }
-  const sent = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.authorization || ''), page = await pathOf('PMSImporter');      // where agents are connected (Connectors, AI Models)
+  const sent = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.authorization || ''), page = await connectionsPage();      // where agents are connected
   const wall = (error, say) => { req.resume(); return send(401, { error: say }, { 'www-authenticate': oauth.challenge(where, error, error ? say : '') }); };
   if (!sent) return wall('', Sx('SaySignInToUseMenchHereAnAgentIsConnectedAt6kyg', "Sign in to use {Mench} here. {An agent} is connected at {}", '' + where + page));
   // agents reach this address from servers many members share, so a key that is known is never held up by the unknown ones the same address sent
@@ -3415,7 +3422,7 @@ const READS = new Map(Object.entries({
       ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null),
       kept: await keeps.of(me).catch(() => ({})), writes: await newIntent.who(me).catch(() => ''), autos: me.viaKey ? [] : await ai.writingFeatures(me).catch(() => []) } : me }),
     legend: async (site, me, arg) => { const l = await legend(); return arg('menus') ? l : { ...l, tree: legendHeld.trees || l.tree }; },      // (a page that asks without `menus` draws its menus from whole trees)
-    ledger: () => api.ledger(), stats: () => api.stats(), chains: (site, me, arg) => api.chains(site, me, arg), apps: (site, me) => api.apps(site, me), forest: site => api.forest(site),
+    ledger: () => api.ledger(), stats: () => api.stats(), chains: (site, me, arg) => api.chains(site, me, arg), apps: (site, me, arg, rest, req) => rest.length ? appStore.one(site, me, decodeURIComponent(rest[0]), req) : appStore.store(site, me), forest: site => api.forest(site),
     menucounts: async (site, me, arg) => onSite(me) ? menuCount.read(site, me, arg('for'), arg('day'), { said: !!arg('said') }) : { counts: {} },      // the left menu's numbers, for the entries the page drew
     widgets: (site, me) => widgetsFor(site, me), fonts: () => fonts.offered(), testcases: (site, me, arg) => testCases(me, arg('fresh') === '1'), background: (site, me) => backgroundOf(me),
     fork: async (site, me) => {                                           // what the basic Mench holds, and where the code is. Whoever may make a fork inside this database is also told the forks it holds and the domains one can launch on
@@ -3456,7 +3463,7 @@ const READS = new Map(Object.entries({
     keys: async (site, me) => { if (!onSite(me)) return { ok: true, keys: [], most: MAY.keys, signin: true }; const r = await keyList(me); return { ...r, keys: r.keys.filter(k => !k.via) }; },      // the keys made by hand; an agent's connections are on All AI Agents
     apidocs: (site, me, arg, rest, req) => apiPage(req, site),
     // connections (apps/3900164.js)
-    pms: async (site, me, arg, rest, req) => ({ ...(await pms.state(site, me)), where: cameAt(req), loops: me ? await loopsNaming(me).catch(() => ({})) : {}, uses: await usesSaid(site, me).catch(() => null) }),
+    pms: (site, me, arg, rest, req) => connectionsAt(site, me, req, /^(\*|[A-Za-z0-9_]{1,60})$/.test(arg('app') || '') ? arg('app') : ''),
     'pms/customaudit': (site, me, arg) => pms.auditCustom(site, me, arg('listing'), false), 'pms/customfields': (site, me, arg) => pms.customFields(site, me, arg('connection')), 'pms/licensefields': (site, me, arg) => pms.licenseFields(site, me, arg('connection')),
     'pms/report': (site, me, arg) => pms.report(site, me, arg('connection')), 'pms/objects': (site, me, arg) => pms.objects(site, me, arg('connection'), arg('kind'), arg('skip')), 'pms/occupancy': (site, me, arg) => pms.occupancy(site, me, some(arg, 'tag', 'syncing', 'fresh')),
     'pms/companies': (site, me, arg) => pms.companies(site, me, arg('q'))
@@ -3480,7 +3487,7 @@ const READS = new Map(Object.entries({
     // Payroll opens on the member's own history and reimbursements (view=mine); its form's data (view=form); whoever runs a space, its payroll
     payroll: (site, me, arg) => arg('view') === 'mine' ? payroll.history(me, some(arg, 'space', 'page')) : arg('view') === 'form' ? payroll.reimburseForm(me, some(arg, 'space')) : payroll.page(me, some(arg, 'space', 'start', 'end')),
     geniebilling: (site, me, arg) => genieBilling.overview(site, me, some(arg, 'company')), 'geniebilling/would': (site, me, arg) => genieBilling.would(site, me, some(arg, 'from', 'to')),
-    loops: (site, me) => loopsOf(me), 'loops/views': (site, me, arg) => loopViewsOf(me, arg('loop'), arg('only'), arg('before')), 'loops/of': (site, me, arg) => loopsOfApp(me, arg('app')),
+    loops: (site, me, arg) => loopsOf(me, arg('of') || ''), 'loops/views': (site, me, arg) => loopViewsOf(me, arg('loop'), arg('only'), arg('before')), 'loops/of': (site, me, arg) => loopsOfApp(me, arg('app')),
     contextserver: async (site, me, arg) => arg('give') ? told(ctxServer.give(site, me, { for: arg('for') || '', about: arg('about') || '', key: arg('key') || '' })) : me.viaKey ? { signin: true } : arg('works') ? ctxServer.works(me) : ctxServer.page(site, me, { key: arg('key') || 0 })      // what a key of the member is given (give=1), or the member's own page
   },
   here: {
@@ -3489,7 +3496,7 @@ const READS = new Map(Object.entries({
     shareresults: (site, me) => shareApp.page(site, me),
     modelarena: (site, me, arg) => told(arenaApp.page(site, me, arg('intent'))), distill: (site, me, arg) => told(distillApp.page(site, me, arg('intent') || '', arg('of') || '')), knowledgesources: (site, me, arg) => told(knowledge.page(site, me, some(arg, 'of'))), customagents: (site, me) => ai.agents.page(site, me),
     duplicatecontacts: (site, me, arg) => dupes.page(site, me, some(arg, 'later')), domains: async (site, me, arg) => arg('look') !== null ? domainLook(me, arg('look')) : { ...(await domains.page(me)), kinds: await domainKinds() }, supplyorders: (site, me, arg) => supplyOrders.page(me, some(arg, 'space')), directrentals: (site, me, arg) => directRentals.page(me, some(arg, 'day')), 'listings/mapping': (site, me) => mapping.page(me),
-    skills: (site, me, arg) => told(skills.page(me, some(arg, 'space'))), unassign: (site, me) => unassign.page(me), genieai: (site, me, arg) => told(genie.page(me, some(arg, 'space', 'chat'))), 'genieai/stays': (site, me, arg) => told(genie.stays(me, some(arg, 'listing'))),
+    skills: (site, me) => told(skills.list(me)), unassign: (site, me) => unassign.page(me), genieai: (site, me, arg) => told(genie.page(me, some(arg, 'space', 'chat'))), 'genieai/stays': (site, me, arg) => told(genie.stays(me, some(arg, 'listing'))),
     'pms/mailback': (site, me, arg) => mailBackOf(me, arg('connection')),      // whether Amazon keeps the addresses that bounce, on the line of the connection email goes through
     'genieai/facts': (site, me, arg) => told(genie.known(me, some(arg, 'listing', 'stay'))), 'genieai/tells': (site, me, arg) => told(genie.tells(site, me, some(arg, 'space')))
   },
@@ -3887,7 +3894,8 @@ const serve = async (req, res) => {
           if (ours) { res.writeHead(302, { location: from + '/api/pms/oauth?' + new URLSearchParams({ ...(arg('code') ? { code: arg('code') } : {}), ...(arg('error') ? { error: arg('error') } : {}), state: arg('state'), via: '1' }).toString(), 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); return res.end(); }
         }
         const back = await pms.oauthBack(site, me, { code: arg('code'), state: arg('state'), error: arg('error') }).catch(e => { console.error('[pms] ' + quiet(e)); return { ok: false, say: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment"), connection: '' }; });
-        res.writeHead(302, { location: (await pathOf('PMSImporter')) + '?signed=' + encodeURIComponent(String(back.connection || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 80)), 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });      // what came of it is said with the list of connections, not in the address
+        const plainly = h => String(h || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 80);
+        res.writeHead(302, { location: await pathOf('apps') + '/@' + (plainly(back.app) || (await pathOf('PMSConnections')).slice(1)) + '?signed=' + plainly(back.connection), 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });      // to the page of the app it is to, where what came of it is said, and not in the address
         return res.end();
       }
       return json(res, ...(await readAt(url === '/ledger.json' ? 'ledger' : url.slice(5), site, me, arg, req)));      // (see READS)

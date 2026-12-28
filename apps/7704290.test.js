@@ -130,22 +130,24 @@ t('every intent that references @Skill or @Skills on a line of its own is a skil
   assert.ok(by.LateCheckout.limited && !by.StrangerSkill.limited);
 });
 t('what the site works by is listed whole: what an administrator wrote, and what the site wrote in its own name', async () => {
-  const { a } = app({ core: true }), r = await a.page(ME, { space: 'MENCH' });
-  assert.ok(r.core && r.space === 'MENCH');
-  assert.deepStrictEqual(r.skills.map(s => [s.tag, s.by.handle]), [['GoOnWithATalk', 'MENCH'], ['AnswerInIdeas', 'Shervin']], 'and nobody else\'s');
+  const { a } = app({ core: true }), r = await a.list(ME), core = r.skills.filter(s => s.core);
+  assert.deepStrictEqual(core.map(s => [s.tag, s.by.handle, s.in]), [['GoOnWithATalk', 'MENCH', ['MENCH']], ['AnswerInIdeas', 'Shervin', ['MENCH']]], 'and nobody else\'s');
+  assert.deepStrictEqual(r.spaces.map(p => [p.handle, !!p.core]), [['Superhost', false], ['MENCH', true]]); assert.ok(r.skills.length > core.length, 'beside those of the member\'s own spaces');
+  assert.strictEqual(await a.count(ME), 3, 'and not counted among theirs');
 });
-t('the page of a space: its skills in force and what its own people wrote, never a stranger\'s or another space\'s', async () => {
-  const { a } = app(), r = await a.page(ME, {});
-  assert.strictEqual(r.space, 'Superhost'); assert.deepStrictEqual(r.spaces, [{ handle: 'Superhost', name: 'Superhost Management', cover: '', runs: true }]);
+t('the skills a member reads: those in force in their spaces and what the spaces\' own people wrote, never a stranger\'s or another space\'s', async () => {
+  const { a } = app(), r = await a.list(ME);
+  assert.deepStrictEqual(r.spaces, [{ handle: 'Superhost', name: 'Superhost Management', cover: '', runs: true }]);
   assert.deepStrictEqual(r.skills.map(s => s.tag), ['HelperIdea', 'S3d19ce333b2a7e', 'LateCheckoutRoom', 'LateCheckout']);
   const by = Object.fromEntries(r.skills.map(s => [s.tag, s]));
   assert.deepStrictEqual({ name: by.LateCheckout.name, when: by.LateCheckout.when, how: by.LateCheckout.how, every: by.LateCheckout.every }, { name: 'Late checkout', when: 'A guest asks to leave later.', how: 'Until 1 pm it is free.', every: true });
-  assert.deepStrictEqual(by.LateCheckoutRoom.listings, ['Sa']); assert.strictEqual(by.LateCheckoutRoom.under, 'LateCheckout');
+  assert.deepStrictEqual(by.LateCheckoutRoom.listings, ['Sa']); assert.deepStrictEqual([by.LateCheckoutRoom.under, by.LateCheckoutRoom.place], ['LateCheckout', 0]); assert.ok(r.skills.every(s => s.in.join() === 'Superhost' && !s.core));
+  assert.deepStrictEqual(r.listings.map(l => [l.h, l.in]), LISTINGS.map(l => [l.h, ['Superhost']]), 'the listings a skill can be for, each once, with the spaces they are in');
   assert.deepStrictEqual(by.S3d19ce333b2a7e.by, { connection: 'Guesty Canada', folder: 'Vancouver Rentals', language: 'en' });
   assert.strictEqual(by.S3d19ce333b2a7e.how, 'Unplug it for 30 seconds.');
   assert.strictEqual(by.HelperIdea.waits, true, 'a member who does not run the space: listed, not in force');
   assert.ok(!by.LateCheckout.waits && by.LateCheckout.mine);
-  assert.deepStrictEqual(r.can, { add: true }); assert.strictEqual(r.kind.handle, 'Skill');
+  assert.strictEqual(r.kind.handle, 'Skill');
   assert.strictEqual(await a.count(ME), 3, 'the number in the menu: the ones in force');
 });
 t('what Genie answers by for a space: the skills in force, each read, with the properties it applies to', async () => {
@@ -159,14 +161,18 @@ t('only a space whose connections bring in a property Genie is on for is offered
   assert.deepStrictEqual((await a.spacesOf(ME)).map(p => p.handle), ['Superhost'], 'Empty has no connection');
   const none = app({ choices: { rows: [] } });
   assert.deepStrictEqual(await none.a.spacesOf(ME), []);
-  assert.deepStrictEqual((await none.a.page(ME, {})).skills, []);
+  assert.deepStrictEqual((await none.a.list(ME)).skills, []);
   const reading = app({ choices: null });
   assert.deepStrictEqual((await reading.a.spacesOf(ME)).map(p => p.handle), ['Superhost']);
-  assert.strictEqual((await reading.a.page(ME, {})).loading, true);
+  assert.strictEqual((await reading.a.list(ME)).loading, true);
+});
+t('whoever asks for more than the skills waits for the listings no longer than they say', async () => {
+  const { a } = app({ choices: new Promise(() => {}) }), r = await a.list(ME, 20);
+  assert.strictEqual(r.loading, true); assert.deepStrictEqual(r.skills.map(s => s.tag), ['HelperIdea', 'S3d19ce333b2a7e', 'LateCheckoutRoom', 'LateCheckout']);
 });
 t('a member who does not run the space reads its skills and adds none', async () => {
-  const { a, wrote } = app({ me: HELPER }), r = await a.page(HELPER, {});
-  assert.deepStrictEqual(r.can, { add: false });
+  const { a, wrote } = app({ me: HELPER }), r = await a.list(HELPER);
+  assert.deepStrictEqual(r.spaces.map(p => p.runs), [false]);
   assert.deepStrictEqual(r.skills.map(s => s.tag), ['HelperIdea', 'S3d19ce333b2a7e', 'LateCheckoutRoom', 'LateCheckout']);
   await refused(a.add('site', HELPER, { space: 'Superhost', name: 'Parking', how: 'Park anywhere.' }), /only whoever runs Superhost Management adds one/);
   assert.strictEqual(wrote.length, 0);
@@ -195,25 +201,24 @@ t('what is refused: nobody signed in, a key, a space that is not theirs, no name
   await refused(a.add('site', ME, { ...ok, name: 'x'.repeat(MOST.name + 1) }), /The name is too long/);
   await refused(a.add('site', ME, { ...ok, how: 'x'.repeat(MOST.how + 1) }), /too long/);
   assert.strictEqual(wrote.length, 0);
-  assert.deepStrictEqual(await a.page(null), { signin: true });
+  assert.deepStrictEqual(await a.list(null), { signin: true });
 });
 
-t('tags (Shervin, 18 December 2026): what a skill is about, never its kind, space, properties, limits or a connection\'s fields; a saved reply\'s folder too', async () => {
+t('tags: what a skill is about, never its kind, space, properties, limits or a connection\'s fields; a saved reply\'s folder too', async () => {
   assert.deepStrictEqual(make.tagsOf({ names: [LOOPS, PAYROLL, 1, SPACE, 3], limits: [1], spaces: [SPACE], listings: [3] }), [LOOPS, PAYROLL]);
   assert.deepStrictEqual(make.tagsOf({ names: [FOLDER, LANG, 700], limits: [CONN] }, new Set([FOLDER, LANG])), [700]);
   assert.deepStrictEqual(make.tagsOf({ names: [LOOPS, 1], mentions: [LOOPS] }), [LOOPS], 'a member who saved or liked it is no tag');
-  const { a } = app({ loop: true }), r = await a.page(ME, {}), by = Object.fromEntries(r.skills.map(s => [s.tag, s]));
+  const { a } = app({ loop: true }), r = await a.list(ME), by = Object.fromEntries(r.skills.map(s => [s.tag, s]));
   assert.deepStrictEqual(by.NextPayroll.tags, ['@Loops', '@Payroll']); assert.strictEqual(by.NextPayroll.loop, true);
   assert.ok(by.S3d19ce333b2a7e.tags.includes('f:Vancouver Rentals'), 'the folder the saved reply came in');
   assert.ok(!by.LateCheckout.tags.length && !by.LateCheckout.loop, 'a skill that names only its space and its kind has no tag');
   assert.deepStrictEqual(r.tags.map(x => [x.key, x.count]).filter(([k]) => ['@Loops', '@Payroll', 'f:Vancouver Rentals'].includes(k)), [['@Loops', 1], ['@Payroll', 1], ['f:Vancouver Rentals', 1]]);
   assert.strictEqual(r.tags.find(x => x.key === '@Loops').name, 'Loops'); assert.strictEqual(r.tags.find(x => x.key === 'f:Vancouver Rentals').folder, true);
-  assert.strictEqual(r.loopTag, '@Loops');
 });
 t('a loop that is a skill is listed, and Genie never answers a guest by it', async () => {
   const { a } = app({ loop: true }), [p] = await a.spacesOf(ME), list = await a.forSpace(p, LISTINGS);
   assert.ok(!list.some(s => s.hashtag === 'NextPayroll'), 'Genie leaves out a skill that references @Loops');
   assert.deepStrictEqual(list.map(s => s.hashtag), ['S3d19ce333b2a7e', 'LateCheckoutRoom', 'LateCheckout']);
-  assert.ok((await a.page(ME, {})).skills.some(s => s.tag === 'NextPayroll'), 'the Skills page lists it');
+  assert.ok((await a.list(ME)).skills.some(s => s.tag === 'NextPayroll' && s.loop), 'and it is among the skills all the same');
 });
 Promise.all(waiting).then(() => console.log('skills: ' + passed + ' passed'));
