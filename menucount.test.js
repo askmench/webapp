@@ -79,7 +79,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   });
   await test('every door that writes has the numbers counted anew, but for what is only seen, or asked for while writing', () => {
     const names = (code, from) => [...code.slice(code.indexOf(from), code.indexOf(']', code.indexOf(from))).matchAll(/'([^']+)'/g)].map(m => m[1]), still = [...names(server, 'const UNSAID = new Set(['), ...names(server, 'const STILL = new Set([')];      // (each is a door: doors.test.js)
-    assert.ok(still.length > 8 && !still.some(k => ['act', 'react', 'intents', 'messages', 'tasks', 'spaces', 'manage', 'mymenu', 'vault'].includes(k)));
+    assert.ok(still.length > 8 && !still.some(k => ['act', 'react', 'intents', 'messages', 'tasks', 'spaces', 'manage', 'leftmenu', 'pins', 'vault'].includes(k)));
     assert.ok(/!STILL\.has\(door\.name\)[^\n]*countAnew\(me\)/.test(server) && /function countAnew\(me\) \{[^\n]* menuCount\.wrote\(me\);/.test(server));
     const page = fs.readFileSync(path.join(__dirname, 'page', 'start.js'), 'utf8'), list = names(page, 'const STILL = new Set(['); assert.ok(list.length > 5); assert.deepStrictEqual(list.filter(k => !still.includes(k)), [], 'the page does not ask after it, and the server counts anew');
     assert.ok(/if \(!STILL\.has\(path\)\) menuNums\(\);/.test(page), 'a page no longer asks for its numbers after what it writes');
