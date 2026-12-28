@@ -36,22 +36,23 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
   // Only tasks: `only` 'tasks' keeps the events that are tasks, the intents that reference @todo, as the calendar already
   // marks them. The link is @TaskCalendar under @tasks; its number is this count's upcoming.
   // And only the member's own open ones: given to them, not done, not put away, as Tasks itself says it (apps/3897375.js,
-  // mineOpen). The number and what opens behind it are one question.
+  // mineOpen). The number and what opens behind it are one question. One is overdue when the day it is due is past, as Tasks
+  // says it: one that could start earlier and is due on no day is neither overdue nor still to come.
   const ONLY = ['tasks'];
   const taskOf = (col, at) => `EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = ${col} AND t.entity_in = ${at} AND t.entity_out IS NULL AND t.intent_out IS NULL)`;
   // How many events the member has: all of them, those not yet over on their day, and those that are
   async function counts(site, me, today, only) {
     if (!me) return { all: 0, upcoming: 0, past: 0 };
     only = ONLY.includes(only) ? only : '';
-    const todo = only === 'tasks' ? await born.idOf(q, 'todo') : 0;
-    if (only === 'tasks' && !todo) return { all: 0, upcoming: 0, past: 0 };
+    const { todo = 0, duedate = 0 } = only ? await born.idsOf(q, ['todo', 'DueDate']) : {};
+    if (only && !todo) return { all: 0, upcoming: 0, past: 0 };
     const own = todo ? await mineOpen('p.id', '$1') : '';
     // (only tasks: the dated links are kept to those of tasks before they are grouped, which is most of what it costs)
-    const [c] = await q(`WITH d AS (SELECT l.intent_in AS id, max(left(l.value, 10)) AS last FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in IS NOT NULL AND ${DATED}${todo ? ' AND ' + taskOf('l.intent_in', '$5') : ''} GROUP BY l.intent_in)
-      SELECT count(*)::int AS all, count(*) FILTER (WHERE d.last >= $4)::int AS upcoming FROM d JOIN mench.intents p ON p.id = d.id
-      WHERE ${BEARS()}${own ? ' AND ' + own : ''}`, [me.id, MARKS(), LIMITS, dayOf(today), ...(todo ? [todo] : [])]);
-    const e = events && !only ? await events.counts(me, dayOf(today)) : { all: 0, upcoming: 0 }, all = c.all + e.all, upcoming = c.upcoming + e.upcoming;
-    return { all, upcoming, past: all - upcoming };
+    const [c] = await q(`WITH d AS (SELECT l.intent_in AS id, max(left(l.value, 10)) AS last${todo ? ', max(left(l.value, 10)) FILTER (WHERE l.entity_in = $6) AS due' : ''} FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in IS NOT NULL AND ${DATED}${todo ? ' AND ' + taskOf('l.intent_in', '$5') : ''} GROUP BY l.intent_in)
+      SELECT count(*)::int AS all, count(*) FILTER (WHERE d.last >= $4${todo ? ' AND coalesce(d.due, $4) >= $4' : ''})::int AS upcoming, count(*) FILTER (WHERE ${todo ? 'd.due' : 'd.last'} < $4)::int AS past FROM d JOIN mench.intents p ON p.id = d.id
+      WHERE ${BEARS()}${own ? ' AND ' + own : ''}`, [me.id, MARKS(), LIMITS, dayOf(today), ...(todo ? [todo, duedate || 0] : [])]);
+    const e = events && !only ? await events.counts(me, dayOf(today)) : { all: 0, upcoming: 0 };
+    return { all: c.all + e.all, upcoming: c.upcoming + e.upcoming, past: c.past + e.all - e.upcoming };
   }
 
   // A member's calendar settings: { weekStart, opens, hour12, weekends, dayFrom, past, written, weekNumbers, chosen: { setting: choice } }, each by what the
@@ -86,14 +87,14 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
     show = SHOWS.includes(show) ? show : 'all'; today = dayOf(today);
     if (!DAY.test(from || '') || !DAY.test(to || '') || from > to) throw new Say(Sx('SayARangeIsTwoDatesTheFirstNotAfterTheSecond3mga', "A range is two dates, the first not after the second"));
     if ((new Date(to) - new Date(from)) / 86400000 > 120) throw new Say(Sx('SayACalendarReadsAtMostFourMonthsAtATime', "{A calendar} reads at most four months at a time"));
-    const todo = await born.idOf(q, 'todo'), own = only === 'tasks' ? await mineOpen('p.id', '$1') : '';
+    const { todo = 0, duedate = 0 } = await born.idsOf(q, ['todo', 'DueDate']), own = only ? await mineOpen('p.id', '$1') : '';
     const plain = await q(`SELECT l.id, l.intent_in, l.value, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in JOIN mench.entities u ON u.id = l.entity_in
-      WHERE ${DATED} AND left(l.value, 10) >= $4 AND left(l.value, 10) <= $5 AND ${BEARS()}${only === 'tasks' ? ' AND ' +
+      WHERE ${DATED} AND left(l.value, 10) >= $4 AND left(l.value, 10) <= $5 AND ${BEARS()}${only ? ' AND ' +
       taskOf('l.intent_in', '$6') : ''}${own ? ' AND ' + own : ''}`,
-      [me.id, MARKS(), LIMITS, from, to, ...(only === 'tasks' ? [todo || 0] : [])]);
-    // each event's last day, read over all its dates and not only those in this range: that is what says whether it is over
-    const lastOf = new Map((plain.length ? await q(`SELECT l.intent_in, max(left(l.value, 10)) AS last FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = ANY($1::bigint[]) AND ${DATED} GROUP BY l.intent_in`, [[...new Set(plain.map(r => N(r.intent_in)))]]) : []).map(r => [N(r.intent_in), r.last]));
-    const overOf = r => (lastOf.get(N(r.intent_in)) || '') < today;
+      [me.id, MARKS(), LIMITS, from, to, ...(only ? [todo || 0] : [])]);
+    // each event's last day, read over all its dates and not only those in this range: that is what says whether it is over; of the tasks alone, the day it is due
+    const lastOf = new Map((plain.length ? await q(`SELECT l.intent_in, max(left(l.value, 10)) AS last FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = ANY($1::bigint[]) AND ${DATED}${only ? ' AND l.entity_in = $2' : ''} GROUP BY l.intent_in`, [[...new Set(plain.map(r => N(r.intent_in)))], ...(only ? [duedate || 0] : [])]) : []).map(r => [N(r.intent_in), r.last]));
+    const overOf = r => (lastOf.get(N(r.intent_in)) || today) < today;
     const keeps = r => mark || show === 'all' || !overOf(r) === (show === 'upcoming');
     const dated = [];
     for (const r of plain) { const d = dateOf(r.value); if (d && keeps(r)) dated.push({ ...r, ...d, over: overOf(r) }); }

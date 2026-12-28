@@ -4470,6 +4470,7 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .rttab tbody th:has(.rtfix), .rttab tbody th:has(.rtat) { min-width: 340px; }
 /* The loops that work on the app in front */
 .loopbar { display: flex; gap: 8px; align-items: baseline; margin: 0 16px 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); font-size: 13.5px; color: var(--muted); }
+.apptabs + .loopbar { margin-top: 12px; }
 .loopbar > i, .loopbar > svg, .loopbar > img { flex: none; }
 .loopbar a { color: var(--ink); font-weight: 600; }
 .loopbar small { color: var(--muted); font-size: 12.5px; }
