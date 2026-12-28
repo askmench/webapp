@@ -35,8 +35,12 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // Claude Code, which writes a connector down once somebody approved one
+    { handle: 'ClaudeCode', name: 'Claude Code', cover: 'https://icons.duckduckgo.com/ip3/claude.ai.ico', under: [['CodingApps', 13]], bio: 'Builds {connectors} for {Mench}. Once a request in {Connectors} is approved, a scheduled task of yours at Claude Code finds out how that {app} is asked, and writes its {connector} down. You look at it, and at where its key goes, before anybody uses it. It works on your own plan at Claude.' },
   ],
   /** @type {any[][]} */ links: [
+    // what Claude Code asks for, and where its task is made
+    ['ClaudeCode', 'PMSDomain', 1, 'Fire URL\nOpen the task, then Edit. It stands in the Trigger row, under API.'], ['ClaudeCode', 'PMSPersonalToken', 2, 'Token\nShown once, as you press Create.'], ['WhereAKeyIsMade', 'ClaudeCode', null, 'https://claude.ai/code/routines', ''],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
