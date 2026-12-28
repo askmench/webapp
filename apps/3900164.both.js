@@ -17,6 +17,11 @@ const plain = v => String(v ?? '').replace(/[\s\u2060\u200b]+/g, ' ').replace(/(
 
 /** What the app holds in the fields of a change that somebody changed there since: { field: what it holds }. Pure */
 const elsewhere = (ch, held) => Object.fromEntries(Object.entries(ch.set || {}).map(([k, to]) => [k, say((held || {})[k]), String((ch.from || {})[k] ?? ''), String(to)]).filter(([, is, from, to]) => is !== from && is !== to).map(([k, is]) => [k, is]));
+/** The fields of a change the app still holds as they were, though it said that it took it: some answer yes to what they pass over. Pure */
+const unmoved = (ch, held) => Object.keys(ch.set || {}).filter(k => { const is = say((held || {})[k]), to = String(ch.set[k]); return is === String((ch.from || {})[k] ?? '') && !same(is, to); });
+const same = (a, b) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim() || (a !== '' && b !== '' && N(a) === N(b));      // (90.0 is 90, and a blank more is no other text)
+/** A change of these fields of it alone. Pure */
+const part = (ch, keys) => ({ ...ch, set: Object.fromEntries(keys.map(k => [k, ch.set[k]])), from: Object.fromEntries(keys.map(k => [k, (ch.from || {})[k] ?? ''])) });
 /** What is left to send of a change once its member chose: { set, from }. Pure */
 const chosen = (ch, mine) => { const set = { ...ch.set }, from = { ...ch.from }; for (const [k, is] of Object.entries(ch.both || {})) if (mine) from[k] = is; else { delete set[k]; delete from[k]; } return { set, from }; };
 
@@ -50,4 +55,4 @@ module.exports = ({ q, write, changes, engine, entitiesSaid, task, send, moved, 
   }
   return { ask, decide };
 };
-Object.assign(module.exports, { elsewhere, chosen, plain });
+Object.assign(module.exports, { elsewhere, unmoved, part, chosen, plain });

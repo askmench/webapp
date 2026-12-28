@@ -189,7 +189,15 @@ function stub(c, routes) {
     assert.strictEqual(sent[0].method, 'PUT');
     assert.ok(/\/listings\/abc$/.test(sent[0].url));
     assert.deepStrictEqual(sent[0].body, { title: 'New', publicDescription: { summary: '' }, defaultCheckInTime: '16:00', prices: { cleaningFee: 119.5 }, terms: { minNights: 3 } });      // only what Guesty takes: a field it does not is left out
-    assert.strictEqual(g.writes.Listings.fields.length, 18);
+    assert.strictEqual(g.writes.Listings.fields.length, 22);
+    // an address goes to where Guesty keeps it with its place on the map, asked for anew. The unit stays, and what is shown before a booking follows only where it was the same address
+    const place = (full, lat, more = {}) => ({ full, street: 'Ash Street', city: 'Vancouver', location: { lat, lng: -123 }, ...more }), moved = async (was, found, set = { Address: '12 Ash Street', Nickname: 'Ash' }) => { const did = [];
+      const m = guesty({ now: c.now, sleep: c.sleep, fetch: async (url, o = {}) => { const p = new URL(url).pathname.replace('/v1', ''), how = o.method || 'GET'; if (how !== 'GET' && p !== '/address/geocode') did.push([p, JSON.parse(o.body)]); return { status: 200, headers: { get: () => null }, text: async () => JSON.stringify(p === '/address/geocode' ? { address: found } : how === 'GET' ? was : {}) }; } });
+      await m.writes.Listings.send(m.open({ lane: 'at', token: 't' }), 'l1', set); return did; };
+    const next = place('12 Ash Street', 50, { zipcode: 'V5Y', apartment: '4B' }), was = place('10 Ash Street', 49, { zipcode: 'V5Z', apartment: '4B' }), found = place('12 Ash St, Vancouver, Canada', 50, { zipcode: 'V5Y', state: null });
+    assert.deepStrictEqual(await moved({ address: was, publishedAddress: was, isPublishedAddressEnabled: true }, found), [['/address/l1/update', { address: next, publishedAddress: next, isPublishedAddressEnabled: true }], ['/listings/l1', { nickname: 'Ash' }]]);
+    assert.deepStrictEqual((await moved({ address: was, publishedAddress: place('Near the park', 48) }, found, { Address: '12 Ash Street' }))[0][1], { address: next, publishedAddress: place('Near the park', 48), isPublishedAddressEnabled: false });
+    await assert.rejects(moved({ address: was }, { full: 'x' }), e => e.status === 400, 'no such place: nothing is sent');
     const secret = 'whsec_' + Buffer.from('a key of this address alone').toString('base64'), raw = JSON.stringify({ event: 'reservation.updated.v2', data: { reservationId: 'r1', confirmationCode: 'HM1', createdAt: '2026-01-01T00:00:00.000Z' } });
     const sign = (id, stamp, body, key = secret) => 'v1,' + crypto.createHmac('sha256', Buffer.from(key.replace(/^whsec_/, ''), 'base64')).update(id + '.' + stamp + '.' + body).digest('base64');
     const stamp = String(Math.floor(c.now() / 1000));

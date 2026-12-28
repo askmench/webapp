@@ -629,10 +629,18 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
 
   /* ---------- both ways: what Mench changes at Guesty, and what Guesty tells Mench ---------- */
   // What may be changed at Guesty from Mench. For a listing: the fields his own sheet has changed there for years (title,
-  // summary, check-in and check-out time, occupancy, size, cleaning fee, deposit, shortest and longest stay) and the rest
-  // of its public description, which Guesty's API lists. [what it is, whether it must hold something]; where it sits in Guesty's listing is where it is read (F)
-  const LISTING_WRITES = { Title: ['words', true], Nickname: ['words', true], Summary: ['words'], Space: ['words'], GuestAccess: ['words'], Neighborhood: ['words'], Transit: ['words'], ListingNotes: ['words'], HouseRules: ['words'], GuestInteraction: ['words'],
-    CheckInTime: ['time', true], CheckOutTime: ['time', true], Accommodates: ['whole', true], Area: ['number', true], CleaningFee: ['number', true], SecurityDeposit: ['number', true], MinNights: ['whole', true], MaxNights: ['whole', true] };
+  // summary, check-in and check-out time, occupancy, size, cleaning fee, deposit, shortest and longest stay), the rest
+  // of its public description and what its cleaners are told, which Guesty's API lists, two more of its fees, and its address. [what it is, whether it must hold something]; where it sits in Guesty's listing is where it is read (F)
+  const LISTING_WRITES = { Title: ['words', true], Nickname: ['words', true], Address: ['words', true], Summary: ['words'], Space: ['words'], GuestAccess: ['words'], Neighborhood: ['words'], Transit: ['words'], ListingNotes: ['words'], HouseRules: ['words'], GuestInteraction: ['words'], CleaningInstructions: ['words'],
+    CheckInTime: ['time', true], CheckOutTime: ['time', true], Accommodates: ['whole', true], Area: ['number', true], CleaningFee: ['number', true], SecurityDeposit: ['number', true], ExtraPersonFee: ['number', true], GuestsIncluded: ['whole', true], MinNights: ['whole', true], MaxNights: ['whole', true] };
+  /* An address is changed by itself, since Guesty keeps it with its place on the map and takes neither without the other. It is asked where the new words are, so the pin follows them, and what else the address says (the unit, the
+     floor) stays. What is shown of it before a booking follows where it was the same address, and stays where it was another */
+  async function moves(c, id, full) {
+    const at = '/address/' + encodeURIComponent(id), was = await c.get(at) || {}, found = (await c.send('POST', '/address/geocode', { address: { full }, publishedAddress: { full } }) || {}).address, on = a => !!(a && a.location && Number.isFinite(a.location.lat) && Number.isFinite(a.location.lng));
+    if (!on(was.address) || !on(found)) throw new PmsError(Sx('SayGuestyDoesNotFindThatAddressOnTheMap', "{Guesty} does not find that address on the map"), { kind: 'error', status: 400 });
+    const said = Object.fromEntries(Object.entries(found).filter(([, v]) => v !== null && v !== '')), next = { ...was.address, ...said, full, ...(was.address.searchable ? { searchable: full } : {}) }, shown = was.publishedAddress, other = on(shown) && shown.full !== was.address.full;
+    await c.send('PUT', at + '/update', { address: next, publishedAddress: other ? shown : { ...shown, ...next }, isPublishedAddressEnabled: !!was.isPublishedAddressEnabled });
+  }
   const put = (o, path, v) => { const ks = path.split('.'); let at = o; for (const k of ks.slice(0, -1)) at = at[k] = at[k] || {}; at[ks[ks.length - 1]] = v; };
   const oneListing = async (c, ctx, id) => {                   // one listing, with what a whole import reads of it: the same fields, and its custom fields when they are brought in
     const l = await c.get('/listings/' + encodeURIComponent(id), { fields: LISTING_FIELDS() });
@@ -649,8 +657,9 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const writes = { Listings: {
     fields: Object.entries(LISTING_WRITES).map(([key, [is, must]]) => ({ key, is, must: !!must })),
     // set: { a field's key → its new value, as text }; an empty description is taken back. What Guesty holds afterwards is read again (`read`), never assumed
-    send: async (c, id, set) => {
+    send: async (c, id, { Address, ...set }) => {
       const body = {};
+      if (Address) await moves(c, id, Address);      // (first: where Guesty finds no such place, nothing of the change is sent)
       for (const [key, v] of Object.entries(set)) { const w = LISTING_WRITES[key], at = w && F.name('listing', key); if (at) put(body, at, w[0] === 'words' || w[0] === 'time' ? String(v) : N(v)); }
       if (Object.keys(body).length) await c.send('PUT', '/listings/' + encodeURIComponent(id), body);
     },

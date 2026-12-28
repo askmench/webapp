@@ -1897,6 +1897,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     if (what === 'listings') { if (!(await ensure(st, ['listings'], 3000))) return null; const on = await genieOf(st); let n = 0;
       for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (on.has(o.id) || (p && on.has(p.id))) n++; }
       return n; }
+    // Tags, a tab of Listings: how many tags the listings have that Genie is on for
+    if (what === 'tags') { if (!(await ensure(st, ['listings'], 3000))) return null; const live = liveOf(st, await genieOf(st)); return new Set([...st.objs.values()].filter(o => standingListing(o) && live(o.id)).flatMap(o => (o.o.ListingTags || []).map(low))).size; }
     // Channels: the share of the channels of the properties that count (Genie on, active and listed in the PMS) that are live
     // and working as their PMS says, out of 100 (of the cells that count, as the page reckons it: an N/A one never does, and
     // once a channel is activated, a property that qualifies and is missing from it counts against the score: grade())

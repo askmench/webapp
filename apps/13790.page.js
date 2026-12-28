@@ -33,7 +33,7 @@
       const text = cellText(c);
       return '<td><span class="tx" title="' + esc(text) + '">' + esc(text) + '</span></td>';
     };
-    return '<div class="sheetbox" id="sheetbox"><table class="sheet' + (sheet.full ? ' full' : '') + '"><thead><tr><th scope="col" class="mem" data-sort="name">' + n(s.count) + (s.count === 1 ? ' ' + Hx('SayMember1l2l', "{member}") : ' ' + Hx('SayMembers4jv2', "{members}")) + arrow('name') + '</th>' + s.columns.map(th).join('') + '</tr></thead><tbody>'
+    return '<div class="sheetbox fills" id="sheetbox"><table class="sheet' + (sheet.full ? ' full' : '') + '"><thead><tr><th scope="col" class="mem" data-sort="name">' + n(s.count) + (s.count === 1 ? ' ' + Hx('SayMember1l2l', "{member}") : ' ' + Hx('SayMembers4jv2', "{members}")) + arrow('name') + '</th>' + s.columns.map(th).join('') + '</tr></thead><tbody>'
       + sheetRows(s).map(r => '<tr><th scope="row" class="mem"><a href="/@' + esc(r.handle) + '">' + avatar(r, 's') + '<span>' + esc(r.name) + '</span></a></th>' + s.columns.map(c => td(r.c[c.key], c)).join('') + '</tr>').join('') + '</tbody></table></div>';
   }
   document.addEventListener('click', e => {

@@ -107,14 +107,15 @@ function coverage(rows, most = 300) {
 }
 
 /* ---------- what is changed here of what a PMS keeps ---------- */
+const KEPT = require('../numbers')({ most: 'CharactersInAnImportedField' });      // as long as what an import keeps of a field: a longer one would lose its end here
 // whether a value is one its field takes: what is said where it is not, else ''
 const fitsPms = (f, name, v) => {
   if (v === '') return f.must ? Sx('SayCannotBeLeftEmpty7qsc', "{} cannot be left empty", name) : '';
   if (f.is === 'time') return /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? '' : Sx('SayIsATimeOfDaySuchAs16006i5s', "{} is a time of day, such as 16:00", name);
   if (f.is === 'whole') return /^\d{1,5}$/.test(v) ? '' : Sx('SayIsAWholeNumber8te6', "{} is a whole number", name);
-  if (f.is === 'number') return /^\d{1,7}(\.\d{1,2})?$/.test(v) ? '' : Sx('SayIsANumberSuchAs120Or119504fhk', "{} is a number, such as 120 or 119.50", name);
+  if (f.is === 'number') return (f.key[0] === '@' ? /^-?\d{1,15}(\.\d{1,6})?$/ : /^\d{1,7}(\.\d{1,2})?$/).test(v) ? '' : Sx('SayIsANumberSuchAs120Or119504fhk', "{} is a number, such as 120 or 119.50", name);
   if (f.is === 'date') return /^\d{4}-(0\d|1[0-2])-([0-2]\d|3[01])/.test(v) ? '' : Sx('SayIsADaySuchAs202701315c8t', "{} is a day, such as 2027-01-31", name);
-  return v.length > 4000 ? Sx('SayIs4000CharactersAtMost5400', "{} is 4,000 characters at most", name) : '';
+  return v.length > KEPT.most ? Sx('SayIsCharactersAtMost92y1', "{} is {} characters at most", name, KEPT.most.toLocaleString('en-US')) : '';
 };
 /* What a change of one thing comes to: { set, from }, with nothing in them where there is none to send, and `nos`, [{ field, no }], what does not fit and why. `can`: what may be changed of it (writable); `was`:
    field → what its connection holds, of a list the entities on it; `olds`: the changes of it that still wait, were refused or ask, the oldest first. This one takes them in (`takes`): it says again what they set
@@ -2345,12 +2346,14 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
         if (!ready.length) continue;
         if (!client) try { client = await clientOf(own, { id: conn.creator }, at, conn); ctx = await ctxOf(conn, client, kinds); } catch (e) { client = null; out.waiting += ready.length; continue; }
         const held = new Map([...await readNow(ready.filter(x => !x.fields), false), ...await readNow(ready.filter(x => x.fields), true)]), mine = new Map((ready.some(x => x.fields) ? await engine.fieldsHeld(connId, ready.find(x => x.fields).born) : []).map(f => [String(f.id), '@' + f.entity])), went = [];
+        // what the PMS holds in the fields a change is of, by an answer of readNow; null where it is of a list, whose words say what comes and what goes
+        const holds = (x, is) => !is || marksIn(x.ch.set[x.born]).size ? null : x.fields ? Object.fromEntries((is.rec.custom || []).map(v => [mine.get(String(v.id)), v.value])) : is.rec.fields;
         for (const x of ready) {
           const { ch, born, w, id } = x, is = held.get(x);
           if (w.read && is === undefined) { out.waiting++; continue; }
           // both sides: what the PMS holds in these fields right now. One somebody changed there since it was changed here is not written
           // over: nothing is sent, the ledger takes theirs, and whoever changed it here says which of the two stands (apps/3900164.both.js). What comes to a list or goes from it takes nothing of anybody's away
-          const both = !is || marksIn(ch.set[born]).size ? {} : sides.elsewhere(ch, x.fields ? Object.fromEntries((is.rec.custom || []).map(v => [mine.get(String(v.id)), v.value])) : is.rec.fields);
+          const has = holds(x, is), both = has ? sides.elsewhere(ch, has) : {};
           if (Object.keys(both).length) {
             const said = await calledOf(Object.keys(both)), t = await both$.ask(conn, ch, both, k => said.get(k) || k).catch(e => { log('[pms] who changed one ' + born + ' of connection ' + connId + ' on both sides was not asked: ' + String(e && e.message).slice(0, 160)); return ''; });
             await rewrite(ch, 'asks', { both, t }); out.asks = (out.asks || 0) + 1;
@@ -2370,13 +2373,17 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
         // sent. While a run of the connection is under way the ledger waits for it to end: the change is marked sent, and read back then
         const r = runs.get(connId), later = (r && r.state === 'running' && !QUIET.has(r.how)) || changing.has(connId) || !kinds.length;
         const now$ = later ? new Map() : await readNow(went, true).catch(e => { if (!(e instanceof PmsError) && !(e instanceof Say)) throw e; return new Map(); });
+        // A field it said yes to and holds as it was: read once more a moment later, since some answer before they have it, and then said to whoever changed it
+        const not = x => { const has = holds(x, now$.get(x)); return has ? sides.unmoved(x.ch, has) : []; }, slow = went.filter(x => not(x).length);
+        if (slow.length) { await sleep(4000 / quick); for (const [x, is] of await readNow(slow, true).catch(() => new Map())) now$.set(x, is); }
         for (const back of new Set(went.map(x => x.back))) {
           const of = went.filter(x => x.back === back), recs = [...new Map(of.filter(x => now$.get(x)).map(x => [x.id, now$.get(x).rec])).values()]; let res = null;
           if (recs.length) try { res = await writeOne(at, conn, of[0].me, back, recs, kinds); } catch (e) { if (!(e instanceof PmsError) && !(e instanceof Say)) throw e; }
           for (const { ch } of of.filter(x => !res || !now$.get(x))) { if (!ch.s || (later && ch.e)) await rewrite(ch, 'waiting', { s: true }); out.waiting++; }      // taken by the PMS, not read back yet: tried again
           const done = res ? of.filter(x => now$.get(x)) : []; if (!done.length) continue;
-          const said = await write(run => changes.put(run, own, conn.creator, at, done.map(({ ch }) => stands(ch, 'taken')), { still: true }));
-          out.sent += done.length; moved();
+          const says = Sx('SaySaidYesToThisAndStillHoldsWhatWasThereBefore1zz7', "{} said yes to this, and still holds what was there before", name), how = x => { const no = not(x), yes = Object.keys(x.ch.set).filter(k => !no.includes(k)); return no.length ? [stands(sides.part(x.ch, yes), 'taken'), stands(sides.part(x.ch, no), 'refused', { e: says })] : [stands(x.ch, 'taken')]; };
+          const said = await write(run => changes.put(run, own, conn.creator, at, done.flatMap(how), { still: true })), no = done.filter(x => not(x).length).length;
+          out.sent += done.length - no; out.refused += no; moved(); if (no) log('[pms] ' + no + ' of the next were answered with yes, and what was there before still stands');
           log('[pms] ' + (done.length === 1 ? 'a change of ' + Object.keys(done[0].ch.set).length + ' fields of one ' + done[0].born : done.length + ' changes') + ' by member ' + done[0].ch.by + (done.length === 1 ? ' was' : ' were') + ' taken by ' + name + ' through connection ' + connId + ' and read back: ' + (res.chains + said) + ' chains');
         }
       }

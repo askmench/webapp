@@ -60,6 +60,8 @@
     return ((ME.kept || {}).folds || {})[k]; }
   const foldKeep = (k, f) => ME ? keepSoon('folds', { ...((ME.kept || {}).folds || {}), [k]: f }, 400) : store('mench.fold', f ? '1' : '0');
   const folded = () => !!foldKept('menu');
+  /* A sheet, the Editor of Listings and that of an intent, has the whole window from left to right. There the menu is its icons whatever is kept, as on a small screen, and opens over the page */
+  const SHEETS = new Set(['sheet', 'listingeditor']), railSlim = () => innerWidth <= 960 || document.body.classList.contains('sheets');
   /* Appearance is a field of every member's profile: Device (the default), Light or Dark. The page wears the member's
      choice; choosing in the Entity Editor shows it at once, and Save keeps it. A visitor's page is as their device is set.
      The choice is also kept in this browser, so the next visit opens in it before anything loads. */
@@ -121,7 +123,7 @@
     if (!box) { box = document.createElement('div'); box.className = 'railtools'; ($('memberbtn') || $('intentbtn')).after(box); }
     // the control that folds the menu is an entry of the ledger's list too: its name and its picture are that entity's. A list without it has no fold, and the menu stays open
     const fe = chromeMenu.fold, none = (chromeMenu.drawn && !fe) || !$('nav').children.length;      // nor where the menu has no entry to fold (a visitor's on some sites)
-    if (none && innerWidth > 960) document.body.classList.remove('folded');
+    if (none && !railSlim()) document.body.classList.remove('folded');
     const f = document.body.classList.contains('folded');
     // beside it, in the open menu alone, the cog: the window that changes a left menu, for whoever may change one here
     const cog = menuMine() ? '<button type="button" class="mcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '';
@@ -131,10 +133,10 @@
   }
   document.addEventListener('click', e => {
     if (!e.target.closest('[data-fold]')) return;
-    if (innerWidth <= 960) return railOverSet(!railOver);
+    if (railSlim()) return railOverSet(!railOver);
     const f = !document.body.classList.contains('folded'); foldKeep('menu', f); document.body.classList.toggle('folded', f); tools(); if (!f) sugDraw(); fold2Fit(); railFit();
   });
-  /* On a tablet (691 to 960px) the menu is its icons, and one press on its arrow opens the whole of it over the page:
+  /* On a tablet (691 to 960px), and beside a sheet, the menu is its icons, and one press on its arrow opens the whole of it over the page:
      every entry with its name and number, New, New Entity and Minimize Menu always in view. Its icons stay where they
      are; the page is dimmed and waits. A press beside it, Escape, Minimize Menu or going somewhere closes it. */
   let railOver = false, railBack = () => {};
@@ -174,7 +176,7 @@
      like the first, each with its count. It never changes the first. It starts open where the page beside it keeps 480px,
      and always beside a first menu that is its icons; the reader's own choice is kept for each of the two, so folding or
      opening the first shows the second as they last had it that way. */
-  const railWide = () => innerWidth > 960 && !(folded() && !(chromeMenu.drawn && !chromeMenu.fold));      // at 960 and under the first menu is its icons whatever is kept
+  const railWide = () => !railSlim() && !(folded() && !(chromeMenu.drawn && !chromeMenu.fold));
   const railOpen = () => railOver || railWide(), railDraw = () => document.body.classList.toggle('folded', innerWidth > 690 && !railOpen());
   const fold2At = kind => kind + (railWide() ? '.wide' : '.slim');
   // The second menu's width: dragged by its edge, or moved with the arrow keys there, and kept on the member's profile
@@ -216,7 +218,7 @@
   }, true);
   // the second menu of the page open, shown as it is kept for the first menu's way now, or as it fits: after the first is folded or opened, and as the window changes
   function fold2Fit() { const box = document.querySelector('.tasks, .mcols'), kind = !box ? '' : box.classList.contains('tasks') ? 'tasks' : 'messages'; if (kind && box.classList.contains('f2') !== fold2(kind)) fold2Set(kind, fold2(kind), false); }
-  addEventListener('resize', () => { if (railOver && (innerWidth > 960 || innerWidth <= 690)) railOverSet(false); const f = document.body.classList.contains('folded'); railDraw(); if (f !== document.body.classList.contains('folded')) tools(); fold2Fit(); });
+  addEventListener('resize', () => { if (railOver && (!railSlim() || innerWidth <= 690)) railOverSet(false); const f = document.body.classList.contains('folded'); railDraw(); if (f !== document.body.classList.contains('folded')) tools(); fold2Fit(); });
   // The first stop of the Tab key: past the menu, to the page, which would take one press for every entry
   function skipLink() {
     if (document.querySelector('.skip')) return;
@@ -258,10 +260,9 @@
     chromeMenu = { drawn: true, list: menu.map(e => e[6]).filter(Boolean), fold: role('fold')[0] || null, foot: atFoot('whotofollow'), recent: theirOwn('recentlycreated'), aichats: theirOwn('aichats') };
     document.body.classList.toggle('at-home', name === 'home');
     // Every page keeps the site's one width, so nothing moves left or right from page to page; Messages and Tasks, with a list
-    // of their own beside what is open, go on into the empty space at their right. Only a sheet takes the whole screen, over
-    // everything, with its back arrow to return; Focus is a window over the page.
-    document.body.classList.toggle('roomy', name === 'messages' || name === 'tasks' || name === 'listingeditor');
-    document.body.classList.toggle('full', name === 'sheet');
+    // of their own beside what is open, go on into the empty space at their right. Only a sheet has the whole window, beside the menu's icons
+    document.body.classList.toggle('roomy', name === 'messages' || name === 'tasks');
+    document.body.classList.toggle('sheets', SHEETS.has(name));
     // the entry of the page open wears its icon solid: where its classes say "far " (regular), they say "fas " (solid)
     // instead, and nothing changes for an icon that is not regular
     const drawn = e => { const h = draw(e); return isCur(e) ? h.replace(/(<i class="(?:[^"]*\s)?)far (?=[^"]*")/, '$1fas ') : h; };
