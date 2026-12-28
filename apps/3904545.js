@@ -188,5 +188,5 @@ function on(a) {
   return { ...a, born: 'PriceLabs', before: module.exports.before, whereOf, open, account, settings, performance: all => performance(all, listing),
     kinds: a.kinds.map(k => (k === its ? { ...k, read: async c => { const all = await c.listings(); return { total: all.length, exact: true, sample: all, weigh: all }; }, pull: async function* (c) { yield await c.mapped(); }, shape: listing } : k)) };
 }
-// `before`: where the keys of the connections went that were made before that was said on Mench (28 December 2026)
+// `before`: where the key of a connection went that was made before Mench held that
 module.exports = { born: 'PriceLabs', kinds: [{ born: 'Listings' }], before: ['api.pricelabs.co'], on, whereOf, plain, market, nightly };
