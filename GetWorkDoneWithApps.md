@@ -87,9 +87,11 @@ The entities and intents you made, the newest first. The ten latest stand at the
 
 An intent that references @Start is a form, and the tree it leads to is its questions, one intent a step.
 
-- A step can ask for one choice or several, words, a number, a date, a web address, a file or a signature.
+- A step can ask for one choice or several, words, a number, a day with a time or without, a web address, a file or a signature. Or for one of a list, such as your listings, and for several of it.
 - What somebody picks decides what comes next.
 - The page of a form shows its steps, what each one asks, which are required, and how far you have come.
+- A step can say with +@ what its answer is added to: a 3 at the step of the paper towels is said of that entity.
+- The forms of the apps are trees as well, such as an expense, a supply order, a reservation or a task. Go through one a question at a time on Mench, or fill it in all at once on the page of its app: both send the same. Forms lists every one you may fill in.
 - Change the tree, and the form changes with it. The answers stand in its sheet.
 
 #OpenAnIntentAsAForm @Forms
