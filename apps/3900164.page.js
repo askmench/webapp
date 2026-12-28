@@ -52,9 +52,10 @@
   // What one holds (its properties, its people) is said under it: not every connection holds such things
   // whether something is wrong with a connection: what its line says is said as an error
   const pmsBad = (c, run) => /class="(?:u )?bad"/.test(pmsState(c, run));
-  // when a connection of an app Mench reads was last in step with it: its last look, or its last report; else when it was made
-  const pmsWhen = c => c.checked ? cnxWhen('synced', c.checked) : c.last && c.last.at ? cnxWhen('synced', c.last.at) : cnxWhen('connected', c.since);
-  const pmsAt$ = c => c.checked || (c.last && c.last.at) || c.since || 0;
+  // when a connection of an app Mench reads was last in step with it: the newest of when it was asked what changed, of its last reading and of its last report; else when it was made
+  const pmsStep = c => [c.look && c.look.at, c.calls && c.calls.asks && c.calls.last, c.checked, c.last && c.last.at].filter(Boolean).sort().pop();
+  const pmsWhen = c => pmsStep(c) ? cnxWhen('synced', pmsStep(c)) : cnxWhen('connected', c.since);
+  const pmsAt$ = c => pmsStep(c) || c.since || 0;
   const pmsNum = v => v ? n(v) : '<span class="dim">–</span>';
   // What a connection does with each kind of thing its app holds: none, read, or read and write, a dropdown for each.
   // Read and write is offered only where Mench can change that kind at the app. How often a kind is read is not a
