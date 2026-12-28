@@ -52,7 +52,7 @@ const came = (as, values) => skill.line('SayWhatAnActionCameTo', as, values), pr
 
 const { inert, oneLine } = require('./apps/7663199');          // a text made safe to stand in an intent: no sign in it references anything
 const born = require('./born'), { INCLUDE, MENTION } = require('./ids');
-const LIST = 'pmsactions', READ = 'r:', N = Number;            // READ: how the reference of what was read begins, before the action it was read with
+const LIST = 'pmsactions', SAYS = require('./named')({ read: 'ReadThroughAConnection' }, { marks: true }), N = Number;            // what the reference of what was read says, before the action it was read with
 const STATE = { waiting: 1, done: 2, refused: 3, declined: 4 };
 const MOST = require('./numbers')({ rounds: 'RoundsOfActionsInAnAnswer', each: 'ActionsInOneRound', found: 'CharactersFoundByAnAction', kept: 'CharactersKeptOfAllActions',
   proposals: 'ChangesProposedInAnAnswer', shown: 'LinesShownOfAChange', line: 'ConnectionsNamedToAModel', open: 'ConnectionsAnAnswerKnows',
@@ -277,12 +277,12 @@ module.exports = ({ q, pms, pub, ours = null, beside = {}, log = () => {}, now =
       },
       proposed: () => proposed.length,
       /* What it read, kept within the change `run` is part of: an intent for each reading, written as the connection it came through and limited to the member who asked. It references
-         @PMSActions with `r:<the action>`. As context.js notes what an answer was told: [{ intent, chars }], in the order it was read */
+         @PMSActions, as @ReadThroughAConnection with the action. As context.js notes what an answer was told: [{ intent, chars }], in the order it was read */
       async kept(run, site, title) {
         const read = found.filter(f => f.read), list = read.length ? await listEntity(read[0].read.at) : null, out = []; if (!list) return out;
         for (const { read: c, ...f } of read) {
           const given = Object.values(f.with).filter(x => x !== null && typeof x !== 'object').map(plain).filter(Boolean).join(', '), name = plain(f.do.replace(/_/g, ' '));
-          const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: N(c.conn.id), admin: false }, text: [name.charAt(0).toUpperCase() + name.slice(1) + (given ? ': ' + oneLine(given, 100) : ''), ';@' + N(me.id), '@' + N(list.id) + ' ' + READ + f.do.replace(/[@#\s]/g, '-'), '',
+          const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: N(c.conn.id), admin: false }, text: [name.charAt(0).toUpperCase() + name.slice(1) + (given ? ': ' + oneLine(given, 100) : ''), ';@' + N(me.id), '@' + N(list.id) + ' ' + SAYS.say('read', f.do.replace(/[@#\s]/g, '-')), '',
             inert(Sx('SayReadInByOnFor88ls', "Read in {} by {} on {}, for “{}”.", c.adapter.who, plain(model), new Date(now()).toISOString().slice(0, 10), plain(title))), '', inert(inLines(JSON.parse(f.found)).join('\n'))].join('\n') });
           if (!res.limited) throw new Error('What was read through a connection was not limited to its member');      // never written in the open by mistake: the whole change is taken back
           out.push({ intent: N(res.id), chars: f.found.length });
@@ -375,4 +375,4 @@ module.exports.STATE = STATE;
 module.exports.MOST = MOST;
 module.exports.lineText = lineText;
 module.exports.inLines = inLines;
-module.exports.READ = READ;
+module.exports.SAYS = SAYS;

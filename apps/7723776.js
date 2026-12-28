@@ -22,7 +22,7 @@
 const mench = require('../ledger');
 const often = require('../often');
 const { made } = require('../memory');
-const { READ: THROUGH } = require('../acts');                  // how what a model read through a connection references @PMSActions
+const { SAYS: ACTS } = require('../acts');                      // how what a model read through a connection references @PMSActions
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const skill = require('../skills').reads({ RewriteContextAsAsked: { needs: 'to do, own words, words', may: 'about', both: true } });      // what a model is told, as the ledger has it
 const { idsOf, typedOf } = require('../born');
@@ -61,7 +61,7 @@ function versionOf(raw, had) {
 }
 
 // In SQL, whether an intent is what a model read through a connection: it references @PMSActions so (acts.js). `at`: which argument is that entity
-const READ = (id, at) => `EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = ${id} AND x.entity_in = $${at} AND x.value LIKE '${THROUGH}%' AND x.entity_out IS NULL AND x.intent_out IS NULL)`;
+const READ = (id, at) => `EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = ${id} AND x.entity_in = $${at} AND ${ACTS.at('x.value', 'read')} AND x.entity_out IS NULL AND x.intent_out IS NULL)`;
 
 module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpaces = async _me => [], log = () => {} }) => {
   const { Say } = pub;

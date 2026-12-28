@@ -54,6 +54,9 @@ const NAMES = ['Payroll', 'PayrollFrequency', 'PayrollPayDays', 'PayrollStartsOn
   'PayrollHourlyRate', 'PayrollRent', 'ProjectTeamUser', 'PayrollNextPeriod', 'FixedPayoutCAD', 'FixedPayoutUSD', 'todo', 'Finished', 'Pending', 'Working', 'Cancelled',
   'TimeTracked', 'TimeStarted', 'TimeEnded', ...FREQS.map(f => f[1])];
 
+// Who of a space's staff is paid by hand and not by what their connection says: a link of @ProjectTeamUser says that somebody is in it, or was taken out of it
+const HAND = require('../named')({ in: 'TeamRolesMember', out: 'ActionTakenOut' });
+
 /* ---------- days ---------- */
 const pad = n => String(n).padStart(2, '0');
 const ymd = (y, m, d) => { const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() + '-' + pad(t.getUTCMonth() + 1) + '-' + pad(t.getUTCDate()); };
@@ -150,7 +153,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const staff = await portfolio.teamUsers(me).catch(() => null), pid = p.space.id;
     const hand = await setFor(k.ProjectTeamUser, pid);
     if (staff) for (const t of staff) {
-      const said = hand.get(t.id), mark = said ? String(said.value || '').toLowerCase() : '';
+      const said = hand.get(t.id), mark = said ? HAND.of(said.value) : '';
       const byConn = t.spaces.includes(pid), inIt = mark === 'in' || (byConn && mark !== 'out');
       if (!inIt || !t.genie) continue;
       if (out.some(x => x.id === t.id)) continue;
@@ -389,7 +392,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
         if (on && !t.genie) throw new Say(Sx('SayTurnGenieOnForThemInPeopleFirst0sb9', "Turn {Genie} on for them in {People} first"));
         if (!on && body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
         const byConn = t.spaces.includes(pid);
-        await write(async run => { await voidAll(run, k.ProjectTeamUser, uid); if (on !== byConn) await link(run, k.ProjectTeamUser, on ? 'in' : 'out', uid); });
+        await write(async run => { await voidAll(run, k.ProjectTeamUser, uid); if (on !== byConn) await link(run, k.ProjectTeamUser, on ? HAND.in : HAND.out, uid); });
         log('[payroll] member ' + me.id + (on ? ' added team entity ' : ' took team entity ') + uid + (on ? ' to' : ' out of') + ' space ' + pid);
         return { ok: true };
       }
@@ -475,7 +478,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     if (!staff) return null;
     const hand = new Map();
     if (k.ProjectTeamUser) for (const r of await mench.links(q, { type: INCLUDE, entity_in: k.ProjectTeamUser, entity_out: mench.SOME, alone: true, num: [...out.keys()] }, 'l.num AS space, l.entity_out, l.value', 'l.id'))
-      hand.set(N(r.space) + ':' + N(r.entity_out), String(r.value || '').toLowerCase());
+      hand.set(N(r.space) + ':' + N(r.entity_out), HAND.of(r.value));
     for (const pid of out.keys()) out.set(pid, staff.filter(t => { const mark = hand.get(pid + ':' + t.id) || ''; return t.genie && (mark === 'in' || (t.spaces.includes(pid) && mark !== 'out')); }).map(t => t.id));
     return out;
   }

@@ -3,7 +3,7 @@
 // leave it as pending for a human to review." Run: node apps/7704294.test.js
 const assert = require('assert'), { fits, writes } = require('../tools/standin');
 const make = require('./7704294');
-const { catalogue, factsText, askFor, readAnswer, settled, replyOf, sends, MOST, SURE, FRESH } = make, { treeOf, answering } = require('./7704294.wants');
+const { catalogue, factsText, askFor, readAnswer, settled, replyOf, sends, STANDS, WHERE, TELLS, OF, MOST, SURE, FRESH } = make, { treeOf, answering } = require('./7704294.wants');
 // what a model is told is on the ledger: here each skill stands in as the bare list of what it holds, and the one a catalogue is made of as a form of its size
 const S = require('../skills'); S.stub(); S.put('ShowGenieASkill', '{{name}}{{if for this property}} (for this property){{end}}\n{{if when}}\nWhen: {{when}}\n{{end}}\n{{how}}');
 let passed = 0; const waiting = [];
@@ -107,7 +107,7 @@ t('the words of a reading: what follows its title, without the lines that only r
 /* ---------- the ledger, as a small stand-in ---------- */
 class Say extends Error {}
 const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 13, GenieConfidence: 14, GenieAutoReply: 15, ConversationAside: 16, GenieGuestReplies: 17, GenieTells: 18 };
-const MENTION = 31835, NEXT = 4228, ONLY = 27984, INCLUDE = 4230, LISTED = 3112531, ME = { id: 1 }, CONN = 10, SPACE = 500, HEAD = 9000;
+const MENTION = 31835, NEXT = 4228, ONLY = 27984, INCLUDE = 4230, VOID = 44395, LISTED = 3112531, ME = { id: 1 }, CONN = 10, SPACE = 500, HEAD = 9000;
 function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' }, featureOn = true, connected = true, auto = '', runs = true } = {}) {
   const out = { told: [], held: [] };
   const entities = new Map([[1, { handle: 'Shervin', name: 'Shervin' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [77, { handle: 'GPT6', name: 'GPT 6' }], ...Object.entries(ID).map(([h, id]) => [id, { handle: h, name: h }])]);
@@ -120,7 +120,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     items: [{ type: 'msg', tag: 'Msg1', way: 'out', who: 'Space', text: 'Welcome!', time: '2026-12-16T08:00:00Z' }, { type: 'act', kind: 'log', said: 'A line of the log' }, { type: 'msg', tag: 'Msg2', way: 'in', who: 'Ana', text: 'Can we leave at 1 pm?', time: '2026-12-16T09:00:00Z' }] };
   const index = { sources: [{ id: CONN, creator: 1 }], listings: new Map([[5, { handle: 'S00000000000001', name: 'Suite 201' }]]), rows: [{ intent: HEAD, source: CONN, kind: 'Conversations', done: false, snoozed: false, tail: 9002, last: 1797412800, listing: 5 }] };
   const q = async (sql, args) => {
-    const wrote = writes(sql, args, c => { links.push({ id: ++next, creator: c.by, ...c }); return next; }), about = () => links.filter(fits(sql, args)), last = by => { const out = new Map(); for (const l of about().sort((a, b) => a.id - b.id)) out.set(l[by], l); return [...out.values()]; }; if (wrote) return wrote;
+    const wrote = writes(sql, args, c => { const old = links.findIndex(l => l.id === c.voids); if (old >= 0) links.splice(old, 1); if (c.type !== VOID) links.push({ id: ++next, creator: c.by, ...c }); return ++next; }), about = () => links.filter(fits(sql, args)), last = by => { const out = new Map(); for (const l of about().sort((a, b) => a.id - b.id)) out.set(l[by], l); return [...out.values()]; }; if (wrote) return wrote;
     if (/FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id, ...entities.get(id) }));
     if (/FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) { const u = entities.get(Number(args[0])); return u ? [u] : []; }
     if (/SELECT id FROM mench\.entities u WHERE u\.handle = \$1/.test(sql)) return [...entities].filter(([, u]) => u.handle === args[0]).map(([id]) => ({ id }));
@@ -129,13 +129,14 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     if (/SELECT l\.intent_in, p\.hashtag, p\.body FROM mench\.links l/.test(sql)) return links.filter(l => l.type === NEXT && args[0].includes(l.intent_in)).map(l => ({ intent_in: l.intent_in, ...intents.get(l.intent_out) }));
     if (/SELECT hashtag, body FROM mench\.intents p WHERE lower\(p\.hashtag\) = ANY/.test(sql)) return [...intents.values()].filter(p => args[0].includes(p.hashtag.toLowerCase()));
     if (/^SELECT l\.value FROM mench\.links l/.test(sql)) return about().sort((a, b) => b.id - a.id).slice(0, 1);
-    if (/SELECT l\.intent_in AS id, l\.value FROM mench\.links l WHERE l\.entity_in = \$1/.test(sql)) { const key = args.length === 5 ? args[3] : '', me = args[args.length - 1];
-      return links.filter(l => l.entity_in === args[0] && l.type === MENTION && (key ? l.value === key : /^chat:/.test(l.value || '')) && links.some(o => o.intent_in === l.intent_in && o.type === ONLY && o.entity_in === me)).map(l => ({ id: l.intent_in, value: l.value })).sort((a, b) => b.id - a.id); }
+    if (/SELECT l\.intent_in AS id, l\.value FROM mench\.links l WHERE l\.entity_in = \$1/.test(sql)) { const key = args.length === 5 ? args[3] : null, me = args[args.length - 1];
+      return links.filter(l => l.entity_in === args[0] && l.type === MENTION && (key ? key.includes(l.value) : WHERE.of(l.value) === 'chat') && links.some(o => o.intent_in === l.intent_in && o.type === ONLY && o.entity_in === me)).map(l => ({ id: l.intent_in, value: l.value })).sort((a, b) => b.id - a.id); }
     if (/^SELECT u\.handle, u\.name FROM mench\.links l/.test(sql)) return [];      // the skills a reading weighed
     if (/SELECT DISTINCT ON \(l\.num\)/.test(sql)) return last('num').map(l => ({ field: l.num, value: l.value }));
     if (/SELECT id, coalesce\(nullif\(name, ''\), handle\) AS name FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id, name: entities.get(id).name }));
     if (/SELECT handle FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ handle: entities.get(id).handle }));
-    if (/SELECT DISTINCT ON \(l\.intent_out\)/.test(sql)) return last('intent_out');
+    if (/SELECT DISTINCT ON \(l\.intent_out\)/.test(sql)) return last('intent_out').map(l => ({ ...l, stands: l.entity_in }));
+    if (/^SELECT l\.id FROM mench\.links l/.test(sql)) return about().sort((a, b) => a.id - b.id);
     if (/^SELECT 1 FROM mench\.links l/.test(sql)) return about().slice(0, 1);
     if (/SELECT hashtag FROM mench\.intents p WHERE p\.id = \$1/.test(sql)) { const p = intents.get(Number(args[0])); return p ? [{ hashtag: p.hashtag }] : []; }
     if (/SELECT id FROM mench\.intents p WHERE lower\(p\.hashtag\) = \$1/.test(sql)) return [...intents.values()].filter(p => p.hashtag.toLowerCase() === String(args[0]).toLowerCase()).map(p => ({ id: p.id }));
@@ -176,9 +177,10 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
   const context = { readEntities: async ids => ids.map(id => ({ id, handle: 'E' + id, name: 'E' + id })), intentsOf: async (u, o) => { out.held.push([u.id, o.them, [...o.by], [...o.told]]); const list = (out.wrote || {})[u.id] || []; return { ids: list.map(x => x.id), tops: list.map(x => ({ id: x.id, chars: 60 })), list }; },
     down: async (ids, them) => { out.down = [ids, them]; const kids = new Map(out.kids || []), all = [...new Set([...kids.values()].flat())]; return { kids, rows: new Map(all.map(id => [id, { creator: (steps.get(id) || {}).creator }])) }; }, wordsOf: async d => new Map([...d.rows.keys()].filter(id => steps.has(id)).map(id => [id, steps.get(id).words])) };
   const wants = { tree: async () => out.tree || [], linked: async (p, list) => list.map(s => ({ ...s, wants: (out.replies || {})[s.id] || [] })), inWords: async (p, list, f) => { out.facts = f; return list; } };      // (what guests want is tested by itself, 7704294.wants.test.js)
-  const a = make({ q, pool: {}, pub: { Say }, wants, pms, portfolio, skills, inbox, messaging, ai, context, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h]]).filter(x => x[1])) },
+  const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: /mench\./.test(sql) ? await q(sql, args) : [] }), release: () => {} }) };
+  const a = make({ q, pool, pub: { Say }, wants, pms, portfolio, skills, inbox, messaging, ai, context, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h]]).filter(x => x[1])) },
     now: () => Date.parse('2026-12-16T09:01:00Z'), later: (fn, ms) => { const x = { fn, ms, off: false }; timers.push(x); return x; }, cancel: x => { x.off = true; } });
-  const stands = () => links.filter(l => l.type === LISTED && l.entity_out === ID.ConversationAside).map(l => l.value);
+  const stands = () => links.filter(l => l.type === LISTED && l.entity_out === ID.ConversationAside).map(l => STANDS.of('@' + l.entity_in) + ' ' + l.num);
   Object.assign(out, { a, facts, asks, sent, links, intents, thread, index, timers, stands, p, skillsList, answerWith: x => { answer = x; } });
   return out;
 }
@@ -223,7 +225,7 @@ t('an answer is not sent once its listing was turned off while it was written, a
   const w = world(); w.links.push({ id: 1, type: INCLUDE, creator: 1, entity_in: ID.GenieAutoReply, entity_out: SPACE, value: '80' }); const was = w.facts.listing;
   assert.strictEqual(await w.a.consider(EVENT), 'read'); const sent = w.sent.length;
   const x = world(); x.links.push({ id: 1, type: INCLUDE, creator: 1, entity_in: ID.GenieAutoReply, entity_out: SPACE, value: '80' }); x.onAsk = () => { x.facts.listing = { ...was, live: false }; };
-  assert.strictEqual(await x.a.consider(EVENT), 'read'); assert.deepStrictEqual([sent, x.sent.length, x.stands()], [1, 0, ['genie:read:9002']]);
+  assert.strictEqual(await x.a.consider(EVENT), 'read'); assert.deepStrictEqual([sent, x.sent.length, x.stands()], [1, 0, ['read 9002']]);
   const y = world(); y.facts.listing = { ...was, live: false }; assert.strictEqual(await y.a.consider(EVENT), 'not on'); assert.deepStrictEqual([y.asks.length, y.sent.length], [0, 0]);
 });
 t('a conversation whose property is not known is not read', async () => {
@@ -235,7 +237,7 @@ t('it is read with its member\'s AI, kept to the conversation\'s readers, and st
   assert.strictEqual(await w.a.consider(EVENT), 'read');
   assert.strictEqual(w.asks.length, 1); assert.deepStrictEqual(w.asks[0].limits, [';@GuestyCanada']); assert.strictEqual(w.asks[0].own, false);
   assert.match(w.asks[0].text, /Check-out time: 11:00[\s\S]*\nasked = Can we leave at 1 pm\?\nskills = 1\. Late checkout[\s\S]*turns: time = 2026-12-16 08:00; words = Welcome!;/);
-  assert.deepStrictEqual(w.stands(), ['genie:read:9002']); assert.deepStrictEqual(w.sent, [], 'nothing is sent by itself');
+  assert.deepStrictEqual(w.stands(), ['read 9002']); assert.deepStrictEqual(w.sent, [], 'nothing is sent by itself');
   const [wait] = await w.a.waitingFor(ME, w.p);
   assert.deepStrictEqual({ thread: wait.thread, title: wait.title, listing: wait.listing, asked: wait.asked, intent: wait.intent, skill: wait.skill, confidence: wait.confidence, reply: wait.reply },
     { thread: 'Thread1', title: 'Ana, 18 to 21 December', listing: 'Suite 201', asked: 'Can we leave at 1 pm?', intent: 'Wants to leave later', skill: { tag: 'LateCheckout', name: 'Late checkout' }, confidence: 92, reply: 'Until 1 pm it is free.' });
@@ -252,7 +254,7 @@ t('sent by itself where whoever runs the space switched it on and it is sure eno
   const w = world({ auto: '85' });
   assert.strictEqual(await w.a.consider(EVENT), 'read');
   assert.deepStrictEqual(w.sent, [{ auto: true, tag: 'Thread1', text: 'Until 1 pm it is free.', by: 77, who: 'Genie AI (gpt-6)' }]);
-  assert.deepStrictEqual(w.stands(), ['genie:read:9002', 'genie:auto:9002']); assert.deepStrictEqual(await w.a.waitingFor(ME, w.p), []);
+  assert.deepStrictEqual(w.stands(), ['read 9002', 'auto 9002']); assert.deepStrictEqual(await w.a.waitingFor(ME, w.p), []);
   const unsure = world({ auto: '95' }); await unsure.a.consider(EVENT); assert.deepStrictEqual(unsure.sent, []); assert.strictEqual((await unsure.a.waitingFor(ME, unsure.p)).length, 1);
   const person = world({ auto: '85', answer: { intent: 'Wants a refund', skill: 1, confidence: 95, reply: 'We will refund you.', person: 'decide the refund' } }); await person.a.consider(EVENT); assert.deepStrictEqual(person.sent, []);
   const offNow = world({ auto: 'off' }); await offNow.a.consider(EVENT); assert.deepStrictEqual(offNow.sent, []);
@@ -281,7 +283,7 @@ t('a person sends it as it is or changed, as their own, or sets it aside; once, 
   const [wait] = await w.a.waitingFor(ME, w.p);
   await refused(w.a.act({ id: 3 }, { id: 1, viaKey: true }, { do: 'send', reading: wait.reading }), /Only a person signed in/);
   assert.deepStrictEqual(await w.a.act({ id: 3 }, ME, { do: 'send', reading: wait.reading }), { ok: true, state: 'sent', via: 'Airbnb' });
-  assert.deepStrictEqual(w.sent, [{ by: 1, thread: 'Thread1', text: 'Until 1 pm it is free.' }]); assert.deepStrictEqual(w.stands(), ['genie:read:9002', 'genie:sent:9002']);
+  assert.deepStrictEqual(w.sent, [{ by: 1, thread: 'Thread1', text: 'Until 1 pm it is free.' }]); assert.deepStrictEqual(w.stands(), ['read 9002', 'sent 9002']);
   await refused(w.a.act({ id: 3 }, ME, { do: 'send', reading: wait.reading }), /was sent already/);
   const d = world(); await d.a.consider(EVENT); const [x] = await d.a.waitingFor(ME, d.p);
   assert.deepStrictEqual(await d.a.act({ id: 3 }, ME, { do: 'dismiss', reading: x.reading }), { ok: true, state: 'dismissed' }); assert.deepStrictEqual(await d.a.waitingFor(ME, d.p), []);
@@ -336,7 +338,7 @@ t('whoever runs the space says who is told each custom field of its connections;
   await refused(w.a.setTell(SITE, { id: 1, viaKey: true }, { space: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'near' }), /Only a person signed in/);
   assert.deepStrictEqual(await w.a.act(SITE, ME, { do: 'tell', space: 'Superhost', field: '@CustomFieldInstructionsCheckin', tier: 'near' }), { ok: true, field: 'CustomFieldInstructionsCheckin', tier: 'near' });
   await w.a.setTell(SITE, ME, { space: 'Superhost', field: 'CustomFieldPurposeOfYourVisit', tier: 'anyone', confirmed: true });
-  assert.deepStrictEqual(w.links.filter(l => l.type === INCLUDE && l.entity_in === ID.GenieTells).map(l => [l.creator, l.num, l.entity_out, l.value]), [[1, 301, 500, 'near:Listings'], [1, 303, 500, 'anyone:Reservations']]);
+  assert.deepStrictEqual(w.links.filter(l => l.type === INCLUDE && l.entity_in === ID.GenieTells).map(l => [l.creator, l.num, l.entity_out, l.value]), [[1, 301, 500, TELLS.say('near', OF.Listings)], [1, 303, 500, TELLS.say('anyone', OF.Reservations)]]);
   assert.deepStrictEqual(await w.a.tellsFor(w.p), [{ id: 301, name: 'Instructions Checkin', tier: 'near', of: 'Listings' }, { id: 303, name: 'Purpose of your visit', tier: 'anyone', of: 'Reservations' }]);
   // what a message is read with, and what the member is shown of it
   await w.a.consider(EVENT); await w.a.known(ME, { listing: 'S00000000000001' });

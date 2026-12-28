@@ -2,12 +2,12 @@
 // With a scratch PostgreSQL database named in MENCH_TEST_PG both are asked of a real ledger too. What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const ownOf = require('./3541686.own'), { kept, written, stands, SAID } = ownOf, ID = require('../ids');
+const ownOf = require('./3541686.own'), { kept, written, stands, MARK } = ownOf, ID = require('../ids');
 let n = 0; const test = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
 
 test('a mark says all that was said of a conversation, and is read back as it was', () => {
   const s = { read: 12, done: 9, unread: true, pending: false, starred: true, priority: false, snoozed: Date.parse('2026-12-30T10:00:00Z') };
-  assert.strictEqual(written(s), SAID + 'read 12, done 9, unread, starred, snoozed 2026-12-30T10:00:00.000Z'); assert.deepStrictEqual(kept(written(s)), s);
+  assert.match(written(s), /^@\d+ 12, @\d+ 9, @\d+, @\d+, @\d+ 2026-12-30T10:00:00\.000Z$/); assert.deepStrictEqual([kept(written(s)), kept('in messages: read 12, done 9, unread, starred, snoozed 2026-12-30T10:00:00.000Z')], [s, s], 'and as the history of the ledger says it');
   for (const none of ['', null, 'read 5, starred', 'a view with a word of its own']) assert.deepStrictEqual(kept(none), { read: 0, done: 0, unread: false, pending: false, starred: false, priority: false, snoozed: 0 });
 });
 test('a conversation waits until it is answered or done, and is unread until it was looked at', () => {
@@ -71,7 +71,7 @@ async function whole(url) {
     await act('Ann', '@Bo', 'snooze', { until: clock + 3600000 }); is(await how('Ann', 'Bo'), 'people snoozed'); clock += 7200000; is(await how('Ann', 'Bo'), 'people waits unread', 'a snooze that ran out'); await act('Ann', '@Bo', 'done'); is(await how('Ann', 'Bo'), 'people done');
     await act('Ann', '@Bo', 'star'); await act('Ann', '@Bo', 'priority'); { const c = await row('Ann', ['Bo']), b = await row('Bo', ['Ann']); is([c.starred, c.priority, b.starred, b.priority], [true, true, false, false], 'a mark is the member\'s own'); }
     { const got = await open('Ann', '@Bo'), first = got.items.find(x => x.type === 'msg'); is([got.title, first.lock, first.seen.map(v => v.handle)], ['Bo', { who: ['Bo'], in: [] }, ['Bo']], 'who can read a message, and who looked at it'); assert.ok(first.seen[0].at); }
-    is((await q(`SELECT count(*)::int AS n FROM mench.links WHERE type = ${SEEN_ENTITY} AND entity_out = $1 AND value LIKE '${SAID}%'`, [E.Bo]))[0].n, 1, 'one mark stands, whatever was marked before');
+    is((await q(`SELECT count(*)::int AS n FROM mench.links WHERE type = ${SEEN_ENTITY} AND entity_out = $1 AND ${MARK('value')}`, [E.Bo]))[0].n, 1, 'one mark stands, whatever was marked before');
     is(await act('Cy', '@Ann', 'done'), null, 'there is nothing between them'); await assert.rejects(() => talks.act(site, { ...me('Bo'), viaKey: true }, '@Ann', 'done'), pub.Say);
 
     // somebody unknown, and a chat of three

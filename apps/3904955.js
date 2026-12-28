@@ -98,6 +98,10 @@ const RUN = {
     return off.length ? fail(off.length === 1 ? Sx('SayHasNoNumberOnItsListTheSiteGoesOnWithTheLast2py3', "@{} has no number on its list. The {site} goes on with the last it had", off[0]) : Sx('SayHaveNoNumberOnTheirListsTheSiteGoesOnWithThe85v9', "{} have no number on their lists: {}. The {site} goes on with the last they had", off.length, list(off.map(h => '@' + h))))
       : pass(Sx('SayAllNumbersTheSiteDecidesByAreOnTheLedger7nck', "All {} numbers the {site} decides by are on the {ledger}", n.asked));
   },
+  // What tells one link from another is said by an entity it names (named.js). One that is gone leaves the links that say it unread
+  async TestWhatLinksSay(x) {
+    const n = await x.linksSay(); return n.missing.length ? fail(Sx('SayOfTheEntitiesThatLinksSaySomethingByAreNotOn8l4m', "{} of the {} {entities} that {links} say something by are not on the {ledger}: {}", n.missing.length, n.asked, list(n.missing.map(h => '@' + h)))) : pass(Sx('SayAllEntitiesThatLinksSaySomethingByAreOnTheLe2u52', "All {} {entities} that {links} say something by are on the {ledger}", n.asked));
+  },
   // The locked copy of the whole ledger, made every night (copies.js): it is there, was read back, and is no older than a night
   async TestChainCopied(x, m) {
     const c = await (m.copy = m.copy || x.copy()), n = c.night; if (!c.on) return pass(Sx('SayThisSiteKeepsNoFilesSoItKeepsNoCopyEither6r61', "This {site} keeps no files, so it keeps no copy either"));

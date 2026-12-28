@@ -1,7 +1,7 @@
 'use strict';
 // Mench for Chrome, what Snap puts on Mench (apps/7722704.snap.js). Run: node apps/7722704.snap.test.js
 // With a scratch PostgreSQL database named in MENCH_TEST_PG a page is put on a real ledger, and taken back; it is emptied. What Mench is, in full: https://mench.com/about
-const assert = require('assert'), fs = require('fs'), path = require('path'), snap = require('./7722704.snap');
+const assert = require('assert'), fs = require('fs'), path = require('path'), snap = require('./7722704.snap'), LOOKED = require('../webpages').SAYS.looked;
 const { MOST, wordsIn, weigh, alike, answerOf, intentOf } = snap;
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { process.exitCode = 1; console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); } };
 
@@ -50,7 +50,7 @@ let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; }
       assert.strictEqual((await q(`SELECT count(*)::int AS n FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.type = 31834 AND p.creator = $1`, [U.Ben]))[0].n, 1); await assert.rejects(it.act(site, ben, { do: 'put', ...page, who: 'all', names: names.slice(1, 2), ideas: [idea] }), 'a member who may make no entity makes none');
       // kept to its member: the page is seen by whoever reads what names it, and a new name stays a word
       const me = await it.act(site, ann, { do: 'put', ...page, url: 'https://third.example.net/b', who: 'me', names: [{ name: 'New Quay', kind: 'Place', make: true }], ideas: [{ t: 'New Quay opens in May', about: [0] }] }); assert.deepStrictEqual([me.made, me.website, (await bodyOf(me.fresh[0])).split('\n')[1]], [0, null, ';@' + U.Ann]);
-      assert.strictEqual((await q(`SELECT l.value FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2`, [U.WebPages, await id(me.page.handle)]))[0].value, 'looked up');
+      assert.strictEqual((await q(`SELECT l.value FROM mench.links l WHERE l.entity_in = $1 AND l.entity_out = $2`, [U.WebPages, await id(me.page.handle)]))[0].value, LOOKED);
       // a page a stranger cannot open: never public, and no entity
       await assert.rejects(it.act(site, ann, { do: 'put', ...page, closed: true, who: 'all', names: [], ideas: [idea] })); const n = await count('entities'), shut = await it.act(site, ann, { do: 'put', url: 'https://app.example.com/r/1?tab=a#x', title: 'Reservation @one', closed: true, who: 'me', names: [{ name: 'Dana', make: true, kind: 'Person' }], ideas: [{ t: 'They arrive late', about: [0] }] });
       assert.strictEqual(await count('entities'), n); assert.ok(/^They arrive late\n;@\d+\nReservation .{0,3}one\nhttps:\/\/app\.example\.com\/r\/1\?tab=a$/u.test(await bodyOf(shut.fresh[0])), await bodyOf(shut.fresh[0])); assert.strictEqual((await it.act(site, ann, { do: 'look', url: page.url, closed: true, names: [] })).page, null, 'nor is one looked up');

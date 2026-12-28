@@ -30,36 +30,36 @@ test('who and what the pieces are about: each once, only those a piece is about,
 test('a distillation\'s words and its link\'s value are read back as they were written', () => {
   const pieces = [{ kind: 'f', text: 'A fact.' }, { kind: 'd', text: '2. looks like a number' }, { kind: 't', text: 'A task.' }, { kind: 'q', text: 'A question?' }];
   const body = D.bodyOf(pieces); assert.strictEqual(body, '1. A fact.\n2. 2. looks like a number\n3. A task.\n4. A question?');
-  const v = D.valueOf({ from: 'p', intent: 4812 }, pieces); assert.strictEqual(v, 'p:fdtq:4812');
+  const v = D.valueOf({ from: 'p', intent: 4812 }, pieces); assert.match(v, /^#4812( @\d+){4}$/, 'the intent that was read, and the kind of each piece, each by its number');
   assert.deepStrictEqual(D.valueRead(v), { from: 'p', kinds: 'fdtq', names: '', intent: 4812, url: '' });
-  assert.strictEqual(D.valueOf({ from: 'p', intent: 4812 }, pieces, [{ kind: 'p' }, { kind: 't' }]), 'p:fdtq~pt:4812'); assert.strictEqual(D.valueRead('p:fdtq~pt:4812').names, 'pt'); assert.strictEqual(D.valueRead('s:2'), null, 'the entity chosen for a name is not a distillation');
+  const both = D.valueRead(D.valueOf({ from: 'p', intent: 4812 }, pieces, [{ kind: 'p' }, { kind: 't' }])); assert.deepStrictEqual([both.kinds, both.names], ['fdtq', 'pt']); assert.strictEqual(D.valueRead(W.SAYS.say('chosen', 2)), null, 'the entity chosen for a name is not a distillation');
   assert.deepStrictEqual(D.bodyRead('Distilled: a title\n' + body + '\n@Distill\n;@Shervin\n5. a line that is no piece', 'fdtq').map(x => [x.n, x.kind, x.text]), [[1, 'f', 'A fact.'], [2, 'd', '2. looks like a number'], [3, 't', 'A task.'], [4, 'q', 'A question?']]);
   assert.deepStrictEqual(D.valueRead(D.valueOf({ from: 'w', url: 'https://a.example/b:c' }, pieces)), { from: 'w', kinds: 'fdtq', names: '', intent: 0, url: 'https://a.example/b:c' });
   assert.deepStrictEqual(D.valueRead(D.valueOf({ from: 't' }, [])), { from: 't', kinds: '', names: '', intent: 0, url: '' });
   assert.deepStrictEqual(D.valueRead(D.valueOf({ from: 'w', intent: 91, url: 'https://a.example/b 1' }, pieces)), { from: 'w', kinds: 'fdtq', names: '', intent: 91, url: 'https://a.example/b 1' }, 'a page, and the document it was kept as');
   assert.deepStrictEqual(D.valueRead(D.valueOf({ from: 't', intent: 92 }, [{ kind: 'f' }], [{ kind: 'p' }])), { from: 't', kinds: 'f', names: 'p', intent: 92, url: '' });
-  assert.strictEqual(D.valueRead('k:12:3'), null, 'the mark of a kept piece is not a distillation');
+  assert.strictEqual(D.valueRead(W.SAYS.say('piece', 12, 3)), null, 'the mark of a kept piece is not a distillation');
   assert.deepStrictEqual(D.bodyRead('Nothing in it was worth keeping.', ''), []);
 });
 test('a kept piece as an intent: its limit right under its words, what it is, where it was distilled, and the intent it leads back to', () => {
   const t = D.keptText({ me: 7, text: 'Ask @Shervin about #Rules;\nnext line', alone: true, kind: 11, app: 12, of: 99, n: 3, source: 55 }).split('\n');
-  assert.deepStrictEqual(t.slice(1), [';@7', '@11', '@12 k:99:3', '#55']);
-  assert.deepStrictEqual(D.keptText({ me: 7, text: 'Sam fixes it.', alone: false, kind: 15, app: 12, of: 99, n: 2, about: [31, 32], source: 55 }).split('\n').slice(1), ['@15', '@12 k:99:2', '@31', '@32', '#55'], 'and the entities it is about, each on its own line');
-  assert.deepStrictEqual(D.keptText({ me: 7, text: 'Sam fixes it.', alone: false, kind: 15, is: 16, app: 12, of: 99, n: 2, about: [31], source: 0 }).split('\n').slice(1), ['@15', '@12 k:99:2', '@16', '@31'], 'of which kind it is, and right after it what it is about');
+  assert.deepStrictEqual(t.slice(1), [';@7', '@11', '@12 ' + W.SAYS.say('piece', 99, 3), '#55']);
+  assert.deepStrictEqual(D.keptText({ me: 7, text: 'Sam fixes it.', alone: false, kind: 15, app: 12, of: 99, n: 2, about: [31, 32], source: 55 }).split('\n').slice(1), ['@15', '@12 ' + W.SAYS.say('piece', 99, 2), '@31', '@32', '#55'], 'and the entities it is about, each on its own line');
+  assert.deepStrictEqual(D.keptText({ me: 7, text: 'Sam fixes it.', alone: false, kind: 15, is: 16, app: 12, of: 99, n: 2, about: [31], source: 0 }).split('\n').slice(1), ['@15', '@12 ' + W.SAYS.say('piece', 99, 2), '@16', '@31'], 'of which kind it is, and right after it what it is about');
   assert.ok(!/[@#](?=[A-Za-z0-9])/.test(t[0]) && !t[0].includes('\n'), 'no sign in a model\'s words references anything');
-  assert.deepStrictEqual(D.keptText({ me: 7, text: 'A question?', alone: false, kind: 0, app: 12, of: 99, n: 1, source: 0 }).split('\n'), ['A question?', '@12 k:99:1']);
+  assert.deepStrictEqual(D.keptText({ me: 7, text: 'A question?', alone: false, kind: 0, app: 12, of: 99, n: 1, source: 0 }).split('\n'), ['A question?', '@12 ' + W.SAYS.say('piece', 99, 1)]);
   assert.strictEqual(D.keptText({ me: 7, text: 'A fact.', alone: true, kind: 0, app: 12, of: 99, n: 1, source: 0, answers: 56 }).split('\n').pop(), '+#56', 'an answer to the document that pasted words were kept as, which whoever is told the piece is not told too');
 });
 test('a name kept: the entity it was found as, or one made once with its member\'s own line; and only by who makes entities here', async () => {
   class Say extends Error {}
   const kinds = [{ id: 71, handle: 'Person', name: 'Person', cover: 'far fa-user', born: 'person' }, { id: 72, handle: 'Place', name: 'Place', cover: 'far fa-location-dot', born: 'place' }, { id: 73, handle: 'Thing', name: 'Thing', cover: 'far fa-cube', born: 'thing' }], wrote = []; let next = 900, mayMake = true, had = [];
-  const q = async (sql, a) => (/SELECT min\(u\.id\) AS id/.test(sql) ? kinds.filter(k => a[0].includes(k.born)).map(k => ({ born: k.born, id: k.id })) : /FROM mench\.entities u WHERE u\.id = ANY/.test(sql) ? kinds.filter(k => a[0].map(Number).includes(k.id)) : /l\.value LIKE \$/.test(sql) ? had : []);
+  const q = async (sql, a) => (/SELECT min\(u\.id\) AS id/.test(sql) ? kinds.filter(k => a[0].includes(k.born)).map(k => ({ born: k.born, id: k.id })) : /FROM mench\.entities u WHERE u\.id = ANY/.test(sql) ? kinds.filter(k => a[0].map(Number).includes(k.id)) : /SELECT l\.value, l\.num FROM mench\.links l/.test(sql) ? had : []);
   const run = async (sql, a) => { if (/mench\.append/.test(sql)) { wrote.push(a); return [{ id: ++next }]; } return q(sql, a); };
   const w = W({ q, pub: { Say }, freeHandle: async (r, n) => n, may: { make: async () => mayMake, once: async () => true } }), me = { id: 5 }, site = { id: 1 };
   const got = await w.settle(run, site, me, 13, 77, [{ n: 1, kind: 'p', name: 'Sam Lee', use: 0, says: 'Fixes @gates' }, { n: 2, kind: 'l', name: 'The Lodge', use: 40, says: 'not written' }]);
   assert.deepStrictEqual([[...got.at], got.made, got.linked], [[[1, 901], [2, 40]], 1, 1]);
-  assert.deepStrictEqual(wrote, [[1, 5, 12274, '@SamLee\nfar fa-user\nSam Lee\nFixes gates'], [1, 5, 4230, 71, 901], [1, 5, 3112531, 5, 13, 77, 901, 's:1'], [1, 5, 3112531, 5, 13, 77, 40, 's:2']], 'made under its kind, by its member; one found is only chosen, and nothing is written on it');
-  had = [{ value: 's:1', num: 901 }]; wrote.length = 0; await w.settle(run, site, me, 13, 77, [{ n: 1, kind: 'p', name: 'Sam Lee', use: 0, says: 'again' }]); assert.strictEqual(wrote.length, 0, 'a name chosen already is passed over');
+  assert.deepStrictEqual(wrote, [[1, 5, 12274, '@SamLee\nfar fa-user\nSam Lee\nFixes gates'], [1, 5, 4230, 71, 901], [1, 5, 3112531, 5, 13, 77, 901, W.SAYS.say('chosen', 1)], [1, 5, 3112531, 5, 13, 77, 40, W.SAYS.say('chosen', 2)]], 'made under its kind, by its member; one found is only chosen, and nothing is written on it');
+  had = [{ value: W.SAYS.say('chosen', 1), num: 901 }]; wrote.length = 0; await w.settle(run, site, me, 13, 77, [{ n: 1, kind: 'p', name: 'Sam Lee', use: 0, says: 'again' }]); assert.strictEqual(wrote.length, 0, 'a name chosen already is passed over');
   mayMake = false; await assert.rejects(w.settle(run, site, me, 13, 77, [{ n: 3, kind: 't', name: 'Ferry Co', use: 0, says: '' }]), Say); assert.strictEqual((await w.settle(run, site, me, 13, 77, [{ n: 3, kind: 't', name: 'Ferry Co', use: 41, says: '' }])).linked, 1, 'one that is on Mench is anybody\'s to choose');
 });
 test('what a member points at: a #hashtag, a web address, or words of their own', () => {
@@ -98,7 +98,7 @@ test('a model is asked once, at a press, for its member alone: never through a k
   assert.strictEqual(asked.length, 1); assert.deepStrictEqual([made.ok, made.intent, made.pieces], [true, 'Distilled1', 1]);
   assert.deepStrictEqual(asked[0].limits, [';@5'], 'what it made is limited to the member who asked');
   assert.ok(/^\(DistillWhatIsWorthKeeping\)/.test(asked[0].system) && /^words = #Open by @ann:\nOpen words/m.test(asked[0].text) && /^title = Open words$/m.test(asked[0].text) && asked[0].app === 'Claude' && asked[0].model === 'm-1');
-  assert.deepStrictEqual(appended[0].slice(1), [5, 3112531, 5, 13, 77, 1, 'p:f:1'], 'the member is linked to it, by themselves, with what was read and each piece\'s kind');
+  assert.deepStrictEqual(appended[0].slice(1), [5, 3112531, 5, 13, 77, 1, D.valueOf({ from: 'p', intent: 1 }, [{ kind: 'f' }])], 'the member is linked to it, by themselves, with what was read and each piece\'s kind');
   let n = 0; for (let i = 0; i < D.MOST.hour + 4; i++) if (asked[0].may()) n++;
   assert.strictEqual(n, D.MOST.hour, 'so many an hour for one member, and no more');
 });
@@ -118,7 +118,7 @@ async function whole(url) {
     const d = D({ pool, q, pub, ai, knowledge, webPages, about: { list: async () => [], id: async () => U.Me }, LIMITS: [ids.INCLUDES_ANY], things: { idOf: async () => null }, freeHandle }), body = async tag => (await q(`SELECT id, body FROM mench.intents WHERE lower(hashtag) = lower($1)`, [tag]))[0], count = async () => Number((await q('SELECT count(*) AS n FROM mench.intents'))[0].n);
     const pasted = 'Notes of the @gate meeting\n\n' + 'The gate is broken and Sam fixes it on Monday. '.repeat(60), one = await d.act(site, me, { do: 'distill', from: pasted }), [first] = (await d.page(site, me)).list;
     assert.strictEqual(first.source.kind, 'text'); const doc = await body(first.source.intent), lines = doc.body.split('\n'), leads = lines.filter(l => /^#\d+$/.test(l));
-    assert.ok(lines[1] === ';@' + U.Me && new RegExp('^@' + U.Distill + ' r:[0-9a-f]{16}$').test(lines[2]) && leads.length === 2 && !/[@#](?=[A-Za-z])/.test(doc.body), 'its first line, who reads it, where it came from, its parts: ' + doc.body);
+    assert.ok(lines[1] === ';@' + U.Me && new RegExp('^@' + U.Distill + ' ' + W.SAYS.source + ' [0-9a-f]{16}$').test(lines[2]) && leads.length === 2 && !/[@#](?=[A-Za-z])/.test(doc.body), 'its first line, who reads it, where it came from, its parts: ' + doc.body);
     const parts = await q(`SELECT body FROM mench.intents WHERE id = ANY($1::bigint[]) ORDER BY id`, [leads.map(l => l.slice(1))]);
     assert.ok(parts.every(p => p.body.split('\n')[1] === ';@' + U.Me) && parts.map(p => p.body.slice(p.body.indexOf('\n\n') + 2)).join(' ').replace(/\s+/g, ' ').replace(/\u2060/g, '') === pasted.replace(/\s+/g, ' ').trim(), 'all of its words, each part as closed as the whole');
     const at = await count(), again = await d.act(site, me, { do: 'distill', from: pasted }); assert.strictEqual(await count(), at + 1, 'the same words are kept once'); assert.strictEqual((await d.page(site, me)).list[0].source.intent, first.source.intent);

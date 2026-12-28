@@ -56,7 +56,7 @@ const MOST = Object.assign(require('./numbers')({ wait: ['SecondsAnAgentWaitsFor
   give: ['MinutesATaskIsGiven', 60000], batch: ['HoursABatchIsWaitedFor', 3600000], settle: 'MillisecondsATaskSettles',
   flowQuiet: ['QuietSecondsOfAChainOfAgents', 1000], text: 'CharactersInTheMessageOfAnAgent', words: 'CharactersGivenToAnAgent',
   ideas: 'IdeasGivenToAnAgent', list: 'TasksListedForAnAgent' }), { id: 200 });
-const { REPLY, NEXT, LISTED_INTENT: LISTED } = require('./ids');
+const { REPLY, NEXT, LISTED_INTENT: LISTED } = require('./ids'), { ASKS } = require('./tally');
 const N = Number;
 const plainObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const iso = t => new Date(t).toISOString();
@@ -152,7 +152,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
   async function taskOf(me, rec, where, { history, artifacts = true } = {}) {
     const t = await lists(), [intent] = await mench.intents(q, { id: rec.intent, creator: me.id }, 'p.id, p.hashtag, p.body');
     // the answers this member asked for, oldest first; and the answers that failed
-    const answers = intent ? await mench.links(q, { with: { p: 'intent_in', u: 'p.creator', c: 'p.id' }, intent_out: rec.intent, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value LIKE 'asked%')`, given: { me: me.id } }, 'p.id, p.hashtag, p.body, u.handle, u.name, c.time', 'p.id', 40) : [];
+    const answers = intent ? await mench.links(q, { with: { p: 'intent_in', u: 'p.creator', c: 'p.id' }, intent_out: rec.intent, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))`, given: { me: me.id, asks: ASKS() } }, 'p.id, p.hashtag, p.body, u.handle, u.name, c.time', 'p.id', 40) : [];
     const failures = intent && t.failed ? await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: t.failed, intent_out: rec.intent, entity_in: me.id }, 'l.value, c.time', 'l.id', 40) : [];
     const flow = rec.flags.includes('w');
     // the run this intent set off, where it is done or ended (workflow.js)
@@ -187,7 +187,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
   async function tipOf(me, context) {
     const t = await lists(), [r] = t.task ? await q(ROWS + ` AND l.num = $3 ORDER BY l.id DESC LIMIT 1`, [t.task, me.id, N(context)]) : [];
     if (!r) return null;
-    const [a] = await mench.links(q, { with: { p: 'intent_in' }, intent_out: N(r.intent_out), type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value LIKE 'asked%')`, given: { me: me.id } }, 'p.hashtag', 'p.id + 0 DESC', 1);
+    const [a] = await mench.links(q, { with: { p: 'intent_in' }, intent_out: N(r.intent_out), type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))`, given: { me: me.id, asks: ASKS() } }, 'p.hashtag', 'p.id + 0 DESC', 1);
     if (a) return a.hashtag;
     const [p] = await mench.intents(q, { id: N(r.intent_out), creator: me.id }, 'hashtag');
     return p ? p.hashtag : null;

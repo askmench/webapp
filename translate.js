@@ -3,7 +3,7 @@
 const mench = require('./ledger');
 const Sx = require('./say');
 const { idsOf } = require('./born'), harness = require('./harness'), guardRules = require('./guard'), { askWhole, planOf } = require('./aimakers'), { AI_LINKS } = require('./answer');
-const { tally, ASKED } = require('./tally'), { REPLY, GRANT } = require('./ids'), HOUR = require('./numbers')({ answers: 'AIAnswersAnHour' }), N = Number;
+const { tally, SAID } = require('./tally'), { REPLY, GRANT } = require('./ids'), HOUR = require('./numbers')({ answers: 'AIAnswersAnHour' }), N = Number;
 const skill = require('./skills').reads({
   TranslateANoteFaithfully: { needs: 'language, words', may: 'ai, model, member, intent', holds: ['"title"', '"text"'], both: true }
 });
@@ -75,7 +75,7 @@ module.exports = ({ q, pub, OPEN, LIMITS, settings, pool, log, apps, held, asked
     const took = got.used ? tally(f, { used: got.used, price }, []) : [];
     const tid = (await idsOf(q, [TRANSLATION]))[TRANSLATION], [t] = tid ? await mench.entities(q, { id: tid }, 'handle') : [];
     const stands = await standsNow(p, me, m), limited = stands.keep.length > 0;      // open when it was asked: should it have been limited since, so is its translation
-    const full = [head, said, stands.hashtag ? m.mark(REPLY) + stands.hashtag : '', t ? m.mark(AI_LINKS[0]) + t.handle : '', (limited ? m.mark(GRANT) : m.mark(AI_LINKS[0])) + me.handle + ' ' + ASKED, ...stands.keep, ...took].filter(x => x && x.trim()).join('\n');
+    const full = [head, said, stands.hashtag ? m.mark(REPLY) + stands.hashtag : '', t ? m.mark(AI_LINKS[0]) + t.handle : '', (limited ? m.mark(GRANT) : m.mark(AI_LINKS[0])) + me.handle + ' ' + SAID.asked, ...stands.keep, ...took].filter(x => x && x.trim()).join('\n');
     const tagBase = pub.intentTag(head + '\n' + said, head).base;
     let done = null;
     for (let turn = 0; !done; turn++) {

@@ -22,7 +22,7 @@
    conversation above it. What a model is told of it is a skill on the ledger, #ShowAConversationFromItsFirstIntent.
    What Mench is, in full: https://mench.com/about */
 const mench = require('./ledger');
-const { ANSWERS } = require('./readers'), { BEFORE } = require('./ledgerorder');
+const { ANSWERS } = require('./readers'), { BEFORE } = require('./ledgerorder'), named = require('./named');
 
 const { NEXT } = require('./ids');
 const N = Number;
@@ -60,14 +60,14 @@ const up = async (q, id, most = MOST.up) => (N(id) ? await q(UP, [N(id), ANSWERS
    value of `says` (who asked, whose key paid). One of `alone` says nothing with nothing after it (an AI model it asked), or with a mark of the site's own. A line with a
    thing of a ranking and its place, a caption, a task's due date and anything else a person could mean stays. Only an answer has a line of `says`: in an intent a person wrote, the words
    after an entity of `quiet` are theirs ("@AIRanking these three hotels"), and a number is not (a most it may cost). */
-const SENT = /^\d{10}(\.\d+)?$/, LINE = /^([-+!?:;.,|=_~^*]?)([@#])(\d+)(?:[ \t]+(\S.*))?$/, MARK = /^[a-z]:\S/, ALONE = /^[ \t]*[-+!?:;.,|=_~^*]?@(\d+)(?:[ \t]+[a-z]:\S.*)?[ \t]*$/gm;      // MARK: what an app of the site wrote to find an intent again (Knowledge, Distill, My Data)
+const SENT = /^\d{10}(\.\d+)?$/, LINE = /^([-+!?:;.,|=_~^*]?)([@#])(\d+)(?:[ \t]+(\S.*))?$/, ALONE = /^[ \t]*[-+!?:;.,|=_~^*]?@(\d+)(?:[ \t]+@\d+(?=\s|$).*)?[ \t]*$/gm;
 function own(body, { quiet = new Set(), says = new Set(), alone = null } = {}) {
   const lines = String(body || '').replace(/\r/g, '').split('\n').map(l => ({ l, m: LINE.exec(l.trim()) })), said = m => !!(m && m[4] && says.has(m[4].trim())), answer = lines.some(x => said(x.m));
   return lines.filter(({ m }) => {
     if (!m) return true;
     const [, mark, sign, id, value] = m;
     if (sign === '#') return !!value && !SENT.test(value);      // (a message of a thread says there when it was sent)
-    if (value ? said(m) || (MARK.test(value) && alone && alone.has(N(id))) : /[;:.,_]/.test(mark) || (alone && alone.has(N(id)))) return false;
+    if (value ? said(m) || (named.marks(value) && alone && alone.has(N(id))) : /[;:.,_]/.test(mark) || (alone && alone.has(N(id)))) return false;
     return !quiet.has(N(id)) || (!answer && /\p{L}/u.test(value || ''));
   }).map(x => x.l).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }

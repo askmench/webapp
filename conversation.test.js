@@ -1,7 +1,7 @@
 // node conversation.test.js: what of a conversation is told to an AI, and in what length
 'use strict';
 const assert = require('assert');
-const talks = require('./conversation');
+const talks = require('./conversation'), PAGE = require('./named')({ page: 'KnowledgePage' }, { marks: true }).page;
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 const quiet = new Set([10, 11, 12]), says = new Set(['asked, with their own key', 'paid']);
@@ -16,7 +16,7 @@ const own = body => talks.own(body, { quiet, says });
     assert.strictEqual(own('@12 these three hotels\n@10 0.10\n@11'), '@12 these three hotels');
     assert.strictEqual(own('See #501 for the plan\n#501 the plan\n+#500'), 'See #501 for the plan\n#501 the plan');
     assert.strictEqual(own(null), '');
-    assert.deepStrictEqual(talks.aloneIn(['When is it?\n@12\n@7 Friday\n;@9\nAsk @8\n@5 w:9f:https://example.org', null]), [12, 9, 5]); assert.strictEqual(talks.own('When is it?\n@12\n@7\n@12 Friday', { alone: new Set([12]) }), 'When is it?\n@7\n@12 Friday', 'an AI model it only asked says nothing of it'); assert.strictEqual(talks.own('A guide\n@5 w:9f:https://example.org\n@6 a: one', { alone: new Set([5, 6]) }), 'A guide\n@6 a: one', 'nor does a mark an app finds it by');
+    assert.deepStrictEqual(talks.aloneIn(['When is it?\n@12\n@7 Friday\n;@9\nAsk @8\n@5 ' + PAGE + ' 9f https://example.org', null]), [12, 9, 5]); assert.strictEqual(talks.own('When is it?\n@12\n@7\n@12 Friday', { alone: new Set([12]) }), 'When is it?\n@7\n@12 Friday', 'an AI model it only asked says nothing of it'); assert.strictEqual(talks.own('A guide\n@5 ' + PAGE + ' 9f https://example.org\n@6 @8 one', { alone: new Set([5, 6]) }), 'A guide\n@6 @8 one', 'nor does a mark an app finds it by');
   });
   const intent = (i, size, more) => ({ hashtag: 'N' + i, words: String(i).padEnd(size, 'x'), ideas: [], hidden: false, ...more });
   await test('a conversation of a usual length is told whole, and says so', () => {

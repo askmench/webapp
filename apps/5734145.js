@@ -20,7 +20,7 @@ const mench = require('../ledger');
 const often = require('../often');
 const together = require('../together');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
-const spaces = require('../spaces');
+const spaces = require('../spaces'), { ROLE } = spaces;
 const ledgerOrder = require('../ledgerorder');
 const zones = require('../zones');
 const memory = require('../memory');
@@ -239,7 +239,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
         if (want && (await mench.entities(run, { named: want }, '1', '', 1)).length) throw new Say(Sx('SayIsTaken0p99', "@{} is taken", want));
         const handle = want || await freeHandle(run, name), id = await add(run, site, me, ENTITY, { value: '@' + handle + '\n' + (await coverOf(run, body.cover)) + '\n' + name + (body.bio ? '\n' + String(body.bio).replace(/\r/g, '').trim().slice(0, 2000) : '') });
         await add(run, site, me, IN, { entity_in: at.workspaces, entity_out: id });
-        await add(run, site, me, IN, { entity_in: id, entity_out: me.id, value: 'admin' });
+        await add(run, site, me, IN, { entity_in: id, entity_out: me.id, value: ROLE.admin });
         return { id, handle, chains: 3 + await settle(run, id, mine) }; });
       return done('made space ' + out.id + (above ? ' under ' + above.id : ''), { space: out.handle, handle: out.handle, name, id: out.id, chains: out.chains });
     }
@@ -255,7 +255,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       if (!had) { const [holds] = await mench.links(q, { entity_in: id, type: IN, entity_out: mench.SOME, alone: true, if: 'l.entity_out <> :id', given: { id } }, 'count(DISTINCT l.entity_out) AS n');
         if (N(holds.n) && body.confirmed !== true) return { ok: false, ask: Sx('SayAlreadyHoldsEntitiesAsASpaceTheOnesItsMakerO0of7', "{} already holds {} {entities}. As {a space}, the ones its maker or {an administrator} placed there are its {members}.", u.name, N(holds.n)) }; }
       const mine = await sorted(me);
-      await write(async run => { await add(run, site, me, IN, { entity_in: at.workspaces, entity_out: id }); if (!had && N(u.creator) !== me.id) await add(run, site, me, IN, { entity_in: id, entity_out: me.id, value: 'admin' }); if (!had) await settle(run, id, mine); });
+      await write(async run => { await add(run, site, me, IN, { entity_in: at.workspaces, entity_out: id }); if (!had && N(u.creator) !== me.id) await add(run, site, me, IN, { entity_in: id, entity_out: me.id, value: ROLE.admin }); if (!had) await settle(run, id, mine); });
       return done('made entity ' + id + ' a space' + (above ? ' under ' + above.id : ''), { space: u.handle, handle: u.handle, name: u.name, id });
     }
     /* Put somewhere else: one space ({ space, under, before }) or several, each { space, under, before } in `steps`, all of
@@ -278,7 +278,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     if (what === 'join') {
       if (how.in.has(t.id)) return { ok: true, already: true };
       // asking: the member places themself under it, saying so. It opens nothing (spaces.js)
-      if (!t.asking.includes(me.id)) { await write(run => add(run, site, me, IN, { entity_in: t.id, entity_out: me.id, value: 'join' }));
+      if (!t.asking.includes(me.id)) { await write(run => add(run, site, me, IN, { entity_in: t.id, entity_out: me.id, value: ROLE.join }));
         for (const id of spaces.runners(p, t.id)) if (id !== me.id) Promise.resolve(tell(id, { title: Sx('SayAsksToJoin0g81', "{} asks to join {}", me.name || '@' + me.handle, t.name), to: '/@' + me.handle, tag: 'j' + t.id + '-' + me.id })).catch(() => {}); }      // whoever runs it, on their phone (apps/3541686.phone.js)
       return done('asked to join space ' + t.id, { asked: t.handle });
     }
@@ -303,7 +303,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     if (what === 'duplicate') {
       mustRun(t); const up = t.up && how.runs.has(t.up) ? p.byId.get(t.up).handle : '', [u] = await mench.entities(q, { id: t.id }, 'name, cover, bio'), out = await act(site, me, { do: 'new', under: up, name: Sx('SayCopy4hip', "{} copy", String(u.name).slice(0, MAY.name - 5)), cover: u.cover || '', bio: String(u.bio || '').split('\n').slice(0, 20).join('\n') });
       const folk = [...t.people].filter(([id]) => id !== me.id);
-      if (folk.length) await write(async run => { for (const [id, role] of folk) await add(run, site, me, IN, { entity_in: out.id, entity_out: id, value: role }); });
+      if (folk.length) await write(async run => { for (const [id, role] of folk) await add(run, site, me, IN, { entity_in: out.id, entity_out: id, value: ROLE[role] }); });
       return done('made space ' + out.id + ' like space ' + t.id, { handle: out.handle, id: out.id, chains: out.chains + folk.length });
     }
     // Taken off the ledger: every link to and from it, then the entity itself. Its tasks stay, without it, and the spaces under it
@@ -359,14 +359,15 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       const last = has === 'admin' && ![...t.people].some(([x, r]) => x !== id && r === 'admin'), every = new Set((await bosses()).map(N)), over = !!t.up && !t.closed && [...spaces.runners(p, t.up)].some(x => !every.has(x));
       if (last && (out || (what === 'role' && role === 'member')) && !over) throw new Say(Sx('SayMakeSomebodyElseAnAdministratorFirstSomebody06ik', "Make somebody else {an administrator} first: somebody has to run {}", t.name));
       // what a space says of them, said anew: a role, or nothing; whoever made a space and leaves it is said to be out of it, or it would be theirs again
-      const say = async (run, x, value, which = () => true) => { value = value || (which === ASKED || id !== x.creator ? null : 'out');
-        const old = (await mench.links(run, { entity_in: x.id, entity_out: id, type: IN, alone: true }, 'id, value', 'id')).filter(l => (!x.site || ['member', 'admin', 'join', 'out'].includes(l.value)) && which(l)).map(l => N(l.id));      // (a site's own links to who signed up are not Spaces' to take)
+      const say = async (run, x, value, which = () => true) => { value = value || (which === ASKED || id !== x.creator ? '' : 'out');      // (value: a key of ROLE)
+       
+        const old = (await mench.links(run, { entity_in: x.id, entity_out: id, type: IN, alone: true }, 'id, value', 'id')).filter(l => (!x.site || ROLE.of(l.value)) && which(l)).map(l => N(l.id));      // (a site's own links to who signed up are not Spaces' to take)
         for (const l of value ? old.slice(0, -1) : old) await take(run, site, me, l);
-        if (value) await add(run, site, me, IN, { entity_in: x.id, entity_out: id, value, voids: old[old.length - 1] || null }); };
+        if (value) await add(run, site, me, IN, { entity_in: x.id, entity_out: id, value: ROLE[value], voids: old[old.length - 1] || null }); };
       await write(async run => {
         // whoever made a space runs it while nobody is said to: said now, when somebody else is made an administrator, so they go on running it
-        const [mk] = !self && role === 'admin' && (what === 'add' || what === 'role') && t.people.get(t.creator) === 'admin' && t.creator !== id ? await mench.links(run, { entity_in: t.id, type: IN, entity_out: mench.SOME, alone: true }, `count(*) FILTER (WHERE value = 'admin') AS said`) : [];
-        if (mk && !N(mk.said)) await add(run, site, me, IN, { entity_in: t.id, entity_out: t.creator, value: 'admin' });
+        const [mk] = !self && role === 'admin' && (what === 'add' || what === 'role') && t.people.get(t.creator) === 'admin' && t.creator !== id ? await mench.links(run, { entity_in: t.id, type: IN, entity_out: mench.SOME, alone: true }, `count(*) FILTER (WHERE ${ROLE.is('l.value', 'admin')}) AS said`) : [];
+        if (mk && !N(mk.said)) await add(run, site, me, IN, { entity_in: t.id, entity_out: t.creator, value: ROLE.admin });
         if (what === 'decline') await say(run, t, null, ASKED); else if (!(has === role && what === 'add')) await say(run, t, out ? null : what === 'letin' ? 'member' : role);
         for (const x of out$) await say(run, x, null);
       });
@@ -376,7 +377,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     }
     throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
   }
-  const ASKED = l => l.value === 'join';
+  const ASKED = l => ROLE.of(l.value) === 'join';
   const value$ = (what, role) => what === 'add' || what === 'role' ? ' as ' + role : '';
   // its picture: an emoji, icon classes, the https address of an image, or @ and the handle of a photo on Mench
   async function coverOf(run, wanted, none = 'far fa-building') {

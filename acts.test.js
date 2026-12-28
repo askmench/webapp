@@ -55,7 +55,7 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     A.pub.writeOne = write(true); const told = await a.kept(null, { id: 2738 }, 'Is the #gate shut?');
     assert.deepStrictEqual(told.map(t => t.intent), [701, 702], 'what was read: not what failed, nor a change it only proposed'); assert.strictEqual(notes.length, 0); assert.ok(told[0].chars > 0);
     assert.deepStrictEqual(wrote.map(w => [w.me, w.site]), [[{ id: 50, admin: false }, { id: 2738 }], [{ id: 51, admin: false }, { id: 2738 }]], 'written as the connection');
-    const lines = wrote[0].text.split('\n'); assert.deepStrictEqual(lines.slice(0, 4), ['Look: a gate', ';@1', '@4000 r:look', ''], 'its limit right under its title');
+    const lines = wrote[0].text.split('\n'); assert.deepStrictEqual(lines.slice(0, 4), ['Look: a gate', ';@1', '@4000 ' + acts.SAYS.say('read', 'look'), ''], 'its limit right under its title');
     assert.ok(/ModelX/.test(lines[4]) && /2025-12-06/.test(lines[4]) && /Is the gate shut\?/.test(lines[4]) && lines.slice(6).join('\n').startsWith('saw: '), wrote[0].text);
     assert.ok(!/[@#](?=[A-Za-z])/.test(wrote.map(w => w.text).join('\n').replace(/^[;]?@\d+.*$/gm, '')), 'and nothing it found references anything');
     A.pub.writeOne = write(false); await assert.rejects(a.kept(null, { id: 2738 }, 'x'), /not limited/, 'never written in the open by mistake');

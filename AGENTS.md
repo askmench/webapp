@@ -59,7 +59,7 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 | `pageparts.js` | Joins the parts into `/app.js` as a browser asks for it, and leaves out the comments and the spaces lines begin with; every line stays where it was. `node pageparts.js <line>` says which part a line of `/app.js` is in; `node pageparts.js <name>` finds a name. |
 | `web/` | What is sent as it is: `index.html`, `styles.css`, the fallback icons, pictures. |
 | `engine/mench.js` | The grammar of `#` and `@` references, with no dependencies: which words of a text are references, and the form it is stored in. |
-| `db/` | The schema (`schema.sql`), the chains a test's ledger begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), what gives an older one the types of link of today (`types.js`), and what the ledger weighs and whether its caches are right (`measure.js`). |
+| `db/` | The schema (`schema.sql`), the chains a test's ledger begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), what gives an older one the types of link of today (`types.js`), what is done to it once and then taken out of here (`said.js`), and what the ledger weighs and whether its caches are right (`measure.js`). |
 | `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its entity was merged into another (`node tools/appid.js <old id> <new id>`). `suffixes.js` brings the extension's list of shared endings (co.uk, myshopify.com) up to date: run it before a new version of the extension. `ledger.js` finds a question or a write still said in SQL that the root's `ledger.js` can say, and says it (`node tools/ledger.js --write`). `standin.js` reads, for a test that stands in for the database, what it is asked and what is written. `restore.js` opens the locked copy of a night, checks it, and writes it into an empty database. |
 | `docs/` | What no app owns: `ledger.md` (how entities, intents and links are written, read and changed), `ai.md` (what an AI model is asked, told and allowed), `site.md` (what every page of a site shares). |
 | `types.d.ts`, `jsconfig.json` | The shapes of the ledger for type notes, and what `npm run types` checks. |
@@ -97,6 +97,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `registry.js` writes what is in the tray, once, where the ledger never held it.
 - `memory.js` what the server has read of the ledger's entities and lists, kept: read once, again every five minutes behind whoever asks, and at once when a chain changes what it was made of. See "Reading the ledger from memory".
 - `listed.js` what a link says without a type of its own, as SQL: a field said of an entity, an intent on a list, two entities joined by a type whose value names what for; and the 54 types of link there are.
+- `named.js` what a link says by naming an entity, in place of a word typed in the code: `const ROLE = require('./named')({ admin: 'TeamRolesAdministrator' })`, then `ROLE.admin` is what the link
+  says and `ROLE.of(value)` reads it. See "Saying what a link is about".
 - `entities.js` an entity by its birth, what stands under it, and a tree of both, as the ledger says them now.
 - `ids.js` the entities this code knows by their number (Include, Void, Mention, the email a member signs in with), each named there: `const { INCLUDE, VOID } = require('./ids')`. No other
   file types the number of one (`ids.test.js`), and none is added: an entity made since is found by its birth.
@@ -346,6 +348,17 @@ Whoever renames an entity or writes in another language would change what the si
   by a line of the skill `#KnowWhatOtherServicesMean`: `means('credit', text)`. Where it stands for an entity, the line references that entity: `G.which('channel', word)` (`theirwords.js`).
 - **What is kept by its name**, because it was read from another service, is found by every name its entity was ever called (`called` in `entities.js`).
 - **What a member keeps for themselves** goes on the ledger (`keeps.js`), never in one browser alone.
+
+### Saying what a link is about
+
+What tells one link from another of the same type (who runs a space, whose key paid for an answer, what became of a message) is never a word in its value: it is an entity the value names by its
+number, `@123`, with the rest after a space (`named.js`). So it has a name and a description anybody can read and change, it is said in the reader's words, and it lists every link that says it.
+
+1. See first whether there is one: the state a menu shows (`named(menus.births('SendToListStates'))`), a field, a kind. Where there is none, lay it in `tray.js` under `WhatLinksSay`.
+2. `const SAID = require('./named')({ sent: 'GenieAnswerSent' })`; write `SAID.sent`, or `SAID.say('piece', of, n)` with more after it; read it with `SAID.of(value)` and `SAID.rest(value)`; ask for
+   it in SQL with `SAID.is('l.value', 'sent')` and `SAID.at(…)`. `{ marks: true }` where an app writes it on a line of a text: such a line is no words of its writer.
+3. Read `SAID.sent` where it is needed, never once as a file is loaded. A fact beside it that is a number, a time or another entity has a place of its own in the link (`num`, `entity_in`), where a
+   question can find it.
 
 ### Letting only some members do a thing
 

@@ -163,8 +163,8 @@ test('a document is cut at its headings: a part says one thing, short sections s
   assert.strictEqual(R.partsOf('| a | b |\n|---|---|\n| 1 | 2 |').title, '', 'a line in a table draws no title');
 });
 test('a path and its mark as the value of a reference, and which documents are meant', () => {
-  const mark = '0123456789abcdef'; for (const p of ['docs/ai.md', 'My intents #1 @home 50%.md', 'é/ü.txt', 'a  b.md']) { const v = R.valueOf(mark, p); assert.ok(!/[@#\s]/.test(v), v); assert.deepStrictEqual(R.valueRead(v), { mark, name: p }); }
-  assert.strictEqual(R.valueRead('w:0123456789abcdef:https://a.example'), null);
+  const mark = '0123456789abcdef'; for (const p of ['docs/ai.md', 'My intents #1 @home 50%.md', 'é/ü.txt', 'a  b.md']) { const v = R.valueOf(mark, p); assert.ok(!/[@#\s]/.test(v.split(' ').slice(2).join(' ')), v); assert.deepStrictEqual(R.valueRead(v), { mark, name: p }); }
+  assert.strictEqual(R.valueRead(S.sourceValue('w', mark, 'https://a.example')), null); assert.deepStrictEqual(S.sourceRead(S.sourceValue('f', mark, 'A guide.pdf')), { kind: 'f', mark, name: 'A guide.pdf' });
   const files = [{ path: 'README.md', mark, size: 5 }, { path: 'docs/a.md', mark, size: 7 }, { path: 'docs/b/c.md', mark, size: 9 }, { path: 'x/y.md', mark, size: 1 }];
   assert.strictEqual(R.markOf(files), R.markOf([...files].reverse())); assert.notStrictEqual(R.markOf(files), R.markOf(files.slice(1)));
   assert.deepStrictEqual(R.foldersOf(files).map(f => [f.under, f.n, f.size]), [['', 4, 22], ['docs/', 2, 16], ['./', 1, 5], ['x/', 1, 1]]); assert.strictEqual(R.foldersOf(files.slice(1, 3)).length, 1);

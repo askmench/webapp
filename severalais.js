@@ -6,7 +6,7 @@ const mench = require('./ledger');
 const Sx = require('./say');
 const ledgerOrder = require('./ledgerorder');
 const { idsOf } = require('./born'), harness = require('./harness'), ranking = require('./rank'), route = require('./apps/5705432');
-const { BILLED, ASKS } = require('./tally'), { ALLOWS } = require('./aimakers'), { INCLUDE, PIN_ENTITY, NEXT, REPLY, LISTED_INTENT: LISTED } = require('./ids');
+const { SAID, ASKS } = require('./tally'), { ALLOWS } = require('./aimakers'), { INCLUDE, PIN_ENTITY, NEXT, REPLY, LISTED_INTENT: LISTED } = require('./ids');
 const HOUR = require('./numbers')({ answers: 'AIAnswersAnHour' }), PLACED = [INCLUDE, PIN_ENTITY], MENTION_KIND = 'mentions', N = Number;
 const skill = require('./skills').reads({
   ListTheThingsToRank: { may: 'others, asked, most things, name length, facts length', holds: ['"things"', '"name"', '"about"', '"facts"', '"title"', '"summary"'] },
@@ -30,7 +30,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
   async function sharedStop(h, f) {
     if (!h || !h.shared) return '';
     const { owner, space } = h.shared;
-    const bo = await budgetOf(owner, f, await harnessOf(owner)), bw = await budgetOf(space, f, await harnessOf(space), false, [BILLED]);
+    const bo = await budgetOf(owner, f, await harnessOf(owner)), bw = await budgetOf(space, f, await harnessOf(space), false, SAID.all('billed'));
     if (bw.state === 'spent') return harness.sharedSpentSays(space.name, bw);
     if (bo.state === 'spent') return harness.sharedOwnerSays(space.name);
     return '';
@@ -80,7 +80,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
     // 2. what each part came to: the newest answer an AI wrote to it for this member since the team began
     const done = [];
     for (const [i, part] of parts.entries()) {
-      const [a] = await mench.links(q, { with: { p: 'intent_in', u: 'p.creator', c: 'p.id' }, intent_out: part.id, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'c.time': { from: new Date(began - 2000) }, if: 'EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))', given: { me: me.id, asks: ASKS } }, 'p.id, p.hashtag, p.body, p.creator, u.handle, u.name', 'p.id + 0 DESC', 1);
+      const [a] = await mench.links(q, { with: { p: 'intent_in', u: 'p.creator', c: 'p.id' }, intent_out: part.id, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'c.time': { from: new Date(began - 2000) }, if: 'EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))', given: { me: me.id, asks: ASKS() } }, 'p.id, p.hashtag, p.body, p.creator, u.handle, u.name', 'p.id + 0 DESC', 1);
       if (!a) continue;
       const names = await pub.lookup(q, [a.body, part.body], []), words = pub.named(String(a.body || ''), names).split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+(?:[ \t]|$)/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();      // its words, without the lines that reference
       done.push({ n: i + 1, part, id: N(a.id), hashtag: a.hashtag, by: a.handle, name: a.name || a.handle, words: words.slice(0, 3500), title: (pub.named(String(part.body || ''), names).split('\n').find(l => l.trim()) || '').slice(0, 140) });

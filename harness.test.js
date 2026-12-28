@@ -121,9 +121,11 @@ test('quiet hours nobody can read are said where they are typed', () => {
   assert.strictEqual(harness.quietWrong('22:00-07:00 America/Vancouver', 'AI Quiet Hours'), ''); assert.strictEqual(harness.quietWrong('22-7', 'AI Quiet Hours'), '');
   assert.ok(/two times of the day/.test(harness.quietWrong('at night', 'AI Quiet Hours'))); assert.ok(/time zone nobody knows, Vancouver/.test(harness.quietWrong('22:00-07:00 Vancouver', 'AI Quiet Hours')));
 });
-test('what a failed answer took is said on its link, and read back', () => {
-  assert.strictEqual(harness.stopSays('claude fable 5', 'error', { input: 3200, output: 16000, cost: 0.66561234 }), 'claudefable5 error 3200 16000 0.665612'); assert.strictEqual(harness.stopSays('', 'busy'), '- busy');
-  assert.deepStrictEqual(harness.stopRead('claude-fable-5-2 error 3200 16000 0.6656'), { model: 'claude-fable-5-2', why: 'error', took: { input: 3200, output: 16000, cost: 0.6656 } });
-  assert.deepStrictEqual(harness.stopRead('x trial 40 12 -').took, { input: 40, output: 12, cost: null }); assert.deepStrictEqual(harness.stopRead('- aineversend'), { model: '', why: 'aineversend', took: null }); assert.strictEqual(harness.stopRead('a model with spaces again').model, 'a model with spaces');
+test('what stopped an answer, and what it took, is said on its link and read back', () => {
+  const { WHY, stopSays: says, stopRead: read } = harness;
+  assert.strictEqual(says('claude fable 5', 'error', { input: 3200, output: 16000, cost: 0.66561234 }), WHY.error + ' claudefable5 3200 16000 0.665612', 'what stopped it is an entity, by its number'); assert.strictEqual(says('', 'busy'), WHY.busy + ' -');
+  assert.deepStrictEqual(read(says('claude-fable-5-2', 'error', { input: 3200, output: 16000, cost: 0.6656 })), { model: 'claude-fable-5-2', why: 'error', took: { input: 3200, output: 16000, cost: 0.6656 } });
+  assert.deepStrictEqual(read(says('x', 'trial', { input: 40, output: 12, cost: null })).took, { input: 40, output: 12, cost: null }); assert.deepStrictEqual(read(says('', 'aineversend')), { model: '', why: 'aineversend', took: null });
+  assert.strictEqual(read(says('x', 'something no entity stands for')).why, 'error');
 });
 if (!process.exitCode) console.log('harness: ' + passed + ' tests passed');

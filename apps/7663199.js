@@ -11,11 +11,11 @@
 // On the ledger, and nowhere else:
 //   @MyData        the app
 //   @DataImports   the list of imports. An import is an entity its member makes, placed here; the value of that link is the
-//                  service it came from and a fingerprint of the file, so the same file given again is the same import
+//                  AI model it came from, by its number, and a fingerprint of the file, so the same file given again is the same import
 //   @DataFiles     the list of the imports whose file is kept: the value of that link is the file's address in the site's
 //                  file store, where it lies sealed and opens for its member alone. Its number is the file's size
 //   a conversation an intent of its member's that references the import with a mark, and leads to its messages in their
-//                  order. The mark is "c:", a fingerprint that says which conversation of the service it is (the
+//                  order. The mark is @ImportedConversation, a fingerprint that says which conversation of the service it is (the
 //                  service's own id is not written), and the second it began at the service. Each message is an intent:
 //                  what the member said written by the member, what the service answered written in the name of its AI
 //                  app. The intent itself does not reference the AI app: it asks nothing of it, and nothing on the ledger
@@ -55,6 +55,9 @@ const PROVIDERS = [
   { key: 'muse', born: 'muse', reads: [] },
   { key: 'other', born: '', reads: [] }];
 const KINDS = { chat: 'c', doc: 'd', memory: 'm', instructions: 'i' }, LISTS = ['memory', 'instructions'];
+// what a reference to an import says it is, and which AI model an import came from, each an entity (named.js)
+const named = require('../named'), MARK = named({ c: 'ImportedConversation', d: 'ImportedDocument', m: 'ImportedMemory', i: 'ImportedInstruction' }, { marks: true }), FROM = named(Object.fromEntries(PROVIDERS.filter(p => p.born).map(p => [p.key, p.born])));
+const BLIND = col => `split_part(${col}, ' ', 2)`, LETTER = col => `(CASE split_part(${col}, ' ', 1) ${MARK.keys().map(k => `WHEN '${MARK[k]}' THEN '${k}'`).join(' ')} END)`;      // as SQL: the fingerprint of a mark, and its letter
 // How much: the intents one intent leads to, the conversations of one request, the characters of one message, a day's intents
 // for a member, for an account in its first days and for an administrator, a member's imports, and the intents one step of
 // taking an import back voids.
@@ -89,7 +92,9 @@ function rootText({ me, imp, mark, title, extra = [], leads = [], said = '' }) {
   return [inert(oneLine(title)).replace(/^[\s`~]+/, '') || '-', ';@' + N(me), '@' + N(imp) + ' ' + mark, ...extra.map(id => '@' + N(id)), ...leads.map(id => '#' + N(id)), ...(said ? ['', inert(said)] : [])].join('\n');
 }
 // A mark, read: { kind (its letter), blind, at (the millisecond the conversation began at its service, or 0) }
-const markRead = v => { const m = /^([a-z]):(\d{1,20})(?::(\d{1,12}))?$/.exec(String(v || '')); return m ? { kind: m[1], blind: m[2], at: m[3] ? N(m[3]) * 1000 : 0 } : null; };
+const markRead = v => { const s = String(v || ''), m = /^@\d+ (\d{1,20})(?: (\d{1,12}))?$/.exec(s), kind = m ? MARK.of(s) : ''; return kind ? { kind, blind: m[1], at: m[2] ? N(m[2]) * 1000 : 0 } : null; };
+const markOf = (letter, blind, began = 0) => MARK.say(letter, blind, began || '');
+const cameFrom = v => FROM.of(v) || 'other';      // (what none of the models here wrote says only its fingerprint)
 // the words of an intent as its member wrote or received them: without the lines that only wire it, and without the joiner
 // The words of an intent that was written here, names put back already: without the lines at its foot that only wire it or
 // account for it, and, for what its member wrote, without the references a line opens with (the agent it asks)
@@ -100,7 +105,7 @@ function heldWords(text, own) {
   else while (lines.length && (opens(lines[lines.length - 1]) || !lines[lines.length - 1].trim())) lines.pop();
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
-const wordsOf = body => outer(String(body || '').split('\n').filter((l, i) => !(i === 0 && l.endsWith(WJ)) && !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][0-9]+(?:[ \t]+[a-z]:[0-9]+(?::[0-9]+)?)?[ \t]*$/.test(l)).join('\n')).replace(/\n{3,}/g, '\n\n').trim();
+const wordsOf = body => outer(String(body || '').split('\n').filter((l, i) => !(i === 0 && l.endsWith(WJ)) && !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][0-9]+(?:[ \t]+@[0-9]+(?:[ \t]+[0-9]+){1,2})?[ \t]*$/.test(l)).join('\n')).replace(/\n{3,}/g, '\n\n').trim();
 
 const DAY$ = require('../numbers')({ member: 'IntentsImportedADay', fresh: 'IntentsImportedADayByANewAccount', admin: 'IntentsImportedADayByAnAdministrator' });
 module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bodies: new Map(rows.map(r => [String(r.id), r.body])) }), admin = () => false, fresh = async () => false, moved = () => {}, log = () => {}, spaces = async _me => [] }) => {      // spaces: the ones a member is in (spaces.js)
@@ -131,12 +136,12 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
   async function importsOf(me, run = q) {
     const k = await known(); if (!k.imports || !me) return [];
     return (await mench.links(run, { with: { u: 'entity_out' }, entity_in: k.imports, type: INCLUDE, alone: true, 'u.creator': me.id, given: { x: k.files || 0, include: INCLUDE } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = u.id) AS at, (SELECT json_agg(json_build_array(f.value, f.num) ORDER BY f.id) FROM mench.links f WHERE f.entity_in = :x AND f.entity_out = u.id AND f.type = :include AND f.intent_in IS NULL AND f.intent_out IS NULL) AS files`, 'u.id DESC', MOST.imports))
-      .map(r => ({ id: N(r.id), handle: r.handle, name: r.name, provider: String(r.value || '').split(' ')[0], at: r.at, files: (r.files || []).filter(f => f[0]).map(f => ({ url: String(f[0]), bytes: N(f[1]) || 0 })) }));
+      .map(r => ({ id: N(r.id), handle: r.handle, name: r.name, provider: cameFrom(r.value), at: r.at, files: (r.files || []).filter(f => f[0]).map(f => ({ url: String(f[0]), bytes: N(f[1]) || 0 })) }));
   }
   // what each import holds, read from the intents that reference it: import id → { chat: { roots, intents }, doc, memory, instructions }
   async function holds(me, ids) {
     const out = new Map(ids.map(id => [N(id), {}])), name = Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [v, k]));
-    if (ids.length) for (const r of await mench.links(q, { entity_in: ids, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, creator: me.id, by: '1, 2', given: { ext: NEXT } }, 'l.entity_in AS imp, left(l.value, 1) AS kind, count(*)::int AS roots, coalesce(sum((SELECT count(*) FROM mench.links n WHERE n.intent_in = l.intent_in AND n.type = :ext AND n.entity_in IS NULL AND n.entity_out IS NULL)), 0)::int AS intents'))
+    if (ids.length) for (const r of await mench.links(q, { entity_in: ids, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, creator: me.id, by: '1, 2', given: { ext: NEXT } }, `l.entity_in AS imp, ${LETTER('l.value')} AS kind, count(*)::int AS roots, coalesce(sum((SELECT count(*) FROM mench.links n WHERE n.intent_in = l.intent_in AND n.type = :ext AND n.entity_in IS NULL AND n.entity_out IS NULL)), 0)::int AS intents`))
       if (name[r.kind] && out.has(N(r.imp))) out.get(N(r.imp))[name[r.kind]] = { roots: r.roots, intents: r.intents };
     return out;
   }
@@ -172,12 +177,12 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
   // how many conversations a member has brought in: the number beside My Data in the left menu
   async function total(me) {
     const mine = await mineIds(me); if (!mine.length) return 0;
-    return N((await mench.links(q, { entity_in: mine, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, creator: me.id, value: { like: 'c:%' } }, 'count(*)::int AS n'))[0].n);
+    return N((await mench.links(q, { entity_in: mine, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, creator: me.id, if: MARK.at('l.value', 'c') }, 'count(*)::int AS n'))[0].n);
   }
   const owns = async (me, id) => !!me && !!(await importOf(me, id));
   // The SQL that says an intent of the member's is a conversation they brought in: `a` names a row of mench.intents, `list` the
   // parameter that holds the ids of their imports
-  const BROUGHT = (a, list) => `EXISTS (SELECT 1 FROM mench.links i WHERE i.intent_in = ${a}.id AND i.entity_in = ANY(${list}::bigint[]) AND i.entity_out IS NULL AND i.intent_out IS NULL AND left(i.value, 2) = 'c:')`;
+  const BROUGHT = (a, list) => `EXISTS (SELECT 1 FROM mench.links i WHERE i.intent_in = ${a}.id AND i.entity_in = ANY(${list}::bigint[]) AND i.entity_out IS NULL AND i.intent_out IS NULL AND ${MARK.at('i.value', 'c')})`;
   // Which of these intents are conversations the member brought in, and of each: how many answers it leads to, who wrote
   // them, which service it came from and when it began there. intent id → { answers, who: [entity ids], provider, at }
   async function broughtAmong(me, ids) {
@@ -187,7 +192,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     for (const r of await q(`SELECT i.intent_in AS root, i.entity_in AS imp, i.value,
           (SELECT count(*) FROM mench.links l JOIN mench.intents b ON b.id = l.intent_out WHERE l.intent_in = i.intent_in AND l.type = $4 AND l.entity_in IS NULL AND l.entity_out IS NULL AND b.creator = ANY($5::bigint[]))::int AS answers,
           (SELECT array_agg(DISTINCT b.creator) FROM mench.links l JOIN mench.intents b ON b.id = l.intent_out WHERE l.intent_in = i.intent_in AND l.type = $4 AND l.entity_in IS NULL AND l.entity_out IS NULL AND b.creator = ANY($5::bigint[])) AS who
-        FROM mench.links i WHERE i.intent_in = ANY($1::bigint[]) AND i.entity_in = ANY($2::bigint[]) AND i.creator = $3 AND i.entity_out IS NULL AND i.intent_out IS NULL AND left(i.value, 2) = 'c:'`, [ids, list.map(x => x.id), me.id, NEXT, apps]))
+        FROM mench.links i WHERE i.intent_in = ANY($1::bigint[]) AND i.entity_in = ANY($2::bigint[]) AND i.creator = $3 AND i.entity_out IS NULL AND i.intent_out IS NULL AND ${MARK.at('i.value', 'c')}`, [ids, list.map(x => x.id), me.id, NEXT, apps]))
       out.set(String(r.root), { answers: r.answers, who: (r.who || []).map(N), provider: prov.get(N(r.imp)) || '', at: (markRead(r.value) || { at: 0 }).at });
     return out;
   }
@@ -200,7 +205,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     const k = await ready(), p = await provider(me, body && body.provider);
     if (!p) throw new Say(Sx('SayThatIsNotAServiceMyDataKnows51fn', "That is not a service {My Data} knows"));
     const print = /^\d{1,15}:[0-9a-f]{64}$/.test(String((body && body.print) || '')) ? String(body.print) : 'pasted', K = await keys();
-    const value = p.key + ' ' + sitekey.blind(K, 'mydata', me.id + ':' + p.key + ':' + print);
+    const blind = sitekey.blind(K, 'mydata', me.id + ':' + p.key + ':' + print), value = p.app ? FROM.say(p.key, blind) : String(blind);
     const find = run => mench.links(run, { with: { u: 'entity_out' }, entity_in: k.imports, type: INCLUDE, value, 'u.creator': me.id, alone: true }, 'u.id, u.handle', 'u.id', 1);
     const [had] = await find(q);
     if (had) return { ok: true, import: { id: String(had.id), handle: had.handle }, again: true };
@@ -223,10 +228,10 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     if (!/^\d{1,18}$/.test(String(id || ''))) return null;
     const k = await known(); if (!k.imports) return null;
     const [r] = await mench.links(run, { with: { u: 'entity_out' }, entity_in: k.imports, type: INCLUDE, entity_out: N(id), 'u.creator': me.id, alone: true }, 'u.id, u.handle, u.version, l.id AS link, l.value', 'l.id', 1);
-    return r ? { id: N(r.id), handle: r.handle, version: r.version, link: N(r.link), provider: String(r.value || '').split(' ')[0] } : null;
+    return r ? { id: N(r.id), handle: r.handle, version: r.version, link: N(r.link), provider: cameFrom(r.value) } : null;
   }
   const blindOf = (K, me, prov, kind, id) => sitekey.blind(K, 'mydata', me.id + ':' + prov + ':' + kind + ':' + String(id).slice(0, 300));
-  const MARKED = (a, letter, list) => `left(${a}.value, 2) = '${letter}:' AND split_part(${a}.value, ':', 2) = ANY(${list}::text[])`;      // a link whose mark is of this kind and names one of these
+  const MARKED = (a, letter, list) => `${MARK.at(a + '.value', letter)} AND ${BLIND(a + '.value')} = ANY(${list}::text[])`;      // a link whose mark is of this kind and names one of these
   const mineIds = async (me, run = q) => (await importsOf(me, run)).map(x => x.id);
   // the intent that holds one conversation of the member's, and the intents it leads to in order
   async function rootOf(run, me, mine, kind, blind) {
@@ -248,7 +253,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     if (body.lines) { const K = await keys(), mine = await mineIds(me), all = []; for (const kind of LISTS) all.push(...(await listsOf(q, me, mine, K, p.key, kind)).lists); return { ok: true, lines: [...await linesOf(q, all)], left: await leftToday(me) }; }
     const kind = KINDS[body.kind] ? body.kind : 'chat', ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, MOST.ids).map(x => String(x).slice(0, 300)), K = await keys(), mine = await mineIds(me);
     const by = new Map(ids.map(id => [blindOf(K, me, p.key, kind, id), id])), out = {};
-    if (by.size && mine.length) for (const r of await q(`SELECT split_part(l.value, ':', 2) AS blind, (SELECT count(*) FROM mench.links n WHERE n.intent_in = l.intent_in AND n.type = $4 AND n.entity_in IS NULL AND n.entity_out IS NULL)::int AS n
+    if (by.size && mine.length) for (const r of await q(`SELECT ${BLIND('l.value')} AS blind, (SELECT count(*) FROM mench.links n WHERE n.intent_in = l.intent_in AND n.type = $4 AND n.entity_in IS NULL AND n.entity_out IS NULL)::int AS n
         FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND ${MARKED('l', KINDS[kind], '$2')} AND l.creator = $3 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL`, [mine, [...by.keys()], me.id, NEXT]))
       if (by.has(r.blind)) out[by.get(r.blind)] = Math.max(out[by.get(r.blind)] || 0, r.n);
     return { ok: true, have: out, left: await leftToday(me) };
@@ -276,7 +281,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
         todo = msgs.filter(m => { const first = firstOf(messageText(me.id, m.t)); if (had.has(first)) return false; had.add(first); return true; });
         root = lists.find(l => l.leads.length + todo.length <= MOST.turns) || null; blind = next;
       } else root = await rootOf(run, me, mine, kind, blind = blindOf(c.K, me, c.imp.provider, kind, id));
-      const leads = root ? root.leads : [], mark = root ? root.mark : KINDS[kind] + ':' + blind + (kind === 'chat' && began ? ':' + began : '');      // (a mark once written is kept as it is: the intent goes on, and its link with it)
+      const leads = root ? root.leads : [], mark = root ? root.mark : markOf(KINDS[kind], blind, kind === 'chat' ? began : 0);      // (a mark once written is kept as it is: the intent goes on, and its link with it)
       if (!listKind && N(it.from) !== leads.length) return { id, have: leads.length, wrote: 0, moved: true };
       if (leads.length + todo.length > MOST.turns) throw new Say(Sx('SayAnIntentLeadsToIntentsAtTheMost2c1i', "{An intent} leads to {} {intents} at the most", MOST.turns));
       const first = root || !todo.length ? 0 : 1;            // a conversation that is not here yet is an intent too: the one that leads to its messages
@@ -443,7 +448,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     mayUse(me);
     const list = await importsOf(me), name = String(tag || '').replace(/^#/, '');
     const [p] = list.length && /^[A-Za-z0-9]{1,55}$/.test(name) ? await q(`SELECT p.id, p.hashtag, p.body, i.entity_in AS imp, i.value FROM mench.intents p
-        JOIN mench.links i ON i.intent_in = p.id AND i.entity_in = ANY($2::bigint[]) AND i.creator = $3 AND i.entity_out IS NULL AND i.intent_out IS NULL AND left(i.value, 2) IN ('c:', 'd:')
+        JOIN mench.links i ON i.intent_in = p.id AND i.entity_in = ANY($2::bigint[]) AND i.creator = $3 AND i.entity_out IS NULL AND i.intent_out IS NULL AND ${MARK.at('i.value', 'c', 'd')}
       WHERE lower(p.hashtag) = lower($1) AND p.creator = $3 AND p.body IS NOT NULL ORDER BY i.id LIMIT 1`, [name, list.map(x => x.id), me.id]) : [];
     if (!p) throw new Say(Sx('SayThatIsNotAConversationYouBroughtIn', "That is not {a conversation} you brought in"));
     const m = markRead(p.value) || { kind: 'c', at: 0 }, imp = list.find(x => x.id === N(p.imp)), prov = imp ? await provider(me, imp.provider) : null;
@@ -464,4 +469,4 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
 
   return { BORN, PROVIDERS, MOST, known, state, total, owns, importIds: me => mineIds(me), BROUGHT, broughtAmong, conversation, begin, have, bring, fileKept, fileMay, files, remove, chats, memory, providers, leftToday };
 };
-Object.assign(module.exports, { BORN, PROVIDERS, KINDS, MOST, whole, inert, flat, outer, oneLine, messageText, rootText, markRead, wordsOf, heldWords });
+Object.assign(module.exports, { BORN, PROVIDERS, KINDS, MARK, markOf, MOST, whole, inert, flat, outer, oneLine, messageText, rootText, markRead, wordsOf, heldWords });

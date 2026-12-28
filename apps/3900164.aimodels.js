@@ -5,7 +5,7 @@ const mench = require('../ledger'), sitekey = require('../sitekey');
 const { saysFor, firstId } = require('../listed');
 const Sx = require('../say');
 const { BORN, idsOf } = require('../born'), harness = require('../harness'), spaces = require('../spaces'), misses = require('../misses'), together = require('../together'), outbound = require('../outbound');
-const { amount, ASKED, ASKED_SHARED, PAID, ASKS } = require('../tally'), { has, GENERIC, ALLOWS } = require('../aimakers'), { AI_LINKS } = require('../answer'), { INCLUDE, PIN_ENTITY, FOLLOW, ENTITY, VOID, GRANT, LISTED_INTENT: LISTED } = require('../ids');
+const { amount, SAID, ASKS } = require('../tally'), { has, GENERIC, ALLOWS } = require('../aimakers'), { AI_LINKS } = require('../answer'), { INCLUDE, PIN_ENTITY, FOLLOW, ENTITY, VOID, GRANT, LISTED_INTENT: LISTED } = require('../ids');
 const HOUR = require('../numbers')({ keys: 'AIKeysTriedAnHour' }), PLACED = [INCLUDE, PIN_ENTITY], N = Number;
 const skill = require('../skills').reads({
   TryWhetherAModelAnswers: { both: true }
@@ -122,7 +122,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
   }
   // the lines every intent of an answer names its people with: who asked, and, when the key of a connection somebody else shared paid, whose key it is
   const peopleLines = (me, h, limited, m) => { const mark = limited ? m.mark(GRANT) : m.mark(AI_LINKS[0]), other = h && h.shared && h.shared.owner.id !== me.id ? h.shared.owner : null;
-    return mark + me.handle + ' ' + (other ? ASKED_SHARED : ASKED) + (other ? '\n' + mark + other.handle + ' ' + PAID : ''); };
+    return mark + me.handle + ' ' + (other ? SAID.shared : SAID.asked) + (other ? '\n' + mark + other.handle + ' ' + SAID.paid : ''); };
   const payerOf = (me, h) => (h && h.shared && h.shared.owner.id !== me.id ? h.shared.owner.id : me.id);
 
   // When each AI app last answered this member, from the answers on the ledger: app id → time. Kept a minute.
@@ -134,7 +134,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
           JOIN mench.links lu ON lu.entity_in = x.id AND lu.type = $3 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
           WHERE lv.entity_in = ANY($4) AND lv.type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL)
       SELECT (SELECT app FROM versions WHERE id = a.creator LIMIT 1) AS app, max(c.time) AS at FROM mench.links k JOIN mench.intents a ON a.id = k.intent_in JOIN mench.chains c ON c.id = a.id
-      WHERE k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2) AND a.creator IN (SELECT id FROM versions) GROUP BY 1`, [me.id, ASKS, INCLUDE, all.map(a => a.id)]) : [];
+      WHERE k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2) AND a.creator IN (SELECT id FROM versions) GROUP BY 1`, [me.id, ASKS(), INCLUDE, all.map(a => a.id)]) : [];
     for (const r of rows) if (r.app) v.set(N(r.app), r.at);
     if (usedMemo.size > 5000) usedMemo.clear();
     usedMemo.set(me.id, { at: Date.now(), v });
@@ -152,7 +152,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
       const rows = (await mench.links(q, { with: { c: 'id' }, intent_in: mench.NONE, if: saysFor('l', ':list', ':me') + ' AND c.time > now() - make_interval(days => :days)', given: { list, me: me.id, days: misses.DAYS } }, firstId('c') + ' AS id, l.num AS app, l.value, c.time', '1 DESC', 400))
         .map(r => { const x = harness.stopRead(r.value); return { id: N(r.id), app: N(r.app), model: x.model, why: x.why, at: r.time }; });
       const keys = new Map((rows.length ? await connections(q, me) : []).map(c => [c.app, c.keyed])), late = misses.lately(rows, keys), from = misses.since(rows); if (!from) return { stopped: [], late };
-      const wrote = new Map((await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, value: ASKS, intent_in: { over: from }, by: '1' }, 'p.creator, max(p.id) AS id')).map(r => [N(r.creator), N(r.id)]));
+      const wrote = new Map((await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, value: ASKS(), intent_in: { over: from }, by: '1' }, 'p.creator, max(p.id) AS id')).map(r => [N(r.creator), N(r.id)]));
       const came = (await writersOf([...wrote.keys()], await apps())).map(w => ({ app: w.app, model: w.was || w.model, id: wrote.get(w.id) }));
       return { stopped: misses.stopped(rows, came, keys), late };
     })().catch(e => { log('[ai] what has stopped answering member ' + me.id + ' could not be read: ' + String(e && e.message).slice(0, 160)); return NOTHING; });

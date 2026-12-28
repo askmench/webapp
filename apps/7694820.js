@@ -7,7 +7,7 @@
 //                  context of that entity as any intent about it is (context.js): where there is no room for all of it, the parts that
 //                  share words with what is asked.
 //   its origin     the document also references @Knowledge, and the value of that reference says where its
-//                  words came from: `f:<mark>:<the file's name>` or `w:<mark>:<the address>`. The mark is the first
+//                  words came from: @KnowledgeFile, a mark and the file's name, or @KnowledgePage, a mark and the address. The mark is the first
 //                  16 letters of the SHA-256 of its words, so the same words are not added twice, and a page read
 //                  again is known to have changed or not.
 //   who reads it   its member chooses when adding it: only they, a space they open (every intent of it is limited to them, and an
@@ -43,8 +43,9 @@ const MOST = Object.assign(require('../numbers')({ hour: 'AddressesReadAnHour', 
 /* ---------- what needs no ledger ---------- */
 const markOf = parts => crypto.createHash('sha256').update(parts.join('\n\n')).digest('hex').slice(0, 16);
 // The value of a document's reference to the app, and the same read back: { kind: 'f' | 'w', mark, name }
-const sourceValue = (kind, mark, name) => kind + ':' + mark + ':' + oneLine(name, kind === 'w' ? MOST.address : MOST.name).replace(/@/g, '%40').replace(/#/g, '');
-const sourceRead = v => { const m = /^([fw]):([0-9a-f]{16}):(.+)$/.exec(String(v || '').trim()); return m ? { kind: m[1], mark: m[2], name: m[3] } : null; };
+const { SOURCE } = step, sourceValue = (kind, mark, name) => SOURCE.say(kind, mark, oneLine(name, kind === 'w' ? MOST.address : MOST.name).replace(/@/g, '%40').replace(/#/g, ''));
+const sourceRead = v => { const s = String(v || '').trim(), m = /^\S+ ([0-9a-f]{16}) (.+)$/.exec(s), kind = m ? SOURCE.of(s) : ''; return kind === 'f' || kind === 'w' ? { kind, mark: m[1], name: m[2] } : null; };
+const DOCUMENT = col => SOURCE.at(col, 'f', 'w', 'r');      // the reference of a document its member added, and of a repository's
 // The parts as they were sent, held to what a document takes: every one words, none longer than a part holds
 function partsFrom(list) {
   const out = (Array.isArray(list) ? list : []).map(t => lib.tidy(whole(typeof t === 'string' ? t : ''))).filter(Boolean);
@@ -93,7 +94,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
 
   // A member's documents: every intent of theirs that says where it came from, the newest first, each with its parts counted and the entity it is about
   async function docs(me, k, run = q) {
-    const rows = await mench.intents(run, { creator: me.id, if: `EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = :app AND l.type = :mention AND l.value ~ '^[fwr]:' AND l.entity_out IS NULL AND l.intent_out IS NULL)`, given: { app: k.app, mention: MENTION, ext: NEXT, limits: LIMITS } }, `p.id, p.hashtag, p.body, (SELECT m.value FROM mench.links m WHERE m.intent_in = p.id AND m.entity_in = :app AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id DESC LIMIT 1) AS source, (SELECT m.entity_in FROM mench.links m WHERE m.intent_in = p.id AND m.type = :mention AND m.entity_in <> :app AND m.entity_out IS NULL AND m.intent_out IS NULL AND coalesce(m.value, '') = '' ORDER BY m.id LIMIT 1) AS about, (SELECT count(*)::int FROM mench.links n WHERE n.intent_in = p.id AND n.type = :ext AND n.intent_out IS NOT NULL AND n.entity_in IS NULL AND n.entity_out IS NULL) AS parts, (SELECT coalesce(sum(length(b.body)), 0)::int FROM mench.links n JOIN mench.intents b ON b.id = n.intent_out WHERE n.intent_in = p.id AND n.type = :ext AND n.entity_in IS NULL AND n.entity_out IS NULL) AS chars, (SELECT x.entity_in FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY(:limits::bigint[]) AND x.entity_in IS NOT NULL AND x.intent_out IS NULL ORDER BY x.id LIMIT 1) AS only`, 'p.id DESC', MOST.docs);
+    const rows = await mench.intents(run, { creator: me.id, if: `EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = :app AND l.type = :mention AND ${DOCUMENT('l.value')} AND l.entity_out IS NULL AND l.intent_out IS NULL)`, given: { app: k.app, mention: MENTION, ext: NEXT, limits: LIMITS } }, `p.id, p.hashtag, p.body, (SELECT m.value FROM mench.links m WHERE m.intent_in = p.id AND m.entity_in = :app AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id DESC LIMIT 1) AS source, (SELECT m.entity_in FROM mench.links m WHERE m.intent_in = p.id AND m.type = :mention AND m.entity_in <> :app AND m.entity_out IS NULL AND m.intent_out IS NULL AND coalesce(m.value, '') = '' ORDER BY m.id LIMIT 1) AS about, (SELECT count(*)::int FROM mench.links n WHERE n.intent_in = p.id AND n.type = :ext AND n.intent_out IS NOT NULL AND n.entity_in IS NULL AND n.entity_out IS NULL) AS parts, (SELECT coalesce(sum(length(b.body)), 0)::int FROM mench.links n JOIN mench.intents b ON b.id = n.intent_out WHERE n.intent_in = p.id AND n.type = :ext AND n.entity_in IS NULL AND n.entity_out IS NULL) AS chars, (SELECT x.entity_in FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY(:limits::bigint[]) AND x.entity_in IS NOT NULL AND x.intent_out IS NULL ORDER BY x.id LIMIT 1) AS only`, 'p.id DESC', MOST.docs);
     return rows.map(r => ({ id: N(r.id), intent: r.hashtag, title: oneLine(lib.tidy(String(r.body || '')).split('\n')[0].replace(/⁠/g, ''), MOST.title), parts: N(r.parts), chars: N(r.chars) || String(r.body || '').length, only: N(r.only) || 0, about: N(r.about) || 0, source: sourceRead(r.source) }));
   }
   async function page(site, me, { of = '' } = {}) {      // of: the entity whose Context this was opened from
@@ -109,7 +110,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
         source: r ? { kind: 'kept', name: r.name } : d.source ? { kind: d.source.kind === 'w' ? 'web' : 'file', name: d.source.name.replace(/%40/g, '@') } : null }; }) };
   }
   const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.app) return 0;
-    return N((await mench.intents(q, { creator: me.id, if: `EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = :app AND l.type = :mention AND l.value ~ '^[fwr]:' AND l.entity_out IS NULL AND l.intent_out IS NULL)`, given: { app: k.app, mention: MENTION } }, 'count(*)::int AS n'))[0].n); };
+    return N((await mench.intents(q, { creator: me.id, if: `EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = :app AND l.type = :mention AND ${DOCUMENT('l.value')} AND l.entity_out IS NULL AND l.intent_out IS NULL)`, given: { app: k.app, mention: MENTION } }, 'count(*)::int AS n'))[0].n); };
 
   // A page at a web address, read: { url, title, parts, chars, over }. Each step it is sent on to is checked as the first was
   async function fetched(me, typed) {

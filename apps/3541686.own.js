@@ -9,26 +9,29 @@
                 until it was seen, here or on its own page, since nobody waits for a reply to it. What was there before actions were shown here is dealt with
      unread     what waits was not looked at yet
      its marks  read, done, unread, pending, starred, a priority and a snooze are one value, on a View Entity of whom it is with (of a chat of a few people: a View Intent of
-                its first message), written by the member and by nobody else: "in messages: read 4390112, done 4390112, starred". The next one takes the place of the
+                its first message), written by the member and by nobody else, each part an entity by its number (SAYS): read up to 4390112, done up to 4390112, starred. The next one takes the place of the
                 last, and what they said before stays in the ledger's history: that is how the eye beside an item knows when it was looked at
    A chat begun by somebody the member does not follow, and is in no space with, is a request: it stands apart until they accept it, answer, or follow. */
 const mench = require('../ledger');
-const { INCLUDE, INCLUDES_ANY, SEEN_ENTITY, SEEN_INTENT, LISTED_INTENT } = require('../ids');
+const { INCLUDE, INCLUDES_ANY, SEEN_ENTITY, SEEN_INTENT, LISTED_INTENT } = require('../ids'), { firstId } = require('../listed');
 const Sx = require('../say');
 const together = require('../together'), spaces = require('../spaces'), born = require('../born'), given = require('../given'), { CHOICE } = require('../readers');
 const ROWS = require('../numbers')({ ai: 'AnswersOfAnAIAtOnce', direct: 'DirectMessagesAtOnce' });
-const N = Number, SAID = 'in messages: ', AT = a => `${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`, BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
+// what a member's mark on a conversation says, each an entity (named.js): "@… 4390112, @… 4390112, @…", and always first how far they read
+const SAYS = require('../named')({ read: 'ConversationRead', done: 'MessagesDone', unread: 'MessagesShowUnread', pending: 'MessagesPending', starred: 'MessagesShowStarred', priority: 'MessagesShowPriority', snoozed: 'MessagesSnoozed' });
+const WAS = 'in messages: ', MARK = col => `(${SAYS.at(col, 'read')} OR ${col} LIKE '${WAS}%')`, UNMARKED = col => `${MARK(col)} IS NOT TRUE`;      // (WAS: how the ledger's history says it)
+const N = Number, AT = a => `${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`, BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const DID = `NOT (c.type = ANY($3::bigint[]) AND c.entity_out IS NULL)`;      // a chain says that its writer did something: more than that they saw an intent, or that it was shown to them
 const FRESH = 3000;                                           // how long a member's list stands before it is read again: a page asks for it several times in a row
 const newest = list => list.reduce((m, x) => Math.max(m, N(x) || 0), 0);
 
 /** What a member's mark on a conversation says, and the words of one. Pure */
 function kept(value) {
-  const out = { read: 0, done: 0, unread: false, pending: false, starred: false, priority: false, snoozed: 0 }, t = String(value || ''); if (!t.startsWith(SAID)) return out;
-  for (const part of t.slice(SAID.length).split(', ')) { const [k, v] = part.split(' '); if (k in out) out[k] = k === 'read' || k === 'done' ? N(v) || 0 : k === 'snoozed' ? Date.parse(v) || 0 : true; }
+  const out = { read: 0, done: 0, unread: false, pending: false, starred: false, priority: false, snoozed: 0 }, t = String(value || ''), was = t.startsWith(WAS); if (!was && SAYS.of(t) !== 'read') return out;
+  for (const part of (was ? t.slice(WAS.length) : t).split(', ')) { const [word, v] = part.split(' '), k = was ? word : SAYS.of(word); if (k in out) out[k] = k === 'read' || k === 'done' ? N(v) || 0 : k === 'snoozed' ? Date.parse(v) || 0 : true; }
   return out;
 }
-const written = s => SAID + ['read ' + (s.read || 0), s.done && 'done ' + s.done, ...['unread', 'pending', 'starred', 'priority'].filter(k => s[k]), s.snoozed && 'snoozed ' + new Date(s.snoozed).toISOString()].filter(Boolean).join(', ');
+const written = s => [SAYS.say('read', s.read || 0), s.done && SAYS.say('done', s.done), ...['unread', 'pending', 'starred', 'priority'].filter(k => s[k]).map(k => SAYS[k]), s.snoozed && SAYS.say('snoozed', new Date(s.snoozed).toISOString())].filter(Boolean).join(', ');
 /** How a conversation stands. Pure. `s`: the mark, with the number it is written under (at); `mine`: the member's last message; `waits`: what still waits of theirs, [{ id, seen }] */
 function stands(s, mine, waits, now) {
   const left = waits.filter(x => x.id > Math.max(s.done, mine)), top = newest(left.map(x => x.id)), own = mine <= (s.at || 0);      // own: nothing was answered since the mark was written
@@ -103,12 +106,12 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     return seconds;
   }
   // the newest view of each of these intents by a member, opened or come by in a list
-  const seenBy = async (me, list) => new Map((list.some(Boolean) ? await q(`SELECT l.intent_in, max(l.id) AS id FROM mench.links l WHERE l.entity_in = $1 AND l.intent_in = ANY($2::bigint[]) AND l.type = ANY(${ids$([SEEN_INTENT, LISTED_INTENT])}) AND ${AT('l')} AND coalesce(l.value, '') NOT LIKE '${SAID}%' GROUP BY 1`, [me.id, [...new Set(list.filter(Boolean))]]) : []).map(r => [N(r.intent_in), N(r.id)]));
+  const seenBy = async (me, list) => new Map((list.some(Boolean) ? await q(`SELECT l.intent_in, max(l.id) AS id FROM mench.links l WHERE l.entity_in = $1 AND l.intent_in = ANY($2::bigint[]) AND l.type = ANY(${ids$([SEEN_INTENT, LISTED_INTENT])}) AND ${AT('l')} AND ${UNMARKED('l.value')} GROUP BY 1`, [me.id, [...new Set(list.filter(Boolean))]]) : []).map(r => [N(r.intent_in), N(r.id)]));
   // a member's marks: { key → the state, with the chain it is written in (at) }
   async function marksOf(me, rows) {
     const out = new Map(), few = new Map(rows.filter(c => c.kind === 'groups' && c.first).map(c => [c.first, c.key]));
-    for (const l of await mench.links(q, { entity_out: me.id, type: SEEN_ENTITY, alone: true, value: { like: `${SAID}%` } }, 'l.id, l.entity_in, l.value', 'l.id')) out.set(String(l.entity_in), { ...kept(l.value), at: N(l.id) });
-    if (few.size) for (const l of await mench.links(q, { entity_in: me.id, intent_in: [...few.keys()], type: SEEN_INTENT, value: { like: `${SAID}%` }, if: AT('l') }, 'l.id, l.intent_in, l.value', 'l.id')) out.set(few.get(N(l.intent_in)), { ...kept(l.value), at: N(l.id) });
+    for (const l of await mench.links(q, { with: { c: 'id' }, entity_out: me.id, type: SEEN_ENTITY, alone: true, if: MARK('l.value') }, `l.id, l.entity_in, l.value, ${firstId('c')} AS at`, 'l.id')) out.set(String(l.entity_in), { ...kept(l.value), at: N(l.at) });
+    if (few.size) for (const l of await mench.links(q, { with: { c: 'id' }, entity_in: me.id, intent_in: [...few.keys()], type: SEEN_INTENT, if: `${AT('l')} AND ${MARK('l.value')}` }, `l.id, l.intent_in, l.value, ${firstId('c')} AS at`, 'l.id')) out.set(few.get(N(l.intent_in)), { ...kept(l.value), at: N(l.at) });
     return out;
   }
   // which of these actions still wait: a task that is the member's and not done, one nobody took, somebody who still asks, a model that still does not answer, a loop that still cannot,
@@ -183,9 +186,9 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
   /* Who looked at each of these items, and when: its own view where it is an intent (page/inview.js), or the first time whoever is in the conversation read as far as it. { id → [{ handle, name, at }] } */
   async function looks(me, c, crowd, page, intents) {
     const out = new Map(), others = crowd.filter(id => id !== me.id).slice(0, 200), all = [me.id, ...others]; if (!page.length) return out;
-    const reads = (c.kind === 'groups' ? (c.first ? await mench.chains(q, { intent_in: c.first, type: SEEN_INTENT, entity_in: all, value: { like: `${SAID}read %` } }, 'c.entity_in AS who, c.time, c.value', 'c.id') : [])
-      : await mench.chains(q, { type: SEEN_ENTITY, value: { like: `${SAID}read %` }, if: '((c.entity_out = :me AND c.entity_in = :x) OR (c.entity_in = :id AND c.entity_out = ANY(:others::bigint[])))', given: { me: me.id, x: c.who[0], id: c.kind === 'spaces' ? c.who[0] : me.id, others } }, 'c.entity_out AS who, c.time, c.value', 'c.id')).map(r => ({ who: N(r.who), at: r.time, upto: kept(r.value).read }));
-    const at = [...new Set([...intents.values()].filter(Boolean))], views = (at.length ? await mench.links(q, { with: { c: 'id' }, intent_in: at, entity_in: all, type: SEEN_INTENT, if: `${AT('l')} AND coalesce(l.value, '') NOT LIKE '${SAID}%'` }, 'l.intent_in, l.entity_in AS who, l.id, c.time', 'l.id') : []).map(r => ({ intent: N(r.intent_in), who: N(r.who), id: N(r.id), at: r.time }));
+    const reads = (c.kind === 'groups' ? (c.first ? await mench.chains(q, { intent_in: c.first, type: SEEN_INTENT, entity_in: all, if: MARK('c.value') }, 'c.entity_in AS who, c.time, c.value', 'c.id') : [])
+      : await mench.chains(q, { type: SEEN_ENTITY, if: `${MARK('c.value')} AND ((c.entity_out = :me AND c.entity_in = :x) OR (c.entity_in = :id AND c.entity_out = ANY(:others::bigint[])))`, given: { me: me.id, x: c.who[0], id: c.kind === 'spaces' ? c.who[0] : me.id, others } }, 'c.entity_out AS who, c.time, c.value', 'c.id')).map(r => ({ who: N(r.who), at: r.time, upto: kept(r.value).read }));
+    const at = [...new Set([...intents.values()].filter(Boolean))], views = (at.length ? await mench.links(q, { with: { c: 'id' }, intent_in: at, entity_in: all, type: SEEN_INTENT, if: `${AT('l')} AND ${UNMARKED('l.value')}` }, 'l.intent_in, l.entity_in AS who, l.id, c.time', 'l.id') : []).map(r => ({ intent: N(r.intent_in), who: N(r.who), id: N(r.id), at: r.time }));
     const names = await api.messageEntities([...new Set([...reads, ...views].map(x => x.who))]);
     for (const x of page) { const first = new Map();
       for (const v of [...reads.filter(r => r.upto >= x.id), ...views.filter(v => v.intent === intents.get(x.id) && v.id > x.id)]) { const had = first.get(v.who); if (!had || v.at < had) first.set(v.who, v.at); }
@@ -200,11 +203,10 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     person(me); const to = await whoOf(me, key), c = !to.missing && (await index(me)).byKey.get(to.who.join('+')); if (!c) return null;
     if (c.kind === 'groups' && !c.first) return null;
     return together(pool, async run => {
-      const [had] = c.kind === 'groups' ? await run(`SELECT id, value FROM mench.links WHERE entity_in = $1 AND intent_in = $2 AND type = ${SEEN_INTENT} AND ${AT('mench.links')} AND value LIKE '${SAID}%' ORDER BY id + 0 DESC LIMIT 1`, [me.id, c.first])
-        : await mench.links(run, { entity_out: me.id, entity_in: c.who[0], type: SEEN_ENTITY, alone: true, value: { like: `${SAID}%` } }, 'id, value', 'id + 0 DESC', 1);
+      const [had] = await mench.links(run, { with: { c: 'id' }, ...(c.kind === 'groups' ? { entity_in: me.id, intent_in: c.first, type: SEEN_INTENT, if: `${AT('l')} AND ${MARK('l.value')}` } : { entity_out: me.id, entity_in: c.who[0], type: SEEN_ENTITY, alone: true, if: MARK('l.value') }) }, `l.id, l.value, ${firstId('c')} AS at`, 'l.id + 0 DESC', 1);
       const s = kept(had && had.value), was = { ...s }, top = c.top || 0;
       // what the last mark said and no longer holds: what was answered since, and a snooze that ran out or that something new ended
-      if (had && c.mine > N(had.id)) Object.assign(s, { pending: false, unread: false, snoozed: 0 }); else if (s.snoozed && s.snoozed <= now()) Object.assign(s, { snoozed: 0, pending: true }); else if (s.snoozed && !c.snoozed) s.snoozed = 0;
+      if (had && c.mine > N(had.at)) Object.assign(s, { pending: false, unread: false, snoozed: 0 }); else if (s.snoozed && s.snoozed <= now()) Object.assign(s, { snoozed: 0, pending: true }); else if (s.snoozed && !c.snoozed) s.snoozed = 0;
       if (what === 'read') { s.read = Math.max(s.read, top); if (s.unread) Object.assign(s, { unread: false, pending: true }); }      // (one marked unread by hand goes on waiting once it was read, until it is done or answered)
       else if (what === 'unread') s.unread = true;
       else if (what === 'done') Object.assign(s, { done: top, read: top, unread: false, pending: false, snoozed: 0 });
@@ -218,4 +220,5 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
   }
   return { index, dress, tags, open, act, forget, moved: hears, whoOf };
 };
-Object.assign(module.exports, { kept, written, stands, SAID });
+const isMark = value => SAYS.of(value) === 'read' || String(value || '').startsWith(WAS);
+Object.assign(module.exports, { kept, written, stands, WAS, MARK, isMark });

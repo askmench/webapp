@@ -28,8 +28,7 @@
 //                     then, or until they write again, and is pending after; a moment already past is how one is made pending by hand), @ConversationAssigned (from a team
 //                     entity Genie is on for, or from whoever took the assignment away), and @ConversationStarred, each member's own (from them, 1 or 0)
 //   summaries and     what a member's own AI app made of a thread, kept as an intent limited as the thread is, tied to it by a link
-//   translations      of the list @ConversationAside from that intent to the thread (its value: summary:<the newest message it read>, or
-//                     translation:<language code>:<the messages it holds, in order>)
+//   translations      of the list @ConversationAside from that intent to the thread, for what it is (asideLink)
 //   what is trusted   an intent counts as a connection's own only where that connection wrote the line that names its kind
 //                     (for a first intent) or its message (for a later one). An intent somebody else wrote to look like one,
 //                     or an answer a stranger tacked on, is not read
@@ -455,13 +454,12 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   async function asidesOf(me, f, newest) {
     const k = await markIds();
     if (!k.ConversationAside) return {};
-    const links = await mench.links(q, { type: LISTED, entity_out: k.ConversationAside, intent_out: f.row.intent, if: `(l.value LIKE 'summary:%' OR l.value LIKE 'translation:%')` }, 'l.intent_in, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time', 'l.id DESC', 60);      // (where Genie AI's readings stand is said on this list too, apps/7704294.js: they are not asked for here)
-    const sum = links.find(l => /^summary:/.test(String(l.value || ''))), langs = [...new Set(links.map(l => (/^translation:([a-z-]{2,8}):/.exec(String(l.value || '')) || [])[1]).filter(Boolean))];
+    const links = await mench.links(q, { type: LISTED, entity_out: k.ConversationAside, intent_out: f.row.intent, entity_in: [k.ConversationSummary, k.translation].filter(Boolean) }, 'l.intent_in, l.entity_in AS is, l.num, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time', 'l.id DESC', 60);      // (where Genie AI's readings stand is said on this list too, apps/7704294.js: they are not asked for here)
+    const sum = links.find(l => N(l.is) === k.ConversationSummary), L = await pub.languages(q), langs = [...new Set(links.filter(l => N(l.is) === k.translation).map(l => (L.byId.get(N(l.num)) || {}).code).filter(Boolean))];
     let summary;
     if (sum) {
       const [p] = await mench.intents(q, { with: { u: 'creator' }, id: N(sum.intent_in), body: mench.SOME }, `p.hashtag, p.body, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`);
-      const [nt] = newest ? await mench.intents(q, { id: newest }, 'hashtag') : [];
-      if (p) summary = { text: asideText(p.body), hashtag: p.hashtag, by: { handle: p.handle, name: p.name }, time: sum.time ? new Date(sum.time).toISOString() : null, stale: !!nt && String(sum.value).slice(8) !== nt.hashtag };
+      if (p) summary = { text: asideText(p.body), hashtag: p.hashtag, by: { handle: p.handle, name: p.name }, time: sum.time ? new Date(sum.time).toISOString() : null, stale: !!newest && N(sum.num) !== N(newest) };
     }
     return { summary, translated: langs };
   }
@@ -507,7 +505,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const all = (await engine.threadRows(q, [f.source.id, ...f.source.kin], f.row.intent, f.source.id)).filter(r => r.blind).slice(-most);
     const intents = new Map((all.length ? await mench.intents(q, { id: all.map(r => r.id), body: mench.SOME }, 'id, hashtag, body') : []).map(p => [N(p.id), p]));
     const out = [];
-    for (const r of all) { const p = intents.get(r.id); if (!p) continue; const x = read(await open(p)); out.push({ tag: p.hashtag, way: x.way, who: x.who, time: r.at ? new Date(r.at * 1000).toISOString() : '', text: x.words }); }
+    for (const r of all) { const p = intents.get(r.id); if (!p) continue; const x = read(await open(p)); out.push({ id: r.id, tag: p.hashtag, way: x.way, who: x.who, time: r.at ? new Date(r.at * 1000).toISOString() : '', text: x.words }); }
     return out;
   }
   // the lines that limit a thread to its readers: what limits its first intent
@@ -515,10 +513,8 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     return (await mench.links(q, { with: { u: 'entity_in' }, intent_in: f.row.intent, type: ONLY, entity_out: mench.NONE, intent_out: mench.NONE }, 'u.handle', 'l.id')).map(r => ';@' + r.handle);
   }
   const handlesOf = async ids => new Map((await mench.entities(q, { id: ids.filter(Boolean) }, 'id, handle')).map(u => [N(u.id), u.handle]));
-  const asideLink = async (site, me, from, to, value) => {
-    const k = await markIds();
-    await mench.write(q, site.id, me.id, LISTED, { entity_out: k.ConversationAside, intent_in: from, intent_out: to, value });
-  };
+  // what was made of a thread stands on the list @ConversationAside: `is` what it is, a summary (num the newest message it read) or a translation (num the language, value the messages it holds, each by its number)
+  const asideLink = async (site, me, from, to, is, num, value = null) => mench.write(q, site.id, me.id, LISTED, { entity_out: (await markIds()).ConversationAside, entity_in: is, intent_in: from, intent_out: to, num, value });
   const person = me => { if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first")); if (me.viaKey) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteDoesThat', "Only a person signed in on the {site} does that")); };
 
   // A summary of a thread, made by the member's own AI app at their press, in their primary language (or English)
@@ -534,7 +530,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const messages = words.map(m => skill('ShowAMessageOfAConversation', { time: m.time.slice(0, 16).replace('T', ' '), 'from them': m.way === 'in', 'a note': m.way === 'note', 'to them': m.way !== 'in' && m.way !== 'note', who: m.who, words: m.text.slice(0, 3000) })).join('\n\n').slice(-50000);
     const h = await handlesOf([k.ConversationSummary]);
     const made = await aside(site, me, { title: Sx('SaySummaryOf8b7w', "Summary of {}", head.title), ...skill.both('SummarizeAGuestConversation', { language: tongue.name, title: head.title, app: f.source.name, messages }), refs: [h.get(k.ConversationSummary)], limits: await limitsOf(f), language: tongue.code || 'en', words: true });
-    await asideLink(site, me, made.id, f.row.intent, 'summary:' + words[words.length - 1].tag);
+    await asideLink(site, me, made.id, f.row.intent, k.ConversationSummary, words[words.length - 1].id);
     log('[inbox] member ' + me.id + ' had a conversation summarized as #' + made.hashtag);
     return { ok: true, summary: { text: made.text, hashtag: made.hashtag, by: made.by, time: new Date(now()).toISOString(), stale: false } };
   }
@@ -545,17 +541,17 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     if (!f) return { ok: false, error: Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here") };
     const L = await pub.languages(q), want = String(body.to || '').replace(/^@/, '').toLowerCase(), to = [...L.byId.values()].find(x => x.handle.toLowerCase() === want || x.code === want);
     if (!to) return { ok: false, error: Sx('SayChooseALanguage', "Choose a language") };
-    return { ok: true, to: { handle: to.handle, name: to.name, code: to.code || '' }, messages: Object.fromEntries(await translated(f, to.code || to.handle)) };
+    return { ok: true, to: { handle: to.handle, name: to.name, code: to.code || '' }, messages: Object.fromEntries(await translated(f, to.id)) };
   }
-  async function translated(f, code) {
+  async function translated(f, language) {
     const k = await markIds(), out = new Map();
-    if (!k.ConversationAside) return out;
-    const links = await mench.links(q, { type: LISTED, entity_out: k.ConversationAside, intent_out: f.row.intent, value: { like: 'translation:' + code + ':%' } }, 'l.intent_in, l.value', 'l.id');
+    if (!k.ConversationAside || !k.translation) return out;
+    const links = await mench.links(q, { type: LISTED, entity_out: k.ConversationAside, entity_in: k.translation, intent_out: f.row.intent, num: language }, 'l.intent_in, l.value', 'l.id'), holds = l => [...String(l.value || '').matchAll(/#(\d+)/g)].map(m => N(m[1]));
     if (!links.length) return out;
-    const intents = new Map((await mench.intents(q, { id: links.map(l => N(l.intent_in)), body: mench.SOME }, 'id, body')).map(p => [N(p.id), p.body]));
+    const intents = new Map((await mench.intents(q, { id: links.map(l => N(l.intent_in)), body: mench.SOME }, 'id, body')).map(p => [N(p.id), p.body])), tags = new Map((await mench.intents(q, { id: links.flatMap(holds) }, 'id, hashtag')).map(p => [N(p.id), p.hashtag]));
     for (const l of links) {
-      const tags = String(l.value).split(':').slice(2).join(':').split(',').filter(Boolean), blocks = asideText(intents.get(N(l.intent_in)) || '').split(/\n———\n/);
-      tags.forEach((t, i) => { if (blocks[i] !== undefined && blocks[i].trim()) out.set(t, blocks[i].trim()); });
+      const blocks = asideText(intents.get(N(l.intent_in)) || '').split(/\n———\n/);
+      holds(l).forEach((id, i) => { if (tags.has(id) && blocks[i] !== undefined && blocks[i].trim()) out.set(tags.get(id), blocks[i].trim()); });
     }
     return out;
   }
@@ -568,7 +564,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     if (!aside || !k.ConversationAside || !k.translation) throw new Say(Sx('SayThisIsBeingPreparedTryAgainInAMinute0fki', "This is being prepared. Try again in a minute"));
     const L = await pub.languages(q), want = String(body.to || '').replace(/^@/, '').toLowerCase(), to = [...L.byId.values()].find(x => x.handle.toLowerCase() === want || x.code === want);
     if (!to) throw new Say(Sx('SayChooseALanguageToTranslateInto', "Choose a language to translate into"));
-    const code = to.code || to.handle, had = await translated(f, code), words = (await wordsOf(f, 60)).filter(m => m.text.trim());
+    const had = await translated(f, to.id), words = (await wordsOf(f, 60)).filter(m => m.text.trim());
     let left = words.filter(m => !had.has(m.tag)), size = 0;
     left = left.reverse().filter(m => (size += Math.min(m.text.length, 3000)) <= 30000).reverse();      // the newest first, as much as one question holds
     if (left.length) {
@@ -577,12 +573,12 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       const reshape = said => {
         let j = null; try { j = JSON.parse(said.slice(said.indexOf('{'), said.lastIndexOf('}') + 1)); } catch (e) { return ''; }
         const got = new Map((Array.isArray(j && j.messages) ? j.messages : []).map(x => [N(x.n), String(x.text || '').replace(/\r/g, '').replace(/\n———\n/g, '\n').trim()]));
-        for (const a of asked) if (got.get(a.n)) kept.push([left[a.n - 1].tag, got.get(a.n)]);
+        for (const a of asked) if (got.get(a.n)) kept.push([left[a.n - 1].tag, got.get(a.n), left[a.n - 1].id]);
         return kept.map(x => x[1]).join('\n———\n');
       };
       const h = await handlesOf([k.translation, to.id]), head = read(await open(f.intent));
       const made = await aside(site, me, { title: Sx('SayTranslationOf1tq8', "{} translation of {}", to.name, head.title), system, text: JSON.stringify({ messages: asked }), refs: [h.get(k.translation)], limits: await limitsOf(f), language: to.code || 'en', reshape });
-      await asideLink(site, me, made.id, f.row.intent, 'translation:' + code + ':' + kept.map(x => x[0]).join(','));
+      await asideLink(site, me, made.id, f.row.intent, k.translation, to.id, kept.map(x => '#' + x[2]).join(' '));
       for (const [t, w] of kept) had.set(t, w);
       log('[inbox] member ' + me.id + ' had ' + kept.length + ' messages of a conversation translated into ' + to.name + ' as #' + made.hashtag);
     }

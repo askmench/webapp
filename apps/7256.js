@@ -4,7 +4,7 @@
 const mench = require('../ledger'); const { may } = require('../rights');
 const { LISTED_INTENT: LISTED } = require('../ids');
 const crypto = require('crypto');
-const born = require('../born'), pub = require('../publish'), { SAYS } = require('../db/keep'), { SAID: MARKED } = require('./3541686.own');      // (MARKED: how a member's own mark on a conversation begins)
+const born = require('../born'), pub = require('../publish'), { SAYS } = require('../db/keep'), { MARK } = require('./3541686.own');      // (MARK: a member's own mark on a conversation)
 
 const DEEP = require('../numbers')({ u: 'EntitiesASearchGoesDownTo', p: 'IntentsASearchGoesDownTo' });
 module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes,
@@ -268,7 +268,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     if (digits.length >= 5) { const E = await pms.engine.ids().catch(() => null); phones = [PHONE, ...(E ? ['Phone', 'OtherPhones'].map(k => Number(E.field.get(k))).filter(Boolean) : [])]; }
     // $1 the Follow type, $2 every hidden field, $3 what connections brought in, $4 the connections this reader reads,
     // $5 what nobody searches, $6 the contact fields, $7 who may read private values, $8 the reader
-    const MAY = `l.type <> $1 AND l.value NOT LIKE '${MARKED}%' AND NOT (coalesce(l.entity_in, 0) = ANY($5::bigint[])) AND NOT (l.type = ${LISTED} AND coalesce(l.entity_out, 0) = ANY($5::bigint[])) AND (l.entity_out IS NOT NULL OR l.intent_in IS NOT NULL OR l.intent_out IS NOT NULL)
+    const MAY = `l.type <> $1 AND NOT ${MARK('l.value')} AND NOT (coalesce(l.entity_in, 0) = ANY($5::bigint[])) AND NOT (l.type = ${LISTED} AND coalesce(l.entity_out, 0) = ANY($5::bigint[])) AND (l.entity_out IS NOT NULL OR l.intent_in IS NOT NULL OR l.intent_out IS NOT NULL)
           AND (NOT (coalesce(l.entity_in, 0) = ANY($2::bigint[]))
             OR (l.entity_in = ANY($3::bigint[]) AND ($7::boolean OR l.creator = ANY($4::bigint[])))
             OR (l.entity_in = ANY($6::bigint[]) AND ($7::boolean OR ($8::bigint > 0 AND (l.entity_out = $8 OR EXISTS (SELECT 1 FROM mench.entities o WHERE o.id = l.entity_out AND o.creator = $8))))))`;

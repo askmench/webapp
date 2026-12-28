@@ -45,13 +45,16 @@ function tally(f, text, media) {
   for (const [currency, c] of sums) { const to = f.costs.find(x => x.currency.id === currency); if (to) out.push('@' + to.handle + ' ' + amount(c)); }
   return out;
 }
-/* ---------- the lines that say who asked, and who paid ---------- */
-const ASKED = 'asked, with their own key';                  // what the line that names the asker says, on every intent of an answer
-// Shared keys. When the key of a connection shared with a space paid, the asker's line says so, a second line
-// names the member whose key it is, and the cost is theirs: every sum of what a member's answers cost counts the intents
-// that name them with either of PAYS. A third kind of line names who an answer is for (a space, a listing, an
-// owner): what AI Usage splits costs by.
-const ASKED_SHARED = 'asked, with a shared key', PAID = 'paid, with a key they share', BILLED = 'is billed for this answer', AS_AGENT = 'answered as this agent';      // AS_AGENT: at the agent an answer was written as (apps/7694826.js), so a reply to it is answered as the agent again
-const PAYS = [ASKED, PAID], ASKS = [ASKED, ASKED_SHARED], SAYS = new Set([...ASKS, PAID, BILLED, AS_AGENT]);      // SAYS: what the lines that name people, and an agent, say on an answer: they are no part of what it says, and no reference to them (context.js)
+/* ---------- the lines that say who asked, and who paid ----------
+   On every intent of an answer a line names the member who asked, and says by an entity (named.js) with whose key:
+     asked    with their own
+     shared   with one shared with a space. A second line names the member whose key it is (paid), and the cost is theirs: every sum of what a member's answers cost counts
+              the intents that name them with asked or paid
+     billed   who the answer is for (a space, a listing, an owner): what AI Usage splits costs by
+     agent    the agent it was written as (apps/7694826.js), so that a reply to it is answered as the agent again */
+const SAID = require('./named')({ asked: 'AskedWithOwnKey', shared: 'AskedWithSharedKey', paid: 'PaidWithSharedKey', billed: 'BilledForAnswer', agent: 'AnsweredAsAgent' },
+  { was: { asked: 'asked, with their own key', shared: 'asked, with a shared key', paid: 'paid, with a key they share', billed: 'is billed for this answer', agent: 'answered as this agent' } });
+const PAYS = () => SAID.all('asked', 'paid'), ASKS = () => SAID.all('asked', 'shared');      // the values to ask with
+const SAYS = { has: (/** @type {any} */ v) => !!SAID.of(v), [Symbol.iterator]: () => SAID.all()[Symbol.iterator]() };         // what such a line says of whom it names is no part of what the answer says, and no reference to them (context.js)
 
-module.exports = { costOf, amount, tally, ASKED, ASKED_SHARED, PAID, BILLED, AS_AGENT, PAYS, ASKS, SAYS };
+module.exports = { costOf, amount, tally, SAID, PAYS, ASKS, SAYS };

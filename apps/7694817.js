@@ -13,18 +13,17 @@
 //   a distillation   the intent the model wrote (ai.js, kept): its pieces, one a line, numbered, and under them the names they
 //                    are about, each with what it is and the pieces that are. Written by the exact version that read,
 //                    limited to the member who asked, ending with what it took.
-//   @Distilled       a list (listed.js): a distillation stands on it for its member. Its value says what was read
-//                    and what kind each piece is: `p:<kinds>:<the intent's id>`, `w:<kinds>:<what was read, its id> <the address>`
-//                    or `t:<kinds>:<what was read, its id>` (pasted words). <kinds> is one letter a piece, in their order: f a fact,
-//                    d a decision, t a task, q an open question; and after a ~ one letter a name: p a person, l a place, t a thing.
-//                    Voided when the member takes the distillation off their list. With `s:<n>`: the entity chosen for one of its names.
+//   @Distilled       a list (listed.js): a distillation stands on it for its member. Its value says what was read, the intent by its
+//                    number or @DistilledSource with the number of what was kept of it, then the kind of each piece and of each name, in
+//                    their order, each an entity, and of a page its address (valueOf).
+//                    Voided when the member takes the distillation off their list. With @DistilledName and a number: the entity chosen for that one of its names.
 //   what was read    pasted words and a web page are kept as a document only their member reads (apps/7694820.js, written): an intent
-//                    that references @Distill with the value `r:<a mark of its words>` and, of a page, the entity that page is
+//                    that references @Distill, as @DistilledSource with a mark of its words, and, of a page, the entity that page is
 //                    (webpages.js), and leads to its parts. The same words are kept once. No AI model is told it, but where
 //                    somebody references the page or the document itself. It goes with the distillation where no kept piece answers it
 //   a kept piece     an intent its member wrote by ticking it: the piece's words; @todo for a task; of which kind it is, as an AI's
 //                    answer says it (answer.js: a task is a step); a reference to @Distill whose
-//                    value is `k:<the distillation's id>:<the piece's number>`; the entities it is about, each on a line of its
+//                    value is @DistilledPiece, the distillation's number and the piece's; the entities it is about, each on a line of its
 //                    own (the one it was distilled for, and those chosen for the names in it), so that whoever references one of
 //                    them has it told (context.js); and what was read, so the piece leads back to it: the intent it is, or, of pasted
 //                    words and a page, an answer to the document they were kept as, so that whoever is told the piece is not told
@@ -50,6 +49,8 @@ const { NEXT, MENTION, VOID, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, REPLIES = ANSWERS;
 const BORN = { app: 'Distill', list: 'Distilled', todo: 'todo', fact: 'Fact', decision: 'Decision', task: 'StepToTake', question: 'OpenQuestion' };
 const KINDS = { f: 'fact', d: 'decision', t: 'task', q: 'question' };
+// what its links say, each an entity (named.js): what a reference to @Distill is, of which kind a piece is, and a name
+const named = require('../named'), { SAYS, NAMED } = aboutOf, PIECE = named({ f: BORN.fact, d: BORN.decision, t: BORN.task, q: BORN.question });
 const MOST = require('../numbers')({ hour: 'DistilledAnHour', pieces: 'PiecesDistilled', piece: 'CharactersInAPiece', body: 'CharactersOfAllPieces', read: 'CharactersReadToDistill',
   each: 'CharactersReadOfEachMessageToDistill', intents: 'MessagesReadToDistill', title: 'CharactersInTheTitleOfADistilledText',
   paste: 'CharactersInAPastedText', list: 'DistilledTextsListed', address: 'CharactersInTheAddressOfADistilledPage' });
@@ -77,11 +78,14 @@ function bodyRead(words, kinds) {
   return out;
 }
 // The value of a member's link to a distillation, and the same read back: { from: 'p' | 'w' | 't', kinds, names, intent, url }
-const valueOf = (src, pieces, about = []) => src.from + ':' + pieces.map(p => p.kind).join('') + (about.length ? '~' + about.map(x => x.kind).join('') : '') + ':' + [N(src.intent) || '', src.from === 'w' ? String(src.url).slice(0, MOST.address) : ''].filter(Boolean).join(' ');
-const valueRead = v => { const m = /^([pwt]):([fdtq]{0,60})(?:~([plt]{0,40}))?:(\d+(?= |$))? ?(.*)$/.exec(String(v || '')); return m ? { from: m[1], kinds: m[2], names: m[3] || '', intent: N(m[4]) || 0, url: m[1] === 'w' ? m[5] : '' } : null; };      // (what was read before it was kept has no id)
+const valueOf = (src, pieces, about = []) => [src.from === 'p' ? '' : SAYS.source, N(src.intent) ? '#' + N(src.intent) : '', ...pieces.map(p => PIECE[p.kind]), ...about.map(x => NAMED[x.kind]), src.from === 'w' ? String(src.url).slice(0, MOST.address) : ''].filter(Boolean).join(' ');
+function valueRead(v) {
+  const said = String(v || ''), m = /^((?:[@#]\d+(?: |$))+)(.*)$/.exec(said), refs = m ? m[1].trim().split(' ') : [], source = SAYS.of(refs[0]) === 'source', at = refs[source ? 1 : 0] || ''; if (!m || (!source && at[0] !== '#')) return null;
+  return { from: !source ? 'p' : m[2] ? 'w' : 't', kinds: refs.map(PIECE.of).join(''), names: refs.map(NAMED.of).join(''), intent: at[0] === '#' ? N(at.slice(1)) : 0, url: source ? m[2] : '' };
+}
 // A kept piece as its member's intent: its words, its limit right under them, what it is, where it was distilled, the entities it is about, and what it leads back to: the intent
 // that was read, or, as an answer, the document that pasted words or a page were kept as (`answers`)
-const keptText = ({ me, text, alone, kind, is = 0, app, of, n, about = [], source, answers = 0 }) => [inert(oneLine(text, MOST.piece)).replace(/^[\s`~]+/, '') || '-', ...(alone ? [';@' + N(me)] : []), ...(kind ? ['@' + N(kind)] : []), '@' + N(app) + ' k:' + N(of) + ':' + N(n), ...(is ? ['@' + N(is)] : []), ...about.map(id => '@' + N(id)), ...(source ? ['#' + N(source)] : []), ...(answers ? ['+#' + N(answers)] : [])].join('\n');
+const keptText = ({ me, text, alone, kind, is = 0, app, of, n, about = [], source, answers = 0 }) => [inert(oneLine(text, MOST.piece)).replace(/^[\s`~]+/, '') || '-', ...(alone ? [';@' + N(me)] : []), ...(kind ? ['@' + N(kind)] : []), '@' + N(app) + ' ' + SAYS.say('piece', N(of), N(n)), ...(is ? ['@' + N(is)] : []), ...about.map(id => '@' + N(id)), ...(source ? ['#' + N(source)] : []), ...(answers ? ['+#' + N(answers)] : [])].join('\n');
 // what a member typed to point at: a #hashtag, a web address, or words of their own
 function pointed(from) {
   const s = String(from || '').trim();
@@ -144,7 +148,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
   /* The words that were pasted, or the page that was read, as a document of their member's that nobody else reads: its number. The same words are kept once. A page's document
      references the entity that page is, found by its address or written once: only looked up, so nobody sees it by this who may not read an intent that names it */
   async function readKept(run, site, me, k, src) {
-    const value = 'r:' + markOf(src.parts), [had] = await mench.links(run, { with: { p: 'intent_in' }, entity_in: k.app, type: MENTION, value, 'p.creator': me.id, 'p.body': mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in AS id', 'l.id DESC', 1);
+    const value = SAYS.say('source', markOf(src.parts)), [had] = await mench.links(run, { with: { p: 'intent_in' }, entity_in: k.app, type: MENTION, value, 'p.creator': me.id, 'p.body': mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in AS id', 'l.id DESC', 1);
     if (had) return N(had.id);
     const [page] = src.from === 'w' && webPages ? await webPages.write(run, site, me.id, [{ url: src.url, title: src.title }], { looked: true }) : [], day = new Date().toISOString().slice(0, 10);
     return (await knowledge.written(run, site, me, { only: me.id, title: src.title, about: page ? page.id : 0, app: k.app, value, parts: src.parts,
@@ -166,10 +170,10 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
   }
   // A member's distillations, the newest first: each with what was read, its pieces, and which of them they kept
   async function mine(me, k, only = 0) {
-    const rows = await mench.links(q, { with: { p: 'intent_out', u: 'p.creator' }, type: LISTED, entity_out: k.list, entity_in: me.id, creator: me.id, intent_in: mench.NONE, value: { unlike: 's:%' }, if: '(:only = 0 OR p.id = :only)', given: { only } }, `l.id AS link, l.value, p.id, p.hashtag, p.body, p.creator, u.handle AS by, coalesce(nullif(u.name, ''), u.handle) AS byname`, 'l.id DESC', MOST.list);
+    const rows = await mench.links(q, { with: { p: 'intent_out', u: 'p.creator' }, type: LISTED, entity_out: k.list, entity_in: me.id, creator: me.id, intent_in: mench.NONE, if: `(:only = 0 OR p.id = :only) AND NOT ${SAYS.at('l.value', 'chosen')}`, given: { only } }, `l.id AS link, l.value, p.id, p.hashtag, p.body, p.creator, u.handle AS by, coalesce(nullif(u.name, ''), u.handle) AS byname`, 'l.id DESC', MOST.list);
     if (!rows.length) return [];
-    const kept = await mench.links(q, { with: { p: 'intent_in' }, entity_in: k.app, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, 'p.creator': me.id, value: { like: 'k:%' } }, 'l.value, p.hashtag');
-    const keptAt = new Map(); for (const r of kept) { const m = /^k:(\d+):(\d+)$/.exec(String(r.value || '')); if (m) keptAt.set(m[1] + ':' + m[2], r.hashtag); }
+    const kept = await mench.links(q, { with: { p: 'intent_in' }, entity_in: k.app, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, 'p.creator': me.id, if: SAYS.at('l.value', 'piece') }, 'l.value, p.hashtag');
+    const keptAt = new Map(); for (const r of kept) { const m = /^@\d+ (\d+) (\d+)$/.exec(String(r.value || '')); if (m) keptAt.set(m[1] + ':' + m[2], r.hashtag); }
     const sources = rows.map(r => valueRead(r.value)), ps = sources.filter(s => s && s.intent).map(s => s.intent), names = new Map(ps.length ? (await mench.intents(q, { id: ps }, 'id, hashtag')).map(r => [N(r.id), r.hashtag]) : []);
     const out = [];
     for (let i = 0; i < rows.length; i++) { const r = rows[i], src = sources[i]; if (!src) continue;
@@ -195,7 +199,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
       list: list.map(x => ({ intent: x.intent, title: x.title, by: x.by, source: { kind: x.source.kind, intent: x.source.intent, url: x.source.url }, pieces: x.pieces.length, kept: x.pieces.filter(p => p.kept).length })) };
   }
   const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.list) return 0;
-    return N((await mench.links(q, { type: LISTED, entity_out: k.list, entity_in: me.id, creator: me.id, intent_out: mench.SOME, value: { unlike: 's:%' } }, 'count(*)::int AS n'))[0].n); };
+    return N((await mench.links(q, { type: LISTED, entity_out: k.list, entity_in: me.id, creator: me.id, intent_out: mench.SOME, if: `NOT ${SAYS.at('l.value', 'chosen')}` }, 'count(*)::int AS n'))[0].n); };
 
   // Keep what its member ticked: each piece an intent of theirs, each name an entity, found or made, that the pieces about it reference. What is kept already is passed over.
   async function keep(site, me, body) {

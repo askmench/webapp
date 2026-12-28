@@ -134,4 +134,6 @@ const words = (h, menu) => { const own = low(h).startsWith(low(menu)) && h.lengt
 const plain = (menu, of, root = menu) => Object.entries(of).filter(([key]) => key !== '_').map(([key, v]) => { const [h, more] = Array.isArray(v) ? v : [v, null]; return { k: low(h), key, id: 0, handle: h, name: words(h, root), cover: '', about: '', kids: more ? plain(h, more, root) : [] }; });
 const plains = () => ({ ...Object.fromEntries(Object.entries(MENUS).map(([menu, of]) => [low(menu), { k: low(menu), id: 0, handle: menu, name: words(menu, ''), cover: '', about: '', kids: plain(menu, of), ...(flags(menu).includes('names') ? { off: [] } : {}) }])) });
 
-module.exports = { MENUS, BARS, ROWS, ROOTS, KEYS, tree, wire, plains, own: h => OWN.has(low(h)), entries: () => [...OWN].filter(h => !ROOTS.some(r => low(r) === h)) };
+// { what the code calls a choice: the handle it was born with }, for a link that says one (named.js): SEND = named(menus.births('SendToListWays'))
+const births = menu => Object.fromEntries(Object.entries(MENUS[menu]).filter(([k]) => k !== '_').map(([k, h]) => [k, Array.isArray(h) ? h[0] : h]));
+module.exports = { MENUS, births, BARS, ROWS, ROOTS, KEYS, tree, wire, plains, own: h => OWN.has(low(h)), entries: () => [...OWN].filter(h => !ROOTS.some(r => low(r) === h)) };

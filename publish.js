@@ -195,7 +195,10 @@ async function linksOf(run, intent, t) {
   return (await mench.links(run, { intent_in: intent, type: t.refIds, entity_out: mench.NONE, if: 'num_nonnulls(entity_in, intent_out) = 1' }, 'id, type, entity_in, intent_out, num, value', ledgerOrder.LEADS('')))
     .map(l => ({ id: Number(l.id), type: Number(l.type), entity_in: num(l.entity_in), intent_out: num(l.intent_out), num: num(l.num), value: l.value }));
 }
-const wantOf = (r, intent) => ({ type: r.as.id, intent_in: intent, entity_in: r.sign === '@' ? r.node.id : null, intent_out: r.sign === '#' ? r.node.id : null, value: r.value || null });
+// What a line says after the reference it opens with, every other name in it by its number, as the text itself is kept: no rename changes what the link says
+const restOf = (r, parsed) => { const segs = parsed && r.value && r.sign === '@' ? parsed.lines[r.line].segs : [], at = segs.indexOf(r);
+  return segs.slice(at + 1).some(s => s.ref) ? segs.slice(at + 1).map(s => (s.ref ? s.prefix + s.sign + (s.node ? s.node.id : s.name) : s.text)).join('').trim() : r.value || null; };
+const wantOf = (r, intent, parsed) => ({ type: r.as.id, intent_in: intent, entity_in: r.sign === '@' ? r.node.id : null, intent_out: r.sign === '#' ? r.node.id : null, value: restOf(r, parsed) });
 const keyOf = l => l.type + ':' + (l.entity_in ?? '') + ':' + (l.intent_out ?? '') + ':' + (l.value ?? '');
 
 // What publishing this text would write, without writing anything. When it edits an intent, also what the edit adds and removes.
@@ -218,7 +221,7 @@ async function preview(q, text, me, edit) {
   if (edit && me) { [current] = await mench.intents(q, { id: edit }, 'id, hashtag, creator'); if (!current || (Number(current.creator) !== me.id && !(await mayChange(q, me, current.id, parsed.refs)) && !(editRules.editors && await editRules.editors(q, me, current)))) current = null; }
   const before = current ? await linksOf(q, Number(current.id), t) : [], held = goneReaders(parsed, before), kept = new Set(held.map(l => l.id));
   const refs = parsed.refs.map(s => {
-    const want = s.creates ? null : wantOf(s, current ? Number(current.id) : 0);
+    const want = s.creates ? null : wantOf(s, current ? Number(current.id) : 0, parsed);
     const same = want && before.find(l => !kept.has(l.id) && keyOf(l) === keyOf(want));
     if (same) kept.add(same.id);
     return { sign: s.sign, prefix: s.prefix, type: s.as.name, about: s.as.about, as: s.as.id, creates: !!s.creates, value: s.value || '',
@@ -367,10 +370,10 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     // links: keep the ones that still stand, add the new ones, void the ones that left: a link whose words have not changed is kept as it is.
     const kept = new Set(held.map(l => l.id));
     if (current && editRules.check) { const why = editRules.check(intent, parsed); if (why) throw new Say(why); }
-    if (current && !trusted && editRules.guard) await editRules.guard(run, { me, intent: current, before, want: [...parsed.refs.map(r => wantOf(r, intent)), ...held] });
+    if (current && !trusted && editRules.guard) await editRules.guard(run, { me, intent: current, before, want: [...parsed.refs.map(r => wantOf(r, intent, parsed)), ...held] });
     let n = 0, written = 1 + made.size;
     // a line whose value changed is one chain: its new link says which it takes the place of. (stays: the links some line still says word for word)
-    const stays$ = new Set(); for (const r of parsed.refs) { const w = keyOf(wantOf(r, intent)), l = before.find(x => !stays$.has(x.id) && keyOf(x) === w); if (l) stays$.add(l.id); }
+    const stays$ = new Set(); for (const r of parsed.refs) { const w = keyOf(wantOf(r, intent, parsed)), l = before.find(x => !stays$.has(x.id) && keyOf(x) === w); if (l) stays$.add(l.id); }
     const turned = w => before.find(l => !kept.has(l.id) && !stays$.has(l.id) && l.type === w.type && l.entity_in === w.entity_in && l.intent_out === w.intent_out);
     // What an edit adds: the entities and intents the intent did not reference before. Whatever a new intent sets off for what it
     // references (an AI app or agent asked, a reply to an AI's intent), an edit sets off for these, and only these, so a
@@ -378,7 +381,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     const had = current ? { entities: new Set(before.filter(l => l.entity_in).map(l => l.entity_in)), intents: new Set(before.filter(l => l.intent_out).map(l => l.intent_out)) } : null;
     const added = { entities: [], intents: [] };
     for (const r of parsed.refs) {
-      const want = { ...wantOf(r, intent), num: ++n }; if (r.sign === '#' && r.value) want.num = ledgerOrder.sent(r.value);      // (a reply that says when it was sent has that moment for its number, and not its place in the text)
+      const want = { ...wantOf(r, intent, parsed), num: ++n }; if (r.sign === '#' && r.value) want.num = ledgerOrder.sent(r.value);      // (a reply that says when it was sent has that moment for its number, and not its place in the text)
       if (want.intent_out === intent) throw new Say(Sx('SayAnIntentCannotReferenceItself', "{An intent} cannot reference itself"));
       const same = before.find(l => !kept.has(l.id) && keyOf(l) === keyOf(want));
       const write = async w => add(w);

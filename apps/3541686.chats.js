@@ -2,7 +2,7 @@
 // The chats members have with each other and with an AI: intents limited to the same few people, read as conversations.
 'use strict';
 const mench = require('../ledger');
-const born = require('../born'), mail = require('../mail'), pub = require('../publish'), skills = require('../skills'), { CHOICE, ANSWERS } = require('../readers'), { SAYS } = require('../tally');
+const born = require('../born'), mail = require('../mail'), pub = require('../publish'), skills = require('../skills'), { CHOICE, ANSWERS } = require('../readers'), { SAID } = require('../tally');
 const Sx = require('../say');
 const MAY = require('../numbers')({ text: 'CharactersInAMessage', people: 'MembersInAChat' });
 
@@ -95,7 +95,7 @@ module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made,
   // An AI model's answer taken apart: what was said, and what it says of itself line by line under its words (what it took, how it was answered): { text, how: [[handle, name, what it says]] }.
   // `own`: the entities it says such a thing with (ai.js, quietOfAnswers), by the handle and the name each has today
   const ofItself = () => made('the names of what an answer says of itself', async () => new Map((await mench.entities(q, { id: [...await ai.quietOfAnswers()] }, `handle, coalesce(nullif(name, ''), handle) AS name`)).map(u => [String(u.handle).toLowerCase(), u.name]))).catch(() => new Map());
-  const apart = (own, text) => { const how = [], left = String(text || '').split('\n').filter(l => { const m = /^@([A-Za-z0-9_]+) +(\S.*)$/.exec(l.trim()), name = m && (own.get(m[1].toLowerCase()) || (SAYS.has(m[2]) ? m[1] : '')); if (name) how.push([m[1], name, m[2]]); return !name; }); return how.length ? { text: left.join('\n').replace(/\s+$/, ''), how } : { text }; };
+  const apart = (own, text) => { const how = [], left = String(text || '').split('\n').filter(l => { const m = /^@([A-Za-z0-9_]+) +(\S.*)$/.exec(l.trim()), name = m && (own.get(m[1].toLowerCase()) || (SAID.of(m[2]) ? m[1] : '')); if (name) how.push([m[1], name, SAID.name(SAID.of(m[2])) || m[2]]); return !name; }); return how.length ? { text: left.join('\n').replace(/\s+$/, ''), how } : { text }; };
   /* These messages, as a conversation shows them, the oldest first: { id, hashtag, time, by, title, text, how, known, files, closed, mine, task, reactions, answers, asked, public }.
      `who`: whom the member talks with, by their numbers; `kind`: what they are (3541686.own.js) */
   async function messagesIn(me, ids, who, kind) {

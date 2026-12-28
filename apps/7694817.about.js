@@ -8,7 +8,7 @@
 //   made      an entity of the member's own, with its name and the line they wrote about it, under @Person, @Place or @Thing.
 //             An entity is open to everyone, so what a model said of somebody in words only a few may read is never written on
 //             it: the page shows it beside an empty line
-//   its mark  the distillation on the list @Distilled once more, for its member: its number is the entity, its value `s:` and
+//   its mark  the distillation on the list @Distilled once more, for its member: its number is the entity, its value @DistilledName and
 //             which name it was chosen for. A piece kept from then on that is about it references it, so what is known of
 //             somebody or something is what the ledger links to it
 'use strict';
@@ -24,6 +24,7 @@ const { named } = require('../entities');
 const { INCLUDE, ENTITY, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number;
 const KINDS = { p: 'Person', l: 'Place', t: 'Thing' };        // what a model may say it is, and the entity each stands under, by the handle it was born with
+const NAMED = require('../named')(KINDS), SAYS = require('../named')({ source: 'DistilledSource', piece: 'DistilledPiece', chosen: 'DistilledName' }, { marks: true });      // what a link of Distill says, by an entity
 const MOST = require('../numbers')({ names: 'NamesFoundInAText', name: 'CharactersInANameFound', says: 'CharactersAboutANameFound', found: 'EntitiesOfferedForAName' });
 
 /* ---------- what needs no ledger ---------- */
@@ -45,7 +46,7 @@ function joined(pieces, { names, at }) {
   const kept = names.map((x, i) => i + 1).filter(n => says.some(s => s.includes(n)));
   return kept.map(n => ({ ...names[n - 1], pieces: says.map((s, i) => (s.includes(n) ? i + 1 : 0)).filter(Boolean) }));
 }
-// The names as lines of the distillation, and read back from them: what it is stands in the link's value, one letter a name
+// The names as lines of the distillation, and read back from them: what each is stands in the link's value, by an entity
 const linesOf = about => about.map(x => '- ' + x.name + ' | ' + x.says + ' | ' + x.pieces.join(', '));
 function linesRead(words, kinds) {
   const out = [];
@@ -61,7 +62,7 @@ module.exports = ({ q, pub, things, freeHandle, may = { make: async () => false,
   const found = async (me, names, intents = []) => { const hits = await things.found(names.map(name => ({ name })), { me, asked: intents }); return new Map(names.map((n, i) => [n, hits[i].slice(0, MOST.found)])); };
   // The entities a member chose for names of a distillation: Map(which name → the entity's id)
   async function chosen(me, list, intent, run = q) {
-    return new Map((await mench.links(run, { with: { u: 'num' }, type: LISTED, entity_out: list, entity_in: me.id, creator: me.id, intent_out: intent, value: { like: 's:%' } }, 'l.value, l.num', 'l.id')).map(r => [N(String(r.value).slice(2)), N(r.num)]));
+    return new Map((await mench.links(run, { with: { u: 'num' }, type: LISTED, entity_out: list, entity_in: me.id, creator: me.id, intent_out: intent, if: SAYS.at('l.value', 'chosen') }, 'l.value, l.num', 'l.id')).map(r => [N(/\d+$/.exec(String(r.value))), N(r.num)]));
   }
   // Each name its member ticked as an entity, in the change its intents are written in: the one they said it is, or a new one. picks: [{ n, kind, name, use: an entity's id or 0, says }]
   async function settle(run, site, me, list, intent, picks) {
@@ -76,10 +77,10 @@ module.exports = ({ q, pub, things, freeHandle, may = { make: async () => false,
         id = await mench.write(run, site.id, me.id, ENTITY, { value: '@' + handle + '\n' + under.cover + '\n' + name + (says ? '\n' + says : '') });
         await mench.write(run, site.id, me.id, INCLUDE, { entity_in: under.id, entity_out: id }); made++;
       } else linked++;
-      await mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: list, intent_out: intent, num: id, value: 's:' + p.n }); had.set(p.n, id);
+      await mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: list, intent_out: intent, num: id, value: SAYS.say('chosen', p.n) }); had.set(p.n, id);
     }
     return { at: had, made, linked };
   }
   return { kinds, found, chosen, settle, mayMake: me => may.make(me) };
 };
-Object.assign(module.exports, { KINDS, MOST, key, namesOf, joined, linesOf, linesRead });
+Object.assign(module.exports, { KINDS, NAMED, SAYS, MOST, key, namesOf, joined, linesOf, linesRead });

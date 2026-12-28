@@ -17,8 +17,8 @@ test('whom a reader stands with is worked out once for a question, not once for 
 });
 test('who is in a space is asked of spaces.js and nowhere else, so what a member may do goes down to every space under theirs', () => {
   // a check that reads the links itself knows the people placed in one space, and nobody of the spaces above it
-  const files = ['.', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => /\.js$/.test(f) && !/\.test\.js$/.test(f)).map(f => path.join(d, f))), own = /value(?: IN \(| = |: \[?)'(?:member|admin)'/;
-  const asks = files.filter(f => f !== 'spaces.js' && own.test(fs.readFileSync(path.join(__dirname, f), 'utf8')));
+  const files = ['.', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => /\.js$/.test(f) && !/\.test\.js$/.test(f)).map(f => path.join(d, f))), own = /value(?: IN \(| = |: \[?)'(?:member|admin)'|\bROLE\b/;
+  const asks = files.filter(f => !['spaces.js', 'named.js'].includes(f) && own.test(fs.readFileSync(path.join(__dirname, f), 'utf8')));
   // Messages tells a member of the link that placed them; Spaces counts the administrators it is about to change; Connectors writes the standing spaces
   assert.deepStrictEqual(asks.sort(), ['apps/3541686.actions.js', 'apps/3900164.js', 'apps/5734145.js'], 'ask spaces.js (of, readers, runners) in these: ' + asks.join(', '));
 });

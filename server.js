@@ -97,6 +97,7 @@ function slow(sql, ms, waited = 0) {
 // minutes behind whoever asks, and at once when a chain changes what it was made of. Whatever is asked while something is
 // being made of the ledger's entities (kept.made: the menus, the words, the apps) is kept; anything else is asked afresh.
 const numbers = require('./numbers');                         // every number the site decides by, as the ledger has it
+const linksSay = require('./named');                          // what a link says by naming an entity, in place of a word typed in the code
 const harness = require('./harness');               // the harness as the ledger has it: budgets, routing, what one intent may set
 const colors = require('./colors');                           // the colors it is drawn in, the same way
 const warns = require('./warns');                             // what is late, what ends soon and what asks to be looked at, by rules on the ledger
@@ -180,7 +181,7 @@ const mayBeShut = u => /^(https?:\/)?\//.test(u.cover || '') || /^https?:\/\//.t
 /* ---------- the pulse: how the server and every open page know the ledger has changed ---------- */
 // It moves with every chain (pulse.js): what a page lists of intents is read again when it moves. What the new chains are
 // about is told to the memory, which drops what they touch.
-const { beat, pulse } = require('./pulse')({ q: ask, on: () => !!pool, watched: () => menuCount.watched(), whose: ids => { menuCount.touched(ids); talks.moved(ids); }, changed: about => { born.told(about); kept.changed(about); colors.look(q).catch(e => console.error('[colors] not read again: ' + e.message)); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); menuNumbers.look(q).catch(e => console.error('[menu] what its numbers count was not read again: ' + quiet(e))); harness.look(q).catch(e => console.error('[ai] what one intent may set was not read again: ' + quiet(e))); lookApps().catch(e => console.error('[apps] not read again: ' + quiet(e))); saidApps.now(); } });
+const { beat, pulse } = require('./pulse')({ q: ask, on: () => !!pool, watched: () => menuCount.watched(), whose: ids => { menuCount.touched(ids); talks.moved(ids); }, changed: about => { born.told(about); kept.changed(about); colors.look(q).catch(e => console.error('[colors] not read again: ' + e.message)); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); linksSay.look(q).catch(e => console.error('[named] what links say was not read again: ' + quiet(e))); menuNumbers.look(q).catch(e => console.error('[menu] what its numbers count was not read again: ' + quiet(e))); harness.look(q).catch(e => console.error('[ai] what one intent may set was not read again: ' + quiet(e))); lookApps().catch(e => console.error('[apps] not read again: ' + quiet(e))); saidApps.now(); } });
 // Called before a page or an API answer is prepared: when the pulse has moved, forget what was remembered of intents.
 async function fresh() {
   const v = await pulse();
@@ -1643,11 +1644,11 @@ const privateFields = async () => Object.assign(privateValues, await made('the v
   return { fields: new Set([...listed, ...model, ...custom]), imported: new Set([...fields.filter(f => !listed.includes(f)), ...custom].filter(f => !SECRET_FIELDS.has(f))),
     kinds, listed: new Set(listed.filter(f => !custom.includes(f))) };
 })).fields;
-const { SAID: MARKED } = require('./apps/3541686.own');
+const { isMark } = require('./apps/3541686.own');
 // whether a link's value is kept out of lists (call privateFields() once before, in the same request): a Follow's, but where it only names what the
 // Follow is for, what a private field says of somebody, and what is noted beside an intent on a private list (listed.js). A member's own mark on a conversation (done, starred,
 // snoozed) is among them: whoever it is with is not told
-const hiddenValue = r => !!r && ((Number(r.type) === social.TYPE.follow && !isRef(r.value)) || String(r.value || '').startsWith(MARKED) || SECRET_FIELDS.has(Number(r.entity_in)) || privateValues.fields.has(Number(r.entity_in)) || (Number(r.type) === LISTED && privateValues.fields.has(Number(r.entity_out))));
+const hiddenValue = r => !!r && ((Number(r.type) === social.TYPE.follow && !isRef(r.value)) || isMark(r.value) || SECRET_FIELDS.has(Number(r.entity_in)) || privateValues.fields.has(Number(r.entity_in)) || (Number(r.type) === LISTED && privateValues.fields.has(Number(r.entity_out))));
 // The fields placed under @PrivateValues themselves. What one says of somebody (their Default AI, what an email was stopped for, the rate they
 // are paid) is no place they stand under: no list of what is above or under an entity shows it
 const listedPrivate = async () => { await privateFields(); return privateValues.listed; };
@@ -2024,6 +2025,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
     loose: (await q(`SELECT t.type, u.handle FROM mench.types_carried() t LEFT JOIN mench.entities u ON u.id = t.type WHERE NOT t.ok`)).map(r => (r.handle ? '@' + r.handle : Sx('SayType9p9h', "type {}", r.type))) }; },
   menu: () => leftmenu.list(q), menuNumbers: () => menuCount.lacks(drawn().filter(b => hasPage(b))),
   numbers: async () => numbers.look(q),                       // the numbers the site decides by: how many the ledger holds, and which it holds no more (numbers.js)
+  linksSay: async () => linksSay.look(q),                     // what links say by naming an entity: how many the code names, and which the ledger does not hold (named.js)
   copy: async () => ({ on: media.apart.on(), night: await copies.last() }),      // the copy of the last night, and what came of comparing what the pages read with the ledger (copies.js)
   importer: () => pms.health(),      // is the model whole, when were connections last looked at, does an import stand stopped
   // the pages this code can draw, each by the handle its app was born with: is there such an entity under @apps
@@ -2789,7 +2791,9 @@ async function start() {
     console.log('[start] ledger: latest chain ' + last.id);
     await pulse();                                           // from here on every chain is told to what the server remembers, those this start writes too
     applayer.stands(await appDir.find('BackgroundView').catch(() => 0));      // what no app started is the server's own doing, and says so
-    applayer.as(null, () => require('./db/keep').keep(pool, line => console.log('[start] ' + line))).then(done => (done.indexes.length ? searchReady() : null)).catch(failed('start', 'the database was not brought to db/schema.sql: '));      // its own functions and its indexes (db/keep.js), beside the start: nothing waits for it
+    applayer.as(null, () => require('./db/keep').keep(pool, line => console.log('[start] ' + line))).then(done => (done.indexes.length ? searchReady() : null)).catch(failed('start', 'the database was not brought to db/schema.sql: '))      // its own functions and its indexes (db/keep.js), beside the start: nothing waits for it
+      // and what a link still says by a word is said by the entity that stands for it now (db/said.js), once, when the server before this one is gone, which could not read it
+      .then(() => new Promise(done => setTimeout(done, 100000).unref())).then(() => process.env.MENCH_SITE_KEY && applayer.as(null, () => require('./db/said').turn(pool, q, line => console.log('[once] ' + line)))).catch(failed('once', 'not all of it was done, and the next start goes on: '));
     await keys();
     await loadSites().catch(failed('sites', 'where the site is at was not read: '));      // before anything hands its address on (HOME.host)
     const ruled = () => warns.start({ q, by: byWhom, changed: () => kept.forget('the legend') }).then(all => console.log('[rules] ' + all.length + ' rules say what is late or asks to be looked at' + (all.some(r => r.odd.length) ? '; one that says something they do not know holds nowhere: ' + all.filter(r => r.odd.length).map(r => '#' + r.h).join(', ') : ''))).catch(failed('rules', 'what is late was not read: '));
@@ -2805,13 +2809,17 @@ async function start() {
     jobs.start(['JobAdministrators']);                         // and read again every minute, from now: a background job (apps/6172865.js)
     // every instruction the site works by, read once and kept in memory, and again every five minutes (skills.js)
     await engine.start({ q, pub, by: byWhom, log: line => console.log('[skills] ' + line) }).then(r => console.log('[skills] ' + r.held + ' of the ' + r.of + ' skills the site works by are in memory, and ' + r.more + ' more' + (r.missing.length ? '; not on the ledger yet: ' + r.missing.map(k => '#' + k).join(', ') : '')), failed('skills', 'not read: '));
+    await settleBirths().catch(failed('merge', 'the births merged entities answer to were not read: '));      // which entity each birth the code knows is now, merges followed, before anything is looked for by its birth
+    // what the code needs and the ledger never held (tray.js), written once: the entities, then the texts, then the skills, which reference them
+    let laid = null; const lay = async () => { laid = terms.through(tray, await meant(terms.keysIn(JSON.stringify(tray))).catch(() => ({})));      // (a term in it is said as its entity is called today)
+      await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, entities: laid.entities, links: laid.links, changes: laid.changes.filter(c => c.handle), log: line => console.log('[registry] ' + line) }).then(made => { if (made.entities || made.links || made.changes) { console.log('[registry] ' + made.entities + ' entities and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); kept.forget('the sites'); beat.at = 0; } }, failed('registry', 'nothing was written: ')); };
+    // what a link says by naming an entity (named.js): held before anybody can write one, and where the ledger lacks one, what is laid is written first
+    await linksSay.look(q).catch(failed('named', 'what links say was not read: ')); if (linksSay.state().missing.length) { await lay(); kept.forget(); await linksSay.look(q).catch(failed('named', 'what links say was not read: ')); }
+    { const n = linksSay.state(); console.log('[named] ' + n.held + ' of the ' + n.asked + ' entities links say something by are read' + (n.missing.length ? '; not on the ledger: @' + n.missing.join(', @') : '')); }
     state.ready = true; state.trouble = '';
     console.log('[start] sign-in is open');
     await searchReady().catch(failed('search'));
-    await settleBirths().catch(failed('merge', 'the births merged entities answer to were not read: '));      // which entity each birth the code knows is now, merges followed, before anything is looked for by its birth
-    // what the code needs and the ledger never held (tray.js), written once: the entities, then the texts, then the skills, which reference them
-    const laid = terms.through(tray, await meant(terms.keysIn(JSON.stringify(tray))).catch(() => ({})));      // (a term in it is said as its entity is called today)
-    await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, entities: laid.entities, links: laid.links, changes: laid.changes.filter(c => c.handle), log: line => console.log('[registry] ' + line) }).then(made => { if (made.entities || made.links || made.changes) { console.log('[registry] ' + made.entities + ' entities and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); kept.forget('the sites'); beat.at = 0; } }, failed('registry', 'nothing was written: '));
+    if (!laid) await lay();
     await menuNumbers.look(q).catch(failed('menu', 'what its numbers count was not read: '));
     await moveTypes();                                        // before anything reads what is said of a space, a task or a member
     await seedWords().catch(failed('words', 'nothing was written: '));

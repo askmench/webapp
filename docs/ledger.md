@@ -27,6 +27,10 @@ A chain has thirteen columns. The last, `app`, is the app it was written through
 - **Of two entities**, by a type that says how they are connected and a value that references the entity that says what for, by its number (`@123`), which no rename changes. Two listings with one price, two that close one another's calendar, two that are one rental unit and two under one lease are four values of Include, and not four types; who wrote the link is where it comes from (`apps/3900242.md`). An entity's page and History say such a value by the handle its entity has today (`@MirrorPricing`). A project under another is an Include whose value is `@SubProject`, a name that comes from another a Follow whose value is `@NamedAfter`.
 - **That something was looked at**, by a person, a loop or a job: View Entity and View Intent.
 
+**What tells one link from another of the same type is said the same way** (`named.js`): its value names an entity by its number, with the rest after it. Who runs a space (`@TeamRolesAdministrator`), whose key paid for an
+answer (`@AskedWithOwnKey`), what became of a message Genie read (`@GenieAnswerSent`), what a document was read from (`@KnowledgePage`). Those that stood nowhere yet stand under `@WhatLinksSay`: rename one, and every link that says
+it says it in the new words; open one, and it lists them. A value typed by hand with a handle is kept by the number (`manage.js`), and shown with the handle again.
+
 What a member does with a press has its type: Follow, Mute, Vote Up, Vote Down, Save, Pin. A ledger that still has a type for each thing a link can be about is brought to these at its next start, once: every link is written again by who wrote it and at the time it was written, voiding the older one (`db/types.js`).
 
 `/stats` shows the totals and every type of link with its count, read from the ledger's own type tree and checked as often as the ledger says (see "What things are called"). The links of a type that is gone are counted with the voids.

@@ -43,7 +43,7 @@ const isEmoji = c => c.length <= 16 && !/[\w<>&"'\s]/.test(c);
 const line = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const N = Number;
 
-const born = require('./born'), { may, mayAll, needs, refused, theirs } = require('./rights'), spaces = require('./spaces');
+const born = require('./born'), { may, mayAll, needs, refused, theirs } = require('./rights'), spaces = require('./spaces'), linksSay = require('./named');
 module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, limits = [], hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null, unique = async () => '', after = async () => ({}), related = null, leftMenus = null }) => {
   const { Say, Refuse } = pub;
   const PLACE = 'MayPlaceEntities', CHANGE = 'MayChangeEntities', follows = me => may(me, CHANGE) && may(me, 'MayChangeIntents'), personal = async (me, u) => me.id === N(u.id) || may(me, 'MayReadPrivateValues') || await owns(me, u),      // (follows: may what takes its name from another be changed with it, entities and intents both; personal: may they read its profile, whose values are private to it)
@@ -100,6 +100,11 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
   // for a photo ("@Image0ba0…"): the picture is then that entity's, and changes with it.
   const coverOk = async (cover, me, was) => cover === '' || cover === was || isEmoji(cover) || ICON.test(cover) || (may(me, CHANGE) && /^https:\/\/[^\s"'<>]{4,400}$/.test(cover))
     || (/^@[A-Za-z0-9]{1,55}$/.test(cover) && (await mench.entities(q, { named: cover.slice(1), if: `u.cover ~* '^https://[^[:space:]]+[.](jpe?g|png|gif|webp)([?][^[:space:]]*)?$'` }, '1')).length > 0);
+  // The value of a link as a person reads it, each entity it names said by its handle; and as it is kept, those that links say something by (named.js) by their number, so that
+  // renaming one changes nothing
+  const read$ = async value => { const v = String(value || ''); return /@\d/.test(v) ? pub.named(v, await pub.lookup(q, [v], [])) : v; };
+  const kept$ = async (run, value) => { const names = [...new Set([...String(value || '').matchAll(/(?<![A-Za-z0-9_@.])@([A-Za-z0-9_]+)/g)].map(m => m[1]).filter(h => !/^\d+$/.test(h)))].slice(0, 20), of = new Map((names.length ? await mench.entities(run, { named: names }, 'id, handle') : []).filter(u => linksSay.asks(u.id)).map(u => [u.handle.toLowerCase(), N(u.id)]));
+    return of.size ? value.replace(/(?<![A-Za-z0-9_@.])@([A-Za-z0-9_]+)/g, (all, h) => (of.has(h.toLowerCase()) ? '@' + of.get(h.toLowerCase()) : all)) : value; };
   const valueOf = u => '@' + u.handle + '\n' + u.cover + '\n' + u.name + (u.bio ? '\n' + u.bio : '');
   async function readFields(body, was) {
     const set = await legend();
@@ -130,13 +135,13 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
       const [l] = !may(me, PLACE) ? [] : await mench.links(q, { with: { u: 'entity_in', u2: 'entity_out' }, id: linkId, alone: true }, 'l.id, l.type, l.entity_in, l.entity_out, l.num, l.value, u.handle AS above, u.name AS above_name, u2.handle AS below, u2.name AS below_name');
       if (l && (N(l.entity_in) === N(u.id) || N(l.entity_out) === N(u.id))) {
         const fixed = CONTACT.includes(N(l.entity_in)), kept = fixed || (await hidden(l)) || SECRET.includes(N(l.entity_in));
-        out.link = { id: String(l.id), type: N(l.type), num: fixed || l.num === null ? '' : String(l.num), value: kept ? '' : l.value || '', hidden: kept && !!l.value || undefined, fixed, kept,
+        out.link = { id: String(l.id), type: N(l.type), num: fixed || l.num === null ? '' : String(l.num), value: kept ? '' : await read$(l.value), hidden: kept && !!l.value || undefined, fixed, kept,
           above: { handle: l.above, name: l.above_name || '' }, below: { handle: l.below, name: l.below_name || '' }, types: await followTypes() };
       }
       // ...or the link of an intent that references this entity: the value is what the intent says after "@handle" on that line
       const [m] = l || !may(me, 'MayChangeIntents') ? [] : await mench.links(q, { with: { p: 'intent_in', 'u?': 'type' }, id: linkId, entity_in: u.id, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.id, l.type, l.value, l.intent_in, p.hashtag, u.name AS type_name');
       const shut = m ? await limited(m.intent_in) : false;      // the words of a limited intent, and so the values of its links, are read by its own readers alone
-      if (m) out.link = { id: String(m.id), type: N(m.type), typeName: m.type_name || '', intent: m.hashtag, value: shut ? '' : m.value || '', hidden: shut || undefined, kept: shut };
+      if (m) out.link = { id: String(m.id), type: N(m.type), typeName: m.type_name || '', intent: m.hashtag, value: shut ? '' : await read$(m.value), hidden: shut || undefined, kept: shut };
     }
     return out;
   }
@@ -220,7 +225,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     const [l] = await mench.links(q, { with: { u: 'entity_in' }, id: String(want.id), entity_in: entity, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.id, l.type, l.value, l.intent_in, u.handle');
     if (!l) throw new Say(Sx('SayThatLinkNoLongerExists', "That {link} no longer exists"));
     if (await limited(l.intent_in)) throw new Say(Sx('SayAValueOfALimitedIntentIsChangedByItsOwnReade9528', "A value of a limited {intent} is changed by its own readers, not here"));
-    const value = String(want.value ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim().slice(0, 4000), was = (l.value || '').trim();
+    const value = String(want.value ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim().slice(0, 4000), was = (await read$(l.value)).trim();
     if (value === was) return 0;
     const pid = String(l.intent_in), src = await sourceOf(pid), rows = src.split('\n');
     const line = new RegExp('^(\\s*[^\\sA-Za-z0-9@#]{0,2}@' + l.handle + ')(?![A-Za-z0-9])(.*)$', 'i');
@@ -247,7 +252,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     const typedNum = String(want.num ?? '').trim();
     if (typedNum && !/^-?\d{1,15}$/.test(typedNum)) throw new Say(Sx('SayTheNumberOfALinkIsAWholeNumber', "The number of {a link} is a whole number"));
     const num = fixed ? l.num : typedNum === '' ? null : typedNum;
-    const value = kept ? l.value : (String(want.value ?? '').replace(/\r/g, '').trim().slice(0, 4000) || null);
+    const value = kept ? l.value : await kept$(run, String(want.value ?? '').replace(/\r/g, '').trim().slice(0, 4000) || null);
     if (fixed && type !== N(l.type)) throw new Say(Sx('SayAMembersContactIsNotChangedHereTheyChangeItB9g14', "{A member}'s contact is not changed here: they change it by signing in"));
     if (type === N(l.type) && String(num ?? '') === String(l.num ?? '') && (value ?? '') === (l.value ?? '')) return 0;
     if (value && (value ?? '') !== (l.value ?? '')) { const no = await unique(run, N(l.entity_in), N(l.entity_out), value); if (no) throw new Say(no); }      // a value no two entities may share (unique.js)
@@ -340,7 +345,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
         throw new Say(Sx('SayIsAlreadyUnderWithThatType8na3', "@{} is already under @{} with that type", lower.handle, upper.handle));
       // placed under @apps an entity becomes an app, opened at /handle: not while an intent has that name
       if (N(upper.id) === ID.APPS && N(type) === INCLUDE && (await mench.intents(run, { named: lower.handle }, '1', '', 1)).length) throw new Say(Sx('SayIsAnIntentAndAnAppIsOpenedAtTheSameAddressRe3qha', "#{} is {an intent}, and {an app} is opened at the same address. Rename one of the two first", lower.handle));
-      const link = await mench.write(run, site.id, me.id, type, { entity_in: upper.id, entity_out: lower.id, num: typedNum === '' ? null : typedNum, value });
+      const link = await mench.write(run, site.id, me.id, type, { entity_in: upper.id, entity_out: lower.id, num: typedNum === '' ? null : typedNum, value: await kept$(run, value) });
       return { ok: true, created, handle: other.handle, link: String(link), chains: created ? 2 : 1 };
     });
   }

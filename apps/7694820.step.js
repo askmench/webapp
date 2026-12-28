@@ -5,9 +5,9 @@
 // about an entity is. Nothing of it is kept anywhere else:
 //
 //   the repository's intent   its member's: a document as any other (apps/7694820.js). It references the entity it was added to, the
-//                           repository, and @Knowledge with `r:<mark>:<name>` (one folder of it: `<name>/<folder>/`), and leads
+//                           repository, and @Knowledge with @KnowledgeFolder, a mark and its name (one folder of it: `<name>/<folder>/`), and leads
 //                           to an intent for each document
-//   a document's intent       written as the connection it came through: its title and its path, the repository, `g:<mark>:<path>`, and
+//   a document's intent       written as the connection it came through: its title and its path, the repository, @KnowledgeDocument, a mark and the path, and
 //                           its words, or the parts it leads to where one intent does not hold them
 //   a mark                  of a document, the first 16 letters of its fingerprint where it is kept, so what has not changed is not
 //                           asked for; of the repository's intent, the fingerprint of every path with its mark, and only zeros until
@@ -41,9 +41,11 @@ const MOST = require('../numbers')({ files: 'FilesFollowedOfARepository', each: 
 const FIELDS = { full: 'PMSTitle', branch: 'PMSBranch', seen: 'PMSVisibility' };      // what the ledger holds of a repository, by the handles its fields were born with
 
 /* ---------- what needs no ledger ---------- */
-// The value of an intent's reference to the app: `g:<mark>:<path>` of a document, `r:<mark>:<name>` of the repository's intent, and the same read back. A path is told apart by every sign in it
-const valueOf = (mark, name, kind = 'g') => kind + ':' + mark + ':' + String(name).replace(/[%@#\s]/g, c => encodeURIComponent(c).padStart(2, '%'));
-const valueRead = v => { const m = /^[gr]:([0-9a-f]{16}):(\S+)$/.exec(String(v || '').trim()); if (!m) return null; try { return { mark: m[1], name: decodeURIComponent(m[2].replace(/%(?![0-9A-F]{2})/gi, '%25')) }; } catch (e) { return { mark: m[1], name: m[2] }; } };
+// What an intent's reference to the app says it is, each an entity (named.js): f a file and w a web page its member added (7694820.js), r a repository's intent, g a document of one
+const SOURCE = require('../named')({ f: 'KnowledgeFile', w: 'KnowledgePage', r: 'KnowledgeFolder', g: 'KnowledgeDocument' }, { marks: true });
+// The value of that reference: which it is, its mark, and its path or its name; and the same read back. A path is told apart by every sign in it
+const valueOf = (mark, name, kind = 'g') => SOURCE.say(kind, mark, String(name).replace(/[%@#\s]/g, c => encodeURIComponent(c).padStart(2, '%')));
+const valueRead = v => { const s = String(v || '').trim(), m = ['g', 'r'].includes(SOURCE.of(s)) && /^\S+ ([0-9a-f]{16}) (\S+)$/.exec(s); if (!m) return null; try { return { mark: m[1], name: decodeURIComponent(m[2].replace(/%(?![0-9A-F]{2})/gi, '%25')) }; } catch (e) { return { mark: m[1], name: m[2] }; } };
 // the fingerprint of a set of documents: another path or another mark makes another
 const markOf = files => crypto.createHash('sha256').update(files.map(f => f.path + ' ' + f.mark).sort().join('\n')).digest('hex').slice(0, 16);
 // a heading as a name: without the marks of its writing
@@ -98,11 +100,11 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
   }
   // The intents that stand for a repository, all of them or one member's: [{ id, hashtag, title, creator, only, mark, name, thing, since }]
   async function roots(k, { me = null, id = 0 } = {}, run = q) {
-    const rows = await mench.links(run, { with: { p: 'intent_in' }, entity_in: k.app, value: { like: 'r:%' }, entity_out: mench.NONE, intent_out: mench.NONE, if: '(:x::bigint IS NULL OR p.creator = :x) AND (:x2::bigint IS NULL OR p.id = :x2)', given: { x: me ? me.id : null, x2: id || null, limits: LIMITS, app: k.app } }, `p.id, p.hashtag, split_part(p.body, E'\\n', 1) AS title, p.creator, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS since, (SELECT x.entity_in FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY(:limits::bigint[]) AND x.entity_in IS NOT NULL AND x.intent_out IS NULL ORDER BY x.id LIMIT 1) AS only, (SELECT array_agg(x.entity_in) FROM mench.links x WHERE x.intent_in = p.id AND x.entity_in IS NOT NULL AND x.entity_out IS NULL AND x.intent_out IS NULL) AS refs, (SELECT x.entity_in FROM mench.links x WHERE x.intent_in = p.id AND x.type = ${MENTION} AND x.entity_in <> :app AND x.entity_out IS NULL AND x.intent_out IS NULL AND coalesce(x.value, '') = '' ORDER BY x.id LIMIT 1) AS about`, 'p.id');
+    const rows = await mench.links(run, { with: { p: 'intent_in' }, entity_in: k.app, entity_out: mench.NONE, intent_out: mench.NONE, if: `${SOURCE.at('l.value', 'r')} AND (:x::bigint IS NULL OR p.creator = :x) AND (:x2::bigint IS NULL OR p.id = :x2)`, given: { x: me ? me.id : null, x2: id || null, limits: LIMITS, app: k.app } }, `p.id, p.hashtag, split_part(p.body, E'\\n', 1) AS title, p.creator, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS since, (SELECT x.entity_in FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY(:limits::bigint[]) AND x.entity_in IS NOT NULL AND x.intent_out IS NULL ORDER BY x.id LIMIT 1) AS only, (SELECT array_agg(x.entity_in) FROM mench.links x WHERE x.intent_in = p.id AND x.entity_in IS NOT NULL AND x.entity_out IS NULL AND x.intent_out IS NULL) AS refs, (SELECT x.entity_in FROM mench.links x WHERE x.intent_in = p.id AND x.type = ${MENTION} AND x.entity_in <> :app AND x.entity_out IS NULL AND x.intent_out IS NULL AND coalesce(x.value, '') = '' ORDER BY x.id LIMIT 1) AS about`, 'p.id');
     return rows.map(r => { const v = valueRead(r.value); return v && { id: N(r.id), hashtag: r.hashtag, title: String(r.title || '').replace(/\u2060/g, ''), creator: N(r.creator), only: N(r.only) || 0, mark: v.mark, name: v.name, refs: (r.refs || []).map(N), about: N(r.about) || 0, since: r.since }; }).filter(Boolean);
   }
   // what one leads to: each document's intent by its path, { id, mark, creator }
-  const held = async (k, root, run = q) => new Map((await run(`SELECT b.id, b.creator, s.value FROM mench.links n JOIN mench.intents b ON b.id = n.intent_out JOIN mench.links s ON s.intent_in = b.id AND s.entity_in = $2 AND s.value LIKE 'g:%' AND s.entity_out IS NULL AND s.intent_out IS NULL
+  const held = async (k, root, run = q) => new Map((await run(`SELECT b.id, b.creator, s.value FROM mench.links n JOIN mench.intents b ON b.id = n.intent_out JOIN mench.links s ON s.intent_in = b.id AND s.entity_in = $2 AND ${SOURCE.at('s.value', 'g')} AND s.entity_out IS NULL AND s.intent_out IS NULL
     WHERE n.intent_in = $1 AND n.type = ${NEXT} AND n.entity_in IS NULL AND n.entity_out IS NULL`, [root.id, k.app])).map(r => { const v = valueRead(r.value); return v && [v.name, { id: N(r.id), mark: v.mark, creator: N(r.creator) }]; }).filter(Boolean));
   const leadsOf = (run, ids) => mench.links(run, { with: { p: 'intent_out' }, intent_in: ids, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'DISTINCT ON (p.id) p.id, p.body, p.creator, p.version, l.num', 'p.id');
   // Documents taken off the ledger, each with its parts: every link of theirs and then their words are taken back, as the connection that wrote them
@@ -179,7 +181,7 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
   // Documents nothing leads to any more are taken off, some at a time so nobody waits long to write: the intent they stood under was removed
   async function sweep(site, k) {
     let gone = 0; if (claims && !(await claims.take('knowledge:sweep').catch(() => false))) return 0;
-    try { for (let turn = 0; turn < 100; turn++) { const left = (await mench.links(q, { with: { p: 'intent_in' }, entity_in: k.app, value: { like: 'g:%' }, entity_out: mench.NONE, intent_out: mench.NONE, if: `NOT EXISTS (SELECT 1 FROM mench.links n WHERE n.intent_out = p.id AND n.type = ${NEXT} AND n.entity_in IS NULL AND n.entity_out IS NULL)` }, 'p.id, p.creator', '', MOST.sweep)).map(r => ({ id: N(r.id), creator: N(r.creator) }));
+    try { for (let turn = 0; turn < 100; turn++) { const left = (await mench.links(q, { with: { p: 'intent_in' }, entity_in: k.app, entity_out: mench.NONE, intent_out: mench.NONE, if: `${SOURCE.at('l.value', 'g')} AND NOT EXISTS (SELECT 1 FROM mench.links n WHERE n.intent_out = p.id AND n.type = ${NEXT} AND n.entity_in IS NULL AND n.entity_out IS NULL)` }, 'p.id, p.creator', '', MOST.sweep)).map(r => ({ id: N(r.id), creator: N(r.creator) }));
       if (!left.length) break; gone += await write(run => drop(run, site, left)); } return gone; } finally { if (claims) await claims.free('knowledge:sweep').catch(() => {}); }
   }
   // What a repository holds, before anything is written: { name, open, folders: [{ under, n, size }] }
@@ -211,4 +213,4 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
   }
   return { things, roots, holds, add, look, follow, remove, said, stand };
 };
-Object.assign(module.exports, { MOST, NONE, valueOf, valueRead, markOf, partsOf, inFolder, underOf, foldersOf, intentText, saying });
+Object.assign(module.exports, { MOST, NONE, SOURCE, valueOf, valueRead, markOf, partsOf, inFolder, underOf, foldersOf, intentText, saying });

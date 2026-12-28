@@ -36,7 +36,7 @@ test('a message reads back as it came: the lines that wire it are taken out, and
     const tidy = M.whole(text).trim();                                // (the page hands a message over trimmed: apps/7663199.browser.js, tidy)
     assert.strictEqual(M.wordsOf(M.messageText(7, text, { named: 'ChatGPT' })), tidy.replace(/\n{3,}/g, '\n\n'), JSON.stringify(text.slice(0, 40)));
   }
-  assert.strictEqual(M.wordsOf('First @⁠x\n;@7\n@55 c:123456:1750000000\n#99\n\nrest'), 'First @x\n\nrest');
+  assert.strictEqual(M.wordsOf('First @⁠x\n;@7\n@55 ' + M.markOf('c', 123456, 1750000000) + '\n#99\n\nrest'), 'First @x\n\nrest');
 });
 test('a message that opens with code is named by who said it, and that name is not taken for its words', () => {
   const intent = M.messageText(7, '```js\nlet a = 1;\n```', { named: 'ChatGPT' });
@@ -53,17 +53,17 @@ test('a message that is nearly all signs grows no longer than an intent holds', 
   assert.deepStrictEqual(refsOf(intent), [';@7']);
 });
 test('the intent that holds a conversation together: its name, its limit, the import with its mark, what it leads to, and nothing else', () => {
-  const root = M.rootText({ me: 7, imp: 55, mark: 'c:123456:1750000000', title: '``` Trip to #Lisbon with @Shervin', leads: [101, 102, 103], said: 'Brought in from ChatGPT. Model: @gpt #5.' });
+  const root = M.rootText({ me: 7, imp: 55, mark: M.markOf('c', 123456, 1750000000), title: '``` Trip to #Lisbon with @Shervin', leads: [101, 102, 103], said: 'Brought in from ChatGPT. Model: @gpt #5.' });
   assert.strictEqual(root.split('\n')[0], 'Trip to #⁠Lisbon with @⁠Shervin', 'a title cannot open a block of code');
-  assert.deepStrictEqual(refsOf(root), [';@7', '@55', '#101', '#102', '#103']);
-  assert.ok(root.includes('@55 c:123456:1750000000\n#101'));
-  assert.deepStrictEqual(refsOf(M.rootText({ me: 7, imp: 55, mark: 'd:9', title: '', extra: [3923501], leads: [] })), [';@7', '@55', '@3923501']);
-  assert.strictEqual(M.rootText({ me: 7, imp: 55, mark: 'd:9', title: '' }).split('\n')[0], '-');
+  const mark = M.markOf('c', 123456, 1750000000), kind = mark.split(' ')[0]; assert.ok(/^@\d+ 123456 1750000000$/.test(mark), 'what it is, by an entity, then its fingerprint and when it began');
+  assert.deepStrictEqual(refsOf(root), [';@7', '@55', kind, '#101', '#102', '#103']); assert.ok(root.includes('@55 ' + mark + '\n#101'));
+  assert.deepStrictEqual(refsOf(M.rootText({ me: 7, imp: 55, mark: M.markOf('d', 9), title: '', extra: [3923501], leads: [] })), [';@7', '@55', M.markOf('d', 9).split(' ')[0], '@3923501']);
+  assert.strictEqual(M.rootText({ me: 7, imp: 55, mark: M.markOf('d', 9), title: '' }).split('\n')[0], '-');
   assert.strictEqual(M.wordsOf(root), 'Trip to #Lisbon with @Shervin\n\nBrought in from ChatGPT. Model: @gpt #5.');
 });
 test('a mark says the kind, which conversation, and when it began', () => {
-  assert.deepStrictEqual(M.markRead('c:1234567890123456789:1750000000'), { kind: 'c', blind: '1234567890123456789', at: 1750000000000 });
-  assert.deepStrictEqual(M.markRead('m:42'), { kind: 'm', blind: '42', at: 0 });
+  assert.deepStrictEqual(M.markRead(M.markOf('c', '1234567890123456789', 1750000000)), { kind: 'c', blind: '1234567890123456789', at: 1750000000000 });
+  assert.deepStrictEqual(M.markRead(M.markOf('m', 42)), { kind: 'm', blind: '42', at: 0 });
   assert.strictEqual(M.markRead('chatgpt 99'), null); assert.strictEqual(M.markRead(''), null);
 });
 test('the words of an intent that was written here: an answer without the lines that account for it, a question without the agent it names', () => {
@@ -95,7 +95,7 @@ async function whole(url) {
     assert.deepStrictEqual((await D.have(site, me, { provider: 'claude', lines: true })).lines.sort(), ['answer first', 'based in vancouver', 'say what the bees need.', 'two hives']);
     // a list that is full goes on in the next, and nothing of either is written twice
     const many = Array.from({ length: 470 }, (_, i) => 'Line number ' + i); assert.strictEqual((await bring(U.Me, 'memory', ...many)).wrote, 470); assert.strictEqual((await bring(U.Me, 'memory', ...many.slice(0, 9), 'One more', 'And another', 'And a last one', 'Really the last', 'Or this', 'Then this', 'Enough', 'Enough now')).wrote, 8);
-    const [n] = await q(`SELECT count(*)::int AS lists, sum((SELECT count(*) FROM mench.links x WHERE x.intent_in = l.intent_in AND x.type = $2))::int AS lines FROM mench.links l WHERE l.entity_in = $1 AND l.intent_in IS NOT NULL AND l.value LIKE 'm:%'`, [imp, ids.NEXT]); assert.deepStrictEqual(n, { lists: 2, lines: 481 });
+    const [n] = await q(`SELECT count(*)::int AS lists, sum((SELECT count(*) FROM mench.links x WHERE x.intent_in = l.intent_in AND x.type = $2))::int AS lines FROM mench.links l WHERE l.entity_in = $1 AND l.intent_in IS NOT NULL AND ${M.MARK.at('l.value', 'm')}`, [imp, ids.NEXT]); assert.deepStrictEqual(n, { lists: 2, lines: 481 });
     // each part of an export is kept, once
     for (const f of ['a', 'b', 'a']) await D.fileKept(site, me, imp, { url: 'https://mench.com/media/s' + f.repeat(64) + '.zip', bytes: 10 }); const [now] = (await D.state(site, me)).imports; assert.deepStrictEqual([now.files.map(f => f.url), now.memory, now.instructions], [['/media/s' + 'a'.repeat(64) + '.zip', '/media/s' + 'b'.repeat(64) + '.zip'], 481, 1]);
     assert.deepStrictEqual([await D.fileMay(me, 's' + 'b'.repeat(64) + '.zip'), await D.fileMay({ id: U.Bees }, 's' + 'b'.repeat(64) + '.zip')], [true, false]); assert.deepStrictEqual((await D.files(me)).rows.map(r => [r.bytes, r.url]), [[20, '']], 'Drive lists the export once');

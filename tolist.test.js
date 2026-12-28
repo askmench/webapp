@@ -5,6 +5,7 @@ const assert = require('assert'), { fits, writes } = require('./tools/standin'),
 const make = require('./tolist'), mail = require('./mail');
 const T = { senttolist: 1, senttomember: 2, pmsaddress: 3, emailbounced: 4, emailreported: 5 }, EMAIL = 3288, PHONE = 4783, OFF = 26583;
 
+const WAY = require('./named')(require('./menus').births('SendToListWays'));
 // A small ledger of links, and the few questions tolist.js asks of it
 function world({ people = 5, keeps = true, way = '', email = async () => '', ...more } = {}) {
   const W = { links: [], n: 100, time: 0, mails: [], texts: [], gone: new Set(), held: new Map(), silent: new Set() };
@@ -15,7 +16,7 @@ function world({ people = 5, keeps = true, way = '', email = async () => '', ...
     if (/FROM mench\.intents p WHERE lower/.test(sql)) return [{ id: 50, hashtag: 'News', creator: 1 }];
     if (/FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) return [{ id: a[0], handle: 'Friends', name: 'Friends' }];
     if (/count\(\*\) FILTER/.test(sql)) return [count(a[1], a[2])];
-    if (/OFFSET 99/.test(sql)) return L.filter(l => one(l) && a.includes(l.num) && l.value === 'email').slice(99, 100);
+    if (/OFFSET 99/.test(sql)) return L.filter(l => one(l) && a.includes(l.num) && l.value === WAY.email).slice(99, 100);
     if (/count\(DISTINCT l\.entity_out\)/.test(sql)) return [{ n: W.bounced || 0 }];
     if (/FROM mench\.links l/.test(sql)) return L.filter(fits(sql, a)).reverse();
     return [];
