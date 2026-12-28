@@ -80,6 +80,9 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
       assert.deepStrictEqual(done.written, ['Leaf', 'Top'], 'the one it leads to first, and never one the ledger held before'); assert.match(logs.join(), /#Leaf does not reference @Gone/);
       assert.strictEqual(wrote[0].text, 'Name it with an @\nOpen @documents at mench.com/@documents, or write @\u2060start. See #ThereAlready. Write to help@mench.com.\n\n@documents\n@NewSource');
       assert.strictEqual(wrote[1].text, 'See what it is\nRead on.\n\n@documents\n#Leaf\n#Old\n#ThereAlready'); assert.deepStrictEqual([wrote[1].me.id, wrote[1].hashtag, wrote[1].site], [tray.by ? 1 : site.id, 'Top', site], 'in the name the tray says: the site itself, where it names nobody');
+      // and one names another that is laid with it, whichever of the two stands first here
+      wrote.length = 0; await S.write({ pool: {}, q, pub, site, all: [{ key: 'Page', title: 'Page', words: 'It draws ##Form, not ##Nobody.' }, { key: 'Form', title: 'Form', words: 'x', leads: ['Ask'] }, { key: 'Ask', title: 'Ask', words: '' }], of: [] });
+      assert.deepStrictEqual(wrote.map(n => n.text.trim()), ['Ask', 'Form\nx\n\n#Ask', 'Page\nIt draws #Form, not #\u2060Nobody.']);
     } finally { born.idsOf = was; tray.entities = entities; }
   });
 

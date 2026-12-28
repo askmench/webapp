@@ -31,7 +31,9 @@
      #<a step> <what was written in>
      <what @AppAdds says>
      ;@<the space it is for>, and @OnlyThisSpace: it goes no further than that space (spaces.js)
-   So the page of each step holds everything ever given to it. */
+   So the page of each step holds everything ever given to it. One that writes tasks (@AppAdds @tasks: the app named, since @todo would make a task of the page itself) says what is to be done in its own words, since a step it leads to is a step to check off: what was
+   written in first is its title, before what was picked, and the rest its words. #AStep after it is then a step of every task it writes. What is open is listed before what is closed
+   (@CompletedTasks), and the number beside the app counts what is open. */
 const mench = require('./ledger');
 const { may } = require('./rights');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
@@ -39,7 +41,7 @@ const Mench = require('./engine/mench.js'), spaces = require('./spaces'), zones 
 const ID = require('./ids'), { INCLUDE, MENTION, NEXT, LISTED_INTENT: LISTED } = ID, { onList } = require('./listed'), N = Number, low = v => String(v || '').replace(/^[@#]/, '').toLowerCase();
 const SHOWS = require('./numbers')({ rows: 'LinesOfAnAppShown', picks: 'ChoicesOfAListInAForm' });
 const PARTS = { apppage: 'app', appform: 'form', applists: 'lists', appcolumns: 'columns', appbuttons: 'buttons', appadds: 'adds' };      // what a line says, by the handle its first entity was born with
-const BORN = [...Object.keys(PARTS), 'GenieActivated', 'PMSCheckOutDate', 'RequireMemberApps', 'DueDate', 'StartAfter'];
+const BORN = [...Object.keys(PARTS), 'GenieActivated', 'PMSCheckOutDate', 'RequireMemberApps', 'DueDate', 'StartAfter', 'todo', 'tasks', 'CompletedTasks'];
 const ASK = [ID.SINGLE, ID.MULTI, ID.TEXT, ID.NUMBER, ID.DATE, ID.URL, ID.FILE, ID.REQUIRED];      // what a step asks is said by these: none of them is a list to pick from
 const KEPT = 15000;                                          // for how long what an app says of its page is kept before it is read again
 
@@ -84,6 +86,7 @@ function shapeOf(root, { kids, cards, asks, picks = new Map(), days = new Set() 
   };
   walk(String(root), 0, []); return steps;
 }
+const givesWork = (d, t) => !!t.todo && d.adds.some(x => x.sign === '@' && [t.todo, t.tasks].includes(x.id));      // whether what is written with it is a task
 const ASKED = new Set(['pick', 'choice', 'several', 'number', 'text', 'date', 'url']);      // the steps something is filled in at
 
 /** @param {any} at what the server hands over: how it reads an intent for somebody (`reads`), writes one as a member (`write`), and says where an app is (`placeOf`) */
@@ -156,12 +159,12 @@ module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, 
       given: { lim: LIMITS, me: me ? me.id : 0, mention: MENTION, next: NEXT, by, steps, before: 0, ...(more.given || {}) } }; };
   // Its columns, each with what it is called and how it is read
   async function columnsOf(d, f, me) {
-    const want = d.columns.length ? d.columns : [{ sign: '@', id: ID.CHAIN_CREATOR, words: '' }, { sign: '@', id: ID.CHAIN_TIME, words: '' }], t = await pub.types(q), of$ = sign => want.filter(c => c.sign === sign).map(c => c.id), named = await pub.lookup(q, of$('#').map(id => '#' + id), of$('@')), kids = await entities.lists(q, of$('@')), out = [];
+    const work = givesWork(d, await at()), want = d.columns.length ? d.columns : [{ sign: '@', id: ID.CHAIN_CREATOR, words: '' }, { sign: '@', id: ID.CHAIN_TIME, words: '' }], t = await pub.types(q), of$ = sign => want.filter(c => c.sign === sign).map(c => c.id), named = await pub.lookup(q, of$('#').map(id => '#' + id), of$('@')), kids = await entities.lists(q, of$('@')), out = [];
     const below = [...new Set([...kids.values()].flat().map(x => x.id))], lists = new Set((below.length ? await q(`SELECT x.id FROM unnest($1::bigint[]) AS x(id) WHERE EXISTS (SELECT 1 FROM mench.links l WHERE ${onList('l', 'x.id')} AND l.intent_in IS NOT NULL)`, [below]) : []).map(r => N(r.id)));      // the states among them: lists that intents stand on
     const es = new Map((await mench.entities(q, { id: of$('@') }, "id, coalesce(nullif(name, ''), handle) AS name")).map(u => [N(u.id), u]));
     for (const c of want) {
       const s = c.sign === '#' && f ? f.steps.find(x => x.id === c.id) : null, tag = c.sign === '#' ? named.pn.get(c.id) : '', u = es.get(c.id); if (!s && !tag && !u) continue;      // (what is gone from the ledger is no column any more)
-      const under = (kids.get(c.id) || []).map(x => x.id), how = c.sign === '#' ? (s ? s.kind === 'intro' || s.kind === 'words' ? 'sum' : s.kind === 'pick' ? 'entity' : s.options ? 'choice' : s.kind : 'given') : c.id === ID.CHAIN_TIME ? 'time' : c.id === ID.CHAIN_CREATOR ? 'by' : t.byId.has(c.id) ? 'linked' : under.some(id => lists.has(id)) ? 'state' : under.length ? 'entity' : 'said';
+      const under = (kids.get(c.id) || []).map(x => x.id), how = c.sign === '#' ? (s ? s.kind === 'intro' || s.kind === 'words' ? 'sum' : s.kind === 'pick' ? 'entity' : s.options ? 'choice' : work && s.kind === 'text' ? 'title' : s.kind : 'given') : c.id === ID.CHAIN_TIME ? 'time' : c.id === ID.CHAIN_CREATOR ? 'by' : t.byId.has(c.id) ? 'linked' : under.some(id => lists.has(id)) ? 'state' : under.length ? 'entity' : 'said';
       out.push({ ...c, key: c.sign + c.id, step: s, how, under, states: how === 'state' ? kids.get(c.id) : undefined, name: c.words || (s ? s.title : u ? u.name : tag ? '#' + tag : '') });
     }
     if (!out.length || !out[0].step) out.unshift({ sign: '', id: 0, words: '', key: 'title', step: null, how: 'title', under: [], name: Sx('SayTitle', "Title") });      // a line opens with what was given at the first step of its form, and otherwise with its title
@@ -170,6 +173,7 @@ module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, 
   async function linesOf(d, f, me, { before = 0, names = new Map() } = {}) {
     const w = which(d, f, me); if (!w) return { columns: [], rows: [] }; w.given.before = N(before) || 0;
     const found = await mench.intents(q, w, CARD, 'p.id DESC', SHOWS.rows + 1), more = found.length > SHOWS.rows, page = found.slice(0, SHOWS.rows), columns = await columnsOf(d, f, me); if (!page.length) return { columns, rows: [] };
+    const t = await at(), work = givesWork(d, t) || undefined, over = new Set((await entities.under(q, t.completedtasks)).map(x => x.id));
     const cards = new Map((await present(page)).map(c => [N(c.id), c])), links = new Map(), states = new Map(), at$ = await pub.types(q), said = new Map(page.map(p => [N(p.id), givenOf(p.body)])), inside = await pub.lookup(q, [...said.values()].flatMap(m => [...m.values()]), []);
     for (const m of said.values()) for (const [k, v] of m) m.set(k, pub.named(v, inside));
     for (const l of await mench.links(q, { intent_in: page.map(p => p.id), entity_out: mench.NONE, type: [...new Set([MENTION, NEXT, ...at$.kinds.find(k => k.key === 'mentions').types.map(x => x.id)])] }, 'id, intent_in, type, entity_in, intent_out, value', 'id')) { const id = N(l.intent_in); links.set(id, [...(links.get(id) || []), { type: N(l.type), u: N(l.entity_in), p: N(l.intent_out), v: l.intent_out ? said.get(id).get(N(l.intent_out)) || '' : String(l.value || '').trim() }]); }
@@ -179,15 +183,15 @@ module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, 
     const who = new Map((all.length ? await mench.entities(q, { id: all, if: seen('u', me ? me.id : 0) }, "u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name") : []).map(u => [N(u.id), { h: u.handle, t: names.get(u.handle.toLowerCase()) || u.name }])), title = new Map(f ? f.steps.flatMap(s => (s.options || []).map(o => [o.id, o.title])) : []);
     const cell = (c, L, card, S) => {
       const people = list => { const x = list.map(id => who.get(id)).filter(Boolean); return x.length ? { t: x.map(u => u.t).join(', '), h: x.length === 1 ? x[0].h : undefined } : null; };
-      if (c.how === 'title') return { t: card.title || '#' + card.hashtag }; if (c.how === 'time') return { w: card.time }; if (c.how === 'by') return card.author ? { t: card.author.name || card.author.handle, h: card.author.handle } : null;
+      if (c.how === 'title') { const said = card.title || '#' + card.hashtag, of = work && c.step ? L.filter(l => l.u && l.type === MENTION).map(l => who.get(l.u)).find(u => u && said.endsWith(', ' + u.t)) : null; return { t: of ? said.slice(0, -2 - of.t.length) : said }; } if (c.how === 'time') return { w: card.time }; if (c.how === 'by') return card.author ? { t: card.author.name || card.author.handle, h: card.author.handle } : null;
       if (c.how === 'entity') return people(L.filter(l => l.u && l.type === MENTION && (c.step ? stands.has(c.step.list + ':' + l.u) : c.under.includes(l.u))).map(l => l.u).slice(0, c.step ? 1 : 20));
-      if (c.how === 'linked') return people(L.filter(l => l.u && l.type === c.id).map(l => l.u)); if (c.how === 'state') { const on = S.filter(id => c.under.includes(id)).pop() || c.under[0], is = c.states.find(x => x.id === on); return is ? { t: is.name || is.handle } : null; }      // (a task nobody began yet is Pending: the first of its states)
+      if (c.how === 'linked') return people(L.filter(l => l.u && l.type === c.id).map(l => l.u)); if (c.how === 'state') { const on = S.filter(id => c.under.includes(id)).pop() || c.under[0], is = c.states.find(x => x.id === on); return is ? { t: is.name || is.handle, over: over.has(on) || undefined } : null; }      // (a task nobody began yet is Pending: the first of its states)
       if (c.how === 'choice') { const got = c.step.options.map(o => ({ o, l: L.find(l => l.type === NEXT && l.p === o.id) })).filter(x => x.l); return got.length ? { t: got.map(x => x.o.title).join(', '), d: c.step.day && got[0].l.v ? got[0].l.v : undefined } : null; }
       if (c.how === 'sum') { const inside = f.steps.filter(s => ASKED.has(s.kind) && (c.step.kind === 'intro' || s.in.includes(c.id))), got = inside.map(s => [s, L.find(l => l.type === NEXT && l.p === s.id)]).filter(([, l]) => l && l.v), counted = got.filter(([s]) => s.kind === 'number');
         return got.length ? { n: counted.reduce((a, [, l]) => a + (N(l.v) || 0), 0) || undefined, k: counted.length || undefined, also: got.length - counted.length || undefined, tip: got.map(([s, l]) => s.title + ': ' + l.v).join('\n').slice(0, 1200) } : null; }
       const l = L.find(x => (c.sign === '#' ? x.type === NEXT && x.p === c.id : x.u === c.id)); return l ? (l.v ? { t: title.get(N(l.v)) || l.v } : { on: true }) : null;
     };
-    return { columns, rows: page.filter(p => cards.has(N(p.id))).map(p => { const card = cards.get(N(p.id)), L = links.get(N(p.id)) || []; return { id: N(p.id), hashtag: card.hashtag, title: card.title || '#' + card.hashtag, in: (card.limits || []).map(x => x.name || x.handle).filter(Boolean), cells: columns.map(c => cell(c, L, card, states.get(N(p.id)) || [])) }; }), more: more ? N(page[page.length - 1].id) : undefined };
+    return { columns, rows: page.filter(p => cards.has(N(p.id))).map(p => { const card = cards.get(N(p.id)), L = links.get(N(p.id)) || []; return { id: N(p.id), hashtag: card.hashtag, title: card.title || '#' + card.hashtag, task: work, in: (card.limits || []).map(x => x.name || x.handle).filter(Boolean), cells: columns.map(c => cell(c, L, card, states.get(N(p.id)) || [])) }; }), more: more ? N(page[page.length - 1].id) : undefined };
   }
 
   /* ---------- the page ---------- */
@@ -214,7 +218,7 @@ module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, 
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const d = await of(handle), f = d && (await opens(d, me)) !== null ? await form(d) : null; if (!f) throw new Say(Sx('SayThisAppHasNoFormToFillIn', "This {app} has no {form} to fill in"));
     const { list, open } = await spacesFor(me, d, f), p = list.find(x => low(x.handle) === low(body.space)); if (!p && !(open && !body.space)) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
-    const pick = await choices(me, f, p), given = body.given && typeof body.given === 'object' ? body.given : {}, lines = [], heads = [], filled = new Set(), t = await at(), today = zones.dayIn((await zones.now(q)).of(p ? p.id : 0)); let home = null, first = '';
+    const pick = await choices(me, f, p), given = body.given && typeof body.given === 'object' ? body.given : {}, lines = [], heads = [], filled = new Set(), t = await at(), work = givesWork(d, t), words = [], today = zones.dayIn((await zones.now(q)).of(p ? p.id : 0)); let home = null, first = '';
     for (const s of f.steps) {
       if (!ASKED.has(s.kind)) continue; const raw = given[s.hashtag], none = raw === undefined || raw === null || !String(raw).trim() || (s.kind === 'number' && N(raw) === 0);
       if (none) { if (s.need) throw new Say(Sx('SayIsStillToBeFilledIn0yqa', "{} is still to be filled in", s.title)); continue; } filled.add(s.id);
@@ -231,20 +235,22 @@ module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, 
         }
       } else {
         const { v, bad } = clean(s.kind, raw); if (bad) throw new Say(s.title + ': ' + bad); if (s.kind === 'number' && !(N(v) > 0)) throw new Say(Sx('SayANumberAbove08vhz', "{}: a number above 0", s.title));
+        if (work && s.kind === 'text') { const [top, ...rest] = String(v).split('\n').map(inert).filter(Boolean); if (first) rest.unshift(inert(s.title) + ': ' + top); else first = top.slice(0, 200); words.push(...rest); continue; }
         const text = inert(String(v).split('\n').map(x => x.trim()).filter(Boolean).join(' / ')); if (s.kind === 'text' && !first) first = text; lines.push('#' + s.hashtag + ' ' + (s.kind === 'url' ? v : text));
       }
     }
     for (const s of f.steps) if (s.need && s.kind === 'words' && !f.steps.some(x => x.in.includes(s.id) && filled.has(x.id))) throw new Say(Sx('SayFillInAtLeastOneThingUnder6ox6', "Fill in at least one thing under “{}”", s.title));
     if (!filled.size) throw new Say(Sx('SayNothingIsFilledInYet', "Nothing is filled in yet"));
     // what it says of every line written with its form: a day as so many days from today
-    const names = await pub.lookup(q, d.adds.map(x => x.sign + x.id), []); for (const x of d.adds) lines.push(x.mark + x.sign + (x.sign === '@' ? (names.un.get(x.id) || {}).handle : names.pn.get(x.id)) + (x.words ? ' ' + ([t.duedate, t.startafter].includes(x.id) ? inDays(x.words, today) : x.words) : ''));
+    const adds = d.adds.map(x => (work && x.sign === '@' && x.id === t.tasks ? { ...x, id: t.todo } : x)), names = await pub.lookup(q, adds.map(x => x.sign + x.id), []); for (const x of adds) lines.push(x.mark + x.sign + (x.sign === '@' ? (names.un.get(x.id) || {}).handle : names.pn.get(x.id)) + (x.words ? ' ' + ([t.duedate, t.startafter].includes(x.id) ? inDays(x.words, today) : x.words) : ''));
     const own = d.lists.filter(x => x.sign === '@' && !d.adds.some(y => y.id === x.id)).slice(0, 1), listed = own.length ? await pub.lookup(q, [], own.map(x => x.id)) : null; for (const x of own) lines.push('@' + (listed.un.get(x.id) || {}).handle);      // what it lists, it lists by this
     const limits = p ? [spaces.held().marks.kept, ';@' + p.handle].filter(Boolean) : [], head = heads.length ? heads.join(', ') : first.slice(0, 120);
-    const done = await write(site, me, [inert(f.steps[0].title + (head ? ': ' + head : '')), '', ...lines, ...limits].join('\n'));
+    const done = await write(site, me, [work && first ? [first, ...heads.map(inert)].join(', ') : inert(f.steps[0].title + (head ? ': ' + head : '')), ...(words.length ? ['', ...words] : []), '', ...lines, ...limits].join('\n'));
     log('[apps] member ' + me.id + ' wrote with @' + d.app.handle + ': ' + filled.size + ' filled in' + (p ? ', for space ' + p.id : '')); return { ...done, ok: true, app: d.app.handle };
   }
-  // The number beside it in a menu: how many it lists for this member
-  async function count(me, handle) { const d = await of(handle); if (!d || !me || (await opens(d, me)) === null) return null; const w = which(d, await form(d), me); return w ? N((await mench.intents(q, w, 'count(*) AS n'))[0].n) : null; }
+  // The number beside it in a menu: how many it lists for this member; of tasks, those that are open
+  async function count(me, handle) { const d = await of(handle); if (!d || !me || (await opens(d, me)) === null) return null; const w = which(d, await form(d), me), t = await at(); if (w && givesWork(d, t)) { w.if += ` AND NOT EXISTS (SELECT 1 FROM mench.links s JOIN mench.links o ON o.entity_in = :over AND o.entity_out = s.entity_out AND o.type = ${INCLUDE} AND o.intent_in IS NULL AND o.intent_out IS NULL WHERE s.type = ${LISTED} AND s.intent_in = p.id AND s.intent_out = p.id)`; w.given.over = t.completedtasks; }
+    return w ? N((await mench.intents(q, w, 'count(*) AS n'))[0].n) : null; }
   return { look, now, changed, bornOf, of, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, add, count, form };
 };
 Object.assign(module.exports, { PARTS, readPage, shapeOf, givenOf, inert, wordsOf });

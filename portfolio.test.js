@@ -72,6 +72,7 @@ function make() {
       if (/SELECT id, handle, name, coalesce\(cover/.test(sql)) return args[0].map(id => ({ id, handle: 'E' + id, name: { 1: 'Ana', 11: 'Mine', 13: 'Theirs' }[id], cover: '' }));
       if (/^SELECT split_part/.test(sql)) return links.filter(l => l.num !== null && l.entity_in === args[0] && inc(args[1], l.creator) && args[2].includes(l.value.split('\n')[0])).map(l => ({ id: l.value.split('\n')[0], entity_out: l.entity_out }));
       if (/SELECT id, handle FROM mench\.entities/.test(sql)) return args[0].map(id => ({ id, handle: names[id] || handle(id) }));
+      if (/AS way, l\.entity_out AS id/.test(sql)) return links.filter(l => l.value !== null && l.value.trim() && inc(args[0], l.entity_in) && inc(args[1], l.entity_out) && inc(args[2], l.creator)).map(l => ({ way: l.entity_in, id: l.entity_out }));
       if (/l\.value IS NULL AND l\.entity_in IS NOT NULL/.test(sql)) return links.filter(l => l.value === null && inc(args[0], l.entity_out) && inc(args[1], l.creator));
       if (/l\.num IS NOT NULL/.test(sql)) return links.filter(l => l.num !== null && inc(args[0], l.entity_out) && inc(args[1], l.entity_in) && inc(args[2], l.creator));
       if (/l\.creator, l\.value FROM mench\.links/.test(sql)) return links.filter(l => l.value !== null && l.num === null && inc(args[0], l.entity_out) && inc(args[1], l.entity_in) && inc(args[2], l.creator)).reverse();
@@ -131,6 +132,20 @@ function make() {
     assert.deepStrictEqual([...got.by].map(([id, u]) => [id, u.name, u.app]), [[1, 'Ana', ''], [11, 'Mine', 'Guesty']]); assert.deepStrictEqual(Object.keys(got).sort(), ['any', 'by', 'called', 'ends', 'links', 'listings', 'over', 'priced', 'ties']); assert.deepStrictEqual([got.priced.map(l => [l.a, l.b]), [...got.over], got.called(103)], [[[101, 102]], [[104, 103]], 'House']); assert.strictEqual((await p.linked({ id: 77 })).any, false);
     assert.deepStrictEqual((await p.payouts(ME, [500])).ties.length, 1, 'and Arbitrage is given that too');
     const row = (await p.listings(ME)).listings.find(l => l.t === 'Home, party'); assert.ok(!row.parent && !row.up, 'what ties two listings makes neither a unit of the other');
+  });
+  await test('Access is given who arrives in the coming days, day by day, with which ways in say something for them, and never what they say', async () => {
+    const real = Date.now; Date.now = () => Date.parse('2026-12-23T20:00:00Z');
+    try {
+      const p = ledger(({ put, link }) => {
+        put('Guests', 801, 'g1', { }); for (const id of [201, 206]) link(801, id);      // the guest of the 24th stays on with a new reservation: they are inside already
+        put('Reservations', 206, 'r6', { GuestName: 'Guest 206', CheckInDate: '2027-01-03', CheckOutDate: '2027-01-05' }, [101, 421]); put('Reservations', 207, 'r7', { GuestName: 'Guest 207', CheckInDate: '2026-12-26', CheckOutDate: '2026-12-27' }, [103, 104, 421]);
+        put('Reservations', 208, 'r8', { GuestName: 'Guest 208', CheckInDate: '2026-12-26', CheckOutDate: '2026-12-29' }, [102, 422]); put('Reservations', 209, 'r9', { GuestName: 'Guest 209', CheckInDate: '2026-12-27', CheckOutDate: '2026-12-29' }, [105, 421]);
+        link(900, 101, { value: 'the box beside the door' }); link(901, 103, { value: ' ' }); link(902, 103, { value: 'side door' }); link(901, 207, { value: '1' }); link(900, 104, { value: 'x', creator: 77 }); });
+      const got = await p.arrivals(ME, { days: 11, ways: [900, 901, 902] });
+      assert.deepStrictEqual(got.rows.map(x => [x.guest, x.in, x.nights, x.listing.t, x.given, x.ways]), [['Guest 201', '2026-12-24', 10, 'Home, family', true, [900]], ['Guest 207', '2026-12-26', 1, 'Room 1', true, [901, 902]], ['Guest 209', '2026-12-27', 2, 'Turned off', true, []], ['Guest 203', '2026-12-31', 33, 'House', false, [902]]],
+        'a room has the ways of its house; one that was called off does not arrive; what a stranger wrote is no way in');
+      assert.ok(!JSON.stringify(got).includes('side door')); assert.deepStrictEqual((await p.arrivals(ME, { days: 2, ways: [] })).rows.map(x => x.guest), ['Guest 201'], 'and no further than the days asked for');
+    } finally { Date.now = real; }
   });
   await test('what day it is at a home: by its own time zone, a room by its house\'s, one that says none by that of the space its connection is shared with', async () => {
     const zones = require('./zones'), real = Date.now, ms = Date.parse('2026-12-08T07:30:00Z');      // half past midnight on the 8th in Vancouver, half past eleven on the 7th in Los Angeles

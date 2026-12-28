@@ -74,14 +74,14 @@
   /* ---------- what it lists ---------- */
   const sapPlain = c => !c ? '' : c.w ? c.w : c.t !== undefined ? c.t : c.on ? '1' : c.n !== undefined ? c.n : '', sapNarrow = c => ['choice', 'entity', 'by', 'state', 'linked'].includes(c.how);
   function sapCell(c, r, i) {
-    if (!c) return i ? '' : '<a href="/' + esc(r.hashtag) + '">' + esc(r.title) + '</a>';
+    const to = esc(r.task ? appOn('tasks', r.hashtag) : '/' + r.hashtag); if (!c) return i ? '' : '<a href="' + to + '">' + esc(r.title) + '</a>';
     const what = c.w ? esc(tmStamp(c.w)) : c.on ? icon('check') : c.t !== undefined ? esc(c.t) + (c.d ? ' <small>' + esc(sapDay(c.d)) + '</small>' : '') : (c.n !== undefined ? n(c.n) : '') + (c.also ? (c.n !== undefined ? ' ' : '') + '<small>' + Hx('SayWrittenIn7v5l', "{} written in", n(c.also)) + '</small>' : '');
-    return i && c.h ? '<a href="/@' + esc(c.h) + '" data-glance="@' + esc(c.h) + '">' + what + '</a>' : i ? '<span' + (c.tip ? ' title="' + esc(c.tip) + '"' : '') + '>' + what + '</span>' : '<a href="/' + esc(r.hashtag) + '">' + what + '</a>';
+    return i && c.h ? '<a href="/@' + esc(c.h) + '" data-glance="@' + esc(c.h) + '">' + what + '</a>' : i ? '<span' + (c.tip ? ' title="' + esc(c.tip) + '"' : '') + '>' + what + '</span>' : '<a href="' + to + '">' + what + '</a>';
   }
   function sapRows(s) {
     const cols = s.data.columns, words = low(s.find).split(/\s+/).filter(Boolean), at = cols.findIndex(c => c.key === s.by), num = v => /^-?[\d.,]+$/.test(String(v)) ? Number(String(v).replace(/,/g, '')) : NaN;
     const out = s.rows.filter(r => { const hay = low([r.title, ...r.cells.map(c => (c && c.d ? sapDay(c.d) + ' ' : '') + sapPlain(c) + (c && c.tip ? ' ' + c.tip : ''))].join(' ')); return words.every(w => hay.includes(w)) && cols.every((c, i) => !s.only[c.key] || sapPlain(r.cells[i]) === s.only[c.key]); });
-    if (at < 0) return out; const v = r => { const c = r.cells[at]; return c && c.d ? c.d : sapPlain(c); };
+    if (at < 0) { const over = r => r.cells.some(c => c && c.over) ? 1 : 0; return out.sort((a, b) => over(a) - over(b)); } const v = r => { const c = r.cells[at]; return c && c.d ? c.d : sapPlain(c); };
     return out.sort((a, b) => { const x = v(a), y = v(b); if (x === '' || y === '') return x === y ? 0 : x === '' ? 1 : -1; const d = !isNaN(num(x)) && !isNaN(num(y)) ? num(x) - num(y) : String(x).localeCompare(String(y)); return s.down ? -d : d; });
   }
   function sapList(s) {
@@ -94,7 +94,7 @@
   function sapTable(s) {
     const cols = s.data.columns, rows = sapRows(s), numeric = c => c.how === 'sum' || c.how === 'number';
     return (!rows.length ? '<p class="dim sapnone">' + Hx('SayNothingFits4li8', "Nothing fits.") + '</p>' : '<div class="saptw"><table class="ivtab saptab"><thead><tr>' + cols.map(c => '<th scope="col"' + (numeric(c) ? ' class="num"' : '') + (s.by === c.key ? ' aria-sort="' + (s.down ? 'descending' : 'ascending') + '"' : '') + '><button type="button" data-sapsort="' + esc(c.key) + '">' + esc(c.name) + (s.by === c.key ? (s.down ? ' ↓' : ' ↑') : '') + '</button></th>').join('') + '</tr></thead><tbody>'
-      + rows.map(r => '<tr>' + cols.map((c, i) => '<td' + (numeric(c) ? ' class="num"' : '') + ' data-name="' + esc(c.name) + '">' + sapCell(r.cells[i], r, i) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>') + (s.more ? '<p class="sapnone"><button type="button" class="btn small line" data-sapmore>' + esc(W('SeeMore')) + '</button></p>' : '');
+      + rows.map(r => '<tr' + (r.cells.some(c => c && c.over) ? ' class="over"' : '') + '>' + cols.map((c, i) => '<td' + (numeric(c) ? ' class="num"' : '') + ' data-name="' + esc(c.name) + '">' + sapCell(r.cells[i], r, i) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>') + (s.more ? '<p class="sapnone"><button type="button" class="btn small line" data-sapmore>' + esc(W('SeeMore')) + '</button></p>' : '');
   }
   const sapDraw = s => { const t = $('saptable'); if (t) t.innerHTML = sapTable(s); };
   document.addEventListener('input', e => {

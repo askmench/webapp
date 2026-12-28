@@ -5438,6 +5438,7 @@ dialog.dlg:has(.pcwin) { width: min(740px, calc(100vw - 24px)); max-width: none;
 .sap .sapbtns { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px 0; } .sap #saplist + .sapbtns { padding: 0 16px 24px; }
 .sap .sapfind { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 16px 10px; } .sap .sapfind input { flex: 1 1 200px; min-width: 0; } .sap .sapfind select { flex: 0 1 auto; max-width: 220px; }
 .sap .saptw { overflow-x: auto; margin-bottom: 24px; border-top: 1px solid var(--line); }
+.sap .saptab tr.over td { color: var(--muted); font-weight: 400; }
 .sap .saptab th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; } .sap .saptab td { vertical-align: top; } .sap .saptab td:first-child { font-weight: 600; } .sap .saptab a { color: inherit; } .sap .saptab td small { color: var(--muted); }
 .sap .sapnone { padding: 6px 16px 24px; }
 @media (max-width: 690px) {
@@ -6470,3 +6471,34 @@ body.folded #memberbtn { width: 50px; }
 @media (min-width: 480px) and (max-width: 690px) { .msgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 345px) { .mslist { padding: 0 8px; } .msgrid { gap: 0 4px; } .msgrid > * { gap: 9px; padding-inline: 5px; font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { .mswrap .msheet, .mswrap.on .msheet, .mswrap .msshade { transition: none; } }
+
+/* Reports (apps/7966592.page.js) and Owners (apps/7966593.page.js): the month, its figures, then a table */
+.rp .rphead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 14px 16px 10px; font-size: 20px; }
+.rp .rphead b { min-width: 168px; text-align: center; font-weight: 650; }
+.rp .rphead small { flex: 1 1 240px; }
+.rp .rpgo { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 50%; font-size: 14px; }
+.rp .rpgo:hover { background: var(--hover); }
+.rp .rpcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); margin: 0 0 14px; padding: 0 1px 1px 0; list-style: none; overflow: hidden; }
+.rp .rpcards li { margin: 0 -1px -1px 0; padding: 10px 14px; border: 1px solid var(--line); border-left-width: 0; }
+.rp .rpcards b { display: block; margin: 2px 0; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.rp small { color: var(--muted); font-size: 12.5px; } .rp > .hint.pad { padding-top: 14px; }
+.rp .rpch { font-weight: 600; font-variant-numeric: tabular-nums; } .rp .rpch.up { color: var(--green); } .rp .rpch.down { color: var(--red); }
+.rp .rpwrap { overflow-x: auto; border-top: 1px solid var(--line); }
+.rp .rptable { width: 100%; border-collapse: collapse; font-size: 14px; }
+.rp .rptable th, .rp .rptable td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rp .rptable thead th { color: var(--muted); font-size: 12.5px; font-weight: 600; white-space: normal; vertical-align: bottom; }
+.rp .rptable .rpl, .rp .rptable th:first-child, .rp .rptable td:first-child { text-align: left; } .rp .rptable th:last-child, .rp .rptable td:last-child { padding-right: 16px; }
+.rp .rptable th:first-child, .rp .rptable td:first-child { padding-left: 16px; } .rp .rptable th[scope="row"] { min-width: 150px; font-weight: 500; white-space: normal; }
+.rp .rptable small { display: block; font-weight: 400; } .rp .rptable .rpat { min-width: 104px; white-space: normal; }
+.rp .rptable button, .rp .rpwho button { text-align: left; } .rp .rptable button:hover, .rp .rptable a:hover, .rp .rpwho button:hover, .rp .rpwho a:hover { text-decoration: underline; }
+.rp .rpwho { margin: 0; padding: 0 16px 12px; line-height: 1.6; } .rp .rpwho b { font-size: 16px; } .rp .rpwho button { color: var(--muted); font-size: 14px; } .rp .rpwho a { margin-left: 8px; color: var(--blue); font-size: 14px; }
+@media print { .skip, .apptabs, .tabbar2, .noprint, .rp .rpgo { display: none !important; } .rp .rpwrap { overflow: visible; } }
+
+/* Access (apps/7966591.page.js): who arrives, day by day, and what is written down to let each of them in */
+.ac .acsay { margin: 0; padding: 14px 16px 6px; font-size: 15px; } .ac .hint a { color: var(--blue); }
+.ac h3 { margin: 0; padding: 16px 16px 8px; font-size: 15px; font-weight: 650; } .ac h3 small { margin-left: 4px; color: var(--muted); font-weight: 400; }
+.ac ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.ac .acrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr); gap: 4px 14px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.ac .acguest { min-width: 0; text-align: left; overflow-wrap: anywhere; } .ac .acguest:hover { text-decoration: underline; } .ac .acguest b { display: block; font-weight: 600; } .ac .acguest small { color: var(--muted); font-size: 12.5px; }
+.ac .acways { display: flex; flex-wrap: wrap; gap: 5px; } .ac .acway { padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: 12.5px; } .ac .acway.none { border-color: var(--amber); color: var(--amber); }
+@media (max-width: 560px) { .ac .acrow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ac .acways { grid-column: 1 / -1; } }

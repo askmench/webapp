@@ -277,24 +277,25 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
   // one it leads to or names that waits so. The rest are written: one that waits holds nothing else back
   const lays = new Set(tray.entities.map(s => s.handle.toLowerCase())), unmade = h => lays.has(h.toLowerCase()) && !at[h.toLowerCase()];
   const refsOf = n => [...of, ...(n.refs || []), ...[...String(n.words).matchAll(/@@([A-Za-z0-9_]+)/g)].map(m => m[1])];
-  const held = (n, seen = new Set()) => !seen.has(n) && (seen.add(n), refsOf(n).some(unmade) || [...(n.leads || []), ...[...String(n.words).matchAll(/##([A-Za-z0-9]+)/g)].map(m => m[1])].some(k => all.some(x => x.key === k && held(x, seen))));
+  const names = n => [...(n.leads || []), ...[...String(n.words).matchAll(/##([A-Za-z0-9]+)/g)].map(m => m[1])];      // the intents it leads to, and those its words name
+  const held = (n, seen = new Set()) => !seen.has(n) && (seen.add(n), refsOf(n).some(unmade) || names(n).some(k => all.some(x => x.key === k && held(x, seen))));
   const waits = [...new Set(all.flatMap(refsOf).filter(unmade))], ready = all.filter(n => !held(n));
   if (waits.length) log((all.length - ready.length) + ' not written until the ledger holds ' + waits.map(h => '@' + h).join(', '));
   all = ready;
   if (!all.length) return { written: [], led: 0 };
   const today = new Map((await mench.entities(q, { id: handles.map(h => at[h.toLowerCase()]).filter(Boolean) }, 'id, handle')).map(u => [N(u.id), u.handle])), nameOf = h => today.get(at[h.toLowerCase()]) || '';
   const had = new Set((await mench.chains(q, { type: [INTENT, ENTITY], if: `lower(left(split_part(value, E'\\n', 1), 130)) = ANY(:x) AND type = ${INTENT}`, given: { x: all.map(n => '#' + n.key.toLowerCase()) } }, `DISTINCT lower(substr(split_part(value, E'\\n', 1), 2)) AS born`)).map(r => r.born));
-  const beside = all.flatMap(n => [...(n.leads || []), ...[...String(n.words).matchAll(/##([A-Za-z0-9]+)/g)].map(m => m[1])]).filter(k => !all.some(x => x.key === k)), there = new Set((beside.length ? await mench.intents(q, { named: beside.map(k => k.toLowerCase()) }, 'hashtag') : []).map(r => r.hashtag.toLowerCase())), written = [];
+  const named = [...new Set(all.flatMap(names))], there = new Set((named.length ? await mench.intents(q, { named: named.map(k => k.toLowerCase()) }, 'hashtag') : []).map(r => r.hashtag.toLowerCase()).concat([...had])), written = [];
   // a sign in an instruction ("written as @handle") is words, not a reference: a character nobody sees keeps it so, but in an address
   // (mench.com/@handle, or a mailbox: help@mench.com), which is no reference and has to stay one that can be copied. @@Name is a reference to an entity, and ##Name to an intent that is there
   const inert = t => String(t || '').replace(/(^|[^@#/A-Za-z0-9])([@#])(?=[A-Za-z0-9])/g, '$1$2\u2060').replace(/@@([A-Za-z0-9_]+)/g, (m, h) => '@' + (nameOf(h) || '\u2060' + h)).replace(/##([A-Za-z0-9]+)/g, (m, h) => '#' + (there.has(h.toLowerCase()) ? '' : '\u2060') + h);
   const writer = n => n.by === undefined ? me : { id: (n.by && at[n.by.toLowerCase()]) || site.id, admin };      // (one may name its own)
-  const depth = n => (n.leads || []).length ? 1 + Math.max(0, ...n.leads.map(k => { const x = all.find(y => y.key === k); return x ? depth(x) : 0; })) : 0;      // what leads to others is written after them, since what it leads to has to be there
-  for (const n of all.filter(x => !had.has(x.key.toLowerCase())).sort((a, b) => depth(a) - depth(b))) {
+  const depth = (n, over = []) => over.includes(n) ? 0 : Math.max(0, ...names(n).map(k => { const x = all.find(y => y.key === k); return x ? 1 + depth(x, [...over, n]) : 0; }));      // what leads to others, or names them, is written after them, since they have to be there
+  for (const n of all.filter(x => !had.has(x.key.toLowerCase())).map(n => ({ n, d: depth(n) })).sort((a, b) => a.d - b.d).map(x => x.n)) {
     const refs = [...new Set([...of, ...(n.refs || [])])], missing = [...new Set(refsOf(n))].filter(h => !nameOf(h));      // (those its words name too: a line that stands for nobody is read as saying nothing)
     if (missing.length) log('#' + n.key + ' does not reference ' + missing.map(h => '@' + h).join(', ') + ': the ledger holds no such entity');
-    const text = [inert(n.title), ...(of.length ? [inert(n.when), ''] : []), inert(n.words), '', ...refs.map(h => nameOf(h)).filter(Boolean).map(h => '@' + h), ...(n.leads || []).filter(k => !beside.includes(k) || there.has(k.toLowerCase())).map(k => '#' + k)].join('\n').replace(/\n{3,}/g, '\n\n');
-    try { const r = await pub.publish(pool, q, { site, me: writer(n), text, hashtag: n.key, language: 'en', trusted: true }); written.push(r.hashtag); }
+    const text = [inert(n.title), ...(of.length ? [inert(n.when), ''] : []), inert(n.words), '', ...refs.map(h => nameOf(h)).filter(Boolean).map(h => '@' + h), ...(n.leads || []).filter(k => there.has(k.toLowerCase())).map(k => '#' + k)].join('\n').replace(/\n{3,}/g, '\n\n');
+    try { const r = await pub.publish(pool, q, { site, me: writer(n), text, hashtag: n.key, language: 'en', trusted: true }); written.push(r.hashtag); there.add(n.key.toLowerCase()); }
     catch (e) { log('#' + n.key + ' was not written: ' + String(e && e.message).slice(0, 200)); }
   }
   // one written later than the one that gathers its like is led to by that one too, last
