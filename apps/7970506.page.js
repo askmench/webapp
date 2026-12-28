@@ -52,16 +52,19 @@
       + '<li class="ghsign" style="--i:' + (i + 1) + '"><span class="ghi">' + icon('check') + '</span><p>' + Hx('SayCheckedByAPerson', "Checked by a person") + '</p><b>' + n(signed) + '</b></li></ol><footer><span>' + Hx('SayLeftToDo', "Left to do") + '</span><b>' + Hx('SayNothing', "Nothing") + '</b><i class="ghstamp">' + Hx('SayFinished', "Finished") + '</i></footer></article>';
     ghMark();
   }
-  /* A question in a visitor's own words: the request that shares the rarest words with it, and pairs of words that stand together. '' where none shares enough of it */
-  const GH_SMALL = new Set('a an the is are am was be to of in on at it its i we you my our your me us do does did can could would will have has had for and or with there this that what how where when who why please any some if so just go'.split(' '));
-  const ghCut = s => (String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f’']/g, '').match(/[a-z0-9]+/g) || []), ghStem = w => w.length > 4 ? w.replace(/(?:ing|ed|es|s)$/, '') : w.length > 3 ? w.replace(/s$/, '') : w;
-  function ghFind(text) {
-    const typed = ghCut(text), said = [...new Set(typed.filter(w => !GH_SMALL.has(w)).map(ghStem))], pairs = typed.slice(1).map((w, i) => [typed[i], w]).filter(x => x.some(w => !GH_SMALL.has(w))).map(x => x.join(' ')); if (!said.length) return '';
-    const known = ghAsks().map(p => { const a = ghAsk(p), t = ghCut(p.title), m = ghCut(a.says); return { p, whole: t.join(' '), title: new Set(t.map(ghStem)), says: new Set(m.map(ghStem)), hears: new Set(ghCut(p.hears || '').map(ghStem)), pairs: new Set([t, m].flatMap(x => x.slice(1).map((w, i) => x[i] + ' ' + w))) }; });
-    const rare = has => 1 / Math.max(1, known.filter(has).length), of = said.map(w => [w, rare(k => k.title.has(w) || k.says.has(w) || k.hears.has(w))]), two = pairs.map(w => [w, rare(k => k.pairs.has(w))]);
-    const best = known.map(k => ({ p: k.p, v: (k.whole === typed.join(' ') ? 99 : 0) + of.reduce((v, [w, r]) => v + r * ((k.hears.has(w) ? 3 : 0) + (k.title.has(w) ? 2 : 0) + (k.says.has(w) ? 1 : 0)), 0) + two.reduce((v, [w, r]) => v + (k.pairs.has(w) ? r : 0), 0), met: said.filter(w => k.hears.has(w) || k.title.has(w) || k.says.has(w)).length / said.length })).sort((a, b) => b.v - a.v)[0];
-    return best && best.v >= 1.2 && best.met > 1 / 3 ? best.p.tag : '';
+  /* A question in a visitor's own words: the requests closest to it, the closest first, each as [its hashtag, how close]. What is typed is held against every way a request is asked, its title and
+     what the line of @GenieHomeHears lists, one after a comma each: by how many of its words are known there, the rare ones counting more, and by the ways of asking that stand in it whole */
+  const GH_SMALL = 'a an the is are am was were be been to of in on at it its i im ive we were you your my our me us they them he she his her do does did done can could would will should have has had for and or with there theres this that these what whats how where when who which why please any some if so just go get got want need like know think tell say let see still really now here than then too also very about apartment house home place flat unit building hi hey possible okay ok thing something somebody someone one out pm oclock today tomorrow more';
+  const ghCut = s => (String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f’']/g, '').match(/[a-z0-9]+/g) || []).map(w => w.length < 4 ? w : w.replace(/(?:ing|ed|es|s)$/, '').replace(/e$/, '').replace(/([^aeiou])y$/, '$1i'));
+  function ghNear(text) {
+    const small = new Set(ghCut(GH_SMALL)), typed = ghCut(text), said = [...new Set(typed.filter(w => !small.has(w) && !/^\d/.test(w)))];
+    const known = ghAsks().map(p => { const ways = [p.title, ...(p.hears || '').split(',')].map(ghCut).filter(w => w.length); return { p, ways, asked: new Set(ways.flat()), wrote: new Set(ghCut(ghAsk(p).says)) }; });
+    const of = said.map(w => { const n = known.filter(k => k.asked.has(w) || k.wrote.has(w)).length; return [w, n ? Math.log(1 + known.length / n) : Math.log(1 + known.length) * 0.65]; }), all = of.reduce((v, x) => v + x[1], 0) || 1;
+    const whole = way => { let i = 0; for (const w of typed) if (w === way[i]) i++; return i === way.length && (i > 1 || typed.length === 1) ? way.reduce((v, w) => v + (small.has(w) ? 0.06 : 0.1), 0) : 0; };
+    return known.map(k => [k.p.tag, of.reduce((v, [w, r]) => v + (k.asked.has(w) ? r : k.wrote.has(w) ? r * 0.4 : 0), 0) / all + Math.max(...k.ways.map(whole))]).filter(x => x[1] > 0.12).sort((a, b) => b[1] - a[1]);
   }
+  const ghFind = text => { const [first] = ghNear(text); return first && first[1] > 0.62 ? first[0] : ''; };
+  const ghTags = of => of.map(tag => '<button type="button" data-ghtry="' + esc(tag) + '">' + esc(ghNode(tag).title) + '</button>').join('');
 
   /* ---------- the parts of the page ---------- */
   const ghSection = (p, html, how = '', words = ghPlain(p)) => '<section class="ghs ' + how + '" id="' + esc(p.tag) + '" data-ghs="' + esc(p.part || '') + '"><header><h2>' + esc(p.title) + '</h2>' + words + '</header>' + html + '</section>';
@@ -163,7 +166,7 @@
     document.title = top.title + ' | ' + SITE.name;
     ready = () => { if (first) { ghPlay('hero', first, ghAt.said.hero, true); ghAt.began.rack = ghAt.began.rack || 1; ghPlay('rack', ghNode(ghAt.pick.rack) ? ghAt.pick.rack : first, '', true); } ghMark(); ghSet(); ghWall(); ghTried(); ghWatch(); };      // (the board shows the one the page opened on, as it stands when it is done)
     return '<div class="gh"><div class="ghhero"><div class="ghpitch"><h1>' + top.title.split(/(?<=[.!?])\s+/).map(s => '<span>' + esc(s) + '</span>').join(' ') + '</h1>' + ghPlain(top)
-      + (asks.length ? '<form class="ghask" data-ghasked><label for="ghq">' + Hx('SayWhatWouldYourGuestAsk3yll', "What would your {guest} ask?") + '</label><p><input id="ghq" name="q" maxlength="200" autocomplete="off" enterkeyhint="go" placeholder="' + Hx('SayTypeItTheWayAGuestWould', "Type it the way {a guest} would") + '"><button class="ghgold">' + Hx('SayAskGenie8e3n', "Ask {Genie}") + '</button></p></form><p class="ghtry">' + tries.map(x => '<button type="button" data-ghtry="' + esc(x.tag) + '">' + esc(x.title) + '</button>').join('') + '</p>' : '') + '</div><div data-ghplay="hero" aria-live="polite"></div></div>'
+      + (asks.length ? '<form class="ghask" data-ghasked><label for="ghq">' + Hx('SayWhatWouldYourGuestAsk3yll', "What would your {guest} ask?") + '</label><p><input id="ghq" name="q" maxlength="200" autocomplete="off" enterkeyhint="go" placeholder="' + Hx('SayTypeItTheWayAGuestWould', "Type it the way {a guest} would") + '"><button class="ghgold">' + Hx('SayAskGenie8e3n', "Ask {Genie}") + '</button></p></form><p class="ghtry" data-ghnear>' + ghTags(tries.map(x => x.tag)) + '</p>' : '') + '</div><div data-ghplay="hero" aria-live="polite"></div></div>'
       + '<nav class="ghbar" aria-label="' + Hx('SayPartsOfThisPage', "Parts of this page") + '"><div>' + parts.filter(p => p.part && p.part !== 'signup').map(p => ghGo(p.part, '')).join('') + '</div>' + ghGo('signup') + '</nav>'
       + parts.map(p => (GH_DRAWS[p.part] || (x => ghSection(x, '<div class="ghthree">' + ghKids(x).map(k => '<div><h3>' + esc(k.title) + '</h3>' + ghPlain(k) + '</div>').join('') + '</div>')))(p)).join('') + '</div>';
   }
@@ -192,4 +195,5 @@
     if ('ghseek' in t.dataset) return ghWall(t.value);
     if (t.id === 'ghcode') { const v = t.value.replace(/\D/g, '').slice(0, 6); if (v !== t.value) t.value = v; if (v.length === 6) t.form.requestSubmit(); } });
   document.addEventListener('submit', e => { const f = e.target; if (f.matches('[data-ghjoin]')) { e.preventDefault(); return ghJoin(f); } if (!f.matches('[data-ghasked]')) return; e.preventDefault();
-    const text = f.q.value.trim(); if (!text) return f.q.focus(); const none = ghNone(); ghPlay('hero', ghFind(text) || (none ? none.tag : ''), text); const box = document.querySelector('[data-ghplay="hero"]'); if (box.getBoundingClientRect().top > window.innerHeight * .6) box.scrollIntoView({ behavior: ghCalm() ? 'auto' : 'smooth', block: 'start' }); });
+    const text = f.q.value.trim(); if (!text) return f.q.focus(); const none = ghNone(), tag = ghFind(text) || (none ? none.tag : ''), near = ghNear(text).map(x => x[0]).filter(t => t !== tag).slice(0, 4); ghPlay('hero', tag, text);
+    if (near.length) document.querySelector('[data-ghnear]').innerHTML = '<span>' + Hx('SayOrDidYouMean', "Or did you mean") + '</span>' + ghTags(near); const box = document.querySelector('[data-ghplay="hero"]'); if (box.getBoundingClientRect().top > window.innerHeight * .6) box.scrollIntoView({ behavior: ghCalm() ? 'auto' : 'smooth', block: 'start' }); });
