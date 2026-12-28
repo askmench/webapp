@@ -9,7 +9,7 @@
 //
 // Its name says what it counts, where the pointer rests on the number, and its description how that is worked out. So whoever places an app under another of
 // them gives it another number, and whoever moves one to the other list says that it waits. How each is counted is the code's: one reader for each
-// (`menuCount` in server.js), under the handle it was born with. A reader marked `share` gives a share of a hundred, which is shown in percent.
+// (`menuCount` in server.js), under the handle it was born with. A reader marked `share` gives a share of a hundred, which is shown in percent, and one marked `dollars` a sum in US dollars.
 // Every number is drawn the same quiet gray, and none is a number shown as 0: an entry with nothing new reads 0, as an empty list does. Only an entry whose
 // number could not be read shows nothing. An app whose page is said on the ledger (saidapp.js) and that stands under none of them counts what it lists. An app
 // with a page that stands nowhere is named by Test Cases (@TestMenuNumbers): an app added to the menu has its main count worked out.
@@ -49,7 +49,7 @@ const PIN = /^\/@?[a-z0-9_]{1,80}$/;
 const READY = 120, SETTLES = 6000, MINUTE = 60000, LANES = 3, OWN = 4, TOLD = 60;
 
 /* readers: { [the handle a count was born with]: async (site, me, { day }) => number | null }, given by the server, which knows where each number lives; one with
-   `share` gives a share of a hundred, and one with `seen` changes when a message is seen. `pin` reads the one of the pin ctx.of names ("@handle", "hashtag"), and
+   `share` gives a share of a hundred, one with `dollars` a sum in US dollars, and one with `seen` changes when a message is seen. `pin` reads the one of the pin ctx.of names ("@handle", "hashtag"), and
    `said` { keys, count } the apps whose page is said on the ledger (saidapp.js): how many each lists. pulse: what the ledger's pulse is now (pulse.js).
    Gives { read, lacks, mark, wrote, saw, touched, watched }: what a member's page asks (read), what Test Cases asks (lacks), when they last did something or
    something was done about them (mark, which an open page hears with the pulse), and what the server tells: that they wrote something here (wrote), that they saw
@@ -60,9 +60,9 @@ module.exports = (readers, { pulse = () => '', now = () => Date.now(), ready = R
   const beat = { v: null, at: 0 };                           // the pulse as it was last seen, and since when
   const of = id => { let m = members.get(id); if (!m) { if (members.size >= 300) for (const [who, x] of members) if (now() - x.used > MINUTE * 2) members.delete(who); members.set(id, m = { used: now(), wrote: 0, saw: 0, touched: 0, nums: new Map() }); } return m; };      // (who asks no more is forgotten)
   /* What stands behind an entry, by the key its page asks with (the handle its app was born with, or where a pin leads): { id: what is counted, once for all the
-     apps that show it, kind: 'new' what waits, 'total' how many, 'share' in percent, count, seen }, or null where it has no number */
+     apps that show it, kind: 'new' what waits, 'total' how many, 'share' in percent, 'dollars' in US dollars, count, seen }, or null where it has no number */
   function number(k) {
-    const c = lists.of.get(k), f = c && how.get(c.born); if (f) return { id: c.born, kind: f.share ? 'share' : c.kind, seen: f.seen, count: (site, me, day) => f(site, me, { day }) };
+    const c = lists.of.get(k), f = c && how.get(c.born); if (f) return { id: c.born, kind: f.share ? 'share' : f.dollars ? 'dollars' : c.kind, seen: f.seen, count: (site, me, day) => f(site, me, { day }) };
     if (PIN.test(k)) return readers.pin ? { id: k, kind: 'total', count: (site, me) => readers.pin(site, me, { of: k.slice(1) }) } : null;
     return listed().includes(k) ? { id: '~' + k, kind: 'total', count: (site, me) => readers.said.count(me, k) } : null;
   }
@@ -111,4 +111,4 @@ module.exports = (readers, { pulse = () => '', now = () => Date.now(), ready = R
   return { read, lacks, mark, wrote, saw, touched, watched };
 };
 const as = how => f => Object.assign(f, how);
-Object.assign(module.exports, { look, LISTS, share: as({ share: true }), seen: as({ seen: true }) });
+Object.assign(module.exports, { look, LISTS, share: as({ share: true }), dollars: as({ dollars: true }), seen: as({ seen: true }) });

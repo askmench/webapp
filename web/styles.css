@@ -3183,6 +3183,7 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 body.folded #nav { align-self: stretch; }
 body.folded #nav a { width: 100%; padding-left: 22px; }
 body.folded #nav .mnum { position: absolute; inset: 0 auto 0 42.5px; height: fit-content; margin: auto 0; padding: 0; font-size: min(10.5px, .7em); font-variant-numeric: normal; letter-spacing: -.2px; }
+body.folded #nav .mnum.usd { font-size: min(9px, .6em); letter-spacing: -.4px; }      /* a sum of money has more letters than there is room for */
 /* In a phone's bar a count stands on the icon's corner, small enough that three characters (99+) end before the next icon */
 #tabbar .mnum.new { position: absolute; top: 3px; left: 50%; margin-left: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px; line-height: 16px; text-align: center; }
 #tabbar .mnum.new { background: var(--soft); color: var(--ink); }
@@ -5386,6 +5387,27 @@ dialog.dlg:has(.pcwin) { width: min(740px, calc(100vw - 24px)); max-width: none;
   .pch { display: none; } .pcr { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px 10px; } .pcr .pcn { grid-column: 1 / 5; } .pcr .pcx { grid-area: 1 / 5; } .pcc > small, .pcr .pcm > small { display: block; min-height: 26px; color: var(--muted); font-size: 11px; line-height: 1.2; white-space: normal; } .pcr .pcm { align-self: start; text-align: left; } .pcc { gap: 3px; }
   .pcdo > li { grid-template-columns: minmax(0, 1fr); } .pcbtn { justify-content: flex-start; }
   .pcls a { grid-template-columns: minmax(0, 1fr) auto; } .pcls b:nth-of-type(2) { grid-area: 1 / 2; }
+}
+
+/* Upcoming, the first tab of Financials: one sum, then three tables whose amounts stand under one another: the currencies, the channels and the reservations. A line is a grid: what it is of, then a column for
+   each amount, all of them as wide. On a page that is not so wide what is said of a reservation stands in one column; on a phone the amounts stand under it, each with its name */
+.pf.up { container-type: inline-size; --amount: 124px; --gap: 20px; }
+.up .rthead p { color: var(--ink); } .up .rthead b { font-weight: 600; font-size: 15px; } .up .rthead small { display: block; color: var(--muted); font-size: 13px; } .up .rthead small a { color: inherit; } .up .rthead small a:hover { text-decoration: underline; }
+.upt, .upt > * { display: block; } .upt { font-size: 14px; line-height: 1.35; } .upt + .upt { margin-top: 18px; }
+.upt tr { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-columns: var(--amount); grid-auto-flow: column; column-gap: var(--gap); padding: 7px 16px; border-bottom: 1px solid var(--line); } .uplist tr { grid-template-columns: 152px minmax(0, 1fr) minmax(0, 1fr); }
+.upt :is(th, td) { min-width: 0; padding: 0; text-align: left; font-weight: 400; overflow-wrap: anywhere; } .upt thead th { align-self: end; color: var(--muted); font-size: 12.5px; font-weight: 600; } .upt tbody th, .upt td.up-total { font-weight: 600; }
+.upt .num { justify-self: end; text-align: right; white-space: nowrap; } .upt :is(.num, .up-stay) { font-variant-numeric: tabular-nums; } .upt small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; } .upt small b { color: var(--blue); font-weight: 600; }
+.upt .upall { background: var(--soft); } .upt .upall :is(th, td) { font-weight: 700; } .upk, .upt .pflink { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .upk { font-weight: 600; } :is(.upk, .upt .pflink):hover { text-decoration: underline; }
+.upk :is(svg, i, img) { width: 15px; height: 15px; margin-right: 3px; font-size: 15px; vertical-align: -2px; } .upshare { display: grid; grid-template-columns: minmax(0, 320px) 38px; align-items: center; gap: 8px; margin-top: 3px; } .upshare small { font-variant-numeric: tabular-nums; } .upof { display: none; }
+.uplist tbody tr { cursor: pointer; } .uplist tbody tr:hover { background: var(--hover); } .upbar { margin-top: 20px; border-top: 1px solid var(--line); scroll-margin-top: 110px; } .upfound { color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; } .upfound b { color: var(--ink); font-weight: 650; }
+@container (max-width: 1130px) {
+  .upt { --amount: 116px; --gap: 14px; } .upof { display: inline; } .upt :is(.upn, .up-channel), .uplist thead :is(.up-stay, .up-listing) { display: none; }
+  .uplist tr { grid-template-columns: minmax(0, 1fr); } .uplist .up-guest { grid-area: 1 / 1; } .uplist td.up-stay { grid-area: 2 / 1; } .uplist td.up-listing { grid-area: 3 / 1; } .uplist td:is(.up-stay, .up-listing) { color: var(--muted); font-size: 13px; } .uplist .up-stay small { display: inline; margin-left: 6px; font-size: 13px; } .uplist .num { grid-row: 1 / span 3; }
+}
+@container (max-width: 720px) {
+  .upt thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .upt tbody tr { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row; gap: 4px 12px; padding-block: 9px; }
+  .upt :is(tbody th, td.up-guest) { grid-area: 1 / 1 / 2 / 3; } .upt td.up-total { grid-area: 1 / 3; } .uplist td:is(.up-stay, .up-listing) { grid-column: 1 / -1; }
+  .upt td.num:not(.up-total) { grid-row: auto; justify-self: start; text-align: left; font-size: 13px; } .upt td.num:not(.up-total)::before { content: attr(data-l); display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; }
 }
 
 /* Reconciliation: the share of the past payouts that is reconciled stands over everything, then a line for each reservation or transaction. One of them opens in a window, with what may be its other

@@ -6,6 +6,8 @@
   // a large number said short, as the reader's own language does: 1.2K, 3.4M. `shortNum` leaves out the tenths where there is little room: 12K
   const COMPACT = [0, 1].map(d => new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: d }));
   const num = x => COMPACT[1].format(x || 0), shortNum = x => COMPACT[x >= 1e4 && x < 1e6 ? 0 : 1].format(x || 0);
+  // a sum in US dollars, as the reader's own language writes one: short, $217K, and to the dollar
+  const [shortUSD, wholeUSD] = [{ notation: 'compact', maximumSignificantDigits: 3, currencyDisplay: 'narrowSymbol' }, { minimumFractionDigits: 0, maximumFractionDigits: 0 }].map(how => { let f; try { f = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', ...how }); } catch (e) { f = { format: v => '$' + num(v) }; } return x => f.format(x || 0); });      // (an older browser knows no short sign)
   // Is this entity an organisation? The ledger says (LEDGER.orgs: the entities placed under a kind of @OrganizationTypes), by handle.
   let orgsOf = null, orgSet = new Set();
   const isOrg = u => { if (orgsOf !== LEDGER.orgs) { orgsOf = LEDGER.orgs; orgSet = new Set(orgsOf || []); } const h = String(u.handle || u.entity || '').toLowerCase(); return !!h && orgSet.has(h); };

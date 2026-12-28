@@ -35,33 +35,47 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // the three sheets of Editor, and Tags, two tabs of Listings (apps/3900242.md)
-    { handle: 'ListingContent', name: 'Content', cover: 'far fa-align-left', under: [['EditorParts', 1]], bio: 'What the {PMS} keeps of every {listing}: what it is called, where it is, what is said of it, its size, its times and its fees.\nWhat stands under this are the columns of that part of Editor, in this order. Place another field of {a listing} here and there is one more; sort them, and the columns follow.' },
-    { handle: 'ListingChecklist', name: 'Checklist', cover: 'far fa-square-check', under: [['EditorParts', 2]], bio: 'What every {listing} has and has not, a box for each: its amenities, then its tags. A tick puts one on the {listing} in its {PMS}, and no tick takes it off.' },
-    { handle: 'CustomFieldsOfListings', name: '{Custom Fields}', cover: 'far fa-puzzle-piece', under: [['EditorParts', 3]], bio: 'The {custom fields} of every {listing}: what an operator added to theirs in the {PMS}, such as a parking stall or a garbage day.' },
-    { handle: 'ListingsByTag', name: 'Tags', cover: 'far fa-tags', under: [['ListingsTabs', 5]], bio: 'Every tag the {listings} have in their {PMS}, and how many have it. Press one to see which.' },
-    { handle: 'CountListingTags', name: 'Tags of the {listings} {Genie} is on for', cover: 'far fa-hashtag', under: [['NumbersOfHowMany']], bio: 'Each tag once, however many {listings} have it.' },
-    // the picture of a file, as Expenses draws a receipt that is one
-    { handle: 'IconFile', name: 'File', cover: 'far fa-file', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
+    // Upcoming, the first tab of Financials (apps/7930776.js), and what each currency is worth (rates.js)
+    { handle: 'Upcoming', name: 'Upcoming', cover: 'far fa-calendar-check', under: [['FinancialsTabs', 1]],
+      bio: 'What your {reservations} still bring in: every confirmed one whose {guest} is staying now or still to arrive, the same that {Reservations} counts. Each with its total income, what the homeowner gets of it, its cleaning fee and its taxes, and all of them added up by currency, by {channel} and in US dollars.' },
+    { handle: 'ExchangeRates', name: 'Exchange Rates', cover: 'far fa-money-bill-transfer', under: [['FinancialsMenus', 2]],
+      bio: 'How many US dollars one of each currency is worth, and on which day it was so. Read every few hours from Frankfurter (frankfurter.dev), which makes one average of what the central banks of the world published for the day. {Financials} adds money in several currencies up by them: an estimate, and not what a bank would pay.\nA currency stands here once somebody has {a reservation} in it.' },
+    { handle: 'JobExchangeRates', name: 'Read the {Exchange Rates}', cover: 'far fa-money-bill-transfer', under: [['BackgroundJobs', 28]], bio: 'The work of the {loop} #ReadWhatEachCurrencyIsWorth.' },
+    { handle: 'UpcomingColumns', name: 'Columns of Upcoming', cover: 'far fa-table-columns', under: [['FinancialsMenus', 3]], bio: 'What Upcoming says of {a reservation} before its amounts, a column for each.' },
+    { handle: 'UpcomingColumnsStay', name: 'Stay', cover: 'far fa-calendar', under: [['UpcomingColumns', 1]], bio: 'The day of the check-in and the day of the check-out, and how many nights lie between them.' },
+    { handle: 'UpcomingColumnsGuest', name: '{Guest}', cover: 'far fa-user', under: [['UpcomingColumns', 2]], bio: 'Who booked it. A press on the name opens the {reservation}.' },
+    { handle: 'UpcomingColumnsListing', name: '{Listing}', cover: 'far fa-house', under: [['UpcomingColumns', 3]], bio: 'Where they stay.' },
+    { handle: 'UpcomingColumnsChannel', name: '{Channel}', cover: 'far fa-globe', under: [['UpcomingColumns', 4]], bio: 'Where it was booked.' },
+    { handle: 'UpcomingAmounts', name: 'Amounts of Upcoming', cover: 'far fa-coins', under: [['FinancialsMenus', 4]], bio: 'What Upcoming adds up of every {reservation}: by currency, by {channel} and all together.' },
+    { handle: 'UpcomingAmountsTotalIncome', name: 'Total income', cover: 'far fa-coins', under: [['UpcomingAmounts', 1]], bio: 'What the whole stay comes to, its cleaning, its fees and its taxes with it, as the {PMS} says it. The same total that {Reservations} shows.' },
+    { handle: 'UpcomingAmountsHomeownerPayout', name: 'Homeowner payout', cover: 'far fa-house-user', under: [['UpcomingAmounts', 2]], bio: 'What the homeowner gets of it, as the {PMS} works it out.' },
+    { handle: 'UpcomingAmountsCleaningFee', name: 'Cleaning fee', cover: 'far fa-broom', under: [['UpcomingAmounts', 3]], bio: 'What the {guest} pays for the cleaning. It is part of the total income.' },
+    { handle: 'UpcomingAmountsTaxes', name: 'Taxes', cover: 'far fa-landmark', under: [['UpcomingAmounts', 4]], bio: 'The taxes of the stay, part of the total income. Below zero where the {channel} keeps a tax on its own fee back.' },
+    { handle: 'CountUpcomingIncome', name: 'What your upcoming and current {reservations} bring in, in US dollars, estimated', cover: 'far fa-hashtag', under: [['NumbersOfHowMany']], bio: 'The total income of every {reservation} that {Reservations} counts, of the {listings} whose settings you may change. What is in another currency is counted at the average market rate of the day.' },
   ],
   /** @type {any[][]} */ links: [
-    ['CountListingTags', 'ListingsByTag'],
-    // the columns of Content, in their order
-    ...['PMSNickname', 'PMSTitle', 'PMSAddress', 'PMSSummary', 'PMSSpace', 'PMSGuestAccess', 'PMSNeighborhood', 'PMSTransit', 'PMSListingNotes', 'PMSGuestInteraction', 'PMSHouseRules', 'PMSCheckInInstructions', 'PMSCleaningInstructions', 'PMSPropertyType', 'PMSRoomType', 'PMSAccommodates',
-      'PMSBedrooms', 'PMSBeds', 'PMSBathrooms', 'PMSArea', 'PMSCheckInTime', 'PMSCheckOutTime', 'PMSMinNights', 'PMSMaxNights', 'PMSCleaningFee', 'PMSSecurityDeposit', 'PMSGuestsIncluded', 'PMSExtraPersonFee', 'PMSBasePrice', 'PMSWeekendPrice', 'PMSWeeklyFactor', 'PMSMonthlyFactor', 'PMSCancellationPolicy', 'PMSTimezone'].map((field, i) => ['ListingContent', field, i + 1]),
+    // the number beside Upcoming is that of Reservations, and the one beside Financials what those reservations bring in
+    ['CountReservationsUpcoming', 'Upcoming'], ['CountUpcomingIncome', 'Financials'],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    { handle: 'ListingEditor', was: 'Every listing a line and what its PMS holds of it in the columns, to change many at once: descriptions, times and fees, custom fields, amenities and tags. A column can be changed in every listing shown, and a table goes into a spreadsheet and comes back. Nothing is sent before you have reviewed every change.',
-      now: 'Every {listing} a line and what its {PMS} holds of it in the columns: its content, a checklist of its amenities and its tags, and its {custom fields}. Press a cell to change it, paste one into as many as you like, change a column in every {listing} shown, or take it all to a spreadsheet and back. Save says how many changes it sends to the {PMS}, and sends them.' },
-    { handle: 'Listings', was: 'a sheet to change many at once, their licenses, the channels they are on,', now: 'a sheet to change many at once, their tags, their {licenses}, the {channels} they are on,' },
-    { handle: 'EditorParts', was: 'Columns of the sheet', now: 'Parts of Editor' }, { handle: 'EditorParts', was: 'Which columns the tab Editor of Listings shows, one choice at a time.', now: 'What the tab Editor of {Listings} shows, one part at a time.' },
-    { intent: 'KeepEveryListingInOnePlace', was: '- Editor changes many listings at once, as a sheet does: their descriptions, times and fees, custom fields, amenities and tags. Press a cell, change a whole column, or copy the table into a spreadsheet and paste it back. You review every change before any is sent to your booking system.',
-      now: '- Editor changes many {listings} at once, as a spreadsheet does, over the whole screen: what each is called and says of itself, a checklist of its amenities and tags, and its {custom fields}. Press a cell to see all it holds and to change it, paste it into as many others as you like, or change a whole column. What you changed waits for you until you press Save, which says how many changes it sends to your booking system.\n- Tags lists every tag your {listings} have there, with how many have each.' },
+    { handle: 'Financials', was: 'a tab for each part of it: every payout beside', now: 'a tab for each part of it: what your coming {reservations} bring in, every payout beside' },
+    { handle: 'FinancialsTabs', was: 'an {app} each. It opens on the first.', now: 'the first of them what your coming {reservations} bring in, and each of the others {an app}. It opens on the first.' },
+    { intent: 'KeepTheMoneyOfYourHomesInOnePlace', was: '- Reconciliation says how many of your past payouts', now: '- Upcoming says what your coming {reservations} bring in, all together in US dollars.\n- Reconciliation says how many of your past payouts' },
   ],
   /** @type {Record<string, string>} */ texts: {},
-  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
-  ],
+  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    { key: 'SeeWhatYourComingStaysBringIn', title: 'See what your coming {reservations} bring in', refs: ['Upcoming'], after: 'KeepTheMoneyOfYourHomesInOnePlace',
+      words: ['{Financials} opens on Upcoming: the money of every confirmed {reservation} whose {guest} is staying now or still to arrive. They are the same that {Reservations} counts beside its name in the {left menu}.', '',
+        '- One sum says what all of them bring in, in US dollars. It is the number beside {Financials} in the {left menu}.',
+        '- Under it stand the sums of each currency. What is not in US dollars is counted at the average market rate of the day, which is shown with its day. So the sum in US dollars is an estimate.',
+        '- Then what each {channel} brings in, and its share of the whole.',
+        '- Then every {reservation}, the soonest check-in first, in the currency it was booked in: its total income, what the homeowner gets of it, its cleaning fee and its taxes. The total income is the same total that {Reservations} shows, with the taxes in it.',
+        '- Search the list, or keep to one {channel} or one currency. Press a line to open the {reservation}.', '',
+        'It is for whoever connected the {listings}, and for whoever runs {a space} they are shared with.'].join('\n') },
+    // what the server reads by itself (rates.js)
+    { key: 'ReadWhatEachCurrencyIsWorth', by: '', title: 'Read what each currency is worth', after: 'WatchWhatMenchDoesByItself',
+      words: 'The server reads how many US dollars one of each currency under @@ExchangeRates is worth today, so that {Financials} can add money in several currencies up. It asks frankfurter.dev, which makes one average of what the central banks of the world published for the day, and tells it nothing but which currencies.\n\n@@Loops 10800\n@@JobExchangeRates' },
   ]
 };

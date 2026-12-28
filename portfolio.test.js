@@ -57,7 +57,7 @@ function make() {
   });
   // What two connections brought in, as links of a stand-in ledger: the questions the store asks of it are answered from the list
   function ledger(more = () => {}) {
-    const F = { Nickname: 301, CheckInDate: 302, CheckOutDate: 303, GuestName: 304, OwnerRevenue: 305, Active: 306, Listed: 307, CalendarBlocks: 308, Currency: 309, Street: 310, Timezone: 311 }, C = { ListingTags: 401, ReservationStatus: 402, ListingType: 403 }, GENIE = 500, SAME = 600, PRICE = 601, CALENDAR = 602, INC = 4230;
+    const F = { Nickname: 301, CheckInDate: 302, CheckOutDate: 303, GuestName: 304, OwnerRevenue: 305, Active: 306, Listed: 307, CalendarBlocks: 308, Currency: 309, Street: 310, Timezone: 311, Subtotal: 312, TotalTaxes: 313, CleaningFare: 314 }, C = { ListingTags: 401, ReservationStatus: 402, ListingType: 403 }, GENIE = 500, SAME = 600, PRICE = 601, CALENDAR = 602, INC = 4230;
     const names = { 411: 'Zone: VA', 412: 'Sea view', 421: 'Confirmed', 422: 'Canceled', 431: 'Multi-Unit', 432: 'Sub-Unit' }, links = [], handle = id => 'S' + String(id).padStart(14, '0');
     const link = (a, b, more = {}) => links.push({ id: 1000 + links.length, type: INC, entity_in: a, entity_out: b, creator: 11, num: null, value: null, ...more });
     for (const [c, os] of [[401, [411, 412]], [402, [421, 422]], [403, [431, 432]]]) for (const o of os) link(c, o, { creator: 1 });
@@ -123,6 +123,14 @@ function make() {
     assert.deepStrictEqual(got.listings.map(l => l.t), ['Home, family', 'Home, party', 'House', 'Room 1', 'Turned off'], 'none of a connection of a space they do not run'); assert.deepStrictEqual([by(104).up, by(103).multi, by(103).up, by(103).street], [103, true, 0, '1 Main Street']);
     assert.deepStrictEqual(got.stays.map(s => [s.listing, s.in, s.paid]), [[101, '2026-12-24', 900.5], [104, '2026-12-05', 200], [103, '2026-12-31', null]], 'a cancelled one earns nothing'); assert.strictEqual((await p.payouts(ME, [500], { from: '2026-12-20', to: '2026-12-31' })).first.get(104), '2026-12-05', 'the first check-in of a listing, though it was before'); assert.deepStrictEqual(got.links.map(l => l.listing), [101, 102, 105], 'what stands on a multi-unit is not given: its units are rented, not the house');
     assert.strictEqual((await p.payouts({ id: 77 }, [500])).any, false, 'whoever only reads them runs nothing');
+  });
+  await test('Financials adds up the very reservations that Reservations counts: confirmed, not over, of a listing Genie is on for, and for whoever may change that listing', async () => {
+    const p = ledger(({ put, link }) => { put('Listings', 107, 'pOut', { Nickname: 'Not Genie', Active: 'yes', Currency: 'CAD' }); const more = (id, a, z, on, status, money = {}, by = 11) => put('Reservations', id, 'm' + id, { GuestName: 'Guest ' + id, CheckInDate: a, CheckOutDate: z, ...money }, [on, status], by);
+      more(301, '2026-12-20', '2026-12-28', 101, 421); more(302, '2026-12-20', '2026-12-29', 101, 421, { Subtotal: 1470.33, TotalTaxes: 272.01, CleaningFare: 89, OwnerRevenue: 1248.37 }); more(303, '2027-01-05', '2027-01-09', 101, 422); more(304, '2027-01-05', '2027-01-09', 107, 421); more(305, '2027-01-05', '2027-01-09', 106, 421, {}, 13); });
+    const got = await p.ahead(ME, { day: '2026-12-28' }), count = who => p.counts(who, 'reservations', { day: '2026-12-28' }), codes = got.stays.map(s => s.guest).sort();
+    assert.deepStrictEqual([codes, got.any, got.today], [['Guest 201', 'Guest 203', 'Guest 302'], true, '2026-12-28'], 'not one that leaves today, that was cancelled, or of a listing Genie is not on for, nor one of a space they do not run');
+    assert.strictEqual(await count(ME), 4, 'which they read and do not run: Reservations counts it'); assert.strictEqual((await p.ahead({ id: 9 }, { day: '2026-12-28' })).stays.length, await count({ id: 9 }), 'whoever runs all of them has the same number in both');
+    const s = got.stays.find(x => x.guest === 'Guest 302'); assert.deepStrictEqual([Math.round(s.total * 100), s.owner, s.cleaning, s.taxes, s.cur, s.listing.t], [174234, 1248.37, 89, 272.01, 'CAD', 'Home, family'], 'in the currency of its listing where it says none'); assert.strictEqual((await p.ahead({ id: 77 }, {})).any, false);
   });
   await test('Mappings is given what ties two listings, each by what the value of an Include link says, with who wrote it', async () => {
     const p = ledger(), got = await p.linked(ME), says = got.links.map(l => [l.kind, l.a, l.b, l.by]);

@@ -2,6 +2,9 @@
 // What they are called, how they look and their order are the ledger's (menus.js). What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
-  // the tabs of the app: each an app, and the view it opens (TAB_OF, page/start.js)
-  FinancialsTabs: { reconciliation: 'Reconciliation', pacereport: 'PaceReport', expenses: 'Expenses', payroll: 'Payroll', directrentals: 'DirectRentals', geniebilling: 'GenieBilling' },
+  // the tabs of the app: each an app, and the view it opens (TAB_OF, page/start.js), but for the first, which is a part of this one
+  FinancialsTabs: { upcoming: 'Upcoming', reconciliation: 'Reconciliation', pacereport: 'PaceReport', expenses: 'Expenses', payroll: 'Payroll', directrentals: 'DirectRentals', geniebilling: 'GenieBilling' },
+  // a reservation in the list of Upcoming: what is said of it, and its amounts. The same amounts head what each currency and each channel come to
+  UpcomingColumns: { _: 'names', stay: 'UpcomingColumnsStay', guest: 'UpcomingColumnsGuest', listing: 'UpcomingColumnsListing', channel: 'UpcomingColumnsChannel' },
+  UpcomingAmounts: { _: 'names tips', total: 'UpcomingAmountsTotalIncome', owner: 'UpcomingAmountsHomeownerPayout', cleaning: 'UpcomingAmountsCleaningFee', taxes: 'UpcomingAmountsTaxes' },
 };

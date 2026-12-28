@@ -43,6 +43,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `spaces.js` who is in a space, what that opens and who runs it: the one rule. Every screen and every check asks it (`of`,
   `readers`, `ran`; in SQL, `GRANTED` in `server.js`), and none works it out again. What is changed about a space is
   `apps/5734145.js`.
+- `rates.js` what one of each currency is worth in US dollars, kept on the ledger under `@ExchangeRates` and read by a job of the server, so that money in several currencies adds up to one sum.
 - `zones.js` what day it is, and what time, where a space works and where a home stands: a space's own time zone (chosen in Spaces), else that of the one above
   it, else the site's (`@SpaceTimeZone`); a home's own before any of them. Whatever asks for today, for a month or for when a period began asks it, and none types a city.
 - `rights.js` who may take a key action of the site: what only some members may do is an entity under `@KeyActions`, whoever an administrator placed under it may

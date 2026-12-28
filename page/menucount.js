@@ -5,7 +5,7 @@
      server counts again only what may have changed, and says when to ask once more. So no number waits for the page to be loaded again. Every number is the same gray. A 0 is not shown, beside an entry
      or a tab: a number is there where there is something. A number that could not be read shows nothing. A large number is
      shortened, whole where the pointer rests. `kinds` says what each is: 'new' what waits, 'total' how many there are, 'share' a share of a hundred, in
-     percent; `means` what it counts, in words, and `said` the mark of those words: the server says them again once one of them changed. */
+     percent, 'dollars' a sum in US dollars; `means` what it counts, in words, and `said` the mark of those words: the server says them again once one of them changed. */
   let menuNumsGot = { counts: {}, kinds: {}, means: {}, said: '' }, menuNumsWho = 0;
   const nums = { busy: false, more: false, next: 0, mark: 0 };      // asked for just now; asked for again meanwhile; the clock for the next time; when the member last did something, as the server knew it when it last answered
   const partNums = {};                                       // the numbers of the tabs that are parts of the app in front (page/start.js), as its page read them last: { a tab's key: its number }
@@ -14,12 +14,12 @@
     document.querySelectorAll('[data-mkey]').forEach(a => {
       const k = a.dataset.mkey, b = a.querySelector('[data-mnum]'); if (!b) return;
       const v = ME ? g.counts[k] : null; if ('whileany' in a.dataset) a.hidden = !(v > 0);      // (a tab that is there only while it has something: WHILE_ANY, page/start.js)
-      const isNew = g.kinds[k] === 'new', share = g.kinds[k] === 'share' ? '%' : '', inBar = !!a.closest('#tabbar');
+      const isNew = g.kinds[k] === 'new', share = g.kinds[k] === 'share' ? '%' : '', usd = g.kinds[k] === 'dollars', inBar = !!a.closest('#tabbar');
       b.hidden = !Number.isFinite(v) || !v || (inBar && !isNew);
       if (b.hidden) return;
-      b.textContent = inBar && v > 99 ? '99+' : k[0] === '/' ? n(v) : share ? v + share : shortNum(v); b.classList.toggle('new', isNew);
+      b.textContent = inBar && v > 99 ? '99+' : k[0] === '/' ? n(v) : share ? v + share : usd ? shortUSD(v) : shortNum(v); b.classList.toggle('new', isNew); b.classList.toggle('usd', usd);
       // where the pointer rests: what the number is, in words, and the whole number
-      const said = (g.means[k] ? g.means[k] + ': ' : '') + Number(v).toLocaleString() + share;
+      const said = (g.means[k] ? g.means[k] + ': ' : '') + (usd ? wholeUSD(v) : Number(v).toLocaleString() + share);
       b.title = said; b.setAttribute('aria-label', said);
     });
     document.querySelectorAll('#main .apptabs [data-part]').forEach(b => { const v = partNums[b.dataset.part]; b.hidden = !Number.isFinite(v) || !v; if (!b.hidden) { b.textContent = shortNum(v); b.title = v.toLocaleString(); } });

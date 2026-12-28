@@ -19,10 +19,10 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   const site = { id: 2 }, me = { id: 1 }, day = '2026-12-10';
   await test('a member\'s numbers: only what was asked, zero as 0, kept while nothing is written, a failing reader is no number', async () => {
     let calls = 0;
-    const mc = menucount({ CountIntentsSaved: async () => { calls++; return 3; }, CountApps: async () => 0, CountTasksOpen: async () => { throw new Error('x'); }, CountConversationsWaiting: async () => 12, CountRatings: menucount.share(async () => 81.4) });
-    const r = await mc.read(site, me, 'saved,apps,tasks,messages,channels,unknown,stats', day);
-    assert.deepStrictEqual(r.counts, { saved: 3, apps: 0, tasks: null, messages: 12, channels: 81 }, 'zero is a number (shown 0); a reader that failed has none');
-    assert.deepStrictEqual(r.kinds, { saved: 'total', apps: 'total', tasks: 'total', messages: 'new', channels: 'share' });
+    const mc = menucount({ CountIntentsSaved: async () => { calls++; return 3; }, CountApps: async () => 0, CountTasksOpen: async () => { throw new Error('x'); }, CountConversationsWaiting: async () => 12, CountRatings: menucount.share(async () => 81.4), CountUpcomingIncome: menucount.dollars(async () => 59692.6) });
+    const r = await mc.read(site, me, 'saved,apps,tasks,messages,channels,financials,unknown,stats', day);
+    assert.deepStrictEqual(r.counts, { saved: 3, apps: 0, tasks: null, messages: 12, channels: 81, financials: 59693 }, 'zero is a number (shown 0); a reader that failed has none');
+    assert.deepStrictEqual(r.kinds, { saved: 'total', apps: 'total', tasks: 'total', messages: 'new', channels: 'share', financials: 'dollars' });
     await mc.read(site, me, 'saved', day); assert.strictEqual(calls, 1, 'counted again though nothing was written');
     assert.deepStrictEqual(await mc.read(site, null, 'saved'), { counts: {} });
   });
