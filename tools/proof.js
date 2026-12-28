@@ -18,16 +18,18 @@ const ten = x => {
   const words = async () => { const h = await x.page('/tasks'); return JSON.parse(h.slice(h.indexOf('window.MENCH_WORDS = ') + 21, h.indexOf('; window.MENCH_PULSE'))); };      // what a page is handed of Mench (web/index.html)
   const now = async handle => { const r = await x.get('/api/entity/' + encodeURIComponent(handle)); return r.moved || r.handle || handle; };      // what is born with this handle goes by another today, where somebody renamed it
   const entity = async handle => { const r = await x.get('/api/manage/entity/' + encodeURIComponent(await now(handle))); if (!r.entity) throw new Error('@' + handle + ' is not on this Mench'); return r.entity; };
-  const say = (u, to) => x.post('/api/manage/entity/' + u.id, { name: u.name, handle: u.handle, cover: u.coverRef || u.cover || '', bio: u.bio || '', ...to });
+  // (what is refused was not changed, or not read: the site is not to blame for it)
+  const good = r => { if (r.error || r.ok === false) throw new Error('refused: ' + (r.error || JSON.stringify(r).slice(0, 200))); return r; }, get = async path => good(await x.get(path)), post = async (path, body) => good(await x.post(path, body));
+  const say = (u, to) => post('/api/manage/entity/' + u.id, { name: u.name, handle: u.handle, cover: u.coverRef || u.cover || '', bio: u.bio || '', ...to });
   // an entity said otherwise, and as it was
   const entityIs = async (handle, to) => { const u = await entity(handle); await say(u, to); return () => say(u, {}); };
   // the links that place entities in a list, by their numbers: { id, num, value, handle }
-  const under = async (list, one = '') => { const r = await x.get('/api/chains?state=live&up=' + encodeURIComponent(await now(list)) + (one ? '&down=' + encodeURIComponent(one) : '')); return (r.rows || []).filter(l => l.is === 'link' && l.uo && !l.pi && !l.po).map(l => ({ ...l, handle: ((r.entities || {})[l.uo] || [])[0] })).sort((a, b) => Number(a.num) - Number(b.num)); };
+  const under = async (list, one = '') => { const r = await get('/api/chains?state=live&up=' + encodeURIComponent(await now(list)) + (one ? '&down=' + encodeURIComponent(one) : '')); return (r.rows || []).filter(l => l.is === 'link' && l.uo && !l.pi && !l.po).map(l => ({ ...l, handle: ((r.entities || {})[l.uo] || [])[0] })).sort((a, b) => Number(a.num) - Number(b.num)); };
   // the link that places an entity in a list, said otherwise, and as it was. (One that says something else is a new link: it is found again each time)
   const placeIs = async (list, handle, to) => { const u = await entity(handle), find = async () => (await under(list, u.handle))[0], was = await find(); if (!was) throw new Error('@' + u.handle + ' does not stand under @' + list);
-    const set = async v => { const r = await say(u, { link: { id: String((await find()).id), num: was.num ?? '', value: was.value || '', ...v } }); if (!r.ok) throw new Error(r.error); }; await set(to); return () => set({}); };
+    const set = async v => say(u, { link: { id: String((await find()).id), num: was.num ?? '', value: was.value || '', ...v } }); await set(to); return () => set({}); };
   const intentIs = async (tag, turn) => { const p = await x.get('/api/source/' + tag); if (!p.id) throw new Error('#' + tag + ' is not on this Mench'); const text = turn(p.text); if (text === p.text) throw new Error('#' + tag + ' does not say what is changed in it');
-    const set = t => x.post('/api/intents', { text: t, edit: p.id }); await set(text); return () => set(p.text); };
+    const set = t => post('/api/intents', { text: t, edit: p.id }); await set(text); return () => set(p.text); };
   const all = [
     { what: 'a name: what Mench calls a task, in every text of the site',
       change: () => entityIs('tasks', { name: 'Errands' }),
@@ -43,24 +45,24 @@ const ten = x => {
       shows: async on => ((await words()).words.calendar.cover === 'far fa-hourglass') === on },
     { what: 'a number that decides: how many names are suggested to whoever types',
       change: () => placeIs('IntentLimits', 'NamesSuggestedWhileTyping', { value: '2' }),
-      shows: async on => { const r = await x.get('/api/suggest?q=' + encodeURIComponent('@a')); return ((r.items || r.list || r.rows || r || []).length === 2) === on; } },
+      shows: async on => { const r = await get('/api/suggest?q=' + encodeURIComponent('@a')); return ((r.items || r.list || r.rows || r || []).length === 2) === on; } },
     { what: 'a color',
       change: () => placeIs('Colors', 'ColorBlue', { value: '#123456, #654321' }),
       shows: async on => { const w = await words(); return /--blue: ?#123456/.test(await x.page('/styles.css?v=' + w.look)) === on; } },
     { what: 'who may do a thing',
-      change: async () => { const r = await x.post('/api/manage/link', { of: String((await entity('MayMakeForks')).id), side: 'under', who: '@' + (await x.second()).handle, num: '', value: '' }); return () => x.post('/api/manage/link/' + r.link + '/remove', {}); },
+      change: async () => { const r = await post('/api/manage/link', { of: String((await entity('MayMakeForks')).id), side: 'under', who: '@' + (await x.second()).handle, num: '', value: '' }); return () => post('/api/manage/link/' + r.link + '/remove', {}); },
       shows: async on => (await (await x.second()).may()) === on },
     { what: 'a rule: which words ask for which icon',
       change: () => intentIs('SuggestAnIconForAName', t => t.replace(/^(no picture[^\n]*)$/m, '$1\nhippo: proofword')),
-      shows: async on => /fa-hippo/.test(JSON.stringify(await x.get('/api/handle?name=' + encodeURIComponent('Proofword')))) === on },
+      shows: async on => /fa-hippo/.test(JSON.stringify(await get('/api/handle?name=' + encodeURIComponent('Proofword')))) === on },
     { what: 'how often a loop of the site runs',
       change: () => intentIs('KeepThePicturesWeShow', t => t.replace(/^(@\S+) 600$/m, '$1 660')),
-      shows: async on => ((((await x.get('/api/background')).jobs || []).find(j => j.key === 'JobPictures') || {}).every === 660000) === on },
+      shows: async on => ((((await get('/api/background')).jobs || []).find(j => j.key === 'JobPictures') || {}).every === 660000) === on },
     { what: 'an app that did not exist, with no code of its own',
-      change: async () => { const u = await x.post('/api/manage/entity', { name: 'Proof Shelf', handle: 'ProofShelf', cover: 'far fa-hippo', bio: 'Made and taken away again, to try whether an app needs code.' });
-        const l = await x.post('/api/manage/link', { of: String((await entity('apps')).id), side: 'under', who: '@ProofShelf', num: '', value: '' }), page = await now('AppPage'), lists = await now('AppLists');
-        const p = await x.post('/api/intents', { text: 'What stands on the shelf\n\nEverything that was put there.\n\n@' + page + ' @ProofShelf\n@' + lists + ' @ProofShelf', hashtag: 'WhatStandsOnTheProofShelf', language: 'en' });
-        return async () => { await x.post('/api/manage/intent/' + p.id + '/remove', { confirm: p.hashtag, sure: true }); await x.post('/api/manage/link/' + l.link + '/remove', {}); await x.post('/api/manage/entity/' + u.id + '/remove', { confirm: u.handle, sure: true }); }; },
+      change: async () => { const u = await post('/api/manage/entity', { name: 'Proof Shelf', handle: 'ProofShelf', cover: 'far fa-hippo', bio: 'Made and taken away again, to try whether an app needs code.' });
+        const l = await post('/api/manage/link', { of: String((await entity('apps')).id), side: 'under', who: '@ProofShelf', num: '', value: '' }), page = await now('AppPage'), lists = await now('AppLists');
+        const p = await post('/api/intents', { text: 'What stands on the shelf\n\nEverything that was put there.\n\n@' + page + ' @ProofShelf\n@' + lists + ' @ProofShelf', hashtag: 'WhatStandsOnTheProofShelf', language: 'en' });
+        return async () => { await post('/api/manage/intent/' + p.id + '/remove', { confirm: p.hashtag, sure: true }); await post('/api/manage/link/' + l.link + '/remove', {}); await post('/api/manage/entity/' + u.id + '/remove', { confirm: u.handle, sure: true }); }; },
       shows: async on => { const w = await words(), r = await x.get('/api/app/proofshelf').catch(() => ({})); return w.saidApps.some(a => a.born === 'proofshelf') === on && /What stands on the shelf/.test(JSON.stringify(r)) === on; } }];
   return all;
 };
