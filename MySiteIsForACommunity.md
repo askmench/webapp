@@ -1,0 +1,3 @@
+# A community
+
+#MySiteIsForACommunity +@SiteKindsACommunity

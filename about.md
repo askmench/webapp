@@ -244,7 +244,7 @@ A plain # leads on to an intent, and a plain @ names an entity. One character in
 - **Includes Any** (@IncludesAny): Limit: only members under at least one of the entities named with ;@ can read the intent. Naming yourself makes it private.
 - **Excludes All** (@ExcludesAll): Limit: nobody who is under all the entities named with .@ can read the intent.
 - **Excludes Any** (@ExcludesAny): Limit: nobody under any of the entities named with ,@ can read the intent.
-- **Entity Include** (@EntityInclude): An intent names an entity with +@ to add them to it, as a task adds the people it is given to: they set its status, check its steps and track time on it, and read it whatever its limits. They do not rewrite it.
+- **Entity Include** (@EntityInclude): An intent names an entity with +@ to add them to it, as a task adds the people it is given to: they set its status, check its steps and track time on it, and read it whatever its limits. They do not rewrite it. On a step of a form it says what the answer is added to: the number given there is written as said of that entity.
 - **Entity Exclude** (@EntityExclude)
 - **Entity Notify** (@EntityNotify): An intent names an entity with *@ so that they are notified about it.
 
@@ -815,7 +815,51 @@ Type a domain you own in Domains and see the site before it is made: its name, i
 
 Your website, under your own name and look, running on Mench. A few questions about your site, then the exact DNS records to add. About five minutes.
 
-#ConnectYourDomain @Domains
+#ConnectYourDomain @Start @Domains
+
+##### Which domain is yours?
+
+Such as mybrand.com. Everything else can be changed later.
+
+#WhichDomainIsYours @TextAnswer @Required
+
+##### What is your site called?
+
+Leave it empty to have it named after its domain.
+
+#TheNameOfYourSite @TextAnswer
+
+##### What is it, in one line?
+
+#YourSiteInOneLine @TextAnswer
+
+##### What is your site for?
+
+It decides the menu it starts with.
+
+#WhatIsYourSiteFor @SingleChoice @Required
+
+###### A community
+
+#MySiteIsForACommunity +@SiteKindsACommunity
+
+###### Property management
+
+It starts with listings, reservations, one calendar, reviews and your guest assistant.
+
+#MySiteIsForPropertyManagement +@SiteKindsPropertyManagement
+
+###### A person or something they work on
+
+It starts with your intents and nothing else.
+
+#MySiteIsForAPersonOrAProject +@SiteKindsAPersonOrAProject
+
+##### What is its first intent?
+
+It is published as yours and stands at the top of your site. Leave it empty to start without one.
+
+#TheFirstIntentOfYourSite @TextAnswer
 
 ### Share one Mench with every site
 
