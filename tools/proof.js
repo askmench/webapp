@@ -21,10 +21,11 @@ const ten = x => {
   const say = (u, to) => x.post('/api/manage/entity/' + u.id, { name: u.name, handle: u.handle, cover: u.coverRef || u.cover || '', bio: u.bio || '', ...to });
   // an entity said otherwise, and as it was
   const entityIs = async (handle, to) => { const u = await entity(handle); await say(u, to); return () => say(u, {}); };
-  const under = async list => { const all = [], at = '/api/entity/' + encodeURIComponent(await now(list)) + '?tab=Followers'; for (let r = await x.get(at); r && r.rows; r = r.more ? await x.get(at + '&before=' + r.more) : null) all.push(...r.rows); return all; };
-  // the link that places an entity in a list, said otherwise, and as it was
-  const placeIs = async (list, handle, to) => { const u = await entity(handle), find = async () => (await under(list)).find(r => r.handle === u.handle), was = await find(); if (!was) throw new Error('@' + handle + ' does not stand under @' + list);
-    const set = async v => { const r = await say(u, { link: { id: String((await find()).id), num: was.num ?? '', value: was.value || '', ...v } }); if (!r.ok) throw new Error(r.error); }; await set(to); return () => set({}); };      // (a link that says something else is a new one)
+  // the links that place entities in a list, by their numbers: { id, num, value, handle }
+  const under = async (list, one = '') => { const r = await x.get('/api/chains?state=live&up=' + encodeURIComponent(await now(list)) + (one ? '&down=' + encodeURIComponent(one) : '')); return (r.rows || []).filter(l => l.is === 'link' && l.uo && !l.pi && !l.po).map(l => ({ ...l, handle: ((r.entities || {})[l.uo] || [])[0] })).sort((a, b) => Number(a.num) - Number(b.num)); };
+  // the link that places an entity in a list, said otherwise, and as it was. (One that says something else is a new link: it is found again each time)
+  const placeIs = async (list, handle, to) => { const u = await entity(handle), find = async () => (await under(list, u.handle))[0], was = await find(); if (!was) throw new Error('@' + u.handle + ' does not stand under @' + list);
+    const set = async v => { const r = await say(u, { link: { id: String((await find()).id), num: was.num ?? '', value: was.value || '', ...v } }); if (!r.ok) throw new Error(r.error); }; await set(to); return () => set({}); };
   const intentIs = async (tag, turn) => { const p = await x.get('/api/source/' + tag); if (!p.id) throw new Error('#' + tag + ' is not on this Mench'); const text = turn(p.text); if (text === p.text) throw new Error('#' + tag + ' does not say what is changed in it');
     const set = t => x.post('/api/intents', { text: t, edit: p.id }); await set(text); return () => set(p.text); };
   const all = [
