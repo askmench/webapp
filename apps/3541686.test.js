@@ -25,6 +25,14 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.strictEqual(inboxOf.read('').title, '');
   });
 
+  await test('whoever answers a conversation by itself reads what was said in it as it is opened: the messages, and nothing that only happened', () => {
+    const { spoken } = inboxOf, fs = require('fs'), path = require('path'), text = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+    const opened = { ok: true, items: [{ type: 'msg', way: 'out', text: 'Welcome!' }, { type: 'act', kind: 'dates', said: 'Dates changed' }, { type: 'msg', way: 'in', text: 'Hi' }, { type: 'msg', way: 'note', by: { handle: 'Mate' }, text: 'I call her' }] };
+    assert.deepStrictEqual(spoken(opened).map(m => m.text), ['Welcome!', 'Hi']); assert.deepStrictEqual([spoken(null), spoken({ missing: true })], [[], []]);
+    assert.ok(/items\.push\(what \? \{ type: 'act'[^\n]*\{ type: 'msg'/.test(text('3541686.js')) && /return \{ ok: true, tag: f\.intent\.hashtag[\s\S]{0,400}?\bitems\b/.test(text('3541686.js')), 'a conversation is opened as items, each a message or something that happened: whoever changes that changes `spoken` too');
+    for (const f of ['3541686.messaging.js', '7704294.js']) assert.ok(/spoken\(/.test(text(f)) && !/\bth\.messages\b/.test(text(f)), f + ' asks `spoken`');
+  });
+
   await test('a conversation is said to be done by a person signed in, never through a key', async () => {
     const asked = [], inbox = inboxOf({ q: async sql => { asked.push(sql); return []; }, pool: null, pub, engine: { ids: async () => ({ ready: true, done: 1 }) }, pms: { readable: async () => [] } });
     await assert.rejects(() => inbox.mark({ id: 1 }, null, { thread: 'Sabc' }), pub.Say);

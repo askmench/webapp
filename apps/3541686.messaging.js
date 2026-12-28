@@ -27,6 +27,8 @@
 //                     a member of Mench signs in with, who that member is. Its answer is sent, and written as an intent
 //                     of the thread by the model that gave it, as that agent, with what it took. It answers as the business's own
 //                     assistant and for the business alone: Meta does not allow a general-purpose AI on WhatsApp
+//   what it missed    a message waits for its answer in the memory of the server it came to. What that server had not answered when
+//                     it stopped, for an update of the site, is answered by the one that follows (missed)
 //   who is on Mench   looked up when it is asked, for a number that wrote or called in itself, and kept nowhere: a
 //                     connection never learns who is behind a number it only wrote to
 //   who may           its member switches numbers over and sets the assistant. Whoever reads a thread in Messages (its
@@ -46,7 +48,8 @@ const T = require('./42935');
 const W = require('./20382');
 const { PmsError } = require('./43017');
 const N = Number;
-const { MENTION, PHONE: MEMBER_PHONE } = require('../ids');                 // (MEMBER_PHONE: the field a member's own number is kept under: what they sign in with)
+const { spoken } = require('./3541686');              // what was said in a conversation
+const { MENTION, REPLY, PHONE: MEMBER_PHONE } = require('../ids');                 // (MEMBER_PHONE: the field a member's own number is kept under: what they sign in with)
 const LIST = 'pmslines';
 const TOLD = { all: 16000, short: 320, one: 4000 };            // characters of a conversation an agent is told, of a message told in short, and of any one message
 const aloud = words => '<Say>' + T.xml(words) + '</Say>';      // what a caller hears
@@ -55,7 +58,7 @@ const realPhone = p => /^\+[1-9]\d{6,14}$/.test(String(p || '')) && !/^\+?(\d)\1
 const tidy = (v, most) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, most);
 
 const HOUR = require('../numbers')({ genie: 'GenieAnswersAnHour', genieEach: 'GenieAnswersToOneGuestAnHour', answered: 'AssistantAnswersToOnePersonAnHour', sent: 'GuestMessagesAnHour',
-  rung: 'CallsAnHour', switched: 'ChangesOfAnAssistantAnHour' });
+  rung: 'CallsAnHour', switched: 'ChangesOfAnAssistantAnHour', fresh: ['MinutesAGuestMessageIsNew', 60000] });
 module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, pms, inbox, ai, reach = { textHeld: async () => false, textStop: async () => {}, textSaid: async () => {}, textFate: async () => {} }, admins = new Set(), log = () => {}, now = Date.now, moved = () => {}, hookBase = 'https://mench.com', wait = 4000, pace = 1, later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t) }) => {
   const { Say, Refuse } = pub;
   const engine = pms.engine;
@@ -433,25 +436,30 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   }
 
   /* ---------- the assistant ---------- */
-  const waiting = new Map();                                 // chat → the timer that answers it once the person has stopped writing
+  const waiting = new Map(), answering = new Map();          // chat → the timer that answers it once the person has stopped writing; and how many answers to it are under way
   function soon(connId, numberMeta, chatRaw) {
     const key = connId + ':' + chatRaw.id, had = waiting.get(key);
     if (had) cancel(had);
     if (waiting.size > 5000) waiting.clear();
     waiting.set(key, later(() => { waiting.delete(key); answer(connId, numberMeta, chatRaw).catch(e => log('[msg] the assistant of connection ' + connId + ' did not answer: ' + String(e && e.message).slice(0, 160))); }, wait));
   }
+  // Whether something was sent, or written that says why not
   async function answer(connId, numberMeta, chatRaw) {
+    const key = connId + ':' + chatRaw.id; answering.set(key, (answering.get(key) || 0) + 1);
+    try { return await answerNow(connId, numberMeta, chatRaw); } finally { if (answering.get(key) > 1) answering.set(key, answering.get(key) - 1); else answering.delete(key); }
+  }
+  async function answerNow(connId, numberMeta, chatRaw) {
     const r = await pms.reach(connId), st = r ? await keptOf(connId) : null, l = lineOf(st, chatRaw.our);
-    if (!r || !l.ai || !l.wa || !l.agent || (await pms.permOf(connId, 'PMSWhatsApp')) !== 'write') return;
+    if (!r || !l.ai || !l.wa || !l.agent || (await pms.permOf(connId, 'PMSWhatsApp')) !== 'write') return false;
     const last = chatRaw.msgs[chatRaw.msgs.length - 1];
-    if (!last || means('stop', last.words, true) || last.type === 'reaction') return;      // someone who says stop is left to a person
-    if (!answered(connId + ':' + chatRaw.id, HOUR.answered)) { log('[msg] the assistant of connection ' + connId + ' has answered one person ' + HOUR.answered + ' times this hour: it leaves the rest to a person'); return; }
+    if (!last || means('stop', last.words, true) || last.type === 'reaction') return false;      // someone who says stop is left to a person
+    if (!answered(connId + ':' + chatRaw.id, HOUR.answered)) { log('[msg] the assistant of connection ' + connId + ' has answered one person ' + HOUR.answered + ' times this hour: it leaves the rest to a person'); return false; }
     const head = await headOf(r, 'PMSWhatsApp', chatRaw.id), me = { id: r.conn.creator }, own = r.own;
-    if (!head) return;
+    if (!head) return false;
     inbox.forget(me);
-    const th = await inbox.thread(own, me, head.tag), turns = th && th.messages ? th.messages.filter(m => m.way !== 'note') : [];
-    if (!turns.length || turns[turns.length - 1].way !== 'in') return;          // a person, or the assistant, has answered since
-    const agent = (await ai.agents.mine(me)).find(a => a.id === N(l.agent)); if (!agent) { log('[msg] the agent that answered connection ' + connId + ' is no more: a person answers'); return; }
+    const turns = spoken(await inbox.thread(own, me, head.tag));
+    if (!turns.length || turns[turns.length - 1].way !== 'in') return false;          // a person, or the assistant, has answered since
+    const agent = (await ai.agents.mine(me)).find(a => a.id === N(l.agent)); if (!agent) { log('[msg] the agent that answered connection ' + connId + ' is no more: a person answers'); return false; }
     const [co] = await q(`SELECT name, handle FROM mench.entities WHERE id = $1`, [r.conn.company]), company = (co && (co.name || co.handle)) || Sx('SayThisBusiness10xm', "this business"), member = await memberBy(chatRaw.their);
     const told = await ai.agents.toldOutside(me, agent, r.conn.company, turns.filter(m => m.way === 'in').slice(-3).map(m => m.text).join(' '));
     const got = await ai.converse(own, me, { agent, ...skill.both('AnswerOnWhatsApp', { company, agent: agent.name, number: chatRaw.our, about: agent.about, ...told, name: chatRaw.name, from: chatRaw.their, member: member && member.handle, 'member name': member && member.name !== member.handle ? member.name : '',
@@ -460,9 +468,9 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       await writeChat(connId, { ...chatRaw, msgs: [{ at: now(), by: { entity: got.by.id }, who: got.app.name + ' (' + got.model + ')', lines: got.lines, id: 'ai:' + crypto.randomBytes(8).toString('hex'), side: 'note', how: Sx('SayNotSent', "Not sent"), words: '(' + got.error + ')' }] });
       inbox.forget(); moved();
       log('[msg] the assistant of connection ' + connId + ' wrote an answer that a guardrail of its member held back');
-      return;
+      return true;
     }
-    if (got.error) { log('[msg] the assistant of connection ' + connId + ' gave no answer: ' + String(got.error).slice(0, 160)); return; }
+    if (got.error) { log('[msg] the assistant of connection ' + connId + ' gave no answer: ' + String(got.error).slice(0, 160)); return false; }
     const words = tidy(got.text, 3900), baseMsg = { at: now(), by: { entity: got.by.id }, who: got.app.name + ' (' + got.model + ')', lines: got.lines };
     let sentId = '', why = '';
     try { const client = await pms.clientFor(connId); sentId = (await client.send({ from: numberMeta, to: chatRaw.their, wa: chatRaw.wa, body: words })).id; }
@@ -471,6 +479,38 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     await writeChat(connId, { ...chatRaw, msgs: [sentId ? { ...baseMsg, id: sentId, side: 'out', words } : { ...baseMsg, id: 'ai:' + crypto.randomBytes(8).toString('hex'), side: 'note', how: Sx('SayNotSent', "Not sent"), words: Sx('SayTheAssistantWroteThisAndWhatsAppDidNotTakeIt5gyy', "(The assistant wrote this, and {WhatsApp} did not take it: {})", why) + '\n' + words }] });
     inbox.forget(); moved();
     log('[msg] the assistant of connection ' + connId + (sentId ? ' answered a chat' : ' wrote an answer that was not sent'));
+    return true;
+  }
+
+  /* What nobody answered. A person's message waits a few seconds, until they have stopped writing, and then for the model: all of it in the memory of the server it came to. What that
+     server had not answered when it stopped stands on the ledger, and nobody is at it. So with every look for what an update of the site cut off (server.js, answersDue) the chats an
+     assistant answers are looked at: where theirs is the last word, nobody has written so much as a note since, and it is not older than a message may be that is still answered by
+     itself, it is answered now, by the same steps. Not by a server that just started, since the one before it may still be answering; and each once by one server: what gets no answer
+     then is left to a person. How many were answered */
+  const LATE = { up: 120000, after: 60000 }, since = now(), looked = new Map();      // looked: a chat, by its first message → the newest message it had when it was looked at
+  async function missed() {
+    if (now() - since < LATE.up) return 0;
+    const kind = (await engine.ids()).kind.get('PMSWhatsApp'); let n = 0; if (!kind) return 0;
+    for (const connId of await pms.holding(LIST)) {
+      const st = await keptOf(connId); if (!st || !Object.values(st.n).some(l => l && l.wa && l.ai && l.agent)) continue;
+      const r = await pms.reach(connId); if (!r || wiredOf(r.conn) !== 'whatsapp') continue;
+      // the chats something was written in lately, by what the connection wrote last: a message, which answers the first one of its chat, or that first one itself
+      const rows = await q(`SELECT p.id, p.hashtag, p.creator, p.body, t.newest, t.at FROM (SELECT CASE WHEN l.type = ${REPLY} THEN l.intent_out ELSE l.intent_in END AS head, max(l.intent_in) AS newest, max(CASE WHEN l.type = ${REPLY} THEN l.num END) AS at
+          FROM (SELECT * FROM mench.links WHERE creator = $1 ORDER BY id DESC LIMIT 1000) l WHERE l.intent_in IS NOT NULL AND l.entity_out IS NULL AND ((l.type = ${REPLY} AND l.num > $2 AND l.entity_in IS NULL) OR (l.type = ${MENTION} AND l.entity_in = $3 AND l.intent_out IS NULL)) GROUP BY 1) t
+        JOIN mench.intents p ON p.id = t.head WHERE p.body IS NOT NULL ORDER BY p.id`, [connId, Math.floor((now() - HOUR.fresh) / 1000), kind]);
+      const lately = rows.filter(p => looked.get(N(p.id)) !== N(p.newest) && now() - N(p.at) * 1000 > LATE.after), me = { id: r.conn.creator }; if (lately.length) inbox.forget(me);
+      for (const p of lately) {
+        const opened = await inbox.thread(r.own, me, p.hashtag), said = ((opened && opened.items) || []).filter(x => x.type === 'msg'), last = said[said.length - 1], age = last ? now() - Date.parse(last.time) : 0;
+        if (last && age <= LATE.after) continue;               // only just written: looked at the next time
+        if (looked.size > 5000) looked.clear(); looked.set(N(p.id), N(p.newest));
+        if (!last || last.way !== 'in' || age >= HOUR.fresh) continue;
+        const w = await wiresOf({ intent: p }), num = (await pms.clientFor(connId).then(c => c.numbers())).map(W.number).filter(Boolean).find(x => x.id === w.our); if (!num) continue;
+        const id = num.at.id + ':' + (W.phoneOf(w.their) || w.wa), key = connId + ':' + id; if (waiting.has(key) || answering.has(key)) continue;
+        const who = String(last.who || ''), called = ' (' + w.their + ')', name = w.their && who.endsWith(called) ? who.slice(0, -called.length) : who === w.their ? '' : who;
+        if (await answer(connId, num.at.id, { id, our: w.our, their: w.their, wa: w.wa, name, msgs: [{ words: last.text }] }).catch(e => { log('[msg] a message of connection ' + connId + ' that an update cut off was not answered: ' + String(e && e.message).slice(0, 160)); return false; })) n++;
+      }
+    }
+    return n;
   }
 
   /* ---------- a call from a service ---------- */
@@ -531,7 +571,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       const our = part.our, l = lineOf(st, our);
       if (!l.wa) continue;                                    // a number that is not answered on Mench: what Meta says of it is not for here
       for (const c of part.chats) {
-        const raw = { ...c, our, msgs: c.msgs.map(m => ({ ...m, side: 'in' })) }, res = await writeChat(connId, raw);
+        const raw = { ...c, our, msgs: c.msgs.map(m => ({ ...m, side: m.type === 'reaction' ? 'note' : 'in' })) }, res = await writeChat(connId, raw);      // (a reaction is something that happened: nobody waits for an answer to it)
         if (!res || !res.intents) continue;                     // on the ledger already: Meta calls again when it is not answered in time
         s.written++; inbox.forget(); moved();
         if (l.ai) soon(connId, part.number, raw);
@@ -551,6 +591,6 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   // The address Twilio tells what became of a text a connection sent, made the first time it is needed
   async function fateAt(connId) { const r = await pms.reach(connId); return hookAt((await ensure(r.own, r.conn.creator, connId)).t, 'fate'); }
 
-  return { send, genieSend, call, about, froms, lines, line, leaving, hooked, health, memberBy, hookAt, fateAt, heldBack };
+  return { send, genieSend, call, about, froms, lines, line, leaving, hooked, health, memberBy, hookAt, fateAt, heldBack, missed };
 };
 module.exports.realPhone = realPhone;

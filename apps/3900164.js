@@ -2058,6 +2058,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     });
   }
   // The connection whose kept value under a list was given this blind index: the one a call to Mench names by its address.
+  // every connection that keeps something under this list
+  const holding = async list => { const at = await ids(); return at[list] ? (await q(`SELECT DISTINCT l.entity_out AS id FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.entity_out IS NOT NULL AND ${LIVE('l')} ORDER BY 1`, [at[list], INCLUDE])).map(r => N(r.id)) : []; };
   async function foundBy(list, num) {
     const at = await ids();
     if (!at[list] || !at.pmsconnections) return 0;
@@ -2641,7 +2643,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   }
   return { isPms, pictures: adapters.flatMap(a => a.pictures || []),      // (the hosts a connector made for pictures lends them from: an intent shows those at once)
     customFields, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, licensing, listingPages, reread, licenseFields, shareWith, onChange, catalog, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, pricesOf, marketOf, nightly, nights, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, overview, engine, signin, oauthBack, startedAt,
-    mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, notesFor, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
+    mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, holding, foundBy, busy, hookBase, note: note$, notesOf, notesFor, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;
 module.exports.LISTS = LISTS;

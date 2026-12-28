@@ -109,7 +109,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
   if (auto) links.push({ id: 2, type: ID.GenieAutoReply, creator: 1, entity_in: 1, entity_out: SPACE, value: auto });
   let next = 20000;
   const thread = { ok: true, kind: 'Conversations', done: false, tag: 'Thread1', about: [{ handle: 'S00000000000001', kind: 'Listing' }, { handle: 'S00000000000002', kind: 'Reservation' }],
-    messages: [{ tag: 'Msg1', way: 'out', who: 'Space', text: 'Welcome!', time: '2026-12-16T08:00:00Z' }, { tag: 'Msg2', way: 'in', who: 'Ana', text: 'Can we leave at 1 pm?', time: '2026-12-16T09:00:00Z' }] };
+    items: [{ type: 'msg', tag: 'Msg1', way: 'out', who: 'Space', text: 'Welcome!', time: '2026-12-16T08:00:00Z' }, { type: 'act', kind: 'log', said: 'A line of the log' }, { type: 'msg', tag: 'Msg2', way: 'in', who: 'Ana', text: 'Can we leave at 1 pm?', time: '2026-12-16T09:00:00Z' }] };
   const index = { sources: [{ id: CONN, creator: 1 }], listings: new Map([[5, { handle: 'S00000000000001', name: 'Suite 201' }]]), rows: [{ intent: HEAD, source: CONN, kind: 'Conversations', done: false, snoozed: false, tail: 9002, last: 1797412800, listing: 5 }] };
   const q = async (sql, args) => {
     if (/SELECT mench\.append/.test(sql)) { const l = { id: ++next, creator: args[1], type: args[2] }; if (/p_intent_in => \$4, p_intent_out => \$5/.test(sql)) Object.assign(l, { intent_in: args[3], intent_out: args[4], value: args[5] }); else if (/p_entity_in => \$4, p_entity_out => \$5/.test(sql)) Object.assign(l, { entity_in: args[3], entity_out: args[4], value: args[5] }); else Object.assign(l, { entity_in: args[1], entity_out: args[3], value: args[4] }); links.push(l); return [{ id: l.id }]; }
@@ -223,7 +223,7 @@ t('it is read with its member\'s AI, kept to the conversation\'s readers, and st
 });
 t('where its member has not turned the feature on, or the conversation was answered since, no AI is asked', async () => {
   const off = world({ featureOn: false }); assert.strictEqual(await off.a.consider(EVENT), 'off'); assert.strictEqual(off.asks.length, 0);
-  const w = world(); w.thread.messages.push({ tag: 'Msg1', way: 'out', who: 'Space', text: 'Sure!' });
+  const w = world(); w.thread.items.push({ type: 'msg', tag: 'Msg1', way: 'out', who: 'Space', text: 'Sure!' });
   assert.strictEqual(await w.a.consider(EVENT), 'answered'); assert.strictEqual(w.asks.length, 0);
   const done = world(); done.thread.done = true; assert.strictEqual(await done.a.consider(EVENT), 'not listed');
 });

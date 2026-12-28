@@ -76,6 +76,10 @@ function endOf(items, counts = new Set()) {
   return { way: '', at: 0, wait: false };
 }
 
+/** What was said in a conversation, of what `thread` gives of it (`items`): its messages, the oldest first, without the notes of its service and what happened between them.
+    Whoever answers one by itself (an assistant on WhatsApp, Genie AI) asks this whether the last word is theirs. Pure */
+const spoken = opened => ((opened && opened.items) || []).filter(x => x.type === 'msg' && x.way !== 'note');
+
 const ROWS = require('../numbers')({ inbox: 'ConversationsInTheInboxAtOnce', thread: 'MessagesOfAGuestAtOnce', wait: ['DaysAGuestWaits', 86400] });
 module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff = null, aside = null, own = () => null, actions = () => null, admins = new Set(), moved = () => {}, log = () => {}, now = () => Date.now() }) => {
   const Say = pub.Say;
@@ -688,4 +692,4 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   }
   return { list, pending, thread, mark, act, summarize, translate, translationOf, languages, setPrimary, primaryOf, index, forget, read, found, about, opened: open };
 };
-Object.assign(module.exports, { read, endOf, happened });
+Object.assign(module.exports, { read, endOf, happened, spoken });

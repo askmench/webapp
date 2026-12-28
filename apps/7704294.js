@@ -47,7 +47,7 @@ const skill = require('../skills').reads({
 });                                                            // what a model is told, as the ledger has it
 const crypto = require('crypto');
 const lang = require('../lang');                               // which language a text is in, told with no service asked
-const { inert, REF_LINE, appliesTo } = require('./7704290');
+const { inert, REF_LINE, appliesTo } = require('./7704290'), { spoken } = require('./3541686');
 const { rank, near } = require('../context'), { fit } = require('../conversation'), { keysOf } = require('../naming');      // the one rule of what a model is told
 
 const N = Number;
@@ -415,7 +415,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (ix && ix.waiting) return 'reading';                       // which properties Genie is on for is still being read after a start
     const th = await inbox.thread(site, me, head.hashtag);
     if (!th || !th.ok || th.kind !== 'Conversations' || th.done) return 'not listed';      // (a conversation about a property Genie is not on for is not listed at all)
-    const said = (th.messages || []).filter(m => m.way !== 'note');
+    const said = spoken(th);
     if (!said.length || said[said.length - 1].way !== 'in') return 'answered';
     let from = said.length - 1; while (from > 0 && said[from - 1].way === 'in') from--;
     const asked = said.slice(from).map(m => String(m.text || '').trim()).filter(Boolean).join('\n'), last = said[said.length - 1];

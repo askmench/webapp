@@ -649,10 +649,11 @@ async function batchesDue() {
 // again, with its member's own key. One server does it (the job is one server's at a time), and each intent is taken back
 // before its answer is asked, so none is asked twice.
 // A loop's answers too, where the loop's run had ended; a run that was itself cut off is made again whole (loopClock).
+// So are the jobs that were under way (job.js), and what somebody wrote to an assistant on WhatsApp.
 const againState = { busy: false };
 async function answersDue() {
   if (!state.ready || againState.busy) return '';
-  againState.busy = true; let asked = 0, left = 0;
+  againState.busy = true; let asked = 0, left = 0, chats = 0;
   try {
     for (const run of await ai.cutRuns()) {
       const did = await inNameOf(run.member, run.site, async (site, me) => {
@@ -671,8 +672,9 @@ async function answersDue() {
       if (did) { asked += did.asked; left += did.left; beat.at = 0; }
     }
     for (const run of await ai.job.due()) await inNameOf(run.member, run.site, (site, me) => { ai.job.begin(site, me, run.plan); }).catch(e => console.error('[ai] the job ' + run.plan + ' was not taken up: ' + quiet(e)));      // one that another server runs is left to it (claims.js)
+    chats = await messaging.missed().catch(e => { console.error('[msg] the chats nobody answered were not looked for: ' + quiet(e)); return 0; });      // what somebody wrote on WhatsApp as the site was updated (apps/3541686.messaging.js)
   } finally { againState.busy = false; }
-  return [!asked ? '' : asked === 1 ? Sx('Say1AnswerARestartCutOffWasAskedAgain0azb', "1 answer a restart cut off was asked again") : Sx('SayAnswersARestartCutOffWereAskedAgain2q2n', "{} answers a restart cut off were asked again", asked), !left ? '' : left === 1 ? Sx('Say1WasLeftAsNotAnswered0h2l', "1 was left as not answered") : Sx('SayWereLeftAsNotAnswered9b95', "{} were left as not answered", left)].filter(Boolean).join('; ');
+  return [!asked ? '' : asked === 1 ? Sx('Say1AnswerARestartCutOffWasAskedAgain0azb', "1 answer a restart cut off was asked again") : Sx('SayAnswersARestartCutOffWereAskedAgain2q2n', "{} answers a restart cut off were asked again", asked), !left ? '' : left === 1 ? Sx('Say1WasLeftAsNotAnswered0h2l', "1 was left as not answered") : Sx('SayWereLeftAsNotAnswered9b95', "{} were left as not answered", left), !chats ? '' : chats === 1 ? Sx('Say1MessageThatCameWhileTheSiteWasUpdatedWasAns3kwi', "1 {message} that came while the {site} was updated was answered") : Sx('SayMessagesThatCameWhileTheSiteWasUpdatedWereAn1yt2', "{} {messages} that came while the {site} was updated were answered", chats)].filter(Boolean).join('; ');
 }
 // A2A agents (apps/5707369.a2aout.js): a task an agent is still working at is a hidden link at the intent that asked. Once a minute
 // every such link is looked at: the agent is asked where its task stands (no tokens), and when it has ended its answer is

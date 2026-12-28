@@ -21,7 +21,7 @@ const form = o => new URLSearchParams(o).toString();
 
 function world(opts = {}) {
   const kept = new Map(), byWord = new Map(), took = [], logs = [], asked = [], timers = [], members = new Map(opts.members || []);
-  const conns = new Map([[11, { id: 11, handle: 'TwilioTest', creator: 1, site: 5, company: 77, pms: { id: 900, adapter: { lines: 'twilio' } } }], [12, { id: 12, handle: 'WaTest', creator: 1, site: 5, company: 77, pms: { id: 901, adapter: { lines: 'whatsapp' } } }], [13, { id: 13, handle: 'GuestyTest', creator: 1, site: 5, company: 77, pms: { id: 902, adapter: {} } }]]);
+  let clock = NOW; const conns = new Map([[11, { id: 11, handle: 'TwilioTest', creator: 1, site: 5, company: 77, pms: { id: 900, adapter: { lines: 'twilio' } } }], [12, { id: 12, handle: 'WaTest', creator: 1, site: 5, company: 77, pms: { id: 901, adapter: { lines: 'whatsapp' } } }], [13, { id: 13, handle: 'GuestyTest', creator: 1, site: 5, company: 77, pms: { id: 902, adapter: {} } }]]);
   const tw = { numbers: [{ sid: 'PN1', phone_number: OUR, friendly_name: 'Front desk', capabilities: { sms: true, voice: true }, sms_url: opts.smsUrl === undefined ? 'https://old.example.com/sms?key=SECRETKEY' : opts.smsUrl, sms_method: 'GET', sms_application_sid: '', voice_url: '', voice_method: 'POST', voice_application_sid: '', trunk_sid: opts.trunk || null }], sent: [], routed: [], rung: [], legs: [], status: 'queued' };
   const wa = { hook: { own: '', account: '', app: 'https://old.example.org/meta?k=1' }, set: [], sent: [], subscribed: opts.subscribed !== false, refuse: null };
   const clients = {
@@ -36,7 +36,7 @@ function world(opts = {}) {
     engine: { ids: async () => ({ ready: true, kind: new Map([['PhoneNumbers', 500], ['PMSTexts', 501], ['PMSWhatsApp', 502]]), field: new Map([['Phone', 601], ['ViaNumber', 602], ['WhatsAppUser', 603]]) }), lastReport: async () => opts.fresh ? null : { data: { kinds: [{ born: 'PhoneNumbers' }] } }, threadRows: async () => w.rows },
     keptOf: async (id, list) => list === 'pmsaccount' ? { text: 'ACCT\nName' } : kept.has(id) ? { text: kept.get(id) } : null,
     keep: async (site, by, id, list, text, num) => { kept.set(id, text); byWord.set(String(num), id); w.keptBy = by; },
-    foundBy: async (list, num) => byWord.get(String(num)) || 0,
+    holding: async list => (list === 'pmslines' ? [...kept.keys()] : []), foundBy: async (list, num) => byWord.get(String(num)) || 0,
     reach: async id => conns.has(id) ? { at: {}, conn: conns.get(id), own: { id: 5 }, me: { id: 1 } } : null,
     clientFor: async id => clients[id],
     mine: async (me, handle) => { const c = [...conns.values()].find(x => x.handle.toLowerCase() === String(handle).toLowerCase()); if (!me || !c || c.creator !== me.id) throw new Say('That is not one of your connections'); return { at: {}, conn: c, own: { id: 5 } }; },
@@ -44,7 +44,8 @@ function world(opts = {}) {
     take: async (id, born, recs) => { took.push([id, born, recs]); return opts.seen ? { intents: 0, chains: 0 } : { intents: recs[0].msgs.length, chains: 5 }; },
     permOf: async (id, born) => opts.perms ? opts.perms[born] || 'none' : 'write',
     busy: () => false };
-  const inbox = { forget() {}, read: require('./3541686').read, opened: async p => p.body, thread: async () => ({ messages: w.messages }),
+  const inbox = { forget() {}, read: require('./3541686').read, opened: async p => p.body, thread: async () => { w.opened = (w.opened || 0) + 1; return { items: w.messages.map(m => ({ type: 'msg', ...m })) }; },      // (as Messages opens one: `items`, each a message or something that happened)
+
     found: async (me, tag) => { const t = threads.get(tag); return t ? { row: { kind: t.kind, intent: 1 }, intent: { id: 1, body: t.head }, source: { id: t.conn, kin: [] } } : null; } };
   // one agent of the member's (apps/7694826.js), and what it is told outside Mench
   const agent = { id: 900, handle: 'FrontDesk', name: 'Front Desk', cover: '', about: opts.about === undefined ? 'Answers about check-in. Prices are for a person.' : opts.about };
@@ -53,12 +54,12 @@ function world(opts = {}) {
     converse: async (site, me, x) => { asked.push({ me: me.id, ...x }); return opts.aiError ? { error: 'no key' } : { text: 'From 1 pm, usually.', by: { id: 4242, handle: 'ClaudeX' }, model: 'claude-x', app: { handle: 'Claude', name: 'Claude' }, lines: ['@Shervin asked, with their own key', '@InputTokens 10'] }; } };
   const sitekey = { phone: require('../sitekey').phone, blind: (k, f, t) => 'b:' + f + ':' + t };
   const NAMES = { 77: 'Atlas Stays', 501: 'Texts and Calls', 502: 'WhatsApp Chats', 500: 'Phone Numbers' };
-  const q = async (sql, args) => /FROM mench\.entities WHERE id/.test(sql) ? [{ handle: 'U' + args[0], name: NAMES[args[0]] || 'Member ' + args[0], cover: '' }] : /JOIN mench\.intents p ON p\.id = l\.intent_in/.test(sql) ? [{ id: 1, hashtag: 'Shead' }] : /FROM mench\.intents WHERE id = ANY/.test(sql) ? w.intents : [];
+  const q = async (sql, args) => /FROM mench\.entities WHERE id/.test(sql) ? [{ handle: 'U' + args[0], name: NAMES[args[0]] || 'Member ' + args[0], cover: '' }] : /JOIN mench\.intents p ON p\.id = l\.intent_in/.test(sql) ? [{ id: 1, hashtag: 'Shead' }] : /FROM mench\.intents WHERE id = ANY/.test(sql) ? w.intents : /AS newest/.test(sql) ? (w.lately || []).filter(p => p.conn === args[0] && (!p.at || p.at > args[1])) : [];
   const later = (fn, ms) => { const t = { fn, ms, off: false }; timers.push(t); return t; };
-  w.m = messaging({ q, pool: null, pub: { Say, Refuse }, sitekey, keys: async () => ({}), findMember: async (field, text) => members.get(text) || null, pms, inbox, ai, ...(opts.reach ? { reach: opts.reach } : {}), log: l => logs.push(l), now: () => NOW, hookBase: 'https://mench.com', wait: 4000, later, cancel: t => { t.off = true; } });
+  w.m = messaging({ q, pool: null, pub: { Say, Refuse }, sitekey, keys: async () => ({}), findMember: async (field, text) => members.get(text) || null, pms, inbox, ai, ...(opts.reach ? { reach: opts.reach } : {}), log: l => logs.push(l), now: () => clock, hookBase: 'https://mench.com', wait: 4000, later, cancel: t => { t.off = true; } });
   // every timer that was not called off, in the order they were set, and whatever each started given the time to finish
   w.run = async () => { let n = 0; for (let quiet = 0; quiet < 2;) { if (!timers.length) { quiet++; await new Promise(r => setTimeout(r, 5)); continue; } quiet = 0; const t = timers.shift(); if (!t.off) { await t.fn(); n++; await new Promise(r => setTimeout(r, 5)); } } return n; };
-  w.timers = timers;
+  w.timers = timers; w.pass = ms => { clock += ms; };
   w.state = id => JSON.parse(kept.get(id));
   w.answer = (id, word, n) => { kept.set(id, JSON.stringify({ t: word, v: 'the-word', n })); byWord.set('hook:' + word, id); };
   threads.set('Stext', { conn: 11, kind: 'PMSTexts', head: THEM + '\n;@11\n@501 123\n@601 ' + THEM + '\n@602 ' + OUR + '\n\n[← 2026-12-09 19:00 UTC · ' + THEM + ' · Text]\nHi' });
@@ -192,6 +193,28 @@ const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; ret
     await late.m.hooked(WORD2, '', 'POST', ...mk('wamid.L', 'Hi'), {}); await late.run();
     const note = late.took[late.took.length - 1][2][0].msgs[0];
     assert.strictEqual(note.side, 'note'); assert.deepStrictEqual(note.from, { entity: 4242 }); assert.deepStrictEqual(note.lines, ['@Shervin asked, with their own key', '@InputTokens 10']); assert.ok(/Not sent\]\n\(The assistant wrote this, and WhatsApp did not take it: WhatsApp only lets/.test(note.text));
+  });
+
+  await test('a message that came as the site was updated is answered by the server that follows, once, and only where nobody is at it', async () => {
+    const chat = 'Dana\n;@12\n@502 456\n@601 +17785550444\n@602 ' + WA + '\n@603 CA.1349120865530274\n\n[← 2026-12-09 19:00 UTC · Dana · WhatsApp]\nHi', ago = ms => new Date(NOW - ms).toISOString(), on = { [WA]: { wa: 1, ai: 1, agent: 900 } };
+    const said = (ms, more = {}) => ({ tag: 'M50', way: 'in', who: 'Dana Lee (+17785550444)', text: 'Is 1 pm all right?', time: ago(ms), ...more }), lately = (more = {}) => [{ conn: 12, id: 1, hashtag: 'Schat', creator: 12, body: chat, newest: 50, at: Math.floor(NOW / 1000), ...more }];
+    const open = (messages, opts, n = on) => { const w = world(opts); w.answer(12, WORD2, n); w.messages = messages; w.lately = lately(); return w; };
+    const w = open([{ way: 'out', text: 'Welcome!', time: ago(9e6) }, said(0)]);
+    assert.strictEqual(await w.m.missed(), 0); assert.strictEqual(w.opened, undefined, 'not by a server that just started: the one before it may still be answering');
+    w.pass(130000); assert.strictEqual(await w.m.missed(), 1);
+    assert.deepStrictEqual(w.wa.sent, [{ from: NUM, to: '+17785550444', wa: 'CA.1349120865530274', body: 'From 1 pm, usually.' }]); assert.ok(w.asked[0].system.includes('Dana Lee') && !w.asked[0].system.includes('Dana Lee (+'), 'called as WhatsApp called them');
+    const wrote = w.took[w.took.length - 1][2][0]; assert.strictEqual(wrote.id, NUM + ':+17785550444'); assert.strictEqual(wrote.title, 'Dana Lee (+17785550444)'); assert.strictEqual(wrote.msgs[0].side, 'out');
+    assert.strictEqual(await w.m.missed(), 0, 'the same message is looked at once'); assert.strictEqual(w.asked.length, 1);
+    // one only just written waits here still; answered, or noted on by somebody, or older than a message that is answered by itself: a person's
+    const fresh = open([said(0)]); fresh.pass(121000); fresh.lately = lately({ at: Math.floor((NOW + 100000) / 1000) }); assert.strictEqual(await fresh.m.missed(), 0); fresh.pass(60000); assert.strictEqual(await fresh.m.missed(), 1);
+    for (const [why, messages] of [['answered', [said(0), { way: 'out', text: 'Yes!', time: ago(0) }]], ['noted', [said(0), { way: 'note', by: { handle: 'Mate' }, text: 'I call her', time: ago(0) }]], ['old', [said(3 * 3600000)]]]) { const x = open(messages); x.pass(130000); assert.strictEqual(await x.m.missed(), 0, why); assert.strictEqual(x.asked.length, 0, why); }
+    // no assistant for the number: its chats are not even looked for. A model that gives no answer is not asked again by the same server
+    const off = open([said(0)], {}, { [WA]: { wa: 1 } }); off.pass(130000); assert.strictEqual(await off.m.missed(), 0); assert.strictEqual(off.opened, undefined);
+    const none = open([said(0)], { aiError: true }); none.pass(130000); assert.strictEqual(await none.m.missed(), 0); assert.strictEqual(await none.m.missed(), 0); assert.strictEqual(none.asked.length, 1);
+    // a reaction is something that happened: written, and nobody waits for an answer to it
+    const body = JSON.stringify({ entry: [{ changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', metadata: { display_phone_number: '16045550300', phone_number_id: NUM }, contacts: [{ profile: { name: 'Dana Lee' }, wa_id: '17785550444' }], messages: [{ from: '17785550444', id: 'wamid.R', timestamp: '1796800000', type: 'reaction', reaction: { message_id: 'wamid.A', emoji: '\u{1F44D}' } }] } }] }] });
+    const re = open([{ way: 'in', text: 'Hi', time: ago(0) }]); await re.m.hooked(WORD2, '', 'POST', { 'x-hub-signature-256': 'sha256=' + crypto.createHmac('sha256', SECRET).update(body).digest('hex') }, body, {}); await re.run();
+    assert.strictEqual(re.took[0][2][0].msgs[0].side, 'note'); assert.ok(/\(reacted \u{1F44D}\)$/u.test(re.took[0][2][0].msgs[0].text)); assert.strictEqual(re.asked.length, 0);
   });
 
   await test('a member answers a thread through the number it runs through, and it is written as their own intent', async () => {
