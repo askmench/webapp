@@ -446,26 +446,29 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     for await (const page of c.cursor('/communication/conversations/' + encodeURIComponent(id) + '/posts', {}, { size: 0, list: d => d.posts || [], most: 400 })) out.push(...page.rows);
     return out;
   }
-  // Every conversation with its messages. Guesty answers for the messages one conversation at a time, and its list carries no time of the
-  // last one, so a conversation that the ledger holds is asked for again only where something may be missing: it is still in play
-  // (see convLive), or Guesty says it is unread while the newest message held of it is not the guest's. Once in twenty hours at the most.
-  // (A message that is sent now comes by itself: Guesty calls.) Asking for all of them takes longer than a server often runs, so which ones
-  // were read is handed to the next server, and it goes on from there
-  const asked = handover.map('conversations', new Map());
+  // Every conversation with its messages. Guesty gives those one conversation at a time, so they are asked for only where something may be
+  // missing: the ledger does not hold the conversation, or Guesty says it changed since all of them were last read whole and compared
+  // (`ctx.proven`; two weeks back where nothing says when), and it was not asked for since that change. (To ask for each that is unread
+  // there took thirteen thousand requests, most of a day.) Where its list names no times: those still in play (convLive), once in twenty
+  // hours. (A message that is sent now comes by itself: Guesty calls.) When each was asked for is handed to the next server, and it goes on
+  // from there: a reading of them all can take longer than a server runs
+  const asked = handover.map('conversations', new Map()), TWO_WEEKS = 14 * 864e5;
   async function* allConversations(c, ctx) {
-    for (const [key, at] of asked) if (at < now() - 20 * 36e5) asked.delete(key);
+    for (const [key, at] of asked) if (at < now() - TWO_WEEKS) asked.delete(key);
+    const held = ctx && ctx.known, account = ctx && ctx.account ? ctx.account.id : '', from = new Date(((held && ctx.proven && ctx.proven('Conversations')) || now() - TWO_WEEKS) - 300000).toISOString();
+    const told = held ? changedSince(await talksSince(c, from), from, v => ({ id: text(v._id) })) : null, moved = told && new Map(told.map(x => [x.id, new Date(x.at).getTime()]));
     for await (const page of c.cursor('/communication/conversations', {}, { size: 100, list: d => d.conversations || [] })) {
       const rows = [], read = [];
       for (const cv of page.rows) {
         if (!cv || !cv._id) continue;
-        const key = (ctx && ctx.account ? ctx.account.id : '') + ':' + cv._id, state = ctx && ctx.known ? await ctx.known('Conversations', cv._id) : 'new';
-        if (state !== 'new' && !((convLive(cv, now()) || (state === 'ours' && pick(cv, 'state', 'read') === false)) && !asked.has(key))) { rows.push({ _id: cv._id, unchanged: true }); continue; }
+        const key = account + ':' + cv._id, before = asked.get(key) || 0, t = now();
+        if (held && await ctx.known('Conversations', cv._id) !== 'new' && !(moved ? moved.get(String(cv._id)) > before - 2000 : convLive(cv, t) && before < t - 20 * 36e5)) { rows.push({ _id: cv._id, unchanged: true }); continue; }
         try { cv.posts = await messagesOf(c, cv._id); }
         catch (e) { if (!(e instanceof PmsError) || e.kind !== 'missing') throw e; cv.posts = []; }      // Guesty answers 404 for a conversation with no message
-        read.push(key); rows.push(cv);
+        read.push([key, t]); rows.push(cv);
       }
       if (rows.length) yield rows;
-      for (const key of read) asked.set(key, now());      // (once they are written: what a server read and did not write any more is read again)
+      for (const [key, t] of read) asked.set(key, t);      // (once they are written: what a server read and did not write any more is read again)
     }
   }
 
@@ -612,12 +615,12 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const briefly = cv => ({ createdAt: text(cv.createdAt), meta: { guest: { _id: guestIn(cv), fullName: text(first(pick(cv, 'meta', 'guestName'), pick(cv, 'meta', 'guest', 'fullName'))) }, reservations: bookedIn(cv).slice(0, 5).map(r => ({ _id: String(first(r._id, r.id)), confirmationCode: text(r.confirmationCode), checkIn: r.checkIn, checkOut: r.checkOut, status: text(r.status) })) } });
   // the calendars a booking changes: of the listings it is on (a unit and its multi-unit), and with them those of the listings its nights block, once Guesty has had the time to block them
   const calendarsOf = (...of) => ids(...of.flatMap(x => [x.listingId, x.listing, x.unitId, x.unitTypeId, x.lastStayListingId, ...list(x.stay).flatMap(y => y && typeof y === 'object' ? [y.unitId, y.unitTypeId] : [])])).map(id => ({ born: 'PMSBlocks', id, beside: true, wait: 60000 }));
+  // the conversations, the newest change first, as far back as is asked. (`fields` has to name what the list is sorted by, or Guesty gives no next page)
+  const talksSince = async (c, since, most) => { const rows = []; for await (const page of c.cursor('/communication/conversations', { fields: 'modifiedAt createdAt meta', sort: '-modifiedAt' }, { size: 100, list: d => d.conversations || [], most })) { rows.push(...page.rows); const last = page.rows[page.rows.length - 1], at = last && changedAt(last); if (!at || at < since) break; } return rows; };
   const looks = {
     Reservations: async (c, since) => { const rows = []; for await (const page of c.pages('/reservations-v3/search', { 'filter[lastUpdatedAt][gte]': since, sort: 'lastUpdatedAt' }, { most: 5 })) rows.push(...page.rows);
       return changedSince(rows, since, r => ({ id: text(first(r.reservationId, r._id, r.id)), hint: { code: text(r.confirmationCode), createdAt: text(r.createdAt) }, also: calendarsOf(r) })); },
-    // the newest change first, as far back as is asked. (`fields` has to name what the list is sorted by, or Guesty gives no next page)
-    Conversations: async (c, since) => { const rows = []; for await (const page of c.cursor('/communication/conversations', { fields: 'modifiedAt createdAt meta', sort: '-modifiedAt' }, { size: 100, list: d => d.conversations || [], most: 5 })) { rows.push(...page.rows); const last = page.rows[page.rows.length - 1], at = last && changedAt(last); if (!at || at < since) break; }
-      return changedSince(rows, since, v => { const b = bookedIn(v)[0]; return { id: text(v._id), hint: { reservation: b ? String(first(b._id, b.id)) : '', guest: guestIn(v), said: briefly(v) } }; }); },
+    Conversations: async (c, since) => changedSince(await talksSince(c, since, 5), since, v => { const b = bookedIn(v)[0]; return { id: text(v._id), hint: { reservation: b ? String(first(b._id, b.id)) : '', guest: guestIn(v), said: briefly(v) } }; }),
     GuestReviews: async (c, since) => { const rows = []; for await (const page of c.pages('/reviews', { startDate: since }, { list: reviews, most: 5 })) rows.push(...page.rows);
       return rows.filter(v => v && typeof v === 'object' && first(v._id, v.id)).map(v => ({ id: String(first(v._id, v.id)), at: changedAt(v) || since, raw: v })).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)); },
     Listings: async (c, since) => { const rows = []; for await (const page of c.pages('/listings', { fields: '_id lastUpdatedAt', sort: '_id' }, { most: 10 })) rows.push(...page.rows);

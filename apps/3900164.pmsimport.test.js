@@ -249,29 +249,36 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     const row = (id, more = {}) => ({ _id: id, accountId: 'a', assignee: 'u1', createdAt: at(-400), priority: 0, state: { read: true, status: 'OPEN' },
       meta: { guest: { _id: 'g1', fullName: 'Ann Guest' }, reservations: [{ _id: 'r1', checkIn: at(-380), checkOut: at(-376), status: 'confirmed', source: 'airbnb2', listing: { _id: 'l1', title: 'x' } }] }, ...more });
     const msg = (n, more = {}) => ({ _id: 'm' + n, body: 'Message ' + n, createdAt: new Date(Date.UTC(2026, 10, 1, 10, n)).toISOString(), module: { type: 'airbnb2' }, sentBy: n % 2 ? 'guest' : 'host', from: n % 2 ? { type: 'guest' } : { type: 'user', fullName: 'Tom Host' }, attachments: [], ...more });
-    const convs = [row('new1'), row('old1'), row('live1', { meta: { guest: { _id: 'g2' }, reservations: [{ _id: 'r2', checkOut: at(3), status: 'confirmed', source: 'bookingCom', listing: { _id: 'l2' } }] } }), row('moved1', { state: { read: false, status: 'OPEN' } }), row('none1')];
+    const convs = [row('new1', { modifiedAt: at(-1) }), row('old1', { modifiedAt: at(-300) }), row('live1', { modifiedAt: at(-2), meta: { guest: { _id: 'g2' }, reservations: [{ _id: 'r2', checkOut: at(3), status: 'confirmed', source: 'bookingCom', listing: { _id: 'l2' } }] } }), row('moved1', { modifiedAt: at(-3) }), row('none1', { modifiedAt: at(-20) })]; let times = true;
     const said = { new1: [msg(3, { module: { type: 'email' }, body: '<p>Hi <b>there</b></p><p>Two</p>' }), msg(2, { attachments: [{}, {}] }), msg(1)], old1: [msg(1)], live1: [msg(1)], moved1: [msg(2), msg(1)] };
     const s = stub(c, call => {
+      if (call.path === '/communication/conversations' && call.query.sort) { const all = [...convs].sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt)), from = Number(call.query.cursorAfter || 0); return answer(200, { data: { cursor: { after: from + 2 < all.length ? String(from + 2) : '' }, conversations: all.slice(from, from + 2).map(x => ({ _id: x._id, createdAt: x.createdAt, meta: x.meta, ...(times ? { modifiedAt: x.modifiedAt } : {}) })) } }); }
       if (call.path === '/communication/conversations') { const from = Number(call.query.cursorAfter || 0); return answer(200, { status: 200, data: { count: 5, cursor: { after: from + 2 < convs.length ? String(from + 2) : '' }, conversations: convs.slice(from, from + 2) } }); }
       const m = /^\/communication\/conversations\/([a-z0-9]+)\/posts$/.exec(call.path);
       if (m) { if ('limit' in call.query) return answer(400, { error: 'limit' }); const all = said[m[1]]; if (!all) return answer(404, { error: 'Posts not found' }); const from = Number(call.query.cursorAfter || 0); return answer(200, { status: 200, data: { cursor: { after: from + 2 < all.length ? String(from + 2) : '' }, posts: all.slice(from, from + 2) } }); }
       return null;
     });
     const g = guesty({ fetch: s.fetch, ...c, perMinute: 60000 }), kind = kindOf(g, 'Conversations'), client = g.open({ lane: 'conv', token: 'T' });
-    // the ledger holds three of them; of one, which Guesty says is unread, the newest message it holds is not the guest's
-    const known = async (born, id) => { assert.strictEqual(born, 'Conversations'); return id === 'new1' || id === 'none1' ? 'new' : id === 'moved1' ? 'ours' : 'theirs'; };
+    // the ledger holds three of them
+    const known = async (born, id) => { assert.strictEqual(born, 'Conversations'); return id === 'new1' || id === 'none1' ? 'new' : 'same'; };
     const raws = await drain(kind.pull(client, { account: { id: 'acc' }, known })), by = id => raws.find(r => r._id === id);
     assert.deepStrictEqual(raws.map(r => r._id), ['new1', 'old1', 'live1', 'moved1', 'none1']);
-    assert.deepStrictEqual(by('old1'), { _id: 'old1', unchanged: true });                     // long over and nothing new in its row: not asked for
+    assert.deepStrictEqual(by('old1'), { _id: 'old1', unchanged: true });                     // Guesty says nothing about it changed for months: not asked for
     assert.strictEqual(by('new1').posts.length, 3);                                           // both pages of its messages
-    assert.strictEqual(by('live1').posts.length, 1);                                          // still in play: asked for though its row reads the same
+    assert.strictEqual(by('live1').posts.length, 1);                                          // it changed two days ago: asked for
     assert.deepStrictEqual(by('none1').posts, []);                                            // Guesty says 404 for one with no message
-    const asked = () => s.calls.filter(x => /\/posts$/.test(x.path)).map(x => x.path.split('/')[3]);
+    const asked = () => s.calls.filter(x => /\/posts$/.test(x.path)).map(x => x.path.split('/')[3]), dated = () => s.calls.filter(x => x.query.sort === '-modifiedAt').length;
+    assert.strictEqual(dated(), 2, 'the newest change first, and no page past the one that goes two weeks back');
     assert.deepStrictEqual(asked(), ['new1', 'new1', 'live1', 'moved1', 'none1']);
     assert.ok(s.calls.filter(x => /\/posts$/.test(x.path)).every(x => !('limit' in x.query)));
-    // a second run a moment later: both were asked for within the last twenty hours, so they are left too
-    const again = await drain(kind.pull(client, { account: { id: 'acc' }, known: async (b, id) => id === 'moved1' ? 'ours' : 'theirs' }));
-    assert.deepStrictEqual(again.filter(r => !r.unchanged).map(r => r._id), []);
+    // a second run a moment later: nothing changed since each was asked for. Then one does, and it alone is asked for again
+    const server = () => { const g = guesty({ fetch: s.fetch, ...c, perMinute: 60000 }); return { kind: kindOf(g, 'Conversations'), client: g.open({ lane: 'conv' + Math.random(), token: 'T' }) }; }, first = { kind, client };
+    const run = async (x, more = {}) => (await drain(x.kind.pull(x.client, { account: { id: 'acc' }, known: async () => 'same', ...more }))).filter(r => !r.unchanged).map(r => r._id);
+    assert.deepStrictEqual(await run(first), []); const was = c.now(); await c.sleep(60000); convs[1].modifiedAt = at(0); await c.sleep(60000); assert.deepStrictEqual(await run(first), ['old1']); assert.deepStrictEqual(await run(first), []);
+    // once all of them were read whole and compared, only what changed since that reading began is asked for, and one page of dates says which
+    s.calls.length = 0; assert.deepStrictEqual(await run(server(), { proven: born => (assert.strictEqual(born, 'Conversations'), was) }), ['old1']); assert.strictEqual(dated(), 1);
+    // where the list names no times, those still in play are asked for, once in twenty hours
+    times = false; const blind = server(); assert.deepStrictEqual(await run(blind), ['live1']); assert.deepStrictEqual(await run(blind), []); await c.sleep(21 * 36e5); assert.deepStrictEqual(await run(blind), ['live1']);
     // the shape: who said what, when, by what way; oldest first; a web page's words; what it names
     const rec = kind.shape(by('new1'));
     assert.strictEqual(rec.title, 'Conversation with Ann Guest');

@@ -99,14 +99,15 @@ const instep = ({ q, fared = () => {}, write, add, engine, kinds, client, read, 
   }
 
   /* ---------- the proof ---------- */
-  /** connection → when each kind was last read whole and compared, and what that came to. Asked of the ledger once, and kept up from then on @type {Map<number, Map<string, { at: number, read: number, put: number, link: number }>>} */
+  /** connection → when each kind was last read whole and compared, what that came to, and when that reading began (`from`: what changed since is still to be compared; 0 where it is not said). Asked of
+      the ledger once, and kept up from then on @type {Map<number, Map<string, { at: number, from: number, read: number, put: number, link: number }>>} */
   const proven = new Map(), /** @type {Map<string, number>} */ tried = new Map();
   /** @param {any} at @param {any} connId */
   async function provenOf(at, connId) {
     const key = N(connId), had = proven.get(key); if (had) return had;
     const E = at.pmsproofs ? await engine.ids() : null, names = E ? new Map([...E.kind].map(([k, id]) => [N(id), k])) : new Map(), out = new Map();
     if (E) for (const l of await mench.links(q, { entity_in: at.pmsproofs, entity_out: key, type: INCLUDE, alone: true, num: mench.SOME }, 'l.id, l.num, l.value, (SELECT bc.time FROM mench.chains bc WHERE bc.id = l.id) AS at', 'l.id')) {
-      const born = names.get(N(l.num)), m = /^(\d+)\D+(\d+)/.exec(String(l.value || '')); if (born) out.set(born, { at: new Date(l.at).getTime(), read: m ? N(m[1]) : 0, put: m ? N(m[2]) : 0, link: N(l.id) }); }
+      const born = names.get(N(l.num)), m = /^(\d+)\D+(\d+)(?:\D+([\d-]{10}T[\d:.]+Z))?/.exec(String(l.value || '')); if (born) out.set(born, { at: new Date(l.at).getTime(), from: m && m[3] ? new Date(m[3]).getTime() : 0, read: m ? N(m[1]) : 0, put: m ? N(m[2]) : 0, link: N(l.id) }); }
     if (proven.size > 2000) proven.clear();
     proven.set(key, out); return out;
   }
@@ -125,8 +126,8 @@ const instep = ({ q, fared = () => {}, write, add, engine, kinds, client, read, 
     if (!at.pmsproofs || !looksAt(conn.id, conn.pms.adapter, row.born)) return;
     const kindId = (await engine.ids()).kind.get(row.born); if (!kindId) return;
     const had = await provenOf(at, conn.id), was = had.get(row.born), read = row.read - (row.past || 0), put = row.made + row.changed + row.matched;
-    const id = await write(run => add(run, { id: conn.site }, conn.id, INCLUDE, { entity_in: at.pmsproofs, entity_out: conn.id, num: kindId, value: read + ' read, ' + put + ' put right', voids: was && was.link }));
-    had.set(row.born, { at: now(), read, put, link: N(id) });
+    const id = await write(run => add(run, { id: conn.site }, conn.id, INCLUDE, { entity_in: at.pmsproofs, entity_out: conn.id, num: kindId, value: read + ' read, ' + put + ' put right, ' + new Date(from).toISOString(), voids: was && was.link }));
+    had.set(row.born, { at: now(), from, read, put, link: N(id) });
     log('[pms] proven: ' + read + ' ' + row.born + ' of connection ' + conn.id + ' were read whole and compared, ' + (put ? put + ' differed and were put right' : 'and none differed'));
   }
   /** What a connection's page says of both: when it was last asked what changed, how much that brought in that no call had told of since the server started, why it could not be
@@ -135,7 +136,7 @@ const instep = ({ q, fared = () => {}, write, add, engine, kinds, client, read, 
     const L = standOf(conn.id), all = [...(await provenOf(at, conn.id)).values()], sum = /** @param {'read' | 'put'} k */ k => all.reduce((a, x) => a + x[k], 0);
     return { look: L.at ? { at: L.ok ? new Date(L.ok).toISOString() : null, found: L.found, why: (now() - L.ok > LOOKS.unseen / faster && L.why) || undefined } : undefined, proof: all.length ? { at: new Date(Math.min(...all.map(x => x.at))).toISOString(), read: sum('read'), put: sum('put') } : undefined };
   }
-  return { touch, later, readSince, told, looksAt, awaits, look, due, trying, proved, says, every: () => LOOKS.proof / 60000 };
+  return { touch, later, readSince, told, looksAt, awaits, look, due, trying, provenOf, proved, says, every: () => LOOKS.proof / 60000 };
 };
 /** May one more reading begin beside the runs under way? Two at the most, and of the clock's (sync) and of a proof one each: a proof may take an hour, and what is read on its clock does not
     wait for it @param {{ state: string, what: string, how: string }[]} runs @param {string} how */

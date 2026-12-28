@@ -914,13 +914,12 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // `only`: for a run that writes one record by itself, the blind indexes asked for, read without the rest.
   async function intentsOf(c, born, only = null) {
     if (!only && c.intents.has(born)) return c.intents.get(born);
-    const map = new Map(), thread = !!(M.KINDS[born] && M.KINDS[born].thread), args = [c.at.kind.get(born), c.at.field.get('RecordPrint'), MENTION, [c.by, ...c.kin], c.by];
+    const map = new Map(), args = [c.at.kind.get(born), c.at.field.get('RecordPrint'), MENTION, [c.by, ...c.kin], c.by];
     for (const r of await q(`SELECT l.intent_in AS intent, l.value AS blind, p.creator AS author, p.hashtag, ${OWNED('l.intent_in', '$5')} AS own,
-        (SELECT x.value FROM mench.links x WHERE x.intent_in = l.intent_in AND x.entity_in = $2 AND x.type = $3 AND x.entity_out IS NULL AND x.intent_out IS NULL ORDER BY x.id DESC LIMIT 1) AS print,
-        ${thread ? `coalesce((SELECT n.creator FROM mench.intents n WHERE n.id = ${ledgerOrder.NEWEST('l.intent_in', '$4')}), p.creator)` : 'NULL'} AS by
+        (SELECT x.value FROM mench.links x WHERE x.intent_in = l.intent_in AND x.entity_in = $2 AND x.type = $3 AND x.entity_out IS NULL AND x.intent_out IS NULL ORDER BY x.id DESC LIMIT 1) AS print
       FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in
       WHERE l.entity_in = $1 AND l.type = $3 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL AND l.creator = ANY($4::bigint[]) AND p.body IS NOT NULL${only ? ' AND l.value = ANY($6::text[])' : ''}
-      ORDER BY (l.creator = $5), l.id`, only ? [...args, [...only].map(String)] : args)) map.set(String(r.blind), { intent: N(r.intent), tag: r.hashtag, author: N(r.author), own: !!r.own, print: String(r.print || ''), by: N(r.by) || 0 });      // this connection's own come last, and win
+      ORDER BY (l.creator = $5), l.id`, only ? [...args, [...only].map(String)] : args)) map.set(String(r.blind), { intent: N(r.intent), tag: r.hashtag, author: N(r.author), own: !!r.own, print: String(r.print || '') });      // this connection's own come last, and win
     if (!only) c.intents.set(born, map);
     return map;
   }
@@ -984,18 +983,17 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // What the PMS's own list says of a record, as twelve digits kept after the print: when it reads the same on a later
   // run, the record is not asked for again (a conversation's messages take a request of their own).
   const stampOf = (c, kindId, stamp) => stamp === undefined || stamp === null || stamp === '' ? '' : sitekey.blind(c.k, kindId, 'stamp:' + String(stamp)).padStart(12, '0').slice(0, 12);
-  // Is this record on the ledger, and does the PMS's list still say of it what it said? 'new', 'same' or 'changed'.
-  // Of a thread, whose newest message says how far it was read: 'theirs' where the other side wrote that one, or 'ours'.
+  // Is this record on the ledger, and does the PMS's list still say of it what it said? 'new', 'same' or 'changed'. Of a thread, whose list
+  // says nothing of its messages, only whether it is there.
   async function known(c, born, id, stamp) {
     const kindId = c.at.kind.get(born), spec = M.KINDS[born];
     if (!kindId || !spec || spec.as !== 'intent') return 'new';
     const h = (await intentsOf(c, born)).get(blindOf(c, kindId, String(id)));
-    if (spec.thread) return !h || !h.own ? 'new' : (await guestsOf(c)).has(h.by) ? 'theirs' : 'ours';
+    if (spec.thread) return !h || !h.own ? 'new' : 'same';
     // one an earlier connection brought in and this one has not taken up yet is read again, so it is
     const st = stampOf(c, kindId, stamp);
     return !h ? 'new' : h.own && (h.print.split('.')[1] || '') === st && st ? 'same' : 'changed';
   }
-  const guestsOf = async c => c.guests || (c.guests = new Set(c.at.kind.get('Guests') ? [...(await identOf(c, 'Guests')).map.values()].map(h => N(h.id)) : []));
   // One intent of a record as the site's own publishing reads it: its title, a line for each thing it names, then its words.
   // `k` is which part it is, from 1; `head` the first part's intent, which a later part answers.
   function intentLines(c, born, rec, s, k, body, blind, head) {
@@ -1376,7 +1374,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
             if (!res.limited) throw new Error('An intent from a PMS was not limited to its readers');      // never written in the open: the change is taken back
             await run('RELEASE SAVEPOINT pms_intent');
             add(res.chains); wrote++;
-            if (!o.edit) { made++; o.m.intent = res.id; if (o.first) { head = res.id; held.set(first, { intent: res.id, tag: res.hashtag, author: o.m.by, own: true, print: t.print, by: 0 }); } const h = held.get(first); if (h) h.by = o.m.by; if (o.m.side === 'in' && done && !o.first) reopened = true; }
+            if (!o.edit) { made++; o.m.intent = res.id; if (o.first) { head = res.id; held.set(first, { intent: res.id, tag: res.hashtag, author: o.m.by, own: true, print: t.print }); } if (o.m.side === 'in' && done && !o.first) reopened = true; }
             else if (o.first) { const h = held.get(first); if (h) { h.own = true; h.print = t.print; } }
           } catch (e) {
             await run('ROLLBACK TO SAVEPOINT pms_intent');

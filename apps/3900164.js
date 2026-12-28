@@ -1630,12 +1630,13 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
           turn: fn => inTurn(conn.id, fn), leave: (born, id) => instep.later(conn.id, born, id, reading$),
           adopt: conn.pms.adapter.adopts ? await sourcesOf(at, all, conn) : null });      // a pricing tool writes on the listings its company's PMS connections brought in, and makes none
         if (c && from && from.hashtag) c.loop = { id: N(from.id) || 0, hashtag: String(from.hashtag) };      // what a loop's run brings in answers the loop
-        // `known` and `held`: what the ledger already holds of a record, so an adapter need not ask the PMS again for what takes a request of its own
+        // `known` and `held`: what the ledger already holds of a record, and `proven` when a kind was last read whole and compared, so an adapter need not ask the PMS again for what takes a request of its own
         // (a conversation's messages; and, in a run taken up after a restart, a listing's custom fields)
         // `resumed` is for a first import alone: there a listing the ledger holds was written by this same import before the restart, whole.
         // In a sync or an update every listing is held already, so taking one for read would leave all of them unread after a restart
         // (every push restarts the server, and a sync cut short went on without asking Guesty for one listing)
-        const ctx = { account, since: await backOf(at, conn), custom: wanted.has('ListingCustomFields'), resumed: !how && ((tries || 0) > 0 || Object.keys(done).length > 0), known: (born, id, stamp) => engine.known(c, born, id, stamp), held: (born, id) => engine.has(c, born, id), holding: holdingOf(at, conn) };
+        const proven = await instep.provenOf(at, conn.id);
+        const ctx = { account, since: await backOf(at, conn), proven: born => (proven.get(born) || { from: 0 }).from, custom: wanted.has('ListingCustomFields'), resumed: !how && ((tries || 0) > 0 || Object.keys(done).length > 0), known: (born, id, stamp) => engine.known(c, born, id, stamp), held: (born, id) => engine.has(c, born, id), holding: holdingOf(at, conn) };
         for (const row of run.kinds) {
           const kind = conn.pms.adapter.kinds.find(k => k.born === row.born);
           if (run.stop) throw new engine.Stop();
