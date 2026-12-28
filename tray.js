@@ -47,11 +47,6 @@ module.exports = {
     { handle: 'TestErrorsQuiet', name: 'No error comes again and again', cover: '🔁', under: [['TestServer', 5]], bio: 'What the server says went wrong is heard by its kind, whatever part of {Mench} it comes from. A kind that comes as often within a day as @ErrorsOfAKind says is named here.' },
     { handle: 'TestChainsNameTheirApp', name: 'Every chain says through which app it was written', cover: '🏷️', under: [['TestChain', 8]], bio: 'The {chains} of the last hour, each with the {app} it was written through.' },
     { handle: 'ErrorsOfAKind', name: 'Errors of a Kind in a Day', cover: 'far fa-server', under: [['ServerLimits', 10, '3']], bio: 'How often one and the same error may come within a day before {a test case} fails and {a task} is made of it.' },
-    // a company pays its invoices by itself, and says what stands on them beside its name (apps/5733853.js)
-    { handle: 'AutomaticBilling', name: 'Automatic {Billing}', cover: 'far fa-arrows-rotate', named: 'GenieBilling', under: [['PrivateValues']], bio: "Each month's {invoice} is charged to the cards of {a space} by itself. {A space} turns it on for itself in {Billing}, and off again whenever it likes." },
-    { handle: 'BillingDetails', name: '{Billing} Details', cover: 'far fa-address-card', named: 'GenieBilling', under: [['PrivateValues']], bio: 'What stands under the name of {a space} on its {invoices}: its address, its tax number. The value of {Billing} itself is what stands there under the name of whoever sends them.' },
-    { handle: 'CharactersOfBillingDetails', name: 'Characters of {Billing} Details', cover: 'far fa-money-check-dollar', named: 'BillingDetails', under: [['PaymentLimits', 14, '500']], bio: 'How long the address and the tax number that stand on {an invoice} may be.' },
-    { handle: 'DaysUntilChargedAgain', name: 'Days Until Charged Again', cover: 'far fa-money-check-dollar', under: [['PaymentLimits', 15, '3, 5, 7']], bio: 'How many days after its cards were refused {an invoice} of {Genie} is charged again, with automatic billing on. As many numbers, as many times: three, then five, then seven days later. After the last of them it waits to be paid by hand.' },
   ],
   /** @type {any[][]} */ links: [
   ],
@@ -67,10 +62,6 @@ module.exports = {
     // only an app with a view stands in a left menu
     { intent: 'ChooseYourMenu', was: 'An app can stand in a menu with', now: 'To be in a menu {an app} needs {a view}, something to open: {a connector}, {a skill} or {a loop} alone has none. {An app} can stand there with' },
     { handle: 'LeftMenu', was: 'its entries and its buttons, in order.', now: 'its entries and its buttons, in order. An entry is {an app} with {a view}, something to open: {a connector}, {a skill} or {a loop} alone is in no menu.' },
-    // automatic billing, and an invoice as a PDF (apps/5733853.js)
-    { intent: 'SeeWhatGenieCosts', was: 'Add several, and say in which order they are tried.', now: "Add several, and say in which order they are tried.\n- Turn automatic billing on, and each month's {invoice} is charged to your first card by itself, and to the next one where that is refused. Turn it off again whenever you like." },
-    { intent: 'SeeWhatGenieCosts', was: 'says what the month before came to, {listing} by {listing}.', now: 'says what the month before came to, {listing} by {listing}.\n- All of them stand in one list with what was paid, on which day and with which card. Each can be kept as a PDF, with your address and tax number on it.' },
-    { intent: 'InvoiceGenieOnceAMonthIsOver', by: '', was: 'and makes its {Genie} {invoices} once.', now: 'and makes its {Genie} {invoices} once. The {invoices} of {a space} that turned automatic billing on are then charged to its cards, once whoever manages the billing allowed it, and one that was refused is tried again some days later.' },
     // a message on WhatsApp that came as the site was updated (apps/3541686.messaging.js, missed)
     { handle: 'MessagesEveryAllSources', was: 'All {conversations}', now: 'Everyone' },
     // what the server does by itself is a loop (apps/6172865.kept.js): what each is for is said by its intent, and its work leads there
