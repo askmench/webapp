@@ -11,7 +11,7 @@
                  space still needs. Of it being taken back too
      goes        their name, handle, picture and description; how they sign in and are reached; where they are placed and what was noted of them; their passwords,
                  those they shared with a space too, their keys and connections; every intent they wrote, for a space as well, with the versions before it, the ones
-                 they took off themselves, and the answers AI models wrote to it; what they answered, liked and saved; and what they made or sent that nobody else has linked to, a file out of the bucket as well
+                 they took off themselves, what a connection wrote for them alone, and the answers AI models wrote to it; what they answered, liked and saved; and what they made or sent that nobody else has linked to, a file out of the bucket as well
      stays       what references an entity of the list @StaysWhenErased, and a link of a type on it: what was signed with somebody, what was paid
                  what others wrote, of them too. Where it named them it now names @Erased and their number
      in its way  what somebody has to settle first: an administrator, a space nobody else runs, a connection a space works with, a skill the site works by
@@ -71,9 +71,11 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, lent 
     const own = conns.filter(c => c.theirs && !c.spaces.length), read = [...[...others].filter(x => x[1]).map(x => x[0]), ...conns.filter(c => !own.includes(c)).map(c => c.id)], makers = [...ids, ...own.map(c => c.id)];
     const WORDS = `(p.id IS NOT NULL OR EXISTS (SELECT 1 FROM mench.chains v WHERE v.intent_in = c.id AND ${NODE('v')} AND v.value IS NOT NULL))`, KEPT = x => `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = ${x} AND k.entity_in = ANY($2::bigint[]))`;
 
+    // what they wrote, or a connection of theirs alone did; what is kept to such a connection; and what any connection wrote for nobody but them: a document it keeps in step, what an AI model read there for them
     const wrote = (await q(`SELECT c.id, p.id IS NOT NULL AS live, ${KEPT('c.id')} AS kept, EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = c.id AND l.type = ANY($3::bigint[]) AND l.entity_in = ANY($4::bigint[])) AS work
-      FROM mench.chains c LEFT JOIN mench.intents p ON p.id = c.id WHERE c.id IN (SELECT m.id FROM mench.chains m WHERE m.creator = ANY($1::bigint[]) AND m.type = ${INTENT} AND m.intent_in = m.id UNION SELECT o.intent_in FROM mench.chains o WHERE o.entity_in = ANY($5::bigint[]) AND o.type = ANY($3::bigint[]) AND o.intent_in IS NOT NULL)
-        AND ${WORDS} ORDER BY c.id`, [ids, stay, limits, read, own.map(c => c.id)])).map(r => ({ ...r, id: N(r.id) }));
+      FROM mench.chains c LEFT JOIN mench.intents p ON p.id = c.id WHERE c.id IN (SELECT m.id FROM mench.chains m WHERE m.creator = ANY($6::bigint[]) AND m.type = ${INTENT} AND m.intent_in = m.id UNION SELECT o.intent_in FROM mench.chains o WHERE o.entity_in = ANY($5::bigint[]) AND o.type = ANY($3::bigint[]) AND o.intent_in IS NOT NULL
+          UNION SELECT o.intent_in FROM mench.chains o JOIN mench.chains m ON m.id = o.intent_in AND m.creator = ANY($7::bigint[]) WHERE o.entity_in = ANY($1::bigint[]) AND o.type = ANY($3::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.chains x WHERE x.intent_in = o.intent_in AND x.type = ANY($3::bigint[]) AND x.entity_in <> ALL($1::bigint[])))
+        AND ${WORDS} ORDER BY c.id`, [ids, stay, limits, read, own.map(c => c.id), makers, conns.map(c => c.id)])).map(r => ({ ...r, id: N(r.id) }));
     const intents = wrote.filter(r => !r.kept), going = new Set(intents.map(r => r.id)), answers = [], ais = [...await models()].map(N);
     // what an AI model wrote to it, and the intents its answer is made of, as long as no other intent leads to those
     for (let from = [...going], n = 0; from.length && ais.length && n < 6; n++) {
