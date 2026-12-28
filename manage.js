@@ -71,6 +71,8 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
   /* ---------- the dropdowns: the ledger's lists, cut down to what this code can carry out ---------- */
   // Each is an entity under @Dropdowns that lists its entries. The page shows a dropdown under that entity's name and
   // picture, and in it the entries it has a use for, in the ledger's order. Names only: nothing here is private.
+  // A type of link (Report, Mute) wears the mark it is written with, which is no icon: in a dropdown it has the one that its place there says, the value of that link.
+  const iconIn = e => !/^[^\w\s]{1,2}[@#]$/.test(e.cover || '') ? e.cover : ICON.test(e.value || '') ? e.value : '';
   async function menus() {
     // entries this code wrote itself (Duplicate, Copy handle, Copy hashtag), found by the handles they were born with
     const out = {};
@@ -79,7 +81,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     for (const d of await under(DROPDOWNS)) {
       const key = WHERE[d.id];
       if (!key) continue;
-      out[key] = { id: d.id, name: d.name, cover: d.cover, items: (await under(d.id)).filter(e => DOES[e.id] || doesOf.has(Number(e.id))).map(e => ({ id: e.id, name: e.name, cover: /^[^\w\s]{1,2}[@#]$/.test(e.cover || '') ? '' : e.cover, does: DOES[e.id] || doesOf.get(Number(e.id)) })) };      // (a type of link wears its mark, which is no icon)
+      out[key] = { id: d.id, name: d.name, cover: d.cover, items: (await under(d.id)).filter(e => DOES[e.id] || doesOf.has(Number(e.id))).map(e => ({ id: e.id, name: e.name, cover: iconIn(e), does: DOES[e.id] || doesOf.get(Number(e.id)) })) };
     }
     // what can be done to many at once, for the bar that appears when rows are selected
     const named = new Map((await mench.entities(q, { id: Object.values(BULK_ALSO).flat().map(x => x[0]) }, 'id, name, cover')).map(r => [N(r.id), r]));

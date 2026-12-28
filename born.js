@@ -79,6 +79,8 @@ async function intentsOf(q, tags) {
 }
 /** an entity was written or renamed under this handle, or under any: it may be the one that was looked for @param {string} [handle] */
 const heard = handle => { if (handle) absent.delete(String(handle).replace(/^@/, '').toLowerCase()); else absent.clear(); };
+/** what new chains are about, as pulse.js tells it: [an entity, null, the handle it now has], or [an entity, an entity]. null: it may be any @param {[number, number | null, (string | null)?][] | null} about */
+const told = about => { if (!about) heard(); else for (const [, , handle] of about) if (handle) heard(handle); };
 /** the handles this server looked for since it started and the ledger holds no entity by (Test Cases says them) */
 const lacking = () => [...absent.keys()];
 /** a handle only an administrator gives an entity: every @SuperpowerOf…, since the code reads what stands under one as a
@@ -139,4 +141,4 @@ async function settle(q, { keys, apps = [] }) {
 // What was found is found again: after a merge, an entity born with a handle may be another one now
 function forget() { turn++; known.clear(); absent.clear(); }
 
-module.exports = { OWNER, BORN, IS, OWN, idsOf, idOf, typedOf, intentsOf, settle, forget, heard, lacking, kept, keep, heirOf, heirs };
+module.exports = { OWNER, BORN, IS, OWN, idsOf, idOf, typedOf, intentsOf, settle, forget, heard, told, lacking, kept, keep, heirOf, heirs };

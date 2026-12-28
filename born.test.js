@@ -26,6 +26,13 @@ function ledger(merged) {
   };
 }
 
+t('one the ledger holds no entity by is looked for again as soon as the pulse says that an entity of that name was written', async () => {
+  born.forget(); born.heirs.clear(); born.keep.lacks = true; let asked = 0, there = false; const q = async (sql, a) => { asked++; return there && /AS born, c\.id/.test(sql) && a[0].includes('@websitelogo') ? [{ id: 50, born: 'websitelogo', live: true }] : []; };
+  assert.ok(!(await born.idOf(q, 'WebsiteLogo'))); const once = asked; there = true;
+  assert.ok(!(await born.idOf(q, 'WebsiteLogo'))); assert.strictEqual(asked, once, 'it is asked for each time, though nothing was written');
+  born.told([[7, 50, null], [50, null, '@SomethingElse']]); assert.ok(!(await born.idOf(q, 'WebsiteLogo')), 'another entity was written');
+  born.told([[50, null, '@WebsiteLogo']]); assert.strictEqual(await born.idOf(q, 'WebsiteLogo'), 50); born.keep.lacks = false; born.forget();
+});
 t('a handle somebody typed is looked up by its birth too, and one nobody was born with is neither read for nor remembered', async () => {
   born.forget(); born.heirs.clear(); born.keep.lacks = true; const asked = [], l = ledger(true), q = async (sql, a) => { asked.push(sql); return l(sql, a); };
   assert.strictEqual(await born.typedOf(q, '@Loops'), 40); assert.strictEqual(await born.typedOf(q, 'Skill'), 20, 'one merged away leads to the one it became');
