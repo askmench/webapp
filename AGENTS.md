@@ -230,7 +230,7 @@ follows is only which rules there are, so that you know what to look for:
 - **Speak in words the ledger holds, and call each thing by one name** (`#SpeakInTheLedgersWords`): `#MakeEveryTextAnEntity`, `#CallThingsByOneName`, `#LetAReferenceDecideAndNeverAWord`, `#FindWhatIsThereBeforeMovingARule`, `#LeaveEnglishUnsaid`, `#ShowAnIntentAsItWasWritten`.
 - **Spend AI tokens with care, and only the member's own** (`#SpendAITokensWithCare`): `#LetMembersBringTheirOwnAI`, `#SpendNoTokenARuleCanSave`, `#WriteOnEachAnswerWhatItTook`, `#KeepOneEntityForOneModel`.
 - **Keep secrets secret, and every other setting on the ledger** (`#KeepSecretsSecret`): `#KeepTwoSettingsOnTheServer`, `#ShowAPrivateValueToNobodyElse`, `#NeverPutASecretInTheCode`, `#NeverShareTheDatabase`.
-- **Make every screen behave the same way, so what is learned once holds everywhere** (`#MakeEveryScreenBehaveTheSame`): `#ConfirmBeforeTakingAnythingBack`, `#CloseAWindowByItsX`, `#OpenOneWindowAtATime`, `#ShowOrganisationsSquareAndPeopleRound`, `#LetAListGoOnByItself`, `#GiveEveryAppOneKindOfAddress`.
+- **Make every screen behave the same way, so what is learned once holds everywhere** (`#MakeEveryScreenBehaveTheSame`): `#ConfirmBeforeTakingAnythingBack`, `#CloseAWindowByItsX`, `#OpenOneWindowAtATime`, `#ShowOrganisationsSquareAndPeopleRound`, `#LetAListGoOnByItself`, `#GiveEveryAppOneKindOfAddress`, `#PinOnlyAppsWithAView`.
 - **Keep the code small, plain and tested, so anyone can follow it** (`#KeepTheCodeSmallAndPlain`): `#MakeTheCodeAsSmallAsItCanBe`, `#NameAnAppsFilesByItsNumber`, `#AddNoFrameworkAndNoBuildStep`, `#TestEveryChangeBesideWhatItTests`, `#PushKnowingItIsLive`.
 
 ## How to
@@ -399,7 +399,8 @@ sheet nor the page writes one (`colors.test.js` fails where one is).
 
 Three things: an entity under `@apps` (laid in `tray.js`), whose description says what the app is, its entry in `APP_VIEWS` (`page/start.js`), and its
 handle in `DRAWN` (`apps/6287.js`): what this code has a page or a window for. Whether it is open is the ledger's to say. An app placed under another group of
-`@AppStoreGroups` than Live is closed to everyone, with all it does; one under a superpower is open to whoever was given it (`rights.js`). Then give the app its own files from the first day:
+`@AppStoreGroups` than Live is closed to everyone, with all it does; one under a superpower is open to whoever was given it (`rights.js`). Only an app with a view, a page
+of its own (`page` in `DRAWN`), can stand in a left menu (`hasView`, `server.js`): a connector, a skill or a loop alone cannot. Then give the app its own files from the first day:
 
 1. Start the server once so the entity is written, and read its id (`GET /api/apps` on mench.com after the
    deploy; on a development copy the id differs, so use mench.com's).

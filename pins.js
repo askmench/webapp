@@ -11,8 +11,9 @@
        its value                the app that opens it, by its number (@44348), which no rename changes
 
    Which apps open on an intent or an entity, and at which address, is the App Store's to say (apps/6287.js opensOn). Where the app
-   is gone, or not open to the reader, the entry leads to the page of the intent or the entity itself. (What a member pins with no
-   app is a link between the two, in every menu of theirs: server.js pinsOf.) */
+   is gone, or not open to the reader, the entry leads to the page of the intent or the entity itself; but where that is an app with no
+   view (a connector, a skill, a loop), which stands in no menu by itself (leftmenu.js viewless). (What a member pins with no app is a
+   link between the two, in every menu of theirs: server.js pinsOf.) */
 const Sx = require('./say');
 const { opens } = require('./rights');
 const { INCLUDE, PIN, VOID } = require('./ids');
@@ -29,10 +30,11 @@ const same = (/** @type {Pin} */ a, /** @type {Pin} */ b) => a.kind === b.kind &
  * entities    the entities of these ids: [{ id, handle, name, cover }]
  * fit        whether an app has something to show of an intent or an entity: (app, kind, id, me) => boolean
  * led        where entities that were merged into others are now: ids => Map(id → id)
+ * viewless   which of these entities, or intents, are apps with no view: (kind, ids) => Set(id)
  * @param {{ q: Mench.Query, pub: any, opensOn: () => Promise<Map<number, any>>, find: (kind: string, name: string, me: any) => Promise<any>, intents: (ids: number[], me: any) => Promise<any[]>,
- *   entities: (ids: number[]) => Promise<any[]>, fit: (app: any, kind: string, id: number, me: any) => Promise<boolean>, led?: (ids: number[]) => Promise<Map<number, number>> }} at
+ *   entities: (ids: number[]) => Promise<any[]>, fit: (app: any, kind: string, id: number, me: any) => Promise<boolean>, led?: (ids: number[]) => Promise<Map<number, number>>, viewless?: (kind: 'entity' | 'intent', ids: number[]) => Promise<Set<number>> }} at
  */
-module.exports = ({ q, pub, opensOn, find, intents: intentsOf, entities: entitiesOf, fit, led = async () => new Map() }) => {
+module.exports = ({ q, pub, opensOn, find, intents: intentsOf, entities: entitiesOf, fit, led = async () => new Map(), viewless = async () => new Set() }) => {
   const open = (/** @type {any} */ a, /** @type {any} */ me) => me === 'all' || ((!a.members || !!me) && (!a.gated || opens(me, a.gated)));
 
   /** what stands so under a menu, in its order @param {Mench.Query} run @param {number} menu @returns {Promise<Pin[]>} */
@@ -46,9 +48,9 @@ module.exports = ({ q, pub, opensOn, find, intents: intentsOf, entities: entitie
     if (!rows.length) return [];
     const ids = (/** @type {string} */ kind) => [...new Set(rows.filter(r => r.kind === kind).map(r => r.of))], intents = ids('intent'), entities = ids('entity'), apps = await opensOn();
     const at = { intent: new Map((intents.length ? await intentsOf(intents, me === 'all' ? null : me) : []).map(p => [N(p.id), p])), entity: new Map((entities.length ? await entitiesOf(entities) : []).map(u => [N(u.id), u])) };
-    const gone = rows.map(r => r.app).filter(id => id && !apps.has(id)), into = gone.length ? await led(gone) : new Map();
+    const gone = rows.map(r => r.app).filter(id => id && !apps.has(id)), into = gone.length ? await led(gone) : new Map(), bare = { intent: await viewless('intent', intents), entity: await viewless('entity', entities) };
     return rows.flatMap(r => {
-      const t = at[r.kind].get(r.of), a = apps.get(r.app) || apps.get(into.get(r.app)), to = a && open(a, me) ? a.on[r.kind] : ''; if (!t) return [];
+      const t = at[r.kind].get(r.of), a = apps.get(r.app) || apps.get(into.get(r.app)), to = a && open(a, me) ? a.on[r.kind] : ''; if (!t || (!to && bare[r.kind].has(r.of))) return [];
       const name = r.kind === 'intent' ? t.hashtag : t.handle, own = r.kind === 'intent' ? '#' : '@';
       return [{ pin: r.kind, born: '', handle: r.kind === 'entity' ? t.handle : '', hashtag: r.kind === 'intent' ? t.hashtag : undefined, name: r.kind === 'entity' ? t.name : own + name, num: r.num ?? undefined,
         ...(to ? { app: a.handle, by: a.name, cover: a.cover, href: to.replace('{' + r.kind + '}', name), members: a.members || undefined, gated: a.gated || undefined } : { cover: t.cover || '', href: r.kind === 'entity' ? '/@' + name : '/' + name }) }];
