@@ -5,8 +5,8 @@
 //
 // Ten things are changed on Mench, one after the other, each as a member changes it by hand: a name, a sentence, the order of a menu, a picture, a number, a color, who may do a thing, a
 // rule, how often a loop runs, and an app that did not exist. Each time the site has to say, draw or do the new thing within half a minute, while the same server runs on; then it is
-// changed back, and the site has to follow that too. One that does not is a thing the code still holds itself. GitHub runs it every night on the file mench.com gives out that day
-// (.github/workflows/proof.yml), so a new Mench is started and used once a day as well.
+// changed back, and the site has to follow that too. One that does not is a thing the code still holds itself. GitHub runs it after every push whose tests
+// pass, on the file mench.com then gives out (.github/workflows/proof.yml), so a new Mench is started and used each time as well.
 'use strict';
 const WAIT = 30000, sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -15,7 +15,8 @@ const WAIT = 30000, sleep = ms => new Promise(r => setTimeout(r, ms));
      change   changes it, and gives back what changes it back
      shows    asks the site: true once it follows */
 const ten = x => {
-  const words = async () => { const t = await x.page('/words.js'); return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); };      // what a page is handed of Mench (web/index.html)
+  // what a page is handed of Mench, as a browser asks for it: the page says which words are the words of now (web/index.html)
+  const words = async () => { const at = /"(\/words\.js\?v=[^"]+)"/.exec(await x.page('/tasks')); if (!at) throw new Error('a page names no words'); const t = await x.page(at[1]); return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); };
   const now = async handle => { const r = await x.get('/api/entity/' + encodeURIComponent(handle)); return r.moved || r.handle || handle; };      // what is born with this handle goes by another today, where somebody renamed it
   const entity = async handle => { const r = await x.get('/api/manage/entity/' + encodeURIComponent(await now(handle))); if (!r.entity) throw new Error('@' + handle + ' is not on this Mench'); return r.entity; };
   // (what is refused was not changed, or not read: the site is not to blame for it)

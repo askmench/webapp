@@ -1,18 +1,21 @@
-# A new Mench is started every night from the file mench.com gives out that day, and ten things are changed on it: a name, a sentence, the order of a menu, a
+# After every push whose tests pass, a new Mench is started from the file mench.com then gives out, and ten things are changed on it: a name, a sentence, the order of a menu, a
 # picture, a number, a color, who may do a thing, a rule, how often a loop runs, and an app that did not exist. The site has to follow each of them, and as it is
 # changed back, while the same server runs on: what Mench is made of stands on Mench, and not in this code (tools/proof.js).
 # What Mench is, in full: https://mench.com/about
 name: proof
 on:
-  schedule:
-    - cron: '17 10 * * *'
   workflow_dispatch:
+  workflow_run:
+    workflows: [tests]
+    types: [completed]
+    branches: [main]
 permissions:
   contents: read
 concurrency:
   group: proof-${{ github.ref }}
 jobs:
   proof:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -25,16 +28,20 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgres://postgres:scratch@127.0.0.1:5432/mench_new
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.COMMIT }}
       - uses: actions/setup-node@v6
         with:
           node-version: 26          # the version the live site runs on
           cache: npm
       - run: npm ci
-      - name: load what mench.com gives out today
+      - name: load what mench.com gives out, once it runs this code      # (the first lines of the file say of which build it is; after three minutes the one that is there is taken)
         run: |
-          curl -fsS --retry 3 -o /tmp/mench.sql https://mench.com/fork.sql
+          for i in $(seq 1 18); do curl -fsS https://mench.com/fork.sql 2>/dev/null | head -c 2000 | grep -q "from build ${COMMIT:0:7}" && break; sleep 10; done
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 10 -o /tmp/mench.sql https://mench.com/fork.sql
           sed -n '1,5p' /tmp/mench.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f /tmp/mench.sql > /dev/null
       - name: start it as a host does, where nothing stands in for what is not there      # (on a developer's machine, as below, a test's own numbers do)
