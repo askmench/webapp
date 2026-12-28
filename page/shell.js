@@ -300,7 +300,7 @@
     $('intentbtn').setAttribute('aria-label', bigName);
     $('intentbtn').title = ME ? bigName + ' (N)' : '';      // the key that does the same
     $('intentbtn').hidden = (!ME && name === 'login') || !big;
-    document.body.classList.toggle('bare', name === 'login' && !ME);      // the sign-in page stands alone: no menu, no tabs
+    document.body.classList.toggle('bare', (name === 'login' && !ME) || name === 'yourstay');      // the sign-in page stands alone, and so does the page of a guest: no menu, no tabs
     let ub = $('memberbtn');                                   // the second button: a new entity, in a window
     // The New Entity button is every signed-in member's. An app the ledger places under a superpower is its holders' alone.
     const second = button('admin'), makes = !!ME && !!second && opensTo(second);
