@@ -58,13 +58,6 @@ module.exports = {
     { handle: 'AddressOfTheServer', name: 'Address of the Server', cover: 'far fa-server', under: [['MENCHPlatform', 62, '216.24.57.1']], bio: "The number the A record of somebody's own {domain} leads to, so that the {domain} opens here. It is {Render}'s, one for every {site} {Render} serves." },
     { handle: 'WebsiteLogo', name: 'Website Logo', cover: 'far fa-circle-half-stroke', under: [['WebsiteSettings', 2], [ID.FORM_SETTINGS], [ID.DATA_URL]], bio: "The logo of {a site}: at its top, in a browser's tab and on a phone. A square picture. {A site} with none wears the picture of its own {entity}." },
     { handle: 'QuickReactions', name: 'Quick Reactions', cover: 'far fa-face-smile', under: [['MessagesMenus', 14]], bio: 'The emoji offered first to whoever reacts to {a message}. Place another here, or take one out.' },
-    // a folder of Google Drive whose documents Knowledge keeps in step (apps/20144.folder.js)
-    { handle: 'FolderAddress', name: 'Folder Address', cover: 'far fa-folder', under: [['PMSCredentials', 23], ['PrivateValues']], bio: 'The address of a folder, as the browser shows it while it is open: what is in it is kept in step in {Knowledge}. With one, {Google} asks you to let {Mench} read your Drive, since it lets nobody ask for one folder alone. {A private value}, like every other answer.' },
-    { handle: 'SecondsAFileMayTakeToRead', name: 'Seconds a File May Take to Read', cover: 'far fa-book-open', under: [['KnowledgeLimits', 44, '20']], bio: 'How long the server works at taking the words out of a file that lies at a service {a member} connected. One that takes longer is not read.' },
-    { handle: 'LargestFileUnpackedInMB', name: 'Largest File Unpacked in MB', cover: 'far fa-book-open', under: [['KnowledgeLimits', 45, '60']], bio: 'How much a file may hold once it is unpacked, for the server to read it.' },
-    { handle: 'LargestFileOfAFolderInMB', name: 'Largest File of a Folder in MB', cover: 'far fa-book-open', under: [['KnowledgeLimits', 46, '15']], bio: 'How large a file may be that is read from a folder of {Google Drive}.' },
-    { handle: 'FoldersOfADriveLookedIn', name: 'Folders of a Drive Looked In', cover: 'far fa-book-open', under: [['KnowledgeLimits', 47, '300']], bio: 'How many folders inside a folder of {Google Drive} are looked in for documents.' },
-    { handle: 'MinutesBetweenLooksAtAFolder', name: 'Minutes Between Looks at a Folder', cover: 'far fa-book-open', under: [['KnowledgeLimits', 48, '5']], bio: 'How long after a look at a folder of {Google Drive} the next one is, to see whether something in it changed.' },
     // the pictures other companies serve, copied into the site's own storage (pictures.js)
     { handle: 'PicturesFromElsewhere', name: 'Pictures From Elsewhere', cover: 'far fa-images', under: [['MENCHPlatform', 60]], bio: 'The companies whose pictures are copied into the storage of the {site}, so that nobody who looks at one is sent there, and it stays when it is taken down there. Each stands here with its addresses. Place another here, and its pictures are copied too.' },
     { handle: 'JobPictures', name: 'Copy Pictures Here', cover: 'far fa-image', under: [['BackgroundJobs', 23]], bio: 'The work of the {loop} #KeepThePicturesWeShow.' },
@@ -76,20 +69,10 @@ module.exports = {
     ...[[ID.REPLY, '4'], ['Reposted', '4'], [ID.WARNING, '3'], [ID.LIKE, '3'], [ID.SAVE, '3'], [ID.START, '2'], [ID.WENT, '2'], [ID.SEEN_INTENT, '1']].map(([type, worth], i) => ['WhatMakesAnIntentTrend', type, i + 1, worth]),
     ['WebsiteLogo', ID.MENCH, 1, 'https://s3foundation.s3.us-west-2.amazonaws.com/m/4aa0197da4c63ff0d11c63e070d5c86750f8036c1e589655b9c2cf273b4155fd.png'],
     ...['ThumbsUp', 'RedHeart', 'FaceWithTearsOfJoy', 'FaceWithOpenMouth', 'CryingFace', 'FoldedHands'].map((name, i) => ['QuickReactions', 'Emoji' + name, i + 1]),
-    ['GoogleDrive', 'FolderAddress', 5, 'Address of a folder\nOpen the folder and copy the address from your browser. What is written in it, and in the folders in it, can then be kept in {step} in {Knowledge}: documents, spreadsheets, presentations, PDFs, texts.'],
     ['PicturesFromElsewhere', 'Cloudinary', 1, 'res.cloudinary.com'], ['PicturesFromElsewhere', 'Google', 2, 'google.com gstatic.com googleusercontent.com'],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    // a folder of Google Drive, a spreadsheet and a presentation as knowledge (apps/20144.folder.js, apps/7694820.browser.js)
-    { handle: 'KnowledgeSources', was: 'A PDF, a Word file, a text file or a web address becomes', now: 'A PDF, a file of Word, Excel or PowerPoint, a text file or a web address becomes' },
-    { handle: 'KnowledgeSources', was: 'The documents of a GitHub repository you connected stay in step by themselves.', now: 'The documents of {a GitHub} {repository} or of a folder of {Google Drive} you connected stay in step by themselves.' },
-    { handle: 'GoogleDrive', was: 'Files and documents. A spreadsheet', now: 'Files and documents. What is in a folder you choose is kept in step in {Knowledge}. A spreadsheet' },
-    { handle: 'FilesFollowedOfARepository', was: 'How many files of a repository are kept in step.', now: 'How many files of {a repository}, or of a folder, are kept in step.' },
-    { intent: 'TurnFilesIntoContext', was: 'Add a PDF, a Word file, a text file or a web page, and it becomes', now: 'Add a PDF, a file of Word, Excel or PowerPoint, a text file or a web page, and it becomes' },
-    { intent: 'TurnFilesIntoContext', was: '- The documents of a GitHub repository you connected can be kept in step.', now: '- The documents of {a GitHub} {repository} or of a folder of {Google Drive} you connected can be kept in step.' },
-    { intent: 'TurnFilesIntoContext', was: '- A scan, a spreadsheet and a presentation cannot be read yet.', now: '- A scan cannot be read: it holds pictures of pages, and no words.' },
-    { intent: 'ReadAgainWhatChangedInARepository', by: '', was: 'Each repository somebody added to their knowledge is asked whether it changed.', now: 'Each {repository} and each folder somebody added to their knowledge is asked whether it changed.' },
     // only an app with a view stands in a left menu
     { intent: 'ChooseYourMenu', was: 'An app can stand in a menu with', now: 'To be in a menu {an app} needs {a view}, something to open: {a connector}, {a skill} or {a loop} alone has none. {An app} can stand there with' },
     { handle: 'LeftMenu', was: 'its entries and its buttons, in order.', now: 'its entries and its buttons, in order. An entry is {an app} with {a view}, something to open: {a connector}, {a skill} or {a loop} alone is in no menu.' },

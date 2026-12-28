@@ -26,6 +26,7 @@
     return '<form class="agnew kspre" data-ksfollow novalidate><h2 class="sec"><span>' + esc(p.name) + '</span></h2>'
       + fl('ksunder', Tx('SayWhatToKeep', "What to keep"), '<select class="field" id="ksunder" name="under">' + p.folders.map(f => '<option value="' + esc(f.under) + '"' + (f.under === p.under ? ' selected' : '') + '>' + esc(said(f)) + '</option>').join('') + '</select>',
         (p.whole ? Hx('SayWhatIsWrittenInItDocumentsSheetsAndPresentat4tac', "What is written in it: {documents}, {sheets} and {presentations}, PDFs, files of Word, Excel and PowerPoint, texts. No scan, picture or video.") : Hx('SayItsTextFilesREADMEFilesAndDocumentationNotIt7wi4', "Its text files: README files and documentation, not its code.")) + ' ' + Hx('SayOfWhatDoesNotFitAnAnswerIsToldThePartsThatSh1s9z', "Of what does not fit, an answer is told the parts that share words with what is asked."))
+      + (p.cut && p.whole ? '<p class="hint">' + Hx('SayItHoldsMoreFoldersThanAreLookedInSoNotEveryD859m', "It holds more folders than are looked in, so not every document is counted here. Connect the folder you need by its own address.") + '</p>' : '')
       + ctxAbout(d.abouts, p.about) + ksWho(p, d) + (p.open ? '' : '<p class="hint">' + icon('lock') + ' ' + Hx('SayItIsPrivateAtWhoeverMayReadItHereReadsItsWor8wqu', "It is private at {}. Whoever may read it here reads its words.", esc(p.service)) + '</p>')
       + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button type="button" class="btn line" data-kscancel>' + Hx('SayCancel', "Cancel") + '</button><button class="btn">' + Hx('SayAddIt', "Add it") + '</button></div></form>';
   }
@@ -81,7 +82,7 @@
   document.addEventListener('change', async e => {
     const repo = e.target && e.target.id === 'ksrepo' && e.target.value ? e.target : null;
     if (repo && ks.data && !ks.busy) { const to = repo.value; ks.said = ''; ks.busy = Tx('SayReading9m0g', "Reading {}", repo.selectedOptions[0].textContent); await ksAgain();
-      const r = await ksSend({ do: 'holds', repository: to }); ks.busy = ''; if (!r.ok) ks.said = r.error; else ks.pre = { repository: r.repository, name: r.name, open: r.open, whole: r.whole, service: r.service, folders: r.folders, under: '', who: '1' }; return ksAgain(); }
+      const r = await ksSend({ do: 'holds', repository: to }); ks.busy = ''; if (!r.ok) ks.said = r.error; else ks.pre = { repository: r.repository, name: r.name, open: r.open, whole: r.whole, cut: r.cut, service: r.service, folders: r.folders, under: '', who: '1' }; return ksAgain(); }
     const inp = e.target && e.target.id === 'ksfile' ? e.target : null, file = inp && inp.files && inp.files[0]; if (!file || !ks.data || ks.busy) return;
     ks.said = ''; ks.busy = Tx('SayReading9m0g', "Reading {}", file.name); await ksAgain();
     let got = null;

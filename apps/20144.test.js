@@ -14,7 +14,7 @@ const all = async (a, client, since) => { const out = []; for await (const l of 
 (async () => {
   await test('it asks for an application of the member’s own and the address of a spreadsheet, and only ever reads', () => {
     const { a } = google(); assert.deepStrictEqual(a.asks.map(x => x.born), ['ClientID', 'ClientSecret', 'SpreadsheetAddress', 'SpreadsheetTab', 'FolderAddress']); assert.strictEqual(a.looksRight(CREDS), ''); assert.ok(a.looksRight({ ...CREDS, sheet: 'https://docs.google.com/document/d/1AbC' })); assert.strictEqual(drive.sheetOf(SHEET), '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789');
-    assert.ok(/spreadsheets\.readonly/.test(a.signin.url(CREDS, 'https://x/back', 's'))); assert.deepStrictEqual([a.kinds.map(k => k.born), a.sends, a.backFor], [['PMSTransactions', 'PMSFolders'], undefined, 'sheet']);
+    assert.ok(/spreadsheets\.readonly/.test(a.signin.url(CREDS, 'https://x/back', 's'))); assert.deepStrictEqual([a.kinds.map(k => [k.born, k.answer]), a.sends, a.backFor], [[['PMSTransactions', 'sheet'], ['PMSFolders', 'folder']], undefined, 'sheet']);
   });
   await test('days and amounts are read as a cell holds them', () => {
     assert.deepStrictEqual([46384, '2026-12-28', '12/28/2026', '13/40/2026', 'soon', '', 7].map(drive.dayOf), ['2026-12-28', '2026-12-28', '2026-12-28', '', '', '', '']); assert.deepStrictEqual([1204.5, '$1,204.50', '(35.00)', '-35', '−35.10', 'x', ''].map(drive.centsOf), [120450, 120450, -3500, -3500, -3510, 0, 0]);

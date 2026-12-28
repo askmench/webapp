@@ -507,7 +507,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const company = on ? { id: on.company } : await companyFor(me, at, body.company);      // whom it imports for: asked before anything is tried or written
     if (!pms.adapter) { const kept = await keep(site, me, at, pms, name, creds, company); return { ...kept, ...(await review(site, me, at, pms, kept, company, creds, body)) }; }
     // what it may do with each kind its app holds: said with the rest, before anything is tried. A kind not named is none
-    const given = optionsOf(at).size === 3 ? await wanted(at, pms, body.permissions, true) : new Map();
+    const given = optionsOf(at).size === 3 ? await wanted(at, pms, body.permissions, true, creds) : new Map();
     if (pms.adapter.signin && !pms.adapter.signin.some) return signinStart(site, me, at, pms, name, creds, company, body, given, on);
     const wrong = pms.adapter.looksRight(creds);
     if (wrong) throw new Say(wrong);
@@ -1017,10 +1017,12 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     return out;
   }
-  // What a member asks for, read: { a kind's handle: 'none' | 'read' | 'write' } → Map(born → perm). With `every`, a kind not named is none.
-  async function wanted(at, pms, set, every = false) {
+  // What a member asks for, read: { a kind's handle: 'none' | 'read' | 'write' } → Map(born → perm). With `every`, a kind not named is none. With `creds`, what was typed, so is one that hangs on an answer
+  // (`answer`) that was not given: nothing of it is there to read
+  async function wanted(at, pms, set, every = false, creds = null) {
     const kinds = offers(pms.adapter), named = await kindsNamed(at), out = new Map(), typed = set && typeof set === 'object' ? Object.entries(set).slice(0, 80).map(([k, v]) => [String(k).replace(/^@/, '').toLowerCase(), String(v || '').toLowerCase()]) : [];
     for (const k of kinds) {
+      if (creds && k.answer && creds[k.answer] === undefined) { out.set(k.born, 'none'); continue; }
       const u = named.find(x => x.born === k.born.toLowerCase()), hit = typed.find(([h]) => h === k.born.toLowerCase() || (u && h === String(u.handle).toLowerCase()));
       if (!hit) { if (every) out.set(k.born, 'none'); continue; }
       if (!PERMS.includes(hit[1])) throw new Say(Sx('SaySayWhatItMayDoWithNoneReadOrReadAndWrite2nm7', "Say what it may do with {}: none, read, or read and write", u ? u.name || u.handle : k.born));
