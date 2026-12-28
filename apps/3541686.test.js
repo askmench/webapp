@@ -168,7 +168,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
       { intent: 101, kind: 51, source: 7, act: '1700000400:0', done: false },      // a review of listing 32, Genie off
       { intent: 102, kind: 50, source: 7, act: '1700000300:0', done: false },      // about no property
       { intent: 103, kind: 52, source: 7, act: '1700000200:0', done: false },      // an email: about no listing by its kind, kept
-      { intent: 104, kind: 50, source: 7, began: null, act: null, done: false },                // one intent as first brought in, about listing 32
+      { intent: 104, kind: 50, source: 7, began: null, act: null, done: false },                // one intent for the whole, as it came in before threads: no thread of the inbox
       { intent: 105, kind: 50, source: 7, began: null, act: null, done: false },                // and one about listing 31
     ];
     const q = async (sql) => {
@@ -184,7 +184,6 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     let r = await inbox.list(site, me, {});
     assert.deepStrictEqual(r.threads.map(t => t.tag), ['T100', 'T103'], 'the conversation about a Genie property, and the email; not the review of the other property, nor the one about none');
     assert.strictEqual(r.pending, 2);
-    assert.strictEqual(r.sources[0].old, 1, 'of those still one intent, only the one about a Genie property is counted');
     assert.deepStrictEqual(r.listings.map(l => l.handle), ['S0000000000000a', 'none']);
     assert.strictEqual(await inbox.pending(me), 2);
     // while the listings are still being read: none of the property management system's conversations, and no number for the menu

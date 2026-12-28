@@ -2577,8 +2577,6 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .inst button + button { border-left: 1px solid var(--line); }
 .inst button[aria-pressed="true"] { background: var(--ink); color: var(--bg); font-weight: 600; }
 .inst button b { font-weight: 600; font-size: 12px; opacity: .8; }
-.inold { margin: 0; padding: 2px 12px 8px; }
-.inold .ic { width: 12px; height: 12px; vertical-align: -1px; }
 .chats li.inrow { position: relative; }
 .chats li.inrow a { padding-right: 50px; }
 .insrc { width: 40px; height: 40px; border-radius: 50%; background: var(--soft); display: inline-grid; place-items: center; font-size: 18px; flex: none; }
@@ -2592,7 +2590,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .indone.on { color: var(--green); border-color: var(--green); }
 .indone.on:hover { color: var(--ink); border-color: var(--line); background: var(--hover); }
 .indone[disabled] { opacity: .4; cursor: default; }
-.mcols.f2 .inbar, .mcols.f2 .inold, .mcols.f2 .indone { display: none; }
+.mcols.f2 .inbar, .mcols.f2 .indone { display: none; }
 .inhead > div { flex: 1; }
 .indoneb { flex: none; gap: 6px; background: var(--green); color: #fff; }
 .indoneb.line { background: none; color: var(--green); border-color: var(--green); }

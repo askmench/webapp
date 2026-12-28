@@ -106,7 +106,6 @@
     const box = msgSide.box || {}, sources = box.sources || [], src = chatState.source, asks = src === '~requests';
     const asksBar = !box.requests && !asks ? '' : '<button type="button" class="chatasks" data-chatasks aria-pressed="' + asks + '">' + pic('MessageRequests', 'comment') + '<span>' + (asks ? Hx('SayBackToYourMessages', "Back to your {messages}") : esc(W('MessageRequests'))) + '</span>' + (asks ? '' : '<b>' + box.requests + '</b>') + '</button>';
     if (asks) return asksBar;
-    const old = sources.filter(x => x.old > 0 && (src === '' || src === x.handle));
     const opt = (v, now, label) => '<option value="' + esc(v) + '"' + (v === now ? ' selected' : '') + '>' + label + '</option>';
     const count = { pending: box.pending || 0, done: box.done || 0, all: (box.pending || 0) + (box.done || 0), snoozed: box.snoozed || 0 }, f = inFilters(), mk = box.marks || {};
     const status = '<span class="inst" role="group" aria-label="' + esc(W('MessagesStatus')) + '">' + menuPairs('MessagesStatus').map(([v, name]) => '<button type="button" data-instate="' + v + '" aria-pressed="' + (chatState.status === v) + '" title="' + n(count[v]) + '">' + name + (v !== 'all' && count[v] ? ' <b>' + shortNum(count[v]) + '</b>' : '') + '</button>').join('') + '</span>';
@@ -137,8 +136,7 @@
       + '<button type="button" class="btn line small" data-inpickmode aria-pressed="' + !!chatState.pick + '" title="' + Hx('SaySelect', "Select") + '" aria-label="' + Hx('SaySelect', "Select") + '">' + icon('square-check') + '</button></div>';
     return '<div class="inbar">' + status + '</div>'
       + (box.waiting ? '<p class="hint inwait">' + icon('clock-rotate-left') + ' ' + Hx('SayReadingWhichListingsGenieIsOnForTheirConvers05uu', "Reading which {listings} {Genie} is on for: their {conversations} show here once it is read.") + '</p>' : '')
-      + tools + panel + said + pickBar + asksBar
-      + (old.length && chatState.status !== 'done' ? '<p class="hint inold">' + icon('clock-rotate-left') + ' ' + Hx('SayAreStillOneIntentEachAsTheyWereFirstBroughtI39tx', "{} are still one {intent} each, as they were first brought in. Press {[Update]} on the {connection} in {} and each becomes a thread here.", (old.map(x => Hx('SayOf0d97', "{} of {}", '<b>' + n(x.old) + '</b>', esc(x.name))).join(', ')), '<a class="u" href="' + urlOf('pms') + '">' + (esc(W('PMSImporter'))) + '</a>') + '</p>' : '');
+      + tools + panel + said + pickBar + asksBar;
   }
   // the whole left column's content: the form to start a chat, the tools, and the list
   function chatList(box, at) {

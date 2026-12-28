@@ -191,8 +191,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     return all ? all.filter(t => t.genie && (!source || t.via.includes(source.handle))) : null;
   }
 
-  // Every thread a member reads, newest first: [{ intent, source, kind, last, tail, done }], and how many each source still
-  // holds in the one-intent form of before threads (`old`). Read from the links alone, nothing opened; kept five seconds for
+  // Every thread a member reads, newest first: [{ intent, source, kind, last, tail, done }]. Read from the links alone, nothing opened; kept five seconds for
   // a member, since a page of the inbox, its counts and a thread opened from it each ask for it.
   const kept = new Map(), building = new Map();
   async function index(me) {
@@ -204,7 +203,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     return work;
   }
   async function build(me) {
-    const at = await engine.ids(), sources = await pms.readable(me), out = { at: now(), sources, rows: [], old: new Map(), ready: !!(at.ready && at.done) };
+    const at = await engine.ids(), sources = await pms.readable(me), out = { at: now(), sources, rows: [], ready: !!(at.ready && at.done) };
     if (!out.ready || !sources.length) { kept.set(me.id, out); return out; }
     const conns = sources.map(s => s.id), trusted = [...new Set(sources.flatMap(s => [s.id, ...s.kin]))], kinds = threadKinds.map(k => at.kind.get(k)).filter(Boolean), kindOf = new Map(threadKinds.map(k => [at.kind.get(k), k]));
     const rows = await q(`SELECT l.intent_in AS intent, l.entity_in AS kind,
@@ -216,19 +215,18 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL AND l.creator = ANY($5::bigint[])
         AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = l.intent_in AND x.entity_in = $8 AND x.type = $2 AND x.entity_out IS NULL AND x.intent_out IS NULL)`,
       [kinds, MENTION, ONLY, conns, trusted, at.field.get('MessageAt') || 0, at.done, at.field.get('PartNumber') || 0]);
-    const old = [];
     for (const r of rows) {
       const source = N(r.source); if (!source) continue;                              // limited to a connection this member does not read
-      if (!r.began) { old.push({ intent: N(r.intent), source, kind: kindOf.get(N(r.kind)) || '' }); continue; }   // one intent for the whole conversation, as it was brought in before threads: it becomes a thread at its connection's next update
+      if (!r.began) continue;      // one intent for the whole conversation, as it came in before threads. Those left are the ones their app lists no more: each stands at its listing and its booking, and is a thread again once somebody writes in it
       const began = N(String(r.began).split('.')[0]) || 0, [last, tail] = String(r.act || '').split(':').map(N);
       out.rows.push({ intent: N(r.intent), source, kind: kindOf.get(N(r.kind)) || '', began, last: Math.max(began, last || 0), tail: last >= began && tail || N(r.intent), done: !!r.done });
     }
     out.rows.sort((a, b) => b.last - a.last || b.intent - a.intent);
     // the property each thread is about, then only what Genie is on for (see aboutListing)
-    if (out.rows.length || old.length) {
-      const all = [...out.rows, ...old], byIntent = new Map(all.map(r => [r.intent, r]));
+    if (out.rows.length) {
+      const byIntent = new Map(out.rows.map(r => [r.intent, r]));
       for (const l of await q(`SELECT l.intent_in AS intent, l.entity_in AS u FROM mench.links l JOIN mench.links k ON k.entity_in = $3 AND k.entity_out = l.entity_in AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL
-          WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NULL ORDER BY l.id`, [all.map(r => r.intent), MENTION, N(at.kind.get('Listings')) || 0])) {
+          WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NULL ORDER BY l.id`, [out.rows.map(r => r.intent), MENTION, N(at.kind.get('Listings')) || 0])) {
         const r = byIntent.get(N(l.intent)); if (r && !r.listing) r.listing = N(l.u);
       }
     }
@@ -236,9 +234,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       const on = await genie(me), keep = r => !aboutListing.has(r.kind) || (!!on && !!r.listing && on.has(r.listing));
       if (!on) out.waiting = true;                                                      // which properties Genie is on for is still being read: none of theirs is listed meanwhile
       out.rows = out.rows.filter(keep);
-      for (let i = old.length - 1; i >= 0; i--) if (!keep(old[i])) old.splice(i, 1);
     }
-    for (const r of old) out.old.set(r.source, (out.old.get(r.source) || 0) + 1);
     await marksOf(me, sources, out.rows);
     await settle(at, sources, out.rows); out.rows.sort((a, b) => b.last - a.last || b.intent - a.intent);
     // the property each thread is about: the listing its first intent names, read from the links alone, with its title as the
@@ -300,7 +296,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     // who each thread is given to: the team entities its connections brought in, by name
     const given = ix.rows.some(r => r.assigned) || assignee ? await staffOf(me, null, 3000) : null, staffName = new Map((given || []).map(t => [N(t.id), t]));
     const wantWho = String(assignee || '').replace(/^@/, '').toLowerCase(), whoOf = r => r.assigned ? staffName.get(r.assigned) || null : null;
-    const sources = [...KINDS.map(k => ({ handle: '~' + k, own: true, kin: true, ...counts.get('~' + k) })).filter(x => x.pending + x.done), ...ix.sources.map(s => ({ ...sourceSaid(s), ...counts.get(s.id), old: ix.old.get(s.id) || 0 }))], requests = mine.filter(r => r.request).length || undefined;
+    const sources = [...KINDS.map(k => ({ handle: '~' + k, own: true, kin: true, ...counts.get('~' + k) })).filter(x => x.pending + x.done), ...ix.sources.map(s => ({ ...sourceSaid(s), ...counts.get(s.id) }))], requests = mine.filter(r => r.request).length || undefined;
     const lists = ix.listings || new Map(), kindNames = ix.kinds || new Map();
     if (want && !one && !asks && !KINDS.includes(kin.slice(1))) return { ok: true, sources, threads: [], more: '', pending: 0, done: 0, matching: 0, groups: [], listings: [], kinds: [], requests };
     // each filter, apart, so that a choice can be counted with the others as they are
