@@ -68,7 +68,7 @@ const BORN = { app: 'GenieAI', asked: 'GenieAsked', intent: 'GenieIntent', skill
   good: 'GenieDraftWasGood', bad: 'GenieDraftWasNotGood', asks: 'GenieAsksToSend' }, LATER = ['tells', 'known', 'person', 'good', 'bad', 'asks'];      // (what came later: the app works on a ledger that does not hold these yet)
 const { MENTION, INCLUDES_ANY: ONLY } = require('../ids');
 // what a link of Genie AI's says, each an entity (named.js): how a reading stands, where one belongs, and who is told a custom field and of what it is one
-const named = require('../named'), STANDS = named({ read: 'GenieWaitsForAPerson', sent: 'GenieAnswerSent', edited: 'GenieAnswerChanged', auto: 'GenieAnsweredItself', dismissed: 'GenieAnswerSetAside' }), WHERE = named({ chat: 'GenieChatTurn', thread: 'GenieGuestConversation' });
+const named = require('../named'), STANDS = named({ read: 'GenieWaitsForAPerson', sent: 'GenieAnswerSent', edited: 'GenieAnswerChanged', auto: 'GenieAnsweredItself', dismissed: 'GenieAnswerSetAside' }), WHERE = named({ chat: 'GenieChatTurn', thread: 'GenieGuestConversation', page: 'GenieGuestPage' });
 const MOST = require('../numbers')({ skills: 'SkillsGenieWeighs', skill: 'CharactersOfASkillForGenie', short: 'CharactersOfASkillInShort', catalogue: 'CharactersOfAllSkills',
   all: 'CharactersOfAQuestionToGenie', talk: 'CharactersOfAConversationForGenie', turn: 'CharactersOfEachMessageGenieReads',
   ask: 'CharactersOfAGuestQuestion', facts: 'CharactersOfFactsForGenie', wrote: 'CharactersWrittenOfAStayForGenie', reply: 'CharactersInAnAnswerOfGenie',
@@ -384,7 +384,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const open = keyOf(WHERE.say('chat', String(query.chat || ''))), turnIds = open ? rows.filter(r => keyOf(r.value) === open).map(r => N(r.id)).sort((a, b) => a - b) : [];
     const turns = turnIds.length ? await readingsOf(turnIds) : new Map(), ctx = turnIds.length ? await contextOf(turnIds[0]) : null, auto = await autoOf(p);
     return { ...out, loading: p.listings === null || undefined, listings: (p.listings || []).map(l => ({ h: l.h, t: l.t, parent: l.parent || undefined, multi: l.multi || undefined, address: l.address || undefined })),
-      auto, record: p.runs && !auto.on ? await record(me, p) : undefined, can: { set: p.runs }, skills: (await skills.forSpace(p, p.listings || [])).length,
+      auto, pages: pages ? await pages.isOn(p) : undefined, record: p.runs && !auto.on ? await record(me, p) : undefined, can: { set: p.runs }, skills: (await skills.forSpace(p, p.listings || [])).length,
       chats: chats.map(c => { const f = firsts.get(c.first); return { key: c.key, title: f ? one(f.asked, 90) : '', time: f ? f.time : null, turns: c.turns }; }).filter(c => c.title),
       chat: open && turnIds.length ? { key: open, ...ctx, turns: turnIds.map(id => turns.get(id)).filter(Boolean).map(({ where, ...t }) => t) } : undefined,
       waiting: await waitingFor(me, p) };
@@ -521,8 +521,11 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   // the conversations of a space this member reads, of the kinds it reads; and whose word on one counts
   const rowsOf = (ix, p) => { const mine = new Set(ix.sources.filter(s => p.conns.has(N(s.id))).map(s => N(s.id))); return ix.rows.filter(r => READS.has(r.kind) && mine.has(r.source)); };
   const wordOf = (me, p, ix) => [...new Set(writersOf(me, p, null).concat(ix.sources.map(s => N(s.creator))))];
-  // what waits for a person in a space: the readings that stand as read, whose message is still the last word of its conversation
-  async function waitingFor(me, p) {
+  // What waits for a person in a space: the questions guests asked on their own pages (apps/7966811.js, handed over once it is there), and the answers to conversations
+  let pages = null; const withPages = x => { pages = x; };
+  const waitingFor = async (me, p) => [...(pages ? await pages.waiting(me, p).catch(e => { log('[genie] what was asked on the pages of space ' + p.id + ' was not read: ' + String(e && e.message).slice(0, 160)); return []; }) : []), ...(await waitingIn(me, p))];
+  // ...the readings that stand as read, whose message is still the last word of its conversation
+  async function waitingIn(me, p) {
     const ix = await inbox.index(me).catch(() => null);
     if (!ix || !ix.rows) return [];
     const open = rowsOf(ix, p).filter(r => !r.done && !r.snoozed);
@@ -629,6 +632,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (what === 'fact') return wants.fact(site, me, body);
     if (what === 'good' || what === 'bad') return judge(site, me, body, what);
     if (what !== 'send' && what !== 'dismiss') throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
+    if (pages) { const [i] = await mench.intents(q, { named: String(body.reading || '').replace(/^#/, '').slice(0, 60), body: mench.SOME }, 'id'), k = i ? (await readingsOf([N(i.id)])).get(N(i.id)) : null, done = k && await pages.act(site, me, what, k, N(i.id), body.text); if (done) return done; }      // asked on the page of a guest
     const x = await mine(me, body.reading);
     if (x.st.state !== 'read') throw new Say(x.st.state === 'dismissed' ? Sx('SayThatAnswerWasSetAsideAlready', "That answer was set aside already") : Sx('SayThatAnswerWasSentAlready', "That answer was sent already"));
     if (what === 'dismiss') { await stand(site, me.id, x.id, x.head, 'dismissed', x.st.message); inbox.forget(me); recordKept.clear(); moved(); return { ok: true, state: 'dismissed' }; }
@@ -671,6 +675,6 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     return k ? { reading: k.tag, state: st.state === 'edited' ? 'sent' : st.state, current: st.message === saidOf(f.row), intent: k.intent, want: k.want, skill: k.skill, known: k.known, confidence: k.confidence, reply: k.reply, note: k.note, person: k.person } : null;
   }
 
-  return { page, stays, known, tells, act, ask, setAuto, setTell, tellsFor, autoOf, count, heard, consider, missed, record, past, ofThread, waitingFor, reading, readingsOf, entities, wants, place, factsFor, skillsFor };
+  return { page, stays, known, tells, act, ask, setAuto, setTell, tellsFor, autoOf, count, heard, consider, missed, record, past, ofThread, waitingFor, withPages, standing, stand, reading, readingsOf, entities, wants, place, factsFor, skillsFor };
 };
 require('../numbers').live(module.exports, { BORN, STANDS, WHERE, TELLS, OF, MOST, SURE, get FRESH() { return WAITS.fresh; }, READS, GOOD, catalogue, factsText, askFor, readAnswer, settled, replyOf, sends });
