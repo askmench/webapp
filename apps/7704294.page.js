@@ -89,12 +89,16 @@
       + '<p class="gawsays"><b>' + Hx('SayOfHaveASkill0rtj', "{} of {} have {a skill}", n(done), n(leaves.length)) + '</b>' + (r.free.length ? ' · ' + (r.free.length === 1 ? Hx('Say1SkillOfThisSpaceAnswersNoneOfThemByNameAndI2z98', "1 {skill} of this {space} answers none of them by name, and is still looked through") : Hx('SaySkillsOfThisSpaceAnswerNoneOfThemByNameAndAr15sk', "{} {skills} of this {space} answer none of them by name, and are still looked through", n(r.free.length))) : '') + '</p>'
       + '<ul class="gawtree">' + r.wants.map(row).join('') + '</ul>' + gaFacts(r);
   }
+  // the listings of which a fact says something else than of the whole space; for whoever runs the space, each to change or take out, and one more to add
+  const gaHomes = (f, can) => (!f.homes.length && !can ? '' : '<details class="gahomes"' + (ga.homes === f.handle ? ' open' : '') + ' data-gahomes="' + esc(f.handle) + '"><summary>' + (!f.homes.length ? Hx('SaySayItForOneListing', "Say it for one {listing}") : f.homes.length === 1 ? Hx('Say1ListingSaysOtherwise6yyc', "1 {listing} says otherwise") : Hx('SayListingsSayOtherwise9bg1', "{} {listings} say otherwise", n(f.homes.length))) + '</summary>'
+    + f.homes.map(x => '<p><span>' + esc(x.t || '@' + x.h) + '</span>' + (can ? '<input class="field" type="text" maxlength="500" value="' + esc(x.value) + '" data-gafact="' + esc(f.handle) + '" data-home="' + esc(x.h) + '" data-was="' + esc(x.value) + '" aria-label="' + esc(f.name + ', ' + x.t) + '"><button type="button" class="linkish" data-gahomeout="' + esc(x.h) + '" data-of="' + esc(f.handle) + '" aria-label="' + Hx('SayTakeOut8d51', "Take {} out", esc(x.t || x.h)) + '">×</button>' : '<i class="skchip">' + esc(x.value) + '</i>') + '</p>').join('')
+    + (can ? '<p><input class="field" type="text" list="gahomelist" data-gahome="' + esc(f.handle) + '" placeholder="' + Hx('SayChooseAListing', "Choose {a listing}") + '"><input class="field" type="text" maxlength="500" data-gahomesays placeholder="' + Hx('SayWhatItSaysThere', "What it says there") + '"><button type="button" class="btn small line" data-gahomeadd="' + esc(f.handle) + '">' + Hx('SayAdd', "Add") + '</button></p>' : '') + '</details>');
   // the facts a skill works with: what each says in the whole space, where the listing itself says nothing else
   function gaFacts(r) {
     if (!r.facts.length) return '';
-    return '<section class="gafacts"><h3>' + esc(W('SkillFacts')) + '</h3><p>' + Hx('SayWriteAndTheNameOfOneInASkillAndGenieAISaysWh4ahr', "Write @ and the name of one in {a skill}, and {Genie AI} says what stands here in its place, or on the {listing} itself where that says otherwise. Where nothing stands, the answer waits for a person.") + '</p><ul class="gatells">'
-      + r.facts.map(f => '<li><span><b><a href="/@' + esc(f.handle) + '">' + esc(f.name) + '</a></b><small>@' + esc(f.handle) + (f.about ? ' · ' + esc(f.about) : '') + (f.homes ? ' · ' + (f.homes === 1 ? Hx('Say1ListingSaysOtherwise6yyc', "1 {listing} says otherwise") : Hx('SayListingsSayOtherwise9bg1', "{} {listings} say otherwise", n(f.homes))) : '') + '</small></span>'
-        + (r.can ? '<input class="field" type="text" maxlength="500" value="' + esc(f.value) + '" data-gafact="' + esc(f.handle) + '" data-was="' + esc(f.value) + '" aria-label="' + esc(f.name) + '">' : '<i class="skchip">' + (f.value ? esc(f.value) : Hx('SayNotSaid59ep', "not said")) + '</i>') + '</li>').join('') + '</ul></section>';
+    return '<section class="gafacts"><h3>' + esc(W('SkillFacts')) + '</h3><p>' + Hx('SayWriteAndTheNameOfOneInASkillAndGenieAISaysWh4ahr', "Write @ and the name of one in {a skill}, and {Genie AI} says what stands here in its place, or on the {listing} itself where that says otherwise. Where nothing stands, the answer waits for a person.") + '</p>' + (r.can ? '<datalist id="gahomelist">' + ((ga.data || {}).listings || []).map(l => '<option value="' + esc(l.t) + '">' + esc([l.address, l.multi ? '' : l.parent].filter(Boolean).join(' · ')) + '</option>').join('') + '</datalist>' : '') + '<ul class="gatells">'
+      + r.facts.map(f => '<li><span><b><a href="/@' + esc(f.handle) + '">' + esc(f.name) + '</a></b><small>@' + esc(f.handle) + (f.about ? ' · ' + esc(f.about) : '') + '</small></span>'
+        + (r.can ? '<input class="field" type="text" maxlength="500" value="' + esc(f.value) + '" data-gafact="' + esc(f.handle) + '" data-was="' + esc(f.value) + '" aria-label="' + esc(f.name) + '">' : '<i class="skchip">' + (f.value ? esc(f.value) : Hx('SayNotSaid59ep', "not said")) + '</i>') + gaHomes(f, r.can) + '</li>').join('') + '</ul></section>';
   }
   // the skills a want can be given: the nearest first, read once somebody opens the list
   async function gaFill(sel) {
@@ -107,6 +111,12 @@
     const r = await post('/api/genieai', { ...body, space: ga.data.space }).catch(() => null);
     if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); return false; }
     toast(done); await gaWants(); return true;
+  }
+  // a fact said for one listing more, chosen by its name
+  function gaHome(btn) {
+    const row = btn.closest('p'), name = low(row.querySelector('[data-gahome]').value.trim()), says = row.querySelector('[data-gahomesays]').value.trim(), l = ((ga.data || {}).listings || []).find(x => low(x.t) === name);
+    if (!l) return toast(Tx('SayChooseAListingFromTheList', "Choose {a listing} from the list")); if (!says) return toast(Tx('SayWriteSomethingFirst', "Write something first"));
+    ga.homes = btn.dataset.gahomeadd; return gaPut({ do: 'fact', field: btn.dataset.gahomeadd, value: says, homes: [l.h] }, Tx('SaySaved', "Saved"));
   }
   const gaSure = v => v >= 85 ? ' good' : v >= 60 ? '' : ' warn';
   // what an answer stands on, a skill or the listing and the stay alone, and how sure it is; where there is none, a way to add a skill. Then what is left for a person
@@ -266,6 +276,8 @@
     const li = e.target.closest('[data-gaw]');
     if (li && e.target.closest('[data-gawsend]')) return gaAct(li, 'send');
     const says = e.target.closest('[data-gajudge]'); if (says) return gaJudge(says);
+    const out = e.target.closest('[data-gahomeout]'); if (out) { ga.homes = out.dataset.of; return gaPut({ do: 'fact', field: out.dataset.of, value: '', homes: [out.dataset.gahomeout] }, Tx('SaySaved', "Saved")); }
+    const more = e.target.closest('[data-gahomeadd]'); if (more) return gaHome(more);
     if (li && e.target.closest('[data-gawdrop]')) return gaAct(li, 'dismiss');
     if (e.target.closest('[data-gaautosave]')) {
       const on = !!(document.querySelector('[data-gaauto]') || {}).checked, sureAt = Number((document.querySelector('[data-gasure]') || {}).value) || 85, say = $('gaautosay');
@@ -284,7 +296,7 @@
     else if (e.target.matches('[data-gastay]')) { ga.stay = e.target.value; const known = $('gaknown'); if (known && known.open) gaKnown(); }
     else if (e.target.matches('[data-gatell]')) gaTell(e.target);
     else if (e.target.matches('[data-gaput]')) { const s = e.target; if (s.value) { s.disabled = true; gaPut({ do: 'answers', want: s.dataset.gaput, skill: s.value }, Tx('SayGenieAIAnswersByItNow640o', "{Genie AI} answers by it now")).then(ok => { if (!ok) { s.disabled = false; s.value = ''; } }); } }
-    else if (e.target.matches('[data-gafact]')) { const f = e.target; if (f.value.trim() !== f.dataset.was) gaPut({ do: 'fact', field: f.dataset.gafact, value: f.value }, Tx('SaySaved', "Saved")).then(ok => { if (!ok) f.value = f.dataset.was; }); }
+    else if (e.target.matches('[data-gafact]')) { const f = e.target; ga.homes = f.dataset.home ? f.dataset.gafact : ga.homes; if (f.value.trim() !== f.dataset.was) gaPut({ do: 'fact', field: f.dataset.gafact, value: f.value, ...(f.dataset.home ? { homes: [f.dataset.home] } : {}) }, Tx('SaySaved', "Saved")).then(ok => { if (!ok) f.value = f.dataset.was; }); }
   });
   for (const on of ['focusin', 'pointerdown']) document.addEventListener(on, e => { if (e.target.matches && e.target.matches('[data-gaput]')) gaFill(e.target); });
   document.addEventListener('submit', e => { if (e.target.id === 'gaask') { e.preventDefault(); gaAsk(); } });

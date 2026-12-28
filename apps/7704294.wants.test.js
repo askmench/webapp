@@ -40,14 +40,13 @@ function world() {
     if (/^SELECT l\.intent_out, l\.intent_in FROM/.test(sql)) return links.filter(l => l.type === REPLY && args.some(a => Array.isArray(a) && a.includes(l.intent_in)) && args.some(a => Array.isArray(a) && a.includes(l.intent_out)));
     if (/^SELECT l\.intent_in, l\.intent_out, l\.type FROM/.test(sql)) return links.filter(l => (l.type === REPLY || l.type === LISTED) && args[0].includes(l.intent_in));
     if (/^SELECT u\.id, u\.handle, coalesce/.test(sql)) return [31, 32].map(id => ({ ...entities.get(id), cover: '', about: 'Said of a home.' }));
-    if (/^SELECT l\.entity_in, l\.entity_out, l\.value FROM/.test(sql)) return links.filter(l => l.type === INCLUDE && l.creator === 1 && args.some(a => Array.isArray(a) && a.includes(l.entity_in))).reverse();
-    if (/^SELECT DISTINCT l\.entity_in, l\.entity_out FROM/.test(sql)) return links.filter(l => l.type === INCLUDE && l.creator === 1 && l.entity_out === 5);
+    if (/^SELECT l\.entity_in, l\.entity_out, l\.value FROM/.test(sql)) return links.filter(l => l.type === INCLUDE && l.creator === 1 && args.some(a => Array.isArray(a) && a.includes(l.entity_in)) && args.some(a => Array.isArray(a) && a.includes(l.entity_out))).reverse();
     if (/^SELECT id, handle, coalesce/.test(sql)) return [...entities.values()].filter(u => args[0].includes(u.handle.toLowerCase()));
-    if (/^SELECT l\.id, l\.value FROM/.test(sql)) return links.filter(l => l.type === INCLUDE && l.entity_in === args.find(a => [31, 32].includes(a)) && l.entity_out === 500);
+    if (/^SELECT l\.id, l\.entity_out, l\.value FROM/.test(sql)) return links.filter(l => l.type === INCLUDE && l.creator === 1 && args.includes(l.entity_in) && args.some(a => Array.isArray(a) && a.includes(l.entity_out))).reverse();
     if (/^SELECT l\.id FROM/.test(sql)) return links.filter(l => l.type === LISTED);
     throw new Error('a query the stand-in does not know: ' + sql.slice(0, 120));
   };
-  const p = { id: 500, handle: 'Superhost', name: 'Superhost', runs: true, runners: new Set([1]), conns: new Set([10]), listings: [{ id: 5, pid: 0 }] };
+  const p = { id: 500, handle: 'Superhost', name: 'Superhost', runs: true, runners: new Set([1]), conns: new Set([10]), listings: [{ id: 5, pid: 0, h: 'S00000000000005', t: 'Suite 201' }, { id: 6, pid: 0, h: 'S00000000000006', t: 'Garden' }] };
   const list = [{ id: 80, version: 80, hashtag: 'Late', name: 'Late check-out', when: '', how: 'Until 1 pm. Laundry is @LaundryPrice, bags from @BagsFrom.', scope: EVERY, listings: [] }, { id: 81, version: 81, hashtag: 'Towels', name: 'Towels', when: '', how: 'Leave the towels.', scope: EVERY, listings: [] }];
   const pub = { Say, lookup: async () => null, named: body => body.replace(/@21\b/g, '@GuestWants').replace(/@500\b/g, '@Superhost') };
   const w = make({ q, pub, born: { idsOf: async () => ({ guestwants: 21, answerswhataguestwants: 22, skillfacts: 23 }) }, skills: { spacesOf: async () => [p], forSpace: async () => list }, limits: [ONLY], byWhom: async () => [2738] });
@@ -61,7 +60,7 @@ t('the tree is the site\'s, and what whoever runs the space wrote for it; nobody
 t('the tab shows what guests want with the skills that answer it, those that answer nothing yet, and the facts', async () => {
   const { w } = world(), r = await w.page({ id: 1 }, {});
   assert.deepStrictEqual(r.wants.map(x => [x.tag, x.group, x.by.map(s => s.tag), x.above]), [['Leave', true, [], undefined], ['StayPast', undefined, ['Late'], undefined], ['Sauna', undefined, [], undefined]]);
-  assert.deepStrictEqual([r.free, r.facts.map(f => [f.handle, f.value, f.homes])], [[{ tag: 'Towels', name: 'Towels' }], [['LaundryPrice', '$10', 1], ['BagsFrom', '', 0]]]);
+  assert.deepStrictEqual([r.free, r.facts.map(f => [f.handle, f.value, f.homes])], [[{ tag: 'Towels', name: 'Towels' }], [['LaundryPrice', '$10', [{ h: 'S00000000000005', t: 'Suite 201', value: '$15' }]], ['BagsFrom', '', []]]]);
 });
 t('whoever runs the space puts a skill beside what it answers, and takes it from there; one that says so itself is changed in its words', async () => {
   const { w, links, p } = world(), site = { id: 3 }, me = { id: 1 };
@@ -79,7 +78,10 @@ t('a skill is told with what each fact says of this home, the home before the sp
 t('what a fact says in a whole space is set, changed and taken back by whoever runs it', async () => {
   const { w, links } = world(), me = { id: 1 }, of = () => links.filter(l => l.type === INCLUDE && l.entity_out === 500).map(l => [l.entity_in, l.value]);
   await w.fact({ id: 3 }, me, { field: '@BagsFrom', value: ' 11:30  am ' }); assert.deepStrictEqual(of(), [[31, '$10'], [32, '11:30 am']]); await w.fact({ id: 3 }, me, { field: 'LaundryPrice', value: '$12' }); assert.deepStrictEqual(of(), [[32, '11:30 am'], [31, '$12']]);
-  await w.fact({ id: 3 }, me, { field: 'BagsFrom', value: '' }); assert.deepStrictEqual(of(), [[31, '$12']]); await refused(w.fact({ id: 3 }, me, { field: 'Shervin', value: 'x' }), /from the list/);
+  await w.fact({ id: 3 }, me, { field: 'BagsFrom', value: '' }); assert.deepStrictEqual(of(), [[31, '$12']]);
+  // and for some of its homes alone
+  const at = () => links.filter(l => l.type === INCLUDE && l.creator === 1 && l.entity_in === 31 && l.entity_out < 100).map(l => [l.entity_out, l.value]).sort(); await w.fact({ id: 3 }, me, { field: 'LaundryPrice', value: 'free', homes: ['@S00000000000005', 'S00000000000006'] }); assert.deepStrictEqual([at(), of()], [[[5, 'free'], [6, 'free']], [[31, '$12']]]);
+  await w.fact({ id: 3 }, me, { field: 'LaundryPrice', value: '', homes: ['S00000000000006'] }); assert.deepStrictEqual(at(), [[5, 'free']]); for (const homes of [[], ['Sffffffffffffff'], ['S00000000000005', 'Sffffffffffffff']]) await refused(w.fact({ id: 3 }, me, { field: 'LaundryPrice', value: 'x', homes }), /Choose a listing Genie is on for/); await refused(w.fact({ id: 3 }, me, { field: 'Shervin', value: 'x' }), /from the list/);
 });
 
 (async () => { for (const [name, fn] of waiting) { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); process.exitCode = 1; } } console.log('what guests want: ' + passed + ' passed'); })();
