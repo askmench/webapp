@@ -59,6 +59,9 @@ async function readIntent(c, tag, list, next) {
   if (r.locked) throw new Fail(403, Sx('SayIsLimitedToTheMembersItNamesAndThisRequestIs2i69', "#{} is limited to the {members} it names, and this request is not one of them", (r.hashtag || tag)));
   return r;
 }
+// A task as its people see it in Tasks (apps/3897375.js). How many of its steps are done stands in its `steps` in a list, and in its `progress` where it is read alone
+const taskOf = (t, c) => ({ hashtag: t.hashtag, url: c.where + '/' + t.hashtag, title: t.title || '', status: t.state || 'Pending', space: t.space ? { handle: t.space.handle, name: t.space.name || '' } : undefined,
+  given_to: (t.people || []).map(p => p.handle), due: t.due || undefined, start_after: t.start || undefined, progress: (p => (p ? { done: num(p[0]), of: num(p[1]) } : undefined))(t.isTask ? t.progress : t.steps), private: !!t.private });
 // Taking something back is asked twice (the rule of the site): the first request says what would go, the second,
 // with ?confirm= and the name itself, does it.
 async function removal(c, kind, ref) {
@@ -93,6 +96,9 @@ const P = { hashtag: { name: 'hashtag', in: 'path', required: true, about: () =>
    No words of a member's are among them but an administrator's: an AI model reads these pages too, and nobody else puts words before it here.
    A new Mench may lack some of them: the example that needs one is then left out (shown). */
 const SHOWN = 'BuildOnMench';
+// what only the key's member could open is shown by a name made at random, as every intent kept to some has: none that is real could be opened
+const PRIVATE = 'S4f1c2a9b7e3d10', aTask = x => ({ hashtag: PRIVATE, url: x.where + '/' + PRIVATE, title: x.intent.title, status: 'Pending', given_to: [x.intent.author.handle], progress: { done: 0, of: x.intent.leads_to.length }, private: true });
+const ONE_TASK = { name: 'hashtag', in: 'path', required: true, about: () => Sx('SayTheHashtagOfATaskWithoutThe7bg6', "The {hashtag} of {a task}, without the #"), eg: PRIVATE };
 const shown = (f, x) => { try { return typeof f === 'function' ? f(x) : f; } catch (e) { return undefined; } };
 // an answer as the documentation shows it: a long text cut where a word ends, the first two of a list, and nothing that is empty
 const cutAt = (t, most) => (t.length > most ? t.slice(0, Math.max(t.lastIndexOf(' ', most), 1)) + ' …' : t);
@@ -178,7 +184,7 @@ const ENDPOINTS = [
   { key: 'APIRemember', group: 'write', needs: 'write', method: 'POST', path: '/memories',
     params: [{ name: 'text', in: 'body', required: true, about: () => Sx('SayWhatToRememberInOneSentence3z5h', "What to remember, in one sentence"), eg: x => x.entity.about.split(/(?<=[.!?])\s/)[0] },
       { name: 'about', in: 'body', about: () => Sx('SayTheEntityItIsAboutAsHandleLeftOutItIsAboutTh3n9u', "The {entity} it is about, as @{Handle}. Left out, it is about the person themselves. It waits until they say yes, and no {AI model} is told it before"), eg: x => '@' + x.entity.handle }],
-    answer: x => ({ hashtag: 'S4f1c2a9b7e3d10', url: x.where + '/S4f1c2a9b7e3d10', waits: true }),      // (read by its member alone, its name made at random: none that is real could be opened)
+    answer: x => ({ hashtag: PRIVATE, url: x.where + '/' + PRIVATE, waits: true }),
     run: async c => { const r = got(await c.inner('POST', '/api/contextserver/remember', { text: str(c.body.text), about: str(c.body.about) })); return { hashtag: r.intent, url: c.where + '/' + r.intent, waits: !!r.waits }; } },
   { key: 'APISignIn', group: 'write', needs: 'write', method: 'POST', path: '/sign-ins',
     params: [{ name: 'url', in: 'body', required: true, about: () => Sx('SayTheAddressOfTheSignInPageThatIsOpenInFrontOf9vra', "The address of the sign-in page that is open in front of them, in their own browser"), eg: 'https://www.airbnb.com/login' }, { name: 'why', in: 'body', about: () => Sx('SayWhyYouNeedToBeSignedInInOneSentenceTheyReadI38vc', "Why you need to be signed in, in one sentence. They read it beside the question"), eg: () => Sx('SayToReadTomorrowsArrivals7ymh', "To read tomorrow's arrivals") },
@@ -188,6 +194,25 @@ const ENDPOINTS = [
   { key: 'APISave', group: 'write', needs: 'write', methods: ['PUT', 'DELETE'], path: '/intents/{hashtag}/save',
     params: [P.hashtag], answer: () => ({ on: true }),
     run: c => press(c, 'save', { intent: tagOf(c.params.hashtag) }, c.method === 'PUT') },
+  // the work of the key's member, as Tasks shows it to them. (A new one is an intent that references @todo, and what is said about one a reply to it: both are written as any intent is)
+  { key: 'APITasks', group: 'read', needs: 'read', method: 'GET', path: '/tasks',
+    params: [{ name: 'space', in: 'query', about: () => Sx('SayTheHandleOfASpaceForItsTasksAlone606o', "The {handle} of {a space}, for its {tasks} alone") }],
+    answer: x => ({ tasks: [aTask(x)] }),
+    run: async c => { const r = got(await c.inner('GET', '/api/tasks')), of = handleOf(c.query.get('space')).toLowerCase(); return { tasks: (r.tasks || []).filter(t => !of || (t.space && String(t.space.handle).toLowerCase() === of)).map(t => taskOf(t, c)) }; } },
+  { key: 'APITask', group: 'read', needs: 'read', method: 'GET', path: '/tasks/{hashtag}',
+    params: [ONE_TASK], answer: x => ({ ...aTask(x), text: x.intent.text, steps: x.intent.leads_to.map(n => ({ hashtag: n.hashtag, title: n.title, depth: 1, status: 'Pending' })) }),
+    run: async c => { const r = got(await c.inner('GET', '/api/tasks/' + enc(tagOf(c.params.hashtag))));
+      if (r.locked) throw new Fail(403, Sx('SayIsLimitedToTheMembersItNamesAndThisRequestIs2i69', "#{} is limited to the {members} it names, and this request is not one of them", r.hashtag));
+      if (!r.isTask) throw new Fail(404, Sx('SayIsNotATaskItDoesNotReferenceTodo55wl', "#{} is not {a task}: it does not reference {@todo}", r.hashtag || tagOf(c.params.hashtag)));
+      return { ...taskOf(r, c), text: r.text || '', steps: (r.steps || []).map(s => ({ hashtag: s.hashtag, title: s.title || '', text: s.text || '', depth: num(s.depth), in: s.in, status: s.state, by: s.by ? s.by.handle : undefined, at: s.at || undefined })), comments: (r.comments || []).map(p => intentOf(p, c)) }; } },
+  { key: 'APITaskStatus', group: 'write', needs: 'write', method: 'PUT', path: '/tasks/{hashtag}/status',
+    params: [ONE_TASK, { name: 'status', in: 'body', required: true, about: () => Sx('SayPendingWorkingFinishedOrCancelledWorkingOnTh8vwu', "{Pending}, {Working}, {Finished} or {Cancelled}. {Working} on the {task} itself starts the clock of its {member}, and on one of its {steps} it does not"), eg: 'Finished' },
+      { name: 'step', in: 'body', about: () => Sx('SayTheHashtagOfOneOfItsStepsToSetThatOneOnceThe4118', "The {hashtag} of one of its {steps}, to set that one. Once the last one is done, what stands above it is done too") }],
+    answer: x => ({ hashtag: PRIVATE, status: 'Finished' }),
+    run: async c => { const r = got(await c.inner('POST', '/api/tasks/state', { task: tagOf(c.params.hashtag), step: tagOf(c.body.step) || undefined, state: str(c.body.status) }));
+      if (r.busy) throw new Fail(409, Sx('SayYourClockRunsOnAlreadySetThatOneToPendingFir3e2y', "Your clock runs on #{} already. Set that one to {Pending} first", r.busy.hashtag));
+      if (!r.ok) throw new Fail(409, r.error);
+      return { hashtag: r.hashtag, status: r.state, step: r.step ? { hashtag: tagOf(c.body.step), status: r.step } : undefined, done_with_it: r.closed, open_again: r.opened, records: num(r.chains) }; } },
   { key: 'APIFollow', group: 'write', needs: 'write', methods: ['PUT', 'DELETE'], path: '/entities/{handle}/follow',
     params: [P.handle], answer: x => ({ on: true, followers: x.entity.counts.followers + 1 }),
     run: c => press(c, 'follow', { entity: handleOf(c.params.handle) }, c.method === 'PUT', 'followers') },

@@ -17,6 +17,9 @@ const SITE = [
     menu: [{ key: 'Quoted', name: 'Replies', count: 1 }], list: { intents: [{ hashtag: 'Reply', title: 'A reply' }], rows: [], more: null }, nexts: [{ hashtag: 'Next', title: 'Next step' }], above: [] }],
   [/^\/api\/contextserver\/remember$/, { ok: true, intent: 'S4f1c2a9b7e3d10', waits: true }],      // Context Server (apps/7694841.js): a line sent back, which waits
   [/^\/api\/contextserver\?give=1&for=/, { ok: true, text: '@BlueHeron: Twelve rooms', entities: [{ handle: 'BlueHeron', name: 'Blue Heron', intents: 1, of: 1 }], intents: 1, connections: 0, intent: 'What they wrote holds.' }],
+  [/^\/api\/tasks$/, { tasks: [{ hashtag: 'Paint', title: 'Paint the roof', state: 'Working', space: { handle: 'Heron', name: 'Heron' }, people: [{ handle: 'Oz' }], due: '2026-12-31', private: true, steps: [1, 3] }, { hashtag: 'Alone', title: 'In no space', people: [] }] }],      // Tasks (apps/3897375.js)
+  [/^\/api\/tasks\/Plain$/, { hashtag: 'Plain', isTask: false }], [/^\/api\/tasks\/Shut$/, { hashtag: 'Shut', locked: true }],
+  [/^\/api\/tasks\//, { hashtag: 'Paint', title: 'Paint the roof', isTask: true, state: 'Pending', people: [], progress: [0, 1], text: 'Before winter', steps: [{ hashtag: 'Buy', title: 'Buy paint', text: 'Blue', depth: 1, in: 'Paint', state: 'Finished', by: { handle: 'Oz' }, at: '2026-12-08' }], comments: [{ hashtag: 'Reply', title: 'A reply' }] }],
   [/^\/api\/search/, { q: 'coffee', entities: [{ handle: 'Cora', name: 'Cora Mendes' }], intents: [{ hashtag: 'Tag', title: 'A title' }] }],
   [/^\/api\/timeline/, { tab: 'foryou', seed: 'abc', tabs: [{ key: 'foryou', name: 'For You' }], intents: [{ hashtag: 'Tag', title: 'A title' }], more: 44 }],
   [/^\/api\/tree\//, { root: 'Tag', count: 2, intents: [{ hashtag: 'Tag', depth: 0, title: 'A title', next: ['Next'] }, { hashtag: 'Next', depth: 1, parent: 'Tag', closed: true, next: [] }] }],
@@ -88,7 +91,7 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
   });
 
   await test('writing asks the site at its own addresses, and nowhere else', async () => {
-    const MAY = [/^\/api\/intents$/, /^\/api\/act$/, /^\/api\/manage\/entity$/, /^\/api\/manage\/entity\/7$/, /^\/api\/manage\/link$/, /^\/api\/manage\/link\/77\/remove$/, /^\/api\/manage\/(intent|entity)\/9\/remove$/, /^\/api\/contextserver\/remember$/, /^\/api\/signin$/];
+    const MAY = [/^\/api\/intents$/, /^\/api\/act$/, /^\/api\/manage\/entity$/, /^\/api\/manage\/entity\/7$/, /^\/api\/manage\/link$/, /^\/api\/manage\/link\/77\/remove$/, /^\/api\/manage\/(intent|entity)\/9\/remove$/, /^\/api\/contextserver\/remember$/, /^\/api\/signin$/, /^\/api\/tasks\/state$/];
     for (const e of api.ENDPOINTS.filter(x => x.needs === 'write' || x.needs === 'admin')) for (const m of e.methods || [e.method]) {
       const r = request(m, filled(e), { body: bodyOf(e), query: 'confirm=' + (e.key === 'APIRemoveUser' ? 'Cora' : 'Tag') });
       const out = await r.run(), wrote = r.calls.filter(c => c.method !== 'GET');
@@ -119,6 +122,21 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
       const bad = request(m, p, { body }); await refused(bad.run, 400); assert.ok(bad.calls.every(c => c.method === 'GET'), m + ' ' + p + ' with ' + JSON.stringify(body) + ' writes nothing');
     }
     await refused(request('DELETE', '/links/abc').run, 400);
+  });
+
+  await test('the tasks of a member are read as Tasks shows them, and a step is set by its hashtag', async () => {
+    let out = await request('GET', '/tasks').run(); assert.deepStrictEqual(out.tasks.map(t => t.hashtag), ['Paint', 'Alone']);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(out.tasks)), [{ hashtag: 'Paint', url: 'https://mench.com/Paint', title: 'Paint the roof', status: 'Working', space: { handle: 'Heron', name: 'Heron' }, given_to: ['Oz'], due: '2026-12-31', progress: { done: 1, of: 3 }, private: true },
+      { hashtag: 'Alone', url: 'https://mench.com/Alone', title: 'In no space', status: 'Pending', given_to: [], private: false }]);
+    out = await request('GET', '/tasks', { query: 'space=@heron' }).run(); assert.deepStrictEqual(out.tasks.map(t => t.hashtag), ['Paint'], 'of one space alone');
+    out = await request('GET', '/tasks/Paint').run(); assert.deepStrictEqual([out.text, out.progress, out.steps, out.comments.map(p => p.hashtag)], ['Before winter', { done: 0, of: 1 }, [{ hashtag: 'Buy', title: 'Buy paint', text: 'Blue', depth: 1, in: 'Paint', status: 'Finished', by: 'Oz', at: '2026-12-08' }], ['Reply']]);
+    await refused(request('GET', '/tasks/Plain').run, 404); await refused(request('GET', '/tasks/Shut').run, 403);
+    const set = (body, says) => request('PUT', '/tasks/Paint/status', { body, site: (m, p) => m === 'POST' ? { status: 200, data: says } : null });
+    let r = set({ status: 'Finished', step: '#Buy' }, { ok: true, hashtag: 'Paint', state: 'Finished', step: 'Finished', closed: ['Paint'], chains: 2 }); out = await r.run();
+    assert.deepStrictEqual(r.calls, [{ method: 'POST', path: '/api/tasks/state', data: { task: 'Paint', step: 'Buy', state: 'Finished' } }]);
+    assert.deepStrictEqual([out.status, out.step, out.done_with_it, out.records], ['Finished', { hashtag: 'Buy', status: 'Finished' }, ['Paint'], 2]);
+    const open = await refused(set({ status: 'Finished' }, { ok: false, open: 1, error: 'One of its steps is still open' }).run, 409); assert.strictEqual(open.message, 'One of its steps is still open', 'a refusal of the site is passed on as it was given');
+    assert.ok(/#Roof/.test((await refused(set({ status: 'Working' }, { ok: false, busy: { hashtag: 'Roof', since: '' } }).run, 409)).message), 'one clock at a time: which task it runs on is said');
   });
 
   await test('taking something back is asked twice', async () => {

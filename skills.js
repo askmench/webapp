@@ -300,7 +300,7 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
   // one written later than the one that gathers its like is led to by that one too, last
   let led = 0;
   for (const n of all.filter(x => x.after && written.includes(x.key))) {
-    const [up] = await mench.intents(q, { if: `p.id = (SELECT min(c.id) FROM mench.chains c WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = :x AND c.type = ${INTENT} AND c.intent_in = c.id)`, given: { x: '#' + String(n.after).toLowerCase() } }, 'p.id, p.body');
+    const [first] = await mench.intents(q, { if: `p.id = (SELECT min(c.id) FROM mench.chains c WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = :x AND c.type = ${INTENT} AND c.intent_in = c.id)`, given: { x: '#' + String(n.after).toLowerCase() } }, 'p.id, p.body'), [up] = first ? [first] : await mench.intents(q, { named: n.after }, 'p.id, p.body');      // by the hashtag it was born with, or the one it goes by today
     if (!up) continue;
     await pub.publish(pool, q, { site, me, text: String(up.body).replace(/\s+$/, '') + '\n#' + n.key, edit: N(up.id), language: 'en', trusted: true }).then(() => { led++; }, e => log('#' + n.key + ' is not led to by #' + n.after + ': ' + String(e && e.message).slice(0, 160)));
   }

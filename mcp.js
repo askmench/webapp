@@ -28,7 +28,8 @@ const CODE = { parse: -32700, request: -32600, method: -32601, params: -32602, i
 const TOOLS = { APIMe: 'whoami', APILedger: 'mench_numbers', APITypes: 'list_marks', APISearch: 'search', APIFeed: 'read_feed', APIReadPost: 'read_intent', APIPostSource: 'read_intent_source',
   APIPostTree: 'read_sequence', APIPostList: 'read_intent_list', APIReadUser: 'read_entity', APIUserList: 'read_entity_list', APIWritePost: 'publish_intent', APIReply: 'reply_to_intent', APIEditPost: 'edit_intent',
   APIRemovePost: 'remove_intent', APILike: 'like_intent', APISave: 'save_intent', APIFollow: 'follow_entity', APICreateUser: 'create_entity', APIEditUser: 'edit_entity', APIRemoveUser: 'remove_entity',
-  APILink: 'place_entity', APIUnlink: 'unlink_entities', APIContext: 'get_context', APIRemember: 'remember', APISignIn: 'ask_to_sign_in' };
+  APILink: 'place_entity', APIUnlink: 'unlink_entities', APIContext: 'get_context', APIRemember: 'remember', APISignIn: 'ask_to_sign_in',
+  APITasks: 'list_tasks', APITask: 'read_task', APITaskStatus: 'set_task_status' };
 const QUIET = new Set(['APISave', 'APIRemember', 'APISignIn']);                         // what only its member sees: every other write shows to others
 const byTool = new Map(apiv1.ENDPOINTS.filter(e => TOOLS[e.key]).map(e => [TOOLS[e.key], e]));
 const toggles = e => !!e.methods && e.methods.includes('PUT') && e.methods.includes('DELETE');

@@ -100,6 +100,7 @@ follows is only which rules there are, so that you know what to look for:
 
 | Before you change or add | read |
 |---|---|
+| anything: what is left to do, who is on it, and what was decided | `#WorkFromTheOneListOfWhatIsLeft` |
 | words the site did not say before | `#GiveATextOfTheSiteItsEntity` |
 | entity, intent, project or any other word Mench has an entity for, in a text | `#SayInBracesWhatMenchCallsAThing` |
 | an instruction to a model, an agent or an assistant | `#TellAModelSomethingThroughASkill` |
