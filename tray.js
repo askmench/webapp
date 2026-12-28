@@ -104,9 +104,6 @@ module.exports = {
     // (Genie Home ends here)
     { handle: 'GenieAITabsWaitingForYou', to: 'GenieWaiting' }, { handle: 'GenieAITabsHowItWorks', to: 'HowGenieWorks' },      // (their tabs have an address now)
     { handle: 'Upsells', was: 'Genie offers it where the home is free, and the guest pays by card.', now: 'Each is offered where the home is free, and nothing is charged before you say yes.' },
-    // forms (forms.js)
-    { intent: 'OpenAnIntentAsAForm', was: 'words, a number, a date, a web address, a file or a signature.', now: 'words, a number, a day with a time or without, a web address, a file or a signature. Or for one of a list, such as your {listings}, and for several of it.' },
-    { intent: 'OpenAnIntentAsAForm', was: '- Change the tree, and the form changes with it.', now: '- A step can say with +@ what its answer is added to: a 3 at the step of the paper towels is said of that {entity}.\n- The forms of the {apps} are trees as well, such as {an expense}, a supply order, {a reservation} or {a task}. Go through one a question at a time on {Mench}, or fill it in all at once on the page of its {app}: both send the same. {Forms} lists every one you may fill in.\n- Change the tree, and the form changes with it.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
@@ -128,25 +125,5 @@ module.exports = {
         '- {A guest} of a {channel} is never asked for a card here. Send them the change where they booked: that is where their {channel} wants it changed and paid.'].join('\n') },
     { key: 'LookWhetherGuestsPaidForMore', by: '', title: 'Look whether {guests} who went to pay for more of their stay did', refs: [], after: 'WatchWhatMenchDoesByItself',
       words: '{A guest} who adds something to their stay may enter their card on the page of {Stripe} and never come back to the page of their stay. Every ten minutes the pages of the last day are looked at, and what was asked on one that holds a card is written as asked for, so whoever runs the {space} sees it in {Upsells}. Where nobody was sent to such a page, nothing is asked.\n\n@@Loops 600\n@@JobUpsellHolds' },
-    // the forms of Knowledge, Distill and Share Results, each a tree of intents (forms.js). @@6683 is an answer in words, @@31794 a number, @@30350 a day, @@6684 one of its answers, @@7231 several, @@4318 a time of day, @@28239 what has to be filled in, @@4235 the beginning of a form
-    { key: 'AddAWebPageToWhatAIKnows', title: 'Add a web page to what your {AI models} know', by: '', after: 'WalkMembersThroughAJob', words: 'You see what was read of it before anything is kept. A file is added on the page of the {app}.\n\n@@4235\n@@KnowledgeSources', leads: ['WhatIsTheAddressOfThePage'] },
-    { key: 'WhatIsTheAddressOfThePage', title: 'What is its address?', by: '', words: 'It begins with https://\n\n@@42915\n@@28239' },
-    { key: 'DistillSomething', title: 'Distill something', by: '', after: 'WalkMembersThroughAJob', words: '{An AI model} of yours reads it and says what is worth keeping. You see what it will read before it is asked.\n\n@@4235\n@@Distill', leads: ['WhatShouldBeDistilled', 'WhichAIModelReadsIt'] },
-    { key: 'WhatShouldBeDistilled', title: 'What should it read?', by: '', words: 'The {hashtag} of {an intent}, a web address, or the words themselves.\n\n@@6683\n@@28239' },
-    { key: 'WhichAIModelReadsIt', title: 'Which {AI model} reads it?', by: '', words: 'One you connected.\n\n@@6683\n@@28239\n@@AIModels' },
-    { key: 'ShareAnAnswer', title: 'Share an answer', by: '', after: 'WalkMembersThroughAJob', words: 'A copy of your own of what {an AI model} wrote for you, or of any chat. You see it before it is shared.\n\n@@4235\n@@ShareResults', leads: ['WhichIntentDoYouShare', 'HowMuchOfItDoYouShare', 'WhomDoYouShareItWith'] },
-    { key: 'WhichIntentDoYouShare', title: 'Which {intent}?', by: '', words: 'The {hashtag} of an answer, or of any {intent} of a chat or a run.\n\n@@6683\n@@28239' },
-    { key: 'HowMuchOfItDoYouShare', title: 'How much of it?', by: '', words: '\n@@6684\n@@28239', leads: ['ShareTheWholeConversation', 'ShareItWithAllUnderIt', 'ShareThatOneAlone'] },
-    { key: 'ShareTheWholeConversation', title: 'The whole {conversation} it is in', by: '', words: '\n+@@ShareHowMuchTheWholeConversationItIsIn' },
-    { key: 'ShareItWithAllUnderIt', title: 'It, and everything under it', by: '', words: '\n+@@ShareHowMuchThisNoteAndEverythingUnderIt' },
-    { key: 'ShareThatOneAlone', title: 'That one alone', by: '', words: '\n+@@ShareHowMuchThisNoteOnly' },
-    { key: 'WhomDoYouShareItWith', title: 'With whom?', by: '', words: '\n@@6684\n@@28239', leads: ['ShareItWithNobodyYet', 'ShareItWithASpace', 'ShareItWithSomePeople', 'ShareItByItsLink', 'ShareItWithEveryone'] },
-    { key: 'ShareItWithNobodyYet', title: 'Only you, for now', by: '', words: '\n+@@ShareWithOnlyYou' },
-    { key: 'ShareItWithASpace', title: '{A space}', by: '', words: '\n+@@ShareWithATeam', leads: ['WhichSpaceIsItFor'] },
-    { key: 'ShareItWithSomePeople', title: 'People you name', by: '', words: '\n+@@ShareWithNamedPeople', leads: ['WhoGetsTheCopy'] },
-    { key: 'ShareItByItsLink', title: 'Anyone with its link', by: '', words: '\n+@@ShareWithAnyoneWithItsLink' },
-    { key: 'ShareItWithEveryone', title: 'Everyone', by: '', words: '\n+@@ShareWithEveryone' },
-    { key: 'WhoGetsTheCopy', title: 'Who gets it?', by: '', words: 'Their @{handles}, with a space between them.\n\n@@6683\n@@28239' },
-    // (the forms end here)
   ]
 };
