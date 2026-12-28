@@ -598,5 +598,6 @@
  "CharactersInAFactOfASkill": 500,
  "PagesOfADescribedList": 400,
  "ValuesAskedForAtOnce": 40,
- "MinutesBetweenReadingsOfAList": 60
+ "MinutesBetweenReadingsOfAList": 60,
+ "RequestsAMinuteToADescribedApp": 120
 }

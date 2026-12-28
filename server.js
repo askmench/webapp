@@ -1829,7 +1829,7 @@ const pms = require('./apps/3900164')({ errands: { create: (site, me, body) => t
     require('./apps/5711512')({ base: standIn('PMS_BASE_GCAL'), tokenUrl: standIn('PMS_TOKEN_GMAIL'), authUrl: standIn('PMS_AUTH_GMAIL') }),
     // where bank transactions come from, for Reconciliation: a spreadsheet at Google Drive, which holds a folder for Knowledge too, and a bank through Plaid (apps/20144.js, apps/7930792.js)
     require('./apps/20144')({ base: standIn('PMS_BASE_GSHEETS'), files: standIn('PMS_BASE_GDRIVE'), tokenUrl: standIn('PMS_TOKEN_GMAIL'), authUrl: standIn('PMS_AUTH_GMAIL') }), require('./apps/7930792')({ base: standIn('PMS_BASE_PLAID') }),
-    require('./apps/3904545')({ base: standIn('PMS_BASE_PRICELABS'), gap: standIn('PMS_GAP_PRICELABS') === undefined ? undefined : Number(standIn('PMS_GAP_PRICELABS')) }),
+    require('./apps/3904545'),
     // messaging apps: the numbers of a phone account and what is said through them, and a business's number on WhatsApp
     // (apps/42935.js, apps/20382.js)
     require('./apps/42935')({ base: standIn('PMS_BASE_TWILIO') }), require('./apps/20382')({ base: standIn('PMS_BASE_WHATSAPP') }),

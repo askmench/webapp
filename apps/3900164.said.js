@@ -10,17 +10,21 @@
                                               field. Basic {{@PMSUsername}}:{{@PMSPassword}} is written in the letters that header takes
      @ConnectorToken /oauth/token?grant_type=client_credentials&client_id={{@ClientID}}&client_secret={{@ClientSecret}}      where these are sent as a form to be given a token, which is sent from then on
      @ConnectorTry /me                        what is asked to see whether a key works. The id and the name under it are the account's
+     @ConnectorAMinute 60                     how many requests a minute it is asked at most
      @ConnectorList @Listings /properties?limit=100&offset={{from}}      what it lists, and which kind of ours each row is. {{from}}: how many rows were read before; {{page}}: which page, from 1; {{next}}: what
                                               the last answer said of the next page; {{values}}: what the listings here hold in the field of @ConnectorFinds, as many at a time as an address holds
      @ConnectorRows items                     where in the answer the rows are. Without it, the answer is the rows
      @ConnectorRowID id                       what tells one row from another, and
      @ConnectorRowName name                   what it is called
+     @ConnectorRowOf pms, id                  for an app that prices the listings of a booking system: what it calls that system, and the number the listing has there. Nothing new is made of such a row: it is
+                                              written on the listing a connection to that system brought in
      @ConnectorNext next_page_url             where the answer says the next page: an address, or what goes in {{next}}
      @ConnectorEvery 60                       how many minutes lie between two readings
      @ConnectorFinds @PMSLicenseNumber number      for an app that has no listings of its own: a row is said of each listing that holds this in that field
      @ConnectorWhere @PMSCity Vancouver       and of these alone: the listings that hold this there
      @ConnectorUnknown @CityLicenseState Not on the list      what is said, in which field, of a listing it was asked about and has no row for
-     @PMSCity address.city                    a field of ours, and what they call it. Several names with a comma between them are tried one after another, the first that says anything is taken
+     @PMSCity address.city                    a field of ours, and what they call it. Several names with a comma between them are tried one after another, the first that says anything is taken. not 0 among
+                                              them: a 0 says nothing
      @Listings property_id                    a kind of ours: the id of the listing a booking is of
      @ConnectorLookUp /invoices?status={{status?}} The invoices, in this state. status: draft, open or paid      what an AI model can look up there, in words for it. A ? says it may be left out
      @ConnectorStep Open Settings, then API   what whoever connects does to have a key, a line for each step
@@ -31,30 +35,33 @@
    Whose word counts: an intent whose maker and whose last writer may approve connectors (@MayApproveConnectors), or are the site itself. Nobody else says where a key is sent. Where a host changes,
    whoever gave a key before is asked for it again before it goes there (3900164.js, clientOf).
 
-   What comes out is an adapter like those written by hand (3900164.js says what one is), so everything else goes on as with those. An app that has a program of its own
-   keeps it. */
+   What comes out is an adapter like those written by hand (3900164.js says what one is), so everything else goes on as with those. Where an app takes more than reading (a
+   price that is changed, 3904545.js), its program is made on that adapter (`on`) and asks through it, so where it is asked, how its key is sent and what fills which field are said here alone. A program
+   that stands by itself is asked as it is written, and a description of its app says nothing. */
 const crypto = require('crypto');
 const mench = require('../ledger'), Mench = require('../engine/mench.js'), born = require('../born'), lanes = require('../lanes'), outbound = require('../outbound'), M = require('./3900164.pmsmodel');
 const Sx = require('../say');
 const { PmsError } = require('./43017'), { INCLUDE } = require('../ids');
 const N = Number, KEPT = 15000;
-const MOST = require('../numbers')({ pages: 'PagesOfADescribedList', values: 'ValuesAskedForAtOnce', every: 'MinutesBetweenReadingsOfAList' });
-const PARTS = { connectorspeaksto: 'app', connectoraddress: 'address', connectorkey: 'key', connectortoken: 'token', connectortry: 'tries', connectorlist: 'list', connectorrows: 'rows', connectorrowid: 'id',
-  connectorrowname: 'name', connectornext: 'next', connectorevery: 'every', connectorfinds: 'finds', connectorwhere: 'where', connectorunknown: 'unknown', connectorlookup: 'lookup', connectorstep: 'step' };      // what a line says, by the handle its first entity was born with
+const MOST = require('../numbers')({ pages: 'PagesOfADescribedList', values: 'ValuesAskedForAtOnce', every: 'MinutesBetweenReadingsOfAList', minute: 'RequestsAMinuteToADescribedApp' });
+const PARTS = { connectorspeaksto: 'app', connectoraddress: 'address', connectorkey: 'key', connectortoken: 'token', connectortry: 'tries', connectoraminute: 'minute', connectorlist: 'list', connectorrows: 'rows', connectorrowid: 'id',
+  connectorrowname: 'name', connectorrowof: 'of', connectornext: 'next', connectorevery: 'every', connectorfinds: 'finds', connectorwhere: 'where', connectorunknown: 'unknown', connectorlookup: 'lookup', connectorstep: 'step' };      // what a line says, by the handle its first entity was born with
 
 /* ---------- pure ---------- */
 const inside = (v, path) => path.reduce((at, k) => (at === null || at === undefined ? undefined : at[k]), v);
 const first = (v, names) => { for (const n of names || []) { const x = inside(v, n); if (x !== undefined && x !== null && x !== '') return x; } return undefined; };
-const namesIn = s => String(s || '').split(',').map(n => n.trim()).filter(Boolean).map(n => n.split('.'));
+const NOT = /^not\s+/i, parts = s => String(s || '').split(',').map(n => n.trim()).filter(Boolean), namesIn = s => parts(s).filter(n => !NOT.test(n)).map(n => n.split('.')), notIn = s => parts(s).filter(n => NOT.test(n)).map(n => n.replace(NOT, ''));
 const word = v => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
-const time = v => { const t = typeof v === 'number' ? (v < 1e11 ? v * 1000 : v) : Date.parse(String(v)); return Number.isFinite(t) ? new Date(t).toISOString() : undefined; };
+const time = v => { const s = typeof v === 'string' ? v.trim() : '', t = typeof v === 'number' ? (v < 1e11 ? v * 1000 : v) : Date.parse(/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(s) ? s.replace(' ', 'T') + 'Z' : s); return Number.isFinite(t) ? new Date(t).toISOString() : undefined; };      // (one that names no zone is the world's)
 // what a field takes, by the type of its data: undefined where the app says nothing that can be it
 const AS = {
-  text: v => (Array.isArray(v) ? v.map(word).filter(Boolean).join(', ') : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : typeof v === 'string' ? v.trim().replace(/^\(([^()]*)\)$/, '$1').slice(0, 4000) : word(v)) || undefined,      // (a name somebody wrote in brackets is that name)
+  text: v => (Array.isArray(v) ? v.map(word).filter(Boolean).join(', ') : typeof v === 'boolean' || v === 'true' || v === 'false' ? (String(v) === 'true' ? 'Yes' : 'No') : typeof v === 'string' ? v.trim().slice(0, 4000) : word(v)) || undefined,
   phone: v => word(v) || undefined, email: v => word(v) || undefined,
   url: v => (/^https?:\/\/\S+$/i.test(word(v)) ? word(v) : undefined), decimal: v => { const n = typeof v === 'string' && v.trim() ? N(v.replace(/[,\s$]/g, '')) : v; return typeof n === 'number' && Number.isFinite(n) ? n : undefined; },
   time, date: v => (/^\d{4}-\d\d-\d\d/.exec(String(v)) || [String(time(v) || '').slice(0, 10) || undefined])[0]
 };
+const holder = v => String(AS.text(v) || '').replace(/^\(([^()]*)\)$/, '$1') || undefined;      // a person's name: a city writes one in brackets
+const currency = v => (/^[a-z]{3}$/i.test(word(v)) ? word(v).toUpperCase() : undefined);      // by its three letters
 const several = v => (Array.isArray(v) ? v : [v]).map(x => word(x && typeof x === 'object' ? x.name || x.title || x.label : x)).filter(Boolean);
 const kindOf = b => Object.keys(M.KINDS).find(k => k.toLowerCase() === b) || '';
 const bare = v => String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');      // a number as two places write it: "25-123456" and "25 123456" are one
@@ -63,7 +70,7 @@ const bare = v => String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');      
     for, by birth], wrong: [what in it cannot be meant, a line for each] }
     @param {any} body @param {(name: string) => { id: number, born: string } | null | undefined} who */
 function read(body, who) {
-  const out = { app: 0, address: '', key: '', token: '', tries: null, lists: [], lookups: [], steps: [], needs: [], wrong: [] }; let at = /** @type {any} */ (null);
+  const out = { app: 0, address: '', key: '', token: '', tries: null, minute: 0, lists: [], lookups: [], steps: [], needs: [], wrong: [] }; let at = /** @type {any} */ (null);
   const no = (ln, why) => out.wrong.push('"' + String(ln.raw).trim().slice(0, 80) + '": ' + why);
   for (const ln of Mench.tokenize(String(body || ''))) {
     const lead = ln.segs.find(s => s.ref || (s.text || '').trim()); if (!lead || !lead.ref || lead.sign !== '@' || lead.prefix) continue;
@@ -79,6 +86,7 @@ function read(body, who) {
     if (part === 'address') { out.address = outbound.endpoint(rest) || ''; if (!out.address) no(ln, Sx('SayAnAddressBeginsWithHttpsAndAPublicHost8nly', "an address begins with https:// and a public host")); continue; }
     if (part === 'key' || part === 'token') { out[part] = rest; continue; }
     if (part === 'step') { if (rest) out.steps.push(rest); continue; }
+    if (part === 'minute') { out.minute = Math.max(0, N(rest) || 0); continue; }
     if (part === 'tries') { at = out.tries = { path: rest }; continue; }
     if (part === 'lookup') { const [, path, does] = /^(\S+)\s*([\s\S]*)$/.exec(rest) || ['', '', '']; at = null; out.lookups.push({ path, does }); continue; }
     if (part === 'list') { out.lists.push(at = { kind: named.length ? kindOf(named[0].born) : '', path: rest, fields: [], ties: [], every: 0, finds: null }); if (!at.kind || M.KINDS[at.kind].as !== 'object') no(ln, Sx('SayAListSaysAfterItsNameWhichKindOfOursItsRowsA7ed5', "a list says after its name which kind of ours its rows are, such as {Listings} or {Guests}")); continue; }
@@ -87,13 +95,13 @@ function read(body, who) {
     if (!at) { no(ln, Sx('SayThisBelongsUnderAList430e', "this belongs under a list")); continue; }
     if (part === 'every') at.every = Math.max(0, Math.round(N(rest)) || 0); else if (part === 'finds') at.finds = { fields: named.map(x => M.keyBorn(x.born)).filter(Boolean), names: namesIn(rest) };
     else if (part === 'where' || part === 'unknown') { const field = named.length ? M.keyBorn(named[0].born) : ''; if (field && rest) at[part] = { field, says: rest }; else no(ln, Sx('SayItNamesOneOfOurFieldsAndWhatStandsThere64j1', "it names one of our fields, and what stands there")); }
-    else if (part) at[part] = namesIn(rest); else if (!rest) no(ln, Sx('SayWhatTheAppCallsItIsMissing5ufk', "what the {app} calls it is missing")); else if (key) at.fields && at.fields.push({ key, names: namesIn(rest) }); else at.ties && at.ties.push({ kind, names: namesIn(rest) });
+    else if (part) at[part] = namesIn(rest); else if (!rest) no(ln, Sx('SayWhatTheAppCallsItIsMissing5ufk', "what the {app} calls it is missing")); else if (key) at.fields && at.fields.push({ key, names: namesIn(rest), ...(notIn(rest).length ? { not: notIn(rest) } : {}) }); else at.ties && at.ties.push({ kind, names: namesIn(rest) });
   }
   const lacks = (yes, why) => { if (!yes) out.wrong.push(why); };
   lacks(out.app, Sx('SayItDoesNotSayWhichAppItSpeaksTo26lo', "it does not say which {app} it speaks to")); lacks(out.address, Sx('SayItDoesNotSayAtWhichAddress1lta', "it does not say at which address"));
   lacks(out.lists.length || out.lookups.length, Sx('SayItNeitherListsAnythingNorLetsAnythingBeLooke50lp', "it neither lists anything nor lets anything be looked up"));
   for (const x of [out.tries, ...out.lists, ...out.lookups].filter(Boolean)) lacks(/^\//.test(x.path) && !/\/\.\.?(\/|$|\?)/.test(x.path), Sx('SayAPathBeginsWith633y', "a path begins with /: {}", x.path || '-'));
-  for (const l of out.lists) { lacks(l.id || l.finds, Sx('SayAListSaysWhatTellsOneRowFromAnother3rfs', "a list says what tells one row from another: {}", l.path)); lacks(!l.finds || (l.finds.fields.length && l.finds.names.length), Sx('SayItDoesNotSayInWhichOfOurFieldsARowIsFoundAga48e9', "it does not say in which of our fields a row is found again: {}", l.path)); lacks(l.fields.length, Sx('SayAListSaysWhichOfOurFieldsItsRowsFill7u5y', "a list says which of our fields its rows fill: {}", l.path)); }
+  for (const l of out.lists) { lacks(l.id || l.finds || (l.of && l.of.length > 1), Sx('SayAListSaysWhatTellsOneRowFromAnother3rfs', "a list says what tells one row from another: {}", l.path)); lacks(!l.finds || (l.finds.fields.length && l.finds.names.length), Sx('SayItDoesNotSayInWhichOfOurFieldsARowIsFoundAga48e9', "it does not say in which of our fields a row is found again: {}", l.path)); lacks(l.fields.length, Sx('SayAListSaysWhichOfOurFieldsItsRowsFill7u5y', "a list says which of our fields its rows fill: {}", l.path)); }
   lacks(!out.token || /^(\/|https:\/\/)/.test(out.token), Sx('SayAPathBeginsWith633y', "a path begins with /: {}", out.token)); lacks(!out.key || /^(\?\S+=|[A-Za-z][A-Za-z0-9-]*:\s*\S)/.test(out.key), Sx('SayAKeyIsSentInAHeaderNameValueOrBehindThePathN7dp3', "a key is sent in a header, Name: value, or behind the path, ?name=value"));
   return out;
 }
@@ -117,12 +125,13 @@ function sentWith(d, creds, token) {
 /** A row of a list as a record of ours (3900164.pmsmodel.js). `at`: the listing it is said of, where the app has none of its own */
 function record(l, raw, at = null) {
   const fields = {}, options = {}, links = {}, says = v => v !== undefined && v !== '' && !(Array.isArray(v) && !v.length);
-  for (const { key, names } of l.fields) {
-    const c = M.choiceOf.get(key), to = c ? several : AS[(M.fieldOf.get(key) || {}).type] || AS.text, into = c ? options : fields; into[key] = c ? [] : undefined;
-    for (const n of names) { const x = inside(raw, n), v = x === undefined || x === null || x === '' ? undefined : to(x); if (says(v)) { into[key] = v; break; } }
+  for (const { key, names, not = [] } of l.fields) {
+    const c = M.choiceOf.get(key), to = c ? several : key === 'Currency' ? currency : key === 'CityLicenseHolder' ? holder : AS[(M.fieldOf.get(key) || {}).type] || AS.text, into = c ? options : fields; into[key] = c ? [] : undefined;
+    for (const n of names) { const x = inside(raw, n), v = x === undefined || x === null || x === '' ? undefined : to(x); if (says(v) && !not.includes(String(v))) { into[key] = v; break; } }
   }
   for (const t of l.ties) links[t.kind] = t.names.flatMap(n => { const v = inside(raw, n); return (Array.isArray(v) ? v : [v]).map(x => word(x && typeof x === 'object' ? x.id : x)); }).filter(Boolean);
-  const id = at ? at.pms + ' ' + at.id : word(first(raw, l.id)), people = (M.KINDS[l.kind] || {}).people; if (!id) return null;
+  if (l.of && !at) { at = { pms: word(inside(raw, l.of[0])), id: String(inside(raw, l.of[1]) ?? '').trim() }; if (!at.id || /\n/.test(at.id) || /\s/.test(at.pms)) return null; }      // (the number as it is given: a space in it counts)
+  const id = at ? (at.pms || '-') + ' ' + at.id : word(first(raw, l.id)), people = (M.KINDS[l.kind] || {}).people; if (!id) return null;
   return { id, ...(at ? { at } : {}), name: word(first(raw, l.name)) || '', fields, options, links, ...(people ? { emails: [fields.Email].filter(Boolean), phones: [fields.Phone].filter(Boolean) } : {}) };
 }
 /** Which row is said of which listing: [{ raw, at }], one for each listing that holds a number a row has. Its fields are looked in in their order, and of several rows of one number the last counts. A
@@ -134,11 +143,13 @@ function meet(l, rows, held) {
 
 /* ---------- a description, as an adapter ---------- */
 /** @param {any} d what `read` gave @param {{ born: string, name: string, cover?: string }} app @param {{ call?: any, sleep?: any, now?: () => number, gap?: number }} [more] */
-function adapter(d, app, { call = outbound.call, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now, gap = 250 } = {}) {
+function adapter(d, app, { call = outbound.call, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now, gap = Math.ceil(60000 / (d.minute || MOST.minute)) } = {}) {
   const laneFor = lanes({ gap, sleep, now }), who = app.name, asks = d.needs.map(b => ({ key: b, born: b }));
-  const ringOf = creds => crypto.createHash('sha256').update(app.born + '\n' + d.needs.map(b => String(creds[b] ?? '')).join('\n')).digest('hex').slice(0, 24);      // an account that does not say who it is is told apart by its key, which is not kept in it
+  const markOf = (as, creds) => crypto.createHash('sha256').update(as + d.needs.map(b => String(creds[b] ?? '')).join('\n')).digest('hex'), ringOf = creds => markOf(app.born + '\n', creds).slice(0, 24);      // an account that does not say who it is is told apart by its key, which is not kept in it
   const looksRight = c => (d.needs.every(b => String(c[b] ?? '').trim()) ? '' : Sx('SayFillInEverythingItAsksForFirst', "Fill in everything it asks for first"));
-  const refused = s => new PmsError(s === 401 || s === 403 ? Sx('SayDidNotAcceptThisKey8mz7', "{} did not accept this key", who) : s === 404 ? Sx('SayDoesNotHaveThat0ga6', "{} does not have that", who) : s ? Sx('SayAnswered2639', "{} answered {}", who, s) : Sx('SayDidNotAnswer50me', "{} did not answer", who), { kind: s === 401 || s === 403 ? 'pair' : s === 404 ? 'missing' : s === 429 ? 'busy' : s ? 'error' : 'network', status: s });
+  // what the app said went wrong, in its own few words: about what it was asked, and never a key, should it ever repeat one
+  const saidBy = (b, creds) => { const e = b && typeof b === 'object' ? b.desc || (b.error && typeof b.error === 'object' ? b.error.message : b.error) || b.message : '', keys = Object.values(creds).map(String).filter(k => k.length > 3); return typeof e === 'string' ? keys.reduce((t, k) => t.split(k).join('…'), e.replace(/\s+/g, ' ').trim()).slice(0, 200) : ''; };
+  const refused = (s, more = {}) => new PmsError(s === 401 || s === 403 ? (d.steps.length ? Sx('SayDidNotAcceptThisKey6njj', "{} did not accept this key. {}", who, d.steps[0]) : Sx('SayDidNotAcceptThisKey8mz7', "{} did not accept this key", who)) : s === 404 ? Sx('SayDoesNotHaveThat0ga6', "{} does not have that", who) : s === 429 ? Sx('SayKeptRefusingForBeingAskedTooOften8n0g', "{} kept refusing for being asked too often", who) : s ? Sx('SayAnswered2639', "{} answered {}", who, s) : Sx('SayDidNotAnswer50me', "{} did not answer", who), { kind: s === 401 || s === 403 ? 'pair' : s === 404 ? 'missing' : s === 429 ? 'busy' : s ? 'error' : 'network', status: s, ...more });
   async function issue(creds) {
     if (!d.token) return { token: ringOf(creds), until: now() + 3650 * 86400000 };
     const [at, form = ''] = d.token.split(/\?(.*)/s), r = await call(/^https:/.test(at) ? at : d.address + at, { method: 'POST', form: Object.fromEntries(form.split('&').filter(Boolean).map(p => { const i = p.indexOf('='); return [p.slice(0, i), fill(p.slice(i + 1), creds)]; })) });
@@ -147,19 +158,23 @@ function adapter(d, app, { call = outbound.call, sleep = ms => new Promise(r => 
   }
   function open({ lane: key, token, renew = null, creds = {} }) {
     const lane = laneFor(String(key)), own = new URL(d.address).host; let held = token, renewed = false;
-    async function get(path, vals = {}) {
+    // one request. What only reads is asked again where the app is away for a moment; a change that got no answer is not sent a second time, since the app may have taken it
+    async function ask(method, path, vals = {}, body = undefined) {
+      const read = method === 'GET';
       for (let n = 1; ; n++) {
         const s = sentWith(d, creds, held), full = /^https:/.test(path) ? path : addressOf(d.address, path, vals), url = s.ask ? full + (full.includes('?') ? '&' : '?') + s.ask : full;
         if (new URL(url).host !== own) throw new PmsError(Sx('SaySentUsOnToAnotherAddressAndAKeyGoesNowhereEl0y6t', "{} sent us on to another address, and a key goes nowhere else", who), { kind: 'error' });
-        await lane.enter(); const r = await call(url, { headers: s.headers, raw: true, ms: 30000 });
-        if (r.status >= 200 && r.status < 300 && r.data !== null && r.data !== undefined) return r.data;
+        await lane.enter(); const r = await call(url, { method, headers: s.headers, ...(body === undefined ? {} : { body }), raw: true, ms: 60000 });
+        if (r.status >= 200 && r.status < 300 && (!read || (r.data !== null && r.data !== undefined))) return r.data;
         if (r.status === 401 && d.token && renew && !renewed) { renewed = true; held = await renew(); continue; }
-        if (r.status === 429) { lane.limited++; lane.until = now() + Math.min(60, Math.max(1, N((r.headers || {})['retry-after']) || 5 * n)) * 1000; if (n < 4) continue; }
-        if ((r.status >= 500 || !r.status) && !r.refused && n < 3) { await sleep(700 * n); continue; }
-        throw refused(r.status >= 200 && r.status < 300 ? 0 : r.status);
+        if (r.status === 429) { lane.limited++; lane.until = Math.max(lane.until, now() + Math.min(120, N((r.headers || {})['retry-after']) || 5 * n) * 1000); if (n < 5) continue; }
+        if (read && (r.status >= 500 || !r.status) && !r.refused && n < 3) { await sleep(800 * n); continue; }
+        if (r.status >= 200 && r.status < 300) throw new PmsError(Sx('SayAnsweredWithSomethingThatIsNotJSON2k01', "{} answered with something that is not JSON", who), { kind: 'error', status: r.status, path: String(path).split('?')[0] });
+        throw refused(r.status, { path: String(path).split('?')[0], said: saidBy(r.data, creds) });
       }
     }
-    return { get, spent: () => ({ requests: lane.made, limited: lane.limited }), ring: ringOf(creds) };
+    const get = (path, vals) => ask('GET', path, vals), send = (path, body, vals) => ask('POST', path, vals, body);
+    return { get, send, spent: () => ({ requests: lane.made, limited: lane.limited }), ring: ringOf(creds), mark: as => markOf(as, creds) };
   }
   // the rows of a list, a page at a time. An app that gives the same page again has no other
   async function* pages(client, l, ctx = {}, most = MOST.pages) {
@@ -188,14 +203,16 @@ function adapter(d, app, { call = outbound.call, sleep = ms => new Promise(r => 
   const kinds = listed.length ? listed : [{ born: 'PMSAccount', read: async (c, ctx) => ({ total: 1, exact: true, sample: [ctx.account.raw] }), pull: async function* (c, ctx) { yield [ctx.account.raw]; }, shape: a => ({ id: a.id, fields: { AccountName: a.name } }) }];
   const acts = d.lookups.map(x => { const takes = [...x.path.matchAll(/\{\{([a-z0-9_]+\??)\}\}/gi)].map(m => m[1].toLowerCase()), key = ('look_up_' + x.path.split('?')[0].replace(/\{\{[^}]*\}\}/g, '').split('/').filter(Boolean).join('_').replace(/[^A-Za-z0-9_]/g, '')).toLowerCase().slice(0, 60);
     return { key, kind: kinds[0].born, guests: true, tells: x.does, takes: Object.fromEntries(takes.map(t => [t, ''])), run: async (client, given = {}) => ({ found: await client.get(x.path, Object.fromEntries(Object.entries(given).map(([k, v]) => [k.toLowerCase(), v]))) }) }; });
-  return { born: app.born, said: d.hashtag || '', who, asks, looksRight, issue, keyed: !d.token, creds: true, keyless: !d.needs.length, adopts: d.lists.some(l => l.finds), hosts: hostsOf(d), steps: d.steps, where: '', open, account, kinds, ...(acts.length ? { acts } : {}),
+  // what this app calls a field of ours in the list of a kind: where a change of it is sent
+  const calls = (kind, key) => { const l = d.lists.find(x => x.kind === kind), f = l && l.fields.find(x => x.key === key); return f && f.names.length ? f.names[0].join('.') : ''; };
+  return { born: app.born, said: d.hashtag || '', calls, who, asks, looksRight, issue, keyed: !d.token, creds: true, keyless: !d.needs.length, adopts: d.lists.some(l => l.finds || l.of), hosts: hostsOf(d), steps: d.steps, where: '', open, account, kinds, ...(acts.length ? { acts } : {}),
     pace: Object.fromEntries((listed.length ? d.lists.map(l => [l.kind, l.every || MOST.every]) : [['PMSAccount', 1440]])) };
 }
 
 /* ---------- on Mench ---------- */
 // on a developer's own machine every host is a stand-in of theirs: its name is the first part of the path there
-const stoodIn = base => async (url, { method = 'GET', headers = {}, form } = {}) => {
-  const u = new URL(url); try { const r = await fetch(base + '/' + u.host + u.pathname + u.search, { method, headers, ...(form ? { body: new URLSearchParams(form) } : {}) }); return { status: r.status, data: await r.json().catch(() => null), headers: Object.fromEntries(r.headers.entries()) }; } catch (e) { return { status: 0, data: null }; }
+const stoodIn = base => async (url, { method = 'GET', headers = {}, form, body } = {}) => {
+  const u = new URL(url); try { const r = await fetch(base + '/' + u.host + u.pathname + u.search, { method, headers: { ...headers, ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, ...(form ? { body: new URLSearchParams(form) } : body === undefined ? {} : { body: JSON.stringify(body) }) }); return { status: r.status, data: await r.json().catch(() => null), headers: Object.fromEntries(r.headers.entries()) }; } catch (e) { return { status: 0, data: null }; }
 };
 /** approvers(): who may say where a key is sent. home(): the site itself */
 module.exports = ({ q, home, approvers, base = '', log = () => {}, now = Date.now }) => {
@@ -231,7 +248,7 @@ module.exports = ({ q, home, approvers, base = '', log = () => {}, now = Date.no
   }
   const forget = () => { held = { ...held, at: -KEPT }; }, made = new Map();
   /** The adapter of an app whose connector is described: kept while its description stands @param {any} d @param {any} app */
-  const adapterOf = (d, app) => { const key = d.intent + ':' + JSON.stringify([d, app.name]), had = made.get(app.id); if (had && had.key === key) return had.adapter; const a = adapter(d, app, { call, now }); made.set(app.id, { key, adapter: a }); return a; };
+  const adapterOf = (d, app, on = null) => { const key = d.intent + ':' + JSON.stringify([d, app.name]), had = made.get(app.id); if (had && had.key === key) return had.adapter; const a = adapter(d, app, { call, now }), whole = on ? on(a, { now }) : a; made.set(app.id, { key, adapter: whole }); return whole; };      // (`on`: the program of an app that takes more than reading)
   /** a text that is to become a description, before it is one: what it says, and what in it cannot be meant */
   const check = async text => { await M.look(q); const d = read(text, await whoIn(text)), odd = d.needs.length ? await notTyped(d.needs) : []; for (const b of odd) d.wrong.push(Sx('SayNoKeyIsTypedInThisField4c38', "no key is typed in this field: {}", b)); return d; };
   // of these fields, by birth, the ones no key is typed in: what is typed in a field is kept as a credential only where the list @PMSCredentials has it

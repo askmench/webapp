@@ -52,6 +52,14 @@ test('a description is read line by line: what each names, and what may be meant
   assert.deepStrictEqual(d.lists[0].fields, [{ key: 'BookingLicenseHolder', names: [['tradename'], ['businessname']] }, { key: 'BookingLicenseExpires', names: [['expireddate']] }]);
   const h = read(HOMES, who); assert.deepStrictEqual(h.wrong, []); assert.deepStrictEqual(h.needs, ['pmsusername', 'pmspassword']); assert.deepStrictEqual(h.steps, ['Open Settings, then API', 'Press New key']); assert.deepStrictEqual(h.lists.map(l => [l.kind, l.fields.length, l.ties.length]), [['Listings', 5, 0], ['Reservations', 1, 1]]);
 });
+test('what the tray lays as a description can be meant', () => {
+  for (const x of require('../tray').intents.filter(i => /^@@ConnectorSpeaksTo/m.test(i.words))) { const d = read(x.words.replace(/@@/g, '@'), n => ({ id: n.length, born: n.toLowerCase() })); assert.deepStrictEqual(d.wrong, [], x.key); assert.strictEqual(x.by, '', 'and is written by the site itself'); }
+});
+test('several names, a word that says nothing, a currency, a flag, a time that names no zone, and a name in brackets', () => {
+  const l = read('@ConnectorSpeaksTo @X\n@ConnectorAddress https://a.com\n@ConnectorAMinute 90\n@ConnectorList @Listings /l\n@ConnectorRowOf pms.name, no\n@PMSBasePrice price, base, not 0, not -1\n@PMSCurrency cur\n@PMSPriceSync sync\n@PMSPricesPushedAt sent\n@CityLicenseHolder who', n => ({ id: n.length, born: n.toLowerCase() })), [list] = l.lists;
+  assert.deepStrictEqual([l.wrong, l.minute, list.of], [[], 90, [['pms', 'name'], ['no']]]); const r = record(list, { pms: { name: 'guesty' }, no: ' A  1 ', price: '0', base: '1,250', cur: 'cad', sync: 'false', sent: '2026-12-08 07:02:11', who: '(Ana Lee)' });
+  assert.deepStrictEqual([r.id, r.at, r.fields], ['guesty A  1', { pms: 'guesty', id: 'A  1' }, { BasePrice: 1250, Currency: 'CAD', PriceSync: 'No', PricesPushedAt: '2026-12-08T07:02:11.000Z', CityLicenseHolder: 'Ana Lee' }]); assert.strictEqual(record(list, { pms: { name: 'guesty' } }), null); assert.strictEqual(record(list, { no: 'Z' }).id, '- Z');
+});
 test('what cannot be meant is said, in words for whoever writes it', () => {
   const no = (text, re) => assert.ok(read(text, who).wrong.some(w => re.test(w)), JSON.stringify(read(text, who).wrong));
   no(CITY.replace('https://data.city.org/api/v2/', 'http://10.0.0.1/x'), /an address begins with https/); no(CITY.replace('@ConnectorSpeaksTo @TheCity\n', ''), /which app it speaks to/); no(CITY.replace('@Listings /records', '@Conversations /records'), /which kind of ours/); no(CITY.replace('/records?', 'records?'), /a path begins with \//);
