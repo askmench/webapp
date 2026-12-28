@@ -5432,6 +5432,27 @@ dialog.dlg:has(.pcwin) { width: min(740px, calc(100vw - 24px)); max-width: none;
 .ga .gawait textarea { resize: vertical; line-height: 1.45; }
 .ga .gawgo { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0; }
 .ga .gawgo .exsay { margin-right: auto; }
+.ga .gawants { padding: 6px 16px 24px; }
+.ga .gawsays { margin: 8px 0; max-width: 660px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.ga .gawsays b { color: var(--ink); }
+.ga .gawtree { list-style: none; margin: 10px 0 0; padding: 0; }
+.ga .gawrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 18px; align-items: start; padding: 9px 0 9px calc(var(--at) * 18px); border-top: 1px solid var(--line); }
+.ga .gawrow.top { border-top: 0; padding-top: 18px; }
+.ga .gawrow.top .gawish a { font-weight: 650; font-size: 15px; }
+.ga .gawish { display: grid; gap: 2px; min-width: 0; }
+.ga .gawish a { color: var(--ink); text-decoration: none; font-size: 14.5px; line-height: 1.35; }
+.ga .gawish a:hover { text-decoration: underline; }
+.ga .gawish small, .ga .gawdoes small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.ga .gawdoes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.ga .gawdoes .linkish { font-size: 13px; }
+.ga .gawdoes select.field { width: auto; max-width: 190px; padding: 4px 8px; font-size: 13px; }
+.ga .gawby { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.ga .gawby a.skchip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+.ga .gafacts { margin-top: 26px; }
+.ga .gafacts h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
+.ga .gafacts > p { margin: 0 0 8px; max-width: 660px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.ga .gafacts input.field { width: 220px; max-width: 45vw; }
+@media (max-width: 640px) { .ga .gawrow { grid-template-columns: minmax(0, 1fr); } }
 .ga .gahow { display: grid; gap: 6px; padding: 6px 16px 20px; max-width: 660px; }
 .ga .gahow section { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .ga .gahow section:last-child { border-bottom: 0; }

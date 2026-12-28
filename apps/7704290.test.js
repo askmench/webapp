@@ -33,6 +33,8 @@ t('a skill written here: its words made inert, then the kind, each property and 
   assert.deepStrictEqual(parse(text), { name: 'Late checkout', when: 'A guest asks to leave later, see @bob', how: 'Offer 1 pm.\n\n#free until then\n\n;@Everyone gets it' });
   assert.strictEqual(compose({ name: 'Pets', when: '', how: 'None.', kind: 'Skill', space: 'P' }), 'Pets\n\nNone.\n@Skill\n;@P');
   assert.strictEqual(inert('a@b #c @ d'), 'a@​b #​c @ d');
+  // a fact a skill works with stays a reference, but where the line would be read as nothing but one; and what the skill answers is said under it
+  assert.strictEqual(compose({ name: 'Laundry', when: '', how: 'A load is @LaundryPrice, says @Ana.\n@LaundryPrice a load', kind: 'Skills', space: 'Superhost', want: 'DoTheLaundry', facts: new Set(['laundryprice']) }), 'Laundry\n\nA load is @LaundryPrice, says @​Ana.\n@​LaundryPrice a load\n@Skills\n;@Superhost\n+#DoTheLaundry');
 });
 
 const P = { id: 500, runners: new Set([1, 7]), conns: new Set([10, 11]) };

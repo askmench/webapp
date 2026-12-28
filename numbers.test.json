@@ -575,5 +575,6 @@
  "LargestFileUnpackedInMB": 60,
  "LargestFileOfAFolderInMB": 15,
  "FoldersOfADriveLookedIn": 300,
- "MinutesBetweenLooksAtAFolder": 5
+ "MinutesBetweenLooksAtAFolder": 5,
+ "CharactersInAFactOfASkill": 500
 }

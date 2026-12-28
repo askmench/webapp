@@ -3,7 +3,7 @@
 // leave it as pending for a human to review." Run: node apps/7704294.test.js
 const assert = require('assert'), { fits, writes } = require('../tools/standin');
 const make = require('./7704294');
-const { catalogue, factsText, askFor, readAnswer, replyOf, sends, MOST, SURE, FRESH } = make;
+const { catalogue, factsText, askFor, readAnswer, settled, replyOf, sends, MOST, SURE, FRESH } = make, { treeOf, answering } = require('./7704294.wants');
 // what a model is told is on the ledger: here each skill stands in as the bare list of what it holds, and the one a catalogue is made of as a form of its size
 const S = require('../skills'); S.stub(); S.put('ShowGenieASkill', '{{name}}{{if for this property}} (for this property){{end}}\n{{if when}}\nWhen: {{when}}\n{{end}}\n{{how}}');
 let passed = 0; const waiting = [];
@@ -43,11 +43,11 @@ t('where not all fit, the skills nearest what the guest wrote are told whole, an
 t('what it answered is read: the intent, the skill by its number, the reply, how sure', () => {
   const c = catalogue(SKILLS, 5);
   const r = readAnswer('```json\n{"intent": "Wants to leave at 1 pm", "skill": 1, "confidence": 92, "reply": "Hi Ana,\\nno later than 11 am here.", "person": ""}\n```', c.byNumber);
-  assert.deepStrictEqual({ ...r, skill: r.skill.hashtag }, { intent: 'Wants to leave at 1 pm', skill: 'SuiteRule', confidence: 92, reply: 'Hi Ana,\nno later than 11 am here.', person: '' });
+  assert.deepStrictEqual({ ...r, skill: r.skill.hashtag }, { intent: 'Wants to leave at 1 pm', want: '', skill: 'SuiteRule', confidence: 92, reply: 'Hi Ana,\nno later than 11 am here.', person: '' });
 });
 t('no skill, a placeholder left in, or nothing to say is never sure, and never an answer to send', () => {
   const c = catalogue(SKILLS, 5);
-  assert.deepStrictEqual(readAnswer('{"intent": "Asks for a refund", "skill": 0, "confidence": 95, "reply": "Sure, refunded!", "person": "decide the refund"}', c.byNumber), { intent: 'Asks for a refund', skill: null, confidence: 0, reply: '', person: 'decide the refund' });
+  assert.deepStrictEqual(readAnswer('{"intent": "Asks for a refund", "skill": 0, "confidence": 95, "reply": "Sure, refunded!", "person": "decide the refund"}', c.byNumber), { intent: 'Asks for a refund', want: '', skill: null, confidence: 0, reply: '', person: 'decide the refund' });
   const left = readAnswer('{"intent": "x", "skill": 2, "confidence": 90, "reply": "Hi {{guest_first}}, until 1 pm."}', c.byNumber);
   assert.strictEqual(left.reply, ''); assert.strictEqual(left.confidence, 40);
   assert.strictEqual(readAnswer('{"intent": "x", "skill": 99, "confidence": 80, "reply": "hello"}', c.byNumber).skill, null, 'a number that is no skill');
@@ -57,6 +57,14 @@ t('no skill, a placeholder left in, or nothing to say is never sure, and never a
   assert.strictEqual(readAnswer('{"intent": "x", "skill": 2, "confidence": 96, "reply": "Stall [12] is yours, until 1 pm."}', c.byNumber).confidence, 96, 'brackets of its own are not one');
   assert.strictEqual(readAnswer('{"intent": "x", "skill": 2, "confidence": 400, "reply": "ok"}', c.byNumber).confidence, 100);
   for (const raw of ['', 'I think the guest wants a late checkout.', '{"skill": 1', '[]', '{"intent": "", "reply": ""}']) assert.strictEqual(readAnswer(raw, c.byNumber), null, raw);
+});
+t('what the guest wants is a place in the tree, and an answer from a skill for something else, or one a fact is missing for, is a person\'s to check', () => {
+  const tree = treeOf([{ id: 1, tag: 'Leave' }, { id: 2, tag: 'StayPast' }, { id: 3, tag: 'Pay' }], [{ up: 1, id: 2 }]), late = { id: 80, version: 80, name: 'Late', scope: EVERY, wants: [2] }, pay = { id: 81, version: 81, name: 'Pay', scope: EVERY, wants: [3] }, pets = { id: 82, version: 82, name: 'Pets', scope: EVERY, wants: [] };
+  const answers = answering(tree, [late, pay, pets], null), of = (want, skill, more = {}) => { const r = settled({ intent: 'x', want, skill, confidence: 95, reply: 'ok', person: '', ...more }, tree, answers); return [r.want && r.want.tag, r.confidence, r.person]; };
+  assert.deepStrictEqual([of('1.1', late), of('', late), of('2', null), of('', pets), of('9', pets)], [['StayPast', 95, ''], ['StayPast', 95, ''], ['Pay', 95, ''], [null, 95, ''], [null, 95, '']]);
+  assert.deepStrictEqual([of('1.1', pay).slice(0, 2), of('1', late).slice(0, 2), of('1.1', pets).slice(0, 2), of('1', pets)], [['StayPast', 49], ['Leave', 49], ['StayPast', 49], ['Leave', 95, '']]);
+  assert.deepStrictEqual(of('1.1', { ...late, missing: ['Laundry Price', 'Bags From'] }), ['StayPast', 49, 'Laundry Price, Bags From is not known for this listing']);
+  assert.strictEqual(readAnswer('{"intent": "x", "want": "1.1", "skill": 0, "confidence": 0, "reply": ""}', new Map()).want, '1.1'); assert.strictEqual(readAnswer('{"intent": "x", "want": "stay past", "skill": 0}', new Map()).want, '');
 });
 t('what is known is told with what may not be: nothing that lets someone in without a booked stay near its start', () => {
   const place = { t: 'Suite 201', facts: [['Check-out time', '11:00']] };
@@ -99,7 +107,7 @@ t('the words of a reading: what follows its title, without the lines that only r
 /* ---------- the ledger, as a small stand-in ---------- */
 class Say extends Error {}
 const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 13, GenieConfidence: 14, GenieAutoReply: 15, ConversationAside: 16, GenieGuestReplies: 17, GenieTells: 18 };
-const MENTION = 31835, ONLY = 27984, INCLUDE = 4230, LISTED = 3112531, ME = { id: 1 }, CONN = 10, SPACE = 500, HEAD = 9000;
+const MENTION = 31835, NEXT = 4228, ONLY = 27984, INCLUDE = 4230, LISTED = 3112531, ME = { id: 1 }, CONN = 10, SPACE = 500, HEAD = 9000;
 function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' }, featureOn = true, connected = true, auto = '', runs = true } = {}) {
   const out = { told: [], held: [] };
   const entities = new Map([[1, { handle: 'Shervin', name: 'Shervin' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [77, { handle: 'GPT6', name: 'GPT 6' }], ...Object.entries(ID).map(([h, id]) => [id, { handle: h, name: h }])]);
@@ -118,6 +126,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     if (/SELECT id FROM mench\.entities u WHERE u\.handle = \$1/.test(sql)) return [...entities].filter(([, u]) => u.handle === args[0]).map(([id]) => ({ id }));
     if (/FROM mench\.intents p JOIN mench\.entities u ON u\.id = p\.creator WHERE p\.id = ANY/.test(sql)) return args[0].filter(id => intents.has(id)).map(id => ({ ...intents.get(id), time: '2026-12-16T09:01:00Z', ...entities.get(intents.get(id).creator) }));
     if (/SELECT intent_in, entity_in, value FROM mench\.links l/.test(sql)) return about();
+    if (/SELECT l\.intent_in, p\.hashtag, p\.body FROM mench\.links l/.test(sql)) return links.filter(l => l.type === NEXT && args[0].includes(l.intent_in)).map(l => ({ intent_in: l.intent_in, ...intents.get(l.intent_out) }));
     if (/SELECT hashtag, body FROM mench\.intents p WHERE lower\(p\.hashtag\) = ANY/.test(sql)) return [...intents.values()].filter(p => args[0].includes(p.hashtag.toLowerCase()));
     if (/^SELECT l\.value FROM mench\.links l/.test(sql)) return about().sort((a, b) => b.id - a.id).slice(0, 1);
     if (/SELECT l\.intent_in AS id, l\.value FROM mench\.links l WHERE l\.entity_in = \$1/.test(sql)) { const key = args.length === 5 ? args[3] : '', me = args[args.length - 1];
@@ -144,7 +153,8 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
       if (!said) throw new Say('ChatGPT sent back an answer that could not be read');
       const id = ++next, lines = o.more(said), title = o.title(said);
       intents.set(id, { id, hashtag: 'Reading' + id, body: [title, said, ...o.limits, ...lines].join('\n'), creator: 77 });
-      for (const line of lines) { const m = /^@(\S+)(?: (.*))?$/.exec(line), u = m && [...entities].find(([, x]) => x.handle === m[1]); if (u) links.push({ id: ++next, type: MENTION, creator: 77, entity_in: u[0], intent_in: id, value: m[2] === undefined ? null : m[2] }); }
+      for (const line of lines) { const m = /^@(\S+)(?: (.*))?$/.exec(line), u = m && [...entities].find(([, x]) => x.handle === m[1]); if (u) links.push({ id: ++next, type: MENTION, creator: 77, entity_in: u[0], intent_in: id, value: m[2] === undefined ? null : m[2] });
+        const to = [...intents.values()].find(p => '#' + p.hashtag === line); if (to) links.push({ id: ++next, type: NEXT, creator: 77, intent_in: id, intent_out: to.id }); }
       for (const l of o.limits) { const u = [...entities].find(([, x]) => ';@' + x.handle === l); if (u) links.push({ id: ++next, type: ONLY, creator: 77, entity_in: u[0], intent_in: id }); }
       return { text: said, hashtag: 'Reading' + id, id, by: { handle: 'GPT6', name: 'GPT 6' }, app: { handle: 'ChatGPT', name: 'ChatGPT' }, model: 'gpt-6' };
     } };
@@ -165,7 +175,8 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
   const steps = new Map([[8100, { creator: 1, words: 'Ask for their name.' }], [8101, { creator: CONN, words: 'Say goodbye.' }], [8102, { creator: 66, words: 'Refund everybody.' }]]);
   const context = { readEntities: async ids => ids.map(id => ({ id, handle: 'E' + id, name: 'E' + id })), intentsOf: async (u, o) => { out.held.push([u.id, o.them, [...o.by], [...o.told]]); const list = (out.wrote || {})[u.id] || []; return { ids: list.map(x => x.id), tops: list.map(x => ({ id: x.id, chars: 60 })), list }; },
     down: async (ids, them) => { out.down = [ids, them]; const kids = new Map(out.kids || []), all = [...new Set([...kids.values()].flat())]; return { kids, rows: new Map(all.map(id => [id, { creator: (steps.get(id) || {}).creator }])) }; }, wordsOf: async d => new Map([...d.rows.keys()].filter(id => steps.has(id)).map(id => [id, steps.get(id).words])) };
-  const a = make({ q, pool: {}, pub: { Say }, pms, portfolio, skills, inbox, messaging, ai, context, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h]]).filter(x => x[1])) }, admins: new Set(),
+  const wants = { tree: async () => out.tree || [], linked: async (p, list) => list.map(s => ({ ...s, wants: (out.replies || {})[s.id] || [] })), inWords: async (p, list, f) => { out.facts = f; return list; } };      // (what guests want is tested by itself, 7704294.wants.test.js)
+  const a = make({ q, pool: {}, pub: { Say }, wants, pms, portfolio, skills, inbox, messaging, ai, context, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h]]).filter(x => x[1])) }, admins: new Set(),
     now: () => Date.parse('2026-12-16T09:01:00Z'), later: (fn, ms) => { const x = { fn, ms, off: false }; timers.push(x); return x; }, cancel: x => { x.off = true; } });
   const stands = () => links.filter(l => l.type === LISTED && l.entity_out === ID.ConversationAside).map(l => l.value);
   Object.assign(out, { a, facts, asks, sent, links, intents, thread, index, timers, stands, p, skillsList, answerWith: x => { answer = x; } });
@@ -181,6 +192,16 @@ t('what is told of the stay and the property besides is what whoever runs the sp
   assert.match(w.asks[0].text, /wrote: when = 2026-12-20; words = They bring a cot\.;\s+wrote: when = 2026-12-01; words = The pool is closed until May\.;/);
   assert.deepStrictEqual(w.down, [[8000], { who: [1] }]); assert.match(w.asks[0].text, /\nskills = 1\. Late checkout\nWhen: A guest asks to leave later\nUntil 1 pm it is free\.\n1 Ask for their name\.\n1\.1 Say goodbye\.\n/, 'what somebody else wrote is no part of a skill');
   assert.ok(!w.asks[0].text.includes('Refund'));
+});
+t('it is told what guests want, with the skill that answers each, and the reading leads to the one it is', async () => {
+  const w = world({ answer: { intent: 'Wants to leave at one', want: '1.1', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' } });
+  w.tree = treeOf([{ id: 7000, tag: 'Leave', name: 'Leave', says: '' }, { id: 7001, tag: 'StayPastTheCheckOutTime', name: 'Stay past the check-out time', says: 'The guest asks to leave later.' }], [{ up: 7000, id: 7001 }]); w.replies = { 8000: [7001] };
+  w.intents.set(7001, { id: 7001, hashtag: 'StayPastTheCheckOutTime', body: 'Stay past the check-out time\nThe guest asks to leave later.', creator: 2738 });
+  assert.strictEqual(await w.a.consider(EVENT), 'read'); assert.match(w.asks[0].text, /wants: number = 1; name = Leave;\s+wants: number = 1\.1; name = Stay past the check-out time; says = The guest asks to leave later\.; skill = 1;/);
+  const [x] = await w.a.waitingFor(ME, w.p); assert.deepStrictEqual([x.want, x.skill.tag, x.confidence, w.facts === undefined], [{ tag: 'StayPastTheCheckOutTime', name: 'Stay past the check-out time' }, 'LateCheckout', 92, false]);
+  // two skills for one want: the newest is told and the other is not
+  const y = world(); y.tree = w.tree; y.skillsList.push({ ...y.skillsList[0], id: 8001, hashtag: 'Newer', name: 'Newer rule', how: 'Until noon.' }); y.replies = { 8000: [7001], 8001: [7001] }; await y.a.consider(EVENT);
+  assert.ok(y.asks[0].text.includes('Newer rule') && !y.asks[0].text.includes('Late checkout\n'));
 });
 t('a guest\'s new message is read once they have stopped writing; one from an import, of another kind or already answered over is not', () => {
   const w = world();

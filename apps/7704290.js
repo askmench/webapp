@@ -73,14 +73,15 @@ function parse(text) {
   return { name, when, how };
 }
 // a member's words in a skill written here, made inert: a sign before a name keeps a zero-width space after it, so no word
-// of theirs becomes a reference or a limit (Supply Orders and Expenses do the same); what reads it takes the space out
-const inert = v => String(v ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
+// of theirs becomes a reference or a limit (Supply Orders and Expenses do the same); what reads it takes the space out. `keep`: the names that stay
+// references all the same (the facts a skill works with, apps/7704294.wants.js), in small letters
+const inert = (v, keep = null) => String(v ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').replace(/([@#])(?=([A-Za-z0-9_]+))/g, (sign, s2, name) => (keep && sign === '@' && keep.has(name.toLowerCase()) ? sign : sign + '\u200b'));
 // The words of the intent a skill is written as: its name, when it applies, an empty line, what to say or do, then what it
-// references: the kind, each property it is for, and the space it is kept to.
-function compose({ name, when, how, kind, listings = [], space }) {
+// references: the kind, each property it is for, the space it is kept to, and what it answers of what guests want (apps/7704294.wants.js).
+function compose({ name, when, how, kind, listings = [], space, want = '', facts = null }) {
   const one = s => inert(s).split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ');
-  const body = inert(how).split('\n').map(l => l.replace(/^[ \t]+$/, '')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
-  return [one(name), ...(one(when) ? [one(when)] : []), '', body, '@' + kind, ...listings.map(h => '@' + h), ';@' + space].join('\n');
+  const body = inert(how, facts).split('\n').map(l => (REF_LINE.test(l) ? inert(l) : l.replace(/^[ \t]+$/, ''))).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return [one(name), ...(one(when) ? [one(when)] : []), '', body, '@' + kind, ...listings.map(h => '@' + h), ';@' + space, ...(want ? ['+#' + want] : [])].join('\n');
 }
 /* Whether a skill is in force for a space, and why not: fixed rules, on what its intent references and who wrote it.
      s        { creator, version, spaces: [the spaces it names], limits: [the entities it is limited to with ;@] }
@@ -119,7 +120,7 @@ function tagsOf(s, fields = new Set()) {
 const appliesTo = (scope, listingId) => !!scope && (scope.every || scope.ids.includes(N(listingId)));
 
 /* ---------- the ledger ---------- */
-module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMITS = [], admins = new Set(), log = () => {}, now = () => Date.now() }) => {
+module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMITS = [], admins = new Set(), wants = async () => [], facts = async () => new Set(), log = () => {}, now = () => Date.now() }) => {
   const Say = pub.Say;
   // the entities a skill references: { ids: [@Skill, @Skills], own: { id, handle, name, cover } (the app's: what a new skill references) }
   const kinds = () => made('the entities a skill references', async () => {
@@ -252,7 +253,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
       listings: listings.map(l => ({ h: l.h, t: l.t, parent: l.parent || undefined, multi: l.multi || undefined, address: l.address || undefined, in: spaces.filter(p => (p.listings || []).some(y => N(y.id) === N(l.id))).map(p => p.handle) })), skills, tags };
   }
 
-  // POST /api/skills { space, name, when, how, listings: [handles] }: one skill, written as the member, kept to the space
+  // POST /api/skills { space, name, when, how, listings: [handles], want }: one skill, written as the member, kept to the space. `want`: what guests want that it answers
   async function add(site, me, body = {}) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     if (me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteAddsASkill', "Only a person signed in on the {site} adds {a skill}"));
@@ -278,7 +279,9 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
       if (asked.some(h => !known.has(h))) throw new Say(Sx('SayChooseTheListingsFromTheListTheOnesGenieIsOn2ni9', "Choose the {listings} from the list: the ones {Genie} is on for in {}", p.name));
       listings = asked;
     }
-    const text = compose({ name, when, how, kind: K.own.handle, listings, space: p.handle });
+    const asks = String(body.want || '').replace(/^#/, '').toLowerCase(), its = asks ? (await wants(p)).find(w => w.tag.toLowerCase() === asks) : null;
+    if (asks && !its) throw new Say(Sx('SayChooseWhatTheGuestWantsFromTheList', "Choose what the {guest} wants from the list"));
+    const text = compose({ name, when, how, kind: K.own.handle, listings, space: p.handle, want: its ? its.tag : '', facts: await facts() });
     const done = await pub.publish(pool, q, { site, me: { id: me.id, admin: !!me.admin }, text });
     log('[skills] member ' + me.id + ' added a skill for space ' + p.id + (listings.length ? ', for ' + listings.length + ' properties' : '') + ': #' + done.hashtag);
     return { ok: true, hashtag: done.hashtag };

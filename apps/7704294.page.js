@@ -1,13 +1,15 @@
   /* Genie AI (apps/7704294.js): "a portal, similar to how you see an entity interface for ChatGPT or Claude, where you have this
-     chat interface". Three parts, a tab each:
+     chat interface". Four parts, a tab each:
        the chat          the member asks as a guest would, about a property of the space and, where they choose one, a
                          stay of it. Each answer says the skill it went by and how sure it is, or that no skill fits, with
                          a way to add one. A chat is kept, and the earlier ones are a press away
        waiting for you   Genie AI's answers to guests' messages that no person has sent yet: the message, what the guest
                          wants, the skill, the answer to change or send as it is, or to set aside
+       what guests want  the tree of what guests want, each with the skill that answers it in the space, for whoever runs the space to
+                         write one, choose one it has, or take one out; and the facts its skills work with (apps/7704294.wants.js)
        how it works      who reads for the member, whether guests' messages are read by themselves (an AI feature of
                          theirs), and, for whoever runs the space, whether Genie AI sends by itself and how sure it must be */
-  const ga = { space: '', tab: 'chat', listing: '', stay: '', stays: null, chat: '', turns: [], busy: false, data: null, hot: -1, text: '' };
+  const ga = { space: '', tab: 'chat', listing: '', stay: '', stays: null, chat: '', turns: [], busy: false, data: null, hot: -1, text: '', wants: null };
   views.genieai = async () => {
     document.title = W('GenieAI') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
@@ -22,11 +24,12 @@
     if (ga.listing && !r.listings.some(l => l.h === ga.listing)) { ga.listing = ''; ga.stay = ''; ga.stays = null; }
     if (ga.listing && ga.stays === null) gaStays();
     if (ga.tab === 'how') gaTells();
+    if (ga.tab === 'wants') gaWants();
     const on = k => ' data-gatab="' + k + '"' + (ga.tab === k ? ' aria-current="page"' : '');
     // the tabs are the ledger's (@GenieAITabs, menus.js): its entries in the order of its followers, each under its own name
     const tabs = '<nav class="chips gatabs">' + menuChoices('GenieAITabs').map(e => '<a href="#"' + on(e.key) + '>' + esc(e.name) + (e.key === 'waiting' && r.waiting.length ? ' <i>' + n(r.waiting.length) + '</i>' : '') + '</a>').join('') + '</nav>';
     const pick = r.spaces.length > 1 ? '<select class="field gaspace" data-gaspace aria-label="' + Hx('SaySpace', "{Space}") + '">' + r.spaces.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.space ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '';
-    return appHead('GenieAI') + '<div class="pf ex sk ga">' + tabs + (pick ? '<div class="gabar">' + pick + '</div>' : '') + (ga.tab === 'waiting' ? gaWaiting(r) : ga.tab === 'how' ? gaHow(r) : gaChat(r)) + '</div>';
+    return appHead('GenieAI') + '<div class="pf ex sk ga">' + tabs + (pick ? '<div class="gabar">' + pick + '</div>' : '') + (ga.tab === 'waiting' ? gaWaiting(r) : ga.tab === 'how' ? gaHow(r) : ga.tab === 'wants' ? '<div class="gawants" id="gawants">' + (ga.wants && ga.wants.space === r.space ? gaTree(ga.wants) : '<p class="dim">' + Hx('SayReading92hy', "Reading…") + '</p>') + '</div>' : gaChat(r)) + '</div>';
   };
   const gaTitle = h => { const l = ga.data && ga.data.listings.find(x => x.h === h); return l ? l.t : ''; };
   const gaDay = d => { if (!d) return ''; const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }); };
@@ -61,17 +64,58 @@
       + '<form class="gaask" id="gaask"><textarea class="field" id="gatext" rows="2" maxlength="2000" placeholder="' + Hx('SayWriteWhatAGuestWouldAsk', "Write what {a guest} would ask") + '">' + esc(ga.text) + '</textarea><button class="btn" type="submit" id="gago">' + icon('paper-plane') + ' ' + Hx('SayAsk', "Ask") + '</button></form>'
       + '<p class="ganote" id="ganote" role="status">' + who + (r.skills === 1 ? '<span>' + Hx('Say1SkillInThisSpace8af9', "1 {skill} in this {space}") + '</span>' : '<span>' + Hx('SaySkillsInThisSpace86u7', "{} {skills} in this {space}", n(r.skills)) + '</span>') + '</p>';
   }
+  // what the guest wants, as the tree has it
+  const gaWant = w => (w ? '<a class="skchip" href="/' + esc(w.tag) + '">' + pic('GuestWants') + ' ' + esc(w.name) + '</a>' : '');
+  /* What guests want: the tree, each with the skill that answers it in the space chosen, and the facts its skills work with. Read when the tab is opened, and again after a change */
+  async function gaWants() {
+    const space = ga.data && ga.data.space, r = space ? await ask('/api/genieai/wants?space=' + encodeURIComponent(space)) : null, at = $('gawants');
+    if (!at || !ga.data || ga.data.space !== space) return;
+    if (!r || !r.ok) { at.innerHTML = '<p class="dim">' + esc((r && r.error) || Tx('SayThatCouldNotBeReadTryAgainInAMoment8e6z', "That could not be read. Try again in a moment")) + '</p>'; return; }
+    ga.wants = r; at.innerHTML = gaTree(r);
+  }
+  function gaTree(r) {
+    if (!r.wants.length) return '<div class="empty"><b>' + Hx('SayNothingHereYet', "Nothing here yet") + '</b><span>' + Hx('SayAnIntentThatReferencesGuestWantsIsSomethingA66hy', "{An intent} that references @{@GuestWants} is something {a guest} may want.") + '</span></div>';
+    const chip = (w, s) => '<span class="gawby"><a class="skchip' + (s.old ? ' soft' : '') + '" href="/' + esc(s.tag) + '">' + icon('book') + ' ' + esc(s.name) + '</a>' + (s.homes ? '<small>' + (s.homes === 1 ? Hx('SayFor1Listing3uhg', "for 1 {listing}") : Hx('SayForListings7r1n', "for {} {listings}", n(s.homes))) + '</small>' : s.old ? '<small>' + Hx('SayANewerOneAnswers61l4', "a newer one answers") + '</small>' : '')
+      + (r.can && s.put ? '<button type="button" class="linkish" data-gaunput="' + esc(s.tag) + '" data-want="' + esc(w.tag) + '" aria-label="' + Hx('SayTakeOut8d51', "Take {} out", esc(s.name)) + '">×</button>' : '') + '</span>';
+    const broad = w => w.group && !w.depth;                      // (a group at the top gathers wants, and is not answered by itself)
+    const row = w => '<li class="gawrow' + (w.group ? ' top' : '') + '" style="--at:' + n(Math.min(w.depth, 4)) + '"><div class="gawish"><a href="/' + esc(w.tag) + '">' + esc(w.name) + '</a>' + (w.says ? '<small>' + esc(w.says) + '</small>' : '') + '</div>'
+      + '<div class="gawdoes">' + w.by.map(s => chip(w, s)).join('') + (w.by.length ? '' : w.above ? '<small>' + Hx('SayByTheOneAbove49xi', "by the one above:") + '</small>' + chip(w, { ...w.above, put: false }) : broad(w) ? '' : '<small>' + Hx('SayNoSkillYet', "No {skill} yet") + '</small>')
+      + (r.can && !w.by.length && !broad(w) ? '<select class="field" data-gaput="' + esc(w.tag) + '" aria-label="' + Hx('SayASkillYouHaveFor1l9g', "{A skill} you have, for {}", esc(w.name)) + '"><option value="">' + Hx('SayChooseOneYouHave', "Choose one you have") + '</option></select><button type="button" class="linkish" data-gawrite="' + esc(w.tag) + '">' + Hx('SayWriteOne', "Write one") + '</button>' : '') + '</div></li>';
+    const leaves = r.wants.filter(w => !broad(w)), done = leaves.filter(w => w.by.length || w.above).length;
+    return '<p class="gawsays">' + Hx('SayGenieAIFindsWhatAGuestWantsInThisListAndAnsw2mo5', "{Genie AI} finds what {a guest} wants in this list, and answers by the {skill} beside it. {A skill} for the {listing} itself comes before one for its building, and that before one for the whole {space}. Of two, the newer one answers.") + '</p>'
+      + '<p class="gawsays"><b>' + Hx('SayOfHaveASkill0rtj', "{} of {} have {a skill}", n(done), n(leaves.length)) + '</b>' + (r.free.length ? ' · ' + (r.free.length === 1 ? Hx('Say1SkillOfThisSpaceAnswersNoneOfThemByNameAndI2z98', "1 {skill} of this {space} answers none of them by name, and is still looked through") : Hx('SaySkillsOfThisSpaceAnswerNoneOfThemByNameAndAr15sk', "{} {skills} of this {space} answer none of them by name, and are still looked through", n(r.free.length))) : '') + '</p>'
+      + '<ul class="gawtree">' + r.wants.map(row).join('') + '</ul>' + gaFacts(r);
+  }
+  // the facts a skill works with: what each says in the whole space, where the listing itself says nothing else
+  function gaFacts(r) {
+    if (!r.facts.length) return '';
+    return '<section class="gafacts"><h3>' + esc(W('SkillFacts')) + '</h3><p>' + Hx('SayWriteAndTheNameOfOneInASkillAndGenieAISaysWh4ahr', "Write @ and the name of one in {a skill}, and {Genie AI} says what stands here in its place, or on the {listing} itself where that says otherwise. Where nothing stands, the answer waits for a person.") + '</p><ul class="gatells">'
+      + r.facts.map(f => '<li><span><b><a href="/@' + esc(f.handle) + '">' + esc(f.name) + '</a></b><small>@' + esc(f.handle) + (f.about ? ' · ' + esc(f.about) : '') + (f.homes ? ' · ' + (f.homes === 1 ? Hx('Say1ListingSaysOtherwise6yyc', "1 {listing} says otherwise") : Hx('SayListingsSayOtherwise9bg1', "{} {listings} say otherwise", n(f.homes))) : '') + '</small></span>'
+        + (r.can ? '<input class="field" type="text" maxlength="500" value="' + esc(f.value) + '" data-gafact="' + esc(f.handle) + '" data-was="' + esc(f.value) + '" aria-label="' + esc(f.name) + '">' : '<i class="skchip">' + (f.value ? esc(f.value) : Hx('SayNotSaid59ep', "not said")) + '</i>') + '</li>').join('') + '</ul></section>';
+  }
+  // the skills a want can be given: the nearest first, read once somebody opens the list
+  async function gaFill(sel) {
+    if (sel.dataset.full) return; sel.dataset.full = '1';
+    const r = await ask('/api/genieai/fits?space=' + encodeURIComponent(ga.data.space) + '&want=' + encodeURIComponent(sel.dataset.gaput)); if (!r || !r.ok) { delete sel.dataset.full; return; }
+    const of = list => list.map(s => '<option value="' + esc(s.tag) + '">' + esc(s.name) + '</option>').join('');
+    sel.insertAdjacentHTML('beforeend', (r.near.length ? '<optgroup label="' + Hx('SayTheNearest', "The nearest") + '">' + of(r.near) + '</optgroup>' : '') + (r.rest.length ? '<optgroup label="' + Hx('SayAllOthers', "All others") + '">' + of(r.rest) + '</optgroup>' : ''));
+  }
+  async function gaPut(body, done) {
+    const r = await post('/api/genieai', { ...body, space: ga.data.space }).catch(() => null);
+    if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); return false; }
+    toast(done); await gaWants(); return true;
+  }
   const gaSure = v => v >= 85 ? ' good' : v >= 60 ? '' : ' warn';
   function gaTurn(t) {
     const meta = t.skill ? '<a class="skchip" href="/' + esc(t.skill.tag) + '">' + icon('book') + ' ' + esc(t.skill.name) + '</a><i class="skchip' + gaSure(t.confidence) + '">' + Hx('SaySure1xk2', "{}% sure", n(t.confidence)) + '</i>'
-      : '<i class="skchip warn">' + Hx('SayNoSkillAnswersThis', "No {skill} answers this") + '</i><button type="button" class="linkish" data-gaskill="' + esc(t.intent || t.asked) + '">' + Hx('SayAddASkillForIt', "Add {a skill} for it") + '</button>';
-    return '<div class="gaturn"><div class="gamsg in"><p>' + skText(t.asked) + '</p></div><div class="gamsg out' + (t.skill ? '' : ' none') + '"><p>' + skText(t.reply) + '</p><div class="gameta">' + meta + (t.intent ? '<small>' + esc(t.intent) + '</small>' : '') + '</div></div></div>';
+      : '<i class="skchip warn">' + Hx('SayNoSkillAnswersThis', "No {skill} answers this") + '</i><button type="button" class="linkish" data-gaskill="' + esc(t.intent || t.asked) + '" data-want="' + esc(t.want ? t.want.tag : '') + '">' + Hx('SayAddASkillForIt', "Add {a skill} for it") + '</button>';
+    return '<div class="gaturn"><div class="gamsg in"><p>' + skText(t.asked) + '</p></div><div class="gamsg out' + (t.skill ? '' : ' none') + '"><p>' + skText(t.reply) + '</p><div class="gameta">' + meta + gaWant(t.want) + (t.intent ? '<small>' + esc(t.intent) + '</small>' : '') + '</div></div></div>';
   }
   function gaWaiting(r) {
     if (!r.waiting.length) return '<div class="empty"><b>' + Hx('SayNothingWaitsForYou', "Nothing waits for you") + '</b>' + (r.reader && r.reader.on ? Hx('SayEachNewMessageOfAGuestOfAListingGenieIsOnFor8g3a', "Each new {message} of {a guest} of {a listing} {Genie} is on for is read as it arrives. An answer no person has sent yet is listed here.") : Hx('SayGenieAIReadsNoGuestMessageByItselfYetHowItWo5qhe', "{Genie AI} reads no {guest} {message} by itself yet. How it works says how to turn that on.")) + '</div>';
     return '<ul class="galist">' + r.waiting.map(w => '<li class="gawait" data-gaw="' + esc(w.reading) + '"><p class="gawhead"><b>' + esc(w.title) + '</b>' + (w.listing ? '<i class="skchip">' + esc(w.listing) + '</i>' : '') + '<small>' + esc(w.time ? ago(w.time) : '') + '</small><a href="' + esc(chatHref('in:' + w.thread)) + '">' + Hx('SayOpenTheConversation', "Open the {conversation}") + '</a></p>'
       + '<div class="gamsg in"><p>' + skText(w.asked) + '</p></div>'
-      + '<p class="gameta">' + (w.skill ? '<a class="skchip" href="/' + esc(w.skill.tag) + '">' + icon('book') + ' ' + esc(w.skill.name) + '</a><i class="skchip' + gaSure(w.confidence) + '">' + Hx('SaySure1xk2', "{}% sure", n(w.confidence)) + '</i>' : '<i class="skchip warn">' + Hx('SayNoSkillAnswersThis', "No {skill} answers this") + '</i><button type="button" class="linkish" data-gaskill="' + esc(w.intent || w.asked) + '">' + Hx('SayAddASkillForIt', "Add {a skill} for it") + '</button>') + (w.intent ? '<small>' + esc(w.intent) + '</small>' : '') + '</p>'
+      + '<p class="gameta">' + (w.skill ? '<a class="skchip" href="/' + esc(w.skill.tag) + '">' + icon('book') + ' ' + esc(w.skill.name) + '</a><i class="skchip' + gaSure(w.confidence) + '">' + Hx('SaySure1xk2', "{}% sure", n(w.confidence)) + '</i>' : '<i class="skchip warn">' + Hx('SayNoSkillAnswersThis', "No {skill} answers this") + '</i><button type="button" class="linkish" data-gaskill="' + esc(w.intent || w.asked) + '" data-want="' + esc(w.want ? w.want.tag : '') + '">' + Hx('SayAddASkillForIt', "Add {a skill} for it") + '</button>') + gaWant(w.want) + (w.intent ? '<small>' + esc(w.intent) + '</small>' : '') + '</p>'
       + '<textarea class="field" data-gawtext rows="4" maxlength="5000" placeholder="' + esc(w.skill ? Tx('SayTheAnswerToSend', "The answer to send") : w.note || Tx('SayWriteTheAnswerYourself', "Write the answer yourself")) + '">' + esc(w.reply || '') + '</textarea>'
       + '<p class="gawgo"><span class="exsay" data-gawsay role="status" hidden></span><button type="button" class="btn small line" data-gawdrop>' + Hx('SaySetAside', "Set aside") + '</button><button type="button" class="btn small" data-gawsend>' + icon('paper-plane') + ' ' + Hx('SaySendToTheGuest', "Send to the {guest}") + '</button></p></li>').join('') + '</ul>';
   }
@@ -188,7 +232,11 @@
     if (pick) { e.preventDefault(); return gaPick(pick.dataset.gapick); }
     if (e.target.closest('[data-gaclear]')) { gaKeep(); ga.listing = ''; ga.stay = ''; ga.stays = null; return render(); }
     const add = e.target.closest('[data-gaskill]');
-    if (add) { sk.draft = { name: '', when: add.dataset.gaskill, how: '' }; sk.form = true; sk.space = ga.space; return go(urlOf('skills')); }      // New skill, with what the guest wanted as when it applies
+    if (add) { sk.draft = { name: '', when: add.dataset.want ? '' : add.dataset.gaskill, how: '' }; sk.want = add.dataset.want || ''; sk.form = true; sk.space = ga.space; return go(urlOf('skills')); }      // New skill, for what the guest wanted, or with it as when it applies
+    const write = e.target.closest('[data-gawrite]');
+    if (write) { sk.draft = { name: '', when: '', how: '' }; sk.want = write.dataset.gawrite; sk.form = true; sk.space = ga.space; return go(urlOf('skills')); }
+    const un = e.target.closest('[data-gaunput]');
+    if (un) { un.disabled = true; if (!(await gaPut({ do: 'answers', want: un.dataset.want, skill: un.dataset.gaunput, off: true }, Tx('SayTakenOut', "Taken out")))) un.disabled = false; return; }
     const li = e.target.closest('[data-gaw]');
     if (li && e.target.closest('[data-gawsend]')) return gaAct(li, 'send');
     if (li && e.target.closest('[data-gawdrop]')) return gaAct(li, 'dismiss');
@@ -208,5 +256,8 @@
     if (e.target.matches('[data-gaspace]')) { Object.assign(ga, { space: e.target.value, listing: '', stay: '', stays: null, chat: '', turns: [], text: '' }); render(); }
     else if (e.target.matches('[data-gastay]')) { ga.stay = e.target.value; const known = $('gaknown'); if (known && known.open) gaKnown(); }
     else if (e.target.matches('[data-gatell]')) gaTell(e.target);
+    else if (e.target.matches('[data-gaput]')) { const s = e.target; if (s.value) { s.disabled = true; gaPut({ do: 'answers', want: s.dataset.gaput, skill: s.value }, Tx('SayGenieAIAnswersByItNow640o', "{Genie AI} answers by it now")).then(ok => { if (!ok) { s.disabled = false; s.value = ''; } }); } }
+    else if (e.target.matches('[data-gafact]')) { const f = e.target; if (f.value.trim() !== f.dataset.was) gaPut({ do: 'fact', field: f.dataset.gafact, value: f.value }, Tx('SaySaved', "Saved")).then(ok => { if (!ok) f.value = f.dataset.was; }); }
   });
+  for (const on of ['focusin', 'pointerdown']) document.addEventListener(on, e => { if (e.target.matches && e.target.matches('[data-gaput]')) gaFill(e.target); });
   document.addEventListener('submit', e => { if (e.target.id === 'gaask') { e.preventDefault(); gaAsk(); } });
