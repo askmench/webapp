@@ -57,7 +57,7 @@ function make() {
   });
   // What two connections brought in, as links of a stand-in ledger: the questions the store asks of it are answered from the list
   function ledger(more = () => {}) {
-    const F = { Nickname: 301, CheckInDate: 302, CheckOutDate: 303, GuestName: 304, OwnerRevenue: 305, Active: 306, Listed: 307, CalendarBlocks: 308, Currency: 309, Street: 310, Timezone: 311, Subtotal: 312, TotalTaxes: 313, CleaningFare: 314 }, C = { ListingTags: 401, ReservationStatus: 402, ListingType: 403 }, GENIE = 500, SAME = 600, PRICE = 601, CALENDAR = 602, INC = 4230;
+    const F = { Nickname: 301, CheckInDate: 302, CheckOutDate: 303, GuestName: 304, OwnerRevenue: 305, Active: 306, Listed: 307, CalendarBlocks: 308, Currency: 309, Street: 310, Timezone: 311, Subtotal: 312, TotalTaxes: 313, CleaningFare: 314, PlannedArrival: 315, PlannedDeparture: 316, BalanceDue: 317, FullyPaid: 318 }, C = { ListingTags: 401, ReservationStatus: 402, ListingType: 403 }, GENIE = 500, SAME = 600, PRICE = 601, CALENDAR = 602, INC = 4230;
     const names = { 411: 'Zone: VA', 412: 'Sea view', 421: 'Confirmed', 422: 'Canceled', 431: 'Multi-Unit', 432: 'Sub-Unit' }, links = [], handle = id => 'S' + String(id).padStart(14, '0');
     const link = (a, b, more = {}) => links.push({ id: 1000 + links.length, type: INC, entity_in: a, entity_out: b, creator: 11, num: null, value: null, ...more });
     for (const [c, os] of [[401, [411, 412]], [402, [421, 422]], [403, [431, 432]]]) for (const o of os) link(c, o, { creator: 1 });
@@ -72,6 +72,7 @@ function make() {
       if (/SELECT id, handle, name, coalesce\(cover/.test(sql)) return args[0].map(id => ({ id, handle: 'E' + id, name: { 1: 'Ana', 11: 'Mine', 13: 'Theirs' }[id], cover: '' }));
       if (/^SELECT split_part/.test(sql)) return links.filter(l => l.num !== null && l.entity_in === args[0] && inc(args[1], l.creator) && args[2].includes(l.value.split('\n')[0])).map(l => ({ id: l.value.split('\n')[0], entity_out: l.entity_out }));
       if (/SELECT id, handle FROM mench\.entities/.test(sql)) return args[0].map(id => ({ id, handle: names[id] || handle(id) }));
+      if (/^SELECT l\.entity_in, l\.entity_out, l\.value FROM mench\.links/.test(sql)) return links.filter(l => l.value !== null && inc(args[0], l.entity_in) && inc(args[1], l.entity_out) && inc(args[2], l.creator)).reverse();
       if (/l\.value IS NULL AND l\.entity_in IS NOT NULL/.test(sql)) return links.filter(l => l.value === null && inc(args[0], l.entity_out) && inc(args[1], l.creator));
       if (/l\.num IS NOT NULL/.test(sql)) return links.filter(l => l.num !== null && inc(args[0], l.entity_out) && inc(args[1], l.entity_in) && inc(args[2], l.creator));
       if (/l\.creator, l\.value FROM mench\.links/.test(sql)) return links.filter(l => l.value !== null && l.num === null && inc(args[0], l.entity_out) && inc(args[1], l.entity_in) && inc(args[2], l.creator)).reverse();
@@ -151,6 +152,21 @@ function make() {
       assert.deepStrictEqual((await p.genieStays(ME, by['Room 1'].h)).map(x => x.out), ['2026-12-07']); assert.deepStrictEqual((await p.parked(ME)).rows.map(x => [x.multi.t, x.day]), [['House', '2026-12-07']]);
       assert.deepStrictEqual(await p.zonesNear(ME), ['America/Vancouver', 'America/Los_Angeles'], 'offered where the time zone of a space is chosen'); assert.deepStrictEqual(await ledger().zonesNear(ME), [], 'and none while nothing is read');
       const plain = Object.fromEntries((await ledger().genieChoices(ME)).rows.map(r => [r.t, r.day])); assert.strictEqual(plain.House, undefined, 'said only where the days are asked for');
+    } finally { Date.now = real; zones.stub(); }
+  });
+  await test('one day of the homes, each by its own clock: who arrives, who leaves, who is in the way of whom, and who has not paid; a guest who goes on does neither, and a home listed twice is one', async () => {
+    const zones = require('./zones'), real = Date.now, ms = Date.parse('2026-12-08T07:30:00Z');      // the 8th in Vancouver, still the 7th in Los Angeles
+    zones.stub({ site: 'America/Vancouver', own: { 50: 'America/Vancouver' } }); Date.now = () => ms;
+    try {
+      const p = ledger(({ put, link }) => { link(311, 103, { value: 'America/Los_Angeles' }); link(500, 104, { creator: 1 }); put('Guests', 701, 'g1', {}); const more = (id, a, z, on, fields = {}, status = 421) => put('Reservations', id, 'm' + id, { GuestName: 'Guest ' + id, CheckInDate: a, CheckOutDate: z, Currency: 'CAD', ...fields }, [...on, status]);
+        more(301, '2026-12-05', '2026-12-08', [101], { PlannedDeparture: '9:30' }); more(302, '2026-12-08', '2026-12-11', [102], { PlannedArrival: '15:00', BalanceDue: '997.930001' }); more(303, '2026-12-08', '2026-12-11', [101], {}, 422);      // the same home under two names, and a cancelled one
+        more(304, '2026-12-07', '2026-12-09', [103]); more(305, '2026-12-08', '2026-12-09', [103]); more(306, '2026-12-03', '2026-12-07', [104, 701]); more(307, '2026-12-07', '2026-12-10', [104, 701]);      // in Los Angeles: nobody knows the room yet, tomorrow there, and one guest who goes on
+        more(308, '2026-12-06', '2026-12-09', [106], { BalanceDue: '80' }); more(309, '2026-12-06', '2026-12-09', [106], { BalanceDue: '50', FullyPaid: 'yes' }); more(310, '2026-12-08', '2026-12-09', [105]); });      // staying, one of them paid in full; and a listing the PMS has turned off, which is booked all the same
+      const r = await p.dayBook(ME), says = x => [x.guest, x.listing.t, x.at, x.given, x.owes]; assert.deepStrictEqual([r.day, r.homes, r.taken, r.on], ['2026-12-08', 4, 4, 1]);
+      assert.deepStrictEqual(r.arrivals.map(says), [['Guest 302', 'Home, party', '15:00', true, 997.93], ['Guest 304', 'House', '', false, undefined], ['Guest 310', 'Turned off', '', true, undefined]], 'the earliest first, then by its name');
+      assert.deepStrictEqual(r.departures.map(x => [...says(x), x.next]), [['Guest 301', 'Home, family', '09:30', true, undefined, '15:00'], ['Guest 202', 'Room 1', '', true, undefined, undefined]], 'in Los Angeles it is still the 7th'); assert.deepStrictEqual([r.arrivals[0].turn, r.arrivals[1].turn], [r.departures[0].h, undefined], 'the home they arrive in is left the same day, under its other name');
+      assert.deepStrictEqual(r.staying.map(says), [['Guest 308', 'Theirs', '', true, 80]], 'of those who are staying, the ones who owe'); const next = await p.dayBook(ME, { shift: 1 }); assert.deepStrictEqual([next.day, next.arrivals.map(x => x.guest)], ['2026-12-09', ['Guest 305']]); assert.deepStrictEqual(await p.dayBook({ id: 66 }), { day: '2026-12-08', homes: 1, taken: 1, on: 0, arrivals: [], staying: [], departures: [] }, 'nothing of a listing they do not read');
+      const { owesOf } = require('./portfolio'); assert.deepStrictEqual([owesOf({ ch: 'Airbnb' }, { BalanceDue: '900' }), owesOf({ ch: 'Booking.com' }, { BalanceDue: '900' }), owesOf({ ch: 'Vrbo' }, {}), owesOf({ ch: 'Vrbo' }, { BalanceDue: '-20' })], [0, 900, 0, 0], 'whoever booked on Airbnb has paid Airbnb');
     } finally { Date.now = real; zones.stub(); }
   });
   await test('a listing Genie is off for can be mapped and rented too, and says so; a price or a calendar is shown only where Genie is on for one of the two', async () => {

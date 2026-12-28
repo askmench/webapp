@@ -588,6 +588,7 @@
  "LinesOfAnAppShown": 100,
  "ChoicesOfAListInAForm": 500,
  "FilesAtAStepOfAForm": 10,
+ "LinesOfAPartOfToday": 8,
  "RecordsLookedUpAtOnce": 40,
  "NightsLookedUpAtOnce": 31,
  "NamesOfferedToAModel": 8,

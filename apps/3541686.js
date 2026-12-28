@@ -279,13 +279,14 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     if (t >= today - 29 * DAY) return 'month';
     const d = new Date(t - tz * 60000); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
   }
+  //   order      'oldest': whoever has waited longest first, one page of them (Today, apps/7970729.js)
   //   mark       'unread', 'priority', 'starred' or 'assigned': only those; `marks` counts each
   //   assignee   the handle of the team entity they are given to
   // A snoozed conversation is listed with the done ones, and under Snoozed (state 'snoozed'), until its time comes.
   const MARKS = new Set(['unread', 'priority', 'starred', 'assigned']), KINDS = ['people', 'groups', 'ai', 'spaces', 'apps'];
   // the member's own, as rows of the same list: a number that puts them in order (`no`), as a thread has its intent
   const ownRows = async me => { const o = own(); return o ? (await o.index(me)).rows.map(c => ({ ...c, no: c.top, source: '~' + c.kind, done: !c.waits })) : []; };
-  async function list(site, me, { source = '', state = '', before = '', from = '', to = '', kind = '', listing = '', group = '', tz = 0, ids = false, mark = '', assignee = '' } = {}) {
+  async function list(site, me, { source = '', state = '', before = '', from = '', to = '', kind = '', listing = '', group = '', tz = 0, ids = false, mark = '', assignee = '', order = '' } = {}) {
     if (!me) return null;
     const [ix, mine] = await Promise.all([index(me), ownRows(me)]), want = String(source || '').replace(/^@/, '').toLowerCase(), asks = want === '~requests', kin = want[0] === '~' ? want : '', one = want && !kin ? ix.sources.find(s => s.handle.toLowerCase() === want) : null;
     const st = ['done', 'all', 'snoozed'].includes(state) ? state : 'pending', off = Math.max(-840, Math.min(840, Math.round(N(tz) || 0)));
@@ -325,7 +326,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     // the property and the kind chosen stay among the choices, with none, where the other filters leave nothing of them
     if (wantList && ![...lc.keys()].some(h => (h || 'none').toLowerCase() === wantList)) { const l = wantList === 'none' ? null : [...lists.values()].find(x => x.handle.toLowerCase() === wantList); if (l || wantList === 'none') lc.set(l ? l.handle : '', 0); }
     if (kind && kindNames.has(kind) && !kc.has(kind)) kc.set(kind, 0);
-    let rows = all.filter(r => pass(r)).sort((a, b) => b.last - a.last || b.no - a.no);
+    let rows = all.filter(r => pass(r)).sort((a, b) => b.last - a.last || b.no - a.no); if (order === 'oldest') rows.reverse();
     const matching = rows.length;
     const listings = [...lc].map(([h, n]) => { const l = h ? [...lists.values()].find(x => x.handle === h) : null; return { handle: h || 'none', name: l ? l.name : '', count: n }; })
       .sort((a, b) => (a.handle === 'none') - (b.handle === 'none') || a.name.localeCompare(b.name));
@@ -365,7 +366,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
         listing: l ? { handle: l.handle, name: l.name } : undefined, group: g ? keyOf(r) : undefined,
         last: line ? { act: { kind: line, said: line === 'review' ? '' : t.words.replace(/\s+/g, ' ').slice(0, 160) } } : { way: t.way, who: t.who, via: t.via, text: t.words.replace(/\s+/g, ' ').slice(0, 160) } });
     }
-    const end = page[page.length - 1], more = g ? (start + ROWS.inbox < rows.length ? '@' + (start + ROWS.inbox) : '') : rows.length > ROWS.inbox && end ? end.last + '.' + end.no : '';
+    const end = order === 'oldest' ? null : page[page.length - 1], more = g ? (start + ROWS.inbox < rows.length ? '@' + (start + ROWS.inbox) : '') : rows.length > ROWS.inbox && end ? end.last + '.' + end.no : '';
     const assignees = [...ac.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
     if (wantWho && !assignees.some(a => a.handle.toLowerCase() === wantWho)) { const t = (given || []).find(x => String(x.handle).toLowerCase() === wantWho); if (t) assignees.push({ handle: t.handle, name: t.name, count: 0 }); }
     return { ok: true, sources, threads, more, ...total, matching, group: g || undefined, groups, listings, kinds, marks, assignees, requests, waiting: ix.waiting || undefined };

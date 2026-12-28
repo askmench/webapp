@@ -103,6 +103,10 @@ const match = (stays, pays, more = {}) => { const r = M.match({ stays, pays, ...
   await test('while nothing is connected the payouts of this year are shown, the ones the PMS has no payment for first, and nothing is matched', async () => {
     const w = world({ came: [], conns: [] }), r = await w.says(); assert.deepStrictEqual([r.sources, r.ways, r.first, r.since, r.sum.n, r.is[r.is.length - 1], r.connect.map(c => c.n)], [[], [], '', '2026-01-01', 5, 'S12 open', [0, 0, 0]]); assert.deepStrictEqual([await w.at.matchAll(SITE, ME), await w.at.count(ME)], [{ ties: 0, stays: 0 }, 0]);
   });
+  await test('Today is told what should have come by now and did not, the one due longest first; and that nothing could say so where nothing is connected', async () => {
+    const r = await world().at.late(ME), all = await world().says(); assert.deepStrictEqual([r.n, r.rows.map(x => x.h), r.none], [all.is.length, ['S17', 'S11', 'S12'], undefined]); assert.deepStrictEqual(r.sums, all.sum.due, 'the same sums as in Reconciliation'); assert.strictEqual((await world().at.late(ME, { most: 1 })).rows.length, 1);
+    const w = world(); await w.at.act(SITE, ME, { do: 'match' }); assert.deepStrictEqual((await w.at.late(ME)).rows.map(x => x.h), ['S17', 'S12'], 'one that is matched is not late'); assert.deepStrictEqual([await world({ came: [], conns: [] }).at.late(ME), await world().at.late({ id: 8 }), await world().at.late(null)], [{ n: 0, sums: [], rows: [], none: true }, { n: 0, sums: [], rows: [] }, { n: 0, sums: [], rows: [] }]);
+  });
   await test('whoever looks after no listing is shown nothing, and nobody is asked for through a key', async () => {
     const r = await world().at.page({ id: 8 }); assert.deepStrictEqual([r.may, r.rows], [false, []]); await assert.rejects(world().at.act(SITE, { id: 8 }, { do: 'tie', pays: ['P22'], stays: ['S11'] }), Refuse); await assert.rejects(world().at.page(null), Refuse); await assert.rejects(world().at.page({ id: 7, viaKey: true }), Refuse); assert.strictEqual(await world().at.count({ id: 7, viaKey: true }), 0);
   });

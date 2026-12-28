@@ -109,6 +109,13 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
   // The number beside the tab: of the payouts that should have come by now, the share that is reconciled, in percent. null while they are still being read
   async function count(me) { const at = me.viaKey ? null : await ids(); if (!at) return 0; const all = await read(me, at, { wait: 3000 }); if (!all) return null; const its = all.any && all.pays.length ? all.stays.filter(s => s.counts && !s.l.off) : []; return its.length ? Math.floor(its.filter(s => s.is === 'done').length / its.length * 100) : 0; }
 
+  /** For Today (apps/7970729.js): the payouts that should have come by now and did not, the one due longest first: { n, sums, rows }. `none`: no account is connected that would say what came, so nothing is called late. null while it is still
+      being read @param {any} me @param {{ most?: number, wait?: number }} [how] */
+  async function late(me, { most = 10, wait = 3000 } = {}) {
+    const none = { n: 0, sums: [], rows: [] }, at = !me || me.viaKey ? null : await ids(), all = at ? await read(me, at, { wait }) : { any: false }; if (!all) return null; if (!all.any) return none; if (!all.pays.length) return { ...none, none: true };
+    const its = all.stays.filter(s => s.is === 'open' && s.by < all.today && !s.l.off).sort(ORDER.oldest); return { n: its.length, sums: money(its.map(s => [s.cur, s.due])), rows: its.slice(0, most).map(s => stayRow(all, s)) };
+  }
+
   const NOT_YET = () => Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment");
   const whole = async me => { signedIn(me); const at = await ids(), all = at && await read(me, at, { wait: 60000 }); if (!all) throw new pub.Say(NOT_YET()); if (!all.any) throw new pub.Refuse(Sx('SayWhatYourListingsWerePaidIsShownToWhoeverMade45af', "What your {listings} were paid is shown to whoever made the {connection} that brings them in, and to whoever runs {a space} it is shared with")); return { at, all }; };
   const stayAt = (all, h) => { const s = all.stays.find(x => low(x.h) === low(h)); if (!s) throw new pub.Refuse(Sx('SayThatIsNotAReservationYouCanReconcile', "That is not {a reservation} you can reconcile")); return s; }, payAt = (all, h) => { const p = all.pays.find(x => low(x.h) === low(h)); if (!p) throw new pub.Refuse(Sx('SayThatIsNotATransactionOfAnAccountYouConnected', "That is not a transaction of an account you connected")); return p; };
@@ -185,5 +192,5 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
     }
     throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
   }
-  return { page, count, one, act, matchAll };
+  return { page, count, late, one, act, matchAll };
 };

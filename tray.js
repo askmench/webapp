@@ -35,19 +35,29 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // the apps of Talk To Genie that are being made, each written before its code so that its files can be named by its number. Each is placed under apps with its code
-    { handle: 'Today', name: 'Today', cover: 'far fa-sun', under: [['AppsProperties', 1]],
-      bio: 'What needs you this morning, on one page: who arrives and who leaves, which cleans are done and which nobody has, the {guests} who wait for an answer, what is to be fixed, and the money that is late. It is of the {listings} of your {spaces}, by the clock where each home stands.' },
-    { handle: 'HomeFile', name: 'Home File', cover: 'far fa-house-circle-check', under: [['ListingsMenus']],
-      bio: 'Everything that is known about a home, on one page: what its {PMS} says, what its {custom fields} hold, the {skills} and the {intents} about it, and every question {Genie} could not answer there. It says what is missing, and what nobody has looked at for long.' },
-    { handle: 'ListingStudio', name: 'Listing Studio', cover: 'far fa-star-half-stroke', under: [['ListingsMenus']],
-      bio: 'How good each {listing} is on each {channel}, as a score: its title, its photos, its amenities, its rules and its {ratings}, and what to change first.' },
-    { handle: 'GenieScorecard', name: 'Genie Scorecard', cover: 'far fa-gauge-high', under: [['GenieAIMenus']],
-      bio: 'How well {Genie} answers: what it answered by itself, how often it was right, what it cost, and which topics may go out without anybody looking first.' },
-    { handle: 'Upsells', name: 'Upsells', cover: 'far fa-cart-plus', under: [['ReservationsMenus']],
-      bio: 'What a {guest} can have more of: an early check-in, a late checkout, the empty nights beside their stay and a longer stay. {Genie} offers it where the home is free, and the {guest} pays by card.' },
+    // Today (apps/7970729.js): its menus, what the number beside it counts, and how many lines a part of it shows
+    { handle: 'TodayMenus', name: 'Today menus', cover: 'far fa-list-tree', named: 'Today', under: [['Menus', 40]], bio: 'Every menu, filter, column and name that {Today} shows as a list of {entities}. Each says the names of the {entities} under it, in the order of its {followers}.' },
+    { handle: 'TodayDays', name: 'Days of Today', cover: 'far fa-calendar-day', named: 'Today', under: [['TodayMenus', 1]], bio: 'The days {Today} can show.' },
+    { handle: 'TodayDaysToday', name: 'Today', cover: 'far fa-sun', under: [['TodayDays', 1]], bio: 'The day it is now, by the clock where each home stands.' },
+    { handle: 'TodayDaysTomorrow', name: 'Tomorrow', cover: 'far fa-sunrise', under: [['TodayDays', 2]], bio: 'The day after: who arrives and who leaves, and how the cleaning between them stands.' },
+    { handle: 'TodayParts', name: 'Parts of Today', cover: 'far fa-table-layout', named: 'Today', under: [['TodayMenus', 2]], bio: 'The parts of {Today}, from the top.' },
+    { handle: 'TodayPartsNeedsYou', name: 'Needs you', cover: 'far fa-bell', under: [['TodayParts', 1]], bio: 'What somebody has to settle today, each a press away from where that is done.' },
+    { handle: 'TodayPartsArriving', name: 'Arriving', cover: 'far fa-right-to-bracket', under: [['TodayParts', 2]], bio: 'The {guests} who arrive that day, the earliest first.' },
+    { handle: 'TodayPartsLeaving', name: 'Leaving', cover: 'far fa-right-from-bracket', under: [['TodayParts', 3]], bio: 'The {guests} who leave that day, and how the cleaning after each stands.' },
+    { handle: 'TodayPartsGuestsWaiting', name: '{Guests} waiting', cover: 'far fa-comment', under: [['TodayParts', 4]], bio: 'The {conversations} whose {guest} waits for an answer, whoever has waited longest first.' },
+    { handle: 'TodayPartsToFix', name: 'To fix', cover: 'far fa-screwdriver-wrench', under: [['TodayParts', 5]], bio: 'What was reported in {Fix} and is still open, what is due first.' },
+    { handle: 'TodayPartsMoney', name: 'Money that is late', cover: 'far fa-money-bill-wave', under: [['TodayParts', 6]], bio: 'What {guests} who arrive or are staying have still to pay, and the payouts that should have come by now and did not.' },
+    { handle: 'TodayNeeds', name: 'What needs somebody', cover: 'far fa-bell-exclamation', named: 'Today', under: [['TodayMenus', 3]], bio: 'What {Today} counts as needing somebody. The number beside it in the {left menu} is the sum of these.' },
+    { handle: 'TodayNeedsGuests', name: '{Guests} waiting for an answer', cover: 'far fa-comment', under: [['TodayNeeds', 1]], bio: 'The {conversations} with {guests} that wait in {Messages}.' },
+    { handle: 'TodayNeedsCleanings', name: 'Cleanings to sort out', cover: 'far fa-broom', under: [['TodayNeeds', 2]], bio: 'A {guest} leaves that day, and the cleaning is missing, there twice, due on another day, or given to nobody.' },
+    { handle: 'TodayNeedsUnits', name: 'Arrivals with no unit', cover: 'far fa-diagram-subtask', under: [['TodayNeeds', 3]], bio: 'Booked in a building, and no unit of it given yet.' },
+    { handle: 'TodayNeedsFix', name: 'To fix by now', cover: 'far fa-screwdriver-wrench', under: [['TodayNeeds', 4]], bio: 'Reported in {Fix}, and due by that day.' },
+    { handle: 'TodayNeedsOwed', name: '{Guests} who still have to pay', cover: 'far fa-credit-card', under: [['TodayNeeds', 5]], bio: 'They arrive that day or are staying, and the {PMS} says that part of it is not paid. An {Airbnb} {guest} is not among them: they paid {Airbnb}.' },
+    { handle: 'CountWhatNeedsYouToday', name: 'What needs you today: {guests} who wait, cleanings to sort out, arrivals with no unit, what is to be fixed by now, and {guests} who have not paid all of it', cover: 'far fa-hashtag', under: [['NumbersThatWait']], bio: 'The sum of what stands under @TodayNeeds, for the day it is now.' },
+    { handle: 'LinesOfAPartOfToday', name: 'Lines of a Part of Today', cover: 'far fa-hashtag', under: [['HospitalityLimits', 111, '8']], bio: 'How many of the {guests} who wait, of what is to be fixed and of the payouts that are late {Today} shows, before the rest is opened where it is kept.' },
   ],
   /** @type {any[][]} */ links: [
+    ['apps', 'Today'], ['RequireMemberApps', 'Today'], ['CountWhatNeedsYouToday', 'Today'],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
@@ -55,5 +65,12 @@ module.exports = {
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    { key: 'BeginTheDayWithWhatNeedsYou', title: 'Begin the day with what needs you', refs: ['Today'], after: 'RunHomesAndLookAfterGuests',
+      words: ['One page to read every morning, for whoever looks after homes: {Today} says what the day brings in every home {Genie} is on for, and what somebody has to settle first.', '',
+        '- On top stands what needs you: {guests} who wait for an answer, cleanings that are missing or that nobody has, arrivals with no unit, what is to be fixed by now, and {guests} who have not paid all of it. Press one, and you are where it is settled. The number beside {Today} in the {left menu} is the sum of them.',
+        '- Who arrives, the earliest first: when they said they come, for how many nights, and whether somebody leaves that home first.', '- Who leaves, with how the cleaning after them stands, who has it, and when the next {guest} comes.',
+        '- The {guests} who wait, with what they wrote last. What is to be fixed. And the money that is late: what a {guest} still has to pay, and the payouts that did not come.',
+        '- Press a {guest} for their {reservation}, a home for all that is known about it, and a cleaning for its {task}.', '- Look at tomorrow the same way, the evening before.', '',
+        'Each home has the day it is where it stands. No {AI model} is asked anything for this page.'].join('\n') },
   ]
 };

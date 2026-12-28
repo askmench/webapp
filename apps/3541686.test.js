@@ -89,7 +89,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     const me = { id: 1 }, site = { id: 1 }, tags = r => r.threads.map(t => t.tag);
     let r = await inbox.list(site, me, {});
     assert.deepStrictEqual(tags(r), ['T100', 'T101', 'T102'], 'pending, newest first: whoever spoke last and was not answered, and a new review');
-    assert.deepStrictEqual([r.pending, r.done, r.matching], [3, 3, 3]);
+    assert.deepStrictEqual([r.pending, r.done, r.matching], [3, 3, 3]); assert.deepStrictEqual(tags(await inbox.list(site, me, { order: 'oldest' })), ['T102', 'T101', 'T100'], 'whoever has waited longest first');
     assert.deepStrictEqual(r.threads[0].listing, { handle: 'S0000000000000a', name: 'Beach House' });
     assert.deepStrictEqual(r.listings.map(l => [l.handle, l.count]), [['S0000000000000a', 2], ['S0000000000000b', 1]], 'each property with how many it would show');
     assert.deepStrictEqual(r.kinds.map(k => [k.kind, k.name, k.count]), [['Conversations', 'Conversations', 2], ['GuestReviews', 'Guest Reviews', 1]]);

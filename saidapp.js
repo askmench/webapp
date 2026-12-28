@@ -287,6 +287,13 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
     if (givesWork(d, t)) { w.if += ' AND ' + OPENED; w.given.over = t.completedtasks; } return N((await mench.intents(q, w, 'count(*) AS n'))[0].n);
   }
 
+  /** For another app that says what is open in one that writes tasks (Today, of Fix): each of these a member may read, with the day it is due, '' where it has none yet: [{ hashtag, title, day, by, time }] @param {any} me @param {string} handle */
+  async function open(me, handle) {
+    const d = await of(handle), t = await at(); if (!d || !me || !givesWork(d, t) || (await opens(d, me)) === null) return []; const w = which(d, await form(d), me); if (!w) return []; w.if += ' AND ' + OPENED; w.given.over = t.completedtasks;
+    const cards = await present(await mench.intents(q, w, CARD, 'p.id DESC', SHOWS.rows)), due = new Map(); for (const l of cards.length ? await mench.links(q, { type: MENTION, intent_in: cards.map(c => N(c.id)), entity_in: t.duedate, entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, value', 'id') : []) due.set(N(l.intent_in), String(l.value || '').slice(0, 10));
+    return cards.map(c => ({ hashtag: c.hashtag, title: c.title || '#' + c.hashtag, day: due.get(N(c.id)) || '', by: c.author ? c.author.name || c.author.handle : '', time: c.time }));
+  }
+
   /* ---------- the day of what waits for a checkout ---------- */
   /** @JobNextCheckouts: what was written for the day the next guest of a home checks out, where no stay was booked yet, gets its day as soon as one is; and what has a day follows the stay while that day is still to come:
       a guest who stays on, one who cancelled, another who comes before. The day after the choice is changed, and the day it is due where that is the same one: nothing else. As its writer, who asked for just that
@@ -310,6 +317,6 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
     }
     return moved ? moved + (moved === 1 ? ' day set' : ' days set') : '';
   }
-  return { look, now, changed, bornOf, of, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, add, count, form, asked, schedule };
+  return { look, now, changed, bornOf, of, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, add, count, form, asked, open, schedule };
 };
 require('./numbers').live(module.exports, { PARTS, readPage, shapeOf, givenOf, inert, titled, wordsOf, get FILES() { return SHOWS.files; } });

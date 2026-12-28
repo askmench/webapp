@@ -69,6 +69,8 @@ const SECTIONS = {
 // What a PMS's word for a listing's connection to a booking site says: live, not live, or a state between (waiting, in
 // review) that needs a look. No word at all is live: the PMS says nothing against it.
 const pmsSays = word => { const w = String(word || '').trim(); return !w || means('live', w, true) ? 'live' : means('off', w) ? 'off' : 'attention'; };
+// What a guest still has to pay the host, or 0. A PMS calls an Airbnb reservation unpaid until Airbnb pays the host, though the guest has paid Airbnb: they owe nothing here
+const owesOf = (b, f) => { const due = num(f.BalanceDue); return standing.siteOf(b.ch) === 'airbnb' || yes(f.FullyPaid) || !(due > 0) ? 0 : Math.round(due * 100) / 100; };
 // what a stay costs: before taxes and with them, from what the PMS says, or what was paid when it says nothing else
 const totalOf = f => {
   const sub = num(f.Subtotal), tax = num(f.TotalTaxes) || 0, fare = num(f.AccommodationFare), clean = num(f.CleaningFare) || 0;
@@ -408,6 +410,12 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   }
   // `also`: reservations told of wherever they stand, with the listing they are at now (0: none with a template). One its PMS has deleted is `gone`,
   // and one these connections do not hold is left out. `now`: what the connections wrote until this moment is read first
+  // The newest value of some fields the store does not keep, of these objects alone: Map(id → { field: value })
+  async function fieldsOf(st, ids, keys) {
+    const E = await engine.ids(), at = new Map(keys.map(k => [N(E.field.get(k)), k]).filter(x => x[0])), out = new Map(ids.map(id => [id, {}])); if (!ids.length || !at.size) return out;
+    for (const l of await mench.links(q, { type: INCLUDE, entity_in: [...at.keys()], entity_out: ids, creator: st.keepers, alone: true }, 'l.entity_in, l.entity_out, l.value', 'l.id DESC')) { const f = out.get(N(l.entity_out)), k = at.get(N(l.entity_in)); if (!(k in f)) f[k] = String(l.value || ''); }
+    return out;
+  }
   async function checkouts(me, { from, to, wait = 60000, also = [], now = false } = {}) {
     const { r, st } = await begin(me);
     if (!st) return { listings: [], bookings: [], title: () => '', home: id => id, zone: () => '' };
@@ -429,14 +437,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       const guest = o.rel.find(id => { const x = st.objs.get(id); return !x || x.kind === 'Guests'; }) || 0, gu = guest ? st.objs.get(guest) : null;
       stays.push({ id: o.id, handle: o.handle, listing, guest: N(guest), guestName: o.f.GuestName || (gu && gu.f.FullName) || '', in: a, out: z, taken: standing.taken((o.o.ReservationStatus || [])[0]), code: o.f.ConfirmationCode || '' });
     }
-    // the time each guest said they will leave: a field the store does not keep, read for these bookings alone
-    const planned = N(E.field.get('PlannedDeparture'));
-    if (planned && stays.length) {
-      const at = new Map();
-      for (const l of await mench.links(q, { type: INCLUDE, entity_in: planned, entity_out: stays.map(b => b.id), creator: st.keepers, alone: true }, 'l.entity_out, l.value', 'l.id DESC'))
-        if (!at.has(N(l.entity_out))) at.set(N(l.entity_out), String(l.value || '').trim());
-      for (const b of stays) b.leaves = at.get(b.id) || '';
-    }
+    // the time each guest said they will leave
+    const said = await fieldsOf(st, stays.map(b => b.id), ['PlannedDeparture']); if (said.size) for (const b of stays) b.leaves = (said.get(b.id).PlannedDeparture || '').trim();
     return { listings, bookings: stays, home: await homesOf(r, st), title: id => { const o = st.objs.get(N(id)); return o ? titleOf(o) || o.handle : ''; }, zone: id => days.zone(st.objs.get(N(id))) };
   }
   /* Custom Fields. The columns: every entity the member's connections mark as one of their fields under @ListingCustomFields,
@@ -665,6 +667,29 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       bookings.push({ id: o.id, h: b.h, code: b.code, guest: b.guest, gid: N(guest), in: b.in, out: b.out, status: low(b.status), taken: !b.off, ch: b.ch, listing: at });
     }
     return { listings: [...listings.values()], bookings, activated: on.size };
+  }
+  /* For Today (apps/7970729.js): one day of the homes Genie is on for, each by the clock where it stands. `shift`: 0 is the day it is there now, 1 the one after. Who arrives and who leaves, in a stay that was confirmed, each as a line
+     of a list, the earliest first: `at` when they said they would, `given` whether it is known which home it is (it is not while the reservation names a building alone), `turn` for an arrival where somebody leaves that home first, `next`
+     for a departure where somebody arrives there after. One guest who goes on in the same home with another reservation does neither, and is counted under `on`. `owes`: what a guest who arrives, or is staying, has still to pay.
+     `homes`, `taken`: how many homes there are, and how many are slept in that night, one that is listed twice once; one the PMS has turned off is a home while somebody sleeps there. null while the listings or the reservations are still being read */
+  async function dayBook(me, { shift = 0, wait = 8000 } = {}) {
+    const { r, st } = await begin(me); if (!st) return { none: true }; if (!(await ensure(st, ['listings', 'bookings'], wait))) return null;
+    const on = await genieOf(st), live = liveOf(st, on), days = await daysOf(r, st), home = await homesOf(r, st), above = new Set(), stays = [], next = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10), site = next(await siteDay(), shift);
+    for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) above.add(p.id); else if (kindOfListing(o) === 'multi') above.add(o.id); }
+    const homes = new Set([...st.objs.values()].filter(o => o.kind === 'Listings' && live(o.id) && !above.has(o.id) && yes(o.f.Active) !== false).map(o => home(o.id))); if (!homes.size) return { none: true };
+    for (const o of st.objs.values()) {
+      if (o.kind !== 'Reservations') continue; const a = day(o.f.CheckInDate), z = day(o.f.CheckOutDate); if (!a || !z || a > next(site, 1) || z < next(site, -1) || !standing.wasSure((o.o.ReservationStatus || [])[0])) continue;
+      const its = o.rel.filter(live).map(id => st.objs.get(id)).filter(x => x && x.kind === 'Listings'), l = its.find(x => !above.has(x.id)) || its[0]; if (!l) continue; const at = next(days.at(l), shift); if (a > at || z < at) continue;
+      const who = o.rel.find(id => { const x = st.objs.get(id); return !x || x.kind === 'Guests'; }) || 0; stays.push({ o, a, z, at, who, home: home(l.id), given: !above.has(l.id) });
+    }
+    const goesOn = x => stays.some(y => y !== x && x.who && y.who === x.who && y.home === x.home && (x.z === x.at ? y.a === x.at : x.a === x.at && y.z === x.at)), said = await fieldsOf(st, stays.map(x => x.o.id), ['PlannedArrival', 'PlannedDeparture', 'BalanceDue', 'FullyPaid']);
+    const comes = stays.filter(x => x.a === x.at && !goesOn(x)), goes = stays.filter(x => x.z === x.at && !goesOn(x)), sleeps = stays.filter(x => x.z > x.at), hour = v => { const m = /(\d{1,2}):(\d{2})/.exec(String(v || '')); return m ? m[1].padStart(2, '0') + ':' + m[2] : ''; };
+    const line = (x, when) => { const b = bookingRow(st, x.o, on), f = said.get(x.o.id); return { h: b.h, code: b.code, guest: b.guest, nights: b.nights, guests: b.guests, ch: b.ch, cur: b.cur, listing: b.listing, in: x.a, out: x.z, at: when ? hour(f[when]) : '', given: x.given, owes: x.z === x.at ? undefined : owesOf(b, f) || undefined }; };
+    const sooner = (p, s) => (p.at || '99').localeCompare(s.at || '99') || ledgerOrder.titles(p.listing.t, s.listing.t);
+    const taken = new Set(sleeps.filter(x => x.given).map(x => x.home));
+    return { day: site, homes: new Set([...homes, ...taken]).size, taken: taken.size, on: stays.filter(x => x.a === x.at && goesOn(x)).length,
+      arrivals: comes.map(x => ({ ...line(x, 'PlannedArrival'), turn: (goes.find(y => y.home === x.home) || { o: {} }).o.handle })).sort(sooner), staying: sleeps.filter(x => x.a < x.at).map(x => line(x, '')).filter(x => x.owes).sort(sooner),
+      departures: goes.map(x => { const n = comes.find(y => y.home === x.home); return { ...line(x, 'PlannedDeparture'), next: n ? hour(said.get(n.o.id).PlannedArrival) || true : undefined }; }).sort(sooner) };
   }
   // The team entities a member's connections brought in, each with whether Genie is on for them, the connections that keep
   // them and the spaces those connections are shared with: who a space's staff is, by default. null while the people
@@ -2018,7 +2043,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   const look = () => { for (const st of stores.values()) st.checked = 0; };      // something was written here: what is held is brought up to it at the next asking, and not a few seconds later
   // the connections whose imported values a member reads in the space they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, look, payouts, paces, ahead, takings, stock, edited, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, customGrid, genieChoices, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, look, payouts, paces, ahead, takings, stock, edited, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, dayBook, customGrid, genieChoices, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
-Object.assign(module.exports, { pmsSays, theirs });
+Object.assign(module.exports, { pmsSays, theirs, owesOf });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests
