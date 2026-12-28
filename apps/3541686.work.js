@@ -5,7 +5,7 @@
 /* Nothing is written for it. Each line is read from where it is kept, by whoever keeps it:
      waits    what nobody but the member can decide: a change an AI model proposed through a connection (acts.js), an answer that broke off, a question whose
               price waits for a yes (ai.js, workOf), somebody who asks to join a space they run (spaces.js), an agreement that names them and that they have
-              not signed (apps/7660434.js), and how many things wait in an app of their own (menucount.js)
+              not signed (apps/7660434.js), a loop that asks first (apps/3904406.lines.js), and how many things wait in an app of their own (menucount.js)
      now      answers on their way or at a maker's batch service, loops that run, connections being brought in
      failed   an answer that did not come, a loop whose last run could not do its work
      done     an answer that came, a loop whose last run did something */
@@ -28,7 +28,7 @@ module.exports = ({ q, CARD, present, names, ai, acts, spaces, agreements, loops
     for (const s of signs || []) out.waits.push({ kind: 'sign', intent: s.intent, at: s.at });
     for (const k of WAITS_IN) { const n = N(((inApps || {}).counts || {})[k]); if (n > 0) out.waits.push({ kind: 'app', app: k, n, says: ((inApps || {}).means || {})[k] || '' }); }
     for (const c of underWay(me)) out.now.push({ kind: 'sync', connection: c.handle, at: c.at });
-    for (const r of runs || []) { const to = r.state === 'open' ? out.now : r.state === 'trouble' ? out.failed : r.state === 'found' && Date.now() - r.at < SHOWS.done ? out.done : null; if (to) to.push({ kind: 'loop', intent: r.intent, at: r.at, said: String(r.said || '').slice(0, 400) }); }
+    for (const r of runs || []) { const to = r.state === 'waits' ? out.waits : r.state === 'open' ? out.now : r.state === 'trouble' ? out.failed : r.state === 'found' && Date.now() - r.at < SHOWS.done ? out.done : null; if (to) to.push({ kind: 'loop', intent: r.intent, at: r.at, said: String(r.said || '').slice(0, 400) }); }
     // the intents they are about, as this member reads them, and who asks to join
     const all = Object.values(out).flat(), ids = [...new Set(all.flatMap(x => [x.intent, x.answer]).filter(Boolean))];
     const cards = new Map((ids.length ? await present(await mench.intents(q, { id: ids }, CARD)) : []).map((/** @type {any} */ c) => [N(c.id), { id: N(c.id), hashtag: c.hashtag, title: c.closed ? '' : c.title || '' }]));

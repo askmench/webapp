@@ -38,10 +38,8 @@ async function read(q, { of, when, does, by }) {
     return x;
   }).filter(x => x.when.length || x.does.length || x.odd.length);
 }
-// Whether a rule holds where these are the measures: every condition, each with what the measure is ({ key, op, n, is }), or null. A measure nobody knows fits no condition
-function holds(rule, is) {
-  if (rule.odd.length || !rule.when.length || !rule.does.length) return null;
-  const met = rule.when.map(c => ({ ...c, is: is[c.key] ?? null }));
-  return met.every(c => c.is !== null && IS[c.op](c.is, c.n)) ? met : null;
-}
-module.exports = { read, holds, asked, follows };
+// Whether these measures fit one condition. A measure nobody knows fits none
+const fits = (c, is) => (is[c.key] ?? null) !== null && IS[c.op](is[c.key], c.n);
+// Whether a rule holds where these are the measures: every condition, each with what the measure is ({ key, op, n, is }), or null
+const holds = (rule, is) => (!rule.odd.length && rule.when.length && rule.does.length && rule.when.every(c => fits(c, is)) ? rule.when.map(c => ({ ...c, is: is[c.key] })) : null);
+module.exports = { read, holds, fits, asked, follows };

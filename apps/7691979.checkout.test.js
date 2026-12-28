@@ -1,6 +1,7 @@
 // Checkout cleaning sync: which checkouts need a cleaning, and when it starts and is due (apps/7691979.checkout.js)
 const assert = require('assert');
-const { plan, times, clock, addDays, managersOf } = require('./7691979.checkout');
+const checkout = require('./7691979.checkout'), { times, clock, addDays, managersOf } = checkout;
+const SAYS = { if: [{ key: 'goeson', op: '=', n: 0 }], by: {}, odd: [] }, plan = (bookings, home, says = SAYS) => checkout.plan(bookings, home, says);      // what every loop goes by that says nothing else: none where the same guest goes on
 let passed = 0;
 const t = (name, f) => { f(); passed++; console.log('ok - ' + name); };
 
@@ -21,6 +22,14 @@ t('another guest that day, another listing, or a cancelled next stay is no exten
   assert.strictEqual(plan([b(1), b(2, { guest: 11, in: '2026-12-15', out: '2026-12-20' })])[0].need, true);
   assert.strictEqual(plan([b(1), b(2, { listing: 2, in: '2026-12-15', out: '2026-12-20' })])[0].need, true);
   assert.strictEqual(plan([b(1), b(2, { in: '2026-12-15', out: '2026-12-20', taken: false })])[0].need, true);
+});
+t('what its loop asks of a stay decides, and no rule of the code', () => {
+  const back = [b(1), b(2, { in: '2026-12-15', out: '2026-12-20' })], why = (bookings, says) => plan(bookings, undefined, says).map(x => [x.need, x.why]);
+  assert.deepStrictEqual(why(back, { if: [] }), [[true, ''], [true, '']], 'a loop that does not ask cleans between two stays of one guest');
+  assert.deepStrictEqual(why([b(1), b(3, { listing: 3, in: '2026-12-14' })], { if: [{ key: 'nights', op: '>=', n: 2 }] }), [[true, ''], [false, 'leftout']], 'none after a single night');
+  assert.deepStrictEqual(why([b(1, { in: '' })], { if: [{ key: 'nights', op: '>=', n: 2 }] }), [[false, 'leftout']], 'what nobody knows fits no condition');
+  assert.deepStrictEqual(why([b(1, { taken: false })], { if: [] }), [[false, 'cancelled']], 'a stay nobody comes to is no stay, whatever a loop says');
+  const [x] = plan([b(1)], undefined, { by: { starts: 10, due: 15.5 } }); assert.deepStrictEqual([x.start, x.due], ['2026-12-15 10:00', '2026-12-15 15:30'], 'its own hours');
 });
 t('a late checkout moves the start; the end stays at 16:00', () => {
   const x = times(b(1, { leaves: '1:30 pm' }));
@@ -46,7 +55,7 @@ t('managers: under every group of more than one person; a group of one does not 
   assert.deepStrictEqual([...managersOf([])], []);
 });
 
-const { match, begun } = require('./7691979.checkout');
+const { match, begun } = checkout;
 t('which task is the cleaning of which stay, and which is the cleaning of nobody any more', () => {
   const T = (id, bookings, o = {}) => ({ id, hashtag: 't' + id, bookings, listing: 1, day: '2026-12-15', open: true, ...o }), who = (bookings, tasks, home) => { const xs = plan(bookings, home), { of, over } = match(xs, tasks, home); return [xs.map(x => x.task ? x.task.id : 0), over.map(t => t.id), [...of.values()].map(l => l.length)]; };
   assert.deepStrictEqual(who([b(1)], [T(5, [1])]), [[5], [], [1]]);
@@ -68,12 +77,12 @@ t('a stay has begun once its guest could check in', () => {
   assert.strictEqual(begun(b(1), '2026-12-10 15:59'), false); assert.strictEqual(begun(b(1), '2026-12-10 16:00'), true); assert.strictEqual(begun(b(1, { in: '' }), '2026-12-10 16:00'), false);
 });
 
-const { fillTitle, standing } = require('./7691979.checkout');
+const { fillTitle, standing } = checkout;
 t('a title as the loop says, filled in', () => {
   assert.strictEqual(fillTitle(standing(), { guest: 'Ada Lovelace', nickname: 'VASUIT R201-5658ELZ' }), 'Ada Lovelace Checkout Clean VASUIT R201-5658ELZ');
   assert.strictEqual(fillTitle('{guest_first_name} · {checkout_date} · {nope}', { guest: 'Ada Lovelace', day: '2026-12-22' }), 'Ada · Tue, Dec 22 · {nope}');
 });
-const { fillNames } = require('./7691979.checkout');
+const { fillNames } = checkout;
 t('the names a PMS leaves open in its instructions, filled in for this cleaning', () => {
   const x = { guest: 'Ada Lovelace', nickname: 'VASUIT R201-5658ELZ', title: 'A suite & more', day: '2026-12-22', code: 'HM123ABC' };
   assert.strictEqual(fillNames('Report: https://forms.example/a?i={confirmation_code}&p={listing_nickname}', x), 'Report: https://forms.example/a?i=HM123ABC&p=VASUIT%20R201-5658ELZ', 'as an address takes it');
@@ -91,7 +100,7 @@ async function clocks() {
   // (each home has a task for a stay that was cancelled: ended while its guest cannot be in yet, left for a look once they could)
   const held = homes.map((h, i) => ({ id: 50 + i, hashtag: 'T' + h.title, bookings: [90 + i], listing: h.id, day: '2026-12-20', state: 0, app: 0 })), off = homes.map((h, i) => b(90 + i, { listing: h.id, guest: 200 + i, in: '2026-12-15', out: '2026-12-20', taken: false }));
   const look = async at => { let asked = null; const at$ = id => homes.find(h => h.id === id) || {};
-    const { sync } = require('./7691979.checkout')({ q: async sql => (/^WITH t AS/.test(sql) ? held : []), pub: { Say: Error }, bosses: async () => [], idsOf: async (q, hs) => Object.fromEntries(hs.map((h, i) => [h.toLowerCase(), 900 + i])), tasks: { one: async (site, me, tag) => ({ hashtag: tag }) }, now: () => Date.parse(at),
+    const { sync } = checkout({ says: async () => SAYS, q: async sql => (/^WITH t AS/.test(sql) ? held : []), pub: { Say: Error }, bosses: async () => [], idsOf: async (q, hs) => Object.fromEntries(hs.map((h, i) => [h.toLowerCase(), 900 + i])), tasks: { one: async (site, me, tag) => ({ hashtag: tag }) }, now: () => Date.parse(at),
       portfolio: { checkouts: async (me, a) => { asked = a; return { listings: homes, bookings: [...bookings, ...off], home: id => id, title: id => at$(id).title, zone: id => at$(id).zone }; } } });
     const r = await sync({ id: 1 }, { id: 2 }, { days: 2, dry: true });
     return { asked: asked.from + ' ' + asked.to, said: r.from + ' ' + r.to, n: r.checkouts, past: r.past, days: homes.map(h => r.skipped.filter(x => x.listing === h.title).map(x => x.day.slice(8)).join(' ')), left: r.left.map(x => x.listing).join(' '), cancelled: r.cancelled.map(x => x.listing).join(' ') }; };
@@ -119,7 +128,7 @@ async function whole(url) {
     const line = (text, h) => (new RegExp('^@' + h + ' (.*)$', 'm').exec(text) || [])[1] || '', T = new Map(), tasks = { one: async (site, me, tag) => ({ hashtag: tag, ...T.get(tag) }), comment: async (site, me, b) => { told.push(b.text); },
       settle: async (by, b) => { T.get(b.task).state = b.state; await say(b.task, b.state); }, edit: async (site, me, b) => { const t = T.get(b.task); Object.assign(t, b.title ? { title: b.title } : { start: b.start, due: b.due }); const [p] = await q('SELECT id FROM mench.intents WHERE hashtag = $1', [b.task]); if (b.start) { for (const l of await q('SELECT id FROM mench.links WHERE intent_in = $1 AND entity_in = $2', [p.id, U.StartAfter])) await chain(44395, { voids: l.id }); await chain(31835, { ui: U.StartAfter, pi: p.id, v: b.start }); } },
       create: async (site, me, b) => { const tag = 'C' + (made.length + 1), id = await chain(12273, { v: '#' + tag + '\n' + b.text.split('\n')[0] }); made.push(tag); T.set(tag, { title: b.text.split('\n')[0], state: 'Pending', start: line(b.text, 'StartAfter'), due: line(b.text, 'DueDate'), text: b.text }); for (const l of b.text.split('\n')) { const m = /^@([A-Za-z0-9]+)(?: (.*))?$/.exec(l); if (m && U[m[1]]) await chain(31835, { ui: U[m[1]], pi: id, v: m[2] }); } return { hashtag: tag }; } };
-    const S = require('./7691979.checkout')({ q, pool, bosses: async () => [], pub: { Say: Error, publish: async (p, q$, { text, edit }) => { const [i] = await q('SELECT hashtag FROM mench.intents WHERE id = $1', [edit]); T.get(i.hashtag).text = text;      // what it references now, and no longer
+    const S = checkout({ says: async () => SAYS, q, pool, bosses: async () => [], pub: { Say: Error, publish: async (p, q$, { text, edit }) => { const [i] = await q('SELECT hashtag FROM mench.intents WHERE id = $1', [edit]); T.get(i.hashtag).text = text;      // what it references now, and no longer
           for (const h of Object.keys(B)) { const [l] = await q('SELECT id FROM mench.links WHERE intent_in = $1 AND entity_in = $2', [edit, U[h]]), on = new RegExp('^@' + h + '$', 'm').test(text); if (l && !on) await chain(44395, { voids: l.id }); if (!l && on) await chain(31835, { ui: U[h], pi: edit }); } } }, read: async (site, tag) => (T.get(tag) || {}).text ? { text: T.get(tag).text } : null, tasks, present: async rows => rows.map(() => ({ hashtag: 'T', title: 'Clean it', text: 'Clean it\nAll of it\n@todo' })), CARD: 'p.id', idsOf: born.idsOf, members: async () => [], now: () => Date.parse('2026-12-26T18:00:00Z'),
       portfolio: { checkouts: async (me, o) => ({ listings: L.slice(), bookings: Object.values(B).filter(b => b.listing && !b.gone && b.listing !== U.Bare || (o.also || []).includes(b.id)).map(b => ({ ...b, listing: b.listing === U.Bare ? 0 : b.listing })), home: id => (id === U.Loft3 ? U.Loft2 : id), zone: () => '', title: id => Object.keys(U).find(h => U[h] === id) || '' }) } });
     await q("INSERT INTO mench.intents(id, version, creator, hashtag, body) SELECT 1, 1, 1, 'T', 'Clean it' WHERE NOT EXISTS (SELECT 1 FROM mench.intents WHERE hashtag = 'T')").catch(() => 0);

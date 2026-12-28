@@ -25,7 +25,8 @@
      byhand      a task made by hand or imported is there for that room that day         fine
      done        its task is Finished                                                    fine
      extended    the guest stays on: there is no checkout to clean, and no open task     fine
-     later       no task yet: the sync makes them DAYS days ahead                        fine
+     leftout     no task: the member's loop wants none after a stay like it (3904406.lines.js)   fine
+     later       no task yet: it is further ahead than the loop makes them               fine
      notemplate  no task: the listing has no Cleaning Task Template                      fine (nothing asks for one)
      past        no task, and its cleaning time is already over today                   fine
      hidden      a task is there that the member may not open                            fine
@@ -39,7 +40,7 @@
 const mench = require('../ledger');
 const ledgerOrder = require('../ledgerorder');
 const zones = require('../zones');
-const C = require('./7691979.checkout');
+const C = require('./7691979.checkout'), rules = require('../rules');
 const N = x => Number(x) || 0;
 const low = s => String(s || '').toLowerCase();
 const MAY = require('../numbers')({ windows: 'DaysOfCheckoutsToChooseFrom' });
@@ -48,13 +49,14 @@ const LOOK = new Set(['missing', 'twice', 'otherday', 'elsewhere', 'dropped', 'e
 const groupHandle = v => { const h = String(v || '').trim().replace(/^[;:_]?@/, '').split(/\s/)[0]; return /^[A-Za-z0-9_]{1,60}$/.test(h) ? h : ''; };
 const dayOf = v => String(v || '').slice(0, 10);
 
-module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
+module.exports = ({ q, portfolio, tasks, says = async () => ({}), now = Date.now }) => {
   async function page(site, me, { days } = {}) {
     const book = await portfolio.checkoutBook(me);
     if (!book) return { ok: true, loading: true };
     if (book.none) return { ok: true, none: true };
+    const rule = await says(me), by = rule.by || {}, far = by.days || C.DAYS, asks = (key, is) => (rule.if || []).some(c => (c.key === 'goeson') === (key === 'goeson') && !rules.fits(c, is));      // what their loop asks of a stay before it needs a cleaning, and its own numbers
     // the days the page says it shows are the site's; each home goes by the clock where it stands
-    const span = MAY.windows.includes(N(days)) ? N(days) : C.DAYS, { site: own } = await zones.now(q), ms = now(), { today, end: to } = C.here(own, ms, span);
+    const span = MAY.windows.includes(N(days)) ? N(days) : far, { site: own } = await zones.now(q), ms = now(), { today, end: to } = C.here(own, ms, span);
     const listings = new Map(book.listings.map(l => [l.id, Object.assign(l, C.here(l.zone || own, ms, span))]));
     // the task groups the listings name, by handle
     const named = [...new Set(book.listings.map(l => low(groupHandle(l.group))).filter(Boolean))];
@@ -64,7 +66,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     const booked = b => b.taken !== false;
     const homeOf = id => (listings.get(id) || {}).home || id, starts = new Map(), at = (t, b) => { const rooms = t.refs.filter(id => listings.has(id)).map(homeOf); return !rooms.length || rooms.includes(homeOf(b.listing)); };      // at: whether a task is for the home a reservation is at
      for (const b of book.bookings) if (booked(b) && b.gid) { const key = homeOf(b.listing) + ' ' + b.gid + ' ' + b.in; starts.set(key, [...(starts.get(key) || []), b.id]); }
-    const extended = b => booked(b) && !!b.gid && (starts.get(homeOf(b.listing) + ' ' + b.gid + ' ' + b.out) || []).some(id => id !== b.id);
+    const staysOn = asks('goeson', { goeson: 1 }), extended = b => staysOn && booked(b) && !!b.gid && (starts.get(homeOf(b.listing) + ' ' + b.gid + ' ' + b.out) || []).some(id => id !== b.id), leftOut = b => asks('', { nights: C.nightsOf(b) });
     const byId = new Map(book.bookings.map(b => [b.id, b]));
     // the tasks: every one that references one of these reservations, and those due in the days shown that reference a listing or a task group
     const got = await tasks.mapped(me, { refs: book.bookings.map(b => b.id), near: [...listings.keys(), ...groups.values()], from: C.addDays(today, -1), to: C.addDays(to, 1) });
@@ -91,11 +93,12 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
       else if (open.length > 1) state = 'twice';
       else if (open.length === 1) state = dayOf(open[0].due) && dayOf(open[0].due) !== b.out ? 'otherday' : !here(open[0]) ? 'elsewhere' : mine.length ? 'linked' : 'byhand';
       else if (all.some(t => t.state === 'Finished')) state = 'done';
+      else if (leftOut(b)) state = 'leftout';
       else if (all.length) state = 'dropped';
       else if (hiddenOf.has(b.id)) state = 'hidden';
       else if (!l.template) state = 'notemplate';
-      else if (b.out > C.addDays(l.today, C.DAYS)) state = 'later';
-      else if (l.at >= b.out + ' ' + C.DUE) state = 'past';
+      else if (b.out > C.addDays(l.today, far)) state = 'later';
+      else if (l.at >= C.times(b, by).due) state = 'past';
       else state = 'missing';
       rows.push({ b: bookingOut(b), l: listingOut(l), state, look: LOOK.has(state) || undefined, how: mine.length ? 'linked' : byHand.length ? 'byhand' : undefined, tasks: all.map(out) });
     }
@@ -107,7 +110,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     for (const [id, list] of ofBooking) {
       const b = byId.get(id), l = listings.get(b.listing);
       for (const t of list) {
-        const why = !booked(b) ? 'cancelled' : extended(b) ? 'extended' : t.state === 'Cancelled' && !at(t, b) ? 'elsewhere' : dayOf(t.due) && dayOf(t.due) !== b.out ? 'moved' : '';
+        const why = !booked(b) ? 'cancelled' : extended(b) ? 'extended' : t.state === 'Cancelled' && !at(t, b) ? 'elsewhere' : dayOf(t.due) && dayOf(t.due) !== b.out ? 'moved' : t.state === 'Cancelled' && leftOut(b) ? 'leftout' : '';
         let kind;
         if (t.state === 'Cancelled') kind = why ? 'cancelled' : 'dropped';
         else if (!t.closed && (why === 'cancelled' || why === 'extended')) kind = 'open';
@@ -125,11 +128,11 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     for (const r of rows) sums[r.state] = (sums[r.state] || 0) + 1;
     sums.withTask = rows.filter(r => r.tasks.length).length;
     sums.changed = changed.length; sums.cancelledTasks = changed.filter(x => x.task.state === 'Cancelled').length;
-    return { ok: true, today, to, days: span, windows: MAY.windows, syncDays: C.DAYS, listings: book.listings.length, templated: book.listings.filter(l => l.template).length, activated: book.activated, sums, rows, changed: changed.slice(0, 400), more: changed.length > 400 || undefined };
+    return { ok: true, today, to, days: span, windows: MAY.windows, syncDays: far, listings: book.listings.length, templated: book.listings.filter(l => l.template).length, activated: book.activated, sums, rows, changed: changed.slice(0, 400), more: changed.length > 400 || undefined };
   }
   // the number beside it in the menu: the checkouts of the days the sync covers, and the changed tasks, that need a look
   async function count(site, me) {
-    const r = await page(site, me, { days: C.DAYS }).catch(() => null);
+    const r = await page(site, me).catch(() => null);
     return r && r.ok && !r.loading && !r.none ? r.sums.look : r && r.none ? 0 : null;
   }
   return { page, count };

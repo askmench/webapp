@@ -5,7 +5,7 @@ module.exports = {
   CheckoutsShow: { '': 'CheckoutsShowEveryCheckout', look: 'CheckoutsShowNeedsALook', task: 'CheckoutsShowWithATask', none: 'CheckoutsShowNoTask',
     notemplate: 'CheckoutsShowNoTemplate' },
   CheckoutStates: { _: 'names tips', linked: 'CheckoutStatesLinked', byhand: 'CheckoutStatesMadeByHand', done: 'CheckoutStatesDone', extended: 'CheckoutStatesExtended',
-    extendedopen: 'CheckoutStatesExtendedTaskOpen', later: 'CheckoutStatesNotYet', notemplate: 'CheckoutStatesNoTemplate', past: 'CheckoutStatesAlreadyPast',
+    extendedopen: 'CheckoutStatesExtendedTaskOpen', leftout: 'CheckoutStatesLeftOut', later: 'CheckoutStatesNotYet', notemplate: 'CheckoutStatesNoTemplate', past: 'CheckoutStatesAlreadyPast',
     hidden: 'CheckoutStatesPrivateTask', missing: 'CheckoutStatesMissing', twice: 'CheckoutStatesTwoTasks', otherday: 'CheckoutStatesAnotherDay', elsewhere: 'CheckoutStatesAnotherListing',
     dropped: 'CheckoutStatesTaskCancelled' },
   CheckoutColumns: { out: 'CheckoutColumnsCheckout', listing: 'Listings', booking: 'CheckoutColumnsReservation', task: 'CheckoutColumnsCleaningTask',

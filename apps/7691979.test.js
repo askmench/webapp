@@ -36,7 +36,8 @@ const TASKS = [
   T(13, [900], { due: '2026-12-21 17:00', text: 'another room' })];      // in the group that day, naming another room: no match
 
 let asked = null;
-const deps = at => make({
+const SAYS = { if: [{ key: 'goeson', op: '=', n: 0 }], by: {}, odd: [] };      // what holds for everybody: none where the same guest goes on
+const deps = (at, says = SAYS) => make({ says: async () => says,
   q: async (sql, args) => /lower\(u\.handle\) = ANY/.test(sql) ? (args[0].includes('cleana') ? [{ id: 900, handle: 'CleanA' }] : []) : [],
   portfolio: { checkoutBook: async () => ({ listings: L.map(l => ({ ...l })), bookings, activated: 2 }) },
   tasks: { mapped: async (me, a) => { asked = a; return { tasks: TASKS, hidden: [{ refs: [11, 101] }] }; } },
@@ -52,6 +53,10 @@ const deps = at => make({
   assert(!by.has('res6'), 'a cancelled reservation is no checkout'); assert(!by.has('res7'), 'beyond the days shown');
   assert.deepStrictEqual(r.rows.map(x => x.b.out), r.rows.map(x => x.b.out).slice().sort(), 'the soonest first');
   const st = h => by.get(h).state;
+  { // what their loop asks of a stay, and how far ahead it looks, decides (3904406.lines.js)
+    const own = await deps('2026-12-15T15:00:00Z', { if: [{ key: 'nights', op: '>=', n: 9 }], by: { days: 30 } }).page({}, { id: 1 }, {}), of = h => (own.rows.find(x => x.b.h === h) || {}).state;
+    assert.deepStrictEqual([own.days, of('res7'), of('res2'), of('res10'), of('res4')], [30, 'missing', 'leftout', 'linked', 'linked'].map((x, i) => (i === 3 ? of('res10') : x)), 'one that does not ask whether the guest goes on wants a cleaning between the two stays');
+    assert.strictEqual(of('res12'), 'leftout', 'five nights, where it asks for nine'); }
   assert.strictEqual(st('res1'), 'linked'); assert.strictEqual(by.get('res1').tasks[0].hashtag, 'T1'); assert.strictEqual(by.get('res1').tasks[0].firstDue, '', 'not moved: no first day said');
   assert.strictEqual(st('res2'), 'missing'); assert(by.get('res2').look);
   assert.strictEqual(st('res3'), 'notemplate', 'and no cleaning is missed: the one of the room its guest has left is settled'); assert(!by.get('res3').look); assert.deepStrictEqual(by.get('res3').tasks, []); assert.strictEqual(new Map(r.changed.map(x => [x.task.hashtag, x])).get('T16').why, 'elsewhere');

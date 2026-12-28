@@ -2476,10 +2476,10 @@ async function domainLook(me, typed) { if (!mayLook('domain:' + me.id)) return {
 async function domainKinds() {
   return Promise.all((await domains.kinds()).map(async ({ apps, out, ...k }) => ({ ...k, menu: (await leftMenus.first(apps.map(a => a.id), out)).map(({ name, cover }) => ({ name, cover })) })));
 }
-const checkout = require('./apps/7691979.checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, read: (...a) => api.sourceRead(...a), bosses, members, log: m => console.log(m) });
+const checkout = require('./apps/7691979.checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, read: (...a) => api.sourceRead(...a), bosses, members, says: (me, loop) => loopSaysOf(me, 'CheckoutCleaningSync', loop), log: m => console.log(m) });
 // Task Mapper: every checkout of the Genie listings beside its cleaning task, and the tasks that were cancelled or moved
 // (apps/7691979.js)
-const taskMapper = require('./apps/7691979')({ q, portfolio, tasks });
+const taskMapper = require('./apps/7691979')({ q, portfolio, tasks, says: me => loopSaysOf(me, 'CheckoutCleaningSync') });
 // Payroll (apps/7687070.js): a space's payroll, period by period, from its people's tasks
 const payroll = require('./apps/7687070')({ q, pool, pub, spacesApp, portfolio, idsOf: born.idsOf, OPEN, LIMITS, GRANTED, present, log: m => console.log(m) });
 const expenses = require('./apps/7703504')({ q, pool, pub, spacesApp, portfolio, paidIn: payroll.paidIn, idsOf: born.idsOf, present, photoKind: FILE_KIND.photo, log: m => console.log(m) });      // Expenses
@@ -2648,10 +2648,10 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 // ledger never looks like a lost code.
 const state = { ledger: false, ready: false, trouble: '', tries: 0 };
 const { loopLinks, loopsWork, loopsDid, loopsEnd, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
-  loopNow, loopPause, loopNotebook, loopCheck, loopsStand, loopRead, runStates, viewOf, oursOf, starts: loopStarts } = require('./apps/3904406.run')({ ALL_OF, DEV, HOME,
+  loopNow, loopSays, saysOf: loopSaysOf, loopPause, loopNotebook, loopCheck, loopsStand, loopRead, runStates, viewOf, oursOf, starts: loopStarts } = require('./apps/3904406.run')({ ALL_OF, DEV, HOME,
   LEDGER, LIMITS, NAMED, acts, ai, asApp, beat, bodiesFor, bodyFor, can: rights.can, checkout, claims, core, documents, emoji, holds, inNameOf, isFresh,
   lookup, made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
-  realPeople, social, state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, writeTo, ours: () => ownLoops });      // Loops: how one runs
+  realPeople, social, source: (...a) => api.source(...a), state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, writeTo, ours: () => ownLoops });      // Loops: how one runs
 // Settings that became ledger values:
 //   SITES        a site's tagline is the first line of its own description; its name, picture and background are its own
 //   EMAIL_FROM   the home site's own address is the value of the link that places it under @EmailUs, as for every site
@@ -3192,7 +3192,7 @@ const DOORS = new Map(Object.entries({
     tasks: (site, me, body) => tasks.create(site, me, body), 'tasks/state': (site, me, body) => tasks.setState(site, me, body), 'tasks/answer': (site, me, body) => tasks.answer(site, me, body), 'tasks/comment': (site, me, body) => tasks.comment(site, me, body),
     'tasks/edit': (site, me, body) => tasks.edit(site, me, body), 'tasks/assign': (site, me, body) => tasks.assign(site, me, body), 'tasks/archive': (site, me, body) => tasks.archive(site, me, body), 'tasks/duplicate': (site, me, body) => tasks.duplicate(site, me, body),
     'tasks/time': (site, me, body) => (body.remove ? tasks.removeTime(site, me, { entry: body.remove, confirm: body.confirm }) : tasks.addTime(site, me, body)),
-    'loops/run': (site, me, body) => loopNow(me, body), 'loops/pause': (site, me, body) => loopPause(site, me, body), 'loops/notebook': (site, me, body) => loopNotebook(site, me, body),
+    'loops/run': (site, me, body) => loopNow(me, body), 'loops/says': (site, me, body) => loopSays(site, me, body), 'loops/pause': (site, me, body) => loopPause(site, me, body), 'loops/notebook': (site, me, body) => loopNotebook(site, me, body),
     // AI models, on the member's own connection
     'ai/connect': (site, me, body) => ai.connect(site, me, body), 'ai/model': (site, me, body) => ai.setModel(site, me, body), 'ai/disconnect': (site, me, body) => ai.disconnect(site, me, body), 'ai/share': (site, me, body) => ai.share(site, me, body),
     'ai/feature': async (site, me, body) => ({ ...(await ai.setFeature(site, me, body)), autos: await ai.writingFeatures(me).catch(() => undefined) }), 'ai/limit': (site, me, body) => ai.setLimit(site, me, body), 'ai/best': (site, me, body) => ai.pickBest(site, me, body), 'ai/translate': (site, me, body) => ai.translate(site, me, body),

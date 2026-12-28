@@ -35,6 +35,18 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // the four kinds of line of a loop (apps/3904406.lines.js), what a loop may ask of a stay before it is cleaned after, and a look that waits for a yes
+    { handle: 'LoopLines', name: 'What {a Loop} Says', cover: 'far fa-list', under: [['LoopsMenus', 9]], bio: 'The four kinds of line of {a loop}. Each is an {entity} with a value, on a line of its own of the {loop}, and what it says is what {Mench} does.' },
+    { handle: 'LoopLinesWhen', name: 'When', cover: 'far fa-clock', under: [['LoopLines', 1]], bio: 'When it runs: its times, on the line of {Loops}. What starts it besides stands under {Loops}, above the works it does.' },
+    { handle: 'LoopLinesOnlyIf', name: 'Only if', cover: 'far fa-filter', under: [['LoopLines', 2]], bio: 'What a thing has to be before the {loop} works on it. Reference a measure in the {loop} with what it is compared with: = 0, or >= 2. Where the {loop} says nothing, what stands on the {link} that places the measure under the work holds.' },
+    { handle: 'LoopLinesDo', name: 'Do', cover: 'far fa-play', under: [['LoopLines', 3]], bio: 'The works {a loop} can do by itself. Reference one in the {loop}. One that is taken off this list is done by no {loop} any more.' },
+    { handle: 'LoopLinesAskFirst', name: 'Ask first', cover: 'far fa-hand', under: [['LoopLines', 4]], bio: 'Whether the {loop} asks you before it does its work. Reference what stands here in the {loop}: at its times it looks and says what it would do, and does it once you say yes.' },
+    { handle: 'LoopYesOrNo', name: 'What {a Loop} Asks of a Yes or No', cover: 'far fa-circle-half-stroke', under: [['LoopsMenus', 10]], bio: 'What {a loop} can ask of a measure that is yes or no.' },
+    { handle: 'LoopYesOrNoEitherWay', name: 'Either way', cover: 'far fa-asterisk', under: [['LoopYesOrNo', 3]], bio: 'Whether it is so or not: >= 0 on the line of the {loop}.' },
+    { handle: 'LoopViewsWaits', name: 'Waits for your yes', cover: 'far fa-hand', under: [['LoopViewKinds', 6]], bio: '{A loop} that asks first has looked, and says what it would do. Say yes on its page, and it does it.' },
+    { handle: 'SameGuestGoesOn', name: 'Same Guest Goes On', cover: 'far fa-arrow-right', under: [['CheckoutCleaningSync', 2, '= 0']], bio: 'Whether the same {guest} checks in again at the same home on the day they check out: 1 is yes, 0 is no. {A loop} that keeps the cleanings makes none where this is not as its line says.' },
+    { handle: 'NightsOfAStay', name: 'Nights of a Stay', cover: 'far fa-moon', under: [['CheckoutCleaningSync', 3]], bio: 'How many nights {a guest} stays. With >= 2 after it, {a loop} that keeps the cleanings makes none after a single night.' },
+    { handle: 'CheckoutStatesLeftOut', name: 'None wanted', cover: 'far fa-broom', under: [['CheckoutStates', 7]], bio: 'No {task}: your {loop} wants no cleaning after a stay like this one' },
     // an answer of Genie AI's that no skill gave (apps/7704294.js)
     { handle: 'GenieAnsweredFromFacts', name: 'From the {Listing} and the Stay', cover: 'far fa-house-circle-check', under: [['WhatLinksSay', 17]], bio: 'No {skill} answers what {a guest} asked, and what is known of the {listing} and the stay does: {Genie} wrote the answer from that alone.' },
     // three more fields of a listing that Guesty keeps for its guests, and who may be told each (portfolio.js, genieTold)
@@ -54,11 +66,19 @@ module.exports = {
     { handle: 'GenieAsksToSend', name: '{Genie} Asks to Send by Itself', cover: 'far fa-circle-question', under: [['WhatLinksSay', 20]], bio: 'Enough answers of {Genie} were good in {a space}, and {a task} asks whoever runs it whether it may send by itself from now on. Asked once.' },
   ],
   /** @type {any[][]} */ links: [
+    ['LoopLinesDo', 'CheckoutCleaningSync', 1], ['LoopLinesDo', 'Unassigned', 2], ['LoopLinesDo', 'LiveRatings', 3], ['LoopLinesDo', 'PaceReading', 4], ['LoopLinesDo', 'PayrollNextPeriod', 5], ['LoopLinesDo', 'NewModels', 6], ['LoopLinesDo', 'NewEmojis', 7], ['LoopLinesDo', 'CodeCheck', 8],
+    ['LoopLinesAskFirst', 'WaitForAYes', 1], ['LoopYesOrNo', 'YesOrNoYes', 1], ['LoopYesOrNo', 'YesOrNoNo', 2],
     ['PaidWhereBooked', 'Airbnb', 1], ['PaidWhereBooked', 'ChannelHopper', 2],
     ['GenieMayTellAnyoneWhoAsks', 'PMSGuestsIncluded', 8], ['GenieMayTellAnyoneWhoAsks', 'PMSExtraPersonFee', 8],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
+    { handle: 'CheckoutCleaningSync', was: 'Mench reads the reservations checking out in the next 14 days at every listing', now: '{Mench} reads the {reservations} checking out in the next days (@DaysAheadForCleanings says how many) at every {listing}' },
+    { handle: 'CheckoutCleaningSync', was: "from 11:00 (or the guest's later checkout) to 16:00,", now: "from @HourACleaningStarts (or the {guest}'s later checkout) to @HourACleaningIsDue," },
+    { handle: 'CheckoutCleaningSync', was: 'A cancelled or extended stay cancels its task, and a moved or late checkout moves it; the people it is given to are told why.', now: 'A cancelled stay cancels its {task}, and so does one that is not what the {loop} asks for (what stands under this, such as @SameGuestGoesOn). A moved or late checkout moves it. The people it is given to are told why. {A loop} may say other numbers and conditions, each on a line of its own.' },
+    { handle: 'WaitForAYes', was: 'What waits for you stands in Messages, under At Work.', now: 'What waits for you stands in {Messages}, under At Work.\nOn a line of {a loop}: at its times it only looks and says what it would do, and does it once you say yes on its page.' },
+    { handle: 'Loops', was: 'A loop is in place from the moment it is written:', now: 'What it does stands on its page in four rows: when, only if, do, ask first (@LoopLines). {A loop} is in place from the moment it is written:' },
+    { intent: 'HaveWorkRepeatItself', was: '- Some loops do not wait for a time.', now: '- Its page says in four rows what it does: when, only if, do, ask first. Change them there, and the words of the {loop} change with them. The {loop} that keeps the cleanings takes how many days ahead it looks, when a cleaning starts and is due, and after which stays it wants none.\n- One that asks first only looks at its times, and says what it would do. It does it once you say yes.\n- Some {loops} do not wait for a time.' },
     // the left menu of the site that is called Records now
     // what a left menu is, whose it is and what stands in it (leftmenu.js)
     { handle: 'LeftMenu', was: "The menu at the left of every page: its entries and its buttons, in order. An entry is an app with a view, something to open: a connector, a skill or a loop alone is in no menu. What the link that places one says: nothing, it is in the menu of everyone who can open it; follow, of a member who follows it and of everyone on a site that follows it; no bar, left out of the bar at the bottom of a phone; profile, the member's own profile; button, the big button under the menu (with visitor, the one a visitor sees; with admin, the second one, for every member who may open its app); fold, the control that folds the menu; foot, listed at its foot.",

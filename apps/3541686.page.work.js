@@ -11,7 +11,7 @@
       : x.kind === 'sign' ? ['file-signature', Hx('SayItWaitsForYourSignature', "It waits for your signature"), to(x.intent)]
       : x.kind === 'app' ? [pic(APP_VIEWS[x.app], 'list-check'), '<b>' + n(x.n) + '</b> ' + esc(x.says), urlOf(x.app)]
       : x.kind === 'sync' ? ['redo', Hx('SayIsBeingBroughtUpToDate5hmi', "{} is being brought up to date", '<b>@' + esc(x.connection) + '</b>'), '/@' + x.connection]
-      : x.kind === 'loop' ? ['redo', state === 'now' ? Hx('SayALoopIsRunning', "{A loop} is running") : state === 'failed' ? Hx('SayALoopCouldNotDoItsWork', "{A loop} could not do its work") : Hx('SayALoopRan', "{A loop} ran"), to(x.intent), said]
+      : x.kind === 'loop' ? ['redo', state === 'waits' ? Hx('SayALoopWaitsForYourYes', "{A loop} waits for your yes") : state === 'now' ? Hx('SayALoopIsRunning', "{A loop} is running") : state === 'failed' ? Hx('SayALoopCouldNotDoItsWork', "{A loop} could not do its work") : Hx('SayALoopRan', "{A loop} ran"), to(x.intent), said]
       : x.kind === 'batch' ? ['robot', Hx('SayAnswersWithinADayAtHalfThePrice8gi2', "{} answers within a day, at half the price", name), to(x.intent)]
       : state === 'now' ? ['robot', x.kind === 'check' ? Hx('SayIsCheckingThisAnswer3ulz', "{} is checking this answer…", name) : Hx('SayIsAnswering5qcj', "{} is answering…", name), to(x.intent)]
       : state === 'failed' ? ['triangle-exclamation', aiMissed(x), to(x.intent), x.again ? '<p><button type="button" class="btn small line" data-aiagain="' + esc(x.intent.hashtag) + '">' + Hx('SayAskAgain', "Ask again") + '</button></p>' : '']

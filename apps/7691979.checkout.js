@@ -6,18 +6,19 @@
      the listings   those whose PMS custom field Cleaning Task Template names a template (a #hashtag): no template, no task.
                     Cleaning Task Group names the space (an @entity) the task goes into; Instructions Checkin and
                     Instructions Cleaner are written into the task, under the template's own words
-     the checkouts  each reservation of those listings that checks out from today through the 14 days after. Which day it is, and
-                    whether a time has passed, is asked of the clock where the home stands (zones.js)
+     the checkouts  each reservation of those listings that checks out from today through as many days after as the loop, or else the site, says
+                    (@DaysAheadForCleanings). Which day it is, and whether a time has passed, is asked of the clock where the home stands (zones.js)
      a task         one for each checkout that needs a cleaning: a copy of the template (its words, its steps, its payout
-                    and minutes), starting at 11:00 on the checkout day, or when the guest said they will leave if that is
-                    later (a late checkout), and due at 16:00 (check-in). It is private to the space (;@ the group),
+                    and minutes), starting at the hour the loop, or else the site, says (@HourACleaningStarts) on the checkout day, or when the guest said
+                    they will leave if that is later (a late checkout), and due at @HourACleaningIsDue, when guests check in. It is private to the space (;@ the group),
                     given (_@) to the group's cleaners, references the listing and the reservation (so the next run finds
                     it), and answers the loop that made it
      the cleaners   the members placed under the space who are not its managers: a manager is the group's maker,
                     an administrator of the site, or someone placed under every space these listings name that holds
                     more than one person besides its maker and the administrators (only the cleaners, since a fixed payout is shared among everyone a task is given to; a group of one does not count)
-     no cleaning    a reservation cancelled (or declined, expired, an inquiry), deleted by its PMS, moved to another listing, or
-                    extended: the same guest checks in again at the same listing on the day they check out. Its task, while still
+     no cleaning    a reservation cancelled (or declined, expired, an inquiry), deleted by its PMS, moved to another listing, or one that
+                    does not fit what the loop asks of it (`SAYS`, 3904406.lines.js): "@SameGuestGoesOn = 0" leaves out one that is extended, where
+                    the same guest checks in again at the same listing on the day they check out. Its task, while still
                     open, is Cancelled, and the people it is given to are told why in a comment on it
      left           what a person has to look at, in Task Mapper: the task of a reservation that was cancelled or moved once its guest
                     could be in, since the room may have been slept in (when that was, the ledger says: the link its PMS wrote), and that of one moved to a listing with no template, as one is
@@ -42,14 +43,17 @@
 const mench = require('../ledger');
 const { onLists } = require('../listed');
 const Sx = require('../say');
-const zones = require('../zones');
+const zones = require('../zones'), rules = require('../rules');
 const skill = require('../skills').reads({ ReportTheCheckoutCleanings: { needs: 'said', may: 'title, renamed', lists: { created: 'intent?, listing, day, start?, to?', retimed: 'intent?, listing, day, start?, why?', cancelled: 'intent?, listing, day, why?', adopted: 'intent?, listing, day', already: 'intent?, listing, day', skipped: 'listing, day, why?' } } });      // what an agent is told after a sync, as the ledger has it
 const N = Number;
 const { MENTION, INCLUDE, INTENT } = require('../ids');
 const ADMIN_MARK = '_@';
+// What a loop may say of the cleanings it keeps (3904406.lines.js): what it can ask of a stay before that needs one, and the numbers it can set for itself
+const SAYS = { measures: { goeson: 'SameGuestGoesOn', nights: 'NightsOfAStay' }, yes: ['goeson'], numbers: { days: 'DaysAheadForCleanings', starts: 'HourACleaningStarts', due: 'HourACleaningIsDue' } };
 const REF_LINE = /^\s*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+(\s+\S.*)?$/;      // a line that only references (with a value after it, as @FixedPayoutCAD 40)
 const AHEAD = require('../numbers')({ days: 'DaysAheadForCleanings', starts: 'HourACleaningStarts', due: 'HourACleaningIsDue' });      // days: how far ahead the sync makes tasks, from today
-const START = () => zones.oclock(AHEAD.starts), DUE = () => zones.oclock(AHEAD.due);      // the hours a cleaning has where the listing says nothing, as a task says a time
+const hours = by => ({ from: zones.oclock((by && by.starts) ?? AHEAD.starts), until: zones.oclock((by && by.due) ?? AHEAD.due) }), DUE = () => hours().until;      // the hours a cleaning has, by its loop or else by the site, as a task says a time
+const nightsOf = b => (b.in && b.out ? Math.round((Date.parse(b.out) - Date.parse(b.in)) / 86400000) : null);
 const addDays = (d, k) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
 // where a home stands: the day it is there, the last of the days asked for, and what the clock on its wall says, as a task says a time
 const here = (zone, ms, span = AHEAD.days) => { const w = zones.wall(zone, ms); return { today: w.day, end: addDays(w.day, span), at: w.day + ' ' + w.time }; };
@@ -62,7 +66,7 @@ function clock(v) {
   return h > 23 || min > 59 ? '' : String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0');
 }
 // whether the guest of a stay could be in by now: check-in is when a cleaning is due
-const begun = (b, nowAt) => !!b.in && b.in + ' ' + DUE() <= nowAt;
+const begun = (b, nowAt, by) => !!b.in && b.in + ' ' + hours(by).until <= nowAt;
 const plusMinutes = (hm, k) => { const [h, m] = hm.split(':').map(N), t = Math.min(23 * 60 + 59, h * 60 + m + k); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
 // words a PMS field holds, written into a task so that none of them becomes a reference: a sign before a name keeps a zero-width space after it
 const plain = v => String(v || '').replace(/\r/g, '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​').trim();
@@ -79,8 +83,8 @@ const fillTitle = (format, x) => String(format || standing()).replace(/\{\s*([a-
 const fillNames = (text, x) => String(text || '').replace(/https?:\/\/\S+|\{+\s*[a-z_]+\s*\}+/gi, part => part.replace(/\{+\s*([a-z_]+)\s*\}+/gi, (all, k) => {
   const v = nameFor(k, x); return v === undefined || !String(v || '').trim() ? all : /^https?:/i.test(part) ? encodeURIComponent(String(v).trim()) : plain(v); }));
 // When a cleaning starts and is due: 11:00, or the guest's later leaving time; 16:00, or an hour after a start that late
-function times(b) {
-  const from = START(), until = DUE(), leaves = clock(b.leaves), start = leaves && leaves > from ? leaves : from, due = start >= until ? plusMinutes(start, 60) : until;
+function times(b, by) {
+  const { from, until } = hours(by), leaves = clock(b.leaves), start = leaves && leaves > from ? leaves : from, due = start >= until ? plusMinutes(start, 60) : until;
   return { start: b.out + ' ' + start, due: b.out + ' ' + due, late: start !== from ? start : '' };
 }
 // The managers among the people of these spaces: whoever is placed under every one of them that has more than one
@@ -92,13 +96,14 @@ function managersOf(groups) {
   return shared.length > 1 ? new Set(shared[0].people.map(p => p.id).filter(id => shared.every(g => g.people.some(p => p.id === id)))) : new Set();
 }
 // Which checkouts need a cleaning, and why the others do not (exported for the tests). A stay at a listing with no template (0) needs none from here.
-// `home`: a listing → the one that stands for the home it is, where that is listed more than once (Mappings, portfolio.js)
-function plan(bookings, home = id => id) {
+// `home`: a listing → the one that stands for the home it is, where that is listed more than once (Mappings, portfolio.js). `says`: what the loop asks of a stay, and its own numbers ({ if, by })
+function plan(bookings, home = id => id, says = {}) {
   const out = [];
   for (const b of bookings) {
     const booked = b.taken !== false && !b.gone;             // its status holds its nights (bookings.js), and its PMS has it still
     const next = booked && b.guest ? bookings.find(c => c.id !== b.id && home(c.listing) === home(b.listing) && c.guest === b.guest && c.in === b.out && c.taken !== false) : null;
-    out.push({ b, need: booked && !next && !!b.listing, why: b.gone ? 'deleted' : !booked ? 'cancelled' : next ? 'extended' : !b.listing ? 'elsewhere' : '', ...times(b) });
+    const is = { goeson: next ? 1 : 0, nights: nightsOf(b) }, not = booked ? (says.if || []).find(c => !rules.fits(c, is)) : null;
+    out.push({ b, need: booked && !not && !!b.listing, why: b.gone ? 'deleted' : !booked ? 'cancelled' : not ? (not.key === 'goeson' && next ? 'extended' : 'leftout') : !b.listing ? 'elsewhere' : '', ...times(b, says.by) });
   }
   return out;
 }
@@ -119,7 +124,7 @@ function match(stays, tasks, home = id => id) {
   return { of, over: tasks.filter(nobodys) };
 }
 
-module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read = async () => null, bosses, members = async () => [], log = () => {}, now = Date.now }) => {
+module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read = async () => null, bosses, members = async () => [], says = async () => ({}), log = () => {}, now = Date.now }) => {
   // a member of the site: placed under @Members (the list `members()` names)
   async function membersAmong(ids) {
     if (!ids.length) return new Set();
@@ -201,17 +206,18 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
 
   // whether the guest of a reservation could be in before it was cancelled or, `elsewhere`, moved to another listing: whichever came first, as its PMS
   // wrote it here (the link to its status, the link to its listing), on the clock where the home stands. Where the ledger does not say when, it is asked of now
-  async function sleptIn(b, elsewhere, zone, nowAt) {
-    if (!begun(b, nowAt)) return false;
+  async function sleptIn(b, elsewhere, zone, nowAt, by) {
+    if (!begun(b, nowAt, by)) return false;
     const E = await idsOf(q, ['PMSReservationStatus', 'Listings']), lists = [b.taken === false && E.pmsreservationstatus, elsewhere && E.listings].map(N).filter(Boolean), bare = l => `${l}.type = ${INCLUDE} AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL`;
     const said = await q(`SELECT max(c.time) AS at FROM mench.links l JOIN mench.chains c ON c.id = l.id JOIN mench.links o ON o.entity_out = l.entity_in AND o.entity_in = ANY($2::bigint[]) AND ${bare('o')} WHERE l.entity_out = $1 AND ${bare('l')} GROUP BY o.entity_in`, [b.id, lists]);
-    return !said.length || begun(b, here(zone, Math.min(...said.map(r => new Date(r.at).getTime()))).at);
+    return !said.length || begun(b, here(zone, Math.min(...said.map(r => new Date(r.at).getTime()))).at, by);
   }
 
-  async function sync(site, me, { days = AHEAD.days, dry = false, loop = '', only = null } = {}) {
+  async function sync(site, me, { days = 0, dry = false, loop = '', only = null } = {}) {
     if (!me) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
+    const rule = await says(me, loop), by = rule.by || {}; if ((rule.odd || []).length) throw new pub.Say(Sx('SayThisLineCannotBeRead9mt6', "this line cannot be read: {}", rule.odd.join(', ')));      // what its loop says (3904406.lines.js)
     // the days a run says it is of are the site's. It may be a day earlier or later where a home stands, so what is read reaches a day further both ways
-    const { site: own } = await zones.now(q), ms = now(), span = Math.max(1, Math.min(31, N(days) || AHEAD.days)), { today, end } = here(own, ms, span), from = addDays(today, -1);
+    const { site: own } = await zones.now(q), ms = now(), span = Math.max(1, Math.min(31, N(days) || by.days || AHEAD.days)), { today, end } = here(own, ms, span), from = addDays(today, -1);
     // the tasks still to be done, or those of the reservations that changed: each reservation they name is told of, wherever it stands now
     const held = await tasksOf(me, only ? { bookings: [...only] } : { from }), named = () => new Set([...(only || []), ...held.filter(t => t.open).flatMap(t => t.bookings)]), ask = fresh => portfolio.checkouts(me, { from, to: addDays(end, 1), wait: 90000, also: [...named()], now: fresh });
     let data = await ask(!!only);
@@ -243,7 +249,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     const listingOf = new Map(data.listings.map(l => [l.id, l])), tasks$ = only || data.bookings.length ? await tasksOf(me, { bookings: data.bookings.map(b => b.id) }) : [], theirs = new Set(tasks$.flatMap(t => t.bookings));
     const clocks = new Map(), there = id => clocks.get(id) || clocks.set(id, here(data.zone(id) || own, ms, span)).get(id), ahead = x => { const h = there(x.b.listing); return x.b.out >= h.today && x.b.out <= h.end; };
     // a reservation whose checkout moved past the window keeps its task in step with it
-    const stays = plan(data.bookings, data.home).filter(x => theirs.has(x.b.id) || ahead(x)).sort((a, b) => a.b.out.localeCompare(b.b.out) || a.b.id - b.b.id), { of, over } = match(stays, tasks$, data.home);
+    const stays = plan(data.bookings, data.home, rule).filter(x => theirs.has(x.b.id) || ahead(x)).sort((a, b) => a.b.out.localeCompare(b.b.out) || a.b.id - b.b.id), { of, over } = match(stays, tasks$, data.home);
     report.checkouts = stays.filter(x => x.need && ahead(x)).length;
     const title = N((await idsOf(q, ['CheckoutTaskTitle']).catch(() => ({}))).checkouttasktitle) || 0;
     const [lp] = loop ? await mench.intents(q, { named: String(loop).replace(/^#/, ''), body: mench.SOME, given: { title } }, '(SELECT l.value FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = :title AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 1) AS title', 'p.id DESC', 1).catch(() => []) : [];
@@ -262,9 +268,9 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     for (const t of over.filter(t => t.day >= there(t.listing).today)) {
       const x = stays.find(x => x.b.id === t.bookings[0]), at = data.title(t.listing || x.b.listing), day = t.day, elsewhere = data.home(x.b.listing) !== data.home(t.listing), moved = x.need && elsewhere;
       const second = !!t.listing && t.state === 'Pending' && dayTask.has(roomDay({ listing: t.listing, out: day }));      // that room has its cleaning that day, for another guest
-      if (!second && (x.why === 'elsewhere' || (x.why !== 'extended' && await sleptIn(x.b, elsewhere, data.zone(t.listing || x.b.listing) || own, there(t.listing || x.b.listing).at)))) { report.left.push({ hashtag: t.hashtag, listing: at, day, why: x.why || 'elsewhere' }); await nameItsRoom(t, x); continue; }
+      if (!second && (x.why === 'elsewhere' || (!['extended', 'leftout'].includes(x.why) && await sleptIn(x.b, elsewhere, data.zone(t.listing || x.b.listing) || own, there(t.listing || x.b.listing).at, by)))) { report.left.push({ hashtag: t.hashtag, listing: at, day, why: x.why || 'elsewhere' }); await nameItsRoom(t, x); continue; }
       if (!(await one(t))) continue;
-      const why = x.why === 'extended' ? Sx('SayTheGuestExtendedTheirStayTheyCheckInAgainOnS7vzd', "the {guest} extended their stay: they check in again on {}, so there is no checkout to clean", dayName(x.b.out)) : x.why === 'deleted' ? Sx('SayItsReservationWasDeleted7ye6', "its {reservation} was deleted")
+      const why = x.why === 'extended' ? Sx('SayTheGuestExtendedTheirStayTheyCheckInAgainOnS7vzd', "the {guest} extended their stay: they check in again on {}, so there is no checkout to clean", dayName(x.b.out)) : x.why === 'leftout' ? Sx('SayItsLoopWantsNoneAfterAStayLikeThisOne37qi', "its {loop} wants none after a stay like this one") : x.why === 'deleted' ? Sx('SayItsReservationWasDeleted7ye6', "its {reservation} was deleted")
         : moved ? Sx('SayTheGuestMovedTo2fqz', "the {guest} moved to {}", data.title(x.b.listing)) : Sx('SayItsReservationWasCancelled5g30', "its {reservation} was cancelled");
       if (!dry) await cancel(site, me, t);
       await tell(t.hashtag, second ? Sx('SayCancelledAnotherGuestLeavesOnAndThatCheckout521u', "Cancelled: another {guest} leaves {} on {}, and that checkout has its cleaning.", at, dayName(day)) : at ? Sx('SayCancelledNoCleaningIsNeededAtOn7r18', "Cancelled: {}. No cleaning is needed at {} on {}.", why, at, dayName(day)) : Sx('SayCancelledNoCleaningIsNeededOn8bnb', "Cancelled: {}. No cleaning is needed on {}.", why, dayName(day)));
@@ -373,4 +379,4 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
       cancelled: r.cancelled.map(of), adopted: (r.adopted || []).map(of), already: r.already.map(of), skipped: r.skipped.map(of) }); };
   return { sync, said, did, toldOf, byHand };
 };
-require('../numbers').live(module.exports, { plan, match, begun, times, clock, here, addDays, managersOf, fillTitle, fillNames, standing, get DAYS() { return AHEAD.days; }, get DUE() { return DUE(); } });
+require('../numbers').live(module.exports, { SAYS, nightsOf, plan, match, begun, times, clock, here, addDays, managersOf, fillTitle, fillNames, standing, get DAYS() { return AHEAD.days; }, get DUE() { return DUE(); } });
