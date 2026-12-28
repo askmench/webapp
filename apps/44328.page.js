@@ -108,7 +108,7 @@
     const A = fxApp(), rows = []; fx.check = true;
     for (const { tag } of fx.path) { const p = fxIntent(tag), a = fxAns(tag), k = fxStep(tag).kind, photos = k === 'file' ? photosIn(fxPhotos(tag)).length : 0, name = p.title || '#' + tag, put = (n, v) => { if (v) rows.push('<li><span>' + esc(n) + '</span><span>' + v + '</span></li>'); };
       if (p.counts || k === 'counts') for (const x of fxThings(tag)) put(x.name, fxTold(a.vals[x.key]) ? esc(String(a.vals[x.key])) : ''); else if (tag === A.homes) put(name, a.home ? esc(a.home.t) : ''); else if (k === 'pick' || k === 'picks') put(name, fxRows(tag).filter(x => (k === 'pick' ? x.h === a.value : a.picks.includes(x.h))).map(x => esc(x.t)).join(', '));
-      else if (k === 'choice' || k === 'several') put(name, a.picks.map(t => esc((fxIntent(t) || {}).title || t) + fxDay(tag, t)).join(', ')); else if (k === 'file') put(name, photos ? n(photos) : ''); else if (k && k !== 'intro' && k !== 'words') put(name, k === 'date' && a.value ? esc(sapDay(a.value) + (a.value.length > 10 ? ', ' + a.value.slice(11) : '')) : esc(a.value.trim()).replace(/\n/g, '<br>')); }
+      else if (k === 'choice' || k === 'several') put(name, a.picks.map(t => esc((fxIntent(t) || {}).title || t) + fxDay(tag, t)).join(', ')); else if (k === 'file') put(name, photos ? n(photos) : ''); else if (k && k !== 'intro' && k !== 'words') put(name, k === 'date' && a.value ? esc(sapDay(a.value) + (a.value.startsWith(new Date().getFullYear()) ? '' : ' ' + a.value.slice(0, 4)) + (a.value.length > 10 ? ', ' + a.value.slice(11) : '')) : esc(a.value.trim()).replace(/\n/g, '<br>')); }
     const where = A.spaces.length + (A.open ? 1 : 0) < 2 || A.homes ? '' : '<label class="fxfield"><span class="fxhow">' + Hx('SayFor', "For") + '</span><select class="field" id="fxspace">' + A.spaces.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === A.space ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + (A.open ? '<option value=""' + (A.space ? '' : ' selected') + '>' + Hx('SayEveryone', "Everyone") + '</option>' : '') + '</select></label>';
     fxShow('<div class="fxin"><h2 class="fxt">' + Hx('SayReadItOnceMoreThenSendIt8018', "Read it once more, then send it") + '</h2><ul class="fxlines fxsaid">' + (rows.join('') || '<li class="dim">' + Hx('SayNothingIsFilledInYet', "Nothing is filled in yet") + '</li>') + '</ul>' + where + '</div>', 1);
   }
@@ -119,7 +119,7 @@
     let body = { space: A.space, given }; if (A.fields) { body = { ...A.with }; for (const [t, v] of Object.entries(given)) if (A.fields[t]) { const [part, of] = A.fields[t].split('.'); if (of) body[part] = { ...body[part], [of]: key(t, v) }; else body[part] = key(t, v); } if (A.made) body = await late(A.made, body); }
     const r = await post('/api/' + A.to, body).catch(() => null); if (fx.data !== data) return;
     if (!r || !r.ok) { fx.failed = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return fxFoot(); }
-    for (const t of files) photosGone(fxPhotos(t)); if (A.then) { fxLeave(); return late(A.then, body, r); }
+    for (const t of files) photosGone(fxPhotos(t)); if (A.then) { await fxLeft(); return late(A.then, body, r); }
     Object.assign(fx, { check: false, done: true });
     fxShow('<div class="fxin fxdone"><span class="fxcheck">' + icon('check') + '</span><h2 class="fxt">' + Hx('SaySent', "Sent") + '</h2>' + (r.says ? '<p class="dim">' + esc(r.says) + '</p>' : '') + '<p class="acgo">' + (r.hashtag ? '<a class="btn" href="/' + esc(r.hashtag) + '">' + Hx('SayOpenIt', "Open it") + '</a> ' : '') + (A.href ? '<a class="btn line" href="' + esc(A.href) + '">' + esc(A.name) + '</a>' : '') + '</p></div>', 1);
   }
@@ -325,6 +325,8 @@
     if (href) { if (history.state && history.state.fx) history.replaceState(null, '', href); else history.pushState(null, '', href); window.scrollTo(0, 0); return render(); }
     if (history.state && history.state.fx) history.back(); else render();
   }
+  // left, and the page under it is there again: going back shuts every window, so one that is to open next waits for that
+  const fxLeft = () => new Promise(done => { const back = !!(history.state && history.state.fx); if (back) addEventListener('popstate', () => setTimeout(done, 0), { once: true }); fxLeave(); setTimeout(done, back ? 2000 : 0); });
   function fxBox() {
     if (fx.box) return fx.box;
     const d = document.createElement('dialog'); d.className = 'fx'; d.id = 'fx'; d.setAttribute('aria-label', Tx('SayOneAtATime', "One at a time"));

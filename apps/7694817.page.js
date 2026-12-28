@@ -69,6 +69,8 @@
     ds.data = r;
     return dsHtml(r);
   };
+  // what was asked for on the way through its form on Mench: what will be read is shown here before a model is asked (forms.js)
+  const dsWalked = (body, r) => { Object.assign(ds, { from: body.from, to: body.to || '', pre: r, one: null, said: '' }); go(urlOf('distill')); };
   const dsAgain = async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); };
   const dsSend = async body => { const r = await post('/api/distill', body).catch(() => null); if (!r || (!r.ok && !r.ask)) return { ok: false, error: (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again") }; return r; };
   const dsOpen = async tag => { const r = await get('/api/distill?intent=' + encodeURIComponent(tag)).catch(() => null); if (!r || !r.ok || !r.one) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return false; } ds.one = r.one; ds.pre = null; return true; };

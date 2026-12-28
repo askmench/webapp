@@ -28,6 +28,7 @@ module.exports = ({ q, mench, spacesApp, payroll, inventory, reserve, rebook, ca
   const bookable = async me => { const r = await reserve.form(me); return r.listings || []; }, onSale = async me => (await bookable(me)).map(l => ({ h: l.h, t: l.t, parent: l.parent || undefined }));
   const owners = async me => sorted(joined((await bookable(me)).flatMap(l => l.owners.map(o => ({ h: o.h, t: o.name, in: [l.h] })))));
 
+  const chosen = async me => (await models(me)).flatMap(c => [row(c.app), ...c.versions.map(v => row(v))]);      // the AI models they connected, each with its versions
   const open = async me => { const r = await tasks(me); return (r.tasks || []).filter(t => !t.done && t.forMe).map(t => ({ h: t.hashtag, t: t.title || '#' + t.hashtag, about: t.space ? t.space.name : undefined })); };
   const some = f => async me => (await f(me)).length > 0;
   return {
@@ -39,14 +40,15 @@ module.exports = ({ q, mench, spacesApp, payroll, inventory, reserve, rebook, ca
       Reservations: { GenieActivated: onSale, HomeOwners: owners }, BlockReasons: { GenieActivated: onSale }, ReservationChanges: { Reservations: me => rebook.mine(me), GenieActivated: onSale },
       Calendar: { PMSCalendars: async me => (await calEvents.open(me)).calendars.map(c => ({ h: c.connection + '|' + c.id, t: c.name })) },
       GenieAI: { Workspaces: me => projects(me, p => p.runs) },
-      CustomAgents: { AIModels: async me => (await models(me)).flatMap(c => [row(c.app), ...c.versions.map(v => row(v))]) },
+      CustomAgents: { AIModels: chosen },
+      Distill: { AIModels: chosen }, ShareResults: { Workspaces: me => projects(me) },
       Tasks: { Workspaces: me => projects(me), Members: people }, TimeTracking: { Tasks: open },
       Workspaces: { Workspaces: me => projects(me, p => p.runs) },
       Context: { Workspaces: async me => [{ h: me.handle, t: Sx('SayYou', "You") }, ...await projects(me)] },
     },
     can: {
       Payroll: some(pays), InventoryItems: some(kept), InventoryReports: some(async me => (await kept(me)).filter(x => x.items.length)), InventoryReport: some(asked), Reservations: some(bookable), BlockReasons: some(bookable), ReservationChanges: some(bookable), Calendar: me => calEvents.has(me),
-      GenieAI: some(me => projects(me, p => p.runs)), Licenses: some(async me => ((await portfolio.edited(me)) || {}).listings || []), DirectRentals: some(async me => ((await portfolio.edited(me)) || {}).listings || []), TimeTracking: some(open),
+      GenieAI: some(me => projects(me, p => p.runs)), Licenses: some(async me => ((await portfolio.edited(me)) || {}).listings || []), DirectRentals: some(async me => ((await portfolio.edited(me)) || {}).listings || []), TimeTracking: some(open), Distill: some(models),
     },
   };
 };
