@@ -148,10 +148,11 @@
   views.apps = arg => (arg ? stApp(arg) : stPage('apps')); views.skills = () => stPage('skills'); views.loops = () => stPage('loops');
   /* ---------- the page of a connector or a view ---------- */
   const onApp = () => route()[0] === 'apps' && !!route()[1];      // whether the page in front is one: what changes it draws it again
+  const stTo = x => x.href || (x.tab ? '/' + low(x.handle) : '');      // where a view opens by itself; one that is a tab of another app has an address too, which leads to its tab
   // Its facts, one after another as the ledger lists them (@AppFacts), each where there is something to say
   function stFacts(r) {
-    const x = r.app, ref = (h, name) => '<a href="/@' + esc(h) + '" data-glance="@' + esc(h) + '">' + esc(name) + '</a>', view = x.does.includes('view'), to = view ? x.href || (/^\//.test(x.open || '') ? x.open.replace(/\{\w+\}/g, '…') : '') : stOn(x);
-    const said = { does: x.does.map(d => esc(stOne(d))).join(', '), group: r.group ? '<a href="' + esc(urlOf('pms') + '&group=' + plainly(r.group.handle)) + '">' + esc(r.group.name) + '</a>' : '', address: to ? (view && !x.href ? '<span>' + esc(location.host + to) + '</span>' : '<a href="' + esc(to) + '">' + esc(location.host + to) + '</a>') : '',
+    const x = r.app, ref = (h, name) => '<a href="/@' + esc(h) + '" data-glance="@' + esc(h) + '">' + esc(name) + '</a>', view = x.does.includes('view'), to = view ? stTo(x) || (/^\//.test(x.open || '') ? x.open.replace(/\{\w+\}/g, '…') : '') : stOn(x);
+    const said = { does: x.does.map(d => esc(stOne(d))).join(', '), group: r.group ? '<a href="' + esc(urlOf('pms') + '&group=' + plainly(r.group.handle)) + '">' + esc(r.group.name) + '</a>' : '', address: to ? (view && !stTo(x) ? '<span>' + esc(location.host + to) + '</span>' : '<a href="' + esc(to) + '">' + esc(location.host + to) + '</a>') : '',
       takes: !x.inputs ? '' : x.inputs === 'intent|entity' ? Hx('SayAnIntentOrAnEntity', "{An intent} or {an entity}") : x.inputs === 'intent' ? Hx('SayAnIntent', "{An intent}") : x.inputs === 'entity' ? Hx('SayAnEntity', "{An entity}") : Hx('SayAnIntentAndAnEntity', "{An intent} and {an entity}"),
       who: r.open.kind === 'power' ? Hx('SayWhoeverWasGiven7ay9', "Whoever was given {}", esc(r.open.name)) : r.open.kind === 'members' ? Hx('SayMembers', "{Members}") : Hx('SayEveryone', "Everyone"),
       by: r.by ? ref(r.by.handle, r.by.name) : '', since: r.since ? esc(new Date(r.since).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })) : '', ledger: ref(x.handle, '@' + x.handle) };
@@ -164,7 +165,7 @@
     if (!r || !r.ok) return appHead('apps') + '<div class="empty">' + icon('grid') + '<b>' + Hx('SayThatIsNoAppYouCanOpenHere', "That is no {app} you can open here") + '</b><a class="btn line small" href="/@' + esc(asked) + '">' + Hx('SayOpen3uj6', "Open {}", esc('@' + asked)) + '</a></div>';
     const x = r.app, does = k => x.does.includes(k), go = [], parts = [], start = [], sec = (title, body, count) => body && parts.push('<section class="apxs">' + (title ? '<h2 class="sec"><span>' + title + '</span>' + (count ? '<b>' + n(count) + '</b>' : '') + '</h2>' : '') + body + '</section>');
     if (does('connector')) appPage = 'PMSImporter'; document.title = stName(x) + ' | ' + SITE.name;      // (what is done with a connection is written as done in Connectors)
-    if (does('view') && (x.href || x.open)) { appShelf.set(low(x.handle), x); go.push('<a class="btn" href="' + esc(x.href || '/@' + x.handle) + '"' + (x.open && (x.inputs || !x.href) ? ' data-appgo="' + esc(x.handle) + '"' : '') + '>' + Hx('SayOpen', "Open") + '</a>'); }
+    if (does('view') && (x.href || x.open || x.tab)) { appShelf.set(low(x.handle), x); go.push('<a class="btn" href="' + esc(stTo(x) || '/@' + x.handle) + '"' + (x.open && (x.inputs || !x.href) ? ' data-appgo="' + esc(x.handle) + '"' : '') + '>' + Hx('SayOpen', "Open") + '</a>'); }
     if (does('connector')) cnApp(r, go, sec, start);
     if (r.says) sec(Hx('SayWhatItDoes', "What it does"), '<div class="text apxt">' + rich(r.says.text, r.says.known, r.says.files, 'home').html + '</div>');
     if (r.with && r.with.length) sec(Hx('SaySkillsAndLoopsThatUseIt', "{Skills} and {loops} that use it"), stLines(r.with, true), r.with.length);
