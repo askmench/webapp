@@ -64,7 +64,7 @@ module.exports = ({ ask, now = Date.now }) => {
   // A client ID that server gives when it is asked for one: { id, secret, how, given: true }
   async function register(meta, client, scope) {
     const r = await ask(meta.registration_endpoint, { method: 'POST', headers: { accept: 'application/json' }, body: { ...client.about, ...(scope ? { scope } : {}) }, ms: 20000, most: 200000, raw: true }), d = r && r.data;
-    if (!r || ![200, 201].includes(r.status) || !plainObject(d) || typeof d.client_id !== 'string' || !d.client_id) throw new PmsError(Sx('SayWhereTheMCPServerSignsPeopleInDidNotTakeMenc9rgb', "Where the {MCP server} signs people in did not take {Mench} as an application. Connect it with a token or an API key its {service} gives you"), { kind: 'pair', said: plainObject(d) && WORD.test(String(d.error || '')) ? String(d.error).slice(0, 60) : '' });
+    if (!r || ![200, 201].includes(r.status) || !plainObject(d) || typeof d.client_id !== 'string' || !d.client_id) throw new PmsError(Sx('SayWhereTheMCPServerSignsPeopleInDidNotTakeMenc9rgb', "Where the {MCP server} signs people in did not take {Mench} as an application. Connect it with a token or an API key its {service} gives you"), { kind: 'pair', stranger: true, said: plainObject(d) && WORD.test(String(d.error || '')) ? String(d.error).slice(0, 60) : '' });
     return { id: d.client_id, secret: typeof d.client_secret === 'string' ? d.client_secret : '', how: typeof d.token_endpoint_auth_method === 'string' ? d.token_endpoint_auth_method : '', given: true };
   }
   /* The sign-in begun: { url(state): where the member is sent, waits: what has to be held until they are back }.
@@ -77,7 +77,7 @@ module.exports = ({ ask, now = Date.now }) => {
     const scope = [...new Set([...(spaced(said.scope).length ? spaced(said.scope) : listOf(about && about.scopes_supported)), ...(kept ? spaced(kept.scope) : []), ...(listOf(meta.scopes_supported).includes('offline_access') ? ['offline_access'] : [])])].join(' ');
     const as = typed && typed.id ? { id: typed.id, secret: typed.secret || '' } : meta.client_id_metadata_document_supported === true && /^https:/.test(client.id) ? { id: client.id, secret: '' }
       : kept && kept.given ? { id: kept.client, secret: kept.secret, how: kept.how, given: true } : place(meta.registration_endpoint) ? await register(meta, client, scope) : null;
-    if (!as) throw new PmsError(Sx('SayTheMCPServerSignsInOnlyApplicationsItsServic003g', "The {MCP server} signs in only applications its {service} knows. Make one there with the return address {}, and type its client ID here", redirect), { kind: 'pair' });
+    if (!as) throw new PmsError(Sx('SayTheMCPServerSignsInOnlyApplicationsItsServic003g', "The {MCP server} signs in only applications its {service} knows. Make one there with the return address {}, and type its client ID here", redirect), { kind: 'pair', stranger: true });
     const verifier = b64u(crypto.randomBytes(32)), resource = about ? String(about.resource) : address, takes = listOf(meta.token_endpoint_auth_methods_supported);
     // how it is told who asks when a code or a token is handed in: with nothing but its name, where the application has no secret
     const how = !as.secret ? 'none' : as.how && as.how !== 'none' ? as.how : !takes.length || takes.includes('client_secret_basic') ? 'client_secret_basic' : 'client_secret_post';
@@ -107,6 +107,8 @@ module.exports = ({ ask, now = Date.now }) => {
     if (!keep || !keep.token || !refresh) throw new PmsError(Sx('SayTheMCPServerNoLongerTakesThisSignInInConnect119l', "The {MCP server} no longer takes this sign-in. In {Connectors}, sign in again"), { kind: 'pair' });
     return tokenFor(keep, { grant_type: 'refresh_token', refresh_token: String(refresh) });
   }
-  return { begin, exchange, renew, closed };
+  // Does whoever signs people in for this server let in an application it was never told of, as this site is? By the document about itself, or by registering
+  const lets = async (address, door) => { const { meta } = await doorOf(address, challengeOf(door)); return meta.client_id_metadata_document_supported === true || !!place(meta.registration_endpoint); };
+  return { begin, exchange, renew, closed, lets };
 };
 Object.assign(module.exports, { challengeOf, resourceDocs, serverDocs, covers });

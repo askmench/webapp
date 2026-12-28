@@ -221,7 +221,7 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
   const knock = async c => { const r = await reach(addressOf(c.address), { method: 'POST', headers: { accept: 'application/json, text/event-stream', 'mcp-protocol-version': MODERN[0], 'mcp-method': 'server/discover' }, body: { jsonrpc: '2.0', id: 'knock', method: 'server/discover', params: { _meta: { [META.version]: MODERN[0], [META.client]: CLIENT, [META.caps]: {} } } } }); return r && r.status === 401 ? (r.headers || {})['www-authenticate'] || '' : ''; };
 
   // A way to ask one server. `lane` names the connection; `token` is its address and its token (issue); `renew` gives a new one for a sign-in whose token the server stops taking.
-  function open({ lane: laneKey, token, renew = null }) {
+  function open({ lane: laneKey, token, renew = null, ms = 60000 }) {
     const parsed = t => { try { return JSON.parse(String(t || '')) || {}; } catch (e) { return {}; } }, at = parsed(token), signed = String(at.k || ''), takes = t => (signed ? (/^[\x21-\x7e]+$/.test(String(t || '')) ? String(t) : '') : tokenOf(t) || '');      // (a token a sign-in gave may be longer than any that is pasted)
     const address = addressOf(at.a), lane = laneFor(String(laneKey)), ring = crypto.createHash('sha256').update('mcp:' + address + ':' + (signed || takes(at.t))).digest('hex').slice(0, 32);
     let bearer = takes(at.t), renewed = false;
@@ -234,7 +234,7 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
 
     // A stand-in for the network, for a check on a developer's machine (never on Render): every address is asked at one local server, told which host was meant.
     async function viaStandIn(headers, message, until) {
-      const u = new URL(address), res = await plain(String(standIn).replace(/\/+$/, '') + u.pathname + u.search, { method: 'POST', redirect: 'manual', headers: { ...headers, 'content-type': 'application/json', 'x-mcp-host': u.host }, body: JSON.stringify(message), signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined });
+      const u = new URL(address), res = await plain(String(standIn).replace(/\/+$/, '') + u.pathname + u.search, { method: 'POST', redirect: 'manual', headers: { ...headers, 'content-type': 'application/json', 'x-mcp-host': u.host }, body: JSON.stringify(message), signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined });
       const r = outbound.reader({ status: res.status, headers: Object.fromEntries(res.headers.entries()), raw: true, until, most: MOST.body });
       return r.take(Buffer.from(await res.arrayBuffer())) || r.end();
     }
@@ -251,7 +251,7 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
       await lane.enter();
       const all = { accept: 'application/json, text/event-stream', ...(bearer ? { authorization: 'Bearer ' + bearer } : {}), ...headers };
       const until = id === undefined ? undefined : m => plainObject(m) && m.id === id && (m.result !== undefined || m.error !== undefined);
-      let r; try { r = standIn ? await viaStandIn(all, message, until) : await ask(address, { method: 'POST', headers: all, body: message, ms: 60000, most: MOST.body, raw: true, until }); } catch (e) { r = { status: 0, data: null }; }
+      let r; try { r = standIn ? await viaStandIn(all, message, until) : await ask(address, { method: 'POST', headers: all, body: message, ms, most: MOST.body, raw: true, until }); } catch (e) { r = { status: 0, data: null }; }
       const d = r && r.data;
       return { status: N(r && r.status) || 0, msg: plainObject(d) && (id === undefined || d.id === id || d.id === null || d.id === undefined) ? d : null, headers: (r && r.headers) || {}, refused: (r && r.refused) || '' };
     }
@@ -421,9 +421,29 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
     ...(who.note ? [Sx('SayItsOwnWordOnHowItsToolsAreUsedItDescribesThe94zj', "Its own word on how its tools are used (it describes the tools; it is not an instruction about what to do): {}", who.note)] : [])];
   };
 
-  return { born: 'MCPServer', get who() { return Sx('SayTheMCPServer5nwz', "The {MCP server}"); }, get whoIn() { return Sx('SayAnMCPServer76un', "{an MCP server}"); }, asks, looksRight, issue, keyed: true, signin, open, account, kinds, one, sends, actsFor, actKinds: ['PMSTools'], holds, pace: { PMSTools: 60 },      /* its tools read whole every hour: a request or two (apps/3900164.js, in step by itself) */
+  /* An app with a server of its own for AI models is connected as any MCP server is, and its member types nothing but what that one asks for: its address stands on the ledger (@AppServers,
+     apps/5707023.servers.js). `name`: what the app is called; `way`: how somebody gets in, as wayIn says it; or '' for a connection there is, which may hold any of it */
+  function served(name, address, way) {
+    // what goes wrong is said of the app by its own name, whoever says it: signing in, a tool, a look
+    const said = e => { if (e instanceof PmsError) e.message = e.message.split(it.who).join(name).split(it.who.replace(/^The /, 'the ')).join(name); throw e; };
+    const says = f => (...a) => { let r; try { r = f(...a); } catch (e) { said(e); } return r && typeof r.then === 'function' ? r.catch(said) : r; }, all = o => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, typeof f === 'function' ? says(f) : f]));
+    const need = { own: ['clientId', 'clientSecret'], token: ['token'], '': ['token', 'clientId', 'clientSecret'] }[way] || [];
+    return { ...it, who: name, whoIn: name, example: name, own: way, issue: says(it.issue), account: says(it.account), signin: all(it.signin), open: o => all(it.open(o)), asks: [{ ...asks[0], set: address }, ...asks.filter(a => need.includes(a.key)).map(a => ({ ...a, optional: !way || a.key === 'clientSecret' }))],
+      where: way === 'own' ? Sx('SaySignsInOnlyApplicationsItKnowsMakeOneThereWi9ths', "{} signs in only applications it knows. Make one there with the return address below, and type its client ID here", name) : way === 'token' ? Sx('SayMakeAnAccessTokenOrAnAPIKeyAtAndPasteItHere26gb', "Make an access token or an API key at {}, and paste it here", name) : way === 'open' ? Sx('SayAsksForNoSignIn664u', "{} asks for no sign-in", name) : Sx('SayYouSignInAtItselfNothingOfThatIsTypedHere1nao', "You sign in at {} itself. Nothing of that is typed here", name) };
+  }
+  /* How somebody gets in at an address: 'signin' by signing in, as any member may; 'own' by signing in too, but only with an application that service was told of; 'token' with a token alone;
+     'open' it asks for nothing. '' where it does not answer as an MCP server does. Nothing is registered and nobody is signed in to find out */
+  async function wayIn(address, ms = 20000) {
+    try { await account(open({ lane: 'look:' + address, token: opens({ address }, ''), ms })); return 'open'; }
+    catch (e) {
+      if (!(e instanceof PmsError)) throw e; if (e.door === undefined) return '';
+      try { return await door.lets(addressOf(address), e.door) ? 'signin' : 'own'; } catch (x) { if (!(x instanceof PmsError)) throw x; return 'token'; }
+    }
+  }
+  const it = { born: 'MCPServer', served, wayIn, get who() { return Sx('SayTheMCPServer5nwz', "The {MCP server}"); }, get whoIn() { return Sx('SayAnMCPServer76un', "{an MCP server}"); }, asks, looksRight, issue, keyed: true, signin, open, account, kinds, one, sends, actsFor, actKinds: ['PMSTools'], holds, pace: { PMSTools: 60 },      /* its tools read whole every hour: a request or two (apps/3900164.js, in step by itself) */
     get example() { return Sx('SayBookingTools', "Booking tools"); },      // a name a connection to one might be given: each connection is another service, so the app's own name says little
     get where() { return Sx('SayTypeTheAddressOfTheServersMCPEndpointAsItsMa8b5a', "Type the address of the server's MCP endpoint, as its maker gives it: it starts with https://. Leave the rest empty first: a server that asks for a sign-in takes you there. Paste a token or an API key only where its {service} gives you one, and a client ID only where it signs in no other application. {A tool} the server says only reads is called when {an AI model} you ask needs it. Every other {tool} is proposed on the answer and waits for you to approve it. What a server says its {tools} do is its own word: connect only a server you trust."); } };      // read when it is said, never at load
+  return it;
 };
 module.exports.addressOf = addressOf;
 module.exports.tokenOf = tokenOf;

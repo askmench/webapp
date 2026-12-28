@@ -1816,7 +1816,8 @@ const connectorTell = {
       try { await writeTo(a.id, { kind: 'requests', subject, text: lines.join('\n'), site }); } catch (e) { console.error('[pms] member ' + a.id + ' was not emailed the decision on @' + d.app.handle + ': ' + quiet(e)); }
     }
   } };
-const pms = require('./apps/3900164')({ pool, q, pub, spaceOrder: me => spacesApp.order(me), sitekey: siteKey, keys, freeHandle, asks: rights.asks, who: rights.who, task: (site, me, body, form) => tasks.create(site, me, body, form), settled: (site, me, tag) => tasks.setState(site, me, { task: tag, state: 'Finished' }), tell: { requested: (site, request) => sets.after('WhenAConnectorIsRequested', { site, request }), decided: (site, decision) => sets.after('WhenAConnectorIsDecided', { site, decision }), read: (site, me, born) => { if (born.has('PMSTransactions')) sets.after('WhenTransactionsAreRead', { site, me }); } }, told: (conn, x) => asApp('PayPalInvoice', () => invoices.changed(conn, x.invoice)), log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: Sx.late(() => standIn('PMS_HOOK_BASE') || 'https://' + homeAddress()), syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
+const mcpServer = require('./apps/5707023')({ standIn: standIn('PMS_BASE_MCP') || '', log: m => console.log(m) });
+const pms = require('./apps/3900164')({ letsIn: (...a) => appServers.heard(...a), pool, q, pub, spaceOrder: me => spacesApp.order(me), sitekey: siteKey, keys, freeHandle, asks: rights.asks, who: rights.who, task: (site, me, body, form) => tasks.create(site, me, body, form), settled: (site, me, tag) => tasks.setState(site, me, { task: tag, state: 'Finished' }), tell: { requested: (site, request) => sets.after('WhenAConnectorIsRequested', { site, request }), decided: (site, decision) => sets.after('WhenAConnectorIsDecided', { site, decision }), read: (site, me, born) => { if (born.has('PMSTransactions')) sets.after('WhenTransactionsAreRead', { site, me }); } }, told: (conn, x) => asApp('PayPalInvoice', () => invoices.changed(conn, x.invoice)), log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: Sx.late(() => standIn('PMS_HOOK_BASE') || 'https://' + homeAddress()), syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
   // a site by its entity's id, as the ledger names it, with the address it answers at: PMS Importer says which site a connection belongs to
   siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: hostsOf(s)[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: HOME.host } : null; },
   adapters: [require('./apps/43017')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined, note: m => console.log(m) }),
@@ -1841,10 +1842,12 @@ const pms = require('./apps/3900164')({ pool, q, pub, spaceOrder: me => spacesAp
     require('./apps/5700030')({ base: standIn('PMS_BASE_RENDER') }), require('./apps/3303')({ base: standIn('PMS_BASE_GITHUB'), tokenUrl: standIn('PMS_TOKEN_GITHUB'), authUrl: standIn('PMS_AUTH_GITHUB') }),
     // AI tool apps: any MCP server a member connects by its address. Its tools are what an AI app a member asks calls through the
     // connection (apps/5707023.js)
-    require('./apps/5707023')({ standIn: standIn('PMS_BASE_MCP') || '', log: m => console.log(m) }),
+    mcpServer,
     // and any A2A agent a member connects by its address: an intent that names the connection is sent to it, and its answer is an
     // intent (apps/5707369.js, apps/5707369.a2aout.js)
     require('./apps/5707369')({ standIn: standIn('PMS_BASE_A2A') || '', log: m => console.log(m) })] });
+// the apps that have a server of their own for AI models, and how a member gets in (apps/5707023.servers.js)
+const appServers = require('./apps/5707023.servers')({ q, adapter: mcpServer, write: fn => together(pool, fn), home: () => HOME.id, listOf: () => born.idOf(q, 'AppServers'), moved: () => { beat.at = 0; }, log: m => console.log(m) });
 // Spaces (apps/5734145.js): the spaces a member opens, and everything that is changed about one
 const spacesApp = require('./apps/5734145')({ tell: (id, what) => phone.tell(id, what), pool, q, pub, Refuse: pub.Refuse, idsOf: born.idsOf, freeHandle, bosses, openers: () => rights.who('MayOpenLimitedIntents'), isMember, connections: me => pms.readable(me), staff: (me, ids) => payroll.staffIn(me, ids), paying: ids => payroll.paying(ids),
   moved: () => { beat.at = 0; }, changed: () => portfolio.forget(), home: HOME.id, log: m => console.log(m) });
@@ -2756,6 +2759,7 @@ jobs.add({ key: 'JobNightlyCopy', app: 'BackgroundView', single: true, run: ({ b
 jobs.add({ key: 'JobErase', app: 'MyData', single: true, run: () => erasing.due() });      // whoever asked to be erased, once their day has come (apps/7663199.erase.js)
 jobs.add({ key: 'JobPictures', app: 'BackgroundView', single: true, run: () => pictures.turn() });      // the pictures other companies serve, copied here (pictures.js)
 jobs.add({ key: 'JobTidyIndexes', app: 'BackgroundView', single: true, run: ({ by }) => tidyIndexes(!!by) });      // once a month, at night; at once where an administrator asks for it (db/keep.js)
+jobs.add({ key: 'JobAppServers', app: 'Connectors', single: true, run: ({ by }) => appServers.look({ all: !!by }) });      // the apps with a server of their own are asked how a member gets in
 jobs.add({ key: 'JobTestCases', app: 'TestCases', single: true, run: () => testCasesByClock() });
 jobs.add({ key: 'JobNewRatings', app: 'Channels', single: true, run: () => readNewRatings() });
 jobs.add({ key: 'JobFollowNames', run: () => namesTick() });      // each server from the newest chain it saw at its start (refnames.js)

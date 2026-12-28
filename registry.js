@@ -16,7 +16,7 @@ const EVER = `SELECT DISTINCT entity_in || ':' || entity_out AS k FROM mench.cha
 
 /* entities   [{ handle, name, cover, bio, under: [[parent, place, value]], named }]: each written once, as `by` (the site itself where it names nobody), under those.
              `named`: the entity its name comes from (New: Intent), which it follows: a Follow whose value references @NamedAfter (listed.js)
-   links     [[parent, child, place, value]]: each placed once
+   links     [[parent, child, place, value, by]]: each placed once; in the name of the site itself where the last of them is ''
    changes   [{ handle, was, now }]: words of a name or a description that a change of the code makes untrue, said anew. Only where the entity
              still says them: what somebody changed on the ledger since stands, and once it says the new ones there is nothing to do. `was` ending
              in … is those words and all that follows them
@@ -32,11 +32,11 @@ const anew = (text, c) => { if (stands(text, c)) return text; if (!c.was.endsWit
 async function put(pool, { domain, creator, by = OWNER, entities = [], links = [], changes = [], again = false, log = () => {} }) {
   if (!entities.length && !links.length && !changes.length) return { entities: 0, links: 0, changes: 0 };
   const types = newTypes({ entities, links }); if (types.length) throw new Error('a new type of link is not laid from here: ' + types.join(', '));
-  const q = async (sql, args) => (await pool.query(sql, args)).rows, says = v => typeof v === 'string' && v.startsWith('@@') ? v.slice(2) : '';
+  const q = async (sql, args) => (await pool.query(sql, args)).rows, says = v => typeof v === 'string' && v.startsWith('@@') ? v.slice(2).split(' ')[0] : '';
   const heldNow = async run => new Set(entities.length ? (await run(HELD(again), [[...new Set(entities.map(u => '@' + low(u.handle)))]])).map(r => r.handle) : []);
   const known = await idsOf(q, [...new Set([by, ...entities.flatMap(u => [u.handle, ...(u.named ? [u.named, 'NamedAfter'] : []), ...(u.under || []).map(x => x[0])]), ...links.flatMap(x => [x[0], x[1], says(x[3])]), ...changes.map(c => c.handle)].filter(h => h && typeof h === 'string'))]), ids = new Set((links.length || entities.length ? await mench.entities(q, { id: [...entities.flatMap(u => (u.under || []).map(x => x[0])), ...links.flatMap(x => [x[0], x[1]])].filter(x => typeof x === 'number') }, 'id') : []).map(r => N(r.id))), idOf = r => typeof r === 'number' ? (ids.has(r) ? r : 0) : known[low(r)] || 0;
   const everOf = async (run, pairs) => pairs.length ? new Set((await run(EVER, [INCLUDE, [...new Set(pairs.map(x => x[0]))], [...new Set(pairs.map(x => x[1]))]])).map(r => r.k)) : new Set();
-  const placed = links.map(([p, c, num, value]) => ({ p, c, num, value })), pairs = () => placed.map(x => [idOf(x.p), idOf(x.c)]).filter(x => x[0] && x[1]);
+  const placed = links.map(([p, c, num, value, own]) => ({ p, c, num, value, own: own === '' })), pairs = () => placed.map(x => [idOf(x.p), idOf(x.c)]).filter(x => x[0] && x[1]);
   // the entities whose description still says what is no longer so, each with what it is to say. (What is added to a sentence keeps the
   // sentence: where the new words stand already, the old ones among them are not said anew at every start)
   const untrue = async run => (changes.length ? await mench.entities(run, { id: changes.map(c => idOf(c.handle)).filter(Boolean) }, `id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio`) : [])
@@ -47,8 +47,8 @@ async function put(pool, { domain, creator, by = OWNER, entities = [], links = [
   const made = { entities: 0, links: 0, changes: 0 };
   await together(pool, async run => {
     const have = await heldNow(run), author = idOf(by) || creator;
-    const named = v => typeof v === 'string' && v.startsWith('@@') ? idOf(v.slice(2)) ? '@' + idOf(v.slice(2)) : null : v;      // '@@Handle': the value names that entity
-    const place = async (parent, child, num, value) => { await mench.write(run, domain, author, INCLUDE, { entity_in: parent, entity_out: child, num: num, value: named(value) }); made.links++; };
+    const named = v => says(v) ? idOf(says(v)) ? '@' + idOf(says(v)) + v.slice(2 + says(v).length) : null : v;      // '@@Handle': the value names that entity, and says what stands after it
+    const place = async (parent, child, num, value, own = false) => { await mench.write(run, domain, own ? creator : author, INCLUDE, { entity_in: parent, entity_out: child, num: num, value: named(value) }); made.links++; };
     const later = [];                                        // a parent that is itself written further down the list
     for (const u of entities) {
       if (have.has(low(u.handle))) continue;
@@ -61,7 +61,7 @@ async function put(pool, { domain, creator, by = OWNER, entities = [], links = [
     for (const x of [...later, ...placed]) {
       const p = idOf(x.p), c = idOf(x.c);
       if (!p || !c) log('@' + (x.says || x.c) + ' was not placed under @' + x.p + ': the ledger holds no such entity');
-      else if (!ever.has(p + ':' + c)) { await place(p, c, x.num, x.value); ever.add(p + ':' + c); }
+      else if (!ever.has(p + ':' + c)) { await place(p, c, x.num, x.value, x.own); ever.add(p + ':' + c); }
     }
     for (const u of await untrue(run)) { await mench.write(run, domain, author, ENTITY, { entity_in: u.id, value: '@' + u.handle + '\n' + u.cover + '\n' + u.says.trim(), voids: u.version }); made.changes++; }
   });

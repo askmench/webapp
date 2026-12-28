@@ -11,7 +11,7 @@
                it has that day. `named`: the entity its name comes from, by the handle that one was born with (New Entity: 'users'), so that whoever renames
                the one is shown the other
      links     [the entity it stands under, the entity, its place, what the link says]: two entities the ledger holds already
-               What a link says may be an entity: '@@Handle', by the handle it was born with
+               What a link says may begin with an entity: '@@Handle', by the handle it was born with. A fifth, '': the site itself writes it, and not whom `by` names
      changes   { handle, was, now }: words of an entity's name or description that this change of the code makes untrue, said anew where it still says them;
                { intent, was, now }: the same of an intent the site itself or its owner wrote, such as one of About. `by: ''` where it is what an AI
                is told: written by the site itself until the owner has read it
@@ -39,7 +39,6 @@ module.exports = {
     { handle: 'MayReadPrivateValues', name: 'Read Private Values', cover: 'far fa-eye', under: [['KeyActions', 1]], bio: 'Read what {a member} otherwise sees of themselves alone: their email and phone, what they viewed, saved and answered, and what {connections} of others brought in. And the whole {sheet} of any {intent}, and who signed {an agreement}. Never a password or a key.' },
     { handle: 'MayRunEverySpace', name: 'Run Every {Space}', cover: 'far fa-users', under: [['KeyActions', 6]], bio: 'Be {an administrator} of every {space} and every {site}: who is in it, its {tasks}, its settings, its {domains}, and what is only for who runs it, such as {payroll}.' },
     { handle: 'MayGoPastLimits', name: 'Go Past the Limits', cover: 'far fa-forward', under: [['KeyActions', 12]], bio: 'Make as many {entities} and changes by hand in an hour as they need, bring in more of their own data in a day, and connect as many {domains} as they like. And a new account is held to no less. How many {intents}, messages and files an hour holds for everybody.' },
-    { handle: 'NamesOfferedToAModel', name: 'Names Offered to a Model', cover: 'far fa-hashtag', under: [['AskingLimits', 50, '8']], bio: 'Where a name {an AI model} gives fits several {listings}, {reservations} or people, how many of them it is told at the most, so that it says which.' },
     // what a link says by naming an entity (named.js), and the test case that each of them is there (apps/3904955.js)
     { handle: 'TestWhatLinksSay', name: 'What Links Say', cover: 'far fa-quote-left', under: [['TestChain', 13]], bio: 'Every {entity} that {links} say something by is on the {ledger}.' },
     { handle: 'WhatLinksSay', name: 'What Links Say', cover: 'far fa-quote-left', under: [['MENCHPlatform', 48], ['ContextEnds', 31, '1']], bio: 'What a link says by naming {an entity}, in place of a word typed in the code: who asked and whose key paid, where {Genie} stands with {a guest}, what a document was read from. Rename one, and every link that says it says it in the new words. Naming one brings no context to {an AI model}.' },
@@ -70,11 +69,71 @@ module.exports = {
     { handle: 'DistilledSource', name: 'What Was Read', cover: 'far fa-book-open', under: [['WhatLinksSay', 25]], bio: '{An intent} that keeps the pasted words or the web page that were distilled, with a mark of its words.' },
     { handle: 'DistilledPiece', name: 'A Piece That Was Kept', cover: 'far fa-puzzle-piece', under: [['WhatLinksSay', 26]], bio: '{An intent} kept from what a model made of a text, with the number of that and which of its pieces it is.' },
     { handle: 'DistilledName', name: 'Chosen for a Name', cover: 'far fa-user-tag', under: [['WhatLinksSay', 27]], bio: 'The {entity} a {member} chose for a name that stands in what a model made of a text, with which of its names it is.' },
+    // the apps with a server of their own, and the loop that asks how each lets somebody in (apps/5707023.servers.js)
+    { handle: 'AppServers', name: '{Apps} with a Server of Their Own', cover: 'far fa-server', under: [['PMSImporter', 44]], bio: 'The {apps} that have {an MCP server} of their own, so that {a member} connects one by signing in there, and {an AI model} they ask works in it. Each link says the address, which is where the sign-in goes: only one written by the {site} itself, or by whoever made this {Mench}, counts. Before it stands how somebody gets in, as that server said when it was asked last.' },
+    { handle: 'JobAppServers', name: 'Ask the Servers of {Apps}', cover: 'far fa-server', under: [['BackgroundJobs', 24]], bio: 'The work of the {loop} #AskEachAppHowItLetsYouIn.' },
+    { handle: 'AppSignsAnybodyIn', name: 'Signs in Any {Member}', cover: 'far fa-right-to-bracket', under: [['WhatLinksSay', 41]], bio: 'The server of {an app} asks whoever comes to sign in, and takes {Mench} as the application that asks. Nothing is typed here.' },
+    { handle: 'AppAsksForNothing', name: 'Asks for Nothing', cover: 'far fa-door-open', under: [['WhatLinksSay', 42]], bio: 'The server of {an app} answers everybody: it is connected without signing in.' },
+    { handle: 'AppWantsAnApplication', name: 'Wants an Application Made There', cover: 'far fa-id-card', under: [['WhatLinksSay', 43]], bio: 'The server of {an app} signs in only applications it knows: the {member} makes one there first, and types its client ID here.' },
+    { handle: 'AppTakesAToken', name: 'Takes a Token', cover: 'far fa-key', under: [['WhatLinksSay', 44]], bio: 'The server of {an app} offers no sign-in: it takes a token or a key made there.' },
+    { handle: 'AppDidNotAnswer', name: 'Did Not Answer', cover: 'far fa-plug-circle-xmark', under: [['WhatLinksSay', 45]], bio: 'Nobody answered at the address of the server of {an app}. It is asked again every day.' },
   ],
   /** @type {any[][]} */ links: [
+    // the apps that have a server of their own for AI models (apps/5707023.servers.js), as they answered on 28 December: [the app, how somebody gets in, its address]. The site writes them itself; 0: that one is still to be asked
+    ...[
+      ['AgentMail', 1, 'mcp.agentmail.to/mcp'], ['AirOps', 1, 'app.airops.com/mcp'], ['AlphaXiv', 1, 'api.alphaxiv.org/mcp/v1'], ['Amplitude', 1, 'mcp.amplitude.com/mcp'], ['Apaleo', 1, 'mcp.apaleo.com/mcp'],
+      ['Atlassian', 1, 'mcp.atlassian.com/v1/mcp'], ['AttioCRM', 1, 'mcp.attio.com/mcp'], ['Base44Apps', 1, 'app.base44.com/mcp'], ['BrazeMessaging', 1, 'mcp.braze.com/mcp'], ['BufferSocial', 1, 'mcp.buffer.com/mcp'],
+      ['Canva', 1, 'mcp.canva.com/mcp'], ['CartaEquity', 1, 'mcp.app.carta.com/mcp'], ['CDataConnectAI', 1, 'mcp.cloud.cdata.com/mcp'], ['ClayApp', 1, 'api.clay.com/v3/mcp'], ['ClickHouse', 1, 'mcp.clickhouse.cloud/mcp'],
+      ['ClickUp', 1, 'mcp.clickup.com/mcp'], ['Cloudflare', 1, 'bindings.mcp.cloudflare.com/mcp'], ['CloudinaryMedia', 1, 'asset-management.mcp.cloudinary.com/mcp'], ['CommonRoom', 1, 'mcp.commonroom.io/mcp'],
+      ['ContentfulCMS', 1, 'mcp.contentful.com/mcp'], ['Context7', 1, 'mcp.context7.com/mcp'], ['CraftDocs', 1, 'mcp.craft.do/my/mcp'], ['CrossbeamPartners', 1, 'mcp.crossbeam.com/mcp'], ['Crustdata', 1, 'mcp.crustdata.com/mcp'],
+      ['CustomerIo', 1, 'mcp.customer.io/mcp'], ['Datadog', 1, 'mcp.datadoghq.com/v1/mcp'], ['DovetailResearch', 1, 'dovetail.com/api/mcp'], ['DrataCompliance', 1, 'mcp.drata.com/mcp'], ['Dropbox', 1, 'mcp.dropbox.com/mcp'],
+      ['EgnyteFiles', 1, 'mcp-server.egnyte.com/mcp'], ['Exa', 1, 'mcp.exa.ai/mcp'], ['ExpensifyExpenses', 1, 'www.expensify.com/mcp'], ['Fastmail', 1, 'api.fastmail.com/mcp'], ['Fathom', 1, 'api.fathom.ai/mcp'],
+      ['Figma', 1, 'mcp.figma.com/mcp'], ['Firecrawl', 1, 'mcp.firecrawl.dev/v2/mcp-oauth'], ['Fireflies', 1, 'api.fireflies.ai/mcp'], ['FullstoryAnalytics', 1, 'api.fullstory.com/mcp/fullstory'],
+      ['GrafanaCloud', 1, 'mcp.grafana.com/mcp'], ['Granola', 1, 'mcp.granola.ai/mcp'], ['GuruKnowledge', 1, 'mcp.api.getguru.com/mcp'], ['HarvestTime', 1, 'mcp.harvestapp.com/mcp'], ['HexTech', 1, 'app.hex.tech/mcp'],
+      ['HeyGen', 1, 'mcp.heygen.com/mcp/v1'], ['HoneycombObservability', 1, 'mcp.honeycomb.io/mcp'], ['Hospitable', 1, 'mcp.hospitable.com/mcp'], ['HuggingFace', 1, 'huggingface.co/mcp'], ['IncidentIo', 1, 'mcp.incident.io/mcp'],
+      ['Intercom', 1, 'mcp.intercom.com/mcp'], ['IroncladContracts', 1, 'mcp.na1.ironcladapp.com/mcp'], ['JamDev', 1, 'mcp.jam.dev/mcp'], ['Jotform', 1, 'mcp.jotform.com'], ['Klaviyo', 1, 'mcp.klaviyo.com/mcp'],
+      ['KrispAI', 1, 'mcp.krisp.ai/mcp'], ['Lemlist', 1, 'app.lemlist.com/mcp'], ['Linear', 1, 'mcp.linear.app/mcp'], ['Lovable', 1, 'mcp.lovable.dev/mcp'], ['Lucid', 1, 'mcp.lucid.app/mcp'],
+      ['MailerLite', 1, 'mcp.mailerlite.com/mcp'], ['MakeAutomation', 1, 'mcp.make.com'], ['MercuryBank', 1, 'mcp.mercury.com/mcp'], ['MermaidChart', 1, 'mcp.mermaidchart.com/mcp'], ['MetaviewHiring', 1, 'mcp.metaview.ai/mcp'],
+      ['Metricool', 1, 'ai.metricool.com/mcp'], ['Mews', 1, 'mcp.mews.com/mcp'], ['MintlifyDocs', 1, 'mcp.mintlify.com/mcp'], ['Minut', 1, 'mcp.minut.com/mcp'], ['Miro', 1, 'mcp.miro.com'],
+      ['MixpanelAnalytics', 1, 'mcp.mixpanel.com/mcp'], ['Mobbin', 1, 'api.mobbin.com/mcp'], ['Netlify', 1, 'netlify-mcp.netlify.app/mcp'], ['Notion', 1, 'mcp.notion.com/mcp'], ['OpenAlex', 1, 'mcp.openalex.org/mcp'],
+      ['OpusClip', 1, 'mcp.opus.pro/mcp'], ['OutreachSales', 1, 'api.outreach.io/mcp'], ['PagerDuty', 1, 'mcp.pagerduty.com/mcp'], ['PandaDoc', 1, 'mcp.pandadoc.com/mcp'], ['ParallelSearch', 1, 'search-mcp.parallel.ai/mcp'],
+      ['PeecAI', 1, 'api.peec.ai/mcp'], ['Postman', 1, 'mcp.postman.com/mcp'], ['Productboard', 1, 'mcp.productboard.com/mcp'], ['Quo', 1, 'mcp.quo.com/mcp'], ['RingCentral', 1, 'mcp.labs.ringcentral.com/ringex/v1.1.0/team-chat'],
+      ['RiversideStudio', 1, 'mcp.riverside.com/mcp'], ['RocketReach', 1, 'mcp.rocketreach.co/mcp'], ['Salesforce', 1, 'api.salesforce.com/platform/mcp/v1/platform/headless-360'], ['SanityCMS', 1, 'mcp.sanity.io'],
+      ['SciteResearch', 1, 'api.scite.ai/mcp'], ['Seam', 1, 'mcp.seam.co/mcp'], ['Semrush', 1, 'mcp.semrush.com/v1/mcp'], ['Sentry', 1, 'mcp.sentry.dev/mcp'], ['SimilarwebTraffic', 1, 'mcp.similarweb.com/mcp'],
+      ['SPGlobal', 1, 'kfinance.kensho.com/integrations/mcp'], ['SquareUp', 1, 'mcp.squareup.com/mcp'], ['SuperhumanMail', 1, 'mcp.mail.superhuman.com/mcp'], ['Supermetrics', 1, 'mcp.supermetrics.com/mcp'],
+      ['SurveyMonkey', 1, 'mcp.surveymonkey.com/mcp'], ['TactiqMeetings', 1, 'mcp.tactiq.io/mcp'], ['TallyForms', 1, 'api.tally.so/mcp'], ['TavilySearch', 1, 'mcp.tavily.com/mcp'], ['TlDv', 1, 'mcp.tldv.io/mcp'],
+      ['TomTomMaps', 1, 'mcp.tomtom.com/maps'], ['Trello', 1, 'mcp.trello.com/v1'], ['TypefullySocial', 1, 'mcp.typefully.com/mcp'], ['UpworkFreelancers', 1, 'mcp.upwork.com/mcp'], ['Vercel', 1, 'mcp.vercel.com'],
+      ['Webflow', 1, 'mcp.webflow.com/mcp'], ['Wheelhouse', 1, 'mcp.usewheelhouse.com/mcp'], ['WileyScholarGateway', 1, 'connector.scholargateway.ai/mcp'], ['Windsorai', 1, 'mcp.windsor.ai'], ['Wix', 1, 'mcp.wix.com/mcp'],
+      ['Wordpress', 1, 'public-api.wordpress.com/wpcom/v2/mcp/v1'], ['WorkableHiring', 1, 'mcp.workable.com/mcp'], ['Zapier', 1, 'mcp.zapier.com/api/v1/connect'], ['Asana', 3, 'mcp.asana.com/v2/mcp'], ['BoxFiles', 3, 'mcp.box.com'],
+      ['Docusign', 3, 'mcp.docusign.com/mcp'], ['Gmail', 3, 'gmailmcp.googleapis.com/mcp/v1'], ['GoogleBigQuery', 3, 'bigquery.googleapis.com/mcp'], ['GoogleComputeEngine', 3, 'compute.googleapis.com/mcp'],
+      ['Hubspot', 3, 'mcp.hubspot.com'], ['Slack', 3, 'mcp.slack.com/mcp'], ['WebexMeetings', 3, 'mcp.webexapis.com/mcp'], ['WrikeProjects', 3, 'mcp.wrike.com/app/mcp/sse'], ['ZillowHomes', 3, 'mcp.zillow.com/mcp'],
+      ['AccuWeather', 0, 'mcp.accuweather.com/mcp'], ['Adspirer', 0, 'mcp.adspirer.com/mcp'], ['AffinityCRM', 0, 'mcp.affinity.co/mcp'], ['Ahrefs', 0, 'api.ahrefs.com/mcp/mcp'], ['AirDNA', 0, 'mcp.airdna.co/mcp'],
+      ['Airtable', 0, 'mcp.airtable.com/mcp'], ['AllTrailsHikes', 0, 'mcp.alltrails.com/mcp'], ['ApifyScraping', 0, 'mcp.apify.com'], ['Apolloio', 0, 'mcp.apollo.io/mcp'], ['AshbyHiring', 0, 'mcp.ashbyhq.com/mcp'],
+      ['Bamboohr', 0, 'mcp.bamboohr.com/mcp'], ['Beehiiv', 0, 'mcp.beehiiv.com/mcp'], ['BeyondPricing', 0, 'mcp.beyondpricing.com/mcp'], ['BirdMessaging', 0, 'mcp.bird.com/mcp'], ['BitlyLinks', 0, 'mcp.bitly.com/mcp'],
+      ['BrevoEmail', 0, 'mcp.brevo.com/v1/brevo/mcp'], ['BrexCard', 0, 'api.brex.com/mcp'], ['Calendly', 0, 'mcp.calendly.com'], ['CircleCI', 0, 'mcp.circleci.com/mcp'], ['CloseCRM', 0, 'mcp.close.com/mcp'],
+      ['Cloudbeds', 0, 'mcp.cloudbeds.com/mcp'], ['Connecteam', 0, 'mcp.connecteam.com/mcp'], ['Consensus', 0, 'mcp.consensus.app/mcp'], ['CouplerIo', 0, 'mcp.coupler.io/mcp'], ['CrunchbaseData', 0, 'mcp.crunchbase.com'],
+      ['CventEvents', 0, 'mcp.cvent.com/mcp'], ['DeepLTranslate', 0, 'mcp.deepl.com/mcp'], ['Deputy', 0, 'mcp.deputy.com/mcp'], ['EvernoteNotes', 0, 'mcp.evernote.com/mcp'], ['Excalidraw', 0, 'mcp.excalidraw.com/mcp'],
+      ['ExpoDev', 0, 'mcp.expo.dev/mcp'], ['FellowMeetings', 0, 'fellow.app/mcp'], ['FiverrFreelancers', 0, 'mcp.fiverr.com/mcp'], ['FrontApp', 0, 'mcp.frontapp.com/mcp'], ['FrontifyBrand', 0, 'mcp.frontify.com/mcp'],
+      ['G2Reviews', 0, 'mcp.g2.com/mcp'], ['Gamma', 0, 'mcp.gamma.app/mcp'], ['GoDaddyDomains', 0, 'api.godaddy.com/v1/domains/mcp'], ['GongCalls', 0, 'mcp.gong.io/mcp'], ['GrainMeetings', 0, 'api.grain.com/_/mcp'],
+      ['GreenhouseHiring', 0, 'mcp.greenhouse.io/mcp'], ['Hostaway', 0, 'mcp.hostaway.com/mcp'], ['HostingerHosting', 0, 'mcp.hostinger.com'], ['IFTTTApplets', 0, 'ifttt.com/mcp'], ['InstacartGroceries', 0, 'mcp.instacart.com/mcp'],
+      ['Kiwicom', 0, 'mcp.kiwi.com'], ['LastminuteCom', 0, 'mcp.lastminute.com/mcp'], ['Lodgify', 0, 'mcp.lodgify.com/mcp'], ['MicrosoftLearn', 0, 'learn.microsoft.com/api/mcp'], ['mondaycom', 0, 'mcp.monday.com/mcp'],
+      ['MongoDBAtlas', 0, 'mcp.mongodb.com/mcp'], ['NavanTravel', 0, 'mcp.navan.com/mcp'], ['NeonDatabase', 0, 'mcp.neon.tech/mcp'], ['NewRelic', 0, 'mcp.newrelic.com/mcp'], ['NimbleWeb', 0, 'mcp.webit.live/mcp'],
+      ['OmniAnalytics', 0, 'callbacks.omniapp.co/callback/mcp'], ['OpenTable', 0, 'mcp.opentable.com/mcp'], ['OtterAi', 0, 'mcp.otter.ai/mcp'], ['PendoProduct', 0, 'app.pendo.io/mcp/v0/shttp'],
+      ['PipedriveCRM', 0, 'mcp.pipedrive.com/mcp'], ['PitchBook', 0, 'premium.mcp.pitchbook.com/mcp'], ['Plaud', 0, 'mcp.plaud.ai/mcp'], ['PostHog', 0, 'mcp.posthog.com/mcp'], ['ProfoundAI', 0, 'mcp.tryprofound.com/mcp'],
+      ['PylonSupport', 0, 'mcp.usepylon.com'], ['RailwayApp', 0, 'mcp.railway.com/mcp'], ['Ramp', 0, 'mcp.ramp.com/mcp'], ['ReadAI', 0, 'api.read.ai/mcp'], ['ReplitCode', 0, 'mcp.replit.com/mcp'],
+      ['ResendEmail', 0, 'mcp.resend.com/mcp'], ['SalesloftSales', 0, 'mcp.salesloft.com/mcp'], ['Shopify', 0, 'setup.shopify.com/mcp'], ['Smartsheet', 0, 'mcp.smartsheet.com'], ['Strava', 0, 'mcp.strava.com/mcp'],
+      ['Supabase', 0, 'mcp.supabase.com/mcp'], ['Teamtailor', 0, 'mcp.teamtailor.com/mcp'], ['Todoist', 0, 'ai.todoist.net/mcp'], ['TripleWhale', 0, 'mcp.triplewhale.com/mcp'], ['TrivagoHotels', 0, 'mcp.trivago.com/mcp'],
+      ['UberRides', 0, 'mcp.uber.com/mcp'], ['UdemyBusiness', 0, 'api.udemy.com/mcp'], ['V0byVercel', 0, 'mcp.v0.dev/mcp'], ['VantaCompliance', 0, 'mcp.vanta.com/mcp'], ['vidIQ', 0, 'mcp.vidiq.com/mcp'],
+      ['WhimsicalBoards', 0, 'mcp.whimsical.com/mcp'], ['WolframAlpha', 0, 'agenttools.wolfram.com/mcp'], ['Xero', 0, 'mcp.xero.com/mcp'], ['Zendesk', 0, 'mcp.zendesk.com/mcp'], ['Zoom', 0, 'mcp.zoom.us/mcp/zoom/streamable'],
+      ['ZoomInfo', 0, 'mcp.zoominfo.com/mcp']
+    ].map(([app, way, at]) => ['AppServers', app, null, ['', '@@AppSignsAnybodyIn ', '', '@@AppWantsAnApplication '][way] + 'https://' + at, '']),
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
+    // the apps connected by signing in at their own server (apps/5707023.servers.js), and how Guesty is kept in step (apps/3900164.instep.js)
+    { intent: 'ConnectWhatYouUse', by: '', was: 'It then stays up to date by itself.', now: 'It then stays up to date by itself. What changes in {Guesty} is here within a minute, and once a day all of it is compared. Where you changed a thing here and somebody changed it there, you are asked which of the two stands.' },
+    { intent: 'ConnectWhatYouUse', by: '', was: 'Not everything on them is built yet, and what you need can be asked for.', now: 'Many {apps} are connected by signing in at the {app} itself, with nothing to type here: {an AI model} you ask then works in it. What cannot be connected yet can be asked for.' },
+    { intent: 'UseTheToolsOfAnotherService', by: '', was: 'Connect any server that speaks the Model Context Protocol, by its address.', now: 'Many {apps} in {Connectors} have a server of their own for {AI models}: choose one and sign in there. Any other server that speaks the Model Context Protocol is connected by its address.' },
     // what these key actions cover, now that every gate asks for one (rights.js)
     { handle: 'MayOpenLimitedIntents', was: 'Read any intent on the site, whoever it is limited to.', now: 'Read any {intent} on the {site}, whoever it is limited to, with the photos in it, and like, save or answer it.' },
     { handle: 'MayRemoveIntents', was: 'Take an intent somebody else wrote off the site.', now: 'Take {an intent} somebody else wrote off the {site}, or what somebody did with one, such as a view or a signature.' },
@@ -103,141 +162,14 @@ module.exports = {
     { intent: 'ChooseYourMenu', was: "A site's menu shows the apps the site follows. Members who were given it, as Superpowers says, put apps, people, intents and widgets in an order of their own, with the cog at the foot of the menu. While theirs differs from the site's, the window it opens has Reset to default. To be in a menu",
       now: "What you open often belongs in your {left menu}. Press the three dots beside any {intent} or any {entity}, {an app} among them, and pin it there. Then put it in its place among your {apps}: carry it up or down with the mouse, or press the cog at the foot of the menu, on a phone too. What the {site} puts in its menu later still reaches you. While yours differs from the {site}'s, the window of the cog has Reset to default. To be in a menu" },
     { intent: 'IncludeByFollowingAndLeaveOutByBlocking', was: "It is said on the ledger by these two links and in no other way, for a site's left menu first and for everything after it.", now: 'It is said on the {ledger} by these two links and in no other way. What {a left menu} holds is what is placed under it, and nothing else adds to it or takes from it.' },
-    // what an AI model may do at Guesty, PriceLabs and Twilio (hostacts.js), and how Guesty is kept in step (apps/3900164.instep.js)
-    { intent: 'LetAnAIModelActForYou', by: '', was: 'Whatever it would change there waits until you approve it.', now: 'Whatever it would change there waits until you approve it: in {Guesty} other nights, another home or the end of {a reservation}, blocked nights, an answer to {a guest} or what {a listing} says, in {PriceLabs} a price, in {Twilio} a text. What is about your {guests} it looks at only where not everybody reads the answer.' },
-    { intent: 'ConnectWhatYouAlreadyUse', by: '', was: 'It then stays up to date by itself.', now: 'It then stays up to date by itself. What changes in {Guesty} is here within a minute, and once a day all of it is compared. Where you changed a thing here and somebody changed it there, you are asked which of the two stands.' },
     // a message on WhatsApp that came as the site was updated (apps/3541686.messaging.js, missed)
     { handle: 'MessagesEveryAllSources', was: 'All {conversations}', now: 'Everyone' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
-    // what an AI model may do at Guesty, PriceLabs and Twilio (hostacts.js)
-    { key: 'WorkInGuesty', by: '', after: 'ActOnlyWithApproval', refs: ['Guesty', 'PMSActions'], title: 'Say what an AI may do in {Guesty}, and what each action needs', when: 'When {an AI model} may act through {a connection} to {Guesty}.',
-      words: `Each {intent} below is one thing {an AI model} can do in {Guesty}, once its {member} connected an account and allows it: the words the model is told, and a line for each thing it gives. Edit one, and the next answer goes by it. Delete one, and it is not offered any more.` },
-    { key: 'SeeHowAReservationStands', by: '', after: 'WorkInGuesty', refs: ['Guesty', 'PMSActions'], title: 'See how one {reservation} stands at the moment, and whether it can be changed from here', when: 'When {an AI model} works through {a connection} to {Guesty}.',
-      words: `One {reservation} as {Guesty} holds it now: its {listing}, its nights, how many {guests}, its status, what it costs and what was paid. can_be_changed says whether its nights, its home or its end can be changed from here: only of one made by hand, an owner's stay or one of the {member}'s own website. One of a booking site is changed at that site, and nothing here changes it: say so.
-
-reservation: its confirmation code, or the {guest}'s name` },
-    { key: 'SeeWhatHoldsTheNightsOfAListing', by: '', after: 'WorkInGuesty', refs: ['Guesty', 'PMSActions'], title: 'See which nights of one {listing} are free at this moment, and who holds the others', when: 'When {an AI model} works through {a connection} to {Guesty}.',
-      words: `Asked of the {calendar} of {Guesty} itself, so it is right to the minute. Look here before you propose nights.
-
-listing: the name of the {listing}
-first_night: the first night, as 2026-12-31
-last_night: the last night, as 2027-01-02: only the first unless said` },
-    { key: 'SeeWhatAListingSays', by: '', after: 'WorkInGuesty', refs: ['Guesty', 'PMSActions'], title: 'See what one {listing} says of itself, and which of its fields can be changed', when: 'When {an AI model} works through {a connection} to {Guesty}.',
-      words: `The title, the descriptions, the times, the fees and the limits of a {listing}, each under the name of its field, and the names of its custom fields. What a custom field holds is not told to you, since a door code may be among them. Read a text before you propose to change it, and send back the whole of it with your change in it.
-
-listing: the name of the {listing}` },
-    { key: 'ChangeTheNightsOfAReservationOnceApproved', by: '', after: 'WorkInGuesty', refs: ['Guesty', 'PMSActions'], title: 'Give {a reservation} other nights, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Guesty}.',
-      words: `Move, extend or shorten a {reservation} that can be changed from here. Nights somebody else holds cannot be proposed.
-
-reservation: its confirmation code, or the {guest}'s name
-arrives: the new day of arrival, as 2026-12-31: as it is unless said
-leaves: the new day of departure: as it is unless said
-price: app for the price the app works out for the new nights, same to keep the fare it has. The app's own unless said
-fare: another fare for the whole stay, as a number, in place of price
-why: one line that says why. It is kept with the change` },
-    { key: 'MoveAReservationToAnotherHomeOnceApproved', by: '', after: 'WorkInGuesty', refs: ['Guesty', 'PMSActions'], title: 'Move {a reservation} to another home, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Guesty}.',
-      words: `The same nights in another {listing} of the same {connection}.
-
-reservation: its confirmation code, or the {guest}'s name
-listing: the name of the {listing} it moves to
-price: app for the price the app works out for the new nights, same to keep the fare it has. The app's own unless said
-fare: another fare for the whole stay, as a number, in place of price
-why: one line that says why. It is kept with the change` },
-    { key: 'GiveALateCheckOutOnceApproved', by: '', after: 'WorkInGuesty', refs: ['Guesty', 'PMSActions'], title: 'Give {a guest} a late check-out, with a charge or without, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Guesty}.',
-      words: `The hour a {guest} leaves at on their last day, and what that costs them. You are told when somebody else arrives that day.
-
-reservation: its confirmation code, or the {guest}'s name
-time: the hour they leave, as 14:00
-charge: how much is added to the {reservation}, as a number: nothing unless said
-why: one line that says why. It is kept with the change` },
-    { key: 'CancelAReservationOnceApproved', by: '', after: 'WorkInGuesty', refs: ['Guesty', 'PMSActions'], title: 'Cancel {a reservation}, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Guesty}.',
-      words: `End a {reservation} that can be changed from here. Its nights are on sale again at once. Nothing that was paid is given back by this: say so where something was paid.
-
-reservation: its confirmation code, or the {guest}'s name
-by: who cancels: us, guest or owner. Us unless said
-why: one line that says why. It is kept with the change` },
-    { key: 'MakeAReservationOnceApproved', by: '', after: 'WorkInGuesty', refs: ['Guesty', 'PMSActions'], title: 'Make {a reservation} by hand, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Guesty}.',
-      words: `A new {reservation} in {Guesty}. It closes those nights on every {channel}.
-
-listing: the name of the {listing}
-arrives: the day of arrival, as 2026-12-31
-leaves: the day of departure
-guest: the name of {a guest} the {connection} knows, or first and last name of a new one
-email: of a new {guest}, whose phone is needed too. Never make one up
-phone: of a new {guest}, with its country code
-adults: how many: 1 unless said
-children: how many: none unless said
-fare: for the whole stay, as a number: {Guesty} prices it unless said
-cleaning: the cleaning fee, as a number: that of the {listing} unless said
-state: confirmed, reserved (its nights are held) or inquiry (they are not). Confirmed unless said` },
-    { key: 'BlockNightsOnceApproved', by: '', after: 'WorkInGuesty', refs: ['Guesty', 'PMSActions'], title: 'Block nights of {a listing}, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Guesty}.',
-      words: `Nobody can book these nights, on any {channel}. Nights somebody stays cannot be proposed.
-
-listing: the name of the {listing}
-first_night: the first night, as 2026-12-31
-last_night: the last night, as 2027-01-02: only the first unless said
-reason: maintenance, owner, hold, emergency or other
-why: one line that says why. It is kept with the change` },
-    { key: 'OpenBlockedNightsOnceApproved', by: '', after: 'WorkInGuesty', refs: ['Guesty', 'PMSActions'], title: 'Open nights again that were blocked by hand, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Guesty}.',
-      words: `Anybody can book them again. Only nights that somebody blocked by hand are opened: the others stay as they are.
-
-listing: the name of the {listing}
-first_night: the first night, as 2026-12-31
-last_night: the last night, as 2027-01-02: only the first unless said
-why: one line that says why, where there is something to say` },
-    { key: 'AnswerAGuestOnceApproved', by: '', after: 'WorkInGuesty', refs: ['Guesty', 'PMSActions'], title: 'Write to {a guest}, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Guesty}.',
-      words: `One {message} in the {conversation} of a {reservation}, sent the way its {guest} last wrote: by the booking site, by email or by text. Write it as the {member} would, ready to send, in the language of the {guest}. It says nothing you do not know.
-
-reservation: its confirmation code, or the {guest}'s name
-words: the whole {message}` },
-    { key: 'ChangeAListingOnceApproved', by: '', after: 'WorkInGuesty', refs: ['Guesty', 'PMSActions'], title: 'Change what {a listing} says, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Guesty}.',
-      words: `One field of a {listing}: its title, one of its descriptions, a time, a fee or a limit. Look at what it says first.
-
-listing: the name of the {listing}
-field: the name of the field, as you were told it
-to: what it holds from then on, all of it` },
-    { key: 'ChangeACustomFieldOnceApproved', by: '', after: 'WorkInGuesty', refs: ['Guesty', 'PMSActions'], title: 'Change a custom field of {a listing}, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Guesty}.',
-      words: `One custom field of a {listing}. What it holds now is shown to the {member} beside what it would, and not to you.
-
-listing: the name of the {listing}
-field: the name of the custom field, as you were told it
-to: what it holds from then on, all of it` },
-    { key: 'WorkInPriceLabs', by: '', after: 'ActOnlyWithApproval', refs: ['PriceLabs', 'PMSActions'], title: 'Say what an AI may do in {PriceLabs}, and what each action needs', when: 'When {an AI model} may act through {a connection} to {PriceLabs}.',
-      words: `Each {intent} below is one thing {an AI model} can do in {PriceLabs}, once its {member} connected an account and allows it: the words the model is told, and a line for each thing it gives. Edit one, and the next answer goes by it. Delete one, and it is not offered any more.` },
-    { key: 'SeeThePricesOfAListing', by: '', after: 'WorkInPriceLabs', refs: ['PriceLabs', 'PMSActions'], title: 'See what {a listing} costs, night by night', when: 'When {an AI model} works through {a connection} to {PriceLabs}.',
-      words: `The base, the lowest and the highest price {PriceLabs} holds for a {listing}, the base it recommends, and what each night costs with how much it is asked for. Look here before you propose a price.
-
-listing: the name of the {listing}
-first_night: the first night, as 2026-12-31: today unless said
-last_night: the last night: two weeks unless said` },
-    { key: 'ChangeABasePriceOnceApproved', by: '', after: 'WorkInPriceLabs', refs: ['PriceLabs', 'PMSActions'], title: 'Change the base, the lowest or the highest price of {a listing}, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {PriceLabs}.',
-      words: `Every night of the {listing} is priced from its base, never below its lowest and never above its highest price. To change single nights, change the price of nights instead.
-
-listing: the name of the {listing}
-base: the new base price of a night, as a number
-lowest: the new lowest price, as a number
-highest: the new highest price, as a number` },
-    { key: 'ChangeThePriceOfNightsOnceApproved', by: '', after: 'WorkInPriceLabs', refs: ['PriceLabs', 'PMSActions'], title: 'Change what single nights cost, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {PriceLabs}.',
-      words: `So much more or less than what these nights cost now, or a shortest stay for them. A night that has a price of its own in {PriceLabs} stays as it is.
-
-listing: the name of the {listing}
-first_night: the first night, as 2026-12-31
-last_night: the last night, as 2027-01-02: only the first unless said
-percent: so much more, such as 15, or less, such as -10
-price: what a night is to cost, as a number, in place of percent
-shortest_stay: how many nights must be booked at least
-why: one line that says why. It is kept with the change` },
-    { key: 'WorkInTwilio', by: '', after: 'ActOnlyWithApproval', refs: ['twilio', 'PMSActions'], title: 'Say what an AI may do in {Twilio}, and what each action needs', when: 'When {an AI model} may act through {a connection} to {Twilio}.',
-      words: `Each {intent} below is one thing {an AI model} can do in {Twilio}, once its {member} connected an account and allows it: the words the model is told, and a line for each thing it gives. Edit one, and the next answer goes by it. Delete one, and it is not offered any more.` },
-    { key: 'SendATextOnceApproved', by: '', after: 'WorkInTwilio', refs: ['twilio', 'PMSActions'], title: 'Send a text to somebody, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Twilio}.',
-      words: `One text message to a person. How somebody is reached is not told to you: name them, and the {member} sees the number before it is sent. Write it as the {member} would, short and ready to send.
-
-to: the name of a {guest}, an owner or somebody who works for them, or a number with its country code that you were given
-words: the whole text
-from: which of the {member}'s numbers it is sent from: asked for only where there are several` },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    // the loop of the apps with a server of their own
+    { key: 'AskEachAppHowItLetsYouIn', by: '', after: 'WatchWhatMenchDoesByItself', title: 'Ask each {app} with a server of its own how it lets you in', words: 'Many {apps} have {an MCP server} of their own, and @@AppServers says where each is. Whether it signs in any {member}, wants an application made there first, takes a token or asks for nothing is asked of that server itself: of a new one at once, of the others once a week, and of one that did not answer once a day. Nothing is registered there to find out, and nobody is signed in.\n\n@@Loops 900\n@@JobAppServers' },
   ]
 };
