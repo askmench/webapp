@@ -255,6 +255,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, slee
   };
 
   return { born: 'PriceLabs', whereOf, get who() { return Sx('SayPriceLabs0g6f', "{PriceLabs}"); }, asks, looksRight, issue, keyed: true, adopts: true, open, account, kinds, settings, performance, pace: { Listings: 60 },      /* read whole every hour: three requests (apps/3900164.js, in step by itself) */
+    get steps() { return [Sx('SayOpenAccountSettingsThenAPIDetails8k5f', "Open Account Settings, then API Details"), Sx('SayPressGetPriceLabsAPIKeyAndCopyItConnectYourP5u2i', "Press Get {PriceLabs} API Key, and copy it. Connect your {PMS} first: prices are read onto the {listings} it brought in.")]; },
     get where() { return Sx('SayInPriceLabsAccountSettingsThenAPIDetailsSwit9611', "In {PriceLabs}: Account Settings, then API Details. Switch the API on there and copy the key. Import the {PMS} first: {PriceLabs} is read onto the {listings} the {PMS} brought in, and makes none of its own."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.listing = listing;

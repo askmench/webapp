@@ -251,6 +251,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep
   const holds = async client => (await client.services()).slice(0, 60).map(s => { const t = told(s); return t.name + ' (' + [t.id, t.type, t.suspended ? Sx('SaySuspended890p', "suspended") : '', t.repository ? Sx('SayBuiltFrom345y', "built from {}", t.repository + (t.branch ? ' ' + t.branch : '')) : ''].filter(Boolean).join(', ') + ')'; });
 
   return { born: 'Render', get who() { return Sx('SayRender', "{Render}"); }, asks, looksRight, issue, keyed: true, open, account, kinds, one, sends, acts, holds, pace: { PMSServices: 30 },      /* its services read whole every half hour: a request or two (apps/3900164.js, in step by itself) */
+    get steps() { return [Sx('SayOpenAccountSettingsThenAPIKeys038y', "Open Account Settings, then API Keys"), Sx('SayPressCreateAPIKeyAndCopyItRenderShowsItOnceI0hja', "Press Create API Key, and copy it: {Render} shows it once. It opens every team you belong to. Connecting changes nothing at {Render}.")]; },
     get where() { return Sx('SayInTheRenderDashboardAccountSettingsThenAPIKe9y4w', "In the {Render} Dashboard: Account Settings, then API Keys, then Create API Key. Copy the key here: {Render} shows it once. It opens every team you belong to. Connecting changes nothing at {Render}."); } };      // read when it is said, never at load
 };
 module.exports.service = service;

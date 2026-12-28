@@ -21,10 +21,10 @@ const N = Number, WEEK = 7 * 86400000, LOOK = 'a look at what changed';
 
 /** `write`: a change of the ledger in one go, `add`: one chain of it. `engine`: the import. `kinds(at, conn)`: what a connection reads. `client(conn, me, at)`: its app, ready to be
     asked. `read(connId, born, id, hint, event, more)`: one record read on its own, in the line the calls are read in; `soon(connId, item, wait)`: the same after a wait; `waits(connId,
-    born, id)`: is it in that line. `ours(e)`: words meant for a member. `faster`: 1 but in a check, where an hour passes in seconds
-    @param {{ q: Mench.Query, write: (f: (run: Mench.Query) => Promise<any>) => Promise<any>, add: (...a: any[]) => Promise<any>, engine: any, kinds: (at: any, conn: any) => Promise<any[]>, client: (conn: any, me: any, at: any) => Promise<any>,
+    born, id)`: is it in that line. `ours(e)`: words meant for a member. `fared(conn, e)`: told how an asking went, `e` what went wrong. `faster`: 1 but in a check, where an hour passes in seconds
+    @param {{ q: Mench.Query, fared?: (conn: any, e: any) => void, write: (f: (run: Mench.Query) => Promise<any>) => Promise<any>, add: (...a: any[]) => Promise<any>, engine: any, kinds: (at: any, conn: any) => Promise<any[]>, client: (conn: any, me: any, at: any) => Promise<any>,
       read: (...a: any[]) => void, soon: (connId: number, item: any, wait: number) => void, waits: (connId: number, born: string, id: any) => boolean, ours: (e: any) => boolean, faster?: number, log: (line: string) => void, now: () => number }} x */
-const instep = ({ q, write, add, engine, kinds, client, read, soon, waits, ours, faster = 1, log, now }) => {
+const instep = ({ q, fared = () => {}, write, add, engine, kinds, client, read, soon, waits, ours, faster = 1, log, now }) => {
   const began = now(), one = /** @param {any} id @param {string} born @param {any} of */ (id, born, of) => N(id) + ':' + born + ':' + of;
 
   /* When a record was last read on its own (`touch`), and a kind last read whole: a run that began before a record was read leaves it alone (`later`), and a look knows that
@@ -86,13 +86,13 @@ const instep = ({ q, write, add, engine, kinds, client, read, soon, waits, ours,
         L.kinds.set(born, { from: upTo, ok: now() });
       }
       if (!L.said) { L.said = true; log('[pms] connection ' + conn.id + ' is asked what changed every ' + Math.round(LOOKS.every / 1000) + ' seconds: ' + asks.filter(b => !(L.kinds.get(b) || {}).none).join(', ')); }
-      L.ok = now(); L.why = '';
+      L.ok = now(); L.why = ''; fared(conn, null);
       const n = [...news.values()].reduce((a, b) => a + b, 0); L.found += n;
       if (n) log('[pms] a look at connection ' + conn.id + ' found what no call had told of: ' + [...news].map(([b, k]) => k + ' ' + b).join(', '));
       return n;
     } catch (e) {
       const why = String((e && /** @type {any} */ (e).message) || '').slice(0, 160); if (why !== L.why) log('[pms] what changed at connection ' + conn.id + ' could not be asked for: ' + why);
-      L.why = why; if (!(e instanceof PmsError) && !ours(e)) throw e; return 0;
+      L.why = why; if (e instanceof PmsError) fared(conn, e); if (!(e instanceof PmsError) && !ours(e)) throw e; return 0;
     } finally { L.busy = false; }
   }
 

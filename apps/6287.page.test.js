@@ -19,22 +19,26 @@ const APPS = [{ handle: 'tasks', name: 'Tasks', about: 'What is to be done', sta
   await test('every word that is typed is looked for in what an app is called, says, stands under and does; each tab counts its own', async () => {
     const p = await page(APPS), of = (q, part = 'apps') => { p.st.q = q; return at(p.stOf(part)); };
     assert.deepStrictEqual(of('PAY'), ['Payroll', 'Stripe', 'PayPal', 'AskForPay', 'NextPay']); assert.deepStrictEqual(['pms', 'views', 'skills', 'loops'].map(k => of('pay', k).length), [2, 1, 2, 1]);
-    assert.deepStrictEqual(of('loop pay'), ['NextPay']); assert.deepStrictEqual(of('property'), ['Guesty'], 'by the group it stands in'); assert.deepStrictEqual(of('zebra'), []); assert.strictEqual(of('').length, 10);
+    assert.deepStrictEqual(of('loop pay'), ['NextPay']); assert.deepStrictEqual(of('property'), ['Guesty'], 'by the group it stands in'); assert.deepStrictEqual(of('zebra'), []); assert.strictEqual(of('').length, 9, 'all but the connector nobody built yet');
   });
   await test('what is hidden, or not live yet, is listed for an administrator, among the views', async () => {
-    const p = await page(APPS, { id: 1 }, { admin: true }); assert.deepStrictEqual(at(p.stOf('views')), ['tasks', 'Payroll', 'Old']); assert.strictEqual(p.stOf('apps').length, 10);
+    const p = await page(APPS, { id: 1 }, { admin: true }); assert.deepStrictEqual(at(p.stOf('views')), ['tasks', 'Payroll', 'Old']); assert.strictEqual(p.stOf('apps').length, 9);
+  });
+  await test('a connector nobody has built yet is off the shelf and out of what is counted, until it is searched for or all are asked for', async () => {
+    const p = await page(APPS); assert.ok(!at(p.stOf('pms')).includes('Asana')); assert.strictEqual(p.stOf('pms', false).length, 3);
+    p.st.q = 'asana'; assert.deepStrictEqual(at(p.stOf('pms')), ['Asana']); p.st.q = ''; p.st.more = true; assert.strictEqual(p.stOf('pms').length, 4);
   });
   await test('a tab is narrowed to a group, a space, a listing or a tag, and what its tab counts is not', async () => {
-    const p = await page(APPS), { st } = p; st.group = 'PMSApps'; assert.deepStrictEqual(at(p.stOf('pms')), ['Guesty']); assert.strictEqual(p.stOf('pms', false).length, 4); st.group = '';
+    const p = await page(APPS), { st } = p; st.group = 'PMSApps'; assert.deepStrictEqual(at(p.stOf('pms')), ['Guesty']); assert.strictEqual(p.stOf('pms', false).length, 3); st.group = '';
     st.space = 'Crew'; assert.deepStrictEqual(at(p.stOf('skills')), ['AskForPay']); st.space = ''; st.listing = 'Sa'; assert.deepStrictEqual(at(p.stOf('skills')), ['AskForPay', 'Pets'], 'with those for every listing'); st.listing = ''; st.tag = '@Stripe'; assert.deepStrictEqual(at(p.stOf('skills')), ['AskForPay']);
   });
-  await test('connectors: what needs its member, the connected, the ready, then those to ask for; loops: what is wrong, by when they run next, the paused last', async () => {
-    const p = await page(APPS); assert.deepStrictEqual(at(p.stSort(p.stOf('pms'), 'pms')), ['Guesty', 'PayPal', 'Stripe', 'Asana']);
+  await test('connectors: what needs its member, the connected, the ready, those signed in to at the app itself, then those to ask for; loops: what is wrong, by when they run next, the paused last', async () => {
+    const p = await page([...APPS, { handle: 'Notion', name: 'Notion', works: true, own: 'signin', does: ['connector'] }]); p.st.more = true; assert.deepStrictEqual(at(p.stSort(p.stOf('pms'), 'pms')), ['Guesty', 'PayPal', 'Stripe', 'Notion', 'Asana']);
     const loop = (tag, o) => ({ tag, name: tag, does: ['loop'], ok: true, ...o }); assert.deepStrictEqual(at(p.stSort([loop('Later', { next: 9 }), loop('Paused', { paused: true }), loop('Soon', { next: 1 }), loop('Broken', { state: 'trouble', next: 5 }), loop('NoTimes', { ok: false })], 'loops')), ['Broken', 'NoTimes', 'Soon', 'Later', 'Paused']);
   });
-  await test('while something is typed: a name that begins with it, one with a word that does, one that holds it, then the rest', async () => {
-    const p = await page([{ handle: 'A', name: 'Asks to pay later', does: ['view'] }, { handle: 'B', name: 'Prepayments', does: ['view'] }, { handle: 'C', name: 'Invoices', about: 'pay them', does: ['view'] }, { handle: 'D', name: 'PayPal', does: ['connector'] }]); p.st.q = 'pay';
-    assert.deepStrictEqual(at(p.stSort(p.stOf('apps'), 'apps')), ['D', 'A', 'B', 'C']);
+  await test('while something is typed: a name that begins with it, one with a word that does, one that holds it, then the rest; what is not here yet after what is found as well and works', async () => {
+    const p = await page([{ handle: 'A', name: 'Asks to pay later', does: ['view'] }, { handle: 'B', name: 'Prepayments', does: ['view'] }, { handle: 'C', name: 'Invoices', about: 'pay them', does: ['view'] }, { handle: 'D', name: 'PayPal', works: true, does: ['connector'] }, { handle: 'E', name: 'Paychex', does: ['connector'] }]); p.st.q = 'pay';
+    assert.deepStrictEqual(at(p.stSort(p.stOf('apps'), 'apps')), ['D', 'E', 'A', 'B', 'C']);
   });
   await test('an intent stands under the one that leads to it, in its order; one whose own is not listed stands at the top, and so does one of a ring', async () => {
     const p = await page([]), x = (tag, under, place) => ({ tag, under, place, does: ['skill'] }), t = p.stTree([x('Last', 'Top', 3), x('Top'), x('First', 'Top', 1), x('Deep', 'First', 1), x('Alone', 'NotListed', 1), x('RingA', 'RingB', 1), x('RingB', 'RingA', 1), x('Self', 'Self', 1)]);

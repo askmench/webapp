@@ -186,7 +186,7 @@ function stand(p, id) {
 // a space by its handle, or its id
 const find = (p, h) => { const want = String(h || '').replace(/^@/, '').trim().toLowerCase(); return !want ? null : [...p.byId.values()].find(t => t.handle.toLowerCase() === want) || p.byId.get(N(want)) || null; };
 // who runs a space, themselves: its administrators, those of the spaces above it (a closed space has none above), and whoever runs them all
-const runners = (p, id) => { const out = overall(p); for (let t = p.byId.get(N(id)); t; t = t.closed ? null : p.byId.get(t.up)) for (const [who, role] of t.people) if (role === 'admin') out.add(who); return out; };
+const runners = (p, id, every = true) => { const out = every ? overall(p) : new Set(); for (let t = p.byId.get(N(id)); t; t = t.closed ? null : p.byId.get(t.up)) for (const [who, role] of t.people) if (role === 'admin') out.add(who); return out; };
 /* Did somebody run this space when they wrote something for it? Its runners today, whoever made it until they stepped down or
    left, and whoever was one of its administrators, or of a space above it, at the time: a payroll or an instruction that an
    administrator wrote is the space's, and stands after they have left; one they write or change after leaving is not. A chain's

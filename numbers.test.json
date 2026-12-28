@@ -1,4 +1,8 @@
 {
+  "DaysAConnectionIsKeptByNobody": 14,
+  "MinutesUntilTroubleIsTold": 10,
+  "HoursUntilAnAppAwayIsTold": 24,
+  "SignInsBegunAnHour": 60,
   "HourACleaningStarts": 11,
   "HourACleaningIsDue": 16,
   "DaysToAWeeklyPayday": 7,

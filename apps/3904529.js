@@ -195,6 +195,7 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
   const holds = async client => { const p = await client.profile(); return [Sx('SayTheMailbox0gq8', "the mailbox {}", String((p && p.emailAddress) || ''))]; };
 
   return { born: 'GoogleWorkspace', get who() { return Sx('SayGmail', "{Gmail}"); }, asks, looksRight, issue, signin, back: [1, 7, 30], open, account, kinds, one, poll, sends, acts, holds,
+    get steps() { return [Sx('SayInGoogleCloudInsideYourWorkspaceOrganization3t22', "In {Google} Cloud, inside your Workspace organization, make a project, switch the {Gmail} API on, and set the consent screen to Internal"), Sx('SayMakeAnOAuthClientOfTheTypeWebApplicationWith23vk', "Make an OAuth client of the type Web application with the return address below, and copy its client ID and client secret.")]; },
     get where() { return Sx('SayInGoogleCloudInsideYourWorkspaceOrganization30zf', "In {Google} Cloud, inside your Workspace organization: make a project, switch the {Gmail} API on, set the consent screen to Internal, and make an OAuth client of the type Web application with the return address shown below. Copy its client ID and client secret here. You then sign in at {Google} as the mailbox."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.thread = thread;

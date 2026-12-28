@@ -3,6 +3,7 @@
 'use strict';
 module.exports = {
   ConnectionStages: { _: 'names', errors: 'ConnectionStagesConnectionErrors', initiating: 'ConnectionStagesInitiating', live: 'ConnectionStagesLiveConnections' },
+  ConnectorLevels: { _: 'names tips', read: 'ConnectorLevelsRead', answer: 'ConnectorLevelsAnswer', change: 'ConnectorLevelsChange', both: 'ConnectorLevelsBoth' },      // what a connection may do, as one choice
   HowFarBack: { _: 'names values' },      // each so many days
   PhoneAnsweredHere: { _: 'names', chats: 'PhoneAnsweredHereAnsweredOnMench', assistant: 'PMSAssistant', texts: 'PhoneAnsweredHereTextsAnsweredOnMench',
     calls: 'PhoneAnsweredHereCallsAnsweredOnMench' },

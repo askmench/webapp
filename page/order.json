@@ -125,6 +125,7 @@
  "apps/3895567.page.js",
  "apps/3900164.page.js",
  "apps/3900164.page.customfields.js",
+ "apps/3900164.page.window.js",
  "apps/3900164.page.connections.js",
  "page/words.js",
  "page/shell.js",

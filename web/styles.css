@@ -2380,6 +2380,66 @@ details.tcg[open] { margin-bottom: 18px; }
 .instl .btn { min-height: 34px; padding: 0 14px; }
 .shelf [hidden], .shelf[hidden], h2.sec[hidden], .hint[hidden] { display: none !important; }
 .pmsret code { overflow-wrap: anywhere; user-select: all; }
+/* the window that connects an app: its steps, each with its number; what a sign-in gives; and what has an answer already, folded behind a line */
+.pmsteps { list-style: none; margin: 4px 0 18px; padding: 0; display: flex; flex-direction: column; gap: 18px; }
+.pmsteps > li { display: flex; gap: 14px; min-width: 0; }
+.pmsteps > li > i { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--soft); display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 15px; }
+.pmsteps > li.on > i { background: var(--ink); color: var(--bg); }
+.pmsteps > li > div { flex: 1; min-width: 0; padding-top: 3px; overflow-wrap: anywhere; }
+.pmsteps small { display: block; color: var(--muted); }
+.pmsteps a { display: inline-flex; align-items: center; gap: 8px; text-decoration: underline; text-underline-offset: 3px; }
+.pmsteps a svg, .pmsteps a i { font-size: 13px; }
+.pmsteps .fl { margin: 12px 0 0; }
+.pmsret { display: block; margin-top: 8px; }
+.pmsret button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; text-align: left; max-width: 100%; }
+.pmsret code { overflow-wrap: anywhere; font-size: 13px; }
+.pmsdo { list-style: none; margin: 4px 0 20px; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.pmsdo li { display: flex; gap: 12px; }
+.pmsdo li > :first-child { flex: none; width: 20px; text-align: center; margin-top: 3px; color: var(--green); }
+.pmsdo li.no > :first-child { color: var(--muted); }
+.pmstry { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; padding: 11px 14px; border-radius: 12px; background: var(--soft); }
+.pmstry[hidden] { display: none; }
+.pmstry > :first-child { flex: none; }
+.pmstry.yes { background: color-mix(in srgb, var(--green) 14%, transparent); }
+.pmstry.no { background: color-mix(in srgb, var(--red) 14%, transparent); }
+.pmsfolds { border-bottom: 1px solid var(--line); }
+.pmsmo { border-top: 1px solid var(--line); }
+.pmsmo > summary, .pmsall > summary, .pmsopt > summary { cursor: pointer; list-style: none; }
+.pmsmo > summary::-webkit-details-marker { display: none; }
+.pmsmo > summary { display: flex; align-items: center; gap: 4px 12px; min-height: 52px; }
+.pmsmo > summary b { flex: 1; min-width: 0; }
+.pmsmo > summary [data-pmsmosay] { flex: 0 1 auto; max-width: 56%; text-align: right; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pmsmo > summary [data-pmsmosay] i { font-style: normal; }
+.pmsmo > summary > svg, .pmsmo > summary > i { flex: none; transition: transform .15s; }
+.pmsmo[open] > summary > svg, .pmsmo[open] > summary > i { transform: rotate(180deg); }
+.pmsmo > div { padding: 2px 0 14px; }
+.pmsmo .pmssp { border: 0; padding: 0; margin: 0; }
+.pmsmo .pmssp legend { display: none; }
+.pmsall > summary, .pmsopt > summary { display: list-item; list-style: disclosure-closed inside; min-height: 36px; padding: 8px 0 0; font-weight: 600; }
+.pmsall[open] > summary, .pmsopt[open] > summary { list-style-type: disclosure-open; }
+/* what a connection may do, as one choice */
+.pmslev { display: flex; flex-direction: column; }
+.pmslev label { display: flex; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.pmslev label:first-child { border-top: 0; }
+.pmslev input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--ink); }
+.pmslev small { display: block; color: var(--muted); }
+/* a connection in words: what is wrong and what repairs it, that it works, whom it serves */
+.pmswr { background: color-mix(in srgb, var(--red) 13%, transparent); border-radius: 16px; padding: 14px 16px; margin: 4px 0 14px; }
+.pmswr > b { display: block; font-size: 17px; overflow-wrap: anywhere; }
+.pmswr p { margin: 6px 0 0; }
+.pmswra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.pmswra .u { min-height: 40px; text-decoration: underline; text-underline-offset: 3px; }
+.pmslive { margin: 2px 0 8px; }
+.pmslive .ok { font-weight: 700; }
+.pmsgo { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.pmsmay { margin: 6px 0 4px; }
+.pmsmay > .pmselh { font-size: 16px; }
+.pmssv { display: flex; align-items: center; justify-content: space-between; gap: 8px 18px; padding: 11px 0; border-top: 1px solid var(--line); }
+.pmssv > span { min-width: 0; }
+.pmssv small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.pmssv .btn { flex: none; }
+.stlater { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin: 26px 16px 34px; color: var(--muted); }
+.appx.notyet .appic { opacity: .55; }
 .pmsback { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 14px 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .pmsback[hidden] { display: none; }
 .pmsback legend { font-weight: 600; font-size: 14px; padding: 0 4px; }
@@ -3159,7 +3219,7 @@ button.cnxgh:hover, button.cnxgh:focus-visible { color: var(--ink); outline: non
 .cnx .pmsst { display: flex; justify-content: center; align-items: center; min-width: 0; font-size: 13px; }
 .cnx .pmswhen { font-size: 13px; color: var(--muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cnx .pmsnm .pmsls { color: var(--muted); font-size: 13px; }
-.cnx .pmsst .agbad { color: var(--red); } .cnx .pmsst .ok { margin-top: 0; }
+.cnx .pmsst .agbad, .cnx .pmsst .bad { color: var(--red); } .cnx .pmsst .ok { margin-top: 0; }
 @media (max-width: 480px) { .cnx .pmsl { grid-template-columns: minmax(0, 1fr) 36px 92px 32px; } }
 /* Live Connections: every one listed is live, so no column says so. What stands in one's way is said in words before
    its time; the ones with something wrong stand in a list of their own above, in red */
@@ -3451,7 +3511,6 @@ body.folded .railtools .mcog { display: none; }
 .pmssp .pmschip .ic, .pmssp .pmschip > i:last-child { width: 11px; height: 11px; font-size: 11px; color: var(--muted); }
 .pmsspi input { flex: none; }
 .pmsspi .av, .pmsspi .cvi { width: 22px; height: 22px; flex: none; }
-.pmsspall { color: var(--muted); white-space: nowrap; }
 .pmssp > small { color: var(--muted); display: block; }
 .wsall { color: var(--ink); }
 .pmsinit { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }

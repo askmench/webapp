@@ -373,7 +373,7 @@
   /* The spaces a connection belongs to: one or more of those its maker opens, or none, which is theirs alone. A box for each, in
      the tree they stand in, with how many people would read what the connection brings in: the space's own and those of the spaces
      above it (spaces.js). In many spaces, a field finds one, and the ones ticked are said over the list, where a press takes one
-     out. The home site's space stands for the whole platform, and says so. */
+     out. One put in the home site's space may serve every site as well: that is asked then, by itself (pmsForAll) */
   let pmsSpaceList = [];
   const pmsSpacesField = () => '<fieldset class="pmssp" data-pmssp><legend>' + esc(W('Workspaces')) + '</legend><div class="pmsspl" data-pmssplist><span class="dim">' + Hx('SayReadingYours3907', "Reading yours…") + '</span></div><small data-pmsspsay aria-live="polite"></small></fieldset>';
   // `now`: the spaces a connection belongs to already, ticked; one its maker is no longer in is listed too, so it can be taken out of it
@@ -387,7 +387,7 @@
     at.innerHTML = !list ? '<span class="dim">' + Hx('SayTheyCouldNotBeReadTheConnectionWillBeYoursAl9aq4', "They could not be read. The {connection} will be yours alone.") + '</span>'
       : !list.length ? '<span class="dim">' + Hx('SayYouBelongToNoneYetSoTheConnectionWillBeYours92lu', "You belong to none yet, so the {connection} will be yours alone.") + '</span>'
       : list.map(w => '<label class="pmsspi" style="--l:' + (w.depth || 0) + '" data-find="' + esc(spaceWords(w.name + ' ' + w.handle)) + '"><input type="checkbox" name="space" value="' + esc(w.handle) + '"' + (on.has(w.handle.toLowerCase()) ? ' checked' : '') + '>' + (coverIcon(w.cover, '') || avatar({ cover: w.cover, name: w.name })) + '<b>' + esc(w.name) + '</b>'
-        + (w.under ? '<small class="pmsspup">' + esc(whoWay(w, list)) + '</small>' : '') + (w.everywhere ? '<small class="pmsspall">' + icon('globe') + ' ' + Hx('SayTheWholePlatformUsesIt3rqu', "the whole platform uses it") + '</small>' : '')
+        + (w.under ? '<small class="pmsspup">' + esc(whoWay(w, list)) + '</small>' : '')
         + (w.reach ? '<small class="wcnt">' + icon('user') + n(w.reach.in + w.reach.above) + '</small>' : '') + '</label>').join('') + '<span class="dim" data-pmsspnone hidden></span>';
     if (pmsSpaceList.length > SPACEMANY) at.insertAdjacentHTML('beforebegin', '<div class="wfind">' + icon('search') + '<input type="search" data-pmsspq autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '"></div><div class="pmschips" data-pmsspon></div>');
     pmsSpacesOn();
@@ -438,6 +438,7 @@
     $('dlg').close(); render(); if (r.already) return;
     toast((spaces.length ? Tx('SayBelongsTo6se6', "{} belongs to {}", name, whoList(called)) : Tx('SayIsYoursAlone63q3', "{} is yours alone", name)) + (r.gained ? '. ' + (r.gained === 1 ? Tx('Say1MorePersonReadsWhatItBringsIn67hb', "1 more person reads what it brings in") : Tx('SayMorePeopleReadWhatItBringsIn4q9e', "{} more people read what it brings in", n(r.gained))) : ''),
       async () => { const back = await send(was, { confirmed: true }); toast(back && back.ok ? Tx('SayIsAsItWas7dfy', "{} is as it was", name) : (back && back.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); render(); }, Tx('SayUndo', "Undo"));
+    if (r.every && await pmsForAll(handle, name, r.every)) render();
   });
   let pmsCoAsked = 0;
   async function pmsCompanySearch(box) {
@@ -531,57 +532,6 @@
     if (from > to) return toast(Tx('SayTheFirstDateComesBeforeTheSecond', "The first date comes before the second"));
     go(urlOf('usage') + '?from=' + from + '&to=' + to, true);
   });
-  // (finish: a connection that was asked for before its connector was built, { handle, name }: it keeps its name and its spaces, and is given what its app asks for now)
-  function pmsOpen(handle, finish) {
-    const p = pmsSeen && pmsSeen.pmss.find(x => x.handle === handle);
-    if (!p || !p.connectable) return;
-    const verb = p.reads ? W('PMSConnect') : Tx('SayRequest', "Request");      // an app with no connector yet is asked for
-    dialog(verb + ' ' + p.name, coverIcon(p.cover, 'link'),
-      '<p class="hint">' + esc(p.where || p.about) + '</p>'
-      + (p.reads ? '' : '<p class="hint pmsinitsay">' + pic('ConnectorRequests', 'clock') + ' <span>' + (p.asked
-        ? Hx('SayHasBeenRequestedAndItsConnectorIsNotBuiltYet9a8y', "{} has been requested and its {connector} is not built yet. Your request joins the others: this {connection} starts working once it is built.", esc(p.name))
-        : Hx('SayIsNotConnectedToMenchYetYoursWouldBeTheFirst5j04', "{} is not connected to {Mench} yet. Yours would be the first request: it goes to {an administrator} to review and have its {connector} built. This {connection} then starts working.", esc(p.name))) + '</span></p>')
-      + (finish ? '<p class="hint">' + icon('link') + ' ' + Hx('SayThisFinishesWhichKeepsItsNameAndItsSpaces413i', "This finishes {}, which keeps its name and its {spaces}.", '<b>' + esc(finish.name) + '</b>') + '</p>' : fl('pmsname', Tx('SayNameOfThisConnection', "Name of this {connection}"), '<input class="field" id="pmsname" name="name" maxlength="60" placeholder="' + (p.example ? esc(p.example) : esc(p.name) + ' ' + Hx('SayCanada', "Canada")) + '" autocomplete="off" required>', Hx('SayYouCanConnectSeveralAccountsOfOneAppTheNameT2ecf', "You can connect several accounts of one app: the name tells them apart."))
-        + pmsSpacesField()
-      + '<p class="hint">' + icon('home') + ' ' + Hx('SayItWillBelongToPlacedUnderWhatYouTickedAboveA4a5v', "It will belong to {}: placed under @{}, what you ticked above and you. Everything it imports is placed under the {connection} itself.", (esc(pmsSiteOf().name)), (esc(pmsSiteOf().handle))) + '</p>')
-      + (p.returns ? '<p class="hint pmsret">' + icon('link') + ' <span>' + Hx('SayReturnAddressToListInItsApplicationAuthorize5jmg', "Return address to list in its application (authorized redirect URI): {}", '<code>' + (esc(/^https?:/.test(p.returns) ? p.returns : location.origin + p.returns)) + '</code>') + '</span></p>' : '')
-      + p.asks.map((a, i) => fl('pmsv' + i, a.name, '<input class="field" id="pmsv' + i + '" name="v' + i + '" data-field="' + esc(a.handle) + '" type="' + (a.secret ? 'password' : 'text') + '" maxlength="' + (Number(a.most) || 400) + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"' + (a.optional ? '' : ' required') + '>', esc(a.about) + (a.optional ? ' ' + Hx('SayOptional72u3', "Optional.") : ''))).join('')
-      // a mailbox asks how far back to go: a day, a week, or a month at the most. One that is asked for it only with one of the answers above shows it once that is typed
-      + (p.back ? '<fieldset class="pmsback"' + (p.backFor ? ' data-backfor="' + esc(p.backFor) + '" hidden' : '') + '><legend>' + esc(W('HowFarBack')) + '</legend>' + p.back.map(d => '<label><input type="radio" name="back" value="' + d + '"' + (p.backFor ? '' : ' required') + '><span>' + (esc(menuSay('HowFarBack', d)) || Hx('SayDays8xns', "{} days", esc(d))) + '</span></label>').join('') + '<small>' + (p.lines ? Hx('SayTextsAndCallsSinceThenAreBroughtInWhenItIsCo5pif', "Texts and calls since then are brought in when it is connected. What comes after follows by itself.") : !p.mail && !p.ahead ? Hx('SayEverythingSinceThenIsBroughtInOnceYouHaveSig9kh5', "Everything since then is brought in once you have signed in. What comes after follows by itself.") : !p.mail ? Hx('SayEverythingSinceThenIsBroughtInOnceYouHaveSig0via', "Everything since then is brought in once you have signed in, and what is ahead for a year. What changes follows by itself.") : Hx('SayMailSinceThenIsBroughtInOnceYouHaveSignedInN0ga1', "Mail since then is brought in once you have signed in. New mail then follows by itself.")) + '</small></fieldset>' : '')
-      + (p.reads && p.kinds && p.kinds.length ? '<fieldset class="pmsel pmself"><legend>' + Hx('SayWhatShouldItSync552j', "What should it sync?") + '</legend><small class="dim">' + Hx('SayEachStartsAtTheMostMenchCanDoWithItReadAndWr1kiz', "Each starts at the most {Mench} can do with it: read and write where it can change it at the app, read where it can only read. Lower any of them now, or at any time later. Once connected, it is brought in and kept in step by itself.") + '</small>'
-        + p.kinds.map(k => '<label class="pmselr"><span class="pmseli">' + coverIcon(k.cover, 'cube') + '</span><span class="pmseln"><b>' + esc(k.name) + '</b><small>' + esc(k.about || '') + '</small></span>' + pmsPermPick(k, k.sends ? 'write' : 'read', 'name="perm" data-kind="' + esc(k.handle) + '"') + '</label>').join('') + '</fieldset>' : '')
-      + (p.own === 'signin' ? '' : p.signs ? '<p class="hint">' + icon('lock') + ' ' + (!p.mail ? Hx('SayKeptLockedAsSoonAsItIsSentYouAreThenTakenToT73hz', "Kept locked as soon as it is sent. You are then taken to {} to sign in: no password of it is ever seen here. What you gave it to read is brought in as soon as you are back, and kept in step from there on.", esc(p.name)) : p.kinds && p.kinds.some(k => k.sends)
-          ? Hx('SayKeptLockedAsSoonAsItIsSentYouAreThenTakenToT8i2h', "Kept locked as soon as it is sent. You are then taken to {} to sign in as the mailbox: no password of it is ever seen here. With {Read and write}, {an AI model} you ask can propose an email, and it is sent from the mailbox only once you approve it; with {Read} it is only read. Nothing in it is changed or removed.", esc(p.name))
-          : Hx('SayKeptLockedAsSoonAsItIsSentYouAreThenTakenToT9f6d', "Kept locked as soon as it is sent. You are then taken to {} to sign in as the mailbox: no password of it is ever seen here, and it is read only, never sent from or changed.", esc(p.name))) + '</p>' : p.reads ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayTriedWithFirstThenKeptLockedWhatYouGaveItToR2s4c', "Tried with {} first, then kept locked. What you gave it to read is then brought in, and kept in step from there on.", esc(p.name)) + '</p>'
-        : '<p class="hint">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsKeptLockedAsSoonAsItIsSentForW88gu', "What you enter is kept locked as soon as it is sent, for when the {connector} is built. It is not tried with {} until then, so a mistake in it will not show before.", esc(p.name)) + '</p>')
-      + dlgEnd(verb), { pmsform: p.handle, ...(finish ? { finish: finish.handle } : {}) });
-    if (!finish) pmsSpacesFill();
-  }
-  document.addEventListener('input', e => { const f = e.target.dataset && e.target.dataset.field && e.target.closest('form[data-pmsform]'), b = f && f.querySelector('[data-backfor]'); if (b && b.dataset.backfor === e.target.dataset.field) b.hidden = !e.target.value.trim(); });
-  document.addEventListener('submit', async e => {
-    const f = e.target; if (!f.matches('form[data-pmsform]')) return;
-    e.preventDefault();
-    const go = f.querySelector('button[type=submit]'); if (go.disabled) return;
-    const values = {}; for (const i of f.querySelectorAll('[data-field]')) values[i.dataset.field] = i.value.trim();
-    const finish = f.dataset.finish || '', name = finish ? '' : f.elements.name.value.trim();
-    if (!finish && !name) return sayIn(f, Tx('SayGiveTheConnectionAName', "Give the {connection} a name"));
-    const spaces = [...f.querySelectorAll('input[name="space"]:checked')].map(i => i.value);      // none ticked: the member's own
-    if ([...f.querySelectorAll('[data-field][required]')].some(i => !i.value.trim())) return sayIn(f, Tx('SayFillInEveryField', "Fill in every field"));
-    const pms = pmsSeen && pmsSeen.pmss.find(x => x.handle === f.dataset.pmsform), called = pms ? pms.name : f.dataset.pmsform;
-    sayIn(f, ''); go.disabled = true; const was = go.textContent; go.textContent = pms && !pms.reads ? Tx('SaySendingYourRequest1lgj', "Sending your request…") : Tx('SayCheckingWith3wj2', "Checking with {}…", called);
-    try {
-      const asked = f.querySelector('.pmsback:not([hidden])'), back = asked && asked.querySelector('input[name=back]:checked');
-      if (asked && !back) { go.disabled = false; go.textContent = was; return sayIn(f, Tx('SaySayHowFarBackToGo', "Say how far back to go")); }
-      const permissions = {}; for (const sel of f.querySelectorAll('select[name=perm]')) permissions[sel.dataset.kind] = sel.value;      // what it may do with each kind its app holds
-      const today = new Date(), day = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');      // the member's own day: a first request is reviewed the day it was made
-      const r = await post('/api/pms/connect', { pms: f.dataset.pmsform, ...(finish ? { finish } : { name, spaces }), values, permissions, day, ...(back ? { back: Number(back.value) } : {}) });
-      for (const i of f.querySelectorAll('[data-field]')) i.value = '';      // what was typed is not kept on the page a moment longer than it takes to send
-      if (!r.ok) { sayIn(f, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); go.disabled = false; go.textContent = was; return; }
-      if (r.signin) { go.textContent = Tx('SayTakingYouToSignIn7rel', "Taking you to sign in…"); location.href = r.signin; return; }      // on to the app's maker, to sign in there: it sends the member back to Connectors
-      if (r.connection && r.reads !== false) pmsWide.add(String(r.connection).toLowerCase());      // its details stand open, so what is being brought in shows as it goes
-      $('dlg').close(); toast(r.reads === false ? (r.first ? Tx('SayIsInitiatingAnAdministratorWasEmailedYourReq26c7', "@{} is initiating. {An administrator} was emailed your request for {}, and decides it in {a task}", r.connection, called) : Tx('SayIsInitiatingItStartsWorkingOnceTheConnectorF89ao', "@{} is initiating. It starts working once the {connector} for {} is built", r.connection, called)) : Tx('SayIsConnected20we', "@{} is connected", r.connection) + (r.account ? ' ' + Tx('SayTo8yns', "to {}", r.account) : '')); render();
-    } catch (err) { sayIn(f, Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); go.disabled = false; go.textContent = was; }
-  });
   document.addEventListener('click', async e => {
     const open = e.target.closest('[data-pmsopen]'), look = e.target.closest('[data-pmspreview]'), rm = e.target.closest('[data-pmsremove]'), copy = e.target.closest('[data-pmscopy]');
     const go = e.target.closest('[data-pmsimport]'), halt = e.target.closest('[data-pmsstop]'), read = e.target.closest('[data-pmsbrowse]'), more = e.target.closest('[data-pmsmore]'), fresh = e.target.closest('[data-pmsupdate]');
@@ -595,6 +545,9 @@
       return pmsReport(fresh.dataset.pmsupdate);
     }
     if (open) return pmsOpen(open.dataset.pmsopen);
+    const anew = e.target.closest('[data-pmsrenew]'), takes = e.target.closest('[data-pmstake]'), one = (anew || takes) && [...(pmsSeen.connections || []), ...(pmsSeen.shared || [])].find(c => c.handle === (anew ? anew.dataset.pmsrenew : takes.dataset.pmstake));
+    if (one && anew) return pmsOpen(one.pms.handle, { handle: one.handle, name: one.name, renew: true });
+    if (one && takes) return pmsTakes(one);
     const sign = e.target.closest('[data-pmssignin]');
     if (sign) { if (sign.disabled) return; sign.disabled = true; const r = await post('/api/pms/signin', { connection: sign.dataset.pmssignin }).catch(() => null); if (r && r.ok && r.needs) { sign.disabled = false; return pmsOpen(r.needs, { handle: r.connection, name: r.name }); } if (!r || !r.ok || !r.signin) { sign.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } location.href = r.signin; return; }
     const co = e.target.closest('[data-pmscompany]'); if (co) return pmsCompanyOpen(co.dataset.pmscompany, co.dataset.name || co.dataset.pmscompany);

@@ -54,6 +54,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => ne
   // the one kind an account is read for: itself
   const kinds = [{ born: 'PMSAccount', read: async (c, ctx) => ({ total: 1, exact: true, sample: [ctx.account.raw] }), pull: async function* (c, ctx) { yield [ctx.account.raw]; }, shape: accountOf }];
   return { born: 'GIPHY', who: 'GIPHY', pictures: ['giphy.com'], asks, looksRight, issue, keyed: true, open, account, kinds, pace: { PMSAccount: 1440 },      /* its key tried once a day */
+    get steps() { return [Sx('SaySignInAndPressCreateAnApp148z', "Sign in, and press Create an App"), Sx('SayChooseAPIAndCopyItsKeyANewOneTakes100Searche91f0', "Choose API, and copy its key. A new one takes 100 searches an hour for the whole {site}, and more is asked for there.")]; },
     get where() { return Sx('SayAtDevelopersGiphyComSignInPressCreateAnAppCh9x6y', "At developers.giphy.com: sign in, press Create an App, choose API, and copy its API key here. Then assign the {connection} to {}, or press Use it: GIF is in the plus of the {New} window from then on. {GIPHY} has every search made by the {member}'s own browser, so this key is handed to each {member} who opens the picker. It opens {GIPHY}'s public library and nothing else. A new key takes 100 searches an hour for the whole site; more is asked for at {GIPHY}.", '@MENCH'); } };
 };
 /* What the picker asks with, for a member signed in on the site: { ok, key, rating }. uses: the connection each site uses; pms: Connectors */
