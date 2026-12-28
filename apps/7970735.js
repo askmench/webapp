@@ -28,7 +28,7 @@ function tally(list, again) {
   for (const x of list) { if (x.cost !== null) { out.cost += x.cost; out.priced++; } if (!x.skill) continue; const was = wasRight(x); out.answers++; out.sure += x.confidence; if (x.states.some(s => s.state === 'auto')) out.alone++; if (was) out.looked++; if (was === 'good') out.right++; if (again.has(x.id)) out.again++; }
   return { ...out, sure: out.answers ? Math.round(out.sure / out.answers) : 0, cost: Math.round(out.cost * 1e6) / 1e6 };
 }
-/** may a topic go out alone: 'ready', 'few' (too few were looked at), 'poor' (too few of those were right) or 'none' (no skill answers it) @param {any} t @param {boolean} skill */
+/** may a topic go out alone: 'ready', 'few' (too few were looked at), 'poor' (too few of those were right) or 'none' (nothing can answer it) @param {any} t @param {boolean} skill */
 const fit = (t, skill) => (!skill ? 'none' : t.looked < NEED.looked ? 'few' : t.right * 100 >= NEED.right * t.looked ? 'ready' : 'poor');
 /** How right it was by how sure it said it was, by tens, the surest first: [{ from, to, answers, looked, right }], those with an answer alone @param {any[]} list */
 function bySure(list) {
@@ -50,7 +50,7 @@ module.exports = ({ q, pub, genie, skills }) => {
     const by = new Map(); for (const x of list) { const k = x.want ? x.want.tag.toLowerCase() : ''; by.set(k, [...(by.get(k) || []), x]); }
     const known = new Set(tree.wants.map(w => w.tag.toLowerCase())), rows = tree.wants.map((w, i) => { const of = by.get(w.tag.toLowerCase()) || [], t = tally(of, again), skill = w.by.find(s => !s.old) || w.above, out$ = auto.topics.find(x => x.id === w.id); return { i, w, of, t, skill, goes: out$ ? out$.sure : 0 }; })
       .filter(r => r.of.length || r.goes || !(r.w.group && !r.w.depth))      // (a group at the top gathers wants, and is asked about by itself seldom)
-      .sort((a, b) => b.t.read - a.t.read || a.i - b.i), line = r => ({ tag: r.w.tag, name: r.w.name, skill: r.skill ? { tag: r.skill.tag, name: r.skill.name } : null, goes: r.goes, fit: fit(r.t, !!r.skill), ...r.t });      // (goes: how sure it has to be to go out alone, 0 where it does not)
+      .sort((a, b) => b.t.read - a.t.read || a.i - b.i), any = !!(tree.free || []).length, line = r => ({ tag: r.w.tag, name: r.w.name, skill: r.skill ? { tag: r.skill.tag, name: r.skill.name } : null, goes: r.goes, fit: fit(r.t, !!r.skill || r.t.answers > 0 || any), ...r.t });      // (goes: how sure it has to be to go out alone, 0 where it does not. any: skills that are beside no topic are looked through for every one of them)
     const other = [...by].filter(([k]) => !known.has(k)).flatMap(([, of]) => of);      // what no topic of the tree is about, or one that is there no more
     if (topic) {
       const one = rows.find(r => r.w.tag.toLowerCase() === String(topic).replace(/^#/, '').toLowerCase()), of = topic === '-' ? other : one ? one.of : null; if (!of) throw new Say(Sx('SayChooseWhatTheGuestWantsFromTheList', "Choose what the {guest} wants from the list"));
