@@ -27,7 +27,10 @@
   const pmsSwitch = (c, nu, what, x, label, note, may = true) => !x || !x.can ? '' : '<label class="pmsnsw' + (!may && !x.on ? ' off' : '') + '"><input type="checkbox" data-pmsline="' + esc(c.handle) + '" data-number="' + esc(nu.number) + '" data-what="' + what + '" data-goes="' + esc(x.goes || '') + '"' + (x.on ? ' checked' : '') + (!may && !x.on ? ' disabled' : '') + '><span>' + label + '</span>' + (note ? '<small class="dim">' + note + '</small>' : '') + '</label>';
   // what its assistant has to answer: what of the number is answered here
   const pmsLineIn = (r, nu) => r.app === 'whatsapp' ? !!nu.chats.on : !!(nu.texts.on || nu.calls.on);
-  const pmsAiNow = (r, nu, h) => nu.assistant.on ? Hx('SayAnswers84mt', "{} answers {}", '<b>' + esc(nu.assistant.name) + '</b>', esc(r.app === 'whatsapp' ? Tx('SayWhatsAppMessages1lnm', "{WhatsApp} {messages}") : nu.texts.on && nu.calls.on ? Tx('SayTextsAndCallsNobodyPicksUp3gxy', "texts, and calls nobody picks up") : nu.texts.on ? Tx('SayTexts5bph', "texts") : Tx('SayCallsNobodyPicksUp086g', "calls nobody picks up"))) + ' <button type="button" class="u" data-pmsaiset="' + h + '" data-number="' + esc(nu.number) + '">' + Hx('SayChange', "Change") + '</button>'
+  // whom a number answers for: said where its connection serves more than one space
+  const pmsAiAt = (r, nu) => (r.spaces || []).find(s => s.handle === nu.assistant.space) || (r.spaces || [])[0] || { name: '', assistants: [] };
+  const pmsAiFor = (r, nu, what) => (r.spaces || []).length > 1 ? Hx('SayFor2dsa', "{} for {}", esc(what), '<b>' + esc(pmsAiAt(r, nu).name) + '</b>') : esc(what);
+  const pmsAiNow = (r, nu, h) => nu.assistant.on ? Hx('SayAnswers84mt', "{} answers {}", '<b>' + esc(nu.assistant.name) + '</b>', pmsAiFor(r, nu, r.app === 'whatsapp' ? Tx('SayWhatsAppMessages1lnm', "{WhatsApp} {messages}") : nu.texts.on && nu.calls.on ? Tx('SayTextsAndCallsNobodyPicksUp3gxy', "texts, and calls nobody picks up") : nu.texts.on ? Tx('SayTexts5bph', "texts") : Tx('SayCallsNobodyPicksUp086g', "calls nobody picks up"))) + ' <button type="button" class="u" data-pmsaiset="' + h + '" data-number="' + esc(nu.number) + '">' + Hx('SayChange', "Change") + '</button>'
     : pmsLineIn(r, nu) ? '' : Hx('SayItAnswersWhatIsAnsweredOnMenchSwitchThatOnFi0ruw', "it answers what is answered on {Mench}: switch that on first");
   const pmsLines = c => {
     const r = pmsNums.get(c.handle.toLowerCase()), h = esc(c.handle);
@@ -62,29 +65,33 @@
   }
   // the window that sets who answers a number by itself, Genie AI or one of the member's custom agents, with what whoever writes to it may be told
   const pmsAiSays = (a, space) => a.genie ? (!a.model ? icon('triangle-exclamation') + ' ' + Hx('SayNoneOfYourAIModelsAnswersForGenieAIConnectOn22o7', "None of your {AI models} answers for {Genie AI}: connect one first, or turn {Genie Guest Replies} on in {AI Settings}.") : Hx('SayAnswersWithTheSkillsOfWithYourOwnKeyAt59z9', "Answers with the {skills} of {}, with your own key at {}.", '<b>' + esc(space || '') + '</b>', '<b>' + esc(a.model) + '</b>')
-      + ' ' + (a.told === 1 ? Hx('Say1SkillAndWhatYourConnectionsHoldOfItsHomesAn7qd1', "1 {skill}, and what your {connections} hold of its homes and stays.") : Hx('SaySkillsAndWhatYourConnectionsHoldOfItsHomesAn5a30', "{} {skills}, and what your {connections} hold of its homes and stays.", n(a.told)))) : '<b>' + esc(a.name) + '</b>' + (a.about ? ': ' + esc(a.about) : '') + '<br>'
+      + ' ' + (!a.homes ? icon('triangle-exclamation') + ' ' + Hx('SayGenieAIIsOnForNoHomeThereItWouldKnowNoHomeNo0umx', "{Genie AI} is on for no home there: it would know no home, no {guest} and no {skill}.") : a.told === 1 ? Hx('Say1SkillAndWhatYourConnectionsHoldOfItsHomesAn7qd1', "1 {skill}, and what your {connections} hold of its homes and stays.") : Hx('SaySkillsAndWhatYourConnectionsHoldOfItsHomesAn5a30', "{} {skills}, and what your {connections} hold of its homes and stays.", n(a.told)))) : '<b>' + esc(a.name) + '</b>' + (a.about ? ': ' + esc(a.about) : '') + '<br>'
     + (!a.model ? icon('triangle-exclamation') + ' ' + Hx('SayNoneOfYourAIModelsAnswersAsItConnectOneFirst7ka1', "None of your {AI models} answers as it: connect one first.") : Hx('SayAnswersAsItWithYourOwnKey7v8l', "{} answers as it, with your own key.", '<b>' + esc(a.model) + '</b>')) + ' '
     + (a.told ? a.told === 1 ? Hx('SayItIsTold1Skill7mpw', "It is told 1 {skill}.") : Hx('SayItIsToldSkills147p', "It is told {} {skills}.", n(a.told)) : Hx('SayItIsToldNoSkillYet5wo9', "It is told no {skill} yet."))
     + (a.skills > a.told ? ' ' + (a.skills - a.told === 1 ? Hx('Say1MoreIsKeptToYouOrToOtherSpacesItIsNotToldTo2fyg', "1 more is kept to you or to other {spaces}: it is not told to people who write here.") : Hx('SayMoreAreKeptToYouOrToOtherSpacesTheyAreNotTol8ea0', "{} more are kept to you or to other {spaces}: they are not told to people who write here.", n(a.skills - a.told))) : '');
+  const pmsAiPicks = (agents, now) => agents.map(a => '<option value="' + esc(a.handle) + '"' + (a === now ? ' selected' : '') + '>' + esc(a.name) + '</option>').join('');
   function pmsAiOpen(handle, number) {
-    const r = pmsNums.get(handle.toLowerCase()) || {}, agents = r.assistants || [], nu = pmsLineOf(handle, number), wa = r.app === 'whatsapp'; if (!nu) return;
-    const now = agents.find(a => a.handle === nu.assistant.agent) || agents[0], open = '<a class="btn line" href="' + urlOf('customagents') + '">' + esc(W('CustomAgents')) + '</a>';
+    const r = pmsNums.get(handle.toLowerCase()) || {}, nu = pmsLineOf(handle, number), wa = r.app === 'whatsapp'; if (!nu) return;
+    const at = pmsAiAt(r, nu), agents = at.assistants, now = agents.find(a => a.handle === nu.assistant.agent) || agents[0], open = '<a class="btn line" href="' + urlOf('customagents') + '">' + esc(W('CustomAgents')) + '</a>';
     dialog(W('PMSAssistant') + ': ' + number, pic('PMSAssistant', 'robot'), (!now ? '<p>' + Hx('SayYouHaveNoAgentYetMakeOneFirstANameWhatItIsFo6fxz', "You have no {agent} yet. Make one first: a name, what it is for, and the {skills} that say how it answers and what it knows.") + '</p><div class="dlgbtns"><button type="button" class="btn line" data-close>' + esc(W('Back')) + '</button>' + open + '</div>'
-        : fl('pmsaiagent', Tx('SayAnsweredBy', "Answered by"), '<select class="field" id="pmsaiagent" name="agent">' + agents.map(a => '<option value="' + esc(a.handle) + '"' + (a === now ? ' selected' : '') + '>' + esc(a.name) + '</option>').join('') + '</select>', '<span id="pmsaisays">' + pmsAiSays(now, r.space) + '</span>')
+        : (r.spaces.length > 1 ? fl('pmsaispace', Tx('SayItAnswersFor', "It answers for"), '<select class="field" id="pmsaispace" name="space">' + r.spaces.map(s => '<option value="' + esc(s.handle) + '"' + (s === at ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select>', Hx('SayThisConnectionServesMoreThanOneSpaceTheAssis0i14', "This {connection} serves more than one {space}. The assistant says that it is the one of this {space}, and knows its homes, its {skills} and its {guests} alone.")) : '')
+          + fl('pmsaiagent', Tx('SayAnsweredBy', "Answered by"), '<select class="field" id="pmsaiagent" name="agent">' + pmsAiPicks(agents, now) + '</select>', '<span id="pmsaisays">' + pmsAiSays(now, at.name) + '</span>')
           + '<ul class="hint pmsai"><li>' + (wa ? Hx('SayItAnswersWhoeverWritesAndSaysFirstThatItIsAM5bgd', "It answers whoever writes, and says first that it is a machine. It writes to nobody first.") : Hx('SayItAnswersTextsAndCallsOnceYourOwnPhoneRangAn65vz', "It answers texts, and calls once your own phone rang and nobody took it. It says first that it is a machine. It writes to nobody first, and calls nobody.")) + '</li>'
           + '<li>' + Hx('SayItKnowsAGuestByTheirNumberWhichHomeAndWhichD82o5', "It knows {a guest} by their number: which home and which days. How to get in, the address and what was paid wait for the code of their {reservation}.") + (wa ? '' : ' ' + Hx('SayOnACallItSaysNoneOfTheseAloudItSendsThemByTe3k3t', "On a call it says none of these aloud: it sends them by text.")) + '</li>'
           + '<li>' + Hx('SayOnceOneOfYouWritesInAConversationItIsSilentT2xeq', "Once one of you writes in {a conversation}, it is silent there until you give it back. Money, a complaint and danger it passes on to you.") + '</li></ul>'
           + dlgEnd(W('Save'))), { pmsaiform: handle, number });
   }
-  document.addEventListener('change', e => { const s = e.target, f = s.id === 'pmsaiagent' && s.closest('form[data-pmsaiform]'); if (!f) return;
-    const r = pmsNums.get(f.dataset.pmsaiform.toLowerCase()) || {}, a = (r.assistants || []).find(x => x.handle === s.value); if (a) $('pmsaisays').innerHTML = pmsAiSays(a, r.space); });
+  document.addEventListener('change', e => { const s = e.target, f = (s.id === 'pmsaiagent' || s.id === 'pmsaispace') && s.closest('form[data-pmsaiform]'); if (!f) return;
+    const r = pmsNums.get(f.dataset.pmsaiform.toLowerCase()) || {}, at = (r.spaces || []).find(x => !f.space || x.handle === f.space.value) || { assistants: [] }, a = at.assistants.find(x => x.handle === f.agent.value) || at.assistants[0]; if (!a) return;
+    if (s.id === 'pmsaispace') f.agent.innerHTML = pmsAiPicks(at.assistants, a);
+    $('pmsaisays').innerHTML = pmsAiSays(a, at.name); });
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches || !(f.matches('form[data-pmsaiform]') || f.matches('form[data-pmscallsto]'))) return;
     e.preventDefault();
     const btn = f.querySelector('button[type=submit]'); if (btn.disabled) return;
     sayIn(f, ''); btn.disabled = true;
     const bad = f.matches('form[data-pmsaiform]')
-      ? await pmsLineSet({ connection: f.dataset.pmsaiform, number: f.dataset.number, what: 'assistant', on: true, agent: f.agent.value }, Tx('SayTheAssistantAnswers3rj9', "The assistant answers {}", f.dataset.number))
+      ? await pmsLineSet({ connection: f.dataset.pmsaiform, number: f.dataset.number, what: 'assistant', on: true, agent: f.agent.value, ...(f.space ? { space: f.space.value } : {}) }, Tx('SayTheAssistantAnswers3rj9', "The assistant answers {}", f.dataset.number))
       : await pmsLineSet({ connection: f.dataset.pmscallsto, number: f.dataset.number, what: 'calls', on: true, to: f.to.value.trim(), confirmed: true }, Tx('SayCallsToAreAnsweredOnMench00am', "Calls to {} are answered on {Mench}", f.dataset.number));
     btn.disabled = false;
     if (bad) return sayIn(f, bad);

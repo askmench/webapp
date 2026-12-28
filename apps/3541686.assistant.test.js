@@ -7,19 +7,19 @@ const Assistant = require('./3541686.assistant');
 require('../skills').stub();                                   // what a model is told is on the ledger; here each skill is the bare list of what it holds
 require('../skills').put('KnowWhatLetsSomebodyIn', 'lets somebody in: code/codes, wifi, lock box*');
 const OUR = '+16045550100', THEM = '+16475550111', PHONE = '+16045550142', TOKEN = 'c'.repeat(48), NOW = Date.parse('2026-12-28T20:00:00Z');
-const NAMES = { 77: 'Atlas Stays', 4242: 'claude-x', 900: 'Front Desk', 500: 'Genie AI', 2: 'Mate' }, HANDLES = { 4242: 'ClaudeX', 500: 'GenieAI', 501: 'AssistantSteppedBack', 1: 'Shervin', 2: 'Mate' };
+const NAMES = { 77: 'Atlas Stays', 78: 'The Site', 4242: 'claude-x', 900: 'Front Desk', 500: 'Genie AI', 2: 'Mate' }, HANDLES = { 4242: 'ClaudeX', 500: 'GenieAI', 501: 'AssistantSteppedBack', 1: 'Shervin', 2: 'Mate' };
 require('../born').idsOf = async (q, list) => Object.fromEntries(list.filter(h => h === 'AssistantSteppedBack').map(h => [h.toLowerCase(), 501]));
 
-function world({ line = { sms: 1, voice: 1, voiceTo: PHONE, ai: 1, agent: 500 }, stays = [], says = ['{"reply":"Yes."}'], perm = 'write', held = false, turn = { since: 0, person: 0 }, slow = 0 } = {}) {
+function world({ serves = [77], line = { sms: 1, voice: 1, voiceTo: PHONE, ai: 1, agent: 500 }, stays = [], says = ['{"reply":"Yes."}'], perm = 'write', held = false, turn = { since: 0, person: 0 }, slow = 0 } = {}) {
   let clock = NOW, no = 0; const w = { items: [], sent: [], wrote: [], asked: [], told: [], logs: [], timers: [], followed: [], facts: [] };
   const add = (way, text, more = {}) => w.items.push({ type: 'msg', no: ++no, way, text, via: 'Text', time: new Date(clock).toISOString(), ...more }); w.add = add;
-  const pms = { engine: { ids: async () => ({ kind: new Map([['PMSTexts', 601]]) }) }, reach: async id => (id === 11 ? { conn: { id: 11, creator: 1, company: 77 }, own: { id: 5 } } : null), permOf: async () => perm, clientFor: async () => ({ send: async x => { w.sent.push(x); return { sid: 'SM' + w.sent.length }; } }) };
+  const pms = { engine: { ids: async () => ({ kind: new Map([['PMSTexts', 601]]) }) }, reach: async id => (id === 11 ? { conn: { id: 11, creator: 1, company: serves[0], spaces: serves }, own: { id: 5 } } : null), permOf: async () => perm, clientFor: async () => ({ send: async x => { w.sent.push(x); return { sid: 'SM' + w.sent.length }; } }) };
   const inbox = { forget() {}, found: async () => ({ row: {}, intent: { hashtag: 'Shead' } }), thread: async () => ({ items: w.items.slice() }), turnOf: async () => turn };
   const ai = { modelsAmong: async ids => ids.filter(id => id === 4242).map(id => ({ id })), featureBy: async () => ({ name: 'Claude', handle: 'Claude' }),
     agents: { offered: async () => [{ id: 900, handle: 'FrontDesk', name: 'Front Desk', about: 'x', model: 'Claude', told: 1, skills: 1 }], mine: async () => [{ id: 900, handle: 'FrontDesk', name: 'Front Desk', about: 'Answers about check-in.' }], toldOutside: async (me, a) => ({ skills: a ? [{ words: 'Dogs are welcome.' }, { words: 'The door code is on the fridge.' }] : [], space: [{ words: 'Homes by the sea.' }] }) },
     converse: async (site, me, x) => { w.asked.push(x); if (slow) await new Promise(r => { w.release = r; }); const text = says.length > 1 ? says.shift() : says[0]; return text === null ? { error: 'no key' } : { text, by: { id: 4242, handle: 'ClaudeX' }, model: 'claude-x', app: { handle: 'Claude', name: 'Claude' }, lines: ['@Shervin asked'] }; } };
   const portfolio = { genieTells: async () => [{ key: 'CheckInDate', name: 'Check-in Date' }, { key: 'CheckOutDate', name: 'Check-out Date' }], staysBy: async (me, at) => { w.lookedFor = at; return typeof stays === 'function' ? stays(at) : stays; }, genieFacts: async (me, x) => { w.facts.push(x); return { today: '2026-12-28', listing: { id: 9, h: 'L1', t: 'Sea View', live: true, facts: [] }, stay: x.reservation ? { id: 8, h: x.reservation, facts: [['Door Code', '4321']] } : null }; } };
-  const genie = { entities: async () => ({ app: 500 }), place: async () => ({ id: 77, conns: new Set([21]), listings: [{ id: 9 }], runners: new Set([1]) }), tellsFor: async () => [], factsFor: async (me, p, f) => 'Home: Sea View ' + (f.stay ? f.stay.facts.map(x => x.join(': ')).join(', ') : ''),
+  const genie = { entities: async () => ({ app: 500 }), place: async (me, space) => (space === 77 ? { id: 77, conns: new Set([21]), listings: [{ id: 9 }], runners: new Set([1]) } : null), tellsFor: async () => [], factsFor: async (me, p, f) => 'Home: Sea View ' + (f.stay ? f.stay.facts.map(x => x.join(': ')).join(', ') : ''),
     skillsFor: async (me, p, facts, asked, { may }) => { const all = ['Check-in is at 3 pm.', 'The wifi password is sun123.'].filter(may); return { text: all.join(' / '), kept: 2 - all.length }; } };
   const q = async (sql, args) => /u\.handle = ANY/.test(sql) ? args[0].map(h => ({ id: Number(Object.keys(HANDLES).find(k => HANDLES[k] === h)) || 43, handle: h })) : /FROM mench\.entities u WHERE u\.id/.test(sql) ? [].concat(args[0]).map(id => ({ id, handle: HANDLES[id] || 'E' + id, name: NAMES[id] || '', cover: '' })) : [];
   const later = (fn, ms) => { const t = { fn, ms, off: false }; w.timers.push(t); return t; };
@@ -49,6 +49,12 @@ test('whoever is not known is told no skill that says how to get in; by their nu
   await w.text('My code is HMABC12345'); const then = w.asked[1].system;
   assert.ok(then.includes('proved = true') && then.includes('4321') && then.includes('sun123') && !then.includes('withheld')); assert.deepStrictEqual(w.facts[1], { reservation: 'S1', tells: [] }); assert.deepStrictEqual([...w.lookedFor.conns], [21], 'among the bookings of its own space alone');
   const nobody = world(); await nobody.text('Where is my booking?'); assert.ok(nobody.asked[0].system.includes('stranger = true') && !nobody.asked[0].system.includes('sun123')); assert.strictEqual(nobody.facts.length, 0);
+});
+test('a connection the site sends through as well: its number answers for the space that has homes, unless its member chose another', async () => {
+  const w = world({ serves: [78, 77], stays: bookings }); await w.text('Hi'); assert.ok(w.sent[0].body.startsWith('This is the automated assistant of Atlas Stays.')); assert.ok(w.asked[0].system.includes('home = Sea View'), 'and knows its guests');
+  const chosen = world({ serves: [78, 77], stays: bookings, line: { sms: 1, ai: 1, agent: 500, space: 78 } }); await chosen.text('Hi'); assert.ok(chosen.sent[0].body.startsWith('This is the automated assistant of The Site.')); assert.ok(!chosen.asked[0].system.includes('Sea View'), 'and nothing of a space it does not answer for');
+  const gone = world({ serves: [77], line: { sms: 1, ai: 1, agent: 500, space: 78 } }); await gone.text('Hi'); assert.ok(gone.sent[0].body.startsWith('This is the automated assistant of Atlas Stays.'), 'one its connection serves no more is not answered for');
+  assert.deepStrictEqual([w.a.serves({ creator: 1, company: 1, spaces: [1] }), w.a.serves({ creator: 1, company: 1, spaces: [1, 77] })], [[1], [77]]);
 });
 test('one of its member\'s agents answers with its own skills, under the same rule', async () => {
   const w = world({ line: { sms: 1, ai: 1, agent: 900 } }); await w.text('Dogs?');

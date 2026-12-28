@@ -85,7 +85,6 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   // What a connection's member said it may do with a kind, and what that kind is called on the ledger.
   const reads = p => p === 'read' || p === 'write';
   const called = async born => { const id = (await engine.ids()).kind.get(born), [u] = id ? await mench.entities(q, { id }, 'name, handle') : []; return (u && (u.name || u.handle)) || born; };
-  const called$ = async id => { const [u] = id ? await mench.entities(q, { id }, 'name, handle') : []; return (u && (u.name || u.handle)) || ''; };
   const maySend = async (connId, born) => { if ((await pms.permOf(connId, born)) !== 'write') throw new Say(Sx('SayThisConnectionReadsAndDoesNotSendInConnector9ytj', "This {connection} reads and does not send. In {Connectors}, give it {Read and write} for {} first", await called(born))); };
   const ask = async work => { try { return await work(); } catch (e) { if (e instanceof PmsError) throw said(e); throw e; } };
 
@@ -308,15 +307,18 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     const st = await keptOf(conn.id), client = await ask(() => pms.clientFor(conn.id)), kind = threadKind(driver), said = await pms.permOf(conn.id, kind);
     // what its member gave it: to switch a number over (its numbers, read and write), to write what arrives (its texts or chats, read), to send (read and write)
     const out = { ok: true, connection: conn.handle, app: driver, may: { switch: (await pms.permOf(conn.id, 'PhoneNumbers')) === 'write', read: reads(said), send: said === 'write' }, kind: await called(kind), numbers: [] };
-    const who = await assistant.offered(me, conn.company), answers = (l, here) => { const a = who.find(x => x.id === N(l.agent)); return { on: !!l.ai && here && !!a, agent: a ? a.handle : '', name: a ? a.name : '' }; };
-    out.assistants = who.map(({ id, ...a }) => a); out.space = await called$(conn.company);
+    // the spaces the connection serves, each with who can answer for it; a number answers for one of them
+    const all = assistant.serves(conn), said$ = new Map((all.length ? await mench.entities(q, { id: all }, `id, handle, name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), u])), who = new Map();
+    for (const id of all.filter(x => said$.has(x))) who.set(id, await assistant.offered(me, id));
+    out.spaces = [...who].map(([id, list]) => ({ handle: said$.get(id).handle, name: said$.get(id).name || said$.get(id).handle, cover: said$.get(id).cover, assistants: list.map(({ id: _, ...a }) => a) }));
+    const answers = async (l, here) => { const space = await assistant.answersFor(conn, l), a = (who.get(space) || []).find(x => x.id === N(l.agent)); return { on: !!l.ai && here && !!a, agent: a ? a.handle : '', name: a ? a.name : '', space: said$.has(space) ? said$.get(space).handle : '' }; };
     if (driver === 'twilio') {
       for (const n of await ask(() => client.numbers(true))) {
         const rec = T.number(n); if (!rec) continue;
         const l = lineOf(st, rec.id), can = n.capabilities || {}, yes = v => v === true || v === 'true', textsHere = isOurs(n.sms_url) && !n.sms_application_sid, callsHere = isOurs(n.voice_url) && !n.voice_application_sid && !n.trunk_sid;
         out.numbers.push({ number: rec.id, name: rec.name, texts: { can: yes(can.sms), on: !!l.sms && textsHere, goes: textsHere ? '' : rec.fields.TextsGoTo || '' },
           calls: { can: yes(can.voice), on: !!l.voice && callsHere, to: l.voiceTo || '', goes: callsHere ? '' : rec.fields.CallsGoTo || '', trunk: !!n.trunk_sid },
-          assistant: answers(l, (!!l.sms && textsHere) || (!!l.voice && callsHere)) });
+          assistant: await answers(l, (!!l.sms && textsHere) || (!!l.voice && callsHere)) });
       }
       return out;
     }
@@ -331,11 +333,11 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       const elsewhere = !!hook && !!hook.own && !isOurs(hook.own), here = !!l.wa && !elsewhere;
       out.numbers.push({ number: rec.id, name: rec.name, quality: rec.fields.QualityRating || '', status: rec.fields.NumberStatus || '',
         chats: { can: true, on: here, goes: here ? '' : hook ? T.hostOf(hook.own || hook.account || hook.app) : '', own: elsewhere },
-        assistant: answers(l, here) });
+        assistant: await answers(l, here) });
     }
     return out;
   }
-  // Switch something of one number. body: { connection, number, what: 'texts' | 'calls' | 'chats' | 'assistant', on, confirmed, to, agent }
+  // Switch something of one number. body: { connection, number, what: 'texts' | 'calls' | 'chats' | 'assistant', on, confirmed, to, agent, space (which of the spaces its connection serves the number answers for) }
   async function line(site, me, body) {
     person(me);
     const { conn, own } = await pms.mine(me, body.connection), driver = wiredOf(conn), number = String(body.number || '').replace(/\s+/g, ''), what = String(body.what || ''), on = body.on !== false;
@@ -355,12 +357,14 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       const st = await keptOf(conn.id), l = lineOf(st, number);
       if (!on) { if (st && st.n[number]) { st.n[number] = { ...st.n[number], ai: 0 }; await keep(own, me.id, conn.id, st); moved(); } return { ok: true, connection: conn.handle, number, what, on: false }; }
       if (!(driver === 'whatsapp' ? l.wa : l.sms || l.voice)) throw new Say(Sx('SaySwitchTheNumberOverToMenchFirstTheAssistantA5p52', "Switch the number over to {Mench} first: the assistant answers what arrives here"));
-      const want = String(body.agent || '').replace(/^@/, '').toLowerCase(), who = (await assistant.offered(me, conn.company)).find(a => a.handle.toLowerCase() === want);
+      const plain = v => String(v || '').replace(/^@/, '').toLowerCase(), all = assistant.serves(conn), [at] = body.space ? await mench.entities(q, { id: all, named: plain(body.space) }, 'id') : [], space = body.space ? N((at || {}).id) : await assistant.answersFor(conn, l);
+      if (!space) throw new Say(Sx('SayThisConnectionDoesNotServeThatSpace', "This {connection} does not serve that {space}"));
+      const want = plain(body.agent), who = (await assistant.offered(me, space)).find(a => a.handle.toLowerCase() === want);
       if (!who) throw new Say(Sx('SayChooseWhichOfYourAgentsAnswers', "Choose which of your {agents} answers"));
       if (!who.model) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstUnderAIMo093c', "Connect {an AI model} with your own key first, under {AI Models}: the assistant answers with it"));
       if (!who.genie && !who.about.trim() && !who.told) throw new Say(Sx('SaySayFirstWhatThisAgentIsForOrGiveItASkillThat6v21', "Say first what this {agent} is for, or give it {a skill} that everyone may read or that is kept to the {space} of this number"));
       const { app: _app, about: _about, ...rest } = st.n[number];
-      st.n[number] = { ...rest, ai: 1, agent: who.id };
+      st.n[number] = { ...rest, ai: 1, agent: who.id, space };
       await keep(own, me.id, conn.id, st); moved();
       log('[msg] member ' + me.id + ' switched the assistant on for a number of connection ' + conn.id + ', answered by @' + who.handle);
       return { ok: true, connection: conn.handle, number, what, on: true, agent: who.handle };
@@ -475,7 +479,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       return TWIML('');
     }
     // whoever picks up hears first what it is, and presses a key to take it (asked on their side of the call, while the caller still hears it ring)
-    if (part === 'screen') { const [co] = await mench.entities(q, { id: r.conn.company }, 'name, handle'), name = (co && (co.name || co.handle)) || ''; return TWIML(T.key(hookAt(token, 'take'), query && query.danger ? Sx('SayUrgentSomebodyOnThePhoneForSaysThereIsDanger5n2p', "Urgent. Somebody on the phone for {} says there is danger. Press any key to take the call.", name) : Sx('SayACallForPressAnyKeyToTakeIt233i', "A call for {}. Press any key to take it.", name))); }
+    if (part === 'screen') { const of = assistant.serves(r.conn), [co] = await mench.entities(q, { id: of.includes(N(query && query.for)) ? N(query.for) : of[0] || 0 }, 'name, handle'), name = (co && (co.name || co.handle)) || ''; return TWIML(T.key(hookAt(token, 'take'), query && query.danger ? Sx('SayUrgentSomebodyOnThePhoneForSaysThereIsDanger5n2p', "Urgent. Somebody on the phone for {} says there is danger. Press any key to take the call.", name) : Sx('SayACallForPressAnyKeyToTakeIt233i', "A call for {}. Press any key to take it.", name))); }
     if (part === 'take') return TWIML('');
     const l = lineOf(st, our), sid = String(P.CallSid || ''), ears = assistant.calls(l), over = ENDED.has(String(P.CallStatus || ''));      // (over: whoever called has hung up)
     if (part === 'talk') return TWIML(await assistant.talk(connId, token, our, their, sid, String(P.SpeechResult || ''), query || {}, over));
@@ -483,7 +487,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     if (part === 'voice') {
       // passed on to the phone its member gave, which is shown who is calling; told in the thread when it has ended (dial, below)
       if (!l.voice || !realPhone(l.voiceTo)) return TWIML(T.say(Sx('SayThisNumberCannotTakeCallsRightNowPleaseSendA8mg0', "This number cannot take calls right now. Please send a text {message} instead.")) + T.hangup());
-      return TWIML(T.ring(l.voiceTo, { to: hookAt(token, 'dial'), screen: ears ? hookAt(token, 'screen') : '', seconds: RINGS.seconds }));
+      return TWIML(T.ring(l.voiceTo, { to: hookAt(token, 'dial'), screen: ears ? hookAt(token, 'screen') + '?for=' + (await assistant.answersFor(r.conn, l)) : '', seconds: RINGS.seconds }));
     }
     // dial: how the passing on came out. (whoever picked up and pressed no key was connected to nobody: Twilio says so beside the status)
     const how = String(P.DialCallStatus || ''), took = P.DialBridged === undefined ? how === 'completed' || how === 'answered' : P.DialBridged === 'true', secs = N(P.DialCallDuration) || 0, again = !!(query && query.again);
