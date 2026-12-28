@@ -5,7 +5,7 @@ const mench = require('../ledger');
 const often = require('../often');
 const together = require('../together');
 const crypto = require('crypto');
-const born = require('../born'), pub = require('../publish'), siteKey = require('../sitekey');
+const born = require('../born'), pub = require('../publish'), siteKey = require('../sitekey'), { made } = require('../memory');
 const Sx = require('../say');
 
 const MAY = require('../numbers')({ codes: 'SignInCodesAnHour', apart: ['SecondsBetweenSignInCodes', 1000], codesHere: 'SignInCodesFromOneAddress', tries: 'TriesOfASignInCode',
@@ -70,7 +70,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
       if (DEV) console.log('[dev] sign-in code for member ' + who.id + ' by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
     } else {
       field = fresh.field; to = fresh.text;
-      if (field === PHONE && !mayText(to)) { console.log('[sign-in] a text to a new number was held back: too many to its country or range this hour'); return nowhere(); }
+      if (field === PHONE && !(await mayText(to))) { log('[sign-in] a text to a new number was held back: too many to its country or range this hour, or none goes there'); return nowhere(); }
       if (!mayInvite(ip, field === PHONE)) return { ok: false, error: Sx('SayPleaseWaitALittleBeforeAskingForAnotherCode', "Please wait a little before asking for another code") };
       if (DEV) console.log('[dev] sign-up code by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
     }
@@ -86,16 +86,17 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
     return from ? { ...r, from } : r;
   }
   // Texts to numbers that are not members' yet, by where they go. Outside North America: 6 an hour to one country (the
-  // first three digits), 3 an hour to one range (the first six). North America: 30 and 6. SMS_COUNTRIES, when set, lists
-  // the only calling codes new numbers are texted at ("1,44,61"); SMS_BLOCK lists prefixes that are never texted.
+  // first three digits), 3 an hour to one range (the first six). North America: 30 and 6. Which numbers get one at all is said on
+  // the ledger, by how they begin, as the value of what stands in two lists ("1", "44, 61", "371 90"): with anything under
+  // @CountriesThatGetTexts only the numbers of the countries there, and never one that begins as @NumbersThatGetNoTexts says.
   const texted = often();
-  const codesIn = text => String(text || '').split(/[^0-9]+/).filter(Boolean);
-  const SMS_ONLY = codesIn(process.env.SMS_COUNTRIES), SMS_BLOCK = codesIn(process.env.SMS_BLOCK);
-  function mayText(to) {
-    const d = String(to).replace(/\D/g, ''), home = d.startsWith('1');
-    if (!/^\+\d{8,15}$/.test(to)) return false;
-    if (SMS_ONLY.length && !SMS_ONLY.some(c => d.startsWith(c))) return false;
-    if (SMS_BLOCK.some(c => d.startsWith(c))) return false;
+  const textsGo = () => made('which new numbers get a text', async () => {
+    const ids = await born.idsOf(q, ['CountriesThatGetTexts', 'NumbersThatGetNoTexts']), begins = async list => (list ? (await mench.links(q, { entity_in: list, entity_out: mench.SOME, type: pub.INCLUDE, alone: true }, 'l.value')).map(r => String(r.value || '').split(',').map(v => v.replace(/\D/g, '')).filter(Boolean)) : []);
+    const only = await begins(ids.countriesthatgettexts); return { only: only.length ? only.flat() : null, never: (await begins(ids.numbersthatgetnotexts)).flat() };
+  });
+  async function mayText(to) {
+    const d = String(to).replace(/\D/g, ''), home = d.startsWith('1'), { only, never } = await textsGo();
+    if (!/^\+\d{8,15}$/.test(to) || (only && !only.some(c => d.startsWith(c))) || never.some(c => d.startsWith(c))) return false;
     const keys = [['country ' + d.slice(0, home ? 1 : 3), home ? MAY.textsHome : MAY.textsAway], ['range ' + d.slice(0, home ? 7 : 6), home ? MAY.textsHomeRange : MAY.textsAwayRange]];
     return !keys.some(([k, most]) => texted.did(k).length >= most) && keys.every(([k]) => texted(k));
   }

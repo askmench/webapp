@@ -29,7 +29,6 @@ The live site runs on two settings, `DATABASE_URL` and `MENCH_SITE_KEY`. Everyth
 |---|---|
 | `DATABASE_URL` | The PostgreSQL database that holds the `mench` schema. Without it the server starts and serves the app, with no data. |
 | `MENCH_SITE_KEY` | The site key: 32 random bytes, in base64 (`openssl rand -base64 32`) or in hex (64 characters, with or without `0x`). It signs sessions and sign-in codes, makes the fingerprint an import finds its records by, and locks the files of limited intents. Keep a copy somewhere safe and never change it: a new key signs everyone out, stops every API key and locks those files. With no key at all on a ledger that has members the start waits; on a new ledger with `MENCH_DEV=1` it runs on a key for that run only. |
-| `SMS_COUNTRIES`, `SMS_BLOCK` | Optional. Calling codes new numbers are texted at (all, when empty), and prefixes never texted. |
 | `MENCH_DEV` | Set to `1` on your own machine to print sign-in codes instead of sending them. Ignored on Render. |
 
 A Mench of your own begins from a file of the basic entities and intents: [apps/5705313.md](apps/5705313.md).
