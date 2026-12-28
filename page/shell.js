@@ -310,6 +310,7 @@
     }    railFit(true); wholeHandle();      // on a phone, the handle that brings the whole menu up (page/wholemenu.js)
   }
   // On a site's home page its background picture or video fills the whole window, behind the menu and the page.
+  const onPicture = name => name === 'home' || name === 'geniehome';
   function backdrop(on) {
     const box = $('backdrop'), bg = SITE.background || '';
     document.body.classList.toggle('lit', on && !!bg);
@@ -321,7 +322,7 @@
       const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       box.innerHTML = /\.(mp4|webm|mov)(\?|$)/i.test(bg) ? '<video src="' + esc(bg) + (still ? '#t=0.1' : '') + '" muted loop playsinline preload="auto"' + (still ? '' : ' autoplay') + '></video>' : '<img src="' + esc(bg) + '" alt="">';
       v = box.querySelector('video');
-      box.firstChild.addEventListener('error', () => { SITE.background = ''; box.innerHTML = ''; document.body.classList.remove('lit'); if (route()[0] === 'home') render(); });   // a background that is gone
+      box.firstChild.addEventListener('error', () => { SITE.background = ''; box.innerHTML = ''; document.body.classList.remove('lit'); if (onPicture(route()[0])) render(); });   // a background that is gone
     }
     if (v && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) { if (on) v.play().catch(() => {}); else v.pause(); }
   }

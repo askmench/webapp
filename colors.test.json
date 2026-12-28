@@ -14,5 +14,10 @@
   "ColorSky": "#1d9bf0",
   "ColorPink": "#e0245e",
   "ColorNight": "#0b0f2e",
-  "ColorLit": "#8fb8ff"
+  "ColorLit": "#8fb8ff",
+  "ColorLamp": "#f0b54a, #f5c266",
+  "ColorDusk": "#2b2140, #1c1530",
+  "ColorMarble": "#f3f0f5, #191426",
+  "ColorHaze": "#8f7fa6, #a898bf",
+  "ColorPaper": "#fffdf8, #f7f3ea"
 }

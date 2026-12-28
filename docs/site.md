@@ -79,6 +79,8 @@ A site's home page is its name, its words, its background and the intents it pin
 
 A reader who asked their device for less motion gets the tree standing still.
 
+`@GenieHome` opens a site on what Genie does: one tree of intents, `#GenieFinishesTheJob`, told part by part, with something to try in each and a card to sign up on. Its intents are changed like any other, and the page says them anew. How it is drawn: `apps/7970506.md`.
+
 ## Fonts and the size of the text
 
 Three of those fields change how the site looks: `@HeaderFontStyle`, `@BodyFontStyle` and `@FontSize`, asked of a member in Discovery Design and of a site in Website Settings. What each option draws is on the ledger as well (`fonts.js`), where the earlier platform kept it:
