@@ -39,6 +39,12 @@ jobs:
           curl -fsS --retry 3 -o /tmp/mench.sql https://mench.com/fork.sql
           sed -n '1,5p' /tmp/mench.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f /tmp/mench.sql > /dev/null
+      - name: start it as a host does, where nothing stands in for what is not there
+        run: |
+          MENCH_SITE_KEY=$(head -c 32 /dev/urandom | base64) PORT=3001 node server.js > /tmp/host.log 2>&1 & SITE=$!
+          for i in $(seq 1 120); do grep -q "is listening on port" /tmp/host.log && break; sleep 1; done; sleep 3; kill $SITE
+          grep "^\[" /tmp/host.log | cut -c1-300
+          ! grep -q "not on the ledger\|holds no number" /tmp/host.log
       - name: start a site on it
         run: |
           MENCH_DEV=1 MENCH_SITE_KEY=$(head -c 32 /dev/urandom | base64) PORT=3000 nohup node server.js > /tmp/site.log 2>&1 &

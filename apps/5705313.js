@@ -90,8 +90,8 @@ const CACHES = [
 const cell = v => v === null || v === undefined ? '\\N' : String(v).replace(/\\/g, '\\\\').replace(/\t/g, '\\t').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
 const ID = require('../ids'), { NEXT, INTENT } = ID;
 // The lists a fork takes along with everything in them, by the handles they were born with: the apps of a connector group, the
-// fields of a profile a connection fills in, the tests, the menus, the words, the fonts, the prices and versions of the AI models
-const VERSIONS = /(versions|models)$/, WHOLE = new RegExp('(apps|profile|price)$|' + VERSIONS.source + '|^(pms|test|context|menus|words|ai|connectorgroups|channels|bookingchannels|timerange|optimizecontext|leftmenuwidgets|appkinds|numbersthatwait|numbersofhowmany|fontsize|bodyfontstyle|headerfontstyle|interface)');
+// fields of a profile a connection fills in, the tests, the menus, the words, the fonts, the prices and versions of the AI models, the lists of the numbers the site decides by (numbers.js)
+const VERSIONS = /(versions|models)$/, WHOLE = new RegExp('(apps|profile|price)$|' + VERSIONS.source + '|^(pms|test|context|menus|words|ai|connectorgroups|channels|bookingchannels|timerange|optimizecontext|leftmenuwidgets|appkinds|numbersthatdecide|numbersthatwait|numbersofhowmany|fontsize|bodyfontstyle|headerfontstyle|interface)');
 const COLUMNS = ['id', 'time', 'domain', 'creator', 'type', 'entity_in', 'entity_out', 'intent_in', 'intent_out', 'num', 'voids', 'value'];
 
 module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY, CONTACTS, SECRET, KINDS, LIMITS, DOMAINS = 0, GUEST = ID.GUEST, ENTITY = ID.ENTITY, privateFields, hiddenTypes, skills = () => [], sites = async () => [], email = x => x, phone = x => x, build: commit = '', log = () => {} }) => {

@@ -24,6 +24,11 @@ test('a link placed under a list drops the list, and one placed under what the l
   const w = world(); await w.kept(LIST, [900]); w.kept.changed([[101, 777]]); await w.kept(LIST, [900]); assert.strictEqual(w.asked, 1);
   w.under = [102, 101]; w.kept.changed([[900, 102]]); assert.deepStrictEqual((await w.kept(LIST, [900])).map(r => r.name), ['B', 'A']);
 });
+test('what is read of every record there ever was follows a link too, as what is read of the links of today does', async () => {
+  const EVER = 'SELECT c.entity_out AS id, (SELECT bc.value FROM mench.chains bc WHERE bc.id = u.id) AS born, c.value FROM mench.chains c JOIN mench.entities u ON u.id = c.entity_out WHERE c.entity_in = $1', BIRTH = 'SELECT u.id, (SELECT bc.value FROM mench.chains bc WHERE bc.id = u.id) AS born FROM mench.entities u WHERE u.id = $1';
+  let asked = 0; const kept = memory({ q: async () => { asked++; return []; } });
+  await kept(EVER, [900]); await kept(BIRTH, [900]); assert.strictEqual(asked, 2); kept.changed([[900, 101]]); await kept(EVER, [900]); assert.strictEqual(asked, 3, 'the value of a link under the list changed'); await kept(BIRTH, [900]); assert.strictEqual(asked, 3, 'a birth never changes');
+});
 test('an entity looked for by a handle is looked for again once something takes that handle', async () => {
   const w = world(); await w.kept(CALLED, [['tasks']]); w.kept.changed([[888, null, '@Tasks']]); await w.kept(CALLED, [['tasks']]); assert.strictEqual(w.asked, 2);
 });
