@@ -22,3 +22,139 @@ Say in one intent what the page of an app shows, and the app is there: a form pe
 Whoever may read that intent may open the app. What is filled in there is an intent of whoever wrote it, kept to the project they choose. It can be a task of somebody at once, or go to an AI model. Supplies works this way: #ShowTheSuppliesOrdered is all there is to its page.
 
 #MakeAnAppWithoutCode @AppPage
+
+## Make a connector without code
+
+An app in Connectors that cannot be connected yet is given its connector by an intent. It says where the app is asked, how a key is sent, what the app lists, and which of its names fills which field here. Mench does the rest: it asks whoever connects for the key, tries it, brings the lists in and keeps them up to date, and lets an AI model look things up.
+
+Each line begins with one of these, and what follows says the rest. The lines after a list belong to it, and so do our own fields, each with what the app calls it. Several names with a comma between them are tried one after another, and not 0 among them means that a 0 there says nothing.
+
+@HowAConnectorWorks:
+
+- **Connector Speaks To** (@ConnectorSpeaksTo): Which app a connector is for. Behind it: the app, one that stands in Connectors.
+- **It Is Asked At** (@ConnectorAddress): Where the app is asked. Behind it: an address that begins with https://. Every path that is named after it stands behind this address, and a key goes to no other.
+- **Its Key Is Sent As** (@ConnectorKey): How a key is sent. Behind it: a header, with its name, a colon and what it says, or a question mark with a name and what it says, which then stands behind every path. A field in double braces is what whoever connects is asked for.
+- **It Gives a Token At** (@ConnectorToken): Where the app gives a token for what was typed. Behind it: the path, a question mark, and the form that is sent there. The token goes with every request from then on.
+- **A Key Is Tried At** (@ConnectorTry): What is asked to see whether a key works. Behind it: a path. The two lines after it say what in the answer tells the account from others, and what it is called.
+- **It Lists** (@ConnectorList): Something the app lists. Behind it: which kind of ours its rows are, such as Listings or Guests, and the path. In double braces, from is how many rows were read before, page the number of the page, next what the last answer said of the next page, and values what our listings hold in the field a row is found by. The lines after it say how its rows are read.
+- **Its Rows Are In** (@ConnectorRows): Where in an answer the rows are. Behind it: what the app calls it, with a dot where it lies deeper. Without this line the answer itself is the list.
+- **A Row Is Known By** (@ConnectorRowID): What tells one row from every other. Behind it: what the app calls it.
+- **A Row Is Called** (@ConnectorRowName): What a row is called where it is shown before it is brought in. Behind it: what the app calls it.
+- **The Next Page Is In** (@ConnectorNext): Where an answer says the next page. Behind it: what the app calls it. It holds an address, or a word that goes into the path.
+- **Minutes Between Its Readings** (@ConnectorEvery): How long lies between two readings of a list. Behind it: how many minutes.
+- **A Row Is Found By** (@ConnectorFinds): For an app that has no listings of its own: which row is about which of ours. Behind it: the fields that hold a number here, then what the app calls that number. What the row says is written on the listing that holds it.
+- **Only For** (@ConnectorWhere): Which of our listings a list is about. Behind it: a field, and what it holds, such as a city.
+- **Where It Has No Row** (@ConnectorUnknown): What is said of a listing it was asked about and has nothing on. Behind it: a field, and the words that are written there.
+- **An AI Model May Look Up** (@ConnectorLookUp): What an AI model may look up there. Behind it: a path, then in a few words what it finds, and what each name in double braces stands for. A question mark after a name says that it may be left out.
+- **To Have a Key** (@ConnectorStep): What whoever connects does to have a key. Behind it: one step. A line for each, in their order.
+- **A Row Is About** (@ConnectorRowOf): For an app that prices the listings of a PMS: which of them a row is about. Behind it: what the app calls the PMS, a comma, and what it calls the number the listing has there. Nothing new is made of such a row: what it says is written on that listing.
+- **Requests a Minute** (@ConnectorAMinute): How often the app is asked. Behind it: how many requests a minute at most.
+
+- It need not be written by hand. Once a request in Connectors is approved, Claude Code writes it, and it is looked at before a key goes anywhere: #BuildEachConnectorThatWasApproved.
+- It only reads. Nothing is changed at an app by a connector made this way.
+- It counts where somebody who may approve connectors wrote it and was the last to change it, on the site itself. Nobody else says where a key is sent.
+- A key goes to the address it names, and to no other. Where that address is changed, everyone who gave a key is asked for it again before it goes there.
+- What in it cannot work is said as it is saved, and the connector goes on as it was until then.
+
+@Connectors:
+
+- **PMS** (@PMSConnectors): The property management systems Connectors lists, in order. Guesty is the first it can connect.
+- **Connections** (@Connections): Every connection a member made to a PMS. A connection is an entity: what it imports is written as that entity, so every data point says where it came from.
+- **PMS Credentials** (@PMSCredentials): The fields a PMS asks for when it is connected. Each PMS lists the ones it needs, and what a member enters is kept locked, as a private value.
+- **PMS Objects** (@PMSObjects): The kinds of things a PMS holds, in the order they are read.
+- **Connect** (@PMSConnect): Connect a PMS: its credentials are tried with the PMS, then kept on Mench as private values.
+- **Preview** (@PMSPreview): Count what a connection holds, and which fields it fills, without writing anything.
+- **Remove Connection** (@RemoveConnection): Take a connection away. What it imported stays on Mench.
+- **Import** (@PMSImport): Bring in what is ticked in a preview, in full. What is there already is left as it is, and only what changed is written.
+- **In Sync** (@InSync): A connection that is in sync: what its app holds was read, and is kept in step by itself. Its icon stands beside the connection in Connections.
+- **Stop Import** (@StopImport): Stop an import where it stands. What it wrote stays, and the next import goes on from there.
+- **Last synced or used** (@LastSyncedOrUsed): When a connection was last synced or used. Its clock stands on the line of Live Connections in Connectors, over the times, and says its name where the pointer rests. Each time is as short as it can be said (38m, 23h); the pointer on one says the whole of it: synced 38 minutes ago, used 23 hours ago.
+- **PMS Running** (@PMSRunning): An import that is under way: kept on the connection until it ends, so a server that restarts goes on with it.
+- **PMS Import Reports** (@PMSImportReports): What each import of a connection brought in: kept on the connection, newest last.
+- **Update** (@PMSUpdate): Bring in what changed in the PMS since the last import, for the same kinds, without a preview. A run with nothing changed writes nothing.
+- **Company** (@PMSCompanyOf): The company a PMS connection imports for. The connection is placed under that company, and everything it brings in is placed under the connection, so the members of the company read it too. It is chosen before the first import and kept.
+- **Change Prices** (@PMSChangePrices): Ask a pricing tool what it holds for a listing right now, and change its base, minimum and maximum price there. Nothing is sent until an administrator has read the change, old beside new, and confirmed it.
+- **Price Changes** (@PMSPriceChanges): Every change to a listing's prices that an administrator approved and Mench sent to its pricing tool. Each is a link from here to the listing, written by the administrator who approved it; its value says what changed.
+- **Why It Was Changed** (@PMSWhyChanged): The line somebody gave for changing a reservation, or for closing nights of a listing. It is kept with what they changed.
+- **What the App Said of a Change** (@PMSSaidOfAChange): What a connected app said when it did not take a change, or did not answer. It stands beside the change, and goes with it.
+- **What the App Holds Instead** (@PMSHoldsInstead): What a connected app holds in a field that was changed there too, before the change made on Mench was sent. It stands beside the change until whoever made it says which of the two stands.
+- **What It Was Before a Change** (@PMSChangedFrom): What stood in a field as a member changed it on Mench: a link from here to the thing, beside the change. It names the field, and then says what was there.
+- **Changes** (@PMSChanges): Every change a member made on Mench to something a connection keeps. Each is a link from here to the thing changed, written by the member who changed it. Each value has a link of its own. It says how it stands (it waits to be sent, was taken, was not taken, or asks which of two values stands), then the connection, the field, and what it is to be.
+- **Live Updates** (@LiveUpdates): The address a PMS calls the moment something changes there, so the change is read and written here at once. Kept on the connection, with the key its calls are signed with: a private value, and locked. Its member switches it on and off.
+- **Conversation Done** (@PMSConversationDone): A conversation, an email thread or a review that a person has dealt with. Its first intent references this entity, and taking the reference away makes it pending again. Only a person sets it, in Messages: never an AI, and never anything that runs by itself.
+- **How Far Back** (@PMSHowFarBack): How far back a mailbox was read from when it was connected, said by the member who connected it: the number of the link that places the connection here is that many days (1, 7 or 30).
+- **Occupancy** (@PMSOccupancy): The listings your pricing tools price, read from them as they stand: how booked the next 30 days are beside their market, whether each is syncing, its tags and when it was last booked, from the least booked up, each beside the listing its PMS brought in. Read when it is opened, and never written on Mench.
+- **Connector Groups** (@ConnectorGroups): The groups of apps Connectors lists, in order. Each group is a list of apps of one kind, and the page shows one dropdown for each. Place another list here and it is a group too.
+- **Connector Permissions** (@ConnectorPermissions): What a connection does with each kind of thing its app holds, said by the member who made it. The connection is placed under one of these options once for each kind; the number of that link is the kind. Changed at any time from the connection in Connectors.
+- **Connector Requests** (@ConnectorRequests): The requests for connectors that are not built yet. The first request for an app writes a task that names it and this list, given to the site's administrators for that day: they say yes or no, and with a yes its connector is built.
+- **Approved Connectors** (@ApprovedConnectors): The apps whose connector an administrator approved to be built. An app is placed here by the administrator who chose Yes in the task that reviews its first request, and stays until its connector is built.
+- **Declined Connectors** (@DeclinedConnectors): The apps whose connector an administrator declined to have built. An app is placed here by the administrator who chose No in the task that reviews its request. The next request for it starts a new review.
+- **Answered on Mench** (@AnsweredOnMench): Which numbers of a messaging connection are answered on Mench: its texts, its calls or its chat messages come here the moment they arrive, and not to the service that took them before. Kept on the connection as a private value, with the address its service calls and what each number answered at before, so that it can be given back. Its member switches each number over and back.
+- **AI Assistant** (@PMSAssistant): Answers what comes to a number of a messaging connection: texts, WhatsApp messages, and calls nobody picks up. Genie AI answers with the skills of the project, or one of your custom agents with its own. It knows a guest by their number, and tells them how to get in only once they gave the code of their reservation. It is silent as soon as one of you answers, and writes to nobody first. Your own AI key answers, and each answer says what it took.
+- **Send** (@PMSSendMessage): Answer a thread of a messaging connection from Messages: a text through the number the thread runs through, or a chat message. Only a person signed in on the site sends one; it is written as their intent, and the thread says whether its service took it.
+- **Call** (@PMSCall): Call the person of a thread. The phone service rings your own phone first, then theirs, and shows them the number the thread runs through, never yours. The call is written in the thread when it ends.
+- **New Text** (@NewText): Write to a phone number through a number of a messaging connection. A thread with that number starts, or the one there is goes on.
+- **AI Actions** (@PMSActions): What an AI model did through a connection, at the request of the member who asked it in an intent. What it read there for an answer is an intent that references this and that only this member can read. What it proposed to change is a link from here to the connection, written by the model that proposed it; its value says what would be done, and where it stands: waiting for its member, carried out, not taken by the service, or declined. Nothing is carried out until the member who asked has read it and approved it, signed in on the site.
+- **Calls Waiting** (@PMSCallsWaiting): The calls a PMS made about records the server had not read yet when it was asked to stop: kept on the connection, a private value, and read by the server that takes over.
+- **Genie Activated** (@GenieActivated): Placed over a listing a PMS brought in, by a member who reads that listing: Genie is on for it, and for the units of a multi-unit it is placed over. A link from anyone else counts for nothing. Turned on and off in the Listings app, one listing at a time or every listing a filter shows; turning it off is confirmed in a second step.
+- **Rented Listing** (@RentedListing): Placed over a listing that is rented from its landlord, by a member who runs a project it belongs to. Its rent, its hydro, its deposit and its landlord are kept beside it.
+- **Genie Person Activated** (@GeniePersonActivated): Placed over a user, homeowner or vendor a PMS brought in, by a member who reads them: they are enrolled in Genie, to sign in and see what they are linked to: listings, reservations and messages. Every guest of a Genie listing is enrolled already. A link from anyone else counts for nothing. Turned on and off in the People app, one person at a time or everyone a filter shows; turning it off is confirmed in a second step.
+- **Inventory Items** (@InventoryItems): What members keep track of in their listings, each an entity of its own. A link from an item to a listing says how many there should be, and one from the listing to the item how many there are.
+- **Inventory Report** (@InventoryReport): A task that references it asks whoever it is given to how many of each item there are in the listing it names. Their answer references it too, with each item and its number.
+- **Apps with a Server of Their Own** (@AppServers): The apps that have an MCP server of their own, so that a member connects one by signing in there, and an AI model they ask works in it. Each link says the address, which is where the sign-in goes: only one written by the site itself, or by whoever made this Mench, counts. Before it stands how somebody gets in, as that server said when it was asked last.
+- **Proofs of Connections** (@PMSProofs): Once a day everything a connection keeps in step is read whole and compared with what Mench holds. Each is a link from here to the connection, written by it: its number is the kind that was read, and it says how many records were read and how many differed and were put right.
+- **Where a Key Is Made** (@WhereAKeyIsMade): The page of each app that makes its keys: the window that connects one opens it. Only a page written by the site itself, or by whoever made this Mench, counts, since a member is sent there.
+- **Keepers of Connections** (@PMSKeeper): Who keeps a connection that was taken over: the number of the link. Any other is kept by whoever made it. Written by the site itself as somebody takes one over, and only then.
+- **Connections Kept by Nobody** (@KeptByNobody): Whoever kept each of these is in none of its projects any more. It goes on working for as many days as @DaysAConnectionIsKeptByNobody says, and whoever runs one of its projects can take it over.
+- **Connections That Stopped** (@PMSTrouble): Each of these has not worked for a while, and somebody was asked to repair it: the link says how, since when, and what its app answered. It leaves the list once it works again.
+- **How a Connector Works** (@HowAConnectorWorks): What an intent says of a connector that has no program of its own, a line for each: which app it is for, where that is asked, how a key is sent, what it lists, and which of its names fills which field here.
+- **Connectors Being Built** (@ConnectorBuilding): The apps whose connector is being built right now, and since when. The site itself keeps this list: the oldest approval comes first, and one is built at a time.
+- **Connectors to Look At** (@ConnectorDrafted): The apps whose connector was built and waits for a yes. Behind each stands the task that asks, then what was written. Until then nobody can connect it.
+- **Connectors Not Built** (@ConnectorNotBuilt): The apps whose connector was approved and could not be built, or was looked at and not used. Behind each stands the task that asked, then why. Take one off, and it is built once more.
+
+#DescribeAConnector
+
+### See what the city says of each license, so that none ends unseen
+
+The city lists every business license for everyone, and renews that list once a day. What it says of the number a listing holds is written on that listing, and Licenses shows it: whether the license stands, its last day, and who holds it.
+
+- @ConnectorSpeaksTo @VancouverLicenses
+- @ConnectorAddress https://opendata.vancouver.ca/api/explore/v2.1/catalog/datasets/business-licences
+- @ConnectorList @Listings /records?limit=100&offset={{from}}&where=licencenumber in ("{{values}}")&order_by=licencersn
+- @ConnectorRows results
+- @ConnectorFinds @PMSBookingLicenseNumber, @PMSLicenseNumber licencenumber
+- @ConnectorWhere @PMSCity Vancouver
+- @ConnectorUnknown @CityLicenseState Not on the list
+- @ConnectorEvery 720
+- @CityLicenseState status
+- @CityLicenseUntil expireddate
+- @CityLicenseHolder businessname, businesstradename
+
+#SeeWhatTheCitySaysOfEachLicense @Connectors
+
+### Read what PriceLabs works out for each listing
+
+PriceLabs works out what each night of a listing costs. What it holds of each listing is read once an hour, and written on the listing that your PMS brought in: its base, lowest and highest price, the base it recommends, whether it sends its prices to the PMS, and when it last did.
+
+- @ConnectorSpeaksTo @PriceLabs
+- @ConnectorAddress https://api.pricelabs.co
+- @ConnectorKey X-API-Key: {{@PMSAPIKey}}
+- @ConnectorAMinute 60
+- @ConnectorList @Listings /v1/listings
+- @ConnectorRows listings
+- @ConnectorRowOf pms, id
+- @ConnectorRowName name
+- @ConnectorEvery 60
+- @PMSBasePrice base, not 0, not -1
+- @PMSMinPrice min, not 0, not -1
+- @PMSMaxPrice max, not 0, not -1
+- @PMSCurrency currency
+- @PMSRecommendedBasePrice recommended_base_price, recommended_base, recommendedBasePrice, not 0, not -1
+- @PMSPriceSync push_enabled
+- @PMSPricesPushedAt last_date_pushed
+- @PMSPricingGroup group
+- @PMSPricingSubgroup subgroup
+- @ConnectorStep Open Account Settings, then API Details
+- @ConnectorStep Press Get PriceLabs API Key, and copy it. Connect your PMS first: prices are read onto the listings it brought in.
+
+#ReadThePricesOfPriceLabs @Connectors

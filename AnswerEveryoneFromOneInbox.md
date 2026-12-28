@@ -13,7 +13,9 @@ Messages holds one conversation for each person, group, AI model, project and gu
 - Two lists say which actions make a conversation new and which only show in it: @ActionsThatCount and @ActionsOnlyShown. An administrator moves an action from one to the other.
 - Narrow the list by whom you talk with, day, property, kind, or who has it, and group it the same ways. Choose several conversations to change them at once.
 - A phone number you connected through Twilio is answered here: you write texts, and a call rings your own phone first, so nobody sees your number.
-- A WhatsApp number can be answered by an AI agent you made. It is told only what a stranger may know, and answers what came while the site was updated.
+- An assistant can answer a number by itself: texts, WhatsApp, and calls nobody picks up. Genie AI does, with the skills of your project, or an agent you made. It says that it is a machine, and writes to nobody first.
+- It knows a guest by their number: which home, and which days. How to get in, the address and what was paid wait until they gave the code of their reservation, and are never said aloud on a call.
+- Once one of you writes in a conversation, the assistant is silent there until you give it back or say it is done. What is for a person it passes on: money, a complaint, danger. Your phone tells you, if you let it.
 - Where Genie AI has an answer for a guest, it stands ready for you to change, send or set aside.
 
 #AnswerEveryoneFromOneInbox @Messages

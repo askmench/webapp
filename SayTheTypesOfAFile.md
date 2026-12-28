@@ -6,5 +6,3 @@ There is no TypeScript to build. A file that begins with `// @ts-check` is check
 To bring a file in, add the line, run it, and say what it asks for. A line the checker is wrong about is marked `// @ts-expect-error` with the reason.
 
 #SayTheTypesOfAFile @Skills @MENCH
-
-Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

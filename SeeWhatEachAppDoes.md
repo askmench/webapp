@@ -31,7 +31,7 @@ Feed has two lists: For You, and the intents of those you follow, newest first.
 
 - For You is ranked by fixed rules, with no AI model. What people liked, saved and answered counts most, and so does what the people you follow wrote or liked. Each intent says why it is there.
 - An intent counts for less as it gets older, but is never gone.
-- Only open intents that stand on their own are shown: no replies, no steps from the middle of a path, and nothing with a limit. For You and Trending leave out skills, loops, rules and tasks as well. @NotInTheFeed says which.
+- Only open intents that stand on their own are shown: no replies, no steps from the middle of a path, and nothing with a limit. For You and Trending leave out skills, loops, rules and tasks as well: they are blocked from @feed.
 - An intent you had at least half on your screen counts as seen, once in half an hour.
 
 #SeeFirstWhatYouMayLike @feed
@@ -63,7 +63,9 @@ Messages holds one conversation for each person, group, AI model, project and gu
 - Two lists say which actions make a conversation new and which only show in it: @ActionsThatCount and @ActionsOnlyShown. An administrator moves an action from one to the other.
 - Narrow the list by whom you talk with, day, property, kind, or who has it, and group it the same ways. Choose several conversations to change them at once.
 - A phone number you connected through Twilio is answered here: you write texts, and a call rings your own phone first, so nobody sees your number.
-- A WhatsApp number can be answered by an AI agent you made. It is told only what a stranger may know, and answers what came while the site was updated.
+- An assistant can answer a number by itself: texts, WhatsApp, and calls nobody picks up. Genie AI does, with the skills of your project, or an agent you made. It says that it is a machine, and writes to nobody first.
+- It knows a guest by their number: which home, and which days. How to get in, the address and what was paid wait until they gave the code of their reservation, and are never said aloud on a call.
+- Once one of you writes in a conversation, the assistant is silent there until you give it back or say it is done. What is for a person it passes on: money, a complaint, danger. Your phone tells you, if you let it.
 - Where Genie AI has an answer for a guest, it stands ready for you to change, send or set aside.
 
 #AnswerEveryoneFromOneInbox @Messages
@@ -119,6 +121,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - Whoever has a task sets its status, its dates and its project, and can hand it on. Whoever runs its project, or a project above that one, can do the same. Whoever wrote it changes its words.
 - A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is open until you shut the lock: then only you, administrators and the people it names can read it.
 - Archive what you no longer want to see, and bring it back when you need it.
+- Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.
 - Tasks is an app by itself, and the first tab of Operations.
 
 #GiveWorkAndSeeItDone @tasks
@@ -519,6 +522,7 @@ Each listing with its license, as your booking system holds it: who holds it, th
 
 - A column each for Airbnb, Vrbo and Booking.com says whether the live page shows the numbers, shows only some of them, or shows none.
 - See at one press what has no license, what expires soon, what has expired, and what guests cannot see.
+- For a home in Vancouver, the city itself says whether its license stands, its last day and who holds it. Connect City of Vancouver Licenses in Connectors: there is nothing to paste.
 - Change a number here, and it is sent to your booking system, where your connection may write. No number is kept here alone.
 
 #KeepEveryLicenseRight @Licenses
@@ -1466,22 +1470,11 @@ the account has @PMSAccountCountry: companyInformation.country, companyInformati
 
 #### Know which field of another service fills which field here, so a name it changes is one line to correct
 
-When PriceLabs, GitHub, Render, WhatsApp, Twilio, Google Calendar or Stripe hands something over.
+When GitHub, Render, WhatsApp, Twilio, Google Calendar or Stripe hands something over.
 
 Each line is one field here, and the name the service has for it. Where the service calls it otherwise one day, write its new name on the line.
 
 Several names with a comma between them are tried one after another, and the first that says something is taken. A dot goes into what a field holds, and a number there is a place in a list. Where a change is sent back to the service, it goes by the first name of the line. What Guesty calls its fields stands in #KnowWhichFieldOfGuestyIsWhich.
-
-a PriceLabs listing has @PMSBasePrice: base
-a PriceLabs listing has @PMSMinPrice: min
-a PriceLabs listing has @PMSMaxPrice: max
-a PriceLabs listing has @PMSCurrency: currency
-a PriceLabs listing has @PMSRecommendedBasePrice: recommended_base_price, recommended_base, recommendedBasePrice
-a PriceLabs listing has @PMSPriceSync: push_enabled
-a PriceLabs listing has @PMSPricesPushedAt: last_date_pushed
-a PriceLabs listing has @PMSPricesRefreshedAt: last_refreshed_at
-a PriceLabs listing has @PMSPricingGroup: group
-a PriceLabs listing has @PMSPricingSubgroup: subgroup
 
 a GitHub repository has @PMSTitle: full_name
 a GitHub repository has @PMSAbout: description
@@ -1525,7 +1518,7 @@ a Stripe account has @PMSAccountEmail: email
 a Stripe account has @PMSAccountCurrency: default_currency
 a Stripe account has @PMSAccountCountry: country
 
-#KnowWhichFieldOfAServiceIsWhich @Skills @MENCH @Connectors @PriceLabs @GitHub @Render @WhatsApp @twilio @GoogleCalendar @Stripe
+#KnowWhichFieldOfAServiceIsWhich @Skills @MENCH @Connectors @GitHub @Render @WhatsApp @twilio @GoogleCalendar @Stripe
 
 ### Read and change your Google Calendar from here
 
@@ -1663,7 +1656,7 @@ Type your email or your mobile number, and a code of six digits comes to you. Th
 - Somebody new begins the same way, and then says their name. Their entity is made from that.
 - A code lasts ten minutes and opens once.
 - An email address and a phone number belong to one entity alone.
-- Sign Out Everywhere ends every session of yours on that site, on every phone and computer, if you lost one.
+- Sign Out ends every session of yours on that site, on every phone and computer, if you lost one.
 
 #StayInControlOfYourSignIns @login
 
@@ -1938,6 +1931,19 @@ Many apps have an MCP server of their own, and @AppServers says where each is. W
 - @Loops 900
 
 #AskEachAppHowItLetsYouIn @JobAppServers
+
+#### Build each connector that was approved
+
+Once a request in Connectors is approved, its connector is built by Claude Code, which one of those who may approve connectors has connected. It reads what the maker of the app wrote for programs, and writes down how the app is asked, where a key goes and what comes in. That is a text and no code, and nobody has to publish anything for it.
+
+- The oldest approval comes first, one at a time, and no more a day than @ConnectorsBuiltADay says.
+- One that sends a key is looked at first: a task shows where the key goes, what is read and what the text says, and asks for a yes. One that is open to everyone counts at once.
+- Then whoever asked for it is emailed, and connects it.
+- What could not be built says why, and may be tried again.
+
+- @Loops 60
+
+#BuildEachConnectorThatWasApproved @JobConnectorBuilds
 
 ### Make one entity of two that are the same person
 

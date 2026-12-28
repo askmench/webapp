@@ -16,6 +16,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - Whoever has a task sets its status, its dates and its project, and can hand it on. Whoever runs its project, or a project above that one, can do the same. Whoever wrote it changes its words.
 - A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is open until you shut the lock: then only you, administrators and the people it names can read it.
 - Archive what you no longer want to see, and bring it back when you need it.
+- Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.
 - Tasks is an app by itself, and the first tab of Operations.
 
 #GiveWorkAndSeeItDone @tasks

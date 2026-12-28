@@ -176,22 +176,11 @@ the account has @PMSAccountCountry: companyInformation.country, companyInformati
 
 ### Know which field of another service fills which field here, so a name it changes is one line to correct
 
-When PriceLabs, GitHub, Render, WhatsApp, Twilio, Google Calendar or Stripe hands something over.
+When GitHub, Render, WhatsApp, Twilio, Google Calendar or Stripe hands something over.
 
 Each line is one field here, and the name the service has for it. Where the service calls it otherwise one day, write its new name on the line.
 
 Several names with a comma between them are tried one after another, and the first that says something is taken. A dot goes into what a field holds, and a number there is a place in a list. Where a change is sent back to the service, it goes by the first name of the line. What Guesty calls its fields stands in #KnowWhichFieldOfGuestyIsWhich.
-
-a PriceLabs listing has @PMSBasePrice: base
-a PriceLabs listing has @PMSMinPrice: min
-a PriceLabs listing has @PMSMaxPrice: max
-a PriceLabs listing has @PMSCurrency: currency
-a PriceLabs listing has @PMSRecommendedBasePrice: recommended_base_price, recommended_base, recommendedBasePrice
-a PriceLabs listing has @PMSPriceSync: push_enabled
-a PriceLabs listing has @PMSPricesPushedAt: last_date_pushed
-a PriceLabs listing has @PMSPricesRefreshedAt: last_refreshed_at
-a PriceLabs listing has @PMSPricingGroup: group
-a PriceLabs listing has @PMSPricingSubgroup: subgroup
 
 a GitHub repository has @PMSTitle: full_name
 a GitHub repository has @PMSAbout: description
@@ -235,7 +224,7 @@ a Stripe account has @PMSAccountEmail: email
 a Stripe account has @PMSAccountCurrency: default_currency
 a Stripe account has @PMSAccountCountry: country
 
-#KnowWhichFieldOfAServiceIsWhich @Skills @MENCH @Connectors @PriceLabs @GitHub @Render @WhatsApp @twilio @GoogleCalendar @Stripe
+#KnowWhichFieldOfAServiceIsWhich @Skills @MENCH @Connectors @GitHub @Render @WhatsApp @twilio @GoogleCalendar @Stripe
 
 ## Read and change your Google Calendar from here
 

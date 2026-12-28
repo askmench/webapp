@@ -249,8 +249,15 @@ https://mench.com/PrivacyPolicy says what Mench keeps of a person, who else sees
 
 Whenever what a page shows or does is changed.
 
-Find the part: `node pageparts.js <a name in the code>`. Edit it. A part is a run of whole statements inside one function that all parts share, so every part reads every other part's names, a `const` exists only for the lines under it in the joined order, and each line keeps the two spaces it begins with.
-A browser's error names a line of `/app.js`: `node pageparts.js <line>` says which part that is. A new part is listed in `page/order.json`.
+Find the part: `node pageparts.js <a name in the code>`. Edit it. A part is a run of whole statements at the top of the page, so a part reads the names of the others that are there, a `const` exists only for the lines under it in the joined order, and each line keeps the two spaces it begins with.
+A browser's error names a line of `/app.js` or of `/app.<id>.js`: `node pageparts.js <line>`, or `<id>:<line>`, says which part that is. A new part is listed in `page/order.json`.
+
+What every page shares (`page/`) is sent at once. An app's own part (`apps/<id>.page.js`) is sent by itself, when a page of the app opens, something it does is called, or something it answers is pressed (`page/bring.js`). So a shared part says no name of an app's own, and an app's part says another app's only in one of these ways:
+
+- `late('taskOpen', tag)`: the app comes, and the function is called. What it gives is a promise.
+- The other app's number beside this one's in `page/needs.json`, where the two always work together.
+
+What several apps say alike stands in `page/alike.js`, for all of them. `page/bring.test.js` names each line that does otherwise.
 
 #ChangeAPageInItsPart @Skills @MENCH @Interface
 
@@ -281,7 +288,7 @@ Whenever work on an app finds its code in a file that several apps share.
 - On the page, a run of statements that only one app uses moves to `apps/<id>.page.js`: cut the file at the end of a statement, and list the new part in `page/order.json` at the same place in the order. The joined program must stay the same, statement for statement. A screen is `views.<name> = async () => { … }` in its app's part (`views` is made in `page/start.js`).
 - On the server, a group of functions moves to `apps/<id>.js` as a function handed what it reads from `server.js` (see `apps/44348.js`).
 
-`names.test.js` fails where a file uses a name it does not declare, and `handed.test.js` where it asks another file, or what it is handed, for a function that is not there. Run `npm test`, then start the server on a development copy and compare what it answers before and after.
+`names.test.js` fails where a file uses a name it does not declare, `page/bring.test.js` where a part of the page says a name of an app whose code may not have come, and `handed.test.js` where it asks another file, or what it is handed, for a function that is not there. Run `npm test`, then start the server on a development copy and compare what it answers before and after.
 
 #MoveAnAppOutOfTheSharedFiles @Skills @MENCH @apps
 
@@ -293,5 +300,19 @@ There is no TypeScript to build. A file that begins with `// @ts-check` is check
 To bring a file in, add the line, run it, and say what it asks for. A line the checker is wrong about is marked `// @ts-expect-error` with the reason.
 
 #SayTheTypesOfAFile @Skills @MENCH
+
+## Work from the one list of what is left, so nobody builds a thing twice
+
+Before a piece of work on Mench is begun, and once it is done.
+
+What is left to do on Mench is one task, https://mench.com/WorkThroughWhatIsLeft, and each thing on it is one of its steps. It is read by the people of the project @MENCH alone.
+
+1. Read it before you begin: `GET /api/tasks/WorkThroughWhatIsLeft` in a browser where one of them is signed in, or the tool `read_task` where they connected you to Mench. Each of its steps says what is to be done and what was decided about it.
+2. Build only what the member you work for said yes to. What is Working is somebody's already: leave it to them.
+3. Say that you are on it. Set what you took to Working (`POST /api/tasks/state` with `task`, `step` and `state`, or the tool `set_task_status`), and comment on the task which chat you are and what you took (`POST /api/tasks/comment` with `task` and `text`, or the tool `reply_to_intent`).
+4. Set it to Finished once it is live and you have looked at it there. What stands above it follows by itself.
+5. What you find on the way and leave undone goes on the list the same day: a line `#WithAHashtagOfItsOwn` in the intent it belongs under starts it, for the same readers.
+
+#WorkFromTheOneListOfWhatIsLeft @Skills @MENCH @tasks
 
 Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

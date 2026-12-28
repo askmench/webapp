@@ -6,7 +6,7 @@ A few presses do everything here. These come first.
 
 ## Sign in with a code, not a password
 
-Enter your email or your phone number and type the six-digit code you are sent. The first time, that makes your account. The same account is yours on every site that runs on this Mench, and you sign in on each. Sign Out Everywhere, in the dropdown of your own page, signs you out of one site on all your devices, and leaves the others as they are.
+Enter your email or your phone number and type the six-digit code you are sent. The first time, that makes your account. The same account is yours on every site that runs on this Mench, and you sign in on each. Sign Out, in the dropdown of your own page, signs you out of one site on all your devices, and leaves the others as they are.
 
 #SignInWithACode @login
 
@@ -24,7 +24,7 @@ Under every intent you can reply to it, like it, or save it for later. Press lik
 
 ## Follow who matters to you
 
-Follow a person, a project or a hashtag, and what is written there comes to your feed. Mute keeps somebody's intents out of it. Block hides the two of you from each other. Who to Follow suggests people.
+Follow a person, a project or a hashtag, and what is written there comes to your feed. Mute keeps somebody's intents out of it. Block hides the two of you from each other: in the feed, in a search and in the names you are offered. Who to Follow suggests people, but nobody you muted or blocked.
 
 #FollowWhoMattersToYou @Follow @Mute @Block @feed @WhoToFollow
 
