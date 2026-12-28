@@ -1564,6 +1564,7 @@ async function writeTo(id, { kind, one = '', subject, text, html = '', site = HO
   const m = mail.stoppable({ text, html, link: hostOf(site) + '/api/stop/' + await reach.token(Number(id), kind, one) });
   if (DEV) { console.log('[dev] email (' + kind + ') for member ' + id + ': ' + subject + '\n' + m.text); return ''; }
   await sendEmail(to, subject, m.text, site, m.html, m.headers);
+  if (kind !== 'newsletters') await reach.wentOut(id, 'email', kind);      // (who got one of a list, its sending says: tolist.js)
   return '';
 }
 /* ---------- the site key, and a member's email and phone number (see sitekey.js) ---------- */

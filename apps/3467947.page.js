@@ -57,8 +57,11 @@
     if (!(s >= 60)) return Tx('SayJustNow7at0', "just now");
     return s < 3600 ? (m === 1 ? Tx('Say1MinuteAgo90be', "1 minute ago") : Tx('SayMinutesAgo3j8p', "{} minutes ago", n(m))) : s < 86400 ? (h === 1 ? Tx('Say1HourAgo3kgw', "1 hour ago") : Tx('SayHoursAgo1d5r', "{} hours ago", n(h)))
       : s < 31536000 ? (d === 1 ? Tx('Say1DayAgo1v9r', "1 day ago") : Tx('SayDaysAgo3c6z', "{} days ago", n(d))) : (y === 1 ? Tx('Say1YearAgo4ak2', "1 year ago") : Tx('SayYearsAgo2xeu', "{} years ago", n(y))); };
+  // when a key was last used: the day alone, where no server saw the minute of it (apps/3901682.keys.js)
+  const usedWhen = t => /^\d{4}-\d{2}-\d{2}$/.test(t) ? dueLabel(t) : agoWords(t);
   function cnxWhen(how, t) {
     if (!t) return '<span class="dim">–</span>';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return '<span class="cnxt" tabindex="0" title="' + Hx('SayLastUsed4amg', "Last used: {}", esc(usedWhen(t))) + '" aria-label="' + Hx('SayLastUsed4amg', "Last used: {}", esc(usedWhen(t))) + '">' + esc(usedWhen(t)) + '</span>';
     let full = ''; try { full = new Date(t).toLocaleString(); } catch (e) { full = ''; }
     const said = (how === 'synced' ? Tx('SaySynced5jhu', "Synced {}", agoWords(t)) : how === 'used' ? Tx('SayUsed49u8', "Used {}", agoWords(t)) : Tx('SayConnected2qy5', "Connected {}", agoWords(t))) + (full ? ' · ' + full : '');
     return '<span class="cnxt" tabindex="0" title="' + esc(said) + '" aria-label="' + esc(said) + '">' + esc(ago(t) || '–') + '</span>';

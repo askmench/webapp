@@ -10,7 +10,7 @@ function server(mail = []) {
     findMember: async t => MEMBERS.find(m => m.text === String(t).trim().toLowerCase()) || null, freeHandle: async () => 'x', ledgerAdmins: async () => [], legend: async () => ({ codeSeconds: 600, words: {} }), memberBy: async () => null, members: async () => [1], oneLine: t => String(t).trim(),
     pool: null, q: async () => [], quiet: String, sendEmail: async (to, subject, text) => { mail.push({ to, text }); }, sendText: async (to, text) => { mail.push({ to, text }); }, log: () => {},
     session: { begin: async (id, s) => 'mench_session=' + id + ' on ' + s.id, known: async id => 'mench_known=' + id, knows: async (req, id) => !!req && req.headers.cookie === 'mench_known=' + id, everywhere: async () => true },
-    sign: async t => crypto.createHmac('sha256', key).update(t).digest('base64url'), social: {}, textsVia: async () => null, reach: { textFails: async () => false, never: async () => '', textHeld: async () => false } }) };
+    sign: async t => crypto.createHmac('sha256', key).update(t).digest('base64url'), social: {}, textsVia: async () => null, reach: { textFails: async () => false, never: async () => '', textHeld: async () => false, wentOut: async () => {} } }) };
 }
 const code = s => /\b(\d{6})\b/.exec(s.mail[s.mail.length - 1].text)[1], other = c => String((Number(c) + 1) % 1000000).padStart(6, '0');
 const ask = (s, contact, from = '1.1.1.1', req) => s.loginStart(site, { contact, by: 'email' }, from, req), enter = (s, contact, code, ticket, from = '1.1.1.1', req) => s.loginVerify(site, { contact, code, ticket }, from, req);

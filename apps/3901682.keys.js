@@ -5,7 +5,7 @@ const mench = require('../ledger');
 const crypto = require('crypto'), http = require('http');
 const { REPLY, NEXT } = require('../ids');
 const applayer = require('../applayer'), born = require('../born'), handover = require('../handover'), ledgerOrder = require('../ledgerorder'),
-  mcp = require('../mcp'), oauth = require('../oauth'), pub = require('../publish'), siteKey = require('../sitekey'),
+  mcp = require('../mcp'), oauth = require('../oauth'), pub = require('../publish'), siteKey = require('../sitekey'), zones = require('../zones'),
   agentsOf = require('./3467947'), apiv1 = require('./3901682');
 const Sx = require('../say');
 
@@ -28,27 +28,37 @@ module.exports = ({ ADMINS, HOME, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, 
   const keyOpen = value => { try { const v = JSON.parse(value); return v && typeof v.d === 'string' ? v : null; } catch (e) { return null; } };
   // when each key was last used, to the minute: what Connectors says of an agent's connection. In memory alone, and handed to the next server (handover.js)
   const keyUsed = handover.map('keys', new Map());
+  // And the day of it is on the ledger, so that no server has to be asked: one link from @KeyLastUsed to the key's member, its number the link the key is, its value the day by the
+  // site's clock. Written once a day for a key, as its member. The privacy policy says that this much is kept (#PrivacyWhatWeKeep)
+  const daySaid = new Map();                                 // a key's link → the day this server has said of it
+  const daysUsed = async id => { const at = await born.idOf(q, 'KeyLastUsed'); return new Map((at ? await mench.links(q, { entity_in: at, entity_out: id, type: pub.INCLUDE, alone: true }, 'id, num, value', 'id') : []).map(r => [String(r.num), { link: Number(r.id), day: String(r.value || '') }])); };
+  async function usedNow(k) {
+    if (keyUsed.size > 20000) keyUsed.clear(); keyUsed.set(k.link, Date.now());
+    const day = await zones.today(q), at = await born.idOf(q, 'KeyLastUsed'); if (!at || daySaid.get(k.link) === day) return; daySaid.set(k.link, day);      // (said first: a hundred questions at once write one)
+    const was = (await daysUsed(k.member)).get(k.link); if (!was || was.day !== day) await mench.write(q, HOME.id, k.member, pub.INCLUDE, { entity_in: at, entity_out: k.member, num: k.link, value: day, voids: was && was.link });
+  }
+  const uses = k => { usedNow(k).catch(e => console.error('[api] the day a key was used was not kept: ' + quiet(e))); return k; };
   const keyOwner = async token => { const k = await ownerOf(token); return k && await letIn(k.member, { link: k.link }) ? k : null; };      // (letIn: a key of a made-up account is good for as long as the link that opens it, apps/27238.link.js)
   async function ownerOf(token) {
     if (!/^mench_[A-Za-z0-9_-]{43}$/.test(String(token))) return null;
     const d = keyDigest(token), hit = keyMemo.get(d);
-    if (hit && Date.now() - hit.at < 20000) { if (hit.member) { if (keyUsed.size > 20000) keyUsed.clear(); keyUsed.set(hit.link, Date.now()); } return hit.member ? hit : null; }      // remembered for twenty seconds: a key revoked here stops at once (keyDrop), one whose link was voided by hand within that time
+    if (hit && Date.now() - hit.at < 20000) return hit.member ? uses(hit) : null;      // remembered for twenty seconds: a key revoked here stops at once (keyDrop), one whose link was voided by hand within that time
     if (keyMemo.size > 5000) keyMemo.clear();
     const field = await keyField(), k = field ? await keys() : null;
     const rows = field ? await mench.links(q, { entity_in: field, num: siteKey.blind(k, field, d), type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out AS member, l.value', 'l.id', 8) : [];
     for (const r of rows) {
       const v = keyOpen(r.value);
-      if (v && v.d.length === d.length && crypto.timingSafeEqual(Buffer.from(v.d), Buffer.from(d))) { const out = { member: Number(r.member), link: String(r.id), scope: ['read', 'write', 'admin'].includes(v.s) ? v.s : 'read', name: String(v.n || ''), aud: typeof v.a === 'string' ? v.a : '', at: Date.now() }; keyMemo.set(d, out); keyUsed.set(out.link, Date.now()); return out; }
+      if (v && v.d.length === d.length && crypto.timingSafeEqual(Buffer.from(v.d), Buffer.from(d))) { const out = { member: Number(r.member), link: String(r.id), scope: ['read', 'write', 'admin'].includes(v.s) ? v.s : 'read', name: String(v.n || ''), aud: typeof v.a === 'string' ? v.a : '', at: Date.now() }; keyMemo.set(d, out); return uses(out); }
     }
     keyMemo.set(d, { at: Date.now() });
     return null;
   }
   async function keyList(me) {
-    const field = await keyField(), out = [];
+    const field = await keyField(), out = [], days = await daysUsed(me.id);
     for (const r of field ? await mench.links(q, { with: { c: 'id' }, entity_in: field, entity_out: me.id, type: pub.INCLUDE, alone: true }, 'l.id, l.value, c.time', 'l.id DESC', 50) : []) {
       const v = keyOpen(r.value);
       const back = v && v.a ? oauth.parseBack(v.r) : null;
-      if (v) out.push({ id: String(r.id), name: String(v.n || ''), may: v.s, ends: String(v.t || ''), time: r.time, used: keyUsed.has(String(r.id)) ? new Date(keyUsed.get(String(r.id))).toISOString() : undefined, ...(v.a ? { via: 'agent', back: back ? (back.loop ? '' : back.host) : '', returns: back ? back.shown : '' } : {}) });
+      if (v) out.push({ id: String(r.id), name: String(v.n || ''), may: v.s, ends: String(v.t || ''), time: r.time, used: keyUsed.has(String(r.id)) ? new Date(keyUsed.get(String(r.id))).toISOString() : (days.get(String(r.id)) || {}).day || undefined, ...(v.a ? { via: 'agent', back: back ? (back.loop ? '' : back.host) : '', returns: back ? back.shown : '' } : {}) });
     }
     return { ok: true, keys: out, most: MAY.keys, admin: !!me.admin, ready: !!field };
   }
@@ -74,7 +84,7 @@ module.exports = ({ ADMINS, HOME, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, 
     const field = await keyField();
     const [l] = field && /^\d{1,18}$/.test(String(id)) ? await mench.links(q, { id: String(id), entity_in: field, entity_out: me.id, type: pub.INCLUDE, alone: true }, 'id') : [];
     if (!l) throw new pub.Say(Sx('SayThatKeyIsAlreadyGone', "That key is already gone"));
-    await mench.takeBack(q, site.id, me.id, l.id);
+    const day = (await daysUsed(me.id)).get(String(l.id)); await mench.takeBack(q, site.id, me.id, day ? [l.id, day.link] : l.id);
     for (const [d, v] of keyMemo) if (v.link === String(l.id)) keyMemo.delete(d);
     console.log('[api] member ' + me.id + ' revoked a key (link ' + l.id + ')');
     return { ok: true };

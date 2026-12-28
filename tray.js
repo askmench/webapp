@@ -34,6 +34,8 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // the day each key of the API and each connection of an agent was last used (apps/3901682.keys.js): private, as the keys are
+    { handle: 'KeyLastUsed', name: 'Key Last Used', cover: 'far fa-calendar-check', under: [['PrivateValues']], bio: 'The day each key {a member} made for the API, and each {connection} {an agent} signed in for, was last used. Its number is the key, its value the day. Nobody else sees it.' },
     // what a feed leaves out (apps/3897349.js)
     { handle: 'NotInTheFeed', name: 'Not in the {Feed}', cover: 'far fa-eye-slash', under: [['MENCHPlatform', 63]], bio: 'What For You and Trending leave out: {an intent} that references one of these. It is there for whoever looks for it: on its own page, in a search, and in Following for whoever follows its writer. Place another here, and it is left out too; take one away, and it is back.' },
     // what the numbers of the left menu count (menucount.js): each thing the site can count, in one of two lists; the apps that show its number stand under it (links, below)
@@ -115,6 +117,9 @@ module.exports = {
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
+    // two more things that are kept (reach.js, wentOut; apps/3901682.keys.js, usedNow), read by the owner before they were
+    { intent: 'PrivacyWhatWeKeep', was: '- Keys to services you connect: shown to nobody.', now: '- Keys to services you connect: shown to nobody.\n- Emails and texts we send you: which one it was and when it went. Not what it said.\n- Keys you make for other apps: the day each was last used.' },
+    { intent: 'PrivacyPolicy', was: 'Last changed on December 27, 2026.', now: 'Last changed on December 28, 2026.' },
     { intent: 'GiveWorkAndSeeItDone', was: 'A private {task} is read only by the people and the {spaces} it names.', now: '{A task} you write in {a space} is kept to that {space}, unless you open its lock for everyone. One in no {space} is open until you shut the lock: then only you, {administrators} and the people it names can read it.' },
     { intent: 'SeeFirstWhatYouMayLike', was: 'no steps from the middle of a path, and nothing with a limit.', now: 'no steps from the middle of a path, and nothing with a limit. For You and Trending leave out {skills}, {loops}, rules and {tasks} as well. @NotInTheFeed says which.' },
     // what a link is about is said by the entity it names, and by no type of its own (listed.js, db/types.js)
