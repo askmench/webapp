@@ -69,6 +69,8 @@ const isCode = body => {
 const ENDED = new Set(['completed', 'busy', 'failed', 'no-answer', 'canceled']);
 const LOST = new Set(['failed', 'undelivered']), UNSENT = new Set(['scheduled', 'canceled']);
 
+// Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (theirfields.js)
+const fieldsOf = require('../theirfields'), F = fieldsOf(fieldsOf.REST, { number: 'a Twilio number has' });
 // One of the account's numbers. Its id is the number itself, which is how a thread names the number it runs through.
 function number(n) {
   if (!n || typeof n !== 'object') return null;
@@ -77,9 +79,8 @@ function number(n) {
   const can = n.capabilities && typeof n.capabilities === 'object' ? n.capabilities : {}, yes = v => v === true || v === 'true';
   const goes = (url, app, more) => app ? Sx('SayATwilioApplication4hsb', "{A Twilio} application") : more ? more : url ? hostOf(url) || Sx('SayAnotherAddress', "Another address") : undefined;
   return { id: phone, at: { sid: text(n.sid) || '' }, name: text(n.friendly_name) || phone,
-    fields: { Phone: phone, Nickname: text(n.friendly_name), NumberType: text(n.type), NumberCan: [yes(can.sms) && Sx('SayTexts5bph', "texts"), yes(can.mms) && Sx('SayPictureMessages1fo5', "picture {messages}"), yes(can.voice) && Sx('SayCalls42c1', "calls")].filter(Boolean).join(', ') || undefined,
-      NumberStatus: text(n.status), TextsGoTo: goes(n.sms_url, text(n.sms_application_sid)), CallsGoTo: goes(n.voice_url, text(n.voice_application_sid), text(n.trunk_sid) ? Sx('SayASIPTrunk0ck1', "A SIP trunk") : ''),
-      CreatedAt: when(n.date_created) ? new Date(when(n.date_created)).toISOString() : undefined }, options: {}, links: {} };
+    fields: { ...F.read('number', n, { any: text, time: v => when(v) ? new Date(when(v)).toISOString() : undefined }), Phone: phone, NumberCan: [yes(can.sms) && Sx('SayTexts5bph', "texts"), yes(can.mms) && Sx('SayPictureMessages1fo5', "picture {messages}"), yes(can.voice) && Sx('SayCalls42c1', "calls")].filter(Boolean).join(', ') || undefined,
+      TextsGoTo: goes(n.sms_url, text(n.sms_application_sid)), CallsGoTo: goes(n.voice_url, text(n.voice_application_sid), text(n.trunk_sid) ? Sx('SayASIPTrunk0ck1', "A SIP trunk") : '') }, options: {}, links: {} };
 }
 
 // The texts and calls of a stretch of time, gathered by who talked: one thread for each pair of one of the account's

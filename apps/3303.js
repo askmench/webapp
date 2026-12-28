@@ -72,13 +72,15 @@ const MOST = Object.assign(require('../numbers')({ files: 'FilesChangedInOneProp
 const text = v => typeof v === 'string' && v.trim() ? v.trim() : undefined;
 const when = v => { const t = Date.parse(String(v || '')); return Number.isFinite(t) && t > 0 ? new Date(t).toISOString() : undefined; };
 const FULL = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/;      // an owner and a name, as GitHub allows them
+// Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (theirfields.js)
+const fieldsOf = require('../theirfields'), F = fieldsOf(fieldsOf.REST, { repository: 'a GitHub repository has' });
+const link = v => { const s = text(v); return s && /^https:\/\/[^\s]+$/.test(s) ? s : undefined; };
 // One repository as GitHub gives it. Its id is GitHub's number for it, which a new name does not change.
 function repository(r) {
   if (!r || typeof r !== 'object' || !r.id || !FULL.test(String(r.full_name || ''))) return null;
   return { id: String(r.id), at: { full: String(r.full_name) }, name: String(r.full_name),
-    fields: { Title: String(r.full_name), About: text(r.description) ? r.description.trim().slice(0, 500) : undefined, Visibility: r.private === true ? 'Private' : r.private === false ? 'Public' : undefined, CodeLanguage: text(r.language),
-      Branch: text(r.default_branch), WebAddress: text(r.html_url) && /^https:\/\/[^\s]+$/.test(r.html_url.trim()) ? r.html_url.trim() : undefined, Active: r.archived === true || r.disabled === true ? 'No' : 'Yes',
-      PushedAt: when(r.pushed_at), CreatedAt: when(r.created_at) }, options: {}, links: {} };
+    fields: { ...F.read('repository', r, { any: text, url: link, time: when, About: v => (text(v) || '').slice(0, 500) }), Visibility: r.private === true ? 'Private' : r.private === false ? 'Public' : undefined,
+      Active: r.archived === true || r.disabled === true ? 'No' : 'Yes' }, options: {}, links: {} };
 }
 // A path inside a repository, as it may be read or written: no way out of the repository, and nothing that is not a name.
 // eslint-disable-next-line no-control-regex

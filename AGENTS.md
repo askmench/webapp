@@ -86,6 +86,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `theirwords.js` what the words of other services mean here (a listing is live, out of credit, write to me no more): a skill on the ledger (`#KnowWhatOtherServicesMean`).
   A service that says much in words of its own has a skill to itself (`of`), such as `#KnowWhatGuestyMeans`, and so has a thing told by its name (`#TellWhatAModelIsForByItsName`):
   a line may stand for an entity there, such as which channel, which rating, which list. A test reads them from `theirwords.test.json`.
+- `theirfields.js` which field of another service fills which field here, a line for each: `a listing has @City: address.city`. Guesty's are a skill of their own
+  (`#KnowWhichFieldOfGuestyIsWhich`), the services with a few each share one (`#KnowWhichFieldOfAServiceIsWhich`). A test reads them from `theirfields.test.json`.
 - `manage.js` changing the ledger by hand: editing and removing entities and intents, and the links between entities.
 - `related.js` what changes with a name: the entities named after the one being renamed, and the descriptions, links and intents that say it, shown in
   the new words in the window that renames it and written with it.

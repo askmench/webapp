@@ -53,6 +53,8 @@ const userOf = v => { const s = String(v ?? '').trim(); return /^[A-Za-z]{2}\.[A
 const idOf = v => { const s = String(v ?? '').trim(); return /^[0-9]{5,30}$/.test(s) ? s : ''; };
 const calm = v => String(v ?? '').replace(/[_-]+/g, ' ').trim().toLowerCase();
 
+// Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (theirfields.js)
+const fieldsOf = require('../theirfields'), F = fieldsOf(fieldsOf.REST, { number: 'a WhatsApp number has' });
 // One of the account's numbers. Its id is the number itself, which is how a chat names the number it runs through;
 // `at.id` is what Meta calls it by, which is what a message is sent from.
 function number(n) {
@@ -60,7 +62,7 @@ function number(n) {
   const phone = phoneOf(n.display_phone_number), id = idOf(n.id);
   if (!phone || !id) return null;
   return { id: phone, at: { id }, name: text(n.verified_name) || phone,
-    fields: { Phone: phone, Nickname: text(n.verified_name), VerifiedName: text(n.verified_name), NumberType: Sx('SayWhatsAppBusinessNumber6onz', "{WhatsApp} business number"), NumberCan: Sx('SayWhatsApp7zy8', "{WhatsApp}"), NumberStatus: calm(n.status) || undefined, QualityRating: calm(n.quality_rating) || undefined }, options: {}, links: {} };
+    fields: { ...F.read('number', n, { any: text, NumberStatus: calm, QualityRating: calm }), Phone: phone, NumberType: Sx('SayWhatsAppBusinessNumber6onz', "{WhatsApp} business number"), NumberCan: Sx('SayWhatsApp7zy8', "{WhatsApp}") }, options: {}, links: {} };
 }
 
 // What one message says, as words: its own, or what it carries.

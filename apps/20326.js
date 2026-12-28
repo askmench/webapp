@@ -44,6 +44,7 @@ const BASE = 'https://api.stripe.com';
 const N = Number;
 const waitAtMost = ms => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
 const text = v => typeof v === 'string' ? v.trim().slice(0, 300) : '';
+const fieldsOf = require('../theirfields'), F = fieldsOf(fieldsOf.REST, { account: 'a Stripe account has' });
 // a form body, as Stripe reads one: nested objects as a[b], lists as a[]
 function form(obj, pre = '', out = new URLSearchParams()) {
   for (const [k, v] of Object.entries(obj || {})) {
@@ -114,14 +115,14 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, sleep = ms => ne
       spent: () => ({ requests: lane.made, limited: lane.limited }), ring: crypto.createHash('sha256').update('stripe:' + key).digest('hex').slice(0, 32) };
   }
 
-  // Which account the key opens, and what it is called
+  // Which account the key opens, and what it is called. Which name of Stripe's fills which field: the skill #KnowWhichFieldOfAServiceIsWhich (theirfields.js)
   async function account(client) {
     const a = await client.account();
     if (!a || !a.id) throw new PmsError(Sx('SayStripeDidNotSayWhichAccountThisKeyOpens', "{Stripe} did not say which account this key opens"), { kind: 'error' });
-    const name = text(a.settings && a.settings.dashboard && a.settings.dashboard.display_name) || text(a.business_profile && a.business_profile.name) || String(a.id);
-    return { id: String(a.id), name, email: text(a.email), raw: { id: String(a.id), name, email: text(a.email), currency: text(a.default_currency).toUpperCase(), country: text(a.country), charges: a.charges_enabled === true } };
+    const said = F.read('account', a, { any: text, AccountCurrency: v => text(v).toUpperCase() }), id = String(a.id), name = said.AccountName || id;
+    return { id, name, email: said.AccountEmail || '', raw: { id, fields: { ...said, AccountName: name }, charges: a.charges_enabled === true } };
   }
-  const accountOf = a => ({ id: a.id || 'account', fields: { AccountName: a.name, AccountEmail: a.email || undefined, AccountCurrency: a.currency || undefined, AccountCountry: a.country || undefined } });
+  const accountOf = a => ({ id: a.id || 'account', fields: a.fields });
   // what an account is read for: itself, and the payments made through it
   const since = () => Math.floor(now() / 1000) - LOOKS.back * 86400, took = async function* (c, ctx) { for await (const list of c.charges(since())) yield list.map(x => paid(x, ctx.account.name)).filter(Boolean); };
   const kinds = [{ born: 'PMSTransactions', read: async (c, ctx) => { let total = 0, sample = []; for await (const rows of took(c, ctx)) { total += rows.length; if (!sample.length) sample = rows.slice(0, 5); if (total >= 1000) return { total, exact: false, sample }; } return { total, exact: true, sample }; }, pull: took, shape: bank.shape }, { born: 'PMSAccount', read: async (c, ctx) => ({ total: 1, exact: true, sample: [ctx.account.raw] }), pull: async function* (c, ctx) { yield [ctx.account.raw]; }, shape: accountOf }];

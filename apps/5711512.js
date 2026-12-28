@@ -26,6 +26,8 @@
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 require('../skills').reads({ WorkInGoogleCalendar: { entries: true } });      // what a model is told of each action here, as the ledger has it: acts.js reads it
 const { PmsError } = require('./43017'), google = require('../google');
+// Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (theirfields.js)
+const fieldsOf = require('../theirfields'), F = fieldsOf(fieldsOf.REST, { event: 'a Google event has', calendar: 'a Google calendar has' });
 const LOOKS = require('../numbers')({ ahead: 'DaysReadAheadInACalendar', repeats: 'DaysReadAheadOfWhatRepeats' });
 const N = Number, DAY = 86400000;
 const BASE = 'https://www.googleapis.com/calendar/v3', SCOPE = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly';
@@ -47,7 +49,7 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
     // The calendars of the account, the member's own first
     async function calendars() {
       const had = lists.get(lane); if (had && now() - had.at < 50000) return had.list;
-      const out = []; for await (const rows of all('/users/me/calendarList', { maxResults: 250 })) for (const c of rows) if (c && c.id && !c.deleted) out.push({ id: String(c.id), name: line(c.summaryOverride || c.summary) || String(c.id), about: line(c.description), zone: String(c.timeZone || ''), role: String(c.accessRole || ''), primary: !!c.primary, shown: !!(c.primary || c.selected) && !/#(holiday|contacts|weather)@/.test(c.id) && c.accessRole !== 'freeBusyReader' });
+      const out = []; for await (const rows of all('/users/me/calendarList', { maxResults: 250 })) for (const c of rows) if (c && c.id && !c.deleted) { const said = F.read('calendar', c, { any: line }); out.push({ id: String(c.id), name: said.Title || String(c.id), said, zone: String(c.timeZone || ''), role: String(c.accessRole || ''), primary: !!c.primary, shown: !!(c.primary || c.selected) && !/#(holiday|contacts|weather)@/.test(c.id) && c.accessRole !== 'freeBusyReader' }); }
       if (lists.size > 5000) lists.clear(); lists.set(lane, { at: now(), list: out.sort((a, b) => N(b.primary) - N(a.primary)) }); return lists.get(lane).list;
     }
     const zone = async () => ((await calendars())[0] || {}).zone || 'UTC';
@@ -70,10 +72,10 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
   async function* everything(c, ctx) { for (const cal of (await c.calendars()).filter(x => x.shown)) for await (const rows of c.events(cal, window$(ctx))) { const mine = rows.filter(x => !past(x.ev) && !far(x.ev)); if (mine.length) yield mine; } }
   const event = x => { const e = x && x.ev; if (!e || !e.id || past(e) || far(e) || !at(e.start)) return null;
     const who = (e.attendees || []).filter(a => a && a.email && !a.resource);
-    return { id: idOf(x), title: line(e.summary) || Sx('SayBusy', "Busy"), text: plain(e.description), lang: 'en', fields: { EventStarts: at(e.start), EventEnds: at(e.end, true) || at(e.start), EventPlace: line(e.location) || undefined, EventGuests: who.length ? who.slice(0, 60).map(whose).join(', ') : undefined,
-      EventOrganizer: e.organizer && e.organizer.email && !e.organizer.self ? whose(e.organizer) : undefined, EventAnswer: who.length ? self(e).responseStatus : undefined, EventVideo: e.hangoutLink, WebAddress: e.htmlLink, EventID: idOf(x) }, links: { PMSCalendars: [x.cal] } }; };
+    return { id: idOf(x), title: line(e.summary) || Sx('SayBusy', "Busy"), text: plain(e.description), lang: 'en', fields: { ...F.read('event', e, { EventPlace: line }), EventStarts: at(e.start), EventEnds: at(e.end, true) || at(e.start), EventGuests: who.length ? who.slice(0, 60).map(whose).join(', ') : undefined,
+      EventOrganizer: e.organizer && e.organizer.email && !e.organizer.self ? whose(e.organizer) : undefined, EventAnswer: who.length ? self(e).responseStatus : undefined, EventID: idOf(x) }, links: { PMSCalendars: [x.cal] } }; };
   const kinds = [{ born: 'PMSCalendars', read: async c => { const rows = (await c.calendars()).filter(x => x.shown); return { total: rows.length, exact: true, sample: rows }; }, pull: async function* (c) { yield (await c.calendars()).filter(x => x.shown); },
-      shape: c => ({ id: c.id, fields: { Title: c.name, About: c.about || undefined, Timezone: c.zone, Visibility: c.role } }) },
+      shape: c => ({ id: c.id, fields: { ...c.said, Title: c.name } }) },
     { born: 'PMSEvents', read: async (c, ctx) => { let total = 0; const sample = []; for await (const rows of everything(c, ctx)) { total += rows.length; if (sample.length < 5) sample.push(...rows.slice(0, 5 - sample.length)); if (total > 3000) return { total, exact: false, sample }; } return { total, exact: true, sample }; }, pull: everything, shape: event }];
   const one = { PMSEvents: async (c, ctx, id) => { const k = c.lane + '\n' + id, had = fresh.get(k); fresh.delete(k); return had && now() - had.at < 60000 ? had.x : c.event(id); } };
   // Is it still there, asked of one the whole list left out. A calendar unticked at Google is not; whether its events are is not asked

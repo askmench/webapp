@@ -126,7 +126,7 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     const read = ['.', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => f.endsWith('.js') && !/\.(test|page|menus|browser)\./.test(f) && !['server.js', 'manage.js', 'skills.js'].includes(f)).map(f => path.join(d, f)))
       .map(f => [f, fs.readFileSync(path.join(__dirname, f), 'utf8')]).filter(([, src]) => /require\('\.\.?\/skills'\)|\bskill: '/.test(src)).map(([f, src]) => [f, acorn.parse(src, { ecmaVersion: 'latest', locations: true, allowReturnOutsideFunction: true, allowHashBang: true })]);
     const names = new Set(), found = [];      // the names a skill's values and lines go by, as each file declares them (reads)
-    const declares = n => name(n.callee) === 'reads' || (name(n.callee) === 'of' && n.arguments.length > 1 && /^[A-Z][A-Za-z]+$/.test(textOf(n.arguments[0])));      // (the words of a service, or of a thing: theirwords.js)
+    const declares = n => /^(reads|fieldsOf)$/.test(name(n.callee)) || (name(n.callee) === 'of' && n.arguments.length > 1 && /^[A-Z][A-Za-z]+$/.test(textOf(n.arguments[0])));      // (the words of a service, or of a thing: theirwords.js; its fields: theirfields.js)
     for (const [, tree] of read) each(tree, n => { if (n.type === 'CallExpression' && declares(n)) each(n, x => { for (const t of [textOf(x), x.type === 'Property' ? textOf(x.key) : '']) for (const w of [t, ...t.split(',')]) names.add(w.trim().replace(/\?$/, '')); }); });
     for (const [f, tree] of read) { const see = n => {
       // said to a person, asked of the database or of the memory by a name, written in the log, or an error of the code's own

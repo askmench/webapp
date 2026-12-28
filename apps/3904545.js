@@ -65,6 +65,10 @@ const when = v => { if (v === undefined || v === null || v === '') return undefi
 // "guesty" and "guesty_v2" would not all meet, but the first two do, and that is what the two are called today
 const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
+// Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (theirfields.js)
+const fieldsOf = require('../theirfields'), F = fieldsOf(fieldsOf.REST, { listing: 'a PriceLabs listing has' });
+const three = v => { const c = String(v || '').trim(); return /^[A-Za-z]{3}$/.test(c) ? c.toUpperCase() : undefined; };      // a currency, by its three letters
+
 // One listing as PriceLabs gives it. Its id here is the PMS's name and the PMS's own id, since PriceLabs tells two
 // listings apart by both; `at` keeps the two for asking PriceLabs again, and for finding the listing a PMS brought in.
 // What it is called and where it is are the PMS's to say: they are kept only to name a listing that was left out.
@@ -72,12 +76,10 @@ function listing(l) {
   if (!l || typeof l !== 'object') return null;
   const id = text(l.id), pms = text(l.pms) || '';
   if (!id || /\n/.test(id) || /\s/.test(pms)) return null;
+  const { PricesRefreshedAt, ...said } = F.read('listing', l, { any: text, decimal: price, time: when, Currency: three, PriceSync: flag });
   return { id: recordOf(l), at: { pms, id }, name: text(l.name) || '', where: [text(l.city_name), text(l.state)].filter(Boolean).join(', '),
     ties: l.leads ? { MirrorPricing: l.leads } : undefined,      // (apps/3900164.pmsimport.js, tie)
-    fields: { BasePrice: price(l.base), MinPrice: price(l.min), MaxPrice: price(l.max), Currency: /^[A-Za-z]{3}$/.test(String(l.currency || '').trim()) ? String(l.currency).trim().toUpperCase() : undefined,
-      RecommendedBasePrice: price(first(l.recommended_base_price, l.recommended_base, l.recommendedBasePrice)), PriceSync: flag(l.push_enabled),
-      PricesPushedAt: when(l.last_date_pushed), PricingGroup: text(l.group), PricingSubgroup: text(l.subgroup) },
-    resting: { PricesRefreshedAt: when(l.last_refreshed_at) } };      // (it changes all day: apps/3900164.pmsimport.js, print)
+    fields: said, resting: { PricesRefreshedAt } };      // (it changes all day: apps/3900164.pmsimport.js, print)
 }
 // The id of its record, as the ledger keeps it: the PMS's name and the PMS's id; and the two back from it.
 function recordOf(l) { return (text(l.pms) || '-') + ' ' + text(l.id); }
@@ -239,9 +241,9 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, slee
   // The one kind a pricing tool is read for: the listings it prices.
   const kinds = [{ born: 'Listings', read: async c => { const all = await c.listings(); return { total: all.length, exact: true, sample: all, weigh: all }; }, pull: async function* (c) { yield await c.mapped(); }, shape: listing }];
 
-  // What a member may change from Mench, by the model's keys: how PriceLabs calls each, and what it is.
+  // What a member may change from Mench, by the model's keys: what each is, and how PriceLabs calls it (F).
   const settings = {
-    fields: [{ key: 'BasePrice', as: 'base', is: 'price' }, { key: 'MinPrice', as: 'min', is: 'price' }, { key: 'MaxPrice', as: 'max', is: 'price' }, { key: 'PriceSync', as: 'push_enabled', is: 'flag' }],
+    get fields() { return [{ key: 'BasePrice', is: 'price' }, { key: 'MinPrice', is: 'price' }, { key: 'MaxPrice', is: 'price' }, { key: 'PriceSync', is: 'flag' }].map(f => ({ ...f, as: F.name('listing', f.key) })).filter(f => f.as); },
     // the listing as PriceLabs holds it right now, in the one shape, or null when it no longer has it
     read: async (client, id) => { const at = whereOf(id); if (!at) return null; const raw = await client.one(at); return raw ? listing(raw) : null; },
     // `what`: { base, min, max, push_enabled }, only the ones that change

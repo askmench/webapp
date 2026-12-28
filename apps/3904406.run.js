@@ -254,9 +254,8 @@ module.exports = ({ ALL_OF, DEV, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, b
   // administrator) whose intent references the app's entity, by the handle it was born with, or an entity that does the app's work
   // inside a loop (loops.about: @NewModels, for All Models).
   async function loopsOfApp(me, app) {
-    const found = /^[A-Za-z0-9]{1,55}$/.test(String(app || '')) ? await born.idsOf(q, loops.about(String(app))).catch(() => ({})) : {};
-    if (!found[String(app).toLowerCase()]) return { ok: true, loops: [] };
-    const ids = new Set(Object.values(found).map(Number));
+    const own = /^[A-Za-z0-9]{1,55}$/.test(String(app || '')) ? await born.typedOf(q, String(app)).catch(() => 0) : 0; if (!own) return { ok: true, loops: [] };      // (a page names itself, and not every page is an app)
+    const works = loops.about(String(app)).slice(1), ids = new Set([own, ...(works.length ? Object.values(await born.idsOf(q, works)) : [])].map(Number));
     const list = await loopLinks(may(me, 'MayManageLoops') ? null : me.id), paused = await loopPaused(list.map(l => l.intent)), out = [];
     const events = await happens().catch(() => []);
     for (const loop of list) {

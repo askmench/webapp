@@ -66,16 +66,16 @@ const when = v => { const t = Date.parse(String(v || '')); return Number.isFinit
 const typeOf = t => ({ web_service: () => Sx('SayWebService', "Web service"), static_site: () => Sx('SayStaticSite', "Static site"), private_service: () => Sx('SayPrivateService', "Private service"), background_worker: () => Sx('SayBackgroundWorker', "Background worker"), cron_job: () => Sx('SayCronJob', "Cron job") }[t] || (() => ''))();
 // The repository a service is built from, as its owner and its name: never the whole address, which may carry a token.
 const repoOf = url => { const m = /^(?:https?:\/\/|ssh:\/\/|git@)?(?:[^/@\s]+@)?(?:github\.com|gitlab\.com|bitbucket\.org)[/:]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(String(url || '').trim()); return m ? m[1] + '/' + m[2] : undefined; };
+// Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (theirfields.js)
+const fieldsOf = require('../theirfields'), F = fieldsOf(fieldsOf.REST, { service: 'a Render service has' });
+const link = v => { const s = text(v); return s && /^https:\/\/[^\s]+$/.test(s) ? s : undefined; };
 // One service as Render gives it, alone or beside its cursor in a list.
 function service(s) {
   if (s && typeof s === 'object' && s.service && typeof s.service === 'object') s = s.service;
   if (!s || typeof s !== 'object' || !text(s.id)) return null;
-  const d = s.serviceDetails && typeof s.serviceDetails === 'object' ? s.serviceDetails : {};
   return { id: String(s.id).trim(), at: { id: String(s.id).trim(), owner: text(s.ownerId) || '' }, name: text(s.name) || String(s.id).trim(),
-    fields: { Title: text(s.name), ServiceType: typeOf(s.type) || text(s.type), ServicePlan: text(d.plan), Region: text(d.region), Runtime: text(d.runtime) || text(d.env),
-      WebAddress: text(d.url) && /^https:\/\/[^\s]+$/.test(d.url.trim()) ? d.url.trim() : undefined, Repository: repoOf(s.repo), Branch: text(s.branch),
-      AutoDeploy: s.autoDeploy === 'yes' ? 'Yes' : s.autoDeploy === 'no' ? 'No' : undefined, Active: s.suspended === 'suspended' ? 'No' : s.suspended === 'not_suspended' ? 'Yes' : undefined,
-      CreatedAt: when(s.createdAt), UpdatedAt: when(s.updatedAt) }, options: {}, links: {} };
+    fields: { ...F.read('service', s, { any: text, url: link, time: when, Repository: repoOf }), ServiceType: typeOf(s.type) || text(s.type),
+      AutoDeploy: s.autoDeploy === 'yes' ? 'Yes' : s.autoDeploy === 'no' ? 'No' : undefined, Active: s.suspended === 'suspended' ? 'No' : s.suspended === 'not_suspended' ? 'Yes' : undefined }, options: {}, links: {} };
 }
 // A deploy, as a model and a member are told it: never more of a commit's message than its first line.
 function deploy(d) {

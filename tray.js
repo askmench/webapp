@@ -44,13 +44,6 @@ module.exports = {
     // the pictures other companies serve, copied into the site's own storage (pictures.js)
     { handle: 'PicturesFromElsewhere', name: 'Pictures From Elsewhere', cover: 'far fa-images', under: [['MENCHPlatform', 60]], bio: 'The companies whose pictures are copied into the storage of the {site}, so that nobody who looks at one is sent there, and it stays when it is taken down there. Each stands here with its addresses. Place another here, and its pictures are copied too.' },
     { handle: 'JobPictures', name: 'Copy Pictures Here', cover: 'far fa-image', under: [['BackgroundJobs', 23]], bio: 'The work of the {loop} #KeepThePicturesWeShow.' },
-    // the works the server did with no line of their own, and the loops of both
-    { handle: 'JobNewRatings', name: 'Read New {Ratings}', cover: 'far fa-star', under: [['BackgroundJobs', 20]], bio: 'The work of the {loop} #ReadEveryNewRating.' },
-    { handle: 'JobFollowNames', name: 'Follow Renames', cover: 'far fa-signature', under: [['BackgroundJobs', 21]], bio: 'The work of the {loop} #SayTheNewNameEverywhere.' },
-    // an error that comes back is a test case that fails, and so a task (apps/3904955.errors.js, apps/3904955.tasks.js)
-    { handle: 'TestErrorsQuiet', name: 'No error comes again and again', cover: '🔁', under: [['TestServer', 5]], bio: 'What the server says went wrong is heard by its kind, whatever part of {Mench} it comes from. A kind that comes as often within a day as @ErrorsOfAKind says is named here.' },
-    { handle: 'TestChainsNameTheirApp', name: 'Every chain says through which app it was written', cover: '🏷️', under: [['TestChain', 8]], bio: 'The {chains} of the last hour, each with the {app} it was written through.' },
-    { handle: 'ErrorsOfAKind', name: 'Errors of a Kind in a Day', cover: 'far fa-server', under: [['ServerLimits', 10, '3']], bio: 'How often one and the same error may come within a day before {a test case} fails and {a task} is made of it.' },
   ],
   /** @type {any[][]} */ links: [
     ['PicturesFromElsewhere', 'Cloudinary', 1, 'res.cloudinary.com'], ['PicturesFromElsewhere', 'Google', 2, 'google.com gstatic.com googleusercontent.com'],
@@ -64,39 +57,218 @@ module.exports = {
     { handle: 'LeftMenu', was: 'its entries and its buttons, in order.', now: 'its entries and its buttons, in order. An entry is {an app} with {a view}, something to open: {a connector}, {a skill} or {a loop} alone is in no menu.' },
     // a message on WhatsApp that came as the site was updated (apps/3541686.messaging.js, missed)
     { handle: 'MessagesEveryAllSources', was: 'All {conversations}', now: 'Everyone' },
-    // what the server does by itself is a loop (apps/6172865.kept.js): what each is for is said by its intent, and its work leads there
-    { handle: 'JobLoops', was: "The server looks whether a loop's minute has come, and runs each loop that is owed a run, once. A run that was missed while no server was running, or cut off by a restart, is run again.", now: 'The work of the {loop} #RunEveryLoopInTime.' },
-    { handle: 'JobAIBatches', was: 'The server asks each AI service whether a batch a member sent it has come back, and writes its answers.', now: 'The work of the {loop} #WriteWhatABatchBringsBack.' },
-    { handle: 'JobAgentTasks', was: 'The server asks each agent that is still working at a task where it stands, and writes its answer once it has ended.', now: 'The work of the {loop} #WriteWhatAnAgentDid.' },
-    { handle: 'JobAnswersAgain', was: "The server looks for an AI answer that a restart cut off, and asks it once more, with its member's own key. What somebody wrote to an assistant on WhatsApp meanwhile is answered too. An answer that is cut off a second time is not asked a third time: it is noted at its intent as not answered.", now: 'The work of the {loop} #AskAgainWhatARestartCutOff.' },
-    { handle: 'JobConnections', was: 'The server looks for connections whose update is due and starts it, takes up an import a restart cut short, and looks for new mail. Kept by Connectors: it is shown here and managed there.', now: 'The work of the {loop} #KeepEveryConnectionUpToDate.' },
-    { handle: 'JobGenieBilling', was: 'The server looks whether a month is over, and makes its Genie invoices once.', now: 'The work of the {loop} #InvoiceGenieOnceAMonthIsOver.' },
-    { handle: 'JobSendToLists', was: 'The intents on their way to a list go a stretch further: first a hundred emails, then the rest once Amazon has said which addresses took no mail.', now: 'The work of the {loop} #SendWhatIsOnItsWayToAList.' },
-    { handle: 'JobInvoices', was: 'PayPal says when an invoice is paid, refunded or cancelled. The server also asks about the ones still open, in case it missed one.', now: 'The work of the {loop} #AskPayPalWhichInvoicesWerePaid.' },
-    { handle: 'JobEmailReturns', was: 'The server asks Amazon which addresses took no mail and who reported an email as spam, and writes them down, so nothing more is sent there.', now: 'The work of the {loop} #WriteNoMoreWhereEmailComesBack.' },
-    { handle: 'JobDomains', was: 'The server looks at the DNS of each domain that is on its way to Mench, takes it as far as it goes, and tells its owner the moment it is live.', now: 'The work of the {loop} #TakeANewDomainLive.' },
-    { handle: 'JobKnowledge', was: 'Each repository somebody added to their knowledge is asked whether it changed. The documents that did are read again. No AI is asked.', now: 'The work of the {loop} #ReadAgainWhatChangedInARepository.' },
-    { handle: 'JobNightlyCopy', was: 'Every night a locked copy of every chain is put in the bucket where the site keeps its photos. Only what came or changed since the night before is written. Part of it is read back to prove that it opens, and what the pages read is compared with the ledger. A copy is kept for as many days as @DaysACopyIsKept says, and then deleted.', now: 'The work of the {loop} #CopyTheLedgerEveryNight.' },
-    { handle: 'JobErase', was: 'Once the day of somebody who asked to be erased has come, what they are and wrote here is blanked.', now: 'The work of the {loop} #EraseWhoAskedForIt.' },
-    { handle: 'JobTidyIndexes', was: 'What the site finds things by, made again once a month in the small hours, one index at a time, while the site goes on. What was changed and removed leaves holes in them, so they grow larger than they need to be.', now: 'The work of the {loop} #KeepTheDatabaseQuick.' },
-    { handle: 'JobTestCases', was: 'The server checks every test case, so that a case that fails is known without anyone opening Test Cases. When what passes changes, that is kept here. When a case fails, and fails again five minutes later, administrators get one email, and one more once nothing has failed for an hour.', now: 'The work of the {loop} #FindWhatFailsBeforeAnybodyElse.' },
-    { handle: 'JobAdministrators', was: 'Each server reads from the ledger who is an administrator, so a right given or taken back holds within the minute.', now: 'The work of the {loop} #LetARightHoldWithinTheMinute.' },
-    { handle: 'JobFileStore', was: "Each server reads from the ledger which connection keeps the site's photos and videos.", now: 'The work of the {loop} #KeepPhotosWhereTheLedgerSays.' },
-    { handle: 'JobHomePages', was: 'Each server makes again the home pages read in the last hour whose content changed, so the next visitor is answered at once.', now: 'The work of the {loop} #HaveEveryHomePageReady.' },
-    { handle: 'JobServerStart', was: 'Each time a server starts: which code it runs and how long its start took. A new server starts with every change to the code; one that starts again and again on the same code is stopping by itself.', now: 'The work of the {loop} #KeepALineOfEveryStart.' },
-    { handle: 'BackgroundJobs', was: 'The jobs the server does by itself, in the order Background View shows them. Each is an entity placed here: rename one, reword it or change its picture and the page follows. The number on each is how many seconds lie between two of its turns: change it, and the job follows within a minute.', now: "The works the server does by itself, in the order {Background View} shows them. {A loop} of {Mench}'s own references each, and says what it is for and how often it is done: the number on its @Loops line is how many seconds lie between two of its runs. Change it, and the server follows within a minute." },
-    { handle: 'BackgroundView', was: 'Everything the server does by itself, in one place: each background job with how often it runs, when it last did and will next, what its last turns came to, and whether one is late, failing or paused. A job can be run now, paused and set going again from here.', now: 'Everything the server does by itself, in one place: each {loop} that {Mench} keeps for itself, with how often it runs, when it last did and will next, what its last turns came to, and whether it is late, failing or paused. Above them, how the server itself stands.' },
-    { handle: 'Loops', was: 'A loop is in place from the moment it is written: edit it to change what it does or when, or pause it on its own page.', now: '{A loop} is in place from the moment it is written: edit it to change what it does or when, or pause it on its own page. Those that {Mench} keeps for itself say a number of seconds instead.' },
-    { intent: 'WatchWhatMenchDoesByItself', was: 'What the server does with nobody asking: it runs loops, brings connections up to date, makes invoices, copies the ledger every night. Each is a job with a line of its own.', now: 'What the server does with nobody asking: it runs the {loops} of {members}, brings {connections} up to date, makes {invoices}, copies the {ledger} every night. Each is {a loop} that {Mench} keeps for itself, with a page of its own.' },
-    { intent: 'WatchWhatMenchDoesByItself', was: '- The line says how often the job runs, when it ran last and when it runs next, and whether it is on time, late, stuck or failing.', now: '- Its line says how often it runs, when it ran last and when it runs next, and whether it is on time, late, stuck or failing.' },
-    { intent: 'WatchWhatMenchDoesByItself', was: '- How often a job runs is a number on Mench. Change it there, and the server follows within a minute.', now: '- How often one runs is a number of seconds, on the last lines of its {intent}. Change it there, and the server follows within a minute.' },
-    { intent: 'WatchWhatMenchDoesByItself', was: '- Whoever was given that right runs a job now, or pauses it.', now: '- Whoever was given that right runs one now, or pauses it. They find them among the {loops} in {Apps} too.' },
-    { intent: 'WatchWhatMenchDoesByItself', was: '- Above the jobs stands the server itself, and how long it has been up.', now: '- Above them stands the server itself, and how long it has been up.\n#RunEveryLoopInTime\n#WriteWhatABatchBringsBack\n#WriteWhatAnAgentDid\n#AskAgainWhatARestartCutOff\n#KeepEveryConnectionUpToDate\n#InvoiceGenieOnceAMonthIsOver\n#SendWhatIsOnItsWayToAList\n#AskPayPalWhichInvoicesWerePaid\n#WriteNoMoreWhereEmailComesBack\n#TakeANewDomainLive\n#ReadAgainWhatChangedInARepository\n#CopyTheLedgerEveryNight\n#EraseWhoAskedForIt\n#KeepTheDatabaseQuick\n#FindWhatFailsBeforeAnybodyElse\n#LetARightHoldWithinTheMinute\n#KeepPhotosWhereTheLedgerSays\n#HaveEveryHomePageReady\n#KeepALineOfEveryStart\n#ReadEveryNewRating\n#SayTheNewNameEverywhere' },
-    { intent: 'HaveWorkRepeatItself', was: '- Loops stand in Apps, each with how often it runs, when next, and whether its last run was done.', now: '- {Loops} stand in {Apps}, each with how often it runs, when next, and whether its last run was done. What {Mench} does by itself stands there too, for whoever may run it.' },
-    { intent: 'CheckThatAllOfMenchWorks', was: '- What fails is looked at again five minutes later. If it fails twice, the administrators are told by email, and once more when it works again.', now: '- What fails is looked at again five minutes later. If it fails twice, it becomes {a task} of whoever may run the {test cases}, finished by itself once it works again. The {administrators} are told by email too, then and once all is well.\n- An error that comes back again and again is one of them, wherever it comes from.' },
+    { intent: 'ConnectAServiceAndSetItsLimits', was: '- The same person, listing or reservation is one entity here, whichever connection it came through.', now: '- The same person, {listing} or {reservation} is one {entity} here, whichever {connection} it came through.\n- Which field of a service fills which field here is said line by line, and a line changed there holds from the next update on.\n#KnowWhichFieldOfGuestyIsWhich\n#KnowWhichFieldOfAServiceIsWhich' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
+    // which field of a service fills which field here (theirfields.js)
+    { key: 'KnowWhichFieldOfGuestyIsWhich', by: '', after: 'KnowWhatWordsMeanAtNoCost', refs: ['Guesty', 'PMSImporter'],
+      title: 'Know which field of {Guesty} fills which field here, so a name it changes is one line to correct', when: 'When {Guesty} hands over {a listing}, {a reservation}, somebody, {a task} or its account, and when a change of {a listing} is sent back to it.',
+      words: `Each line is one field here, and the name {Guesty} has for it. Where {Guesty} calls it otherwise one day, write its new name on the line.
+
+Several names with a comma between them are tried one after another, and the first that says something is taken. A dot goes into what a field holds, and a number there is a place in a list: stay.0.guestsCount is how many come, as the first stay says it. Where a change is sent back to {Guesty}, it goes by the first name of the line.
+
+A new line brings in one more field, once that field stands in the profile of what it is about. A line taken out ends it, and what it brought is taken back as each record is read next. What no name alone says is worked out by the connector: a name put together from two, the pictures, the link to each {channel}, the licenses.
+
+a listing has @@PMSTitle: title
+a listing has @@PMSNickname: nickname
+a listing has @@PMSActive: active
+a listing has @@PMSListed: isListed, listed
+a listing has @@PMSAddress: address.full
+a listing has @@PMSStreet: address.street
+a listing has @@PMSCity: address.city
+a listing has @@PMSState: address.state
+a listing has @@PMSPostalCode: address.zipcode, address.zipCode
+a listing has @@PMSCountry: address.country
+a listing has @@PMSLatitude: address.lat
+a listing has @@PMSLongitude: address.lng
+a listing has @@PMSTimezone: timezone
+a listing has @@PMSAccommodates: accommodates
+a listing has @@PMSBedrooms: bedrooms
+a listing has @@PMSBeds: beds
+a listing has @@PMSBathrooms: bathrooms
+a listing has @@PMSArea: areaSquareFeet
+a listing has @@PMSCheckInTime: defaultCheckInTime
+a listing has @@PMSCheckOutTime: defaultCheckOutTime
+a listing has @@PMSSummary: publicDescription.summary
+a listing has @@PMSSpace: publicDescription.space
+a listing has @@PMSGuestAccess: publicDescription.access
+a listing has @@PMSNeighborhood: publicDescription.neighborhood
+a listing has @@PMSTransit: publicDescription.transit
+a listing has @@PMSListingNotes: publicDescription.notes
+a listing has @@PMSHouseRules: publicDescription.houseRules
+a listing has @@PMSGuestInteraction: publicDescription.interactionWithGuests
+a listing has @@PMSCleaningInstructions: cleaning.instructions
+a listing has @@PMSBasePrice: prices.basePrice
+a listing has @@PMSWeekendPrice: prices.weekendBasePrice
+a listing has @@PMSCurrency: prices.currency
+a listing has @@PMSCleaningFee: prices.cleaningFee
+a listing has @@PMSSecurityDeposit: prices.securityDepositFee
+a listing has @@PMSExtraPersonFee: prices.extraPersonFee
+a listing has @@PMSGuestsIncluded: prices.guestsIncludedInRegularFee
+a listing has @@PMSWeeklyFactor: prices.weeklyPriceFactor
+a listing has @@PMSMonthlyFactor: prices.monthlyPriceFactor
+a listing has @@PMSMinNights: terms.minNights
+a listing has @@PMSMaxNights: terms.maxNights
+a listing has @@PMSCancellationPolicy: terms.cancellation
+a listing has @@PMSCreatedAt: createdAt
+
+a reservation has @@PMSConfirmationCode: confirmationCode
+a reservation has @@PMSSource: source
+a reservation has @@PMSCheckIn: checkIn
+a reservation has @@PMSCheckOut: checkOut
+a reservation has @@PMSCheckInDate: checkInDate, checkInDateLocalized, stay.0.checkInDateLocalized
+a reservation has @@PMSCheckOutDate: checkOutDate, checkOutDateLocalized, stay.0.checkOutDateLocalized
+a reservation has @@PMSNights: numberOfNights, nightsCount
+a reservation has @@PMSGuestsCount: guestsCount, stay.0.guestsCount
+a reservation has @@PMSAdults: numberOfGuests.numberOfAdults, stay.0.numberOfGuests.numberOfAdults
+a reservation has @@PMSChildren: numberOfGuests.numberOfChildren, stay.0.numberOfGuests.numberOfChildren
+a reservation has @@PMSInfants: numberOfGuests.numberOfInfants, stay.0.numberOfGuests.numberOfInfants
+a reservation has @@PMSPets: numberOfGuests.numberOfPets, stay.0.numberOfGuests.numberOfPets
+a reservation has @@PMSBookedAt: createdAt, bookingDate
+a reservation has @@PMSConfirmedAt: confirmationDate, confirmedAt
+a reservation has @@PMSCanceledAt: cancelationDate, canceledAt
+a reservation has @@PMSCancellationReason: cancelationReason, cancellationNote
+a reservation has @@PMSCanceledBy: canceledBy
+a reservation has @@PMSPlannedArrival: plannedArrival
+a reservation has @@PMSPlannedDeparture: plannedDeparture
+a reservation has @@PMSGuestNotes: notes.guestNotes, notes.guest, guestNotes
+a reservation has @@PMSCleaningNotes: notes.cleaningNotes, notes.cleaning
+a reservation has @@PMSOtherNotes: notes.otherNotes, notes.other
+a reservation has @@PMSSpecialRequests: notes.specialRequests
+a reservation has @@PMSKeyCode: notes.keyCode
+a reservation has @@PMSCurrency: money.currency
+a reservation has @@PMSAccommodationFare: money.fareAccommodation
+a reservation has @@PMSCleaningFare: money.fareCleaning
+a reservation has @@PMSSubtotal: money.subTotalPrice
+a reservation has @@PMSTotalTaxes: money.totalTaxes
+a reservation has @@PMSTotalFees: money.totalFees
+a reservation has @@PMSHostServiceFee: money.hostServiceFee
+a reservation has @@PMSHostPayout: money.hostPayout
+a reservation has @@PMSTotalPaid: money.totalPaid
+a reservation has @@PMSTotalRefunded: money.totalRefunded
+a reservation has @@PMSBalanceDue: money.balanceDue
+a reservation has @@PMSFullyPaid: money.isFullyPaid
+a reservation has @@PMSCommission: money.commission
+a reservation has @@PMSOwnerRevenue: money.ownerRevenue
+a reservation has @@PMSNetIncome: money.netIncome
+
+somebody has @@PMSFirstName: firstName
+somebody has @@PMSLastName: lastName
+somebody has @@PMSNotes: notes
+
+their address has @@PMSCity: city
+their address has @@PMSState: state
+their address has @@PMSPostalCode: zipCode, zipcode
+their address has @@PMSCountry: country
+
+an owner has @@PMSLanguage: locale
+an owner has @@PMSActive: active
+an owner has @@PMSBirthday: birthday
+an owner has @@PMSCreatedAt: createdAt
+an owner has @@PMSBusinessName: businessInformation.businessName
+an owner has @@PMSBusinessType: businessInformation.businessType
+
+a colleague has @@PMSJobTitle: title
+a colleague has @@PMSTimezone: timezone
+a colleague has @@PMSLanguage: displayLanguage
+a colleague has @@PMSPreferredContact: preferredContactMethod
+a colleague has @@PMSTags: tags
+
+a guest has @@PMSHometown: guestHometown, hometown
+a guest has @@PMSNationality: nationality
+a guest has @@PMSLanguage: preferredLanguage
+a guest has @@PMSBirthday: birthday
+a guest has @@PMSGender: gender
+a guest has @@PMSMaritalStatus: maritalStatus
+a guest has @@PMSKids: kids
+a guest has @@PMSTags: tags
+a guest has @@PMSGoodToKnow: goodToKnowNotes
+a guest has @@PMSAllergies: allergies
+a guest has @@PMSDietaryPreferences: dietaryPreferences
+a guest has @@PMSInterests: interests
+a guest has @@PMSMarketingConsent: marketingConsent, policy.marketing.isAccepted
+a guest has @@PMSChannelProfile: otaLinks.0.url, airbnb2.url
+a guest has @@PMSCreatedAt: createdAt
+a guest has @@PMSReturningGuest: returningGuest
+a guest has @@PMSLastCommunication: lastCommunicationDate, lastCommunication
+
+a task has @@PMSTaskTitle: taskTitle
+a task has @@PMSTaskStatus: status
+a task has @@PMSTaskType: type
+a task has @@PMSTaskNumber: shortTaskId
+a task has @@PMSScheduledFor: scheduledFor.startTime, scheduledFor
+a task has @@PMSEndTime: endTime
+a task has @@PMSCanStartAfter: canStartAfter, scheduledFor.canStartAfter
+a task has @@PMSMustFinishBefore: mustFinishBefore, scheduledFor.mustFinishBefore
+
+a complex has @@PMSTitle: title
+a complex has @@PMSNickname: nickname
+a complex has @@PMSTags: tags
+
+the account has @@PMSAccountName: name, title, companyName
+the account has @@PMSAccountEmail: email
+the account has @@PMSAccountCurrency: currency
+the account has @@PMSAccountTimezone: timezone
+the account has @@PMSAccountCountry: companyInformation.country, companyInformation.address.country` },
+    { key: 'KnowWhichFieldOfAServiceIsWhich', by: '', after: 'KnowWhatWordsMeanAtNoCost', refs: ['PMSImporter', 'PriceLabs', 'GitHub', 'Render', 'Whatsapp', 'Twilio', 'GoogleCalendar', 'Stripe'],
+      title: 'Know which field of another service fills which field here, so a name it changes is one line to correct', when: 'When {PriceLabs}, {GitHub}, {Render}, {WhatsApp}, {Twilio}, {Google} {Calendar} or {Stripe} hands something over.',
+      words: `Each line is one field here, and the name the service has for it. Where the service calls it otherwise one day, write its new name on the line.
+
+Several names with a comma between them are tried one after another, and the first that says something is taken. A dot goes into what a field holds, and a number there is a place in a list. Where a change is sent back to the service, it goes by the first name of the line. What {Guesty} calls its fields stands in ##KnowWhichFieldOfGuestyIsWhich.
+
+a PriceLabs listing has @@PMSBasePrice: base
+a PriceLabs listing has @@PMSMinPrice: min
+a PriceLabs listing has @@PMSMaxPrice: max
+a PriceLabs listing has @@PMSCurrency: currency
+a PriceLabs listing has @@PMSRecommendedBasePrice: recommended_base_price, recommended_base, recommendedBasePrice
+a PriceLabs listing has @@PMSPriceSync: push_enabled
+a PriceLabs listing has @@PMSPricesPushedAt: last_date_pushed
+a PriceLabs listing has @@PMSPricesRefreshedAt: last_refreshed_at
+a PriceLabs listing has @@PMSPricingGroup: group
+a PriceLabs listing has @@PMSPricingSubgroup: subgroup
+
+a GitHub repository has @@PMSTitle: full_name
+a GitHub repository has @@PMSAbout: description
+a GitHub repository has @@PMSCodeLanguage: language
+a GitHub repository has @@PMSBranch: default_branch
+a GitHub repository has @@PMSWebAddress: html_url
+a GitHub repository has @@PMSPushedAt: pushed_at
+a GitHub repository has @@PMSCreatedAt: created_at
+
+a Render service has @@PMSTitle: name
+a Render service has @@PMSServicePlan: serviceDetails.plan
+a Render service has @@PMSRegion: serviceDetails.region
+a Render service has @@PMSRuntime: serviceDetails.runtime, serviceDetails.env
+a Render service has @@PMSWebAddress: serviceDetails.url
+a Render service has @@PMSRepository: repo
+a Render service has @@PMSBranch: branch
+a Render service has @@PMSCreatedAt: createdAt
+a Render service has @@PMSUpdatedAt: updatedAt
+
+a WhatsApp number has @@PMSNickname: verified_name
+a WhatsApp number has @@PMSVerifiedName: verified_name
+a WhatsApp number has @@PMSNumberStatus: status
+a WhatsApp number has @@PMSQualityRating: quality_rating
+
+a Twilio number has @@PMSNickname: friendly_name
+a Twilio number has @@PMSNumberType: type
+a Twilio number has @@PMSNumberStatus: status
+a Twilio number has @@PMSCreatedAt: date_created
+
+a Google calendar has @@PMSTitle: summaryOverride, summary, id
+a Google calendar has @@PMSAbout: description
+a Google calendar has @@PMSTimezone: timeZone
+a Google calendar has @@PMSVisibility: accessRole
+
+a Google event has @@PMSEventPlace: location
+a Google event has @@PMSEventVideo: hangoutLink
+a Google event has @@PMSWebAddress: htmlLink
+
+a Stripe account has @@PMSAccountName: settings.dashboard.display_name, business_profile.name, id
+a Stripe account has @@PMSAccountEmail: email
+a Stripe account has @@PMSAccountCurrency: default_currency
+a Stripe account has @@PMSAccountCountry: country` },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
     // what the page of Supplies shows (saidapp.js), and how anybody makes such an app
@@ -106,27 +278,5 @@ module.exports = {
     { key: 'PinOnlyAppsWithAView', by: '', after: 'MakeEveryScreenBehaveTheSame', refs: ['Skill', 'MENCH', 'LeftMenu', 'apps'],
       title: 'Pin only {apps} with {a view} to {a left menu}, so every entry of it opens something',
       words: 'Whenever {an app} can come into {a left menu}, in whatever way.\n\n{An app} has one function or several: {a connector}, {a view}, {a skill}, {a loop}. {A view} is something to open, so only {an app} that has one stands in {a left menu}, {a member}\'s or {a site}\'s. One without is not offered there, cannot be pinned, and is not shown where a menu still holds it. {An app} that opens on {an intent} or {an entity} stands there with that one.\nShervin, 27 December 2026: "only {apps} with the view function are allowed to be pinned to the {left menu}"' },
-    // the loops Mench keeps for itself: what each is for, how many seconds lie between two of its runs (0: at each start of a server), and the work it is
-    { key: 'RunEveryLoopInTime', by: '', title: 'Run every {loop} when its time comes', words: "The server looks whether {a loop}'s minute has come, and runs each {loop} that is owed a run, once. A run that was missed while no server was running, or cut off by a restart, is run again.\n\n@@Loops 20\n@@JobLoops" },
-    { key: 'WriteWhatABatchBringsBack', by: '', title: 'Write what a {batch} brings back', words: 'The server asks each AI service whether {a batch} {a member} sent it has come back, and writes its answers.\n\n@@Loops 60\n@@JobAIBatches' },
-    { key: 'WriteWhatAnAgentDid', by: '', title: 'Write what an {agent} did once it is done', words: 'The server asks each {agent} that is still at work where it stands, and writes its answer once it has ended.\n\n@@Loops 60\n@@JobAgentTasks' },
-    { key: 'AskAgainWhatARestartCutOff', by: '', title: 'Ask again what a restart cut off', words: "The server looks for an AI answer that a restart cut off, and asks it once more, with its {member}'s own key. What somebody wrote to an assistant on {WhatsApp} meanwhile is answered too.\nAn answer that is cut off a second time is not asked a third time: it is noted at its {intent} as not answered.\n\n@@Loops 30\n@@JobAnswersAgain" },
-    { key: 'KeepEveryConnectionUpToDate', by: '', title: 'Keep every {connection} up to date', words: 'The server looks for {connections} whose update is due and starts it, takes up an import a restart cut short, and looks for new mail. How each one stands is in {Connectors}.\n\n@@Loops 300\n@@JobConnections' },
-    { key: 'InvoiceGenieOnceAMonthIsOver', by: '', title: "Make {Genie}'s {invoices} once a month is over", words: 'The server looks whether a month is over, and makes its {Genie} {invoices} once. The {invoices} of {a space} that turned automatic billing on are then charged to its cards, once whoever manages the billing allowed it, and one that was refused is tried again some days later.\n\n@@Loops 3600\n@@JobGenieBilling' },
-    { key: 'SendWhatIsOnItsWayToAList', by: '', title: 'Send what is on its way to a list', words: 'The {intents} on their way to a list go a stretch further: first a hundred emails, then the rest once {Amazon Web Services} has said which addresses took no mail.\n\n@@Loops 60\n@@JobSendToLists' },
-    { key: 'AskPayPalWhichInvoicesWerePaid', by: '', title: 'Ask {PayPal} which {invoices} were paid', words: '{PayPal} says when {an invoice} is paid, refunded or cancelled. The server also asks about the ones still open, in case it missed one.\n\n@@Loops 1800\n@@JobInvoices' },
-    { key: 'WriteNoMoreWhereEmailComesBack', by: '', title: 'Write no more where email comes back', words: 'The server asks {Amazon Web Services} which addresses took no mail and who reported an email as spam, and writes them down, so nothing more is sent there.\n\n@@Loops 600\n@@JobEmailReturns' },
-    { key: 'TakeANewDomainLive', by: '', title: 'Take a new {domain} live once its DNS is right', words: 'The server looks at the DNS of each {domain} that is on its way to {Mench}, takes it as far as it goes, and tells its owner the moment it is live.\n\n@@Loops 60\n@@JobDomains' },
-    { key: 'ReadAgainWhatChangedInARepository', by: '', title: 'Read again what changed in a {repository}', words: 'Each {repository} somebody added to their knowledge is asked whether it changed. The documents that did are read again. No AI is asked.\n\n@@Loops 60\n@@JobKnowledge' },
-    { key: 'CopyTheLedgerEveryNight', by: '', title: 'Copy the {ledger} every night', words: 'Every night a locked copy of every {chain} is put in the bucket where the {site} keeps its photos. Only what came or changed since the night before is written.\nPart of it is read back to prove that it opens, and what the pages read is compared with the {ledger}. A copy is kept for as many days as @@DaysACopyIsKept says, and then deleted.\n\n@@Loops 1800\n@@JobNightlyCopy' },
-    { key: 'EraseWhoAskedForIt', by: '', title: 'Erase who asked for it once their day has come', words: 'Once the day of somebody who asked to be erased has come, what they are and wrote here is blanked.\n\n@@Loops 3600\n@@JobErase' },
-    { key: 'KeepTheDatabaseQuick', by: '', title: 'Keep the database quick', words: 'What the {site} finds things by is made again once a month in the small hours, one index at a time, while the {site} goes on. What was changed and removed leaves holes in them, so they grow larger than they need to be.\n\n@@Loops 3600\n@@JobTidyIndexes' },
-    { key: 'FindWhatFailsBeforeAnybodyElse', by: '', title: 'Find what fails before anybody else does', words: 'The server checks every {test case}. One that fails, and fails again five minutes later, becomes {a task} of whoever may run the {test cases}. The {task} is finished by itself once the {test case} has passed for an hour.\nThe {administrators} get one email as well when something fails, and one more once nothing has failed for an hour. When what passes changes, that is kept here.\n\n@@Loops 900\n@@JobTestCases' },
-    { key: 'LetARightHoldWithinTheMinute', by: '', title: 'Let a right given or taken back hold within the minute', words: 'Each server reads from the {ledger} who is {an administrator}, and which {spaces} are {sites}.\n\n@@Loops 60\n@@JobAdministrators' },
-    { key: 'KeepPhotosWhereTheLedgerSays', by: '', title: 'Keep photos and videos where the {ledger} says', words: "Each server reads from the {ledger} which {connection} keeps the {site}'s photos and videos.\n\n@@Loops 60\n@@JobFileStore" },
-    { key: 'HaveEveryHomePageReady', by: '', title: 'Have every home page ready before it is opened', words: 'Each server makes again the home pages read in the last hour whose content changed, so the next visitor is answered at once.\n\n@@Loops 4\n@@JobHomePages' },
-    { key: 'KeepALineOfEveryStart', by: '', title: 'Keep a line of every start of a server', words: 'Each time a server starts: which code it runs and how long its start took. A new server starts with every change to the code; one that starts again and again on the same code is stopping by itself.\n\n@@Loops 0\n@@JobServerStart' },
-    { key: 'ReadEveryNewRating', by: '', title: 'Read every new {rating}', words: "The {ratings} that came in are read for the reasons behind them, with the {member}'s own {AI model} and key. That is done for {members} who once pressed to have theirs read, since that is what says their key may be spent on it.\n\n@@Loops 1800\n@@JobNewRatings" },
-    { key: 'SayTheNewNameEverywhere', by: '', title: 'Say the new name wherever the old one stood', words: 'When {an entity} or {an intent} is renamed, each description and {intent} that keeps its old name as text says the new one, written as whoever renamed it.\n\n@@Loops 15\n@@JobFollowNames' }
   ]
 };
