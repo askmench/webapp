@@ -1,7 +1,7 @@
 // App 5992479 on mench.com: AI Chats (@AIChats).
 // The conversations a member began with an AI model, newest first.
 'use strict';
-const born = require('../born'), engine = require('../skills'), { ANSWERS } = require('../readers');
+const { ANSWERS } = require('../readers');
 
 module.exports = ({ ai, api, myData, q }) => {
   // Recently Created: the entities and intents a member made themselves, newest first, each as one line: an entity by its picture
@@ -16,16 +16,13 @@ module.exports = ({ ai, api, myData, q }) => {
     for (const s of sets) for (const id of s.ids) if (!appOf.has(Number(id))) appOf.set(Number(id), s.app);
     const all = [...appOf.keys()];
     if (!all.length) return { ok: true, total: 0, rows: [], more: null };
-    // the guides to connecting an agent (apps/3467947.js) reference the agent too, and are written in their writer's name: they reference @PartialAccess or @FullAccess, and are no chat
-    const guides = Object.values(await born.idsOf(q, ['PartialAccess', 'FullAccess']).catch(() => ({}))).map(Number).filter(Boolean);
     // a conversation brought in from another service (apps/7663199.js) is one of them: an intent of theirs that carries an import's mark. It references no agent, and its answers are the intents it leads to
     const imports = await myData.importIds(me).catch(() => []), mine = imports.length ? imports : [0];
-    // (nor is a skill the core engine works by, which references what it is about: skills.js)
+    // (nor is a guide to connecting one, or a skill the engine works by, which reference it and ask it nothing)
     // a command with no AI beside it is answered by the Default AI (commands.js), so it starts one too; not in an intent that is itself what an AI is told
     const cmds = every.filter(a => a.beside && a.command && !a.emails).map(a => Number(a.id)), told = (await ai.contextKinds().catch(() => [])).map(Number), named1 = ids => `EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = ANY('{${ids.join(',')}}'::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL)`;
-    const START = `p.creator = $1 AND p.body IS NOT NULL AND p.id <> ALL('{${engine.all().join(',')}}'::bigint[]) AND (${myData.BROUGHT('p', '$4')} OR ((EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = ANY($2::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL)${cmds.length ? ` OR (${named1(cmds)} AND NOT ${named1(told.length ? told : [0])})` : ''})
-      AND NOT EXISTS (SELECT 1 FROM mench.links r JOIN mench.intents o ON o.id = r.intent_out WHERE r.intent_in = p.id AND r.type = ANY($3::bigint[]) AND r.entity_in IS NULL AND o.creator = ANY($2::bigint[]))
-      AND NOT EXISTS (SELECT 1 FROM mench.links g WHERE g.intent_in = p.id AND g.entity_in = ANY('{${guides.join(',')}}'::bigint[]) AND g.entity_out IS NULL AND g.intent_out IS NULL)))`;
+    const START = `p.creator = $1 AND p.body IS NOT NULL AND NOT ${await api.asksNothing('p.id')} AND (${myData.BROUGHT('p', '$4')} OR ((EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = ANY($2::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL)${cmds.length ? ` OR (${named1(cmds)} AND NOT ${named1(told.length ? told : [0])})` : ''})
+      AND NOT EXISTS (SELECT 1 FROM mench.links r JOIN mench.intents o ON o.id = r.intent_out WHERE r.intent_in = p.id AND r.type = ANY($3::bigint[]) AND r.entity_in IS NULL AND o.creator = ANY($2::bigint[]))))`;
     // (every conversation is found once: how many there are, and this page of them)
     const found = await q(`WITH s AS MATERIALIZED (SELECT p.id FROM mench.intents p WHERE ${START}), i AS (SELECT id FROM s WHERE $5::bigint = 0 OR id < $5 ORDER BY id DESC LIMIT $6)
       SELECT (SELECT count(*)::int FROM s) AS n, p.id, p.hashtag, p.body, (SELECT time FROM mench.chains c WHERE c.id = p.id) AS at FROM (SELECT 1) one LEFT JOIN i ON true LEFT JOIN mench.intents p ON p.id = i.id ORDER BY p.id DESC`, [me.id, all, REPLY, mine, from, most + 1]);

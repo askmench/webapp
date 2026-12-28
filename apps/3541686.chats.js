@@ -1,7 +1,7 @@
 // App 3541686 on mench.com: Messages (@Messages).
 // The chats members have with each other and with an AI: intents limited to the same few people, read as conversations.
 'use strict';
-const born = require('../born'), mail = require('../mail'), pub = require('../publish'), { CHOICE, ANSWERS } = require('../readers'), { SAYS } = require('../tally');
+const born = require('../born'), mail = require('../mail'), pub = require('../publish'), skills = require('../skills'), { CHOICE, ANSWERS } = require('../readers'), { SAYS } = require('../tally');
 const Sx = require('../say');
 
 module.exports = ({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf, pool, present, q,
@@ -44,32 +44,43 @@ module.exports = ({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf
   // A member's conversation with an AI app: every intent of theirs that asks it (references the app or one of its versions,
   // or replies to an intent it wrote) and every answer it wrote to an intent of theirs, private or public, as one thread. A
   // message that also names another person belongs to that chat instead. Translations are not talk.
+  // `ids`: the app and every model its lists hold or ever held (its versions, what it makes pictures and video with); a model is its maker's, and of a service that is only a route to it (`via`)
   const aiSets = () => made('the AI models and their versions', async () => {
-    const sets = [];
-    for (const a of await ai.apps()) if (a.service) sets.push({ app: { id: a.id, handle: a.handle, name: a.name, cover: a.cover || '' }, ids: [a.id, ...(await ai.listedOn(a)).map(v => v.id)] });
-    return sets;
+    const all = (await ai.apps()).filter(a => a.service), lists = await ai.everListed(all.map(a => a.id)), has = new Set(all.map(a => Number(a.id))), own = new Map();
+    for (const a of [...all].sort((x, y) => !!x.service.open - !!y.service.open)) own.set(a.id, lists.get(Number(a.id)).own.filter(id => !has.has(id) && has.add(id)));
+    return all.map(a => ({ app: { id: a.id, handle: a.handle, name: a.name, cover: a.cover || '' }, ids: [a.id, ...own.get(a.id)], via: lists.get(Number(a.id)).via }));
   });
+  // An intent that references an AI model and asks it nothing: a skill the engine works by, which references what it is about, and a guide to connecting an agent (apps/3467947.js), which
+  // references @PartialAccess or @FullAccess. Both are written in their writer's name. As a condition on `p`, the intent's number
+  async function asksNothing(p) {
+    const guides = Object.values(await born.idsOf(q, ['PartialAccess', 'FullAccess']).catch(() => ({}))).map(Number).filter(Boolean);
+    return `(${p} = ANY('{${skills.all().join(',')}}'::bigint[]) OR EXISTS (SELECT 1 FROM mench.links g WHERE g.intent_in = ${p} AND g.entity_in = ANY('{${guides.join(',')}}'::bigint[]) AND g.entity_out IS NULL AND g.intent_out IS NULL))`;
+  }
   // The intents of a member's talk with AI apps, with the AI entity each is to or from: what they asked (an intent of theirs that
   // references an app or a version, or answers an intent one wrote) and what was answered them. Read from the links, by
   // index, for every app at once. An intent that names another person with ;@ belongs to that chat instead; translations are not talk.
   const aiPairsSql = `WITH asks AS (
-        SELECT l.intent_in AS id, l.entity_in AS who FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in AND p.creator = $1
+        SELECT l.intent_in AS id, l.entity_in AS who, NULL::bigint AS to_id FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in AND p.creator = $1
           WHERE l.entity_in = ANY($2::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL
-        UNION SELECT l.intent_in, o.creator FROM mench.intents o JOIN mench.links l ON l.intent_out = o.id AND l.type = ANY($3::bigint[]) AND l.entity_in IS NULL JOIN mench.intents p ON p.id = l.intent_in AND p.creator = $1
+        UNION SELECT l.intent_in, o.creator, o.id FROM mench.intents o JOIN mench.links l ON l.intent_out = o.id AND l.type = ANY($3::bigint[]) AND l.entity_in IS NULL JOIN mench.intents p ON p.id = l.intent_in AND p.creator = $1
           WHERE o.creator = ANY($2::bigint[])),
-      answers AS (SELECT r.id, r.creator AS who FROM mench.intents r JOIN mench.links l ON l.intent_in = r.id AND l.type = ANY($3::bigint[]) AND l.entity_in IS NULL JOIN mench.intents o ON o.id = l.intent_out AND o.creator = $1
+      answers AS (SELECT r.id, r.creator AS who, o.id AS to_id FROM mench.intents r JOIN mench.links l ON l.intent_in = r.id AND l.type = ANY($3::bigint[]) AND l.entity_in IS NULL JOIN mench.intents o ON o.id = l.intent_out AND o.creator = $1
           WHERE r.creator = ANY($2::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = r.id AND t.entity_in = $5 AND t.entity_out IS NULL AND t.intent_out IS NULL)),
-      pairs AS (SELECT id, who, true AS mine FROM asks UNION SELECT id, who, false FROM answers)
-    SELECT x.id, x.who, x.mine FROM pairs x WHERE NOT EXISTS (SELECT 1 FROM mench.links n WHERE n.intent_in = x.id AND n.type = $4 AND n.entity_in <> $1 AND n.entity_out IS NULL AND n.intent_out IS NULL AND NOT (n.entity_in = ANY($2::bigint[])))`;
+      pairs AS (SELECT id, who, to_id, true AS mine FROM asks UNION SELECT id, who, to_id, false FROM answers)
+    SELECT x.id, x.who, x.to_id AS to, x.mine FROM pairs x WHERE NOT EXISTS (SELECT 1 FROM mench.links n WHERE n.intent_in = x.id AND n.type = $4 AND n.entity_in <> $1 AND n.entity_out IS NULL AND n.intent_out IS NULL AND NOT (n.entity_in = ANY($2::bigint[])))`;
   /** { sets, byApp: Map(app → { ids: every intent of that talk, mine: the last they asked, theirs: the last it answered, first }) } */
   async function aiPairs(me) {
     const sets = await api.aiSets(), all = sets.flatMap(x => x.ids), appOf = new Map();
     for (const x of sets) for (const id of x.ids) appOf.set(Number(id), x);
     if (!all.length) return { sets, byApp: new Map() };
-    const rows = await q(api.aiPairsSql, [me.id, all, ANSWERS, NAMED, (await born.idOf(q, 'Translation')) || 0]);
-    const byApp = new Map();
-    for (const r of rows) { const set = appOf.get(Number(r.who)), id = Number(r.id); if (!set) continue; let x = byApp.get(set.app.id); if (!x) byApp.set(set.app.id, x = { ids: new Set(), mine: 0, theirs: 0, first: id });
-      x.ids.add(id); x[r.mine ? 'mine' : 'theirs'] = Math.max(x[r.mine ? 'mine' : 'theirs'], id); x.first = Math.min(x.first, id); }
+    const rows = await q(api.aiPairsSql + ` AND NOT (x.mine AND ${await api.asksNothing('x.id')})`, [me.id, all, ANSWERS, NAMED, (await born.idOf(q, 'Translation')) || 0]);
+    // in the order they were written, each stands with the maker it is to or from. What was asked through a route (`via`) stays with it: the answer a maker's model gave there, and what is said to that answer
+    const byApp = new Map(), at = new Map();
+    for (const r of rows.map(r => ({ ...r, id: Number(r.id), who: Number(r.who) })).sort((a, b) => a.id - b.id)) {
+      const own = appOf.get(r.who), on = r.to ? [...at.get(Number(r.to)) || []] : [], set = on.length && !on.includes(own) && on.find(s => s.via.includes(r.who)) || own;
+      if (!at.has(r.id)) at.set(r.id, new Set()); at.get(r.id).add(set);
+      let x = byApp.get(set.app.id); if (!x) byApp.set(set.app.id, x = { ids: new Set(), mine: 0, theirs: 0, first: r.id }); x.ids.add(r.id); x[r.mine ? 'mine' : 'theirs'] = r.id;
+    }
     return { sets, byApp };
   }
   async function aiThreads(me) {
@@ -140,5 +151,5 @@ module.exports = ({ CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf
   const messageText = c => String(c.text || '') === '' && !c.title ? '' : [c.title, c.text].filter(x => x !== undefined && x !== null && x !== '').join('\n').split('\n').filter(l => !/^\s*;@[A-Za-z0-9_]+\s*$/.test(l)).join('\n').trim();
   // The entities that stand for AI versions, whose answers in a chat belong to it
   const aiVersionIds = async () => (await api.aiSets()).flatMap(s => s.ids.slice(1));
-  return { conversations, sendMessage, messageSql, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, aiThreads, aiPairs, aiPairsSql, aiSets };
+  return { conversations, sendMessage, messageSql, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, aiThreads, aiPairs, aiPairsSql, aiSets, asksNothing };
 };

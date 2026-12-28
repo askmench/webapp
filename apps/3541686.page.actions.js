@@ -6,7 +6,7 @@
   const ACT_ICONS = { task: 'list-check', free: 'hand', asks: 'hand', mention: 'at', reply: 'share', closed: 'circle-check', state: 'circle-half-stroke', status: 'circle-half-stroke', handed: 'user', moved: 'calendar', dates: 'calendar', booked: 'calendar-day', paid: 'file-invoice',
     placed: 'user', left: 'user', guests: 'user', follow: 'user', like: 'heart', trouble: 'robot', loop: 'clock-rotate-left', loopfail: 'circle-info', review: 'star', asked: 'circle-question', arrive: 'home', depart: 'home' };      // (drawn while the icon kit is not there)
   const actIcon = kind => coverIcon(actEntry(kind).cover, ACT_ICONS[kind] || 'circle');
-  const actWho = u => '<b>' + esc(u ? u.name || u.handle : Tx('SaySomeone', "Someone")) + '</b>', actTitle = c => !c ? '' : c.closed || !c.title ? '#' + esc(c.hashtag) : esc(c.title);
+  const actWho = u => '<b>' + esc(u ? u.name || u.handle : Tx('SaySomeone', "Someone")) + '</b>', actTitle = c => !c ? '' : c.closed || !c.title ? '#' + esc(c.hashtag) : esc(shortOf(c.title, 60).text);      // (its first words: the whole of it is a press away)
   // what an action says, as HTML with no link in it: the sentence, and of what
   function actSays(x) {
     const by = actWho(x.by), to = actWho(x.to), ws = x.ws ? actWho(x.ws) : '', yours = x.yours ? '<i>' + actTitle(x.yours) + '</i>' : '', mine = !!x.mine, of = x.intent ? actTitle(x.intent) : '';
@@ -55,7 +55,7 @@
     const tag = x.intent ? esc(x.intent.hashtag) : '', does = x.open && x.kind === 'asks' && x.ws ? '<button type="button" class="btn small" data-workjoin="letin" data-space="' + esc(x.ws.handle) + '" data-who="' + esc(x.by.handle) + '">' + Hx('SayLetIn', "Let in") + '</button><button type="button" class="btn small line" data-workjoin="decline" data-space="' + esc(x.ws.handle) + '" data-who="' + esc(x.by.handle) + '" data-name="' + esc(x.by.name) + '">' + Hx('SayDecline', "Decline") + '</button>'
       : x.open && x.kind === 'free' ? '<button type="button" class="btn small" data-ttake="' + tag + '">' + Hx('SayTakeIt', "Take it") + '</button>' : x.mine || !tag ? '' : x.kind === 'sign' ? '<a class="btn small" href="/' + tag + '">' + Hx('SayOpenItToSign', "Open it to sign") + '</a>'
       : ['reply', 'mention'].includes(x.kind) ? '<a class="btn small line" href="/' + tag + '#reply">' + (x.lock && x.lock.open ? Hx('SayReplyPublicly', "Reply publicly") : Hx('SayReplyThere', "Reply there")) + '</a>' : '';
-    return '<li class="mact' + (x.gone ? ' gone' : '') + '"' + (hidden ? ' hidden' : '') + '><span class="mactl"><span class="acti">' + actIcon(x.kind) + '</span><span class="mactt">' + says + (of ? ': ' + (href ? '<a href="' + esc(href) + '">' + of + '</a>' : of) : '')
+    return '<li class="mact' + (x.gone ? ' gone' : '') + '"' + (hidden ? ' hidden' : '') + '><span class="mactl"><span class="acti">' + actIcon(x.kind) + '</span><span class="mactt">' + says + (of ? ': ' + (href ? '<a href="' + esc(href) + '"' + (x.intent && x.intent.title ? ' title="' + esc(x.intent.title) + '"' : '') + '>' + of + '</a>' : of) : '')
       + (x.gone ? ' <span class="dim">' + Hx('SayTakenBackSince258y', "(taken back since)") + '</span>' : '') + '</span>' + itemEnd(x, x.at, of ? '' : href) + '</span>' + (words ? '<span class="mactw">' + esc(words) + '</span>' : '') + (does ? '<span class="mactb">' + does + '</span>' : '') + '</li>';
   }
   /* The items of a conversation, the oldest first: a heading for each day, a line where what is new begins, and several actions of one kind by one side, one after

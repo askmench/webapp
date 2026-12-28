@@ -278,6 +278,17 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     return off.size ? list.filter(v => !off.has(v.id)).map(v => { const old = was(v.id); return old.length ? { ...v, was: old } : v; }) : list;
   }
   const versions = app => inUse(app, 'chat'), mediaOf = (app, kind) => inUse(app, kind);
+  //   everListed   for several apps at once, what the lists of each hold or ever held, of every kind, and the models of other makers it is a route to: Map(app → { own, via }). What a model wrote is
+  //                still its maker's once it was taken off the list
+  const LISTS = v => `(${BORN(v)} LIKE '%versions' OR ${BORN(v)} LIKE '%imagemodels' OR ${BORN(v)} LIKE '%videomodels')`;      // an app's lists of models, by the handles they were born with
+  async function everListed(ids) {
+    const out = new Map(ids.map(id => [N(id), { own: [], via: [] }])); if (!ids.length) return out;
+    for (const r of await q(`SELECT DISTINCT lv.entity_in AS app, c.entity_in AS list, c.entity_out AS id, EXISTS (SELECT 1 FROM mench.links l WHERE l.entity_in = c.entity_in AND l.entity_out = c.entity_out AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL) AS listed
+        FROM mench.links lv JOIN mench.entities v ON v.id = lv.entity_out JOIN mench.chains c ON c.entity_in = v.id AND c.type = $2 AND c.entity_out IS NOT NULL AND c.intent_in IS NULL AND c.intent_out IS NULL
+        WHERE lv.entity_in = ANY($1::bigint[]) AND lv.type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${LISTS('v')}`, [ids, INCLUDE])) out.get(N(r.app)).own.push(N(r.id));
+    for (const r of await q(`SELECT entity_out AS app, entity_in AS id FROM mench.links WHERE entity_out = ANY($1::bigint[]) AND type = $2 AND intent_in IS NULL AND intent_out IS NULL`, [ids, ID.FOLLOW])) out.get(N(r.app)).via.push(N(r.id));
+    return out;
+  }
   async function versionsRead(app) {
     return (await q(`SELECT u.id, u.handle, u.name, u.cover, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lv JOIN mench.entities v ON v.id = lv.entity_out
       JOIN mench.links lu ON lu.entity_in = v.id AND lu.type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL JOIN mench.entities u ON u.id = lu.entity_out
@@ -328,7 +339,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
       FROM mench.chains c JOIN mench.entities u ON u.id = c.entity_out JOIN mench.entities v ON v.id = c.entity_in
       JOIN mench.links lv ON lv.entity_out = v.id AND lv.type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL
       WHERE c.type = $3 AND c.entity_out = ANY($1::bigint[]) AND lv.entity_in = ANY($2::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL
-        AND (${BORN('v')} LIKE '%versions' OR ${BORN('v')} LIKE '%imagemodels' OR ${BORN('v')} LIKE '%videomodels')
+        AND ${LISTS('v')}
       ORDER BY c.entity_out, c.entity_in, c.id DESC`, [ids, of, INCLUDE]))
       .map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, app: N(r.app), kind: /imagemodels$/.test(String(r.list)) ? 'image' : /videomodels$/.test(String(r.list)) ? 'video' : 'chat', model: String(r.model || ''), listed: r.listed === true }));
     // one its maker shut down is asked as the model that took its place (`as`), and as its app where none did
@@ -1726,17 +1737,18 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   // One answer in a conversation a messaging connection carries on (apps/3541686.messaging.js; one of its member's agents answers a WhatsApp
   // number). Asked of the model that answers as the agent (apps/7694826.js), with that member's own key: Mench pays for none.
   // Nothing is published here: the answer is handed back with the model's own entity and the lines that say as which agent, who asked and
-  // what it took, and whoever sends it writes it as an intent of the thread it answers.
+  // what it took, and whoever sends it writes it as an intent of the thread it answers. Asked with no agent, for a member's own work (the reasons behind their ratings,
+  // apps/3900252.ratingsread.js), the AI model `app` names answers, or the first they connected.
   //   { text, by: { id, handle, name }, model, app: { handle, name }, lines } or { error }
   const talked = often();                                    // answers an hour for one member's assistant: a loop, or a flood, does not run a key dry
-  async function converse(site, me, { agent, system, text }) {
+  async function converse(site, me, { agent = null, app: name = '', system, text }) {
     if (!me || !me.id) return { error: Sx('SayNoMemberToAskFor', "No {member} to ask for") };
-    const chosen = await agents.modelOf(me, agent), app = chosen ? chosen.app : null;
+    const want = String(name).replace(/^@/, '').toLowerCase(), theirs = agent ? [] : await mine(me), chosen = agent ? await agents.modelOf(me, agent) : { app: want ? theirs.find(a => a.handle.toLowerCase() === want) : theirs[0] }, app = chosen ? chosen.app : null;
     if (!app) return { error: Sx('SayTheAIModelTheAssistantAnswersWithIsNotConnec3yh0', "The {AI model} the assistant answers with is not connected with its {member}'s own key any more"), gone: true };
     const h = await held(q, me, app.id);
     if (!h) return { error: Sx('SayTheAIModelTheAssistantAnswersWithIsNotConnec3yh0', "The {AI model} the assistant answers with is not connected with its {member}'s own key any more"), gone: true };
     if (!talked(me.id, HOUR.talks)) return { error: Sx('SayTheAssistantHasAnsweredTimesInTheLastHourItR8czo', "The assistant has answered {} times in the last hour: it rests until the hour is over", HOUR.talks), rest: true };
-    { const past = await agentPast(agent); if (past) return { error: past, rest: true }; }      // what its maker lets it cost is reached
+    if (agent) { const past = await agentPast(agent); if (past) return { error: past, rest: true }; }      // what its maker lets it cost is reached
     { const set = await harnessOf(me), b = await budgetOf(me, await fields(), set); if (b.state === 'spent' && set.over === 'stop') return { error: await spentSays(b), rest: true }; }      // a budget that is spent rests the assistant too
     const model = chosen.model || await latest(me, app, h);
     // Guardrails (guard.js): the conversation is sent to a model, and its answer goes out to someone. A message that holds
@@ -1751,7 +1763,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     const by = await modelEntity(site, app, model, h.key), f = await fields(), price = await priceOf(f, by.id);
     const [asker] = await q(`SELECT handle FROM mench.entities WHERE id = $1`, [me.id]);
     const what = guard.masked(g.set, g.mask.counts());
-    const lines = ['@' + agent.handle, ...(asker ? ['@' + asker.handle + ' ' + ASKED] : []), ...(got.used ? tally(f, { used: got.used, price }, []) : []),
+    const lines = [...(agent ? ['@' + agent.handle] : []), ...(asker ? ['@' + asker.handle + ' ' + ASKED] : []), ...(got.used ? tally(f, { used: got.used, price }, []) : []),
       ...(what && g.set.entities.mask ? ['@' + g.set.entities.mask.handle + ' ' + harness.maskSays(app.service.who, what)] : []), ...(kept && g.set.entities.neverAnswer ? ['@' + g.set.entities.neverAnswer.handle + ' ' + harness.heldLine(kept)] : [])];
     log('[ai] @' + by.handle + ' answered in a conversation of member ' + me.id + "'s assistant" + (got.used ? ': ' + got.used.input + ' tokens in, ' + got.used.output + ' out' : '') + (kept ? '; held back by a rule of theirs' : ''));
     if (kept) return { error: harness.heldTalk(kept, g.field('neverAnswer')), guard: true, held: true, by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines };
@@ -1810,6 +1822,6 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
     answeredFor,
     resolveModel: async (me, typed) => features.resolve(me, typed ? await features.choiceId(me, typed) : 0), modelChoices: me => features.choices(me),      // who answers for a member: the app or version they name, else their Default AI (apps/7694817.js)
     stops: async me => { const all = await apps(); return Promise.all((await stoppedFor(me)).map(async x => ({ ...x, name: x.model ? await titleOf(all.find(a => a.id === x.app), x.model) : '' }))); },      // what has stopped answering a member, by name (misses.js)
-    whoHears, standingAt, workOf, job, writingOf, settleHalf, checkAnswer, checksOf, askOnceMore, hiddenCounts, contextKinds, setFeature: (...a) => features.set(...a), writingFeatures: me => features.writing(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelEntity, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, apps, versions, listedOn, retired, mediaOf, spent, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, smallest: (me, chars, ask) => autoPick(me, 'light', { chars, ask }), keeps: async (me, p) => (await standsNow(p, me, await marks())).keep, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
+    whoHears, standingAt, workOf, job, writingOf, settleHalf, checkAnswer, checksOf, askOnceMore, hiddenCounts, contextKinds, setFeature: (...a) => features.set(...a), writingFeatures: me => features.writing(me), underWay: () => underWay.size, cutShort, cutRuns, askAgain, turnsNow, setLimit, limitsOf, GENERIC, modelsAmong, icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, modelEntity, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, writersOf, GRANT, apps, versions, listedOn, everListed, retired, mediaOf, spent, budget, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, aside, smallest: (me, chars, ask) => autoPick(me, 'light', { chars, ask }), keeps: async (me, p) => (await standsNow(p, me, await marks())).keep, feature, featureBy, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.CUT = CUT; module.exports.cutKind = cutKind; module.exports.cutGroups = cutGroups; module.exports.stillComing = stillComing;      // an answer a restart cut off, and those still on their way (ai.again.test.js)

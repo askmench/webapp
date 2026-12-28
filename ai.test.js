@@ -86,6 +86,9 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
   await test('a model newer than the newest one listed is new; an older one, a snapshot and a -latest name are not', async () => {
     assert.deepStrictEqual(fresh([{ id: 'gpt-6.2-astra', created: 100 }, { id: 'gpt-4o', created: 10 }, { id: 'gpt-6.3-sol', created: 120 }, { id: 'gpt-6.3-sol-2026-12-08', created: 121 }, { id: 'chatgpt-6-latest', created: 130 }], ['gpt-6.2-astra', 'gpt-6.2-sol']), ['gpt-6.3-sol']);
   });
+  await test('a member\'s own work is asked of an AI model with no agent beside it: with none connected it says so, and does not fail', async () => {
+    const said = await nm.converse({ id: 1 }, { id: 5, handle: 'ann' }, { app: '', system: 'x', text: 'y' }); assert.ok(said.error && said.gone, JSON.stringify(said));
+  });
   await test('a model wears the icon of its AI app, else of the company the app is under, else the robot', async () => {
     const asked = [], firm = cover => async (sql, args) => { asked.push(args[0]); return cover === null ? [] : [{ cover }]; };
     assert.strictEqual(await nm.iconOf({ id: 1, cover: 'https://example.test/gemini.png' }, firm('https://example.test/google.png')), 'https://example.test/gemini.png');
