@@ -15,7 +15,7 @@ const WAIT = 30000, sleep = ms => new Promise(r => setTimeout(r, ms));
      change   changes it, and gives back what changes it back
      shows    asks the site: true once it follows */
 const ten = x => {
-  const words = async () => { const h = await x.page('/tasks'); return JSON.parse(h.slice(h.indexOf('window.MENCH_WORDS = ') + 21, h.indexOf('; window.MENCH_PULSE'))); };      // what a page is handed of Mench (web/index.html)
+  const words = async () => { const t = await x.page('/words.js'); return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); };      // what a page is handed of Mench (web/index.html)
   const now = async handle => { const r = await x.get('/api/entity/' + encodeURIComponent(handle)); return r.moved || r.handle || handle; };      // what is born with this handle goes by another today, where somebody renamed it
   const entity = async handle => { const r = await x.get('/api/manage/entity/' + encodeURIComponent(await now(handle))); if (!r.entity) throw new Error('@' + handle + ' is not on this Mench'); return r.entity; };
   // (what is refused was not changed, or not read: the site is not to blame for it)

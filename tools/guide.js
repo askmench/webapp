@@ -22,7 +22,7 @@ async function main(folder) {
   for (const tag of TREES) { const text = await read(tag).catch(e => { if (tag === 'BuildMenchByTheseRules') throw e; console.error(String(e.message)); return ''; }); if (text) Object.assign(said, parts(text), { [tag]: text }); }
   fs.mkdirSync(folder, { recursive: true });
   for (const [tag, text] of Object.entries(said)) fs.writeFileSync(path.join(folder, tag + '.md'), text);
-  fs.writeFileSync(path.join(folder, 'README.md'), '# The rules of Mench and the ways of working on its code\n\nPrinted from mench.com once an hour, for whoever works where it cannot be reached. Each file is an intent there, by its hashtag: change it at https://mench.com/ and its name, never here.\n'
+  fs.writeFileSync(path.join(folder, 'README.md'), '# The rules of Mench and the ways of working on its code\n\nPrinted from mench.com after every push and once an hour, for whoever works where it cannot be reached. Each file is an intent there, by its hashtag: change it at https://mench.com/ and its name, never here.\n'
     + 'Begin with BuildMenchByTheseRules.md and DoEachThingTheWayItIsDoneHere.md. What Mench is, in full: https://mench.com/about\n');
   console.log(Object.keys(said).length + ' intents printed to ' + folder);
 }

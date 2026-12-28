@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>/* who reads it is asked while the code is on its way (page/typing.js). Before the stylesheets, which a script under them waits for */ window.MENCH_ME = fetch('/api/me', { headers: { accept: 'application/json' } }).then(r => r.ok ? r.json() : null).catch(() => null);</script>
 <title>{{title}}</title>
 <meta name="description" content="{{about}}">
 <!-- This site runs on Mench (https://mench.com), an open-source protocol of entities, intents and the links between them: https://github.com/askmench/webapp.
@@ -38,8 +39,8 @@
   </div>
 </div>
 <nav class="tabbar" id="tabbar" aria-label="{{menu}}"></nav>
-<script>window.MENCH_SITE = {{site}}; window.MENCH_WORDS = {{words}}; window.MENCH_PULSE = '{{pulse}}'; window.MENCH_PARTS = {{parts}};</script>
-<script src="/icons.js?v={{v}}"></script>
+<script>window.MENCH_SITE = {{site}}; window.MENCH_PULSE = '{{pulse}}'; window.MENCH_PARTS = {{parts}};</script>
+{{legend}}<script src="/icons.js?v={{v}}"></script>
 <script src="https://kit.fontawesome.com/fbf7f3ae67.js" crossorigin="anonymous" async></script>
 <script src="/app.js?v={{code}}"></script>
 </body>

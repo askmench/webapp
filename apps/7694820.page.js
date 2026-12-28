@@ -1,14 +1,10 @@
   /* Knowledge (apps/7694820.js): a file, a web page, a repository or a folder of a Drive as knowledge in parts. A file is read here, in
-     the member's own browser (apps/7694820.browser.js, sent by itself as /knowledge.js, with My Data's reader beside it):
+     the member's own browser (apps/7694820.browser.js, sent by itself, with My Data's reader beside it):
      only its words are sent. A web address is read by the server. Either way what was read is shown first, with its name
      to change and who may read it to choose, and nothing is written until its member says so. Everything the page shows
      is drawn from `ks`, since the page is drawn again each time the ledger moves. */
   const ks = { data: null, pre: null, busy: '', said: '' };
-  let ksWait = null;
-  const ksLib = () => window.MenchKnowledge ? Promise.resolve(window.MenchKnowledge) : ksWait || (ksWait = new Promise(done => {
-    const s = document.createElement('script'), v = ((document.querySelector('script[src^="/icons.js"]') || {}).src || '').split('?')[1] || '';
-    s.src = '/knowledge.js' + (v ? '?' + v : ''); s.onload = () => done(window.MenchKnowledge || null); s.onerror = () => { ksWait = null; s.remove(); done(null); };
-    document.head.appendChild(s); }));
+  const ksLib = () => come('7694820.browser').then(() => window.MenchKnowledge, () => null);
   // why a file was not read, in words
   const ksWhy = (why, d) => why === 'large' ? Tx('SayThatFileIsLargerThanMB1jg7', "That file is larger than {} MB", Math.round(d.most.file / 1048576))
     : why === 'locked' ? Tx('SayThatPDFIsLockedWithAPasswordSaveACopyWithout4s55', "That PDF is locked with a password. Save a copy without one, and add that")

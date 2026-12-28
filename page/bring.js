@@ -4,16 +4,17 @@
        a page of it is opened          the app a view is written in is brought before it is drawn (viewAt)
        something it does is called     late('taskOpen', tag): the app comes, and the function is called. What late gives is a promise of what the function gives
        something it answers is pressed a button that another part drew: the app comes, and the press is given again
+       its page asks for a script      come('7663199.browser'): a script of an app that is needed only now and then (apps/<id>.browser.js) comes by itself in the same way
 
      An app whose code says a name of another app's, and not through late, has that one come along with it: page/needs.json says which (parts.test.js says where one is missing, or needed no more).
      The server says what is where as it sends the page (PARTS, from pageparts.js): the app of each view, of each function that is called late, and of each thing that can be pressed. A page that is
-     open while the site is updated asks for the code of another day than its own: the server says so, and the page is loaded anew, at the address it is on. */
-  const PARTS = window.MENCH_PARTS || { on: '', v: {}, views: {}, calls: {}, press: {}, needs: {} }, HERE = new Map(), coming = new Map();      // HERE: the apps that have come, each with what it does for others
+     open while the site is updated may ask for the code of an app that is another since: the server says so, and the page is loaded anew, at the address it is on. */
+  const PARTS = window.MENCH_PARTS || { v: {}, views: {}, calls: {}, press: {}, needs: {} }, HERE = new Map(), coming = new Map();      // HERE: the apps that have come, each with what it does for others
   const came = (id, does) => { HERE.set(id, does); };          // the last line of an app's code, as it is sent (pageparts.js)
   const justNow = () => performance.now() < 20000 && (performance.getEntriesByType('navigation')[0] || {}).type === 'reload';
   function come(id) {
     if (coming.has(id)) return coming.get(id);
-    const s = document.createElement('script'); s.src = '/app.' + id + '.js?v=' + PARTS.v[id] + '&on=' + PARTS.on;
+    const s = document.createElement('script'); s.src = '/app.' + id + '.js?v=' + PARTS.v[id];
     const got = new Promise((done, fail) => {
       s.onload = () => HERE.has(id) ? done() : fail(new Error(Tx('SayThatDidNotLoad', "That did not load")));
       s.onerror = async () => {

@@ -8,7 +8,7 @@ short orientation: what Mench is, where things are, how to test and push, and wh
 - **What an app does**, in full: an intent for each, under https://mench.com/documents/SeeWhatEachAppDoes. How it does it, and how it sits on the ledger, is in `apps/<id>.md`,
   beside its code; what several apps share is in `docs/`.
 
-Where mench.com cannot be reached (a sandbox that allows few hosts), all of them are printed once an hour into the branch `guide` of this repository (`tools/guide.js`):
+Where mench.com cannot be reached (a sandbox that allows few hosts), all of them are printed after every push, and once an hour, into the branch `guide` of this repository (`tools/guide.js`):
 `git fetch origin guide`, then `git show origin/guide:BuildMenchByTheseRules.md`, or any other by its hashtag.
 
 ## What Mench is

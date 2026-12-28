@@ -8,11 +8,7 @@
      once more. The files themselves are kept, sealed, in the member's Drive. Everything the page shows is drawn from `md`, since the page
      is drawn again each time the ledger moves, and it moves with every piece that is written. */
   const md = { open: '', tab: 'in', data: null, scan: {}, job: null, paste: {}, out: null, chats: 0 };
-  let mdWait = null;
-  const mdLib = () => window.MenchData ? Promise.resolve(window.MenchData) : mdWait || (mdWait = new Promise(done => {
-    const s = document.createElement('script'), v = ((document.querySelector('script[src^="/icons.js"]') || {}).src || '').split('?')[1] || '';
-    s.src = '/mydata.js' + (v ? '?' + v : ''); s.onload = () => done(window.MenchData || null); s.onerror = () => { mdWait = null; s.remove(); done(null); };
-    document.head.appendChild(s); }));
+  const mdLib = () => come('7663199.browser').then(() => window.MenchData, () => null);      // the script that reads them, once somebody needs it
   const mdDay = ms => { try { return ms ? new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : ''; } catch (e) { return ''; } };
   const mdProv = key => ((md.data && md.data.providers) || []).find(p => p.key === key) || null;
   const mdName = p => p && p.app ? p.app.name : Tx('SayAnotherAIService7c3v', "Another AI service");

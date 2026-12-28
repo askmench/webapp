@@ -33,7 +33,7 @@ A page is sent what every page shares, `/app.js` (the parts of `page/`), and the
 - **What is where is read out of the parts themselves** (`map` in `pageparts.js`): which app draws a view, has a function that is called late, and answers a `data-` attribute. The page is told it as it is sent (`MENCH_PARTS`). Only which apps come together is written down: `page/needs.json`, where two apps say one another's names all over (Tasks and Spaces, Connectors and Apps).
 - **The shared code names no app's own.** What an app asks of the page around it, it says as its code comes: `beats` (a page that reads itself again), `leaving` (what is done as a page is left), `holds` (something in hand, so the page is not drawn again under it), `backs` (what the way back closes), and on its view `patch` and `beside` (it draws in place). What several apps say alike is in `page/alike.js`.
 - **Each is a script at the top of the page**, where scripts share their names, so no name may be one a browser has already. `page/bring.test.js` holds all of this, and says which line does otherwise.
-- **A browser keeps each until it changes**: its address holds a version made of what it says. A page that is open while the site is updated asks for the code of another day: the server answers 409, and the page is loaded anew at the address it is on, but never under an open window.
+- **A browser keeps each until it changes**, over an update of the site too: its address holds a version made of what it says. So have the words (`/words.js`), the stylesheet and the icons. A page that is open while the site is updated may know an app by a version that is no longer sent: the server answers 409, and the page is loaded anew at the address it is on, but never under an open window.
 
 ## A deploy
 
@@ -331,7 +331,7 @@ An entry is asked for by its handle (`/@handle?tab=Followers`, `/hashtag?links=Q
 
 **Every kind of link between two entities is seen on the page of both** (who had put his spaces under each other and "went on-chain to see if those relationships are made and if those orders are recorded on-chain. I didn't see them there": they were on it, as links of a kind that stood in neither list). Followings and Followers hold the kinds the ledger places under those two entries and every other kind under `@Follows` that it does not hide (`sideTypes` in `server.js`), so a new kind is seen from its first day. A line says the place its link holds in a list sorted by hand (Chain Number: the spaces under a space, the entries of a menu), and at the foot an administrator reads which kinds the list still leaves out, such as the ones an app keeps to itself, each leading to its chains in History.
 
-`GET /api/legend` answers the words a page borrows. They also travel inside the page itself (`window.MENCH_WORDS`), so a menu is named from its first moment.
+`GET /api/legend` answers the words a page borrows. They also come with every page, as `/words.js` (`window.MENCH_WORDS`), so a menu is named from its first moment. The page asks for them by their mark, so a browser keeps them until something in them changes.
 
 `#about` explains Mench as a tree of intents, which the app Documents shows whole at `/documents/about`, with the names of the kinds and types as the ledger has them (`apps/44348.md`).
 

@@ -51,10 +51,10 @@ test('an app comes once, with what it needs, and hands over what is called of it
   class Element { constructor(attrs = {}, up = null) { this.attrs = attrs; this.parentElement = up; this.isConnected = true; this.heard = []; } getAttributeNames() { return Object.keys(this.attrs); } dispatchEvent(e) { this.heard.push(e.type); } remove() {} requestSubmit() { this.heard.push('submit'); } }
   const box = vm.createContext({ Element, MouseEvent: class { constructor(type) { this.type = type; } }, Event: class { constructor(type) { this.type = type; } }, performance: { now: () => 100, getEntriesByType: () => [{ type: again }] }, location: { reload: () => reloads.push(1) }, Tx: (h, t) => t, toast: t => toasts.push(t), pageBar: on => bar.push(on), views: {}, fetch: async () => ({ status: answer }),
     document: { createElement: () => new Element(), head: { appendChild: s => asked.push(s) }, querySelector: () => null, addEventListener: (kind, f) => { listens[kind] = f; } },
-    window: { MENCH_PARTS: { on: 'c', v: { 1: 'a', 2: 'b', 3: 'd' }, views: { tasks: '1', home: '3' }, calls: { taskOpen: '1' }, press: { 'data-task': '1' }, needs: { 1: ['2'], 2: ['1'] } } } });
+    window: { MENCH_PARTS: { v: { 1: 'a', 2: 'b', 3: 'd' }, views: { tasks: '1', home: '3' }, calls: { taskOpen: '1' }, press: { 'data-task': '1' }, needs: { 1: ['2'], 2: ['1'] } } } });
   vm.runInContext(fs.readFileSync(path.join(__dirname, 'bring.js'), 'utf8'), box); const run = code => vm.runInContext(code, box), tick = () => new Promise(done => setImmediate(done));
   // called twice before it is there: asked for once, and what it needs with it
-  const both = Promise.all([run("late('taskOpen', 'a')"), run("late('taskOpen', 'b')")]); await tick(); assert.deepStrictEqual(asked.map(s => s.src), ['/app.1.js?v=a&on=c', '/app.2.js?v=b&on=c']);
+  const both = Promise.all([run("late('taskOpen', 'a')"), run("late('taskOpen', 'b')")]); await tick(); assert.deepStrictEqual(asked.map(s => s.src), ['/app.1.js?v=a', '/app.2.js?v=b']);
   run("came('2', {})"); asked[1].onload(); run("came('1', { taskOpen: x => 'opened ' + x }); views.tasks = () => 'the tasks'"); asked[0].onload(); assert.deepStrictEqual(await both, ['opened a', 'opened b']); assert.deepStrictEqual(bar, [true, true, false, false]);
   assert.strictEqual(await run("viewAt('tasks').then(v => v())"), 'the tasks'); assert.strictEqual(asked.length, 2, 'it is here, and nothing is asked again');
   // an address nobody draws is the home page

@@ -1,14 +1,16 @@
-# The rules Mench is built by and the ways of working on its code are intents on mench.com, and are changed there. Once an hour they are
-# printed into the branch "guide" of this repository, for whoever works where mench.com cannot be reached (tools/guide.js).
+# The rules Mench is built by and the ways of working on its code are intents on mench.com, and are changed there. After every push, once
+# its tests are done and what it changed is on Mench, and once an hour, they are printed into the branch "guide" of this repository, for
+# whoever works where mench.com cannot be reached (tools/guide.js).
 # Nobody writes in that branch by hand, and nothing is built from it. What Mench is, in full: https://mench.com/about
 name: guide
 on:
   schedule:
     - cron: '41 * * * *'
   workflow_dispatch:
-  push:
+  workflow_run:
+    workflows: [tests]
+    types: [completed]
     branches: [main]
-    paths: ['tools/guide.js', '.github/workflows/guide.yml']
 permissions:
   contents: write
 concurrency:

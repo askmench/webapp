@@ -134,4 +134,4 @@
   }
   window.addEventListener('hashchange', composeFromHash);
   window.addEventListener('hashchange', keepFromHash);
-  get('/api/me').then(r => { ME = (r && r.entity) || null; }, () => {}).then(() => { started = true; render(); composeFromHash(); keepFromHash(); });
+  (window.MENCH_ME || get('/api/me')).then(r => { ME = (r && r.entity) || null; }, () => {}).then(() => { started = true; render(); composeFromHash(); keepFromHash(); });
