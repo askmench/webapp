@@ -4,13 +4,14 @@
      list and when it last ran; for a holder of Ideation, Check now. */
   const una = { busy: false };
   views.unassign = async () => {
-    document.title = W('Unassign') + ' | ' + SITE.name;
+    document.title = menuSay('ReservationsViews', 'unassign') + ' | ' + W('Reservations') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
     const r = await get('/api/unassign');
     if (!r || !r.ok) return appHead('Unassign') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), esc((r && r.error) || ''));
     if (!r.ready) return appHead('Unassign') + empty(Tx('SayUnassignIsNotReadyOnThisSiteYet', "Unassign is not ready on this {site} yet"), '');
     if (r.loading) setTimeout(() => { if (route()[0] === 'unassign') render(); }, 5000);
-    const head = '<div class="unahead"><p>' + (r.loading ? Hx('SayReadingTheReservations59l6', "Reading the {reservations}…") : r.rows.length ? Hx('SayReservationsParkedOnAMultiUnitWaitingForAUni0tnz', "{} {reservations} parked on {a multi-unit}, waiting for a unit", '<b>' + n(r.rows.length) + '</b>') : Hx('SayNoReservationIsParkedOnAMultiUnit5g14', "No {reservation} is parked on {a multi-unit}."))
+    const all = r.rows.length + (r.waiting || []).length;
+    const head = '<div class="unahead"><p>' + (r.loading ? Hx('SayReadingTheReservations59l6', "Reading the {reservations}…") : all ? Hx('SayReservationsParkedOnAMultiUnitWaitingForAUni0tnz', "{} {reservations} parked on {a multi-unit}, waiting for a unit", '<b>' + n(all) + '</b>') : Hx('SayNoReservationIsParkedOnAMultiUnit5g14', "No {reservation} is parked on {a multi-unit}."))
       + '</p>' + unaLoops(r) + (r.may ? '<button type="button" class="btn small line" data-unacheck>' + icon('redo') + ' ' + Hx('SayCheckNow', "Check now") + '</button>' : '') + '</div><p class="exsay" id="unasay" role="status" hidden></p>';
     const list = r.rows.length ? '<ul class="unalist">' + r.rows.map(unaRow).join('') + '</ul>' : '';
     const waiting = (r.waiting || []).length ? '<h3 class="exh">' + Hx('SayParkedNowPlacedUnderUnassignedAtTheNextCheck58ys', "Parked now, placed under {Unassigned} at the next check") + ' <small>' + n(r.waiting.length) + '</small></h3><ul class="unalist">' + r.waiting.map(unaRow).join('') + '</ul>' : '';

@@ -6,7 +6,8 @@ module.exports = {
     staying: 'ReservationsQuickStayingToday', all: 'ReservationsQuickAllDates' },
   ReservationsOrder: { '': 'ReservationsOrderComingUpFirst', in: 'ReservationsOrderByCheckIn', booked: 'ReservationsOrderNewestBookedFirst',
     price: 'ReservationsOrderHighestPriceFirst' },
-  ReservationsViews: { list: 'ReservationsViewsList', multi: 'MultiCalendar' },
+  // the tabs of the app: each the view it opens (TAB_OF, page/start.js)
+  ReservationsViews: { _: 'names', reservations: 'ReservationsViewsList', multicalendar: 'ReservationsViewsCalendar', unassign: 'Unassigned' },
   ReservationsFilters: { _: 'names', in: 'ReservationsFiltersCheckIn', out: 'ReservationsFiltersCheckOut', stay: 'ReservationsFiltersStaying',
     booked: 'ReservationsFiltersBookedOn', status: 'ReservationsFiltersStatus', channel: 'ReservationsFiltersChannel', listing: 'ReservationsFiltersListing',
     nights: 'ReservationsFiltersNights', guests: 'ReservationsFiltersGuests', price: 'ReservationsFiltersPrice' },

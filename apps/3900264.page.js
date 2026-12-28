@@ -1,11 +1,11 @@
   /* Reservations */
-  /* Reservations: three lines. The search with the two views; then the filters; then what fits, with its order. The
+  /* Reservations: three lines. The search, and a new reservation; then the filters; then what fits, with its order. The
      filters' line starts with the quick ones (today's check-ins, which the app opens on, tomorrow's, today's check-outs,
      who is staying today, every date), then each filter that was added, as its name and what it is set to, then the menu
      that adds one. Choosing a filter there opens its window: a date is on a day, between two, before one or after one,
      with the usual spans one press away; a status, a channel or a listing is picked from its list; nights, guests and the
-     price are exactly, at least, at most or between. A filter is changed by pressing it and removed by its ×. The
-     calendar has its own days, so the filters by date are for the list. */
+     price are exactly, at least, at most or between. A filter is changed by pressing it and removed by its ×.
+     Beside the list, as tabs of the app, stand the calendar (apps/7664904.page.js) and the reservations without a unit (apps/7703989.page.js). */
   const PFR_KIND = { in: 'date', out: 'date', stay: 'stay', booked: 'date', status: 'pick', channel: 'pick', listing: 'pick', nights: 'count', guests: 'count', price: 'price' };
   const PFR_DATES = ['in', 'out', 'stay'];
   const pfrNames = () => Object.fromEntries(menuPairs('ReservationsFilters').map(p => [p[0], p[1]]));      // the ledger's (@ReservationsFilters, menus.js), in the order of its followers
@@ -28,50 +28,41 @@
     return k === 'price' ? words + ' · ' + (v.per === 'night' ? Tx('SayANight', "A night") : v.per === 'payout' ? Tx('SayThePayout', "The payout") : Tx('SayTheWholeStay', "The whole stay")).toLowerCase() : words;
   }
   const pfResQuery = () => {
-    const s = pf.r, f = s.f, cal = s.view === 'calendar', p = f.price || {};
+    const s = pf.r, f = s.f, p = f.price || {};
     const dates = v => !v ? '' : v.mode === 'between' ? v.a + '..' + v.b : v.mode === 'before' ? '..' + pfShift(v.a, -1) : v.mode === 'after' ? pfShift(v.a, 1) + '..' : v.a + '..' + v.a;
     const count = v => !v ? '' : v.mode === 'is' ? v.a + '..' + v.a : v.mode === 'min' ? v.a + '..' : v.mode === 'max' ? '..' + v.a : v.a + '..' + v.b;
-    return new URLSearchParams(Object.entries({ view: s.view === 'multi' ? 'list' : s.view, q: s.q, status: f.status || 'booked', channel: f.channel || '', listing: f.listing ? f.listing.h : '', in: cal ? '' : dates(f.in), out: cal ? '' : dates(f.out), stay: cal ? '' : dates(f.stay),
+    return new URLSearchParams(Object.entries({ q: s.q, status: f.status || 'booked', channel: f.channel || '', listing: f.listing ? f.listing.h : '', in: dates(f.in), out: dates(f.out), stay: dates(f.stay),
       booked: dates(f.booked), nights: count(f.nights), guests: count(f.guests), min: p.mode === 'min' || p.mode === 'between' ? p.a : '', max: p.mode === 'max' ? p.a : p.mode === 'between' ? p.b : '', per: p.per || 'total',
-      sort: s.sort, from: s.from || pfToday(), days: s.days }).filter(([, v]) => v !== '' && v !== undefined)).toString();
+      sort: s.sort }).filter(([, v]) => v !== '' && v !== undefined)).toString();
   };
   views.reservations = async () => {
     document.title = W('Reservations') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
+    // the address the calendar had while it was drawn in the list's place
+    if (new URLSearchParams(location.search).get('view') === 'multi') { history.replaceState(null, '', urlOf('multicalendar')); return render(); }
     // it opens on the list of today's check-ins; a listing's window that asks for its bookings keeps its own filter
     if (pf.r.keep) pf.r.keep = false;
-    else Object.assign(pf.r, { view: 'list', q: '', sort: '', f: { in: { mode: 'on', a: pfToday() } } });
-    // the list, unless the address asks for Multi Calendar (the toggle writes it there, so the view holds when the page is drawn again)
-    if (new URLSearchParams(location.search).get('view') === 'multi') pf.r.view = 'multi';
+    else Object.assign(pf.r, { q: '', sort: '', f: { in: { mode: 'on', a: pfToday() } } });
     const r = await get('/api/reservations?' + pfResQuery());
     if (r && r.loading) return pfLoading('Reservations', 'reservations', r);
     if (!r || r.none) return pfNone('Reservations');
     pf.r.last = r; pf.r.rows = r.rows || []; pf.r.skip = 0;
-    if (pf.r.view === 'multi' && r.activated) {
-      const m = await get('/api/multicalendar?' + mcQuery());
-      if (m && m.loading) return pfLoading('Reservations', 'reservations', m);
-      if (m && m.ok) { mc.last = m; return appHead('Reservations') + '<div class="pf"><form class="pfbarq pfrf" id="pfrf" autocomplete="off">' + pfResForm(r) + '</form><div id="pfrout">' + mcBox(mcGrid(m)) + '</div></div>'; }
-      pf.r.view = 'list';
-    }
     return appHead('Reservations') + '<div class="pf"><form class="pfbarq pfrf" id="pfrf" autocomplete="off">' + pfResForm(r) + '</form><div id="pfrout">' + pfResOut(r) + '</div></div>';
   };
   function pfResForm(r) {
-    const s = pf.r, f = s.f, cal = s.view === 'calendar', multi = s.view === 'multi', names = pfrNames(), quick = cal ? '' : pfrQuickNow();
-    const mine = k => !(cal && PFR_DATES.includes(k)), shown = Object.keys(names).filter(k => f[k] !== undefined && mine(k) && !(quick && PFR_DATES.includes(k)));
+    const s = pf.r, f = s.f, names = pfrNames(), quick = pfrQuickNow();
+    const shown = Object.keys(names).filter(k => f[k] !== undefined && !(quick && PFR_DATES.includes(k)));
     const chip = k => '<span class="fpill on fset"><button type="button" data-pfredit="' + k + '" title="' + Hx('SayChangeThisFilter', "Change this filter") + '"><span>' + names[k] + '</span><b>' + esc(pfrSays(k, f[k])) + '</b></button>'
       + '<button type="button" class="fdrop" data-pfrdrop="' + k + '" aria-label="' + Hx('SayRemoveTheFilter2awl', "Remove the filter {}", names[k]) + '" title="' + Hx('SayRemoveTheFilter2awl', "Remove the filter {}", names[k]) + '">' + icon('times') + '</button></span>';
-    return '<div class="pfrow"><div class="tfind pffind"' + (multi ? ' hidden' : '') + '>' + icon('search') + '<input type="search" name="q" class="field" value="' + esc(s.q) + '" placeholder="' + Hx('SayGuestCodeOrListing3rsi', "{Guest}, code or {listing}") + '" aria-label="' + Hx('SaySearchTheReservations', "Search the {reservations}") + '"></div>'
-      + '<div class="pfchips" role="group" aria-label="' + esc(W('ReservationsViews')) + '">'
-      // Multi Calendar is a view of Reservations: the same calendar, drawn here
-      + menuChoices('ReservationsViews').filter(e => e.key !== 'multi' || (r && r.activated)).map(e => '<button type="button" class="pfchip" data-pfrview="' + e.key + '" aria-pressed="' + (s.view === e.key) + '">' + coverIcon(e.cover, 'list-ul') + esc(e.name) + '</button>').join('') + '</div>'
+    return '<div class="pfrow"><div class="tfind pffind">' + icon('search') + '<input type="search" name="q" class="field" value="' + esc(s.q) + '" placeholder="' + Hx('SayGuestCodeOrListing3rsi', "{Guest}, code or {listing}") + '" aria-label="' + Hx('SaySearchTheReservations', "Search the {reservations}") + '"></div>'
       + '<button type="button" class="btn small" data-pfnew>' + icon('plus') + '<span>' + Hx('SayNewReservation', "New {reservation}") + '</span></button></div>'
       // One line: a plus first, which opens the filters there are to add; then the filters that are set, each added here as it is
       // chosen; then the quick dates; and what clears them. No line of its own for adding.
-      + (multi ? '' : '<div class="fline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
-      + '<label class="fpill fadd plus" title="' + Hx('SayAddAFilter', "Add a filter") + '">' + icon('plus') + '<select data-pfradd aria-label="' + Hx('SayAddAFilter', "Add a filter") + '"><option value="">' + Hx('SayAddAFilter', "Add a filter") + '</option>' + Object.keys(names).filter(mine).map(k => '<option value="' + k + '">' + names[k] + '</option>').join('') + '</select></label>'
+      + '<div class="fline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
+      + '<label class="fpill fadd plus" title="' + Hx('SayAddAFilter', "Add a filter") + '">' + icon('plus') + '<select data-pfradd aria-label="' + Hx('SayAddAFilter', "Add a filter") + '"><option value="">' + Hx('SayAddAFilter', "Add a filter") + '</option>' + Object.keys(names).map(k => '<option value="' + k + '">' + names[k] + '</option>').join('') + '</select></label>'
       + shown.map(chip).join('')
-      + (cal ? '' : pfrQuick().map(q => '<button type="button" class="pfchip" data-pfrquick="' + q[0] + '" aria-pressed="' + (quick === q[0]) + '">' + q[1] + '</button>').join(''))
-      + (shown.length ? '<button type="button" class="pfchip clear" data-pfrclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>');
+      + pfrQuick().map(q => '<button type="button" class="pfchip" data-pfrquick="' + q[0] + '" aria-pressed="' + (quick === q[0]) + '">' + q[1] + '</button>').join('')
+      + (shown.length ? '<button type="button" class="pfchip clear" data-pfrclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
   }
   // The window of one filter: what it can be set to. Applied, the list is read again; a filter that was set can be removed here too.
   function pfrOpen(k) {
@@ -148,16 +139,15 @@
   }
   function pfResOut(r) {
     if (!r.activated) return '<div class="empty"><b>' + Hx('SayGenieIsOnForNoListingYet', "{Genie} is on for no {listing} yet") + '</b>' + Hx('SayTurnItOnInAndTheirReservationsShowHere0mc6', "Turn it on in {} and their {reservations} show here.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>';
-    if (r.view === 'calendar') return pfResSums(r) + pfCal(r);
     const s = pf.r, opt = (v, label) => '<option value="' + v + '"' + (s.sort === v ? ' selected' : '') + '>' + label + '</option>';
     // the orders are the ledger's (@ReservationsOrder, menus.js): each choice under its own name, in the order of the menu's followers
     const order = '<select class="field" data-pfrsort aria-label="' + esc(W('ReservationsOrder')) + '">' + menuChoices('ReservationsOrder').map(e => opt(e.key, esc(e.name))).join('') + '</select>';
     return '<div class="pfrhead">' + pfResSums(r) + order + '</div>' + (pf.r.rows.length ? '<ul class="pfrs">' + pf.r.rows.map(b => pfResRow(b)).join('') + '</ul>' + (r.more ? '<p class="pfmore"><button type="button" class="btn small line" data-pfrmore>' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
       : '<div class="empty"><b>' + Hx('SayNoReservationFitsTheseFilters', "No {reservation} fits these filters") + '</b></div>');
   }
-  // the calendar: a row for each listing, a column for each day, each booking a bar from its check-in to its check-out (Multi
-  // Calendar draws the same calendar with its own state `st` and its own buttons, `k` 'mc')
-  function pfCal(r, st = pf.r, k = 'pfr') {
+  // the calendar: a row for each listing, a column for each day, each booking a bar from its check-in to its check-out.
+  // `st` is the state of whoever draws it, and `k` what its buttons are called by (apps/7664904.page.js)
+  function pfCal(r, st, k) {
     const days = r.days, from = r.from, today = pfToday(), cols = [];
     for (let i = 0; i < days; i++) cols.push(pfShift(from, i));
     const at = d => { const i = Math.round((Date.parse(d + 'T12:00:00') - Date.parse(from + 'T12:00:00')) / 86400000); return i; };
@@ -198,8 +188,6 @@
     $('pfrout').innerHTML = pfResOut(r);
   }
   const pfResRedraw = () => { const f = $('pfrf'); if (f && pf.r.last) f.innerHTML = pfResForm(pf.r.last);
-    // the calendar has its own days and no filters: it is read by Multi Calendar's own code, into the place the list had
-    if (pf.r.view === 'multi') { const out = $('pfrout'); if (out) { out.innerHTML = mcBox('<div class="empty pfload" role="status">' + Hx('SayOpeningTheCalendar', "Opening the {calendar}") + '</div>'); mcLoad(); } return; }
     pfResLoad(false); };
   // A listing's window: its key details, its units or its multi-unit, and the way on to its entity, where everything is
   const pfEditBtn = h => { const e = entryOf('entity', 'editEntity'); return '<button type="button" class="btn small line" data-pfedit="' + esc(h) + '">' + coverIcon(e.cover, 'pen') + '<span>' + (e.name ? esc(e.name) : Hx('SayEdit', "Edit")) + '</span></button>'; };

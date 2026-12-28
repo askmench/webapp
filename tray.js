@@ -32,6 +32,8 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // the tabs of Reservations: the list, the calendar, and the reservations without a unit while there are any
+    { handle: 'ReservationsViewsCalendar', name: '{Calendar}', cover: 'far fa-calendar-week', named: 'calendar', under: [['ReservationsViews', 2]], bio: 'The {listings} side by side, a row for each and a column for each day, with every {reservation} from its check-in to its check-out.' },
     // how long a number of the left menu stands once somebody else wrote something (menucount.js)
     { handle: 'SecondsAMenuNumberIsKept', name: 'Seconds a Number of the {Left Menu} Is Kept', cover: 'far fa-hashtag', under: [['IntentLimits', 47, '20']], bio: 'After how many seconds a number of the {left menu} is counted again when others wrote something meanwhile. What {a member} does themselves, and what names them, is counted at once.' },
     // whoever asks for it is erased (apps/7663199.erase.js), and a copy of the ledger is kept for so long (copies.js)
@@ -45,10 +47,17 @@ module.exports = {
     { handle: 'TestClosedStays', name: 'What is closed to somebody who is gone stays closed', cover: '🔒', under: [['TestChain', 7]], bio: 'Once a night {intents} are looked for that name who reads them, stand open, and whose reader was deleted.' },
   ],
   /** @type {any[][]} */ links: [
+    ['ReservationsViews', 'Unassigned', 3],
     ['StaysWhenErased', 'AgreementSign', 1], ['StaysWhenErased', 43758, 2], ['StaysWhenErased', 'GenieInvoice', 3], ['StaysWhenErased', 'Payroll', 4], ['StaysWhenErased', 'PayrollAdjustment', 5], ['StaysWhenErased', 'PayrollExpense', 6], ['StaysWhenErased', 44245, 7], ['StaysWhenErased', 26595, 8],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
+    { handle: 'ReservationsViews', was: 'The two ways Reservations shows the reservations.', now: 'The tabs of {Reservations}: the list, the {calendar}, and the {reservations} without a unit while there are any.' },
+    { handle: 'MultiCalendar', was: 'Every listing Genie is on for, one calendar each', now: 'A tab of {Reservations}: every {listing} {Genie} is on for, one calendar each' },
+    { handle: 'Unassign', was: 'The reservations a PMS holds on a multi-unit itself', now: 'A tab of {Reservations}, there while it has any: the {reservations} {a PMS} holds on {a multi-unit} itself' },
+    { intent: 'SeeEveryBookingAndMakeOne', was: '- With a connection that may write,', now: '- Calendar shows them side by side: a row for each {listing}, a column for each day.\n- Unassigned holds the ones that name a building and none of its units. It is there only while there are any.\n- With a connection that may write,' },
+    { intent: 'SeeEveryHomeSideBySide', was: '- Green is staying now,', now: '- It is Calendar, in {Reservations}.\n- Green is staying now,' },
+    { intent: 'GiveEveryBookingAUnit', was: 'Unassign lists them, the soonest arrival first, until each one has its unit.', now: '{Reservations} lists them under Unassigned, the soonest arrival first, until each one has its unit. With none, Unassigned is not there.' },
     { handle: 'JobNightlyCopy', was: 'Part of it is read back to prove that it opens, and what the pages read is compared with the {ledger}.', now: 'Part of it is read back to prove that it opens, and what the pages read is compared with the {ledger}. A copy is kept for as many days as @DaysACopyIsKept says, and then deleted.' },
     { intent: 'BringYourHistoryFromOtherAI', was: '- Download everything of yours, for another AI service or as one document.', now: '- Download everything of yours, for another AI service or as one document.\n- Have yourself erased, from the dropdown of your own {profile}: on the day it names, who you are, what you wrote and what you sent are blanked. Until then you can take it back.' },
     { intent: 'WriteEverythingOnOneLedger', was: 'on one ledger, and erase nothing', now: 'on one {ledger}, one {chain} after another' },
@@ -62,7 +71,6 @@ module.exports = {
     { handle: 'ChromeFeaturesSnapAnyPage', was: 'its key ideas with the page as a source.', now: 'its key ideas with the page as {an entity}, each with who says it. Your own AI finds them when you ask it to, or you select them on the page. A page that only you can open is never made public.' },
     { handle: 'ChromeFeaturesSnapAnyPage', was: 'its key ideas with the page as an entity.', now: 'its key ideas with the page as {an entity}, each with who says it. Your own AI finds them when you ask it to, or you select them on the page. A page that only you can open is never made public.' },
     { handle: 'ChromeFeaturesSnapAnyPage', was: 'its key ideas with the page as a entity.', now: 'its key ideas with the page as {an entity}, each with who says it. Your own AI finds them when you ask it to, or you select them on the page. A page that only you can open is never made public.' },
-    { intent: 'SeeWhatARentedHomeLeaves', was: '- The last twelve months stand as a small chart, and at its end what a month left on average, over the months since the first check-in. Rest on one', now: '- Each is one line: what it costs on the left, and on the right the last six months, with what a month left on average at the end. The last line adds them all up. Rest on a month' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

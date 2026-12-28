@@ -124,7 +124,7 @@
   }
   document.addEventListener('click', e => {                    // before the page's own links: a listing named anywhere opens its window
     const one = e.target.closest('[data-pfone]'), book = e.target.closest('[data-pfonebook]');
-    if (book) { e.preventDefault(); e.stopPropagation(); Object.assign(pf.r, { view: 'list', q: '', sort: '', f: { listing: { h: book.dataset.pfonebook, name: book.dataset.name || '' } }, keep: true }); const d = book.closest('dialog'); if (d && d.close) d.close(); if (route()[0] === 'reservations') { pf.r.keep = false; return pfResRedraw(); } return go(urlOf('reservations')); }
+    if (book) { e.preventDefault(); e.stopPropagation(); Object.assign(pf.r, { q: '', sort: '', f: { listing: { h: book.dataset.pfonebook, name: book.dataset.name || '' } }, keep: true }); const d = book.closest('dialog'); if (d && d.close) d.close(); if (route()[0] === 'reservations') { pf.r.keep = false; return pfResRedraw(); } return go(urlOf('reservations')); }
     if (!one || e.metaKey || e.ctrlKey || (one.matches('li') && e.target.closest('button, a:not([data-pfone]), input, select'))) return;
     e.preventDefault(); e.stopPropagation(); pfListingOpen(one.dataset.pfone);
   }, true);

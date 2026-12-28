@@ -16,20 +16,24 @@ function at(address, H = h => ({ ListingChannels: 'Channels', Channels: 'Reviews
 let passed = 0; const test = (what, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + what + '\n', e); process.exitCode = 1; } };
 
 test('a tab opens at the address of the app it stands in, and the address it had by itself leads there with all it said', () => {
-  const { urlOf } = at('/'); assert.deepStrictEqual(['listings', 'mapping', 'licenses', 'listingchannels', 'directrentals', 'geniebilling', 'reservations'].map(urlOf), ['/listings', '/listings?tab=mappings', '/listings?tab=licenses', '/listings?tab=channels', '/listings?tab=arbitrage', '/geniebilling', '/reservations']);
+  const { urlOf } = at('/'); assert.deepStrictEqual(['listings', 'mapping', 'licenses', 'listingchannels', 'directrentals', 'geniebilling', 'reservations', 'multicalendar', 'unassign'].map(urlOf), ['/listings', '/listings?tab=mappings', '/listings?tab=licenses', '/listings?tab=channels', '/listings?tab=arbitrage', '/geniebilling', '/reservations', '/reservations?tab=multicalendar', '/reservations?tab=unassign']);
   for (const [address, view, sees] of [['/listings', 'listings'], ['/listings?tab=mappings&type=samerentalunit', 'mapping'], ['/listings?tab=mapping', 'mapping'], ['/listings?tab=directrentals', 'directrentals'], ['/arbitrage', 'directrentals', '/listings?tab=arbitrage'], ['/Listings?tab=Licenses&show=none', 'licenses'], ['/listings?tab=nothing', 'listings'], ['/licenses', 'licenses', '/listings?tab=licenses'], ['/channels', 'listingchannels', '/listings?tab=channels'],
-    ['/listings?tab=geniebilling&company=Rentals#cards', 'geniebilling', '/geniebilling/@Rentals#cards'], ['/geniebilling/@Rentals', 'geniebilling'], ['/licenses?tab=holders', 'licenses', '/listings?tab=licenses'], ['/reviews', 'channels'], ['/reservations?view=multi', 'reservations']]) {
+    ['/listings?tab=geniebilling&company=Rentals#cards', 'geniebilling', '/geniebilling/@Rentals#cards'], ['/geniebilling/@Rentals', 'geniebilling'], ['/licenses?tab=holders', 'licenses', '/listings?tab=licenses'], ['/reviews', 'channels'], ['/reservations?view=multi', 'reservations'], ['/multicalendar', 'multicalendar', '/reservations?tab=multicalendar'], ['/unassign', 'unassign', '/reservations?tab=unassign'], ['/reservations?tab=multicalendar', 'multicalendar']]) {
     const r = at(address); assert.strictEqual(r.view[0], view, address); assert.strictEqual(r.sees, sees || new URL(address, 'https://mench.com').pathname + new URL(address, 'https://mench.com').search, address); }
 });
 test('each tab is a choice of the menu of its app, by the handle of the app it was, and the App Store says it is one', () => {
   const { APP_VIEWS, TAB_OF, TABS, PAGES } = at('/'), store = fs.readFileSync(path.join(__dirname, '../apps/6287.js'), 'utf8'), keysOf = app => Object.keys(MENUS[TABS[app]]).filter(k => k !== '_');
-  for (const app of Object.keys(TABS)) { const views = keysOf(app).filter(k => APP_VIEWS[k]), its = Object.keys(TAB_OF).filter(v => TAB_OF[v] === app); assert.deepStrictEqual(views.sort(), its.length ? [app, ...its].sort() : [], TABS[app]); for (const v of views) assert.strictEqual(MENUS[TABS[app]][v], APP_VIEWS[v], v); }
+  for (const app of Object.keys(TABS)) { const views = keysOf(app).filter(k => APP_VIEWS[k]), its = Object.keys(TAB_OF).filter(v => TAB_OF[v] === app); assert.deepStrictEqual(views.sort(), its.length ? [app, ...its].sort() : [], TABS[app]); if (app !== 'reservations') for (const v of views) assert.strictEqual(MENUS[TABS[app]][v], APP_VIEWS[v], v); }      // (the tabs of Reservations have names of their own: List, Calendar, Unassigned)
   for (const view of [...Object.keys(TABS), ...Object.keys(TAB_OF)]) if (PAGES.includes(view)) assert.ok(new RegExp('\\n    ' + (TAB_OF[view] ? 'tab' : 'page') + ": '(?:[^:]*[ '])?" + view + "[ ']").test(store), view);
 });
 test('a part of an app has a tab too: the app opens on the first, and each other at its handle, whatever its capitals', () => {
   for (const [address, part] of [['/people', 'TeamUsers'], ['/people?tab=guests', 'Guests'], ['/People?tab=HomeOwners', 'HomeOwners'], ['/people?tab=nobody', 'TeamUsers'], ['/people?tab=teamusers', 'TeamUsers']]) { const r = at(address); assert.strictEqual(r.view[0], 'people', address); assert.strictEqual(r.partAt('people'), part, address); }
   const row = at('/people?tab=homeowners').tabRow('people'), tabs = [...row.matchAll(/<a data-keep href="([^"]+)"( aria-current="page")?><span>([^<]+)<i data-part="(\w+)" hidden><\/i><\/span><\/a>/g)].map(m => [m[1], !!m[2], m[4]]);
   assert.deepStrictEqual(tabs, [['/people', false, 'TeamUsers'], ['/people?tab=homeowners', true, 'HomeOwners'], ['/people?tab=guests', false, 'Guests']]);
-  assert.ok(!/<img|<svg|class="ic/.test(row), 'a tab is its name and its number'); assert.strictEqual(at('/reservations').tabRow('reservations'), '');
+  assert.ok(!/<img|<svg|class="ic/.test(row), 'a tab is its name and its number'); assert.strictEqual(at('/tasks').tabRow('tasks'), '');
+});
+test('the reservations without a unit have a tab only while there are some, or while it is the one open', () => {
+  const row = view => [...at('/reservations').tabRow(view).matchAll(/data-mkey="(\w+)"/g)].map(m => m[1]), has = view => at('/reservations').tabRow(view).includes('data-whileany hidden data-mkey="unassign"');
+  assert.deepStrictEqual(row('reservations'), ['reservations', 'multicalendar', 'unassign']); assert.deepStrictEqual(['reservations', 'multicalendar', 'unassign'].map(has), [true, true, false]);
 });
 console.log('tabs: ' + passed + ' tests passed');

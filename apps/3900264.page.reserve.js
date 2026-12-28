@@ -132,30 +132,17 @@
     pf.r.q = e.target.value; clearTimeout(pf.r.timer); pf.r.timer = setTimeout(() => pfResLoad(false), 250);
   });
   document.addEventListener('change', e => {
-    if (e.target.matches('[data-pfrdays]')) { pf.r.days = Number(e.target.value) || 30; return pfResLoad(false); }
     if (e.target.matches('[data-pfrsort]')) { pf.r.sort = e.target.value; return pfResLoad(false); }
     if (e.target.matches('[data-pfradd]')) { const k = e.target.value; e.target.value = ''; if (k) pfrOpen(k); }      // the menu that adds a filter opens that filter's window
   });
   document.addEventListener('submit', e => { if (e.target.id === 'pfrf') { e.preventDefault(); pfResLoad(false); } });
   document.addEventListener('click', e => {
-    const v = e.target.closest('[data-pfrview]'), more = e.target.closest('[data-pfrmore]'), book = e.target.closest('[data-pfbook]'), shift = e.target.closest('[data-pfrshift]'), today = e.target.closest('[data-pfrtoday]'), clear = e.target.closest('[data-pfrclear]'), quick = e.target.closest('[data-pfrquick]'), edit = e.target.closest('[data-pfredit]'), drop = e.target.closest('[data-pfrdrop]');
-    if (v) { pf.r.view = v.dataset.pfrview; history.replaceState(null, '', urlOf('reservations') + (pf.r.view === 'multi' ? '?view=multi' : '')); return pfResRedraw(); }
+    const more = e.target.closest('[data-pfrmore]'), book = e.target.closest('[data-pfbook]'), clear = e.target.closest('[data-pfrclear]'), quick = e.target.closest('[data-pfrquick]'), edit = e.target.closest('[data-pfredit]'), drop = e.target.closest('[data-pfrdrop]');
     if (more) { more.disabled = true; return pfResLoad(true); }
     if (book) return pfBookOpen(book.dataset.pfbook);
-    if (shift) { pf.r.from = pfShift(pf.r.from || pfToday(), Number(shift.dataset.pfrshift) * Math.max(7, Math.round(pf.r.days / 2))); return pfResLoad(false); }
-    if (today) { pf.r.from = ''; return pfResLoad(false); }
     if (quick) { const want = (pfrQuick().find(q => q[0] === quick.dataset.pfrquick) || [])[2]; if (!want) return; for (const k of PFR_DATES) { if (want[k]) pf.r.f[k] = { ...want[k] }; else delete pf.r.f[k]; } return pfResRedraw(); }
     if (edit) return pfrOpen(edit.dataset.pfredit);
     if (drop) { delete pf.r.f[drop.dataset.pfrdrop]; return pfResRedraw(); }
-    const fold = e.target.closest('[data-pfrfold]'), foldAll = e.target.closest('[data-pfrfoldall]'), out = $('pfrout');
-    if ((fold || foldAll) && pf.r.last && out) {                // groups open and close on the page, from what was last read
-      const shut = pf.r.shut || (pf.r.shut = new Set()), left = (out.querySelector('.pfcal') || {}).scrollLeft || 0;
-      if (fold) shut.has(fold.dataset.pfrfold) ? shut.delete(fold.dataset.pfrfold) : shut.add(fold.dataset.pfrfold);
-      else { shut.clear(); if (foldAll.dataset.pfrfoldall === '1') for (const l of pf.r.last.lanes || []) if (l.multi) shut.add(l.h); }
-      out.innerHTML = pfResOut(pf.r.last); const cal = out.querySelector('.pfcal'); if (cal) cal.scrollLeft = left; return;
-    }
-    const lane = e.target.closest('[data-pfrlist]');
-    if (lane) { pf.r.f.listing = { h: lane.dataset.pfrlist, name: lane.dataset.name || '' }; return pfResRedraw(); }
-    if (clear) { const quickNow = pf.r.view === 'calendar' ? '' : pfrQuickNow(); for (const k of Object.keys(pf.r.f)) if (!(quickNow && PFR_DATES.includes(k)) && !(pf.r.view === 'calendar' && PFR_DATES.includes(k))) delete pf.r.f[k]; return pfResRedraw(); }      // every filter that was added goes; the quick one chosen stays
+    if (clear) { const quickNow = pfrQuickNow(); for (const k of Object.keys(pf.r.f)) if (!(quickNow && PFR_DATES.includes(k))) delete pf.r.f[k]; return pfResRedraw(); }      // every filter that was added goes; the quick one chosen stays
   });
 

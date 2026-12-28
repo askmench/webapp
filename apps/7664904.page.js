@@ -10,8 +10,8 @@
   const mc = { from: '', days: 30, shut: new Set(), last: null, seq: 0, f: null };
   const mcFrom = () => mc.from || pfShift(pfToday(), -3), mcQuery = () => 'from=' + encodeURIComponent(mcFrom()) + '&days=' + mc.days;
   const mcKey = () => '<p class="mckey" aria-label="' + Hx('SayWhatTheColorsSay', "What the colors say") + '"><span class="pfbar2 now"><span>' + Hx('SayStayingNow', "Staying now") + '</span></span><span class="pfbar2 ahead"><span>' + Hx('SayStillToCome', "Still to come") + '</span></span><span class="pfbar2 past"><span>' + Hx('SayCheckedOut', "Checked out") + '</span></span><span class="pfbar2 blk"><span>' + Hx('SayBlocked', "Blocked") + '</span></span></p>';
-  views.multicalendar = async () => { document.title = W('MultiCalendar') + ' | ' + SITE.name; return mcView('MultiCalendar', 'multicalendar', ''); };
-  // The same calendar wherever it is shown: under its own name, under Calendar's as a tab, and in Reservations as a view.
+  views.multicalendar = async () => { document.title = menuSay('ReservationsViews', 'multicalendar') + ' | ' + W('Reservations') + ' | ' + SITE.name; return mcView('MultiCalendar', 'multicalendar', ''); };
+  // The same calendar wherever it is shown: a tab of Reservations, and a tab of Calendar.
   // `handle` and `view` are the app it is shown in; `tabs` is what that app puts between its name and the calendar.
   const mcBox = inner => '<div class="pf mcal">' + mcKey() + '<div id="mcfilters">' + mcChips() + '</div><div id="mcout">' + inner + '</div></div>';
   // What it is narrowed to: as the member left it, on whichever device

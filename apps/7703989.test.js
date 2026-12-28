@@ -114,4 +114,11 @@ t('a loop\'s run says what was placed, taken off, made and closed', async () => 
   assert.match(r.found[1], /HM102 \(assigned\)/);
 });
 
+t('the page and the number on its tab hold what is parked at this moment, listed or not yet, and nothing that was given a unit since', async () => {
+  const of = o => world(o).a, B1 = (id, state) => ({ ...B(id, state), keepers: [10] });
+  const a = of({ parked: [B1(101, 'parked'), B1(102, 'parked')], also: [B1(101, 'parked'), B1(103, 'assigned')], listed: [[101, 7001], [103, 7003]] }), r = await a.page(ME);
+  assert.deepStrictEqual([r.rows.map(x => x.code), r.waiting.map(x => x.code), await a.count(ME)], [['HM101'], ['HM102'], 2]);
+  assert.strictEqual(await of({ parked: [{ ...B1(104, 'parked'), keepers: [99] }] }).count(ME), 0); assert.strictEqual(await of({}).count(ME), 0);
+});
+
 Promise.all(waiting).then(() => console.log('unassign: ' + passed + ' passed'));

@@ -168,7 +168,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
     if (!keepers.size) return { ok: true, ready: true, rows: [], waiting: [], loops: [] };      // no connection to read: nothing here is theirs, the loops that keep the list and what they last said included
     const seen = await portfolio.parked(me, { wait: 8000, also: [...on.keys()] });
     if (!seen) return { ok: true, ready: true, loading: true, rows: [], loops: await loopsOf(k) };
-    const rows = [...on.keys()].map(id => seen.also.get(id)).filter(x => x && x.state !== 'gone' && x.keepers.some(c => keepers.has(c)));
+    const rows = [...on.keys()].map(id => seen.also.get(id)).filter(x => x && x.state === 'parked' && x.keepers.some(c => keepers.has(c)));      // (one given a unit since is no longer waiting, though the next check takes it off the list)
     const when = new Map((await q(`SELECT l.entity_out, c.time, l.creator FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.id = ANY($1::bigint[])`, [rows.map(x => on.get(x.id))])).map(r => [N(r.entity_out), r.time]));
     const tks = await tasksOf(k, null, rows.map(x => x.id)), pages = await pms.listingPages(me, 'Reservations', rows.map(x => x.id), 'Reservations').catch(() => new Map());
     const states = new Map(await Promise.all([...new Set(tks.values())].map(async tag => { const t = await tasks.one(null, me, tag).catch(() => null); return [tag, t && t.hashtag ? { state: t.state || 'Pending', people: (t.people || []).map(p => p.name || p.handle).slice(0, 3) } : null]; })));
@@ -200,11 +200,13 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
     if (r.trouble) throw new Say(r.trouble[0]);
     return { ok: true, parked: r.parked, placed: r.placed.length, taken: r.taken.length, tasks: r.tasks.length, closed: r.closed.length, notes: r.notes };
   }
-  // the number beside it in a menu: the bookings on the list the member reads
+  // the number on its tab, which stands in Reservations only while it is above zero: the bookings parked at this moment that the member reads, whether or not a check has listed them yet.
+  // While the bookings are still being read, those on the list
   async function count(me) {
     if (!me) return 0;
     const k = await ids(); if (!k.list) return 0;
     const keepers = (await portfolio.keepersOf(me)).map(N); if (!keepers.length) return 0;
+    const now = await portfolio.parked(me, { wait: 3000 }); if (now) return now.rows.filter(x => x.keepers.some(c => keepers.includes(c))).length;
     const [r] = await q(`SELECT count(*) AS n FROM mench.links u WHERE u.entity_in = $1 AND u.type = $2 AND u.entity_out IS NOT NULL AND u.intent_in IS NULL AND u.intent_out IS NULL
       AND EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_out = u.entity_out AND c.creator = ANY($3::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL)`, [k.list, INCLUDE, keepers]);
     return N(r.n);

@@ -25,7 +25,8 @@
     const val = k => k === 'messages' ? (Number.isFinite(g.counts.messages) || g.chats ? (Number(g.counts.messages) || 0) + (unread() || 0) : null) : g.counts[k];
     document.querySelectorAll('[data-mkey]').forEach(a => {
       const k = a.dataset.mkey, b = a.querySelector('[data-mnum]'); if (!b) return;
-      const v = ME ? val(k) : null, isNew = g.kinds[k] === 'new', inBar = !!a.closest('#tabbar');
+      const v = ME ? val(k) : null; if ('whileany' in a.dataset) a.hidden = !(v > 0);      // (a tab that is there only while it has something: WHILE_ANY, page/start.js)
+      const isNew = g.kinds[k] === 'new', inBar = !!a.closest('#tabbar');
       b.hidden = !Number.isFinite(v) || (inBar && (!isNew || !v)) || (k === 'notifications' && inBar);      // the bar keeps the bell's own badge
       if (b.hidden) return;
       b.textContent = isNew && v > 99 && (inBar || k !== 'messages') ? '99+' : k[0] === '/' ? n(v) : k === 'channels' ? Math.round(Number(v) * 10) + '%' : k === 'listingchannels' || k === 'licenses' ? Math.round(Number(v)) + '%' : shortNum(v); b.classList.toggle('new', isNew); b.classList.toggle('zero', !v);      // Ratings: the average out of 10 as a share of a perfect 10, 8.1 as 81%

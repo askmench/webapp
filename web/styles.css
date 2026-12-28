@@ -336,6 +336,7 @@ code.dim { font: 400 12.5px/1.6 var(--mono); }
 .tabs.sub { overflow-x: auto; scrollbar-width: none; } .tabs.sub::-webkit-scrollbar { display: none; }
 .tabs.sub a { flex: 1 0 auto; padding-inline: 14px; white-space: nowrap; }
 .tabs.apptabs a { padding-inline: 9px; font-size: 14.5px; }      /* six of them side by side, each with its number */
+.tabs.apptabs a[hidden] { display: none; }
 .chips { display: flex; gap: 8px; padding: 10px 16px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
 .chips a { flex: none; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; white-space: nowrap; }
 .chips a:hover { background: var(--hover); }
@@ -3364,7 +3365,6 @@ body.lit #tabbar .mnum.new { background: #fff; color: #000; text-shadow: none; }
 .fpill.fadd .ic { width: 12px; height: 12px; fill: currentColor; }
 .fpill.fadd select { color: var(--muted); }
 .pfrf .pfrow { align-items: center; flex-wrap: nowrap; }
-.pfrf .pfrow .pfchips { flex: none; flex-wrap: nowrap; padding: 0; gap: 6px; }
 .pfrhead { display: flex; align-items: center; gap: 10px; padding: 0 16px 0 0; border-bottom: 1px solid var(--line); }
 .pfrhead .pfrsum { flex: 1; min-width: 0; border-bottom: 0; }
 .pfrhead select.field { flex: none; width: auto; padding: 6px 10px; font-size: 13.5px; }
@@ -4063,10 +4063,8 @@ the panel before the setting is added */
 
 /* Calendar: upcoming, past or all, each with its number */
 .cshow { border-bottom: 1px solid var(--line); }
-/* My Calendar and Multi Calendar, Calendar's two tabs; and Multi Calendar as a view of Reservations */
+/* My Calendar and Multi Calendar, Calendar's two tabs */
 .ckinds { border-bottom: 1px solid var(--line); margin-bottom: 10px; }
-.pfrow .pffind[hidden] { display: none; }
-.pfrow .pffind[hidden] + .pfchips { margin-right: auto; }
 
 /* ---------- the Left Menu Editor ----------
    1:44 pm: everything in the menu in short rows. 2:49 pm: what is in the menu beside what can be added, the search on

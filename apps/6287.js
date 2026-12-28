@@ -71,11 +71,11 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q }) => {
      on, and the home page. What an app is, its description on the ledger says */
   const DRAWN = {
     page: 'chromeextension loginas mydata aichats credentials recentlycreated fork allmodels listings people reservations workspaces geniebilling customfields ' +
-      'taskmapper skill genieai unassign domains supplyorders contextserver shareresults modelarena distill knowledgesources superpowers customagents ' +
-      'context duplicatecontacts payroll multicalendar channels backgroundview testcases loops api allaiagents firststeps feed aiusage pmsimporter ' +
+      'taskmapper skill genieai domains supplyorders contextserver shareresults modelarena distill knowledgesources superpowers customagents ' +
+      'context duplicatecontacts payroll channels backgroundview testcases loops api allaiagents firststeps feed aiusage pmsimporter ' +
       'whotofollow login logout stats apps search saved moderation history sourceduplicates messages tasks notifications calendar paypalinvoice agreements ' +
       'drive',
-    tab: 'listingchannels licenses directrentals',
+    tab: 'listingchannels licenses directrentals multicalendar unassign',
     inside: 'post profile newidea newsource ideaeditor sourceeditor home ideation media json doc checkmy up community tree treemap sheet forms presentation' };
   const SCREENS = new Map(Object.entries(DRAWN).flatMap(([how, list]) => list.split(' ').map(b => [b, how])));
   /* Whether an app is open is the ledger's to say as well. One this code draws is live, unless it was placed in another group of @AppStoreGroups (ready to build, waiting, to retire):

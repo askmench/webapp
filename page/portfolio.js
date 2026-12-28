@@ -7,7 +7,7 @@
   const pf = {
     l: { data: null, q: '', tag: '', genie: '', src: '', pms: '', listed: '' },
     p: { q: '', kind: '', views: {}, source: '', rows: [], total: 0, more: false, skip: 0, seq: 0, sources: [], gn: { on: 0, off: 0 }, bulk: { on: 0, off: 0 }, can: false },
-    r: { view: 'list', q: '', f: {}, sort: '', from: '', days: 30, rows: [], skip: 0, seq: 0 }
+    r: { q: '', f: {}, sort: '', rows: [], skip: 0, seq: 0 }
   };
   const PF_KIND = { Guests: 'user', TeamUsers: 'id-badge', HomeOwners: 'house-user' };
   const pfMoney = (v, cur) => { if (v === null || v === undefined || v === '') return ''; const x = Number(v); try { return cur ? new Intl.NumberFormat(undefined, { style: 'currency', currency: cur, maximumFractionDigits: Math.abs(x) >= 1000 || Number.isInteger(x) ? 0 : 2 }).format(x) : n(Math.round(x * 100) / 100); } catch (e) { return n(Math.round(x * 100) / 100) + ' ' + cur; } };

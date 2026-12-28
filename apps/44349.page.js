@@ -8,7 +8,7 @@
     const sp = new URLSearchParams(location.search), today = ymd(new Date());
     // My Calendar and Multi Calendar: two tabs, for a member with a property Genie is on for. The tabs are the entities under
     // @CalendarKinds, in their followers' order, by their own names.
-    if (sp.get('tab') === 'multi') return mcView('calendar', 'calendar', calKinds('MultiCalendar'));
+    if (sp.get('tab') === 'multi') return mcView('calendar', 'calendar', calKinds('multi'));
     // Upcoming, past or all: every event is drawn whichever is chosen, and what the choice leaves aside is light gray (or
     // left out, as the member's settings say). The number on each choice is how many events it holds; Upcoming's is the
     // number beside Calendar in the left menu.
