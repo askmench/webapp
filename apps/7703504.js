@@ -22,8 +22,8 @@ const PAYS = require('../numbers')({ most: 'LargestExpense', shown: 'ExpensesSho
 /** An amount as somebody types it, with the sign of its currency or without: below 0 where a minus stands before its first digit, in any of the ways one is written @param {any} v @returns {number | null} */
 const typed = v => { const s = String(v ?? '').replace(/[\u2212\u2013\u2014]/g, '-'), n = amountOf(s.replace(/-/g, '')); return n === null ? null : /^[^\d]*-/.test(s) ? -n : n; };
 
-/* `payroll`: 7687070.js; `homes`: homes.js; `kinds`: the entities a receipt stands under (a photo); `files`: which of some entities are files, and where each opens (server.js) */
-module.exports = ({ q, pub, payroll, homes, kinds = async () => [IMAGE], files = async () => new Map(), log = () => {} }) => {
+/* `payroll`: 7687070.js; `homes`: homes.js; `asks`: what its form asks, in the words of the tree of intents it is (forms.js, 7703504.forms.js); `kinds`: the entities a receipt stands under (a photo); `files`: which of some entities are files, and where each opens (server.js) */
+module.exports = ({ q, pub, payroll, homes, kinds = async () => [IMAGE], files = async () => new Map(), asks = async () => undefined, log = () => {} }) => {
   const Say = pub.Say, known = async () => { const k = await payroll.ids(); return payroll.ready(k) && k.PayrollExpense && k.PayrollAdjustment ? k : null; };
   const notYet = () => new Say(Sx('SayReimbursementsAreNotReadyOnThisSiteYet', "{Reimbursements} are not ready on this {site} yet"));
 
@@ -34,7 +34,7 @@ module.exports = ({ q, pub, payroll, homes, kinds = async () => [IMAGE], files =
   async function page(me, query = {}) {
     if (!me) return { signin: true };
     const k = await known(); if (!k) return { ok: true, ready: false };
-    const { all, x } = await opening(me, k, query.space), got = await homes.of(me), any = may(me, 'MayLogForOthers') || undefined, can = !got || got.rows.length > 0 || (!!any && all.some(x => x.runs)), form = { can, any, files: PAYS.files }; if (!x) return { ok: true, ready: true, none: true, ...form };
+    const { all, x } = await opening(me, k, query.space), got = await homes.of(me), any = may(me, 'MayLogForOthers') || undefined, can = !got || got.rows.length > 0 || (!!any && all.some(x => x.runs)), form = { can, any, files: PAYS.files, asks: can ? await asks(me) : undefined }; if (!x) return { ok: true, ready: true, none: true, ...form };
     const every = (await payroll.logged(me, k, x)).filter(r => !r.every), rows = every.slice(0, PAYS.shown), named = new Map(((got && got.rows) || []).flatMap(h => h.all.map(x => [x.id, h.t]))), shows = rows.length ? await files([...new Set(rows.flatMap(r => r.refs))]) : new Map(), owed = {};
     for (const r of every) if (r.state === 'approved' && !(r.on && r.on.shut) && r.who === null) owed[r.cur] = cents((owed[r.cur] || 0) + r.amount);
     return { ok: true, ready: true, ...form, spaces: all.map(({ handle, name, cover, runs }) => ({ handle, name, cover, runs })), space: { handle: x.handle, name: x.name, cover: x.cover }, runs: x.runs, owed, waits: every.filter(r => r.can).length, more: every.length > rows.length || undefined,
@@ -62,6 +62,7 @@ module.exports = ({ q, pub, payroll, homes, kinds = async () => [IMAGE], files =
     const any = may(me, 'MayLogForOthers'), got = await homes.of(me); if (!got) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const home = low(body.listing) || !any ? await homes.one(me, body.listing) : null; if (!home && (low(body.listing) || !any || !low(body.space))) throw new Say(Sx('SayChooseAListingFromTheList', "Choose {a listing} from the list"));
     const x = await goes(me, k, home, body.space); if (!x) throw new Say(Sx('SayNoPayrollPaysForThatListingYetWhoeverRunsIts1ytq', "No {payroll} pays for that {listing} yet. Whoever runs its {space} starts one in {Payroll}"));
+    if (home && low(body.space) && low(body.space) !== low(x.handle)) throw new Say(Sx('SayIsPaidForInByThePayrollOfUseTheFormOfThatSpa5j9y', "{} is paid for in {}, by the {payroll} of {}: use the {form} of that {space}", home.t, x.code, x.name));      // (walked as the form of one country)
     const amount = typed(body.amount), off = amount !== null && amount < 0, words = inert(body.words).slice(0, PAYS.words); if (!amount || Math.abs(amount) > PAYS.most) throw new Say(Sx('SayWriteTheAmountAsANumberSuchAs24509o4v', "Write the amount as a number, such as 24.50"));
     if (!words) throw new Say(Sx('SaySayWhatItWasFor', "Say what it was for"));
     // the receipt, a photo of the item, or both, sent by the member from this site. Only their own: a sealed file opens for whoever reads an intent that shows it, so an expense never shows somebody else's
@@ -71,7 +72,7 @@ module.exports = ({ q, pub, payroll, homes, kinds = async () => [IMAGE], files =
     if (low(body.person) && low(body.person) !== low(me.handle)) { if (!any) throw new Say(Sx('SayAnExpenseIsLoggedForYourself', "{An expense} is logged for yourself")); const [u] = x.people.size ? await mench.entities(q, { named: low(body.person), id: [...x.people] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []; if (!u) throw new Say(Sx('SayThatPersonIsNotInThisSpace', "That person is not in this {space}")); who = { id: N(u.id), handle: u.handle, name: u.name }; }
     const b = await payroll.bookOf(k, x), { start, end, pay } = b.on(b.today), says = off ? Sx('SayItIsTakenOffTheNextPayrollOf4lm5', "It is taken off the next {payroll} of {}.", inert(who.name)) : Sx('SayItIsAddedToTheNextPayrollOf3ez2', "It is added to the next {payroll} of {}.", inert(who.name));
     const done = await payroll.items.add(site, me, k, { project: x, who, amount, back: !off, words, says, about: home ? home.t : '', refs: [...(home ? [home.h] : []), ...sent.map(h => own.get(h))], due: pay });
-    log('[expenses] member ' + me.id + ' logged one for project ' + x.id + ': #' + done.hashtag); return { ...done, amount, currency: x.code, space: { handle: x.handle, name: x.name }, period: { start, end, pay } };
+    log('[expenses] member ' + me.id + ' logged one for project ' + x.id + ': #' + done.hashtag); return { ...done, says, amount, currency: x.code, space: { handle: x.handle, name: x.name }, period: { start, end, pay } };
   }
 
   // The number beside the tab: the expenses of the payroll it opens on

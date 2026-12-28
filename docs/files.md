@@ -96,6 +96,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
   sorted over the one they have; each one entity on the ledger. Which one somebody has, and who may change it. The window that changes
   them is `page/leftmenueditor.js`; pinning from an extended menu and sorting in the menu itself is `page/leftmenupins.js`.
 - `homes.js` the homes somebody may ask something for, and how one is found by its nickname or its address: what the forms of Supplies, Fix and Expenses pick from (`page/homepick.js`). Units and single homes, no multi-units, and listings mapped as one arbitrage as one home.
+- `forms.js` the forms of the apps, each a tree of intents: what a form asks, for the page of its app and for whoever walks it on Mench, how what was filled in is sent to the app, and the list of them all
+  (`/api/forms`). What an app with code of its own sends is said in `apps/<id>.forms.js`.
 - `saidapp.js` an app that has no code of its own: an intent on the ledger says what its page shows (`@AppPage`), its form, what it lists, its columns and its buttons. The page draws it with
   `page/saidapp.js`. Supplies and Fix are two. It also gives what waits for a home's next checkout its day (`@JobNextCheckouts`). How: `#AddAnAppToMench`.
 - `pins.js` what an intent or an entity in a left menu opens on: its own page, or an app (Documents with `#about`, Tasks with one space).

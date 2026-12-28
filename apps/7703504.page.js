@@ -1,8 +1,12 @@
   /* Expenses (apps/7703504.js), a tab of Operations and of Financials: what somebody paid for a home, which a payroll pays back to them once it was approved. The form asks for the home, found by its nickname or its
      address (page/homepick.js), the amount, what it was for, and the receipt, a photo of what was bought, or both (page/photos.js); once the home is picked it says which payroll that is, in which currency, who approves it,
      and what the amount does to it. Who logs it is fixed; whom it is for is chosen only by whoever may log for others, who may also leave the home out. Under it, what was logged: for whoever runs the project everybody's,
-     and first what waits for them. A link with ?p=<nickname> opens the form with that home picked. */
-  const ex = { home: null, to: null, who: '', amount: '', words: '', busy: false, open: false, named: '', space: '', any: false, most: 1 };
+     and first what waits for them. A link with ?p=<nickname> opens the form with that home picked. What it asks it asks in the words of the tree of intents it is on Mench (forms.js), where the reader may read one. */
+  const ex = { home: null, to: null, who: '', amount: '', words: '', busy: false, open: false, named: '', space: '', any: false, most: 1, asks: null };
+  // a question of the form as its tree asks it, or in the site's own words where this reader may read none; and what is said under it
+  // (there is a tree for each country: that of the one that pays for the home, or, while none is picked, what all of them say)
+  const exTree = part => { const all = ex.asks || [], at = ex.to && ex.to.space ? all.filter(f => f.kept.includes(ex.to.space.handle)) : all, said = (at.length ? at : all).map(f => f[part]).filter(Boolean); return said.length && said.every(q => q.t === said[0].t) ? said[0] : null; };
+  const exAsk = (part, own) => { const q = exTree(part); return q ? esc(q.t) : own; }, exSays = (part, own) => { const q = exTree(part); return q && q.about ? sapText(q.about) : own; }, exHowMuch = () => exAsk('amount', Hx('SayAmount', "Amount"));
   views.expenses = async arg => {
     document.title = W('Expenses') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
@@ -10,7 +14,7 @@
     if (!r || !r.ok) return appHead('Expenses') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
     if (!r.ready) return appHead('Expenses') + empty(Tx('SayIsNotOnThisSiteYet0ibr', "{} is not on this {site} yet", W('Expenses')), Tx('SayItIsWrittenWhenTheServerStartsTryAgainInAMin9yhi', "It is written when the server starts. Try again in a minute."));
     if (p && ex.named !== p) { ex.named = p; const home = await homeNamed(); if (home) { ex.home = home; ex.to = null; ex.open = true; } }
-    if (ex.space !== (r.space ? r.space.handle : '') && !ex.home) ex.to = null; Object.assign(ex, { space: r.space ? r.space.handle : '', any: !!r.any, most: r.files }); if (ex.open && r.can) ready = () => exOpen();
+    if (ex.space !== (r.space ? r.space.handle : '') && !ex.home) ex.to = null; Object.assign(ex, { space: r.space ? r.space.handle : '', any: !!r.any, most: r.files, asks: r.asks || null }); if (ex.open && r.can) ready = () => exOpen();
     const add = r.can ? '<button type="button" class="btn small" data-exadd>' + icon('plus') + ' ' + Hx('SayNewExpense', "New {expense}") + '</button>' : '', box = '<div class="exbox" id="exbox" hidden></div>';
     if (r.none) return appHead('Expenses', add) + '<div class="pf ex">' + box + empty(Tx('SayNoExpenseYet', "No {expense} yet"), r.can ? Tx('SayLogWhatYouPaidForAHomeWithTheReceiptItIsPaid54r1', "Log what you paid for a home, with the receipt. It is paid back with your {payroll} once it is approved.") : Tx('SayNoListingIsOpenToYouForThisYetAskWhoeverRuns5cg2', "No {listing} is open to you for this yet. Ask whoever runs your {space}")) + '</div>';
     const owed = Object.entries(r.owed).filter(([, v]) => v > 0).map(([c, v]) => gbMoney(v, c)).join(' · '), waits = r.rows.filter(x => x.can), rest = r.rows.filter(x => !x.can);
@@ -31,12 +35,12 @@
   function exClose() { Object.assign(ex, { open: false, home: null, to: null, who: '', amount: '', words: '' }); photosGone('ex'); const box = $('exbox'); if (box) { box.hidden = true; box.innerHTML = ''; } }
   function exForm() {
     const fixed = (name, who) => '<div class="exf"><span>' + name + '</span><p class="exfixed">' + icon('lock') + ' ' + esc(who) + '</p></div>', me = ME.name || ME.handle;
-    return '<form class="exform" id="exform" novalidate>' + homeField('ex', { home: ex.home, hint: ex.any ? Hx('SayLeaveItOutForWhatIsForNoListingSuchAsAnAdvan2nc1', "Leave it out for what is for no {listing}, such as an advance") : '' }) + '<div id="exto">' + exTo() + '</div>'
+    return '<form class="exform" id="exform" novalidate>' + homeField('ex', { home: ex.home, name: exAsk('listing', ''), hint: ex.any ? Hx('SayLeaveItOutForWhatIsForNoListingSuchAsAnAdvan2nc1', "Leave it out for what is for no {listing}, such as an advance") : exSays('listing', '') }) + '<div id="exto">' + exTo() + '</div>'
       + '<div class="extwo">' + fixed(Hx('SayLoggedBy', "Logged by"), me) + '<div id="exfor">' + (ex.any ? exFor() : fixed(Hx('SayFor', "For"), me)) + '</div></div>'
-      + '<label class="exf"><span>' + Hx('SayAmount', "Amount") + '</span><span class="examt"><b id="excur">' + esc(exCur()) + '</b><input class="field" id="examt" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" value="' + esc(ex.amount) + '">' + (ex.any ? '<button type="button" class="btn small line" data-exsign title="' + Hx('SayAboveOrBelow04xzt', "Above or below 0") + '" aria-label="' + Hx('SayAboveOrBelow04xzt', "Above or below 0") + '">±</button>' : '') + '</span>'
-        + '<small>' + (ex.any ? Hx('SayWhatWasAlreadyPaidWithSomebodysOwnMoneyTheyG0yhp', "What was already paid with somebody's own money: they get it back. An amount below 0 is taken off what they are paid, such as an advance.") : Hx('SayWhatYouAlreadyPaidYourselfYouGetItBackAnAmou5zhh', "What you already paid yourself: you get it back. An amount below 0 is taken off what you are paid.")) + '</small></label><p class="exdoes" id="exdoes" role="status">' + exDoes() + '</p>'
-      + '<label class="exf"><span>' + Hx('SayWhatIsTheMoneyFor28ak', "What is the money for?") + '</span><input class="field" id="exwords" maxlength="160" autocomplete="off" value="' + esc(ex.words) + '"></label>'
-      + '<div class="exf"><span>' + Hx('SayTheReceiptAPhotoOfWhatYouBoughtOrBoth4f08', "The receipt, a photo of what you bought, or both") + '</span>' + photoField('ex', { label: Hx('SayAddAPhoto', "Add a photo"), most: ex.most }) + '</div>'
+      + '<label class="exf"><span id="exmuch">' + exHowMuch() + '</span><span class="examt"><b id="excur">' + esc(exCur()) + '</b><input class="field" id="examt" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" value="' + esc(ex.amount) + '">' + (ex.any ? '<button type="button" class="btn small line" data-exsign title="' + Hx('SayAboveOrBelow04xzt', "Above or below 0") + '" aria-label="' + Hx('SayAboveOrBelow04xzt', "Above or below 0") + '">±</button>' : '') + '</span>'
+        + '<small>' + (ex.any ? Hx('SayWhatWasAlreadyPaidWithSomebodysOwnMoneyTheyG0yhp', "What was already paid with somebody's own money: they get it back. An amount below 0 is taken off what they are paid, such as an advance.") : exSays('amount', Hx('SayWhatYouAlreadyPaidYourselfYouGetItBackAnAmou5zhh', "What you already paid yourself: you get it back. An amount below 0 is taken off what you are paid."))) + '</small></label><p class="exdoes" id="exdoes" role="status">' + exDoes() + '</p>'
+      + '<label class="exf"><span>' + exAsk('words', Hx('SayWhatIsTheMoneyFor28ak', "What is the money for?")) + '</span><input class="field" id="exwords" maxlength="160" autocomplete="off" value="' + esc(ex.words) + '"></label>'
+      + '<div class="exf"><span>' + exAsk('files', Hx('SayTheReceiptAPhotoOfWhatYouBoughtOrBoth4f08', "The receipt, a photo of what you bought, or both")) + '</span>' + photoField('ex', { label: Hx('SayAddAPhoto', "Add a photo"), most: ex.most }) + '</div>'
       + '<p class="exsay" id="exsay" role="status" hidden></p>'
       + '<div class="exgo"><button class="btn" type="submit" id="exgo">' + icon('check') + ' ' + Hx('SayLogThisExpense', "Log this {expense}") + '</button><button class="btn line" type="button" data-exclose>' + Hx('SayCancel', "Cancel") + '</button></div></form>';
   }
@@ -55,7 +59,7 @@
     const t = ex.to; if (!t || (!ex.home && !ex.any)) return ''; if (t.none) return ex.home ? '<p class="exsay bad">' + Hx('SayNoPayrollPaysForThatListingYetWhoeverRunsIts1ytq', "No {payroll} pays for that {listing} yet. Whoever runs its {space} starts one in {Payroll}") + '</p>' : '';
     return '<p class="hint">' + (t.sure ? Hx('SayItGoesOnThePayrollOf6zk3', "It goes on the {payroll} of {}.", esc(t.space.name)) : Hx('SayItGoesOnThePayrollOfOnceApprovesIt8vl0', "It goes on the {payroll} of {} once {} approves it.", esc(t.space.name), esc(anyOf(t.heads)))) + '</p>';
   }
-  function exSaid() { const at = $('exto'), cur = $('excur'), who = $('exfor'), does = $('exdoes'); if (at) at.innerHTML = exTo(); if (cur) cur.textContent = exCur(); if (who && ex.any) who.innerHTML = exFor(); if (does) does.innerHTML = exDoes(); }
+  function exSaid() { const at = $('exto'), cur = $('excur'), who = $('exfor'), does = $('exdoes'), much = $('exmuch'); if (much) much.innerHTML = exHowMuch(); if (at) at.innerHTML = exTo(); if (cur) cur.textContent = exCur(); if (who && ex.any) who.innerHTML = exFor(); if (does) does.innerHTML = exDoes(); }
   async function exWhere() {
     const home = ex.home, r = await get('/api/expenses?view=for' + (home ? '&listing=' + encodeURIComponent(home.h) : '&space=' + encodeURIComponent(ex.space))).catch(() => null); if (ex.home !== home) return; ex.to = r && r.ok ? r : null;
     if (!exPeople().some(x => x.handle === ex.who)) ex.who = ''; exSaid();

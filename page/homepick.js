@@ -1,14 +1,14 @@
   /* A field that finds a home: one of the listings somebody may ask something for (homes.js on the server). It is found by its nickname, its address, or the address a guest is given in its check-in
      instructions; all of that is looked for on the server, and only names come back.
-       homeField(key, { home, next, hint })   the field, with what is picked already ({ h, t, … }) or nothing; next: each home says the day its next guest checks out
+       homeField(key, { home, next, hint, name })   the field, with what is picked already ({ h, t, … }) or nothing; next: each home says the day its next guest checks out; name: what the form asks here, where it says so
        'homepicked'                           an event on that field once a home is picked, or let go: its detail is the home, or null
        homeNamed(next)                        the home the address of the page names, ?p=its nickname, as a link in a message to a cleaner does */
   const hpAll = new Map();
   const hpWhere = x => [x.parent, x.also ? Tx('SayWith1333', "with {}", x.also.join(', ')) : '', x.city].filter(Boolean).join(' · ');      // (also: what else the same home is listed as)
   const hpChosen = x => '<span><b>' + esc(x.t) + '</b>' + (hpWhere(x) ? '<small>' + esc(hpWhere(x)) + '</small>' : '') + '</span><button type="button" class="btn small line" data-homeclear>' + Hx('SayChange', "Change") + '</button>';
-  function homeField(key, { home = null, next = false, hint = '' } = {}) {
+  function homeField(key, { home = null, next = false, hint = '', name = '' } = {}) {
     hpAll.set(key, { next, home, rows: null, hot: 0, turn: 0, timer: 0, note: () => '' });
-    return '<div class="sapf hpick" data-homepick="' + esc(key) + '"><label for="hpq' + esc(key) + '">' + Hx('SayListing', "{Listing}") + '</label>' + (hint ? '<small>' + hint + '</small>' : '')
+    return '<div class="sapf hpick" data-homepick="' + esc(key) + '"><label for="hpq' + esc(key) + '">' + (name || Hx('SayListing', "{Listing}")) + '</label>' + (hint ? '<small>' + hint + '</small>' : '')
       + '<div class="excombo"' + (home ? ' hidden' : '') + '>' + icon('search') + '<input class="field" id="hpq' + esc(key) + '" data-homeq type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" placeholder="' + Hx('SayTypeItsNicknameOrAddress', "Type its nickname or address") + '"><ul class="exlist" role="listbox" hidden></ul></div>'
       + '<p class="exchosen"' + (home ? '' : ' hidden') + '>' + (home ? hpChosen(home) : '') + '</p></div>';
   }

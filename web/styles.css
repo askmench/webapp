@@ -6765,3 +6765,8 @@ body:not(.lit) .ghhero, body:not(.lit) .ghend { background: var(--dusk); }
   .ghcols { display: block; } .ghcols ul:not(.ghlast) { display: none; } .ghcols ul, .ghleaf { max-height: none; } .ghcols > * + * { border-left: 0; } .ghback { display: block; border-bottom: 1px solid var(--line); } .ghcols .ghback button { justify-content: flex-start; color: var(--muted); } .ghwall { grid-template-columns: 1fr 1fr; } .ghpaper, .ghfolio { padding-left: 20px; padding-right: 20px; } .ghfolio .ghsign { margin: 0 -20px; padding: 9px 20px; } .ghend { align-items: end; padding-top: 38vh; padding-bottom: 104px; }
 }
 @media (prefers-reduced-motion: reduce) { .gh *, .gh *::before { animation: none !important; transition: none !important; } }
+/* the form of an app, walked (apps/44328.page.js), and the list of them all (apps/6016312.page.js) */
+.fxsap { margin-top: 20px; } .fxsap .hpick { min-height: 340px; max-width: none; align-content: start; } .fxsap .hpick > label { display: none; } .fxsap .sapitems { margin-top: 0; }
+.fxfield select { width: 100%; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--bg); color: var(--ink); font: inherit; font-size: 17px; }
+.fxopt small { color: var(--muted); font-size: 13px; font-weight: 500; } .fxopt span > small:not(.fxcost) { display: block; } .fxsaid { max-width: none; } .fxsaid li > span:last-child { white-space: normal; text-align: right; overflow-wrap: anywhere; }
+.fmall { max-width: 760px; } .fmlist { list-style: none; margin: 0; padding: 0; } .fmlist li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); } .fmlist li > a:first-child { display: grid; gap: 2px; min-width: 0; color: inherit; }
