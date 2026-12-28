@@ -32,6 +32,28 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // what a change sets off, and what is done then (setsoff.js)
+    { handle: 'WhatAChangeSetsOff', name: 'What a Change Sets Off', cover: 'far fa-diagram-next', under: [['MENCHPlatform', 47]], bio: 'What can happen on {Mench}, and under each what is done then, in this order. Take one off a list and it is done there no more. Place it under another and it is done there too.' },
+    { handle: 'WhenAnIntentIsWritten', name: '{An Intent} Is Written', cover: 'far fa-pen', under: [['WhatAChangeSetsOff', 1]], bio: 'Somebody published {an intent} or a {reply}, on the {site} or through the {API}.' },
+    { handle: 'WhenAnIntentIsChanged', name: '{An Intent} Is Changed', cover: 'far fa-pen-to-square', under: [['WhatAChangeSetsOff', 2]], bio: 'Somebody edited {an intent}. Only what the edit added counts.' },
+    { handle: 'WhenManyIntentsAreChanged', name: 'Many {Intents} Are Changed at Once', cover: 'far fa-layer-group', under: [['WhatAChangeSetsOff', 3]], bio: 'Each of the {intents} a mass update changed. Only what it added counts.' },
+    { handle: 'WhenAMessageIsSent', name: '{A Message} Is Sent', cover: 'far fa-comment', under: [['WhatAChangeSetsOff', 4]], bio: 'Somebody sent {a message} to one {member} or to several.' },
+    { handle: 'WhenATaskIsWritten', name: '{A Task} Is Written', cover: 'far fa-square-check', under: [['WhatAChangeSetsOff', 5]], bio: 'Somebody made {a task}, or a copy of one.' },
+    { handle: 'WhenATaskIsChanged', name: '{A Task} Is Changed', cover: 'far fa-pen-ruler', under: [['WhatAChangeSetsOff', 6]], bio: 'The title or the {steps} of {a task} were changed. Only what the change added counts.' },
+    { handle: 'WhenACommentIsWritten', name: '{A Task} Gets a Comment', cover: 'far fa-comment-dots', under: [['WhatAChangeSetsOff', 7]], bio: 'Somebody commented on {a task}.' },
+    { handle: 'WhenAGuestWrites', name: '{A Guest} Writes', cover: 'far fa-comment-question', under: [['WhatAChangeSetsOff', 8]], bio: '{A message} of {a guest} came in through a {PMS}.' },
+    { handle: 'WhenAnAIModelIsDone', name: '{An AI Model} Is Done', cover: 'far fa-circle-check', under: [['WhatAChangeSetsOff', 9]], bio: '{An AI model} answered, or waits for the word of whoever asked it.' },
+    { handle: 'WhenASpendAlertIsDue', name: 'A Spend Alert Is Due', cover: 'far fa-coins', under: [['WhatAChangeSetsOff', 10]], bio: 'What a {member} spends on {AI models} came near the most they set.' },
+    { handle: 'WhenAConnectorIsRequested', name: '{A Connector} Is Requested', cover: 'far fa-plug', under: [['WhatAChangeSetsOff', 11]], bio: 'Somebody asked for {a connector} that is not built yet.' },
+    { handle: 'WhenAConnectorIsDecided', name: 'A Request for {a Connector} Is Decided', cover: 'far fa-gavel', under: [['WhatAChangeSetsOff', 12]], bio: '{An administrator} approved a request for {a connector}, or declined it.' },
+    { handle: 'AskTheAIItNames', name: 'Ask the {AI Models} It Names', cover: 'far fa-microchip-ai', under: [['WhenAnIntentIsWritten', 1], ['WhenAnIntentIsChanged', 1], ['WhenManyIntentsAreChanged', 1], ['WhenAMessageIsSent', 1], ['WhenATaskIsWritten', 1], ['WhenATaskIsChanged', 1], ['WhenACommentIsWritten', 1]], bio: 'The {AI models} and agents that what was written names, or replies to, answer it, each with the key of whoever wrote it.' },
+    { handle: 'EmailWhoItIsFor', name: 'Email Whoever It Is For', cover: 'far fa-envelope', under: [['WhenAMessageIsSent', 2]], bio: '{A message} to one {member} reaches them by email too, unless they stopped such emails.' },
+    { handle: 'ReadItWithGenie', name: 'Have It Read by {Genie AI}', cover: 'far fa-comment-captions', under: [['WhenAGuestWrites', 1]], bio: '{Genie AI} reads it once the {guest} has stopped writing, where its {space} turned that on.' },
+    { handle: 'TellTheirPhone', name: 'Tell Their Phone', cover: 'far fa-mobile-notch', under: [['WhenAnAIModelIsDone', 1]], bio: 'The phones and computers on which whoever asked wants to be told.' },
+    { handle: 'EmailWhoAsked', name: 'Email Whoever Asked', cover: 'far fa-envelope-open-text', under: [['WhenAnAIModelIsDone', 2]], bio: 'An email with the title of the answer and its address, where whoever asked chose that in {AI Settings}.' },
+    { handle: 'EmailTheSpendAlert', name: 'Email the Spend Alert', cover: 'far fa-envelope-open-dollar', under: [['WhenASpendAlertIsDue', 1]], bio: 'An email to the {member} it is about.' },
+    { handle: 'EmailTheAdministrators', name: 'Email the {Administrators}', cover: 'far fa-envelopes', under: [['WhenAConnectorIsRequested', 1]], bio: 'An email to each {administrator}, with the {task} that waits for their choice.' },
+    { handle: 'EmailWhoRequestedIt', name: 'Email Whoever Requested It', cover: 'far fa-envelope-circle-check', under: [['WhenAConnectorIsDecided', 1]], bio: 'An email to each {member} who asked for the {connector}, with what was decided.' },
     { handle: 'FinancialsMenus', name: 'Financials menus', cover: 'far fa-list-tree', named: 'Financials', under: [['Menus', 39]], bio: 'Every menu, filter, column and name that {Financials} shows as a list of {entities}. Each says the names of the {entities} under it, in the order of its {followers}.' },
     { handle: 'FinancialsTabs', name: 'Financials tabs', cover: 'far fa-table-columns', named: 'Financials', under: [['FinancialsMenus', 1]], bio: 'The tabs of {Financials}, an {app} each. It opens on the first.' },
     // how long a number of the left menu stands once somebody else wrote something (menucount.js)
@@ -41,6 +63,7 @@ module.exports = {
     { handle: 'DaysASignInLinkLasts', name: 'Days a Sign-In Link Lasts', cover: 'far fa-gauge', under: [['MemberLimits', 45, '90']], bio: 'For how many days a link opens a made-up account, at the most. Whoever makes one chooses its last day.' },
   ],
   /** @type {any[][]} */ links: [
+    ['WhatAChangeSetsOff', 'WhenAReservationChanges', 13],
     [3904527, 'Plaid', 30],
     ['FinancialsTabs', 'Expenses', 3], ['FinancialsTabs', 'Payroll', 4], ['FinancialsTabs', 'DirectRentals', 5], ['FinancialsTabs', 'GenieBilling', 6],
   ],
