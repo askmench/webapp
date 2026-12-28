@@ -34,8 +34,6 @@ module.exports = {
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
     { handle: 'FinancialsMenus', name: 'Financials menus', cover: 'far fa-list-tree', named: 'Financials', under: [['Menus', 39]], bio: 'Every menu, filter, column and name that {Financials} shows as a list of {entities}. Each says the names of the {entities} under it, in the order of its {followers}.' },
     { handle: 'FinancialsTabs', name: 'Financials tabs', cover: 'far fa-table-columns', named: 'Financials', under: [['FinancialsMenus', 1]], bio: 'The tabs of {Financials}, an {app} each. It opens on the first.' },
-    // how long a number of the left menu stands once somebody else wrote something (menucount.js)
-    { handle: 'SecondsAMenuNumberIsKept', name: 'Seconds a Number of the {Left Menu} Is Kept', cover: 'far fa-hashtag', under: [['IntentLimits', 47, '20']], bio: 'After how many seconds a number of the {left menu} is counted again when others wrote something meanwhile. What {a member} does themselves, and what names them, is counted at once.' },
     // a made-up account that a link opens (apps/27238.link.js)
     { handle: 'SignInLinks', name: 'Sign-In Links', cover: 'far fa-link', under: [['PrivateValues']], bio: 'Made-up accounts that a link opens, each until a last day. The link itself is shown once, to whoever made it, and is not kept.' },
     { handle: 'DaysASignInLinkLasts', name: 'Days a Sign-In Link Lasts', cover: 'far fa-gauge', under: [['MemberLimits', 45, '90']], bio: 'For how many days a link opens a made-up account, at the most. Whoever makes one chooses its last day.' },
@@ -46,15 +44,14 @@ module.exports = {
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
+    // only an app with a view stands in a left menu
+    { intent: 'ChooseYourMenu', was: 'An app can stand in a menu with', now: 'To be in a menu {an app} needs {a view}, something to open: {a connector}, {a skill} or {a loop} alone has none. {An app} can stand there with' },
+    { handle: 'LeftMenu', was: 'its entries and its buttons, in order.', now: 'its entries and its buttons, in order. An entry is {an app} with {a view}, something to open: {a connector}, {a skill} or {a loop} alone is in no menu.' },
     // Expenses, Payroll and Arbitrage are tabs of Financials too, and Billing is one of it alone
     { handle: 'Expenses', was: 'A tab of {Operations}.', now: 'A tab of {Operations} and of {Financials}.' }, { handle: 'Payroll', was: 'A tab of {Operations}.', now: 'A tab of {Operations} and of {Financials}.' },
     { handle: 'DirectRentals', was: 'The {listings} you rent from a landlord, a line for each:', now: 'A tab of {Listings} and of {Financials}. The {listings} you rent from a landlord, a line for each:' }, { handle: 'GenieBilling', was: 'What {Genie} costs:', now: 'A tab of {Financials}. What {Genie} costs:' },
     { intent: 'PayPeopleForFinishedWork', was: 'It is a tab of {Operations}.', now: 'It is a tab of {Operations} and of {Financials}.' }, { intent: 'BePaidBackWhatYouPaidForAHome', was: '{Expenses} is a tab of {Operations}.', now: '{Expenses} is a tab of {Operations} and of {Financials}.' },
     { intent: 'SeeWhatARentedHomeLeaves', was: 'how to reach the landlord, and what each month leaves.', now: 'how to reach the landlord, and what each month leaves. It is a tab of {Listings} and of {Financials}.' }, { intent: 'SeeWhatGenieCosts', was: 'its cards, its {invoices}, and what was paid.', now: 'its cards, its {invoices}, and what was paid. It is a tab of {Financials}.' },
-    // a widget's number begins its title, no widget carries an x, and a menu that differs from the site's can be reset
-    { intent: 'FindAgainWhatYouMadeLast', was: '- Press the x beside its title to leave it out of your menu, and bring it back from its page.', now: '- In your menu its title begins with how many you made in all.\n- {Members} who were given it, as {Superpowers} says, turn it on or off with the cog at the foot of the menu.' },
-    { intent: 'GoOnWithAnAIChat', was: '- The latest stand at the foot of your menu, on every page.', now: '- The latest stand at the foot of your menu, on every page, under a title that begins with how many you have in all.' },
-    { intent: 'ChooseYourMenu', was: 'An app can stand there with', now: "While theirs differs from the {site}'s, the window it opens has Reset to default. {An app} can stand in a menu with" },
     { handle: 'MessagesEveryAllSources', was: 'All {conversations}', now: 'Everyone' },
     // a made-up account that a link opens (apps/27238.link.js)
     { handle: 'MayLogInAs', was: 'nor as somebody who was given a key action.', now: "nor as somebody who was given a key action. And make an account that is nobody's, with a link that signs in as it until a day." },
@@ -64,6 +61,9 @@ module.exports = {
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    { key: 'PinOnlyAppsWithAView', by: '', after: 'MakeEveryScreenBehaveTheSame', refs: ['Skill', 'MENCH', 'LeftMenu', 'apps'],
+      title: 'Pin only {apps} with {a view} to {a left menu}, so every entry of it opens something',
+      words: 'Whenever {an app} can come into {a left menu}, in whatever way.\n\n{An app} has one function or several: {a connector}, {a view}, {a skill}, {a loop}. {A view} is something to open, so only {an app} that has one stands in {a left menu}, {a member}\'s or {a site}\'s. One without is not offered there, cannot be pinned, and is not shown where a menu still holds it. {An app} that opens on {an intent} or {an entity} stands there with that one.\nShervin, 27 December 2026: "only {apps} with the view function are allowed to be pinned to the {left menu}"' },
     { key: 'KeepTheMoneyOfYourHomesInOnePlace', title: 'Keep the money of your homes in one place', refs: ['Financials'], after: 'RunHomesAndLookAfterGuests',
       words: '{Financials} holds the money of your homes, a tab for each part of it.\n\n- {Expenses} and {Payroll} are the same as in {Operations}, and {Arbitrage} the same as in {Listings}: what is changed in one is changed in the other.\n- Billing says what {Genie} costs, with your cards, your {invoices} and what you paid.' },
   ]

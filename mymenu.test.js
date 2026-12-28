@@ -92,6 +92,13 @@ const make = L => mymenu({ pool: L.pool, q: L.run, pub: { Say }, freeHandle: asy
     assert.deepStrictEqual((await m.own(SITE, ME)).map(x => [x.handle, x.num]), [['Search', 1], ['tasks', 3]]); assert.strictEqual(r.chains, 6);
     assert.deepStrictEqual(await m.apart(SITE, ME), [{ pin: 'intent', app: 'Documents', num: 2, menu: id, for: 7 }]); assert.deepStrictEqual(await m.apart(SITE, { ...ME, viaKey: true }), []);
   });
+  await test('an app that has no view any more is out of the menu that holds it, and in it again where it stood once it has one', async () => {
+    let offer = APPS; const L = ledger(), said = [], m = mymenu({ pool: L.pool, q: L.run, pub: { Say }, freeHandle: async (run, name) => name.replace(/[^A-Za-z0-9]/g, ''), offer: async () => offer, widgets: async () => WIDGETS, pins: async (run, site, me, wanted) => { said.push(...wanted.map(w => w.kind + ' ' + w.name)); return 0; } });
+    await m.save(SITE, ME, { items: ['@Listings', '@tasks', '@Search'] }); const has = async () => (await m.own(SITE, ME)).map(x => x.handle);
+    offer = APPS.filter(a => a.born !== 'tasks'); assert.deepStrictEqual(await has(), ['Listings', 'Search']); assert.ok(!(await m.read(SITE, ME)).apps.some(a => a.handle === 'tasks'), 'and it is not among the apps to add');
+    offer = APPS; assert.deepStrictEqual(await has(), ['Listings', 'tasks', 'Search']);
+    offer = APPS.filter(a => a.born !== 'tasks'); await m.save(SITE, ME, { items: ['@Listings', '@tasks'] }); assert.deepStrictEqual(said, ['entity tasks'], 'asked for all the same, it is asked for as an entity, which an app with no view is refused as (server.js pinNamed)');
+  });
   await test('the default menu restored takes back the member\'s apps and their widgets', async () => {
     const L = ledger(), m = make(L); await m.save(SITE, ME, { items: ['@Search', '@tasks'], widgets: { saved: true }, widgetOrder: ['saved', 'AIChats', 'WhoToFollow', 'TrendingPosts'] });
     assert.deepStrictEqual((await m.read(SITE, ME)).widgets.map(w => w.handle + (w.on ? '+' : '-'))[0], 'saved+');

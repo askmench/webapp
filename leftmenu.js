@@ -23,8 +23,8 @@
 //     site       only on a site that follows it: a site adopts it by following it on the ledger, and a member's own
 //                follow does not bring it to another site
 //
-// An entry is an app. An app stands in a menu with an intent or an entity of its own to open on, as well: Documents with #about
-// (pins.js).
+// An entry is an app with a view, something of its own to open: a connector, a skill or a loop alone stands in no menu (offered
+// and viewless, below). An app stands in a menu with an intent or an entity to open on, as well: Documents with #about (pins.js).
 //
 // Who is offered an entry is the ledger's to say as well. An entry of everyone's menu is not offered to a visitor when
 // the ledger keeps the app for members (@ForSignedInMembersOnly). An entry had by following is in the menu of the member who
@@ -37,7 +37,8 @@
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const born = require('./born');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
-const { INCLUDE, ENTITY } = require('./ids');
+const { made } = require('./memory');
+const { INCLUDE, ENTITY, MENTION, APPS, EMAIL, PHONE } = require('./ids');
 const N = Number;
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 
@@ -109,6 +110,31 @@ function siteWidgets(every, kept) {
     .sort((a, b) => a.at - b.at || a.i - b.i).map(({ at, i, ...w }) => w);
 }
 
+/* An app has one function or several: a connector (a member's account somewhere else), a view (something of its own to open), a skill, a loop. Only an app with a view stands in a left
+   menu, a member's or a site's. `view` says whether one has it, by the handle it was born with (server.js hasView). */
+// What one member can put in a menu: the entries of the list (`entries`, above), then every other app the App Store shows them (`apps`), of both those with a view. An entry had by
+// following that sits under a superpower is offered to whoever may open it (`may`), as in the menu itself
+function offered(entries, apps, { view, may }) {
+  const out = new Map(), put = (a, more) => { if (view(a.born) && !out.has(a.id)) out.set(a.id, { id: a.id, born: a.born, handle: a.handle, name: a.name, cover: a.cover, about: a.about || '', href: a.born === 'home' ? '/' : '/' + String(a.handle).toLowerCase(), ...more }); };
+  for (const e of entries) if (!e.says.profile && !e.says.button && !e.says.fold && !e.says.foot && !(e.says.follow && e.gated && !may(e.born))) put(e);
+  for (const a of apps) if (!a.hidden) put(a, { featured: a.featured || 0 });
+  return [...out.values()];
+}
+// every app the ledger lists, by its number, with the handle it was born with: what stands under @apps, and in the groups of @ConnectorGroups. A person placed there is none
+const listed = q => made('every app, by its number', async () => {
+  const under = lists => q(`SELECT u.id, ${born.BORN('u')} AS born FROM mench.entities u WHERE u.id IN (SELECT l.entity_out FROM mench.links l WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND ${LIVE('l')})
+    AND NOT EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_out = u.id AND c.entity_in = ANY($3::bigint[]))`, [lists, INCLUDE, [EMAIL, PHONE]]);
+  const groups = N(await born.idOf(q, 'ConnectorGroups').catch(() => 0));
+  return new Map((await under([APPS, ...(groups ? await under([groups]) : []).map(r => N(r.id))])).map(r => [N(r.id), r.born])); });
+/* Which of these are apps with no view: entities (`kind`) the ledger lists as apps, and intents that are a skill (they reference @Skill, or @Skills as they once did) or a loop (they
+   reference @Loops with when it runs). None of them stands in a menu as the entity or the intent it is. Everything else is no app, and can. */
+async function viewless(q, kind, ids, view) {
+  if (!ids.length) return new Set();
+  if (kind === 'entity') { const all = await listed(q); return new Set(ids.map(N).filter(id => all.has(id) && !view(all.get(id)))); }
+  const at = await born.idsOf(q, ['Skill', 'Skills', 'Loops']);
+  return new Set((await q(`SELECT DISTINCT l.intent_in AS id FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL
+    AND (l.entity_in = ANY($3::bigint[]) OR (l.entity_in = $4 AND coalesce(l.value, '') <> ''))`, [ids.map(N), MENTION, [at.skill, at.skills].filter(Boolean).map(N), N(at.loops) || 0])).map(r => N(r.id)));
+}
 // whether an entry (list(), above) is in everyone's menu by itself
 const everyones = e => !e.says.follow && !e.says.site && !e.says.profile && !e.says.button && !e.says.fold && !e.says.foot;
 // The menu of a site that follows these apps and leaves those out, before it has an order of its own: everyone's entries and its own, in the ledger's order, then the others it follows
@@ -196,4 +222,4 @@ async function setOrder(run, { domain, by, siteId, siteName, order, widgets, wid
   return made;
 }
 
-module.exports = { MENU_TYPE, SITE_KIND, WIDGETS_FROM, says, list, checklist, setChecklist, siteHolder, siteDefault, siteWidgets, keeper, setOrder, madeOf };
+module.exports = { MENU_TYPE, SITE_KIND, WIDGETS_FROM, says, list, offered, checklist, setChecklist, siteHolder, siteDefault, siteWidgets, keeper, setOrder, madeOf, listed, viewless };

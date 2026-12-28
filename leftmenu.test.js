@@ -72,6 +72,22 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
   // the site blocks Saved, follows Payroll then Listings
   const links = [{ id: 100, type: BLOCK, entity_in: 6 }, { id: 101, type: FOLLOW, entity_in: 10 }, { id: 102, type: FOLLOW, entity_in: 9 }];
 
+  const VIEWS = new Set(['search', 'loops', 'history', 'tasks', 'payroll', 'home']), view = b => VIEWS.has(b);
+  await test('what can be put in a menu is an app with a view: a connector, a skill or a loop alone is offered to nobody, wherever the ledger or the App Store lists it', () => {
+    const entry = (id, born, value = '', gated = '') => ({ id, born, handle: born.toUpperCase(), name: born, cover: '', about: '', says: menu.says(value), gated }), app = (id, born, more) => ({ id, born, handle: born, name: born, cover: '', href: '/apps/@' + born, status: 'live', ...more });
+    const of = (entries, apps, may = () => false) => menu.offered(entries, apps, { view, may }).map(a => a.born + ' ' + a.href);
+    assert.deepStrictEqual(of([entry(1, 'search'), entry(2, 'guesty'), entry(3, 'loops', 'follow'), entry(4, 'myprofile', 'profile'), entry(5, 'newidea', 'button')], []), ['search /search', 'loops /loops'], 'placed under @LeftMenu, a connector is no entry of it');
+    assert.deepStrictEqual(of([entry(1, 'search')], [app(1, 'search'), app(6, 'tasks', { featured: 2 }), app(7, 'guesty'), app(130000, ''), app(9, 'payroll', { hidden: true }), app(10, 'home')]), ['search /search', 'tasks /tasks', 'home /'], 'an app of the App Store with an address is not yet one with a view, and an entry leads to the view itself');
+    assert.deepStrictEqual([of([entry(3, 'history', 'follow', 'history')], []), of([entry(3, 'history', 'follow', 'history')], [], b => b === 'history'), of([entry(3, 'history', '', 'history')], [])], [[], ['history /history'], ['history /history']], 'one had by following, under a superpower, is for whoever may open it');
+  });
+  await test('an app with no view cannot be pinned as the entity or the intent it is: a connector, a skill, a loop; whatever is no app can', async () => {
+    const BORNS = { connectorgroups: 40, skill: 60, skills: 61, loops: 62 }, UNDER = { 6287: [[21, 'payroll'], [24, 'licenses']], 40: [[41, 'pmsconnectors']], 41: [[31, 'guesty'], [21, 'payroll']] }, REFS = [[901, 60, null], [902, 61, null], [903, 62, '0 9 * * *'], [904, 62, null], [905, 70, null]];
+    const q = async (sql, args) => /min\(u\.id\)|split_part/.test(sql) && typeof args[0][0] === 'string' ? args[0].map(h => h.replace('@', '').toLowerCase()).filter(h => BORNS[h]).map(h => ({ id: BORNS[h], born: h, live: true }))
+      : /l\.entity_out FROM mench\.links l WHERE l\.entity_in = ANY/.test(sql) ? args[0].flatMap(id => UNDER[id] || []).map(([id, born]) => ({ id: String(id), born }))
+        : /DISTINCT l\.intent_in AS id/.test(sql) ? REFS.filter(([p, u, v]) => args[0].includes(p) && (args[2].includes(u) || (u === args[3] && v))).map(([p]) => ({ id: String(p) })) : [];
+    assert.deepStrictEqual([...await menu.viewless(q, 'entity', ['21', 24, 31, 5, 41], view)], [24, 31], 'an app that is a connector and has a view can; a person and a list are no apps');
+    assert.deepStrictEqual([...await menu.viewless(q, 'intent', ['901', 902, 903, 904, 905], view)], [901, 902, 903], 'an intent that only speaks of @Loops is no loop'); assert.deepStrictEqual([...await menu.viewless(q, 'intent', [], view)], []);
+  });
   await test('a site\'s Default Left Menu: what its menu shows is checked, in the order the menu draws it, the rest after it A to Z', async () => {
     const { run } = ledger(links);
     const got = await menu.checklist(run, SITE, offered, { follow: FOLLOW, block: BLOCK });
