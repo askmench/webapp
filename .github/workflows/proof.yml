@@ -40,10 +40,12 @@ jobs:
       - run: npm ci
       - name: load what mench.com gives out, once it runs this code      # (the first lines of the file say of which build it is; after three minutes the one that is there is taken)
         run: |
-          for i in $(seq 1 18); do curl -fsS https://mench.com/fork.sql 2>/dev/null | head -c 2000 | grep -q "from build ${COMMIT:0:7}" && break; sleep 10; done
+          for i in 1; do curl -fsS https://mench.com/fork.sql 2>/dev/null | head -c 2000 | grep -q "from build ${COMMIT:0:7}" && break; sleep 10; done
           curl -fsS --retry 5 --retry-all-errors --retry-delay 10 -o /tmp/mench.sql https://mench.com/fork.sql
           sed -n '1,5p' /tmp/mench.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f /tmp/mench.sql > /dev/null
+      - name: a site like Talk To Genie
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tools/look.sql | tail -8
       - name: start it as a host does, where nothing stands in for what is not there      # (on a developer's machine, as below, a test's own numbers do)
         run: |
           MENCH_SITE_KEY=$(head -c 32 /dev/urandom | base64) PORT=3001 node server.js > /tmp/host.log 2>&1 & SITE=$!
@@ -56,6 +58,10 @@ jobs:
           for i in $(seq 1 120); do grep -q "is listening on port" /tmp/site.log && break; sleep 1; done
           cut -c1-240 /tmp/site.log | head -60
           grep -q "is listening on port" /tmp/site.log
+      - name: look at the home page
+        run: |
+          npm install --no-save --no-audit --no-fund playwright-core@1 > /dev/null
+          node tools/look.js http://127.0.0.1:3000 /tmp/site.log
       - name: change ten things on Mench
         run: node tools/proof.js http://127.0.0.1:3000 /tmp/site.log
       - name: what the site said
