@@ -58,7 +58,7 @@
   }
   async function upMore(b) {
     b.disabled = true; const seq = up.seq, r = await ask(upAsk(up.rows.length)); if (seq !== up.seq || !b.isConnected) return; if (!r || !r.ok || r.loading) { b.disabled = false; return; }
-    up.rows.push(...r.rows); up.data.more = r.more; b.closest('[data-uplist]').querySelector('tbody').insertAdjacentHTML('beforeend', r.rows.map(upRow).join('')); if (r.more) b.disabled = false; else b.parentElement.remove();
+    up.rows.push(...r.rows); up.data.more = r.more; b.closest('[data-uplist]').querySelector('tbody').insertAdjacentHTML('beforeend', r.rows.map(upRow).join('')); if (r.more) { b.dataset.upmore = up.rows.length; b.disabled = false; } else b.parentElement.remove();      // (the button says where it goes on, so whoever presses it by itself, page/lists.js, sees that more came)
   }
   { let wait = 0; document.addEventListener('input', e => { if (!e.target.matches || !e.target.matches('[data-upfind]')) return; up.q = e.target.value; clearTimeout(wait); wait = setTimeout(upLoad, 250); }); }
   document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.upf; if (k) { up.f[k] = e.target.value; upLoad(); } });
