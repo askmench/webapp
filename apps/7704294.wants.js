@@ -22,7 +22,7 @@ const Sx = require('../say');
 const { MENTION, NEXT, REPLY, INCLUDE, LISTED_INTENT: LISTED } = require('../ids'), { onList } = require('../listed');
 const { parse } = require('./7704290'), { rank } = require('../context');
 const N = Number, BORN = { wants: 'GuestWants', answers: 'AnswersWhatAGuestWants', facts: 'SkillFacts' };
-const HOLDS = require('../theirwords').of('KnowWhichFactAPlaceholderStandsFor', { which: { fact: 'a placeholder is', first: 'a placeholder is the first word of' } });
+const HOLDS = require('../theirwords').of('KnowWhichFactAPlaceholderStandsFor', { which: { fact: 'a placeholder is', first: 'the first word of' } });
 const MOST = require('../numbers')({ value: 'CharactersInAFactOfASkill' });
 
 /* ---------- the rules: pure, no ledger ---------- */

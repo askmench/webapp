@@ -101,22 +101,6 @@ module.exports = {
     // whom a member's next intent starts with (apps/44403.js), and the fields whose number names a second entity (merge.js)
     { handle: 'NextIntentReaders', name: 'Next Intent Readers', cover: 'far fa-eye', bio: 'Whom {a member}\'s next {intent} starts with, as they chose for the last one: themselves, {spaces} of theirs, or everyone and the {spaces} it is for. Said of the {member}, and the value names whom.', under: [['PrivateValues']] },
     { handle: 'SaysOfTwo', name: 'Says of Two', cover: 'far fa-arrows-left-right', bio: 'The fields and lists whose number names a second {entity}: the channel {a listing} does not qualify for, the {space} a person is paid in. Where {an entity} is merged into another, what they say of it follows.', under: [['links']] },
-    // what guests want, which skill answers each, and the facts a skill works with (apps/7704294.wants.js)
-    { handle: 'GuestWants', name: 'What {Guests} Want', cover: 'far fa-comment-question', under: [['GenieAITabs', 3], ['GenieAIMenus', 5]], bio: '{An intent} that references this, on a line of its own, is something {a guest} may want: its title what they mean to do, the line under it how they say it. One that leads to others is the broad want, and those are the precise ones. {Genie AI} finds the one {a message} is about, and answers by the {skill} that replies to it. {An administrator}\'s hold everywhere, and one kept to {a space} there alone, where whoever runs it wrote it.' },
-    { handle: 'AnswersWhatAGuestWants', name: 'Answers What {a Guest} Wants', cover: 'far fa-reply', under: [['GenieAIMenus', 6]], bio: '{A skill} that was put beside what it answers of @GuestWants, by whoever runs the {space}. One that says so itself, by replying to it, needs no place here.' },
-    { handle: 'SkillFacts', name: 'Facts {a Skill} Works With', cover: 'far fa-list-check', under: [['GenieAIMenus', 7]], bio: 'What {a skill} can say by its name, such as @LaundryPrice: what stands on the {listing} is said there, else what stands on its building, else on the {space}. Place another here, and it is offered in {Genie AI}.' },
-    { handle: 'HoursFreeBeforeCheckIn', name: 'Hours Free Before Check-In', cover: 'far fa-clock', under: [['SkillFacts', 1]], bio: 'How many hours before the check-in time {a guest} may come in free.' },
-    { handle: 'LateCheckOutFreeUntil', name: 'Free to Stay Until', cover: 'far fa-clock', under: [['SkillFacts', 2]], bio: 'Until what time {a guest} may stay free on the day they leave, whoever arrives.' },
-    { handle: 'LateCheckOutAtTheLatest', name: 'Stay at the Latest Until', cover: 'far fa-clock', under: [['SkillFacts', 3]], bio: 'Until what time {a guest} may stay on the day they leave, where nobody arrives.' },
-    { handle: 'BagsFrom', name: 'Bags From', cover: 'far fa-suitcase', under: [['SkillFacts', 4]], bio: 'From what time bags may be left on the day {a guest} arrives.' },
-    { handle: 'BagsUntil', name: 'Bags Until', cover: 'far fa-suitcase', under: [['SkillFacts', 5]], bio: 'Until what time bags may stay on the day {a guest} leaves.' },
-    { handle: 'LaundryPrice', name: 'Laundry Price', cover: 'far fa-washing-machine', under: [['SkillFacts', 6]], bio: 'What a load of laundry costs, or that it is free.' },
-    { handle: 'LateArrivalCharge', name: 'Late Arrival Charge', cover: 'far fa-moon', under: [['SkillFacts', 7]], bio: 'What it costs to arrive late at night, and from what time.' },
-    { handle: 'ParkingSpot', name: 'Parking Spot', cover: 'far fa-square-parking', under: [['SkillFacts', 8]], bio: 'Where {a guest} parks.' },
-    { handle: 'ParkingPrice', name: 'Parking Price', cover: 'far fa-square-parking', under: [['SkillFacts', 9]], bio: 'What parking costs, or that it is free.' },
-    { handle: 'ParkingHeight', name: 'Parking Height Limit', cover: 'far fa-square-parking', under: [['SkillFacts', 10]], bio: 'How high a car may be.' },
-    { handle: 'NumberToCall', name: 'Number to Call', cover: 'far fa-phone', under: [['SkillFacts', 11]], bio: 'Whom {a guest} calls from the home, day and night.' },
-    { handle: 'CharactersInAFactOfASkill', name: 'Characters in a Fact of {a Skill}', cover: 'far fa-hashtag', under: [['GenieLimits', 21, '500']], bio: 'How long what a fact says may be, in {Genie AI}.' },
   ],
   /** @type {any[][]} */ links: [
     ...['Skill', 'Loops', 'todo', 'PaceRules', 'PayoutRules', 'AttentionRules'].map((kind, i) => ['NotInTheFeed', kind, i + 1]),
@@ -128,7 +112,6 @@ module.exports = {
       CountCustomAgents: 'CustomAgents', CountDuplicates: 'DuplicateContacts', CountDomains: 'Domains', CountExpenses: 'Expenses', CountPayoutsReconciled: 'Reconciliation Financials', CountItemsInStock: 'Inventory', CountListingsRented: 'DirectRentals', CountPriceChanges: 'PaceReport', CountMappings: 'Mapping',
       CountGenieAnswers: 'GenieAI', CountSkillsInForce: 'Skill', CountReservationsWithoutAUnit: 'Unassign', CountPeopleOnPayroll: 'Payroll', CountGuestsStaying: 'MultiCalendar', CountRatings: 'Channels', CountLoops: 'Loops', CountAIModels: 'AllModels', CountBackgroundJobs: 'BackgroundView',
       AppsWithoutANumber: 'WhoToFollow moderation history stats API feed AIUsage FirstSteps fork Context SourceDuplicates login logout' }).flatMap(([count, apps]) => apps.split(' ').map((app, i) => [count, app, i + 1])),
-    ['GenieAITabs', 'GenieAITabsHowItWorks', 4],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
@@ -253,88 +236,16 @@ module.exports = {
     { intent: 'IncludeByFollowingAndLeaveOutByBlocking', was: "It is said on the ledger by these two links and in no other way, for a site's left menu first and for everything after it.", now: 'It is said on the {ledger} by these two links and in no other way. What {a left menu} holds is what is placed under it, and nothing else adds to it or takes from it.' },
     // a message on WhatsApp that came as the site was updated (apps/3541686.messaging.js, missed)
     { handle: 'MessagesEveryAllSources', was: 'All {conversations}', now: 'Everyone' },
-    // Genie is told what guests want, and says which of it a message is about
-    { intent: 'AnswerAGuestFromOneSkill', was: 'the conversation so far, and', now: 'the {conversation} so far, a list of what {guests} want, that goes from the broad to the precise, and' },
-    { intent: 'AnswerAGuestFromOneSkill', was: 'what they want or ask in their latest message, in one sentence.', now: 'what they want or ask in their latest message, in one sentence. Find it in the list of what {guests} want: the most precise line that says it, or none.' },
-    { intent: 'AnswerAGuestFromOneSkill', was: '2. Find the one skill that answers that intent. A skill that is only', now: '2. Find the one skill that answers that {intent}. Where the line names a skill, it is that one. Where it names none, or no line says it, look among the skills no line names. A skill that is only' },
-    { intent: 'AnswerAGuestFromOneSkill', was: 'never make up what one stands for.', now: 'never make up what one stands for. A fact a skill says is not known for this home is one you do not have.' },
-    { intent: 'AnswerAGuestFromOneSkill', was: 'in one sentence of at most 200 characters", "skill": 0,', now: 'in one sentence of at most 200 characters", "want": "", "skill": 0,' },
-    { intent: 'AnswerAGuestFromOneSkill', was: '"skill" is the number of the skill, or 0 when none answers the intent.', now: '"want" is the number of the line in the list of what {guests} want, such as "2.4", and empty when no line says it. "skill" is the number of the skill, or 0 when none answers the {intent}.' },
-    { intent: 'AnswerAGuestFromOneSkill', was: '{{asked}}', now: '{{asked}}\n\n{{if wants}}\nWhat {guests} want:\n{{each wants}}\n{{number}} {{name}}{{if says}}: {{says}}{{end}}{{if skill}} (skill {{skill}}){{end}}\n{{end}}\n{{end}}' },
-    { intent: 'HaveGuestsAnsweredFromSkills', was: 'Each answer says which skill it stands on and how sure it is.', now: 'Each answer says what the {guest} wants, which {skill} it stands on and how sure it is.\n- What {guests} want is a list of its own, from the broad to the precise, and beside each stands what {Genie AI} does about it: the {skill} of your {space} that answers it. Write one, or choose one you have. The nearest answers: one for the {listing}, then one for its building, then one for the whole {space}.\n- {A skill} can say a fact by its name, such as what a load of laundry costs: as it stands on the {listing}, or else on the whole {space}. Where nobody said it, the answer waits for you.' },
-    { intent: 'WriteDownHowGuestsAreAnswered', was: '- A skill can lead to others, and stands above them.', now: '- Say which of what {guests} want it answers, and it is the one {Genie AI} answers that by. For one want there is one {skill} in one {listing}: the nearest, and of two the newer.\n- {A skill} can lead to others, and stands above them.' },
+    // what guests want, in more of the words they use
+    { intent: 'GetInBeforeTheCheckInTime', was: 'They ask to get in before the home\'s check-in time.', now: 'They ask for an early check-in: to get in before the home\'s check-in time.' },
+    { intent: 'StayPastTheCheckOutTime', was: 'They ask to stay past the home\'s check-out time.', now: 'They ask for a late check-out: to stay past the home\'s check-out time.' },
+    { intent: 'LeaveTheirBags', was: 'They ask to leave bags, or to have something kept for them.', now: 'They ask to leave bags or luggage before or after their stay, or to have something kept for them.' },
+    { intent: 'BeBroughtSomething', was: 'They ask for towels, sheets, blankets, soap, a crib', now: 'They ask for towels, linen, blankets, soap, a crib' },
+    { intent: 'GetBackWhatTheyLeftBehind', was: 'They have left, and something of theirs is still in the home.', now: 'They have left, and something they lost or forgot is still in the home.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
-    { key: 'KnowWhichFactAPlaceholderStandsFor', by: '', after: 'KnowWhatWordsMeanAtNoCost', refs: ['GenieAI', 'SkillFacts'], title: 'Know which fact a placeholder in a saved reply stands for', when: 'When {a skill} that was brought in as a saved reply holds a word in double braces, such as (checkin_time) in {Guesty}, and {Genie AI} is told it.', words: `Each line says which fact a word in double braces stands for, and then the words, with a comma between one way to write it and the next. Capitals and the marks between words make no difference. A placeholder no line has is one {Genie AI} has to find by its name.
-
-the first word of @@PMSGuestName: guest first, guest first name, first name
-a placeholder is @@PMSGuestName: guest name, guest full name, guest
-a placeholder is @@PMSCheckInDate: checkin, check in, checkin date, check in date
-a placeholder is @@PMSCheckOutDate: checkout, check out, checkout date, check out date
-a placeholder is @@PMSCheckInTime: checkin time, check in time, next checkin time
-a placeholder is @@PMSCheckOutTime: checkout time, check out time, next checkout time
-a placeholder is @@PMSNights: nights, nights count
-a placeholder is @@PMSGuestsCount: guests count, number of guests
-a placeholder is @@PMSBalanceDue: balance due, balance
-a placeholder is @@PMSConfirmationCode: confirmation code
-a placeholder is @@Channels: channel
-a placeholder is @@PMSAddress: listing address, address
-a placeholder is @@PMSCity: listing address city, city
-a placeholder is @@PMSTitle: listing title, listing name
-a placeholder is @@BagsFrom: luggagestorage, luggage storage` },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
-    // what guests want, from the broad to the precise (apps/7704294.wants.js), in the site's own name until the owner has read them
-    { key: 'KnowWhatGuestsWant', by: '', after: 'HaveGuestsAnsweredFromSkills', refs: ['GenieAI'], leads: ['ChooseAHomeToStayIn', 'ArriveAndGetIn', 'FeelAtHome', 'ChangeTheirReservation', 'PayAndGetMoneyBack', 'LeaveTheHome', 'BeHeard'], title: 'Know what {a guest} wants before you answer',
-      words: 'How {Genie AI} answers has two halves. The first is here: what {guests} want, from the broad to the precise. The second is what {Genie AI} does about it: the {skill} of your {space} that answers it.\n\n- {Genie AI} finds the most precise line {a message} is about, and answers by the {skill} beside it.\n- For one want there is one {skill} in one home. The nearest answers: one for the {listing}, then one for its building, then one for the whole {space}. Of two, the newer one.\n- A want without {a skill} of its own is answered by the one of the want above it.\n- Change a line here, or write one more under it, and {Genie AI} goes by it from the next {message} on.' },
-    { key: 'ChooseAHomeToStayIn', by: '', refs: ['GuestWants'], leads: ['KnowTheDatesAndThePrice', 'KnowTheRoomsAndTheBeds', 'KnowWhatIsNearby', 'BeSureTheListingIsReal', 'BringAPet'], title: 'Choose a home to stay in', words: 'Somebody who has not booked yet asks about the home.' },
-    { key: 'KnowTheDatesAndThePrice', by: '', refs: ['GuestWants'], title: 'Know whether a home is free, and what it costs', words: 'Somebody asks if the home is free on their dates, what it costs, or for a better price.' },
-    { key: 'KnowTheRoomsAndTheBeds', by: '', refs: ['GuestWants'], title: 'Know the rooms, the beds and what is shared', words: 'They ask how many rooms or beds there are, who else is in the home, or which bathroom is theirs.' },
-    { key: 'KnowWhatIsNearby', by: '', refs: ['GuestWants'], title: 'Know what is nearby, and how to get around', words: 'They ask what there is to eat, see or do near the home, how safe it is, or how to get there.' },
-    { key: 'BeSureTheListingIsReal', by: '', refs: ['GuestWants'], title: 'Be sure that {a listing} is real', words: 'They ask if this is a scam, or why the address, the name or the {license} does not match.' },
-    { key: 'BringAPet', by: '', refs: ['GuestWants'], title: 'Bring a pet or a service animal', words: 'They ask whether an animal may come along, and what that costs.' },
-    { key: 'ArriveAndGetIn', by: '', refs: ['GuestWants'], leads: ['GetTheAddressAndTheWayIn', 'GetTheCheckInFormDone', 'SayWhenTheyArrive', 'GetInBeforeTheCheckInTime', 'LeaveTheirBags', 'GetInWhenTheDoorDoesNotOpen'], title: 'Arrive and get in', words: 'The {guest} writes about the day they come.' },
-    { key: 'GetTheAddressAndTheWayIn', by: '', refs: ['GuestWants'], title: 'Get the address, the door code and the way in', words: 'They ask for the address, the code or the instructions, or how check-in works.' },
-    { key: 'GetTheCheckInFormDone', by: '', refs: ['GuestWants'], title: 'Get the check-in form done', words: 'They say the form is done, or ask if it arrived, who has to be on it, or why its link does not open.' },
-    { key: 'SayWhenTheyArrive', by: '', refs: ['GuestWants'], leads: ['HaveTheirArrivalTimeConfirmed'], title: 'Say when they arrive', words: 'They give an arrival time, a flight or a ferry, or say it has changed, and ask for nothing else.' },
-    { key: 'HaveTheirArrivalTimeConfirmed', by: '', refs: ['GuestWants'], title: 'Have their arrival time confirmed', words: 'The {channel} asks for them whether an arrival between two times is fine, as {Booking.com} does.' },
-    { key: 'GetInBeforeTheCheckInTime', by: '', refs: ['GuestWants'], title: 'Get in before the check-in time', words: 'They ask to get in before the home\'s check-in time.' },
-    { key: 'LeaveTheirBags', by: '', refs: ['GuestWants'], title: 'Leave bags before check-in or after check-out', words: 'They ask to leave bags, or to have something kept for them.' },
-    { key: 'GetInWhenTheDoorDoesNotOpen', by: '', refs: ['GuestWants'], title: 'Get in when the door does not open', words: 'They are at the home and cannot get in: code, lock, key, fob, gate or buzzer, or they locked themselves out.' },
-    { key: 'FeelAtHome', by: '', refs: ['GuestWants'], leads: ['HaveSomethingRepaired', 'FindAPlaceToPark', 'GetOnline', 'UseWhatTheHomeHas', 'BeBroughtSomething', 'HaveTheHomeCleaned', 'HaveItQuiet', 'ReceiveAPackage'], title: 'Feel at home', words: 'The {guest} writes about the home they are in.' },
-    { key: 'HaveSomethingRepaired', by: '', refs: ['GuestWants'], leads: ['GetHeatOrHotWaterBack', 'StopALeak', 'GetThePowerBack', 'GetTheTVToWork', 'QuietAnAlarm'], title: 'Have something repaired that does not work', words: 'They report something broken.' },
-    { key: 'GetHeatOrHotWaterBack', by: '', refs: ['GuestWants'], title: 'Get the heat or the hot water back', words: 'There is no heat, or no hot water.' },
-    { key: 'StopALeak', by: '', refs: ['GuestWants'], title: 'Stop a leak, or get the water running', words: 'Water leaks, does not drain, or does not come.' },
-    { key: 'GetThePowerBack', by: '', refs: ['GuestWants'], title: 'Get the power back', words: 'Lights or sockets are dead.' },
-    { key: 'GetTheTVToWork', by: '', refs: ['GuestWants'], title: 'Get the TV to work', words: 'The TV shows nothing, or a service on it does not open.' },
-    { key: 'QuietAnAlarm', by: '', refs: ['GuestWants'], title: 'Quiet an alarm or a detector', words: 'A smoke detector or an alarm chirps or sounds.' },
-    { key: 'FindAPlaceToPark', by: '', refs: ['GuestWants'], title: 'Find a place to park', words: 'They ask where to park, whether it is included, what it costs or how high a car may be, or somebody is in their spot.' },
-    { key: 'GetOnline', by: '', refs: ['GuestWants'], title: 'Get online', words: 'They ask for the wifi name or password, or cannot connect.' },
-    { key: 'UseWhatTheHomeHas', by: '', refs: ['GuestWants'], leads: ['DoTheLaundry', 'UseThePoolOrTheGym', 'TakeOutTheTrash'], title: 'Know what the home has, and how to use it', words: 'They ask about the kitchen, the air conditioning or anything else in the home.' },
-    { key: 'DoTheLaundry', by: '', refs: ['GuestWants'], title: 'Do the laundry', words: 'They ask where and when to wash, and what a load costs.' },
-    { key: 'UseThePoolOrTheGym', by: '', refs: ['GuestWants'], title: 'Use the pool, the sauna or the gym', words: 'They ask when these are open, and how to get in.' },
-    { key: 'TakeOutTheTrash', by: '', refs: ['GuestWants'], title: 'Take out the trash', words: 'They ask where the trash goes, and when it is collected.' },
-    { key: 'BeBroughtSomething', by: '', refs: ['GuestWants'], title: 'Be brought something they need', words: 'They ask for towels, sheets, blankets, soap, a crib or something for the kitchen.' },
-    { key: 'HaveTheHomeCleaned', by: '', refs: ['GuestWants'], title: 'Have a home cleaned that is not clean', words: 'They say the home is dirty, find something left by an earlier {guest}, or report insects or mice.' },
-    { key: 'HaveItQuiet', by: '', refs: ['GuestWants'], title: 'Have it quiet, and the air clean', words: 'They write about noise, a party, smoke or a neighbour.' },
-    { key: 'ReceiveAPackage', by: '', refs: ['GuestWants'], title: 'Receive a package', words: 'They ask whether something can be sent to the home, or where it is.' },
-    { key: 'ChangeTheirReservation', by: '', refs: ['GuestWants'], leads: ['StayLonger', 'ChangeTheDates', 'CancelAReservation', 'BringMorePeople', 'MoveToAnotherHome'], title: 'Change {a reservation}', words: 'The {guest} wants the stay itself to be different.' },
-    { key: 'StayLonger', by: '', refs: ['GuestWants'], title: 'Stay longer', words: 'They want to add nights to a stay.' },
-    { key: 'ChangeTheDates', by: '', refs: ['GuestWants'], title: 'Change the dates, or leave early', words: 'They want other dates, or to leave before the last day.' },
-    { key: 'CancelAReservation', by: '', refs: ['GuestWants'], title: 'Cancel {a reservation}', words: 'They want to cancel, or ask what cancelling costs.' },
-    { key: 'BringMorePeople', by: '', refs: ['GuestWants'], title: 'Bring more people, or have a visitor', words: 'They want to bring more people than they booked for, ask what one more costs, or want somebody to stay over.' },
-    { key: 'MoveToAnotherHome', by: '', refs: ['GuestWants'], title: 'Move to another home', words: 'They ask for another home, or were told that they are moved.' },
-    { key: 'PayAndGetMoneyBack', by: '', refs: ['GuestWants'], leads: ['KnowWhatIsPaid', 'GetAReceipt', 'BeMadeGoodForABadStay'], title: 'Pay, and get money back', words: 'The {guest} writes about money.' },
-    { key: 'KnowWhatIsPaid', by: '', refs: ['GuestWants'], title: 'Know what is paid and what is still due', words: 'They say they have paid, were asked to pay again, or ask if a payment arrived.' },
-    { key: 'GetAReceipt', by: '', refs: ['GuestWants'], title: 'Get a receipt or {an invoice}', words: 'They ask for a receipt or {an invoice}, or for a company name or tax number on one.' },
-    { key: 'BeMadeGoodForABadStay', by: '', refs: ['GuestWants'], title: 'Be made good for a stay that went wrong', words: 'They complain about the stay, or ask for a refund or a discount because of it.' },
-    { key: 'LeaveTheHome', by: '', refs: ['GuestWants'], leads: ['StayPastTheCheckOutTime', 'KnowWhatToDoBeforeLeaving', 'GetBackWhatTheyLeftBehind'], title: 'Leave at the end of a stay', words: 'The {guest} writes about the day they leave.' },
-    { key: 'StayPastTheCheckOutTime', by: '', refs: ['GuestWants'], title: 'Stay past the check-out time', words: 'They ask to stay past the home\'s check-out time.' },
-    { key: 'KnowWhatToDoBeforeLeaving', by: '', refs: ['GuestWants'], title: 'Know what to do before leaving', words: 'They ask how to leave the home, or where the keys go.' },
-    { key: 'GetBackWhatTheyLeftBehind', by: '', refs: ['GuestWants'], title: 'Get back something left behind', words: 'They have left, and something of theirs is still in the home.' },
-    { key: 'BeHeard', by: '', refs: ['GuestWants'], leads: ['GetAnAnswerAtLast', 'SayThanks'], title: 'Be heard', words: 'The {guest} writes to be answered, or only to say something.' },
-    { key: 'GetAnAnswerAtLast', by: '', refs: ['GuestWants'], title: 'Get an answer after nobody replied', words: 'They ask again, ask if anybody is there, or say nobody answered.' },
-    { key: 'SayThanks', by: '', refs: ['GuestWants'], title: 'Say thanks, and ask for nothing', words: 'They only say thanks, OK, sent, done or goodbye, or that they have left, and ask for nothing.' },
   ]
 };
