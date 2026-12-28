@@ -29,6 +29,7 @@
   // "Every 15 min". The ledger keeps the schedule in UTC; the day and the hour here are moved to where the reader is, so a
   // loop of Monday 00:01 UTC reads "Sundays 5:01 pm" in Vancouver. Any other schedule is its five fields.
   const loopOften = l => {
+    if (l.every !== undefined) return l.every > 0 ? bgOften(l.every) : Tx('SayAtAStart', "At a start");      // one Mench keeps for itself: so many seconds, or once at each start of a server
     const o = l.often; if (!o) return l.cron;
     const two = v => String(v).padStart(2, '0'), at = new Date(); at.setUTCHours(o.hour || 0, o.minute || 0, 0, 0);
     const clock = at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/\s?([ap])\.?\s?m\.?$/i, (m, a) => ' ' + a.toLowerCase() + 'm');
@@ -55,11 +56,11 @@
     + '<span class="lvsaid">' + loopSays(v) + '</span></li>';
   const loopViewsHTML = (l, only, list, more, count) => {
     const num = { '': count.all, said: count.all - count.none, found: count.found, trouble: count.trouble, none: count.none };
-    return '<h3 class="lvh">' + pic('Loops', 'redo') + '<span>' + Hx('SayRuns', "Runs") + '</span><b>' + n(count.all) + '</b>'
-        + (count.lastFound ? '<small class="dim">' + Hx('SayLastAddedOrChangedSomething2ian', "Last added or changed something {}", esc(loopWhen(count.lastFound))) + '</small>' : '') + '</h3>'
+    return '<h3 class="lvh">' + pic('Loops', 'redo') + '<span>' + (l.ours ? Hx('SayKeptOnTheLedger', "Kept on the {ledger}") : Hx('SayRuns', "Runs")) + '</span><b>' + n(count.all) + '</b>'
+        + (l.ours ? '<small class="dim">' + (l.every > 0 ? Hx('SayAFailureTheTurnThatWorksAgainARunByHand7xwx', "A failure, the turn that works again, a run by hand") : Hx('SayEachStartOfAServer', "Each start of a server")) + '</small>' : count.lastFound ? '<small class="dim">' + Hx('SayLastAddedOrChangedSomething2ian', "Last added or changed something {}", esc(loopWhen(count.lastFound))) + '</small>' : '') + '</h3>'
       + (count.all ? '<p class="lvf" role="group" aria-label="' + esc(W('LoopViewKinds')) + '">' + menuPairs('LoopViewKinds').filter(([k]) => k in num).map(([k, name]) => '<button type="button" data-lvonly="' + k + '" aria-pressed="' + (k === only) + '"' + (k && !num[k] ? ' disabled' : '') + '>' + name + '<i>' + n(num[k]) + '</i></button>').join('') + '</p>' : '')
       + (list.length ? '<ul class="lvl">' + list.map(loopView).join('') + '</ul>' + (more ? '<p class="lvmore"><button type="button" class="btn small line" data-lvmore>' + Hx('SayShowEarlierRuns', "Show earlier runs") + '</button></p>' : '')
-        : '<p class="dim lnone">' + (count.all ? Hx('SayNoRunOfThisKindYet4j23', "No run of this kind yet.") : Hx('SayItHasNotRunYet6z5h', "It has not run yet.")) + '</p>');
+        : '<p class="dim lnone">' + (count.all ? Hx('SayNoRunOfThisKindYet4j23', "No run of this kind yet.") : l.ours ? Hx('SayNothingKeptYet8zlf', "Nothing kept yet.") : Hx('SayItHasNotRunYet6z5h', "It has not run yet.")) + '</p>');
   };
   // one loop's views, asked again: another kind of them, or earlier ones added below those shown
   async function loopViewsLoad(card, only, add) {
@@ -75,7 +76,7 @@
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     if (auto && !(r.count.none > 0 && r.count.all > r.count.none)) return loopViewsLoad(card, '');
     loopsNow.open[tag] = only;
-    if (!add) { box.innerHTML = loopViewsHTML({ hashtag: tag }, only, r.views, r.more, r.count); return; }
+    if (!add) { box.innerHTML = loopViewsHTML((loopsNow.loops || []).find(l => l.hashtag === tag) || {}, only, r.views, r.more, r.count); return; }
     const ul = box.querySelector('.lvl'), btn = box.querySelector('.lvmore');
     if (ul) ul.insertAdjacentHTML('beforeend', r.views.map(loopView).join(''));
     if (btn && !r.more) btn.remove();
@@ -93,7 +94,7 @@
     (stop || go).disabled = true;
     const r = await post('/api/loops/pause', { hashtag: tag, pause: !!stop }).catch(() => null);
     if (!r || !r.ok) { (stop || go).disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    toast(stop ? Tx('SayPaused', "Paused") : Tx('SayItRunsOnItsTimesAgain', "It runs on its times again")); loopFill();
+    toast(stop ? Tx('SayPaused', "Paused") : Tx('SayItRunsOnItsTimesAgain', "It runs on its times again")); loopFill(); bgTick();
   });
   document.addEventListener('click', async e => {
     const fresh = e.target.closest('[data-loopnew]'), run = e.target.closest('[data-looprun]');
@@ -109,7 +110,7 @@
     const r = await post('/api/loops/run', { hashtag: run.dataset.looprun }).catch(() => null);
     run.disabled = false;
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    toast(r.state === 'none' ? Tx('SayItRanAndFoundNothingToAddOrChange', "It ran and found nothing to add or change") : r.state === 'trouble' ? Tx('SayNotDone8sxc', "Not done: {}", r.said) : r.state === 'open' ? Tx('SayUnderWay0cu0', "Under way: {}", r.said) : r.said || Tx('SayItRan', "It ran")); loopFill();
+    toast(r.state === 'none' ? Tx('SayItRanAndFoundNothingToAddOrChange', "It ran and found nothing to add or change") : r.state === 'trouble' ? Tx('SayNotDone8sxc', "Not done: {}", r.said) : r.state === 'open' ? Tx('SayUnderWay0cu0', "Under way: {}", r.said) : r.said || Tx('SayItRan', "It ran")); loopFill(); bgTick();
   });
   // what the tab of the loops says where there is none
   const loopNone = () => '<div class="empty"><b>' + Hx('SayNoLoopsYet', "No {loops} yet") + '</b>' + Hx('SayStartOneAnIntentWithALineSuchAsAndTheAIModel0gvl', "Start one: {an intent} with a line such as {} and the {AI models} to ask.", '<code>@' + esc(H('Loops') || 'Loops') + ' 0 9 * * *</code>') + '</div>';
@@ -124,7 +125,7 @@
     box.hidden = !box.innerHTML;
   }
   function loopPanel(l) {
-    const tag = esc(l.hashtag);
+    const tag = esc(l.hashtag), views = '<section class="lviews" data-lviews>' + loopViewsHTML(l, '', l.views, l.more, l.count) + '</section>'; if (l.ours) return bgStands(l) + views;
     const when = '<p class="lwhen">' + pic('Loops', 'arrows-rotate') + (l.ok ? '<b title="' + esc(l.cron) + '">' + esc(loopOften(l)) + '</b>' + (l.starts || []).map(e => '<a class="lstart" href="/@' + esc(e.handle) + '" data-glance="@' + esc(e.handle) + '">' + coverIcon(e.cover, 'bolt') + '<span>' + esc(e.name) + '</span></a>').join('')
           + (l.paused ? '<span class="lpaused">' + icon('pause') + '<span>' + Hx('SayPausedByItDoesNotRunUntilItIsResumed65uz', "Paused {} by {}: it does not run until it is resumed", esc(loopWhen(l.paused.at)), '<a href="/@' + esc(l.paused.by) + '">@' + esc(l.paused.by) + '</a>') + '</span></span>'
             : l.next ? '<span class="dim">' + Hx('SayNext6klq', "Next: {}", esc(loopWhen(l.next))) + ' (' + Hx('SayIn2tg4', "in {}", esc(loopUntil(l.next))) + ')</span>' : '<span class="dim">' + Hx('SayItHasNoNextTime', "It has no next time") + '</span>')
@@ -133,5 +134,5 @@
     const asks = '<p class="lasks">' + (l.asks.length ? l.asks.map(a => '<a class="lask" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + avatar(a, 's') + '<span>' + esc(a.name) + '</span></a>').join('') : '<span class="dim">' + Hx('SayItReferencesNoAIModelSoARunAsksNobody5qki', "It references no {AI model}, so a run asks nobody.") + '</span>') + '</p>';
     const book = !l.notebook || !l.asks.length ? '' : '<p class="lbook"><button type="button" class="lmesw" role="switch" aria-checked="' + !!l.notebook.on + '" data-loopbookon="' + tag + '" aria-label="' + Hx('SayKeepsANotebookBetweenItsRuns7qey', "{} keeps {a notebook} between its runs", esc(l.title || '#' + l.hashtag)) + '"><i></i></button><span>' + icon('book') + ' ' + (l.notebook.on ? Hx('SayItKeepsANotebookEachRunGoesOnFromTheLastOne65uj', "It keeps {a notebook}: each run goes on from the last one.") : Hx('SayNoNotebookEachRunStartsAfreshWithOneItIsTold5ekg', "No {notebook}: each run starts afresh. With one, it is told what it wrote down on the last run, for a few more tokens.")) + '</span>'
       + l.notebook.books.map((b, i) => '<button type="button" class="btn small line" data-loopbook="' + tag + '" data-i="' + i + '">' + esc(b.app.name) + (b.mine ? ' <small class="dim">' + Hx('SayYourWords3c38', "your words") + '</small>' : '') + '</button>').join('') + '</p>';
-    return when + does + asks + book + '<section class="lviews" data-lviews>' + loopViewsHTML(l, '', l.views, l.more, l.count) + '</section>';
+    return when + does + asks + book + views;
   }

@@ -30,6 +30,8 @@ const Sx = require('../say');                                  // what the serve
 // how a run stands, each by the handle its entity was born with; and, for a ledger that does not hold one of them, for the turns of a job and for older runs, the words that said so
 const { found, trouble, open, cut } = require('./3904406.menus').LoopViewKinds, STATES = { found, trouble, open, cut };
 const NOT_DONE = 'Not done: ', UNDER_WAY = 'Under way: ', BY_HAND = 'run by hand: ', CUT = NOT_DONE + 'cut off';
+// when a loop runs is five cron fields (3904406.cron.js); of one that Mench keeps for itself it is a number, how many seconds lie between two of its runs (6172865.kept.js)
+const SECONDS = /^\d{1,7}$/;
 const asWords = (state, value) => { const v = String(value == null ? '' : value); return state === 'trouble' ? NOT_DONE + v : state === 'open' ? UNDER_WAY + (v || 'started') : state === 'cut' ? CUT + ': ' + v : v || null; };
 // A run that begins when its time came says so at once (a loop cut off by a deploy is known and run again): its view is
 // under way, with no words, until its end replaces it. One that never ends, with nobody running it, was cut off. What is
@@ -139,4 +141,4 @@ const WORKS_FOR = { allmodels: ['NewModels'], pacereport: ['PaceReading'] };
 /** @type {(app: string) => string[]} */
 const about = app => [String(app), ...(WORKS_FOR[String(app).toLowerCase()] || [])];
 
-module.exports = { STATES, BY_HAND, CUT, STARTED, asWords, cutOff, leftCut, cutLate, soFar, isCut, isStarted, outcome, read, emails, olderThan, about };
+module.exports = { STATES, SECONDS, BY_HAND, CUT, STARTED, asWords, cutOff, leftCut, cutLate, soFar, isCut, isStarted, outcome, read, emails, olderThan, about };

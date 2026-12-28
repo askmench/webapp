@@ -18,6 +18,10 @@ const FILES = { '/engine/mench.js': path.join(__dirname, 'engine', 'mench.js'), 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon' };
 
+// Whatever is said as an error in the log is heard by Test Cases as well: what comes again and again is known without anyone reading the log (apps/3904955.errors.js)
+const errors = require('./apps/3904955.errors')(), sayError = console.error;
+console.error = (...said) => { sayError.apply(console, said); errors.heard(...said); };
+
 /* ---------- the database ---------- */
 let pool = null, pagePool = null, countPool = null, slowPool = null, answerPool = null;
 const COUNT_MOST = 4000;                                     // how long a count on a page may take, in milliseconds
@@ -174,7 +178,7 @@ const mayBeShut = u => /^(https?:\/)?\//.test(u.cover || '') || /^https?:\/\//.t
 /* ---------- the pulse: how the server and every open page know the ledger has changed ---------- */
 // It moves with every chain (pulse.js): what a page lists of intents is read again when it moves. What the new chains are
 // about is told to the memory, which drops what they touch.
-const { beat, pulse, hush } = require('./pulse')({ q: ask, on: () => !!pool, watched: () => menuCount.watched(), whose: ids => { menuCount.touched(ids); talks.moved(ids); }, changed: about => { if (!about) born.heard(); else for (const [, handle] of about) if (handle) born.heard(handle); kept.changed(about); colors.look(q).catch(e => console.error('[colors] not read again: ' + e.message)); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); harness.look(q).catch(e => console.error('[ai] what one intent may set was not read again: ' + quiet(e))); lookApps().catch(e => console.error('[apps] not read again: ' + quiet(e))); } });
+const { beat, pulse } = require('./pulse')({ q: ask, on: () => !!pool, watched: () => menuCount.watched(), whose: ids => { menuCount.touched(ids); talks.moved(ids); }, changed: about => { if (!about) born.heard(); else for (const [, handle] of about) if (handle) born.heard(handle); kept.changed(about); colors.look(q).catch(e => console.error('[colors] not read again: ' + e.message)); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); harness.look(q).catch(e => console.error('[ai] what one intent may set was not read again: ' + quiet(e))); lookApps().catch(e => console.error('[apps] not read again: ' + quiet(e))); } });
 // Called before a page or an API answer is prepared: when the pulse has moved, forget what was remembered of intents.
 async function fresh() {
   const v = await pulse();
@@ -200,7 +204,7 @@ const LEDGER = { stats: ID.STATS, nodes: ID.NODES, links: ID.LINKS, voided: ID.V
   followings: ID.FOLLOWINGS, followers: ID.FOLLOWERS, replies: ID.REPLIES, references: ID.REFERENCES }; // entries of those menus that are lists of types in their own right
 // The entities whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is an entity this code writes itself (registry.js), found by its handle.
-const WORDS = { ...ID.WORDS, KeyActions: 0, LinedUp: 0, PayPalInvoice: 0, SendToList: 0, ChromeExtension: 0, Context: 0, Domains: 0, presentation: 0, AISources: 0, AddToContext: 0, CheckAnswer: 0, PhonesToTell: 0, AIJob: 0, WorkflowRun: 0, MakeATask: 0, SendAMessage: 0, ChangeAValue: 0, WaitForAYes: 0, MassEditLinks: 0, MergeUsers: 0, GenieUserActivated: 0, BackgroundJobs: 0, Batch: 0, SecondMenuWidth: 0, AIAskedBy: 0, AIQuietHours: 0, OnlyThisTeam: 0, Points: 0, SendPreview: 0, AIConnectionsLine: 0, CalendarShow: 0, CalendarUpcoming: 0, CalendarPast: 0, CalendarAll: 0, CalendarKinds: 0, MyCalendar: 0, LoopViewKinds: 0, LoopViewsAll: 0, LoopViewsSaid: 0, LoopViewsFound: 0, LoopViewsTrouble: 0, LoopViewsUnderWay: 0, LoopViewsCutOff: 0, LoopViewsNone: 0, TaskDueGroups: 0, TasksOverdue: 0, TasksDueToday: 0, TasksDueTomorrow: 0, TasksDueThisWeek: 0, TasksDueNextWeek: 0, TasksDueLater: 0, TasksNoDueDate: 0, AIBudgetWeekly: 0, AISpendAlerts: 0, AIAppBudget: 0, AIModelBudget: 0, HiddenApp: 0, BackgroundView: 0, RunJobNow: 0, PauseJob: 0, ResumeJob: 0, AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
+const WORDS = { ...ID.WORDS, KeyActions: 0, LinedUp: 0, PayPalInvoice: 0, SendToList: 0, ChromeExtension: 0, Context: 0, Domains: 0, presentation: 0, AISources: 0, AddToContext: 0, CheckAnswer: 0, PhonesToTell: 0, AIJob: 0, WorkflowRun: 0, MakeATask: 0, SendAMessage: 0, ChangeAValue: 0, WaitForAYes: 0, MassEditLinks: 0, MergeUsers: 0, GenieUserActivated: 0, BackgroundJobs: 0, Batch: 0, SecondMenuWidth: 0, AIAskedBy: 0, AIQuietHours: 0, OnlyThisTeam: 0, Points: 0, SendPreview: 0, AIConnectionsLine: 0, CalendarShow: 0, CalendarUpcoming: 0, CalendarPast: 0, CalendarAll: 0, CalendarKinds: 0, MyCalendar: 0, LoopViewKinds: 0, LoopViewsAll: 0, LoopViewsSaid: 0, LoopViewsFound: 0, LoopViewsTrouble: 0, LoopViewsUnderWay: 0, LoopViewsCutOff: 0, LoopViewsNone: 0, TaskDueGroups: 0, TasksOverdue: 0, TasksDueToday: 0, TasksDueTomorrow: 0, TasksDueThisWeek: 0, TasksDueNextWeek: 0, TasksDueLater: 0, TasksNoDueDate: 0, AIBudgetWeekly: 0, AISpendAlerts: 0, AIAppBudget: 0, AIModelBudget: 0, HiddenApp: 0, BackgroundView: 0, AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
   LeftMenuEditor: 0, LeftMenuWidgets: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, TaskMapper: 0, CustomFields: 0, DirectRentals: 0, Mapping: 0, Expenses: 0, PayrollExpense: 0, DuplicateContacts: 0, CustomAgents: 0, KnowledgeSources: 0, Distill: 0, ModelArena: 0, ShareResults: 0, ContextServer: 0, AIReview: 0, AIConsensus: 0, AgentNotebooks: 0, DefaultAI: 0, SupplyOrders: 0, Operations: 0, Financials: 0, PaceReport: 0, PaceMarket30: 0, OccupancyGoal: 0, Reconciliation: 0, PayoutRules: 0, Inventory: 0, InventoryReport: 0, Unassign: 0, Unassigned: 0, MessagesSnoozed: 0, MessagesConversationMenu: 0, MessagesMarkRead: 0, MessagesSnooze: 0, MessagesPriority: 0, MessagesStar: 0, MessagesMarkDone: 0, MessagesMore: 0, MessagesSummarize: 0, MessagesTranslate: 0, MessagesAssignTo: 0, MessagesSnooze1Hour: 0, MessagesSnooze3Hours: 0, MessagesSnooze6Hours: 0, MessagesSnooze12Hours: 0, MessagesSnooze24Hours: 0, MessagesSnooze48Hours: 0, MessagesSnoozeCustom: 0, MessagesShow: 0, MessagesShowEvery: 0, MessagesShowUnread: 0, MessagesShowPriority: 0, MessagesShowStarred: 0, MessagesShowAssigned: 0, PrimaryLanguage: 0, ConversationSummary: 0, CalendarViews: 0, CalendarMonthView: 0, CalendarWeekView: 0, CalendarDayView: 0, CalendarSettings: 0, CalendarWeekStarts: 0, CalendarWeekStartsSunday: 0, CalendarWeekStartsMonday: 0, CalendarWeekStartsSaturday: 0, CalendarOpensOn: 0, CalendarOpensMonth: 0, CalendarOpensWeek: 0, CalendarOpensDay: 0, CalendarTimeFormat: 0, CalendarTime12Hour: 0, CalendarTime24Hour: 0, CalendarWeekends: 0, CalendarWeekendsShown: 0, CalendarWeekendsHidden: 0, CalendarDayStartsAt: 0, CalendarDayFrom7: 0, CalendarDayFrom6: 0, CalendarDayFrom8: 0, CalendarDayFrom9: 0, CalendarDayFromMidnight: 0, CalendarPastEvents: 0, CalendarPastGray: 0, CalendarPastHidden: 0, CalendarWrittenPosts: 0, CalendarWrittenShown: 0, CalendarWrittenHidden: 0, CalendarWeekNumbers: 0, CalendarWeekNumbersHidden: 0, CalendarWeekNumbersShown: 0, Payroll: 0, GenieCommissionRate: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, RetiredOn: 0, IntelligenceIndex: 0, CostPerTask: 0, TimePerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, PartialAccess: 0, FullAccess: 0, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, TaskCalendar: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesAll: 0, MessagesDates: 0, MessagesAnyTime: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesLast90Days: 0, MessagesBetweenDates: 0, MessagesGroupBy: 0, MessagesNewestFirst: 0, MessagesByDate: 0, MessagesByProperty: 0, MessagesByConnection: 0, MessagesByKind: 0, MessagesByStatus: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Skill: 0, GenieAI: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, saved: 0, moderation: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, HomeTree: 0, LearnMore: 0 };
 // The fields of a chain. The ledger lists them under @ideachains, each an entity with its own name and icon; this says which
 // column of a chain each of those entities stands for. The ledger page shows the fields the ledger lists, in the ledger's order.
@@ -546,14 +550,13 @@ const menuCount = require('./menucount')({
 // from the ledger when first asked for, at most once in six hours; nothing of anyone is in it.
 let forkApp = null;
 const forkOf = () => forkApp || (forkApp = require('./apps/5705313')({ q, pool, GUEST, ENTITY: ENTITY_CHAIN, sites: loadSites, email: siteKey.email, phone: siteKey.phone, born, HOME: HOME.id, INCLUDE: pub.INCLUDE, FOLLOW: social.TYPE.follow, ACTIVE, NOTIFY, CONTACTS: [EMAIL, PHONE],
-  SECRET: [...SECRET_FIELDS], KINDS: [...Object.values(pub.KIND), ID.LINKS], LIMITS, DOMAINS: T.domains, privateFields, hiddenTypes, skills: () => engine.all(),
+  SECRET: [...SECRET_FIELDS], KINDS: [...Object.values(pub.KIND), ID.LINKS], LIMITS, DOMAINS: T.domains, privateFields, hiddenTypes, skills: async () => [...engine.all(), ...(await ownLoops.all()).map(x => x.intent)],
   build: process.env.RENDER_GIT_COMMIT ? BUILD.slice(0, 7) : '', log: line => console.log('[fork] ' + line) }));
 // Names that follow a rename (refnames.js). A reference written through the engine is an id and follows by itself; a
 // name kept as text, in an intent written by other code or an entity's description, is written again. At each start every intent
-// and description is looked through once, as the owner; then every 15 seconds the renames written since are followed, as
-// whoever renamed.
+// and description is looked through once, as the owner; from then on the renames written since are followed, as whoever renamed (@JobFollowNames).
 const refs = require('./refnames')({ q, pool, log: line => console.log(line) });
-const renamed = { last: 0, busy: false };
+const renamed = { last: 0 };
 async function namesFollow() {
   if (!pool) return;
   const [m] = await mench.chains(q, {}, 'id', 'id DESC', 1); renamed.last = Number(m && m.id) || 0;
@@ -564,17 +567,13 @@ async function namesFollow() {
   const marks = [...(await pub.types(q)).byId.values()].filter(x => LIMITS.includes(x.id) && x.sign === '@' && x.prefix).map(x => '\\' + x.prefix).join('');
   const open = marks ? await mench.intents(q, { body: { match: '(^|\n)[ \t]*[' + marks + ']@[A-Za-z]' }, if: 'NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.type = ANY(:limits::bigint[]))', given: { limits: LIMITS } }, 'p.id', 'p.id', 100) : [];
   if (open.length) console.error('[refs] read by everybody, though their words name who may read them: intents ' + open.map(x => x.id).join(', '));
-  const t = setInterval(() => namesTick().catch(e => console.error('[refs] ' + quiet(e))), 15000); if (t.unref) t.unref();
 }
 async function namesTick() {
-  if (renamed.busy) return;
-  renamed.busy = true;
-  try {
-    const [m] = await mench.chains(q, {}, 'id', 'id DESC', 1), upto = Number(m && m.id) || 0;
-    if (upto <= renamed.last) return;
-    const list = await refs.renames(renamed.last, upto); renamed.last = upto;
-    if (list.length) { const w = await refs.follow(list); if (w.intents || w.bios) beat.at = 0; }
-  } finally { renamed.busy = false; }
+  const [m] = await mench.chains(q, {}, 'id', 'id DESC', 1), upto = Number(m && m.id) || 0;
+  if (!renamed.last || upto <= renamed.last) return '';
+  const list = await refs.renames(renamed.last, upto); renamed.last = upto; if (!list.length) return '';
+  const w = await refs.follow(list), n = w.intents + w.bios; if (n) beat.at = 0;
+  return !n ? '' : n === 1 ? Sx('Say1TextSaysTheNewName78gu', "1 text says the new name") : Sx('SayTextsSayTheNewName8d7h', "{} texts say the new name", n);
 }
 // A model wears the icon of its AI app (apps/3900164.aimodels.js, icons): set right at each start and when an administrator saves an AI
 // app, as the owner. Nothing is written when every model has it.
@@ -2080,9 +2079,7 @@ function testCasesSay(r) {
 }
 // The last two weeks, as the turns kept on the ledger tell them (a turn is kept when which cases fail has changed): [[when, how many failed, of how many]], oldest first
 async function testTurns(days = 15) {
-  const entities = await jobEntities(), type = entities.jobrun, job = entities.jobtestcases; if (!type || !job) return [];
-  return (await mench.links(q, { with: { c: 'id' }, type: type.id, entity_in: job.id, entity_out: mench.SOME, alone: true, if: 'c.time > now() - make_interval(days => :days)', given: { days } }, 'c.time, left(l.value, 40) AS said', 'l.id'))
-    .map(r => { const m = /^(\d+)\D+(\d+)/.exec(r.said || ''); return m ? [new Date(r.time).getTime(), Number(m[2]) - Number(m[1]), Number(m[2])] : null; }).filter(Boolean);
+  return (await ownLoops.runs('JobTestCases', 5000, days)).reverse().map(r => { const m = /^(\d+)\D+(\d+)/.exec(r.said); return m ? [new Date(r.at).getTime(), Number(m[2]) - Number(m[1]), Number(m[2])] : null; }).filter(Boolean);
 }
 async function testCases(me, fresh) {
   const app = Number(await born.idOf(q, 'TestCases').catch(() => 0)) || 0, admin = rights.may(me, 'MayRunTestCases');
@@ -2167,10 +2164,8 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   whole: () => state.whole || 0, resumed: () => state.resumed || 0,
   // every background job as it stands, each under the name the ledger gives it (apps/6172865.js). A job another part keeps (the
   // connections, kept by Connectors) is left out: whether its clock looks, and whether an import stands stopped, are cases of their own
-  jobs: async () => { const [list, paused, entities] = await Promise.all([jobs.list(), jobsPaused().catch(() => new Map()), jobEntities().catch(() => ({}))]);
-    return list.filter(j => !j.kept).map(j => { const p = j.can.pause ? paused.get(j.key) : null, u = entities[j.key.toLowerCase()];
-      return { key: j.key, handle: u ? u.handle : j.key, state: p ? 'paused' : j.state, by: p ? p.by : '', every: j.every, said: j.lastFail && j.state === 'failing' ? j.lastFail.said : j.state === 'failing' && j.last ? j.last.said : '' }; }); },
-  loopsStand: () => loopsStand(),
+  jobs: async () => (await ownLoops.list()).filter(j => !j.kept).map(j => ({ key: j.key, called: j.hashtag ? '#' + j.hashtag : '@' + j.handle, state: j.state, by: j.paused ? j.paused.by : '', said: j.state === 'failing' ? (j.lastFail || j.last || {}).said || '' : '' })),
+  loopsStand: () => loopsStand(), errors: () => errors.again(),
   memory: () => vitals.memory(), lag: () => vitals.lag(), answers: () => vitals.answers(15),
   starts: () => serverStarts(12), code: () => BUILD.slice(0, 7),
   // the cases and groups as the ledger names them today, by the handles they were born with
@@ -2215,7 +2210,7 @@ const sets = require('./setsoff')({ q, made, works: {
 } });
 const ai = require('./ai')({ pool, q, made, claims, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms,
   // what a step of a workflow does in its member's name, each as they would by hand (workflow.js)
-  works: { task: (site, me, body) => tasks.create(site, me, body), message: (site, me, body) => sendMessage(site, me, body), value: (site, me, id, key, to) => { if (to !== undefined && !me.admin && !mayEdit(me.id)) throw manyChanges(); return manage.field(site, me, id, key, to); }, states: ids => tasks.states(ids) },
+  works: { task: (site, me, body) => tasks.create(site, me, body), message: (site, me, body) => sendMessage(site, me, body), value: (site, me, id, key, to) => { if (to !== undefined && !me.admin && !mayEdit(me.id)) throw manyChanges(); return manage.field(site, me, id, key, to); }, states: async ids => new Map([...await tasks.states(ids)].map(([id, s]) => [id, s.state])) },
   freeHandle, webPages, home: () => HOME, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids),
   tell: (me, what) => sets.after('WhenAnAIModelIsDone', { me, what }),               // whoever asked, on the phone or computer they chose
   alert: (site, me, rows) => sets.after('WhenASpendAlertIsDue', { site, me, rows }),
@@ -2588,13 +2583,12 @@ const reserve = require('./apps/3900264.reserve')({ pms, engine: pms.engine, por
 pms.onChange(id => portfolio.forget(id));      // a space switched, a connection shared or taken back: what each member reads is read again
 // Ratings read for what lies behind them (apps/3900252.ratingsread.js): on the member's own key, as a run they start
 const ratingsRead = require('./apps/3900252.ratingsread')({ pool, q, pub, ai, portfolio, log: m => console.log(m), moved: () => { beat.at = 0; } });
-// Every rating that comes in is read: every 30 minutes, for each member who has read their ratings before, the ones not
+// Every rating that comes in is read (@JobNewRatings): for each member who has read their ratings before, the ones not
 // read yet are read, as a press on "Read them" would, on the member's own AI key (their budgets and rests hold). A member
 // who has never read theirs is left to press it once: that is what says their key may be spent on it.
 async function readNewRatings() {
-
-  const K = await born.idsOf(q, ['RatingReason']); if (!K.ratingreason) return;
-  const sites = await loadSites().catch(() => []);
+  const K = await born.idsOf(q, ['RatingReason']); if (!K.ratingreason) return '';
+  const sites = await loadSites().catch(() => []); let n = 0;
   for (const r of await mench.chains(q, { type: Number(K.ratingreason) }, 'DISTINCT ON (creator) creator, domain', 'creator, id DESC')) {
     try {
       const [u] = await mench.entities(q, { id: r.creator }, 'id, handle, name, cover'); if (!u) continue;
@@ -2602,12 +2596,11 @@ async function readNewRatings() {
       if (now && now.state === 'running') continue;
       const got = await portfolio.ratingsToRead(me, 1); if (!got || !got.items.length) continue;
       const s = sites.find(x => Number(x.id) === Number(r.domain)), site = await siteFor({ headers: { host: (s && hostsOf(s)[0]) || '' } });
-      await ratingsRead.start(site, me, {});
-      console.log('[ratings] new ratings of member ' + me.id + ' are being read on their own');
+      await ratingsRead.start(site, me, {}); n++;
     } catch (e) { if (!(e instanceof pub.Say)) console.error('[ratings] the new ratings of member ' + r.creator + ' were not read: ' + e.message); }
   }
+  return !n ? '' : n === 1 ? Sx('SayTheNewRatingsOf1MemberAreBeingRead5h1n', "the new {ratings} of 1 {member} are being read") : Sx('SayTheNewRatingsOfMembersAreBeingRead1tvf', "the new {ratings} of {} {members} are being read", n);
 }
-if (pool) { const t = setTimeout(function again() { readNewRatings().catch(e => console.error('[ratings] ' + e.message)).finally(() => { const n = setTimeout(again, 30 * 60000); if (n.unref) n.unref(); }); }, 4 * 60000); if (t.unref) t.unref(); }
 // Genie Billing (apps/5733853.js): what each company owes for its Genie listings, its cards at Stripe, its invoices
 const genieBillingRates = require('./apps/5733853.billing');                 // how a rate written on the ledger ("2.5%") is read
 const genieBilling = require('./apps/5733853')({ pool, q, pub, pms, portfolio, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });
@@ -2706,53 +2699,18 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 // ledger never looks like a lost code.
 const state = { ledger: false, ready: false, trouble: '', tries: 0 };
 const { loopLinks, loopsWork, loopsDid, loopsEnd, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
-  loopNow, loopPause, loopNotebook, loopCheck, loopsStand, starts: loopStarts } = require('./apps/3904406.run')({ ALL_OF, DEV, HOME,
+  loopNow, loopPause, loopNotebook, loopCheck, loopsStand, loopRead, runStates, viewOf, oursOf, starts: loopStarts } = require('./apps/3904406.run')({ ALL_OF, DEV, HOME,
   LEDGER, LIMITS, NAMED, acts, ai, asApp, beat, bodiesFor, bodyFor, can: rights.can, checkout, claims, core, documents, emoji, holds, inNameOf, isFresh,
   lookup, made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
-  realPeople, social, state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, writeTo });      // Loops: how one runs
+  realPeople, social, state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, writeTo, ours: () => ownLoops });      // Loops: how one runs
 // Settings that became ledger values:
 //   SITES        a site's tagline is the first line of its own description; its name, picture and background are its own
 //   EMAIL_FROM   the home site's own address is the value of the link that places it under @EmailUs, as for every site
-/* ---------- background jobs (apps/6172865.js) ---------- */
-// "Enable logs for background jobs and perhaps create another app called Background View that allows visibility into
-// background jobs for centralized monitoring and management." What the server does by itself is kept in one place: each
-// job an entity on the ledger, each turn counted and said in the log, the turns worth going back to written on the ledger
-// as views of the job, and all of it shown and managed in Background View (/backgroundview, administrators).
+/* ---------- what the server does by itself (apps/6172865.js) ---------- */
+// Each of its jobs is a loop Mench keeps for itself: an intent says how often, each turn is counted and said in the log, the turns worth
+// going back to are kept as its runs, and all of it is shown and managed as a loop is, and in Background View (/backgroundview)
 const jobsOf = require('./apps/6172865');
-const jobMemo = { paused: null, pausedAt: 0 };
-// the app, its list, its buttons, its two types and its jobs as the ledger names them today, by the handles they were born with (in lower case)
-const jobEntities = () => made('the background jobs', () => entities.named(q, [...jobsOf.NAMES, ...jobs.keys()]));
-// How often each has its turn: the seconds that stand on the link which places it under @BackgroundJobs. A Map of its key → milliseconds
-const jobPaces = () => made('how often each background job has its turn', async () => {
-  const e = await jobEntities(), list = e.backgroundjobs, of = new Map(jobs.keys().filter(k => e[k.toLowerCase()]).map(k => [e[k.toLowerCase()].id, k])); if (!list) return new Map();
-  return new Map((await mench.links(q, { entity_in: list.id, type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out, value'))
-    .filter(l => of.has(Number(l.entity_out)) && /^\d{1,7}$/.test(l.value || '')).map(l => [of.get(Number(l.entity_out)), Number(l.value) * 1000]));
-});
-// The jobs an administrator paused: { key → { link, by, at } }. A link of the hidden type @JobPaused at the job, read from
-// the ledger at most every fifteen seconds: a job paused on one server is passed over on every one.
-async function jobsPaused() {
-  if (jobMemo.paused && Date.now() - jobMemo.pausedAt < 15000) return jobMemo.paused;
-  const entities = await jobEntities(), type = entities.jobpaused, out = new Map(), keyOf = new Map(jobs.keys().map(k => [entities[k.toLowerCase()] ? entities[k.toLowerCase()].id : 0, k]).filter(x => x[0]));
-  if (type && keyOf.size) for (const r of await mench.links(q, { with: { c: 'id', u: 'creator' }, type: type.id, entity_in: [...keyOf.keys()], entity_out: mench.SOME, alone: true }, 'l.id, l.entity_in, c.time, u.handle', 'l.id')) { const key = keyOf.get(Number(r.entity_in)); if (key) out.set(key, { link: Number(r.id), by: r.handle, at: r.time }); }
-  jobMemo.paused = out; jobMemo.pausedAt = Date.now();
-  return out;
-}
-// A turn kept on the ledger: a view of the job (a link of the hidden type @JobRun: the job, and who it ran for), written
-// by who started it: Background View when its time came, the member who ran it by hand. Its number is the minute it
-// began in; its value is read as a loop's view is: words for what it did, "Not done: …" for why it could not.
-async function jobRecord(j, e, by) {
-  const entities = await jobEntities(), type = entities.jobrun, job = entities[j.key.toLowerCase()], app = entities.backgroundview;
-  if (!type || !job || !state.ledger) return;
-  const who = by && Number(by.id) > 0 ? Number(by.id) : 0;
-  await asApp(jobsOf.APP, () => mench.write(q, HOME.id, who || (app ? app.id : HOME.id), type.id, { entity_in: job.id, entity_out: who || HOME.id, num: Math.floor(e.at / 60000), value: e.state === 'failed' ? loops.asWords('trouble', e.said) : e.said || null }));
-  beat.at = 0;
-}
-// the turns of a job that were kept on the ledger, newest first
-async function jobViews(job, limit = 8) {
-  const entities = await jobEntities(), type = entities.jobrun, app = entities.backgroundview ? entities.backgroundview.id : 0; if (!type || !job) return [];
-  return (await mench.links(q, { with: { c: 'id', u: 'creator' }, type: type.id, entity_in: job, entity_out: mench.SOME, alone: true }, `l.id, l.value, l.creator, c.time, u.handle, u.name, coalesce(u.cover, '') AS cover`, 'l.id DESC', limit))
-    .map(r => { const v = loops.read(r.value); return { id: String(r.id), at: r.time, state: v.state, said: v.said, hand: Number(r.creator) !== app && Number(r.creator) !== HOME.id, by: { handle: r.handle, name: r.name || r.handle, cover: r.cover } }; });
-}
+const ownLoops = require('./apps/6172865.kept')({ q, home: () => HOME.id, made, jobs: () => jobs, loops: () => ({ loopPaused, loopRead, runStates, viewOf }) });
 
 // What this server can say of itself (Test Cases, Background View): the memory it uses against what it may, how long it
 // was held up, and how many of its answers were errors. Kept in memory, a minute at a time; nothing of it is written.
@@ -2817,11 +2775,11 @@ async function anAdministrator() { const id = Math.min(...ADMINS); return Number
 async function testCasesByClock() {
   if (!state.ready) return '';
   const me = await anAdministrator(); if (!me) return '';
-  const r = await health.run({ old: 240000, me }); testCasesSay(r); await watch.after(r);
+  const r = await health.run({ old: 240000, me }); testCasesSay(r); const found = await watch.after(r);
+  if (found) await inNameOf(HOME.id, HOME.id, (site, mench$) => failed.after(site, mench$, (r.groups || []).flatMap(g => g.cases || []).filter(c => !c.ok), found.cases.map(c => ({ ...c, since: watch.state.found.get(c.handle) })))).catch(e => console.error('[testcases] the tasks of what fails were not kept: ' + quiet(e)));
   const failing = []; for (const g of r.groups || []) for (const c of g.cases || []) if (!c.ok) failing.push('@' + c.handle);
   const which = [...new Set(failing)].sort().join(' '), said = which ? Sx('SayOfPassFailing1nxk', "{} of {} pass. Failing: {}", r.passed, r.total, which) : Sx('SayOfPass55n3', "{} of {} pass", r.passed, r.total);
-  const entities = await jobEntities(), job = entities.jobtestcases, [was] = job ? await jobViews(job.id, 1) : [];
-  const before = ((was && was.said.match(/@[A-Za-z0-9]+/g)) || []).join(' ');      // (the cases that failed then: the entities it names)
+  const [was] = await ownLoops.runs('JobTestCases', 1), before = ((was && was.said.match(/@[A-Za-z0-9]+/g)) || []).join(' ');      // (the cases that failed then: the entities it names)
   return { said, keep: before !== which };
 }
 // Who is told when one fails for sure, and when all is well again (apps/3904955.watch.js). What was told is a hidden link at @TestCases:
@@ -2840,21 +2798,22 @@ const watch = require('./apps/3904955.watch')({ site: Sx.late(() => HOME.name), 
       if (address && !(await reach.never(address))) to.push({ address, stop: hostOf(HOME) + '/api/stop/' + await reach.token(Number(id), 'checks', 'e' + app) }); }      // (one of them can stop it from the email itself: reach.js)
     const email = DEV ? async (to$, subject, text) => console.log('[dev] an email to an administrator: ' + subject + '\n' + text) : to.length ? await emailFor(HOME) : null;
     return { to: to.length, send: async (subject, text) => { for (const x of to) { const m = mail.stoppable({ text, link: x.stop }); await email(x.address, subject, m.text, m.html, m.headers); } } }; } });
+const failed = require('./apps/3904955.tasks')({ q, tasks, app: async () => (await entities.named(q, ['TestCases'])).testcases, log: line => console.log(line),      // what fails is a task of whoever may run them
+  who: async () => (await mench.entities(q, { id: await rights.who('MayRunTestCases') }, 'handle', 'id')).map(u => u.handle) });
 setInterval(() => { if (!stopping.at) watch.silence().catch(e => console.error('[testcases] ' + quiet(e))); }, 60000).unref();
 // the last starts of a server, newest first: each a turn of @JobServerStart kept on the ledger → [{ at, code, server }]
 async function serverStarts(limit = 12) {
-  const entities = await jobEntities(), job = entities.jobserverstart; if (!job) return [];
   // (which code and which server stand in brackets, whatever words stand around them)
-  return (await jobViews(job.id, limit)).map(v => { const [, code = '', server = ''] = /\((\w{4,12}), (\w+)\)/.exec(v.said) || []; return { at: v.at, code, server }; });
+  return (await ownLoops.runs('JobServerStart', limit)).map(v => { const [, code = '', server = ''] = /\((\w{4,12}), (\w+)\)/.exec(v.said) || []; return { at: v.at, code, server }; });
 }
 // The indexes of the database, made again one by one: once a month, in the small hours, or now
 async function tidyIndexes(asked) {
-  const hour = new Date().getUTCHours(), job = (await jobEntities()).jobtidyindexes, [was] = !asked && job ? await jobViews(job.id, 1) : [], MB = n => Math.round(n / 1048576).toLocaleString('en');
-  if (!asked && (hour < 10 || hour > 12 || !job || (was && Date.now() - new Date(was.at).getTime() < 28 * 86400000))) return '';
+  const hour = new Date().getUTCHours(), [was] = asked ? [] : await ownLoops.runs('JobTidyIndexes', 1), MB = n => Math.round(n / 1048576).toLocaleString('en');
+  if (!asked && (hour < 10 || hour > 12 || (was && Date.now() - new Date(was.at).getTime() < 28 * 86400000))) return '';
   const r = await require('./db/keep').tidy(pool, line => console.log('[jobs] ' + line));
   return { said: Sx('SayIndexesWereMadeAgainMBInPlaceOfMB0rz9', "{} indexes were made again: {} MB in place of {} MB", r.n, MB(r.after), MB(r.before)), keep: true };
 }
-const jobs = jobsOf({ log: line => console.log(line), claims, as: (app, work) => (app ? asApp(app, work) : work()), paused: jobsPaused, record: jobRecord, pace: jobPaces });
+const jobs = jobsOf({ log: line => console.log(line), claims, as: (app, work) => (app ? asApp(app, work) : work()), paused: ownLoops.paused, pace: ownLoops.pace, record: (j, e, by) => (state.ledger ? asApp('Loops', () => ownLoops.record(j, e, by)) : undefined) });
 // (work with no page behind it is the doing of its app: each job starts as the app it belongs to, see asApp)
 jobs.add({ key: 'JobLoops', app: 'Loops', run: () => loopsDue() });                                  // loops run when their minute comes; each run is claimed on its own
 jobs.add({ key: 'JobAIBatches', app: 'AllAIAgents', single: true, run: () => batchesDue() });                   // a batch is answered when it comes back, by one server
@@ -2873,6 +2832,8 @@ jobs.add({ key: 'JobNightlyCopy', app: 'BackgroundView', single: true, run: ({ b
 jobs.add({ key: 'JobErase', app: 'MyData', single: true, run: () => erasing.due() });      // whoever asked to be erased, once their day has come (apps/7663199.erase.js)
 jobs.add({ key: 'JobTidyIndexes', app: 'BackgroundView', single: true, run: ({ by }) => tidyIndexes(!!by) });      // once a month, at night; at once where an administrator asks for it (db/keep.js)
 jobs.add({ key: 'JobTestCases', app: 'TestCases', single: true, run: () => testCasesByClock() });
+jobs.add({ key: 'JobNewRatings', app: 'Channels', single: true, run: () => readNewRatings() });
+jobs.add({ key: 'JobFollowNames', run: () => namesTick() });      // each server from the newest chain it saw at its start (refnames.js)
 jobs.add({ key: 'JobAdministrators', fixed: true, run: async () => { await readAdmins('a minute on'); if (state.whole) await standSpaces(); return ''; } });      // who is an administrator, and which sites are spaces: the ledger says, and each server reads it
 jobs.add({ key: 'JobFileStore', fixed: true, run: async () => { await readFileStore('a minute on'); return ''; } });        // the connection that keeps files
 jobs.add({ key: 'JobHomePages', fixed: true, run: () => warmHomes() });
@@ -2881,37 +2842,10 @@ jobs.start(['JobHomePages']);                                 // as it always di
 // Background View's own page: every job as it stands, for whoever may take the key action @MayRunBackgroundJobs. Everyone else is told that it is not theirs to read.
 async function backgroundOf(me) {
   if (!me) return { signin: true };
-  const entities = await jobEntities(), app = entities.backgroundview || null;
-  if (!rights.may(me, 'MayRunBackgroundJobs')) return { ok: true, locked: true, app };
-  const [list, paused, stand] = await Promise.all([jobs.list(), jobsPaused().catch(() => new Map()), loopsStand().catch(() => null)]), out = [];
-  for (const j of list) {
-    const u = entities[j.key.toLowerCase()] || { id: 0, handle: j.key, name: j.key, cover: '', about: '' }, p = j.can.pause ? paused.get(j.key) || null : null;
-    out.push({ ...j, handle: u.handle, name: u.name, cover: u.cover, about: u.about, state: p ? 'paused' : j.state, paused: p ? { by: p.by, at: p.at } : null, views: u.id ? await jobViews(u.id, 8).catch(() => []) : [] });
-  }
-  const t = health.last();
-  return { ok: true, app, jobs: out, loops: stand, server: { started: new Date(STARTED).toISOString(), whole: state.whole ? new Date(state.whole).toISOString() : null, code: BUILD.slice(0, 7), instance: SERVER,
+  if (!rights.may(me, 'MayRunBackgroundJobs')) return { ok: true, locked: true };
+  const [list, stand] = await Promise.all([oursOf(me), loopsStand().catch(() => null)]), t = health.last();
+  return { ok: true, jobs: list, loops: stand, server: { started: new Date(STARTED).toISOString(), whole: state.whole ? new Date(state.whole).toISOString() : null, code: BUILD.slice(0, 7), instance: SERVER,
     memory: vitals.memory(), lag: vitals.lag(), answers: vitals.answers(15), claims: claims.mine().length, tests: t ? { at: t.at, total: t.total, passed: t.passed, failed: t.failed } : null } };
-}
-// A job run once now, or paused, or set going again, by whoever may. body: { job: its handle, pause: true | false }
-async function backgroundDo(site, me, body, what) {
-  rights.needs(me, 'MayRunBackgroundJobs');
-  const entities = await jobEntities(), want = String(body.job || '').replace(/^@/, '').toLowerCase(), key = jobs.keys().find(k => entities[k.toLowerCase()] && entities[k.toLowerCase()].handle.toLowerCase() === want) || jobs.keys().find(k => k.toLowerCase() === want);
-  const j = key ? (await jobs.list()).find(x => x.key === key) : null, u = key ? entities[key.toLowerCase()] : null;
-  if (!j || !u) throw new pub.Say(Sx('SayThatJobWasNotFound', "That job was not found"));
-  if (what === 'run') {
-    if (!j.can.run) throw new pub.Say(Sx('SayThatJobIsNotRunFromHere', "That job is not run from here"));
-    const e = await jobs.run(key, { id: me.id, handle: me.handle });
-    return { ok: true, job: u.handle, run: e };
-  }
-  if (!j.can.pause) throw new pub.Say(Sx('SayThatJobIsNotPausedFromHere', "That job is not paused from here"));
-  const type = entities.jobpaused; if (!type) throw new pub.Say(Sx('SayAJobCannotBePausedHereYet', "A job cannot be paused here yet"));
-  jobMemo.paused = null;
-  const now = (await jobsPaused()).get(key), want$ = body.pause !== false;
-  if (want$ && !now) await mench.write(q, site.id, me.id, type.id, { entity_in: u.id, entity_out: me.id });
-  if (!want$ && now) await mench.takeBack(q, site.id, me.id, now.link);
-  jobMemo.paused = null;
-  if (want$ !== !!now) { beat.at = 0; console.log('[jobs] ' + key + ' was ' + (want$ ? 'paused' : 'set going again') + ' by member ' + me.id); }
-  return { ok: true, job: u.handle, paused: want$ };
 }
 
 async function start() {
@@ -2957,7 +2891,6 @@ async function start() {
     await menuEntriesFound().catch(failed('menus', 'the entries were not found: '));
     await leadChoices().catch(failed('ai', 'the choices of who goes first were not read: '));
     const more = await born.idsOf(q, ['ShowFewer', 'Reposted', 'MessageAccepted', 'MessageReaction']).catch(() => ({}));      // the types of link a press writes, by the handles they were born with
-    hush(await born.idOf(q, 'JobRun').catch(() => 0));      // the turn of a job is a link between two entities that changes no name and no list
     social.extend({ fewer: more.showfewer || 0, repost: more.reposted || 0 }, { acceptMessages: more.messageaccepted || 0 }); social.TYPE.reaction = more.messagereaction || 0;
     // first the calls the server before this one kept (a minute at the most), then the runs a restart cut short: a run under way holds calls back
     asApp('PMSImporter', () => pms.takeCalls()).catch(failed('pms', 'the calls kept by the server before were not taken up: ')).then(() => asApp('PMSImporter', () => pms.resume())).catch(failed('pms', 'imports were not taken up again: ')).finally(() => { state.resumed = Date.now(); })
@@ -3289,7 +3222,6 @@ const DOORS = new Map(Object.entries({
     'tasks/edit': (site, me, body) => tasks.edit(site, me, body), 'tasks/assign': (site, me, body) => tasks.assign(site, me, body), 'tasks/archive': (site, me, body) => tasks.archive(site, me, body), 'tasks/duplicate': (site, me, body) => tasks.duplicate(site, me, body),
     'tasks/time': (site, me, body) => (body.remove ? tasks.removeTime(site, me, { entry: body.remove, confirm: body.confirm }) : tasks.addTime(site, me, body)),
     'loops/run': (site, me, body) => loopNow(me, body), 'loops/pause': (site, me, body) => loopPause(site, me, body), 'loops/notebook': (site, me, body) => loopNotebook(site, me, body),
-    'background/run': (site, me, body) => backgroundDo(site, me, body, 'run'), 'background/pause': (site, me, body) => backgroundDo(site, me, body, 'pause'),
     // AI models, on the member's own connection
     'ai/connect': (site, me, body) => ai.connect(site, me, body), 'ai/model': (site, me, body) => ai.setModel(site, me, body), 'ai/disconnect': (site, me, body) => ai.disconnect(site, me, body), 'ai/share': (site, me, body) => ai.share(site, me, body),
     'ai/feature': async (site, me, body) => ({ ...(await ai.setFeature(site, me, body)), autos: await ai.writingFeatures(me).catch(() => undefined) }), 'ai/limit': (site, me, body) => ai.setLimit(site, me, body), 'ai/best': (site, me, body) => ai.pickBest(site, me, body), 'ai/translate': (site, me, body) => ai.translate(site, me, body),
@@ -3553,7 +3485,7 @@ async function writeIntent(site, me, body) {
     if (!edit && !mayFresh(me.id, 'intent', MAY.freshIntents)) throw tell(429, Sx('SayANewAccountWritesIntentsAnHourAtMostForItsFi55r6', "A new account writes {} {intents} an hour at most, for its first {} days. Try again a little later", MAY.freshIntents, MAY.freshDays));
   }
   await social.guard(me, body.text, edit);                   // nobody replies to, or references, an intent that is not open to them, or one of somebody who blocked them
-  await loopCheck(me, body.text, !!edit);                    // a loop says when it runs
+  await loopCheck(me, body.text, edit);                    // a loop says when it runs
   const options = Array.isArray(body.options) ? body.options.slice(0, 12).map(String) : undefined;
   // a reply that does not say who reads it is read by whoever may read the intent it answers (readers.js), unless its writer made it public
   // and a program that changes an intent keeps it to its readers where its words leave them out

@@ -301,10 +301,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     return out;
   }
 
-  /** Where each of these stands that is a task: Map(its number → Pending, Working ...) */
+  /** Where each of these stands that is a task, and since when: Map(its number → { state: Pending, Working ..., at }) */
   async function states(ids) {
     if (!ids.length) return new Map(); const k = await ready(), are = (await mench.links(q, { intent_in: ids, entity_in: k.todo, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => N(r.intent_in)), at = await statesOf(q, are.map(String), k);
-    return new Map(are.map(id => [id, (at.get(id + ':' + id) || {}).state || STATES[0]]));
+    return new Map(are.map(id => { const s = at.get(id + ':' + id); return [id, { state: s ? s.state : STATES[0], at: s ? s.at : 0 }]; }));
   }
 
   /* ---------- time tracked ----------

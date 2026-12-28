@@ -10,8 +10,8 @@
 //                id written as a number) that the founder wrote (whoever wrote the home site), the site
 //                itself or another of these entities; every link type under the four kinds; every version of each of these
 //                entities as it was born and as it is now; and the live links between them. Of the intents, the skills the core
-//                engine works by and what they lead to (skills.js): the code holds none of their words, so a fork starts
-//                with them as they read here.
+//                engine works by and what they lead to (skills.js), and the loops the site keeps for itself (6172865.kept.js): the code
+//                holds none of their words, so a fork starts with them as they read here.
 //   not in it    anyone: no member, nobody with an email or a phone, nothing a member wrote, no site but the home one
 //                (entity 2738), no space. No private value: nothing under a private field (@PrivateValues, the contacts, the old
 //                service secrets), no value kept on a Follow, no link of a hidden type, no value that reads like an
@@ -141,10 +141,10 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       const now = new Set(front), got = [...await placed('entity_in', front.filter(id => WHOLE.test(born$.get(id)))), ...versions.filter(r => now.has(S$(r.list)))];
       front = [...new Set(got.map(r => S$(r.id)))].filter(id => !keep.has(id) && !people.has(id) && !theirs.has(id)); front.forEach(id => keep.add(id));
     }
-    // the skills the core engine works by and every intent they lead to, open ones alone, by whoever wrote the skills
+    // the skills the core engine works by, the loops the site keeps for itself, and every intent they lead to: open ones alone, by whoever wrote the skills
     const intents = (await q(`WITH RECURSIVE t AS (SELECT p.id FROM mench.intents p WHERE p.id = ANY($1::bigint[]) UNION
         SELECT p.id FROM t JOIN mench.links l ON l.intent_in = t.id AND l.type = ${NEXT} AND l.entity_in IS NULL AND l.entity_out IS NULL JOIN mench.intents p ON p.id = l.intent_out AND p.creator IN (SELECT creator FROM mench.intents WHERE id = ANY($1::bigint[])))
-      SELECT t.id FROM t WHERE NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = t.id AND x.type = ANY($2::bigint[]))`, [skills().map(N), LIMITS])).map(r => S$(r.id));
+      SELECT t.id FROM t WHERE NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = t.id AND x.type = ANY($2::bigint[]))`, [(await skills()).map(N), LIMITS])).map(r => S$(r.id));
     for (const r of intents.length ? await mench.links(q, { intent_in: intents, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT entity_in AS id') : []) if (!people.has(S$(r.id)) && !theirs.has(S$(r.id))) keep.add(S$(r.id));      // and what they are about
     const entityIds = [...keep];
 

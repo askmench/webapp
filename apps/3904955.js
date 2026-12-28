@@ -72,6 +72,11 @@ const RUN = {
     const lost = [N(r.links) && (N(r.links) === 1 ? Sx('Say1Link0ilm', "1 {link}") : Sx('SayLinks0a8w', "{} {links}", N(r.links))), N(r.entities) && (N(r.entities) === 1 ? Sx('Say1Entity3xke', "1 {entity}") : Sx('SayEntities8fr6', "{} {entities}", N(r.entities))), N(r.intents) && (N(r.intents) === 1 ? Sx('Say1Intent2zao', "1 {intent}") : Sx('SayIntents0htp', "{} {intents}", N(r.intents)))].filter(Boolean);
     return lost.length ? fail(Sx('SayAmongTheNewestThePagesReadGoBackToNoChainWha0dik', "Among the newest the pages read, {} go back to no {chain}: what the pages show and what the {ledger} holds have come apart", lost.join(', '))) : pass(Sx('SayTheNewest3000Links1000EntitiesAnd1000Intents35lt', "The newest 3,000 {links}, 1,000 {entities} and 1,000 {intents} each go back to their {chain}"));
   },
+  // every chain says through which app it was written (applayer.js)
+  async TestChainsNameTheirApp(x) {
+    const [r] = await mench.chains(x.q, { if: "c.time > now() - interval '1 hour'" }, 'count(*) AS n, count(*) FILTER (WHERE c.app = 0) AS none, max(c.id) FILTER (WHERE c.app = 0) AS last');
+    return N(r.none) ? fail(Sx('SayOfTheChainsOfTheLastHourDoNotSayThroughWhich08ta', "{} of the {} {chains} of the last hour do not say through which {app} they were written. The last is {}", N(r.none), N(r.n), String(r.last))) : pass(Sx('SayEachOfTheChainsOfTheLastHourSaysThroughWhich425z', "Each of the {} {chains} of the last hour says through which {app} it was written", N(r.n)));
+  },
   async TestChainWriter(x) {
     const [f] = await x.q(`SELECT (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'mench' AND p.proname = ANY($1)) AS there,
       (SELECT coalesce(max(extract(epoch FROM now() - a.xact_start)), 0) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid WHERE l.locktype = 'advisory' AND l.objid = 64167 AND l.granted) AS held`, [['append', 'takedown', 'chains_guard']]);
@@ -307,12 +312,12 @@ const RUN = {
     const jobs = await jobsOf(x, m), now = x.now(), whole = x.whole ? x.whole() : x.started;
     const WHY = { late: Sx('SayHasNotHadItsTurnThoughItsTimeCame46a2', "has not had its turn though its time came"), stuck: Sx('SayHasBeenAtOneTurnForFarTooLong3v98', "has been at one turn for far too long"), failing: Sx('SayFailedItsLastTurns61ps', "failed its last turns") };
     const bad = jobs.filter(j => WHY[j.state]), paused = jobs.filter(j => j.state === 'paused'), waiting = jobs.filter(j => j.state === 'waiting');
-    if (bad.length) return fail(bad.map(j => '@' + j.handle + ' ' + WHY[j.state] + (j.said ? ' (' + clip(j.said, 140) + ')' : '')).join('; '));
+    if (bad.length) return fail(bad.map(j => j.called + ' ' + WHY[j.state] + (j.said ? ' (' + clip(j.said, 140) + ')' : '')).join('; '));
     // a job is set going at the end of a server's start: one that still waits after that was never set going
-    if (waiting.length && (whole || now - x.started >= LASTS.start)) return fail(Sx('SayWereNeverSetGoingThoughTheServerStarted8qh2', "{} were never set going, though the server started {}", list(waiting.map(j => '@' + j.handle)), ago(x.started, now)));
+    if (waiting.length && (whole || now - x.started >= LASTS.start)) return fail(Sx('SayWereNeverSetGoingThoughTheServerStarted8qh2', "{} were never set going, though the server started {}", list(waiting.map(j => j.called)), ago(x.started, now)));
     if (!jobs.length) return fail(Sx('SayTheServerNamesNoBackgroundJob', "The server names no {background job}"));
     return pass(Sx('SayJobsEachHadItsTurnWhenItWasDue6i3a', "{} jobs, each had its turn when it was due", jobs.length - paused.length - waiting.length)
-      + (paused.length ? Sx('SayPausedInBackgroundView3e72', ". Paused in {Background View}: {}", list(paused.map(j => '@' + j.handle))) : '')
+      + (paused.length ? Sx('SayPausedInBackgroundView3e72', ". Paused in {Background View}: {}", list(paused.map(j => j.called))) : '')
       + (waiting.length ? Sx('SayWaitForTheServerToFinishStarting9shq', ". {} wait for the server to finish starting", waiting.length) : ''));
   },
   async TestLoopsWhole(x) {
@@ -347,6 +352,11 @@ const RUN = {
       ? fail(Sx('SayOfTheAnswersOfTheLastMinutesWereAnErrorOfThe35xp', "{} of the {} answers of the last {} minutes were an error of the server. The last: {}", a.bad, a.total, a.minutes, a.last.map(e => e.status + ' ' + e.path).join(', ')))
       : pass(Sx('SayAnswersInTheLastMinutesOfThemAnErrorOfTheSer2vpg', "{} answers in the last {} minutes, {} of them an error of the server", a.total, a.minutes, a.bad) + (a.bad ? ' (' + a.last.map(e => e.status + ' ' + e.path).join(', ') + ')' : '')
         + (a.early ? Sx('SayWereToldTheServerWasNotReadyYetWhileItStarte1y19', ". {} were told the server was not ready yet, while it started", a.early) : ''));
+  },
+  // an error that comes back again and again, whatever it is: the log alone would be the only one to know (3904955.errors.js)
+  async TestErrorsQuiet(x) {
+    const again = x.errors();
+    return again.length ? fail(again.map(e => Sx('SayTimesWithinADay9oig', "{} times within a day: {}", e.times, e.kind)).join('; ')) : pass(Sx('SayNoErrorCameAgainAndAgainSinceTheServerStarte6cf9', "No error came again and again since the server started"));
   },
   async TestServerSteady(x) {
     const starts = await x.starts(), now = x.now(), code = x.code(), HOUR = 3600000;

@@ -71,10 +71,10 @@ function world(over = {}) {
     loops: () => t - 20000,
     // the server finished its start, and took up what a restart cut short, fifty-eight minutes ago
     whole: () => T0 - 3500000, resumed: () => T0 - 3490000, wait: async () => {},
-    jobs: async () => [{ key: 'JobLoops', handle: 'JobLoops', state: 'ok', by: '', every: 20000, said: '' }, { key: 'JobAIBatches', handle: 'JobAIBatches', state: 'running', by: '', every: 60000, said: '' }, { key: 'JobConnections', handle: 'JobConnections', state: 'ok', by: '', every: 300000, said: '' }],
+    jobs: async () => [{ key: 'JobLoops', called: '#RunEveryLoopInTime', state: 'ok', by: '', every: 20000, said: '' }, { key: 'JobAIBatches', called: '@JobAIBatches', state: 'running', by: '', every: 60000, said: '' }, { key: 'JobConnections', called: '@JobConnections', state: 'ok', by: '', every: 300000, said: '' }],
     loopsStand: async () => ({ loops: 4, paused: 1, open: 1, waiting: [], cut: 2, madeUp: 1 }),
     memory: () => ({ used: 310 * 1048576, heap: 140 * 1048576, most: 2048 * 1048576 }), lag: () => ({ mean: 4, max: 180, samples: 6 }),
-    answers: () => ({ minutes: 15, total: 1200, bad: 0, last: [] }),
+    answers: () => ({ minutes: 15, total: 1200, bad: 0, last: [] }), errors: () => [],
     starts: async () => [{ at: new Date(T0 - 3500000).toISOString(), code: 'abc1234', server: 'x7k2p' }, { at: new Date(T0 - 9000000).toISOString(), code: '9f8e7d6', server: 'q1w2e' }], code: () => 'abc1234',
     // the journeys (apps/3904955.journeys.js), each part as the site answers when all is well
     trial: async work => work({ pool: {}, q: async sql => (/FROM mench\.entities/.test(sql) ? [{ id: 9, handle: 'TrialMember', name: 'Trial Member' }] : [{ hashtag: 'ATrial', refs: 1 }]) }), contact: async () => 'owner@example.com', app: async () => ({ id: 5, handle: 'TestCases' }),
@@ -307,7 +307,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
 
   await test('a server that is still starting: loops and the imports a restart cut short wait for the end of its start, and no longer', async () => {
     const T0 = 1765270000000, cutShort = async () => ({ ready: true, lacks: [], connections: 2, running: 0, troubled: [{ handle: 'GuestyCanada', cut: true, why: 'its import was cut short and has not been taken up again' }], looked: 0, every: 300000 });
-    const starting = { started: T0 - 100000, whole: () => 0, resumed: () => 0, loops: () => 0, importer: cutShort, jobs: async () => [{ key: 'JobLoops', handle: 'JobLoops', state: 'waiting', by: '', every: 20000, said: '' }] };
+    const starting = { started: T0 - 100000, whole: () => 0, resumed: () => 0, loops: () => 0, importer: cutShort, jobs: async () => [{ key: 'JobLoops', called: '#RunEveryLoopInTime', state: 'waiting', by: '', every: 20000, said: '' }] };
     let r = await health(world(starting).x).run();
     assert.ok(caseOf(r, 'TestLoopsLooked').ok && /still starting \(it began 2 minutes ago\): loops are looked at once it has, and a run whose minute came meanwhile is made up then/.test(caseOf(r, 'TestLoopsLooked').says), caseOf(r, 'TestLoopsLooked').says);
     assert.ok(caseOf(r, 'TestImportsWhole').ok && /Cut short by the restart, and taken up again as the server finishes starting: @GuestyCanada/.test(caseOf(r, 'TestImportsWhole').says), caseOf(r, 'TestImportsWhole').says);
@@ -317,7 +317,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     r = await health(world({ ...starting, started: T0 - 660000 }).x).run();
     assert.ok(!caseOf(r, 'TestLoopsLooked').ok && /has not finished starting \(it began 11 minutes ago\)/.test(caseOf(r, 'TestLoopsLooked').says), caseOf(r, 'TestLoopsLooked').says);
     assert.ok(!caseOf(r, 'TestImportsWhole').ok && /@GuestyCanada: its import was cut short/.test(caseOf(r, 'TestImportsWhole').says));
-    assert.ok(!caseOf(r, 'TestJobsRun').ok && /@JobLoops were never set going, though the server started 11 minutes ago/.test(caseOf(r, 'TestJobsRun').says), caseOf(r, 'TestJobsRun').says);
+    assert.ok(!caseOf(r, 'TestJobsRun').ok && /#RunEveryLoopInTime were never set going, though the server started 11 minutes ago/.test(caseOf(r, 'TestJobsRun').says), caseOf(r, 'TestJobsRun').says);
     // once the server has taken up its imports, one still cut short is one; and an import that stopped on an error is one at any time
     r = await health(world({ importer: cutShort }).x).run();
     assert.ok(!caseOf(r, 'TestImportsWhole').ok);
@@ -328,8 +328,15 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     assert.ok(!caseOf(r, 'TestLoopsLooked').ok && /have not been looked at since the server started/.test(caseOf(r, 'TestLoopsLooked').says));
   });
 
+  await test('an error that came again and again is named with how often it did, and a chain that names no app with which was the last', async () => {
+    let c = caseOf(await health(world({ errors: () => [{ kind: '[ratings] no key for member …', times: 9 }] }).x).run(), 'TestErrorsQuiet');
+    assert.ok(!c.ok && /9 times within a day: \[ratings\] no key for member …/.test(c.says), c.says);
+    const w = world(), ask = w.x.q; w.x.q = async (sql, args) => (/WHERE c\.app = 0/.test(sql) ? [{ n: '820', none: '2', last: '7931002' }] : ask(sql, args));
+    c = caseOf(await health(w.x).run(), 'TestChainsNameTheirApp'); assert.ok(!c.ok && /^2 of the 820 chains/.test(c.says) && /7931002/.test(c.says), c.says);
+  });
+
   await test('background jobs: one that is late, stuck or failing is named with what it said; a paused one is said, and loops paused is a failure of its own', async () => {
-    const job = (key, state, more = {}) => ({ key, handle: key, state, by: '', every: 60000, said: '', ...more });
+    const job = (key, state, more = {}) => ({ key, called: '@' + key, state, by: '', every: 60000, said: '', ...more });
     let r = await health(world({ jobs: async () => [job('JobLoops', 'ok'), job('JobAIBatches', 'late'), job('JobGenieBilling', 'failing', { said: 'relation "mench.links" does not exist' }), job('JobTestCases', 'stuck')] }).x).run();
     let c = caseOf(r, 'TestJobsRun');
     assert.ok(!c.ok && /@JobAIBatches has not had its turn though its time came; @JobGenieBilling failed its last turns \(relation "mench.links" does not exist\); @JobTestCases has been at one turn for far too long/.test(c.says), c.says);

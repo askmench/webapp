@@ -468,6 +468,7 @@
  "TimesAsManyFailures": 3,
  "QuietMinutesOfTestCases": 40,
  "MinutesBeforeAJobIsStuck": 30,
+ "ErrorsOfAKind": 3,
  "PeopleOnAPage": 60,
  "ReservationsOnAPage": 60,
  "ReviewsOnAPage": 40,

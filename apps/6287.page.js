@@ -31,7 +31,7 @@
     const words = stWords(), says = x => low(stName(x)), rank = x => says(x).startsWith(words[0]) ? 0 : says(x).split(/[^\p{L}\p{N}]+/u).some(w => w.startsWith(words[0])) ? 1 : words.every(w => says(x).includes(w)) ? 2 : 3, byName = (a, b) => stName(a).localeCompare(stName(b), undefined, { sensitivity: 'base' });
     if (words.length) return list.map((x, i) => [rank(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([,, x]) => x);
     if (part === 'pms') return [...list].sort((a, b) => stWrong(b) - stWrong(a) || (b.n > 0) - (a.n > 0) || !!b.works - !!a.works || byName(a, b));
-    if (part === 'loops') return [...list].sort((a, b) => stWrong(b) - stWrong(a) || !!a.paused - !!b.paused || (a.next || Infinity) - (b.next || Infinity) || byName(a, b));
+    if (part === 'loops') return [...list].sort((a, b) => !!a.ours - !!b.ours || stWrong(b) - stWrong(a) || (a.ours ? 0 : !!a.paused - !!b.paused || (a.next || Infinity) - (b.next || Infinity) || byName(a, b)));      // (what Mench does by itself last, in its own order)
     if (part === 'skills') return [...list].sort((a, b) => !!a.core - !!b.core);
     return list;
   }
@@ -58,7 +58,7 @@
   function stStand(x, mixed) {                              // what is to be said of how it stands: what is wrong first, then, of a loop, its times in the reader's own clock
     const at = (kind, text, tip) => '<span' + (kind ? ' class="' + kind + '"' : '') + (tip ? ' title="' + tip + '"' : '') + '>' + text + '</span>', loop = x.does.includes('loop'), homes = x.listings || [], home = h => { const l = st.data.listings.find(y => y.h === h); return l ? l.t : ''; };
     return [mixed ? at('stdo', esc(x.does.map(stOne).join(' · '))) : loop && st.part === 'skills' ? at('stdo', esc(stOne('loop')), Hx('SayALoopRunsOnAScheduleGenieDoesNotAnswerGuests29lh', "{A loop} runs on a schedule: {Genie} does not answer {guests} by it")) : '',
-      loop && !x.ok ? at('bad', Hx('SayNotSet', "Not set"), Hx('SayTheseAreNotFiveCronFieldsSoItDoesNotRun4z52', "These are not five cron fields, so it does not run")) : '', x.state === 'trouble' ? at('bad', Hx('SayItsLastRunWasNotDone', "Its last run was not done")) : '', x.waits ? at('stw', Hx('SayNotInForce', "Not in force"), Hx('SayGenieAnswersByTheSkillsOfWhoeverRunsTheSpace', "{Genie} answers by the {skills} of whoever runs the {space}")) : '',
+      loop && !x.ok ? at('bad', Hx('SayNotSet', "Not set"), Hx('SayTheseAreNotFiveCronFieldsSoItDoesNotRun4z52', "These are not five cron fields, so it does not run")) : '', x.state === 'trouble' ? at('bad', x.stands ? esc(bgState(x.stands)) : Hx('SayItsLastRunWasNotDone', "Its last run was not done")) : '', x.waits ? at('stw', Hx('SayNotInForce', "Not in force"), Hx('SayGenieAnswersByTheSkillsOfWhoeverRunsTheSpace', "{Genie} answers by the {skills} of whoever runs the {space}")) : '',
       loop && x.ok ? at('', esc(loopOften(x)), esc(x.says)) : '', x.paused ? at('', icon('pause') + ' ' + Hx('SayPaused', "Paused")) : loop && x.next ? at('', Hx('SayNextIn1iyq', "next in {}", esc(loopUntil(x.next)))) : '', loop && x.last ? at('', Hx('SayLastRan61ub', "last ran {}", esc(agoWords(x.last)))) : '',
       homes.length ? at('', homes.length === 1 && home(homes[0]) ? esc(home(homes[0])) : Hx('SayListings8f6b', "{} {listings}", n(homes.length)), esc(homes.map(home).filter(Boolean).join(', '))) : '', mixed && x.from ? at('', esc(x.from)) : ''].filter(Boolean).join('');
   }
@@ -88,7 +88,10 @@
       return list.length ? (squares.length ? stShelf(squares, part) : '') + (lines.length ? stLines(lines, true) : '') : '<div class="appnone dim"><p>' + Hx('SayNoAppIsCalledThat381n', "No {app} is called that.") + '</p>' + (part === 'apps' ? '' : '<p class="stelse">' + else$.map(e => '<a class="btn small line" data-keep href="' + esc(partUrl('apps', e)) + '">' + esc(e.name) + ' <i>' + n(partNums[e.key]) + '</i></a>').join('') + '</p>') + '</div>';
     }
     if (part === 'pms') return menuChoices('ConnectorStands').map(e => whole(esc(e.name), list.filter(x => stStands(x) === e.key), { line: esc(e.about) })).join('') || empty(Tx('SayNotReadyYet', "Not ready yet"), Tx('SayTheLedgerDoesNotHoldThisAppsListsYetTheyAreW34zs', "The {ledger} does not hold this app's lists yet. They are written when the server next starts."));
-    if (part === 'loops') return list.length ? stLines(list) : loopNone();
+    if (part === 'loops') {
+      const own = list.filter(x => x.ours), theirs = list.filter(x => !x.ours); if (!own.length) return list.length ? stLines(list) : loopNone();
+      return (whole(Hx('SayWrittenByMembers', "Written by {members}"), theirs) || loopNone()) + whole(Hx('SayWhatMenchDoesByItself35p9', "What {Mench} does by itself"), own, { line: Hx('SayOpenOneToSeeHowItStandsRunItNowOrPauseItHowO4xhh', "Open one to see how it stands, run it now or pause it. How often it runs is the number on its {@Loops} line.") });
+    }
     if (part === 'skills') {                                 // written in the reader's spaces, what Mench itself works by, and then what each connection brought in, which is long
       const from = [...new Set(list.map(x => x.from).filter(Boolean))];
       return whole(Hx('SayInYourSpaces', "In your {spaces}"), list.filter(x => !x.core && !x.from)) + whole(Hx('SayWhatMenchItselfWorksBy22fm', "What {Mench} itself works by"), list.filter(x => x.core), { line: Hx('SayOpenOneToSeeThoseUnderItWhateverIsChangedInO8atf', "Open one to see those under it. Whatever is changed in one, {Mench} does from then on.") })

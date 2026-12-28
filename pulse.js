@@ -9,7 +9,7 @@
    The same question says what the chains written since the last reading are about, where a name or a list may have changed:
    an entity written or renamed, a link between two entities made or taken back. That is told (`changed`) to what the server
    remembers of the ledger's entities (memory.js), which drops what those chains touch and keeps the rest. An intent, a reply, a
-   view, and a link that only says something was seen or run (SEEN_ONLY, and what hush() adds) change nothing there.
+   view, and a link that only says something was seen (SEEN_ONLY) change nothing there.
 
    And it says whose they are: which of the members the server keeps something for (`watched`: the numbers of their left menu, menucount.js)
    wrote one of the new chains, is named in one, or wrote the intent it is about; and the same of what one takes back. */
@@ -35,16 +35,15 @@ const ASK = `SELECT tip.last,
    changed  told what new chains are about: [[entity, null, "@handle"], [entity, entity], ...], or null where that is more than can be told
    watched  the members to look for in them: [id]; whose  told which of those they are by or about: [id], or null where it may be anybody
    now      the clock, in milliseconds
-   Answers { beat, pulse, hush }. `beat` is what was read last: setting beat.at to 0 has the next pulse() ask again at once,
+   Answers { beat, pulse }. `beat` is what was read last: setting beat.at to 0 has the next pulse() ask again at once,
    which is what the server does after a write of its own. */
 module.exports = ({ q, on = () => true, changed = () => {}, watched = () => [], whose = () => {}, now = () => Date.now(), far = FAR }) => {
-  const quiet = [...SEEN_ONLY];
   const beat = { at: 0, v: '0', busy: null, last: null };
   async function pulse() {
     if (!on() || now() - beat.at < EVERY) return beat.v;
     if (!beat.busy) beat.busy = (async () => {
       try {
-        const [r] = await q(ASK, [beat.last === null ? '9223372036854775807' : String(beat.last), quiet, watched()]);
+        const [r] = await q(ASK, [beat.last === null ? '9223372036854775807' : String(beat.last), SEEN_ONLY, watched()]);
         const last = Number(r.last) || 0, about = r.about || [], first = beat.last === null, lost = !first && last < beat.last;
         // a ledger that lost chains, or more new ones than are looked at or told: everything may have changed
         if (!first && (lost || last - beat.last > far || about.length > MOST)) changed(null);
@@ -57,9 +56,7 @@ module.exports = ({ q, on = () => true, changed = () => {}, watched = () => [], 
     })();
     return beat.busy;
   }
-  // a type of link between two entities that changes no name and no list (the turn of a job): it is not told any more
-  const hush = id => { const n = Number(id) || 0; if (n > 0 && !quiet.includes(n)) quiet.push(n); return quiet.length; };
-  return { beat, pulse, hush };
+  return { beat, pulse };
 };
 module.exports.SEEN_ONLY = SEEN_ONLY;
 module.exports.ASK = ASK;

@@ -397,6 +397,12 @@ sheet nor the page writes one (`colors.test.js` fails where one is).
 - On the server, where there is no sheet (an email): `colors.of('blue')`.
 - Use one there is. A new one is a line of `tray.js`, `{ handle: 'ColorTeal', name, cover, under: [['Colors', 17, '#0a7d7d, #4fc3c3']], bio }`, and one of `colors.test.json`.
 
+### Giving the server something to do by itself
+
+What the server does with nobody asking is a loop that Mench keeps for itself: an intent says what it is for, how many seconds lie between two of its runs and
+which work it is, and `jobs.add` in `server.js` does the work. No timer of its own is ever set: what stands on no list is known to nobody when it fails. How, step by
+step, is in `apps/6172865.md`.
+
 ### Adding a screen (an app)
 
 Three things: an entity under `@apps` (laid in `tray.js`), whose description says what the app is, its entry in `APP_VIEWS` (`page/start.js`), and its

@@ -35,8 +35,8 @@ test('the database is asked once a second at the most, at once after a write of 
   const w = world([R(100), R(101)]); await w.read(); await w.read(200); await w.read(300); assert.strictEqual(w.asked.length, 1);
   w.p.beat.at = 0; await Promise.all([w.read(1), w.p.pulse(), w.p.pulse()]); assert.strictEqual(w.asked.length, 2);
 });
-test('a type that only says something was seen or run is told to the database, and one more can join them', async () => {
-  const w = world([R(100)]); await w.read(); assert.strictEqual(w.p.hush(555), 4); w.p.hush(555); w.p.hush(0); w.p.hush('x'); await w.read(); assert.deepStrictEqual(w.asked[1][1][1], [44176, 3459270, 14067, 555]);
+test('a type that only says something was seen is told to the database', async () => {
+  const w = world([R(100)]); await w.read(); assert.deepStrictEqual(w.asked[0][1][1], [44176, 3459270, 14067]);
   const social = fs.readFileSync(path.join(__dirname, 'social.js'), 'utf8');
   for (const [key, name] of [['seenEntity', 'SEEN_ENTITY'], ['listedEntity', 'LISTED_ENTITY'], ['seenApp', 'SEEN_APP']]) assert.ok(social.includes(key + ': ID.' + name), key + ' is no longer written with the type ' + name);
 });

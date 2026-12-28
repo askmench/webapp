@@ -1,16 +1,9 @@
-// App 6172865 on mench.com: Background View (@BackgroundView). Background jobs: "Enable logs for background jobs and perhaps
-// create another app called Background View that allows visibility into background jobs for centralized monitoring and
-// management."
+// App 6172865 on mench.com: Background View (@BackgroundView). What the server does by itself, with no page behind it, and the keeping of its turns.
 //
-// What the server does by itself, with no page behind it, was a handful of timers set where each was first needed: loops
-// looked at every twenty seconds, AI batches and agents' tasks every minute, Genie's invoices every hour. Each said
-// something in the log or nothing, and nothing said whether one had stopped. They are kept here now, in one place:
-//
-//   a job        one thing the server does again and again. It is an entity on the ledger, placed under @BackgroundJobs in
-//                the order they are shown: its name, picture and description are read from there, so each can be renamed
-//                or reworded on the ledger. What it does is a function of the server's
-//   its pace     how often it has its turn: the seconds that stand on the link which places it there. Change the number and every server
-//                follows within a minute. A job with no number waits
+//   a job        one thing the server does again and again. It is a loop that Mench keeps for itself: an intent on the ledger that says what it is
+//                for and how often (6172865.kept.js), and references the work, an entity under @BackgroundJobs. What it does is a function of the server's
+//   its pace     how often it has its turn, as its intent says it: change the number there, and every server follows within a minute. A job that no
+//                intent says how often to do waits
 //   a turn       each time a job's time comes. It did something (and says what), had nothing to do, failed (and says
 //                why), was passed over because its last turn was still going, was paused, or was another server's:
 //                a job that must be one server's at a time claims its turn first (claims.js)
@@ -18,19 +11,13 @@
 //                had nothing to do is counted and not said, and once in ten minutes one line says how every job stands.
 //                The last turns of each job since this server started are kept in memory for Background View
 //   on the ledger  a turn worth going back to (a failure, the first turn that works again, one run by hand, and what a job
-//                asks to be kept) is written as a view of the job: a link of the hidden type @JobRun, written by who
-//                started it (Background View when its time came, the member who ran it by hand), its value what the turn
-//                came to, read as a loop's view is (apps/3904406.js). So what went wrong last night is there after ten restarts
-//   paused       a link of the hidden type @JobPaused at the job, written by the administrator who paused it and voided
-//                to set it going again. Every server reads it, so a job is paused everywhere at once
+//                asks to be kept) is kept as a run of its loop. So what went wrong last night is there after ten restarts
+//   paused       as any loop is, by whoever may (@MayRunBackgroundJobs). Every server reads it, so a job is paused everywhere at once
 //
-// This file is the keeping of them, with nothing of the server in it: server.js says what each job does.
+// This file is the keeping of them, with nothing of the server or of the ledger in it: server.js says what each job does.
 'use strict';
 const Sx = require('../say');                                  // what a turn that is kept says: Background View shows it
 
-// What Background View reads of the ledger, by the handles they were born with: the app and the list of its jobs, the two
-// hidden types of link it writes, and its three buttons. A job is found by the key it was added with (server.js)
-const APP = 'BackgroundView', NAMES = [APP, 'BackgroundJobs', 'JobRun', 'JobPaused', 'RunJobNow', 'PauseJob', 'ResumeJob'];
 const CLAIM = 'mench-job-';
 const PACES = require('../numbers')({ long: ['MinutesBeforeAJobIsStuck', 60000] });
 // the shortest and the longest a job waits for its turn, whatever the ledger says; from when on it has its turn seldom; how soon its first comes then; how long a turn is before it is called stuck
@@ -47,7 +34,7 @@ const every = ms => ms < 60000 ? Math.round(ms / 1000) + ' s' : ms < 3600000 ? M
 module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, work) => work(), paused = async () => new Set(), record = async () => {}, pace = null, keep = 40, beat = 600000 } = {}) => {
   const jobs = new Map();
   let begun = 0, heart = null, clock = null;                 // when the timers were started
-  // key: the handle its entity was born with. every: milliseconds between turns, where the ledger is not asked (a test). app: the
+  // key: the handle its work was born with, an entity under @BackgroundJobs. every: milliseconds between turns, where the ledger is not asked (a test). app: the
   // app its work is the doing of. single: one server at a time. fixed: it is not paused from here. once: it has no turns of its own.
   // run({ by }): its work → what it did, as words ('' or nothing: it had nothing to do), or { said, keep: true } to have the turn
   // kept on the ledger. reads(): for a job another module keeps → { every, turned, busy, said, trouble }, and paced(ms), told its pace.
@@ -193,4 +180,4 @@ module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, wo
   }
   return { add, start, stop, paced, run, said, list, turn: (key, by) => turn(jobs.get(key), by || null), keys: () => [...jobs.keys()], begun: () => begun };
 };
-Object.assign(module.exports, { APP, NAMES, CLAIM, quiet, span, every });
+Object.assign(module.exports, { CLAIM, quiet, span, every });
