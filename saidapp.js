@@ -86,7 +86,7 @@ function shapeOf(root, { kids, cards, asks, picks = new Map(), days = new Set() 
 const ASKED = new Set(['pick', 'choice', 'several', 'number', 'text', 'date', 'url']);      // the steps something is filled in at
 
 /** @param {any} at what the server hands over: how it reads an intent for somebody (`reads`), writes one as a member (`write`), and says where an app is (`placeOf`) */
-module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, LIMITS, OPEN, GRANTED, seen = () => 'true', reads, write, placeOf, apps, admins, home, moved = () => {}, tabs = {}, log = () => {} }) => {
+module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, LIMITS, OPEN, GRANTED, seen = () => 'true', reads, write, placeOf, apps, admins, home, moved = () => {}, log = () => {} }) => {
   const { Say, Refuse } = pub;
   const at = async () => { const ids = await born.idsOf(q, BORN); return Object.fromEntries(BORN.map(h => [low(h), N(ids[low(h)]) || 0])); };
   /* ---------- the apps that are said on the ledger ---------- */
@@ -101,9 +101,8 @@ module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, 
       const found = new Map((pages.length ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: apps, entity_out: [...new Set(pages.map(p => p.app))], type: INCLUDE, alone: true, given: { member: t.requirememberapps } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${born.BORN('u')} AS born,
         EXISTS (SELECT 1 FROM mench.links x WHERE x.entity_in = :member AND x.entity_out = u.id AND x.type = ${INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS members`) : []).map(u => [N(u.id), { id: N(u.id), born: u.born, handle: u.handle, name: u.name, cover: u.cover, creator: N(u.creator), members: !!u.members }]));
       const limits = new Map(); for (const l of pages.length ? await mench.links(q, { type: LIMITS, intent_in: pages.map(p => p.id) }, 'intent_in, entity_in, type') : []) limits.set(N(l.intent_in), [...(limits.get(N(l.intent_in)) || []), { id: N(l.entity_in), any: N(l.type) === ID.INCLUDES_ANY }]);
-      const rows = Object.entries(tabs), menus = await born.idsOf(q, rows.map(([, menu]) => menu)), over = new Map((found.size ? await mench.links(q, { entity_in: rows.map(([, m]) => N(menus[low(m)])).filter(Boolean), entity_out: [...found.keys()], type: INCLUDE, alone: true }, 'entity_in, entity_out') : []).map(l => [N(l.entity_out), (rows.find(([, m]) => N(menus[low(m)]) === N(l.entity_in)) || [])[0]]));
-      for (const p of pages) { const app = found.get(p.app), theirs = x => hands.has(x) || x === app.creator || x === app.id; if (app && !out.has(app.born) && theirs(p.creator) && theirs(p.hand)) out.set(app.born, { ...p, app, over: over.get(app.id) || '', limits: limits.get(p.id) || null }); }
-      const text = JSON.stringify([...out].map(([b, d]) => [b, d.over, d.app.handle])); Object.assign(held, { at: Date.now(), all: out }); if (text !== held.text) { const first = !held.text; held.text = text; if (!first) moved(); log('[apps] said on the ledger: ' + ([...out.values()].map(d => '@' + d.app.handle + ' by #' + d.hashtag).join(', ') || 'none')); }
+      for (const p of pages) { const app = found.get(p.app), theirs = x => hands.has(x) || x === app.creator || x === app.id; if (app && !out.has(app.born) && theirs(p.creator) && theirs(p.hand)) out.set(app.born, { ...p, app, limits: limits.get(p.id) || null }); }
+      const text = JSON.stringify([...out].map(([b, d]) => [b, d.app.handle])); Object.assign(held, { at: Date.now(), all: out }); if (text !== held.text) { const first = !held.text; held.text = text; if (!first) moved(); log('[apps] said on the ledger: ' + ([...out.values()].map(d => '@' + d.app.handle + ' by #' + d.hashtag).join(', ') || 'none')); }
       return out;
     })().finally(() => { held.run = null; });
   }

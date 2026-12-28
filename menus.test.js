@@ -20,7 +20,7 @@ const PAGE = require('./pageparts').code(), READS = /\bmenu(Node|Kids|Choices|Pa
 test('the page reads no menu that is not declared, and every menu declared is read by the page', () => {
   const declared = new Set(menus.ROOTS), read = new Set([...PAGE.matchAll(READS)].map(m => m[2])), entries = new Set(menus.entries().map(low));
   assert.deepStrictEqual([...read].filter(h => !declared.has(h) && !entries.has(low(h))), [], 'the page asks for a menu nobody declares: it would be drawn empty');
-  assert.deepStrictEqual([...declared].filter(h => !read.has(h) && (MENUS[h] || {})._ !== 'server' && !new RegExp("'" + h + "'").test(PAGE)), [], 'a menu the page never draws');
+  assert.deepStrictEqual([...declared].filter(h => !read.has(h) && (MENUS[h] || {})._ !== 'server' && !Object.values(menus.ROWS).includes(h) && !new RegExp("'" + h + "'").test(PAGE)), [], 'a menu the page never draws');
 });
 test('every key the page asks a menu of names for is a key of that menu, and a menu asked one by one is one of names', () => {
   const all = of => Object.entries(of).flatMap(([key, v]) => key === '_' ? [] : [key, ...(Array.isArray(v) && v[1] ? all(v[1]) : [])]), wrong = new Set(), of = m => String((MENUS[m] || {})._ || '');

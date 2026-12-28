@@ -189,7 +189,7 @@ An app has one function or several: a connector (a member's account somewhere el
 
 An app that opens on an intent or an entity stands in a left menu with that one chosen, so it is one press away: Documents with `#about`, Tasks with one space, Presentation with an intent (`pins.js`). It wears the picture of the app and says the hashtag of the intent or the name of the entity.
 
-- **Which apps, and where they open**, is said once, in `OPENS_ON` of `apps/6287.js`: with an intent, Documents, Presentation, JSON, Context, a Sheet its reader may open, Forms for a form, Tasks for a task; with an entity, Context, Tasks and Spaces for a space of theirs, Messages for a member. History is for administrators, and a hidden app is not offered.
+- **Which apps, and where they open**, is listed on the ledger, under `@AppsThatOpenOnAnIntent` and `@AppsThatOpenOnAnEntity` (`opensOn`, `apps/6287.js`). What the link that lists one names is what it takes: Forms an intent that references `@start`, Tasks one that references `@ToDo`, or a space of its reader, Messages a member. A Sheet is one its reader may open. History is for administrators, and a hidden app is not offered.
 - **An app that asks for a sign-in** is shown to members alone, and an intent in a site's menu has to be open to everyone.
 - **An app that is gone**, or not open to its reader, leaves the page of the intent or the entity itself behind the entry (none, where that is an app with no view).
 

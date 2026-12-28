@@ -779,7 +779,7 @@ async function legendRead() {
   for (const r of await mench.links(q, { with: { u: 'entity_out' }, entity_in: await born.idOf(q, 'Interface') || 0, type: pub.INCLUDE, alone: true }, `u.id, u.handle, u.name, u.cover, u.bio, ${born.BORN('u')} AS born`)) if (/^icon[a-z0-9]/.test(r.born || '')) words[r.born] = asWord(r);
   const keyById = new Map(keys.filter(k => idOfWord(k)).map(k => [idOfWord(k), k.toLowerCase()]));      // an entity by the name this code has for it
   const set = await under(LEDGER.defaults), num = (id, low, high, or) => { const v = Number((set.find(x => x.id === id) || {}).value); return v >= low && v <= high ? v : or; };
-  let trees = null; await colors.look(q);                    // (read here too, so that a color that changes makes this reading anew)
+  let trees = null; await colors.look(q); await lookApps();                    // (read here too, so that a color that changes makes this reading anew)
   const data = { words, said: await saidNow().catch(e => { console.error('[words] ' + e.message); return {}; }), terms: await meantNow().catch(e => { console.error('[words] ' + e.message); return {}; }), statsEvery: num(LEDGER.stats, 2000, 600000, 8000), perPage: num(LEDGER.perPage, 5, 200, 34),
     codeSeconds: num(LEDGER.codeSeconds, 60, 3600, 600), nameMax: num(LEDGER.nameMax, 20, 400, 233), nameMin: num(LEDGER.nameMin, 1, 20, 2), most: { ...LENGTHS },
     menus: await manage.menus(),
@@ -802,8 +802,9 @@ async function legendRead() {
     // every menu, each a tree of entities on the ledger read whole: the page draws a menu from its tree and types nothing of it
     // (menus.js), and finds a menu's own name there too. Where the ledger cannot be read, as menus.js has them. A menu of one
     // level is sent in as few words as say it (wire)
-    tree: menuTrees.wire(trees = await menuTrees.tree(q, { idsOf: born.idsOf, include: pub.INCLUDE, apps: new Map(sayings.map(([b, d]) => [d.app.id, b])) })),
-    saidApps: sayings.map(([b, d]) => ({ born: b, over: d.over || undefined })),      // the apps that have no code of their own (saidapp.js), each with the app it is a tab of
+    tree: menuTrees.wire(trees = await menuTrees.tree(q, { idsOf: born.idsOf, include: pub.INCLUDE, apps: new Map(sayings.map(([b, d]) => [d.app.id, b])), tabs: await born.idsOf(q, drawn()).then(ids => new Map(Object.entries(ids).map(([b, id]) => [Number(id), b]))) })),
+    saidApps: sayings.map(([b]) => ({ born: b })),      // the apps that have no code of their own (saidapp.js)
+    tabs: tabsNow(),                                                                  // the rows of tabs of the apps, and which of those are more, or less, than a tab (apps/6287.js)
     late: warns.of('tasks').first('late', 'past'),                                    // from which day past its own a task is late (warns.js)
     orgs: await orgHandles() };                                                       // the organisations, drawn square (see orgHandles)
   // its mark: what it holds, in twelve characters. The same reading has the same mark, so a page that holds it is not sent it again
@@ -2131,7 +2132,7 @@ const ai = require('./ai')({ pool, q, keys, made, claims, pub, things, LIMITS, O
   scores: async () => new Map((await models.index(null)).models.filter(x => x.score !== null && x.h).map(x => [String(x.h).toLowerCase(), x.score])),
   settings: async () => { const ids = new Set(await quietIds()), loop = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (loop) ids.add(loop); return ids; },      // (and @Loops: a loop is made by its member, never by an answer's own words)
   openBody: (row, me) => bodyFor(row, me) });      // a member's own connection to an AI app, and its answers
-const { appsOnIntent, opensOn, drawn, hasPage, overOf, placeOf, shutTo: appShut, lookApps, views: appViews, ...appStore } = require('./apps/6287')({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, said: { now: () => saidApps.now(), opens: (b, me) => saidApps.opens(b, me) },
+const { appsOnIntent, opensOn, drawn, hasPage, overOf, placeOf, shutTo: appShut, lookApps, tabsNow, views: appViews, ...appStore } = require('./apps/6287')({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, said: { now: () => saidApps.now(), opens: (b, me) => saidApps.opens(b, me) },
   parts: { services: (me, only) => pms.catalog(me, only), models: me => agents.tiles(me), skills: me => skills.list(me, 1200), loops: (me, app) => loopTiles(me, app),
     connections: (site, me, handle, req) => connectionsAt(site, me, req, handle), model: (me, req, handle) => agents.list(me, whereOf(req), handle), acts: adapter => acts.listOf(adapter),
     reads: async id => { const rows = await q(`SELECT ${CARD} FROM mench.intents p WHERE p.id = $1 AND ${OPEN.replace('$L', '$2')}`, [id, LIMITS]); return (await present(rows))[0] || null; } } }); Object.assign(api, { apps: appStore.apps });      // the App Store
@@ -2314,7 +2315,7 @@ const leftMenus = leftmenu({ q, pool, pub, freeHandle, offer: menuOffer, stands:
   // what an intent or an entity in a menu opens on, itself or an app (pins.js)
   pins: require('./pins')({ opensOn, led: ids => merging.mergedInto(ids), bare: viewless,
     entities: ids => made('the entities in left menus ' + ids.join(), async () => new Map((await mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`)).map(u => [Number(u.id), u]))),
-    // whether an app has something to show of one (apps/6287.js OPENS_ON): a task for Tasks, a form for Forms, a sheet the reader may open, a space of theirs, a member to write to
+    // whether an app has something to show of one (apps/6287.js opensOn): a task for Tasks, a form for Forms, a sheet the reader may open, a space of theirs, a member to write to
     fit: async (a, kind, id, me) => kind === 'entity' ? (a.only === 'space' ? !!me && (await spaces.of(me)).in.has(id) : a.only === 'person' ? !!me && id !== me.id && await isMember(id) : true)
       : (!a.needs || (await mench.links(q, { intent_in: id, entity_in: a.needs, type: T.mention }, '1', '', 1)).length > 0) && (a.only !== 'sheet' || await maySheet(me, (await mench.intents(q, { id }, 'id, creator'))[0])) }) });
 // one a pin in a menu leads to, by its name, where whoever asks may read it: { id }, or null
@@ -2458,8 +2459,7 @@ const mapping = require('./apps/3900242')({ q, pool, pub, portfolio, born });   
 const listingEditor = require('./apps/3900242.editor')({ q, pub, pms, portfolio, born });      // Editor, a tab of Listings: many listings changed at once, at their PMS
 // The apps that have no code of their own: what each shows is said by an intent on the ledger (saidapp.js), Supplies among them. An intent written with one is written as any other: what it sets off follows
 const saidApps = require('./saidapp')({ q, born, pub, spacesApp, portfolio, present, marksOf: ids => discover.marksOf(ids), CARD, LIMITS, OPEN, GRANTED, seen: (a, mine) => FILE_SEEN(a, mine), reads: (row, me) => bodyFor(row, me), write: (site, me, text) => writeIntent(site, me, { text }),
-  placeOf: (b, handle) => (hasPage(b) ? placeOf(b, x => (x === b ? handle : ((legendHeld.data || {}).words || {})[x] ? legendHeld.data.words[x].handle : x)) : ''), apps: APPS_HOME, admins: () => [...ADMINS], home: () => HOME.id, moved: () => kept.forget('the legend'), log: m => console.log(m),
-  tabs: { listings: 'ListingsTabs', reservations: 'ReservationsViews', operations: 'OperationsTabs', financials: 'FinancialsTabs' } });      // the rows of tabs one of them can stand in, by the app each is of
+  placeOf: (b, handle) => (hasPage(b) ? placeOf(b, x => (x === b ? handle : ((legendHeld.data || {}).words || {})[x] ? legendHeld.data.words[x].handle : x)) : ''), apps: APPS_HOME, admins: () => [...ADMINS], home: () => HOME.id, moved: () => kept.forget('the legend'), log: m => console.log(m) });
 // Skills: a skill is an intent that references @Skill; the app lists a space's skills and adds one
 const skills = require('./apps/7704290')({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen: (rows, me) => mayOpen(rows, me), LIMITS, admins: ADMINS, wants: p => genie.wants.tree(p), facts: () => genie.wants.names(), log: m => console.log(m) });
 // Genie AI: a guest's message read by the member's own AI, matched to a skill of the space and answered in a draft; its chat;

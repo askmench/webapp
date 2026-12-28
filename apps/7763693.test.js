@@ -65,7 +65,7 @@ const state = (d, txt) => { const n = D.needs(d, { target, txt }); return { ok: 
     class Silent { setServers() {} async resolve() { throw Object.assign(new Error('t'), { code: 'ETIMEOUT' }); } } const s = await D.dnsReader({ Resolver: Silent, target })('mybrand.com'); assert.ok(!s.gone && s.failed, 'no answer is not the same as not registered');
   });
   await test('the intent that names Domains is begun there: its button takes the address its reference has', () => {
-    const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'); assert.match(read('apps/6287.js'), /BEGINS = new Set\(\['domains'\]\)/);
+    const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'); assert.match(read('apps/6287.js'), /begins: stand\.begins\.has\(b\)/);
     const [, rule] = /const begins = (.+);\n/.exec(read('apps/5736771.page.js')), to = p => { const a = new Function('p', 'LEDGER', 'opensTo', 'return ' + rule)({ nexts: [], ...p }, { appsOnIntent: { domains: { to: '/domains/{intent}', begins: true }, sheet: { to: '/sheet/{intent}' } } }, () => true); return a ? a.to : ''; };
     assert.strictEqual(to({ known: ['@MENCH', '@Domains'] }), '/domains/{intent}'); assert.strictEqual(to({ known: ['@Domains'], nexts: [{}] }) + to({ known: ['@Domains'], closedNexts: 1 }), '', 'one that leads on is gone through first');
     assert.strictEqual(to({ known: ['@Sheet', '#Domains'] }), '', 'an app that only shows an intent begins nothing');

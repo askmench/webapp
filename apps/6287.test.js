@@ -6,10 +6,11 @@ const store = require('./6287');
 let passed = 0;
 const test = async (name, f) => { try { await f(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e.message); process.exitCode = 1; } };
 // a ledger of a few apps: `under` says which list each stands in
-const IDS = { appstoregroupslive: 1, appstoregroupsreadytobuild: 2, appstoregroupswaiting: 3, appstoregroupstoretire: 4, superpowerofideation: 9, payroll: 21, history: 22, tasks: 23, licenses: 24, chains: 25, domains: 26 };
+const IDS = { appstoregroupslive: 1, appstoregroupsreadytobuild: 2, appstoregroupswaiting: 3, appstoregroupstoretire: 4, superpowerofideation: 9, payroll: 21, history: 22, tasks: 23, licenses: 24, chains: 25, domains: 26, tabsthatstandalone: 30, listingstabs: 31, operationstabs: 32, appsthatopenonanintent: 33, appsthatopenonanentity: 34, start: 40, workspaces: 41, forms: 42, calendar: 43, supplyorders: 44, peopletabs: 45 };
 const world = (under, more = {}) => { const asked = ledger(under); return { ...store({ ...more, APPS_HOME: 6287, EMAIL: 1, PHONE: 2, ai: { apps: async () => [] }, holds: async () => false, isAdmin: me => !!me && me.admin, q: asked }), asked }; };
-const ledger = under => async (sql, args) => /LIKE 'superpowerof%'$/.test(sql) ? [{ id: 9 }] : /split_part\(c\.value/.test(sql) && Array.isArray(args[0]) && typeof args[0][0] === 'string' ? args[0].map(h => ({ born: h.replace('@', ''), id: IDS[h.replace('@', '')], live: true })).filter(r => r.id)
-    : /l\.entity_in AS at/.test(sql) ? Object.entries(under).flatMap(([b, lists]) => lists.map(l => ({ born: b, at: IDS[l] }))).filter(r => args[0].includes(r.at))
+const ledger = under => async (sql, args) => /LIKE 'superpowerof%'$/.test(sql) ? [{ id: 9 }] : /split_part\(c\.value/.test(sql) && Array.isArray(args[0]) && typeof args[0][0] === 'string' ? args[0].map(h => ({ born: h.replace('@', ''), id: IDS[h.replace('@', '')], live: true })).filter(r => r.id && (!/tabs$/.test(r.born) || Object.values(under).flat().includes(r.born)))
+    : /AS members, /.test(sql) && !/AS connector/.test(sql) ? ['forms', 'history', 'tasks'].filter(b => args.flat().includes(IDS[b])).map(b => ({ id: IDS[b], handle: b, name: b, cover: '', about: '', members: false, hidden: false, gated: false }))
+    : /l\.entity_in AS at/.test(sql) ? Object.entries({ tasks: [], ...under }).flatMap(([b, lists]) => [...lists, ...(b === 'tasks' && !lists.includes('nowhere') ? ['tabsthatstandalone'] : [])].map(l => ({ born: b, at: IDS[l.split(' ')[0]], value: l.split(' ')[1] || null }))).filter(r => args[0].includes(r.at))
       : /AS connector/.test(sql) ? ['domains', 'history', 'tasks', 'licenses', 'chains'].map(b => ({ id: IDS[b], handle: b, born: b, name: b, cover: '', about: 'What ' + b + ' is', groups: under[b] || [], powers: (under[b] || []).includes('superpowerofideation') ? ['Ideation'] : [], powerborn: (under[b] || []).filter(l => /^superpower/.test(l)), ids: [], connector: false })) : [];
 
 (async () => {
@@ -26,11 +27,20 @@ const ledger = under => async (sql, args) => /LIKE 'superpowerof%'$/.test(sql) ?
     assert.deepStrictEqual(await seen(me), [['tasks', 'live', 'What tasks is', '/tasks']]); assert.deepStrictEqual((await seen(given)).map(x => x[0]), ['history', 'tasks']);
     assert.deepStrictEqual(await seen(admin), [['domains', 'retire', 'What domains is', ''], ['history', 'live', 'What history is', '/history'], ['tasks', 'live', 'What tasks is', '/tasks'], ['licenses', 'live', 'What licenses is', '']], 'a word of the ledger that is no app is not among them, and one that is a tab of another opens nowhere by itself');
   });
-  await test('a tab opens in the app it stands in, by the handles of the day; Tasks and Calendar are apps by themselves', () => {
-    const { overOf, placeOf, hasPage, drawn } = world({}, { said: { now: () => new Map([['supplyorders', { over: 'operations' }], ['repairs', { over: '' }]]) } }), today = b => ({ supplyorders: 'Supplies', listingchannels: 'Channels', operations: 'Work' }[b] || b);
+  await test('a tab opens in the app it stands in, by the handles of the day; one listed as standing alone is an app by itself too', async () => {
+    const { lookApps, overOf, placeOf, hasPage, drawn } = world({ calendar: ['tabsthatstandalone'], supplyorders: ['peopletabs'] }, { said: { now: () => new Map([['supplyorders', {}], ['repairs', {}]]) } }), today = b => ({ supplyorders: 'Supplies', listingchannels: 'Channels', operations: 'Work' }[b] || b); await lookApps();
     assert.deepStrictEqual(['payroll', 'tasks', 'licenses', 'multicalendar', 'loops', 'operations', 'listings'].map(overOf), ['operations', '', 'listings', 'reservations', 'apps', '', '']);
-    assert.deepStrictEqual(['tasks', 'calendar', 'supplyorders', 'listingchannels', 'operations', 'loops', 'domains'].map(b => placeOf(b, today)), ['/tasks', '/calendar', '/work?tab=supplies', '/listings?tab=channels', '/work', '/apps?tab=loops', '/domains']);
+    assert.deepStrictEqual(['tasks', 'calendar', 'supplyorders', 'listingchannels', 'operations', 'loops', 'domains'].map(b => placeOf(b, today)), ['/tasks', '/calendar', '/people?tab=supplies', '/listings?tab=channels', '/work', '/apps?tab=loops', '/domains']);
     assert.deepStrictEqual([hasPage('supplyorders'), hasPage('supplyorders', true), hasPage('repairs', true), hasPage('nothing'), drawn().slice(-2), placeOf('repairs', b => b)], [true, false, true, false, ['supplyorders', 'repairs'], '/repairs'], 'an app whose page is said on the ledger has one like any other (saidapp.js)');
+  });
+  await test('which app is a tab of which is what stands in their rows on the ledger: one placed there is a tab, one taken out an app by itself', async () => {
+    const a = world({ history: ['listingstabs'], payroll: ['operationstabs', 'listingstabs'], tasks: ['operationstabs', 'nowhere'] }); assert.strictEqual(a.overOf('licenses'), 'listings', 'before the ledger is asked, as the code names them'); await a.lookApps();
+    assert.deepStrictEqual(['history', 'payroll', 'tasks', 'licenses', 'expenses', 'multicalendar'].map(b => [a.howOf(b), a.placeOf(b, x => x)]), [['tab', '/listings?tab=history'], ['tab', '/listings?tab=payroll'], ['tab', '/operations?tab=tasks'], ['page', '/licenses'], ['tab', '/financials?tab=expenses'], ['tab', '/reservations?tab=multicalendar']]);
+    assert.deepStrictEqual(a.tabsNow(), { rows: require('../menus').ROWS, alone: [], any: [] });
+  });
+  await test('what an app opens on is listed on the ledger, and the link that lists it names what it takes', async () => {
+    const a = world({ forms: ['appsthatopenonanintent @40'], history: ['appsthatopenonanintent', 'appsthatopenonanentity'], tasks: ['appsthatopenonanentity @41'], chains: ['appsthatopenonanentity'] }); await a.lookApps();
+    assert.deepStrictEqual([...(await a.opensOn()).values()].map(x => [x.handle, x.on.intent, x.on.entity, x.needs, x.only]), [['forms', '/forms/{intent}', undefined, 40, ''], ['history', '/history/{intent}', '/history/@{entity}', 0, ''], ['tasks', undefined, '/tasks/@{entity}', 0, 'space']], 'one this code does not draw opens on nothing');
   });
   // what the other functions of an app are read from: connectors, AI models, skills and loops
   const SKILL = { tag: 'LateCheckout', name: 'Late checkout', when: 'A guest asks to leave later', how: 'Until 1 pm it is free.', in: ['Crew'], tags: ['@Guesty'], by: { handle: 'Ann' }, mine: true, every: true };

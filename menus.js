@@ -60,6 +60,11 @@ const BARS = { NewNoteMenu: ['NewNoteAdd', 'NewNoteUpload', 'NewNoteToSource', '
 const STOPS = ['PostType', 'AIApps', 'Mentions', 'Ideas', 'Workspaces', 'Batch', 'CodeSandbox', 'AIBudgetAnswer', 'AIMaxModels'];
 const DEPTH = 3, WIDE = 60;                                  // how far under a menu the ledger is read, and how many entries of one list at the most
 
+/* The apps with tabs, each with its row: a menu whose choices are apps, or parts of the app itself. What stands in one on the ledger decides what is a tab of what (apps/6287.js, page/start.js);
+   where an app stands in two rows, the first named here is where its own address leads. The tabs of Apps are parts of one page, so nothing else is placed there */
+const ROWS = { listings: 'ListingsTabs', reservations: 'ReservationsViews', operations: 'OperationsTabs', financials: 'FinancialsTabs', people: 'PeopleTabs', messages: 'MessagesTabs', apps: 'AppsTabs' };
+const TAKES = new Set(Object.entries(ROWS).filter(([app]) => app !== 'apps').map(([, menu]) => low(menu)));
+
 // { the list's handle, in lower case: { its choice's handle: its key } }, and every handle the menus name
 const KEYS = {}, OWN = new Set(), NAMED = new Set(), VALUED = new Set(), ALL = new Set();
 const read = (menu, of, root = menu) => { const at = KEYS[low(menu)] = {}; NAMED.add(low(menu)); OWN.add(low(menu)); const says = String((MENUS[root] || {})._ || ''); if (says.includes('values')) VALUED.add(low(menu)); if (says.includes('all')) ALL.add(low(menu));
@@ -77,8 +82,9 @@ const ROOTS = [...Object.keys(BARS), ...Object.keys(MENUS)], flags = menu => Str
      q         asks the database (or the memory)
      idsOf     born.idsOf: the id of an entity by the handle it was born with
      include   the type that places an entity under another
-     apps      the apps whose page is said on the ledger (saidapp.js), by the number of their entity: one of them among the tabs of an app has the handle it was born with for a key */
-async function tree(q, { idsOf, include, apps = new Map() }) {
+     apps      the apps whose page is said on the ledger (saidapp.js), by the number of their entity: one of them among the tabs of an app has the handle it was born with for a key
+     tabs      the apps this code draws, in the same way: one placed in the row of tabs of another app is one of its tabs */
+async function tree(q, { idsOf, include, apps = new Map(), tabs = new Map() }) {
   const ids = await idsOf(q, [...NAMED]), keyOf = new Map(Object.entries(ids).map(([h, id]) => [N(id), h])), idOf = h => N(ids[low(h)]) || 0, some = list => [...list].map(idOf).filter(Boolean);
   const roots = some(ROOTS), stops = [...new Set([...some(STOPS), ...some([...NAMED].filter(h => !OWN.has(h)))])], at = new Map(), out = {};
   // what stands under a menu or an entry of its own is read level by level. An entity the ledger held already and a menu holds
@@ -92,7 +98,7 @@ async function tree(q, { idsOf, include, apps = new Map() }) {
        WHERE t.depth < ${DEPTH} AND (t.own OR (t.upown AND NOT (t.id = ANY($3::bigint[])))))
     SELECT t.id, t.depth, t.pos, t.path, t.above, t.value, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about
       FROM t JOIN mench.entities u ON u.id = t.id ORDER BY t.depth, t.above, t.pos`, [roots, include, stops, some(OWN)]) : [];
-  const node = (r, up) => { const k = keyOf.get(N(r.id)) || '', typed = k && up && KEYS[up.k] ? KEYS[up.k][k] : undefined, { said, first } = marked(r.value), key = typed !== undefined ? typed : said && up && VALUED.has(up.k) ? said : up && ALL.has(up.k) ? String(r.id) : up ? apps.get(N(r.id)) : undefined; return { k, ...(key === undefined ? {} : { key }), ...(first ? { first } : {}), id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: r.about || '', kids: [] }; };
+  const node = (r, up) => { const k = keyOf.get(N(r.id)) || '', typed = k && up && KEYS[up.k] ? KEYS[up.k][k] : undefined, { said, first } = marked(r.value), key = typed !== undefined ? typed : said && up && VALUED.has(up.k) ? said : up && ALL.has(up.k) ? String(r.id) : up ? apps.get(N(r.id)) || (TAKES.has(up.k) ? tabs.get(N(r.id)) : undefined) : undefined; return { k, ...(key === undefined ? {} : { key }), ...(first ? { first } : {}), id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: r.about || '', kids: [] }; };
   for (const r of rows) { const up = at.get(r.above), n = node(r, up); at.set(r.path, n); if (up) up.kids.push(n); else out[n.k] = n; }
   const gone = [];
   for (const m of ROOTS) { const n = out[low(m)]; if (!n || !flags(m).includes('names')) continue; n.off = []; for (const h of Object.keys(KEYS[low(m)])) if (idOf(h) && !n.kids.some(x => x.k === h)) gone.push([n, idOf(h)]); }
@@ -128,4 +134,4 @@ const words = (h, menu) => { const own = low(h).startsWith(low(menu)) && h.lengt
 const plain = (menu, of, root = menu) => Object.entries(of).filter(([key]) => key !== '_').map(([key, v]) => { const [h, more] = Array.isArray(v) ? v : [v, null]; return { k: low(h), key, id: 0, handle: h, name: words(h, root), cover: '', about: '', kids: more ? plain(h, more, root) : [] }; });
 const plains = () => ({ ...Object.fromEntries(Object.entries(MENUS).map(([menu, of]) => [low(menu), { k: low(menu), id: 0, handle: menu, name: words(menu, ''), cover: '', about: '', kids: plain(menu, of), ...(flags(menu).includes('names') ? { off: [] } : {}) }])) });
 
-module.exports = { MENUS, BARS, ROOTS, KEYS, tree, wire, plains, own: h => OWN.has(low(h)), entries: () => [...OWN].filter(h => !ROOTS.some(r => low(r) === h)) };
+module.exports = { MENUS, BARS, ROWS, ROOTS, KEYS, tree, wire, plains, own: h => OWN.has(low(h)), entries: () => [...OWN].filter(h => !ROOTS.some(r => low(r) === h)) };

@@ -56,7 +56,7 @@
   const menuKids = key => (menuNode(key) || {}).kids || [];
   const longest = what => (LEDGER.most || {})[what] || '';      // how many characters an intent, a description, a message or an answer may have, as the ledger says (server.js, LENGTHS)
   // (a page the server of before a deploy sent, read by this script: it has not every menu, so they are asked for once, now)
-  const menusWhole = l => !!(l && l.tree && l.tree.months);
+  const menusWhole = l => !!(l && l.tree && l.tree.months && l.tabs);
   if (!menusWhole(LEDGER)) fetch('/api/legend?menus=1', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(l => { if (menusWhole(l) && !menusWhole(LEDGER)) { LEDGER = l; saidIn(); } }).catch(() => {});
   // The choices of a menu of one level (a row of tabs, the choices of a filter, the orders of a list), in the ledger's order:
   // each { key, name, cover, about, handle }. `key` is what this code calls the choice (menus.js says it once, where the
@@ -103,20 +103,28 @@
   const views = {};                                        // every screen, by the name this code calls it: each is written in its app's own part (apps/<id>.page.js)
   const APP_VIEWS = { context: 'Context', chromeext: 'ChromeExtension', loginas: 'LoginAs', superpowers: 'Superpowers', agreements: 'Agreements', invoices: 'PayPalInvoice', drive: 'Drive', forms: 'Forms', presentation: 'presentation', spaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', tasks: 'tasks', operations: 'Operations', inventory: 'Inventory', financials: 'Financials', pacereport: 'PaceReport', reconciliation: 'Reconciliation', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', suggest: 'WhoToFollow', messages: 'Messages', entitydupes: 'SourceDuplicates', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', multicalendar: 'MultiCalendar', payroll: 'Payroll', expenses: 'Expenses', duplicatecontacts: 'DuplicateContacts', customagents: 'CustomAgents', knowledgesources: 'KnowledgeSources', distill: 'Distill', modelarena: 'ModelArena', shareresults: 'ShareResults', contextserver: 'ContextServer', domains: 'Domains', unassign: 'Unassign', skills: 'Skill', genieai: 'GenieAI', licenses: 'Licenses', taskmapper: 'TaskMapper', customfields: 'CustomFields', directrentals: 'DirectRentals', mapping: 'Mapping', listingeditor: 'ListingEditor', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats', mydata: 'MyData' };
   const appPath = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  /* An app that is a tab of another: Editor, Mappings, Licenses, Channels and Arbitrage stand beside the listings, in Listings, the calendar and the reservations without a unit beside the list, in Reservations,
-     Tasks, Calendar, Supplies, Expenses, Inventory and Payroll in Operations, and the connectors, the skills and the loops beside every other app, in Apps. It opens at that app's address with its own handle after it (/listings?tab=licenses), and the address it had by itself leads there, with
-     whatever it was opened on (route, page/shell.js). Over it stand that app's name and the row of its tabs: the menu of the ledger named here, each choice of it a view (appHead).
-     An app that is nothing but its tabs (ONLY_TABS) opens as the first of them (firstOf), which needs no word in its address: /operations/@Crew are the tasks of a space, /operations/@Crew?tab=payroll its payroll.
-     A tab may stand in two apps: Expenses and Payroll are in Operations and in Financials, Arbitrage in Listings and in Financials. The address says in which one the reader is, and a link keeps them there; from any other page it leads
-     into the one their left menu has, else into the first named here, where the address it had by itself leads too.
-     Tasks and Calendar are apps by themselves as well (ALONE): at its own address each stands alone, without those tabs. A link to one keeps the reader where they are, in the one or in the other; from any other
-     page it leads into Operations where their left menu has that and not the app itself (menuApps, the apps in it: chrome, page/shell.js). `overOf` says which app a view stands in here, or ''.
+  /* An app that is a tab of another. Which are, and in which order, the ledger says: the row of tabs of an app is a menu (LEDGER.tabs.rows, from ROWS in menus.js), and an app whose entity stands in it is a tab of that
+     app. Place another there and it has its tab, take one out and it is an app by itself. It opens at that app's address with its own handle after it (/listings?tab=licenses), and the address it had by itself leads there, with
+     whatever it was opened on (route, page/shell.js). Over it stand that app's name and the row of its tabs (appHead).
+     An app that is nothing but its tabs, being none of them itself, opens as the first of them (firstOf), which needs no word in its address: /operations/@Crew are the tasks of a space, /operations/@Crew?tab=payroll its payroll.
+     A tab may stand in two rows: Expenses and Payroll are in Operations and in Financials. The address says in which one the reader is, and a link keeps them there; from any other page it leads
+     into the one their left menu has, else into the first of the two, where the address it had by itself leads too.
+     One listed under @TabsThatStandAlone is an app by itself as well (ALONE): at its own address it stands alone, without those tabs. A link to it keeps the reader where they are, in the one or in the other; from any other
+     page it leads into the app of its tab where their left menu has that and not the app itself (menuApps, the apps in it: chrome, page/shell.js). `overOf` says which app a view stands in here, or ''.
+     One under @TabsWhileThereAreAny is there only while it has something to show (WHILE_ANY).
      A choice that is no view is a part of the app itself: a kind of person, in People. The first opens at the app's address and each other with
      its handle after it (/people?tab=guests), and `partAt` says which is open. The tabs of Apps are all parts of one page, which counts what each holds. */
-  const TAB_OF = { listingeditor: 'listings', mapping: 'listings', licenses: 'listings', listingchannels: 'listings', directrentals: ['listings', 'financials'], multicalendar: 'reservations', unassign: 'reservations', tasks: 'operations', calendar: 'operations', expenses: ['operations', 'financials'], inventory: 'operations', payroll: ['operations', 'financials'], geniebilling: 'financials', pacereport: 'financials', reconciliation: 'financials', pms: 'apps', skills: 'apps', loops: 'apps' }, TABS = { listings: 'ListingsTabs', reservations: 'ReservationsViews', operations: 'OperationsTabs', financials: 'FinancialsTabs', people: 'PeopleTabs', messages: 'MessagesTabs', apps: 'AppsTabs' };
-  const WHILE_ANY = new Set(['unassign']);                  // the tabs that stand there only while they have something to show: while their number is above zero, or they are the one open
-  const ONLY_TABS = new Set(['operations', 'financials']), firstOf = app => ONLY_TABS.has(app) ? (menuChoices(TABS[app]).find(e => APP_VIEWS[e.key]) || {}).key || '' : '', ALONE = new Set(['tasks', 'calendar']), urlOf = view => appOn(view); let menuApps = new Set();
-  const standsIn = view => [].concat(TAB_OF[view] || []);      // the apps a view is a tab of
+  const TABS = {}, TAB_OF = {}, ALONE = new Set(), WHILE_ANY = new Set();      // app → its menu of tabs; tab → the apps it stands in; the tabs that are apps by themselves too; and those there only while their number is above zero, or they are the one open
+  const viewOf = key => APP_VIEWS[key] ? key : Object.keys(APP_VIEWS).find(v => APP_VIEWS[v].toLowerCase() === String(key).toLowerCase()) || key;      // (an app somebody placed in a row has the handle it was born with for a key)
+  const tabsOf = app => menuChoices(TABS[app]).map(e => ({ ...e, key: viewOf(e.key) })), partsOf = app => tabsOf(app).filter(e => app === 'apps' || !APP_VIEWS[e.key]);      // a tab that is no view is a part of the app itself; every tab of Apps is
+  // read from what the ledger lists, as the page starts and whenever that was read anew
+  function tabsIn() {
+    const t = LEDGER.tabs || {}, sets = (set, list) => { set.clear(); for (const b of list || []) set.add(viewOf(b)); }; for (const o of [TABS, TAB_OF]) for (const k of Object.keys(o)) delete o[k];
+    Object.assign(TABS, t.rows); sets(ALONE, t.alone); sets(WHILE_ANY, t.any);
+    for (const app of Object.keys(TABS)) for (const { key } of tabsOf(app)) if (APP_VIEWS[key] && !TABS[key]) (TAB_OF[key] = TAB_OF[key] || []).push(app);
+  }
+  const firstOf = app => { const all = tabsOf(app); return all.length && all.every(e => APP_VIEWS[e.key] && e.key !== app) ? all[0].key : ''; }, urlOf = view => appOn(view); let menuApps = new Set();
+  const standsIn = view => TAB_OF[view] || [];      // the apps a view is a tab of
   const overOf = view => { const here = v => '/' + location.pathname.toLowerCase().split('/')[1] === appPath(v), has = v => menuApps.has(APP_VIEWS[v].toLowerCase()), all = standsIn(view), over = all.find(here) || all.find(has) || all[0];
     return !over || (ALONE.has(view) && !here(over) && (here(view) || has(view) || !has(over))) ? '' : over; };
   /* The address of an app opened on something, made the same way for every app: `on` is '@Handle', a hashtag, or a list of both, and stands behind the app as it is
@@ -126,15 +134,15 @@
   const appOn = (view, on, more = {}) => { const over = overOf(view), of = [].concat(on || []).filter(Boolean), tab = !over || firstOf(over) === view || (over === 'apps' && of.length) ? '' : appPath(view).slice(1), fields = Object.entries({ tab, ...more }).filter(([, v]) => v || v === 0).map(([k, v]) => k + '=' + plainly(v)).join('&');
     return appPath(over || view) + of.map(x => '/' + plainly(String(x).replace(/^#/, ''))).join('') + (fields ? '?' + fields : ''); };
   const onOf = arg => { const at = String(arg || '').split('/').filter(Boolean), entity = at.find(x => x[0] === '@') || ''; return { entity: entity.slice(1), intent: at.find(x => x[0] !== '@') || '' }; };
-  const partUrl = (view, e) => urlOf(view) + (e.key === menuChoices(TABS[view])[0].key ? '' : '?tab=' + e.handle.toLowerCase());
-  const partAt = view => { const all = menuChoices(TABS[view]), at = (new URLSearchParams(location.search).get('tab') || '').toLowerCase(); return (all.find(e => e.handle.toLowerCase() === at) || all[0] || {}).key || ''; };
+  const partUrl = (view, e) => urlOf(view) + (e.key === partsOf(view)[0].key ? '' : '?tab=' + e.handle.toLowerCase());
+  const partAt = view => { const all = partsOf(view), at = (new URLSearchParams(location.search).get('tab') || '').toLowerCase(); return (all.find(e => e.handle.toLowerCase() === at) || all[0] || {}).key || ''; };
   const PAGES = ['context', 'chromeext', 'loginas', 'superpowers', 'customagents', 'knowledgesources', 'distill', 'modelarena', 'shareresults', 'contextserver', 'mydata', 'aichats', 'agreements', 'invoices', 'drive', 'forms', 'presentation', 'vault', 'recent', 'spaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'suggest', 'usage', 'messages', 'operations', 'financials', 'pacereport', 'reconciliation', 'tasks', 'calendar', 'inventory', 'entitydupes', 'pms', 'allmodels', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'payroll', 'expenses', 'duplicatecontacts', 'domains', 'unassign', 'skills', 'genieai', 'taskmapper', 'customfields', 'directrentals'];      // the apps this page draws itself; the server answers for the rest (logout, json)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /* An app that has no code of its own: an intent on the ledger says what its page shows (saidapp.js on the server). It is a view like any other, by the handle its entity was born with, and a tab of the app in whose
      row of tabs that entity stands. They are taken in as the page starts, and again whenever what the ledger lists was read anew */
   const SAID_APPS = new Set();
-  function saidIn() { for (const { born, over } of LEDGER.saidApps || []) { if (!SAID_APPS.has(born)) { SAID_APPS.add(born); APP_VIEWS[born] = born; PAGES.push(born); views[born] = () => saidApp(born); } if (over) TAB_OF[born] = over; else delete TAB_OF[born]; } }
+  function saidIn() { for (const { born } of LEDGER.saidApps || []) if (!SAID_APPS.has(born)) { SAID_APPS.add(born); APP_VIEWS[born] = born; PAGES.push(born); views[born] = () => saidApp(born); } tabsIn(); }
   saidIn();
   /* The app in front.
      A page is an app: the three whose address is not their app's handle are named here, and a tab that is part of the app it stands in; the rest in APP_VIEWS, each by the

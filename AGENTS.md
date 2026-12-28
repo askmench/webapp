@@ -443,8 +443,9 @@ of its own (`page` in `DRAWN`), can stand in a left menu (`hasView`, `server.js`
    waits for the member, with the app under it (both laid in `tray.js`, each with a line in `menucount.test.json`), and how it is counted in `menuCount` (`server.js`). An app
    with nothing to count stands under `@AppsWithoutANumber`. `menucount.test.js` names a page that does neither, and so do the Test Cases of the site.
 
-An app that is a tab of another (Licenses, in Listings) is all of the above, with its handle under that app's in `TABS` (`apps/6287.js`) in place of `page`, a line in `TAB_OF` (`page/start.js`) and its
-entry in the menu of the other's tabs (`TABS`, in that file): its own address then leads to the tab. One that is an app by itself as well (Tasks, in Operations) stays under `page` and is named in `ALONE`. A tab that is only a part of its app (a kind of person, in People) is
+An app that is a tab of another (Licenses, in Listings) is all of the above, with its entity placed in the row of tabs of that app on the ledger (`@ListingsTabs`; `ROWS` in `menus.js` names each) and nothing in the code to say so: its own address then leads to
+the tab, and taken out of there it is an app by itself. One that is an app by itself as well (Tasks, in Operations) stands under `@TabsThatStandAlone` too, one shown only while it has something under `@TabsWhileThereAreAny`. What an app opens on (one intent, one entity) is listed
+the same way, under `@AppsThatOpenOnAnIntent` and `@AppsThatOpenOnAnEntity`. A tab that is only a part of its app (a kind of person, in People) is
 an entry of that menu and nothing more: `partAt('people')` says which one the address opens, and `partNums` keeps the number each shows.
 
 Until the id is known the files may carry a working name at the root; rename them before the work is called done.

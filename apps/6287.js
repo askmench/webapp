@@ -15,8 +15,8 @@ const born = require('../born'), ledgerOrder = require('../ledgerorder'), pub = 
 const { MENTION, NEXT, FOLLOW } = require('../ids');
 const { INPUTS_NOTHING, INPUTS_ENTITY, INPUTS_INTENT, INPUTS_TWO_INTENTS, INPUTS_BOTH, INPUTS_EITHER } = require('../ids');
 const Sx = require('../say');
-const { opens, refused } = require('../rights'), { MENUS } = require('../menus');
-const { for$ } = require('../listed');
+const { opens, refused } = require('../rights'), { MENUS, KEYS, ROWS } = require('../menus');
+const { for$, isRef } = require('../listed');
 
 module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, parts = null, said = null }) => {      // parts: what the other functions of an app are read from; said: the apps whose page is said on the ledger (saidapp.js)
   // What an app asks for when it opens: the lists under @AppInputs, each an entity on the ledger. An app under one of them is
@@ -31,27 +31,28 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, parts = null
     // every view is an app: an intent's page and an entity's page open on what they are given, and the windows that write an intent or an
     // entity open as windows (new: and edit:, see appEnter in the page's code)
     post: '/{intent}', profile: '/@{entity}', newidea: 'new:intent', newsource: 'new:entity', ideaeditor: 'edit:{intent}', sourceeditor: 'edit:@{entity}' };
-  const BEGINS = new Set(['domains']);                        // an intent that names one and leads nowhere further is begun there: its button Start opens the app
-  /* The apps that are tabs of another and nothing else (TAB_OF, page/start.js), under the app they stand in, the first of two. That one stands for them in the App Store and in every menu, and the address a tab had by itself leads
-     to it (what a tab of Apps is opened on is a page of Apps itself: a connector). Tasks and Calendar, which are tabs of Operations too, are apps of their own here */
-  const TABS = { listings: 'listingchannels licenses directrentals', reservations: 'multicalendar unassign', operations: 'expenses inventory payroll', financials: 'reconciliation pacereport geniebilling', apps: 'pmsimporter skill loops' };
-  const sayings = () => (said ? said.now() : new Map()), OVER = new Map(Object.entries(TABS).flatMap(([app, list]) => list.split(' ').map(b => [b, app])));
+  /* The apps that are tabs of another, under the apps they stand in: whatever stands in the row of tabs of an app on the ledger (ROWS, menus.js). The first of them stands for a tab in the App Store and in every menu, and the
+     address a tab had by itself leads to it (what a tab of Apps is opened on is a page of Apps itself: a connector). One under @TabsThatStandAlone (Tasks, Calendar) is an app of its own here all the same.
+     `stand` is what the ledger said of them last (lookApps); before it was asked, the rows as this code names their choices */
+  const sayings = () => (said ? said.now() : new Map());
+  const tabOf = (app, k) => { const key = (KEYS[ROWS[app].toLowerCase()] || {})[k], b = !key || SCREENS.has(k) ? k : key.toLowerCase(); return (app === 'apps' && !key) || ROWS[b] ? '' : b; };      // the app a choice of a row opens, by the handle it was born with: '' for the app of the row itself
+  const tabsOf = rows => { const out = new Map(); for (const [app, all] of rows) for (const b of all.map(k => tabOf(app, k)).filter(Boolean)) out.set(b, [...(out.get(b) || []), app]); return out; };
   // an address of this code's as the site has it now: an app's page is at the handle the ledger gives the app today (`handleOf`, by the one it was born with), and a tab's at that of its app, with its own after it
-  const overOf = b => OVER.get(b) || (sayings().get(b) || {}).over || '', spelled = (to, b, handleOf) => to.replace(new RegExp('^/' + b + '(?=[/?]|$)([^?]*)(?:[?](.*))?$', 'i'), (all, on, asks) => { const over = overOf(b), low = x => String(handleOf(x) || x).toLowerCase(), more = [over && !(over === 'apps' && on) ? 'tab=' + low(b) : '', asks].filter(Boolean).join('&');
+  const overOf = b => (stand.alone.has(b) ? '' : (stand.tabs.get(b) || [])[0] || ''), spelled = (to, b, handleOf) => to.replace(new RegExp('^/' + b + '(?=[/?]|$)([^?]*)(?:[?](.*))?$', 'i'), (all, on, asks) => { const over = overOf(b), low = x => String(handleOf(x) || x).toLowerCase(), more = [over && !(over === 'apps' && on) ? 'tab=' + low(b) : '', asks].filter(Boolean).join('&');
     return '/' + low(over || b) + on + (more ? '?' + more : ''); });
   /* An app opened on one intent or one entity, as a left menu pins it (pins.js): Documents on #about, Tasks on one space. By the handle each
-     was born with, whether it opens on an intent (`intent`: one said above does, without a word here) and on an entity (`entity`).
-       needs   what the intent references for it, by the handle that was born with, where not every intent will do
-       only    'space': an entity that is a space its reader opens. 'person': one that is a member. 'sheet': an intent whose sheet they may open */
-  const OPENS_ON = { doc: {}, presentation: {}, json: {}, sheet: { only: 'sheet' }, forms: { needs: 'start' }, tasks: { needs: 'ToDo', entity: true, only: 'space' },
-    workspaces: { entity: true, only: 'space' }, messages: { entity: true, only: 'person' }, context: { intent: true, entity: true }, history: { intent: true, entity: true } };
+     was born with, the ledger says.
+     @AppsThatOpenOnAnIntent and @AppsThatOpenOnAnEntity list them, and what the link that places one there names is what it takes: an intent that references that entity
+     (Forms: @start), or an entity of that kind (KINDS). Named nothing, it takes any */
+  const KINDS = { workspaces: 'space', members: 'person' };      // a space its reader opens; somebody who is a member (fit, server.js)
   // They are read with what the ledger says of each: { id, handle, name, cover, about, on: { intent, entity }, needs: an id, only, asks: it opens on something or not at all, members, gated }
   const opensOn = () => made('the apps that open on an intent or an entity', async () => {
-    const lists = await born.idsOf(q, [...Object.keys(OPENS_ON), ...Object.values(OPENS_ON).map(o => o.needs).filter(Boolean), ...Object.keys(TABS), 'RequireMemberApps', 'HiddenApp', 'HiddenApps']), of = new Map(Object.keys(OPENS_ON).map(b => [Number(lists[b]) || 0, b]));
+    const all = [...new Set([...stand.on.intent.keys(), ...stand.on.entity.keys()])].filter(b => howOf(b)), lists = await born.idsOf(q, [...all, ...Object.keys(ROWS), 'RequireMemberApps', 'HiddenApp', 'HiddenApps', ...Object.keys(KINDS)]), of = new Map(all.map(b => [Number(lists[b]) || 0, b]));
+    const kinds = new Map(Object.entries(KINDS).map(([b, kind]) => [Number(lists[b]), kind]));
     const under = id => `EXISTS (SELECT 1 FROM mench.links x WHERE x.entity_in = ${Number(id) || 0} AND x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL)`;
-    const rows = await mench.entities(q, { id: [...of.keys(), ...Object.keys(TABS).map(b => Number(lists[b]))].filter(Boolean) }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, ${under(lists.requirememberapps)} AS members, ${under(lists.hiddenapp)} OR ${under(lists.hiddenapps)} AS hidden, EXISTS (SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated`, 'lower(u.name)'), handleOf = b => (rows.find(r => Number(r.id) === Number(lists[b])) || {}).handle;
-    return new Map(rows.filter(r => of.has(Number(r.id)) && !r.hidden && isOpen(of.get(Number(r.id)))).map(r => { const b = of.get(Number(r.id)), o = OPENS_ON[b], intent = o.intent ? ON.intent(b) : APP_OPEN[b], at = to => (to ? spelled(to, b, handleOf) : undefined);
-      return [Number(r.id), { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, on: { intent: at(intent), entity: at(o.entity && ON.entity(b)) }, needs: o.needs ? Number(lists[o.needs.toLowerCase()]) || 0 : 0, only: o.only || '', asks: howOf(b) === 'inside', members: !!r.members, gated: r.gated ? b : '' }]; }));
+    const rows = await mench.entities(q, { id: [...of.keys(), ...Object.keys(ROWS).map(b => Number(lists[b]))].filter(Boolean) }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, ${under(lists.requirememberapps)} AS members, ${under(lists.hiddenapp)} OR ${under(lists.hiddenapps)} AS hidden, EXISTS (SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated`, 'lower(u.name)'), handleOf = b => (rows.find(r => Number(r.id) === Number(lists[b])) || {}).handle;
+    return new Map(rows.filter(r => of.has(Number(r.id)) && !r.hidden && isOpen(of.get(Number(r.id)))).map(r => { const b = of.get(Number(r.id)), { intent, entity } = stand.on, at = to => (to ? spelled(to, b, handleOf) : undefined);
+      return [Number(r.id), { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, on: { intent: at(intent.has(b) && (APP_OPEN[b] || ON.intent(b))), entity: at(entity.has(b) && ON.entity(b)) }, needs: intent.get(b) || 0, only: b === 'sheet' ? 'sheet' : kinds.get(entity.get(b)) || '', asks: howOf(b) === 'inside', members: !!r.members, gated: r.gated ? b : '' }]; }));
   });
   // Where each live app a reference can name is loaded, by the handle the app has today: { to, app: what it is called, gated }. An app that opens
   // on an intent is loaded with the intent that names it ({intent}), any other at its own page. The page draws this as a second link beside the
@@ -60,12 +61,12 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, parts = null
   const NO_LOAD = new Set(['login', 'logout']);
   async function appsOnIntent() {
     const at = drawn().filter(b => isOpen(b) && !NO_LOAD.has(b)).map(b => [b, /^\/[^:{]+\{intent\}/.test(APP_OPEN[b] || '') ? APP_OPEN[b] : hasPage(b) ? '/' + b : '']).filter(([, to]) => to);
-    const ids = await born.idsOf(q, [...at.map(([b]) => b), ...Object.keys(TABS), 'AppReads']), idOf = b => Number(ids[b] || ids[b.toLowerCase()]) || 0;
-    const rows = await mench.entities(q, { id: [...at.map(([b]) => b), ...Object.keys(TABS)].map(idOf).filter(Boolean) }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, EXISTS (SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated`), handleOf = b => (rows.find(x => Number(x.id) === idOf(b)) || {}).handle;
+    const ids = await born.idsOf(q, [...at.map(([b]) => b), ...Object.keys(ROWS), 'AppReads']), idOf = b => Number(ids[b] || ids[b.toLowerCase()]) || 0;
+    const rows = await mench.entities(q, { id: [...at.map(([b]) => b), ...Object.keys(ROWS)].map(idOf).filter(Boolean) }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, EXISTS (SELECT 1 FROM mench.links x JOIN mench.entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated`), handleOf = b => (rows.find(x => Number(x.id) === idOf(b)) || {}).handle;
     const out = {}, opens = new Map();
     for (const [b, to] of at) {
       const r = rows.find(x => Number(x.id) === idOf(b)); if (!r) continue;
-      const one = { to: spelled(to, b, handleOf), app: r.name, gated: r.gated ? b : undefined, begins: BEGINS.has(b) || undefined };
+      const one = { to: spelled(to, b, handleOf), app: r.name, gated: r.gated ? b : undefined, begins: stand.begins.has(b) || undefined };
       out[String(r.handle).toLowerCase()] = one;
       if (to.includes('{')) opens.set(Number(r.id), one);
     }
@@ -78,29 +79,36 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, parts = null
       const k = String(r.handle).toLowerCase(); if (!out[k]) out[k] = opens.get(Number(r.app)); }
     return out;
   }
-  /* What this code draws, by the handle an app was born with. `page`: a page at the app's own handle, in the App Store and in any menu. `tab`: a tab of another app (TAB_OF,
-     page/start.js), listed in TABS above. `inside`: a window, or a page of the intent or the entity it is opened
+  /* What this code draws, by the handle an app was born with. `page`: a page at the app's own handle, in the App Store and in any menu, or
+     a tab of the app in whose row of tabs it stands. `inside`: a window, or a page of the intent or the entity it is opened
      on, and the home page. What an app is, its description on the ledger says */
   const DRAWN = {
     page: 'chromeextension loginas mydata aichats credentials recentlycreated fork allmodels listings people reservations workspaces customfields ' +
       'taskmapper genieai domains operations financials contextserver shareresults modelarena distill knowledgesources superpowers customagents ' +
       'context duplicatecontacts channels backgroundview testcases api allaiagents firststeps feed aiusage ' +
       'whotofollow login logout stats apps search saved moderation history sourceduplicates messages tasks calendar paypalinvoice agreements ' +
-      'drive',
-    tab: Object.values(TABS).join(' '),
+      'drive listingchannels licenses directrentals multicalendar unassign expenses inventory payroll reconciliation pacereport geniebilling pmsimporter skill loops',
     inside: 'post profile newidea newsource ideaeditor sourceeditor home ideation media json doc checkmy up community tree treemap sheet forms presentation' };
   const SCREENS = new Map(Object.entries(DRAWN).flatMap(([how, list]) => list.split(' ').map(b => [b, how])));
   // An app this code draws nothing of has a page all the same where an intent on the ledger says what it shows (saidapp.js), a tab where its entity stands among the tabs of another
-  const howOf = b => SCREENS.get(b) || (sayings().has(b) ? (overOf(b) ? 'tab' : 'page') : undefined), drawn = () => [...SCREENS.keys(), ...[...sayings().keys()].filter(b => !SCREENS.has(b))];
+  const howOf = b => { const how = SCREENS.get(b) || (sayings().has(b) ? 'page' : undefined); return how === 'page' && overOf(b) ? 'tab' : how; }, drawn = () => [...SCREENS.keys(), ...[...sayings().keys()].filter(b => !SCREENS.has(b))];
   /* Whether an app is open is the ledger's to say as well. One this code draws is live, unless it was placed in another group of @AppStoreGroups (ready to build, waiting, to retire):
      then it is closed to everyone, with all it does, until it is taken out of there. One under a superpower is open to whoever was given it (rights.js). What this code draws nothing
      of, and stands in no group, is no app of this Mench. Read when a chain changes any of it, and kept: every menu asks */
   const GROUPS = new Map(Object.entries(MENUS.AppStoreGroups).filter(([k]) => k !== '_').map(([k, b]) => [b.toLowerCase(), k]));
-  let stand = { group: new Map(), gated: new Set() };
+  // what else the ledger says of an app by listing it: the tabs that are apps by themselves too, those that are there only while they have something, the apps an intent that names them begins (its button Start
+  // opens the app, where it leads nowhere further), and those that open on an intent or on an entity
+  const LISTS = { alone: 'TabsThatStandAlone', any: 'TabsWhileThereAreAny', begins: 'AppsAnIntentBegins', intent: 'AppsThatOpenOnAnIntent', entity: 'AppsThatOpenOnAnEntity' };
+  const typed = app => Object.keys(KEYS[ROWS[app].toLowerCase()] || {});
+  let stand = { group: new Map(), gated: new Set(), tabs: tabsOf(Object.keys(ROWS).map(app => [app, typed(app)])), alone: new Set(), any: new Set(), begins: new Set(), on: { intent: new Map(), entity: new Map() } };
   const lookApps = async () => { stand = await made('where each app stands', async () => {
-    const ids = await born.idsOf(q, [...GROUPS.keys()]), keyOf = new Map([...GROUPS].filter(([b]) => ids[b]).map(([b, k]) => [Number(ids[b]), k])), powers = (await mench.entities(q, { if: `${born.BORN('u')} LIKE 'superpowerof%'` }, 'u.id')).map(r => Number(r.id));
-    const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: [...keyOf.keys(), ...powers], type: pub.INCLUDE, alone: true }, `${born.BORN('u')} AS born, l.entity_in AS at`, 'l.id');
-    return { group: new Map(rows.filter(r => keyOf.has(Number(r.at))).map(r => [r.born, keyOf.get(Number(r.at))])), gated: new Set(rows.filter(r => powers.includes(Number(r.at))).map(r => r.born)) }; }); };
+    const ids = await born.idsOf(q, [...GROUPS.keys(), ...Object.values(ROWS), ...Object.values(LISTS)]), idOf = h => Number(ids[h.toLowerCase()]) || 0, keyOf = new Map([...GROUPS].filter(([b]) => ids[b]).map(([b, k]) => [Number(ids[b]), k])), powers = (await mench.entities(q, { if: `${born.BORN('u')} LIKE 'superpowerof%'` }, 'u.id')).map(r => Number(r.id));
+    const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: [...new Set([...keyOf.keys(), ...powers, ...[...Object.values(ROWS), ...Object.values(LISTS)].map(idOf)])].filter(Boolean), type: pub.INCLUDE, alone: true }, `${born.BORN('u')} AS born, l.entity_in AS at, l.value`, ledgerOrder.UNDER('l'));
+    const under = h => rows.filter(r => idOf(h) && Number(r.at) === idOf(h)), names = h => new Set(under(h).map(r => r.born)), takes = h => new Map(under(h).map(r => [r.born, isRef(r.value) ? Number(String(r.value).slice(1)) : 0]));
+    return { group: new Map(rows.filter(r => keyOf.has(Number(r.at))).map(r => [r.born, keyOf.get(Number(r.at))])), gated: new Set(rows.filter(r => powers.includes(Number(r.at))).map(r => r.born)),
+      tabs: tabsOf(Object.keys(ROWS).map(app => [app, idOf(ROWS[app]) ? under(ROWS[app]).map(r => r.born) : typed(app)])), alone: names(LISTS.alone), any: names(LISTS.any), begins: names(LISTS.begins), on: { intent: takes(LISTS.intent), entity: takes(LISTS.entity) } }; }); };
+  /** what the page is told of it, with every other name: the menu of tabs of each app, and which tabs stand alone or only while they have something */
+  const tabsNow = () => ({ rows: ROWS, alone: [...stand.alone], any: [...stand.any] });
   const isOpen = b => (stand.group.get(b) || 'live') === 'live';
   // why an app is shut to somebody, in words, or ''. Whoever is not signed in is told to sign in, where they come to
   const shutTo = (me, b) => (!b ? '' : !isOpen(b) ? Sx('SayThisAppIsClosedForNow', "This {app} is closed for now") : me && stand.gated.has(b) && !opens(me, b) ? refused() : '');
@@ -194,5 +202,5 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, parts = null
   }
   // the app a tab stands in, by the handles both were born with; and where an app that this code draws is opened, by the handles the ledger gives today
   const placeOf = (b, handleOf, on = '') => spelled('/' + b + on, b, handleOf);
-  return { appsOnIntent, opensOn, drawn, howOf, hasPage, overOf, placeOf, shutTo, lookApps, views, apps, store, one, count };
+  return { appsOnIntent, opensOn, drawn, howOf, hasPage, overOf, placeOf, shutTo, lookApps, tabsNow, views, apps, store, one, count };
 };
