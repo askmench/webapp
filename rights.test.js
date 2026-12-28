@@ -44,7 +44,7 @@ async function onALedger(url) {
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE');
     for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, 'db', f), 'utf8'));
-    const N = Number, ENTITY = 12274, INCLUDE = 4230;
+    const N = Number, ENTITY = 12274, INCLUDE = 4230, { HUMANS } = require('./ids');
     const add = async (by, type, o = {}) => N((await q(`SELECT mench.append(12274, $1, $2, p_entity_in => $3, p_entity_out => $4, p_value => $5, p_voids => $6, p_num => $7) AS id`, [by, type, o.ui ?? null, o.uo ?? null, o.v ?? null, o.voids ?? null, o.num ?? null]))[0].id);
     const entity = (h, by = ENTITY) => add(by, ENTITY, { v: '@' + h + '\nx\n' + h + '\nabout ' + h }), under = (by, up, one, num) => add(by, INCLUDE, { ui: up, uo: one, num });
     const [powers, list, apps, hidden] = [await entity('Superpowers'), await entity('KeyActions'), await entity('apps'), await entity('PrivateValues')], ideation = await entity('SuperpowerOfIdeation'), history = await entity('history');
@@ -61,6 +61,14 @@ async function onALedger(url) {
     const all = await rights.list();
     assert.deepStrictEqual(all.powers.map(p => [p.handle, p.all, p.people.map(x => x.handle)]), [['SuperpowerOfIdeation', true, ['boss']]], 'the list of the actions stands under the superpowers, and is none');
     assert.deepStrictEqual(all.actions.map(a => [a.handle, a.about, a.people.map(x => x.handle), a.apps.map(x => x.handle)]), [['MayReadHistory', 'about MayReadHistory', ['ana'], ['history']], ['MayMergeEntities', 'about MayMergeEntities', [], []]], 'in their order, and whom somebody without the right put there is not among them');
+    // everybody who has an account: the list that holds them all, placed there by an administrator
+    await q(`SELECT mench.append(12274, 12274, 12274, p_id => ${HUMANS}, p_value => E'@ActiveHumans\\n\\nActive Humans')`);
+    assert.strictEqual(await rights.everyone('MayMergeEntities'), false); await under(bo, merge, HUMANS); assert.deepStrictEqual([await rights.everyone('MayMergeEntities'), await rights.of(cy)], [false, {}], 'nobody gives it to everybody but an administrator');
+    const every = await under(boss, merge, HUMANS);
+    assert.deepStrictEqual([await rights.everyone('MayMergeEntities'), await rights.everyone('MayReadHistory'), await rights.can(cy, 'MayMergeEntities'), await rights.can(cy, 'MayReadHistory')], [true, false, true, false]);
+    assert.deepStrictEqual([await rights.of(ana), await rights.given(ana), await rights.given(cy)], [{ powers: ['mayreadhistory', 'maymergeentities'], opens: ['history'] }, { powers: ['mayreadhistory'], opens: ['history'] }, {}], 'and it sets nobody apart');
+    assert.deepStrictEqual([await rights.who('MayMergeEntities'), (await rights.list()).actions[1].people.map(p => [p.all, p.link === String(every)])], [[boss], [[true, true]]]);
+    await add(boss, 44395, { voids: every }); assert.deepStrictEqual([await rights.everyone('MayMergeEntities'), await rights.of(cy)], [false, {}]);
     admins.clear(); assert.deepStrictEqual(await rights.given(ana), {}, 'what an administrator gave ends with their being one'); admins.add(boss);
     await add(boss, 44395, { voids: gave }); assert.deepStrictEqual(await rights.given(ana), {}, 'taken back');
     n += 2;

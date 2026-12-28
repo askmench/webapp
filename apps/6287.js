@@ -86,7 +86,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
      on, and the home page. What an app is, its description on the ledger says */
   const DRAWN = {
     page: 'chromeextension loginas mydata aichats credentials recentlycreated fork allmodels listings people reservations workspaces customfields ' +
-      'today taskmapper genieai domains operations financials contextserver shareresults modelarena distill knowledgesources superpowers customagents ' +
+      'today geniehome taskmapper genieai domains operations financials contextserver shareresults modelarena distill knowledgesources superpowers customagents ' +
       'context duplicatecontacts channels backgroundview testcases api allaiagents firststeps feed aiusage ' +
       'whotofollow login logout stats apps search saved moderation history sourceduplicates messages tasks calendar paypalinvoice agreements ' +
       'drive listingchannels licenses homefile listingstudio directrentals multicalendar unassign expenses inventory payroll reconciliation pacereport hostreports geniebilling pmsimporter skill loops',

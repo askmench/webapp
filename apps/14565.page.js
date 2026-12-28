@@ -151,6 +151,7 @@
     fit(); draw(!grove.grown); grove.grown = true;
   }
   views.home = async () => {
+    if (SITE.homeKind === 'genie') return late('genieHome');      // a site the ledger lists under @GenieHome opens on what Genie does (apps/7970506.page.js)
     const bg = SITE.background || '';
     const hero = '<div class="hero' + (bg ? ' lit' : '') + '"><div>' + avatar({ cover: SITE.logo, name: SITE.name }, 'l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p>' + heroFacts() + '</div></div>';
     // a site the ledger lists under @HomeTree opens on its own intents as a tree; with nothing to walk it opens as any other

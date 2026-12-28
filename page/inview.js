@@ -78,7 +78,7 @@
     if (mine > 1 || !pulseSeen) ask('/api/pulse').then(p => { if (p && mine === turn) pulseSeen = p.v; });       // read as the page starts to load, so a change made meanwhile is not missed (the first page came with it)
     clearInterval(live); live = 0; ready = null;
     leaving.forEach(f => f());                                // (a tree stops listening when its page is left or drawn again)
-    menuDraw(name); backdrop(name === 'home');
+    menuDraw(name); backdrop(onPicture(name));
     document.title = SITE.name;
     const page = name + '/' + on.toLowerCase();
     // Messages draws a conversation beside its list by itself, and the list stays as it is (apps/3541686.page.js). It says false where the page has to be drawn whole
