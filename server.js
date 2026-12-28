@@ -3585,7 +3585,7 @@ const serve = async (req, res) => {
     // a server down.
     if (url === '/healthz') { const up = !pool || !!state.warm || Date.now() - STARTED > 300000; res.writeHead(up ? 200 : 503, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); return res.end(up ? 'ok' : 'starting'); }
     const asset = /\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(url);
-    if (!asset) await fresh();                                                     // a page or an answer: first see whether the ledger has moved
+    if (!asset || url === '/words.js') await fresh();                              // a page or an answer, or the words of one: first see whether the ledger has moved
     // what an open page asks every few seconds: the pulse, the mark of what the server remembers of the ledger's names
     // and lists (legend), so the page reads that again only when it holds another, and when the member last did something, here or
     // on another device (menucount.js), so the numbers of their left menu follow everywhere
