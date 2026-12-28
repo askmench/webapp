@@ -30,9 +30,9 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, parts = null
     // entity open as windows (new: and edit:, see appEnter in the page's code)
     post: '/{intent}', profile: '/@{entity}', newidea: 'new:intent', newsource: 'new:entity', ideaeditor: 'edit:{intent}', sourceeditor: 'edit:@{entity}' };
   const BEGINS = new Set(['domains']);                        // an intent that names one and leads nowhere further is begun there: its button Start opens the app
-  /* The apps that are tabs of another and nothing else (TAB_OF, page/start.js), under the app they stand in. That one stands for them in the App Store and in every menu, and the address a tab had by itself leads
+  /* The apps that are tabs of another and nothing else (TAB_OF, page/start.js), under the app they stand in, the first of two. That one stands for them in the App Store and in every menu, and the address a tab had by itself leads
      to it (what a tab of Apps is opened on is a page of Apps itself: a connector). Tasks and Calendar, which are tabs of Operations too, are apps of their own here */
-  const TABS = { listings: 'listingchannels licenses directrentals', reservations: 'multicalendar unassign', operations: 'supplyorders expenses inventory payroll', apps: 'pmsimporter skill loops' };
+  const TABS = { listings: 'listingchannels licenses directrentals', reservations: 'multicalendar unassign', operations: 'supplyorders expenses inventory payroll', financials: 'geniebilling', apps: 'pmsimporter skill loops' };
   const OVER = new Map(Object.entries(TABS).flatMap(([app, list]) => list.split(' ').map(b => [b, app])));
   // an address of this code's as the site has it now: an app's page is at the handle the ledger gives the app today (`handleOf`, by the one it was born with), and a tab's at that of its app, with its own after it
   const spelled = (to, b, handleOf) => to.replace(new RegExp('^/' + b + '(?=[/?]|$)([^?]*)(?:[?](.*))?$', 'i'), (all, on, asks) => { const over = OVER.get(b), low = x => String(handleOf(x) || x).toLowerCase(), more = [over && !(over === 'apps' && on) ? 'tab=' + low(b) : '', asks].filter(Boolean).join('&');
@@ -85,8 +85,8 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, parts = null
      page/start.js), listed in TABS above. `inside`: a window, or a page of the intent or the entity it is opened
      on, and the home page. What an app is, its description on the ledger says */
   const DRAWN = {
-    page: 'chromeextension loginas mydata aichats credentials recentlycreated fork allmodels listings people reservations workspaces geniebilling customfields ' +
-      'taskmapper genieai domains operations contextserver shareresults modelarena distill knowledgesources superpowers customagents ' +
+    page: 'chromeextension loginas mydata aichats credentials recentlycreated fork allmodels listings people reservations workspaces customfields ' +
+      'taskmapper genieai domains operations financials contextserver shareresults modelarena distill knowledgesources superpowers customagents ' +
       'context duplicatecontacts channels backgroundview testcases api allaiagents firststeps feed aiusage ' +
       'whotofollow login logout stats apps search saved moderation history sourceduplicates messages tasks calendar paypalinvoice agreements ' +
       'drive',
@@ -192,6 +192,6 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, parts = null
       with: joined([((known && known.skills) || []).filter(s => (s.tags || []).includes(at)).map(asSkill(me)), (again || []).map(asLoop(me))]), group: g ? { handle: g.handle, name: g.name } : undefined, says: says || undefined, connects: service ? !!services.may : undefined, connections, model, acts: service && service.acts ? parts.acts(service.adapter) : undefined };
   }
   // the app a tab stands in, by the handles both were born with; and where an app that this code draws is opened, by the handles the ledger gives today
-  const overOf = b => OVER.get(b) || '', placeOf = (b, handleOf) => spelled('/' + b, b, handleOf);
+  const overOf = b => OVER.get(b) || '', placeOf = (b, handleOf, on = '') => spelled('/' + b + on, b, handleOf);
   return { appsOnIntent, opensOn, SCREENS, hasPage, overOf, placeOf, shutTo, lookApps, apps, store, one, count };
 };

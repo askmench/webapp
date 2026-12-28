@@ -32,15 +32,8 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // Financials: the money of the homes in one app, and its two new parts; and Plaid, the banks a member signs in to there
-    { handle: 'Financials', name: 'Financials', cover: 'far fa-coins', under: [['apps'], ['InputsNothing'], ['RequireMemberApps'], ['LeftMenu', 26, 'follow'], ['Terminology', 72]],
-      bio: 'The money of your homes in one place, a tab for each part of it: every payout beside the money that arrived, the pace of your {reservations}, the {expenses} and the {payroll} of your {spaces}, the homes you rent from a landlord, and what {Genie} costs.' },
-    { handle: 'Reconciliation', name: 'Reconciliation', cover: 'far fa-scale-balanced', under: [['apps'], ['InputsNothing'], ['RequireMemberApps'], ['Terminology', 73]],
-      bio: 'Every payout a {reservation} should have brought by now, beside the money that arrived: which ones are matched to a transaction of your bank or of {Stripe}, which are not, and what is still missing. Match them one by one, or several to one payment.' },
-    { handle: 'PaceReport', name: 'Pace Report', cover: 'far fa-gauge-high', under: [['apps'], ['InputsNothing'], ['RequireMemberApps'], ['Terminology', 74]],
-      bio: 'How fast your nights are filling, and what to do about it: how booked each {listing} is beside its goal, its market and last year, a {calendar} of the pace of every night, what was booked and cancelled in the last days, and the prices to change.' },
-    { handle: 'Plaid', name: 'Plaid', cover: 'https://www.google.com/s2/favicons?domain=plaid.com&sz=128', under: [['FinanceConnectors', 30]],
-      bio: 'Your bank and card accounts, through the service most banks sign in with. Useful for matching every payout to the money that arrived. Would bring in accounts with their balances, and each transaction as the bank gives it; sends nothing.' },
+    { handle: 'FinancialsMenus', name: 'Financials menus', cover: 'far fa-list-tree', named: 'Financials', under: [['Menus', 39]], bio: 'Every menu, filter, column and name that {Financials} shows as a list of {entities}. Each says the names of the {entities} under it, in the order of its {followers}.' },
+    { handle: 'FinancialsTabs', name: 'Financials tabs', cover: 'far fa-table-columns', named: 'Financials', under: [['FinancialsMenus', 1]], bio: 'The tabs of {Financials}, an {app} each. It opens on the first.' },
     // how long a number of the left menu stands once somebody else wrote something (menucount.js)
     { handle: 'SecondsAMenuNumberIsKept', name: 'Seconds a Number of the {Left Menu} Is Kept', cover: 'far fa-hashtag', under: [['IntentLimits', 47, '20']], bio: 'After how many seconds a number of the {left menu} is counted again when others wrote something meanwhile. What {a member} does themselves, and what names them, is counted at once.' },
     // whoever asks for it is erased (apps/7663199.erase.js), and a copy of the ledger is kept for so long (copies.js)
@@ -98,11 +91,18 @@ module.exports = {
     { handle: 'DaysAGuestWaits', name: 'Days {a Guest} Waits', cover: 'far fa-hourglass-half', under: [['IntentLimits', 48, '30']], bio: 'For how many days {a guest} whose last {message} nobody answered counts as waiting. After that their {conversation} is done, until they write again.' },
   ],
   /** @type {any[][]} */ links: [
+    [3904527, 'Plaid', 30],
+    ['FinancialsTabs', 'Expenses', 3], ['FinancialsTabs', 'Payroll', 4], ['FinancialsTabs', 'DirectRentals', 5], ['FinancialsTabs', 'GenieBilling', 6],
     ['StaysWhenErased', 'AgreementSign', 1], ['StaysWhenErased', 43758, 2], ['StaysWhenErased', 'GenieInvoice', 3], ['StaysWhenErased', 'Payroll', 4], ['StaysWhenErased', 'PayrollAdjustment', 5], ['StaysWhenErased', 'PayrollExpense', 6], ['StaysWhenErased', 44245, 7], ['StaysWhenErased', 26595, 8],
     ['MessagesTabs', 'AtWork', 2], ['MessagesWith', 'MessageRequests', 6],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
+    // Expenses, Payroll and Arbitrage are tabs of Financials too, and Billing is one of it alone
+    { handle: 'Expenses', was: 'A tab of {Operations}.', now: 'A tab of {Operations} and of {Financials}.' }, { handle: 'Payroll', was: 'A tab of {Operations}.', now: 'A tab of {Operations} and of {Financials}.' },
+    { handle: 'DirectRentals', was: 'The {listings} you rent from a landlord, a line for each:', now: 'A tab of {Listings} and of {Financials}. The {listings} you rent from a landlord, a line for each:' }, { handle: 'GenieBilling', was: 'What {Genie} costs:', now: 'A tab of {Financials}. What {Genie} costs:' },
+    { intent: 'PayPeopleForFinishedWork', was: 'It is a tab of {Operations}.', now: 'It is a tab of {Operations} and of {Financials}.' }, { intent: 'BePaidBackWhatYouPaidForAHome', was: '{Expenses} is a tab of {Operations}.', now: '{Expenses} is a tab of {Operations} and of {Financials}.' },
+    { intent: 'SeeWhatARentedHomeLeaves', was: 'how to reach the landlord, and what each month leaves.', now: 'how to reach the landlord, and what each month leaves. It is a tab of {Listings} and of {Financials}.' }, { intent: 'SeeWhatGenieCosts', was: 'its cards, its {invoices}, and what was paid.', now: 'its cards, its {invoices}, and what was paid. It is a tab of {Financials}.' },
     { handle: 'JobNightlyCopy', was: 'Part of it is read back to prove that it opens, and what the pages read is compared with the {ledger}.', now: 'Part of it is read back to prove that it opens, and what the pages read is compared with the {ledger}. A copy is kept for as many days as @DaysACopyIsKept says, and then deleted.' },
     { intent: 'BringYourHistoryFromOtherAI', was: '- Download everything of yours, for another AI service or as one document.', now: '- Download everything of yours, for another AI service or as one document.\n- Have yourself erased, from the dropdown of your own {profile}: on the day it names, who you are, what you wrote and what you sent are blanked. Until then you can take it back.' },
     { intent: 'WriteEverythingOnOneLedger', was: 'on one ledger, and erase nothing', now: 'on one {ledger}, one {chain} after another' },
@@ -134,5 +134,8 @@ module.exports = {
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
   ],
-  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: []
+  /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    { key: 'KeepTheMoneyOfYourHomesInOnePlace', title: 'Keep the money of your homes in one place', refs: ['Financials'], after: 'RunHomesAndLookAfterGuests',
+      words: '{Financials} holds the money of your homes, a tab for each part of it.\n\n- {Expenses} and {Payroll} are the same as in {Operations}, and {Arbitrage} the same as in {Listings}: what is changed in one is changed in the other.\n- Billing says what {Genie} costs, with your cards, your {invoices} and what you paid.' },
+  ]
 };

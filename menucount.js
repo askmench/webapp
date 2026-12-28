@@ -42,7 +42,7 @@ const KINDS = {
   aichats: 'total',      // AI Chats: the conversations the member started with AI agents
   recentlycreated: 'total',      // Recently Created: every entity and intent the member made
   workspaces: 'total',      // Spaces: the spaces they belong to, their own included
-  geniebilling: 'total',    // Genie Billing: the invoices of their companies still to be paid
+  geniebilling: 'total',    // Billing (born @GenieBilling): the invoices of their companies still to be paid
   listingchannels: 'total', // Channels (born @ListingChannels): the share of the channels of the listings that count (Genie on, active and listed in the PMS) that are live as the PMS says, out of 100
   customfields: 'total',    // Custom Fields: the custom fields that hold a value on a listing Genie is on for
   taskmapper: 'total',      // Task Mapper: the checkouts of the next 14 days and the changed cleaning tasks that need a look
@@ -57,6 +57,7 @@ const KINDS = {
   domains: 'total',         // Domains: the member's own domains, live or on their way
   supplyorders: 'total',    // Supply Orders: the orders the member placed
   expenses: 'total',        // Expenses: the ones it opens on, the member's own or everybody's in a space they run
+  financials: 'total',      // Financials: the same, which is what it opens on
   inventory: 'total',       // Inventory: the items kept track of in the listings they read; where they read none, the reports asked of them
   directrentals: 'total',   // Arbitrage: the listings the member looks after that are rented from a landlord
   mapping: 'total',         // Mappings, a tab of Listings: every mapping between listings, whatever its type
@@ -116,7 +117,7 @@ const MEANS = {
   duplicatecontacts: () => Sx('SayGroupsOfEntitiesThatShareAnEmailAddressOrAPh7voa', "Groups of {entities} that share an email address or a phone number, still to look over"),
   domains: () => Sx('SayYourOwnDomainsLiveOrOnTheirWay8f1q', "Your own {domains}, live or on their way"),
   supplyorders: () => Sx('SaySupplyOrdersYouPlaced', "Supply orders you placed"),
-  expenses: () => Sx('SayYourExpensesOrEverybodysWhereYouRunTheSpace7vds', "Your {expenses}, or everybody's where you run the {space}"),
+  expenses: () => Sx('SayYourExpensesOrEverybodysWhereYouRunTheSpace7vds', "Your {expenses}, or everybody's where you run the {space}"), financials: () => Sx('SayYourExpensesOrEverybodysWhereYouRunTheSpace7vds', "Your {expenses}, or everybody's where you run the {space}"),
   inventory: () => Sx('SayItemsYouKeepTrackOfInYourListings', "Items you keep track of in your {listings}"),
   directrentals: () => Sx('SayListingsYouLookAfterThatAreRentedFromALandlo61lj', "{Listings} you look after that are rented from a landlord"),
   mapping: () => Sx('SayMappingsBetweenTheListingsYouLookAfter', "{Mappings} between the {listings} you look after"),

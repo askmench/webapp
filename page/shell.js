@@ -16,7 +16,7 @@
     if (spelled === urlOf('doc') && !second) { appsOpen = 'doc'; return ['apps', '']; }      // a document is of an intent: with none named, the Apps page asks which
     const app = PAGES.find(v => spelled === appPath(v));      // an app, at the handle the ledger gives it
     if (app) {
-      const on = behind.filter(Boolean), said = (asks.get('tab') || '').toLowerCase(), its = Object.keys(TAB_OF).filter(v => TAB_OF[v] === app), goes = view => history.replaceState(null, '', (to => to + (String(asks) ? (to.includes('?') ? '&' : '?') + asks : ''))(appOn(view, on)) + location.hash);
+      const on = behind.filter(Boolean), said = (asks.get('tab') || '').toLowerCase(), its = Object.keys(TAB_OF).filter(v => standsIn(v).includes(app)), goes = view => history.replaceState(null, '', (to => to + (String(asks) ? (to.includes('?') ? '&' : '?') + asks : ''))(appOn(view, on)) + location.hash);
       // one that is a tab of another, and no app by itself: the address it had leads to its tab, with what it was opened on and whatever else it said. The tabs Payroll has of its own are its views there, and
       // the one Calendar had is a tab of Reservations
       let view = app === 'calendar' && said === 'multi' ? 'multicalendar' : app, moved = view !== app || (!!TAB_OF[app] && !ALONE.has(app));
@@ -24,11 +24,11 @@
       else if (its.length) {                                  // one of its tabs: by the handle its app has today, or by the one it was born with, which a link from before says; or what was one, and is an app by itself again
         const tab = said && (its.find(v => appPath(v) === '/' + said) || its.find(v => APP_VIEWS[v].toLowerCase() === said)), own = !said || tab ? '' : PAGES.find(v => v !== app && !TAB_OF[v] && appPath(v) === '/' + said);
         if (own) { asks.delete('tab'); goes(own); return route(); }
-        view = tab || FIRST_OF[app] || app; moved = !!tab && tab === FIRST_OF[app];      // (the first of them needs no word in its address)
+        view = tab || firstOf(app) || app; moved = !!tab && tab === firstOf(app);      // (the first of them needs no word in its address)
       }
       for (const [k, sign] of Object.entries(WAS[view] || {}).filter(([k]) => asks.get(k))) { const x = sign + asks.get(k).replace(/^[@#]/, ''); asks.delete(k); moved = true; if (sign) on.unshift(x); else on.push(x); }
       // in Apps, a loop or a skill is an intent, which opens on its own page, and what a tab was opened on is a page of Apps itself (a connector)
-      const inApps = on.length && (TAB_OF[view] || view) === 'apps'; if (inApps && on[0][0] !== '@') { asks.delete('tab'); history.replaceState(null, '', '/' + plainly(on[0]) + (String(asks) ? '?' + asks : '') + location.hash); return route(); }
+      const inApps = on.length && (overOf(view) || view) === 'apps'; if (inApps && on[0][0] !== '@') { asks.delete('tab'); history.replaceState(null, '', '/' + plainly(on[0]) + (String(asks) ? '?' + asks : '') + location.hash); return route(); }
       if (moved) { if (TAB_OF[view]) asks.delete('tab'); goes(view); }
       return [inApps ? 'apps' : view, on.join('/')];
     }

@@ -4,12 +4,13 @@
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), start = read('page/start.js'), shell = read('page/shell.js');
 const cut = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return src.slice(i, j); };
+const { plains } = require('../menus');
 const code = cut(start, '  const APP_VIEWS = ', '  const $ = id =>') + cut(shell, '  // What an app opened on stood in a field', '  // The menu has no Home:');
 // the page at an address: what it opens, and the address its reader sees then. History keeps its @ as the browser's does (page/start.js wraps both of its functions)
 function at(address, ME = null) {
   const u = new URL(address, 'https://mench.com'), location = { pathname: u.pathname, search: u.search, hash: u.hash }, plain = new Function('return ' + /const plain = (u => .+?);/.exec(start)[1])();
   const history = { replaceState: (a, b, to) => { const v = new URL(plain(to), 'https://mench.com'); Object.assign(location, { pathname: v.pathname, search: v.search, hash: v.hash }); } };
-  const page = new Function('H', 'location', 'history', 'ME', 'menuChoices', 'let appsOpen = "";' + code + ' return { view: route(), appOn, onOf, overOf, plainly, WAS, STAYS, PAGES, APP_VIEWS, TAB_OF };')(h => ({ Workspaces: 'Spaces', PMSImporter: 'Connectors', Channels: 'Ratings', doc: 'Documents' }[h] || h), location, history, ME, () => [{ key: '' }]);
+  const page = new Function('H', 'location', 'history', 'ME', 'menuChoices', 'let appsOpen = "";' + code + ' return { view: route(), appOn, onOf, overOf, plainly, WAS, STAYS, PAGES, APP_VIEWS, TAB_OF };')(h => ({ Workspaces: 'Spaces', PMSImporter: 'Connectors', Channels: 'Ratings', doc: 'Documents' }[h] || h), location, history, ME, menu => (plains()[String(menu).toLowerCase()] || { kids: [{ key: '' }] }).kids);
   return { ...page, sees: location.pathname + location.search + location.hash };
 }
 let passed = 0; const test = (what, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + what + '\n', e); process.exitCode = 1; } };
@@ -24,7 +25,7 @@ test('an address is written as Mench calls what it opens, and is read back', () 
 test('a link that was written another way before leads to the same, and is shown as it is written now', () => {
   for (const [was, view, on, sees] of [['/context/%40Shervin', 'context', '@Shervin', '/context/%40Shervin'], ['/tasks?ws=Crew&view=done&task=FixLamp', 'tasks', '@Crew/FixLamp', '/tasks/@Crew/FixLamp?view=done'], ['/operations?ws=Crew&view=done&task=FixLamp', 'tasks', '@Crew/FixLamp', '/operations/@Crew/FixLamp?view=done'], ['/tasks?task=FixLamp', 'tasks', 'FixLamp', '/tasks/FixLamp'], ['/spaces?space=Crew', 'spaces', '@Crew', '/spaces/@Crew'],
     ['/workspaces?space=Crew', 'spaces', '@Crew', '/spaces/@Crew'], ['/tasks?team=Crew', 'tasks', '', '/tasks?space=Crew'], ['/history?entity=Shervin&type=4230', 'ledger', '@Shervin', '/history/@Shervin?type=4230'], ['/history?intent=about', 'ledger', 'about', '/history/about'], ['/history/123', 'ledger', '123', '/history/123'], ['/loops?loop=%23Daily', 'intent', 'Daily', '/Daily'], ['/loops/Daily', 'intent', 'Daily', '/Daily'], ['/connectors/@Stripe', 'apps', '@Stripe', '/apps/@Stripe'], ['/apps/Daily', 'intent', 'Daily', '/Daily'],
-    ['/payroll?space=Crew&tab=tasks', 'payroll', '@Crew', '/operations/@Crew?tab=payroll&view=tasks'], ['/geniebilling?company=Crew&card=cs_1', 'geniebilling', '@Crew', '/geniebilling/@Crew?card=cs_1'], ['/mydata?chat=Old', 'mydata', 'Old', '/mydata/Old'], ['/distill?of=MENCH', 'distill', '@MENCH', '/distill/@MENCH'], ['/domains?from=Start', 'domains', 'Start', '/domains/Start'], ['/agreements/Lease?by=Ann', 'agreements', '@Ann/Lease', '/agreements/@Ann/Lease']]) {
+    ['/payroll?space=Crew&tab=tasks', 'payroll', '@Crew', '/operations/@Crew?tab=payroll&view=tasks'], ['/geniebilling?company=Crew&card=cs_1', 'geniebilling', '@Crew', '/financials/@Crew?tab=geniebilling&card=cs_1'], ['/mydata?chat=Old', 'mydata', 'Old', '/mydata/Old'], ['/distill?of=MENCH', 'distill', '@MENCH', '/distill/@MENCH'], ['/domains?from=Start', 'domains', 'Start', '/domains/Start'], ['/agreements/Lease?by=Ann', 'agreements', '@Ann/Lease', '/agreements/@Ann/Lease']]) {
     const r = at(was); assert.deepStrictEqual(r.view, [view, on], was); assert.strictEqual(r.sees, sees, was); }
   const own = at('/contexthub', { handle: 'Ann' }); assert.deepStrictEqual([own.view, own.sees], [['context', '@Ann'], '/context/@Ann']);
   for (const v of [...Object.keys(WAS), ...STAYS]) assert.ok(PAGES.includes(v), v + ' is a page');
