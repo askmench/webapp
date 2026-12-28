@@ -55,13 +55,13 @@ async function put(pool, { domain, creator, by = OWNER, entities = [], links = [
       if (have.has(low(u.handle))) continue;
       const id = await mench.write(run, domain, author, ENTITY, { value: '@' + u.handle + '\n' + line(u.cover) + '\n' + line(u.name) + (u.bio ? '\n' + String(u.bio).trim() : '') });
       known[low(u.handle)] = N(id); have.add(low(u.handle)); made.entities++;
-      for (const [p, num, value] of u.under || []) if (idOf(p)) await place(idOf(p), N(id), num, value); else later.push({ p, c: N(id), num, value, says: u.handle });
+      for (const [p, num, value] of u.under || []) if (idOf(p)) await place(idOf(p), N(id), num, value); else later.push({ p, c: u.handle, num, value });
       if (u.named && idOf(u.named) && idOf('NamedAfter')) { await mench.write(run, domain, author, FOLLOW, { entity_in: idOf(u.named), entity_out: N(id), value: '@' + idOf('NamedAfter') }); made.links++; }
     }
     const ever = await everOf(run, pairs());
     for (const x of [...later, ...placed]) {
       const p = idOf(x.p), c = idOf(x.c);
-      if (!p || !c) log('@' + (x.says || x.c) + ' was not placed under @' + x.p + ': the ledger holds no such entity');
+      if (!p || !c) log('@' + x.c + ' was not placed under @' + x.p + ': the ledger holds no such entity');
       else if (!ever.has(p + ':' + c)) { await place(p, c, x.num, x.value, x.own); ever.add(p + ':' + c); }
     }
     const old = await untrue(run), asked = old.filter(u => u.to && low(u.to) !== low(u.handle)).map(u => u.to), taken = new Set(asked.length ? [...await mench.entities(run, { named: asked }, 'handle AS h'), ...await mench.intents(run, { named: asked }, 'hashtag AS h')].map(r => low(r.h)) : []);

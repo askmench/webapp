@@ -34,6 +34,10 @@ test('what the ledger lacks is written once, as its owner, each entity under its
   assert.deepStrictEqual(w.wrote, [[7, OWNER, ENTITY, '@NewList\nfar fa-list\nNew list\nWhat it is.'], [7, OWNER, INCLUDE, 50, 1001, 3], [7, OWNER, ENTITY, '@NewEntry\nfar fa-star\nNew entry'], [7, OWNER, INCLUDE, 1001, 1003, 1, 'first'], [7, OWNER, INCLUDE, 50, 51, 9]]);
   assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, ...want }), { entities: 0, links: 0, changes: 0 }); assert.strictEqual(w.locks, 1, 'the ledger was locked with nothing to write');
 });
+test('a list may stand further down than what is placed in it', async () => {
+  const w = ledger({ menus: 50 }), said = [], n = await registry.write(w.pool, { domain: 7, entities: [{ handle: 'Income', name: 'Income', under: [['Menus', 1], ['Columns', 5]] }, { handle: 'Columns', name: 'Columns', under: [['Menus', 2]] }], log: m => said.push(m) });
+  assert.deepStrictEqual([n, said], [{ entities: 2, links: 3, changes: 0 }, []]); assert.deepStrictEqual(w.wrote[w.wrote.length - 1], [7, OWNER, INCLUDE, 1003, 1001, 5]);
+});
 test('what a link says may be an entity, by the handle it was born with', async () => {
   const w = ledger({ menus: 50, oldentry: 51, kind: 52 }); await registry.write(w.pool, { domain: 7, links: [['Menus', 'OldEntry', 9, '@@Kind']] }); assert.deepStrictEqual(w.wrote, [[7, OWNER, INCLUDE, 50, 51, 9, '@52']]);
 });
