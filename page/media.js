@@ -15,10 +15,10 @@
       return out && (k < 1 || out.size < file.size || type === 'image/jpeg') ? out : file;
     } catch (e) { return file; }
   }
-  function sendFile(blob, onPart, sealed, voice) {
+  function sendFile(blob, onPart, sealed, voice, paper) {      // paper: it may be a PDF, which is kept sealed alone
     return new Promise(resolve => {
       const x = new XMLHttpRequest();
-      x.open('POST', '/api/media' + (sealed || voice ? '?' + [sealed ? 'sealed=1' : '', voice ? 'voice=1' : ''].filter(Boolean).join('&') : '')); x.setRequestHeader('x-mench', 'upload'); if (appNow()) x.setRequestHeader('x-mench-app', appNow()); x.setRequestHeader('content-type', blob.type || 'application/octet-stream');
+      x.open('POST', '/api/media' + (sealed || voice ? '?' + [sealed ? 'sealed=1' : '', voice ? 'voice=1' : '', paper ? 'paper=1' : ''].filter(Boolean).join('&') : '')); x.setRequestHeader('x-mench', 'upload'); if (appNow()) x.setRequestHeader('x-mench-app', appNow()); x.setRequestHeader('content-type', blob.type || 'application/octet-stream');
       x.upload.onprogress = e => { if (e.lengthComputable) onPart(e.loaded / e.total); };
       x.onload = () => { let r = null; try { r = JSON.parse(x.responseText); } catch (e) { /* not ours */ } menuNums(); resolve(r && typeof r === 'object' ? r : { ok: false, error: Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again") }); };
       x.onerror = x.onabort = () => resolve({ ok: false, error: Tx('SayTheUploadWasInterruptedCheckYourConnectionAn39wp', "The upload was interrupted. Check your connection and try again") });
@@ -69,7 +69,7 @@
     const seen = new Set(), files = (refs || []).filter(x => x.file && !seen.has(String(x.name).toLowerCase()) && seen.add(String(x.name).toLowerCase())), key = files.map(x => x.name + ' ' + x.value).join('\n');
     if (box.dataset.key === key) return;
     box.dataset.key = key;
-    box.innerHTML = files.map(x => '<figure' + (x.file.kind === 'audio' ? ' class="voice"' : '') + ' title="@' + esc(x.name) + '">' + (x.file.kind === 'audio' ? '<audio controls preload="metadata" src="' + esc(x.file.url) + '"></audio>' : x.file.kind === 'video' ? '<video src="' + esc(x.file.url) + '#t=0.1" muted playsinline preload="metadata"></video>' : '<img src="' + esc(x.file.url) + '" alt="@' + esc(x.name) + '" loading="lazy">') + '</figure>').join('');
+    box.innerHTML = files.map(x => '<figure' + (x.file.kind === 'audio' ? ' class="voice"' : '') + ' title="@' + esc(x.name) + '">' + (x.file.kind === 'audio' ? '<audio controls preload="metadata" src="' + esc(x.file.url) + '"></audio>' : x.file.kind === 'document' ? paperLink(x.file) : x.file.kind === 'video' ? '<video src="' + esc(x.file.url) + '#t=0.1" muted playsinline preload="metadata"></video>' : '<img src="' + esc(x.file.url) + '" alt="@' + esc(x.name) + '" loading="lazy">') + '</figure>').join('');
   }
   document.addEventListener('change', e => { if (e.target.id === 'upfile') { upload(e.target.files); e.target.value = ''; } });
   document.addEventListener('click', e => { if (e.target.closest('[data-upload]')) { e.preventDefault(); const f = $('upfile'); if (f) f.click(); } });

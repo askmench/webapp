@@ -42,9 +42,11 @@
   // fit: two side by side, three as one tall and two stacked, four as two rows. More than four show the first four, the
   // last of them counting the rest. A press opens the one pressed, large, with the others of its group a step to either side.
   const voiceBlock = f => '<figure class="media voice"><audio controls preload="metadata" src="' + esc(f.url) + '"></audio>' + (f.says ? '<figcaption>' + esc(f.says) + '</figcaption>' : '') + '</figure>';
+  // a PDF is opened by the browser itself, in a tab of its own
+  const paperLink = f => '<a class="btn small line" href="' + esc(f.url) + '" target="_blank" rel="noopener">' + icon('file') + ' ' + Hx('SayOpenThePDF0e50', "Open the PDF") + '</a>';
   function mediaBlock(all) {
     if (!all || !all.length) return '';
-    const items = all.filter(f => f.kind !== 'audio'), sound = all.filter(f => f.kind === 'audio').map(voiceBlock).join('');      // a voice note plays where it stands
+    const items = all.filter(f => f.kind !== 'audio' && f.kind !== 'document'), sound = all.filter(f => f.kind === 'audio').map(voiceBlock).join('') + all.filter(f => f.kind === 'document').map(f => '<p>' + paperLink(f) + (f.says ? ' ' + esc(f.says) : '') + '</p>').join('');      // a voice note plays where it stands
     if (!items.length) return sound;
     return sound + mediaGrid(items);
   }

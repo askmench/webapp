@@ -13,7 +13,7 @@
      links     [the entity it stands under, the entity, its place, what the link says]: two entities the ledger holds already
                What a link says may begin with an entity: '@@Handle', by the handle it was born with. A fifth, '': the site itself writes it, and not whom `by` names
      changes   { handle, was, now }: words of an entity's name or description that this change of the code makes untrue, said anew where it still says them;
-               { intent, was, now }: the same of an intent the site itself or its owner wrote, such as one of About. `by: ''` where it is what an AI
+               { intent, was, now }: the same of an intent the site itself or its owner wrote, such as one of About. An entity or an intent in one is written with one sign, @Handle or #Hashtag, by what it was born with. `by: ''` where it is what an AI
                is told: written by the site itself until the owner has read it. `to`: the handle or the hashtag it goes by from then on
      his       links the owner has read and said yes to, one by one: written last, in his name whatever `by` says of the rest
      texts     what the site says: { its handle: its words }. Never typed here: `node tools/words.js --write` lays them
@@ -35,9 +35,12 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // Guest Stay (apps/7966811.deposit.js): the card a guest leaves for the deposit, and what is charged of it
-    { handle: 'GuestStayDeposit', name: 'Deposit', cover: 'far fa-credit-card', under: [['GuestStaySteps', 4], ['PrivateValues']], bio: '{A guest} who pays you themselves leaves a card on the page of {Stripe}. Nothing is charged then. Until a week after they leave you can charge it for what is broken or missing, and they read what for. {Guests} of a {channel} are never asked.' },
-    { handle: 'GuestStayCharge', name: 'Charge of a Deposit', cover: 'far fa-credit-card', under: [['PrivateValues']], bio: 'Said of a stay by whoever runs its {space}: how much of the deposit was charged to the card its {guest} left, and what for.' },
+    // a receipt as a PDF (media.js, apps/7703504.js), and icons the pages draw
+    { handle: 'PDFDocument', name: 'PDF', cover: 'far fa-file-pdf', under: [['Media', 4]], bio: 'A PDF, such as the receipt of {an expense}. Each is {an entity} placed here, kept locked: it opens only for those who may read {an intent} that shows it.' },
+    { handle: 'IconCamera', name: 'Camera', cover: 'far fa-camera', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
+    { handle: 'IconScrewdriverWrench', name: 'Screwdriver and Wrench', cover: 'far fa-screwdriver-wrench', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
+    { handle: 'IconPhone', name: 'Phone', cover: 'far fa-phone', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
+    { handle: 'IconShapes', name: 'Shapes', cover: 'far fa-shapes', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
   ],
   /** @type {any[][]} */ links: [
   ],
@@ -87,15 +90,9 @@ module.exports = {
     { intent: 'ThankYouForTheStay', by: 'Genie', was: '@GenieHomeHears thanks thank great lovely amazing wonderful perfect love nice review', now: '@GenieHomeHears thank you, thanks, thank you so much, we loved it, we loved the place, a great stay, wonderful, amazing, perfect, beautiful home, best host, we will be back, a five star review, leave a review, thanks for everything, a wonderful time, a lovely home, what a lovely place, a great time, enjoyed our stay, enjoyed it, had a great stay, great host, very happy, we had fun, it was great, nice place, see you next year, five stars, thanks so much, thanks a lot, for having us, thank you for having us, appreciate, grateful, awesome, fantastic, excellent, cozy, gorgeous, so clean, everything was perfect, recommend you to our friends, hope to come back, loved every minute, your place is gorgeous, a gorgeous place' },
     // (Genie Home ends here)
     { handle: 'GenieAITabsWaitingForYou', to: 'GenieWaiting' }, { handle: 'GenieAITabsHowItWorks', to: 'HowGenieWorks' },      // (their tabs have an address now)
-    // Guest Stay (apps/7966811.deposit.js)
-    { handle: 'UpsellAccount', was: 'The {connection} to {Stripe} the {guests} of {a space} pay into for what they add to their stay.', now: 'The {connection} to {Stripe} the {guests} of {a space} pay into for what they add to their stay, and leave the card for their deposit with.' },
-    { handle: 'JobErasePhotoIDs', was: 'Delete the Photo IDs of {Guests} Who Left', now: 'Delete the Photo IDs and Cards of {Guests} Who Left' },
-    { intent: 'GiveEachGuestAPageOfTheirStay', was: 'signs your {agreement} and shows their ID: whichever of these you ask for.', now: 'signs your {agreement}, shows their ID and leaves a card for the deposit: whichever of these you ask for.' },
-    { intent: 'GiveEachGuestAPageOfTheirStay', was: 'You can have it wait until everything you ask for is done.', now: 'You can have it wait until everything you ask for is done. {Genie AI} tells nobody sooner than their page does.' },
-    { intent: 'GiveEachGuestAPageOfTheirStay', was: '- Whoever runs the {space} turns the pages on and says what is asked.', now: '- The card for the deposit is left on the page of {Stripe}, by {guests} who pay you themselves and by nobody else. Nothing is charged then. Until a week after they leave, whoever runs the {space} can charge it for what is broken or missing, up to the deposit, and the {guest} reads what for. Then it is taken off. The account is chosen in {Upsells}.\n- Whoever runs the {space} turns the pages on and says what is asked.' },
-    { intent: 'DeleteThePhotoIDsOfGuestsWhoLeft', by: '', was: 'Delete the photo IDs of {guests} who left', now: 'Delete the photo IDs of {guests} who left, and take off their cards' },
-    { intent: 'DeleteThePhotoIDsOfGuestsWhoLeft', by: '', was: 'and within the hour where the stay is called off.', now: 'and within the hour where the stay is called off. The card they left for a deposit is taken off at {Stripe} once the page of their stay closes, as many days after they left as @@DaysAGuestPageLasts says.' },
-    { intent: 'LookWhetherGuestsPaidForMore', by: '', was: 'Where nobody was sent to such a page, nothing is asked.', now: 'A card {a guest} left for a deposit is written the same way. Where nobody was sent to such a page, nothing is asked.' },
+    { handle: 'Media', was: 'The kinds of file that can be uploaded: images and videos.', now: 'The kinds of file that can be uploaded: images, videos, sound, and PDFs as receipts.' },
+    { intent: 'DeleteThePhotoIDsOfGuestsWhoLeft', by: '', was: 'as @@DaysAGuestPageLasts says.', now: 'as @DaysAGuestPageLasts says.' },
+    { intent: 'BePaidBackWhatYouPaidForAHome', was: 'a photo of what you bought, or both', now: 'a photo of what you bought, or both, each as a photo or a PDF' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],

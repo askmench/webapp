@@ -67,7 +67,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `social.js` what a member does with one press: like, save, follow, subscribe, mute, block, report.
 - `copies.js` a locked copy of the whole ledger, every night, in the bucket the site keeps its files in: only what came or changed is written, and part of it is read
   back to prove that it opens. A night is kept as long as `@DaysACopyIsKept` says. `tools/restore.js` opens a night and writes it into an empty database.
-- `media.js` photos and videos: checked, stripped, named by their SHA-256, kept in a bucket.
+- `media.js` photos and videos: checked, stripped, named by their SHA-256, kept in a bucket. A receipt may be a PDF: only where the sender says so, and only locked.
 - `pictures.js` the pictures other companies serve (`@PicturesFromElsewhere`), of entities and behind home pages, copied into that bucket.
 - `sharecard.js` how a site shows itself outside its own pages: what a pasted link says, and the site kept on a phone as an app.
 - `mail.js` who an email is from, and how it says it can be stopped.

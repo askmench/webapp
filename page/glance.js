@@ -20,7 +20,7 @@
     const body = rich(r.text, r.known, undefined, undefined, undefined, undefined, r.intent), pic = (r.files || [])[0];
     return '<a class="glhead" href="/@' + esc(r.author.handle) + '">' + avatar(r.author) + '<span><b>' + esc(r.author.name || r.author.handle) + '</b><small>@' + esc(r.author.handle) + ' · ' + ago(r.time) + '</small></span></a>'
       + '<a class="gltitle" href="/' + esc(r.intent) + '"><b>' + esc(r.title) + '</b><small>#' + esc(r.intent) + '</small></a>'
-      + (r.text ? '<p class="glbio">' + body.html + '</p>' : '') + (pic && pic.kind !== 'video' ? '<img class="glpic" src="' + esc(pic.url) + '" alt="" loading="lazy">' : '')
+      + (r.text ? '<p class="glbio">' + body.html + '</p>' : '') + (pic && pic.kind === 'photo' ? '<img class="glpic" src="' + esc(pic.url) + '" alt="" loading="lazy">' : '')
       + (r.starts && r.counts.next ? '<div class="acts gls"><span class="actg">' + seqBtn(r.intent, r.counts.next, r.shape) + '</span></div>' : '') + glGroups(r.groups, k => '/' + esc(r.intent) + '?links=' + encodeURIComponent(k));
   }
   async function glOpen(a) {

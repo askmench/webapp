@@ -41,7 +41,7 @@ const TERMS = {
 };
 // What one entity is called, as the texts write it, where it was born with another name (a name that is its handle spaced out needs no line)
 /** @type {Record<string, string | { born: string, last?: boolean, bare?: boolean }>} */
-const NAMES = { New: 'NewIdea', Editor: 'IdeaEditor', 'Entity Editor': 'SourceEditor', Knowledge: 'KnowledgeSources', 'AI Settings': 'AIUsage', 'Mench for Chrome': 'ChromeExtension', Arbitrage: 'DirectRentals', Mappings: 'Mapping', Read: 'ConnectorRead', 'Read and write': 'ConnectorReadWrite', None: 'ConnectorNone',
+const NAMES = { New: 'NewIdea', 'Guest Stay': 'YourStay', Editor: 'IdeaEditor', 'Entity Editor': 'SourceEditor', Knowledge: 'KnowledgeSources', 'AI Settings': 'AIUsage', 'Mench for Chrome': 'ChromeExtension', Arbitrage: 'DirectRentals', Mappings: 'Mapping', Read: 'ConnectorRead', 'Read and write': 'ConnectorReadWrite', None: 'ConnectorNone',
   Genie: { born: 'GenieAI', bare: true }, Ideation: LAST('SuperpowerOfIdeation'), 'Talk To Genie': 'Genie', PMS: 'PMSApps', Supplies: 'SupplyOrders', 'Texts & Calls': 'PMSTexts', 'Waiting for you': 'GenieAITabsWaitingForYou', Yes: 'YesOrNoYes', No: 'YesOrNoNo',
   Anthropic: 'Claude', Arena: 'ArenaAI', 'Amazon Web Services': 'AWS', Brave: 'BrowsersBrave' };
 

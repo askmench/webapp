@@ -981,7 +981,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const files = [...new Set((Array.isArray(body.files) ? body.files : []).slice(0, 40).map(h => String(h || '').replace(/^@/, '').trim()).filter(h => /^[A-Za-z0-9_.]{1,80}$/.test(h)))];
     if (a.inputs.includes('file')) {
       const need = Math.max(a.required ? 1 : 0, a.min || 0);
-      const real = asSent(files, files.length ? await q(`SELECT u.handle FROM mench.entities u WHERE lower(u.handle) = ANY($1)` + (IS_FILE ? ` AND ${IS_FILE}` : ''), [files.map(h => h.toLowerCase())]) : []);
+      const real = asSent(files, files.length ? await q(`SELECT u.handle FROM mench.entities u WHERE lower(u.handle) = ANY($1)` + (IS_FILE ? ` AND ${IS_FILE()}` : ''), [files.map(h => h.toLowerCase())]) : []);
       if (real.length < files.length) throw new Say(Sx('SayOneOfThosePhotosIsNotOnMenchAnyMoreAddItAgai4oac', "One of those photos is not on {Mench} any more. Add it again"));
       if (real.length < need) throw new Say(need === 1 ? Sx('SayThisStepAsksForAPhotoOrAVideo', "This {step} asks for a photo or a video") : Sx('SayThisStepAsksForAtLeastPhotosOrVideosSoFar3vs3', "This {step} asks for at least {} photos or videos: {} so far", need, real.length));
       files.length = 0; files.push(...real);

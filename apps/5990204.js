@@ -52,7 +52,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     return together(pool, work);
   }
   const IS_OPEN = OPEN.replace('$L', '$2');
-  const kindOf = Object.fromEntries(Object.entries(FILE_KIND).map(([k, id]) => [String(id), k]));      // 4260 → photo
+  const kindOf = id => (Object.entries(FILE_KIND).find(([, x]) => N(x) === N(id)) || ['photo'])[0];      // of @Image, 'photo'
 
   // The app, its list and the apps Drive collects, as the ledger has them now.
   const known = () => made('the entities of Drive', async () => {
@@ -148,7 +148,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
       .map(r => { const a = k.byId.get(N(r.num)); return { id: String(r.id), place: String(r.place), kind: a.key, app: { handle: a.handle, name: a.name, cover: a.cover }, hashtag: r.hashtag, title: r.title || '#' + r.hashtag, at: r.at }; }));      // (place: one written again in place of an older link stands where that one stood)
     if (!one && !made && !onCreds) rows.push(...(await q(`SELECT DISTINCT ON (u.id) u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, f.entity_in AS grp, (SELECT time FROM mench.chains c WHERE c.id = u.id) AS at
         ${FILES} AND ($3::bigint = 0 OR u.id < $3) ORDER BY u.id DESC LIMIT $4`, [me.id, kinds, from, most + 1]))
-      .map(r => ({ id: String(r.id), kind: 'file', file: kindOf[String(r.grp)] || 'photo', handle: r.handle, name: r.name, url: /^https?:\/\/|^\//.test(r.cover) ? r.cover : '', about: r.about, at: r.at })));
+      .map(r => ({ id: String(r.id), kind: 'file', file: kindOf(r.grp), handle: r.handle, name: r.name, url: /^https?:\/\/|^\//.test(r.cover) ? r.cover : '', about: r.about, at: r.at })));
     const place = r => BigInt(r.place || r.id); rows.sort((a, b) => (place(b) > place(a) ? 1 : place(b) < place(a) ? -1 : 0));
     const page = rows.slice(0, most);
     return { ok: true, tab: one ? one.key : onFiles ? 'files' : onCreds ? 'credentials' : made, tabs, total: tabs.reduce((s, t) => s + t.n, 0) - ownForms - (signs ? signs.own : 0) - (N(kept.n) || 0), rows: page, more: page.length && (rows.length > most || (mineToo && own.more)) ? String(place(page[page.length - 1])) : null };

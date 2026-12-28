@@ -396,6 +396,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
         continue;
       }
       if (f.kind === 'audio') { said.push(seen(f, 'voice note')); continue; }
+      if (f.kind === 'document') continue;      // (a PDF is named in the text, and what is in it is not handed on)
       // a video
       const got = await fileOnce('read:' + f.url + ':' + 100 * MB, () => media.read(f.url, 100 * MB));
       if (!got || !got.bytes) { said.push(seen(f, got && got.big ? 'video too large' : 'video not read')); continue; }

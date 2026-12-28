@@ -2,7 +2,7 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* Who: a member who is in a project that has homes, its own or those of a project above it (homes.js). What they fill in: which home it was for, what they already paid themselves, what it was for, and the receipt, a photo of
-   what was bought, or both, sent first as sealed files (each opens only for those who may read the intent that shows it).
+   what was bought, or both, each a photo or a PDF, sent first as sealed files (each opens only for those who may read the intent that shows it).
 
    What it does is not asked: it always moves the next payroll of whoever it is for. What they paid is added to it, and an amount below 0 is taken off, such as an advance they were given.
 
@@ -22,7 +22,7 @@ const PAYS = require('../numbers')({ most: 'LargestExpense', shown: 'ExpensesSho
 /** An amount as somebody types it, with the sign of its currency or without: below 0 where a minus stands before its first digit, in any of the ways one is written @param {any} v @returns {number | null} */
 const typed = v => { const s = String(v ?? '').replace(/[\u2212\u2013\u2014]/g, '-'), n = amountOf(s.replace(/-/g, '')); return n === null ? null : /^[^\d]*-/.test(s) ? -n : n; };
 
-/* `payroll`: 7687070.js; `homes`: homes.js; `asks`: what its form asks, in the words of the tree of intents it is (forms.js, 7703504.forms.js); `kinds`: the entities a receipt stands under (a photo); `files`: which of some entities are files, and where each opens (server.js) */
+/* `payroll`: 7687070.js; `homes`: homes.js; `asks`: what its form asks, in the words of the tree of intents it is (forms.js, 7703504.forms.js); `kinds`: the entities a receipt stands under (a photo, a PDF); `files`: which of some entities are files, and where each opens (server.js) */
 module.exports = ({ q, pub, payroll, homes, kinds = async () => [IMAGE], files = async () => new Map(), asks = async () => undefined, log = () => {} }) => {
   const Say = pub.Say, known = async () => { const k = await payroll.ids(); return payroll.ready(k) && k.PayrollExpense && k.PayrollAdjustment ? k : null; };
   const notYet = () => new Say(Sx('SayReimbursementsAreNotReadyOnThisSiteYet', "{Reimbursements} are not ready on this {site} yet"));

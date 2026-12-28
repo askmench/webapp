@@ -177,7 +177,7 @@ const GRANTED = (alias, who) => { const w = typeof who === 'string' && /^[$:]\w/
 const webPages = require('./webpages')({ q, born, freeHandle });
 const FILE_SEEN = (a, mine) => { const w = Number(mine) || 0, lim = `'{${LIMITS.join(',')}}'::bigint[]`;
   const shown = `EXISTS (SELECT 1 FROM mench.links fs JOIN mench.intents p ON p.id = fs.intent_in WHERE fs.entity_in = ${a}.id AND fs.entity_out IS NULL AND fs.intent_out IS NULL AND (${OPEN.replace('$L', lim)}${w ? ` OR p.creator = ${w} OR ${GRANTED('p', w)}` : ''}) OFFSET 0)`;
-  return `((coalesce(${a}.cover, '') !~ '^(https?:/)?/' OR ${a}.creator = ${w} OR NOT ${IS_FILE.replace(/\bu\.id\b/g, a + '.id')}
+  return `((coalesce(${a}.cover, '') !~ '^(https?:/)?/' OR ${a}.creator = ${w} OR NOT ${IS_FILE().replace(/\bu\.id\b/g, a + '.id')}
     OR ${shown}) AND ${webPages.SEEN(a, w, shown)})`; };
 const fileShut = async (id, me) => !opensAny(me) && !(await mench.entities(q, { id, if: FILE_SEEN('u', me ? me.id : 0) }, '1')).length;      // a file, or a page an AI model looked up, that this reader may not see
 const mayBeShut = u => /^(https?:\/)?\//.test(u.cover || '') || /^https?:\/\//.test(u.bio || '');      // whether an entity can be one of those: every other is seen by everybody
@@ -1746,7 +1746,7 @@ const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contac
   menu: { type: async () => born.idOf(q, 'DataMenuApps'), of: (run, me, u) => siteMenuSaid(me, u) } });      // dynamic profiles: the fields the ledger asks of an entity (a member's contact and the old service secrets are shown, never changed)
 // What takes its name from an entity, and what says it: whoever renames it is shown them, and changes them with it
 const related = require('./related')({ q, pool, pub, home: HOME.id, realPeople, hidden: async l => { await privateFields(); return hiddenValue(l); }, log: m => console.log('[related] ' + m),
-  saying: birth => (saidOf().get(birth) || { n: 0 }).n, saidAs: birth => [...(saidOf().get(birth) || { keys: [] }).keys], file: () => IS_FILE });
+  saying: birth => (saidOf().get(birth) || { n: 0 }).n, saidAs: birth => [...(saidOf().get(birth) || { keys: [] }).keys], file: () => IS_FILE() });
 // the entities the texts of the site say, by birth: in how many texts, and what each is called there (terms.js)
 function saidOf() {
   if (SAYS.said) return SAYS.said;
@@ -2193,8 +2193,9 @@ const mayUpload = often(() => MAY.files);                               // files
 // address, and its description says what the file is, down to the SHA-256 of its bytes. An intent shows a file by
 // referencing that entity, never by holding the file's address. The same bytes sent again, by anyone, are the same entity:
 // the file's name is its hash, so its address is the same, and the entity with that cover is found instead of written.
-const FILE_KIND = { photo: ID.IMAGE, video: ID.VIDEO, audio: ID.AUDIO };   // @Image, @Video and @Audio (a voice note)
-const kindOfFile = k => Number(k) === FILE_KIND.video ? 'video' : Number(k) === FILE_KIND.audio ? 'audio' : 'photo';
+const FILE_KIND = { photo: ID.IMAGE, video: ID.VIDEO, audio: ID.AUDIO };   // @Image, @Video and @Audio (a voice note), and `document`, a PDF (@PDFDocument), found by the handle it was born with
+const knowFiles = async () => { const id = Number(await born.idOf(q, 'PDFDocument').catch(() => 0)); if (id) FILE_KIND.document = id; };
+const kindOfFile = k => (Object.entries(FILE_KIND).find(([, id]) => id === Number(k)) || ['photo'])[0];
 // Agreements (apps/7660434.js): the form that asks for a signature, and the signatures an intent collected, for who wrote it or
 // administers it
 const agreements = require('./apps/7660434')({ pool, q, pub, LIMITS, OPEN, GRANTED, TITLE, manages: async (me, p) => !!(await tasks.adminOf(me, p).catch(() => false)), walkOf: (site, tag, who) => api.discover(site, tag, who), drive: () => drive, log: m => console.log(m) });
@@ -2218,7 +2219,7 @@ const distillApp = require('./apps/7694817')({ pool, q, pub, ai: { aside: (...a)
 const toList = require('./tolist')({ q, pool, born, spaces, reach, Say: pub.Say, home: HOME.id, letter: mail.letter, members, as: asApp, log: m => console.log(m), stopping: () => !!stopping.at, wait: Number(standIn('LIST_WAIT_MS')) || undefined, pace: standIn('LIST_PACE_MS') ? { email: Number(standIn('LIST_PACE_MS')), text: Number(standIn('LIST_PACE_MS')) } : undefined,
   audience: async (me, id) => { const [n] = await mench.entities(q, { id }, 'id, creator'); return n && (await reach.mayWrite(me))(n) ? [...await reach.standsFor(n.id)].filter(x => x !== Number(n.id)) : null; },
   intentOf: (me, id) => reader.run({ me }, async () => { const [r] = await mench.intents(q, { id }, 'id, hashtag, body, creator'), [c] = await present([r], { embeds: 'page' }), plain = t => String(t || '').replace(/\u200b/g, '');
-    return { hashtag: c.hashtag, title: plain(c.title), words: ownWords(plain(c.text)), photos: c.files.filter(f => f.kind !== 'video' && /^https:/.test(f.url)).slice(0, 12).map(f => f.url), on: (c.embeds || []).filter(x => !x.closed && x.title).slice(0, 40).map(x => ({ title: plain(x.title), hashtag: x.hashtag })), limited: !!c.secret }; }),
+    return { hashtag: c.hashtag, title: plain(c.title), words: ownWords(plain(c.text)), photos: c.files.filter(f => f.kind === 'photo' && /^https:/.test(f.url)).slice(0, 12).map(f => f.url), on: (c.embeds || []).filter(x => !x.closed && x.title).slice(0, 40).map(x => ({ title: plain(x.title), hashtag: x.hashtag })), limited: !!c.secret }; }),
   quiet: () => Object.fromEntries([[UNTIL_BACK, 0], ...[...snoozes()].map(([id, months]) => [id, months * 30.44])]), tidy: (field, v) => field === PHONE ? siteKey.phone(v) : siteKey.email(v),
   me: memberAs,
   site: async id => { const s = (await loadSites().catch(() => [])).find(x => Number(x.id) === Number(id)); return s ? siteFor({ headers: { host: hostsOf(s)[0] } }) : null; },
@@ -2260,9 +2261,9 @@ function mayKeepData(id, kept = false, now = Date.now()) {      // kept: one was
 // Drive (apps/5990204.js): a member's files and the sheets, documents and presentations they opened of an intent
 const maySheet = async (me, p) => !!me && !!p && (Number(p.creator) === me.id || readsPrivate(me) || !!(await tasks.adminOf(me, p).catch(() => false)));      // whose sheet a member may open: of an intent they wrote or administer, and any for whoever may read private values
 const drive = require('./apps/5990204')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_KIND, TITLE, credentials: async me => (await vaultList(me)).total, data: (me, before, n) => myData.files(me, before, n), agreements: (me, o) => agreements.folder(me, o), created: (me, before, n, only) => createdBy(me, before, n, { only, noFiles: true }), START: T.startEntity, maySheet, log: m => console.log(m) });
-const IS_FILE = `EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.entity_out = u.id AND k.type = ${pub.INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL)`;
+const IS_FILE = () => `EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.entity_out = u.id AND k.type = ${pub.INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL)`;
 const { createdBy } = require('./apps/5736954')({ IS_FILE, ownWords, q });      // Recently Created
-const discover = require('./apps/44328')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE: () => IS_FILE, noise, perStart: () => born.idOf(q, 'ViewPerStart'), sign: () => agreements.formId(), signature: body => agreements.compose(body), onSale: (run, root, id) => invoices.onSale(run, root, id) });      // walking a tree: start, next, skip, choose; once, or once per start
+const discover = require('./apps/44328')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE, noise, perStart: () => born.idOf(q, 'ViewPerStart'), sign: () => agreements.formId(), signature: body => agreements.compose(body), onSale: (run, root, id) => invoices.onSale(run, root, id) });      // walking a tree: start, next, skip, choose; once, or once per start
 // the task manager: tasks are intents that reference @todo, their states links of the four types under @TaskStatus
 // (apps/3897375.js) AI Usage over a stretch of time: a member's own numbers, added up over the range the page asks for by their
 // own clock. The choices are the ledger's (@TimeRange, ranges.js), and the page is answered with them, so it writes none of them
@@ -2486,7 +2487,7 @@ const taskMapper = require('./apps/7691979')({ q, portfolio, tasks });
 // Payroll (apps/7687070.js): the payrolls of a company, from what its people did and what was logged and approved. `accounts`: which of some entities have an account
 const payroll = require('./apps/7687070')({ q, pool, pub, spacesApp, portfolio, idsOf: born.idsOf, OPEN, LIMITS, GRANTED, present, tasks, accounts: async ids => new Set(ids.length ? (await mench.links(q, { type: pub.INCLUDE, entity_in: await members(), entity_out: ids, alone: true }, 'DISTINCT entity_out AS id')).map(r => Number(r.id)) : []), log: m => console.log(m) });
 const homes = require('./homes')({ q, around: me => pms.around(me), choices: (...a) => portfolio.genieChoices(...a) });      // the homes a form may ask a member for (Supplies, Expenses)
-const expenses = require('./apps/7703504')({ q, pub, payroll, homes, asks: me => forms.says(me, 'Expenses'), kinds: async () => [FILE_KIND.photo], files: ids => filesAmong(ids), log: m => console.log(m) });      // Expenses
+const expenses = require('./apps/7703504')({ q, pub, payroll, homes, asks: me => forms.says(me, 'Expenses'), kinds: async () => [FILE_KIND.photo, FILE_KIND.document].filter(Boolean), files: ids => filesAmong(ids), log: m => console.log(m) });      // Expenses
 const directRentals = require('./apps/7816010')({ q, pool, pub, portfolio, born });      // Arbitrage
 // what each currency is worth in US dollars, read once every few hours (rates.js, @JobExchangeRates), and Financials, which adds up by it
 const ratesOf = require('./rates'), rates = ratesOf({ q, pool, site: () => HOME.id, by: () => born.idOf(q, 'Financials'), moved: () => { beat.at = 0; return pulse(); }, turn: () => jobs.turn('JobExchangeRates'), ...(process.env.RATES_BASE ? { ask: require('./apps/3900164.said').stoodIn(process.env.RATES_BASE) } : {}) });
@@ -2498,7 +2499,7 @@ const mapping = require('./apps/3900242')({ q, pool, pub, portfolio, born });   
 const listingEditor = require('./apps/3900242.editor')({ q, pub, pms, portfolio, born });      // Editor, a tab of Listings: many listings changed at once, at their PMS
 // The apps that have no code of their own: what each shows is said by an intent on the ledger (saidapp.js), Supplies among them. An intent written with one is written as any other: what it sets off follows
 const saidApps = require('./saidapp')({ q, born, pub, spacesApp, homes, present, marksOf: ids => discover.marksOf(ids), CARD, LIMITS, OPEN, GRANTED, seen: (a, mine) => FILE_SEEN(a, mine), reads: (row, me) => bodyFor(row, me), write: (site, me, text, guest) => (guest ? writeAsGuest(site, me, text) : writeIntent(site, me, { text }, { formed: true })),
-  change: (site, me, id, text) => pub.publish(pool, q, { site, me, text, edit: id, trusted: true }), source: (...a) => api.sourceRead(...a), files: ids => filesAmong(ids), IS_FILE: () => IS_FILE,
+  change: (site, me, id, text) => pub.publish(pool, q, { site, me, text, edit: id, trusted: true }), source: (...a) => api.sourceRead(...a), files: ids => filesAmong(ids), IS_FILE,
   placeOf: (b, handle) => (hasPage(b) ? placeOf(b, x => (x === b ? handle : ((legendHeld.data || {}).words || {})[x] ? legendHeld.data.words[x].handle : x)) : ''), apps: APPS_HOME, byWhom, moved: () => kept.forget('the legend'), log: m => console.log(m) });
 // The forms of all apps, each a tree of intents: filled in on the page of its app, or walked on Mench and sent at its end (forms.js)
 const forms = require('./forms')({ q, born, said: saidApps, byWhom, ...require('./formlists')({ q, mench, spacesApp, payroll, inventory: { page: me => inventory.page(me), asked: (...a) => inventory.asked(...a) }, reserve: { form: me => reserve.form(me) }, rebook: { mine: me => rebook.mine(me) }, calEvents, models: async me => (await ai.agents.page(HOME, me)).choices || [], tasks: me => tasks.list(HOME, me), portfolio }), wordOf: b => ((((legendHeld.data || {}).words || {})[b.toLowerCase()]) || { name: b }).name, placeOf: b => (hasPage(b.toLowerCase()) ? placeOf(b.toLowerCase(), x => (((legendHeld.data || {}).words || {})[x] || { handle: x }).handle) : '') });
@@ -2578,7 +2579,7 @@ const models = require('./apps/3895802')({ q, pool, keys, ai, Say: pub.Say, log:
 const sizeSaid = b => b >= 1048576 ? Sx('SayMB2heh', "{} MB", (b / 1048576).toFixed(1)) : Sx('SayKB6buq', "{} KB", Math.max(1, Math.round(b / 1024)));
 async function fileEntity(site, me, kept) {
   return together(pool, async run => {                       // (two people who send the same file at once still make one entity)
-    const [had] = await mench.entities(run, { cover: kept.url, if: IS_FILE }, 'u.id, u.handle', 'u.id', 1);
+    const [had] = await mench.entities(run, { cover: kept.url, if: IS_FILE() }, 'u.id, u.handle', 'u.id', 1);
     if (had) return { id: Number(had.id), handle: had.handle, created: false };
     const [group] = await mench.entities(run, { id: FILE_KIND[kept.kind] }, 'handle, name');
     if (!group) throw new Error('the ledger has no entity ' + FILE_KIND[kept.kind]);
@@ -2606,7 +2607,7 @@ Object.assign(api, require('./apps/5736774')({ context: contextApp, CARD, COUNTS
 Object.assign(api, require('./apps/3895642')({ T, ai, followTypes, members, q, social }));      // Who to Follow
 // A file's address as a page reads it: an encrypted one (a file of a limited intent) is read from the site the reader is on (its address on the ledger names
 // the site it was sent from), so a member's own sign-in comes with the request.
-const SEALED_FILE = /^https:\/\/[^/]+(\/[A-Za-z0-9_-]+\/s[0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg))$/;
+const SEALED_FILE = /^https:\/\/[^/]+(\/[A-Za-z0-9_-]+\/s[0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg|pdf))$/;
 const fileUrl = url => { const m = SEALED_FILE.exec(String(url || '')); return m ? m[1] : url; };
 async function filesAmong(ids) {
   const out = new Map();
@@ -2852,9 +2853,10 @@ async function start() {
     // every instruction the site works by, read once and kept in memory, and again every five minutes (skills.js)
     await engine.start({ q, pub, by: byWhom, log: line => console.log('[skills] ' + line) }).then(r => console.log('[skills] ' + r.held + ' of the ' + r.of + ' skills the site works by are in memory, and ' + r.more + ' more' + (r.missing.length ? '; not on the ledger yet: ' + r.missing.map(k => '#' + k).join(', ') : '')), failed('skills', 'not read: '));
     await settleBirths().catch(failed('merge', 'the births merged entities answer to were not read: '));      // which entity each birth the code knows is now, merges followed, before anything is looked for by its birth
+    await knowFiles();                                         // which entity a PDF stands under, before anybody is shown one
     // what the code needs and the ledger never held (tray.js), written once: the entities, then the texts, then the skills, which reference them
     let laid = null; const lay = async () => { laid = terms.through(tray, await meant(terms.keysIn(JSON.stringify(tray))).catch(() => ({})));      // (a term in it is said as its entity is called today)
-      await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, entities: laid.entities, links: laid.links, changes: laid.changes.filter(c => c.handle), log: line => console.log('[registry] ' + line) }).then(made => { if (made.entities || made.links || made.changes) { console.log('[registry] ' + made.entities + ' entities and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); kept.forget('the sites'); beat.at = 0; } }, failed('registry', 'nothing was written: ')); };
+      await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, entities: laid.entities, links: laid.links, changes: laid.changes.filter(c => c.handle), log: line => console.log('[registry] ' + line) }).then(made => { if (made.entities || made.links || made.changes) { console.log('[registry] ' + made.entities + ' entities and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); kept.forget('the sites'); beat.at = 0; } }, failed('registry', 'nothing was written: ')); await knowFiles(); };
     // what a link says by naming an entity (named.js): held before anybody can write one, and where the ledger lacks one, what is laid is written first
     await linksSay.look(q).catch(failed('named', 'what links say was not read: ')); if (linksSay.state().missing.length) { await lay(); kept.forget(); await linksSay.look(q).catch(failed('named', 'what links say was not read: ')); }
     { const n = linksSay.state(); console.log('[named] ' + n.held + ' of the ' + n.asked + ' entities links say something by are read' + (n.missing.length ? '; not on the ledger: @' + n.missing.join(', @') : '')); }
@@ -3708,7 +3710,7 @@ const serve = async (req, res) => {
       // a sealed file: opened for who sent it, and for whoever may read an intent that shows it or an entity that wears it as its picture
       const name = mediaName, me = pool && /mench_session=/.test(req.headers.cookie || '') ? await session.who(req, site) : null, mine = me ? me.id : 0;
       const no = (code, say) => { res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end(say); };
-      const [f] = await mench.entities(q, { if: `u.cover LIKE '%/' || :name AND ${IS_FILE}`, given: { name } }, 'u.id, u.handle, u.creator', '', 1);
+      const [f] = await mench.entities(q, { if: `u.cover LIKE '%/' || :name AND ${IS_FILE()}`, given: { name } }, 'u.id, u.handle, u.creator', '', 1);
       const may = f && ((mine && Number(f.creator) === mine) || (await q(`SELECT 1 FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL
         AND (${OPEN.replace('$L', '$3')} OR ($2 > 0 AND (p.creator = $2 OR ${GRANTED('p', '$2')}))) LIMIT 1`, [f.id, mine, LIMITS])).length > 0 || (await mench.entities(q, { if: 'lower(cover) = lower(:handle)', given: { handle: '@' + f.handle } }, '1', '', 1)).length > 0);
       const kept = !may && !!me && /\.(zip|json)$/.test(name) && await myData.fileMay(me, name);      // the file of an import (apps/7663199.js): its member's alone
@@ -3763,8 +3765,8 @@ const serve = async (req, res) => {
           // ?sealed=1: a file sent in a message, kept sealed (see media.takeSealed)
           const at = 'https://' + site.host + await pathOf('Media'), sealing = u.searchParams.get('sealed') === '1' ? { name: sha => siteKey.fileName(keyring, sha), key: name => siteKey.fileKey(keyring, name) } : null;
           if (sealing) await keys();
-          const voice = u.searchParams.get('voice') === '1';      // a recording made in the page: kept and served as sound
-          const kept = sealing ? await media.takeSealed(req, at, sealing, voice) : await media.take(req, at, voice), as = await fileEntity(site, me, kept);
+          const voice = u.searchParams.get('voice') === '1', paper = !!FILE_KIND.document && u.searchParams.get('paper') === '1';      // a recording made in the page: kept and served as sound; and a receipt, which may be a PDF: only ever sealed
+          const kept = sealing ? await media.takeSealed(req, at, sealing, voice, paper) : await media.take(req, at, voice), as = await fileEntity(site, me, kept);
           if (as.created) { beat.at = 0; countAnew(me); }
           console.log('[media] member ' + me.id + ' sent a ' + kept.kind + ' of ' + kept.bytes + ' bytes: ' + kept.name + (as.created ? ', written as entity ' + as.id : ', which is entity ' + as.id + ' already'));
           return json(res, 200, { ok: true, handle: as.handle, created: as.created, url: fileUrl(kept.url), kind: kept.kind, bytes: kept.bytes, sealed: kept.sealed || undefined });

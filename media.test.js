@@ -91,6 +91,14 @@ const req = (body, headers = {}) => Object.assign(Readable.from([body]), { heade
   ok('an export is never kept unsealed', await turned(() => media.takeData(req(zip), 'https://site.test/uploads', null)));
   ok('and what takes a photo or a video takes no export', await turned(() => media.take(req(zip), 'https://site.test/uploads')) && await turned(() => media.takeSealed(req(zip), 'https://site.test/uploads', sealing)) && await turned(() => media.takeBytes(zip, 'https://site.test/uploads')));
   ok('its name is a sealed file\'s, never an open one\'s', media.SEALED_NAME.test(kept.name) && !media.NAME.test(kept.name.slice(1)) && await media.where(kept.name.slice(1)) === null);
+  // A receipt may be a PDF: only where the sender says so, only sealed, and never opened here
+  const at = 'https://site.test/uploads', pdf = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.from('a receipt made up for this test, ' + 'x'.repeat(4000))]), paper = await media.takeSealed(req(pdf), at, sealing, false, true);
+  ok('a PDF is kept sealed, as a document', paper.kind === 'document' && paper.type === 'application/pdf' && paper.sealed === true && /^s[0-9a-f]{64}\.pdf$/.test(paper.name) && !fs.readFileSync(path.join(dir, paper.name)).includes('a receipt made up'));
+  const read = await media.openSealedFile(paper.name, '', sealing.key), all = []; for await (const c of read.stream) all.push(c);
+  ok('and it opens as it came', Buffer.concat(all).equals(pdf) && read.type === 'application/pdf');
+  ok('nothing else takes one', await turned(() => media.takeSealed(req(pdf), at, sealing)) && await turned(() => media.take(req(pdf), at)) && await turned(() => media.takeBytes(pdf, at)) && await turned(() => media.takeBytes(pdf, at, sealing)) && await turned(() => media.takeData(req(pdf), at, sealing)));
+  ok('where one may be sent a photo may be too, and a page or an export may not', (await media.takeSealed(req(jpeg), at, sealing, false, true)).kind === 'photo' && await turned(() => media.takeSealed(req(Buffer.from('<!doctype html><html>' + 'x'.repeat(60))), at, sealing, false, true)) && await turned(() => media.takeSealed(req(zip), at, sealing, false, true)));
+  ok('it is found by its name where it is erased, and lies nowhere open', media.namesIn('A receipt\nhttps://site.test/uploads/' + paper.name).includes(paper.name) && !media.NAME.test(paper.name.slice(1)) && await media.where(paper.name.slice(1)) === null);
   }
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(n + ' media checks passed');

@@ -22,13 +22,15 @@ const VOICE = { webm: 'weba', mp4: 'm4a', mov: 'm4a' };
 // where the sender says that is what it is (takeData), kept only sealed, and never shown in an intent: nothing that takes a
 // photo or a video takes one of these.
 const DATA = { zip: ['data', 'application/zip'], json: ['data', 'application/json'] };
-const kindOf = ext => KINDS[ext] || DATA[ext];
+// A document: the receipt of an expense, as a PDF. Taken only where the sender says that it may be one (takeSealed), and kept only sealed. Nothing here opens it or draws it: the browser of whoever may read it does.
+const PAPER = { pdf: ['document', 'application/pdf'] };
+const kindOf = ext => KINDS[ext] || DATA[ext] || PAPER[ext], limitOf = ext => LIMIT[PAPER[ext] ? 'photo' : KINDS[ext][0]];
 // what such a file is, by its first bytes: a .zip opens with PK and a .json with a bracket or a brace
 const sniffData = b => (b.length >= 4 && b.readUInt32BE(0) === 0x504B0304 ? 'zip' : /^[\[{]/.test(b.toString('utf8', 0, Math.min(b.length, 64)).replace(/^\ufeff/, '').trimStart()) ? 'json' : null);
 const NAME = /^[0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg)$/;
-const SEALED_NAME = /^s([0-9a-f]{64})\.(jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg|zip|json)$/;          // a sealed file: "s", a keyed fingerprint of its hash, its kind
+const SEALED_NAME = /^s([0-9a-f]{64})\.(jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg|zip|json|pdf)$/;          // a sealed file: "s", a keyed fingerprint of its hash, its kind
 // The names of the files kept here that a text shows: the address of a photo, of a video, of an import
-const namesIn = text => [...new Set([...String(text || '').matchAll(/(?<![0-9a-z])s?[0-9a-f]{64}\.(?:jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg|zip|json)(?![0-9a-z])/g)].map(m => m[0]))];
+const namesIn = text => [...new Set([...String(text || '').matchAll(/(?<![0-9a-z])s?[0-9a-f]{64}\.(?:jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg|zip|json|pdf)(?![0-9a-z])/g)].map(m => m[0]))];
 
 class Refuse extends Error { constructor(say, status = 400) { super(say); this.say = say; this.status = status; } }
 
@@ -155,7 +157,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
   const opened = () => { const s = at(); return s && openOf === s.bucket + '\n' + s.region ? open : null; };
 
   // The body of a request, written to a file of its own while it is hashed, and stopped the moment it is too large.
-  function receive(req, voice, data) {
+  function receive(req, voice, data, paper) {
     return new Promise((resolve, reject) => {
       const tmp = path.join(os.tmpdir(), 'mench-up-' + crypto.randomBytes(12).toString('hex')), file = fs.createWriteStream(tmp, { mode: 0o600 });
       let size = 0, ext = null, limit = data ? LIMIT.data : LIMIT.video, head = Buffer.alloc(0), done = false;
@@ -172,14 +174,14 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
             ext = sniffData(head);
             if (!ext) return fail(new Refuse(Sx('SayThatIsNotAFileAnAIServiceExportsAZipOrAJson3ep3', "That is not a file an AI service exports: a .zip or a .json")));
           } else if (head.length >= 12) {
-            ext = sniff(head);
+            ext = paper && head.toString('latin1', 0, 5) === '%PDF-' ? 'pdf' : sniff(head);
             if (voice) { ext = VOICE[ext] || ext; if (!ext || !KINDS[ext] || KINDS[ext][0] !== 'audio') return fail(new Refuse(Sx('SayThatIsNotAVoiceNoteThisSiteTakes', "That is not a voice note this {site} takes"))); }
             if (ext === 'heic') return fail(new Refuse(Sx('SayThatIsAHEICOrAVIFPictureWhichBrowsersDoNotSh02r9', "That is a HEIC or AVIF picture, which browsers do not show. Send it as a JPEG")));
             if (!ext) return fail(new Refuse(Sx('SayThatIsNotAPhotoOrAVideoThisSiteTakesJPEGPNGG4ff2', "That is not a photo or a video this {site} takes: JPEG, PNG, GIF, WebP, MP4, MOV or WebM")));
-            limit = LIMIT[KINDS[ext][0]];
+            limit = limitOf(ext);
           }
         }
-        if (size > limit) return fail(new Refuse(data ? Sx('SayThatFileIsTooLargeToKeepUpToMBAreKept83pb', "That file is too large to keep: up to {} MB are kept", (limit / MB)) : Sx('SayThatFileIsTooLargeACanBeUpToMB09tj', "That file is too large: a {} can be up to {} MB", (KINDS[ext || 'mp4'][0]), (limit / MB)), 413));
+        if (size > limit) return fail(new Refuse(data ? Sx('SayThatFileIsTooLargeToKeepUpToMBAreKept83pb', "That file is too large to keep: up to {} MB are kept", (limit / MB)) : Sx('SayThatFileIsTooLargeACanBeUpToMB09tj', "That file is too large: a {} can be up to {} MB", (kindOf(ext || 'mp4')[0]), (limit / MB)), 413));
         if (!file.write(d)) { req.pause(); file.once('drain', () => req.resume()); }
       });
       req.on('error', fail); file.on('error', fail);
@@ -224,10 +226,10 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
   }
   // A file sent sealed (a photo or a video in a message): cleaned the same way, then sealed before it is kept, and named by a
   // fingerprint that says nothing about it (seal.js, fileName and fileKey). Only the server opens it, for a member who may
-  // read an intent that shows it.
-  async function takeSealed(req, base, sealing, voice) {
+  // read an intent that shows it. `paper`: it may be a PDF as well.
+  async function takeSealed(req, base, sealing, voice, paper) {
     if (!isOn()) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
-    return store(await receive(req, voice), base, sealing);
+    return store(await receive(req, voice, false, paper), base, sealing);
   }
   // The file of an import, sent as the body of a request: kept sealed or not at all, and named by a fingerprint that says
   // nothing about it. Only the server opens it, for the member whose import it is (apps/7663199.js, fileMay).
