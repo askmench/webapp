@@ -33,7 +33,7 @@ const ledgerOrder = require('./ledgerorder');      // the one order of a list on
 const born = require('./born'), { made } = require('./memory');
 const { onList, onLists } = require('./listed');      // what is said of an entity and of an intent, by the entities that say it
 const standing = require('./bookings'), onLedger = require('./entities');                // where a booking stands and how a listing is built, by what the ledger says of a PMS's words
-const { means } = require('./theirwords');
+const theirWords = require('./theirwords'), { means } = theirWords;
 const spaces = require('./spaces');                      // which entities are spaces
 const sitekey = require('./sitekey');                    // the plain form of a phone number
 const { joined } = require('./apps/3900242');                 // which of the things that are tied belong together
@@ -59,7 +59,7 @@ const PEOPLE = ['Guests', 'TeamUsers', 'HomeOwners'];
 const SECTIONS = {
   listings: { kinds: ['Listings'], choices: ['ListingTags', 'ListingType', 'Channels', 'PropertyType', 'RoomType'],      // (the room type: whether a channel that takes only some of them takes the listing)
     fields: ['Nickname', 'Title', 'Picture', 'Address', 'Street', 'City', 'State', 'Country', 'Bedrooms', 'Bathrooms', 'Accommodates', 'Active', 'Listed', 'BasePrice', 'Currency', 'AirbnbLink', 'BookingLink', 'VrboLink', 'CreatedAt', 'ChannelStatus',
-      'Timezone', 'LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration', 'CalendarBlocks', 'DeletedAt'] },      // the clock it goes by; licensing; the nights its calendar is blocked; and when its PMS was found to have deleted it
+      'Timezone', 'LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration', 'CityLicenseState', 'CityLicenseUntil', 'CityLicenseHolder', 'CalendarBlocks', 'DeletedAt'] },      // the clock it goes by; licensing; the nights its calendar is blocked; and when its PMS was found to have deleted it
   people: { kinds: PEOPLE, choices: [], fields: ['FullName', 'Email', 'Phone', 'Picture', 'City', 'Country', 'Company', 'JobTitle', 'BusinessName', 'DeletedAt'] },
   bookings: { kinds: ['Reservations'], choices: ['ReservationStatus', 'Channels'],
     fields: ['ConfirmationCode', 'GuestName', 'CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount', 'Subtotal', 'TotalTaxes', 'AccommodationFare', 'CleaningFare', 'TotalPaid', 'HostPayout', 'OwnerRevenue', 'Currency', 'BookedAt', 'ConfirmedAt', 'CanceledAt', 'HostServiceFee', 'TotalRefunded', 'Source', 'DeletedAt'] },
@@ -1624,22 +1624,25 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   const LIC_PMS = ['LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration'];
   const licPms = (o, us) => { const x = [o, ...us].find(u => LIC_PMS.some(k => u.f[k])); if (!x) return null; const f = x.f;
     return { number: f.LicenseNumber || '', booking: f.BookingLicenseNumber || '', reg: f.BookingRegistration || '', expires: day(f.BookingLicenseExpires) || '', holder: f.BookingLicenseHolder || '', exempt: f.BookingLicenseExempt || '',
-      airbnb: String(f.AirbnbRegistration || '').split('\n').map(x => x.trim()).filter(Boolean) }; };
+      airbnb: String(f.AirbnbRegistration || '').split('\n').map(x => x.trim()).filter(Boolean),
+      // what the city's own list says of that number, where one is connected (3900164.said.js), and whether it means that the license stands (theirwords.js): one that waits, was cancelled or is not on it does not
+      city: f.CityLicenseState ? { state: f.CityLicenseState, until: day(f.CityLicenseUntil) || '', holder: f.CityLicenseHolder || '', stands: !theirWords.wordsOf('stands').length || means('stands', f.CityLicenseState, true) } : undefined }; };
   const bare = v => low(v).replace(/[^a-z0-9]/g, '');
   // the team entity or home owner whose name is the one the PMS gives (its words, in any order and case): one alone, or none
   const holderNamed = (st, name) => { const want = words(name).sort().join(' '); if (!want) return null;
     const hits = [...st.objs.values()].filter(p => (p.kind === 'TeamUsers' || p.kind === 'HomeOwners') && words(p.f.FullName || p.f.BusinessName || '').sort().join(' ') === want);
     return hits.length === 1 ? hits[0] : hits.find(p => p.kind === 'HomeOwners') || hits[0] || null; };
   // The license, as the PMS holds it: its local number (the one Booking.com was given, else the PMS's own, the other kept when
-  // they differ), its provincial registration, Booking.com's expiry, and who holds it. null where the PMS holds no number.
+  // they differ), its provincial registration, when it ends (as the city says, else as Booking.com was told), and who holds it. null where the PMS holds no number.
   const licOf = (st, g) => { if (!g) return null; const local = g.booking || g.number, fed = g.reg; if (!local && !fed) return null;
-    const p = g.holder ? holderNamed(st, g.holder) : null;
-    return { local, also: g.booking && g.number && bare(g.booking) !== bare(g.number) ? g.number : '', fed, localExp: g.expires,
-      holder: p ? { h: p.handle, name: p.f.FullName || p.f.BusinessName || '@' + p.handle, kind: p.kind, email: p.f.Email || '', phone: p.f.Phone || '' } : g.holder ? { h: '', name: g.holder, kind: '' } : null }; };
+    const named = g.holder || (g.city && g.city.holder) || '', p = named ? holderNamed(st, named) : null;      // (the city names whoever holds it, where the PMS does not)
+    return { local, also: g.booking && g.number && bare(g.booking) !== bare(g.number) ? g.number : '', fed, localExp: (g.city && g.city.until) || g.expires, city: g.city,
+      holder: p ? { h: p.handle, name: p.f.FullName || p.f.BusinessName || '@' + p.handle, kind: p.kind, email: p.f.Email || '', phone: p.f.Phone || '' } : named ? { h: '', name: named, kind: '' } : null }; };
   const licState = (t, g, today) => {
     if (!t) return g && g.exempt ? 'exempt' : 'none';
     const d = t.localExp, gone = warns.past(d, today);
-    return gone === null ? 'ok' : gone > 0 ? 'expired' : warns.of('Licenses').says({ left: -gone }).includes('renew') ? 'soon' : 'ok';
+    if (gone !== null && gone > 0) return 'expired'; if (t.city && !t.city.stands) return 'cityno';      // (what the city says goes before a day it may still have)
+    return gone !== null && warns.of('Licenses').says({ left: -gone }).includes('renew') ? 'soon' : 'ok';
   };
   // where each listing's license comes from: the first connection that brought it in and reads licenses, else the first that
   // brought it in (its licenses not read). Map(listing id → connection) and the connections, as apps/3900164.js licensing gives them.
@@ -1659,7 +1662,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     // each listing's page at its PMS, where a member changes its license
     const pages = new Map();
     if (licensing) for (const c of src.conns.filter(x => x.page)) { const objs = counted$.filter(o => src.of.get(o.id) === c).map(o => o.id); if (objs.length) for (const [k, v] of await licensing.pages(me, c.id, objs).catch(() => new Map())) pages.set(k, v); }
-    const sum = { total: 0, licensed: 0, missing: 0, soon: 0, expired: 0, unseen: 0, exempt: 0, unread: 0, editable: 0 };      // (missing, not none: none says a member reads no connection)
+    const sum = { total: 0, licensed: 0, missing: 0, soon: 0, expired: 0, cityno: 0, unseen: 0, exempt: 0, unread: 0, editable: 0 };      // (missing, not none: none says a member reads no connection)
     const rows = counted$.map(o => {
       const c = src.of.get(o.id) || null, reads$ = !!(c && c.perm !== 'none'), g = reads$ ? licPms(o, units.get(o.id) || []) : null, t = licOf(st, g), state = reads$ ? licState(t, g, today) : 'unread', chans = channelsOf(o, units.get(o.id) || []);
       const channels = shows.map(([key, label]) => {
@@ -1671,7 +1674,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
         return { key, name, on: true, state: at.state, why: at.why, page: page && page.url ? page.url : '', seen: looked || undefined };
       });
       sum.total++; sum[state === 'none' ? 'missing' : state === 'unread' ? 'unread' : state === 'exempt' ? 'exempt' : 'licensed']++;
-      if (state === 'soon') sum.soon++; if (state === 'expired') sum.expired++; if (c && c.can) sum.editable++;
+      if (state === 'soon' || state === 'expired' || state === 'cityno') sum[state]++; if (c && c.can) sum.editable++;
       if (t && channels.some(x => x.on && x.seen && !(x.seen.local && x.seen.fed))) sum.unseen++;
       return { h: o.handle, t: titleOf(o) || '@' + o.handle, where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), room: plan.roomsOf(o).join(', '), state,
         license: t || null, pms: g || undefined, channels,

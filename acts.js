@@ -29,7 +29,8 @@
 //                  apps/5707023.js). An intent that names tools a connection keeps is offered those tools and no others
 //   a rental day   what may be done at Guesty, PriceLabs and Twilio needs to know whose booking it is and which home a name means:
 //                  those actions are in hostacts.js (`beside`), and go through the functions the member's own press goes through.
-//                  What they read is about guests, so they are offered in no intent that everybody reads (`everybody`)
+//                  What they read is about guests, so they are offered in no intent that everybody reads (`everybody`), as is what a
+//                  connector described on Mench looks up (`guests`, apps/3900164.said.js): nothing here knows what that is about
 //   Mench itself   is an app nobody has to connect (lookin.js): its member's homes, guests, tasks and dates, as they read them, and
 //                  only to read. It is offered where nobody but that member reads the answer. An intent that names one of those apps is
 //                  told at once what may be looked up; any other may open it, as it may open a connection it does not name. The one part of this
@@ -92,7 +93,7 @@ function lineText(member, list, { more = 0, outside = false, reads = false, keys
 
 module.exports = ({ q, pms, pub, ours = null, beside = {}, log = () => {}, now = Date.now }) => {      // ours: Mench itself, as an app (lookin.js); beside: more actions of an app, by the name its adapter was born with (hostacts.js)
   const Say = pub.Say;                                       // something to tell the member, not a fault
-  const ofGuests = new Set(Object.values(beside).flat()), held = c => Sx('SayWhatHoldsIsAboutYourGuestsSoItIsLookedAtAndC1zch', "What @{} holds is about your {guests}, so it is looked at and changed only in {an intent} that not everybody reads. Choose who may read this one, and ask again", c.conn.handle);
+  const theirs = new Set(Object.values(beside).flat()), ofGuests = { has: a => !!a.guests || theirs.has(a) }, held = c => Sx('SayWhatHoldsIsAboutYourGuestsSoItIsLookedAtAndC1zch', "What @{} holds is about your {guests}, so it is looked at and changed only in {an intent} that not everybody reads. Choose who may read this one, and ask again", c.conn.handle);
   const LIVE = a => `NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = ${a}.id)`;
   const deciding = new Set();                                // the proposals being carried out right now: one is carried out once
   const actsOf = adapter => (adapter ? [...(Array.isArray(adapter.acts) ? adapter.acts : []), ...(beside[adapter.born] || [])] : []);

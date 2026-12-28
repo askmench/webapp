@@ -126,7 +126,10 @@
 "PMSBookingLicenseExempt",
 "PMSAirbnbRegistration",
 "PMSCalendarBlocks",
-"PMSDeletedAt"
+"PMSDeletedAt",
+"CityLicenseState",
+"CityLicenseUntil",
+"CityLicenseHolder"
 ],
 "PMSComplexProfile": [
 "PMSTitle",
@@ -536,6 +539,9 @@
 "PMSUpdateSchedule": "one",
 "ListingTags": "many",
 "Amenities": "many",
-"Channels": "many"
+"Channels": "many",
+"CityLicenseState": "text",
+"CityLicenseUntil": "date",
+"CityLicenseHolder": "text"
 }
 }

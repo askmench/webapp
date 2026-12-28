@@ -77,12 +77,12 @@ const spaces = require('../spaces'), { ROLE } = spaces;      // which spaces a m
 const { PmsError } = require('./43017');
 const entities = require('../entities');                // an option by every name it was ever called
 const M = require('./3900164.pmsmodel');
-const sides = require('./3900164.both'), Changes = require('./3900164.changes'), { marksIn, marksSaid } = Changes, { LOOK } = require('./3900164.instep'), servers$ = require('./5707023.servers'), { KEEPER } = require('./3900164.keeps');
+const sides = require('./3900164.both'), Changes = require('./3900164.changes'), { marksIn, marksSaid } = Changes, { LOOK } = require('./3900164.instep'), servers$ = require('./5707023.servers'), Said = require('./3900164.said'), { KEEPER } = require('./3900164.keeps');
 const crypto = require('crypto');
 const N = Number;
 const ID = require('../ids'), { INCLUDE, VOID, ENTITY, FOLLOW, NEXT, CHOOSE, MENTION } = ID;
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
-const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSChangedFrom', 'PMSHoldsInstead', 'PMSSaidOfAChange', 'PMSWhyChanged', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests', 'ConnectorApproved', 'ConnectorDeclined', 'Workspaces', 'PMSCallsWaiting', 'PMSProofs', 'AppServers', 'WhereAKeyIsMade', 'PMSKeeper', 'KeptByNobody', 'PMSTrouble'];
+const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSChangedFrom', 'PMSHoldsInstead', 'PMSSaidOfAChange', 'PMSWhyChanged', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests', 'ConnectorApproved', 'ConnectorDeclined', 'Workspaces', 'PMSCallsWaiting', 'PMSProofs', 'AppServers', 'WhereAKeyIsMade', 'PMSKeeper', 'KeptByNobody', 'PMSTrouble', 'ConnectorAddress'];
 const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');      // a name a PMS goes by, brought to its letters: how a pricing tool's word for a PMS meets the ledger's
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const PLAIN = /(id|username|domain|scope)$/;                 // a field born with such a handle is typed in the open (an account's number, a sign-in name, an address); every other one as a password. All are kept alike, as private values
@@ -140,7 +140,7 @@ const HOUR = require('../numbers')({ searches: 'SearchesOfAnImportAnHour', tries
   prices: 'PriceChangesAnHour', changes: 'ChangesSentToAConnectionAnHour' });
 const READS = require('../numbers')({ rest: 'MinutesBetweenReadsOfTheRest', grace: ['MinutesAMissedReadIsMadeUp', 60000], glance: ['MinutesBetweenLooksAtListings', 60000],
   lost: 'MissingRecordsAskedForAtOnce' });
-module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, action) => rights.may(me, action), who: whoMay, adapters = [], task = null, settled = null, errands = null, letsIn = async () => {}, tell = null, told = async () => {}, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 0, speed = 1, siteOf = async () => null, spaceOrder = async () => (await spaces.now()).tops, hookBase = '', syncs = true }) => {
+module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, action) => rights.may(me, action), who: whoMay, adapters = [], task = null, settled = null, errands = null, letsIn = async () => {}, tell = null, told = async () => {}, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 0, speed = 1, siteOf = async () => null, spaceOrder = async () => (await spaces.now()).tops, hookBase = '', syncs = true, saidBase = '' }) => {
   const { Say, Refuse } = pub;
   const begins = often(Infinity, { now });                   // sign-ins begun an hour by one member: each may ask an app's maker for a place among its applications
   const tries = often(Infinity, { now });                    // pairs tried an hour by one member: a wrong pair is not guessed at
@@ -160,6 +160,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   const totalsOf = async id => { const had = totalsMemo.get(id); if (had && now() - had.at < 60000) return had.data; const data = await engine.totals(id); if (totalsMemo.size > 500) totalsMemo.clear(); totalsMemo.set(id, { at: now(), data }); return data; };
   // the kinds, as the ledger names them: the entities under @PMSObjects, by the handles they were born with
   const kindsNamed = async at => at.pmsobjects ? mench.links(q, { with: { u: 'entity_out' }, entity_in: at.pmsobjects, type: INCLUDE, alone: true }, WORD('u'), ledgerOrder.UNDER('l')) : [];
+  // the connectors that have no program of their own: each described by an intent (3900164.said.js)
+  const said = Said({ q, home: () => N(home), approvers: async () => (whoMay ? whoMay('MayApproveConnectors') : []), base: saidBase, log, now });
   const adapterFor = u => adapters.find(a => a.born.toLowerCase() === u.born || a.born.toLowerCase() === String(u.handle).toLowerCase()) || null;
   const word = u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '' });
   const kindBorn = u => Object.keys(M.KINDS).find(k => k.toLowerCase() === u.born) || u.born;
@@ -190,12 +192,14 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   }
   // The apps as the ledger lists them, group by group, each with the fields it asks for and whether this code can
   // speak to it. An app two groups list is the first one's.
-  const pmss = async at => !at.pmsapps ? [] : made('the apps a connection is made to', async () => {
+  const pmss = async at => { if (!at.pmsapps) return []; const { stamp, by: described } = await said.all(); return made('the apps a connection is made to' + (stamp ? ', with those described: ' + stamp : ''), async () => {
     const lists = await groups(at), order = new Map(lists.map((g, i) => [N(g.id), i])), seen = new Set();
     const rows = (await mench.links(q, { with: { u: 'entity_out' }, entity_in: lists.map(g => g.id), type: INCLUDE, alone: true }, `l.entity_in AS list, ${WORD('u')}`, ledgerOrder.UNDER('l')))
       .sort((a, b) => order.get(N(a.list)) - order.get(N(b.list))).filter(r => !seen.has(N(r.id)) && seen.add(N(r.id)))
       .map(r => ({ ...r, group: lists[order.get(N(r.list))].handle }));
     const fields = rows.length && at.pmscredentials ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: rows.map(r => r.id), type: INCLUDE, alone: true, if: `EXISTS (SELECT 1 FROM mench.links s WHERE s.entity_in = :pmscredentials AND s.entity_out = l.entity_out AND s.type = :include AND ${LIVE('s')})`, given: { pmscredentials: at.pmscredentials, include: INCLUDE } }, `l.entity_in AS pms, l.value AS says, ${WORD('u')}`, ledgerOrder.UNDER('l')) : [];
+    // every field a key is typed in: one that a description on Mench names is asked for, though nobody listed it under that app
+    const typedIn = described.size && at.pmscredentials ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: at.pmscredentials, type: INCLUDE, alone: true }, WORD('u')) : [];
     // the apps somebody has asked for, each on @ConnectorRequests with the task that reviews it
     const asked = new Set(rows.length && at.connectorrequests ? (await mench.links(q, { entity_in: at.connectorrequests, type: INCLUDE, alone: true }, 'l.entity_out AS id')).map(x => N(x.id)) : []);
     // and what was decided of it: approved (its connector is being built) or declined
@@ -206,7 +210,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     // an app nothing here is written for, with a server of its own for AI models, is spoken to as one: what it asks for is worded as @MCPServer words it (apps/5707023.servers.js)
     const own = rows.find(r => (adapterFor(r) || {}).served), servers = own ? await servers$.read(q, at.appservers, N(home), rows.filter(r => !adapterFor(r)).map(r => N(r.id))) : new Map();
     return rows.map(r => {
-      const s = servers.get(N(r.id)), serves = s && s.way && s.way !== 'shut' ? way => adapterFor(own).served(r.name || r.handle, s.address, way) : null, adapter = adapterFor(r) || (serves && serves(s.way)), listed = fields.filter(f => N(f.pms) === N(serves ? own.id : r.id));
+      const d = adapterFor(r) ? null : described.get(N(r.id)), s = d ? null : servers.get(N(r.id)), serves = s && s.way && s.way !== 'shut' ? way => adapterFor(own).served(r.name || r.handle, s.address, way) : null, adapter = adapterFor(r) || (d && said.adapterOf(d, word(r))) || (serves && serves(s.way)), listed = fields.filter(f => N(f.pms) === N(serves ? own.id : r.id));
       // a question as this PMS words it: the first line of the link that lists the field under the PMS, then where the answer is found. Without one, the field's own name and description
       // (a third line, "optional": an answer that may be left empty, as everything an app asks before its connector is built is)
       const ask = f => { const [label, where, how] = String(f.says || '').split('\n'); return { ...word(f), born: f.born, name: oneLine(label, 60) || f.name || f.handle, about: oneLine(where, 240) || f.about || '', ...(String(how || '').trim() === 'optional' ? { optional: true } : {}) }; };
@@ -214,11 +218,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       // with an adapter: the fields it needs, each as the ledger names it. One the ledger does not list leaves the PMS unconnectable
       // (a link written while the app could only be asked for says "optional" and words the question for that: once the app is built, the field's own name and description stand, and only the adapter says what may be left empty)
       const built = f => { const x = ask(f); if (x.optional) { delete x.optional; x.name = f.name || f.handle; x.about = f.about || ''; } return x; };
-      const app = adapter => { const asks = adapter.asks.map(a => { const f = listed.find(x => x.born === a.born.toLowerCase()); return f ? { ...built(f), key: a.key, secret: !!a.secret, ...(a.set ? { set: a.set } : {}), ...(a.optional ? { optional: true } : {}), ...(N(a.most) > 0 ? { most: N(a.most) } : {}) } : null; });
+      const app = adapter => { const asks = adapter.asks.map(a => { const f = listed.find(x => x.born === a.born.toLowerCase()) || (adapter.said && typedIn.find(x => x.born === a.born.toLowerCase())); return f ? { ...built(f), key: a.key, secret: a.secret === undefined ? !PLAIN.test(f.born) : !!a.secret, ...(a.set ? { set: a.set } : {}), ...(a.optional ? { optional: true } : {}), ...(N(a.most) > 0 ? { most: N(a.most) } : {}) } : null; });
         return { ...word(r), group: r.group, adapter: asks.every(Boolean) ? adapter : null, asks: asks.every(Boolean) ? asks : [], where: adapter.where || '', page: pages.get(N(r.id)) || '', steps: adapter.steps || [] }; };
       return serves ? { ...app(adapter), theirs: app(serves('')) } : app(adapter);      // (`theirs`: as the connections to it have it, whatever a new one is asked for today)
     });
-  });
+  }); };
   // The connections a member made that are still on the list, newest last, each with the PMS that lists it.
   async function connectionsOf(me, at, all) {
     if (!me || !at.pmsconnections || !all.length) return [];
@@ -281,6 +285,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     }
     return out;
   }
+  // for an app with no listings of its own: what the listings those connections brought in hold in some fields (3900164.said.js)
+  const holdingOf = (at, conn) => async keys => said.holding(await sourcesOf(at, await pmss(at), conn), await engine.ids(), keys);
   // Entities as the page names them: { id → { handle, name, cover } }.
   const entitiesSaid = async list => { const ids = [...new Set(list.map(N).filter(Boolean))]; return new Map((ids.length ? await mench.entities(q, { id: ids }, `id, handle, name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }])); };
   // A site as the page names it: its entity's handle, name and cover, and the address it answers at.
@@ -379,7 +385,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       // the groups, each as the ledger names it, with its apps in the ledger's order: the page shows a dropdown for each (born:
       // what the group was born as, by which the page knows @AIModels, whose models are the AI apps)
       groups: (await groups(at)).map(g => ({ handle: g.handle, born: g.born, name: g.name || g.handle, cover: g.cover || '', about: g.about || '', apps: told.filter(p => p.group === g.handle).map(p => p.handle) })),
-      pmss: told.map(p => ({ handle: p.handle, name: p.name, cover: p.cover, about: p.about, group: p.group, connectable: p.asks.length > 0, reads: !!p.adapter, own: (p.adapter && p.adapter.own) || undefined, asked: (!p.adapter && p.asked) || undefined, approved: (!p.adapter && p.approved) || undefined, declined: (!p.adapter && p.declined) || undefined, where: p.where, page: p.page || undefined, steps: p.steps && p.steps.length ? p.steps : undefined, example: (p.adapter && p.adapter.example) || undefined,
+      pmss: told.map(p => ({ handle: p.handle, name: p.name, cover: p.cover, about: p.about, group: p.group, connectable: p.asks.length > 0 || !!(p.adapter && p.adapter.keyless), reads: !!p.adapter, open: (p.adapter && p.adapter.keyless) || undefined, adopts: (p.adapter && p.adapter.adopts) || undefined, said: (p.adapter && p.adapter.said) || undefined, sentTo: (p.adapter && p.adapter.hosts && !p.adapter.keyless && p.adapter.hosts) || undefined, own: (p.adapter && p.adapter.own) || undefined, asked: (!p.adapter && p.asked) || undefined, approved: (!p.adapter && p.approved) || undefined, declined: (!p.adapter && p.declined) || undefined, where: p.where, page: p.page || undefined, steps: p.steps && p.steps.length ? p.steps : undefined, example: (p.adapter && p.adapter.example) || undefined,
         // an app the member signs in to at its maker (a mailbox at Google): the address its maker sends them back to, which its application has to list (none where the sign-in is begun by a question, as at Plaid); how far back it may be asked to go, in days, and whether it reads what is ahead too
         ...(p.adapter && p.adapter.signin && !p.adapter.signin.some ? { signs: true, returns: p.adapter.signin.begin ? undefined : returnTo(), back: p.adapter.back || undefined, backFor: (p.asks.find(a => a.key === p.adapter.backFor) || {}).handle, ahead: p.adapter.ahead || undefined, mail: !!(p.adapter.poll && p.adapter.poll.mail) } : {}),
         // one with a server of its own that signs its members in: with an application of the member's, where it takes no other
@@ -555,7 +561,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   async function opened$(me, pms, creds) {
     const key = printOf(me, pms, creds), had = taken.get(key); if (had && now() - had.at < 600000) return had;
     if (!tries(me.id, HOUR.tries)) throw new Say(Sx('SayThatIsALotOfTriesInOneHourTryAgainALittleLat1ixg', "That is a lot of tries in one hour. Try again a little later"));
-    const token = await pms.adapter.issue(creds), client = pms.adapter.open({ lane: 'connect:' + me.id + ':' + now(), token: token.token }), got = { token, client, account: await pms.adapter.account(client), at: now() };
+    const token = await pms.adapter.issue(creds), client = pms.adapter.open({ lane: 'connect:' + me.id + ':' + now(), token: token.token, ...(pms.adapter.creds ? { creds } : {}) }), got = { token, client, account: await pms.adapter.account(client), at: now() };
     for (const [k, v] of taken) if (now() - v.at > 600000) taken.delete(k); taken.set(key, got); return got;
   }
   const refusedBy = e => (e instanceof PmsError ? new Say(e.kind === 'refused' ? Sx('SayThisPairMayNotReadTheAccount7kgu', "{}: this pair may not read the account", e.message) : e.message) : e);
@@ -612,7 +618,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     if (!(await allowed(me, at))) throw new Refuse(rights.refused());
     const all = await pmss(at), want = String(body.pms || '').replace(/^@/, '').toLowerCase(), pms = all.find(p => p.handle.toLowerCase() === want);
     if (!pms) throw new Say(Sx('SayThatIsNotOneOfTheAppsListedHere', "That is not one of the {apps} listed here"));
-    if (!pms.asks.length) throw new Say(Sx('SayCannotBeConnectedYet2t1g', "@{} cannot be connected yet", pms.handle));
+    if (!pms.asks.length && !(pms.adapter && pms.adapter.keyless)) throw new Say(Sx('SayCannotBeConnectedYet2t1g', "@{} cannot be connected yet", pms.handle));
     // one asked for before its connector was built is finished where it stands, under the name, the site and the spaces it has (`finish`: its handle). And one there is takes new keys (`renew`), of whoever
     // keeps it, or of whoever takes it over: it has to be the same account, so that what it brought in goes on being its own
     const again = !!body.renew, held = again ? await (body.take ? toTake : mine)(me, body.renew) : body.finish ? await mine(me, body.finish) : null, on = held ? held.conn : null;
@@ -635,6 +641,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       throw refusedBy(e); }
     if (again) { const acct = await openOf(q, on, at.pmsaccount), was = acct ? acct.text.split('\n') : [''], one = id => (pms.adapter.keyed ? String(id).split('#')[0] : String(id));
       if (was[0] && one(was[0]) !== one(account.id)) throw new Say(Sx('SayTheseOpenAnotherAccountAndThisConnectionIsTo5g2u', "These open another {} account, {}, and this {connection} is to {}. Connect the other one as {a connection} of its own", pms.name, oneLine(account.name, 120), was[1] || was[0])); }
+    if (pms.adapter.keyless) account = { ...account, id: account.id + ' ' + company.id };      // what is open to everyone is one account for each space it is read for
     const name = typed || await nameFor(me, at, all, pms, account);
     const made = await write(async run => {
       const { blind, had } = await already(run, at, pms, me, account, on ? on.id : 0);      // one account of a PMS, one connection for a member
@@ -645,6 +652,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       // a service that takes the key itself on every request gives no token: its key is not kept a second time
       if (!pms.adapter.keyed) await add(run, site, me.id, INCLUDE, { entity_in: at.pmsaccesstoken, entity_out: id, value: await shut(id, JSON.stringify({ t: token.token, u: token.until })) });
       await add(run, site, me.id, INCLUDE, { entity_in: at.pmsaccount, entity_out: id, num: blind, value: (account.id + '\n' + oneLine(account.name, 120)) });
+      await sayHosts(run, site, me, at, id, pms);
       if (!again) await setPerms(run, site, me.id, at, id, on ? await permsOf(at, on, run) : new Map(), given);
       if (!again && goesBack(pms.adapter, creds)) await add(run, site, me.id, INCLUDE, { entity_in: at.pmshowfarback, entity_out: id, num: days });
       return { id, handle };
@@ -967,9 +975,16 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   // A way to ask the connection's PMS: its own lane (one for the account, whoever runs it), its kept token, renewed once if refused.
   async function clientOf(site, me, at, conn) {
     if (!conn.pms || !conn.pms.adapter) throw new Say(Sx('SayCannotBeAskedYet13k0', "@{} cannot be asked yet", (conn.pms ? conn.pms.handle : conn.handle)));
+    if (conn.pms.adapter.hosts && !conn.pms.adapter.keyless && !(await sameHosts(at, conn))) { const e = new PmsError(Sx('SayIsAskedAtAnotherAddressNowGiveItsKeyAgainIfI6c40', "{} is asked at another address now: {}. Give its key again if it is to go there", conn.pms.name, conn.pms.adapter.hosts.join(', ')), { kind: 'pair' }); trouble.wrong(conn, e); throw e; }
     const token = await tokenOf(site, me, at, conn), acct = await openOf(q, conn, at.pmsaccount);
     return conn.pms.adapter.open({ lane: conn.pms.id + ':' + (acct ? acct.text.split('\n')[0] : conn.id), token, renew: () => tokenOf(site, me, at, conn, true), ...(conn.pms.adapter.creds ? { creds: await credsOf(conn) } : {}) });
   }
+
+  // Where a described connector sends a key: to the hosts whoever connected it was shown as they typed it, and to no other. Said of the connection by whoever gave the key; a host its description names
+  // since is one they have to give the key for again
+  const hostsSaid = async (run, at, conn) => { const [l] = await mench.links(run, { entity_in: at.connectoraddress, entity_out: conn.id, type: INCLUDE, alone: true }, 'id, value', 'id DESC', 1); return l || null; };
+  const sameHosts = async (at, conn) => { const l = await hostsSaid(q, at, conn), had = new Set(l ? String(l.value).split(' ') : []); return conn.pms.adapter.hosts.every(h => had.has(h)); };
+  const sayHosts = async (run, site, me, at, id, pms) => { if (!pms.adapter.hosts || !at.connectoraddress) return; const l = await hostsSaid(run, at, { id }), value = pms.adapter.hosts.join(' '); if (l && l.value === value) return; if (l) await add(run, site, me.id, VOID, { voids: N(l.id) }); await add(run, site, me.id, INCLUDE, { entity_in: at.connectoraddress, entity_out: id, value }); };
 
   // Remove a connection: off the lists, its credentials and token voided. What it imported stays, and so does the entity
   // that wrote it. Asked once more before it is done, as every removal is.
@@ -979,7 +994,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     if (r && r.state === 'running') throw new Say(r.what === 'import' ? Sx('SayStopItsImportFirst', "Stop its import first") : Sx('SayWaitForItsPreviewToFinishFirst', "Wait for its preview to finish first"));
     if (body.confirmed !== true) throw new Say(Sx('SayRemovingAConnectionHasToBeConfirmed', "Removing {a connection} has to be confirmed"));
     if (conn.pms && conn.pms.adapter && conn.pms.adapter.hooks && !me.viaKey) await live(site, me, { connection: conn.handle, on: false }).catch(e => log('[pms] the calls of connection ' + conn.id + ' were not switched off at its app: ' + String(e && e.message).slice(0, 120)));
-    const places = [...optionsOf(at).keys(), ...(at.pmswebhook ? [at.pmswebhook] : []), ...(at.pmslines ? [at.pmslines] : []), at.pmsaccesstoken, at.pmsconnections, conn.site, ...(at.pmscompanyof ? [at.pmscompanyof] : []), ...(conn.company ? [conn.company] : []), ...(conn.pms ? [conn.pms.id] : []), me.id];      // what it brought in stays under its site and its company; the connection itself leaves them
+    const places = [...optionsOf(at).keys(), ...(at.pmswebhook ? [at.pmswebhook] : []), ...(at.pmslines ? [at.pmslines] : []), ...(at.connectoraddress ? [at.connectoraddress] : []), at.pmsaccesstoken, at.pmsconnections, conn.site, ...(at.pmscompanyof ? [at.pmscompanyof] : []), ...(conn.company ? [conn.company] : []), ...(conn.pms ? [conn.pms.id] : []), me.id];      // what it brought in stays under its site and its company; the connection itself leaves them
     const voided = await write(async run => {
       // its place on the two lists and under its site, its token, and whatever it holds under a field @PMSCredentials lists
       const links = await mench.links(run, { entity_out: conn.id, type: INCLUDE, alone: true, if: `(l.entity_in = ANY(:places::bigint[]) OR EXISTS (SELECT 1 FROM mench.links s WHERE s.entity_in = :x AND s.entity_out = l.entity_in AND s.type = :include AND ${LIVE('s')}))`, given: { places, x: at.pmscredentials || 0, include: INCLUDE } }, 'l.id', 'l.id');
@@ -1030,7 +1045,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
         for (const k of kinds) {
           k.state = 'reading';
           try {
-            const got = await k.read(client, { account, since: await backOf(at, conn) });
+            const got = await k.read(client, { account, since: await backOf(at, conn), holding: holdingOf(at, conn) });
             Object.assign(k, { state: 'read', total: N(got.total) || 0, exact: got.exact !== false, sampled: (got.sample || []).length, note: got.note || '', fields: coverage(got.sample) });
             // a pricing tool makes no entity: what it would write is links on the listings a PMS connection of its company brought in. How many of
             // its listings are among those is counted here, and the ones that are not are named, since they will be left out
@@ -1616,7 +1631,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
         // `resumed` is for a first import alone: there a listing the ledger holds was written by this same import before the restart, whole.
         // In a sync or an update every listing is held already, so taking one for read would leave all of them unread after a restart
         // (every push restarts the server, and a sync cut short went on without asking Guesty for one listing)
-        const ctx = { account, since: await backOf(at, conn), custom: wanted.has('ListingCustomFields'), resumed: !how && ((tries || 0) > 0 || Object.keys(done).length > 0), known: (born, id, stamp) => engine.known(c, born, id, stamp), held: (born, id) => engine.has(c, born, id) };
+        const ctx = { account, since: await backOf(at, conn), custom: wanted.has('ListingCustomFields'), resumed: !how && ((tries || 0) > 0 || Object.keys(done).length > 0), known: (born, id, stamp) => engine.known(c, born, id, stamp), held: (born, id) => engine.has(c, born, id), holding: holdingOf(at, conn) };
         for (const row of run.kinds) {
           const kind = conn.pms.adapter.kinds.find(k => k.born === row.born);
           if (run.stop) throw new engine.Stop();
@@ -2110,7 +2125,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   async function ctxOf(conn, client, kinds) {
     let a = accounts.get(conn.id);
     if (!a || now() - a.at > 3600000) { a = { at: now(), account: await conn.pms.adapter.account(client) }; if (accounts.size > 500) accounts.clear(); accounts.set(conn.id, a); }
-    return { account: a.account, since: 0, custom: kinds.some(k => k.born === 'ListingCustomFields'), resumed: false, known: async () => 'new', held: async () => false };
+    return { account: a.account, since: 0, custom: kinds.some(k => k.born === 'ListingCustomFields'), resumed: false, known: async () => 'new', held: async () => false, holding: async keys => holdingOf(await ids(), conn)(keys) };
   }
   // One record, read on its own, written as a whole run would write it. Gives the counts of that.
   // One at a time for a connection, in the order they were asked for: a text that arrives by a call and by the next look
@@ -2880,7 +2895,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   }
   // What this site says of itself to whoever signs its members in: the document at the address that is its client ID there (apps/5707023.signin.js)
   const clientDocument = async () => { const c = await clientOfSite(); return { client_id: c.id, ...c.about }; };
-  return { isPms, clientDocument, bringing: what => adapters.filter(a => a.kinds.some(k => k.born === what)).map(a => a.born), pictures: adapters.flatMap(a => a.pictures || []),      // (the hosts a connector made for pictures lends them from: an intent shows those at once)
+  return { isPms, clientDocument, keysGo: Said.KEYS, refusal: said.refusal, bringing: what => adapters.filter(a => a.kinds.some(k => k.born === what)).map(a => a.born), pictures: adapters.flatMap(a => a.pictures || []),      // (the hosts a connector made for pictures lends them from: an intent shows those at once)
     customFields, tryKeys, takeOver, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, licensing, listingPages, editing, waitsOf, letGo, recordAll, reread, licenseFields, shareWith, onChange, catalog, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, pricesOf, marketOf, nightly, nights, health, profileOf, loop, record, sendWaiting, whichStands, changedTo, changed: changed$, live, hook, readSoon, readable, overview, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, bare, shut, holding, foundBy, busy, hookBase, note: note$, notesOf, notesFor, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };

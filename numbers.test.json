@@ -595,5 +595,8 @@
  "LargestFileOfAFolderInMB": 15,
  "FoldersOfADriveLookedIn": 300,
  "MinutesBetweenLooksAtAFolder": 5,
- "CharactersInAFactOfASkill": 500
+ "CharactersInAFactOfASkill": 500,
+ "PagesOfADescribedList": 400,
+ "ValuesAskedForAtOnce": 40,
+ "MinutesBetweenReadingsOfAList": 60
 }
