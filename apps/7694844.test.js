@@ -60,7 +60,7 @@ test('as a Word file: a whole .zip of whole XML, a photo in its place and a vide
 });
 test('a link: its address cannot be guessed, opens one copy while it stands, and is written nowhere', async () => {
   const sign = async t => require('crypto').createHmac('sha256', 'k').update(t).digest('base64url'), links = new Map([[7001, { id: 99, hashtag: 'Copy', body: 'b', creator: 5, version: 99, name: 'Ann', time: new Date() }]]), asked = [];
-  const o = O({ sign, type: async () => 15, q: async (sql, a) => { asked.push(a); return /WHERE l\.id = \$1/.test(sql) ? (links.has(a[0]) && /l\.type = 15 /.test(sql) ? [links.get(a[0])] : []) : [...links.keys()].map(id => ({ id, intent_out: 99 })); } });
+  const o = O({ sign, list: async () => 15, q: async (sql, a) => { asked.push(a); return /WHERE l\.id = \$1/.test(sql) ? (links.has(a[0]) && /l\.entity_out = \$2 /.test(sql) && a[1] === 15 ? [links.get(a[0])] : []) : [...links.keys()].map(id => ({ id, intent_out: 99 })); } });
   const t = await o.tokenOf(7001); assert.ok(O.TOKEN.test(t) && t.startsWith((7001).toString(36) + '-')); assert.strictEqual((await o.open(t)).intent.hashtag, 'Copy'); assert.strictEqual((await o.standing({ id: 5 }, [99])).get(99).token, t);
   asked.length = 0; for (const bad of [t.slice(0, -1) + (t.endsWith('A') ? 'B' : 'A'), (7002).toString(36) + t.slice(t.indexOf('-')), '0' + t, t.slice(0, -2), '', null, '7001']) assert.strictEqual(await o.open(bad), null, String(bad));
   assert.strictEqual(asked.length, 0, 'a wrong address never reaches the ledger'); links.clear(); assert.strictEqual(await o.open(t), null, 'taken back, it opens nothing');
@@ -93,7 +93,7 @@ test('what is copied: the member\'s own intents, the answers written for them an
   assert.ok(done.ok && done.intent === 'Copy'); const text = written[0].split('\n');
   assert.deepStrictEqual(text.slice(0, 5), ['Ferry plan', ';@6', '@12', '#20', ''], 'limited to her, leading to the open context intent and not to the one with a limit');
   assert.ok(written[0].includes('Which sailing?') && written[0].includes('The 9 am.') && written[0].includes('It has room') && written[0].includes('My intent') && !written[0].includes('Between us') && !written[0].includes('#21'));
-  assert.deepStrictEqual(written[1].slice(1), [5, 13, 5, 99, 1, 'people:c'], 'the member is linked to the copy, with what it was made from and whom it was shared with');
+  assert.deepStrictEqual(written[1].slice(1), [5, 3112531, 5, 13, 99, 1, 'people:c'], 'the member is linked to the copy, with what it was made from and whom it was shared with');
   await assert.rejects(k.act(site, me, { do: 'read', from: '#M', scope: 'intent', to: { kind: 'everyone' } }), Say, 'a message written for him alone is not his to share');
   const open = await k.act(site, me, { do: 'read', from: '#R', scope: 'intent', to: { kind: 'everyone' } }); assert.ok(open.ok && !open.wider, 'what is open already widens nothing');
   const own = await k.act(site, me, { do: 'read', from: '#N', scope: 'intent', to: { kind: 'me' } }); assert.ok(own.ok && !own.wider, 'a copy only he reads widens nothing');

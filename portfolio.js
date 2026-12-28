@@ -30,6 +30,7 @@ const together = require('./together');
 const Sx = require('./say');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const born = require('./born'), { made } = require('./memory');
+const { onList, onLists } = require('./listed');      // what is said of an entity and of an intent, by the entities that say it
 const standing = require('./bookings'), onLedger = require('./entities');                // where a booking stands and how a listing is built, by what the ledger says of a PMS's words
 const { means } = require('./theirwords');
 const spaces = require('./spaces');                      // which entities are spaces
@@ -39,7 +40,7 @@ const M = require('./apps/3900164.pmsmodel');
 const RT = require('./apps/3900252.ratings');
 const BILL = require('./apps/5733853.billing');                          // what a stay earns, for Genie Billing                             // the windows, the score filter and the patterns of Ratings
 const N = x => Number(x) || 0;
-const { INCLUDE, VOID, REPLY } = require('./ids');
+const { INCLUDE, VOID, REPLY, LISTED_INTENT: LISTED } = require('./ids');
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const OPAQUE = /^S[0-9a-f]{14}$/;                            // an object an import made: its handle says nothing of it
 const breathe = () => new Promise(r => setImmediate(r));
@@ -1005,8 +1006,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     return /^\d+(\.\d+)? out of 10$/.test(rest) || rest === '(no words)' ? '' : rest.replace(/\n{3,}/g, '\n\n').slice(0, RT.MOST.words); };
   // the category scores a site gave beside the rating (apps/3900164.pmsmodel.js), by the name each is read under
   const SUBS = ['Cleanliness', 'Accuracy', 'CheckIn', 'Communication', 'Location', 'Value', 'Comfort', 'Facilities', 'Staff'];
-  // What Ratings keeps on the ledger besides the ratings (registry.js): the patterns, each an entity under @RatingPatterns; the
-  // marker of a suggested task; the hidden types of a reason and of a suggestion set aside; and what makes an intent a task
+  // What Ratings keeps on the ledger besides the ratings: the patterns, each an entity under @RatingPatterns; the marker of a
+  // suggested task; the lists a reason and a suggestion set aside stand on (listed.js); and what makes an intent a task
   async function ratingIds() {
     const got = await born.idsOf(q, ['RatingPatterns', 'RatingTask', 'RatingReason', 'RatingTaskDismissed', 'todo', 'Pending', 'Working', 'Finished', 'Cancelled']);
     const list = got.ratingpatterns ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: got.ratingpatterns, type: INCLUDE, alone: true }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about, ${born.BORN('u')} AS born`, ledgerOrder.UNDER('l')) : [];
@@ -1017,15 +1018,15 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   // What was read of these ratings: the reasons each is mapped to, and the tasks suggested from it, by the rating's intent
   async function readOf(intents, K) {
     const reasons = new Map(), tasks = new Map(); if (!intents.length || !K.reason) return { reasons, tasks };
-    for (const r of await mench.links(q, { type: K.reason, intent_in: intents, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in, l.num, l.value', 'l.id')) {
+    for (const r of await q(`SELECT l.intent_in, l.entity_in, l.num, l.value FROM mench.links l WHERE ${onList('l', '$1')} AND l.intent_in = ANY($2::bigint[]) AND l.entity_in IS NOT NULL AND l.intent_out IS NULL ORDER BY l.id`, [K.reason, intents])) {
       const list = reasons.get(N(r.intent_in)) || []; list.push({ p: N(r.entity_in), feel: N(r.num) > 0 ? 1 : -1, why: String(r.value || '') }); reasons.set(N(r.intent_in), list); }
     if (!K.marker) return { reasons, tasks };
     const pats = K.patterns.map(x => x.id), states = [...K.states.keys()];
     for (const r of await q(`SELECT a.intent_out AS rating, p.id, p.hashtag, left(p.body, 900) AS body,
         (SELECT n.entity_in FROM mench.links n WHERE n.intent_in = p.id AND n.entity_in = ANY($3::bigint[]) AND n.entity_out IS NULL AND n.intent_out IS NULL ORDER BY n.id LIMIT 1) AS pattern,
         EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = p.id AND t.entity_in = $4 AND t.entity_out IS NULL AND t.intent_out IS NULL) AS task,
-        EXISTS (SELECT 1 FROM mench.links d WHERE d.type = $5 AND d.intent_out = p.id) AS dismissed,
-        (SELECT x.type FROM mench.links x WHERE x.intent_out = p.id AND x.intent_in = p.id AND x.type = ANY($6::bigint[]) ORDER BY x.id DESC LIMIT 1) AS state
+        EXISTS (SELECT 1 FROM mench.links d WHERE ${onList('d', '$5')} AND d.intent_out = p.id) AS dismissed,
+        (SELECT x.entity_out FROM mench.links x WHERE x.intent_out = p.id AND x.intent_in = p.id AND ${onLists('x', '$6::bigint[]')} ORDER BY x.id DESC LIMIT 1) AS state
       FROM mench.links m JOIN mench.links a ON a.intent_in = m.intent_in AND a.type = $7 AND a.intent_out = ANY($2::bigint[]) JOIN mench.intents p ON p.id = m.intent_in
       WHERE m.entity_in = $1 AND m.intent_in IS NOT NULL AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY p.id`, [K.marker, intents, pats, K.todo || 0, K.dismissed || 0, states, REPLY])) {
       const list = tasks.get(N(r.rating)) || [], w = RT.taskWords(r.body);
@@ -1325,14 +1326,14 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
      listings that qualify for that channel to be connected to that channel", and per cell "a customized override of whether
      that particular cell is not applicable, which means it would not count towards the overall channel data ... If it's a dash,
      it means that it's missing, so that missing is going to count towards the stats, but the N/A would not ... automatically,
-     the listing should apply N/A to, for example, VRBO listings that are not entire homes". Three hidden types and one rule,
-     each an entity on the ledger (registry.js):
-       @ChannelNotCounted     a link from the space the member is in (their own entity for their personal one) to a
-                              channel it does not count, written by a member who reads that space's connections. Every
-                              channel the connections brought in counts until it is unticked
-       @ChannelNotApplicable  a link from a property to a channel: N/A there, whatever the rule says
-       @ChannelApplicable     a link from a property to a channel: it counts there, whatever the rule says
-       @ChannelTakesOnly      a link from a channel to each room type it takes. A property whose room type (its own, else
+     the listing should apply N/A to, for example, VRBO listings that are not entire homes". Each is said by an entity on the
+     ledger, under which it places whom it says it of, with the channel as the number of that link (listed.js):
+       @ChannelNotCounted     of the space the member is in (their own entity for their personal one): it does not count
+                              that channel, as a member says who reads that space's connections. Every channel the
+                              connections brought in counts until it is unticked
+       @ChannelNotApplicable  of a property: N/A on that channel, whatever the rule says
+       @ChannelApplicable     of a property: it counts on that channel, whatever the rule says
+       @ChannelTakesOnly      of a channel: a room type it takes (the number). A property whose room type (its own, else
                               its units') is none of them is N/A there by itself. Vrbo takes Entire Home/Apt.
      A link a member wrote counts when they read one of the connections that keep the property (or, for a channel, one of the
      space's), as Genie's switch. A channel that counts is expected on every property that qualifies: one missing from
@@ -1354,41 +1355,40 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const first = (((await onLedger.tree(q, 'ChannelsFirst')) || {}).kids || []).map(x => x.id);      // the channels a grid begins with, in the ledger's order
     const reads = new Map(), readsOf = async by => { if (!reads.has(by)) reads.set(by, new Set((await readerOf({ id: by, admin: admins.has(by) }, true)).keepers)); return reads.get(by); };
     const off = new Map();                                   // channel id → the links that unticked it for this space
-    if (K.off) for (const l of await mench.links(q, { entity_in: spaces, type: K.off, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out, l.creator', 'l.id')) {
-      const c = N(l.entity_out); if (!name.has(c)) continue;
+    if (K.off) for (const l of await mench.links(q, { type: INCLUDE, entity_in: K.off, alone: true, entity_out: spaces }, 'l.id, l.num AS channel, l.creator', 'l.id')) {
+      const c = N(l.channel); if (!name.has(c)) continue;
       const can = await readsOf(N(l.creator)); if (!st.keepers.some(k => can.has(k))) continue;
       off.set(c, [...(off.get(c) || []), N(l.id)]);
     }
     const set = new Map();                                   // property id|channel id → { kind: 'na' | 'yes', links }: the newest stands
     const kinds = [K.na, K.yes].filter(Boolean), ids = props.map(o => o.id);
-    if (kinds.length && ids.length) for (const l of await mench.links(q, { type: kinds, entity_in: ids, entity_out: mench.SOME, alone: true }, 'l.id, l.type, l.entity_in, l.entity_out, l.creator', 'l.id')) {
-      const o = st.objs.get(N(l.entity_in)); if (!o) continue;
+    if (kinds.length && ids.length) for (const l of await mench.links(q, { type: INCLUDE, entity_in: kinds, alone: true, entity_out: ids }, 'l.id, l.entity_in AS says, l.entity_out AS listing, l.num AS channel, l.creator', 'l.id')) {
+      const o = st.objs.get(N(l.listing)); if (!o) continue;
       const can = await readsOf(N(l.creator)); if (![...o.keepers].some(k => can.has(k))) continue;
-      const key = o.id + '|' + N(l.entity_out), had = set.get(key) || { links: [] };
-      had.links.push(N(l.id)); had.kind = N(l.type) === K.na ? 'na' : 'yes'; set.set(key, had);
+      const key = o.id + '|' + N(l.channel), had = set.get(key) || { links: [] };
+      had.links.push(N(l.id)); had.kind = N(l.says) === K.na ? 'na' : 'yes'; set.set(key, had);
     }
     // What the live pages said (a loop that references @LiveRatings), the pages found gone, and the page addresses members
-    // gave: each from a listing (the property or the unit that holds the connection) to a channel, the newest standing,
+    // gave: each said of a listing (the property or the unit that holds the connection) for a channel, the newest standing,
     // counted where its writer reads that listing's connections
     const seen = { live: new Map(), gone: new Map(), page: new Map() }, holders = [...new Set([...ids, ...props.flatMap(o => (units.get(o.id) || []).map(u => u.id))])];
     const seenKinds = [K.live, K.gone, K.page].filter(Boolean);
-    if (seenKinds.length && holders.length) for (const l of await mench.links(q, { with: { c: 'id' }, entity_in: holders, type: seenKinds, entity_out: mench.SOME, alone: true }, 'l.id, l.type, l.entity_in, l.entity_out, l.creator, l.num, l.value, c.time', 'l.id')) {
-      const o = st.objs.get(N(l.entity_in)); if (!o || !name.has(N(l.entity_out))) continue;
+    if (seenKinds.length && holders.length) for (const l of await mench.links(q, { with: { c: 'id' }, type: INCLUDE, entity_in: seenKinds, alone: true, entity_out: holders }, 'l.id, l.entity_in AS says, l.entity_out AS listing, l.num AS channel, l.creator, l.value, c.time', 'l.id')) {
+      const o = st.objs.get(N(l.listing)); if (!o || !name.has(N(l.channel))) continue;
       const can = await readsOf(N(l.creator)); if (![...o.keepers].some(k => can.has(k))) continue;
-      const k = o.id + '|' + N(l.entity_out), v = String(l.value || ''), at = l.time ? new Date(l.time).toISOString() : '';
+      const k = o.id + '|' + N(l.channel), v = String(l.value || ''), at = l.time ? new Date(l.time).toISOString() : '';
       // (every link of a cell is kept, the newest standing: one written twice, as by two runs at once, is taken back whole)
-      const was = (N(l.type) === K.live ? seen.live : N(l.type) === K.gone ? seen.gone : seen.page).get(k), links = [...((was && was.links) || []), N(l.id)];
-      if (N(l.type) === K.live) { const m = /^(\d+(?:\.\d+)?)\/(\d+)$/.exec(v); seen.live.set(k, { link: N(l.id), links, n: N(l.num) || 0, rating: m ? Number(m[1]) : null, of: m ? Number(m[2]) : null, at, said: v }); }
-      else if (N(l.type) === K.gone) seen.gone.set(k, { link: N(l.id), links, said: v, at });
+      const says = N(l.says), was = (says === K.live ? seen.live : says === K.gone ? seen.gone : seen.page).get(k), links = [...((was && was.links) || []), N(l.id)];
+      if (says === K.live) { const m = LIVE_SAID.exec(v); seen.live.set(k, { link: N(l.id), links, n: m ? Number(m[3]) || 0 : 0, rating: m ? Number(m[1]) : null, of: m ? Number(m[2]) : null, at, said: v }); }
+      else if (says === K.gone) seen.gone.set(k, { link: N(l.id), links, said: v, at });
       else if (/^https:\/\/\S+$/.test(v)) seen.page.set(k, { link: N(l.id), url: v, at });
     }
     // the channels that give no page address (Hopper): live there with none
     const resetless = new Set(K.noreset ? (await mench.links(q, { entity_in: K.noreset, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.entity_out')).map(x => N(x.entity_out)) : []);
     const pageless = new Set(K.nopage ? (await mench.links(q, { entity_in: K.nopage, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.entity_out')).map(x => N(x.entity_out)) : []);
     const takes = new Map();                                 // channel id → the room types it takes
-    // (asked by the channels themselves, which the index of what stands under an entity finds at once: links have no index by type)
-    if (K.takes && name.size) for (const l of await mench.links(q, { entity_in: [...name.keys()], type: K.takes, entity_out: mench.SOME, alone: true }, 'l.entity_in, l.entity_out')) {
-      const c = N(l.entity_in); if (!takes.has(c)) takes.set(c, new Set()); takes.get(c).add(N(l.entity_out)); }
+    if (K.takes && name.size) for (const l of await mench.links(q, { type: INCLUDE, entity_in: K.takes, alone: true, entity_out: [...name.keys()] }, 'l.entity_out AS channel, l.num AS room')) {
+      const c = N(l.channel); if (!takes.has(c)) takes.set(c, new Set()); takes.get(c).add(N(l.room)); }
     const roomId = new Map([...rooms].map(([id, n]) => [low(n), id]));
     const roomsOf = o => { const own = o.o.RoomType || []; return own.length ? own : [...new Set((units.get(o.id) || []).flatMap(u => u.o.RoomType || []))]; };
     // the rule of a channel on a property: true where it takes none of the property's room types (a property whose room type is not known qualifies)
@@ -1408,7 +1408,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const out = new Map(); if (!K.task || !props.length || !chans.length) return out;
     const done = K.done ? (await mench.links(q, { entity_in: K.done, type: INCLUDE, alone: true }, 'l.entity_out')).map(r => N(r.entity_out)) : [];
     const pids = new Set(props), cids = new Set(chans);
-    for (const r of await mench.intents(q, { creator: me.id, if: 'p.id IN (SELECT m.intent_in FROM mench.links m WHERE m.entity_in = :task AND m.intent_in IS NOT NULL AND m.entity_out IS NULL AND m.intent_out IS NULL) AND NOT EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_out = p.id AND s.intent_in = p.id AND s.type = ANY(:done::bigint[]))', given: { task: K.task, done, x: [...pids, ...cids] } }, 'p.id, p.hashtag, (SELECT array_agg(x.entity_in) FROM mench.links x WHERE x.intent_in = p.id AND x.entity_in = ANY(:x::bigint[]) AND x.entity_out IS NULL AND x.intent_out IS NULL) AS refs', 'p.id')) {
+    for (const r of await mench.intents(q, { creator: me.id, if: `p.id IN (SELECT m.intent_in FROM mench.links m WHERE m.entity_in = :task AND m.intent_in IS NOT NULL AND m.entity_out IS NULL AND m.intent_out IS NULL) AND NOT EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_out = p.id AND s.intent_in = p.id AND s.type = ${LISTED} AND s.entity_out = ANY(:done::bigint[]))`, given: { task: K.task, done, x: [...pids, ...cids] } }, 'p.id, p.hashtag, (SELECT array_agg(x.entity_in) FROM mench.links x WHERE x.intent_in = p.id AND x.entity_in = ANY(:x::bigint[]) AND x.entity_out IS NULL AND x.intent_out IS NULL) AS refs', 'p.id')) {
       const refs = (r.refs || []).map(N), pid = refs.find(x => pids.has(x)), cid = refs.find(x => cids.has(x));
       if (pid && cid) out.set(pid + '|' + cid, r.hashtag);
     }
@@ -1542,6 +1542,12 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     }
     return { targets: out, nopage, K: plan.K };
   }
+  // What is said of a listing or a space for a channel, written, and what no longer holds taken back, all of it or none. Each row:
+  // { says, of, to, v }: the field, whom it says it of, the channel and the value; or { d }: a link to take back
+  const LIVE_SAID = /^(\d+(?:\.\d+)?)\/(\d+) (\d+)$/;        // a live rating as its value has it: "4.87/5 213", the last the number of reviews
+  const saidOfChannels = (site, me, rows) => together(pool, async run => {
+    for (const part of slices(rows, 300)) await mench.writeAll(run, site.id, me.id, part.map(x => (x.d ? { type: VOID, voids: x.d } : { type: INCLUDE, entity_in: x.says, entity_out: x.of, num: x.to, value: x.v })));
+  });
   // found: [{ holder, cid, had, gone, read: { rating, of, n } | null, gone$: what the page said when it is gone | '' }]
   async function setLive(site, me, found) {
     const K = await chanIds(), L = await licIds(); if (!K.live || !K.gone) return { changed: 0, gone: 0, back: 0 };
@@ -1551,20 +1557,18 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       if (L.seen && f.find && f.find.some(Boolean) && Array.isArray(f.shows)) {
         const v = f.find.filter(Boolean).join(' '), n = (f.find[0] && f.shows[0] ? 1 : 0) + (f.find[1] && f.shows[1] ? 2 : 0), all = (!f.find[0] || f.shows[0]) && (!f.find[1] || f.shows[1]);
         if (all) shown++; else missing++;
-        if (!f.licSeen || f.licSeen.value !== v || f.licSeen.num !== n) { if (f.licSeen) rows.push({ t: VOID, d: f.licSeen.link }); rows.push({ t: L.seen, a: f.holder, b: f.cid, n, v }); }
+        if (!f.licSeen || f.licSeen.value !== v || f.licSeen.num !== n) { if (f.licSeen) rows.push({ d: f.licSeen.link }); rows.push({ says: L.seen, of: f.holder, to: f.cid, v: n + ' ' + v }); }
       }
       if (f.read) {
-        const v = f.read.n ? f.read.rating + '/' + f.read.of : '0/' + f.read.of;
+        const v = (f.read.n ? f.read.rating + '/' + f.read.of : '0/' + f.read.of) + ' ' + (f.read.n || 0);
         const twice = f.had && f.had.links && f.had.links.length > 1;
-        if (!f.had || f.had.said !== v || f.had.n !== f.read.n || twice) { if (f.had) for (const d of f.had.links || [f.had.link]) rows.push({ t: VOID, d }); rows.push({ t: K.live, a: f.holder, b: f.cid, n: f.read.n, v }); if (!twice || f.had.said !== v || f.had.n !== f.read.n) changed++; }
-        if (f.gone) { for (const d of f.gone.links || [f.gone.link]) rows.push({ t: VOID, d }); back++; }
-      } else if (f.goneSaid && !f.gone) { rows.push({ t: K.gone, a: f.holder, b: f.cid, v: f.goneSaid }); gone++; }
-      else if (f.goneSaid && f.gone && f.gone.links && f.gone.links.length > 1) for (const d of f.gone.links.slice(0, -1)) rows.push({ t: VOID, d });      // gone still, written twice: one stands
+        if (!f.had || f.had.said !== v || twice) { if (f.had) for (const d of f.had.links || [f.had.link]) rows.push({ d }); rows.push({ says: K.live, of: f.holder, to: f.cid, v }); if (!twice || f.had.said !== v) changed++; }
+        if (f.gone) { for (const d of f.gone.links || [f.gone.link]) rows.push({ d }); back++; }
+      } else if (f.goneSaid && !f.gone) { rows.push({ says: K.gone, of: f.holder, to: f.cid, v: f.goneSaid }); gone++; }
+      else if (f.goneSaid && f.gone && f.gone.links && f.gone.links.length > 1) for (const d of f.gone.links.slice(0, -1)) rows.push({ d });      // gone still, written twice: one stands
     }
     if (!rows.length) return { changed, gone, back, shown, missing };
-    await together(pool, async run => {
-      for (const part of slices(rows, 300)) await mench.writeAll(run, site.id, me.id, part.map(chainOf));
-    });
+    await saidOfChannels(site, me, rows);
     log('[channels] the live pages read for member ' + me.id + ': ' + changed + ' ratings changed, ' + gone + ' pages gone, ' + back + ' back, license numbers shown on ' + shown + ' and not on ' + missing + ', in ' + rows.length + ' chains');
     return { changed, gone, back, shown, missing };
   }
@@ -1582,10 +1586,11 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   async function licSeenOf(st, props, readsOf) {
     const L = await licIds(), seen = new Map(), ids = [...new Set(props.flatMap(o => [o.id, ...[...st.objs.values()].filter(u => u.kind === 'Listings' && parentOf(st, u) && parentOf(st, u).id === o.id).map(u => u.id)]))];
     if (!L.seen || !ids.length) return { L, seen };
-    for (const l of await mench.links(q, { with: { c: 'id' }, entity_in: ids, type: L.seen, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_in, l.entity_out, l.creator, l.num, l.value, c.time', 'l.id')) {
-      const o = st.objs.get(N(l.entity_in)); if (!o) continue;
+    for (const l of await mench.links(q, { with: { c: 'id' }, type: INCLUDE, entity_in: L.seen, alone: true, entity_out: ids }, 'l.id, l.entity_out AS listing, l.num AS channel, l.creator, l.value, c.time', 'l.id')) {
+      const o = st.objs.get(N(l.listing)); if (!o) continue;
       const can = await readsOf(N(l.creator)); if (![...o.keepers].some(k => can.has(k))) continue;
-      seen.set(o.id + '|' + N(l.entity_out), { link: N(l.id), num: N(l.num) || 0, value: String(l.value || ''), at: l.time ? new Date(l.time).toISOString() : '' });
+      const [, n = '0', v = ''] = /^(\d) ([\s\S]*)$/.exec(String(l.value || '')) || [];      // which of the two numbers the page showed (1 the local one, 2 the other, 3 both), then the numbers looked for
+      seen.set(o.id + '|' + N(l.channel), { link: N(l.id), num: N(n), value: v, at: l.time ? new Date(l.time).toISOString() : '' });
     }
     return { L, seen };
   }
@@ -1713,16 +1718,16 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const K = await chanIds();
     if (!K.off || !K.na || !K.yes) throw new Say(Sx('SayChannelsCannotBeSetOnThisLedgerYet', "{Channels} cannot be set on this {ledger} yet"));
     const { props, units } = propertiesOf(st, await genieOf(st)), plan = await planOf(st, r, me, props, units), may = await sets(me, r);
-    const rows = [], mineOf = async (a, c, types) => (await mench.links(q, { entity_in: a, entity_out: c, creator: me.id, type: types, alone: true }, 'id')).map(x => N(x.id));
+    const rows = [], mineOf = async (of, to, says) => (await mench.links(q, { type: INCLUDE, entity_in: says, alone: true, entity_out: of, num: to, creator: me.id }, 'l.id')).map(x => N(x.id));
     let said = {};
     if (body.do === 'activate') {
       const cid = N(body.channel); if (!plan.name.has(cid)) throw new Say(Sx('SayThatIsNotAChannel', "That is not {a channel}"));
       may.only(props);      // a channel is counted, or not, for every property at once
       const want = body.on === true || body.on === 'true';
-      if (want) { for (const d of new Set([...(plan.off.get(cid) || []), ...(await mineOf(plan.space, cid, [K.off]))])) rows.push({ t: VOID, d }); }
+      if (want) { for (const d of new Set([...(plan.off.get(cid) || []), ...(await mineOf(plan.space, cid, [K.off]))])) rows.push({ d }); }
       else {
         if (body.confirmed !== true) throw new Say(Sx('SayTurningAChannelOffIsConfirmedInASecondStep', "Turning {a channel} off is confirmed in a second step"));
-        if (!plan.off.has(cid)) rows.push({ t: K.off, a: plan.space, b: cid });
+        if (!plan.off.has(cid)) rows.push({ says: K.off, of: plan.space, to: cid });
       }
       said = { channel: plan.name.get(cid), on: want };
     } else if (body.do === 'cells' || body.do === 'cell') {
@@ -1743,8 +1748,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       if (to === 'auto' && todo.length && body.confirmed !== true) throw new Say(Sx('SayTakingAnOverrideBackIsConfirmedInASecondStep', "Taking an override back is confirmed in a second step"));
       may.only(todo.map(x => x.o));
       for (const { o, cid, had } of todo) {
-        for (const d of new Set([...(had ? had.links : []), ...(await mineOf(o.id, cid, [K.na, K.yes]))])) rows.push({ t: VOID, d });
-        if (to !== 'auto') rows.push({ t: to === 'na' ? K.na : K.yes, a: o.id, b: cid });
+        for (const d of new Set([...(had ? had.links : []), ...(await mineOf(o.id, cid, [K.na, K.yes]))])) rows.push({ d });
+        if (to !== 'auto') rows.push({ says: to === 'na' ? K.na : K.yes, of: o.id, to: cid });
       }
       said = { set: to, cells: seen.size, changedCells: todo.length };
     } else if (body.do === 'tasks') return chanTasksMake(site, me, plan, props, units, body);
@@ -1757,15 +1762,13 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       may.only([o]);
       const holder = channelsOf(o, units.get(o.id) || []).get(plan.name.get(cid)) || o, key = holder.id + '|' + cid, had = plan.seen.page.get(key);
       if (had && had.url === url) return { ok: true, changed: 0 };
-      for (const d of new Set([...(had ? [had.link] : []), ...(await mineOf(holder.id, cid, [K.page]))])) rows.push({ t: VOID, d });
-      if (url) rows.push({ t: K.page, a: holder.id, b: cid, v: url });
+      for (const d of new Set([...(had ? [had.link] : []), ...(await mineOf(holder.id, cid, [K.page]))])) rows.push({ d });
+      if (url) rows.push({ says: K.page, of: holder.id, to: cid, v: url });
       said = { page: url || null };
     }
     else throw new Say(Sx('SaySayWhatToDoActivateCellsOrTasks1kwv', "Say what to do: activate, cells or {tasks}"));
     if (!rows.length) return { ok: true, changed: 0, ...said };
-    await together(pool, async run => {
-      for (const part of slices(rows, 300)) await mench.writeAll(run, site.id, me.id, part.map(chainOf));
-    });
+    await saidOfChannels(site, me, rows);
     log('[portfolio] member ' + me.id + (body.do === 'activate' ? ' turned channel ' + said.channel + ' ' + (said.on ? 'on' : 'off') + ' for space ' + plan.space : ' set ' + said.changedCells + ' cells to ' + said.set) + ' in ' + rows.length + ' chains');
     return { ok: true, changed: rows.length, ...said };
   }

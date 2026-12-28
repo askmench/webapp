@@ -58,7 +58,7 @@ test('a name kept: the entity it was found as, or one made once with its member\
   const w = W({ q, pub: { Say }, freeHandle: async (r, n) => n, may: { make: async () => mayMake, once: async () => true } }), me = { id: 5 }, site = { id: 1 };
   const got = await w.settle(run, site, me, 13, 77, [{ n: 1, kind: 'p', name: 'Sam Lee', use: 0, says: 'Fixes @gates' }, { n: 2, kind: 'l', name: 'The Lodge', use: 40, says: 'not written' }]);
   assert.deepStrictEqual([[...got.at], got.made, got.linked], [[[1, 901], [2, 40]], 1, 1]);
-  assert.deepStrictEqual(wrote, [[1, 5, 12274, '@SamLee\nfar fa-user\nSam Lee\nFixes gates'], [1, 5, 4230, 71, 901], [1, 5, 13, 5, 77, 901, 's:1'], [1, 5, 13, 5, 77, 40, 's:2']], 'made under its kind, by its member; one found is only chosen, and nothing is written on it');
+  assert.deepStrictEqual(wrote, [[1, 5, 12274, '@SamLee\nfar fa-user\nSam Lee\nFixes gates'], [1, 5, 4230, 71, 901], [1, 5, 3112531, 5, 13, 77, 901, 's:1'], [1, 5, 3112531, 5, 13, 77, 40, 's:2']], 'made under its kind, by its member; one found is only chosen, and nothing is written on it');
   had = [{ value: 's:1', num: 901 }]; wrote.length = 0; await w.settle(run, site, me, 13, 77, [{ n: 1, kind: 'p', name: 'Sam Lee', use: 0, says: 'again' }]); assert.strictEqual(wrote.length, 0, 'a name chosen already is passed over');
   mayMake = false; await assert.rejects(w.settle(run, site, me, 13, 77, [{ n: 3, kind: 't', name: 'Ferry Co', use: 0, says: '' }]), Say); assert.strictEqual((await w.settle(run, site, me, 13, 77, [{ n: 3, kind: 't', name: 'Ferry Co', use: 41, says: '' }])).linked, 1, 'one that is on Mench is anybody\'s to choose');
 });
@@ -98,7 +98,7 @@ test('a model is asked once, at a press, for its member alone: never through a k
   assert.strictEqual(asked.length, 1); assert.deepStrictEqual([made.ok, made.intent, made.pieces], [true, 'Distilled1', 1]);
   assert.deepStrictEqual(asked[0].limits, [';@5'], 'what it made is limited to the member who asked');
   assert.ok(/^\(DistillWhatIsWorthKeeping\)/.test(asked[0].system) && /^words = #Open by @ann:\nOpen words/m.test(asked[0].text) && /^title = Open words$/m.test(asked[0].text) && asked[0].app === 'Claude' && asked[0].model === 'm-1');
-  assert.deepStrictEqual(appended[0].slice(1), [5, 13, 5, 77, 1, 'p:f:1'], 'the member is linked to it, by themselves, with what was read and each piece\'s kind');
+  assert.deepStrictEqual(appended[0].slice(1), [5, 3112531, 5, 13, 77, 1, 'p:f:1'], 'the member is linked to it, by themselves, with what was read and each piece\'s kind');
   let n = 0; for (let i = 0; i < D.MOST.hour + 4; i++) if (asked[0].may()) n++;
   assert.strictEqual(n, D.MOST.hour, 'so many an hour for one member, and no more');
 });

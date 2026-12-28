@@ -19,9 +19,9 @@
 //
 // On the ledger:
 //   the copy          an intent by its member that references @ShareResults, limited to whom they chose (`;@` each)
-//   @SharedCopy       a hidden type of link, a view: the member at the copy. Its number is the intent the copy was made
+//   @SharedCopy       a list (listed.js): the copy stands on it for its member. Its number is the intent the copy was made
 //                     from, its value whom it was shared with (me, space, people, link, everyone) and whether with context.
-//   @SharedLink       a hidden type of link, the member at the copy: whoever has its address reads the copy with no account,
+//   @SharedLink       a list: while the copy stands on it, whoever has its address reads the copy with no account,
 //                     and may keep it as a Word file or a PDF (apps/7694844.outside.js). A copy shared by a link alone is
 //                     limited to its member: nobody finds it on the site
 const mench = require('../ledger');
@@ -33,10 +33,10 @@ const { idsOf } = require('../born');
 const { inert, oneLine } = require('./7663199');        // a text made safe to stand in an intent: no sign in it references anything
 const { wordsOf } = require('./7694832');                      // an answer's own words, without the lines at its foot that only reference
 
-const { NEXT, VOID } = require('../ids');
+const { NEXT, VOID, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, REPLIES = ANSWERS;
 const outsideOf = require('./7694844.outside');
-const BORN = { app: 'ShareResults', type: 'SharedCopy', told: 'AITold', link: 'SharedLink' };
+const BORN = { app: 'ShareResults', copies: 'SharedCopy', told: 'AITold', link: 'SharedLink' };
 const SCOPES = ['intent', 'chat', 'run'], AUDIENCES = ['me', 'space', 'people', 'link', 'everyone'];
 const { MARK, mark, marked, unmarked } = outsideOf;
 const MOST = require('../numbers')({ intents: 'IntentsSharedAtOnce', each: 'CharactersSharedOfEachIntent', copy: 'CharactersInASharedCopy', people: 'PeopleSharedWithAtOnce',
@@ -67,8 +67,8 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
     const at = await idsOf(q, Object.values(BORN)), v = Object.fromEntries(Object.entries(BORN).map(([k, b]) => [k, N(at[b.toLowerCase()]) || 0]));
     return v;
   });
-  const outside = outsideOf({ q, sign, type: async () => (await known()).link });
-  const ready = async () => { const k = await known(); if (!k.app || !k.type) throw new Say(Sx('SayShareResultsIsNotSetUpOnThisLedgerYet0pdn', "{Share Results} is not set up on this {ledger} yet")); return k; };
+  const outside = outsideOf({ q, sign, list: async () => (await known()).link });
+  const ready = async () => { const k = await known(); if (!k.app || !k.copies) throw new Say(Sx('SayShareResultsIsNotSetUpOnThisLedgerYet0pdn', "{Share Results} is not set up on this {ledger} yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   // the limits each of these intents carries: Map intent -> [the entities it is limited to]
   async function limitsOf(ids, run = q) { const out = new Map(); if (!ids.length) return out;
@@ -128,7 +128,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
   // The context behind the answers: the intents they were told that are open to everyone, and how many were not
   async function contextOf(me, k, answers) {
     if (!k.told || !answers.length) return { open: [], closed: 0 };
-    const ids = (await mench.links(q, { type: k.told, entity_in: me.id, creator: me.id, num: answers, intent_out: mench.SOME }, 'DISTINCT l.intent_out')).map(r => N(r.intent_out));
+    const ids = (await mench.links(q, { type: LISTED, entity_out: k.told, creator: me.id, intent_in: answers, intent_out: mench.SOME }, 'DISTINCT l.intent_out')).map(r => N(r.intent_out));
     const lim = await limitsOf(ids), open = ids.filter(id => !(lim.get(id) || []).length);
     return { open: open.slice(0, MOST.context), closed: ids.length - open.length };
   }
@@ -156,12 +156,12 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
     const done = await write(async run => {
       const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: p.text });
       if (p.aud.limits.length && !res.limited) throw new Error('A copy shared with a few was not limited to them');      // never written in the open by mistake: the whole change is taken back
-      await mench.write(run, site.id, me.id, p.k.type, { entity_in: me.id, intent_out: res.id, num: p.src.root, value: valueOf(p.aud.kind, !!body.context) });
+      await mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: p.k.copies, intent_out: res.id, num: p.src.root, value: valueOf(p.aud.kind, !!body.context) });
       return { ...res, link: byLink ? await linkTo(run, site, me, p.k, res.id) : 0 }; });
     log('member ' + me.id + ' shared a copy of ' + p.fit.kept.length + ' intents with ' + p.aud.kind + (body.context ? ', with ' + p.ctx.open.length + ' open context intents' : ''));
     return { ok: true, intent: done.hashtag, intents: p.fit.kept.length, to: { kind: p.aud.kind, said: audienceSaid(p.aud) }, link: done.link ? await outside.tokenOf(done.link) : '' };
   }
-  const linkTo = async (run, site, me, k, intent) => await mench.write(run, site.id, me.id, k.link, { entity_in: me.id, intent_out: intent });
+  const linkTo = async (run, site, me, k, intent) => await mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: k.link, intent_out: intent });
   // A copy's link made, or taken back: its address then opens nothing. Asked once more either way
   async function link(site, me, body) {
     mayUse(me);
@@ -222,7 +222,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
   }
   // The copies a member shared, the newest first
   async function mine(me, k, only = 0) {
-    const rows = await mench.links(q, { with: { p: 'intent_out' }, type: k.type, entity_in: me.id, creator: me.id, 'p.creator': me.id, entity_out: mench.NONE, intent_in: mench.NONE, if: '(:only = 0 OR p.id = :only)', given: { only } }, 'l.id AS link, l.value, l.num, p.id, p.hashtag, p.body, p.creator, (SELECT o.hashtag FROM mench.intents o WHERE o.id = l.num) AS origin', 'l.id DESC', MOST.list);
+    const rows = await mench.links(q, { with: { p: 'intent_out' }, type: LISTED, entity_out: k.copies, entity_in: me.id, creator: me.id, 'p.creator': me.id, intent_in: mench.NONE, if: '(:only = 0 OR p.id = :only)', given: { only } }, 'l.id AS link, l.value, l.num, p.id, p.hashtag, p.body, p.creator, (SELECT o.hashtag FROM mench.intents o WHERE o.id = l.num) AS origin', 'l.id DESC', MOST.list);
     const lim = await limitsOf(rows.map(r => N(r.id))), all = [...new Set([...lim.values()].flat())].filter(u => u && u !== me.id);
     const names = new Map(all.length ? (await mench.entities(q, { id: all }, `id, coalesce(nullif(name, ''), handle) AS name`)).map(r => [N(r.id), r.name]) : []), out = [];
     for (const r of rows) { const v = valueRead(r.value); if (!v) continue; const words = await ai.readAs(r, me);
@@ -232,12 +232,12 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
   async function page(site, me) {
     mayUse(me);
     const k = await known(), [app] = k.app ? await mench.entities(q, { id: k.app }, `handle, coalesce(nullif(name, ''), handle) AS name, coalesce(bio, '') AS about`) : [];
-    const ps = await spaces(me).catch(() => []), list = k.app && k.type ? await mine(me, k) : [], links = await outside.standing(me, list.map(x => x.id));
+    const ps = await spaces(me).catch(() => []), list = k.app && k.copies ? await mine(me, k) : [], links = await outside.standing(me, list.map(x => x.id));
     return { ok: true, app: app || { handle: BORN.app, name: BORN.app, about: '' }, spaces: ps.map(p => ({ handle: p.handle, name: p.name })), most: { people: MOST.people, intents: MOST.intents },
       list: list.map(x => ({ intent: x.intent, title: x.title, to: x.to, context: x.context, names: x.names, origin: x.origin, link: (links.get(x.id) || {}).token || '' })) };
   }
-  const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.type) return 0;
-    return N((await mench.links(q, { type: k.type, entity_in: me.id, creator: me.id, intent_out: mench.SOME }, 'count(*)::int AS n'))[0].n); };
+  const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.copies) return 0;
+    return N((await mench.links(q, { type: LISTED, entity_out: k.copies, entity_in: me.id, creator: me.id, intent_out: mench.SOME }, 'count(*)::int AS n'))[0].n); };
   // Take a share back: asked once more, then the copy is removed. What it was made from was never changed
   async function remove(site, me, body) {
     mayUse(me);

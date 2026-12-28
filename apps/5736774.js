@@ -7,7 +7,7 @@ const answersOf = require('../answers'), born = require('../born'), leftmenu = r
 const SHOWS = require('../numbers')({ order: 'EntitiesSortedByHand' });
 module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEDGER, LIMITS, NOISE, OPEN, PHONE, T, erasable = async () => false,
   TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue, importedNames, isAdmin,
-  legend, linkValues, lookup, merging, named, ownContact, pms, portfolio, present, privateFields, privateValues, profileCounts,
+  legend, linkValues, listedPrivate, lookup, merging, named, ownContact, pms, portfolio, present, privateFields, privateValues, profileCounts,
   q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, websiteOf }) => {
   // A profile, laid out by the ledger's own entity menu (@EntityMenu): its entries, in its order, under their own names.
   // What each entry lists is what the earlier platform listed under it:
@@ -37,6 +37,9 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     const set = await legend(), PER = set.perPage, K = pub.KIND, kindTypes = key => typeTree.kinds.find(k => k.key === key).types.map(t => t.id), HIDE = await hiddenTypes();
     const IS_OPEN = OPEN.replace('$L', '$3'), SEEN = admin ? '$3::bigint[] IS NOT NULL' : `(${IS_OPEN} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`, ALL = '$2::bigint[] IS NOT NULL AND $3::bigint[] IS NOT NULL';
     const FILES = a => every ? 'TRUE' : FILE_SEEN(a, mine);      // a list leaves out the files its reader may not see
+    // what a private field says of an entity (listed.js) is no place that entity stands under, whoever reads: an administrator is told how many
+    // there are (rest, below), and the entity's own page of such a field lists nobody to anybody else
+    const shut = await listedPrivate(), SAID = `l.entity_in <> ALL('{${[...shut].join(',')}}'::bigint[])`, NOBODY = !every && shut.has(Number(u.id)) ? ' AND FALSE' : '';
     // a link is read only where the reader can open the intents on its ends: an intent with a limit keeps its links to itself
     const MAY_INTENT = col => every ? 'TRUE' : `(${col} IS NULL OR EXISTS (SELECT 1 FROM mench.intents p WHERE p.id = ${col} AND ${SEEN}))`;
     // a member's own left menu, and what they pinned in it, is in no list: neither of what they made or did, nor on what they pinned (leftmenu.js)
@@ -48,9 +51,9 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
       [K.mentions]: { open: true, shape: 'mentions', types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.type = ANY($2) AND l.entity_out IS NULL AND ${every ? '$3::bigint[] IS NOT NULL' : SEEN}`, at: 'l.id' },
       [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l WHERE (l.creator = $1 OR l.entity_in = $1 OR l.entity_out = $1) AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${MAY_INTENT('l.intent_in')} AND ${MAY_INTENT('l.intent_out')}${apart.link('l')}`, at: 'l.id' },
       [LEDGER.entities]: { shape: 'entities', from: `mench.entities x WHERE x.creator = $1 AND x.id <> $1 AND ${ALL} AND ${FILES('x')}${apart.entity('x.id')}`, at: 'x.id' },
-      [LEDGER.followings]: { shape: 'up', some: [social.TYPE.follow], types: () => sideTypes(LEDGER.followings), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_in WHERE l.entity_out = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
-      [LEDGER.followers]: { shape: 'down', some: [social.TYPE.follow], types: () => sideTypes(LEDGER.followers), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_out WHERE l.entity_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, byNum: true },
-      [K.follows]: { shape: 'between', types: () => kindTypes('follows'), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_out JOIN mench.entities i ON i.id = l.entity_in WHERE l.creator = $1 AND l.type = ANY($2) AND l.entity_in <> $1 AND l.entity_out <> $1${menus ? ' AND l.entity_in <> ' + menus : ''} AND $3::bigint[] IS NOT NULL AND ${FILES('o')}`, at: 'l.id' } };
+      [LEDGER.followings]: { shape: 'up', some: [social.TYPE.follow], types: () => sideTypes(LEDGER.followings), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_in WHERE l.entity_out = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${SAID}`, byNum: true },
+      [LEDGER.followers]: { shape: 'down', some: [social.TYPE.follow], types: () => sideTypes(LEDGER.followers), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_out WHERE l.entity_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${FILES('o')}${NOBODY}`, byNum: true },
+      [K.follows]: { shape: 'between', types: () => kindTypes('follows'), from: `mench.links l JOIN mench.entities o ON o.id = l.entity_out JOIN mench.entities i ON i.id = l.entity_in WHERE l.creator = $1 AND l.type = ANY($2) AND l.entity_in <> $1 AND l.entity_out <> $1${menus ? ' AND l.entity_in <> ' + menus : ''} AND $3::bigint[] IS NOT NULL AND ${FILES('o')}${every ? '' : ' AND ' + SAID}`, at: 'l.id' } };
     // its Context, which the page asks for when it is opened (apps/7723776.js). A part of the site itself brings none
     const ctx = tab === COUNTS_ONLY ? 0 : await context.tabOf(Number(u.id)); if (ctx) KNOWN[ctx] = { open: true, shape: 'context' };
     // Every entry is open to everyone, with the types the ledger hides (@HiddenTransaction) left out: the member and
@@ -125,6 +128,8 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     // and what else the chain holds on this side of it, by the kinds this list leaves out, for who may open the chain: an administrator (an impression is no place under anybody: how often it was seen is in its views)
     const side = k.shape === 'up' ? 'entity_out' : k.shape === 'down' ? 'entity_in' : '', restAsk = admin && side && !paging && !only ? counted(`SELECT l.type, count(*) AS n FROM mench.links l
       WHERE l.${side} = $1 AND l.type <> ALL($2) AND l.entity_in IS NOT NULL AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL GROUP BY 1 ORDER BY 2 DESC`, [u.id, [...e.types, social.TYPE.seenEntity, social.TYPE.listedEntity]]).catch(() => null) : null;
+    // with it, what private fields say of this entity: each by its name, never what it says
+    const saidAsk = restAsk && k.shape === 'up' ? mench.links(counted, { with: { u: 'entity_in' }, entity_out: u.id, entity_in: [...shut], type: pub.INCLUDE, alone: true, by: '1, 2' }, `u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, count(*) AS n`, '3 DESC, 2').catch(() => null) : null;
     const startFirst = k.shape === 'views' && !paging && only !== 'all' && e.types.includes(T.start) && (await q(`SELECT 1 FROM ${k.from} AND l.type = ${T.start} LIMIT 1`, e.args)).length > 0;      // views open on Start when there are any
     const pick = /^\d{1,18}$/.test(only || '') && e.types.includes(Number(only)) ? Number(only) : startFirst ? T.start : null;
     out.only = pick;
@@ -182,7 +187,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
       out.rows = out.rows.map(r => ({ ...r, counts: cs.get(r.uid), human: people.human.has(r.uid) || undefined, followed: people.followed.has(r.uid) || undefined }));
     }
     if (typesAsk) { const rows = await typesAsk; if (rows instanceof Error) throw rows; if (rows) out.types = rows.map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) })); }
-    if (restAsk) out.rest = ((await restAsk) || []).map(r => ({ id: Number(r.type), name: (viaOf(r.type) || {}).name || '', count: Number(r.n) })).filter(t => t.name);
+    if (restAsk) out.rest = [...((await restAsk) || []).map(r => ({ id: Number(r.type), name: (viaOf(r.type) || {}).name || '', count: Number(r.n) })), ...((await saidAsk) || []).map(r => ({ up: r.handle, name: r.name, count: Number(r.n) }))].filter(t => t.name);
     return out;
   }
   // Which of those values this reader may read where a list shows them. The same rule as search:

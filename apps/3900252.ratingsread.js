@@ -7,21 +7,22 @@
 //   a rating with words      is read by an AI app its member connected, on their own key, eight at a time (ai.converse:
 //                            their budgets, their guardrails and their rests hold). Mench pays for none of it.
 // What a reading comes to, on the ledger:
-//   a reason                 a link of the hidden type @RatingReason from the rating's intent to a pattern (an entity under
-//                            @RatingPatterns), written by the member: 1 praised, -1 lacking, and why as a private value.
+//   a reason                 the rating stands on the list @RatingReason (listed.js), put there for a pattern (an entity under
+//                            @RatingPatterns) and written by the member: 1 praised, -1 lacking, and why as a private value.
 //                            A rating is read once it has one, so a run that stops goes on from where it was.
 //   a suggested task         an intent written by the Ratings app that answers the rating (+#), references @SuggestedTask and
 //                            its pattern, names the rating's property, reservation and guest, and is limited to the
 //                            rating's connection, as the rating is. It is not a task until a member makes it one: that
-//                            adds @todo and gives it to them. One set aside carries a link of the hidden type
-//                            @SuggestionDismissed, voided to bring it back.
+//                            adds @todo and gives it to them. One set aside stands on the list @SuggestionDismissed,
+//                            taken off it to bring it back.
 //   what it took             an intent of the model that read them, private to the member: how many ratings it read and
 //                            the tokens and cost, as every AI answer says its own. So a budget counts it.
 // Nothing a guest wrote is logged.
 'use strict';
 const mench = require('../ledger');
+const { onList, wasPut } = require('../listed');
 const Sx = require('../say');
-const { VOID, MENTION, REPLY } = require('../ids');
+const { VOID, MENTION, REPLY, LISTED_INTENT: LISTED } = require('../ids');
 const RT = require('./3900252.ratings');
 const born = require('../born');
 
@@ -65,7 +66,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
         run.tasks++;
       }
       for (const z of out.reasons) { const p = K.byKey.get(z.pattern); if (!p) continue;
-        await mench.write(q, site.id, me.id, K.reason, { entity_in: p.id, intent_in: x.intent, num: z.feel > 0 ? 1 : -1, value: z.why }); run.reasons++; }
+        await mench.write(q, site.id, me.id, LISTED, { entity_in: p.id, entity_out: K.reason, intent_in: x.intent, num: z.feel > 0 ? 1 : -1, value: z.why }); run.reasons++; }
       run.done++;
     };
     for (const x of items.filter(i => !RT.needsAI(i))) { if (run.stop) break; await write(x, RT.silent(x)); }
@@ -126,7 +127,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     const got = await portfolio.ratingTask(me, body.tag), what = String(body.do || '');
     if (!got) throw new Say(Sx('SayThatSuggestionWasNotFoundAmongYourRatings', "That suggestion was not found among your {ratings}"));
     const { task: t, K } = got, isTask = t.state !== 'suggested' && t.state !== 'dismissed';
-    const undo = async () => { for (const l of await mench.links(q, { type: K.dismissed, intent_out: t.intent }, 'id')) await mench.takeBack(q, site.id, me.id, l.id); };
+    const undo = async () => { for (const l of await mench.links(q, { type: LISTED, entity_out: K.dismissed, intent_out: t.intent }, 'l.id')) await mench.takeBack(q, site.id, me.id, l.id); };
     if (what === 'make') {
       if (!K.todo) throw new Say(Sx('SayTasksAreNotSetUpOnThisLedgerYet', "{Tasks} are not set up on this {ledger} yet"));
       if (!isTask) {
@@ -138,7 +139,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
       }
     } else if (what === 'dismiss') {
       if (isTask) throw new Say(Sx('SayItIsATaskNowSetItToCancelledInTasks6ceh', "It is {a task} now: set it to {Cancelled} in {Tasks}"));
-      if (t.state !== 'dismissed') await mench.write(q, site.id, me.id, K.dismissed, { entity_in: me.id, intent_out: t.intent });
+      if (t.state !== 'dismissed') await mench.write(q, site.id, me.id, LISTED, { entity_in: me.id, entity_out: K.dismissed, intent_out: t.intent });
     } else if (what === 'restore') await undo();
     else throw new Say(Sx('SaySayWhatToDoWithItMakeDismissOrRestore6p0o', "Say what to do with it: make, dismiss or restore"));
     await portfolio.ratingsFresh(me); moved();
@@ -161,12 +162,12 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
       WHERE o.entity_in = $1 AND o.type = $2 AND o.intent_in IS NOT NULL AND o.entity_out IS NULL AND o.intent_out IS NULL AND o.value IS NOT NULL AND o.intent_in <> n.intent_in
         AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = o.id)
         AND NOT EXISTS (SELECT 1 FROM mench.intents op WHERE op.id = o.intent_in AND op.body IS NOT NULL)
-        AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = n.intent_in AND r.type = $3)
+        AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = n.intent_in AND ${onList('r', '$3')})
       ORDER BY o.intent_in, n.id DESC`, [kind, MENTION, reason]);
     if (!pairs.length) return out;
     const to = new Map(pairs.map(x => [N(x.old), N(x.new)])), olds = [...to.keys()];
     // the reasons written on the old intents and taken back with them
-    const reasons = await mench.chains(q, { type: reason, intent_in: olds, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: 'NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id) AND EXISTS (SELECT 1 FROM mench.chains v WHERE v.type = :void AND v.voids = c.id)', given: { void: VOID } }, 'c.id, c.domain, c.creator, c.entity_in, c.intent_in, c.num, c.value', 'c.id');
+    const reasons = await mench.chains(q, { intent_in: olds, entity_in: mench.SOME, intent_out: mench.NONE, if: wasPut('c', ':list::bigint[]') + ' AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id) AND EXISTS (SELECT 1 FROM mench.chains v WHERE v.type = :void AND v.voids = c.id)', given: { list: [reason], void: VOID } }, 'c.id, c.domain, c.creator, c.entity_in, c.intent_in, c.num, c.value', 'c.id');
     // the suggested tasks that answered them: still there, and answering nothing live
     const tasks = marker ? await q(`SELECT DISTINCT ON (c.intent_in) c.intent_in AS task, c.intent_out AS old, c.domain, p.creator, p.body FROM mench.chains c JOIN mench.intents p ON p.id = c.intent_in AND p.body IS NOT NULL
       WHERE c.type = $1 AND c.intent_out = ANY($2::bigint[]) AND c.intent_in IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id)
@@ -176,7 +177,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     const done = new Set();
     for (const r of reasons) {
       const intent = to.get(N(r.intent_in)); if (!intent) continue;
-      try { await mench.write(q, N(r.domain), N(r.creator), reason, { entity_in: N(r.entity_in), intent_in: intent, num: r.num === null ? null : N(r.num), value: r.value }); out.reasons++; done.add(intent); }
+      try { await mench.write(q, N(r.domain), N(r.creator), LISTED, { entity_in: N(r.entity_in), entity_out: reason, intent_in: intent, num: r.num === null ? null : N(r.num), value: r.value }); out.reasons++; done.add(intent); }
       catch (e) { out.failed++; }
     }
     for (const t of tasks) {

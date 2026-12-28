@@ -59,7 +59,7 @@ This is deliberate. Do not add a framework, a bundler, a transpiler or a depende
 | `pageparts.js` | Joins the parts into `/app.js` as a browser asks for it, and leaves out the comments and the spaces lines begin with; every line stays where it was. `node pageparts.js <line>` says which part a line of `/app.js` is in; `node pageparts.js <name>` finds a name. |
 | `web/` | What is sent as it is: `index.html`, `styles.css`, the fallback icons, pictures. |
 | `engine/mench.js` | The grammar of `#` and `@` references, with no dependencies: which words of a text are references, and the form it is stored in. |
-| `db/` | The schema (`schema.sql`), the chains a test's ledger begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), what gives an older database the names of today (`rename.js`), and what the ledger weighs and whether its caches are right (`measure.js`). |
+| `db/` | The schema (`schema.sql`), the chains a test's ledger begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), what gives an older database the names of today (`rename.js`) and the types of link of today (`types.js`), and what the ledger weighs and whether its caches are right (`measure.js`). |
 | `tools/` | `words.js` wraps the texts the site writes (below). `test.js` runs every test. `appid.js` renames an app's files when its entity was merged into another (`node tools/appid.js <old id> <new id>`). `suffixes.js` brings the extension's list of shared endings (co.uk, myshopify.com) up to date: run it before a new version of the extension. `ledger.js` finds a question or a write still said in SQL that the root's `ledger.js` can say, and says it (`node tools/ledger.js --write`). `standin.js` reads, for a test that stands in for the database, what it is asked and what is written. `restore.js` opens the locked copy of a night, checks it, and writes it into an empty database. |
 | `docs/` | What no app owns: `ledger.md` (how entities, intents and links are written, read and changed), `ai.md` (what an AI model is asked, told and allowed), `site.md` (what every page of a site shares). |
 | `types.d.ts`, `jsconfig.json` | The shapes of the ledger for type notes, and what `npm run types` checks. |
@@ -94,6 +94,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `tray.js` what the code needs and the ledger does not hold yet: entities, links, texts, skills and intents to be written once, and words of a description a change makes untrue. Usually empty. See "Adding an entity the code needs".
 - `registry.js` writes what is in the tray, once, where the ledger never held it.
 - `memory.js` what the server has read of the ledger's entities and lists, kept: read once, again every five minutes behind whoever asks, and at once when a chain changes what it was made of. See "Reading the ledger from memory".
+- `listed.js` what a link says without a type of its own, as SQL: a field said of an entity, an intent on a list, two entities joined by a type whose value names what for; and the 54 types of link there are.
 - `entities.js` an entity by its birth, what stands under it, and a tree of both, as the ledger says them now.
 - `older.js` what the ledger kept in a value while an entity was called a user and an intent a post, read in the words of today: nothing on the
   ledger is changed, so what was written then says it as it did.
@@ -110,7 +111,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `rights.js` who may take a key action of the site: what only some members may do is an entity under `@KeyActions`, whoever an administrator placed under it may
   do it, and an administrator may do them all. Every gate asks it, `may(me, 'MayMergeEntities')` on the server and `given('MayMergeEntities')` on the page, and none asks for an
   administrator by itself. See "Letting only some members do a thing".
-- `given.js` who the work of an intent is given to: `=@` (Given To), and `_@` (Admin Entity) as a task was given before. No intent names its own writer as its admin.
+- `given.js` who the work of an intent is given to: `+@` (Entity Include), and `_@` (Admin Entity) as a task was given before. No intent names its own writer as its admin.
 - `versions.js` the versions of an intent: what of it a model may write again, a new one saved, the ones before read and brought back.
 - `readers.js` who reads a reply: whoever may read the intent it answers, until its writer says otherwise. And what an AI may be told for
   it: only what everybody who reads the answer may read (`everyone`, `tells`). Every part of what an AI is told asks here.
@@ -287,7 +288,7 @@ today. So renaming one entity changes it everywhere, and the code never knows: i
 - A name or a description laid in `tray.js` says a term in braces too, and is written on the ledger with the word of that day.
 - What the server writes itself is a text too: the description of an entity it makes, the title of an intent, the lines of an email, what a loop did.
 
-**An entity whose name comes from another follows it with the link `@NamedAfter`**: New Entity follows Entities. Whoever renames Entities is shown New Entity
+**An entity whose name comes from another follows it, the value of that link being `@NamedAfter`**: New Entity follows Entities. Whoever renames Entities is shown New Entity
 and every other in the new words, with the descriptions and intents that say it, and changes them together (`related.js`). A new entity whose name
 holds such a word says so where it is laid in `tray.js`: `named: 'users'`, the handle the one behind it was born with.
 
@@ -324,8 +325,9 @@ the handle it was born with, which never changes.
    `born.idOf(q, 'TheHandleItWasBornWith')`, or with what it is called and what stands under it (`entities.js`).
 3. Once mench.com holds it, take it out of the tray. From then on it is changed there.
    **It is never a new type of link** (#KeepTheTypesOfLinkFew): only the owner adds one, by hand, and the database refuses it from anybody else.
-   A setting of an entity is an Include from the field that says it; a field of an intent is a line of it, a Mention with a value; two entities
-   are tied by an Include whose value names what ties them (`docs/ledger.md`). What other links say already is not written again. What Mench calls a
+   What a link is about is said by the entity it names (`listed.js`). A setting or a state of an entity is an Include from the field that says it: `saysOf('l', field)` reads
+   it. A state of an intent is a list it stands on: `onList('l', list)` reads it. A field of an intent is a line of it, a Mention with a value. Two entities are tied by an
+   Include or a Follow whose value names what ties them (`for$`; `docs/ledger.md`). What other links say already is not written again. What Mench calls a
    thing stands in braces in the tray too (`{a space}`), and is written as its entity is called that day.
 4. A description on the ledger that your change makes untrue is said anew by a line under `changes`: `{ handle, was, now }`, the
    words it says today and the words that take their place. Only where it still says them, so what somebody wrote there since stands.

@@ -3,7 +3,7 @@
 //
 // A copy a member shared is an intent like any other. Somebody with no account reads it by its link:
 //
-//   @SharedLink   a hidden type of link, from the member at the copy. While it stands, /shared/<its number>-<a signature> shows
+//   @SharedLink   a list (listed.js): the copy stands on it for its member. While it does, /shared/<that link's number>-<a signature> shows
 //                 the copy, as it stands at that moment, to whoever has that address. The signature is made from the site key,
 //                 so an address cannot be guessed and is written nowhere. Taken back, the address opens nothing, and a link
 //                 made later has another address
@@ -12,11 +12,11 @@
 // here by fixed rules (a .docx is a few texts in a zip). A PDF is made by the reader's own browser, which has the letters of
 // every language where this server has none: the page is laid out for paper, and the button opens the browser's own window.
 'use strict';
-const mench = require('../ledger');
 const crypto = require('crypto');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const colors = require('../colors');
 const lib = require('./7663199.browser.js');
+const { onList } = require('../listed');
 const { outer } = require('./7663199');
 
 const N = Number;
@@ -144,8 +144,8 @@ function word(d, tz = 0) {
 // a file's name from a title: letters of any language, digits and spaces
 const fileName = title => (String(title || '').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Shared') + '.docx';
 
-/* The link itself. q, sign(text) → base64url, from the site key; type: () → the id of @SharedLink */
-module.exports = ({ q, sign, type }) => {
+/* The link itself. q, sign(text) → base64url, from the site key; list: () → the id of @SharedLink */
+module.exports = ({ q, sign, list }) => {
   const seal = async id => (await sign('shared:' + N(id))).slice(0, 22), tokenOf = async id => N(id).toString(36) + '-' + await seal(id);
   // which link an address is of, or 0
   async function linkOf(token) {
@@ -154,14 +154,15 @@ module.exports = ({ q, sign, type }) => {
   }
   // the copy an address opens, while its link stands and the copy is its member's still: { intent, by, since }, or null
   async function open(token) {
-    const id = await linkOf(token), t = id ? await type() : 0; if (!t) return null;
-    const [r] = await mench.links(q, { with: { p: 'intent_out', u: 'p.creator', c: 'id' }, id, type: t, 'p.body': mench.SOME, if: 'l.entity_in = l.creator AND l.creator = p.creator' }, `p.id, p.hashtag, p.body, p.creator, p.version, coalesce(nullif(u.name, ''), u.handle) AS name, c.time`);
+    const id = await linkOf(token), t = id ? await list() : 0; if (!t) return null;
+    const [r] = await q(`SELECT p.id, p.hashtag, p.body, p.creator, p.version, coalesce(nullif(u.name, ''), u.handle) AS name, c.time FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out JOIN mench.entities u ON u.id = p.creator JOIN mench.chains c ON c.id = l.id
+      WHERE l.id = $1 AND ${onList('l', '$2')} AND l.entity_in = l.creator AND l.creator = p.creator AND p.body IS NOT NULL`, [id, t]);
     return r ? { intent: { id: N(r.id), hashtag: r.hashtag, body: r.body, creator: N(r.creator), version: r.version }, by: r.name, since: r.time } : null;
   }
   // the links that stand at these copies: Map(copy → its address' last part)
   async function standing(me, intents) {
-    const t = await type(), out = new Map(); if (!t || !intents.length) return out;
-    for (const r of await mench.links(q, { type: t, entity_in: me.id, creator: me.id, intent_out: intents }, 'id, intent_out', 'id')) out.set(N(r.intent_out), { id: N(r.id), token: await tokenOf(r.id) });
+    const t = await list(), out = new Map(); if (!t || !intents.length) return out;
+    for (const r of await q(`SELECT l.id, l.intent_out FROM mench.links l WHERE ${onList('l', '$1')} AND l.entity_in = $2 AND l.creator = $2 AND l.intent_out = ANY($3::bigint[]) ORDER BY l.id`, [t, me.id, intents])) out.set(N(r.intent_out), { id: N(r.id), token: await tokenOf(r.id) });
     return out;
   }
   return { open, tokenOf, standing };

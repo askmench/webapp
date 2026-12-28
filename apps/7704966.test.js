@@ -215,7 +215,6 @@ async function whole(url) {
     const entity = (h, by = ENTITY) => add(by, ENTITY, { v: '@' + h + '\nx\n' + h + '\nabout ' + h });
     const typed = async (h, kind) => { const id = await entity(h); await add(ENTITY, INCLUDE, { ui: kind, uo: id }); return id; };      // a type of link: an entity under one of the four kinds
     const FOLLOW = await typed('Follow', 32292), VIEW = await typed('ViewUser', 31777), FIELD = await entity('EmailAddress');
-    await typed('MergedInto', 32292);
     const me = await entity('me'), boss = await entity('boss'), dee = await entity('dee'), dee2 = await entity('dee2'), sam = await entity('sam'), sam2 = await entity('sam2'), sam3 = await entity('sam3');
     for (const [u, v] of [[dee, 'Dee@Example.com'], [dee2, ' dee@example.com'], [sam, 'sam@example.com'], [sam2, 'sam@example.com'], [sam3, 'SAM@example.com'], [boss, 'sam@example.com']]) await add(ENTITY, INCLUDE, { ui: FIELD, uo: u, v });
     await add(me, FOLLOW, { ui: dee2, uo: me }); await add(sam, FOLLOW, { ui: dee2, uo: sam }); await add(dee2, 12273, { v: '#DeeNote\nHello' });
@@ -248,7 +247,7 @@ async function whole(url) {
     assert.deepStrictEqual(done.refused.map(r => [r.handle, r.into]), [['boss', 'sam']]); assert.match(done.refused[0].why, /superpower of Ideation/);
     assert.deepStrictEqual((await q(`SELECT handle FROM mench.entities WHERE id = ANY($1::bigint[]) ORDER BY id`, [[dee, dee2, sam, sam2, sam3, boss]])).map(r => r.handle), ['boss', 'dee2', 'sam'], 'three entities ended');
     assert.deepStrictEqual((await q(`SELECT value FROM mench.links WHERE entity_in = $1 AND entity_out = $2`, [FIELD, dee2])).map(r => r.value), ['Dee@Example.com'], 'the kept entity holds the address once, the first written');
-    assert.strictEqual(N((await q(`SELECT creator FROM mench.chains WHERE type = (SELECT id FROM mench.entities WHERE handle = 'MergedInto') ORDER BY id LIMIT 1`))[0].creator), me, 'written as the member who pressed');
+    assert.strictEqual(N((await q(`SELECT creator FROM mench.chains WHERE type = 4230 AND value LIKE '% merged into %' ORDER BY id LIMIT 1`))[0].creator), me, 'written as the member who pressed');
     assert.deepStrictEqual(done.left, { groups: 1, entities: 2 }, 'the boss and the entity kept still share the address');
     // set apart: the group is gone, and the app has nothing left
     const again = await a.page(site, I);

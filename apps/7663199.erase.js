@@ -25,7 +25,7 @@ const born = require('../born'), pub = require('../publish'), spaces = require('
 const entities = require('../entities'), skills = require('../skills'), { may, refused, theirs } = require('../rights'), { SHAPE } = require('../merge');
 const { ENTITY, INTENT, VOID, INCLUDE, REPLY, EMAIL, PHONE, IMAGE, VIDEO, AUDIO } = require('../ids'), { sorted } = require('./5840354.share');
 
-const N = Number, DAY = 86400000, AT_ONCE = 300, FEW = 40, KNOWN = 25000, ACTION = 'MayEraseEntities', NAMES = ['ToBeErased', 'StaysWhenErased', 'PMSConnections', 'PMSCompanyOf', 'SignedOutEverywhere', 'VaultEntry'];
+const N = Number, DAY = 86400000, AT_ONCE = 300, FEW = 40, KNOWN = 25000, ACTION = 'MayEraseEntities', NAMES = ['ToBeErased', 'StaysWhenErased', 'PMSConnections', 'PMSCompanyOf', 'SignedOutEverywhere', 'VaultEntry', 'SaysOfTwo'];
 const MAY = require('../numbers')({ wait: 'DaysUntilErased', copies: 'DaysACopyIsKept', asks: 'TimesErasingIsAskedADay' });
 const BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`, NODE = a => `num_nonnulls(${a}.entity_in, ${a}.entity_out, ${a}.intent_in, ${a}.intent_out) = 1`, LIVE = a => `EXISTS (SELECT 1 FROM mench.links ll WHERE ll.id = ${a}.id)`;
 const ids$ = rows => rows.map(r => N(r.id)), losers = value => [...String(value || '').matchAll(/ @(\d+)/g)].map(m => N(m[1]));      // the spaces a request names after its day
@@ -50,9 +50,9 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, lent 
   }
   /* The passwords of a space whose key they hold (apps/5840354.share.js). Theirs go. `stay`: who is in, where somebody else holds a key too. Their own key goes, and `marks` says in whose
      place an empty one is put: by that the browsers of the others see that somebody left, and lock what is left anew */
-  async function shares(ids, type) {
-    const at = type ? await mench.links(q, { type, entity_out: ids, entity_in: { not: ids }, alone: true }, 'DISTINCT l.entity_in AS id') : [], out = { stay: [], marks: [], of: new Map() }; if (!at.length) return out;
-    const links = await mench.links(q, { type, entity_in: ids$(at), entity_out: mench.SOME, alone: true }, 'l.id, l.entity_in AS space, l.entity_out AS who, l.value', 'l.id');
+  async function shares(ids, entry) {
+    const at = entry ? await mench.links(q, { type: INCLUDE, entity_in: entry, entity_out: ids, num: mench.SOME, alone: true }, 'DISTINCT l.num AS id') : [], out = { stay: [], marks: [], of: new Map() }; if (!at.length) return out;
+    const links = await mench.links(q, { type: INCLUDE, entity_in: entry, num: ids$(at), entity_out: mench.SOME, alone: true }, 'l.id, l.num AS space, l.entity_out AS who, l.value', 'l.id');
     for (const [space, s] of sorted(links)) {
       if (!s.book || ![...s.keys.keys()].some(who => !ids.includes(who))) continue;      // nobody but them could ever open it: it goes
       out.stay.push(N(s.book.link)); const own = s.rows.filter(r => ids.includes(r.by)).length; if (own) out.of.set(N(space), own);
@@ -85,7 +85,9 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, lent 
         JOIN mench.chains b ON b.id = y.id AND b.creator = ANY($3::bigint[]) JOIN mench.chains c ON c.id = b.id LEFT JOIN mench.intents p ON p.id = b.id WHERE ${WORDS} ORDER BY b.id`, [from, stay, ais, ideas])).map(r => ({ ...r, id: N(r.id) })).filter(r => !r.kept && !going.has(r.id));
       next.forEach(r => going.add(r.id)); answers.push(...next); from = next.map(r => r.id);
     }
-    const share = await shares(ids, at.vaultentry), gone = [...going], ties = await mench.chains(q, { entity_in: mench.SOME, entity_out: mench.SOME, alone: true, type: { not: stay }, id: { not: share.stay }, if: `(c.entity_in = ANY(:ids::bigint[]) OR c.entity_out = ANY(:ids::bigint[])) AND (c.value IS NOT NULL OR ${LIVE('c')}) AND c.entity_in <> ALL(:x::bigint[])`, given: { ids, x: [at.signedouteverywhere || 0] } }, 'c.id, c.entity_in', 'c.id'), last = [EMAIL, PHONE, at.tobeerased || 0];
+    // what ties them to another entity, by who it is of or by the second entity it names (@SaysOfTwo)
+    const two = at.saysoftwo ? (await entities.under(q, at.saysoftwo)).map(e => e.id) : [];
+    const share = await shares(ids, at.vaultentry), gone = [...going], ties = await mench.chains(q, { entity_in: mench.SOME, entity_out: mench.SOME, alone: true, type: { not: stay }, id: { not: share.stay }, if: `(c.entity_in = ANY(:ids::bigint[]) OR c.entity_out = ANY(:ids::bigint[]) OR (c.num = ANY(:ids::bigint[]) AND c.type = ${INCLUDE} AND c.entity_in = ANY(:two::bigint[]))) AND (c.value IS NOT NULL OR ${LIVE('c')}) AND c.entity_in <> ALL(:x::bigint[])`, given: { ids, two, x: [at.signedouteverywhere || 0] } }, 'c.id, c.entity_in', 'c.id'), last = [EMAIL, PHONE, at.tobeerased || 0];
     const events = ids$(await q(`SELECT c.id FROM mench.chains c WHERE c.creator = ANY($1::bigint[]) AND (c.entity_in = ANY($1::bigint[]) OR c.entity_out = ANY($1::bigint[])) AND num_nonnulls(c.intent_in, c.intent_out) > 0 AND c.type <> ALL($3::bigint[]) AND c.type <> ALL($2::bigint[])
       AND (c.value IS NOT NULL OR ${LIVE('c')}) AND NOT ${KEPT('coalesce(c.intent_in, c.intent_out)')} ORDER BY c.id`, [ids, stay, says]));
     // what they made, and the pictures an AI model made for them: gone unless somebody else has linked to it, or an intent that stays shows it
@@ -224,7 +226,7 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, lent 
     for (let n = 0; ; n++) {
       x = await plan(id); const left = x.ties.length + x.events.length + x.intents.length + x.answers.length + x.made.length; if (!left) break;
       if (n > 4) throw new Error('entity ' + id + ' is not erased: ' + left + ' things of theirs are still there after five rounds');
-      if (x.marks.length) await write(async run => { for (const k of x.marks) await mench.write(run, home, by, x.at.vaultentry, { entity_in: k.space, entity_out: k.who, value: JSON.stringify({ k: 'key', n: k.n }), voids: k.link }); });
+      if (x.marks.length) await write(async run => { for (const k of x.marks) await mench.write(run, home, by, INCLUDE, { entity_in: x.at.vaultentry, entity_out: k.who, num: k.space, value: JSON.stringify({ k: 'key', n: k.n }), voids: k.link }); });
       await take(by, x.ties); if (!n) await wait(KNOWN);      // their keys and their browsers are gone with that, and a server knows one it has seen for twenty seconds more: from then on nobody writes as them
       await nodes(by, x, x.made.map(r => r.id), 'entity'); await nodes(by, x, [...x.intents, ...x.answers].map(r => r.id), 'intent'); await take(by, x.events);      // (the answers after their pictures, which are found by them)
       sum.intents += x.intents.length + x.answers.length; sum.files += x.made.filter(r => r.file).length;

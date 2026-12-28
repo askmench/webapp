@@ -79,8 +79,8 @@ const M = require('./3900164.pmsmodel');
 const { idsOf } = require('../born');
 const spaces = require('../spaces');                    // which spaces there are
 const N = Number;
-const { INCLUDE, VOID, ENTITY, FORM_SETTINGS: FORM, MENTION, REPLY, INCLUDES_ANY: ONLY } = require('../ids');
-const givenTo = require('../given');                            // the marks that give a task to a member: _@ and =@
+const { INCLUDE, VOID, ENTITY, FORM_SETTINGS: FORM, MENTION, REPLY, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids');
+const givenTo = require('../given');                            // the marks that give a task to a member: _@ and +@
 // An intent belongs to the connection it is limited to, whoever wrote it first: one an earlier connection to the same account
 // brought in is taken up by the next, which changes it in place and limits it to itself.
 const OWNED = (intent, conn) => `EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = ${intent} AND o.entity_in = ${conn} AND o.type = ${ONLY} AND o.entity_out IS NULL AND o.intent_out IS NULL)`;
@@ -1058,7 +1058,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 // its intent, added by the member, not by the connection. When the PMS changes the task and it is written again,
                 // those lines are written with it, at its end where they were, so who has it stays as it was. They are no part of
                 // its print.
-                const given = spec.task && had && part.k === 1 ? (await mench.links(run, { intent_in: had.intent, type: givenTo.TYPES(), entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, creator: { not: [c.by, ...c.kin] } }, 'l.entity_in, l.type', ledgerOrder.LEADS('l'))).map(r => (N(r.type) === givenTo.RUNS ? '_@' : givenTo.type.mark || givenTo.MARK) + N(r.entity_in)) : [];
+                const given = spec.task && had && part.k === 1 ? (await mench.links(run, { intent_in: had.intent, type: givenTo.TYPES(), entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, creator: { not: [c.by, ...c.kin] } }, 'l.entity_in, l.type', ledgerOrder.LEADS('l'))).map(r => (N(r.type) === givenTo.RUNS ? '_@' : givenTo.now.mark) + N(r.entity_in)) : [];
                 // the loop whose run brought it in, answered by its first intent (loopLines)
                 const loops = part.k !== 1 ? [] : await loopLines(run, c, had && had.intent);
                 const lineAt = text.indexOf('\n\n'), whole$ = (lineAt < 0 ? text : text.slice(0, lineAt)) + '\n@' + printField + ' ' + print + (loops.length ? '\n' + loops.join('\n') : '') + (lineAt < 0 ? '' : text.slice(lineAt)) + (given.length ? '\n' + [...new Set(given)].join('\n') : '');
@@ -1068,13 +1068,13 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 wrote.chains += res.chains; if (had) wrote.changed++; else wrote.made++;
                 wrote.keep.push([part.blind, { intent: res.id, tag: res.hashtag, author: had ? had.author : c.by, own: true, print }]);
               }
-              // a task's state, as the PMS gives it: a link of that state's type from the connection, at the task, in the task. The one before is taken back
+              // a task's state, as the PMS gives it: the connection puts it on the list of that state, at the task, in the task. The one before is taken back
               if (spec.task && head && (wrote.made || wrote.changed)) {
                 const want = c.at.extra[low(t.rec.state || '')] || 0, stateIds = M.TASK.states.map(x => c.at.extra[low(x)]).filter(Boolean);
-                const now = await mench.links(run, { intent_out: head, intent_in: head, entity_in: c.by, type: stateIds, entity_out: mench.NONE }, 'l.id, l.type', 'l.id');
-                const rows = now.filter(l => N(l.type) !== want).map(l => gone(N(l.id)));
+                const now = await mench.links(run, { intent_out: head, intent_in: head, entity_in: c.by, type: LISTED, entity_out: stateIds }, 'l.id, l.entity_out AS state', 'l.id');
+                const rows = now.filter(l => N(l.state) !== want).map(l => gone(N(l.id)));
                 await addMany(run, c.site, c.by, rows); wrote.chains += rows.length;
-                if (want && want !== c.at.extra.pending && !now.some(l => N(l.type) === want)) { await mench.write(run, c.site, c.by, want, { entity_in: c.by, intent_in: head, intent_out: head }); wrote.chains++; }
+                if (want && want !== c.at.extra.pending && !now.some(l => N(l.state) === want)) { await mench.write(run, c.site, c.by, LISTED, { entity_in: c.by, entity_out: want, intent_in: head, intent_out: head }); wrote.chains++; }
               }
               if (t.mark) wrote.chains += await lined(run, c.site, c.by, head, '@' + c.at.field.get('DeletedAt'), false);
               await run('RELEASE SAVEPOINT pms_intent');
@@ -1101,7 +1101,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   }
 
   /* ---------- a record its app has deleted ---------- */
-  // Nothing is taken off the ledger: the record keeps all it held, and is marked with when it was found gone, under
+  // Nothing is taken off the ledger: the record keeps all it held, and is marked with when it was found gone, on the list
   // @PMSDeletedAt. What was active or listed is neither from then on, and a task is cancelled. One its app gives again is written
   // as it is then, and the mark goes. A mark is only ever set on what the app itself says it no longer has (apps/3900164.js,
   // goneNow): never on a list's silence. The mark is a value under that field, as any other the record holds: on an object, and on an intent a line of
@@ -1152,11 +1152,11 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       const n = await lined(run, c.site, c.by, h.intent, '@' + f + ' ' + (secondOf(at) || secondOf(Date.now())), true);
       if (!spec.task) return n;
       const off = c.at.extra.cancelled, stateIds = M.TASK.states.map(x => c.at.extra[low(x)]).filter(Boolean);
-      const now = await mench.links(run, { intent_out: h.intent, intent_in: h.intent, entity_in: c.by, type: stateIds, entity_out: mench.NONE }, 'l.id, l.type', 'l.id');
-      const rows = now.filter(l => N(l.type) !== off).map(l => gone(N(l.id)));
+      const now = await mench.links(run, { intent_out: h.intent, intent_in: h.intent, entity_in: c.by, type: LISTED, entity_out: stateIds }, 'l.id, l.entity_out AS state', 'l.id');
+      const rows = now.filter(l => N(l.state) !== off).map(l => gone(N(l.id)));
       await addMany(run, c.site, c.by, rows);
-      if (!off || now.some(l => N(l.type) === off)) return n + rows.length;
-      await mench.write(run, c.site, c.by, off, { entity_in: c.by, intent_in: h.intent, intent_out: h.intent });
+      if (!off || now.some(l => N(l.state) === off)) return n + rows.length;
+      await mench.write(run, c.site, c.by, LISTED, { entity_in: c.by, entity_out: off, intent_in: h.intent, intent_out: h.intent });
       return n + 1 + rows.length;
     });
     c.chains += chains;

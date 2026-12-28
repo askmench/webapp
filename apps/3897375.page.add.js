@@ -13,7 +13,7 @@
     a.at = at;
   }
   const rxSafe = h => String(h).replace(/[^A-Za-z0-9_]/g, '\\$&');      // handles are letters and digits; a name used in a pattern is made safe all the same
-  const saysHandle = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[;:_|=]?@' + rxSafe(h) + '(?![A-Za-z0-9_])', 'i').test(text);
+  const saysHandle = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[;:_|+]?@' + rxSafe(h) + '(?![A-Za-z0-9_])', 'i').test(text);
   const addField = (text, handle) => { const m = new RegExp('^[ \\t]*@' + rxSafe(handle) + '[ \\t]+(\\d{4}-\\d{2}-\\d{2}(?:[ T]\\d{1,2}:\\d{2})?)[ \\t]*$', 'im').exec(text); return m ? m[1].replace('T', ' ') : ''; };
   const addWs = text => wsMine().find(w => saysHandle(text, w.handle)) || null;
   const wsHere = () => { const w = tk.ws ? wsBy(tk.ws) : null; return w && (w.member || w.follows) ? w : null; };
@@ -44,8 +44,8 @@
     }
     const say = f.querySelector('[data-tprivsay]'); if (say) say.hidden = !tk.add.priv;
   }
-  // whether the task being written is given to its writer: when its words say so (=@ or _@ and their handle, given.js), or by the chip
-  const givesMe = text => !!ME && new RegExp('(^|[^A-Za-z0-9_.])[_|=]@' + rxSafe(ME.handle) + '(?![A-Za-z0-9_])', 'i').test(text);
+  // whether the task being written is given to its writer: when its words say so (+@ or _@ and their handle, given.js), or by the chip
+  const givesMe = text => !!ME && new RegExp('(^|[^A-Za-z0-9_.])[_|+]@' + rxSafe(ME.handle) + '(?![A-Za-z0-9_])', 'i').test(text);
   const taskAddMine = text => givesMe(text) || (tk.add.me === null ? !tk.ws && tk.view === '' : tk.add.me);
   // something chosen under the box: drawn, with the caret back in the words
   function taskAddSet(change) { Object.assign(tk.add, change); taskAddSync(true); const ta = $('tadd'); if (ta) ta.focus({ preventScroll: true }); }
@@ -53,7 +53,7 @@
   // what the words of a task that was added said, chosen for the next one as if it had been pressed: who has it, when it is due, its space
   function addKeep(text) {
     const who = [...tk.add.who], ws = addWs(text);
-    for (const m of text.matchAll(/(?:^|[^A-Za-z0-9_.])[_=|]@([A-Za-z0-9_]+)/g)) { const u = addPerson(m[1]); if (u && u.handle !== ME.handle && !who.some(x => x.handle === u.handle)) who.push(u); }
+    for (const m of text.matchAll(/(?:^|[^A-Za-z0-9_.])[_+|]@([A-Za-z0-9_]+)/g)) { const u = addPerson(m[1]); if (u && u.handle !== ME.handle && !who.some(x => x.handle === u.handle)) who.push(u); }
     Object.assign(tk.add, { who, due: addField(text, H('DueDate')) || tk.add.due, space: ws && !wsHere() ? ws.handle : tk.add.space, me: givesMe(text) || tk.add.me });
   }
   // the day chosen in the calendar, in the place of one the words say ("@DueDate 2026-12-31" on a line of its own)
@@ -165,7 +165,7 @@
     if (e.target.closest('[data-taddnone]')) { e.preventDefault(); return taskAddSet(addNone()); }
     const am = e.target.closest('[data-taddme]');
     if (am) { e.preventDefault(); const ta = $('tadd'), on = taskAddMine(ta ? ta.value : '');
-      if (ta && givesMe(ta.value)) { ta.value = ta.value.replace(new RegExp('^[ \\t]*[_|=]@' + rxSafe(ME.handle) + '[ \\t]*$\\n?', 'im'), ''); tk.add.text = ta.value; }
+      if (ta && givesMe(ta.value)) { ta.value = ta.value.replace(new RegExp('^[ \\t]*[_|+]@' + rxSafe(ME.handle) + '[ \\t]*$\\n?', 'im'), ''); tk.add.text = ta.value; }
       return taskAddSet({ me: !on }); }
     const tkb = e.target.closest('[data-ttake]'), lvb = e.target.closest('[data-tleave]');
     if (tkb) { e.preventDefault(); if (tkb.dataset.busy) return; tkb.dataset.busy = '1'; return taskGive(tkb.dataset.ttake, 'take'); }
@@ -195,7 +195,7 @@
       if (!text.trim()) { msg.textContent = Tx('SayWriteWhatIsToBeDone', "Write what is to be done"); f.elements.text.focus(); return; }
       if (f.dataset.busy) return;
       f.dataset.busy = '1'; msg.textContent = ''; taskSugClose(); taskPopClose();
-      // what was chosen is written under its words: whoever it is given to with _@, and its writer with =@ (never as the admin of
+      // what was chosen is written under its words: whoever it is given to with _@, and its writer with +@ (never as the admin of
       // their own intent)
       const r = await post('/api/tasks', { text: [text, ...tk.add.who.filter(u => !saysHandle(text, u.handle)).map(u => '_@' + u.handle)].join('\n'), mine: taskAddMine(text) && !givesMe(text) || undefined,
         due: tk.add.due || undefined, space: (here || wsMine().find(w => w.handle === tk.add.space) || {}).handle || '', private: tk.add.priv }).catch(() => null);

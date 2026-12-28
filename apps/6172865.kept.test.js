@@ -33,10 +33,9 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
       await write(1, MENTION, { intent_in: at.RunThem, entity_in: at.Loops, value: '45', voids: at.RunThemLine }); assert.strictEqual((await own.pace()).get('JobLoops'), 20000, 'asked again a quarter of a minute later');
       later(); assert.strictEqual((await own.pace()).get('JobLoops'), 45000);
     });
-    await test('a turn worth keeping is a run of the loop, by Loops or by who started it, and what was kept before is read with it', async () => {
-      await write(1, at.JobRun, { entity_in: at.JobLoops, entity_out: 1, num: 5, value: 'Not done: it was away' });
+    await test('a turn worth keeping is a run of the loop, by Loops or by who started it', async () => {
       await own.record({ key: 'JobLoops' }, { at: t, state: 'did', said: 'ran #Morning' }, null); await own.record({ key: 'JobLoops' }, { at: t, state: 'failed', said: 'no answer' }, { id: at.Ada });
-      assert.deepStrictEqual((await own.runs('JobLoops')).map(r => [r.state, r.said]), [['trouble', 'no answer'], ['found', 'ran #Morning'], ['trouble', 'it was away']]);
+      assert.deepStrictEqual((await own.runs('JobLoops')).map(r => [r.state, r.said]), [['trouble', 'no answer'], ['found', 'ran #Morning']]);
       assert.deepStrictEqual((await own.runs('JobLoops', 1)).length, 1); assert.deepStrictEqual(await own.runs('JobSweep'), [], 'a work that is no loop has none');
       const seen = await run.loopViewsOf(boss, '#runthem', '', ''); assert.deepStrictEqual(seen.views.map(v => [v.state, v.hand, v.by.handle]), [['trouble', true, 'Ada'], ['found', false, 'Loops']]); assert.strictEqual(seen.count.all, 2);
     });

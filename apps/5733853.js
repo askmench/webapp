@@ -11,7 +11,8 @@
 //                      Without one, Billing shows what is owed and asks for Stripe to be connected; cards wait
 //   a card             is entered on Stripe's own page and kept there. The ledger holds the order the cards are tried in
 //                      (@BillingCards: the default first, then the backups) and the id of the company's customer
-//                      (@StripeCustomer), both hidden private values
+//                      (@StripeCustomer): each says so of the company (listed.js), its number the Stripe connection, and both are
+//                      private values
 //   an invoice         an intent written by Billing at the start of a month for the month before, one a currency,
 //                      limited to its company: what it owes and why, property by property. A month begins and ends by the
 //                      clock of the company (zones.js). It references @GenieInvoice
@@ -19,7 +20,7 @@
 //                      that intent drawn as a page, with what the company and Genie wrote to stand beside their names
 //                      (@BillingDetails), and what was paid
 //   a charge           tries the default card, then each backup, until one is taken; each try is sent once (Stripe keeps
-//                      the key) and written as a hidden @BillingPayment link at the invoice: paid or failed, how much, on
+//                      the key) and puts the invoice on the list @BillingPayment: paid or failed, how much, on
 //                      which card. Before one is made Stripe is asked whether that invoice was paid already, should an answer
 //                      have been lost on its way
 //   when               a member of the company presses Pay now; or by itself, as soon as the invoice is made (due), for a
@@ -30,7 +31,7 @@
 'use strict';
 const mench = require('../ledger');
 const together = require('../together');
-const { INCLUDE, VOID, INCLUDES_ANY } = require('../ids');
+const { INCLUDE, VOID, INCLUDES_ANY, LISTED_INTENT: LISTED } = require('../ids');
 const ledgerOrder = require('../ledgerorder');
 const Sx = require('../say');
 const B = require('./5733853.billing'), drawn = require('./5733853.pdf');
@@ -64,9 +65,10 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     try { const client = await pms.clientFor(conn.id); return { conn, client }; } catch (e) { return { conn, client: null, why: e instanceof Say ? e.message : Sx('SayItCouldNotBeOpened', "It could not be opened") }; }
   }
   const lastOf = async (sql, args) => (await q(sql, args)).pop() || null;
-  const customerOf = async (K, company, sc) => { const r = await mench.links(lastOf, { type: K.StripeCustomer, entity_in: company, entity_out: sc }, 'id, value', 'id'); return r ? { link: N(r.id), id: String(r.value || '') } : null; };
-  const orderOf = async (K, company, sc) => { const r = await mench.links(lastOf, { type: K.BillingCards, entity_in: company, entity_out: sc }, 'id, value', 'id'); return r ? { link: N(r.id), list: String(r.value || '').split('\n').filter(Boolean) } : { link: 0, list: [] }; };
-  const setOrder = (site, me, K, company, sc, had, list) => write(async run => { await add(run, site, me.id, K.BillingCards, { entity_in: company, entity_out: sc, value: list.join('\n'), voids: had.link || null }); });
+  const saidOf = (what, company, sc) => mench.links(lastOf, { type: INCLUDE, entity_in: what, alone: true, entity_out: company, num: sc }, 'l.id, l.value', 'l.id');
+  const customerOf = async (K, company, sc) => { const r = await saidOf(K.StripeCustomer, company, sc); return r ? { link: N(r.id), id: String(r.value || '') } : null; };
+  const orderOf = async (K, company, sc) => { const r = await saidOf(K.BillingCards, company, sc); return r ? { link: N(r.id), list: String(r.value || '').split('\n').filter(Boolean) } : { link: 0, list: [] }; };
+  const setOrder = (site, me, K, company, sc, had, list) => write(async run => { await add(run, site, me.id, INCLUDE, { entity_in: K.BillingCards, entity_out: company, num: sc, value: list.join('\n'), voids: had.link || null }); });
 
   const COMPANY = `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`, cleanOf = h => String(h || '').replace(/^[@#]/, '');
   // The companies a member reads, each by its entity: those of the connections they read
@@ -80,7 +82,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
   async function invoicesOf(K, company) {
     if (!K.GenieInvoice) return [];
     const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: K.GenieInvoice, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = l.intent_in AND k.entity_in = :company AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { company } }, 'l.intent_in AS intent, l.value, p.hashtag, (SELECT c.time FROM mench.chains c WHERE c.id = l.intent_in) AS made', 'l.intent_in DESC');
-    const pays = rows.length ? await mench.links(q, { with: { c: 'id' }, type: K.BillingPayment, intent_in: rows.map(r => r.intent) }, 'l.intent_in, l.value, c.time', 'l.id') : [];
+    const pays = rows.length ? await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: K.BillingPayment, intent_in: rows.map(r => r.intent) }, 'l.intent_in, l.value, c.time', 'l.id') : [];
     return rows.map(r => {
       const [month, currency, amount] = String(r.value || '').trim().split(/\s+/), mine = pays.filter(p => N(p.intent_in) === N(r.intent)).map(p => { let v = {}; try { v = JSON.parse(p.value || '{}'); } catch (e) { v = {}; } return { ...v, at: p.time }; });
       const paid = mine.find(x => x.state === 'paid'), last = mine[mine.length - 1];
@@ -131,7 +133,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
   // for an administrator: every company whose invoices are on the ledger, with what is unpaid
   async function everyone(K) {
     if (!K.GenieInvoice) return [];
-    const rows = await q(`SELECT DISTINCT k.entity_in AS company FROM mench.links m JOIN mench.links k ON k.intent_in = m.intent_in AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.type = ${INCLUDES_ANY} WHERE m.entity_in = $1 AND m.intent_in IS NOT NULL`, [K.GenieInvoice]);
+    const rows = await q(`SELECT DISTINCT k.entity_in AS company FROM mench.links m JOIN mench.links k ON k.intent_in = m.intent_in AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.type = ${INCLUDES_ANY} WHERE m.entity_in = $1 AND m.intent_in IS NOT NULL AND m.entity_out IS NULL`, [K.GenieInvoice]);
     const out = [];
     for (const r of rows.slice(0, 200)) {
       const [u] = await mench.entities(q, { id: r.company }, `handle, coalesce(nullif(name, ''), handle) AS name`); if (!u) continue;
@@ -149,7 +151,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     if (!cus) {
       const made = await st.client.newCustomer({ name: co.name, company: co.id });
       if (!made || !made.id) throw new Say(Sx('SayStripeDidNotMakeTheCustomer', "{Stripe} did not make the customer"));
-      await write(run => add(run, site.id, me.id, K.StripeCustomer, { entity_in: co.id, entity_out: sc, value: String(made.id) }));
+      await write(run => add(run, site.id, me.id, INCLUDE, { entity_in: K.StripeCustomer, entity_out: co.id, num: sc, value: String(made.id) }));
       cus = { id: String(made.id) };
       log('[billing] company ' + co.id + ' is a customer at Stripe now');
     }
@@ -250,8 +252,8 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     const cards = await st.client.cards(cus.id), c = await st.client.customer(cus.id), def = c && c.invoice_settings ? String(c.invoice_settings.default_payment_method || '') : '', order = await orderOf(K, company, sc);
     const list = [def, ...order.list, ...cards.map(k => k.id)].filter((x, i, a) => x && a.indexOf(x) === i && cards.some(k => k.id === x));
     if (!list.length) throw new Say(Sx('SayThisSpaceHasNoCardYet', "This {space} has no card yet"));
-    const tries = (await mench.links(q, { type: K.BillingPayment, intent_in: inv.intent }, 'count(*)::int AS n'))[0].n;
-    const note = (state, k, extra) => write(run => add(run, site.id, by, K.BillingPayment, { entity_in: company, intent_in: inv.intent, value: JSON.stringify({ state, amount: inv.amount, currency: inv.currency, card: k ? (k.brand + ' ' + k.last4).trim() : '', ...extra }) }));
+    const tries = (await mench.links(q, { type: LISTED, entity_out: K.BillingPayment, intent_in: inv.intent }, 'count(*)::int AS n'))[0].n;
+    const note = (state, k, extra) => write(run => add(run, site.id, by, LISTED, { entity_in: company, entity_out: K.BillingPayment, intent_in: inv.intent, value: JSON.stringify({ state, amount: inv.amount, currency: inv.currency, card: k ? (k.brand + ' ' + k.last4).trim() : '', ...extra }) }));
     // paid already, and the answer was lost on its way: Stripe knows it, and nothing is charged a second time
     const before = await st.client.paymentOf(cus.id, String(inv.intent), Math.floor(Date.parse(inv.made) / 1000) - 86400);
     if (before) { const k = cards.find(x => x.id === String(before.payment_method || '')); await note('paid', k, { pi: String(before.id) }); log('[billing] invoice ' + inv.intent + ' had been paid already'); return { ok: true, paid: true, card: k }; }

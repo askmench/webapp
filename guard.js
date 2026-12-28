@@ -21,7 +21,7 @@
 //
 // Every test here is a fixed rule: a pattern or a word found in a text. No AI is asked and no tokens are spent to
 // check. When a rule changes what is sent, the answer says so on a line of its own, as it says its token counts; when
-// one stops an intent from being sent, a link of the hidden type @FailedAnswer at the intent names the rule.
+// one stops an intent from being sent, the intent stands on the list @FailedAnswer, and the link names the rule.
 'use strict';
 const mench = require('./ledger');
 const { made } = require('./memory');

@@ -66,7 +66,7 @@ function box(over = {}) {
 test('what was chosen for a task stands for the next one, and so does what its words said', () => {
   const a = box(); Object.assign(a.tk.add, { who: [{ handle: 'Ana' }], due: '2026-12-31', priv: true }); a.addKeep('Clean the balcony');
   assert.deepStrictEqual([a.tk.add.who.map(u => u.handle), a.tk.add.due, a.tk.add.priv, a.addChose()], [['Ana'], '2026-12-31', true, true]);
-  const b = box(); b.addKeep('Order soap\n_@ana\n=@Shervin\n_@Nobody\n@DueDate 2026-12-30 16:30\n@Garden');
+  const b = box(); b.addKeep('Order soap\n_@ana\n+@Shervin\n_@Nobody\n@DueDate 2026-12-30 16:30\n@Garden');
   assert.deepStrictEqual([b.tk.add.who.map(u => u.name), b.tk.add.due, b.tk.add.space, b.tk.add.me], [['Ana Lopez'], '2026-12-30 16:30', 'Garden', true], 'whoever is not there is not kept');
   const c = box(); c.addKeep('Plain'); assert.strictEqual(c.addChose(), false, 'with nothing chosen the box is as bare as before');
 });

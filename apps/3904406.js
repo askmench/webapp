@@ -7,9 +7,9 @@
 // happened, so that we can go back in all the views and exactly see the views that found something or changed something
 // within that loop."
 //
-// A view is a link of the type @LoopRun, one of the @Views, at the loop's intent. Who wrote it is who started that run:
+// A view is the loop's intent on the list @LoopRun (listed.js: a List Intent, one of the @Views). Who wrote it is who started that run:
 // the Loops app when its time came, the member who ran it by hand. Its number is the minute it ran in, its value what the run
-// came to in words, and how it stands is the entity the view names (its entity_out), one of those under @LoopViewKinds:
+// came to in words, and how it stands is the list itself, where it is one of those under @LoopViewKinds:
 //
 //   @LoopViewsFound     it added or changed what the words say
 //   @LoopViewsTrouble   it could not do its work, and the words say why: a run that failed is never read as "nothing new"
@@ -18,7 +18,7 @@
 //                       that voids this one), so a run is one view
 //   @LoopViewsCutOff    a run whose server stopped while it ran: written in place of its unfinished view, and the run
 //                       is made again (so that minute has this view and the view of the run that was made again)
-//   none, and no words  the run looked and found nothing to add or change
+//   @LoopRun, no words  the run looked and found nothing to add or change
 //
 // On older runs the first words of a view say how the run stood ("Not done: …", "Under way: …"): they name no state, and are
 // read by those words still, as the turns of a background job are (server.js, jobRecord).

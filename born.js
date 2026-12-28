@@ -123,16 +123,18 @@ async function heirOf(q, id) {
  */
 async function settle(q, { keys, apps = [] }) {
   const want = new Set(keys.map(k => String(k).toLowerCase())), isApp = new Set(apps.map(k => String(k).toLowerCase()));
-  const type = await idOf(q, 'MergedInto').catch(() => null), next = new Map();
-  if (type) {
-    const rows = await mench.chains(q, { with: { c2: 'voids', c3: 'entity_in' }, type, if: MERGE('c', 'c2') }, `c.entity_in AS gone, lower(substr(split_part(c3.value, E'\\n', 1), 2)) AS born`, 'c.id');
-    for (const r of rows) {
-      if (!want.has(r.born)) continue;
-      const heir = await heirOf(q, Number(r.gone)); if (!heir) continue;
-      const [own] = await mench.entities(q, { id: heir }, `${OWN('u')} AS born`);
-      if (own && isApp.has(own.born)) continue;                  // an app stays the app it is
-      if (!next.has(heir) || (isApp.has(r.born) && !isApp.has(String(next.get(heir))))) next.set(heir, r.born);
-    }
+  const next = new Map();
+  // whoever was born with one of those handles and is no entity now (by the index of names, never by going through the merges),
+  // and the merge that ended them
+  const rows = want.size ? await q(`WITH b AS MATERIALIZED (SELECT c.id, lower(substr(split_part(c.value, E'\\n', 1), 2)) AS born FROM mench.chains c
+      WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${ENTITY} AND c.entity_in = c.id AND NOT EXISTS (SELECT 1 FROM mench.entities u WHERE u.id = c.id))
+    SELECT m.entity_in AS gone, b.born FROM b JOIN mench.chains m ON m.entity_in = b.id JOIN mench.chains v ON v.id = m.voids WHERE ${MERGE('m', 'v')} ORDER BY m.id`, [[...want].map(h => '@' + h)]) : [];
+  for (const r of rows) {
+    if (!want.has(r.born)) continue;
+    const heir = await heirOf(q, Number(r.gone)); if (!heir) continue;
+    const [own] = await mench.entities(q, { id: heir }, `${OWN('u')} AS born`);
+    if (own && isApp.has(own.born)) continue;                  // an app stays the app it is
+    if (!next.has(heir) || (isApp.has(r.born) && !isApp.has(String(next.get(heir))))) next.set(heir, r.born);
   }
   heirs.clear(); for (const [id, b] of next) heirs.set(id, b);
   forget();
@@ -141,4 +143,4 @@ async function settle(q, { keys, apps = [] }) {
 // What was found is found again: after a merge, an entity born with a handle may be another one now
 function forget() { turn++; known.clear(); absent.clear(); }
 
-module.exports = { OWNER, BORN, IS, OWN, idsOf, idOf, typedOf, intentsOf, settle, forget, heard, told, lacking, kept, keep, heirOf, heirs };
+module.exports = { OWNER, BORN, IS, OWN, BIRTH, idsOf, idOf, typedOf, intentsOf, settle, forget, heard, told, lacking, kept, keep, heirOf, heirs };

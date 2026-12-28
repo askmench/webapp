@@ -55,7 +55,7 @@ t('a payroll\'s breakdown: the hours and what they paid, the tasks with a fixed 
 (async () => {
   require('../zones').stub({ site: 'America/Vancouver', own: { 11: 'America/Los_Angeles' }, up: { 12: 11 } }); require('../spaces').stub([{ id: 10, handle: 'Canada' }, { id: 11, handle: 'USA' }, { id: 12, handle: 'CleanLA', up: 11 }]);
   const asked = [], K = { payroll: 1, payrollfrequency: 2, payrollstart: 3, payrollend: 4, payrollpaydate: 5, payrollsemimonthly: 6, todo: 7, finished: 8 };
-  const q = async (sql, args) => { if (/fin\.at >= \$2/.test(sql)) asked.push([args[1], args[2]]); return /entity_in = \$2 AND entity_out IS NOT NULL/.test(sql) && args[0] === 2 ? [{ id: 90, entity_out: 6, value: null }] : []; };
+  const q = async (sql, args) => { if (/fin\.at >= \$2/.test(sql)) asked.push([args[1], args[2]]); return /^SELECT l\.entity_in, l\.value/.test(sql) && args[0].includes(6) ? [{ entity_in: 6, value: null }] : []; };
   const all = [['Canada', 10], ['USA', 11], ['CleanLA', 12]].map(([handle, id]) => ({ id, handle, name: handle, cover: '', runs: true, role: 'admin', direct: 1, members: [{ id: 5, handle: 'Ali', name: 'Ali', cover: '' }] }));
   const app = payroll({ q, pub: { Say: Error }, idsOf: async () => K, OPEN: '$L', GRANTED: () => 'false', now: () => Date.parse('2027-01-01T07:30:00Z'), portfolio: { teamUsers: async () => [] },
     spacesApp: { brief: async () => all, mine: async () => all, one: async (me, h) => { const t = all.find(x => x.handle === h); return { ...t, space: t }; } } });

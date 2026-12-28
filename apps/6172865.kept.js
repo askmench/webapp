@@ -6,11 +6,11 @@
 
      how often   the number on the line of @Loops, in seconds: a server's work comes round too soon for the times of a member's loop. Change it there and every
                  server follows within a minute. 0: once, at each start of a server
-     paused      a link @LoopPaused at the intent, as for any loop
-     a run kept  a view @LoopRun at the intent, as for any loop: a failure, the first turn that works again, a run by hand, and what the work asks to be kept
+     paused      the intent stands on the list @LoopPaused, as any loop does
+     a run kept  the intent stands on @LoopRun, or on the list of what came of it, as for any loop: a failure, the first turn that works again, a run by hand, and what the work asks to be kept
 
    A work whose intent says no number is not done, and Test Cases says so. */
-const mench = require('../ledger'), born = require('../born'), entities = require('../entities'), { MENTION } = require('../ids'), { SECONDS } = require('./3904406');
+const mench = require('../ledger'), born = require('../born'), entities = require('../entities'), { MENTION, LISTED_INTENT: LISTED } = require('../ids'), { SECONDS } = require('./3904406');
 const N = Number, FRESH = 15000;
 
 /** jobs(): the keeper of the turns. loops(): what a loop is read and written with (3904406.run.js)
@@ -45,10 +45,10 @@ module.exports = ({ q, home, made, jobs, loops, now = Date.now }) => {
     const x = await byKey(j.key); if (!x) return;
     await loops().viewOf({ id: home() }, (by && N(by.id)) || await app() || home(), { id: home() }, x, Math.floor(e.at / 60000), { state: e.state === 'failed' ? 'trouble' : e.said ? 'found' : 'none', value: e.said || null });
   }
-  /** the runs of one that were kept, the newest first: { at, state, said }. Those kept before a work was a loop stand at the work, by a type of their own, and are read with them @param {string} key @param {number} [limit] @param {number} [days] */
+  /** the runs of one that were kept, the newest first: { at, state, said } @param {string} key @param {number} [limit] @param {number} [days] */
   async function runs(key, limit = 8, days = 3650) {
-    const x = await byKey(key), at = await born.idsOf(q, ['LoopRun', 'JobRun']), states = x && await loops().runStates();
-    return !x ? [] : (await mench.links(q, { with: { c: 'id' }, type: [at.looprun, at.jobrun].filter(Boolean), if: '(l.intent_out = :intent OR l.entity_in = :work) AND c.time > now() - make_interval(days => :days)', given: { intent: x.intent, work: N(x.work.id), days } }, 'l.id, l.value, l.entity_out, c.time', 'l.id DESC', limit))
+    const x = await byKey(key), states = x && await loops().runStates();
+    return !x ? [] : (await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: states.lists, intent_out: x.intent, if: 'c.time > now() - make_interval(days => :days)', given: { days } }, 'l.id, l.value, l.entity_out, c.time', 'l.id DESC', limit))
       .map(r => ({ at: r.time, ...loops().loopRead(r, states) }));
   }
   /** each of the keeper's works as it stands on this server, with what the ledger says of it, in the ledger's order */

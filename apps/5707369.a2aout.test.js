@@ -77,7 +77,7 @@ test('an intent that names an agent its writer connected is sent to it, and the 
   const a = w.published[0];
   assert.deepStrictEqual([a.by, a.hashtag], [52, 'FlightstoLisbon'], 'written by the connection\'s entity, named from its title');
   assert.strictEqual(a.text, 'Flights to Lisbon\nThree leave in March. Ask @​Maria or see #​Notes.\n+#WhichFlights\n@Shervin ' + ASKED, 'the agent\'s words made words; the reply and the asker written by this code');
-  const rec = w.links.filter(l => l.type === w.TYPE);
+  const rec = w.links.filter(l => l.entity_out === w.TYPE);
   assert.deepStrictEqual(rec.map(l => [l.creator, l.entity_in, l.intent_out, l.num, l.value]), [[1, 52, a.id, STATE.answered, 'task-1\nctx-1\n']], 'one record, at the answer, written as the member');
   assert.ok(w.logs.some(l => /^\[a2a\] @TripDesk answered #WhichFlights for member 1 \(completed\), as #FlightstoLisbon$/.test(l)) && !w.logs.some(l => /Lisbon\?|Three leave/.test(l)), 'the log says who answered what, never the words');
   assert.deepStrictEqual(w.failed, []);
@@ -142,25 +142,25 @@ test('an answer goes to the intent as it stands when it is written: by the name 
 test('a task that is not over is noted before anything is waited for, asked about, and answered when it ends', async () => {
   const w = world(); w.agent.next = working; w.agent.later = [working, done('Flights\nThree.')];
   await w.out.wake(site, me, intent);
-  assert.ok(await until(() => w.links.some(l => l.type === w.TYPE && l.num === STATE.waiting)), 'the waiting record is written first');
-  const waiting = w.links.find(l => l.type === w.TYPE && l.num === STATE.waiting);
+  assert.ok(await until(() => w.links.some(l => l.entity_out === w.TYPE && l.num === STATE.waiting)), 'the waiting record is written first');
+  const waiting = w.links.find(l => l.entity_out === w.TYPE && l.num === STATE.waiting);
   assert.deepStrictEqual([waiting.creator, waiting.entity_in, waiting.intent_out, waiting.value], [1, 52, 100, 'task-1\nctx-1\n'], 'at the intent that asked');
   assert.ok(await until(() => w.published.length === 1));
   assert.deepStrictEqual(w.looked, ['task-1', 'task-1']);
-  assert.ok(await until(() => w.links.some(l => l.type === w.TYPE && l.num === STATE.answered)));
-  assert.deepStrictEqual([waiting.gone, w.links.filter(l => l.type === w.TYPE && !l.gone).map(l => [l.intent_out, l.num])], [true, [[w.published[0].id, STATE.answered]]], 'the record moved from the intent that asked to the answer');
+  assert.ok(await until(() => w.links.some(l => l.entity_out === w.TYPE && l.num === STATE.answered)));
+  assert.deepStrictEqual([waiting.gone, w.links.filter(l => l.entity_out === w.TYPE && !l.gone).map(l => [l.intent_out, l.num])], [true, [[w.published[0].id, STATE.answered]]], 'the record moved from the intent that asked to the answer');
   assert.deepStrictEqual(await w.out.waiting(), []);
 });
 test('a reply to an agent\'s answer goes on in the context that answer was given, and to the same task when that task waits', async () => {
   const w = world({ body: 'And in April?\n+#A300', replies: [{ id: 300, creator: 52, from: 100 }] });
-  w.links.push({ id: 1, type: w.TYPE, creator: 1, entity_in: 52, intent_out: 300, num: STATE.answered, value: 'task-0\nctx-0\n', time: new Date() });
+  w.links.push({ id: 1, type: 3112531, entity_out: w.TYPE, creator: 1, entity_in: 52, intent_out: 300, num: STATE.answered, value: 'task-0\nctx-0\n', time: new Date() });
   w.agent.next = done('April\nTwo flights.');
   const r = await w.out.wake(site, me, intent);
   assert.deepStrictEqual([...r], ['TripDesk'], 'the agent is not named again: the answer it replies to is its own');
   assert.ok(await until(() => w.published.length === 1));
   assert.deepStrictEqual(w.sent[0], { words: 'And in April?', at: { messageId: 'mench-100-52', contextId: 'ctx-0', taskId: '' } });
   const asks = world({ body: 'March\n+#A300', replies: [{ id: 300, creator: 52, from: 100 }] });
-  asks.links.push({ id: 1, type: asks.TYPE, creator: 1, entity_in: 52, intent_out: 300, num: STATE.asks, value: 'task-0\nctx-0\n', time: new Date() });
+  asks.links.push({ id: 1, type: 3112531, entity_out: asks.TYPE, creator: 1, entity_in: 52, intent_out: 300, num: STATE.asks, value: 'task-0\nctx-0\n', time: new Date() });
   asks.agent.next = done('Booked\nFor March.');
   await asks.out.wake(site, me, intent);
   assert.ok(await until(() => asks.published.length === 1));
@@ -173,8 +173,8 @@ test('an agent that asks for more is published with its question; one that says 
   await w.out.wake(site, me, intent);
   assert.ok(await until(() => w.published.length === 1));
   assert.strictEqual(w.published[0].text, 'Trip Desk answered\nWhich month do you want to fly?\nThe agent asks for more before it goes on. Reply to this intent to answer it.\n+#WhichFlights\n@Shervin ' + ASKED);
-  assert.ok(await until(() => w.links.some(l => l.type === w.TYPE)));
-  assert.strictEqual(w.links.find(l => l.type === w.TYPE).num, STATE.asks);
+  assert.ok(await until(() => w.links.some(l => l.entity_out === w.TYPE)));
+  assert.strictEqual(w.links.find(l => l.entity_out === w.TYPE).num, STATE.asks);
   w = world(); w.agent.next = { kind: 'task', id: 'task-1', context: 'ctx-1', state: 'failed', text: '', says: 'No airline answered\nI tried three.', over: true };
   await w.out.wake(site, me, intent);
   assert.ok(await until(() => w.published.length === 1));
@@ -183,7 +183,7 @@ test('an agent that asks for more is published with its question; one that says 
   await w.out.wake(site, me, intent);
   assert.ok(await until(() => w.published.length === 1));
   await new Promise(r => setTimeout(r, 10));
-  assert.strictEqual(w.links.filter(l => l.type === w.TYPE).length, 0, 'an answer with no task and no context leaves nothing to go on from, so no record');
+  assert.strictEqual(w.links.filter(l => l.entity_out === w.TYPE).length, 0, 'an answer with no task and no context leaves nothing to go on from, so no record');
 });
 test('an agent that did not answer is noted like an AI app that did not, with why, and no intent is written', async () => {
   const cases = [[new PmsError('The agent did not accept this access token', { kind: 'pair' }), 'key'], [new PmsError('It does not let this connection do that', { kind: 'refused' }), 'key'], [new PmsError('The agent refused for being asked too often', { kind: 'busy' }), 'busy'], [new PmsError('The agent did not answer', { kind: 'network' }), 'error']];
@@ -201,28 +201,28 @@ test('an agent that did not answer is noted like an AI app that did not, with wh
 });
 test('a task left waiting is looked at again from the ledger alone: answered when it has ended, let go after a day', async () => {
   const w = world();
-  w.links.push({ id: 5, type: w.TYPE, creator: 1, entity_in: 52, intent_out: 100, num: STATE.waiting, value: 'task-9\nctx-9\n', time: new Date(1765400000000) });
+  w.links.push({ id: 5, type: 3112531, entity_out: w.TYPE, creator: 1, entity_in: 52, intent_out: 100, num: STATE.waiting, value: 'task-9\nctx-9\n', time: new Date(1765400000000) });
   let [run] = await w.out.waiting();
   assert.deepStrictEqual([run.link, run.conn, run.intent, run.member, run.task, run.context, run.site], [5, 52, 100, 1, 'task-9', 'ctx-9', 2738]);
   assert.strictEqual(await w.out.lookAt(site, me, run), '', 'still working: left where it is');
   assert.deepStrictEqual([w.looked, w.published.length], [['task-9'], 0]);
   w.agent.later = [done('Flights\nThree.', { id: 'task-9', context: 'ctx-9' })];
   assert.strictEqual(await w.out.lookAt(site, me, run), 'answered');
-  assert.deepStrictEqual([w.published.length, w.links.find(l => l.id === 5).gone, w.links.filter(l => l.type === w.TYPE && !l.gone).map(l => [l.intent_out, l.num, l.value])], [1, true, [[w.published[0].id, STATE.answered, 'task-9\nctx-9\n']]]);
+  assert.deepStrictEqual([w.published.length, w.links.find(l => l.id === 5).gone, w.links.filter(l => l.entity_out === w.TYPE && !l.gone).map(l => [l.intent_out, l.num, l.value])], [1, true, [[w.published[0].id, STATE.answered, 'task-9\nctx-9\n']]]);
   // an answer that was written a moment before its record was (a restart in between): the record follows it, and nothing is written twice
   const twice = world();
-  twice.links.push({ id: 5, type: twice.TYPE, creator: 1, entity_in: 52, intent_out: 100, num: STATE.waiting, value: 'task-9\nctx-9\n', time: new Date(1765400000000) });
+  twice.links.push({ id: 5, type: 3112531, entity_out: twice.TYPE, creator: 1, entity_in: 52, intent_out: 100, num: STATE.waiting, value: 'task-9\nctx-9\n', time: new Date(1765400000000) });
   twice.published.push({ id: 8000, hashtag: 'AlreadyThere', by: 52, text: 'Flights\nThree.' });
   [run] = await twice.out.waiting(); twice.agent.later = [done('Flights\nThree.', { id: 'task-9', context: 'ctx-9' })];
   assert.strictEqual(await twice.out.lookAt(site, me, run), 'answered');
-  assert.deepStrictEqual([twice.published.length, twice.links.filter(l => l.type === twice.TYPE && !l.gone).map(l => [l.intent_out, l.num])], [1, [[8000, STATE.answered]]]);
+  assert.deepStrictEqual([twice.published.length, twice.links.filter(l => l.entity_out === twice.TYPE && !l.gone).map(l => [l.intent_out, l.num])], [1, [[8000, STATE.answered]]]);
   const late = world();
-  late.links.push({ id: 5, type: late.TYPE, creator: 1, entity_in: 52, intent_out: 100, num: STATE.waiting, value: 'task-9\nctx-9\n', time: new Date(1765400000000) });
+  late.links.push({ id: 5, type: 3112531, entity_out: late.TYPE, creator: 1, entity_in: 52, intent_out: 100, num: STATE.waiting, value: 'task-9\nctx-9\n', time: new Date(1765400000000) });
   [run] = await late.out.waiting(); late.tick(MOST.day + 1000);
   assert.strictEqual(await late.out.lookAt(site, me, run), 'dropped');
   assert.deepStrictEqual([late.failed, late.links.find(l => l.id === 5).gone, late.published.length], [[[100, 52, 'TripDesk', 'error']], true, 0]);
   const gone = world();
-  gone.links.push({ id: 5, type: gone.TYPE, creator: 1, entity_in: 52, intent_out: 100, num: STATE.waiting, value: 'task-9\nctx-9\n', time: new Date(1765400000000) });
+  gone.links.push({ id: 5, type: 3112531, entity_out: gone.TYPE, creator: 1, entity_in: 52, intent_out: 100, num: STATE.waiting, value: 'task-9\nctx-9\n', time: new Date(1765400000000) });
   [run] = await gone.out.waiting(); gone.agent.later = [new PmsError('The agent no longer knows that task', { kind: 'missing' })];
   assert.strictEqual(await gone.out.lookAt(site, me, run), 'dropped', 'a task its agent no longer knows is let go at once');
   assert.strictEqual(await gone.out.lookAt(site, { id: 2, handle: 'Cora' }, { ...run, link: 6 }), 'dropped', 'and one whose intent is not this member\'s');

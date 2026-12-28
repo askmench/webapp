@@ -40,6 +40,7 @@
    A task the run did not make (written by hand, imported) is left as it is. A finished or cancelled task is not reopened.
    `dry`: what would be done, nothing written. */
 const mench = require('../ledger');
+const { onLists } = require('../listed');
 const Sx = require('../say');
 const zones = require('../zones');
 const skill = require('../skills').reads({ ReportTheCheckoutCleanings: { needs: 'said', may: 'title, renamed', lists: { created: 'intent?, listing, day, start?, to?', retimed: 'intent?, listing, day, start?, why?', cancelled: 'intent?, listing, day, why?', adopted: 'intent?, listing, day', already: 'intent?, listing, day', skipped: 'listing, day, why?' } } });      // what an agent is told after a sync, as the ledger has it
@@ -183,9 +184,9 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     const rows = await q(`WITH t AS (SELECT DISTINCT w.intent_in AS id FROM mench.links w WHERE w.intent_in IS NOT NULL AND ${at('w')} AND (${from ? `w.entity_in = ${id('StartAfter')} AND left(ltrim(w.value), 10) >= $2${rooms ? ` AND EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = w.intent_in AND m.entity_in = ANY($4::bigint[]) AND ${at('m')})` : ''}` : 'w.entity_in = ANY($2::bigint[])'}))
       SELECT p.id, p.hashtag, (SELECT array_agg(DISTINCT r.entity_in) FROM mench.links r WHERE r.intent_in = p.id AND ${at('r')} AND ${are('Reservations')}) AS bookings,
         (SELECT r.entity_in FROM mench.links r WHERE r.intent_in = p.id AND ${at('r')} AND ${are('Listings')} ORDER BY r.id LIMIT 1) AS listing,
-        (SELECT left(ltrim(w.value), 10) FROM mench.links w WHERE w.intent_in = p.id AND w.entity_in = ${id('StartAfter')} AND ${at('w')} ORDER BY w.id DESC LIMIT 1) AS day, s.type AS state, s.app
+        (SELECT left(ltrim(w.value), 10) FROM mench.links w WHERE w.intent_in = p.id AND w.entity_in = ${id('StartAfter')} AND ${at('w')} ORDER BY w.id DESC LIMIT 1) AS day, s.entity_out AS state, s.app
       FROM t JOIN mench.intents p ON p.id = t.id AND p.creator = $1 AND p.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links w WHERE w.intent_in = p.id AND w.entity_in = ${id('todo')} AND ${at('w')})
-        LEFT JOIN LATERAL (SELECT l.type, c.app FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.intent_in = p.id AND l.intent_out = p.id AND l.entity_out IS NULL AND l.type = ANY($3::bigint[]) ORDER BY l.id DESC LIMIT 1) s ON true
+        LEFT JOIN LATERAL (SELECT l.entity_out, c.app FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.intent_in = p.id AND l.intent_out = p.id AND ${onLists('l', '$3::bigint[]')} ORDER BY l.id DESC LIMIT 1) s ON true
       ORDER BY p.id DESC`, [me.id, from || bookings.map(N), [...states.keys()], ...(rooms ? [rooms] : [])]);
     return rows.map(r => ({ id: N(r.id), hashtag: r.hashtag, bookings: (r.bookings || []).map(N), listing: N(r.listing) || 0, day: r.day || '', state: states.get(N(r.state)) || 'Pending', open: !['Finished', 'Cancelled'].includes(states.get(N(r.state))), ours: !!id('Loops') && N(r.app) === id('Loops') }))
       .filter(t => t.bookings.length);

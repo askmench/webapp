@@ -98,7 +98,7 @@ module.exports = function refnames({ q, pool, log = () => {} }) {
     const current = (sign, t) => (sign === '@' ? nowU : nowP).get(t);
     // an intent's links to the entities and intents it named by text, which say the name was a reference
     const linked = new Set();
-    if (intents.length) for (const r of await mench.links(q, { intent_in: intents.map(p => p.id), if: '(entity_in = ANY(:x::bigint[]) OR intent_out = ANY(:x2::bigint[]))', given: { x: [...ts['@']], x2: [...ts['#']] } }, 'intent_in, entity_in, intent_out')) linked.add(N(r.intent_in) + (r.entity_in ? '@' + N(r.entity_in) : '#' + N(r.intent_out)));
+    if (intents.length) for (const r of await mench.links(q, { intent_in: intents.map(p => p.id), entity_out: mench.NONE, if: '(entity_in = ANY(:x::bigint[]) OR intent_out = ANY(:x2::bigint[]))', given: { x: [...ts['@']], x2: [...ts['#']] } }, 'intent_in, entity_in, intent_out')) linked.add(N(r.intent_in) + (r.entity_in ? '@' + N(r.entity_in) : '#' + N(r.intent_out)));
     const out = { intents: [], bios: [], unlinked: 0, nobody: 0, gone: 0 };
     for (const p of intents) {
       const at = N(p.version);

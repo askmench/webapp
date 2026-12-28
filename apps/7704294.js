@@ -25,12 +25,12 @@
        message          onInbound), it is read once the guest has stopped writing, where the newest message of the
                         conversation is theirs, where it arrived now and not with an import of old ones, and where the
                         connection's member has the feature on. The reading is limited as the conversation is
-       where it stands  a link of the hidden type @ConversationAside from the reading to the conversation's first intent,
+       where it stands  on the list @ConversationAside (listed.js), from the reading to the conversation's first intent,
                         written by a member who reads it: genie:read:<message> (it waits for a person), genie:sent,
                         genie:auto (Genie AI sent it) or genie:dismissed. The newest stands. Only links written by who
                         reads the conversation count: nobody else's intent is taken for a reading
-       sent by itself   only where whoever runs the space switched that on (a link of the type @GenieAutoReply from
-                        them to the space, its value how sure Genie AI must be), where a skill answered, nothing is
+       sent by itself   only where whoever runs the space switched that on (@GenieAutoReply says it of the space, its
+                        value how sure Genie AI must be), where a skill answered, nothing is
                         left for a person, and it is at least that sure. It goes out as a person's answer does, through
                         the PMS (apps/3541686.messaging.js genieSend), and is written by the version that wrote it. With
                         no such link nothing is sent by itself: every reading waits for a person
@@ -50,6 +50,7 @@ const crypto = require('crypto');
 const lang = require('../lang');                               // which language a text is in, told with no service asked
 const { inert, REF_LINE, appliesTo } = require('./7704290'), { spoken } = require('./3541686');
 const { rank, near } = require('../context'), { fit } = require('../conversation'), { keysOf } = require('../naming');      // the one rule of what a model is told
+const { INCLUDE, LISTED_INTENT: LISTED } = require('../ids');      // what is said of a space, and an intent on a list
 
 const N = Number;
 const BORN = { app: 'GenieAI', asked: 'GenieAsked', intent: 'GenieIntent', skill: 'GenieSkillUsed', sure: 'GenieConfidence', auto: 'GenieAutoReply', aside: 'ConversationAside', feature: 'GenieGuestReplies', tells: 'GenieTells' };
@@ -215,7 +216,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function autoOf(p) {
     const U = await entities();
     if (!U.auto || !p) return { on: false, sure: SURE.usual };
-    const [l] = await mench.links(q, { type: U.auto, entity_out: p.id, creator: [...p.runners], alone: true, if: 'entity_in = creator' }, 'value', 'id + 0 DESC', 1);
+    const [l] = await mench.links(q, { type: INCLUDE, entity_in: U.auto, alone: true, entity_out: p.id, creator: [...p.runners] }, 'l.value', 'l.id + 0 DESC', 1);
     const v = l ? String(l.value || '') : '', sure = /^\d{2,3}$/.test(v) ? Math.max(SURE.least, Math.min(100, N(v))) : 0;
     return { on: !!sure, sure: sure || SURE.usual };
   }
@@ -228,23 +229,23 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const on = body.on === true, sure = Math.round(N(body.sure)) || SURE.usual;
     if (on && (sure < SURE.least || sure > 100)) throw new Say(Sx('SayHowSureGenieAIMustBeIsANumberFromTo1006x7p', "How sure {Genie AI} must be is a number from {} to 100", SURE.least));
     if (on && body.confirmed !== true) throw new Say(Sx('SayHavingGenieAIAnswerGuestsByItselfHasToBeConf29bs', "Having {Genie AI} answer {guests} by itself has to be confirmed"));
-    await mench.write(q, site.id, me.id, U.auto, { entity_in: me.id, entity_out: p.id, value: on ? String(sure) : 'off' });
+    await mench.write(q, site.id, me.id, INCLUDE, { entity_in: U.auto, entity_out: p.id, value: on ? String(sure) : 'off' });
     log('[genie] member ' + me.id + ' switched answering by itself ' + (on ? 'on at ' + sure : 'off') + ' for space ' + p.id);
     return { ok: true, auto: await autoOf(p) };
   }
 
   /* ---------- what else it may tell: a PMS's custom fields, as whoever runs the space chose ----------
      Check-in and check-out instructions and house rules can be custom fields of a PMS, beside cleaning budgets and
-     lockbox codes: which of them a guest is told is said field by field, by whoever runs the space. A link of the type
-     @GenieTells from the field to the space, written by whoever runs the space; its value is who is told and what the
-     field is of (near:Listings), or off. The newest word of whoever runs the space stands. */
+     lockbox codes: which of them a guest is told is said field by field, by whoever runs the space: @GenieTells is
+     said of the space (listed.js), its number the field; its value is who is told and what the field is of (near:Listings), or
+     off. The newest word of whoever runs the space stands. */
   const toldKept = new Map();                                   // space → { at, list }: read for every message, so kept half a minute
   async function tellsOf(p) {
     const U = await entities(), out = new Map();
     if (!U.tells || !p || !p.runners.size) return out;
-    for (const l of await mench.links(q, { type: U.tells, entity_out: p.id, creator: [...p.runners], entity_in: mench.SOME, alone: true }, 'DISTINCT ON (l.entity_in) l.entity_in, l.value', 'l.entity_in, l.id DESC')) {
+    for (const l of await mench.links(q, { type: INCLUDE, entity_in: U.tells, alone: true, entity_out: p.id, creator: [...p.runners], num: mench.SOME }, 'DISTINCT ON (l.num) l.num AS field, l.value', 'l.num, l.id DESC')) {
       const m = /^(anyone|confirmed|near):(Listings|Reservations)$/.exec(String(l.value || ''));
-      if (m) out.set(N(l.entity_in), { tier: m[1], of: m[2] });
+      if (m) out.set(N(l.field), { tier: m[1], of: m[2] });
     }
     return out;
   }
@@ -295,7 +296,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const f = (await customOf(site, me, p)).find(x => x.handle.toLowerCase() === want);
     if (!f) throw new Say(Sx('SayChooseACustomFieldOfThisSpacesConnections6jmh', "Choose {a custom field} of this {space}'s {connections}"));
     if (tier === 'anyone' && body.confirmed !== true) throw new Say(Sx('SayTellingAFieldToAnyoneWhoAsksHasToBeConfirmed', "Telling a field to anyone who asks has to be confirmed"));
-    await mench.write(q, site.id, me.id, U.tells, { entity_in: f.id, entity_out: p.id, value: tier === 'off' ? 'off' : tier + ':' + f.of });
+    await mench.write(q, site.id, me.id, INCLUDE, { entity_in: U.tells, entity_out: p.id, num: f.id, value: tier === 'off' ? 'off' : tier + ':' + f.of });
     toldKept.delete(p.id);
     log('[genie] member ' + me.id + ' has @' + f.handle + ' told to ' + (tier === 'off' ? 'nobody' : tier) + ' in space ' + p.id);
     return { ok: true, field: f.handle, tier };
@@ -378,12 +379,12 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   /* ---------- a guest's message, as a connection writes it ---------- */
   // who may say where a reading stands: who reads the conversation's connection (apps/3541686.js writersOf)
   const writersOf = (me, p, source) => [...new Set([me.id, ...[...admins].map(N), ...(source ? [N(source.creator)] : []), ...(p ? [...p.people, ...p.runners] : [])].filter(Boolean))];
-  const stand = async (site, by, readingId, head, state, message) => mench.write(q, site.id, by, (await entities()).aside, { intent_in: readingId, intent_out: head, value: 'genie:' + state + ':' + message });
+  const stand = async (site, by, readingId, head, state, message) => mench.write(q, site.id, by, LISTED, { entity_out: (await entities()).aside, intent_in: readingId, intent_out: head, value: 'genie:' + state + ':' + message });
   // where the conversations stand: Map(first intent → { reading, state, message }), the newest word of who may say
   async function standing(heads, who) {
     const U = await entities(), out = new Map();
     if (!heads.length || !U.aside) return out;
-    for (const l of await mench.links(q, { type: U.aside, intent_out: heads, value: { like: 'genie:%' }, creator: who, entity_in: mench.NONE, entity_out: mench.NONE }, 'DISTINCT ON (l.intent_out) l.intent_out, l.intent_in, l.value', 'l.intent_out, l.id DESC')) {
+    for (const l of await mench.links(q, { type: LISTED, entity_out: U.aside, intent_out: heads, value: { like: 'genie:%' }, creator: who }, 'DISTINCT ON (l.intent_out) l.intent_out, l.intent_in, l.value', 'l.intent_out, l.id DESC')) {
       const m = /^genie:(read|sent|auto|dismissed):(\d+)$/.exec(String(l.value)); if (m) out.set(N(l.intent_out), { reading: N(l.intent_in), state: m[1], message: N(m[2]) });
     }
     return out;
@@ -514,7 +515,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (!f || f.row.kind !== 'Conversations') return null;
     // most conversations were never read by Genie AI: that is asked first, and nothing else is read for them
     const U = await entities();
-    if (!U.aside || !(await mench.links(q, { type: U.aside, intent_out: f.row.intent, value: { like: 'genie:%' }, entity_in: mench.NONE, entity_out: mench.NONE }, '1', '', 1)).length) return null;
+    if (!U.aside || !(await mench.links(q, { type: LISTED, entity_out: U.aside, intent_out: f.row.intent, value: { like: 'genie:%' } }, '1', '', 1)).length) return null;
     const spaces = await skills.spacesOf(me), p = spaces.find(x => x.conns.has(N(f.source.id))) || null;
     const st = (await standing([f.row.intent], writersOf(me, p, f.source))).get(f.row.intent);
     if (!st) return null;

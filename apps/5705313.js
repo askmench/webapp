@@ -14,7 +14,7 @@
 //                holds none of their words, so a fork starts with them as they read here.
 //   not in it    anyone: no member, nobody with an email or a phone, nothing a member wrote, no site but the home one
 //                (entity 2738), no space. No private value: nothing under a private field (@PrivateValues, the contacts, the old
-//                service secrets), no value kept on a Follow, no link of a hidden type, no value that reads like an
+//                service secrets), no value kept on a Follow but the entity it is for, no link of a hidden type, no value that reads like an
 //                address or a key. No views, no sessions, no keys: whoever starts the fork makes its site key and sets it
 //                as MENCH_SITE_KEY (sitekey.js).
 //   rewritten    a fork starts its own ledger, so every chain is written by its home site (domain 2738), and a chain
@@ -29,6 +29,7 @@
 'use strict';
 const mench = require('../ledger');
 const { under } = require('../db/keep');                      // the schema under a postfix
+const { isRef } = require('../listed');
 const fs = require('fs'), path = require('path');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const spaces = require('../spaces');                      // which entities are spaces
@@ -170,7 +171,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     for (const l of links) {
       // a value under a private field is a link from that field (to whoever holds it); where the field is placed carries none
       if (!keep.has(S$(l.type)) || hidden.has(S$(l.type)) || secret.has(S$(l.entity_in))) { dropped++; continue; }
-      const value = N(l.type) === N(FOLLOW) ? null : l.value;      // what a follower keeps on a Follow (an app's key) stays here
+      const value = N(l.type) === N(FOLLOW) && !isRef(l.value) ? null : l.value;      // what a follower keeps on a Follow (an app's key) stays here; what one is for (@NamedAfter, listed.js) goes along
       if (PERSONAL(value)) { dropped++; continue; }
       chains.push({ id: l.id, time: l.time, domain: HOME, creator: l.creator, type: l.type, entity_in: l.entity_in, entity_out: l.entity_out, intent_in: l.intent_in, intent_out: l.intent_out, num: l.num, voids: null, value });
     }

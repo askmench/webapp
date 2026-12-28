@@ -434,7 +434,7 @@ module.exports = ({ q, pool, admins = new Set(), connFor = async () => null, cli
     SELECT ${what} FROM mench.intents p WHERE p.body IS NOT NULL AND ($1::bigint = 0 OR p.creator = $1::bigint) AND p.id IN (SELECT intent_in FROM mench.links WHERE entity_in = ${TICKET} AND type = ${TYPE.mention} AND intent_out IS NULL) AND p.id NOT IN (SELECT id FROM sold)`;
   const closedCount = async (me, boss) => N((await q(SHUT('count(*) AS n'), [boss ? 0 : me.id]))[0].n);
   async function closed(me, { before = '', per = 40 } = {}) {
-    const from = /^\d{1,6}$/.test(before) ? N(before) : 0, rows = await q('SELECT * FROM (' + SHUT(`p.id, p.hashtag, p.body, (SELECT m.value FROM mench.links m WHERE m.intent_in = p.id AND m.entity_in = ${PRICE} AND m.intent_out IS NULL ORDER BY m.id LIMIT 1) AS price,
+    const from = /^\d{1,6}$/.test(before) ? N(before) : 0, rows = await q('SELECT * FROM (' + SHUT(`p.id, p.hashtag, p.body, (SELECT m.value FROM mench.links m WHERE m.intent_in = p.id AND m.entity_in = ${PRICE} AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id LIMIT 1) AS price,
       (SELECT upper(btrim(c.value)) FROM mench.links m JOIN mench.links c ON c.entity_in = ${CURRENCIES} AND c.entity_out = m.entity_in AND c.type = ${INCLUDE} AND c.intent_in IS NULL AND c.intent_out IS NULL AND c.value ~ '^\\s*[A-Za-z]{3}\\s*$' WHERE m.intent_in = p.id AND m.intent_out IS NULL ORDER BY m.id LIMIT 1) AS currency`)
       + ') x ORDER BY x.price IS NULL, x.id DESC OFFSET $2 LIMIT $3', [bossOf(me) ? 0 : me.id, from, per + 1]);
     const names = await pub.lookup(q, rows.map(r => titleOf(r.body))), page = rows.slice(0, per);

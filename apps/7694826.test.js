@@ -38,10 +38,9 @@ async function whole(url) {
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
     for (const h of ['Shervin', 'Bob', 'Cy', 'MENCH', 'CustomAgents', 'AgentModel', 'AgentNotebooks', 'AgentConnections', 'AIAgentBudget', 'PMSConnections', 'Workspaces', 'SubTeam', 'Active', 'Crew', 'Night', 'Mail', 'Books', 'ChatGPT', 'Claude']) U[h] = N((await q(`SELECT mench.append(12274, $2, 12274, p_value => $1) AS id`, ['@' + h + '\n\n' + h, U.Shervin || 12274]))[0].id);      // each made by Shervin, the teams among them too
-    for (const h of ['AgentModel', 'AgentNotebooks', 'AgentConnections', 'AIAgentBudget', 'SubTeam']) await q(`SELECT mench.append(12274, 12274, 4230, p_entity_in => 32292, p_entity_out => $1)`, [U[h]]);      // the types of link among them
     const site = { id: U.MENCH }, who = h => ({ id: U[h], handle: h, name: h }), [sh, bob, cy] = ['Shervin', 'Bob', 'Cy'].map(who), IN = 4230;
     for (const p of [sh, bob, cy]) await add(q, site, p.id, IN, { entity_in: U.Active, entity_out: p.id }); for (const t of ['Crew', 'Night']) await add(q, site, sh.id, IN, { entity_in: U.Workspaces, entity_out: U[t] });
-    await add(q, site, sh.id, U.SubTeam, { entity_in: U.Crew, entity_out: U.Night }); await add(q, site, sh.id, IN, { entity_in: U.Crew, entity_out: sh.id, value: 'admin' }); await add(q, site, sh.id, IN, { entity_in: U.Night, entity_out: bob.id });
+    await add(q, site, sh.id, IN, { entity_in: U.Crew, entity_out: U.Night, value: '@' + U.SubTeam }); await add(q, site, sh.id, IN, { entity_in: U.Crew, entity_out: sh.id, value: 'admin' }); await add(q, site, sh.id, IN, { entity_in: U.Night, entity_out: bob.id });
     born.forget(); let beat = 0; const idsOf = born.idsOf; spaces.use({ q, idsOf, admins: new Set(), members: async () => [U.Active], pulse: async () => String(beat) });
     let spent = 0, books = 0; const intents = new Map(), choices = { [sh.id]: ['ChatGPT', 'Claude'], [bob.id]: ['Claude'], [cy.id]: [] };
     const keep = async (by, text) => { const id = N((await q(`SELECT mench.append($1, $2, 12273, p_value => $3) AS id`, [site.id, by, '#Book' + (++books) + '\n' + text]))[0].id); intents.set(id, text); return { id, hashtag: 'Book' + books }; };

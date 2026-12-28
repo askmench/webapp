@@ -3,7 +3,7 @@
 const assert = require('assert'), { fits, writes } = require('./tools/standin'), crypto = require('crypto');
 const sitekey = require('./sitekey'), mail = require('./mail');
 require('./skills').stub();
-const T = { EmailStopped: 11, EmailBounced: 12, EmailReported: 13, TextStopped: 14, SignInText: 15, EmailsYouGet: 20, AWS: 30, twilio: 31 }, HOME = 2, VOID = 44395;
+const T = { EmailStopped: 11, EmailBounced: 12, EmailReported: 13, TextStopped: 14, SignInText: 15, EmailsYouGet: 20, AWS: 30, twilio: 31 }, HOME = 2, VOID = 44395, { INCLUDE, LISTED_INTENT: LISTED } = require('./ids');
 const KINDS = [{ key: 'messages', id: 21, name: 'Messages', about: 'Someone <wrote> to you' }, { key: 'loops', id: 22, name: 'Loops', about: '' }, { key: 'alerts', id: 23, name: 'Alerts', about: '' }];
 // a ledger of links alone, as this file asks it: a chain with `voids` takes the link it names away
 function make({ members = {} } = {}) {
@@ -13,6 +13,7 @@ function make({ members = {} } = {}) {
     if (/GROUP BY 1/.test(sql)) { const m = new Map(); for (const l of L.links.filter(x => x.entity_in === a[0])) m.set(l.value, (m.get(l.value) || 0) + 1); return [...m].map(([value, n]) => ({ value, n })); }
     if (/count\(\*\)/.test(sql)) { const n = L.links.filter(l => l.entity_in === a[0]).length; return [{ n, late: n }]; }
     if (/^(BEGIN|COMMIT|ROLLBACK|SELECT pg_advisory)/.test(sql) || /FROM mench\.(entities|intents)/.test(sql)) return [];
+    if (/ AS what, /.test(sql)) return L.links.filter(l => (l.type === INCLUDE ? l.entity_in === a[1] && a[0].includes(l.entity_out) : l.type === LISTED && l.entity_out === a[1] && a[0].includes(l.entity_in))).map(l => ({ id: l.id, who: l.type === INCLUDE ? l.entity_out : l.entity_in, what: l.type === INCLUDE ? l.num : null, intent: l.intent_in }));
     const rows = L.links.filter(fits(sql, a)); return / DESC/.test(sql) ? rows.reverse() : rows;
   };
   const pool = { connect: async () => ({ query: async (s, a) => ({ rows: await run(s, a) }), release() {} }) }, key = Buffer.alloc(32, 7);
@@ -28,13 +29,13 @@ const on = async (r, id) => (await r.chosen(id)).kinds.filter(k => k.on).map(k =
     const { L, reach } = make();
     assert.strictEqual(await reach.held(5, 'loops'), '');
     await reach.choose(5, 'loops', false); await reach.choose(5, 'loops', false);
-    assert.deepStrictEqual(L.links.map(l => [l.creator, l.type, l.entity_in, l.entity_out]), [[5, T.EmailStopped, 22, 5]], 'it is written once');
+    assert.deepStrictEqual(L.links.map(l => [l.creator, l.type, l.entity_in, l.entity_out, l.num]), [[5, INCLUDE, T.EmailStopped, 5, 22]], 'it is written once');
     assert.strictEqual(await reach.held(5, 'loops'), 'kind'); assert.strictEqual(await reach.held(5, 'messages'), ''); assert.strictEqual(await reach.held(6, 'loops'), '');
     await reach.choose(5, 'loops', true); assert.strictEqual(await reach.held(5, 'loops'), ''); assert.strictEqual(L.links.length, 0);
   });
   await test('one loop, or one list, stopped by itself', async () => {
     const { L, reach } = make(); await reach.choose(5, 'i77', false); await reach.choose(5, 'e88', false);
-    assert.deepStrictEqual(L.links.map(l => [l.entity_in, l.intent_in, l.entity_out]), [[null, 77, 5], [88, null, 5]]);
+    assert.deepStrictEqual(L.links.map(l => [l.type, l.entity_in, l.entity_out, l.intent_in || l.num]), [[LISTED, 5, T.EmailStopped, 77], [INCLUDE, T.EmailStopped, 5, 88]]);
     assert.strictEqual(await reach.held(5, 'loops', 'i77'), 'one'); assert.strictEqual(await reach.held(5, 'loops', 'i78'), ''); assert.strictEqual(await reach.held(5, 'loops', 'e88'), 'one');
     assert.strictEqual(await on(reach, 5), 'messages loops alerts');
   });
@@ -63,7 +64,7 @@ const on = async (r, id) => (await r.chosen(id)).kinds.filter(k => k.on).map(k =
   await test('an address that bounced or reported us is written once, for whoever holds it, and is written to no more', async () => {
     const { L, reach } = make({ members: { 'a@example.com': 5 } });
     assert.deepStrictEqual(await reach.returned([{ address: 'A@Example.com', why: 'bounced' }, { address: 'a@example.com', why: 'bounced' }, { address: 'b@example.com', why: 'reported' }, { address: 'nonsense', why: 'bounced' }]), { bounced: 1, reported: 1 });
-    assert.deepStrictEqual(L.links.map(l => [l.creator, l.type, l.entity_in, l.entity_out, l.value]), [[T.AWS, T.EmailBounced, T.EmailBounced, 5, 'a@example.com'], [T.AWS, T.EmailReported, T.EmailReported, HOME, 'b@example.com']]);
+    assert.deepStrictEqual(L.links.map(l => [l.creator, l.type, l.entity_in, l.entity_out, l.value]), [[T.AWS, INCLUDE, T.EmailBounced, 5, 'a@example.com'], [T.AWS, INCLUDE, T.EmailReported, HOME, 'b@example.com']]);
     assert.deepStrictEqual(await reach.returned([{ address: 'a@example.com', why: 'bounced' }]), { bounced: 0, reported: 0 });
     assert.deepStrictEqual([await reach.never('a@example.com'), await reach.never('b@example.com'), await reach.never('c@example.com')], ['bounced', 'reported', '']);
   });
@@ -79,7 +80,7 @@ const on = async (r, id) => (await r.chosen(id)).kinds.filter(k => k.on).map(k =
     await reach.textFate(9, { sid: 'SM1', to: '+16475550111', status: 'sent' }); assert.strictEqual(L.links.length, 0);
     await reach.textFate(9, { sid: 'SM1', to: '+16475550111', status: 'delivered' }); await reach.textFate(9, { sid: 'SM1', to: '+16475550111', status: 'delivered' });
     await reach.textFate(9, { sid: 'SM2', to: '+16475550122', status: 'undelivered', code: '30005' }); await reach.textFate(9, { sid: 'SM3', to: '+16475550133', status: 'failed', code: 21610 });
-    assert.deepStrictEqual(L.links.filter(l => l.type === T.SignInText).map(l => [l.entity_out, l.value]), [[5, 'delivered'], [HOME, 'undelivered 30005'], [HOME, 'failed 21610']]);
+    assert.deepStrictEqual(L.links.filter(l => l.entity_in === T.SignInText).map(l => [l.entity_out, l.value]), [[5, 'delivered'], [HOME, 'undelivered 30005'], [HOME, 'failed 21610']]);
     assert.strictEqual(await reach.textHeld(9, '+16475550133'), true, 'Twilio says it answered STOP');
     assert.deepStrictEqual([await reach.textFails('+16475550111'), await reach.textFails('+16475550122'), await reach.textFails('+16475550199')], [false, true, false]);
     assert.deepStrictEqual(await reach.texts(), { arrived: 1, lost: [{ said: 'undelivered 30005', n: 1 }, { said: 'failed 21610', n: 1 }], stopped: 1 });

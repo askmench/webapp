@@ -4,7 +4,7 @@
 'use strict';
 /* A rename reaches the site in three ways:
      - the texts of the site say a term by its entity ({space}, terms.js), so they follow by themselves;
-     - an entity whose name comes from another follows it with the link @NamedAfter ("Named After"): New Entity stands under Entities. Each is a
+     - an entity whose name comes from another follows it, a Follow whose value references @NamedAfter (listed.js): New Entity stands under Entities. Each is a
        name somebody chose, so it is changed by whoever renames, beside the one it comes from, and never behind their back;
      - a description, the words on a link and an intent say it in passing. They are looked for among what the platform itself wrote.
    Nothing here decides by a word: a person reads each change before it is written.
@@ -14,7 +14,7 @@
      write(run, …)            the entities and links whose keys were ticked, in the transaction of the rename itself
      intents(site, me, …)       the intents that were, each saved as an edit of it once the rename is written */
 const mench = require('./ledger');
-const born = require('./born'), terms = require('./terms'), order = require('./ledgerorder');
+const born = require('./born'), terms = require('./terms'), order = require('./ledgerorder'), { FOLLOW } = require('./ids'), { for$ } = require('./listed');
 const { ENTITY, INCLUDE, APPS, FORM_SETTINGS: FIELDS, NEXT } = require('./ids');
 const MAY = require('./numbers')({ related: 'TextsFoundByARename', around: 'CharactersAroundAnOldName' });
 const N = Number;
@@ -77,12 +77,12 @@ function glimpse(text, spots) {
  *   `file`: what a photo, a video or a sound is, in SQL over an entity `u`
  */
 module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [], file = () => 'false', log = () => {} }) => {
-  const typeId = async () => N(await born.idOf(q, 'NamedAfter').catch(() => 0)) || 0;
+  const mark = async () => N(await born.idOf(q, 'NamedAfter').catch(() => 0)) || 0;      // what the value of such a Follow references
   const COLS = `u.id, u.version, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio`;
   // what the platform wrote: born on its own site, last written there, or named after another. A photo, a video or a sound is somebody's
   // own, and the texts of the site say their terms by reference
   const OURS = async () => `(EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = u.id AND c.domain = ${N(home)}) OR EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = u.version AND c.domain = ${N(home)})
-    OR EXISTS (SELECT 1 FROM mench.links f WHERE f.entity_out = u.id AND f.type = ${await typeId()} AND f.intent_in IS NULL AND f.intent_out IS NULL)) AND NOT ${file()} AND u.handle !~ '^Say[A-Z0-9]'`;
+    OR EXISTS (SELECT 1 FROM mench.links f WHERE f.entity_out = u.id AND ${for$('f', FOLLOW, await mark())})) AND NOT ${file()} AND u.handle !~ '^Say[A-Z0-9]'`;
   // the AI models, makers and versions: under the picture of its maker, what each is said to be is the platform's own words
   const models = async () => { const ai = N(await born.idOf(q, 'AIApps').catch(() => 0)); if (!ai) return new Set();
     return new Set((await q(`WITH m AS (SELECT entity_out AS id FROM mench.links WHERE entity_in = $1 AND type = ${INCLUDE} AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL)
@@ -90,13 +90,13 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
 
   /** the entities named after one, in the order they stand @param {number} id @returns {Promise<any[]>} */
   async function followers(id) {
-    const type = await typeId(); if (!type) return [];
-    return mench.links(q, { with: { u: 'entity_out' }, entity_in: id, type, alone: true }, COLS, order.UNDER('l'), MAY.related);
+    const after = await mark(); if (!after) return [];
+    return mench.links(q, { with: { u: 'entity_out' }, entity_in: id, if: for$('l', FOLLOW, after) }, COLS, order.UNDER('l'), MAY.related);
   }
   /** the entity this one is another number of: Spaces for Space. It is the one the site's texts go by, so what comes from it comes from both @param {any} u */
   async function rootOf(u) {
-    const type = await typeId(); if (!type) return null;
-    const above = await mench.links(q, { with: { u: 'entity_in' }, entity_out: u.id, type, alone: true }, COLS);
+    const after = await mark(); if (!after) return null;
+    const above = await mench.links(q, { with: { u: 'entity_in' }, entity_out: u.id, if: for$('l', FOLLOW, after) }, COLS);
     const single = (/** @type {string} */ s) => { const w = lastOf(s); return (s.slice(0, s.length - w.length) + terms.one(w)).toLowerCase(); };
     return above.find(a => single(a.name || '') === single(u.name || '')) || null;
   }
@@ -187,13 +187,13 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
   async function write(run, site, me, u, to, keys, planned) {
     const w = wordsOf(u.name || '', to.name, { ...asOf(await birthOf(planned.top)), shown: planned.shown }); if (!w) return { chains: 0, names: 0, texts: 0 };
     const rows = offered(keys, planned), of = (/** @type {string} */ kind) => rows.filter(r => r.key[0] === kind).map(r => N(r.key.slice(1))), names = new Map(rows.filter(r => r.key[0] === 'n').map(r => [N(r.key.slice(1)), r])), about = new Set(of('a'));
-    const out = { chains: 0, names: 0, texts: 0 }, ids = [...new Set([...names.keys(), ...about])], type = await typeId();
+    const out = { chains: 0, names: 0, texts: 0 }, ids = [...new Set([...names.keys(), ...about])], after = await mark();
     for (const r of ids.length ? await mench.entities(run, { id: ids }, COLS, 'u.id') : []) {
       const id = N(r.id), n = names.get(id), name = n ? said(r.name, w).now : r.name || '', bio = about.has(id) ? said(r.bio, w).now : r.bio, handle = n && id !== N(u.id) ? n.to.handle : r.handle;
       if (name === (r.name || '') && bio === r.bio && handle === r.handle) continue;
       await mench.write(run, site.id, me.id, ENTITY, { entity_in: r.id, value: '@' + handle + '\n' + r.cover + '\n' + name + (bio ? '\n' + bio : ''), voids: r.version });
       out.chains++; if (n) out.names++; if (bio !== r.bio) out.texts++;
-      if (n && !n.sure && type) { await mench.write(run, site.id, me.id, type, { entity_in: planned.top, entity_out: r.id }); out.chains++; }
+      if (n && !n.sure && after) { await mench.write(run, site.id, me.id, FOLLOW, { entity_in: planned.top, entity_out: r.id, value: '@' + after }); out.chains++; }
     }
     const links = of('l');
     for (const l of links.length ? await mench.links(run, { id: links, type: INCLUDE, alone: true }, 'id, type, entity_in, entity_out, num, value', 'id') : []) {

@@ -12,10 +12,11 @@
 'use strict';
 const mench = require('../ledger');
 const born = require('../born'), ledgerOrder = require('../ledgerorder'), pub = require('../publish'), { made } = require('../memory');
-const { MENTION, NEXT } = require('../ids');
+const { MENTION, NEXT, FOLLOW } = require('../ids');
 const { INPUTS_NOTHING, INPUTS_ENTITY, INPUTS_INTENT, INPUTS_TWO_INTENTS, INPUTS_BOTH, INPUTS_EITHER } = require('../ids');
 const Sx = require('../say');
 const { opens, refused } = require('../rights'), { MENUS } = require('../menus');
+const { for$ } = require('../listed');
 
 module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, parts = null, said = null }) => {      // parts: what the other functions of an app are read from; said: the apps whose page is said on the ledger (saidapp.js)
   // What an app asks for when it opens: the lists under @AppInputs, each an entity on the ledger. An app under one of them is
@@ -68,12 +69,12 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, holds, isAdmin, q, parts = null
       out[String(r.handle).toLowerCase()] = one;
       if (to.includes('{')) opens.set(Number(r.id), one);
     }
-    // What an app reads beside itself: an entity an app holds by a link of the type @AppReads has that app loaded beside it too, with the
+    // What an app reads beside itself: an entity an app follows, the value of that Follow being @AppReads (listed.js), has that app loaded beside it too, with the
     // intent. Tasks reads the entity that makes an intent a task, so beside an intent's @ToDo that task is loaded in Tasks. The ledger says
-    // which: a link from another app to another entity adds one, with no change here. An app's own handle is never taken by
+    // which: another app that follows another entity so adds one, with no change here. An app's own handle is never taken by
     // this.
     const reads = Number(ids.appreads) || 0;
-    if (reads && opens.size) for (const r of await mench.links(q, { with: { u: 'entity_out' }, type: reads, entity_in: [...opens.keys()], alone: true }, 'l.entity_in AS app, u.handle', 'l.id')) {
+    if (reads && opens.size) for (const r of await mench.links(q, { with: { u: 'entity_in' }, entity_out: [...opens.keys()], if: for$('l', FOLLOW, reads) }, 'l.entity_out AS app, u.handle', 'l.id')) {
       const k = String(r.handle).toLowerCase(); if (!out[k]) out[k] = opens.get(Number(r.app)); }
     return out;
   }

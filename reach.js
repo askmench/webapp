@@ -4,18 +4,18 @@
    An address that bounces, or whose reader reports an email as spam, is recorded and left alone, and every email but a sign-in
    code can be stopped with one press. Of a sign-in text it is recorded whether it arrived, and STOP is respected.
 
-   All of it is on the ledger, as hidden links whose values are private. Each has a type of its own:
+   All of it is on the ledger, as what five private values say (listed.js):
 
-     @EmailStopped    to the member who stopped it, from what they stopped: a kind of email (an entry of @EmailsYouGet), every
-                      email (that list itself), or what is sent to one list (the list); or with the intent, for one loop. Voided
-                      when they want it again
+     @EmailStopped    of the member who stopped it. Its number is what they stopped: a kind of email (an entry of @EmailsYouGet),
+                      every email (that list itself), or what is sent to one list (the list). For one loop its intent stands on
+                      the list @EmailStopped, for the member. Voided when they want it again
      @EmailBounced    the address takes no mail: Amazon tried, and it was refused for good
-     @EmailReported   whoever reads the address reported an email of ours as spam. Both go to the member whose address it is
-                      (to the site where it is nobody's), written by @AWS, who said so: num the address's fingerprint, value
+     @EmailReported   whoever reads the address reported an email of ours as spam. Both are said of the member whose address it is
+                      (of the site where it is nobody's), by @AWS, who said so: num the address's fingerprint, value
                       the address
-     @TextStopped     a phone answered STOP to a number of a connection: to that connection, num the phone's fingerprint,
+     @TextStopped     a phone answered STOP to a number of a connection: said of that connection, num the phone's fingerprint,
                       value the phone. Voided when it sends START
-     @SignInText      what became of a sign-in text: to the member (or the site), written by @twilio, num the phone's
+     @SignInText      what became of a sign-in text: said of the member (or the site) by @twilio, num the phone's
                       fingerprint, value "delivered", or how it failed and the number Twilio gives that
 
    Nothing is sent from here. server.js asks before an email or a text goes out (held, never, textHeld), puts the way to stop it
@@ -23,10 +23,10 @@
 const mench = require('./ledger');
 const Sx = require('./say');
 const colors = require('./colors');
-const spaces = require('./spaces'), together = require('./together'), often = require('./often'), { means } = require('./theirwords');
+const spaces = require('./spaces'), together = require('./together'), often = require('./often'), { means } = require('./theirwords'), { INCLUDE, LISTED_INTENT: LISTED } = require('./ids'), { onList, saysOf } = require('./listed');
 const { VOID, EMAIL, PHONE } = require('./ids');
 const N = Number;
-const TYPES = ['EmailStopped', 'EmailBounced', 'EmailReported', 'TextStopped', 'SignInText'], LIST = 'EmailsYouGet';
+const SAYS = ['EmailStopped', 'EmailBounced', 'EmailReported', 'TextStopped', 'SignInText'], LIST = 'EmailsYouGet';
 const LIVE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 // why one was not written to, as the log says it
 const WHY = { off: 'their notifications are off', all: 'they stopped every email', kind: 'they stopped this kind of email', one: 'they stopped the emails of this sender', nomail: 'their address takes no mail, or reported an email of ours as spam', noaddress: 'they keep no email address' };
@@ -37,7 +37,7 @@ const HOUR = require('./numbers')({ turned: 'EmailChoicesAnHour' });
    born       born.js.  home  the id of the home site.  menu()  the kinds of email, as the menu of the ledger holds them
    memberBy(field, text)  whose address or phone it is.  as(app, work)  runs work as the doing of an app */
 module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as = (app, work) => work(), log = () => {}, now = Date.now }) => {
-  const at = async () => { const ids = await born.idsOf(q, [...TYPES, LIST, 'AWS', 'twilio']); return Object.fromEntries([...TYPES, LIST, 'AWS', 'twilio'].map(h => [h, N(ids[h.toLowerCase()]) || 0])); };
+  const at = async () => { const ids = await born.idsOf(q, [...SAYS, LIST, 'AWS', 'twilio']); return Object.fromEntries([...SAYS, LIST, 'AWS', 'twilio'].map(h => [h, N(ids[h.toLowerCase()]) || 0])); };
   const printOf = async (field, text) => sitekey.blind(await keys(), field, String(text));
   // Written together or not at all, one writer at a time, as the ledger asks. Each: [creator, type, what it holds]
   async function write(rows) {
@@ -57,10 +57,10 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
   /* ---------- what a member stopped ---------- */
   // what: 'all', a kind's key ('loops'), or one sender: 'i123' (an intent: a loop) or 'e456' (an entity: a list)
   const oneOf = what => { const m = /^([ie])(\d{1,18})$/.exec(String(what || '')); return m ? { [m[1] === 'i' ? 'intent' : 'from']: N(m[2]) } : null; };
-  async function stops(id) {
-    const t = await at(), rows = t.EmailStopped ? await mench.links(q, { entity_out: N(id), type: t.EmailStopped }, 'l.id, l.entity_in, l.intent_in') : [];
-    return { t, rows: rows.map(r => ({ id: N(r.id), from: N(r.entity_in), intent: N(r.intent_in) })), all: rows.some(r => N(r.entity_in) === t[LIST]) };
-  }
+  // of these members, what each stopped: { id, who, from (a kind, every email or a list), intent (a loop) }
+  const stoppedBy = async (t, ids) => (t.EmailStopped && ids.length ? await q(`SELECT l.id, l.entity_out AS who, l.num AS what, NULL::bigint AS intent FROM mench.links l WHERE ${saysOf('l', '$2')} AND l.entity_out = ANY($1::bigint[])
+    UNION ALL SELECT l.id, l.entity_in, NULL, l.intent_in FROM mench.links l WHERE ${onList('l', '$2')} AND l.entity_in = ANY($1::bigint[])`, [ids, t.EmailStopped]) : []).map(r => ({ id: N(r.id), who: N(r.who), from: N(r.what), intent: N(r.intent) }));
+  async function stops(id) { const t = await at(), rows = await stoppedBy(t, [N(id)]); return { t, rows, all: rows.some(r => r.from === t[LIST]) }; }
   // Which emails a member gets: { all, kinds: [{ key, name, about, on }], one } (`one`: whether that one sender is stopped)
   async function chosen(id, one = '') {
     const s = await stops(id), o = oneOf(one), kinds = (await menu()).filter(k => k.key);
@@ -72,7 +72,7 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
     const s = await stops(id), o = oneOf(what), kinds = (await menu()).filter(k => k.key), k = kinds.find(x => x.key === what), rows = [];
     if (!s.t.EmailStopped || !(o || k || what === 'all')) return;
     const is = r => what === 'all' ? r.from === s.t[LIST] : o ? (o.intent ? r.intent === o.intent : r.from === o.from) : r.from === k.id, mine = s.rows.filter(is);
-    const stop = x => rows.push([N(id), s.t.EmailStopped, { to: N(id), ...x }]), back = r => rows.push([N(id), VOID, { voids: r.id }]);
+    const stop = x => rows.push(x.intent ? [N(id), LISTED, { from: N(id), to: s.t.EmailStopped, intent: x.intent }] : [N(id), INCLUDE, { from: s.t.EmailStopped, to: N(id), num: x.from }]), back = r => rows.push([N(id), VOID, { voids: r.id }]);
     if (!on) { if (!mine.length) stop(what === 'all' ? { from: s.t[LIST] } : o || { from: k.id }); }
     else {
       mine.forEach(back);
@@ -114,14 +114,14 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
   // Who of these does not want an email of this kind: Map(member → 'all' | 'kind' | 'one'). one: who sends it, where that can be stopped by itself
   async function heldOf(ids, kind, one = '') {
     const t = await at(), o = oneOf(one) || {}, k = (await menu()).find(x => x.key === kind) || {}, out = new Map(), rank = ['', 'one', 'kind', 'all'];
-    for (const r of t.EmailStopped && ids.length ? await mench.links(q, { entity_out: ids, type: t.EmailStopped }, 'l.entity_out, l.entity_in, l.intent_in') : []) {
-      const why = N(r.entity_in) === t[LIST] ? 'all' : k.id && N(r.entity_in) === N(k.id) ? 'kind' : (o.intent && N(r.intent_in) === o.intent) || (o.from && N(r.entity_in) === o.from) ? 'one' : '', id = N(r.entity_out);
-      if (rank.indexOf(why) > rank.indexOf(out.get(id) || '')) out.set(id, why); }
+    for (const r of await stoppedBy(t, ids)) {
+      const why = r.from === t[LIST] ? 'all' : k.id && r.from === N(k.id) ? 'kind' : (o.intent && r.intent === o.intent) || (o.from && r.from === o.from) ? 'one' : '';
+      if (rank.indexOf(why) > rank.indexOf(out.get(r.who) || '')) out.set(r.who, why); }
     return out;
   }
   const held = async (id, kind, one = '') => (await heldOf([N(id)], kind, one)).get(N(id)) || '';
   // Every address nothing is sent to, and every phone that answered STOP to a connection's number
-  const values = async (types, to) => new Set((types.length ? await mench.links(q, { entity_in: types, entity_out: mench.SOME, alone: true, if: '(:to::bigint = 0 OR l.entity_out = :to)', given: { to } }, 'l.value') : []).map(r => String(r.value)));
+  const values = async (whats, to) => new Set((whats.length ? await mench.links(q, { entity_in: whats, entity_out: mench.SOME, alone: true, if: '(:to::bigint = 0 OR l.entity_out = :to)', given: { to } }, 'l.value') : []).map(r => String(r.value)));
   const gone = async () => { const t = await at(); return values([t.EmailBounced, t.EmailReported].filter(Boolean), 0); };
   const silent = async conn => { const t = await at(); return values([t.TextStopped].filter(Boolean), N(conn)); };
   // What Amazon holds of the addresses it was refused at: [{ address, why: 'bounced' | 'reported' }]. Gives how many were new
@@ -129,17 +129,17 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
     const t = await at(), rows = [], out = { bounced: 0, reported: 0 };
     if (!t.EmailBounced || !t.EmailReported) return out;
     for (const x of list) {
-      const address = sitekey.email(x.address), type = x.why === 'reported' ? t.EmailReported : t.EmailBounced; if (!address) continue;
+      const address = sitekey.email(x.address), what = x.why === 'reported' ? t.EmailReported : t.EmailBounced; if (!address) continue;
       const num = await printOf(EMAIL, address);
-      if (rows.some(r => r[1] === type && r[2].num === num) || (await mench.links(q, { entity_in: type, num, entity_out: mench.SOME, alone: true }, '1', '', 1)).length) continue;
-      rows.push([t.AWS || home, type, { from: type, to: (await memberBy(EMAIL, address)) || home, num, value: address }]); out[x.why === 'reported' ? 'reported' : 'bounced']++;
+      if (rows.some(r => r[2].from === what && r[2].num === num) || (await mench.links(q, { entity_in: what, num, entity_out: mench.SOME, alone: true }, '1', '', 1)).length) continue;
+      rows.push([t.AWS || home, INCLUDE, { from: what, to: (await memberBy(EMAIL, address)) || home, num, value: address }]); out[x.why === 'reported' ? 'reported' : 'bounced']++;
     }
     for (let i = 0; i < rows.length; i += 200) await write(rows.slice(i, i + 200));
     return out;
   }
   // How many of each there are, and how many came in the last thirty days
   async function tally() {
-    const t = await at(), one = async type => type ? (await mench.links(q, { with: { c: 'id' }, entity_in: type, type, entity_out: mench.SOME, alone: true }, `count(*)::int AS n, count(*) FILTER (WHERE c.time > now() - interval '30 days')::int AS late`))[0] : { n: 0, late: 0 };
+    const t = await at(), one = async what => what ? (await mench.links(q, { with: { c: 'id' }, type: INCLUDE, entity_in: what, entity_out: mench.SOME, alone: true }, `count(*)::int AS n, count(*) FILTER (WHERE c.time > now() - interval '30 days')::int AS late`))[0] : { n: 0, late: 0 };
     return { bounced: await one(t.EmailBounced), reported: await one(t.EmailReported) };
   }
 
@@ -151,7 +151,7 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
   const textHeld = async (conn, phone) => (await phoneStops(conn, phone)).length > 0;
   async function textStop(conn, phone, on = true) {
     const t = await at(), tel = sitekey.phone(phone), had = tel ? await phoneStops(conn, tel) : []; if (!tel || !t.TextStopped || on === had.length > 0) return;
-    await write(on ? [[t.twilio || home, t.TextStopped, { from: t.TextStopped, to: N(conn), num: await printOf(PHONE, tel), value: tel }]] : had.map(l => [t.twilio || home, VOID, { voids: N(l.id) }]));
+    await write(on ? [[t.twilio || home, INCLUDE, { from: t.TextStopped, to: N(conn), num: await printOf(PHONE, tel), value: tel }]] : had.map(l => [t.twilio || home, VOID, { voids: N(l.id) }]));
     log('[text] a phone ' + (on ? 'answered STOP: no text goes to it' : 'sent START: it may be texted') + ' through connection ' + conn);
   }
   // A word that came in by text: STOP and START are heard, whatever else is done with it
@@ -162,7 +162,7 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
     const tel = sitekey.phone(to), t = await at(); if (!tel || !['delivered', 'undelivered', 'failed'].includes(status) || told.has(sid)) return;
     if (told.size > 2000) told.clear(); told.add(sid);
     if (String(code) === '21610') await textStop(conn, tel, true);
-    if (t.SignInText) await write([[t.twilio || home, t.SignInText, { from: t.SignInText, to: (await memberBy(PHONE, tel)) || home, num: await printOf(PHONE, tel), value: status + (code ? ' ' + String(code).replace(/\D/g, '').slice(0, 6) : '') }]]);
+    if (t.SignInText) await write([[t.twilio || home, INCLUDE, { from: t.SignInText, to: (await memberBy(PHONE, tel)) || home, num: await printOf(PHONE, tel), value: status + (code ? ' ' + String(code).replace(/\D/g, '').slice(0, 6) : '') }]]);
     if (status !== 'delivered') log('[text] a sign-in text did not arrive: ' + status + (code ? ' (Twilio ' + code + ')' : ''));
   }
   const arrived = value => String(value || '').split(' ')[0] === 'delivered';      // (as textFate writes it)
@@ -170,9 +170,9 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
   const textFails = async phone => { const t = await at(); const [r] = t.SignInText ? await mench.links(q, { with: { c: 'id' }, entity_in: t.SignInText, num: await printOf(PHONE, phone), alone: true, if: `c.time > now() - interval '30 days'` }, 'l.value', 'l.id DESC', 1) : []; return !!r && !arrived(r.value); };
   // The sign-in texts of the last thirty days: how many arrived, how many did not, and what Twilio said of those
   async function texts() {
-    const t = await at(), rows = t.SignInText ? await mench.links(q, { with: { c: 'id' }, entity_in: t.SignInText, type: t.SignInText, alone: true, if: `c.time > now() - interval '30 days'`, by: '1' }, 'l.value, count(*)::int AS n') : [];
-    const [s] = t.TextStopped ? await mench.links(q, { entity_in: t.TextStopped, type: t.TextStopped, alone: true }, 'count(*)::int AS n') : [{ n: 0 }];
+    const t = await at(), rows = t.SignInText ? await mench.links(q, { with: { c: 'id' }, type: INCLUDE, entity_in: t.SignInText, entity_out: mench.SOME, alone: true, if: `c.time > now() - interval '30 days'`, by: '1' }, 'l.value, count(*)::int AS n') : [];
+    const [s] = t.TextStopped ? await mench.links(q, { type: INCLUDE, entity_in: t.TextStopped, entity_out: mench.SOME, alone: true }, 'count(*)::int AS n') : [{ n: 0 }];
     return { arrived: rows.filter(r => arrived(r.value)).reduce((a, r) => a + r.n, 0), lost: rows.filter(r => !arrived(r.value)).map(r => ({ said: r.value, n: r.n })), stopped: s.n };
   }
-  return { mayWrite, standsFor, chosen, choose, token, read, page, never, held, heldOf, gone, silent, returned, tally, textHeld, textStop, textSaid, textFate, textFails, texts, TYPES, LIST, WHY };
+  return { mayWrite, standsFor, chosen, choose, token, read, page, never, held, heldOf, gone, silent, returned, tally, textHeld, textStop, textSaid, textFate, textFails, texts, SAYS, LIST, WHY };
 };

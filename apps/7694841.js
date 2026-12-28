@@ -16,9 +16,9 @@
      connections   what they connected on Mench, a line each (acts.js)
 
    What their guardrails mask is masked here too, and an intent their guardrails never tell is not given (guard.js).
-   On the ledger: @ContextServed, a hidden type of link from the member to each entity they turned on (the field that switches the connections
-   line stands for that). Its number is the key it is for (the link that key is kept by), none for every app; one to @ContextServer itself,
-   with a key's number, says that this app has settings of its own. A line that waits references @ContextServer with the number of the
+   On the ledger: @ContextServed says of the member (listed.js) each entity they turned on: that is its number (the field that switches the
+   connections line stands for that). Its value is the key it is for (the link that key is kept by), nothing for every app; one that names
+   @ContextServer itself, with a key, says that this app has settings of its own. A line that waits references @ContextServer with the number of the
    entity it would be about; one that was kept references that entity, and @ContextServer with nothing. The first question an app asks on a day is
    a view of @ContextServer by its member, its number the key: by that the page says that a connection works. No model is asked anything here. */
 const mench = require('../ledger');
@@ -26,11 +26,12 @@ const together = require('../together');
 const { made } = require('../memory');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const { idsOf } = require('../born');
+const { INCLUDE } = require('../ids');
 const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in an intent: no sign in it references anything
 
 const { VOID, MENTION, SEEN_ENTITY } = require('../ids');
 const N = Number;
-const BORN = { app: 'ContextServer', type: 'ContextServed', line: 'AIConnectionsLine' };
+const BORN = { app: 'ContextServer', gives: 'ContextServed', line: 'AIConnectionsLine' };
 const MOST = require('../numbers')({ ask: 'CharactersAnAppAsksWith', names: 'NamesAnAppAsksWith', line: 'CharactersInALineAnAppAdds', entities: 'EntitiesAnAppIsGiven',
   waits: 'LinesThatWaitForAYes', file: 'CharactersInAContextFile' });
 
@@ -50,23 +51,23 @@ module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null
   const { Say } = pub;
   const known = () => made('the entities of Context Server', async () => {
     const at = await idsOf(q, Object.values(BORN)), id = h => N(at[h.toLowerCase()]) || 0, [l] = id(BORN.line) ? await mench.entities(q, { id: id(BORN.line) }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : [];
-    return { app: id(BORN.app), type: id(BORN.type), line: l ? { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover } : null };
+    return { app: id(BORN.app), gives: id(BORN.gives), line: l ? { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover } : null };
   });
-  const ready = async () => { const k = await known(); if (!k.app || !k.type) throw new Say(Sx('SayContextServerIsNotSetUpOnThisLedgerYet50uy', "{Context Server} is not set up on this {ledger} yet")); return k; };
+  const ready = async () => { const k = await known(); if (!k.app || !k.gives) throw new Say(Sx('SayContextServerIsNotSetUpOnThisLedgerYet50uy', "{Context Server} is not set up on this {ledger} yet")); return k; };
   const onSite = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
   const theirs = async me => (await spaces(me)).filter(t => t.opens !== false);
   /* What a member turned on, for one key or for every app (0): { own: this key has settings of its own, on: Map(entity → the links that say so), marks } */
   async function settings(me, k, key = 0) {
-    const rows = await mench.links(q, { type: k.type, entity_in: me.id, creator: me.id, entity_out: mench.SOME, alone: true }, 'id, entity_out, num', 'id');
-    const marks = key ? rows.filter(r => N(r.num) === N(key) && N(r.entity_out) === k.app).map(r => N(r.id)) : [], own = marks.length > 0, on = new Map();
-    for (const r of rows) if ((N(r.num) || 0) === (own ? N(key) : 0) && N(r.entity_out) !== k.app) on.set(N(r.entity_out), [...(on.get(N(r.entity_out)) || []), N(r.id)]);
+    const rows = await mench.links(q, { type: INCLUDE, entity_in: k.gives, alone: true, entity_out: me.id, creator: me.id, num: mench.SOME }, 'l.id, l.num AS entity, l.value AS key', 'l.id');
+    const marks = key ? rows.filter(r => N(r.key) === N(key) && N(r.entity) === k.app).map(r => N(r.id)) : [], own = marks.length > 0, on = new Map();
+    for (const r of rows) if ((N(r.key) || 0) === (own ? N(key) : 0) && N(r.entity) !== k.app) on.set(N(r.entity), [...(on.get(N(r.entity)) || []), N(r.id)]);
     return { own, on, marks };
   }
   // the links of one change: those voided, and the entities turned on, for a key or for every app. One work, as the member
   async function change(site, me, k, gone, made, key) {
     if (gone.length || made.length) await together(pool, async run => {
       for (const id of gone) await mench.takeBack(run, site.id, me.id, id);
-      for (const to of made) await mench.write(run, site.id, me.id, k.type, { entity_in: me.id, entity_out: to, num: key || null });
+      for (const to of made) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: k.gives, entity_out: me.id, num: to, value: key ? String(N(key)) : null });
     });
     return gone.length + made.length;
   }
@@ -157,8 +158,8 @@ module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null
     onSite(me);
     const k = await known(), [app] = k.app ? await mench.entities(q, { id: k.app }, `handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about`) : [];
     const apps = (await keys(me).catch(() => [])).map(x => ({ id: String(x.id), name: x.name, may: x.may, agent: x.via === 'agent' || undefined })), at = apps.find(x => x.id === String(key)) || null;
-    const owns = k.type ? new Set((await mench.links(q, { type: k.type, entity_in: me.id, creator: me.id, entity_out: k.app, num: mench.SOME, alone: true }, 'num')).map(r => String(r.num))) : new Set();
-    const now = k.type ? await settings(me, k, at ? N(at.id) : 0) : { own: false, on: new Map() }, all = await offered(me, k).catch(() => []);
+    const owns = k.gives ? new Set((await mench.links(q, { type: INCLUDE, entity_in: k.gives, alone: true, entity_out: me.id, creator: me.id, num: k.app, value: mench.SOME }, 'l.value')).map(r => String(r.value))) : new Set();
+    const now = k.gives ? await settings(me, k, at ? N(at.id) : 0) : { own: false, on: new Map() }, all = await offered(me, k).catch(() => []);
     const at$ = await askedAt(me, k), out = await brings(me).catch(e => { log('how to connect an app could not be read: ' + String(e && e.message).slice(0, 160)); return { apps: [], other: null, loose: [] }; }), said = c => ({ id: String(c.id), name: c.name, time: c.time, asked: at$.get(String(c.id)) || undefined });
     return { ok: true, app: app || { handle: BORN.app, name: BORN.app, about: '', cover: '' }, apps: apps.map(x => ({ ...x, own: owns.has(x.id) || undefined })), at: at ? at.id : '', own: now.own || undefined,
       gives: all.map(({ id, above, ...x }) => ({ ...x, on: now.on.has(id), under: x.space ? all.filter(y => (y.above || []).includes(id)).length : 0 })), waits: (await waiting(me, k)).map(({ id, body, ...x }) => x),
@@ -182,7 +183,7 @@ module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null
     const lim = await limitsOf(ids), at = new Map([...lim].map(([id, l]) => [id, [...new Set(l.split(' ').map(x => N(x.split(':')[1])).filter(Boolean))]])), names = new Map((await context.readEntities([...new Set([...at.values()].flat())], N(me.id))).map(u => [u.id, '@' + u.handle]));
     return new Map(ids.map(id => { const to = at.get(N(id)) || []; return [id, !lim.get(N(id)) ? Sx('SayReadByEveryone9mhn', "read by everyone") : !to.length || to.every(x => x === N(me.id)) ? Sx('SayReadByYouAndAdministrators0613', "read by you and {administrators}") : Sx('SayReadBy4n9h', "read by {}", to.map(x => names.get(x) || '@' + x).join(', '))]; }));
   }
-  const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); return k.type ? (await waiting(me, k)).length : 0; };      // how many lines wait for them
+  const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); return k.gives ? (await waiting(me, k)).length : 0; };      // how many lines wait for them
   async function act(site, me, body, where = '') {
     body = body && typeof body === 'object' ? body : {};
     if (['set', 'own'].includes(body.do)) return set(site, me, body);

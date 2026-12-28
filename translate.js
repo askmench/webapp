@@ -66,7 +66,7 @@ module.exports = ({ q, pub, OPEN, LIMITS, settings, pool, log, apps, held, asked
     try { const j = JSON.parse(String(got.text).slice(String(got.text).indexOf('{'), String(got.text).lastIndexOf('}') + 1)); text = String(j.text || '').replace(/\r/g, '').trim().slice(0, 15000); } catch (e) { text = plan.summary; }
     // what it may point to: what the intent itself points to (its references are its own, carried into the translation)
     const f = await fields(), quiet = [f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, ...f.costs].filter(Boolean).map(x => N(x.id));
-    const theirs = (await mench.links(q, { intent_in: p.id, intent_out: mench.SOME }, 'intent_out')).map(r => N(r.intent_out));
+    const theirs = (await mench.links(q, { intent_in: p.id, intent_out: mench.SOME, entity_out: mench.NONE }, 'intent_out')).map(r => N(r.intent_out));
     const marksOf = new Set(await mench.links(q, { intent_in: p.id, entity_out: mench.NONE }, 'DISTINCT type').then(rs => rs.map(r => m.mark(N(r.type))).filter(Boolean)));
     for (const id of AI_LINKS) if (m.mark(id)) marksOf.add(m.mark(id));
     const ok = { marks: marksOf, settings: new Set([...await settings(), ...quiet, ...L.ids]), intents: new Set(theirs) };

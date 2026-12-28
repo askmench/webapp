@@ -54,7 +54,7 @@ module.exports = ({ q, quiet = () => '', page = () => 'false', imported = () => 
     const list = names.slice(0, MOST.names).map(x => ({ by: x.handle ? same(x.handle) : '', ways: waysOf(x).map(w => ({ low: w.toLowerCase(), key: same(w) })) })), all = list.flatMap(x => x.ways); if (!all.length) return names.map(() => []);
     const has = await kinds(), args = [[...PEOPLE, ...has.filter(k => k.hand).map(k => k.id)], has.map(k => k.id)];
     const FIELDS = `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, left(split_part(coalesce(u.bio, ''), E'\\n', 1), 160) AS says,
-      (SELECT count(*) FROM (SELECT 1 FROM mench.links r WHERE r.entity_in = u.id AND r.intent_in IS NOT NULL LIMIT 99) x)::int AS intents,
+      (SELECT count(*) FROM (SELECT 1 FROM mench.links r WHERE r.entity_in = u.id AND r.intent_in IS NOT NULL AND r.entity_out IS NULL LIMIT 99) x)::int AS intents,
       EXISTS (SELECT 1 FROM mench.links p WHERE p.entity_out = u.id AND p.entity_in = ANY($1::bigint[]) AND p.intent_in IS NULL AND p.intent_out IS NULL) AS person,
       (SELECT p.entity_in FROM mench.links p WHERE p.entity_out = u.id AND p.entity_in = ANY($2::bigint[]) AND p.type = ${INCLUDE} AND p.intent_in IS NULL AND p.intent_out IS NULL ORDER BY p.id LIMIT 1) AS kind, ${page('u')} AS page`;
     const read = async (from, more, named = false) => (await run(`SELECT ${FIELDS} FROM ${from}${quiet('u', me)}`, [...args, ...more])).filter(r => named || (!imported(r.handle) && !(r.page && !r.kind))).map(r => ({ id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, says: r.says, named, person: !!r.person, kind: N(r.kind) || 0, intents: N(r.intents) }));

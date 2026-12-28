@@ -8,7 +8,7 @@
 //   made      an entity of the member's own, with its name and the line they wrote about it, under @Person, @Place or @Thing.
 //             An entity is open to everyone, so what a model said of somebody in words only a few may read is never written on
 //             it: the page shows it beside an empty line
-//   its mark  @Distilled again, a hidden link from the member at the distillation: its number is the entity, its value `s:` and
+//   its mark  the distillation on the list @Distilled once more, for its member: its number is the entity, its value `s:` and
 //             which name it was chosen for. A piece kept from then on that is about it references it, so what is known of
 //             somebody or something is what the ledger links to it
 'use strict';
@@ -20,7 +20,7 @@ const { same: key } = require('../things');                    // what two names
 const { made } = require('../memory');
 const { named } = require('../entities');
 
-const { INCLUDE, ENTITY } = require('../ids');
+const { INCLUDE, ENTITY, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number;
 const KINDS = { p: 'Person', l: 'Place', t: 'Thing' };        // what a model may say it is, and the entity each stands under, by the handle it was born with
 const MOST = require('../numbers')({ names: 'NamesFoundInAText', name: 'CharactersInANameFound', says: 'CharactersAboutANameFound', found: 'EntitiesOfferedForAName' });
@@ -59,12 +59,12 @@ module.exports = ({ q, pub, things, freeHandle, may = { make: async () => false,
   // The entities each of these names may be of (things.js): name → the likeliest first. `intents`: the intents that were read
   const found = async (me, names, intents = []) => { const hits = await things.found(names.map(name => ({ name })), { me, asked: intents }); return new Map(names.map((n, i) => [n, hits[i].slice(0, MOST.found)])); };
   // The entities a member chose for names of a distillation: Map(which name → the entity's id)
-  async function chosen(me, type, intent, run = q) {
-    return new Map((await mench.links(run, { with: { u: 'num' }, type, entity_in: me.id, creator: me.id, intent_out: intent, value: { like: 's:%' } }, 'l.value, l.num', 'l.id')).map(r => [N(String(r.value).slice(2)), N(r.num)]));
+  async function chosen(me, list, intent, run = q) {
+    return new Map((await mench.links(run, { with: { u: 'num' }, type: LISTED, entity_out: list, entity_in: me.id, creator: me.id, intent_out: intent, value: { like: 's:%' } }, 'l.value, l.num', 'l.id')).map(r => [N(String(r.value).slice(2)), N(r.num)]));
   }
   // Each name its member ticked as an entity, in the change its intents are written in: the one they said it is, or a new one. picks: [{ n, kind, name, use: an entity's id or 0, says }]
-  async function settle(run, site, me, type, intent, picks) {
-    const had = await chosen(me, type, intent, run), at = await kinds(); let made = 0, linked = 0;
+  async function settle(run, site, me, list, intent, picks) {
+    const had = await chosen(me, list, intent, run), at = await kinds(); let made = 0, linked = 0;
     for (const p of picks) {
       if (had.has(p.n)) continue; let id = p.use;
       if (!id) {
@@ -75,7 +75,7 @@ module.exports = ({ q, pub, things, freeHandle, may = { make: async () => false,
         id = await mench.write(run, site.id, me.id, ENTITY, { value: '@' + handle + '\n' + under.cover + '\n' + name + (says ? '\n' + says : '') });
         await mench.write(run, site.id, me.id, INCLUDE, { entity_in: under.id, entity_out: id }); made++;
       } else linked++;
-      await mench.write(run, site.id, me.id, type, { entity_in: me.id, intent_out: intent, num: id, value: 's:' + p.n }); had.set(p.n, id);
+      await mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: list, intent_out: intent, num: id, value: 's:' + p.n }); had.set(p.n, id);
     }
     return { at: had, made, linked };
   }

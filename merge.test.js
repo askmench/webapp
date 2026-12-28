@@ -34,7 +34,7 @@ t('the writer counts: the same link written by the merged entity and by the kept
 });
 t('the code\'s own names: an entity born with one is not merged away', () => {
   const names = codeNames();
-  assert.ok(names.has('websitelogo') && names.has('mergedinto') && names.has('superpowerofideation'));
+  assert.ok(names.has('websitelogo') && names.has('saysoftwo') && names.has('superpowerofideation'));
   assert.ok(!names.has('sab7f4ca996a32a'));
 });
 
@@ -66,9 +66,9 @@ async function whole(url) {
     const entity = (h, by = ENTITY) => add(by, ENTITY, { v: '@' + h + '\nx\n' + h + '\nabout ' + h });
     const typed = async (h, kind) => { const id = await entity(h); await add(ENTITY, INCLUDE, { ui: kind, uo: id }); return id; };      // a type of link: an entity under one of the four kinds
     const FOLLOWS = 32292, MENTION = await typed('Mention', 13550), FOLLOW = await typed('Follow', FOLLOWS), VIEW = await typed('ViewUser', 31777);
-    await typed('MergedInto', FOLLOWS);
     const Guests = await entity('Guests'), ana = await entity('ana'), anna = await add(ENTITY, ENTITY, { v: '@anna\n🌷\nAnna\n' }), bo = await entity('bo'), cy = await entity('cy'), boss = await entity('boss');
     const dog = await add(anna, ENTITY, { v: '@annasdog\nD\nDog\n' });
+    const born = require('./born'); born.forget();
     const review = await add(anna, INTENT, { v: '#AnnaReview\nLoved it' });
     const intent = await add(bo, INTENT, { v: '#BoNote\nWelcome @' + anna });
     await add(bo, MENTION, { pi: intent, ui: anna, num: 0 });
@@ -76,9 +76,11 @@ async function whole(url) {
     await add(bo, FOLLOW, { ui: ana, uo: bo }); await add(cy, FOLLOW, { ui: anna, uo: cy }); await add(ana, FOLLOW, { ui: anna, uo: ana });
     await add(cy, VIEW, { ui: anna, uo: cy }); await add(cy, VIEW, { ui: ana, uo: cy });
     await add(anna, INCLUDE, { ui: anna, uo: dog, v: 'her dog' });
+    // what is said of two entities: a rate of @bo and of @cy with @anna, one of @cy with @ana already, and an intent on a list with her
+    const Rate = await entity('Rate'), Kept = await entity('Kept'), LIST = 3112531; for (const f of [Rate, Kept]) await add(ENTITY, INCLUDE, { ui: await born.idOf(q, 'SaysOfTwo') || await entity('SaysOfTwo'), uo: f });
+    await add(cy, INCLUDE, { ui: Rate, uo: bo, num: anna, v: '30' }); await add(cy, INCLUDE, { ui: Rate, uo: cy, num: anna, v: '20' }); await add(cy, INCLUDE, { ui: Rate, uo: cy, num: ana, v: '25' }); await add(bo, LIST, { ui: bo, uo: Kept, pi: intent, num: anna });
     class Say extends Error {} class Refuse extends Say {}
     const pub = { Say, types: async () => ({ kinds: [{ key: 'views', types: [{ id: VIEW }] }] }) };
-    const born = require('./born');
     const m = make({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin: async id => id === boss, superAdmin: async who => !!who.admin });
     const site = { id: ENTITY }, me = { id: ana, admin: true }, other = { id: bo, admin: true };
 
@@ -109,6 +111,9 @@ async function whole(url) {
     assert.strictEqual((await q(`SELECT count(*) AS n FROM mench.links WHERE entity_in = $1 AND entity_out = $2`, [Guests, ana]))[0].n * 1, 1, 'under @Guests once');
     assert.strictEqual((await q(`SELECT count(*) AS n FROM mench.links WHERE type = $1 AND entity_in = $2 AND entity_out = $3`, [VIEW, ana, cy]))[0].n * 1, 2, 'both views stay');
     assert.deepStrictEqual(k.stats, { [FOLLOW]: 2, [INCLUDE]: 1, [VIEW]: 2 }, 'counted on @ana: two followers, her dog, two views');
+    // what named @anna by its number names @ana, by whoever said it; what was said of @ana already stands
+    const said = async f => (await q(`SELECT entity_in::int AS i, entity_out::int AS o, creator::int AS c, num::int AS n, value AS v FROM mench.links WHERE (entity_in = $1 OR entity_out = $1) AND num IS NOT NULL ORDER BY entity_in, entity_out`, [f])).map(r => [r.i, r.o, r.c, r.n, r.v]);
+    assert.deepStrictEqual(await said(Rate), [[Rate, bo, cy, ana, '30'], [Rate, cy, cy, ana, '25']]); assert.deepStrictEqual(await said(Kept), [[bo, Kept, bo, ana, null]]);
     // its handle and its id lead to @ana
     assert.deepStrictEqual([...await m.mergedInto([anna])], [[anna, ana]]);
     const publish = require('./publish');

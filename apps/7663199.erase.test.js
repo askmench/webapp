@@ -15,18 +15,18 @@ async function ledger(q) {
   const typed = async (h, kind, id) => { const t = await entity(h + '\n\n' + h, ENTITY, id); await under(kind, t); return t; };
   await q(`SELECT setval('mench.chains_id_seq', 5000000)`);
   const [said, only, answers, leads, like, chose, paid] = [await typed('Mention', ID.MENTIONS, ID.MENTION), await typed('IncludesAny', ID.MENTIONS, ID.INCLUDES_ANY), await typed('Reply', ID.IDEAS, ID.REPLY), await typed('Next', ID.IDEAS, ID.NEXT), await typed('Like', ID.VIEWS, ID.LIKE), await typed('Choose', ID.VIEWS, ID.CHOOSE), await typed('Paid', ID.VIEWS, ID.PAID)];
-  const saw = await typed('ViewedAny', ID.IDEAS, ID.VIEWED_ANY), follow = await typed('Follow', ID.FOLLOWS, ID.FOLLOW), vault = await typed('VaultEntry', ID.FOLLOWS), merged = await typed('MergedInto', ID.FOLLOWS);
+  const saw = await typed('ViewedAny', ID.IDEAS, ID.VIEWED_ANY), follow = await typed('Follow', ID.FOLLOWS, ID.FOLLOW), merged = await typed('MergedInto', ID.FOLLOWS);
   for (const [h, id] of [['EmailAddress', ID.EMAIL], ['Phone', ID.PHONE], ['Image', ID.IMAGE], ['Video', ID.VIDEO], ['Audio', ID.AUDIO]]) await entity(h + '\n\n' + h, ENTITY, id);
-  const L = {}; for (const h of ['ToBeErased', 'StaysWhenErased', 'PMSConnections', 'PMSCompanyOf', 'SignedOutEverywhere', 'AgreementSign', 'DataFiles', 'Diet']) L[h] = await entity(h + '\n\n' + h);
-  await under(L.StaysWhenErased, L.AgreementSign); await under(L.StaysWhenErased, paid);
+  const L = {}; for (const h of ['ToBeErased', 'StaysWhenErased', 'PMSConnections', 'PMSCompanyOf', 'SignedOutEverywhere', 'AgreementSign', 'DataFiles', 'Diet', 'VaultEntry', 'MessageAccepted', 'SaysOfTwo']) L[h] = await entity(h + '\n\n' + h);
+  await under(L.SaysOfTwo, L.VaultEntry); await under(L.SaysOfTwo, L.MessageAccepted); await under(L.StaysWhenErased, L.AgreementSign); await under(L.StaysWhenErased, paid);
   const boss = await entity('boss\n\nBoss'), ben = await entity('ben\n\nBen'), claude = await entity('claude\n\nClaude'), team = await entity('Superhost\n\nSuperhost', ben), other = await entity('Elsewhere\n\nElsewhere'), crew = await entity('Crew\n\nCrew', ben), cy = await entity('cy\n\nCy');
 
   // herself: her name twice over, somebody merged into her, how she is reached, what was noted of her, a password
   let ada = await entity('ada\nGOES\nGOES Ada\nGOES of herself'); await add(ada, ENTITY, { ui: ada, voids: ada, v: '@ada\nGOES\nGOES Ada Lovelace\nGOES again' });
   const old = await entity('adaold\n\nGOES Ada'), was = await intent(old, '#GOESOld\nGOES of long ago'); await add(boss, merged, { ui: old, uo: ada, voids: old, v: '@adaold merged GOES' });
-  await under(ID.EMAIL, ada, ada, 'GOES@example.com'); await under(ID.PHONE, ada, ada, '+1604GOES'); await under(ID.EMAIL, ben, ben, 'ben@example.com'); await under(L.Diet, ada, ben, 'GOES vegan'); await under(team, ada, ben, 'member'); await add(ada, vault, { ui: ada, uo: ada, v: 'GOES locked' }); await add(ben, follow, { ui: ada, uo: ben });
+  await under(ID.EMAIL, ada, ada, 'GOES@example.com'); await under(ID.PHONE, ada, ada, '+1604GOES'); await under(ID.EMAIL, ben, ben, 'ben@example.com'); await under(L.Diet, ada, ben, 'GOES vegan'); await add(ben, INCLUDE, { ui: L.MessageAccepted, uo: ben, num: ada }); await under(team, ada, ben, 'member'); await under(L.VaultEntry, ada, ada, 'GOES locked'); await add(ben, follow, { ui: ada, uo: ben });
   // the passwords a space shares: who is in, her key and ben's, one password of each; and a space whose key nobody else holds
-  const V = w => 'v2.' + w + 'A'.repeat(60), of = (space, who, v) => add(who, vault, { ui: space, uo: who, v: typeof v === 'string' ? V(v) : JSON.stringify(v) });
+  const V = w => 'v2.' + w + 'A'.repeat(60), of = (space, who, v) => add(who, ID.INCLUDE, { ui: L.VaultEntry, uo: who, num: space, v: typeof v === 'string' ? V(v) : JSON.stringify(v) });
   await of(team, ada, { k: 'book', n: 7, v: V('STAYSbook') }); await of(team, ada, { k: 'key', n: 7, own: V('GOESkey') }); await of(team, ben, { k: 'key', n: 7, own: V('BENSkey') }); await of(team, ada, 'GOESrow'); await of(team, ben, 'BENSrow');
   await of(other, ada, { k: 'book', n: 3, v: V('GOESbook') }); await of(other, ada, { k: 'key', n: 3, own: V('GOESkey') }); await of(other, ada, 'GOESrow');
 
@@ -68,7 +68,7 @@ async function ledger(q) {
   const guest = await entity('STAYSGuest\n\nSTAYS guest', desk), booked = await intent(guest, '#STAYSBooked\nSTAYS a guest of the space'); await add(desk, only, { pi: booked, ui: desk });
 
   spaces.stub([{ id: team, handle: 'Superhost', creator: ben, people: { [ben]: 'admin', [ada]: 'member' } }, { id: crew, handle: 'Crew', up: team, creator: ben, people: { [ada]: 'member', [cy]: 'member' } }, { id: other, handle: 'Elsewhere', creator: ben, people: { [ben]: 'admin' } }], { admins: [boss] });
-  return { add, L, ada, old, ben, boss, claude, team, crew, mail, form, secret, after, club, work, open, reply, was, vault };
+  return { add, L, ada, old, ben, boss, claude, team, crew, mail, form, secret, after, club, work, open, reply, was, vault: L.VaultEntry };
 }
 
 async function whole(url) {
@@ -113,8 +113,8 @@ async function whole(url) {
     assert.deepStrictEqual(await holds('GOES'), [], 'nothing of hers is left'); assert.deepStrictEqual(await holds('BENS'), bens, 'what others said is theirs'); assert.deepStrictEqual(await holds('STAYS'), stays, 'what stays, stays');
     assert.deepStrictEqual([...new Set(did.dropped)].sort(), [HEX('a') + '.jpg', HEX('b') + '.jpg', HEX('d') + '.jpg', 's' + HEX('e') + '.zip'], 'and four files are out of the bucket: not the one ben shows');
     assert.deepStrictEqual(await q(`SELECT handle, name, bio FROM mench.entities WHERE id = $1`, [l.ada]), [{ handle: 'Erased' + l.ada, name: 'Erased', bio: null }]);
-    assert.deepStrictEqual((await q(`SELECT l.entity_in::int AS f FROM mench.links l WHERE l.entity_out = $1 AND l.intent_in IS NULL AND l.type <> $2`, [l.ada, l.vault])).map(r => r.f), [l.L.SignedOutEverywhere, l.L.SignedOutEverywhere], 'she is in no space and on no list; what signed her out stands (it was said at both tries)');
-    const shared = async () => [...require('./5840354.share').sorted(await q(`SELECT l.id, l.entity_in AS space, l.entity_out AS who, l.value FROM mench.links l WHERE l.type = $1 AND l.entity_in <> l.entity_out ORDER BY l.id`, [l.vault]))].map(([space, s]) => [space, !!s.book, [...s.keys].map(([who, k]) => [who, k.n, !!k.own]), s.rows.map(r => r.by)]);
+    assert.deepStrictEqual((await q(`SELECT l.entity_in::int AS f FROM mench.links l WHERE l.entity_out = $1 AND l.intent_in IS NULL AND l.entity_in <> $2`, [l.ada, l.vault])).map(r => r.f), [l.L.SignedOutEverywhere, l.L.SignedOutEverywhere], 'she is in no space and on no list; what signed her out stands (it was said at both tries)'); assert.strictEqual((await q(`SELECT count(*)::int AS n FROM mench.links l WHERE l.entity_in = $1`, [l.L.MessageAccepted]))[0].n, 0, 'nor is she named beside somebody else');
+    const shared = async () => [...require('./5840354.share').sorted(await q(`SELECT l.id, l.num AS space, l.entity_out AS who, l.value FROM mench.links l WHERE l.type = 4230 AND l.entity_in = $1 AND l.num IS NOT NULL ORDER BY l.id`, [l.vault]))].map(([space, s]) => [space, !!s.book, [...s.keys].map(([who, k]) => [who, k.n, !!k.own]), s.rows.map(r => r.by)]);
     assert.deepStrictEqual(await shared(), [[l.team, true, [[l.ben, 7, true], [l.ada, 7, false]], [l.ben]]], 'the space keeps the passwords of the others, and an empty key where hers was, by which they see that she left');
     assert.strictEqual(pub.named('BENS form for @' + l.ada, await pub.lookup(q, ['@' + l.ada])), 'BENS form for @Erased' + l.ada, 'who named her names a number now');
     assert.deepStrictEqual(await q(`SELECT 1 FROM mench.links WHERE intent_in = $1 AND entity_in = $2 AND type = $3`, [l.secret, l.ada, ID.INCLUDES_ANY]), [{ '?column?': 1 }], 'what was closed to everybody but her is still closed');

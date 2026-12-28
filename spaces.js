@@ -2,7 +2,7 @@
 /* Spaces: who is in one, and what that opens. The one rule, which every screen and every check goes by.
 
      a space        an entity placed under @Spaces (Spaces), or that a connection imports for. One can stand under another, five levels deep:
-                   a link of the type @SubSpace from the space above to the one under it
+                   it is placed under it as a member is, and the value of that link references @SubTeam
      in a space     placed under it by somebody who runs it. Asking to join is a link too, its value `join`: it opens nothing. On
                    a space that is also a site, thousands are placed by signing up there: in the space is who is said to be, by
                    the value `member` or `admin`, and whoever made the site
@@ -30,10 +30,11 @@ const ledgerOrder = require('./ledgerorder');      // the one order of a list on
 const { INCLUDE: IN, INCLUDES_ANY, INCLUDES_ALL } = require('./ids');
 const GOES = require('./numbers')({ deep: 'LevelsOfSpaces' });
 const N = Number;
+const asSpace = (ids = held.ids) => '@' + (N(ids.subteam) || 0);      // the value of the link that puts a space under another
 // The kinds of intent placed under the two entities that say an intent goes no further. The ledger's list is what counts; these
 // stand for one that holds nothing yet, as in the first seconds of a ledger that is given it: a payroll is never an ordinary intent
 const KEEPS = { OnlyThisTeam: ['todo', 'Skill', 'GenieInvoice'], OnlyWhoRunsTheTeam: ['Payroll', 'PayrollAdjustment', 'PayrollExpense'] };
-const BORN = ['Workspaces', 'PMSCompanyOf', 'PMSConnections', 'SubTeam', 'ClosedTeams', 'ArchivedTasks', ...Object.entries(KEEPS).flat(2)];
+const BORN = ['Workspaces', 'SubTeam', 'PMSCompanyOf', 'PMSConnections', 'ClosedTeams', 'ArchivedTasks', ...Object.entries(KEEPS).flat(2)];
 const BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const list = ids => `'{${[...ids].map(N).filter(Boolean).join(',')}}'::bigint[]`;
 const pairs = rows => rows.map(([a, b]) => `(${N(a)}::bigint, ${N(b)}::bigint)`).join(', ');
@@ -94,14 +95,14 @@ async function read() {
   const listed = await mench.links(q, { entity_in: ids.workspaces || 0, type: IN, entity_out: mench.SOME, alone: true }, 'l.entity_out AS id, l.num, l.id AS link');
   const for$ = ids.pmscompanyof ? await mench.links(q, { entity_in: ids.pmscompanyof, type: IN, alone: true, if: 'l.num <> l.creator' }, 'DISTINCT l.num AS id') : [];
   const every = [...new Set([...listed, ...for$].map(r => N(r.id)).filter(Boolean))], byId = new Map();
-  for (const u of every.length ? await mench.entities(q, { id: every, given: { x: ids.closedteams || 0, x2: ids.archivedtasks || 0 } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${IS_SITE('u.id')} AS site, EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_in = :x AND c.entity_out = u.id AND c.type = ${IN} AND ${BARE('c')}) AS closed, EXISTS (SELECT 1 FROM mench.links a WHERE a.type = :x2 AND a.entity_out = u.id AND a.entity_in IS NOT NULL AND ${BARE('a')}) AS archived`) : [])
+  for (const u of every.length ? await mench.entities(q, { id: every, given: { x: ids.closedteams || 0, x2: ids.archivedtasks || 0 } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${IS_SITE('u.id')} AS site, EXISTS (SELECT 1 FROM mench.links c WHERE c.entity_in = :x AND c.entity_out = u.id AND c.type = ${IN} AND ${BARE('c')}) AS closed, EXISTS (SELECT 1 FROM mench.links a WHERE a.entity_in = :x2 AND a.entity_out = u.id AND a.type = ${IN} AND ${BARE('a')}) AS archived`) : [])
     byId.set(N(u.id), { id: N(u.id), handle: u.handle, name: u.name, cover: u.cover, creator: N(u.creator), site: u.site === true, closed: u.closed === true, archived: u.archived === true, place: null, up: 0, hung: null, kids: [], people: new Map(), others: [], asking: [] });
   for (const r of listed) { const t = byId.get(N(r.id)); if (t && (!t.place || ledgerOrder.under([t.place, { id: N(r.link), num: N(r.num) || 0 }])[0] !== t.place)) t.place = { id: N(r.link), num: N(r.num) || 0 }; }
   const known = [...byId.keys()], sites = known.filter(id => byId.get(id).site);
 
   // which stands under which: the newest link stands, and whatever would close a ring is read as standing at the top
   const under = new Map();
-  if (ids.subteam && known.length) for (const l of await mench.links(q, { entity_out: known, type: ids.subteam, entity_in: mench.SOME, alone: true }, 'l.id, l.entity_in, l.entity_out, l.num', 'l.id')) {
+  if (known.length) for (const l of await q(`SELECT l.id, l.entity_in, l.entity_out, l.num FROM mench.links l WHERE l.entity_out = ANY($1::bigint[]) AND l.type = ${IN} AND l.value = '${asSpace(ids)}' AND l.entity_in = ANY($1::bigint[]) AND ${BARE('l')} ORDER BY l.id`, [known])) {
     const a = N(l.entity_in), b = N(l.entity_out); if (a !== b && byId.has(a)) under.set(b, { up: a, id: N(l.id), num: N(l.num) || 0 }); }
   for (const id of [...under.keys()]) { const seen = new Set([id]); for (let x = under.get(id); x; x = under.get(x.up)) { if (seen.has(x.up)) { under.delete(id); break; } seen.add(x.up); } }
   for (const [id, x] of under) Object.assign(byId.get(id), { up: x.up, hung: { id: x.id, num: x.num } });
@@ -111,7 +112,9 @@ async function read() {
 
   // who is in each (PLACED says the same of one member): on a site, only who is said to be
   const members = await has.members(), stepped = new Set();      // stepped: the spaces whose maker said they no longer run it
-  if (known.length) for (const m of await mench.links(q, { entity_in: known, type: IN, entity_out: mench.SOME, alone: true, if: `(l.entity_in <> ALL(:sites::bigint[]) OR l.value IN ('member', 'admin', 'join', 'out')) AND NOT EXISTS (SELECT 1 FROM mench.links cx WHERE cx.entity_in = :x AND cx.entity_out = l.entity_out AND cx.type = ${IN} AND ${BARE('cx')})`, given: { sites, x: ids.pmsconnections || 0, members } }, `l.entity_in AS space, l.entity_out AS who, l.value, l.creator, EXISTS (SELECT 1 FROM mench.links a WHERE a.entity_out = l.entity_out AND a.entity_in = ANY(:members::bigint[]) AND a.type = ${IN} AND ${BARE('a')}) AS person`, 'l.id')) {
+  if (known.length) for (const m of await q(`SELECT m.entity_in AS space, m.entity_out AS who, m.value, m.creator, EXISTS (SELECT 1 FROM mench.links a WHERE a.entity_out = m.entity_out AND a.entity_in = ANY($3::bigint[]) AND a.type = ${IN} AND ${BARE('a')}) AS person
+      FROM mench.links m WHERE m.entity_in = ANY($1::bigint[]) AND m.type = ${IN} AND m.entity_out IS NOT NULL AND ${BARE('m')} AND m.value IS DISTINCT FROM '${asSpace(ids)}' AND (m.entity_in <> ALL($2::bigint[]) OR m.value IN ('member', 'admin', 'join', 'out'))
+        AND NOT EXISTS (SELECT 1 FROM mench.links cx WHERE cx.entity_in = $4 AND cx.entity_out = m.entity_out AND cx.type = ${IN} AND ${BARE('cx')}) ORDER BY m.id`, [known, sites, members, ids.pmsconnections || 0])) {
     const t = byId.get(N(m.space)), who = N(m.who), by = N(m.creator); if (who === t.id) continue;
     if (m.value === 'member' || m.value === 'out') { if (who === t.creator) stepped.add(t.id); if (m.value === 'out') continue; }
     if (m.value === 'join') { if (!t.asking.includes(who)) t.asking.push(who); continue; }
@@ -227,4 +230,4 @@ async function readers(ids, { only = false } = {}) {
   return out;
 }
 
-module.exports = { IN, get DEEPEST() { return GOES.deep; }, BORN, KEEPS, use, now, of, stand, find, runners, ran, told, under, above, height, level, everyone, over, placed, readers, signedUp, READS, stops, stopOf, OPENS, held: () => held, stub };
+module.exports = { IN, get DEEPEST() { return GOES.deep; }, asSpace, BORN, KEEPS, use, now, of, stand, find, runners, ran, told, under, above, height, level, everyone, over, placed, readers, signedUp, READS, stops, stopOf, OPENS, held: () => held, stub };

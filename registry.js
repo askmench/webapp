@@ -6,7 +6,7 @@
 const mench = require('./ledger');
 const together = require('./together');
 const { idsOf, heard, OWNER } = require('./born');
-const { ENTITY, INCLUDE, VOID, INTENT, FOLLOWS, VIEWS, MENTIONS, IDEAS } = require('./ids');
+const { FOLLOW, ENTITY, INCLUDE, VOID, INTENT, FOLLOWS, VIEWS, MENTIONS, IDEAS } = require('./ids');
 const N = Number, low = h => String(h).toLowerCase();
 const line = text => String(text || '').replace(/\s*\n\s*/g, ' ').trim();        // an entity is read line by line, so no part of it may hold a line break
 // The handles of these that were ever written on the ledger, whatever became of who held them: none is written again. With
@@ -15,16 +15,19 @@ const HELD = again => `SELECT DISTINCT lower(substr(split_part(c.value, E'\\n', 
 const EVER = `SELECT DISTINCT entity_in || ':' || entity_out AS k FROM mench.chains WHERE type = $1 AND entity_in = ANY($2::bigint[]) AND entity_out = ANY($3::bigint[]) AND intent_in IS NULL AND intent_out IS NULL`;
 
 /* entities   [{ handle, name, cover, bio, under: [[parent, place, value]], named }]: each written once, as `by` (the site itself where it names nobody), under those.
-             `named`: the entity its name comes from (New: Intent), which it follows with @NamedAfter
+             `named`: the entity its name comes from (New: Intent), which it follows: a Follow whose value references @NamedAfter (listed.js)
    links     [[parent, child, place, value]]: each placed once
    changes   [{ handle, was, now }]: words of a name or a description that a change of the code makes untrue, said anew. Only where the entity
-             still says them: what somebody changed on the ledger since stands, and once it says the new ones there is nothing to do
+             still says them: what somebody changed on the ledger since stands, and once it says the new ones there is nothing to do. `was` ending
+             in … is those words and all that follows them
    A parent or a child is the handle an entity was born with, or an id (one this ledger does not hold is passed over, and said). A handle the ledger ever held is not written again, and
    a placement it ever held, even one taken back since, is not made again, so what is changed on the ledger stands. Everything
    is looked up before the ledger's one writer is locked, and nothing is locked where nothing is missing. */
 /** @typedef {{ domain: number, creator?: number, by?: string, entities?: any[], links?: any[], changes?: { handle: string, was: string, now: string }[], again?: boolean, log?: (line: string) => void }} Wanted */
 /** @param {string} text @param {{ was: string, now: string }} c */
 const stands = (text, c) => c.now.includes(c.was) && text.includes(c.now);
+/** @param {string} text @param {{ was: string, now: string }} c */
+const anew = (text, c) => { if (stands(text, c)) return text; if (!c.was.endsWith('…')) return text.split(c.was).join(c.now); const at = text.indexOf(c.was.slice(0, -1)); return at < 0 ? text : text.slice(0, at) + c.now; };
 /** @param {any} pool @param {Wanted} wanted */
 async function put(pool, { domain, creator, by = OWNER, entities = [], links = [], changes = [], again = false, log = () => {} }) {
   if (!entities.length && !links.length && !changes.length) return { entities: 0, links: 0, changes: 0 };
@@ -37,7 +40,7 @@ async function put(pool, { domain, creator, by = OWNER, entities = [], links = [
   // the entities whose description still says what is no longer so, each with what it is to say. (What is added to a sentence keeps the
   // sentence: where the new words stand already, the old ones among them are not said anew at every start)
   const untrue = async run => (changes.length ? await mench.entities(run, { id: changes.map(c => idOf(c.handle)).filter(Boolean) }, `id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio`) : [])
-    .map(u => ({ ...u, says: changes.reduce((t, c) => idOf(c.handle) === N(u.id) && !stands(t, c) ? t.split(c.was).join(c.now) : t, u.name + '\n' + u.bio) })).filter(u => u.says !== u.name + '\n' + u.bio);      // its name and its description, read as one text
+    .map(u => ({ ...u, says: changes.reduce((t, c) => idOf(c.handle) === N(u.id) ? anew(t, c) : t, u.name + '\n' + u.bio) })).filter(u => u.says !== u.name + '\n' + u.bio);      // its name and its description, read as one text
   const fresh = await heldNow(q), there = await everOf(q, pairs());
   for (const u of entities) if (!again && fresh.has(low(u.handle)) && !idOf(u.handle)) log('@' + u.handle + ' was not written: another entity goes by that handle, or once did. Lay it under one nobody ever had');
   if (!entities.some(u => !fresh.has(low(u.handle))) && !placed.some(x => idOf(x.p) && idOf(x.c) && !there.has(idOf(x.p) + ':' + idOf(x.c))) && !(await untrue(q)).length) return { entities: 0, links: 0, changes: 0 };      // the usual start
@@ -51,7 +54,7 @@ async function put(pool, { domain, creator, by = OWNER, entities = [], links = [
       const id = await mench.write(run, domain, author, ENTITY, { value: '@' + u.handle + '\n' + line(u.cover) + '\n' + line(u.name) + (u.bio ? '\n' + String(u.bio).trim() : '') });
       known[low(u.handle)] = N(id); have.add(low(u.handle)); made.entities++;
       for (const [p, num, value] of u.under || []) if (idOf(p)) await place(idOf(p), N(id), num, value); else later.push({ p, c: N(id), num, value, says: u.handle });
-      if (u.named && idOf(u.named) && idOf('NamedAfter')) { await mench.write(run, domain, author, idOf('NamedAfter'), { entity_in: idOf(u.named), entity_out: N(id) }); made.links++; }
+      if (u.named && idOf(u.named) && idOf('NamedAfter')) { await mench.write(run, domain, author, FOLLOW, { entity_in: idOf(u.named), entity_out: N(id), value: '@' + idOf('NamedAfter') }); made.links++; }
     }
     const ever = await everOf(run, pairs());
     for (const x of [...later, ...placed]) {

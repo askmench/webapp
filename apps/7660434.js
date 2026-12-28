@@ -30,6 +30,7 @@
 const mench = require('../ledger');
 const together = require('../together');
 const { made } = require('../memory');
+const { onList } = require('../listed');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const { idsOf } = require('../born');
 const answers = require('../answers');                         // an intent that asks for a signature and for other things keeps them in one value
@@ -208,8 +209,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   // Called after a step of a walk and when Agreements is read; with nothing waiting it is one short question to the ledger.
   async function settle(site, me) {
     const k = await known(), d = drive(), dk = d ? await d.known() : null, app = dk ? dk.byKey.get('agreements') : null;
-    if (!k.form || !app || !dk.type || !me) return 0;
-    const waiting = await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, 'p.body': mench.SOME, if: `${SIGNED} AND ${ASKS('p', k.form)} AND NOT EXISTS (SELECT 1 FROM mench.links s WHERE s.type = :type AND s.entity_in = :me AND s.intent_in = p.id AND s.num = :app AND s.entity_out IS NULL AND s.intent_out IS NULL)`, given: { type: dk.type, me: me.id, app: app.id } }, 'DISTINCT p.id, p.hashtag', 'p.id DESC', 12);
+    if (!k.form || !app || !dk.list || !me) return 0;
+    const waiting = await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, 'p.body': mench.SOME, if: `${SIGNED} AND ${ASKS('p', k.form)} AND NOT EXISTS (SELECT 1 FROM mench.links s WHERE ${onList('s', ':list')} AND s.entity_in = :me AND s.intent_in = p.id AND s.num = :app AND s.intent_out IS NULL)`, given: { list: dk.list, me: me.id, app: app.id } }, 'DISTINCT p.id, p.hashtag', 'p.id DESC', 12);
     let made = 0;
     for (const p of waiting) { const st = await standing(site, me.id, p.hashtag); if (st.complete) made += await d.keep(site, me.id, p.id, 'agreements'); }
     return made;

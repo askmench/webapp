@@ -8,23 +8,22 @@
 //
 //   @CustomAgents      the app, and the list: an agent is an entity its member made, placed under it by them
 //   an agent           an entity: its name, its picture, and what it is for (its description, told to the model as its role)
-//   @AgentModel        a hidden type of link: from an agent to the AI app, or the one version of it, that answers as it.
+//   @AgentModel        says of an agent (listed.js) which AI app, or which one version of it, answers as it: that is its number.
 //                      With none, its maker's Default AI answers (apps/3895805.js)
 //   its skills         the intents of its maker that reference @Skill and the agent: how it answers and what it knows. They are told
 //                      when the agent answers (context.js). Any other intent that names it asks it something
-//   @AgentConnections  a hidden type of link: from an agent to a connection of its maker's it may use, one for each. With a link
-//                      to @Connections, the list of all of them, it may use those alone; without, whichever its member may
-//   @AIAgentBudget     a hidden type of link: from its maker to the agent, its value the most the answers written as it may cost
-//                      in any 30 days, in US dollars, whoever asked and whoever paid. Past it, it answers nobody
+//   @AgentConnections  says of an agent which connection of its maker's it may use, one line for each: that is its number. With one that
+//                      names @Connections, the list of all of them, it may use those alone; without, whichever its member may
+//   @AIAgentBudget     says of an agent, by its maker, the most the answers written as it may cost in any 30 days, in US dollars,
+//                      whoever asked and whoever paid: that is its value. Past it, it answers nobody
 //   a space            placed under the agent by its maker, as a space is under a connection that is shared with it. Whoever opens
 //                      that space, or one under it, may ask the agent: answered by an AI model they connected themselves, or by one
 //                      shared with the space, and told of its context what everybody who reads the answer may read. Each has a
 //                      notebook with it of their own. What the agent is stays its maker's to change
-//   @AgentAndLoopNotebooks  a hidden type of link: from an agent to its maker (or to another who asks it), its number the intent that
-//                      holds the notebook the agent keeps for them (none yet: no number). While it stands the agent keeps a
-//                      notebook; voided, it keeps none.
-//                      A loop keeps one the same way: a link from its writer at the loop's intent says that it does, and one for each
-//                      AI app that answers it, that app's id its value, says which intent holds what that app wrote down
+//   @AgentAndLoopNotebooks  says of an agent, by its maker (or by another who asks it), that it keeps a notebook for them, its number the
+//                      intent that holds it (none yet: no number). Voided, it keeps none.
+//                      A loop keeps one the same way: its intent on that list, put there by its writer, says that it does, and once more for
+//                      each AI app that answers it, that app's id its value, which intent holds what that app wrote down
 //
 // An intent that references an agent of its writer's is answered by the agent's model, as the agent: told its role, its
 // context and its notebook. A reply to an answer written as an agent is answered as that agent again. The answer is
@@ -42,7 +41,7 @@ const mench = require('../ledger');
 const Sx = require('../say');
 const spaces = require('../spaces');
 const skill = require('../skills').reads({ KeepTheNotebookOfALoop: { needs: 'most', may: 'notebook', holds: ['"notebook"'] }, AnswerAsAnAgent: { needs: 'agent, about, keeps, notebook', may: 'name, maker, most', holds: ['"notebook"'] } });      // what a model is told, as the ledger has it
-const ID = require('../ids'), { INCLUDE, REPLY } = ID;
+const ID = require('../ids'), { INCLUDE, REPLY, LISTED_INTENT: LISTED } = ID;
 const N = Number;
 
 const BORN = { list: 'customagents', model: 'agentmodel', notebooks: 'agentnotebooks', uses: 'agentconnections', limit: 'aiagentbudget', connections: 'pmsconnections' };
@@ -104,20 +103,20 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   }
   // the AI app or the version chosen to answer as an agent: by whoever asks, for themselves, else by its maker. 0 where nobody chose
   async function chosen(me, agent) {
-    const at = await ids(), [l] = at[BORN.model] ? await mench.links(q, { type: at[BORN.model], entity_in: agent.id, creator: [me.id, agent.makerId || me.id], entity_out: mench.SOME, alone: true, given: { me: me.id } }, 'entity_out', '(creator = :me) DESC, id DESC', 1) : [];
-    return l ? N(l.entity_out) : 0;
+    const at = await ids(), [l] = at[BORN.model] ? await mench.links(q, { type: INCLUDE, entity_in: at[BORN.model], alone: true, entity_out: agent.id, creator: [me.id, agent.makerId || me.id], num: mench.SOME, given: { me: me.id } }, 'l.num', '(l.creator = :me) DESC, l.id DESC', 1) : [];
+    return l ? N(l.num) : 0;
   }
   // who answers as an agent: what was chosen while whoever asks has it connected, else their Default AI. Null where they connected no AI app
   const modelOf = async (me, agent) => features.resolve(me, await chosen(me, agent));
   // the connections an agent may use, as its maker chose: a Set of their ids, or null for whichever its member may
   async function usesOf(agent) {
     const at = await ids(); if (!agent || !at[BORN.uses]) return null;
-    const rows = await mench.links(q, { type: at[BORN.uses], entity_in: agent.id, creator: agent.makerId, entity_out: mench.SOME, alone: true }, 'entity_out'), all = rows.map(r => N(r.entity_out)), only = N(at[BORN.connections]);
+    const rows = await mench.links(q, { type: INCLUDE, entity_in: at[BORN.uses], alone: true, entity_out: agent.id, creator: agent.makerId, num: mench.SOME }, 'l.num'), all = rows.map(r => N(r.num)), only = N(at[BORN.connections]);
     return only && all.includes(only) ? new Set(all.filter(id => id !== only)) : null;
   }
   // the most the answers written as it may cost in 30 days, in US dollars; null where its maker set none
   async function limitOf(agent) {
-    const at = await ids(), [l] = agent && at[BORN.limit] ? await mench.links(q, { type: at[BORN.limit], entity_in: agent.makerId, entity_out: agent.id, alone: true }, 'value', 'id + 0 DESC', 1) : [], v = l ? Number(String(l.value || '').replace(/[$,\s]/g, '')) : 0;
+    const at = await ids(), [l] = agent && at[BORN.limit] ? await mench.links(q, { type: INCLUDE, entity_in: at[BORN.limit], alone: true, entity_out: agent.id, creator: agent.makerId }, 'l.value', 'l.id + 0 DESC', 1) : [], v = l ? Number(String(l.value || '').replace(/[$,\s]/g, '')) : 0;
     return Number.isFinite(v) && v > 0 ? v : null;
   }
   // whether that limit is reached: { cap, spent }, or null
@@ -139,7 +138,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   // an agent's notebook: { on, id, hashtag, text, mine, link, from } (on: it keeps one; id 0: nothing written in it yet; from: the closed intents something in it came from)
   async function notebookOf(me, agent) {
     const at = await ids(), off = { on: false, id: 0, hashtag: '', text: '', mine: false, link: 0, from: [] }; if (!at[BORN.notebooks]) return off;
-    const [l] = await mench.links(q, { type: at[BORN.notebooks], entity_in: agent.id, entity_out: me.id, creator: me.id, alone: true }, 'id, num', 'id + 0 DESC', 1);
+    const [l] = await mench.links(q, { type: INCLUDE, entity_in: at[BORN.notebooks], alone: true, entity_out: agent.id, creator: me.id }, 'l.id, l.num', 'l.id + 0 DESC', 1);
     if (!l) return off;
     const [row] = N(l.num) ? await mench.intents(q, { id: N(l.num) }, 'id, hashtag, body, creator') : [], text = row ? await readAs(row, me) : null;
     return text === null ? { ...off, on: true, link: N(l.id) } : { from: await madeFrom(row.id, at[BORN.notebooks]), on: true, id: N(row.id), hashtag: row.hashtag, text: wordsOf(text), mine: N(row.creator) === me.id, link: N(l.id) };
@@ -148,10 +147,10 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   async function notebookSet(site, me, agent, intentId) {
     const at = await ids();
     return write(async run => {
-      const had = await mench.links(run, { type: at[BORN.notebooks], entity_in: agent.id, entity_out: me.id, creator: me.id, alone: true }, 'id, num', 'id');
+      const had = await mench.links(run, { type: INCLUDE, entity_in: at[BORN.notebooks], alone: true, entity_out: agent.id, creator: me.id }, 'l.id, l.num', 'l.id');
       if (intentId === null ? !had.length : had.length === 1 && N(had[0].num || 0) === N(intentId || 0)) return 0;
       for (const l of had) await add(run, site, me.id, VOID, { voids: N(l.id) });
-      if (intentId !== null) await add(run, site, me.id, at[BORN.notebooks], { entity_in: agent.id, entity_out: me.id, num: N(intentId) || null });
+      if (intentId !== null) await add(run, site, me.id, INCLUDE, { entity_in: at[BORN.notebooks], entity_out: agent.id, num: N(intentId) || null });
       return had.length + (intentId === null ? 0 : 1);
     });
   }
@@ -168,7 +167,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   /* The notebooks loops keep, for their writer: Map(the loop's intent → { on, books: [{ app, id, hashtag, text, mine }] }), the loops that keep one alone */
   async function loopBooks(me, intents) {
     const at = await ids(), out = new Map(); if (!me || !at[BORN.notebooks] || !intents.length) return out;
-    const rows = await mench.links(q, { type: at[BORN.notebooks], entity_in: me.id, creator: me.id, intent_out: intents.map(N), entity_out: mench.NONE, intent_in: mench.NONE }, 'id, intent_out, num, value', 'id');
+    const rows = await mench.links(q, { type: LISTED, entity_out: at[BORN.notebooks], entity_in: me.id, creator: me.id, intent_out: intents.map(N), intent_in: mench.NONE }, 'l.id, l.intent_out, l.num, l.value', 'l.id');
     const held = new Map((rows.some(r => N(r.num)) ? await mench.intents(q, { id: rows.map(r => N(r.num)).filter(Boolean) }, 'id, hashtag, body, creator') : []).map(p => [N(p.id), p]));
     for (const r of rows) { const book = out.get(N(r.intent_out)) || { on: false, books: [] }, app = N(r.value); if (!app) book.on = true; else { const row = held.get(N(r.num)), text = row ? await readAs(row, me) : null; book.books = [...book.books.filter(b => b.app !== app), ...(text === null ? [] : [{ app, id: N(row.id), hashtag: row.hashtag, text: wordsOf(text), mine: N(row.creator) === me.id }])]; } out.set(N(r.intent_out), book); }
     for (const [intent, b] of out) if (!b.on) out.delete(intent);
@@ -187,10 +186,10 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   async function loopSet(site, me, intent, app, to, alone = false) {
     const at = await ids(); if (!at[BORN.notebooks]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "{Custom Agents} is not ready on this {ledger} yet"));
     return write(async run => {
-      const had = (await mench.links(run, { type: at[BORN.notebooks], entity_in: me.id, creator: me.id, intent_out: N(intent), entity_out: mench.NONE, intent_in: mench.NONE }, 'id, num, value', 'id')), of = had.filter(l => (app ? N(l.value) === N(app) || (alone && N(l.value)) : to ? !N(l.value) : true));
+      const had = (await mench.links(run, { type: LISTED, entity_out: at[BORN.notebooks], entity_in: me.id, creator: me.id, intent_out: N(intent), intent_in: mench.NONE }, 'l.id, l.num, l.value', 'l.id')), of = had.filter(l => (app ? N(l.value) === N(app) || (alone && N(l.value)) : to ? !N(l.value) : true));
       if (app ? of.length === (to ? 1 : 0) && (!to || N(of[0].num) === N(to)) : to ? of.length === 1 : !of.length) return 0;
       for (const l of of) await add(run, site, me.id, VOID, { voids: N(l.id) });
-      if (to) await mench.write(run, site.id, me.id, at[BORN.notebooks], { entity_in: me.id, intent_out: N(intent), num: app ? N(to) : null, value: app ? String(N(app)) : null });
+      if (to) await mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: at[BORN.notebooks], intent_out: N(intent), num: app ? N(to) : null, value: app ? String(N(app)) : null });
       return of.length + (to ? 1 : 0);
     });
   }
@@ -212,10 +211,10 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
     return { ok: true, chains: 1 + await loopSet(site, me, loop.id, app.id, N(done.id)) };
   }
 
-  // the links of a type (`creator`'s) made to be exactly these: { entity_in, entity_out, value }. The number of chains written
-  async function linksSet(site, me, type, had, want) {
-    const same = (l, w) => N(l.entity_in) === N(w.entity_in) && N(l.entity_out) === N(w.entity_out) && String(l.value ?? '') === String(w.value ?? ''), gone = had.filter((l, i) => !want.some(w => same(l, w)) || had.findIndex(x => same(x, l)) < i), more = want.filter(w => !had.some(l => same(l, w)));
-    return gone.length || more.length ? write(async run => { for (const l of gone) await add(run, site, me.id, VOID, { voids: N(l.id) }); for (const w of more) await add(run, site, me.id, type, w); return gone.length + more.length; }) : 0;
+  // what is said of an agent by these links (their writer's) made to be exactly this: { entity_in, entity_out, num, value }. The number of chains written
+  async function linksSet(site, me, had, want) {
+    const same = (l, w) => N(l.entity_in) === N(w.entity_in) && N(l.entity_out) === N(w.entity_out) && N(l.num || 0) === N(w.num || 0) && String(l.value ?? '') === String(w.value ?? ''), gone = had.filter((l, i) => !want.some(w => same(l, w)) || had.findIndex(x => same(x, l)) < i), more = want.filter(w => !had.some(l => same(l, w)));
+    return gone.length || more.length ? write(async run => { for (const l of gone) await add(run, site, me.id, VOID, { voids: N(l.id) }); for (const w of more) await add(run, site, me.id, INCLUDE, w); return gone.length + more.length; }) : 0;
   }
 
   // What the app shows a member: their agents, each with who answers as it, its notebook, how many skills it has, the
@@ -246,10 +245,10 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
     const at = await ids(), does = String(body && body.do || '');
     if (!at[BORN.list] || !at[BORN.model]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "{Custom Agents} is not ready on this {ledger} yet"));
     const toId = async typed => { const t = String(typed ?? '').replace(/^@/, '').trim(); if (!t) return 0; const id = await features.choiceId(me, t); if (!id) throw new Say(Sx('SayChooseAnAIModelYouHaveConnectedOrOneOfItsVer9xhv', "Choose {an AI model} you have connected, or one of its {versions}")); return id; };
-    const setModel = async (run, agentId, to) => { const had = await mench.links(run, { type: at[BORN.model], entity_in: agentId, creator: me.id, entity_out: mench.SOME, alone: true }, 'id, entity_out', 'id');
-      if (to ? had.length === 1 && N(had[0].entity_out) === to : !had.length) return 0;
+    const setModel = async (run, agentId, to) => { const had = await mench.links(run, { type: INCLUDE, entity_in: at[BORN.model], alone: true, entity_out: agentId, creator: me.id }, 'l.id, l.num', 'l.id');
+      if (to ? had.length === 1 && N(had[0].num) === to : !had.length) return 0;
       for (const l of had) await add(run, site, me.id, VOID, { voids: N(l.id) });
-      if (to) await add(run, site, me.id, at[BORN.model], { entity_in: agentId, entity_out: to });
+      if (to) await add(run, site, me.id, INCLUDE, { entity_in: at[BORN.model], entity_out: agentId, num: to });
       return had.length + (to ? 1 : 0); };
     if (does === 'new') {
       const name = nameOf(body.name), about = String(body.about ?? '').replace(/\r/g, '').trim().slice(0, MOST.about), to = await toId(body.to);
@@ -259,27 +258,27 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
         const handle = await freeHandle(run, name);
         const id = await add(run, site, me.id, ENTITY, { value: '@' + handle + '\n' + 'far fa-user-gear' + '\n' + name + (about ? '\n' + about : '') });
         await add(run, site, me.id, INCLUDE, { entity_in: at[BORN.list], entity_out: id });
-        if (to) await add(run, site, me.id, at[BORN.model], { entity_in: id, entity_out: to });
+        if (to) await add(run, site, me.id, INCLUDE, { entity_in: at[BORN.model], entity_out: id, num: to });
         return { id, handle };
       });
       log('member ' + me.id + ' made an agent (entity ' + made.id + ')');
       return { ok: true, agent: made.handle };
     }
     const agent = ['model', 'notebook', 'intents'].includes(does) ? found(await usable(me), body.agent) || await own(me, body.agent) : await own(me, body.agent);
-    const links = async (type, more, args) => (await q(`SELECT id, entity_in, entity_out, value FROM mench.links WHERE type = $1 AND creator = $2 AND intent_in IS NULL AND intent_out IS NULL AND ${more} ORDER BY id`, [type, me.id, ...args]));
+    const says = async (what, of) => await mench.links(q, { type: INCLUDE, entity_in: what, alone: true, entity_out: of, creator: me.id }, 'l.id, l.entity_in, l.entity_out, l.num, l.value', 'l.id');      // what they said of it
     if (does === 'uses') {                                   // the connections it may use: whichever its member may, or those chosen and no others
       if (!at[BORN.uses] || !at[BORN.connections]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "{Custom Agents} is not ready on this {ledger} yet"));
       const want = new Set((Array.isArray(body.connections) ? body.connections : []).map(h => String(h).replace(/^@/, '').toLowerCase())), chose = body.only ? (await connections(me)).filter(c => want.has(String(c.handle).toLowerCase())) : [];
-      return { ok: true, agent: agent.handle, chains: await linksSet(site, me, at[BORN.uses], await links(at[BORN.uses], 'entity_in = $3', [agent.id]), !body.only ? [] : [{ entity_in: agent.id, entity_out: N(at[BORN.connections]) }, ...chose.map(c => ({ entity_in: agent.id, entity_out: N(c.id) }))]) };
+      return { ok: true, agent: agent.handle, chains: await linksSet(site, me, await says(at[BORN.uses], agent.id), !body.only ? [] : [N(at[BORN.connections]), ...chose.map(c => N(c.id))].map(num => ({ entity_in: at[BORN.uses], entity_out: agent.id, num }))) };
     }
     if (does === 'limit') {
       if (!at[BORN.limit]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "{Custom Agents} is not ready on this {ledger} yet"));
       const typed = String(body.value ?? '').replace(/[$,\s]/g, ''), v = typed === '' ? null : Number(typed); if (v !== null && !(Number.isFinite(v) && v > 0 && v < 1e7)) throw new Say(Sx('SayALimitIsAnAmountInUSDollarsSuchAs108xzw', "A limit is an amount in US dollars, such as 10"));
-      return { ok: true, agent: agent.handle, chains: await linksSet(site, me, at[BORN.limit], await links(at[BORN.limit], 'entity_in = $2 AND entity_out = $3', [agent.id]), v === null ? [] : [{ entity_in: me.id, entity_out: agent.id, value: String(Math.round(v * 100) / 100) }]) };
+      return { ok: true, agent: agent.handle, chains: await linksSet(site, me, await says(at[BORN.limit], agent.id), v === null ? [] : [{ entity_in: at[BORN.limit], entity_out: agent.id, value: String(Math.round(v * 100) / 100) }]) };
     }
     if (does === 'space') {                                   // a space they are in: its members may ask the agent
       const t = spaces.find(await spaces.now(), body.space), opens = t && (await spaces.told(me)).some(x => N(x.id) === N(t.id) && x.opens !== false); if (!opens) throw new Say(Sx('SayShareAnAgentWithASpaceYouAreIn', "Share {an agent} with {a space} you are in"));
-      return { ok: true, agent: agent.handle, chains: await linksSet(site, me, INCLUDE, await links(INCLUDE, 'entity_in = $3 AND entity_out = $4', [agent.id, N(t.id)]), body.on ? [{ entity_in: agent.id, entity_out: N(t.id) }] : []) };
+      return { ok: true, agent: agent.handle, chains: await linksSet(site, me, await says(agent.id, N(t.id)), body.on ? [{ entity_in: agent.id, entity_out: N(t.id) }] : []) };
     }
     if (does === 'model') return { ok: true, agent: agent.handle, chains: await write(async run => setModel(run, agent.id, await toId(body.to))) };
     if (does === 'notebook') return { ok: true, agent: agent.handle, chains: body.on ? ((await notebookOf(me, agent)).on ? 0 : await notebookSet(site, me, agent, 0)) : await notebookSet(site, me, agent, null) };

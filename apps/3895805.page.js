@@ -169,7 +169,7 @@
     const tile = (label, value) => '<div class="ut"><b>' + value + '</b><span>' + esc(label) + '</span></div>';
     /* Traces: how each model did over the stretch of time, each answer in it with what it says of itself, and the apps
        that were asked and did not answer. Every figure is read back from the ledger: a count or a reason on an answer's
-       own lines, a link of the type @FailedAnswer, a link of the type @BestAnswer. The star picks an answer as the best
+       own lines, an intent on the list @FailedAnswer, an answer on the list @BestAnswer. The star picks an answer as the best
        its question was given: one for each question. */
     const TR = r.traces || { answers: [], failed: [] }, ST = r.standing || { picked: [], failed: [] }, SP = r.split || { billed: [], askers: [] };
     // The split (shared keys): what this member's keys paid, by who each answer says it is billed to (a space, a listing,

@@ -11,7 +11,7 @@ const N = Number;
 const MAY = require('../numbers')({ kept: 'CredentialsInAVault', added: 'CredentialsAddedAtOnce', ways: 'WaysToOpenAVault' });
 module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), told = () => {} }) => {
   /* ---- the vault ----
-     Each credential is a link of the type born VaultEntry, from the member to themselves, its value the credential locked by its member ('v2.').
+     Each credential is said of the member by the entity born VaultEntry (an Include, as a field is), its value the credential locked by its member ('v2.').
      The ways its key is opened are fields of the member (Include, from the entity born VaultWay), each the key locked once more for that way:
      { k: 'passkey', id, rp, s, w, f, n } or { k: 'code', w, f }; f tells which key it is of, and is the same on all of them.
      The sites it is never to save for are a field too (from the entity born VaultNever), one value locked by the member as a credential is.
@@ -27,11 +27,13 @@ module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), tol
   async function vaultFor(me) {
     if (!me || me.viaKey || me.viaLoop) throw new pub.Say(Sx('SaySignInOnTheSiteToOpenYourVault', "Sign in on the {site} to open your {vault}"));
     if (!(await can(me.id, 'MayKeepPasswords').catch(() => false))) throw new pub.Say(refused());
-    const { vaultentry: type, vaultway: way, vaultnever: never, vaultidentity: pair } = await born.idsOf(q, ['VaultEntry', 'VaultWay', 'VaultNever', 'VaultIdentity']).catch(() => ({})); if (!N(type)) throw new pub.Say(Sx('SayTheVaultIsNotSetUpOnThisLedgerYet', "The {vault} is not set up on this {ledger} yet"));
-    return { type: N(type), way: N(way) || 0, never: N(never) || 0, pair: N(pair) || 0, root: (await keys()).root };
+    const { vaultentry: entry, vaultway: way, vaultnever: never, vaultidentity: pair } = await born.idsOf(q, ['VaultEntry', 'VaultWay', 'VaultNever', 'VaultIdentity']).catch(() => ({})); if (!N(entry)) throw new pub.Say(Sx('SayTheVaultIsNotSetUpOnThisLedgerYet', "The {vault} is not set up on this {ledger} yet"));
+    return { entry: N(entry), way: N(way) || 0, never: N(never) || 0, pair: N(pair) || 0, root: (await keys()).root };
   }
-  const LIVE = 'l.intent_in IS NULL AND l.intent_out IS NULL', WHEN = '(SELECT time FROM mench.chains c WHERE c.id = l.id) AS at';
-  const rowsOf = (run, at, me, id) => run(`SELECT l.id, l.value, ${WHEN} FROM mench.links l WHERE l.type = $1 AND l.entity_in = $2 AND l.entity_out = $2 AND ${LIVE}${id ? ' AND l.id = $3' : ''} ORDER BY l.id DESC`, id ? [at.type, me.id, id] : [at.type, me.id]);
+  const WHEN = '(SELECT time FROM mench.chains c WHERE c.id = l.id) AS at';
+  const rowsOf = (run, at, me, id) => mench.links(run, { type: pub.INCLUDE, entity_in: at.entry, entity_out: me.id, num: mench.NONE, alone: true, ...(id ? { id } : {}) }, `l.id, l.value, ${WHEN}`, 'l.id DESC');
+  // every chain of theirs that lies under the site's key, whatever became of it: one says it of its member, or had it as the type of a link of theirs once (db/types.js)
+  const underSite = (run, at, me, what) => mench.chains(run, { value: { like: 'v1.%' }, if: '((c.entity_in = :entry AND c.entity_out = :me) OR (c.type = :entry AND c.entity_in = :me))', given: { entry: at.entry, me: me.id } }, what);
   const waysOf = async (run, at, me) => (at.way ? await mench.links(run, { entity_in: at.way, entity_out: me.id, type: pub.INCLUDE, alone: true }, `l.id, l.value, ${WHEN}`, 'l.id') : [])
     .map(r => { try { return { ...JSON.parse(r.value), id: undefined, key: JSON.parse(r.value).id, link: String(r.id), at: r.at }; } catch (e) { return null; } }).filter(Boolean);
   const fieldOf = async (run, field, me) => (field ? await mench.links(run, { entity_in: field, entity_out: me.id, type: pub.INCLUDE, alone: true }, 'l.id, l.value', 'l.id + 0 DESC', 1) : [])[0], neverOf = (run, at, me) => fieldOf(run, at.never, me), pairOf = (run, at, me) => fieldOf(run, at.pair, me);
@@ -76,7 +78,7 @@ module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), tol
               startAgain: true       every way and every credential locked by its member is blanked: for a vault nobody can open any more */
   async function sealed(me) {
     const at = await vaultFor(me), all = await rowsOf(q, at, me), ways = await waysOf(q, at, me), never = await neverOf(q, at, me), pair = await pairOf(q, at, me);
-    return { ok: true, owner: me.id, never: never ? never.value : '', pair: pair ? JSON.parse(pair.value) : null, spaces: ways.length ? await share.shared(me, at.type) : [], old: all.filter(isOld).length, rows: all.filter(r => !isOld(r)).map(r => ({ id: String(r.id), at: r.at, v: r.value })),
+    return { ok: true, owner: me.id, never: never ? never.value : '', pair: pair ? JSON.parse(pair.value) : null, spaces: ways.length ? await share.shared(me, at.entry) : [], old: all.filter(isOld).length, rows: all.filter(r => !isOld(r)).map(r => ({ id: String(r.id), at: r.at, v: r.value })),
       ways: ways.map(({ link, key, ...w }) => ({ ...w, link, ...(key ? { id: key } : {}) })) };
   }
   function wayOf(x) {
@@ -90,7 +92,7 @@ module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), tol
     const at = await vaultFor(me), log = t => console.log('[vault] member ' + me.id + ' ' + t);
     if (body.old) {
       if (!(await waysOf(q, at, me)).length) throw new pub.Say(Sx('SayMakeALockForYourVaultFirst', "Make a lock for your {vault} first"));
-      const all = new Map((await mench.chains(q, { type: at.type, entity_in: me.id, value: { like: 'v1.%' } }, 'id, voids, value, time')).map(c => [String(c.id), c]));
+      const all = new Map((await underSite(q, at, me, 'id, voids, value, time')).map(c => [String(c.id), c]));
       const read = c => { try { return vault.open(at.root, me.id, c.value); } catch (e) { return null; } };
       const rows = (await rowsOf(q, at, me)).filter(isOld).slice(0, OLD_AT_ONCE).map(r => {
         const e = read(r) || { title: Sx('SayACredentialThatCouldNotBeOpened', "{A credential} that could not be opened"), notes: '' }, was = []; let c = all.get(String(r.id)), now = e.password;
@@ -100,7 +102,7 @@ module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), tol
       log('takes ' + rows.length + ' credentials over, to lock them'); return { ok: true, rows };
     }
     const shape = body.space ? await spaces.now() : null, said = await together(pool, async run => {
-      const ways = await waysOf(run, at, me); if (body.space) { if (!ways.length) throw new pub.Say(Sx('SayMakeALockForYourVaultFirst', "Make a lock for your {vault} first")); return share.act(run, site, me, at.type, body, shape); }
+      const ways = await waysOf(run, at, me); if (body.space) { if (!ways.length) throw new pub.Say(Sx('SayMakeALockForYourVaultFirst', "Make a lock for your {vault} first")); return share.act(run, site, me, at.entry, body, shape); }
       if (Array.isArray(body.ways)) {
         if (!at.way) throw new pub.Say(Sx('SayTheVaultIsNotSetUpOnThisLedgerYet', "The {vault} is not set up on this {ledger} yet"));
         const given = body.ways.slice(0, 5).map(wayOf), print = (ways[0] || given[0] || {}).f, codes = given.filter(w => w.k === 'code');
@@ -116,7 +118,7 @@ module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), tol
         await blank(run, site, me, [w.link]); return { log: 'took a way to open their vault back' };
       }
       if (body.startAgain === true) {
-        const never = await neverOf(run, at, me), pair = await pairOf(run, at, me), theirs = await share.mineOf(run, at.type, me); await blank(run, site, me, [...ways.map(w => w.link), ...(never ? [never.id] : []), ...(pair ? [pair.id] : []), ...theirs.map(l => l.id), ...(await rowsOf(run, at, me)).filter(r => !isOld(r)).map(r => r.id)]); return { log: 'begins their vault anew', told: 'again' };
+        const never = await neverOf(run, at, me), pair = await pairOf(run, at, me), theirs = await share.mineOf(run, at.entry, me); await blank(run, site, me, [...ways.map(w => w.link), ...(never ? [never.id] : []), ...(pair ? [pair.id] : []), ...theirs.map(l => l.id), ...(await rowsOf(run, at, me)).filter(r => !isOld(r)).map(r => r.id)]); return { log: 'begins their vault anew', told: 'again' };
       }
       if (body.remove) {
         const [r] = isId(body.remove) ? await rowsOf(run, at, me, N(body.remove)) : []; if (!r) throw notThere();
@@ -137,12 +139,12 @@ module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), tol
       const have = new Map((await rowsOf(run, at, me)).map(r => [String(r.id), r])), ids = []; if (have.size + put.filter(p => !p.replaces).length > MAY.kept) throw new pub.Say(Sx('SayAVaultHoldsCredentialsAtTheMost367j', "{A vault} holds {} {credentials} at the most", MAY.kept));
       for (const p of put) {
         const was = p.replaces ? have.get(String(p.replaces)) : null; if (p.replaces && !was) throw notThere(); if (was) have.delete(String(was.id));
-        const id = await mench.write(run, site.id, me.id, at.type, { entity_in: me.id, entity_out: me.id, value: String(p.v), voids: was && !isOld(was) ? was.id : null });
+        const id = await mench.write(run, site.id, me.id, pub.INCLUDE, { entity_in: at.entry, entity_out: me.id, value: String(p.v), voids: was && !isOld(was) ? was.id : null });
         if (was && isOld(was)) await blank(run, site, me, [was.id]);
         ids.push(String(id));
       }
       // once none waits under the site's key any more, what the ledger has of the ones before is blanked too
-      if (![...have.values()].some(isOld)) await blank(run, site, me, (await mench.chains(run, { type: at.type, entity_in: me.id, value: { like: 'v1.%' } }, 'id')).map(c => c.id));
+      if (![...have.values()].some(isOld)) await blank(run, site, me, (await underSite(run, at, me, 'id')).map(c => c.id));
       return { ids, log: 'keeps ' + ids.length + ' credentials locked by themselves' };
     });
     beat.at = 0; log(said.log); if (said.told) told(site, me, said.told, said.name); for (const [who, what, name, space] of said.tell || []) told(site, { id: who }, what, name, space);

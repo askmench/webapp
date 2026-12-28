@@ -9,14 +9,14 @@
 //                  (the same door as the API). The AI apps the intent names answer it with that member's own keys, as
 //                  they answer any intent. A message that names no AI app is answered by @Auto: an agent that is sent
 //                  a message is asked a question, and @Auto is the one model the member's own rules choose
-//   a task         is that intent. Its id is the intent's id. Its record is a link of the hidden type @A2ATask: the member
-//                  at the intent, its number the context, its value the id the sender gave its message, who was asked,
+//   a task         is that intent. Its id is the intent's id. Its record is the intent on the list @A2ATask (listed.js), put there for
+//                  the member: its number the context, its value the id the sender gave its message, who was asked,
 //                  and how. A message with the same id from the same member is the same task: nothing is posted twice
 //   a context      is a thread. Its id is the id of the intent that began it. A message sent with a contextId is a
 //                  reply to the newest answer of that thread, so the AI that answers reads what came before
 //   its state      is read from the ledger when it is asked for: the answers to the intent that this member asked for
 //                  (each an artifact, in the words of the answer and of the ideas it leads to), the answers that
-//                  failed (@FailedAnswer), and for a workflow its run (@WorkflowRun). Nothing is remembered in between
+//                  failed (@FailedAnswer), and for a workflow how its run ended (@AtWorkStatesDone). Nothing is remembered in between
 //   who reads it   the member whose key made it, and nobody else: another member's task is not found
 //
 // Not offered, and said so in the card and by the protocol's own errors: streaming, push notifications, an extended
@@ -41,9 +41,10 @@
 'use strict';
 const mench = require('./ledger');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
+const { onList } = require('./listed');
 
 const VERSION = '1.0', DOMAIN = 'a2a-protocol.org', PATH = '/a2a', CARD = '/.well-known/agent-card.json';
-const BORN = { task: 'a2atask', failed: 'failedanswer', flowRun: 'workflowrun', done: 'atworkstatesdone', ended: 'cancelled' };
+const BORN = { task: 'a2atask', failed: 'failedanswer', done: 'atworkstatesdone', ended: 'cancelled' };
 const CODE = { parse: -32700, request: -32600, method: -32601, params: -32602, internal: -32603, taskNotFound: -32001, notCancelable: -32002, noPush: -32003, unsupported: -32004, contentType: -32005, version: -32009 };
 const REASON = { [-32001]: 'TASK_NOT_FOUND', [-32002]: 'TASK_NOT_CANCELABLE', [-32003]: 'PUSH_NOTIFICATION_NOT_SUPPORTED', [-32004]: 'UNSUPPORTED_OPERATION', [-32005]: 'CONTENT_TYPE_NOT_SUPPORTED', [-32009]: 'VERSION_NOT_SUPPORTED' };
 const STATE = { working: 'TASK_STATE_WORKING', completed: 'TASK_STATE_COMPLETED', failed: 'TASK_STATE_FAILED', canceled: 'TASK_STATE_CANCELED', rejected: 'TASK_STATE_REJECTED' };
@@ -55,7 +56,7 @@ const MOST = Object.assign(require('./numbers')({ wait: ['SecondsAnAgentWaitsFor
   give: ['MinutesATaskIsGiven', 60000], batch: ['HoursABatchIsWaitedFor', 3600000], settle: 'MillisecondsATaskSettles',
   flowQuiet: ['QuietSecondsOfAChainOfAgents', 1000], text: 'CharactersInTheMessageOfAnAgent', words: 'CharactersGivenToAnAgent',
   ideas: 'IdeasGivenToAnAgent', list: 'TasksListedForAnAgent' }), { id: 200 });
-const { REPLY, NEXT } = require('./ids');
+const { REPLY, NEXT, LISTED_INTENT: LISTED } = require('./ids');
 const N = Number;
 const plainObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const iso = t => new Date(t).toISOString();
@@ -138,24 +139,24 @@ function card({ name, where, page, version, apps = [] }) {
 }
 
 module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
-  const types = async () => { const at = await idsOf(q, Object.values(BORN)); return { task: at[BORN.task] || 0, failed: at[BORN.failed] || 0, flowRun: at[BORN.flowRun] || 0, over: [at[BORN.done], at[BORN.ended]].filter(Boolean) }; };
+  const lists = async () => { const at = await idsOf(q, Object.values(BORN)); return { task: at[BORN.task] || 0, failed: at[BORN.failed] || 0, over: [at[BORN.done], at[BORN.ended]].filter(Boolean) }; };
   // The record of one task, as its link keeps it: { link, intent, context, at, messageId, asked: [handles], flags }.
   const recordOf = r => { const [messageId = '', asked = '', flags = ''] = String(r.value || '').split('\n'); return { link: N(r.id), intent: N(r.intent_out), context: N(r.num) || N(r.intent_out), at: new Date(r.time).getTime(), messageId, asked: asked ? asked.split(',') : [], flags }; };
-  const ROWS = `SELECT l.id, l.intent_out, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_in IS NULL`;
-  async function recordBy(me, intentId) { const t = await types(); if (!t.task || !/^\d{1,18}$/.test(String(intentId))) return null; const [r] = await q(ROWS + ` AND l.intent_out = $3 ORDER BY l.id LIMIT 1`, [t.task, me.id, N(intentId)]); return r ? recordOf(r) : null; }
-  async function recordSent(me, messageId) { const t = await types(); if (!t.task) return null; const [r] = await q(ROWS + ` AND split_part(l.value, E'\\n', 1) = $3 ORDER BY l.id LIMIT 1`, [t.task, me.id, messageId]); return r ? recordOf(r) : null; }
+  const ROWS = `SELECT l.id, l.intent_out, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE ${onList('l', '$1')} AND l.entity_in = $2 AND l.intent_in IS NULL`;
+  async function recordBy(me, intentId) { const t = await lists(); if (!t.task || !/^\d{1,18}$/.test(String(intentId))) return null; const [r] = await q(ROWS + ` AND l.intent_out = $3 ORDER BY l.id LIMIT 1`, [t.task, me.id, N(intentId)]); return r ? recordOf(r) : null; }
+  async function recordSent(me, messageId) { const t = await lists(); if (!t.task) return null; const [r] = await q(ROWS + ` AND split_part(l.value, E'\\n', 1) = $3 ORDER BY l.id LIMIT 1`, [t.task, me.id, messageId]); return r ? recordOf(r) : null; }
   // An intent's words as a reader reads them: the entities and intents it names by what they are called now.
   const said = async body => pub.named(String(body || ''), await pub.lookup(q, [body], []));
 
   // One task, read whole from the ledger. `history`: how many of its messages to give (a task has one); `artifacts`: whether to give its answers.
   async function taskOf(me, rec, where, { history, artifacts = true } = {}) {
-    const t = await types(), [intent] = await mench.intents(q, { id: rec.intent, creator: me.id }, 'p.id, p.hashtag, p.body');
+    const t = await lists(), [intent] = await mench.intents(q, { id: rec.intent, creator: me.id }, 'p.id, p.hashtag, p.body');
     // the answers this member asked for, oldest first; and the answers that failed
     const answers = intent ? await mench.links(q, { with: { p: 'intent_in', u: 'p.creator', c: 'p.id' }, intent_out: rec.intent, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value LIKE 'asked%')`, given: { me: me.id } }, 'p.id, p.hashtag, p.body, u.handle, u.name, c.time', 'p.id', 40) : [];
-    const failures = intent && t.failed ? await mench.links(q, { with: { c: 'id' }, type: t.failed, intent_out: rec.intent, entity_in: me.id }, 'l.value, c.time', 'l.id', 40) : [];
+    const failures = intent && t.failed ? await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: t.failed, intent_out: rec.intent, entity_in: me.id }, 'l.value, c.time', 'l.id', 40) : [];
     const flow = rec.flags.includes('w');
     // the run this intent set off, where it is done or ended (workflow.js)
-    const ran = flow && intent && t.flowRun ? (await mench.links(q, { type: t.flowRun, entity_in: me.id, intent_in: rec.intent, entity_out: t.over }, '1', '', 1)).length > 0 : false;
+    const ran = flow && intent ? (await mench.links(q, { type: LISTED, entity_out: t.over, entity_in: me.id, intent_in: rec.intent }, '1', '', 1)).length > 0 : false;
     const last = Math.max(rec.at, ...answers.map(a => new Date(a.time).getTime()), ...failures.map(f => new Date(f.time).getTime()));
     const state = stateOf({ asked: rec.asked.length, answers: answers.length, failures: failures.length, flow, ran, every: rec.flags.includes('e'), batch: rec.flags.includes('b'), removed: !intent, age: now() - rec.at, quiet: now() - last });
     const by = [...new Set(answers.map(a => a.name || a.handle))].slice(0, 6).join(', ');
@@ -184,7 +185,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
 
   // The intent a new message in a context answers: the newest answer of the context's newest task, or that task's own intent.
   async function tipOf(me, context) {
-    const t = await types(), [r] = t.task ? await q(ROWS + ` AND l.num = $3 ORDER BY l.id DESC LIMIT 1`, [t.task, me.id, N(context)]) : [];
+    const t = await lists(), [r] = t.task ? await q(ROWS + ` AND l.num = $3 ORDER BY l.id DESC LIMIT 1`, [t.task, me.id, N(context)]) : [];
     if (!r) return null;
     const [a] = await mench.links(q, { with: { p: 'intent_in' }, intent_out: N(r.intent_out), type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value LIKE 'asked%')`, given: { me: me.id } }, 'p.hashtag', 'p.id + 0 DESC', 1);
     if (a) return a.hashtag;
@@ -198,7 +199,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     const { me } = ctx;
     if (me.scope === 'read') throw Object.assign(new Fail(CODE.request, Sx('SayThisKeyMayReadAndNothingElseAMessageIsSentWi1cwu', "This key may read and nothing else: a message is sent with a key that may write")), { status: 403 });
     if (!plainObject(params)) throw new Fail(CODE.params, Sx('SayAMessageIsNeededMessageIdRoleParts0e4m', "A message is needed: { messageId, role, parts }"));
-    const text = wordsOf(params.message), conf = configOf(params.configuration), m = params.message, t = await types();
+    const text = wordsOf(params.message), conf = configOf(params.configuration), m = params.message, t = await lists();
     if (!t.task) throw new Fail(CODE.internal, Sx('SayThisLedgerIsNotReadyForTasksYet', "This {ledger} is not ready for tasks yet"));
     for (const k of ['taskId', 'contextId']) if (m[k] !== undefined && (typeof m[k] !== 'string' || !m[k].trim() || m[k].length > MOST.id)) throw new Fail(CODE.params, Sx('SayIsText8u2t', "{} is text", k));
     // the same message from the same member is the same task: it is not posted a second time
@@ -224,7 +225,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     const flow = apps.find(a => a.flow), ranFlow = (flow && names(body, [flow.handle])) || asked.some(h => of(h).flow);
     const flags = (ranFlow ? 'w' : '') + (apps.some(a => (a.all || a.every) && names(body, [a.handle])) ? 'e' : '') + (Array.isArray(d.batched) && d.batched.length ? 'b' : '') + (d.stopped ? 's' : '');
     const context = m.contextId !== undefined ? N(m.contextId) : N(d.id);
-    await mench.write(q, ctx.site.id, me.id, t.task, { entity_in: me.id, intent_out: N(d.id), num: context, value: [m.messageId, asked.join(','), flags].join('\n') });
+    await mench.write(q, ctx.site.id, me.id, LISTED, { entity_in: me.id, entity_out: t.task, intent_out: N(d.id), num: context, value: [m.messageId, asked.join(','), flags].join('\n') });
     log('[a2a] member ' + me.id + ' sent a message: intent ' + N(d.id) + ', context ' + context + ', asked ' + (asked.join(', ') || 'nobody'));      // who was asked, never what was said
     return { task: await settled(me, await recordBy(me, d.id), ctx.where, conf) };
   }
@@ -247,7 +248,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     throw new Fail(CODE.notCancelable, Sx('SayATaskHereIsAnIntentThatWasPublishedAndAskedI4ot3', "A task here is {an intent} that was published and asked: it cannot be cancelled. Its {member} removes the {intent} on the {site}"), { taskId: params.id.slice(0, 80) });
   }
   async function list(params, ctx) {
-    const p = plainObject(params) ? params : {}, t = await types(), me = ctx.me;
+    const p = plainObject(params) ? params : {}, t = await lists(), me = ctx.me;
     if (p.pageSize !== undefined && (!Number.isInteger(p.pageSize) || p.pageSize < 1 || p.pageSize > 100)) throw new Fail(CODE.params, Sx('SayPageSizeIsAWholeNumberFrom1To1005y6m', "pageSize is a whole number from 1 to 100"));
     if (p.status !== undefined && !STATES.has(p.status)) throw new Fail(CODE.params, Sx('SayStatusIsOneOfTheTaskStatesSuchAsTASKSTATECOM4391', "status is one of the task states, such as TASK_STATE_COMPLETED"));
     if (p.contextId !== undefined && (typeof p.contextId !== 'string' || !/^\d{1,18}$/.test(p.contextId))) return { tasks: [], nextPageToken: '', pageSize: p.pageSize || 50, totalSize: 0 };
@@ -257,7 +258,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     const size = p.pageSize || 50, history = historyOf(p.historyLength), filtered = p.status !== undefined || after > 0;
     if (!t.task) return { tasks: [], nextPageToken: '', pageSize: size, totalSize: 0 };
     const where = (p.contextId !== undefined ? ` AND l.num = ${N(p.contextId)}` : '');
-    const [{ n: total }] = await q(`SELECT count(*)::int AS n FROM mench.links l WHERE l.type = $1 AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_in IS NULL` + where, [t.task, me.id]);
+    const [{ n: total }] = await q(`SELECT count(*)::int AS n FROM mench.links l WHERE ${onList('l', '$1')} AND l.entity_in = $2 AND l.intent_in IS NULL` + where, [t.task, me.id]);
     // newest first. Filtered by state or by time, the newest MOST.list are all read: what fits is counted, and a page of it is given
     const rows = await q(ROWS + where + (from && !filtered ? ` AND l.id < ${from}` : '') + ` ORDER BY l.id DESC LIMIT $3`, [t.task, me.id, filtered ? MOST.list : size + 1]);
     const tasks = []; let next = '', fits = 0, lastId = 0;

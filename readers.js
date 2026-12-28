@@ -5,8 +5,8 @@
    intent's readers, written in it like any limit:
 
      the limits of the intent        each as it stands there: ;@Space, :@Group, :#Intent, with its value
-     whom its work is given to     (=@ and _@, given.js) read the intent whatever its limits. The reply names them ;@, to read
-                                   it: =@ would give them the reply as work, and _@ would make them its admins
+     whom its work is given to     (+@ and _@, given.js) read the intent whatever its limits. The reply names them ;@, to read
+                                   it: +@ would give them the reply as work, and _@ would make them its admins
      who wrote it                  named ;@ where the limits leave them out: a reply has to reach whom it answers. A person
                                    alone, since an AI model and a connection read nothing
      how far it goes in a space     an intent kept to a space reaches the spaces under it too, but for a task, a skill and what

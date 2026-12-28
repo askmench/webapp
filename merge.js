@@ -3,15 +3,17 @@
 // entity's profile, it confirms, and then it goes ahead and merges all the links and details, so they both become a new
 // single entity."
 //
-// On the ledger a merge is one chain: a link from the entity merged away to the entity it is merged into, of type
-// @MergedInto, that voids the first entity's own version. mench.project (db/schema.sql) reads that shape: the first entity
+// On the ledger a merge is one chain: a link from the entity merged away to the entity it is merged into (an Include, like
+// whatever places one entity with another), that voids the first entity's own version. mench.project (db/schema.sql) reads that shape: the first entity
 // ends, every entity, intent and link it wrote reads as written by the other, and every link that named it names the other.
 // The chains keep what they said; the caches say who it is now, and a rebuild comes to the same. A handle or an id the
 // merged entity had leads to the entity it was merged into (mergedInto here, used by the page and by publish.js).
 //
 // Before that chain, in the same transaction: a link that would name the kept entity twice over is taken back, and so is a
-// link between the two (it would be an entity linked to itself). Views are events and are never taken back. After it, the
-// kept entity takes the details chosen in the window: each of name, handle, picture and description from either entity.
+// link between the two (it would be an entity linked to itself). Views are events and are never taken back. After it, what says
+// something of two entities and names the merged one by its number (listed.js: what stands under @SaysOfTwo) is said of the kept
+// one, where nothing of the kind was said of it already; and the kept entity takes the details chosen in the window: each of
+// name, handle, picture and description from either entity.
 //
 // Who: whoever may take the key action @MayMergeEntities (rights.js), signed in on the site. An app, and an entity the site's code knows by
 // the handle it was born with, are merged like any other: born.js leads that handle to the entity it was merged into, and an
@@ -28,6 +30,7 @@ const fs = require('fs'), path = require('path');
 const Sx = require('./say');
 const N = Number;
 const { KEY } = require('./unique'), { refused, theirs } = require('./rights');
+const { INCLUDE, LISTED_INTENT: LISTED } = require('./ids');
 
 const MAY = require('./numbers')({ moved: 'LinksMovedByAMerge' });                                          // the most links of the entity merged away moved at once
 const { EMAIL, PHONE } = require('./ids');                            // the fields a member signs in with (unique.js)
@@ -102,7 +105,6 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin = async ()
   const { Say } = pub;
   // who may merge: whoever may take that key action, signed in on the site
   const mayMerge = async me => { if (!me || me.viaKey || me.viaLoop || !(await superAdmin(me).catch(() => false))) throw new Refuse(refused()); };
-  const typeId = async () => N(await born.idOf(q, 'MergedInto').catch(() => 0)) || 0;
   const valueOf = u => '@' + u.handle + '\n' + (u.cover || '') + '\n' + (u.name || '') + (u.bio ? '\n' + u.bio : '');
   const findEntity = async (run, ref) => {
     const s = String(ref ?? '').trim().replace(/^@/, '');
@@ -186,9 +188,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin = async ()
   // One merge, in a transaction of its own. `keep` says, for each of name, handle, picture and description, whether the
   // kept entity takes the other one's ('from'); left out, it keeps its own, and takes the other's where it has none.
   async function one(site, me, from, into, keep = {}) {
-    const type = await typeId();
-    if (!type) throw new Say(Sx('SayMergingIsNotReadyOnThisLedgerYetTryAgainInAM1hef', "Merging is not ready on this {ledger} yet. Try again in a minute"));
-    const kinds = await events(), unique = [...await uniqueFields().catch(() => new Set())].map(N);
+    const kinds = await events(), two = N(await born.idOf(q, 'SaysOfTwo').catch(() => 0)) || 0, unique = [...await uniqueFields().catch(() => new Set())].map(N);
     const { a, b, next, out, back } = await together(pool, async run => {
       const a = await findEntity(run, from), b = await findEntity(run, into);
       const aLinks = a ? await run(LINKS, [N(a.id)]) : [];
@@ -199,10 +199,11 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin = async ()
       let chains = 0;
       if (p.voids.length) chains += await mench.takeBack(run, site.id, me.id, p.voids);
       // the merge: @a ends, and is @b
-      await mench.write(run, site.id, me.id, type, { entity_in: N(a.id), entity_out: N(b.id), value: '@' + a.handle + ' merged into @' + b.handle, voids: N(a.version) });
+      await mench.write(run, site.id, me.id, INCLUDE, { entity_in: N(a.id), entity_out: N(b.id), value: '@' + a.handle + ' merged into @' + b.handle, voids: N(a.version) });
       chains++;
       const [gone] = await mench.entities(run, { id: N(a.id) }, '1');
       if (gone) throw new Error('the ledger did not take the merge: its write path is not the merging one');
+      chains += two ? await follow(run, site, me, two, N(a.id), N(b.id)) : 0;
       // one of each value no two entities may share: an email or phone number both had, now held twice by the kept entity, is kept
       // once, the first written
       let same = 0;
@@ -224,6 +225,18 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, isAdmin = async ()
     await after({ from: N(a.id), into: N(b.id) }).catch(e => log('what follows a merge was not done: ' + (e && e.message)));      // born.settle: the births it answers to, read again
     log('member ' + me.id + ' merged @' + a.handle + ' (' + a.id + ') into @' + next.handle + ' (' + b.id + '): ' + out.moved + ' links moved, ' + back + ' taken back, ' + out.intents + ' intents, ' + out.made + ' entities it made');
     return out;
+  }
+
+  // What says something of two entities and names @a by its number: said of @b, in the name of whoever said it, or taken back where
+  // the same is said of @b already
+  async function follow(run, site, me, two, a, b) {
+    const rows = await run(`WITH f AS (SELECT entity_out AS id FROM mench.links WHERE entity_in = $1 AND type = ${INCLUDE} AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL),
+        x AS (SELECT l.* FROM f JOIN mench.links l ON l.entity_in = f.id AND l.num = $2 WHERE l.type = ${INCLUDE} AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL
+          UNION ALL SELECT l.* FROM f JOIN mench.links l ON l.entity_out = f.id WHERE l.type = ${LISTED} AND l.num = $2)
+      SELECT x.*, EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_out = x.entity_out AND k.entity_in = x.entity_in AND k.type = x.type AND k.num = $3 AND k.creator = x.creator
+        AND k.intent_in IS NOT DISTINCT FROM x.intent_in AND k.intent_out IS NOT DISTINCT FROM x.intent_out) AS had FROM x ORDER BY x.id`, [two, a, b]);
+    for (const l of rows) await (l.had ? mench.takeBack(run, site.id, me.id, l.id) : mench.write(run, site.id, l.creator, l.type, { entity_in: l.entity_in, entity_out: l.entity_out, intent_in: l.intent_in, intent_out: l.intent_out, num: b, value: l.value, voids: l.id }));
+    return rows.length;
   }
 
   // One merge asked by an app of the site that names both entities itself (Duplicate Contacts, apps/7704966.js): the same merge

@@ -32,16 +32,16 @@
 //   @Batch                  an entity under @AIApps. Referenced beside an AI app in an intent that can wait, the answer comes
 //                           through the maker's batch service, for less. The apps that can are the entities placed under
 //                           @Batch, each with the share of its list price a batch costs as the value of that link
-//   @BatchRun               a hidden type of link, a view: the member at the intent, while its batch is at the maker.
-//                           Its number is the AI app, its value the model and the maker's id for the batch. It is voided
-//                           the moment the batch comes back and is answered
+//   @BatchRun               a list (listed.js): an intent stands on it while its batch is at the maker, put there for the member.
+//                           Its number is the AI app, its value the model and the maker's id for the batch. It is taken
+//                           off the moment the batch comes back and is answered
 //   @ContextDepth           a field of @AIHarness: how far what an intent references is followed, and how much of it is told (context.js)
 //   @AnswerSeconds, @ActionRounds   counts under @AIUsage: how long an answer took to come, and how many rounds it
 //                           acted through a connection. An answer says them beside its other counts
-//   @FailedAnswer           a hidden type of link, a view: the member at the intent an AI app was asked and did not answer.
-//                           Its number is the app, its value the model and the kind of trouble. Never the service's words
-//   @BestAnswer             a type of link, a view: the member at the answer they picked as the best of those their intent
-//                           was given. One for each question
+//   @FailedAnswer           a list: an intent an AI app was asked and did not answer, put there for the member. Its number
+//                           is the app, its value the model and the kind of trouble. Never the service's words
+//   @BestAnswer             a list: the answer a member picked as the best of those their intent was given. One for each
+//                           question
 //   @RouteMyPicks           a fourth choice of @AIRouting: the model picked as best most often answers
 //
 // What the code decides for a member is said where it happened: the answer's lead references @Auto, @AIFallback or a
@@ -56,8 +56,8 @@
 // and two more fields of @AIHarness:
 //   @AIBudgetAnswer         a decimal: the most one answer may be taken to cost, in US dollars
 //   @AILoopEvery            a decimal: the least minutes between two runs of one of the member's loops
-// Each is a fixed test. The answer says what a mask did; an intent that was stopped has a link of the hidden type
-// @FailedAnswer whose value names the field that stopped it.
+// Each is a fixed test. The answer says what a mask did; an intent that was stopped stands on the list @FailedAnswer, and the
+// value of that link names the field that stopped it.
 'use strict';
 const mench = require('./ledger');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
@@ -66,8 +66,8 @@ const numbers = require('./numbers'), { made: kept } = require('./memory'), { tr
 
 
 // The limits on one AI app and on one model. A member may set one for any app or model, so neither is a field of the profile:
-// each is a type of link from the member to the app or the model, the most its answers may cost in any 30 days its value, in US
-// dollars at list price. A new one voids the one before; voided, there is no limit. Hidden, as a draft is.
+// each is said of the member (listed.js), the app or the model its number and the most its answers may cost in any 30 days its value,
+// in US dollars at list price. A new one voids the one before; voided, there is no limit. Private, as a draft is.
 // Six more: "Every time you have done this assignment of a logic to a keyword or a phrase without indicating it as a Mench entity
 // ... create new entities to identify that logic, to synchronize the backend code and logic with the frontend chain through Mench
 // entities". Each stands where a test on the words of an intent stood until that day. The tests are gone (apps/5705432.js, server.js

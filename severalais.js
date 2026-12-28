@@ -6,7 +6,7 @@ const mench = require('./ledger');
 const Sx = require('./say');
 const ledgerOrder = require('./ledgerorder');
 const { idsOf } = require('./born'), harness = require('./harness'), ranking = require('./rank'), route = require('./apps/5705432');
-const { BILLED, ASKS } = require('./tally'), { ALLOWS } = require('./aimakers'), { INCLUDE, PIN_ENTITY, NEXT, REPLY } = require('./ids');
+const { BILLED, ASKS } = require('./tally'), { ALLOWS } = require('./aimakers'), { INCLUDE, PIN_ENTITY, NEXT, REPLY, LISTED_INTENT: LISTED } = require('./ids');
 const HOUR = require('./numbers')({ answers: 'AIAnswersAnHour' }), PLACED = [INCLUDE, PIN_ENTITY], MENTION_KIND = 'mentions', N = Number;
 const skill = require('./skills').reads({
   ListTheThingsToRank: { may: 'others, asked, most things, name length, facts length', holds: ['"things"', '"name"', '"about"', '"facts"', '"title"', '"summary"'] },

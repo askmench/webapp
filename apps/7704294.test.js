@@ -99,14 +99,14 @@ t('the words of a reading: what follows its title, without the lines that only r
 /* ---------- the ledger, as a small stand-in ---------- */
 class Say extends Error {}
 const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 13, GenieConfidence: 14, GenieAutoReply: 15, ConversationAside: 16, GenieGuestReplies: 17, GenieTells: 18 };
-const MENTION = 31835, ONLY = 27984, ME = { id: 1 }, CONN = 10, SPACE = 500, HEAD = 9000;
+const MENTION = 31835, ONLY = 27984, INCLUDE = 4230, LISTED = 3112531, ME = { id: 1 }, CONN = 10, SPACE = 500, HEAD = 9000;
 function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' }, featureOn = true, connected = true, auto = '', runs = true } = {}) {
   const out = { told: [], held: [] };
   const entities = new Map([[1, { handle: 'Shervin', name: 'Shervin' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [77, { handle: 'GPT6', name: 'GPT 6' }], ...Object.entries(ID).map(([h, id]) => [id, { handle: h, name: h }])]);
   const intents = new Map([[HEAD, { id: HEAD, hashtag: 'Thread1', body: 'Ana, 18 to 21 December\n;@GuestyCanada', creator: CONN }], [9001, { id: 9001, hashtag: 'Msg1', body: 'x', creator: CONN }], [9002, { id: 9002, hashtag: 'Msg2', body: 'x', creator: CONN }],
     [8000, { id: 8000, hashtag: 'LateCheckout', body: 'Late checkout\n\nUntil 1 pm it is free.', creator: 1 }]]);
   const links = [{ id: 1, type: ONLY, creator: CONN, entity_in: CONN, intent_in: HEAD }], asks = [], sent = [];
-  if (auto) links.push({ id: 2, type: ID.GenieAutoReply, creator: 1, entity_in: 1, entity_out: SPACE, value: auto });
+  if (auto) links.push({ id: 2, type: INCLUDE, creator: 1, entity_in: ID.GenieAutoReply, entity_out: SPACE, value: auto });
   let next = 20000;
   const thread = { ok: true, kind: 'Conversations', done: false, tag: 'Thread1', about: [{ handle: 'S00000000000001', kind: 'Listing' }, { handle: 'S00000000000002', kind: 'Reservation' }],
     items: [{ type: 'msg', tag: 'Msg1', way: 'out', who: 'Space', text: 'Welcome!', time: '2026-12-16T08:00:00Z' }, { type: 'act', kind: 'log', said: 'A line of the log' }, { type: 'msg', tag: 'Msg2', way: 'in', who: 'Ana', text: 'Can we leave at 1 pm?', time: '2026-12-16T09:00:00Z' }] };
@@ -119,11 +119,11 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     if (/FROM mench\.intents p JOIN mench\.entities u ON u\.id = p\.creator WHERE p\.id = ANY/.test(sql)) return args[0].filter(id => intents.has(id)).map(id => ({ ...intents.get(id), time: '2026-12-16T09:01:00Z', ...entities.get(intents.get(id).creator) }));
     if (/SELECT intent_in, entity_in, value FROM mench\.links l/.test(sql)) return about();
     if (/SELECT hashtag, body FROM mench\.intents p WHERE lower\(p\.hashtag\) = ANY/.test(sql)) return [...intents.values()].filter(p => args[0].includes(p.hashtag.toLowerCase()));
-    if (/^SELECT value FROM mench\.links l/.test(sql)) return about().filter(l => l.entity_in === l.creator).sort((a, b) => b.id - a.id).slice(0, 1);
+    if (/^SELECT l\.value FROM mench\.links l/.test(sql)) return about().sort((a, b) => b.id - a.id).slice(0, 1);
     if (/SELECT l\.intent_in AS id, l\.value FROM mench\.links l WHERE l\.entity_in = \$1/.test(sql)) { const key = args.length === 5 ? args[3] : '', me = args[args.length - 1];
       return links.filter(l => l.entity_in === args[0] && l.type === MENTION && (key ? l.value === key : /^chat:/.test(l.value || '')) && links.some(o => o.intent_in === l.intent_in && o.type === ONLY && o.entity_in === me)).map(l => ({ id: l.intent_in, value: l.value })).sort((a, b) => b.id - a.id); }
     if (/^SELECT u\.handle, u\.name FROM mench\.links l/.test(sql)) return [];      // the skills a reading weighed
-    if (/SELECT DISTINCT ON \(l\.entity_in\)/.test(sql)) return last('entity_in');
+    if (/SELECT DISTINCT ON \(l\.num\)/.test(sql)) return last('num').map(l => ({ field: l.num, value: l.value }));
     if (/SELECT id, coalesce\(nullif\(name, ''\), handle\) AS name FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id, name: entities.get(id).name }));
     if (/SELECT handle FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ handle: entities.get(id).handle }));
     if (/SELECT DISTINCT ON \(l\.intent_out\)/.test(sql)) return last('intent_out');
@@ -167,7 +167,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     down: async (ids, them) => { out.down = [ids, them]; const kids = new Map(out.kids || []), all = [...new Set([...kids.values()].flat())]; return { kids, rows: new Map(all.map(id => [id, { creator: (steps.get(id) || {}).creator }])) }; }, wordsOf: async d => new Map([...d.rows.keys()].filter(id => steps.has(id)).map(id => [id, steps.get(id).words])) };
   const a = make({ q, pool: {}, pub: { Say }, pms, portfolio, skills, inbox, messaging, ai, context, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h]]).filter(x => x[1])) }, admins: new Set(),
     now: () => Date.parse('2026-12-16T09:01:00Z'), later: (fn, ms) => { const x = { fn, ms, off: false }; timers.push(x); return x; }, cancel: x => { x.off = true; } });
-  const stands = () => links.filter(l => l.type === ID.ConversationAside).map(l => l.value);
+  const stands = () => links.filter(l => l.type === LISTED && l.entity_out === ID.ConversationAside).map(l => l.value);
   Object.assign(out, { a, facts, asks, sent, links, intents, thread, index, timers, stands, p, skillsList, answerWith: x => { answer = x; } });
   return out;
 }
@@ -199,9 +199,9 @@ t('a message that comes while the properties are still being read after a start 
   assert.strictEqual(ok.asks.length, 1, 'read once they are'); assert.strictEqual(ok.timers.length, 2);
 });
 t('an answer is not sent once its listing was turned off while it was written, and a guest of one that is off is never read', async () => {
-  const w = world(); w.links.push({ id: 1, type: ID.GenieAutoReply, creator: 1, entity_in: 1, entity_out: SPACE, value: '80' }); const was = w.facts.listing;
+  const w = world(); w.links.push({ id: 1, type: INCLUDE, creator: 1, entity_in: ID.GenieAutoReply, entity_out: SPACE, value: '80' }); const was = w.facts.listing;
   assert.strictEqual(await w.a.consider(EVENT), 'read'); const sent = w.sent.length;
-  const x = world(); x.links.push({ id: 1, type: ID.GenieAutoReply, creator: 1, entity_in: 1, entity_out: SPACE, value: '80' }); x.onAsk = () => { x.facts.listing = { ...was, live: false }; };
+  const x = world(); x.links.push({ id: 1, type: INCLUDE, creator: 1, entity_in: ID.GenieAutoReply, entity_out: SPACE, value: '80' }); x.onAsk = () => { x.facts.listing = { ...was, live: false }; };
   assert.strictEqual(await x.a.consider(EVENT), 'read'); assert.deepStrictEqual([sent, x.sent.length, x.stands()], [1, 0, ['genie:read:9002']]);
   const y = world(); y.facts.listing = { ...was, live: false }; assert.strictEqual(await y.a.consider(EVENT), 'not on'); assert.deepStrictEqual([y.asks.length, y.sent.length], [0, 0]);
 });
@@ -315,7 +315,7 @@ t('whoever runs the space says who is told each custom field of its connections;
   await refused(w.a.setTell(SITE, { id: 1, viaKey: true }, { space: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'near' }), /Only a person signed in/);
   assert.deepStrictEqual(await w.a.act(SITE, ME, { do: 'tell', space: 'Superhost', field: '@CustomFieldInstructionsCheckin', tier: 'near' }), { ok: true, field: 'CustomFieldInstructionsCheckin', tier: 'near' });
   await w.a.setTell(SITE, ME, { space: 'Superhost', field: 'CustomFieldPurposeOfYourVisit', tier: 'anyone', confirmed: true });
-  assert.deepStrictEqual(w.links.filter(l => l.type === ID.GenieTells).map(l => [l.creator, l.entity_in, l.entity_out, l.value]), [[1, 301, 500, 'near:Listings'], [1, 303, 500, 'anyone:Reservations']]);
+  assert.deepStrictEqual(w.links.filter(l => l.type === INCLUDE && l.entity_in === ID.GenieTells).map(l => [l.creator, l.num, l.entity_out, l.value]), [[1, 301, 500, 'near:Listings'], [1, 303, 500, 'anyone:Reservations']]);
   assert.deepStrictEqual(await w.a.tellsFor(w.p), [{ id: 301, name: 'Instructions Checkin', tier: 'near', of: 'Listings' }, { id: 303, name: 'Purpose of your visit', tier: 'anyone', of: 'Reservations' }]);
   // what a message is read with, and what the member is shown of it
   await w.a.consider(EVENT); await w.a.known(ME, { listing: 'S00000000000001' });
@@ -325,7 +325,7 @@ t('whoever runs the space says who is told each custom field of its connections;
   assert.deepStrictEqual((await w.a.tellsFor(w.p)).map(x => x.name), ['Purpose of your visit']);
   r = await w.a.tells(SITE, ME, { space: 'Superhost' }); assert.deepStrictEqual(r.fields.map(f => f.tier), ['off', 'off', 'anyone']);
   // a link someone who does not run the space wrote says nothing
-  w.links.push({ id: 99999, type: ID.GenieTells, creator: 99, entity_in: 302, entity_out: 500, value: 'anyone:Listings' });
+  w.links.push({ id: 99999, type: INCLUDE, creator: 99, entity_in: ID.GenieTells, entity_out: 500, num: 302, value: 'anyone:Listings' });
   w.a.setTell(SITE, ME, { space: 'Superhost', field: 'CustomFieldPurposeOfYourVisit', tier: 'anyone', confirmed: true }).catch(() => {}); await new Promise(r2 => setImmediate(r2)); await new Promise(r2 => setImmediate(r2));
   assert.deepStrictEqual((await w.a.tellsFor(w.p)).map(x => x.name), ['Purpose of your visit']);
   // someone who does not run it sees what is told, and changes nothing

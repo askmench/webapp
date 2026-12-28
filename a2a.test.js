@@ -1,5 +1,6 @@
 // a2a.js: this site as an agent other agents call. The protocol's JSON-RPC binding, against a pretend ledger.
 'use strict';
+const { LISTED_INTENT: LISTED } = require('./ids');
 const assert = require('assert');
 const a2a = require('./a2a'), { fits, writes } = require('./tools/standin');
 const { card, stateOf, wordsOf, configOf, versionOf, errorOf, names, spoken, Fail, CODE, STATE, MOST } = a2a;
@@ -8,12 +9,12 @@ const test = (name, fn) => waits.push((async () => { try { await fn(); passed++;
 const throws = (work, code, like) => { try { work(); } catch (e) { assert.ok(e instanceof Fail, String(e && e.stack)); assert.strictEqual(e.code, code, e.message); if (like) assert.ok(like.test(e.message), e.message); return e; } assert.fail('it should have failed'); };
 const M = (text, more = {}) => ({ messageId: 'm-' + Math.random().toString(36).slice(2), role: 'ROLE_USER', parts: [{ text }], ...more });
 
-// A pretend ledger: intents, the answers to them, the links of the three hidden types, and a clock.
+// A pretend ledger: intents, the answers to them, what stands on the three lists, and a clock.
 function world({ apps = [{ id: 1, handle: 'Claude', name: 'Claude', about: 'Answers as Claude.' }, { id: 2, handle: 'Auto', name: 'Auto', about: 'One model answers, chosen by fixed rules.', auto: true }, { id: 3, handle: 'AIWorkflow', name: 'AI Workflow', about: 'Steps in order.', flow: true }, { id: 4, handle: 'AllModels', name: 'All Models', about: 'Every model.', every: true }], asks = text => (/@claude\b/i.test(text) ? ['Claude'] : /@auto\b/i.test(text) ? ['Claude'] : /@allmodels\b/i.test(text) ? ['Claude', 'ChatGPT'] : /@aiworkflow\b|\+#Flow/i.test(text) ? ['AIWorkflow'] : []) } = {}) {
   let clock = 1765400000000, nextId = 5000;
   const intents = new Map(), links = [], published = [], logs = [];
-  const T = { task: 900, failed: 901, flowRun: 902, done: 903 };
-  const idsOf = async () => ({ a2atask: T.task, failedanswer: T.failed, workflowrun: T.flowRun, atworkstatesdone: T.done, cancelled: 904 });
+  const T = { task: 900, failed: 901, done: 903 };
+  const idsOf = async () => ({ a2atask: T.task, failedanswer: T.failed, atworkstatesdone: T.done, cancelled: 904 });
   const pub = { lookup: async () => ({}), named: body => body };
   const q = async (sql, args) => {
     const wrote = writes(sql, args, c => { links.push({ id: ++nextId, creator: c.by, time: new Date(clock), ...c }); return nextId; }), about = () => links.filter(fits(sql, args)); if (wrote) return wrote;
@@ -140,8 +141,8 @@ test('a message that names an AI app is an intent as the key\'s member; its task
   assert.ok(/^https:\/\/mench\.com\/P\d+$/.test(t.artifacts[0].metadata.url) && t.artifacts[0].metadata.by === '@ClaudeFable52');
   assert.deepStrictEqual(t.history, [{ messageId: m.messageId, role: 'ROLE_USER', parts: [{ text: 'What should a host check?' }], contextId: t.contextId, taskId: t.id }]);
   assert.deepStrictEqual(t.metadata, { hashtag: p.hashtag, url: 'https://mench.com/' + p.hashtag, asked: ['@Claude'] });
-  // the record is one link of the hidden type, written as the member: the member at the intent, its number the context
-  const rec = w.links.filter(l => l.type === w.T.task);
+  // the record is the intent on one list, put there as the member: the member at the intent, its number the context
+  const rec = w.links.filter(l => l.type === LISTED && l.entity_out === w.T.task);
   assert.deepStrictEqual(rec.map(l => [l.creator, l.entity_in, l.intent_out, l.num, l.value]), [[1, 1, p.id, p.id, m.messageId + '\nClaude\n']]);
   assert.ok(w.logs.some(l => /\[a2a\] member 1 sent a message: intent \d+, context \d+, asked Claude$/.test(l)) && !w.logs.some(l => /host check/.test(l)), 'the log says who was asked, never what was said');
 });
@@ -152,7 +153,7 @@ test('a message that names no AI app is answered by @Auto; one that answers an i
   assert.deepStrictEqual([r.body.result.task.status.state, r.body.result.task.status.message.parts[0].text, r.body.result.task.artifacts], ['TASK_STATE_WORKING', 'Asked of @Claude. No answer yet.', undefined]);
   r = await w.call(me, 'SendMessage', { message: M('Hi, can we check in at noon?\n+#FlowOfMine'), configuration: { returnImmediately: true } });
   assert.strictEqual(w.published[1].body, 'Hi, can we check in at noon?\n+#FlowOfMine', 'a reply to a workflow is not given @Auto');
-  assert.strictEqual(w.links.filter(l => l.type === w.T.task)[1].value.split('\n')[2], 'w', 'and its record says it runs a workflow');
+  assert.strictEqual(w.links.filter(l => l.type === LISTED && l.entity_out === w.T.task)[1].value.split('\n')[2], 'w', 'and its record says it runs a workflow');
   const none = world({ apps: [{ id: 1, handle: 'Claude', name: 'Claude', about: '' }] });
   r = await none.call(me, 'SendMessage', { message: M('Just an intent.') });
   assert.strictEqual(none.published[0].body, 'Just an intent.', 'on a ledger with no @Auto nothing is added');
@@ -274,7 +275,7 @@ test('how a task ended is said in words: held back by a rule, failed, a workflow
   t = (await held.call(me, 'SendMessage', { message: M('HELDBACK words') })).body.result.task;
   assert.deepStrictEqual([t.status.state, /a rule its member set held it back/.test(t.status.message.parts[0].text)], ['TASK_STATE_REJECTED', true]);
   t = (await w.call(me, 'SendMessage', { message: M('Will fail\n@Claude'), configuration: { returnImmediately: true } })).body.result.task;
-  w.links.push({ id: 9001, type: w.T.failed, creator: 1, entity_in: 1, intent_out: Number(t.id), num: 1, value: 'claude-opus-5-5 credit', time: new Date(w.now()) });
+  w.links.push({ id: 9001, type: LISTED, entity_out: w.T.failed, creator: 1, entity_in: 1, intent_out: Number(t.id), num: 1, value: 'claude-opus-5-5 credit', time: new Date(w.now()) });
   t = (await w.call(me, 'GetTask', { id: t.id })).body.result;
   assert.deepStrictEqual([t.status.state, t.status.message.parts[0].text, t.artifacts], ['TASK_STATE_FAILED', 'Nobody answered: the one that was asked did not.', undefined]);
   // a workflow: its steps are answered one after another, and its run is noted when it ends
@@ -282,7 +283,7 @@ test('how a task ended is said in words: held back by a rule, failed, a workflow
   w.answer(Number(t.id), me, 'Step one\nSorted.');
   assert.strictEqual((await w.call(me, 'GetTask', { id: t.id })).body.result.status.state, 'TASK_STATE_WORKING', 'one step in, more to come');
   w.answer(Number(t.id), me, 'Step two\nDrafted.');
-  w.links.push({ id: 9002, type: w.T.flowRun, creator: 1, entity_in: 1, entity_out: w.T.done, intent_in: Number(t.id), intent_out: Number(t.id), time: new Date(w.now()) });
+  w.links.push({ id: 9002, type: LISTED, creator: 1, entity_in: 1, entity_out: w.T.done, intent_in: Number(t.id), intent_out: Number(t.id), time: new Date(w.now()) });
   t = (await w.call(me, 'GetTask', { id: t.id })).body.result;
   assert.deepStrictEqual([t.status.state, t.status.message.parts[0].text, t.artifacts.map(a => a.name)], ['TASK_STATE_COMPLETED', '2 answers, by Claude Fable 5.2.', ['Step one', 'Step two']]);
   // every model: the count of who was asked is a floor, so the task ends once it has been quiet for a moment

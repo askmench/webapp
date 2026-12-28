@@ -47,7 +47,7 @@ async function whole(url) {
     for (const t of [T.ops, T.canada, T.cleaning, T.vancouver, T.night, T.usa, T.other, T.hr, T.hrpay, T.camp]) await put(spaces.IN, L.workspaces, t);
     await put(spaces.IN, L.workspaces, T.crew, null, P.jo); await put(spaces.IN, L.pmscompanyof, robot, null, P.maya); await q(`UPDATE mench.links SET num = $1 WHERE entity_in = $2`, [T.shared, L.pmscompanyof]);
     await put(spaces.IN, L.domains, T.camp, 'camp.example.org', P.boss);
-    const tree = {}; for (const [a, b] of [['ops', 'canada'], ['canada', 'cleaning'], ['cleaning', 'vancouver'], ['vancouver', 'night'], ['ops', 'usa'], ['ops', 'hr'], ['hr', 'hrpay'], ['camp', 'crew']]) tree[b] = await put(L.subteam, T[a], T[b]);
+    const tree = {}; for (const [a, b] of [['ops', 'canada'], ['canada', 'cleaning'], ['cleaning', 'vancouver'], ['vancouver', 'night'], ['ops', 'usa'], ['ops', 'hr'], ['hr', 'hrpay'], ['camp', 'crew']]) tree[b] = await put(spaces.IN, T[a], T[b], '@' + L.subteam);
     await put(spaces.IN, L.closedteams, T.hr);
     await put(spaces.IN, L.onlythisteam, L.todo, null, P.boss); await put(spaces.IN, L.onlywhorunstheteam, L.payroll, null, P.boss);
     for (const [t, m, value, by] of [['ops', 'ana'], ['canada', 'bo', 'admin'], ['night', 'cy'], ['usa', 'di'], ['other', 'eve'], ['cleaning', 'fay'], ['usa', 'fay'], ['hr', 'gil'], ['hrpay', 'hana'], ['camp', 'ira', 'member', P.boss], ['list', 'kim']]) await put(spaces.IN, T[t], P[m], value || null, by || P.maya);
@@ -120,6 +120,6 @@ async function whole(url) {
     await put(spaces.IN, T.usa, P.di, 'admin', P.maya); beat++; await spaces.now();
     is([spaces.held().byId.get(T.usa).people.has(P.maya), said(spaces.held().byId.get(T.usa).people.keys()), await opens(await kept(ANY, [T.usa]))], [false, 'di eve fay', 'di eve fay'], 'with an administrator of its own, she is out, and who she let in stays');
     await drop(down);
-    await put(L.subteam, T.night, T.ops); beat++; is([spaces.level(await spaces.now(), T.night)].every(x => x >= 1 && x <= 6), true, 'a ring on the ledger ends nowhere');
+    await put(spaces.IN, T.night, T.ops, '@' + L.subteam); beat++; is([spaces.level(await spaces.now(), T.night)].every(x => x >= 1 && x <= 6), true, 'a ring on the ledger ends nowhere');
   } finally { spaces.use({}); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }

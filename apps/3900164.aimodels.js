@@ -2,9 +2,10 @@
 // A member's connections to AI models: made with a key of theirs, tried, shared with a space, ended; which model each answers with, and what a key can use.
 'use strict';
 const mench = require('../ledger');
+const { saysFor, firstId } = require('../listed');
 const Sx = require('../say');
 const { BORN, idsOf } = require('../born'), harness = require('../harness'), spaces = require('../spaces'), misses = require('../misses'), together = require('../together'), outbound = require('../outbound');
-const { amount, ASKED, ASKED_SHARED, PAID, ASKS } = require('../tally'), { has, GENERIC, ALLOWS } = require('../aimakers'), { AI_LINKS } = require('../answer'), { INCLUDE, PIN_ENTITY, FOLLOW, ENTITY, VOID, GRANT } = require('../ids');
+const { amount, ASKED, ASKED_SHARED, PAID, ASKS } = require('../tally'), { has, GENERIC, ALLOWS } = require('../aimakers'), { AI_LINKS } = require('../answer'), { INCLUDE, PIN_ENTITY, FOLLOW, ENTITY, VOID, GRANT, LISTED_INTENT: LISTED } = require('../ids');
 const HOUR = require('../numbers')({ keys: 'AIKeysTriedAnHour' }), PLACED = [INCLUDE, PIN_ENTITY], N = Number;
 const skill = require('../skills').reads({
   TryWhetherAModelAnswers: { both: true }
@@ -146,8 +147,8 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
     if (!me || !me.id) return Promise.resolve(NOTHING);
     const had = stopMemo.get(me.id); if (had && Date.now() - had.at < 30000) return had.v;
     const v = (async () => {
-      const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (!type) return NOTHING;
-      const rows = (await mench.links(q, { with: { c: 'id' }, type, entity_in: me.id, intent_in: mench.NONE, if: 'c.time > now() - make_interval(days => :days)', given: { days: misses.DAYS } }, 'l.id, l.num AS app, l.value, c.time', 'l.id DESC', 400))
+      const list = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (!list) return NOTHING;
+      const rows = (await mench.links(q, { with: { c: 'id' }, intent_in: mench.NONE, if: saysFor('l', ':list', ':me') + ' AND c.time > now() - make_interval(days => :days)', given: { list, me: me.id, days: misses.DAYS } }, firstId('c') + ' AS id, l.num AS app, l.value, c.time', '1 DESC', 400))
         .map(r => { const x = harness.stopRead(r.value); return { id: N(r.id), app: N(r.app), model: x.model, why: x.why, at: r.time }; });
       const keys = new Map((rows.length ? await connections(q, me) : []).map(c => [c.app, c.keyed])), late = misses.lately(rows, keys), from = misses.since(rows); if (!from) return { stopped: [], late };
       const wrote = new Map((await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, value: ASKS, intent_in: { over: from }, by: '1' }, 'p.creator, max(p.id) AS id')).map(r => [N(r.creator), N(r.id)]));

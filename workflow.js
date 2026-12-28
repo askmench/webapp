@@ -19,15 +19,16 @@
    Whose word it is. A step does something by itself only where its writer's hand is the last on it and on the workflow: what somebody else wrote there waits for a yes. So does a value
    that a PMS keeps. What an AI model wrote is placed as words: no sign in it gives a task to anybody, opens it, or sends it further.
 
-   On the ledger a run is links of the type @WorkflowRun, each from the member:
-     the run        at the workflow, by the intent that set it off, naming how it stands: under way, waits, done, or ended. Its value is why. It is known by the number of its first
-                    link, which each later one carries as its own. Who wrote the first is who set it off: @Loops, @API, or the member; only the last reads through a connection
-     a step done    from the step to what came of it, with the run's number: the answer, the task, the message; or the entity and the field that were changed; or nothing, which is a yes
+   On the ledger a run is what its intents stand on a list for (listed.js), for the member:
+     the run        the workflow stands, by the intent that set it off, on the list of how the run stands: under way, waits, done, or ended. The value is why. It is known by the number
+                    of its first link, which each later one carries as its own. Who wrote the first is who set it off: @Loops, @API, or the member; only the last reads through a connection
+     a step done    the step stands on the list @WorkflowRun with the run's number, and with what came of it: the answer, the task, the message; or, as the value, the entity and the
+                    field that were changed; or nothing, which is a yes
    So nothing is lost when a server stops: the next one reads where a run stands and goes on (`due`). One server at a time does (claims.js). */
 const mench = require('./ledger');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const Mench = require('./engine/mench.js'), harness = require('./harness'), entities = require('./entities'), zones = require('./zones'), spaces = require('./spaces'), memory = require('./memory');
-const { inert } = /** @type {any} */ (require('./apps/7663199')), { FORM_SETTINGS, MENTION, REPLY } = require('./ids');
+const { inert } = /** @type {any} */ (require('./apps/7663199')), { FORM_SETTINGS, MENTION, REPLY, LISTED_INTENT: LISTED } = require('./ids'), { isRef } = require('./listed');
 const N = Number, MOST = require('./numbers')({ words: 'CharactersOfAStepToldToTheNext', named: 'ValuesAStepChanges', runs: 'RunsOfAWorkflowShown' });
 const skill = require('./skills').reads({ DoOneStepOfAWorkflow: { needs: 'words', may: 'workflow, title, member, total, n, step', lists: { done: 'n?, step?, title?, by?, answer, task?, state?, message?, changed?, words' } } });
 const BORN = { flow: 'aiworkflow', run: 'workflowrun', waits: 'atworkstateswaitsforyou', now: 'atworkstatesunderway', done: 'atworkstatesdone', closed: 'cancelled', loops: 'loops', api: 'api', due: 'duedate', start: 'startafter' };
@@ -69,7 +70,7 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
   const states = (/** @type {any} */ t) => [t.waits, t.now, t.done, t.closed].filter(Boolean);
   const mine = (/** @type {any} */ me) => { if (!me || !me.id || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first")); };
   const named = async (/** @type {string} */ text) => pub.named(String(text), await pub.lookup(q, [text], []));
-  const RUN = (/** @type {any} */ t) => ({ type: t.run, entity_out: states(t), intent_in: mench.SOME, intent_out: mench.SOME });      // the links that say how a run stands
+  const RUN = (/** @type {any} */ t) => ({ type: LISTED, entity_out: states(t), intent_in: mench.SOME, intent_out: mench.SOME });      // the links that say how a run stands
 
   /* ---------- how a run stands ---------- */
   /** One step as a run finds it: { id, hashtag, title, does, waits, named, lines, strange: somebody else's hand is the last on it }. `flow`: is the workflow itself as its writer left it? */
@@ -86,17 +87,17 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
     const [l] = await mench.links(q, { with: { c: 'id' }, ...RUN(t), entity_in: me.id, if: '(l.id = :run OR l.num = :run)', given: { run: N(id) } }, 'l.id, l.entity_out, l.intent_in, l.intent_out, l.value, c.time', 'l.id DESC', 1), [first] = l ? await mench.chains(q, { id }, 'creator, time, domain') : []; if (!l || !first) return null;
     const open = async (/** @type {number} */ x) => { const [p] = await mench.intents(q, { id: x, body: mench.SOME }, 'id, hashtag, body, creator'), body = p ? await openBody(p, me) : null; return body === null || body === undefined ? null : { id: N(p.id), hashtag: p.hashtag, creator: N(p.creator), body: String(body), title: titleIn(await named(body)).slice(0, 200) }; };
     const w = await open(N(l.intent_out)), input = N(l.intent_in) === N(l.intent_out) ? w : await open(N(l.intent_in)); if (!w || !input) return null;
-    const steps = await stepsAs(me, w, input), came = steps.length ? await mench.links(q, { type: t.run, entity_in: me.id, num: N(id), intent_in: steps.map(s => s.id), if: '(l.entity_out IS NULL OR l.entity_out <> ALL(:states::bigint[]))', given: { states: states(t) } }, 'id, intent_in, intent_out, entity_out', 'id') : [];
+    const steps = await stepsAs(me, w, input), came = steps.length ? await mench.links(q, { type: LISTED, entity_out: t.run, entity_in: me.id, num: N(id), intent_in: steps.map(s => s.id) }, 'id, intent_in, intent_out, value', 'id') : [];
     const ends = await works.states(came.filter((/** @type {any} */ c) => c.intent_out).map((/** @type {any} */ c) => N(c.intent_out)));
-    const all = steps.map(s => { const own = came.filter((/** @type {any} */ c) => N(c.intent_in) === s.id), made = N((own.filter((/** @type {any} */ c) => c.intent_out).pop() || {}).intent_out) || 0, changed = own.filter((/** @type {any} */ c) => c.entity_out).map((/** @type {any} */ c) => N(c.entity_out)), yes = own.some((/** @type {any} */ c) => !c.intent_out && !c.entity_out), task = s.does === 'task' && made ? ends.get(made) || '' : '';
+    const all = steps.map(s => { const own = came.filter((/** @type {any} */ c) => N(c.intent_in) === s.id), made = N((own.filter((/** @type {any} */ c) => c.intent_out).pop() || {}).intent_out) || 0, changed = own.filter((/** @type {any} */ c) => isRef(c.value)).map((/** @type {any} */ c) => N(String(c.value).slice(1))), yes = own.some((/** @type {any} */ c) => !c.intent_out && !c.value), task = s.does === 'task' && made ? ends.get(made) || '' : '';
       return { ...s, made, changed, yes, task, over: s.does === 'yes' ? yes : s.does === 'value' ? changed.length > 0 : s.does === 'message' ? !!made : !!made && (!s.waits || yes || task === 'Finished') }; });
     return { id: N(id), link: N(l.id), state: N(l.entity_out) === t.now ? 'now' : N(l.entity_out) === t.waits ? 'waits' : N(l.entity_out) === t.done ? 'done' : 'closed', why: l.value || '', by: N(first.creator), began: new Date(first.time).getTime(), at: new Date(l.time).getTime(), site: N(first.domain), w, input, own: w.id === input.id, steps: all };
   }
   /** How it stands from now on, in place of how it stood: 0 where somebody else said so meanwhile @param {any} site @param {any} me @param {any} r @param {string} state */
   const stands = async (site, me, r, state, why = '') => { const t = await at(); return write(async (/** @type {any} */ run) => { const [now] = await mench.links(run, { ...RUN(t), entity_in: me.id, if: '(l.id = :run OR l.num = :run)', given: { run: r.id } }, 'l.id', 'l.id DESC', 1); if (N((now || {}).id || 0) !== r.link) return 0;
-    return mench.write(run, site.id, me.id, t.run, { entity_in: me.id, entity_out: t[state], intent_in: r.input.id, intent_out: r.w.id, num: r.id, value: String(why).slice(0, 400) || null, voids: r.link }); }); };
+    return mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: t[state], intent_in: r.input.id, intent_out: r.w.id, num: r.id, value: String(why).slice(0, 400) || null, voids: r.link }); }); };
   /** What came of a step: a link for each @param {any} site @param {any} me @param {any} r @param {any} s @param {any[]} rows */
-  const noted = async (site, me, r, s, rows) => { const t = await at(); return write((/** @type {any} */ run) => mench.writeAll(run, site.id, me.id, rows.map(c => ({ type: t.run, entity_in: me.id, intent_in: s.id, num: r.id, ...c })))); };
+  const noted = async (site, me, r, s, rows) => { const t = await at(); return write((/** @type {any} */ run) => mench.writeAll(run, site.id, me.id, rows.map(c => ({ type: LISTED, entity_in: me.id, entity_out: t.run, intent_in: s.id, num: r.id, ...c })))); };
   const told = (/** @type {any} */ me, /** @type {any} */ r, /** @type {string} */ title, body = '') => { if (tell && Date.now() - ((going.get(r.id) || {}).looked || 0) > 5000) Promise.resolve(tell(me, { title, body, to: '/' + r.input.hashtag, tag: 'flow' + r.id })).catch(() => {}); };
 
   /* ---------- what a step says ---------- */
@@ -148,7 +149,7 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
     if (s.does === 'task') return noted(site, me, r, s, [{ intent_out: (await works.task(site, as, { text: ready.text })).id }]);
     if (s.does === 'message') return noted(site, me, r, s, [{ intent_out: (await works.message(site, as, { to: ready.to.map((/** @type {any} */ u) => u.handle), text: words && words.trim() ? words.trim() : ready.words })).id }]);
     for (const c of ready.changes) if (c.was !== c.to) await works.value(site, me, c.id, c.field, c.to);
-    return noted(site, me, r, s, [...new Set(ready.changes.flatMap((/** @type {any} */ c) => [c.field, c.id]))].map(id => ({ entity_out: id })));
+    return noted(site, me, r, s, [...new Set(ready.changes.flatMap((/** @type {any} */ c) => [c.field, c.id]))].map(id => ({ value: '@' + id })));
   }
 
   /* ---------- a run ---------- */
@@ -198,7 +199,7 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
     for (const o of await mench.links(q, { ...RUN(t), entity_out: [t.now, t.waits], entity_in: me.id, intent_in: input.id, intent_out: w.id }, 'coalesce(num, id) AS run, entity_out', 'id')) {
       if (going.has(N(o.run))) return 0; const r = N(o.entity_out) === t.waits ? await read(me, N(o.run)) : null; if (r) await stands(site, me, r, 'closed', Sx('SayANewerRunTookItsPlace0tif', "a newer run took its place"));      // what still waited for a word is not asked twice
     }
-    const id = await write((/** @type {any} */ run) => mench.write(run, site.id, (me.viaLoop && t.loops) || (me.viaKey && t.api) || me.id, t.run, { entity_in: me.id, entity_out: t.now, intent_in: input.id, intent_out: w.id })); begin(site, me, id, may); return id;
+    const id = await write((/** @type {any} */ run) => mench.write(run, site.id, (me.viaLoop && t.loops) || (me.viaKey && t.api) || me.id, LISTED, { entity_in: me.id, entity_out: t.now, intent_in: input.id, intent_out: w.id })); begin(site, me, id, may); return id;
   }
 
   /** What its member says of it, signed in on the site: run (a workflow), yes (go on; `words` where they changed a message), end @param {any} site @param {any} me @param {{ intent?: string, run?: any, do?: string, words?: any }} body */

@@ -31,7 +31,7 @@ const Sx = require('../say');
 const { refused } = require('../rights');
 
 const N = Number;
-const { INCLUDE, VOID, MENTION } = require('../ids');
+const { INCLUDE, VOID, MENTION, LISTED_INTENT: LISTED } = require('../ids');
 const READS = require('../numbers')({ most: 'ReservationsReadAgainAtOnce' });                                     // bookings read again from their PMS in one run, at the most
 // words that came from a PMS (a guest's name, a listing's), made inert: a sign before a name keeps a zero-width space after
 // it, so no word of theirs becomes a reference in a task
@@ -184,10 +184,10 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, admins
   }
   // the loops that keep the list: each with when it last ran and what that run came to
   async function loopsOf(k) {
-    const run = N(await born.idOf(q, 'LoopRun').catch(() => 0));
-    const rows = await mench.intents(q, { body: mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.links u WHERE u.intent_in = p.id AND u.entity_in = :list AND u.intent_out IS NULL AND u.entity_out IS NULL) AND EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = p.id AND s.entity_in = :loops AND s.intent_out IS NULL)', given: { list: k.list, loops: k.loops } }, 'p.id, p.hashtag, (SELECT l.value FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = :loops AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT 1) AS every', 'p.id', 5);
+    const run = N(await born.idOf(q, 'LoopRun').catch(() => 0)), kinds = N(await born.idOf(q, 'LoopViewKinds').catch(() => 0));
+    const rows = await mench.intents(q, { body: mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.links u WHERE u.intent_in = p.id AND u.entity_in = :list AND u.intent_out IS NULL AND u.entity_out IS NULL) AND EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = p.id AND s.entity_in = :loops AND s.intent_out IS NULL AND s.entity_out IS NULL)', given: { list: k.list, loops: k.loops } }, 'p.id, p.hashtag, (SELECT l.value FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = :loops AND l.intent_out IS NULL AND l.entity_out IS NULL ORDER BY l.id DESC LIMIT 1) AS every', 'p.id', 5);
     return Promise.all(rows.map(async r => {
-      const [last] = run ? await mench.links(q, { with: { c: 'id', 'u?': 'entity_out' }, intent_out: r.id, type: run }, 'c.time, l.value, u.name AS state', 'l.id + 0 DESC', 1) : [];      // (how the run stands, by the name of the entity its view names)
+      const [last] = run ? await mench.links(q, { with: { c: 'id', u: 'entity_out' }, intent_out: r.id, type: LISTED, if: `(l.entity_out = :run OR l.entity_out IN (SELECT k.entity_out FROM mench.links k WHERE k.entity_in = :kinds AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL))`, given: { run, kinds } }, 'c.time, l.value, CASE WHEN l.entity_out <> :run THEN u.name END AS state', 'l.id + 0 DESC', 1) : [];      // (how the run stands, by the name of the list its view stands on)
       return { hashtag: r.hashtag, every: r.every || '', last: last ? { time: last.time, said: [last.state, last.value].filter(Boolean).join(': ').slice(0, 300) } : null };
     }));
   }

@@ -11,11 +11,11 @@ function world({ people = 5, keeps = true, way = '', email = async () => '', ...
   const add = o => { const l = { id: ++W.n, time: new Date(W.time), site: 9, ...o }; W.links.push(l); return l.id; };
   for (let i = 1; i <= people; i++) { add({ type: 4230, entity_in: EMAIL, entity_out: i, value: 'p' + i + '@x.org' }); if (i % 2) add({ type: 4230, entity_in: PHONE, entity_out: i, value: '+1604555' + (1000 + i) }); }
   const run = (sql, a = []) => {
-    const L = W.links, count = (id, by) => ({ sent: L.filter(l => l.type === 2 && l.num === id && l.value === by).length, n: L.filter(l => l.type === 2 && l.num === id && l.value !== by).length });
+    const L = W.links, one = l => l.type === 3112531 && l.entity_out === 2, count = (id, by) => ({ sent: L.filter(l => one(l) && l.num === id && l.value === by).length, n: L.filter(l => one(l) && l.num === id && l.value !== by).length });      // (one: an intent on the list @SentToMember)
     if (/FROM mench\.intents p WHERE lower/.test(sql)) return [{ id: 50, hashtag: 'News', creator: 1 }];
     if (/FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) return [{ id: a[0], handle: 'Friends', name: 'Friends' }];
-    if (/count\(\*\) FILTER/.test(sql)) return [count(a[0], a[1])];
-    if (/OFFSET 99/.test(sql)) return L.filter(l => l.type === 2 && l.num === a[0] && l.value === 'email').slice(99, 100);
+    if (/count\(\*\) FILTER/.test(sql)) return [count(a[1], a[2])];
+    if (/OFFSET 99/.test(sql)) return L.filter(l => one(l) && a.includes(l.num) && l.value === 'email').slice(99, 100);
     if (/count\(DISTINCT l\.entity_out\)/.test(sql)) return [{ n: W.bounced || 0 }];
     if (/FROM mench\.links l/.test(sql)) return L.filter(fits(sql, a)).reverse();
     return [];

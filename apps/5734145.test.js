@@ -29,7 +29,7 @@ function app(more = {}) {
     if (/^SELECT id, handle, .* FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return Object.entries(P).filter(([, id]) => args[0].includes(id)).map(([handle, id]) => ({ id, handle, name: handle, cover: '' }));
     if (/SELECT name, cover, bio FROM mench\.entities/.test(sql)) return [{ name: 'Space', cover: '', bio: '' }];
     if (/l\.entity_in AS list/.test(sql)) return args[0].includes(CURRENCIES) ? [{ list: CURRENCIES, id: 77, handle: 'CAD', name: 'Canadian dollar', cover: '', value: 'cad ', born: 'cad' }, { list: CURRENCIES, id: 78, handle: 'PayPalPay', name: 'PayPal Pay', cover: '', value: null, born: 'paypalpay' }] : [];
-    if (sql.startsWith('SELECT id, entity_out FROM mench.links l WHERE l.type = ' + ids.subteam + ' ')) return args[0].filter(id => (spaces.held().byId.get(id) || {}).up).map(id => ({ id: 4100 + id, entity_out: id }));
+    if (/^SELECT id, entity_out FROM mench\.links l WHERE l\.type = 4230 /.test(sql) && args.includes(spaces.asSpace())) return args.find(Array.isArray).filter(id => (spaces.held().byId.get(id) || {}).up).map(id => ({ id: 4100 + id, entity_out: id }));
     if (/^SELECT id FROM mench\.links l WHERE l\.entity_in = \$1 AND l\.entity_out = \$2/.test(sql) && args[0] === ids.closedteams) return [{ id: 4200 }];
     if (/^SELECT id, value FROM mench\.links/.test(sql)) return [{ id: 4000, value: args[1] === P.lou ? 'join' : 'member' }];
     return []; };
@@ -57,8 +57,8 @@ test('who may do what: every action, for each kind of person, and nothing is wri
   }
 });
 test('the spaces under a space stand in one order for everyone; the ones at the top of a list, in each member\'s own', async () => {
-  const types = async who => { const a = app(); await a.act({ id: 1 }, { id: P[who], handle: who }, { do: 'move', space: 'Canada', before: '' }); return [...new Set(a.wrote.map(w => w.type))]; };
-  assert.deepStrictEqual([await types('fay'), await types('eve')], [[902], [903]], 'eve opens nothing above Canada: she sorts her own list, and nobody else\'s');
+  const places = async who => { const a = app(); await a.act({ id: 1 }, { id: P[who], handle: who }, { do: 'move', space: 'Canada', before: '' }); return a.wrote.map(w => [w.from, w.to, ...(w.value === spaces.asSpace() ? ['under it'] : [w.num])]); };
+  assert.deepStrictEqual([await places('fay'), await places('eve')], [[[T.Ops, T.Canada, 'under it']], [[903, P.eve, T.Canada]]], 'eve opens nothing above Canada: she sorts her own list, and nobody else\'s');
 });
 test('nobody in a space above does anything in a closed space, and somebody always runs a space', async () => {
   const says = async (who, body) => { const r = await app().act({ id: 1 }, { id: P[who], handle: who }, body).catch(e => e); return r instanceof Error ? r.message : 'done'; };
@@ -174,7 +174,6 @@ async function whole(url) {
     const add = async (by, type, c = {}) => N((await q(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`, [1, by, type, c.in ?? null, c.out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
     const entity = async (handle, by) => { const id = await add(by, ENTITY, { value: '@' + handle + '\n\n' + handle }); return id; };
     const L = {}; for (const h of ['Workspaces', 'SubTeam', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', 'PMSCompanyOf', 'PMSConnections', 'OnlyThisTeam', 'OnlyWhoRunsTheTeam', 'Active']) L[h.toLowerCase()] = await entity(h, 1);
-    for (const h of ['subteam', 'teamorder']) await add(12274, IN, { in: 32292, out: L[h] });      // the two of them that are types of link
     const who = {}; for (const h of ['ada', 'bo', 'cy', 'di']) { const id = await entity(h, 1); who[h] = { id, handle: h }; await add(id, IN, { in: L.active, out: id }); }
     let beat = 0; const born = async (_, list) => Object.fromEntries(list.map(h => [h.toLowerCase(), L[h.toLowerCase()] || 0]));
     spaces.use({ q, idsOf: born, admins: new Set(), members: async () => [L.active], domains: 0, pulse: async () => String(beat) });
@@ -213,7 +212,7 @@ async function whole(url) {
     is((await act('ada', { do: 'add', space: 'Company', member: 'cy', below: 'out' })).out, 1); is([await placed('cy'), (await a.one(who.ada, 'Night')).above.map(m => m.handle).includes('cy'), (await a.list(who.cy)).list.some(w => w.handle === 'Night')], [['Company'], true, true], 'out of the one under it, which they open from above');
     await act('ada', { do: 'add', space: 'Night', member: 'cy' }); await act('ada', { do: 'remove', space: 'Company', member: 'cy', confirmed: true }); is([await tree('ada'), await placed('cy')], was, 'and back as it was');
     // a place at the top of a member's own list goes when the space goes under another they open
-    const own = async h => N((await q(`SELECT count(*) AS n FROM mench.links WHERE type = $1 AND entity_in = $2`, [L.teamorder, who[h].id]))[0].n), had = await own('bo'); await act('bo', { do: 'move', space: 'Yours', under: 'Mine' }); is([had > 0, await own('bo')], [true, had - 1]); await act('bo', { do: 'move', space: 'Yours', under: '', before: '', confirmed: true });
+    const own = async h => N((await q(`SELECT count(*) AS n FROM mench.links WHERE type = ${IN} AND entity_in = $1 AND entity_out = $2`, [L.teamorder, who[h].id]))[0].n), had = await own('bo'); await act('bo', { do: 'move', space: 'Yours', under: 'Mine' }); is([had > 0, await own('bo')], [true, had - 1]); await act('bo', { do: 'move', space: 'Yours', under: '', before: '', confirmed: true });
     // taken out of the company, a space is its own again; and deleted, the spaces under it go up to where it stood
     await no('bo', { do: 'move', space: 'Canada', under: '' }, /Only who runs Company/); await act('ada', { do: 'delete', space: 'Canada', confirmed: true }); is(await tree('ada'), 'Company 3\n  Night 3\n  USA 1');
     // what somebody wrote while they ran a space is the space's after they left; what they write afterwards is not

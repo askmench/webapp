@@ -7,7 +7,7 @@ const ledgerOrder = require('../ledgerorder');
 const crypto = require('crypto');
 const born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
-const { needs } = require('../rights');
+const { needs } = require('../rights'), { SEEN_ENTITY: SEEN } = require('../ids');
 
 const BACK = require('../numbers')({ hours: 'HoursBackFromLoginAs' });
 module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, pool, q, quiet, session, sign, social }) => {
@@ -56,8 +56,8 @@ module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, p
   //                   the site key under a word of its own, so it is never a session. While it names the member signed in, the
   //                   page shows a banner, and Back to me signs the first member in again, if they still hold the superpower.
   //                   Signing out ends it too. Twelve hours at most.
-  //   @LoginAsTakeover a hidden type of link, from the member who signed in as another to that member, written by them: "in"
-  //                   when they signed in as them, "back" when they came back to themselves
+  //   the record      a view of that member (View Entity, hidden), by the one who signed in as them, its value @LoginAsTakeover and
+  //                   "in" when they signed in as them, "back" when they came back to themselves
   async function backCookie(by, as) {
     const body = by + '.' + as + '.' + (Date.now() + BACK.hours * 3600000);
     return 'mench_back=' + body + '.' + await sign('loginas-back.' + body) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + BACK.hours * 3600;
@@ -73,9 +73,9 @@ module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, p
     } catch (e) { return null; }
   }
   async function loginAsRecord(site, by, as, said) {
-    const type = await born.idOf(q, 'LoginAsTakeover').catch(() => 0);
-    if (!type || !pool) return;
-    await together(pool, run => mench.write(run, site.id, by, type, { entity_in: by, entity_out: as, value: said }))
+    const what = await born.idOf(q, 'LoginAsTakeover').catch(() => 0);
+    if (!what || !pool) return;
+    await together(pool, run => mench.write(run, site.id, by, SEEN, { entity_in: as, entity_out: by, value: '@' + what + ' ' + said }))
       .catch(e => console.error('[loginas] the takeover was not written on the ledger: ' + quiet(e)));
   }
   async function loginAsBack(site, req, me) {

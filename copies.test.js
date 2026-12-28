@@ -2,7 +2,7 @@
 // What Mench is: https://mench.com/about. MENCH_TEST_PG names a scratch database: a ledger is written there, copied, changed, copied again and brought back.
 'use strict';
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto');
-const copies = require('./copies'), siteKey = require('./sitekey'), restore = require('./tools/restore'), { compare } = require('./db/measure');
+const copies = require('./copies'), siteKey = require('./sitekey'), restore = require('./tools/restore'), { compare } = require('./db/measure'), ID = require('./ids'), FAR = copies.SIZE * 80 + 7;
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); process.exitCode = 1; } };
 const keysOf = () => siteKey.open({ given: crypto.randomBytes(32).toString('base64') });
 const shelf = () => { const files = new Map(); return { files, on: () => true, put: async (n, b) => { files.set(n, Buffer.from(b)); }, get: async n => files.get(n) || null, size: async n => files.has(n) ? files.get(n).length : -1, drop: async n => { files.delete(n); } }; };
@@ -24,11 +24,11 @@ const shelf = () => { const files = new Map(); return { files, on: () => true, p
       const begin = async () => { await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, 'db', f), 'utf8')); }; await begin();
       const by = Number((await q(`SELECT mench.append(12274, 12274, 12274, p_value => $1) AS id`, ['@Ann\n🌍\nAnn "the first"\nTwo\\lines\n\tand a tab']))[0].id);
       await q(`SELECT mench.append($1, $1, 4230, p_entity_in => 12274, p_entity_out => $1, p_num => 9223372036854775807, p_value => '')`, [by]);
-      await q(`SELECT mench.append($1, $1, 12273, p_id => $2, p_value => $3)`, [by, copies.SIZE * 2 + 7, '#Far\nin a block of its own']);
+      await q(`SELECT mench.append($1, $1, 12273, p_id => $2, p_value => $3)`, [by, FAR, '#Far\nin a block of its own']);
       const all = () => q(`SELECT c.*, c.time::text AS time FROM mench.chains c ORDER BY id`), first = await all(); let t = Date.UTC(2026, 11, 25, 12);
       const job = copies({ pool, store, keys: async () => k, compare, now: () => t, code: () => 'abc' }), said = await job.turn();
-      assert.match(said.said, /lie locked in 2 files|2/); assert.strictEqual(said.keep, true); const night = await job.last();
-      assert.deepStrictEqual([night.night, night.chains, night.latest, night.blocks.map(b => b.n), night.code], ['2026-12-25', first.length, copies.SIZE * 2 + 7, [0, 2], 'abc']); assert.ok(night.caches.rows.length >= 5 && night.caches.rows.every(r => Number(r.held) === Number(r.same)));
+      assert.match(said.said, /lie locked in 3 files/); assert.strictEqual(said.keep, true); const night = await job.last();
+      assert.deepStrictEqual([night.night, night.chains, night.latest, night.blocks.map(b => b.n), night.code], ['2026-12-25', first.length, FAR, [0, Math.floor(ID.LISTED_INTENT / copies.SIZE), 80], 'abc']); assert.ok(night.caches.rows.length >= 5 && night.caches.rows.every(r => Number(r.held) === Number(r.same)));
       assert.strictEqual(await job.turn(), ''); t += 86400000;                                  // the same night is copied once
       const held = store.files.size; await job.turn(); assert.strictEqual(store.files.size, held + 1);      // nothing changed: only that night's list is new
       // a chain changed by hand: its block is written anew, and the older night still opens the older one
@@ -48,7 +48,7 @@ const shelf = () => { const files = new Map(); return { files, on: () => true, p
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mench-copies-')); for (const [n, b] of store.files) { const to = path.join(dir, n); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, b); }
       await assert.rejects(restore.into(pool, k, restore.reader(dir), '2026-12-25'), /holds a ledger already/);
       await q('DROP SCHEMA mench CASCADE'); const r = await restore.into(pool, k, restore.reader(dir), '2026-12-25'); assert.deepStrictEqual(await all(), first); assert.ok(r.rows.every(x => Number(x.held) === Number(x.same)));
-      assert.strictEqual(Number((await q(`SELECT mench.append($1, $1, 12273, p_value => '#Next') AS id`, [by]))[0].id), copies.SIZE * 2 + 8);      // and it goes on from there
+      assert.strictEqual(Number((await q(`SELECT mench.append($1, $1, 12273, p_value => '#Next') AS id`, [by]))[0].id), FAR + 1);      // and it goes on from there
       await assert.rejects(restore.read(k, restore.reader(dir), '2026-12-01'), /no copy of the night/); fs.rmSync(dir, { recursive: true });
     } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
   });

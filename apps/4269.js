@@ -172,15 +172,14 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
         await add(site.id, pub.INCLUDE, { entity_in: power, entity_out: id });
         console.log('[admins] member ' + id + ' is the first to join this Mench: given the superpower of Ideation by the site');
       }
-      // an invitation: whoever joins through a member's invite link is linked to them as @Invited, and the two follow each other
-      // from the start. The inviter's follow is written as the inviter: sharing the link asked for it.
+      // an invitation: whoever joins through a member's invite link follows them from the start, the value of that Follow being @Invited
+      // (listed.js), and is followed back. The inviter's follow is written as the inviter: sharing the link asked for it.
       const inv = String(body.invite || '').trim().replace(/^@/, ''), invited = /^[A-Za-z0-9]{1,55}$/.test(inv) ? await born.idOf(q, 'Invited').catch(() => 0) : 0;
       let invitedBy = '';
       if (invited) {
         const [host] = await mench.entities(run, { named: inv, if: 'EXISTS (SELECT 1 FROM mench.links a WHERE a.entity_in = ANY(:x::bigint[]) AND a.entity_out = u.id AND a.type = :include AND a.intent_in IS NULL AND a.intent_out IS NULL)', given: { x: await members(), include: pub.INCLUDE } }, 'u.id, u.handle');
         if (host) {
-          await add(id, invited, { entity_in: Number(host.id), entity_out: id });
-          await add(id, social.TYPE.follow, { entity_in: Number(host.id), entity_out: id, num: await social.nextNum(run, Number(host.id)) });
+          await add(id, social.TYPE.follow, { entity_in: Number(host.id), entity_out: id, num: await social.nextNum(run, Number(host.id)), value: '@' + invited });
           await add(Number(host.id), social.TYPE.follow, { entity_in: id, entity_out: Number(host.id), num: 0 });
           invitedBy = host.handle;
         }

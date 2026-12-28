@@ -5,10 +5,11 @@ const mench = require('../ledger');
 const together = require('../together');
 const born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
+const { saysOf } = require('../listed');
 
 const MAY = require('../numbers')({ drafts: 'DraftsOfAMember' });
 module.exports = ({ LEDGER, beat, pool, q, quiet }) => {
-  // Drafts and scheduling. A draft is a link of the hidden type @Draft at its writer: the words (and the poll with them)
+  // Drafts and scheduling. A draft is what @Draft says of its writer (listed.js): the words (and the poll with them)
   // as its value, read by its writer alone (@Draft is under @PrivateValues, so no list shows it), and a draft that is to
   // be published later carries its time as the link's number, in seconds. Nothing of a draft is an intent until it is
   // published.
@@ -16,7 +17,7 @@ module.exports = ({ LEDGER, beat, pool, q, quiet }) => {
   // (a draft kept early on could hold the further intents of a thread: they are read as the rest of its words, so nothing a
   // member wrote is lost)
   const draftRead = async (id, value) => { try { const j = value ? JSON.parse(value) : null; if (j && Array.isArray(j.thread)) { j.text = [j.text, ...j.thread].filter(x => String(x || '').trim()).join('\n\n'); delete j.thread; } return j; } catch (e) { return null; } };
-  const DRAFT_ROWS = `l.entity_in = $1 AND l.type = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL`;
+  const DRAFT_ROWS = saysOf('l', '$1');
   async function drafts(me) {
     const t = await born.idOf(q, 'Draft').catch(() => 0); if (!t) return { ok: true, drafts: [] };
     const rows = await q(`SELECT l.id, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE ${DRAFT_ROWS} AND l.entity_out = $2 ORDER BY l.id DESC LIMIT ${MAY.drafts}`, [t, me.id]);
@@ -43,7 +44,7 @@ module.exports = ({ LEDGER, beat, pool, q, quiet }) => {
       let made = null;
       if (kept) {
         if (have.length - (id && have.some(h => String(h.id) === id) ? 1 : 0) >= MAY.drafts) throw new pub.Say(Sx('SayYouHaveDraftsPublishOrDeleteOneFirst57i0', "You have {} {drafts}. Publish or delete one first", MAY.drafts));
-        made = await mench.write(run, site.id, me.id, t, { entity_in: t, entity_out: me.id, num: when ? Math.floor(when / 1000) : null, value: kept });
+        made = await mench.write(run, site.id, me.id, pub.INCLUDE, { entity_in: t, entity_out: me.id, num: when ? Math.floor(when / 1000) : null, value: kept });
       }
       return { ok: true, id: made ? String(made) : null, when };
     }).then(out => { beat.at = 0; return out; });

@@ -4,6 +4,9 @@
 //
 //   Vote Up        the member → the intent            (entity_in = member, intent_out = intent)
 //   Save           the member → the intent            (entity_in = member, intent_in = intent_out = intent)
+//   Vote Down      the member → the intent            shaped as a like is: Show Fewer, so For You leaves out what is like it
+//   Pin            the member → the intent            shaped as a like is: Repost, so the people who follow them see it. What somebody
+//                                                    else pins to a page, or a site to its own, is no repost (REPOSTED)
 //   Follow         the member, under the entity       (entity_in = the entity, entity_out = member), as the ledger has always
 //   Subscribe      the same, to be told of new intents     placed a follower under what it follows
 //   Mute, Block    the same, to see less of someone, or to stop them reaching the member
@@ -13,18 +16,20 @@
 'use strict';
 const mench = require('./ledger');
 const often = require('./often');
-const ID = require('./ids'), { IDEATION: MODERATORS, VOID } = ID;
+const ID = require('./ids'), { IDEATION: MODERATORS, VOID, INCLUDE } = ID;
+const { saysOf } = require('./listed');
 const together = require('./together');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 
-const TYPE = { like: ID.LIKE, save: ID.SAVE, follow: ID.FOLLOW, subscribe: ID.SUBSCRIBE, mute: ID.MUTE, block: ID.BLOCK,
+const TYPE = { like: ID.LIKE, fewer: ID.DISLIKE, repost: ID.PIN, save: ID.SAVE, follow: ID.FOLLOW, subscribe: ID.SUBSCRIBE, mute: ID.MUTE, block: ID.BLOCK,
   reportEntity: ID.REPORT_ENTITY, reportIntent: ID.REPORT_INTENT, reply: ID.REPLY, notes: ID.WARNING, seenEntity: ID.SEEN_ENTITY, seenIntent: ID.SEEN_INTENT, listedEntity: ID.LISTED_ENTITY, seenApp: ID.SEEN_APP };      // @ViewEntity "View Entity", @ViewIntent "View Intent" and @ViewApp "View App"
 // followIntent: a member follows a #hashtag as they follow a person: a Follow link from the member at the intent, shaped as a
 // like is. The intents that reference it then come into their Following.
-const ON_INTENT = { like: TYPE.like, save: TYPE.save, followIntent: TYPE.follow }, ON_ENTITY = { follow: TYPE.follow, subscribe: TYPE.subscribe, mute: TYPE.mute, block: TYPE.block };
+const ON_INTENT = { like: TYPE.like, save: TYPE.save, fewer: TYPE.fewer, repost: TYPE.repost, followIntent: TYPE.follow }, ON_ENTITY = { follow: TYPE.follow, subscribe: TYPE.subscribe, mute: TYPE.mute, block: TYPE.block };
 // Links a member places on themselves with a press. They say what the member wants to see, never what the member may
 // open: being "under" an entity in this way does not pass an intent's limits (see walk.js).
 const SELF = [TYPE.follow, TYPE.subscribe, TYPE.mute, TYPE.block, TYPE.seenEntity, TYPE.seenApp];
+const REPOSTED = l => `${l}.type = ${TYPE.repost} AND ${l}.creator = ${l}.entity_in AND ${l}.intent_out IS NOT NULL AND ${l}.entity_out IS NULL AND ${l}.intent_in IS NULL`;      // a link that is a repost, as SQL
 const PUBLIC_REPLIES = [TYPE.reply, TYPE.notes];              // the replies everyone who can open an intent may read
 const N = Number;
 
@@ -113,7 +118,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
   async function act(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const verb = String(body.verb || ''), want = body.on === undefined ? null : !!body.on;
-    if (!ON_INTENT[verb] && !ON_ENTITY[verb]) throw new Say(Sx('SayNoSuchAction', "No such action"));
+    if (!ON_INTENT[verb] && !ON_ENTITY[verb] && !(verb === 'acceptMessages' && accepted)) throw new Say(Sx('SayNoSuchAction', "No such action"));
     if (!mayPress(me.id)) throw new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
     hiddenMemo.delete(me.id);
     if (ON_INTENT[verb]) return write(async run => {
@@ -125,13 +130,18 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
       const turnOn = want === null ? !has.length : want;
       if (turnOn && !has.length) await add(run, site, me, type, save ? { entity_in: me.id, intent_in: p.id, intent_out: p.id } : { entity_in: me.id, intent_out: p.id });
       else if (!turnOn && has.length) await voidAll(run, site, me, has);
-      const [{ n }] = await mench.intents(run, { id: p.id, given: { x: String(type) } }, 'coalesce((stats->>:x)::bigint, 0) AS n');
+      const [{ n }] = await run(verb === 'repost' ? `SELECT count(*) AS n FROM mench.links l WHERE l.intent_out = $1 AND $2::text IS NOT NULL AND ${REPOSTED('l')}` : `SELECT coalesce((stats->>$2)::bigint, 0) AS n FROM mench.intents WHERE id = $1`, [p.id, String(type)]);
       return { ok: true, verb, on: turnOn, count: N(n) };
     });
     return write(async run => {
       const [u] = await mench.entities(run, { named: String(body.entity || '').replace(/^@/, '') }, 'id, handle');
       if (!u) throw new Say(Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists"));
       if (N(u.id) === me.id) throw new Say(Sx('SayThatIsYou', "That is you"));
+      if (verb === 'acceptMessages') {                      // @MessageAccepted says it of the member, its number whose messages
+        const has = (await mench.links(run, { type: INCLUDE, entity_in: accepted, alone: true, entity_out: me.id, num: u.id }, 'l.id')).map(x => x.id), on = want === null ? !has.length : want;
+        if (on && !has.length) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: accepted, entity_out: me.id, num: u.id }); else if (!on) await voidAll(run, site, me, has);
+        return { ok: true, verb, on };
+      }
       const type = ON_ENTITY[verb], between = `intent_in IS NULL AND intent_out IS NULL`;
       const has = (await mench.links(run, { type, entity_in: u.id, entity_out: me.id, if: between }, 'id')).map(x => x.id);
       const turnOn = want === null ? !has.length : want;
@@ -155,16 +165,18 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
   async function mine(me, ids) {
     const list = [...new Set((ids || []).filter(x => /^\d{1,18}$/.test(String(x))).map(String))].slice(0, 300);
     if (!me || !list.length) return { liked: [], saved: [], reposted: [], picked: {} };
-    const rows = await mench.links(q, { entity_in: me.id, entity_out: mench.NONE, type: [TYPE.like, TYPE.save, TYPE.repost || 0], if: '(intent_out = ANY(:list) OR intent_in = ANY(:list))', given: { list } }, 'type, coalesce(intent_in, intent_out) AS intent');
+    const rows = await mench.links(q, { entity_in: me.id, entity_out: mench.NONE, type: [TYPE.like, TYPE.save, TYPE.repost], if: '(intent_out = ANY(:list) OR intent_in = ANY(:list))', given: { list } }, 'type, coalesce(intent_in, intent_out) AS intent');
     // the options this member chose in the polls among them (a Choose link, 7712, from the member at the poll)
     const picks = await mench.links(q, { with: { p: 'intent_out' }, type: ID.CHOOSE, entity_in: me.id, intent_in: list }, 'l.intent_in, p.hashtag');
     const picked = {}; for (const r of picks) (picked[r.intent_in] = picked[r.intent_in] || []).push(r.hashtag);
     return { liked: rows.filter(r => N(r.type) === TYPE.like).map(r => N(r.intent)), saved: rows.filter(r => N(r.type) === TYPE.save).map(r => N(r.intent)), reposted: rows.filter(r => N(r.type) === TYPE.repost).map(r => N(r.intent)), picked };
   }
+  // What the value of a Follow says where one entity follows another by its name, or an app by what it reads (listed.js): no follower is counted for one of these
+  const kin = async () => Object.values(await require('./born').idsOf(q, ['NamedAfter', 'AppReads'])).map(id => '@' + id);
   // How many follow an entity and how many it follows (the Follow type alone), and what this reader has pressed on them.
   async function around(me, entityId) {
-    const [c] = await q(`SELECT (SELECT count(*) FROM mench.links l JOIN mench.entities o ON o.id = l.entity_out WHERE l.type = $2 AND l.entity_in = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL) AS followers,
-      (SELECT count(*) FROM mench.links l JOIN mench.entities o ON o.id = l.entity_in WHERE l.type = $2 AND l.entity_out = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL) AS following`, [entityId, TYPE.follow]);
+    const [c] = await q(`SELECT (SELECT count(*) FROM mench.links l JOIN mench.entities o ON o.id = l.entity_out WHERE l.type = $2 AND l.entity_in = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL AND coalesce(l.value, '') <> ALL($3::text[])) AS followers,
+      (SELECT count(*) FROM mench.links l JOIN mench.entities o ON o.id = l.entity_in WHERE l.type = $2 AND l.entity_out = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL AND coalesce(l.value, '') <> ALL($3::text[])) AS following`, [entityId, TYPE.follow, await kin()]);
     const out = { followers: N(c.followers), following: N(c.following) };
     if (me && me.id !== N(entityId)) {
       const rows = await mench.links(q, { type: Object.values(ON_ENTITY), alone: true, if: '((entity_in = :entityId AND entity_out = :me) OR (type = :block AND entity_in = :me AND entity_out = :entityId))', given: { entityId, me: me.id, block: TYPE.block } }, 'type, entity_in');
@@ -239,9 +251,11 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
     return { reports: rows.map(r => ({ id: String(r.id), time: r.time, hashtag: r.hashtag, title: named(r.title, names), by: { handle: r.by_handle, name: r.by_name || '' }, about: r.about_entity ? '@' + r.about_entity : r.about_intent ? '#' + r.about_intent : Sx('SaySomethingThatWasRemoved5kyg', "something that was removed") })) };
   }
 
-  // Types of link the server finds on the ledger once it starts (registry.js writes them): a press of that name writes one,
-  // shaped as a like is, from the member at the intent.
-  function extend(verbs, onEntities = {}) { for (const [verb, id] of Object.entries(verbs)) if (id) { ON_INTENT[verb] = Number(id); TYPE[verb] = Number(id); }
-    for (const [verb, id] of Object.entries(onEntities)) if (id) { ON_ENTITY[verb] = Number(id); TYPE[verb] = Number(id); } }
-  return { TYPE, extend, ON_INTENT, nextNum, seen, loaded, listed, SELF, PUBLIC_REPLIES, act, mine, around, hidden, guard, shut, report, reports };
+  // The entities whose messages this member takes without being asked: those they follow, and those they accepted
+  async function welcome(me) {
+    return new Set((await q(`SELECT entity_in AS id FROM mench.links WHERE type = $1 AND entity_out = $2 AND entity_in IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL UNION SELECT l.num FROM mench.links l WHERE ${saysOf('l', '$3')} AND l.entity_out = $2 AND l.num IS NOT NULL`, [TYPE.follow, me.id, accepted])).map(r => N(r.id)));
+  }
+  let accepted = 0;                                          // @MessageAccepted, once the server has found it on the ledger
+  const found = at => { accepted = N(at.accepted) || 0; };
+  return { TYPE, REPOSTED, found, welcome, ON_INTENT, nextNum, seen, loaded, listed, SELF, PUBLIC_REPLIES, act, mine, kin, around, hidden, guard, shut, report, reports };
 };

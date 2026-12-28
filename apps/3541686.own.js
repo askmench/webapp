@@ -18,6 +18,7 @@ const Sx = require('../say');
 const together = require('../together'), spaces = require('../spaces'), born = require('../born'), given = require('../given'), { CHOICE } = require('../readers');
 const ROWS = require('../numbers')({ ai: 'AnswersOfAnAIAtOnce', direct: 'DirectMessagesAtOnce' });
 const N = Number, SAID = 'in messages: ', AT = a => `${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`, BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
+const DID = `NOT (c.type = ANY($3::bigint[]) AND c.entity_out IS NULL)`;      // a chain says that its writer did something: more than that they saw an intent, or that it was shown to them
 const FRESH = 3000;                                           // how long a member's list stands before it is read again: a page asks for it several times in a row
 const newest = list => list.reduce((m, x) => Math.max(m, N(x) || 0), 0);
 
@@ -115,10 +116,10 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     const out = new Set(), k = await actions.known(), of = spacesOf.held().byId, tasks = [...new Set(list.filter(x => x.kind === 'task' || x.kind === 'free').map(x => x.intent))], loops = list.filter(x => x.kind === 'loopfail').map(x => x.intent), rest = [...new Set(list.map(x => x.intent).filter(Boolean))];
     const [hands, states, since, off, runs, asked] = await Promise.all([
       tasks.length ? q(`SELECT l.intent_in, l.entity_in FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ANY(${ids$(given.TYPES())}) AND l.entity_in IS NOT NULL AND ${AT('l')}`, [tasks]) : [],
-      tasks.length ? q(`SELECT DISTINCT ON (l.intent_in) l.intent_in, l.type FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.intent_out = l.intent_in AND l.type = ANY(${ids$(k.states)}) ORDER BY l.intent_in, l.id DESC`, [tasks]) : [],
-      rest.length ? q(`SELECT x.id, greatest((SELECT max(c.id) FROM mench.chains c WHERE c.intent_in = x.id AND c.creator = $1 AND c.type <> ALL($3::bigint[])), (SELECT max(c.id) FROM mench.chains c WHERE c.intent_out = x.id AND c.creator = $1 AND c.type <> ALL($3::bigint[]))) AS at FROM unnest($2::bigint[]) x(id)`, [me.id, rest, [SEEN_INTENT, LISTED_INTENT]]) : [],
+      tasks.length ? mench.links(q, { type: LISTED_INTENT, entity_out: k.states, intent_in: tasks, if: 'l.intent_out = l.intent_in' }, 'DISTINCT ON (l.intent_in) l.intent_in, l.entity_out AS state', 'l.intent_in, l.id DESC') : [],
+      rest.length ? q(`SELECT x.id, greatest((SELECT max(c.id) FROM mench.chains c WHERE c.intent_in = x.id AND c.creator = $1 AND ${DID}), (SELECT max(c.id) FROM mench.chains c WHERE c.intent_out = x.id AND c.creator = $1 AND ${DID})) AS at FROM unnest($2::bigint[]) x(id)`, [me.id, rest, [SEEN_INTENT, LISTED_INTENT]]) : [],
       list.some(x => x.kind === 'trouble') ? stops(me) : [], loops.length ? loopStates(loops) : new Map(), actions.stillAsked(list.filter(x => x.kind === 'erase'))]);
-    const has = new Map(), state = new Map(states.map(r => [N(r.intent_in), N(r.type)])), did = new Map(since.map(r => [N(r.id), N(r.at) || 0]));
+    const has = new Map(), state = new Map(states.map(r => [N(r.intent_in), N(r.state)])), did = new Map(since.map(r => [N(r.id), N(r.at) || 0]));
     for (const r of hands) (has.get(N(r.intent_in)) || has.set(N(r.intent_in), []).get(N(r.intent_in))).push(N(r.entity_in));
     for (const x of list) { const left = (did.get(x.intent) || 0) <= x.id, open = !k.done.includes(state.get(x.intent));
       if (x.kind === 'task' ? left && open && (has.get(x.intent) || []).includes(x.whom) : x.kind === 'free' ? open && !(has.get(x.intent) || []).length : x.kind === 'asks' ? !!of.get(x.about) && of.get(x.about).asking.includes(x.by)

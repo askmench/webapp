@@ -9,8 +9,8 @@
 //                twelve: ten days of deploys are 35 emails so, and would be 147 told at every change
 //   silence      a server too busy to look says nothing, which is how a bad day looks from outside. No look for forty minutes is
 //                told as well, with the address and the sender the last good look left in memory: no question to the database is needed
-//   on the ledger  what was told is a hidden link of the type @TestCasesTold at @TestCases (its value the cases, its num 1, or 2 once
-//                it was told that it grew), voided when all is well: so a new server does not tell it again
+//   on the ledger  what was told is said of @TestCases (@TestCasesTold, a private field: listed.js; its value the cases, its num 1, or 2
+//                once it was told that it grew), voided when all is well: so a new server does not tell it again
 //
 // Whoever administers Mench and keeps an email address is told, whatever they set for their notifications, unless they muted @TestCases.
 'use strict';

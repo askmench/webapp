@@ -171,7 +171,7 @@ const RUN = {
   async TestPrivateListed(x) {
     const p = await x.privates();
     return !p.id ? fail(Sx('SayPrivateValuesIsNotOnTheLedgerYetNothingBeyon67tt', "{@PrivateValues} is not on the {ledger} yet: nothing beyond the contacts and the old service secrets is kept from lists"))
-      : pass(Sx('SayPrivateValuesListsFieldsAndLinkTypesEmailsPh13sw', "{@PrivateValues} lists {} fields and {link} types; emails, phone numbers and the old service secrets are kept the same way", p.fields));
+      : pass(Sx('SayPrivateValuesListsFieldsEmailsPhoneNumbersAn98a9', "{@PrivateValues} lists {} fields; emails, phone numbers and the old service secrets are kept the same way", p.fields));
   },
 
   async TestWordsHeld(x) {

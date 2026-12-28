@@ -15,7 +15,7 @@
 //                  references anything, so an agent can name nobody and write no link
 //   a conversation a reply to an agent's answer goes to the same agent in the context the agent gave that answer, and
 //                  to the same task when that task waits for more
-//   the record     a link of the hidden type @A2AAsked, written as the member: the connection at an intent. While the
+//   the record     an intent on the list @A2AAsked (listed.js), written as the member, for the connection. While the
 //                  agent works it sits at the intent that asked, its number 1, its value the agent's task and context.
 //                  When the agent has answered it is written at the answer instead, its number 2 (or 5 when the agent
 //                  asks for more). So a task outlives a restart: once a minute every waiting one is asked for again
@@ -33,7 +33,7 @@ const STATE = { waiting: 1, answered: 2, asks: 5 };
 const BORN = { asked: 'a2aasked', app: 'a2aagent' };
 // how many agents one intent asks, how long a task may be waited for, how long a title is, and how soon a new task is looked at again
 const MOST = Object.assign(require('../numbers')({ each: 'AgentsOneIntentAsks', day: ['HoursAnAgentMayWork', 3600000], title: 'CharactersInTheTitleOfAnAnswerOfAnAgent' }), { steps: [1000, 2000, 3000, 5000, 8000, 13000, 20000, 30000] });
-const { INCLUDE, REPLY, MENTION, GRANT, VOID } = require('../ids');
+const { INCLUDE, REPLY, MENTION, GRANT, VOID, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number;
 const plainName = s => String(s || '').replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
 
@@ -58,7 +58,7 @@ const kindOf = e => (!(e instanceof PmsError) ? 'error' : e.kind === 'pair' || e
 module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)), write, add, protocol, keepOf, standsNow, marks, guardOf, spacesFor, failedAt, mayAsk, openBody }) => {
   const Say = pub.Say;
   const settling = new Set(), polling = new Set();           // the answers being written right now (one is written once), and the waiting records this server is asking about itself
-  const typeOf = async () => (await idsOf(q, [BORN.asked]))[BORN.asked] || 0;
+  const listOf = async () => (await idsOf(q, [BORN.asked]))[BORN.asked] || 0;
   const valueOf = (got, mark) => [got.id || '', got.context || '', mark || ''].join('\n');
   const recordOf = r => { const [task = '', context = '', mark = ''] = String(r.value || '').split('\n'); return { link: N(r.id), conn: N(r.conn), intent: N(r.intent), member: N(r.member), state: N(r.num), task, context, mark, site: N(r.domain), since: new Date(r.time).getTime() }; };
 
@@ -78,8 +78,8 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
   }
   // The record an answer of this connection carries, when the member replies to it: the task and the context its agent gave.
   async function recordAt(me, connId, intents) {
-    const type = await typeOf(); if (!type || !intents.length) return null;
-    const [r] = await mench.links(q, { with: { c: 'id' }, type, entity_in: connId, intent_out: intents, creator: me.id, num: [STATE.answered, STATE.asks], intent_in: mench.NONE, entity_out: mench.NONE }, 'l.id, l.entity_in AS conn, l.intent_out AS intent, l.creator AS member, l.num, l.value, c.domain, c.time', 'l.id + 0 DESC', 1);
+    const list = await listOf(); if (!list || !intents.length) return null;
+    const [r] = await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: list, entity_in: connId, intent_out: intents, creator: me.id, num: [STATE.answered, STATE.asks], intent_in: mench.NONE }, 'l.id, l.entity_in AS conn, l.intent_out AS intent, l.creator AS member, l.num, l.value, c.domain, c.time', 'l.id + 0 DESC', 1);
     return r ? recordOf(r) : null;
   }
   // The words of an intent for one agent, as they would be sent now.
@@ -145,8 +145,8 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
     catch (e) { if (!(e instanceof PmsError) && !(e instanceof Say)) throw e; return fail(site, me, p, conn, kindOf(e), null, e.message + (e.said ? ' (' + e.said + ')' : '')); }
     if (got.over) return settle(site, me, p, conn, null, got, mark);
     if (!got.id) return fail(site, me, p, conn, 'error', null, 'a task with no id');
-    const type = await typeOf(); if (!type) return fail(site, me, p, conn, 'error', null, 'this ledger is not ready');
-    const link = await mench.write(q, site.id, me.id, type, { entity_in: conn.id, intent_out: p.id, num: STATE.waiting, value: valueOf(got, mark) });
+    const list = await listOf(); if (!list) return fail(site, me, p, conn, 'error', null, 'this ledger is not ready');
+    const link = await mench.write(q, site.id, me.id, LISTED, { entity_in: conn.id, entity_out: list, intent_out: p.id, num: STATE.waiting, value: valueOf(got, mark) });
     const rec = { link, conn: N(conn.id), intent: N(p.id), member: N(me.id), state: STATE.waiting, task: got.id, context: got.context, mark, since: now() };
     polling.add(rec.link);
     try {
@@ -168,8 +168,8 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
       if (got.state === 'auth') return await fail(site, me, p, conn, 'key', rec, 'the agent asks for a sign-in');
       let words = got.state === 'input' ? [got.text, got.says].filter(Boolean).join('\n\n') : got.text || got.says;
       if (!String(words || '').trim()) return await fail(site, me, p, conn, got.state === 'completed' || got.state === 'input' ? 'empty' : 'error', rec, 'it ended ' + got.state + ' and said nothing');
-      const type = await typeOf(), m = await marks(), stands = await standsNow(p, me, m), keep = stands.keep;      // the intent as it stands now: its limits, and its name (ai.js)
-      if (keep === null || !type) return await fail(site, me, p, conn, 'error', rec, 'a limit an answer could not keep');
+      const list = await listOf(), m = await marks(), stands = await standsNow(p, me, m), keep = stands.keep;      // the intent as it stands now: its limits, and its name (ai.js)
+      if (keep === null || !list) return await fail(site, me, p, conn, 'error', rec, 'a limit an answer could not keep');
       // an answer written a moment ago by another turn of this (a restart between the intent and its record): the record follows it, and nothing is written twice
       let done = null;
       if (rec) { const [had] = await mench.links(q, { with: { p: 'intent_in', c: 'p.id' }, intent_out: p.id, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.creator': conn.id, 'c.time': { from: new Date(rec.since - 1000) } }, 'p.id, p.hashtag', 'p.id', 1); if (had) done = { id: N(had.id), hashtag: had.hashtag }; }
@@ -196,7 +196,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
       // the record: let go where it waited, and written at the answer, where a reply to it finds the conversation
       await write(async run => {
         if (rec) { const [still] = await mench.links(run, { id: rec.link }, 'id'); if (still) await add(run, site, me.id, VOID, { voids: rec.link }); }
-        if (got.id || got.context) await mench.write(run, N(site.id), me.id, type, { entity_in: conn.id, intent_out: N(done.id), num: got.state === 'input' ? STATE.asks : STATE.answered, value: valueOf(got, mark) });
+        if (got.id || got.context) await mench.write(run, N(site.id), me.id, LISTED, { entity_in: conn.id, entity_out: list, intent_out: N(done.id), num: got.state === 'input' ? STATE.asks : STATE.answered, value: valueOf(got, mark) });
       });
       log('[a2a] @' + conn.handle + ' answered #' + p.hashtag + ' for member ' + me.id + ' (' + got.state + '), as #' + done.hashtag);      // who answered what, never what was said
       return 'answered';
@@ -205,8 +205,8 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
 
   // The tasks agents are still working at, as the ledger holds them: the waiting records, oldest first.
   async function waiting() {
-    const type = await typeOf(); if (!type) return [];
-    return (await mench.links(q, { with: { c: 'id' }, type, num: STATE.waiting, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE, entity_out: mench.NONE }, 'l.id, l.entity_in AS conn, l.intent_out AS intent, l.creator AS member, l.num, l.value, c.domain, c.time', 'l.id', 200)).map(recordOf).filter(r => r.task);
+    const list = await listOf(); if (!list) return [];
+    return (await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: list, num: STATE.waiting, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE }, 'l.id, l.entity_in AS conn, l.intent_out AS intent, l.creator AS member, l.num, l.value, c.domain, c.time', 'l.id', 200)).map(recordOf).filter(r => r.task);
   }
   // One waiting task looked at: 'answered', 'dropped', or '' while its agent still works. `me`: the member who asked.
   async function lookAt(site, me, run) {

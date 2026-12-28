@@ -23,10 +23,10 @@
     typeof menu === 'string' && r.hashtag && !r.locked ? dd(menu, { intent: r.hashtag, bare: r.view === false ? 1 : undefined, ...c }) : '');
   const chipsOf = (types, only, total, href, views) => types && types.length > 1 ? '<div class="chips"><a data-keep href="' + href + (views ? '&type=all' : '') + '"' + (only ? '' : ' aria-current="true"') + '>' + Hx('SayAll2svz', "All {}", total === null ? '' : '<i>' + n(total) + '</i>') + '</a>'
     + types.map(t => '<a data-keep href="' + href + (href.includes('?') ? '&' : '?') + 'type=' + t.id + '"' + (only === t.id ? ' aria-current="true"' : '') + '>' + (t.mark ? '<code>' + esc(t.mark) + '</code>' : '') + esc(t.name) + ' <i>' + n(t.count) + '</i></a>').join('') + '</div>' : '';
-  // Who is above and under an entity, by the kinds of link its page does not list (what an app keeps for itself, such as the AI a
-  // member chose): each leads to its links on the chain, which administrators read
+  // Who is above and under an entity, by the kinds of link its page does not list, and what private fields say of it (what an app keeps for
+  // itself, such as the AI a member chose): each leads to its links on the chain, which administrators read
   const restOf = u => !(u.rest && u.rest.length) ? '' : '<p class="hint pad chainrest">' + pic('history') + ' ' + Hx('SayAlsoOnTheChain7b53', "Also on the {chain}:") + ' '
-    + u.rest.map(t => '<a class="at" href="' + esc(urlOf('ledger') + '?' + (u.shape === 'up' ? 'down' : 'up') + '=' + encodeURIComponent(u.handle) + '&type=' + t.id + '&state=live') + '">' + esc(t.name) + '</a> ' + n(t.count)).join(', ') + '</p>';
+    + u.rest.map(t => '<a class="at" href="' + esc(urlOf('ledger') + '?' + (u.shape === 'up' ? 'down' : 'up') + '=' + encodeURIComponent(u.handle) + (t.up ? '&up=' + encodeURIComponent(t.up) : '&type=' + t.id) + '&state=live') + '">' + esc(t.name) + '</a> ' + n(t.count)).join(', ') + '</p>';
   // A list is drawn by what it is made of: intents as cards, links to an intent as rows about that intent, links to an entity as rows about that entity.
   const POSTLIKE = new Set(['ideas', 'views', 'replies', 'references']);
   // on an intent: its replies and references are intents, its mentions and views are entities

@@ -186,7 +186,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     assert.ok(/Nothing on the ledger is encrypted/.test(caseOf(r, 'TestNothingSealed').says));
     assert.ok(/Read from the setting MENCH_SITE_KEY and kept nowhere in the database/.test(caseOf(await health(world({ keyKept: async () => 'setting' }).x).run(), 'TestSiteKeyReady').says));
     assert.ok(/A key for this run only/.test(caseOf(await health(world({ keyKept: async () => 'run' }).x).run(), 'TestSiteKeyReady').says));
-    assert.ok(/@PrivateValues lists 41 fields and link types/.test(caseOf(r, 'TestPrivateListed').says));
+    assert.ok(/@PrivateValues lists 41 fields/.test(caseOf(r, 'TestPrivateListed').says));
   });
   await test('the intent a visitor is shown is one everyone may read: a limited intent is never asked for', async () => {
     const { x, asked } = world(); await health(x).run();

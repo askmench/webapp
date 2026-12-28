@@ -5,7 +5,7 @@ const mench = require('../ledger');
 const Sx = require('../say');
 const ledgerOrder = require('../ledgerorder');
 const { BORN, idsOf } = require('../born'), harness = require('../harness'), guardRules = require('../guard'), route = require('./5705432');
-const { PAYS, ASKS, ASKED_SHARED, BILLED } = require('../tally'), { INCLUDE, PIN_ENTITY, VOID, REPLY, CURRENCIES } = require('../ids');
+const { PAYS, ASKS, ASKED_SHARED, BILLED } = require('../tally'), { INCLUDE, PIN_ENTITY, VOID, REPLY, CURRENCIES, LISTED_INTENT: LISTED } = require('../ids'), { onList, saysFor } = require('../listed');
 const HOUR = require('../numbers')({ picks: 'AnswersPickedAnHour' }), PLACED = [INCLUDE, PIN_ENTITY], N = Number;
 module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, write, add, agents, guard, connections, features, versions, plainId }) => {
   const { Say, Refuse } = pub;
@@ -103,7 +103,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
 
   /* ---------- traces, and the answer its asker picks ----------
      A run is already intents and links: the answer, by the model that wrote it, with what it took, why it was chosen and
-     what it was told on its own lines; an app that did not answer, a link of the hidden type @FailedAnswer at the intent.
+     what it was told on its own lines; an app that did not answer, its intent on the list @FailedAnswer.
      These read them back for the member whose keys paid: each answer in a stretch of time, and how each model did. */
   // each answer a member's keys paid for, newest first, with what it says of itself; and the apps that did not answer
   async function traces(me, range = {}, most = 60) {
@@ -126,7 +126,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     const name = new Map([[N(T.context) || 0, 'told']]); for (const [k, u] of Object.entries(measures)) if (u) name.set(N(u.id), k);
     for (const c of f.costs) name.set(c.id, 'cost:' + c.handle);
     const lines = ids.length ? await mench.links(q, { intent_in: ids, entity_in: [...name.keys()], entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in, value', 'id') : [];
-    const best = new Set(ids.length && T[B.bestAnswer] ? (await mench.links(q, { type: T[B.bestAnswer], entity_in: me.id, intent_out: ids, intent_in: mench.NONE, entity_out: mench.NONE }, 'intent_out')).map(r => N(r.intent_out)) : []);
+    const best = new Set(ids.length && T[B.bestAnswer] ? (await mench.links(q, { type: LISTED, entity_out: T[B.bestAnswer], entity_in: me.id, intent_out: ids, intent_in: mench.NONE }, 'l.intent_out')).map(r => N(r.intent_out)) : []);
     const num = v => { const x = Number(String(v || '').replace(/[$,\s]/g, '')); return Number.isFinite(x) ? x : 0; };
     // who each was for, and who asked where it was somebody else with a key this member shares: the lines that say so
     const people = ids.length ? await mench.links(q, { with: { u: 'entity_in' }, intent_in: ids, entity_out: mench.NONE, intent_out: mench.NONE, value: [BILLED, ASKED_SHARED] }, 'l.intent_in, l.value, u.id, u.handle, u.name', 'l.id') : [];
@@ -140,7 +140,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
       return out;
     });
     // the apps that were asked and did not answer, in the same stretch of time
-    const failed = T[B.failed] ? (await mench.links(q, { with: { p: 'intent_out', c: 'id' }, type: T[B.failed], entity_in: me.id, intent_in: mench.NONE, entity_out: mench.NONE, if: '(:x::timestamptz IS NULL OR c.time >= :x) AND (:x2::timestamptz IS NULL OR c.time < :x2)', given: { x: range.from || null, x2: range.to || null } }, 'p.hashtag, l.num AS app, l.value, c.time', 'l.id DESC', 200))
+    const failed = T[B.failed] ? (await mench.links(q, { with: { p: 'intent_out', c: 'id' }, type: LISTED, entity_out: T[B.failed], entity_in: me.id, intent_in: mench.NONE, if: '(:x::timestamptz IS NULL OR c.time >= :x) AND (:x2::timestamptz IS NULL OR c.time < :x2)', given: { x: range.from || null, x2: range.to || null } }, 'p.hashtag, l.num AS app, l.value, c.time', 'l.id DESC', 200))
       .map(r => ({ question: r.hashtag, at: r.time, app: (all.find(a => a.id === N(r.app)) || {}).handle || '', appName: (all.find(a => a.id === N(r.app)) || {}).name || '', ...harness.stopRead(r.value) })) : [];
     return { answers, failed };
   }
@@ -186,8 +186,8 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   // was asked and did not answer. { picked: Map(version entity → times), failed: Map(app id:model → times) }
   async function standing(me, range = {}) {
     const B = harness.BORN, T = await idsOf(q, [B.failed, B.bestAnswer]), picked = new Map(), failed = new Map();
-    if (T[B.bestAnswer]) for (const r of await mench.links(q, { with: { p: 'intent_out', c: 'p.id' }, type: T[B.bestAnswer], entity_in: me.id, intent_in: mench.NONE, entity_out: mench.NONE, if: '(:x::timestamptz IS NULL OR c.time >= :x) AND (:x2::timestamptz IS NULL OR c.time < :x2)', by: '1', given: { x: range.from || null, x2: range.to || null } }, 'p.creator AS version, count(*)::int AS n')) picked.set(N(r.version), r.n);
-    if (T[B.failed]) for (const r of await mench.links(q, { with: { c: 'id' }, type: T[B.failed], entity_in: me.id, intent_in: mench.NONE, entity_out: mench.NONE, if: `(:x::timestamptz IS NULL OR c.time >= :x) AND (:x2::timestamptz IS NULL OR c.time < :x2) AND NOT (split_part(l.value, ' ', 2) = ANY(:rule_stops))`, by: '1, 2', given: { x: range.from || null, x2: range.to || null, rule_stops: RULE_STOPS } }, `l.num AS app, split_part(l.value, ' ', 1) AS model, count(*)::int AS n`)) failed.set(N(r.app) + ':' + r.model, r.n);
+    if (T[B.bestAnswer]) for (const r of await mench.links(q, { with: { p: 'intent_out', c: 'p.id' }, type: LISTED, entity_out: T[B.bestAnswer], entity_in: me.id, intent_in: mench.NONE, if: '(:x::timestamptz IS NULL OR c.time >= :x) AND (:x2::timestamptz IS NULL OR c.time < :x2)', by: '1', given: { x: range.from || null, x2: range.to || null } }, 'p.creator AS version, count(*)::int AS n')) picked.set(N(r.version), r.n);
+    if (T[B.failed]) for (const r of await mench.links(q, { with: { c: 'id' }, intent_in: mench.NONE, if: saysFor('l', ':list', ':me') + ` AND (:x::timestamptz IS NULL OR c.time >= :x) AND (:x2::timestamptz IS NULL OR c.time < :x2) AND NOT (split_part(l.value, ' ', 2) = ANY(:rule_stops))`, by: '1, 2', given: { list: T[B.failed], me: me.id, x: range.from || null, x2: range.to || null, rule_stops: RULE_STOPS } }, `l.num AS app, split_part(l.value, ' ', 1) AS model, count(*)::int AS n`)) failed.set(N(r.app) + ':' + r.model, r.n);
     // by the handles a page knows them by: a version's entity, or (for a model that never answered) its app and its own name
     const all = await apps(), entities = picked.size ? await mench.entities(q, { id: [...picked.keys()] }, 'id, handle') : [], out = { picked: [], failed: [] };
     for (const [id, n] of picked) { const u = entities.find(x => N(x.id) === id); if (u) out.picked.push({ version: u.handle, n }); }
@@ -202,31 +202,31 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   let pickedAll = { at: 0, by: new Map() };
   async function picksAll() {
     if (Date.now() - pickedAll.at < 60000) return pickedAll.by;
-    const type = (await idsOf(q, [harness.BORN.bestAnswer]))[harness.BORN.bestAnswer], by = new Map();
-    if (type) for (const r of await mench.links(q, { with: { p: 'intent_out' }, type, intent_in: mench.NONE, entity_out: mench.NONE, entity_in: mench.SOME, by: '1' }, 'p.creator AS version, count(*)::int AS n')) by.set(N(r.version), r.n);
+    const list = (await idsOf(q, [harness.BORN.bestAnswer]))[harness.BORN.bestAnswer], by = new Map();
+    if (list) for (const r of await mench.links(q, { with: { p: 'intent_out' }, type: LISTED, entity_out: list, intent_in: mench.NONE, entity_in: mench.SOME, by: '1' }, 'p.creator AS version, count(*)::int AS n')) by.set(N(r.version), r.n);
     pickedAll = { at: Date.now(), by };
     return by;
   }
-  // The answer its asker picks as the best of those their intent was given (@BestAnswer): a link from the member at the
-  // answer. One for each question: picking another moves it, and picking the same again takes it back.
+  // The answer its asker picks as the best of those their intent was given: it stands on the list @BestAnswer (listed.js), put
+  // there by them. One for each question: picking another moves it, and picking the same again takes it back.
   async function pickBest(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const type = (await idsOf(q, [harness.BORN.bestAnswer]))[harness.BORN.bestAnswer];
-    if (!type) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+    const list = (await idsOf(q, [harness.BORN.bestAnswer]))[harness.BORN.bestAnswer];
+    if (!list) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
     if (!picking(me.id, HOUR.picks)) throw new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
     // an answer: an intent by a version of an AI app, that says it was written for this member (the line that names who asked)
     const [a] = await mench.intents(q, { named: String(body.intent || '').replace(/^#/, '').slice(0, 80), if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks)) AND EXISTS (SELECT 1 FROM mench.links lu JOIN mench.entities v ON v.id = lu.entity_in AND ${BORN('v')} LIKE '%versions' JOIN mench.links lv ON lv.entity_out = v.id AND lv.entity_in = ANY(:x::bigint[]) AND lv.type = :include AND lv.intent_in IS NULL AND lv.intent_out IS NULL WHERE lu.entity_out = p.creator AND lu.type = :include AND lu.intent_in IS NULL AND lu.intent_out IS NULL)`, given: { me: me.id, asks: ASKS, x: (await apps()).map(x => x.id), include: INCLUDE } }, 'p.id, p.hashtag');
     if (!a) throw new Say(Sx('SayOnlyTheMemberAnAnswerWasWrittenForPicksItAsT8x20', "Only the {member} an answer was written for picks it as the best"));
     return write(async run => {
-      const has = await mench.links(run, { type, entity_in: me.id, intent_out: a.id, intent_in: mench.NONE, entity_out: mench.NONE }, 'id');
+      const has = await mench.links(run, { type: LISTED, entity_out: list, entity_in: me.id, intent_out: a.id, intent_in: mench.NONE }, 'l.id');
       pickedAll.at = 0;
       if (has.length) { for (const l of has) await add(run, site, me.id, VOID, { voids: N(l.id) }); return { ok: true, intent: a.hashtag, on: false }; }
       // the other answers to the same question that this member picked before: let go, so each question has one
       const others = await run(`SELECT b.id FROM mench.links b JOIN mench.links r1 ON r1.intent_in = b.intent_out AND r1.type = $4 AND r1.entity_in IS NULL AND r1.entity_out IS NULL
           JOIN mench.links r0 ON r0.intent_in = $3 AND r0.type = $4 AND r0.intent_out = r1.intent_out AND r0.entity_in IS NULL AND r0.entity_out IS NULL
-        WHERE b.type = $1 AND b.entity_in = $2 AND b.intent_in IS NULL AND b.entity_out IS NULL AND b.intent_out <> $3`, [type, me.id, a.id, REPLY]);
+        WHERE ${onList('b', '$1')} AND b.entity_in = $2 AND b.intent_in IS NULL AND b.intent_out <> $3`, [list, me.id, a.id, REPLY]);
       for (const l of others) await add(run, site, me.id, VOID, { voids: N(l.id) });
-      await mench.write(run, site.id, me.id, type, { entity_in: me.id, intent_out: a.id });
+      await mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: list, intent_out: a.id });
       return { ok: true, intent: a.hashtag, on: true, moved: others.length };
     });
   }
@@ -254,8 +254,8 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   // What a member paid for and got nothing: a service that had begun and gave no answer, a new model tried, a reading for an AI
   // feature that came back empty (@FailedAnswer, failedAt). It counts toward their budgets as an answer does
   async function nothingBy(me, { from = null, to = null } = {}) {
-    const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (!type) return [];
-    return (await mench.links(q, { with: { c: 'id' }, entity_in: me.id, type, intent_in: mench.NONE, value: { match: ' [0-9]+ [0-9]+ [0-9.-]+$' }, if: '(:from::timestamptz IS NULL OR c.time >= :from) AND (:to::timestamptz IS NULL OR c.time < :to)', given: { from, to } }, 'l.num AS app, l.value, c.time')).map(r => ({ app: N(r.app), at: +new Date(r.time), ...harness.stopRead(r.value) })).filter(x => x.took);
+    const list = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (!list) return [];
+    return (await mench.links(q, { with: { c: 'id' }, value: { match: ' [0-9]+ [0-9]+ [0-9.-]+$' }, intent_in: mench.NONE, if: saysFor('l', ':list', ':me') + ` AND (:from::timestamptz IS NULL OR c.time >= :from) AND (:to::timestamptz IS NULL OR c.time < :to)`, given: { list, me: me.id, from, to } }, 'l.num AS app, l.value, c.time')).map(r => ({ app: N(r.app), at: +new Date(r.time), ...harness.stopRead(r.value) })).filter(x => x.took);
   }
   // What a member's answers cost in the last 24 hours and the last 30 days, in US dollars: the @AICostUSD values on the
   // intents an AI's own entities wrote (a version, a picture or video model, an app) that name the member as the one who
@@ -302,18 +302,18 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     return { caps, spent, which, share, state: share >= 1 ? 'spent' : share >= 0.8 ? 'near' : 'ok' };
   }
   /* ---------- the limits on one AI app and on one model (AI Settings) ----------
-     A member's limit on an app or a model is a link of the type @AIAppBudget or @AIModelBudget from them to it, the most
-     its answers may cost in any 30 days its value, in US dollars (harness.js LIMITS). The newest stands. What each app and
+     A member's limit on an app or a model is what @AIAppBudget or @AIModelBudget says of them (listed.js): its number the app or
+     the model, its value the most its answers may cost in any 30 days, in US dollars (harness.js LIMITS). The newest stands. What each app and
      each model cost is read back from the answers in US dollars, as paidBy reads the whole: by the version or model that
      wrote each answer, and the app that lists it. Kept twenty seconds, and cleared when an answer is written. */
   const eachPaid = new Map();
   async function limitsOf(me) {
-    const B = harness.BORN, t = await idsOf(q, [B.appBudget, B.modelBudget]), out = { apps: new Map(), models: new Map(), types: t };
-    const types = [t[B.appBudget], t[B.modelBudget]].filter(Boolean);
-    if (!me || !types.length) return out;
-    const rows = await mench.links(q, { entity_in: me.id, type: types, entity_out: mench.SOME, alone: true }, 'type, entity_out, value', 'id');
-    for (const r of rows) { const v = Number(String(r.value || '').replace(/[$,\s]/g, '')); const to = N(r.type) === t[B.appBudget] ? out.apps : out.models;
-      if (Number.isFinite(v) && v > 0) to.set(N(r.entity_out), v); else to.delete(N(r.entity_out)); }
+    const B = harness.BORN, t = await idsOf(q, [B.appBudget, B.modelBudget]), out = { apps: new Map(), models: new Map(), fields: t };
+    const fields = [t[B.appBudget], t[B.modelBudget]].filter(Boolean);
+    if (!me || !fields.length) return out;
+    const rows = await mench.links(q, { type: INCLUDE, entity_in: fields, alone: true, entity_out: me.id, num: mench.SOME }, 'l.entity_in AS field, l.num AS of, l.value', 'l.id');
+    for (const r of rows) { const v = Number(String(r.value || '').replace(/[$,\s]/g, '')); const to = N(r.field) === t[B.appBudget] ? out.apps : out.models;
+      if (Number.isFinite(v) && v > 0) to.set(N(r.of), v); else to.delete(N(r.of)); }
     return out;
   }
   async function paidEach(me, f) {
@@ -364,20 +364,20 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     const [u] = await mench.entities(q, { named: String(body && body.to || '').replace(/^@/, '').slice(0, 60) }, 'id, handle, name');
     if (!u) throw new Say(Sx('SayNoSuchEntity', "No such {entity}"));
     const all = await apps(), app = all.find(a => a.id === N(u.id));
-    let type = app ? t[B.appBudget] : 0;
+    let field = app ? t[B.appBudget] : 0;
     if (!app) { const [v] = await q(`SELECT 1 FROM mench.links lv JOIN mench.entities x ON x.id = lv.entity_out AND (${BORN('x')} LIKE '%versions' OR ${BORN('x')} LIKE '%models')
         JOIN mench.links lu ON lu.entity_in = x.id AND lu.entity_out = $2 AND lu.type = $3 AND lu.intent_in IS NULL AND lu.intent_out IS NULL
       WHERE lv.entity_in = ANY($1::bigint[]) AND lv.type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL LIMIT 1`, [all.map(a => a.id), u.id, INCLUDE]);
-      if (v) type = t[B.modelBudget]; }
-    if (!type) throw new Say(Sx('SayALimitIsSetOnAnAIModelOrOneOfItsVersions3okz', "A limit is set on {an AI model} or one of its {versions}"));
+      if (v) field = t[B.modelBudget]; }
+      if (!field) throw new Say(Sx('SayALimitIsSetOnAnAIModelOrOneOfItsVersions3okz', "A limit is set on {an AI model} or one of its {versions}"));
     const typed = String(body.value ?? '').replace(/[$,\s]/g, ''), value = typed === '' ? null : Number(typed);
     if (value !== null && !(Number.isFinite(value) && value > 0 && value < 1e7)) throw new Say(Sx('SayALimitIsAnAmountInUSDollarsSuchAs108xzw', "A limit is an amount in US dollars, such as 10"));
     const kept = value === null ? null : String(Math.round(value * 100) / 100);
     return write(async run => {
-      const had = await mench.links(run, { entity_in: me.id, entity_out: u.id, type, alone: true }, 'id, value', 'id');
+      const had = await mench.links(run, { type: INCLUDE, entity_in: field, alone: true, entity_out: me.id, num: u.id }, 'l.id, l.value', 'l.id');
       if (kept === null ? !had.length : had.length === 1 && String(had[0].value) === kept) return { ok: true, chains: 0, to: u.handle, value: kept };
       for (const l of had) await add(run, site, me.id, VOID, { voids: N(l.id) });
-      if (kept !== null) await mench.write(run, site.id, me.id, type, { entity_in: me.id, entity_out: u.id, value: kept });
+      if (kept !== null) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: field, entity_out: me.id, num: u.id, value: kept });
       return { ok: true, chains: had.length + (kept === null ? 0 : 1), to: u.handle, value: kept };
     });
   }
@@ -398,9 +398,9 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     const ids = [...appIds, ...modelIds], who = ids.length ? await mench.entities(q, { id: ids }, `id, handle, name, coalesce(cover, '') AS cover`) : [];
     const said = (list, caps, spentOf) => list.map(id => { const u = who.find(x => N(x.id) === id); return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover, cap: caps.get(id) || null, spent: Math.round((spentOf.get(id) || 0) * 1e6) / 1e6 } : null; })
       .filter(Boolean).sort((x, y) => (y.cap ? 1 : 0) - (x.cap ? 1 : 0) || y.spent - x.spent || String(x.name).localeCompare(String(y.name)));
-    const T = lim.types, type = async id => id ? (await mench.entities(q, { id }, `handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about`))[0] || null : null;
+    const T = lim.fields, field = async id => id ? (await mench.entities(q, { id }, `handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about`))[0] || null : null;
     return { ok: true, policy: set.policy, fallback: set.fallback, over: set.over, caps: b.caps, spent: { day: Math.round(b.spent.day * 1e6) / 1e6, week: Math.round((b.spent.week || 0) * 1e6) / 1e6, month: Math.round(b.spent.month * 1e6) / 1e6 }, state: b.state, which: b.which,
-      limits: { apps: said(appIds, lim.apps, each.apps), models: said(modelIds, lim.models, each.models), app: await type(T[harness.BORN.appBudget]), model: await type(T[harness.BORN.modelBudget]) },
+      limits: { apps: said(appIds, lim.apps, each.apps), models: said(modelIds, lim.models, each.models), app: await field(T[harness.BORN.appBudget]), model: await field(T[harness.BORN.modelBudget]) },
       alerts: set.alerts,
       profile: await named(at[harness.BORN.profile]), auto: await named(at[harness.BORN.auto]),
       fields: { day: f.dayCap ? { handle: f.dayCap.handle } : null, week: f.weekCap ? { handle: f.weekCap.handle } : null, month: f.monthCap ? { handle: f.monthCap.handle } : null },
@@ -432,11 +432,11 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   // candidates (app id:model id): { by: Map, kind }. For intents of one kind (the first word of the question's hashtag)
   // where the member has picks of that kind, else over all their picks, with kind ''.
   async function picksOf(me, kind) {
-    const type = (await idsOf(q, [harness.BORN.bestAnswer]))[harness.BORN.bestAnswer], none = { by: new Map(), kind: '' };
-    if (!type) return none;
+    const list = (await idsOf(q, [harness.BORN.bestAnswer]))[harness.BORN.bestAnswer], none = { by: new Map(), kind: '' };
+    if (!list) return none;
     const rows = await q(`SELECT a.creator AS version, qp.hashtag FROM mench.links b JOIN mench.intents a ON a.id = b.intent_out JOIN mench.chains c ON c.id = b.id
         LEFT JOIN mench.links r ON r.intent_in = a.id AND r.type = $3 AND r.entity_in IS NULL AND r.entity_out IS NULL LEFT JOIN mench.intents qp ON qp.id = r.intent_out
-      WHERE b.type = $1 AND b.entity_in = $2 AND b.intent_in IS NULL AND b.entity_out IS NULL AND c.time >= now() - interval '180 days'`, [type, me.id, REPLY]);
+      WHERE ${onList('b', '$1')} AND b.entity_in = $2 AND b.intent_in IS NULL AND c.time >= now() - interval '180 days'`, [list, me.id, REPLY]);
     if (!rows.length) return none;
     const idOf = new Map();                                  // a version's entity → the candidate it is
     for (const a of (await apps()).filter(x => x.service)) for (const v of await versions(a)) idOf.set(v.id, a.id + ':' + v.model);

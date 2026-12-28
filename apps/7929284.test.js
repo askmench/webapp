@@ -17,12 +17,11 @@ async function world(url) {
   const entity = (handle, by = 1, name = handle, id) => add(by, ENTITY, { value: '@' + handle + '\n\n' + name, id }), L = {};
   for (const [handle, id, kind] of [['Mention', MENTION, MENTIONS], ['Reply', REPLY, IDEAS]]) { await entity(handle, 1, handle, id); await add(12274, INCLUDE, { in: kind, out: id }); }
   for (const h of ['InventoryItems', 'InventoryReport', 'Listings', 'Workspaces', 'SubTeam', 'ClosedTeams', 'Active']) L[h.toLowerCase()] = await entity(h);
-  await add(12274, INCLUDE, { in: FOLLOWS, out: L.subteam });
   const who = {}; for (const h of ['Ada', 'Bo', 'Cy', 'Di']) { who[h] = { id: await entity(h, 1), handle: h }; await add(who[h].id, INCLUDE, { in: L.active, out: who[h].id }); }
   const at = {}; for (const h of LISTINGS) { at[h] = await entity(h, 1, 'Listing'); await add(1, INCLUDE, { in: L.listings, out: at[h] }); }
   // the space the connection is shared with, and one under it: Ada runs the first, Bo is in it, Cy in the one under it, and Di in neither
   const crew = await entity('Crew', who.Ada.id), team = await entity('Cleaners', who.Ada.id); for (const s of [crew, team]) await add(1, INCLUDE, { in: L.workspaces, out: s });
-  await add(who.Ada.id, L.subteam, { in: crew, out: team }); await add(who.Ada.id, INCLUDE, { in: crew, out: who.Ada.id, value: 'admin' }); await add(who.Ada.id, INCLUDE, { in: crew, out: who.Bo.id, value: 'member' }); await add(who.Ada.id, INCLUDE, { in: team, out: who.Cy.id, value: 'member' });
+  await add(who.Ada.id, INCLUDE, { in: crew, out: team, value: '@' + L.subteam }); await add(who.Ada.id, INCLUDE, { in: crew, out: who.Ada.id, value: 'admin' }); await add(who.Ada.id, INCLUDE, { in: crew, out: who.Bo.id, value: 'member' }); await add(who.Ada.id, INCLUDE, { in: team, out: who.Cy.id, value: 'member' });
   const born = { idsOf: async (_, list) => Object.fromEntries(list.map(h => [h.toLowerCase(), L[h.toLowerCase()] || 0])) }; spaces.use({ q, idsOf: born.idsOf, admins: new Set(), members: async () => [L.active], domains: 0, pulse: async () => '1' });
 
   // who reads the listings, and who changes them; what the PMS says of each

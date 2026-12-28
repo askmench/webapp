@@ -1,0 +1,45 @@
+// @ts-check
+'use strict';
+/* What a link says without a type of its own. What Mench is, in full: https://mench.com/about
+
+   A type of link says how two things are connected, and there are few of them: the ones the ledger was born with, under the four
+   kinds (Follows, Views, Mentions, Ideas). What a link is about is said by an entity it names. So a setting, a state or a note
+   needs an entity and never a type, and whoever renames that entity renames what is said.
+
+     of an entity    it is placed under what is said of it: Include. entity_in what is said (a field, under @PrivateValues where only
+                     its member and administrators read it), entity_out whom it is said of, num a second entity it names or a place,
+                     value the rest. A second entity follows a merge (merge.js, by the list @SaysOfTwo)
+     of an intent    it stands on a list: List Intent, one of the hidden types. entity_out the list, entity_in for whom or for what it
+                     stands there, the intent in intent_in or intent_out (the other one says within which), num and value the rest
+     of two entities  it is the type that says how they are connected, and the value references the entity that says what for: a project under
+                     another is an Include whose value is @SubTeam, a name that comes from another a Follow whose value is @NamedAfter
+     that something  was looked at, by a person, a loop or a job: View Entity and View Intent, hidden too
+
+   What a member does with a press has the type that says it: Follow, Mute, Vote Up, Vote Down, Save, Pin. */
+const { INCLUDE, LISTED_INTENT: LISTED } = require('./ids');
+
+/** `l` puts an intent on the list `list`, as SQL: `l` names a link, `list` is an id, a column or the place of a parameter
+    @param {string} l @param {string | number} list */
+const onList = (l, list) => `${l}.type = ${LISTED} AND ${l}.entity_out = ${list}`;
+/** the same of any of these lists @param {string} l @param {string} lists */
+const onLists = (l, lists) => `${l}.type = ${LISTED} AND ${l}.entity_out = ANY(${lists})`;
+/** `l` says `what` of an entity (its entity_out) @param {string} l @param {string | number} what */
+const saysOf = (l, what) => `${l}.type = ${INCLUDE} AND ${l}.entity_in = ${what} AND ${l}.entity_out IS NOT NULL AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL`;
+/** the same of any of these @param {string} l @param {string} whats */
+const saysAnyOf = (l, whats) => saysOf(l, `ANY(${whats})`);
+/** `l` says `what` for `whom`: at an intent, which stands on that list for them, or of them alone @param {string} l @param {string | number} what @param {string} whom */
+const saysFor = (l, what, whom) => `((${onList(l, what)} AND ${l}.entity_in = ${whom}) OR (${saysOf(l, what)} AND ${l}.entity_out = ${whom}))`;
+/** `l` connects two entities by a type whose value references `what`, a number: the value it has is '@' and that number
+    @param {string} l @param {number} type @param {string | number} what */
+const for$ = (l, type, what) => `${l}.type = ${type} AND ${l}.value = '@' || ${what} AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL`;
+/** does this value only name the entity a link is for? @param {any} value */
+const isRef = value => /^@\d+$/.test(String(value || ''));
+/** `c`, a chain, put an intent on one of the lists `lists`, whatever became of it since: as it is said now, or by a link that had the list as its
+    type and was not written again since (db/types.js) @param {string} c @param {string} lists */
+const wasPut = (c, lists) => `((${onLists(c, lists)}) OR (${c}.type = ANY(${lists}) AND NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = ${c}.id AND v.type = ${LISTED})))`;
+/** the list it put it on @param {string} c */
+const putOn = c => `CASE WHEN ${c}.type = ${LISTED} THEN ${c}.entity_out ELSE ${c}.type END`;
+/** the number by which a link came before or after others, `c` its chain: its own, or that of the link with a type of its own whose place it took
+    (db/types.js) @param {string} c */
+const firstId = c => `coalesce((SELECT o.id FROM mench.chains o WHERE o.id = ${c}.voids AND o.type <> ${c}.type), ${c}.id)`;
+module.exports = { onList, onLists, saysOf, saysAnyOf, saysFor, for$, isRef, wasPut, putOn, firstId };

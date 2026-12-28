@@ -10,7 +10,7 @@
                                       states (@TaskStatus), the one the line is in
                                       A line opens with what was given at the first step of the form, where that is its first column, and otherwise with its title
      @AppButtons #AnIntent Help       what else can be opened from it
-     @AppAdds @todo =@Ann             what each intent written with its form references besides: a task given to somebody, an AI model that answers it, a reply to a workflow
+     @AppAdds @todo +@Ann             what each intent written with its form references besides: a task given to somebody, an AI model that answers it, a reply to a workflow
 
    Its title and its other words stand over the page. Whoever may read it may open the app, and is shown of the list what they may read: the one rule of every intent, and no other. It counts where an
    administrator, the site, or whoever made the app's entity was the last to write it; of several, the newest does.
@@ -35,7 +35,7 @@
 const mench = require('./ledger');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const Mench = require('./engine/mench.js'), spaces = require('./spaces'), zones = require('./zones'), entities = require('./entities'), { clean } = require('./apps/44328'), { inDays } = require('./workflow'), { LEADS, UNDER } = require('./ledgerorder');
-const ID = require('./ids'), { INCLUDE, MENTION, NEXT } = ID, N = Number, low = v => String(v || '').replace(/^[@#]/, '').toLowerCase();
+const ID = require('./ids'), { INCLUDE, MENTION, NEXT, LISTED_INTENT: LISTED } = ID, { onList } = require('./listed'), N = Number, low = v => String(v || '').replace(/^[@#]/, '').toLowerCase();
 const SHOWS = require('./numbers')({ rows: 'LinesOfAnAppShown', picks: 'ChoicesOfAListInAForm' });
 const PARTS = { apppage: 'app', appform: 'form', applists: 'lists', appcolumns: 'columns', appbuttons: 'buttons', appadds: 'adds' };      // what a line says, by the handle its first entity was born with
 const BORN = [...Object.keys(PARTS), 'GenieActivated', 'PMSCheckOutDate', 'RequireMemberApps', 'DueDate', 'StartAfter'];
@@ -157,11 +157,12 @@ module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, 
   // Its columns, each with what it is called and how it is read
   async function columnsOf(d, f, me) {
     const want = d.columns.length ? d.columns : [{ sign: '@', id: ID.CHAIN_CREATOR, words: '' }, { sign: '@', id: ID.CHAIN_TIME, words: '' }], t = await pub.types(q), of$ = sign => want.filter(c => c.sign === sign).map(c => c.id), named = await pub.lookup(q, of$('#').map(id => '#' + id), of$('@')), kids = await entities.lists(q, of$('@')), out = [];
+    const below = [...new Set([...kids.values()].flat().map(x => x.id))], lists = new Set((below.length ? await q(`SELECT x.id FROM unnest($1::bigint[]) AS x(id) WHERE EXISTS (SELECT 1 FROM mench.links l WHERE ${onList('l', 'x.id')} AND l.intent_in IS NOT NULL)`, [below]) : []).map(r => N(r.id)));      // the states among them: lists that intents stand on
     const es = new Map((await mench.entities(q, { id: of$('@') }, "id, coalesce(nullif(name, ''), handle) AS name")).map(u => [N(u.id), u]));
     for (const c of want) {
       const s = c.sign === '#' && f ? f.steps.find(x => x.id === c.id) : null, tag = c.sign === '#' ? named.pn.get(c.id) : '', u = es.get(c.id); if (!s && !tag && !u) continue;      // (what is gone from the ledger is no column any more)
-      const under = (kids.get(c.id) || []).map(x => x.id), how = c.sign === '#' ? (s ? s.kind === 'intro' || s.kind === 'words' ? 'sum' : s.kind === 'pick' ? 'entity' : s.options ? 'choice' : s.kind : 'given') : c.id === ID.CHAIN_TIME ? 'time' : c.id === ID.CHAIN_CREATOR ? 'by' : t.byId.has(c.id) ? 'linked' : under.some(id => t.byId.has(id)) ? 'state' : under.length ? 'entity' : 'said';
-      out.push({ ...c, key: c.sign + c.id, step: s, how, under, name: c.words || (s ? s.title : u ? u.name : tag ? '#' + tag : '') });
+      const under = (kids.get(c.id) || []).map(x => x.id), how = c.sign === '#' ? (s ? s.kind === 'intro' || s.kind === 'words' ? 'sum' : s.kind === 'pick' ? 'entity' : s.options ? 'choice' : s.kind : 'given') : c.id === ID.CHAIN_TIME ? 'time' : c.id === ID.CHAIN_CREATOR ? 'by' : t.byId.has(c.id) ? 'linked' : under.some(id => lists.has(id)) ? 'state' : under.length ? 'entity' : 'said';
+      out.push({ ...c, key: c.sign + c.id, step: s, how, under, states: how === 'state' ? kids.get(c.id) : undefined, name: c.words || (s ? s.title : u ? u.name : tag ? '#' + tag : '') });
     }
     if (!out.length || !out[0].step) out.unshift({ sign: '', id: 0, words: '', key: 'title', step: null, how: 'title', under: [], name: Sx('SayTitle', "Title") });      // a line opens with what was given at the first step of its form, and otherwise with its title
     return out;
@@ -169,23 +170,24 @@ module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, 
   async function linesOf(d, f, me, { before = 0, names = new Map() } = {}) {
     const w = which(d, f, me); if (!w) return { columns: [], rows: [] }; w.given.before = N(before) || 0;
     const found = await mench.intents(q, w, CARD, 'p.id DESC', SHOWS.rows + 1), more = found.length > SHOWS.rows, page = found.slice(0, SHOWS.rows), columns = await columnsOf(d, f, me); if (!page.length) return { columns, rows: [] };
-    const cards = new Map((await present(page)).map(c => [N(c.id), c])), links = new Map(), at$ = await pub.types(q), said = new Map(page.map(p => [N(p.id), givenOf(p.body)])), inside = await pub.lookup(q, [...said.values()].flatMap(m => [...m.values()]), []);
+    const cards = new Map((await present(page)).map(c => [N(c.id), c])), links = new Map(), states = new Map(), at$ = await pub.types(q), said = new Map(page.map(p => [N(p.id), givenOf(p.body)])), inside = await pub.lookup(q, [...said.values()].flatMap(m => [...m.values()]), []);
     for (const m of said.values()) for (const [k, v] of m) m.set(k, pub.named(v, inside));
-    for (const l of await mench.links(q, { intent_in: page.map(p => p.id), entity_out: mench.NONE, type: [...new Set([MENTION, NEXT, ...at$.kinds.find(k => k.key === 'mentions').types.map(x => x.id), ...columns.flatMap(c => c.how === 'state' ? c.under : [])])] }, 'id, intent_in, type, entity_in, intent_out, value', 'id')) { const id = N(l.intent_in); links.set(id, [...(links.get(id) || []), { type: N(l.type), u: N(l.entity_in), p: N(l.intent_out), v: l.intent_out ? said.get(id).get(N(l.intent_out)) || '' : String(l.value || '').trim() }]); }
+    for (const l of await mench.links(q, { intent_in: page.map(p => p.id), entity_out: mench.NONE, type: [...new Set([MENTION, NEXT, ...at$.kinds.find(k => k.key === 'mentions').types.map(x => x.id)])] }, 'id, intent_in, type, entity_in, intent_out, value', 'id')) { const id = N(l.intent_in); links.set(id, [...(links.get(id) || []), { type: N(l.type), u: N(l.entity_in), p: N(l.intent_out), v: l.intent_out ? said.get(id).get(N(l.intent_out)) || '' : String(l.value || '').trim() }]); }
+    const ways = [...new Set(columns.flatMap(c => (c.how === 'state' ? c.under : [])))]; for (const l of ways.length ? await mench.links(q, { type: LISTED, intent_in: page.map(p => p.id), entity_out: ways }, 'intent_in, entity_out', 'id') : []) { const id = N(l.intent_in); states.set(id, [...(states.get(id) || []), N(l.entity_out)]); }
     // (what a step picked is known by the list it stands under, whatever else the line names)
     const lists = [...new Set(columns.filter(c => c.how === 'entity' && c.step).map(c => c.step.list))], all = [...new Set([...links.values()].flat().map(l => l.u).filter(Boolean))], stands = new Set((lists.length && all.length ? await mench.links(q, { entity_in: lists, entity_out: all, type: INCLUDE, alone: true }, 'entity_in, entity_out') : []).map(l => N(l.entity_in) + ':' + N(l.entity_out)));
     const who = new Map((all.length ? await mench.entities(q, { id: all, if: seen('u', me ? me.id : 0) }, "u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name") : []).map(u => [N(u.id), { h: u.handle, t: names.get(u.handle.toLowerCase()) || u.name }])), title = new Map(f ? f.steps.flatMap(s => (s.options || []).map(o => [o.id, o.title])) : []);
-    const cell = (c, L, card) => {
+    const cell = (c, L, card, S) => {
       const people = list => { const x = list.map(id => who.get(id)).filter(Boolean); return x.length ? { t: x.map(u => u.t).join(', '), h: x.length === 1 ? x[0].h : undefined } : null; };
       if (c.how === 'title') return { t: card.title || '#' + card.hashtag }; if (c.how === 'time') return { w: card.time }; if (c.how === 'by') return card.author ? { t: card.author.name || card.author.handle, h: card.author.handle } : null;
       if (c.how === 'entity') return people(L.filter(l => l.u && l.type === MENTION && (c.step ? stands.has(c.step.list + ':' + l.u) : c.under.includes(l.u))).map(l => l.u).slice(0, c.step ? 1 : 20));
-      if (c.how === 'linked') return people(L.filter(l => l.u && l.type === c.id).map(l => l.u)); if (c.how === 'state') { const l = L.filter(x => c.under.includes(x.type)).pop(), is = at$.byId.get(l ? l.type : c.under[0]); return is ? { t: is.name } : null; }      // (a task nobody began yet is Pending: the first of its states)
+      if (c.how === 'linked') return people(L.filter(l => l.u && l.type === c.id).map(l => l.u)); if (c.how === 'state') { const on = S.filter(id => c.under.includes(id)).pop() || c.under[0], is = c.states.find(x => x.id === on); return is ? { t: is.name || is.handle } : null; }      // (a task nobody began yet is Pending: the first of its states)
       if (c.how === 'choice') { const got = c.step.options.map(o => ({ o, l: L.find(l => l.type === NEXT && l.p === o.id) })).filter(x => x.l); return got.length ? { t: got.map(x => x.o.title).join(', '), d: c.step.day && got[0].l.v ? got[0].l.v : undefined } : null; }
       if (c.how === 'sum') { const inside = f.steps.filter(s => ASKED.has(s.kind) && (c.step.kind === 'intro' || s.in.includes(c.id))), got = inside.map(s => [s, L.find(l => l.type === NEXT && l.p === s.id)]).filter(([, l]) => l && l.v), counted = got.filter(([s]) => s.kind === 'number');
         return got.length ? { n: counted.reduce((a, [, l]) => a + (N(l.v) || 0), 0) || undefined, k: counted.length || undefined, also: got.length - counted.length || undefined, tip: got.map(([s, l]) => s.title + ': ' + l.v).join('\n').slice(0, 1200) } : null; }
       const l = L.find(x => (c.sign === '#' ? x.type === NEXT && x.p === c.id : x.u === c.id)); return l ? (l.v ? { t: title.get(N(l.v)) || l.v } : { on: true }) : null;
     };
-    return { columns, rows: page.filter(p => cards.has(N(p.id))).map(p => { const card = cards.get(N(p.id)), L = links.get(N(p.id)) || []; return { id: N(p.id), hashtag: card.hashtag, title: card.title || '#' + card.hashtag, in: (card.limits || []).map(x => x.name || x.handle).filter(Boolean), cells: columns.map(c => cell(c, L, card)) }; }), more: more ? N(page[page.length - 1].id) : undefined };
+    return { columns, rows: page.filter(p => cards.has(N(p.id))).map(p => { const card = cards.get(N(p.id)), L = links.get(N(p.id)) || []; return { id: N(p.id), hashtag: card.hashtag, title: card.title || '#' + card.hashtag, in: (card.limits || []).map(x => x.name || x.handle).filter(Boolean), cells: columns.map(c => cell(c, L, card, states.get(N(p.id)) || [])) }; }), more: more ? N(page[page.length - 1].id) : undefined };
   }
 
   /* ---------- the page ---------- */
