@@ -458,8 +458,6 @@
  "MonthsOfRentShown": 6,
  "LargestRent": 10000000,
  "CharactersAboutALandlord": 4000,
- "MostOfOneSupply": 999,
- "CharactersInACustomOrder": 2000,
  "CharactersInASignature": 120,
  "CharactersOfADrawnSignature": 4400,
  "MinutesAStartMayTake": 10,
@@ -554,5 +552,7 @@
  "MatchesAnHour": 60,
  "DaysOfPaymentsRead": 730,
  "ValuesAStepChanges": 20,
- "RunsOfAWorkflowShown": 3
+ "RunsOfAWorkflowShown": 3,
+ "LinesOfAnAppShown": 100,
+ "ChoicesOfAListInAForm": 500
 }

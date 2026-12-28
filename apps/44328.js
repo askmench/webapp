@@ -204,3 +204,4 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
 
   return { TYPE, ASKS, marksOf: async ids => marksOf(q, ids, await sign()), mine, step };
 };
+module.exports.clean = clean;                                 // what was written in at a step, as the ledger keeps it, or why it cannot be (saidapp.js asks it too)

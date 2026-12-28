@@ -5,9 +5,9 @@ const menucount = require('./menucount');
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 (async () => {
-  const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), screens = require('./apps/6287')({ ai: {} }).SCREENS;
+  const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), apps = require('./apps/6287')({ ai: {} });
   await test('every page of its own says what its number in the left menu is, or that it has none (an app added to the menu has its count worked out)', async () => {
-    const pages = [...screens].filter(([, how]) => how !== 'inside').map(([b]) => b), lines = Object.keys(menucount.KINDS);
+    const pages = apps.drawn().filter(b => apps.howOf(b) !== 'inside'), lines = Object.keys(menucount.KINDS);
     assert.ok(pages.length >= 25 && pages.includes('tasks') && pages.includes('pmsimporter'), 'the pages were not found in apps/6287.js');
     assert.deepStrictEqual(pages.filter(p => !lines.includes(p)), [], 'a page with no line in KINDS (menucount.js): say what its main count is, or null');
   });

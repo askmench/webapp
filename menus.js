@@ -68,8 +68,9 @@ const ROOTS = [...Object.keys(BARS), ...Object.keys(MENUS)], flags = menu => Str
    placed there on the ledger. One question for all of them, and one more for the choices taken out.
      q         asks the database (or the memory)
      idsOf     born.idsOf: the id of an entity by the handle it was born with
-     include   the type that places an entity under another */
-async function tree(q, { idsOf, include }) {
+     include   the type that places an entity under another
+     apps      the apps whose page is said on the ledger (saidapp.js), by the number of their entity: one of them among the tabs of an app has the handle it was born with for a key */
+async function tree(q, { idsOf, include, apps = new Map() }) {
   const ids = await idsOf(q, [...NAMED]), keyOf = new Map(Object.entries(ids).map(([h, id]) => [N(id), h])), idOf = h => N(ids[low(h)]) || 0, some = list => [...list].map(idOf).filter(Boolean);
   const roots = some(ROOTS), stops = [...new Set([...some(STOPS), ...some([...NAMED].filter(h => !OWN.has(h)))])], at = new Map(), out = {};
   // what stands under a menu or an entry of its own is read level by level. An entity the ledger held already and a menu holds
@@ -83,7 +84,7 @@ async function tree(q, { idsOf, include }) {
        WHERE t.depth < ${DEPTH} AND (t.own OR (t.upown AND NOT (t.id = ANY($3::bigint[])))))
     SELECT t.id, t.depth, t.pos, t.path, t.above, t.value, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about
       FROM t JOIN mench.entities u ON u.id = t.id ORDER BY t.depth, t.above, t.pos`, [roots, include, stops, some(OWN)]) : [];
-  const node = (r, up) => { const k = keyOf.get(N(r.id)) || '', typed = k && up && KEYS[up.k] ? KEYS[up.k][k] : undefined, { said, first } = marked(r.value), key = typed === undefined && said && up && VALUED.has(up.k) ? said : typed; return { k, ...(key === undefined ? {} : { key }), ...(first ? { first } : {}), id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: r.about || '', kids: [] }; };
+  const node = (r, up) => { const k = keyOf.get(N(r.id)) || '', typed = k && up && KEYS[up.k] ? KEYS[up.k][k] : undefined, { said, first } = marked(r.value), key = typed !== undefined ? typed : said && up && VALUED.has(up.k) ? said : up ? apps.get(N(r.id)) : undefined; return { k, ...(key === undefined ? {} : { key }), ...(first ? { first } : {}), id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: r.about || '', kids: [] }; };
   for (const r of rows) { const up = at.get(r.above), n = node(r, up); at.set(r.path, n); if (up) up.kids.push(n); else out[n.k] = n; }
   const gone = [];
   for (const m of ROOTS) { const n = out[low(m)]; if (!n || !flags(m).includes('names')) continue; n.off = []; for (const h of Object.keys(KEYS[low(m)])) if (idOf(h) && !n.kids.some(x => x.k === h)) gone.push([n, idOf(h)]); }

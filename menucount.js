@@ -55,7 +55,6 @@ const KINDS = {
   customagents: 'total', // Custom Agents: the agents the member made
   duplicatecontacts: 'total', // Duplicate Contacts: the groups of entities that share an email address or a phone number, still to look over
   domains: 'total',         // Domains: the member's own domains, live or on their way
-  supplyorders: 'total',    // Supply Orders: the orders the member placed
   expenses: 'total',        // Expenses: the ones it opens on, the member's own or everybody's in a space they run
   financials: 'total',      // Financials: that of Reconciliation, which it opens on
   inventory: 'total',       // Inventory: the items kept track of in the listings they read; where they read none, the reports asked of them
@@ -118,7 +117,6 @@ const MEANS = {
   customagents: () => Sx('SayAgentsYouMade', "{Agents} you made"),
   duplicatecontacts: () => Sx('SayGroupsOfEntitiesThatShareAnEmailAddressOrAPh7voa', "Groups of {entities} that share an email address or a phone number, still to look over"),
   domains: () => Sx('SayYourOwnDomainsLiveOrOnTheirWay8f1q', "Your own {domains}, live or on their way"),
-  supplyorders: () => Sx('SaySupplyOrdersYouPlaced', "Supply orders you placed"),
   expenses: () => Sx('SayYourExpensesOrEverybodysWhereYouRunTheSpace7vds', "Your {expenses}, or everybody's where you run the {space}"), financials: () => Sx('SayPastPayoutsThatAreReconciledOf10090kq', "Past payouts that are reconciled, of 100"), reconciliation: () => Sx('SayPastPayoutsThatAreReconciledOf10090kq', "Past payouts that are reconciled, of 100"),
   inventory: () => Sx('SayItemsYouKeepTrackOfInYourListings', "Items you keep track of in your {listings}"),
   directrentals: () => Sx('SayListingsYouLookAfterThatAreRentedFromALandlo61lj', "{Listings} you look after that are rented from a landlord"), pacereport: () => Sx('SayWhatToChangeInThePricesOfYourListings', "What to change in the prices of your {listings}"),
@@ -146,7 +144,7 @@ const DECIMAL = new Set(['channels']);                     // an average, kept t
 const READY = 120, SETTLES = 6000, MINUTE = 60000, LANES = 3, OWN = 4, TOLD = 60;
 
 /* readers: { [key]: async (site, me, ctx) => number | null }, given by the server, which knows where each number lives; `pin` reads the one of the
-   pin ctx.of names ("@handle", "hashtag").
+   pin ctx.of names ("@handle", "hashtag"), and `said` { keys, count } the apps whose page is said on the ledger (saidapp.js): how many each lists.
    pulse: what the ledger's pulse is now (pulse.js).
    Gives { read, mark, wrote, saw, touched, watched }: what a member's page asks (read), when they last did something or something was done about them (mark,
    which an open page hears with the pulse), and what the server tells: that they wrote something here (wrote), that they saw something not everyone may read
@@ -174,7 +172,7 @@ module.exports = (readers, { pulse = () => '', now = () => Date.now(), ready = R
   // `said`: the page holds what each number is in words already. `whole`: whoever asks waits for every number, however long one takes (At Work)
   async function read(site, me, asked, day, { said = false, whole = false } = {}) {
     if (!me) return { counts: {}, means: meansAll() };
-    const want = [...new Set(String(asked || '').toLowerCase().split(',').map(s => s.trim()).filter(k => (KINDS[k] && readers[k]) || (PIN.test(k) && readers.pin)))].slice(0, 120);
+    const lists = readers.said ? readers.said.keys() : [], isSaid = k => !KINDS[k] && lists.includes(k), want = [...new Set(String(asked || '').toLowerCase().split(',').map(s => s.trim()).filter(k => (KINDS[k] && readers[k]) || (PIN.test(k) && readers.pin) || isSaid(k)))].slice(0, 120);
     const m = of(me.id), t = now(); m.used = t; if (pulse() !== beat.v) Object.assign(beat, { v: pulse(), at: beat.v === null ? 0 : t });
     if (m.nums.size > 400) m.nums.clear();
     const nums = want.map(k => { const key = site.id + '|' + (day || '') + '|' + k; let x = m.nums.get(key); if (!x) m.nums.set(key, x = { v: undefined, from: undefined, took: 0, run: null, began: 0 }); return { k, x }; });
@@ -182,7 +180,7 @@ module.exports = (readers, { pulse = () => '', now = () => Date.now(), ready = R
     const queue = nums.filter(({ k, x }) => !x.run && due(m, k, x) <= t).sort((a, b) => a.x.took - b.x.took).map(({ k, x }) => { let done; x.began = t; x.run = new Promise(r => { done = r; }); return async () => { await count(k, x); x.run = null; done(); }; });
     async function count(k, x) {
       const from = now(); let v = null;
-      try { v = await (KINDS[k] ? readers[k](site, me, { day }) : readers.pin(site, me, { of: k.slice(1) })); } catch (e) { v = null; }
+      try { v = await (KINDS[k] ? readers[k](site, me, { day }) : isSaid(k) ? readers.said.count(me, k) : readers.pin(site, me, { of: k.slice(1) })); } catch (e) { v = null; }
       Object.assign(x, { from, took: now() - from, v: Number.isFinite(v) && v >= 0 ? (DECIMAL.has(k) ? Math.round(v * 10) / 10 : Math.round(v)) : null });
     }
     for (let i = 0; i < LANES; i++) (async () => { while (queue.length) await queue.shift()(); })();
@@ -190,7 +188,7 @@ module.exports = (readers, { pulse = () => '', now = () => Date.now(), ready = R
     const all = Promise.all(nums.map(({ x }) => x.run)); let late;
     if (whole) await all; else { await Promise.race([all, new Promise(r => { late = setTimeout(r, ready); })]); clearTimeout(late); }
     const known = nums.filter(({ x }) => x.v !== undefined);
-    return { counts: Object.fromEntries(known.map(({ k, x }) => [k, x.v])), kinds: Object.fromEntries(want.map(k => [k, KINDS[k] || 'total'])), means: said ? undefined : meansAll(),
+    return { counts: Object.fromEntries(known.map(({ k, x }) => [k, x.v])), kinds: Object.fromEntries(want.map(k => [k, KINDS[k] || 'total'])), means: said ? undefined : { ...meansAll(), ...Object.fromEntries(lists.map(k => [k, Sx('SayWhatThisAppListsForYou', "What this {app} lists for you")])) },
       mark: mark(me.id), again: Math.round(Math.max(READY * 2, Math.min(MINUTE, ...nums.map(({ k, x }) => x.run ? (now() - x.began) / 2 : due(m, k, x) - now())))) };
   }
   const mark = id => { const m = members.get(id); return m ? Math.max(m.wrote, m.saw, m.touched) : 0; };

@@ -42,7 +42,7 @@
       const [site, me, legend] = await Promise.all([ask('/site.json'), ask('/api/me'), named || p.l === undefined ? ask('/api/legend?menus=1') : null]);      // (a server that says no mark is asked as before)
       if (mine !== turn) return;
       let frame = false, renamed = false;
-      if (legend && JSON.stringify(legend) !== JSON.stringify(LEDGER)) { LEDGER = legend; menuNumsGot.means = {}; frame = renamed = true; }      // something the page names was renamed on the ledger
+      if (legend && JSON.stringify(legend) !== JSON.stringify(LEDGER)) { LEDGER = legend; saidIn(); menuNumsGot.means = {}; frame = renamed = true; }      // something the page names was renamed on the ledger
       if (site && JSON.stringify(site) !== siteSeen) {         // the site was renamed, or its logo or background changed
         siteSeen = JSON.stringify(site);
         const was = SITE.background;

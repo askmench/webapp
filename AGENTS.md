@@ -153,6 +153,8 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 
 - `leftmenu.js` the left menu: the entities the ledger places under `@LeftMenu`.
 - `mymenu.js` a member's own left menu on a site.
+- `saidapp.js` an app that has no code of its own: an intent on the ledger says what its page shows (`@AppPage`), its form, what it lists, its columns and its buttons. The page draws it with
+  `page/saidapp.js`. Supplies is one. See "Adding a screen (an app)".
 - `pins.js` an app that stands in a left menu with the intent or the entity it opens on: Documents with `#about`, Tasks with one space.
 - `widgets.js` the widgets of the left menu, and the window that edits the menu.
 - `menucount.js` the number beside each entry of the left menu: what it counts, and when it is counted again.
@@ -408,7 +410,12 @@ step, is in `apps/6172865.md`.
 
 ### Adding a screen (an app)
 
-Three things: an entity under `@apps` (laid in `tray.js`), whose description says what the app is, its entry in `APP_VIEWS` (`page/start.js`), and its
+**First see whether it needs code at all.** An app that draws a form and lists what was written with it, or lists the intents that reference something, is said on the ledger and nowhere else: an entity under `@apps`, and an
+intent that references `@AppPage` with that entity on the same line and says the rest on lines of its own (`@AppForm`, `@AppLists`, `@AppColumns`, `@AppButtons`, `@AppAdds`). `saidapp.js` reads it within seconds, and the app has its
+page, its place in Apps and in every menu, and its number. Placed under the tabs of another app, it is one of them. https://mench.com/MakeAnAppWithoutCode says how, and `#ShowTheSuppliesOrdered` is one. What such an
+app cannot do yet is best added to `saidapp.js`, for all of them.
+
+One that does need code is three things: an entity under `@apps` (laid in `tray.js`), whose description says what the app is, its entry in `APP_VIEWS` (`page/start.js`), and its
 handle in `DRAWN` (`apps/6287.js`): what this code has a page or a window for. Whether it is open is the ledger's to say. An app placed under another group of
 `@AppStoreGroups` than Live is closed to everyone, with all it does; one under a superpower is open to whoever was given it (`rights.js`). Only an app with a view, a page
 of its own (`page` in `DRAWN`), can stand in a left menu (`hasView`, `server.js`): a connector, a skill or a loop alone cannot. Then give the app its own files from the first day:

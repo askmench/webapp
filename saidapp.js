@@ -1,0 +1,248 @@
+// An app that has no code of its own: what its page shows is said by an intent on the ledger. What Mench is, in full: https://mench.com/about
+'use strict';
+/* An intent that references @AppPage, with an app on the same line, says what the page of that app shows. Each line of it that opens with one of the entities under @AppPage is a part of the page:
+
+     @AppPage @Supplies               the app: an entity that stands under @apps, which gives the page its name, its picture and its address
+     @AppForm #SupplyOrderForm        a form: a tree of intents, each asking what it references asks. What a member fills in there becomes one intent of theirs
+     @AppLists @Repair                what it lists: the intents that reference this. Left out, it lists what was written with its form
+     @AppColumns #AStep Home, @X      what is said of each line: what was given at a step of the form, what the line says of an entity, who wrote it (@ChainUserCreator) and when (@ChainTime).
+                                      The words after one are what its column is called. What is said of an entity is the value after it; or those under it that the line references; or, of a list of
+                                      states (@TaskStatus), the one the line is in
+                                      A line opens with what was given at the first step of the form, where that is its first column, and otherwise with its title
+     @AppButtons #AnIntent Help       what else can be opened from it
+     @AppAdds @todo =@Ann             what each intent written with its form references besides: a task given to somebody, an AI model that answers it, a reply to a workflow
+
+   Its title and its other words stand over the page. Whoever may read it may open the app, and is shown of the list what they may read: the one rule of every intent, and no other. It counts where an
+   administrator, the site, or whoever made the app's entity was the last to write it; of several, the newest does.
+
+   The form is walked in the order its tree leads, each intent once:
+     the first intent                 its title and its words, over the form
+     @SingleChoice, @MultiChoice      one, or several, of the intents it leads to. Where one of these references @PMSCheckOutDate (the day a stay ends) it is a choice of a day: that one is the day the
+                                      next guest of the home that was picked checks out, any other is today, each by the clock where the home stands
+     a list, with @TextAnswer         an entity that others stand under: one of them is picked. Of @GenieActivated, one of the listings Genie is on for in the space it is for
+     @NumberAnswer, @TextAnswer, @DateAnswer, @URLAnswer      written in
+     anything else                    a heading over what it leads to. Where it is @Required, something of that is filled in
+     @Required                        it is filled in
+
+   What is written, as the member:
+     <the form's title>: <what was picked>
+     @<what was picked>
+     #<an answer chosen> <its day>
+     #<a step> <what was written in>
+     <what @AppAdds says>
+     ;@<the space it is for>, and @OnlyThisSpace: it goes no further than that space (spaces.js)
+   So the page of each step holds everything ever given to it. */
+const mench = require('./ledger');
+const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
+const Mench = require('./engine/mench.js'), spaces = require('./spaces'), zones = require('./zones'), entities = require('./entities'), { clean } = require('./apps/44328'), { inDays } = require('./workflow'), { LEADS, UNDER } = require('./ledgerorder');
+const ID = require('./ids'), { INCLUDE, MENTION, NEXT } = ID, N = Number, low = v => String(v || '').replace(/^[@#]/, '').toLowerCase();
+const SHOWS = require('./numbers')({ rows: 'LinesOfAnAppShown', picks: 'ChoicesOfAListInAForm' });
+const PARTS = { apppage: 'app', appform: 'form', applists: 'lists', appcolumns: 'columns', appbuttons: 'buttons', appadds: 'adds' };      // what a line says, by the handle its first entity was born with
+const BORN = [...Object.keys(PARTS), 'GenieActivated', 'PMSCheckOutDate', 'RequireMemberApps', 'DueDate', 'StartAfter'];
+const ASK = [ID.SINGLE, ID.MULTI, ID.TEXT, ID.NUMBER, ID.DATE, ID.URL, ID.FILE, ID.REQUIRED];      // what a step asks is said by these: none of them is a list to pick from
+const KEPT = 15000;                                          // for how long what an app says of its page is kept before it is read again
+
+/* ---------- pure ---------- */
+// a member's words as they are put into an intent: a sign before a name is kept apart from it, so that none of them is a reference
+const inert = v => String(v || '').replace(/[ \t]+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
+// an intent's words without the lines that only reference (what it asks, where it leads): those the ledger says it references
+const wordsOf = c => { const refs = new Set((c.known || []).map(k => String(k).split(' ')[0].toLowerCase())); return String(c.text || '').split('\n').filter(l => !refs.has(l.trim().split(/\s+/)[0].toLowerCase())).join('\n').trim(); };
+/** What an intent says of an app's page, from its words as the ledger keeps them (references by number): { app, form, lists, columns, buttons, adds, words }, each thing it names { sign, id, mark, words }
+    @param {any} body @param {Map<number, string>} parts an entity's number → what its line says */
+function readPage(body, parts) {
+  const out = { app: 0, form: 0, lists: [], columns: [], buttons: [], adds: [], words: '' }, words = [];
+  for (const ln of Mench.tokenize(String(body || ''))) {
+    const first = ln.segs.find(s => s.ref || (s.text || '').trim()), part = first && first.ref && first.sign === '@' && !first.prefix ? parts.get(N(first.name)) : '';
+    if (!part) { if (ln.segs.some(s => !s.ref && (s.text || '').trim()) || !ln.segs.some(s => s.ref)) words.push(ln.raw); continue; }      // (a line that only references wires the intent)
+    const named = []; for (const s of ln.segs.slice(ln.segs.indexOf(first) + 1)) { if (s.ref) named.push({ sign: s.sign, id: N(s.name), mark: s.prefix || '', words: '' }); else if (named.length) named[named.length - 1].words += s.text; }
+    for (const x of named) x.words = x.words.trim().replace(/[,;·]+$/, '').trim();
+    if (part === 'app') out.app = (named.find(x => x.sign === '@') || {}).id || out.app; else if (part === 'form') out.form = (named.find(x => x.sign === '#') || {}).id || out.form; else out[part].push(...named);
+  }
+  out.words = words.join('\n').trim(); return out;
+}
+/** What was given at each step of a form, from the words of a line as the ledger keeps them: an intent's number → what stands after it, where it opens a line. (An entity keeps what is said of it on its
+    link; after an intent it is only words) @param {any} body */
+function givenOf(body) {
+  const out = new Map(); for (const ln of Mench.tokenize(String(body || ''))) { const s = ln.segs.find(x => x.ref || (x.text || '').trim()); if (s && s.ref && s.sign === '#' && !s.prefix && !out.has(N(s.name))) out.set(N(s.name), ln.raw.slice(s.start + 1 + s.name.length).trim()); }
+  return out;
+}
+/** The tree of a form as its page shows it: the steps in the order a member meets them, each intent once. `kids`: id → the ids it leads to, in order; `cards`: id → { hashtag, title, text }; `asks`: id →
+    { inputs, required }; `picks`: id → the list it picks from; `days`: the ids that stand for the day a stay ends. A step: { id, kind, hashtag, title, text, need, in: the headings it stands under } */
+function shapeOf(root, { kids, cards, asks, picks = new Map(), days = new Set() }) {
+  const steps = [], seen = new Set(), said = id => ({ id: N(id), ...cards.get(id) });
+  const walk = (id, depth, under) => {
+    if (seen.has(id) || !cards.has(id)) return; seen.add(id);
+    const a = asks.get(id) || { inputs: [] }, next = (kids.get(id) || []).filter(k => cards.has(k)), of = { ...said(id), need: a.required || undefined, in: under }, many = a.inputs.includes('multi');
+    const options = depth && !picks.has(id) && (many || a.inputs.includes('single')) ? next.filter(k => !seen.has(k)) : [];
+    if (options.length) {
+      steps.push({ kind: many ? 'several' : 'choice', ...of, day: options.some(k => days.has(k)) || undefined, options: options.map(k => ({ ...said(k), out: days.has(k) || undefined })) });
+      for (const k of options) seen.add(k); for (const k of options) for (const g of kids.get(k) || []) walk(g, depth + 2, under); return;
+    }
+    const kind = !depth ? 'intro' : picks.has(id) ? 'pick' : ['number', 'text', 'date', 'url'].find(k => a.inputs.includes(k)) || 'words'; steps.push({ kind, ...of, ...(kind === 'pick' ? { list: picks.get(id) } : {}) });
+    for (const k of next) walk(k, depth + 1, kind === 'words' ? [...under, N(id)] : under);
+  };
+  walk(String(root), 0, []); return steps;
+}
+const ASKED = new Set(['pick', 'choice', 'several', 'number', 'text', 'date', 'url']);      // the steps something is filled in at
+
+/** @param {any} at what the server hands over: how it reads an intent for somebody (`reads`), writes one as a member (`write`), and says where an app is (`placeOf`) */
+module.exports = ({ q, born, pub, spacesApp, portfolio, present, marksOf, CARD, LIMITS, OPEN, GRANTED, seen = () => 'true', reads, write, placeOf, apps, admins, home, moved = () => {}, tabs = {}, log = () => {} }) => {
+  const { Say, Refuse } = pub;
+  const at = async () => { const ids = await born.idsOf(q, BORN); return Object.fromEntries(BORN.map(h => [low(h), N(ids[low(h)]) || 0])); };
+  /* ---------- the apps that are said on the ledger ---------- */
+  // Read again a few seconds after it was, behind whoever asks: `now` is what is known of them at once, by the handle each app's entity was born with
+  const held = { at: 0, all: new Map(), text: '', run: null }, forms = new Map();
+  async function look(fresh = false) {
+    if (!fresh && Date.now() - held.at < KEPT) return held.all; if (held.run) return held.run;
+    return held.run = (async () => {
+      const t = await at(), parts = new Map(Object.entries(PARTS).map(([h, what]) => [t[h], what])), out = new Map(), hands = new Set([...admins(), home()].map(N));
+      const ids = t.apppage ? (await mench.links(q, { type: MENTION, entity_in: t.apppage, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => N(r.intent_in)) : [];
+      const pages = (ids.length ? await mench.intents(q, { with: { c: 'version' }, id: ids, body: mench.SOME }, 'p.id, p.hashtag, p.body, p.creator, c.creator AS hand', 'p.id DESC') : []).map(r => ({ id: N(r.id), hashtag: r.hashtag, body: String(r.body), creator: N(r.creator), hand: N(r.hand), ...readPage(r.body, parts) })).filter(p => p.app);
+      const found = new Map((pages.length ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: apps, entity_out: [...new Set(pages.map(p => p.app))], type: INCLUDE, alone: true, given: { member: t.requirememberapps } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${born.BORN('u')} AS born,
+        EXISTS (SELECT 1 FROM mench.links x WHERE x.entity_in = :member AND x.entity_out = u.id AND x.type = ${INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS members`) : []).map(u => [N(u.id), { id: N(u.id), born: u.born, handle: u.handle, name: u.name, cover: u.cover, creator: N(u.creator), members: !!u.members }]));
+      const limits = new Map(); for (const l of pages.length ? await mench.links(q, { type: LIMITS, intent_in: pages.map(p => p.id) }, 'intent_in, entity_in, type') : []) limits.set(N(l.intent_in), [...(limits.get(N(l.intent_in)) || []), { id: N(l.entity_in), any: N(l.type) === ID.INCLUDES_ANY }]);
+      const rows = Object.entries(tabs), menus = await born.idsOf(q, rows.map(([, menu]) => menu)), over = new Map((found.size ? await mench.links(q, { entity_in: rows.map(([, m]) => N(menus[low(m)])).filter(Boolean), entity_out: [...found.keys()], type: INCLUDE, alone: true }, 'entity_in, entity_out') : []).map(l => [N(l.entity_out), (rows.find(([, m]) => N(menus[low(m)]) === N(l.entity_in)) || [])[0]]));
+      for (const p of pages) { const app = found.get(p.app), theirs = x => hands.has(x) || x === app.creator || x === app.id; if (app && !out.has(app.born) && theirs(p.creator) && theirs(p.hand)) out.set(app.born, { ...p, app, over: over.get(app.id) || '', limits: limits.get(p.id) || null }); }
+      const text = JSON.stringify([...out].map(([b, d]) => [b, d.over, d.app.handle])); Object.assign(held, { at: Date.now(), all: out }); if (text !== held.text) { const first = !held.text; held.text = text; if (!first) moved(); log('[apps] said on the ledger: ' + ([...out.values()].map(d => '@' + d.app.handle + ' by #' + d.hashtag).join(', ') || 'none')); }
+      return out;
+    })().finally(() => { held.run = null; });
+  }
+  const now = () => { if (Date.now() - held.at >= KEPT) look().catch(() => {}); return held.all; };
+  const changed = id => { for (const [root, f] of forms) if (f.ids.has(N(id))) forms.delete(root); if ([...held.all.values()].some(d => d.id === N(id))) held.at = 0; };      // an intent was written again
+  const bornOf = name => { const h = low(decodeURIComponent(name)); return held.all.has(h) ? h : ([...held.all].find(([, d]) => low(d.app.handle) === h) || [''])[0]; };      // by the handle its entity has today, or the one it was born with
+  const of = async handle => { const all = await look(), h = low(handle); return all.get(h) || [...all.values()].find(d => low(d.app.handle) === h) || null; };
+  // Whoever may read what says the page may open it: its words, or null
+  const opens = async (d, me) => { const body = await reads({ id: d.id, body: d.body, creator: d.creator }, me); return body === null || body === undefined ? null : body; };
+
+  /* ---------- the form ---------- */
+  async function form(d) {
+    if (!d.form) return null; const had = forms.get(d.form); if (had && Date.now() - had.at < KEPT * 2) return had;
+    const kids = new Map(), met = new Set([String(d.form)]), t = await at(); let front = [...met];
+    for (let level = 0; front.length && level < 20 && met.size < 400; level++) {
+      const rows = await mench.links(q, { type: NEXT, intent_in: front, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_in AS parent, l.intent_out AS id', LEADS('l')); front = [];
+      for (const r of rows) { const k = String(r.parent), id = String(r.id); if (!kids.has(k)) kids.set(k, []); if (!kids.get(k).includes(id)) kids.get(k).push(id); if (!met.has(id) && met.size < 400) { met.add(id); front.push(id); } }
+    }
+    const ids = [...met], cards = new Map((await present(await mench.intents(q, { id: ids, body: mench.SOME }, CARD))).map(c => [String(c.id), { hashtag: c.hashtag, title: c.title || '', text: wordsOf(c) }])), marks = await marksOf(ids), picks = new Map(), days = new Set();
+    // what each references besides what it asks: the list it picks from, and the day a stay ends
+    for (const r of await mench.links(q, { type: MENTION, intent_in: ids, entity_in: { not: [...ASK, d.app.id] }, intent_out: mench.NONE, entity_out: mench.NONE, if: `(l.entity_in IN (:out, :genie) OR EXISTS (SELECT 1 FROM mench.links x WHERE x.entity_in = l.entity_in AND x.type = ${INCLUDE} AND x.entity_out IS NOT NULL AND x.intent_in IS NULL AND x.intent_out IS NULL))`, given: { out: t.pmscheckoutdate, genie: t.genieactivated } }, 'intent_in, entity_in', 'l.id')) {
+      const id = String(r.intent_in), e = N(r.entity_in); if (e === t.pmscheckoutdate) days.add(id); else if (((marks.get(id) || {}).inputs || []).some(k => k === 'text' || k === 'single') && !picks.has(id)) picks.set(id, e); }
+    const steps = shapeOf(d.form, { kids, cards, asks: new Map([...marks].map(([id, m]) => [String(id), { inputs: m.inputs || [], required: !!m.required }])), picks, days });
+    const f = { at: Date.now(), root: d.form, ids: new Set(ids.map(N)), steps, homes: steps.some(s => s.kind === 'pick' && s.list === t.genieactivated), genie: t.genieactivated }; forms.set(d.form, f); return f;
+  }
+  // The spaces something written with it can be for: those the member is in; where a home is picked, those whose connections bring one in that Genie is on for; where the page is kept to some, those. `open`: or for everyone
+  async function spacesFor(me, d, f) {
+    const kept = d.limits && d.limits.filter(l => l.any).map(l => l.id), out = []; if (!me) return { list: out, open: false };
+    for (const p of await spacesApp.mine(me)) {
+      if (kept && !kept.includes(N(p.id))) continue; const conns = [...new Set((p.connections || []).flatMap(c => [c.id, ...(c.kin || [])]).map(N))];
+      if (f && f.homes) { if (!conns.length) continue; const has = await portfolio.genieChoices(me, conns); if (has && !(has.rows || []).length) continue; }      // (null while the listings are read: offered meanwhile)
+      out.push({ id: N(p.id), handle: p.handle, name: p.name, cover: p.cover, conns });
+    }
+    return { list: out, open: !d.limits && !(f && f.homes) };
+  }
+  // What each step that picks can pick from: its hashtag → [{ h, t, … }], or null while the listings are still being read
+  async function choices(me, f, p) {
+    const out = new Map(); let checkouts;
+    for (const s of f.steps.filter(x => x.kind === 'pick')) {
+      if (s.list === f.genie) { const all = p ? await portfolio.genieChoices(me, p.conns, { next: true }) : { rows: [] }; out.set(s.hashtag, all && all.rows); if (all) checkouts = all.checkouts; }
+      else out.set(s.hashtag, (await mench.links(q, { with: { u: 'entity_out' }, entity_in: s.list, type: INCLUDE, alone: true, if: seen('u', me ? me.id : 0) }, `u.id, u.handle AS h, coalesce(nullif(u.name, ''), u.handle) AS t`, UNDER('l'), SHOWS.picks)).map(u => ({ id: N(u.id), h: u.h, t: u.t })));
+    }
+    return { of: out, checkouts };
+  }
+
+  /* ---------- what it lists ---------- */
+  const MAY = `(${OPEN.replace('$L', ':lim')} OR p.creator = :me OR ${GRANTED('p', ':me')})`;
+  const which = (d, f, me, more = {}) => { const steps = f ? f.steps.flatMap(s => [...(ASKED.has(s.kind) && !s.options ? [s.id] : []), ...(s.options || []).map(o => o.id)]) : [], by = d.lists.filter(x => x.sign === '@').map(x => x.id); if (!by.length && !steps.length) return null;
+    return { body: mench.SOME, id: { not: [d.id, ...[...held.all.values()].map(x => x.id), ...(f ? f.ids : [])] }, ...more, if: `${MAY} AND ${by.length ? 'EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = :mention AND o.entity_in = ANY(:by::bigint[]) AND o.entity_out IS NULL AND o.intent_out IS NULL)' : 'EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = p.id AND o.type = :next AND o.intent_out = ANY(:steps::bigint[]) AND o.entity_in IS NULL AND o.entity_out IS NULL)'} AND (:before::bigint = 0 OR p.id < :before)`,
+      given: { lim: LIMITS, me: me ? me.id : 0, mention: MENTION, next: NEXT, by, steps, before: 0, ...(more.given || {}) } }; };
+  // Its columns, each with what it is called and how it is read
+  async function columnsOf(d, f, me) {
+    const want = d.columns.length ? d.columns : [{ sign: '@', id: ID.CHAIN_CREATOR, words: '' }, { sign: '@', id: ID.CHAIN_TIME, words: '' }], t = await pub.types(q), of$ = sign => want.filter(c => c.sign === sign).map(c => c.id), named = await pub.lookup(q, of$('#').map(id => '#' + id), of$('@')), kids = await entities.lists(q, of$('@')), out = [];
+    const es = new Map((await mench.entities(q, { id: of$('@') }, "id, coalesce(nullif(name, ''), handle) AS name")).map(u => [N(u.id), u]));
+    for (const c of want) {
+      const s = c.sign === '#' && f ? f.steps.find(x => x.id === c.id) : null, tag = c.sign === '#' ? named.pn.get(c.id) : '', u = es.get(c.id); if (!s && !tag && !u) continue;      // (what is gone from the ledger is no column any more)
+      const under = (kids.get(c.id) || []).map(x => x.id), how = c.sign === '#' ? (s ? s.kind === 'intro' || s.kind === 'words' ? 'sum' : s.kind === 'pick' ? 'entity' : s.options ? 'choice' : s.kind : 'given') : c.id === ID.CHAIN_TIME ? 'time' : c.id === ID.CHAIN_CREATOR ? 'by' : t.byId.has(c.id) ? 'linked' : under.some(id => t.byId.has(id)) ? 'state' : under.length ? 'entity' : 'said';
+      out.push({ ...c, key: c.sign + c.id, step: s, how, under, name: c.words || (s ? s.title : u ? u.name : tag ? '#' + tag : '') });
+    }
+    if (!out.length || !out[0].step) out.unshift({ sign: '', id: 0, words: '', key: 'title', step: null, how: 'title', under: [], name: Sx('SayTitle', "Title") });      // a line opens with what was given at the first step of its form, and otherwise with its title
+    return out;
+  }
+  async function linesOf(d, f, me, { before = 0, names = new Map() } = {}) {
+    const w = which(d, f, me); if (!w) return { columns: [], rows: [] }; w.given.before = N(before) || 0;
+    const found = await mench.intents(q, w, CARD, 'p.id DESC', SHOWS.rows + 1), more = found.length > SHOWS.rows, page = found.slice(0, SHOWS.rows), columns = await columnsOf(d, f, me); if (!page.length) return { columns, rows: [] };
+    const cards = new Map((await present(page)).map(c => [N(c.id), c])), links = new Map(), at$ = await pub.types(q), said = new Map(page.map(p => [N(p.id), givenOf(p.body)])), inside = await pub.lookup(q, [...said.values()].flatMap(m => [...m.values()]), []);
+    for (const m of said.values()) for (const [k, v] of m) m.set(k, pub.named(v, inside));
+    for (const l of await mench.links(q, { intent_in: page.map(p => p.id), entity_out: mench.NONE, type: [...new Set([MENTION, NEXT, ...at$.kinds.find(k => k.key === 'mentions').types.map(x => x.id), ...columns.flatMap(c => c.how === 'state' ? c.under : [])])] }, 'id, intent_in, type, entity_in, intent_out, value', 'id')) { const id = N(l.intent_in); links.set(id, [...(links.get(id) || []), { type: N(l.type), u: N(l.entity_in), p: N(l.intent_out), v: l.intent_out ? said.get(id).get(N(l.intent_out)) || '' : String(l.value || '').trim() }]); }
+    // (what a step picked is known by the list it stands under, whatever else the line names)
+    const lists = [...new Set(columns.filter(c => c.how === 'entity' && c.step).map(c => c.step.list))], all = [...new Set([...links.values()].flat().map(l => l.u).filter(Boolean))], stands = new Set((lists.length && all.length ? await mench.links(q, { entity_in: lists, entity_out: all, type: INCLUDE, alone: true }, 'entity_in, entity_out') : []).map(l => N(l.entity_in) + ':' + N(l.entity_out)));
+    const who = new Map((all.length ? await mench.entities(q, { id: all, if: seen('u', me ? me.id : 0) }, "u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name") : []).map(u => [N(u.id), { h: u.handle, t: names.get(u.handle.toLowerCase()) || u.name }])), title = new Map(f ? f.steps.flatMap(s => (s.options || []).map(o => [o.id, o.title])) : []);
+    const cell = (c, L, card) => {
+      const people = list => { const x = list.map(id => who.get(id)).filter(Boolean); return x.length ? { t: x.map(u => u.t).join(', '), h: x.length === 1 ? x[0].h : undefined } : null; };
+      if (c.how === 'title') return { t: card.title || '#' + card.hashtag }; if (c.how === 'time') return { w: card.time }; if (c.how === 'by') return card.author ? { t: card.author.name || card.author.handle, h: card.author.handle } : null;
+      if (c.how === 'entity') return people(L.filter(l => l.u && l.type === MENTION && (c.step ? stands.has(c.step.list + ':' + l.u) : c.under.includes(l.u))).map(l => l.u).slice(0, c.step ? 1 : 20));
+      if (c.how === 'linked') return people(L.filter(l => l.u && l.type === c.id).map(l => l.u)); if (c.how === 'state') { const l = L.filter(x => c.under.includes(x.type)).pop(), is = at$.byId.get(l ? l.type : c.under[0]); return is ? { t: is.name } : null; }      // (a task nobody began yet is Pending: the first of its states)
+      if (c.how === 'choice') { const got = c.step.options.map(o => ({ o, l: L.find(l => l.type === NEXT && l.p === o.id) })).filter(x => x.l); return got.length ? { t: got.map(x => x.o.title).join(', '), d: c.step.day && got[0].l.v ? got[0].l.v : undefined } : null; }
+      if (c.how === 'sum') { const inside = f.steps.filter(s => ASKED.has(s.kind) && (c.step.kind === 'intro' || s.in.includes(c.id))), got = inside.map(s => [s, L.find(l => l.type === NEXT && l.p === s.id)]).filter(([, l]) => l && l.v), counted = got.filter(([s]) => s.kind === 'number');
+        return got.length ? { n: counted.reduce((a, [, l]) => a + (N(l.v) || 0), 0) || undefined, k: counted.length || undefined, also: got.length - counted.length || undefined, tip: got.map(([s, l]) => s.title + ': ' + l.v).join('\n').slice(0, 1200) } : null; }
+      const l = L.find(x => (c.sign === '#' ? x.type === NEXT && x.p === c.id : x.u === c.id)); return l ? (l.v ? { t: title.get(N(l.v)) || l.v } : { on: true }) : null;
+    };
+    return { columns, rows: page.filter(p => cards.has(N(p.id))).map(p => { const card = cards.get(N(p.id)), L = links.get(N(p.id)) || []; return { id: N(p.id), hashtag: card.hashtag, title: card.title || '#' + card.hashtag, in: (card.limits || []).map(x => x.name || x.handle).filter(Boolean), cells: columns.map(c => cell(c, L, card)) }; }), more: more ? N(page[page.length - 1].id) : undefined };
+  }
+
+  /* ---------- the page ---------- */
+  const shownStep = ({ id, list, in: _, ...s }) => ({ ...s, ...(s.options ? { options: s.options.map(({ id: x, ...o }) => o) } : {}) }), heads = list => list.map(c => ({ key: c.key, name: c.name, how: c.how }));
+  /** GET /api/app/<the app>: its words, its form and what can be picked there, what it lists, and what else it opens @param {any} me @param {string} handle @param {any} query */
+  async function page(me, handle, query = {}) {
+    const d = await of(handle); if (!d) return null; const words = await opens(d, me); if (words === null || (!me && d.app.members)) return me ? { ok: false, locked: true, error: Sx('SayThisAppIsKeptToOthers', "This {app} is kept to others") } : { signin: true };
+    const f = await form(d), { list, open } = await spacesFor(me, d, f), want = low(query.space), p = list.find(x => low(x.handle) === want) || (open && query.space === '' ? null : list[0]) || null, pick = f && me ? await choices(me, f, p) : { of: new Map() };
+    const names = new Map([...pick.of.values()].flat().filter(Boolean).map(x => [low(x.h), x.t]));
+    if (query.before) { const l = await linesOf(d, f, me, { before: query.before, names }); return { ok: true, rows: l.rows, more: l.more }; }
+    const named = await pub.lookup(q, [words, d.words, ...d.buttons.map(b => b.sign + b.id)], []), [title, ...about] = pub.named(d.words, named).split('\n'), lines = await linesOf(d, f, me, { names }), opened = d.buttons.length ? await buttonsOf(d, me) : [];
+    return { ok: true, app: { handle: d.app.handle, name: d.app.name, cover: d.app.cover }, by: d.hashtag, edits: (!!me && [...admins(), d.app.creator].map(N).includes(N(me.id))) || undefined, title: title.trim(), about: about.join('\n').trim(), form: f ? f.steps.map(shownStep) : undefined, mayFill: !!f && !!me && (list.length > 0 || open), spaces: list.map(({ id, conns, ...s }) => s), space: p ? p.handle : '', open,
+      picks: Object.fromEntries([...pick.of].map(([k, all]) => [k, all && all.map(({ id, pid, multi, ...x }) => x)])), checkouts: pick.checkouts, today: zones.dayIn((await zones.now(q)).of(p ? p.id : 0)), columns: heads(lines.columns), rows: lines.rows, more: lines.more, buttons: opened };
+  }
+  async function buttonsOf(d, me) {
+    const out = [], ps = new Map((await mench.intents(q, { id: d.buttons.filter(b => b.sign === '#').map(b => b.id), if: MAY, given: { lim: LIMITS, me: me ? me.id : 0 } }, `p.id, p.hashtag, ${pub.TITLE('p.body')} AS title`)).map(r => [N(r.id), r])), us = new Map((await mench.entities(q, { id: d.buttons.filter(b => b.sign === '@').map(b => b.id) }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, ${born.BORN('u')} AS born`)).map(r => [N(r.id), r]));
+    await pub.titled(q, [...ps.values()]);
+    for (const b of d.buttons) { const p = b.sign === '#' && ps.get(b.id), u = b.sign === '@' && us.get(b.id); if (p) out.push({ name: b.words || p.title || '#' + p.hashtag, href: '/' + p.hashtag }); else if (u) out.push({ name: b.words || u.name, cover: u.cover, href: placeOf(u.born, u.handle) || '/@' + u.handle }); }
+    return out;
+  }
+
+  /** POST /api/app/<the app> { space, given: { a step's hashtag: what was filled in there } }: one intent, written as the member @param {any} site @param {any} me @param {string} handle @param {any} body */
+  async function add(site, me, handle, body = {}) {
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const d = await of(handle), f = d && (await opens(d, me)) !== null ? await form(d) : null; if (!f) throw new Say(Sx('SayThisAppHasNoFormToFillIn', "This {app} has no {form} to fill in"));
+    const { list, open } = await spacesFor(me, d, f), p = list.find(x => low(x.handle) === low(body.space)); if (!p && !(open && !body.space)) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
+    const pick = await choices(me, f, p), given = body.given && typeof body.given === 'object' ? body.given : {}, lines = [], heads = [], filled = new Set(), t = await at(), today = zones.dayIn((await zones.now(q)).of(p ? p.id : 0)); let home = null, first = '';
+    for (const s of f.steps) {
+      if (!ASKED.has(s.kind)) continue; const raw = given[s.hashtag], none = raw === undefined || raw === null || !String(raw).trim() || (s.kind === 'number' && N(raw) === 0);
+      if (none) { if (s.need) throw new Say(Sx('SayIsStillToBeFilledIn0yqa', "{} is still to be filled in", s.title)); continue; } filled.add(s.id);
+      if (s.kind === 'pick') {
+        const all = pick.of.get(s.hashtag); if (!all) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
+        const x = all.find(o => low(o.h) === low(raw)); if (!x) throw new Say(Sx('SayChooseOneFromTheList95u9', "{}: choose one from the list", s.title)); if (s.list === f.genie) home = x; heads.push(x.t); lines.push('@' + x.h);
+      } else if (s.options) {
+        const got = [...new Set((s.kind === 'several' && Array.isArray(raw) ? raw : [raw]).map(low))].map(h => s.options.find(o => low(o.hashtag) === h)); if (got.includes(undefined)) throw new Say(Sx('SayChooseOneOfItsAnswers2a46', "{}: choose one of its answers", s.title));
+        for (const o of got) {
+          let day = s.day ? (home && home.day) || today : '';
+          if (o.out) { if (!home) throw new Say(Sx('SayChooseTheListing', "Choose the {listing}")); if (!pick.checkouts) throw new Say(Sx('SayTheReservationsAreStillBeingReadTryAgainInAM14nv', "The {reservations} are still being read. Try again in a moment"));
+            if (!home.next) throw new Say(Sx('SayNoUpcomingCheckoutIsBookedForThisListingChoo51d9', "No upcoming checkout is booked for this {listing}: choose another day")); day = home.next; }
+          lines.push('#' + o.hashtag + (day ? ' ' + day : ''));
+        }
+      } else {
+        const { v, bad } = clean(s.kind, raw); if (bad) throw new Say(s.title + ': ' + bad); if (s.kind === 'number' && !(N(v) > 0)) throw new Say(Sx('SayANumberAbove08vhz', "{}: a number above 0", s.title));
+        const text = inert(String(v).split('\n').map(x => x.trim()).filter(Boolean).join(' / ')); if (s.kind === 'text' && !first) first = text; lines.push('#' + s.hashtag + ' ' + (s.kind === 'url' ? v : text));
+      }
+    }
+    for (const s of f.steps) if (s.need && s.kind === 'words' && !f.steps.some(x => x.in.includes(s.id) && filled.has(x.id))) throw new Say(Sx('SayFillInAtLeastOneThingUnder6ox6', "Fill in at least one thing under “{}”", s.title));
+    if (!filled.size) throw new Say(Sx('SayNothingIsFilledInYet', "Nothing is filled in yet"));
+    // what it says of every line written with its form: a day as so many days from today
+    const names = await pub.lookup(q, d.adds.map(x => x.sign + x.id), []); for (const x of d.adds) lines.push(x.mark + x.sign + (x.sign === '@' ? (names.un.get(x.id) || {}).handle : names.pn.get(x.id)) + (x.words ? ' ' + ([t.duedate, t.startafter].includes(x.id) ? inDays(x.words, today) : x.words) : ''));
+    const own = d.lists.filter(x => x.sign === '@' && !d.adds.some(y => y.id === x.id)).slice(0, 1), listed = own.length ? await pub.lookup(q, [], own.map(x => x.id)) : null; for (const x of own) lines.push('@' + (listed.un.get(x.id) || {}).handle);      // what it lists, it lists by this
+    const limits = p ? [spaces.held().marks.kept, ';@' + p.handle].filter(Boolean) : [], head = heads.length ? heads.join(', ') : first.slice(0, 120);
+    const done = await write(site, me, [inert(f.steps[0].title + (head ? ': ' + head : '')), '', ...lines, ...limits].join('\n'));
+    log('[apps] member ' + me.id + ' wrote with @' + d.app.handle + ': ' + filled.size + ' filled in' + (p ? ', for space ' + p.id : '')); return { ...done, ok: true, app: d.app.handle };
+  }
+  // The number beside it in a menu: how many it lists for this member
+  async function count(me, handle) { const d = await of(handle); if (!d || !me || (await opens(d, me)) === null) return null; const w = which(d, await form(d), me); return w ? N((await mench.intents(q, w, 'count(*) AS n'))[0].n) : null; }
+  return { look, now, changed, bornOf, of, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, add, count, form };
+};
+Object.assign(module.exports, { PARTS, readPage, shapeOf, givenOf, inert, wordsOf });

@@ -408,7 +408,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
   });
 
   await test('every page this code draws says what it reads, or that it reads nothing', async () => {
-    const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), pages = [...require('./6287')({ ai: {} }).SCREENS].filter(([, how]) => how !== 'inside').map(([b]) => b);
+    const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), apps = require('./6287')({ ai: {} }), pages = apps.drawn().filter(b => apps.howOf(b) !== 'inside');
     const at = src.indexOf('const PAGE_DATA = '), table = src.slice(at, src.indexOf('function healthGet', at)), reads = [...table.matchAll(/([a-z0-9]+): (null|'\/api\/[^']*'|\(\) =>)/g)].map(m => m[1]);
     assert.ok(pages.length >= 30 && pages.includes('testcases'), 'the pages were not found in apps/6287.js');
     assert.deepStrictEqual(pages.filter(p => !reads.includes(p)), [], 'a page with no line in PAGE_DATA');
