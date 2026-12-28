@@ -1,12 +1,12 @@
-  // What each limiting mark asks of a reader, in words, for the reference it stands before: by the type the ledger gives that mark to. An intent's author always reads it.
+  // What each limiting mark asks of a reader, in words, for the reference it stands before: by the type the ledger gives that mark to. An intent's author always reads it, and so do administrators.
   function limitSay(mark, ref) {
     const you = !!ME && ref.toLowerCase() === '@' + ME.handle.toLowerCase(), who = you ? Tx('SayYou3oc4', "you ({})", ref) : ref;
-    const say = { INCLUDES_ANY: Tx('SayLockedToOnlyAndAnyonePlacedUnderCanReadThisW3pmm', "Locked to {}: only {}, and anyone placed under {}, can read this, with its author.", who, (you ? Tx('SayYou8pmq', "you") : ref), (you ? Tx('SayYou8pmq', "you") : ref)),
-      INCLUDES_ALL: Tx('SayLockedOnlyPeoplePlacedUnderEveryEntityThisIn9x2e', "Locked: only people placed under every {entity} this {intent} names with :@, {} among them, can read it, with its author.", ref),
+    const say = { INCLUDES_ANY: Tx('SayLockedToOnlyAnyonePlacedUnderItsAuthorAndAdm1qvy', "Locked to {}: only {}, anyone placed under {}, its author and {administrators} can read this.", who, (you ? Tx('SayYou8pmq', "you") : ref), (you ? Tx('SayYou8pmq', "you") : ref)),
+      INCLUDES_ALL: Tx('SayLockedOnlyPeoplePlacedUnderEveryEntityThisIn8e4w', "Locked: only people placed under every {entity} this {intent} names with :@, {} among them, its author and {administrators} can read it.", ref),
       EXCLUDES_ANY: Tx('SayLockedAgainstNobodyPlacedUnderCanReadThis0098', "Locked against {}: nobody placed under {} can read this.", who, ref),
       EXCLUDES_ALL: Tx('SayLockedNobodyPlacedUnderAllTheEntitiesThisInt57pu', "Locked: nobody placed under all the {entities} this {intent} names with .@, {} among them, can read it.", ref),
-      VIEWED_ANY: Tx('SayLockedToReadersOfOnlyPeopleWhoHaveViewedOrAn0o0p', "Locked to readers of {}: only people who have viewed {}, or another {intent} named with ;#, can read this, with its author.", ref, ref),
-      VIEWED_ALL: Tx('SayLockedOnlyPeopleWhoHaveViewedEveryIntentName8rss', "Locked: only people who have viewed every {intent} named with :#, {} among them, can read this, with its author.", ref),
+      VIEWED_ANY: Tx('SayLockedToReadersOfOnlyPeopleWhoHaveViewedOrAn1r78', "Locked to readers of {}: only people who have viewed {}, or another {intent} named with ;#, its author and {administrators} can read this.", ref, ref),
+      VIEWED_ALL: Tx('SayLockedOnlyPeopleWhoHaveViewedEveryIntentName7666', "Locked: only people who have viewed every {intent} named with :#, {} among them, its author and {administrators} can read this.", ref),
       UNVIEWED_ANY: Tx('SayLockedAgainstReadersOfNobodyWhoHasViewedCanR6grm', "Locked against readers of {}: nobody who has viewed {} can read this.", ref, ref),
       UNVIEWED_ALL: Tx('SayLockedNobodyWhoHasViewedAllTheIntentsNamedWi57tt', "Locked: nobody who has viewed all the {intents} named with .#, {} among them, can read this.", ref) };
     return say[(LEDGER.limits || {})[mark]] || '';
@@ -379,7 +379,7 @@
       + (p.why ? '<div class="ctx why">' + pic('WhyThisPost', 'circle-question') + '<span>' + esc(p.why) + '</span>' + (p.fewer ? '<button type="button" class="linkish" data-fewer="' + esc(p.hashtag) + '">' + esc(W('ShowFewer')) + '</button>' : '') + '</div>' : '')
       + (p.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the entity
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' ' + Hx('SayPinned6pov', "· Pinned") : '') + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div>'
-      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + isSay(p) + titleOf(p, true) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorAndThePeopleItNamesCanRe02r7', "Private: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>' + body.media + pollOf(p) + askedOf(p) + offerOf(p) + quotesOf(p)
+      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + isSay(p) + titleOf(p, true) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorThePeopleItNamesAndAdmin4fb0', "Private: only its author, the people it names and {administrators} can read it.") + '</p>' : body.html) + '</div>' + body.media + pollOf(p) + askedOf(p) + offerOf(p) + quotesOf(p)
       + (bare === true || p.locked ? '' : actsOf(p))
       + '</div></article>';
   }
@@ -389,7 +389,7 @@
   function homeCard(p) {
     const body = rich(p.text, p.known, p.files, 'home'), walk = !!(p.starts && p.counts && p.counts.next), title = p.title || '#' + p.hashtag;
     return '<article class="intent hintent" data-go="/' + esc(p.hashtag) + '"' + (walk ? ' data-start="' + esc(p.hashtag) + '"' : '') + ' tabindex="0" role="link" aria-label="' + esc((walk ? W('start') + ': ' : '') + title) + '">'
-      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + titleOf(p) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorAndThePeopleItNamesCanRe02r7', "Private: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>'
+      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + titleOf(p) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorThePeopleItNamesAndAdmin4fb0', "Private: only its author, the people it names and {administrators} can read it.") + '</p>' : body.html) + '</div>'
       + mediaOf(p, body.media) + (walk ? '<span class="hgo">' + icon('play') + '<span>' + esc(W('start')) + '</span></span>' : '') + '</article>';
   }
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('article.hintent')) { e.preventDefault(); e.target.click(); } });

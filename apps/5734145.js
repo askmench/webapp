@@ -143,7 +143,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const p = await spaces.now(), t = find(p, handle), how = await spaces.of(me);
     if (!t) throw new Say(Sx('SayThatIsNotASpace', "That is not {a space}"));
     if (!how.opens.has(t.id) && !how.runs.has(t.id)) throw new Say(Sx('SayYouDoNotBelongToThatSpace', "You do not belong to that {space}"));
-    const [w] = await mine(me, t.id), all = spaces.everyone(p, t.id), over = spaces.over(p, t.id), who = await named([...all.keys(), ...(w.runs ? over.keys() : []), ...t.others, ...t.asking]), lists = await choices();
+    const [w] = await mine(me, t.id), all = spaces.everyone(p, t.id), over = spaces.over(p, t.id), who = await named([...all.keys(), ...(w.runs ? over.keys() : []), ...t.others, ...t.asking]), lists = w.runs ? await choices() : {};      // what can be chosen for it, for whoever may
     const at = id => shown(p.byId.get(id)), places = id => spaces.placed(p, t.id, id).length || undefined;
     const under = t.kids.map(id => p.byId.get(id)).map(k => ({ ...shown(k), members: spaces.everyone(p, k.id).size, closed: k.closed || undefined }));
     const below = [...all].filter(([id]) => !t.people.has(id) && !over.has(id) && who.has(id)).map(([id, from]) => ({ ...who.get(id), via: at(from), places: places(id) }));

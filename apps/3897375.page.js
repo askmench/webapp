@@ -9,7 +9,7 @@
   // first: whether each task was closed when the page first read it. A task closed since then stays in the list of what
   // is to do, checked and struck through, so a press takes the check back; one taken back stays among the done ones the
   // same way. Loading the page again is what lets them go.
-  const tk = { sel: new Set(), mass: { panel: '', busy: '', found: null, last: '' }, view: '', ws: '', data: null, cur: null, open: '', draft: new Map(), menu: null, pop: null, focusAdd: false, noOpen: false, first: new Map(), add: { text: '', row: '', at: '', who: [], due: '', space: '', priv: false, me: null }, adds: new Map(), side: { open: false, at: '', top: 0, left: 0, sum: new Map() } };      // add: the task being written, its words and what is chosen for it (3897375.page.add.js), and in which list. me: whether it is given to its writer (null: as the list has it). adds: what was chosen in the lists before
+  const tk = { sel: new Set(), mass: { panel: '', busy: '', found: null, last: '' }, view: '', ws: '', data: null, cur: null, open: '', draft: new Map(), menu: null, pop: null, focusAdd: false, noOpen: false, first: new Map(), add: { text: '', row: '', at: '', who: [], due: '', space: '', priv: null, me: null }, adds: new Map(), side: { open: false, at: '', top: 0, left: 0, sum: new Map() } };      // add: the task being written, its words and what is chosen for it (3897375.page.add.js), and in which list. me: whether it is given to its writer, and priv: whether it is kept from everyone else (null: as the list has it). adds: what was chosen in the lists before
   const dayOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   // A task is done when its status is one of the statuses placed under @CompletedTasks (DONE) on the ledger: Finished and
   // Cancelled. Until the ledger lists them, those two.
@@ -68,9 +68,8 @@
       : c && !ICON_CLASS.test(c) && c.length <= 16 && !/[\w<>&\s]/.test(c) ? '<span class="wsi wse" aria-hidden="true">' + esc(c) + '</span>'
       : '<span class="wsi ic">' + (coverIcon(c, 'folder-open') || icon('folder-open')) + '</span>'; };
   const taskHref = tag => appOn('tasks', [tk.ws && '@' + tk.ws, tag], { view: tk.view }), listHref = (ws, view) => appOn('tasks', ws && '@' + ws, { view });      // a task over the list it is opened from: /tasks/@Space/Hashtag
-  // the eye with a slash: an intent or a task kept to its author, and to whoever else it names with ;@
-  // The lock: open by default; shut, it limits what is written to its writer with ;@ and their handle, so only they read it. It
-  // shuts by itself when what is written already carries a limit, and says on hover why and to whom.
+  // The lock: shut, a task is read by its writer, by whoever it names with ;@ and by administrators. It is shut from the start for a
+  // task of a space, which is kept to that space, and open for one in none (3897375.page.add.js). It says on hover who can read it.
   const lockSay = on => on ? Tx('SayLockedOnlyYouAdministratorsAndWhoeverItNames1oc1', "Locked: only you, {administrators} and whoever it names with ;@ can read it. Press to unlock it.") : Tx('SayUnlockedAnyoneCanReadItPressToLockItToYou9lta', "Unlocked: anyone can read it. Press to lock it to you{}.", (ME ? ' (;@' + ME.handle + ')' : ''));
   const privBtn = (attr, on, why) => '<button type="button" class="ins priv" ' + attr + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(why || lockSay(on)) + '" title="' + esc(why || lockSay(on)) + '">' + icon(on ? 'lock' : 'unlock') + '</button>';
   // One field of a task, in the list and in its window alike: a press on it opens what changes it (a list of
@@ -132,7 +131,7 @@
       + '<div class="ta"><textarea class="tin" id="tadd" name="text" rows="1" maxlength="' + longest('message') + '" placeholder="' + Hx('SayAddATask', "Add {a task}") + '" aria-label="' + Hx('SayANewTaskItsTitleOnTheFirstLineThenAnythingEl0wea', "A new {task}: its title on the first line, then anything else about it. _@ gives it to someone, # names {a step}") + '" aria-autocomplete="list" aria-controls="tsug" autocomplete="off"></textarea>'
       + '<ul class="sug" id="tsug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div></div>'
       + '<div class="taddrow" data-taddrow></div>'
-      + '<p class="hint tprivsay" data-tprivsay hidden>' + icon('lock') + ' ' + Hx('SayPrivateReadOnlyByYouThePeopleYouPutOnItAndTh0g2e', "Private: read only by you, the people you put on it and the {members} of its {space}.") + '</p>'
+      + '<p class="hint tprivsay" data-tprivsay hidden></p>'
       + '<p class="err" data-msg role="alert"></p></form>';
   }
   /* The spaces beside the tasks are the tree of Spaces (apps/5734145.page.js): one reading of the ledger, one list, one way to
@@ -323,7 +322,7 @@
       [W('DueDate'), t.set ? fieldCell(t, 'due', late, true) : t.due ? '<span class="' + (late ? 'late' : '') + '">' + when(t.due) + '</span>' : none],
       ...(t.terms || []).map(x => [x.name, '<a class="tterm" href="/@' + esc(x.handle) + '">' + coverIcon(x.cover, 'tag') + '<b>' + esc(termSays(x)) + '</b></a>']),
       ...(t.parents ? [[Tx('SayAStepOf', "{A step} of"), t.parents.map(p => '<a href="' + esc(taskHref(p.hashtag)) + '" data-topen="' + esc(p.hashtag) + '">' + icon('list-check') + esc(p.title || '#' + p.hashtag) + '</a>').join('')]] : []),
-      [Tx('SayWhoReadsIt', "Who reads it"), t.private ? icon('lock') + ' ' + (t.space && new RegExp(';@' + rxSafe(t.space.handle) + '(?![A-Za-z0-9_])', 'i').test(t.text || '') ? Hx('SayKeptToReadByItsPeopleAndThoseOfTheSpacesAbov2qco', "Kept to {}: read by its people and those of the {spaces} above it, and by the people it names", esc(t.space.name)) : Hx('SayPrivateOnlyItsAuthorAndThePeopleItNames7su4', "Private: only its author and the people it names")) : Tx('SayEveryone', "Everyone")]];
+      [Tx('SayWhoReadsIt', "Who reads it"), t.private ? icon('lock') + ' ' + (t.space && new RegExp(';@' + rxSafe(t.space.handle) + '(?![A-Za-z0-9_])', 'i').test(t.text || '') ? Hx('SayKeptToItsPeopleThoseOfTheSpacesAboveItWhoeve9gbd', "Kept to {}: its people, those of the {spaces} above it, whoever it names and {administrators}", esc(t.space.name)) : Hx('SayPrivateOnlyItsAuthorThePeopleItNamesAndAdmin1dhw', "Private: only its author, the people it names and {administrators}")) : Tx('SayEveryone', "Everyone")]];
     const comment = c => '<li class="tcom"><a href="/@' + esc(c.author.handle) + '" aria-label="' + esc(c.author.name) + '">' + avatar(c.author, 's') + '</a><div><div class="who"><b>' + esc(c.author.name || c.author.handle) + '</b><span>@' + esc(c.author.handle) + ' · <a href="/' + esc(c.hashtag) + '">' + ago(c.time) + '</a></span></div>'
       + '<div class="text">' + (() => { const b = rich((c.title ? c.title + '\n' : '') + (c.text || ''), c.known, c.files, 'task'); return b.html + mediaOf({ files: b.media }, b.media); })() + '</div></div></li>';
     // A step. A plain intent has a status here, in this task, set from its own status button as a task's is (there is no check). A

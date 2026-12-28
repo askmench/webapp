@@ -195,7 +195,9 @@
     if (b.matches('[data-padd]') && draft.poll) { draft.poll.options.push(''); redrawIns(); const all = document.querySelectorAll('[data-popt]'); all[all.length - 1].focus(); }
     else if (b.matches('[data-pdrop]') && draft.poll) { draft.poll.options.splice(Number(b.dataset.pdrop), 1); redrawIns(); }
   });
-  const tagLine = () => '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SayHashtag', "{Hashtag}") + '" value="' + esc(draft.hashtag) + '" placeholder="' + Hx('SayChosenFromYourFirstLine0o38', "chosen from your first line") + '"></label><p class="tagsay" id="tagsay" role="status" aria-live="polite"></p>';
+  // what an empty box for the hashtag says it will be: one with a limit on it is named at random, so that its name tells nothing of it
+  const tagNone = shut => shut ? Tx('SayMadeAtRandom0p0c', "made at random") : Tx('SayChosenFromYourFirstLine0o38', "chosen from your first line");
+  const tagLine = () => '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SayHashtag', "{Hashtag}") + '" value="' + esc(draft.hashtag) + '" placeholder="' + esc(tagNone(false)) + '"></label><p class="tagsay" id="tagsay" role="status" aria-live="polite"></p>';
   const pubWord = () => draft.edit ? Tx('SaySave', "Save") : draft.reply && !draft.as ? replyIs() : Tx('SayPublish', "Publish");
   // the hashtag in the box, checked against every hashtag on the ledger while it is typed
   let tagWait = 0, tagTurn = 0;
@@ -204,7 +206,7 @@
     const v = box.value.trim(), mine = ++tagTurn, named = !draft.edit && (box.form.dataset.named === '1');
     clearTimeout(tagWait); out.className = 'tagsay';
     if (btn && named) btn.textContent = pubWord() + (v ? ' #' + v : '');
-    if (!v || (draft.edit && v.toLowerCase() === (draft.tag || '').toLowerCase())) { out.textContent = !v && named ? Tx('SayLeftEmptyTheHashtagIsMadeFromYourWords5mb9', "Left empty, the {hashtag} is made from your words.") : ''; if (btn) btn.disabled = false; return; }
+    if (!v || (draft.edit && v.toLowerCase() === (draft.tag || '').toLowerCase())) { out.textContent = !v && named && !box.form.dataset.shut ? Tx('SayLeftEmptyTheHashtagIsMadeFromYourWords5mb9', "Left empty, the {hashtag} is made from your words.") : ''; if (btn) btn.disabled = false; return; }
     tagWait = setTimeout(async () => {
       let r = null; try { r = await get('/api/names?kind=intents&q=' + encodeURIComponent(v)); } catch (e) { return; }
       if (mine !== tagTurn || !r || !$('tagsay')) return;
@@ -239,7 +241,8 @@
     const box = $('tag'), typed = box.value.trim() && box.value.trim() !== f.dataset.auto;
     if (!typed) { box.value = r.hashtag; draft.hashtag = r.hashtag; f.dataset.auto = r.hashtag; }
     f.dataset.titled = r.hashtag || '';                     // the hashtag its title makes: what a suggestion can be given up for
-    $('tagai').innerHTML = r.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayThisHasALimitOnItOnlyItsAuthorAndThePeopleIt9qyl', "This has a limit on it: only its author and the people its limits name can read what it says, and its {hashtag} is made at random unless you give one. Who it names stays on the {ledger}.") + '</p>' : '';
+    f.dataset.shut = r.limited ? '1' : ''; box.placeholder = tagNone(r.limited);
+    $('tagai').innerHTML = r.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayThisHasALimitOnItItsAuthorAdministratorsAndW6p7k', "This has a limit on it: its author, {administrators} and whoever its limits let in can read what it says, and nobody else. Its {hashtag} is made at random unless you give one. Who it names stays on the {ledger}.") + '</p>' : '';
     f.dataset.named = '1'; $('naming').hidden = false; tagCheck(true);
     msg.textContent = ''; btn.focus(); $('naming').scrollIntoView({ block: 'nearest' });
     if (naming && !r.limited) tagIt(f, naming);

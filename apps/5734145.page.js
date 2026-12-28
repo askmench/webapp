@@ -260,7 +260,7 @@
     ready = () => { spacesDraw(); if (want) spacesShow(want); };
     const runs = spacesList().some(w => w.runs);
     return appHead('Workspaces') + '<div class="ws">' + spacesBox(null) + '<div class="wshead" data-wshead></div><ul class="wsl wstree"></ul><div class="wsawayh" data-wsawayh></div><ul class="wsl wsaways" data-wsaway></ul><div data-wsfoot></div>'
-      + '<p class="hint pad">' + (runs ? Hx('SayDragASpaceOntoAnotherToPutItUnderItOrBetween61qj', "Drag {a space} onto another to put it under it, or between two to sort them, up to {} levels deep. Press its picture to choose several. Whoever is in {a space} opens every {space} under it.", n(wsSeen.deepest || 5)) : Hx('SayWhoRunsASpaceMovesItRenamesItAndAddsSpacesUn0ru6', "Who runs {a space} moves it, renames it and adds {spaces} under it.")) + '</p><div class="tmass wsmass" data-wsmass hidden></div></div>';
+      + '<p class="hint pad">' + (runs ? Hx('SayDragASpaceOntoAnotherToPutItUnderItOrBetween61qj', "Drag {a space} onto another to put it under it, or between two to sort them, up to {} levels deep. Press its picture to choose several. Whoever is in {a space} opens every {space} under it.", n(wsSeen.deepest || 5)) : !spacesList().length ? Hx('SayYouAreInNoSpaceYetTypeANameAboveToStartOneOf185u', "You are in no {space} yet. Type a name above to start one of your own: you run it, and choose who is in it. Or type the name of one there is, and ask to be let in.") : Hx('SayWhoRunsASpaceMovesItRenamesItAndAddsSpacesUn0ru6', "Who runs {a space} moves it, renames it and adds {spaces} under it.")) + '</p><div class="tmass wsmass" data-wsmass hidden></div></div>';
   };
   document.addEventListener('click', e => {
     if (!e.target.closest) return; const on = s => e.target.closest(s);

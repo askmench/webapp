@@ -30,6 +30,11 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
       : w[0] === '#' ? tag === w.slice(1) || new RegExp('(^|[^a-z0-9])' + w + '(?![a-z0-9])').test(text)
       : new RegExp('(^|[^\\p{L}\\p{N}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'u').test(text));
   }
+  // What is left out of For You and of Trending: an intent that references one of the entities under @NotInTheFeed. What the site works by (a skill, a loop, a rule) and what
+  // somebody is to do (a task) are there for whoever looks for them, and tell a reader nothing. Following shows all that somebody writes
+  const leftOut = async () => (await entities.under(q, await born.idOf(q, 'NotInTheFeed'))).map(x => x.id);
+  const TELLS = (p, out) => `NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = ${p}.id AND o.entity_in = ANY(${out}) AND o.entity_out IS NULL AND o.intent_out IS NULL)`;
+  const IS_OPEN = (p, limits) => OPEN.replace(/\bp\.id\b/g, p + '.id').replace('$L', limits);
   const MEANT = `(l.type <> ${social.TYPE.repost} OR l.creator = l.entity_in)`;      // of the pins only a member's own: a repost (social.js)
   let feedPool = { at: 0, rows: null };                         // the intents the feed may show, with their worth: see api.timeline
   const feedOrders = new Map();                                // one reading of For You: its order, kept so the batches that follow agree with the first
@@ -57,14 +62,15 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     if (new Set(rows.map(r => r.intent)).size < 8) rows = await read(false);
     const score = new Map();
     for (const r of rows) score.set(Number(r.intent), (score.get(Number(r.intent)) || 0) + W8.get(Number(r.type)) * Number(r.n));
-    const REPLIES = ANSWERS;
+    const REPLIES = ANSWERS, out = await leftOut();
     // only open intents that stand on their own, as For You shows them
-    const ok = score.size ? await q(`SELECT p.id, p.creator FROM mench.intents p WHERE p.id = ANY($3) AND p.body IS NOT NULL AND ${OPEN.replace('$L', '$1')}
-        AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = p.id AND r.intent_out IS NOT NULL AND r.type = ANY($2))`, [LIMITS, REPLIES, [...score.keys()]]) : [];
+    const ok = score.size ? await q(`SELECT p.id, p.creator FROM mench.intents p WHERE p.id = ANY($3) AND p.body IS NOT NULL AND ${IS_OPEN('p', '$1')} AND ${TELLS('p', '$4')}
+        AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = p.id AND r.intent_out IS NOT NULL AND r.type = ANY($2))`, [LIMITS, REPLIES, [...score.keys()], out]) : [];
     const intents = ok.map(r => ({ id: Number(r.id), by: Number(r.creator), n: score.get(Number(r.id)) })).sort((a, b) => b.n - a.n || b.id - a.id).slice(0, 400);
-    const tags = await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title, count(DISTINCT l.intent_in) AS n FROM mench.chains c JOIN mench.links l ON l.id = c.id JOIN mench.intents p ON p.id = l.intent_out
-        WHERE ${since} AND l.intent_in IS NOT NULL AND l.intent_out IS NOT NULL AND l.entity_out IS NULL AND l.intent_in <> l.intent_out AND ${OPEN.replace('$L', '$1')}
-        GROUP BY 1, 2 HAVING count(DISTINCT l.intent_in) > 1 ORDER BY 3 DESC, 1 LIMIT 8`, [LIMITS]).catch(() => []);
+    // the hashtags referenced most, by intents anybody can read: what somebody wrote for a few does not show in a number either
+    const tags = await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title, count(DISTINCT l.intent_in) AS n FROM mench.chains c JOIN mench.links l ON l.id = c.id JOIN mench.intents p ON p.id = l.intent_out JOIN mench.intents b ON b.id = l.intent_in
+        WHERE ${since} AND l.entity_out IS NULL AND l.intent_in <> l.intent_out AND ${['p', 'b'].map(x => IS_OPEN(x, '$1') + ' AND ' + TELLS(x, '$2')).join(' AND ')}
+        GROUP BY 1, 2 HAVING count(DISTINCT l.intent_in) > 1 ORDER BY 3 DESC, 1 LIMIT 8`, [LIMITS, out]).catch(e => { console.error('[trending] the hashtags were not read: ' + (e && e.message)); return []; });
     const fresh = { at: Date.now(), intents, tags: tags.map(t => ({ hashtag: t.hashtag, title: t.title || '', count: Number(t.n) })) };
     if (trendMemo.size > 50) trendMemo.clear();
     trendMemo.set(site.id, fresh);
@@ -196,7 +202,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
         extract(epoch FROM (SELECT c.time FROM mench.chains c WHERE c.id = p.id)) AS at,
         EXISTS (SELECT 1 FROM mench.links m JOIN mench.entities f ON f.id = m.entity_in WHERE m.intent_in = p.id AND m.type = ${T.mention} AND m.entity_out IS NULL AND m.intent_out IS NULL AND f.cover ~ '^https://') AS media,
         EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = p.id AND m.type = ${T.mention} AND m.entity_in = ${T.startEntity} AND m.entity_out IS NULL AND m.intent_out IS NULL) AS starts
-      FROM mench.intents p WHERE ${ALONE} ORDER BY p.id DESC LIMIT 30000`, [LIMITS, REPLIES])).map(r => {
+      FROM mench.intents p WHERE ${ALONE} AND ${TELLS('p', '$3')} ORDER BY p.id DESC LIMIT 30000`, [LIMITS, REPLIES, await leftOut()])).map(r => {
         const s = r.stats || {}, n = k => N(s[k] || 0), acts = 3 * n(T.agree) + 4 * n(T.save) + 2 * n(T.reply), views = n(T.seen) + n(T.start) + n(T.cont);
         // how much, and how often among those who saw it (steadied, so one like on one view does not win)
         let worth = Math.log1p(acts) + Math.log1p(views) / 5 + 2 * (acts + 1) / (views + 20);

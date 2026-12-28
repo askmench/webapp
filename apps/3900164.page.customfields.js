@@ -59,7 +59,7 @@
         + (editing ? '<div class="pmscfx"><select class="field" data-pmscft aria-label="' + Hx('SayMapTo0ptq', "Map {} to", esc(f.name)) + '"><option value="">' + Hx('SayMapItTo3p8f', "Map it to…") + '</option>'
           + k.choices.filter(u => u.id !== f.entity.id).map(u => '<option value="' + esc(u.handle) + '">' + esc(u.name) + ' · @' + esc(u.handle) + '</option>').join('')
           + '<option value="new">' + Hx('SayAnEntityOfItsOwn0okj', "{An entity} of its own: {}", esc(f.name)) + '</option></select>'
-          + '<button type="button" class="btn small" data-pmscfs="' + esc(f.id) + '">' + Hx('SayMapIt', "Map it") + '</button><button type="button" class="btn small line" data-pmscfc>' + esc(W('CancelEditing')) + '</button>'
+          + '<button type="button" class="btn small" data-pmscfs="' + esc(f.id) + '">' + Hx('SayMapIt', "Map it") + '</button><button type="button" class="btn small line" data-pmscfc>' + Hx('SayCancel', "Cancel") + '</button>'
           + '<small class="dim">' + Hx('SayWhatHoldInItMovesToTheEntityYouChoose1kc9', "What {} hold in it moves to the {entity} you choose.", pmsCfKind(k.born)) + '</small></div>' : '') + '</li>';
     };
     const body = pmsCfWho(r) + '<p class="hint">' + Hx('SayEachCustomFieldOfIsAnEntityOnMenchWhichHolds5xt4', "Each {custom field} of {} is {an entity} on {Mench}, which holds what your {} hold in it. A field of the same name in another {connection} is the same {entity}, until you map it to another.", esc(r.name), pmsCfKind(k.born)) + '</p>'

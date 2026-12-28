@@ -112,7 +112,7 @@
     return d;
   }
   const fl = (id, label, input, hint) => '<label class="fl" for="' + id + '"><span>' + esc(label) + '</span>' + input + (hint ? '<small>' + hint + '</small>' : '') + '</label>';
-  const dlgEnd = (button, bad, plain) => '<p class="err" role="alert" hidden></p><div class="dlgbtns"><button type="button" class="btn line" data-close>' + esc(button ? W('CancelEditing') : W('Back')) + '</button>'
+  const dlgEnd = (button, bad, plain) => '<p class="err" role="alert" hidden></p><div class="dlgbtns"><button type="button" class="btn line" data-close>' + (button ? Hx('SayCancel', "Cancel") : esc(W('Back'))) + '</button>'
     + (button ? '<button type="submit" class="btn' + (bad ? ' bad' : '') + '">' + (plain || '') + esc(button) + '</button>' : '') + '</div>';
   const sayIn = (form, text) => { const p = form.querySelector('.err'); if (p) { p.textContent = text; p.hidden = !text; } };
 

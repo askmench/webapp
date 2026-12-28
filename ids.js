@@ -62,7 +62,7 @@ const WORDS = {
   Skip: ID.SKIP, Required: ID.REQUIRED, TreeMap: ID.TREE_MAP, Youre100Done: 14730, Back: 12991, Save: ID.SAVE, ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: ID.EMAIL,
   Phone: ID.PHONE, Undiscovered: 43010, Subscriber: ID.ENTITY_NOTIFY, intents: ID.INTENT, entities: ID.ENTITY, nodes: ID.NODES, links: ID.LINKS, chainvoid: ID.VOID, memory: 4527, Followings: ID.FOLLOWINGS,
   Followers: ID.FOLLOWERS, Views: ID.VIEWS, Mentions: ID.MENTIONS, Ideas: ID.IDEAS, Follows: ID.FOLLOWS, Quoted: ID.REPLIES, Quotes: ID.REFERENCES, entitycover: 6198, chainvalue: ID.CHAIN_VALUE,
-  chainkey: ID.CHAIN_NUMBER, chainentitytype: ID.CHAIN_TYPE, chainentityinput: ID.CHAIN_UP, chainentityoutput: ID.CHAIN_DOWN, ApplyChanges: 14039, CancelEditing: 40639, EntityAdd: 14421, Updated: 14424,
+  chainkey: ID.CHAIN_NUMBER, chainentitytype: ID.CHAIN_TYPE, chainentityinput: ID.CHAIN_UP, chainentityoutput: ID.CHAIN_DOWN, ApplyChanges: 14039, EntityAdd: 14421, Updated: 14424,
   LinkEntity: 26013, Unlink: ID.UNLINK, DeleteIdea: ID.DELETE_INTENT, EntityDeleted: ID.DELETE_ENTITY, FilterBy: 32599, SortBy: 32598, ExcludesAny: ID.EXCLUDES_ANY, VoteUp: ID.LIKE, Follow: ID.FOLLOW,
   Subscribe: ID.SUBSCRIBE, Mute: ID.MUTE, Block: ID.BLOCK, ReportEntity: ID.REPORT_ENTITY, ReportIntent: ID.REPORT_INTENT, PublicReply: ID.REPLY, CommunityNotes: ID.WARNING
 };

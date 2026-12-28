@@ -46,12 +46,12 @@
     const box = $('plan'), ta = $('ta');
     if (!box || !ta) return;
     const c = $('count'); if (c) c.textContent = ta.value.length > longest('intent') * 0.75 ? n(ta.value.length) + ' / ' + n(longest('intent')) : '';
-    if (!ta.value.trim()) { planSeq++; setsHold(); box.innerHTML = ''; spvEnd(); spvButton(); setsSync(); upPreview([]); $('tag').placeholder = Tx('SayChosenFromYourFirstLine0o38', "chosen from your first line"); lockSeen = []; lockSync(''); return; }
+    if (!ta.value.trim()) { planSeq++; setsHold(); box.innerHTML = ''; spvEnd(); spvButton(); setsSync(); upPreview([]); $('tag').placeholder = tagNone(false); lockSeen = []; lockSync(''); return; }
     const mine = ++planSeq;
     let r; try { r = await post('/api/preview', { text: fullText(ta.value), edit: draft.edit }); } catch (e) { return; }
     if (mine !== planSeq || !$('plan')) return;
     if (!r.ok) { setsHold(); box.innerHTML = '<p class="warn">' + esc(r.error || Tx('SayThePreviewDidNotLoad', "The preview did not load")) + '</p>'; return; }
-    $('tag').placeholder = r.hashtag || Tx('SayChosenFromYourFirstLine0o38', "chosen from your first line");
+    $('tag').placeholder = r.hashtag || tagNone(r.refs.some(x => x.limit));
     lockSeen = r.refs.filter(x => x.limit).map(x => ({ mark: x.prefix + x.sign + x.name, type: x.type, name: x.sign === '@' ? x.title || x.name : '' })); lockSync(ta.value);
     upPreview(r.refs);
     const made = new Set(r.refs.filter(x => x.creates).map(x => x.name.toLowerCase())).size, links = r.refs.length;

@@ -67,6 +67,11 @@ function retitle(lines, title, { dates = [], todo = '' } = {}) {
   const first = lines[0] || '', r = refOf(first), stays = bareRef(first) || (!!r && dates.some(h => h && h.toLowerCase() === r.handle)), now = [title, ...(stays ? lines : lines.slice(1))];
   return !todo || handlesIn(now.join('\n')).has(todo.toLowerCase()) ? now : [...now, '@' + todo];
 }
+// Who reads a task that is written: what its writer chose, true to close it and false to leave it open to everyone; and where nothing was said, what is
+// to be done in a space (`home`) is for that space. Closed, each member and space it names on a line of its own (`names`) is one it is open to
+const SEALS = [';', ':'], closes = (chosen, home) => chosen === undefined || chosen === null ? !!home : !!chosen;
+const sealed = lines => lines.some(l => { const r = refOf(l); return !!r && SEALS.includes(r.mark) && !r.rest; });
+const closed = (lines, names) => lines.map(l => { const r = refOf(l); return r && !r.mark && !r.rest && names(r.handle) ? ';' + l.trim() : l; });
 // The files the ledger holds, in the order they were sent: a walk through a home is read in the order it was photographed,
 // and the ledger answers in an order of its own (a photo's handle is made of its hash)
 const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.toLowerCase(), r.handle])); return sent.map(h => there.get(h.toLowerCase())).filter(Boolean); };
@@ -90,8 +95,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   const isOpen = at => OPEN.replace('$L', at);
   const GIVE = () => given.now.mark;                                  // +@ (Entity Include), as the ledger writes it today
   const MARKS = () => ['', ';', ':', '_', GIVE()[0]];                 // the marks that put a member or a space on an intent: @ ;@ :@ _@ +@
-  const LIMIT_MARKS = () => [';', ':', '_', GIVE()[0]];               // the ones that open a closed intent to whoever they name
-  const SEAL_MARKS = [';', ':'];                                    // and the two of them that close it to everyone else
+  const LIMIT_MARKS = () => [...SEALS, '_', GIVE()[0]];               // the ones that open a closed intent to whoever they name: the two that close it to everyone else, and the two that give it
   // whether a text names an entity anywhere, on a line of its own or among its words
   const namedIn = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[;:_|+]?@' + h.replace(/[.]/g, '[.]') + '(?![A-Za-z0-9_])', 'im').test(text);
   // a member: an entity placed under @ActiveMembers or under another of the states of @NotificationLevel (a member who snoozed their notifications is still one)
@@ -863,8 +867,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   //   @DueDate …      when it is due, and @StartAfter … when it may be started: a day, with an hour if you like
   //   #hashtag        a step. One that nobody has yet is started here, as a task of its own in the same space and
   //                   open to the same people, so a task written with its steps is a tree of tasks from the start
-  //   private         true: every member and space on a line of its own is written ;@, which limits the task to them. One
-  //                   that names nobody that way is limited to its author alone (;@ and their own handle)
+  //   private         true: every member and space on a line of its own is written ;@, which limits the task to them, and it is
+  //                   kept to its space; one that is in no space and names nobody that way is its author's alone. false: everyone
+  //                   can read it. Left out: a task of a space is kept to that space, and one in none is open, as any intent is
   //   mine            true: given to its writer (the Me chip of the page), as a +@ line of its own
   //   under           the hashtag of a task this one is a step of: this task takes its space, its limits and the
   //                   people it is given to, and is added to it as a step. The people that task is given to, and its
@@ -874,7 +879,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!(body.importing && me.admin) && !allowed('made', me.id, MAY.made)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of {tasks} and comments in one hour. Try again a little later"));
     const k = await ready();
-    const priv = !!body.private, mark = priv ? ';@' : '@';
     const fields = new Map((await mench.entities(q, { id: [k.todo, k.due, k.start].filter(Boolean) }, 'id, handle')).map(u => [N(u.id), u.handle]));      // the handles they go by today
     const todoH = fields.get(k.todo) || 'todo', dueH = fields.get(k.due) || 'DueDate', startH = (k.start && fields.get(k.start)) || '';
     const lineFor = h => l => { const r = refOf(l); return !!r && !!h && r.handle === h.toLowerCase(); };
@@ -922,18 +926,19 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // written in. (One named within its words is named, as any entity is: whose it is, is not asked)
     const said = handlesIn(lines.join('\n')), inText = [...said].filter(h => byHandle.has(h)), put = lines.map(refOf).filter(r => r && !r.rest && byHandle.has(r.handle)).map(r => r.handle);
     if (!parent && !body.importing) for (const h of put) if (!usable(byHandle.get(h))) throw new Say(Sx('SayIsNotASpaceOfYours6fn0', "@{} is not {a space} of yours", (byHandle.get(h).handle)));
+    let home = inText.map(h => byHandle.get(h)).find(usable);
     if (!inText.length && body.space) {
-      const w = byHandle.get(handleOf(body.space).toLowerCase());
-      if (!usable(w)) throw new Say(Sx('SayIsNotASpaceOfYours6fn0', "@{} is not {a space} of yours", handleOf(body.space)));
-      add(mark + w.handle);
+      home = byHandle.get(handleOf(body.space).toLowerCase());
+      if (!usable(home)) throw new Say(Sx('SayIsNotASpaceOfYours6fn0', "@{} is not {a space} of yours", handleOf(body.space)));
+      add('@' + home.handle);
     }
-    if (priv) {
-      const refs = lines.map(refOf), plain = r => !!r && r.mark === '' && !r.rest, asked = [...new Set(refs.filter(plain).map(r => r.handle))];
+    // who reads it (a step reads as the task it is under). One that names nobody it is open to is kept to its space, or is its author's
+    // alone. (Their own ;@ line gives the task to nobody: it is given to the members it names with _@.)
+    if (closes(body.private, !parent && !body.importing && home)) {
+      const asked = [...new Set(lines.map(refOf).filter(r => r && !r.mark && !r.rest).map(r => r.handle))];
       const members = new Set(asked.length ? (await mench.entities(q, { named: asked, if: MEMBER }, 'lower(u.handle) AS h')).map(r => r.h) : []);
-      lines = lines.map((l, i) => plain(refs[i]) && (members.has(refs[i].handle) || byHandle.has(refs[i].handle)) ? ';' + l.trim() : l);
-      // limited by whatever it names with a limit. One that names nothing that way is its author's alone. (Their own ;@
-      // line gives the task to nobody: it is given to the members it names with _@.)
-      if (!lines.some(l => { const r = refOf(l); return !!r && SEAL_MARKS.includes(r.mark) && !r.rest; })) add(';@' + me.handle);
+      lines = closed(lines, h => members.has(h) || byHandle.has(h));
+      if (!sealed(lines)) add(';@' + (home || me).handle);
     }
     const text = lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
     await social.guard(me, text);
@@ -1092,7 +1097,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         if (still && still !== want) throw new Say(Sx('SayIsNamedInTheWordsOfTheTaskItselfOpenEditToTa8x7j', "@{} is named in the words of the {task} itself. Open {[Edit]} to take it out", (byHandle.get(still).handle)));
         if (w && !named(lines.join('\n'), want)) lines.push(mark + w.handle);
         // a private task stays private when the space that limited it goes: to its author, until it is opened to others again
-        if (stand.priv && !lines.some(l => { const r = refOf(l); return !!r && SEAL_MARKS.includes(r.mark) && !r.rest; })) { const [au] = await mench.entities(q, { id: intent.creator }, 'handle'); if (au) lines.push(';@' + au.handle); }
+        if (stand.priv && !sealed(lines)) { const [au] = await mench.entities(q, { id: intent.creator }, 'handle'); if (au) lines.push(';@' + au.handle); }
       }
       if (body.title !== undefined) {
         const title = oneLine(body.title, 12000);
@@ -1167,7 +1172,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       if (still) throw new Say(Sx('SayIsNamedInTheWordsOfTheTaskItselfOpenEditToTa1pa2', "@{} is named in the words of the {task} itself. Open {[Edit]} to take them out", still));
       for (const f of found) if (!givenIn(lines.join('\n'), f.handle.toLowerCase())) lines.push((N(f.id) === N(intent.creator) || plainly.has(f.handle.toLowerCase()) ? GIVE() : '_@') + f.handle);
       // a private task stays private when a line that limited it goes: to its author, who reads it anyway
-      if (stand.priv && !lines.some(l => { const r = refOf(l); return !!r && SEAL_MARKS.includes(r.mark) && !r.rest; })) { const [au] = await mench.entities(run, { id: intent.creator }, 'handle'); if (au) lines.push(';@' + au.handle); }
+      if (stand.priv && !sealed(lines)) { const [au] = await mench.entities(run, { id: intent.creator }, 'handle'); if (au) lines.push(';@' + au.handle); }
       const text = pub.clean(lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, ''));
       await social.guard(me, text, intent.id);
       const done = await pub.writeOne(run, { site, me, text, edit: N(intent.id), trusted: true });      // who may make this change was settled above
@@ -1312,4 +1317,4 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 const rightsOf = (s, me, sup = false) => { const boss = !!me.admin && !s.priv, leads = !!s.leads, own = s.forMe || boss || (!s.who.length && (s.mine || s.circle));
   return { state: s.forMe || leads, time: s.forMe, set: !s.kept && (s.forMe || s.mine || boss || leads), edit: !s.kept && (s.mine || s.admin || boss), give: own || leads || !!sup, group: !own && (leads || !!sup),
     pick: !s.who.length && (s.circle || boss), shelve: s.forMe || s.mine || boss }; };
-Object.assign(module.exports, { asSent, retitle, rightsOf });
+Object.assign(module.exports, { asSent, retitle, rightsOf, closes, closed, sealed });
