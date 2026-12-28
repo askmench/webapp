@@ -62,5 +62,5 @@
     "CountAIModels": { "name": "AI models listed and ranked", "apps": "AllModels" },
     "CountBackgroundJobs": { "name": "Background jobs the server runs by itself", "apps": "BackgroundView" }
   },
-  "AppsWithoutANumber": "HostReports WhoToFollow moderation history stats API feed AIUsage FirstSteps fork Context SourceDuplicates login logout"
+  "AppsWithoutANumber": "HostReports WhoToFollow moderation history stats API feed AIUsage FirstSteps fork Context SourceDuplicates login logout GenieHome"
 }

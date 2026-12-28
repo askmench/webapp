@@ -63,7 +63,7 @@ module.exports = ({ q, read, shelf, models, percent, esc = s => String(s) }) => 
   async function connects(/** @type {string[]} */ first) {
     const [{ groups, list, open }, ai] = await Promise.all([shelf(), models()]), of = groups.find(g => g.models), place = (/** @type {string} */ h) => { const i = first.indexOf(low(h)); return i < 0 ? first.length + groups.findIndex(g => g.handle === h) : i; };
     const all = [...list.filter(p => !of || p.group !== of.handle), ...ai.filter(m => m.works !== false).map(m => ({ ...m, group: of ? of.handle : '' }))].map((p, i) => ({ p, i })).sort((a, b) => place(a.p.group) - place(b.p.group) || a.i - b.i).map(x => x.p);
-    return { open: open || undefined, groups: groups.filter(g => all.some(p => p.group === g.handle)).sort((a, b) => place(a.handle) - place(b.handle)).map(g => [g.handle, g.name]), list: all.map(p => [p.handle, p.name, p.cover || '', p.group, p.about || '']) };
+    return { open: open || undefined, groups: groups.filter(g => all.some(p => p.group === g.handle)).sort((a, b) => place(a.handle) - place(b.handle)).map(g => [g.handle, g.name]), list: all.map(p => ({ handle: p.handle, name: p.name, cover: p.cover || '', group: p.group, about: p.about || '' })) };
   }
   /** GET /api/geniehome @param {any} site */
   async function page(site) {
