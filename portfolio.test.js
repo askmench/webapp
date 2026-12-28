@@ -57,7 +57,7 @@ function make() {
   });
   // What two connections brought in, as links of a stand-in ledger: the questions the store asks of it are answered from the list
   function ledger(more = () => {}) {
-    const F = { Nickname: 301, CheckInDate: 302, CheckOutDate: 303, GuestName: 304, OwnerRevenue: 305, Active: 306, Listed: 307, CalendarBlocks: 308, Currency: 309, Street: 310, Timezone: 311, Subtotal: 312, TotalTaxes: 313, CleaningFare: 314, PlannedArrival: 315, PlannedDeparture: 316, BalanceDue: 317, FullyPaid: 318 }, C = { ListingTags: 401, ReservationStatus: 402, ListingType: 403 }, GENIE = 500, SAME = 600, PRICE = 601, CALENDAR = 602, INC = 4230;
+    const F = { Nickname: 301, CheckInDate: 302, CheckOutDate: 303, GuestName: 304, OwnerRevenue: 305, Active: 306, Listed: 307, CalendarBlocks: 308, Currency: 309, Street: 310, Timezone: 311, Subtotal: 312, TotalTaxes: 313, CleaningFare: 314, PlannedArrival: 315, PlannedDeparture: 316, BalanceDue: 317, FullyPaid: 318, Title: 319, Picture: 320 }, C = { ListingTags: 401, ReservationStatus: 402, ListingType: 403 }, GENIE = 500, SAME = 600, PRICE = 601, CALENDAR = 602, INC = 4230;
     const names = { 411: 'Zone: VA', 412: 'Sea view', 421: 'Confirmed', 422: 'Canceled', 431: 'Multi-Unit', 432: 'Sub-Unit' }, links = [], handle = id => 'S' + String(id).padStart(14, '0');
     const link = (a, b, more = {}) => links.push({ id: 1000 + links.length, type: INC, entity_in: a, entity_out: b, creator: 11, num: null, value: null, ...more });
     for (const [c, os] of [[401, [411, 412]], [402, [421, 422]], [403, [431, 432]]]) for (const o of os) link(c, o, { creator: 1 });
@@ -118,6 +118,7 @@ function make() {
     const off = world([], [101]); assert.deepStrictEqual((await see(off, { kind: 'Guests', views: '' }))[1], [802], 'a listing turned off takes its guests with it, and not the ones of another');
     const g = async (p, id) => (await p.person(ME, 'S' + String(id).padStart(14, '0'))).person.g; assert.deepStrictEqual([await g(two, 801), await g(off, 801), await g(off, 802), await g(two, 703)], ['auto', 'away', 'auto', 'off']);
     assert.strictEqual((await off.genieFacts(ME, { reservation: 'S' + String(201).padStart(14, '0') })).listing.live, false, 'and Genie AI does not answer them');
+    const stay = await ledger(({ put, link }) => { put('Guests', 801, 'g1', {}); link(801, 201); put('Listings', 108, 'pBay', { Nickname: 'VA2-Bay', Title: 'Bright suite by the bay', Picture: '/f/bay.jpg', Active: 'yes' }); put('Reservations', 207, 'b207', { CheckInDate: '2026-12-24', CheckOutDate: '2026-12-30' }, [108, 421]); link(801, 207); }).genieFacts(ME, { reservation: 'S' + String(207).padStart(14, '0') }); assert.deepStrictEqual([stay.listing.t, stay.listing.title, stay.listing.photo, stay.stay.who], ['VA2-Bay', 'Bright suite by the bay', '/f/bay.jpg', 801], 'and the page of a stay is told whose it is, and the home by the name guests know');
   });
   await test('Arbitrage is given the listings a member may change, and each confirmed stay by its check-in, on the room it is in before its house', async () => {
     const p = ledger(), got = await p.payouts(ME, [500], { from: '2026-12-01', to: '2026-12-31' }), by = id => got.listings.find(l => l.id === id);
@@ -131,7 +132,7 @@ function make() {
     const got = await p.ahead(ME, { day: '2026-12-28' }), count = who => p.counts(who, 'reservations', { day: '2026-12-28' }), codes = got.stays.map(s => s.guest).sort();
     assert.deepStrictEqual([codes, got.any, got.today], [['Guest 201', 'Guest 203', 'Guest 302'], true, '2026-12-28'], 'not one that leaves today, that was cancelled, or of a listing Genie is not on for, nor one of a space they do not run');
     assert.strictEqual(await count(ME), 4, 'which they read and do not run: Reservations counts it'); assert.strictEqual((await p.ahead({ id: 9 }, { day: '2026-12-28' })).stays.length, await count({ id: 9 }), 'whoever runs all of them has the same number in both');
-    const s = got.stays.find(x => x.guest === 'Guest 302'); assert.deepStrictEqual([Math.round(s.total * 100), s.owner, s.cleaning, s.taxes, s.cur, s.listing.t], [174234, 1248.37, 89, 272.01, 'CAD', 'Home, family'], 'in the currency of its listing where it says none'); assert.strictEqual((await p.ahead({ id: 77 }, {})).any, false);
+    const s = got.stays.find(x => x.guest === 'Guest 302'); assert.deepStrictEqual([Math.round(s.total * 100), s.owner, s.cleaning, s.taxes, s.cur, s.listing.t], [174234, 1248.37, 89, 272.01, 'CAD', 'Home, family'], 'in the currency of its listing where it says none'); assert.strictEqual(s.who, 0, 'and no guest where its PMS names none'); assert.strictEqual((await p.ahead({ id: 77 }, {})).any, false);
   });
   await test('Mappings is given what ties two listings, each by what the value of an Include link says, with who wrote it', async () => {
     const p = ledger(), got = await p.linked(ME), says = got.links.map(l => [l.kind, l.a, l.b, l.by]);

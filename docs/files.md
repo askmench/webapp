@@ -99,7 +99,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `forms.js` the forms of the apps, each a tree of intents: what a form asks, for the page of its app and for whoever walks it on Mench, how what was filled in is sent to the app, and the list of them all
   (`/api/forms`). What an app with code of its own sends is said in `apps/<id>.forms.js`.
 - `saidapp.js` an app that has no code of its own: an intent on the ledger says what its page shows (`@AppPage`), its form, what it lists, its columns and its buttons. The page draws it with
-  `page/saidapp.js`. Supplies and Fix are two. It also gives what waits for a home's next checkout its day (`@JobNextCheckouts`). How: `#AddAnAppToMench`.
+  `page/saidapp.js`. Supplies and Fix are two. It also gives what waits for a home's next checkout its day (`@JobNextCheckouts`), and writes what a guest reports as the guest (`report`). How: `#AddAnAppToMench`.
 - `pins.js` what an intent or an entity in a left menu opens on: its own page, or an app (Documents with `#about`, Tasks with one space).
 - `menucount.js` the number beside each entry of the left menu: what each app's counts, as the ledger says it (`@MenuNumbers`), and when it is counted again. How each is
   counted is `menuCount` in `server.js`. How: `#AddAnAppToMench`.

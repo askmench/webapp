@@ -15,7 +15,8 @@ const SILENT = {
   'apps/3900252.ratingsread.js': 'a loop\'s reading of reviews', 'apps/7763693.js': 'the first intent of a site, and the word to its owner', 'apps/3904955.journeys.js': 'a trial, taken back at once',
   'apps/7694820.js': 'parts of a file kept as knowledge', 'apps/7694820.step.js': 'the same, kept up to date', 'apps/7694841.js': 'lines an outside app proposed, kept to their member', 'apps/7694844.js': 'an answer shared as it stands',
   'apps/7694817.js': 'what was read of a text, kept to its member', 'apps/7722704.snap.js': 'ideas kept from a page of the web', 'apps/7722704.story.js': 'the same, of several pages', 'apps/7723776.js': 'an intent pinned into a context: no name is added',
-  'apps/7704290.js': 'a skill: it names what it is about, and asks nobody', 'apps/5733853.js': 'an invoice', 'apps/43758.js': 'an invoice', 'apps/7687070.js': 'a payroll\'s own intent, and the skill it is made by', 'apps/7687070.items.js': 'an amount a payroll pays or takes off: whoever approves it has it among their tasks'
+  'apps/7704290.js': 'a skill: it names what it is about, and asks nobody', 'apps/5733853.js': 'an invoice', 'apps/43758.js': 'an invoice', 'apps/7687070.js': 'a payroll\'s own intent, and the skill it is made by', 'apps/7687070.items.js': 'an amount a payroll pays or takes off: whoever approves it has it among their tasks',
+  'apps/7966811.js': 'what somebody answers on the page of a stay: its guest reads it there, and it names nobody'
 };
 // Who asks an AI, or sends an email, besides the works of server.js
 const ASKS = { 'server.js': 1, 'ai.js': 1, 'apps/3904406.run.js': 'a loop at its time asks the models it names', 'apps/5707369.a2aout.js': 'it is how an agent is asked' };

@@ -35,27 +35,22 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // Genie Scorecard (apps/7970735.js): what is said of what Genie AI did, how far back it looks, when a topic is ready to go out alone, and what became of an answer
-    { handle: 'ScorecardMenus', name: 'Genie Scorecard menus', cover: 'far fa-list-tree', named: 'GenieScorecard', under: [['Menus', 43]], bio: 'Every menu, filter, column and name that {Genie Scorecard} shows as a list of {entities}. Each says the names of the {entities} under it, in the order of its {followers}.' },
-    { handle: 'ScorecardDays', name: 'How far back the scorecard looks', cover: 'far fa-calendar-range', under: [['ScorecardMenus', 1]], bio: 'How far back {Genie Scorecard} may look, each entry so many days, as its link says.' },
-    { handle: 'ScorecardFigures', name: 'What the scorecard says', cover: 'far fa-table-columns', under: [['ScorecardMenus', 2]], bio: 'What {Genie Scorecard} says of what {Genie AI} did, all of it together and topic by topic, in this order.' },
-    { handle: 'ScorecardRead', name: '{Messages}', cover: 'far fa-message', under: [['ScorecardFigures', 1]], bio: 'How many {messages} of {guests} {Genie AI} read. It writes an answer where {a skill} of the {space} fits.' },
-    { handle: 'ScorecardByItself', name: 'By itself', cover: 'far fa-paper-plane', under: [['ScorecardFigures', 2]], bio: 'How many answers {Genie AI} sent with nobody reading them first.' },
-    { handle: 'ScorecardRight', name: 'Right', cover: 'far fa-badge-check', under: [['ScorecardFigures', 3]], bio: 'Of the answers somebody looked at, how many were right: sent as they were written, or said to be right. One that was changed or set aside was not.' },
-    { handle: 'ScorecardSure', name: 'Sure', cover: 'far fa-gauge', under: [['ScorecardFigures', 4]], bio: 'How sure {Genie AI} was of its answers, on average.' },
-    { handle: 'ScorecardAskedAgain', name: 'Asked again', cover: 'far fa-rotate', under: [['ScorecardFigures', 5]], bio: 'How many answers did not settle it: what the {guest} wrote next was about the same.' },
-    { handle: 'ScorecardCost', name: 'Cost', cover: 'far fa-coins', under: [['ScorecardFigures', 6]], bio: 'What the {AI model} took for reading them, in US dollars, with the key of whoever turned reading on.' },
-    { handle: 'ScorecardMayGoAlone', name: 'Goes out alone', cover: 'far fa-toggle-on', under: [['ScorecardFigures', 7]], bio: 'Whether answers about this go to the {guest} with nobody reading them first. Whoever runs the {space} says so.' },
-    { handle: 'AnswersBeforeATopicGoesAlone', name: 'Answers Looked at before a Topic Goes Out Alone', cover: 'far fa-hashtag', under: [['HospitalityLimits', 115, '10']], bio: 'How many answers of {Genie AI} about one topic somebody has to have looked at, until {Genie Scorecard} says that the topic is ready to go out alone.' },
-    { handle: 'PercentRightForATopicToGoAlone', name: 'Percent Right for a Topic to Go Out Alone', cover: 'far fa-hashtag', under: [['HospitalityLimits', 116, '90']], bio: 'How many of a hundred of those answers have to be right, until {Genie Scorecard} says that the topic is ready to go out alone.' },
-    { handle: 'GenieAnswerChanged', name: 'Changed, Then Sent', cover: 'far fa-pen', under: [['WhatLinksSay', 13]], bio: 'What {Genie AI} wrote for {a guest} was changed by a person, and then sent.' },
-    { handle: 'GenieDraftWasGood', name: 'The Answer Was Right', cover: 'far fa-thumbs-up', under: [['WhatLinksSay', 18]], bio: 'Somebody who reads the {conversation} says that what {Genie AI} wrote for the {guest} was right.' },
-    { handle: 'GenieDraftWasNotGood', name: 'The Answer Was Not Right', cover: 'far fa-thumbs-down', under: [['WhatLinksSay', 19]], bio: 'Somebody who reads the {conversation} says that what {Genie AI} wrote for the {guest} was not right.' },
-    { handle: 'CountHowOftenGenieIsRight', name: 'Of the answers of {Genie AI} somebody looked at in 30 days, the share that was right', cover: 'far fa-hashtag', under: [['NumbersOfHowMany']], bio: 'Of the answers {Genie AI} wrote in the last 30 days and somebody looked at, how many of a hundred were right, as {Genie Scorecard} counts it.' },
+    // Guest Stay (apps/7966811.js): what a guest is asked to do before they arrive, whether how to get in waits for it, where a question asked on the page of a stay belongs, and its numbers.
+    // (@GuestPages, which turns the pages on, is laid once the privacy policy says what is kept of what a guest does there)
+    { handle: 'GuestStaySteps', name: 'What {a Guest} Is Asked before They Arrive', cover: 'far fa-list-check', under: [['ReservationsMenus']], bio: 'What the page of a stay may ask its {guest} to do before they arrive, in this order. Whoever runs {a space} says which of them its {guests} are asked, in {Guest Stay}.' },
+    { handle: 'GuestStayArrival', name: 'Arrival time', cover: 'far fa-clock', under: [['GuestStaySteps', 1], ['PrivateValues']], bio: 'The {guest} says at what time they arrive. You see it here and in {Today}.' },
+    { handle: 'GuestStayAgreement', name: '{Agreement}', cover: 'far fa-signature', under: [['GuestStaySteps', 2], ['PrivateValues']], bio: 'The {guest} reads your {agreement} on the page and signs it with their full name.' },
+    { handle: 'GuestStayID', name: 'Photo ID', cover: 'far fa-id-card', under: [['GuestStaySteps', 3], ['PrivateValues']], bio: 'The {guest} sends a photo of their ID. Only whoever runs the {space} sees it, and it is deleted a week after they leave.' },
+    { handle: 'GuestStayStepsFirst', name: 'How to Get In Waits for the Steps', cover: 'far fa-key', bio: 'Said of {a space} by whoever runs it: the page of a stay shows how to get in only once its {guest} did everything they are asked.' },
+    { handle: 'GenieGuestPage', name: 'A Question on the Page of a Stay', cover: 'far fa-suitcase-rolling', under: [['WhatLinksSay', 21]], bio: 'What {Genie AI} was asked by {a guest} on the page of their stay, with the number of the {reservation}.' },
+    { handle: 'DaysAGuestPageLasts', name: 'Days the Page of a Stay Lasts', cover: 'far fa-hashtag', under: [['HospitalityLimits', 117, '7']], bio: 'For how many days after the check-out the page of a stay still opens for its {guest}.' },
+    { handle: 'QuestionsOfAGuestAnHour', name: 'Questions of {a Guest} an Hour', cover: 'far fa-hashtag', under: [['HospitalityLimits', 118, '12']], bio: 'How many questions {a guest} may ask on the page of their stay in an hour.' },
+    { handle: 'DaysAPhotoIDIsKept', name: 'Days a Photo ID Is Kept', cover: 'far fa-hashtag', under: [['HospitalityLimits', 119, '7']], bio: 'For how many days after they leave the photo ID of {a guest} is kept. Then it is deleted.' },
+    { handle: 'JobErasePhotoIDs', name: 'Delete the Photo IDs of {Guests} Who Left', cover: 'far fa-id-card', under: [['BackgroundJobs', 30]], bio: 'The work of the {loop} #DeleteThePhotoIDsOfGuestsWhoLeft.' },
+    { handle: 'CountGuestsWithStepsLeft', name: '{Guests} who arrive in the next days and still have something to do', cover: 'far fa-hashtag', under: [['NumbersThatWait']], bio: 'How many {guests} arrive in the next days and did not do yet all that the page of their stay asks of them.' },
   ],
   /** @type {any[][]} */ links: [
-    ['apps', 'GenieScorecard'], ['RequireMemberApps', 'GenieScorecard'], ['GenieAITabs', 'GenieScorecard', 4], ['CountHowOftenGenieIsRight', 'GenieScorecard'],
-    ['ScorecardDays', 'HowFarBack1Week', 1, '7'], ['ScorecardDays', 'HowFarBack1Month', 2, '30'], ['ScorecardDays', 'HowFarBack3Months', 3, '90'],
+    ['apps', 'YourStay'], ['ReservationsViews', 'YourStay', 4], ['TabsThatStandAlone', 'YourStay'], ['CountGuestsWithStepsLeft', 'YourStay'],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
@@ -103,6 +98,8 @@ module.exports = {
     { intent: 'ThankYouForTheStay', by: 'Genie', was: '@GenieHomeHears thanks thank great lovely amazing wonderful perfect love nice review', now: '@GenieHomeHears thank you, thanks, thank you so much, we loved it, we loved the place, a great stay, wonderful, amazing, perfect, beautiful home, best host, we will be back, a five star review, leave a review, thanks for everything, a wonderful time, a lovely home, what a lovely place, a great time, enjoyed our stay, enjoyed it, had a great stay, great host, very happy, we had fun, it was great, nice place, see you next year, five stars, thanks so much, thanks a lot, for having us, thank you for having us, appreciate, grateful, awesome, fantastic, excellent, cozy, gorgeous, so clean, everything was perfect, recommend you to our friends, hope to come back, loved every minute, your place is gorgeous, a gorgeous place' },
     // (Genie Home ends here)
     { handle: 'GenieAITabsWaitingForYou', to: 'GenieWaiting' }, { handle: 'GenieAITabsHowItWorks', to: 'HowGenieWorks' },      // (their tabs have an address now)
+    { handle: 'YourStay', was: 'Your Stay', now: '{Guest} Stay', to: 'GuestStay' },
+    { handle: 'YourStay', was: 'The page of one guest, opened by a link that is theirs alone: their stay, how to get in shortly before it, what the listing says of itself, and Genie AI to ask. Nothing of anybody else is on it.', now: 'Each {guest} opens the page of their own stay by a private link: what to do before they arrive, how to get in, the home, and {Genie AI} to ask. You see how far each of them is.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [],
@@ -116,5 +113,12 @@ module.exports = {
       words: ['{Genie Scorecard}, a tab of {Genie AI}, says how it did with what your {guests} wrote: how many {messages} it read, how many it answered by itself, how often it was right, and what that cost.', '',
         '- An answer you send as it is counts as right. One you change or set aside does not. Open a topic to read its answers, and say of any of them whether it was right.', '- Topic by topic it says which are ready to go out alone: enough answers looked at, and nearly all of them right. How many, @@AnswersBeforeATopicGoesAlone and @@PercentRightForATopicToGoAlone say.',
         '- Whoever runs the {space} lets one topic out alone by its switch, and takes it back the same way. Everything else still waits for a person.', '- It also shows how right it was when it said it was sure, so you know how sure it has to be.'].join('\n') },
+    { key: 'GiveEachGuestAPageOfTheirStay', title: 'Give each {guest} a page of their own stay', refs: ['YourStay'], after: 'RunHomesAndLookAfterGuests',
+      words: ['{Guest Stay}, a tab of {Reservations}, gives every stay a page of its own, at a link that opens that stay alone and needs no account.', '',
+        '- Before they arrive the {guest} says when they come, signs your {agreement} and shows their ID: whichever of these you ask for.', '- How to get in stands there from a few days before the stay. You can have it wait until everything you ask for is done.',
+        '- They read about the home, ask {Genie AI}, and report what is broken. A report goes to {Fix}, for the {listing} they are in. An answer goes out by itself where you let {Genie AI} do that, and otherwise waits for you.',
+        '- You see how far each {guest} is, copy their link, and look at the page as they do. Make a new link, and the one before opens nothing any more.', '- The photo of an ID is kept locked. Only whoever runs the {space} sees it, and it is deleted a week after they leave.', '- Whoever runs the {space} turns the pages on and says what is asked.'].join('\n') },
+    { key: 'DeleteThePhotoIDsOfGuestsWhoLeft', by: '', title: 'Delete the photo IDs of {guests} who left', refs: [], after: 'WatchWhatMenchDoesByItself',
+      words: '{A guest} may be asked for a photo of their ID before they arrive ({Guest Stay}). It is deleted once they have been gone for as many days as @@DaysAPhotoIDIsKept says, and within the hour where the stay is called off.\n\n@@Loops 3600\n@@JobErasePhotoIDs' },
   ]
 };

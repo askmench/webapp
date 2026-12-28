@@ -18,7 +18,7 @@
        the reading      an intent by the version that read, kept as every use of an AI is (ai.js aside), with what it took.
                         Its words are the reply. It leads to what the guest wants, where the tree has it, and references
                         @GenieAsked with the message read, @GenieIntent with the intent in a sentence, @GenieSkillUsed with the skill's hashtag, @GenieConfidence with the number, the property
-                        and the stay, and @GenieAI with where it belongs (WHERE): a chat and its key, or a guest's conversation and its intent
+                        and the stay, and @GenieAI with where it belongs (WHERE): a chat and its key, a guest's conversation and its intent, or the page of a stay and the stay
        the chat         a member asks as a guest would, about a property and a stay they choose: each turn is a reading
                         limited to them, and the turns that share a key are one chat
        a guest's        when a connection writes a message from a guest of a property Genie is on for (the import says so:
@@ -60,7 +60,7 @@ const N = Number;
 const BORN = { app: 'GenieAI', asked: 'GenieAsked', intent: 'GenieIntent', skill: 'GenieSkillUsed', sure: 'GenieConfidence', auto: 'GenieAutoReply', aside: 'ConversationAside', feature: 'GenieGuestReplies', tells: 'GenieTells', good: 'GenieDraftWasGood', bad: 'GenieDraftWasNotGood', cost: 'AICostUSD' }, LATER = ['tells', 'good', 'bad', 'cost'];      // (LATER: the app works on a ledger that does not hold these yet)
 const { MENTION, INCLUDES_ANY: ONLY } = require('../ids');
 // what a link of Genie AI's says, each an entity (named.js): how a reading stands, where one belongs, and who is told a custom field and of what it is one
-const named = require('../named'), STANDS = named({ read: 'GenieWaitsForAPerson', sent: 'GenieAnswerSent', edited: 'GenieAnswerChanged', auto: 'GenieAnsweredItself', dismissed: 'GenieAnswerSetAside' }), WHERE = named({ chat: 'GenieChatTurn', thread: 'GenieGuestConversation' });
+const named = require('../named'), STANDS = named({ read: 'GenieWaitsForAPerson', sent: 'GenieAnswerSent', edited: 'GenieAnswerChanged', auto: 'GenieAnsweredItself', dismissed: 'GenieAnswerSetAside' }), WHERE = named({ chat: 'GenieChatTurn', thread: 'GenieGuestConversation', page: 'GenieGuestPage' });
 const MOST = require('../numbers')({ skills: 'SkillsGenieWeighs', skill: 'CharactersOfASkillForGenie', short: 'CharactersOfASkillInShort', catalogue: 'CharactersOfAllSkills',
   all: 'CharactersOfAQuestionToGenie', talk: 'CharactersOfAConversationForGenie', turn: 'CharactersOfEachMessageGenieReads',
   ask: 'CharactersOfAGuestQuestion', facts: 'CharactersOfFactsForGenie', wrote: 'CharactersWrittenOfAStayForGenie', reply: 'CharactersInAnAnswerOfGenie',
@@ -500,8 +500,11 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     inbox.forget(); moved();
     return 'read';
   }
-  // what waits for a person in a space: the readings that stand as read, whose message is still the newest of its conversation
-  async function waitingFor(me, p) {
+  // What waits for a person in a space: the questions guests asked on the page of their stay (apps/7966811.js, handed over once it is there), and the answers to conversations
+  let pages = null; const withPages = x => { pages = x; };
+  const waitingFor = async (me, p) => [...(pages ? await pages.waiting(me, p).catch(e => { log('[genie] what was asked on the pages of space ' + p.id + ' was not read: ' + String(e && e.message).slice(0, 160)); return []; }) : []), ...(await waitingIn(me, p))];
+  // ...the readings that stand as read, whose message is still the newest of its conversation
+  async function waitingIn(me, p) {
     const ix = await inbox.index(me).catch(() => null);
     if (!ix || !ix.rows) return [];
     const mine = new Set(ix.sources.filter(s => p.conns.has(N(s.id))).map(s => N(s.id))), open = ix.rows.filter(r => r.kind === 'Conversations' && !r.done && !r.snoozed && mine.has(r.source));
@@ -538,6 +541,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (what === 'fact') return wants.fact(site, me, body);
     if (what === 'good' || what === 'bad') return judge(site, me, body, what);
     if (what !== 'send' && what !== 'dismiss') throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
+    if (pages) { const [i] = await mench.intents(q, { named: String(body.reading || '').replace(/^#/, '').slice(0, 60), body: mench.SOME }, 'id'), k = i ? (await readingsOf([N(i.id)])).get(N(i.id)) : null, done = k && await pages.act(site, me, what, k, N(i.id), body.text); if (done) return done; }      // asked on the page of a stay
     const x = await mine(me, body.reading);
     if (x.st.state !== 'read') throw new Say(x.st.state === 'dismissed' ? Sx('SayThatAnswerWasSetAsideAlready', "That answer was set aside already") : Sx('SayThatAnswerWasSentAlready', "That answer was sent already"));
     if (what === 'dismiss') { await stand(site, me.id, x.id, x.head, 'dismissed', x.st.message); inbox.forget(me); moved(); return { ok: true, state: 'dismissed' }; }
@@ -597,6 +601,6 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   }
 
   const readBy = me => ai.featureBy(me, BORN.feature, true);      // whose AI model reads for a member, and whether they turned that on
-  return { page, stays, known, tells, act, ask, setAuto, setTell, tellsFor, autoOf, readBy, count, heard, consider, ofThread, lookBack, STANDS, waitingFor, reading, readingsOf, entities, wants, place, factsFor, skillsFor };
+  return { page, stays, known, tells, act, ask, setAuto, setTell, tellsFor, autoOf, readBy, count, heard, consider, ofThread, lookBack, STANDS, waitingFor, withPages, standing, stand, reading, readingsOf, entities, wants, place, factsFor, skillsFor };
 };
 require('../numbers').live(module.exports, { BORN, STANDS, WHERE, TELLS, OF, MOST, SURE, get FRESH() { return WAITS.fresh; }, catalogue, factsText, askFor, readAnswer, settled, replyOf, sends });

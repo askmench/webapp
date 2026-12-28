@@ -9,7 +9,7 @@ const BOOK = { day: '2026-12-28', homes: 53, taken: 41, on: 1, staying: [{ h: 'B
 const MAP = { ok: true, rows: [{ b: { h: 'D1' }, state: 'linked', tasks: [task('Working', ['Atousa'])] }, { b: { h: 'D2' }, state: 'linked', tasks: [task('Pending')] }, { b: { h: 'D3' }, state: 'missing', tasks: [] }] };
 const thread = (tag, time, way = 'in') => ({ tag, kind: 'Conversations', title: 'Guest ' + tag, time, listing: { name: 'R1' }, last: { way, text: 'Where is the key?' } }), BOX = { matching: 9, threads: [thread('old', '2026-12-27T18:00:00Z'), thread('new', '2026-12-28T18:00:00Z')] };
 const FIX = [{ hashtag: 'F1', title: 'R1: The tap drips', day: '' }, { hashtag: 'F2', title: 'R2: A lamp', day: '2027-01-03' }, { hashtag: 'F3', title: 'R3: The lock', day: '2026-12-27' }], LATE = { n: 12, sums: [{ cur: 'USD', cents: 100000 }], rows: [{ h: 'B1' }] };
-const app = (o = {}) => { const asked = {}, has = (k, or) => (k in o ? o[k] : or); return { asked, a: make({ portfolio: { dayBook: async (me, how) => (asked.how = how, has('book', BOOK)) }, cleanings: { page: async () => has('map', MAP) }, inbox: { list: async (site, me, how) => (asked.box = how, has('box', BOX)) }, genie: { count: async () => 3 }, fixes: { app: 'fix', open: async () => has('fix', FIX) }, payouts: { direct: 'by the payout rules', late: async (me, how) => (asked.late = how, has('late', LATE)) } }) }; };
+const app = (o = {}) => { const asked = {}, has = (k, or) => (k in o ? o[k] : or); return { asked, a: make({ portfolio: { dayBook: async (me, how) => (asked.how = how, has('book', BOOK)) }, cleanings: { page: async () => has('map', MAP) }, inbox: { list: async (site, me, how) => (asked.box = how, has('box', BOX)) }, genie: { count: async () => 3 }, fixes: { app: 'fix', open: async () => has('fix', FIX) }, stays: { arrivals: 'by the pages of the stays' }, payouts: { direct: 'by the payout rules', late: async (me, how) => (asked.late = how, has('late', LATE)) } }) }; };
 
 (async () => {
   await test('a cleaning needs somebody where Task Mapper says so, or where its open task is given to nobody', () => {
@@ -18,14 +18,14 @@ const app = (o = {}) => { const asked = {}, has = (k, or) => (k in o ? o[k] : or
   });
   await test('what needs somebody is counted once each, and its sum is the number beside the app; late payouts are said and are not in it', async () => {
     const { a, asked } = app(), r = await a.page('site', ME); assert.deepStrictEqual(r.needs, { guests: 9, cleans: 2, units: 1, fix: 1, owed: 2 }); assert.deepStrictEqual([r.total, await a.count('site', ME), r.payouts.n, r.drafts, r.late], [15, 15, 12, 3, undefined]);
-    assert.deepStrictEqual([asked.how, asked.box], [{ shift: 0, direct: 'by the payout rules' }, { kind: 'Conversations', order: 'oldest' }], 'the conversations with guests, and none of the member\'s own');
+    assert.deepStrictEqual([asked.how, asked.box], [{ shift: 0, direct: 'by the payout rules', says: 'by the pages of the stays' }, { kind: 'Conversations', order: 'oldest' }], 'the conversations with guests, and none of the member\'s own');
   });
   await test('an arrival where somebody leaves first carries the cleaning between them; whoever has waited longest is first, and so is what is due first', async () => {
     const r = await app().a.page('site', ME); assert.deepStrictEqual([r.arrivals[0].turn, r.arrivals[0].clean.tasks[0].people, r.arrivals[1].clean, r.departures[2].clean.state, r.departures[3].clean], [true, ['Atousa'], undefined, 'missing', null]);
     assert.deepStrictEqual([r.guests.map(g => g.tag), r.fix.map(f => [f.hashtag, f.due]), r.fixes], [['old', 'new'], [['F3', true], ['F2', false], ['F1', false]], 3]);
   });
   await test('tomorrow is the day after, with who comes and goes, and nothing that is of today alone', async () => {
-    const { a, asked } = app({ book: { ...BOOK, day: '2026-12-29' } }), r = await a.page('site', ME, { day: 'tomorrow' }); assert.deepStrictEqual([asked.how, asked.box, asked.late, r.which, r.needs.guests, r.guests, r.fix, r.payouts.n, r.drafts], [{ shift: 1, direct: 'by the payout rules' }, undefined, undefined, 'tomorrow', 0, [], [], 0, 0]);
+    const { a, asked } = app({ book: { ...BOOK, day: '2026-12-29' } }), r = await a.page('site', ME, { day: 'tomorrow' }); assert.deepStrictEqual([asked.how, asked.box, asked.late, r.which, r.needs.guests, r.guests, r.fix, r.payouts.n, r.drafts], [{ shift: 1, direct: 'by the payout rules', says: 'by the pages of the stays' }, undefined, undefined, 'tomorrow', 0, [], [], 0, 0]);
     assert.strictEqual((await app().a.page('site', ME, { day: 'someday' })).which, 'today');
   });
   await test('what is not known yet is said, and never read as nothing', async () => {

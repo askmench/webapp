@@ -51,6 +51,7 @@
     "CountMappings": { "name": "Mappings between the listings you look after", "apps": "Mapping" },
     "CountListingTags": { "name": "Tags of the listings Genie is on for", "apps": "ListingsByTag" },
     "CountWhatIsKnownOfHomes": { "name": "Of what your homes are asked, the share that is known", "apps": "HomeFile" },
+    "CountGuestsWithStepsLeft": { "name": "Guests who arrive in the next days and still have something to do", "apps": "YourStay" },
     "CountHowOftenGenieIsRight": { "name": "Of the answers of Genie AI somebody looked at in 30 days, the share that was right", "apps": "GenieScorecard" },
     "CountHowGoodListingsAre": { "name": "Of what your channels look for in a listing, the share that is there", "apps": "ListingStudio" },
     "CountGenieAnswers": { "name": "Answers of Genie AI that wait for you", "apps": "GenieAI" },

@@ -250,7 +250,7 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
   }
 
   /** POST /api/app/<the app> { space, given: { a step's hashtag: what was filled in there } }: one intent, written as the member @param {any} site @param {any} me @param {string} handle @param {any} body */
-  async function add(site, me, handle, body = {}) {
+  async function add(site, me, handle, body = {}, writer = null) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const d = await of(handle), f = d && (await opens(d, me)) !== null ? await form(d) : null; if (!(await fills(f, me))) throw new Say(Sx('SayThisAppHasNoFormToFillIn', "This {app} has no {form} to fill in"));
     const { list, open } = await spacesFor(me, d, f), p = list.find(x => low(x.handle) === low(body.space)); if (!p && !(f && f.homes) && !(open && !body.space)) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
@@ -271,7 +271,7 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
           if (day) on = day; lines.push('#' + o.hashtag + (day ? ' ' + day : ''));
         }
       } else if (s.kind === 'file') {      // only their own: a sealed file opens for whoever reads an intent that shows it, so nothing of somebody else's is shown here
-        const want = [...new Set([].concat(raw).map(low).filter(Boolean))].slice(0, SHOWS.files), own = new Map((await mench.entities(q, { named: want, creator: me.id, if: IS_FILE('u') }, 'u.handle')).map(u => [low(u.handle), u.handle]));
+        const want = [...new Set([].concat(raw).map(low).filter(Boolean))].slice(0, SHOWS.files), own = new Map((await mench.entities(q, { named: want, creator: (writer || me).id, if: IS_FILE('u') }, 'u.handle')).map(u => [low(u.handle), u.handle]));
         for (const h of want) { if (!own.has(h)) throw new Say(Sx('SayThatFileIsNotOnMenchSendItAgain0fjs', "That file is not on {Mench}. Send it again")); lines.push('@' + own.get(h)); }
       } else {
         const { v, bad } = clean(s.kind, raw); if (bad) throw new Say(s.title + ': ' + bad); if (s.kind === 'number' && !(N(v) > 0)) throw new Say(Sx('SayANumberAbove08vhz', "{}: a number above 0", s.title));
@@ -288,8 +288,15 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
     const to = home ? await goesTo(me, d, home) : null; if (home && !to) throw new Say(Sx('SayNobodyTakesCareOfThatListingYetAskWhoeverRun5n5e', "Nobody takes care of that {listing} yet. Ask whoever runs your {space}"));
     if (to && work) { const who = new Map((await mench.entities(q, { id: [...to.heads, t.duedate].filter(Boolean) }, 'id, handle')).map(u => [N(u.id), u.handle])); if (!d.adds.some(x => x.mark)) for (const id of to.heads) if (who.has(id)) lines.push((id === N(me.id) ? '+@' : '_@') + who.get(id)); if (on && who.has(t.duedate) && !d.adds.some(x => x.id === t.duedate)) lines.push('@' + who.get(t.duedate) + ' ' + on); }
     const where = to || p, limits = where ? [spaces.held().marks.kept, ';@' + where.handle].filter(Boolean) : [], head = heads.length ? heads.join(', ') : first.slice(0, 120);
-    const done = await write(site, me, [does ? inert([...heads, does].join(': ')) : inert(f.steps[0].title + (head ? ': ' + head : '')), ...(under.length ? ['', ...under] : []), '', ...lines, ...limits].join('\n'));
+    const done = await write(site, writer || me, [does ? inert([...heads, does].join(': ')) : inert(f.steps[0].title + (head ? ': ' + head : '')), ...(under.length ? ['', ...under] : []), '', ...lines, ...limits].join('\n'), !!writer);
     log('[apps] member ' + me.id + ' wrote with @' + d.app.handle + ': ' + filled.size + ' filled in' + (where ? ', for space ' + where.id : '')); return { ...done, ok: true, app: d.app.handle, to: to ? { name: to.name } : undefined };
+  }
+  /** For the page of a stay (Guest Stay): one of these about a home, written as somebody who is no member (`writer`): `me` is whose rights choose the home. It is for now, since they are there: the first of the answers that is no day to come
+      @param {any} site @param {any} me @param {string} handle @param {{ home: string, words: string, files?: string[] }} about @param {{ id: number, handle: string }} writer */
+  async function report(site, me, handle, { home, words, files: shows = [] }, writer) {
+    const d = await of(handle), f = d ? await form(d) : null; if (!f) throw new Say(Sx('SayThisAppHasNoFormToFillIn', "This {app} has no {form} to fill in")); const given = {};
+    for (const s of f.steps) if (s.list === f.genie) given[s.hashtag] = home; else if (s.kind === 'text' && s.need && !Object.values(given).includes(words)) given[s.hashtag] = words; else if (s.kind === 'file' && shows.length) given[s.hashtag] = shows; else if (s.options && s.need) given[s.hashtag] = (s.options.find(o => !o.out) || s.options[0]).hashtag;
+    return add(site, me, handle, { given }, writer);
   }
   // Not one that is closed: finished or cancelled, one of the states under @CompletedTasks (`:over`)
   const OPENED = `NOT EXISTS (SELECT 1 FROM mench.links s JOIN mench.links o ON o.entity_in = :over AND o.entity_out = s.entity_out AND o.type = ${INCLUDE} AND o.intent_in IS NULL AND o.intent_out IS NULL WHERE s.type = ${LISTED} AND s.intent_in = p.id AND s.intent_out = p.id)`;
@@ -304,7 +311,7 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
     const d = await of(handle), t = await at(); if (!d || !me || !givesWork(d, t) || (await opens(d, me)) === null) return []; const w = which(d, await form(d), me); if (!w) return []; w.if += ' AND ' + OPENED; w.given.over = t.completedtasks;
     const cards = await present(await mench.intents(q, w, CARD, 'p.id DESC', SHOWS.rows)), due = new Map(), about = new Map();
     for (const l of cards.length ? await mench.links(q, { type: MENTION, intent_in: cards.map(c => N(c.id)), entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in, value', 'id') : []) if (N(l.entity_in) === t.duedate) due.set(N(l.intent_in), String(l.value || '').slice(0, 10)); else if (!l.value) about.set(N(l.intent_in), [...(about.get(N(l.intent_in)) || []), N(l.entity_in)]);
-    return cards.map(c => ({ hashtag: c.hashtag, title: c.title || '#' + c.hashtag, day: due.get(N(c.id)) || '', by: c.author ? c.author.name || c.author.handle : '', time: c.time, about: about.get(N(c.id)) || [] }));
+    return cards.map(c => ({ hashtag: c.hashtag, title: c.title || '#' + c.hashtag, day: due.get(N(c.id)) || '', by: c.author ? c.author.name || c.author.handle : '', who: N(c.author && c.author.id), time: c.time, about: about.get(N(c.id)) || [] }));
   }
 
   /* ---------- the day of what waits for a checkout ---------- */
@@ -330,6 +337,6 @@ module.exports = ({ q, born, pub, spacesApp, homes, present, marksOf, CARD, LIMI
     }
     return moved ? moved + (moved === 1 ? ' day set' : ' days set') : '';
   }
-  return { look, now, changed, bornOf, of, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, asks, fills, add, count, form, asked, open, schedule };
+  return { look, now, changed, bornOf, of, report, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, asks, fills, add, count, form, asked, open, schedule };
 };
 require('./numbers').live(module.exports, { PARTS, readPage, shapeOf, givenOf, inert, titled, wordsOf, get FILES() { return SHOWS.files; } });
