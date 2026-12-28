@@ -136,7 +136,7 @@ module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made,
     if (/^[A-Za-z0-9]{1,55}$/.test(re)) { const [t] = await mench.intents(q, { named: re, if: `(p.creator = :me OR ${GRANTED('p', me.id)})`, given: { me: me.id } }, 'p.hashtag'); if (t) answer = '+#' + t.hashtag; }
     const text = [words.trim() ? words : '', ...files.map(h => '@' + h), answer, ...members.map(h => ';@' + h)].filter(Boolean).join('\n');
     await social.guard(me, text);
-    const done = await pub.publish(pool, q, { site, me, text, language: 'en' });
+    const done = await pub.publish(pool, q, { site, me, text, language: 'en', closed: true });
     const others = found.filter(f => Number(f.id) !== me.id);
     const { AskTheAIItNames: asks } = await after('WhenAMessageIsSent', { site, me, done, words, files: files.length, to: others.length === 1 ? others[0] : undefined });      // to: a direct message reaches the other member by email too
     if (asks) done.asks = asks;      // an AI model it names answers it, as it does an intent

@@ -10,9 +10,11 @@ const Mench = (() => {
 
   function tokenize(text) {
     // returns lines of segments: {text} | {ref, prefix, sign, name, start}
-    let inFence = false;
-    return String(text).replace(/\r/g, '').split('\n').map(raw => {
-      if (/^\s*(```|~~~)/.test(raw)) { inFence = !inFence; return { raw, segs: [{ text: raw }], code: true }; }
+    const rows = String(text).replace(/\r/g, '').split('\n'), fences = rows.flatMap((raw, i) => (/^\s*(```|~~~)/.test(raw) ? [i] : []));
+    // a block that is opened and never closed is no block: what stands under it is read, such as the lines that say who may read the intent
+    const open = fences.length % 2 ? fences[fences.length - 1] : -1; let inFence = false;
+    return rows.map((raw, i) => {
+      if (fences.includes(i)) { if (i !== open) inFence = !inFence; return { raw, segs: [{ text: raw }], code: true }; }
       if (inFence) return { raw, segs: [{ text: raw }], code: true };
       const mask = raw.replace(/`[^`]*`/g, m => '\u0000'.repeat(m.length));   // hide code spans from the matcher
       const segs = []; let at = 0, m; REF.lastIndex = 0;

@@ -17,6 +17,7 @@ ok('a Markdown heading is not a hashtag', g('# Heading') === '');
 ok('a prefix needs a boundary before it', g('fine.#JoinCamp') === '' && g('ok .#JoinCamp') === '.#JoinCamp' && g('x#JoinCamp') === '' && g('=#JoinCamp') === '=#JoinCamp');
 ok('a handle nobody has stays text, and is said', g('hi @nobody') === '' && read('hi @nobody').lost.join() === 'nobody' && read('hi @nobody').lines[0].segs.map(s => s.text).join('') === 'hi @nobody');
 ok('what stands in code is as it is', g('```\n#JoinCamp\n```') === '' && g('Mention `@start` to begin') === '');
+ok('a code block that is never closed is none, so who may read the intent is read under it', g('A secret\n```\nthe code is 1234\n;@ada\n;@you') === ';@ada ;@you' && g('```\n#JoinCamp\n```\n~~~\n;@you') === ';@you' && g('```\n;@you\n```') === '');
 ok('a scoped handle is found, and a hashtag has no scope', g('follow @Instagram.dusty_lantern!') === '@Instagram.dusty_lantern' && g('see #JoinCamp.Extra') === '#JoinCamp');
 ok('a hashtag nobody has begins an intent, one taken back too', read('#LeaveNoTrace').refs[0].creates === true && read('#JoinCamp').refs[0].creates === false && read('#Gone').refs[0].creates === true);
 ok('a number is one that is there, or text', read('#51 @2').refs.map(r => r.node.id).join() === '51,2' && g('#999 @999') === '');

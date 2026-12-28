@@ -276,7 +276,7 @@ const editWith = r => { editRules = { ...editRules, ...r }; };
 // `as` (given by an import alone, never by a request): the entity a new intent is written in the name of, when that is not its
 // writer: a message a guest sent, brought in by a connection. The intent is theirs: it reads as their intent. Every link of it
 // is the writer's own chain, which is how the ledger still says who brought it in. An edit never changes whose an intent is.
-async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi, as, trusted = false, form = false }) {
+async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi, as, trusted = false, form = false, closed = false }) {      // closed: it is for a few alone (a message), and is not written where its words limit it to nobody
   text = clean(text);
   if (!text.trim()) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
   if (text.length > 20000) throw new Say(Sx('SayThatIsTooLong20000CharactersAtMost0rbs', "That is too long: 20,000 characters at most"));
@@ -343,6 +343,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     const before = current ? await linksOf(run, Number(current.id), t) : [], held = goneReaders(parsed, before);
     if (!held.length && opens(parsed, before, current)) throw new Say(GONE());
     const limited = isLimited(parsed) || held.length > 0, author = current ? Number(current.creator) : Number(as) || me.id;
+    if (closed && !limited) throw new Say(Sx('SayItCouldNotBeKeptToThePeopleItIsForSoItWasNot6ir2', "It could not be kept to the people it is for, so it was not written"));
     if (!tag) tag = current ? current.hashtag : limited ? randomTag() : await freeTag(run, intentTag(text, parsed.title).base);      // named from its title, as the first press of Publish names it
     const holder = (await mench.intents(run, { named: tag }, 'id'))[0];
     if (holder && (!current || Number(holder.id) !== Number(current.id))) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another {hashtag}", tag));

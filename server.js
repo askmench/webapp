@@ -556,6 +556,10 @@ async function namesFollow() {
   const sh = await born.idOf(q, 'Shervin').catch(() => 0);
   const r = await refs.sweep({ domain: HOME.id, by: Number(sh) || HOME.id });
   if (r.written && (r.written.intents || r.written.bios)) beat.at = 0;
+  // an intent whose words name who may read it, while no link does, is read by everybody: each is said here by its number, to be put right by an edit
+  const marks = [...(await pub.types(q)).byId.values()].filter(x => LIMITS.includes(x.id) && x.sign === '@' && x.prefix).map(x => '\\' + x.prefix).join('');
+  const open = marks ? await mench.intents(q, { body: { match: '(^|\n)[ \t]*[' + marks + ']@[A-Za-z]' }, if: 'NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.intent_in = p.id AND l.type = ANY(:limits::bigint[]))', given: { limits: LIMITS } }, 'p.id', 'p.id', 100) : [];
+  if (open.length) console.error('[refs] read by everybody, though their words name who may read them: intents ' + open.map(x => x.id).join(', '));
   const t = setInterval(() => namesTick().catch(e => console.error('[refs] ' + quiet(e))), 15000); if (t.unref) t.unref();
 }
 async function namesTick() {
