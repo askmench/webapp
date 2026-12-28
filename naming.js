@@ -81,4 +81,7 @@ function nameOf(text, title) {
   if (!tag) for (const w of words) { const next = joined(tag, w); if (!next) break; tag = next; }
   return { words, tag: tag.length >= 3 ? tag : '' };
 }
-module.exports = { titleTag, wordsOf, nameOf, keysOf, KEY };
+/** What an intent is called where there is one line for it: by its hashtag, or by its title where the hashtag says nothing of it, being made at random: for an intent
+    kept to some (publish.js), or by the platform before this one @param {string} tag @param {string} [title] */
+const calledBy = (tag, title) => (title && /^(?:S[0-9a-f]{14}|(?=[a-z]*\d)[a-z0-9]{8})$/.test(tag) ? title : '#' + tag);
+module.exports = { titleTag, wordsOf, nameOf, keysOf, KEY, calledBy };

@@ -19,6 +19,7 @@ const drawn = async (rows, me) => { const m = await on.drawn(rows, me); return r
     assert.deepStrictEqual(await drawn([about(0), doIt(0), crew(0)], ME), [
       { key: '#about', pin: 'intent', handle: undefined, hashtag: 'about', name: '#about', cover: '', href: '/about' }, { key: '#DoIt', pin: 'intent', handle: undefined, hashtag: 'DoIt', name: '#DoIt', cover: 'far fa-robot', href: '/DoIt' },
       { key: '@Crew', pin: 'entity', handle: 'Crew', hashtag: undefined, name: 'The Crew', cover: '🧹', href: '/@Crew' }]);
+    const [kept] = await drawn([{ ...intent(903, 'S761f30ab2976b6', 0), title: 'Pay the plumber' }], ME); assert.deepStrictEqual([kept.key, kept.name, kept.href], ['#S761f30ab2976b6', 'Pay the plumber', '/S761f30ab2976b6'], 'one kept to some, whose hashtag says nothing, by its title');
   });
   await test('opened by an app: the picture of the app, the name of what it opens, and the address of both', async () => {
     const rows = [about(44), crew(45), doIt(45)];

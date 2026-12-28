@@ -2312,15 +2312,16 @@ const menuTabs = () => made('the apps that stand for their tabs', async () => { 
 // Every signed-in member pins and sorts. Whoever may take @MayChangeMenus changes any menu; the three steps below it are key actions of their own (rights.js)
 const MENU_STEPS = { own: 'MayChangeTheirWholeMenu', space: 'MayChangeTheirSpacesMenu', site: 'MayChangeTheirSitesMenu' };
 // an intent has no picture of its own: a hashtag, or the picture of the AI model it references
+const { calledBy } = require('./naming');      // an intent by its hashtag, or by its title where that says nothing
 const menuIntents = { cover: `(SELECT coalesce(a.cover, '') FROM mench.links m JOIN mench.links i ON i.entity_in = ${ai.AI_APPS} AND i.entity_out = m.entity_in AND i.type = ${pub.INCLUDE} AND i.intent_in IS NULL AND i.intent_out IS NULL
     JOIN mench.entities a ON a.id = m.entity_in WHERE m.type = ${T.mention} AND m.intent_in = p.id AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id LIMIT 1) AS cover`,
   may: (me, limits = '$2') => OPEN.replace('$L', limits) + (me && me.id ? ` OR p.creator = ${Number(me.id)} OR ${GRANTED('p', Number(me.id))}` : '') };
 const leftMenus = leftmenu({ q, pool, pub, freeHandle, offer: menuOffer, stands: menuTabs, opens: rights.opens, openTo: (a, me) => saidApps.opens(a.born, me), boss: me => rights.may(me, 'MayChangeMenus'), may: (step, me) => rights.may(me, MENU_STEPS[step]),
   runs: (me, site) => spacesApp.runsSpace(me, site).catch(() => false), admin: id => ADMINS.has(id), bare: viewless, moved: () => { beat.at = 0; }, log: m => console.log(m),
   // the intents in these menus that this reader may open, asked each time: who reads an intent is never kept
-  intents: (menus, me) => q(`SELECT l.id, l.type, l.entity_in AS menu, l.intent_out, l.num, l.value, p.hashtag, ${menuIntents.cover} FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out
+  intents: (menus, me) => q(`SELECT l.id, l.type, l.entity_in AS menu, l.intent_out, l.num, l.value, p.hashtag, ${TITLE('p.body')} AS title, ${menuIntents.cover} FROM mench.links l JOIN mench.intents p ON p.id = l.intent_out
     WHERE l.entity_in = ANY($1::bigint[]) AND l.type = ${T.pin} AND l.entity_out IS NULL AND l.intent_in IS NULL AND (${menuIntents.may(me)}) ORDER BY ${ledgerOrder.LEADS('l')}`, [menus, LIMITS]),
-  intentOf: async (tag, me) => (await mench.intents(q, { named: tag, if: menuIntents.may(me, ':limits'), given: { limits: LIMITS } }, `p.id, p.hashtag, ${OPEN.replace('$L', ':limits')} AS open, ${menuIntents.cover}`))[0] || null,
+  intentOf: async (tag, me) => (await mench.intents(q, { named: tag, if: menuIntents.may(me, ':limits'), given: { limits: LIMITS } }, `p.id, p.hashtag, ${TITLE('p.body')} AS title, ${OPEN.replace('$L', ':limits')} AS open, ${menuIntents.cover}`))[0] || null,
   // what an intent or an entity in a menu opens on, itself or an app (pins.js)
   pins: require('./pins')({ opensOn, led: ids => merging.mergedInto(ids), bare: viewless,
     entities: ids => made('the entities in left menus ' + ids.join(), async () => new Map((await mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`)).map(u => [Number(u.id), u]))),
@@ -2346,14 +2347,14 @@ async function placesNamed(site, me, text) {
 async function menuFind(site, me, text) {
   const r = await placesNamed(site, me, text), found = { entity: r.entities.filter(u => r.every || !u.opens).slice(0, 8), intent: r.intents.slice(0, 6) }, bare = { entity: await viewless('entity', found.entity.map(u => u.id)), intent: await viewless('intent', found.intent.map(x => x.id)) };
   return { ok: true, found: [...found.entity.map(u => ({ key: '@' + u.handle, name: u.name || u.handle, cover: u.cover || '', pin: 'entity', space: r.space(u) ? r.space(u).people.size : undefined, view: bare.entity.has(Number(u.id)) ? false : undefined })),
-    ...found.intent.map(x => ({ key: '#' + x.hashtag, name: '#' + x.hashtag, pin: 'intent', about: x.title || '', view: bare.intent.has(Number(x.id)) ? false : undefined }))] };
+    ...found.intent.map(x => ({ key: '#' + x.hashtag, name: calledBy(x.hashtag, x.title), pin: 'intent', about: x.title || '', view: bare.intent.has(Number(x.id)) ? false : undefined }))] };
 }
 // Close at hand, to pin with nothing typed: the spaces the member is in, and the intents they opened last
 async function menuNear(site, me) {
   const how = await spaces.of(me), p = await spaces.now(), mine = [...how.in.keys()].map(id => p.byId.get(id)).filter(t => t && !t.archived).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 12);
   const seen = await q(`SELECT p.id, p.hashtag, ${TITLE('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.links l WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 60) v
       JOIN mench.intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND (${OPEN.replace('$L', '$3')} OR p.creator = $1 OR ${GRANTED('p', '$1')}) ORDER BY v.last DESC LIMIT 18`, [me.id, T.seen, LIMITS]), bare = await viewless('intent', seen.map(x => x.id));
-  return { ok: true, found: [...mine.map(t => ({ key: '@' + t.handle, name: t.name, cover: t.cover || '', pin: 'entity', space: t.people.size })), ...seen.filter(x => !bare.has(Number(x.id))).slice(0, 12).map(x => ({ key: '#' + x.hashtag, name: '#' + x.hashtag, pin: 'intent', about: x.title || '' }))] };
+  return { ok: true, found: [...mine.map(t => ({ key: '@' + t.handle, name: t.name, cover: t.cover || '', pin: 'entity', space: t.people.size })), ...seen.filter(x => x.title && !bare.has(Number(x.id))).slice(0, 12).map(x => ({ key: '#' + x.hashtag, name: calledBy(x.hashtag, x.title), pin: 'intent', about: x.title }))] };
 }
 // What the field of the menu that pulls up on a phone finds (page/wholemenu.js): apps, then people, spaces and listings, then intents
 async function menuGo(site, me, text) {

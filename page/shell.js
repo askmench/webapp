@@ -247,8 +247,8 @@
     const spare = Object.fromEntries(NAV.map(x => [String(x[1]).toLowerCase(), x[2]]));      // the picture drawn where an entry's own cover cannot be: the one this page drew for it before the list was the ledger's
     const entry = e => [e.href, '', 'grid', e.name, coverIcon(e.cover, spare[e.key] || 'grid'), e.key || e.born, e];
     const profile = role('profile')[0], mine = ME ? ['/@' + ME.handle, '', 'user', ME.name || ME.handle, profile ? coverIcon(profile.cover, 'user') : '', '', profile || null] : null;
-    // a pinned entity is its picture and name, a pinned intent its hashtag (under the picture of the AI app it references, where it does), and one an app opens is under the picture of that app
-    const pinned = o => [o.href, '', o.pin === 'entity' ? 'user' : 'hashtag', o.pin === 'intent' && !o.app ? o.hashtag : o.name, o.app ? coverIcon(o.cover, 'grid') : o.pin === 'entity' ? avatar(o) : o.cover ? coverIcon(o.cover, 'hashtag') : icon('hashtag'), '', { ...o, says: {} }];
+    // a pinned entity is its picture and name, a pinned intent its hashtag, or its title where that says nothing (under the picture of the AI app it references, where it does), and one an app opens is under the picture of that app
+    const pinned = o => [o.href, '', o.pin === 'entity' ? 'user' : 'hashtag', o.pin === 'intent' && !o.app ? o.name.replace(/^#/, '') : o.name, o.app ? coverIcon(o.cover, 'grid') : o.pin === 'entity' ? avatar(o) : o.cover ? coverIcon(o.cover, 'hashtag') : icon('hashtag'), '', { ...o, says: {} }];
     /* Which menu it is: the closest, with what the member pinned and sorted themselves over it. The server says it (leftmenu.js): theirs
        (ME.menu.list), else the site's (SITE.menu.list, the same for everybody, so what its reader is not shown is left out here), and where
        there is neither, everyone's, which is the ledger's own list. An entry keeps what the ledger's list calls it here. Then the
@@ -273,7 +273,7 @@
     // instead, and nothing changes for an icon that is not regular
     const drawn = e => { const h = draw(e); return isCur(e) ? h.replace(/(<i class="(?:[^"]*\s)?)far (?=[^"]*")/, '$1fas ') : h; };
     const numKey = e => e === mine ? 'myprofile' : e[6] && e[6].born ? String(e[6].born).toLowerCase() : String(e[5] || e[0] || '').toLowerCase(), num = e => e[6] && e[6].pin && e[6].app ? '' : '<b class="mnum" data-mnum hidden></b>';      // (an app with what it opens on has none)
-    const tip = e => e[6] && e[6].app ? ' title="' + Hx('SayIn8hig', "{} in {}", esc(e[3]), esc(e[6].by)) + '"' : '';      // which app opens it
+    const tip = e => e[6] && e[6].pin ? ' title="' + (e[6].app ? Hx('SayIn8hig', "{} in {}", esc(e[3]), esc(e[6].by)) : esc(e[3])) + '"' : '';      // a pin by its whole name, and which app opens it
     const keyed = e => { const k = e === mine ? '' : menuKey(e[6]); return k ? ' data-k="' + esc(k) + '"' : ''; };      // what a pin and the order of the menu know it by (page/leftmenupins.js)
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + tip(e) + cur(e) + keyed(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
     // the one big button: write when signed in, sign in when not. On a ledger that lists the menu, it is the entry the list marks as the button

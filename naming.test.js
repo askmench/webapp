@@ -67,6 +67,10 @@ test('an intent that is a picture and nothing else is named by its kind; one wit
   const gif = 'https://media1.giphy.com/media/v1.Y2lk/giphy.gif?cid=ab&ct=g'; assert.strictEqual(pub.intentTag(gif, gif).base, 'GIF'); assert.strictEqual(pub.intentTag('https://a.example/b.jpg', 'https://a.example/b.jpg').base, 'JPG');
   assert.ok(pub.PICTURE.test(gif) && !pub.PICTURE.test(gif + ' and words') && !pub.PICTURE.test('https://a.example/page'));
 });
+test('where there is one line for an intent it is called by its hashtag, or by its title where the hashtag was made at random and says nothing', () => {
+  const by = naming.calledBy; assert.deepStrictEqual([by('about', 'See what Mench is'), by('CleaningTemplates', 'Cleaning templates'), by('cleaning', 'Clean it'), by('Summer2026', 'Summer')], ['#about', '#CleaningTemplates', '#cleaning', '#Summer2026']);
+  assert.deepStrictEqual([by('S761f30ab2976b6', 'Pay the plumber'), by('76fs2tfj', 'A question'), by('S761f30ab2976b6', ''), by('S761f30ab2976b6')], ['Pay the plumber', 'A question', '#S761f30ab2976b6', '#S761f30ab2976b6']);
+});
 test('naming spends no tokens: the first press, an intent published with no hashtag and its preview call no AI', () => {
   const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), from = server.indexOf('  async naming(site, body, me) {'), body = server.slice(from, server.indexOf('\n  },', from));
   assert.ok(!/\bai\.|\.ask\(|service/.test(body), 'the first press asks an AI');

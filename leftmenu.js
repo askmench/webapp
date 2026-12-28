@@ -45,7 +45,7 @@ const mench = require('./ledger');
 const born = require('./born');
 const { made } = require('./memory');
 const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
-const spaces = require('./spaces'), terms = require('./terms');
+const spaces = require('./spaces'), terms = require('./terms'), { calledBy } = require('./naming');
 const together = require('./together');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on the ledger
 const { INCLUDE, FOLLOW, PIN, ENTITY, MENTION, APPS, EMAIL, PHONE } = require('./ids');
@@ -257,8 +257,8 @@ function ofSpaces(p, how, T, has) {
      offer()              every app a menu can hold: [{ id, born, handle, name, cover, about, href, members, gated, hidden: from Apps, offered, everyone: its place in everyone's menu, or 0, kept: to some }]
      openTo(app, me)      whether one that is kept to some is open to this reader (saidapp.js)
      stands()             the apps that are tabs of another, each with the one that stands for it: Map(id → id)
-     intents(menus, me)   the intents in these menus that the reader may open: [{ menu, id: of the link, type, intent_out, num, value, hashtag, cover }]; me null: those open to everyone
-     intentOf(tag, me)    one intent they may open, by its hashtag: { id, hashtag, cover, open }, or null
+     intents(menus, me)   the intents in these menus that the reader may open: [{ menu, id: of the link, type, intent_out, num, value, hashtag, title, cover }]; me null: those open to everyone
+     intentOf(tag, me)    one intent they may open, by its hashtag: { id, hashtag, title, cover, open }, or null
      bare(kind, ids)      which of these entities, or intents, are apps with no view (viewless)
      pins                 what an intent or an entity in a menu opens on (pins.js)
      opens(me, app)  may they open an app under a superpower?     boss(me)  may they change any menu?     may(step, me)  is a step open to them (`rights`)?     runs(me, site)  do they run this site?     admin(id)  is somebody an administrator? */
@@ -287,7 +287,7 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
   // these menus with their intents, each in its place, as this reader may open them: asked each time. `told`: one that says its intents already
   async function whole(menus, me) {
     const ids = menus.filter(m => m && m.entity && !m.told).map(m => m.entity.id), found = ids.length ? await intents(ids, me) : [], marks = found.length ? await marksOf(q) : {};
-    return Promise.all(menus.map(async m => { const own = m && m.entity && !m.told ? found.filter(n => N(n.menu) === m.entity.id).map(n => ({ ...entryOf(n, marks), hashtag: n.hashtag, cover: n.cover || '' })) : [];
+    return Promise.all(menus.map(async m => { const own = m && m.entity && !m.told ? found.filter(n => N(n.menu) === m.entity.id).map(n => ({ ...entryOf(n, marks), hashtag: n.hashtag, title: n.title, cover: n.cover || '' })) : [];
       return !m ? m : { ...m, rows: await known(own.length ? inPlace([...m.rows, ...own]) : m.rows) }; }));
   }
 
@@ -330,7 +330,7 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
     const t = intent ? await intentOf(m[2].toLowerCase(), me) : (await mench.entities(q, { named: m[2] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`))[0], a = m[3] ? await pins.named(m[3], me) : null;
     if (!t) throw new Say(intent ? Sx('SayIsNotAnIntentYouCanOpen1n7p', "#{} is not {an intent} you can open", m[2]) : Sx('SayIsNotAnEntity2ht2', "@{} is not {an entity}", m[2]));
     if (m[3] && !(a && a.on[intent ? 'intent' : 'entity'])) throw new Say(Sx('SayDoesNotOpen3nho', "{} does not open {}", a ? a.name : '@' + m[3], m[1] + m[2]));
-    return { what: intent ? 'intent' : 'entity', of: N(t.id), by: a ? N(a.id) : 0, opener: a, hashtag: t.hashtag, cover: t.cover || '', open: t.open, name: intent ? '#' + t.hashtag : t.name, said: intent ? '#' + t.hashtag : '@' + t.handle };
+    return { what: intent ? 'intent' : 'entity', of: N(t.id), by: a ? N(a.id) : 0, opener: a, hashtag: t.hashtag, title: t.title, cover: t.cover || '', open: t.open, name: intent ? calledBy(t.hashtag, t.title) : t.name, said: intent ? '#' + t.hashtag : '@' + t.handle };
   }
   // what is put in a menu that did not stand there: an app that opens it has something to show of it, and by itself it is no app with nothing to open
   async function opens(x, me, had = []) {
@@ -415,7 +415,7 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
       if (shut) { if (kind === 'own' || !menu.rows.some(y => y.of === shut.id)) throw new Say(Sx('SayIsNotAnAppYouCanPutInYourMenu1zpk', "@{} is not {an app} you can put in your menu", shut.handle)); continue; }
       const x = await named(can, text, apps); if (rows.some(y => same(y, x))) throw new Say(Sx('SayIsInTheMenuTwice8gpe', "{} is in the menu twice", text));
       if (x.what === 'intent' && kind === 'site' && !x.open) throw new Say(Sx('SayIsNotOpenToEveryoneSoItCannotBeInAMenuEveryo0ybm', "#{} is not open to everyone, so it cannot be in a menu everyone here has", x.hashtag));
-      await opens(x, can, menu.rows); rows.push({ what: x.what, of: x.of, by: x.by, says: '', hashtag: x.hashtag, cover: x.cover });
+      await opens(x, can, menu.rows); rows.push({ what: x.what, of: x.of, by: x.by, says: '', hashtag: x.hashtag, title: x.title, cover: x.cover });
     }
     if (kind !== 'own' && !can.admin) menu.rows.forEach((x, i) => { if (x.what === 'app' && gated(x.of)) rows.splice(Math.min(i, rows.length), 0, { what: 'app', of: x.of, by: 0, says: '' }); });
     const outs = kind === 'own' && r.own && !Array.isArray(body.out) ? menu.rows.filter(x => x.says === 'out' && !rows.some(y => same(y, x))) : [];

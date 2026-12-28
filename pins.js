@@ -7,9 +7,9 @@
    (apps/6287.js opensOn). Where the app is gone, or not open to the reader, the entry leads to the page of the intent or the
    entity itself; but where that is an app with no view (a connector, a skill, a loop), which stands in no menu by itself, it is not
    drawn. How an entry is kept is leftmenu.js. */
-const { opens } = require('./rights');
+const { opens } = require('./rights'), { calledBy } = require('./naming');
 /** One entry of a menu: `by`, the app that opens it, 0 for its own page. An intent comes with its hashtag, as its reader may open it
- * @typedef {{ what: 'app' | 'intent' | 'entity', of: number, by?: number, num?: number | null, hashtag?: string, cover?: string }} Row */
+ * @typedef {{ what: 'app' | 'intent' | 'entity', of: number, by?: number, num?: number | null, hashtag?: string, title?: string, cover?: string }} Row */
 
 /**
  * opensOn    the apps that open on an intent or an entity: Map(id → { id, handle, name, cover, on: { intent, entity }, members, gated, asks, … })
@@ -31,7 +31,7 @@ module.exports = ({ opensOn, entities: entitiesOf, fit, led = async () => new Ma
     for (const r of rows) {
       const intent = r.what === 'intent', u = intent ? null : who.get(r.of), name = intent ? r.hashtag : u && u.handle, a = r.by ? apps.get(r.by) || apps.get(into.get(r.by)) : null, to = a && open(a, me) ? a.on[r.what] : '', said = (intent ? '#' : '@') + name;
       if (!name || (!to && shut[intent ? 'intent' : 'entity'].has(r.of))) continue;
-      out.set(r, { key: said + (a ? ' @' + a.handle : ''), pin: r.what, handle: intent ? undefined : name, hashtag: intent ? name : undefined, name: intent ? said : u.name,
+      out.set(r, { key: said + (a ? ' @' + a.handle : ''), pin: r.what, handle: intent ? undefined : name, hashtag: intent ? name : undefined, name: intent ? calledBy(name, r.title) : u.name,
         ...(to ? { app: a.handle, by: a.name, cover: a.cover, self: (intent ? r.cover : u.cover) || '', href: to.replace('{' + r.what + '}', name), members: a.members || undefined, gated: a.gated || undefined } : { cover: (intent ? r.cover : u.cover) || '', href: (intent ? '/' : '/@') + name }) });
     }
     return out;
