@@ -65,10 +65,11 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     const [chats, pairs, room, did, lv, away, welcome, loops, asks] = await Promise.all([
       q(`${m.sql} SELECT s.who, max(p.id) FILTER (WHERE p.creator = $1) AS mine, max(p.id) FILTER (WHERE p.creator <> $1) AS theirs, min(p.id) AS first, (array_agg(p.creator ORDER BY p.id))[1] AS starter, count(*)::int AS n FROM msgs s JOIN mench.intents p ON p.id = s.id GROUP BY s.who`, m.args),
       api.aiPairs(me), rooms(me), actions.toward(me), actions.levels(), social.hidden(me), api.welcomeFrom(me), born.idOf(q, 'Loops').catch(() => 0), waiting(me).catch(e => { log('[messages] what waits for a word could not be read: ' + e.message); return []; })]);
-    const talks = new Map(), byId = spacesOf.held().byId, how = await spacesOf.of(me);
+    // (an app: Loops, and a connection that asks something)
+    const talks = new Map(), apps = new Set([N(loops), ...did.filter(x => x.kind === 'sides').map(x => x.by)]), byId = spacesOf.held().byId, how = await spacesOf.of(me);
     for (const [id] of how.in) for (const t of [id, ...spacesOf.under(spacesOf.held(), id)]) for (const who of byId.get(t).people.keys()) welcome.add(who);      // (whoever is in a space with the member is no stranger to them)
     const talk = who => { const ids = [...new Set(who.map(N))].sort((a, b) => a - b), key = ids.join('+'); let c = talks.get(key);
-      if (!c) talks.set(key, c = { own: true, key, who: ids, kind: ids.length > 1 ? 'groups' : appOf.has(ids[0]) ? 'ai' : byId.has(ids[0]) ? 'spaces' : ids[0] === N(loops) ? 'apps' : 'people', mine: 0, theirs: 0, first: 0, count: 0, starter: 0, acts: [], asks: [] }); return c; };
+      if (!c) talks.set(key, c = { own: true, key, who: ids, kind: ids.length > 1 ? 'groups' : appOf.has(ids[0]) ? 'ai' : byId.has(ids[0]) ? 'spaces' : apps.has(ids[0]) ? 'apps' : 'people', mine: 0, theirs: 0, first: 0, count: 0, starter: 0, acts: [], asks: [] }); return c; };
     const say = (c, x) => { c.mine = Math.max(c.mine, N(x.mine) || 0); c.theirs = Math.max(c.theirs, N(x.theirs) || 0); c.first = c.first ? Math.min(c.first, N(x.first)) : N(x.first); c.count += N(x.n) || 0; };
     for (const r of chats) { const others = r.who.map(N).filter(id => id !== me.id); if (!others.length || (others.length === 1 && (appOf.has(others[0]) || byId.has(others[0])))) continue; const c = talk(others); say(c, r); c.starter = N(r.starter); }
     for (const [app, got] of pairs.byApp) { const c = talk([app]); say(c, { mine: got.mine, theirs: got.theirs, first: got.first, n: got.ids.size }); c.ids = got.ids; }
@@ -111,19 +112,19 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     return out;
   }
   // which of these actions still wait: a task that is the member's and not done, one nobody took, somebody who still asks, a model that still does not answer, a loop that still cannot,
-  // somebody who still asks to be erased. Any other until the member did something about the intent it is of
+  // somebody who still asks to be erased, a value that still waits for their choice. Any other until the member did something about the intent it is of
   async function standing(me, list) {
     const out = new Set(), k = await actions.known(), of = spacesOf.held().byId, tasks = [...new Set(list.filter(x => x.kind === 'task' || x.kind === 'free').map(x => x.intent))], loops = list.filter(x => x.kind === 'loopfail').map(x => x.intent), rest = [...new Set(list.map(x => x.intent).filter(Boolean))];
     const [hands, states, since, off, runs, asked] = await Promise.all([
       tasks.length ? q(`SELECT l.intent_in, l.entity_in FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ANY(${ids$(given.TYPES())}) AND l.entity_in IS NOT NULL AND ${AT('l')}`, [tasks]) : [],
       tasks.length ? mench.links(q, { type: LISTED_INTENT, entity_out: k.states, intent_in: tasks, if: 'l.intent_out = l.intent_in' }, 'DISTINCT ON (l.intent_in) l.intent_in, l.entity_out AS state', 'l.intent_in, l.id DESC') : [],
       rest.length ? q(`SELECT x.id, greatest((SELECT max(c.id) FROM mench.chains c WHERE c.intent_in = x.id AND c.creator = $1 AND ${DID}), (SELECT max(c.id) FROM mench.chains c WHERE c.intent_out = x.id AND c.creator = $1 AND ${DID})) AS at FROM unnest($2::bigint[]) x(id)`, [me.id, rest, [SEEN_INTENT, LISTED_INTENT]]) : [],
-      list.some(x => x.kind === 'trouble') ? stops(me) : [], loops.length ? loopStates(loops) : new Map(), actions.stillAsked(list.filter(x => x.kind === 'erase'))]);
+      list.some(x => x.kind === 'trouble') ? stops(me) : [], loops.length ? loopStates(loops) : new Map(), actions.stillAsked(list.filter(x => x.kind === 'erase' || x.kind === 'sides'))]);
     const has = new Map(), state = new Map(states.map(r => [N(r.intent_in), N(r.state)])), did = new Map(since.map(r => [N(r.id), N(r.at) || 0]));
     for (const r of hands) (has.get(N(r.intent_in)) || has.set(N(r.intent_in), []).get(N(r.intent_in))).push(N(r.entity_in));
     for (const x of list) { const left = (did.get(x.intent) || 0) <= x.id, open = !k.done.includes(state.get(x.intent));
       if (x.kind === 'task' ? left && open && (has.get(x.intent) || []).includes(x.whom) : x.kind === 'free' ? open && !(has.get(x.intent) || []).length : x.kind === 'asks' ? !!of.get(x.about) && of.get(x.about).asking.includes(x.by)
-        : x.kind === 'trouble' ? x.said === 'gone' || off.some(o => o.app === x.by && o.first === x.id) : x.kind === 'loopfail' ? runs.get(x.intent) === 'trouble' : x.kind === 'erase' ? asked.has(x.id) : left) out.add(x.id); }
+        : x.kind === 'trouble' ? x.said === 'gone' || off.some(o => o.app === x.by && o.first === x.id) : x.kind === 'loopfail' ? runs.get(x.intent) === 'trouble' : x.kind === 'erase' || x.kind === 'sides' ? asked.has(x.id) : left) out.add(x.id); }
     return out;
   }
 

@@ -149,7 +149,7 @@
       box.querySelectorAll('button').forEach(b => { b.disabled = true; });
       const r = await post('/api/step', { root: tag, intent: tag, picks }).catch(() => null);
       if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatChoiceWasNotKeptTryAgain4vza', "That choice was not kept. Try again")); box.querySelectorAll('button').forEach(b => { b.disabled = false; }); return; }
-      toast(r.decided ? (r.decided.decision === 'approved' ? Tx('SayApprovedTheConnectorForIsToBeBuilt9voq', "Approved: the {connector} for {} is to be built", r.decided.app) : Tx('SayDeclinedTheRequestForIsClosed8lvn', "Declined: the request for {} is closed", r.decided.app)) : Tx('SayYourChoiceIsKept', "Your choice is kept"));
+      toast(r.decided ? (r.decided.decision === 'approved' ? Tx('SayApprovedTheConnectorForIsToBeBuilt9voq', "Approved: the {connector} for {} is to be built", r.decided.app) : Tx('SayDeclinedTheRequestForIsClosed8lvn', "Declined: the request for {} is closed", r.decided.app)) : r.stands ? (r.stands.mine ? Tx('SayYoursStandsItIsSentTo0rqb', "Yours stands: it is sent to {}", r.stands.pms) : Tx('SayWhatHoldsStands2g4j', "What {} holds stands", r.stands.pms)) : Tx('SayYourChoiceIsKept', "Your choice is kept"));
       return taskOpen(tag);
     }
     const st = e.target.closest('[data-tstate]'), item = e.target.closest('.tsmenu [data-tset]');

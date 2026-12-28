@@ -256,7 +256,7 @@ function stub(c, routes) {
     assert.deepStrictEqual([await T.Reservations(cl, 'r1'), await T.Reservations(cl, 'r2'), await T.Reservations(cl, 'r3')], [true, true, false]);      // a booking: both ways have to have none
   });
 
-  await test('a subscription made before is given the calls the site follows now, and none is made where Guesty holds none', async () => {
+  await test('a subscription made before is given the calls the site follows now, and the site is told where Guesty holds none', async () => {
     const c = clock(), url = 'https://site.example/api/pms/hook/abc', held = [{ _id: 'w1', url, events: ['guest.created'] }, { _id: 'w2', url: 'https://other.example/x', events: [] }];
     const s = stub(c, call => call.path === '/v1/webhooks' && call.method === 'GET' ? answer(200, held) : call.method === 'PUT' ? (held[0].events = JSON.parse(call.body).events, answer(200, held[0])) : null);
     const g = guesty({ fetch: s.fetch, ...c }), cl = g.open({ lane: 'w', token: 'T' });
@@ -264,9 +264,43 @@ function stub(c, routes) {
     assert.deepStrictEqual([s.calls.map(x => x.method).join(' '), held[0].events.length], ['GET PUT', g.hooks.events.length]);
     assert.strictEqual(await g.hooks.again(cl, 'w1', url), true);
     assert.strictEqual(s.calls.length, 3, 'one that has them all is asked for nothing');
-    assert.strictEqual(await g.hooks.again(cl, 'w2', url), false);
+    held[0].events = ['guest.created'];
+    assert.strictEqual(await g.hooks.again(cl, 'w1', url, true), true);
+    assert.strictEqual(s.calls.length, 4, 'where nothing new is asked for, it is only looked whether it is there');
+    assert.strictEqual(await g.hooks.again(cl, 'w2', url), null, 'one for another address is left alone');
     assert.strictEqual(await g.hooks.again(cl, 'w9', url), false);
     assert.ok(!s.calls.some(x => x.method === 'POST'));
+  });
+
+  await test('the call about a calendar, which Guesty has begun to end: an account that is refused it gets all the others', async () => {
+    const c = clock(), url = 'https://site.example/api/pms/hook/abc', cal = 'listing.calendar.updated';
+    const s = stub(c, call => { const b = call.body ? JSON.parse(call.body) : {}; return call.path === '/v1/webhooks-v2/secret' ? answer(200, { secret: 'whsec_x' }) : call.method === 'GET' ? answer(200, []) : (b.events || []).includes(cal) ? answer(400, { message: 'events' }) : answer(200, { _id: 'w1' }); });
+    const g = guesty({ fetch: s.fetch, ...c }), cl = g.open({ lane: 'k', token: 'T' });
+    assert.ok(g.hooks.events.includes(cal));
+    assert.deepStrictEqual(await g.hooks.on(cl, url), { id: 'w1', secret: 'whsec_x' });
+    const asked = s.calls.filter(x => x.method === 'POST').map(x => JSON.parse(x.body).events);
+    assert.deepStrictEqual(asked.map(e => [e.length, e.includes(cal)]), [[g.hooks.events.length, true], [g.hooks.events.length - 1, false]]);
+    // many nights of one listing are one reading of its calendar, once they have passed
+    assert.deepStrictEqual(g.hooks.route({ event: cal, calendar: [{ listingId: 'l1', date: '2027-01-02' }, { listingId: 'l1', date: '2027-01-03' }, { listingId: 'l2', date: '2027-01-02' }] }), [{ born: 'PMSBlocks', id: 'l1', wait: 20000 }, { born: 'PMSBlocks', id: 'l2', wait: 20000 }]);
+  });
+
+  await test('what changed since a moment is asked for in a few small requests, the oldest change first, and said to be unknown where Guesty names no times', async () => {
+    const c = clock(), since = '2026-12-27T10:00:00.000Z', at = m => '2026-12-27T10:' + String(m).padStart(2, '0') + ':00.000Z';
+    let times = true;
+    const s = stub(c, call => call.path === '/v1/reservations-v3/search' ? answer(200, { results: [{ reservationId: 'r2', confirmationCode: 'HM2', createdAt: '2026-11-01T00:00:00.000Z', lastUpdatedAt: times ? at(9) : undefined }, { reservationId: 'r1', confirmationCode: 'HM1', createdAt: '2026-12-01T00:00:00.000Z', lastUpdatedAt: times ? at(3) : undefined, unitId: 'u1', unitTypeId: 'm1' }], count: 2 })
+      : call.path === '/v1/communication/conversations' ? answer(200, { data: { conversations: call.query.cursorAfter ? [] : [{ _id: 'c1', modifiedAt: at(5), createdAt: at(1), meta: { guest: { _id: 'g1', fullName: 'Ana Lima' }, reservations: [{ _id: 'r9', confirmationCode: 'HM9', status: 'inquiry' }] } }, { _id: 'c2', modifiedAt: '2026-12-27T09:00:00.000Z' }], cursor: { after: 'more' } } })
+      : call.path === '/v1/reviews' ? answer(200, { data: Number(call.query.skip) ? [] : [{ _id: 'v2', updatedAt: at(8), rawReview: {} }, { _id: 'v1', updatedAt: at(2), rawReview: {} }] })
+      : call.path === '/v1/listings' ? answer(200, { results: [{ _id: 'l1', lastUpdatedAt: at(4) }, { _id: 'l2', lastUpdatedAt: '2026-12-01T00:00:00.000Z' }], count: 2 }) : null);
+    const g = guesty({ fetch: s.fetch, ...c }), cl = g.open({ lane: 'l', token: 'T' }), L = g.looks;
+    assert.deepStrictEqual(await L.Reservations(cl, since), [{ id: 'r1', hint: { code: 'HM1', createdAt: '2026-12-01T00:00:00.000Z' }, also: ['u1', 'm1'].map(id => ({ born: 'PMSBlocks', id, beside: true, wait: 60000 })), at: at(3) }, { id: 'r2', hint: { code: 'HM2', createdAt: '2026-11-01T00:00:00.000Z' }, also: [], at: at(9) }], 'and the calendars a booking changes');
+    assert.deepStrictEqual([s.calls[0].query['filter[lastUpdatedAt][gte]'], s.calls[0].query.sort, s.calls.length], [since, 'lastUpdatedAt', 1]);
+    // with what the list says of it, as a call would: read on its own, Guesty names its guest by an id alone
+    const [talk, ...more] = await L.Conversations(cl, since); assert.deepStrictEqual([talk.id, talk.at, talk.hint.reservation, talk.hint.guest, talk.hint.said.meta.guest.fullName, more.length], ['c1', at(5), 'r9', 'g1', 'Ana Lima', 0]);
+    assert.strictEqual(s.calls.length, 2, 'no further page is asked for once one is older than the moment');
+    const v = await L.GuestReviews(cl, since); assert.deepStrictEqual([v.map(x => x.id), v[0].raw._id, s.calls[2].query.startDate], [['v1', 'v2'], 'v1', since]);
+    assert.deepStrictEqual(await L.Listings(cl, since), [{ id: 'l1', at: at(4) }]);
+    assert.strictEqual(s.calls[3].query.fields, '_id lastUpdatedAt', 'the listings themselves are not asked for');
+    times = false; assert.strictEqual(await L.Reservations(cl, since), null);
   });
 
   await test('a conversation is answered the way the guest last wrote, sent once, and kept as the member\'s own message', async () => {

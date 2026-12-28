@@ -34,6 +34,15 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // every change of a connected app within a minute, and proven once a day (apps/3900164.instep.js)
+    { handle: 'PMSProofs', name: 'Proofs of {Connections}', cover: 'far fa-circle-check', under: [['PMSImporter', 44], ['PrivateValues']], bio: 'Once a day everything {a connection} keeps in step is read whole and compared with what {Mench} holds. Each is a link from here to the {connection}, written by it: its number is the kind that was read, and it says how many records were read and how many differed and were put right.' },
+    { handle: 'ActionBothSides', name: 'Changed on Both Sides', cover: 'far fa-right-left', under: [['ActionsThatCount', 17]], bio: 'A value you changed on {Mench} was changed in its app too, before yours was sent. Nothing was sent, and it waits until you say which of the two stands.' },
+    { handle: 'SecondsBetweenLooksForChanges', name: 'Seconds Between Looks for Changes', cover: 'far fa-hashtag', under: [['HospitalityLimits', 92, '60']], bio: 'How often an app that can say what changed is asked it. What it calls {Mench} about comes at once besides.' },
+    { handle: 'MinutesALookGoesBack', name: 'Minutes a Look for Changes Goes Back', cover: 'far fa-hashtag', under: [['HospitalityLimits', 93, '10']], bio: 'How far before the last change a look begins, for what an app lists a little late.' },
+    { handle: 'ChangesReadInOneLook', name: 'Changes Read in One Look', cover: 'far fa-hashtag', under: [['HospitalityLimits', 94, '40']], bio: 'How many changed records of a kind one look has read again at the most. The next look goes on from there.' },
+    { handle: 'MinutesWithoutALook', name: 'Minutes Without a Look', cover: 'far fa-hashtag', under: [['HospitalityLimits', 95, '15']], bio: 'After how many minutes in which an app could not say what changed its records are read whole on the clock again, and the {connection} says so.' },
+    { handle: 'HoursBetweenProofs', name: 'Hours Between Proofs', cover: 'far fa-hashtag', under: [['HospitalityLimits', 96, '24']], bio: 'How often everything {a connection} is asked about every minute is read whole and compared all the same.' },
+    { handle: 'MinutesBeforeAProof', name: 'Minutes Before a Proof', cover: 'far fa-hashtag', under: [['HospitalityLimits', 97, '20']], bio: 'How long the server has run before it begins to read everything whole for a proof.' },
   ],
   /** @type {any[][]} */ links: [
   ],
@@ -67,6 +76,8 @@ module.exports = {
     { intent: 'ChooseYourMenu', was: "A site's menu shows the apps the site follows. Members who were given it, as Superpowers says, put apps, people, intents and widgets in an order of their own, with the cog at the foot of the menu. While theirs differs from the site's, the window it opens has Reset to default. To be in a menu",
       now: "What you open often belongs in your {left menu}. Press the three dots beside any {intent} or any {entity}, {an app} among them, and pin it there. Then put it in its place among your {apps}: carry it up or down with the mouse, or press the cog at the foot of the menu, on a phone too. What the {site} puts in its menu later still reaches you. While yours differs from the {site}'s, the window of the cog has Reset to default. To be in a menu" },
     { intent: 'IncludeByFollowingAndLeaveOutByBlocking', was: "It is said on the ledger by these two links and in no other way, for a site's left menu first and for everything after it.", now: 'It is said on the {ledger} by these two links and in no other way. What {a left menu} holds is what is placed under it, and nothing else adds to it or takes from it.' },
+    // changed here and at the PMS as well: whoever changed it here is asked which stands (apps/3900164.both.js)
+    { handle: 'PMSChanges', was: '3 not taken by it.', now: '3 not taken by it, 4 changed there as well meanwhile, so that whoever changed it here is asked which of the two stands.' },
     // a message on WhatsApp that came as the site was updated (apps/3541686.messaging.js, missed)
     { handle: 'MessagesEveryAllSources', was: 'All {conversations}', now: 'Everyone' },
     // what guests want, in more of the words they use

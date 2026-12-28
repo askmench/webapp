@@ -234,7 +234,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // conn: { id, handle }; pmsId: the PMS's entity; account: its account's id at the PMS; others: the member's other connections.
   // adopt: for a connection that makes nothing of its own (a pricing tool), the PMS connections of the same company whose objects
   // its records stand for: [{ id, pmsId, account, names }]. Its records are written on those objects, and never as new ones.
-  async function open({ site, me, conn, company = 0, pmsId, account, others = [], kin = [], state, wanted: picked = null, adopt = null, few = false }) {
+  async function open({ site, me, conn, company = 0, pmsId, account, others = [], kin = [], state, wanted: picked = null, adopt = null, few = false, turn = null, leave = null }) {
     const at = await ids();
     if (!at.ready) throw new Error('The ledger does not hold the PMS model yet: ' + at.lacks.slice(0, 5).join(', '));
     const k = await keys();
@@ -254,11 +254,16 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (N(me && me.id) && (!picked || [...picked].some(b => (M.KINDS[b] || {}).as === 'intent')) && !(await mench.links(q, { entity_in: conn.id, entity_out: N(me.id), type: INCLUDE, alone: true }, '1', '', 1)).length)
       await write(run => addMany(run, site.id, conn.id, [link(conn.id, N(me.id))]));
     // `others`: the member's other connections, whose people may be the same people. `kin`: the member's earlier connections to this same account, removed since: what they brought in is taken up, not written again
-    return { site: site.id, company: N(company) || 0, me, conn, by: conn.id, pmsId, account: String(account), mine: mineAll, kin: [...new Set(kin)].filter(id => id !== conn.id), at, k, covers, state,
+    const c = { site: site.id, company: N(company) || 0, me, conn, by: conn.id, pmsId, account: String(account), mine: mineAll, kin: [...new Set(kin)].filter(id => id !== conn.id), at, k, covers, state,
       ident: new Map(), elder: new Map(), opts: new Map(), cf: null, people: new Map(), intents: new Map(), space: 0, chains: 0, placed: 0, holders, under, stop: () => !!(state && state.stop),
-      adopt: Array.isArray(adopt) ? adopt : null, unmet: [], few: !!few, said: { in: 0, team: 0, own: 0, lost: 0 }, lost: new Map(), marks: new Map(),      // lost: { a kind → the ids, at the app, of the records its whole list left out }
+      adopt: Array.isArray(adopt) ? adopt : null, unmet: [], few: !!few,
+      // a whole run writes a few records at a time and lets what is read on its own through between them (`turn`), and leaves alone whatever was read on its own since it began (`leave`): that is newer than what its list said
+      leave: leave || (() => false), said: { in: 0, team: 0, own: 0, lost: 0 }, lost: new Map(), marks: new Map(),      // lost: { a kind → the ids, at the app, of the records its whole list left out }
       // a kind left unticked is not brought in through another: no tags on a listing when tags were left out
       left: new Set(picked ? Object.keys(M.KINDS).filter(k => !picked.has(k)) : []) };
+    let mine = false;                                          // (what is written within a turn, such as somebody a message names, is of the same turn)
+    c.turn = fn => !turn || mine ? fn() : turn(async () => { mine = true; try { return await fn(); } finally { mine = false; } });
+    return c;
   }
   const blindOf = (c, kindId, id) => sitekey.blind(c.k, kindId, c.pmsId + ':' + c.account + ':' + id);
   // The links that place these entities under each holder of the run, where it does not hold them yet: each once.
@@ -708,7 +713,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         || (whole && Object.entries(rec.fields || {}).some(([key, v]) => { const f = c.at.field.get(key), text = say(v); return !!f && fieldIds.has(f) && text !== '' && !((has.get(obj) || new Map()).get(f) || []).includes(text); }));
       for (const rec of recs) {
         if (!rec || rec.id === undefined || rec.id === null || rec.id === '') { row.failed++; continue; }
-        if (rec.unchanged) { const b = blindOf(c, kindId, String(rec.id)); seen.add(b); if (!second) row.same++; const h = held.map.get(b); if (h && lacks(c, h.id)) unplaced.push(h.id); continue; }      // not read again: this same import wrote it before a restart
+        if (rec.unchanged) { const b = blindOf(c, kindId, String(rec.id)); seen.add(b); if (!second) { row.same++; row.past = (row.past || 0) + 1; } const h = held.map.get(b); if (h && lacks(c, h.id)) unplaced.push(h.id); continue; }      // not read again: this same import wrote it before a restart
         const blind = blindOf(c, kindId, String(rec.id)), had = held.map.get(blind);
         seen.add(blind);
         // its record stands for an object a PMS connection brought in, or one an earlier connection of its own account wrote on; one that stands for neither is left out, and said
@@ -736,7 +741,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           }
           part.push(t); i++;
         }
-        const wrote = await write(async run => {
+        const wrote = await c.turn(async () => {
+          for (let n = part.length - 1; n >= 0; n--) if (c.leave(born, part[n].rec.id)) { part.splice(n, 1); if (!second) row.same++; }
+          return !part.length ? null : write(async run => {
           const fresh = part.filter(t => !t.had && !t.same);
           if (theirs && fresh.length) throw new Error('A connection that makes nothing of its own was about to write a new ' + spec.one());      // never: such a record is left out above
           const made = await addMany(run, c.site, c.by, fresh.map(() => ({ t: ENTITY, v: '@' + opaque() + value })));
@@ -771,7 +778,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           }
           const ids = await addMany(run, c.site, c.by, rows);
           return { chains: made.length + ids.chains, placed: c.placed - before, marks: marks.map(([t, at]) => [t, ids[at]]) };
+          });
         });
+        if (!wrote) continue;
         c.chains += wrote.chains; row.placed = (row.placed || 0) + wrote.placed;
         for (const [t, id] of wrote.marks) {
           const obj = t.had ? t.had.id : t.same || t.obj;
@@ -810,7 +819,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       }
       if (c.stop()) throw new Stop();
       if (!todo.length || !types.length) continue;
-      const wrote = await write(async run => {
+      const wrote = await c.turn(() => write(async run => {
+        for (let n = todo.length - 1; n >= 0; n--) if (c.leave(born, todo[n].rec.id)) todo.splice(n, 1);
+        if (!todo.length) return { chains: 0, changed: 0, same: 0 };
         const now = await mench.links(run, { entity_out: todo.map(t => t.obj), entity_in: types, creator: c.by, type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.entity_out, l.value', 'l.id');
         const rows = []; let changed = 0, same = 0;
         for (const t of todo) {
@@ -825,7 +836,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         }
         const ids = await addMany(run, c.site, c.by, rows);
         return { chains: ids.chains, changed, same };
-      });
+      }));
       c.chains += wrote.chains; row.chains = (row.chains || 0) + wrote.chains; row.changed += wrote.changed; row.same += wrote.same;
       await breathe();
     }
@@ -1036,15 +1047,16 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           const id = String(rec.id), first = blindOf(c, kindId, id);
           seen.add(first);
           const mark = back.has((held.get(first) || {}).intent);
-          if (rec.later || (rec.unchanged && !mark)) { row.same++; continue; }       // the PMS's list says nothing about it changed
+          if (rec.unchanged && !mark) { row.same++; row.past = (row.past || 0) + 1; continue; }       // the PMS's list says nothing about it changed
           // what it names: its options are written where the ledger lacks them, and the objects it is about are found among what was brought in
           const full = await settle(c, born, rec), s = { opt: full.opt, rel: Object.fromEntries(Object.entries(full.rel).map(([t, list]) => [t, list.slice(0, spec.most || 40)])) };
           const bodies = cut(rec), stamp = stampOf(c, kindId, rec.stamp);
           todo.push({ rec, id, s, stamp, mark, had: held.get(first), parts: bodies.map((body, n) => ({ k: n + 1, body, blind: n ? blindOf(c, kindId, id + '#' + (n + 1)) : first })) });
         }
-        const done = todo.length ? await write(async run => {
+        const done = todo.length ? await c.turn(() => write(async run => {
           const out = [];
           for (const t of todo) {
+            if (c.leave(born, t.id)) { row.same++; continue; }
             await run('SAVEPOINT pms_intent');
             try {
               const wrote = { t, chains: 0, made: 0, changed: 0, keep: [] };
@@ -1086,7 +1098,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
             }
           }
           return out;
-        }) : [];
+        })) : [];
         for (const w of done) {
           for (const [blind, h] of w.keep) held.set(blind, h);
           c.chains += w.chains; row.chains = (row.chains || 0) + w.chains; row.intents += w.made;
@@ -1391,8 +1403,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       for (const rec of good) {
         if (c.stop()) throw new Stop();
         seen.add(blindOf(c, kindId, String(rec.id)));
-        if (rec.unchanged) { row.same++; continue; }         // the service's list says nothing about it changed
-        const how = await thread(c, born, row, rec, held);
+        if (rec.unchanged) { row.same++; row.past = (row.past || 0) + 1; continue; }         // the service's list says nothing about it changed
+        const how = await c.turn(() => c.leave(born, rec.id) ? 'same' : thread(c, born, row, rec, held));      // (one read on its own meanwhile is newer than what the list said)
         if (how === 'made') row.made++; else if (how === 'matched') row.matched++; else if (how === 'changed') row.changed++; else row.same++;
         // said once, early in a long run, so whose name the messages are being written in can be looked at while it can still be stopped
         if (how !== 'same' && ++written === 25 && !c.few && !early) { early = true; log('[pms] the first 25 ' + spec.one() + ' threads of connection ' + c.by + ' are written, ' + (row.intents || 0) + ' intents: ' + tally()); }

@@ -1,0 +1,97 @@
+// Connectors: the look at what changed and the proof of the day (3900164.instep.js), and a field changed on both sides (3900164.both.js). An app, the ledger and the clock are
+// stood in for. Run: node apps/3900164.instep.test.js. What Mench is, in full: https://mench.com/about
+'use strict';
+const assert = require('assert');
+const { fits, writes } = require('../tools/standin');
+const { PmsError } = require('./43017'), instepOf = require('./3900164.instep'), sides = require('./3900164.both');
+const { INCLUDE, VOID, NEXT, CHOOSE } = require('../ids'), mench = require('../ledger');
+let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n' + (e && e.stack)); process.exitCode = 1; } };
+const MINUTE = 60000, T0 = Date.parse('2026-12-27T18:00:00Z'), PROOFS = 70, KIND = { Reservations: 301, Listings: 302 }, at = { pmsproofs: PROOFS, pmschanges: 80 };
+
+// a connection to an app that says what changed as `says` gives it, and a ledger of links and chains
+function stand({ says = {}, wrote = T0 - 5 * MINUTE, faster = 1 } = {}) {
+  const w = { t: T0, asked: [], read: [], soon: [], line: new Set(), said: [], links: [], ids: 1000 };
+  const q = async (sql, args) => {
+    const made = writes(sql, args, c => { const id = ++w.ids; if (c.voids) w.links = w.links.filter(l => l.id !== c.voids); if (c.type !== VOID) w.links.push({ ...c, id, creator: c.by, at: new Date(w.t) }); return id; }); if (made) return made;
+    if (/FROM mench\.chains/.test(sql) && !/FROM mench\.links/.test(sql)) return [{ time: new Date(wrote) }];
+    return w.links.filter(fits(sql, args)).map(l => ({ ...l }));
+  };
+  const looks = Object.fromEntries(Object.keys(says).map(b => [b, async (app, since) => { w.asked.push(b + ' ' + since.slice(11, 16)); const x = says[b]; if (x instanceof Error) throw x; return typeof x === 'function' ? x(since) : x; }]));
+  const adapter = { looks }, conn = { id: 7, site: 2738, pms: { handle: 'Guesty', name: 'Guesty', adapter } }, reads = Object.keys(KIND).map(born => ({ born }));
+  const s = instepOf({ q, write: f => f(q), add: (run, site, by, type, c) => mench.write(run, site.id, by, type, c), engine: { ids: async () => ({ kind: new Map(Object.entries(KIND)) }) }, kinds: async () => reads, client: async () => ({}), ours: () => false, faster,
+    read: (id, born, of, hint, event, more) => w.read.push([born, of, more.raw ? 'whole' : ''].filter(Boolean).join(' ')), soon: (id, item, wait) => w.soon.push(item.born + ' ' + item.id + ' in ' + wait / 1000 + ' s'), waits: (id, born, of) => w.line.has(born + of), log: l => w.said.push(l), now: () => w.t });
+  return Object.assign(w, { s, conn, adapter, reads, look: () => s.look(at, conn, { id: 1 }, reads) });
+}
+const min = m => new Date(T0 + m * MINUTE).toISOString();
+
+(async () => {
+  await test('a look asks from the last thing the connection wrote, ten minutes further back, and reads each change on its own', async () => {
+    const w = stand({ says: { Reservations: [{ id: 'r1', at: min(-3), also: [{ born: 'PMSBlocks', id: 'l1', wait: 60000 }] }], Listings: [] } });
+    assert.strictEqual(await w.look(), 0, 'what the first look after a start reads again is not counted: the server before had read it');
+    assert.deepStrictEqual([w.asked, w.read, w.soon], [['Reservations 17:45', 'Listings 17:45'], ['Reservations r1'], []]);
+    assert.ok(/asked what changed every 60 seconds: Reservations, Listings/.test(w.said.join('\n')));
+    assert.strictEqual(await w.look(), 0); assert.strictEqual(w.asked.length, 2, 'once a minute, however often the connections are looked at');
+  });
+  await test('what no call told of is counted, what a call told of is not, and what was read since it changed is not read again', async () => {
+    let list = []; const w = stand({ says: { Reservations: () => list } }); await w.look(); w.t += MINUTE; w.asked.length = 0;
+    list = [{ id: 'told', at: min(0.5) }, { id: 'read', at: min(0.5) }, { id: 'waits', at: min(0.6) }, { id: 'new', at: min(0.7), also: [{ born: 'PMSBlocks', id: 'l1', beside: true, wait: 60000 }] }];
+    w.t = T0 + 0.5 * MINUTE + 1000; w.s.touch(7, 'Reservations', 'told'); w.t += 5000; w.s.touch(7, 'Reservations', 'read'); w.line.add('Reservationswaits'); w.t = T0 + MINUTE;
+    assert.strictEqual(await w.look(), 1); assert.deepStrictEqual(w.read, ['Reservations told', 'Reservations waits', 'Reservations new'], 'one read within two seconds of its change is read once more');
+    assert.deepStrictEqual(w.soon, ['PMSBlocks l1 in 60 s'], 'and the calendar a booking changes');
+    assert.ok(/found what no call had told of: 1 Reservations/.test(w.said.pop()));
+    w.t += MINUTE; list = []; await w.look(); assert.strictEqual(w.asked.pop(), 'Reservations 17:50', 'the next look goes on from the last change');
+  });
+  await test('a kind whose times the app does not give goes on being read on its clock, and so does one that could not be asked for a while', async () => {
+    const refused = new PmsError('no', { kind: 'error', status: 400 }), w = stand({ says: { Reservations: null, Listings: refused } }); await w.look();
+    assert.ok(/gives no times for the Reservations/.test(w.said.join('\n')) && /does not say what changed \(400\) of the Listings/.test(w.said.join('\n')));
+    assert.deepStrictEqual(['Reservations', 'Listings'].map(b => w.s.looksAt(7, w.adapter, b)), [false, false]); w.t += MINUTE; await w.look(); assert.strictEqual(w.asked.length, 2, 'and it is not asked again');
+    let down = null; const v = stand({ says: { Reservations: () => { if (down) throw down; return []; } } }); await v.look(); assert.strictEqual(v.s.looksAt(7, v.adapter, 'Reservations'), true); assert.strictEqual(v.s.looksAt(7, v.adapter, 'PMSTasks'), false);
+    down = new PmsError('Guesty does not answer', { kind: 'network' }); for (let i = 0; i < 14; i++) { v.t += MINUTE; await v.look(); } assert.strictEqual(v.s.looksAt(7, v.adapter, 'Reservations'), true, 'a quarter of an hour is not over');
+    assert.strictEqual(v.said.filter(l => /could not be asked for/.test(l)).length, 1, 'the same trouble is said once'); v.t += 2 * MINUTE; await v.look(); assert.strictEqual(v.s.looksAt(7, v.adapter, 'Reservations'), false);
+    assert.strictEqual((await v.s.says(at, v.conn)).look.why, 'Guesty does not answer'); down = null; v.t += MINUTE; await v.look(); assert.deepStrictEqual([v.s.looksAt(7, v.adapter, 'Reservations'), (await v.s.says(at, v.conn)).look.why], [true, undefined]);
+    down = new PmsError('Guesty answered 500', { kind: 'error', status: 500 }); v.t += MINUTE; await v.look(); assert.strictEqual(v.s.looksAt(7, v.adapter, 'Reservations'), true, 'a fault of the app for a moment changes nothing'); assert.strictEqual((await v.s.says(at, v.conn)).look.why, undefined);
+    down = new Error('a fault of ours'); v.t += MINUTE; await assert.rejects(v.look(), /a fault of ours/);
+  });
+  await test('looks that do not list what the calls tell of are not relied on', async () => {
+    let list = []; const w = stand({ says: { Reservations: () => list } }); await w.look(); for (const id of ['a', 'b', 'c']) w.s.told(7, 'Reservations', id); w.t += MINUTE; await w.look(); w.t += MINUTE; await w.look(); assert.strictEqual(w.s.looksAt(7, w.adapter, 'Reservations'), true, 'they have three looks');
+    w.t += 2 * MINUTE; await w.look(); assert.strictEqual(w.s.looksAt(7, w.adapter, 'Reservations'), false); assert.ok(/does not list what its calls tell of, of the Reservations of connection 7: they go on being read whole/.test(w.said.join('\n')), w.said.join('\n'));
+    const v = stand({ says: { Reservations: () => list } }); await v.look(); for (const id of ['a', 'b', 'c', 'd', 'e']) v.s.told(7, 'Reservations', id); list = [{ id: 'c', at: min(0.5) }]; for (let i = 0; i < 6; i++) { v.t += MINUTE; await v.look(); } assert.strictEqual(v.s.looksAt(7, v.adapter, 'Reservations'), true, 'one that was listed is enough: some calls are about what a list does not date');
+  });
+  await test('forty at a time: the rest is found by the next look', async () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({ id: 'r' + i, at: min(i / 100) })), w = stand({ says: { Reservations: () => many } }); await w.look(); assert.strictEqual(w.read.length, 40);
+    for (let i = 0; i < 40; i++) w.s.touch(7, 'Reservations', 'r' + i); w.t += MINUTE; for (let i = 0; i < 40; i++) w.s.touch(7, 'Reservations', 'r' + i); await w.look(); assert.deepStrictEqual([w.read.length, w.read[40], w.read[59]], [60, 'Reservations r40', 'Reservations r59']);
+  });
+  await test('once a day each kind is due its proof, the one longest without first, and what it came to is kept on the connection', async () => {
+    const w = stand({ says: { Reservations: [], Listings: [] } }); await w.look(); assert.strictEqual(await w.s.due(at, w.conn, w.reads), null, 'not before the server has run for a while');
+    w.t += 21 * MINUTE; assert.strictEqual(await w.s.due(at, w.conn, w.reads), null, 'nor for a kind the last looks did not go through for'); await w.look(); const first = await w.s.due(at, w.conn, w.reads); assert.strictEqual(first.born, 'Reservations');
+    w.s.trying(w.conn, 'Reservations'); assert.strictEqual((await w.s.due(at, w.conn, w.reads)).born, 'Listings', 'one cut short is not begun again at once');
+    await w.s.proved(at, w.conn, { born: 'Reservations', read: 1200, past: 200, made: 1, changed: 3, matched: 0 }, w.t); assert.deepStrictEqual(w.links.map(l => [l.entity_in, l.entity_out, l.num, l.value, l.creator, l.type]), [[PROOFS, 7, 301, '1000 read, 4 put right', 7, INCLUDE]]);
+    await w.s.proved(at, w.conn, { born: 'Listings', read: 160, made: 0, changed: 0, matched: 0 }, w.t); const says = await w.s.says(at, w.conn); assert.deepStrictEqual(says.proof, { at: new Date(w.t).toISOString(), read: 1160, put: 4 }); assert.ok(/160 Listings .* and none differed/.test(w.said.pop()));
+    assert.strictEqual(await w.s.due(at, w.conn, w.reads), null); w.t += 24 * 60 * MINUTE + MINUTE; await w.look(); assert.strictEqual((await w.s.due(at, w.conn, w.reads)).born, 'Reservations');
+    await w.s.proved(at, w.conn, { born: 'Reservations', read: 1001, made: 0, changed: 0, matched: 0 }, w.t); assert.deepStrictEqual(w.links.map(l => l.value).sort(), ['1001 read, 0 put right', '160 read, 0 put right'], 'the new proof takes the place of the last');
+    assert.strictEqual(w.s.readSince(7, 'Reservations', 'any', w.t - 5000), true, 'and whatever changed before it began was in it');
+  });
+
+  await test('what the app holds is compared with what stood here as the change was made', () => {
+    const ch = { set: { Title: 'New', MinNights: '3', Summary: 'Same as there' }, from: { Title: 'Old', MinNights: '2', Summary: '' } };
+    assert.deepStrictEqual(sides.elsewhere(ch, { Title: 'Old', MinNights: 2 }), {}, 'nobody changed it there'); assert.deepStrictEqual(sides.elsewhere(ch, { Title: 'Theirs', MinNights: 2, Summary: 'Same as there' }), { Title: 'Theirs' }); assert.deepStrictEqual(sides.elsewhere(ch, { MinNights: 2 }), { Title: '' }, 'emptied there');
+    const both = { ...ch, both: { Title: 'Theirs' } }; assert.deepStrictEqual(sides.chosen(both, true), { set: ch.set, from: { ...ch.from, Title: 'Theirs' } }); assert.deepStrictEqual(sides.chosen(both, false), { set: { MinNights: '3', Summary: 'Same as there' }, from: { MinNights: '2', Summary: '' } });
+    assert.strictEqual(sides.plain('Ask @Bo about\n#Keys, _@Ann'), 'Ask Bo about Keys, Ann', 'a name in a value is not made a reference of the task');
+  });
+  await test('whoever changed it is asked in a task of theirs, and their choice is followed', async () => {
+    const made = [], sent = [], links = [{ id: 1, entity_in: 80, entity_out: 9, creator: 1, type: INCLUDE, num: sides.CH.asks, value: JSON.stringify({ c: 7, set: { Title: 'New', MinNights: '3' }, from: { Title: 'Old', MinNights: '2' }, both: { Title: 'Theirs' }, t: 'WhichOne' }) }];
+    let pick = 502; const wrote = [], q = async (sql, args) => { const did = writes(sql, args, c => { wrote.push(c); return 1; }); if (did) return did;
+      if (/FROM mench\.intents/.test(sql) && !/JOIN/.test(sql)) return [{ id: 500 }]; if (/intent_out/.test(sql) && args.map(String).includes(String(NEXT)) || new RegExp('type = ' + NEXT).test(sql)) return [{ id: 501 }, { id: 502 }]; if (new RegExp('type = ' + CHOOSE).test(sql) || args.map(String).includes(String(CHOOSE))) return [{ intent_out: pick }];
+      return links.filter(fits(sql, args)); };
+    const both = sides({ q, write: f => f(q), add: (run, site, by, type, c) => mench.write(run, site.id, by, type, c), engine: { ids: async () => ({ field: new Map([['Nickname', 40], ['Title', 41]]) }), valuesOf: async () => new Map([[40, 'Kits Loft']]) }, entitiesSaid: async () => new Map([[1, { handle: 'Ann' }], [9, { name: 'x' }]]),
+      task: async (site, me, body, form) => { made.push({ by: me.handle, ...body, ...form }); return { hashtag: 'WhichOne' }; }, send: id => sent.push(id), moved: () => {}, log: () => {} });
+    require('../zones').stub({ site: 'America/Vancouver' });
+    const conn = { id: 7, site: 2738, company: 5, pms: { name: 'Guesty' } }, ch = { by: 1, obj: 9, set: { Title: 'New' } };
+    assert.strictEqual(await both.ask(conn, ch, { Title: 'Theirs' }, k => k), 'WhichOne'); const [t] = made; assert.deepStrictEqual([t.by, t.private, t.mine, t.options, t.due], ['Ann', true, true, ['Mine: New', 'Guesty: Theirs'], require('../zones').dayIn('America/Vancouver', Date.now())]); require('../zones').stub();
+    assert.ok(/^Which one stands for Title of Kits Loft\?/.test(t.text) && /Nothing was sent/.test(t.text) && /Title: yours is New, Guesty holds Theirs\./.test(t.text), t.text);
+    assert.strictEqual(await both.decide(at, async () => conn, { id: 2738 }, { id: 1 }, '#SomethingElse'), null, 'any other choice is none of its business'); assert.strictEqual(await both.decide(at, async () => conn, { id: 2738 }, { id: 1, viaKey: true }, '#WhichOne'), null, 'nor is one made through a key');
+    assert.deepStrictEqual(await both.decide(at, async () => conn, { id: 2738 }, { id: 1 }, '#WhichOne'), { mine: false, pms: 'Guesty' }); assert.deepStrictEqual(wrote.map(c => c.voids || JSON.parse(c.value)), [1, { c: 7, set: { MinNights: '3' }, from: { MinNights: '2' }, n: 0 }], "the app's stands, and what else was changed still goes out");
+    wrote.length = 0; pick = 501; assert.deepStrictEqual(await both.decide(at, async () => conn, { id: 2738 }, { id: 1 }, 'whichone'), { mine: true, pms: 'Guesty' }); assert.deepStrictEqual([JSON.parse(wrote[1].value).set, JSON.parse(wrote[1].value).from.Title, sent], [{ Title: 'New', MinNights: '3' }, 'Theirs', [7, 7]]);
+  });
+  console.log(passed + ' tests of the look, the proof and both sides passed');
+})();

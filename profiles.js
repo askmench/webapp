@@ -152,7 +152,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
         const cur = f.values.find(v => v.by === k.conn) || null, p = pend.get(f.id);
         f.pms = true; f.held = cur ? cur.value : '';
         f.values = [{ link: cur ? cur.link : '', value: p ? p.to : f.held }];      // one box: what the PMS holds, or what waits to be sent there
-        if (p) f.about = [f.about, p.state === 'refused' ? Sx('SayNotTakenByItStillHolds3m94', "Not taken by {}. It still holds: {}.", k.pms + (p.error ? ': ' + p.error : ''), short(f.held))
+        if (p) f.about = [f.about, p.state === 'asks' ? Sx('SayChangedInAsWellWhichHoldsSayInYourTasksWhich0v79', "Changed in {} as well, which holds: {}. Say in your {tasks} which of the two stands.", k.pms, short(f.held)) : p.state === 'refused' ? Sx('SayNotTakenByItStillHolds3m94', "Not taken by {}. It still holds: {}.", k.pms + (p.error ? ': ' + p.error : ''), short(f.held))
           : p.sent ? Sx('SaySentToTheLedgerTakesItWhenWhatIsUnderWayOnIt56bh', "Sent to {}. The {ledger} takes it when what is under way on its {connection} ends.", k.pms) : Sx('SayWaitingToBeSentToItHolds8ixf', "Waiting to be sent to {}. It holds: {}.", k.pms + (p.error ? ' (' + p.error + ')' : ''), short(f.held))].filter(Boolean).join(' ');
       }
       const by = fromPms.kept.by, pms = named([...new Set(by.map(c => c.pms).filter(Boolean))]) || Sx('SayItsPMS1vmy', "its {PMS}");

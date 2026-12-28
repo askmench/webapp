@@ -18,6 +18,7 @@
      follow, like, paid
      trouble   an AI model stopped answering them, or its maker offers it no more (misses.js)
      loop      a loop of theirs did something        loopfail: could not do its work, where the run before could (apps/3904406.run.js)
+     sides     a connection: a value they changed was changed at its app too, and they are asked which stands (3900164.both.js)
      erase     asked to be erased, and wrote for a space they run: what is still needed there is to be kept before that day (apps/7663199.erase.js)
    A line is told by the first chain that made it (`firsts`): a name that only moved in its intent, and one a merge carried over, are written again under a new
    number, and nobody is told of them twice. */
@@ -25,7 +26,7 @@ const mench = require('../ledger');
 const { INCLUDE, FOLLOW, PAID, MENTION, INCLUDES_ANY, INCLUDES_ALL, LIKE, VOID, LISTED_INTENT: LISTED } = require('../ids');
 const born = require('../born'), given = require('../given'), spaces = require('../spaces'), { made } = require('../memory');
 const { saysFor, wasPut, putOn, firstId } = require('../listed');      // an intent on a list: a task on that of its state
-const { CHOICE, ANSWERS } = require('../readers'), { WHEN } = require('../ledgerorder'), { losers } = require('./7663199.erase');
+const { CHOICE, ANSWERS } = require('../readers'), { WHEN } = require('../ledgerorder'), { losers } = require('./7663199.erase'), { CH: { asks: ASKS } } = require('./3900164.both');
 const N = Number, ids$ = list => `'{${[...list].map(N).filter(Boolean).join(',')}}'::bigint[]`;
 const AT = a => `${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`, BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;      // a reference of an intent to an entity; a link between two entities
 const KEEP = 600000;                                          // how long what was read for a member is added to, before it is read whole again
@@ -34,11 +35,11 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people, so
   // the references that put somebody on an intent, and the ones among them that give a task
   const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()], GIVES = () => given.TYPES();
   const known = () => made('what Messages reads of what was done', async () => {
-    const STATES = require('./3900164.pmsmodel').TASK.states, at = await born.idsOf(q, ['todo', 'DueDate', ...STATES, 'CompletedTasks', 'AgreementSign', 'PMSMessageAt', 'PMSRecordPrint', 'AIFeatures', 'UnassignedTasks', 'ActionsThatCount', 'FailedAnswer', 'ToBeErased']);
+    const STATES = require('./3900164.pmsmodel').TASK.states, at = await born.idsOf(q, ['todo', 'DueDate', ...STATES, 'CompletedTasks', 'AgreementSign', 'PMSMessageAt', 'PMSRecordPrint', 'AIFeatures', 'UnassignedTasks', 'ActionsThatCount', 'FailedAnswer', 'ToBeErased', 'PMSChanges']);
     const under = async id => (id ? await mench.links(q, { entity_in: id, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out AS id') : []).map(r => N(r.id));
     const states = STATES.map(s => N(at[s.toLowerCase()])).filter(Boolean), done = (await under(at.completedtasks)).filter(id => states.includes(id)), [first] = at.actionsthatcount ? await mench.chains(q, { id: at.actionsthatcount }, 'floor(extract(epoch FROM time))::bigint AS s') : [];
     return { todo: N(at.todo) || 0, due: N(at.duedate) || 0, states, done: done.length ? done : states.slice(2), sign: N(at.agreementsign) || 0, brought: [at.pmsmessageat, at.pmsrecordprint].map(N).filter(Boolean), kept: await under(at.aifeatures),
-      fresh: N(ruleFrom) || N(at.unassignedtasks) || 0, since: N(at.actionsthatcount) || 0, sinceAt: first ? N(first.s) : 0, missed: N(at.failedanswer) || 0, erased: N(at.tobeerased) || 0 };
+      fresh: N(ruleFrom) || N(at.unassignedtasks) || 0, since: N(at.actionsthatcount) || 0, sinceAt: first ? N(first.s) : 0, missed: N(at.failedanswer) || 0, erased: N(at.tobeerased) || 0, changes: N(at.pmschanges) || 0 };
   });
   /** Which kinds count as new, and which are only shown, as the ledger lists them today */
   const levels = async () => { const of = async h => new Set((((await menu(h)) || {}).kids || []).map(x => x.key).filter(Boolean)); return { counts: await of('ActionsThatCount'), shows: await of('ActionsOnlyShown') }; };
@@ -61,6 +62,9 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people, so
       ask('left', { by: 'v.creator', whom: 'c.entity_out', about: 'c.entity_in' }, `mench.chains w JOIN mench.chains v ON v.voids = w.id AND v.type = ${VOID} JOIN LATERAL (SELECT v.id, v.creator, v.type, w.entity_out, w.entity_in) c ON true`, to('w.entity_out'), `w.type = ${INCLUDE} AND ${BARE('w')} AND w.value IN ('member', 'admin')`, did('v.creator'), `w.entity_in = ANY(${ids$(spaces.held().byId.keys())})`)];
     if (run.length || (mine && named)) out.push(ask('asks', { by: 'c.entity_out', whom: 'c.entity_in', about: 'c.entity_in' }, 'mench.chains c', mine ? 'c.entity_in = ANY($3::bigint[])' : `c.entity_in = ANY(${ids$(run)})`, `c.type = ${INCLUDE} AND ${BARE('c')} AND c.value = 'join' AND c.creator = c.entity_out`, did('c.entity_out')));
     if (run.length && k.erased) out.push(ask('erase', { line: 'c.entity_out', by: 'c.entity_out', whom: '$1::bigint', val: 'c.value' }, 'mench.chains c', `c.entity_in = ${k.erased} AND c.type = ${INCLUDE} AND ${BARE('c')} AND c.value ~ '@(${run.map(N).join('|')})( |$)'`, did('c.entity_out')));      // (the request names, after its day, the spaces that lose something)
+    // (the change is a link its member wrote, kept private: only which connection it goes through and which task asks are read of it)
+    const says = key => `substring(c.value from '"${key}":"?([A-Za-z0-9]+)')`;
+    if (k.changes && !mine && !named) out.push(ask('sides', { line: says('c') + '::bigint', by: says('c') + '::bigint', whom: '$1::bigint', intent: `(SELECT p.id FROM mench.intents p WHERE lower(p.hashtag) = lower(${says('t')}))` }, 'mench.chains c', `c.entity_in = ${k.changes} AND c.type = ${INCLUDE} AND ${BARE('c')} AND c.num = ${ASKS} AND c.creator = $1 AND $3::bigint[] IS NULL`, `${says('c')} ~ '^[0-9]+$'`));
     if (k.todo && k.states.length) out.push(ask('state', { whom: 'p.creator', intent: 'c.intent_in', about: putOn('c') }, 'mench.chains c JOIN mench.intents p ON p.id = c.intent_in', `${wasPut('c', ids$(k.states))} AND c.intent_out = c.intent_in`, did('c.creator'), `(${to('p.creator')} OR ${theirs('c.intent_in')})`),
       ask('handed', { whom: 'p.creator', intent: 'c.intent_in', about: 'c.entity_in' }, 'mench.chains c JOIN mench.intents p ON p.id = c.intent_in', `c.type = ANY(${gives}) AND c.entity_in IS NOT NULL AND ${AT('c')}`, to('p.creator'), did('c.creator'), `NOT ${to('c.entity_in')} AND ${task('c.intent_in')}`, 'NOT EXISTS (SELECT 1 FROM mench.chains o WHERE o.id = c.voids AND o.entity_in = c.entity_in)'));
     if (k.todo && k.due) out.push(ask('moved', { whom: 'p.creator', intent: 'c.intent_in', val: 'c.value' }, 'mench.chains c JOIN mench.intents p ON p.id = c.intent_in JOIN mench.chains o ON o.id = c.voids AND o.entity_in = c.entity_in AND o.value IS DISTINCT FROM c.value', `c.entity_in = ${k.due} AND ${AT('c')} AND c.value ~ '^\\d{4}-\\d\\d-\\d\\d'`, did('c.creator'), `(${to('p.creator')} OR ${theirs('c.intent_in')})`, task('c.intent_in')));
@@ -152,7 +156,7 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people, so
     if (!list.length) return [];
     const k = await known(), of = spaces.held().byId, onTask = list.filter(r => ['task', 'free', 'handed', 'moved', 'closed', 'state'].includes(r.kind)).map(r => r.intent), like = list.filter(r => r.kind === 'like'), follow = list.filter(r => r.kind === 'follow'), us = [...new Set(follow.flatMap(r => [r.by, r.whom]))];
     const read = [...new Set(list.flatMap(r => [r.intent, ['reply', 'like'].includes(r.kind) ? r.about : 0]).filter(Boolean))], who = [...new Set(list.flatMap(r => [r.by, r.whom, ['handed', 'placed', 'left', 'asks', 'free', 'state', 'closed'].includes(r.kind) ? r.about : 0]).filter(Boolean))];
-    const asked = list.filter(r => r.kind === 'erase'), how = asked.length ? await spaces.of(me) : null;
+    const asked = list.filter(r => r.kind === 'erase' || r.kind === 'sides'), how = asked.some(r => r.kind === 'erase') ? await spaces.of(me) : null;
     const [shown, names, times, has, stands, likes, follows, requests] = await Promise.all([read.length ? mench.intents(q, { id: read }, CARD).then(rows => present(rows)) : [], people(who), mench.chains(q, { id: list.map(r => r.id) }, 'id, time'),
       onTask.length ? q(`SELECT l.intent_in, l.entity_in FROM mench.links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ANY(${ids$(GIVES())}) AND l.entity_in IS NOT NULL AND ${AT('l')} ORDER BY l.id`, [onTask]) : [],
       onTask.length ? mench.links(q, { type: LISTED, entity_out: k.states, intent_in: onTask, if: 'l.intent_out = l.intent_in' }, 'DISTINCT ON (l.intent_in) l.intent_in, l.entity_out AS state', 'l.intent_in, l.id DESC') : [],
@@ -178,12 +182,13 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people, so
       if (r.kind === 'like' && !liked.has(pair(r.by, r.about))) x.gone = true;
       if (r.kind === 'follow' && !followed.has(pair(r.whom, r.by))) x.gone = true;
       if (r.kind === 'erase') { Object.assign(x, { day: String(r.said || '').slice(0, 10), spaces: losers(r.said).filter(id => of.has(id) && how.runs.has(id) && (!how.boss || how.in.has(id))).map(id => '@' + of.get(id).handle) }); if (!requests.has(r.id)) x.gone = true; }
+      if (r.kind === 'sides') x.open = requests.has(r.id) || undefined;
       if (r.kind === 'trouble') Object.assign(x, { why: r.said, model: r.name || '', times: r.times });
       if (r.kind === 'loop' || r.kind === 'loopfail') x.said = String(r.said || '').slice(0, 600);
       return x; });
     function await$(id) { const u = states.get(id); return u ? { handle: u.handle, name: u.name, cover: u.cover } : { handle: '', name: '' }; }
   }
-  // which of these requests to be erased stand: the others were taken back, or done
+  // which of these requests to be erased, and of these questions about two values, stand: the others were taken back, done or answered
   const stillAsked = async list => new Set(list.length ? (await mench.links(q, { id: list.map(x => x.id) }, 'id')).map(r => N(r.id)) : []);
   return { toward, byMe, cards, levels, known, facts, isChat, questions, stillAsked };
 };

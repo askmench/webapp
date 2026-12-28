@@ -597,6 +597,30 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     // that neither they nor their multi-unit still held, and each look took it for a change
     custom: async (c, id) => customValues(arr(await c.get('/properties-api/custom-fields/' + encodeURIComponent(id)))) };
 
+  /* ---------- what changed since ---------- */
+  // Guesty calls when something changes, and a call can be lost. So once a minute it is asked what changed since a moment (apps/3900164.js,
+  // look): a few small requests, and none of the records themselves. Each gives [{ id, at, hint }], the oldest change first, `at` when Guesty
+  // says it changed; a review comes whole (`raw`), as its list gives it. Null where the answer names no times: that kind goes on being read whole on its clock.
+  const changedAt = x => when(first(x.lastUpdatedAt, x.modifiedAt, x.updatedAt, x.lastModifiedAt));
+  const changedSince = (rows, since, of) => { const seen = rows.filter(x => x && typeof x === 'object'); if (seen.length && !seen.some(changedAt)) return null;
+    return seen.map(x => ({ ...of(x), at: changedAt(x) })).filter(x => x.id && x.at && x.at >= since).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)); };
+  const guestIn = cv => text(first(cv.guestId, idOf(pick(cv, 'meta', 'guest')))), bookedIn = cv => list(pick(cv, 'meta', 'reservations')).filter(r => r && typeof r === 'object' && first(r._id, r.id));
+  // what a call or a list says of a conversation, kept small: who it is with and what it is about, for when Guesty gives it no other way
+  const briefly = cv => ({ createdAt: text(cv.createdAt), meta: { guest: { _id: guestIn(cv), fullName: text(first(pick(cv, 'meta', 'guestName'), pick(cv, 'meta', 'guest', 'fullName'))) }, reservations: bookedIn(cv).slice(0, 5).map(r => ({ _id: String(first(r._id, r.id)), confirmationCode: text(r.confirmationCode), checkIn: r.checkIn, checkOut: r.checkOut, status: text(r.status) })) } });
+  // the calendars a booking changes: of the listings it is on (a unit and its multi-unit), and with them those of the listings its nights block, once Guesty has had the time to block them
+  const calendarsOf = (...of) => ids(...of.flatMap(x => [x.listingId, x.listing, x.unitId, x.unitTypeId, x.lastStayListingId, ...list(x.stay).flatMap(y => y && typeof y === 'object' ? [y.unitId, y.unitTypeId] : [])])).map(id => ({ born: 'PMSBlocks', id, beside: true, wait: 60000 }));
+  const looks = {
+    Reservations: async (c, since) => { const rows = []; for await (const page of c.pages('/reservations-v3/search', { 'filter[lastUpdatedAt][gte]': since, sort: 'lastUpdatedAt' }, { most: 5 })) rows.push(...page.rows);
+      return changedSince(rows, since, r => ({ id: text(first(r.reservationId, r._id, r.id)), hint: { code: text(r.confirmationCode), createdAt: text(r.createdAt) }, also: calendarsOf(r) })); },
+    // the newest change first, as far back as is asked. (`fields` has to name what the list is sorted by, or Guesty gives no next page)
+    Conversations: async (c, since) => { const rows = []; for await (const page of c.cursor('/communication/conversations', { fields: 'modifiedAt createdAt meta', sort: '-modifiedAt' }, { size: 100, list: d => d.conversations || [], most: 5 })) { rows.push(...page.rows); const last = page.rows[page.rows.length - 1], at = last && changedAt(last); if (!at || at < since) break; }
+      return changedSince(rows, since, v => { const b = bookedIn(v)[0]; return { id: text(v._id), hint: { reservation: b ? String(first(b._id, b.id)) : '', guest: guestIn(v), said: briefly(v) } }; }); },
+    GuestReviews: async (c, since) => { const rows = []; for await (const page of c.pages('/reviews', { startDate: since }, { list: reviews, most: 5 })) rows.push(...page.rows);
+      return rows.filter(v => v && typeof v === 'object' && first(v._id, v.id)).map(v => ({ id: String(first(v._id, v.id)), at: changedAt(v) || since, raw: v })).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)); },
+    Listings: async (c, since) => { const rows = []; for await (const page of c.pages('/listings', { fields: '_id lastUpdatedAt', sort: '_id' }, { most: 10 })) rows.push(...page.rows);
+      return changedSince(rows, since, l => ({ id: text(l._id) })); }
+  };
+
   /* ---------- both ways: what Mench changes at Guesty, and what Guesty tells Mench ---------- */
   // What may be changed at Guesty from Mench. For a listing: the fields his own sheet has changed there for years (title,
   // summary, check-in and check-out time, occupancy, size, cleaning fee, deposit, shortest and longest stay) and the rest
@@ -740,23 +764,28 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   } };
   // Guesty's calls (webhooks). Subscribed through its API for one address, signed with a key of that address's own
   // (Guesty sends them through Svix: the id, the time and the body, signed with HMAC-SHA256 under the key after "whsec_").
-  const HOOK_EVENTS = ['reservation.created.v2', 'reservation.updated.v2', 'reservation.messageReceived', 'reservation.messageSent', 'guest.created', 'guest.updated', 'guest.deleted', 'listing.new', 'listing.updated', 'listing.removed', 'task.created', 'task.updated', 'task.deleted', 'guest-folio.created', 'guest-folio.updated'];
+  const HOOK_EVENTS = ['reservation.created.v2', 'reservation.updated.v2', 'reservation.messageReceived', 'reservation.messageSent', 'guest.created', 'guest.updated', 'guest.deleted', 'listing.new', 'listing.updated', 'listing.removed', 'task.created', 'task.updated', 'task.deleted', 'guest-folio.created', 'guest-folio.updated', 'listing.calendar.updated'];
+  // Guesty has begun to end the calendar's call: an account that is refused it is subscribed to the others, and its blocked nights go on being read every hour
+  const ENDING = new Set(['listing.calendar.updated']);
+  const subscribe = async (c, method, path, url) => { try { return await c.send(method, path, { url, events: HOOK_EVENTS }); } catch (e) { if (!(e instanceof PmsError) || (e.status !== 400 && e.status !== 422)) throw e; return c.send(method, path, { url, events: HOOK_EVENTS.filter(x => !ENDING.has(x)) }); } };
   const hooks = {
     events: HOOK_EVENTS,
     // subscribe an address: a subscription it already has is kept and given these events. Gives its id and the key its calls are signed with
     on: async (c, url) => {
       const had = arr(await c.get('/webhooks')).find(w => w && w.url === url);
-      const got = had ? await c.send('PUT', '/webhooks/' + encodeURIComponent(first(had._id, had.id)), { url, events: HOOK_EVENTS }) : await c.send('POST', '/webhooks', { url, events: HOOK_EVENTS });
+      const got = had ? await subscribe(c, 'PUT', '/webhooks/' + encodeURIComponent(first(had._id, had.id)), url) : await subscribe(c, 'POST', '/webhooks', url);
       const id = first(got && got._id, got && got.id, had && had._id, had && had.id), k = await c.get('/webhooks-v2/secret', { url });
       const secret = text(typeof k === 'string' ? k : first(k && k.secret, k && k.key, k && k.signingSecret, k && k.data && k.data.secret, k && k.data && k.data.key));
       if (!id || !secret) throw new PmsError(Sx('SayGuestyDidNotGiveTheKeyItsCallsAreSignedWith', "{Guesty} did not give the key its calls are signed with"), { kind: 'error' });
       return { id: String(id), secret };
     },
-    // the subscription this address has already is given the events asked for now; false where Guesty holds none by that id for it
-    again: async (c, id, url) => {
-      const had = arr(await c.get('/webhooks')).find(w => w && String(first(w._id, w.id)) === String(id) && w.url === url);
-      if (had && !HOOK_EVENTS.every(e => list(had.events).includes(e))) await c.send('PUT', '/webhooks/' + encodeURIComponent(id), { url, events: HOOK_EVENTS });
-      return !!had;
+    // does Guesty still hold the subscription? false where it has none by that id, null where it has one for another address. `same`: nothing new
+    // is asked for; else the subscription is given the events asked for now
+    again: async (c, id, url, same) => {
+      const had = arr(await c.get('/webhooks')).find(w => w && String(first(w._id, w.id)) === String(id));
+      if (!had || had.url !== url) return had ? null : false;
+      if (!same && !HOOK_EVENTS.every(e => list(had.events).includes(e))) await subscribe(c, 'PUT', '/webhooks/' + encodeURIComponent(id), url);
+      return true;
     },
     off: async (c, id) => { try { await c.send('DELETE', '/webhooks/' + encodeURIComponent(id)); } catch (e) { if (!(e instanceof PmsError) || e.kind !== 'missing') throw e; } },
     // is this call Guesty's: signed under the address's key, and sent within five minutes of now. `id`: what tells one call from the same call sent again
@@ -773,18 +802,17 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       const e = String((b && b.event) || ''), d = (b && b.data && typeof b.data === 'object' ? b.data : {}), rv = (b && b.reservation && typeof b.reservation === 'object' ? b.reservation : {}), out = [];
       const of = (o, ...more) => first(o && typeof o === 'object' ? first(o._id, o.id) : text(o), ...more);
       if (/^reservation\.(created|updated)\.v2$|^reservation\.(new|updated)$|^guest-folio\.|^payments?\.|^reservation\.payments\./.test(e)) { const res = first(d.reservationId, b && b.reservationId, rv._id, rv.id); if (res) out.push({ born: 'Reservations', id: String(res), hint: { code: text(first(d.confirmationCode, rv.confirmationCode)), createdAt: text(first(d.createdAt, rv.createdAt)) } });
-        // the calendars of the listings it is on (a unit and its multi-unit), and with them those of the listings their bookings block, once Guesty has had the time to block them
-        if (res && /^reservation\.(created|updated|new)/.test(e)) for (const l of ids(...[d, rv].flatMap(x => [x.listingId, x.listing, x.unitId, x.unitTypeId, x.lastStayListingId, ...list(x.stay).flatMap(y => y && typeof y === 'object' ? [y.unitId, y.unitTypeId] : [])]))) out.push({ born: 'PMSBlocks', id: l, beside: true, wait: 60000 }); }
+        if (res && /^reservation\.(created|updated|new)/.test(e)) out.push(...calendarsOf(d, rv)); }
       else if (/^reservation\.message(Received|Sent)$/.test(e)) {
         // the owners' inbox calls by the same name as the guests' (Guesty's guide): what is said with an owner is not brought in
-        const cv = (b && b.conversation && typeof b.conversation === 'object' ? b.conversation : {}), id = first(cv._id, cv.id), booked = list(pick(cv, 'meta', 'reservations')).filter(r => r && typeof r === 'object' && first(r._id, r.id)), guest = text(first(cv.guestId, idOf(pick(cv, 'meta', 'guest'))));
+        const cv = (b && b.conversation && typeof b.conversation === 'object' ? b.conversation : {}), id = first(cv._id, cv.id), booked = bookedIn(cv), guest = guestIn(cv);
         if (/owner/i.test(String(cv.conversationWith || ''))) { out.why = 'owner'; return out; }
         const res = first(b && b.reservationId, d.reservationId, rv._id, rv.id, pick(b, 'message', 'reservationId'), booked[0] && first(booked[0]._id, booked[0].id));
-        // what the call says of the conversation, kept small: who it is with and what it is about, for when Guesty gives it no other way
-        const said = { createdAt: text(cv.createdAt), meta: { guest: { _id: guest, fullName: text(first(pick(cv, 'meta', 'guestName'), pick(cv, 'meta', 'guest', 'fullName'))) }, reservations: booked.slice(0, 5).map(r => ({ _id: String(first(r._id, r.id)), confirmationCode: text(r.confirmationCode), checkIn: r.checkIn, checkOut: r.checkOut, status: text(r.status) })) } };
-        if (id || res) out.push({ born: 'Conversations', id: id ? String(id) : '', hint: { reservation: res ? String(res) : '', guest, ...(id ? { said } : {}) } });
+        if (id || res) out.push({ born: 'Conversations', id: id ? String(id) : '', hint: { reservation: res ? String(res) : '', guest, ...(id ? { said: briefly(cv) } : {}) } });
       }
       else if (/^guest\.(created|updated|deleted)$/.test(e)) { const id = of(b.guest, d.guestId, d._id, b.guestId); if (id) out.push({ born: 'Guests', id: String(id), ...(e === 'guest.deleted' ? { gone: true } : {}) }); }
+      // nights opened, closed or priced anew by hand or by a pricing tool: many in a row for one listing, so its calendar is read once they have passed
+      else if (e === 'listing.calendar.updated') { for (const l of ids(...list(b.calendar).map(x => x && first(x.listingId, idOf(x.listing))), idOf(b.listing), d.listingId).slice(0, 20)) out.push({ born: 'PMSBlocks', id: l, wait: 20000 }); }
       else if (/^listing\.(new|updated)$/.test(e)) { const id = of(b.listing, d.listingId, d._id, b.listingId); if (id) out.push({ born: 'Listings', id: String(id) }, { born: 'PMSLicenses', id: String(id) }); }
       else if (e === 'listing.removed') { const id = of(b.listing, d.listingId, d._id, b.listingId); if (id) out.push({ born: 'Listings', id: String(id), gone: true }); }
       else if (/^task\.(created|updated|deleted)$/.test(e)) { const id = of(b.task, d.taskId, d._id, b.taskId); if (id) out.push({ born: 'PMSTasks', id: String(id), ...(e === 'task.deleted' ? { gone: true } : {}) }); }
@@ -854,7 +882,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const pages = { Listings: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id), PMSLicenses: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/owners-and-license',
     ListingCustomFields: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/custom-fields',
     Reservations: id => 'https://app.guesty.com/reservations/' + encodeURIComponent(id) + '/summary' };
-  return { born: 'Guesty', get who() { return Sx('SayGuesty', "{Guesty}"); }, asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, there, audit, glance, hooks, pages, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In {Guesty}: Integrations, then OAuth Applications. Make a new application for {Mench} and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
+  return { born: 'Guesty', get who() { return Sx('SayGuesty', "{Guesty}"); }, asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, there, audit, glance, looks, hooks, pages, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In {Guesty}: Integrations, then OAuth Applications. Make a new application for {Mench} and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.PmsError = PmsError;
 module.exports.parse = parse;

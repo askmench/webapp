@@ -4,7 +4,7 @@
 // what one entity can do that another is told of (3541686.actions.js), and what happens to a booking (3541686.js)
 const ACTIONS = { task: 'ActionTaskGiven', sign: 'ActionSignature', mention: 'ActionMention', reply: 'ActionReply', closed: 'ActionTaskClosed', handed: 'ActionTaskHandedOn', moved: 'ActionDateMoved', paid: 'ActionPayment', placed: 'ActionAddedToSpace', asks: 'ActionAsksToJoin',
   free: 'ActionTaskToTake', trouble: 'ActionModelSilent', loopfail: 'ActionLoopFailed', asked: 'ActionBookingAsked', review: 'ActionReview', booked: 'ActionBooked', dates: 'ActionStayMoved', guests: 'ActionGuestsChanged', status: 'ActionBookingStatus', hush: 'ActionNoReplyNeeded',
-  arrive: 'ActionCheckIn', depart: 'ActionCheckOut', left: 'ActionTakenOut', state: 'ActionTaskStatus', loop: 'ActionLoopRan', like: 'ActionLike', follow: 'ActionFollow', erase: 'ActionAskedToBeErased' };
+  arrive: 'ActionCheckIn', depart: 'ActionCheckOut', left: 'ActionTakenOut', state: 'ActionTaskStatus', loop: 'ActionLoopRan', like: 'ActionLike', follow: 'ActionFollow', erase: 'ActionAskedToBeErased', sides: 'ActionBothSides' };
 module.exports = {
   // the tabs of the app (TABS, page/start.js), and what At Work is told in (3541686.work.js)
   MessagesTabs: { talks: 'MessagesTalks', work: 'AtWork' },

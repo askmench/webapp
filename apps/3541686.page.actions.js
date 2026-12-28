@@ -24,6 +24,7 @@
       left: () => [mine ? Hx('SayYouTookOutOf0i4d', "You took {} out of {}", to, ws) : Hx('SayTookYouOutOf60eb', "{} took you out of {}", by, ws), ''],
       asks: () => [mine ? Hx('SayYouAskedToJoin19yu', "You asked to join {}", ws) : Hx('SayAsksToJoin0g81', "{} asks to join {}", by, ws), ''],
       erase: () => [Hx('SayAskedToBeErasedOnWhatTheyWroteForIsErasedToo45ui', "{} asked to be erased. On {} what they wrote for {} is erased too. Keep what you still need", by, day, '<b>' + esc(listed(x.spaces)) + '</b>'), ''],
+      sides: () => [x.open ? Hx('SayChangedHereAndIn78mq', "Changed here and in {}", by) : Hx('SayChangedHereAndInAndYouSaidWhichOneStands6mpe', "Changed here and in {}, and you said which one stands", by), of],
       follow: () => [mine ? Hx('SayYouFollowed6mif', "You followed {}", to) : Hx('SayFollowedYou044k', "{} followed you", by), ''],
       like: () => [mine ? Hx('SayYouLikedThis', "You liked this") : Hx('SayLikedThis89je', "{} liked this", by), x.yours ? actTitle(x.yours) : ''],
       trouble: () => [x.why === 'gone' ? Hx('SayNoLongerOffersChooseAnotherModelForYourConne5t3z', "{} no longer offers {}. Choose another {model} for your {connection}", by, '<b>' + esc(x.model) + '</b>')
@@ -34,7 +35,7 @@
     return said ? said() : [esc(x.said || actEntry(x.kind).name || ''), ''];      // (a line of a PMS's log, in its own words)
   }
   // where an action leads: the task it is about, the intent, the space, the person
-  const actHref = x => ['task', 'free', 'closed', 'state', 'handed', 'moved'].includes(x.kind) && x.intent ? appOn('tasks', x.intent.hashtag) : x.kind === 'paid' ? urlOf('invoices') + '?tab=paid' : ['placed', 'left', 'asks'].includes(x.kind) && x.ws ? appOn('spaces', '@' + x.ws.handle)
+  const actHref = x => ['task', 'free', 'closed', 'state', 'handed', 'moved', 'sides'].includes(x.kind) && x.intent ? appOn('tasks', x.intent.hashtag) : x.kind === 'paid' ? urlOf('invoices') + '?tab=paid' : ['placed', 'left', 'asks'].includes(x.kind) && x.ws ? appOn('spaces', '@' + x.ws.handle)
     : ['follow', 'trouble', 'erase'].includes(x.kind) ? '/@' + (x.mine && x.to ? x.to : x.by).handle : ['loop', 'loopfail'].includes(x.kind) && x.intent ? appOn('loops', x.intent.hashtag) : x.kind === 'like' && x.yours ? '/' + x.yours.hashtag : x.intent ? '/' + x.intent.hashtag : x.tag ? '/' + x.tag : '';
   // the same in one line of a list, which is a link itself
   const actShort = x => { const [says, of] = actSays(x); return '<span class="acti">' + actIcon(x.kind) + '</span> ' + says + (of ? ': ' + of : ''); };
