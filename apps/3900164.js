@@ -1367,9 +1367,6 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     if (!kinds.length) throw new Say(perms && perms.size ? Sx('SayNothingIsSetToSyncGiveSomethingReadUnderWhat0qez', "Nothing is set to sync: give something {Read} under What it syncs") : Sx('SayImportFirstAnUpdateBringsInWhatChangedSince0t6w', "Import first: an update brings in what changed since"));
     if (conn.pms.adapter.signin && !(await openOf(q, conn, at.pmsaccount))) throw new Say(Sx('SaySignInAtFirst2dq2', "Sign in at {} first", conn.pms.name));
     if (!starts(me.id, HOUR.imports)) throw new Say(Sx('SayThatIsALotOfImportsInOneHourTryAgainALittleL239c', "That is a lot of imports in one hour. Try again a little later"));
-    // pressed Sync: every kind it reads, now. The clock then counts from here, so the same kinds are not read again a minute
-    // later
-    const at$ = now(); for (const k of kinds) if (conn.pms.adapter.kinds.some(x => x.born === k.born)) paced.set(conn.id + ':' + k.born, slotOf(conn.id, paceOf(conn.pms.adapter, k.born), at$));
     log('[pms] member ' + me.id + ' pressed Sync on connection ' + conn.id + ': ' + kinds.length + ' kinds');
     return { ok: true, connection: conn.handle, run: brief(begin(site, me, at, conn, kinds, 0, 'update')) };
   }
@@ -1451,11 +1448,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
      What that costs on the two accounts production holds (one whole reading of every kind took 959 and 1,280
      requests): about 130 and 300 requests an hour, of the 5,000 an hour Guesty allows an account, and about five
      minutes of reading in the hour.
-     The clock is the wall's, shifted for each connection by its id, so two connections do not come due in the same
-     minute and nothing has to be kept: after a restart a kind is read at its next turn (at once, if its turn came in
-     the ten minutes before). The kinds of one connection that are due together are read in one run. One such run at
-     a time for the whole server, beside the proof of another connection at the most, and none while two runs of any kind
-     are under way. One that changed nothing writes nothing. */
+     Whose turn it is, and what a new server is told of what the one before it had read, is 3900164.turns.js. The kinds of
+     one connection that are due together are read in one run. One such run at a time for the whole server, beside the
+     proof of another connection at the most, and none while two runs of any kind are under way. One that changed nothing
+     writes nothing. */
   const PACE = require('../numbers')({ GuestReviews: 'MinutesBetweenReadsOfReviews', PMSBlocks: 'MinutesBetweenReadsOfBlockedNights', Reservations: 'MinutesBetweenReadsOfReservations',
   Conversations: 'MinutesBetweenReadsOfConversations', PMSTasks: 'MinutesBetweenReadsOfPMSTasks' });
   const quick = speed > 0 ? speed : 1;                       // 1 but in a check, where an hour passes in seconds
@@ -1471,9 +1467,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   const INSTEP = require('./3900164.instep'), instep = INSTEP({ fared: (conn, e) => (e ? trouble.wrong(conn, e) : trouble.right(conn)), q, write: f => write(f), add: (...a) => add(...a), engine, kinds: async (at, conn) => (await lastKinds(at, conn)).kinds, client: (conn, me, at) => clientOf({ id: conn.site }, me, at, conn),
     read: (...a) => readSoon(...a), soon: (...a) => again(...a), waits: (...a) => waits(...a), ours: e => e instanceof Say, faster: quick, log, now });
   const paceOf = (adapter, born) => N(adapter && adapter.pace && adapter.pace[born]) || PACE[born] || READS.rest;
-  const slotOf = (connId, pace, t) => Math.floor((t * quick / 60000 + (N(connId) * 7919) % pace) / pace);
-  // by connection and kind: the turn of the clock it was last read in; the kinds given to read and not read yet. By connection: when its app was last asked to call; whether it was carried over
-  const paced = new Map(), unread = new Set(), triedLive = new Map(), carried = new Set();
+  const turns = require('./3900164.turns')({ grace: () => READS.grace, quick, now, ended: handover.map('readings', new Map()) });
+  // by connection and kind: the kinds given to read and not read yet. By connection: when its app was last asked to call; whether it was carried over
+  const unread = new Set(), triedLive = new Map(), carried = new Set();
   let looking = false;
   // the fields an operator added to bookings, by a connection that reads those of listings; the blocked nights, by one that reads bookings
   const ALONG = { ReservationCustomFields: 'ListingCustomFields', PMSBlocks: 'Reservations' };
@@ -1527,7 +1523,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
               lastKinds(at, conn).then(l => glance(at, conn, me, l.kinds)).catch(e => { if (!(e instanceof Say)) log('[pms] the listings of connection ' + conn.id + ' were not looked at: ' + String(e && e.message).slice(0, 160)); }).finally(() => glancing.delete(conn.id));
             }
           }
-          const t = now(), due = reads.filter(k => { const key = conn.id + ':' + k.born, pace = paceOf(adapter, k.born); if (instep.looksAt(conn.id, adapter, k.born) && !unread.has(key)) return false; if (!paced.has(key)) paced.set(key, slotOf(conn.id, pace, t - READS.grace / quick)); return unread.has(key) || slotOf(conn.id, pace, t) > paced.get(key); });
+          const due = reads.filter(k => unread.has(conn.id + ':' + k.born) || (!instep.looksAt(conn.id, adapter, k.born) && !instep.awaits(conn.id, adapter, k.born) && turns.due(conn.id, k.born, paceOf(adapter, k.born))));
           const proof = due.length ? null : await instep.due(at, conn, reads);      // the proof of the day: one kind at a time
           if (proof) due.push(proof);
           if (!due.length) continue;
@@ -1607,7 +1603,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const run = { what: 'import', how, state: 'running', started: new Date(now()).toISOString(), finished: null, by: me.id, connection: conn.handle, requests: 0, limited: 0, chains: 0, error: '', stop: false, again: tries || 0,
       kinds: order.map(b => ({ ...kinds.find(k => k.born === b), state: 'waiting', read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, left: 0, chains: 0, note: '' })) };
     runs.set(conn.id, run);
-    if (conn.pms && conn.pms.adapter) for (const k of run.kinds) { paced.set(conn.id + ':' + k.born, slotOf(conn.id, paceOf(conn.pms.adapter, k.born), now())); unread.delete(conn.id + ':' + k.born); }      // read now, however it was started: not read again before its next turn
+    if (conn.pms && conn.pms.adapter) for (const k of run.kinds) { turns.begins(conn.id, k.born); unread.delete(conn.id + ':' + k.born); }      // read now, however it was started: not read again before its next turn
     (async () => {
       let c = null, reading$ = now();                          // (when the kind it is at was begun: what is read on its own from then on is newer than what its list says)
       try {
@@ -1643,7 +1639,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
             const from = reading$ = now(), pages = (async function* () { for await (const raws of kind.pull(client, ctx)) yield (raws || []).map(raw => { try { return kind.shape(raw, ctx); } catch (e) { row.failed++; return null; } }).filter(Boolean); })();
             await engine.kind(c, row.born, row, pages);
             if (c.unmet.length) row.missing = c.unmet.splice(0);      // what a pricing tool holds that no PMS connection of its company brought in: left out, and named to its member
-            row.state = 'done';
+            row.state = 'done'; turns.ends(conn.id, row.born, from);
             await instep.proved(at, conn, row, from).catch(e => log('[pms] what the whole reading of connection ' + conn.id + ' came to was not kept: ' + String(e && e.message).slice(0, 120)));
             // kept on the connection with the mark, so a restart does not read this kind again. A kind that wrote nothing and was read in a moment is not worth two chains: it is simply read again
             if (!quiet && (row.chains > 0 || now() - from > 15000)) { done[row.born] = Object.fromEntries(COUNTS.map(key => [key, row[key] || 0])); await engine.mark(site.id, me.id, conn.id, { ...kept, done }).catch(e => log('[pms] the mark of connection ' + conn.id + ' was not kept: ' + String(e && e.message).slice(0, 120))); }

@@ -43,6 +43,8 @@ const instep = ({ q, fared = () => {}, write, add, engine, kinds, client, read, 
   const standOf = id => { const key = N(id); let s = stood.get(key); if (!s) stood.set(key, s = { busy: false, at: 0, ok: 0, said: false, found: 0, why: '', kinds: new Map() }); return s; };
   /** Is what changes of this kind looked for, and did the last looks go through? @param {any} connId @param {any} adapter @param {string} born */
   const looksAt = (connId, adapter, born) => { if (!adapter || !adapter.looks || !adapter.looks[born]) return false; const k = standOf(connId).kinds.get(born); return !!k && !k.none && now() - k.ok < LOOKS.unseen / faster; };
+  /** Is it to be looked for, and the first look since the start has not come back yet? Until it has, the clock leaves the kind alone @param {any} connId @param {any} adapter @param {string} born */
+  const awaits = (connId, adapter, born) => !!(adapter && adapter.looks && adapter.looks[born]) && !standOf(connId).kinds.has(born) && now() - began < LOOKS.unseen / faster;
   /** Where the first look after a start begins: at the last thing the connection wrote, a week back at the most @param {any} id @param {number} t */
   const lastWrote = async (id, t) => { const [c] = await mench.chains(q, { creator: id }, 'time', 'id DESC', 1), at = c ? new Date(c.time).getTime() : 0; return Math.min(t, Math.max(at || t - 3600000, t - WEEK)); };
 
@@ -133,7 +135,7 @@ const instep = ({ q, fared = () => {}, write, add, engine, kinds, client, read, 
     const L = standOf(conn.id), all = [...(await provenOf(at, conn.id)).values()], sum = /** @param {'read' | 'put'} k */ k => all.reduce((a, x) => a + x[k], 0);
     return { look: L.at ? { at: L.ok ? new Date(L.ok).toISOString() : null, found: L.found, why: (now() - L.ok > LOOKS.unseen / faster && L.why) || undefined } : undefined, proof: all.length ? { at: new Date(Math.min(...all.map(x => x.at))).toISOString(), read: sum('read'), put: sum('put') } : undefined };
   }
-  return { touch, later, readSince, told, looksAt, look, due, trying, proved, says, every: () => LOOKS.proof / 60000 };
+  return { touch, later, readSince, told, looksAt, awaits, look, due, trying, proved, says, every: () => LOOKS.proof / 60000 };
 };
 /** May one more reading begin beside the runs under way? Two at the most, and of the clock's (sync) and of a proof one each: a proof may take an hour, and what is read on its clock does not
     wait for it @param {{ state: string, what: string, how: string }[]} runs @param {string} how */

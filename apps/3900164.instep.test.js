@@ -52,6 +52,11 @@ const min = m => new Date(T0 + m * MINUTE).toISOString();
     down = new PmsError('Guesty answered 500', { kind: 'error', status: 500 }); v.t += MINUTE; await v.look(); assert.strictEqual(v.s.looksAt(7, v.adapter, 'Reservations'), true, 'a fault of the app for a moment changes nothing'); assert.strictEqual((await v.s.says(at, v.conn)).look.why, undefined);
     down = new Error('a fault of ours'); v.t += MINUTE; await assert.rejects(v.look(), /a fault of ours/);
   });
+  await test('until the first look since a start has come back, the clock leaves alone what is looked for', async () => {
+    const w = stand({ says: { Reservations: () => [], Listings: null } }), kinds = ['Reservations', 'Listings', 'PMSTasks'], waits = () => kinds.map(b => w.s.awaits(7, w.adapter, b)); assert.deepStrictEqual(waits(), [true, true, false], 'tasks are not looked for');
+    await w.look(); assert.deepStrictEqual(waits(), [false, false, false]); assert.deepStrictEqual(kinds.map(b => w.s.looksAt(7, w.adapter, b)), [true, false, false], 'and one whose times are not given is read on the clock');
+    const v = stand({ says: { Reservations: () => { throw new PmsError('Guesty does not answer', { kind: 'network' }); } } }); await v.look(); assert.strictEqual(v.s.awaits(7, v.adapter, 'Reservations'), true); v.t += 16 * MINUTE; assert.strictEqual(v.s.awaits(7, v.adapter, 'Reservations'), false, 'a quarter of an hour, and no longer');
+  });
   await test('looks that do not list what the calls tell of are not relied on', async () => {
     let list = []; const w = stand({ says: { Reservations: () => list } }); await w.look(); for (const id of ['a', 'b', 'c']) w.s.told(7, 'Reservations', id); w.t += MINUTE; await w.look(); w.t += MINUTE; await w.look(); assert.strictEqual(w.s.looksAt(7, w.adapter, 'Reservations'), true, 'they have three looks');
     w.t += 2 * MINUTE; await w.look(); assert.strictEqual(w.s.looksAt(7, w.adapter, 'Reservations'), false); assert.ok(/does not list what its calls tell of, of the Reservations of connection 7: they go on being read whole/.test(w.said.join('\n')), w.said.join('\n'));

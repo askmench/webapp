@@ -40,8 +40,6 @@ module.exports = {
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    // Connectors is what it was called then (apps/3900164.js)
-    { handle: 'Guesty', was: 'PMS Importer can connect a Guesty account with a client ID and a client secret.', now: 'It connects with a client ID and a client secret.' },
     // the left menu of the site that is called Records now
     // what a left menu is, whose it is and what stands in it (leftmenu.js)
     { handle: 'LeftMenu', was: "The menu at the left of every page: its entries and its buttons, in order. An entry is an app with a view, something to open: a connector, a skill or a loop alone is in no menu. What the link that places one says: nothing, it is in the menu of everyone who can open it; follow, of a member who follows it and of everyone on a site that follows it; no bar, left out of the bar at the bottom of a phone; profile, the member's own profile; button, the big button under the menu (with visitor, the one a visitor sees; with admin, the second one, for every member who may open its app); fold, the control that folds the menu; foot, listed at its foot.",
