@@ -65,4 +65,6 @@ async function now(q) {
 const stub = says => { stubbed = says ? whole({ site: says.site || 'UTC', own: new Map(Object.entries(says.own || {}).map(([id, z]) => [N(id), z])) }, id => { const out = []; for (let x = (says.up || {})[id]; x; x = (says.up || {})[x]) out.push(x); return out; }) : null; };
 /** the day it is now, by the clock of a space, or of the site where none is named @param {Mench.Query} q @param {number} [space] @param {number} [ms] */
 const today = async (q, space = 0, ms = Date.now()) => { const z = await now(q); return dayIn(space ? z.of(space) : z.site, ms); };
-module.exports = { FIELD, ok, wall, dayIn, timeIn, monthIn, startOf, now, today, stub };
+/** an hour of the day that is kept as a number (numbers.js), as the wall says it: 11 is 11:00, 16.5 is 16:30 @param {number} hour */
+const oclock = hour => { const m = Math.round(N(hour) * 60), two = (/** @type {number} */ n) => String(n).padStart(2, '0'); return two(Math.floor(m / 60) % 24) + ':' + two(m % 60); };
+module.exports = { FIELD, ok, wall, dayIn, timeIn, monthIn, startOf, now, today, oclock, stub };

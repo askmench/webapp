@@ -14,6 +14,7 @@
 // rename one there, or change its description, and the page, /api.md and /openapi.json say the new words.
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
+const MAY = require('../numbers')({ text: 'CharactersInAnIntent', hour: 'IntentsAnHour' });
 
 class Fail extends Error { constructor(status, message, more) { super(message); this.status = status; this.more = more || null; } }
 
@@ -152,7 +153,7 @@ const ENDPOINTS = [
       return { list: tab.key, name: tab.name, about: tab.about || undefined, intents: (r.intents || []).map(p => intentOf(p, c)), rows: (r.rows || []).map(x => rowOf(x, c)), next: r.more ? String(r.more) : null }; } },
 
   { key: 'APIWritePost', group: 'write', needs: 'write', method: 'POST', path: '/intents',
-    params: [{ name: 'text', in: 'body', required: true, about: () => Sx('SayTheIntentAsPlainText20000CharactersAtMost98rc', "The {intent} as plain text, 20,000 characters at most"), eg: x => sourceOf(x.intent) }, { name: 'hashtag', in: 'body', about: () => Sx('SayTheHashtagToGiveItLeftOutOneIsMadeFromTheTit2v4i', "The {hashtag} to give it. Left out, one is made from the title") }],
+    params: [{ name: 'text', in: 'body', required: true, about: () => Sx('SayTheIntentAsPlainTextCharactersAtMost3y2k', "The {intent} as plain text, {} characters at most", MAY.text.toLocaleString('en-US')), eg: x => sourceOf(x.intent) }, { name: 'hashtag', in: 'body', about: () => Sx('SayTheHashtagToGiveItLeftOutOneIsMadeFromTheTit2v4i', "The {hashtag} to give it. Left out, one is made from the title") }],
     answer: x => ({ hashtag: x.intent.hashtag, url: x.intent.url, chains: x.intent.chains }), status: 201,
     run: async c => { const r = got(await c.inner('POST', '/api/intents', { text: textOf(c), hashtag: str(c.body.hashtag).replace(/^#/, '') || undefined })); return { hashtag: r.hashtag, url: c.where + '/' + r.hashtag, chains: num(r.chains) }; } },
   { key: 'APIReply', group: 'write', needs: 'write', method: 'POST', path: '/intents/{hashtag}/replies',
@@ -289,7 +290,7 @@ function markdown(d) {
     ('- ' + Sx('SayAIInTheOpenAnAIModelIsAnEntityWhenAModelAnsw79vs', "**AI in the open.** {An AI model} is {an entity}. When {a model} answers on {Mench}, the answer is {an intent} written by the {entity} that stands for that exact {model}, naming who asked, so what {an AI model} wrote can always be told from what a person wrote.")),
     ('- ' + Sx('SayNamesAHandleNamesOneEntityAndAHashtagOneInte6c9e', "**Names.** {A handle} names one {entity} and {a hashtag} one {intent}, on every {site} the {ledger} serves. The {ledger} keeps each reference by number, so a name can change without breaking a link, and the old name leads on to the new one.")), '',
     ('## ' + Sx('SayHowAnIntentIsWritten', "How {an intent} is written")), '',
-    (Sx('SayAnIntentIsPlainTextOf20000CharactersAtMostNo3pur', "{An intent} is plain text of 20,000 characters at most. No markup is needed and none is read.")), '',
+    (Sx('SayAnIntentIsPlainTextOfCharactersAtMostNoMarku3d1g', "{An intent} is plain text of {} characters at most. No markup is needed and none is read.", MAY.text.toLocaleString('en-US'))), '',
     ('1. ' + Sx('SayTheFirstLineIsTheTitleAHashtagIsMadeFromItUn0671', "The first line is the title. {A hashtag} is made from it unless you give one.")),
     ('2. ' + Sx('SayHandleNamesAnEntityAndHashtagNamesAnIntentAN5mq0', "`@handle` names {an entity} and `#hashtag` names {an intent}. A name that exists becomes {a link} on the {ledger}.")),
     ('3. ' + Sx('SayOneCharacterInFrontOfOrSaysWhatTheReferenceM8a4t', "One character in front of `@` or `#` says what the reference means: its mark. A reference with no mark is the plain type of its kind.")),
@@ -342,7 +343,7 @@ function markdown(d) {
     ('- ' + Sx('SaySearchBeforeYouWriteAHashtagNamesOneIntentIf9tat', "**Search before you write.** {A hashtag} names one {intent}. If the {intent} you are about to write exists, reference it instead of writing it again.")),
     ('- ' + Sx('SayWriteAsWhoYouAreAKeyActsAsItsMemberAndThatMe5agf', "**Write as who you are.** A key acts as its {member}, and that {member} answers for what is written with it. If you are an AI writing for a person, say so in the {intent}.")),
     ('- ' + Sx('SayKeepAnIntentToOneIdeaMenchIsBuiltFromShortIn1gd5', "**Keep {an intent} to one idea.** {Mench} is built from short {intents} that lead to each other. Several small {intents} joined into a sequence are worth more than one long {intent}.")),
-    ('- ' + Sx('SayStayInsideTheLimitsTheyAreTheSameAsOnTheSite1dpp', "**Stay inside the limits.** They are the same as on the {site}: about 30 {intents} an hour for {a member}, fewer for a new account. A 429 is an answer, not an error to retry at once.")),
+    ('- ' + Sx('SayStayInsideTheLimitsTheyAreTheSameAsOnTheSite10mf', "**Stay inside the limits.** They are the same as on the {site}: {} {intents} an hour for {a member}, fewer for a new account. A 429 is an answer, not an error to retry at once.", MAY.hour)),
     ('- ' + Sx('SayLeavePrivateThingsPrivateAKeyWithReadRightsC4y4b', "**Leave private things private.** A key with read rights can open its {member}'s limited {intents}. Do not copy their words into an open {intent}.")), '',
     ('## ' + Sx('SayMore', "More")), '',
     ('- ' + Sx('SayTheSiteExplainedInPlainTextAboutMd2k10', "The {site} explained in plain text: {}/about.md", where)), ('- ' + Sx('SayWhatThereIsToReadLlmsTxt5s4s', "What there is to read: {}/llms.txt", where)), ('- ' + Sx('SayThisAPIForToolsThatReadOpenAPIOpenapiJson9s3o', "This API for tools that read OpenAPI: {}/openapi.json", where)), ('- ' + Sx('SayTheSourceCodeAGPL30HttpsGithubComAskmenchWeb4lqh', "The source code, AGPL-3.0: https://github.com/askmench/webapp")), '');

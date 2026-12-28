@@ -21,7 +21,7 @@ const mench = require('../ledger');
 const Sx = require('../say');
 const { IMAGE, REPLY } = require('../ids');
 const spaces = require('../spaces');                    // who ran a space when something was written for it
-const { codeOf, amountOf } = require('./7687070');
+const { amountOf } = require('./7687070');
 
 const N = Number, low = v => String(v || '').replace(/^@/, '').toLowerCase();
 const PAYS = require('../numbers')({ most: 'LargestExpense', shown: 'ExpensesShown' });          // the largest expense, as Payroll's own, and how many are listed
@@ -39,8 +39,8 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, paidIn = async () => nul
   // the spaces a member is placed in (`adds`: an expense can be for one) or runs, whose currency is set
   async function spacesOf(me) {
     const out = (await spacesApp.mine(me)).filter(t => (t.role || t.runs) && t.currency).map(t => ({ id: t.id, handle: t.handle, name: t.name, cover: t.cover, adds: !!t.role, runs: !!t.runs, people: (t.members || []).map(m => N(m.id)),
-      currency: { handle: t.currency.handle, name: t.currency.name, code: codeOf(t.currency) }, conns: [...new Set(t.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))] }));
-    out.currencies = new Set((await spacesApp.choices()).currencies.map(c => String(c.handle).toLowerCase()));      // the currencies the ledger lists (Spaces' choices), by handle
+      currency: { handle: t.currency.handle, name: t.currency.name, code: t.currency.code }, conns: [...new Set(t.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))] }));
+    out.currencies = new Map((await spacesApp.choices()).currencies.map(c => [c.id, c.code]));      // the currencies the ledger lists (Spaces' choices), each with its letters
     return out;
   }
 
@@ -69,9 +69,9 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, paidIn = async () => nul
     const face = id => { const u = named.get(id); return u ? { handle: u.handle, name: u.name, cover: u.cover } : null; };
     return rows.map(r => {
       const refs = r.refs || [], amount = amountOf((refs.find(x => N(x.u) === k.expense) || {}).v), others = refs.filter(x => N(x.u) !== k.expense && N(x.u) !== p.id).map(x => named.get(N(x.u))).filter(Boolean);
-      const cur = others.find(u => currencies.has(String(u.handle).toLowerCase())), whose = r.added ? N((others.find(u => who.includes(N(u.id))) || others.find(u => u !== cur && !files.has(N(u.id))) || {}).id) || 0 : N(r.creator);
+      const cur = others.find(u => currencies.has(N(u.id))), whose = r.added ? N((others.find(u => who.includes(N(u.id))) || others.find(u => u !== cur && !files.has(N(u.id))) || {}).id) || 0 : N(r.creator);
       const place = others.find(u => u !== cur && !files.has(N(u.id)) && N(u.id) !== whose);
-      return { hashtag: r.hashtag, in: r.added ? N(r.added) : 0, title: (cards.get(N(r.id)) || {}).title || '', amount, currency: cur ? codeOf(cur) : p.currency.code, time: r.time, place: place ? nick.get(N(place.id)) || '' : '',
+      return { hashtag: r.hashtag, in: r.added ? N(r.added) : 0, title: (cards.get(N(r.id)) || {}).title || '', amount, currency: cur ? currencies.get(N(cur.id)) : p.currency.code, time: r.time, place: place ? nick.get(N(place.id)) || '' : '',
         whose: whose === me.id ? null : face(whose), by: r.added && N(r.creator) !== me.id ? face(N(r.creator)) : null };
     });
   }

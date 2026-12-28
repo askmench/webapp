@@ -23,8 +23,9 @@ const Sx = require('../say');                                  // what the serve
 const spaces = require('../spaces');
 const ledgerOrder = require('../ledgerorder');
 const zones = require('../zones');
+const memory = require('../memory');
 
-const { VOID, ENTITY, INCLUDES_ANY: KEPT } = require('../ids');
+const { VOID, ENTITY, INCLUDES_ANY: KEPT, CURRENCIES } = require('../ids'), entities = require('../entities');
 const MAY = require('../numbers')({ changes: 'ChangesOfSpacesAnHour', name: 'CharactersInTheNameOfASpace' });
 const N = Number, IN = spaces.IN;      // (KEPT: Includes Any, `;@`, what keeps an intent to a space)
 const BORN = ['Workspaces', 'SubTeam', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', zones.FIELD];
@@ -125,8 +126,9 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     if (!want.length) return [];
     const at = await ids(), conns = await connections(me), who = await named(want.flatMap(t => [...t.people.keys()])), z = await zones.now(q);
     const set = new Map(); for (const l of await mench.links(q, { with: { u: 'entity_out' }, entity_in: want.map(t => t.id), type: [at.projectcurrency, at.projectlanguage].map(N).filter(Boolean), alone: true }, `l.type, l.entity_in AS space, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover`, 'l.id')) set.set(N(l.type) + ':' + N(l.space), { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover });
+    const letters = new Map((await choices()).currencies.map(c => [c.id, c.code])), inIts = c => c ? { ...c, code: letters.get(c.id) || '' } : null;      // a currency with its letters
     return want.map(t => ({ ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, up: t.up, runs: how.runs.has(t.id), role: how.in.get(t.id) || '', runners: [...spaces.runners(p, t.id)],
-      members: [...t.people].map(([id, role]) => ({ ...who.get(id), role })).filter(m => m.id), currency: set.get(N(at.projectcurrency) + ':' + t.id) || null, language: set.get(N(at.projectlanguage) + ':' + t.id) || null,
+      members: [...t.people].map(([id, role]) => ({ ...who.get(id), role })).filter(m => m.id), currency: inIts(set.get(N(at.projectcurrency) + ':' + t.id)), language: set.get(N(at.projectlanguage) + ':' + t.id) || null,
       zone: { own: z.own(t.id), above: z.of(t.up), from: z.from(t.up) ? shown(p.byId.get(z.from(t.up))) : null },      // the one it says itself, and the one it goes by where it says none, with the space above it that says so (none: the site's)
       connections: conns.filter(c => (c.spaces || []).map(N).includes(t.id)).map(c => ({ id: N(c.id), kin: (c.kin || []).map(N), handle: c.handle, name: c.name, app: c.app ? c.app.name : '' })) }));
   }
@@ -380,15 +382,11 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     if (/^@[A-Za-z0-9]{1,60}$/.test(c)) { const [f] = await mench.entities(run, { named: c.slice(1) }, 'cover'); c = f && /^https:\/\//.test(f.cover || '') ? f.cover : none; }
     return /^(https:\/\/\S+|(fa[a-z-]* )?fa-[a-z0-9-]+( fa-[a-z0-9-]+)*|\S{1,16})$/u.test(c) ? c : none;
   }
-  // the choices a space's settings take: the entities under @Currency and under @Languages, by name
-  let kept = null;
-  async function choices() {
-    if (kept && now() - kept.at < 600000) return kept;
-    const [cur] = await mench.entities(q, { named: 'currency' }, 'id', 'id', 1);
-    const under = async (id, most) => id ? (await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, type: IN, alone: true }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover`, 'u.name', most)).map(u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover })) : [];
-    kept = { at: now(), currencies: await under(cur ? N(cur.id) : 0, 60), languages: await under(pub.LANGUAGES || 0, 300) };
-    return kept;
-  }
+  // the choices a space's settings take, by name: the entities under @PaymentCurrency whose place there says their letters (CAD), and those under @Languages
+  const choices = () => memory.made('the choices of a space', async () => {
+    const [currencies, languages] = (await Promise.all([CURRENCIES, pub.LANGUAGES].map(id => entities.under(q, id)))).map(list => list.map(({ id, handle, name, cover, value }) => ({ id, handle, name, cover, code: value.trim().toUpperCase() })).sort((a, b) => a.name.localeCompare(b.name)));
+    return { currencies: currencies.filter(c => c.code), languages: languages.map(({ code, ...l }) => l) };
+  });
   return { Refuse, list, order, brief, mine, one, act, among, runsSpace, count, reach, choices };
 };
 module.exports.seat = seat;

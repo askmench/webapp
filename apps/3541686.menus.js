@@ -27,6 +27,7 @@ module.exports = {
   MessagesGroupBy: { '': 'MessagesNewestFirst', date: 'MessagesByDate', listing: 'MessagesByProperty', source: 'MessagesByConnection', kind: 'MessagesByKind', state: 'MessagesByStatus' },
   MessagesConversationMenu: { read: 'MessagesMarkRead', snooze: 'MessagesSnooze', priority: 'MessagesPriority', star: 'MessagesStar', done: 'MessagesMarkDone', more: 'MessagesMore' },
   MessagesSnooze: { _: 'values', at: 'MessagesSnoozeCustom' },      // the others: for so many hours
+  QuickReactions: { _: 'all' },      // the emoji offered first when somebody reacts to a message: whichever stand there
   DeviceKinds: { _: 'names', iphone: 'DeviceKindsIPhone', ipad: 'DeviceKindsIPad', android: 'DeviceKindsAndroid', mac: 'DeviceKindsMac', windows: 'DeviceKindsWindows', other: 'DeviceKindsOther' },
   // the emails Mench writes to a member, each of which they can stop (reach.js). A sign-in code is not among them
   EmailsYouGet: { _: 'tips', messages: 'EmailsYouGetMessages', answers: 'EmailsYouGetAnswers', loops: 'EmailsYouGetLoops', requests: 'EmailsYouGetRequests', alerts: 'EmailsYouGetAlerts', domains: 'EmailsYouGetDomains', newsletters: 'EmailsYouGetNewsletters', safety: 'EmailsYouGetSafety' },

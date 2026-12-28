@@ -33,11 +33,6 @@ t('pay days read back, with what is missing taken from the usual', () => {
   assert.deepStrictEqual(payDaysOf('semimonthly', '20'), [20, 7]);
   assert.deepStrictEqual(payDaysOf('monthly', '5'), [5]);
 });
-t('currencies by their three letters', () => {
-  assert.strictEqual(codeOf({ handle: 'CanadianDollars', name: 'Canadian Dollars' }), 'CAD');
-  assert.strictEqual(codeOf({ handle: 'USDollars', name: 'US Dollars' }), 'USD');
-  assert.strictEqual(codeOf(null), '');
-});
 t('amounts as written', () => {
   assert.strictEqual(amountOf('90'), 90);
   assert.strictEqual(amountOf('$1,250.50'), 1250.5);

@@ -77,7 +77,7 @@
         toast(doName(does) + (r.on ? Tx('SayOn2fag', ": on") : Tx('SayOff27kt', ": off")));
         return render();
       }
-      if (does === 'reportIntent' || does === 'reportEntity') return dialog(doName(does), coverIcon('', LACKS[does]),
+      if (does === 'reportIntent' || does === 'reportEntity') return dialog(doName(does), coverIcon(doEntry(does).cover, 'circle'),
         '<p class="say">' + Hx('SayThisGoesToTheModeratorsOfAsAnIntentOfYoursTh7mxo', "This goes to the moderators of {}, as {an intent} of yours that only they and you can open.", esc(SITE.name)) + '</p>'
         + fl('rr', Tx('SayWhatIsWrongWith0umy', "What is wrong with {}", (c.intent ? '#' + c.intent : '@' + c.entity)), '<textarea class="field" id="rr" name="reason" rows="3" maxlength="500" autofocus></textarea>')
         + dlgEnd(doName(does), true), { save: 'report', intent: c.intent && does === 'reportIntent' ? c.intent : '', entity: does === 'reportEntity' ? c.entity : '' });
@@ -86,13 +86,13 @@
         const ed = await get('/api/manage/entity/' + encodeURIComponent(c.entity) + (c.link && (c.between || c.on) ? '?link=' + encodeURIComponent(c.link) : ''));
         if (!ed) return toast(Tx('SayNoLongerExists75oh', "@{} no longer exists", c.entity));
         const u = ed.entity, l = ed.link, types = l && l.types ? (l.types.some(t => t.id === l.type) ? l.types : [{ id: l.type, name: Tx('SayType3jks', "Type {}", l.type), mark: '' }, ...l.types]) : [];
-        const win = dialog(entry.name, coverIcon(entry.cover, LACKS.editEntity),
+        const win = dialog(entry.name, coverIcon(entry.cover, 'circle'),
           fl('eh', W('entityhandle'), '<input class="field" id="eh" name="handle" data-handle data-was="' + esc(u.handle) + '" value="' + esc(u.handle) + '" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="hsay" role="status" aria-live="polite"></span>',
             Hx('SayLettersAndDigitsIntentsKeepPointingHereWhenI9sq8', "Letters and digits. {Intents} keep pointing here when it changes."))
           + fl('en', W('username'), '<input class="field" id="en" name="name" value="' + esc(u.name) + '" maxlength="' + (LEDGER.nameMax || 233) + '" autocomplete="off">')
           + (ed.related ? relBox(ed.related) : '')
           + coverField('ec', u, u.pictures)
-          + fl('eb', W('EntityBio'), '<textarea class="field" id="eb" name="bio" rows="4" maxlength="5000">' + esc(u.bio) + '</textarea>')
+          + fl('eb', W('EntityBio'), '<textarea class="field" id="eb" name="bio" rows="4" maxlength="' + longest('about') + '">' + esc(u.bio) + '</textarea>')
           + (l && l.intent ? '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('chainentitytype')) + '</span><b>' + esc(l.typeName || String(l.type)) + '</b><span>#' + esc(l.intent) + '</span><b>@' + esc(u.handle) + '</b></div>'
             + fl('lv', W('chainvalue'), l.kept ? '<input class="field" id="lv" value="' + esc(Tx('SayPrivate', "Private")) + '" disabled>' : '<input class="field" id="lv" name="lvalue" maxlength="4000" autocomplete="off" value="' + esc(l.value) + '">',
               l.kept ? Hx('SayTheWordsOfALimitedIntentAndSoTheValuesOfItsL50hi', "The words of a limited {intent}, and so the values of its {links}, are read by its own readers alone.") : Hx('SayWhatSaysAfterOnTheLineThatReferencesItSaving2zcf', "What #{} says after @{} on the line that references it. Saving writes it into that {intent}.", esc(l.intent), esc(u.handle))) + '</fieldset>'
@@ -109,13 +109,13 @@
         win.querySelectorAll('.dp[open] .dpta, .dps > .dpf .dpta').forEach(dpGrow);      // the boxes of words already open take the height of what they hold
         return win;
       }
-      if (does === 'unlink') return dialog(entry.name, coverIcon(entry.cover, LACKS.unlink),
+      if (does === 'unlink') return dialog(entry.name, coverIcon(entry.cover, 'circle'),
         '<p class="say">' + Hx('SayThisVoidsTheLinkWhatItJoinedStaysAndTheLedge6bqt', "This voids the {link}{}. What it joined stays, and the {ledger} keeps the record.", (c.entity ? ' ' + Hx('SayWith1333', "with {}", '<b>@' + esc(c.entity) + '</b>') : c.intent ? ' ' + Hx('SayWith1333', "with {}", '<b>#' + esc(c.intent) + '</b>') : '')) + '</p>' + dlgEnd(entry.name, true),
         { save: 'unlink', id: c.link });
       const entity = does === 'removeEntity', r = await get('/api/manage/removal?' + (entity ? 'entity=' + encodeURIComponent(c.entity) : 'intent=' + encodeURIComponent(c.intent)));
       if (!r) return toast(Tx('SayIsAlreadyGone81f1', "{} is already gone", (entity ? '@' + c.entity : '#' + c.intent)));
-      if (!r.may) return dialog(entry.name, coverIcon(entry.cover, LACKS[does]), '<p class="say">' + esc(r.why) + '.</p>' + dlgEnd(''), {});
-      return dialog(entry.name, coverIcon(entry.cover, LACKS[does]),
+      if (!r.may) return dialog(entry.name, coverIcon(entry.cover, 'circle'), '<p class="say">' + esc(r.why) + '.</p>' + dlgEnd(''), {});
+      return dialog(entry.name, coverIcon(entry.cover, 'circle'),
         '<p class="say">' + Hx('SayThisRemovesTheSiteStopsShowingItTheLedgerKee5j9q', "This removes {}. The {site} stops showing it. The {ledger} keeps the record, so nothing here can be taken back with a press.", '<b>' + esc(r.name) + '</b>' + (r.links ? ' ' + Hx('SayAndVoidsTheItHas58m3', "and voids the {} it has", '' + n(r.links) + (r.links === 1 ? ' ' + Hx('SayLink38k7', "{link}") : ' ' + Hx('SayLinks2zy6', "{links}"))) + (r.ofType ? Hx('SayItsPlaceAboveAndUnderOtherEntitiesWhatTiesIt6v26', ": its place above and under other {entities}, what ties it to {intents}, and every {link} of its type") : entity ? Hx('SayItsPlaceAboveAndUnderOtherEntitiesAndWhatTie4nw4', ": its place above and under other {entities}, and what ties it to {intents}") : Hx('SayWhatLeadsToItWhatItLeadsToAndItsViews8v4n', ": what leads to it, what it leads to, and its views")) : '')) + '</p>'
         + (r.closed ? '<p class="say">' + (r.closed === 1 ? Hx('Say1IntentIsLimitedToItItStaysClosedFromThenOnO7eai', "1 {intent} is limited to it. It stays closed: from then on only whoever wrote it and {administrators} can read it.") : Hx('SayIntentsAreLimitedToItTheyStayClosedFromThenO5lc7', "{} {intents} are limited to it. They stay closed: from then on only whoever wrote them and {administrators} can read them.", n(r.closed))) + '</p>' : '')
         + (r.typed ? fl('rc', Tx('SayTypeToGoOn7ja6', "Type {} to go on", r.name), '<input class="field" id="rc" name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false">') : '')

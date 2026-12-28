@@ -23,7 +23,7 @@ const Sx = require('./say');
 
 const { INTENT, CHOOSE: CHOSE } = require('./ids');
 const N = Number, WJ = '\u2060';
-const MOST = require('./numbers')({ list: 'VersionsListed', from: 'RepliesAVersionIsMadeFrom' });
+const MOST = require('./numbers')({ list: 'VersionsListed', from: 'RepliesAVersionIsMadeFrom', text: 'CharactersInANewVersion' });
 
 /* ---------- what needs no ledger ---------- */
 const LINE = /^[ \t]*[-+!?:;.,|=_~^*]{0,2}[@#][A-Za-z0-9_]+(?![A-Za-z0-9_])/;                     // a line that begins with a reference
@@ -59,7 +59,7 @@ function unwrapped(raw) {
 }
 /** What a model sent back, as words to stand in the intent: the lines it was shown [[1]] for in their places again, and no
  *  reference but the ones there were. @param {string} raw @param {string[]} lines @param {Set<string>} had @param {number} most */
-function read(raw, lines, had, most = 20000) {
+function read(raw, lines, had, most = MOST.text) {
   const used = new Set(), out = [];
   const take = i => { const l = lines[N(i) - 1]; if (l === undefined || used.has(N(i))) return ''; used.add(N(i)); return l; };
   const plain = t => t.replace(REF, (m, mark, sign, name) => had.has(m.toLowerCase()) ? m : mark + sign + WJ + name);

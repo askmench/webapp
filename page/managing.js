@@ -6,7 +6,6 @@
      History, which the ledger lists in every one of them and keeps for administrators, opens the ledger page on what the
      dropdown is about: every chain that names that entity or that intent, or the chain of that link, shown whole. */
   const TOGGLES = new Set(['subscribe', 'mute', 'block', 'reportEntity', 'reportIntent']);      // the entries that are a link of the member's own: on, or off
-  const LACKS = { erase: 'user', leaveEverywhere: 'arrow-left', loginAs: 'user-secret', verifyWebsite: 'check', inviteLink: 'user', downloadData: 'chevron-down', copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', linkValues: 'feather', mergeEntities: 'user', reportIntent: 'eye', reportEntity: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', aiEdit: 'feather', aiSources: 'list-ul', addContext: 'plus', duplicate: 'plus', editEntity: 'feather', editIntent: 'feather', unlink: 'link', removeEntity: 'times', removeIntent: 'times', history: 'redo' };      // the picture to fall back on
   const MANY = ['MayChangeEntities', 'MayPlaceEntities', 'MayRemoveEntities', 'MayChangeIntents', 'MayRemoveIntents'];      // what the Mass Editor does to many at once: whoever may do one of them has it, and the server asks for each
   const mayDo = (does, c) => does === 'copyHandle' ? !!c.entity : does === 'copyHashtag' ? !!c.intent : !!ME && (
     does === 'inviteLink' || does === 'downloadData' || does === 'verifyWebsite' || does === 'leaveEverywhere' ? !!c.entity && !!c.own && !!c.page :      // on a member's own profile: their invite link, their data, and signing out everywhere
@@ -33,7 +32,7 @@
     : does === 'reportIntent' ? !!c.intent && !c.mine : does === 'reportEntity' ? !!c.entity && !c.own
     : does === 'subscribe' || does === 'mute' || does === 'block' ? !!c.entity && !c.own && !!c.rel : false);
   const itemsOf = (kind, c) => { const m = (LEDGER.menus || {})[kind]; return !m ? [] : m.items.filter(i => mayDo(i.does, c)).map(i => TOGGLES.has(i.does) ? { ...i, on: !!(c.rel && c.rel[i.does]) } : i); };
-  const doName = does => { for (const m of Object.values(LEDGER.menus || {})) { const i = (m.items || []).find(x => x.does === does); if (i) return i.name; } return ''; };      // what the ledger calls an entry, whichever dropdown it stands in
+  const doEntry = does => Object.values(LEDGER.menus || {}).flatMap(m => m.items || []).find(x => x.does === does) || { name: '', cover: '' }, doName = does => doEntry(does).name;      // an entry as the ledger has it, whichever dropdown it stands in
   const dd = (kind, c) => {
     const m = (LEDGER.menus || {})[kind];
     if (!m || !itemsOf(kind, c).length) return '';
@@ -49,7 +48,7 @@
     const menu = document.createElement('div');
     menu.className = 'ddmenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', m.name);
     menu.innerHTML = itemsOf(c.k, c).map(i => '<button type="button" role="menuitem' + (i.on === undefined ? '' : 'checkbox" aria-checked="' + i.on) + '" data-do="' + i.does + '"' + (/^remove/.test(i.does) || i.does === 'erase' ? ' class="bad"' : '') + '>'
-      + (i.on ? icon('check') : coverIcon(i.cover, LACKS[i.does])) + '<span>' + esc(i.name) + '</span></button>').join('');
+      + (i.on ? icon('check') : coverIcon(i.cover, 'circle')) + '<span>' + esc(i.name) + '</span></button>').join('');
     document.body.appendChild(menu);
     const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
     menu.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';

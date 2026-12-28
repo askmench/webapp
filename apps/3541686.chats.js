@@ -4,6 +4,7 @@
 const mench = require('../ledger');
 const born = require('../born'), mail = require('../mail'), pub = require('../publish'), skills = require('../skills'), { CHOICE, ANSWERS } = require('../readers'), { SAYS } = require('../tally');
 const Sx = require('../say');
+const MAY = require('../numbers')({ text: 'CharactersInAMessage', people: 'MembersInAChat' });
 
 module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf, pool, present, q,
   quiet, reach, social, writeTo }) => {
@@ -118,7 +119,7 @@ module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made,
   async function sendMessage(site, me, body) {
     const to = [...new Set((Array.isArray(body.to) ? body.to : String(body.to || '').split('+')).map(h => String(h).replace(/^@/, '').trim()).filter(Boolean).map(h => h.toLowerCase()))];
     if (!to.length) throw new pub.Say(Sx('SayChooseWhoTheMessageIsFor', "Choose who the {message} is for"));
-    if (to.length > 49) throw new pub.Say(Sx('SayAChatHolds50MembersAtMost2xr0', "A chat holds 50 {members} at most"));
+    if (to.length >= MAY.people) throw new pub.Say(Sx('SayAChatHoldsMembersAtMost5sln', "A chat holds {} {members} at most", MAY.people));
     const found = await mench.entities(q, { named: to }, 'id, handle');
     const missing = to.filter(h => !found.some(f => f.handle.toLowerCase() === h));
     if (missing.length) throw new pub.Say(Sx('SayIsNotOnMench6z7s', "@{} is not on {Mench}", (missing[0])));
@@ -128,7 +129,7 @@ module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made,
     const files = (Array.isArray(body.files) ? body.files : []).map(h => String(h).replace(/^@/, '')).filter(h => /^[A-Za-z0-9]{1,60}$/.test(h)).slice(0, 10);
     const words = pub.clean(String(body.text || '')).replace(/\s+$/, '');
     if (!words.trim() && !files.length) throw new pub.Say(Sx('SayWriteSomethingOrAddAPhotoOrAVideo61uw', "Write something, or add a photo or a video"));
-    if (words.length > 8000) throw new pub.Say(Sx('SayThatIsTooLongForOneMessage8000CharactersAtMo8a6p', "That is too long for one {message}: 8,000 characters at most"));
+    if (words.length > MAY.text) throw new pub.Say(Sx('SayThatIsTooLongForOneMessageCharactersAtMost68xa', "That is too long for one {message}: {} characters at most", MAY.text.toLocaleString('en-US')));
     const members = [me.handle, ...found.filter(f => Number(f.id) !== me.id).map(f => f.handle)];
     // an answer to one message of this chat: a +# line naming it, which the chat shows as a quote above the answer
     let answer = '';

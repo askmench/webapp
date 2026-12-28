@@ -33,7 +33,7 @@ const BULK = {
   [ID.ADD_REFERENCE]: { does: 'mention', ask: ['entity'] }, [ID.DROP_REFERENCE]: { does: 'unmention', ask: ['entity'] } };
 // and the entries of the dropdowns that also work on many: removing, and unlinking
 const BULK_ALSO = { entities: [[ID.DELETE_ENTITY, 'removeEntity']], intents: [[ID.DELETE_INTENT, 'removeIntent']], links: [[ID.UNLINK, 'unlink']] };
-const MAY = require('./numbers')({ many: 'ChangedInBulkAtOnce', copied: 'LinksCopiedAtOnce', voided: 'LinksTakenBackAtOnce', typed: 'LinksThatAskForTheName' });                                            // the most one bulk action takes
+const MAY = require('./numbers')({ many: 'ChangedInBulkAtOnce', copied: 'LinksCopiedAtOnce', voided: 'LinksTakenBackAtOnce', typed: 'LinksThatAskForTheName', about: 'CharactersInADescription' });                                            // the most one bulk action takes
 const CONTACT = [ID.EMAIL, ID.PHONE];                                // @EmailAddress, @Phone: a member's contact, written when they sign in or sign up
 const SECRET = [ID.OLD_TWILIO_TOKEN, ID.OLD_TWILIO_SID, ID.OLD_PAYPAL_SECRET, ID.OLD_PAYPAL_ID];                 // fields that once held service secrets. Those live in the server's settings; nothing is written here
 const OWN = new Set([DROPDOWNS, DOMAINS, ...CONTACT, ...SECRET, ...Object.keys(WHERE).map(Number), ...Object.keys(DOES).map(Number), ...Object.keys(BULK).map(Number), ...Object.values(BULK_LISTS)]);   // the entities this file finds by id
@@ -105,7 +105,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     const bio = String(body.bio ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').trim();
     if (name.length < (set.nameMin || 2) && !(name && was && name === was.name)) throw new Say(Sx('SayEnterAName', "Enter a name"));
     if (name.length > (set.nameMax || 233)) throw new Say(Sx('SayANameIsCharactersAtMost1wq2', "A name is {} characters at most", (set.nameMax || 233)));
-    if (bio.length > 5000) throw new Say(Sx('SayThatIsTooLong5000CharactersAtMost5n61', "That is too long: 5,000 characters at most"));
+    if (bio.length > MAY.about) throw new Say(Sx('SayThatIsTooLongCharactersAtMost2jtm', "That is too long: {} characters at most", MAY.about.toLocaleString('en-US')));
     if (was === undefined && !handle) return { name, handle: '', cover, bio };          // a new entity: the handle is made from the name
     if (!/^[A-Za-z0-9]{1,55}$/.test(handle) || !/[A-Za-z]/.test(handle)) throw new Say(Sx('SayAHandleIsLettersAndDigitsOnlyWithAtLeastOneL2crp', "{A handle} is letters and digits only, with at least one letter, 55 at most"));
     return { name, handle, cover, bio };

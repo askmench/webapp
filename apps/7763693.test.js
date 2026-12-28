@@ -4,7 +4,7 @@ const assert = require('assert');
 const D = require('./7763693');
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
-const target = D.TARGET, HOST = target.host, IP = target.ip;
+const target = { host: 'mench-site.onrender.com', ip: '216.24.57.1' }, HOST = target.host, IP = target.ip;
 const dns = (host, more = {}) => ({ host, zone: host.split('.').slice(-2).join('.'), root: host.split('.').length === 2, ns: ['ns01.domaincontrol.com'], a: [], aaaa: [], cname: [], www: [], wwwA: [], txt: [], caa: [], target: ['216.24.57.7'], ...more });
 const state = (d, txt) => { const n = D.needs(d, { target, txt }); return { ok: n.ok, lines: Object.fromEntries(n.lines.map(l => [l.key, l.state])), all: n.lines }; };
 (async () => {
@@ -45,7 +45,8 @@ const state = (d, txt) => { const n = D.needs(d, { target, txt }); return { ok: 
     assert.strictEqual(state(dns('shop.mybrand.com'), 't').all.find(l => l.key === 'txt').name, '_mench.shop');
   });
   await test('who keeps the DNS is known by its name servers', () => {
-    for (const [ns, who] of [['ns51.domaincontrol.com', 'godaddy'], ['dns1.registrar-servers.com', 'namecheap'], ['ns-12.awsdns-01.com', 'route53'], ['ns-34.awsdns-04.co.uk', 'route53'], ['kim.ns.cloudflare.com', 'cloudflare'], ['ns1.somewhere.net', '']]) assert.strictEqual(D.providerOf([ns]), who, ns);
+    for (const [ns, who] of [['ns51.domaincontrol.com', 'GoDaddy'], ['dns1.registrar-servers.com', 'Namecheap'], ['ns-12.awsdns-01.com', 'Amazon Route 53'], ['ns-34.awsdns-04.co.uk', 'Amazon Route 53'], ['kim.ns.cloudflare.com', 'Cloudflare'], ['NS1.SQUARESPACEDNS.COM', 'Squarespace'], ['ns1085.ui-dns.biz', 'IONOS'], ['ns1.somewhere.net', undefined], ['cloudflare.com.example.net', undefined]]) assert.strictEqual((D.providerOf([ns]) || {}).name, who, ns);
+    assert.strictEqual(D.providerOf([]), null);
   });
   await test('what a new site starts with is what the ledger places under what it is for', () => {
     const kid = (id, born, value = '', kids = undefined) => ({ id, born, handle: 'Now' + id, name: 'Name ' + id, value, ...(kids ? { kids } : {}) });

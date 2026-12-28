@@ -47,8 +47,8 @@ const N = Number;
 const { MENTION, INCLUDE, INTENT } = require('../ids');
 const ADMIN_MARK = '_@';
 const REF_LINE = /^\s*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+(\s+\S.*)?$/;      // a line that only references (with a value after it, as @FixedPayoutCAD 40)
-const AHEAD = require('../numbers')({ days: 'DaysAheadForCleanings' });
-const START = '11:00', DUE = '16:00';      // AHEAD.days: how far ahead the sync makes tasks, from today
+const AHEAD = require('../numbers')({ days: 'DaysAheadForCleanings', starts: 'HourACleaningStarts', due: 'HourACleaningIsDue' });      // days: how far ahead the sync makes tasks, from today
+const START = () => zones.oclock(AHEAD.starts), DUE = () => zones.oclock(AHEAD.due);      // the hours a cleaning has where the listing says nothing, as a task says a time
 const addDays = (d, k) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
 // where a home stands: the day it is there, the last of the days asked for, and what the clock on its wall says, as a task says a time
 const here = (zone, ms, span = AHEAD.days) => { const w = zones.wall(zone, ms); return { today: w.day, end: addDays(w.day, span), at: w.day + ' ' + w.time }; };
@@ -61,7 +61,7 @@ function clock(v) {
   return h > 23 || min > 59 ? '' : String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0');
 }
 // whether the guest of a stay could be in by now: check-in is when a cleaning is due
-const begun = (b, nowAt) => !!b.in && b.in + ' ' + DUE <= nowAt;
+const begun = (b, nowAt) => !!b.in && b.in + ' ' + DUE() <= nowAt;
 const plusMinutes = (hm, k) => { const [h, m] = hm.split(':').map(N), t = Math.min(23 * 60 + 59, h * 60 + m + k); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
 // words a PMS field holds, written into a task so that none of them becomes a reference: a sign before a name keeps a zero-width space after it
 const plain = v => String(v || '').replace(/\r/g, '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​').trim();
@@ -81,8 +81,8 @@ const fillNames = (text, x) => String(text || '').replace(/https?:\/\/\S+|\{+\s*
   const v = nameFor(k, x); return v === undefined || !String(v || '').trim() ? all : /^https?:/i.test(part) ? encodeURIComponent(String(v).trim()) : plain(v); }));
 // When a cleaning starts and is due: 11:00, or the guest's later leaving time; 16:00, or an hour after a start that late
 function times(b) {
-  const leaves = clock(b.leaves), start = leaves && leaves > START ? leaves : START, due = start >= DUE ? plusMinutes(start, 60) : DUE;
-  return { start: b.out + ' ' + start, due: b.out + ' ' + due, late: start !== START ? start : '' };
+  const from = START(), until = DUE(), leaves = clock(b.leaves), start = leaves && leaves > from ? leaves : from, due = start >= until ? plusMinutes(start, 60) : until;
+  return { start: b.out + ' ' + start, due: b.out + ' ' + due, late: start !== from ? start : '' };
 }
 // The managers among the people of these spaces: whoever is placed under every one of them that has more than one
 // person in it (managers are under every group, and a group of one says nothing about who manages). The people given
@@ -374,4 +374,4 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
       cancelled: r.cancelled.map(of), adopted: (r.adopted || []).map(of), already: r.already.map(of), skipped: r.skipped.map(of) }); };
   return { sync, said, did, toldOf, byHand };
 };
-require('../numbers').live(module.exports, { plan, match, begun, times, clock, here, addDays, managersOf, titleIn, fillTitle, fillNames, standing, get DAYS() { return AHEAD.days; }, DUE });
+require('../numbers').live(module.exports, { plan, match, begun, times, clock, here, addDays, managersOf, titleIn, fillTitle, fillNames, standing, get DAYS() { return AHEAD.days; }, get DUE() { return DUE(); } });

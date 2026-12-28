@@ -10,7 +10,7 @@ const applayer = require('../applayer'), born = require('../born'), handover = r
 const Sx = require('../say');
 
 const MAY = require('../numbers')({ keys: 'KeysAMemberHolds', open: 'QuestionsAMinuteWithoutAKey', key: 'QuestionsAMinuteWithAKey' });
-module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys, legend, letIn = async () => true, made, mayEdit, pathOf, connectionsPage, pool, q, quiet,
+module.exports = ({ ADMINS, HOME, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys, legend, letIn = async () => true, made, mayEdit, pathOf, connectionsPage, pool, q, quiet,
   readJson, state, tell, tickets }) => {
   const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && healthPass.delete(String(req.headers['x-mench-health']));
   /* ---------- the API: a member's keys, and the gateway that answers /api/v1 ---------- */
@@ -22,7 +22,6 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
   // A connection an agent signed in for (oauth.js) is such a key too, made the moment the member allowed it. Its value also
   // holds the address it was made for (this site's /mcp: it opens nothing else) and where the agent sent the member back
   // to, by which the ledger tells whose it is (@AgentReturns). It is listed on All AI Agents, apart from the keys made by hand.
-  const API_LIMIT = { open: 30, key: 120 };     // keys a member may hold; requests a minute without a key (for each address) and with one
   const keyMemo = new Map(), apiSeen = new Map();
   const keyDigest = token => crypto.createHash('sha256').update(String(token)).digest('hex');
   const keyField = async () => (await born.idsOf(q, ['apikeys'])).apikeys || 0;
@@ -92,7 +91,7 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
   const apiOver = (who, most) => { const now = Date.now(), seen = apiSeen.get(who); return seen && seen.m === Math.floor(now / 60000) && seen.n >= most ? 60 - Math.floor((now % 60000) / 1000) : 0; };
   function inner(req, me, method, path, body) {
     return new Promise((resolve, reject) => {
-      const data = body === undefined ? null : Buffer.from(JSON.stringify(body)), headers = { host: req.headers.host || 'mench.com', accept: 'application/json', 'x-forwarded-for': callerOf(req) };
+      const data = body === undefined ? null : Buffer.from(JSON.stringify(body)), headers = { host: req.headers.host || HOME.host, accept: 'application/json', 'x-forwarded-for': callerOf(req) };
       if (req.headers['x-forwarded-host']) headers['x-forwarded-host'] = req.headers['x-forwarded-host'];      // so the call is answered by the same site as the request (siteFor)
       if (me && path.startsWith('/api/')) { const word = crypto.randomBytes(24).toString('base64url'); tickets.set(word, { me, until: Date.now() + 20000, app: applayer.now() }); headers['x-mench-ticket'] = word; }      // only the site's own API reads a ticket
       if (tickets.size > 500) for (const [k, v] of tickets) if (v.until < Date.now()) tickets.delete(k);
@@ -119,14 +118,14 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
     for (const h of apiv1.NAMES) { const r = byId.get(ids[h.toLowerCase()]); if (r) map.set(h, { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.bio.trim(), on: true, at: at.get(Number(r.id)) }); }
     return k => map.get(k) || { handle: k, name: k, cover: '', about: '', on: false };
   });
-  const whereOf = req => { const host = String(req.headers.host || '').toLowerCase().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || 'mench.com'; return (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host; };      // the address this site was asked at, as About works it out
+  const whereOf = req => { const host = String(req.headers.host || '').toLowerCase().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || HOME.host; return (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host; };      // the address this site was asked at, as About works it out
   // The address a member's browser is at: where an app's maker sends them back to after a sign-in there. Behind a site of
   // its own in front of the server it is that site's host, as siteFor reads it, so the member comes back signed in.
-  const cameAt = req => { const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().split(',')[0].trim().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || 'mench.com'; return (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host; };
+  const cameAt = req => { const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().split(',')[0].trim().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || HOME.host; return (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host; };
   // What the documentation is made from: the names, the marks the ledger knows, its numbers, and the AI apps by name.
   async function apiDocs(req, site) {
     const [named, typed, ledger, page] = [await apiNames(), await pub.types(q), (await inner(req, null, 'GET', '/ledger.json')).data || {}, await pathOf('API')];
-    return { where: whereOf(req), page, site, named, kinds: typed.kinds, ledger, limits: API_LIMIT, examples: await apiExamples(req, site), tools: mcp.TOOLS, agents: await connectionsPage(), aiApps: (await ai.apps().catch(() => [])).filter(a => a.service).map(a => a.handle) };
+    return { where: whereOf(req), page, site, named, kinds: typed.kinds, ledger, limits: { open: MAY.open, key: MAY.key }, examples: await apiExamples(req, site), tools: mcp.TOOLS, agents: await connectionsPage(), aiApps: (await ai.apps().catch(() => [])).filter(a => a.service).map(a => a.handle) };
   }
   // What the documentation shows as examples (apps/3901682.js says what each is), as the ledger has it now: the endpoints that need no key are
   // asked as anybody would ask them, and what an example needs besides is read here
@@ -206,5 +205,5 @@ module.exports = ({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHe
       endpoints: apiv1.listing(d.where, n, d.examples), needs: Object.fromEntries(Object.entries(apiv1.NEEDS).map(([k, w]) => [k, n(w).name])),
       scopes: apiv1.ordered(apiv1.SCOPES, n, x => x[1]).map(([key, h]) => ({ ...entity(h), key })), cases: apiv1.ordered(apiv1.CASES, n, h => h).map(h => entity(h)) };
   }
-  return { API_LIMIT, keyOwner, keyList, keyMake, keyMember, keyDrop, apiMay, inner, apiNames, whereOf, cameAt, apiDocs, apiPage, apiRun, gateway, keysDo };
+  return { LIMIT: MAY, keyOwner, keyList, keyMake, keyMember, keyDrop, apiMay, inner, apiNames, whereOf, cameAt, apiDocs, apiPage, apiRun, gateway, keysDo };
 };

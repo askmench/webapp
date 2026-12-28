@@ -423,7 +423,6 @@
   // The reactions under a message: each emoji with how many gave it; the reader's own is marked, and a press takes it back
   const reactsOf = list => !list || !list.length ? '<span class="msgre" data-msgre hidden></span>' : '<span class="msgre" data-msgre>' + list.map(x => '<button type="button" data-mre="' + esc(x.emoji) + '" aria-pressed="' + !!x.mine + '" title="' + (x.mine ? Hx('SayTakeYourReactionBack', "Take your reaction back") : Hx('SayReactWithThisToo', "React with this too")) + '">' + esc(x.emoji) + (x.count > 1 ? '<i>' + x.count + '</i>' : '') + '</button>').join('') + '</span>';
   const chatReHtml = () => chatState.reply ? '<span>' + icon('comment') + ' ' + Hx('SayAnswering3rh9', "Answering {}: {}", '<b>' + esc(chatState.reply.by) + '</b>', esc(chatState.reply.text)) + '</span><button type="button" data-mreoff aria-label="' + Hx('SayDoNotAnswerThatMessage', "Do not answer that {message}") + '">' + icon('times') + '</button>' : '';
-  const QUICK = ['\u{1F44D}', '\u2764\uFE0F', '\u{1F602}', '\u{1F62E}', '\u{1F622}', '\u{1F64F}'];
   let reMenu = null;
   const reClose = () => { if (reMenu) { reMenu.remove(); reMenu = null; } };
   async function reactTo(li, emoji) {
@@ -440,7 +439,7 @@
     if (t.closest('[data-mre]') && li) return reactTo(li, t.closest('[data-mre]').dataset.mre);
     if (t.closest('[data-mreact]') && li) {
       const b = t.closest('[data-mreact]'), menu = document.createElement('div'); menu.className = 'remenu'; menu.setAttribute('role', 'menu'); menu.li = li;
-      menu.innerHTML = QUICK.map(x => '<button type="button" role="menuitem" data-e="' + x + '">' + x + '</button>').join('');
+      menu.innerHTML = menuChoices('QuickReactions').map(e => esc(e.cover)).map(x => '<button type="button" role="menuitem" data-e="' + x + '">' + x + '</button>').join('');
       document.body.appendChild(menu);
       const r = b.getBoundingClientRect(), w = menu.offsetWidth; menu.style.left = Math.max(8, Math.min(r.left - w / 2, innerWidth - w - 8)) + 'px'; menu.style.top = Math.max(8, r.top - menu.offsetHeight - 6) + 'px';
       reMenu = menu; return;

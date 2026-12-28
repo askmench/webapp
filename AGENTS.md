@@ -99,7 +99,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
   ledger is changed, so what was written then says it as it did.
 - `ids.js` the entities this code knows by their number (Include, Void, Mention, the email a member signs in with), each named there: `const { INCLUDE, VOID } = require('./ids')`. No other
   file types the number of one (`ids.test.js`), and none is added: an entity made since is found by its birth.
-- `born.js` finding an entity by the handle it was born with. In SQL, `IS('u', …)` finds one (from an index); `BORN('u')` only says the birth of an entity already found: compared, it reads every entity there is.
+- `born.js` finding an entity by the handle it was born with, and who made this Mench (`born.OWNER`: whoever wrote the entity of its home site). In SQL, `IS('u', …)` finds one (from an index); `BORN('u')` only says the birth of an entity already found: compared, it reads every entity there is.
 - `refnames.js` names that follow a rename: every text that names an entity or an intent by its handle or hashtag.
 - `ledgerorder.js` the one order of a list on the ledger, in SQL and in JavaScript.
 - `spaces.js` who is in a space, what that opens and who runs it: the one rule. Every screen and every check asks it (`of`,
@@ -129,7 +129,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `copies.js` a locked copy of the whole ledger, every night, in the bucket the site keeps its files in: only what came or changed is written, and part of it is read
   back to prove that it opens. A night is kept as long as `@DaysACopyIsKept` says. `tools/restore.js` opens a night and writes it into an empty database.
 - `media.js` photos and videos: checked, stripped, named by their SHA-256, kept in a bucket.
-- `pictures.js` the pictures of entities that other companies serve (`@PicturesFromElsewhere`), copied into that bucket.
+- `pictures.js` the pictures other companies serve (`@PicturesFromElsewhere`), of entities and behind home pages, copied into that bucket.
 - `sharecard.js` how a site shows itself outside its own pages: what a pasted link says, and the site kept on a phone as an app.
 - `mail.js` who an email is from, and how it says it can be stopped.
 - `reach.js` who may still be written to, and what became of what was sent: emails stopped with one press, addresses that bounced or reported one as spam, phones that answered STOP, sign-in texts that did not arrive. Every email to a member but a sign-in code goes out through `writeTo` in `server.js`, which asks it first.
@@ -457,6 +457,7 @@ dropdown: whatever a person chooses or reads from is a list of entities on the l
    tests say so when it is missing. A choice with choices of its own is `['ItsHandle', { key: 'Handle' }]`.
    A choice that stands for a number (3 hours, the last 30 days, 7 am) is not named at all: `_: 'values'`, and its key is the value of the link that places
    it, so whoever places another there with its number offers one more. `7, default` is the one that holds where nothing was chosen.
+   Where the code knows none of them (`_: 'all'`), whichever entity stands there is a choice, and its key is its number.
 3. On the page (`page/start.js`), by the handle the menu was born with:
    - `menuPairs('X', { key: extra }, { key: [values] })` gives `[key, name (safe for HTML), extra]` for each choice;
      `menuOpts('X', now)` the options of a select; `menuHeads('X')` the headings of a table and `menuCells('X', { key: html })`

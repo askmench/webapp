@@ -6,7 +6,5 @@ module.exports = {
   SiteKinds: { _: 'tips', community: 'SiteKindsACommunity', manager: 'SiteKindsPropertyManagement', personal: 'SiteKindsAPersonOrAProject' },
   DomainStages: { _: 'names tips', records: 'DomainStagesYourDNSRecords', host: 'DomainStagesOurHost', certificate: 'DomainStagesItsCertificate', live: 'DomainStagesLive' },
   DomainRecordParts: { _: 'names', type: 'DomainRecordPartsType', name: 'DomainRecordPartsName', value: 'DomainRecordPartsValue', now: 'DomainRecordPartsNow' },
-  DomainProviders: { _: 'names tips', cloudflare: 'DomainProvidersCloudflare', godaddy: 'DomainProvidersGoDaddy', namecheap: 'DomainProvidersNamecheap',
-    route53: 'DomainProvidersAmazonRoute53', squarespace: 'DomainProvidersSquarespace', porkbun: 'DomainProvidersPorkbun', wix: 'DomainProvidersWix',
-    hostinger: 'DomainProvidersHostinger', ionos: 'DomainProvidersIONOS', digitalocean: 'DomainProvidersDigitalOcean' }
+  DomainProviders: { _: 'names tips all' }      // whichever stand there: a line of #TellWhoKeepsTheDNSOfADomain says by which name servers one is told
 };

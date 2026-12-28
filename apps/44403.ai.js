@@ -34,7 +34,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
   async function readDraft(site, me, { text }) {
     const none = why => ({ ok: true, none: why, things: [], intents: [] });
     if (!me || !me.id || me.viaKey || me.viaLoop) return none('member');
-    const words = pub.clean(String(text || '')).slice(0, 20000);
+    const words = pub.clean(String(text || '')).slice(0, pub.MOST.text);
     if (words.trim().length < 12) return none('short');
     const connected = await mine(me);
     if (!connected.length) return none('app');
@@ -92,7 +92,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
   async function tagDraft(site, me, { text }) {
     const none = why => ({ ok: true, none: why });
     if (!me || !me.id || me.viaKey || me.viaLoop) return none('member');
-    const words = pub.clean(String(text || '')).slice(0, 20000);
+    const words = pub.clean(String(text || '')).slice(0, pub.MOST.text);
     if (words.trim().length < 12) return none('short');
     if (pub.isLimited(await pub.parse(q, words))) return none('limited');
     const d = await featureDoer(me, featuresOf.BORN.hashtag);
@@ -174,7 +174,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
        what is sent   the parts answerNow puts a question together from, each with its size, and what of each entity */
   async function previewDraft(site, me, body) {
     if (!me || !me.id || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const words = pub.clean(String((body && body.text) || '')).slice(0, 20000);
+    const words = pub.clean(String((body && body.text) || '')).slice(0, pub.MOST.text);
     const blank = { ok: true, asks: [], held: [], more: [], runs: [], parts: [], context: [], stop: '' };
     if (!words.trim()) return { ...blank, none: true };
     const theirs = body && body.public === true ? [] : await readers.due(words, me);      // a reply that does not say who reads it is read by whoever reads the intent it answers

@@ -33,7 +33,7 @@ const wordsOf = text => String(text || '').split('\n').map(l => l.trim()).filter
 module.exports = ({ q, intent, shut = async () => false, appOf = async () => 0, pathOf = async () => '' }) => {
   const absolute = (url, origin) => isUrl(url) ? url : /^\/[^/]/.test(url || '') ? origin + url : '';
   // a site's own picture: the one behind its home page, else its logo (a drawing is no picture for a link)
-  const ofSite = (site, origin) => { const back = absolute(site.background, origin), small = [site.cover, site.logo].map(u => absolute(u, origin)).find(u => u && !/\.svg($|\?)/i.test(u)) || '';
+  const ofSite = (site, origin) => { const back = absolute(site.background, origin), small = [site.logo, site.cover].map(u => absolute(u, origin)).find(u => u && !/\.svg($|\?)/i.test(u)) || '';
     return back && !/\.(mp4|webm|mov)($|\?)/i.test(back) ? { url: sized(back, 1200, 630), wide: true } : small ? { url: small, wide: false } : null; };
 
   async function link(site, path, origin) {
@@ -61,8 +61,8 @@ module.exports = ({ q, intent, shut = async () => false, appOf = async () => 0, 
 
   // A site as an app of its own. Nothing stands between the app and the site: it is the site, without the browser around it.
   async function manifest(site) {
-    const pic = [site.cover, site.logo].find(isUrl) || '', icon = (src, n, purpose) => ({ src, sizes: n + 'x' + n, type: 'image/png', ...(purpose ? { purpose } : {}) }), shortcuts = [];
-    const icons = site.logo === '/logo.svg' ? [icon('/icon-512.png', 512), icon('/apple-touch-icon.png', 180), icon('/icon-mask-512.png', 512, 'maskable')] : !pic ? [] : sized(pic, 1, 1) === pic ? [{ src: pic, sizes: 'any' }] : [512, 192].map(n => icon(sized(pic, n, n, 'png'), n));
+    const pic = [site.logo, site.cover].find(isUrl) || '', icon = (src, n) => ({ src, sizes: n + 'x' + n, type: 'image/png' }), shortcuts = [];
+    const icons = !pic ? [] : sized(pic, 1, 1) === pic ? [{ src: pic, sizes: 'any' }] : [512, 192].map(n => icon(sized(pic, n, n, 'png'), n));
     for (const born of ['tasks', 'Messages']) { const url = await pathOf(born), id = await appOf(url.slice(1)), [u] = id ? await mench.entities(q, { id }, `coalesce(nullif(name, ''), handle) AS name`) : []; if (u) shortcuts.push({ name: u.name, url }); }
     return { id: '/', name: site.name, short_name: flat(site.name, 14), description: site.tagline || undefined, start_url: '/', scope: '/', display: 'standalone', background_color: colors.of('bg'), theme_color: colors.of('bg'), icons, shortcuts };
   }

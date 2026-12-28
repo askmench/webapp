@@ -3,7 +3,7 @@
 // written is written on a real ledger too.
 'use strict';
 const assert = require('assert'), { writes } = require('../tools/standin'), fs = require('fs'), path = require('path');
-const spaces = require('../spaces'), make = require('./5734145');
+const spaces = require('../spaces'), make = require('./5734145'), { CURRENCIES } = require('../ids');
 const page = ['', '.move', '.space'].map(x => fs.readFileSync(path.join(__dirname, '5734145.page' + x + '.js'), 'utf8')).join('\n'), main = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 // The tree as the page keeps it (its own functions, cut out of it), over a list the server sent
 const tree$ = seen => new Function('wsSeen', page.slice(page.indexOf('  const spacesList = '), page.indexOf('  /* ---------- what is changed: here at once')) + '\nreturn { spacesList, spacesBy, spacesAbove, spacesNext, spacesPut, spacesCount, spacesMoves, spacesFits, spacesSits };')(seen);
@@ -25,11 +25,10 @@ function app(more = {}) {
   let last = 5000;
   const run = async (sql, args = []) => {
     const wrote1 = writes(sql, args, c => { wrote.push({ by: c.by, type: c.type, from: c.entity_in ?? null, to: c.entity_out ?? null, num: c.num ?? null, value: c.value ?? null, voids: c.voids ?? null }); return ++last; }); if (wrote1) return wrote1;
-    if (/= \$1 ORDER BY id LIMIT 1$/.test(sql) && args[0] === 'currency') return [{ id: 76 }];
     if (/FROM mench\.entities u WHERE lower\(u\.handle\) = \$1/.test(sql)) { const at = Object.entries({ ...P, ...T }).find(([h]) => h.toLowerCase() === String(args[0]).toLowerCase()); return at ? [{ id: at[1], handle: at[0], name: at[0], creator: 99 }] : []; }
     if (/^SELECT id, handle, .* FROM mench\.entities u WHERE u\.id = ANY/.test(sql)) return Object.entries(P).filter(([, id]) => args[0].includes(id)).map(([handle, id]) => ({ id, handle, name: handle, cover: '' }));
     if (/SELECT name, cover, bio FROM mench\.entities/.test(sql)) return [{ name: 'Space', cover: '', bio: '' }];
-    if (/u\.name LIMIT/.test(sql)) return [{ id: 77, handle: 'CAD', name: 'Canadian dollar', cover: '' }];
+    if (/l\.entity_in AS list/.test(sql)) return args[0].includes(CURRENCIES) ? [{ list: CURRENCIES, id: 77, handle: 'CAD', name: 'Canadian dollar', cover: '', value: 'cad ', born: 'cad' }, { list: CURRENCIES, id: 78, handle: 'PayPalPay', name: 'PayPal Pay', cover: '', value: null, born: 'paypalpay' }] : [];
     if (sql.startsWith('SELECT id, entity_out FROM mench.links l WHERE l.type = ' + ids.subteam + ' ')) return args[0].filter(id => (spaces.held().byId.get(id) || {}).up).map(id => ({ id: 4100 + id, entity_out: id }));
     if (/^SELECT id FROM mench\.links l WHERE l\.entity_in = \$1 AND l\.entity_out = \$2/.test(sql) && args[0] === ids.closedteams) return [{ id: 4200 }];
     if (/^SELECT id, value FROM mench\.links/.test(sql)) return [{ id: 4000, value: args[1] === P.lou ? 'join' : 'member' }];

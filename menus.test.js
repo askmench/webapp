@@ -10,9 +10,9 @@ const names = n => n.kids.map(k => k.name || '@' + k.handle), keys = n => n.kids
 
 test('a menu is a map from what the code calls a choice to the handle that choice was born with, and no more', () => {
   const seen = new Set(), look = (menu, of) => { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,54}$/.test(menu), menu + ' is no handle');
-    for (const [key, v] of Object.entries(of)) { if (key === '_') { assert.ok(/^((names|tips|values)( (names|tips|values))*|server)$/.test(v), menu + ' asks for ' + v); continue; }
+    for (const [key, v] of Object.entries(of)) { if (key === '_') { assert.ok(/^((names|tips|values|all)( (names|tips|values|all))*|server)$/.test(v), menu + ' asks for ' + v); continue; }
       const [h, more] = Array.isArray(v) ? v : [v]; assert.ok(/^[A-Za-z][A-Za-z0-9]{1,54}$/.test(h), menu + '.' + key + ': ' + h + ' is no handle: its name is the ledger\'s to say'); if (more) look(h, more); } };
-  for (const [menu, of] of Object.entries(MENUS)) { assert.ok(!seen.has(low(menu)), menu + ' is written twice'); seen.add(low(menu)); look(menu, of); assert.ok(Object.keys(of).length > 1 || /values/.test(of._), menu); }
+  for (const [menu, of] of Object.entries(MENUS)) { assert.ok(!seen.has(low(menu)), menu + ' is written twice'); seen.add(low(menu)); look(menu, of); assert.ok(Object.keys(of).length > 1 || /values|all/.test(of._), menu); }
   assert.ok(Object.keys(MENUS).length > 100, 'the menus of the apps are read with these');
 });
 
@@ -72,6 +72,12 @@ test('a choice that stands for a number goes by the number of its link, and one 
   assert.deepStrictEqual(t.messagessnooze.kids.map(e => e.key), ['1', '168', 'at', undefined], 'one with neither a number nor a key of the code means nothing to the page');
   assert.deepStrictEqual(sent.messagessnooze.s.map(e => e[0]), ['1', '168', 'at']);
   const day = t.calendarsettings.kids[0]; assert.deepStrictEqual([day.key, day.kids.map(c => [c.key, !!c.first])], ['dayFrom', [['6', false], ['7', true]]]);
+});
+
+test('where the code knows none of the entries, whichever entity stands there is one, by its number', async () => {
+  const l = ledger({ ids: { quickreactions: 80 }, rows: [R(80, 0, 0, '80', '', 'QuickReactions', 'Quick Reactions'), { ...R(91, 1, 1, '80.1', '80', 'EmojiRedHeart', 'Red heart'), cover: '\u2764\uFE0F' }, { ...R(92, 1, 2, '80.2', '80', 'EmojiFire', 'Fire'), cover: '\u{1F525}' }] });
+  const sent = menus.wire(await menus.tree(l.q, l.opt)).quickreactions;
+  assert.deepStrictEqual(sent.s, [['91', 'Red heart', { c: '\u2764\uFE0F' }], ['92', 'Fire', { c: '\u{1F525}' }]]);
 });
 
 // the page's side: the small functions of page/start.js that read a tree, tried as they are written there

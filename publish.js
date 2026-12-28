@@ -15,6 +15,7 @@ const lang = require('./lang.js');
 const born = require('./born');
 const naming = require('./naming');                            // the hashtag a title makes, by fixed rules
 
+const MOST = require('./numbers')({ text: 'CharactersInAnIntent', refs: 'ReferencesInAnIntent' }), many = (/** @type {number} */ n) => n.toLocaleString('en-US');      // how long an intent may be, and how much it may reference
 const KIND = { follows: FOLLOWS, views: VIEWS, mentions: MENTIONS, ideas: IDEAS };   // the four kinds of link: each is an entity that lists its types
 class Say extends Error {}                                  // something to tell the member, not a fault: answered as 400, or as the `status` it carries
 class Refuse extends Say {}                                 // what is not theirs to do: answered as 403 (server.js)
@@ -185,7 +186,7 @@ async function spoken(q, text, parsed, code) {
   const L = await languages(q);
   if (!L.ids.size || parsed.refs.some(r => r.sign === '@' && !r.creates && r.node && L.ids.has(r.node.id))) return { text, added: null };
   const found = String(code || lang.detect(text) || '').toLowerCase(), to = found && found !== DEFAULT_LANGUAGE ? L.byCode.get(CODE[found] || found) : null;
-  return to && text.length + to.handle.length + 2 <= 20000 ? { text: text + '\n@' + to.handle, added: to } : { text, added: null };
+  return to && text.length + to.handle.length + 2 <= MOST.text ? { text: text + '\n@' + to.handle, added: to } : { text, added: null };
 }
 
 /* ---------- an intent's reference links: the ones it has, and the one a reference asks for ---------- */
@@ -210,8 +211,8 @@ async function preview(q, text, me, edit) {
   text = clean(text);
   if (!text.trim()) return { title: '', hashtag: '', refs: [], problems: [], removes: [], editing: false };
   const t = await types(q);
-  let parsed = await parse(q, text.slice(0, 20000));
-  const said = await spoken(q, text.slice(0, 20000), parsed);                           // an intent not in English that names no language is given its language
+  let parsed = await parse(q, text.slice(0, MOST.text));
+  const said = await spoken(q, text.slice(0, MOST.text), parsed);                           // an intent not in English that names no language is given its language
   if (said.added) parsed = await parse(q, said.text);
   let current = null;
   if (edit && me) { [current] = await mench.intents(q, { id: edit }, 'id, hashtag, creator'); if (!current || (Number(current.creator) !== me.id && !(await mayChange(q, me, current.id, parsed.refs)) && !(editRules.editors && await editRules.editors(q, me, current)))) current = null; }
@@ -281,7 +282,7 @@ const editWith = r => { editRules = { ...editRules, ...r }; };
 async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi, as, trusted = false, form = false, closed = false }) {      // closed: it is for a few alone (a message), and is not written where its words limit it to nobody
   text = clean(text);
   if (!text.trim()) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
-  if (text.length > 20000) throw new Say(Sx('SayThatIsTooLong20000CharactersAtMost0rbs', "That is too long: 20,000 characters at most"));
+  if (text.length > MOST.text) throw new Say(Sx('SayThatIsTooLongCharactersAtMost2jtm', "That is too long: {} characters at most", many(MOST.text)));
   const t = await types(run);
   const add = async (c, by) => await mench.write(run, site.id, by || me.id, c.type, { entity_in: c.entity_in, intent_in: c.intent_in, intent_out: c.intent_out, num: c.num, value: c.value, voids: c.voids });
   // A poll: each option becomes an intent of its own, and the question references @Poll, the ledger's own @SingleChoice or
@@ -331,7 +332,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
   let parsed = await parse(run, text);
   const said = await spoken(run, text, parsed, language);                               // its language, referenced before it is written, when it is not English and names none
   if (said.added) { text = said.text; parsed = await parse(run, text); }
-  if (parsed.refs.length > 500) throw new Say(Sx('SayThatHasTooManyReferences500AtMost2we8', "That has too many references: 500 at most"));
+  if (parsed.refs.length > MOST.refs) throw new Say(Sx('SayThatHasTooManyReferencesAtMost3vno', "That has too many references: {} at most", many(MOST.refs)));
   let tag = String(hashtag || '').trim().replace(/^#/, '');
   if (tag && (!/^[A-Za-z0-9]{1,55}$/.test(tag) || !/[A-Za-z]/.test(tag))) throw new Say(Sx('SayAHashtagIsLettersAndDigitsOnlyWithAtLeastOne62po', "{A hashtag} is letters and digits only, with at least one letter, 55 at most"));
 
@@ -433,4 +434,4 @@ async function suggest(q, sign, text, me, openSql, limits, { among = '', skip = 
   return best.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
-module.exports = { KIND, INTENT, VOID, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, clean, lookup, named, titled, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { KIND, MOST, INTENT, VOID, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, clean, lookup, named, titled, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };

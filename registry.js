@@ -5,7 +5,7 @@
 'use strict';
 const mench = require('./ledger');
 const together = require('./together');
-const { idsOf, heard } = require('./born');
+const { idsOf, heard, OWNER } = require('./born');
 const { ENTITY, INCLUDE, VOID, INTENT, FOLLOWS, VIEWS, MENTIONS, IDEAS } = require('./ids');
 const N = Number, low = h => String(h).toLowerCase();
 const line = text => String(text || '').replace(/\s*\n\s*/g, ' ').trim();        // an entity is read line by line, so no part of it may hold a line break
@@ -26,7 +26,7 @@ const EVER = `SELECT DISTINCT entity_in || ':' || entity_out AS k FROM mench.cha
 /** @param {string} text @param {{ was: string, now: string }} c */
 const stands = (text, c) => c.now.includes(c.was) && text.includes(c.now);
 /** @param {any} pool @param {Wanted} wanted */
-async function put(pool, { domain, creator, by = 'Shervin', entities = [], links = [], changes = [], again = false, log = () => {} }) {
+async function put(pool, { domain, creator, by = OWNER, entities = [], links = [], changes = [], again = false, log = () => {} }) {
   if (!entities.length && !links.length && !changes.length) return { entities: 0, links: 0, changes: 0 };
   const types = newTypes({ entities, links }); if (types.length) throw new Error('a new type of link is not laid from here: ' + types.join(', '));
   const q = async (sql, args) => (await pool.query(sql, args)).rows;

@@ -50,10 +50,9 @@ function nameFrom(host) {
 }
 
 /* ---------- what its DNS says ---------- */
-// Who keeps the DNS of a domain, by its name servers. The names and the addresses to go to are the ledger's (@DomainProviders)
-const PROVIDERS = [[/\.ns\.cloudflare\.com$/, 'cloudflare'], [/\.domaincontrol\.com$/, 'godaddy'], [/\.registrar-servers\.com$/, 'namecheap'], [/\.awsdns-\d+\./, 'route53'],
-  [/\.(googledomains|squarespacedns)\.com$/, 'squarespace'], [/\.porkbun\.com$/, 'porkbun'], [/\.wixdns\.net$/, 'wix'], [/\.(dns-parking|hostinger)\.com$/, 'hostinger'], [/\.ui-dns\.(com|org|de|biz)$/, 'ionos'], [/\.digitalocean\.com$/, 'digitalocean']];
-const providerOf = ns => { for (const [like, key] of PROVIDERS) if ((ns || []).some(n => like.test('.' + lower(n)))) return key; return ''; };
+// Who keeps the DNS of a domain, by its name servers: a line for each in the skill #TellWhoKeepsTheDNSOfADomain, which stands for one of @DomainProviders. Gives { id, name } of it, or null
+const KEEPERS = require('../theirwords').of('TellWhoKeepsTheDNSOfADomain', { which: { keeper: 'dns is kept by' } });
+const providerOf = ns => { for (const n of ns || []) { const e = KEEPERS.which('keeper', n); if (e) return e; } return null; };
 // Cloudflare's own addresses (cloudflare.com/ips-v4): what a record answers while Cloudflare stands in front of it
 const CF = ['173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22'];
 const num = ip => ip.split('.').reduce((n, x) => n * 256 + N(x), 0), inRange = (ip, r) => { const [b, m] = r.split('/'), s = 2 ** (32 - N(m)); return Math.floor(num(ip) / s) === Math.floor(num(b) / s); };
@@ -113,15 +112,14 @@ const ledHere = (d, target) => (d.root ? (d.www || [])[0] === target.host || (d.
 // name of its own for three of them, for the words their first intent begins with
 const OFF = 'off', KEYS = Object.fromEntries(Object.entries(require('./7763693.menus').SiteKinds).filter(([k]) => k !== '_').map(([k, h]) => [String(h).toLowerCase(), k]));
 const kindsIn = list => ((list && list.kids) || []).map(k => ({ key: KEYS[k.born] || k.handle, name: k.name, cover: k.cover, about: k.about, apps: (k.kids || []).filter(a => a.value !== OFF), out: (k.kids || []).filter(a => a.value === OFF) }));
-const TARGET = { host: 'mench-kfdr.onrender.com', ip: '216.24.57.1' };      // where a domain points: this service on Render, and Render's address for a root domain (render.com/docs/configure-other-dns); the server says its own name where Render gives it one
-const HOUR = 3600000, DAY = 24 * HOUR, WAITS = 14 * DAY;      // how long a domain is waited for before its owner is told and it is left
+const HOUR = 3600000, DAY = 24 * HOUR, WAITS = require('../numbers')({ for: ['DaysADomainIsWaitedFor', DAY] });      // how long a domain is waited for before its owner is told and it is left
 
 const hostsIn = v => String(v || '').toLowerCase().split(/[^a-z0-9.-]+/).filter(h => h.includes('.'));
 const oneLine = (s, most) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, most);
 const BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 
-module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget = () => {}, freeHandle, token, guard = async () => {}, person = async () => false, HOME, isAdmin, admins = new Set(), write$ = null, email = async () => false, Resolver, answers, service = async () => '',
-  target = TARGET, now = Date.now, log = () => {} }) => {
+module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => {}, freeHandle, token, guard = async () => {}, person = async () => false, HOME, isAdmin, admins = new Set(), write$ = null, email = async () => false, Resolver, answers, service = async () => '',
+  target, now = Date.now, log = () => {} }) => {      // target: where a domain points, { host: the name its www or a part of it leads to, ip: the address its root does }
   const { Say, Refuse } = pub;
   const read = dnsReader({ Resolver, target });
   const ids = async () => { const g = await born.idsOf(q, ['ConnectingDomains', 'DomainProof', 'DomainsPerMember', 'DomainsAtMost', 'Workspaces', 'DueDate']); return { waiting: N(g.connectingdomains) || 0, proof: N(g.domainproof) || 0, per: N(g.domainspermember) || 0, most: N(g.domainsatmost) || 0, spaces: N(g.workspaces) || 0, due: N(g.duedate) || 0 }; };
@@ -157,7 +155,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
   async function look(me, typed) {
     const t = tidy(typed); if (t.bad) return { ok: false, bad: t.bad, say: t.bad === 'empty' ? '' : BAD(t.bad) };
     const [d, all, on] = await Promise.all([dnsOf(t.host), listed(), claims(t.host)]), site = all.find(s => s.hosts.includes(t.host)), name = nameFrom(t.host), mine = on.find(c => theirs(me, c));
-    return { ok: true, host: t.host, root: d.root, gone: !!d.gone, unknown: !!d.failed && !d.gone, provider: providerOf(d.ns), here: ledHere(d, target), others: on.filter(c => !me || (c.creator !== me.id && c.owner !== me.id)).length,
+    return { ok: true, host: t.host, root: d.root, gone: !!d.gone, unknown: !!d.failed && !d.gone, provider: (providerOf(d.ns) || {}).id, here: ledHere(d, target), others: on.filter(c => !me || (c.creator !== me.id && c.owner !== me.id)).length,
       taken: site ? { handle: site.handle, name: site.name, mine: theirs(me, site) } : undefined, waiting: mine ? mine.handle : undefined, name, handle: await freeHandle(q, name),
       own: site || !me ? undefined : await owned(me, name.replace(/[^A-Za-z0-9]/g, '')).then(o => (o ? { handle: o.handle, name: o.name } : undefined)) };      // an entity of theirs that goes by this name already: it can be the site
   }
@@ -187,7 +185,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
   function advance(c, fresh = true) { if (!busy.has(c.host)) busy.set(c.host, step(c, fresh).finally(() => busy.delete(c.host))); return busy.get(c.host); }
   async function step(c, fresh) {
     const rivals = (await claims(c.host)).filter(x => x.id !== c.id), d = await dnsOf(c.host, fresh), txt = c.proof || rivals.length ? await token(c.creator, c.host) : '';
-    const out = { host: c.host, provider: providerOf(d.ns), gone: !!d.gone || undefined, unknown: (!!d.failed && !d.gone) || undefined, proof: !!txt || undefined, at: new Date(now()).toISOString() };
+    const out = { host: c.host, provider: (providerOf(d.ns) || {}).id, gone: !!d.gone || undefined, unknown: (!!d.failed && !d.gone) || undefined, proof: !!txt || undefined, at: new Date(now()).toISOString() };
     if (d.gone || !d.zone || (d.failed && !d.ns.length)) return { ...out, stage: 'records', lines: [] };
     const n = needs(d, { target, txt }); out.lines = n.lines;
     if (!n.ok) return { ...out, stage: 'records' };
@@ -282,7 +280,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     if (intent) try { const p = await pub.publish(pool, q, { site: { id: made.id, handle: made.handle }, me, text: intent }); first = p.hashtag; await write(run => add(run, made.id, me.id, PIN, { entity_in: made.id, intent_out: p.id })); }
       catch (e) { if (!(e instanceof Say)) throw e; log('the first intent of @' + made.handle + ' was not published: ' + e.message); }
     const c = { site: made.id, handle: made.handle, name, host: t.host, creator: me.id, owner: me.id };
-    await askAdmins(site, me, c, { kind: kind.name, line, intent, provider: providerOf(d.ns), gone: d.gone }, body.day).catch(e => log('the task for ' + t.host + ' was not written: ' + e.message));
+    await askAdmins(site, me, c, { kind: kind.name, line, intent, provider: (providerOf(d.ns) || {}).name, gone: d.gone }, body.day).catch(e => log('the task for ' + t.host + ' was not written: ' + e.message));
     log('member ' + me.id + ' made @' + made.handle + ' (' + kind.key + ') for ' + t.host + (proof ? ', to be proved with a line of their own' : ''));
     return { ok: true, host: t.host, site: made.handle, first };
   }
@@ -300,7 +298,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     const text = [Sx('SayNewSite6mda', "New {site}: {}", c.host), '',
       Sx('SayNothingToDoUnlessThisSaysSoTheSiteIsMadeItGo32yt', "Nothing to do unless this says so. The {site} is made; it goes live by itself once its DNS leads here, and this {task} is finished then."), '',
       Sx('SayDomain90qv', "{Domain}: {}", c.host), Sx('SayName0ipw', "Name: {}", quiet(c.name)), ...(a.line ? [Sx('SayInOneLine8kyf', "In one line: {}", quiet(a.line))] : []), Sx('SayWhatItIsFor12hi', "What it is for: {}", a.kind), ...(a.intent ? [Sx('SayFirstIntent7ke4', "First {intent}: {}", quiet(a.intent.split('\n')[0]).slice(0, 200))] : []),
-      a.gone ? Sx('SayTheDomainIsNotRegisteredYet9hvk', "The {domain} is not registered yet.") : a.provider ? Sx('SayItsDNSIsKeptAt3quz', "Its DNS is kept at {}.", await choices('DomainProviders', a.provider).catch(() => a.provider)) : '', '',
+      a.gone ? Sx('SayTheDomainIsNotRegisteredYet9hvk', "The {domain} is not registered yet.") : a.provider ? Sx('SayItsDNSIsKeptAt3quz', "Its DNS is kept at {}.", a.provider) : '', '',
       '@' + c.handle, '@' + list, ...people.map(p => '_@' + p.handle), '@' + due + ' ' + dayOf(day)].filter((l, i, all) => l || all[i - 1]).join('\n');
     await tasks.create(site, me, { text, private: true });
   }
@@ -314,7 +312,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     if (c) return { ok: true, site: c.handle, ...(await advance(c, true)) };
     if (!s || !theirs(me, s)) throw new Refuse(Sx('SayThatIsNotADomainOfYours', "That is not {a domain} of yours"));
     const [d, up] = await Promise.all([dnsOf(t.host, true), answers(t.host, s.handle).catch(() => false)]), n = d.gone || !d.zone ? { lines: [] } : needs(d, { target });
-    return { ok: true, site: s.handle, host: t.host, provider: providerOf(d.ns), gone: !!d.gone || undefined, lines: up ? n.lines.filter(l => l.state === 'ok') : n.lines, stage: up ? 'live' : 'off', at: new Date(now()).toISOString() };
+    return { ok: true, site: s.handle, host: t.host, provider: (providerOf(d.ns) || {}).id, gone: !!d.gone || undefined, lines: up ? n.lines.filter(l => l.state === 'ok') : n.lines, stage: up ? 'live' : 'off', at: new Date(now()).toISOString() };
   }
   // Close a domain, asked twice: off our host and off the list of sites. The site's entity, its space and its intents stay.
   async function close(site, me, body = {}) {
@@ -365,7 +363,7 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
     for (const c of all) {
       const age = now() - new Date(c.since).getTime(); if ((next.get(c.id) || 0) > now()) continue;
       next.set(c.id, now() + (age < HOUR ? 50000 : age < DAY ? 5 * 60000 - 10000 : HOUR - 10000));
-      if (age > WAITS) { await leave(c).catch(e => log(c.host + ' was not left: ' + e.message)); did++; continue; }
+      if (age > WAITS.for) { await leave(c).catch(e => log(c.host + ' was not left: ' + e.message)); did++; continue; }
       const r = await advance(c, true).catch(e => { log(c.host + ' was not looked at: ' + e.message); return null; }); if (r && r.stage === 'live') did++;
     }
     for (const id of next.keys()) if (!all.some(c => c.id === id)) next.delete(id);
@@ -377,4 +375,4 @@ module.exports = ({ q, pool, pub, born, choices, uses, pms, tasks, sites, forget
   }
   return { kinds, page, count, look, make, check, close, tick, claims, advance };
 };
-Object.assign(module.exports, { tidy, nameFrom, needs, ledHere, providerOf, isCloudflare, dnsReader, hostsIn, kindsIn, TARGET });
+Object.assign(module.exports, { tidy, nameFrom, needs, ledHere, providerOf, isCloudflare, dnsReader, hostsIn, kindsIn });

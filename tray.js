@@ -29,9 +29,35 @@
 
    A new app stands under @apps, under @InputsNothing where its page asks for nothing, under @ForSignedInMembersOnly where it is
    for members alone, and under @LeftMenu with the word "follow", so a member and a site can add it to their menus. */
+const ID = require('./ids');
 module.exports = {
-  /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
+  /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // how long, how many and when: the last of what the code held itself
+    { handle: 'HourACleaningStarts', name: 'Hour a Cleaning Starts', cover: 'far fa-house-chimney', under: [['HospitalityLimits', 80, '11']], bio: 'When the cleaning after a checkout may start, as an hour of the day: 11 is 11:00, 16.5 is 16:30. Where the {guest} leaves later, it starts then.' },
+    { handle: 'HourACleaningIsDue', name: 'Hour a Cleaning Is Due', cover: 'far fa-house-chimney', under: [['HospitalityLimits', 81, '16']], bio: 'By when the cleaning after a checkout has to be done, as an hour of the day: 16 is 16:00. One that starts at this hour or later is due an hour after it starts.' },
+    { handle: 'DaysToAWeeklyPayday', name: 'Days to a Weekly Payday', cover: 'far fa-money-check-dollar', under: [['PaymentLimits', 16, '7']], bio: 'How many days after a week its {payroll} is paid, where {a space} does not say.' },
+    { handle: 'DaysToABiweeklyPayday', name: 'Days to a Biweekly Payday', cover: 'far fa-money-check-dollar', under: [['PaymentLimits', 17, '7']], bio: 'How many days after two weeks their {payroll} is paid, where {a space} does not say.' },
+    { handle: 'PaydaysTwiceAMonth', name: 'Paydays Twice a Month', cover: 'far fa-money-check-dollar', under: [['PaymentLimits', 18, '22, 7']], bio: 'The day of the month the 1st to the 15th is paid, and the day of the next month the rest is paid, where {a space} does not say.' },
+    { handle: 'PaydayOnceAMonth', name: 'Payday Once a Month', cover: 'far fa-money-check-dollar', under: [['PaymentLimits', 19, '7']], bio: 'The day of the next month a whole month is paid, where {a space} does not say.' },
+    { handle: 'DaysADomainIsWaitedFor', name: 'Days {a Domain} Is Waited For', cover: 'far fa-gauge', under: [['MemberLimits', 47, '14']], bio: 'How many days {a domain} on its way to {Mench} is looked at again before its owner is told and it is left.' },
+    { handle: 'SearchesAMinuteFromOneAddress', name: 'Searches a Minute From One Address', cover: 'far fa-gauge', under: [['MemberLimits', 48, '240']], bio: 'How many searches and suggestions one internet address gets in a minute.' },
+    { handle: 'CharactersToldOfAPhoneConversation', name: 'Characters Told of a Phone {Conversation}', cover: 'far fa-book-open', under: [['ContextLimits', 41, '16000']], bio: 'How much of a {conversation} on a phone, such as {WhatsApp}, the assistant that answers it is told. The newest {messages} whole, the ones before in short.' },
+    { handle: 'CharactersToldOfEachPhoneMessage', name: 'Characters Told of Each Phone {Message}', cover: 'far fa-book-open', under: [['ContextLimits', 42, '4000']], bio: 'How much of any one {message} of a {conversation} on a phone the assistant that answers it is told.' },
+    { handle: 'CharactersInAnIntent', name: 'Characters in {an Intent}', cover: 'far fa-hashtag', under: [['IntentLimits', 49, '20000']], bio: 'How long {an intent} may be.' },
+    { handle: 'ReferencesInAnIntent', name: 'References in {an Intent}', cover: 'far fa-hashtag', under: [['IntentLimits', 50, '500']], bio: 'How many {entities} and {intents} one {intent} may reference.' },
+    { handle: 'CharactersInADescription', name: 'Characters in a Description', cover: 'far fa-hashtag', under: [['IntentLimits', 51, '5000']], bio: 'How long the description of {an entity} may be.' },
+    { handle: 'CharactersInAMessage', name: 'Characters in {a Message}', cover: 'far fa-hashtag', under: [['IntentLimits', 52, '8000']], bio: 'How long {a message} may be, and a comment on {a task}.' },
+    { handle: 'MembersInAChat', name: '{Members} in a Chat', cover: 'far fa-hashtag', under: [['IntentLimits', 53, '50']], bio: 'How many {members} one chat holds at the most, whoever starts it included.' },
+    { handle: 'HoursThatMakeATrend', name: 'Hours That Make a Trend', cover: 'far fa-hashtag', under: [['IntentLimits', 54, '24']], bio: 'How many hours back it is counted what happened to an {intent}, to say which of them trend.' },
+    { handle: 'WorthOfAnIntentOnTheMove', name: 'Worth of {an Intent} on the Move', cover: 'far fa-hashtag', under: [['IntentLimits', 55, '12']], bio: 'From what worth on a trending {intent} is said to be moving on its {site}. What each like, {reply} and view is worth: @WhatMakesAnIntentTrend.' },
+    { handle: 'PicturesCopiedAtOnce', name: 'Pictures Copied at Once', cover: 'far fa-server', under: [['ServerLimits', 11, '300']], bio: 'How many pictures of other companies are copied here in one go. The next follow at the next run.' },
+    { handle: 'PixelsOfAPictureCopied', name: 'Pixels of a Picture Copied', cover: 'far fa-file-arrow-up', under: [['FileLimits', 5, '2000']], bio: 'How many pixels wide or high a photo is at the most that is copied here from another company, where its file is a large one.' },
+    { handle: 'LargestPictureCopiedAsItIsInMB', name: 'Largest Picture Copied as It Is in MB', cover: 'far fa-file-arrow-up', under: [['FileLimits', 6, '1.5']], bio: 'From how many MB on a photo is made smaller as it is copied here from another company.' },
+    { handle: 'WhatMakesAnIntentTrend', name: 'What Makes {an Intent} Trend', cover: 'far fa-fire', under: [['MENCHPlatform', 61]], bio: 'What counts when {intents} are ranked by how much happens to them: each {type of link} here, and the number on it is how much one of them is worth. Place another here with a number, and it counts too.' },
+    { handle: 'AddressOfTheServer', name: 'Address of the Server', cover: 'far fa-server', under: [['MENCHPlatform', 62, '216.24.57.1']], bio: "The number the A record of somebody's own {domain} leads to, so that the {domain} opens here. It is {Render}'s, one for every {site} {Render} serves." },
+    { handle: 'WebsiteLogo', name: 'Website Logo', cover: 'far fa-circle-half-stroke', under: [['WebsiteSettings', 2], [ID.FORM_SETTINGS], [ID.DATA_URL]], bio: "The logo of {a site}: at its top, in a browser's tab and on a phone. A square picture. {A site} with none wears the picture of its own {entity}." },
+    { handle: 'QuickReactions', name: 'Quick Reactions', cover: 'far fa-face-smile', under: [['MessagesMenus', 14]], bio: 'The emoji offered first to whoever reacts to {a message}. Place another here, or take one out.' },
     // a folder of Google Drive whose documents Knowledge keeps in step (apps/20144.folder.js)
     { handle: 'FolderAddress', name: 'Folder Address', cover: 'far fa-folder', under: [['PMSCredentials', 23], ['PrivateValues']], bio: 'The address of a folder, as the browser shows it while it is open: what is in it is kept in step in {Knowledge}. With one, {Google} asks you to let {Mench} read your Drive, since it lets nobody ask for one folder alone. {A private value}, like every other answer.' },
     { handle: 'SecondsAFileMayTakeToRead', name: 'Seconds a File May Take to Read', cover: 'far fa-book-open', under: [['KnowledgeLimits', 44, '20']], bio: 'How long the server works at taking the words out of a file that lies at a service {a member} connected. One that takes longer is not read.' },
@@ -46,6 +72,10 @@ module.exports = {
     { handle: 'NightsLookedUpAtOnce', name: 'Nights Looked Up at Once', cover: 'far fa-hashtag', under: [['AskingLimits', 49, '31']], bio: 'How many nights {an AI model} may ask about at once when it looks for free ones.' },
   ],
   /** @type {any[][]} */ links: [
+    // what one of each is worth to an intent that trends, the logo of Mench, and the emoji offered first
+    ...[[ID.REPLY, '4'], ['Reposted', '4'], [ID.WARNING, '3'], [ID.LIKE, '3'], [ID.SAVE, '3'], [ID.START, '2'], [ID.WENT, '2'], [ID.SEEN_INTENT, '1']].map(([type, worth], i) => ['WhatMakesAnIntentTrend', type, i + 1, worth]),
+    ['WebsiteLogo', ID.MENCH, 1, 'https://s3foundation.s3.us-west-2.amazonaws.com/m/4aa0197da4c63ff0d11c63e070d5c86750f8036c1e589655b9c2cf273b4155fd.png'],
+    ...['ThumbsUp', 'RedHeart', 'FaceWithTearsOfJoy', 'FaceWithOpenMouth', 'CryingFace', 'FoldedHands'].map((name, i) => ['QuickReactions', 'Emoji' + name, i + 1]),
     ['GoogleDrive', 'FolderAddress', 5, 'Address of a folder\nOpen the folder and copy the address from your browser. What is written in it, and in the folders in it, can then be kept in {step} in {Knowledge}: documents, spreadsheets, presentations, PDFs, texts.'],
     ['PicturesFromElsewhere', 'Cloudinary', 1, 'res.cloudinary.com'], ['PicturesFromElsewhere', 'Google', 2, 'google.com gstatic.com googleusercontent.com'],
   ],
@@ -187,6 +217,30 @@ send_email: Propose an email from this mailbox. It is NOT sent: it waits on your
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
+    { key: 'KnowWhatPayPalMeans', title: "Know what {PayPal} means by its own words, so a new word of its is answered here", by: '', after: 'KnowWhatOtherServicesMean', refs: ['Paypal', 'PayPalInvoice'], when: 'When {PayPal} says how {an invoice} stands.', words: `Each line says how {an invoice} stands, and the words {PayPal} has for it. Where {PayPal} begins to say it otherwise, add its word to the line. {An invoice} whose word stands on no line was sent and is not paid yet.
+
+The words of a line are all that is said, with a comma between one way to say it and the next. Capitals and the marks between words make no difference.
+
+an invoice is @@InvoiceStatesPaid: paid, marked as paid, paid external
+an invoice is @@InvoiceStatesPartlyPaid: partially paid
+an invoice is @@InvoiceStatesOnItsWay: payment pending
+an invoice is @@InvoiceStatesPartlyRefunded: partially refunded
+an invoice is @@InvoiceStatesRefunded: refunded, marked as refunded, refunded external
+an invoice is @@InvoiceStatesCancelled: cancelled, auto cancelled` },
+    { key: 'TellWhoKeepsTheDNSOfADomain', title: 'Tell who keeps the DNS of {a domain} by its name servers', by: '', after: 'KnowWhatOtherServicesMean', refs: ['Domains'], when: "When somebody's own {domain} is on its way to {Mench}, and they are led to where its records are changed.", words: `Each line is a company that keeps the DNS of {domains}, and what its name servers are called. To know one more, place it under @@DomainProviders, with the address where records are changed as the first line of its description, and add a line for it here.
+
+The words of a line are all that is said, with a comma between one way to say it and the next: a/b stands for either word, and three dots for more words of any kind. Capitals and the marks between words make no difference.
+
+DNS is kept by @@DomainProvidersCloudflare: ... ns cloudflare com
+DNS is kept by @@DomainProvidersGoDaddy: ... domaincontrol com
+DNS is kept by @@DomainProvidersNamecheap: ... registrar servers com
+DNS is kept by @@DomainProvidersAmazonRoute53: ... awsdns ...
+DNS is kept by @@DomainProvidersSquarespace: ... googledomains/squarespacedns com
+DNS is kept by @@DomainProvidersPorkbun: ... porkbun com
+DNS is kept by @@DomainProvidersWix: ... wixdns net
+DNS is kept by @@DomainProvidersHostinger: ... dns parking com, ... hostinger com
+DNS is kept by @@DomainProvidersIONOS: ... ui dns com/org/de/biz
+DNS is kept by @@DomainProvidersDigitalOcean: ... digitalocean com` },
     // what an AI model may do through an app, an intent for each (skills.js, actions)
     { key: 'SeeEveryRepository', by: '', after: 'WorkInGitHub', refs: ['GitHub', 'PMSActions'], title: 'See every repository {a connection} reaches, the newest work first', when: 'When {an AI model} works through {a connection} to {GitHub}.',
       words: `Every repository the connection reaches, the most recently pushed first, with its default branch and whether it may be written to.` },

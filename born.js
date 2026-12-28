@@ -13,7 +13,7 @@
 'use strict';
 
 const mench = require('./ledger');
-const { ENTITY, INTENT } = require('./ids');
+const { ENTITY, INTENT, MENCH } = require('./ids');
 // The handle an entity was born with, in lower case and without its "@", as SQL: `alias` names a row of mench.entities.
 const OWN = alias => `lower(substr(split_part((SELECT bc.value FROM mench.chains bc WHERE bc.id = ${alias}.id), E'\\n', 1), 2))`;
 /** @type {Map<number, string>} a live entity that took in an entity the code knows, and the birth it answers to */
@@ -36,6 +36,9 @@ const IS = (alias, is, many = false) => {
 // found is kept for as long as the server runs, or until a merge (forget); and one the ledger holds no entity by is not
 // looked for again for five minutes, or until an entity of that name is written (heard). A birth is found by the index of
 // names (chains_old_name, db/schema.sql); one written under another type than an entity's is found by reading them all, once.
+// `OWNER`, a sign no handle can be, is asked for the same way: whoever made this Mench, who is whoever wrote the entity of its home site. What the site says
+// in its owner's name (`by` in tray.js) is written as them
+const OWNER = '*';
 const known = new Map(), absent = new Map(), AGAIN = 300000, keep = { lacks: false };      // lacks: the server has absences remembered; a test, whose ledgers change under it, has not
 let turn = 0;                                                    // one more with each merge: what was read before it is not kept after it
 const BIRTH = `SELECT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS born, c.id, u.id IS NOT NULL AS live FROM mench.chains c LEFT JOIN mench.entities u ON u.id = c.id
@@ -51,7 +54,8 @@ async function idsOf(q, handles) {
   const at = turn, got = new Map(want.filter(h => known.has(h)).map(h => [h, Number(known.get(h))])), learn = (/** @type {string} */ h, /** @type {any} */ id) => { if (at === turn) known.set(h, Number(id)); got.set(h, Number(id)); };
   let missing = want.filter(h => !got.has(h) && !(keep.lacks && now - (absent.get(h) || 0) < AGAIN));
   for (const [id, b] of heirs) if (missing.includes(b)) learn(b, id);
-  if ((missing = missing.filter(h => !got.has(h))).length) {
+  if (missing.includes(OWNER)) for (const u of await mench.entities(q, { id: MENCH }, 'creator')) learn(OWNER, u.creator);
+  if ((missing = missing.filter(h => h !== OWNER && !got.has(h))).length) {
     const gone = new Map();
     for (const r of await q(BIRTH, [missing.map(h => '@' + h)])) { if (r.live && !got.has(r.born)) learn(r.born, r.id); else if (!r.live && !gone.has(r.born)) gone.set(r.born, Number(r.id)); }
     for (const [h, id] of gone) if (!got.has(h)) { const live = await heirOf(q, id); if (live) learn(h, live); }      // one born so that is no entity now: merged into another, which it leads to
@@ -135,4 +139,4 @@ async function settle(q, { keys, apps = [] }) {
 // What was found is found again: after a merge, an entity born with a handle may be another one now
 function forget() { turn++; known.clear(); absent.clear(); }
 
-module.exports = { BORN, IS, OWN, idsOf, idOf, typedOf, intentsOf, settle, forget, heard, lacking, kept, keep, heirOf, heirs };
+module.exports = { OWNER, BORN, IS, OWN, idsOf, idOf, typedOf, intentsOf, settle, forget, heard, lacking, kept, keep, heirOf, heirs };

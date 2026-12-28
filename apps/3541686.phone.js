@@ -59,8 +59,8 @@ function pack(to, words, { salt = crypto.randomBytes(16), mine = null } = {}) {
   return Buffer.concat([salt, size, Buffer.from([ours.length]), ours, lock.update(Buffer.from(words + '\x02')), lock.final(), lock.getAuthTag()]);
 }
 
-/** @param {{ keeps: any, seed: () => Promise<Buffer>, Say: any, Refuse: any, send?: any, log?: (line: string) => void }} at */
-module.exports = ({ keeps, seed, Say, Refuse, send = fetch, log = () => {} }) => {
+/** @param {{ keeps: any, seed: () => Promise<Buffer>, Say: any, Refuse: any, home?: any, send?: any, log?: (line: string) => void }} at */
+module.exports = ({ keeps, seed, Say, Refuse, home = 'https://localhost', send = fetch, log = () => {} }) => {
   /** @type {any} */ let pair = null; const keys = async () => pair || (pair = pairOf(await seed()));
   const mine = (/** @type {any} */ me) => { if (!me || !me.id || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first")); };
   const heldBy = async (/** @type {number} */ id) => devicesIn(await keeps.value(id, 'phones'));
@@ -72,7 +72,7 @@ module.exports = ({ keeps, seed, Say, Refuse, send = fetch, log = () => {} }) =>
     const all = await heldBy(N(id)); if (!all.length) return 0; const k = await keys(); let told = 0;
     await Promise.all(all.map(async d => {
       const words = JSON.stringify({ title: String(title).slice(0, 120), body: String(body).slice(0, 300), to, tag, always: new URL(d.e).hostname.endsWith('.apple.com') || undefined });      // (Apple takes the leave back from a site that is sent something and shows nothing)
-      let status = 0; try { status = (await send(d.e, { method: 'POST', headers: { ttl: String(MOST.hours), urgency: 'high', 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', authorization: signed(k, d.e, d.o.startsWith('https:') ? d.o : 'https://mench.com') }, body: pack(d, words), signal: AbortSignal.timeout(15000) })).status; } catch (e) { /* not reached: it hears of the next one */ }
+      let status = 0; try { status = (await send(d.e, { method: 'POST', headers: { ttl: String(MOST.hours), urgency: 'high', 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', authorization: signed(k, d.e, d.o.startsWith('https:') ? d.o : String(home)) }, body: pack(d, words), signal: AbortSignal.timeout(15000) })).status; } catch (e) { /* not reached: it hears of the next one */ }
       if (status >= 200 && status < 300) told++; else if (status === 404 || status === 410) { await keeps.keep({ id: 1 }, { id: N(id) }, 'phones', { off: idOf(d.e) }).catch(() => {}); log('[phone] a device of member ' + id + ' is told no more: its service no longer knows it'); } else log('[phone] a device of member ' + id + ' was not told: ' + (status || 'no answer')); }));
     return told;
   }

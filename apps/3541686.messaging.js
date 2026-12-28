@@ -52,7 +52,7 @@ const N = Number;
 const { spoken } = require('./3541686');              // what was said in a conversation
 const { MENTION, REPLY, PHONE: MEMBER_PHONE } = require('../ids');                 // (MEMBER_PHONE: the field a member's own number is kept under: what they sign in with)
 const LIST = 'pmslines';
-const TOLD = { all: 16000, short: 320, one: 4000 };            // characters of a conversation an agent is told, of a message told in short, and of any one message
+const TOLD = require('../numbers')({ all: 'CharactersToldOfAPhoneConversation', short: 'CharactersToldOfAMessageInShort', one: 'CharactersToldOfEachPhoneMessage' });      // characters of a conversation an agent is told, of a message told in short, and of any one message
 const aloud = words => '<Say>' + T.xml(words) + '</Say>';      // what a caller hears
 const TWIML = body => ({ status: 200, type: 'text/xml; charset=utf-8', body: '<?xml version="1.0" encoding="UTF-8"?><Response>' + body + '</Response>' });
 const realPhone = p => /^\+[1-9]\d{6,14}$/.test(String(p || '')) && !/^\+?(\d)\1+$/.test(p) && !/^\+?1?(0{7,}|1234567890|5555555555)$/.test(p);
@@ -60,7 +60,7 @@ const tidy = (v, most) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm
 
 const HOUR = require('../numbers')({ genie: 'GenieAnswersAnHour', genieEach: 'GenieAnswersToOneGuestAnHour', answered: 'AssistantAnswersToOnePersonAnHour', sent: 'GuestMessagesAnHour',
   rung: 'CallsAnHour', switched: 'ChangesOfAnAssistantAnHour', fresh: ['MinutesAGuestMessageIsNew', 60000] });
-module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, pms, inbox, ai, reach = { textHeld: async () => false, textStop: async () => {}, textSaid: async () => {}, textFate: async () => {} }, admins = new Set(), log = () => {}, now = Date.now, moved = () => {}, hookBase = 'https://mench.com', wait = 4000, pace = 1, later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t) }) => {
+module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, pms, inbox, ai, reach = { textHeld: async () => false, textStop: async () => {}, textSaid: async () => {}, textFate: async () => {} }, admins = new Set(), log = () => {}, now = Date.now, moved = () => {}, hookBase = '', wait = 4000, pace = 1, later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t) }) => {
   const { Say, Refuse } = pub;
   const engine = pms.engine;
   const sent = often(Infinity, { now }), rung = often(Infinity, { now }), switched = often(Infinity, { now }), answered = often(Infinity, { now });      // what one member sent, rang and switched this hour; what the assistant answered one person

@@ -14,6 +14,7 @@
      tips    the page says what each choice says of itself, so it is sent the page
      values  a choice the code has no key for goes by the value of the link that places it: "3 hours" by 3, "Mondays" by 1. So another one, placed there
              on the ledger with a number, is offered with no change to the code. ", default" after it: the one that holds where nothing was chosen
+     all     its choices are whichever entities stand there, each by its number: the code knows none of them (the companies that keep a domain's DNS, the emoji offered first)
      server  it is no menu of a page but a rule the server keeps (inside.js): the page is not sent it
    An app's own menus are in apps/<its id>.menus.js; what stands here belongs to several apps, or to none. */
 const mench = require('./ledger');
@@ -53,8 +54,8 @@ const STOPS = ['PostType', 'AIApps', 'Mentions', 'Ideas', 'Workspaces', 'Batch',
 const DEPTH = 3, WIDE = 60;                                  // how far under a menu the ledger is read, and how many entries of one list at the most
 
 // { the list's handle, in lower case: { its choice's handle: its key } }, and every handle the menus name
-const KEYS = {}, OWN = new Set(), NAMED = new Set(), VALUED = new Set();
-const read = (menu, of, root = menu) => { const at = KEYS[low(menu)] = {}; NAMED.add(low(menu)); OWN.add(low(menu)); if (String((MENUS[root] || {})._ || '').includes('values')) VALUED.add(low(menu));
+const KEYS = {}, OWN = new Set(), NAMED = new Set(), VALUED = new Set(), ALL = new Set();
+const read = (menu, of, root = menu) => { const at = KEYS[low(menu)] = {}; NAMED.add(low(menu)); OWN.add(low(menu)); const says = String((MENUS[root] || {})._ || ''); if (says.includes('values')) VALUED.add(low(menu)); if (says.includes('all')) ALL.add(low(menu));
   for (const [key, v] of Object.entries(of)) { if (key === '_') continue; const [handle, more] = Array.isArray(v) ? v : [v, null]; at[low(handle)] = key; NAMED.add(low(handle)); if (more) read(handle, more, root); else if (low(handle).startsWith(low(root))) OWN.add(low(handle)); } };      // (made for the menu: born with its handle and more words after it)
 for (const [menu, of] of Object.entries(MENUS)) read(menu, of);
 for (const [menu, of] of Object.entries(BARS)) for (const h of [menu, ...of]) { NAMED.add(low(h)); OWN.add(low(h)); }
@@ -84,7 +85,7 @@ async function tree(q, { idsOf, include, apps = new Map() }) {
        WHERE t.depth < ${DEPTH} AND (t.own OR (t.upown AND NOT (t.id = ANY($3::bigint[])))))
     SELECT t.id, t.depth, t.pos, t.path, t.above, t.value, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about
       FROM t JOIN mench.entities u ON u.id = t.id ORDER BY t.depth, t.above, t.pos`, [roots, include, stops, some(OWN)]) : [];
-  const node = (r, up) => { const k = keyOf.get(N(r.id)) || '', typed = k && up && KEYS[up.k] ? KEYS[up.k][k] : undefined, { said, first } = marked(r.value), key = typed !== undefined ? typed : said && up && VALUED.has(up.k) ? said : up ? apps.get(N(r.id)) : undefined; return { k, ...(key === undefined ? {} : { key }), ...(first ? { first } : {}), id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: r.about || '', kids: [] }; };
+  const node = (r, up) => { const k = keyOf.get(N(r.id)) || '', typed = k && up && KEYS[up.k] ? KEYS[up.k][k] : undefined, { said, first } = marked(r.value), key = typed !== undefined ? typed : said && up && VALUED.has(up.k) ? said : up && ALL.has(up.k) ? String(r.id) : up ? apps.get(N(r.id)) : undefined; return { k, ...(key === undefined ? {} : { key }), ...(first ? { first } : {}), id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: r.about || '', kids: [] }; };
   for (const r of rows) { const up = at.get(r.above), n = node(r, up); at.set(r.path, n); if (up) up.kids.push(n); else out[n.k] = n; }
   const gone = [];
   for (const m of ROOTS) { const n = out[low(m)]; if (!n || !flags(m).includes('names')) continue; n.off = []; for (const h of Object.keys(KEYS[low(m)])) if (idOf(h) && !n.kids.some(x => x.k === h)) gone.push([n, idOf(h)]); }

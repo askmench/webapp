@@ -15,7 +15,7 @@
     return changed;
   };
   async function linkValuesOpen(handle, entry) {
-    const title = entry.name || W('MassEditLinks'), cover = coverIcon(entry.cover, LACKS.linkValues);
+    const title = entry.name || W('MassEditLinks'), cover = coverIcon(entry.cover, 'circle');
     let d = dialog(title, cover, '<p class="say dim">' + Hx('SayReadingTheIntentsThatReference1y53', "Reading the {intents} that reference @{}…", esc(handle)) + '</p>' + dlgEnd(''), {});
     d.classList.add('wide');
     d.addEventListener('close', () => d.classList.remove('wide'), { once: true });      // the next window opens at its own width
@@ -109,7 +109,7 @@
   // The whole tree of an intent in one view: every intent it leads to, nested as the author ordered them. An intent reached from two
   // places sits under the first and is named again where it is reached once more. A press on an intent opens it.
   async function treeMap(entry, tag) {
-    const d = dialog(entry.name, coverIcon(entry.cover, LACKS.treeMap), '<p class="say dim">' + Hx('SayReadingTheTree0b5u', "Reading the tree…") + '</p>' + dlgEnd(''), {});
+    const d = dialog(entry.name, coverIcon(entry.cover, 'circle'), '<p class="say dim">' + Hx('SayReadingTheTree0b5u', "Reading the tree…") + '</p>' + dlgEnd(''), {});
     d.classList.add('wide');
     const t = await get('/api/tree/' + encodeURIComponent(tag));
     if (!d.open) return;
@@ -127,7 +127,7 @@
       return '<li>' + (under.length || rest ? '<details open><summary>' + row + '</summary><ul>' + under.map(node).join('') + rest + '</ul></details>' : '<span class="leaf">' + row + '</span>') + '</li>';
     };
     const root = (kids.get('') || [])[0];
-    d.querySelector('form').innerHTML = '<h2>' + coverIcon(entry.cover, LACKS.treeMap) + '<span>' + esc(entry.name) + '</span></h2>'
+    d.querySelector('form').innerHTML = '<h2>' + coverIcon(entry.cover, 'circle') + '<span>' + esc(entry.name) + '</span></h2>'
       + '<p class="say">' + Hx('SayDeepStartingAt28xb', "{}, {} deep, starting at {}.", '' + n(t.count) + (t.count === 1 ? ' ' + Hx('SayIntent7tbu', "{intent}") : ' ' + Hx('SayIntents4ffu', "{intents}")), '' + (deepest + 1) + (deepest ? ' ' + Hx('SayLevels8jb1', "levels") : ' ' + Hx('SayLevel5bp8', "level")), '<b>#' + esc(t.root) + '</b>')
       + (t.steps ? ' ' + Hx('SayAReaderGoesThrough8ah2', "A reader goes through {}.", '' + (t.steps[0] === t.steps[1] ? n(t.steps[0]) : Hx('SayAtLeastAndAtMost8von', "at least {} and at most {}", (n(t.steps[0])), (n(t.steps[1])))) + (t.steps[1] === 1 ? ' ' + Hx('SayIntent7tbu', "{intent}") : ' ' + Hx('SayIntents4ffu', "{intents}")) + (t.choices && t.choices[1] ? ' ' + Hx('SayAndMakesAtTheIntentsMarkedWithWhatTheyChoose836e', "and makes {}, at the {intents} marked with what they choose by", '' + (t.choices[0] === t.choices[1] ? n(t.choices[0]) : Hx('SayTo22du', "{} to {}", (n(t.choices[0])), (n(t.choices[1])))) + (t.choices[1] === 1 ? ' ' + Hx('SayChoice4ead', "choice") : ' ' + Hx('SayChoices7624', "choices"))) : '')) : '') + (t.more ? ' ' + Hx('SayOnlyTheFirstAreShown13ki', "Only the first {} are shown.", n(t.count)) : '') + '</p>'
       + '<p class="treebtns"><button type="button" class="btn line small" data-tree-all="1">' + Hx('SayOpenAll', "Open all") + '</button><button type="button" class="btn line small" data-tree-all="0">' + Hx('SayCloseAll', "Close all") + '</button></p>'

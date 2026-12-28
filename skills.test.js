@@ -67,7 +67,7 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
   });
 
   await test('the intents of the tray are written once: what leads to others after them, an entity by its handle of today, a sign that is no reference kept from being one', async () => {
-    const born = require('./born'), was = born.idsOf, tray = require('./tray'), entities = tray.entities, wrote = [], logs = [], ids = { shervin: 1, doc: 2, about: 3 };
+    const born = require('./born'), was = born.idsOf, tray = require('./tray'), entities = tray.entities, wrote = [], logs = [], ids = { [born.OWNER]: 1, doc: 2, about: 3 };
     born.idsOf = async () => ids; tray.entities = [{ handle: 'NewSource', name: 'New', cover: 'c' }];
     const q = async sql => /SELECT id, handle FROM mench\.entities/.test(sql) ? [{ id: 2, handle: 'documents' }, { id: 3, handle: 'about' }, ...(ids.newsource ? [{ id: 4, handle: 'NewSource' }] : [])] : /AS born FROM mench\.chains/.test(sql) ? [{ born: 'old' }] : /SELECT hashtag FROM mench\.intents/.test(sql) ? [{ hashtag: 'ThereAlready' }] : [];
     const pub = { publish: async (pool, asked, n) => { wrote.push(n); return { hashtag: n.hashtag }; } }, site = { id: 9 };

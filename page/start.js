@@ -54,6 +54,7 @@
     return treeAt.get(String(key).toLowerCase()) || null;
   };
   const menuKids = key => (menuNode(key) || {}).kids || [];
+  const longest = what => (LEDGER.most || {})[what] || '';      // how many characters an intent, a description, a message or an answer may have, as the ledger says (server.js, LENGTHS)
   // (a page the server of before a deploy sent, read by this script: it has not every menu, so they are asked for once, now)
   const menusWhole = l => !!(l && l.tree && l.tree.months);
   if (!menusWhole(LEDGER)) fetch('/api/legend?menus=1', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(l => { if (menusWhole(l) && !menusWhole(LEDGER)) { LEDGER = l; saidIn(); } }).catch(() => {});

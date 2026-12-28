@@ -33,8 +33,8 @@
   // An intent that waits for the payment of the invoice before it (@AfterPayment, apps/43758.js): what it waits for, where to pay, and a look at whether it is paid now
   const fxWaits = p => p.wait < 100 ? Tx('SayThisOpensOnceOfYourInvoiceIsPaid5egb', "This opens once {}% of your {invoice} is paid", String(p.wait)) : Tx('SayThisOpensOnceYourInvoiceIsPaid', "This opens once your {invoice} is paid");
   // (as PayPal says how it stands: nothing is owed on it any more)
-  const fxSettled = st => /^(PAID|MARKED_AS_PAID)$/.test(st), fxOver = st => fxSettled(st) || st === 'CANCELLED' || /REFUND/.test(st);
-  const fxWaitPay = () => { const v = fx.bill ? fx.bill.sent || fx.bill.stands : (fx.had || []).find(x => !fxOver(x.status || '')); return v && /^https:\/\//.test(v.url || '') ? ' <a class="u" href="' + esc(v.url) + '" target="_blank" rel="noopener">' + Hx('SayViewAndPay', "View and pay") + '</a> <span aria-hidden="true">·</span>' : ''; };
+  const fxOver = state => ['paid', 'partback', 'refunded', 'cancelled'].includes(state);      // an invoice nothing more is owed on (its states: apps/43758.js)
+  const fxWaitPay = () => { const v = fx.bill ? fx.bill.sent || fx.bill.stands : (fx.had || []).find(x => !fxOver(x.state)); return v && /^https:\/\//.test(v.url || '') ? ' <a class="u" href="' + esc(v.url) + '" target="_blank" rel="noopener">' + Hx('SayViewAndPay', "View and pay") + '</a> <span aria-hidden="true">·</span>' : ''; };
   async function fxPaid(ask) {
     const data = fx.data; if (!data || fx.paying) return; fx.paying = true;
     try {
@@ -140,7 +140,7 @@
     // (one written answer is the field #fxv; among several each is told apart by its kind)
     const typed = k => { const v = several ? String(a.vals[k] || '') : a.value, id = several ? 'data-fxk="' + k + '"' : 'id="fxv"';
       return '<label class="fxfield"><span class="fxhow">' + (p.most ? Hx('SayHowManyFromTo5p09', "How many, from {} to {}", Math.max(1, p.least || 1), Math.min(p.most, p.left === undefined ? p.most : p.left)) : esc(menuSay('FormFields', k)) + mark) + '</span>'
-        + (k === 'text' ? '<textarea ' + id + ' rows="' + (several ? 3 : 4) + '" maxlength="5000">' + esc(v) + '</textarea>'
+        + (k === 'text' ? '<textarea ' + id + ' rows="' + (several ? 3 : 4) + '" maxlength="' + longest('answer') + '">' + esc(v) + '</textarea>'
           : '<input ' + id + ' ' + (k === 'number' ? 'type="text" inputmode="decimal"' : k === 'date' ? 'type="date"' : 'type="url" placeholder="https://"') + ' value="' + esc(v) + '">') + '</label>'; };
     let ask = '';
     if (p.unsold) ask = '<p class="fxnote">' + icon('lock') + '<span>' + Hx('SayThisIsNotOnSaleNow29gx', "This is not on sale now.") + (p.unsold === 'mine' ? ' <button type="button" class="u" data-sellagain="' + esc(p.hashtag) + '" data-name="' + esc(p.title || '#' + p.hashtag) + '">' + Hx('SaySellItAgain', "Sell it again") + '</button>' : '') + '</span></p>';
@@ -164,9 +164,9 @@
   }
   // An invoice this member was sent on an earlier visit, as PayPal says it stands now (POST /api/invoices, asked once when the walk opens)
   const fxHadSays = v => {
-    const st = String(v.status || ''), n = esc(v.number || ''), c = esc(v.currency || ''), t = esc(v.total || ''), settled = fxSettled(st), over = fxOver(st);
-    const says = settled ? Hx('SayYourInvoiceForIsPaid207h', "Your {invoice} {} for {} {} is paid.", n, c, t) : st === 'PARTIALLY_PAID' ? Hx('SayYourInvoiceForIsPartlyPaid260q', "Your {invoice} {} for {} {} is partly paid.", n, c, t)
-      : st === 'CANCELLED' ? Hx('SayYourInvoiceForWasCancelled87um', "Your {invoice} {} for {} {} was cancelled.", n, c, t) : /REFUND/.test(st) ? Hx('SayYourInvoiceForWasRefunded23ng', "Your {invoice} {} for {} {} was refunded.", n, c, t)
+    const st = v.state, n = esc(v.number || ''), c = esc(v.currency || ''), t = esc(v.total || ''), over = fxOver(st);
+    const says = st === 'paid' ? Hx('SayYourInvoiceForIsPaid207h', "Your {invoice} {} for {} {} is paid.", n, c, t) : st === 'partly' ? Hx('SayYourInvoiceForIsPartlyPaid260q', "Your {invoice} {} for {} {} is partly paid.", n, c, t)
+      : st === 'cancelled' ? Hx('SayYourInvoiceForWasCancelled87um', "Your {invoice} {} for {} {} was cancelled.", n, c, t) : st === 'refunded' || st === 'partback' ? Hx('SayYourInvoiceForWasRefunded23ng', "Your {invoice} {} for {} {} was refunded.", n, c, t)
       : Hx('SayYourInvoiceForWasSentAndIsNotPaidYet9dpz', "Your {invoice} {} for {} {} was sent and is not paid yet.", n, c, t);
     return says + (v.url && /^https:\/\//.test(v.url) ? ' <a class="u" href="' + esc(v.url) + '" target="_blank" rel="noopener">' + (over ? Hx('SayViewTheInvoice', "View the {invoice}") : Hx('SayViewAndPay', "View and pay")) + '</a>' : '');
   };

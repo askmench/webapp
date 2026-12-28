@@ -231,5 +231,79 @@
     "PMSTransactionID"
    ]
   }
+ },
+ "KnowWhatPayPalMeans": {
+  "words": "an invoice is @InvoiceStatesPaid: paid, marked as paid, paid external\nan invoice is @InvoiceStatesPartlyPaid: partially paid\nan invoice is @InvoiceStatesOnItsWay: payment pending\nan invoice is @InvoiceStatesPartlyRefunded: partially refunded\nan invoice is @InvoiceStatesRefunded: refunded, marked as refunded, refunded external\nan invoice is @InvoiceStatesCancelled: cancelled, auto cancelled",
+  "refs": {
+   "InvoiceStatesPaid": [
+    7100001,
+    "Paid"
+   ],
+   "InvoiceStatesPartlyPaid": [
+    7100002,
+    "Partly paid"
+   ],
+   "InvoiceStatesOnItsWay": [
+    7100003,
+    "Payment on its way"
+   ],
+   "InvoiceStatesPartlyRefunded": [
+    7100004,
+    "Partly refunded"
+   ],
+   "InvoiceStatesRefunded": [
+    7100005,
+    "Refunded"
+   ],
+   "InvoiceStatesCancelled": [
+    7100006,
+    "Cancelled"
+   ]
+  }
+ },
+ "TellWhoKeepsTheDNSOfADomain": {
+  "words": "DNS is kept by @DomainProvidersCloudflare: ... ns cloudflare com\nDNS is kept by @DomainProvidersGoDaddy: ... domaincontrol com\nDNS is kept by @DomainProvidersNamecheap: ... registrar servers com\nDNS is kept by @DomainProvidersAmazonRoute53: ... awsdns ...\nDNS is kept by @DomainProvidersSquarespace: ... googledomains/squarespacedns com\nDNS is kept by @DomainProvidersPorkbun: ... porkbun com\nDNS is kept by @DomainProvidersWix: ... wixdns net\nDNS is kept by @DomainProvidersHostinger: ... dns parking com, ... hostinger com\nDNS is kept by @DomainProvidersIONOS: ... ui dns com/org/de/biz\nDNS is kept by @DomainProvidersDigitalOcean: ... digitalocean com",
+  "refs": {
+   "DomainProvidersCloudflare": [
+    7100007,
+    "Cloudflare"
+   ],
+   "DomainProvidersGoDaddy": [
+    7100008,
+    "GoDaddy"
+   ],
+   "DomainProvidersNamecheap": [
+    7100009,
+    "Namecheap"
+   ],
+   "DomainProvidersAmazonRoute53": [
+    7100010,
+    "Amazon Route 53"
+   ],
+   "DomainProvidersSquarespace": [
+    7100011,
+    "Squarespace"
+   ],
+   "DomainProvidersPorkbun": [
+    7100012,
+    "Porkbun"
+   ],
+   "DomainProvidersWix": [
+    7100013,
+    "Wix"
+   ],
+   "DomainProvidersHostinger": [
+    7100014,
+    "Hostinger"
+   ],
+   "DomainProvidersIONOS": [
+    7100015,
+    "IONOS"
+   ],
+   "DomainProvidersDigitalOcean": [
+    7100016,
+    "DigitalOcean"
+   ]
+  }
  }
 }

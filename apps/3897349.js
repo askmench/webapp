@@ -2,8 +2,9 @@
 // What a member sees first: the intents of the entities they follow and what is followed most, each with why it is there.
 'use strict';
 const mench = require('../ledger');
-const born = require('../born'), ledgerOrder = require('../ledgerorder'), pub = require('../publish'), { ANSWERS } = require('../readers');
-const { PIN_ENTITY, WARNING } = require('../ids');
+const born = require('../born'), entities = require('../entities'), ledgerOrder = require('../ledgerorder'), pub = require('../publish'), { ANSWERS } = require('../readers');
+const { PIN_ENTITY } = require('../ids');
+const TREND = require('../numbers')({ hours: 'HoursThatMakeATrend', moving: 'WorthOfAnIntentOnTheMove' });
 const Sx = require('../say');
 
 module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, social, under }) => {
@@ -31,7 +32,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
   }
   let feedPool = { at: 0, rows: null };                         // the intents the feed may show, with their worth: see api.timeline
   const feedOrders = new Map();                                // one reading of For You: its order, kept so the batches that follow agree with the first
-  // What is trending is worked out from the last day's chains, which takes several seconds on a ledger of production's size
+  // What is trending is worked out from the chains of the last hours (@HoursThatMakeATrend: a day), which takes several seconds on a ledger of production's size
   // (imports write many chains a day). So a reader never waits for it twice: what was found last time is shown at once, and
   // once that is two minutes old it is worked out again behind the answer, once for a site however many ask at that moment.
   // Only the very first asking of a site after a start waits, and the home site's is asked for at the start itself.
@@ -46,22 +47,22 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     }
     return filterTrend(memo || await trendBusy.get(site.id), hiddenFrom);
   }
+  // What counts, and how much one of each is worth, is a list on the ledger (@WhatMakesAnIntentTrend): the types of link under it, each with a number
   async function trendFresh(site) {
-    const W8 = new Map([[T.reply, 4], [WARNING, 3], [T.agree, 3], [T.save, 3], [T.seen, 1], [T.start, 2], [T.cont, 2]]);
-    if (social.TYPE.repost) W8.set(social.TYPE.repost, 4);
+    const list = await born.idOf(q, 'WhatMakesAnIntentTrend'), W8 = new Map((await entities.under(q, list)).map(x => [x.id, Number(x.value)]).filter(([, n]) => n > 0)), since = `c.time > now() - interval '${Number(TREND.hours)} hours'`;
     const read = async own => q(`SELECT coalesce(l.intent_out, l.intent_in) AS intent, l.type, count(*) AS n FROM mench.chains c JOIN mench.links l ON l.id = c.id
-        WHERE c.time > now() - interval '24 hours' AND l.type = ANY($1) AND (l.intent_out IS NOT NULL OR l.intent_in IS NOT NULL)${own ? ' AND c.domain = $2' : ''} GROUP BY 1, 2`, own ? [[...W8.keys()], site.id] : [[...W8.keys()]]);
+        WHERE ${since} AND l.type = ANY($1) AND (l.intent_out IS NOT NULL OR l.intent_in IS NOT NULL)${own ? ' AND c.domain = $2' : ''} GROUP BY 1, 2`, own ? [[...W8.keys()], site.id] : [[...W8.keys()]]);
     let rows = await read(true);
     if (new Set(rows.map(r => r.intent)).size < 8) rows = await read(false);
     const score = new Map();
-    for (const r of rows) score.set(Number(r.intent), (score.get(Number(r.intent)) || 0) + (W8.get(Number(r.type)) || 1) * Number(r.n));
+    for (const r of rows) score.set(Number(r.intent), (score.get(Number(r.intent)) || 0) + W8.get(Number(r.type)) * Number(r.n));
     const REPLIES = ANSWERS;
     // only open intents that stand on their own, as For You shows them
     const ok = score.size ? await q(`SELECT p.id, p.creator FROM mench.intents p WHERE p.id = ANY($3) AND p.body IS NOT NULL AND ${OPEN.replace('$L', '$1')}
         AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = p.id AND r.intent_out IS NOT NULL AND r.type = ANY($2))`, [LIMITS, REPLIES, [...score.keys()]]) : [];
     const intents = ok.map(r => ({ id: Number(r.id), by: Number(r.creator), n: score.get(Number(r.id)) })).sort((a, b) => b.n - a.n || b.id - a.id).slice(0, 400);
     const tags = await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title, count(DISTINCT l.intent_in) AS n FROM mench.chains c JOIN mench.links l ON l.id = c.id JOIN mench.intents p ON p.id = l.intent_out
-        WHERE c.time > now() - interval '24 hours' AND l.intent_in IS NOT NULL AND l.intent_out IS NOT NULL AND l.intent_in <> l.intent_out AND ${OPEN.replace('$L', '$1')}
+        WHERE ${since} AND l.intent_in IS NOT NULL AND l.intent_out IS NOT NULL AND l.intent_in <> l.intent_out AND ${OPEN.replace('$L', '$1')}
         GROUP BY 1, 2 HAVING count(DISTINCT l.intent_in) > 1 ORDER BY 3 DESC, 1 LIMIT 8`, [LIMITS]).catch(() => []);
     const fresh = { at: Date.now(), intents, tags: tags.map(t => ({ hashtag: t.hashtag, title: t.title || '', count: Number(t.n) })) };
     if (trendMemo.size > 50) trendMemo.clear();
@@ -70,7 +71,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
   }
   function filterTrend(m, hiddenFrom) {
     const intents = m.intents.filter(x => !hiddenFrom.has(x.by)), score = new Map();
-    for (const x of intents) score.set(x.id, { n: x.n, say: x.n >= 12 ? Sx('SayMovingOnThisSiteToday', "Moving on this {site} today") : Sx('SayGainingRepliesAndLikesToday', "Gaining {replies} and likes today") });
+    for (const x of intents) score.set(x.id, { n: x.n, say: x.n >= TREND.moving ? Sx('SayMovingOnThisSiteToday', "Moving on this {site} today") : Sx('SayGainingRepliesAndLikesToday', "Gaining {replies} and likes today") });
     return { ids: intents.map(x => x.id), score, tags: m.tags };
   }
   // Which hashtag a member follows each of these intents references: the first, by the order the member followed them

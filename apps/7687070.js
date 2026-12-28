@@ -64,15 +64,16 @@ const dayNum = s => Math.round(Date.parse(s + 'T00:00:00Z') / 86400000);
 
 /* ---------- periods ---------- */
 // What a space's payroll settings say, read back: { freq, pay: [days], anchor, notes }
-const DEFAULT_PAY = { weekly: [7], biweekly: [7], semimonthly: [22, 7], monthly: [7] };
+const PAYDAYS = require('../numbers')({ weekly: 'DaysToAWeeklyPayday', biweekly: 'DaysToABiweeklyPayday', semimonthly: 'PaydaysTwiceAMonth', monthly: 'PaydayOnceAMonth' });
+// when a period is paid where a space does not say: how many days after it, or which days of the month
+const usual = freq => [].concat(freq in PAYDAYS ? PAYDAYS[freq] : PAYDAYS.weekly);
 function payDaysOf(freq, value) {
   const got = String(value || '').split(/[^0-9]+/).filter(Boolean).map(N).filter(n => n >= 0 && n <= 60);
-  const want = DEFAULT_PAY[freq] || [7];
-  return want.map((d, i) => got[i] !== undefined ? got[i] : d);
+  return usual(freq).map((d, i) => got[i] !== undefined ? got[i] : d);
 }
 // The period a day falls in, with the day it is paid: { start, end, pay }
 function periodOf(set, day) {
-  const [y, m, d] = parts(day), pay = set.pay || DEFAULT_PAY[set.freq] || [7];
+  const [y, m, d] = parts(day), pay = set.pay || usual(set.freq);
   if (set.freq === 'semimonthly') {
     if (d <= 15) return { start: ymd(y, m, 1), end: ymd(y, m, 15), pay: ymd(y, m, Math.min(pay[0], lastOf(y, m))) };
     return { start: ymd(y, m, 16), end: ymd(y, m, lastOf(y, m)), pay: ymd(y, m + 1, Math.min(pay[1], lastOf(y, m + 1))) };
@@ -85,9 +86,6 @@ function periodOf(set, day) {
 const nextOf = (set, p) => periodOf(set, addDays(p.end, 1));
 const beforeOf = (set, p) => periodOf(set, addDays(p.start, -1));
 
-// a currency entity's three letters
-const CODES = { usdollars: 'USD', canadiandollars: 'CAD', euro: 'EUR', australiandollar: 'AUD', britishpound: 'GBP', poundsterling: 'GBP', mexicanpeso: 'MXN', japaneseyen: 'JPY' };
-const codeOf = c => !c ? '' : CODES[String(c.handle).toLowerCase()] || (String(c.name || c.handle).match(/[A-Z]{3}/) || [String(c.handle).slice(0, 3).toUpperCase()])[0];
 const money = v => Math.round(N(v) * 100) / 100;
 const amountOf = v => { const m = /-?\d+(?:[.,]\d+)?/.exec(String(v || '').replace(/,(?=\d{3}\b)/g, '')); return m ? money(m[0].replace(',', '.')) : null; };
 const addTo = (bag, cur, v) => { if (!cur || !v) return; bag[cur] = money((bag[cur] || 0) + v); };
@@ -173,7 +171,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
 
   // Everything a period pays, person by person
   async function compute(me, k, p, people, period, set) {
-    const ids = people.map(x => x.id), byId = new Map(people.map(x => [x.id, x])), cur = codeOf(p.currency), zone = await zoneOf(p);
+    const ids = people.map(x => x.id), byId = new Map(people.map(x => [x.id, x])), cur = p.currency ? p.currency.code : '', zone = await zoneOf(p);
     const from = new Date(zones.startOf(period.start, zone)).toISOString(), to = new Date(zones.startOf(addDays(period.end, 1), zone)).toISOString();
     const rows = ids.length && k.todo && k.Finished ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, (${isOpen('$5')}) AS open, ${GRANTED('p', '$6')} AS granted, fin.at
         FROM mench.intents p JOIN LATERAL (SELECT l.type, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at FROM mench.links l WHERE l.intent_in = p.id AND l.intent_out = p.id AND l.type = ANY($4::bigint[]) AND l.entity_out IS NULL ORDER BY l.id DESC LIMIT 1) fin ON fin.type = $7
@@ -285,7 +283,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     if (!pick) { const set = new Set((await mench.links(q, { with: { u: 'entity_in' }, type: k.PayrollFrequency, alone: true }, 'DISTINCT u.handle')).map(r => r.handle.toLowerCase())); pick = mine.find(x => set.has(x.handle.toLowerCase())) || mine[0]; }
     const p = await spaceFor(me, pick.handle), saved = await settingsOf(k, p);
     // a payroll not set yet is shown as twice a month, paid on the 22nd and the 7th, until it is saved
-    const set = saved.freq ? saved : { ...saved, freq: 'semimonthly', pay: DEFAULT_PAY.semimonthly };
+    const set = saved.freq ? saved : { ...saved, freq: 'semimonthly', pay: usual('semimonthly') };
     const { people, reading } = await peopleOf(me, k, p), periods = await periodsOf(k, p), today = zones.dayIn(await zoneOf(p), now());
     let period = null;
     {
@@ -297,7 +295,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
       period.before = beforeOf(set, period).start; period.after = nextOf(set, period).start;
     }
     const rate = await setFrom(k.PayrollHourlyRate, p.space.id), rent = await setFrom(k.PayrollRent, p.space.id);
-    const out = { ok: true, spaces: mine, space: { handle: p.space.handle, name: p.space.name, cover: p.space.cover }, currency: p.currency ? { handle: p.currency.handle, name: p.currency.name, code: codeOf(p.currency) } : null,
+    const out = { ok: true, spaces: mine, space: { handle: p.space.handle, name: p.space.name, cover: p.space.cover }, currency: p.currency ? { handle: p.currency.handle, name: p.currency.name, code: p.currency.code } : null,
       settings: set, freqs: FREQS.map(([key, handle]) => ({ key, handle })), periods: periods.map(({ id, time, ...x }) => x), today, reading,
       people: people.map(x => ({ handle: x.handle, name: x.name, cover: x.cover, kind: x.kind, role: x.role, job: x.job, via: x.via, how: x.how,
         rate: rate.has(x.id) ? amountOf(rate.get(x.id).value) : null, rent: rent.has(x.id) ? amountOf(rent.get(x.id).value) : null })) };
@@ -335,7 +333,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     }
     if (!mine.length) return { ok: true, spaces: [], none: true };
     const want = String(query.space || '').replace(/^@/, '').toLowerCase(), pick = mine.find(x => x.handle.toLowerCase() === want) || mine[0];
-    const p = await spacesApp.one(me, pick.handle), saved = await settingsOf(k, p), sets = saved.freq ? saved : { ...saved, freq: 'semimonthly', pay: DEFAULT_PAY.semimonthly };
+    const p = await spacesApp.one(me, pick.handle), saved = await settingsOf(k, p), sets = saved.freq ? saved : { ...saved, freq: 'semimonthly', pay: usual('semimonthly') };
     const m = p.members.find(x => N(x.id) === me.id), person = m ? { id: me.id, handle: m.handle, name: m.name, cover: m.cover, kind: 'member', role: m.role } : null;
     const periods = await periodsOf(k, p), zone = await zoneOf(p), today = zones.dayIn(zone, now()), pages = Math.max(1, Math.ceil(periods.length / PAGES.periods));
     const at = Math.min(Math.max(0, Math.floor(N(query.page) || 0)), pages - 1), shown = person && saved.freq ? periods.slice(at * PAGES.periods, at * PAGES.periods + PAGES.periods) : [];
@@ -344,7 +342,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
       return { start: x.start, end: x.end, pay: x.pay, hashtag: x.hashtag, current: x.start <= today && today <= x.end, paid: !!x.pay && x.pay <= today,
         net: s.net, rate: s.rate, lines: { tasks: s.tasks, reimbursements: s.expenses, adjustments: s.adjustments, rent: s.rent }, breakdown: breakdown(s) };
     }));
-    const cur = p.currency ? { handle: p.currency.handle, name: p.currency.name, code: codeOf(p.currency) } : null;
+    const cur = p.currency ? { handle: p.currency.handle, name: p.currency.name, code: p.currency.code } : null;
     return { ok: true, view: 'mine', spaces: mine.map(x => ({ handle: x.handle, name: x.name, runs: !!x.runs })),
       space: { handle: p.space.handle, name: p.space.name, cover: p.space.cover }, runs: !!p.runs, currency: cur, settings: { freq: sets.freq, saved: !!saved.freq },
       person: !!person, history: lines, page: at, pages, total: periods.length, perPage: PAGES.periods, today };
@@ -499,4 +497,4 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
 
   return { page, history, paidIn, act, loopRun, spaceView, staffIn, paying, count, ids, Say };
 };
-require('../numbers').live(module.exports, { periodOf, nextOf, beforeOf, payDaysOf, codeOf, amountOf, FREQS, breakdown, get PER_PAGE() { return PAGES.periods; } });
+require('../numbers').live(module.exports, { periodOf, nextOf, beforeOf, payDaysOf, amountOf, FREQS, breakdown, get PER_PAGE() { return PAGES.periods; } });

@@ -3,9 +3,7 @@
      ActionsOnlyShown). The server says which kind it is and whom it concerns (apps/3541686.actions.js); the sentence is said here. Beside every item stand when it was, an
      eye once somebody looked at it, and a lock: closed where only some can read it, open where everyone can. Each says more at a press (the bubble of data-rlock, page/intents.js). */
   const actEntry = kind => menuChoices('ActionsThatCount').find(e => e.key === kind) || menuChoices('ActionsOnlyShown').find(e => e.key === kind) || {};
-  const ACT_ICONS = { task: 'list-check', free: 'hand', asks: 'hand', mention: 'at', reply: 'share', closed: 'circle-check', state: 'circle-half-stroke', status: 'circle-half-stroke', handed: 'user', moved: 'calendar', dates: 'calendar', booked: 'calendar-day', paid: 'file-invoice',
-    placed: 'user', left: 'user', guests: 'user', follow: 'user', like: 'heart', trouble: 'robot', loop: 'clock-rotate-left', loopfail: 'circle-info', review: 'star', asked: 'circle-question', arrive: 'home', depart: 'home', erase: 'user' };      // (drawn while the icon kit is not there)
-  const actIcon = kind => coverIcon(actEntry(kind).cover, ACT_ICONS[kind] || 'circle');
+  const actIcon = kind => coverIcon(actEntry(kind).cover, 'circle');
   const actWho = u => '<b>' + esc(u ? u.name || u.handle : Tx('SaySomeone', "Someone")) + '</b>', actTitle = c => !c ? '' : c.closed || !c.title ? '#' + esc(c.hashtag) : esc(shortOf(c.title, 60).text);      // (its first words: the whole of it is a press away)
   // what an action says, as HTML with no link in it: the sentence, and of what
   function actSays(x) {

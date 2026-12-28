@@ -8,7 +8,7 @@ const t = (name, fn) => waiting.push(Promise.resolve().then(fn).then(() => passe
 class Say extends Error {}
 const ME = { id: 77, handle: 'Cleaner' };
 const SPACE = { id: 500, handle: 'SuperhostManagement', name: 'Superhost Management', cover: '' };
-const CAD = { handle: 'CanadianDollars', name: 'Canadian dollars' }, USD = { handle: 'USDollars', name: 'US dollars' };
+const CAD = { id: 41, handle: 'CanadianDollars', name: 'Canadian dollars', code: 'CAD' }, USD = { id: 42, handle: 'USDollars', name: 'US dollars', code: 'USD' };
 const LISTINGS = [{ h: 'Listing1', t: 'Cambie Studio', nick: 'Cambie Studio', title: 'Bright studio', address: '1 Cambie St, Vancouver, BC', parent: '' },
   { h: 'Listing2', t: 'Main 2B', nick: 'Main 2B', title: '', address: '2 Main St, Vancouver, BC', parent: '' }];
 // `rows`: the expenses the ledger holds, as they are read; `runs`: whether the member runs the space; `pays`: the payrolls of a space

@@ -5,7 +5,7 @@
     + (said ? '<span class="dim small">' + said + '</span>' : '') + '</div></div>';
   const mgCounts = u => Hx('SayLinksIntents1qbz', "{} {links}, {} {intents}", n(u.links), n(u.intents));
   async function mergeOpen(handle, entry) {
-    const title = entry.name || Tx('SayMerge', "Merge"), cover = coverIcon(entry.cover, LACKS.mergeEntities);
+    const title = entry.name || Tx('SayMerge', "Merge"), cover = coverIcon(entry.cover, 'circle');
     let d = dialog(title, cover, '<p class="say dim">' + Hx('SayReading1ix8', "Reading @{}…", esc(handle)) + '</p>' + dlgEnd(''), {});
     let r = null, why = '';
     try { r = await get('/api/manage/merge?from=' + encodeURIComponent(handle)); } catch (e) { why = e.message; }

@@ -214,9 +214,8 @@ const asWord = u => ({ id: Number(u.id), handle: u.handle, name: u.name || u.han
 const under = async id => (await mench.links(kept, { with: { u: 'entity_out' }, entity_in: Number(id), type: pub.INCLUDE, alone: true }, 'u.id, u.handle, u.name, u.cover, u.bio, l.value', ledgerOrder.UNDER('l'))).map(r => ({ ...asWord(r), value: r.value || '' }));
 // Which link types are hidden: the entities the ledger places under @HiddenTransaction. Every other type is public: whoever
 // can open the entity or intent on each end of a link may read it. A hidden link is read by the member who made it, the
-// entity or intent on its other end, and administrators. A ledger that cannot say it keeps the types it starts with hidden.
-const HIDDEN_START = [ID.SEEN_ENTITY, ID.SEEN_APP, ID.LISTED_ENTITY, ID.SUBSCRIBE, ID.MUTE, ID.BLOCK, ID.SEEN_INTENT, ID.LISTED_INTENT, ID.SENT_EMAIL, ID.SENT_SMS, ID.DISLIKE, ID.SAVE, ID.START, ID.WENT, CHOOSE, ID.SKIP, ID.INVOICED, ID.PAID, ID.BLOCK_ENTITY, ID.REPORT_ENTITY, ID.REPORT_INTENT];
-const hiddenTypes = async () => { const h = await born.idOf(q, 'HiddenTransaction'); return new Set(h ? (await under(h)).map(x => x.id) : HIDDEN_START); };
+// entity or intent on its other end, and administrators. Where the ledger does not say it, nothing is shown.
+const hiddenTypes = async () => { const h = await born.idOf(q, 'HiddenTransaction'); if (!h) throw new Error('the ledger does not say which links are hidden'); return new Set((await under(h)).map(x => x.id)); };
 // The values written before stay where they are, and are kept off every page (NOISE).
 const NOISE = /^\u2063[0-9a-f]{32}$/;
 const noise = async () => null;
@@ -463,7 +462,7 @@ const ownWords = body => String(body || '').replace(/\u200b/g, '').split('\n').f
 // is another one, the figures of the intent are worked out again with it (apps/5733853.billing.js, restated) and nothing else
 // in it changes.
 async function genieCommission() {
-  const [sh, rate, typical] = await Promise.all(['Shervin', 'GenieCommissionRate', 'TypicalPropertyManagerFee'].map(h => born.idOf(q, h).catch(() => 0)));
+  const [sh, rate, typical] = await Promise.all([born.OWNER, 'GenieCommissionRate', 'TypicalPropertyManagerFee'].map(h => born.idOf(q, h).catch(() => 0)));
   if (!sh || !rate || !typical) return;
   // each rate: the newest link that places it with a value, and the site it is placed under (Talk To Genie, whatever it is called today)
   const placed = async id => { const [r] = await mench.links(q, { entity_out: id, type: pub.INCLUDE, alone: true, if: `coalesce(value, '') <> ''` }, 'entity_in, value', 'id + 0 DESC', 1); return r ? { site: Number(r.entity_in), pct: genieBillingRates.percentOf(r.value) } : null; };
@@ -560,7 +559,7 @@ const renamed = { last: 0 };
 async function namesFollow() {
   if (!pool) return;
   const [m] = await mench.chains(q, {}, 'id', 'id DESC', 1); renamed.last = Number(m && m.id) || 0;
-  const sh = await born.idOf(q, 'Shervin').catch(() => 0);
+  const sh = await born.idOf(q, born.OWNER).catch(() => 0);
   const r = await refs.sweep({ domain: HOME.id, by: Number(sh) || HOME.id });
   if (r.written && (r.written.intents || r.written.bios)) beat.at = 0;
   // an intent whose words name who may read it, while no link does, is read by everybody: each is said here by its number, to be put right by an edit
@@ -578,8 +577,8 @@ async function namesTick() {
 // A model wears the icon of its AI app (apps/3900164.aimodels.js, icons): set right at each start and when an administrator saves an AI
 // app, as the owner. Nothing is written when every model has it.
 async function modelIcons() {
-  const sh = await born.idOf(q, 'Shervin').catch(() => 0); if (!sh) return 0;
-  const done = await ai.icons(await siteFor({ headers: { host: 'mench.com' } }), { id: Number(sh) }).catch(e => { console.error('[ai] the models were not given the icon of their AI app: ' + quiet(e)); return []; });
+  const sh = await born.idOf(q, born.OWNER).catch(() => 0); if (!sh) return 0;
+  const done = await ai.icons(await siteFor({ headers: { host: HOME.host } }), { id: Number(sh) }).catch(e => { console.error('[ai] the models were not given the icon of their AI app: ' + quiet(e)); return []; });
   if (done.length) beat.at = 0;
   return done.length;
 }
@@ -626,7 +625,7 @@ async function memberAs(id) {
    the loop of the very member who wrote it. Gives what `work` gives, or null for no such member. */
 async function inNameOf(member, siteId, work) {
   const me = await memberAs(member); if (!me) return null;
-  const home = (await loadSites().catch(() => [])).find(x => Number(x.id) === Number(siteId)), site = await siteFor({ headers: { host: (home && hostsOf(home)[0]) || 'mench.com' } });
+  const home = (await loadSites().catch(() => [])).find(x => Number(x.id) === Number(siteId)), site = await siteFor({ headers: { host: (home && hostsOf(home)[0]) || HOME.host } });
   return reader.run({ me }, () => work(site, me));
 }
 // @Batch (ai.js): an intent that can wait is with its maker's batch service, and a hidden link at the intent says so. Once a
@@ -694,7 +693,8 @@ async function agentsDue() {
 }
 const MAY = require('./numbers')({ intents: 'IntentsAnHour', messages: 'MessagesAnHour', files: 'FilesAnHour', changes: 'ChangesByHandAnHour', freshDays: 'DaysAnAccountIsNew',
   freshIntents: 'IntentsAnHourOfANewAccount', freshMessages: 'MessagesAnHourOfANewAccount', freshEntities: 'EntitiesAnHourOfANewAccount',
-  freshNamed: 'EntitiesANewAccountNames', keys: 'KeysAMemberHolds' });
+  freshNamed: 'EntitiesANewAccountNames', keys: 'KeysAMemberHolds', looks: 'SearchesAMinuteFromOneAddress' });
+const LENGTHS = require('./numbers')({ intent: 'CharactersInAnIntent', about: 'CharactersInADescription', message: 'CharactersInAMessage', answer: 'CharactersInAWrittenAnswer' });      // how long what somebody types may be: the page is told, so that a field takes no more
 // New accounts: for its first three days an account intents, messages and names people less in an hour than it may
 // later, so a new account cannot be used to flood the site. Administrators are not held to it.
 const joinedAt = new Map(), freshDid = often();
@@ -873,7 +873,7 @@ async function legendRead() {
   const set = await under(LEDGER.defaults), num = (id, low, high, or) => { const v = Number((set.find(x => x.id === id) || {}).value); return v >= low && v <= high ? v : or; };
   let trees = null; await colors.look(q);                    // (read here too, so that a color that changes makes this reading anew)
   const data = { words, said: await saidNow().catch(e => { console.error('[words] ' + e.message); return {}; }), terms: await meantNow().catch(e => { console.error('[words] ' + e.message); return {}; }), statsEvery: num(LEDGER.stats, 2000, 600000, 8000), perPage: num(LEDGER.perPage, 5, 200, 34),
-    codeSeconds: num(LEDGER.codeSeconds, 60, 3600, 600), nameMax: num(LEDGER.nameMax, 20, 400, 233), nameMin: num(LEDGER.nameMin, 1, 20, 2),
+    codeSeconds: num(LEDGER.codeSeconds, 60, 3600, 600), nameMax: num(LEDGER.nameMax, 20, 400, 233), nameMin: num(LEDGER.nameMin, 1, 20, 2), most: { ...LENGTHS },
     menus: await manage.menus(),
     pics: [media.home(), ...pms.pictures].filter(Boolean),      // where a picture whose address an intent holds is loaded from by itself (page/renderers.js, picOurs)
     // the left menu, as the ledger lists it under @LeftMenu (leftmenu.js). `key`: what this code calls the entry, where it has a name for it; `page`: it has a view of its own, so that a menu can lead to it
@@ -908,9 +908,13 @@ async function legendRead() {
 // What a domain is called, its tagline, picture and background are the ledger's to say: the site's own entity, its links
 // under @Domains and @Background.
 const hostsOf = s => require('./apps/7763693').hostsIn(s.hosts);      // the hosts a site holds, each whole: brand.com is no part of mybrand.com
-const HOME = { id: ID.MENCH, handle: 'MENCH', get name() { return Sx('SayMench', "{Mench}"); }, tagline: '', cover: '', background: '' };
+const homeAddress = () => { if (!homeIs.host) throw new Error('the ledger does not say yet where this site is at'); return homeIs.host; };      // for what another service is told to call: never a guess
+const homeIs = { host: '', ip: '', logo: '' };      // of Mench's own site, as the ledger says it (loadSites): the first address it is at, the number a domain points to (@AddressOfTheServer), and its logo
+const HOME = { id: ID.MENCH, handle: 'MENCH', get name() { return Sx('SayMench', "{Mench}"); }, get host() { return homeIs.host || 'localhost'; }, tagline: '', cover: '', background: '' };
 const loadSites = async () => pool ? made('the sites', async () => {
-  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: T.domains, value: { match: '[.]' }, given: { background: T.background, blackFont: T.blackFont, x: (await born.idOf(q, 'HomeTree')) || 0, include: pub.INCLUDE } }, `l.entity_out AS id, u.handle, u.name, u.cover, u.bio AS tagline, lower(l.value) AS hosts, (SELECT b.value FROM mench.links b WHERE b.entity_in = :background AND b.entity_out = l.entity_out AND b.value ~ '^https://' ORDER BY b.id DESC LIMIT 1) AS background, EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = :blackFont AND k.entity_out = l.entity_out AND k.intent_in IS NULL AND k.intent_out IS NULL) AS dark, EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = :x AND k.entity_out = l.entity_out AND k.type = :include AND k.intent_in IS NULL AND k.intent_out IS NULL) AS tree`);
+  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: T.domains, value: { match: '[.]' }, given: { background: T.background, blackFont: T.blackFont, logo: (await born.idOf(q, 'WebsiteLogo')) || 0, x: (await born.idOf(q, 'HomeTree')) || 0, include: pub.INCLUDE } }, `l.entity_out AS id, u.handle, u.name, u.cover, u.bio AS tagline, lower(l.value) AS hosts, (SELECT b.value FROM mench.links b WHERE b.entity_in = :background AND b.entity_out = l.entity_out AND b.value ~ '^https://' ORDER BY b.id DESC LIMIT 1) AS background, (SELECT g.value FROM mench.links g WHERE g.entity_in = :logo AND g.entity_out = l.entity_out AND g.value ~ '^https://' ORDER BY g.id DESC LIMIT 1) AS logo, EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = :blackFont AND k.entity_out = l.entity_out AND k.intent_in IS NULL AND k.intent_out IS NULL) AS dark, EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = :x AND k.entity_out = l.entity_out AND k.type = :include AND k.intent_in IS NULL AND k.intent_out IS NULL) AS tree`);
+  const home = rows.find(r => Number(r.id) === HOME.id) || {}, server = await born.idOf(q, 'AddressOfTheServer'), [at] = server ? await mench.links(q, { entity_out: server, type: pub.INCLUDE, alone: true, value: mench.SOME }, 'value', 'id DESC', 1) : [];
+  Object.assign(homeIs, { host: hostsOf(home)[0] || homeIs.host, ip: String((at && at.value) || homeIs.ip).trim(), logo: [home.logo, home.cover].find(isPicture) || homeIs.logo });
   return rows;
 }) : [];
 // Every site the ledger gives a domain is a space, and the owner belongs to each: each is placed under @Spaces and he is
@@ -920,7 +924,8 @@ let stood = '';                                              // the sites the sp
 async function standSpaces() {
   const ids = (await loadSites()).map(s => Number(s.id)).sort((a, b) => a - b), now = ids.join(',');
   if (now === stood) return;
-  await asApp('Workspaces', () => pms.stand(HOME, { spaces: [HOME.id, ...ids.filter(id => id !== HOME.id)], members: ['Shervin'], by: 'Shervin' }));
+  const owner = Number(await born.idOf(q, born.OWNER)) || 0;
+  await asApp('Workspaces', () => pms.stand(HOME, { spaces: [HOME.id, ...ids.filter(id => id !== HOME.id)], members: owner ? [owner] : [], by: owner }));
   stood = now;
 }
 // What a site's home states under its name: each entity placed under @HomeFacts that the site holds with a value (placed
@@ -950,9 +955,9 @@ async function siteFor(req) {
   // a host no site names (the server's own address at its host, a new domain not yet on the ledger) is the home site, as the ledger describes it
   if (!found) { try { found = (await loadSites()).find(x => Number(x.id) === HOME.id) || null; } catch (e) { found = null; } }
   const s = { ...HOME, ...(found || {}), host };
-  // every site wears its own name and logo; Mench's own home keeps the mark in /logo.svg
+  // every site wears its own name and logo: the picture of its entity, or the one @WebsiteLogo has for it
   return { id: Number(s.id), handle: s.handle, name: s.name, tagline: (s.tagline || '').split('\n')[0], cover: s.cover || '',
-    logo: Number(s.id) === HOME.id ? '/logo.svg' : s.cover || '', background: s.background || '', ink: s.dark || s.ink === 'dark' ? 'dark' : 'light', host,
+    logo: s.logo || s.cover || '', background: s.background || '', ink: s.dark || s.ink === 'dark' ? 'dark' : 'light', host,
     home: Number(s.id) === HOME.id,
     uploads: media.on ? { photo: media.LIMIT.photo, video: media.LIMIT.video } : null,      // whether members can send photos and videos here, and how large
     homeKind: s.tree ? 'tree' : '',
@@ -960,8 +965,8 @@ async function siteFor(req) {
 }
 // The icon a browser tab shows for a site: its picture, its emoji, or its first letter.
 const isPicture = c => /^https:\/\/\S+$/.test(c || '');
+const ASKED_FOR_ITSELF = new Set(['/favicon.ico', '/favicon.png', '/apple-touch-icon.png', '/apple-touch-icon-precomposed.png', '/logo.svg']);      // where a browser, a phone or an old link looks for it, whatever the page says
 function tabIcon(site) {
-  if (site.logo === '/logo.svg') return '/favicon.png';
   if (isPicture(site.logo)) return site.logo;
   const c = String(site.logo || '').trim(), emoji = c && c.length <= 16 && !/[\w<>&\s]/.test(c);
   const letter = String(site.name || '?').trim().slice(0, 1).toUpperCase().replace(/[<>&]/g, '');
@@ -1874,7 +1879,7 @@ const standIn = name => process.env.RENDER ? undefined : process.env[name] || un
 // notification (apps/3541686.actions.js: a task given to a member); this is the email, sent as the task is written, to every
 // administrator who keeps an address. It goes out whatever an administrator's own notification level is: a decision is waited
 // for, and this is how they hear of it. No key or other answer is in it, only the names of the questions that were answered.
-const hostOf = site => 'https://' + (/\./.test(String(site && site.host || '')) ? site.host : 'mench.com');
+const hostOf = site => 'https://' + (/\./.test(String(site && site.host || '')) ? site.host : HOME.host);
 const connectorTell = {
   async requested(site, r) {
     const origin = hostOf(site);
@@ -1909,9 +1914,9 @@ const connectorTell = {
       try { await writeTo(a.id, { kind: 'requests', subject, text: lines.join('\n'), site }); } catch (e) { console.error('[pms] member ' + a.id + ' was not emailed the decision on @' + d.app.handle + ': ' + quiet(e)); }
     }
   } };
-const pms = require('./apps/3900164')({ pool, q, pub, spaceOrder: me => spacesApp.order(me), sitekey: siteKey, keys, freeHandle, admins: ADMINS, task: (site, me, body, form) => tasks.create(site, me, body, form), tell: { requested: (site, request) => sets.after('WhenAConnectorIsRequested', { site, request }), decided: (site, decision) => sets.after('WhenAConnectorIsDecided', { site, decision }), read: (site, me, born) => { if (born.has('PMSTransactions')) sets.after('WhenTransactionsAreRead', { site, me }); } }, told: (conn, x) => asApp('PayPalInvoice', () => invoices.changed(conn, x.invoice)), log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
+const pms = require('./apps/3900164')({ pool, q, pub, spaceOrder: me => spacesApp.order(me), sitekey: siteKey, keys, freeHandle, admins: ADMINS, task: (site, me, body, form) => tasks.create(site, me, body, form), tell: { requested: (site, request) => sets.after('WhenAConnectorIsRequested', { site, request }), decided: (site, decision) => sets.after('WhenAConnectorIsDecided', { site, decision }), read: (site, me, born) => { if (born.has('PMSTransactions')) sets.after('WhenTransactionsAreRead', { site, me }); } }, told: (conn, x) => asApp('PayPalInvoice', () => invoices.changed(conn, x.invoice)), log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: Sx.late(() => standIn('PMS_HOOK_BASE') || 'https://' + homeAddress()), syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
   // a site by its entity's id, as the ledger names it, with the address it answers at: PMS Importer says which site a connection belongs to
-  siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: String(s.hosts || '').split(/[^a-z0-9.-]+/).filter(h => h.includes('.'))[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: 'mench.com' } : null; },
+  siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: hostsOf(s)[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: HOME.host } : null; },
   adapters: [require('./apps/43017')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined, note: m => console.log(m) }),
     // a pricing tool: it is read onto the listings a PMS brought in, and makes none of its own (apps/3904545.js) a mailbox of a
     // company's own Google Workspace: read as threads, an intent an email (apps/3904529.js)
@@ -1996,7 +2001,7 @@ async function readFileStore(why) {
   fileStoreIs = is;
 }
 // What a site's follow of a connection is for, as the page says it: by the app the connection is of
-const USED_FOR = { twilio: ['texts'], AWS: ['email', 'files'], Paypal: ['payments'], GIPHY: ['gifs'] };
+const USED_FOR = Object.entries(uses.USES).reduce((of, [what, app]) => ({ ...of, [app]: [...(of[app] || []), what] }), {});
 // The GIFs of the New window: offered where a GIPHY connection serves the site, and what the picker asks with (apps/6293.js)
 const gifsFor = require('./apps/6293').pickerOf({ uses, pms }), gifsOn = async site => !!site && !!((await uses.of('GIPHY', site.id).catch(() => null)) || {}).conn;
 // the site as a page is told it: with what a connection of its own, or the home site's, lets an intent hold (paypal: this domain has a PayPal connection of its own, so its PayPal forms are offered)
@@ -2051,7 +2056,7 @@ function healthGet(path, { host, method = 'GET', body, api, me = null, port = PO
     // what a page reads is asked for as the administrator who is looking: by a ticket, as the API asks the site's own addresses for a key's member
     const pass = me && path.startsWith('/api/') ? crypto.randomBytes(24).toString('base64url') : '';
     if (pass) tickets.set(pass, { me, until: Date.now() + 20000 });
-    const headers = { ...(pass ? { 'x-mench-ticket': pass } : {}), host: host || 'mench.com', accept: api || /^\/(api\/|mcp|\.well-known\/|[a-z]+\.json)/.test(path) ? 'application/json' : 'text/html', 'x-mench-health': word, 'user-agent': 'Mench Test Cases', ...(take ? { 'accept-encoding': take } : {}), ...(cookie ? { cookie } : {}) };
+    const headers = { ...(pass ? { 'x-mench-ticket': pass } : {}), host: host || HOME.host, accept: api || /^\/(api\/|mcp|\.well-known\/|[a-z]+\.json)/.test(path) ? 'application/json' : 'text/html', 'x-mench-health': word, 'user-agent': 'Mench Test Cases', ...(take ? { 'accept-encoding': take } : {}), ...(cookie ? { cookie } : {}) };
     if (data) { headers['content-type'] = 'application/json'; headers['content-length'] = data.length; }
     const r = http.request({ host: '127.0.0.1', port, method, path, headers }, res => {
       const parts = []; let size = 0;
@@ -2125,7 +2130,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
     const under = new Set((await mench.links(q, { entity_in: T.apps, entity_out: Object.values(at), alone: true }, 'l.entity_out')).map(r => Number(r.entity_out)));
     return { want: want.length, missing: want.filter(b => !at[b] || !under.has(at[b])).map(b => '/' + b) };
   },
-  site: async () => ({ id: HOME.id, handle: HOME.handle, name: HOME.name, host: 'mench.com' }),
+  site: async () => ({ id: HOME.id, handle: HOME.handle, name: HOME.name, host: HOME.host }),
   // the journeys (apps/3904955.journeys.js): the way in and the Tasks app made a second time for a trial, the change it is made in, and what is counted of the last day
   pub, trial: work => healthOf.trial(pool, work), signIn: other => signInWith(other), desk: other => tasksWith({ ...other, pub: { ...pub, editWith: null }, after: async () => ({}) }), contact: id => contactOf(Number(id), EMAIL),
   app: async () => { const id = await born.idOf(q, 'TestCases'), [u] = await mench.entities(q, { id }, 'handle'); return { id: Number(id), handle: u.handle }; },
@@ -2139,7 +2144,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   },
   endpoints: async () => { const named = await apiNames(); return apiv1.ENDPOINTS.map(e => { const u = named(e.key); return { handle: u.handle || e.key, name: u.name, cover: u.cover || e.cover, about: u.about || '', method: e.methods ? e.methods[0] : e.method,
     path: apiv1.BASE + (e.path === '/' ? '' : e.path) + (e.key === 'APISearch' ? '?q=mench' : ''), needs: e.needs }; }); },
-  sites: async () => (await loadSites()).map(s => ({ handle: s.handle, name: s.name || s.handle, cover: s.cover || '', about: '', host: String(s.hosts || '').split(/[^a-z0-9.-]+/).filter(h => h.includes('.'))[0] || (Number(s.id) === HOME.id ? 'mench.com' : '') })),
+  sites: async () => (await loadSites()).map(s => ({ handle: s.handle, name: s.name || s.handle, cover: s.cover || '', about: '', host: hostsOf(s)[0] })),
   // the services outside: each is asked whether it is there, and nothing is sent through it
   email: () => outside('email', async () => {
     const via = await awsOf(HOME.id).catch(() => null), by = via ? via.conn.handle : '';
@@ -2239,13 +2244,13 @@ Object.assign(api, require('./apps/3541686.chats')({ CARD, GRANTED, LIMITS, NAME
 const { firstSteps } = require('./apps/3901319')({ ai, api, q, social, trending });      // First Steps
 // Messaging apps: what is sent through a connected number, the calls its service makes to Mench, which numbers are answered
 // here, and the AI assistant of a WhatsApp number, asked with its member's own key.
-const messaging = require('./apps/3541686.messaging')({ q, pool, pub, sitekey: siteKey, keys, findMember: (field, text) => memberBy(q, field, text), pms, inbox, ai, reach, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; }, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', wait: Number(standIn('MSG_WAIT_MS')) || undefined, pace: Number(standIn('MSG_PACE')) || undefined });
-const looked = new Map();                                  // searches and suggestions: 240 a minute from one address
+const messaging = require('./apps/3541686.messaging')({ q, pool, pub, sitekey: siteKey, keys, findMember: (field, text) => memberBy(q, field, text), pms, inbox, ai, reach, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; }, hookBase: pms.hookBase, wait: Number(standIn('MSG_WAIT_MS')) || undefined, pace: Number(standIn('MSG_PACE')) || undefined });
+const looked = new Map();                                  // searches and suggestions, so many a minute from one address
 function mayLook(ip, now = Date.now()) {
   if (looked.size > 5000) for (const [k, v] of looked) if (now - v.at > 60000) looked.delete(k);
   const l = looked.get(ip);
   if (!l || now - l.at > 60000) { looked.set(ip, { at: now, n: 1 }); return true; }
-  return ++l.n <= 240;
+  return ++l.n <= MAY.looks;
 }
 // Intents an hour for one member. Messages have a limit of their own: a conversation goes faster than writing intents
 const mayIntent = often(() => MAY.intents), mayMessage = often(() => MAY.messages);
@@ -2284,7 +2289,7 @@ const toList = require('./tolist')({ q, pool, born, spaces, reach, Say: pub.Say,
     return { hashtag: c.hashtag, title: plain(c.title), words: ownWords(plain(c.text)), photos: c.files.filter(f => f.kind !== 'video' && /^https:/.test(f.url)).slice(0, 12).map(f => f.url), on: (c.embeds || []).filter(x => !x.closed && x.title).slice(0, 40).map(x => ({ title: plain(x.title), hashtag: x.hashtag })), limited: !!c.secret }; }),
   quiet: () => Object.fromEntries([[UNTIL_BACK, 0], ...[...snoozes()].map(([id, months]) => [id, months * 30.44])]), tidy: (field, v) => field === PHONE ? siteKey.phone(v) : siteKey.email(v),
   me: async id => { const [u] = await mench.entities(q, { id }, 'id, handle, name, cover'); return u ? { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) } : null; },
-  site: async id => { const s = (await loadSites().catch(() => [])).find(x => Number(x.id) === Number(id)); return s ? siteFor({ headers: { host: hostsOf(s)[0] || 'mench.com' } }) : null; },
+  site: async id => { const s = (await loadSites().catch(() => [])).find(x => Number(x.id) === Number(id)); return s ? siteFor({ headers: { host: hostsOf(s)[0] } }) : null; },
   email: (id, m, list, site) => writeTo(id, { kind: 'newsletters', one: 'e' + list, subject: m.subject, text: m.text, html: m.html, site }), text: (phone, words, site) => sendText(phone, words, site, false),
   way: async site => { const via = await uses.of('twilio', site.id).catch(() => null), conn = via && via.conn, aws = await awsOf(site.id).catch(() => null), back = aws && mailBack.get(aws.conn.id);
     return { conn: conn ? conn.id : 0, keeps: !back ? null : !!back.on && back.on.includes('BOUNCE'), text: !conn ? Sx('SayHasNoTwilioConnectionToTextThroughConnectOne9my5', "{} has no {Twilio} connection to text through. Connect one in {Connectors}, and set this site to use it", site.name) : (await pms.permOf(conn.id, 'PMSTexts')) !== 'write' ? Sx('SayMayNotSendItsTextsCallsAreBelowReadAndWriteI89ju', "@{} may not send: its Texts & Calls are below Read and write in {Connectors}", conn.handle) : '' }; } });
@@ -2347,7 +2352,7 @@ const calendar = require('./apps/44349')({ q, pool, LIMITS, OPEN, GRANTED, CARD,
 // Messages: what others did that concerns a member, and what they did that concerns others (apps/3541686.actions.js), beside what was said between them, each in its own conversation (apps/3541686.own.js)
 const did = require('./apps/3541686.actions')({ q, LIMITS, OPEN, GRANTED, isAdmin, CARD, present, people: ids => api.messageEntities(ids), social, menu: treeOf, aiSets: () => api.aiSets(), stops: me => ai.stops(me), runs: (me, since) => loopsDid(me, since), ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });
 const talks = require('./apps/3541686.own')({ q, pool, pub, api, actions: did, social, present, CARD, LIMITS, isAdmin, T, stops: me => ai.stops(me), loopStates: ids => loopsEnd(ids), waiting: me => atWork.asks(me), log: m => console.log(m) });
-const phone = require('./apps/3541686.phone')({ keeps, seed: async () => (await keys()).phones, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });      // the phones and computers a member is told on
+const phone = require('./apps/3541686.phone')({ keeps, seed: async () => (await keys()).phones, home: Sx.late(() => 'https://' + HOME.host), Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });      // the phones and computers a member is told on
 const atWork = require('./apps/3541686.work')({ q, CARD, present, names: ids => api.messageEntities(ids), ai: { workOf: (...a) => ai.workOf(...a) }, acts, spaces, agreements, loops: me => loopsWork(me), underWay: me => pms.underWayOf(me), counts: (site, me, which, day) => menuCount.read(site, me, which, day, { whole: true }), log: m => console.log(m) });      // At Work, a tab of Messages: what is being done for a member, and what waits for their word
 const tasksWith = other => require('./apps/3897375')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, IS_FILE, readers, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
   idsOf: born.idsOf, social, after: (...a) => sets.after(...a), ACTIVE, NOTIFY, members,
@@ -2527,9 +2532,8 @@ async function listingCustom(site, me, handle) {
 // by hand Domains (apps/7763693.js): a member's own domain, from typed to live with nobody in between
 const domainLab = DEV && process.env.DOMAINS_STAND_IN ? require(process.env.DOMAINS_STAND_IN) : {};      // on a developer's machine: a stand-in for DNS, Render and the outside world
 const domains = require('./apps/7763693')({ q, pool, pub, born, uses, pms, tasks, sites: loadSites, forget: () => { kept.forget('the sites'); beat.at = 0; }, freeHandle, token: websiteToken, guard: (me, text) => social.guard(me, text), person: async id => (await realPeople([id])).human.has(Number(id)), HOME, isAdmin, admins: ADMINS,
-  choices: async (menu, key) => { await legend(); const t = (legendHeld.trees || {})[String(menu).toLowerCase()], e = t && [...t.kids, ...(t.off || [])].find(k => k.key === key); return e ? e.name : key; },
   email: async (id, subject, text) => !(await writeTo(id, { kind: 'domains', subject, text })),
-  Resolver: require('dns').promises.Resolver, service: async () => process.env.RENDER_SERVICE_ID || '', target: { ...require('./apps/7763693').TARGET, ...(process.env.RENDER_EXTERNAL_HOSTNAME ? { host: process.env.RENDER_EXTERNAL_HOSTNAME.toLowerCase() } : {}) },
+  Resolver: require('dns').promises.Resolver, service: async () => process.env.RENDER_SERVICE_ID || '', target: { get host() { return (process.env.RENDER_EXTERNAL_HOSTNAME || HOME.host).toLowerCase(); }, get ip() { return homeIs.ip; } },
   answers: async (host, handle) => { const r = await require('./outbound').call('https://' + host + '/api/site', { ms: 9000, most: 400000 }); return r.status === 200 && !!r.data && String(r.data.handle || '').toLowerCase() === String(handle).toLowerCase(); },
   log: line => console.log('[domains] ' + line), ...domainLab });
 // What a domain is, asked while it is typed: a few times a second at the most for one member, since each question goes out to name servers
@@ -2581,7 +2585,7 @@ async function warmUp() {
   const work = [
     ...admins.map(me => portfolio.warm(me, WARM).catch(e => console.error('[portfolio] not read ahead for member ' + me.id + ': ' + quiet(e)))),
     (async () => {                                             // what every page asks for, one after the other: the page of each site, its code in both ways of compressing it, and what it reads first
-      for (const s of await loadSites().catch(() => [])) await healthGet('/', { host: hostsOf(s)[0] || 'mench.com', port });
+      for (const s of await loadSites().catch(() => [])) await healthGet('/', { host: hostsOf(s)[0], port });
       for (const take of ['br', 'gzip']) for (const file of ['/app.js', '/styles.css', '/icons.js']) await healthGet(file + code, { port, take });
       for (const { id } of admins) { const me = await memberAs(id); for (const path of ['/api/me', '/api/inbox', '/api/forest']) await healthGet(path, { me, port }); }
     })()];
@@ -2798,7 +2802,7 @@ async function testCasesByClock() {
 const toldAt = async () => { const at = await born.idsOf(q, ['TestCases', 'TestCasesTold']); if (!at.testcases || !at.testcasestold) return null;
   const [l] = await mench.links(q, { type: at.testcasestold, entity_in: at.testcases, entity_out: HOME.id, alone: true }, 'id, value', 'id + 0 DESC', 1);
   return { app: at.testcases, type: at.testcasestold, link: l ? Number(l.id) : 0, value: l ? String(l.value || '') : '' }; };
-const watch = require('./apps/3904955.watch')({ site: Sx.late(() => HOME.name), link: 'https://mench.com/testcases', log: line => console.log(line), soon: ms => { const t = setTimeout(() => { if (!stopping.at) jobs.turn('JobTestCases').catch(() => {}); }, ms); if (t.unref) t.unref(); },
+const watch = require('./apps/3904955.watch')({ site: Sx.late(() => HOME.name), link: Sx.late(() => 'https://' + HOME.host + '/testcases'), log: line => console.log(line), soon: ms => { const t = setTimeout(() => { if (!stopping.at) jobs.turn('JobTestCases').catch(() => {}); }, ms); if (t.unref) t.unref(); },
   read: async () => { const t = await toldAt(), m = t && /^(\S+) (\d+) ([01])/.exec(t.value); return m && Date.parse(m[1]) ? { since: Date.parse(m[1]), count: Number(m[2]), grew: m[3] === '1' } : null; },
   keep: async open => { const t = await toldAt(); if (!t) return;
     if (t.link) await mench.takeBack(q, HOME.id, t.app, t.link);
@@ -2874,6 +2878,7 @@ async function start() {
     applayer.stands(await appDir.find('BackgroundView').catch(() => 0));      // what no app started is the server's own doing, and says so
     applayer.as(null, () => require('./db/keep').keep(pool, line => console.log('[start] ' + line))).then(done => (done.indexes.length ? searchReady() : null)).catch(failed('start', 'the database was not brought to db/schema.sql: '));      // its own functions and its indexes (db/keep.js), beside the start: nothing waits for it
     await keys();
+    await loadSites().catch(failed('sites', 'where the site is at was not read: '));      // before anything hands its address on (HOME.host)
     await readAdmins('at the start').catch(failed('admins', 'not read at the start, tried again in a minute: '));      // who is an administrator: the ledger says (see ADMINS)
     await colors.look(q).catch(failed('colors', 'the colors of the site were not read: '));
     await numbers.look(q).then(n => console.log('[numbers] ' + n.held + ' of the ' + n.asked + ' numbers the site decides by are read' + (n.lost.length ? '; as they last were: @' + n.lost.join(', @') : '') + (n.missing.length ? '; not on the ledger: @' + n.missing.join(', @') : '')));      // numbers.js: before anything asks for one
@@ -2891,12 +2896,12 @@ async function start() {
     await settleBirths().catch(failed('merge', 'the births merged entities answer to were not read: '));      // which entity each birth the code knows is now, merges followed, before anything is looked for by its birth
     // what the code needs and the ledger never held (tray.js), written once: the entities, then the texts, then the skills, which reference them
     const laid = terms.through(tray, await meant(terms.keysIn(JSON.stringify(tray))).catch(() => ({})));      // (a term in it is said as its entity is called today)
-    await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, entities: laid.entities, links: laid.links, changes: laid.changes.filter(c => c.handle), log: line => console.log('[registry] ' + line) }).then(made => { if (made.entities || made.links || made.changes) { console.log('[registry] ' + made.entities + ' entities and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); beat.at = 0; } }, failed('registry', 'nothing was written: '));
+    await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, entities: laid.entities, links: laid.links, changes: laid.changes.filter(c => c.handle), log: line => console.log('[registry] ' + line) }).then(made => { if (made.entities || made.links || made.changes) { console.log('[registry] ' + made.entities + ' entities and ' + made.links + ' links written, and ' + made.changes + ' descriptions said anew'); kept.forget('the sites'); beat.at = 0; } }, failed('registry', 'nothing was written: '));
     await seedWords().catch(failed('words', 'nothing was written: '));
-    await registry.write(pool, { domain: HOME.id, creator: HOME.id, by: 'Shervin', links: laid.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as @Shervin'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
+    await registry.write(pool, { domain: HOME.id, creator: HOME.id, links: laid.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as the owner'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
     await engine.write({ pool, q, pub, site: HOME, by: '', all: laid.skills, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written'); await engine.again(); } }).catch(failed('skills', 'not written: '));
     // the intents the ledger is still to be given (tray.js, intents): the ones About leads to, when something new is to be said there
-    await engine.write({ pool, q, pub, site: HOME, all: laid.intents, of: [], log: line => console.log('[intents] ' + line) }).then(done => { if (done.written.length || done.led) { beat.at = 0; kept.forget(); documents.forget(); console.log('[intents] ' + done.written.length + ' intents written as ' + (tray.by ? '@' + tray.by : 'the site itself')); } }).catch(failed('intents', 'not written: '));
+    await engine.write({ pool, q, pub, site: HOME, all: laid.intents, of: [], log: line => console.log('[intents] ' + line) }).then(done => { if (done.written.length || done.led) { beat.at = 0; kept.forget(); documents.forget(); console.log('[intents] ' + done.written.length + ' intents written as ' + (tray.by ? 'the owner' : 'the site itself')); } }).catch(failed('intents', 'not written: '));
     await engine.sayAnew({ pool, q, pub, site: HOME, changes: laid.changes.filter(c => c.intent), log: line => console.log('[intents] ' + line) }).then(n => { if (n) { beat.at = 0; documents.forget(); console.log('[intents] ' + n + ' intents of the site said anew'); } }).catch(failed('intents', 'not said anew: '));
     // what is looked up once and used all the time
     await standSpaces().catch(failed('spaces', 'the standing spaces were not written: '));
@@ -2934,7 +2939,7 @@ async function start() {
 
 /* ---------- http ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const { newModelsRun, allModelsPage } = require('./apps/3895802.news')({ ai, esc, models, pathOf, quiet, reach,
+const { newModelsRun, allModelsPage } = require('./apps/3895802.news')({ ai, esc, hostOf, models, pathOf, quiet, reach,
   writeTo });      // All Models: the new ones, found and told
 // Readers are told which platform a site runs on in one place only, its sign-in page. Programs are told on every answer:
 // in this header, in the "generator" line and the opening comment of each page (web/index.html), and at the top of /robots.txt.
@@ -3012,8 +3017,8 @@ function ticketed(req) {                                // null: no ticket · fa
   if (t && t.until > Date.now()) req.menchApp = t.app || 0;      // the app of the door it came through (the API): kept with the ticket, never read from the request
   return t && t.until > Date.now() ? t.me : false;
 }
-const { API_LIMIT, keyOwner, keyList, keyMake, keyMember, keyDrop, apiMay, inner, apiNames, whereOf, cameAt, apiDocs, apiPage,
-  apiRun, gateway, keysDo } = require('./apps/3901682.keys')({ ADMINS, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys,
+const { LIMIT: PER_MINUTE, keyOwner, keyList, keyMake, keyMember, keyDrop, apiMay, inner, apiNames, whereOf, cameAt, apiDocs, apiPage,
+  apiRun, gateway, keysDo } = require('./apps/3901682.keys')({ ADMINS, HOME, LEDGER, LIMITS, OPEN, PLATFORM, ai, callerOf, fromHere, healthPass, keys,
   legend, letIn: (...a) => byLink.stands(...a), made, mayEdit, pathOf, connectionsPage, pool, q, quiet, readJson, state, tell: (...a) => tell(...a), tickets });      // the API: keys, and the gateway that answers /api/v1
 
 /* ---------- agents: signing one in (oauth.js), and /mcp, where it finds Mench among its tools (mcp.js) ---------- */
@@ -3126,8 +3131,8 @@ async function agentDoor(req, res, u, site) {
   const k = await keyOwner(sent[1]), [usr] = k && !k.aud ? await mench.entities(q, { id: k.member }, 'id, handle, name, cover') : [];      // a key a member made by hand: one an agent was given for /mcp opens that address alone
   if (!usr) { const slow = apiMay('unknown ' + from, 120); if (slow) { req.resume(); return send(429, rpc(a2aOf.CODE.request, Sx('SayTooManyKeysThatAreNotKnownHereTryAgainInSeco64k3', "Too many keys that are not known here. Try again in {} seconds", slow)), { 'retry-after': String(slow) }); }
     return wall(Sx('SayThatKeyIsNotKnownHereAMemberMakesOneAt0s8r', "That key is not known here. {A member} makes one at {}", where + page)); }
-  const me = keyMember(usr, k), wait = apiMay('key ' + me.keyLink, API_LIMIT.key);
-  if (wait) { req.resume(); return send(429, rpc(a2aOf.CODE.request, Sx('SayThatIsRequestsInAMinuteTheMostAConnectionMak5e0m', "That is {} requests in a minute, the most {a connection} makes. Try again in {} seconds", API_LIMIT.key, wait)), { 'retry-after': String(wait) }); }
+  const me = keyMember(usr, k), wait = apiMay('key ' + me.keyLink, PER_MINUTE.key);
+  if (wait) { req.resume(); return send(429, rpc(a2aOf.CODE.request, Sx('SayThatIsRequestsInAMinuteTheMostAConnectionMak5e0m', "That is {} requests in a minute, the most {a connection} makes. Try again in {} seconds", PER_MINUTE.key, wait)), { 'retry-after': String(wait) }); }
   let msg;
   // a body that cannot be read is an error of the protocol, answered as its reference server answers it: HTTP 200 with the error in it
   try { msg = await readJson(req); } catch (e) { return send(200, e.status === 413 ? rpc(a2aOf.CODE.request, Sx('SayThatIsTooLongToSend', "That is too long to send")) : rpc(a2aOf.CODE.parse, Sx('SayTheBodyWasNotJSON4khj', "The body was not JSON"))); }
@@ -3163,8 +3168,8 @@ async function connector(req, res, u, site) {
   const k = await keyOwner(sent[1]), [usr] = k && (!k.aud || k.aud === oauth.resourceOf(where)) ? await mench.entities(q, { id: k.member }, 'id, handle, name, cover') : [];
   if (!usr) { const slow = apiMay('unknown ' + from, 120); if (slow) { req.resume(); return send(429, { error: Sx('SayTooManyKeysThatAreNotKnownHereTryAgainInSeco64k3', "Too many keys that are not known here. Try again in {} seconds", slow) }, { 'retry-after': String(slow) }); }
     return wall('invalid_token', Sx('SayThatKeyIsNotKnownHereTheConnectionMayHaveBee5et3', "That key is not known here. The {connection} may have been ended: connect again")); }
-  const me = keyMember(usr, k), wait = apiMay('key ' + me.keyLink, API_LIMIT.key);
-  if (wait) { req.resume(); return send(429, { error: Sx('SayThatIsRequestsInAMinuteTheMostAConnectionMak5e0m', "That is {} requests in a minute, the most {a connection} makes. Try again in {} seconds", API_LIMIT.key, wait) }, { 'retry-after': String(wait) }); }
+  const me = keyMember(usr, k), wait = apiMay('key ' + me.keyLink, PER_MINUTE.key);
+  if (wait) { req.resume(); return send(429, { error: Sx('SayThatIsRequestsInAMinuteTheMostAConnectionMak5e0m', "That is {} requests in a minute, the most {a connection} makes. Try again in {} seconds", PER_MINUTE.key, wait) }, { 'retry-after': String(wait) }); }
   let msg;
   try { msg = await readJson(req); } catch (e) { return send(e.status === 413 ? 413 : 400, { jsonrpc: '2.0', error: { code: mcp.CODE.parse, message: e.status === 413 ? Sx('SayThatIsTooLongToSend', "That is too long to send") : Sx('SayTheBodyWasNotJSON4khj', "The body was not JSON") } }); }
   try {
@@ -3472,7 +3477,7 @@ async function readAt(path, site, me, arg, req) {
 }
 const mayCustomize = async me => { if (!(await customizes(me))) throw new pub.Refuse(await customizeNot()); };
 const stripe = work => Promise.resolve(work).catch(e => { throw e && e.kind ? new pub.Say(String(e.message || '').slice(0, 300)) : e; });      // what Stripe said, in its own words
-const whereAsked = req => { const host = String(req.headers.host || '').toLowerCase().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || 'mench.com'; return (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host; };
+const whereAsked = req => { const host = String(req.headers.host || '').toLowerCase().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || HOME.host; return (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host; };
 async function signingIn(work, res) {
   const off = () => tell(503, Sx('SaySignInIsNotAvailableRightNowTryAgainInAFewMi2n3q', "Sign-in is not available right now. Try again in a few minutes"));
   if (!state.ready) throw state.trouble ? off() : tell(503, Sx('SaySignInIsBeingPreparedTryAgainInAFewMinutes4cnb', "Sign-in is being prepared. Try again in a few minutes"));
@@ -3636,6 +3641,9 @@ const serve = async (req, res) => {
     if (url === '/manifest.webmanifest') {                                         // what a phone needs to keep this site as an app of its own
       res.writeHead(200, { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=600', 'x-powered-by': PLATFORM });
       return res.end(JSON.stringify(await sharecard.manifest(site)));
+    }
+    if (ASKED_FOR_ITSELF.has(url) && pool && state.ledger) {                       // the logo of the site
+      const at = isPicture(site.logo) ? site.logo : homeIs.logo; res.writeHead(at ? 302 : 404, { ...(at ? { location: at } : {}), 'cache-control': 'public, max-age=3600', 'x-powered-by': PLATFORM }); return res.end();
     }
     if (url === '/robots.txt') {                                                   // open to every crawler, and it says what the site runs on
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-powered-by': PLATFORM });
@@ -3878,7 +3886,7 @@ const serve = async (req, res) => {
           // what a link to this page says where it is pasted (sharecard.js). A member's own page needs none of it: the page names itself once it is drawn
           const says = pool && state.ledger && !reader ? await linkSays(site, u, url).catch(e => { console.error('[link] what a link says was not read: ' + quiet(e)); return null; }) : null;
           const fillIn = { name: esc(site.name), title: esc(says && says.title !== site.name ? says.title + ' | ' + site.name : site.name), says: esc(says ? says.title : site.name), about: esc(says ? says.about : site.tagline || site.name), card: says ? sharecard.head(says, site, esc) : '',
-            icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? sharecard.icon(site, 180) : '/apple-touch-icon.png'),
+            icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? sharecard.icon(site, 180) : homeIs.logo),
             site: JSON.stringify(await siteSaid(site)).replace(/</g, '\\u003c'), words: words && words === legendHeld.data ? legendHeld.inline : JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD, sheet: sheetV(), bg: colors.of('bg'), bgdark: colors.of('bg', true), design: worn, pulse: beat.v, home: esc(Sx('SayHome', "Home")), menu: esc(Sx('SayMainMenu', "Main menu")) };
           let page$ = data.toString('utf8').replace(/\{\{([a-z]+)\}\}/g, (all, key) => key in fillIn ? fillIn[key] : all);
           if (pool && state.ledger && decodeURIComponent(u.pathname).toLowerCase() === String(await pathOf('AllModels').catch(() => '')).toLowerCase()) page$ = await allModelsPage(page$, site).catch(e => { console.error('[models] the index page was not filled: ' + quiet(e)); return page$; });

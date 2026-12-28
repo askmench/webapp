@@ -34,7 +34,7 @@ t('the writer counts: the same link written by the merged entity and by the kept
 });
 t('the code\'s own names: an entity born with one is not merged away', () => {
   const names = codeNames();
-  assert.ok(names.has('shervin') && names.has('mergedinto') && names.has('superpowerofideation'));
+  assert.ok(names.has('websitelogo') && names.has('mergedinto') && names.has('superpowerofideation'));
   assert.ok(!names.has('sab7f4ca996a32a'));
 });
 

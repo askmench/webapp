@@ -3,19 +3,20 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 process.env.REGISTRY_WAIT_MS = '1';
-const assert = require('assert'), { writes } = require('./tools/standin'), registry = require('./registry'), born = require('./born'), tray = require('./tray');
+const assert = require('assert'), { writes } = require('./tools/standin'), registry = require('./registry'), born = require('./born'), tray = require('./tray'), { MENCH } = require('./ids');
 let passed = 0; const waiting = [];
 const test = (name, fn) => waiting.push([name, fn]);
 const OWNER = 1, ENTITY = 12274, INCLUDE = 4230;
 
 // a ledger that holds entities by the handles they were born with, and links [parent, child]
 function ledger(held = {}, linked = [], fail = 0) {
-  const w = { held: { shervin: OWNER, ...held }, linked: linked.map(x => x.join(':')), wrote: [], locks: 0, undone: 0, next: 1000, fail };
+  const w = { held: { ...held }, linked: linked.map(x => x.join(':')), wrote: [], locks: 0, undone: 0, next: 1000, fail };
   const answer = (sql, args = []) => {
     if (w.fail > 0) { w.fail--; throw Object.assign(new Error('Connection terminated unexpectedly'), { code: '57P01' }); }
     if (/^SELECT DISTINCT lower/.test(sql)) return args[0].map(h => h.slice(1)).filter(h => w.held[h]).map(handle => ({ handle }));
     if (/^SELECT DISTINCT entity_in/.test(sql)) return w.linked.filter(k => args[1].map(String).includes(k.split(':')[0]) && args[2].map(String).includes(k.split(':')[1])).map(k => ({ k }));
     if (/advisory/.test(sql)) { w.locks++; return []; }
+    if (/^SELECT creator FROM mench\.entities/.test(sql)) return args[0] === MENCH ? [{ creator: OWNER }] : [];      // (the owner: who wrote the entity of the home site)
     if (sql === 'ROLLBACK') { w.undone++; return []; }
     const wrote = writes(sql, args, c => { w.wrote.push(Object.values(c)); if (c.type === ENTITY) { if (!c.voids) w.held[c.value.split('\n')[0].slice(1).toLowerCase()] = w.next + 1; } else w.linked.push(c.entity_in + ':' + c.entity_out); return ++w.next; }); if (wrote) return wrote;
     if (/AS born/.test(sql)) return (args.find(Array.isArray) || []).map(h => String(h).replace(/^@/, '').toLowerCase()).filter(h => w.held[h]).map(h => ({ born: h, id: w.held[h], live: true }));

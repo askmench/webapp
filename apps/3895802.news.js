@@ -3,7 +3,7 @@
 'use strict';
 const Sx = require('../say');
 
-module.exports = ({ ai, esc, models, pathOf, quiet, reach, writeTo }) => {
+module.exports = ({ ai, esc, hostOf, models, pathOf, quiet, reach, writeTo }) => {
   // New Models: "Every day, at the end of the day, if you did find a new model in that loop, also send me an email
   // notification giving me a report that new models have been added. If the loop runs and there are no new models detected,
   // there's no email." The run asks each AI app its writer connected (apps/3895802.find.js, discover); what it added is said on the loop,
@@ -26,7 +26,7 @@ module.exports = ({ ai, esc, models, pathOf, quiet, reach, writeTo }) => {
     return { added, found: did, trouble: not };
   }
   async function newModelsEmail(site, me, loop, found, added) {
-    const origin = 'https://' + (/\./.test(String(site.host || '')) ? site.host : 'mench.com'), one = added.length === 1, kinds = { chat: name => name, image: name => Sx('SayMakesPictures84id', "{} (makes pictures)", name), video: name => Sx('SayMakesVideo8l85', "{} (makes video)", name) };
+    const origin = hostOf(site), one = added.length === 1, kinds = { chat: name => name, image: name => Sx('SayMakesPictures84id', "{} (makes pictures)", name), video: name => Sx('SayMakesVideo8l85', "{} (makes video)", name) };
     const lines = [one ? Sx('SayOneNewAIModelWasAddedToToday7ewr', "One new {AI model} was added to {} today.", site.name) : Sx('SayNewAIModelsWereAddedToToday2z46', "{} new {AI models} were added to {} today.", added.length, site.name),
       [one ? Sx('SayTheLoopThatChecksEveryDayAskedEachAICompanyY65m1', "The {loop} that checks every day asked each AI company you connected, with your own key, which {models} it offers, and found this one that {} did not list yet.", site.name)
         : Sx('SayTheLoopThatChecksEveryDayAskedEachAICompanyY3k7z', "The {loop} that checks every day asked each AI company you connected, with your own key, which {models} it offers, and found these that {} did not list yet.", site.name),
@@ -49,7 +49,7 @@ module.exports = ({ ai, esc, models, pathOf, quiet, reach, writeTo }) => {
   }
   const allModelsMemo = { at: 0, key: '', body: null };
   async function allModelsPage(html, site) {
-    const origin = 'https://' + (/\./.test(String(site.host || '')) ? site.host : 'mench.com'), path = await pathOf('AllModels'), key = origin + path;
+    const origin = hostOf(site), path = await pathOf('AllModels'), key = origin + path;
     if (!allModelsMemo.body || allModelsMemo.key !== key || Date.now() - allModelsMemo.at > 300000) {
       const r = await models.index(null), list = r.models, shut = r.retired || [], n$ = v => v === null || v === undefined ? '–' : String(v), money = v => v === null ? '–' : '$' + (Math.round(v * 100) / 100);
       const rows = list.map(m => '<tr><td>' + n$(m.rank) + '</td><th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><br><small>' + esc(m.app.who || m.app.name) + ' · ' + esc(m.model) + (m.offered ? ' · ' + esc(Sx('SayOfferedBy7lh4', "offered by {}", m.offered.map(o => o.who).join(', '))) : '') + '</small></th><td>' + n$(m.score) + '</td><td>' + esc(m.released || '–') + '</td><td>' + n$(m.arena) + '</td>'
