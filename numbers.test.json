@@ -554,5 +554,7 @@
  "ValuesAStepChanges": 20,
  "RunsOfAWorkflowShown": 3,
  "LinesOfAnAppShown": 100,
- "ChoicesOfAListInAForm": 500
+ "ChoicesOfAListInAForm": 500,
+ "RecordsLookedUpAtOnce": 40,
+ "NightsLookedUpAtOnce": 31
 }

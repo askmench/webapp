@@ -293,5 +293,18 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     assert.strictEqual((await w.A.acting(me, intent)).holds(), true, 'as one the intent names does from the start');
   });
 
+  await test('Mench itself: read by its member, told where the intent names one of its apps, opened where it does not, and never where somebody else reads the answer', async () => {
+    const looked = [], ours = { born: 'MENCH', who: 'Mench', on: ['Reservations', 'tasks'], has: async m => m.id === 1, acts: [{ key: 'arrivals', kind: 'Reservations', takes: { 'from?': 'a day' }, tells: 'Who arrives.', run: async (client, given) => { looked.push([client.me.id, client.site && client.site.id, given]); return { rows: ['Anna'] }; } }] };
+    const at = { mench: 2738, pmsactions: 4000, reservations: 71000, tasks: 71001 }, q = async (sql, args) => {
+      if (/lower/.test(sql) && args.some(a => Array.isArray(a) && a.some(x => String(x).toLowerCase() === 'mench'))) return Object.entries(at).map(([born, id]) => ({ born, id }));
+      if (/FROM mench\.entities u WHERE u\.id = \$1/.test(sql)) return [{ id: 2738, handle: 'MENCH', name: 'Mench' }]; if (/FROM mench\.entities/.test(sql)) return [{ id: 71000, name: 'Reservations' }, { id: 71001, name: 'Tasks' }];
+      if (/entity_in = ANY/.test(sql) && args.some(a => Array.isArray(a) && a.includes(71000))) return args.includes(950) ? [{ x: 1 }] : []; return []; };
+    const pms = { reach: async () => null, overview: async () => [], clientFor: async () => { throw new Error('nobody connects Mench'); } }, A = require('./acts')({ q, pms, pub: { Say }, ours, log: () => {} });
+    const line = await A.lineFor(me, { reads: true }); assert.deepStrictEqual(line.list.map(c => [c.handle, c.reads, c.proposes]), [['MENCH', ['Reservations', 'Tasks'], []]]); assert.strictEqual(await A.lineFor(me, { reads: false }), null); assert.strictEqual(await A.lineFor({ id: 2, handle: 'Bo' }, { reads: true }), null);
+    assert.strictEqual(await A.acting(me, { id: 950 }, { open: { reads: false } }), null, 'others read this one'); assert.strictEqual(await A.acting(me, { id: 951 }, { open: { reads: true }, alone: true }), null, 'a loop that names none of its apps');
+    const named = await A.acting(me, { id: 950 }, { open: { reads: true }, alone: true, site: { id: 2738 } }); assert.deepStrictEqual([named.conns, named.opens], [1, 0]); assert.ok(/arrivals/.test(named.rules));
+    await named.round([{ do: 'arrivals', on: 'mench', with: { from: '2026-12-28' } }]); assert.deepStrictEqual(looked, [[1, 2738, { from: '2026-12-28' }]]); assert.ok(/Anna/.test(named.said()));
+    const beside = await A.acting(me, { id: 951 }, { open: { reads: true } }); assert.deepStrictEqual([beside.conns, beside.opens], [0, 1]);
+  });
   console.log(process.exitCode ? 'acts: some tests failed' : 'acts: ' + passed + ' tests passed');
 })();

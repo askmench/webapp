@@ -1,0 +1,73 @@
+// What an AI model may look up on Mench itself, as the member who asks it, and only to read. What Mench is, in full: https://mench.com/about
+'use strict';
+/* The one app every member has without connecting it (acts.js): who arrives and who leaves, which homes there are and which nights of theirs are free, who somebody is, what is to be done, and what stands in the calendar.
+
+     as the member      each is asked of the function the page of its app is made of, so a model is told nothing its member could not open there
+     theirs alone       it is offered where nobody but that member reads the answer: whom they host is not for everybody who reads an intent (acts.js, ours)
+     never told         how somebody is reached (an email, a phone), a door code, or any field a connection brought in besides the few named here
+     nothing changes    there is no action here that writes
+
+   What each is for, and what it is given, is a skill of its own on the ledger, as it is of every other action (`is`: the hashtag it was born with). */
+const Sx = require('./say');
+const { PmsError } = require('./apps/43017');
+const MOST = require('./numbers')({ rows: 'RecordsLookedUpAtOnce', nights: 'NightsLookedUpAtOnce' });
+const N = Number, DAY = 86400000;
+const refuse = say => { throw new PmsError(say, { kind: 'asked' }); };
+const dayOf = v => { const [d] = /^\d{4}-\d{2}-\d{2}/.exec(String(v ?? '').trim()) || ['']; return d && !isNaN(Date.parse(d)) ? d : ''; }, shift = (d, n) => new Date(Date.parse(d) + n * DAY).toISOString().slice(0, 10);
+const words = v => String(v ?? '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean), fits = (asked, ...said) => { const hay = words(said.flat(3).filter(Boolean).join(' ')).join(' '); return words(asked).every(w => hay.includes(w)); };
+const some = (rows, most = MOST.rows) => ({ found: rows.length, rows: rows.slice(0, most), ...(rows.length > most ? { left_out: rows.length - most } : {}) });
+// the same without what holds nothing: a model is not told of a field that is empty
+const bare = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)));
+const KINDS = { guest: 'Guests', owner: 'HomeOwners', staff: 'TeamUsers' }, BY = { arriving: 'in', leaving: 'out', staying: 'stay', booked: 'booked' };
+
+module.exports = ({ portfolio, tasks, calendar, today = async () => new Date().toISOString().slice(0, 10), sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
+  // what a page of the connections says, waited for where it is being read for the first time
+  async function read(ask) {
+    for (let i = 0; ; i++) { const got = await ask(); if (!got || !got.loading) return got || {}; if (i > 11) refuse(Sx('SayWhatYourConnectionsHoldIsStillBeingReadAskAg8l3n', "What your {connections} hold is still being read. Ask again in a minute")); await sleep(1500); }
+  }
+  const between = async (g, on) => { const now = await today(), from = dayOf(g.from) || now, to = dayOf(g.to) || (g.from ? from : shift(from, on)); if (to < from) refuse(Sx('SayTheLastDayComesBeforeTheFirst', "The last day comes before the first")); return { now, from, to }; };
+  const home = l => (l ? l.t + (l.parent ? ' (' + l.parent + ')' : '') : '');
+  const nights = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
+
+  const acts = require('./skills').actions([
+    { key: 'reservations', is: 'SeeWhoArrivesAndLeaves', kind: 'Reservations', takes: ['by?', 'from?', 'to?', 'words?', 'status?'], run: async ({ me }, g) => {
+      const { now, from, to } = await between(g, 7), by = Object.hasOwn(BY, String(g.by)) ? String(g.by) : 'arriving';
+      const got = await read(() => portfolio.reservations(me, { view: 'list', sort: 'in', status: String(g.status || 'booked').slice(0, 60), q: String(g.words || '').slice(0, 120), [BY[by]]: from + '..' + to })), rows = got.rows || [];
+      return { today: now, by, from, to, ...bare({ ...some(rows.map(b => bare({ listing: home(b.listing), guest: b.guest, arrives: b.in, leaves: b.out, nights: b.nights, guests: b.guests, status: b.status, channel: b.ch || b.src, total: b.total === null || b.total === undefined ? '' : b.total + ' ' + b.cur, code: b.code }))), found: N(got.total) || 0, left_out: Math.max(0, (N(got.total) || 0) - Math.min(rows.length, MOST.rows)) || undefined }) };
+    } },
+    { key: 'listings', is: 'SeeWhichListingsThereAre', kind: 'Listings', takes: ['words?', 'all?'], run: async ({ me }, g) => {
+      const all = g.all === true || g.all === 'true', got = await read(() => portfolio.listings(me)), rows = (got.listings || []).filter(l => (all || (l.active !== false && !l.gone)) && (!g.words || fits(g.words, l.t, l.full, l.where, l.type, l.ptype, l.tags, l.ch, l.parent && l.parent.t)));
+      return some(rows.map(l => bare({ name: l.t, title: l.full, part_of: l.parent && l.parent.t, units: l.units || undefined, where: l.where, built: l.type, kind: l.ptype, bedrooms: l.beds, bathrooms: l.baths, sleeps: l.guests, base_price: l.price ? l.price + ' ' + l.cur : '', channels: l.ch, tags: l.tags, active: l.active === false ? false : undefined, listed: l.listed === false ? false : undefined })));
+    } },
+    { key: 'free_nights', is: 'SeeWhichNightsAreFree', kind: 'Listings', takes: ['from', 'to', 'words?'], run: async ({ me }, g) => {
+      const from = dayOf(g.from), to = dayOf(g.to) || (from && shift(from, 1)); if (!from || to <= from) refuse(Sx('SaySayFromWhichNightToWhichDayAs20261226And20266jw3', "Say from which night to which day, as 2026-12-26 and 2026-12-28"));
+      const n = Math.min(nights(from, to), MOST.nights), all = Array.from({ length: n }, (_, i) => shift(from, i));
+      const got = await read(() => portfolio.reservations(me, { view: 'calendar', status: 'booked', from, days: Math.max(7, n) })), rows = [];
+      for (const l of (got.lanes || []).filter(x => !x.multi && !x.inactive && (!g.words || fits(g.words, x.t, x.parent)))) {
+        const booked = all.filter(d => l.bars.some(b => b.in <= d && b.out > d)), blocked = all.filter(d => !booked.includes(d) && l.blocks.some(b => (!b.a || b.a <= d) && (!b.z || b.z >= d))), free = all.filter(d => !booked.includes(d) && !blocked.includes(d));
+        rows.push({ free, row: bare({ listing: home({ t: l.t, parent: l.parent }), free: free.length === n ? 'every night' : free.join(', '), booked: booked.length || undefined, blocked: blocked.length || undefined }) });
+      }
+      rows.sort((a, b) => b.free.length - a.free.length); const open = rows.filter(x => x.free.length);
+      return { from, to, nights: n, listings: rows.length, with_a_free_night: open.length, free_every_night: rows.filter(x => x.free.length === n).length, ...some(open.map(x => x.row)) };
+    } },
+    { key: 'people', is: 'FindSomebody', kind: 'people', takes: ['words', 'who?'], run: async ({ me }, g) => {
+      if (!words(g.words).length) refuse(Sx('SayWriteANameToLookFor', "Write a name to look for")); const got = await read(() => portfolio.people(me, { q: String(g.words).slice(0, 120), ...(KINDS[String(g.who)] ? { kind: KINDS[String(g.who)] } : {}) })), as = k => Object.keys(KINDS).find(x => KINDS[x] === k) || '';
+      return { ...some((got.rows || []).map(p => bare({ name: p.name.includes('@') || /^[+\d][\d\s().-]{6,}$/.test(p.name) ? '' : p.name, who: as(p.k), where: p.where, reservations: p.n || undefined, listings: p.ls || undefined, tags: p.tags }))), found: N(got.total) || 0 };
+    } },
+    { key: 'tasks', is: 'SeeWhatIsToBeDone', kind: 'tasks', takes: ['state?', 'words?', 'of?', 'from?', 'to?'], run: async ({ me, site }, g) => {
+      const now = await today(), got = await tasks.list(site, me), state = String(g.state || 'open').trim().toLowerCase(), from = dayOf(g.from), to = dayOf(g.to);
+      const rows = (got.tasks || []).filter(t => !t.archived && (state === 'all' || (state === 'open' ? !t.done : state === 'done' ? !!t.done : String(t.state).toLowerCase() === state)) && (!g.words || fits(g.words, t.title, t.space && t.space.name)) && (!g.of || fits(g.of, (t.people || []).map(p => [p.name, p.handle])))
+        && (!from || (t.due && dayOf(t.due.date || t.due) >= from)) && (!to || (t.due && dayOf(t.due.date || t.due) <= to)));
+      const due = t => dayOf((t.due && t.due.date) || t.due) || '9999'; rows.sort((a, b) => due(a).localeCompare(due(b)));
+      return { today: now, ...some(rows.map(t => bare({ title: t.title, state: t.state, due: due(t) === '9999' ? '' : due(t), late: !t.done && due(t) < now ? true : undefined, given_to: (t.people || []).map(p => p.name || p.handle), project: t.space && t.space.name, step_of: t.under && t.under.title, address: '/' + t.hashtag }))) };
+    } },
+    { key: 'calendar', is: 'SeeWhatTheCalendarHolds', kind: 'calendar', takes: ['from?', 'to?'], run: async ({ me, site }, g) => {
+      const { now, from, to } = await between(g, 7); if (nights(from, to) > 120) refuse(Sx('SayAskForFourMonthsAtTheMost', "Ask for four months at the most")); const got = await calendar.range(site, me, from, to, 'all', now, false, '');
+      return { today: now, from, to, ...some(((got && got.items) || []).filter(x => x.kind !== 'posted').map(x => bare({ day: x.date, time: x.time, until: x.until, title: (x.intent && x.intent.title) || x.title, says: x.field && x.field.name, task: (x.intent && x.intent.task) || undefined, over: x.over || undefined })).sort((a, b) => (a.day + (a.time || '')).localeCompare(b.day + (b.time || '')))) };
+    } }
+  ]);
+  // `has`: whether a connection brought in anything this member reads: without one, nothing is said of it to a model that was not asked about it
+  const has = async me => [...await portfolio.keepersOf(me).catch(() => [])].length > 0;
+  // `on`: the apps it looks into, by the handles they were born with: an intent that names one of them is told at once what may be looked up
+  return { born: 'MENCH', get who() { return Sx('SayMench', "{Mench}"); }, acts, has, on: ['Reservations', 'Listings', 'MultiCalendar', 'people', 'tasks', 'calendar'] };
+};

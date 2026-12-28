@@ -47,6 +47,8 @@ module.exports = {
     // the pictures other companies serve, copied into the site's own storage (pictures.js)
     { handle: 'PicturesFromElsewhere', name: 'Pictures From Elsewhere', cover: 'far fa-images', under: [['MENCHPlatform', 60]], bio: 'The companies whose pictures are copied into the storage of the {site}, so that nobody who looks at one is sent there, and it stays when it is taken down there. Each stands here with its addresses. Place another here, and its pictures are copied too.' },
     { handle: 'JobPictures', name: 'Copy Pictures Here', cover: 'far fa-image', under: [['BackgroundJobs', 23]], bio: 'The work of the {loop} #KeepThePicturesWeShow.' },
+    { handle: 'RecordsLookedUpAtOnce', name: 'Records Looked Up at Once', cover: 'far fa-hashtag', under: [['AskingLimits', 48, '40']], bio: 'How many {reservations}, {listings}, people, {tasks} or dates {an AI model} is given at the most when it looks them up on {Mench}. It is told how many more there are.' },
+    { handle: 'NightsLookedUpAtOnce', name: 'Nights Looked Up at Once', cover: 'far fa-hashtag', under: [['AskingLimits', 49, '31']], bio: 'How many nights {an AI model} may ask about at once when it looks for free ones.' },
   ],
   /** @type {any[][]} */ links: [
     ['PMSFolderProfile', 'PMSTitle', 1],
@@ -61,218 +63,338 @@ module.exports = {
     { handle: 'LeftMenu', was: 'its entries and its buttons, in order.', now: 'its entries and its buttons, in order. An entry is {an app} with {a view}, something to open: {a connector}, {a skill} or {a loop} alone is in no menu.' },
     // a message on WhatsApp that came as the site was updated (apps/3541686.messaging.js, missed)
     { handle: 'MessagesEveryAllSources', was: 'All {conversations}', now: 'Everyone' },
-    { intent: 'ConnectAServiceAndSetItsLimits', was: '- The same person, listing or reservation is one entity here, whichever connection it came through.', now: '- The same person, {listing} or {reservation} is one {entity} here, whichever {connection} it came through.\n- Which field of a service fills which field here is said line by line, and a line changed there holds from the next update on.\n#KnowWhichFieldOfGuestyIsWhich\n#KnowWhichFieldOfAServiceIsWhich' },
+    { intent: 'WorkInGitHub', by: '', was: `When an AI may act through a connection to GitHub. An action whose line is taken out is not offered.
+
+repositories: Every repository the connection reaches, the most recently pushed first, with its default branch and whether it may be written to.
+files: The files of a repository, each with its size in bytes. Ask for a folder when the repository is large.
+  repository: its owner and name, as owner/name
+  under: only the files under this folder
+  branch: a branch, a tag or a commit: the default branch unless said
+read_file: What a file holds. A long file is given {{lines}} lines at a time: ask for the next lines with from and to. Each line is given as it is, so that a passage can be quoted exactly when a change is proposed.
+  repository: as owner/name
+  path: the file
+  branch: a branch, a tag or a commit: the default branch unless said
+  from: the first line to read, from 1
+  to: the last line to read
+search_code: Where words are found in a repository's default branch: the files, with the passage around each find. GitHub allows ten searches a minute.
+  repository: as owner/name
+  words: what to look for
+commits: The newest commits of a branch: what each says, who made it and when.
+  repository: as owner/name
+  branch: the default branch unless said
+  path: only commits that changed this file or folder
+  limit: how many, newest first: 15 unless said, 50 at most
+commit: One commit: what it says and what it changed in each file.
+  repository: as owner/name
+  id: the id of the commit
+branches: The branches of a repository, and the commit each is at.
+  repository: as owner/name
+pull_requests: The pull requests of a repository, the most recently changed first.
+  repository: as owner/name
+  state: open, closed or all: open unless said
+pull_request: One pull request: what it says, whether it can be merged, and what it changes in each file.
+  repository: as owner/name
+  number: its number
+commit_changes: Make one commit that changes, adds or deletes files. Read a file before changing it, and change it by passages: never send a whole file back to change a part of it.
+  repository: as owner/name
+  says: what the commit says: one line, then a blank line and more if needed
+  changes: a list. Each names a "path" and gives either "find" (a passage of the file as it stands, quoted exactly and found once) with "replace" (what takes its place), or "content" (the whole of a new file), or "delete": true
+  branch: the branch to commit to: the default branch unless said. One that does not exist yet is made
+  from: for a new branch: the branch it starts from, the default branch unless said
+open_pull_request: Open a pull request from one branch into another.
+  repository: as owner/name
+  from: the branch that holds the changes
+  title: what it is called
+  into: the branch it would be merged into: the default branch unless said
+  says: what it is about
+merge_pull_request: Merge an open pull request into its branch.
+  repository: as owner/name
+  number: its number
+  method: merge, squash or rebase: merge unless said`, now: 'When {an AI model} may act through {a connection} to {GitHub}.\n\nEach {intent} below is one thing {an AI model} can do in {GitHub}, once its {member} connected an account and allows it: the words the model is told, and a line for each thing it gives. Edit one, and the next answer goes by it. Delete one, and it is not offered any more.' },
+    { intent: 'WorkInRender', by: '', was: `When an AI may act through a connection to Render. An action whose line is taken out is not offered.
+
+services: Every service of the account, with what it is, where it runs, what it is built from and whether it is suspended.
+service: One service as it stands now, with its newest deploy.
+  service: its name or its id
+deploys: The newest deploys of a service: what started each, the commit, how it ended and when.
+  service: its name or its id
+  limit: how many, newest first: 10 unless said, 50 at most
+logs: The newest lines of a service's log. Ask for a narrow stretch and for the words you are looking for: a log is long.
+  service: its name or its id
+  minutes: how far back to look: 60 unless said, 10080 at most
+  says: only lines that hold these words
+  type: app, build or request
+  level: error, warning, info or debug
+  limit: how many lines, newest first: 50 unless said, 100 at most
+environment_names: The names of a service's environment variables. Their values are never read: nobody is told them here, you included.
+  service: its name or its id
+deploy: Build and deploy a service again, from the newest commit of its branch or from the one you name.
+  service: its name or its id
+  commit: the full id of a commit of its branch: its newest unless said
+  clear_cache: true to build without what earlier builds kept
+restart: Restart a service as it is deployed now, without building it again.
+  service: its name or its id
+rollback: Put an earlier deploy of a service back in place. Its branch is not changed, and it goes on deploying by itself if it did.
+  service: its name or its id
+  deploy: the id of an earlier deploy of it, from "deploys"
+cancel_deploy: Stop a deploy that is still under way.
+  service: its name or its id
+  deploy: the id of the deploy: the newest one unless said
+suspend: Suspend a service: it stops answering until it is resumed. Nothing of it is deleted.
+  service: its name or its id
+resume: Resume a service that was suspended.
+  service: its name or its id`, now: 'When {an AI model} may act through {a connection} to {Render}.\n\nEach {intent} below is one thing {an AI model} can do in {Render}, once its {member} connected an account and allows it: the words the model is told, and a line for each thing it gives. Edit one, and the next answer goes by it. Delete one, and it is not offered any more.' },
+    { intent: 'WorkInGoogleCalendar', by: '', was: `When an AI may act through a connection to Google Calendar. An action whose line is taken out is not offered.
+
+list_events: The events of the calendars, from one day to another, earliest first: each with its id, when it starts and ends, where, and who is invited. A time is by the clock of the member's own calendar.
+  from: the first day, as 2026-12-24
+  to: the last day, as 2026-12-31
+  words: only the events that hold these words
+add_event: Propose an event. It is NOT added: it waits on your answer until the member approves it. Look at the days first with list_events, and say when something else is there at that time.
+  title: what it is called
+  start: when it starts: 2026-12-24 15:30, or 2026-12-24 alone for a whole day
+  end: when it ends, written the same way: an hour later unless said
+  place: where it is
+  words: what it is about, as plain text
+  guests: whom to invite, by their email addresses. Google does not email them
+  calendar: the name of the calendar: the member's own unless said
+change_event: Propose a change to an event. It is NOT changed until the member approves it. Say only what changes.
+  event: the id of the event, as list_events gives it
+  title: its new title
+  start: when it starts now
+  end: when it ends now
+  place: where it is now
+  words: what it is about now: these words replace the ones before
+  guests: everyone invited now, by their email addresses
+remove_event: Propose to remove an event. It is NOT removed until the member approves it.
+  event: the id of the event, as list_events gives it`, now: 'When {an AI model} may act through {a connection} to {Google} {Calendar}.\n\nEach {intent} below is one thing {an AI model} can do in {Google} {Calendar}, once its {member} connected an account and allows it: the words the model is told, and a line for each thing it gives. Edit one, and the next answer goes by it. Delete one, and it is not offered any more.' },
+    { intent: 'WorkInGmail', by: '', was: `When an AI may act through a connection to Gmail. An action whose line is taken out is not offered.
+
+search_mail: The emails of the mailbox that match, newest first: each with its thread, who sent it, to whom, its subject, when, and its first words.
+  words: what to look for, as in Gmail's own search box: from:ann@x.com, subject:keys, is:unread, newer_than:7d, or plain words
+  limit: how many, newest first: 10 unless said, 25 at most
+read_thread: Every email of a thread, oldest first, with what each says (the part it quotes left out).
+  thread: the id of a thread, as search_mail gives it
+send_email: Propose an email from this mailbox. It is NOT sent: it waits on your answer until the member approves it. Read the thread first when you answer one.
+  to: who it goes to: one address or a list
+  cc: who is copied
+  subject: its subject: for a reply, the thread's own unless said
+  body: what it says, as plain text, signed as the mailbox's owner would sign it
+  thread: to answer a thread: its id, as search_mail gives it`, now: 'When {an AI model} may act through {a connection} to {Gmail}.\n\nEach {intent} below is one thing {an AI model} can do in {Gmail}, once its {member} connected a mailbox and allows it: the words the model is told, and a line for each thing it gives. Edit one, and the next answer goes by it. Delete one, and it is not offered any more.' },
+    { intent: 'LetAnAIModelActForYou', was: 'An AI model that answers you can look things up in the apps you connected.', now: '{An AI model} that answers you can look things up in the {apps} you connected, and in {Mench} itself: who arrives, which nights are free, which {tasks} are open, what stands in your {calendar}. In {Mench} it only reads, only what you can open, and only where nobody else reads the answer.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
-    // which field of a service fills which field here (theirfields.js)
-    { key: 'KnowWhichFieldOfGuestyIsWhich', by: '', after: 'KnowWhatWordsMeanAtNoCost', refs: ['Guesty', 'PMSImporter'],
-      title: 'Know which field of {Guesty} fills which field here, so a name it changes is one line to correct', when: 'When {Guesty} hands over {a listing}, {a reservation}, somebody, {a task} or its account, and when a change of {a listing} is sent back to it.',
-      words: `Each line is one field here, and the name {Guesty} has for it. Where {Guesty} calls it otherwise one day, write its new name on the line.
+    // what an AI model may do through an app, an intent for each (skills.js, actions)
+    { key: 'SeeEveryRepository', by: '', after: 'WorkInGitHub', refs: ['GitHub', 'PMSActions'], title: 'See every repository {a connection} reaches, the newest work first', when: 'When {an AI model} works through {a connection} to {GitHub}.',
+      words: `Every repository the connection reaches, the most recently pushed first, with its default branch and whether it may be written to.` },
+    { key: 'SeeTheFilesOfARepository', by: '', after: 'WorkInGitHub', refs: ['GitHub', 'PMSActions'], title: 'See which files a repository holds', when: 'When {an AI model} works through {a connection} to {GitHub}.',
+      words: `The files of a repository, each with its size in bytes. Ask for a folder when the repository is large.
 
-Several names with a comma between them are tried one after another, and the first that says something is taken. A dot goes into what a field holds, and a number there is a place in a list: stay.0.guestsCount is how many come, as the first stay says it. Where a change is sent back to {Guesty}, it goes by the first name of the line.
+repository: its owner and name, as owner/name
+under: only the files under this folder
+branch: a branch, a tag or a commit: the default branch unless said` },
+    { key: 'ReadAFileOfARepository', by: '', after: 'WorkInGitHub', refs: ['GitHub', 'PMSActions'], title: 'Read a file of a repository, so a change can quote it exactly', when: 'When {an AI model} works through {a connection} to {GitHub}.',
+      words: `What a file holds. A long file is given {{lines}} lines at a time: ask for the next lines with from and to. Each line is given as it is, so that a passage can be quoted exactly when a change is proposed.
 
-A new line brings in one more field, once that field stands in the profile of what it is about. A line taken out ends it, and what it brought is taken back as each record is read next. What no name alone says is worked out by the connector: a name put together from two, the pictures, the link to each {channel}, the licenses.
+repository: as owner/name
+path: the file
+branch: a branch, a tag or a commit: the default branch unless said
+from: the first line to read, from 1
+to: the last line to read` },
+    { key: 'FindWordsInTheCode', by: '', after: 'WorkInGitHub', refs: ['GitHub', 'PMSActions'], title: 'Find where words stand in the code of a repository', when: 'When {an AI model} works through {a connection} to {GitHub}.',
+      words: `Where words are found in a repository's default branch: the files, with the passage around each find. GitHub allows ten searches a minute.
 
-a listing has @@PMSTitle: title
-a listing has @@PMSNickname: nickname
-a listing has @@PMSActive: active
-a listing has @@PMSListed: isListed, listed
-a listing has @@PMSAddress: address.full
-a listing has @@PMSStreet: address.street
-a listing has @@PMSCity: address.city
-a listing has @@PMSState: address.state
-a listing has @@PMSPostalCode: address.zipcode, address.zipCode
-a listing has @@PMSCountry: address.country
-a listing has @@PMSLatitude: address.lat
-a listing has @@PMSLongitude: address.lng
-a listing has @@PMSTimezone: timezone
-a listing has @@PMSAccommodates: accommodates
-a listing has @@PMSBedrooms: bedrooms
-a listing has @@PMSBeds: beds
-a listing has @@PMSBathrooms: bathrooms
-a listing has @@PMSArea: areaSquareFeet
-a listing has @@PMSCheckInTime: defaultCheckInTime
-a listing has @@PMSCheckOutTime: defaultCheckOutTime
-a listing has @@PMSSummary: publicDescription.summary
-a listing has @@PMSSpace: publicDescription.space
-a listing has @@PMSGuestAccess: publicDescription.access
-a listing has @@PMSNeighborhood: publicDescription.neighborhood
-a listing has @@PMSTransit: publicDescription.transit
-a listing has @@PMSListingNotes: publicDescription.notes
-a listing has @@PMSHouseRules: publicDescription.houseRules
-a listing has @@PMSGuestInteraction: publicDescription.interactionWithGuests
-a listing has @@PMSCleaningInstructions: cleaning.instructions
-a listing has @@PMSBasePrice: prices.basePrice
-a listing has @@PMSWeekendPrice: prices.weekendBasePrice
-a listing has @@PMSCurrency: prices.currency
-a listing has @@PMSCleaningFee: prices.cleaningFee
-a listing has @@PMSSecurityDeposit: prices.securityDepositFee
-a listing has @@PMSExtraPersonFee: prices.extraPersonFee
-a listing has @@PMSGuestsIncluded: prices.guestsIncludedInRegularFee
-a listing has @@PMSWeeklyFactor: prices.weeklyPriceFactor
-a listing has @@PMSMonthlyFactor: prices.monthlyPriceFactor
-a listing has @@PMSMinNights: terms.minNights
-a listing has @@PMSMaxNights: terms.maxNights
-a listing has @@PMSCancellationPolicy: terms.cancellation
-a listing has @@PMSCreatedAt: createdAt
+repository: as owner/name
+words: what to look for` },
+    { key: 'SeeTheNewestCommits', by: '', after: 'WorkInGitHub', refs: ['GitHub', 'PMSActions'], title: 'See what changed in a repository lately', when: 'When {an AI model} works through {a connection} to {GitHub}.',
+      words: `The newest commits of a branch: what each says, who made it and when.
 
-a reservation has @@PMSConfirmationCode: confirmationCode
-a reservation has @@PMSSource: source
-a reservation has @@PMSCheckIn: checkIn
-a reservation has @@PMSCheckOut: checkOut
-a reservation has @@PMSCheckInDate: checkInDate, checkInDateLocalized, stay.0.checkInDateLocalized
-a reservation has @@PMSCheckOutDate: checkOutDate, checkOutDateLocalized, stay.0.checkOutDateLocalized
-a reservation has @@PMSNights: numberOfNights, nightsCount
-a reservation has @@PMSGuestsCount: guestsCount, stay.0.guestsCount
-a reservation has @@PMSAdults: numberOfGuests.numberOfAdults, stay.0.numberOfGuests.numberOfAdults
-a reservation has @@PMSChildren: numberOfGuests.numberOfChildren, stay.0.numberOfGuests.numberOfChildren
-a reservation has @@PMSInfants: numberOfGuests.numberOfInfants, stay.0.numberOfGuests.numberOfInfants
-a reservation has @@PMSPets: numberOfGuests.numberOfPets, stay.0.numberOfGuests.numberOfPets
-a reservation has @@PMSBookedAt: createdAt, bookingDate
-a reservation has @@PMSConfirmedAt: confirmationDate, confirmedAt
-a reservation has @@PMSCanceledAt: cancelationDate, canceledAt
-a reservation has @@PMSCancellationReason: cancelationReason, cancellationNote
-a reservation has @@PMSCanceledBy: canceledBy
-a reservation has @@PMSPlannedArrival: plannedArrival
-a reservation has @@PMSPlannedDeparture: plannedDeparture
-a reservation has @@PMSGuestNotes: notes.guestNotes, notes.guest, guestNotes
-a reservation has @@PMSCleaningNotes: notes.cleaningNotes, notes.cleaning
-a reservation has @@PMSOtherNotes: notes.otherNotes, notes.other
-a reservation has @@PMSSpecialRequests: notes.specialRequests
-a reservation has @@PMSKeyCode: notes.keyCode
-a reservation has @@PMSCurrency: money.currency
-a reservation has @@PMSAccommodationFare: money.fareAccommodation
-a reservation has @@PMSCleaningFare: money.fareCleaning
-a reservation has @@PMSSubtotal: money.subTotalPrice
-a reservation has @@PMSTotalTaxes: money.totalTaxes
-a reservation has @@PMSTotalFees: money.totalFees
-a reservation has @@PMSHostServiceFee: money.hostServiceFee
-a reservation has @@PMSHostPayout: money.hostPayout
-a reservation has @@PMSTotalPaid: money.totalPaid
-a reservation has @@PMSTotalRefunded: money.totalRefunded
-a reservation has @@PMSBalanceDue: money.balanceDue
-a reservation has @@PMSFullyPaid: money.isFullyPaid
-a reservation has @@PMSCommission: money.commission
-a reservation has @@PMSOwnerRevenue: money.ownerRevenue
-a reservation has @@PMSNetIncome: money.netIncome
+repository: as owner/name
+branch: the default branch unless said
+path: only commits that changed this file or folder
+limit: how many, newest first: 15 unless said, 50 at most` },
+    { key: 'SeeWhatOneCommitChanged', by: '', after: 'WorkInGitHub', refs: ['GitHub', 'PMSActions'], title: 'See what one commit says, and what it changed', when: 'When {an AI model} works through {a connection} to {GitHub}.',
+      words: `One commit: what it says and what it changed in each file.
 
-somebody has @@PMSFirstName: firstName
-somebody has @@PMSLastName: lastName
-somebody has @@PMSNotes: notes
+repository: as owner/name
+id: the id of the commit` },
+    { key: 'SeeTheBranchesOfARepository', by: '', after: 'WorkInGitHub', refs: ['GitHub', 'PMSActions'], title: 'See the branches of a repository', when: 'When {an AI model} works through {a connection} to {GitHub}.',
+      words: `The branches of a repository, and the commit each is at.
 
-their address has @@PMSCity: city
-their address has @@PMSState: state
-their address has @@PMSPostalCode: zipCode, zipcode
-their address has @@PMSCountry: country
+repository: as owner/name` },
+    { key: 'SeeThePullRequests', by: '', after: 'WorkInGitHub', refs: ['GitHub', 'PMSActions'], title: 'See which pull requests a repository has', when: 'When {an AI model} works through {a connection} to {GitHub}.',
+      words: `The pull requests of a repository, the most recently changed first.
 
-an owner has @@PMSLanguage: locale
-an owner has @@PMSActive: active
-an owner has @@PMSBirthday: birthday
-an owner has @@PMSCreatedAt: createdAt
-an owner has @@PMSBusinessName: businessInformation.businessName
-an owner has @@PMSBusinessType: businessInformation.businessType
+repository: as owner/name
+state: open, closed or all: open unless said` },
+    { key: 'ReadOnePullRequest', by: '', after: 'WorkInGitHub', refs: ['GitHub', 'PMSActions'], title: 'Read one pull request, and whether it can be merged', when: 'When {an AI model} works through {a connection} to {GitHub}.',
+      words: `One pull request: what it says, whether it can be merged, and what it changes in each file.
 
-a colleague has @@PMSJobTitle: title
-a colleague has @@PMSTimezone: timezone
-a colleague has @@PMSLanguage: displayLanguage
-a colleague has @@PMSPreferredContact: preferredContactMethod
-a colleague has @@PMSTags: tags
+repository: as owner/name
+number: its number` },
+    { key: 'CommitAChangeOnceApproved', by: '', after: 'WorkInGitHub', refs: ['GitHub', 'PMSActions'], title: 'Commit a change to a repository, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {GitHub}.',
+      words: `Make one commit that changes, adds or deletes files. Read a file before changing it, and change it by passages: never send a whole file back to change a part of it.
 
-a guest has @@PMSHometown: guestHometown, hometown
-a guest has @@PMSNationality: nationality
-a guest has @@PMSLanguage: preferredLanguage
-a guest has @@PMSBirthday: birthday
-a guest has @@PMSGender: gender
-a guest has @@PMSMaritalStatus: maritalStatus
-a guest has @@PMSKids: kids
-a guest has @@PMSTags: tags
-a guest has @@PMSGoodToKnow: goodToKnowNotes
-a guest has @@PMSAllergies: allergies
-a guest has @@PMSDietaryPreferences: dietaryPreferences
-a guest has @@PMSInterests: interests
-a guest has @@PMSMarketingConsent: marketingConsent, policy.marketing.isAccepted
-a guest has @@PMSChannelProfile: otaLinks.0.url, airbnb2.url
-a guest has @@PMSCreatedAt: createdAt
-a guest has @@PMSReturningGuest: returningGuest
-a guest has @@PMSLastCommunication: lastCommunicationDate, lastCommunication
+repository: as owner/name
+says: what the commit says: one line, then a blank line and more if needed
+changes: a list. Each names a "path" and gives either "find" (a passage of the file as it stands, quoted exactly and found once) with "replace" (what takes its place), or "content" (the whole of a new file), or "delete": true
+branch: the branch to commit to: the default branch unless said. One that does not exist yet is made
+from: for a new branch: the branch it starts from, the default branch unless said` },
+    { key: 'OpenAPullRequestOnceApproved', by: '', after: 'WorkInGitHub', refs: ['GitHub', 'PMSActions'], title: 'Open a pull request, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {GitHub}.',
+      words: `Open a pull request from one branch into another.
 
-a task has @@PMSTaskTitle: taskTitle
-a task has @@PMSTaskStatus: status
-a task has @@PMSTaskType: type
-a task has @@PMSTaskNumber: shortTaskId
-a task has @@PMSScheduledFor: scheduledFor.startTime, scheduledFor
-a task has @@PMSEndTime: endTime
-a task has @@PMSCanStartAfter: canStartAfter, scheduledFor.canStartAfter
-a task has @@PMSMustFinishBefore: mustFinishBefore, scheduledFor.mustFinishBefore
+repository: as owner/name
+from: the branch that holds the changes
+title: what it is called
+into: the branch it would be merged into: the default branch unless said
+says: what it is about` },
+    { key: 'MergeAPullRequestOnceApproved', by: '', after: 'WorkInGitHub', refs: ['GitHub', 'PMSActions'], title: 'Merge a pull request, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {GitHub}.',
+      words: `Merge an open pull request into its branch.
 
-a complex has @@PMSTitle: title
-a complex has @@PMSNickname: nickname
-a complex has @@PMSTags: tags
+repository: as owner/name
+number: its number
+method: merge, squash or rebase: merge unless said` },
+    { key: 'SeeEveryServiceAtRender', by: '', after: 'WorkInRender', refs: ['Render', 'PMSActions'], title: 'See every service of an account at {Render}', when: 'When {an AI model} works through {a connection} to {Render}.',
+      words: `Every service of the account, with what it is, where it runs, what it is built from and whether it is suspended.` },
+    { key: 'SeeOneServiceAtRender', by: '', after: 'WorkInRender', refs: ['Render', 'PMSActions'], title: 'See how one service at {Render} stands, with its newest deploy', when: 'When {an AI model} works through {a connection} to {Render}.',
+      words: `One service as it stands now, with its newest deploy.
 
-the account has @@PMSAccountName: name, title, companyName
-the account has @@PMSAccountEmail: email
-the account has @@PMSAccountCurrency: currency
-the account has @@PMSAccountTimezone: timezone
-the account has @@PMSAccountCountry: companyInformation.country, companyInformation.address.country` },
-    { key: 'KnowWhichFieldOfAServiceIsWhich', by: '', after: 'KnowWhatWordsMeanAtNoCost', refs: ['PMSImporter', 'PriceLabs', 'GitHub', 'Render', 'Whatsapp', 'Twilio', 'GoogleCalendar', 'Stripe'],
-      title: 'Know which field of another service fills which field here, so a name it changes is one line to correct', when: 'When {PriceLabs}, {GitHub}, {Render}, {WhatsApp}, {Twilio}, {Google} {Calendar} or {Stripe} hands something over.',
-      words: `Each line is one field here, and the name the service has for it. Where the service calls it otherwise one day, write its new name on the line.
+service: its name or its id` },
+    { key: 'SeeHowTheDeploysWent', by: '', after: 'WorkInRender', refs: ['Render', 'PMSActions'], title: 'See how the newest deploys of a service went', when: 'When {an AI model} works through {a connection} to {Render}.',
+      words: `The newest deploys of a service: what started each, the commit, how it ended and when.
 
-Several names with a comma between them are tried one after another, and the first that says something is taken. A dot goes into what a field holds, and a number there is a place in a list. Where a change is sent back to the service, it goes by the first name of the line. What {Guesty} calls its fields stands in ##KnowWhichFieldOfGuestyIsWhich.
+service: its name or its id
+limit: how many, newest first: 10 unless said, 50 at most` },
+    { key: 'ReadTheLogOfAService', by: '', after: 'WorkInRender', refs: ['Render', 'PMSActions'], title: 'Read the lines of a log that matter', when: 'When {an AI model} works through {a connection} to {Render}.',
+      words: `The newest lines of a service's log. Ask for a narrow stretch and for the words you are looking for: a log is long.
 
-a PriceLabs listing has @@PMSBasePrice: base
-a PriceLabs listing has @@PMSMinPrice: min
-a PriceLabs listing has @@PMSMaxPrice: max
-a PriceLabs listing has @@PMSCurrency: currency
-a PriceLabs listing has @@PMSRecommendedBasePrice: recommended_base_price, recommended_base, recommendedBasePrice
-a PriceLabs listing has @@PMSPriceSync: push_enabled
-a PriceLabs listing has @@PMSPricesPushedAt: last_date_pushed
-a PriceLabs listing has @@PMSPricesRefreshedAt: last_refreshed_at
-a PriceLabs listing has @@PMSPricingGroup: group
-a PriceLabs listing has @@PMSPricingSubgroup: subgroup
+service: its name or its id
+minutes: how far back to look: 60 unless said, 10080 at most
+says: only lines that hold these words
+type: app, build or request
+level: error, warning, info or debug
+limit: how many lines, newest first: 50 unless said, 100 at most` },
+    { key: 'SeeWhichVariablesAServiceHas', by: '', after: 'WorkInRender', refs: ['Render', 'PMSActions'], title: 'See which environment variables a service has, and never what they hold', when: 'When {an AI model} works through {a connection} to {Render}.',
+      words: `The names of a service's environment variables. Their values are never read: nobody is told them here, you included.
 
-a GitHub repository has @@PMSTitle: full_name
-a GitHub repository has @@PMSAbout: description
-a GitHub repository has @@PMSCodeLanguage: language
-a GitHub repository has @@PMSBranch: default_branch
-a GitHub repository has @@PMSWebAddress: html_url
-a GitHub repository has @@PMSPushedAt: pushed_at
-a GitHub repository has @@PMSCreatedAt: created_at
+service: its name or its id` },
+    { key: 'DeployAServiceOnceApproved', by: '', after: 'WorkInRender', refs: ['Render', 'PMSActions'], title: 'Deploy a service again, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Render}.',
+      words: `Build and deploy a service again, from the newest commit of its branch or from the one you name.
 
-a Render service has @@PMSTitle: name
-a Render service has @@PMSServicePlan: serviceDetails.plan
-a Render service has @@PMSRegion: serviceDetails.region
-a Render service has @@PMSRuntime: serviceDetails.runtime, serviceDetails.env
-a Render service has @@PMSWebAddress: serviceDetails.url
-a Render service has @@PMSRepository: repo
-a Render service has @@PMSBranch: branch
-a Render service has @@PMSCreatedAt: createdAt
-a Render service has @@PMSUpdatedAt: updatedAt
+service: its name or its id
+commit: the full id of a commit of its branch: its newest unless said
+clear_cache: true to build without what earlier builds kept` },
+    { key: 'RestartAServiceOnceApproved', by: '', after: 'WorkInRender', refs: ['Render', 'PMSActions'], title: 'Restart a service, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Render}.',
+      words: `Restart a service as it is deployed now, without building it again.
 
-a WhatsApp number has @@PMSNickname: verified_name
-a WhatsApp number has @@PMSVerifiedName: verified_name
-a WhatsApp number has @@PMSNumberStatus: status
-a WhatsApp number has @@PMSQualityRating: quality_rating
+service: its name or its id` },
+    { key: 'PutAnEarlierDeployBackOnceApproved', by: '', after: 'WorkInRender', refs: ['Render', 'PMSActions'], title: 'Put an earlier deploy back, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Render}.',
+      words: `Put an earlier deploy of a service back in place. Its branch is not changed, and it goes on deploying by itself if it did.
 
-a Twilio number has @@PMSNickname: friendly_name
-a Twilio number has @@PMSNumberType: type
-a Twilio number has @@PMSNumberStatus: status
-a Twilio number has @@PMSCreatedAt: date_created
+service: its name or its id
+deploy: the id of an earlier deploy of it, from "deploys"` },
+    { key: 'StopADeployOnceApproved', by: '', after: 'WorkInRender', refs: ['Render', 'PMSActions'], title: 'Stop a deploy that is under way, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Render}.',
+      words: `Stop a deploy that is still under way.
 
-a Google calendar has @@PMSTitle: summaryOverride, summary, id
-a Google calendar has @@PMSAbout: description
-a Google calendar has @@PMSTimezone: timeZone
-a Google calendar has @@PMSVisibility: accessRole
+service: its name or its id
+deploy: the id of the deploy: the newest one unless said` },
+    { key: 'SuspendAServiceOnceApproved', by: '', after: 'WorkInRender', refs: ['Render', 'PMSActions'], title: 'Suspend a service, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Render}.',
+      words: `Suspend a service: it stops answering until it is resumed. Nothing of it is deleted.
 
-a Google event has @@PMSEventPlace: location
-a Google event has @@PMSEventVideo: hangoutLink
-a Google event has @@PMSWebAddress: htmlLink
+service: its name or its id` },
+    { key: 'ResumeAServiceOnceApproved', by: '', after: 'WorkInRender', refs: ['Render', 'PMSActions'], title: 'Resume a suspended service, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Render}.',
+      words: `Resume a service that was suspended.
 
-a Stripe account has @@PMSAccountName: settings.dashboard.display_name, business_profile.name, id
-a Stripe account has @@PMSAccountEmail: email
-a Stripe account has @@PMSAccountCurrency: default_currency
-a Stripe account has @@PMSAccountCountry: country` },
+service: its name or its id` },
+    { key: 'SeeTheEventsOfSomeDays', by: '', after: 'WorkInGoogleCalendar', refs: ['GoogleCalendar', 'PMSActions'], title: 'See the events between two days', when: 'When {an AI model} works through {a connection} to {Google} {Calendar}.',
+      words: `The events of the calendars, from one day to another, earliest first: each with its id, when it starts and ends, where, and who is invited. A time is by the clock of the member's own calendar.
+
+from: the first day, as 2026-12-24
+to: the last day, as 2026-12-31
+words: only the events that hold these words` },
+    { key: 'AddAnEventOnceApproved', by: '', after: 'WorkInGoogleCalendar', refs: ['GoogleCalendar', 'PMSActions'], title: 'Add an event, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Google} {Calendar}.',
+      words: `Propose an event. It is NOT added: it waits on your answer until the member approves it. Look at the days first with "list_events", and say when something else is there at that time.
+
+title: what it is called
+start: when it starts: 2026-12-24 15:30, or 2026-12-24 alone for a whole day
+end: when it ends, written the same way: an hour later unless said
+place: where it is
+words: what it is about, as plain text
+guests: whom to invite, by their email addresses. Google does not email them
+calendar: the name of the calendar: the member's own unless said` },
+    { key: 'ChangeAnEventOnceApproved', by: '', after: 'WorkInGoogleCalendar', refs: ['GoogleCalendar', 'PMSActions'], title: 'Change an event, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Google} {Calendar}.',
+      words: `Propose a change to an event. It is NOT changed until the member approves it. Say only what changes.
+
+event: the id of the event, as "list_events" gives it
+title: its new title
+start: when it starts now
+end: when it ends now
+place: where it is now
+words: what it is about now: these words replace the ones before
+guests: everyone invited now, by their email addresses` },
+    { key: 'RemoveAnEventOnceApproved', by: '', after: 'WorkInGoogleCalendar', refs: ['GoogleCalendar', 'PMSActions'], title: 'Remove an event, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Google} {Calendar}.',
+      words: `Propose to remove an event. It is NOT removed until the member approves it.
+
+event: the id of the event, as "list_events" gives it` },
+    { key: 'FindEmailsInAMailbox', by: '', after: 'WorkInGmail', refs: ['Gmail', 'GoogleWorkspace', 'PMSActions'], title: 'Find the emails that match what is looked for', when: 'When {an AI model} works through {a connection} to {Gmail}.',
+      words: `The emails of the mailbox that match, newest first: each with its thread, who sent it, to whom, its subject, when, and its first words.
+
+words: what to look for, as in Gmail's own search box: from:ann@x.com, subject:keys, is:unread, newer_than:7d, or plain words
+limit: how many, newest first: 10 unless said, 25 at most` },
+    { key: 'ReadEveryEmailOfAThread', by: '', after: 'WorkInGmail', refs: ['Gmail', 'GoogleWorkspace', 'PMSActions'], title: 'Read every email of a thread', when: 'When {an AI model} works through {a connection} to {Gmail}.',
+      words: `Every email of a thread, oldest first, with what each says (the part it quotes left out).
+
+thread: the id of a thread, as search_mail gives it` },
+    { key: 'SendAnEmailOnceApproved', by: '', after: 'WorkInGmail', refs: ['Gmail', 'GoogleWorkspace', 'PMSActions'], title: 'Send an email, once its {member} says yes', when: 'When {an AI model} works through {a connection} to {Gmail}.',
+      words: `Propose an email from this mailbox. It is NOT sent: it waits on your answer until the member approves it. Read the thread first when you answer one.
+
+to: who it goes to: one address or a list
+cc: who is copied
+subject: its subject: for a reply, the thread's own unless said
+body: what it says, as plain text, signed as the mailbox's owner would sign it
+thread: to answer a thread: its id, as search_mail gives it` },
+    { key: 'LookIntoMench', by: '', after: 'ActOnlyWithApproval', refs: ['AIActions'], title: 'Look into {Mench} itself, as the {member} who asks and no further', when: 'What {an AI model} may look up here, with nothing to connect.',
+      words: `Nobody has to connect {Mench}: {an AI model} may look up what its {member} can open here, and change nothing. It may do so where nobody but that {member} reads the answer. Name one of the {apps} in your {intent}, such as @@Reservations, and it is told at once what it may look up there. {A loop} looks there only where its {intent} names one.
+
+Each {intent} below is one thing it may look up: the words the model is told, and a line for each thing it gives. Edit one, and the next answer goes by it. Delete one, and it is not offered any more.` },
+    { key: 'SeeWhoArrivesAndLeaves', by: '', after: 'LookIntoMench', refs: ['Reservations'], title: 'See who arrives, stays and leaves, and in which {listing}', when: 'When {an AI model} is asked about guests or {reservations}, by the {member} whose {listings} they are.',
+      words: `The {reservations} of the {listings} this {member} looks after, by day: the {listing}, the guest, when they arrive and leave, how many they are, the status, the {channel}, the total and the confirmation code. Today is said with it, so that "tomorrow" is a day.
+
+by: arriving, leaving, staying or booked: which of their days lies between the two. Arriving unless said
+from: the first day, as 2026-12-28: today unless said
+to: the last day: the same as the first where only the first is given, and a week from today where neither is
+words: part of a guest's name, of the {listing}'s, or a confirmation code
+status: booked, all, or one status: booked unless said, which leaves out what was asked for or canceled` },
+    { key: 'SeeWhichListingsThereAre', by: '', after: 'LookIntoMench', refs: ['Listings'], title: 'See which {listings} there are, and what each is', when: 'When {an AI model} is asked about homes, by the {member} who looks after them.',
+      words: `The {listings} this {member} looks after, each with its name, where it is, how it is built (one home, a unit, a multi-unit), bedrooms, how many it sleeps, its base price, its {channels} and its tags.
+
+words: only the ones whose name, place, kind, tag or {channel} holds these words
+all: true for the ones that are not active any more too` },
+    { key: 'SeeWhichNightsAreFree', by: '', after: 'LookIntoMench', refs: ['Listings', 'MultiCalendar'], title: 'See which nights of which {listing} are free', when: 'When {an AI model} is asked what is empty, by the {member} who looks after the {listings}.',
+      words: `Which {listings} are free on which nights, the ones with the most free nights first, and how many of the others are booked or blocked. A night is free where no guest sleeps there and nobody blocked it. Its price stands with the pricing app and is not known here.
+
+from: the first night, as 2026-12-31
+to: the day after the last night, as 2027-01-02: one night unless said
+words: only the {listings} whose name holds these words` },
+    { key: 'FindSomebody', by: '', after: 'LookIntoMench', refs: ['people'], title: 'Find a guest, an owner or somebody who works there', when: 'When {an AI model} is asked about a person, by the {member} whose {listings} they stayed at, own or look after.',
+      words: `The people of the {listings} this {member} looks after whose name holds the words: who each is, where they are from, how many {reservations} they had and how many {listings} are theirs. An email, a phone number and an address are never told: say that they stand in {People}.
+
+words: a name, or part of one
+who: guest, owner or staff: everybody unless said` },
+    { key: 'SeeWhatIsToBeDone', by: '', after: 'LookIntoMench', refs: ['tasks'], title: 'See which {tasks} are open, and whose they are', when: 'When {an AI model} is asked what is to be done, by the {member} whose {tasks} they are.',
+      words: `The {tasks} of this {member} and of the {spaces} they are in, by the day each is due: what it is called, its status, whom it is given to, its {space} and its address. One that is late says so.
+
+state: open, done, all, or one status: open unless said
+words: only the ones whose title or {space} holds these words
+of: only the ones given to somebody of this name
+from: only the ones due on this day or later, as 2026-12-28
+to: only the ones due on this day or before` },
+    { key: 'SeeWhatTheCalendarHolds', by: '', after: 'LookIntoMench', refs: ['calendar'], title: 'See what the {calendar} holds between two days', when: 'When {an AI model} is asked when something is, or whether somebody is free, by the {member} whose {calendar} it is.',
+      words: `Everything with a day in the {calendar} of this {member}: the events of the calendars they connected, and every {intent} and {task} of theirs that has a date. Each with its day, its time, what it is called and what the day says of it.
+
+from: the first day, as 2026-12-28: today unless said
+to: the last day, four months later at the most: a week from today where neither is given` },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
     // what the page of Supplies shows (saidapp.js), and how anybody makes such an app

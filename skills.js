@@ -15,8 +15,8 @@
      {{if files}} ... {{end}}            said only where there is one; {{if not files}}, and {{else}} for the other case
      {{each parts}} ... {{end}}          said once for each of a list, whose own values stand inside it
      a line of three dashes              above it what the model is told it is to do, below it what it is shown (both)
-     name: words                         a skill may be a list of short sayings, each found by its name (line), or of the
-                                         things that may be done, each with what it takes on the lines under it (entries)
+     name: words                         a skill may be a list of short sayings, each found by its name (line). One that says what an AI
+                                         model may do has such a line for each thing it is given, under what it does (action)
      a few words @Entity: words          ...or of words that each stand for an entity: `kinds` are the few words its lines begin with (entitiesOf)
 
    What the code says of a skill is only what it has to hold for the code to work (`reads`, beside the code that reads it):
@@ -95,7 +95,7 @@ function sayings(words) {
 const entitiesOf = words => [...String(words || '').matchAll(/^[ \t]*([A-Za-z][^@#:\n]*?)[ \t]+@([A-Za-z0-9_]+):[ \t]+(.+)$/gm)].map(m => ({ kind: m[1].replace(/\s+/g, ' ').toLowerCase(), handle: m[2], words: m[3].trim() }));
 /**
  * What is wrong with these words as this skill, in a few words for whoever changed them, or '' where nothing is
- * @param {{ needs: string[], may: string[], lists: Record<string, string[]>, spare?: Set<string>, holds: string[], lines: Record<string, string[]>, kinds?: string[], entries: boolean, both: boolean }} spec
+ * @param {{ needs: string[], may: string[], lists: Record<string, string[]>, spare?: Set<string>, holds: string[], lines: Record<string, string[]>, kinds?: string[], spared?: boolean, both: boolean }} spec
  * @param {string} words
  */
 function wrong(spec, words) {
@@ -126,7 +126,7 @@ class Missing extends Error {}
 const made = (words, more = {}) => { const t = clean(words).replace(/\r/g, ''), parts = t.split(/^-{3,}[ \t]*(?:\n|$)/m); return { words: t, whole: compile(t), told: compile(parts[0]), shown: compile(parts.slice(1).join('')), said: null, ...more }; };
 const keep = (key, words, more) => { held.set(key, made(words, more)); };
 // The skill of that name. One the ledger does not hold yet (the first minute of a server that needs a new one) is read from tray.js
-const waiting = k => { const n = tray.skills.find(x => x.key.toLowerCase() === k); if (n) keep(k, terms.plain(String(n.words)).trim().replace(/@@(?=[A-Za-z0-9_])/g, '@'), { id: 0, hashtag: n.key }); return held.get(k); };
+const waiting = k => { const n = tray.skills.find(x => x.key.toLowerCase() === k); if (n) keep(k, terms.plain(String(n.words)).trim().replace(/@@(?=[A-Za-z0-9_])/g, '@'), { id: 0, hashtag: n.key, title: terms.plain(n.title) }); return held.get(k); };
 const of = key => { const k = String(key).toLowerCase(), h = held.get(k) || waiting(k); if (!h) throw new Missing('the skill #' + key + ' is not in memory: the ledger does not hold it, or it was not read yet'); return h; };
 const linesOf = h => h.said || (h.said = sayings(h.words));
 
@@ -134,16 +134,20 @@ const linesOf = h => h.said || (h.said = sayings(h.words));
  * Says which skills a file reads, and hands back the ways to read them. Written beside the code that reads them:
  *   const skill = require('./skills').reads({ ReviewAnAnswer: { needs: 'answer, by' } });
  *   skill('ReviewAnAnswer', { answer: 'ThatAnswer', by: 'Claude' })
- * A list a skill may leave out is declared with a ? after its name, as a value of a list is.
- * @param {Record<string, { needs?: string, may?: string, lists?: Record<string, string>, holds?: string[], lines?: Record<string, string>, kinds?: string[], entries?: boolean, both?: boolean }>} specs
+ * A list a skill may leave out is declared with a ? after its name, as a value of a list is. One the site does without where somebody removes it
+ * from the ledger, such as an action of an AI model, is `spared`.
+ * @param {Record<string, { needs?: string, may?: string, lists?: Record<string, string>, holds?: string[], lines?: Record<string, string>, kinds?: string[], spared?: boolean, both?: boolean }>} specs
  */
 function reads(specs) {
   for (const [key, s] of Object.entries(specs)) {
     const said = Object.entries(s.lists || {}).map(([k, v]) => ({ n: k.replace(/\?$/, ''), k, v })), lists = Object.fromEntries(said.map(x => [x.n, list(x.v)])), spare = new Set(said.filter(x => x.n !== x.k).map(x => x.n.split('.').pop() || '')), lines = Object.fromEntries(Object.entries(s.lines || {}).map(([k, v]) => [k.toLowerCase(), list(v)]));
-    declared.set(key.toLowerCase(), { key, needs: list(s.needs), may: list(s.may), lists, spare, holds: s.holds || [], lines, kinds: s.kinds || [], entries: !!s.entries, both: !!s.both });
+    declared.set(key.toLowerCase(), { key, needs: list(s.needs), may: list(s.may), lists, spare, holds: s.holds || [], lines, kinds: s.kinds || [], spared: !!s.spared, both: !!s.both });
   }
   return say;
 }
+/** What an AI model may do through an app (acts.js), each told by a skill of its own (`is`: the hashtag it was born with): what it does, then a line for each thing it
+ *  is given. The line of what it has to be given stays; one whose skill is removed is not offered. @template {{ is: string, takes: string[] }} A @param {A[]} acts @param {string} [may] the values its words may hold @returns {A[]} */
+const actions = (acts, may = '') => { reads(Object.fromEntries(acts.map(a => [a.is, { may, spared: true, lines: Object.fromEntries(a.takes.filter(t => !t.endsWith('?')).map(t => [t, ''])) }]))); return acts; };
 /** what a skill says with these values @param {string} key @param {Record<string, any>} [values] */
 function say(key, values) { return render(of(key).whole.nodes, values); }
 /** what it tells and what it shows, apart: the two sides of its line of dashes @param {string} key @param {Record<string, any>} [values] */
@@ -152,6 +156,9 @@ say.both = (key, values) => { const h = of(key); return { system: render(h.told.
 say.line = (key, name, values) => { const l = linesOf(of(key)).get(String(name).toLowerCase()); return l ? render(compile(l.words).nodes, values) : ''; };
 /** the things it lists, each with what it takes: Map(name → { words, takes: Map }) @param {string} key @param {Record<string, any>} [values] */
 say.entries = (key, values) => new Map([...linesOf(of(key))].map(([k, l]) => [k, { words: render(compile(l.words).nodes, values), takes: new Map([...l.takes].map(([p, w]) => [p.replace(/\?$/, ''), render(compile(w).nodes, values)])) }]));
+/** an action of an AI model, told by a skill of its own: { words: what it does, takes: Map(a thing it is given → what that means) } @param {string} key @param {string[]} takes the names of what it is given @param {Record<string, any>} [values] */
+say.action = (key, takes, values) => { const names = new Set(takes.map(t => t.replace(/\?$/, ''))), said = render(of(key).told.nodes, values).split('\n').map(l => ({ l, m: /^[ \t]*([a-z0-9_]+):[ \t]+(.+)$/.exec(l) })), its = x => !!x.m && names.has(x.m[1]);
+  return { words: said.filter(x => !its(x)).map(x => x.l).join('\n').trim(), takes: new Map(said.filter(its).map(x => /** @type {[string, string]} */ ([x.m ? x.m[1] : '', x.m ? x.m[2] : '']))) }; };
 /** what the skill that references this entity says ('' where none does): how an entity placed in a list, such as an option of
  *  AI Edit, brings its own instruction with it, with nothing said of it in the code @param {number} id @param {Record<string, any>} [values] */
 say.about = (id, values) => { const h = abouts.get(N(id)); return h ? render(h.whole.nodes, values) : ''; };
@@ -195,6 +202,7 @@ async function read({ q, pub, admins = () => [], log = () => {} }) {
   const lined = [...byId].filter(([, k]) => declared.get(k).kinds.length).map(([id]) => id), refs = new Map(lined.length ? (await mench.links(q, { with: { u: 'entity_in' }, intent_in: lined, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, `u.id, u.handle, u.name, ${born.BORN('u')} AS born`)).map(u => [String(u.handle).toLowerCase(), { id: N(u.id), name: u.name || u.handle, born: u.born }]) : []);
   for (const [id, key] of byId) {
     const spec = declared.get(key), row = rows.find(r => N(r.id) === id), had = held.get(key);
+    if (!row && spec.spared) { held.delete(key); continue; }      // somebody took it away: what it told is not offered any more
     let words = row ? told(row.body, t => pub.named(t, names)) : '', bad = row ? wrong(spec, words) : Sx('SayItWasRemoved9pfe', "it was removed"), version = row ? N(row.version) : 0;
     if (bad) {                                               // the newest version that holds what the code needs, read in its place
       troubles.set(key, bad); words = '';
@@ -204,7 +212,7 @@ async function read({ q, pub, admins = () => [], log = () => {} }) {
       }
       if (!words) { if (!had) log('#' + spec.key + ' cannot be read: ' + bad); continue; }
     }
-    const more = spec.kinds.length ? { refs, entities: null } : {};
+    const more = { title: row ? pub.named(String(row.body).split('\n')[0], names).trim() : had && had.title, ...(spec.kinds.length ? { refs, entities: null } : {}) };      // title: what the intent is called
     if (!had || had.words !== clean(words)) { if (had) said.push(spec.key); keep(key, words, { id, hashtag: row ? row.hashtag : spec.key, version, ...more }); }
     else Object.assign(had, { id, hashtag: row ? row.hashtag : had.hashtag, version, ...more });
   }
@@ -219,7 +227,7 @@ async function read({ q, pub, admins = () => [], log = () => {} }) {
   for (const [k, why] of troubles) if (state.troubles.get(k) !== why) log('#' + declared.get(k).key + ' is read as it was before its last change: ' + why);
   state.troubles = troubles; state.at = Date.now(); state.all = new Set([...ids.values(), ...others.map(r => N(r.id))]);
   if (said.length) log('read again, and said as the ledger has them now: ' + said.map(k => '#' + k).join(', '));
-  return { of: want.length, held: want.filter(k => held.has(k)).length, more: others.length, missing: want.filter(k => !held.has(k)).map(k => declared.get(k).key), changed: said };
+  return { of: want.length, held: want.filter(k => held.has(k)).length, more: others.length, missing: want.filter(lacks).map(k => declared.get(k).key), changed: said };
 }
 // One reading at a time: whoever asks while one is under way is handed that one
 const again = () => state.busy || (state.busy = Promise.resolve().then(() => state.ask()).finally(() => { state.busy = null; }));
@@ -250,7 +258,8 @@ function refusal(id, parsed) {
   const wires = new Set(parsed.lines.filter(l => l.structural).map(l => l.raw)), why = wrong(declared.get(key[0]), clean(saysOf(parsed.lines.map(l => l.raw), l => wires.has(l))));
   return why ? Sx('SayTheSiteWorksByThisSkillSoThisChangeWasNotTak63cr', "The {site} works by this {skill}, so this change was not taken: {}", why) : '';
 }
-const health = () => ({ at: state.at, of: declared.size, held: held.size, missing: [...declared].filter(([k]) => !held.has(k)).map(([, s]) => s.key), troubles: [...state.troubles].map(([k, why]) => ({ skill: declared.get(k).key, why })) });
+const lacks = (/** @type {string} */ k) => !held.has(k) && !(declared.get(k).spared && ids.has(k));      // (one that was taken away is not missing)
+const health = () => ({ at: state.at, of: declared.size, held: held.size, missing: [...declared].filter(([k]) => lacks(k)).map(([, s]) => s.key), troubles: [...state.troubles].map(([k, why]) => ({ skill: declared.get(k).key, why })) });
 
 /* ---------- writing the ones the ledger does not hold yet ---------- */
 /**
@@ -334,4 +343,4 @@ function stub() {
 /** For a test: these words as this skill, or as the skill about an entity where a number is given. `refs`: the entities its lines stand for, { the handle in the line: [id, name] }. `stay`: stub() leaves them @param {string | number} key @param {string} words @param {Record<string, any[]>} [refs] @param {boolean} [stay] */
 const put = (key, words, refs, stay) => { if (stay) stays.add(String(key).toLowerCase()); if (typeof key === 'number') abouts.set(key, made(words)); else keep(String(key).toLowerCase(), words, refs ? { refs: new Map(Object.entries(refs).map(([h, [id, name]]) => [h.toLowerCase(), { id, name, born: h.toLowerCase() }])) } : {}); };
 
-module.exports = { OF, EVERY, reads, say, start, read, again, changed, isCore, at, all, tables, needed, refusal, health, write, sayAnew, stub, put, compile, render, sayings, wrong, told, saysOf, entitiesOf, declared, Missing };
+module.exports = { OF, EVERY, reads, actions, say, start, read, again, changed, isCore, at, all, tables, needed, refusal, health, write, sayAnew, stub, put, compile, render, sayings, wrong, told, saysOf, entitiesOf, declared, Missing };

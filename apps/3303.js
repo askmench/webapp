@@ -58,7 +58,6 @@
 'use strict';
 const lanes = require('../lanes');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
-require('../skills').reads({ WorkInGitHub: { may: 'lines', entries: true } });      // what a model is told of each action here, as the ledger has it: acts.js reads it
 const crypto = require('crypto');
 const { PmsError } = require('./43017'), { means } = require('../theirwords');
 
@@ -253,13 +252,13 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, 
   // The changes as they were proposed, kept small: a passage and its replacement, never a whole file that was only changed.
   const kept$ = changes => changes.map(c => c.delete === true ? { path: pathOf(c.path), delete: true } : typeof c.find === 'string' ? { path: pathOf(c.path), find: c.find, replace: String(c.replace) } : { path: pathOf(c.path), content: String(c.content) });
 
-  const acts = [
-    { key: 'repositories', kind: 'PMSRepositories', takes: [], run: async client => ({ repositories: (await client.repos(true)).map(told) }) },
-    { key: 'files', kind: 'PMSRepositories', takes: ['repository', 'under?', 'branch?'],
+  const acts = require('../skills').actions([      // each is told by a skill of its own (`is`, the hashtag it was born with): what it does, and what each thing it is given means
+    { key: 'repositories', is: 'SeeEveryRepository', kind: 'PMSRepositories', takes: [], run: async client => ({ repositories: (await client.repos(true)).map(told) }) },
+    { key: 'files', is: 'SeeTheFilesOfARepository', kind: 'PMSRepositories', takes: ['repository', 'under?', 'branch?'],
       run: async (client, given) => { const r = await found(client, given), at = refOf(r, given), t = await client.tree(r.full_name, at), under = given.under ? pathOf(String(given.under).replace(/\/+$/, '')) : '';
         const all = [...t.files].filter(([p]) => !under || p === under || p.startsWith(under + '/'));
         return { repository: r.full_name, at, files: all.slice(0, MOST.tree).map(([p, f]) => p + ' (' + f.size + ')'), ...(all.length > MOST.tree ? { left_out: all.length - MOST.tree } : {}), ...(t.cut ? { mind: Sx('SayGitHubCutThisListShortAskForAFolder5kja', "{GitHub} cut this list short: ask for a folder") } : {}) }; } },
-    { key: 'read_file', kind: 'PMSRepositories', takes: ['repository', 'path', 'branch?', 'from?', 'to?'],
+    { key: 'read_file', is: 'ReadAFileOfARepository', kind: 'PMSRepositories', takes: ['repository', 'path', 'branch?', 'from?', 'to?'],
       run: async (client, given) => { const r = await found(client, given), at = refOf(r, given), path = pathOf(given.path), t = path ? await client.tree(r.full_name, at) : null, f = t && t.files.get(path);
         if (!f) throw new PmsError(Sx('SayThereIsNoSuchFileInAt97nt', "There is no such file in {} at {}", r.full_name, at), { kind: 'missing' });
         if (f.size > 4000000) throw new PmsError(Sx('SayIsTooLargeToReadFromHere74zu', "{} is too large to read from here", path), { kind: 'refused' });
@@ -269,26 +268,26 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, 
         let body = lines.slice(a - 1, b).join('\n'), last = b;
         while (body.length > MOST.shown && last > a) { last = a + Math.max(0, Math.floor((last - a) / 2)) ; body = lines.slice(a - 1, last).join('\n'); }
         return { repository: r.full_name, at, path, lines: lines.length, from: a, to: last, content: body.slice(0, MOST.shown * 2) }; } },
-    { key: 'search_code', kind: 'PMSRepositories', takes: ['repository', 'words'], run: async (client, given) => { const r = await found(client, given), words = String(given.words || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    { key: 'search_code', is: 'FindWordsInTheCode', kind: 'PMSRepositories', takes: ['repository', 'words'], run: async (client, given) => { const r = await found(client, given), words = String(given.words || '').replace(/\s+/g, ' ').trim().slice(0, 200);
         if (!words) throw new PmsError(Sx('SaySayWhatToLookFor', "Say what to look for"), { kind: 'asked' });
         const got = await client.call('GET', '/search/code?per_page=20&q=' + encodeURIComponent(words + ' repo:' + r.full_name), undefined, 'application/vnd.github.text-match+json');
         return { repository: r.full_name, found: N(got && got.total_count) || 0, files: (got && Array.isArray(got.items) ? got.items : []).map(i => ({ path: String(i.path || ''), passages: (Array.isArray(i.text_matches) ? i.text_matches : []).slice(0, 3).map(m => String(m.fragment || '').slice(0, 400)) })) }; } },
-    { key: 'commits', kind: 'PMSRepositories', takes: ['repository', 'branch?', 'path?', 'limit?'], run: async (client, given) => { const r = await found(client, given), at = refOf(r, given), path = given.path ? pathOf(given.path) : '';
+    { key: 'commits', is: 'SeeTheNewestCommits', kind: 'PMSRepositories', takes: ['repository', 'branch?', 'path?', 'limit?'], run: async (client, given) => { const r = await found(client, given), at = refOf(r, given), path = given.path ? pathOf(given.path) : '';
         const got = await client.call('GET', client.rp(r.full_name) + '/commits?' + new URLSearchParams({ sha: at, per_page: String(Math.min(50, Math.max(1, Math.round(N(given.limit)) || 15))), ...(path ? { path } : {}) }).toString());
         return { repository: r.full_name, branch: at, commits: (Array.isArray(got) ? got : []).map(commitLine) }; } },
-    { key: 'commit', kind: 'PMSRepositories', takes: ['repository', 'id'], run: async (client, given) => { const r = await found(client, given), id = String(given.id || '').trim();
+    { key: 'commit', is: 'SeeWhatOneCommitChanged', kind: 'PMSRepositories', takes: ['repository', 'id'], run: async (client, given) => { const r = await found(client, given), id = String(given.id || '').trim();
         if (!SHORT.test(id)) throw new PmsError(Sx('SayThatIsNotTheIdOfACommit', "That is not the id of a commit"), { kind: 'asked' });
         const got = await client.call('GET', client.rp(r.full_name) + '/commits/' + id), files = got && Array.isArray(got.files) ? got.files : [];
         return { repository: r.full_name, ...commitLine(got || {}), says_in_full: String((got && got.commit && got.commit.message) || '').slice(0, 2000), files: files.slice(0, 40).map(f => fileLine(f, true)), ...(files.length > 40 ? { files_left_out: files.length - 40 } : {}) }; } },
-    { key: 'branches', kind: 'PMSRepositories', takes: ['repository'], run: async (client, given) => { const r = await found(client, given), got = await client.call('GET', client.rp(r.full_name) + '/branches?per_page=100');
+    { key: 'branches', is: 'SeeTheBranchesOfARepository', kind: 'PMSRepositories', takes: ['repository'], run: async (client, given) => { const r = await found(client, given), got = await client.call('GET', client.rp(r.full_name) + '/branches?per_page=100');
         return { repository: r.full_name, default_branch: r.default_branch, branches: (Array.isArray(got) ? got : []).map(b => ({ name: String(b.name || ''), at: (b.commit && String(b.commit.sha || '')) || '', protected: b.protected === true })) }; } },
-    { key: 'pull_requests', kind: 'PMSRepositories', takes: ['repository', 'state?'], run: async (client, given) => { const r = await found(client, given), state = ['open', 'closed', 'all'].includes(String(given.state)) ? String(given.state) : 'open';
+    { key: 'pull_requests', is: 'SeeThePullRequests', kind: 'PMSRepositories', takes: ['repository', 'state?'], run: async (client, given) => { const r = await found(client, given), state = ['open', 'closed', 'all'].includes(String(given.state)) ? String(given.state) : 'open';
         const got = await client.call('GET', client.rp(r.full_name) + '/pulls?sort=updated&direction=desc&per_page=30&state=' + state); return { repository: r.full_name, state, pull_requests: (Array.isArray(got) ? got : []).map(pullLine) }; } },
-    { key: 'pull_request', kind: 'PMSRepositories', takes: ['repository', 'number'], run: async (client, given) => { const r = await found(client, given), n = Math.round(N(given.number));
+    { key: 'pull_request', is: 'ReadOnePullRequest', kind: 'PMSRepositories', takes: ['repository', 'number'], run: async (client, given) => { const r = await found(client, given), n = Math.round(N(given.number));
         if (!(n > 0)) throw new PmsError(Sx('SaySayWhichPullRequestByItsNumber9t1x', "Say which pull request, by its number"), { kind: 'asked' });
         const p = await client.call('GET', client.rp(r.full_name) + '/pulls/' + n), files = await client.call('GET', client.rp(r.full_name) + '/pulls/' + n + '/files?per_page=40');
         return { repository: r.full_name, ...pullLine(p || {}), says: String((p && p.body) || '').slice(0, 3000), can_be_merged: String((p && p.mergeable_state) || ''), files: (Array.isArray(files) ? files : []).map(f => fileLine(f, true)) }; } },
-    { key: 'commit_changes', kind: 'PMSRepositories', changes: true,
+    { key: 'commit_changes', is: 'CommitAChangeOnceApproved', kind: 'PMSRepositories', changes: true,
       takes: ['repository', 'says', 'changes', 'branch?', 'from?'],
       plan: async (client, given, ctx = {}) => {
         const r = await found(client, given, true), branch = given.branch === undefined || given.branch === '' ? r.default_branch : branchOf(given.branch), says = String(given.says || given.message || '').replace(/\r/g, '').trim().slice(0, 3000);
@@ -317,19 +316,19 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, 
         if (made) await client.call('POST', client.rp(w.full) + '/git/refs', { ref: 'refs/heads/' + w.branch, sha: commit.sha });
         else await client.call('PATCH', client.rp(w.full) + '/git/refs/heads/' + w.branch.split('/').map(encodeURIComponent).join('/'), { sha: commit.sha, force: false });
         return { said: Sx('SayGitHubTookCommitOnOf4jc5', "{GitHub} took commit {} on {} of {}", String(commit.sha).slice(0, 7), w.branch, w.full) }; } },
-    { key: 'open_pull_request', kind: 'PMSRepositories', changes: true, takes: ['repository', 'from', 'title', 'into?', 'says?'], plan: async (client, given, ctx = {}) => { const r = await found(client, given, true), from = branchOf(given.from), into = given.into === undefined || given.into === '' ? r.default_branch : branchOf(given.into), title = String(given.title || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    { key: 'open_pull_request', is: 'OpenAPullRequestOnceApproved', kind: 'PMSRepositories', changes: true, takes: ['repository', 'from', 'title', 'into?', 'says?'], plan: async (client, given, ctx = {}) => { const r = await found(client, given, true), from = branchOf(given.from), into = given.into === undefined || given.into === '' ? r.default_branch : branchOf(given.into), title = String(given.title || '').replace(/\s+/g, ' ').trim().slice(0, 200);
         if (!from || !into || from === into) throw new PmsError(Sx('SaySayWhichBranchHoldsTheChangesAndWhichItWould6znh', "Say which branch holds the changes and which it would be merged into"), { kind: 'asked' });
         if (!title) throw new PmsError(Sx('SaySayWhatThePullRequestIsCalled', "Say what the pull request is called"), { kind: 'asked' });
         await client.head(r.full_name, from); await client.head(r.full_name, into);
         return { on: r.full_name, with: { full: r.full_name, from, into, title, says: String(given.says || '').slice(0, 5000) + (ctx.signs ? '\n\n' + ctx.signs : '') }, says: Sx('SayOpenAPullRequestInFromInto9pfw', "Open a pull request in {} from {} into {}: {}", r.full_name, from, into, title) }; },
       run: async (client, w) => { const p = await client.call('POST', client.rp(w.full) + '/pulls', { title: w.title, head: w.from, base: w.into, body: w.says }); return { said: Sx('SayGitHubOpenedPullRequestOf01uj', "{GitHub} opened pull request {} of {}", '#' + N(p && p.number), w.full), address: String((p && p.html_url) || '') }; } },
-    { key: 'merge_pull_request', kind: 'PMSRepositories', changes: true, takes: ['repository', 'number', 'method?'], plan: async (client, given) => { const r = await found(client, given, true), n = Math.round(N(given.number)), method = ['merge', 'squash', 'rebase'].includes(String(given.method)) ? String(given.method) : 'merge';
+    { key: 'merge_pull_request', is: 'MergeAPullRequestOnceApproved', kind: 'PMSRepositories', changes: true, takes: ['repository', 'number', 'method?'], plan: async (client, given) => { const r = await found(client, given, true), n = Math.round(N(given.number)), method = ['merge', 'squash', 'rebase'].includes(String(given.method)) ? String(given.method) : 'merge';
         if (!(n > 0)) throw new PmsError(Sx('SaySayWhichPullRequestByItsNumber9t1x', "Say which pull request, by its number"), { kind: 'asked' });
         const p = await client.call('GET', client.rp(r.full_name) + '/pulls/' + n);
         if (!p || p.state !== 'open') throw new PmsError(Sx('SayPullRequestOfIsNotOpen3gr3', "Pull request {} of {} is not open", '#' + n, r.full_name), { kind: 'asked' });
         if (p.draft === true) throw new PmsError(Sx('SayPullRequestOfIsADraftItIsMarkedReadyAtGitHub0xh4', "Pull request {} of {} is {a draft}: it is marked ready at {GitHub} first", '#' + n, r.full_name), { kind: 'asked' });
         return { on: r.full_name, with: { full: r.full_name, number: n, method, sha: String((p.head && p.head.sha) || '') }, says: Sx('SayMergePullRequestOfInto8nah', "Merge pull request {} of {} into {}: {}", '#' + n, r.full_name, (p.base && String(p.base.ref)) || '', String(p.title || '').slice(0, 160)) }; },
-      run: async (client, w) => { const m = await client.call('PUT', client.rp(w.full) + '/pulls/' + w.number + '/merge', { merge_method: w.method, ...(w.sha ? { sha: w.sha } : {}) }); return { said: m && m.merged ? Sx('SayGitHubMergedPullRequestOf9k8b', "{GitHub} merged pull request {} of {}", '#' + w.number, w.full) : Sx('SayGitHubDidNotMergePullRequestOf152t', "{GitHub} did not merge pull request {} of {}", '#' + w.number, w.full) }; } }];
+      run: async (client, w) => { const m = await client.call('PUT', client.rp(w.full) + '/pulls/' + w.number + '/merge', { merge_method: w.method, ...(w.sha ? { sha: w.sha } : {}) }); return { said: m && m.merged ? Sx('SayGitHubMergedPullRequestOf9k8b', "{GitHub} merged pull request {} of {}", '#' + w.number, w.full) : Sx('SayGitHubDidNotMergePullRequestOf152t', "{GitHub} did not merge pull request {} of {}", '#' + w.number, w.full) }; } }], 'lines');
   // The documents of one repository, for Knowledge (apps/7694820.step.js), which keeps them in step. `t`: { full, branch }, as the
   // ledger holds them. One request says where its branch stands, one more what every file is, and one each file its words
   const documents = { kind: 'PMSRepositories', at: (client, t) => client.head(t.full, t.branch), read: (client, t, f) => client.blob(t.full, f.sha),
@@ -337,7 +336,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, authUrl = AUTH, 
   // What the connection holds, in a few lines, for a model that is about to be asked: so that it need not ask first.
   const holds = async client => (await client.repos()).slice(0, 60).map(r => { const t = told(r); return t.repository + ' (' + [t.visibility.toLowerCase(), t.language, Sx('SayDefaultBranch8ns7', "default branch {}", t.default_branch), t.archived ? Sx('SayArchived5juz', "archived") : '', t.may_write ? '' : Sx('SayReadOnly39zn', "read only")].filter(Boolean).join(', ') + ')'; });
 
-  return { born: 'GitHub', get who() { return Sx('SayGitHub87ld', "{GitHub}"); }, skill: 'WorkInGitHub', sizes: { get lines() { return MOST.lines; } }, asks, looksRight, issue, signin, open, account, kinds, one, sends, acts, holds, documents, pace: { PMSRepositories: 60 },      /* its repositories read whole every hour: a request or two (apps/3900164.js, in step by itself) */
+  return { born: 'GitHub', get who() { return Sx('SayGitHub87ld', "{GitHub}"); }, sizes: { get lines() { return MOST.lines; } }, asks, looksRight, issue, signin, open, account, kinds, one, sends, acts, holds, documents, pace: { PMSRepositories: 60 },      /* its repositories read whole every hour: a request or two (apps/3900164.js, in step by itself) */
     get where() { return Sx('SayAtGitHubSettingsThenDeveloperSettingsThenOAu5v2q', "At {GitHub}: Settings, then Developer settings, then OAuth Apps, then New OAuth App. Give it any name, your {site}'s address as its homepage, and the return address shown below as its Authorization callback URL. Copy its client ID and a new client secret here. You then sign in at {GitHub} and agree to what it may reach. To reach chosen {repositories} only, make {a GitHub} App instead, with Contents and Pull requests set to read and write, install it on those {repositories}, and give its client ID and secret here the same way."); } };      // read when it is said, never at load
 };
 module.exports.repository = repository;

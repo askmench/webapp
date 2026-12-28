@@ -22,7 +22,6 @@
 //                     of its own, and the one it answers is the intent before it
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
-require('../skills').reads({ WorkInGmail: { entries: true } });      // what a model is told of each action here, as the ledger has it: acts.js reads it
 const { PmsError } = require('./43017'), google = require('../google'), { means } = require('../theirwords');      // signing in at Google, and asking it
 const N = Number;
 const BASE = 'https://gmail.googleapis.com/gmail/v1';
@@ -156,15 +155,15 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
   const named = a => a.name ? '"' + a.name.replace(/["\\]/g, '') + '" <' + a.email + '>' : a.email;
   const enc = s => /^[\x20-\x7e]*$/.test(s) ? s : '=?UTF-8?B?' + Buffer.from(s, 'utf8').toString('base64') + '?=';
   const told = m => { const w = wordsOf(m); return { id: String(m.id), from: headerOf(m, 'from'), to: headerOf(m, 'to'), cc: headerOf(m, 'cc') || undefined, subject: headerOf(m, 'subject'), at: stamped(m.internalDate), text: w.text.slice(0, 6000), attachments: w.files || undefined }; };
-  const acts = [
-    { key: 'search_mail', kind: 'PMSEmails', takes: ['words', 'limit?'],
+  const acts = require('../skills').actions([      // each is told by a skill of its own (`is`, the hashtag it was born with): what it does, and what each thing it is given means
+    { key: 'search_mail', is: 'FindEmailsInAMailbox', kind: 'PMSEmails', takes: ['words', 'limit?'],
       run: async (client, given) => { const words = head1(given.words).slice(0, 300), most = Math.min(25, Math.max(1, Math.round(N(given.limit)) || 10));
         const got = await client.messages(words + ' -in:drafts', most), rows = got && Array.isArray(got.messages) ? got.messages : [];
         const out = []; for (const r of rows.slice(0, most)) { const m = await client.get('/users/me/messages/' + encodeURIComponent(r.id), { format: 'metadata' }); out.push({ id: String(m.id), thread: String(m.threadId), from: headerOf(m, 'from'), to: headerOf(m, 'to'), subject: headerOf(m, 'subject'), at: stamped(m.internalDate), first_words: String(m.snippet || '').slice(0, 300) }); }
         return { found: out.length, emails: out }; } },
-    { key: 'read_thread', kind: 'PMSEmails', takes: ['thread'], run: async (client, given) => { const raw = await client.thread(String(given.thread || '').trim()), msgs = (raw && Array.isArray(raw.messages) ? raw.messages : []).filter(m => !(Array.isArray(m.labelIds) && m.labelIds.includes('DRAFT')));
+    { key: 'read_thread', is: 'ReadEveryEmailOfAThread', kind: 'PMSEmails', takes: ['thread'], run: async (client, given) => { const raw = await client.thread(String(given.thread || '').trim()), msgs = (raw && Array.isArray(raw.messages) ? raw.messages : []).filter(m => !(Array.isArray(m.labelIds) && m.labelIds.includes('DRAFT')));
         return { thread: String(raw && raw.id || ''), subject: msgs[0] ? headerOf(msgs[0], 'subject') : '', emails: msgs.map(told) }; } },
-    { key: 'send_email', kind: 'PMSEmails', changes: true,
+    { key: 'send_email', is: 'SendAnEmailOnceApproved', kind: 'PMSEmails', changes: true,
       takes: ['to', 'cc?', 'subject?', 'body', 'thread?'],
       plan: async (client, given) => {
         const to = who(given.to), cc = who(given.cc), body = String(given.body || given.text || '').replace(/\r/g, '').trim().slice(0, 20000);
@@ -191,11 +190,11 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
         const raw = Buffer.from(lines.join('\r\n'), 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         const sent = await client.send(raw, w.thread || '');
         return { said: Sx('SayGmailSentItTo1cgq', "{Gmail} sent it to {}", w.to.map(x => head1(x).replace(/^.*<([^>]+)>$/, '$1')).join(', ')) + (sent && sent.id ? ' (' + String(sent.id) + ')' : '') };
-      } }];
+      } }]);
   // what the model is told the connection holds: the mailbox it is
   const holds = async client => { const p = await client.profile(); return [Sx('SayTheMailbox0gq8', "the mailbox {}", String((p && p.emailAddress) || ''))]; };
 
-  return { born: 'GoogleWorkspace', get who() { return Sx('SayGmail', "{Gmail}"); }, skill: 'WorkInGmail', asks, looksRight, issue, signin, back: [1, 7, 30], open, account, kinds, one, poll, sends, acts, holds,
+  return { born: 'GoogleWorkspace', get who() { return Sx('SayGmail', "{Gmail}"); }, asks, looksRight, issue, signin, back: [1, 7, 30], open, account, kinds, one, poll, sends, acts, holds,
     get where() { return Sx('SayInGoogleCloudInsideYourWorkspaceOrganization30zf', "In {Google} Cloud, inside your Workspace organization: make a project, switch the {Gmail} API on, set the consent screen to Internal, and make an OAuth client of the type Web application with the return address shown below. Copy its client ID and client secret here. You then sign in at {Google} as the mailbox."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.thread = thread;

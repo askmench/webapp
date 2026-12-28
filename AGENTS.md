@@ -205,7 +205,9 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `aiedit.js` AI Edit, from an intent's dropdown: up to three of a member's models write a new version of the intent, or of the intents inside it too, and the member keeps the parts that are better.
 - `webpages.js` a page of the web as an entity under `@WebPages`, found by its address or written once: those a member brings on with Mench for Chrome, and those an AI
   model's answer cites, which it references. Who sees one that was looked up for a closed intent is asked as it is of a photo.
-- `acts.js` AI actions: an AI app acts through the apps its member connected.
+- `acts.js` AI actions: an AI app acts through the apps its member connected. What each action does, and what it is given, is a skill of its own (`is`, `actions` in `skills.js`).
+- `lookin.js` what an AI model may look up on Mench itself, as the member who asks and only to read: who arrives, which listings there are, which nights are free, who somebody is, the
+  tasks and the calendar. One more is an action in this file and its skill under `#LookIntoMench`.
 - `outbound.js` a request to an address somebody typed: https and a public host only.
 - `lanes.js` how a connection asks another service no faster than it allows: one lane to an account, its requests a gap apart.
 - `oauth.js` signing an AI agent in (OAuth 2.1, as the Model Context Protocol asks).

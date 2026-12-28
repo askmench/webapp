@@ -27,8 +27,12 @@
 //   an app's own   actions are written in its file (apps/5700030.js, apps/3303.js). An MCP server's are its tools, which differ
 //                  from one connection to the next: its app reads them from the server when an intent asks (`actsFor`,
 //                  apps/5707023.js). An intent that names tools a connection keeps is offered those tools and no others
+//   Mench itself   is an app nobody has to connect (lookin.js): its member's homes, guests, tasks and dates, as they read them, and
+//                  only to read. It is offered where nobody but that member reads the answer. An intent that names one of those apps is
+//                  told at once what may be looked up; any other may open it, as it may open a connection it does not name. The one part of this
+//                  that a loop may use too
 //   what a model is told   is on the ledger, each instruction a skill (skills.js): the rules for acting, what a connection
-//                  holds and offers, what an action came to, and for each app what every action does and needs
+//                  holds and offers, what an action came to, and what each action does and needs, one skill for one action
 'use strict';
 const mench = require('./ledger');
 const older = require('./older');                              // what was kept in the older words
@@ -45,7 +49,7 @@ const skill = require('./skills').reads({
 const came = (as, values) => skill.line('SayWhatAnActionCameTo', as, values), problem = (as, values) => JSON.stringify({ problem: came(as, values) });
 
 const { inert, oneLine } = require('./apps/7663199');          // a text made safe to stand in an intent: no sign in it references anything
-const { INCLUDE } = require('./ids');
+const born = require('./born'), { INCLUDE, MENTION } = require('./ids');
 const LIST = 'pmsactions', READ = 'r:', N = Number;            // READ: how the reference of what was read begins, before the action it was read with
 const STATE = { waiting: 1, done: 2, refused: 3, declined: 4 };
 const MOST = require('./numbers')({ rounds: 'RoundsOfActionsInAnAnswer', each: 'ActionsInOneRound', found: 'CharactersFoundByAnAction', kept: 'CharactersKeptOfAllActions',
@@ -84,7 +88,7 @@ function lineText(member, list, { more = 0, outside = false, reads = false, keys
       : { ...one, waiting: !c.ready, 'only brings in': c.ready && !c.acts, 'of another': c.ready && c.acts && !c.own }; }) });
 }
 
-module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
+module.exports = ({ q, pms, pub, ours = null, log = () => {}, now = Date.now }) => {      // ours: Mench itself, as an app (lookin.js)
   const Say = pub.Say;                                       // something to tell the member, not a fault
   const LIVE = a => `NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = ${a}.id)`;
   const deciding = new Set();                                // the proposals being carried out right now: one is carried out once
@@ -123,6 +127,13 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
     if (![...may.values()].some(p => p === 'read' || p === 'write')) return null;
     return { conn: r.conn, own: r.own, at: r.at, adapter, may, things: [], acts: own ? null : actsOf(adapter) };
   }
+  // Mench itself, as this member reads it: dealt with as a connection of theirs that reads. `site`: the one they are on
+  async function itself(me, site) {
+    if (!ours || !me || !me.id) return null;
+    const at = await born.idsOf(q, [ours.born, 'PMSActions', ...ours.on]), home = await entity(at[ours.born.toLowerCase()] || 0); if (!home) return null;
+    return { conn: { id: N(home.id), handle: home.handle, name: home.name, creator: N(me.id) }, own: null, at, adapter: ours, may: new Map(ours.acts.map(a => [a.kind, 'read'])), things: [], acts: ours.acts, client: { me, site } };
+  }
+  const names = async (c, intent) => (await mench.links(q, { intent_in: N(intent), type: MENTION, entity_in: [...ours.on.map(h => N(c.at[h.toLowerCase()])), N(c.conn.id)].filter(Boolean), entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0;
   // The connections of a member's own that an AI could act through and that this intent does not name: what it may open
   // itself where its member's AI Settings tell every answer their connections (@AIConnectionsLine). At most twelve.
   async function openable(me, not = new Set()) {
@@ -144,7 +155,9 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
      { text, n, chars, list: [{ handle, name, service, reads, proposes, held, space, own }] } or null where there is none */
   async function lineFor(me, { spaces = [], readOnly = false, outside = false, reads = false, keys = [], among = null } = {}) {      // keys: the AI keys shared with a space the intent names, each in a few words
     if (!me || !me.id || typeof pms.overview !== 'function') return null;
-    const named = new Map((spaces || []).map(t => [N(t.id), t])), list = [];
+    const named = new Map((spaces || []).map(t => [N(t.id), t])), list = [], us = reads && !outside && !among && ours && await ours.has(me) ? await itself(me).catch(() => null) : null;
+    if (us) { const kinds = await mench.entities(q, { id: ours.on.map(h => N(us.at[h.toLowerCase()])).filter(Boolean) }, 'id, name'), called = h => { const u = kinds.find(k => N(k.id) === N(us.at[h.toLowerCase()])); return u ? plain(u.name) : ''; };
+      list.push({ id: us.conn.id, handle: us.conn.handle, name: plain(us.conn.name), service: plain(ours.who), reads: [...new Set(ours.on.map(called).filter(Boolean))], proposes: [], held: [], space: '', own: true, ready: true, acts: true }); }
     for (const o of await pms.overview(me).catch(() => [])) {
       const space = o.spaces.map(id => named.get(N(id))).find(Boolean) || null;
       if ((!o.own && !space) || (among && !among.has(N(o.id)))) continue;      // somebody else's, for a space this intent does not name; or not one the agent that answers may use
@@ -162,14 +175,14 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
     const shown = list.slice(0, MOST.line), text = lineText(me.handle, shown, { more: list.length - shown.length, outside, reads, keys });
     return { text, n: list.length + keys.length, chars: text.length, list: shown };
   }
-  // What each action of an app does and needs, as its app's skill says it (an MCP server's tools say it themselves). One the
-  // skill leaves out is not offered: null.
+  // What an action of an app does and needs, as its own skill says it (an MCP server's tools say it themselves). One whose skill
+  // was taken away is not offered: null.
   function told1(c, a) {
-    const s = c.adapter.skill ? skill.entries(c.adapter.skill, c.adapter.sizes).get(a.key) : { words: a.tells, takes: new Map(Object.entries(a.takes || {}).map(([k, v]) => [k.replace(/\?$/, ''), v])) };
+    const s = a.is ? (skill.has(a.is) ? skill.action(a.is, a.takes, c.adapter.sizes) : null) : { words: a.tells, takes: new Map(Object.entries(a.takes || {}).map(([k, v]) => [k.replace(/\?$/, ''), v])) };
     return s && { action: a.key, changes: !!a.changes, does: s.words, takes: (Array.isArray(a.takes) ? a.takes : Object.keys(a.takes || {})).map(k => { const what = k.replace(/\?$/, ''); return { what, optional: k.endsWith('?'), means: s.takes.get(what) || what }; }) };
   }
-  // What an AI model can do in a service, as the page of its app says it (apps/6287.js): [{ does, changes }]. An MCP server's tools are its own, and are not known before it is connected
-  const listOf = adapter => (adapter ? actsOf(adapter) : []).map(a => told1({ adapter }, a)).filter(Boolean).map(({ does, changes }) => ({ does, changes }));
+  // What an AI model can do in a service, as the page of its app says it (apps/6287.js): [{ does, changes, tag, name }], `tag` and `name` of the intent that tells it. An MCP server's tools are its own, and are not known before it is connected
+  const listOf = adapter => (adapter ? actsOf(adapter) : []).map(a => ({ a, t: told1({ adapter }, a) })).filter(x => x.t).map(({ a, t }) => ({ does: t.does, changes: t.changes, ...(a.is ? { tag: skill.held(a.is).hashtag, name: skill.held(a.is).title } : {}) }));
   const offered = c => (c.acts || []).filter(a => { const p = c.may.get(a.kind); return (a.changes ? p === 'write' : p === 'read' || p === 'write') && told1(c, a); });
   // The actions of a connection whose app reads them from its service: asked for now. Where the intent names things the
   // connection keeps that are such actions (the entities an import made for an MCP server's tools), only those are offered.
@@ -188,12 +201,14 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
 
   // One answer's dealings with the connections its intent names: what the model is told, what it asked for and found, and
   // what it proposed. `signs` is said on what it proposes at a service that keeps a message (a commit, a pull request).
-  async function acting(me, intent, { model = '', signs = '', readOnly = false, open = null, among = null } = {}) {      // among: the connections it may use, where an agent answers whose maker chose them      // readOnly: its member's AI Settings say an AI reads through a connection and proposes nothing (@AIActions)
+  async function acting(me, intent, { model = '', signs = '', readOnly = false, open = null, among = null, site = null, alone = false } = {}) {      // site: where they asked it; alone: only Mench itself, and none of their connections (a loop)      // among: the connections it may use, where an agent answers whose maker chose them      // readOnly: its member's AI Settings say an AI reads through a connection and proposes nothing (@AIActions)
     // open: their AI Settings tell every answer their connections (@AIConnectionsLine), so a model may open one the intent does not
     // name: { reads } says whether this intent is its writer's alone to read. Only then: an answer others read is never built on
     // what a model chose to read through a connection its writer did not name
-    const conns = await named(me, intent.id, among);
-    const others = (open && open.reads ? await openable(me, new Set(conns.map(c => N(c.conn.id)))).catch(() => []) : []).filter(c => !among || among.has(N(c.conn.id)));
+    const conns = alone ? [] : await named(me, intent.id, among);
+    const others = (open && open.reads && !alone ? await openable(me, new Set(conns.map(c => N(c.conn.id)))).catch(() => []) : []).filter(c => !among || among.has(N(c.conn.id)));
+    // (Mench itself: told at once where the intent names one of its apps, and to be opened where the member has something there; a loop has to name it)
+    const us = open && open.reads && !among ? await itself(me, site).catch(() => null) : null; if (us) { if (await names(us, intent.id)) conns.unshift(us); else if (!alone && await ours.has(me)) others.unshift(us); }
     if (!conns.length && !others.length) return null;
     const offer = c => offered(c).filter(a => !readOnly || !a.changes);      // what it may do through a connection: what the connection is given and, read only, nothing that changes anything
     const told = [], found = [], proposed = [];
@@ -242,7 +257,7 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
             found.push({ ...note, found: shut ? problem('open it first', { name: shut.conn.handle }) : problem('not named', { member: me.handle, name: w.on || '', others: listed(conns) }) }); continue; }
           if (!act) { const known = (c.acts || []).find(a => a.key === w.do); found.push({ ...note, found: known ? problem('read only', { member: me.handle }) : problem('no such action', { others: offered(c).map(a => a.key).join(', ') }) }); continue; }
           try {
-            const client = await pms.clientFor(c.conn.id);
+            const client = c.client || await pms.clientFor(c.conn.id);
             if (!act.changes) { found.push({ ...note, read: c, found: cut(await act.run(client, w.with)) }); continue; }
             if (proposed.length >= MOST.proposals) { found.push({ ...note, found: problem('proposed enough', { most: MOST.proposals }) }); continue; }
             const plan = await act.plan(client, w.with, { signs });

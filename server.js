@@ -2022,7 +2022,9 @@ async function usesSaid(site, me) {
 }
 // AI actions: an AI app a member asks in an intent acts through the connections that intent names. It reads at once, and what would
 // change something waits on the answer for that member to approve it, signed in on the site (acts.js).
-const acts = require('./acts')({ q, pms, pub, log: m => console.log(m) });
+const acts = require('./acts')({ q, pms, pub, log: m => console.log(m),
+  ours: require('./lookin')({ portfolio: { reservations: (...a) => portfolio.reservations(...a), listings: (...a) => portfolio.listings(...a), people: (...a) => portfolio.people(...a), keepersOf: (...a) => portfolio.keepersOf(...a) },
+    tasks: { list: (...a) => tasks.list(...a) }, calendar: { range: (...a) => calendar.range(...a) }, today: () => zones.today(q, 0) }) });      // what an AI model may look up on Mench itself, as its member
 // This site as an agent other agents call, by the A2A protocol: a message is an intent written as the member whose key came with it,
 // and its task is that intent (a2a.js).
 const a2a = a2aOf({ q, pub, idsOf: born.idsOf, log: m => console.log(m) });

@@ -30,11 +30,12 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     const lines = { needs: [], may: [], lists: {}, holds: [], lines: { 'last round': [], 'open it first': ['name'] }, entries: false, both: false };
     assert.strictEqual(S.wrong(lines, 'last round: Answer now.\nopen it first: Open {{name}}.'), ''); assert.match(S.wrong(lines, 'open it first: Open {{name}}.'), /last round/); assert.strictEqual(S.wrong(lines, 'last round: Answer now.\nopen it first: Open {{name}}.\nan old one: by {{whom}}'), '', 'a saying the code no longer reads takes nothing from the others'); assert.match(S.wrong(lines, 'last round: Ask {{whom}}.\nopen it first: Open {{name}}.'), /whom/); assert.match(S.wrong(lines, 'last round: x\nopen it first: Open it.'), /\{\{name\}\}/);
   });
-  await test('a list of things that may be done: each by its name, with what it takes on the lines under it', () => {
-    const say = S.reads({ TestWork: { entries: true, may: 'most' } }); S.put('TestWork', 'read_file: What a file holds, {{most}} lines at a time.\n  path: the file\n  from: the first line\nlist: Everything.');
-    const e = say.entries('TestWork', { most: 40 });
-    assert.deepStrictEqual([...e.keys()], ['read_file', 'list']); assert.strictEqual(e.get('read_file').words, 'What a file holds, 40 lines at a time.'); assert.deepStrictEqual([...e.get('read_file').takes], [['path', 'the file'], ['from', 'the first line']]);
-    S.declared.delete('testwork');
+  await test('what an AI model may do: what it does, and a line for each thing it is given; the line of what it has to be given stays, and one that was taken away is not missed', () => {
+    S.actions([{ is: 'TestAct', takes: ['path', 'from?'] }], 'most'); const say = S.reads({});
+    S.put('TestAct', 'What a file holds: {{most}} lines at a time.\nNote: ask for more.\n\npath: the file\nfrom: the first line');
+    const a = say.action('TestAct', ['path', 'from?'], { most: 40 }); assert.strictEqual(a.words, 'What a file holds: 40 lines at a time.\nNote: ask for more.'); assert.deepStrictEqual([...a.takes], [['path', 'the file'], ['from', 'the first line']]);
+    const spec = S.declared.get('testact'); assert.strictEqual(S.wrong(spec, 'What a file holds.\n\npath: the file'), ''); assert.ok(/path/.test(S.wrong(spec, 'What a file holds.\n\nfrom: the first line')));
+    S.declared.delete('testact');
   });
   await test('what a skill says is what follows its first empty line, without its title, when it applies, and what wires it', () => {
     assert.strictEqual(S.told('The intention\nWhen it applies\n\nSay this to @5.\n\nAnd this.\n@7\n;@8\n#9\n@10 value'), 'Say this to @5.\n\nAnd this.');
