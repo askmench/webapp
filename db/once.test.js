@@ -1,44 +1,41 @@
-// What is done to the database once (db/once.js): what rests leaves the caches, a second ledger goes, and what stands twice word for word is taken out of
-// the chains. On a real ledger, in the scratch PostgreSQL database named in MENCH_TEST_PG (it is emptied). Run: node db/once.test.js      What Mench is: https://mench.com/about
+// What is done to the database once (db/once.js): what connections hold of their services is locked where it stands, and what stands twice word for word is counted.
+// On a real ledger, in the scratch PostgreSQL database named in MENCH_TEST_PG (it is emptied). Run: node db/once.test.js      What Mench is: https://mench.com/about
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), once = require('./once'), { under } = require('./keep');
-const N = Number, sql = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), EMAILED = 29399, TEXTED = 27676, SITE = 12274;
+const assert = require('assert'), crypto = require('crypto'), fs = require('fs'), path = require('path'), once = require('./once'), sitekey = require('../sitekey'), ID = require('../ids');
+const N = Number, sql = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), SITE = 12274;
 
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (text, args) => (await pool.query(text, args)).rows, one = async (text, ...args) => (await q(text, args))[0];
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(sql(f));
-    const add = async (by, type, c = {}) => N((await one(`SELECT mench.append_via(0, $1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_intent_in => $6, p_intent_out => $7, p_num => $8, p_value => $9, p_voids => $10, p_id => $11, p_time => $12) AS id`,
-      SITE, by, type, c.ui ?? null, c.uo ?? null, c.pi ?? null, c.po ?? null, c.num ?? null, c.v ?? null, c.voids ?? null, c.id ?? null, c.time ?? null)).id);
-    for (const [id, h] of [[EMAILED, 'Emailed'], [TEXTED, 'Messaged']]) { await add(SITE, 12274, { id, v: '@' + h + '\n\n' + h }); await add(SITE, 4230, { ui: 31777, uo: id }); } await q(`SELECT setval('mench.chains_id_seq', 5000000)`);
-    const ann = await add(SITE, 12274, { v: '@Ann\n\nAnn' }), note = await add(ann, 12273, { v: '#News\nWhat is new' }), at = '2024-05-01T10:00:00.123456Z';
-    const right = async () => (await q('SELECT cache FROM mench.compare() WHERE held <> same OR lacks + extra + differ > 0')).map(r => r.cache), stats = async () => [(await one('SELECT stats FROM mench.entities WHERE id = $1', ann)).stats, (await one('SELECT stats FROM mench.intents WHERE id = $1', note)).stats];
-    const live = async () => N((await one('SELECT count(*) AS n FROM mench.links WHERE type = ANY($1)', [EMAILED, TEXTED])).n), chains = async () => N((await one('SELECT count(*) AS n FROM mench.chains')).n);
+    const add = async (by, type, c = {}) => N((await one(`SELECT mench.append_via(0, $1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_voids => $8, p_id => $9, p_time => $10) AS id`,
+      SITE, by, type, c.ui ?? null, c.uo ?? null, c.num ?? null, c.v ?? null, c.voids ?? null, c.id ?? null, c.time ?? null)).id), entity = async (h, id) => add(SITE, ID.ENTITY, { id, v: '@' + h + '\n\n' + h });
+    await q(`SELECT setval('mench.chains_id_seq', 9000000)`); for (const [h, id] of [['TwilioAuthToken', ID.OLD_TWILIO_TOKEN], ['TwilioAccountSID', ID.OLD_TWILIO_SID]]) await entity(h, id);
+    if (!(await one('SELECT 1 FROM mench.entities WHERE id = $1', ID.FOLLOW))) { await entity('Follow', ID.FOLLOW); await add(SITE, ID.INCLUDE, { ui: ID.FOLLOWS, uo: ID.FOLLOW }); }
+    const list = await entity('PMSConnections'), form = await entity('PMSCredentials'), token = await entity('PMSAccessToken'), calls = await entity('PMSWebhook'), key = await entity('PMSAPIKey'), left = await entity('PMSTokenKey'), guesty = await entity('Guesty'), claude = await entity('Claude');
+    for (const f of [token, key]) await add(SITE, ID.INCLUDE, { ui: form, uo: f }); await add(SITE, ID.VOID, { voids: await add(SITE, ID.INCLUDE, { ui: form, uo: left }) });      // one that stands under it no more
+    const ann = await entity('Ann'), conn = await add(ann, ID.ENTITY, { v: '@AnnsGuesty\n\nAnn\'s Guesty' }), gone = await add(ann, ID.ENTITY, { v: '@AnnsOld\n\nAnn\'s Old' });
+    await add(ann, ID.INCLUDE, { ui: list, uo: conn }); await add(ann, ID.VOID, { voids: await add(ann, ID.INCLUDE, { ui: list, uo: gone }) });
+    const hold = async (field, whose, v, num) => ({ id: await add(ann, ID.INCLUDE, { ui: field, uo: whose, num, v }), whose, v }), kept = [await hold(key, conn, 'sk-live-1', 77), await hold(token, conn, '{"t":"tok","u":1}'), await hold(calls, conn, '{"secret":"whsec"}', 78), await hold(left, conn, 'an older field')];
+    const old = [await hold(key, gone, 'sk-of-one-removed'), await hold(token, conn, '{"t":"before"}')]; for (const x of old) await add(ann, ID.VOID, { voids: x.id });
+    const before = [{ id: await add(SITE, ID.INCLUDE, { ui: ID.OLD_TWILIO_TOKEN, uo: SITE, v: 'of the site' }), whose: SITE, v: 'of the site' }, { id: await add(ann, ID.FOLLOW, { ui: claude, uo: ann, v: '{"k":"sk-ant","m":"x"}' }), whose: ann, v: '{"k":"sk-ant","m":"x"}' }];
+    // what is none of it: how a service words its question, who follows whom and why, a field's place, what a field says of somebody who is no connection
+    const plain = [await add(SITE, ID.INCLUDE, { ui: guesty, uo: key, v: 'API key\nIn your account' }), await add(SITE, ID.FOLLOW, { ui: key, uo: left, v: '@' + form }), await add(ann, ID.FOLLOW, { ui: guesty, uo: ann, v: '+16045550123' }), await add(SITE, ID.INCLUDE, { ui: key, uo: guesty, v: 'a word of the field' })];
 
-    // a link that rests is written on the ledger, and in no cache and no count; taken back, nothing else changes
-    const first = await add(ann, EMAILED, { ui: ann, pi: note, time: at }); assert.deepStrictEqual([await live(), await stats(), await right()], [0, [{}, {}], []]); const back = await add(ann, TEXTED, { ui: ann, uo: SITE }); await add(ann, 44395, { voids: back }); assert.deepStrictEqual([await live(), await right()], [0, []]);
+    const keys = await sitekey.open({ given: crypto.randomBytes(32).toString('base64') }), pms = require('../apps/3900164')({ pool, q, pub: { Say: class extends Error {}, Refuse: class extends Error {} }, sitekey, keys: async () => keys, home: SITE, syncs: false });
+    const chain = async id => (await one('SELECT value FROM mench.chains WHERE id = $1', id)).value, link = async id => ((await one('SELECT value FROM mench.links WHERE id = $1', id)) || {}).value, right = async () => (await q('SELECT cache FROM mench.compare() WHERE held <> same OR lacks + extra + differ > 0')).map(r => r.cache);
+    const all = [...kept, ...old, ...before], words = await Promise.all(plain.map(chain)), chains = async () => N((await one('SELECT count(*) AS n FROM mench.chains')).n), n = await chains(), lines = [];
+    assert.deepStrictEqual((await pms.bare(q)).map(r => N(r.id)).sort((a, b) => a - b), all.map(x => x.id).sort((a, b) => a - b)); assert.strictEqual((await pms.keptOf(conn, 'pmswebhook')).text, '{"secret":"whsec"}', 'one with no lock is read as it stands');
 
-    // a database from before: they are in the caches and counted. The second one of each says what the first says; one a moment later does not, and one that something voids is left
-    const twice = [await add(ann, EMAILED, { ui: ann, pi: note, time: at }), await add(ann, EMAILED, { ui: ann, pi: note, time: at })], later = await add(ann, EMAILED, { ui: ann, pi: note, time: '2024-05-01T10:00:00.123457Z' }), texts = [await add(ann, TEXTED, { ui: ann, uo: SITE, time: at }), await add(ann, TEXTED, { ui: ann, uo: SITE, time: at })];
-    const voided = await add(ann, EMAILED, { ui: ann, pi: note, time: at }); await add(ann, 44395, { voids: voided }); const plain = [await add(ann, 1309378, { ui: ann, pi: note, time: at }).catch(() => 0)]; assert.ok(plain);
-    await q(`INSERT INTO mench.links SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.chains c WHERE mench.rests(type) AND NOT EXISTS (SELECT 1 FROM mench.chains v WHERE v.voids = c.id)`); await q('SELECT mench.recount()');
-    assert.deepStrictEqual([await live(), await stats()], [6, [{ [TEXTED]: 2 }, { [EMAILED]: 4 }]]);
-
-    // a second ledger beside this one, on which nothing was written since
-    await q(under(sql('schema.sql'), 'mh')); await q(`INSERT INTO mench.chains_mh (id, time, domain, creator, type, value, entity_in, app) VALUES (12274, '2026-12-14T10:00:00Z', 12274, 12274, 12274, '@Mench', 12274, 0)`);
-    const named = async () => N((await one(`SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'mench' AND c.relname ~ '_mh') + (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'mench' AND p.proname ~ '_mh$') AS n`)).n); assert.ok(await named() > 20);
-
-    // no locked copy yet: what stands twice stays
-    const lines = [], log = x => lines.push(x), before = await chains(); let r = await once(pool, { last: async () => 0, log });
-    assert.deepStrictEqual([r.rest, r.second.chains, r.second.tables, r.copies.gone, await live(), await stats(), await right(), await named(), await chains()], [6, 1, 4, 0, 0, [{}, {}], [], 0, before]); assert.strictEqual(lines.length, 2);
-    // a copy that holds the first of the two alone, then one that holds them all
-    r = await once(pool, { last: async () => twice[0], log }); assert.deepStrictEqual(r.copies, { gone: 1, of: 1 }); r = await once(pool, { last: async () => 1e12, log }); assert.deepStrictEqual([r.rest, r.second, r.copies], [0, null, { gone: 2, of: 2 }]);
-    assert.deepStrictEqual((await q('SELECT id FROM mench.chains WHERE id = ANY($1::bigint[]) ORDER BY id', [[first, ...twice, later, ...texts, voided]])).map(x => N(x.id)), [first, later, texts[0], voided]); assert.strictEqual(await chains(), before - 3);
-    await assert.rejects(q('DELETE FROM mench.chains WHERE id = $1', [first]), /append-only/, 'and the chains are guarded as before'); assert.deepStrictEqual(await right(), []); r = await once(pool, { last: async () => 1e12, log }); assert.deepStrictEqual([r.rest, r.second, r.copies.gone, lines.length], [0, null, 0, 4]);
-
-    // one that was written on since stays
-    await q(under(sql('schema.sql'), 'mh')); await q(`INSERT INTO mench.chains_mh (id, time, domain, creator, type, value, entity_in, app) VALUES (12274, '2026-12-20T10:00:00Z', 12274, 12274, 12274, '@Mench', 12274, 0)`); assert.match((await once.second(pool)).stays, /2026-12-20/);
-    await q('SELECT mench.rebuild()'); assert.deepStrictEqual([await live(), await right()], [0, []]); console.log('once: what rests, what stands twice and a second ledger: all passed');
+    let r = await once(pool, { bare: pms.bare, shut: pms.shut, log: x => lines.push(x) }); assert.strictEqual(r.keys, all.length); assert.match(lines[0], /^8 keys, passwords and tokens/);
+    for (const x of all) { const v = await chain(x.id); assert.ok(sitekey.isLocked(v) && !v.includes(x.v)); assert.strictEqual(sitekey.unlock(keys, x.whose, v), x.v); assert.strictEqual(await link(x.id), old.includes(x) ? undefined : v); }
+    assert.deepStrictEqual([await Promise.all(plain.map(chain)), await right(), await chains(), (await pms.bare(q)).length], [words, [], n, 0], 'nothing else changed, and not one chain came or went');
+    assert.strictEqual((await pms.keptOf(conn, 'pmswebhook')).text, '{"secret":"whsec"}', 'and the server reads it as before'); await assert.rejects(q(`UPDATE mench.chains SET value = 'x' WHERE id = $1`, [conn]), /append-only/, 'the chains are guarded as before');
+    // a second start finds nothing to do; the database made anew from its chains holds the same
+    r = await once(pool, { bare: pms.bare, shut: pms.shut, log: x => lines.push(x) }); assert.deepStrictEqual([r.keys, r.twice, lines.length], [0, [], 1]); await q('SELECT mench.rebuild()'); assert.deepStrictEqual(await right(), []);
+    // what stands twice is counted and left
+    const at = '2024-05-01T10:00:00.123456Z'; for (const v of ['one', 'one', 'another']) await add(ann, ID.INCLUDE, { ui: guesty, uo: ann, v, time: at }); r = await once(pool, { bare: pms.bare, shut: pms.shut, log: x => lines.push(x) });
+    assert.deepStrictEqual([r.twice, lines[1], await chains()], [[{ type: String(ID.INCLUDE), n: 1 }], 'standing twice, word for word, and left: 1 of type ' + ID.INCLUDE, n + 3]); console.log('once: what connections hold is locked, and what stands twice is counted: all passed');
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }
 if (process.env.MENCH_TEST_PG) whole(process.env.MENCH_TEST_PG).catch(e => { console.error(e); process.exitCode = 1; }); else console.log('once: name a scratch database in MENCH_TEST_PG to run this test');

@@ -1,10 +1,7 @@
 // AI apps: a member's own connection to an AI, and the answers it gives on the ledger.
 //
-// The AI apps are the entities the ledger lists under @AIApps. A member follows one like any entity. A member who also gives
-// it an API key of their own has a connected follow: the Follow link carries the key as its value, a private value of that
-// member's key, so the ledger holds it and nobody reads it. With no value the link is a plain follow again.
-//
-//   Follow   entity_in = the AI app, entity_out = the member, value = { k: the key, m: the model chosen }, a private value
+// The AI apps are the entities the ledger lists under @AIApps. A member connects one with an API key of their own: a connection is an entity
+// that stands under the app, and what it holds of its key lies locked (apps/3900164.aimodels.js, sitekey.js). Following an app is a thing apart.
 //
 // When a member publishes an intent that references an AI app they are connected to (or one exact model of it, by the entity
 // that stands for that model), the server asks that AI with the member's key. The AI is shown the intent as it reads, the
@@ -103,7 +100,7 @@ const cutGroups = (rows, now = Date.now()) => {
 };
 const HOUR = require('./numbers')({ answers: 'AIAnswersAnHour', talks: 'AssistantAnswersAnHour' }), { numberOf } = require('./numbers');
 const typeOf = ext => ext ? 'image/' + String(ext).toLowerCase().replace(/^jpg$/, 'jpeg') : '';      // a kind of picture by the end of its file's name
-module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, bodies = async rows => new Map(rows.map(r => [String(r.id), r.body])), files: filesIn = async () => new Map(), openBody = async row => row.body, acts = null, works = {}, pms = null, freeHandle, webPages = null, scores = null, admins = () => [], log = () => {}, alert = null, answered = null, writePool = null, home = () => ({ id: 1 }), tell = null, claims = null }) => {      // context: what an intent brings with it, and what an answer is told (context.js); bodies, files: the words of many intents as one member reads them, and what each of them shows; webPages: the pages of the web as entities (webpages.js); alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
+module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, bodies = async rows => new Map(rows.map(r => [String(r.id), r.body])), files: filesIn = async () => new Map(), openBody = async row => row.body, acts = null, works = {}, pms = null, freeHandle, webPages = null, scores = null, admins = () => [], log = () => {}, alert = null, answered = null, writePool = null, home = () => ({ id: 1 }), tell = null, claims = null }) => {      // context: what an intent brings with it, and what an answer is told (context.js); bodies, files: the words of many intents as one member reads them, and what each of them shows; webPages: the pages of the web as entities (webpages.js); alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
   const { Say, Refuse } = pub;
   // AI Features (apps/3895805.js): what a member's connected AI does for them by itself, each an entity under @AIFeatures that says
   // of the member who does it for them, or @AIFeatureOff
@@ -357,7 +354,7 @@ module.exports = ({ pool, q, pub, things = null, LIMITS, OPEN, GRANTED = () => '
   // a member's connections to AI models: made, tried, shared with a space, ended (Connectors)
   const { offered, latest, add, connections, held, spacesAmong, spacesFor, sharedFor, shares, share, billedOf, peopleLines, payerOf, stopMemo, stoppedFor,
     state, tryIt, stateOf, write, connect, models, setModel, disconnect, plainId, twinAmong, routeFollows, offeredBy, PLAIN, iconOf, icons, modelsAmong,
-    broughtBy, titleOf, twinOf, modelEntity } = require('./apps/3900164.aimodels')({ q, log, home, pool, freeHandle, readers, filesAmong, pub, versions, apps, writersOf, features, last, fields: (...a) => fields(...a), costNow, failedAt,
+    broughtBy, titleOf, twinOf, modelEntity } = require('./apps/3900164.aimodels')({ q, log, home, pool, keys, freeHandle, readers, filesAmong, pub, versions, apps, writersOf, features, last, fields: (...a) => fields(...a), costNow, failedAt,
     tries, defaultSays, listedOn, retired, treeOf: (...a) => treeOf(...a), talk: { read: (...a) => talk.read(...a) } });
   // the models a maker lists, and the new ones among them (All Models)
   const { arrange, newOnes, nameOf, listOf, settle, discover, marks } = require('./apps/3895802.find')({ q, log, pub, retired, listedOn, apps, fields: (...a) => fields(...a), write, iconOf, twinAmong, PLAIN, tryIt, held, last });

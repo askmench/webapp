@@ -1,7 +1,8 @@
 // The site key, and the plain forms of an email and a phone number.
 //
-// Nothing on the ledger is encrypted: every value is written as it reads, and the database is kept private to whoever runs
-// it. One secret is left, and it protects one kind of value on the ledger only, a member's credentials (the vault, below):
+// What is on the ledger is written as it reads, and the database is kept private to whoever runs it. Two kinds of value are the exception, and lie
+// locked: what a connection holds of the service it is to (`connections`, below), and the credentials a member keeps (apps/5840354.keep.js), locked in
+// their own browser with a key only they have. One secret is behind the first:
 //
 //   the site key   32 random bytes, in the setting MENCH_SITE_KEY: in base64 (44 characters), or in hex (64 characters,
 //                  with or without the 0x or \x a database tool puts in front of a bytea). From it come:
@@ -10,14 +11,15 @@
 //                  finds that record again; and the mark by which a member is found from an email or an API key
 //     files        the key of a file of a limited intent: the file store is a public bucket, so such a file is kept there
 //                  encrypted and handed only to a reader who may open the intent (media.js)
-//     vault        the key of the credentials a member keeps (apps/5840354.js): each is locked before it is
-//                  written, so a copy of the database without this key opens none of them
+//     connections  the lock of what a connection holds: its keys, its passwords and its tokens (lock and unlock below), so a copy of
+//                  the database without this key opens none of them
+//     vault        the lock a member's credentials had before they made one of their own (apps/5840354.js)
 //     copies       the key of the copies of the ledger that are kept in the file store every night (copies.js)
 //     phones       what the messages to members' phones and computers are signed with (apps/3541686.phone.js)
 //
 // It lives outside the database, in the host's settings, where no change to the database can lose it and no copy of the
-// database (a backup, a fork) carries it. Another key would sign every member out, stop every API key, lock the files of
-// limited intents and make an import write every record a second time.
+// database (a backup, a fork) carries it. Another key would sign every member out, stop every API key, open no connection any more,
+// lock the files of limited intents and make an import write every record a second time.
 //
 // Whoever runs the site keeps a copy of the key somewhere safe (a password manager): lost, it cannot be made again.
 'use strict';
@@ -41,7 +43,7 @@ const phone = s => {
 //   temporary  MENCH_DEV on a computer of one's own: with no key set, a key for this run only (sign-ins end when it stops)
 //   log        where it says what it did
 // On a ledger that has members a missing key is a lost key, and a new one never quietly takes its place.
-const LOST = 'The site key is missing on a ledger that has members: MENCH_SITE_KEY is not set. A new key is not made: it would sign every member out, stop every API key, lock the files of limited intents and make an import write every record a second time. Set MENCH_SITE_KEY to the key this site had (from the copy you kept), or, to start over on purpose, MENCH_NEW_SITE_KEY=yes with a new one.';
+const LOST = 'The site key is missing on a ledger that has members: MENCH_SITE_KEY is not set. A new key is not made: it would sign every member out, stop every API key and every connection, lock the files of limited intents and make an import write every record a second time. Set MENCH_SITE_KEY to the key this site had (from the copy you kept), or, to start over on purpose, MENCH_NEW_SITE_KEY=yes with a new one.';
 const NONE = 'There is no site key. Make one (openssl rand -base64 32), keep a copy somewhere safe, and set it as MENCH_SITE_KEY.';
 function decode(given) {
   const t = String(given).trim(), hex = /^(?:0x|\\x)?([0-9a-fA-F]{64})$/.exec(t);      // as DataGrip or psql shows a bytea: 0xFB09… or \xfb09…
@@ -49,7 +51,7 @@ function decode(given) {
   if (b.length !== 32) throw new Error('MENCH_SITE_KEY is not a site key: it has to be 32 bytes, in base64 (44 characters, as openssl rand -base64 32 makes them) or in hex (64 characters).');
   return b;
 }
-const keysOf = root => ({ root, index: derive(root, 'index'), session: derive(root, 'session'), files: derive(root, 'files'), copies: derive(root, 'copies'), phones: derive(root, 'phones') });
+const keysOf = root => ({ root, index: derive(root, 'index'), session: derive(root, 'session'), files: derive(root, 'files'), copies: derive(root, 'copies'), phones: derive(root, 'phones'), connections: derive(root, 'connections') });
 async function open({ given, mayMake = async () => true, temporary = false, log = () => {} } = {}) {
   if (given) return keysOf(decode(given));
   if (!(await mayMake())) throw new Error(LOST);
@@ -63,10 +65,22 @@ async function open({ given, mayMake = async () => true, temporary = false, log 
 // mark of an API key. It says "the same value" and nothing else; the value itself is on the ledger as it reads.
 const blind = (keys, field, text) => (crypto.createHmac('sha256', keys.index).update(field + ':' + text).digest().readBigUInt64BE(0) & 0x7fffffffffffffffn).toString();
 
+/* ---------- what a connection holds ---------- */
+// What a member gave to connect a service, and what that service gave for it: locked before it is written (AES-256-GCM), with the connection's own number in
+// the lock, so that it opens for that connection alone. Read back, it is a text, as it was; null where this key does not open it. One without a lock is read as it stands.
+const LOCKED = 'k1.', whose = conn => Buffer.from('connection:' + Number(conn));
+const lock = (keys, conn, text) => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', keys.connections, iv).setAAD(whose(conn)), body = Buffer.concat([c.update(String(text), 'utf8'), c.final()]); return LOCKED + Buffer.concat([iv, c.getAuthTag(), body]).toString('base64'); };
+const isLocked = value => String(value ?? '').startsWith(LOCKED);
+const unlock = (keys, conn, value) => {
+  if (!isLocked(value)) return String(value ?? '');
+  try { const raw = Buffer.from(String(value).slice(LOCKED.length), 'base64'), d = crypto.createDecipheriv('aes-256-gcm', keys.connections, raw.subarray(0, 12)).setAAD(whose(conn)).setAuthTag(raw.subarray(12, 28)); return Buffer.concat([d.update(raw.subarray(28)), d.final()]).toString('utf8'); }
+  catch (e) { return null; }
+};
+
 /* ---------- the file of a limited intent ---------- */
 // Named by a keyed fingerprint of its hash, so its name says nothing about the file, and encrypted under a key made from the
 // site key and that name. AES-256-CTR, so any part of a video opens on its own when a player asks for it.
 const fileName = (keys, sha) => crypto.createHmac('sha256', keys.index).update('file:' + sha).digest('hex');
 const fileKey = (keys, name) => derive(Buffer.concat([keys.files, Buffer.from(String(name))]), 'file');
 
-module.exports = { email, phone, open, blind, fileName, fileKey };
+module.exports = { email, phone, open, blind, LOCKED, lock, unlock, isLocked, fileName, fileKey };

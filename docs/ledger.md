@@ -304,7 +304,12 @@ An entity in a list carries its counts as an intent does: followers, following a
 
 ## Private values
 
-Nothing on the ledger is encrypted. The ledger is not published: the database stays private to whoever runs it, so every value is written as it reads, and entities and intents are indexed and searched in one way. What is nobody else's to see stays private because the server never shows it:
+The ledger is not published: the database stays private to whoever runs it, so a value is written as it reads, and entities and intents are indexed and searched in one way. What is nobody else's to see stays private because the server never shows it. Two kinds of value lie locked besides, so that a copy of the database alone opens none of them:
+
+- **What a connection holds of its service**: the keys, passwords and other answers it was made with, its token, and the secret its service signs its calls with. Each is locked as it is written and opened as it is used (`lock` and `unlock` in `sitekey.js`: AES-256-GCM, under a key made from the site key, for that connection alone). The value then begins with `k1.`. The test case `@TestNothingSealed` counts what a connection holds and does not lie locked, on any chain.
+- **The credentials a member keeps**, locked in their own browser with a key only they have (`apps/5840354.md`). The site key does not open them.
+
+And this is how the rest stays private:
 
 - **The fields whose values are private** are the entities under `@PrivateValues`: a PMS's credentials and what a connection keeps on itself, a member's API keys and drafts, and (in the code) every field and kind of the model an import writes into. A member's email and phone, and a key on a Follow of an AI app, are kept the same way. A value under one of them is never shown in a list, the history or a download; the code that needs it reads it for the member it belongs to.
 - **A limited intent** is given only to its author and the members its limits name: its words, the values of its links and its files. Whoever may take `@MayOpenLimitedIntents` (an administrator, or who was given it) and opens a page of the site, signed in there, reads it too (`readFor` in `server.js`); a key, a loop and an AI that works for them open only what they may read as a member, and no list fetches it for them. Its hashtag is made at random. A search finds its words only for a reader who may read it.

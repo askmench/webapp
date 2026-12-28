@@ -78,7 +78,7 @@ const { PmsError } = require('./43017');
 const M = require('./3900164.pmsmodel');
 const crypto = require('crypto');
 const N = Number;
-const { INCLUDE, VOID, ENTITY, FOLLOW, NEXT, CHOOSE, MENTION } = require('../ids');
+const ID = require('../ids'), { INCLUDE, VOID, ENTITY, FOLLOW, NEXT, CHOOSE, MENTION } = ID;
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests', 'ConnectorApproved', 'ConnectorDeclined', 'Workspaces', 'PMSCallsWaiting'];
 const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');      // a name a PMS goes by, brought to its letters: how a pricing tool's word for a PMS meets the ledger's
@@ -248,9 +248,18 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // A site as the page names it: its entity's handle, name and cover, and the address it answers at.
   // As the ledger names it, with the address the ledger gives it; the site a request came in on stands in when the ledger has no such site.
   const siteSaid = async (id, known) => { const s = (await siteOf(id).catch(() => null)) || (known && N(known.id) === id ? known : null); return s ? { handle: s.handle || '', name: s.name || s.handle || '', cover: s.cover || '', host: s.host || '' } : { handle: '', name: Sx('SayAnotherSite12vb', "another {site}"), cover: '', host: '' }; };
-  const openOf = async (run, conn, field) => {                // the latest value a connection holds under a field. Null when there is none
-    const [l] = await mench.links(run, { entity_in: field, entity_out: conn.id, type: INCLUDE, alone: true, value: mench.SOME }, 'id, value', 'id + 0 DESC', 1);
-    return l ? { link: N(l.id), text: l.value } : null;
+  // What a connection holds of its service (what was typed, its token, what the calls of the service are signed with) is locked before it is written, and opened as it is used
+  const shut = async (conn, text) => sitekey.lock(await keys(), conn, text), opened = async (conn, value) => sitekey.unlock(await keys(), conn, value);
+  // Of all that connections ever held of their services, on any chain, what lies there as it reads: [{ id, whose, value }]. Whatever ever stood under @PMSCredentials is asked for, the secret of
+  // their calls, the four fields a site's own services had before there were connections, and the follows of AI models that held a key then (whose value is a list of them, each `k`)
+  const BEFORE = [ID.OLD_TWILIO_TOKEN, ID.OLD_TWILIO_SID, ID.OLD_PAYPAL_SECRET, ID.OLD_PAYPAL_ID];
+  const bare = async run => { const at = await ids(), asked = at.pmscredentials ? (await mench.chains(run, { entity_in: at.pmscredentials, type: INCLUDE, entity_out: mench.SOME }, 'DISTINCT entity_out AS id')).map(r => N(r.id)) : [];
+    const open = { value: { unlike: sitekey.LOCKED + '%', over: '' }, entity_out: mench.SOME }, what = 'id, entity_out AS whose, value';
+    return [...await mench.chains(run, { ...open, type: INCLUDE, entity_in: [...asked, at.pmsaccesstoken, at.pmswebhook].filter(Boolean), if: `EXISTS (SELECT 1 FROM mench.chains x WHERE x.entity_in = :list AND x.entity_out = c.entity_out AND x.type = :include)`, given: { list: at.pmsconnections || 0, include: INCLUDE } }, what),
+      ...await mench.chains(run, { ...open, entity_in: BEFORE, type: { not: [FOLLOW] } }, what), ...await mench.chains(run, { ...open, type: FOLLOW, if: `c.value LIKE '%"k":"%'` }, what)]; };
+  const openOf = async (run, conn, field) => {                // the latest value a connection holds under a field. Null when there is none, or none that opens
+    const [l] = await mench.links(run, { entity_in: field, entity_out: conn.id, type: INCLUDE, alone: true, value: mench.SOME }, 'id, value', 'id + 0 DESC', 1), text = l ? await opened(conn.id, l.value) : null;
+    return text === null ? null : { link: N(l.id), text };
   };
 
   async function write(work) {
@@ -526,9 +535,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         WHERE a.entity_in = $1 AND a.num = $2 AND a.type = $4 AND ${LIVE('a')} AND EXISTS (SELECT 1 FROM mench.links l WHERE l.entity_in = $5 AND l.entity_out = c.id AND l.type = $4 AND ${LIVE('l')}) LIMIT 1`, [at.pmsaccount, blind, me.id, INCLUDE, at.pmsconnections]);
       if (had) throw new Say(Sx('SayThisAccountIsAlreadyConnectedAs794r', "This {} account is already connected, as {}", pms.name, await onSite(had, site)));
       const { id, handle } = await seat(run, site, me, at, pms, name, company, on);
-      for (const a of pms.asks) if (creds[a.key] !== undefined) await add(run, site, me.id, INCLUDE, { entity_in: a.id, entity_out: id, value: creds[a.key] });      // an answer that may be left empty is kept only where it was given
+      for (const a of pms.asks) if (creds[a.key] !== undefined) await add(run, site, me.id, INCLUDE, { entity_in: a.id, entity_out: id, value: await shut(id, creds[a.key]) });      // an answer that may be left empty is kept only where it was given
       // a service that takes the key itself on every request gives no token: its key is not kept a second time
-      if (!pms.adapter.keyed) await add(run, site, me.id, INCLUDE, { entity_in: at.pmsaccesstoken, entity_out: id, value: (JSON.stringify({ t: token.token, u: token.until })) });
+      if (!pms.adapter.keyed) await add(run, site, me.id, INCLUDE, { entity_in: at.pmsaccesstoken, entity_out: id, value: await shut(id, JSON.stringify({ t: token.token, u: token.until })) });
       await add(run, site, me.id, INCLUDE, { entity_in: at.pmsaccount, entity_out: id, num: blind, value: (account.id + '\n' + oneLine(account.name, 120)) });
       await setPerms(run, site, me.id, at, id, on ? await permsOf(at, on, run) : new Map(), given);
       if (goesBack(pms.adapter, creds)) await add(run, site, me.id, INCLUDE, { entity_in: at.pmshowfarback, entity_out: id, num: days });
@@ -582,7 +591,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       // (an app signed in to at its maker may open several accounts with one client ID and secret, a mailbox each: there, the account the sign-in opens is what must not be connected twice, and oauthBack looks at that)
       if (had && !(pms.adapter && pms.adapter.signin)) throw new Say(Sx('SayTheseCredentialsAreAlreadyConnectedAs9wbk', "These {} {credentials} are already connected, as {}", pms.name, await onSite(had, site)));
       const { id, handle } = await seat(run, site, me, at, pms, name, company, on);
-      for (const a of pms.asks) if (creds[a.key] !== undefined) await add(run, site, me.id, INCLUDE, { entity_in: a.id, entity_out: id, num: a === first ? blind : null, value: creds[a.key] });
+      for (const a of pms.asks) if (creds[a.key] !== undefined) await add(run, site, me.id, INCLUDE, { entity_in: a.id, entity_out: id, num: a === first ? blind : null, value: await shut(id, creds[a.key]) });
       if (more) await more(run, id);
       return { id, handle };
     });
@@ -617,7 +626,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       const text = [Sx('SayApproveTheConnectorFor61br', "Approve the {connector} for {}?", pms.name), '',
         Sx('SayAskedForAsForItIsTheFirstRequestForAndNothin4gk9', "@{} asked for @{} as @{}, for @{}. It is the first request for {}, and nothing is read from it yet.", me.handle, pms.handle, kept.connection, company.handle, pms.name),
         ...(need ? [Sx('SayWhatTheyNeed9vbd', "What they need: {}", need)] : []),
-        gave.length ? Sx('SayWhatTheyEnteredKeptAsPrivateValuesOnTheConne4yh4', "What they entered: {} (kept as {private values} on the {connection}).", gave.join(', ')) : Sx('SayTheyEnteredNothingToConnectWithYet6hlz', "They entered nothing to connect with yet."),
+        gave.length ? Sx('SayWhatTheyEnteredKeptLockedOnTheConnection5u7y', "What they entered: {} (kept locked on the {connection}).", gave.join(', ')) : Sx('SayTheyEnteredNothingToConnectWithYet6hlz', "They entered nothing to connect with yet."),
         ...(left.length ? [Sx('SayLeftEmpty3g4w', "Left empty: {}.", left.join(', '))] : []),
         Sx('SayChooseYesToHaveItsConnectorBuiltSoThatThisCo1ldk', "Choose {Yes} to have its {connector} built, so that this {connection} and the next ones start working. Choose {No} to decline it."), '',
         '@' + list.handle, ...people.map(p => '_@' + p.handle), '@DueDate ' + dayFor(body.day)].join('\n');
@@ -702,7 +711,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   const inWords = async work => { try { return await work(); } catch (e) { if (e instanceof PmsError) throw new Say(e.message); throw e; } };
   const beginAt = async (pms, creds, more) => (pms.adapter.signin.begin ? inWords(async () => pms.adapter.signin.begin(creds, { ...more, redirect: returnTo(), client: await clientOfSite() })) : null);
   const heldOf = async (at, conn) => { const v = await openOf(q, conn, at.pmsaccesstoken); try { return v ? JSON.parse(v.text) : null; } catch (e) { return null; } };
-  const holds = async (run, site, by, at, connId, value) => { for (const l of await mench.links(run, { entity_in: at.pmsaccesstoken, entity_out: connId, type: INCLUDE, alone: true }, 'id', 'id')) await add(run, site, by, VOID, { voids: N(l.id) }); await add(run, site, by, INCLUDE, { entity_in: at.pmsaccesstoken, entity_out: connId, value: JSON.stringify(value) }); };
+  const holds = async (run, site, by, at, connId, value) => { for (const l of await mench.links(run, { entity_in: at.pmsaccesstoken, entity_out: connId, type: INCLUDE, alone: true }, 'id', 'id')) await add(run, site, by, VOID, { voids: N(l.id) }); await add(run, site, by, INCLUDE, { entity_in: at.pmsaccesstoken, entity_out: connId, value: await shut(connId, JSON.stringify(value)) }); };
   const sentTo = async (site, me, at, connId, begun, state, held = null) => { const to = await inWords(() => begun.url(state)); if (to.waits || held) await write(run => holds(run, site, me.id, at, connId, { ...(held || {}), w: to.waits || begun.waits })); return to.url || to; };
   async function signinStart(site, me, at, pms, name, creds, company, body, want = new Map(), on = null, door = undefined) {
     const wrong = pms.adapter.looksRight(creds);
@@ -764,11 +773,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
           AND EXISTS (SELECT 1 FROM mench.links l WHERE l.entity_in = $5 AND l.entity_out = c.id AND l.type = $4 AND ${LIVE('l')}) LIMIT 1`, [at.pmsaccount, blind, me.id, INCLUDE, at.pmsconnections, conn.id]);
         if (dup) throw new Say(Sx('SayThisAccountIsAlreadyConnectedAs31k8', "This {} account is already connected, as @{}", conn.pms.name, dup.handle));
         for (const l of await mench.links(run, { entity_in: [at.pmsaccesstoken, at.pmsaccount], entity_out: conn.id, type: INCLUDE, alone: true }, 'id', 'id')) await add(run, own, me.id, VOID, { voids: N(l.id) });
-        await add(run, own, me.id, INCLUDE, { entity_in: at.pmsaccesstoken, entity_out: conn.id, value: (JSON.stringify({ t: got.token, u: got.until, r: refresh, ...(got.keep ? { s: got.keep } : {}) })) });
+        await add(run, own, me.id, INCLUDE, { entity_in: at.pmsaccesstoken, entity_out: conn.id, value: await shut(conn.id, JSON.stringify({ t: got.token, u: got.until, r: refresh, ...(got.keep ? { s: got.keep } : {}) })) });
         await add(run, own, me.id, INCLUDE, { entity_in: at.pmsaccount, entity_out: conn.id, num: blind, value: (account.id + '\n' + oneLine(account.name, 120)) });
         // new mail comes by itself from now on: asked for once a minute. Switched off and on again from the connection's line
         if (adapter.poll && at.pmswebhook && !(await mench.links(run, { entity_in: at.pmswebhook, entity_out: conn.id, type: INCLUDE, alone: true }, '1', '', 1)).length)
-          await add(run, own, me.id, INCLUDE, { entity_in: at.pmswebhook, entity_out: conn.id, value: (JSON.stringify({ poll: true })) });
+          await add(run, own, me.id, INCLUDE, { entity_in: at.pmswebhook, entity_out: conn.id, value: await shut(conn.id, JSON.stringify({ poll: true })) });
       });
     } catch (e) { if (e instanceof Say) return back(false, e.message, conn); throw e; }
     accounts.delete(conn.id); moved();
@@ -834,14 +843,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const work = (async () => {
       const had = conn.pms.adapter.keyed && !conn.pms.adapter.signin ? null : await heldOf(at, conn);
       if (conn.pms.adapter.keyed && !(had && had.s)) {         // the key itself is what the service takes: read from where it is kept each time, and kept nowhere else (a server that was signed in to has a token, kept and renewed as any)
-        const creds = {};
-        for (const a of conn.pms.asks) { const v = await openOf(q, conn, a.id); if (!v) { if (a.optional) continue; throw new Say(Sx('SayThisConnectionsCredentialsCanNoLongerBeOpene3v57', "This {connection}'s {credentials} can no longer be opened. Remove it and connect again")); } creds[a.key] = v.text; }
-        return (await conn.pms.adapter.issue(creds)).token;
+        return (await conn.pms.adapter.issue(await credsOf(conn))).token;
       }
       if (!fresh && had && had.t && N(had.u) > now()) return String(had.t);
-      const creds = {};
-      for (const a of conn.pms.asks) { const v = await openOf(q, conn, a.id); if (!v) { if (a.optional) continue; throw new Say(Sx('SayThisConnectionsCredentialsCanNoLongerBeOpene3v57', "This {connection}'s {credentials} can no longer be opened. Remove it and connect again")); } creds[a.key] = v.text; }
-      let got; try { got = await conn.pms.adapter.issue(creds, had); } catch (e) { if (e instanceof PmsError) throw new Say(e.message); throw e; }
+      const creds = await credsOf(conn); let got; try { got = await conn.pms.adapter.issue(creds, had); } catch (e) { if (e instanceof PmsError) throw new Say(e.message); throw e; }
       const renews = got.refresh || (had && had.r) || '';      // a sign-in at the app's maker is renewed with a token of its own, kept beside the one that reads
       await write(run => holds(run, site, me.id, at, conn.id, { t: got.token, u: got.until, ...(renews ? { r: renews } : {}), ...(got.keep ? { s: got.keep } : {}), ...(had && had.w ? { w: had.w } : {}) }));
       log('[pms] a new token for connection ' + conn.id);
@@ -2174,7 +2179,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       if (!at.pmswebhook) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
       if (me.viaKey) throw new Refuse(Sx('SayLiveUpdatesAreSwitchedByAMemberSignedInOnThe4vdz', "Live updates are switched by {a member} signed in on the {site}"));
       const had = await openOf(q, conn, at.pmswebhook), on = body.on !== false;
-      if (on && !had) await write(async run => { await add(run, own, me.id, INCLUDE, { entity_in: at.pmswebhook, entity_out: conn.id, value: (JSON.stringify({ poll: true })) }); });
+      if (on && !had) await write(async run => { await add(run, own, me.id, INCLUDE, { entity_in: at.pmswebhook, entity_out: conn.id, value: await shut(conn.id, JSON.stringify({ poll: true })) }); });
       if (!on && had) await write(run => add(run, own, me.id, VOID, { voids: had.link }));
       if (on !== !!had) { moved(); log('[pms] member ' + me.id + ' switched live updates ' + (on ? 'on' : 'off') + ' for connection ' + conn.id); }
       return { ok: true, connection: conn.handle, live: on };
@@ -2196,7 +2201,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const token = crypto.randomBytes(24).toString('hex');
     let got; try { got = await hk.on(client, hookBase + '/api/pms/hook/' + token); } catch (e) { if (e instanceof PmsError) throw said(e); throw e; }
     await write(async run => { const k = await keys();
-      await add(run, own, me.id, INCLUDE, { entity_in: at.pmswebhook, entity_out: conn.id, num: sitekey.blind(k, at.pmswebhook, token), value: (JSON.stringify({ id: got.id, secret: got.secret, token, ev: crypto.createHash('sha256').update(hk.events.join(' ')).digest('hex').slice(0, 12) })) }); });
+      await add(run, own, me.id, INCLUDE, { entity_in: at.pmswebhook, entity_out: conn.id, num: sitekey.blind(k, at.pmswebhook, token), value: await shut(conn.id, JSON.stringify({ id: got.id, secret: got.secret, token, ev: crypto.createHash('sha256').update(hk.events.join(' ')).digest('hex').slice(0, 12) })) }); });
     moved();
     log('[pms] member ' + me.id + ' switched live updates on for connection ' + conn.id + ': @' + conn.pms.handle + ' calls for ' + hk.events.length + ' kinds of change');
     return { ok: true, connection: conn.handle, live: true };
@@ -2208,7 +2213,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const at = await ids(); let n = 0;
     if (!at.pmswebhook || !at.pmsconnections) return 0;
     for (const l of await mench.links(q, { entity_in: at.pmswebhook, type: INCLUDE, num: mench.SOME, value: mench.SOME, alone: true }, 'l.id, l.entity_out AS conn, l.num, l.value', 'l.id')) {
-      let j = null; try { j = JSON.parse(l.value); } catch (e) { j = null; }
+      let j = null; try { j = JSON.parse(await opened(l.conn, l.value)); } catch (e) { j = null; }
       const conn = j && j.id && j.token ? await connById(at, l.conn) : null, hk = conn && conn.company && conn.pms && conn.pms.adapter && conn.pms.adapter.hooks;
       if (!hk || !hk.again) continue;
       const ev = crypto.createHash('sha256').update(hk.events.join(' ')).digest('hex').slice(0, 12);
@@ -2216,7 +2221,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       try {
         const client = await clientOf({ id: conn.site }, { id: conn.creator }, at, conn);
         if (!(await hk.again(client, j.id, hookBase + '/api/pms/hook/' + j.token))) { log('[pms] the calls of connection ' + conn.id + ' were left as they are: @' + conn.pms.handle + ' holds no such subscription for this address'); continue; }
-        await write(async run => { await add(run, { id: conn.site }, conn.creator, VOID, { voids: N(l.id) }); await add(run, { id: conn.site }, conn.creator, INCLUDE, { entity_in: at.pmswebhook, entity_out: conn.id, num: l.num, value: JSON.stringify({ ...j, ev }) }); });
+        await write(async run => { await add(run, { id: conn.site }, conn.creator, VOID, { voids: N(l.id) }); await add(run, { id: conn.site }, conn.creator, INCLUDE, { entity_in: at.pmswebhook, entity_out: conn.id, num: l.num, value: await shut(conn.id, JSON.stringify({ ...j, ev })) }); });
         moved(); n++;
         log('[pms] @' + conn.pms.handle + ' now calls connection ' + conn.id + ' for ' + hk.events.length + ' kinds of change, deletions among them');
       } catch (e) { log('[pms] the calls of connection ' + conn.id + ' were not widened: ' + String(e && e.message).slice(0, 160)); }
@@ -2230,7 +2235,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!at.pmswebhook || !/^[0-9a-f]{48}$/.test(String(token))) return 404;
     const k = await keys(), [l] = await mench.links(q, { entity_in: at.pmswebhook, num: sitekey.blind(k, at.pmswebhook, token), type: INCLUDE, alone: true }, 'l.entity_out AS conn, l.value', 'l.id DESC', 1);
     if (!l) return 404;
-    let j = null; try { j = JSON.parse(l.value); } catch (e) { j = null; }
+    let j = null; try { j = JSON.parse(sitekey.unlock(k, l.conn, l.value)); } catch (e) { j = null; }
     if (!j || j.token !== token) return 404;
     const conn = await connById(at, l.conn), hk = conn && conn.pms && conn.pms.adapter && conn.pms.adapter.hooks;
     if (!hk) return 404;
@@ -2653,7 +2658,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   const clientDocument = async () => { const c = await clientOfSite(); return { client_id: c.id, ...c.about }; };
   return { isPms, clientDocument, bringing: what => adapters.filter(a => a.kinds.some(k => k.born === what)).map(a => a.born), pictures: adapters.flatMap(a => a.pictures || []),      // (the hosts a connector made for pictures lends them from: an intent shows those at once)
     customFields, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, licensing, listingPages, reread, licenseFields, shareWith, onChange, catalog, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, pricesOf, marketOf, nightly, nights, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, overview, engine, signin, oauthBack, startedAt,
-    mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, holding, foundBy, busy, hookBase, note: note$, notesOf, notesFor, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
+    mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, bare, shut, holding, foundBy, busy, hookBase, note: note$, notesOf, notesFor, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;
 module.exports.LISTS = LISTS;

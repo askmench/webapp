@@ -136,7 +136,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `sharecard.js` how a site shows itself outside its own pages: what a pasted link says, and the site kept on a phone as an app.
 - `mail.js` who an email is from, and how it says it can be stopped.
 - `reach.js` who may still be written to, and what became of what was sent: emails stopped with one press, addresses that bounced or reported one as spam, phones that answered STOP, sign-in texts that did not arrive. Every email to a member but a sign-in code goes out through `writeTo` in `server.js`, which asks it first.
-- `sitekey.js` the site key (`MENCH_SITE_KEY`): sessions, sign-in codes, fingerprints.
+- `sitekey.js` the site key (`MENCH_SITE_KEY`): sessions, sign-in codes, fingerprints, and the lock of what a connection holds of its service (`lock`, `unlock`).
 - `applayer.js` the app layer: which app the work now running belongs to, stamped on every chain it writes.
 - `claims.js` what one server is doing that no other may do meanwhile.
 - `numbers.js` every number the site decides by (how often, how many, how long, how large), read from the ledger: `const MOST = require('./numbers')({ title: 'CharactersInTheTitleOfAnAnswer' })`. See "Adding a number that decides".
@@ -598,7 +598,7 @@ live database.
 
 - **Never commit a secret**: a key, a token, a password, a database address. This repository is public. The server has
   two settings, `DATABASE_URL` and `MENCH_SITE_KEY`, and both live only with the host. Every other credential is a
-  connection a member made, kept on the ledger as a private value.
+  connection a member made, kept on the ledger and locked under the site key (`lock` in `sitekey.js`).
 - **Never write to the ledger except through `mench.append()`** (`ledger.js` does it: `write`, `writeAll`, `takeBack`), and never `UPDATE` or `DELETE` a chain. To blank what one says is `mench.takedown()`, for whoever it is about alone.
 - **Never change or delete the site key.** It signs every session and opens every private value.
 - **Never print a private value** (a credential, a sign-in code, a member's email or phone) in a log, a test or a commit.

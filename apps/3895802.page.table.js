@@ -40,7 +40,7 @@
     if (mk) { am.maker = mk.dataset.ammaker; return amDraw(); }
     if (key) {
       const on = am.data && am.data.sources.aa.connected;
-      return dialog(W('ArtificialAnalysis'), pic('ArtificialAnalysis', 'key'), '<p class="hint">' + Hx('SayTheIntelligenceIndexCostPerTaskLatencyAndSpe7wl4', "The {Intelligence Index}, cost per {task}, latency and speed come from {Artificial Analysis}'s free API. Make a key in their Insights Platform and paste it here. It is kept on the {ledger} as {a private value}, never shown again, and used once a day by the {loop} that adds new {models}.") + '</p>'
+      return dialog(W('ArtificialAnalysis'), pic('ArtificialAnalysis', 'key'), '<p class="hint">' + Hx('SayTheIntelligenceIndexCostPerTaskLatencyAndSpe9s9i', "The {Intelligence Index}, cost per {task}, latency and speed come from {Artificial Analysis}'s free API. Make a key in their Insights Platform and paste it here. It is kept locked, never shown again, and used once a day by the {loop} that adds new {models}.") + '</p>'
         + fl('amk', Tx('SayAPIKey67x3', "API key"), '<input class="field" id="amk" name="key" type="password" autocomplete="off" spellcheck="false" required>')
         + (on ? '<p><button type="button" class="u bad" data-amkeyrm>' + Hx('SayRemoveTheConnectedKey', "Remove the connected key") + '</button></p>' : '') + dlgEnd(Tx('SayConnect', "Connect")), { amkeyform: '1' });
     }

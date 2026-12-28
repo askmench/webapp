@@ -56,7 +56,7 @@ function world(over = {}) {
       return page();
     },
     keys: async () => ({ root: Buffer.alloc(32, 1) }), limits: [43513], room: () => ({ total: 4, idle: 3, waiting: 0, most: 8 }),
-    sealedLeft: async () => 0, keyKept: () => 'setting', privates: async () => ({ id: 3600001, fields: 41 }),
+    bareKeys: async () => 0, keyKept: () => 'setting', privates: async () => ({ id: 3600001, fields: 41 }),
     words: () => ({ want: 1087, held: 1087, lists: 47 }), icons: async () => ({ want: 57, missing: [] }), names: async () => ({ want: 240, missing: [], terms: 90, bare: [] }), types: async () => ({ want: 30, missing: [], loose: [] }),
     menuNumbers: async () => ({ counts: 53, unknown: [], silent: [] }), menu: async () => [{ says: {} }, { says: { profile: true } }, { says: { button: true } }, { says: { button: true, visitor: true } }],
     importer: async () => ({ ready: true, lacks: [], connections: 2, running: 0, troubled: [], looked: t - 60000, every: 300000 }),
@@ -133,8 +133,8 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     await fails(copy({ caches: { at: new Date(T).toISOString(), rows: [], open: ['SLetter', 'SPlan'] } }), 'TestClosedStays', /for is gone.*: #SLetter, #SPlan$/);
     await fails({ numbers: async () => ({ asked: 466, held: 465, lost: ['IntentsAnHour'], missing: [] }) }, 'TestNumbersThatDecide', /^@IntentsAnHour has no number on its list/);
     for (const over of [copy(null, false), copy(null)]) { const r = await health(world(over).x).run(); assert.ok(caseOf(r, 'TestChainCopied').ok && caseOf(r, 'TestChainCaches').ok); }
-    await fails({ sealedLeft: async () => 3 }, 'TestNothingSealed', /3 member keys are still kept: something written before 10 December is still encrypted/);
-    await fails({ sealedLeft: async () => 1 }, 'TestNothingSealed', /^1 member key is still kept/);
+    await fails({ bareKeys: async () => 3 }, 'TestNothingSealed', /^3 keys and tokens of connections are not locked$/);
+    await fails({ bareKeys: async () => 1 }, 'TestNothingSealed', /^1 key or token of a connection is not locked$/);
     await fails({ keys: async () => null }, 'TestSiteKeyReady', /could not be read: the setting MENCH_SITE_KEY holds none/);
     await fails({ privates: async () => ({ id: 0, fields: 0 }) }, 'TestPrivateListed', /@PrivateValues is not on the ledger yet/);
     await fails({ room: () => ({ total: 8, idle: 0, waiting: 3, most: 8 }) }, 'TestDatabaseRoom', /3 pages are waiting for a connection: all 8 are taken/);
@@ -186,7 +186,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
 
   await test('private values: nothing encrypted is left, the site key is read, and what stays private is listed', async () => {
     const r = await health(world().x).run();
-    assert.ok(/Nothing on the ledger is encrypted/.test(caseOf(r, 'TestNothingSealed').says));
+    assert.ok(/lies locked, older ones too/.test(caseOf(r, 'TestNothingSealed').says));
     assert.ok(/Read from the setting MENCH_SITE_KEY and kept nowhere in the database/.test(caseOf(await health(world({ keyKept: async () => 'setting' }).x).run(), 'TestSiteKeyReady').says));
     assert.ok(/A key for this run only/.test(caseOf(await health(world({ keyKept: async () => 'run' }).x).run(), 'TestSiteKeyReady').says));
     assert.ok(/@PrivateValues lists 41 fields/.test(caseOf(r, 'TestPrivateListed').says));
@@ -246,7 +246,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
   });
 
   await test('a case that does not come back, or breaks, fails by itself and stops nothing else', async () => {
-    const { x } = world({ sealedLeft: () => new Promise(() => {}), icons: async () => { throw new Error('relation "mench.entities" does not exist'); } });
+    const { x } = world({ bareKeys: () => new Promise(() => {}), icons: async () => { throw new Error('relation "mench.entities" does not exist'); } });
     const r = await health(x, { each: 60 }).run();
     assert.ok(/did not come back within/.test(caseOf(r, 'TestNothingSealed').says) && !caseOf(r, 'TestNothingSealed').ok);
     assert.ok(/The check itself failed: relation "mench.entities" does not exist/.test(caseOf(r, 'TestIconsHeld').says));

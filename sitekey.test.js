@@ -56,5 +56,13 @@ const b64 = b => b.toString('base64');
     assert.strictEqual(sitekey.fileKey(k, name).length, 32);
     assert.ok(!sitekey.fileKey(k, name).equals(sitekey.fileKey(k, sitekey.fileName(k, 'b'.repeat(64)))));
   });
+  await test('what a connection holds is locked for that connection, and opens with this key alone', async () => {
+    const k = await sitekey.open({ given: b64(crypto.randomBytes(32)) }), other = await sitekey.open({ given: b64(crypto.randomBytes(32)) }), said = '{"t":"tök €n","u":17}', value = sitekey.lock(k, 77, said);
+    assert.ok(value.startsWith(sitekey.LOCKED) && sitekey.isLocked(value) && !value.includes('tök') && !Buffer.from(value.slice(3), 'base64').toString('utf8').includes('"u":17'));
+    assert.notStrictEqual(value, sitekey.lock(k, 77, said), 'the same words never look the same twice');
+    assert.deepStrictEqual([sitekey.unlock(k, 77, value), sitekey.unlock(k, '77', value)], [said, said]);
+    assert.deepStrictEqual([sitekey.unlock(k, 78, value), sitekey.unlock(other, 77, value), sitekey.unlock(k, 77, value.slice(0, -8) + 'AAAAAAAA'), sitekey.unlock(k, 77, 'k1.'), sitekey.unlock(null, 77, value)], [null, null, null, null, null], 'another connection, another site, a value somebody changed');
+    assert.deepStrictEqual([sitekey.unlock(k, 77, 'sk-plain'), sitekey.unlock(null, 77, 'sk-plain'), sitekey.unlock(k, 77, null)], ['sk-plain', 'sk-plain', ''], 'one with no lock is read as it stands');
+  });
   console.log(passed + ' site key tests passed' + (process.exitCode ? ', some failed' : ''));
 })();

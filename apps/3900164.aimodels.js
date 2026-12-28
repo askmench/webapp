@@ -1,7 +1,7 @@
 // App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter). What Mench is, in full: https://mench.com/about
 // A member's connections to AI models: made with a key of theirs, tried, shared with a space, ended; which model each answers with, and what a key can use.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../ledger'), sitekey = require('../sitekey');
 const { saysFor, firstId } = require('../listed');
 const Sx = require('../say');
 const { BORN, idsOf } = require('../born'), harness = require('../harness'), spaces = require('../spaces'), misses = require('../misses'), together = require('../together'), outbound = require('../outbound');
@@ -10,7 +10,7 @@ const HOUR = require('../numbers')({ keys: 'AIKeysTriedAnHour' }), PLACED = [INC
 const skill = require('../skills').reads({
   TryWhetherAModelAnswers: { both: true }
 });
-module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, versions, apps, writersOf, features, last, fields, costNow, failedAt, tries, defaultSays, listedOn,
+module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, pub, versions, apps, writersOf, features, last, fields, costNow, failedAt, tries, defaultSays, listedOn,
   retired, treeOf, talk }) => {
   const { Say, Refuse } = pub;
   // The models a member's key can use with an app, asked of the service at most every ten minutes, and once however many ask
@@ -34,11 +34,12 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
   }
   /* A member's connection to an AI app. An entity of its own that its member names, made as every connection in Connectors
      is: placed under @Connections (Connections), under the AI app and under the site it was made on. Its key is the
-     value of its link under @AIAPIKey, a private value; the model it answers with, the value of its link under the app.
+     value of its link under @AIAPIKey, a private value that lies locked; the model it answers with, the value of its link under the app.
      One for each AI app a member connects. Following the app is a thing apart: unfollowing it leaves the connection be. */
   const follows = (run, me, appId) => mench.links(run, { type: FOLLOW, entity_in: appId, entity_out: me.id, alone: true }, 'id, value', 'id');
   const at = async () => idsOf(q, ['PMSConnections', 'AIAPIKey']);
   const add = async (run, site, by, type, c) => await mench.write(run, N(site.id), by, type, { entity_in: c.entity_in, entity_out: c.entity_out, num: c.num, value: c.value, voids: c.voids });
+  const shut = async (conn, key) => sitekey.lock(await keys(), conn, key), opened = async (conn, value) => sitekey.unlock(await keys(), conn, value);      // the key itself: null where the site key does not open it
   const live = (run, inId, outId) => mench.links(run, { entity_in: inId, entity_out: outId, type: INCLUDE, alone: true }, 'id', 'id');
   // the member's connections, one for each AI app they connected (the newest, should there be two): { id, handle, name, cover, app, key, model, since }
   async function connections(run, me) {
@@ -50,7 +51,7 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
         JOIN mench.links k ON k.entity_out = c.id AND k.entity_in = $5 AND k.type = $2 AND k.intent_in IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') <> ''
       WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY c.id DESC, k.id DESC`, [a.pmsconnections, INCLUDE, me.id, all.map(x => x.id), a.aiapikey]);
     const seen = new Set(), out = [];
-    for (const r of rows) { if (seen.has(N(r.app))) continue; seen.add(N(r.app)); out.push({ id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, app: N(r.app), key: String(r.key), keyed: N(r.keyed), model: String(r.model || ''), since: r.since }); }
+    for (const r of rows) { if (seen.has(N(r.app))) continue; const key = await opened(r.id, r.key); if (key === null) continue; seen.add(N(r.app)); out.push({ id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, app: N(r.app), key, keyed: N(r.keyed), model: String(r.model || ''), since: r.since }); }
     return out;
   }
   // The member's key and model for an app, from their connection to it: { key, model, conn, handle, name }. Null when they have none.
@@ -81,8 +82,8 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
         JOIN mench.links k ON k.entity_out = c.id AND k.entity_in = $5 AND k.type = $3 AND k.intent_in IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') <> ''
         JOIN mench.entities o ON o.id = c.creator
       WHERE s.entity_out = ANY($1::bigint[]) AND s.type = $3 AND s.intent_in IS NULL AND s.intent_out IS NULL ORDER BY (c.creator = $6) DESC, s.id, k.id DESC`, [spaces.map(w => w.id), a.pmsconnections, INCLUDE, all.map(x => x.id), a.aiapikey, me.id]);
-    for (const r of rows) { if (out.has(N(r.app))) continue; const w = spaces.find(x => x.id === N(r.wid));
-      out.set(N(r.app), { key: String(r.key), model: String(r.model || ''), conn: N(r.id), handle: r.handle, name: r.name || r.handle, app: N(r.app), id: N(r.id), shared: { owner: { id: N(r.creator), handle: r.oh }, space: { id: w.id, handle: w.handle, name: w.name } } }); }
+    for (const r of rows) { const key = out.has(N(r.app)) ? null : await opened(r.id, r.key); if (key === null) continue; const w = spaces.find(x => x.id === N(r.wid));
+      out.set(N(r.app), { key, model: String(r.model || ''), conn: N(r.id), handle: r.handle, name: r.name || r.handle, app: N(r.app), id: N(r.id), shared: { owner: { id: N(r.creator), handle: r.oh }, space: { id: w.id, handle: w.handle, name: w.name } } }); }
     return out;
   }
   // the spaces a member may share a connection with (those they open), each with whether this connection is shared with it
@@ -217,7 +218,7 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
   }
   const nameOk = v => String(v || '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
   const coverOf = app => app.cover && !/^https?:/i.test(app.cover) ? app.cover : 'far fa-robot';
-  const about = app => Sx('SayAKeyConnectedToMenchByItsMemberWhoNamedItThe4nuv', "A {} key connected to {Mench} by its {member}, who named it. Their {intents} that reference @{} are answered with it. Its key is {a private value}.", app.name, app.handle);
+  const about = app => Sx('SayAKeyConnectedToMenchByItsMemberWhoNamedItThe75ay', "A {} key connected to {Mench} by its {member}, who named it. Their {intents} that reference @{} are answered with it. Its key is kept locked.", app.name, app.handle);
   // the model it answers with: the value of its link under its app, written again when it changes
   async function modelLink(run, site, by, appId, connId, model) {
     for (const r of await live(run, appId, connId)) await add(run, site, by, VOID, { voids: N(r.id) });
@@ -230,7 +231,7 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
     await add(run, site, by, INCLUDE, { entity_in: a.pmsconnections, entity_out: id });
     await add(run, site, by, INCLUDE, { entity_in: app.id, entity_out: id, value: model });
     await add(run, site, by, INCLUDE, { entity_in: N(site.id), entity_out: id });      // under the site it was made on, as every connection is
-    await add(run, site, by, INCLUDE, { entity_in: a.aiapikey, entity_out: id, value: key });
+    await add(run, site, by, INCLUDE, { entity_in: a.aiapikey, entity_out: id, value: await shut(id, key) });
     return { id, handle };
   }
 
@@ -267,7 +268,7 @@ module.exports = ({ q, log, home, pool, freeHandle, readers, filesAmong, pub, ve
       if (!had) return makeConnection(run, site, me.id, a, app, name, key, model);
       // a new key for the same connection: the old key's link is voided, nothing is edited
       for (const r of await live(run, a.aiapikey, had.id)) await add(run, site, me.id, VOID, { voids: N(r.id) });
-      await add(run, site, me.id, INCLUDE, { entity_in: a.aiapikey, entity_out: had.id, value: key });
+      await add(run, site, me.id, INCLUDE, { entity_in: a.aiapikey, entity_out: had.id, value: await shut(had.id, key) });
       if (model !== had.model) await modelLink(run, site, me.id, app.id, had.id, model);
       return { id: had.id, handle: had.handle };
     });

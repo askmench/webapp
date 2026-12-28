@@ -26,7 +26,7 @@
 
    Total score: each of the Intelligence Index and the Arena score taken as a share of the best on the list (the Arena
    score from 1000 up), then the mean of the two; a version with one of them has that one. */
-const mench = require('../ledger');
+const mench = require('../ledger'), sitekey = require('../sitekey');
 const together = require('../together');
 const born = require('../born'), retirement = require('./3895802.retired'), { means } = require('../theirwords');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
@@ -51,7 +51,7 @@ const keyOf = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').repl
 const num = v => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '')); return Number.isFinite(n) ? n : null; };
 const short = (v, d = 2) => v === null || v === undefined ? '' : String(Math.round(v * 10 ** d) / 10 ** d);
 
-module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
+module.exports = ({ q, pool, keys, ai, log = () => {}, Say, Refuse }) => {
   async function get(url, headers = {}, ms = 20000) {
     const stop = new AbortController(), t = setTimeout(() => stop.abort(), ms);
     try { const r = await fetch(url, { headers: { accept: 'application/json', ...headers }, signal: stop.signal }); return { status: r.status, data: r.ok ? await r.json().catch(() => null) : null }; }
@@ -60,17 +60,16 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
   const ids = async () => born.idsOf(q, ['AllModels', 'ArtificialAnalysis', 'ArenaAI', 'InputPrice', 'OutputPrice', ...FACTS]);
 
   /* ---------- the Artificial Analysis key ---------- */
-  async function keyLink(run, me, at) {
-    const rows = await mench.links(run, { type: FOLLOW, entity_in: at.artificialanalysis, entity_out: me.id, alone: true }, 'id, value', 'id DESC');
-    return rows.filter(r => { try { const j = JSON.parse(r.value); return !!(j && j.k); } catch (e) { return false; } });
+  async function keyLink(run, me, at) {      // each of theirs that opens: { id, key }
+    const site = await keys(), key = r => { try { return String(JSON.parse(sitekey.unlock(site, me.id, r.value)).k || ''); } catch (e) { return ''; } };
+    return (await mench.links(run, { type: FOLLOW, entity_in: at.artificialanalysis, entity_out: me.id, alone: true }, 'id, value', 'id DESC')).map(r => ({ id: r.id, key: key(r) })).filter(r => r.key);
   }
   async function keyFor(me) {
     const at = await ids(); if (!at.artificialanalysis) return null;
-    const [row] = await keyLink(q, me, at); if (!row) return null;
-    return String(JSON.parse(row.value).k);
+    const [row] = await keyLink(q, me, at); return row ? row.key : null;
   }
   // Connect: tried with Artificial Analysis first, and kept only when it answers; a private value on their
-  // link to @ArtificialAnalysis. An administrator's, for the index the whole site reads. { ok } or a refusal in words
+  // link to @ArtificialAnalysis, locked as a connection's is (sitekey.js). An administrator's, for the index the whole site reads. { ok } or a refusal in words
   async function connect(site, me, body) {
     if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorConnectsWhatTheIndexIsRea7skl', "Only {an administrator} connects what the index is read from"));
     const at = await ids(); if (!at.artificialanalysis) throw new Say(Sx('SayArtificialAnalysisIsNotOnThisLedgerYet2qlv', "{Artificial Analysis} is not on this {ledger} yet"));
@@ -83,7 +82,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
     const r = await get(AA + '?page=1', { 'x-api-key': key });
     if (r.status === 401 || r.status === 403) throw new Say(Sx('SayArtificialAnalysisDidNotAcceptThatKeyCheckTh11qo', "{Artificial Analysis} did not accept that key. Check that it is copied whole and still active"));
     if (r.status !== 200 || !r.data) throw new Say(Sx('SayArtificialAnalysisCouldNotBeReachedTryAgainI5azj', "{Artificial Analysis} could not be reached. Try again in a moment"));
-    const value = JSON.stringify({ k: key });
+    const value = sitekey.lock(await keys(), me.id, JSON.stringify({ k: key }));
     await write(async run => {
       for (const old of await keyLink(run, me, at)) await mench.takeBack(run, site.id, me.id, old.id);
       await mench.write(run, site.id, me.id, FOLLOW, { entity_in: at.artificialanalysis, entity_out: me.id, value });

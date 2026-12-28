@@ -158,15 +158,14 @@ const RUN = {
   },
 
   async TestNothingSealed(x) {
-    const n = await x.sealedLeft();
-    return n ? fail(n === 1 ? Sx('Say1MemberKeyIsStillKeptSomethingWrittenBefore15k9c', "1 {member} key is still kept: something written before 10 December is still encrypted. The server opens it at its next start, or names in its log what does not open") : Sx('SayMemberKeysAreStillKeptSomethingWrittenBefore9xft', "{} {member} keys are still kept: something written before 10 December is still encrypted. The server opens it at its next start, or names in its log what does not open", n))
-      : pass(Sx('SayNothingOnTheLedgerIsEncryptedAndNoKeyThatCou0grv', "Nothing on the {ledger} is encrypted, and no key that could encrypt it is kept"));
+    const n = await x.bareKeys();
+    return n ? fail(n === 1 ? Sx('Say1KeyOrTokenOfAConnectionIsNotLocked2iiy', "1 key or token of {a connection} is not locked") : Sx('SayKeysAndTokensOfConnectionsAreNotLocked1lbh', "{} keys and tokens of {connections} are not locked", n)) : pass(Sx('SayEveryKeyPasswordAndTokenOfAConnectionLiesLoc466t', "Every key, password and token of {a connection} lies locked, older ones too"));
   },
   async TestSiteKeyReady(x) {
     const k = await x.keys();
     if (!k) return fail(Sx('SayTheSiteKeyCouldNotBeReadTheSettingMENCHSITEK99n8', "The {site} key could not be read: the setting MENCH_SITE_KEY holds none"));
     // where it is read from
-    return pass(await x.keyKept() === 'setting' ? Sx('SayReadFromTheSettingMENCHSITEKEYAndKeptNowhere3fgq', "Read from the setting MENCH_SITE_KEY and kept nowhere in the database: sessions, sign-in codes and fingerprints are made from it")
+    return pass(await x.keyKept() === 'setting' ? Sx('SayReadFromTheSettingMENCHSITEKEYAndKeptNowhere863c', "Read from the setting MENCH_SITE_KEY and kept nowhere in the database: sessions, sign-in codes and fingerprints are made from it, and the keys of {connections} are locked with it")
       : Sx('SayAKeyForThisRunOnlyEverySignInEndsWhenTheServ67ze', "A key for this run only: every sign-in ends when the server stops"));
   },
   async TestPrivateListed(x) {

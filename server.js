@@ -1796,7 +1796,7 @@ const connectorTell = {
       Sx('SayItIsTheFirstRequestForItsConnectorIsNotBuilt083l', "It is the first request for {}: its {connector} is not built yet, and nothing is read from it.", r.app.name), '',
       ...(r.app.about ? [Sx('SayWhatIs5ie6', "What {} is: {}", r.app.name, r.app.about), ''] : []),
       ...(r.need ? [Sx('SayWhatTheyNeed9vbd', "What they need: {}", r.need)] : []),
-      r.gave.length ? Sx('SayWhatTheyEnteredEachIsKeptAsAPrivateValueOnTh13c5', "What they entered: {}. Each is kept as {a private value} on the {connection} and is not in this email.", r.gave.join(', ')) : Sx('SayTheyEnteredNothingToConnectWithYet6hlz', "They entered nothing to connect with yet."),
+      r.gave.length ? Sx('SayWhatTheyEnteredEachIsKeptLockedOnTheConnecti0b5m', "What they entered: {}. Each is kept locked on the {connection} and is not in this email.", r.gave.join(', ')) : Sx('SayTheyEnteredNothingToConnectWithYet6hlz', "They entered nothing to connect with yet."),
       ...(r.left.length ? [Sx('SayLeftEmpty3g4w', "Left empty: {}.", r.left.join(', '))] : []), '',
       Sx('SayTheDecisionIsATaskGivenToYouWithTwoChoices385x', "The decision is {a task} given to you, with two choices:"),
       '  ' + Sx('SayYesApproveItsConnectorIsBuiltAndThisConnecti0736', "Yes, approve: its {connector} is built, and this {connection} and the next ones start working."),
@@ -2017,8 +2017,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   // where the site key is read from: the setting, or made for this run alone
   keyKept: () => process.env.MENCH_SITE_KEY ? 'setting' : 'run', limits: LIMITS,
   room: () => ({ total: pagePool.totalCount, idle: pagePool.idleCount, waiting: pagePool.waitingCount, most: pagePool.options.max }),
-  // the table that kept the keys values were once encrypted with: gone since nothing is encrypted
-  sealedLeft: async () => ((await q(`SELECT to_regclass('mench.keyring') IS NOT NULL AS there`))[0].there ? 1 : 0),
+  bareKeys: async () => (await pms.bare(q)).length,      // what connections hold and does not lie locked
   privates: async () => ({ id: await born.idOf(q, 'PrivateValues').catch(() => 0), fields: (await privateFields()).size }),
   words: () => ({ want: SAYS.want ? SAYS.want.words.length : 0, held: SAYS.ids.size, lists: SAYS.want ? SAYS.want.lists.length : 0 }),
   skills: () => engine.health(), lacking: () => born.lacking(),
@@ -2126,7 +2125,7 @@ const sets = require('./setsoff')({ q, made, works: {
   EmailWhoRequestedIt: { needs: ['site', 'decision'], does: x => connectorTell.decided(x.site, x.decision) },
   EmailWhoRunsTheirSpaces: { needs: ['erasing'], does: x => erasing.emailRunners(x.erasing) }
 } });
-const ai = require('./ai')({ pool, q, made, claims, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms,
+const ai = require('./ai')({ pool, q, keys, made, claims, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms,
   // what a step of a workflow does in its member's name, each as they would by hand (workflow.js)
   works: { task: (site, me, body) => tasks.create(site, me, body), message: (site, me, body) => sendMessage(site, me, body), value: (site, me, id, key, to) => { if (to !== undefined && !me.admin && !mayEdit(me.id)) throw manyChanges(); return manage.field(site, me, id, key, to); }, states: async ids => new Map([...await tasks.states(ids)].map(([id, s]) => [id, s.state])) },
   freeHandle, webPages, home: () => HOME, admins: () => [...ADMINS], log: m => console.log(m), writePool: answerPool, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids),
@@ -2532,7 +2531,7 @@ async function readNewRatings() {
 const genieBillingRates = require('./apps/5733853.billing');                 // how a rate written on the ledger ("2.5%") is read
 const genieBilling = require('./apps/5733853')({ pool, q, pub, pms, portfolio, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; } });
 // All Models, the index of every model: what is known of each version, read daily from Artificial Analysis and Arena
-const models = require('./apps/3895802')({ q, pool, ai, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });
+const models = require('./apps/3895802')({ q, pool, keys, ai, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });
 const sizeSaid = b => b >= 1048576 ? Sx('SayMB2heh', "{} MB", (b / 1048576).toFixed(1)) : Sx('SayKB6buq', "{} KB", Math.max(1, Math.round(b / 1024)));
 async function fileEntity(site, me, kept) {
   return together(pool, async run => {                       // (two people who send the same file at once still make one entity)
@@ -2797,8 +2796,8 @@ async function start() {
     await pulse();                                           // from here on every chain is told to what the server remembers, those this start writes too
     applayer.stands(await appDir.find('BackgroundView').catch(() => 0));      // what no app started is the server's own doing, and says so
     applayer.as(null, () => require('./db/keep').keep(pool, line => console.log('[start] ' + line))).then(done => (done.indexes.length ? searchReady() : null)).catch(failed('start', 'the database was not brought to db/schema.sql: '))      // its own functions and its indexes (db/keep.js), beside the start: nothing waits for it
-      // and what is done to it once (db/once.js), when whoever came with the start has been answered
-      .then(() => new Promise(done => setTimeout(done, 90000).unref())).then(() => applayer.as(null, () => require('./db/once')(pool, { last: async () => Number(((await copies.last()) || {}).latest) || 0, log: line => console.log('[once] ' + line) }))).catch(failed('once', 'not all of it was done, and the next start goes on: '));
+      // and what is done to it once (db/once.js), when whoever came with the start has been answered: never under a key made for this run alone, which opens nothing after it
+      .then(() => new Promise(done => setTimeout(done, 90000).unref())).then(() => process.env.MENCH_SITE_KEY && applayer.as(null, () => require('./db/once')(pool, { bare: pms.bare, shut: pms.shut, log: line => console.log('[once] ' + line) }))).catch(failed('once', 'not all of it was done, and the next start goes on: '));
     await keys();
     await loadSites().catch(failed('sites', 'where the site is at was not read: '));      // before anything hands its address on (HOME.host)
     const ruled = () => warns.start({ q, by: () => [HOME.id, ...ADMINS], changed: () => kept.forget('the legend') }).then(all => console.log('[rules] ' + all.length + ' rules say what is late or asks to be looked at' + (all.some(r => r.odd.length) ? '; one that says something they do not know holds nowhere: ' + all.filter(r => r.odd.length).map(r => '#' + r.h).join(', ') : ''))).catch(failed('rules', 'what is late was not read: '));
