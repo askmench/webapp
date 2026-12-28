@@ -1,0 +1,13 @@
+# Join them with four kinds of link
+
+A link joins two things. With intents and entities there are four directions, and one kind of link for each. Every kind has a few types, each an entity too. What a link is about is said by what it names, so a new type is hardly ever needed.
+
+@RecordLinks:
+
+- **Follows** (@Follows): Links between two entities: follows, memberships, blocks and the rest.
+- **Views** (@Views): Links between a member and an intent: views, saves, votes and the steps of a walk.
+- **Mentions** (@Mentions): Links between an intent and an entity it names: a plain mention, a limit, an assignment.
+- **Ideas** (@Ideas): Links from one intent to another: replies, references and the steps of a sequence.
+- **Says of Two** (@SaysOfTwo): The fields and lists whose number names a second entity: the channel a listing does not qualify for, the project a person is paid in. Where an entity is merged into another, what they say of it follows.
+
+#JoinThemWithLinks

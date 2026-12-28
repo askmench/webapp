@@ -1,0 +1,13 @@
+# Put people and their work together in one project
+
+A project is a company, a crew, a client or a site: people, their tasks, and the connections they share.
+
+- Projects stand in a tree, up to five levels deep.
+- Whoever runs a project runs every project under it. They rename it, add people and take them out, let in who asks, and sort what is in it. A member sees all of it, and changes nothing about the project itself.
+- An intent kept to a project is read by its people, by those of the projects above it, and by those of the projects under it, unless it says only this project.
+- A connection can belong to several projects, and their people read what it brings in.
+- Somebody added to a project can open every project under it.
+- Anybody can leave by themselves. A project always has somebody who runs it.
+- A project has a currency, a language and a time zone of its own. Its payroll, its bills and its days go by them.
+
+#PutPeopleAndWorkTogether @Projects

@@ -1,0 +1,237 @@
+# Get work done, alone or together
+
+An intent can be a piece of work. These apps give it, follow it, repeat it, have it signed and have it paid.
+
+#GetWorkDoneWithApps
+
+## Give work, do it, and see it done
+
+A task is an intent that references @ToDo, so it can be read, answered and changed like any other.
+
+- One list holds what is open, grouped by when it is due, and one what is done. Every project has both of its own, and Unassigned shows what nobody has taken yet.
+- To add one, write its title, name who does it, say when it is due and choose its project. What you chose stays for the next task.
+- Each part of a task is changed with one press: its title, status, people, start, due date and project. Tick several tasks, and you change them together.
+- A task is Pending, Working, Finished or Cancelled. Working starts your clock, on one task at a time, and the time adds up for each person.
+- Its steps are the intents it leads to, as deep as you like. Once the last step is done, the task finishes by itself.
+- Whoever has a task sets its status, its dates and its project, and can hand it on. Whoever runs its project, or a project above that one, can do the same. Whoever wrote it changes its words.
+- A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is open until you shut the lock: then only you, administrators and the people it names can read it.
+- Archive what you no longer want to see, and bring it back when you need it.
+- Tasks is an app by itself, and the first tab of Operations.
+
+#GiveWorkAndSeeItDone @tasks
+
+## Put people and their work together in one project
+
+A project is a company, a crew, a client or a site: people, their tasks, and the connections they share.
+
+- Projects stand in a tree, up to five levels deep.
+- Whoever runs a project runs every project under it. They rename it, add people and take them out, let in who asks, and sort what is in it. A member sees all of it, and changes nothing about the project itself.
+- An intent kept to a project is read by its people, by those of the projects above it, and by those of the projects under it, unless it says only this project.
+- A connection can belong to several projects, and their people read what it brings in.
+- Somebody added to a project can open every project under it.
+- Anybody can leave by themselves. A project always has somebody who runs it.
+- A project has a currency, a language and a time zone of its own. Its payroll, its bills and its days go by them.
+
+#PutPeopleAndWorkTogether @Projects
+
+## See every date that concerns you
+
+Every date on your intents and your tasks, in one calendar. Nothing is written to make it: it is read from what is there.
+
+- See a month, a week or a day, and what is to come, what is over, or all of it.
+- An intent stands from its first date to its last, and at its hour where it has one.
+- The events of a calendar you connected stand among the rest. Add, change or remove one here, and it is changed there at once.
+- Show only your tasks, or show the days you wrote something as well.
+- In Operations the same calendar holds your own open tasks alone, the ones overdue in red. Choose a day and press the plus, and you write one that is due then.
+- Choose the day your week starts on, 12 or 24 hours, the hour a day starts at, and whether weekends, week numbers and past events are shown.
+
+#SeeEveryDateThatConcernsYou @calendar
+
+## Have work done again and again, by itself
+
+A loop is an intent that references @Loops and says when to run: every hour, every weekday at five, on the first of a month.
+
+- When its time comes, the AI models it names answer it anew, the connections it names are brought up to date, and the other work it names is done.
+- Every run leaves a line: what it found or changed, that there was nothing new, or what went wrong.
+- Some loops do not wait for a time. When a reservation changes, the loop that keeps the cleanings in step does so within a minute.
+- Turn on its notebook, and each run goes on from what the last one wrote down.
+- A loop can send its answer by email to the people it is limited to.
+- A loop reads what its writer may read and nothing more, with its writer's own keys and connections.
+- Loops stand in Apps, each with how often it runs, when next, and whether its last run was done. What Mench does by itself stands there too, for whoever may run it.
+- A loop opens on its own page. Edit it there, run it now, pause it, or look through its runs. A run cut off by a restart is made again.
+
+#HaveWorkRepeatItself
+
+## Find everything you made in one place
+
+Drive gathers what is yours: the entities you made, the intents you wrote, the files you sent, and every intent you opened as a sheet, a document, a presentation or a form.
+
+- Each is a folder that says how much it holds. Under them stands the newest of everything.
+- Open an intent in one of those apps, and Drive keeps it for you. The intent itself then shows a button that opens it the same way.
+- An agreement you signed is kept there from the moment it is complete.
+- Taking something out of Drive removes your shortcut and never the intent.
+
+#FindEverythingYouMade @Drive
+
+## Find again what you made last
+
+The entities and intents you made, the newest first. The ten latest stand at the foot of your menu, one line each, and this page has all of them.
+
+- In your menu its title begins with how many you made in all.
+- Members who were given it, as Superpowers says, turn it on or off with the cog at the foot of the menu.
+
+#FindAgainWhatYouMadeLast @RecentlyCreated
+
+## Open an intent as a form
+
+An intent that references @Start is a form, and the tree it leads to is its questions, one intent a step.
+
+- A step can ask for one choice or several, words, a number, a date, a web address, a file or a signature.
+- What somebody picks decides what comes next.
+- The page of a form shows its steps, what each one asks, which are required, and how far you have come.
+- Change the tree, and the form changes with it. The answers stand in its sheet.
+
+#OpenAnIntentAsAForm @Forms
+
+## Read every answer in one sheet
+
+Open an intent as a sheet, and everybody who went through it has a row. What they answered stands in the columns.
+
+- The columns are what the intent and its steps ask. Press the head of one to sort by it.
+- The intent can say who is listed, such as only the people of one project.
+- Whoever wrote the intent reads its sheet, and so do administrators.
+
+#ReadEveryAnswerInOneSheet @sheet
+
+## Show a tree of intents as slides
+
+Open an intent as a presentation, and each intent of its tree is a slide, with its words, its photos and its videos.
+
+- Go through it with the arrow keys, a swipe or the two buttons, and let it fill the screen.
+- Change an intent, and its slide says the new words.
+
+#ShowATreeAsSlides @presentation
+
+## Have an agreement signed
+
+Reference @AgreementSign in an intent, and it asks whoever reads it for a signature.
+
+- They type their full name or draw their signature, and agree to the terms of signing.
+- The agreement is the whole tree: the intent that asks, and everything it leads to. It is complete once somebody has signed and gone through all of it.
+- Agreements lists what was signed on your intents, with each name, signature and time, and what you signed yourself. It marks a signature given before the words were changed.
+- Each agreement opens as its signer went through it, ready to print.
+- A signature is read by whoever gave it, by whoever wrote the intent, and by the intent's administrators. Everybody else sees only that one is asked for.
+- A signature can be taken back. Mench keeps that it was given and that it was taken back.
+
+The terms of signing have not been reviewed by a lawyer.
+
+#HaveAnAgreementSigned @Agreements
+
+## Send an invoice for what somebody chose
+
+Reference @PayPalInvoice where a part of a path is about money. When somebody finishes that part, PayPal emails them an invoice for what they chose.
+
+- An intent says its price with @Price: once, for each night or for each person. A price below zero is a discount.
+- Add a tax, the day it is due, and a part to pay now.
+- What references @AfterPayment opens only once they have paid.
+- When they change an answer before paying, the old invoice is cancelled and a new one is sent. The same invoice is never sent twice.
+- The app lists what is owed, late, paid and cancelled, with the sum of each. PayPal tells Mench the moment an invoice is paid.
+- An administrator, or whoever made the PayPal connection, writes the paths that send invoices.
+
+#SendAnInvoiceFromAChoice
+
+## Run the work of every day from one place
+
+Operations holds what the work of a day is made of, a tab for each part of it.
+
+- It opens on your tasks: what is overdue, what is due, and what comes next.
+- Calendar shows the same tasks on their days, by the month, the week or the day.
+- Order supplies for a home, say what you paid for one, and see what you are paid, and when.
+- Inventory says what every listing has in stock, and asks somebody to count it.
+- Tasks and Calendar are apps by themselves too, for whoever wants only those in their menu.
+
+#RunEveryDayFromOnePlace @Operations
+
+### Say what is late, what ends soon and what to look at, by these rules
+
+Each is an intent that references @AttentionRules.
+
+- One line names what it is about, such as tasks or licenses.
+- A line that names one of the entities under @AttentionMeasures with a number, such as more than 30, says when it holds. It holds where all of these lines do.
+- A line that names one of the entities under @AttentionSays says what follows.
+- Change a number in one and what is called late changes within a minute. Write one more, and it holds beside the others, once an administrator wrote it. Delete one, and nothing is said by it any more.
+
+#CallThingsLateByTheseRules
+
+#### Call a task late once the day it was due is over
+
+On the day it is due a task is still in time, whatever the hour. From the next day on it stands under what is overdue in Tasks, and in red in the calendar.
+
+- @DaysPastDue >= 1
+
+#CallATaskLateOnceItsDayIsOver @IsLate @AttentionRules @tasks
+
+#### Call an invoice late once the day it was due is over
+
+It moves from what is owed to what is late, in the list of your invoices. Nobody is written to.
+
+- @DaysPastDue >= 1
+
+#CallAnInvoiceLateOnceItsDayIsOver @IsLate @AttentionRules @InvoiceFullPaymentDueBy
+
+#### Call the work Mench does by itself late once it missed a run
+
+One run may wait until another is done. Once more than two of its paces went by since its last run, something is wrong: a test case fails, and a task is made of it.
+
+- @PacesSinceItsLastRun > 2
+
+#CallItsOwnWorkLateOnceItMissedARun @IsLate @AttentionRules @BackgroundJobs
+
+#### Call the work Mench does by itself stuck once a run goes on far too long
+
+A run that copies the whole of Mench takes its time. One that goes on for longer than half an hour, and for longer than two of its paces, hangs.
+
+- @MinutesAtOneRun > 30
+- @PacesAtOneRun > 2
+
+#CallItsOwnWorkStuckOnceARunGoesOnTooLong @IsStuck @AttentionRules @BackgroundJobs
+
+#### Reset a listing on a channel where its live rating fell too low
+
+One that starts fresh is booked sooner than one that carries a low rating. A channel placed under @ChannelsWithoutReset is left out: it does not allow it.
+
+- @LiveRatingInPercent < 75
+
+#ResetAListingWhoseRatingFell @NeedsAReset @AttentionRules @Channels
+
+#### Look at a channel nobody books a listing through any more
+
+It is live there, no reservation came from it for so many days, and none is ahead. Its page, its price or its place in the search may be the reason.
+
+- @DaysWithoutAReservation > 90
+
+#LookAtAChannelNobodyBooksThrough @NobodyBooksThere @AttentionRules @Channels
+
+#### Watch a channel that went quiet for a listing
+
+A first sign, before it is one to look at.
+
+- @DaysWithoutAReservation > 30
+
+#WatchAChannelThatWentQuiet @FewerBookThere @AttentionRules @Channels
+
+#### Renew a license before it ends
+
+A city may take weeks, and a channel takes a listing down whose license is over.
+
+- @DaysUntilALicenseExpires <= 60
+
+#RenewALicenseBeforeItEnds @EndsSoon @AttentionRules @Licenses
+
+#### Suggest a task for every rating below 10
+
+What kept a stay from a 10 is worth a step, however small. One without words asks the guest what it was.
+
+- @RatingOutOfTen < 10
+
+#SuggestATaskForARatingBelowTen @SuggestATask @AttentionRules @Reviews

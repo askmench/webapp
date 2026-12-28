@@ -1,0 +1,19 @@
+# Answer everyone from one inbox
+
+Messages holds one conversation for each person, group, AI model, project and guest you have to do with: what was said and what was done, in the order it happened.
+
+- What somebody did stands where you talk with them: a task they gave you, a reply, a mention, a payment, a wish to join a project you run. Once you read it, it stays. What was taken back since says so.
+- A lock beside a message or an action says who can read it. An eye says who looked at it, and when.
+- What you write in a conversation is read only by whoever is in it. What everyone can read is answered on its own page.
+- Write to a project, and whoever is in it reads you.
+- A chat with members is made of intents only the people in it can read. Name an AI model there, and it answers in the chat.
+- A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote.
+- A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
+- What asks for you is Pending: a guest or a member who spoke last, a task you were given, a review. It is done once you answer it, or say it is done. You can mark it unread again, snooze it, flag it, star it, or give it to somebody.
+- Two lists say which actions make a conversation new and which only show in it: @ActionsThatCount and @ActionsOnlyShown. An administrator moves an action from one to the other.
+- Narrow the list by whom you talk with, day, property, kind, or who has it, and group it the same ways. Choose several conversations to change them at once.
+- A phone number you connected through Twilio is answered here: you write texts, and a call rings your own phone first, so nobody sees your number.
+- A WhatsApp number can be answered by an AI agent you made. It is told only what a stranger may know, and answers what came while the site was updated.
+- Where Genie AI has an answer for a guest, it stands ready for you to change, send or set aside.
+
+#AnswerEveryoneFromOneInbox @Messages

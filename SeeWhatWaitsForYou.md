@@ -1,0 +1,9 @@
+# See what others did, and what waits for you
+
+What others did stands in Messages, in your conversation with each of them. What is being done for you stands in its other tab. Both are read from what is on Mench already.
+
+- At Work says what is being done for you, and what waits for your word: a change an AI model proposes, a plan or a step of a workflow to say yes to, an answer that broke off, somebody who asks to join a project you run, an agreement to sign. You answer most of them right there.
+- What did not work stands there too, with why, and what to do about it.
+- Press Tell this device, and your phone or computer is told when something needs you while Mench is closed. On an iPhone, keep the site on the Home Screen first.
+
+#SeeWhatWaitsForYou @Messages

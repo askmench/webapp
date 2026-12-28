@@ -1,0 +1,5 @@
+# Take Mench into your browser
+
+Mench for Chrome fills in and saves your credentials where you sign in. They are locked in your browser with a key that only you have: your passkey opens them, or the recovery code you printed, and Mench itself cannot. You can share one with a project: whoever you let in opens it with a key of their own, and whoever leaves is locked out. An AI model that works in your browser asks you before it signs in, and is not told the password. It also saves a web page, or what you selected on it, as an intent that keeps where it came from. One press on any page shows what Mench knows of it and what is new, and one more puts the ideas you keep on Mench, each with who says it and the page it is from. A whole website is read page by page, at a price you see first. Articles that tell of the same thing stand side by side as a story: each idea once, with who says it and who leaves it out. A page that only you can open is never made public.
+
+#TakeMenchIntoYourBrowser @MenchForChrome

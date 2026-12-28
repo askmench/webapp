@@ -1,0 +1,11 @@
+# Read every change ever made
+
+Everything written on Mench is a record: who did what, when, on which site and through which app. History shows them, the newest first.
+
+- Everyone sees how many there are. Reading them one by one is for administrators, and for whoever was given that right.
+- Narrow them by kind, type, writer, site, app, day, or a word in them, and leave out the types that crowd the list.
+- Open one to see all it holds. A private value and the words of a limited intent are never shown there.
+- The menu of any entity, intent or link opens its own history.
+- New ones come in at the top while you look.
+
+#ReadEveryChangeEverMade @history

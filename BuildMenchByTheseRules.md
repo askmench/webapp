@@ -1,0 +1,489 @@
+# Build Mench by the rules its owner set, so every change keeps to them
+
+Before anything about Mench is changed, by a person or an AI. Each rule is an intent under this one.
+
+#BuildMenchByTheseRules @Skills @MENCH @OpenSource
+
+## Keep Mench the source of truth, so anyone can see and change what it is
+
+Before anything is shown, stored or decided.
+
+#KeepMenchTheSourceOfTruth @Skills @MENCH
+
+### Show nothing that is not an entity or an intent, so anyone can open whatever they see
+
+Whenever something new is to appear on screen.
+
+Every item, title and icon an app shows is an entity or an intent on Mench. It is put there first and shown from there, so whoever sees it can open it, read what it is, and change it where they may.
+Shervin, 8 December 2026: "Nothing on screen is made from thin air." A list of words that no entity stands for is not an accepted difference.
+
+#ShowNothingFromThinAir @Skills @MENCH @Interface
+
+### Show every name, picture and description as Mench has it, so the site invents none
+
+Whenever a part of the site stands for an entity.
+
+A part of the site that stands for an entity shows that entity's own name, picture and description, read live. A list is the entities placed under another entity, in the order of the numbers on the links that place them: to change a list, change those links. When an entity is renamed, every place that shows it follows.
+Every menu, row of tabs, filter, order, column and state is such a list. Shervin, 21 December 2026: "All the main menus, or any type of menu which represents a form of a decision tree, should be mapped on Mench."
+
+#NameEverythingFromMench @Skills @MENCH @Menus
+
+### Write every instruction the site works by as a skill, so it can be read and improved without touching the code
+
+Whenever the code would tell a model, an agent or a person how to do something.
+
+Every instruction Mench works by, to an AI, to an agent or to whoever builds Mench, is a skill: an intent that references @Skills, the project it belongs to, and each entity it is about. The code finds it by the hashtag it was born with, fills in the values it names, and does as it says. The code holds none of its words.
+A skill's title says what it is for. The lines under the title say when it applies. After the first empty line comes what it says.
+The code states only what a skill has to hold for the site to work: the values it fills in and the names it reads a reply by. A change that would lose one of them is refused where it is made, with the reason.
+Shervin, 22 December 2026: "Every instruction that controls the system must be written on-chain."
+
+#WriteEveryInstructionOnMench @Skills @MENCH @AIHarness
+
+### Put every entity the code names on Mench, so nothing is known to the code alone
+
+Whenever the code has to name something.
+
+Whatever the code names, an app, a field, a kind of link, a choice, a text, is an entity on Mench with a name, a picture and a description of its own. The code knows it by its number, or by the handle it was born with, and says nothing else of it.
+Test Cases looks for each of them on Mench every day and says which is missing.
+Shervin, 22 December 2026: "every source that is referenced anywhere in the MENCH platform must also be referenced on-chain."
+
+#PutEveryEntityTheCodeNamesOnMench @Skills @MENCH @TestCases
+
+### Title every intent so that its title alone says what it is for
+
+Whenever an intent is written, by a person, an AI or the site.
+
+The first line of an intent says what the intent is for: what its writer wants to say, ask, decide or get done. It is not a topic, and not the first words that came to mind. Whoever meets the title alone, in a list or as a hashtag, knows why the intent exists.
+Shervin, 22 December 2026: "the title of the note is the intention behind that note, to explicitly make it clear what that note's about."
+
+#TitleEveryIntentByWhatItIsFor @Skills @MENCH @IntentHashtagSuggestion
+
+### Keep everything in the Mench tables, as entities, intents and the links between them
+
+Whenever something new has to be kept.
+
+There is no new table and no new column. A thing is an entity or an intent. What happens between them is a link: one intent leading to another, an entity named in an intent with the rest of the line as its value, a member's view of an intent, one entity following another. A setting is a field of a profile. A new kind of event is an entity that a link names, never a new type of link.
+Shervin, 10 December 2026: "The Mench tables are the only data structure you have to store stuff."
+
+#KeepEverythingInTheMenchTables @Skills @MENCH @apps
+
+### Add to Mench and never change or delete what it holds
+
+Whenever something on Mench is to change.
+
+A change is a new record that names the one it replaces. Nothing is updated in place and nothing is deleted, so what anything was, who changed it and when can always be read. One thing is taken off it: what somebody was and wrote, when they ask to be erased. The record stays where it is, blank, and another says who asked. There is one way to write: the database's own function for it. Everything else the database keeps is a copy made from the records, and can be made again.
+
+#AddToMenchAndNeverRewriteIt @Skills @MENCH @OpenSource
+
+### Read from memory what the site uses all the time, and refresh it every five minutes, so no page waits for it
+
+Whenever the site reads names, menus, texts or skills to do its work.
+
+Names, menus, texts, skills, sites and models are read from Mench once and kept in memory. They are read again in the background every five minutes, and at once when one of them is changed on the site. No page asks the database for them, and nobody waits for a reading but the first.
+What a member has just written, and who may read what, is never served from an old copy.
+Shervin, 22 December 2026: "they must be cached and updated once every 5 or 10 minutes or so (and not constantly read from the database to slow the codebase down)."
+
+#ReadMenchFromMemory @Skills @MENCH @BackgroundView
+
+### Keep one order for every reader, written once on Mench
+
+Whenever a list is shown.
+
+The order of a list is written on Mench, once, and every reader sees the same. Nothing sorts a list differently for one page or one person unless that person asked for another order.
+
+#KeepOneOrderForEveryReader @Skills @MENCH @Menus
+
+### Follow every rename, so no text names what no longer goes by that name
+
+Whenever a handle or a hashtag changes.
+
+A reference is kept by number, so it always shows today's name. Where a name is written out in a text, the text is brought up to date when the name changes.
+
+#FollowEveryRename @Skills @MENCH @Words
+
+### Open every entity and intent by its number too, so an address never breaks
+
+Whenever an address is made or shared.
+
+A handle and a hashtag can change; a number never does. An address written with the number leads on to the name the entity or the intent goes by today.
+
+#OpenByNumberAsWellAsName @Skills @MENCH @API
+
+### Say all of what Mench is in one tree of intents, and keep it up to date
+
+Whenever something a member can do is added, changed or ended.
+
+#about, at mench.com/about, is the full account of Mench, for people and for programs: an intent, and every intent it leads to. A change that adds or ends something a member can do says so there at the same time, in the intent it belongs to or in a new one. Every other document points to it instead of saying it again.
+Shervin, 15 December 2026: "reference mench.com/about where we give a further full insight on that about page to all the bots."
+Shervin, 22 December 2026: "form a note tree, where all the notes of the about are referenced on Mench as a form of a unified tree that explains Mench."
+
+#SayAllOfMenchOnAbout @Skills @MENCH
+
+### Make every entity and every intent a context, read from Mench as it stands now
+
+Whenever something an AI model is to know has to be found, kept or shown.
+
+The context of an entity is what Mench links to it: what it is, what it stands under, its values, what stands under it, and the intents that reference it. That it wrote an intent, made it or pinned it brings nothing: only a reference does, so every intent says itself whose context it is part of. The context of an intent is its words, the pictures and videos it shows, the intents it leads to, and the entities all of them name. Both are read when they are asked for, so a change on Mench is a change of the context, and what an AI model learns goes back as entities and intents.
+What an AI model is told follows the references of the intent that asks, and nothing else: an intent it leads to brings its whole tree, and an entity it references brings what it is, the intents that reference it and what stands under it, as far as its member chose. Nothing is built beside the protocol to manage context.
+An agent, a project, a loop, a repository or a key gets no store of its own: it is an entity, and what it knows is what is linked to it. An AI model is told only what everybody who reads its answer may read.
+Shervin, 22 December 2026: "Mench, as a context manager, enables every single source to become a context (based on its current references to other sources and other notes), and every note to become a context as well (for the sources, the text in it, and the media in it)."
+Shervin, 26 December 2026: "make sure that the context of a given entity is only the intents that they are explicitly referenced in, and not the intents that they are the creator of."
+
+#MakeEveryEntityAndIntentAContext @Skills @MENCH @Context
+
+### Keep the types of link few, so each of them keeps its meaning
+
+Whenever something new has to be kept.
+
+A type of link says how two things are connected. A new one is added only where none of those there are can say it, and only @Shervin adds one, by hand: the database refuses it from anybody else.
+What a link is about is said by what it names: a field with its value, the intent it answers, the entity it stands under, the list an intent stands on. What is said of an entity is an Include from the field that says it, and an intent stands on a list by a List Intent that names the list. What other links say already is not written again: the newest message of a conversation is the reply with the latest moment, and a private reply is a reply that only some may read.
+Shervin, 25 December 2026: "We should not be adding link types so easily because these are such precious elements of the whole system."
+
+#KeepTheTypesOfLinkFew @Skills @MENCH @RecordLinks
+
+## Write who did what on every record, so it can always be traced
+
+Before anything is written on Mench.
+
+#WriteWhoDidWhatOnEveryRecord @Skills @MENCH @Views
+
+### Write what a person asks for as that person, not as the site
+
+Whenever a person asks for something to be done on Mench.
+
+The person who asked is the creator of the record, whoever or whatever carried it out. The site writes in its own name only what nobody asked for: its own upkeep.
+
+#WriteWhatAPersonAsksForAsThem @Skills @MENCH @OpenSource
+
+### Write an AI's change as that AI, its model and its exact version
+
+Whenever an AI writes or changes something.
+
+What an AI wrote is written by the entity that stands for its exact model, and names the person who asked. So who did what, with which version and when, can always be read.
+
+#WriteAnAIsChangeAsThatAI @Skills @MENCH @AIModels @AllModelVersions
+
+### Say on every record which app it was written through
+
+Whenever anything is written or looked at.
+
+Every page of Mench is an app, and every record names the app it was written through. The app says where a thing was done. It is never a permission.
+Shervin, 12 December 2026: "Apps are used for everything on Mench."
+
+#StampTheAppOnEveryRecord @Skills @MENCH @apps
+
+### Publish nothing in a person's name that they have not read or asked for
+
+Whenever words are published for somebody.
+
+What an AI drafts for a person is a draft of theirs until they read it and publish it themselves, or until they ask for it to be published. What was written in their name is then listed for them, so they can read and change it.
+What the site itself says, its icons and what About says are asked for once, for all of them, and written in the name of its owner.
+Shervin, 25 December 2026: "From now on, write new sentences of the site, its icons and About's notes in my name."
+
+#PublishOnlyWhatItsAuthorHasRead @Skills @MENCH @AIModels
+
+## Let Mench decide who may see and do what, never a setting on the server
+
+Whenever something is open to some and not to others.
+
+#LetMenchDecideWhoMay @Skills @MENCH @Projects
+
+### Read who is an administrator from Mench, so no setting on the server names them
+
+Whenever something only an administrator may do is asked for.
+
+An administrator is an active human who holds the superpower of Ideation, which Mench says by a follow. It is the one superpower. What it lets somebody do is divided into key actions, which can each be given by itself: whatever is for some and not for others asks for its action, and never whether somebody is an administrator.
+
+#ReadAdministratorsFromMench @Skills @MENCH @SuperpowerOfIdeation
+
+### Include by following and leave out by blocking, everywhere on Mench
+
+Whenever a list, a menu or an app is for some and not for others.
+
+Who sees something is whoever follows what stands for it, or is placed under it. Who is left out is whoever is blocked from it. It is said on Mench by these two links and in no other way. What a left menu holds is what is placed under it, and nothing else adds to it or takes from it.
+Shervin, 10 December 2026: "the same logic we want to apply throughout Mench."
+
+#IncludeByFollowingAndLeaveOutByBlocking @Skills @MENCH @Follow @Block
+
+### Let the writer of an intent choose who reads it
+
+Whenever an intent is written or shown.
+
+An intent is open to everyone unless its writer limits it. An intent limited to somebody is read by them alone, wherever it would appear: in a list, a search, a count or an answer of an AI.
+
+#LetTheWriterChooseWhoReads @Skills @MENCH @Projects
+
+### Let nothing that acts by itself do more than its member may
+
+Whenever a loop, an agent or a key acts for a member.
+
+A loop, an agent and an API key do only what their member may do, and none of them opens a member's credentials. What would change something outside Mench is put before the member, who approves it.
+
+#ActWithNoMoreThanAMembersRights @Skills @MENCH @Loops @API
+
+### Let access go down to every project under a project, so nobody has to be added twice
+
+Whenever something is kept to a project, or somebody may do something in one.
+
+Whoever is in a project opens what is kept to it and to every project under it, down to one that is closed. Whoever runs a project runs every project under it: its members, its settings, and who its tasks are given to, their dates and their status.
+It does not go up. Whoever is only in a project below reads the intents kept to the project above, and opens nothing else of it.
+One file of the code says so (spaces.js), and every screen and every check asks it. None works it out again.
+Shervin, 22 December 2026: "access control is also transferred through hierarchies"
+
+#LetAccessGoDown @Skills @MENCH @Projects
+
+## Speak in words Mench holds, and call each thing by one name
+
+Whenever the site says something.
+
+#SpeakInTheWordsOfMench @Skills @MENCH @Words
+
+### Make every text the site says an entity, so it can be reworded without touching the code
+
+Whenever the site shows a label, a heading, a sentence or a message.
+
+Every text of the site is an entity under @Words. Rename the entity and the site says the new words, for everyone. The code names the text by its handle.
+
+#MakeEveryTextAnEntity @Skills @MENCH @Words
+
+### Call an entity an entity, an intent an intent, a project a project, and an AI model an AI model
+
+Whenever something new is named or written about.
+
+An entity is anything with an @handle: a person, a company, a place, an app, an AI. An intent is anything with a #hashtag. A group of people who work together is a project, whether it was called a team, a project, a workspace or a company before. An AI that answers is an AI model. What is written stands on Mench, each thing that happened as a record, and taking one back is a removal.
+Agreed with Shervin on 18 and 27 December 2026. No new text, handle or name uses the words these took the place of.
+
+#CallThingsByOneName @Skills @MENCH @Projects @AllModelVersions
+
+### Let a reference decide what Mench does with an intent, never a word in it
+
+Whenever the site acts on an intent.
+
+Nothing a member writes in plain words sets anything off: the word "rank" ranks nothing and the word "email" sends nothing. An entity the intent references does, such as AI Ranking or Email Answer. Words that come from an outside service, such as the statuses of a booking system, are turned into entities once, where they come in.
+
+#LetAReferenceDecideAndNeverAWord @Skills @MENCH @AICommands
+
+### Find what Mench already holds before a rule moves, so nothing that worked stops
+
+Whenever what decides something changes.
+
+Before a rule moves from the code to Mench, or from one entity to another, everything written under the old rule is found first. Either it is given the new reference, or it goes on being read as it was written. Two such moves on 13 December 2026 each stopped something that had worked.
+
+#FindWhatIsThereBeforeMovingARule @Skills @MENCH @TestCases
+
+### Leave English unsaid, and reference any other language
+
+Whenever an intent is written or translated.
+
+English is the language an intent is in when it says nothing. An intent in another language references that language.
+
+#LeaveEnglishUnsaid @Skills @MENCH @Languages @English
+
+### Show an intent as it was written, with each picture where the intent names it
+
+Whenever an intent is shown.
+
+Every reference reads as its writer typed it. A photo or a video shows at the place in the words where it is referenced.
+
+#ShowAnIntentAsItWasWritten @Skills @MENCH @Interface
+
+### Say what Mench calls a thing by its entity, so that renaming one entity changes it everywhere
+
+Whenever a text of the site, a menu or an instruction says what Mench calls a thing.
+
+The words Mench speaks in, such as intent, entity, project and AI model, are the entities under @Terminology. A text of the site never types one of them. It holds a place for it, and what that entity is called today stands there. One entity is behind every form of a word, so renaming it changes one and several, small and capital, at once.
+An entity whose name comes from another follows it with @NamedAfter: New Entity follows Entities. Whoever renames the one it comes from is shown each of them in the new words, with the descriptions and the intents that say it, and changes them together.
+
+#SayATermByItsEntity @Skills @MENCH @Terminology @NamedAfter
+
+## Spend AI tokens with care, and only the member's own
+
+Before anything asks an AI.
+
+#SpendAITokensWithCare @Skills @MENCH @AIHarness
+
+### Let members bring their own AI, so Mench itself pays for none
+
+Whenever an AI could be used.
+
+Every question to an AI is asked with the key of the member it is asked for. What the site would do with an AI on its own account is done without one, or not at all: a text's language is worked out by a program, and a translation is for members who connected an AI.
+
+#LetMembersBringTheirOwnAI @Skills @MENCH @AIModels
+
+### Spend no token on what a fixed rule can decide
+
+Whenever something has to be chosen, matched or checked.
+
+Which model answers, which memory applies, which skill fits, and whether a guardrail holds something back are decided by fixed rules, which cost nothing and decide the same way every time. An AI is asked only for what no rule can do.
+Every use of an AI is written on Mench, with what it was for.
+
+#SpendNoTokenARuleCanSave @Skills @MENCH @AIHarness
+
+### Write on each answer what it took, so a member's total is true
+
+Whenever an AI has answered.
+
+The tokens an answer took in and gave out, and what they cost, are written on the answer itself. A member's total is the sum of these, so it can be checked by anyone who may read them.
+
+#WriteOnEachAnswerWhatItTook @Skills @MENCH @AIModels
+
+### Keep one entity for one AI model
+
+Whenever a new model is added.
+
+A model is one entity, listed under the app of its maker. A model Mench already holds is never written a second time, whatever it is called this time.
+
+#KeepOneEntityForOneModel @Skills @MENCH @AllModelVersions
+
+## Keep secrets secret, and every other setting on Mench
+
+Whenever a key, a password or a member's private detail is involved.
+
+#KeepSecretsSecret @Skills @MENCH @Connectors
+
+### Keep two settings on the server, and everything else on Mench
+
+Whenever something would be set on the server.
+
+The server is told where its database is and holds one key of its own, which signs every session and opens every private value. That key is never changed or deleted: everything private would be lost with it. Everything else is on Mench: who the administrators are, each site's texts, and every outside service as a connection a member made, its credentials kept as private values.
+Agreed with Shervin on 12 December 2026.
+
+#KeepTwoSettingsOnTheServer @Skills @MENCH @Connectors
+
+### Show a private value to nobody it is not for
+
+Whenever an email address, a phone number, a credential or a limited intent is read.
+
+A private value is shown to the member it belongs to and to whoever they let read it. It never appears in a log, a test, a commit or an answer of an AI. A credential is opened one at a time, by its member, signed in on the site: never by a key, an agent or a loop.
+
+#ShowAPrivateValueToNobodyElse @Skills @MENCH @Connectors
+
+### Never put a key, a password or an address of the database in the code, which anyone can read
+
+Before anything is added to the repository.
+
+The code of Mench is public. A key, a token, a password or a database's address that is written there is known to everyone from that moment, and stays in its history. What needs one asks Mench for the connection a member made.
+
+#NeverPutASecretInTheCode @Skills @MENCH @OpenSource @GitHub
+
+### Never share the database: a Mench of one's own starts from a fork
+
+Whenever somebody wants a copy of Mench or of its data.
+
+A fork carries the structure and the basic entities and skills, and nothing of any member. The database itself is reached by the server alone.
+
+#NeverShareTheDatabase @Skills @MENCH @fork
+
+## Make every screen behave the same way, so what is learned once holds everywhere
+
+Whenever a page, a window or a list is built.
+
+#MakeEveryScreenBehaveTheSame @Skills @MENCH @Interface
+
+### Confirm in a second step before anything is taken back
+
+Whenever something is removed, undone or ended.
+
+Removing, ending or taking back is asked twice. The second step says what will happen and to what.
+
+#ConfirmBeforeTakingAnythingBack @Skills @MENCH @Interface
+
+### Close a window by its X only, so nothing typed is lost to a stray press
+
+Whenever a window opens over the page.
+
+A press beside a window does nothing. The window closes by its X, or when what it was opened for is done.
+
+#CloseAWindowByItsX @Skills @MENCH @Interface
+
+### Open one window at a time, and ask for it once
+
+Whenever a press opens a window.
+
+The press shows at once that the window is on its way. Pressing again does nothing until it is there. A window that opens while another is open takes its place, unless it was asked for from inside it.
+
+#OpenOneWindowAtATime @Skills @MENCH @Interface
+
+### Show organisations with square pictures and everyone else with round ones
+
+Whenever a picture of an entity is shown.
+
+The shape says at a glance whether an entity is a company, a site or an app, or a person.
+
+#ShowOrganisationsSquareAndPeopleRound @Skills @MENCH @Interface
+
+### Let a list go on by itself as it is read, with nothing to press for more
+
+Whenever a list is longer than the page.
+
+The next part of a list is there before its end is reached. No button asks for more.
+
+#LetAListGoOnByItself @Skills @MENCH @Interface
+
+### Give every app one kind of address, so each link says what it opens
+
+Whenever the address of an app is written, read or shared.
+
+What an app opens on stands behind it as Mench calls it: an entity with its @, an intent by its hashtag, and both where the app takes both. So /context/@MENCH, /documents/about, and /tasks/ with a project and then a task. The @ is written as it is, never as %40. What else was chosen comes after a question mark. A link that was written another way before still leads there, and its reader sees the address as it is written now.
+Shervin, 26 December 2026: "Apps can either take intents or entities as their inputs, and when they take an entity as their input, the URL would be /apphandle/@entityhandle"
+
+#GiveEveryAppOneKindOfAddress @Skills @MENCH @Interface @URLStructure
+
+### Pin only apps with a view to a left menu, so every entry of it opens something
+
+Whenever an app can come into a left menu, in whatever way.
+
+An app has one function or several: a connector, a view, a skill, a loop. A view is something to open, so only an app that has one stands in a left menu, a member's or a site's. One without is not offered there, cannot be pinned, and is not shown where a menu still holds it. An app that opens on an intent or an entity stands there with that one.
+Shervin, 27 December 2026: "only apps with the view function are allowed to be pinned to the left menu"
+
+#PinOnlyAppsWithAView @Skills @MENCH @LeftMenu @apps
+
+## Keep the code small, plain and tested, so anyone can follow it
+
+Whenever the code of Mench is changed.
+
+#KeepTheCodeSmallAndPlain @Skills @MENCH @OpenSource @GitHub
+
+### Make the code as small and as fast as it can be, and keep it so
+
+Whenever the code of Mench is changed.
+
+What Mench says is not said in the code. What no longer runs is taken out. What two parts do is written once. A page asks the database for as little as it can, once.
+Shervin, 22 December 2026: "simplify the codebase and minimize it as much as possible to make it efficient and faster."
+
+#MakeTheCodeAsSmallAsItCanBe @Skills @MENCH @OpenSource
+
+### Name an app's own files by the number of its entity, so a rename never moves them
+
+Whenever a file is added for one app.
+
+A file that is one app's own is named by the number of the app's entity and lies with the other apps' files. A file that serves several apps, or none, has a name that says what it does.
+Shervin, 15 December 2026: "for me as a human, I can always know which file on the server is mapping to which app on Mench."
+
+#NameAnAppsFilesByItsNumber @Skills @MENCH @apps
+
+### Add no framework, no build step and no dependency the owner did not ask for
+
+Whenever something could be brought in from outside.
+
+Mench is plain JavaScript and plain SQL, run as it is written. What it needs from others is five small packages. Anyone who can read the language can read all of it.
+
+#AddNoFrameworkAndNoBuildStep @Skills @MENCH @OpenSource
+
+### Test every change, beside what it tests, before it goes live
+
+Whenever the code of Mench is changed.
+
+A test lies beside the file it tests. All of them run before a change is pushed and again on every push. What only a live site can show, Test Cases looks at by the clock.
+
+#TestEveryChangeBesideWhatItTests @Skills @MENCH @TestCases
+
+### Push a change knowing that it goes live at once, and that others push too
+
+Before a change is pushed.
+
+The main branch is the live site: a push builds it and restarts it. Several people and agents push to it every day, so fetch what they pushed first, put your change on top of it, and run the tests again. Say in the commit what changed for whoever uses the site, who asked for it and when, and which AI wrote it. Afterwards read the server's log and open what you changed. Never rewrite the history of the main branch.
+
+#PushKnowingItIsLive @Skills @MENCH @GitHub
+
+Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

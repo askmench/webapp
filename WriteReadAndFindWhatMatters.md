@@ -1,0 +1,95 @@
+# Write, read and find what matters
+
+Where most days on Mench begin: something to write, something to read, somebody to answer.
+
+#WriteReadAndFindWhatMatters
+
+## Write an intent in one window
+
+New opens over the page you are on: for an intent, for a reply, and to change what you wrote. When you publish, you are back where you were. When you close it, what you typed is kept.
+
+- Type @ to name a person or a thing, and # to lead on to an intent. Names are offered as you type. A hashtag nobody has yet starts an intent of its own.
+- The plus adds a photo, a video, a GIF or an emoji, or a link that says more than a name does, such as a limit or an answer.
+- Choose which AI models answer. Under your words, each says how it will: how long, how deep, at what cost, and with which tools.
+- Make it a form, and it asks something of whoever reads it: one choice or several, words, a number, a date, a file, a signature.
+- The last button says who can read it: everyone, only you and administrators, or projects of yours, with how many people that comes to. It starts as you last left it, on every device. A reply starts with the readers of the intent it answers.
+- Publish is pressed twice. The first press proposes a hashtag made from the title, and you may type another. The second one publishes.
+- An intent is shown as you wrote it. A change is a new version, and the ones before it stay on Mench.
+
+#WriteAnIntentInOneWindow @New
+
+## See first what you may like
+
+Feed has two lists: For You, and the intents of those you follow, newest first.
+
+- For You is ranked by fixed rules, with no AI model. What people liked, saved and answered counts most, and so does what the people you follow wrote or liked. Each intent says why it is there.
+- An intent counts for less as it gets older, but is never gone.
+- Only open intents that stand on their own are shown: no replies, no steps from the middle of a path, and nothing with a limit. For You and Trending leave out skills, loops, rules and tasks as well. @NotInTheFeed says which.
+- An intent you had at least half on your screen counts as seen, once in half an hour.
+
+#SeeFirstWhatYouMayLike @feed
+
+## Find anything by a word, a name or a number
+
+Search finds people, places, apps and intents while you type.
+
+- It looks at names first, then at titles, then at descriptions and the words of intents, then at the values on links: a listing by its nickname, a task by its date, an invoice by its amount. The result says where your word was found.
+- An @ in front looks at entities alone, and a # at intents alone. A number opens whatever has that number.
+- When almost nothing is found, names spelled nearly the same are offered.
+- An intent with a limit is found only by whoever wrote it and by administrators. An email or a phone number finds somebody only for themselves, for whoever made their entity, and for administrators. A password or a key is found by nobody.
+- What you type is kept in no address and in no log.
+
+#FindItByAWordOrANumber @Search
+
+## Answer everyone from one inbox
+
+Messages holds one conversation for each person, group, AI model, project and guest you have to do with: what was said and what was done, in the order it happened.
+
+- What somebody did stands where you talk with them: a task they gave you, a reply, a mention, a payment, a wish to join a project you run. Once you read it, it stays. What was taken back since says so.
+- A lock beside a message or an action says who can read it. An eye says who looked at it, and when.
+- What you write in a conversation is read only by whoever is in it. What everyone can read is answered on its own page.
+- Write to a project, and whoever is in it reads you.
+- A chat with members is made of intents only the people in it can read. Name an AI model there, and it answers in the chat.
+- A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote.
+- A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
+- What asks for you is Pending: a guest or a member who spoke last, a task you were given, a review. It is done once you answer it, or say it is done. You can mark it unread again, snooze it, flag it, star it, or give it to somebody.
+- Two lists say which actions make a conversation new and which only show in it: @ActionsThatCount and @ActionsOnlyShown. An administrator moves an action from one to the other.
+- Narrow the list by whom you talk with, day, property, kind, or who has it, and group it the same ways. Choose several conversations to change them at once.
+- A phone number you connected through Twilio is answered here: you write texts, and a call rings your own phone first, so nobody sees your number.
+- A WhatsApp number can be answered by an AI agent you made. It is told only what a stranger may know, and answers what came while the site was updated.
+- Where Genie AI has an answer for a guest, it stands ready for you to change, send or set aside.
+
+#AnswerEveryoneFromOneInbox @Messages
+
+## See what others did, and what waits for you
+
+What others did stands in Messages, in your conversation with each of them. What is being done for you stands in its other tab. Both are read from what is on Mench already.
+
+- At Work says what is being done for you, and what waits for your word: a change an AI model proposes, a plan or a step of a workflow to say yes to, an answer that broke off, somebody who asks to join a project you run, an agreement to sign. You answer most of them right there.
+- What did not work stands there too, with why, and what to do about it.
+- Press Tell this device, and your phone or computer is told when something needs you while Mench is closed. On an iPhone, keep the site on the Home Screen first.
+
+#SeeWhatWaitsForYou @Messages
+
+## Read a whole tree of intents as one document
+
+Give Documents an intent, and it shows that intent and everything it leads to as one page, to read from top to bottom. About is made this way.
+
+- An intent that stands on a line of its own is a part of the document. One named inside a sentence is a reference, and has a document of its own.
+- The tree beside the text is its table of contents. It marks where you are, and a press takes you there. The address then names that part, so you can send somebody straight to it.
+- Each reader sees what they may read. A part they may not open is named, with nothing under it.
+- Add .md to the address of any intent, and a program or an AI model reads the same document as text.
+
+#ReadATreeAsOneDocument @Documents
+
+## Walk through a tree of intents, one step at a time
+
+An intent that leads on has a Start button. Press it, and one intent at a time fills the screen.
+
+- Go on with a swipe, an arrow key or the button, and back the same way. Leave whenever you like: you go on later where you stopped.
+- Where an intent asks something, you answer it there. What you pick decides the way, and what you did not pick is passed over.
+- A required question waits until it is answered. Any other can be skipped.
+- Go back and answer anew, and the new answer takes the place of the old one.
+- What you went through in one tree counts in every other tree that leads to it.
+
+#WalkThroughATreeStepByStep @DiscoveryTree

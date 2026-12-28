@@ -1,0 +1,23 @@
+# Ask for answers, and read them all in one sheet
+
+A step can ask its reader for something, by referencing one of these.
+
+@HumanReplies:
+
+- **Start Form** (@Start): An intent that references @Start is a form: it is where the form begins, and the tree it leads to is the form, opened with @Forms. Also the link written when a member starts filling one in.
+- **Single Choice** (@SingleChoice): An intent that references it asks the reader to pick one of the intents it leads to.
+- **Multiple Choice** (@MultipleChoice): An intent that references it asks the reader to pick one or more of the intents it leads to.
+- **Text Answer** (@TextAnswer): An intent that references it asks the reader to type an answer before going on.
+- **File Upload** (@FileUpload): An intent that references it asks the reader to send a photo or a video. Also the name of the upload button.
+- **Date Answer** (@DateAnswer): An intent that references it asks the reader for a date.
+- **Number Answer** (@NumberAnswer): An intent that references it asks the reader for a number.
+- **URL Answer** (@URLAnswer): An intent that references it asks the reader for a web address.
+- **Event RSVP** (@EventRSVP)
+- **PayPal Pay** (@PayPalPay): An intent that references it is a payment step: the reader pays through PayPal before going on.
+- **PayPal Invoice** (@PayPalInvoice): An intent that references it sends the reader a PayPal invoice for the amount it names.
+- **To Do** (@ToDo): An intent that references @ToDo is a task: it has a status, people, a due date and steps.
+- **Agreement Sign** (@AgreementSign): A form: whoever walks through the intent signs it, with their full name written as a signature or drawn by hand, after agreeing to the terms of signing. The signatures of an intent are kept for its author and its administrators in Agreements.
+
+- @sheet then has a row for every reader and a column for every question.
+
+#AskAndReadEveryAnswer

@@ -1,0 +1,10 @@
+# See what a rented home leaves each month
+
+For the homes you rent from a landlord: the rent, the hydro, the deposit, how to reach the landlord, and what each month leaves. It is a tab of Listings and of Financials.
+
+- Choose which of your listings are rented. Listings that are mapped as one rental are chosen together and are one line, with one rent and one hydro.
+- Each is one line: what it costs on the left, and on the right the last six months, with what a month left on average at the end. The last line adds them all up. Rest on a month to see how it was worked out: income, less the rent, less the hydro.
+- The income of a month is the owner's payout of every confirmed reservation that checks in that month.
+- Only whoever made the connection, and whoever runs a project it is shared with, sees any of this and changes it.
+
+#SeeWhatARentedHomeLeaves @Arbitrage

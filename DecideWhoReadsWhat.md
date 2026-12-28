@@ -1,0 +1,52 @@
+# Decide who reads what, and who may do what
+
+An intent is open to everyone until its writer says otherwise. What comes from an intent, a reply, an answer or a new version of it, is read by whoever may read the intent, until its writer says otherwise. An entity is always open: its name, its picture and what it is. Only a photo or a video goes with the intents that show it.
+
+#DecideWhoReadsWhat
+
+## Choose your readers with one button
+
+As you write, a button says who can read the intent: everyone, only you and administrators, or projects of yours, each with how many people could open it. Choose several to share it with all of them. Only this project leaves out the people of the projects under it. With Public, for a project, everyone can read it and it belongs to the projects you choose there, one or several. Your next intent starts with the same choice, on every device.
+A reply starts with the readers of the intent it answers, and so does whatever is written inside an intent: the choices of a question, and the intent a new # name starts. The box under an intent says who reads your reply, and how many people that is. You can name an intent only if it is open to you.
+
+#ChooseYourReaders @NewWho
+
+## Limit an intent to a group
+
+Put one of these marks in front of a name, and your intent opens only to some. The marks stay in the open: anyone can see that an intent is limited and by what, and not what it says.
+- @IncludesAny only people under at least one of the entities you name
+- @IncludesAll only people under all of them
+- @ExcludesAny nobody who is under any of them
+- @ExcludesAll nobody who is under all of them
+- @ViewedAny only people who read at least one of the intents you name
+- @ViewedAll only people who read all of them
+- @UnviewedAny nobody who read any of them
+- @UnviewedAll nobody who read all of them
+
+#LimitAnIntentToAGroup
+
+## Know who can open a limited intent
+
+Its writer, the people it names, and the members of a group it names. Nobody else reads its words, except an administrator of the site and whoever they gave that action, who can open any intent. Its hashtag is made at random, so its name tells nothing. Two marks let one more person in:
+- @AdminEntity whoever may read the intent and manage it
+- @EntityInclude whoever does its work
+
+#KnowWhoOpensALimitedIntent
+
+## Write to one person, or to a few
+
+A message is an intent limited to the people in its chat. Its photos and videos are kept locked, for them alone.
+
+#WriteToOnePersonOrAFew @Messages
+
+## Keep private what is private
+
+Your email and your phone number are shown to you and to the site's administrators. The key of a connection is locked, and never shown again, to you included. Your credentials are locked with a key that only you have, and open in your own browser alone. The writer of an intent sees who read it, and what you read is shown to you.
+
+#KeepPrivateWhatIsPrivate @PrivateValues @HiddenLinks @Credentials
+
+## Know who may change what
+
+You change what you wrote, and an entity you made. Administrators are named on Mench, not in a setting: they hold the Superpower of Ideation, and lose its rights within a minute of its being taken back. A loop, an AI agent and a key may do no more than the member they act for. What only some members may do, such as merging two entities, is a key action: an administrator can give one of them to a member by itself, and Superpowers shows them all with who may take each. Removing asks twice.
+
+#KnowWhoMayChangeWhat @SuperpowerOfIdeation @Superpowers

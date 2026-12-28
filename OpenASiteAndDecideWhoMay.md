@@ -1,0 +1,62 @@
+# Open a site, and decide who may do what
+
+Any number of sites share one Mench. These apps open one, let people in, and say who may do what there.
+
+#OpenASiteAndDecideWhoMay
+
+## Put a site of your own on a domain you own
+
+Type a domain you own, and a site of yours opens there.
+
+- Mench reads who keeps the domain, says in plain words what to set there, and watches until it points here. The certificate comes by itself.
+- Say what the site is for, and it starts with the menu such a site needs. You see it as it will open while you answer.
+- Its name, logo, menu, home page, fonts and colors are its own. People and intents are shared with every site on Mench.
+- A domain opens here only once its own records lead here, so nobody can take one by typing it.
+- Move the site to another domain, or close it. What was written there stays.
+
+#PutASiteOnADomainYouOwn
+
+## Sign in with a code, and stay in control of it
+
+Type your email or your mobile number, and a code of six digits comes to you. There is no password to forget or to steal.
+
+- Somebody new begins the same way, and then says their name. Their entity is made from that.
+- A code lasts ten minutes and opens once.
+- An email address and a phone number belong to one entity alone.
+- Sign Out Everywhere ends every session of yours on that site, on every phone and computer, if you lost one.
+
+#StayInControlOfYourSignIns @login
+
+## Decide who may do what
+
+Most of what can be done on Mench, every member can do. What not everybody may do is a key action, and this page lists each one with who may take it.
+
+- Merging two entities, reading the history and changing what somebody else made are key actions. Each says what it covers and what it leaves out.
+- An administrator gives one to somebody with the plus, and takes it back after being asked once more.
+- Whoever has the superpower of Ideation may take them all. Reading private values, running every project and going past the limits are actions like the others: only what would let somebody take more than they were given stays an administrator's, such as who is given one.
+- An app that only some may open is opened by the action it stands under.
+- Nobody gives a right to themselves, and no key, agent or loop takes one that was given to a person.
+
+#DecideWhoMayDoWhat @Superpowers
+
+## See Mench as another member sees it
+
+Whoever was given this right can sign in as another member, to help them or to see what they see.
+
+- You are asked first, then signed out of your own account and signed in as them. To come back, sign out and sign in as yourself.
+- Nobody signs in as an administrator. Only an administrator signs in as somebody who was given a right of their own.
+- Each time it is done is noted in the log of the server.
+- Somebody who has to try Mench and cannot be sent a code, such as the reviewer of an app store, gets an account that is nobody's: name it, choose the last day, and send them the link that signs in as it.
+- Close that link whenever you like. Whoever came in by it is signed out, on every device and in every browser.
+
+#SeeMenchAsAnotherMember @LoginAs
+
+## Take a copy of Mench to start your own
+
+Fork hands you a new Mench as one file: its apps, its menus, its words and its types of link.
+
+- Nobody's data is in it: no member, no intent, no project, no key, and no private value.
+- Load it into an empty database and run the code, which is open. The first person to join is its administrator.
+- From then on it is yours, and goes its own way.
+
+#TakeACopyToStartYourOwn @fork

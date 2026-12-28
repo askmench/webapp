@@ -1,0 +1,806 @@
+# Run homes, and look after their guests
+
+For whoever rents out homes for short stays. What these apps show comes from the booking system you connect, and stays in step with it.
+
+#RunHomesAndLookAfterGuests
+
+## Keep every listing in one place
+
+Every listing your connections brought in, with its size, its price, where it is, and how it stands in your booking system.
+
+- Narrow them by name, city, tag, connection, or whether Genie is on. Turn Genie on or off for one, or for all that are shown.
+- A building with several units is one line, with its units under it.
+- Open a listing from wherever it is named, and its window shows everything that is kept about it.
+- Mappings says which listings belong together: one that takes its prices from another, two listings of one home, homes under one lease, and calendars that close each other's nights. Some of it is read from the services you connected, and the rest you say yourself.
+- Editor changes many listings at once, as a sheet does: their descriptions, times and fees, custom fields, amenities and tags. Press a cell, change a whole column, or copy the table into a spreadsheet and paste it back. You review every change before any is sent to your booking system.
+- Channels, Licenses and Arbitrage are tabs of the same app.
+
+#KeepEveryListingInOnePlace @Listings
+
+## See where each listing is live
+
+A grid of every listing Genie is on for and every booking site: Airbnb, Booking.com, Vrbo and the rest. A dot says how each one stands: live, live and in need of attention, or connected and not live.
+
+- The number at the top is the share of the channels that count that are live, out of 100.
+- Say which channels count for a project, and which do not apply to one listing.
+- Rest on a dot to see the page there and the last reservations that came from it.
+- A live channel that brought no reservation for 30 or 90 days has a ring around its dot.
+- Each number of what needs attention opens the listings behind it, with why. One press makes a task of each.
+- A loop can open every live page and read the rating guests see there. Where one falls under 75 percent, a task asks to reset that listing.
+
+#SeeWhereEachListingIsLive @Channels
+
+## Keep every license right
+
+Each listing with its license, as your booking system holds it: who holds it, the local number, the provincial or federal number, and when it expires.
+
+- A column each for Airbnb, Vrbo and Booking.com says whether the live page shows the numbers, shows only some of them, or shows none.
+- See at one press what has no license, what expires soon, what has expired, and what guests cannot see.
+- Change a number here, and it is sent to your booking system, where your connection may write. No number is kept here alone.
+
+#KeepEveryLicenseRight @Licenses
+
+## See what a rented home leaves each month
+
+For the homes you rent from a landlord: the rent, the hydro, the deposit, how to reach the landlord, and what each month leaves. It is a tab of Listings and of Financials.
+
+- Choose which of your listings are rented. Listings that are mapped as one rental are chosen together and are one line, with one rent and one hydro.
+- Each is one line: what it costs on the left, and on the right the last six months, with what a month left on average at the end. The last line adds them all up. Rest on a month to see how it was worked out: income, less the rent, less the hydro.
+- The income of a month is the owner's payout of every confirmed reservation that checks in that month.
+- Only whoever made the connection, and whoever runs a project it is shared with, sees any of this and changes it.
+
+#SeeWhatARentedHomeLeaves @Arbitrage
+
+## Know every guest, owner and colleague
+
+Everyone your booking system knows, with a tab for each kind: the people who work in it, homeowners and guests.
+
+- One search goes through all three, and says how many fit in each.
+- Each line says what ties somebody to you: their reservations, the listings they own or stayed at, and the tags of those listings.
+- Guests follow the listings they booked: Genie looks after them while it is on for one of those. For homeowners and colleagues you turn it on yourself.
+- Somebody met again with the same email or phone and a name that fits is one person, whichever connection they came through.
+
+#KnowEveryGuestAndOwner @People
+
+## See every reservation, and make one
+
+Every reservation your connections brought in, with its guest, dates, listing, channel, status and price.
+
+- One press shows today's and tomorrow's check-ins, today's check-outs, or who is staying now. Or narrow them by any date, status, channel, listing, price, nights or number of guests.
+- Calendar shows them side by side: a row for each listing, a column for each day.
+- Unassigned holds the ones that name a building and none of its units. It is there only while there are any.
+- With a connection that may write, make a reservation at your booking system from here, make another like it, or hold a home for its owner. Before anything is sent you see what would be made, and what is booked on those nights already.
+- One of your own, made by hand or on your own website, you change from here too: give it other nights or another home, charge for a late check-out, or cancel it. Block nights, and open them again. You see how it stands beside how it would, the price included, before anything is changed, and each change is kept with who made it and why. One of a booking site is changed there.
+- Your booking system decides. When it says no, you are told in its own words.
+- What is made here is a real reservation: it closes those nights on every channel.
+
+#SeeEveryBookingAndMakeOne @Reservations
+
+## See the nights of every home side by side
+
+Every listing Genie is on for has a row, every day a column, and every confirmed reservation is a bar from check-in to check-out.
+
+- It is Calendar, in Reservations.
+- Green is staying now, blue is still to come, gray has left. A red line stands at this very moment.
+- Blocked nights are hatched and say why: another listing of the same home is booked, somebody closed them, or the owner is there.
+- Units stand under their building, which says how many of them are taken each night.
+- Show 14, 30 or 60 days, and narrow the rows by status or by tags.
+- Press a bar, and the reservation opens, with the way to its guest, to their chat and to the listing.
+
+#SeeEveryHomeSideBySide @MultiCalendar
+
+## Learn from every rating
+
+Every rating your guests left, on every channel, out of 10. The number in the menu is the average of the latest 100, as a share of a perfect 10.
+
+- See the latest 10, 100 or 1,000, how they spread from 1 to 10, and how each listing does on each channel.
+- An AI model of yours reads what guests wrote, once you ask it to, and ties each rating to what lies behind it: cleaning, check-in, noise and more.
+- For every rating under 10 it suggests what to do. One press makes a suggestion into a task.
+- Patterns shows what comes up again and again, and at which listings.
+- Each rating leads to its listing, its reservation and its guest.
+
+#LearnFromEveryRating @Reviews
+
+## Give every checkout its cleaning
+
+Each checkout of the days ahead with the cleaning task that belongs to it, and a mark where something needs a look: no task, two tasks, another day, another listing.
+
+- A loop keeps one cleaning for each checkout, from the template its listing names. It does so for the next 14 days, and within a minute when a reservation changes.
+- When a stay is moved or made longer, its cleaning moves with it, and its people are told. When a stay is cancelled before its guest could be in, its cleaning is cancelled too.
+- A home gets one cleaning a day, also where it is listed more than once.
+- What a person changed stays: a title somebody gave, a task somebody cancelled.
+- What no rule can decide is left for you, under Needs a look.
+
+#GiveEveryCheckoutItsCleaning @TaskMapper
+
+## Give every reservation a unit
+
+Some reservations name a building with several units, and none of its units. Reservations lists them under Unassigned, the soonest arrival first, until each one has its unit. With none, Unassigned is not there.
+
+- A loop looks every hour, and asks your booking system again before it says anything.
+- For each one there is a task for whoever runs the project of that building, due the day the guest arrives.
+- Once the reservation has a unit, or is cancelled, it leaves the list.
+
+#GiveEveryBookingAUnit @Unassign
+
+## Order supplies for a home
+
+Order what a home needs: find the home, say when it comes, and how many of each thing. It is a tab of Operations.
+
+- It is delivered today, or at the next checkout, whose day is shown.
+- What is not on the list, you write in.
+- The form is a tree of intents. Change an item there, and the form follows.
+- Each order is an intent the people of the project read. All of them stand in a list under the form: which home, when it comes, how many things, who ordered it and when. Find one by a word, and put the list in the order you like.
+- What the page shows is said in an intent as well: its form, and the columns of its list. Change that, and the page follows.
+
+#OrderSuppliesForAHome @Supplies
+
+## Compare the custom fields of every listing
+
+One table of every listing Genie is on for and every field you added in your booking system, with the first letters of each value. What is empty is seen at a glance.
+
+- Press the head of a column to sort by it, and search by listing or by value.
+- A link on each line opens the fields of that listing in your booking system, where they are changed.
+- Fields no listing fills are left out until you ask for them.
+- You read the fields of your own connections, signed in on the site. No key and no AI model reads this page, since door codes stand in it.
+
+#CompareEveryCustomField @CustomFields
+
+## Have guests answered from your own skills
+
+Genie AI reads a guest's message and writes the answer, from the skills of your project and from what your booking system says of the listing and the stay.
+
+- It is read by the AI model you chose, with your own key. Each answer says what the guest wants, which skill it stands on and how sure it is.
+- What guests want is a list of its own, from the broad to the precise, and beside each stands what Genie AI does about it: the skill of your project that answers it. Write one, or choose one you have. The nearest answers: one for the listing, then one for its building, then one for the whole project.
+- A skill can say a fact by its name, such as what a load of laundry costs: as it stands on the listing, or else on the whole project. Where nobody said it, the answer waits for you.
+- What a guest is told depends on who they are: anyone who asks, a guest with a confirmed reservation, or one whose stay is near. You decide which fact each of them may know, in @GenieMayTell.
+- Answers wait for you: change one, send it, or set it aside.
+- Whoever runs the project can let Genie AI send by itself, above how sure it has to be. Where anything is left for a person, it waits.
+- Try it in the chat: pick a home and a stay, and write as a guest would.
+- It never marks a conversation as done. Only a person does.
+
+#HaveGuestsAnsweredFromSkills @GenieAI
+
+### Know what a guest wants before you answer
+
+How Genie AI answers has two halves. The first is here: what guests want, from the broad to the precise. The second is what Genie AI does about it: the skill of your project that answers it.
+
+- Genie AI finds the most precise line a message is about, and answers by the skill beside it.
+- For one want there is one skill in one home. The nearest answers: one for the listing, then one for its building, then one for the whole project. Of two, the newer one.
+- A want without a skill of its own is answered by the one of the want above it.
+- Change a line here, or write one more under it, and Genie AI goes by it from the next message on.
+
+#KnowWhatGuestsWant @GenieAI
+
+#### Choose a home to stay in
+
+Somebody who has not booked yet asks about the home.
+
+#ChooseAHomeToStayIn @GuestWants
+
+##### Know whether a home is free, and what it costs
+
+Somebody asks if the home is free on their dates, what it costs, or for a better price.
+
+#KnowTheDatesAndThePrice @GuestWants
+
+##### Know the rooms, the beds and what is shared
+
+They ask how many rooms or beds there are, who else is in the home, or which bathroom is theirs.
+
+#KnowTheRoomsAndTheBeds @GuestWants
+
+##### Know what is nearby, and how to get around
+
+They ask what there is to eat, see or do near the home, how safe it is, or how to get there.
+
+#KnowWhatIsNearby @GuestWants
+
+##### Be sure that a listing is real
+
+They ask if this is a scam, or why the address, the name or the license does not match.
+
+#BeSureTheListingIsReal @GuestWants
+
+##### Bring a pet or a service animal
+
+They ask whether an animal may come along, and what that costs.
+
+#BringAPet @GuestWants
+
+#### Arrive and get in
+
+The guest writes about the day they come.
+
+#ArriveAndGetIn @GuestWants
+
+##### Get the address, the door code and the way in
+
+They ask for the address, the code or the instructions, or how check-in works.
+
+#GetTheAddressAndTheWayIn @GuestWants
+
+##### Get the check-in form done
+
+They say the form is done, or ask if it arrived, who has to be on it, or why its link does not open.
+
+#GetTheCheckInFormDone @GuestWants
+
+##### Say when they arrive
+
+They give an arrival time, a flight or a ferry, or say it has changed, and ask for nothing else.
+
+#SayWhenTheyArrive @GuestWants
+
+##### Have their arrival time confirmed
+
+The channel asks for them whether an arrival between two times is fine, as Booking.com does.
+
+#HaveTheirArrivalTimeConfirmed @GuestWants
+
+##### Get in before the check-in time
+
+They ask for an early check-in: to get in before the home's check-in time.
+
+#GetInBeforeTheCheckInTime @GuestWants
+
+##### Leave bags before check-in or after check-out
+
+They ask to leave bags or luggage before or after their stay, or to have something kept for them.
+
+#LeaveTheirBags @GuestWants
+
+##### Get in when the door does not open
+
+They are at the home and cannot get in: code, lock, key, fob, gate or buzzer, or they locked themselves out.
+
+#GetInWhenTheDoorDoesNotOpen @GuestWants
+
+#### Feel at home
+
+The guest writes about the home they are in.
+
+#FeelAtHome @GuestWants
+
+##### Have something repaired that does not work
+
+They report something broken.
+
+#HaveSomethingRepaired @GuestWants
+
+##### Get the heat or the hot water back
+
+There is no heat, or no hot water.
+
+#GetHeatOrHotWaterBack @GuestWants
+
+##### Stop a leak, or get the water running
+
+Water leaks, does not drain, or does not come.
+
+#StopALeak @GuestWants
+
+##### Get the power back
+
+Lights or sockets are dead.
+
+#GetThePowerBack @GuestWants
+
+##### Get the TV to work
+
+The TV shows nothing, or a service on it does not open.
+
+#GetTheTVToWork @GuestWants
+
+##### Quiet an alarm or a detector
+
+A smoke detector or an alarm chirps or sounds.
+
+#QuietAnAlarm @GuestWants
+
+##### Find a place to park
+
+They ask where to park, whether it is included, what it costs or how high a car may be, or somebody is in their spot.
+
+#FindAPlaceToPark @GuestWants
+
+##### Get online
+
+They ask for the wifi name or password, or cannot connect.
+
+#GetOnline @GuestWants
+
+##### Know what the home has, and how to use it
+
+They ask about the kitchen, the air conditioning or anything else in the home.
+
+#UseWhatTheHomeHas @GuestWants
+
+##### Do the laundry
+
+They ask where and when to wash, and what a load costs.
+
+#DoTheLaundry @GuestWants
+
+##### Use the pool, the sauna or the gym
+
+They ask when these are open, and how to get in.
+
+#UseThePoolOrTheGym @GuestWants
+
+##### Take out the trash
+
+They ask where the trash goes, and when it is collected.
+
+#TakeOutTheTrash @GuestWants
+
+##### Be brought something they need
+
+They ask for towels, linen, blankets, soap, a crib or something for the kitchen.
+
+#BeBroughtSomething @GuestWants
+
+##### Have a home cleaned that is not clean
+
+They say the home is dirty, find something left by an earlier guest, or report insects or mice.
+
+#HaveTheHomeCleaned @GuestWants
+
+##### Have it quiet, and the air clean
+
+They write about noise, a party, smoke or a neighbour.
+
+#HaveItQuiet @GuestWants
+
+##### Receive a package
+
+They ask whether something can be sent to the home, or where it is.
+
+#ReceiveAPackage @GuestWants
+
+#### Change a reservation
+
+The guest wants the stay itself to be different.
+
+#ChangeTheirReservation @GuestWants
+
+##### Stay longer
+
+They want to add nights to a stay.
+
+#StayLonger @GuestWants
+
+##### Change the dates, or leave early
+
+They want other dates, or to leave before the last day.
+
+#ChangeTheDates @GuestWants
+
+##### Cancel a reservation
+
+They want to cancel, or ask what cancelling costs.
+
+#CancelAReservation @GuestWants
+
+##### Bring more people, or have a visitor
+
+They want to bring more people than they booked for, ask what one more costs, or want somebody to stay over.
+
+#BringMorePeople @GuestWants
+
+##### Move to another home
+
+They ask for another home, or were told that they are moved.
+
+#MoveToAnotherHome @GuestWants
+
+#### Pay, and get money back
+
+The guest writes about money.
+
+#PayAndGetMoneyBack @GuestWants
+
+##### Know what is paid and what is still due
+
+They say they have paid, were asked to pay again, or ask if a payment arrived.
+
+#KnowWhatIsPaid @GuestWants
+
+##### Get a receipt or an invoice
+
+They ask for a receipt or an invoice, or for a company name or tax number on one.
+
+#GetAReceipt @GuestWants
+
+##### Be made good for a stay that went wrong
+
+They complain about the stay, or ask for a refund or a discount because of it.
+
+#BeMadeGoodForABadStay @GuestWants
+
+#### Leave at the end of a stay
+
+The guest writes about the day they leave.
+
+#LeaveTheHome @GuestWants
+
+##### Stay past the check-out time
+
+They ask for a late check-out: to stay past the home's check-out time.
+
+#StayPastTheCheckOutTime @GuestWants
+
+##### Know what to do before leaving
+
+They ask how to leave the home, or where the keys go.
+
+#KnowWhatToDoBeforeLeaving @GuestWants
+
+##### Get back something left behind
+
+They have left, and something they lost or forgot is still in the home.
+
+#GetBackWhatTheyLeftBehind @GuestWants
+
+#### Be heard
+
+The guest writes to be answered, or only to say something.
+
+#BeHeard @GuestWants
+
+##### Get an answer after nobody replied
+
+They ask again, ask if anybody is there, or say nobody answered.
+
+#GetAnAnswerAtLast @GuestWants
+
+##### Say thanks, and ask for nothing
+
+They only say thanks, OK, sent, done or goodbye, or that they have left, and ask for nothing.
+
+#SayThanks @GuestWants
+
+## Write down how guests are answered
+
+A skill is an intent that references @Skills. Its first line says what it is for, the lines up to the first empty one when it applies, and the rest what to say or do.
+
+- It belongs to the project it names. One that names a listing applies to that listing alone, one that names none to all of them.
+- Genie AI goes by what whoever runs the project wrote, and by the saved replies of your booking system.
+- Say which of what guests want it answers, and it is the one Genie AI answers that by. For one want there is one skill in one listing: the nearest, and of two the newer.
+- A skill can lead to others, and stands above them.
+- A skill is in place from the moment it is written. Edit it, and Genie AI goes by what it says then.
+- They stand in Apps, under Skills. Search them, or see those of one project, for one listing or about one thing.
+- Mench works by skills too: what it tells an AI model, and the rules it is built by. They stand there as well, each under the one that leads to it.
+
+#WriteDownHowGuestsAreAnswered
+
+## See what Genie costs, and pay it
+
+What each company Genie works for owes, its cards, its invoices, and what was paid. It is a tab of Financials.
+
+- The fee is a share of what the stays of a listing earned, for the part of the month Genie was on.
+- Three months stand side by side: the last one, which is final, this one, and the next as far as it is booked.
+- Cards are kept by Stripe, and Mench never sees a number. Add several, and say in which order they are tried.
+- Turn automatic billing on, and each month's invoice is charged to your first card by itself, and to the next one where that is refused. Turn it off again whenever you like.
+- From the first of a month on, an invoice says what the month before came to, listing by listing.
+- All of them stand in one list with what was paid, on which day and with which card. Each can be kept as a PDF, with your address and tax number on it.
+
+#SeeWhatGenieCosts @Billing
+
+## Pay people for the work they finished
+
+Payroll turns finished tasks into pay, for each project and each period. It is a tab of Operations and of Financials.
+
+- You see every payroll of the projects you are in: its days, its hours and tasks, and what it pays you.
+- What you paid for a home, and said in Expenses, is paid back with the payroll of its day.
+- Whoever runs the project sees everyone's pay, sets how often it is paid, each person's rate and rent, and adds what is owed or taken off.
+- A day begins and ends by the clock of the project.
+
+#PayPeopleForFinishedWork @Payroll
+
+## Know what every home has in stock
+
+Keep track of what every listing has, such as bath towels or light bulbs, and see what is running short. Inventory is a tab of Operations.
+
+- Name an item, and choose the listings that have it. Each item is an entity, with a name and a picture of its own.
+- Say how many there are, and how many there should be. What is short stands in red.
+- Ask somebody for a report. They get a task for each listing, count on their phone, and what they count is what stands there.
+- Every count is kept, with who counted, and when.
+- Whoever reads a listing sees what it has. Whoever made its connection, or runs a project it is shared with, changes it.
+
+#KnowWhatEveryHomeHasInStock @Inventory
+
+## Be paid back what you paid for a home
+
+Say what you paid for a home, with a photo of the receipt, and a payroll pays it back. Expenses is a tab of Operations and of Financials.
+
+- Write the amount, choose the listing, and give it a title. Only whoever may read the expense opens the photo.
+- See each of yours with the payroll it is paid back in, and what is still to be paid back.
+- Whoever runs the project sees everybody's.
+
+#BePaidBackWhatYouPaidForAHome @Expenses
+
+## Keep the money of your homes in one place
+
+Financials holds the money of your homes, a tab for each part of it.
+
+- Reconciliation says how many of your past payouts are matched to money that arrived, and what is still missing.
+- Pace Report says how fast your nights sell, and what to change in your prices.
+- Expenses and Payroll are the same as in Operations, and Arbitrage the same as in Listings: what is changed in one is changed in the other.
+- Billing says what Genie costs, with your cards, your invoices and what you paid.
+
+#KeepTheMoneyOfYourHomesInOnePlace @Financials
+
+## See how fast your nights sell, and what to change in your prices
+
+Pace Report says how much of the last 30, the next 30 and the next 90 nights of your listings is booked, and whether that is early or late.
+
+- Your goal says how many of 100 nights are to be booked. It is 75 until you change it, for all your listings or for one.
+- What the goal needs by now is read from how early your own nights sold in the last year. So 40 of 100 nights booked for next month can be ahead or behind.
+- A home that is listed twice, or as a whole and by the room, is booked on both where one of them is.
+- Beside it stand the same nights as they were booked a year ago today, and how booked the homes around yours are, as your pricing tool says.
+- Calendar shows every night of the next three months, in blue where it is ahead and in amber where it is behind. Choose one listing to see what each night costs.
+- Pickup shows what was booked and what was cancelled in the last 7, 14 or 30 days: day by day, by month and by channel.
+- Suggestions says what to change for each listing, and why: the base price, the minimum, the open nights of this week, the nights between two stays.
+- A change is shown as it would be before it is sent, and only an administrator sends one to PriceLabs.
+- Set a suggestion aside, and it stays away for a month.
+
+It is a tab of Financials, for whoever connected the listings and whoever runs a project they are shared with.
+
+#SeeHowFastYourNightsSell @PaceReport
+
+### Suggest prices by these rules
+
+Every suggestion of Pace Report comes from one of these, and each is an intent that references @PaceRules.
+
+- A line that names one of the entities under @PaceMeasures with a number, such as at least 15, says when the rule holds. It holds where all of these lines do.
+- A line that names one of the entities under @PaceChanges says what it proposes: so many percent less or more, or what it is set to.
+- Change a number in one and what is suggested changes. Write one more, and it holds beside the others, once an administrator wrote it.
+- Where two rules move the same price, the one that moves it further holds, and never below the minimum price or above the maximum.
+
+#SuggestPricesByTheseRules
+
+#### Lower the price of a home that its market has left behind
+
+It is far behind what its goal needs by now, and the homes around it are booked faster: its price is the likely reason.
+
+- @PaceBehindGoal30 >= 15
+- @PaceBehindMarket30 >= 5
+- @PMSBasePrice -10%
+
+#LowerThePriceOfAHomeItsMarketLeftBehind @PaceRules
+
+#### Lower the price of a home that is far behind its goal
+
+So many of its nights are still open that a small step would not bring them in, whatever the homes around it do.
+
+- @PaceBehindGoal30 >= 25
+- @PMSBasePrice -10%
+
+#LowerThePriceOfAHomeFarBehindItsGoal @PaceRules
+
+#### Lower the price a little while the whole market is slow
+
+It is behind its goal, and so are the homes around it. A small step keeps it among the first to be booked.
+
+- @PaceBehindGoal30 >= 10
+- @PaceBehindMarket30 < 5
+- @PMSBasePrice -5%
+
+#LowerThePriceALittleWhileTheMarketIsSlow @PaceRules
+
+#### Raise the price of a home that fills too early
+
+Its nights sell long before they have to, so somebody would pay more for the ones that are left.
+
+- @PaceBehindGoal30 <= -15
+- @PaceNext30 < 95
+- @PMSBasePrice +8%
+
+#RaiseThePriceOfAHomeThatFillsTooEarly @PaceRules
+
+#### Raise the price when the nights further ahead fill early
+
+The next month sells as it should, and the ones after it sell sooner than that.
+
+- @PaceBehindGoal90 <= -12
+- @PaceBehindGoal30 > -15
+- @PMSBasePrice +5%
+
+#RaiseThePriceWhenTheNightsFurtherAheadFillEarly @PaceRules
+
+#### Come back to the recommended price when a home above it is behind
+
+Its base price is above the one its pricing tool recommends, and its nights stay open.
+
+- @PaceAboveRecommended >= 10
+- @PaceBehindGoal30 >= 5
+- @PaceTowardRecommended 100%
+
+#ComeBackToTheRecommendedPrice @PaceRules
+
+#### Go half the way to a higher recommended price while a home sells well
+
+Its pricing tool recommends more than it asks, and it is not behind its goal. Half the way shows whether it holds.
+
+- @PaceAboveRecommended <= -10
+- @PaceBehindGoal30 <= 0
+- @PaceTowardRecommended 50%
+
+#GoHalfTheWayToAHigherRecommendedPrice @PaceRules
+
+#### Sell the open nights of this week
+
+A night that passes empty earns nothing, and there are only days left to sell these.
+
+- @PaceOpenNights7 >= 3
+- @PaceNext7 < 60
+- @PaceNights7 -15%
+
+#SellTheOpenNightsOfThisWeek @PaceRules
+
+#### Let the nights between two stays be booked
+
+A gap shorter than the shortest stay cannot be booked by anybody. It is opened for a stay as long as the gap, for a little less.
+
+- @PaceGapNights30 >= 2
+- @PaceGapNightsPriced -10%
+
+#LetTheNightsBetweenTwoStaysBeBooked @PaceRules
+
+#### Fill the weekends when only the weekdays sell
+
+Its weekdays are booked and its weekends stay open: the weekend asks too much.
+
+- @PaceOpenWeekends30 >= 60
+- @PaceOpenWeekdays30 <= 50
+- @PaceWeekendNights30 -8%
+
+#FillWeekendsWhenOnlyWeekdaysSell @PaceRules
+
+#### Fill the weekdays when only the weekends sell
+
+Its weekends are booked and its weekdays stay open: a lower price from Sunday to Thursday brings in whoever travels for work or stays longer.
+
+- @PaceOpenWeekdays30 >= 65
+- @PaceOpenWeekends30 <= 35
+- @PaceWeekdayNights30 -8%
+
+#FillWeekdaysWhenOnlyWeekendsSell @PaceRules
+
+#### Lower a minimum price that holds a home back
+
+On at least half of its nights its pricing tool would ask less than the minimum allows, and they stay open.
+
+- @PaceNightsAtMinimum30 >= 50
+- @PaceBehindGoal30 >= 10
+- @PMSMinPrice -10%
+
+#LowerAMinimumPriceThatHoldsAHomeBack @PaceRules
+
+#### Send the prices that are not sent
+
+Its pricing tool works out a price for every night and sends none of them, so guests see an older one.
+
+- @PaceDaysPricesNotSent > 2
+- @PMSPriceSync 1
+
+#SendThePricesThatAreNotSent @PaceRules
+
+#### Look at a home that nobody books any more
+
+Nobody booked it in three weeks and most of its nights are open. A lower price alone seldom explains that: look at its pictures, its rating, and whether it is live on every channel.
+
+- @PaceDaysWithoutABooking >= 21
+- @PaceNext30 < 40
+
+#LookAtAHomeNobodyBooksAnyMore @PaceLookAtTheListing @PaceRules
+
+#### Fill again what was cancelled
+
+Nights came back late, and the ones who would have booked them have booked elsewhere.
+
+- @PaceNightsCancelled7 >= 4
+- @PaceBehindGoal30 >= 5
+- @PaceNights14 -10%
+
+#FillAgainWhatWasCancelled @PaceRules
+
+## See that every reservation is paid out
+
+Reconciliation says how many of your past payouts are matched to money that arrived, and which are not.
+
+- Say where your money arrives: a spreadsheet of your bank transactions in the format of Tiller, through Google Drive, or your bank itself, through Plaid. What guests pay you directly is read from Stripe.
+- Every payout that fits a transaction beyond doubt is matched by itself: by the reservation ID, or by its channel, its amount and the days it was to come. So are several reservations paid in one sum, and one that is paid in parts.
+- What fits but for a fee is offered for you to confirm, all at once if you like.
+- Match the rest by hand: open a reservation to choose its transaction, or a transaction to tick the reservations it pays for, while the page adds them up.
+- Take apart what does not belong together, say that a payout was settled another way, or that a transaction is for no reservation.
+- A reservation is counted once its money should have come, so the percentage says what is missing and not what is still on its way.
+- Your transactions are shown to you and to whoever runs a project the connection is shared with, and to nobody else.
+
+#SeeThatEveryReservationIsPaidOut @Reconciliation
+
+### Know when each channel pays, by these rules
+
+When the money of a reservation should have come, and where Reconciliation looks for it, is said by these, each an intent that references @PayoutRules.
+
+- A line names each channel the rule is for.
+- A line with a number to compare, such as fewer than 28 nights, says for which reservations it holds.
+- The other lines name the entities under @PayoutTerms: whether the money comes into the bank or through Stripe, how many days after check-in or check-out it is sent, how long it may take, and how much may come off.
+- Change a number in one and the page follows. If your channel pays you once a month, let it take more days. Write one more, and it holds beside the others, once an administrator wrote it.
+
+#ReconcileByTheseRules
+
+#### Look for what Airbnb pays the day after check-in
+
+Airbnb sends the money by the end of the business day after check-in, and a bank takes up to seven business days more. Reservations that begin on one day may come as one sum.
+
+- @PMSNights < 28
+- @PayoutDaysAfterCheckIn 1
+- @PayoutDaysToArrive 11
+
+#LookForWhatAirbnbPaysAfterCheckIn @Airbnb @PayoutIntoTheBank @PayoutRules
+
+#### Look for a long Airbnb stay month by month
+
+A stay of 28 nights or more is paid in monthly parts, the first after check-in.
+
+- @PMSNights >= 28
+- @PayoutDaysAfterCheckIn 1
+- @PayoutInPartsEvery 30
+- @PayoutDaysToArrive 11
+
+#LookForALongAirbnbStayMonthByMonth @Airbnb @PayoutIntoTheBank @PayoutRules
+
+#### Look for what Booking.com pays after check-out
+
+Booking.com pays by bank transfer each day, each week on Thursday or once a month, as your account there says, or guests are charged through Stripe. It pays the full price and sends an invoice for its commission, or takes its commission and a payment fee off first. If you are paid once a month, let it take 45 days.
+
+- @PMSNights >= 1
+- @PayoutDaysAfterCheckOut 1
+- @PayoutDaysToArrive 16
+- @PayoutPercentOff 20
+
+#LookForWhatBookingComPaysAfterCheckOut @Bookingcom @PayoutIntoTheBank @Stripe @PayoutRules
+
+#### Look for what Vrbo pays after check-in
+
+Vrbo sends the money a business day after check-in, and it takes five to seven business days. Where a PMS charges the guest, it comes through Stripe instead, and Vrbo sends an invoice for its commission.
+
+- @PMSNights >= 1
+- @PayoutDaysAfterCheckIn 1
+- @PayoutDaysToArrive 11
+- @PayoutPercentOff 20
+
+#LookForWhatVrboPaysAfterCheckIn @VRBO @PayoutIntoTheBank @Stripe @PayoutRules
+
+#### Look for what Hopper pays the day after check-in
+
+Hopper pays the day after check-in, by bank transfer or with a card that is charged through Stripe. Its commission is off already in what the PMS says.
+
+- @PMSNights >= 1
+- @PayoutDaysAfterCheckIn 1
+- @PayoutDaysToArrive 11
+
+#LookForWhatHopperPaysAfterCheckIn @ChannelHopper @PayoutIntoTheBank @Stripe @PayoutRules
+
+#### Look for what a direct guest pays in Stripe
+
+Whoever books on your website, by phone or by email pays you through Stripe, at once or in parts, from the day they book. By check-in it should all be there.
+
+- @PMSNights >= 1
+- @PayoutDaysAfterCheckIn 0
+- @PayoutDaysToArrive 3
+
+#LookForWhatADirectGuestPaysInStripe @PMSChannelDirect @PMSChannelManual @Stripe @PayoutRules
+
+#### Look for what other channels pay after check-out
+
+Their terms differ, so they are given time: up to 45 days after check-out, and up to a quarter off.
+
+- @PMSNights >= 1
+- @PayoutDaysAfterCheckOut 1
+- @PayoutDaysToArrive 45
+- @PayoutPercentOff 25
+
+#LookForWhatOtherChannelsPayAfterCheckOut @Expedia @Agoda @Tripadvisor @RentalsUnited @PayoutIntoTheBank @Stripe @PayoutRules

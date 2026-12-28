@@ -1,0 +1,12 @@
+# See what Genie costs, and pay it
+
+What each company Genie works for owes, its cards, its invoices, and what was paid. It is a tab of Financials.
+
+- The fee is a share of what the stays of a listing earned, for the part of the month Genie was on.
+- Three months stand side by side: the last one, which is final, this one, and the next as far as it is booked.
+- Cards are kept by Stripe, and Mench never sees a number. Add several, and say in which order they are tried.
+- Turn automatic billing on, and each month's invoice is charged to your first card by itself, and to the next one where that is refused. Turn it off again whenever you like.
+- From the first of a month on, an invoice says what the month before came to, listing by listing.
+- All of them stand in one list with what was paid, on which day and with which card. Each can be kept as a PDF, with your address and tax number on it.
+
+#SeeWhatGenieCosts @Billing

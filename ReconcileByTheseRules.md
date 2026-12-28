@@ -1,0 +1,84 @@
+# Know when each channel pays, by these rules
+
+When the money of a reservation should have come, and where Reconciliation looks for it, is said by these, each an intent that references @PayoutRules.
+
+- A line names each channel the rule is for.
+- A line with a number to compare, such as fewer than 28 nights, says for which reservations it holds.
+- The other lines name the entities under @PayoutTerms: whether the money comes into the bank or through Stripe, how many days after check-in or check-out it is sent, how long it may take, and how much may come off.
+- Change a number in one and the page follows. If your channel pays you once a month, let it take more days. Write one more, and it holds beside the others, once an administrator wrote it.
+
+#ReconcileByTheseRules
+
+## Look for what Airbnb pays the day after check-in
+
+Airbnb sends the money by the end of the business day after check-in, and a bank takes up to seven business days more. Reservations that begin on one day may come as one sum.
+
+- @PMSNights < 28
+- @PayoutDaysAfterCheckIn 1
+- @PayoutDaysToArrive 11
+
+#LookForWhatAirbnbPaysAfterCheckIn @Airbnb @PayoutIntoTheBank @PayoutRules
+
+## Look for a long Airbnb stay month by month
+
+A stay of 28 nights or more is paid in monthly parts, the first after check-in.
+
+- @PMSNights >= 28
+- @PayoutDaysAfterCheckIn 1
+- @PayoutInPartsEvery 30
+- @PayoutDaysToArrive 11
+
+#LookForALongAirbnbStayMonthByMonth @Airbnb @PayoutIntoTheBank @PayoutRules
+
+## Look for what Booking.com pays after check-out
+
+Booking.com pays by bank transfer each day, each week on Thursday or once a month, as your account there says, or guests are charged through Stripe. It pays the full price and sends an invoice for its commission, or takes its commission and a payment fee off first. If you are paid once a month, let it take 45 days.
+
+- @PMSNights >= 1
+- @PayoutDaysAfterCheckOut 1
+- @PayoutDaysToArrive 16
+- @PayoutPercentOff 20
+
+#LookForWhatBookingComPaysAfterCheckOut @Bookingcom @PayoutIntoTheBank @Stripe @PayoutRules
+
+## Look for what Vrbo pays after check-in
+
+Vrbo sends the money a business day after check-in, and it takes five to seven business days. Where a PMS charges the guest, it comes through Stripe instead, and Vrbo sends an invoice for its commission.
+
+- @PMSNights >= 1
+- @PayoutDaysAfterCheckIn 1
+- @PayoutDaysToArrive 11
+- @PayoutPercentOff 20
+
+#LookForWhatVrboPaysAfterCheckIn @VRBO @PayoutIntoTheBank @Stripe @PayoutRules
+
+## Look for what Hopper pays the day after check-in
+
+Hopper pays the day after check-in, by bank transfer or with a card that is charged through Stripe. Its commission is off already in what the PMS says.
+
+- @PMSNights >= 1
+- @PayoutDaysAfterCheckIn 1
+- @PayoutDaysToArrive 11
+
+#LookForWhatHopperPaysAfterCheckIn @ChannelHopper @PayoutIntoTheBank @Stripe @PayoutRules
+
+## Look for what a direct guest pays in Stripe
+
+Whoever books on your website, by phone or by email pays you through Stripe, at once or in parts, from the day they book. By check-in it should all be there.
+
+- @PMSNights >= 1
+- @PayoutDaysAfterCheckIn 0
+- @PayoutDaysToArrive 3
+
+#LookForWhatADirectGuestPaysInStripe @PMSChannelDirect @PMSChannelManual @Stripe @PayoutRules
+
+## Look for what other channels pay after check-out
+
+Their terms differ, so they are given time: up to 45 days after check-out, and up to a quarter off.
+
+- @PMSNights >= 1
+- @PayoutDaysAfterCheckOut 1
+- @PayoutDaysToArrive 45
+- @PayoutPercentOff 25
+
+#LookForWhatOtherChannelsPayAfterCheckOut @Expedia @Agoda @Tripadvisor @RentalsUnited @PayoutIntoTheBank @Stripe @PayoutRules

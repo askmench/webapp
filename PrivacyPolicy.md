@@ -1,0 +1,86 @@
+# Privacy Policy
+
+Mench is run by Shervin Enayati, in Vancouver, Canada. Write to support@mench.com about anything on this page. Last changed on December 27, 2026.
+This covers mench.com, the other sites that run on Mench, and Mench for Chrome, our browser extension.
+In short:
+- You choose what goes on Mench and who can read it.
+- Your passwords are locked with a key that only you have. We can't open them.
+- The extension tells us of a page only when you snap it or save it.
+- We don't sell what you share or use it for ads.
+We say so on Mench before a change that matters takes effect.
+
+#PrivacyPolicy
+
+## What we keep
+
+- Your account: your name, handle, picture, and email address or phone number. We use them to sign you in and to send the messages you ask for.
+- What you publish: your intents, entities and files, the links between them, and when each was made.
+- What you do on Mench: the entities and intents you open while signed in, and what you like, save and follow. Whom you follow is public. The writer of an intent sees who opened, liked or saved it. People who follow you may see that you liked or saved an intent, as the reason it is shown to them.
+- What a service you connect brings in: for a booking system, its listings, reservations, guests and messages. Whoever connected it decides who sees them.
+- Keys to services you connect: shown to nobody.
+All of this is on a ledger that only adds. You can change or remove what you published, and it stops showing. What it said stays in the ledger's history, where our administrators can read it, until you have yourself erased.
+We use cookies only to keep you signed in.
+
+#PrivacyWhatWeKeep
+
+## Mench for Chrome: your passwords
+
+- It looks for sign-in forms on the pages you open. It does this in your browser and doesn't tell us which pages they are.
+- What you type stays in your browser until you press Save.
+- Passwords are locked in your browser before they reach us. We can't open them, and we can't get them back if you lose your computers and your recovery code.
+- One you share with a project is locked for the people who were let in. We can't open it either.
+- When you look for leaked passwords, five characters of a scrambled form of each go to Have I Been Pwned. Nobody can tell the password from them.
+- When an AI model you connected asks to sign in for you, its question passes through Mench to your browser: its name, the site and its reason. We don't keep the question.
+
+#PrivacyOfYourPasswords
+
+## Mench for Chrome: Snap and Save
+
+- It reads a page when you open its panel beside it, and the pages you go on to in that tab while the panel is open.
+- To show what Mench knows, it sends the page's address, the names on it and the ideas you pick. If only you can open the page, it sends the ideas alone.
+- To see whether everyone can open a page, your browser asks for it once more without saying who you are.
+- When you press Put on Mench, it sends the ideas and names you ticked, with the page's title and address. The whole text of the page is not sent.
+- When you ask your own AI model to find the ideas, the page's text goes through Mench to the maker of that model, on your account with them.
+- It reads a whole website only when you ask for that. What it read waits in your browser until you put it on Mench or leave it out.
+- Save sends the words you selected, so that Mench can write the intent you then read. Nothing is published until you publish it.
+
+#PrivacyOfSnapAndSave
+
+## Who else sees it
+
+- Everyone, for what you publish to everyone. The people or the project you choose, for the rest.
+- Of a limited intent, anyone can see that it is there and whom it names. What it says is kept to its readers.
+- The companies that run Mench for us: Render for servers and the database, Amazon Web Services for email, files and nightly copies, and Twilio for text messages and calls.
+- Stripe or PayPal, when you pay or are paid through Mench. We never see a whole card number.
+- The makers of the AI models and other services you connect, when you use them.
+- Google, Font Awesome and GIPHY, which your browser asks for fonts, icons and GIFs.
+- Authorities, when the law requires it.
+
+#PrivacyWhoElseSeesIt
+
+## What the extension's data is used for
+
+Mench for Chrome follows the Chrome Web Store User Data Policy, including its Limited Use requirements. What it collects is used only for the features on this page. It isn't sold, used for ads or used to decide on credit. No person reads it unless you agree, it is needed to keep Mench safe, or the law requires it.
+
+#PrivacyOfExtensionData
+
+## Keeping it safe
+
+Everything travels over https. Passwords are locked with AES-256. Administrators look at limited intents only to keep Mench safe, to fix a problem you reported, or when the law requires it.
+
+#PrivacyKeepingItSafe
+
+## Your choices
+
+- See what Mench holds about you on your profile, and download all of it in My Data.
+- Change or remove what you published.
+- Disconnect a browser on the page of Mench for Chrome.
+- Have yourself erased: open your profile on Mench and choose Erase in its menu, or write to support@mench.com. Two weeks later we blank your name, your contacts, your passwords, your files and what you wrote, for a project too. Whoever runs that project is told the day you ask. Until your day comes you can change your mind. If you write to us, it is done within 30 days.
+When somebody is erased, this stays:
+- What was signed or paid.
+- What others wrote, and that something once stood where theirs was.
+- The locked nightly copies, which still hold the rest for 90 days and are then deleted.
+
+#PrivacyYourChoices
+
+Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

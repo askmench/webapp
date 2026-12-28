@@ -1,0 +1,67 @@
+# Take your first steps on Mench
+
+A few presses do everything here. These come first.
+
+#TakeYourFirstSteps
+
+## Sign in with a code, not a password
+
+Enter your email or your phone number and type the six-digit code you are sent. The first time, that makes your account. The same account is yours on every site that runs on this Mench, and you sign in on each. Sign Out Everywhere, in the dropdown of your own page, signs you out of one site on all your devices, and leaves the others as they are.
+
+#SignInWithACode @login
+
+## Write your first intent
+
+Press New and write plain text. The first line is the title. Type @ to name an entity, and # to lead on to another intent. Before you publish, the list under your words shows what your intent references.
+
+#WriteYourFirstIntent @New
+
+## Reply, like and save with one press
+
+Under every intent you can reply to it, like it, or save it for later. Press like or save again to take it back.
+
+#ReplyLikeAndSave @Reply @VoteUp @Save
+
+## Follow who matters to you
+
+Follow a person, a project or a hashtag, and what is written there comes to your feed. Mute keeps somebody's intents out of it. Block hides the two of you from each other. Who to Follow suggests people.
+
+#FollowWhoMattersToYou @Follow @Mute @Block @feed @WhoToFollow
+
+## Find anything by its words
+
+Type words to find what holds them all. "Quotes" find the exact words side by side, and -word leaves a word out. Begin with @ for entities only, or with # for intents only. The marks that limit an intent narrow a search as well.
+
+#FindAnythingByItsWords @Search
+
+## Hear what concerns you
+
+Messages holds one conversation for each person, group, AI model, project and guest you have to do with. It shows what was said and what was done, in the order it happened: messages, replies, mentions, tasks, payments and follows.
+What asks for you waits under Pending until you answer it or mark it done. A lock says who can read something, and an eye who looked at it and when.
+Press Tell this device in At Work, the other tab of Messages, and your phone or computer tells you while Mench is closed. An iPhone needs Mench on its Home Screen first.
+
+#HearWhatConcernsYou @Messages
+
+## Earn points by discovering
+
+Go through an intent somebody else wrote and you both earn points, once for each member and intent. Points are not money: they cannot be sent, sold or spent.
+
+#EarnPointsByDiscovering @Points
+
+## Keep Mench on your phone
+
+On an iPhone or an iPad, press Share in the browser, then Add to Home Screen. On Android or a computer, press Install at the top of Apps. The site then opens like any other app, under its own name and picture.
+
+#KeepMenchOnYourPhone @apps
+
+## Share an intent anywhere
+
+Paste the address of an intent into a message, and it shows the intent's title, its first words and its first photo. A limited intent shows only the name of its site.
+
+#ShareAnIntentAnywhere @Intent
+
+## Choose what Mench emails you
+
+Every email says at its foot how to stop it, and one press does. The foot of At Work, a tab of Messages, lists what else Mench writes to you about, each to stop or to get again. Only a sign-in code always comes, because you asked for it.
+
+#ChooseWhatMenchEmailsYou @Messages

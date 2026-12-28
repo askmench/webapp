@@ -1,0 +1,141 @@
+# Work with AI models your way
+
+You connect AI models with keys of your own. These apps decide what each one knows, what it may do and what it may cost.
+
+#WorkWithAIModelsYourWay
+
+## Set once how AI models work for you
+
+Everything about how your AI models work for you, in one place. One intent can say otherwise for itself, but for the budgets, the quiet hours and who may ask.
+
+- Your Default AI answers where you ask nobody in particular. @Auto picks a model for each question by fixed rules: good enough for the work, at the lowest cost.
+- A budget for a day, a week or a month is the most your models may cost you. Past it, none is asked, or only the ones that cost least.
+- What happens when a model does not answer: it is asked once more, or another one takes its place. One that fails twice in a row is passed by, and you are told.
+- How it answers: how long, how hard it thinks, how long it is waited for, and how far it follows what you reference.
+- Guardrails: words that never leave Mench, words a model is not shown, and what an answer is held back for.
+- Quiet hours, and which of your loops, keys and agents may ask a model at all.
+- AI Features are small things a model does by itself, such as proposing a hashtag. Each is off until you turn it on, and says what it costs.
+- Under all this stands what your answers took and what they cost at list price, model by model, for the days you choose.
+
+#SetOnceHowAIWorksForYou @AISettings
+
+## Compare every AI model
+
+Every AI model in one table: who makes it, how long it has been out, what it costs to read and to write, and how it did in the tests of Artificial Analysis.
+
+- Reference this app in an intent, and every version you have connected answers it.
+- New models are looked for every day, and prices are read again. A new one goes on the list its name belongs on: for answers, for pictures or for video.
+- A model that is free for now shows $0, with the day that ends.
+- A model its maker shut down stands under the table, with its last day and the one that took its place. Whatever still names it is answered by that one.
+
+#CompareEveryAIModel
+
+## Ask the newest model of every maker at once
+
+Reference @TopModels in an intent, and the latest model of every maker you connected answers, each in a reply of its own.
+
+- Its page shows every AI model Mench knows how to ask, which ones you have connected, and which ones have Mench inside.
+- There are two ways to connect one. Give Mench a key, and the model answers your intents here. Or add Mench inside the program you talk with one in, such as Claude or ChatGPT, and it searches, reads and writes here as you.
+- A program that asks to come in says who it is and what it may do, and you say yes or no. You can shut it out again at any time.
+
+#AskTheNewestOfEveryMaker
+
+## Go on with a chat you began with an AI model
+
+A chat starts with an intent of yours that names an AI model, and goes on with every reply. AI Chats lists yours, the newest first.
+
+- The latest stand at the foot of your menu, on every page, under a title that begins with how many you have in all.
+- The plus begins a new one with all the models you have connected.
+- Open a chat, and you read the whole conversation, whichever model answered.
+
+#GoOnWithAnAIChat @AIChats
+
+## Make an AI agent of your own
+
+An agent is an entity you make: a name, a picture, and what it is for. Name it in an intent, and it answers.
+
+- Choose which AI model speaks as it. Where you choose none, your Default AI does.
+- What it knows is what you write for it: skills, each an intent that says how it answers or what it should know.
+- Turn on its notebook, and it keeps what it should remember from one answer to the next. You can read it and rewrite it.
+- Choose the connections it may use, and the most it may cost in 30 days.
+- Share it with a project, and its people can ask it too, with an AI model they connected. What you kept to yourself stays with you.
+- An agent can answer a WhatsApp number of yours. It is told only what a stranger may know.
+
+#MakeAnAIAgentOfYourOwn @CustomAgents
+
+## See which AI model answered best
+
+Model Arena puts the answers several models gave to one intent side by side: their words, tokens, seconds and cost. A star marks the best one.
+
+- Hide the names until you have chosen, so that only the words count.
+- Reference @AIReview in a reply to an answer, and another model says what is right in it, what is wrong and what is missing.
+- Reference @AIConsensus, and a model says where all the answers agree, where they differ, and what is best supported.
+- Check This Answer, under an answer you asked for, has a model of another maker look for mistakes and look things up.
+- The arena itself asks no model and costs nothing. A review, a consensus and a check are answers like any other, on your own key.
+
+#SeeWhichModelAnsweredBest @ModelArena
+
+## See what an AI model is told
+
+Context shows what an AI model is told when an intent references something, in the very words it is told.
+
+- Every entity and every intent has this tab. For an entity it shows the intents that reference it, and about how many tokens they come to. For an intent, its own words and all it leads to.
+- An intent is part of the context of an entity when it references that entity, whoever wrote it. Under each one stand the entities it references, and a press on one opens its context.
+- For an answer you asked for, it shows what that model was told, and what it read in the apps you connected. What it read is kept and limited to you, and you can remove it, or choose in AI Settings that nothing is kept.
+- Remember That adds a line about an entity: for you alone, for a project, or for everyone. A file, a web page or a conversation can be added too.
+- That's Not Right writes a correction. From then on models are told the correction in place of what it corrects.
+- Optimize Context has a model of yours shorten, sum up or mend what you wrote. You see every change before it is kept.
+- A model is told only what everybody who will read its answer may read.
+
+#SeeWhatAnAIModelIsTold @Context
+
+## Give your context to AI models outside Mench
+
+An AI model you talk with outside Mench, in Claude or ChatGPT for example, can ask Mench what was written about a person, a place or a subject, and answer you with it.
+
+- It is given what everyone may read. Of the rest it is given only what you turned on here: what you keep to yourself, a project of yours, or which services you connected. Each program that asks can have settings of its own.
+- It can send back a line to remember. That line waits here for your yes, and until then it is told to nobody.
+- The steps to connect each of them are here, and the page says by itself when one works.
+- Try It shows what would be given for some words, and sends nothing anywhere.
+- One press hands you all of your context as one file, which any AI model reads.
+- What your guardrails hide stays hidden, and so does what a connection brought in.
+
+#GiveYourContextToAIElsewhere @ContextServer
+
+## Turn files and web pages into context
+
+Add a PDF, a file of Word, Excel or PowerPoint, a text file or a web page, and it becomes an intent about whatever you choose, with its parts under it. From then on a model that is asked about that is told the parts that fit the question.
+
+- A file is read in your own browser, and only its words are sent. You see them before anything is written.
+- No AI model is asked, so adding a document costs nothing.
+- Choose who it is for: you, a project, or everyone.
+- The documents of a GitHub repository or of a folder of Google Drive you connected can be kept in step. What changes there is changed here within minutes.
+- A web page is read again when you ask for it.
+- Removing a document asks first, and takes its parts with it.
+- A scan cannot be read: it holds pictures of pages, and no words.
+
+#TurnFilesIntoContext @Knowledge
+
+## Take what matters out of a long text
+
+Point Distill at a conversation, a document, a web address or a text you paste. A model of yours breaks it into facts, decisions, tasks and open questions.
+
+- You see what will be read and about what it costs, and you choose the model. Nothing runs without your press.
+- Tick what is worth keeping. Each piece becomes an intent of yours about whatever you choose, and a task becomes a task.
+- It finds the people, places and things that were named, too. Tick one, and it is tied to the entity Mench has for it, or one is made.
+- What came from words that only some may read stays with you alone.
+- A page it reads and words you paste are kept as a document that is limited to you, once each. A piece you keep for yourself leads back to it, so you can always see where a fact came from.
+
+#TakeWhatMattersOutOfAText @Distill
+
+## Share an answer or a whole chat as a copy
+
+Share one answer, a whole conversation, or an intent with all that is under it: with a project, with people you name, with anyone who has the link, or with everyone.
+
+- What you share is a copy. The intents it was made from stay as they are, and taking the copy away ends the share.
+- What somebody else wrote for only a few is never copied. The copy says how many were left out.
+- With a link, somebody without an account reads it as a plain page, saves it as a PDF or downloads it as a Word file. No search engine lists it.
+- The context behind the answers can go with it, as far as everyone may read that.
+- You are asked once more before anything opens to more people than could read it.
+
+#ShareAnAnswerAsACopy @ShareResults

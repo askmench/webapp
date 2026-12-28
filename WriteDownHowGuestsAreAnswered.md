@@ -1,0 +1,13 @@
+# Write down how guests are answered
+
+A skill is an intent that references @Skills. Its first line says what it is for, the lines up to the first empty one when it applies, and the rest what to say or do.
+
+- It belongs to the project it names. One that names a listing applies to that listing alone, one that names none to all of them.
+- Genie AI goes by what whoever runs the project wrote, and by the saved replies of your booking system.
+- Say which of what guests want it answers, and it is the one Genie AI answers that by. For one want there is one skill in one listing: the nearest, and of two the newer.
+- A skill can lead to others, and stands above them.
+- A skill is in place from the moment it is written. Edit it, and Genie AI goes by what it says then.
+- They stand in Apps, under Skills. Search them, or see those of one project, for one listing or about one thing.
+- Mench works by skills too: what it tells an AI model, and the rules it is built by. They stand there as well, each under the one that leads to it.
+
+#WriteDownHowGuestsAreAnswered

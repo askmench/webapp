@@ -1,0 +1,153 @@
+# Know which field of Guesty fills which field here, so a name it changes is one line to correct
+
+When Guesty hands over a listing, a reservation, somebody, a task or its account, and when a change of a listing is sent back to it.
+
+Each line is one field here, and the name Guesty has for it. Where Guesty calls it otherwise one day, write its new name on the line.
+
+Several names with a comma between them are tried one after another, and the first that says something is taken. A dot goes into what a field holds, and a number there is a place in a list: stay.0.guestsCount is how many come, as the first stay says it. Where a change is sent back to Guesty, it goes by the first name of the line.
+
+A new line brings in one more field, once that field stands in the profile of what it is about. A line taken out ends it, and what it brought is taken back as each record is read next. What no name alone says is worked out by the connector: a name put together from two, the pictures, the link to each channel, the licenses.
+
+a listing has @PMSTitle: title
+a listing has @PMSNickname: nickname
+a listing has @PMSActive: active
+a listing has @PMSListed: isListed, listed
+a listing has @PMSAddress: address.full
+a listing has @PMSStreet: address.street
+a listing has @PMSCity: address.city
+a listing has @PMSState: address.state
+a listing has @PMSPostalCode: address.zipcode, address.zipCode
+a listing has @PMSCountry: address.country
+a listing has @PMSLatitude: address.lat
+a listing has @PMSLongitude: address.lng
+a listing has @PMSTimezone: timezone
+a listing has @PMSAccommodates: accommodates
+a listing has @PMSBedrooms: bedrooms
+a listing has @PMSBeds: beds
+a listing has @PMSBathrooms: bathrooms
+a listing has @PMSArea: areaSquareFeet
+a listing has @PMSCheckInTime: defaultCheckInTime
+a listing has @PMSCheckOutTime: defaultCheckOutTime
+a listing has @PMSSummary: publicDescription.summary
+a listing has @PMSSpace: publicDescription.space
+a listing has @PMSGuestAccess: publicDescription.access
+a listing has @PMSNeighborhood: publicDescription.neighborhood
+a listing has @PMSGettingAround: publicDescription.transit
+a listing has @PMSOtherThingsToNote: publicDescription.notes
+a listing has @PMSHouseRules: publicDescription.houseRules
+a listing has @PMSGuestInteraction: publicDescription.interactionWithGuests
+a listing has @PMSCleaningInstructions: cleaning.instructions
+a listing has @PMSBasePrice: prices.basePrice
+a listing has @PMSWeekendPrice: prices.weekendBasePrice
+a listing has @PMSCurrency: prices.currency
+a listing has @PMSCleaningFee: prices.cleaningFee
+a listing has @PMSSecurityDeposit: prices.securityDepositFee
+a listing has @PMSExtraPersonFee: prices.extraPersonFee
+a listing has @PMSGuestsIncluded: prices.guestsIncludedInRegularFee
+a listing has @PMSWeeklyFactor: prices.weeklyPriceFactor
+a listing has @PMSMonthlyFactor: prices.monthlyPriceFactor
+a listing has @PMSMinNights: terms.minNights
+a listing has @PMSMaxNights: terms.maxNights
+a listing has @PMSCancellationPolicy: terms.cancellation
+a listing has @PMSCreatedAt: createdAt
+
+a reservation has @PMSConfirmationCode: confirmationCode
+a reservation has @PMSSource: source
+a reservation has @PMSCheckIn: checkIn
+a reservation has @PMSCheckOut: checkOut
+a reservation has @PMSCheckInDate: checkInDate, checkInDateLocalized, stay.0.checkInDateLocalized
+a reservation has @PMSCheckOutDate: checkOutDate, checkOutDateLocalized, stay.0.checkOutDateLocalized
+a reservation has @PMSNights: numberOfNights, nightsCount
+a reservation has @PMSGuestsCount: guestsCount, stay.0.guestsCount
+a reservation has @PMSAdults: numberOfGuests.numberOfAdults, stay.0.numberOfGuests.numberOfAdults
+a reservation has @PMSChildren: numberOfGuests.numberOfChildren, stay.0.numberOfGuests.numberOfChildren
+a reservation has @PMSInfants: numberOfGuests.numberOfInfants, stay.0.numberOfGuests.numberOfInfants
+a reservation has @PMSPets: numberOfGuests.numberOfPets, stay.0.numberOfGuests.numberOfPets
+a reservation has @PMSBookedAt: createdAt, bookingDate
+a reservation has @PMSConfirmedAt: confirmationDate, confirmedAt
+a reservation has @PMSCanceledAt: cancelationDate, canceledAt
+a reservation has @PMSCancellationReason: cancelationReason, cancellationNote
+a reservation has @PMSCanceledBy: canceledBy
+a reservation has @PMSPlannedArrival: plannedArrival
+a reservation has @PMSPlannedDeparture: plannedDeparture
+a reservation has @PMSGuestNotes: notes.guestNotes, notes.guest, guestNotes
+a reservation has @PMSCleaningNotes: notes.cleaningNotes, notes.cleaning
+a reservation has @PMSOtherNotes: notes.otherNotes, notes.other
+a reservation has @PMSSpecialRequests: notes.specialRequests
+a reservation has @PMSKeyCode: notes.keyCode
+a reservation has @PMSCurrency: money.currency
+a reservation has @PMSAccommodationFare: money.fareAccommodation
+a reservation has @PMSCleaningFare: money.fareCleaning
+a reservation has @PMSSubtotal: money.subTotalPrice
+a reservation has @PMSTotalTaxes: money.totalTaxes
+a reservation has @PMSTotalFees: money.totalFees
+a reservation has @PMSHostServiceFee: money.hostServiceFee
+a reservation has @PMSHostPayout: money.hostPayout
+a reservation has @PMSTotalPaid: money.totalPaid
+a reservation has @PMSTotalRefunded: money.totalRefunded
+a reservation has @PMSBalanceDue: money.balanceDue
+a reservation has @PMSFullyPaid: money.isFullyPaid
+a reservation has @PMSCommission: money.commission
+a reservation has @PMSOwnerRevenue: money.ownerRevenue
+a reservation has @PMSNetIncome: money.netIncome
+
+somebody has @PMSFirstName: firstName
+somebody has @PMSLastName: lastName
+somebody has @PMSNotes: notes
+
+their address has @PMSCity: city
+their address has @PMSState: state
+their address has @PMSPostalCode: zipCode, zipcode
+their address has @PMSCountry: country
+
+an owner has @PMSLanguage: locale
+an owner has @PMSActive: active
+an owner has @PMSBirthday: birthday
+an owner has @PMSCreatedAt: createdAt
+an owner has @PMSBusinessName: businessInformation.businessName
+an owner has @PMSBusinessType: businessInformation.businessType
+
+a colleague has @PMSJobTitle: title
+a colleague has @PMSTimezone: timezone
+a colleague has @PMSLanguage: displayLanguage
+a colleague has @PMSPreferredContact: preferredContactMethod
+a colleague has @PMSTags: tags
+
+a guest has @PMSHometown: guestHometown, hometown
+a guest has @PMSNationality: nationality
+a guest has @PMSLanguage: preferredLanguage
+a guest has @PMSBirthday: birthday
+a guest has @PMSGender: gender
+a guest has @PMSMaritalStatus: maritalStatus
+a guest has @PMSKids: kids
+a guest has @PMSTags: tags
+a guest has @PMSGoodToKnow: goodToKnowNotes
+a guest has @PMSAllergies: allergies
+a guest has @PMSDietaryPreferences: dietaryPreferences
+a guest has @PMSInterests: interests
+a guest has @PMSMarketingConsent: marketingConsent, policy.marketing.isAccepted
+a guest has @PMSChannelProfile: otaLinks.0.url, airbnb2.url
+a guest has @PMSCreatedAt: createdAt
+a guest has @PMSReturningGuest: returningGuest
+a guest has @PMSLastCommunication: lastCommunicationDate, lastCommunication
+
+a task has @PMSTaskTitle: taskTitle
+a task has @PMSTaskStatus: status
+a task has @PMSTaskType: type
+a task has @PMSTaskNumber: shortTaskId
+a task has @PMSScheduledFor: scheduledFor.startTime, scheduledFor
+a task has @PMSEndTime: endTime
+a task has @PMSCanStartAfter: canStartAfter, scheduledFor.canStartAfter
+a task has @PMSMustFinishBefore: mustFinishBefore, scheduledFor.mustFinishBefore
+
+a complex has @PMSTitle: title
+a complex has @PMSNickname: nickname
+a complex has @PMSTags: tags
+
+the account has @PMSAccountName: name, title, companyName
+the account has @PMSAccountEmail: email
+the account has @PMSAccountCurrency: currency
+the account has @PMSAccountTimezone: timezone
+the account has @PMSAccountCountry: companyInformation.country, companyInformation.address.country
+
+#KnowWhichFieldOfGuestyIsWhich @Skills @MENCH @Guesty @Connectors

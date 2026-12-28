@@ -1,0 +1,5 @@
+# Let an AI model act for you, with your approval
+
+An AI model that answers you can look things up in the apps you connected, and in Mench itself: who arrives, which nights are free, which tasks are open, what stands in your calendar. In Mench it only reads, only what you can open, and only where nobody else reads the answer. What it read there is kept and limited to you, so you can check what an answer was built on. Whatever it would change there waits until you approve it: in Guesty other nights, another home or the end of a reservation, blocked nights, an answer to a guest or what a listing says, in PriceLabs a price, in Twilio a text. What is about your guests it looks at only where not everybody reads the answer. One answer reads the web or your apps, never both, so no web page can reach what you keep in them.
+
+#LetAnAIModelActForYou @AIActions @Connectors

@@ -1,0 +1,14 @@
+# Bring your history from other AI services
+
+Bring your conversations from ChatGPT, Claude, Grok or Gemini, and take what you have here to any other place.
+
+- Ask that service for your export, and choose its files here, all at once. They are read in your own browser, and you see what is in them, and what is left out, before anything is written.
+- What the service remembers of you, and what you told it to do, is offered as lines. Tick the ones to keep, change their words if you like, and say whether they are about you or about a project of yours. Each becomes an intent only you and administrators can read.
+- Your documents and your conversations come in only when you ask for them. The files are kept in your Drive.
+- Choose the same files again, and it goes on where it stopped. Nothing is written twice.
+- Go on with an old conversation here, with any AI model you connected.
+- Download everything of yours, for another AI service or as one document.
+- Have yourself erased, from the dropdown of your own profile: on the day it names, who you are, what you wrote and what you sent are blanked. Until then you can take it back. Whoever runs a project you wrote for is told the day you ask, so that they can keep what they still need.
+- No AI model is asked, so it costs nothing.
+
+#BringYourHistoryFromOtherAI @MyData

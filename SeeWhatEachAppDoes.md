@@ -1,0 +1,1959 @@
+# See what each app does, in full
+
+Everything Mench can do is an app. Here each one you open says what it shows, what you can do in it, who may, and what it keeps.
+When an app changes, its intent here is changed with it.
+
+#SeeWhatEachAppDoes @apps
+
+## Write, read and find what matters
+
+Where most days on Mench begin: something to write, something to read, somebody to answer.
+
+#WriteReadAndFindWhatMatters
+
+### Write an intent in one window
+
+New opens over the page you are on: for an intent, for a reply, and to change what you wrote. When you publish, you are back where you were. When you close it, what you typed is kept.
+
+- Type @ to name a person or a thing, and # to lead on to an intent. Names are offered as you type. A hashtag nobody has yet starts an intent of its own.
+- The plus adds a photo, a video, a GIF or an emoji, or a link that says more than a name does, such as a limit or an answer.
+- Choose which AI models answer. Under your words, each says how it will: how long, how deep, at what cost, and with which tools.
+- Make it a form, and it asks something of whoever reads it: one choice or several, words, a number, a date, a file, a signature.
+- The last button says who can read it: everyone, only you and administrators, or projects of yours, with how many people that comes to. It starts as you last left it, on every device. A reply starts with the readers of the intent it answers.
+- Publish is pressed twice. The first press proposes a hashtag made from the title, and you may type another. The second one publishes.
+- An intent is shown as you wrote it. A change is a new version, and the ones before it stay on Mench.
+
+#WriteAnIntentInOneWindow @New
+
+### See first what you may like
+
+Feed has two lists: For You, and the intents of those you follow, newest first.
+
+- For You is ranked by fixed rules, with no AI model. What people liked, saved and answered counts most, and so does what the people you follow wrote or liked. Each intent says why it is there.
+- An intent counts for less as it gets older, but is never gone.
+- Only open intents that stand on their own are shown: no replies, no steps from the middle of a path, and nothing with a limit. For You and Trending leave out skills, loops, rules and tasks as well. @NotInTheFeed says which.
+- An intent you had at least half on your screen counts as seen, once in half an hour.
+
+#SeeFirstWhatYouMayLike @feed
+
+### Find anything by a word, a name or a number
+
+Search finds people, places, apps and intents while you type.
+
+- It looks at names first, then at titles, then at descriptions and the words of intents, then at the values on links: a listing by its nickname, a task by its date, an invoice by its amount. The result says where your word was found.
+- An @ in front looks at entities alone, and a # at intents alone. A number opens whatever has that number.
+- When almost nothing is found, names spelled nearly the same are offered.
+- An intent with a limit is found only by whoever wrote it and by administrators. An email or a phone number finds somebody only for themselves, for whoever made their entity, and for administrators. A password or a key is found by nobody.
+- What you type is kept in no address and in no log.
+
+#FindItByAWordOrANumber @Search
+
+### Answer everyone from one inbox
+
+Messages holds one conversation for each person, group, AI model, project and guest you have to do with: what was said and what was done, in the order it happened.
+
+- What somebody did stands where you talk with them: a task they gave you, a reply, a mention, a payment, a wish to join a project you run. Once you read it, it stays. What was taken back since says so.
+- A lock beside a message or an action says who can read it. An eye says who looked at it, and when.
+- What you write in a conversation is read only by whoever is in it. What everyone can read is answered on its own page.
+- Write to a project, and whoever is in it reads you.
+- A chat with members is made of intents only the people in it can read. Name an AI model there, and it answers in the chat.
+- A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote.
+- A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
+- What asks for you is Pending: a guest or a member who spoke last, a task you were given, a review. It is done once you answer it, or say it is done. You can mark it unread again, snooze it, flag it, star it, or give it to somebody.
+- Two lists say which actions make a conversation new and which only show in it: @ActionsThatCount and @ActionsOnlyShown. An administrator moves an action from one to the other.
+- Narrow the list by whom you talk with, day, property, kind, or who has it, and group it the same ways. Choose several conversations to change them at once.
+- A phone number you connected through Twilio is answered here: you write texts, and a call rings your own phone first, so nobody sees your number.
+- A WhatsApp number can be answered by an AI agent you made. It is told only what a stranger may know, and answers what came while the site was updated.
+- Where Genie AI has an answer for a guest, it stands ready for you to change, send or set aside.
+
+#AnswerEveryoneFromOneInbox @Messages
+
+### See what others did, and what waits for you
+
+What others did stands in Messages, in your conversation with each of them. What is being done for you stands in its other tab. Both are read from what is on Mench already.
+
+- At Work says what is being done for you, and what waits for your word: a change an AI model proposes, a plan or a step of a workflow to say yes to, an answer that broke off, somebody who asks to join a project you run, an agreement to sign. You answer most of them right there.
+- What did not work stands there too, with why, and what to do about it.
+- Press Tell this device, and your phone or computer is told when something needs you while Mench is closed. On an iPhone, keep the site on the Home Screen first.
+
+#SeeWhatWaitsForYou @Messages
+
+### Read a whole tree of intents as one document
+
+Give Documents an intent, and it shows that intent and everything it leads to as one page, to read from top to bottom. About is made this way.
+
+- An intent that stands on a line of its own is a part of the document. One named inside a sentence is a reference, and has a document of its own.
+- The tree beside the text is its table of contents. It marks where you are, and a press takes you there. The address then names that part, so you can send somebody straight to it.
+- Each reader sees what they may read. A part they may not open is named, with nothing under it.
+- Add .md to the address of any intent, and a program or an AI model reads the same document as text.
+
+#ReadATreeAsOneDocument @Documents
+
+### Walk through a tree of intents, one step at a time
+
+An intent that leads on has a Start button. Press it, and one intent at a time fills the screen.
+
+- Go on with a swipe, an arrow key or the button, and back the same way. Leave whenever you like: you go on later where you stopped.
+- Where an intent asks something, you answer it there. What you pick decides the way, and what you did not pick is passed over.
+- A required question waits until it is answered. Any other can be skipped.
+- Go back and answer anew, and the new answer takes the place of the old one.
+- What you went through in one tree counts in every other tree that leads to it.
+
+#WalkThroughATreeStepByStep @DiscoveryTree
+
+## Get work done, alone or together
+
+An intent can be a piece of work. These apps give it, follow it, repeat it, have it signed and have it paid.
+
+#GetWorkDoneWithApps
+
+### Give work, do it, and see it done
+
+A task is an intent that references @ToDo, so it can be read, answered and changed like any other.
+
+- One list holds what is open, grouped by when it is due, and one what is done. Every project has both of its own, and Unassigned shows what nobody has taken yet.
+- To add one, write its title, name who does it, say when it is due and choose its project. What you chose stays for the next task.
+- Each part of a task is changed with one press: its title, status, people, start, due date and project. Tick several tasks, and you change them together.
+- A task is Pending, Working, Finished or Cancelled. Working starts your clock, on one task at a time, and the time adds up for each person.
+- Its steps are the intents it leads to, as deep as you like. Once the last step is done, the task finishes by itself.
+- Whoever has a task sets its status, its dates and its project, and can hand it on. Whoever runs its project, or a project above that one, can do the same. Whoever wrote it changes its words.
+- A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is open until you shut the lock: then only you, administrators and the people it names can read it.
+- Archive what you no longer want to see, and bring it back when you need it.
+- Tasks is an app by itself, and the first tab of Operations.
+
+#GiveWorkAndSeeItDone @tasks
+
+### Put people and their work together in one project
+
+A project is a company, a crew, a client or a site: people, their tasks, and the connections they share.
+
+- Projects stand in a tree, up to five levels deep.
+- Whoever runs a project runs every project under it. They rename it, add people and take them out, let in who asks, and sort what is in it. A member sees all of it, and changes nothing about the project itself.
+- An intent kept to a project is read by its people, by those of the projects above it, and by those of the projects under it, unless it says only this project.
+- A connection can belong to several projects, and their people read what it brings in.
+- Somebody added to a project can open every project under it.
+- Anybody can leave by themselves. A project always has somebody who runs it.
+- A project has a currency, a language and a time zone of its own. Its payroll, its bills and its days go by them.
+
+#PutPeopleAndWorkTogether @Projects
+
+### See every date that concerns you
+
+Every date on your intents and your tasks, in one calendar. Nothing is written to make it: it is read from what is there.
+
+- See a month, a week or a day, and what is to come, what is over, or all of it.
+- An intent stands from its first date to its last, and at its hour where it has one.
+- The events of a calendar you connected stand among the rest. Add, change or remove one here, and it is changed there at once.
+- Show only your tasks, or show the days you wrote something as well.
+- In Operations the same calendar holds your own open tasks alone, the ones overdue in red. Choose a day and press the plus, and you write one that is due then.
+- Choose the day your week starts on, 12 or 24 hours, the hour a day starts at, and whether weekends, week numbers and past events are shown.
+
+#SeeEveryDateThatConcernsYou @calendar
+
+### Have work done again and again, by itself
+
+A loop is an intent that references @Loops and says when to run: every hour, every weekday at five, on the first of a month.
+
+- When its time comes, the AI models it names answer it anew, the connections it names are brought up to date, and the other work it names is done.
+- Every run leaves a line: what it found or changed, that there was nothing new, or what went wrong.
+- Some loops do not wait for a time. When a reservation changes, the loop that keeps the cleanings in step does so within a minute.
+- Turn on its notebook, and each run goes on from what the last one wrote down.
+- A loop can send its answer by email to the people it is limited to.
+- A loop reads what its writer may read and nothing more, with its writer's own keys and connections.
+- Loops stand in Apps, each with how often it runs, when next, and whether its last run was done. What Mench does by itself stands there too, for whoever may run it.
+- A loop opens on its own page. Edit it there, run it now, pause it, or look through its runs. A run cut off by a restart is made again.
+
+#HaveWorkRepeatItself
+
+### Find everything you made in one place
+
+Drive gathers what is yours: the entities you made, the intents you wrote, the files you sent, and every intent you opened as a sheet, a document, a presentation or a form.
+
+- Each is a folder that says how much it holds. Under them stands the newest of everything.
+- Open an intent in one of those apps, and Drive keeps it for you. The intent itself then shows a button that opens it the same way.
+- An agreement you signed is kept there from the moment it is complete.
+- Taking something out of Drive removes your shortcut and never the intent.
+
+#FindEverythingYouMade @Drive
+
+### Find again what you made last
+
+The entities and intents you made, the newest first. The ten latest stand at the foot of your menu, one line each, and this page has all of them.
+
+- In your menu its title begins with how many you made in all.
+- Members who were given it, as Superpowers says, turn it on or off with the cog at the foot of the menu.
+
+#FindAgainWhatYouMadeLast @RecentlyCreated
+
+### Open an intent as a form
+
+An intent that references @Start is a form, and the tree it leads to is its questions, one intent a step.
+
+- A step can ask for one choice or several, words, a number, a date, a web address, a file or a signature.
+- What somebody picks decides what comes next.
+- The page of a form shows its steps, what each one asks, which are required, and how far you have come.
+- Change the tree, and the form changes with it. The answers stand in its sheet.
+
+#OpenAnIntentAsAForm @Forms
+
+### Read every answer in one sheet
+
+Open an intent as a sheet, and everybody who went through it has a row. What they answered stands in the columns.
+
+- The columns are what the intent and its steps ask. Press the head of one to sort by it.
+- The intent can say who is listed, such as only the people of one project.
+- Whoever wrote the intent reads its sheet, and so do administrators.
+
+#ReadEveryAnswerInOneSheet @sheet
+
+### Show a tree of intents as slides
+
+Open an intent as a presentation, and each intent of its tree is a slide, with its words, its photos and its videos.
+
+- Go through it with the arrow keys, a swipe or the two buttons, and let it fill the screen.
+- Change an intent, and its slide says the new words.
+
+#ShowATreeAsSlides @presentation
+
+### Have an agreement signed
+
+Reference @AgreementSign in an intent, and it asks whoever reads it for a signature.
+
+- They type their full name or draw their signature, and agree to the terms of signing.
+- The agreement is the whole tree: the intent that asks, and everything it leads to. It is complete once somebody has signed and gone through all of it.
+- Agreements lists what was signed on your intents, with each name, signature and time, and what you signed yourself. It marks a signature given before the words were changed.
+- Each agreement opens as its signer went through it, ready to print.
+- A signature is read by whoever gave it, by whoever wrote the intent, and by the intent's administrators. Everybody else sees only that one is asked for.
+- A signature can be taken back. Mench keeps that it was given and that it was taken back.
+
+The terms of signing have not been reviewed by a lawyer.
+
+#HaveAnAgreementSigned @Agreements
+
+### Send an invoice for what somebody chose
+
+Reference @PayPalInvoice where a part of a path is about money. When somebody finishes that part, PayPal emails them an invoice for what they chose.
+
+- An intent says its price with @Price: once, for each night or for each person. A price below zero is a discount.
+- Add a tax, the day it is due, and a part to pay now.
+- What references @AfterPayment opens only once they have paid.
+- When they change an answer before paying, the old invoice is cancelled and a new one is sent. The same invoice is never sent twice.
+- The app lists what is owed, late, paid and cancelled, with the sum of each. PayPal tells Mench the moment an invoice is paid.
+- An administrator, or whoever made the PayPal connection, writes the paths that send invoices.
+
+#SendAnInvoiceFromAChoice
+
+### Run the work of every day from one place
+
+Operations holds what the work of a day is made of, a tab for each part of it.
+
+- It opens on your tasks: what is overdue, what is due, and what comes next.
+- Calendar shows the same tasks on their days, by the month, the week or the day.
+- Order supplies for a home, say what you paid for one, and see what you are paid, and when.
+- Inventory says what every listing has in stock, and asks somebody to count it.
+- Tasks and Calendar are apps by themselves too, for whoever wants only those in their menu.
+
+#RunEveryDayFromOnePlace @Operations
+
+#### Say what is late, what ends soon and what to look at, by these rules
+
+Each is an intent that references @AttentionRules.
+
+- One line names what it is about, such as tasks or licenses.
+- A line that names one of the entities under @AttentionMeasures with a number, such as more than 30, says when it holds. It holds where all of these lines do.
+- A line that names one of the entities under @AttentionSays says what follows.
+- Change a number in one and what is called late changes within a minute. Write one more, and it holds beside the others, once an administrator wrote it. Delete one, and nothing is said by it any more.
+
+#CallThingsLateByTheseRules
+
+##### Call a task late once the day it was due is over
+
+On the day it is due a task is still in time, whatever the hour. From the next day on it stands under what is overdue in Tasks, and in red in the calendar.
+
+- @DaysPastDue >= 1
+
+#CallATaskLateOnceItsDayIsOver @IsLate @AttentionRules @tasks
+
+##### Call an invoice late once the day it was due is over
+
+It moves from what is owed to what is late, in the list of your invoices. Nobody is written to.
+
+- @DaysPastDue >= 1
+
+#CallAnInvoiceLateOnceItsDayIsOver @IsLate @AttentionRules @InvoiceFullPaymentDueBy
+
+##### Call the work Mench does by itself late once it missed a run
+
+One run may wait until another is done. Once more than two of its paces went by since its last run, something is wrong: a test case fails, and a task is made of it.
+
+- @PacesSinceItsLastRun > 2
+
+#CallItsOwnWorkLateOnceItMissedARun @IsLate @AttentionRules @BackgroundJobs
+
+##### Call the work Mench does by itself stuck once a run goes on far too long
+
+A run that copies the whole of Mench takes its time. One that goes on for longer than half an hour, and for longer than two of its paces, hangs.
+
+- @MinutesAtOneRun > 30
+- @PacesAtOneRun > 2
+
+#CallItsOwnWorkStuckOnceARunGoesOnTooLong @IsStuck @AttentionRules @BackgroundJobs
+
+##### Reset a listing on a channel where its live rating fell too low
+
+One that starts fresh is booked sooner than one that carries a low rating. A channel placed under @ChannelsWithoutReset is left out: it does not allow it.
+
+- @LiveRatingInPercent < 75
+
+#ResetAListingWhoseRatingFell @NeedsAReset @AttentionRules @Channels
+
+##### Look at a channel nobody books a listing through any more
+
+It is live there, no reservation came from it for so many days, and none is ahead. Its page, its price or its place in the search may be the reason.
+
+- @DaysWithoutAReservation > 90
+
+#LookAtAChannelNobodyBooksThrough @NobodyBooksThere @AttentionRules @Channels
+
+##### Watch a channel that went quiet for a listing
+
+A first sign, before it is one to look at.
+
+- @DaysWithoutAReservation > 30
+
+#WatchAChannelThatWentQuiet @FewerBookThere @AttentionRules @Channels
+
+##### Renew a license before it ends
+
+A city may take weeks, and a channel takes a listing down whose license is over.
+
+- @DaysUntilALicenseExpires <= 60
+
+#RenewALicenseBeforeItEnds @EndsSoon @AttentionRules @Licenses
+
+##### Suggest a task for every rating below 10
+
+What kept a stay from a 10 is worth a step, however small. One without words asks the guest what it was.
+
+- @RatingOutOfTen < 10
+
+#SuggestATaskForARatingBelowTen @SuggestATask @AttentionRules @Reviews
+
+## Work with AI models your way
+
+You connect AI models with keys of your own. These apps decide what each one knows, what it may do and what it may cost.
+
+#WorkWithAIModelsYourWay
+
+### Set once how AI models work for you
+
+Everything about how your AI models work for you, in one place. One intent can say otherwise for itself, but for the budgets, the quiet hours and who may ask.
+
+- Your Default AI answers where you ask nobody in particular. @Auto picks a model for each question by fixed rules: good enough for the work, at the lowest cost.
+- A budget for a day, a week or a month is the most your models may cost you. Past it, none is asked, or only the ones that cost least.
+- What happens when a model does not answer: it is asked once more, or another one takes its place. One that fails twice in a row is passed by, and you are told.
+- How it answers: how long, how hard it thinks, how long it is waited for, and how far it follows what you reference.
+- Guardrails: words that never leave Mench, words a model is not shown, and what an answer is held back for.
+- Quiet hours, and which of your loops, keys and agents may ask a model at all.
+- AI Features are small things a model does by itself, such as proposing a hashtag. Each is off until you turn it on, and says what it costs.
+- Under all this stands what your answers took and what they cost at list price, model by model, for the days you choose.
+
+#SetOnceHowAIWorksForYou @AISettings
+
+### Compare every AI model
+
+Every AI model in one table: who makes it, how long it has been out, what it costs to read and to write, and how it did in the tests of Artificial Analysis.
+
+- Reference this app in an intent, and every version you have connected answers it.
+- New models are looked for every day, and prices are read again. A new one goes on the list its name belongs on: for answers, for pictures or for video.
+- A model that is free for now shows $0, with the day that ends.
+- A model its maker shut down stands under the table, with its last day and the one that took its place. Whatever still names it is answered by that one.
+
+#CompareEveryAIModel
+
+### Ask the newest model of every maker at once
+
+Reference @TopModels in an intent, and the latest model of every maker you connected answers, each in a reply of its own.
+
+- Its page shows every AI model Mench knows how to ask, which ones you have connected, and which ones have Mench inside.
+- There are two ways to connect one. Give Mench a key, and the model answers your intents here. Or add Mench inside the program you talk with one in, such as Claude or ChatGPT, and it searches, reads and writes here as you.
+- A program that asks to come in says who it is and what it may do, and you say yes or no. You can shut it out again at any time.
+
+#AskTheNewestOfEveryMaker
+
+### Go on with a chat you began with an AI model
+
+A chat starts with an intent of yours that names an AI model, and goes on with every reply. AI Chats lists yours, the newest first.
+
+- The latest stand at the foot of your menu, on every page, under a title that begins with how many you have in all.
+- The plus begins a new one with all the models you have connected.
+- Open a chat, and you read the whole conversation, whichever model answered.
+
+#GoOnWithAnAIChat @AIChats
+
+### Make an AI agent of your own
+
+An agent is an entity you make: a name, a picture, and what it is for. Name it in an intent, and it answers.
+
+- Choose which AI model speaks as it. Where you choose none, your Default AI does.
+- What it knows is what you write for it: skills, each an intent that says how it answers or what it should know.
+- Turn on its notebook, and it keeps what it should remember from one answer to the next. You can read it and rewrite it.
+- Choose the connections it may use, and the most it may cost in 30 days.
+- Share it with a project, and its people can ask it too, with an AI model they connected. What you kept to yourself stays with you.
+- An agent can answer a WhatsApp number of yours. It is told only what a stranger may know.
+
+#MakeAnAIAgentOfYourOwn @CustomAgents
+
+### See which AI model answered best
+
+Model Arena puts the answers several models gave to one intent side by side: their words, tokens, seconds and cost. A star marks the best one.
+
+- Hide the names until you have chosen, so that only the words count.
+- Reference @AIReview in a reply to an answer, and another model says what is right in it, what is wrong and what is missing.
+- Reference @AIConsensus, and a model says where all the answers agree, where they differ, and what is best supported.
+- Check This Answer, under an answer you asked for, has a model of another maker look for mistakes and look things up.
+- The arena itself asks no model and costs nothing. A review, a consensus and a check are answers like any other, on your own key.
+
+#SeeWhichModelAnsweredBest @ModelArena
+
+### See what an AI model is told
+
+Context shows what an AI model is told when an intent references something, in the very words it is told.
+
+- Every entity and every intent has this tab. For an entity it shows the intents that reference it, and about how many tokens they come to. For an intent, its own words and all it leads to.
+- An intent is part of the context of an entity when it references that entity, whoever wrote it. Under each one stand the entities it references, and a press on one opens its context.
+- For an answer you asked for, it shows what that model was told, and what it read in the apps you connected. What it read is kept and limited to you, and you can remove it, or choose in AI Settings that nothing is kept.
+- Remember That adds a line about an entity: for you alone, for a project, or for everyone. A file, a web page or a conversation can be added too.
+- That's Not Right writes a correction. From then on models are told the correction in place of what it corrects.
+- Optimize Context has a model of yours shorten, sum up or mend what you wrote. You see every change before it is kept.
+- A model is told only what everybody who will read its answer may read.
+
+#SeeWhatAnAIModelIsTold @Context
+
+### Give your context to AI models outside Mench
+
+An AI model you talk with outside Mench, in Claude or ChatGPT for example, can ask Mench what was written about a person, a place or a subject, and answer you with it.
+
+- It is given what everyone may read. Of the rest it is given only what you turned on here: what you keep to yourself, a project of yours, or which services you connected. Each program that asks can have settings of its own.
+- It can send back a line to remember. That line waits here for your yes, and until then it is told to nobody.
+- The steps to connect each of them are here, and the page says by itself when one works.
+- Try It shows what would be given for some words, and sends nothing anywhere.
+- One press hands you all of your context as one file, which any AI model reads.
+- What your guardrails hide stays hidden, and so does what a connection brought in.
+
+#GiveYourContextToAIElsewhere @ContextServer
+
+### Turn files and web pages into context
+
+Add a PDF, a file of Word, Excel or PowerPoint, a text file or a web page, and it becomes an intent about whatever you choose, with its parts under it. From then on a model that is asked about that is told the parts that fit the question.
+
+- A file is read in your own browser, and only its words are sent. You see them before anything is written.
+- No AI model is asked, so adding a document costs nothing.
+- Choose who it is for: you, a project, or everyone.
+- The documents of a GitHub repository or of a folder of Google Drive you connected can be kept in step. What changes there is changed here within minutes.
+- A web page is read again when you ask for it.
+- Removing a document asks first, and takes its parts with it.
+- A scan cannot be read: it holds pictures of pages, and no words.
+
+#TurnFilesIntoContext @Knowledge
+
+### Take what matters out of a long text
+
+Point Distill at a conversation, a document, a web address or a text you paste. A model of yours breaks it into facts, decisions, tasks and open questions.
+
+- You see what will be read and about what it costs, and you choose the model. Nothing runs without your press.
+- Tick what is worth keeping. Each piece becomes an intent of yours about whatever you choose, and a task becomes a task.
+- It finds the people, places and things that were named, too. Tick one, and it is tied to the entity Mench has for it, or one is made.
+- What came from words that only some may read stays with you alone.
+- A page it reads and words you paste are kept as a document that is limited to you, once each. A piece you keep for yourself leads back to it, so you can always see where a fact came from.
+
+#TakeWhatMattersOutOfAText @Distill
+
+### Share an answer or a whole chat as a copy
+
+Share one answer, a whole conversation, or an intent with all that is under it: with a project, with people you name, with anyone who has the link, or with everyone.
+
+- What you share is a copy. The intents it was made from stay as they are, and taking the copy away ends the share.
+- What somebody else wrote for only a few is never copied. The copy says how many were left out.
+- With a link, somebody without an account reads it as a plain page, saves it as a PDF or downloads it as a Word file. No search engine lists it.
+- The context behind the answers can go with it, as far as everyone may read that.
+- You are asked once more before anything opens to more people than could read it.
+
+#ShareAnAnswerAsACopy @ShareResults
+
+## Run homes, and look after their guests
+
+For whoever rents out homes for short stays. What these apps show comes from the booking system you connect, and stays in step with it.
+
+#RunHomesAndLookAfterGuests
+
+### Keep every listing in one place
+
+Every listing your connections brought in, with its size, its price, where it is, and how it stands in your booking system.
+
+- Narrow them by name, city, tag, connection, or whether Genie is on. Turn Genie on or off for one, or for all that are shown.
+- A building with several units is one line, with its units under it.
+- Open a listing from wherever it is named, and its window shows everything that is kept about it.
+- Mappings says which listings belong together: one that takes its prices from another, two listings of one home, homes under one lease, and calendars that close each other's nights. Some of it is read from the services you connected, and the rest you say yourself.
+- Editor changes many listings at once, as a sheet does: their descriptions, times and fees, custom fields, amenities and tags. Press a cell, change a whole column, or copy the table into a spreadsheet and paste it back. You review every change before any is sent to your booking system.
+- Channels, Licenses and Arbitrage are tabs of the same app.
+
+#KeepEveryListingInOnePlace @Listings
+
+### See where each listing is live
+
+A grid of every listing Genie is on for and every booking site: Airbnb, Booking.com, Vrbo and the rest. A dot says how each one stands: live, live and in need of attention, or connected and not live.
+
+- The number at the top is the share of the channels that count that are live, out of 100.
+- Say which channels count for a project, and which do not apply to one listing.
+- Rest on a dot to see the page there and the last reservations that came from it.
+- A live channel that brought no reservation for 30 or 90 days has a ring around its dot.
+- Each number of what needs attention opens the listings behind it, with why. One press makes a task of each.
+- A loop can open every live page and read the rating guests see there. Where one falls under 75 percent, a task asks to reset that listing.
+
+#SeeWhereEachListingIsLive @Channels
+
+### Keep every license right
+
+Each listing with its license, as your booking system holds it: who holds it, the local number, the provincial or federal number, and when it expires.
+
+- A column each for Airbnb, Vrbo and Booking.com says whether the live page shows the numbers, shows only some of them, or shows none.
+- See at one press what has no license, what expires soon, what has expired, and what guests cannot see.
+- Change a number here, and it is sent to your booking system, where your connection may write. No number is kept here alone.
+
+#KeepEveryLicenseRight @Licenses
+
+### See what a rented home leaves each month
+
+For the homes you rent from a landlord: the rent, the hydro, the deposit, how to reach the landlord, and what each month leaves. It is a tab of Listings and of Financials.
+
+- Choose which of your listings are rented. Listings that are mapped as one rental are chosen together and are one line, with one rent and one hydro.
+- Each is one line: what it costs on the left, and on the right the last six months, with what a month left on average at the end. The last line adds them all up. Rest on a month to see how it was worked out: income, less the rent, less the hydro.
+- The income of a month is the owner's payout of every confirmed reservation that checks in that month.
+- Only whoever made the connection, and whoever runs a project it is shared with, sees any of this and changes it.
+
+#SeeWhatARentedHomeLeaves @Arbitrage
+
+### Know every guest, owner and colleague
+
+Everyone your booking system knows, with a tab for each kind: the people who work in it, homeowners and guests.
+
+- One search goes through all three, and says how many fit in each.
+- Each line says what ties somebody to you: their reservations, the listings they own or stayed at, and the tags of those listings.
+- Guests follow the listings they booked: Genie looks after them while it is on for one of those. For homeowners and colleagues you turn it on yourself.
+- Somebody met again with the same email or phone and a name that fits is one person, whichever connection they came through.
+
+#KnowEveryGuestAndOwner @People
+
+### See every reservation, and make one
+
+Every reservation your connections brought in, with its guest, dates, listing, channel, status and price.
+
+- One press shows today's and tomorrow's check-ins, today's check-outs, or who is staying now. Or narrow them by any date, status, channel, listing, price, nights or number of guests.
+- Calendar shows them side by side: a row for each listing, a column for each day.
+- Unassigned holds the ones that name a building and none of its units. It is there only while there are any.
+- With a connection that may write, make a reservation at your booking system from here, make another like it, or hold a home for its owner. Before anything is sent you see what would be made, and what is booked on those nights already.
+- One of your own, made by hand or on your own website, you change from here too: give it other nights or another home, charge for a late check-out, or cancel it. Block nights, and open them again. You see how it stands beside how it would, the price included, before anything is changed, and each change is kept with who made it and why. One of a booking site is changed there.
+- Your booking system decides. When it says no, you are told in its own words.
+- What is made here is a real reservation: it closes those nights on every channel.
+
+#SeeEveryBookingAndMakeOne @Reservations
+
+### See the nights of every home side by side
+
+Every listing Genie is on for has a row, every day a column, and every confirmed reservation is a bar from check-in to check-out.
+
+- It is Calendar, in Reservations.
+- Green is staying now, blue is still to come, gray has left. A red line stands at this very moment.
+- Blocked nights are hatched and say why: another listing of the same home is booked, somebody closed them, or the owner is there.
+- Units stand under their building, which says how many of them are taken each night.
+- Show 14, 30 or 60 days, and narrow the rows by status or by tags.
+- Press a bar, and the reservation opens, with the way to its guest, to their chat and to the listing.
+
+#SeeEveryHomeSideBySide @MultiCalendar
+
+### Learn from every rating
+
+Every rating your guests left, on every channel, out of 10. The number in the menu is the average of the latest 100, as a share of a perfect 10.
+
+- See the latest 10, 100 or 1,000, how they spread from 1 to 10, and how each listing does on each channel.
+- An AI model of yours reads what guests wrote, once you ask it to, and ties each rating to what lies behind it: cleaning, check-in, noise and more.
+- For every rating under 10 it suggests what to do. One press makes a suggestion into a task.
+- Patterns shows what comes up again and again, and at which listings.
+- Each rating leads to its listing, its reservation and its guest.
+
+#LearnFromEveryRating @Reviews
+
+### Give every checkout its cleaning
+
+Each checkout of the days ahead with the cleaning task that belongs to it, and a mark where something needs a look: no task, two tasks, another day, another listing.
+
+- A loop keeps one cleaning for each checkout, from the template its listing names. It does so for the next 14 days, and within a minute when a reservation changes.
+- When a stay is moved or made longer, its cleaning moves with it, and its people are told. When a stay is cancelled before its guest could be in, its cleaning is cancelled too.
+- A home gets one cleaning a day, also where it is listed more than once.
+- What a person changed stays: a title somebody gave, a task somebody cancelled.
+- What no rule can decide is left for you, under Needs a look.
+
+#GiveEveryCheckoutItsCleaning @TaskMapper
+
+### Give every reservation a unit
+
+Some reservations name a building with several units, and none of its units. Reservations lists them under Unassigned, the soonest arrival first, until each one has its unit. With none, Unassigned is not there.
+
+- A loop looks every hour, and asks your booking system again before it says anything.
+- For each one there is a task for whoever runs the project of that building, due the day the guest arrives.
+- Once the reservation has a unit, or is cancelled, it leaves the list.
+
+#GiveEveryBookingAUnit @Unassign
+
+### Order supplies for a home
+
+Order what a home needs: find the home, say when it comes, and how many of each thing. It is a tab of Operations.
+
+- It is delivered today, or at the next checkout, whose day is shown.
+- What is not on the list, you write in.
+- The form is a tree of intents. Change an item there, and the form follows.
+- Each order is an intent the people of the project read. All of them stand in a list under the form: which home, when it comes, how many things, who ordered it and when. Find one by a word, and put the list in the order you like.
+- What the page shows is said in an intent as well: its form, and the columns of its list. Change that, and the page follows.
+
+#OrderSuppliesForAHome @Supplies
+
+### Compare the custom fields of every listing
+
+One table of every listing Genie is on for and every field you added in your booking system, with the first letters of each value. What is empty is seen at a glance.
+
+- Press the head of a column to sort by it, and search by listing or by value.
+- A link on each line opens the fields of that listing in your booking system, where they are changed.
+- Fields no listing fills are left out until you ask for them.
+- You read the fields of your own connections, signed in on the site. No key and no AI model reads this page, since door codes stand in it.
+
+#CompareEveryCustomField @CustomFields
+
+### Have guests answered from your own skills
+
+Genie AI reads a guest's message and writes the answer, from the skills of your project and from what your booking system says of the listing and the stay.
+
+- It is read by the AI model you chose, with your own key. Each answer says what the guest wants, which skill it stands on and how sure it is.
+- What guests want is a list of its own, from the broad to the precise, and beside each stands what Genie AI does about it: the skill of your project that answers it. Write one, or choose one you have. The nearest answers: one for the listing, then one for its building, then one for the whole project.
+- A skill can say a fact by its name, such as what a load of laundry costs: as it stands on the listing, or else on the whole project. Where nobody said it, the answer waits for you.
+- What a guest is told depends on who they are: anyone who asks, a guest with a confirmed reservation, or one whose stay is near. You decide which fact each of them may know, in @GenieMayTell.
+- Answers wait for you: change one, send it, or set it aside.
+- Whoever runs the project can let Genie AI send by itself, above how sure it has to be. Where anything is left for a person, it waits.
+- Try it in the chat: pick a home and a stay, and write as a guest would.
+- It never marks a conversation as done. Only a person does.
+
+#HaveGuestsAnsweredFromSkills @GenieAI
+
+#### Know what a guest wants before you answer
+
+How Genie AI answers has two halves. The first is here: what guests want, from the broad to the precise. The second is what Genie AI does about it: the skill of your project that answers it.
+
+- Genie AI finds the most precise line a message is about, and answers by the skill beside it.
+- For one want there is one skill in one home. The nearest answers: one for the listing, then one for its building, then one for the whole project. Of two, the newer one.
+- A want without a skill of its own is answered by the one of the want above it.
+- Change a line here, or write one more under it, and Genie AI goes by it from the next message on.
+
+#KnowWhatGuestsWant @GenieAI
+
+##### Choose a home to stay in
+
+Somebody who has not booked yet asks about the home.
+
+#ChooseAHomeToStayIn @GuestWants
+
+###### Know whether a home is free, and what it costs
+
+Somebody asks if the home is free on their dates, what it costs, or for a better price.
+
+#KnowTheDatesAndThePrice @GuestWants
+
+###### Know the rooms, the beds and what is shared
+
+They ask how many rooms or beds there are, who else is in the home, or which bathroom is theirs.
+
+#KnowTheRoomsAndTheBeds @GuestWants
+
+###### Know what is nearby, and how to get around
+
+They ask what there is to eat, see or do near the home, how safe it is, or how to get there.
+
+#KnowWhatIsNearby @GuestWants
+
+###### Be sure that a listing is real
+
+They ask if this is a scam, or why the address, the name or the license does not match.
+
+#BeSureTheListingIsReal @GuestWants
+
+###### Bring a pet or a service animal
+
+They ask whether an animal may come along, and what that costs.
+
+#BringAPet @GuestWants
+
+##### Arrive and get in
+
+The guest writes about the day they come.
+
+#ArriveAndGetIn @GuestWants
+
+###### Get the address, the door code and the way in
+
+They ask for the address, the code or the instructions, or how check-in works.
+
+#GetTheAddressAndTheWayIn @GuestWants
+
+###### Get the check-in form done
+
+They say the form is done, or ask if it arrived, who has to be on it, or why its link does not open.
+
+#GetTheCheckInFormDone @GuestWants
+
+###### Say when they arrive
+
+They give an arrival time, a flight or a ferry, or say it has changed, and ask for nothing else.
+
+#SayWhenTheyArrive @GuestWants
+
+###### Have their arrival time confirmed
+
+The channel asks for them whether an arrival between two times is fine, as Booking.com does.
+
+#HaveTheirArrivalTimeConfirmed @GuestWants
+
+###### Get in before the check-in time
+
+They ask for an early check-in: to get in before the home's check-in time.
+
+#GetInBeforeTheCheckInTime @GuestWants
+
+###### Leave bags before check-in or after check-out
+
+They ask to leave bags or luggage before or after their stay, or to have something kept for them.
+
+#LeaveTheirBags @GuestWants
+
+###### Get in when the door does not open
+
+They are at the home and cannot get in: code, lock, key, fob, gate or buzzer, or they locked themselves out.
+
+#GetInWhenTheDoorDoesNotOpen @GuestWants
+
+##### Feel at home
+
+The guest writes about the home they are in.
+
+#FeelAtHome @GuestWants
+
+###### Have something repaired that does not work
+
+They report something broken.
+
+#HaveSomethingRepaired @GuestWants
+
+###### Get the heat or the hot water back
+
+There is no heat, or no hot water.
+
+#GetHeatOrHotWaterBack @GuestWants
+
+###### Stop a leak, or get the water running
+
+Water leaks, does not drain, or does not come.
+
+#StopALeak @GuestWants
+
+###### Get the power back
+
+Lights or sockets are dead.
+
+#GetThePowerBack @GuestWants
+
+###### Get the TV to work
+
+The TV shows nothing, or a service on it does not open.
+
+#GetTheTVToWork @GuestWants
+
+###### Quiet an alarm or a detector
+
+A smoke detector or an alarm chirps or sounds.
+
+#QuietAnAlarm @GuestWants
+
+###### Find a place to park
+
+They ask where to park, whether it is included, what it costs or how high a car may be, or somebody is in their spot.
+
+#FindAPlaceToPark @GuestWants
+
+###### Get online
+
+They ask for the wifi name or password, or cannot connect.
+
+#GetOnline @GuestWants
+
+###### Know what the home has, and how to use it
+
+They ask about the kitchen, the air conditioning or anything else in the home.
+
+#UseWhatTheHomeHas @GuestWants
+
+###### Do the laundry
+
+They ask where and when to wash, and what a load costs.
+
+#DoTheLaundry @GuestWants
+
+###### Use the pool, the sauna or the gym
+
+They ask when these are open, and how to get in.
+
+#UseThePoolOrTheGym @GuestWants
+
+###### Take out the trash
+
+They ask where the trash goes, and when it is collected.
+
+#TakeOutTheTrash @GuestWants
+
+###### Be brought something they need
+
+They ask for towels, linen, blankets, soap, a crib or something for the kitchen.
+
+#BeBroughtSomething @GuestWants
+
+###### Have a home cleaned that is not clean
+
+They say the home is dirty, find something left by an earlier guest, or report insects or mice.
+
+#HaveTheHomeCleaned @GuestWants
+
+###### Have it quiet, and the air clean
+
+They write about noise, a party, smoke or a neighbour.
+
+#HaveItQuiet @GuestWants
+
+###### Receive a package
+
+They ask whether something can be sent to the home, or where it is.
+
+#ReceiveAPackage @GuestWants
+
+##### Change a reservation
+
+The guest wants the stay itself to be different.
+
+#ChangeTheirReservation @GuestWants
+
+###### Stay longer
+
+They want to add nights to a stay.
+
+#StayLonger @GuestWants
+
+###### Change the dates, or leave early
+
+They want other dates, or to leave before the last day.
+
+#ChangeTheDates @GuestWants
+
+###### Cancel a reservation
+
+They want to cancel, or ask what cancelling costs.
+
+#CancelAReservation @GuestWants
+
+###### Bring more people, or have a visitor
+
+They want to bring more people than they booked for, ask what one more costs, or want somebody to stay over.
+
+#BringMorePeople @GuestWants
+
+###### Move to another home
+
+They ask for another home, or were told that they are moved.
+
+#MoveToAnotherHome @GuestWants
+
+##### Pay, and get money back
+
+The guest writes about money.
+
+#PayAndGetMoneyBack @GuestWants
+
+###### Know what is paid and what is still due
+
+They say they have paid, were asked to pay again, or ask if a payment arrived.
+
+#KnowWhatIsPaid @GuestWants
+
+###### Get a receipt or an invoice
+
+They ask for a receipt or an invoice, or for a company name or tax number on one.
+
+#GetAReceipt @GuestWants
+
+###### Be made good for a stay that went wrong
+
+They complain about the stay, or ask for a refund or a discount because of it.
+
+#BeMadeGoodForABadStay @GuestWants
+
+##### Leave at the end of a stay
+
+The guest writes about the day they leave.
+
+#LeaveTheHome @GuestWants
+
+###### Stay past the check-out time
+
+They ask for a late check-out: to stay past the home's check-out time.
+
+#StayPastTheCheckOutTime @GuestWants
+
+###### Know what to do before leaving
+
+They ask how to leave the home, or where the keys go.
+
+#KnowWhatToDoBeforeLeaving @GuestWants
+
+###### Get back something left behind
+
+They have left, and something they lost or forgot is still in the home.
+
+#GetBackWhatTheyLeftBehind @GuestWants
+
+##### Be heard
+
+The guest writes to be answered, or only to say something.
+
+#BeHeard @GuestWants
+
+###### Get an answer after nobody replied
+
+They ask again, ask if anybody is there, or say nobody answered.
+
+#GetAnAnswerAtLast @GuestWants
+
+###### Say thanks, and ask for nothing
+
+They only say thanks, OK, sent, done or goodbye, or that they have left, and ask for nothing.
+
+#SayThanks @GuestWants
+
+### Write down how guests are answered
+
+A skill is an intent that references @Skills. Its first line says what it is for, the lines up to the first empty one when it applies, and the rest what to say or do.
+
+- It belongs to the project it names. One that names a listing applies to that listing alone, one that names none to all of them.
+- Genie AI goes by what whoever runs the project wrote, and by the saved replies of your booking system.
+- Say which of what guests want it answers, and it is the one Genie AI answers that by. For one want there is one skill in one listing: the nearest, and of two the newer.
+- A skill can lead to others, and stands above them.
+- A skill is in place from the moment it is written. Edit it, and Genie AI goes by what it says then.
+- They stand in Apps, under Skills. Search them, or see those of one project, for one listing or about one thing.
+- Mench works by skills too: what it tells an AI model, and the rules it is built by. They stand there as well, each under the one that leads to it.
+
+#WriteDownHowGuestsAreAnswered
+
+### See what Genie costs, and pay it
+
+What each company Genie works for owes, its cards, its invoices, and what was paid. It is a tab of Financials.
+
+- The fee is a share of what the stays of a listing earned, for the part of the month Genie was on.
+- Three months stand side by side: the last one, which is final, this one, and the next as far as it is booked.
+- Cards are kept by Stripe, and Mench never sees a number. Add several, and say in which order they are tried.
+- Turn automatic billing on, and each month's invoice is charged to your first card by itself, and to the next one where that is refused. Turn it off again whenever you like.
+- From the first of a month on, an invoice says what the month before came to, listing by listing.
+- All of them stand in one list with what was paid, on which day and with which card. Each can be kept as a PDF, with your address and tax number on it.
+
+#SeeWhatGenieCosts @Billing
+
+### Pay people for the work they finished
+
+Payroll turns finished tasks into pay, for each project and each period. It is a tab of Operations and of Financials.
+
+- You see every payroll of the projects you are in: its days, its hours and tasks, and what it pays you.
+- What you paid for a home, and said in Expenses, is paid back with the payroll of its day.
+- Whoever runs the project sees everyone's pay, sets how often it is paid, each person's rate and rent, and adds what is owed or taken off.
+- A day begins and ends by the clock of the project.
+
+#PayPeopleForFinishedWork @Payroll
+
+### Know what every home has in stock
+
+Keep track of what every listing has, such as bath towels or light bulbs, and see what is running short. Inventory is a tab of Operations.
+
+- Name an item, and choose the listings that have it. Each item is an entity, with a name and a picture of its own.
+- Say how many there are, and how many there should be. What is short stands in red.
+- Ask somebody for a report. They get a task for each listing, count on their phone, and what they count is what stands there.
+- Every count is kept, with who counted, and when.
+- Whoever reads a listing sees what it has. Whoever made its connection, or runs a project it is shared with, changes it.
+
+#KnowWhatEveryHomeHasInStock @Inventory
+
+### Be paid back what you paid for a home
+
+Say what you paid for a home, with a photo of the receipt, and a payroll pays it back. Expenses is a tab of Operations and of Financials.
+
+- Write the amount, choose the listing, and give it a title. Only whoever may read the expense opens the photo.
+- See each of yours with the payroll it is paid back in, and what is still to be paid back.
+- Whoever runs the project sees everybody's.
+
+#BePaidBackWhatYouPaidForAHome @Expenses
+
+### Keep the money of your homes in one place
+
+Financials holds the money of your homes, a tab for each part of it.
+
+- Reconciliation says how many of your past payouts are matched to money that arrived, and what is still missing.
+- Pace Report says how fast your nights sell, and what to change in your prices.
+- Expenses and Payroll are the same as in Operations, and Arbitrage the same as in Listings: what is changed in one is changed in the other.
+- Billing says what Genie costs, with your cards, your invoices and what you paid.
+
+#KeepTheMoneyOfYourHomesInOnePlace @Financials
+
+### See how fast your nights sell, and what to change in your prices
+
+Pace Report says how much of the last 30, the next 30 and the next 90 nights of your listings is booked, and whether that is early or late.
+
+- Your goal says how many of 100 nights are to be booked. It is 75 until you change it, for all your listings or for one.
+- What the goal needs by now is read from how early your own nights sold in the last year. So 40 of 100 nights booked for next month can be ahead or behind.
+- A home that is listed twice, or as a whole and by the room, is booked on both where one of them is.
+- Beside it stand the same nights as they were booked a year ago today, and how booked the homes around yours are, as your pricing tool says.
+- Calendar shows every night of the next three months, in blue where it is ahead and in amber where it is behind. Choose one listing to see what each night costs.
+- Pickup shows what was booked and what was cancelled in the last 7, 14 or 30 days: day by day, by month and by channel.
+- Suggestions says what to change for each listing, and why: the base price, the minimum, the open nights of this week, the nights between two stays.
+- A change is shown as it would be before it is sent, and only an administrator sends one to PriceLabs.
+- Set a suggestion aside, and it stays away for a month.
+
+It is a tab of Financials, for whoever connected the listings and whoever runs a project they are shared with.
+
+#SeeHowFastYourNightsSell @PaceReport
+
+#### Suggest prices by these rules
+
+Every suggestion of Pace Report comes from one of these, and each is an intent that references @PaceRules.
+
+- A line that names one of the entities under @PaceMeasures with a number, such as at least 15, says when the rule holds. It holds where all of these lines do.
+- A line that names one of the entities under @PaceChanges says what it proposes: so many percent less or more, or what it is set to.
+- Change a number in one and what is suggested changes. Write one more, and it holds beside the others, once an administrator wrote it.
+- Where two rules move the same price, the one that moves it further holds, and never below the minimum price or above the maximum.
+
+#SuggestPricesByTheseRules
+
+##### Lower the price of a home that its market has left behind
+
+It is far behind what its goal needs by now, and the homes around it are booked faster: its price is the likely reason.
+
+- @PaceBehindGoal30 >= 15
+- @PaceBehindMarket30 >= 5
+- @PMSBasePrice -10%
+
+#LowerThePriceOfAHomeItsMarketLeftBehind @PaceRules
+
+##### Lower the price of a home that is far behind its goal
+
+So many of its nights are still open that a small step would not bring them in, whatever the homes around it do.
+
+- @PaceBehindGoal30 >= 25
+- @PMSBasePrice -10%
+
+#LowerThePriceOfAHomeFarBehindItsGoal @PaceRules
+
+##### Lower the price a little while the whole market is slow
+
+It is behind its goal, and so are the homes around it. A small step keeps it among the first to be booked.
+
+- @PaceBehindGoal30 >= 10
+- @PaceBehindMarket30 < 5
+- @PMSBasePrice -5%
+
+#LowerThePriceALittleWhileTheMarketIsSlow @PaceRules
+
+##### Raise the price of a home that fills too early
+
+Its nights sell long before they have to, so somebody would pay more for the ones that are left.
+
+- @PaceBehindGoal30 <= -15
+- @PaceNext30 < 95
+- @PMSBasePrice +8%
+
+#RaiseThePriceOfAHomeThatFillsTooEarly @PaceRules
+
+##### Raise the price when the nights further ahead fill early
+
+The next month sells as it should, and the ones after it sell sooner than that.
+
+- @PaceBehindGoal90 <= -12
+- @PaceBehindGoal30 > -15
+- @PMSBasePrice +5%
+
+#RaiseThePriceWhenTheNightsFurtherAheadFillEarly @PaceRules
+
+##### Come back to the recommended price when a home above it is behind
+
+Its base price is above the one its pricing tool recommends, and its nights stay open.
+
+- @PaceAboveRecommended >= 10
+- @PaceBehindGoal30 >= 5
+- @PaceTowardRecommended 100%
+
+#ComeBackToTheRecommendedPrice @PaceRules
+
+##### Go half the way to a higher recommended price while a home sells well
+
+Its pricing tool recommends more than it asks, and it is not behind its goal. Half the way shows whether it holds.
+
+- @PaceAboveRecommended <= -10
+- @PaceBehindGoal30 <= 0
+- @PaceTowardRecommended 50%
+
+#GoHalfTheWayToAHigherRecommendedPrice @PaceRules
+
+##### Sell the open nights of this week
+
+A night that passes empty earns nothing, and there are only days left to sell these.
+
+- @PaceOpenNights7 >= 3
+- @PaceNext7 < 60
+- @PaceNights7 -15%
+
+#SellTheOpenNightsOfThisWeek @PaceRules
+
+##### Let the nights between two stays be booked
+
+A gap shorter than the shortest stay cannot be booked by anybody. It is opened for a stay as long as the gap, for a little less.
+
+- @PaceGapNights30 >= 2
+- @PaceGapNightsPriced -10%
+
+#LetTheNightsBetweenTwoStaysBeBooked @PaceRules
+
+##### Fill the weekends when only the weekdays sell
+
+Its weekdays are booked and its weekends stay open: the weekend asks too much.
+
+- @PaceOpenWeekends30 >= 60
+- @PaceOpenWeekdays30 <= 50
+- @PaceWeekendNights30 -8%
+
+#FillWeekendsWhenOnlyWeekdaysSell @PaceRules
+
+##### Fill the weekdays when only the weekends sell
+
+Its weekends are booked and its weekdays stay open: a lower price from Sunday to Thursday brings in whoever travels for work or stays longer.
+
+- @PaceOpenWeekdays30 >= 65
+- @PaceOpenWeekends30 <= 35
+- @PaceWeekdayNights30 -8%
+
+#FillWeekdaysWhenOnlyWeekendsSell @PaceRules
+
+##### Lower a minimum price that holds a home back
+
+On at least half of its nights its pricing tool would ask less than the minimum allows, and they stay open.
+
+- @PaceNightsAtMinimum30 >= 50
+- @PaceBehindGoal30 >= 10
+- @PMSMinPrice -10%
+
+#LowerAMinimumPriceThatHoldsAHomeBack @PaceRules
+
+##### Send the prices that are not sent
+
+Its pricing tool works out a price for every night and sends none of them, so guests see an older one.
+
+- @PaceDaysPricesNotSent > 2
+- @PMSPriceSync 1
+
+#SendThePricesThatAreNotSent @PaceRules
+
+##### Look at a home that nobody books any more
+
+Nobody booked it in three weeks and most of its nights are open. A lower price alone seldom explains that: look at its pictures, its rating, and whether it is live on every channel.
+
+- @PaceDaysWithoutABooking >= 21
+- @PaceNext30 < 40
+
+#LookAtAHomeNobodyBooksAnyMore @PaceLookAtTheListing @PaceRules
+
+##### Fill again what was cancelled
+
+Nights came back late, and the ones who would have booked them have booked elsewhere.
+
+- @PaceNightsCancelled7 >= 4
+- @PaceBehindGoal30 >= 5
+- @PaceNights14 -10%
+
+#FillAgainWhatWasCancelled @PaceRules
+
+### See that every reservation is paid out
+
+Reconciliation says how many of your past payouts are matched to money that arrived, and which are not.
+
+- Say where your money arrives: a spreadsheet of your bank transactions in the format of Tiller, through Google Drive, or your bank itself, through Plaid. What guests pay you directly is read from Stripe.
+- Every payout that fits a transaction beyond doubt is matched by itself: by the reservation ID, or by its channel, its amount and the days it was to come. So are several reservations paid in one sum, and one that is paid in parts.
+- What fits but for a fee is offered for you to confirm, all at once if you like.
+- Match the rest by hand: open a reservation to choose its transaction, or a transaction to tick the reservations it pays for, while the page adds them up.
+- Take apart what does not belong together, say that a payout was settled another way, or that a transaction is for no reservation.
+- A reservation is counted once its money should have come, so the percentage says what is missing and not what is still on its way.
+- Your transactions are shown to you and to whoever runs a project the connection is shared with, and to nobody else.
+
+#SeeThatEveryReservationIsPaidOut @Reconciliation
+
+#### Know when each channel pays, by these rules
+
+When the money of a reservation should have come, and where Reconciliation looks for it, is said by these, each an intent that references @PayoutRules.
+
+- A line names each channel the rule is for.
+- A line with a number to compare, such as fewer than 28 nights, says for which reservations it holds.
+- The other lines name the entities under @PayoutTerms: whether the money comes into the bank or through Stripe, how many days after check-in or check-out it is sent, how long it may take, and how much may come off.
+- Change a number in one and the page follows. If your channel pays you once a month, let it take more days. Write one more, and it holds beside the others, once an administrator wrote it.
+
+#ReconcileByTheseRules
+
+##### Look for what Airbnb pays the day after check-in
+
+Airbnb sends the money by the end of the business day after check-in, and a bank takes up to seven business days more. Reservations that begin on one day may come as one sum.
+
+- @PMSNights < 28
+- @PayoutDaysAfterCheckIn 1
+- @PayoutDaysToArrive 11
+
+#LookForWhatAirbnbPaysAfterCheckIn @Airbnb @PayoutIntoTheBank @PayoutRules
+
+##### Look for a long Airbnb stay month by month
+
+A stay of 28 nights or more is paid in monthly parts, the first after check-in.
+
+- @PMSNights >= 28
+- @PayoutDaysAfterCheckIn 1
+- @PayoutInPartsEvery 30
+- @PayoutDaysToArrive 11
+
+#LookForALongAirbnbStayMonthByMonth @Airbnb @PayoutIntoTheBank @PayoutRules
+
+##### Look for what Booking.com pays after check-out
+
+Booking.com pays by bank transfer each day, each week on Thursday or once a month, as your account there says, or guests are charged through Stripe. It pays the full price and sends an invoice for its commission, or takes its commission and a payment fee off first. If you are paid once a month, let it take 45 days.
+
+- @PMSNights >= 1
+- @PayoutDaysAfterCheckOut 1
+- @PayoutDaysToArrive 16
+- @PayoutPercentOff 20
+
+#LookForWhatBookingComPaysAfterCheckOut @Bookingcom @PayoutIntoTheBank @Stripe @PayoutRules
+
+##### Look for what Vrbo pays after check-in
+
+Vrbo sends the money a business day after check-in, and it takes five to seven business days. Where a PMS charges the guest, it comes through Stripe instead, and Vrbo sends an invoice for its commission.
+
+- @PMSNights >= 1
+- @PayoutDaysAfterCheckIn 1
+- @PayoutDaysToArrive 11
+- @PayoutPercentOff 20
+
+#LookForWhatVrboPaysAfterCheckIn @VRBO @PayoutIntoTheBank @Stripe @PayoutRules
+
+##### Look for what Hopper pays the day after check-in
+
+Hopper pays the day after check-in, by bank transfer or with a card that is charged through Stripe. Its commission is off already in what the PMS says.
+
+- @PMSNights >= 1
+- @PayoutDaysAfterCheckIn 1
+- @PayoutDaysToArrive 11
+
+#LookForWhatHopperPaysAfterCheckIn @ChannelHopper @PayoutIntoTheBank @Stripe @PayoutRules
+
+##### Look for what a direct guest pays in Stripe
+
+Whoever books on your website, by phone or by email pays you through Stripe, at once or in parts, from the day they book. By check-in it should all be there.
+
+- @PMSNights >= 1
+- @PayoutDaysAfterCheckIn 0
+- @PayoutDaysToArrive 3
+
+#LookForWhatADirectGuestPaysInStripe @PMSChannelDirect @PMSChannelManual @Stripe @PayoutRules
+
+##### Look for what other channels pay after check-out
+
+Their terms differ, so they are given time: up to 45 days after check-out, and up to a quarter off.
+
+- @PMSNights >= 1
+- @PayoutDaysAfterCheckOut 1
+- @PayoutDaysToArrive 45
+- @PayoutPercentOff 25
+
+#LookForWhatOtherChannelsPayAfterCheckOut @Expedia @Agoda @Tripadvisor @RentalsUnited @PayoutIntoTheBank @Stripe @PayoutRules
+
+## Bring in the services you already use
+
+What you connect stays yours: your account, your key, and your say in what Mench may do with it.
+
+#BringInTheServicesYouUse
+
+### Connect a service, and decide what Mench may do there
+
+Connectors, in Apps, holds every service Mench can be connected to, by kind: AI models, booking systems, pricing, messages, email and calendars, payments, code and more. Open one to add a connection, an entity you give a name, and to see the ones you have.
+
+- For each kind of thing it holds, you say what Mench may do: nothing, read, or read and write. Connecting by itself changes nothing at the service.
+- A preview counts what is there, and you tick what is brought in.
+- From then on it stays in step. Some services tell Mench of a change the moment it happens, and the others are asked again and again.
+- The same person, listing or reservation is one entity here, whichever connection it came through.
+- Which field of a service fills which field here is said line by line, and a line changed there holds from the next update on.
+- Share a connection with projects, and their people read what it brings in. Only you manage it.
+- Name a connection and an AI model in one intent, and the model answers from it. What it wants to change there waits for your yes.
+- To connect an AI model, the window leads you to the page where its maker gives you a key. Once saved, a key or a password is shown to nobody.
+- Removing a connection takes its keys away. What it brought in stays.
+
+#ConnectAServiceAndSetItsLimits @Connectors
+
+#### Know which field of Guesty fills which field here, so a name it changes is one line to correct
+
+When Guesty hands over a listing, a reservation, somebody, a task or its account, and when a change of a listing is sent back to it.
+
+Each line is one field here, and the name Guesty has for it. Where Guesty calls it otherwise one day, write its new name on the line.
+
+Several names with a comma between them are tried one after another, and the first that says something is taken. A dot goes into what a field holds, and a number there is a place in a list: stay.0.guestsCount is how many come, as the first stay says it. Where a change is sent back to Guesty, it goes by the first name of the line.
+
+A new line brings in one more field, once that field stands in the profile of what it is about. A line taken out ends it, and what it brought is taken back as each record is read next. What no name alone says is worked out by the connector: a name put together from two, the pictures, the link to each channel, the licenses.
+
+a listing has @PMSTitle: title
+a listing has @PMSNickname: nickname
+a listing has @PMSActive: active
+a listing has @PMSListed: isListed, listed
+a listing has @PMSAddress: address.full
+a listing has @PMSStreet: address.street
+a listing has @PMSCity: address.city
+a listing has @PMSState: address.state
+a listing has @PMSPostalCode: address.zipcode, address.zipCode
+a listing has @PMSCountry: address.country
+a listing has @PMSLatitude: address.lat
+a listing has @PMSLongitude: address.lng
+a listing has @PMSTimezone: timezone
+a listing has @PMSAccommodates: accommodates
+a listing has @PMSBedrooms: bedrooms
+a listing has @PMSBeds: beds
+a listing has @PMSBathrooms: bathrooms
+a listing has @PMSArea: areaSquareFeet
+a listing has @PMSCheckInTime: defaultCheckInTime
+a listing has @PMSCheckOutTime: defaultCheckOutTime
+a listing has @PMSSummary: publicDescription.summary
+a listing has @PMSSpace: publicDescription.space
+a listing has @PMSGuestAccess: publicDescription.access
+a listing has @PMSNeighborhood: publicDescription.neighborhood
+a listing has @PMSGettingAround: publicDescription.transit
+a listing has @PMSOtherThingsToNote: publicDescription.notes
+a listing has @PMSHouseRules: publicDescription.houseRules
+a listing has @PMSGuestInteraction: publicDescription.interactionWithGuests
+a listing has @PMSCleaningInstructions: cleaning.instructions
+a listing has @PMSBasePrice: prices.basePrice
+a listing has @PMSWeekendPrice: prices.weekendBasePrice
+a listing has @PMSCurrency: prices.currency
+a listing has @PMSCleaningFee: prices.cleaningFee
+a listing has @PMSSecurityDeposit: prices.securityDepositFee
+a listing has @PMSExtraPersonFee: prices.extraPersonFee
+a listing has @PMSGuestsIncluded: prices.guestsIncludedInRegularFee
+a listing has @PMSWeeklyFactor: prices.weeklyPriceFactor
+a listing has @PMSMonthlyFactor: prices.monthlyPriceFactor
+a listing has @PMSMinNights: terms.minNights
+a listing has @PMSMaxNights: terms.maxNights
+a listing has @PMSCancellationPolicy: terms.cancellation
+a listing has @PMSCreatedAt: createdAt
+
+a reservation has @PMSConfirmationCode: confirmationCode
+a reservation has @PMSSource: source
+a reservation has @PMSCheckIn: checkIn
+a reservation has @PMSCheckOut: checkOut
+a reservation has @PMSCheckInDate: checkInDate, checkInDateLocalized, stay.0.checkInDateLocalized
+a reservation has @PMSCheckOutDate: checkOutDate, checkOutDateLocalized, stay.0.checkOutDateLocalized
+a reservation has @PMSNights: numberOfNights, nightsCount
+a reservation has @PMSGuestsCount: guestsCount, stay.0.guestsCount
+a reservation has @PMSAdults: numberOfGuests.numberOfAdults, stay.0.numberOfGuests.numberOfAdults
+a reservation has @PMSChildren: numberOfGuests.numberOfChildren, stay.0.numberOfGuests.numberOfChildren
+a reservation has @PMSInfants: numberOfGuests.numberOfInfants, stay.0.numberOfGuests.numberOfInfants
+a reservation has @PMSPets: numberOfGuests.numberOfPets, stay.0.numberOfGuests.numberOfPets
+a reservation has @PMSBookedAt: createdAt, bookingDate
+a reservation has @PMSConfirmedAt: confirmationDate, confirmedAt
+a reservation has @PMSCanceledAt: cancelationDate, canceledAt
+a reservation has @PMSCancellationReason: cancelationReason, cancellationNote
+a reservation has @PMSCanceledBy: canceledBy
+a reservation has @PMSPlannedArrival: plannedArrival
+a reservation has @PMSPlannedDeparture: plannedDeparture
+a reservation has @PMSGuestNotes: notes.guestNotes, notes.guest, guestNotes
+a reservation has @PMSCleaningNotes: notes.cleaningNotes, notes.cleaning
+a reservation has @PMSOtherNotes: notes.otherNotes, notes.other
+a reservation has @PMSSpecialRequests: notes.specialRequests
+a reservation has @PMSKeyCode: notes.keyCode
+a reservation has @PMSCurrency: money.currency
+a reservation has @PMSAccommodationFare: money.fareAccommodation
+a reservation has @PMSCleaningFare: money.fareCleaning
+a reservation has @PMSSubtotal: money.subTotalPrice
+a reservation has @PMSTotalTaxes: money.totalTaxes
+a reservation has @PMSTotalFees: money.totalFees
+a reservation has @PMSHostServiceFee: money.hostServiceFee
+a reservation has @PMSHostPayout: money.hostPayout
+a reservation has @PMSTotalPaid: money.totalPaid
+a reservation has @PMSTotalRefunded: money.totalRefunded
+a reservation has @PMSBalanceDue: money.balanceDue
+a reservation has @PMSFullyPaid: money.isFullyPaid
+a reservation has @PMSCommission: money.commission
+a reservation has @PMSOwnerRevenue: money.ownerRevenue
+a reservation has @PMSNetIncome: money.netIncome
+
+somebody has @PMSFirstName: firstName
+somebody has @PMSLastName: lastName
+somebody has @PMSNotes: notes
+
+their address has @PMSCity: city
+their address has @PMSState: state
+their address has @PMSPostalCode: zipCode, zipcode
+their address has @PMSCountry: country
+
+an owner has @PMSLanguage: locale
+an owner has @PMSActive: active
+an owner has @PMSBirthday: birthday
+an owner has @PMSCreatedAt: createdAt
+an owner has @PMSBusinessName: businessInformation.businessName
+an owner has @PMSBusinessType: businessInformation.businessType
+
+a colleague has @PMSJobTitle: title
+a colleague has @PMSTimezone: timezone
+a colleague has @PMSLanguage: displayLanguage
+a colleague has @PMSPreferredContact: preferredContactMethod
+a colleague has @PMSTags: tags
+
+a guest has @PMSHometown: guestHometown, hometown
+a guest has @PMSNationality: nationality
+a guest has @PMSLanguage: preferredLanguage
+a guest has @PMSBirthday: birthday
+a guest has @PMSGender: gender
+a guest has @PMSMaritalStatus: maritalStatus
+a guest has @PMSKids: kids
+a guest has @PMSTags: tags
+a guest has @PMSGoodToKnow: goodToKnowNotes
+a guest has @PMSAllergies: allergies
+a guest has @PMSDietaryPreferences: dietaryPreferences
+a guest has @PMSInterests: interests
+a guest has @PMSMarketingConsent: marketingConsent, policy.marketing.isAccepted
+a guest has @PMSChannelProfile: otaLinks.0.url, airbnb2.url
+a guest has @PMSCreatedAt: createdAt
+a guest has @PMSReturningGuest: returningGuest
+a guest has @PMSLastCommunication: lastCommunicationDate, lastCommunication
+
+a task has @PMSTaskTitle: taskTitle
+a task has @PMSTaskStatus: status
+a task has @PMSTaskType: type
+a task has @PMSTaskNumber: shortTaskId
+a task has @PMSScheduledFor: scheduledFor.startTime, scheduledFor
+a task has @PMSEndTime: endTime
+a task has @PMSCanStartAfter: canStartAfter, scheduledFor.canStartAfter
+a task has @PMSMustFinishBefore: mustFinishBefore, scheduledFor.mustFinishBefore
+
+a complex has @PMSTitle: title
+a complex has @PMSNickname: nickname
+a complex has @PMSTags: tags
+
+the account has @PMSAccountName: name, title, companyName
+the account has @PMSAccountEmail: email
+the account has @PMSAccountCurrency: currency
+the account has @PMSAccountTimezone: timezone
+the account has @PMSAccountCountry: companyInformation.country, companyInformation.address.country
+
+#KnowWhichFieldOfGuestyIsWhich @Skills @MENCH @Guesty @Connectors
+
+#### Know which field of another service fills which field here, so a name it changes is one line to correct
+
+When PriceLabs, GitHub, Render, WhatsApp, Twilio, Google Calendar or Stripe hands something over.
+
+Each line is one field here, and the name the service has for it. Where the service calls it otherwise one day, write its new name on the line.
+
+Several names with a comma between them are tried one after another, and the first that says something is taken. A dot goes into what a field holds, and a number there is a place in a list. Where a change is sent back to the service, it goes by the first name of the line. What Guesty calls its fields stands in #KnowWhichFieldOfGuestyIsWhich.
+
+a PriceLabs listing has @PMSBasePrice: base
+a PriceLabs listing has @PMSMinPrice: min
+a PriceLabs listing has @PMSMaxPrice: max
+a PriceLabs listing has @PMSCurrency: currency
+a PriceLabs listing has @PMSRecommendedBasePrice: recommended_base_price, recommended_base, recommendedBasePrice
+a PriceLabs listing has @PMSPriceSync: push_enabled
+a PriceLabs listing has @PMSPricesPushedAt: last_date_pushed
+a PriceLabs listing has @PMSPricesRefreshedAt: last_refreshed_at
+a PriceLabs listing has @PMSPricingGroup: group
+a PriceLabs listing has @PMSPricingSubgroup: subgroup
+
+a GitHub repository has @PMSTitle: full_name
+a GitHub repository has @PMSAbout: description
+a GitHub repository has @PMSCodeLanguage: language
+a GitHub repository has @PMSBranch: default_branch
+a GitHub repository has @PMSWebAddress: html_url
+a GitHub repository has @PMSPushedAt: pushed_at
+a GitHub repository has @PMSCreatedAt: created_at
+
+a Render service has @PMSTitle: name
+a Render service has @PMSServicePlan: serviceDetails.plan
+a Render service has @PMSRegion: serviceDetails.region
+a Render service has @PMSRuntime: serviceDetails.runtime, serviceDetails.env
+a Render service has @PMSWebAddress: serviceDetails.url
+a Render service has @PMSRepository: repo
+a Render service has @PMSBranch: branch
+a Render service has @PMSCreatedAt: createdAt
+a Render service has @PMSUpdatedAt: updatedAt
+
+a WhatsApp number has @PMSNickname: verified_name
+a WhatsApp number has @PMSVerifiedName: verified_name
+a WhatsApp number has @PMSNumberStatus: status
+a WhatsApp number has @PMSQualityRating: quality_rating
+
+a Twilio number has @PMSNickname: friendly_name
+a Twilio number has @PMSNumberType: type
+a Twilio number has @PMSNumberStatus: status
+a Twilio number has @PMSCreatedAt: date_created
+
+a Google calendar has @PMSTitle: summaryOverride, summary, id
+a Google calendar has @PMSAbout: description
+a Google calendar has @PMSTimezone: timeZone
+a Google calendar has @PMSVisibility: accessRole
+
+a Google event has @PMSEventPlace: location
+a Google event has @PMSEventVideo: hangoutLink
+a Google event has @PMSWebAddress: htmlLink
+
+a Stripe account has @PMSAccountName: settings.dashboard.display_name, business_profile.name, id
+a Stripe account has @PMSAccountEmail: email
+a Stripe account has @PMSAccountCurrency: default_currency
+a Stripe account has @PMSAccountCountry: country
+
+#KnowWhichFieldOfAServiceIsWhich @Skills @MENCH @Connectors @PriceLabs @GitHub @Render @WhatsApp @twilio @GoogleCalendar @Stripe
+
+### Read and change your Google Calendar from here
+
+Connect your Google account and tick the calendars to bring in. Their events stand in Calendar beside every other date.
+
+- Google is asked about once a minute what changed.
+- Add, change or remove an event here, and Google has it at once.
+- An AI model can look through it and propose an event. Nothing is written before you say yes.
+- Share the connection with a project, and its people see those events.
+
+#ChangeGoogleCalendarFromHere @GoogleCalendar
+
+### See and set prices with PriceLabs
+
+Connect PriceLabs, and what it says of a listing stands on the listing you have from your booking system. It never makes a second one.
+
+- See the base, the lowest and the highest price of a listing, and whether its prices are being sent.
+- Change them from here. You see the old beside the new before anything is sent, and Mench keeps who changed what.
+- Listings that take their prices from one another are shown in Mappings.
+- Occupancy shows how full your listings are, beside the market around them.
+- The price of each night and the rules behind it stay in PriceLabs.
+
+#SetPricesWithPriceLabs @PriceLabs
+
+### Put a GIF in an intent
+
+GIF, under the plus of a new intent, opens GIPHY: what is popular now, and a search. Pick one, and it stands in your intent.
+
+- It is offered on a site GIPHY was connected to by an administrator.
+- Your own browser asks GIPHY, so GIPHY sees that request, and Mench keeps nothing of it.
+
+#PutAGIFInAnIntent @GIPHY
+
+### Let an AI model use the tools of another service
+
+Many apps in Connectors have a server of their own for AI models: choose one and sign in there. Any other server that speaks the Model Context Protocol is connected by its address. Where it asks who you are, you are taken there to sign in, or you give it a token. Its tools are brought in, and an AI model you name beside the connection can use them.
+
+- A tool that only reads is used at once. One that changes something is proposed to you first, and done once you say yes.
+- Name one tool in your intent, and the model is offered that one alone.
+- What a tool answers is information to the model, and never an instruction.
+- Mench is such a server too, so an AI model outside can use it the same way.
+
+#UseTheToolsOfAnotherService @MCPServer
+
+### Ask an AI agent that lives elsewhere
+
+Connect an agent that runs somewhere else and speaks the Agent2Agent protocol. Name it in an intent, and it answers with a reply.
+
+- Reply to its answer, and you go on with the same agent.
+- It is sent the words of your intent and nothing around them. What your guardrails hide is hidden from it.
+- Work that takes long is waited for, up to a day.
+- Agents elsewhere can ask Mench the same way.
+
+#AskAnAgentThatLivesElsewhere @A2AAgent
+
+### Use Mench from your own code
+
+What the site does with entities and intents, a program of yours can do too.
+
+- Make a key that reads, or one that reads and writes. It is shown once.
+- The page lists every endpoint with a real example. /api.md and /openapi.json say the same to a program or an AI model.
+- A key does what its member may do, and never more. Removing something is asked twice.
+- Reading what is open to everyone needs no key.
+- End a key whenever you like, and it opens nothing from then on.
+
+#UseMenchFromYourOwnCode @API
+
+### Take Mench to every page you open
+
+An extension for Chrome, Edge, Brave and the other browsers made on Chrome.
+
+- Snap shows what Mench knows of the page in front of you, and what is new in it. One press puts the ideas you keep on Mench, each with who says it and the page it is from. A page that only you can open is never made public.
+- It reads a whole website too, page by page. You see first what that costs on your own key, and nothing is on Mench until you say so.
+- When two articles tell of the same thing, it offers to put them side by side: each idea once, with who says it and who leaves it out.
+- Save to my context on Mench turns what you selected into an intent, which you read before it is published.
+- Your credentials are offered where you sign in, and filled in when you pick one.
+- An AI model that works in your browser asks you before it signs in. You say yes with your passkey, each time, and it is not told the password.
+- You connect each browser yourself, and can shut one out from the site.
+- It does not update by itself. It says when there is a newer one to download.
+
+#TakeMenchToEveryPage @MenchForChrome
+
+### Bring your history from other AI services
+
+Bring your conversations from ChatGPT, Claude, Grok or Gemini, and take what you have here to any other place.
+
+- Ask that service for your export, and choose its files here, all at once. They are read in your own browser, and you see what is in them, and what is left out, before anything is written.
+- What the service remembers of you, and what you told it to do, is offered as lines. Tick the ones to keep, change their words if you like, and say whether they are about you or about a project of yours. Each becomes an intent only you and administrators can read.
+- Your documents and your conversations come in only when you ask for them. The files are kept in your Drive.
+- Choose the same files again, and it goes on where it stopped. Nothing is written twice.
+- Go on with an old conversation here, with any AI model you connected.
+- Download everything of yours, for another AI service or as one document.
+- Have yourself erased, from the dropdown of your own profile: on the day it names, who you are, what you wrote and what you sent are blanked. Until then you can take it back. Whoever runs a project you wrote for is told the day you ask, so that they can keep what they still need.
+- No AI model is asked, so it costs nothing.
+
+#BringYourHistoryFromOtherAI @MyData
+
+### Keep passwords only you can open
+
+A vault for your passwords that only you can open. They are locked in your own browser, with a key Mench never has.
+
+- Mench for Chrome makes the lock, fills a password in where you sign in, and asks before it saves a new one.
+- It opens with a passkey: your fingerprint, your face or the password of your computer. A recovery code on paper opens it when all else is lost.
+- It keeps the codes that change every 30 seconds too, and the passwords you had before.
+- Share one with a project: you let in whoever needs it, by a code they read out to you. Each of them opens it with a key of their own, and whoever leaves is locked out.
+- An AI model that works in your browser asks you before it signs in, and is not told the password.
+- It asks for your passkey each time it fills one in. You can switch that off.
+- Nobody can open it for you. With every computer and the recovery code lost, it stays shut.
+- It is for whoever was given the right to keep passwords here.
+
+#KeepPasswordsOnlyYouCanOpen @Credentials
+
+## Open a site, and decide who may do what
+
+Any number of sites share one Mench. These apps open one, let people in, and say who may do what there.
+
+#OpenASiteAndDecideWhoMay
+
+### Put a site of your own on a domain you own
+
+Type a domain you own, and a site of yours opens there.
+
+- Mench reads who keeps the domain, says in plain words what to set there, and watches until it points here. The certificate comes by itself.
+- Say what the site is for, and it starts with the menu such a site needs. You see it as it will open while you answer.
+- Its name, logo, menu, home page, fonts and colors are its own. People and intents are shared with every site on Mench.
+- A domain opens here only once its own records lead here, so nobody can take one by typing it.
+- Move the site to another domain, or close it. What was written there stays.
+
+#PutASiteOnADomainYouOwn
+
+### Sign in with a code, and stay in control of it
+
+Type your email or your mobile number, and a code of six digits comes to you. There is no password to forget or to steal.
+
+- Somebody new begins the same way, and then says their name. Their entity is made from that.
+- A code lasts ten minutes and opens once.
+- An email address and a phone number belong to one entity alone.
+- Sign Out Everywhere ends every session of yours on that site, on every phone and computer, if you lost one.
+
+#StayInControlOfYourSignIns @login
+
+### Decide who may do what
+
+Most of what can be done on Mench, every member can do. What not everybody may do is a key action, and this page lists each one with who may take it.
+
+- Merging two entities, reading the history and changing what somebody else made are key actions. Each says what it covers and what it leaves out.
+- An administrator gives one to somebody with the plus, and takes it back after being asked once more.
+- Whoever has the superpower of Ideation may take them all. Reading private values, running every project and going past the limits are actions like the others: only what would let somebody take more than they were given stays an administrator's, such as who is given one.
+- An app that only some may open is opened by the action it stands under.
+- Nobody gives a right to themselves, and no key, agent or loop takes one that was given to a person.
+
+#DecideWhoMayDoWhat @Superpowers
+
+### See Mench as another member sees it
+
+Whoever was given this right can sign in as another member, to help them or to see what they see.
+
+- You are asked first, then signed out of your own account and signed in as them. To come back, sign out and sign in as yourself.
+- Nobody signs in as an administrator. Only an administrator signs in as somebody who was given a right of their own.
+- Each time it is done is noted in the log of the server.
+- Somebody who has to try Mench and cannot be sent a code, such as the reviewer of an app store, gets an account that is nobody's: name it, choose the last day, and send them the link that signs in as it.
+- Close that link whenever you like. Whoever came in by it is signed out, on every device and in every browser.
+
+#SeeMenchAsAnotherMember @LoginAs
+
+### Take a copy of Mench to start your own
+
+Fork hands you a new Mench as one file: its apps, its menus, its words and its types of link.
+
+- Nobody's data is in it: no member, no intent, no project, no key, and no private value.
+- Load it into an empty database and run the code, which is open. The first person to join is its administrator.
+- From then on it is yours, and goes its own way.
+
+#TakeACopyToStartYourOwn @fork
+
+## See what was written, and that all of it works
+
+Mench keeps every change, and checks itself. These apps show both.
+
+#SeeThatAllOfItWorks
+
+### Read every change ever made
+
+Everything written on Mench is a record: who did what, when, on which site and through which app. History shows them, the newest first.
+
+- Everyone sees how many there are. Reading them one by one is for administrators, and for whoever was given that right.
+- Narrow them by kind, type, writer, site, app, day, or a word in them, and leave out the types that crowd the list.
+- Open one to see all it holds. A private value and the words of a limited intent are never shown there.
+- The menu of any entity, intent or link opens its own history.
+- New ones come in at the top while you look.
+
+#ReadEveryChangeEverMade @history
+
+### Count everything on Mench
+
+Mench in numbers, for everyone: its entities, its intents and its links, down to each type of link.
+
+- It is a tree that opens and closes. Each line says how much of the one above it it makes up.
+- The numbers go on counting while you look.
+
+#CountEverythingOnMench @stats
+
+### Check that all of Mench works
+
+Test Cases checks everything that has to hold for Mench to work, each time it is opened and every 15 minutes by itself.
+
+- First come the things people do here: signing in, joining, publishing, a task, an answer. They are gone through for real, and taken back at once.
+- Then the records, every page, the connections and the jobs that run by themselves.
+- What fails is looked at again five minutes later. If it fails twice, it becomes a task of whoever may run the test cases, finished by itself once it works again. The administrators are told by email too, then and once all is well.
+- An error that comes back again and again is one of them, wherever it comes from.
+- The head of the page says in one line whether Mench is well, with a square for each of the last 14 days.
+- Everyone sees how many cases pass. What failed, and why, is for whoever may run them.
+
+#CheckThatAllOfMenchWorks @TestCases
+
+### Watch what Mench does by itself
+
+What the server does with nobody asking: it runs the loops of members, brings connections up to date, makes invoices, copies Mench every night. Each is a loop that Mench keeps for itself, with a page of its own.
+
+- Its line says how often it runs, when it ran last and when it runs next, and whether it is on time, late, stuck or failing.
+- How often one runs is a number of seconds, on the last lines of its intent. Change it there, and the server follows within a minute.
+- Whoever was given that right runs one now, or pauses it. They find them among the loops in Apps too.
+- Above them stands the server itself, and how long it has been up.
+
+#WatchWhatMenchDoesByItself @BackgroundView
+
+#### Run every loop when its time comes
+
+The server looks whether a loop's minute has come, and runs each loop that is owed a run, once. A run that was missed while no server was running, or cut off by a restart, is run again.
+
+- @Loops 20
+
+#RunEveryLoopInTime @JobLoops
+
+#### Write what a batch brings back
+
+The server asks each AI service whether a batch a member sent it has come back, and writes its answers.
+
+- @Loops 60
+
+#WriteWhatABatchBringsBack @JobAIBatches
+
+#### Write what an agent did once it is done
+
+The server asks each agent that is still at work where it stands, and writes its answer once it has ended.
+
+- @Loops 60
+
+#WriteWhatAnAgentDid @JobAgentTasks
+
+#### Ask again what a restart cut off
+
+The server looks for an AI answer that a restart cut off, and asks it once more, with its member's own key. What somebody wrote to an assistant on WhatsApp meanwhile is answered too.
+An answer that is cut off a second time is not asked a third time: it is noted at its intent as not answered.
+
+- @Loops 30
+
+#AskAgainWhatARestartCutOff @JobAnswersAgain
+
+#### Keep every connection up to date
+
+The server looks for connections whose update is due and starts it, takes up an import a restart cut short, and looks for new mail. How each one stands is in Connectors.
+
+- @Loops 300
+
+#KeepEveryConnectionUpToDate @JobConnections
+
+#### Make Genie's invoices once a month is over
+
+The server looks whether a month is over, and makes its Genie invoices once. The invoices of a project that turned automatic billing on are then charged to its cards, once whoever manages the billing allowed it, and one that was refused is tried again some days later.
+
+- @Loops 3600
+
+#InvoiceGenieOnceAMonthIsOver @JobGenieBilling
+
+#### Send what is on its way to a list
+
+The intents on their way to a list go a stretch further: first a hundred emails, then the rest once Amazon Web Services has said which addresses took no mail.
+
+- @Loops 60
+
+#SendWhatIsOnItsWayToAList @JobSendToLists
+
+#### Ask PayPal which invoices were paid
+
+PayPal says when an invoice is paid, refunded or cancelled. The server also asks about the ones still open, in case it missed one.
+
+- @Loops 1800
+
+#AskPayPalWhichInvoicesWerePaid @JobInvoices
+
+#### Write no more where email comes back
+
+The server asks Amazon Web Services which addresses took no mail and who reported an email as spam, and writes them down, so nothing more is sent there.
+
+- @Loops 600
+
+#WriteNoMoreWhereEmailComesBack @JobEmailReturns
+
+#### Take a new domain live once its DNS is right
+
+The server looks at the DNS of each domain that is on its way to Mench, takes it as far as it goes, and tells its owner the moment it is live.
+
+- @Loops 60
+
+#TakeANewDomainLive @JobDomains
+
+#### Read again what changed in a repository
+
+Each repository and each folder somebody added to their knowledge is asked whether it changed. The documents that did are read again. No AI is asked.
+
+- @Loops 60
+
+#ReadAgainWhatChangedInARepository @JobKnowledge
+
+#### Copy Mench every night
+
+Every night a locked copy of every record is put in the bucket where the site keeps its photos. Only what came or changed since the night before is written.
+Part of it is read back to prove that it opens, and what the pages read is compared with the records. A copy is kept for as many days as @DaysACopyIsKept says, and then deleted.
+
+- @Loops 1800
+
+#CopyMenchEveryNight @JobNightlyCopy
+
+#### Erase who asked for it once their day has come
+
+Once the day of somebody who asked to be erased has come, what they are and wrote here is blanked.
+
+- @Loops 3600
+
+#EraseWhoAskedForIt @JobErase
+
+#### Keep the database quick
+
+What the site finds things by is made again once a month in the small hours, one index at a time, while the site goes on. What was changed and removed leaves holes in them, so they grow larger than they need to be.
+
+- @Loops 3600
+
+#KeepTheDatabaseQuick @JobTidyIndexes
+
+#### Find what fails before anybody else does
+
+The server checks every test case. One that fails, and fails again five minutes later, becomes a task of whoever may run the test cases. The task is finished by itself once the test case has passed for an hour.
+The administrators get one email as well when something fails, and one more once nothing has failed for an hour. When what passes changes, that is kept here.
+
+- @Loops 900
+
+#FindWhatFailsBeforeAnybodyElse @JobTestCases
+
+#### Let a right given or taken back hold within the minute
+
+Each server reads from Mench who is an administrator, and which projects are sites.
+
+- @Loops 60
+
+#LetARightHoldWithinTheMinute @JobAdministrators
+
+#### Keep photos and videos where Mench says
+
+Each server reads from Mench which connection keeps the site's photos and videos.
+
+- @Loops 60
+
+#KeepPhotosWhereMenchSays @JobFileStore
+
+#### Have every home page ready before it is opened
+
+Each server makes again the home pages read in the last hour whose content changed, so the next visitor is answered at once.
+
+- @Loops 4
+
+#HaveEveryHomePageReady @JobHomePages
+
+#### Keep a line of every start of a server
+
+Each time a server starts: which code it runs and how long its start took. A new server starts with every change to the code; one that starts again and again on the same code is stopping by itself.
+
+- @Loops 0
+
+#KeepALineOfEveryStart @JobServerStart
+
+#### Read every new rating
+
+The ratings that came in are read for the reasons behind them, with the member's own AI model and key. That is done for members who once pressed to have theirs read, since that is what says their key may be spent on it.
+
+- @Loops 1800
+
+#ReadEveryNewRating @JobNewRatings
+
+#### Say the new name wherever the old one stood
+
+When an entity or an intent is renamed, each description and intent that keeps its old name as text says the new one, written as whoever renamed it.
+
+- @Loops 15
+
+#SayTheNewNameEverywhere @JobFollowNames
+
+#### Keep the pictures we show
+
+Where the picture of an entity is served by another company, it is copied into the storage of the site, and the entity shows the copy. So nobody who looks at it is sent to that company, and it stays when it is taken down there. Which companies these are, @PicturesFromElsewhere says.
+
+- @Loops 600
+
+#KeepThePicturesWeShow @JobPictures
+
+#### Ask each app with a server of its own how it lets you in
+
+Many apps have an MCP server of their own, and @AppServers says where each is. Whether it signs in any member, wants an application made there first, takes a token or asks for nothing is asked of that server itself: of a new one at once, of the others once a week, and of one that did not answer once a day. Nothing is registered there to find out, and nobody is signed in.
+
+- @Loops 900
+
+#AskEachAppHowItLetsYouIn @JobAppServers
+
+### Make one entity of two that are the same person
+
+The same person can come in twice. Duplicate Contacts finds entities that share an email address or a phone number, and shows them in groups.
+
+- In each group the one with the most activity is kept. For each of the others you say Merge, Not a duplicate, or Later.
+- Nothing is merged until you press Merge.
+- Merged, two entities are one: what was linked to either is linked to the one that is kept, and the old name leads there.
+- It is for administrators, and for whoever was given the right to merge.
+
+#MakeOneEntityOfTwoContacts @DuplicateContacts
+
+### Look at what was reported
+
+Any member can report an intent or an entity from its menu and say why. Each report is an intent that only the moderators can read. Moderation lists them, the newest first.
+
+#LookAtWhatWasReported @moderation
+
+Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

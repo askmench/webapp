@@ -1,0 +1,14 @@
+# Have work done again and again, by itself
+
+A loop is an intent that references @Loops and says when to run: every hour, every weekday at five, on the first of a month.
+
+- When its time comes, the AI models it names answer it anew, the connections it names are brought up to date, and the other work it names is done.
+- Every run leaves a line: what it found or changed, that there was nothing new, or what went wrong.
+- Some loops do not wait for a time. When a reservation changes, the loop that keeps the cleanings in step does so within a minute.
+- Turn on its notebook, and each run goes on from what the last one wrote down.
+- A loop can send its answer by email to the people it is limited to.
+- A loop reads what its writer may read and nothing more, with its writer's own keys and connections.
+- Loops stand in Apps, each with how often it runs, when next, and whether its last run was done. What Mench does by itself stands there too, for whoever may run it.
+- A loop opens on its own page. Edit it there, run it now, pause it, or look through its runs. A run cut off by a restart is made again.
+
+#HaveWorkRepeatItself
