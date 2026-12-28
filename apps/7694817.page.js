@@ -7,12 +7,13 @@
      moves. */
   const ds = { data: null, pre: null, one: null, busy: '', said: '', from: '', to: '' };
   const dsKind = k => k === 'fact' ? Tx('SayFact', "Fact") : k === 'decision' ? Tx('SayDecision', "Decision") : k === 'task' ? Tx('SayTask', "{Task}") : Tx('SayOpenQuestion', "Open question");
-  const dsFrom = s => s.kind === 'intent' ? (s.intent ? '<a class="u" href="/' + esc(s.intent) + '">#' + esc(s.intent) + '</a>' : Hx('SayAnIntentThatIsGone', "{An intent} that is gone")) : s.kind === 'web' ? '<span>' + esc(s.url) + '</span>' : Hx('SayWordsYouPasted', "Words you pasted");
+  const dsFrom = s => s.kind === 'intent' ? (s.intent ? '<a class="u" href="/' + esc(s.intent) + '">#' + esc(s.intent) + '</a>' : Hx('SayAnIntentThatIsGone', "{An intent} that is gone")) : ((what) => (s.intent ? '<a class="u" href="' + appOn('doc', s.intent) + '">' + what + '</a>' : '<span>' + what + '</span>'))(s.kind === 'web' ? esc(s.url) : Hx('SayWordsYouPasted', "Words you pasted"));      // (a document only they read: opened as one)
   function dsPre(p) {
     return '<div class="agnew kspre dspre"><h2 class="sec"><span>' + Hx('SayToBeRead', "To be read") + '</span></h2>'
       + '<p class="ksn"><b>' + esc(p.title || '') + '</b></p>'
       + '<p class="ksn"><span class="dim">' + (p.kind === 'intent' ? (p.intents === 1 ? Hx('Say1Intent2zao', "1 {intent}") : Hx('SayIntents0htp', "{} {intents}", n(p.intents))) + ', ' : '') + Hx('SayCharactersAboutTokensToRead7n9n', "{} characters, about {} tokens to read", n(p.chars), n(p.tokens)) + '</span></p>'
       + '<p class="ksn">' + Hx('SayOneQuestionToPaidWithYourOwnKeyWhatItTakesIs2qux', "One question to {}, paid with your own key. What it takes is written on the {intent} it makes.", '<b>' + esc(p.model.name) + '</b>') + (p.model.dflt ? ' <span class="dim">' + Hx('SayItIsYourDefaultAIModel72o7', "It is your default {AI model}.") + '</span>' : '') + '</p>'
+      + (p.kind === 'intent' ? '' : '<p class="ksn"><span class="dim">' + Hx('SayItIsKeptAsADocumentOnlyYouCanReadSoEachPiece40k0', "It is kept as a document only you can read, so each piece leads back to it.") + '</span></p>')
       + (p.cut ? '<p class="err">' + Hx('SayItIsLongerThanOneReadingTakesTheFirstCharact8j1s', "It is longer than one reading takes: the first {} characters are read, and the rest is left out.", n(p.chars)) + '</p>' : '')
       + (p.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayNotEveryoneCanReadThisWhatYouKeepFromItIsLim4rbc', "Not everyone can read this. What you keep from it is limited to you.") + '</p>' : '')
       + '<blockquote class="kssample">' + esc(p.sample) + (p.chars > p.sample.length ? ' …' : '') + '</blockquote>'

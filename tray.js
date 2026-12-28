@@ -42,10 +42,9 @@ module.exports = {
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
+    // what Distill reads is kept (apps/7694817.js, readKept)
+    { intent: 'TakeWhatMattersOutOfAText', was: '- What came from words that only some may read stays with you alone.', now: '- What came from words that only some may read stays with you alone.\n- A page it reads and words you paste are kept as a document only you can read, once each. A piece you keep for yourself leads back to it, so you can always see where a fact came from.' },
     // a message on WhatsApp that came as the site was updated (apps/3541686.messaging.js, missed)
-    { handle: 'JobAnswersAgain', was: "and asks it once more, with its member's own key.", now: "and asks it once more, with its {member}'s own key. What somebody wrote to an assistant on {WhatsApp} meanwhile is answered too." },
-    { handle: 'MinutesAGuestMessageIsNew', was: 'How many minutes old a guest message may be for Genie AI to read it. An older one came with an import.', now: 'How many minutes old {a guest} message may be for {Genie AI} to read it, and one on {WhatsApp} for an assistant to answer it after an update of the {site}. An older one is left to a person.' },
-    { intent: 'AnswerEveryoneFromOneInbox', was: 'It is told only what a stranger may know.', now: 'It is told only what a stranger may know, and answers what came while the site was updated.' },
     { handle: 'PaceDaysPricesNotSent', was: 'A very large number means that they are not sent at all.', now: 'It is not known for one whose prices were never sent.' },
     { intent: 'SeeHowFastYourNightsSell', was: '- Beside it stand the same nights as they were booked a year ago today', now: '- A home that is listed twice, or as a whole and by the room, is booked on both where one of them is.\n- Beside it stand the same nights as they were booked a year ago today' },
     // a widget's number begins its title, no widget carries an x, and a menu that differs from the site's can be reset

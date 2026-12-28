@@ -141,6 +141,25 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
   const partName = (title, i) => Sx('SayPart499w', "{}, part {}", oneLine(title, 100), i + 1);
   const saidOf = (src, n) => src.kind === 'w' ? Sx('SayReadFromOnWithKnowledgeParts8r54', "Read from {} on {}, with {Knowledge}: {} parts.", src.name, new Date().toISOString().slice(0, 10), n) : Sx('SayFromTheFileWithKnowledgeParts8e2h', "From the file {}, with {Knowledge}: {} parts.", src.name, n);
 
+  /* A text as a document, within one change: its parts as intents, then the intent that leads to them. What is kept to somebody is never written in the open by mistake: the whole
+     change is taken back. Distill keeps what it was given this way too (`app`, `value`: whose it is, and where it came from): { id, intent, parts, chains } */
+  async function written(run, site, me, { only, title, about: of = 0, app, value, parts, said }) {
+    const ids = [], by = { site: { id: N(site.id) }, me: { id: me.id, admin: false } }; let chains = 0;
+    for (let i = 0; i < parts.length; i++) { const res = await pub.writeOne(run, { ...by, text: partText(only, partName(title, i), parts[i]) });
+      if (only && !res.limited) throw new Error('A part of a document was not limited to its member'); ids.push(res.id); chains += res.chains; }
+    const res = await pub.writeOne(run, { ...by, text: rootText({ only, title, about: of, app, value, leads: ids, said }) });
+    if (only && !res.limited) throw new Error('A document was not limited to its member');
+    return { id: N(res.id), intent: res.hashtag, parts: ids.length, chains: chains + res.chains };
+  }
+  // words as the parts of a document, at most as many as one holds; and a document of a member's taken off with its parts: how many chains
+  const cut = text => reader.partsOf(lib.tidy(text), lib).parts;
+  async function dropped(site, me, id) {
+    let chains = 0; const own = { id: me.id, admin: false };
+    for (const p of await q(`SELECT b.id, b.hashtag FROM mench.intents b WHERE b.creator = $3 AND b.body IS NOT NULL AND (b.id = $1 OR b.id IN (SELECT n.intent_out FROM mench.links n WHERE n.intent_in = $1 AND n.type = $2 AND n.entity_in IS NULL AND n.entity_out IS NULL)) ORDER BY b.id = $1, b.id`, [N(id), NEXT, me.id]))
+      chains += (await manage.removeIntent(site, own, String(p.id), { confirm: '#' + p.hashtag })).chains;
+    return chains;
+  }
+
   // Add a document: its parts as intents, then the intent that leads to them. body: { title, parts, alone, file: { name } | url }
   async function add(site, me, body) {
     mayUse(me);
@@ -154,13 +173,8 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
     const done = await write(async run => {
       const same = (await docs(me, k, run)).find(d => d.source && d.source.mark === mark);
       if (same) throw new Say(Sx('SayThoseWordsAreInYourKnowledgeAlreadyAs815p', "Those words are in your knowledge already, as #{}", same.intent));
-      const ids = []; let chains = 0;
-      for (let i = 0; i < parts.length; i++) { const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: partText(only, partName(title, i), parts[i]) });
-        if (only && !res.limited) throw new Error('A part of a document was not limited to its member');      // never written in the open by mistake: the whole change is taken back
-        ids.push(res.id); chains += res.chains; }
-      const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: rootText({ only, title, about: of, app: k.app, value, leads: ids, said: saidOf(src, ids.length) }) });
-      if (only && !res.limited) throw new Error('A document was not limited to its member');
-      return { intent: res.hashtag, parts: ids.length, chains: chains + res.chains };
+      const { id, ...at } = await written(run, site, me, { only, title, about: of, app: k.app, value, parts, said: saidOf(src, parts.length) });
+      return at;
     });
     log('member ' + me.id + ' added a document from ' + (url ? 'a web address' : 'a file') + ': ' + done.parts + ' parts, ' + (only ? 'limited' : 'open'));
     return { ok: true, ...done };
@@ -210,9 +224,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
     if (root) { if (body.confirmed !== true) return { ok: false, ask: Sx('SayRemoveAndItsDocumentsYourAIModelsAreToldNone798b', "Remove {} and its documents? Your {AI models} are told none of it after that, and it is followed no longer. The {repository} itself is not touched.", root.title) }; await repos.remove(site, k, root); return { ok: true, removed: true }; }
     const d = await mine(me, k, body.intent);
     if (body.confirmed !== true) return { ok: false, ask: Sx('SayRemoveAndItsPartsYourAIModelsAreToldNoneOfIt6w99', "Remove {} and its {} parts? Your {AI models} are told none of it after that. This cannot be taken back.", d.title, d.leads.length) };
-    let chains = 0;
-    for (const p of d.leads) chains += (await manage.removeIntent(site, { id: me.id, admin: false }, String(p.id), { confirm: '#' + p.hashtag })).chains;
-    chains += (await manage.removeIntent(site, { id: me.id, admin: false }, String(d.id), { confirm: '#' + d.intent })).chains;
+    const chains = await dropped(site, me, d.id);
     log('member ' + me.id + ' removed a document of ' + d.leads.length + ' parts');
     return { ok: true, removed: true, parts: d.leads.length, chains };
   }
@@ -227,6 +239,6 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
     if (body.do === 'remove') return remove(site, me, body);
     throw new Say(Sx('SayThatWasNotReadable', "That was not readable"));
   }
-  return { page, count, act, add, refresh, remove, fetched, docs, follow: site => repos.follow(site), MOST };
+  return { page, count, act, add, refresh, remove, fetched, docs, written, cut, dropped, follow: site => repos.follow(site), MOST };
 };
 Object.assign(module.exports, { BORN, MOST, markOf, sourceValue, sourceRead, partsFrom, partText, rootText, addressOf });

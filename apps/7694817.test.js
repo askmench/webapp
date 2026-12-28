@@ -36,6 +36,8 @@ test('a distillation\'s words and its link\'s value are read back as they were w
   assert.deepStrictEqual(D.bodyRead('Distilled: a title\n' + body + '\n@Distill\n;@Shervin\n5. a line that is no piece', 'fdtq').map(x => [x.n, x.kind, x.text]), [[1, 'f', 'A fact.'], [2, 'd', '2. looks like a number'], [3, 't', 'A task.'], [4, 'q', 'A question?']]);
   assert.deepStrictEqual(D.valueRead(D.valueOf({ from: 'w', url: 'https://a.example/b:c' }, pieces)), { from: 'w', kinds: 'fdtq', names: '', intent: 0, url: 'https://a.example/b:c' });
   assert.deepStrictEqual(D.valueRead(D.valueOf({ from: 't' }, [])), { from: 't', kinds: '', names: '', intent: 0, url: '' });
+  assert.deepStrictEqual(D.valueRead(D.valueOf({ from: 'w', intent: 91, url: 'https://a.example/b 1' }, pieces)), { from: 'w', kinds: 'fdtq', names: '', intent: 91, url: 'https://a.example/b 1' }, 'a page, and the document it was kept as');
+  assert.deepStrictEqual(D.valueRead(D.valueOf({ from: 't', intent: 92 }, [{ kind: 'f' }], [{ kind: 'p' }])), { from: 't', kinds: 'f', names: 'p', intent: 92, url: '' });
   assert.strictEqual(D.valueRead('k:12:3'), null, 'the mark of a kept piece is not a distillation');
   assert.deepStrictEqual(D.bodyRead('Nothing in it was worth keeping.', ''), []);
 });
@@ -46,6 +48,7 @@ test('a kept piece as an intent: its limit right under its words, what it is, wh
   assert.deepStrictEqual(D.keptText({ me: 7, text: 'Sam fixes it.', alone: false, kind: 15, is: 16, app: 12, of: 99, n: 2, about: [31], source: 0 }).split('\n').slice(1), ['@15', '@12 k:99:2', '@16', '@31'], 'of which kind it is, and right after it what it is about');
   assert.ok(!/[@#](?=[A-Za-z0-9])/.test(t[0]) && !t[0].includes('\n'), 'no sign in a model\'s words references anything');
   assert.deepStrictEqual(D.keptText({ me: 7, text: 'A question?', alone: false, kind: 0, app: 12, of: 99, n: 1, source: 0 }).split('\n'), ['A question?', '@12 k:99:1']);
+  assert.strictEqual(D.keptText({ me: 7, text: 'A fact.', alone: true, kind: 0, app: 12, of: 99, n: 1, source: 0, answers: 56 }).split('\n').pop(), '+#56', 'an answer to the document that pasted words were kept as, which whoever is told the piece is not told too');
 });
 test('a name kept: the entity it was found as, or one made once with its member\'s own line; and only by who makes entities here', async () => {
   class Say extends Error {}
@@ -82,7 +85,8 @@ test('a model is asked once, at a press, for its member alone: never through a k
   };
   const ai = { chainUp: async id => [id, 1].filter((v, i, a) => a.indexOf(v) === i), readAs: async (row, me) => row.id === 2 ? null : row.body, resolveModel: async () => ({ app: { handle: 'Claude' }, model: 'm-1', handle: 'Claude', name: 'Claude', how: 'default' }), modelChoices: async () => [],
     aside: async (site, me, o) => { asked.push(o); const said = o.reshape('{"pieces":[{"k":"f","t":"Open words are open."}]}'); return { id: 77, hashtag: 'Distilled1', by: { handle: 'ClaudeX', name: 'Claude X' }, text: said }; } };
-  const d = D({ pool: null, q, pub: { Say }, ai, knowledge: { fetched: async () => { throw new Say('no network in a test'); } }, LIMITS: [27984] }), me = { id: 5, handle: 'ann' }, site = { id: 1 };
+  const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: /^(BEGIN|COMMIT|ROLLBACK|SELECT pg_)/.test(sql) ? [] : await q(sql, args) }), release() {} }) };
+  const d = D({ pool, q, pub: { Say }, ai, knowledge: { fetched: async () => { throw new Say('no network in a test'); } }, LIMITS: [27984] }), me = { id: 5, handle: 'ann' }, site = { id: 1 };
   const src = await d.sourceOf(me, '#Closed');
   assert.strictEqual(src.intents, 1); assert.ok(src.text.includes('Open words') && !src.text.includes('Closed words'), 'an intent its member may not read is not sent to a model for them');
   await assert.rejects(d.act(site, { ...me, viaKey: true }, { do: 'distill', from: '#Open' }), Say); await assert.rejects(d.act(site, { ...me, viaLoop: true }, { do: 'distill', from: '#Open' }), Say); await assert.rejects(d.act(site, null, { do: 'read', from: '#Open' }), Say);
@@ -98,4 +102,36 @@ test('a model is asked once, at a press, for its member alone: never through a k
   let n = 0; for (let i = 0; i < D.MOST.hour + 4; i++) if (asked[0].may()) n++;
   assert.strictEqual(n, D.MOST.hour, 'so many an hour for one member, and no more');
 });
-(async () => { for (const t of tests) await t(); if (!process.exitCode) console.log('distill: ' + passed + ' tests passed'); })();
+// what was pasted, and the page that was read, kept on a ledger (a scratch database named in MENCH_TEST_PG)
+async function whole(url) {
+  const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 3 }), q = async (sql, args) => (await pool.query(sql, args)).rows, ids = require('../ids'), born = require('../born'), pub = require('../publish'), db = f => fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8');
+  try {
+    await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(db(f)); born.forget();
+    const E = async (h, id = null, mark = '') => Number((await q(`SELECT mench.append(12274, 12274, 12274, p_id => $2, p_value => $1) AS id`, ['@' + h + '\n' + mark + '\n' + h, id]))[0].id), type = async (h, id, kind, mark) => { const at = await E(h, id, mark); await q(`SELECT mench.append(12274, 12274, 4230, p_entity_in => $1, p_entity_out => $2)`, [kind, at]); return at; };
+    await type('Mention', ids.MENTION, 13550, '@'); await type('ReadBy', ids.INCLUDES_ANY, 13550, ';@'); pub.limitWith({ limits: [ids.INCLUDES_ANY] }); await type('LeadsTo', ids.NEXT, 4486, '#'); await type('Reply', ids.REPLY, 4486, '+#'); const U = { Distilled: await type('Distilled', null, 31777, '') };
+    for (const h of ['Me', 'KnowledgeSources', 'Distill', 'WebPages', 'Fact', 'todo', 'Claude']) U[h] = await E(h);
+    const me = { id: U.Me, handle: 'Me' }, site = { id: U.Me }, freeHandle = async (r, h) => h, outbound = { call: async () => ({ status: 200, headers: { 'content-type': 'text/html' }, text: '<html><head><title>Bylaw 12</title></head><body><p>' + 'Rentals under thirty days need a licence. '.repeat(3) + '</p></body></html>' }) };
+    const manage = require('../manage')({ pool, q, pub, limits: [ids.INCLUDES_ANY], under: async () => [], legend: async () => ({}), freeHandle }), knowledge = require('./7694820')({ pool, q, pub, manage, outbound, LIMITS: [ids.INCLUDES_ANY] }), webPages = require('../webpages')({ q, born, freeHandle });
+    let answer = '{"pieces":[{"k":"f","t":"The gate is broken."},{"k":"f","t":"Sam fixes it."}]}';
+    const ai = { resolveModel: async () => ({ app: { handle: 'Claude' }, model: 'm', handle: 'Claude', name: 'Claude' }), modelChoices: async () => [], readAs: async r => r.body, chainUp: async id => [id],
+      aside: async (at, who, o) => { const said = o.reshape(answer), r = await pub.publish(pool, q, { site: at, me: { id: U.Claude }, text: [o.title, ...o.limits, said, ...o.refs.map(h => '@' + h)].join('\n') }); return { id: r.id, hashtag: r.hashtag, by: { handle: 'Claude', name: 'Claude' } }; } };
+    const d = D({ pool, q, pub, ai, knowledge, webPages, about: { list: async () => [], id: async () => U.Me }, LIMITS: [ids.INCLUDES_ANY], things: { idOf: async () => null }, freeHandle }), body = async tag => (await q(`SELECT id, body FROM mench.intents WHERE lower(hashtag) = lower($1)`, [tag]))[0], count = async () => Number((await q('SELECT count(*) AS n FROM mench.intents'))[0].n);
+    const pasted = 'Notes of the @gate meeting\n\n' + 'The gate is broken and Sam fixes it on Monday. '.repeat(60), one = await d.act(site, me, { do: 'distill', from: pasted }), [first] = (await d.page(site, me)).list;
+    assert.strictEqual(first.source.kind, 'text'); const doc = await body(first.source.intent), lines = doc.body.split('\n'), leads = lines.filter(l => /^#\d+$/.test(l));
+    assert.ok(lines[1] === ';@' + U.Me && new RegExp('^@' + U.Distill + ' r:[0-9a-f]{16}$').test(lines[2]) && leads.length === 2 && !/[@#](?=[A-Za-z])/.test(doc.body), 'its first line, who reads it, where it came from, its parts: ' + doc.body);
+    const parts = await q(`SELECT body FROM mench.intents WHERE id = ANY($1::bigint[]) ORDER BY id`, [leads.map(l => l.slice(1))]);
+    assert.ok(parts.every(p => p.body.split('\n')[1] === ';@' + U.Me) && parts.map(p => p.body.slice(p.body.indexOf('\n\n') + 2)).join(' ').replace(/\s+/g, ' ').replace(/\u2060/g, '') === pasted.replace(/\s+/g, ' ').trim(), 'all of its words, each part as closed as the whole');
+    const at = await count(), again = await d.act(site, me, { do: 'distill', from: pasted }); assert.strictEqual(await count(), at + 1, 'the same words are kept once'); assert.strictEqual((await d.page(site, me)).list[0].source.intent, first.source.intent);
+    // a piece kept to its member is an answer to it; one that is open to everyone names nothing that is closed
+    const mine = await d.act(site, me, { do: 'keep', intent: one.intent, picks: [1], alone: true }), open = await d.act(site, me, { do: 'keep', intent: one.intent, picks: [2], alone: false });
+    assert.strictEqual((await body(mine.intents[0])).body.split('\n').pop(), '+#' + doc.id); assert.ok(open.alone === false && !/#\d/.test((await body(open.intents[0])).body));
+    for (const tag of [one.intent, again.intent]) { assert.match((await d.act(site, me, { do: 'remove', intent: tag })).ask, /pieces you kept stay yours/); await d.act(site, me, { do: 'remove', intent: tag, confirmed: true }); } assert.ok(await body(first.source.intent), 'a kept piece leads back to it, so it stays');
+    // a page: its document references the entity that page is, and goes with a distillation nothing was kept of
+    const web = await d.act(site, me, { do: 'distill', from: 'https://city.example/bylaws/12' }), [w] = (await d.page(site, me)).list, kept = await body(w.source.intent), [page] = await q(`SELECT id FROM mench.entities WHERE bio LIKE 'https://city.example/bylaws/12%'`);
+    assert.deepStrictEqual([w.source.kind, w.source.url], ['web', 'https://city.example/bylaws/12']); assert.ok(page && kept.body.split('\n')[2] === '@' + page.id, kept.body);
+    assert.match((await d.act(site, me, { do: 'remove', intent: web.intent })).ask, /The words it read go with it/); await d.act(site, me, { do: 'remove', intent: web.intent, confirmed: true }); assert.strictEqual(await body(w.source.intent), undefined);
+  } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
+}
+(async () => { for (const t of tests) await t();
+  if (process.env.MENCH_TEST_PG) try { await whole(process.env.MENCH_TEST_PG); passed++; } catch (e) { console.error('FAILED: on a real ledger\n  ' + (e && e.stack || e)); process.exitCode = 1; }
+  if (!process.exitCode) console.log('distill: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to keep what was read)')); })();
