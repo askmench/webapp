@@ -2856,10 +2856,6 @@ async function start() {
     // the start is whole: said once, and kept on the ledger as a turn of @JobServerStart, so that a server which starts again and again on the same code is known
     if (!state.whole) { state.whole = Date.now(); const m = vitals.memory();
       jobs.said('JobServerStart', Sx('SayStartedWholeAfterSUsingOfMB3w1h', "started, whole after {} s, using {} of {} MB ({}, {})", Math.round((state.whole - STARTED) / 1000), Math.round(m.used / 1048576), Math.round(m.most / 1048576), BUILD.slice(0, 7), SERVER), { ms: state.whole - STARTED }).catch(() => {}); }
-    // which entities and intents of the site's own still say ledger, chain or void: by name in the log, for the push that puts them right and takes this out
-    setTimeout(async () => { const own = [HOME.id, Number(await born.idOf(q, born.OWNER)) || 0], w = '\\m(ledgers?|(on-|block)?chains?|void(s|ed|ing)?)\\M', tag = '(ledger|chain|void)', given = { w, tag };
-      const us = await mench.entities(q, { creator: own, if: `u.handle !~ '^(Say|Emoji)' AND (u.handle ~* :tag OR u.name ~* :w OR u.bio ~* :w)`, given }, 'u.handle', 'u.id', 400), ps = await mench.intents(q, { creator: own, if: `(p.hashtag ~* :tag OR p.body ~* :w) AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY(:limits)) AND p.id > 3895000`, given: { ...given, limits: LIMITS } }, 'p.hashtag', 'p.id', 400);
-      console.log('[terms] still in old words: ' + us.map(u => '@' + u.handle).join(' ') + ' | ' + ps.map(p => '#' + p.hashtag).join(' ')); }, 150000).unref();
     if (!state.warm) { const over = takeOver().catch(failed('handover', 'the server before gave nothing: ')); await warmUp().catch(failed('start', 'what everybody asks for was not read ahead: ')); await over; }
   } catch (e) {
     console.error('[start] ' + e.message);
