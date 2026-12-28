@@ -3,10 +3,10 @@
 'use strict';
 const assert = require('assert');
 const { fits, writes } = require('../tools/standin');
-const { PmsError } = require('./43017'), instepOf = require('./3900164.instep'), sides = require('./3900164.both');
-const { INCLUDE, VOID, NEXT, CHOOSE } = require('../ids'), mench = require('../ledger');
+const { PmsError } = require('./43017'), instepOf = require('./3900164.instep'), sides = require('./3900164.both'), Changes = require('./3900164.changes');
+const { INCLUDE, VOID, NEXT, CHOOSE, LISTED_INTENT: LISTED } = require('../ids'), mench = require('../ledger');
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n' + (e && e.stack)); process.exitCode = 1; } };
-const MINUTE = 60000, T0 = Date.parse('2026-12-27T18:00:00Z'), PROOFS = 70, KIND = { Reservations: 301, Listings: 302 }, at = { pmsproofs: PROOFS, pmschanges: 80 };
+const MINUTE = 60000, T0 = Date.parse('2026-12-27T18:00:00Z'), PROOFS = 70, KIND = { Reservations: 301, Listings: 302 }, at = { pmsproofs: PROOFS };
 
 // a connection to an app that says what changed as `says` gives it, and a ledger of links and chains
 function stand({ says = {}, wrote = T0 - 5 * MINUTE, faster = 1 } = {}) {
@@ -79,19 +79,23 @@ const min = m => new Date(T0 + m * MINUTE).toISOString();
     assert.strictEqual(sides.plain('Ask @Bo about\n#Keys, _@Ann'), 'Ask Bo about Keys, Ann', 'a name in a value is not made a reference of the task');
   });
   await test('whoever changed it is asked in a task of theirs, and their choice is followed', async () => {
-    const made = [], sent = [], links = [{ id: 1, entity_in: 80, entity_out: 9, creator: 1, type: INCLUDE, num: sides.CH.asks, value: JSON.stringify({ c: 7, set: { Title: 'New', MinNights: '3' }, from: { Title: 'Old', MinNights: '2' }, both: { Title: 'Theirs' }, t: 'WhichOne' }) }];
-    let pick = 502; const wrote = [], q = async (sql, args) => { const did = writes(sql, args, c => { wrote.push(c); return 1; }); if (did) return did;
+    const E = { field: new Map([['Nickname', 40], ['Title', 41], ['MinNights', 42]]), kind: new Map(), choice: new Map() }, lists = { pmschanges: 80, pmschangedfrom: 81, pmsholdsinstead: 82, pmssaidofachange: 83 }, engine = { ids: async () => E, valuesOf: async () => new Map([[40, 'Kits Loft']]) };
+    const made = [], sent = [], links = [], add = c => { links.push({ entity_in: null, entity_out: null, intent_in: null, intent_out: null, num: null, value: null, creator: 1, ...c, id: links.length + 1 }); return links.length; };
+    const start = () => { links.length = 0; for (const c of Changes.linksOf(E, lists, { c: 7, obj: 9, state: 'asks', set: { Title: 'New', MinNights: '3' }, from: { Title: 'Old', MinNights: '2' }, both: { Title: 'Theirs' } })) add(c); add({ type: LISTED, entity_out: 80, entity_in: 9, intent_in: 500, num: 7, task: 'WhichOne' }); };
+    let pick = 502; const q = async (sql, args) => { const did = writes(sql, args, c => { if (!c.voids) return add({ ...c, creator: c.by }); links.find(l => l.id === Number(c.voids)).gone = true; return 0; }); if (did) return did;
       if (/FROM mench\.intents/.test(sql) && !/JOIN/.test(sql)) return [{ id: 500 }]; if (/intent_out/.test(sql) && args.map(String).includes(String(NEXT)) || new RegExp('type = ' + NEXT).test(sql)) return [{ id: 501 }, { id: 502 }]; if (new RegExp('type = ' + CHOOSE).test(sql) || args.map(String).includes(String(CHOOSE))) return [{ intent_out: pick }];
-      return links.filter(fits(sql, args)); };
-    const both = sides({ q, write: f => f(q), add: (run, site, by, type, c) => mench.write(run, site.id, by, type, c), engine: { ids: async () => ({ field: new Map([['Nickname', 40], ['Title', 41]]) }), valuesOf: async () => new Map([[40, 'Kits Loft']]) }, entitiesSaid: async () => new Map([[1, { handle: 'Ann' }], [9, { name: 'x' }]]),
+      const got = links.filter(l => !l.gone).filter(fits(sql, args)); return /DISTINCT l\.entity_out AS obj/.test(sql) ? [...new Set(got.map(l => l.entity_out))].map(obj => ({ obj })) : got; };
+    const both = sides({ q, write: f => f(q), changes: Changes({ engine }), engine, entitiesSaid: async () => new Map([[1, { handle: 'Ann' }], [9, { name: 'x' }]]),
       task: async (site, me, body, form) => { made.push({ by: me.handle, ...body, ...form }); return { hashtag: 'WhichOne' }; }, send: id => sent.push(id), moved: () => {}, log: () => {} });
     require('../zones').stub({ site: 'America/Vancouver' });
     const conn = { id: 7, site: 2738, company: 5, pms: { name: 'Guesty' } }, ch = { by: 1, obj: 9, set: { Title: 'New' } };
     assert.strictEqual(await both.ask(conn, ch, { Title: 'Theirs' }, k => k), 'WhichOne'); const [t] = made; assert.deepStrictEqual([t.by, t.private, t.mine, t.options, t.due], ['Ann', true, true, ['Mine: New', 'Guesty: Theirs'], require('../zones').dayIn('America/Vancouver', Date.now())]); require('../zones').stub();
     assert.ok(/^Which one stands for Title of Kits Loft\?/.test(t.text) && /Nothing was sent/.test(t.text) && /Title: yours is New, Guesty holds Theirs\./.test(t.text), t.text);
-    assert.strictEqual(await both.decide(at, async () => conn, { id: 2738 }, { id: 1 }, '#SomethingElse'), null, 'any other choice is none of its business'); assert.strictEqual(await both.decide(at, async () => conn, { id: 2738 }, { id: 1, viaKey: true }, '#WhichOne'), null, 'nor is one made through a key');
-    assert.deepStrictEqual(await both.decide(at, async () => conn, { id: 2738 }, { id: 1 }, '#WhichOne'), { mine: false, pms: 'Guesty' }); assert.deepStrictEqual(wrote.map(c => c.voids || JSON.parse(c.value)), [1, { c: 7, set: { MinNights: '3' }, from: { MinNights: '2' }, n: 0 }], "the app's stands, and what else was changed still goes out");
-    wrote.length = 0; pick = 501; assert.deepStrictEqual(await both.decide(at, async () => conn, { id: 2738 }, { id: 1 }, 'whichone'), { mine: true, pms: 'Guesty' }); assert.deepStrictEqual([JSON.parse(wrote[1].value).set, JSON.parse(wrote[1].value).from.Title, sent], [{ Title: 'New', MinNights: '3' }, 'Theirs', [7, 7]]);
+    const decide = (tag, me = { id: 1 }) => both.decide(lists, async () => conn, { id: 2738 }, me, tag), stand = async () => (await Changes({ engine }).open(q, lists)).map(c => [c.state, c.set, c.from, c.t || '']); start();
+    assert.strictEqual(await decide('#SomethingElse'), null, 'any other choice is none of its business'); assert.strictEqual(await decide('#WhichOne', { id: 1, viaKey: true }), null, 'nor is one made through a key'); assert.strictEqual(await decide('#WhichOne', { id: 2 }), null, 'nor what somebody else chose');
+    assert.deepStrictEqual(await stand(), [['asks', { Title: 'New', MinNights: '3' }, { Title: 'Old', MinNights: '2' }, 'WhichOne']]);
+    assert.deepStrictEqual(await decide('#WhichOne'), { mine: false, pms: 'Guesty' }); assert.deepStrictEqual(await stand(), [['waiting', { MinNights: '3' }, { MinNights: '2' }, '']], "the app's stands, and what else was changed still goes out");
+    start(); pick = 501; assert.deepStrictEqual(await decide('whichone'), { mine: true, pms: 'Guesty' }); assert.deepStrictEqual([await stand(), sent], [[['waiting', { Title: 'New', MinNights: '3' }, { Title: 'Theirs', MinNights: '2' }, '']], [7, 7]]);
   });
   console.log(passed + ' tests of the look, the proof and both sides passed');
 })();

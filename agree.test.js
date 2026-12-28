@@ -1,4 +1,5 @@
 'use strict';
+const { SAID } = require('./tally');      // what stands beside whoever asked
 // What several AI models answered to one intent, side by side (agree.js): the table worked out by arithmetic, and what a model said of the titles
 const test = require('node:test'), assert = require('node:assert');
 const A = require('./agree');
@@ -34,10 +35,10 @@ async function whole(url) {
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); await q(fs.readFileSync(path.join(__dirname, 'db/schema.sql'), 'utf8')); require('./born').forget();
     for (const h of ['Me', 'IntentKinds', 'Decision', 'ReasonFor', 'ReasonAgainst', 'LinedUp', 'Astra', 'Flash', 'Google', 'OpenAI']) await entity(h); for (const [i, h, v] of [[1, 'Decision', 'ranked'], [2, 'ReasonFor'], [3, 'ReasonAgainst']]) await at(4230, { ui: U.IntentKinds, uo: U[h], num: i, v });
-    const asked = '\n@' + U.Me + ' asked, with their own key', me = { id: U.Me }, d = '\n@' + U.Decision; await intent('Ask', 'Which one?', U.Me);
+    const asked = '\n@' + U.Me + ' ' + SAID.asked, me = { id: U.Me }, d = '\n@' + U.Decision; await intent('Ask', 'Which one?', U.Me);
     await intent('Old', 'OpenAI' + d + '\n@' + U.OpenAI + ' old' + asked, U.Astra, { to: P.Ask }); await intent('One', 'Google' + d + '\n@' + U.Google + ' chips\n@' + U.OpenAI + ' fast' + asked, U.Astra, { to: P.Ask }); await intent('Chips', 'Its own chips\n@' + U.ReasonFor + '\n@' + U.Google + asked, U.Astra, { up: P.One }); await intent('Deep', 'They were slow before\n@' + U.ReasonAgainst + '\n@' + U.Google + asked, U.Astra, { up: P.Chips });
     await intent('Two', 'Bet on Google' + d + '\n@' + U.Google + ' cheap\n- Nobody Knows: new' + asked, U.Flash, { to: P.Ask }); await intent('Power', 'It makes its chips\n@' + U.ReasonFor + '\n@' + U.Google + asked, U.Flash, { up: P.Two }); await intent('Person', 'I say OpenAI' + d + '\n@' + U.OpenAI, U.Me, { to: P.Ask });
-    let told = 0; const pub = require('./publish'), says = new Set(['asked, with their own key']), ai = { quiet: async () => new Set(), says, keeps: async () => [], smallest: async () => ({ app: { handle: 'ChatGPT' }, h: { model: 'small' }, name: 'Small', cost: 0.0004 }),
+    let told = 0; const pub = require('./publish'), says = new Set([SAID.asked]), ai = { quiet: async () => new Set(), says, keeps: async () => [], smallest: async () => ({ app: { handle: 'ChatGPT' }, h: { model: 'small' }, name: 'Small', cost: 0.0004 }),
       aside: async (site, who, o) => { told++; assert.match(o.text, /4\. \(1\) ReasonFor, Google: Its own chips\n/); const words = o.reshape('{"same":[[1,2],[4,5]]}'); assert.strictEqual(words, '2 of 2: Google\n2 of 2: Its own chips'); await intent('Lined', o.title + '\n' + words + '\n' + o.more().join('\n').replace(/@LinedUp/g, '@' + U.LinedUp) + asked, U.Flash); return { hashtag: 'Lined' }; } };
     require('./skills').stub(); const agree = A({ q, pub, bodies: async rows => new Map(rows.map(r => [String(r.id), r.id === String(P.Shut) ? null : r.body])), ai }), got = await agree.of(me, P.Ask, { mine: true });
     assert.deepStrictEqual([got.columns.map(c => c.hashtag), got.things.map(t => [t.handle, t.ranks]), got.ones, got.first, got.press], [['One', 'Two'], [['Google', [1, 1]]], 2, [{ at: 0, n: 2 }], { name: 'Small', cost: 0.0004 }]);

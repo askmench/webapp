@@ -51,7 +51,7 @@ function world(opts = {}) {
   const agent = { id: 900, handle: 'FrontDesk', name: 'Front Desk', cover: '', about: opts.about === undefined ? 'Answers about check-in. Prices are for a person.' : opts.about };
   const ai = { agents: { mine: async () => opts.noAgent ? [] : [agent], offered: async (me, space) => { w.offered = space; return opts.noAgent ? [] : [{ ...agent, model: opts.noAi ? '' : 'Claude', skills: 3, told: opts.told === undefined ? 2 : opts.told }]; },
       toldOutside: async (me, a, space, asked) => { w.toldFor = [a.id, space, asked]; return { skills: [{ when: '2026-12-01', words: 'Dogs are welcome.' }], space: [{ when: '2026-11-01', words: 'Homes by the sea.' }] }; } },
-    converse: async (site, me, x) => { asked.push({ me: me.id, ...x }); return opts.aiError ? { error: 'no key' } : { text: 'From 1 pm, usually.', by: { id: 4242, handle: 'ClaudeX' }, model: 'claude-x', app: { handle: 'Claude', name: 'Claude' }, lines: ['@Shervin asked, with their own key', '@InputTokens 10'] }; } };
+    converse: async (site, me, x) => { asked.push({ me: me.id, ...x }); return opts.aiError ? { error: 'no key' } : { text: 'From 1 pm, usually.', by: { id: 4242, handle: 'ClaudeX' }, model: 'claude-x', app: { handle: 'Claude', name: 'Claude' }, lines: ['@Shervin @AskedWithOwnKey', '@InputTokens 10'] }; } };
   const sitekey = { phone: require('../sitekey').phone, blind: (k, f, t) => 'b:' + f + ':' + t };
   const NAMES = { 77: 'Atlas Stays', 501: 'Texts and Calls', 502: 'WhatsApp Chats', 500: 'Phone Numbers' };
   const q = async (sql, args) => /FROM mench\.entities u WHERE u\.id/.test(sql) ? [{ handle: 'U' + args[0], name: NAMES[args[0]] || 'Member ' + args[0], cover: '' }] : /JOIN mench\.intents p ON p\.id = l\.intent_in/.test(sql) ? [{ id: 1, hashtag: 'Shead' }] : /FROM mench\.intents p WHERE p\.id = ANY/.test(sql) ? w.intents : /AS newest/.test(sql) ? (w.lately || []).filter(p => p.conn === args[0] && (!p.at || p.at > args[1])) : [];
@@ -171,7 +171,7 @@ const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; ret
     for (const says of ['Welcome!', 'Hi there', 'can I bring my dog?']) assert.ok(w.asked[0].text.includes(says), says); assert.ok(!w.asked[0].text.includes('an intent'));
     assert.deepStrictEqual(w.wa.sent, [{ from: NUM, to: '+17785550444', wa: 'CA.1', body: 'From 1 pm, usually.' }]);
     const written = w.took[w.took.length - 1][2][0].msgs[0];
-    assert.strictEqual(written.side, 'out'); assert.deepStrictEqual(written.from, { entity: 4242 }, 'written by the model that answered'); assert.deepStrictEqual(written.lines, ['@Shervin asked, with their own key', '@InputTokens 10']);
+    assert.strictEqual(written.side, 'out'); assert.deepStrictEqual(written.from, { entity: 4242 }, 'written by the model that answered'); assert.deepStrictEqual(written.lines, ['@Shervin @AskedWithOwnKey', '@InputTokens 10']);
     assert.ok(/· Claude \(claude-x\) to Dana Lee \(\+17785550444\) · WhatsApp\]\nFrom 1 pm, usually\.$/.test(written.text));
     // a long conversation is told as any is: its first message, the last ones, and how many are left out. An agent that is no more answers nobody
     const long = world(); long.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, agent: 900 } }); long.messages = Array.from({ length: 90 }, (_, i) => ({ way: i % 2 ? 'in' : 'out', text: 'line ' + i + ' ' + 'x'.repeat(900) }));
@@ -192,7 +192,7 @@ const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; ret
     const late = world(); late.answer(12, WORD2, { [WA]: { wa: 1, ai: 1, agent: 900 } }); late.messages = [{ way: 'in', text: 'Hi' }]; late.wa.refuse = new PmsError('WhatsApp only lets a business write freely for 24 hours', { kind: 'error', code: 131047 });
     await late.m.hooked(WORD2, '', 'POST', ...mk('wamid.L', 'Hi'), {}); await late.run();
     const note = late.took[late.took.length - 1][2][0].msgs[0];
-    assert.strictEqual(note.side, 'note'); assert.deepStrictEqual(note.from, { entity: 4242 }); assert.deepStrictEqual(note.lines, ['@Shervin asked, with their own key', '@InputTokens 10']); assert.ok(/Not sent\]\n\(The assistant wrote this, and WhatsApp did not take it: WhatsApp only lets/.test(note.text));
+    assert.strictEqual(note.side, 'note'); assert.deepStrictEqual(note.from, { entity: 4242 }); assert.deepStrictEqual(note.lines, ['@Shervin @AskedWithOwnKey', '@InputTokens 10']); assert.ok(/Not sent\]\n\(The assistant wrote this, and WhatsApp did not take it: WhatsApp only lets/.test(note.text));
   });
 
   await test('a message that came as the site was updated is answered by the server that follows, once, and only where nobody is at it', async () => {

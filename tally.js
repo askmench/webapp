@@ -52,8 +52,7 @@ function tally(f, text, media) {
               the intents that name them with asked or paid
      billed   who the answer is for (a space, a listing, an owner): what AI Usage splits costs by
      agent    the agent it was written as (apps/7694826.js), so that a reply to it is answered as the agent again */
-const SAID = require('./named')({ asked: 'AskedWithOwnKey', shared: 'AskedWithSharedKey', paid: 'PaidWithSharedKey', billed: 'BilledForAnswer', agent: 'AnsweredAsAgent' },
-  { was: { asked: 'asked, with their own key', shared: 'asked, with a shared key', paid: 'paid, with a key they share', billed: 'is billed for this answer', agent: 'answered as this agent' } });
+const SAID = require('./named')({ asked: 'AskedWithOwnKey', shared: 'AskedWithSharedKey', paid: 'PaidWithSharedKey', billed: 'BilledForAnswer', agent: 'AnsweredAsAgent' });
 const PAYS = () => SAID.all('asked', 'paid'), ASKS = () => SAID.all('asked', 'shared');      // the values to ask with
 const SAYS = { has: (/** @type {any} */ v) => !!SAID.of(v), [Symbol.iterator]: () => SAID.all()[Symbol.iterator]() };         // what such a line says of whom it names is no part of what the answer says, and no reference to them (context.js)
 

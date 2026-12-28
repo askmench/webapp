@@ -2,18 +2,16 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* Neither is written over the other by itself. Nothing is sent, the ledger takes what the app holds, and whoever changed it here is asked which of the two stands: a
-   task of theirs, with the two values as its choices. The change waits meanwhile, a link from @PMSChanges to the thing changed that says how it stands:
-
-     1 waiting to be sent        2 taken by the app        3 not taken by it        4 asks which value stands: `both` says what the app holds in each field, `t` its task
+   task of theirs, with the two values as its choices. The change waits meanwhile and says so (apps/3900164.changes.js): `both` is what the app holds in each field, `t` its task.
 
    What they choose is read after every choice a member makes (stepOn, server.js), as the choice on a request for a connector is. Mine: the change goes out, over what the
    app holds. The app's: that field is taken out of the change, and whatever else was changed with it still goes out. */
 const mench = require('../ledger');
 const ledgerOrder = require('../ledgerorder'), zones = require('../zones');
 const { say } = require('./3900164.pmsimport');
-const { INCLUDE, VOID, NEXT, CHOOSE } = require('../ids');
+const { NEXT, CHOOSE } = require('../ids');
 const Sx = require('../say');
-const N = Number, CH = { waiting: 1, taken: 2, refused: 3, asks: 4 };
+const N = Number;
 // one line of plain words: a name in it is not made a reference of the task
 const plain = v => String(v ?? '').replace(/[\s\u2060\u200b]+/g, ' ').replace(/(^|[^A-Za-z0-9])[@#;:_=+]+(?=[A-Za-z0-9])/g, '$1').trim().slice(0, 120);
 
@@ -22,7 +20,7 @@ const elsewhere = (ch, held) => Object.fromEntries(Object.entries(ch.set || {}).
 /** What is left to send of a change once its member chose: { set, from }. Pure */
 const chosen = (ch, mine) => { const set = { ...ch.set }, from = { ...ch.from }; for (const [k, is] of Object.entries(ch.both || {})) if (mine) from[k] = is; else { delete set[k]; delete from[k]; } return { set, from }; };
 
-module.exports = ({ q, write, add, engine, entitiesSaid, task, send, moved, log }) => {
+module.exports = ({ q, write, changes, engine, entitiesSaid, task, send, moved, log }) => {
   // The task that asks. Gives its hashtag, or nothing where none could be written: the change then says it on the thing's own page alone
   async function ask(conn, ch, both, nameOf) {
     if (!task) return '';
@@ -39,18 +37,17 @@ module.exports = ({ q, write, add, engine, entitiesSaid, task, send, moved, log 
   // What somebody chose in such a task: { mine, pms }, or null at once for any other intent
   async function decide(at, conns, site, me, intent) {
     const tag = String(intent || '').replace(/^#/, '').toLowerCase(); if (!me || me.viaKey || !at.pmschanges || !tag) return null;
-    let ch = null;
-    for (const l of await mench.links(q, { entity_in: at.pmschanges, num: CH.asks, creator: me.id, type: INCLUDE, alone: true }, 'l.id, l.entity_out, l.value', 'l.id DESC', 200)) { let j = null; try { j = JSON.parse(l.value); } catch (e) { j = null; } if (j && String(j.t || '').toLowerCase() === tag) { ch = { ...j, link: N(l.id), obj: N(l.entity_out) }; break; } }
+    const ch = (await changes.open(q, at, { by: me.id, states: ['asks'] })).find(c => String(c.t || '').toLowerCase() === tag);
     const [p] = ch ? await mench.intents(q, { named: tag }, 'id') : [];
     const options = p ? await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'p.id', ledgerOrder.LEADS('l')) : [];
     const [pick] = options.length ? await mench.links(q, { type: CHOOSE, entity_in: me.id, intent_in: p.id, intent_out: options.map(o => N(o.id)) }, 'intent_out', 'id + 0 DESC', 1) : [];
     if (!pick) return null;
     const mine = String(options[0].id) === String(pick.intent_out), left = chosen(ch, mine), own = { id: site.id }, conn = await conns(at, ch.c), more = Object.keys(left.set).length > 0;      // (by its place: the first of the two is their own)
-    await write(async run => { await add(run, own, me.id, VOID, { voids: ch.link }); if (more) await add(run, own, me.id, INCLUDE, { entity_in: at.pmschanges, entity_out: ch.obj, num: CH.waiting, value: JSON.stringify({ c: ch.c, ...left, n: 0, ...(ch.k ? { k: ch.k } : {}) }) }); });
+    await write(run => changes.put(run, own, me.id, at, [{ now: more ? { c: ch.c, obj: ch.obj, state: 'waiting', ...left, ...(ch.k ? { k: ch.k } : {}) } : null, was: [ch] }]));
     moved(); log('[pms] member ' + me.id + ' said which value stands for one record of connection ' + ch.c + ': ' + (mine ? 'their own' : 'the one its PMS holds'));
     if (more) send(ch.c);
     return { mine, pms: (conn && conn.pms && conn.pms.name) || '' };
   }
   return { ask, decide };
 };
-Object.assign(module.exports, { CH, elsewhere, chosen, plain });
+Object.assign(module.exports, { elsewhere, chosen, plain });

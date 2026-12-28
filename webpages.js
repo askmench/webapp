@@ -21,7 +21,7 @@
    And what does: of (a page by its address), write (pages found or written, within one change), SEEN (who sees one, as SQL) */
 const mench = require('./ledger');
 const { INCLUDE, ENTITY } = require('./ids');
-const N = Number, SAYS = require('./named')({ looked: 'LookedUpByAnAIModel' }, { was: { looked: 'looked up' } }), OPEN = (/** @type {string} */ col) => `(${col} IS NULL OR NOT ${SAYS.is(col)})`;      // a page only a model looked up, and one a person brought on
+const N = Number, SAYS = require('./named')({ looked: 'LookedUpByAnAIModel' }), OPEN = (/** @type {string} */ col) => `(${col} IS NULL OR NOT ${SAYS.is(col)})`;      // a page only a model looked up, and one a person brought on
 const MOST = require('./numbers')({ address: 'CharactersInTheAddressOfAWebPage', name: 'CharactersInTheNameOfAWebPage', about: 'CharactersAboutAWebPage', pages: 'WebPagesCitedInAnAnswer',
   end: 'WebPagesNamedAfterAnAnswer', stands: 'WebPagesBehindAnAnswer' });      // pages: of one answer; end: those it cites in words that are not kept, named after the others; stands: those it does not cite itself
 

@@ -50,7 +50,7 @@
 // sells it again (sellAgain), which makes the intent the start of a part of its own. @MaxperCart and @MinperCart are how many
 // one member may take, and @TotalAvailable how many there are: the ones on invoices that stand are gone.
 'use strict';
-const mench = require('../ledger'), warns = require('../warns');
+const mench = require('../ledger'), warns = require('../warns'), answers = require('../answers');
 const { may } = require('../rights');
 const often = require('../often');
 const ID = require('../ids'), { INVOICE, PRICE, CURRENCIES, DUE, LEAST_NOW: MIN, NO_REFUNDS, SINGLE, MULTI, NUMBER, DATE, TICKET, MOST_EACH: MAX, LEAST_EACH: LEAST, STOCK, INCLUDE, VOID } = ID;
@@ -122,7 +122,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
   // What this member left in the tree from this start: the intents gone through (with what was answered), passed, and picked
   async function walkOf(me, tree) {
     const ids = [...tree.intents.keys()], went = new Map(), skipped = new Set(), picks = new Map();
-    const rows = await mench.links(q, { entity_in: me.id, type: [TYPE.start, TYPE.went, TYPE.skip, TYPE.choose], intent_in: ids, if: '((type = :choose AND intent_out = ANY(:ids::bigint[])) OR (type <> :choose AND intent_out = :root))', given: { choose: TYPE.choose, ids, root: tree.root } }, 'type, intent_in, intent_out, value', 'id');
+    const rows = await mench.links(q, { entity_in: me.id, type: [TYPE.start, TYPE.went, TYPE.skip, TYPE.choose], intent_in: ids, if: '((type = :choose AND intent_out = ANY(:ids::bigint[])) OR (type <> :choose AND intent_out = :root))', given: { choose: TYPE.choose, ids, root: tree.root } }, `type, intent_in, intent_out, ${answers.SAID('l')} AS value`, 'id');
     let started = false;
     for (const r of rows) {
       const t = N(r.type), at = String(r.intent_in);
@@ -148,7 +148,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
       const done = id === tree.root ? walk.started : walk.went.has(id) || walk.skipped.has(id) || (!!pickedOf && plain);
       if (!done) complete = false;
       if (choice && !chosen.length && !walk.skipped.has(id)) complete = false;      // a question not answered yet
-      way.push({ intent: p, pickedOf: pickedOf || null, value: walk.went.get(id) || '', passed: walk.skipped.has(id) });
+      way.push({ intent: p, pickedOf: pickedOf || null, value: answers.partOf(walk.went.get(id), 'number'), passed: walk.skipped.has(id) });
       for (const k of choice ? p.next.filter(x => chosen.includes(x)) : p.next) visit(k, choice ? p : null);
     };
     visit(start, null);
@@ -162,8 +162,8 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
   // ask for a number (added up) or for dates (the days between the first and the last). Null where nothing in the tree asks
   function countOf(tree, went, by) {
     const asks = [...tree.intents.values()].filter(p => p.marks.has(by) && !p.marks.has(PRICE)), days = asks.filter(p => p.marks.has(DATE)), numbers = asks.filter(p => p.marks.has(NUMBER));
-    if (days.length > 1) { const at = days.map(p => dayIn(went.get(p.id))).filter(Boolean).sort(); return at.length > 1 ? Math.round((Date.parse(at[at.length - 1]) - Date.parse(at[0])) / 86400000) : 0; }
-    return numbers.length ? numbers.reduce((t, p) => t + Math.max(0, Math.floor(amountIn(went.get(p.id)) || 0)), 0) : null;
+    if (days.length > 1) { const at = days.map(p => dayIn(answers.partOf(went.get(p.id), 'date'))).filter(Boolean).sort(); return at.length > 1 ? Math.round((Date.parse(at[at.length - 1]) - Date.parse(at[0])) / 86400000) : 0; }
+    return numbers.length ? numbers.reduce((t, p) => t + Math.max(0, Math.floor(amountIn(answers.partOf(went.get(p.id), 'number')) || 0)), 0) : null;
   }
   // The invoice a way through the part comes to: its lines, its discount, its tax, its total and its terms; or why there is none.
   // went: what the member answered in the whole tree. day: today, by which "14 days" is a date. bad: the priced intents whose price cannot be worked out, and nothing is sent

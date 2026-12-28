@@ -139,8 +139,8 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
     const ORDER = k.byNum ? `ORDER BY ${ledgerOrder.UNDER('l')} LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY ${k.at} DESC LIMIT ${PER + 1}`;      // sorted by hand (1, 2, 3 ...), else the newest first
     const page = (rows, id) => { out.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1][id])) : null; return rows.slice(0, PER); };
     await privateFields();
-    const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, shown = r => hiddenValue(r) || NOISE.test(r.value || '') ? '' : (answersOf.unpack(r.value) ? answersOf.plain(r.value) : String(r.value || '')).slice(0, 400);
-    const opens = await valueOpener(me), plainOf = r => NOISE.test(r.value || '') ? '' : (answersOf.unpack(r.value) ? answersOf.plain(r.value) : String(r.value || '')).slice(0, 400);
+    const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, shown = r => hiddenValue(r) || NOISE.test(r.value || '') ? '' : answersOf.plain(r.value).slice(0, 400);
+    const opens = await valueOpener(me), plainOf = r => NOISE.test(r.value || '') ? '' : String(r.value || '').slice(0, 400);
     // a private value this reader may read is shown, marked private; one they may not is said to be there, and kept back
     const valueOf = r => { const priv = !!r.value && hiddenValue(r), may = priv && opens(r);
       return may ? { value: plainOf(r), private: true } : { hidden: every && priv || undefined, value: every ? shown(r) : '' }; };
@@ -161,7 +161,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
       const names = await lookup(rows.filter(r => r.may).map(r => r.title)), bare = await bareOf(rows);
       out.rows = page(rows, 'id').map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag || '', title: r.may ? named(r.title, names) : '', locked: !r.may || undefined, from: r.from_tag || '', view: bare(r) }));
     } else if (k.shape === 'views') {
-      const rows = await q(`SELECT l.id, l.type, l.entity_in, l.value, ${TIME}, p.id AS intent, p.hashtag, ${TITLE('p.body')} AS title, x.hashtag AS chose, o.handle AS other
+      const rows = await q(`SELECT l.id, l.type, l.entity_in, ${answersOf.SAID('l')} AS value, ${TIME}, p.id AS intent, p.hashtag, ${TITLE('p.body')} AS title, x.hashtag AS chose, o.handle AS other
         FROM (SELECT l.* FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.intents p ON p.id = coalesce(l.intent_in, l.intent_out)
         LEFT JOIN mench.intents x ON x.id = l.intent_out AND l.intent_in IS NOT NULL LEFT JOIN mench.entities o ON o.id = CASE WHEN l.entity_out = $1 THEN l.entity_in ELSE l.entity_out END AND o.id <> $1 ORDER BY l.id DESC`, e.args);
       const names = await lookup(rows.map(r => r.title)), bare = await bareOf(rows);
@@ -193,7 +193,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
   // Which of those values this reader may read where a list shows them. The same rule as search:
   //   - a member's email or phone: who may read private values, for every entity; anyone else, for themselves and the entities they made;
   //   - what a connection brought in (its fields, and the fields an operator added in the PMS): who may read private values, for every
-  //     connection; anyone else, for the connections they read in the space they are in;
+  //     connection; anyone else, for the connections they read in the space they are in, and what they changed of it themselves;
   //   - a credential, a key, a draft, a vault entry, a connection's own state, what a member keeps on their Follow
   //     of an app: nobody at all. A secret is never shown again once it is sent.
   // Only for a member signed in on the site: an API key, a loop and an AI app read lists as before. Rows need entity_in, type,
@@ -206,7 +206,7 @@ module.exports = ({ context, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPOR
       if (!r || Number(r.type) === social.TYPE.follow) return false;
       const f = Number(r.entity_in);
       if (f === EMAIL || f === PHONE) return all || Number(r.entity_out) === mine || Number(r.made) === mine;
-      if (privateValues.imported.has(f)) return all || keepers.has(Number(r.creator));
+      if (privateValues.imported.has(f)) return all || keepers.has(Number(r.creator)) || Number(r.creator) === mine;
       return false;
     };
   }

@@ -22,7 +22,7 @@ const often = require('../often');
 const ID = require('../ids'), { INVOICE, REQUIRED, MOST_EACH, LEAST_EACH, STOCK, VOID } = ID;
 const together = require('../together');
 const Sx = require('../say');
-const { pack, unpack } = require('../answers');                 // several answers to one intent, kept as one value                                  // what the server says in its own words: each text an entity on the ledger
+const together$ = require('../answers'), { unpack, SAID } = together$;      // several answers to one intent, each a link of its own
 
 const TYPE = { next: ID.NEXT, mention: ID.MENTION, start: ID.START, went: ID.WENT, skip: ID.SKIP, choose: ID.CHOOSE };
 // What an intent asks of whoever walks through it: each is an entity the intent mentions, as the ledger lists them under @HumanReplies.
@@ -84,7 +84,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
   async function mine(me, root, ids) {
     const out = { started: false, done: {} };
     if (!me || !ids.length) return out;
-    const rows = await mench.links(q, { with: { 'u?': 'entity_out' }, entity_in: me.id, type: [TYPE.start, TYPE.went, TYPE.skip, TYPE.choose], intent_in: ids, if: '((l.type = :choose AND l.intent_out = ANY(:ids)) OR (l.type <> :choose AND l.intent_out = :root))', given: { choose: TYPE.choose, ids, root } }, 'l.type, l.intent_in, l.intent_out, l.value, u.handle AS file', 'l.id');
+    const rows = await mench.links(q, { with: { 'u?': 'entity_out' }, entity_in: me.id, type: [TYPE.start, TYPE.went, TYPE.skip, TYPE.choose], intent_in: ids, if: '((l.type = :choose AND l.intent_out = ANY(:ids)) OR (l.type <> :choose AND l.intent_out = :root))', given: { choose: TYPE.choose, ids, root } }, `l.type, l.intent_in, l.intent_out, ${SAID('l')} AS value, u.handle AS file`, 'l.id');
     const walked = new Set();                                 // gone through from this start
     for (const r of rows) {
       const t = N(r.type), at = String(r.intent_in), d = out.done[at] || (out.done[at] = {});
@@ -94,7 +94,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       d.skipped = t === TYPE.skip;
       const v = String(r.value || '');
       if (v && !QUIET.test(v)) d.value = v; else delete d.value;
-      const parts = d.value ? unpack(d.value) : null; if (parts) d.values = parts; else delete d.values;      // several answers kept together (answers.js)
+      const parts = d.value ? unpack(d.value) : null; if (parts) d.values = parts; else delete d.values;      // several answers given together (answers.js)
       if (r.file) d.file = r.file; else delete d.file;
     }
     // what was gone through from another start counts here too, for an intent that does not reference @ViewPerStart
@@ -105,11 +105,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       const again = per ? new Set((await mench.links(q, { entity_in: per, intent_in: rest, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => String(r.intent_in))) : new Set();
       for (const id of again) delete out.done[id];
       const once = rest.filter(id => !again.has(id));
-      if (once.length) for (const r of await mench.links(q, { with: { 'u?': 'entity_out' }, entity_in: me.id, type: [TYPE.went, TYPE.skip], intent_in: once, intent_out: { not: root } }, 'l.type, l.intent_in, l.value, u.handle AS file', 'l.id')) {
+      if (once.length) for (const r of await mench.links(q, { with: { 'u?': 'entity_out' }, entity_in: me.id, type: [TYPE.went, TYPE.skip], intent_in: once, intent_out: { not: root } }, `l.type, l.intent_in, ${SAID('l')} AS value, u.handle AS file`, 'l.id')) {
         const at = String(r.intent_in), d = out.done[at] || (out.done[at] = {});
         d.skipped = N(r.type) === TYPE.skip; d.elsewhere = true;
         const v = String(r.value || '');
         if (v && !QUIET.test(v)) d.value = v; else delete d.value;
+        const parts = d.value ? unpack(d.value) : null; if (parts) d.values = parts; else delete d.values;
         if (r.file) d.file = r.file; else delete d.file;
       }
     }
@@ -142,8 +143,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       const gone = async ids => { for (const id of ids) { await mench.takeBack(run, site.id, me.id, id); chains++; } };
 
       // what was answered. An intent asks for whatever forms it references, all together: what it picks among, the file it is
-      // sent, and each thing it is answered in writing. One written answer is kept as its words; several, as one value with
-      // a part for each (answers.js). Where it asks for several, they are given together or not at all.
+      // sent, and each thing it is answered in writing. One written answer is kept as its words; several, each as a link of its
+      // own (answers.js). Where it asks for several, they are given together or not at all.
       const kinds = m.inputs && m.inputs.length ? m.inputs : m.input ? [m.input] : [], many = kinds.length > 1;
       const pickKind = kinds.find(k => k === 'single' || k === 'multi') || null, choice = !!pickKind, written = kinds.filter(k => WRITTEN.includes(k)), asksFile = kinds.includes('file'), asksSign = kinds.includes('sign');
       let picks = [], value = '', file = null; const parts = {}, missing = [];
@@ -175,23 +176,28 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
         else if (many) missing.push(k === 'text' ? Sx('SayYourAnswerInWords8kad', "your answer in words") : k === 'date' ? Sx('SayADate8qf0', "a date") : k === 'number' ? Sx('SayANumber5ci0', "a number") : Sx('SayAWebAddress6v3w', "a web address"));
       }
       const inWriting = [...written, ...(asksSign ? ['sign'] : [])];
-      value = inWriting.length > 1 ? pack(parts) : parts[inWriting[0]] || '';
-      if (value.length > 2 * MAY.answer) throw new Say(Sx('SayThoseAnswersAreTooLongTogetherCharactersAtMo96xw', "Those answers are too long together: {} characters at most", (2 * MAY.answer).toLocaleString()));
-      const any = picks.length > 0 || !!file || !!value;
+      const several = inWriting.length > 1 ? together$.written(parts) : { value: parts[inWriting[0]] || '', rest: [] }, long = several.value.length + several.rest.reduce((n, x) => n + x[1].length, 0);
+      value = several.value;
+      if (long > 2 * MAY.answer) throw new Say(Sx('SayThoseAnswersAreTooLongTogetherCharactersAtMo96xw', "Those answers are too long together: {} characters at most", (2 * MAY.answer).toLocaleString()));
+      const answered = !!value || several.rest.length > 0, any = picks.length > 0 || !!file || answered;
       // several things asked: all of them, or (where it may be passed) none
       if (many && missing.length && (any || m.required || (pickKind === 'single' && open.length > 0)))
         throw new Say(Sx('SayThisStepAsksForAllOfItsAnswersTogetherStillM5wgp', "This {step} asks for all of its answers together. Still missing: {}", missing.join(', ')));
-      const skipped = kinds.length > 0 && (many ? !any : choice ? open.length > 0 && !picks.length : asksFile ? !file : !value);
+      const skipped = kinds.length > 0 && (many ? !any : choice ? open.length > 0 && !picks.length : asksFile ? !file : !answered);
 
       // the tree is started once, at its first intent
       if (!(await mench.links(run, { type: TYPE.start, entity_in: me.id, intent_in: root.id, intent_out: root.id }, '1', '', 1)).length) await add(TYPE.start, { intent_in: root.id, intent_out: root.id });
       // going through the intent: one link, of the type that says whether it was answered or passed. The first intent is
       // marked by Start already, and gets a link of its own only when it asked something.
-      const had = await mench.links(run, { type: [TYPE.went, TYPE.skip], entity_in: me.id, intent_in: intent.id, intent_out: root.id }, 'id, type, value, entity_out', 'id');
-      const type = skipped ? TYPE.skip : TYPE.went, need = !isRoot || !!value || !!file || skipped;
+      const had = await mench.links(run, { type: [TYPE.went, TYPE.skip], entity_in: me.id, intent_in: intent.id, intent_out: root.id }, 'id, type, value, entity_out', 'id'), at = together$.AT(me.id, intent.id, root.id), were = await mench.links(run, at, 'id, entity_out, value', 'id');
+      const type = skipped ? TYPE.skip : TYPE.went, need = !isRoot || answered || !!file || skipped;
       const same = had.find(h => N(h.type) === type && String(QUIET.test(h.value || '') ? '' : h.value || '') === value && String(h.entity_out || '') === String(file ? file.id : ''));
       await gone(had.filter(h => h !== same || !need).map(h => h.id));
       if (need && !same) await add(type, { intent_in: intent.id, intent_out: root.id, value, entity_out: file ? file.id : null });
+      // each of several answers beside it, where it says something else than before
+      const stays = were.filter(w => several.rest.some(([list, v]) => N(w.entity_out) === list && w.value === v));
+      await gone(were.filter(w => !stays.includes(w)).map(w => w.id));
+      for (const [list, v] of several.rest) if (!stays.some(w => N(w.entity_out) === list)) await add(at.type, { intent_in: intent.id, intent_out: root.id, entity_out: list, value: v });
       // the picks: the ones no longer picked are voided, the new ones written
       if (choice) {
         const was = await mench.links(run, { type: TYPE.choose, entity_in: me.id, intent_in: intent.id, intent_out: kids.map(k => k.id) }, 'id, intent_out');

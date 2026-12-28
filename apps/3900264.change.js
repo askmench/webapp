@@ -9,7 +9,7 @@
                        at a time for a home
      no price unseen   the PMS works the price out anew with every change of nights or home. It is asked for that price first, and it is shown beside the one there is. Whoever changes it says
                        which stands: the PMS's, the one there is, or another. What the PMS came to in the end is said where it is another than was shown
-     who, what and why a line of why is asked for. What it was, what it is and why are written as the member, a link from @PMSChanges to the booking, or to the listing whose nights they are
+     who, what and why a line of why is asked for. What it was, what it is and why are written as the member, a link each from @PMSChanges to the booking, or to the listing whose nights they are
      never twice       what got no answer is not sent again: the PMS is asked how the booking stands, and that is said
 
    Who may: the member who made the connection, signed in on the site and never through a key, while the connection is given Read and write for Reservations. */
@@ -160,11 +160,11 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
         catch (e) { if (!(e instanceof PmsError)) throw e; extra.uncharged = true; notes.push(e.kind === 'network' ? Sx('SayTheHourIsChangedDidNotAnswerWhenItWasAskedFo9n6q', "The hour is changed. {} did not answer when it was asked for the charge: look there whether it is on the {reservation}", way.app) : Sx('SayTheHourIsChangedDidNotTakeTheCharge8mom', "The hour is changed. {} did not take the charge{}", way.app, e.said ? ': ' + e.said : '')); }
     } finally { for (const k of keys) busy.delete(k); }
     // who, what and why, as the member; and read back from the PMS, the booking and the calendars it was and is on
-    const coin = (m, k) => (m && m[k] !== null && m[k] !== undefined ? (m.cur ? m.cur + ' ' : '') + m[k].toFixed(2) : '?'), did = [];
-    if (what === 'dates') did.push([Sx('SayArrival', "Arrival"), is.in, then.in], [Sx('SayDeparture', "Departure"), is.out, then.out]); if (what === 'home') did.push([Sx('SayListing', "{Listing}"), home ? home.t : is.listing, to.t]);
-    if (what === 'end') did.push([Sx('SayStatus', "Status"), is.status || b.status, asked ? Sx('SayClosed', "Closed") : Sx('SayCanceled', "Canceled")]); if (what === 'late') did.push([Sx('SayLeavesAt', "Leaves at"), extra.was || '?', extra.time]); if (extra && extra.amount > 0 && !extra.uncharged) did.push([Sx('SayLateCheckOut8v4a', "Late check-out"), '0', (is.money && is.money.cur ? is.money.cur + ' ' : '') + extra.amount.toFixed(2)]);
-    if (wants) did.push(wanted === null ? [Sx('SayPrice', "Price"), coin(is.money, 'total'), coin(after, 'total')] : [Sx('SayFare', "Fare"), coin(is.money, 'fare'), coin(after, 'fare')]);
-    await pms.changedTo(way, me, b.id, [...did.filter(([, a, z]) => a !== z).map(([k, a, z]) => k + ': ' + a + ' → ' + z), ...(body.signs ? [line(body.signs, 200)] : []), Sx('SayWhy9nmb', "Why: {}", why)]);
+    const coin = (m, k) => (m && m[k] !== null && m[k] !== undefined ? (m.cur ? m.cur + ' ' : '') + m[k].toFixed(2) : '?'), facts = [], did = (field, name, from, to) => { if (from !== to) facts.push({ field, name, from, to }); };      // (`field`: the model's word for it, '' where it has none)
+    if (what === 'dates') { did('CheckInDate', Sx('SayArrival', "Arrival"), is.in, then.in); did('CheckOutDate', Sx('SayDeparture', "Departure"), is.out, then.out); } if (what === 'home') did('Listings', Sx('SayListing', "{Listing}"), home ? home.t : is.listing, to.t);
+    if (what === 'end') did('ReservationStatus', Sx('SayStatus', "Status"), is.status || b.status, asked ? Sx('SayClosed', "Closed") : Sx('SayCanceled', "Canceled")); if (what === 'late') did('PlannedDeparture', Sx('SayLeavesAt', "Leaves at"), extra.was, extra.time); if (extra && extra.amount > 0 && !extra.uncharged) did('', Sx('SayLateCheckOut8v4a', "Late check-out"), '', (is.money && is.money.cur ? is.money.cur + ' ' : '') + extra.amount.toFixed(2));
+    if (wants) { if (wanted === null) did('', Sx('SayPrice', "Price"), coin(is.money, 'total'), coin(after, 'total')); else did('AccommodationFare', Sx('SayFare', "Fare"), coin(is.money, 'fare'), coin(after, 'fare')); }
+    await pms.changedTo(way, me, b.id, { facts, why, words: body.signs ? [line(body.signs, 200)] : [] });
     log('[reserve] member ' + me.id + ' changed a booking through connection ' + way.id + ' (@' + way.handle + '): ' + what + ', ' + (b.code || id) + (silent ? ', after no answer' : '') + (notes.length ? ', with ' + notes.length + ' to mind' : ''));
     const back = () => { try { pms.readSoon(way.id, BORN, id, { code: b.code }); for (const l of new Set([is.listing, then.listing].filter(Boolean))) pms.readSoon(way.id, 'PMSBlocks', l); } catch (e) { /* the next look brings it in */ } };
     soon(back, 2500); soon(back, 20000);
@@ -193,7 +193,7 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
     if (!mayChange(me.id)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later")); busy.add(key);
     try { for (const r of open$ ? runs(some) : [{ from: a, to: z }]) await said(way, () => way.does.nights(client, id, { from: r.from, to: r.to, open: open$, reason: way.reasons[reason], why })); }      // (opened: only the nights that were closed by hand)
     catch (e) { if (e.silent) throw new Say(Sx('SayDidNotAnswerLookThereWhetherTheNightsAreChan6cz8', "{} did not answer. Look there whether the nights are changed before you try again", way.app)); throw e; } finally { busy.delete(key); }
-    await pms.changedTo(way, me, l.id, [(open$ ? Sx('SayNightsOpenedTo0xih', "Nights opened: {} to {}", a, z) : Sx('SayNightsBlockedTo9nqf', "Nights blocked: {} to {}", a, z)), ...(body.signs ? [line(body.signs, 200)] : []), ...(why ? [Sx('SayWhy9nmb', "Why: {}", why)] : [])]);
+    await pms.changedTo(way, me, l.id, { why, words: [open$ ? Sx('SayNightsOpenedTo0xih', "Nights opened: {} to {}", a, z) : Sx('SayNightsBlockedTo9nqf', "Nights blocked: {} to {}", a, z), ...(body.signs ? [line(body.signs, 200)] : [])] });
     log('[reserve] member ' + me.id + (open$ ? ' opened ' : ' blocked ') + nightsOf(a, z) + ' nights of a listing through connection ' + way.id);
     const back = () => { try { pms.readSoon(way.id, 'PMSBlocks', id); } catch (e) { /* the next reading of the calendars brings it in */ } }; soon(back, 1500); soon(back, 20000);
     return { ok: true, done: preview, app: way.app };

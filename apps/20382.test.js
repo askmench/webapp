@@ -74,7 +74,7 @@ const call = (messages, contacts, more = {}) => ({ object: 'whatsapp_business_ac
   await test('a chat is written in the name of whoever wrote, names whom an answer is for, and keeps what it is answered by', async () => {
     const raw = { id: NUM + ':+17785550444', our: '+16045550300', their: '+17785550444', wa: 'CA.1349120865530274', name: 'Dana Lee', msgs: [
       { id: 'wamid.A', at: 1796800000000, side: 'in', words: 'Hi there' },
-      { id: 'wamid.R', at: 1796800060000, side: 'out', words: 'Hello Dana', by: { entity: 7 }, who: 'Claude (claude-x)', lines: ['@Shervin asked, with their own key', '@InputTokens 12'] },
+      { id: 'wamid.R', at: 1796800060000, side: 'out', words: 'Hello Dana', by: { entity: 7 }, who: 'Claude (claude-x)', lines: ['@Shervin @AskedWithOwnKey', '@InputTokens 12'] },
       { id: 'wamid.R:x', at: 1796800070000, side: 'note', how: 'Not delivered', words: 'A message did not reach them.' }] };
     const rec = whatsapp.chat(raw), person = { phone: '+17785550444', wa: 'CA.1349120865530274', name: 'Dana Lee' };
     assert.strictEqual(rec.id, raw.id); assert.strictEqual(rec.title, 'Dana Lee (+17785550444)');
@@ -83,7 +83,7 @@ const call = (messages, contacts, more = {}) => ({ object: 'whatsapp_business_ac
     assert.deepStrictEqual(rec.msgs.map(m => [m.id, m.side, m.from, m.to]), [['wamid.A', 'in', person, []], ['wamid.R', 'out', { entity: 7 }, [person]], ['wamid.R:x', 'note', null, []]]);
     assert.strictEqual(rec.msgs[0].text, '[2026-12-09 07:06 UTC · Dana Lee (+17785550444) · WhatsApp]\nHi there');
     assert.strictEqual(rec.msgs[1].text, '[2026-12-09 07:07 UTC · Claude (claude-x) to Dana Lee (+17785550444) · WhatsApp]\nHello Dana');
-    assert.deepStrictEqual(rec.msgs[1].lines, ['@Shervin asked, with their own key', '@InputTokens 12']);
+    assert.deepStrictEqual(rec.msgs[1].lines, ['@Shervin @AskedWithOwnKey', '@InputTokens 12']);
     assert.strictEqual(rec.msgs[2].text, '[2026-12-09 07:07 UTC · WhatsApp · Not delivered]\nA message did not reach them.');
     // someone whose number WhatsApp does not share is kept by the id it gives them
     const hid = whatsapp.chat({ id: NUM + ':CA.99887766AbC', our: '+16045550300', their: '', wa: 'CA.99887766AbC', name: '', msgs: [{ id: 'wamid.C', at: 1, side: 'in', words: 'hello' }] });

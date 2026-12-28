@@ -80,7 +80,7 @@ test('a suggested task as an intent, and read back', () => {
 });
 
 test('what several answers took is added up, and who asked is said once', () => {
-  assert.deepStrictEqual(R.addLines([['@Shervin asked, with their own key', '@InputTokens 1200', '@OutputTokens 300', '@USDollars 0.0031'], ['@Shervin asked, with their own key', '@InputTokens 800', '@OutputTokens 150', '@USDollars 0.002'], undefined]),
-    ['@Shervin asked, with their own key', '@InputTokens 2000', '@OutputTokens 450', '@USDollars 0.0051']);
+  assert.deepStrictEqual(R.addLines([['@Shervin @AskedWithOwnKey', '@InputTokens 1200', '@OutputTokens 300', '@USDollars 0.0031'], ['@Shervin @AskedWithOwnKey', '@InputTokens 800', '@OutputTokens 150', '@USDollars 0.002'], undefined]),
+    ['@Shervin @AskedWithOwnKey', '@InputTokens 2000', '@OutputTokens 450', '@USDollars 0.0051']);
   assert.deepStrictEqual(R.addLines([]), []);
 });

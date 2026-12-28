@@ -107,7 +107,7 @@ async function whole(url) {
     const again = await append(E.Bo, INCLUDE, { ui: E.ToBeErased, uo: E.Bo, v: '2027-01-10 @' + E.Crew }); is(await how('Ann', 'Bo'), 'people waits unread'); await append(E.Bo, VOID, { voids: again }); is(await how('Ann', 'Bo'), 'people done', 'taken back, it asks for nobody');
 
     // a value they changed was changed at the app too: the connection it goes through asks which stands, in a task of theirs, until they said it
-    const which = await say('Ann', 'Which one stands?', { to: ['Ann'], task: true, gives: ['Ann'] }), [w$] = await q('SELECT hashtag FROM mench.intents WHERE id = $1', [which]), both = await require('../ledger').write(q, ENTITY, E.Ann, INCLUDE, { entity_in: E.PMSChanges, entity_out: E.Site, num: 4, value: JSON.stringify({ c: E.Hotels, set: { Title: 'Mine' }, both: { Title: 'Theirs' }, t: w$.hashtag }) });
+    const which = await say('Ann', 'Which one stands?', { to: ['Ann'], task: true, gives: ['Ann'] }), both = await require('../ledger').write(q, ENTITY, E.Ann, require('../ids').LISTED_INTENT, { entity_out: E.PMSChanges, entity_in: E.Site, intent_in: which, num: E.Hotels });
     { const x = (await open('Ann', '@Hotels', { only: 'acts' })).items.pop(); is([x.kind, x.by.handle, x.intent.title, x.open, await how('Ann', 'Hotels')], ['sides', 'Hotels', 'Which one stands?', true, 'apps waits unread']); }
     is((await told('Bo', '@Hotels').catch(() => 'nothing')) || 'nothing', 'nothing', 'nobody else is told'); await append(E.Ann, VOID, { voids: both }); is([await how('Ann', 'Hotels'), (await open('Ann', '@Hotels', { only: 'acts' })).items.pop().open], ['apps done', undefined], 'answered, it waits no more');
 

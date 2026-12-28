@@ -169,7 +169,8 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
         lap('valued');
         const fields = [...new Set(hits.map(h => Number(h.entity_in)).filter(Boolean))];
         const fname = new Map(fields.length ? (await mench.entities(q, { id: fields }, `id, coalesce(nullif(name, ''), handle) AS name`)).map(r => [Number(r.id), r.name]) : []);
-        const said = h => ({ field: fname.get(Number(h.entity_in)) || '', value: String(h.value || '').replace(/\s+/g, ' ').trim().slice(0, 160) });
+        const tied = [...vu.map(r => byEntity.get(String(r.id))), ...vp.map(r => byIntent.get(String(r.id)))].map(h => String(h.value || '')).filter(v => /@\d/.test(v)), names = tied.length ? await pub.lookup(q, tied, []) : null;      // (what a value names by its number is shown by its handle)
+        const said = h => ({ field: fname.get(Number(h.entity_in)) || '', value: (names ? pub.named(String(h.value || ''), names) : String(h.value || '')).replace(/\s+/g, ' ').trim().slice(0, 160) });
         for (const r of vu) { const h = byEntity.get(String(r.id)); r.tier = rank(h); r.matched = said(h); }
         for (const r of vp) { const h = byIntent.get(String(r.id)); r.tier = rank(h); r.matched = said(h); }
         await importedNames(vu, me); lap('imported');
@@ -251,7 +252,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   //   - a member's email or phone (the two contact fields): whoever may read private values, for every entity; anyone else, for themselves
   //     and for the entities they made, which is the authority over an entity the rest of the code goes by;
   //   - what a connection brought in (a guest's name, email, phone, a booking's code): whoever may read private values, for every
-  //     connection; anyone else, for the connections they read in the space they are in, as before;
+  //     connection; anyone else, for the connections they read in the space they are in, and what they changed of it themselves;
   //   - a credential, a key, a draft, a vault entry, what a member keeps on their Follow of an app, their mark on a conversation: nobody.
   // The wider reading is for a person signed in on the site: an API key, a loop and an AI app search as a visitor would.
   const valuesBusy = { said: 0, n: 0 };                         // when the log last said a search went without values, and how many did since
@@ -270,7 +271,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     // $5 what nobody searches, $6 the contact fields, $7 who may read private values, $8 the reader
     const MAY = `l.type <> $1 AND NOT ${MARK('l.value')} AND NOT (coalesce(l.entity_in, 0) = ANY($5::bigint[])) AND NOT (l.type = ${LISTED} AND coalesce(l.entity_out, 0) = ANY($5::bigint[])) AND (l.entity_out IS NOT NULL OR l.intent_in IS NOT NULL OR l.intent_out IS NOT NULL)
           AND (NOT (coalesce(l.entity_in, 0) = ANY($2::bigint[]))
-            OR (l.entity_in = ANY($3::bigint[]) AND ($7::boolean OR l.creator = ANY($4::bigint[])))
+            OR (l.entity_in = ANY($3::bigint[]) AND ($7::boolean OR l.creator = ANY($4::bigint[]) OR ($8::bigint > 0 AND l.creator = $8)))
             OR (l.entity_in = ANY($6::bigint[]) AND ($7::boolean OR ($8::bigint > 0 AND (l.entity_out = $8 OR EXISTS (SELECT 1 FROM mench.entities o WHERE o.id = l.entity_out AND o.creator = $8))))))`;
     const args = [Number(social.TYPE.follow), hidden, imported, keepers, never, contacts, all, mine];
     const SHOWN = `l.entity_in, l.entity_out, l.intent_in, l.intent_out, coalesce(l.entity_in = ANY($3::bigint[]), false) AS imported, coalesce(l.entity_in = ANY($6::bigint[]), false) AS contact`;

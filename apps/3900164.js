@@ -77,12 +77,12 @@ const spaces = require('../spaces'), { ROLE } = spaces;      // which spaces a m
 const { PmsError } = require('./43017');
 const entities = require('../entities');                // an option by every name it was ever called
 const M = require('./3900164.pmsmodel');
-const sides = require('./3900164.both'), { LOOK } = require('./3900164.instep'), servers$ = require('./5707023.servers');
+const sides = require('./3900164.both'), Changes = require('./3900164.changes'), { marksIn, marksSaid } = Changes, { LOOK } = require('./3900164.instep'), servers$ = require('./5707023.servers');
 const crypto = require('crypto');
 const N = Number;
 const ID = require('../ids'), { INCLUDE, VOID, ENTITY, FOLLOW, NEXT, CHOOSE, MENTION } = ID;
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
-const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests', 'ConnectorApproved', 'ConnectorDeclined', 'Workspaces', 'PMSCallsWaiting', 'PMSProofs', 'AppServers'];
+const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSChangedFrom', 'PMSHoldsInstead', 'PMSSaidOfAChange', 'PMSWhyChanged', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests', 'ConnectorApproved', 'ConnectorDeclined', 'Workspaces', 'PMSCallsWaiting', 'PMSProofs', 'AppServers'];
 const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');      // a name a PMS goes by, brought to its letters: how a pricing tool's word for a PMS meets the ledger's
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const PLAIN = /(id|username|domain|scope)$/;                 // a field born with such a handle is typed in the open (an account's number, a sign-in name, an address); every other one as a password. All are kept alike, as private values
@@ -116,8 +116,6 @@ const fitsPms = (f, name, v) => {
   if (f.is === 'date') return /^\d{4}-(0\d|1[0-2])-([0-2]\d|3[01])/.test(v) ? '' : Sx('SayIsADaySuchAs202701315c8t', "{} is a day, such as 2027-01-31", name);
   return v.length > 4000 ? Sx('SayIs4000CharactersAtMost5400', "{} is 4,000 characters at most", name) : '';
 };
-// which entities come to a list and which go, said "+@123 -@456": id → true or false, the later one where two are said of one
-const marksIn = v => new Map([...String(v || '').matchAll(/([+-])@(\d+)/g)].map(m => [N(m[2]), m[1] === '+'])), marksSaid = m => [...m].map(([id, comes]) => (comes ? '+' : '-') + '@' + id).join(' ');
 /* What a change of one thing comes to: { set, from }, with nothing in them where there is none to send, and `nos`, [{ field, no }], what does not fit and why. `can`: what may be changed of it (writable); `was`:
    field → what its connection holds, of a list the entities on it; `olds`: the changes of it that still wait, were refused or ask, the oldest first. This one takes them in (`takes`): it says again what they set
    and it does not, and what was there before them. list = [{ field: a field's id, name, to }] */
@@ -1950,17 +1948,17 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
 
   /* ---------- both ways ----------
      Mench to the PMS. A value changed here on something a connection keeps is written on the chain first, as its member's:
-     a link from @PMSChanges to the thing, its number 1 (waiting), its value a private value: which
-     connection, what is set, what was there. It is sent to the PMS in the same moment; the PMS is read again, and the
-     ledger takes what it holds through the path an import takes. Then the waiting link is voided and one with the number
-     2 (taken) says what changed. A PMS that does not answer leaves it waiting, to be sent again when a run of the
-     connection ends, when a loop names the connection, and every few minutes; one that refuses it leaves it as 3 (not
-     taken) with what the PMS said. Sent by a member signed in on the site who made the connection, never through a key.
+     a link from @PMSChanges to the thing for each value, which says that it waits, through which connection, what it is to
+     be, and beside it what it was (apps/3900164.changes.js). It is sent to the PMS in the same moment; the PMS is read again,
+     and the ledger takes what it holds through the path an import takes. Then it says that it was taken. A PMS that does not
+     answer leaves it waiting, to be sent again when a run of the connection ends, when a loop names the connection, and every
+     few minutes; one that refuses it leaves it as not taken, with what the PMS said. Sent by a member signed in on the site who
+     made the connection, never through a key.
      The PMS to Mench. Its member switches live updates on: the PMS is given an address of this connection's own to call,
      and the key it signs its calls with is kept on the connection, a private value, under @LiveUpdates. A call that is signed
      right is answered at once; the record it names is then read from the PMS and written as an import writes it, so a
      call that comes twice, or late, changes nothing. A loop that names the connection still reads everything again. */
-  const { CH } = sides;
+  const changes = Changes({ engine });
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   /* what a connection's adapter can change of a kind at its PMS: { field id → { key, is, must } }. Of the custom fields it has, each is a key of its own (@ and the number of its entity); of its tags and of
      its amenities there is one, the list they stand on, whose change says which come and which go (`marks`) */
@@ -1972,18 +1970,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     if (as === 'field') return new Map((await engine.fieldsHeld(conn.id, born)).map(f => [f.entity, { key: '@' + f.entity, is: f.type === 'decimal' ? 'number' : f.type === 'date' ? 'date' : 'words' }]));
     return new Map((as === 'option' ? [[E.choice.get(choice), { key: born, is: 'marks' }]] : w.fields.map(f => [E.field.get(f.key), f])).filter(([id]) => id));
   }
-  // The changes of a connection that wait or were not taken, oldest first, opened: [{ link, obj, by, state, c, set, from, n, e, s }].
-  // Of one thing when `objId` is given. A change belongs to the connection its value names.
-  async function changesOf(at, connId, objId = 0, states = [CH.waiting, CH.refused, CH.asks], most = 500) {
-    if (!at.pmschanges) return [];
-    const rows = await q(`SELECT l.id, l.entity_out AS obj, l.creator, l.num, l.value FROM mench.links l WHERE l.entity_in = $1 AND l.num = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')}
-      AND ${objId ? 'l.entity_out = $4' : 'EXISTS (SELECT 1 FROM mench.links p WHERE p.entity_in = $4 AND p.entity_out = l.entity_out AND p.creator = $4 AND p.type = $3 AND ' + LIVE('p') + ')'} ORDER BY l.id LIMIT ${N(most)}`, [at.pmschanges, states, INCLUDE, objId ? N(objId) : connId]);
-    if (!rows.length) return [];
-    const out = [];
-    for (const r of rows) { let j = null; try { j = JSON.parse(r.value); } catch (e) { j = null; }
-      if (j && N(j.c) === connId) out.push({ ...j, link: N(r.id), obj: N(r.obj), by: N(r.creator), state: N(r.num) === CH.refused ? 'refused' : N(r.num) === CH.asks ? 'asks' : 'waiting' }); }
-    return out;
-  }
+  // The changes of a connection that wait, were not taken or ask which value stands, the oldest first; of one thing when `objId` is given
+  const changesOf = (at, connId, objId = 0, states = Changes.OPEN) => changes.open(q, at, { obj: objId, conn: connId, states });
   // The connection of this member through which a thing is changed, and what may be changed of it. `part`: a part of the record's kind that the change is of (its licenses, its custom fields, its tags), sent and read back as that part
   async function changer(me, objId, part) {
     if (!me || me.viaKey) throw new Refuse(Sx('SayWhatAPMSKeepsIsChangedByAMemberSignedInOnThe0e6q', "What {a PMS} keeps is changed by {a member} signed in on the {site}, not through a key"));
@@ -2002,12 +1990,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const { on } = await engine.optionsHeld(conn.id, M.KINDS[born].choice, objIds); return new Map(objIds.map(id => [id, new Map([[list[0], on.get(N(id)) || new Set()]])]));
   }
   const isOf = (o, whole, born) => (o.k || '') === (born === whole ? '' : born);
-  async function rewritten(run, own, me, at, conn, whole, born, objId, { set, from, takes }) {
-    for (const old of takes) await add(run, own, me.id, VOID, { voids: old.link });
-    if (!Object.keys(set).length) return takes.length;
-    await add(run, own, me.id, INCLUDE, { entity_in: at.pmschanges, entity_out: N(objId), num: CH.waiting, value: (JSON.stringify({ c: conn.id, set, from, n: 0, ...(born !== whole ? { k: born } : {}) })) });
-    return takes.length + 1;
-  }
+  // what a member's change of one thing comes to on the ledger, for changes.put: what waits from now on, in the place of what waited before
+  const waiting$ = (conn, whole, born, objId, { set, from, takes }) => ({ now: { c: conn.id, obj: N(objId), state: 'waiting', set, from, ...(born !== whole ? { k: born } : {}) }, was: takes });
   // sent in a moment, once what was written stands; and a task that asked which of two values stands is finished where this change says it
   function soon(conn, own, me, takes) {
     const answered = takes.filter(o => o.state === 'asks' && o.t).map(o => o.t);
@@ -2021,7 +2005,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const olds = (await changesOf(at, conn.id, objId)).filter(o => isOf(o, whole, born)), to = merged(can, (await holdsNow(conn, can, born, [N(objId)])).get(N(objId)) || new Map(), olds, some);
     if (to.nos.length) throw new Say(to.nos[0].no);
     if (!sends(me.id, HOUR.changes)) throw tooMany();
-    const chains = await rewritten(run, own, me, at, conn, whole, born, objId, to);
+    const chains = await changes.put(run, own, me.id, at, [waiting$(conn, whole, born, objId, to)]);
     soon(conn, own, me, to.takes);
     log('[pms] member ' + me.id + ' changed ' + Object.keys(to.set).length + ' fields of one ' + born + ' of connection ' + conn.id + ': written, waiting to be sent');
     return chains;
@@ -2032,11 +2016,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const objIds = [...things.keys()].map(N); if (!objIds.length) return [];
     const { at, conn, can, whole, born } = await changer(me, objIds[0], part), held = new Set((await mench.links(q, { entity_in: (await engine.ids()).kind.get(whole), entity_out: objIds, creator: conn.id, type: INCLUDE, num: mench.SOME, alone: true }, 'DISTINCT l.entity_out AS id')).map(r => N(r.id)));
     if (objIds.some(id => !held.has(id))) throw new Say(Sx('SayOnlyTheMemberWhoMadeItsConnectionChangesThis', "Only the {member} who made its {connection} changes this"));
-    const olds = (await changesOf(at, conn.id, 0, undefined, 5000)).filter(o => isOf(o, whole, born)), was = await holdsNow(conn, can, born, objIds), own = { id: conn.site };
+    const olds = (await changesOf(at, conn.id)).filter(o => isOf(o, whole, born)), was = await holdsNow(conn, can, born, objIds), own = { id: conn.site };
     const all = objIds.map(id => ({ id, ...merged(can, was.get(id) || new Map(), olds.filter(o => o.obj === id), things.get(id)) })), work = all.filter(x => x.takes.length || Object.keys(x.set).length);
     if (dry || all.some(x => x.nos.length)) return all;
     if (!sends(me.id, HOUR.changes, work.length)) throw tooMany();
-    for (let i = 0; i < work.length; i += 50) await write(async run => { for (const x of work.slice(i, i + 50)) await rewritten(run, own, me, at, conn, whole, born, x.id, x); });
+    for (let i = 0; i < work.length; i += 50) await write(run => changes.put(run, own, me.id, at, work.slice(i, i + 50).map(x => waiting$(conn, whole, born, x.id, x))));
     soon(conn, own, me, work.flatMap(x => x.takes));
     log('[pms] member ' + me.id + ' changed ' + all.filter(x => Object.keys(x.set).length).length + ' ' + born + ' of connection ' + conn.id + ' at once: written, waiting to be sent');
     return all;
@@ -2203,11 +2187,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     }
     return out;
   }
-  // what waits to be sent through a connection, what its PMS did not take, and what asks which of two values stands: [{ link, obj, by, part, set, state, error, task }]
-  const waitsOf = async connId => (await changesOf(await ids(), N(connId), 0, undefined, 5000)).map(o => ({ link: o.link, obj: o.obj, by: o.by, part: o.k || '', set: o.set || {}, state: o.state, error: o.e || '', task: o.t || '' }));
+  // what waits to be sent through a connection, what its PMS did not take, and what asks which of two values stands: [{ links, obj, by, part, set, state, error, task }]
+  const waitsOf = async connId => (await changesOf(await ids(), N(connId))).map(o => ({ links: o.links, obj: o.obj, by: o.by, part: o.k || '', set: o.set || {}, state: o.state, error: o.e || '', task: o.t || '' }));
   // What the PMS did not take is let go, and what it holds stands: the refused changes a member made of these things
   async function letGo(site, me, connId, objIds) {
-    const want = new Set(objIds.map(N)), gone = (await waitsOf(connId)).filter(o => o.state === 'refused' && o.by === N(me.id) && want.has(o.obj)).map(o => o.link); if (gone.length) await write(run => mench.takeBack(run, site.id, me.id, gone));
+    const want = new Set(objIds.map(N)), gone = (await waitsOf(connId)).filter(o => o.state === 'refused' && o.by === N(me.id) && want.has(o.obj)); if (gone.length) await write(run => mench.takeBack(run, site.id, me.id, gone.flatMap(o => o.links)));
     return gone.length;
   }
   /* Send what waits for a connection. What the PMS holds is asked first (both sides, below), each change is sent, the PMS is read again, and the ledger given what it holds. Several are taken together, since a
@@ -2220,11 +2204,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const out = { sent: 0, waiting: 0, refused: 0 };
     try {
       const at = await ids(); if (!at.pmschanges || !at.pmsconnections) return out;
-      const list = (await changesOf(at, connId, 0, [CH.waiting])); if (!list.length) return out;
+      const list = await changesOf(at, connId, 0, ['waiting']); if (!list.length) return out;
       tried.set(connId, now());
       const conn = await connById(at, connId); if (!conn || !conn.pms || !conn.pms.adapter || !conn.company) return out;
       const own = { id: conn.site }, { kinds } = await lastKinds(at, conn), perms = await permsOf(at, conn), writes = conn.pms.adapter.writes || {}, name = '@' + conn.pms.handle;
-      const rewrite = async (ch, by, num, more) => write(async run => { await add(run, own, by, VOID, { voids: ch.link }); await add(run, own, by, INCLUDE, { entity_in: at.pmschanges, entity_out: ch.obj, num, value: (JSON.stringify(more)) }); });
+      const stands = (ch, state, more = {}) => ({ now: { c: connId, obj: ch.obj, ...(ch.k ? { k: ch.k } : {}), set: ch.set, from: ch.from, state, ...more }, was: [ch] }), rewrite = (ch, state, more) => write(run => changes.put(run, own, ch.by, at, [stands(ch, state, more)], { still: true }));      // how one stands from now on, unless its member changed it anew meanwhile
       let client = null, ctx = null;
       /* What the PMS holds of some of them right now, as an import brings it in: change → { raw, rec }, null where it gives none, and nothing for one it could not be asked of. `custom`: with the custom fields,
          which take a question for each record */
@@ -2241,25 +2225,25 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       for (let i = 0; i < list.length; i += TOGETHER) {
         const ready = [];
         for (const ch of list.slice(i, i + TOGETHER)) {
-          const me = { id: ch.by }, part = ch.k && M.KINDS[ch.k] && (M.KINDS[ch.k].as === 'part' || (writes[ch.k] || {}).on) ? ch.k : '', born = part || await engine.bornOf(ch.obj), w = born && writes[born], base = { c: connId, set: ch.set, from: ch.from, n: N(ch.n) || 0, ...(ch.k ? { k: ch.k } : {}) };
-          if (ch.by !== conn.creator || !w || !(await allowed(me, at))) { await rewrite(ch, ch.by, CH.refused, { ...base, e: Sx('SayOnlyTheMemberWhoMadeTheConnectionChangesThis', "Only the {member} who made the {connection} changes this") }); out.refused++; continue; }
+          const me = { id: ch.by }, part = ch.k && M.KINDS[ch.k] && (M.KINDS[ch.k].as === 'part' || (writes[ch.k] || {}).on) ? ch.k : '', born = part || await engine.bornOf(ch.obj), w = born && writes[born];
+          if (ch.by !== conn.creator || !w || !(await allowed(me, at))) { await rewrite(ch, 'refused', { e: Sx('SayOnlyTheMemberWhoMadeTheConnectionChangesThis', "Only the {member} who made the {connection} changes this") }); out.refused++; continue; }
           if (perms.size && (perms.get(born) || {}).perm !== 'write') { out.waiting++; continue; }      // given to read and no more since the change was made: it waits, and is not sent
           const back = w.on || born, id = await engine.pmsIdOf(connId, w.on || (M.KINDS[born] && M.KINDS[born].of) || born, ch.obj);
-          if (!id) { await rewrite(ch, ch.by, CH.refused, { ...base, e: Sx('SayTheConnectionNoLongerKeepsThis', "The {connection} no longer keeps this") }); out.refused++; continue; }
-          ready.push({ ch, me, born, w, base, back, id: String(id), fields: M.KINDS[born].as === 'field' });
+          if (!id) { await rewrite(ch, 'refused', { e: Sx('SayTheConnectionNoLongerKeepsThis', "The {connection} no longer keeps this") }); out.refused++; continue; }
+          ready.push({ ch, me, born, w, back, id: String(id), fields: M.KINDS[born].as === 'field' });
         }
         if (!ready.length) continue;
         if (!client) try { client = await clientOf(own, { id: conn.creator }, at, conn); ctx = await ctxOf(conn, client, kinds); } catch (e) { client = null; out.waiting += ready.length; continue; }
         const held = new Map([...await readNow(ready.filter(x => !x.fields), false), ...await readNow(ready.filter(x => x.fields), true)]), mine = new Map((ready.some(x => x.fields) ? await engine.fieldsHeld(connId, ready.find(x => x.fields).born) : []).map(f => [String(f.id), '@' + f.entity])), went = [];
         for (const x of ready) {
-          const { ch, born, w, base, id } = x, is = held.get(x);
+          const { ch, born, w, id } = x, is = held.get(x);
           if (w.read && is === undefined) { out.waiting++; continue; }
           // both sides: what the PMS holds in these fields right now. One somebody changed there since it was changed here is not written
           // over: nothing is sent, the ledger takes theirs, and whoever changed it here says which of the two stands (apps/3900164.both.js). What comes to a list or goes from it takes nothing of anybody's away
           const both = !is || marksIn(ch.set[born]).size ? {} : sides.elsewhere(ch, x.fields ? Object.fromEntries((is.rec.custom || []).map(v => [mine.get(String(v.id)), v.value])) : is.rec.fields);
           if (Object.keys(both).length) {
             const said = await calledOf(Object.keys(both)), t = await both$.ask(conn, ch, both, k => said.get(k) || k).catch(e => { log('[pms] who changed one ' + born + ' of connection ' + connId + ' on both sides was not asked: ' + String(e && e.message).slice(0, 160)); return ''; });
-            await rewrite(ch, ch.by, CH.asks, { ...base, both, ...(t ? { t } : {}) }); out.asks = (out.asks || 0) + 1;
+            await rewrite(ch, 'asks', { both, t }); out.asks = (out.asks || 0) + 1;
             const whole = kinds.length ? (await readNow([x], true)).get(x) : null; if (whole) await writeOne(at, conn, x.me, x.back, [whole.rec], kinds).catch(() => null);
             log('[pms] ' + Object.keys(both).length + ' fields of one ' + born + ' of connection ' + connId + ' were changed at ' + name + ' too: nothing is sent, and member ' + ch.by + ' is asked which stands' + (t ? ' (#' + t + ')' : ''));
             continue;
@@ -2268,8 +2252,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
           catch (e) {
             if (!(e instanceof PmsError)) throw e;
             const gone = e.status >= 400 && e.status < 500 && e.status !== 429 && e.status !== 401 && e.status !== 408, why = (e.said || e.message || '').slice(0, 200);
-            if (gone) { await rewrite(ch, ch.by, CH.refused, { ...base, n: base.n + 1, e: why }); out.refused++; log('[pms] a change of one ' + born + ' was not taken by ' + name + ' through connection ' + connId + ' (' + (e.status || e.kind) + ')'); }
-            else { if (why !== (ch.e || '')) await rewrite(ch, ch.by, CH.waiting, { ...base, n: base.n + 1, e: why }); out.waiting++; }      // the same trouble again is not written again
+            if (gone) { await rewrite(ch, 'refused', { e: why }); out.refused++; log('[pms] a change of one ' + born + ' was not taken by ' + name + ' through connection ' + connId + ' (' + (e.status || e.kind) + ')'); }
+            else { if (why !== (ch.e || '')) await rewrite(ch, 'waiting', { e: why }); out.waiting++; }      // the same trouble again is not written again
           }
         }
         if (!went.length) continue;
@@ -2279,12 +2263,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
         for (const back of new Set(went.map(x => x.back))) {
           const of = went.filter(x => x.back === back), recs = [...new Map(of.filter(x => now$.get(x)).map(x => [x.id, now$.get(x).rec])).values()]; let res = null;
           if (recs.length) try { res = await writeOne(at, conn, of[0].me, back, recs, kinds); } catch (e) { if (!(e instanceof PmsError) && !(e instanceof Say)) throw e; }
-          for (const { ch, born, base } of of.filter(x => !res || !now$.get(x))) { if (!ch.s || (later && ch.e)) await rewrite(ch, ch.by, CH.waiting, { ...base, s: now() }); out.waiting++; }      // taken by the PMS, not read back yet: tried again
+          for (const { ch } of of.filter(x => !res || !now$.get(x))) { if (!ch.s || (later && ch.e)) await rewrite(ch, 'waiting', { s: true }); out.waiting++; }      // taken by the PMS, not read back yet: tried again
           const done = res ? of.filter(x => now$.get(x)) : []; if (!done.length) continue;
-          const lines = await Promise.all(done.map(x => changeSaid(x.born, x.ch.set, x.ch.from)));
-          await write(async run => { for (const [k, { ch }] of done.entries()) { await add(run, own, ch.by, VOID, { voids: ch.link }); await add(run, own, ch.by, INCLUDE, { entity_in: at.pmschanges, entity_out: ch.obj, num: CH.taken, value: (lines[k].join('\n')) }); } });
+          const said = await write(run => changes.put(run, own, conn.creator, at, done.map(({ ch }) => stands(ch, 'taken')), { still: true }));
           out.sent += done.length; moved();
-          log('[pms] ' + (done.length === 1 ? 'a change of ' + Object.keys(done[0].ch.set).length + ' fields of one ' + done[0].born : done.length + ' changes') + ' by member ' + done[0].ch.by + (done.length === 1 ? ' was' : ' were') + ' taken by ' + name + ' through connection ' + connId + ' and read back: ' + (res.chains + 2 * done.length) + ' chains');
+          log('[pms] ' + (done.length === 1 ? 'a change of ' + Object.keys(done[0].ch.set).length + ' fields of one ' + done[0].born : done.length + ' changes') + ' by member ' + done[0].ch.by + (done.length === 1 ? ' was' : ' were') + ' taken by ' + name + ' through connection ' + connId + ' and read back: ' + (res.chains + said) + ' chains');
         }
       }
       moved();
@@ -2299,24 +2282,26 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   }
   // what the fields of a change are called: its keys → their names
   async function calledOf(keys) { const E = await engine.ids(), at = k => k[0] === '@' ? N(k.slice(1)) : N(E.field.get(k) || E.choice.get((M.KINDS[k] || {}).choice)), said = await entitiesSaid(keys.map(at).filter(Boolean)); return new Map(keys.map(k => [k, (said.get(at(k)) || {}).name || k])); }
-  // What a change says, a line for each field: "Title: this → that", "Tags: +this, −that"
-  async function changeSaid(born, set, from = {}) {
-    const called = await calledOf(Object.keys(set)), marks = marksIn(set[born]), said = await entitiesSaid([...marks.keys()]);
-    return Object.keys(set).map(k => called.get(k) + ': ' + (k === born && marks.size ? [...marks].map(([id, comes]) => (comes ? '+' : '−') + ((said.get(id) || {}).name || '@' + id)).join(', ') : (String((from || {})[k] || '').slice(0, 300) || 'nothing') + ' → ' + (String(set[k]).slice(0, 300) || 'nothing')));
-  }
   // A field changed on both sides: who changed it here is asked which of the two stands, and their choice is followed (apps/3900164.both.js)
-  const both$ = sides({ q, write, add: (...a) => add(...a), engine, entitiesSaid: list => entitiesSaid(list), task, moved, log, send: connId => { const t = setTimeout(() => { sendWaiting(connId).catch(() => {}); }, 300); if (t.unref) t.unref(); } });
+  const both$ = sides({ q, write, changes, engine, entitiesSaid: list => entitiesSaid(list), task, moved, log, send: connId => { const t = setTimeout(() => { sendWaiting(connId).catch(() => {}); }, 300); if (t.unref) t.unref(); } });
   const whichStands = async (site, me, intent) => both$.decide(await ids(), connById, site, me, intent);
-  // What a member changed at an app from here in one go, taken by it already (a booking given other nights, apps/3900264.change.js): what it was, what it is and why, as the member; and what was changed so before
-  const changedTo = async (way, me, objId, lines) => { const at = await ids(); if (!at.pmschanges) return 0; const id = await write(run => add(run, { id: way.site }, me.id, INCLUDE, { entity_in: at.pmschanges, entity_out: N(objId), num: CH.taken, value: lines.join('\n') })); moved(); return id; };
+  /* What a member changed at an app from here in one go, taken by it already (a booking given other nights, apps/3900264.change.js), as the member: { facts: [{ field: the model's word for it, '' where it has
+     none, name, from, to }], words: [what else there is to say], why } */
+  const goes = (name, from, to) => name + ': ' + (from ? from + ' → ' : '') + (to || Sx('SayNothing4bon', "nothing"));
+  async function changedTo(way, me, objId, { facts = [], words = [], why = '' }) {
+    const at = await ids(), E = await engine.ids(), set = {}, from = {}, rest = []; if (!at.pmschanges) return 0;
+    for (const f of [...facts, ...(why ? [{ field: at.pmswhychanged ? '@' + at.pmswhychanged : '', name: Sx('SayWhy', "Why"), from: '', to: why }] : [])]) if (f.field && Changes.fieldId(E, f.field)) { set[f.field] = f.to; from[f.field] = f.from; } else rest.push(goes(f.name, f.from, f.to));
+    const n = await write(run => changes.put(run, { id: way.site }, me.id, at, [{ now: { c: way.id, obj: N(objId), state: 'taken', set, from, words: [...rest, ...words] } }])); moved(); return n;
+  }
+  // and what was changed so before, the newest first: [{ id, at, by, lines: "Title: this → that" }]
   async function changed$(objId, most = 8) {
-    const at = await ids(), rows = at.pmschanges ? await mench.links(q, { with: { u: 'creator' }, entity_in: at.pmschanges, entity_out: N(objId), num: CH.taken, type: INCLUDE, alone: true }, 'l.id, l.value, u.handle, u.name, (SELECT bc.time FROM mench.chains bc WHERE bc.id = l.id) AS at', 'l.id DESC', most) : [];
-    return rows.map(r => ({ id: N(r.id), at: r.at, by: { handle: r.handle, name: r.name || r.handle }, lines: String(r.value || '').split('\n').slice(0, 12) }));
+    const list = await changes.before(q, await ids(), objId, most), names = await entitiesSaid(list.flatMap(x => x.lines.map(l => l.field))), called = id => (names.get(id) || {}).name || '@' + id;
+    return list.map(x => ({ ...x, lines: x.lines.slice(0, 12).map(l => (!l.field ? l.words : l.mark ? (l.mark === 'comes' ? '+' : '−') + called(l.field) : goes(called(l.field), l.from, l.words))) }));
   }
   // What waits for any connection is sent again: asked by the clock, at most once in ten minutes for a connection.
   async function sendAllWaiting() {
     const at = await ids(); if (!at.pmschanges || !at.pmsconnections) return 0;
-    if (!(await mench.links(q, { entity_in: at.pmschanges, num: CH.waiting, type: INCLUDE, alone: true }, '1', '', 1)).length) return 0;
+    if (!(await mench.links(q, { entity_in: at.pmschanges, type: INCLUDE, alone: true, if: Changes.STATE.at('l.value', 'waiting', 'sent') }, '1', '', 1)).length) return 0;
     let n = 0;
     for (const r of await mench.links(q, { entity_in: at.pmsconnections, type: INCLUDE, alone: true }, 'l.entity_out AS id', 'l.entity_out')) {
       if (now() - (tried.get(N(r.id)) || 0) < 600000) continue;

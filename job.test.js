@@ -1,4 +1,5 @@
 'use strict';
+const { SAID } = require('./tally');      // what stands beside whoever asked
 // A job (job.js): what it may cost and how it stands, and, on a real ledger, its plan, its steps one after the other, a stop, a word on the way, the limit and a server that stops
 const test = require('node:test'), assert = require('node:assert');
 const J = require('./job');
@@ -23,7 +24,7 @@ async function whole(url) {
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); await q(fs.readFileSync(path.join(__dirname, 'db/schema.sql'), 'utf8')); require('./born').forget(); require('./skills').stub();
     for (const h of ['Me', 'Else', 'Astra', 'AIJob', 'WorkflowRun', 'AtWorkStatesWaitsForYou', 'AtWorkStatesUnderWay', 'AtWorkStatesDone', 'Cancelled', 'FailedAnswer', 'StepToTake', 'OpenQuestion', 'USD', 'AICostUSD']) await entity(h);
-    const ASK = 'asked, with their own key', me = { id: U.Me, handle: 'Me' }, site = { id: 1 }, tail = cost => '\n@' + U.Me + ' ' + ASK + '\n@' + U.AICostUSD + ' ' + cost, asked = [], told = []; let fails = '', halted = false, hold = null;
+    const ASK = SAID.asked, me = { id: U.Me, handle: 'Me' }, site = { id: 1 }, tail = cost => '\n@' + U.Me + ' ' + ASK + '\n@' + U.AICostUSD + ' ' + cost, asked = [], told = []; let fails = '', halted = false, hold = null;
     const plan = async (tag, steps) => { await intent('Ask' + tag, 'Find me cleaners\n@' + U.AIJob, U.Me); await intent(tag, 'A list of cleaners\n@' + U.AIJob + ' answered this way' + tail(0.1), U.Astra, { to: [P['Ask' + tag]] });
       for (const s of steps) await intent(tag + s, 'Do ' + s + '\n@' + U.StepToTake + '\n@' + U.Me + ' ' + ASK, U.Astra, { up: P[tag] }); await intent(tag + 'Why', 'How much may it cost?\n@' + U.OpenQuestion, U.Astra, { up: P[tag] }); return P[tag]; };
     const answer = async (s, m, row, app, h, { via }) => { asked.push({ on: row.hashtag, said: via.teamSaid, part: via.part, left: Math.round(via.left * 100) / 100 }); if (hold) await hold; if (fails === row.hashtag) return null;

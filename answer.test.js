@@ -1,4 +1,5 @@
 'use strict';
+const { SAID } = require('./tally');      // what stands beside whoever asked
 // The one standard for an AI model's answer (answer.js): what a model wrote, read whole, broken or cut off, and what an intent says of itself
 const test = require('node:test'), assert = require('node:assert');
 const answer = require('./answer');
@@ -73,13 +74,13 @@ test('a kind is found by its name as the ledger has it today, and by a word only
 });
 
 test('an intent says its kind and what it names by the lines that follow its words, written and read back', () => {
-  const kinds = new Set(KINDS.map(k => k.id)), o = { quiet: new Set([9]), says: new Set(['asked, with their own key']) };
+  const kinds = new Set(KINDS.map(k => k.id)), o = { quiet: new Set([9]), says: new Set(['' + SAID.asked]) };
   assert.strictEqual(answer.linesOf(KINDS[0], [{ handle: 'Google', name: 'Google', says: 'its own chips' }, { handle: '', name: 'Ana Diaz', says: 'has led it' }, { name: 'Nobody' }]), '@Decision\n@Google its own chips\n- Ana Diaz: has led it\n- Nobody');
   assert.strictEqual(answer.linesOf(null, []), '');
   assert.deepStrictEqual(answer.partsOf('Bet on Google\nWhy.\n@100\n@7 its own chips\n- Ana Diaz: has led it: well\n@8\n+#5\n#6\n@9 asked\n@12 no', kinds, o), { kind: 100, about: null, named: [{ id: 7, name: '', says: 'its own chips' }, { id: 0, name: 'Ana Diaz', says: 'has led it: well' }, { id: 8, name: '', says: '' }], bare: false });
-  assert.deepStrictEqual(answer.partsOf('It makes its own chips.\n@102\n@7\n@3 asked, with their own key\n@9 1200', kinds, o), { kind: 102, about: { id: 7, name: '', says: '' }, named: [{ id: 7, name: '', says: '' }], bare: true }, 'who asked is not what it is about');
+  assert.deepStrictEqual(answer.partsOf('It makes its own chips.\n@102\n@7\n@3 ' + SAID.asked + '\n@9 1200', kinds, o), { kind: 102, about: { id: 7, name: '', says: '' }, named: [{ id: 7, name: '', says: '' }], bare: true }, 'who asked is not what it is about');
   assert.deepStrictEqual(answer.partsOf('A question\n@106', kinds), { kind: 106, about: null, named: [], bare: true });
-  const bare = t => answer.partsOf(t, kinds, o).bare; assert.deepStrictEqual([bare('T\nand why\n@102\n@7'), bare('T\n;@3\n@102\n@7\n_@3 asked, with their own key\n;@3'), bare('T\n@102\n@7\n#5'), bare('T\n@102\n@7\n\nmore')], [false, true, false, false], 'whether it says anything more than its title');
+  const bare = t => answer.partsOf(t, kinds, o).bare; assert.deepStrictEqual([bare('T\nand why\n@102\n@7'), bare('T\n;@3\n@102\n@7\n_@3 ' + SAID.asked + '\n;@3'), bare('T\n@102\n@7\n#5'), bare('T\n@102\n@7\n\nmore')], [false, true, false, false], 'whether it says anything more than its title');
   assert.strictEqual(answer.partsOf('No kind\n@7 says something\n@100 with words after it', kinds), null, 'a kind named in passing says nothing of the intent');
   assert.strictEqual(answer.partsOf('@100', kinds), null, 'nor does one that is the title');
 });

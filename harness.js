@@ -298,10 +298,9 @@ const WHY = require('./named')({ ...require('./menus').births('AIAnswerTroubles'
 /* What a @FailedAnswer link says, in its value: what stopped it, the model ("-" for none), and, where its service had begun, what that took: the tokens read, the tokens
    written, and what they cost in US dollars ("-" where the ledger has no price for that model). `took`: { input, output, cost }. */
 const stopSays = (model, kind, took = null) => WHY.say(WHY.keys().includes(kind) ? kind : 'error', String(model || '').replace(/\s+/g, '').slice(0, 120) || '-', ...(took ? [Math.round(Number(took.input) || 0), Math.round(Number(took.output) || 0), took.cost === null || took.cost === undefined ? '-' : Math.round(took.cost * 1e6) / 1e6] : []));
-const stopRead = value => { const v = String(value || '').trim(), why = WHY.of(v), m = why ? /^\S+(?: (\S+))?(?: (\d+) (\d+) ([\d.]+|-))?$/.exec(v) || [] : wasStop$(v);
-  return { model: m[1] && m[1] !== '-' ? m[1] : '', why: why || m[5] || '', took: m[2] === undefined ? null : { input: Number(m[2]), output: Number(m[3]), cost: m[4] === '-' ? null : Number(m[4]) } }; };
-const stopModel = col => `(CASE WHEN left(${col}, 1) = '@' THEN split_part(${col}, ' ', 2) ELSE split_part(${col}, ' ', 1) END)`;      // the model alone, as SQL
-const wasStop$ = v => { const m = /^(?:(.*) )?(\S+) (\d+) (\d+) ([\d.]+|-)$/.exec(v) || /^(?:(.*) )?(\S*)$/.exec(v) || []; return [v, m[1], m[3], m[4], m[5], m[2]]; };      // (as it was said before)
+const stopRead = value => { const v = String(value || '').trim(), m = /^\S+(?: (\S+))?(?: (\d+) (\d+) ([\d.]+|-))?$/.exec(v) || [];
+  return { model: m[1] && m[1] !== '-' ? m[1] : '', why: WHY.of(v), took: m[2] === undefined ? null : { input: Number(m[2]), output: Number(m[3]), cost: m[4] === '-' ? null : Number(m[4]) } }; };
+const stopModel = col => `split_part(${col}, ' ', 2)`;      // the model alone, as SQL
 // The most models one intent is answered by (@AIMaxModels): the best scored among those asked, in the order they were asked
 // among equals; one with no score after every one that has one. `scoreOf(item)` is a number or null.
 const most = (list, n, scoreOf) => { const cap = Math.floor(Number(n)); if (!(cap >= 1) || list.length <= cap) return { kept: list, left: [] };

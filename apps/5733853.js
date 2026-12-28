@@ -20,8 +20,10 @@
 //                      that intent drawn as a page, with what the company and Genie wrote to stand beside their names
 //                      (@BillingDetails), and what was paid
 //   a charge           tries the default card, then each backup, until one is taken; each try is sent once (Stripe keeps
-//                      the key) and puts the invoice on the list @BillingPayment: paid or failed, how much, on
-//                      which card. Before one is made Stripe is asked whether that invoice was paid already, should an answer
+//                      the key) and puts the invoice on the list @BillingPayment, whose value says what came of it (@BillingPaymentPaid
+//                      or @BillingPaymentRefused), and right after it on a list for each thing there is to say of that try: the card
+//                      (@BillingPaymentCard), its number at Stripe (@BillingPaymentAtStripe), or why it was refused (@BillingPaymentSaid). How
+//                      much it was is what the invoice says. Before one is made Stripe is asked whether that invoice was paid already, should an answer
 //                      have been lost on its way
 //   when               a member of the company presses Pay now; or by itself, as soon as the invoice is made (due), for a
 //                      company that turned automatic billing on (@AutomaticBilling), once whoever manages the billing
@@ -37,11 +39,11 @@ const Sx = require('../say');
 const B = require('./5733853.billing'), drawn = require('./5733853.pdf');
 const MAY = require('../numbers')({ details: 'CharactersOfBillingDetails', again: 'DaysUntilChargedAgain' });
 const born = require('../born'), { may, refused } = require('../rights');
-const zones = require('../zones');
+const zones = require('../zones'), CAME = require('../named')({ paid: 'BillingPaymentPaid', failed: 'BillingPaymentRefused' });      // CAME: what came of a try to charge
 
 module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log = () => {}, moved = () => {}, now = Date.now }) => {
   const { Say } = pub, N = Number;
-  const HANDLES = ['GenieBilling', 'BillingAccount', 'GenieAutoCharge', 'AutomaticBilling', 'BillingDetails', 'GenieInvoice', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'GenieCommissionRate'];
+  const HANDLES = ['GenieBilling', 'BillingAccount', 'GenieAutoCharge', 'AutomaticBilling', 'BillingDetails', 'GenieInvoice', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'BillingPaymentCard', 'BillingPaymentAtStripe', 'BillingPaymentSaid', 'GenieCommissionRate'], FACTS = { BillingPaymentCard: 'card', BillingPaymentAtStripe: 'pi', BillingPaymentSaid: 'said' };
   const ids = async () => { const got = await born.idsOf(q, HANDLES); const K = {}; for (const h of HANDLES) K[h] = N(got[h.toLowerCase()]) || 0; return K; };
   const add = async (run, site, by, type, slots) => await mench.write(run, site, by, type, { entity_in: slots.entity_in || null, entity_out: slots.entity_out || null, intent_in: slots.intent_in || null, num: slots.num, value: slots.value, voids: slots.voids || null });
   const write = async work => { const out = await together(pool, work);
@@ -82,11 +84,14 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
   async function invoicesOf(K, company) {
     if (!K.GenieInvoice) return [];
     const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: K.GenieInvoice, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = l.intent_in AND k.entity_in = :company AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { company } }, 'l.intent_in AS intent, l.value, p.hashtag, (SELECT c.time FROM mench.chains c WHERE c.id = l.intent_in) AS made', 'l.intent_in DESC');
-    const pays = rows.length ? await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: K.BillingPayment, intent_in: rows.map(r => r.intent) }, 'l.intent_in, l.value, c.time', 'l.id') : [];
+    // every try, in its order, with what stands right after it
+    const tries = new Map(), of = new Map([[K.BillingPayment, 'state'], ...Object.entries(FACTS).map(([h, k]) => [K[h], k])]);
+    for (const l of rows.length ? await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: [...of.keys()].filter(Boolean), intent_in: rows.map(r => r.intent) }, 'l.intent_in, l.entity_out, l.value, c.time', 'l.id') : []) {
+      const list = tries.get(N(l.intent_in)) || [], what = of.get(N(l.entity_out)); if (what === 'state') { list.push({ state: CAME.of(l.value), at: l.time }); tries.set(N(l.intent_in), list); } else if (list.length) list[list.length - 1][what] = String(l.value || ''); }
     return rows.map(r => {
-      const [month, currency, amount] = String(r.value || '').trim().split(/\s+/), mine = pays.filter(p => N(p.intent_in) === N(r.intent)).map(p => { let v = {}; try { v = JSON.parse(p.value || '{}'); } catch (e) { v = {}; } return { ...v, at: p.time }; });
+      const [month, currency, amount] = String(r.value || '').trim().split(/\s+/), mine = tries.get(N(r.intent)) || [];
       const paid = mine.find(x => x.state === 'paid'), last = mine[mine.length - 1];
-      return { intent: N(r.intent), tag: r.hashtag, month: month || '', currency: currency || '', amount: N(amount) || 0, made: r.made, state: paid ? 'paid' : last ? 'failed' : 'unpaid', paid: paid ? paid.at : null, card: paid ? paid.card : last ? last.card : '', said: !paid && last ? last.said || '' : '', tries: mine.length, last: last ? last.at : null };
+      return { intent: N(r.intent), tag: r.hashtag, month: month || '', currency: currency || '', amount: N(amount) || 0, made: r.made, state: paid ? 'paid' : last ? 'failed' : 'unpaid', paid: paid ? paid.at : null, card: (paid || last || {}).card || '', said: !paid && last ? last.said || '' : '', tries: mine.length, last: last ? last.at : null };
     });
   }
 
@@ -253,7 +258,8 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
     const list = [def, ...order.list, ...cards.map(k => k.id)].filter((x, i, a) => x && a.indexOf(x) === i && cards.some(k => k.id === x));
     if (!list.length) throw new Say(Sx('SayThisSpaceHasNoCardYet', "This {space} has no card yet"));
     const tries = (await mench.links(q, { type: LISTED, entity_out: K.BillingPayment, intent_in: inv.intent }, 'count(*)::int AS n'))[0].n;
-    const note = (state, k, extra) => write(run => add(run, site.id, by, LISTED, { entity_in: company, entity_out: K.BillingPayment, intent_in: inv.intent, value: JSON.stringify({ state, amount: inv.amount, currency: inv.currency, card: k ? (k.brand + ' ' + k.last4).trim() : '', ...extra }) }));
+    const note = (state, k, more = {}) => write(async run => { const say = (list, value) => add(run, site.id, by, LISTED, { entity_in: company, entity_out: list, intent_in: inv.intent, value }), facts = { card: k ? (k.brand + ' ' + k.last4).trim() : '', ...more };
+      await say(K.BillingPayment, CAME[state]); for (const [h, what] of Object.entries(FACTS)) if (K[h] && facts[what]) await say(K[h], facts[what]); });
     // paid already, and the answer was lost on its way: Stripe knows it, and nothing is charged a second time
     const before = await st.client.paymentOf(cus.id, String(inv.intent), Math.floor(Date.parse(inv.made) / 1000) - 86400);
     if (before) { const k = cards.find(x => x.id === String(before.payment_method || '')); await note('paid', k, { pi: String(before.id) }); log('[billing] invoice ' + inv.intent + ' had been paid already'); return { ok: true, paid: true, card: k }; }

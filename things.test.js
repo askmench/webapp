@@ -1,4 +1,5 @@
 'use strict';
+const { SAID } = require('./tally');      // what stands beside whoever asked
 // The entity behind a name (things.js). Run: node things.test.js
 // With a scratch PostgreSQL database named in MENCH_TEST_PG (e.g. "postgres:///mench_scratch") names are looked up and made on a real ledger; it is emptied.
 // What Mench is, in full: https://mench.com/about
@@ -56,7 +57,7 @@ async function whole(url) {
       assert.deepStrictEqual(short(await settle(['Google', 'Chatbot Arena'])), ['Alphabet', 'ArenaAI']);
     });
     await test('what a model made and no person has used is known by those who ask for the menu under @, whose lines come as a set', async () => {
-      const says = new Set(['asked, with their own key']), last = async () => (await q(`SELECT u.handle FROM mench.entities u WHERE ${await things.unused('u', says)}`)).map(u => u.handle);
+      const says = new Set([SAID.asked]), last = async () => (await q(`SELECT u.handle FROM mench.entities u WHERE ${await things.unused('u', says)}`)).map(u => u.handle);
       const [one] = await settle(['Fresh Kettle']); assert.ok((await last()).includes(one.handle)); await intent('Used', 'Canon'); await chain(31835, { ui: one.id, pi: P.Used }); assert.ok(!(await last()).includes(one.handle), 'an intent of a person names it');
     });
     await test('so many are made in an hour, and it is said', async () => { const list = await settle(Array.from({ length: T.MOST.hour + 5 }, (_, i) => 'Item ' + i + 'x').slice(0, 60)); assert.ok(!list.full); for (let i = 1; i < 3; i++) Object.assign(list, { last: await settle(Array.from({ length: 60 }, (_, k) => 'Item ' + (i * 60 + k) + 'x')) }); assert.ok(list.last.full && list.last.includes(null)); });

@@ -1,5 +1,6 @@
 // a2a.js: this site as an agent other agents call. The protocol's JSON-RPC binding, against a pretend ledger.
 'use strict';
+const { SAID } = require('./tally');      // what stands beside whoever asked
 const { LISTED_INTENT: LISTED } = require('./ids');
 const assert = require('assert');
 const a2a = require('./a2a'), { fits, writes } = require('./tools/standin');
@@ -123,12 +124,12 @@ test('where a task stands is read from what came of it', () => {
 });
 test('a text names an entity by its handle, whatever its case, and not by a longer one; an intent is read out without its reference lines', () => {
   assert.deepStrictEqual([names('ask @claude now', ['Claude']), names('@Claude2 is new', ['Claude']), names('mail me@Claude.com', ['Claude']), names('(@Auto)', ['Claude', 'Auto']), names('no one', ['Claude'])], [true, false, false, true, false]);
-  assert.strictEqual(spoken('The title\nA line of words.\n+#Post\n@Shervin asked, with their own key\n@InputTokens 2000\n\n\n\nMore words @Claude said.'), 'The title\nA line of words.\n\nMore words @Claude said.');
+  assert.strictEqual(spoken('The title\nA line of words.\n+#Post\n@Shervin @AskedWithOwnKey\n@InputTokens 2000\n\n\n\nMore words @Claude said.'), 'The title\nA line of words.\n\nMore words @Claude said.');
 });
 
 test('a message that names an AI app is an intent as the key\'s member; its task ends when the answer comes, and the answer is its artifact', async () => {
   const w = world(), m = M('What should a host check?\n@Claude');
-  let answered = false; w.A.onTick = [async () => { if (!answered && w.published.length) { answered = true; const a = w.answer(w.published[0].id, me, 'A checklist for hosts\nCheck the lock and the linen.\n+#' + w.published[0].hashtag + '\n@1 asked, with their own key\n@InputTokens 2000'); w.intent(77, 'First idea\nThe lock.', { ideaOf: a.id }); } }];
+  let answered = false; w.A.onTick = [async () => { if (!answered && w.published.length) { answered = true; const a = w.answer(w.published[0].id, me, 'A checklist for hosts\nCheck the lock and the linen.\n+#' + w.published[0].hashtag + '\n@1 ' + SAID.asked + '\n@InputTokens 2000'); w.intent(77, 'First idea\nThe lock.', { ideaOf: a.id }); } }];
   const r = await w.call(me, 'SendMessage', { message: m });
   assert.strictEqual(r.status, 200);
   const t = r.body.result.task, p = w.published[0];

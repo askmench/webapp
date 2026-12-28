@@ -146,7 +146,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `often.js` how often somebody may do a thing: so many times in an hour. `const intents = often(() => MAY.intents); if (!intents(me.id)) throw …`
 - `shape.js` how long a tree of intents is to walk.
 - `lang.js` which language a text is written in, worked out offline: by its letters, or by the small words each language has on the ledger (`#TellALanguageByItsSmallWords`).
-- `answers.js` the answers to an intent that asks several things at once.
+- `answers.js` the answers to an intent that asks several things at once: each a link of its own, on the list of the form that asked, and how they are read together.
 
 **The words of the site**
 

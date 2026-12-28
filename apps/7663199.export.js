@@ -3,7 +3,6 @@
 'use strict';
 const mench = require('../ledger');
 const often = require('../often');
-const answersOf = require('../answers');
 const Sx = require('../say');
 
 const HOUR = require('../numbers')({ exports: 'ExportsAnHour' });
@@ -44,7 +43,7 @@ module.exports = ({ EMAIL, NOISE, PHONE, contactsOf, hiddenValue, limitedOf, loo
       const some = ids.slice(i, i + 2000), of = { with: { 'u?': 'type', 'u2?': 'creator', 'ui?': 'entity_in', 'uo?': 'entity_out', 'pi?': 'intent_in', 'po?': 'intent_out' }, id: some }, what = (l, time) => `${l}.id, ${l}.type, ${l}.num, ${l}.value, ${l}.creator, ${l}.entity_in, ${time} AS time, u.name AS type_name, u2.handle AS by, ui.handle AS ui, uo.handle AS uo, pi.hashtag AS pi, po.hashtag AS po, pi.creator AS pi_by`;
       const rows = [...await mench.links(q, of, what('l', '(SELECT c.time FROM mench.chains c WHERE c.id = l.id)'), 'l.id'), ...await mench.chains(q, { ...of, if: 'mench.rests(c.type)' }, what('c', 'c.time'), 'c.id')].sort((a, b) => Number(a.id) - Number(b.id));
       for (const r of rows) {
-        let value = NOISE.test(r.value || '') || hiddenValue(r) ? '' : answersOf.unpack(r.value) ? answersOf.plain(r.value) : String(r.value || '');      // (several answers kept together read as their words)      // a value no list shows is left out (their email and phone are given above)
+        let value = NOISE.test(r.value || '') || hiddenValue(r) ? '' : String(r.value || '');      // a value no list shows is left out (their email and phone are given above)
         res.write((first ? '' : ',') + J({ id: Number(r.id), time: r.time, type: r.type_name || String(r.type), by: r.by ? '@' + r.by : undefined, entityUp: r.ui ? '@' + r.ui : undefined, entityDown: r.uo ? '@' + r.uo : undefined,
           intentLeft: r.pi ? '#' + r.pi : undefined, intentRight: r.po ? '#' + r.po : undefined, number: r.num === null ? undefined : Number(r.num), value: value || undefined }));
         first = false; links++;

@@ -1,16 +1,17 @@
 // node conversation.test.js: what of a conversation is told to an AI, and in what length
 'use strict';
+const { SAID } = require('./tally');      // what stands beside whoever asked
 const assert = require('assert');
 const talks = require('./conversation'), PAGE = require('./named')({ page: 'KnowledgePage' }, { marks: true }).page;
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
-const quiet = new Set([10, 11, 12]), says = new Set(['asked, with their own key', 'paid']);
+const quiet = new Set([10, 11, 12]), says = new Set([SAID.asked, SAID.paid]);
 const own = body => talks.own(body, { quiet, says });
 
 (async () => {
   await test('an answer is told in its own words: not what it took, whom it answered or who asked', () => {
-    assert.strictEqual(own('Quartz\nIt needs no sealing.\n+#501\n#502\n#503\n@1 asked, with their own key\n@10 4120\n@11 0.0006\n;@7'), 'Quartz\nIt needs no sealing.');
-    assert.strictEqual(own('Ranked\n@55 1\n@56 2\n@12 Found nothing to rank here\n@1 asked, with their own key'), 'Ranked\n@55 1\n@56 2', 'a thing of a ranking and its place stay');
+    assert.strictEqual(own('Quartz\nIt needs no sealing.\n+#501\n#502\n#503\n@1 ' + SAID.asked + '\n@10 4120\n@11 0.0006\n;@7'), 'Quartz\nIt needs no sealing.');
+    assert.strictEqual(own('Ranked\n@55 1\n@56 2\n@12 Found nothing to rank here\n@1 ' + SAID.asked), 'Ranked\n@55 1\n@56 2', 'a thing of a ranking and its place stay');
   });
   await test('an intent a person wrote keeps the words after a command, and loses a command that is only a number or stands alone', () => {
     assert.strictEqual(own('@12 these three hotels\n@10 0.10\n@11'), '@12 these three hotels');
@@ -44,7 +45,7 @@ const own = body => talks.own(body, { quiet, says });
   });
 
   // The ledger's part, against a ledger of made-up rows: a question, its answer with two ideas, the second of which leads on to a step, and a reply to that idea
-  const intents = { 1: ['Q', 'Which countertop?\n@9', 100], 2: ['A', 'Quartz\n+#1\n#3\n#4\n@100 asked, with their own key', 9], 3: ['I1', 'Quartz outlasts\n@100 asked, with their own key', 9], 4: ['I2', 'Granite needs care\n#6\n@100 asked, with their own key', 9], 6: ['S', 'Seal it\nevery year', 9], 5: ['R', 'How much care?\n+#4', 100] };
+  const intents = { 1: ['Q', 'Which countertop?\n@9', 100], 2: ['A', 'Quartz\n+#1\n#3\n#4\n@100 ' + SAID.asked, 9], 3: ['I1', 'Quartz outlasts\n@100 ' + SAID.asked, 9], 4: ['I2', 'Granite needs care\n#6\n@100 ' + SAID.asked, 9], 6: ['S', 'Seal it\nevery year', 9], 5: ['R', 'How much care?\n+#4', 100] };
   const q = shut => async (sql, args) => {
     if (/^WITH RECURSIVE up/.test(sql)) return args[0] === 5 ? [{ id: 4, how: 'answers' }, { id: 2, how: 'holds' }, { id: 1, how: 'answers' }] : args[0] === 4 ? [{ id: 2, how: 'holds' }, { id: 1, how: 'answers' }] : [];
     if (/^SELECT l\.intent_out AS id/.test(sql)) return [{ id: 4 }];

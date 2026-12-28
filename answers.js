@@ -1,42 +1,46 @@
 // @ts-check
 'use strict';
-// The answers to an intent that asks several things at once, kept as one value: "We would allow the same intent to be of multiple
-// form types at the same time ... the same intent can be a starting intent ... but it could also collect text, and it could
-// collect a URL. If all of those options are selected, the entity would only complete that form when they submit all those
-// answers together. All those answers required by that form, combined, would be stored in the value message of the view that
-// discovers that intent, so that all data is stored for that entity, no matter how many data inputs we're trying to collect from
-// them. It's later accessible by them and by the admins of the intent."
+// The answers to an intent that asks several things at once. What Mench is, in full: https://mench.com/about
 //
-// An intent that asks for one written thing keeps its answer as it always did: the words themselves. An intent that asks for
-// more than one keeps them together in the value of the member's link at the intent (the link the walk writes, apps/44328.js):
-// one object, a part for each form, by what the form asks for:
+// An intent may be of several forms at the same time: it collects words, an address and a date, and a member goes through it only
+// by giving all of them together. An intent that asks for one written thing keeps its answer as the words themselves, the value of
+// the link that says the member went through it (apps/44328.js). One that asks for more keeps each as a link of its own (listed.js):
+// the intent stands on the list of the form that asked, within the tree they started, for the member, and the value is the answer:
 //
-//     ⁣{"text":"We arrive late","url":"https://example.com/booking","number":"3"}
+//     @Text   We arrive late                    @URL   https://example.com/booking                    @Number   3
 //
-// It begins with the invisible mark that no written answer can begin with (U+2063), so it is never mistaken for words a
-// member typed. What an intent picks among (its choices) and a file it is sent are links of their own, as before.
-const MARK = '⁣';
-const PARTS = ['text', 'date', 'number', 'url', 'sign'];      // what is written, in the order it is kept
+// A signature stays the value of the link that says they went through, as where nothing else is asked (apps/7660434.js); what an
+// intent picks among (its choices) and a file it is sent are links of their own too. Whoever may read what a member answered
+// reads all of it together: SAID gives it as one text, and unpack its parts.
+const { LISTED_INTENT: LISTED, TEXT, DATE, NUMBER, URL: ADDRESS } = require('./ids');
+const N = Number, MARK = '\u2063';                              // (invisible, and nothing a member writes begins with it, so what stands together is never mistaken for their words)
+const PARTS = ['text', 'date', 'number', 'url', 'sign'];      // what is written, in the order it is shown
+const FORM = /** @type {Record<string, number>} */ ({ text: TEXT, date: DATE, number: NUMBER, url: ADDRESS });      // the list each stands on
 
-// the parts ({ text, url, ... }) as one value
-function pack(parts) {
-  const out = {};
-  for (const k of PARTS) if (parts && parts[k] !== undefined && parts[k] !== null && String(parts[k]) !== '') out[k] = String(parts[k]);
-  return Object.keys(out).length ? MARK + JSON.stringify(out) : '';
-}
-// a value read back: its parts when it holds several, null when it is the plain words of one answer
+/** As SQL: what somebody answered at an intent they went through, `l` being that link: their words, or everything they gave together @param {string} l */
+const SAID = l => `coalesce((SELECT '${MARK}' || (jsonb_object_agg(CASE pt.entity_out ${Object.entries(FORM).map(([k, id]) => `WHEN ${id} THEN '${k}'`).join(' ')} END, pt.value)
+  || CASE WHEN coalesce(${l}.value, '') <> '' AND left(${l}.value, 1) <> '${MARK}' THEN jsonb_build_object('sign', ${l}.value) ELSE '{}'::jsonb END)::text
+  FROM mench.links pt WHERE pt.type = ${LISTED} AND pt.intent_in = ${l}.intent_in AND pt.entity_in = ${l}.entity_in AND pt.intent_out = ${l}.intent_out AND pt.entity_out IN (${Object.values(FORM).join(', ')})), ${l}.value)`;
+/** The links that hold them, for one member, one intent and one tree: what is asked of mench.links @param {any} me @param {any} intent @param {any} root */
+const AT = (me, intent, root) => ({ type: LISTED, entity_out: Object.values(FORM), entity_in: N(me), intent_in: N(intent), intent_out: N(root) });
+/** What several answers are written as: { value: of the link that says the member went through, rest: [[the list it stands on, the answer], …] } @param {Record<string, any>} parts */
+const written = parts => ({ value: String(parts.sign || ''), rest: PARTS.filter(k => FORM[k] && parts[k] !== undefined && parts[k] !== null && String(parts[k]) !== '').map(k => /** @type {[number, string]} */ ([FORM[k], String(parts[k])])) });
+
+/** What SAID gave: its parts where several were given together, null when it is the plain words of one answer @param {any} value @returns {Record<string, string> | null} */
 function unpack(value) {
   const v = String(value ?? '');
   if (!v.startsWith(MARK + '{')) return null;
   try { const o = JSON.parse(v.slice(1)); if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
-    const out = {}; for (const k of PARTS) if (typeof o[k] === 'string' && o[k]) out[k] = o[k]; return out; } catch (e) { return null; }
+    const out = /** @type {Record<string, string>} */ ({}); for (const k of PARTS) if (typeof o[k] === 'string' && o[k]) out[k] = o[k]; return out; } catch (e) { return null; }
 }
-// one part of a value, whichever way it is kept: `kind` of a packed value, or the value itself where it holds one answer
+/** one part, whichever way it is kept: `kind` of several, or the value itself where there is one answer @param {any} value @param {string} kind */
 const partOf = (value, kind) => { const u = unpack(value); return u ? u[kind] || '' : String(value ?? ''); };
-// a value in words, for a list or a sheet: its parts one after another (a signature by the name signed with)
+/** all of it in words, for a list or a sheet: its parts one after another (a signature by the name signed with) @param {any} value */
 function plain(value) {
   const u = unpack(value);
   if (!u) return String(value ?? '');
   return PARTS.filter(k => u[k]).map(k => k === 'sign' ? u[k].split('\n')[0] : u[k]).join(' · ');
 }
-module.exports = { MARK, PARTS, pack, unpack, partOf, plain };
+/** whether two of them say the same @param {any} a @param {any} b */
+const same = (a, b) => JSON.stringify(unpack(a) || String(a ?? '')) === JSON.stringify(unpack(b) || String(b ?? ''));
+module.exports = { MARK, PARTS, FORM, SAID, AT, written, unpack, partOf, plain, same };

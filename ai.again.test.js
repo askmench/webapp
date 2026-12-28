@@ -5,7 +5,7 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const { CUT, cutKind, cutGroups, stillComing, ownTurn } = require('./ai');
+const { CUT, cutKind, cutGroups, stillComing, ownTurn } = require('./ai'), { stopSays } = require('./harness');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 
 let passed = 0;
@@ -65,7 +65,7 @@ test('a run that told its agent what cannot be told a second time is not asked a
 });
 
 const T0 = Date.parse('2026-12-16T20:00:00Z'), at = min => new Date(T0 + min * 60000).toISOString();
-const row = (id, o = {}) => ({ id, member: o.member || 7, intent: o.intent || 50, app: o.app || 900, value: (o.model || 'model-a') + ' ' + (o.kind || 'again'), domain: o.domain || 2738, time: o.time || at(0), hashtag: o.hashtag || 'Kettle' });
+const row = (id, o = {}) => ({ id, member: o.member || 7, intent: o.intent || 50, app: o.app || 900, value: stopSays(o.model || 'model-a', o.kind || 'again'), domain: o.domain || 2738, time: o.time || at(0), hashtag: o.hashtag || 'Kettle' });
 
 test('the intents of one member at one intent are one run, each answer asked once', () => {
   const runs = cutGroups([row(1), row(2, { model: 'model-b' }), row(3, { app: 901 })], T0 + 60000);
@@ -91,11 +91,9 @@ test('an intent more than half an hour old is late, and one of half an hour is n
   assert.deepStrictEqual(run.asks.map(a => a.late), [true, false, false]);
 });
 
-test('every other kind of trouble is nobody\'s to ask again, and a model\'s name may hold a space', () => {
+test('every other kind of trouble is nobody\'s to ask again', () => {
   assert.deepStrictEqual(cutGroups([row(1, { kind: 'restart' }), row(2, { kind: 'error' }), row(3, { kind: 'AIBudgetSpent' })], T0), []);
-  assert.deepStrictEqual(cutGroups([{ ...row(4), value: 'again' }, { ...row(5), value: '- again' }, { ...row(6), value: null }], T0), [], 'an intent that names no model is no answer to ask');
-  const [run] = cutGroups([{ ...row(7), value: 'some model 2 again' }], T0);
-  assert.strictEqual(run.asks[0].model, 'some model 2');
+  assert.deepStrictEqual(cutGroups([{ ...row(4), value: stopSays('', 'again') }, { ...row(5), value: stopSays('', 'again').split(' ')[0] }, { ...row(6), value: null }], T0), [], 'an intent that names no model is no answer to ask');
 });
 
 test('each intent is taken back before its answer is asked, so none is asked twice', () => {
@@ -109,12 +107,12 @@ test('each intent is taken back before its answer is asked, so none is asked twi
 test('an answer noted as not given since it was asked is no longer on its way, though its server is busy yet', () => {
   const at = Date.UTC(2026, 11, 23, 4, 0, 0), luna = { app: 42858, model: 'gpt-6-luna', since: at }, noted = (app, value, after) => ({ app: String(app), value, time: new Date(at + after).toISOString() });
   assert.deepStrictEqual(stillComing([luna], []), [luna]);
-  assert.deepStrictEqual(stillComing([luna], [noted(42858, 'gpt-6-luna credit', 120)]), []);
-  assert.deepStrictEqual(stillComing([luna], [noted(42858, 'gpt-6-luna empty 900 20 0.001', 9000)]), [], 'an intent that says what it took is an intent like any other');
-  assert.deepStrictEqual(stillComing([luna], [noted(42858, 'gpt-6-luna credit', -4000)]), [luna], 'one asked again is on its way, whatever was noted before');
-  assert.deepStrictEqual(stillComing([luna], [noted(42858, 'gpt-6-terra credit', 120), noted(7, 'gpt-6-luna credit', 120)]), [luna], 'another model of its maker, and another app, say nothing of it');
+  assert.deepStrictEqual(stillComing([luna], [noted(42858, stopSays('gpt-6-luna', 'credit'), 120)]), []);
+  assert.deepStrictEqual(stillComing([luna], [noted(42858, stopSays('gpt-6-luna', 'empty', { input: 900, output: 20, cost: 0.001 }), 9000)]), [], 'an intent that says what it took is an intent like any other');
+  assert.deepStrictEqual(stillComing([luna], [noted(42858, stopSays('gpt-6-luna', 'credit'), -4000)]), [luna], 'one asked again is on its way, whatever was noted before');
+  assert.deepStrictEqual(stillComing([luna], [noted(42858, stopSays('gpt-6-terra', 'credit'), 120), noted(7, stopSays('gpt-6-luna', 'credit'), 120)]), [luna], 'another model of its maker, and another app, say nothing of it');
   const picture = { app: 7, model: '', since: at };
-  assert.deepStrictEqual(stillComing([picture], [noted(7, '- error', 50)]), [], 'one that had chosen no model yet');
+  assert.deepStrictEqual(stillComing([picture], [noted(7, stopSays('', 'error'), 50)]), [], 'one that had chosen no model yet');
 });
 
 console.log('ai.again: ' + passed + ' tests passed');

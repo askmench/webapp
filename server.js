@@ -1634,12 +1634,12 @@ const privateFields = async () => Object.assign(privateValues, await made('the v
   // secrets
   let custom = [];
   // a listing's license (its numbers, the holder's email and phone), kept under @PrivateValues too: data about a listing, read
-  // as what a connection brought in is, never a secret
-  for (const h of ['LicenseLocalNumber', 'LicenseLocalExpires', 'LicenseFederalNumber', 'LicenseFederalExpires', 'LicenseEmail', 'LicensePhone']) { const i = await born.idOf(q, h).catch(() => 0); if (i) custom.push(Number(i)); }
+  // as what a connection brought in is, never a secret. And what somebody changed here of what it brought in (apps/3900164.changes.js)
+  for (const h of ['LicenseLocalNumber', 'LicenseLocalExpires', 'LicenseFederalNumber', 'LicenseFederalExpires', 'LicenseEmail', 'LicensePhone', ...require('./apps/3900164.changes').LISTS]) { const i = await born.idOf(q, h).catch(() => 0); if (i) custom.push(Number(i)); }
   try { const E = await pms.engine.ids(), lists = ['ListingCustomFields', 'ReservationCustomFields'].map(k => Number(E.kind.get(k))).filter(Boolean);
     if (lists.length) custom.push(...(await mench.links(q, { entity_in: lists, type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out')).map(r => Number(r.entity_out))); } catch (e) { /* the model is not on the ledger yet */ }
-  // what a connection brought in (its data fields): private, but read by the members of the spaces it is shared with, so
-  // search finds it for them. Never a value listed under @PrivateValues, nor a contact or a secret field, nor an object's
+  // what a connection brought in (its data fields): private, but read by the members of the spaces it is shared with, and by
+  // whoever wrote the link, so search finds it for them. Never a value listed under @PrivateValues, nor a contact or a secret field, nor an object's
   // identity (a blind key)
   return { fields: new Set([...listed, ...model, ...custom]), imported: new Set([...fields.filter(f => !listed.includes(f)), ...custom].filter(f => !SECRET_FIELDS.has(f))),
     kinds, listed: new Set(listed.filter(f => !custom.includes(f))) };
@@ -2207,14 +2207,14 @@ const versions = require('./versions')({ q, pub, readAs: (...a) => ai.readAs(...
 const aiEdit = require('./aiedit')({ q, pub, versions, readers, under: id => under(id), tree: (site, tag, me) => api.tree(site, tag, me, { own: true }), ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, log: line => console.log('[aiedit] ' + line) });
 // Of these links ({ type, entity_in, entity_out, creator, value }), the ones whose value everybody of `them` (readers.js, everyone) may read, as
 // they read. As on the page of an entity: a value is for whoever may read private values, the member it is about and whoever wrote it; what a
-// connection brought in is read by whoever reads that connection, signed in on the site. What no list shows is told to nobody.
+// connection brought in is read by whoever reads that connection, signed in on the site, and what somebody changed of it by them. What no list shows is told to nobody.
 async function valuesFor(rows, them, me) {
   if (!rows.length || them.open || them.far || them.who.length > 12) return [];
   await privateFields();
-  const unpack = require('./answers'), onSite = !!me && !me.viaKey && !me.viaLoop, others = []; for (const id of them.who.map(Number)) if (!(me && Number(me.id) === id ? readsPrivate(me) : await rights.can(id, 'MayReadPrivateValues'))) others.push(id);
+  const onSite = !!me && !me.viaKey && !me.viaLoop, others = []; for (const id of them.who.map(Number)) if (!(me && Number(me.id) === id ? readsPrivate(me) : await rights.can(id, 'MayReadPrivateValues'))) others.push(id);
   const brought = r => privateValues.imported.has(Number(r.entity_in));
   const keep = onSite && rows.some(brought) ? (await Promise.all(others.map(id => portfolio.keepersOf({ id }).catch(() => [])))).map(list => new Set(list.map(Number))) : null;
-  return rows.filter(r => !NOISE.test(r.value || '') && (brought(r) ? !!keep && keep.every(k => k.has(Number(r.creator))) : !hiddenValue(r) && others.every(id => id === Number(r.entity_out) || id === Number(r.creator)))).map(r => ({ ...r, value: unpack.unpack(r.value) ? unpack.plain(r.value) : String(r.value) }));
+  return rows.filter(r => !NOISE.test(r.value || '') && (brought(r) ? !!keep && keep.every((k, i) => k.has(Number(r.creator)) || others[i] === Number(r.creator)) : !hiddenValue(r) && others.every(id => id === Number(r.entity_out) || id === Number(r.creator)))).map(r => ({ ...r, value: String(r.value) }));
 }
 // Context (apps/7723776.js): the context of any entity and any intent, as an AI is told it, and Optimize Context
 const contextApp = require('./apps/7723776')({ pool, q, pub, context, manage, readers, under: id => under(id), theirSpaces: async me => (await spaces.told(me)).filter(t => t.opens),
@@ -2797,7 +2797,7 @@ async function start() {
     applayer.stands(await appDir.find('BackgroundView').catch(() => 0));      // what no app started is the server's own doing, and says so
     applayer.as(null, () => require('./db/keep').keep(pool, line => console.log('[start] ' + line))).then(done => (done.indexes.length ? searchReady() : null)).catch(failed('start', 'the database was not brought to db/schema.sql: '))      // its own functions and its indexes (db/keep.js), beside the start: nothing waits for it
       // and what a link still says by a word is said by the entity that stands for it now (db/said.js), once, when the server before this one is gone, which could not read it
-      .then(() => new Promise(done => setTimeout(done, 100000).unref())).then(() => process.env.MENCH_SITE_KEY && applayer.as(null, () => require('./db/said').turn(pool, q, HOME.id, line => console.log('[once] ' + line)))).catch(failed('once', 'not all of it was done, and the next start goes on: '));
+      .then(() => new Promise(done => setTimeout(done, 100000).unref())).then(() => process.env.MENCH_SITE_KEY && applayer.as(null, () => require('./db/said').turn(pool, HOME.id, line => console.log('[once] ' + line)))).catch(failed('once', 'not all of it was done, and the next start goes on: '));
     await keys();
     await loadSites().catch(failed('sites', 'where the site is at was not read: '));      // before anything hands its address on (HOME.host)
     const ruled = () => warns.start({ q, by: byWhom, changed: () => kept.forget('the legend') }).then(all => console.log('[rules] ' + all.length + ' rules say what is late or asks to be looked at' + (all.some(r => r.odd.length) ? '; one that says something they do not know holds nowhere: ' + all.filter(r => r.odd.length).map(r => '#' + r.h).join(', ') : ''))).catch(failed('rules', 'what is late was not read: '));

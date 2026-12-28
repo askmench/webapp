@@ -6,7 +6,7 @@ let passed = 0; const tests = [];
 const test = (name, fn) => tests.push(async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } });
 
 test('an intent\'s words as they are copied: no accounting, and no line that only references', () => {
-  const answer = 'A plan for the ferry\n@Sam should call the terminal.\nBook the 9 am sailing.\n+#FerryPlan\n@Shervin asked, with their own key\n@AIInput 2000\n#Idea1';
+  const answer = 'A plan for the ferry\n@Sam should call the terminal.\nBook the 9 am sailing.\n+#FerryPlan\n@Shervin @AskedWithOwnKey\n@AIInput 2000\n#Idea1';
   assert.strictEqual(S.shownWords(answer), 'A plan for the ferry\n@Sam should call the terminal.\nBook the 9 am sailing.', 'a sentence that begins with a name is words; the lines at the foot are not');
   assert.strictEqual(S.shownWords('My intent\n;@Shervin\n\n\n\nAsk about the cabin.\n+#FerryPlan'), 'My intent\n\nAsk about the cabin.', 'whom an intent is limited to and what it replies to are not its words');
   assert.strictEqual(S.shownWords(''), '');
@@ -28,7 +28,7 @@ test('the photos an intent shows go with its words: one alone on its line, one w
   const files = new Map([['dock1', { id: 41 }], ['lot2', { id: 42 }], ['sign3', { id: 43 }]]);
   const w = S.shownWith('The dock\n@Dock1\nPark here.\n@Lot2 The lot at the back\nSee @Sign3 there.\n+#FerryPlan\n@AIInput 2000', files).split('\n');
   assert.deepStrictEqual(w.map(l => (O.MARK.exec(l) || [])[1] || l), ['The dock', '41', 'Park here.', '42', 'See @Sign3 there.', '43'], 'the lines at the foot are gone, the photos stay');
-  assert.strictEqual(S.shownWith('A picture\n@Dock1\n+#Q\n@Shervin asked, with their own key\n@AICostUSD 0.04', files).split('\n').length, 4, 'an answer that is a picture keeps it');
+  assert.strictEqual(S.shownWith('A picture\n@Dock1\n+#Q\n@Shervin @AskedWithOwnKey\n@AICostUSD 0.04', files).split('\n').length, 4, 'an answer that is a picture keeps it');
   assert.strictEqual(O.unmarked(w.join('\n')), 'The dock\nPark here.\nSee @Sign3 there.', 'and its words alone hold no mark');
   const t = S.copyText({ title: 'The dock', limits: [7], app: 12, leads: [], parts: [{ name: 'Ann', words: w.join('\n') }], said: 'Shared.' }).split('\n');
   assert.deepStrictEqual(t.slice(5, 11).map(l => l.replace(/\u2060/g, '')), ['The dock', '@41', 'Park here.', '@42 The lot at the back', 'See @Sign3 there.', '@43'], 'the copy references each again, by its number, and nothing else');

@@ -33,7 +33,7 @@ const { made } = require('../memory');
 const { onList } = require('../listed');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on the ledger
 const { idsOf } = require('../born');
-const answers = require('../answers');                         // an intent that asks for a signature and for other things keeps them in one value
+const answers = require('../answers');                         // an intent that asks for a signature and for other things: the signature is what the link says that its member went through, each of the others a link of its own
 
 const { MENTION, VOID, WENT, GRANT, INCLUDES_ANY, INCLUDES_ALL } = require('../ids');
 const BORN = { app: 'Agreements', form: 'AgreementSign' };
@@ -106,7 +106,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   // the intents that ask for a signature: the ones that reference the form
   const ASKS = (alias, form) => `EXISTS (SELECT 1 FROM mench.links s WHERE s.intent_in = ${alias}.id AND s.type = ${MENTION} AND s.entity_in = ${N(form)} AND s.intent_out IS NULL)`;
   // the signatures that stand on an intent: each member's latest Next there that carries a name
-  const SIGNED = `l.type = ${WENT} AND l.entity_in IS NOT NULL AND l.value IS NOT NULL AND l.value <> '' AND (left(l.value, 1) <> E'\\u2063' OR left(l.value, 2) = E'\\u2063{')`;      // (words, or several answers kept together; never the random value of a link with none)
+  const SIGNED = `l.type = ${WENT} AND l.entity_in IS NOT NULL AND l.value IS NOT NULL AND l.value <> '' AND left(l.value, 1) <> E'\\u2063'`;      // (words, and never the random value of a link with none)
   const lineOf = r => { const s = parse(r.value); return { id: String(r.id), uid: String(r.entity_in), by: { handle: r.handle, name: r.uname || r.handle, cover: r.cover || '' }, name: s.name, drawn: s.drawn || undefined, at: r.at }; };
   async function signaturesOf(intentIds) {
     const out = new Map(intentIds.map(id => [String(id), []]));
@@ -200,7 +200,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     // as it does there, and the tree after this intent is the agreement. The walk reads a first intent only from its own
     // start, so the member's signature at this intent is read from the ledger itself.
     if (walk && walk.intents && walk.intents[walk.root] && !isSigned(((walk.done || {})[walk.root] || {}).value)) {
-      const [r] = await mench.links(q, { entity_in: N(member), intent_in: walk.intents[walk.root].id, if: SIGNED }, 'l.value', 'l.id + 0 DESC', 1);
+      const [r] = await mench.links(q, { entity_in: N(member), intent_in: walk.intents[walk.root].id, if: SIGNED }, `${answers.SAID('l')} AS value`, 'l.id + 0 DESC', 1);
       if (r && isSigned(r.value)) { const u = answers.unpack(r.value); walk.done = { ...(walk.done || {}), [walk.root]: { ...((walk.done || {})[walk.root] || {}), value: r.value, values: u || undefined, skipped: false, elsewhere: true } }; }
     }
     return { walk, ...wayOf(walk) };

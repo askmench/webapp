@@ -33,7 +33,7 @@ function world({ perm = 'write', creator = 1, can = true, there = {}, held = {},
     fare: async (c, id, w) => go('fare', w), leaves: async (c, id, w) => go('leaves', w, () => { at.leaves = w.time; }), charge: async (c, id, w) => go('charge', w), nights: async (c, l, w) => go('nights', { listing: l, ...w })
   };
   const pms = { reach: async id => ({ conn: { id, site: 7, handle: 'Conn' + id, name: 'Guesty ' + id, creator, pms: { name: 'Guesty' } } }), adapterOf: () => ({ books: can ? { changes, reasons: { maintenance: 'Maintenance', owner: 'Owner block' } } : {} }), permOf: async () => perm, clientFor: async () => ({}),
-    readSoon: (...a) => read.push(a), changedTo: async (way, m, id, lines) => { kept.push([m.id, id, lines]); }, changed: async id => kept.filter(k => k[1] === id).map(k => ({ id: 1, at: 'then', by: { handle: 'Me', name: 'Me' }, lines: k[2] })) };
+    readSoon: (...a) => read.push(a), changedTo: async (way, m, id, { facts = [], words = [], why }) => { kept.push([m.id, id, [...facts.map(f => f.name + ': ' + (f.from ? f.from + ' → ' : '') + f.to), ...words, ...(why ? ['Why: ' + why] : [])]]); }, changed: async id => kept.filter(k => k[1] === id).map(k => ({ id: 1, at: 'then', by: { handle: 'Me', name: 'Me' }, lines: k[2] })) };
   const engine = { pmsIdOf: async (conn, born, id) => (conn === 10 ? { 101: 'L-kits', 102: 'L-gastown', 901: 'r1', 902: 'r2', 903: 'r3', 904: 'r4' }[id] || '' : ''), objOf: async (conn, born, id) => ({ r1: 901, r4: 904 }[id] || 0) };
   const rebook = Change({ q: async () => [], pms, engine, portfolio: { forBooking: async () => P }, Say, Refuse, soon: fn => later.push(fn) });
   return { rebook, sent, read, kept, later, at };
@@ -109,7 +109,7 @@ const both = async (w, body) => { const { preview } = await w.rebook.change(site
     const w = world(), body = { booking: 'B1', do: 'late', time: '14:00', amount: '50', why: 'Their flight is at six' }, { preview: p } = await w.rebook.change(site, me, body);
     assert.deepStrictEqual(p.late, { time: '14:00', amount: 50, was: '11:00' }); assert.ok(p.warnings.some(x => /Sam Next arrives that day/.test(x)));
     await w.rebook.change(site, me, { ...body, confirm: true }); assert.deepStrictEqual(w.sent, [['leaves', { time: '14:00' }], ['charge', { title: 'Late check-out until 14:00', amount: 50, why: 'Their flight is at six', day: '2027-02-14' }]]);
-    assert.deepStrictEqual(w.kept[0][2], ['Leaves at: 11:00 → 14:00', 'Late check-out: 0 → CAD 50.00', 'Why: Their flight is at six']);
+    assert.deepStrictEqual(w.kept[0][2], ['Leaves at: 11:00 → 14:00', 'Late check-out: CAD 50.00', 'Why: Their flight is at six']);
     const free = world(); await free.rebook.change(site, me, { ...body, amount: '', confirm: true }); assert.deepStrictEqual(free.sent.map(s => s[0]), ['leaves']);      // nothing asked, nothing charged
     await assert.rejects(w.rebook.change(site, me, { ...body, time: '10:00' }), e => e instanceof Say && /leave at/.test(e.message));
     const no = world({ fail: { charge: { e: silent() } } }), r = await both(no, body); assert.match(r.notes[0], /look there whether it is on/); assert.ok(no.kept[0][2].every(l => !/^Late check-out/.test(l))); assert.strictEqual(no.sent.filter(s => s[0] === 'charge').length, 1);      // a charge is never sent twice

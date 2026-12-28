@@ -19,7 +19,7 @@ test('a check: the words an idea of it is about are the first it quotes, and a m
   assert.deepStrictEqual([A.makerOf(app('Anthropic'), 'claude-opus-5-6'), A.makerOf(app('OpenRouter'), 'anthropic/claude-opus-5.6'), A.makerOf(app(late), 'gpt-6'), A.makerOf(app('OpenRouter'), 'openai/gpt-6'), A.makerOf(app('xAI'), 'grok-4.7'), A.makerOf(app('OpenRouter'), 'x-ai/grok-4.7'), A.makerOf(app('OpenRouter'), 'meta-llama/muse')], ['anthropic', 'anthropic', 'openai', 'openai', 'xai', 'xai', 'meta']);
 });
 test('an answer\'s own words: without the lines at its foot that only reference', () => {
-  const body = 'A kettle for the studio\nGet the steel one.\n#NotALine in a sentence stays\n\n+#WhichKettle\n@Shervin asked, with their own key\n@AIInput 2000\n@AIOutput 300\n#Idea1\n';
+  const body = 'A kettle for the studio\nGet the steel one.\n#NotALine in a sentence stays\n\n+#WhichKettle\n@Shervin @AskedWithOwnKey\n@AIInput 2000\n@AIOutput 300\n#Idea1\n';
   assert.strictEqual(A.wordsOf(body), 'A kettle for the studio\nGet the steel one.\n#NotALine in a sentence stays');
   assert.strictEqual(A.wordsOf('Only a title'), 'Only a title'); assert.strictEqual(A.wordsOf(''), '');
 });

@@ -69,7 +69,7 @@ test('a mark says the kind, which conversation, and when it began', () => {
 test('the words of an intent that was written here: an answer without the lines that account for it, a question without the agent it names', () => {
   assert.strictEqual(M.heldWords('What is a ledger?\n@Claude\n;@Shervin', true), 'What is a ledger?');
   assert.strictEqual(M.heldWords('@Claude what is a ledger?\nmore\n@Claude and this too', true), 'what is a ledger?\nmore\nand this too', 'a line that opens with the agent keeps its words');
-  assert.strictEqual(M.heldWords('A ledger keeps every change\nIt adds, never edits. @Shervin built one.\n+#Asked\n#Idea\n@Shervin asked, with their own key\n@InputTokens 1300', false), 'A ledger keeps every change\nIt adds, never edits. @Shervin built one.');
+  assert.strictEqual(M.heldWords('A ledger keeps every change\nIt adds, never edits. @Shervin built one.\n+#Asked\n#Idea\n@Shervin @AskedWithOwnKey\n@InputTokens 1300', false), 'A ledger keeps every change\nIt adds, never edits. @Shervin built one.');
 });
 test('nothing here asks an AI', () => {
   const src = fs.readFileSync(path.join(__dirname, '7663199.js'), 'utf8');

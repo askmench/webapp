@@ -1161,7 +1161,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const [p] = await mench.intents(q, { named: String(tag || '').replace(/^#/, '') }, 'id, hashtag, creator');
     if (!p || N(p.creator) !== me.id) throw new Say(Sx('SayOnlyWhoWroteAnIntentAsksItsAIModelsAgain3yt0', "Only who wrote {an intent} asks its {AI models} again"));
     if (sure !== undefined) {
-      const list = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], rows = list ? await mench.links(q, { type: LISTED, entity_out: list, entity_in: me.id, intent_out: p.id, if: `(${harness.WHY.at('l.value', WAITS)} OR l.value LIKE '% ${WAITS}')` }, 'id') : [];
+      const list = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], rows = list ? await mench.links(q, { type: LISTED, entity_out: list, entity_in: me.id, intent_out: p.id, if: harness.WHY.at('l.value', WAITS) }, 'id') : [];
       for (const r of rows) await mench.takeBack(q, site.id, me.id, r.id);
       const out = sure === true && rows.length ? await wake(site, me, { id: N(p.id), hashtag: p.hashtag }, { sure: true }) : []; return { ok: true, asks: [...out], held: out.held || [], stopped: out.stopped || undefined };
     }

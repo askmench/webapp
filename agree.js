@@ -12,7 +12,7 @@
 
      The same thoughts in 3 answers
      2 of 3: The market pays for one day                a line for each thought more than one of them says
-     @Shervin asked, with their own key
+     @Shervin @AskedWithOwnKey
      @LinedUp 7875922                                   the intent that was answered, by its number
      @LinedUp 7875953 7875957                           the ideas that say the same, so that it is no reply to them and leads to none
      @InputTokens 640                                   and what it took
