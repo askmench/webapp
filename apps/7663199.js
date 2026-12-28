@@ -120,7 +120,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     const at = await idsOf(q, Object.values(BORN)), of = h => N(at[h.toLowerCase()]) || 0, v = { app: of(BORN.app), imports: of(BORN.imports), files: of(BORN.files) };
     return v;
   });
-  const ready = async () => { const k = await known(); if (!k.imports) throw new Say(Sx('SayMyDataIsNotSetUpOnThisLedgerYet514j', "{My Data} is not set up on this {ledger} yet")); return k; };
+  const ready = async () => { const k = await known(); if (!k.imports) throw new Say(Sx('SayMyDataIsNotSetUpOnThisMenchYet775n', "{My Data} is not set up on this {Mench} yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
 
   // The services, as this ledger has them: each with its AI app, and whether this member has connected it. Connected first.

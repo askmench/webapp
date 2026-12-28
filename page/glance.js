@@ -13,7 +13,7 @@
   // every link group an entity or an intent has with anything in it, by the ledger's own names, each leading to that list
   const glGroups = (groups, hrefOf) => !groups || !groups.length ? '' : '<div class="glgroups">' + groups.map(g => '<a href="' + hrefOf(g.key) + '"><b>' + n(g.count) + '</b> ' + esc(g.name) + '</a>').join('') + '</div>';
   function glHtml(r) {
-    if (!r) return '<p class="dim">' + Hx('SayThisIsNoLongerOnTheLedger4zcr', "This is no longer on the {ledger}.") + '</p>';
+    if (!r) return '<p class="dim">' + Hx('SayThisIsNoLongerOnMench5aj9', "This is no longer on {Mench}.") + '</p>';
     if (r.closed) return '<p class="dim">' + icon('lock') + ' ' + Hx('SayIsOpenToSomeMembersOnly8bor', "#{} is open to some {members} only.", esc(r.intent)) + '</p>';
     if (r.entity) return '<a class="glhead" href="/@' + esc(r.entity) + '">' + avatar({ cover: r.cover, name: r.name, handle: r.entity }) + '<span><b>' + esc(r.name) + '</b><small>@' + esc(r.entity) + '</small></span></a>'
       + (r.bio ? '<p class="glbio">' + rich(r.bio, []).html + '</p>' : '') + glGroups(r.groups, k => '/@' + esc(r.entity) + '?tab=' + encodeURIComponent(k));

@@ -254,7 +254,7 @@ const isLimited = parsed => !!limiter && parsed.refs.some(r => !r.creates && r.a
    name it, by its number, which is how a text keeps a name. And a text that names nobody but a reader who is gone is not taken where it would be open: a new intent, a version brought back */
 const goneReaders = (parsed, links) => links.filter(l => limiter && limiter.limits.includes(l.type) && parsed.gone.some(g => g.as.id === l.type && g.id === (g.sign === '@' ? l.entity_in : l.intent_out)));
 const opens = (parsed, before, current) => !!limiter && !isLimited(parsed) && parsed.gone.some(g => limiter.limits.includes(g.as.id)) && (!current || before.some(l => limiter.limits.includes(l.type)));
-const GONE = () => Sx('SayWhoThisWasForIsGoneFromTheLedgerNameWhoReads579p', "Who this was for is gone from the {ledger}. Name who reads it instead");
+const GONE = () => Sx('SayWhoThisWasForIsGoneFromMenchNameWhoReadsItIn4nr1', "Who this was for is gone from {Mench}. Name who reads it instead");
 
 // A reference only a person adds (a conversation is done when a person says so, never an AI). The server names the entities
 // that are such tags (guardWith): an intent written through an API key that would gain a reference to one is refused,
@@ -303,7 +303,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     if (typed.length > 20) throw new Say(Sx('SayAChoiceHasTwentyAnswersAtMost', "A choice has twenty answers at most"));
     const pre = await parse(run, text), stays = isLimited(pre) && editRules.within ? await editRules.within(pre.refs, me, Number(as) || me.id, run) : [];
     const [choice] = await mench.entities(run, { id: multi ? MULTI : SINGLE }, 'handle');
-    if (!choice) throw new Say(Sx('SayChoicesAreNotSetUpOnThisLedgerYet', "Choices are not set up on this {ledger} yet"));
+    if (!choice) throw new Say(Sx('SayChoicesAreNotSetUpOnThisMenchYet5nnh', "Choices are not set up on this {Mench} yet"));
     const lines = [], seen = new Set();
     // each new answer's hashtag starts with the question's first words, so answers do not take the hashtags of plain words
     const lead = String(pre.title || '').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(w => w.length > 2).slice(0, 3).join(' ');

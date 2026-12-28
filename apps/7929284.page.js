@@ -115,7 +115,7 @@
   }
   async function ivTake(box, item) {
     const x = ivHome(box.dataset.ivwin), it = ivItem(item);
-    if (!(await sure(Tx('SayTakeOutOf6zo0', "Take {} out of {}?", it.name, x.t), Tx('SayTakeOff', "Take off"), Tx('SayItIsNoLongerCountedThereWhatWasCountedSoFarS1ral', "It is no longer counted there. What was counted so far stays on the {ledger}.")))) return;
+    if (!(await sure(Tx('SayTakeOutOf6zo0', "Take {} out of {}?", it.name, x.t), Tx('SayTakeOff', "Take off"), Tx('SayItIsNoLongerCountedThereWhatWasCountedSoFarS8yts', "It is no longer counted there. What was counted so far stays on {Mench}.")))) return;
     const r = await ivPost({ do: 'untrack', item, listings: [x.h], confirmed: true }); if (!r.ok) return ivTell(box, r.error);
     x.items = x.items.filter(i => i.i !== item); box.querySelector('[data-ivlines]').innerHTML = ivLines(x);
   }
@@ -189,6 +189,6 @@
     if (at('open')) return ivOpen(at('open').dataset.ivopen); if (at('item')) return ivOne(at('item').dataset.ivitem);
     if (at('new')) return ivNew(); if (at('more')) return ivNew(at('more').dataset.ivmore); if (at('ask')) return ivAsk(at('ask').dataset.ivask); if (at('count')) return ivCount(at('count').dataset.ivcount); if (at('task')) return taskOver(at('task').dataset.ivtask);
     if (at('name')) return act('editEntity', { k: 'entity', entity: at('name').dataset.ivname, own: true });
-    if (at('gone')) { const h = at('gone').dataset.ivgone; if (!(await sure(Tx('SayStopCountingEverywhere3j17', "Stop counting {} everywhere?", ivItem(h).name), Tx('SayStopCounting', "Stop counting"), Tx('SayItIsTakenOutOfEveryListingWhatWasCountedSoFa4sv0', "It is taken out of every {listing}. What was counted so far stays on the {ledger}.")))) return;
+    if (at('gone')) { const h = at('gone').dataset.ivgone; if (!(await sure(Tx('SayStopCountingEverywhere3j17', "Stop counting {} everywhere?", ivItem(h).name), Tx('SayStopCounting', "Stop counting"), Tx('SayItIsTakenOutOfEveryListingWhatWasCountedSoFa5lo0', "It is taken out of every {listing}. What was counted so far stays on {Mench}.")))) return;
       const r = await ivPost({ do: 'untrack', item: h, every: true, confirmed: true }); if (!r.ok) return toast(r.error); $('dlg').close(); render(); }
   });

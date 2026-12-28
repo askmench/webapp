@@ -129,7 +129,7 @@ module.exports = function browserExt(d) {
   }
   async function make(site, me, body = {}) {
     if (!onSite(me)) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
-    const f = await field(); if (!f) throw new Say(Sx('SayBrowserConnectionsAreNotSetUpOnThisLedgerYet', "Browser connections are not set up on this {ledger} yet"));
+    const f = await field(); if (!f) throw new Say(Sx('SayBrowserConnectionsAreNotSetUpOnThisMenchYet8bvi', "Browser connections are not set up on this {Mench} yet"));
     if ((await list(me)).total >= MAY.browsers) throw new Say(Sx('SayYouHaveBrowsersConnectedTheMostAMemberHoldsD1pmc', "You have {} browsers connected, the most {a member} holds. Disconnect one first", MAY.browsers));
     const signer = signerOf(body.signer); if (body.signer && !signer) throw new Say(Sx('SayThatIsNotAKeyABrowserSignsWith', "That is not a key a browser signs with"));
     const name = oneLine(body.name, 60) || Sx('SayChrome', "{Chrome}"), token = 'menchx_' + crypto.randomBytes(32).toString('base64url'), dd = digest(token), k = await keys();
@@ -189,7 +189,7 @@ module.exports = function browserExt(d) {
   }
   // The page, and the pages it cites that the member ticked, each an entity under @WebPages: found by its address, or written
   async function entities(site, me, body = {}) {
-    if (!await webPages.list()) throw new Say(Sx('SayWebPagesAreNotSetUpOnThisLedgerYet', "Web pages are not set up on this {ledger} yet"));
+    if (!await webPages.list()) throw new Say(Sx('SayWebPagesAreNotSetUpOnThisMenchYet9st4', "Web pages are not set up on this {Mench} yet"));
     const want = [body.page, ...(Array.isArray(body.refs) ? body.refs.slice(0, MAY.refs) : [])].filter(x => x && canonical(x.url));
     if (!want.length) throw new Say(Sx('SayThatIsNotTheAddressOfAPage', "That is not the address of a page"));
     const may = () => { if (!within('entity ' + me.id, MAY.pages)) throw new Say(Sx('SayThatIsALotOfPagesInOneHourTryAgainALittleLat6zpd', "That is a lot of pages in one hour. Try again a little later")); };

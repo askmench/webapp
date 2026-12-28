@@ -156,7 +156,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       }
       if (asksFile) {
         const h = String(body.file || '').replace(/^@/, '');
-        if (h) { [file] = await mench.entities(run, { named: h, if: IS_FILE('u') }, 'u.id'); if (!file) throw new Say(Sx('SayThatFileIsNotOnTheLedgerSendItAgain104a', "That file is not on the {ledger}. Send it again")); }
+        if (h) { [file] = await mench.entities(run, { named: h, if: IS_FILE('u') }, 'u.id'); if (!file) throw new Say(Sx('SayThatFileIsNotOnMenchSendItAgain0fjs', "That file is not on {Mench}. Send it again")); }
         else if (!many && m.required) throw new Say(Sx('SayThisStepAsksForAPhotoOrAVideo', "This {step} asks for a photo or a video"));
         else if (many) missing.push(Sx('SayAPhotoOrAVideo5d0s', "a photo or a video"));
       }

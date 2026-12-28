@@ -39,7 +39,7 @@ module.exports = ({ DEV, LEDGER, beat, pool, q, sign }) => {
   }
   const checked = often(() => HOUR.checks);
   async function website(site, me, body) {
-    const f = await born.idOf(q, 'VerifiedWebsite'); if (!f) throw new pub.Say(Sx('SayWebsiteChecksAreNotSetUpOnThisLedgerYet', "Website checks are not set up on this {ledger} yet"));
+    const f = await born.idOf(q, 'VerifiedWebsite'); if (!f) throw new pub.Say(Sx('SayWebsiteChecksAreNotSetUpOnThisMenchYet1ldv', "Website checks are not set up on this {Mench} yet"));
     const mineNow = async run => mench.links(run, { entity_in: f, entity_out: me.id, type: pub.INCLUDE, alone: true }, 'id, value');
     const write = async work => { const out = await together(pool, work);
       beat.at = 0; return out; };

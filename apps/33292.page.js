@@ -1,4 +1,4 @@
-  /* ---------- the ledger in numbers ----------
+  /* ---------- Mench in numbers ----------
      Laid out as the ledger lays it out. @stats lists its parts, each part lists what it holds, and every name, icon and
      description on the page is that entity's own on the ledger. Nothing here is named by this code. */
   function statValues(s) {
@@ -15,11 +15,11 @@
   const shareOf = (a, of) => !of ? '' : a && a / of < 0.0005 ? '<0.1%' : (100 * (a || 0) / of).toFixed(1) + '%';
   function statsHtml(s) {
     const v = statValues(s), b = key => v[key] === undefined ? '' : '<b data-n="' + key + '">' + n(v[key]) + '</b>';
-    const pc = key => v[key] === undefined || !v.chains ? '' : '<i class="pc" data-pc="' + key + '|chains" title="' + Hx('SayOfAllVoidsIncluded6f98', "Of all {} {}, voids included", n(v.chains), (esc(W('ideachains')))) + '">' + shareOf(v[key], v.chains) + '</i>';
+    const pc = key => v[key] === undefined || !v.chains ? '' : '<i class="pc" data-pc="' + key + '|chains" title="' + Hx('SayOfAllRemovalsIncluded89hb', "Of all {} {}, removals included", n(v.chains), (esc(W('ideachains')))) + '">' + shareOf(v[key], v.chains) + '</i>';
     // a name in the tree opens and closes what it holds (its own page is a press on the number's row below, or in search)
     const named = u => '<span class="nmn"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '>' + esc(u.name) + '</span>';
     const row = (ic, u, key, type) => '<div class="leaf"><a class="st' + (v[key] ? '' : ' zero') + '" href="/@' + esc(u.handle) + '"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '><span class="ico">' + ic + '</span><span class="nm">' + esc(u.name) + '</span>' + pc(key) + b(key) + '</a>'
-      + (type && given('MayReadHistory') ? '<a class="stgo" href="' + urlOf('ledger') + '?type=' + type + '" title="' + Hx('SayItsChainsOn0mpi', "Its {chains}, on {}", (esc(W('history')))) + '" aria-label="' + Hx('SayTheChainsOf9rey', "The {chains} of {}", esc(u.name)) + '">' + icon('chevron-right') + '</a>' : '') + '</div>';
+      + (type && given('MayReadHistory') ? '<a class="stgo" href="' + urlOf('ledger') + '?type=' + type + '" title="' + Hx('SayItsRecordsOn4kad', "Its {records}, on {}", (esc(W('history')))) + '" aria-label="' + Hx('SayTheRecordsOf52uu', "The {records} of {}", esc(u.name)) + '">' + icon('chevron-right') + '</a>' : '') + '</div>';
     const group = (title, rows) => '<details class="grp"><summary><h3><span>' + title + '</span></h3></summary><div class="kids">' + rows + '</div></details>';
     const kindOf = id => s.kinds.find(k => k.id === id);
     const part = sec => {

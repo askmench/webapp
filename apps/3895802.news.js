@@ -39,7 +39,7 @@ module.exports = ({ ai, esc, hostOf, models, pathOf, quiet, reach, writeTo }) =>
       if (r.failed.length) lines.push('- ' + Sx('SayOfferedButNotAddedSinceItDidNotAnswerInWriti065w', "Offered but not added, since it did not answer in writing: {}", r.failed.join(', ')));
       lines.push('');
     }
-    lines.push(Sx('SayNoneOfThemHasAPriceOnTheLedgerYetWhatTheyWri8xc5', "None of them has a price on the {ledger} yet: what they write is costed once one is set under {@InputPrice} and {@OutputPrice} (or {@ImagePrice} and {@VideoPrice})."));
+    lines.push(Sx('SayNoneOfThemHasAPriceOnMenchYetWhatTheyWriteIs950j', "None of them has a price on {Mench} yet: what they write is costed once one is set under {@InputPrice} and {@OutputPrice} (or {@ImagePrice} and {@VideoPrice})."));
     const quiet$ = found.filter(r => r.note);
     if (quiet$.length) lines.push(Sx('SayNotAskedOrNotAnswered9edb', "Not asked or not answered: {}.", quiet$.map(r => r.name + ' (' + r.note + ')').join(', ')));
     lines.push('', Sx('SayTheLoop6akz', "The {loop}: {}", origin + '/' + loop.hashtag), Sx('SayEveryLoopYouKeep4k8w', "Every {loop} you keep: {}", origin + (await pathOf('Loops'))));

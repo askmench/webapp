@@ -194,7 +194,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     let to = 0;
     if (isDefault && typed.toLowerCase() === 'off') throw new Say(Sx('SayYourDefaultAIModelIsOneOfTheAIModelsYouConne6kjm', "Your default {AI model} is one of the {AI models} you connected: choose which"));
     const [du] = at[BORN.dflt] ? await mench.entities(q, { id: at[BORN.dflt] }, 'handle') : [];
-    if (typed.toLowerCase() === 'off') { to = at[BORN.off] || 0; if (!to) throw new Say(Sx('SayAIFeaturesAreNotReadyOnThisLedgerYet0ns2', "AI features are not ready on this {ledger} yet")); }
+    if (typed.toLowerCase() === 'off') { to = at[BORN.off] || 0; if (!to) throw new Say(Sx('SayAIFeaturesAreNotReadyOnThisMenchYet6gnn', "AI features are not ready on this {Mench} yet")); }
     else if (typed && !isDefault && du && typed.toLowerCase() === du.handle.toLowerCase()) to = at[BORN.dflt];
     else if (typed) {
       const conns = await connectedOf(me), low = typed.toLowerCase();
@@ -204,7 +204,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     }
     if (!to && !isDefault) {                                // turned on, with nobody chosen
       if (!(await connectedOf(me)).length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItDoesThi1c8m', "Connect {an AI model} with your own key first: it does this for you"));
-      to = at[BORN.auto] || 0; if (!to) throw new Say(Sx('SayAIFeaturesAreNotReadyOnThisLedgerYet0ns2', "AI features are not ready on this {ledger} yet"));
+      to = at[BORN.auto] || 0; if (!to) throw new Say(Sx('SayAIFeaturesAreNotReadyOnThisMenchYet6gnn', "AI features are not ready on this {Mench} yet"));
     }
     return write(async run => {
       const had = await mench.links(run, { type: INCLUDE, entity_in: fu.id, alone: true, entity_out: me.id }, 'l.id, l.num', 'l.id');

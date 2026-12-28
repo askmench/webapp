@@ -59,7 +59,7 @@ module.exports = ({ ADMINS, byWhom, HOME, LEDGER, LIMITS, OPEN, PLATFORM, ai, ca
     if (!name) throw new pub.Say(Sx('SayGiveTheKeyANameSoYouCanTellYourKeysApart1ipt', "Give the key a name, so you can tell your keys apart"));
     if (!['read', 'write', 'admin'].includes(scope) || (scope === 'admin' && (!mayAll(me) || via))) throw new pub.Say(Sx('SayAKeyMayReadOrReadAndWrite3xd6', "A key may read, or read and write"));
     const field = await keyField();
-    if (!field) throw new pub.Say(Sx('SayKeysAreNotSetUpOnThisLedgerYet', "Keys are not set up on this {ledger} yet"));
+    if (!field) throw new pub.Say(Sx('SayKeysAreNotSetUpOnThisMenchYet9g6u', "Keys are not set up on this {Mench} yet"));
     const held = (await keyList(me)).keys.filter(x => (x.via === 'agent') === !!via).length;
     if (via && held >= agentsOf.MOST) throw new pub.Say(Sx('SayYouHaveConnectionsTheMostAMemberHoldsEndOneF727m', "You have {} {connections}, the most {a member} holds. End one first", agentsOf.MOST));
     if (!via && held >= MAY.keys) throw new pub.Say(Sx('SayYouHaveKeysTheMostAMemberHoldsRevokeOneFirst75e2', "You have {} keys, the most {a member} holds. Revoke one first", MAY.keys));
@@ -157,7 +157,7 @@ module.exports = ({ ADMINS, byWhom, HOME, LEDGER, LIMITS, OPEN, PLATFORM, ai, ca
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS', 'access-control-max-age': '86400' };
     const send = (code, body, more) => { const buf = Buffer.from(JSON.stringify(body, null, 2) + '\n'); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-powered-by': PLATFORM, 'content-length': buf.length, ...cors, ...(more || {}) }); res.end(buf); };
     if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
-    if (!pool || !state.ledger) { req.resume(); return send(503, { error: Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The {ledger} is not ready yet. Try again in a moment") }); }
+    if (!pool || !state.ledger) { req.resume(); return send(503, { error: Sx('SayMenchIsNotReadyYetTryAgainInAMoment7frg', "{Mench} is not ready yet. Try again in a moment") }); }
     const from = callerOf(req), where = whereOf(req), sent = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.authorization || '');
     let me = null;
     if (req.headers.authorization && !sent) { req.resume(); return send(401, { error: Sx('SaySendTheKeyAsAuthorizationBearer8avz', "Send the key as \"Authorization: Bearer <key>\"") }); }

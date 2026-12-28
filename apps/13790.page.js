@@ -28,7 +28,7 @@
     const td = (c, col) => {
       if (c === undefined) return '<td></td>';
       if (c === 1) return '<td class="on">' + (col.kind === 'entity' && isEmoji(col.cover) ? esc(col.cover) : '✓') + '</td>';
-      if (c.s) return '<td class="dim" title="' + Hx('SayPrivateKeptOnTheLedgerAndNotShownHere6d2d', "Private: kept on the {ledger}, and not shown here") + '">' + icon('lock') + '</td>';
+      if (c.s) return '<td class="dim" title="' + Hx('SayPrivateKeptOnMenchAndNotShownHere5dg2', "Private: kept on {Mench}, and not shown here") + '">' + icon('lock') + '</td>';
       if (c.u) return '<td><a class="at" href="' + esc(c.u) + '" target="_blank" rel="noopener nofollow" title="' + esc(c.u) + '">' + icon('link') + '</a></td>';
       const text = cellText(c);
       return '<td><span class="tx" title="' + esc(text) + '">' + esc(text) + '</span></td>';

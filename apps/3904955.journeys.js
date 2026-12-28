@@ -56,12 +56,12 @@ async function newcomer(x) {
       if (!asked.ok || !code) throw new Error(asked.error || Sx('SayNoCodeCameForANewAddress52qw', "no code came for a new address"));
       const taken = await door.loginVerify(site, { contact, code, ticket: asked.ticket }, 'trial'); if (!taken.ok || !taken.fresh) throw new Error(taken.error || Sx('SayTheCodeWasNotTakenAsSomebodyNews0zv3', "the code was not taken as somebody new's"));
       const made = await door.signup(site, { ticket: taken.ticket, name: Sx('SayTrialMember35h6', "Trial {Member}") }, 'trial'); if (!made.ok || !made.cookie) throw new Error(made.error || Sx('SayNoAccountWasMade9px8', "no account was made"));
-      const [u] = await mench.entities(T.q, { named: made.handle }, 'id, handle, name'); if (!u) throw new Error(Sx('SayTheAccountThatWasMadeIsNotOnTheLedger6ubb', "the account that was made is not on the {ledger}"));
+      const [u] = await mench.entities(T.q, { named: made.handle }, 'id, handle, name'); if (!u) throw new Error(Sx('SayTheAccountThatWasMadeIsNotOnMench53zd', "the account that was made is not on {Mench}"));
       took('joined'); out.at = 'published';
       const me = { id: N(u.id), handle: u.handle, name: u.name, cover: '', admin: false };
       const intent = await x.pub.publish(T.pool, T.q, { site, me, text: Sx('SayATrialOfPublishingTakenBackAtOnce22ck', "A trial of publishing, taken back at once") + '\n@' + app.handle });
       const [held] = await mench.intents(T.q, { id: intent.id, creator: me.id, given: { app: app.id } }, 'p.hashtag, (SELECT count(*) FROM mench.links l WHERE l.intent_in = p.id AND l.entity_in = :app AND l.entity_out IS NULL) AS refs');
-      if (!held || !held.hashtag || !N(held.refs)) throw new Error(held ? Sx('SayTheIntentWasWrittenWithoutItsReference5lcl', "the {intent} was written without its reference") : Sx('SayTheIntentWasNotOnTheLedgerOnceItWasPublished6t4x', "the {intent} was not on the {ledger} once it was published"));
+      if (!held || !held.hashtag || !N(held.refs)) throw new Error(held ? Sx('SayTheIntentWasWrittenWithoutItsReference5lcl', "the {intent} was written without its reference") : Sx('SayTheIntentWasNotOnMenchOnceItWasPublished1x3i', "the {intent} was not on {Mench} once it was published"));
       took('published'); out.at = 'done';
       const desk = x.desk({ pool: T.pool, q: T.q }), task = await desk.create(site, { id: site.id, handle: site.handle, name: site.name, admin: false }, { title: Sx('SayATrialOfATaskTakenBackAtOnce1bqt', "A trial of {a task}, taken back at once"), people: [me.handle] });
       const theirs = async () => ((await desk.list(site, me)).tasks || []).find(t => t.hashtag === task.hashtag), before = await theirs(); if (!before || before.done) throw new Error(Sx('SayItWasNotInTheTasksOfWhoeverItWasGivenTo5mm4', "it was not in the {tasks} of whoever it was given to"));
@@ -69,7 +69,7 @@ async function newcomer(x) {
       const after = await theirs(); if (after && !after.done) throw new Error(Sx('SayItWasStillOpenInTheirTasksOnceItWasFinished31u9', "it was still open in their {tasks} once it was finished"));
       took('done'); out.who = me.id;
     });
-    if (out.who && (await mench.chains(x.q, { creator: out.who }, '1', '', 1)).length) { out.at = 'joined'; delete out.joined; throw new Error(Sx('SayWhatWasTriedWasNotTakenBackItIsOnTheLedger6d64', "what was tried was not taken back: it is on the {ledger}")); }
+    if (out.who && (await mench.chains(x.q, { creator: out.who }, '1', '', 1)).length) { out.at = 'joined'; delete out.joined; throw new Error(Sx('SayWhatWasTriedWasNotTakenBackItIsOnMench5n68', "what was tried was not taken back: it is on {Mench}")); }
   } catch (e) { out.stopped = clip(e && e.message ? e.message : e, 300); }
   return out;
 }

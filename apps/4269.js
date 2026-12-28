@@ -123,7 +123,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEDGER, PH
   // Signed out of this site on every device, this one too, once they said so twice. Their other sites, keys and agents go on
   async function leaveEverywhere(site, me, body) {
     if (body.confirmed !== true) throw new pub.Say(Sx('SaySigningOutEverywhereIsConfirmedFirst', "Signing out everywhere is confirmed first"));
-    if (!(await session.everywhere(site, me))) throw new pub.Say(Sx('SayThatIsNotSetUpOnThisLedgerYet', "That is not set up on this {ledger} yet"));
+    if (!(await session.everywhere(site, me))) throw new pub.Say(Sx('SayThatIsNotSetUpOnThisMenchYet2m05', "That is not set up on this {Mench} yet"));
     beat.at = 0; log('[sign-in] member ' + me.id + ' signed out everywhere on site ' + site.id);
     return { ok: true };
   }

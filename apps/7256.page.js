@@ -31,8 +31,8 @@
       + '<p class="say">' + Hx('SayTypeWhatYouAreLookingForPeopleAndEntitiesCom2hb9', "Type what you are looking for. People and {entities} come first, then {intents}. Press an example to try it.") + '</p>'
       + (eg => menuChoices('SearchGuide').map(p => '<h3>' + menuFill(esc(p.name), [esc(SITE.name)]) + '</h3>' + (p.about ? '<p class="say">' + esc(p.about) + '</p>' : '') + '<ul>'
           + (p.kids || []).filter(k => eg[k.key]).map(k => row(eg[k.key][0], menuFill(menuRich(k.about || ''), eg[k.key][2]) + (eg[k.key][1] ? nm(eg[k.key][1]) : ''))).join('') + '</ul>').join(''))({      // the guide is the ledger's (@SearchGuide, menus.js); the examples are made of this site's own names
-        every: [say], quotes: ['"' + say + '"'], minus: [say.replace(/ (?=\S+$)/, ' -')], at: ['@' + site.toLowerCase()], hash: ['#' + (intent || Tx('SayLedger0rpq', "{ledger}")).toLowerCase()],
-        all: [':@' + site, ':@'], any: [';@' + site + ' ;@' + other, ';@'], none: [Tx('SayLedger0rpq', "{ledger}") + ' ,@' + site, ',@'], notall: ['.@' + site + ' .@' + other, '.@'],
+        every: [say], quotes: ['"' + say + '"'], minus: [say.replace(/ (?=\S+$)/, ' -')], at: ['@' + site.toLowerCase()], hash: ['#' + (intent || Tx('SayProtocol7fhn', "protocol")).toLowerCase()],
+        all: [':@' + site, ':@'], any: [';@' + site + ' ;@' + other, ';@'], none: [Tx('SayProtocol7fhn', "protocol") + ' ,@' + site, ',@'], notall: ['.@' + site + ' .@' + other, '.@'],
         ...(intent ? { intent: [':#' + intent, ':#'], intents: [Tx('SayHow9g0q', "how") + ' ;#' + intent, ';#', ['<code>;#</code>', '<code>,#</code>', '<code>.#</code>']] } : {}) })
       + '<p class="dim">' + Mx('SayEverythingCombinesExactWordsWithoutASearchNe5pt3', "Everything combines: <code>\"exact words\" -without :@{}</code>. A search never shows {an intent} you may not open.", esc(site)) + '</p></section>';
   }
@@ -111,7 +111,7 @@
       + (r.apps || []).map(x => '<a class="intent sapp" href="' + esc(x.href) + '"><span class="sappic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + '</span><div><div class="who"><b>' + mark(x.name, words) + '</b><span class="sappsl">/' + mark(x.handle.toLowerCase(), words) + ' · ' + esc(W('apps')) + '</span></div>'
         + (x.about ? '<div class="dim clamp">' + esc(x.about) + '</div>' : '') + '</div></a>').join('')
       + xPage(r, words)
-      + (!r.entities.length && !r.intents.length && !(r.apps || []).length ? empty(Tx('SayNoResults', "No results"), lost ? (lost.found ? Tx('SayIsNotAMarkThatNarrowsASearch2pl4', "{} is not a mark that narrows a search.", esc(lost.mark)) : Tx('SayNamesNothingOnTheLedgerSoThereIsNothingInsid1vzo', "{} names nothing on the {ledger}, so there is nothing inside it.", (esc(lost.mark + lost.name)))) : Tx('SayNothingMatchesTryFewerOrDifferentWords701d', "Nothing matches “{}”. Try fewer or different words.", t)) : '') + xTail(t, r, xFound(r));
+      + (!r.entities.length && !r.intents.length && !(r.apps || []).length ? empty(Tx('SayNoResults', "No results"), lost ? (lost.found ? Tx('SayIsNotAMarkThatNarrowsASearch2pl4', "{} is not a mark that narrows a search.", esc(lost.mark)) : Tx('SayNamesNothingOnMenchSoThereIsNothingInsideIt8a6i', "{} names nothing on {Mench}, so there is nothing inside it.", (esc(lost.mark + lost.name)))) : Tx('SayNothingMatchesTryFewerOrDifferentWords701d', "Nothing matches “{}”. Try fewer or different words.", t)) : '') + xTail(t, r, xFound(r));
   }
   views.explore = async () => {
     const text = searchWords();

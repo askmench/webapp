@@ -267,7 +267,7 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
   const here = site => made('the left menus of site ' + N(site.id), () => onSite(q, N(site.id))), mineOn = (site, me) => made('the left menu of ' + N(me.id) + ' on ' + N(site.id), () => ofMember(q, site.id, me.id));
   const stand = async me => (me && me.id ? spaces.stand(await spaces.now(), N(me.id)) : null), numbered = l => l.map((r, i) => ({ ...r, num: i + 1 }));
   const everyone = async () => numbered((await offer()).filter(a => a.everyone).sort((a, b) => a.everyone - b.everyone).map(a => ({ what: 'app', of: a.id, by: 0, says: '' })));
-  const SIGN_IN = () => new Say(Sx('SaySignInFirst', "Sign in first")), NOT_YET = () => new Say(Sx('SayYourOwnMenuIsNotSetUpOnThisLedgerYet', "Your own menu is not set up on this {ledger} yet"));
+  const SIGN_IN = () => new Say(Sx('SaySignInFirst', "Sign in first")), NOT_YET = () => new Say(Sx('SayYourOwnMenuIsNotSetUpOnThisMenchYet7rhd', "Your own menu is not set up on this {Mench} yet"));
 
   // the apps kept to some that are not open to this reader. For 'all' it is every one of them: what is the same for everybody says nothing of those, and whoever may open one is sent a list of their own (ofMine)
   const shutTo = async me => new Set((await Promise.all((await offer()).filter(a => a.kept).map(async a => (me && me !== 'all' && await openTo(a, me) ? 0 : a.id)))).filter(Boolean));

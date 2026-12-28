@@ -73,7 +73,7 @@
   document.addEventListener('click', async e => {
     const x = e.target.closest('[data-agrx]');
     if (x) { const own = x.dataset.agrown;
-      if (!(await sure(own ? Tx('SayTakeYourSignatureBack392g', "Take your signature back?") : Tx('SayTakeBackTheSignatureOf6n4l', "Take back the signature of {}?", x.dataset.agrwho || ''), Tx('SayTakeItBack', "Take it back"), Tx('SayTheSignatureIsVoidedOnTheLedgerWhichKeepsTha9rfy', "The signature is voided on the {ledger}, which keeps that it was given and that it was taken back. The {intent} can be signed again.")))) return;
+      if (!(await sure(own ? Tx('SayTakeYourSignatureBack392g', "Take your signature back?") : Tx('SayTakeBackTheSignatureOf6n4l', "Take back the signature of {}?", x.dataset.agrwho || ''), Tx('SayTakeItBack', "Take it back"), Tx('SayTheSignatureIsTakenBackAndMenchKeepsThatItWa40be', "The signature is taken back, and {Mench} keeps that it was given and that it was taken back. The {intent} can be signed again.")))) return;
       const r = await post('/api/agreements/remove', { id: x.dataset.agrx }).catch(() => null); if (r && r.ok) render(); else if (r && r.error) toast(r.error); return; }
     const m = e.target.closest('[data-agrmore]');
     if (m) { m.disabled = true; const r = await get(agrUrl(agr.tab, agr.all, m.dataset.agrmore)).catch(() => null);

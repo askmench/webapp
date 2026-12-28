@@ -65,7 +65,7 @@
         + (m.dropped && m.dropped.length ? '<p class="small err">' + Hx('SayItNoLongerSaysWriteThemBackInToKeepTheirLink0enh', "It no longer says {}: write them back in to keep their {links}.", esc(m.dropped.join(', '))) + '</p>' : '')
         + (m.kept && m.kept.length ? '<p class="small dim">' + Hx('SayKeptAsTheyAre9cc5', "Kept as they are: {}", esc(m.kept.join('  '))) + '</p>' : '') + '</li>').join('');
     const left = ctx.made.filter((m, i) => !m.error && !m.saved && ctx.keep.has(i)).length;
-    return '<h3 class="sec">' + Hx('SayReadEachNewVersion', "Read each new {version}") + '</h3><p class="hint">' + Hx('SayChangeWhatYouWantTickTheOnesToKeepAndSaveEac5ec9', "Change what you want, tick the ones to keep, and save: each becomes a new {version} of its {intent}, and the one before stays on the {ledger}. Its {draft} stays kept to you.") + '</p>'
+    return '<h3 class="sec">' + Hx('SayReadEachNewVersion', "Read each new {version}") + '</h3><p class="hint">' + Hx('SayChangeWhatYouWantTickTheOnesToKeepAndSaveEac63sf', "Change what you want, tick the ones to keep, and save: each becomes a new {version} of its {intent}, and the one before stays on {Mench}. Its {draft} stays kept to you.") + '</p>'
       + '<ol class="ctxrvs">' + rows + '</ol><div class="ctxgo"><button type="button" class="btn line" data-ctxdrop>' + Hx('SayPutThemAside', "Put them aside") + '</button><button type="button" class="btn" data-ctxsave' + (left ? '' : ' disabled') + '>' + Hx('SaySaveTicked6mg1', "Save {} ticked", n(left)) + '</button></div>';
   }
   /* What an AI is told: how much, the words as they are sent, and what to do with them. Two readings where they differ: an answer everyone
@@ -196,7 +196,7 @@
     const refsIn = t => new Set((String(t || '').match(/(?<![A-Za-z0-9_@#\u2060])[@#][A-Za-z0-9_]+/g) || []).map(r => r.toLowerCase()));
     const gone = todo.flatMap(([m]) => { const now = refsIn(m.after); return [...refsIn(m.before)].filter(r => !now.has(r)).map(r => r + ' (#' + m.intent + ')'); });
     if (!await sure(Tx('SaySaveNewVersionsOfYourIntents7f6z', "Save {} new {versions} of your {intents}?", todo.length), Tx('SaySave', "Save"),
-      Tx('SayTheWordsBeforeStayOnTheLedgerAsEarlierVersio5m93', "The words before stay on the {ledger} as earlier {versions}.") + (gone.length ? ' ' + Tx('SayTheseReferencesGoWithTheWordsThatHeldThem2fka', "These references go with the words that held them: {}", gone.slice(0, 12).join(', ') + (gone.length > 12 ? ' …' : '')) : ''))) return;
+      Tx('SayTheWordsBeforeStayOnMenchAsEarlierVersions4g83', "The words before stay on {Mench} as earlier {versions}.") + (gone.length ? ' ' + Tx('SayTheseReferencesGoWithTheWordsThatHeldThem2fka', "These references go with the words that held them: {}", gone.slice(0, 12).join(', ') + (gone.length > 12 ? ' …' : '')) : ''))) return;
     let saved = 0, failed = 0;
     for (const [m] of todo) {
       const r = await post('/api/context', { do: 'save', intent: m.intent, text: m.after, version: m.version }).catch(e => ({ ok: false, error: e.message }));

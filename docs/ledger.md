@@ -2,6 +2,8 @@
 
 How an entity, an intent and a link are written, read, changed and counted, whatever the app. What Mench is, in full: https://mench.com/about
 
+These notes say ledger, chain and void, as the code does (`ledger.js`, `mench.chains`, `voids`). A reader of the site is told of Mench, of a record and of a removal.
+
 ## Reading the ledger
 
 **A number in place of a name**. An entity opens at `/@` and its handle or its id, an intent at `/` and its hashtag or its id: `/@43017` leads on to `/@Guesty`, and the page replaces the address with the name the ledger gives today. A handle and a hashtag always hold a letter, so a number is never one. `/profile/<id>` and `/intent/<id>` lead the same way, and so do `GET /api/entity/<id>` and `GET /api/intent/<id>`, which answer `{ moved: <the name> }` as they do for a name an entity or an intent had before. An intent its reader may not open is not named: it shows as limited under its number (`api.entity` and `api.intent` in `server.js`).
@@ -41,7 +43,7 @@ Every chain is copied each night into the bucket the site keeps its files in, by
 
 - **In blocks.** The chains of 50,000 numbers in a row are one file, named by its place and the SHA-256 of its lines. A night is a list of files. A block that says what it said the night before is not written again, so a night costs what came since, and each night stays there to be opened, for as many days as `@DaysACopyIsKept` says. A chain that was changed by hand shows: its block is written anew, beside the older one.
 - **Locked.** Each file is compressed and locked with a key made from the site key before it leaves the server, and opens only under its own name. The files lie in the folder `copies/`, under a name made from the site key, outside the folder whose files are handed to everyone.
-- **Proved.** The night's list and one block are read back and held against what the ledger said, and what the pages read is made again from every chain and compared (`mench.compare`). Two test cases say what came of it: `@TestChainCopied` and `@TestChainCaches`.
+- **Proved.** The night's list and one block are read back and held against what the ledger said, and what the pages read is made again from every chain and compared (`mench.compare`). Two test cases say what came of it: `@TestRecordsCopied` and `@TestRecordCaches`.
 - **Not for good.** After the copy of a night the ones that are too old are deleted, each with the blocks only it names, so whoever was erased is gone from the copies as well by then. Nothing is deleted while the newest night is not in the bucket, nor where a list does not open. The key of the bucket has to be allowed `s3:DeleteObject`: where it is not, the log says so at the start, and the case `@TestFilesKept` fails.
 - **Back.** `node tools/restore.js s3://<bucket>` (or a folder that holds `copies`) opens the last night and checks every file of it; a date opens that night; `--into` writes it into the empty database `DATABASE_URL` names. It takes the same `MENCH_SITE_KEY`: without it nothing opens. A night from before somebody was erased holds them still. Where their request is in it, the job erases them again by itself, since their day has passed; whoever asked later than that night is erased again by hand.
 
@@ -145,7 +147,7 @@ When a signed-in member opens a profile or an intent's page, the visit is writte
 
 The same profile or intent opened again within half an hour is the same visit. A member's own profile, a glance, and a visitor write nothing. View Intent counts among an intent's views, as the ledger lists it under `@Views`. View Entity is kept out of the lists of who is above and under an entity.
 
-**Every load is a view of its app**. Each time a page arrives, or a window that is an app opens, the member's View App is written (`POST /api/seen` with `load`): once a load, so a page opened twice is two, and drawing the same page again is none. What the member opened there is the View Entity or View Intent above, by the rule of a visit. A member can so have viewed an intent, an entity, an app, or any of these at once, and each of those chains says in its own `app` which app it was seen in: an intent read in the feed is a View Intent through Feed, the same intent on its own page a View Intent through Intent. The pages the server draws itself (Logout, JSON) write theirs on the server. View App is under `@HiddenTransaction`, so the ledger page leaves it out until asked.
+**Every load is a view of its app**. Each time a page arrives, or a window that is an app opens, the member's View App is written (`POST /api/seen` with `load`): once a load, so a page opened twice is two, and drawing the same page again is none. What the member opened there is the View Entity or View Intent above, by the rule of a visit. A member can so have viewed an intent, an entity, an app, or any of these at once, and each of those chains says in its own `app` which app it was seen in: an intent read in the feed is a View Intent through Feed, the same intent on its own page a View Intent through Intent. The pages the server draws itself (Logout, JSON) write theirs on the server. View App is under `@HiddenLinks`, so the ledger page leaves it out until asked.
 
 ## Whether a name is free
 

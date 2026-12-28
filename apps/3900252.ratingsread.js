@@ -53,7 +53,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     const got = await portfolio.ratingsToRead(me, most);
     if (!got) throw new Say(Sx('SayYourListingsAndReservationsAreStillBeingRead3w7r', "Your {listings} and {reservations} are still being read. Try again in a minute"));
     const { items, K } = got, writer = N(await born.idOf(q, 'Channels'));
-    if (!K.reason || !K.marker || !writer || !K.patterns.length) throw new Say(Sx('SayRatingsCannotBeReadOnThisLedgerYet', "{Ratings} cannot be read on this {ledger} yet"));
+    if (!K.reason || !K.marker || !writer || !K.patterns.length) throw new Say(Sx('SayRatingsCannotBeReadOnThisMenchYet17ti', "{Ratings} cannot be read on this {Mench} yet"));
     run.of = items.length;
     log('[ratings] reading for member ' + me.id + ': ' + items.length + ' of ' + got.total + ' ratings are not read yet, ' + items.filter(RT.needsAI).length + ' of them with words');
     const pats = K.patterns.map(p => ({ key: p.key, name: p.name, about: p.about }));
@@ -129,7 +129,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     const { task: t, K } = got, isTask = t.state !== 'suggested' && t.state !== 'dismissed';
     const undo = async () => { for (const l of await mench.links(q, { type: LISTED, entity_out: K.dismissed, intent_out: t.intent }, 'l.id')) await mench.takeBack(q, site.id, me.id, l.id); };
     if (what === 'make') {
-      if (!K.todo) throw new Say(Sx('SayTasksAreNotSetUpOnThisLedgerYet', "{Tasks} are not set up on this {ledger} yet"));
+      if (!K.todo) throw new Say(Sx('SayTasksAreNotSetUpOnThisMenchYet1xbe', "{Tasks} are not set up on this {Mench} yet"));
       if (!isTask) {
         const [p] = await mench.intents(q, { id: t.intent }, 'body'); if (!p) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
         await undo();

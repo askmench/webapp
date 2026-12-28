@@ -25,7 +25,7 @@ const META = { version: 'io.modelcontextprotocol/protocolVersion', client: 'io.m
 const CODE = { parse: -32700, request: -32600, method: -32601, params: -32602, internal: -32603, header: -32020, version: -32022 };
 
 // the endpoint, by the handle its entity was born with → what the tool is called. An endpoint not named here is not a tool.
-const TOOLS = { APIMe: 'whoami', APILedger: 'ledger_numbers', APITypes: 'list_marks', APISearch: 'search', APIFeed: 'read_feed', APIReadPost: 'read_intent', APIPostSource: 'read_intent_source',
+const TOOLS = { APIMe: 'whoami', APILedger: 'mench_numbers', APITypes: 'list_marks', APISearch: 'search', APIFeed: 'read_feed', APIReadPost: 'read_intent', APIPostSource: 'read_intent_source',
   APIPostTree: 'read_sequence', APIPostList: 'read_intent_list', APIReadUser: 'read_entity', APIUserList: 'read_entity_list', APIWritePost: 'publish_intent', APIReply: 'reply_to_intent', APIEditPost: 'edit_intent',
   APIRemovePost: 'remove_intent', APILike: 'like_intent', APISave: 'save_intent', APIFollow: 'follow_entity', APICreateUser: 'create_entity', APIEditUser: 'edit_entity', APIRemoveUser: 'remove_entity',
   APILink: 'place_entity', APIUnlink: 'unlink_entities', APIContext: 'get_context', APIRemember: 'remember', APISignIn: 'ask_to_sign_in' };

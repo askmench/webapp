@@ -124,7 +124,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, VOID, holdsAll, extraNam
     if (await holdsAll(N(a.id))) return Sx('SayHoldsTheSuperpowerOfIdeationSoItIsNotMergedA2lwc', "@{} holds the {superpower} of {Ideation}, so it is not merged away", a.handle);
     const [k] = await mench.entities(run, { id: N(a.id), given: { a: N(a.id) } }, `EXISTS (SELECT 1 FROM mench.chains WHERE type = :a) AS type, EXISTS (SELECT 1 FROM mench.chains WHERE domain = :a) AS site , EXISTS (SELECT 1 FROM mench.chains WHERE app = :a) AS app, ${born.BORN('u')} AS born`);
     if (!k) return Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists");
-    if (k.type) return Sx('SayIsATypeOfLinkOnTheLedgerSoItIsNotMergedAway24wx', "@{} is a type of {link} on the {ledger}, so it is not merged away", a.handle);
+    if (k.type) return Sx('SayIsATypeOfLinkOnMenchSoItIsNotMergedAway1hpp', "@{} is a type of {link} on {Mench}, so it is not merged away", a.handle);
     if (k.site) return Sx('SayIsASiteSoItIsNotMergedAway9k6p', "@{} is {a site}, so it is not merged away", a.handle);
     if (aCount > MAY.moved) return Sx('SayHasMoreThanLinksTooManyToMergeHere87ax', "@{} has more than {} {links}: too many to merge here", a.handle, MAY.moved);
     return '';

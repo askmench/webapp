@@ -27,7 +27,7 @@ module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), tol
   async function vaultFor(me) {
     if (!me || me.viaKey || me.viaLoop) throw new pub.Say(Sx('SaySignInOnTheSiteToOpenYourVault', "Sign in on the {site} to open your {vault}"));
     if (!(await can(me.id, 'MayKeepPasswords').catch(() => false))) throw new pub.Say(refused());
-    const { vaultentry: entry, vaultway: way, vaultnever: never, vaultidentity: pair } = await born.idsOf(q, ['VaultEntry', 'VaultWay', 'VaultNever', 'VaultIdentity']).catch(() => ({})); if (!N(entry)) throw new pub.Say(Sx('SayTheVaultIsNotSetUpOnThisLedgerYet', "The {vault} is not set up on this {ledger} yet"));
+    const { vaultentry: entry, vaultway: way, vaultnever: never, vaultidentity: pair } = await born.idsOf(q, ['VaultEntry', 'VaultWay', 'VaultNever', 'VaultIdentity']).catch(() => ({})); if (!N(entry)) throw new pub.Say(Sx('SayTheVaultIsNotSetUpOnThisMenchYet00x0', "The {vault} is not set up on this {Mench} yet"));
     return { entry: N(entry), way: N(way) || 0, never: N(never) || 0, pair: N(pair) || 0, root: (await keys()).root };
   }
   const WHEN = '(SELECT time FROM mench.chains c WHERE c.id = l.id) AS at';
@@ -104,7 +104,7 @@ module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), tol
     const shape = body.space ? await spaces.now() : null, said = await together(pool, async run => {
       const ways = await waysOf(run, at, me); if (body.space) { if (!ways.length) throw new pub.Say(Sx('SayMakeALockForYourVaultFirst', "Make a lock for your {vault} first")); return share.act(run, site, me, at.entry, body, shape); }
       if (Array.isArray(body.ways)) {
-        if (!at.way) throw new pub.Say(Sx('SayTheVaultIsNotSetUpOnThisLedgerYet', "The {vault} is not set up on this {ledger} yet"));
+        if (!at.way) throw new pub.Say(Sx('SayTheVaultIsNotSetUpOnThisMenchYet00x0', "The {vault} is not set up on this {Mench} yet"));
         const given = body.ways.slice(0, 5).map(wayOf), print = (ways[0] || given[0] || {}).f, codes = given.filter(w => w.k === 'code');
         if (!given.length || given.some(w => w.f !== print)) throw new pub.Say(Sx('SayThatOpensAnotherVaultNotThisOne1vvc', "That opens another {vault}, not this one"));
         if (codes.length > 1 || (!ways.length && !codes.length)) throw new pub.Say(Sx('SayAVaultNeedsOneRecoveryCode', "{A vault} needs one recovery code"));

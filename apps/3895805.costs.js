@@ -212,7 +212,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   async function pickBest(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const list = (await idsOf(q, [harness.BORN.bestAnswer]))[harness.BORN.bestAnswer];
-    if (!list) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+    if (!list) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     if (!picking(me.id, HOUR.picks)) throw new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
     // an answer: an intent by a version of an AI app, that says it was written for this member (the line that names who asked)
     const [a] = await mench.intents(q, { named: String(body.intent || '').replace(/^#/, '').slice(0, 80), if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks)) AND EXISTS (SELECT 1 FROM mench.links lu JOIN mench.entities v ON v.id = lu.entity_in AND ${BORN('v')} LIKE '%versions' JOIN mench.links lv ON lv.entity_out = v.id AND lv.entity_in = ANY(:x::bigint[]) AND lv.type = :include AND lv.intent_in IS NULL AND lv.intent_out IS NULL WHERE lu.entity_out = p.creator AND lu.type = :include AND lu.intent_in IS NULL AND lu.intent_out IS NULL)`, given: { me: me.id, asks: ASKS(), x: (await apps()).map(x => x.id), include: INCLUDE } }, 'p.id, p.hashtag');

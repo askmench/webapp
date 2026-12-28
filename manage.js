@@ -56,7 +56,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
 
   // One change to the ledger: every check and every chain inside one transaction, under the ledger's writer lock.
   async function write(work) {
-    return together(pool, work).catch(e => { throw e && e.code === 'MT003' ? new Say(Sx('SayOnlyWhoeverMadeTheFourKindsOfLinkAddsATypeOf208y', "Only whoever made the four kinds of {link} adds a type of {link} to them")) : e && e.code === 'MT002' ? new Say(Sx('SayLinksOfThatTypeStandSoItStaysUnderOneOfTheFo979x', "{Links} of that type stand, so it stays under one of the four kinds of {link}. Void them first")) : e; });      // (mench.append_via, db/schema.sql)
+    return together(pool, work).catch(e => { throw e && e.code === 'MT003' ? new Say(Sx('SayOnlyWhoeverMadeTheFourKindsOfLinkAddsATypeOf208y', "Only whoever made the four kinds of {link} adds a type of {link} to them")) : e && e.code === 'MT002' ? new Say(Sx('SayLinksOfThatTypeStandSoItStaysUnderOneOfTheFo39gg', "{Links} of that type stand, so it stays under one of the four kinds of {link}. Take them back first")) : e; });      // (mench.append_via, db/schema.sql)
   }
   const voidAll = async (run, site, me, ids) => !ids.length ? 0
     : await mench.takeBack(run, site.id, me.id, ids);
@@ -339,7 +339,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
       if (N(other.id) === N(focus.id)) throw new Say(Sx('SayAnEntityIsNotPlacedUnderItself', "{An entity} is not placed under itself"));
       const upper = side === 'above' ? other : focus, lower = side === 'above' ? focus : other; await placing(run, me, upper.id);
       if (CONTACT.includes(N(upper.id))) throw new Say(Sx('SayAContactIsAddedByTheMemberWhenTheySignInOrSi5jq1', "A contact is added by the {member}, when they sign in or sign up"));
-      if (SECRET.includes(N(upper.id)) && value) throw new Say(Sx('SayServiceSecretsAreKeptInTheServersSettingsNot1lf2', "Service secrets are kept in the server's settings, not on the {ledger}"));
+      if (SECRET.includes(N(upper.id)) && value) throw new Say(Sx('SayServiceSecretsAreKeptInTheServersSettingsNot84gs', "Service secrets are kept in the server's settings, not on {Mench}"));
       if (value) { const no = await unique(run, N(upper.id), N(lower.id), value); if (no) throw new Say(no); }      // a value no two entities may share (unique.js)
       if ((await mench.links(run, { entity_in: upper.id, entity_out: lower.id, type, alone: true }, '1', '', 1)).length)
         throw new Say(Sx('SayIsAlreadyUnderWithThatType8na3', "@{} is already under @{} with that type", lower.handle, upper.handle));
@@ -393,15 +393,15 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
       : mine ? mine
       : holds(N(u.id)) || OWN.has(N(u.id)) ? Sx('SayIsAnEntityTheSiteItselfReadsSoItStaysItCanSt2nwa', "@{} is {an entity} the {site} itself reads, so it stays. It can still be renamed", u.handle)
       : c.site ? Sx('SayIsASiteTakeItsDomainOffItFirst0oir', "@{} is {a site}. Take its {domain} off it first", u.handle)
-      : c.typing || typed > MAY.voided || (typed && !mayAll(me)) ? Sx('SayIsATypeThatChainsOnTheLedgerCarrySoItStays2nbz', "@{} is a type that {chains} on the {ledger} carry, so it stays", u.handle)
+      : c.typing || typed > MAY.voided || (typed && !mayAll(me)) ? Sx('SayIsATypeThatRecordsOnMenchCarrySoItStays171r', "@{} is a type that {records} on {Mench} carry, so it stays", u.handle)
       : intents === 1 ? Sx('SayWrote1IntentRemoveItFirst6sp4', "@{} wrote 1 {intent}. Remove it first", u.handle)
       : intents ? Sx('SayWroteIntentsRemoveThemFirst7qlh', "@{} wrote {} {intents}. Remove them first", u.handle, intents.toLocaleString('en'))
-      : links > MAY.voided ? Sx('SayHasLinksMoreThanOneRemovalMayVoidUnlinkSomeF16lw', "@{} has {} {links}, more than one removal may void ({}). Unlink some first", u.handle, links.toLocaleString('en'), MAY.voided.toLocaleString('en')) : '';
+      : links > MAY.voided ? Sx('SayHasLinksMoreThanOneRemovalMayTakeWithItUnlin9g98', "@{} has {} {links}, more than one removal may take with it ({}). Unlink some first", u.handle, links.toLocaleString('en'), MAY.voided.toLocaleString('en')) : '';
     return { kind: 'entity', id: N(u.id), name: '@' + u.handle, may: !why, why, links, closed: N(c.closed) || undefined, ofType: typed || undefined, intents, typed: links > MAY.typed };
   }
   async function intentRemoval(run, p) {
     const [c] = await run(`SELECT (SELECT count(*) FROM mench.links l WHERE (l.intent_in = $1 OR l.intent_out = $1) AND NOT ${KEEPS('intent')}) AS links, (SELECT count(DISTINCT l.intent_in) FROM mench.links l WHERE ${KEEPS('intent')}) AS closed`, [p.id, limits]);
-    const links = N(c.links), why = engine.needed(p.id) ? Sx('SayMenchWorksByTheSkillChangeItsWordsInstead4q7i', "{Mench} works by the {skill} {}: change its words instead", '#' + p.hashtag) : links > MAY.voided ? Sx('SayHasLinksMoreThanOneRemovalMayVoid5auo', "#{} has {} {links}, more than one removal may void ({})", p.hashtag, links.toLocaleString('en'), MAY.voided.toLocaleString('en')) : '';
+    const links = N(c.links), why = engine.needed(p.id) ? Sx('SayMenchWorksByTheSkillChangeItsWordsInstead4q7i', "{Mench} works by the {skill} {}: change its words instead", '#' + p.hashtag) : links > MAY.voided ? Sx('SayHasLinksMoreThanOneRemovalMayTakeWithIt1miy', "#{} has {} {links}, more than one removal may take with it ({})", p.hashtag, links.toLocaleString('en'), MAY.voided.toLocaleString('en')) : '';
     return { kind: 'intent', id: N(p.id), name: '#' + p.hashtag, may: !why, why, links, closed: N(c.closed) || undefined, intents: 0, typed: links > MAY.typed };
   }
   const findIntent = async (run, ref) => {

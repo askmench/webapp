@@ -25,7 +25,7 @@ test('a run that added or changed something says what, and reads back as found',
   assert.deepStrictEqual([scout.state, scout.value], ['found', 'added @GPT63Astra (gpt-6.3-astra)']);
   const sent = loops.outcome({ synced: [{ handle: 'GuestyUSA', started: true, sent: 1, told: told() }] });
   assert.strictEqual(sent.value, '@GuestyUSA: 1 change sent');
-  assert.strictEqual(loops.outcome({ synced: [{ handle: 'GuestyUSA', started: true, told: told({ chains: 14 }) }] }).value, '@GuestyUSA: 14 chains written');
+  assert.strictEqual(loops.outcome({ synced: [{ handle: 'GuestyUSA', started: true, told: told({ chains: 14 }) }] }).value, '@GuestyUSA: 14 records written');
 });
 
 test('what an entity no longer lists is counted on every run and written by none: it is not a change', () => {

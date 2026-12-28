@@ -118,7 +118,7 @@ const copiesOf = ({ pool, store, keys, compare = null, now = Date.now, log = () 
     if (!store.on()) return '';
     const was = await last(); if (!asked && was && was.night === nightOf(now())) return '';
     const { night, written } = await copy(); await tidy();
-    return { said: Sx('SayChainsLieLockedInFilesOfTheBucketOfThemWritt6iz6', "{} {chains} lie locked in {} files of the bucket, {} of them written now, and were read back", night.chains.toLocaleString('en'), night.blocks.length, written), keep: true };
+    return { said: Sx('SayRecordsLieLockedInFilesOfTheBucketOfThemWrit8zjo', "{} {records} lie locked in {} files of the bucket, {} of them written now, and were read back", night.chains.toLocaleString('en'), night.blocks.length, written), keep: true };
   }
   return { turn, copy, tidy, last, forget: () => { held.at = 0; } };
 };

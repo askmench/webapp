@@ -69,7 +69,7 @@ function asked(text) {
 module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }) => {
   const { Say } = pub;
   const known = () => made('the entities of AI Edit', async () => { const at = await idsOf(q, [BORN.app, BORN.skill]), id = N(at.aiedit) || 0; const [u] = id ? await mench.entities(q, { id }, `handle, coalesce(nullif(name, ''), handle) AS name`) : []; return { app: id, skill: N(at.skill) || 0, handle: u ? u.handle : '', name: u ? u.name : '' }; });
-  const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayAIEditIsNotSetUpOnThisLedgerYet37so', "{AI Edit} is not set up on this {ledger} yet")); return k; };
+  const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayAIEditIsNotSetUpOnThisMenchYet597k', "{AI Edit} is not set up on this {Mench} yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   const pressed = often(() => MOST.hour);                                 // the new versions a member asked for this hour
   const modelOf = async (me, to) => { const d = await ai.resolveModel(me, to); if (!d) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect {an AI model} with your own key first: it is made with it")); return d; };

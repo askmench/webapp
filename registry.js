@@ -17,13 +17,14 @@ const EVER = `SELECT DISTINCT entity_in || ':' || entity_out AS k FROM mench.cha
 /* entities   [{ handle, name, cover, bio, under: [[parent, place, value]], named }]: each written once, as `by` (the site itself where it names nobody), under those.
              `named`: the entity its name comes from (New: Intent), which it follows: a Follow whose value references @NamedAfter (listed.js)
    links     [[parent, child, place, value, by]]: each placed once; in the name of the site itself where the last of them is ''
-   changes   [{ handle, was, now }]: words of a name or a description that a change of the code makes untrue, said anew. Only where the entity
+   changes   [{ handle, was, now, to }]: words of a name or a description that a change of the code makes untrue, said anew. Only where the entity
              still says them: what somebody changed on the ledger since stands, and once it says the new ones there is nothing to do. `was` ending
-             in … is those words and all that follows them
+             in … is those words and all that follows them. `to`: the handle it goes by from then on, where nobody has it. The old one leads to it. A line
+             with that alone gives the new handle to what still goes by the one it was born with
    A parent or a child is the handle an entity was born with, or an id (one this ledger does not hold is passed over, and said). A handle the ledger ever held is not written again, and
    a placement it ever held, even one taken back since, is not made again, so what is changed on the ledger stands. Everything
    is looked up before the ledger's one writer is locked, and nothing is locked where nothing is missing. */
-/** @typedef {{ domain: number, creator?: number, by?: string, entities?: any[], links?: any[], changes?: { handle: string, was: string, now: string }[], again?: boolean, log?: (line: string) => void }} Wanted */
+/** @typedef {{ domain: number, creator?: number, by?: string, entities?: any[], links?: any[], changes?: { handle: string, was?: string, now?: string, to?: string }[], again?: boolean, log?: (line: string) => void }} Wanted */
 /** @param {string} text @param {{ was: string, now: string }} c */
 const stands = (text, c) => c.now.includes(c.was) && text.includes(c.now);
 /** @param {string} text @param {{ was: string, now: string }} c */
@@ -40,7 +41,7 @@ async function put(pool, { domain, creator, by = OWNER, entities = [], links = [
   // the entities whose description still says what is no longer so, each with what it is to say. (What is added to a sentence keeps the
   // sentence: where the new words stand already, the old ones among them are not said anew at every start)
   const untrue = async run => (changes.length ? await mench.entities(run, { id: changes.map(c => idOf(c.handle)).filter(Boolean) }, `id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio`) : [])
-    .map(u => ({ ...u, says: changes.reduce((t, c) => idOf(c.handle) === N(u.id) ? anew(t, c) : t, u.name + '\n' + u.bio) })).filter(u => u.says !== u.name + '\n' + u.bio);      // its name and its description, read as one text
+    .map(u => { const its = changes.filter(c => idOf(c.handle) === N(u.id)), now = its.find(c => c.to); return { ...u, says: /** @type {{ was: string, now: string }[]} */ (its.filter(c => c.was)).reduce(anew, u.name + '\n' + u.bio), to: now && now.to, only: !!now && !now.was && low(u.handle) === low(now.handle) }; }).filter(u => u.only || u.says !== u.name + '\n' + u.bio);      // its name and its description, read as one text
   const fresh = await heldNow(q), there = await everOf(q, pairs());
   for (const u of entities) if (!again && fresh.has(low(u.handle)) && !idOf(u.handle)) log('@' + u.handle + ' was not written: another entity goes by that handle, or once did. Lay it under one nobody ever had');
   if (!entities.some(u => !fresh.has(low(u.handle))) && !placed.some(x => idOf(x.p) && idOf(x.c) && !there.has(idOf(x.p) + ':' + idOf(x.c))) && !(await untrue(q)).length) return { entities: 0, links: 0, changes: 0 };      // the usual start
@@ -63,7 +64,11 @@ async function put(pool, { domain, creator, by = OWNER, entities = [], links = [
       if (!p || !c) log('@' + (x.says || x.c) + ' was not placed under @' + x.p + ': the ledger holds no such entity');
       else if (!ever.has(p + ':' + c)) { await place(p, c, x.num, x.value, x.own); ever.add(p + ':' + c); }
     }
-    for (const u of await untrue(run)) { await mench.write(run, domain, author, ENTITY, { entity_in: u.id, value: '@' + u.handle + '\n' + u.cover + '\n' + u.says.trim(), voids: u.version }); made.changes++; }
+    const old = await untrue(run), asked = old.filter(u => u.to && low(u.to) !== low(u.handle)).map(u => u.to), taken = new Set(asked.length ? [...await mench.entities(run, { named: asked }, 'handle AS h'), ...await mench.intents(run, { named: asked }, 'hashtag AS h')].map(r => low(r.h)) : []);
+    for (const u of old) {
+      const handle = u.to && !(taken.has(low(u.to)) && low(u.to) !== low(u.handle)) ? u.to : u.handle; if (u.to && handle !== u.to) log('@' + u.handle + ' keeps its handle: @' + u.to + ' is taken');
+      await mench.write(run, domain, author, ENTITY, { entity_in: u.id, value: '@' + handle + '\n' + u.cover + '\n' + u.says.trim(), voids: u.version }); made.changes++;
+    }
   });
   for (const u of entities) heard(u.handle);
   return made;

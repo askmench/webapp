@@ -60,6 +60,12 @@ test('a description that a change of the code makes untrue is said anew, once, a
   assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, changes }), { entities: 0, links: 0, changes: 0 }); assert.strictEqual(w.locks, locks, 'the ledger was locked with nothing to write');
   const more = [{ handle: 'AIFeatures', was: 'It costs you.', now: 'It costs you. You see how much.' }]; assert.strictEqual((await registry.write(w.pool, { domain: 7, changes: more })).changes, 1);
   held[0].bio = 'It costs you. You see how much.'; assert.strictEqual((await registry.write(w.pool, { domain: 7, changes: more })).changes, 0, 'a sentence added after another is added once');
+  // the handle it goes by from then on comes with the words, where nobody has it
+  const free = { taken: '' }, named = async (sql, args) => /SELECT (handle|hashtag) AS h /.test(sql) ? { rows: free.taken && args.flat().includes(free.taken) && /entities/.test(sql) ? [{ h: 'WhatAIDoes' }] : [] } : query(sql, args), told = []; w.pool.query = named; w.pool.connect = async () => ({ query: named, release() {} });
+  const to = { domain: 7, changes: [{ handle: 'AIFeatures', was: 'AI Features', now: 'What AI Does', to: 'WhatAIDoes' }], log: m => told.push(m) }; await registry.write(w.pool, to); assert.strictEqual(w.wrote.at(-1)[4], '@WhatAIDoes\nfar fa-wand\nWhat AI Does\nIt costs you. You see how much.');
+  free.taken = 'whataidoes'; await registry.write(w.pool, to); assert.strictEqual(w.wrote.at(-1)[4].split('\n')[0], '@AIFeatures'); assert.match(told.join(), /@AIFeatures keeps its handle: @WhatAIDoes is taken/);
+  free.taken = ''; const alone = { domain: 7, changes: [{ handle: 'AIFeatures', to: 'WhatAIDoes' }] }; await registry.write(w.pool, alone); assert.strictEqual(w.wrote.at(-1)[4], '@WhatAIDoes\nfar fa-wand\nAI Features\nIt costs you. You see how much.', 'the handle alone');
+  held[0].handle = 'WhatAIDoes'; assert.strictEqual((await registry.write(w.pool, alone)).changes, 0, 'and once'); held[0].handle = 'ChosenByHim'; assert.strictEqual((await registry.write(w.pool, alone)).changes, 0, 'one that somebody gave another handle since keeps it');
 });
 test('a database that is away is waited for; any other trouble takes everything back', async () => {
   const w = ledger({ menus: 50, oldentry: 51 }, [], 2), said = []; assert.strictEqual((await registry.write(w.pool, { domain: 7, ...want, log: m => said.push(m) })).entities, 2); assert.strictEqual(said.length, 1);

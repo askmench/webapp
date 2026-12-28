@@ -103,7 +103,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
     const at = await idsOf(q, Object.values(BORN)), v = Object.fromEntries(Object.entries(BORN).map(([k, b]) => [k, N(at[b.toLowerCase()]) || 0]));
     return v;
   });
-  const ready = async () => { const k = await known(); if (!k.app || !k.list) throw new Say(Sx('SayDistillIsNotSetUpOnThisLedgerYet', "Distill is not set up on this {ledger} yet")); return k; };
+  const ready = async () => { const k = await known(); if (!k.app || !k.list) throw new Say(Sx('SayDistillIsNotSetUpOnThisMenchYet8u9g', "Distill is not set up on this {Mench} yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   const pressed = often(() => MOST.hour);                                 // the distillations a member asked for this hour
   const limitedAmong = async ids => new Set(ids.length ? (await mench.links(q, { intent_in: ids, type: LIMITS }, 'DISTINCT intent_in')).map(r => N(r.intent_in)) : []);

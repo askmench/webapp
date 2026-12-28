@@ -70,7 +70,7 @@ module.exports = ({ q, pub, things, freeHandle, may = { make: async () => false,
     for (const p of picks) {
       if (had.has(p.n)) continue; let id = p.use;
       if (!id) {
-        const name = plain(p.name, MOST.name), says = plain(p.says, MOST.says), under = at[p.kind]; if (!under || !name) throw new Say(Sx('SayDistillIsNotSetUpOnThisLedgerYet', "Distill is not set up on this {ledger} yet"));
+        const name = plain(p.name, MOST.name), says = plain(p.says, MOST.says), under = at[p.kind]; if (!under || !name) throw new Say(Sx('SayDistillIsNotSetUpOnThisMenchYet8u9g', "Distill is not set up on this {Mench} yet"));
         if (!(await may.make(me))) throw new Say(Sx('SayNewEntitiesAreMadeByAdministratorsHereChoose0fcr', "New {entities} are made by {administrators} here. Choose one that is on {Mench} already"));
         if (!(await may.once(me))) throw new Say(Sx('SayThatIsALotOfNewEntitiesInOneHourTryAgainALit5q09', "That is a lot of new {entities} in one hour. Try again a little later"));
         let handle = await freeHandle(run, handleFor(name) || name); if (!mayAll(me) && born.kept(handle)) handle = await freeHandle(run, under.handle + handle);      // (a handle the site keeps for itself is not taken: the kind stands before it)

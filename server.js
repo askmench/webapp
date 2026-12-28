@@ -2789,7 +2789,7 @@ async function start() {
   if (!pool) return;
   const failed = (what, more = '') => e => console.error('[' + what + '] ' + more + quiet(e));
   try {
-    if (!(await q(`SELECT to_regclass('mench.chains') IS NOT NULL AS there`))[0].there) throw new Error('the database is connected but holds no ledger yet');
+    if (!(await q(`SELECT to_regclass('mench.chains') IS NOT NULL AS there`))[0].there) throw new Error('the database is connected but holds no Mench yet');
     state.ledger = true;
     const [last] = await mench.chains(q, {}, 'id', 'id DESC', 1);
     console.log('[start] ledger: latest chain ' + last.id);
@@ -2856,6 +2856,10 @@ async function start() {
     // the start is whole: said once, and kept on the ledger as a turn of @JobServerStart, so that a server which starts again and again on the same code is known
     if (!state.whole) { state.whole = Date.now(); const m = vitals.memory();
       jobs.said('JobServerStart', Sx('SayStartedWholeAfterSUsingOfMB3w1h', "started, whole after {} s, using {} of {} MB ({}, {})", Math.round((state.whole - STARTED) / 1000), Math.round(m.used / 1048576), Math.round(m.most / 1048576), BUILD.slice(0, 7), SERVER), { ms: state.whole - STARTED }).catch(() => {}); }
+    // which entities and intents of the site's own still say ledger, chain or void: by name in the log, for the push that puts them right and takes this out
+    setTimeout(async () => { const own = [HOME.id, Number(await born.idOf(q, born.OWNER)) || 0], w = '\\m(ledgers?|(on-|block)?chains?|void(s|ed|ing)?)\\M', tag = '(ledger|chain|void)', given = { w, tag };
+      const us = await mench.entities(q, { creator: own, if: `u.handle !~ '^(Say|Emoji)' AND (u.handle ~* :tag OR u.name ~* :w OR u.bio ~* :w)`, given }, 'u.handle', 'u.id', 400), ps = await mench.intents(q, { creator: own, if: `(p.hashtag ~* :tag OR p.body ~* :w) AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in = p.id AND x.type = ANY(:limits)) AND p.id > 3895000`, given: { ...given, limits: LIMITS } }, 'p.hashtag', 'p.id', 400);
+      console.log('[terms] still in old words: ' + us.map(u => '@' + u.handle).join(' ') + ' | ' + ps.map(p => '#' + p.hashtag).join(' ')); }, 150000).unref();
     if (!state.warm) { const over = takeOver().catch(failed('handover', 'the server before gave nothing: ')); await warmUp().catch(failed('start', 'what everybody asks for was not read ahead: ')); await over; }
   } catch (e) {
     console.error('[start] ' + e.message);
@@ -2980,7 +2984,7 @@ async function signIn(req, res, u, site) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, { error: 'invalid_request', error_description: Sx('SayThisAddressIsReadWithGET5u79', "This address is read with GET") }, { allow: 'GET' });
     return send(200, at.startsWith(oauth.PATHS.resource) ? oauth.resourceMeta(where, site.name) : oauth.serverMeta(where), { 'cache-control': 'public, max-age=300' });
   }
-  if (!pool || !state.ledger) { req.resume(); return send(503, { error: 'temporarily_unavailable', error_description: Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The {ledger} is not ready yet. Try again in a moment") }); }
+  if (!pool || !state.ledger) { req.resume(); return send(503, { error: 'temporarily_unavailable', error_description: Sx('SayMenchIsNotReadyYetTryAgainInAMoment7frg', "{Mench} is not ready yet. Try again in a moment") }); }
   const b = await box();
   if (at === oauth.PATHS.authorize) {                                              // a member's browser, sent here by the agent they are connecting
     req.resume();
@@ -3034,7 +3038,7 @@ async function agentCard(req, res, u, site) {
   if (req.method === 'OPTIONS') { res.writeHead(204, OPEN_TO_ALL); return res.end(); }
   const send = (code, body, more) => { const buf = Buffer.from(body); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'x-powered-by': PLATFORM, ...OPEN_TO_ALL, ...(more || {}), ...(code === 304 ? {} : { 'content-length': buf.length }) }); res.end(req.method === 'HEAD' || code === 304 ? undefined : buf); };
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, JSON.stringify({ error: Sx('SayThisAddressIsReadWithGET5u79', "This address is read with GET") }), { allow: 'GET, HEAD' });
-  if (!pool || !state.ledger) return send(503, JSON.stringify({ error: Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The {ledger} is not ready yet. Try again in a moment") }), { 'cache-control': 'no-store' });
+  if (!pool || !state.ledger) return send(503, JSON.stringify({ error: Sx('SayMenchIsNotReadyYetTryAgainInAMoment7frg', "{Mench} is not ready yet. Try again in a moment") }), { 'cache-control': 'no-store' });
   const body = JSON.stringify(a2aOf.card({ name: site.name, where: whereOf(req), page: await pathOf('API'), version: require('./package.json').version, apps: await ai.apps().catch(() => []) }), null, 2);
   const tag = '"' + crypto.createHash('sha256').update(body).digest('base64url').slice(0, 27) + '"', caching = { 'cache-control': 'public, max-age=300', etag: tag };
   if (String(req.headers['if-none-match'] || '').split(',').map(x => x.trim()).includes(tag)) return send(304, '', caching);
@@ -3052,7 +3056,7 @@ async function agentDoor(req, res, u, site) {
     if (req.method === 'GET' && /text\/html/.test(req.headers.accept || '')) { res.writeHead(302, { location: await pathOf('API'), 'cache-control': 'no-store' }); return res.end(); }      // a person who opens the address is shown the page that says what it is for
     return send(405, rpc(a2aOf.CODE.request, Sx('SayThisAddressTakesPOSTOneJSONRPCMessageInEachR80cp', "This address takes POST: one JSON-RPC message in each request. Its card is at {}", where + a2aOf.CARD)), { allow: 'POST' });
   }
-  if (!pool || !state.ledger) { req.resume(); return send(503, rpc(a2aOf.CODE.internal, Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The {ledger} is not ready yet. Try again in a moment"))); }
+  if (!pool || !state.ledger) { req.resume(); return send(503, rpc(a2aOf.CODE.internal, Sx('SayMenchIsNotReadyYetTryAgainInAMoment7frg', "{Mench} is not ready yet. Try again in a moment"))); }
   const sent = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.authorization || ''), page = await pathOf('API');
   const wall = say => { req.resume(); return send(401, rpc(a2aOf.CODE.request, say), { 'www-authenticate': 'Bearer realm="' + where + a2aOf.PATH + '"' }); };
   if (!sent) return wall(Sx('SaySendAnAPIKeyOfAMemberWithEachRequestAuthoriz727p', "Send an API key of {a member} with each request: Authorization: Bearer <key>. {A member} makes one at {}", where + page));
@@ -3088,7 +3092,7 @@ async function connector(req, res, u, site) {
   }
   const origin = req.headers.origin;
   if (origin !== undefined && !/^(null|https?:\/\/[A-Za-z0-9.\-:\[\]]{1,255})$/.test(String(origin))) { req.resume(); return send(403, { jsonrpc: '2.0', error: { code: mcp.CODE.request, message: Sx('SayThatOriginIsNotOneThisAddressAnswers', "That origin is not one this address answers") } }); }
-  if (!pool || !state.ledger) { req.resume(); return send(503, { error: Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The {ledger} is not ready yet. Try again in a moment") }); }
+  if (!pool || !state.ledger) { req.resume(); return send(503, { error: Sx('SayMenchIsNotReadyYetTryAgainInAMoment7frg', "{Mench} is not ready yet. Try again in a moment") }); }
   const sent = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.authorization || ''), page = await connectionsPage();      // where agents are connected
   const wall = (error, say) => { req.resume(); return send(401, { error: say }, { 'www-authenticate': oauth.challenge(where, error, error ? say : '') }); };
   if (!sent) return wall('', Sx('SaySignInToUseMenchHereAnAgentIsConnectedAt6kyg', "Sign in to use {Mench} here. {An agent} is connected at {}", '' + where + page));
@@ -3581,7 +3585,7 @@ const serve = async (req, res) => {
     }
     if (url === '/robots.txt') {                                                   // open to every crawler, and it says what the site runs on
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-powered-by': PLATFORM });
-      return res.end('# ' + Sx('SayRunsOnMenchAnOpenSourceLedgerOfEntitiesInten4f9v', "{} runs on {Mench} ({}), an open-source {ledger} of {entities}, {intents} and the {links} between them.", String(site.name).replace(/\s+/g, ' '), 'https://mench.com') + '\n# ' + Sx('SaySourceCode1pg5', "Source code: {}", 'https://github.com/askmench/webapp') + '\n# '
+      return res.end('# ' + Sx('SayRunsOnMenchAnOpenSourceProtocolOfEntitiesInt7mql', "{} runs on {Mench} ({}), an open-source protocol of {entities}, {intents} and the {links} between them.", String(site.name).replace(/\s+/g, ' '), 'https://mench.com') + '\n# ' + Sx('SaySourceCode1pg5', "Source code: {}", 'https://github.com/askmench/webapp') + '\n# '
         + Sx('SayAIModelsAndBotsListsWhatThereIsToReadAndIntr3pco', "{AI models} and bots: {} lists what there is to read, and {} introduces the protocol and its API.", '/llms.txt', '/api.md') + '\n\nUser-agent: *\nAllow: /\n');
     }
     // (what comes through any of these doors is the doing of the app @API: the gateway, an agent's tools, another agent's call, an agent signing in)
@@ -3616,7 +3620,7 @@ const serve = async (req, res) => {
     const shared = (req.method === 'GET' || req.method === 'HEAD') && pool && state.ledger ? /^\/shared\/([^/]{1,80}?)(?:(\.docx)|\/(s[0-9a-f]{64}\.[a-z0-9]{2,5}))?\/?$/.exec(u.pathname) : null;
     if (shared) { res.setHeader('x-powered-by', PLATFORM); return await shareApp.byLink(req, res, site, shared[1], { as: shared[2] ? 'word' : '', file: shared[3] || '', tz: u.searchParams.get('tz'), where: whereOf(req) }); }
     // An open intent and every intent it leads to, as Markdown, at its own address with .md after it: how a program reads About
-    // (/about.md), a skill, or all the rules (#RunMenchFromTheLedger). /llms.txt is the index of About: each part, and where its text is
+    // (/about.md), a skill, or all the rules (#RunMenchFromItsOwnIntents). /llms.txt is the index of About: each part, and where its text is
     const asText = req.method === 'GET' && pool && state.ledger ? url === '/llms.txt' ? ['', await explained()] : /^\/([A-Za-z0-9]{1,55})\.md$/.exec(url) : null, read = asText && asText[1] ? await documents.read(site, asText[1], null) : null;
     if (read && !read.intents[0].closed) {
       const text = url === '/llms.txt' ? documents.index(read, site.name, whereOf(req)) : documents.markdown(read, whereOf(req));
@@ -3681,7 +3685,7 @@ const serve = async (req, res) => {
     if (url.startsWith('/api/') || url === '/ledger.json' || url === '/site.json' || url === '/status.json') {
       if (url === '/site.json' || url === '/api/site') return json(res, 200, await siteSaid(site));
       // how things stand, in words that give nothing away: the detail is in the server's log
-      if (url === '/status.json') return json(res, 200, { database: !pool ? Sx('SayNotConnected3fnt', "not connected") : state.ledger ? Sx('SayLedgerLoaded13g4', "{ledger} loaded") : Sx('SayConnectedNoLedgerFoundYet4m6x', "connected, no {ledger} found yet"),
+      if (url === '/status.json') return json(res, 200, { database: !pool ? Sx('SayNotConnected3fnt', "not connected") : state.ledger ? Sx('SayMenchIsLoaded', "{Mench} is loaded") : Sx('SayConnectedAndNoMenchInItYet9euq', "connected, and no {Mench} in it yet"),
         signIn: state.ready ? Sx('SayOpen7qst', "open") : state.trouble ? Sx('SayNotAvailable9bji', "not available") : pool ? Sx('SayBeingPrepared72fb', "being prepared") : Sx('SayWaitingForTheDatabase1h04', "waiting for the database"),
         // the names, menus and lists every page is sent (legend): how often they were read from the ledger since this server started, and when last.
         // They are read again when an entity or a link between two entities changed, and not when an intent did (the second pulse)

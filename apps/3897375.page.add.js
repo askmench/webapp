@@ -189,7 +189,7 @@
     const trm = e.target.closest('[data-ttimerm]');
     if (trm) {
       e.preventDefault();
-      if (!(await sure(Tx('SayRemoveThisEntry4ggw', "Remove this entry?"), Tx('SayRemove', "Remove"), Tx('SayItsTimeIsTakenOffTheTaskTheLedgerKeepsTheRec9m0o', "Its time is taken off the {task}. The {ledger} keeps the record that it was there.")))) return;
+      if (!(await sure(Tx('SayRemoveThisEntry4ggw', "Remove this entry?"), Tx('SayRemove', "Remove"), Tx('SayItsTimeIsTakenOffTheTaskMenchKeepsARecordTha8mdj', "Its time is taken off the {task}. {Mench} keeps {a record} that it was there.")))) return;
       const r = await post('/api/tasks/time', { remove: trm.dataset.ttimerm, confirm: true }).catch(() => null);
       if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
       return taskAfter();

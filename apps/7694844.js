@@ -68,7 +68,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
     return v;
   });
   const outside = outsideOf({ q, sign, list: async () => (await known()).link });
-  const ready = async () => { const k = await known(); if (!k.app || !k.copies) throw new Say(Sx('SayShareResultsIsNotSetUpOnThisLedgerYet0pdn', "{Share Results} is not set up on this {ledger} yet")); return k; };
+  const ready = async () => { const k = await known(); if (!k.app || !k.copies) throw new Say(Sx('SayShareResultsIsNotSetUpOnThisMenchYet4j83', "{Share Results} is not set up on this {Mench} yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   // the limits each of these intents carries: Map intent -> [the entities it is limited to]
   async function limitsOf(ids, run = q) { const out = new Map(); if (!ids.length) return out;
@@ -151,7 +151,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
   }
   async function share(site, me, body) {
     mayUse(me);
-    const p = await plan(me, body), byLink = p.aud.kind === 'link'; if (byLink && !p.k.link) throw new Say(Sx('SayShareResultsIsNotSetUpOnThisLedgerYet0pdn', "{Share Results} is not set up on this {ledger} yet"));
+    const p = await plan(me, body), byLink = p.aud.kind === 'link'; if (byLink && !p.k.link) throw new Say(Sx('SayShareResultsIsNotSetUpOnThisMenchYet4j83', "{Share Results} is not set up on this {Mench} yet"));
     if (p.wider && body.confirmed !== true) return { ok: false, ask: Sx('SaySomeOfThisCanBeReadOnlyByYouOrByAFewTodayThe8g1i', "Some of this can be read only by you or by a few today. The copy will be readable by {}. Share it?", audienceSaid(p.aud)) };
     const done = await write(async run => {
       const res = await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: p.text });
@@ -165,7 +165,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
   // A copy's link made, or taken back: its address then opens nothing. Asked once more either way
   async function link(site, me, body) {
     mayUse(me);
-    const k = await ready(), d = await copyOf(me, k, body.intent), had = (await outside.standing(me, [d.id])).get(d.id); if (!k.link) throw new Say(Sx('SayShareResultsIsNotSetUpOnThisLedgerYet0pdn', "{Share Results} is not set up on this {ledger} yet"));
+    const k = await ready(), d = await copyOf(me, k, body.intent), had = (await outside.standing(me, [d.id])).get(d.id); if (!k.link) throw new Say(Sx('SayShareResultsIsNotSetUpOnThisMenchYet4j83', "{Share Results} is not set up on this {Mench} yet"));
     if (!!body.on === !!had) return { ok: true, link: had ? had.token : '' };
     if (body.confirmed !== true) return { ok: false, ask: body.on ? Sx('SayMakeALinkToWhoeverHasItReadsTheCopyWithNoAcc08jg', "Make a link to {}? Whoever has it reads the copy, with no account, until you take it back.", d.title) : Sx('SayTakeTheLinkToBackWhoeverHasItReadsNothingFro8uxs', "Take the link to {} back? Whoever has it reads nothing from then on. The copy itself stays.", d.title) };
     const id = await write(async run => body.on ? linkTo(run, site, me, k, d.id) : (await mench.takeBack(run, site.id, me.id, had.id), 0));

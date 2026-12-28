@@ -66,7 +66,7 @@ const READ = (id, at) => `EXISTS (SELECT 1 FROM mench.links x WHERE x.intent_in 
 module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpaces = async _me => [], log = () => {} }) => {
   const { Say } = pub;
   const known = () => made('the entities of Context', async () => { const at = await idsOf(q, Object.values(BORN)); return Object.fromEntries(Object.entries(BORN).map(([k, h]) => [k, N(at[h.toLowerCase()]) || 0])); });
-  const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayContextIsNotSetUpOnThisLedgerYet', "{Context} is not set up on this {ledger} yet")); return k; };
+  const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayContextIsNotSetUpOnThisMenchYet0h96', "{Context} is not set up on this {Mench} yet")); return k; };
   const onSite = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
   const pressed = often(() => MOST.hour);                                 // the intents a member had rewritten this hour
   const entityOf = async (id, reader = 0) => { const [u] = await context.readEntities([N(id)], reader); return u ? { ...u, about: String(u.bio).split('\n')[0].slice(0, 400) } : null; };
@@ -195,7 +195,7 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
   // model, limited to the member; it is handed to them to read beside what the intent says now. Nothing of the intent changes.
   async function make(site, me, body) {
     onSite(me);
-    const k = await ready(); if (!k.optimize) throw new Say(Sx('SayContextIsNotSetUpOnThisLedgerYet', "{Context} is not set up on this {ledger} yet"));
+    const k = await ready(); if (!k.optimize) throw new Say(Sx('SayContextIsNotSetUpOnThisMenchYet0h96', "{Context} is not set up on this {Mench} yet"));
     const src = await ownIntent(me, body.intent);
     if (src.prose.length < 2) throw new Say(Sx('SayThatIntentHasNoWordsToRewriteOnlyItsReferenc93kz', "That {intent} has no words to rewrite: only its references"));
     const d = await ai.resolveModel(me, body.to);

@@ -114,7 +114,7 @@
     e.preventDefault();
     const f = rm.closest('form'), app = f.dataset.app;
     if (!(await sure(Tx('SayRemoveYourConnectionTo0r4t', "Remove your {connection} {} to @{}?", f.dataset.name || '', app), Tx('SayRemove', "Remove"),
-      Tx('SayItStopsAnsweringYourIntentsAndItsKeyIsVoided5mbj', "It stops answering your {intents}, and its key is voided on the {ledger}: revoke the key with its service too if you no longer use it. The {connection}'s {entity} stays, and so does your follow of @{}.", app)))) return;
+      Tx('SayItStopsAnsweringYourIntentsAndItsKeyIsRemove0gi1', "It stops answering your {intents}, and its key is removed from {Mench}: revoke the key with its service too if you no longer use it. The {connection}'s {entity} stays, and so does your follow of @{}.", app)))) return;
     const r = await post('/api/ai/disconnect', { app }).catch(() => null);
     if (!r || !r.ok) { f.querySelector('[data-msg]').textContent = (r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); return; }
     $('aid').close(); toast(Tx('SayIsNoLongerConnected8kxr', "@{} is no longer connected", app));

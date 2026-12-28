@@ -206,7 +206,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       gone: [...mine.values()].filter(x => x.link && s.byId.has(x.id) && spaces.above(s, x.id).some(a => how.opens.has(a))).map(x => x.link) };
   }
   async function place(run, site, me, at, { hang, own, gone = [] }) {
-    if (own.length && !at.teamorder) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+    if (own.length && !at.teamorder) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     const had = new Map(); for (const l of hang.length ? await mench.links(run, { type: IN, value: spaces.asSpace(), entity_out: hang.map(x => x.id), entity_in: mench.SOME, alone: true }, 'id, entity_out', 'id') : []) had.set(N(l.entity_out), [...(had.get(N(l.entity_out)) || []), N(l.id)]);
     let n = 0;
     for (const x of hang) { const old = had.get(x.id) || [];
@@ -219,7 +219,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
   async function act(site, me, body = {}) {
     signIn(me);
     const at = await ids(), what = String(body.do || '');
-    if (!at.workspaces) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+    if (!at.workspaces) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     if (!made(me.id, MAY.changes)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const p = await spaces.now(), how = await spaces.of(me), runs = t => how.runs.has(t.id), done = (line, out = {}) => { changed(); log('[spaces] member ' + me.id + ' ' + line); return { ok: true, ...out }; };
     const space = h => { const t = find(p, h); if (!t) throw new Say(Sx('SayThatIsNotASpace', "That is not {a space}")); return t; };
@@ -283,7 +283,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       return done('asked to join space ' + t.id, { asked: t.handle });
     }
     if (what === 'close' || what === 'open') {
-      if (!at.closedteams) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+      if (!at.closedteams) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
       if (t.people.get(me.id) !== 'admin' && !how.boss) only(Sx('SayOnlyAnAdministratorPlacedInItselfClosesOrOpe23un', "Only {an administrator} placed in {} itself closes or opens it", t.name));
       if (t.closed === (what === 'close')) return { ok: true, already: true };
       if (what === 'close' && ![...t.people.values()].includes('admin')) throw new Say(Sx('SayGiveAnAdministratorOfItsOwnFirst1g29', "Give {} {an administrator} of its own first", t.name));
@@ -324,7 +324,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       if ('language' in body) want.push([at.projectlanguage, pick(body.language, lists.languages)]);
       const zone = 'zone' in body ? oneLine(body.zone, 60) : null; if (zone && !zones.ok(zone)) throw new Say(Sx('SayThatIsNotOneOfTheChoices', "That is not one of the choices"));
       if (!want.length && zone === null) throw new Say(Sx('SayNothingToChange', "Nothing to change"));
-      if (want.some(([says]) => !says) || (zone !== null && !at.spacetimezone)) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+      if (want.some(([says]) => !says) || (zone !== null && !at.spacetimezone)) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
       await write(async run => { for (const [says, to] of want) { const had = await run(`SELECT l.id, l.num FROM mench.links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2 ORDER BY l.id`, [says, t.id]);
         if (had.length === 1 && N(had[0].num) === to) continue; for (const l of had) await take(run, site, me, l.id); if (to) await add(run, site, me, IN, { entity_in: says, entity_out: t.id, num: to }); }
         // its time zone is the value of the link that places it under the field; another takes the place of the one before in one chain

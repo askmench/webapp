@@ -15,7 +15,7 @@
       return '<details class="nvrow"' + (i === (open || 0) ? ' open' : '') + '><summary>' + says + '</summary><div class="nvsays">' + (before ? nvChanges(before.text, v.text) : v.n === 1 ? '<p class="nvtext">' + esc(v.text) + '</p>' : '<p class="nvtext">' + esc(v.text) + '</p>') + '</div>'
         + (v.id === d0.version ? '' : '<p><button type="button" class="btn line small" data-nvback="' + v.id + '" data-n="' + v.n + '">' + icon('rotate-left') + ' ' + Hx('SayBringItBack', "Bring it back") + '</button></p>') + '</details>'; }).join('');
     const d = dialog((entry && entry.name) || doName('versions'), coverIcon(entry && entry.cover, 'clock'), '<p class="say dim">' + tag + ' ' + esc(d0.title.slice(0, 120)) + '</p><div class="nvlist">' + rows + '</div>'
-      + (d0.more ? '<p class="hint">' + Hx('SayOlderVersionsAreOnTheLedgerAsWell97xg', "{} older {versions} are on the {ledger} as well", n(d0.more)) + '</p>' : '') + dlgEnd(''), {});
+      + (d0.more ? '<p class="hint">' + Hx('SayOlderVersionsAreOnMenchAsWell2rx9', "{} older {versions} are on {Mench} as well", n(d0.more)) + '</p>' : '') + dlgEnd(''), {});
     d.classList.add('wide', 'nvdlg'); d.addEventListener('close', () => { d.classList.remove('wide', 'nvdlg'); nv.data = null; }, { once: true });
   }
   let versionsOpen = async (tag, entry) => {

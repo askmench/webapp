@@ -75,7 +75,7 @@ module.exports = ({ admins, pool, q, session, sign, freeHandle, moved = () => {}
   /** A link: for a new account, { name, passwords }, or in place of the one before, { entity }. body: { day } the last it is good for. The word is in the answer, and nowhere else */
   async function make(site, me, body) {
     may(me); const at = await born.idsOf(q, ['SignInLinks', PASSWORDS]), day = String(body.day ?? ''), { day: from, last } = await list(site, me), u = body.entity ? await oneOf(site, body.entity) : null, name = oneLine(body.name).slice(0, 60);
-    if (!at.signinlinks) throw new Say(Sx('SayThatIsNotSetUpOnThisLedgerYet', "That is not set up on this {ledger} yet"));
+    if (!at.signinlinks) throw new Say(Sx('SayThatIsNotSetUpOnThisMenchYet2m05', "That is not set up on this {Mench} yet"));
     if (!u && name.length < 2) throw new Say(Sx('SayGiveTheAccountAName', "Give the account a name"));
     if (!isDay(day) || day < from || day > last) throw new Say(Sx('SayChooseALastDayFromTo4hjq', "Choose a last day from {} to {}", from, last));
     const word = crypto.randomBytes(32).toString('base64url');

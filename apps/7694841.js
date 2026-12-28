@@ -53,7 +53,7 @@ module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null
     const at = await idsOf(q, Object.values(BORN)), id = h => N(at[h.toLowerCase()]) || 0, [l] = id(BORN.line) ? await mench.entities(q, { id: id(BORN.line) }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : [];
     return { app: id(BORN.app), gives: id(BORN.gives), line: l ? { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover } : null };
   });
-  const ready = async () => { const k = await known(); if (!k.app || !k.gives) throw new Say(Sx('SayContextServerIsNotSetUpOnThisLedgerYet50uy', "{Context Server} is not set up on this {ledger} yet")); return k; };
+  const ready = async () => { const k = await known(); if (!k.app || !k.gives) throw new Say(Sx('SayContextServerIsNotSetUpOnThisMenchYet9sxf', "{Context Server} is not set up on this {Mench} yet")); return k; };
   const onSite = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
   const theirs = async me => (await spaces(me)).filter(t => t.opens !== false);
   /* What a member turned on, for one key or for every app (0): { own: this key has settings of its own, on: Map(entity → the links that say so), marks } */

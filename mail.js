@@ -66,7 +66,7 @@ function report({ site, title, words, rows, since, link, why }) {
   const line = t => String(t || '').replace(/[\r\n\t]+/g, ' ').trim(), where = line(site) || Sx('SayMench', "{Mench}"), subject = line(title).slice(0, 180) || Sx('SayALoopRan7vz7', "{}: {a loop} ran", where);
   const list = Array.isArray(rows) ? rows.filter(r => r && r.name) : [], top = Math.max(1, ...list.map(r => Math.abs(Number(r.growth) || 0)));
   const text = [String(words || '').trim(),
-    list.length ? [(since || Sx('SayTheLedgerNowAndSevenDaysAgo9a8v', "The {ledger}, now and seven days ago")) + ':', ...list.map(r => Sx('SayNowBefore02fn', "{}: {} now, {} before, {}", r.name, num(r.now), num(r.before), pct(r.growth)))].join('\n') : '',
+    list.length ? [(since || Sx('SayMenchNowAndSevenDaysAgo8umr', "{Mench}, now and seven days ago")) + ':', ...list.map(r => Sx('SayNowBefore02fn', "{}: {} now, {} before, {}", r.name, num(r.now), num(r.before), pct(r.growth)))].join('\n') : '',
     link ? Sx('SayOpenItOn9uzk', "Open it on {}", where) + ': ' + link : '', line(why)].filter(Boolean).join('\n\n');
   const bar = r => { const g = Number(r.growth) || 0, w = Math.max(2, Math.round(Math.abs(g) / top * 100));
     return '<tr><td style="padding:6px 10px 6px 0;font:600 14px Arial,sans-serif;white-space:nowrap">' + esc(r.name) + '</td>'
@@ -76,7 +76,7 @@ function report({ site, title, words, rows, since, link, why }) {
   const html = '<div style="max-width:640px;margin:0 auto;font:15px/1.5 Arial,sans-serif;color:' + colors.of('ink') + '">'
     + '<h1 style="font:700 20px Arial,sans-serif;margin:0 0 12px">' + esc(subject) + '</h1>'
     + String(words || '').trim().split(/\n{2,}/).filter(Boolean).map(p => '<p style="margin:0 0 12px">' + esc(p).replace(/\n/g, '<br>') + '</p>').join('')
-    + (list.length ? '<h2 style="font:700 15px Arial,sans-serif;margin:18px 0 6px">' + esc(since || Sx('SayTheLedgerNowAndSevenDaysAgo9a8v', "The {ledger}, now and seven days ago")) + '</h2><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse">' + list.map(bar).join('') + '</table>' : '')
+    + (list.length ? '<h2 style="font:700 15px Arial,sans-serif;margin:18px 0 6px">' + esc(since || Sx('SayMenchNowAndSevenDaysAgo8umr', "{Mench}, now and seven days ago")) + '</h2><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse">' + list.map(bar).join('') + '</table>' : '')
     + (link ? '<p style="margin:18px 0 0"><a href="' + esc(link) + '" style="color:' + colors.of('blue') + '">' + esc(Sx('SayOpenItOn9uzk', "Open it on {}", where)) + '</a></p>' : '')
     + (why ? '<p style="margin:18px 0 0;font-size:12px;color:' + colors.of('muted') + '">' + esc(line(why)) + '</p>' : '') + '</div>';
   return { subject, text, html };

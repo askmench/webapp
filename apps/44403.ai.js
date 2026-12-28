@@ -122,7 +122,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     if (!chosen.length) return { ok: true, handles: [], made: 0 };
     const fresh = chosen.filter(t => !t.found);
     const done = fresh.length ? await thingsMade(site, me, last.by, null, fresh.map(t => ({ name: t.name, about: t.about, facts: t.facts, handle: '' }))) : { things: [], made: 0 };
-    if (!done) throw new Say(Sx('SayThingsCannotBePutOnThisLedgerYet', "Things cannot be put on this {ledger} yet"));
+    if (!done) throw new Say(Sx('SayThingsCannotBePutOnThisMenchYet92yv', "Things cannot be put on this {Mench} yet"));
     const made = new Map(done.things.map(t => [ranking.key(t.name), t.handle]));
     const handles = chosen.map(t => t.found ? t.found.handle : made.get(ranking.key(t.name))).filter(Boolean);
     if (done.made) log('[ai] @' + last.by.handle + ' put ' + done.made + ' things a draft of member ' + me.id + ' names on the ledger: ' + done.things.filter(t => t.made).map(t => '@' + t.handle).join(', '));

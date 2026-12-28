@@ -53,7 +53,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEDGER, LIMITS, NAMED, ai, asApp, beat, b
       (SELECT count(*) FROM mench.entities) AS entities, (SELECT count(*) FROM mench.entities u JOIN mench.chains c ON c.id = u.id WHERE c.time <= now() - interval '7 days') AS entities0,
       (SELECT count(*) FROM mench.intents) AS intents, (SELECT count(*) FROM mench.intents p JOIN mench.chains c ON c.id = p.id WHERE c.time <= now() - interval '7 days') AS intents0,
       (SELECT count(*) FROM mench.links) AS links, (SELECT count(*) FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE c.time <= now() - interval '7 days') AS links0`);
-    return [[Sx('SayChains', "{Chains}"), 'chains'], [Sx('SayEntities', "{Entities}"), 'entities'], [Sx('SayIntents', "{Intents}"), 'intents'], [Sx('SayLinks', "{Links}"), 'links']].map(([name, k]) => { const now = Number(r[k]), before = Number(r[k + '0']);
+    return [[Sx('SayRecords', "{Records}"), 'chains'], [Sx('SayEntities', "{Entities}"), 'entities'], [Sx('SayIntents', "{Intents}"), 'intents'], [Sx('SayLinks', "{Links}"), 'links']].map(([name, k]) => { const now = Number(r[k]), before = Number(r[k + '0']);
       return { name, now, before, growth: before > 0 ? Math.round((now - before) / before * 1000) / 10 : null }; });
   }
   async function loopBrief(me, loop) {

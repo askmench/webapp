@@ -184,7 +184,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   // a loop's notebook on or off (`app` 0), or one app's (intent: the one that holds it from now on, 0: emptied). Off, what was written down is let go of too
   // (`alone`: the loop keeps this one and no other)
   async function loopSet(site, me, intent, app, to, alone = false) {
-    const at = await ids(); if (!at[BORN.notebooks]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "{Custom Agents} is not ready on this {ledger} yet"));
+    const at = await ids(); if (!at[BORN.notebooks]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisMenchYet6g81', "{Custom Agents} is not ready on this {Mench} yet"));
     return write(async run => {
       const had = (await mench.links(run, { type: LISTED, entity_out: at[BORN.notebooks], entity_in: me.id, creator: me.id, intent_out: N(intent), intent_in: mench.NONE }, 'l.id, l.num, l.value', 'l.id')), of = had.filter(l => (app ? N(l.value) === N(app) || (alone && N(l.value)) : to ? !N(l.value) : true));
       if (app ? of.length === (to ? 1 : 0) && (!to || N(of[0].num) === N(to)) : to ? of.length === 1 : !of.length) return 0;
@@ -221,7 +221,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   // connections it may use, what it may spend and the spaces it is shared with; and the agents others share with their spaces
   async function page(site, me) {
     const at = await ids(), named = async id => id ? (await mench.entities(q, { id }, `handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about`))[0] || null : null;
-    const app = await named(at[BORN.list]); if (!app) return { ok: false, error: Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "{Custom Agents} is not ready on this {ledger} yet") };
+    const app = await named(at[BORN.list]); if (!app) return { ok: false, error: Sx('SayCustomAgentsIsNotReadyOnThisMenchYet6g81', "{Custom Agents} is not ready on this {Mench} yet") };
     const all = await usable(me), out = [], kinds = await kindIds().catch(() => []), conns = await connections(me).catch(() => []), opens = (await spaces.told(me)).filter(t => t.opens !== false);
     for (const a of all) {
       const own = a.makerId === N(me.id);
@@ -243,7 +243,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   async function act(site, me, body) {
     if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids(), does = String(body && body.do || '');
-    if (!at[BORN.list] || !at[BORN.model]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "{Custom Agents} is not ready on this {ledger} yet"));
+    if (!at[BORN.list] || !at[BORN.model]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisMenchYet6g81', "{Custom Agents} is not ready on this {Mench} yet"));
     const toId = async typed => { const t = String(typed ?? '').replace(/^@/, '').trim(); if (!t) return 0; const id = await features.choiceId(me, t); if (!id) throw new Say(Sx('SayChooseAnAIModelYouHaveConnectedOrOneOfItsVer9xhv', "Choose {an AI model} you have connected, or one of its {versions}")); return id; };
     const setModel = async (run, agentId, to) => { const had = await mench.links(run, { type: INCLUDE, entity_in: at[BORN.model], alone: true, entity_out: agentId, creator: me.id }, 'l.id, l.num', 'l.id');
       if (to ? had.length === 1 && N(had[0].num) === to : !had.length) return 0;
@@ -267,12 +267,12 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
     const agent = ['model', 'notebook', 'intents'].includes(does) ? found(await usable(me), body.agent) || await own(me, body.agent) : await own(me, body.agent);
     const says = async (what, of) => await mench.links(q, { type: INCLUDE, entity_in: what, alone: true, entity_out: of, creator: me.id }, 'l.id, l.entity_in, l.entity_out, l.num, l.value', 'l.id');      // what they said of it
     if (does === 'uses') {                                   // the connections it may use: whichever its member may, or those chosen and no others
-      if (!at[BORN.uses] || !at[BORN.connections]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "{Custom Agents} is not ready on this {ledger} yet"));
+      if (!at[BORN.uses] || !at[BORN.connections]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisMenchYet6g81', "{Custom Agents} is not ready on this {Mench} yet"));
       const want = new Set((Array.isArray(body.connections) ? body.connections : []).map(h => String(h).replace(/^@/, '').toLowerCase())), chose = body.only ? (await connections(me)).filter(c => want.has(String(c.handle).toLowerCase())) : [];
       return { ok: true, agent: agent.handle, chains: await linksSet(site, me, await says(at[BORN.uses], agent.id), !body.only ? [] : [N(at[BORN.connections]), ...chose.map(c => N(c.id))].map(num => ({ entity_in: at[BORN.uses], entity_out: agent.id, num }))) };
     }
     if (does === 'limit') {
-      if (!at[BORN.limit]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "{Custom Agents} is not ready on this {ledger} yet"));
+      if (!at[BORN.limit]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisMenchYet6g81', "{Custom Agents} is not ready on this {Mench} yet"));
       const typed = String(body.value ?? '').replace(/[$,\s]/g, ''), v = typed === '' ? null : Number(typed); if (v !== null && !(Number.isFinite(v) && v > 0 && v < 1e7)) throw new Say(Sx('SayALimitIsAnAmountInUSDollarsSuchAs108xzw', "A limit is an amount in US dollars, such as 10"));
       return { ok: true, agent: agent.handle, chains: await linksSet(site, me, await says(at[BORN.limit], agent.id), v === null ? [] : [{ entity_in: at[BORN.limit], entity_out: agent.id, value: String(Math.round(v * 100) / 100) }]) };
     }
@@ -286,12 +286,12 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
       const words = String(body.text ?? '').replace(/\r/g, '').trim().slice(0, MOST.notebook + 300), nb = await notebookOf(me, agent);
       if (!words) return { ok: true, agent: agent.handle, chains: await notebookSet(site, me, agent, 0) };
       if (nb.on && nb.id && words === nb.text) return { ok: true, agent: agent.handle, chains: 0 };
-      const alone = await forAlone(me), [nu] = await mench.entities(q, { id: at[BORN.notebooks] || 0 }, 'handle'); if (!alone || !nu) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisLedgerYet61el', "{Custom Agents} is not ready on this {ledger} yet"));
+      const alone = await forAlone(me), [nu] = await mench.entities(q, { id: at[BORN.notebooks] || 0 }, 'handle'); if (!alone || !nu) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisMenchYet6g81', "{Custom Agents} is not ready on this {Mench} yet"));
       const done = await publish(site, me, [Sx('SayNotebookOf9fu7', "{Notebook} of {}", agent.name), words.split('\n').map(l => (/^[;:,.=]?[@#]/.test(l.trim()) ? '· ' + l.trim() : l)).join('\n'), '@' + nu.handle + numbersOf(nb.from), '@' + agent.handle, alone].join('\n'));
       return { ok: true, agent: agent.handle, chains: 1 + await notebookSet(site, me, agent, N(done.id)) };
     }
     if (does === 'remove') {
-      if (!body.confirmed) return { ok: false, ask: Sx('SayRemoveTheAgentIntentsThatReferenceItAreThenA77gt', "Remove the {agent} {}? {Intents} that reference it are then answered by nobody as it. Its {entity}, its {notebook} and the {intents} that name it stay on the {ledger}.", agent.name) };
+      if (!body.confirmed) return { ok: false, ask: Sx('SayRemoveTheAgentIntentsThatReferenceItAreThenA8rbp', "Remove the {agent} {}? {Intents} that reference it are then answered by nobody as it. Its {entity}, its {notebook} and the {intents} that name it stay on {Mench}.", agent.name) };
       const n = await write(async run => { const had = await mench.links(run, { entity_in: at[BORN.list], entity_out: agent.id, type: INCLUDE, creator: me.id, alone: true }, 'id');
         for (const l of had) await add(run, site, me.id, VOID, { voids: N(l.id) }); return had.length; });
       return { ok: true, agent: agent.handle, chains: n, removed: true };

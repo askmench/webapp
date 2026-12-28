@@ -56,7 +56,7 @@
   const pmsElements = c => !c.elements || !c.elements.length ? '' : '<div class="pmsel" data-pmsperms="' + esc(c.handle) + '"><p class="pmselh"><b>' + Hx('SayWhatItSyncs', "What it syncs") + '</b><span class="dim">' + Hx('SayChooseForEachWhatMenchMayDoItIsKeptInStepByI3fve', "Choose for each what {Mench} may do. It is kept in step by itself: how often is not a setting.") + '</span></p>'
     + c.elements.map(k => '<div class="pmselr' + (k.perm === 'none' ? ' off' : '') + '"><span class="pmseli">' + coverIcon(k.cover, 'cube') + '</span><span class="pmseln"><b>' + esc(k.name) + '</b><small>'
       + (k.perm === 'none' ? Hx('SayNotSynced', "Not synced") : pmsPace(k, c.calls && c.calls.on))
-      + (k.n ? ' · ' + (k.opens ? '<button type="button" class="u" data-pmsbrowse="' + esc(c.handle) + '" data-kind="' + esc(k.handle) + '">' + Hx('SayOnTheLedger88kz', "{} on the {ledger}", n(k.n)) + '</button>' : Hx('SayOnTheLedger88kz', "{} on the {ledger}", n(k.n))) : '') + '</small></span>'
+      + (k.n ? ' · ' + (k.opens ? '<button type="button" class="u" data-pmsbrowse="' + esc(c.handle) + '" data-kind="' + esc(k.handle) + '">' + Hx('SayOnMench5bms', "{} on {Mench}", n(k.n)) + '</button>' : Hx('SayOnMench5bms', "{} on {Mench}", n(k.n))) : '') + '</small></span>'
       + pmsPermPick(k, k.perm, 'data-pmsperm="' + esc(k.handle) + '"') + '</div>').join('') + '</div>';
   // What a site itself sends goes through a connection it follows (apps/3900164.siteuses.js). An administrator sees, on a
   // connection of Twilio, Amazon Web Services, PayPal or GIPHY that an administrator made, whether the site they are on uses it,

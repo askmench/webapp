@@ -65,11 +65,11 @@ async function removal(c, kind, ref) {
   const r = got(await c.inner('GET', '/api/manage/removal?' + kind + '=' + enc(ref)));
   if (!r.may) throw new Fail(409, r.why || Sx('SayThisCannotBeRemoved', "This cannot be removed"));
   if (str(c.query.get('confirm')).replace(/^[@#]/, '').toLowerCase() !== String(ref).toLowerCase())
-    throw new Fail(409, num(r.intents) ? Sx('SayRemovingVoidsLinksAndLeavesIntentsWithoutItT2yiu', "Removing {} voids {} {links} and leaves {} {intents} without it. To go ahead, repeat the request with ?confirm={}", ((kind === 'entity' ? '@' : '#') + ref), num(r.links), num(r.intents), ref)
-      : Sx('SayRemovingVoidsLinksToGoAheadRepeatTheRequestW1ue6', "Removing {} voids {} {links}. To go ahead, repeat the request with ?confirm={}", ((kind === 'entity' ? '@' : '#') + ref), num(r.links), ref),
-      { would_void: { links: num(r.links) }, confirm: ref });
+    throw new Fail(409, num(r.intents) ? Sx('SayRemovingTakesLinksWithItAndLeavesIntentsWith0ah9', "Removing {} takes {} {links} with it and leaves {} {intents} without it. To go ahead, repeat the request with ?confirm={}", ((kind === 'entity' ? '@' : '#') + ref), num(r.links), num(r.intents), ref)
+      : Sx('SayRemovingTakesLinksWithItToGoAheadRepeatTheRe7tul', "Removing {} takes {} {links} with it. To go ahead, repeat the request with ?confirm={}", ((kind === 'entity' ? '@' : '#') + ref), num(r.links), ref),
+      { would_remove: { links: num(r.links) }, confirm: ref });
   const done = got(await c.inner('POST', '/api/manage/' + kind + '/' + enc(r.id) + '/remove', { confirm: r.name, sure: true }));
-  return { removed: (kind === 'entity' ? '@' : '#') + ref, chains: num(done.chains) };
+  return { removed: (kind === 'entity' ? '@' : '#') + ref, records: num(done.chains) };
 }
 const press = async (c, verb, body, on, counted) => { const r = got(await c.inner('POST', '/api/act', { verb, ...body, on })), n = r.count !== undefined ? r.count : r.followers; return { on: r.on === undefined ? on : !!r.on, ...(counted && n !== undefined ? { [counted]: num(n) } : {}) }; };
 
@@ -84,7 +84,7 @@ const P = { hashtag: { name: 'hashtag', in: 'path', required: true, about: () =>
 /* What the documentation shows as an example is on the ledger, so whoever reads it can open it, and a request that reads answers as it is shown.
    `x`, read anew each time (apps/3901682.keys.js, apiExamples):
      said     what an endpoint that needs no key says of them now, by its key
-     intent   the intent of About that says how to build on Mench, found by the hashtag it was born with (SHOWN). chains: what writing it takes;
+     intent   the intent of About that says how to build on Mench, found by the hashtag it was born with (SHOWN). records: what writing it takes;
               links: how many it has
      reply    a reply by an administrator to one of the intents it leads to: { ...the intent, to: the hashtag it answers }
      entity   this app's own. links: how many it has; named: how many intents everyone may read name it
@@ -108,9 +108,9 @@ const ENDPOINTS = [
   { key: 'APIMe', group: 'read', needs: 'read', method: 'GET', path: '/me',
     params: [], answer: x => ({ ...first(x.reply.author), url: x.where + '/@' + x.reply.author.handle, key: { name: Sx('SayMyBot', "My bot"), may: 'write' } }),
     run: async c => ({ ...entityOf(await readEntity(c, c.me.handle), c), key: { name: c.me.keyName, may: c.me.scope } }) },
-  { key: 'APILedger', group: 'read', needs: 'none', method: 'GET', path: '/ledger',
+  { key: 'APILedger', group: 'read', needs: 'none', method: 'GET', path: '/numbers', was: '/ledger',      // `was`: an address it was at before, which goes on answering
     params: [], answer: x => x.said.APILedger,
-    run: async c => { const r = got(await c.inner('GET', '/ledger.json')); return { chains: num(r.chains), entities: num(r.entities), intents: num(r.intents), links: num(r.links), newest: r.last || null, checked: r.verified ? { chains: num(r.verified.chains), failing: num(r.verified.bad), at: r.verified.at } : undefined }; } },
+    run: async c => { const r = got(await c.inner('GET', '/ledger.json')); return { records: num(r.chains), entities: num(r.entities), intents: num(r.intents), links: num(r.links), newest: r.last || null, checked: r.verified ? { records: num(r.verified.chains), failing: num(r.verified.bad), at: r.verified.at } : undefined }; } },
   { key: 'APITypes', group: 'read', needs: 'none', method: 'GET', path: '/types',
     params: [], answer: x => ({ kinds: x.said.APITypes.kinds.map(k => ({ ...k, types: k.types.filter(t => t.mark) })).filter(k => k.types.length) }),
     run: async c => ({ kinds: (await c.types()).kinds.map(k => ({ kind: k.key, name: k.name, about: k.about, types: k.types.map(t => ({ name: t.name, handle: t.handle, mark: t.prefix === null ? null : t.prefix + t.sign, about: t.about })) })) }) },
@@ -154,18 +154,18 @@ const ENDPOINTS = [
 
   { key: 'APIWritePost', group: 'write', needs: 'write', method: 'POST', path: '/intents',
     params: [{ name: 'text', in: 'body', required: true, about: () => Sx('SayTheIntentAsPlainTextCharactersAtMost3y2k', "The {intent} as plain text, {} characters at most", MAY.text.toLocaleString('en-US')), eg: x => sourceOf(x.intent) }, { name: 'hashtag', in: 'body', about: () => Sx('SayTheHashtagToGiveItLeftOutOneIsMadeFromTheTit2v4i', "The {hashtag} to give it. Left out, one is made from the title") }],
-    answer: x => ({ hashtag: x.intent.hashtag, url: x.intent.url, chains: x.intent.chains }), status: 201,
-    run: async c => { const r = got(await c.inner('POST', '/api/intents', { text: textOf(c), hashtag: str(c.body.hashtag).replace(/^#/, '') || undefined })); return { hashtag: r.hashtag, url: c.where + '/' + r.hashtag, chains: num(r.chains) }; } },
+    answer: x => ({ hashtag: x.intent.hashtag, url: x.intent.url, records: x.intent.chains }), status: 201,
+    run: async c => { const r = got(await c.inner('POST', '/api/intents', { text: textOf(c), hashtag: str(c.body.hashtag).replace(/^#/, '') || undefined })); return { hashtag: r.hashtag, url: c.where + '/' + r.hashtag, records: num(r.chains) }; } },
   { key: 'APIReply', group: 'write', needs: 'write', method: 'POST', path: '/intents/{hashtag}/replies',
-    params: [{ ...P.hashtag, eg: x => x.reply.to }, { name: 'text', in: 'body', required: true, about: () => Sx('SayTheReplyAsPlainText', "The {reply} as plain text"), eg: x => x.reply.title }, { name: 'public', in: 'body', about: () => Sx('SayTrueToLetEveryoneReadAReplyToALimitedIntent3bf5', "true to let everyone read {a reply} to a limited {intent}") }], answer: x => ({ hashtag: x.reply.hashtag, url: x.reply.url, reply_to: x.reply.to, chains: 2 }), status: 201,
+    params: [{ ...P.hashtag, eg: x => x.reply.to }, { name: 'text', in: 'body', required: true, about: () => Sx('SayTheReplyAsPlainText', "The {reply} as plain text"), eg: x => x.reply.title }, { name: 'public', in: 'body', about: () => Sx('SayTrueToLetEveryoneReadAReplyToALimitedIntent3bf5', "true to let everyone read {a reply} to a limited {intent}") }], answer: x => ({ hashtag: x.reply.hashtag, url: x.reply.url, reply_to: x.reply.to, records: 2 }), status: 201,
     run: async c => { const to = await readIntent(c, tagOf(c.params.hashtag)), r = got(await c.inner('POST', '/api/intents', { text: textOf(c).replace(/\s+$/, '') + '\n' + (await c.replyMark()) + to.hashtag, ...open(c) }));
-      return { hashtag: r.hashtag, url: c.where + '/' + r.hashtag, reply_to: to.hashtag, readers: r.kept || undefined, chains: num(r.chains) }; } },
+      return { hashtag: r.hashtag, url: c.where + '/' + r.hashtag, reply_to: to.hashtag, readers: r.kept || undefined, records: num(r.chains) }; } },
   { key: 'APIEditPost', group: 'write', needs: 'write', method: 'PATCH', path: '/intents/{hashtag}',
-    params: [P.hashtag, { name: 'text', in: 'body', required: true, about: () => Sx('SayTheWholeIntentAsItShouldNowRead', "The whole {intent} as it should now read"), eg: x => sourceOf(x.intent) }, { name: 'public', in: 'body', about: () => Sx('SayTrueToOpenALimitedIntentToEveryoneWithoutItA09rc', "true to open a limited {intent} to everyone. Without it, {an intent} keeps its readers even where the text leaves them out") }], answer: x => ({ hashtag: x.intent.hashtag, url: x.intent.url, chains: 1 }),
+    params: [P.hashtag, { name: 'text', in: 'body', required: true, about: () => Sx('SayTheWholeIntentAsItShouldNowRead', "The whole {intent} as it should now read"), eg: x => sourceOf(x.intent) }, { name: 'public', in: 'body', about: () => Sx('SayTrueToOpenALimitedIntentToEveryoneWithoutItA09rc', "true to open a limited {intent} to everyone. Without it, {an intent} keeps its readers even where the text leaves them out") }], answer: x => ({ hashtag: x.intent.hashtag, url: x.intent.url, records: 1 }),
     run: async c => { const src = got(await c.inner('GET', '/api/source/' + enc(tagOf(c.params.hashtag)))), r = got(await c.inner('POST', '/api/intents', { text: textOf(c), edit: String(src.id), ...open(c) }));
-      return { hashtag: r.hashtag, url: c.where + '/' + r.hashtag, chains: num(r.chains) }; } },
+      return { hashtag: r.hashtag, url: c.where + '/' + r.hashtag, records: num(r.chains) }; } },
   { key: 'APIRemovePost', group: 'write', needs: 'write', method: 'DELETE', path: '/intents/{hashtag}',
-    params: [P.hashtag, P.confirm], answer: x => ({ removed: '#' + x.intent.hashtag, chains: 1 + x.intent.links }),
+    params: [P.hashtag, P.confirm], answer: x => ({ removed: '#' + x.intent.hashtag, records: 1 + x.intent.links }),
     run: c => removal(c, 'intent', tagOf(c.params.hashtag)) },
   { key: 'APILike', group: 'write', needs: 'write', methods: ['PUT', 'DELETE'], path: '/intents/{hashtag}/like',
     params: [P.hashtag], answer: x => ({ on: true, likes: x.intent.counts.likes + 1 }),
@@ -194,36 +194,36 @@ const ENDPOINTS = [
   { key: 'APICreateUser', group: 'write', needs: 'admin', method: 'POST', path: '/entities',
     params: [{ name: 'name', in: 'body', required: true, about: () => Sx('SayWhatItIsCalled', "What it is called"), eg: x => x.entity.name }, { name: 'handle', in: 'body', about: () => Sx('SayLettersAndDigitsLeftOutOneIsMadeFromTheName9blt', "Letters and digits. Left out, one is made from the name"), eg: x => x.entity.handle },
       { name: 'cover', in: 'body', about: () => Sx('SayItsPictureAnEmojiAnIconSuchAsFarFaMugHotOrTh9mlx', "Its picture: an emoji, an icon such as far fa-mug-hot, or the https address of an image"), eg: x => x.entity.cover }, { name: 'about', in: 'body', about: () => Sx('SayItsDescription', "Its description"), eg: x => x.entity.about }],
-    answer: x => ({ handle: x.entity.handle, url: x.entity.url, chains: 1 }), status: 201,
+    answer: x => ({ handle: x.entity.handle, url: x.entity.url, records: 1 }), status: 201,
     run: async c => { const r = got(await c.inner('POST', '/api/manage/entity', { name: str(c.body.name), handle: handleOf(c.body.handle), cover: str(c.body.cover), bio: typeof c.body.about === 'string' ? c.body.about : '' }));
-      return { handle: r.handle, url: c.where + '/@' + r.handle, chains: num(r.chains) }; } },
+      return { handle: r.handle, url: c.where + '/@' + r.handle, records: num(r.chains) }; } },
   { key: 'APIEditUser', group: 'write', needs: 'write', method: 'PATCH', path: '/entities/{handle}',
     params: [P.handle, { name: 'name', in: 'body', about: () => Sx('SayANewName', "A new name"), eg: x => x.entity.name }, { name: 'handle', in: 'body', about: () => Sx('SayANewHandle', "A new {handle}") }, { name: 'cover', in: 'body', about: () => Sx('SayANewPicture', "A new picture") }, { name: 'about', in: 'body', about: () => Sx('SayANewDescription', "A new description") }],
-    answer: x => ({ handle: x.entity.handle, url: x.entity.url, chains: 1 }),
+    answer: x => ({ handle: x.entity.handle, url: x.entity.url, records: 1 }),
     run: async c => { const ed = got(await c.inner('GET', '/api/manage/entity/' + enc(handleOf(c.params.handle)))), u = ed.entity, has = k => typeof c.body[k] === 'string';
       if (!['name', 'handle', 'cover', 'about'].some(has)) throw new Fail(400, Sx('SaySendWhatChangesNameHandleCoverOrAbout4nes', "Send what changes: name, {handle}, cover or about"));
       const r = got(await c.inner('POST', '/api/manage/entity/' + enc(u.id), { name: has('name') ? c.body.name : u.name, handle: has('handle') ? handleOf(c.body.handle) : u.handle, cover: has('cover') ? str(c.body.cover) : u.coverRef || u.cover, bio: has('about') ? c.body.about : u.bio }));
       if (r.ok === false) throw new Fail(409, Sx('SayThatChangeWouldGiveUpAnswersOfThisEntitysPro1r5j', "That change would give up answers of this {entity}'s {profile}, which the {site} asks about first. Make it on the {site}"));
       const kin = has('name') && c.body.name !== u.name && ed.related ? ed.related.names.map(x => '@' + x.handle) : [];      // the names that come from the one it had: whoever renames it may want to rename them too (related.js)
-      return { handle: r.handle, url: c.where + '/@' + r.handle, chains: num(r.chains), namedAfterIt: kin.length ? kin : undefined }; } },
+      return { handle: r.handle, url: c.where + '/@' + r.handle, records: num(r.chains), namedAfterIt: kin.length ? kin : undefined }; } },
   { key: 'APIRemoveUser', group: 'write', needs: 'write', method: 'DELETE', path: '/entities/{handle}',
-    params: [P.handle, P.confirm], answer: x => ({ removed: '@' + x.entity.handle, chains: 1 + x.entity.links }),
+    params: [P.handle, P.confirm], answer: x => ({ removed: '@' + x.entity.handle, records: 1 + x.entity.links }),
     run: c => removal(c, 'entity', handleOf(c.params.handle)) },
   { key: 'APILink', group: 'write', needs: 'admin', method: 'POST', path: '/links',
     params: [{ name: 'under', in: 'body', required: true, about: () => Sx('SayTheHandleOfTheEntityThatHoldsTheList', "The {handle} of the {entity} that holds the list"), eg: x => x.scopes }, { name: 'entity', in: 'body', required: true, about: () => Sx('SayTheHandleOfTheEntityToPlaceUnderIt', "The {handle} of the {entity} to place under it"), eg: x => x.said.APIUserList.rows[0].entity.handle },
       { name: 'place', in: 'body', about: () => Sx('SayItsNumberInTheListListsAreReadInTheOrderOfTh5d8s', "Its number in the list. Lists are read in the order of these numbers"), eg: '1' }, { name: 'value', in: 'body', about: () => Sx('SayWhatTheLinkItselfSaysIfAnything2f8l', "What the {link} itself says, if anything") }],
-    answer: x => ({ link: x.said.APIUserList.rows[0].link, chains: 1 }), status: 201,
+    answer: x => ({ link: x.said.APIUserList.rows[0].link, records: 1 }), status: 201,
     run: async c => { const list = await readEntity(c, handleOf(c.body.under)), who = handleOf(c.body.entity);
       if (!who) throw new Fail(400, Sx('SaySayWhichEntityToPlaceThereAsEntity5nns', "Say which {entity} to place there, as \"{entity}\""));
       const r = got(await c.inner('POST', '/api/manage/link', { of: String(list.id), side: 'under', who: '@' + who, num: c.body.place === undefined ? '' : String(c.body.place), value: typeof c.body.value === 'string' ? c.body.value : '' }));
-      return { link: String(r.link), chains: num(r.chains) }; } },
+      return { link: String(r.link), records: num(r.chains) }; } },
   { key: 'APIUnlink', group: 'write', needs: 'admin', method: 'DELETE', path: '/links/{id}',
-    params: [{ name: 'id', in: 'path', required: true, about: () => Sx('SayTheNumberOfTheLinkAsAListGivesIt7bwc', "The number of the {link}, as a list gives it"), eg: x => x.gone }], answer: x => ({ unlinked: x.gone, chains: 1 }),
-    run: async c => { if (!/^\d{1,18}$/.test(str(c.params.id))) throw new Fail(400, Sx('SayALinkIsNamedByItsNumber', "{A link} is named by its number")); const r = got(await c.inner('POST', '/api/manage/link/' + enc(c.params.id) + '/remove', {})); return { unlinked: String(c.params.id), chains: num(r.chains) }; } }
+    params: [{ name: 'id', in: 'path', required: true, about: () => Sx('SayTheNumberOfTheLinkAsAListGivesIt7bwc', "The number of the {link}, as a list gives it"), eg: x => x.gone }], answer: x => ({ unlinked: x.gone, records: 1 }),
+    run: async c => { if (!/^\d{1,18}$/.test(str(c.params.id))) throw new Fail(400, Sx('SayALinkIsNamedByItsNumber', "{A link} is named by its number")); const r = got(await c.inner('POST', '/api/manage/link/' + enc(c.params.id) + '/remove', {})); return { unlinked: String(c.params.id), records: num(r.chains) }; } }
 ];
 
 /* ---------- finding the endpoint a request means ---------- */
-const shapes = ENDPOINTS.map(e => { const names = [], re = new RegExp('^' + e.path.replace(/\{([a-z]+)\}/g, (m, n) => { names.push(n); return '([^/]+)'; }).replace(/\/$/, '') + '/?$'); return { e, re, names, fixed: e.path.split('/').filter(s => s && s[0] !== '{').length }; })
+const shapes = ENDPOINTS.map(e => { const names = [], re = new RegExp('^(?:' + e.path.replace(/\{([a-z]+)\}/g, (m, n) => { names.push(n); return '([^/]+)'; }).replace(/\/$/, '') + (e.was ? '|' + e.was : '') + ')/?$'); return { e, re, names, fixed: e.path.split('/').filter(s => s && s[0] !== '{').length }; })
   .sort((a, b) => b.fixed - a.fixed);                        // /intents/x/tree before /intents/x/{list}
 function find(method, path) {
   let other = null;
@@ -274,25 +274,25 @@ function markdown(d) {
     ...rows.map(t => '| `' + cell(t.prefix + t.sign) + '` | ' + cell(t.name) + ' | @' + t.handle + ' | ' + cell(t.about) + ' |'), ''] : []; };
   const inIntent = kinds.filter(k => k.key === 'ideas' || k.key === 'mentions'), others = kinds.filter(k => k.key !== 'ideas' && k.key !== 'mentions');
   L.push(('# ' + Sx('SayMenchAnOpenProtocolForIntentsEntitiesAndTheL5iua', "{Mench}: an open protocol for {intents}, {entities} and the {links} between them")), '',
-    ('> ' + Sx('SayThisFileIsWrittenForAIModelsAgentsBotsAndCra11ri', "This file is written for {AI models}, {agents}, bots and crawlers. It says what the {Mench} protocol is, what it is for, and how to read and write its {ledger} through the API of {} ({}). It is made from the {ledger} and the code each time it is asked for, so it is always current. The same page for people: {}{}", site.name, where, where, d.page)), '',
+    ('> ' + Sx('SayThisFileIsWrittenForAIModelsAgentsBotsAndCra60n4', "This file is written for {AI models}, {agents}, bots and crawlers. It says what the {Mench} protocol is, what it is for, and how to read and write it through the API of {} ({}). It is made from {Mench} and the code each time it is asked for, so it is always current. The same page for people: {}{}", site.name, where, where, d.page)), '',
     ('## ' + Sx('SayWhatMenchIs415q', "What {Mench} is")), '',
-    (Sx('SayMenchIsAProtocolAndAPublicLedgerEverythingOn4jq6', "{Mench} is a protocol and a public {ledger}. Everything on it is one of three things:")), '',
+    (Sx('SayMenchIsAnOpenProtocolEverythingOnItIsOneOfTh6xgm', "{Mench} is an open protocol. Everything on it is one of three things:")), '',
     ('- ' + Sx('SayAnEntityIsAnythingWithANameAPersonASiteAnApp7zm8', "**{An entity}** is anything with a name: a person, {a site}, {an app}, {an AI model}, a list, a label, a field, even a type of {link}. {An entity} is written `@handle`.")),
     ('- ' + Sx('SayAnIntentIsPlainTextItsFirstLineIsItsTitleAnI2rot', "**{An intent}** is plain text. Its first line is its title. {An intent} is written `#hashtag`.")),
-    ('- ' + Sx('SayALinkJoinsThemAnEntityFollowsAnEntityAnInten8ps2', "**{A link}** joins them: {an entity} follows {an entity}, {an intent} mentions {an entity}, {an intent} leads to {an intent}, {a member} saw {an intent}. Every type of {link} is itself {an entity} on the {ledger}, so the protocol describes itself.")), '',
-    (Sx('SayEachThingThatHappensIsOneRecordAChainWritten23pc', "Each thing that happens is one record, **{a chain}**, written after the {chain} before it and never changed. Nothing is changed in place: a change is a new {chain} that voids an older one, and a removal is {a chain} that voids, so the history is kept. How many {chains} the {ledger} holds, and which is its newest, are open to all.")), '',
-    (Sx('SayRightNowTheLedgerHoldsChainsEntitiesIntentsA3xww', "Right now the {ledger} holds {} {chains}: {} {entities}, {} {intents} and {} {links} between them.{}", Number(ledger.chains || 0).toLocaleString('en'), Number(ledger.entities || 0).toLocaleString('en'), Number(ledger.intents || 0).toLocaleString('en'), Number(ledger.links || 0).toLocaleString('en'), ledger.last ? (' ' + Sx('SayItsNewestChainIs8dod', "Its newest {chain} is {}.", ledger.last.id)) : '')), '',
-    (Sx('SayOneLedgerServesManySitesEachSiteIsAnEntityAn0kte', "One {ledger} serves many {sites}. Each {site} is {an entity}, answers at its own address, and shows the same {entities} and {intents} in its own name. This file is the one for {}; every other {site} that runs on {Mench} serves its own at `/api.md`, and the API below at `/api/v1`.", site.name)), '',
+    ('- ' + Sx('SayALinkJoinsThemAnEntityFollowsAnEntityAnInten16m2', "**{A link}** joins them: {an entity} follows {an entity}, {an intent} mentions {an entity}, {an intent} leads to {an intent}, {a member} saw {an intent}. Every type of {link} is itself {an entity} on {Mench}, so the protocol describes itself.")), '',
+    (Sx('SayEachThingThatHappensIsOneRecordWrittenAfterT02ox', "Each thing that happens is one **{record}**, written after the {record} before it and never changed. Nothing is changed in place: a change is a new {record} that takes the place of an older one, and a removal is {a record} of its own, so the history is kept. How many {records} {Mench} holds, and which is its newest, are open to all.")), '',
+    (Sx('SayRightNowMenchHoldsRecordsEntitiesIntentsAndL8c4p', "Right now {Mench} holds {} {records}: {} {entities}, {} {intents} and {} {links} between them.{}", Number(ledger.chains || 0).toLocaleString('en'), Number(ledger.entities || 0).toLocaleString('en'), Number(ledger.intents || 0).toLocaleString('en'), Number(ledger.links || 0).toLocaleString('en'), ledger.last ? (' ' + Sx('SayItsNewestRecordIs0hfy', "Its newest {record} is {}.", ledger.last.id)) : '')), '',
+    (Sx('SayOneMenchServesManySitesEachSiteIsAnEntityAns0pns', "One {Mench} serves many {sites}. Each {site} is {an entity}, answers at its own address, and shows the same {entities} and {intents} in its own name. This file is the one for {}; every other {site} that runs on {Mench} serves its own at `/api.md`, and the API below at `/api/v1`.", site.name)), '',
     ('## ' + Sx('SayWhatItIsFor', "What it is for")), '',
     ('- ' + Sx('SaySequencesAnIntentThatNamesOtherIntentsLeadsT7qae', "**Sequences.** {An intent} that names other {intents} leads to them, and those lead on: a how-to in steps, a course, a decision with choices. A reader, or you, can walk it {intent} by {intent} or read it whole in one request.")),
-    ('- ' + Sx('SayConversationRepliesRepostsLikesAndFollowsAre9njw', "**{Conversation}.** {Replies}, reposts, likes and follows are {links} like any other, so a discussion is part of the same {ledger} as what it discusses.")),
+    ('- ' + Sx('SayConversationRepliesRepostsLikesAndFollowsAre8qm2', "**{Conversation}.** {Replies}, reposts, likes and follows are {links} like any other, so a discussion stands on {Mench} beside what it discusses.")),
     ('- ' + Sx('SayWorkATaskIsAnIntentASpaceIsAnEntityAMessageI0kt7', "**Work.** {A task} is {an intent}, {a space} is {an entity}, {a message} is {an intent} limited to the {members} of a chat. They are read and written the same way as everything else.")),
     ('- ' + Sx('SayAIInTheOpenAnAIModelIsAnEntityWhenAModelAnsw79vs', "**AI in the open.** {An AI model} is {an entity}. When {a model} answers on {Mench}, the answer is {an intent} written by the {entity} that stands for that exact {model}, naming who asked, so what {an AI model} wrote can always be told from what a person wrote.")),
-    ('- ' + Sx('SayNamesAHandleNamesOneEntityAndAHashtagOneInte6c9e', "**Names.** {A handle} names one {entity} and {a hashtag} one {intent}, on every {site} the {ledger} serves. The {ledger} keeps each reference by number, so a name can change without breaking a link, and the old name leads on to the new one.")), '',
+    ('- ' + Sx('SayNamesAHandleNamesOneEntityAndAHashtagOneInte4mfj', "**Names.** {A handle} names one {entity} and {a hashtag} one {intent}, on every {site} {Mench} serves. {Mench} keeps each reference by number, so a name can change without breaking a link, and the old name leads on to the new one.")), '',
     ('## ' + Sx('SayHowAnIntentIsWritten', "How {an intent} is written")), '',
     (Sx('SayAnIntentIsPlainTextOfCharactersAtMostNoMarku3d1g', "{An intent} is plain text of {} characters at most. No markup is needed and none is read.", MAY.text.toLocaleString('en-US'))), '',
     ('1. ' + Sx('SayTheFirstLineIsTheTitleAHashtagIsMadeFromItUn0671', "The first line is the title. {A hashtag} is made from it unless you give one.")),
-    ('2. ' + Sx('SayHandleNamesAnEntityAndHashtagNamesAnIntentAN5mq0', "`@handle` names {an entity} and `#hashtag` names {an intent}. A name that exists becomes {a link} on the {ledger}.")),
+    ('2. ' + Sx('SayHandleNamesAnEntityAndHashtagNamesAnIntentAN0mcz', "`@handle` names {an entity} and `#hashtag` names {an intent}. A name that exists becomes {a link} on {Mench}.")),
     ('3. ' + Sx('SayOneCharacterInFrontOfOrSaysWhatTheReferenceM8a4t', "One character in front of `@` or `#` says what the reference means: its mark. A reference with no mark is the plain type of its kind.")),
     ('4. ' + Sx('SayALineThatOpensWithAnReferenceGivesTheRestOfT9oho', "A line that opens with an `@` reference gives the rest of that line to the {link} as its value: `@DueDate 2026-12-31` sets a date.")),
     ('5. ' + Sx('SayNamingAnIntentWithAPlainHashtagMakesThisInte0y0j', "Naming {an intent} with a plain `#hashtag` makes this {intent} lead to it. That is how a sequence is built: write the {steps}, then write the {intent} that names them in order.")),
@@ -302,10 +302,10 @@ function markdown(d) {
     ...(d.examples && d.examples.intent ? [Sx('SayThisIsAsItWasWritten0g9m', "This is {} as it was written:", '#' + d.examples.intent.hashtag), '', '```', sourceOf(d.examples.intent), '```', '',
       Sx('SayItIsOneIntentAndLinksOneToEachIntentItLeadsT7fb9', "It is one {intent} and {} {links}, one to each {intent} it leads to. A name with `@` would be {a mention} of that {entity}.", d.examples.intent.chains - 1), ''] : []),
     ('### ' + Sx('SayTheMarks', "The marks")), '',
-    (Sx('SayALinkJoinsTwoThingsSoLinksComeInKindsAndAMar67os', "{A link} joins two things, so {links} come in kinds, and a mark belongs to its kind. These are the marks a reference inside {an intent} can carry, as the {ledger} holds them today:")), '',
+    (Sx('SayALinkJoinsTwoThingsSoLinksComeInKindsAndAMar5apz', "{A link} joins two things, so {links} come in kinds, and a mark belongs to its kind. These are the marks a reference inside {an intent} can carry, as {Mench} holds them today:")), '',
     ...inIntent.flatMap(marksOf),
     ...(others.some(k => k.types.some(t => t.prefix !== null)) ? [(Sx('SayTheOtherKindsAreNotWrittenInAnIntentTheyAreW1eh1', "The other kinds are not written in {an intent}. They are written by what {members} do (following {an entity}, reading {an intent}) and by the endpoints below, and are listed so that {a link} you read can be understood:")), '', ...others.flatMap(marksOf)] : []),
-    (Sx('SayTheLiveListIsAtTypesReadItInsteadOfTrustingA388u', "The live list is at `{}{}/types`. Read it instead of trusting a copy: every type is {an entity} on the {ledger}, and the {ledger}, not this file, decides the marks.", where, BASE)), '',
+    (Sx('SayTheLiveListIsAtTypesReadItInsteadOfTrustingA1vjb', "The live list is at `{}{}/types`. Read it instead of trusting a copy: every type is {an entity} on {Mench}, and {Mench}, not this file, decides the marks.", where, BASE)), '',
     ('## ' + Sx('SayReadingWithoutAKey', "Reading without a key")), '',
     (Sx('SayEverythingOpenOnTheSiteIsOpenToYouHandleIsAn514r', "Everything open on the {site} is open to you. `{}/@handle` is {an entity} and `{}/hashtag` {an intent}, as pages. The same things as data, with no key, are the reading endpoints below. `{}/about.md` explains the whole {site} in plain text, and `{}/llms.txt` lists what there is to read.", where, where, where, where)), '',
     ('## ' + Sx('SayTheAPI8vga', "The API")), '',
@@ -351,7 +351,7 @@ function markdown(d) {
 }
 
 // what a program calls an endpoint, in the words of its address: the entity it is found by keeps the word it was born with
-const opOf = key => key.replace(/^API/, '').replace('Post', 'Intent').replace('User', 'Entity').replace(/^./, c => c.toLowerCase());
+const opOf = key => key.replace(/^API/, '').replace('Post', 'Intent').replace('User', 'Entity').replace('Ledger', 'Numbers').replace(/^./, c => c.toLowerCase());
 
 function openapi(d) {
   const { where, site, named, examples: x } = d, paths = {}, eg = p => { const v = shown(p.eg, x); return v ? { example: v } : {}; };

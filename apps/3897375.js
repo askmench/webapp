@@ -1072,7 +1072,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       // a field that is a line of its own: "@DueDate 2026-12-31". Taken out, then written again where it belongs.
       const setField = (id, value, afterId, beforeId) => {
         const h = handles.get(id);
-        if (!h) throw new Say(Sx('SayThatFieldIsNotOnThisLedgerYetTryAgainInAMinu0k12', "That field is not on this {ledger} yet. Try again in a minute"));
+        if (!h) throw new Say(Sx('SayThatFieldIsNotOnThisMenchYetTryAgainInAMinut6hus', "That field is not on this {Mench} yet. Try again in a minute"));
         lines = lines.filter(l => { const r = refOf(l); return !(r && r.handle === h.toLowerCase()); });
         if (!value) return;
         const before = beforeId ? lineOf(beforeId) : -1, after = lineOf(afterId) >= 0 ? lineOf(afterId) : lineOf(k.todo);

@@ -154,7 +154,7 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, lent 
   /** Asked for. body: { entity, confirm: their handle, typed } */
   async function ask(site, me, body) {
     const { u, own } = await subject(me, body.entity), id = N(u.id), at = await born.idsOf(q, NAMES);
-    if (!at.tobeerased) throw new Say(Sx('SayThatIsNotSetUpOnThisLedgerYet', "That is not set up on this {ledger} yet"));
+    if (!at.tobeerased) throw new Say(Sx('SayThatIsNotSetUpOnThisMenchYet2m05', "That is not set up on this {Mench} yet"));
     if (String(body.confirm ?? '').trim().replace(/^@/, '').toLowerCase() !== u.handle.toLowerCase()) throw new Say(Sx('SayTypeToConfirm6u2s', "Type @{} to confirm", u.handle));
     const x = await isPerson(id) ? await plan(id) : null, why = x ? inTheWay(u, x) : [Sx('SayIsNotAPersonDeleteItInstead8mys', "{} is not a person. Delete it instead.", '@' + u.handle)]; if (why.length) throw new Say(why[0]);
     const day = await dayOf(MAY.wait), list = await losses(x);

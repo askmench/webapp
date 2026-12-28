@@ -242,7 +242,7 @@
     if (!typed) { box.value = r.hashtag; draft.hashtag = r.hashtag; f.dataset.auto = r.hashtag; }
     f.dataset.titled = r.hashtag || '';                     // the hashtag its title makes: what a suggestion can be given up for
     f.dataset.shut = r.limited ? '1' : ''; box.placeholder = tagNone(r.limited);
-    $('tagai').innerHTML = r.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayThisHasALimitOnItItsAuthorAdministratorsAndW6p7k', "This has a limit on it: its author, {administrators} and whoever its limits let in can read what it says, and nobody else. Its {hashtag} is made at random unless you give one. Who it names stays on the {ledger}.") + '</p>' : '';
+    $('tagai').innerHTML = r.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayThisHasALimitOnItItsAuthorAdministratorsAndW191p', "This has a limit on it: its author, {administrators} and whoever its limits let in can read what it says, and nobody else. Its {hashtag} is made at random unless you give one. Who it names stays on {Mench}.") + '</p>' : '';
     f.dataset.named = '1'; $('naming').hidden = false; tagCheck(true);
     msg.textContent = ''; btn.focus(); $('naming').scrollIntoView({ block: 'nearest' });
     if (naming && !r.limited) tagIt(f, naming);

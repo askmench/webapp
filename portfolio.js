@@ -255,7 +255,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   async function load(st, name) {
     if (st.loaded.has(name)) return;
     const spec = SECTIONS[name], E = await engine.ids(), t0 = Date.now();
-    if (!E.ready) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+    if (!E.ready) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     if (!st.last) st.last = N((await mench.chains(q, {}, 'coalesce(max(id), 0) AS id'))[0].id);
     const kindIds = spec.kinds.map(k => N(E.kind.get(k))).filter(Boolean);
     const ids = kindIds.length && st.keepers.length ? (await mench.links(q, { entity_in: kindIds, creator: st.keepers, type: INCLUDE, num: mench.SOME, entity_out: mench.SOME, alone: true }, 'DISTINCT l.entity_out AS id')).map(r => N(r.id)) : [];
@@ -723,7 +723,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no {listings} yet: connect {a PMS} first"));
     if (!(await ensure(st, ['listings'], 60000))) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const id = await genieId();
-    if (!id) throw new Say(Sx('SayGenieIsNotOnThisLedgerYet', "{Genie} is not on this {ledger} yet"));
+    if (!id) throw new Say(Sx('SayGenieIsNotOnThisMenchYet6rsi', "{Genie} is not on this {Mench} yet"));
     const want = new Set((Array.isArray(body.listings) ? body.listings : []).slice(0, 5000).map(h => low(String(h).replace(/^@/, ''))));
     const picked = [...st.objs.values()].filter(o => o.kind === 'Listings' && want.has(low(o.handle)));
     if (!picked.length) throw new Say(Sx('SayNoneOfThoseIsAListingYouRead', "None of those is {a listing} you read"));
@@ -798,7 +798,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     if (!st) throw new Say(Sx('SayYourConnectionsBroughtInNobodyYetConnectAPMS79os', "Your {connections} brought in nobody yet: connect {a PMS} first"));
     if (!(await ensure(st, ['people', 'listings', 'bookings'], 60000))) throw new Say(Sx('SayThePeopleAreStillBeingReadTryAgainInAMoment7ymu', "The people are still being read. Try again in a moment"));
     const id = await entityGenieId();
-    if (!id) throw new Say(Sx('SayGenieIsNotOnThisLedgerYet', "{Genie} is not on this {ledger} yet"));
+    if (!id) throw new Say(Sx('SayGenieIsNotOnThisMenchYet6rsi', "{Genie} is not on this {Mench} yet"));
     const on = body.on === true || body.on === 'true', now = await peopleOn(st);
     if (!on && body.confirmed !== true) throw new Say(Sx('SayTurningGenieOffForPeopleIsConfirmedInASecond2oio', "Turning {Genie} off for people is confirmed in a second step"));
     let picked;
@@ -1718,7 +1718,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no {listings} yet: connect {a PMS} first"));
     if (!(await ensure(st, ['listings'], 60000))) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const K = await chanIds();
-    if (!K.off || !K.na || !K.yes) throw new Say(Sx('SayChannelsCannotBeSetOnThisLedgerYet', "{Channels} cannot be set on this {ledger} yet"));
+    if (!K.off || !K.na || !K.yes) throw new Say(Sx('SayChannelsCannotBeSetOnThisMenchYet3tcq', "{Channels} cannot be set on this {Mench} yet"));
     const { props, units } = propertiesOf(st, await genieOf(st)), plan = await planOf(st, r, me, props, units), may = await sets(me, r);
     const rows = [], mineOf = async (of, to, says) => (await mench.links(q, { type: INCLUDE, entity_in: says, alone: true, entity_out: of, num: to, creator: me.id }, 'l.id')).map(x => N(x.id));
     let said = {};
@@ -1779,7 +1779,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   const inert = t => String(t || '').replace(/[\r\n]+/g, ' ').replace(/([@#])/g, '$1⁠').trim().slice(0, 120);      // a name from a PMS names nobody and makes no intent
   async function chanTasksMake(site, me, plan, props, units, body) {
     const K = plan.K;
-    if (!tasks || !newSpace || !K.task || !K.spaces || !K.todo) throw new Say(Sx('SayTasksAreNotSetUpForChannelsOnThisLedgerYet8uj1', "{Tasks} are not set up for {Channels} on this {ledger} yet"));
+    if (!tasks || !newSpace || !K.task || !K.spaces || !K.todo) throw new Say(Sx('SayTasksAreNotSetUpForChannelsOnThisMenchYet44np', "{Tasks} are not set up for {Channels} on this {Mench} yet"));
     const list = Array.isArray(body.cells) ? body.cells : [];
     if (!list.length) throw new Say(Sx('SayPickTheCellsToMakeTasksOfFirst', "Pick the cells to make {tasks} of first"));
     if (list.length > COUNTS.tasks) throw new Say(Sx('SayThatIsMoreTasksThanOneGoMakesAtMost505i', "That is more {tasks} than one go makes: {} at most", COUNTS.tasks));

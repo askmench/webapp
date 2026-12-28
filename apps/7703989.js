@@ -87,7 +87,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, bosses
   // The check: the list made to say what Guesty holds now, and the tasks kept with it. As `me`, for `me`'s bookings.
   async function check(site, me, { loop = '' } = {}) {
     const k = await ids(), report = { parked: 0, placed: [], taken: [], tasks: [], closed: [], reread: null, notes: [] };
-    if (!k.list) return { ...report, trouble: [Sx('SayUnassignedIsNotOnTheLedgerYet82sa', "{@Unassigned} is not on the {ledger} yet")] };
+    if (!k.list) return { ...report, trouble: [Sx('SayUnassignedIsNotOnMenchYet7sg0', "{@Unassigned} is not on {Mench} yet")] };
     if (!(await can(me.id))) return { ...report, trouble: [refused()] };
     const on = await listed(k);
     const first = await portfolio.parked(me, { wait: 90000, also: [...on.keys()] });
@@ -96,7 +96,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, bosses
     const ask = [...new Map([...first.rows, ...[...first.also.values()].filter(x => x.state !== 'gone')].map(x => [x.id, x])).values()]
       .sort((a, b) => (a.in || '').localeCompare(b.in || '')).slice(0, READS.most);
     try { report.reread = await pms.reread(me, 'Reservations', ask.map(x => ({ id: x.id, code: x.code }))); }
-    catch (e) { report.notes.push(Sx('SayTheReservationsWereNotReadAgainFromTheirPMST388h', "the {reservations} were not read again from their {PMS} ({}): the {ledger}'s copy was used", String(e && e.message || e).slice(0, 100))); }
+    catch (e) { report.notes.push(Sx('SayTheReservationsWereNotReadAgainFromTheirPMSM81b5', "the {reservations} were not read again from their {PMS} ({}): {Mench}'s copy was used", String(e && e.message || e).slice(0, 100))); }
     const now = report.reread && report.reread.read ? await portfolio.parked(me, { wait: 30000, also: [...on.keys()] }) : first;
     const at = now || first, gone = new Set((report.reread && report.reread.gone) || []);
     const parked = at.rows.filter(x => !gone.has(x.id));

@@ -73,7 +73,7 @@ module.exports = ({ q, pool, keys, ai, log = () => {}, Say }) => {
   // link to @ArtificialAnalysis, locked as a connection's is (sitekey.js). For whoever may bring in new facts (@MayImportFacts, rights.js): the whole site reads the index. { ok } or a refusal in words
   async function connect(site, me, body) {
     needs(me, 'MayImportFacts');
-    const at = await ids(); if (!at.artificialanalysis) throw new Say(Sx('SayArtificialAnalysisIsNotOnThisLedgerYet2qlv', "{Artificial Analysis} is not on this {ledger} yet"));
+    const at = await ids(); if (!at.artificialanalysis) throw new Say(Sx('SayArtificialAnalysisIsNotOnThisMenchYet6k85', "{Artificial Analysis} is not on this {Mench} yet"));
     const key = String(body.key || '').trim();
     if (body.remove === true) {
       if (body.confirmed !== true) throw new Say(Sx('SayRemovingTheKeyIsConfirmedInASecondStep', "Removing the key is confirmed in a second step"));
@@ -152,7 +152,7 @@ module.exports = ({ q, pool, keys, ai, log = () => {}, Say }) => {
   // Read the sources and write what changed, as this member. { aa: { read, met } | { error }, arena: ..., wrote }
   async function collect(site, me, { catalogs = null } = {}) {
     const { at, versions } = await rows();
-    if (!at.allmodels || !FACTS.every(h => at[h.toLowerCase()])) return { error: Sx('SayTheIndexIsNotOnThisLedgerYet9sfm', "the index is not on this {ledger} yet") };
+    if (!at.allmodels || !FACTS.every(h => at[h.toLowerCase()])) return { error: Sx('SayTheIndexIsNotOnThisMenchYet7xku', "the index is not on this {Mench} yet") };
     const key = await keyFor(me), aa = key ? await readAA(key) : { error: Sx('SayNotConnected3fnt', "not connected") }, arena = await readArena();
     const aaRows = Array.isArray(aa) ? byKey(aa, r => r.index) : new Map(), arenaRows = Array.isArray(arena) ? byKey(arena, r => r.score) : new Map();
     const want = [], said = { aa: Array.isArray(aa) ? { read: aa.length, met: 0 } : aa, arena: Array.isArray(arena) ? { read: arena.length, met: 0 } : arena };

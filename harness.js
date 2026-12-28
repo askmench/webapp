@@ -127,7 +127,7 @@ function autoSays(r, w, name, tree, label) {
     : Sx('SayIsTheModelYouPickedAsBestMostOftenOfYourPick1rmx', "{}: {} is the {model} you picked as best most often: {} of your {} picks.", label, name, r.picked.times, r.picked.of)) : '';
   if (byPicks) return (byPicks + narrowed + cost).replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 400);
   const how = r.among === 1 ? Sx('SayIsTheOneModelYourKeysOffer645k', "{}: {} is the one {model} your keys offer.", label, name)
-    : !r.priced ? Sx('SayNoneOfTheModelsYourKeysOfferHasAPriceOnTheLe49hm', "{}: none of the {} {models} your keys offer has a price on the {ledger}, so {}, the best listed, answers.", label, r.among, name)
+    : !r.priced ? Sx('SayNoneOfTheModelsYourKeysOfferHasAPriceOnMench9tye', "{}: none of the {} {models} your keys offer has a price on {Mench}, so {}, the best listed, answers.", label, r.among, name)
     : r.policy === 'lowest' ? Sx('SayIsTheLowestCostOfTheModelsYourKeysOffer2m64', "{}: {} is the lowest cost of the {} {models} your keys offer.", label, name, r.among)
     : r.policy === 'best' ? Sx('SayIsTheBestScoredOfTheModelsYourKeysOffer9pwm', "{}: {} is the best scored of the {} {models} your keys offer.", label, name, r.among)
     : r.within === 1 ? Sx('SayIsTheOneModelOfTheYourKeysOfferThatScoresAtL2bkd', "{}: {} is the one {model} of the {} your keys offer that scores at least {} of the best.", label, name, r.among, pct(r.share)) + ' ' + weightSays(w, tree)

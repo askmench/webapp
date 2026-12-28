@@ -446,7 +446,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   // or every one), the period today falls in is added once it has begun. What it adds answers the loop.
   async function loopRun(site, me, loop, refs = []) {
     const k = await ids();
-    if (!ready(k)) return { found: [], trouble: [Sx('SayPayrollIsNotReadyOnThisLedgerYet8bch', "{payroll} is not ready on this {ledger} yet")] };
+    if (!ready(k)) return { found: [], trouble: [Sx('SayPayrollIsNotReadyOnThisMenchYet2hqm', "{payroll} is not ready on this {Mench} yet")] };
     const mine = await runsAll(me), named = await mench.entities(q, { id: refs.map(N) }, 'id, handle');
     const some = mine.filter(p => named.some(n => n.handle.toLowerCase() === p.space.handle.toLowerCase())), found = [], trouble = [];
     for (const p of some.length ? some : mine) {

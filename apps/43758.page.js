@@ -20,7 +20,7 @@
       + (r.tab === 'closed' ? '<p class="dim agrhow">' + Hx('SayTheseIntentsTookAPaymentOnTheEarlierPlatform5szf', "These {intents} took a payment on the earlier platform, and nobody can buy them now. Sold again, {an intent} emails {a PayPal} {invoice} for its price to each {member} who goes through it. Where there is no price, add one to the {intent} first.") + '</p>' : sum ? '<p class="agrhow invsum">' + sum + '</p>' : '')
       + (r.rows.length ? '<ul class="agrlist" id="invlist">' + r.rows.map(invRow).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-invmore="' + esc(r.more) + '" data-tab="' + r.tab + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
         : empty(Tx('SayNoInvoicesHere', "No {invoices} here"), Tx('SayAnInvoiceShowsHereOnceAMemberFinishesAPartOf06jk', "{An invoice} shows here once {a member} finishes a part of a tree that references {PayPal Invoice}, and {PayPal} says when it is paid.")))
-      + (r.older ? '<p class="dim agrhow">' + Hx('SayInvoicesOfTheEarlierPlatformAreNotListedTheL0kua', "{} {invoices} of the earlier platform are not listed: the {ledger} kept that each was sent, and not its number, so {PayPal} cannot be asked about them.", n(r.older)) + '</p>' : '');
+      + (r.older ? '<p class="dim agrhow">' + Hx('SayInvoicesOfTheEarlierPlatformAreNotListedMenc166w', "{} {invoices} of the earlier platform are not listed: {Mench} kept that each was sent, and not its number, so {PayPal} cannot be asked about them.", n(r.older)) + '</p>' : '');
   };
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-sellagain]'), m = e.target.closest('[data-invmore]');

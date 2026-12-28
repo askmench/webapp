@@ -436,7 +436,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   // Choose the company of a connection made before one was asked for, or change it while the connection has brought nothing in.
   async function setCompany(site, me, body) {
     const { at, conn, own } = await mine(me, body.connection);
-    if (!at.pmscompanyof) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+    if (!at.pmscompanyof) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     const r = runs.get(conn.id);
     if (r && r.state === 'running') throw new Say(Sx('SayWaitForWhatIsUnderWayToFinishFirst', "Wait for what is under way to finish first"));
     const company = await companyFor(me, at, body.company);
@@ -539,7 +539,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   async function connectOne(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const at = await ids();
-    if (!at.pmsimporter || !at.pmsconnections || !at.pmsaccesstoken || !at.pmsaccount || !at.pmscompanyof) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+    if (!at.pmsimporter || !at.pmsconnections || !at.pmsaccesstoken || !at.pmsaccount || !at.pmscompanyof) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     if (!(await allowed(me, at))) throw new Refuse(rights.refused());
     const all = await pmss(at), want = String(body.pms || '').replace(/^@/, '').toLowerCase(), pms = all.find(p => p.handle.toLowerCase() === want);
     if (!pms) throw new Say(Sx('SayThatIsNotOneOfTheAppsListedHere', "That is not one of the {apps} listed here"));
@@ -978,9 +978,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
               k.matched = fit.matched; k.left = fit.missing.length; k.missing = fit.missing.slice(0, 60);
               const through = from.filter(x => fit.through[x.id]).map(x => '@' + x.handle);
               k.note = !from.length ? Sx('SayNoPMSConnectionOfThisSpaceCanBeMatchedYetImp8bo4', "No {PMS} {connection} of this {space} can be matched yet: import its {PMS} first, then preview again")
-                : (!fit.matched ? Sx('SayNoneOfTheIsAListingAlreadyOnTheLedger9jg7', "None of the {} is {a listing} already on the {ledger}", k.total)
-                  : fit.matched === 1 ? Sx('Say1OfIsAListingAlreadyOnTheLedgerThrough8np5', "1 of {} is {a listing} already on the {ledger}, through {}", k.total, through.join(', '))
-                  : Sx('SayOfAreListingsAlreadyOnTheLedgerThrough7mjb', "{} of {} are {listings} already on the {ledger}, through {}", fit.matched, k.total, through.join(', ')))
+                : (!fit.matched ? Sx('SayNoneOfTheIsAListingAlreadyOnMench2k96', "None of the {} is {a listing} already on {Mench}", k.total)
+                  : fit.matched === 1 ? Sx('Say1OfIsAListingAlreadyOnMenchThrough56qv', "1 of {} is {a listing} already on {Mench}, through {}", k.total, through.join(', '))
+                  : Sx('SayOfAreListingsAlreadyOnMenchThrough28p6', "{} of {} are {listings} already on {Mench}, through {}", fit.matched, k.total, through.join(', ')))
                   + (k.left === 1 ? '; ' + Sx('Say1IsNotAndIsLeftOut77u6', "1 is not, and is left out") : k.left ? '; ' + Sx('SayAreNotAndAreLeftOut0mmn', "{} are not, and are left out", k.left) : '');
             }
             // about what bringing this kind in would write: what the ones read come to, each weighed as the import writes it, for as many as are not there yet
@@ -1095,7 +1095,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const { at, conn, own } = await mine(me, body.connection);
     if (me.viaKey) throw new Refuse(Sx('SayWhatAConnectionMayReadAndChangeIsSaidByAMemb3i5c', "What {a connection} may read and change is said by {a member} signed in on the {site}, not through a key"));
     if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? Sx('SayCannotBeReadFromYetItsCredentialsAreKeptUnti22km', "{} cannot be read from yet: its {credentials} are kept until it can", conn.pms.name) : Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This {connection}'s {PMS} cannot be asked yet"));
-    if (optionsOf(at).size < 3) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+    if (optionsOf(at).size < 3) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     const want = await wanted(at, conn.pms, body.set);
     if (!want.size) throw new Say(Sx('SaySayWhatItMayDoNoneReadOrReadAndWrite4e0m', "Say what it may do: none, read, or read and write"));
     if (!(await permsOf(at, conn)).size) await settle(at, conn);      // made before this was asked: carried over first, so one answer does not stand for all the rest
@@ -1311,7 +1311,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       // how it ended is told in words and in numbers: the loop's view says what was added or changed, or nothing (apps/3904406.js)
       begin({ id: conn.site }, me, at, conn, kinds, 0, 'loop', null, async (told, ran) => {
         const n = key => N(told[key]) || 0, bad = told.kinds.filter(k => k.state !== 'done').map(k => k.born);
-        const did = [Sx('SayNew704c', "{} new", n('made')), Sx('SayChanged1gge', "{} changed", n('changed')), n('gone') && Sx('SayGone6yhr', "{} gone", n('gone')), n('failed') && Sx('SayNotWritten34we', "{} not written", n('failed')), Sx('SayChains1gay', "{} {chains}", n('chains')), Sx('SayRequests7fy5', "{} requests", n('requests'))].filter(Boolean).join(', ') + (bad.length ? Sx('SayNotFinished4esg', ". Not finished: {}", bad.slice(0, 6).join(', ')) : '');
+        const did = [Sx('SayNew704c', "{} new", n('made')), Sx('SayChanged1gge', "{} changed", n('changed')), n('gone') && Sx('SayGone6yhr', "{} gone", n('gone')), n('failed') && Sx('SayNotWritten34we', "{} not written", n('failed')), Sx('SayRecords7x5o', "{} {records}", n('chains')), Sx('SayRequests7fy5', "{} requests", n('requests'))].filter(Boolean).join(', ') + (bad.length ? Sx('SayNotFinished4esg', ". Not finished: {}", bad.slice(0, 6).join(', ')) : '');
         if (done) await done(conn.handle, told.state === 'done' ? Sx('SayUpdated6pr4', "@{} updated: {}", conn.handle, did) : Sx('SayWasNotUpdatedToTheEnd343d', "@{} was not updated to the end: {}", conn.handle, did),
           { state: told.state, made: n('made'), changed: n('changed'), gone: n('gone'), intents: n('intents'), failed: n('failed'), chains: n('chains'), bad, error: told.state === 'failed' && ran && ran.error ? String(ran.error) : '' });
       }, from);
@@ -1674,7 +1674,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const all = await pmss(at), conns = (await connectionsOf(me, at, all)).filter(c => c.pms && c.pms.adapter && typeof c.pms.adapter.performance === 'function');
     if (!conns.length) throw new Say(Sx('SayNoneOfYourConnectionsIsToAPricingToolThatSay4iig', "None of your {connections} is to a pricing tool that says how booked its {listings} are"));
     const E = await engine.ids();
-    if (!E.ready) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+    if (!E.ready) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     const tag = oneLine(query.tag, 80), want = plain(tag), syncing = !['0', 'false', 'no'].includes(String(query.syncing ?? '').toLowerCase()), fresh = ['1', 'true', 'yes'].includes(String(query.fresh ?? '').toLowerCase());
     if (fresh && !occAsked(me.id, HOUR.afresh)) throw new Say(Sx('SayThatIsALotOfAskingInOneHourTryAgainALittleLa92y6', "That is a lot of asking in one hour. Try again a little later"));
     const read = [], perConn = [];
@@ -1765,7 +1765,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     if (!tool) throw new Say(conn.pms ? Sx('SayHasNothingThatIsChangedFromHere57qw', "{} has nothing that is changed from here", conn.pms.name) : Sx('SayThisAppHasNothingThatIsChangedFromHere', "This {app} has nothing that is changed from here"));
     if (!conn.company) throw new Say(NEEDS());
     const E = await engine.ids();
-    if (!E.ready || !at.pmspricechanges) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+    if (!E.ready || !at.pmspricechanges) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     const held = await engine.holds(conn.id, 'Listings', String(body.listing || '').replace(/^@/, '').slice(0, 80));
     if (!held) throw new Say(Sx('SayThatIsNotAListingThisConnectionHasBroughtIn', "That is not {a listing} this {connection} has brought in"));
     if (!asked(me.id, HOUR.asked)) throw new Say(Sx('SayThatIsALotOfAskingInOneHourTryAgainALittleLa92y6', "That is a lot of asking in one hour. Try again a little later"));
@@ -2143,7 +2143,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   const keptOf = async (connId, list) => { const at = await ids(); return at[list] ? openOf(q, { id: N(connId) }, at[list]) : null; };
   async function keep$(site, by, connId, list, text, num = null) {
     const at = await ids();
-    if (!at[list]) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+    if (!at[list]) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     return write(async run => {
       const k = await keys();
       for (const l of await mench.links(run, { entity_in: at[list], entity_out: N(connId), type: INCLUDE, alone: true }, 'id', 'id')) await add(run, site, by, VOID, { voids: N(l.id) });
@@ -2164,7 +2164,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   // `by` writes it; `swap` is the intent it takes the place of. Gives the new intent's link.
   async function note$(site, by, connId, list, mark, text, swap = 0) {
     const at = await ids();
-    if (!at[list]) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+    if (!at[list]) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     return write(async run => {
       const k = await keys();
       if (swap) await add(run, site, by, VOID, { voids: N(swap) });
@@ -2330,7 +2330,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   async function live(site, me, body) {
     const { at, conn, own } = await mine(me, body.connection), hk = conn.pms && conn.pms.adapter && conn.pms.adapter.hooks, poll = conn.pms && conn.pms.adapter && conn.pms.adapter.poll;
     if (poll && !hk) {      // a mailbox: asked once a minute for new mail while this link stands (tick)
-      if (!at.pmswebhook) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+      if (!at.pmswebhook) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
       if (me.viaKey) throw new Refuse(Sx('SayLiveUpdatesAreSwitchedByAMemberSignedInOnThe4vdz', "Live updates are switched by {a member} signed in on the {site}"));
       const had = await openOf(q, conn, at.pmswebhook), on = body.on !== false;
       if (on && !had) await write(async run => { await add(run, own, me.id, INCLUDE, { entity_in: at.pmswebhook, entity_out: conn.id, value: await shut(conn.id, JSON.stringify({ poll: true })) }); });
@@ -2339,7 +2339,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       return { ok: true, connection: conn.handle, live: on };
     }
     if (!hk) throw new Say(conn.pms ? Sx('SayCannotCallMenchYet3xht', "{} cannot call {Mench} yet", conn.pms.name) : Sx('SayThisAppCannotCallMenchYet6n1c', "This {app} cannot call {Mench} yet"));
-    if (!at.pmswebhook) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+    if (!at.pmswebhook) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     if (!conn.company) throw new Say(NEEDS);
     if (me.viaKey) throw new Refuse(Sx('SayLiveUpdatesAreSwitchedByAMemberSignedInOnThe4vdz', "Live updates are switched by {a member} signed in on the {site}"));
     const had = await openOf(q, conn, at.pmswebhook), said = e => new Say(e.message + (e.said ? ': ' + e.said : ''));

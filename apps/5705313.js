@@ -197,7 +197,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     const head = [
       Sx('SayABasicMenchTheSchemaAndTheEntitiesTheCodeNee45ur', "A basic {Mench}: the schema and the {entities} the code needs, to start {a Mench} of your own on an empty {PostgreSQL} database."),
       Sx('SayMadeFromBuildAt7sxi', "Made {} from build {}, at {}.", about.made, commit || '?', 'mench.com/fork'),
-      Sx('SayEntitiesIntentsAndLinksInChainsNoMemberNoPri6kx5', "{} {entities}, {} {intents} and {} {links}, in {} {chains}. No {member}, no {private value}, no key.", about.entities, about.intents, about.links, about.chains),
+      Sx('SayEntitiesIntentsAndLinksInRecordsNoMemberNoPr8v3y', "{} {entities}, {} {intents} and {} {links}, in {} {records}. No {member}, no {private value}, no key.", about.entities, about.intents, about.links, about.chains),
       Sx('SayLoadItOnceIntoAnEmptyDatabase2vtj', "Load it once, into an empty database: {}", 'psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ' + about.file),
       Sx('SayThenRunTheCodeWithSetReadForTheRest2mfq', "Then run the code ({}) with {} set. Read {} for the rest.", 'github.com/askmench/webapp', 'DATABASE_URL', 'mench.com/fork')].map(l => '-- ' + l.replace(/\s+/g, ' ') + '\n').join('');
     const body = ['BEGIN;', 'COPY mench.chains (' + COLUMNS.join(', ') + ') FROM stdin;',

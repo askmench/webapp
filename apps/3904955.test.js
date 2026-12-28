@@ -62,7 +62,7 @@ function world(over = {}) {
     importer: async () => ({ ready: true, lacks: [], connections: 2, running: 0, troubled: [], looked: t - 60000, every: 300000 }),
     skills: () => ({ at: Date.now(), of: 47, held: 47, missing: [], troubles: [] }), lacking: () => [], pagesHeld: async () => ({ want: 32, missing: [] }), site: async () => ({ id: 1, handle: 'MENCH', name: 'Mench', host: 'mench.com' }),
     apps: async () => [{ handle: 'apps', name: 'Apps', cover: '🧩', about: 'The apps', path: '/apps', data: '/api/apps' }, { handle: 'Loops', name: 'Loops', cover: '', about: '', path: '/loops', data: '/api/loops' }, { handle: 'login', name: 'Login', cover: '', about: '', path: '/login', data: null }],
-    endpoints: async () => [{ handle: 'APILedger', name: 'The ledger in numbers', cover: '', about: '', method: 'GET', path: '/api/v1/ledger', needs: 'none' }, { handle: 'APIMe', name: 'Who a key acts as', cover: '', about: '', method: 'GET', path: '/api/v1/me', needs: 'read' },
+    endpoints: async () => [{ handle: 'APILedger', name: 'Mench in numbers', cover: '', about: '', method: 'GET', path: '/api/v1/numbers', needs: 'none' }, { handle: 'APIMe', name: 'Who a key acts as', cover: '', about: '', method: 'GET', path: '/api/v1/me', needs: 'read' },
       { handle: 'APIWritePost', name: 'Publish an intent', cover: '', about: '', method: 'POST', path: '/api/v1/intents', needs: 'write' }, { handle: 'APIPostList', name: 'Read a list of an intent', cover: '', about: '', method: 'GET', path: '/api/v1/intents/{hashtag}/{list}', needs: 'none' },
       { handle: 'APIUserList', name: 'Read a list of an entity', cover: '', about: '', method: 'GET', path: '/api/v1/entities/{handle}/{list}', needs: 'none' }, { handle: 'APIReply', name: 'Reply', cover: '', about: '', method: 'POST', path: '/api/v1/intents/{hashtag}/replies', needs: 'write' }],
     sites: async () => [{ handle: 'MENCH', name: 'Mench', cover: '', about: '', host: 'mench.com' }, { handle: 'AtlasCamp', name: 'Atlas Camp', cover: '', about: '', host: 'atlascamp.org' }],
@@ -112,10 +112,10 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
 
   await test('the chain: the guard that keeps a written chain as it is has to be there and on', async () => {
     let c = caseOf(await health(world().x).run(), 'TestChainKept');
-    assert.ok(c.ok && /a chain, once written, is never changed or deleted/.test(c.says), c.says);
+    assert.ok(c.ok && /a record, once written, is never changed or deleted/.test(c.says), c.says);
     let w = world(); let q = w.x.q; w.x.q = async (sql, args) => /pg_trigger/.test(sql) ? [] : q(sql, args);
     c = caseOf(await health(w.x).run(), 'TestChainKept');
-    assert.ok(!c.ok && /is not on the ledger/.test(c.says), c.says);
+    assert.ok(!c.ok && /is not in the database/.test(c.says), c.says);
     w = world(); q = w.x.q; w.x.q = async (sql, args) => /pg_trigger/.test(sql) ? [{ on: 'D' }] : q(sql, args);
     c = caseOf(await health(w.x).run(), 'TestChainKept');
     assert.ok(!c.ok && /is switched off/.test(c.says), c.says);
@@ -127,20 +127,20 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
   await test('each part that does not hold fails its own case, and says what it found', async () => {
     const fails = async (over, handle, says) => { const { x } = world(over), c = caseOf(await health(x).run({ me: { id: 1 } }), handle); assert.ok(!c.ok, handle + ' passed'); assert.ok(says.test(c.says), handle + ': ' + c.says); };
     const T = 1765270000000, copy = (over, on = true) => ({ copy: async () => ({ on, night: over && NIGHT(T, over) }) });
-    await fails(copy({ at: new Date(T - 31 * 3600000).toISOString() }), 'TestChainCopied', /^4,786,026 chains lie locked in 2 files \(240 MB\), made 31 hours ago and read back\. A copy is made every night, so one is missing$/);
-    await fails({ ...copy(null), started: T - 4 * 3600000 }, 'TestChainCopied', /There is no copy of the ledger in the bucket/);
+    await fails(copy({ at: new Date(T - 31 * 3600000).toISOString() }), 'TestChainCopied', /^4,786,026 records lie locked in 2 files \(240 MB\), made 31 hours ago and read back\. A copy is made every night, so one is missing$/);
+    await fails({ ...copy(null), started: T - 4 * 3600000 }, 'TestChainCopied', /There is no copy of Mench in the bucket/);
     await fails(copy({ caches: { at: new Date(T).toISOString(), rows: [{ cache: 'links', held: 3000, same: 2999, lacks: 0, extra: 0, differ: 1 }] } }), 'TestChainCaches', /have come apart, .*links 2,999 \/ 3,000/);
     await fails(copy({ caches: { at: new Date(T).toISOString(), rows: [], open: ['SLetter', 'SPlan'] } }), 'TestClosedStays', /for is gone.*: #SLetter, #SPlan$/);
     await fails({ numbers: async () => ({ asked: 466, held: 465, lost: ['IntentsAnHour'], missing: [] }) }, 'TestNumbersThatDecide', /^@IntentsAnHour has no number on its list/);
-    await fails({ linksSay: async () => ({ asked: 95, held: 94, missing: ['GenieAnswerSent'] }) }, 'TestWhatLinksSay', /^1 of the 95 entities that links say something by are not on the ledger: @GenieAnswerSent$/);
+    await fails({ linksSay: async () => ({ asked: 95, held: 94, missing: ['GenieAnswerSent'] }) }, 'TestWhatLinksSay', /^1 of the 95 entities that links say something by are not on Mench: @GenieAnswerSent$/);
     for (const over of [copy(null, false), copy(null)]) { const r = await health(world(over).x).run(); assert.ok(caseOf(r, 'TestChainCopied').ok && caseOf(r, 'TestChainCaches').ok); }
     await fails({ bareKeys: async () => 3 }, 'TestNothingSealed', /^3 keys and tokens of connections are not locked$/);
     await fails({ bareKeys: async () => 1 }, 'TestNothingSealed', /^1 key or token of a connection is not locked$/);
     await fails({ keys: async () => null }, 'TestSiteKeyReady', /could not be read: the setting MENCH_SITE_KEY holds none/);
-    await fails({ privates: async () => ({ id: 0, fields: 0 }) }, 'TestPrivateListed', /@PrivateValues is not on the ledger yet/);
+    await fails({ privates: async () => ({ id: 0, fields: 0 }) }, 'TestPrivateListed', /@PrivateValues is not on Mench yet/);
     await fails({ room: () => ({ total: 8, idle: 0, waiting: 3, most: 8 }) }, 'TestDatabaseRoom', /3 pages are waiting for a connection: all 8 are taken/);
     await fails({ words: () => ({ want: 1087, held: 1080, lists: 47 }) }, 'TestWordsHeld', /7 of the 1087 texts/);
-    await fails({ icons: async () => ({ want: 57, missing: ['IconLock'] }) }, 'TestIconsHeld', /1 icon has no entity on the ledger: @IconLock/);
+    await fails({ icons: async () => ({ want: 57, missing: ['IconLock'] }) }, 'TestIconsHeld', /1 icon has no entity on Mench: @IconLock/);
     await fails({ names: async () => ({ want: 240, missing: ['AIApps', 'Follow'], terms: 90, bare: [] }) }, 'TestNamesHeld', /2 names the pages borrow have no entity.*@AIApps, @Follow/);
     await fails({ names: async () => ({ want: 240, missing: [], terms: 90, bare: ['Workspaces'] }) }, 'TestNamesHeld', /renaming changes nothing: @Workspaces/);
     await fails({ types: async () => ({ want: 30, missing: ['pin (34513)'], loose: [] }) }, 'TestTypesHeld', /pin \(34513\)/);
@@ -153,7 +153,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     await fails({ importer: async () => ({ ready: false, lacks: ['MinPrice', 'MaxPrice'], connections: 0, running: 0, troubled: [], looked: 0, every: 300000 }) }, 'TestModelHeld', /lacks 2 entities of the model: MinPrice, MaxPrice/);
     await fails({ importer: async () => ({ ready: true, lacks: [], connections: 2, running: 0, troubled: [{ handle: 'GuestyCanada', why: 'its last import stopped on an error' }], looked: 1765270000000, every: 300000 }) }, 'TestImportsWhole', /@GuestyCanada: its last import stopped on an error/);
     await fails({ importer: async () => ({ ready: true, lacks: [], connections: 2, running: 0, troubled: [], looked: 1765270000000 - 1200000, every: 300000 }) }, 'TestUpdatesLooked', /last looked at 20 minutes ago/);
-    await fails({ pagesHeld: async () => ({ want: 32, missing: ['/calendar'] }) }, 'TestAppsHeld', /1 page has no app on the ledger, so no address: \/calendar/);
+    await fails({ pagesHeld: async () => ({ want: 32, missing: ['/calendar'] }) }, 'TestAppsHeld', /1 page has no app on Mench, so no address: \/calendar/);
     await fails({ skills: () => ({ at: Date.now(), of: 47, held: 46, missing: ['ReviewAnAnswer'], troubles: [{ skill: 'RankTheSameThings', why: 'it has to keep "ranks"' }] }) }, 'TestSkillsHeld', /#ReviewAnAnswer, #RankTheSameThings \(it has to keep "ranks"\)/);
     await fails({ lacking: () => ['nosuchsource'] }, 'TestSourcesHeld', /@nosuchsource/);
     await fails({ email: async () => ({ set: false }) }, 'TestEmailGoes', /No Amazon Web Services connection serves this site, so no sign-in code/);
@@ -167,8 +167,8 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     await fails({ files: () => ({ ok: true, at: new Date(1765270000000).toISOString(), where: 'bucket (us-west-2)', why: '', off: '', keeps: 'The file store lets nothing be deleted' }) }, 'TestFilesKept', /lets nothing be deleted/);
     await fails({ ffmpeg: async () => false }, 'TestVideoRead', /ffmpeg is not on the server/);
     await fails({ loops: () => 1765270000000 - 600000 }, 'TestLoopsLooked', /last looked at 10 minutes ago/);
-    const w = world(); w.x.state.ready = false; w.x.state.trouble = 'the database is connected but holds no ledger yet';
-    assert.ok(/could not start whole: the database is connected but holds no ledger yet/.test(caseOf(await health(w.x).run(), 'TestStartedWhole').says));
+    const w = world(); w.x.state.ready = false; w.x.state.trouble = 'the database is connected but holds no Mench yet';
+    assert.ok(/could not start whole: the database is connected but holds no Mench yet/.test(caseOf(await health(w.x).run(), 'TestStartedWhole').says));
   });
 
   await test('a key that may send but may not say how the account stands is no failure, and the sandbox is said', async () => {
@@ -224,11 +224,11 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
 
   await test('an endpoint is a case: one that needs no key answers, one that needs a key refuses a caller without one', async () => {
     const { x } = world(), get = x.get, rows = r => r.groups.find(g => g.handle === 'TestAPI').cases.filter(c => c.listed);
-    assert.deepStrictEqual(rows(await health(x).run()).map(c => [c.handle, c.ok, c.says.replace(/ in \d+ ms/, '')]), [['APILedger', true, 'GET /api/v1/ledger answered'], ['APIMe', true, 'GET /api/v1/me refuses a caller with no key'], ['APIWritePost', true, 'POST /api/v1/intents refuses a caller with no key'],
+    assert.deepStrictEqual(rows(await health(x).run()).map(c => [c.handle, c.ok, c.says.replace(/ in \d+ ms/, '')]), [['APILedger', true, 'GET /api/v1/numbers answered'], ['APIMe', true, 'GET /api/v1/me refuses a caller with no key'], ['APIWritePost', true, 'POST /api/v1/intents refuses a caller with no key'],
       ['APIPostList', true, 'GET /api/v1/intents/HelloWorld/Replies answered'], ['APIUserList', true, 'Nothing to ask for: /api/v1/entities/MENCH names no list'], ['APIReply', true, 'POST /api/v1/intents/{hashtag}/replies refuses a caller with no key']]);
     const none = world({ get: async (p, o) => p === '/api/v1/feed' ? json({ intents: [] }) : get(p, o) });
     assert.strictEqual(rows(await health(none.x).run()).find(c => c.handle === 'APIPostList').says, 'Nothing to ask for: the feed lists no intent');
-    const open = world({ get: async (p, o) => p === '/api/v1/me' ? json({ handle: 'Shervin' }) : p === '/api/v1/ledger' ? json({ error: 'The ledger is not ready yet' }, { status: 503 }) : get(p, o) });
+    const open = world({ get: async (p, o) => p === '/api/v1/me' ? json({ handle: 'Shervin' }) : p === '/api/v1/numbers' ? json({ error: 'The ledger is not ready yet' }, { status: 503 }) : get(p, o) });
     const got = rows(await health(open.x).run());
     assert.ok(!got[0].ok && /answered 503: The ledger is not ready yet/.test(got[0].says), got[0].says);
     assert.ok(!got[1].ok && /answered 200 to a caller with no key, where it should refuse/.test(got[1].says), got[1].says);
@@ -258,7 +258,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
   await test('a list of the ledger that cannot be read fails its group, and the rest is still checked', async () => {
     const { x } = world({ sites: async () => { throw new Error('no sites'); } }), r = await health(x).run();
     const g = r.groups.find(x$ => x$.handle === 'TestSites');
-    assert.strictEqual(g.failed, 1); assert.ok(/could not be read from the ledger: no sites/.test(g.cases[0].says));
+    assert.strictEqual(g.failed, 1); assert.ok(/could not be read from Mench: no sites/.test(g.cases[0].says));
     assert.strictEqual(r.failed, 1);
   });
 
@@ -287,7 +287,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     assert.strictEqual(looks, 2, 'the importer is asked once in the run and once more for the second asking');
     // a site where much fails is not asked everything twice: that is no moment's hold-up
     let ledger = 0;
-    const base = world(), get = base.x.get, many = world({ get: async (p, o) => /^\/api\/v1/.test(p) ? (p === '/api/v1/ledger' && ledger++, { status: 0, error: 'no answer in five seconds' }) : get(p, o) });
+    const base = world(), get = base.x.get, many = world({ get: async (p, o) => /^\/api\/v1/.test(p) ? (p === '/api/v1/numbers' && ledger++, { status: 0, error: 'no answer in five seconds' }) : get(p, o) });
     const r3 = await health(many.x, { again: 3 }).run();
     assert.ok(r3.failed > 3, 'failed: ' + r3.failed); assert.strictEqual(r3.twice, 0);
     assert.strictEqual(ledger, 1, 'not asked again');
@@ -336,7 +336,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     let c = caseOf(await health(world({ errors: () => [{ kind: '[ratings] no key for member …', times: 9 }] }).x).run(), 'TestErrorsQuiet');
     assert.ok(!c.ok && /9 times within a day: \[ratings\] no key for member …/.test(c.says), c.says);
     const w = world(), ask = w.x.q; w.x.q = async (sql, args) => (/WHERE c\.app = 0/.test(sql) ? [{ n: '820', none: '2', last: '7931002' }] : ask(sql, args));
-    c = caseOf(await health(w.x).run(), 'TestChainsNameTheirApp'); assert.ok(!c.ok && /^2 of the 820 chains/.test(c.says) && /7931002/.test(c.says), c.says);
+    c = caseOf(await health(w.x).run(), 'TestChainsNameTheirApp'); assert.ok(!c.ok && /^2 of the 820 records/.test(c.says) && /7931002/.test(c.says), c.says);
   });
 
   await test('background jobs: one that is late, stuck or failing is named with what it said; a paused one is said, and loops paused is a failure of its own', async () => {
@@ -396,7 +396,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     c = await of({ starts: async () => [1, 2, 3, 4, 5, 6].map(i => ({ at: at(i * 300000), code: 'code' + i, server: 's' + i })) }, 'TestServerSteady');
     assert.ok(c.ok, 'six deploys in an hour are six starts on six codes: ' + c.says);
     c = await of({ starts: async () => [] }, 'TestServerSteady');
-    assert.ok(c.ok && /No start is kept on the ledger yet/.test(c.says), c.says);
+    assert.ok(c.ok && /No start is kept on Mench yet/.test(c.says), c.says);
   });
 
   await test('a run is kept for a while: two readers share one, Run Again makes another, and nobody else starts one', async () => {

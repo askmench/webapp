@@ -195,7 +195,7 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
   const acts = async (me, w, input) => (await stepsAs(me, w, input)).some(s => !['ask', 'yes'].includes(s.does));
   /** A run begins: gives its number, or 0 where this intent has one under way that this server is at @param {any} site @param {any} me @param {any} w @param {any} input @param {any} [may] */
   async function start(site, me, w, input, may = null) {
-    const t = await at(); if (!t.run || !t.now) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This {app} is not ready on this {ledger} yet"));
+    const t = await at(); if (!t.run || !t.now) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     for (const o of await mench.links(q, { ...RUN(t), entity_out: [t.now, t.waits], entity_in: me.id, intent_in: input.id, intent_out: w.id }, 'coalesce(num, id) AS run, entity_out', 'id')) {
       if (going.has(N(o.run))) return 0; const r = N(o.entity_out) === t.waits ? await read(me, N(o.run)) : null; if (r) await stands(site, me, r, 'closed', Sx('SayANewerRunTookItsPlace0tif', "a newer run took its place"));      // what still waited for a word is not asked twice
     }

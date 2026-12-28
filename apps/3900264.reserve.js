@@ -134,7 +134,7 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
       Object.assign(seen, { status: 'confirmed', owner: { h: o.h, name: o.name || '@' + o.h }, note });
     }
     seen.clashes = P.clashes(l.h, a, b);
-    if (seen.clashes.length && !(want.skip && want.skip.calendar)) warnings.push(Sx('SayTheLedgerAlreadyHoldsAReservationOnTheseNigh2j7h', "The {ledger} already holds {a reservation} on these nights: {} is likely to decline this one", way.app));
+    if (seen.clashes.length && !(want.skip && want.skip.calendar)) warnings.push(Sx('SayMenchAlreadyHoldsAReservationOnTheseNightsIs9ply', "{Mench} already holds {a reservation} on these nights: {} is likely to decline this one", way.app));
     seen.warnings = warnings;
     if (body.from) { const src = P.booking(body.from); if (src) seen.from = { h: src.h, code: src.code }; }
     return { kind, way, want, seen };
