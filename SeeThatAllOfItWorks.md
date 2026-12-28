@@ -273,6 +273,14 @@ A guest may be asked for a photo of their ID before they arrive (Guest Stay). It
 
 #DeleteThePhotoIDsOfGuestsWhoLeft @JobErasePhotoIDs
 
+### Look whether guests who went to pay for more of their stay did
+
+A guest who adds something to their stay may enter their card on the page of Stripe and never come back to the page of their stay. Every ten minutes the pages of the last day are looked at, and what was asked on one that holds a card is written as asked for, so whoever runs the project sees it in Upsells. Where nobody was sent to such a page, nothing is asked.
+
+- @Loops 600
+
+#LookWhetherGuestsPaidForMore @JobUpsellHolds
+
 ## Make one entity of two that are the same person
 
 The same person can come in twice. Duplicate Contacts finds entities that share an email address or a phone number, and shows them in groups.

@@ -1501,6 +1501,19 @@ Guest Stay, a tab of Reservations, gives every stay a page of its own, at a link
 
 #GiveEachGuestAPageOfTheirStay @GuestStay
 
+### Offer guests more of their stay
+
+Upsells, a tab of Reservations, finds the stays that could have more, and lets their guests ask for it.
+
+- Four things can be offered: an early check-in, a late checkout, the few free nights beside a stay that nobody else could book, and a longer stay. Whoever runs the project turns each one on and says what it costs.
+- Each is offered only where the calendar has room for it: no other guest, and no block, on any listing of the same home.
+- Guests ask for it on the page of their stay (Guest Stay). Genie AI knows what is possible for the guest it answers. And you can copy the offer as a message and send it yourself.
+- What they ask waits for you. Say yes, and change the reservation. Say no, and they see that on their page.
+- A guest who booked with you and pays you themselves pays by card on the page of Stripe, once you chose the account. The card is only held. It is charged when you say yes, and let go when you say no. Most cards are held for a week, so answer before that.
+- A guest of a channel is never asked for a card here. Send them the change where they booked: that is where their channel wants it changed and paid.
+
+#OfferGuestsMoreOfTheirStay @Upsells
+
 ## Bring in the services you already use
 
 What you connect stays yours: your account, your key, and your say in what Mench may do with it.
@@ -2177,6 +2190,14 @@ A guest may be asked for a photo of their ID before they arrive (Guest Stay). It
 - @Loops 3600
 
 #DeleteThePhotoIDsOfGuestsWhoLeft @JobErasePhotoIDs
+
+#### Look whether guests who went to pay for more of their stay did
+
+A guest who adds something to their stay may enter their card on the page of Stripe and never come back to the page of their stay. Every ten minutes the pages of the last day are looked at, and what was asked on one that holds a card is written as asked for, so whoever runs the project sees it in Upsells. Where nobody was sent to such a page, nothing is asked.
+
+- @Loops 600
+
+#LookWhetherGuestsPaidForMore @JobUpsellHolds
 
 ### Make one entity of two that are the same person
 
