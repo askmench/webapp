@@ -386,6 +386,7 @@
  "HoursGenieLooksBack": 24,
  "GoodDraftsBeforeGenieAsks": 20,
  "DaysOfArrivalsShown": 7,
+ "DaysAReviewIsRead": 7,
  "DaysGenieDraftsCount": 30,
  "TimesGenieLooksAgain": 5,
  "SecondsBeforeGenieLooksAgain": 30,
