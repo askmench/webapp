@@ -102,11 +102,11 @@ function measured({ units, goal, curve, market = {}, price = null, gap }, today)
 
 /* What to do about one line, by the rules that hold for it: [{ rule, why, does }], what is most worth doing first. A setting is moved by one rule alone: the one that moves it
    furthest. A new price stays between the lowest and the highest one the tool holds, as it will be once the other changes are made; one that would move nothing is left out. Where the tool
-   sends no prices, moving one changes nothing: sending them comes first */
+   sends no prices, moving one changes nothing: sending them comes first. And where every night costs the lowest price there is, only a lower minimum makes one cheaper */
 const PRICES = ['base', 'min', 'max'];
 function suggested(rules, holds, line) {
   const p = line.price || {}, found = [];
-  for (const r of rules) { const why = holds(r, line.is); if (why) for (const d of r.does) { const x = p.sync === false && !['sync', 'look'].includes(d.key) ? null : movedBy(d, p); if (x) found.push({ rule: r, why, ...x }); } }
+  for (const r of rules) { const why = holds(r, line.is); if (why) for (const d of r.does) { const x = p.sync === false && !['sync', 'look'].includes(d.key) ? null : movedBy(d, p); if (x && !(x.pct < 0 && line.is.atMinimum >= 100 && !['min', 'gapNights'].includes(x.key))) found.push({ rule: r, why, ...x }); } }
   const far = x => Math.abs(x.pct || 0), best = new Map(); for (const x of found) { const had = best.get(x.key); if (!had || far(x) > far(had)) best.set(x.key, x); }
   const min = best.has('min') ? best.get('min').to : p.min, max = best.has('max') ? best.get('max').to : p.max, base = best.get('base');
   if (base) { base.to = Math.min(max > 0 ? max : Infinity, Math.max(min > 0 ? min : 0, base.to)); base.pct = round((base.to / base.from - 1) * 100); if (base.to === base.from) best.delete('base'); }

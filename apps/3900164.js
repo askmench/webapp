@@ -1812,17 +1812,19 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   }
   /* Single nights of a listing changed at its pricing tool, in two steps, as its settings are: first what it would be, then, confirmed by an administrator, sent. body: { connection, listing,
      nights: [{ day, pct, stay }], reason, confirmed }: so much less or more than the price the tool works out, and the shortest stay. A night that has a price or a rule of its own there stays as
-     it is (`own`). Gives { app, may, nights: [{ day, pct, stay, price, after }], own, currency }, and `sent`: how many the tool took */
+     it is (`own`), and one at the lowest price the listing may have cannot cost less (`low`): of such a one only the shortest stay changes. Gives { app, may, nights: [{ day, pct, stay, price,
+     after }], own, low, min, currency }, and `sent`: how many the tool took */
   async function nights(site, me, body) {
     const { at, conn, own, held, where, client } = await toolOf(me, body.connection, body.listing), app = conn.pms.name, admin = admins.has(me.id) && !me.viaKey, say = e => new Say(e.message + (e.said ? ': ' + e.said : ''));
     if (!client.override) throw new Say(Sx('SayHasNothingThatIsChangedFromHere57qw', "{} has nothing that is changed from here", app));
     const want = (Array.isArray(body.nights) ? body.nights : []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.day))).map(x => ({ day: String(x.day), pct: Math.max(-75, Math.min(300, Math.round(N(x.pct) || 0))), stay: Math.max(0, Math.min(60, Math.round(N(x.stay) || 0))) })).filter(x => x.pct || x.stay).sort((a, b) => a.day < b.day ? -1 : 1);
     if (!want.length) throw new Say(Sx('SayNoNightIsLeftToChange', "No night is left to change"));
     if (!asked(me.id, HOUR.asked)) throw new Say(Sx('SayThatIsALotOfAskingInOneHourTryAgainALittleLa92y6', "That is a lot of asking in one hour. Try again a little later"));
-    const from = want[0].day, to = want[want.length - 1].day; let kept, costs;
-    try { kept = await client.overridden(where, from, to); costs = await client.prices(where, from, to).catch(e => { if (e instanceof PmsError) return { nights: [], currency: '' }; throw e; }); } catch (e) { if (e instanceof PmsError) throw say(e); throw e; }
-    const price = new Map(costs.nights.map(x => [x.day, x.price])), left = want.filter(x => !kept.has(x.day)).map(x => { const p = price.get(x.day); return { ...x, price: p, after: p && x.pct ? Math.round(p * (1 + x.pct / 100)) : p }; });
-    const out = { ok: true, connection: conn.handle, app, listing: held.handle, may: admin, nights: left, own: want.length - left.length, currency: costs.currency };
+    const from = want[0].day, to = want[want.length - 1].day; let kept, costs, rec;
+    try { kept = await client.overridden(where, from, to); rec = await conn.pms.adapter.settings.read(client, held.id); costs = await client.prices(where, from, to).catch(e => { if (e instanceof PmsError) return { nights: [], currency: '' }; throw e; }); } catch (e) { if (e instanceof PmsError) throw say(e); throw e; }
+    const price = new Map(costs.nights.map(x => [x.day, x.price])), min = N(rec && rec.fields && rec.fields.MinPrice) || 0, free = want.filter(x => !kept.has(x.day));
+    const at$ = x => { const p = price.get(x.day), after = p && x.pct ? Math.max(x.pct < 0 ? Math.min(min, p) : 0, Math.round(p * (1 + x.pct / 100))) : p; return p && x.pct && after === p ? { ...x, pct: 0, price: p, after: p, low: true } : { ...x, price: p, after }; }, all = free.map(at$), left = all.filter(x => x.pct || x.stay);
+    const out = { ok: true, connection: conn.handle, app, listing: held.handle, may: admin, nights: left, own: want.length - free.length, low: all.filter(x => x.low).length || undefined, min: min || undefined, currency: costs.currency };
     if (body.confirmed !== true) return out;
     if (me.viaKey) throw new Refuse(Sx('SayAChangeIsConfirmedByAnAdministratorSignedInO6h62', "A change is confirmed by {an administrator} signed in on the {site}, not through a key"));
     if (!admin) throw new Refuse(Sx('SayOnlyAnAdministratorSendsAChangeTo8foj', "Only {an administrator} sends a change to {}", app));

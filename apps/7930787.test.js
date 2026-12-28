@@ -35,6 +35,10 @@ const measure = (units, more = {}) => P.measured({ units, goal: 75, curve: null,
     assert.deepStrictEqual(says({ behind30: 20, open7: 3 }, { base: 200, min: 100, max: 400 }), [[2, ['base', 200, 180, -10]], [3, ['soon', null, null, -15]], [4, ['min', 100, 90, -10]]]); assert.deepStrictEqual(says({ behind30: 12 }, { base: 200, min: 195 }), [[1, ['base', 200, 195, -2.5]]]);
     assert.deepStrictEqual(says({ behind30: 12 }, { base: 200, min: 200 }), [], 'one that would move nothing is left out'); assert.deepStrictEqual(says({ behind30: 20, open7: 1 }, null), [], 'a home nobody prices has no price to move');
   });
+  await test('where every night costs the lowest price there is, only the minimum is lowered', () => {
+    const list = [RULE(1, [['behind30', '>=', 10]], { key: 'base', by: -5 }), RULE(2, [['behind30', '>=', 10]], { key: 'soon', by: -15 }), RULE(3, [['atMinimum', '>=', 50]], { key: 'min', by: -10 }), RULE(4, [['behind30', '>=', 10]], { key: 'gapNights', by: -10 })], keys = atMinimum => P.suggested(list, rules.holds, LINE({ behind30: 30, atMinimum }, { base: 200, min: 150 })).map(s => s.does[0].key);
+    assert.deepStrictEqual([keys(100), keys(80)], [['min', 'gapNights'], ['base', 'soon', 'min', 'gapNights']], 'a gap is opened for a shorter stay all the same');
+  });
   await test('where the tool sends no prices, sending them comes first', () => {
     const list = [RULE(1, [['behind30', '>=', 10]], { key: 'base', by: -5 }), RULE(2, [['unsent', '>', 2]], { key: 'sync', to: 1 }), RULE(3, [['quiet', '>=', 21]], { key: 'look' })];
     assert.deepStrictEqual(P.suggested(list, rules.holds, LINE({ behind30: 30, unsent: 999, quiet: 40 }, { base: 200, sync: false })).map(s => s.does[0]), [{ key: 'sync', from: false, to: true, pct: 0 }, { key: 'look', from: null, to: null, pct: 0 }]);
