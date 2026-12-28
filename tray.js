@@ -35,6 +35,8 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // an answer of Genie AI's that no skill gave (apps/7704294.js)
+    { handle: 'GenieAnsweredFromFacts', name: 'From the {Listing} and the Stay', cover: 'far fa-house-circle-check', under: [['WhatLinksSay', 17]], bio: 'No {skill} answers what {a guest} asked, and what is known of the {listing} and the stay does: {Genie} wrote the answer from that alone.' },
   ],
   /** @type {any[][]} */ links: [
   ],
@@ -60,6 +62,13 @@ module.exports = {
     { intent: 'IncludeByFollowingAndLeaveOutByBlocking', was: "It is said on the ledger by these two links and in no other way, for a site's left menu first and for everything after it.", now: 'It is said on {Mench} by these two links and in no other way. What {a left menu} holds is what is placed under it, and nothing else adds to it or takes from it.' },
     // a message on WhatsApp that came as the site was updated (apps/3541686.messaging.js, missed)
     { handle: 'MessagesEveryAllSources', was: 'All {conversations}', now: 'Everyone' },
+    // Genie AI answers from the listing and the stay where no skill fits, and leaves only the rest to a person (apps/7704294.js)
+    { intent: 'AnswerAGuestFromOneSkill', by: '', was: 'If none answers it, there is no skill.', now: 'If none answers it, there is no {skill}, and step 4 says what to do.' },
+    { intent: 'AnswerAGuestFromOneSkill', by: '', was: '4. Say how sure you are, from 0 to 100, that this skill answers what the guest asked and that your reply says nothing beyond the skill and the facts.', now: '4. If no {skill} answers it, see whether what is known about the property and the stay does. Where it does, write the {reply} from that alone, by the same rules: in the language the {guest} writes in, short and warm, and nothing that does not stand there. Where it answers a part of what they ask, write that part, say in one short line that somebody comes back to them on the rest, and name the rest in "person". Where it answers none of it, the {reply} is empty, and "person" says what is asked: never write one that only puts them off. A refund, an exception, a change of the stay, or a price that does not stand there is always left to a person.\n5. Say how sure you are, from 0 to 100, that this {skill}, or what is known where there is none, answers what the {guest} asked, and that your {reply} says nothing beyond it.' },
+    { intent: 'AnswerAGuestFromOneSkill', by: '', was: '"reply" is the message to send, empty when there is no skill.', now: '"reply" is the {message} to send, empty when neither {a skill} nor what is known answers the {guest}.' },
+    { handle: 'GenieSkillUsed', was: 'A reading without it found no skill that fits.', now: 'A reading without it found no {skill} that fits: it was answered from the {listing} and the stay alone, or left to a person.' },
+    { handle: 'GenieWaitsForAPerson', was: 'and waits for somebody to say what is answered.', now: 'and waits for somebody to say what is answered. On its answer it says what is left for a person.' },
+    { intent: 'HaveGuestsAnsweredFromSkills', was: 'Each answer says what the guest wants, which skill it stands on and how sure it is.', now: 'Each answer says what the {guest} wants, which {skill} it stands on and how sure it is.\n- Where no {skill} fits, it answers from what is known of the {listing} and the stay, and names what is left for a person.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

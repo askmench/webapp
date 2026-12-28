@@ -5529,6 +5529,7 @@ dialog.dlg:has(.pcwin) { width: min(740px, calc(100vw - 24px)); max-width: none;
 .ga .gamsg.out.none p, .ga .gamsg.out.wait p { color: var(--muted); }
 .ga .gameta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 8px 0 0; }
 .ga .gameta small { flex-basis: 100%; color: var(--muted); font-size: 12.5px; }
+.ga .galeft { display: flex; gap: 8px; align-items: baseline; margin: 8px 0 0; font-size: 13.5px; color: var(--muted); }
 .ga .gameta a.skchip { text-decoration: none; }
 .ga .gameta a.skchip:hover { background: var(--hover); }
 .ga .skchip.good { border-color: var(--green); color: var(--green); }

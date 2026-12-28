@@ -45,9 +45,10 @@ t('what it answered is read: the intent, the skill by its number, the reply, how
   const r = readAnswer('```json\n{"intent": "Wants to leave at 1 pm", "skill": 1, "confidence": 92, "reply": "Hi Ana,\\nno later than 11 am here.", "person": ""}\n```', c.byNumber);
   assert.deepStrictEqual({ ...r, skill: r.skill.hashtag }, { intent: 'Wants to leave at 1 pm', want: '', skill: 'SuiteRule', confidence: 92, reply: 'Hi Ana,\nno later than 11 am here.', person: '' });
 });
-t('no skill, a placeholder left in, or nothing to say is never sure, and never an answer to send', () => {
+t('a placeholder left in, or nothing to say, is never sure and never an answer to send; one that no skill gave is from what is known alone', () => {
   const c = catalogue(SKILLS, 5);
-  assert.deepStrictEqual(readAnswer('{"intent": "Asks for a refund", "skill": 0, "confidence": 95, "reply": "Sure, refunded!", "person": "decide the refund"}', c.byNumber), { intent: 'Asks for a refund', want: '', skill: null, confidence: 0, reply: '', person: 'decide the refund' });
+  assert.deepStrictEqual(readAnswer('{"intent": "Asks for the dates", "skill": 0, "confidence": 95, "reply": "You stay from 18 to 21 December.", "person": ""}', c.byNumber), { intent: 'Asks for the dates', want: '', skill: null, confidence: 95, reply: 'You stay from 18 to 21 December.', person: '' });
+  assert.deepStrictEqual(readAnswer('{"intent": "Asks for a refund", "skill": 0, "confidence": 95, "reply": "", "person": "decide the refund"}', c.byNumber), { intent: 'Asks for a refund', want: '', skill: null, confidence: 0, reply: '', person: 'decide the refund' });
   const left = readAnswer('{"intent": "x", "skill": 2, "confidence": 90, "reply": "Hi {{guest_first}}, until 1 pm."}', c.byNumber);
   assert.strictEqual(left.reply, ''); assert.strictEqual(left.confidence, 40);
   assert.strictEqual(readAnswer('{"intent": "x", "skill": 99, "confidence": 80, "reply": "hello"}', c.byNumber).skill, null, 'a number that is no skill');
@@ -61,7 +62,8 @@ t('no skill, a placeholder left in, or nothing to say is never sure, and never a
 t('what the guest wants is a place in the tree, and an answer from a skill for something else, or one a fact is missing for, is a person\'s to check', () => {
   const tree = treeOf([{ id: 1, tag: 'Leave' }, { id: 2, tag: 'StayPast' }, { id: 3, tag: 'Pay' }], [{ up: 1, id: 2 }]), late = { id: 80, version: 80, name: 'Late', scope: EVERY, wants: [2] }, pay = { id: 81, version: 81, name: 'Pay', scope: EVERY, wants: [3] }, pets = { id: 82, version: 82, name: 'Pets', scope: EVERY, wants: [] };
   const answers = answering(tree, [late, pay, pets], null), of = (want, skill, more = {}) => { const r = settled({ intent: 'x', want, skill, confidence: 95, reply: 'ok', person: '', ...more }, tree, answers); return [r.want && r.want.tag, r.confidence, r.person]; };
-  assert.deepStrictEqual([of('1.1', late), of('', late), of('2', null), of('', pets), of('9', pets)], [['StayPast', 95, ''], ['StayPast', 95, ''], ['Pay', 95, ''], [null, 95, ''], [null, 95, '']]);
+  assert.deepStrictEqual([of('1.1', late), of('', late), of('2', null), of('', pets), of('9', pets)], [['StayPast', 95, ''], ['StayPast', 95, ''], ['Pay', 49, 'A skill says how this is answered, and the answer does not go by it: Pay'], [null, 95, ''], [null, 95, '']]);
+  assert.deepStrictEqual([of('1', null), of('2', null, { reply: '', confidence: 0 })], [['Leave', 95, ''], ['Pay', 0, '']], 'what is known answers what no skill is for; and with nothing to say there is nothing to check');
   assert.deepStrictEqual([of('1.1', pay).slice(0, 2), of('1', late).slice(0, 2), of('1.1', pets).slice(0, 2), of('1', pets)], [['StayPast', 49], ['Leave', 49], ['StayPast', 49], ['Leave', 95, '']]);
   assert.deepStrictEqual(of('1.1', { ...late, missing: ['Laundry Price', 'Bags From'] }), ['StayPast', 49, 'Laundry Price, Bags From is not known for this listing']);
   assert.strictEqual(readAnswer('{"intent": "x", "want": "1.1", "skill": 0, "confidence": 0, "reply": ""}', new Map()).want, '1.1'); assert.strictEqual(readAnswer('{"intent": "x", "want": "stay past", "skill": 0}', new Map()).want, '');
@@ -97,7 +99,7 @@ t('sent by itself only where the space says so, a skill answered, nothing is lef
   assert.strictEqual(sends(ok, { on: false, sure: 85 }), false); assert.strictEqual(sends(ok, null), false);
   assert.strictEqual(sends({ ...ok, confidence: 84 }, { on: true, sure: 85 }), false);
   assert.strictEqual(sends({ ...ok, person: 'check the booking' }, { on: true, sure: 85 }), false);
-  assert.strictEqual(sends({ ...ok, skill: null }, { on: true, sure: 85 }), false); assert.strictEqual(sends({ ...ok, reply: '' }, { on: true, sure: 85 }), false);
+  assert.strictEqual(sends({ ...ok, skill: null }, { on: true, sure: 85 }), true, 'from what is known alone'); assert.strictEqual(sends({ ...ok, reply: '' }, { on: true, sure: 85 }), false);
   assert.strictEqual(sends({ ...ok, confidence: 40 }, { on: true, sure: 10 }), false, 'never below ' + SURE.least);
 });
 t('the words of a reading: what follows its title, without the lines that only reference', () => {
@@ -106,7 +108,7 @@ t('the words of a reading: what follows its title, without the lines that only r
 
 /* ---------- the ledger, as a small stand-in ---------- */
 class Say extends Error {}
-const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 13, GenieConfidence: 14, GenieAutoReply: 15, ConversationAside: 16, GenieGuestReplies: 17, GenieTells: 18 };
+const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 13, GenieConfidence: 14, GenieAutoReply: 15, ConversationAside: 16, GenieGuestReplies: 17, GenieTells: 18, GenieAnsweredFromFacts: 19, GenieWaitsForAPerson: STANDS.id('read') };
 const MENTION = 31835, NEXT = 4228, ONLY = 27984, INCLUDE = 4230, VOID = 44395, LISTED = 3112531, ME = { id: 1 }, CONN = 10, SPACE = 500, HEAD = 9000;
 function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' }, featureOn = true, connected = true, auto = '', runs = true } = {}) {
   const out = { told: [], held: [] };
@@ -178,7 +180,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     down: async (ids, them) => { out.down = [ids, them]; const kids = new Map(out.kids || []), all = [...new Set([...kids.values()].flat())]; return { kids, rows: new Map(all.map(id => [id, { creator: (steps.get(id) || {}).creator }])) }; }, wordsOf: async d => new Map([...d.rows.keys()].filter(id => steps.has(id)).map(id => [id, steps.get(id).words])) };
   const wants = { tree: async () => out.tree || [], linked: async (p, list) => list.map(s => ({ ...s, wants: (out.replies || {})[s.id] || [] })), inWords: async (p, list, f) => { out.facts = f; return list; } };      // (what guests want is tested by itself, 7704294.wants.test.js)
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: /mench\./.test(sql) ? await q(sql, args) : [] }), release: () => {} }) };
-  const a = make({ q, pool, pub: { Say }, wants, pms, portfolio, skills, inbox, messaging, ai, context, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h]]).filter(x => x[1])) },
+  const a = make({ q, pool, pub: { Say }, wants, pms, portfolio, skills, inbox, messaging, ai, context, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), h === out.unknown ? 0 : ID[h]]).filter(x => x[1])) },
     now: () => Date.parse('2026-12-16T09:01:00Z'), later: (fn, ms) => { const x = { fn, ms, off: false }; timers.push(x); return x; }, cancel: x => { x.off = true; } });
   const stands = () => links.filter(l => l.type === LISTED && l.entity_out === ID.ConversationAside).map(l => STANDS.of('@' + l.entity_in) + ' ' + l.num);
   Object.assign(out, { a, facts, asks, sent, links, intents, thread, index, timers, stands, p, skillsList, answerWith: x => { answer = x; } });
@@ -274,9 +276,22 @@ t('no skill fits: the reading says so, nothing can be sent as it is, and it wait
   const [wait] = await w.a.waitingFor(ME, w.p);
   assert.deepStrictEqual({ skill: wait.skill, reply: wait.reply, note: wait.note, confidence: wait.confidence }, { skill: null, reply: '', note: 'No skill of the space answers this.', confidence: 0 });
   assert.deepStrictEqual(w.sent, []);
-  await refused(w.a.act({ id: 3 }, ME, { do: 'send', reading: wait.reading }), /found no skill for this: write the answer yourself/);
+  await refused(w.a.act({ id: 3 }, ME, { do: 'send', reading: wait.reading }), /has no answer to this: write it yourself/);
   await w.a.act({ id: 3 }, ME, { do: 'send', reading: wait.reading, text: 'There is a shop on Main Street.' });
   assert.deepStrictEqual(w.sent, [{ by: 1, thread: 'Thread1', text: 'There is a shop on Main Street.' }]);
+});
+t('where no skill fits, what is known of the listing and the stay answers, and what it leaves is said to the person', async () => {
+  const w = world({ auto: '85', answer: { intent: 'Asks for the check-out time and a cab', skill: 0, confidence: 90, reply: 'Check-out is at 11:00. Somebody comes back to you on the cab.', person: 'order a cab' } });
+  assert.strictEqual(await w.a.consider(EVENT), 'read'); assert.deepStrictEqual(w.sent, [], 'something is left for a person');
+  const [x] = await w.a.waitingFor(ME, w.p), kept = [...w.intents.values()].find(i => i.hashtag === x.reading).body;
+  assert.deepStrictEqual([x.skill, x.known, x.confidence, x.reply, x.person, x.note], [null, true, 90, 'Check-out is at 11:00. Somebody comes back to you on the cab.', 'order a cab', '']);
+  assert.ok(/\n@GenieAnsweredFromFacts\n/.test(kept) && /\n@GenieWaitsForAPerson order a cab\n/.test(kept) && !/@GenieSkillUsed/.test(kept)); const g = await w.a.ofThread(ME, 'Thread1'); assert.deepStrictEqual([g.known, g.person, g.reply === x.reply], [true, 'order a cab', true]);
+  const y = world({ auto: '85', answer: { intent: 'Asks for the check-out time', skill: 0, confidence: 96, reply: 'Check-out is at 11:00.', person: '' } }); await y.a.consider(EVENT); assert.deepStrictEqual(y.sent.map(z => z.text), ['Check-out is at 11:00.'], 'and it goes by itself where that is switched on');
+  // a chat goes on from it, as from any answer
+  const c = await y.a.ask({ id: 3 }, ME, { space: 'Superhost', listing: 'S00000000000001', text: 'When do we leave?' }); assert.deepStrictEqual([c.turn.skill, c.turn.known, c.turn.reply, c.turn.confidence], [null, true, 'Check-out is at 11:00.', 96]);
+  await y.a.ask({ id: 3 }, ME, { space: 'Superhost', listing: 'S00000000000001', chat: c.chat, text: 'Thanks' }); assert.match(y.asks[2].text, /turns: words = Check-out is at 11:00\.;/);
+  // a site whose entity for it is not written yet keeps to skills
+  const old = world({ answer: { intent: 'x', skill: 0, confidence: 90, reply: 'At 11.', person: '' } }); old.unknown = 'GenieAnsweredFromFacts'; await old.a.consider(EVENT); assert.strictEqual((await old.a.waitingFor(ME, old.p))[0].reply, '');
 });
 t('a person sends it as it is or changed, as their own, or sets it aside; once, and only while it is the newest', async () => {
   const w = world(); await w.a.consider(EVENT);
