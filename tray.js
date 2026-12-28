@@ -32,6 +32,9 @@
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's, by the handle he was born with. '' for the site itself. */ by: 'Shervin',
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // the pictures other companies serve, copied into the site's own storage (pictures.js)
+    { handle: 'PicturesFromElsewhere', name: 'Pictures From Elsewhere', cover: 'far fa-images', under: [['MENCHPlatform', 60]], bio: 'The companies whose pictures are copied into the storage of the {site}, so that nobody who looks at one is sent there, and it stays when it is taken down there. Each stands here with its addresses. Place another here, and its pictures are copied too.' },
+    { handle: 'JobPictures', name: 'Copy Pictures Here', cover: 'far fa-image', under: [['BackgroundJobs', 23]], bio: 'The work of the {loop} #KeepThePicturesWeShow.' },
     // what a step of a workflow does besides asking an AI model (workflow.js), and how much of it
     { handle: 'WorkflowSteps', name: 'Workflow {Step}', cover: 'far fa-diagram-next', named: 'step', under: [['AIWorkflow', 1], ['NewNoteAdd', 6]], bio: 'What {a step} of a workflow does besides asking {an AI model}. Reference one of these in {an intent} that a workflow leads to. One that is taken off this list is done by no workflow any more.' },
     { handle: 'MakeATask', name: 'Make {a Task}', cover: 'far fa-square-check', named: 'tasks', under: [['WorkflowSteps', 1]], bio: 'This {step} of a workflow makes {a task}.\nThe {task} says what the {step} says, with what came of each other {step} it references in the place of that reference. Give the {step} to whoever is to do it, name the {space} it belongs to, and write when it is due: a day, or a number, which is so many days after the run. Beside Wait for a Yes the workflow goes on once the {task} is finished, and ends where it is cancelled.' },
@@ -49,6 +52,7 @@ module.exports = {
     { handle: 'ErrorsOfAKind', name: 'Errors of a Kind in a Day', cover: 'far fa-server', under: [['ServerLimits', 10, '3']], bio: 'How often one and the same error may come within a day before {a test case} fails and {a task} is made of it.' },
   ],
   /** @type {any[][]} */ links: [
+    ['PicturesFromElsewhere', 'Cloudinary', 1, 'res.cloudinary.com'], ['PicturesFromElsewhere', 'Google', 2, 'google.com gstatic.com googleusercontent.com'],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
@@ -99,6 +103,7 @@ module.exports = {
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    { key: 'KeepThePicturesWeShow', by: '', title: 'Keep the pictures we show', words: "Where the picture of {an entity} is served by another company, it is copied into the storage of the {site}, and the {entity} shows the copy. So nobody who looks at it is sent to that company, and it stays when it is taken down there. Which companies these are, @@PicturesFromElsewhere says.\n\n@@Loops 600\n@@JobPictures", after: 'WatchWhatMenchDoesByItself' },
     { key: 'PinOnlyAppsWithAView', by: '', after: 'MakeEveryScreenBehaveTheSame', refs: ['Skill', 'MENCH', 'LeftMenu', 'apps'],
       title: 'Pin only {apps} with {a view} to {a left menu}, so every entry of it opens something',
       words: 'Whenever {an app} can come into {a left menu}, in whatever way.\n\n{An app} has one function or several: {a connector}, {a view}, {a skill}, {a loop}. {A view} is something to open, so only {an app} that has one stands in {a left menu}, {a member}\'s or {a site}\'s. One without is not offered there, cannot be pinned, and is not shown where a menu still holds it. {An app} that opens on {an intent} or {an entity} stands there with that one.\nShervin, 27 December 2026: "only {apps} with the view function are allowed to be pinned to the {left menu}"' },

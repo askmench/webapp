@@ -2811,6 +2811,7 @@ async function serverStarts(limit = 12) {
   // (which code and which server stand in brackets, whatever words stand around them)
   return (await ownLoops.runs('JobServerStart', limit)).map(v => { const [, code = '', server = ''] = /\((\w{4,12}), (\w+)\)/.exec(v.said) || []; return { at: v.at, code, server }; });
 }
+const pictures = require('./pictures')({ pool, q, media, site: HOME.id, base: async () => hostOf(HOME) + await pathOf('Media'), log: line => console.log(line) });
 // The indexes of the database, made again one by one: once a month, in the small hours, or now
 async function tidyIndexes(asked) {
   const hour = new Date().getUTCHours(), [was] = asked ? [] : await ownLoops.runs('JobTidyIndexes', 1), MB = n => Math.round(n / 1048576).toLocaleString('en');
@@ -2835,6 +2836,7 @@ jobs.add({ key: 'JobDomains', app: 'Domains', single: true, run: () => domains.t
 jobs.add({ key: 'JobKnowledge', app: 'KnowledgeSources', single: true, run: () => knowledge.follow({ id: HOME.id }) });      // a repository somebody added to their knowledge is asked whether it moved, by one server (apps/7694820.step.js)
 jobs.add({ key: 'JobNightlyCopy', app: 'BackgroundView', single: true, run: ({ by }) => copies.turn(!!by) });      // once a night, by one server; at once where an administrator asks for it (copies.js)
 jobs.add({ key: 'JobErase', app: 'MyData', single: true, run: () => erasing.due() });      // whoever asked to be erased, once their day has come (apps/7663199.erase.js)
+jobs.add({ key: 'JobPictures', app: 'BackgroundView', single: true, run: () => pictures.turn() });      // the pictures other companies serve, copied here (pictures.js)
 jobs.add({ key: 'JobTidyIndexes', app: 'BackgroundView', single: true, run: ({ by }) => tidyIndexes(!!by) });      // once a month, at night; at once where an administrator asks for it (db/keep.js)
 jobs.add({ key: 'JobTestCases', app: 'TestCases', single: true, run: () => testCasesByClock() });
 jobs.add({ key: 'JobNewRatings', app: 'Channels', single: true, run: () => readNewRatings() });

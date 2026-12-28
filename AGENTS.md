@@ -127,6 +127,7 @@ here is not named below: add its line, or move it to `apps/` under its app's id.
 - `copies.js` a locked copy of the whole ledger, every night, in the bucket the site keeps its files in: only what came or changed is written, and part of it is read
   back to prove that it opens. A night is kept as long as `@DaysACopyIsKept` says. `tools/restore.js` opens a night and writes it into an empty database.
 - `media.js` photos and videos: checked, stripped, named by their SHA-256, kept in a bucket.
+- `pictures.js` the pictures of entities that other companies serve (`@PicturesFromElsewhere`), copied into that bucket.
 - `sharecard.js` how a site shows itself outside its own pages: what a pasted link says, and the site kept on a phone as an app.
 - `mail.js` who an email is from, and how it says it can be stopped.
 - `reach.js` who may still be written to, and what became of what was sent: emails stopped with one press, addresses that bounced or reported one as spam, phones that answered STOP, sign-in texts that did not arrive. Every email to a member but a sign-in code goes out through `writeTo` in `server.js`, which asks it first.
