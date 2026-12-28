@@ -981,9 +981,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   }
 
   // Where a described connector sends a key: to the hosts whoever connected it was shown as they typed it, and to no other. Said of the connection by whoever gave the key; a host its description names
-  // since is one they have to give the key for again
+  // since is one they have to give the key for again. (`before`: where an app's keys went before that was said at all)
   const hostsSaid = async (run, at, conn) => { const [l] = await mench.links(run, { entity_in: at.connectoraddress, entity_out: conn.id, type: INCLUDE, alone: true }, 'id, value', 'id DESC', 1); return l || null; };
-  const sameHosts = async (at, conn) => { const l = await hostsSaid(q, at, conn), had = new Set(l ? String(l.value).split(' ') : []); return conn.pms.adapter.hosts.every(h => had.has(h)); };
+  const sameHosts = async (at, conn) => { const l = await hostsSaid(q, at, conn), had = new Set(l ? String(l.value).split(' ') : conn.pms.adapter.before || []); return conn.pms.adapter.hosts.every(h => had.has(h)); };
   const sayHosts = async (run, site, me, at, id, pms) => { if (!pms.adapter.hosts || !at.connectoraddress) return; const l = await hostsSaid(run, at, { id }), value = pms.adapter.hosts.join(' '); if (l && l.value === value) return; if (l) await add(run, site, me.id, VOID, { voids: N(l.id) }); await add(run, site, me.id, INCLUDE, { entity_in: at.connectoraddress, entity_out: id, value }); };
 
   // Remove a connection: off the lists, its credentials and token voided. What it imported stays, and so does the entity

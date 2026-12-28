@@ -185,7 +185,8 @@ function on(a) {
       : f.MaxPrice !== undefined && f.BasePrice !== undefined && f.BasePrice > f.MaxPrice ? Sx('SayTheBasePriceIsAboveTheMaximumPrice', "The base price is above the maximum price") : ''
   };
 
-  return { ...a, born: 'PriceLabs', whereOf, open, account, settings, performance: all => performance(all, listing),
+  return { ...a, born: 'PriceLabs', before: module.exports.before, whereOf, open, account, settings, performance: all => performance(all, listing),
     kinds: a.kinds.map(k => (k === its ? { ...k, read: async c => { const all = await c.listings(); return { total: all.length, exact: true, sample: all, weigh: all }; }, pull: async function* (c) { yield await c.mapped(); }, shape: listing } : k)) };
 }
-module.exports = { born: 'PriceLabs', kinds: [{ born: 'Listings' }], on, whereOf, plain, market, nightly };
+// `before`: where the keys of the connections went that were made before that was said on Mench (28 December 2026)
+module.exports = { born: 'PriceLabs', kinds: [{ born: 'Listings' }], before: ['api.pricelabs.co'], on, whereOf, plain, market, nightly };

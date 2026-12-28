@@ -35,22 +35,11 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // a connector described on Mench (apps/3900164.said.js)
-    { handle: 'ConnectorRowOf', name: 'A Row Is About', cover: 'far fa-house', under: [['HowAConnectorWorks', 17]], bio: 'For {an app} that prices the {listings} of a {PMS}: which of them a row is about. Behind it: what the {app} calls the {PMS}, a comma, and what it calls the number the {listing} has there. Nothing new is made of such a row: what it says is written on that {listing}.' },
-    { handle: 'ConnectorAMinute', name: 'Requests a Minute', cover: 'far fa-gauge', under: [['HowAConnectorWorks', 18]], bio: 'How often the {app} is asked. Behind it: how many requests a minute at most.' },
-    { handle: 'RequestsAMinuteToADescribedApp', name: 'Requests a Minute to a Described {App}', cover: 'far fa-hashtag', under: [['HospitalityLimits', 106, '120']], bio: 'How many requests a minute go to {an app} whose {connector} is described on {Mench} and does not say how many it takes.' },
   ],
   /** @type {any[][]} */ links: [
-    // where the keys of the two connections to PriceLabs were given for, before that was said on Mench
-    ['ConnectorAddress', '5582466', undefined, 'api.pricelabs.co', ''], ['ConnectorAddress', '5582476', undefined, 'api.pricelabs.co', ''],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
-    // which of PriceLabs' names fills which field stands in the intent that describes its connector, and nowhere else
-    { intent: 'KnowWhichFieldOfAServiceIsWhich', by: '', was: 'When PriceLabs, GitHub,', now: 'When {GitHub},' },
-    { intent: 'KnowWhichFieldOfAServiceIsWhich', by: '', was: 'a PriceLabs listing has @PMSBasePrice: base\na PriceLabs listing has @PMSMinPrice: min\na PriceLabs listing has @PMSMaxPrice: max\na PriceLabs listing has @PMSCurrency: currency\na PriceLabs listing has @PMSRecommendedBasePrice: recommended_base_price, recommended_base, recommendedBasePrice\na PriceLabs listing has @PMSPriceSync: push_enabled\na PriceLabs listing has @PMSPricesPushedAt: last_date_pushed\na PriceLabs listing has @PMSPricesRefreshedAt: last_refreshed_at\na PriceLabs listing has @PMSPricingGroup: group\na PriceLabs listing has @PMSPricingSubgroup: subgroup\n\n', now: '' },
-    { intent: 'KnowWhichFieldOfAServiceIsWhich', by: '', was: '\n@PriceLabs\n@GitHub', now: '\n@GitHub' },
-    { intent: 'DescribeAConnector', by: '', was: 'and so do our own fields, each with what the app calls it.', now: 'and so do our own fields, each with what the {app} calls it. Several names with a comma between them are tried one after another, and not 0 among them means that a 0 there says nothing.' },
     // the left menu of the site that is called Records now
     // what a left menu is, whose it is and what stands in it (leftmenu.js)
     { handle: 'LeftMenu', was: "The menu at the left of every page: its entries and its buttons, in order. An entry is an app with a view, something to open: a connector, a skill or a loop alone is in no menu. What the link that places one says: nothing, it is in the menu of everyone who can open it; follow, of a member who follows it and of everyone on a site that follows it; no bar, left out of the bar at the bottom of a phone; profile, the member's own profile; button, the big button under the menu (with visitor, the one a visitor sees; with admin, the second one, for every member who may open its app); fold, the control that folds the menu; foot, listed at its foot.",
@@ -76,8 +65,5 @@ module.exports = {
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
-    // PriceLabs, described on Mench (apps/3904545.js stands on it)
-    { key: 'ReadThePricesOfPriceLabs', by: '', after: 'DescribeAConnector', title: 'Read what {PriceLabs} works out for each {listing}', refs: ['PMSImporter'],
-      words: '{PriceLabs} works out what each night of {a listing} costs. What it holds of each {listing} is read once an hour, and written on the {listing} that your {PMS} brought in: its base, lowest and highest price, the base it recommends, whether it sends its prices to the {PMS}, and when it last did.\n\n@@ConnectorSpeaksTo @@PriceLabs\n@@ConnectorAddress https://api.pricelabs.co\n@@ConnectorKey X-API-Key: {{@@PMSAPIKey}}\n@@ConnectorAMinute 60\n@@ConnectorList @@Listings /v1/listings\n@@ConnectorRows listings\n@@ConnectorRowOf pms, id\n@@ConnectorRowName name\n@@ConnectorEvery 60\n@@PMSBasePrice base, not 0, not -1\n@@PMSMinPrice min, not 0, not -1\n@@PMSMaxPrice max, not 0, not -1\n@@PMSCurrency currency\n@@PMSRecommendedBasePrice recommended_base_price, recommended_base, recommendedBasePrice, not 0, not -1\n@@PMSPriceSync push_enabled\n@@PMSPricesPushedAt last_date_pushed\n@@PMSPricingGroup group\n@@PMSPricingSubgroup subgroup\n@@ConnectorStep Open Account Settings, then API Details\n@@ConnectorStep Press Get {PriceLabs} API Key, and copy it. Connect your {PMS} first: prices are read onto the {listings} it brought in.' },
   ]
 };
