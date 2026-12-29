@@ -70,6 +70,7 @@
   const privBtn = (attr, on, why) => '<button type="button" class="ins priv" ' + attr + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(why || lockSay(on)) + '" title="' + esc(why || lockSay(on)) + '">' + icon(on ? 'lock' : 'unlock') + '</button>';
   // One field of a task, in the list and in its window alike: a press on it opens what changes it (a list of
   // spaces, the people on it, a calendar). Whoever may not change the task sees the same thing, without the press.
+  // When it may start is changed in the window alone: the list says it, and the date to set there is the day it is due.
   const T_FIELD = { space: () => W('workspace'), people: () => Tx('SayPeople', "People"), start: () => W('StartAfter'), due: () => W('DueDate') };
   function fieldCell(t, what, late, wide) {
     const inner = what === 'space' ? (t.space ? wsIcon(t.space) + '<span>' + esc(t.space.name) + '</span>' : '')
@@ -81,16 +82,24 @@
     const blank = what === 'due' ? (icon('calendar-star') || icon('calendar') || '+') + (wide ? '<span>' + Hx('SaySetADate', "Set a date") + '</span>' : '')
       : (icon('plus') || '+') + (wide ? '<span>' + (what === 'space' ? Hx('SayChooseOne', "Choose one") : what === 'people' ? Hx('SayAddPeople', "Add people") : Hx('SaySetADate', "Set a date")) + '</span>' : '<span class="tlab">' + esc(T_FIELD[what]()) + '</span>');
     // who it is given to is changed by the people it is given to (its creator, while that is nobody); its dates and space by them and its creator
-    return (what === 'people' ? t.give : t.set) ? '<button type="button" class="' + cls + '" data-tfield="' + what + '" data-task="' + esc(t.hashtag) + '" aria-haspopup="dialog" aria-expanded="false" aria-label="' + esc(Tx('SayChange1r2d', "{}: change", (T_FIELD[what]()))) + '" title="' + esc(T_FIELD[what]()) + '">' + (inner || blank) + '</button>'
+    return (what === 'people' ? t.give : t.set && (what !== 'start' || wide)) ? '<button type="button" class="' + cls + '" data-tfield="' + what + '" data-task="' + esc(t.hashtag) + '" aria-haspopup="dialog" aria-expanded="false" aria-label="' + esc(Tx('SayChange1r2d', "{}: change", (T_FIELD[what]()))) + '" title="' + esc(T_FIELD[what]()) + '">' + (inner || blank) + '</button>'
       : '<span class="' + cls + '">' + inner + '</span>';
   }
+  // The box at the top keeps the tasks whose row holds every word typed. Every task of the list is on the page, and what does not hold them is only out of sight: so whatever was drawn meanwhile, all of
+  // them are back the moment the box is cleared
   let taskFind = ''; const taskShut = new Set();
-  const taskFits = html => { const q = taskFind.trim().toLowerCase(); return !q || q.split(/\s+/).every(w => html.replace(/<[^>]*>/g, ' ').toLowerCase().includes(w)); };
-  document.addEventListener('input', e => {
-    if (e.target.id !== 'tfind') return;
-    taskFind = e.target.value; const q = taskFind.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    document.querySelectorAll('.tgroup').forEach(g => { let n = 0; g.querySelectorAll('.tlist > li').forEach(li => { const ok = q.every(w => li.textContent.toLowerCase().includes(w)); li.hidden = !ok; if (ok) n++; }); g.hidden = !n; const c = g.querySelector('h2 span'); if (c) c.textContent = n; });
-  });
+  function taskSift() {
+    const words = taskFind.trim().toLowerCase().split(/\s+/).filter(Boolean), no = document.querySelector('.tmain [data-tnone]'); let all = 0;
+    for (const g of document.querySelectorAll('.tmain .tgroup')) {
+      let k = 0;
+      for (const li of g.querySelectorAll('.tlist > li')) { const says = words.length ? li.textContent.toLowerCase() : '', on = words.every(w => says.includes(w)); if (li.hidden === on) li.hidden = !on; if (on) k++; }
+      g.hidden = !k; g.querySelector('h2 button span').textContent = k; all += k;
+    }
+    if (no) no.hidden = !!all;
+    massGroups();
+  }
+  // (sifts: from the first word on, only the rows in sight are laid out as they come and go, so the box answers at once over hundreds of them. A list that is drawn again is laid out whole, and stays where it was scrolled to)
+  document.addEventListener('input', e => { if (e.target.id !== 'tfind') return; taskFind = e.target.value; e.target.closest('.tmain').classList.add('sifts'); taskSift(); });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-tgroup]'); if (!b) return;
     const key = b.dataset.tgroup, shut = !taskShut.has(key); if (shut) taskShut.add(key); else taskShut.delete(key);
@@ -112,10 +121,10 @@
       + '<span class="tp">' + fieldCell(t, 'people') + '</span>'
       // the second line in columns of one width on every row: the status, the due date, then the time where there is any,
       // and last the space. A task that is not to be started before a day says that day first, before when it is due:
-      // the two dates read in the order they come
+      // the two dates read in the order they come, and only the day it is due is changed here
       + '<div class="tinfo">'
       + '<span class="ts">' + stateBtn(t, t.hashtag) + '</span>'
-      + (t.start ? '<span class="tsa" title="' + esc(T_FIELD.start()) + '"><span class="tkey">' + pic('StartAfter', 'clock') + '</span>' + fieldCell(t, 'start') + '</span>' : t.set ? '<span class="tsa">' + fieldCell(t, 'start') + '</span>' : '')
+      + (t.start ? '<span class="tsa" title="' + esc(T_FIELD.start()) + '"><span class="tkey">' + pic('StartAfter', 'clock') + '</span>' + fieldCell(t, 'start') + '</span>' : '')
       + '<span class="td" title="' + esc(T_FIELD.due()) + '">' + (t.due || t.set ? (t.due ? '<span class="tkey">' + pic('DueDate', 'calendar') + '</span>' : '') + fieldCell(t, 'due', late) : '') + '</span>'
       + (t.tracked ? '<span class="tti">' + timeChip(t) + '</span>' : '')
       + (t.space || t.set ? '<span class="tw">' + fieldCell(t, 'space') + '</span>' : '')
@@ -207,10 +216,9 @@
     const mine = r.tasks.find(t => t.tracked && t.tracked.mine);
     const now = mine ? '<div class="tnow" role="status"><i class="tdot"></i><span>' + Hx('SayYourClockIsRunningOn', "Your clock is running on") + ' <a href="' + esc(taskHref(mine.hashtag)) + '" data-topen="' + esc(mine.hashtag) + '">' + esc(mine.title || '#' + mine.hashtag) + '</a></span>'
       + '<span class="ttime live tmine" data-tclock data-base="0" data-since="' + esc(mine.tracked.mine) + '"><b>' + clockOf(spentNow(0, [mine.tracked.mine])) + '</b></span>' + stateBtn(mine, mine.hashtag) + '</div>' : '';
-    // Each group opens and closes at its heading, and stays as it was left while the page is open; the box at the top
-    // keeps only the tasks whose row holds what is typed.
+    // Each group opens and closes at its heading, and stays as it was left while the page is open; what the box at the top keeps is seen to once they are on the page (taskSift)
     const section = (key, label, list) => {
-      const rows = list.map(taskRow).filter(taskFits); if (!rows.length) return '';
+      const rows = list.map(taskRow); if (!rows.length) return '';
       const shut = taskShut.has(key);
       return '<section class="tgroup g-' + key + (shut ? ' shut' : '') + '" aria-labelledby="tg-' + key + '"><h2 id="tg-' + key + '">'
         // the check of a group chooses every task in it, in every view (apps/3897375.page.mass.js)
@@ -226,7 +234,7 @@
       : shelf ? empty(Tx('SayNothingArchived', "Nothing archived"), Tx('SayATaskOrASpacePutAwayShowsHereAndCanBeBrought6n48', "{A task} or {a space} put away shows here, and can be brought back.")) : closed ? empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayATaskShowsHereOnceItIsSetToFinishedOrCancell45sr', "{A task} shows here once it is set to {Finished} or {Cancelled}, the latest first."))
       : all.length ? empty(Tx('SayNothingLeftToDo', "Nothing left to do"), Tx('SayEveryTaskHereIsDoneTheyAreUnder1y8u', "Every {task} here is done: {}. They are under {}.", doneStates().map(W).join(', '), W('CompletedTasks')))
       : empty(cur ? Tx('SayNoTasksInYet9ood', "No {tasks} in {} yet", cur.name) : Tx('SayNoTasksYet', "No {tasks} yet"), Tx('SayWriteOneAboveATaskIsAnIntentThatReferencesIt2dqt', "Write one above. {A task} is {an intent} that references @{}: it is listed here when you wrote it, when it names you, or when it is in one of your {spaces}.", H('todo')));
-    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + (shown.length ? finder : '') + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + (groups || '<p class="hint pad">' + Hx('SayNoTaskHereHoldsThat2vip', "No {task} here holds that.") + '</p>') : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest {tasks} are shown.") + '</p>' : '') + '<div class="tmass" id="tmass" hidden></div></div></div>';
+    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + (shown.length ? finder : '') + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + groups + '<p class="hint pad" data-tnone hidden>' + Hx('SayNoTaskHereHoldsThat2vip', "No {task} here holds that.") + '</p>' : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest {tasks} are shown.") + '</p>' : '') + '<div class="tmass" id="tmass" hidden></div></div></div>';
   }
   async function tasksView(arg) {
     if (!ME) return signInFirst();
@@ -243,7 +251,7 @@
     tk.data = r; ws.sel.clear(); if (!wsSeen || !ws.busy) spacesTake(t, wsSeen ? n0 : ws.n); tasksTree();
     const side = sideKeep();
     ready = () => {
-      side(); massSync();
+      side(); taskSift(); massSync();
       if (open) { if (!tk.noOpen) taskOpen(open); } else if ($('tdlg') && $('tdlg').open) $('tdlg').close();
       const ta = $('tadd'); addHere();
       if (ta) { ta.value = tk.add.text; taskAddSync(true); if (tk.focusAdd) { if (tk.focusAdd !== true) taskAddSet({ due: tk.focusAdd }); ta.focus(); tk.focusAdd = false; } }

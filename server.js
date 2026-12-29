@@ -2396,7 +2396,7 @@ const widgetRows = {
   upcomingevents: async (site, me) => { const today = await zones.today(q, Number(site.id)), to = new Date(Date.parse(today) + 118 * 86400000).toISOString().slice(0, 10);
     const r = await calendar.range(site, me, today, to, 'upcoming', today);
     const next = ((r && r.items) || []).filter(x => x.kind === 'date' && x.intent && x.date >= today).sort((x, y) => (x.date + ' ' + x.time).localeCompare(y.date + ' ' + y.time));
-    return { total: next.length, rows: next.slice(0, 8).map(x => ({ href: '/' + x.intent.hashtag, title: x.intent.title || '#' + x.intent.hashtag, sub: x.date + (x.time ? ' ' + x.time : '') + (x.field && x.field.name ? ' · ' + x.field.name : '') })) }; },
+    return { total: next.length, rows: next.slice(0, 8).map(x => ({ href: '/' + x.intent.hashtag, title: x.intent.title || '#' + x.intent.hashtag, sub: x.date + (x.time ? ' ' + x.time : '') + (x.until ? ' – ' + x.until : '') + (x.field && x.field.name ? ' · ' + x.field.name : '') })) }; },
   // what the answers this member's keys paid for cost today and this month, by the site's clock
   aispend: async (site, me, href) => { const zone = (await zones.now(q)).of(Number(site.id)), today = zones.dayIn(zone), day = new Date(zones.startOf(today, zone)), month = new Date(zones.startOf(today.slice(0, 8) + '01', zone));
     const [d, m] = await Promise.all([ai.spent(me, { from: day.toISOString() }), ai.spent(me, { from: month.toISOString() })]);

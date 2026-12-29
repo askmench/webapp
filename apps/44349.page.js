@@ -1,7 +1,7 @@
   /* ---------- Calendar (@calendar), an app by itself and a tab of Tasks ----------
      By itself, every date that bears on the member: the dates on the links of their intents and of the intents that name them, the events of a calendar they connected, and the days they
      wrote intents. In Tasks, and by itself where they choose so (?only=tasks), their own open tasks alone: the ones Tasks lists as theirs to do, by when they are due and when they may
-     start, the ones overdue in red. A day opens its list. */
+     start, the ones overdue in red. A day opens its list. What has a start and an end within a day (a task that is due hours after it may start, an event) is one block over its hours. */
   const pad = n => String(n).padStart(2, '0'), ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   views.calendar = async () => {
     if (!ME) return signInFirst();
@@ -33,17 +33,23 @@
     for (const v of byDay.values()) v.dates.sort((a, b) => (a.time || '').localeCompare(b.time || '') || (a.over - b.over));
     const pick = view === 'month' ? (/^\d{4}-\d{2}-\d{2}$/.test(sp.get('d') || '') ? sp.get('d') : focus) : focus;
     const at = (o = {}) => { const v = o.v || view, k = o.of || of, s = o.show || (k === of ? show : 'upcoming'); return appOn('calendar', '', { only: alone && k !== 'all' ? k : '', v: v !== set.opens || o.v ? v : '', d: o.d || focus, show: k === 'all' && s !== 'upcoming' ? s : '' }); };
-    const clock = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return set.hour12 ? ((h % 12) || 12) + (m ? ':' + pad(m) : '') + (h < 12 ? ' am' : ' pm') : pad(h) + ':' + pad(m); };
+    const clock = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return set.hour12 ? ((h % 12) || 12) + (m ? ':' + pad(m) : '') + (h < 12 ? '\u00a0am' : '\u00a0pm') : pad(h) + ':' + pad(m); };
     const hourName = h => set.hour12 ? ((h % 12) || 12) + (h < 12 ? ' am' : ' pm') : pad(h) + ':00';
     const hrefOf = p => p.task ? appOn('tasks', p.hashtag) : '/' + p.hashtag;
     const named = p => p.closed ? '#' + esc(p.hashtag) : esc(p.title || '#' + p.hashtag);
     const dim = x => only ? (x.over ? ' late' : '') : aside(x) ? ' gone' : '', evOf = x => x.event || x.intent.task ? ' data-cal' + (x.event ? 'ev' : 'task') + '="' + esc(x.intent.hashtag) + '"' : '', kindOf = x => x.intent.task ? ' task' : x.event ? ' ev' : '';      // (a task opens in its window over the calendar, and so does an event of a connected calendar: apps/44349.page.events.js)
-    const span = x => clock(x.time) + (x.until ? ' – ' + clock(x.until) : '');
-    const chip = (x, timed) => '<a class="cchip' + kindOf(x) + dim(x) + '"' + evOf(x) + ' href="' + esc(hrefOf(x.intent)) + '" title="' + esc(x.field.name + ': ' + (x.intent.title || '#' + x.intent.hashtag) + (only ? (x.over ? ' (' + Tx('SayOverdue1zr5', "overdue") + ')' : '') : aside(x) ? ' (' + (x.over ? Tx('SayOver7lys', "over") : Tx('SayStillToCome4inn', "still to come")) + ')' : '')) + '">' + (x.time && !timed ? '<b>' + esc(clock(x.time)) + '</b>' : '') + named(x.intent) + '</a>';
+    // its hours: as a clock says them, from one to the other (the whole of it, though midnight lies between), and as short as the list of tasks does, "11a–4p"
+    const hoursOf = x => x.starts ? [x.starts, x.ends].map(v => v.slice(11)) : [x.time, x.until], span = x => { const [a, z] = hoursOf(x); return clock(a) + (z ? ' – ' + clock(z) : ''); };
+    const brief = t => { const [h, m] = t.split(':').map(Number); return (set.hour12 ? (h % 12) || 12 : h) + (m ? ':' + pad(m) : '') + (set.hour12 ? (h < 12 ? 'a' : 'p') : ''); }, inBrief = x => hoursOf(x).map(brief).join('–');
+    const says = x => esc((x.starts ? W('StartAfter') + ': ' + whenSays(whenOf(x.starts)) + '\n' + W('DueDate') + ': ' + whenSays(whenOf(x.ends)) + '\n' : x.field.name + ': ') + (x.intent.title || '#' + x.intent.hashtag) + (only ? (x.over ? ' (' + Tx('SayOverdue1zr5', "overdue") + ')' : '') : aside(x) ? ' (' + (x.over ? Tx('SayOver7lys', "over") : Tx('SayStillToCome4inn', "still to come")) + ')' : ''));
+    const link = x => evOf(x) + ' href="' + esc(hrefOf(x.intent)) + '" title="' + says(x) + '"', begins = x => x.intent.task && low(x.field.handle) === low(H('StartAfter')) ? pic('StartAfter', 'clock') : '';      // (a task that is due on another day, or on none: its start wears the mark it has in the list)
+    const chip = (x, timed) => '<a class="cchip' + kindOf(x) + dim(x) + '"' + link(x) + '>' + (x.time && !timed ? '<b>' + esc(x.until ? inBrief(x) : clock(x.time)) + '</b>' : '') + begins(x) + named(x.intent) + '</a>';
     const weekend = d => d.getDay() === 0 || d.getDay() === 6;
     const isoWeek = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const k = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - k); const y = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y) / 86400000 + 1) / 7); };
     const days = Array.from({ length: count }, (_, i) => dayAt(shift(from, i))).filter(d => set.weekends || view === 'day' || !weekend(d));
     const cols = view === 'day' ? 1 : set.weekends ? 7 : 5;
+    // where a box of the week or the day stands: the rows of its grid are quarters of an hour (calBoxes), under the days and what lasts a whole day; and beside which others
+    const spot = (a, z, c, b, more = '') => ' style="grid-area:' + (3 + a) + '/' + (2 + c) + '/' + (3 + z) + (b && b.of > 1 ? ';--k:' + b.lane + ';--of:' + b.of + ';--w:' + b.wide : '') + more + '"';
     let title, body;
     if (view === 'month') {
       title = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
@@ -65,13 +71,21 @@
       title = view === 'day' ? d0.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
         : d0.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d0.getFullYear() === dN.getFullYear() ? {} : { year: 'numeric' }) }) + ' – '
           + (d0.getMonth() === dN.getMonth() ? dN.getDate() + ', ' + dN.getFullYear() : dN.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }));
-      const start = set.dayFrom, hours = Array.from({ length: 24 - start }, (_, i) => start + i), hourOf = x => Math.max(start, Number((x.time || '0').slice(0, 2)) || 0);
+      const start = set.dayFrom, hours = Array.from({ length: 24 - start }, (_, i) => start + i);
       const head = '<div class="ctcorner"></div>' + days.map(d => { const key = ymd(d); return '<a class="cthead' + (key === today ? ' today' : '') + '" data-keep href="' + esc(at({ v: 'day', d: key })) + '"><small>' + esc(d.toLocaleDateString(undefined, { weekday: 'short' })) + '</small><b>' + d.getDate() + '</b></a>'; }).join('');
       const allDay = '<div class="cthour">' + Hx('SayAllDay', "All day") + '</div>' + days.map(d => { const v = byDay.get(ymd(d)) || { dates: [], posted: [] };
         return '<div class="ctcell callday">' + v.dates.filter(x => !x.time).map(x => chip(x)).join('') + (v.posted.length ? '<span class="cposted' + dim({ over: true }) + '">' + Hx('SayWritten2opw', "{} written", v.posted.length) + '</span>' : '') + '</div>'; }).join('');
-      const rows = hours.map(h => '<div class="cthour">' + esc(hourName(h)) + '</div>' + days.map(d => { const v = byDay.get(ymd(d)) || { dates: [] }, here = v.dates.filter(x => x.time && hourOf(x) === h);
-        return '<div class="ctcell' + (ymd(d) === today && new Date().getHours() === h ? ' now" data-calnow="' + h + '" style="--at:' + calAt() : '') + '">' + here.map(x => view === 'day' ? calLine(x) : chip(x)).join('') + '</div>'; }).join('')).join('');
+      const boxes = days.map(d => calBoxes((byDay.get(ymd(d)) || { dates: [] }).dates, start, x => kindOf(x) + dim(x)));
+      const rows = hours.map((h, i) => '<div class="cthour"' + spot(i * 4, i * 4 + 4, -1) + '>' + esc(hourName(h)) + '</div>' + days.map((d, c) => { const b = boxes[c].find(b => b.hour === h), now = ymd(d) === today && new Date().getHours() === h;
+        return '<div class="ctcell' + (now ? ' now" data-calnow="' + h : '') + '"' + spot(i * 4, i * 4 + 4, c, b, now ? ';--at:' + calAt() : '') + '>' + (b ? b.items.map(x => view === 'day' ? calLine(x) : chip(x)).join('') : '') + '</div>'; }).join('')
+        + boxes.map((bs, c) => bs.filter(b => b.hour === undefined && Math.floor(b.a / 4) === i).map(b => calBlock(b, c)).join('')).join('')).join('');
       body = '<div class="ctgrid' + (view === 'day' ? ' cdayv' : '') + '" role="grid" aria-label="' + esc(title) + '" style="--cols:' + days.length + '">' + head + allDay + rows + '</div>';
+    }
+    // one block over its hours: of one task or event, the whole of it to be pressed; of several with the very same hours, a line for each, and their number, which leads to the day
+    function calBlock(b, c) {
+      const x = b.items[0], many = b.items.length > 1, lines = Math.floor(((b.z - b.a) * 11 - 6) / 16) - 1, where = spot(b.a, b.z, c, b, lines > 0 ? ';--l:' + lines : ''), is = 'cblock' + kindOf(x) + dim(x), hrs = esc(b.wide < b.of && (view !== 'day' || innerWidth < 700) ? inBrief(x) : span(x));      // (lines: how many of its title there is room for, under its hours)
+      return !many ? '<a class="' + is + (lines > 0 ? '' : ' low') + '"' + where + link(x) + '><b>' + hrs + '</b><span>' + named(x.intent) + '</span></a>'
+        : '<div class="' + is + ' many"' + where + '><a class="cbh" data-keep href="' + esc(at({ v: 'day', d: ymd(days[c]) })) + '"><b>' + hrs + '</b> <i>' + n(b.items.length) + '</i></a>' + b.items.map(x => chip(x, true)).join('') + '</div>';
     }
     function calLine(x) {
       return '<a class="cline' + kindOf(x) + dim(x) + '"' + evOf(x) + ' href="' + esc(hrefOf(x.intent)) + '"><b>' + esc(span(x)) + '</b><span>' + named(x.intent) + '</span><small>' + esc(x.field.name) + '</small></a>';
@@ -96,6 +110,23 @@
     cal.connected = !!r.connected;
     return (alone ? appHead('calendar', does) + '<div class="tabbar2">' + kinds + sum + '</div>' : appHead('calendar', sum + does)) + (cal.open ? calSettings() : '') + '<div class="cbar"><h2 class="ctitle">' + esc(title) + '</h2><span class="cstep">' + go$(step(-1), Hx('SayEarlier', "Earlier"), 'chevron-left') + '<a class="btn line small" data-keep href="' + esc(at({ d: today })) + '">' + Hx('SayToday', "Today") + '</a>' + go$(step(1), Hx('SayLater', "Later"), 'chevron-right') + '</span>' + views_ + '</div>' + body;
   };
+  // What has an hour, of one day, as boxes on a grid whose rows are quarters of an hour from the hour `first` on. What has a start and an end is a box over its hours (`same` says what else has to be alike for
+  // two of the very same hours to share it); what has one hour alone is in the box of that hour. a and z: the rows it begins and ends at, two of them at the least. Boxes at the same time stand side by side:
+  // `lane` of `of`, and as `wide` as many of those lanes as are free beside it
+  function calBoxes(list, first, same) {
+    const rows = (24 - first) * 4, by = new Map(), mins = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)), row = m => (m - first * 60) / 15;
+    for (const x of list) {
+      if (!x.time) continue;
+      const hour = x.until ? undefined : Math.max(first, Number(x.time.slice(0, 2))), key = x.until ? (x.starts || x.time) + '–' + (x.ends || x.until) + same(x) : hour, z = Math.min(rows, Math.max(2, Math.ceil(row(x.until ? mins(x.until) : hour * 60 + 60))));
+      if (!by.has(key)) by.set(key, { hour, z, a: Math.max(0, Math.min(z - 2, Math.floor(row(x.until ? mins(x.time) : hour * 60)))), items: [] });
+      by.get(key).items.push(x);
+    }
+    const all = [...by.values()].sort((p, q) => p.a - q.a || q.z - p.z); let beside = [], end = 0;
+    const shut = () => { const of = 1 + Math.max(...beside.map(b => b.lane)); for (const b of beside) { b.of = of; b.wide = 1; while (b.lane + b.wide < of && !beside.some(o => o.lane === b.lane + b.wide && o.a < b.z && o.z > b.a)) b.wide++; } beside = []; end = 0; };
+    for (const b of all) { if (beside.length && b.a >= end) shut(); b.lane = 0; while (beside.some(o => o.lane === b.lane && o.z > b.a)) b.lane++; beside.push(b); end = Math.max(end, b.z); }
+    if (beside.length) shut();
+    return all;
+  }
   // The line of now stands where the minute is in the box of its hour, and moves on while the page is open
   const calAt = () => Math.round(new Date().getMinutes() / 0.6);
   setInterval(() => { const b = !document.hidden && document.querySelector('[data-calnow]'); if (!b) return; if (Number(b.dataset.calnow) === new Date().getHours()) b.style.setProperty('--at', calAt()); else if (route()[0] === 'calendar') render(); }, 60000);

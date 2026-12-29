@@ -2925,6 +2925,7 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .tgroup.shut h2 button svg, .tgroup.shut h2 button i { transform: rotate(-90deg); }
 .tgroup.shut h2 button { padding-bottom: 12px; }
 .tgroup[hidden], .tlist[hidden], .tlist > li[hidden] { display: none; }
+.tlist > li { contain-intrinsic-block-size: auto 86px; } .sifts .tlist > li { content-visibility: auto; }      /* (a row out of sight while the box above is searched: as high as it last was) */
 .tmain .trow > .tinfo { flex-wrap: nowrap; gap: 4px 6px; font-size: 12.5px; overflow: hidden; }
 .tmain .trow > .tinfo > span { gap: 3px; }
 .tmain .trow > .tinfo > span.ts { width: var(--tcol-s, 88px); }
@@ -4896,7 +4897,7 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .cmore:hover { color: var(--ink); }
 .ctgrid { display: grid; grid-template-columns: 64px repeat(var(--cols, 7), minmax(0, 1fr)); border-top: 1px solid var(--line); }
 .ctgrid.cdayv { grid-template-columns: 64px minmax(0, 1fr); }
-.ctcorner, .cthead { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line); }
+.ctcorner, .cthead { position: sticky; top: 61px; z-index: 4; background: var(--bg); border-bottom: 1px solid var(--line); }      /* (under the head of the page, as whatever else stays in sight) */
 .cthead { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px; border-left: 1px solid var(--line); }
 .cthead small { color: var(--muted); font-size: 12px; }
 .cthead b { font-size: 18px; min-width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 50%; }
@@ -4905,7 +4906,23 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .cthour { padding: 4px 8px 0 4px; font-size: 11.5px; color: var(--muted); text-align: right; border-bottom: 1px solid var(--line); }
 .ctcell { min-height: 44px; padding: 3px; display: flex; flex-direction: column; gap: 2px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
 .ctcell.callday { min-height: 34px; background: var(--soft); }
-.ctcell.now { position: relative; } .ctcell.now::after { content: ''; position: absolute; left: 0; right: 0; top: calc(var(--at, 0) * 1% - 2px); height: 4px; background: var(--yellow); pointer-events: none; }
+.ctcell.now { position: relative; } .ctcell.now::after { content: ''; position: absolute; z-index: 2; left: 0; right: 0; top: calc(var(--at, 0) * 1% - 2px); height: 4px; background: var(--yellow); pointer-events: none; }      /* over what stands there, and under its words */
+.ctcell.now > *, .cblock > * { position: relative; z-index: 3; }
+/* what has a start and an end is one block over its hours, whose rows are quarters of an hour; what is at the same time stands beside it, from lane --k of --of on, --w of them wide; --l: the lines of its title there is room for */
+.ctgrid { grid-auto-rows: minmax(11px, auto); isolation: isolate; }
+.ctcell[style*="--of"] { padding-left: calc(100% / var(--of) * var(--k) + 3px); padding-right: calc(100% / var(--of) * (var(--of) - var(--k) - var(--w)) + 3px); }
+.cblock { position: relative; display: flex; flex-direction: column; contain: size; width: calc(100% / var(--of, 1) * var(--w, 1) - 4px); min-width: 0; margin: 1px 0 2px calc(100% / var(--of, 1) * var(--k, 0) + 2px); padding: 2px 6px 2px 5px; overflow: hidden; border-left: 3px solid var(--blue); border-radius: 5px; font-size: 12px; line-height: 16px; }
+.cblock::before { content: ''; position: absolute; inset: 0; z-index: 1; background: color-mix(in srgb, var(--blue) 14%, var(--bg)); }
+.cblock.task { border-color: color-mix(in srgb, var(--green) 65%, var(--bg)); } .cblock.task::before { background: color-mix(in srgb, var(--green) 16%, var(--bg)); }
+.cblock.late { border-color: var(--red); color: var(--red); } .cblock.late::before { background: color-mix(in srgb, var(--red) 12%, var(--bg)); }
+.cblock b { overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.cblock > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--l, 1); overflow: hidden; overflow-wrap: anywhere; }
+.cblock.low { flex-direction: row; align-items: center; gap: 5px; padding-block: 0; } .cblock.low > span { display: block; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
+.cblock.many { contain: none; } .cbh { display: flex; justify-content: space-between; gap: 6px; } .cbh i { font-style: normal; color: var(--muted); }
+.cblock.many > .cchip { flex: none; margin-inline: -3px; padding-inline: 3px; background: none; } a.cblock:hover { filter: brightness(.95); } .cblock.many > .cchip:hover { filter: none; background: var(--hover); } .cbh:hover b { text-decoration: underline; }
+.cblock.gone { opacity: .42; filter: grayscale(1); } .cblock.many > .gone { opacity: 1; filter: none; }
+.cdayv .cblock, .cdayv .cblock .cchip { font-size: 14px; line-height: 18px; } .cdayv .cblock { padding-inline: 8px; } .cdayv .cblock .cchip { line-height: 24px; }
+.cchip > :is(svg, i, img) { width: 11px; height: 11px; margin-right: 4px; font-size: 11px; vertical-align: -1px; }
 .cline { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 5px 8px; border-radius: 8px; background: color-mix(in srgb, var(--blue) 12%, transparent); font-size: 14px; }
 .cline.task { background: color-mix(in srgb, var(--green) 14%, transparent); }
 .cline b { font-size: 12.5px; font-weight: 600; }
@@ -4924,9 +4941,12 @@ dialog.chneeddlg .col .btn { gap: 6px; }
   .cwn { padding-top: 4px; font-size: 10px; }
   .ctgrid { grid-template-columns: 40px repeat(var(--cols, 7), minmax(0, 1fr)); }
   .cthead { padding: 4px 0; } .cthead b { font-size: 15px; min-width: 26px; height: 26px; } .cthour { padding: 3px 4px 0 0; font-size: 10px; }
-  .ctgrid:not(.cdayv) .cchip { font-size: 0; height: 6px; padding: 0; border-radius: 3px; } .ctgrid:not(.cdayv) .cposted { display: none; }
+  .ctgrid:not(.cdayv) .cchip { font-size: 0; height: 6px; padding: 0; border-radius: 3px; } .ctgrid:not(.cdayv) .cchip > * { display: none; } .ctgrid:not(.cdayv) .cposted { display: none; }
   .cline { grid-template-columns: auto minmax(0, 1fr); } .cline small { display: none; }
+  .ctgrid:not(.cdayv) .cblock { padding: 0; } .ctgrid:not(.cdayv) .cblock > :not(.cbh), .ctgrid:not(.cdayv) .cbh b { display: none; } .ctgrid:not(.cdayv) .cbh { position: absolute; inset: 0; align-items: center; justify-content: center; font-size: 13px; }      /* (a day is as wide as a finger: a block is pressed whole, and one of several says how many and leads to its day) */
 }
+
+@media (max-width: 690px) { .ctcorner, .cthead { top: 110px; } }
 
 /* a list's next part, loaded by itself as its end comes near: no button, a quiet line */
 button.automore, .automore { display: block; margin: 8px auto 16px; padding: 6px 12px; border: 0; background: none; box-shadow: none; color: var(--muted); font: inherit; font-size: 13px; cursor: default; }
@@ -6705,7 +6725,7 @@ body.folded #memberbtn { width: 50px; }
 :is(.pfls, .pfps, .pfrs:not(.mini), .rnl:not(.rntk, .rnin), .ivl, .mplist, .vlist, .rclist, .drvlist, .lalist, .notes, .gyl) > * { min-width: 0; box-shadow: -1px 0 0 var(--line); } .mplist > .empty { grid-column: 1 / -1; box-shadow: none; }
 /* a task in one line, where the list is wide enough for all of it: whose it is, what it is, then in columns how it stands, when it may begin, when it is due, its project and its time */
 @container (min-width: 900px) {
-  .tmain .tlist .trow { grid-template-columns: 36px 44px minmax(0, 1fr) min(46%, 620px) 30px; grid-template-areas: "c p t i m"; padding-block: 5px; }
+  .tmain .tlist .trow { grid-template-columns: 36px 44px minmax(0, 1fr) min(46%, 620px) 30px; grid-template-areas: "c p t i m"; padding-block: 5px; contain-intrinsic-block-size: auto 46px; }
   .tmain .tlist .trow > :is(.tselw, .tt, .trdots) { align-self: center; margin-top: 0; }
   .tmain .tlist .trow > .tp { margin-left: 0; }
   .tmain .tlist .trow > .tinfo { display: grid; grid-template-columns: 88px 100px 104px minmax(0, 1fr) auto; grid-auto-flow: dense; }

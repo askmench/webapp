@@ -1,5 +1,5 @@
-// Calendar (apps/44349.js): what is still to come and what is over, among everything that bears on a member and among their tasks alone, where MENCH_TEST_PG names a scratch
-// database. Run: node apps/44349.test.js
+// Calendar (apps/44349.js): what is still to come and what is over, among everything that bears on a member and among their tasks alone, and when a start and a due date are one window
+// of time, where MENCH_TEST_PG names a scratch database. Run: node apps/44349.test.js
 // What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path'), { ENTITY, INTENT, MENTION, REPLY, MENTIONS, IDEAS, INCLUDE } = require('../ids');
@@ -31,6 +31,25 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
       assert.deepStrictEqual(await calendar.counts({ id: 1 }, ada, day), { all: 6, upcoming: 3, past: 3 });
       assert.deepStrictEqual(await drawn('all', day, true), ['AStay 01 over', 'AStay 04 over', 'DueSoon 08', 'DueSoon 12', 'DueToday 10', 'MayBegin 20', 'MayHaveBegun 05 over', 'Overdue 09 over']);
       assert.deepStrictEqual(await drawn('upcoming', day), ['DueSoon 08', 'DueSoon 12', 'DueToday 10', 'MayBegin 20']);
+    });
+    // a start and a due date, on days of July: what the calendar is given of them, with the hours of each part
+    const said = async (from, to, only = 'tasks') => (await calendar.range({ id: 1 }, ada, from, to, 'all', day, true, only)).items.filter(x => x.kind === 'date'), short = x => [x.intent.hashtag, x.date.slice(5), x.time, x.until, x.field.name].filter(v => v !== undefined && v !== '').join(' ');
+    const task = async (tag, StartAfter, DueDate) => { await write(tag, { StartAfter, DueDate }); const got = (await said('2026-07-01', '2026-07-31')).filter(x => x.intent.hashtag === tag); return got.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).map(x => short(x).slice(tag.length + 1)); };
+    await test('a task due less than a day after it may start comes once, from its start to when it is due, with a part on each day where midnight lies between', async () => {
+      assert.deepStrictEqual(await task('Clean', '2026-07-03 11:00', '2026-07-03 16:00'), ['07-03 11:00 16:00 StartAfter – DueDate']); assert.deepStrictEqual(await task('Night', '2026-07-05 22:00', '2026-07-06 8:00'), ['07-05 22:00 24:00 StartAfter – DueDate', '07-06 00:00 08:00 StartAfter – DueDate']);
+      assert.deepStrictEqual(await task('UntilMidnight', '2026-07-07 20:00', '2026-07-08 00:00'), ['07-07 20:00 24:00 StartAfter – DueDate']); assert.deepStrictEqual(await task('AlmostADay', '2026-07-09 10:00', '2026-07-10 09:59'), ['07-09 10:00 24:00 StartAfter – DueDate', '07-10 00:00 09:59 StartAfter – DueDate']);
+      const night = (await said('2026-07-06', '2026-07-06')).filter(x => x.intent.hashtag === 'Night'); assert.deepStrictEqual(night.map(x => [x.starts, x.ends]), [['2026-07-05 22:00', '2026-07-06 08:00']], 'read from a day it only ends on, it says the whole of it');
+      assert.strictEqual((await said('2026-07-05', '2026-07-05')).filter(x => x.intent.hashtag === 'Night').length, 1); assert.ok((await said('2026-07-01', '2026-07-31', '')).some(x => short(x) === 'Clean 07-03 11:00 16:00 StartAfter – DueDate'), 'among everything as among the tasks');
+    });
+    await test('a day apart or more, its start and its due date come each on its own day; on one day with an hour missing, only when it is due', async () => {
+      assert.deepStrictEqual(await task('ADay', '2026-07-11 09:00', '2026-07-12 09:00'), ['07-11 09:00 StartAfter', '07-12 09:00 DueDate']); assert.deepStrictEqual(await task('Days', '2026-07-13', '2026-07-15 17:00'), ['07-13 StartAfter', '07-15 17:00 DueDate']);
+      assert.deepStrictEqual(await task('NoHours', '2026-07-16', '2026-07-16'), ['07-16 DueDate']); assert.deepStrictEqual(await task('ByFive', '2026-07-16', '2026-07-16 17:00'), ['07-16 17:00 DueDate']); assert.deepStrictEqual(await task('FromNine', '2026-07-17 09:00', '2026-07-17'), ['07-17 DueDate']);
+      assert.deepStrictEqual(await task('AtOnce', '2026-07-18 09:00', '2026-07-18 09:00'), ['07-18 09:00 DueDate']); assert.deepStrictEqual(await task('Backwards', '2026-07-19 12:00', '2026-07-19 10:00'), ['07-19 10:00 DueDate', '07-19 12:00 StartAfter'], 'a mistake is shown as it stands');
+    });
+    await test('how wide a block may be is a number on Mench', async () => {
+      const numbers = require('../numbers'), was = numbers.use({ now: new Map([['hoursshownasoneblock', 4]]), lost: [], missing: [] });
+      try { assert.deepStrictEqual(await task('FiveHours', '2026-07-21 11:00', '2026-07-21 16:00'), ['07-21 11:00 StartAfter', '07-21 16:00 DueDate']); numbers.use({ now: new Map([['hoursshownasoneblock', 48]]), lost: [], missing: [] });
+        assert.deepStrictEqual(await task('TwoNights', '2026-07-22 20:00', '2026-07-24 08:00'), ['07-22 20:00 24:00 StartAfter – DueDate', '07-23 00:00 24:00 StartAfter – DueDate', '07-24 00:00 08:00 StartAfter – DueDate']); } finally { numbers.use(was); }
     });
   } finally { await pool.end(); }
   console.log(process.exitCode ? 'calendar: some tests failed' : 'calendar: ' + passed + ' tests passed');

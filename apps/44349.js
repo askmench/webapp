@@ -12,6 +12,11 @@
 // start yesterday, still counts. The number beside Calendar in the left menu is the member's upcoming events; the page
 // opens on them alone, with Past and All beside, and says the same number.
 //
+// When a task may start and when it is due are one window of time. With an hour at both ends and less than a day between them
+// (@HoursShownAsOneBlock) it comes once, from its start to when it is due (time, until; and starts, ends: the whole of it, where
+// midnight lies between, a part on each day). On one day without both hours it comes once too, as what is due that day.
+// Further apart, the start and the due date come each on its own day.
+//
 // A range asked for with `mark` holds every event, each saying whether it is over; the page grays what the choice leaves
 // aside. Each setting is an entity under @CalendarSettings and its choices the entities under it (apps/44349.menus.js);
 // a member's choice is a link from the choice to them, written by them, the newest standing. With none, the one the ledger marks as default, or the first.
@@ -19,13 +24,22 @@ const mench = require('../ledger');
 const together = require('../together');
 const { INCLUDE, VOID, MENTION, INCLUDES_ANY, INCLUDES_ALL } = require('../ids');
 const Sx = require('../say');
+const HOURS = require('../numbers')({ block: 'HoursShownAsOneBlock' });
 const { Say } = require('../publish'), given = require('../given'), warns = require('../warns');      // which marks give a task; and from which day past its own one is late, as a rule on the ledger says
 // Beside them stand the events of the calendars a member connected (apps/44349.events.js), counted with the rest.
 module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = async () => null, mineOpen = async () => '', events = null }) => {
   const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()];          // Mention, ;@, :@, and the two that give a task (_@ and +@): the ways an intent names a member
   const DAY = /^\d{4}-\d{2}-\d{2}$/, N = Number;
   const isOpen = at => OPEN.replace('$L', at);
-  const dateOf = v => { const m = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/.exec(String(v || '').trim()); return m ? { date: m[1], time: m[2] || '' } : null; };
+  const dateOf = v => { const m = /^(\d{4}-\d{2}-\d{2})(?:[ T]((?:[01]?\d|2[0-3]):[0-5]\d))?/.exec(String(v || '').trim()); return m ? { date: m[1], time: m[2] ? m[2].padStart(5, '0') : '' } : null; };
+  const next = d => new Date(Date.parse(d + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10), moment = d => d.date + (d.time ? ' ' + d.time : '');
+  // The window of time an intent says, where it says once when it may start and once when it is due: its parts, one for each of its days. None where the day it is due says it all; null where each of the two stands on its own day
+  function windowOf(starts, dues) {
+    const [a, z] = [starts, dues].map(l => l && l.length === 1 ? dateOf(l[0]) : null), at = d => Date.parse(d.date + 'T' + d.time + 'Z'), parts = []; if (!a || !z) return null;
+    const wide = a.time && z.time ? (at(z) - at(a)) / 3600000 : a.date === z.date ? 0 : HOURS.block; if (wide < 0 || wide >= HOURS.block) return null;
+    if (wide) for (let d = a.date; d <= z.date; d = next(d)) { const time = d === a.date ? a.time : '00:00', until = d === z.date ? z.time : '24:00'; if (time < until) parts.push({ date: d, time, until, starts: moment(a), ends: moment(z) }); }
+    return parts;
+  }
 
   const SHOWS = ['upcoming', 'past', 'all'], dayOf = d => DAY.test(d || '') ? d : new Date().toISOString().slice(0, 10);      // the member's own day, as their page says it
   // an intent `p` that bears on the member: theirs, or one that names them and that they may open. Asked of the intents the dated links
@@ -88,17 +102,26 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
     show = SHOWS.includes(show) ? show : 'all'; today = dayOf(today);
     if (!DAY.test(from || '') || !DAY.test(to || '') || from > to) throw new Say(Sx('SayARangeIsTwoDatesTheFirstNotAfterTheSecond3mga', "A range is two dates, the first not after the second"));
     if ((new Date(to) - new Date(from)) / 86400000 > 120) throw new Say(Sx('SayACalendarReadsAtMostFourMonthsAtATime', "{A calendar} reads at most four months at a time"));
-    const { todo = 0, duedate = 0 } = await born.idsOf(q, ['todo', 'DueDate']), own = only ? await mineOpen('p.id', '$1') : '';
-    const plain = await q(`SELECT l.id, l.intent_in, l.value, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in JOIN mench.entities u ON u.id = l.entity_in
+    const { todo = 0, duedate = 0, startafter = 0 } = await born.idsOf(q, ['todo', 'DueDate', 'StartAfter']), own = only ? await mineOpen('p.id', '$1') : '';
+    const plain = await q(`SELECT l.id, l.intent_in, l.value, l.entity_in AS field, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.intents p ON p.id = l.intent_in JOIN mench.entities u ON u.id = l.entity_in
       WHERE ${DATED} AND left(l.value, 10) >= $4 AND left(l.value, 10) <= $5 AND ${BEARS()}${only ? ' AND ' +
       taskOf('l.intent_in', '$6') : ''}${own ? ' AND ' + own : ''}`,
       [me.id, MARKS(), LIMITS, from, to, ...(only ? [todo || 0] : [])]);
-    // each event's last day, read over all its dates and not only those in this range: that is what says whether it is over; of the tasks alone, the day it is due
-    const lastOf = new Map((plain.length ? await q(`SELECT l.intent_in, max(left(l.value, 10)) AS last FROM mench.links l JOIN mench.entities u ON u.id = l.entity_in WHERE l.intent_in = ANY($1::bigint[]) AND ${DATED}${only ? ' AND l.entity_in = $2' : ''} GROUP BY l.intent_in`, [[...new Set(plain.map(r => N(r.intent_in)))], ...(only ? [duedate || 0] : [])]) : []).map(r => [N(r.intent_in), r.last]));
+    // each event's last day, read over all its dates and not only those in this range: that is what says whether it is over; of the tasks alone, the day it is due. And its window of time, whose other end may lie outside the range
+    const whole = plain.length ? await mench.links(q, { with: { u: 'entity_in' }, intent_in: [...new Set(plain.map(r => N(r.intent_in)))], if: DATED, by: 'l.intent_in', given: { due: duedate || 0, start: startafter || 0 } }, `l.intent_in, max(left(l.value, 10))${only ? ' FILTER (WHERE l.entity_in = :due)' : ''} AS last, array_agg(l.value) FILTER (WHERE l.entity_in = :start) AS starts, array_agg(l.value) FILTER (WHERE l.entity_in = :due) AS dues`) : [];
+    const lastOf = new Map(whole.map(r => [N(r.intent_in), r.last])), windows = new Map(whole.map(r => [N(r.intent_in), windowOf(r.starts, r.dues)]));
+    const fields = [...windows.values()].some(w => w && w.length) ? new Map((await mench.entities(q, { id: [startafter, duedate] }, 'id, handle, name, cover')).map(u => [N(u.id), u])) : new Map();
     const ends = only ? warns.lateBefore(today) : today, overOf = r => (lastOf.get(N(r.intent_in)) || today) < ends;
     const keeps = r => mark || show === 'all' || !overOf(r) === (show === 'upcoming');
     const dated = [];
-    for (const r of plain) { const d = dateOf(r.value); if (d && keeps(r)) dated.push({ ...r, ...d, over: overOf(r) }); }
+    const drawn = new Set();      // the windows that are in: each once, whichever of its two ends was read
+    for (const r of plain) {
+      const d = dateOf(r.value), id = N(r.intent_in), field = N(r.field), w = field === startafter || field === duedate ? windows.get(id) : null; if (!d || !keeps(r)) continue;
+      if (!w) dated.push({ ...r, ...d, over: overOf(r) });
+      else if (!w.length) { if (field === duedate) dated.push({ ...r, ...d, over: overOf(r) }); }
+      else if (!drawn.has(id)) { drawn.add(id); const [a, z] = [fields.get(startafter), fields.get(duedate)];
+        for (const p of w) if (p.date >= from && p.date <= to) dated.push({ ...r, ...p, handle: z.handle, name: (a.name || a.handle) + ' – ' + (z.name || z.handle), cover: z.cover || '', over: overOf(r) }); }
+    }
     // the intents they wrote in the range, by the day they were written
     // (an intent that was written is in the past by what it is: not shown among the upcoming)
     // (and none when only tasks are asked for: an intent written on a day is not a task on that day)
@@ -108,7 +131,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
     const tasky = new Set(todo && ids.length ? (await mench.links(q, { intent_in: ids, entity_in: todo, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => N(r.intent_in)) : []);
     const intentOf = id => { const c = cards.get(N(id)); return c ? { hashtag: c.hashtag, title: c.closed ? '' : (c.title || ''), closed: !!c.closed, task: tasky.has(N(id)) || undefined, mine: c.author && c.author.id === me.id } : null; };
     const items = [];
-    for (const r of dated) { const intent = intentOf(r.intent_in); if (intent) items.push({ kind: 'date', date: r.date, time: r.time, field: { handle: r.handle, name: r.name || r.handle, cover: r.cover }, intent, over: r.over }); }
+    for (const r of dated) { const intent = intentOf(r.intent_in); if (intent) items.push({ kind: 'date', date: r.date, time: r.time, ...(r.until ? { until: r.until, starts: r.starts, ends: r.ends } : {}), field: { handle: r.handle, name: r.name || r.handle, cover: r.cover }, intent, over: r.over }); }
     for (const r of wrote) { const intent = intentOf(r.id), at = new Date(r.at); if (intent) items.push({ kind: 'posted', at: at.toISOString(), intent, over: true }); }
     const more = events && !only ? await events.range(me, from, to, today) : { items: [] }; for (const x of more.items) if (mark || show === 'all' || !x.over === (show === 'upcoming')) items.push(x);
     return { from, to, show, today, ...(only ? { only } : {}), counts: await counts(site, me, today, only), items, ...(more.connected ? { connected: more.connected, own: more.own } : {}), ...(mark ? { marked: true, settings: await settings(me) } : {}) };
