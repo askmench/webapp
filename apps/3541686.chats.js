@@ -1,10 +1,10 @@
 // App 3541686 on mench.com: Messages (@Messages).
 // The chats members have with each other and with an AI: intents limited to the same few people, read as conversations.
 'use strict';
-const mench = require('../ledger');
+const mench = require('../ledger'), spaces = require('../spaces');
 const born = require('../born'), mail = require('../mail'), pub = require('../publish'), skills = require('../skills'), { CHOICE, ANSWERS } = require('../readers'), { SAID } = require('../tally');
 const Sx = require('../say');
-const MAY = require('../numbers')({ text: 'CharactersInAMessage', people: 'MembersInAChat' });
+const MAY = require('../numbers')({ text: 'CharactersInAMessage', people: 'MembersInAChat' }), N = Number;
 
 module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf, pool, present, q,
   quiet, reach, social, writeTo }) => {
@@ -14,13 +14,25 @@ module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made,
   // message. Like every intent with a limit, a message is kept to its readers: only its author, the members it names and the site's
   // administrators read its words, and its hashtag is made at random. An AI that a member of the chat asked keeps the chat's
   // limits, so its answer is in the chat too.
+  // Two people who have a space in common write to each other there: beside the two, whoever runs that space reads it, so it is limited to the space too and references
+  // @OnlyWhoRunsTheSpace. That line says who else reads it and names nobody of the chat: `who` are the people, `under` the space.
   // `among`: a question whose answers are the only intents asked about, so that not every message of a member is gathered to tell which of a few are one
   async function messageSql(me, among = '') {
     const versions = await aiVersionIds();
     return { sql: `WITH mine AS (SELECT DISTINCT intent_in AS id FROM mench.links WHERE type = ${NAMED} AND entity_in = $1 AND intent_in IS NOT NULL AND entity_out IS NULL AND intent_out IS NULL${among ? ` AND intent_in IN (${among})` : ''}),
-      sets AS (SELECT m.id, array_agg(DISTINCT x.entity_in ORDER BY x.entity_in) AS who FROM mine m JOIN mench.links x ON x.intent_in = m.id AND x.type = ${NAMED} AND x.entity_in IS NOT NULL AND x.entity_out IS NULL AND x.intent_out IS NULL GROUP BY m.id),
-      msgs AS (SELECT s.id, s.who FROM sets s JOIN mench.intents p ON p.id = s.id WHERE cardinality(s.who) >= 2 AND (p.creator = ANY(s.who) OR p.creator = ANY($2::bigint[]))
-        AND NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = s.id AND o.type = ANY($3::bigint[])) AND NOT ${CHOICE('p')})`, args: [me.id, versions, LIMITS.filter(t => t !== NAMED)] };
+      ${SETS('mine')}, ${MSGS}`, args: [me.id, versions, LIMITS.filter(t => t !== NAMED)] };
+  }
+  // whom each of these intents (`from`, a list of `id`) is limited to with ;@: the people of its chat, and the space whose runners read it beside them; then the messages among them
+  const SETS = from => { const p = spaces.held(), runs = N(p.ids.onlywhorunstheteam) || 0, beside = `x.entity_in = ANY('{${[...p.byId.keys()].join(',')}}'::bigint[]) AND EXISTS (SELECT 1 FROM mench.links r WHERE r.intent_in = m.id AND r.entity_in = ${runs} AND r.entity_out IS NULL AND r.intent_out IS NULL)`;
+    return `sets AS (SELECT m.id, array_agg(DISTINCT x.entity_in ORDER BY x.entity_in) FILTER (WHERE NOT (${beside})) AS who, (array_agg(x.entity_in ORDER BY x.id) FILTER (WHERE ${beside}))[1] AS under FROM ${from} m JOIN mench.links x ON x.intent_in = m.id AND x.type = ${NAMED} AND x.entity_in IS NOT NULL AND x.entity_out IS NULL AND x.intent_out IS NULL GROUP BY m.id)`; };
+  const MSGS = `msgs AS (SELECT s.id, s.who, s.under FROM sets s JOIN mench.intents p ON p.id = s.id WHERE cardinality(s.who) >= 2 AND (p.creator = ANY(s.who) OR p.creator = ANY($2::bigint[]))
+        AND NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.intent_in = s.id AND o.type = ANY($3::bigint[])) AND NOT ${CHOICE('p')})`;
+  /* What two people, or a few, of these spaces wrote to each other for whoever runs one of them to read too (`places`: spaces the member runs): the messages, as `messageSql` gives
+     them, that the member is not in */
+  async function besideSql(me, places) {
+    const runs = N(spaces.held().ids.onlywhorunstheteam) || 0;
+    return { sql: `WITH theirs AS (SELECT DISTINCT r.intent_in AS id FROM mench.links r JOIN mench.links l ON l.intent_in = r.intent_in AND l.type = ${NAMED} AND l.entity_in = ANY($4::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL WHERE r.entity_in = ${runs} AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL),
+      ${SETS('theirs')}, ${MSGS}`, args: [me.id, await aiVersionIds(), LIMITS.filter(t => t !== NAMED), places], if: `under = ANY($4::bigint[]) AND NOT ($1::bigint = ANY(who))` };
   }
   async function messageEntities(ids) {
     return new Map((ids.length ? await mench.entities(q, { id: ids }, 'id, handle, name, cover') : []).map(u => [Number(u.id), { id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '' }]));
@@ -109,7 +121,7 @@ module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made,
     for (const c of need.length ? await present(await q(`SELECT ${CARD} FROM mench.intents p WHERE p.id = ANY($1::bigint[]) AND (p.creator = $2 OR ${OPEN.replace('$L', '$3')} OR ${GRANTED('p', me.id)})`, [need, me.id, LIMITS])) : []) here.set(String(c.id), c);
     for (const l of links) { const c = here.get(String(l.intent_out)); if (c && !c.closed) answers.set(String(l.intent_in), { hashtag: c.hashtag, by: c.author.handle, name: c.author.name || c.author.handle, text: messageText(c).replace(/^[+]#[A-Za-z0-9]+\s*$/gm, '').replace(/\s+/g, ' ').trim().slice(0, 140) || ((c.files || []).length ? Sx('SayAPhotoOrAVideo', "A photo or a video") : '') }); }
     const own = kind === 'ai' ? await ofItself() : null, said = new Map(own ? cards.filter(c => c.author.id !== me.id).map(c => [c.id, apart(own, c.text)]) : []);
-    return cards.map(c => ({ id: Number(c.id), hashtag: c.hashtag, time: c.time, by: c.author, title: c.title, text: said.has(c.id) ? said.get(c.id).text : c.text, how: (said.get(c.id) || {}).how, known: c.known, files: c.files, closed: c.closed, mine: c.author.id === me.id || undefined, task: tasky.has(String(c.id)) || undefined,
+    return cards.map(c => ({ id: Number(c.id), hashtag: c.hashtag, time: c.time, by: c.author, title: c.title, text: unmarked(said.has(c.id) ? said.get(c.id).text : c.text), how: (said.get(c.id) || {}).how, known: c.known, files: c.files, closed: c.closed, mine: c.author.id === me.id || undefined, task: tasky.has(String(c.id)) || undefined,
       reactions: reacts.get(String(c.id)), answers: answers.get(String(c.id)), asked: kind === 'ai' ? c.asked : undefined, public: open.get(String(c.id)) || undefined }));
   }
   /** Did the member connect this AI model, with a key of their own? @param {any} me @param {number} app */
@@ -130,19 +142,24 @@ module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made,
     const words = pub.clean(String(body.text || '')).replace(/\s+$/, '');
     if (!words.trim() && !files.length) throw new pub.Say(Sx('SayWriteSomethingOrAddAPhotoOrAVideo61uw', "Write something, or add a photo or a video"));
     if (words.length > MAY.text) throw new pub.Say(Sx('SayThatIsTooLongForOneMessageCharactersAtMost68xa', "That is too long for one {message}: {} characters at most", MAY.text.toLocaleString('en-US')));
-    const members = [me.handle, ...found.filter(f => Number(f.id) !== me.id).map(f => f.handle)];
+    // in the group of a space it is for its people, and not for who signed up on its site; between two people of a space whoever runs it reads it too (`space`: which one, where they have several in common)
+    const others = found.filter(f => N(f.id) !== me.id), p = await spaces.now(), group = others.find(f => p.byId.has(N(f.id))), beside = !group && others.length === 1 ? sharedOf(p, me, others[0].id, body.space) : null;
+    if (group && others.length > 1) throw new pub.Say(Sx('SayAMessageIsForPeopleOrForOneSpace7n41', "{A message} is for people, or for one {space}"));
+    if (group && !spaces.groups(p, me.id).includes(N(group.id))) throw new pub.Say(Sx('SayOnlyWhoeverIsInWritesThere8ldf', "Only whoever is in {} writes there", p.byId.get(N(group.id)).name));
+    const members = [me.handle, ...others.map(f => f.handle), ...(beside ? [beside.handle] : [])], stop = group ? p.marks.folk : beside ? p.marks.own : '';
     // an answer to one message of this chat: a +# line naming it, which the chat shows as a quote above the answer
     let answer = '';
     const re = String(body.reply || '').replace(/^#/, '');
     if (/^[A-Za-z0-9]{1,55}$/.test(re)) { const [t] = await mench.intents(q, { named: re, if: `(p.creator = :me OR ${GRANTED('p', me.id)})`, given: { me: me.id } }, 'p.hashtag'); if (t) answer = '+#' + t.hashtag; }
-    const text = [words.trim() ? words : '', ...files.map(h => '@' + h), answer, ...members.map(h => ';@' + h)].filter(Boolean).join('\n');
+    const text = [words.trim() ? words : '', ...files.map(h => '@' + h), answer, ...members.map(h => ';@' + h), stop].filter(Boolean).join('\n');
     await social.guard(me, text);
     const done = await pub.publish(pool, q, { site, me, text, language: 'en', closed: true });
-    const others = found.filter(f => Number(f.id) !== me.id);
-    const { AskTheAIItNames: asks } = await after('WhenAMessageIsSent', { site, me, done, words, files: files.length, to: others.length === 1 ? others[0] : undefined });      // to: a direct message reaches the other member by email too
+    const { AskTheAIItNames: asks } = await after('WhenAMessageIsSent', { site, me, done, words, files: files.length, to: others.length === 1 && !group ? others[0] : undefined });      // to: a direct message reaches the other member by email too
     if (asks) done.asks = asks;      // an AI model it names answers it, as it does an intent
     return done;
   }
+  // The space two people write to each other in: the one named, where they have it in common, otherwise the first they have. Null where they have none
+  const sharedOf = (p, me, who, handle = '') => { const all = spaces.beside(p, me.id, N(who)).map(id => p.byId.get(id)), want = handle ? spaces.find(p, handle) : null; return all.find(t => t === want) || all[0] || null; };
   // A direct message, sent on to the member it is for (one who may not be written to is refused before this, when either has
   // muted or blocked the other). The words leave the ledger here: an email is read wherever the member reads their mail.
   async function emailMessage(site, by, to, words, files) {
@@ -151,8 +168,10 @@ module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made,
     console.log('[message] member ' + to.id + (no ? ' was not sent the message by email: ' + reach.WHY[no] : ' was sent the message by email'));
   }
   // A message's words as its chat shows them: the lines that only say who it is for (;@member) are left out.
-  const messageText = c => String(c.text || '') === '' && !c.title ? '' : [c.title, c.text].filter(x => x !== undefined && x !== null && x !== '').join('\n').split('\n').filter(l => !/^\s*;@[A-Za-z0-9_]+\s*$/.test(l)).join('\n').trim();
+  const messageText = c => String(c.text || '') === '' && !c.title ? '' : unmarked([c.title, c.text].filter(x => x !== undefined && x !== null && x !== '').join('\n')).split('\n').filter(l => !/^\s*;@[A-Za-z0-9_]+\s*$/.test(l)).join('\n').trim();
+  // The same without the line that says how far it goes in a space: @OnlyItsPeople in its group, @OnlyWhoRunsTheSpace between two people
+  const unmarked = text => { const { folk, own } = spaces.held().marks, lines = new Set([folk, own].filter(Boolean).map(l => l.toLowerCase())); return !lines.size ? String(text || '') : String(text || '').split('\n').filter(l => !lines.has(l.trim().toLowerCase())).join('\n'); };
   // The entities that stand for AI versions, whose answers in a chat belong to it
   const aiVersionIds = async () => (await api.aiSets()).flatMap(s => s.ids.slice(1));
-  return { conversations, sendMessage, emailMessage, messageSql, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, aiThreads, aiPairs, aiPairsSql, aiSets, asksNothing };
+  return { conversations, sendMessage, emailMessage, messageSql, besideSql, sharedOf, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, aiThreads, aiPairs, aiPairsSql, aiSets, asksNothing };
 };

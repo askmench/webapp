@@ -13,9 +13,9 @@ module.exports = {
   ActionsThatCount: { _: 'names tips', ...ACTIONS },
   ActionsOnlyShown: { _: 'names tips', ...ACTIONS },
   // whom a conversation of the member's own is with (3541686.own.js), beside the connections in the choice of what the list shows
-  MessagesWith: { _: 'names', people: 'MessagesWithPeople', groups: 'MessagesWithGroups', ai: 'MessagesWithAI', spaces: 'MessagesWithSpaces', apps: 'MessagesWithApps', requests: 'MessageRequests' },
+  MessagesWith: { _: 'names', people: 'MessagesWithPeople', groups: 'MessagesWithGroups', ai: 'MessagesWithAI', spaces: 'MessagesWithSpaces', apps: 'MessagesWithApps', between: 'MessagesBetweenOthers', requests: 'MessageRequests' },
   MessagesOnly: { '': 'MessagesOnlyEverything', msgs: 'MessagesOnlyWords', acts: 'MessagesOnlyActions' },
-  MessagesEvery: { _: 'names', listing: 'MessagesEveryEveryProperty', kind: 'MessagesEveryEveryKind', assignee: 'MessagesEveryAnyoneOrNoOne', source: 'MessagesEveryAllSources' },
+  MessagesEvery: { _: 'names', listing: 'MessagesEveryEveryProperty', kind: 'MessagesEveryEveryKind', assignee: 'MessagesEveryAnyoneOrNoOne', source: 'MessagesEveryAllSources', space: 'MessagesEveryEverySpace' },
   MessagesPicked: { _: 'names', done: 'MessagesPickedMarkAsDone', pending: 'MessagesPickedMarkAsPending', read: 'MessagesPickedMarkAsRead',
     unread: 'MessagesPickedMarkAsUnread', priority: 'MessagesPriority', star: 'MessagesStar', snooze: 'MessagesSnooze' },
   MessagesDid: { _: 'names', read: 'MessagesDidMarkedAsRead', unread: 'MessagesDidMarkedAsUnread', priority: 'MessagesDidFlaggedAsAPriority',

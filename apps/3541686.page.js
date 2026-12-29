@@ -1,10 +1,10 @@
   /* ---------- messages ---------- */
   // The list of conversations, and how it is shown: it stays where it is while a conversation opens beside it, grows as it
-  // is scrolled, and can be filtered by status, date, whom it is with, property and kind, grouped, and picked from many at a
+  // is scrolled, and can be filtered by space, status, date, whom it is with, property and kind, grouped, and picked from many at a
   // time. Arriving at Messages from anywhere else starts it afresh: pending, every conversation, newest first.
   const chatDraft = new Map(), chatState = { key: '', bottom: true, files: [], reply: null, only: '', hold: '',
-    source: '', status: 'pending', date: '', from: '', to: '', kind: '', listing: '', group: '', mark: '', assignee: '', panel: false, pick: false, picked: new Set(), lastPick: '' };      // (only: messages, or actions, alone; hold: the conversation marked unread by hand while it is open, which stays so)
-  const chatAfresh = () => { Object.assign(chatState, { source: '', status: 'pending', date: '', from: '', to: '', kind: '', listing: '', group: '', mark: '', assignee: '', panel: false, pick: false, lastPick: '' }); chatState.picked.clear(); };
+    space: '', source: '', status: 'pending', date: '', from: '', to: '', kind: '', listing: '', group: '', mark: '', assignee: '', panel: false, pick: false, picked: new Set(), lastPick: '' };      // (only: messages, or actions, alone; hold: the conversation marked unread by hand while it is open, which stays so)
+  const chatAfresh = () => { Object.assign(chatState, { space: new URLSearchParams(location.search).get('space') || '', source: '', status: 'pending', date: '', from: '', to: '', kind: '', listing: '', group: '', mark: '', assignee: '', panel: false, pick: false, lastPick: '' }); chatState.picked.clear(); };
   const ymdOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   // the days the date filter covers, in this reader's clock: [from, to], either one '' for no end
   function inRange() {
@@ -13,10 +13,10 @@
   }
   function inboxUrl(before, extra) {
     const [from, to] = inRange();
-    return '/api/inbox?' + new URLSearchParams({ source: chatState.source, state: chatState.status, from, to, kind: chatState.kind, listing: chatState.listing, group: chatState.group, mark: chatState.mark, assignee: chatState.assignee, tz: String(new Date().getTimezoneOffset()), ...(before ? { before } : {}), ...(extra || {}) });
+    return '/api/inbox?' + new URLSearchParams({ space: chatState.space, source: chatState.source, state: chatState.status, from, to, kind: chatState.kind, listing: chatState.listing, group: chatState.group, mark: chatState.mark, assignee: chatState.assignee, tz: String(new Date().getTimezoneOffset()), ...(before ? { before } : {}), ...(extra || {}) });
   }
   const inFilters = () => (chatState.date ? 1 : 0) + (chatState.kind ? 1 : 0) + (chatState.listing ? 1 : 0) + (chatState.assignee ? 1 : 0) + (chatState.mark ? 1 : 0);
-  const inSig = () => JSON.stringify([chatState.source, chatState.status, inRange(), chatState.kind, chatState.listing, chatState.group, chatState.mark, chatState.assignee]);
+  const inSig = () => JSON.stringify([chatState.space, chatState.source, chatState.status, inRange(), chatState.kind, chatState.listing, chatState.group, chatState.mark, chatState.assignee]);
   // What the list holds, kept while Messages is open so that it can grow, be read again in place, and be drawn again with
   // boxes to pick from: every conversation, page by page (`rows`, by its tag, in the order they came).
   const msgSide = { sig: '', rows: new Map(), more: '', groups: [], box: null, main: '', at: '', before: '' };
@@ -35,7 +35,6 @@
   const chatAtEnd = () => { const box = talkBox(); return box ? box.scrollTop + box.clientHeight >= box.scrollHeight - 80 : window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 80; };
   // the page of a conversation, as its column shows it
   const threadOf = key => /^in:/i.test(key) ? inThreadPage(key.slice(3)) : talkPage(key.replace(/^ai:/i, ''));
-  const msgNone = () => '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your {conversations}") + '</b><span class="dim">' + Hx('SayOpenOneToSeeAllThatPassedBetweenYouWhatWasSa7kg3', "Open one to see all that passed between you: what was said, and what was done. A lock beside {a message} or an action says who can read it, and an eye who looked at it and when.") + '</span></div>';
   // A row of the left column: whom the conversation is with, and the newest of it, a message or an action. One with a guest has the picture of the connection it came through and the
   // property it is about. The button at its end says it is done.
   const inRow = (t, src) => { const href = tagHref(t.tag), last = t.last || {}, pick = chatState.pick, on = chatState.picked.has(t.tag), who = t.with || [];
@@ -44,17 +43,18 @@
       + (t.gone ? '<i class="inm" title="' + Hx('SayDeletedInItsApp', "Deleted in its {app}") + '">' + icon('trash') + '</i>' : '') + (t.snoozed ? '<i class="inm" title="' + esc(Tx('SaySnoozedUntil3mhs', "Snoozed until {}", whenSaid(t.snoozed))) + '">' + icon('clock') + '<small>' + esc(whenSaid(t.snoozed)) + '</small></i>' : '')
       + (t.assigned && t.assigned.name ? '<i class="inm who" title="' + esc(Tx('SayAssignedTo0ikz', "Assigned to {}", t.assigned.name)) + '">' + icon('user') + '<small>' + esc(t.assigned.name.split(' ')[0]) + '</small></i>' : '');
     const face = t.own ? '<span class="chatav' + (who.length > 1 ? ' many' : '') + '">' + who.slice(0, 2).map(u => avatar(u)).join('') + '</span>' : '<span class="chatav insrc" title="' + esc(src ? src.name : '') + '">' + coverIcon(src ? src.cover : '', t.kind === 'GuestReviews' ? 'heart' : 'comment') + '</span>';
-    const newest = last.act ? actShort(last.act) : (t.own ? last.way === 'out' ? Hx('SayYou0yqt', "You:") + ' ' : last.who ? esc(last.who) + ': ' : '' : (last.way === 'out' ? icon('arrow-right') + ' ' : '') + (last.who ? esc(last.who) + ': ' : '')) + esc(last.text || (last.files ? Tx('SayAPhotoOrAVideo', "A photo or a video") : ''));
-    return '<li class="inrow' + (pick ? ' picking' : '') + (on ? ' picked' : '') + (t.read === false ? ' unread' : '') + '" data-intag="' + esc(t.tag) + '">' + (pick ? '<label class="inpick"><input type="checkbox" data-inpick="' + esc(t.tag) + '"' + (on ? ' checked' : '') + ' aria-label="' + Hx('SayPick4m0c', "Pick {}", esc(t.title)) + '"></label>' : '')
+    const newest = t.bare ? Hx('SayNothingWrittenYet', "Nothing written yet") : last.act ? actShort(last.act) : (t.own ? last.way === 'out' ? Hx('SayYou0yqt', "You:") + ' ' : last.who ? esc(last.who) + ': ' : '' : (last.way === 'out' ? icon('arrow-right') + ' ' : '') + (last.who ? esc(last.who) + ': ' : '')) + esc(last.text || (last.files ? Tx('SayAPhotoOrAVideo', "A photo or a video") : ''));
+    return '<li class="inrow' + (pick ? ' picking' : '') + (on ? ' picked' : '') + (t.read === false ? ' unread' : '') + '" data-intag="' + esc(t.tag) + '">' + (pick && !t.space ? '<label class="inpick"><input type="checkbox" data-inpick="' + esc(t.tag) + '"' + (on ? ' checked' : '') + ' aria-label="' + Hx('SayPick4m0c', "Pick {}", esc(t.title)) + '"></label>' : '')
       + '<a href="' + esc(href) + '">' + face + '<span class="chatmid"><b>' + esc(t.title) + (t.kind === 'ai' ? ' <i class="aitag">' + Hx('SayAI7ibg', "AI") + '</i>' : '') + '</b><small>' + newest + '</small>'
-      + (t.listing && chatState.group !== 'listing' ? '<i class="inprop">' + esc(t.listing.name) + '</i>' : '') + (marks ? '<span class="inms">' + marks + '</span>' : '') + '</span><span class="dim chatwhen">' + (t.read === false ? '<i class="indot" aria-label="' + esc(Tx('SayUnread', "Unread")) + '"></i>' : '') + (t.time ? ago(t.time) : '') + '</span></a>'
-      + (pick ? '' : t.done && !t.snoozed ? '<button type="button" class="indone on" data-indone="' + esc(t.tag) + '" data-on="0" title="' + Hx('SayMarkAsPending', "Mark as pending") + '" aria-label="' + Hx('SayMarkAsPending', "Mark as pending") + '">' + icon('clock-rotate-left') + '</button>'
+      + (t.listing && chatState.group !== 'listing' ? '<i class="inprop">' + esc(t.listing.name) + '</i>' : '') + (t.space ? '<i class="inprop">' + icon('eye') + ' ' + esc(t.space.name) + '</i>' : '') + (marks ? '<span class="inms">' + marks + '</span>' : '') + '</span><span class="dim chatwhen">' + (t.read === false ? '<i class="indot" aria-label="' + esc(Tx('SayUnread', "Unread")) + '"></i>' : '') + (t.time ? ago(t.time) : '') + '</span></a>'
+      + (pick || t.bare || t.space ? '' : t.done && !t.snoozed ? '<button type="button" class="indone on" data-indone="' + esc(t.tag) + '" data-on="0" title="' + Hx('SayMarkAsPending', "Mark as pending") + '" aria-label="' + Hx('SayMarkAsPending', "Mark as pending") + '">' + icon('clock-rotate-left') + '</button>'
         : '<button type="button" class="indone" data-indone="' + esc(t.tag) + '" data-on="1" title="' + Hx('SayMarkAsDone', "Mark as done") + '" aria-label="' + Hx('SayMarkAsDone', "Mark as done") + '">' + icon('check') + '</button>') + '</li>'; };
   // the button over a thread that says it is done, or pending again
   const inDoneBtn = (tag, isDone) => isDone ? '<button type="button" class="btn small line indoneb" data-indone="' + esc(tag) + '" data-on="0">' + icon('check') + '<span>' + Hx('SayDone', "Done") + '</span><small>' + Hx('SayMarkAsPending', "Mark as pending") + '</small></button>'
     : '<button type="button" class="btn small indoneb" data-indone="' + esc(tag) + '" data-on="1">' + icon('check') + '<span>' + Hx('SayMarkAsDone', "Mark as done") + '</span></button>';
   // what a group of the list is called
   function inGroupName(g, x) {
+    if (g === 'date' && x.key === 'none') return Tx('SayNothingWrittenYet', "Nothing written yet");
     if (g === 'date') { const k = x.key, w = { today: 'MessagesToday', yesterday: 'MessagesYesterday', week: 'MessagesLast7Days', month: 'MessagesLast30Days' }[k];
       if (w) return W(w); const m = /^(\d{4})-(\d\d)$/.exec(k); return m ? new Date(Number(m[1]), Number(m[2]) - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : k; }
     if (g === 'state') return W(x.key === 'done' ? 'MessagesDone' : x.key === 'snoozed' ? 'MessagesSnoozed' : 'MessagesPending');
@@ -75,7 +75,8 @@
       else if (!chatState.group) { msgSide.rows = new Map([...page, ...keep].map(t => [t.tag, t])); if (!keep.length) msgSide.more = box.more; }
     }
     msgSide.groups = box && box.groups ? box.groups : [];
-    if (box && Number.isFinite(box.pending) && chatState.status === 'pending' && !chatState.source && !inFilters()) partNums.talks = box.pending;
+    if (box && Number.isFinite(box.pending) && chatState.status === 'pending' && !chatState.space && !chatState.source && !inFilters()) partNums.talks = box.pending;
+    if (box && chatState.space && !box.space) chatState.space = '';                      // (a space they are not in any more)
     if (!same) chatState.picked.clear();                                                  // what was picked was picked from another list
     msgSide.sig = sig;
   }
@@ -94,7 +95,8 @@
   // the list itself: its rows and its end, or what to do when it is empty
   function sideList() {
     return msgSide.rows.size ? '<ul class="chats">' + sideRows() + '</ul>' + sideEnd()
-      : inFilters() || chatState.source ? empty(Tx('SayNoConversationMatches', "No {conversation} matches"), Tx('SayChangeOrClearTheFiltersAbove0njo', "Change or clear the filters above."))
+      : chatState.space && chatState.status === 'pending' && !inFilters() && !chatState.source ? empty(Tx('SayNothingIsPendingIn8tii', "Nothing is pending in {}", ((msgSide.box || {}).space || {}).name || ''), Tx('SayItsGroupsAndItsPeopleAreAboveShowsEveryConve9fvo', "Its groups and its people are above. {} shows every {conversation} that belongs to it.", W('MessagesAll')))
+      : inFilters() || chatState.source || chatState.space ? empty(Tx('SayNoConversationMatches', "No {conversation} matches"), Tx('SayChangeOrClearTheFiltersAbove0njo', "Change or clear the filters above."))
       : chatState.status === 'done' ? empty(Tx('SayNothingDoneYet', "Nothing done yet"), Tx('SayAConversationYouMarkAsDoneIsKeptHere5fzq', "{A conversation} you mark as done is kept here."))
       : chatState.status === 'snoozed' ? empty(Tx('SayNothingIsSnoozed', "Nothing is snoozed"), Tx('SayAConversationYouSnoozeWaitsHereUntilItsTimeC0ioe', "{A conversation} you snooze waits here until its time comes, or until something new happens in it."))
       : chatState.status === 'all' ? empty(Tx('SayNoMessagesYet', "No {messages} yet"), Tx('SayPressNewMessageNameOnePersonOrSeveralAndWrit374e', "Press New {message}, name one person or several, and write. Only the people you name will read it."))
@@ -103,10 +105,10 @@
   // Above the list: whom the conversations are with, which status, the filters and the grouping, and picking many at once
   function sideTools() {
     const box = msgSide.box || {}, sources = box.sources || [], src = chatState.source, asks = src === '~requests';
-    const asksBar = !box.requests && !asks ? '' : '<button type="button" class="chatasks" data-chatasks aria-pressed="' + asks + '">' + pic('MessageRequests', 'comment') + '<span>' + (asks ? Hx('SayBackToYourMessages', "Back to your {messages}") : esc(W('MessageRequests'))) + '</span>' + (asks ? '' : '<b>' + box.requests + '</b>') + '</button>';
+    const asksBar = (!box.requests || chatState.space) && !asks ? '' : '<button type="button" class="chatasks" data-chatasks aria-pressed="' + asks + '">' + pic('MessageRequests', 'comment') + '<span>' + (asks ? Hx('SayBackToYourMessages', "Back to your {messages}") : esc(W('MessageRequests'))) + '</span>' + (asks ? '' : '<b>' + box.requests + '</b>') + '</button>';
     if (asks) return asksBar;
     const opt = (v, now, label) => '<option value="' + esc(v) + '"' + (v === now ? ' selected' : '') + '>' + label + '</option>';
-    const count = { pending: box.pending || 0, done: box.done || 0, all: (box.pending || 0) + (box.done || 0), snoozed: box.snoozed || 0 }, f = inFilters(), mk = box.marks || {};
+    const count = { pending: box.pending || 0, done: box.done || 0, all: (box.pending || 0) + (box.done || 0) + (box.bare || 0), snoozed: box.snoozed || 0 }, f = inFilters(), mk = box.marks || {};
     const status = '<span class="inst" role="group" aria-label="' + esc(W('MessagesStatus')) + '">' + menuPairs('MessagesStatus').map(([v, name]) => '<button type="button" data-instate="' + v + '" aria-pressed="' + (chatState.status === v) + '" title="' + n(count[v]) + '">' + name + (v !== 'all' && count[v] ? ' <b>' + shortNum(count[v]) + '</b>' : '') + '</button>').join('') + '</span>';
     const [from, to] = [chatState.from, chatState.to], lists = box.listings || [], kinds = box.kinds || [];
     const panel = !chatState.panel ? '' : '<div class="inpanel">'
@@ -128,22 +130,25 @@
           : '<button type="button" class="btn small' + (e.key === 'done' ? '' : ' line') + '" ' + (e.key === 'done' ? 'data-inmark="1"' : e.key === 'pending' ? 'data-inmark="0"' : 'data-inmany="' + e.key + '"') + '>' + coverIcon(e.cover, 'check') + '<span>' + esc(e.name) + '</span></button>').join('')
         + '<button type="button" class="btn line small" data-inunpick>' + Hx('SayClear', "Clear") + '</button>' : '') + '</div>';
     // whom they are with: the kinds of the member's own, then each connection, with how many there are of this status; the one chosen stays
-    const many = x => chatState.status === 'done' || chatState.status === 'snoozed' ? x.done || 0 : chatState.status === 'all' ? (x.pending || 0) + (x.done || 0) : x.pending || 0, called = x => x.handle[0] === '~' ? menuSay('MessagesWith', x.handle.slice(1)) : x.name;
+    const many = x => chatState.status === 'done' || chatState.status === 'snoozed' ? x.done || 0 : chatState.status === 'all' ? (x.pending || 0) + (x.done || 0) + (x.bare || 0) : x.pending || 0, called = x => x.handle[0] === '~' ? menuSay('MessagesWith', x.handle.slice(1)) : x.name;
     const kin = menuChoices('MessagesWith').map(e => sources.find(x => x.handle === '~' + e.key)).filter(Boolean), from$ = [...kin, ...sources.filter(x => !x.kin)].filter(x => many(x) > 0 || x.handle === src);
     const tools = '<div class="intools"><select class="field" data-insrc aria-label="' + Hx('SayShowTheConversationsOf', "Show the {conversations} of") + '">' + opt('', src, esc(menuSay('MessagesEvery', 'source'))) + from$.map(x => opt(x.handle, src, esc(called(x)) + ' (' + n(many(x)) + ')')).join('') + '</select>'
       + '<button type="button" class="btn line small" data-inpanel aria-expanded="' + !!chatState.panel + '">' + icon('filter') + '<span>' + Hx('SayFilters', "Filters") + '</span>' + (f + (chatState.group ? 1 : 0) ? '<b class="inbadge">' + (f + (chatState.group ? 1 : 0)) + '</b>' : '') + '</button>'
       + '<button type="button" class="btn line small" data-inpickmode aria-pressed="' + !!chatState.pick + '" title="' + Hx('SaySelect', "Select") + '" aria-label="' + Hx('SaySelect', "Select") + '">' + icon('square-check') + '</button></div>';
-    return '<div class="inbar">' + status + '</div>'
+    // the space everything under it is of: every one of theirs, each under the one it stands under, with how many conversations it would show
+    const spaces = box.spaces || [], space = !spaces.length ? '' : '<label class="inspace' + (chatState.space ? ' on' : '') + '">' + pic('Workspaces', 'users-rectangle') + '<select class="field" data-inspace aria-label="' + Hx('SayShowTheConversationsOfASpace', "Show the {conversations} of {a space}") + '">' + opt('', chatState.space, esc(menuSay('MessagesEvery', 'space')))
+      + spaces.map(t => opt(t.handle, chatState.space, '\u2003'.repeat(t.depth) + esc(t.name) + (t.count ? ' (' + n(t.count) + ')' : ''))).join('') + '</select></label>';
+    return space + '<div class="inbar">' + status + '</div>'
       + (box.waiting ? '<p class="hint inwait">' + icon('clock-rotate-left') + ' ' + Hx('SayReadingWhichListingsGenieIsOnForTheirConvers05uu', "Reading which {listings} {Genie} is on for: their {conversations} show here once it is read.") + '</p>' : '')
       + tools + panel + said + pickBar + asksBar;
   }
-  // the whole left column's content: the form to start a chat, the tools, and the list
+  // the whole left column's content: the form to start a chat, the tools, whom to write to, and the list
   function chatList(box) {
     const start = '<form class="chatnew" data-chatto hidden><label for="chatto">' + Hx('SayTo', "To") + '</label><input id="chatto" name="to" list="chattolist" autocomplete="off" placeholder="' + Hx('SayHandleAnotherForAGroup9rpu', "@{handle}, @another for a group") + '" aria-describedby="chattosay"><datalist id="chattolist"></datalist>'
-      + '<button class="btn small">' + Hx('SayOpenTheChat', "Open the chat") + '</button><p class="dim" id="chattosay" aria-live="polite"></p></form>';
+      + '<button class="btn small">' + Hx('SayOpenTheChat', "Open the chat") + '</button><p class="dim" id="chattosay" aria-live="polite"></p><ul class="nlist" id="chatnear"></ul></form>';
     if (!box || !box.threads) return start + empty(Tx('SayYourMessagesCouldNotBeRead', "Your {messages} could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     sideTake(box);
-    return start + '<div class="intop">' + sideTools() + '</div><div class="inlist">' + sideList() + '</div>';
+    return start + '<div class="intop">' + sideTools() + '</div><div class="indir">' + nearFolds() + '</div><div class="inlist">' + sideList() + '</div>';
   }
   /* The rows as they read now, put among the ones that stand there. A row that reads the same stays the element it is, so a list that is drawn again while a conversation is opened or answered
      beside it shows what changed and nothing else: no row flashes or moves, and no picture is loaded again. `said`: what a row was drawn from, whatever became of it on the page since (a
@@ -203,9 +208,9 @@
     const key = chatKey(arg), at = key ? chatHref(key) : '';
     if (!String(drawnPage || '').startsWith('messages/')) { chatAfresh(); msgSide.sig = ''; }      // arriving: pending, every conversation, newest first
     msgSide.at = at; msgSide.before = beforeAt();
-    const [box, main] = await Promise.all([get(inboxUrl()).catch(() => null), key ? threadOf(key) : Promise.resolve('')]);
+    const [box, main] = await Promise.all([get(inboxUrl()).catch(() => null), key ? threadOf(key) : Promise.resolve(''), key ? null : nearRead()]);
     msgSide.main = main || msgNone(); if (partNums.work === undefined) ask('/api/work?day=' + pfToday()).then(w => { if (w && w.waits) { partNums.work = w.waits.length; menuPaint(); } });
-    msgSide.icons = kit; ready = (was => () => { rowsSaid(document.querySelectorAll('#main .mside ul.chats > li')); rowMark(); if (was) was(); msgSide.shown = msgSide.main; sideWatch(); menuPaint(); })(ready);
+    msgSide.icons = kit; ready = (was => () => { rowsSaid(document.querySelectorAll('#main .mside ul.chats > li')); rowMark(); if (was) was(); msgSide.shown = msgSide.main; sideWatch(); menuPaint(); nearRead(); })(ready);
     return appHead('Messages', '', (box && (box.sources || []).some(x => x.lines === 'twilio') ? '<button type="button" class="btn small line" data-innewtext>' + pic('PMSNewThread', 'comment') + '<span>' + esc(W('PMSNewThread')) + '</span></button>' : '') + '<button type="button" class="btn small" data-chatnew>' + icon('plus') + '<span>' + Hx('SayNewMessage', "New {message}") + '</span></button>')
       + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="' + Hx('SayYourConversations', "Your {conversations}") + '">' + fold2Btn('messages') + chatList(box) + '</nav><section class="mmain">'
       + msgSide.main + '</section></div>';
@@ -236,7 +241,7 @@
   // it is drawn again only where it now reads differently
   function msgPatch() {
     const cols = document.querySelector('#main .mcols'); if (!ME || !cols || !cols.querySelector('.mside .inlist')) return false;
-    sideDraw(true);
+    sideDraw(true); nearRead();
     if (msgSide.main !== msgSide.shown) talkInto(cols.querySelector('.mmain'), msgSide.main);
     return true;
   }

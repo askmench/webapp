@@ -256,11 +256,13 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   const sourceSaid = s => ({ handle: s.handle, name: s.name, cover: s.cover || '', app: s.app ? s.app.name : '', own: !!s.own, lines: (s.app && s.app.lines) || undefined });      // (lines: a messaging connection, whose threads are answered from here)
 
   // A page of the inbox, the member's own conversations (3541686.own.js) among the ones their connections brought in. `source`: a connection's handle, one of the
-  // member's own kinds ('~people', '~groups', '~ai', '~spaces', '~apps'), '~requests' (chats of people they do not follow, which stand in no other list), or nothing
+  // member's own kinds ('~people', '~groups', '~ai', '~spaces', '~apps', '~between'), '~requests' (chats of people they do not follow, which stand in no other list), or nothing
   // for all of them; `state`: 'done', 'all', 'snoozed' or pending; `before`: where the page above ended ("last.number", or "@n", the n-th of a grouped list). Fifty at a
   // time, each with its title, its newest message or action as it reads, and the property it is about. The review of a reservation whose conversation is here stands in that
   // conversation, and by itself only where reviews are asked for (`kind`).
   // Filters and groups:
+  //   space      the handle of a space: its group and those of the spaces under it, whoever is in them, the guests of the connections shared with one of them, and what its people
+  //              write to each other, for whoever runs it (3541686.own.js, viewOf). `spaces` counts what each would show
   //   from, to   days in the reader's own clock (YYYY-MM-DD; `tz`, their getTimezoneOffset in minutes), by a thread's newest message
   //   kind       the kind of thread a connection brought in (Conversations, GuestReviews, PMSEmails...)
   //   listing    the handle of the property a thread is about, or 'none' for those about none
@@ -283,40 +285,43 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   //   mark       'unread', 'priority', 'starred' or 'assigned': only those; `marks` counts each
   //   assignee   the handle of the team entity they are given to
   // A snoozed conversation is listed with the done ones, and under Snoozed (state 'snoozed'), until its time comes.
-  const MARKS = new Set(['unread', 'priority', 'starred', 'assigned']), KINDS = ['people', 'groups', 'ai', 'spaces', 'apps'];
-  // the member's own, as rows of the same list: a number that puts them in order (`no`), as a thread has its intent
-  const ownRows = async me => { const o = own(); return o ? (await o.index(me)).rows.map(c => ({ ...c, no: c.top, source: '~' + c.kind, done: !c.waits })) : []; };
-  async function list(site, me, { source = '', state = '', before = '', from = '', to = '', kind = '', listing = '', group = '', tz = 0, ids = false, mark = '', assignee = '', order = '' } = {}) {
+  const MARKS = new Set(['unread', 'priority', 'starred', 'assigned']), KINDS = ['people', 'groups', 'ai', 'spaces', 'apps', 'between'];
+  // the member's own, as rows of the same list: a number that puts them in order (`no`), as a thread has its intent. The groups nothing was written in yet (`bare`) stand last, in the order of the
+  // member's spaces, and only where every conversation is asked for
+  const ownRows = async me => { const o = own(); return o ? (await o.index(me)).rows.map(c => ({ ...c, no: c.top || 1e6 - (c.place || 0), source: '~' + c.kind, done: !c.waits })) : []; };
+  async function list(site, me, { source = '', state = '', before = '', from = '', to = '', kind = '', listing = '', group = '', tz = 0, ids = false, mark = '', assignee = '', order = '', space = '' } = {}) {
     if (!me) return null;
-    const [ix, mine] = await Promise.all([index(me), ownRows(me)]), want = String(source || '').replace(/^@/, '').toLowerCase(), asks = want === '~requests', kin = want[0] === '~' ? want : '', one = want && !kin ? ix.sources.find(s => s.handle.toLowerCase() === want) : null;
+    const [ix, mine, view, places] = await Promise.all([index(me), ownRows(me), space && own() ? own().viewOf(me, space) : null, own() && !ids ? own().listed(me) : []]), want = String(source || '').replace(/^@/, '').toLowerCase(), asks = want === '~requests', kin = want[0] === '~' ? want : '', one = want && !kin ? ix.sources.find(s => s.handle.toLowerCase() === want) : null;
     const st = ['done', 'all', 'snoozed'].includes(state) ? state : 'pending', off = Math.max(-840, Math.min(840, Math.round(N(tz) || 0)));
     const mk = MARKS.has(mark) ? mark : '';
-    const byId = new Map(ix.sources.map(s => [s.id, s])), all = [...ix.rows.map(r => ({ ...r, no: r.intent })), ...mine];
-    const counts = new Map([...ix.sources.map(s => s.id), ...KINDS.map(k => '~' + k)].map(id => [id, { pending: 0, done: 0 }]));
-    for (const r of all) if (!r.folded && !r.request) counts.get(r.source)[waits(r) ? 'pending' : 'done']++;
+    const byId = new Map(ix.sources.map(s => [s.id, s])), shared = new Map(ix.sources.map(s => [s.id, (s.spaces || []).map(N)])), all = [...ix.rows.map(r => ({ ...r, no: r.intent, shared: shared.get(r.source) })), ...mine];
+    const counts = new Map([...ix.sources.map(s => s.id), ...KINDS.map(k => '~' + k)].map(id => [id, { pending: 0, done: 0, bare: 0 }])), sort$ = r => (waits(r) ? 'pending' : r.bare ? 'bare' : 'done');
+    for (const r of all) if (!r.folded && !r.request && holds(r, view)) counts.get(r.source)[sort$(r)]++;
     // who each thread is given to: the team entities its connections brought in, by name
     const given = ix.rows.some(r => r.assigned) || assignee ? await staffOf(me, null, 3000) : null, staffName = new Map((given || []).map(t => [N(t.id), t]));
     const wantWho = String(assignee || '').replace(/^@/, '').toLowerCase(), whoOf = r => r.assigned ? staffName.get(r.assigned) || null : null;
-    const sources = [...KINDS.map(k => ({ handle: '~' + k, own: true, kin: true, ...counts.get('~' + k) })).filter(x => x.pending + x.done), ...ix.sources.map(s => ({ ...sourceSaid(s), ...counts.get(s.id) }))], requests = mine.filter(r => r.request).length || undefined;
+    const sources = [...KINDS.map(k => ({ handle: '~' + k, own: true, kin: true, ...counts.get('~' + k) })).filter(x => x.pending + x.done + x.bare), ...ix.sources.map(s => ({ ...sourceSaid(s), ...counts.get(s.id) }))], requests = mine.filter(r => r.request).length || undefined;
     const lists = ix.listings || new Map(), kindNames = ix.kinds || new Map();
     if (want && !one && !asks && !KINDS.includes(kin.slice(1))) return { ok: true, sources, threads: [], more: '', pending: 0, done: 0, matching: 0, groups: [], listings: [], kinds: [], requests };
     // each filter, apart, so that a choice can be counted with the others as they are
     const lo = dayStart(from, off), hi = dayStart(to, off), wantList = String(listing || '').replace(/^@/, '').toLowerCase(), listOf = r => r.listing ? lists.get(r.listing) : null;
     const f = {
       request: r => !!r.request === asks,
+      space: r => holds(r, view) && (!!view || r.kind !== 'between' || kin === '~between'),      // (what others write to each other shows where it is asked for, and in the view of its space)
       source: r => asks || (kin ? r.source === kin : !one || r.source === one.id),
       date: r => (lo === null || r.last * 1000 >= lo) && (hi === null || r.last * 1000 < hi + DAY),
       kind: r => !kind || (!r.own && r.kind === kind),
       fold: r => !r.folded || kind === 'GuestReviews',
       listing: r => !wantList || (!r.own && (wantList === 'none' ? !listOf(r) : !!listOf(r) && listOf(r).handle.toLowerCase() === wantList)),
-      state: r => asks || st === 'all' || (st === 'snoozed' ? r.snoozed : st === 'done' ? !waits(r) : waits(r)),
+      state: r => asks || st === 'all' || (!r.bare && (st === 'snoozed' ? r.snoozed : st === 'done' ? !waits(r) : waits(r))),
       mark: r => !mk || (mk === 'unread' ? !r.read : mk === 'priority' ? r.priority : mk === 'starred' ? r.starred : !!r.assigned),
       assignee: r => !wantWho || (!!whoOf(r) && String(whoOf(r).handle).toLowerCase() === wantWho),
     };
     const pass = (r, ...but) => Object.keys(f).every(k => but.includes(k) || f[k](r));
-    const total = { pending: 0, done: 0, snoozed: 0 }, lc = new Map(), kc = new Map(), marks = { unread: 0, priority: 0, starred: 0, assigned: 0 }, ac = new Map();
+    const total = { pending: 0, done: 0, bare: 0, snoozed: 0 }, own$ = [], from$ = new Map(), lc = new Map(), kc = new Map(), marks = { unread: 0, priority: 0, starred: 0, assigned: 0 }, ac = new Map();
     for (const r of all) {
-      if (pass(r, 'state')) { total[waits(r) ? 'pending' : 'done']++; if (r.snoozed) total.snoozed++; }
+      if (pass(r, 'state')) { total[sort$(r)]++; if (r.snoozed) total.snoozed++; }
+      if (pass(r, 'space')) { if (r.own) own$.push(r); else from$.set(r.source, (from$.get(r.source) || 0) + 1); }
       if (pass(r, 'mark')) { if (!r.read) marks.unread++; if (r.priority) marks.priority++; if (r.starred) marks.starred++; if (r.assigned) marks.assigned++; }
       if (pass(r, 'assignee') && whoOf(r)) { const w = whoOf(r); ac.set(w.handle, { handle: w.handle, name: w.name, count: ((ac.get(w.handle) || {}).count || 0) + 1 }); }
       if (r.own) continue;
@@ -326,6 +331,8 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     // the property and the kind chosen stay among the choices, with none, where the other filters leave nothing of them
     if (wantList && ![...lc.keys()].some(h => (h || 'none').toLowerCase() === wantList)) { const l = wantList === 'none' ? null : [...lists.values()].find(x => x.handle.toLowerCase() === wantList); if (l || wantList === 'none') lc.set(l ? l.handle : '', 0); }
     if (kind && kindNames.has(kind) && !kc.has(kind)) kc.set(kind, 0);
+    // the spaces to choose from, each with what it would show
+    const spaces$ = []; for (const { t, depth } of places) { if (t.archived && !(view && view.space.id === t.id)) continue; const v = view && view.space.id === t.id ? view : await own().viewOf(me, t.id); if (v) spaces$.push({ handle: t.handle, name: t.name, depth, count: own$.filter(v.holds).length + ix.sources.reduce((n, s) => n + (inView(s, v) ? from$.get(s.id) || 0 : 0), 0) }); }
     let rows = all.filter(r => pass(r)).sort((a, b) => b.last - a.last || b.no - a.no); if (order === 'oldest') rows.reverse();
     const matching = rows.length;
     const listings = [...lc].map(([h, n]) => { const l = h ? [...lists.values()].find(x => x.handle === h) : null; return { handle: h || 'none', name: l ? l.name : '', count: n }; })
@@ -333,7 +340,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const kinds = [...kc].map(([k, n]) => ({ kind: k, name: kindNames.get(k) || k, count: n })).sort((a, b) => b.count - a.count);
     // grouped: every group in the order of its newest message, each one's threads newest first
     const g = GROUPS.has(group) ? group : '', nowMs = now(), srcOf = r => r.own ? r.source : byId.get(r.source).handle;
-    const keyOf = r => g === 'date' ? dateKey(r.last, off, nowMs) : g === 'source' ? srcOf(r) : g === 'listing' ? (listOf(r) ? listOf(r).handle : 'none') : g === 'kind' ? (r.own ? r.source : r.kind) : g === 'state' ? stateOf(r) : '';
+    const keyOf = r => g === 'date' ? (r.last ? dateKey(r.last, off, nowMs) : 'none') : g === 'source' ? srcOf(r) : g === 'listing' ? (listOf(r) ? listOf(r).handle : 'none') : g === 'kind' ? (r.own ? r.source : r.kind) : g === 'state' ? stateOf(r) : '';
     let groups = [];
     if (g) {
       const at = new Map();
@@ -342,7 +349,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       const rank = new Map(groups.map((x, i) => [x.key, i]));
       rows = rows.map(r => [rank.get(keyOf(r)), r]).sort((a, b) => a[0] - b[0] || b[1].last - a[1].last || b[1].no - a[1].no).map(x => x[1]);
       const name = k => k[0] === '~' ? '' : g === 'source' ? (ix.sources.find(s => s.handle === k) || {}).name || k : g === 'listing' ? (k === 'none' ? '' : (listings.find(x => x.handle === k) || {}).name || '') : g === 'kind' ? kindNames.get(k) || k : '';      // (the member's own kinds are named by the page: the menu MessagesWith)
-      groups = groups.map(x => ({ key: x.key, name: name(x.key), count: x.count, newest: new Date(x.newest * 1000).toISOString() }));
+      groups = groups.map(x => ({ key: x.key, name: name(x.key), count: x.count, newest: x.newest ? new Date(x.newest * 1000).toISOString() : undefined }));
     }
     if (ids) {
       const some = rows.slice(0, 5000), its = some.filter(r => !r.own), tags = its.length ? await mench.intents(q, { id: its.map(r => r.intent) }, 'id, hashtag') : [], tagOf = new Map(tags.map(p => [N(p.id), p.hashtag])), called = some.length > its.length ? await own().tags(some.filter(r => r.own)) : new Map();
@@ -369,8 +376,10 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const end = order === 'oldest' ? null : page[page.length - 1], more = g ? (start + ROWS.inbox < rows.length ? '@' + (start + ROWS.inbox) : '') : rows.length > ROWS.inbox && end ? end.last + '.' + end.no : '';
     const assignees = [...ac.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
     if (wantWho && !assignees.some(a => a.handle.toLowerCase() === wantWho)) { const t = (given || []).find(x => String(x.handle).toLowerCase() === wantWho); if (t) assignees.push({ handle: t.handle, name: t.name, count: 0 }); }
-    return { ok: true, sources, threads, more, ...total, matching, group: g || undefined, groups, listings, kinds, marks, assignees, requests, waiting: ix.waiting || undefined };
+    return { ok: true, sources, threads, more, ...total, matching, group: g || undefined, groups, listings, kinds, marks, assignees, requests, spaces: spaces$, space: view ? { handle: view.space.handle, name: view.space.name } : undefined, waiting: ix.waiting || undefined };
   }
+  // does a conversation stand in the view of a space (3541686.own.js, viewOf): one of the member's own as it says, and one a connection brought in where that connection is shared with a space in it
+  const inView = (s, view) => (s.spaces || []).some(id => view.ids.has(N(id))), holds = (r, view) => !view || (r.own ? view.holds(r) : r.shared.some(id => view.ids.has(id)));
   // how many conversations wait for this member: every pending one, of every kind (the left menu's number for Messages)
   async function pending(me) { if (!me) return null; const [ix, mine] = await Promise.all([index(me), ownRows(me)]); return ix.waiting ? null : [...ix.rows.filter(r => !r.folded), ...mine].filter(waits).length; }      // no number while it is not known which properties Genie is on for
 

@@ -11,7 +11,8 @@
                                    alone, since an AI model and a connection read nothing
      how far it goes in a space     an intent kept to a space reaches the spaces under it too, but for a task, a skill and what
                                    payroll writes (spaces.js). A reply to one of those is none of them, so it says it:
-                                   @OnlyThisSpace, or @OnlyWhoRunsTheSpace. Said even in a reply that names its readers itself
+                                   @OnlyThisSpace, or @OnlyWhoRunsTheSpace. So does what is written in the group of a space, which who
+                                   signed up on its site does not read: @OnlyItsPeople. Said even in a reply that names its readers itself
 
    A reply that says itself who reads it stands as it is written. One its writer makes public is public: the window asks
    first (page/composer.js), and a program says so (`public: true`).
@@ -95,7 +96,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
   async function still(id, text, run = q) {
     const parsed = await pub.parse(run, String(text || '')); if (pub.isLimited(parsed)) return [];
     const limit = r => LIMITS.includes(N(r.type)), { ids } = spaces.held(), gone = r => (parsed.gone || []).some(g => N(g.as.id) === N(r.type) && g.id === N(g.sign === '@' ? r.entity_in : r.intent_out)), says = r => (parsed.refs || []).some(x => x.node && N(x.node.id) === N(r.entity_in));
-    const t = await pub.types(run), rows = await mench.links(run, { with: { 'u?': 'entity_in', 'p?': 'intent_out' }, intent_in: id, entity_out: mench.NONE, if: '(l.type = ANY(:limits::bigint[]) OR l.entity_in = ANY(:x::bigint[])) AND num_nonnulls(l.entity_in, l.intent_out) = 1', given: { limits: LIMITS, x: [ids.onlythisteam, ids.onlywhorunstheteam].map(N).filter(Boolean) } }, 'l.type, l.value, l.entity_in, l.intent_out, u.handle, p.hashtag', ledgerOrder.LEADS('l'));
+    const t = await pub.types(run), rows = await mench.links(run, { with: { 'u?': 'entity_in', 'p?': 'intent_out' }, intent_in: id, entity_out: mench.NONE, if: '(l.type = ANY(:limits::bigint[]) OR l.entity_in = ANY(:x::bigint[])) AND num_nonnulls(l.entity_in, l.intent_out) = 1', given: { limits: LIMITS, x: [ids.onlythisteam, ids.onlywhorunstheteam, ids.onlyitspeople].map(N).filter(Boolean) } }, 'l.type, l.value, l.entity_in, l.intent_out, u.handle, p.hashtag', ledgerOrder.LEADS('l'));
     return !rows.some(limit) ? [] : rows.filter(r => !gone(r) && (limit(r) || !says(r))).map(r => markOf(t)(N(r.type)) + (r.handle || r.hashtag || r.entity_in || r.intent_out) + said(r.value));
   }
   /** The intents a deletion opened: their words name a reader who is gone, and the link that kept them closed was taken back with that reader. A deletion leaves such a link standing
@@ -106,7 +107,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
       the intents it answers are open. An intent they may not open tells them nothing here. */
   async function due(text, me, run = q) {
     const parsed = await pub.parse(run, String(text || '')), says = pub.isLimited(parsed), p = spaces.held(), at = r => (r.sign === '@' && r.node ? N(r.node.id) : 0);
-    if (says && !(p.kept.length + p.own.length && parsed.refs.some(r => r.as && LIMITS.includes(N(r.as.id)) && p.byId.has(at(r))) && !parsed.refs.some(r => [...p.kept, ...p.own].includes(at(r))))) return [];
+    if (says && !(parsed.refs.some(r => r.as && LIMITS.includes(N(r.as.id)) && p.byId.has(at(r))) && !spaces.farOf(parsed.refs.map(at)))) return [];
     const to = [...new Set(parsed.refs.filter(r => r.sign === '#' && !r.creates && r.node && r.as && ANSWERS.includes(N(r.as.id))).map(r => N(r.node.id)))].slice(0, 20);
     if (!to.length) return [];
     const closed = await run(`SELECT p.id, p.creator FROM mench.intents p WHERE p.id = ANY($1::bigint[]) AND NOT ${OPEN.replace('$L', '$2')} AND (p.creator = $3 OR $4 OR ${GRANTED('p', '$3')}) ORDER BY p.id`, [to, LIMITS, me.id, await opens(me)]);
@@ -127,7 +128,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
   async function count(lines, me, run = q) {
     const kept = lines.filter(x => !x.stop), end = lines.find(x => x.stop); if (!kept.length || kept.some(x => !x.id || x.type !== NAMED)) return 0;
     const { human } = await realPeople(kept.map(x => x.id)); if (kept.every(x => human.has(x.id))) return 0;
-    return (await everyone({ by: me.id, limits: kept.map(x => WHOLE + x.id + ':').join(' '), stop: !end ? 0 : end.line === spaces.held().marks.own ? 2 : 1, also: await openers() }, run)).who.length;
+    return (await everyone({ by: me.id, limits: kept.map(x => WHOLE + x.id + ':').join(' '), stop: end ? spaces.farAt(end.line) : 0, also: await openers() }, run)).who.length;
   }
   /* What an AI may be told. Its answer may repeat what it was told, and is read by everybody who may read the intent it answers.
      So an intent is told where all of them may read it, and nowhere else. This is the only place that says so: every part of what
@@ -139,11 +140,10 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
     if (ids.length) for (const r of await mench.links(run, { intent_in: ids.map(N), type: LIMITS, entity_out: mench.NONE }, 'intent_in, type, entity_in, intent_out')) out.get(N(r.intent_in)).push(r.type + ':' + (r.entity_in || '') + ':' + (r.intent_out || ''));
     return new Map([...out].map(([id, list]) => [id, [...new Set(list)].sort().join(' ')]));
   }
-  // how far each of these intents goes in the space it is kept to (spaces.js): 1 no further than the space (a task, a skill), 2 to who runs it alone (payroll); none for an intent that speaks to the spaces under it too
-  const stopOf = about => { const { kept, own } = spaces.held(); return about.some(id => own.includes(N(id))) ? 2 : about.some(id => kept.includes(N(id))) ? 1 : 0; };
+  // how far each of these intents goes in the space it is kept to (spaces.js, farOf); none for one that speaks to everybody its space does
   async function noFurther(ids, run = q) {
-    const { kept, own } = spaces.held(), out = new Map(); if (!ids.length || !(kept.length + own.length)) return out;
-    for (const r of await mench.links(run, { intent_in: ids.map(N), entity_in: [...kept, ...own], entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in')) out.set(N(r.intent_in), Math.max(out.get(N(r.intent_in)) || 0, stopOf([r.entity_in])));
+    const { kept, own, folk } = spaces.held(), list = [...kept, ...own, ...folk], out = new Map(); if (!ids.length || !list.length) return out;
+    for (const r of await mench.links(run, { intent_in: ids.map(N), entity_in: list, entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in')) out.set(N(r.intent_in), Math.max(out.get(N(r.intent_in)) || 0, spaces.farOf([r.entity_in])));
     return out;
   }
   /** Everybody who reads an answer. `ask`: { id }, the intent that asks; { by, limits, work, about }, one still being written (its
@@ -155,7 +155,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
     const also = (ask.also || []).map(N);
     if (ask.only) return { who: [...new Set([...ask.only.map(N), ...also])].filter(Boolean), limits: '', stop: 0, far: false };
     await spaces.now();
-    let { by = 0, limits = '', work = [] } = ask, stop = ask.stop || stopOf(ask.about || []);
+    let { by = 0, limits = '', work = [] } = ask, stop = ask.stop || spaces.farOf(ask.about || []);
     if (ask.id) {
       const [p] = await mench.intents(run, { id: ask.id, given: { x: given.TYPES() } }, 'p.creator, ARRAY(SELECT l.entity_in FROM mench.links l WHERE l.intent_in = p.id AND l.type = ANY(:x::bigint[]) AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL) AS work');
       by = p ? N(p.creator) : 0; work = p ? p.work : []; limits = (await limitsOf([ask.id], run)).get(N(ask.id)) || ''; stop = (limits && (await noFurther([ask.id], run)).get(N(ask.id))) || 0;
@@ -165,8 +165,8 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
     const each = limits.split(' ').map(x => x.split(':').map(N)).filter(x => x[1]), whoIn = how => Promise.all(each.filter(x => x[0] === how).map(x => spaces.standsFor(x[1]))), any = await whoIn(EXCLUDES_ANY), all = await whoIn(EXCLUDES_ALL), left = w => any.some(s => s.has(w)) || (all.length > 0 && all.every(s => s.has(w)));
     const named = [...new Set(each.filter(x => x[0] !== EXCLUDES_ANY && x[0] !== EXCLUDES_ALL).map(x => x[1]))], held = spaces.held().byId, groups = named.filter(id => !held.has(id));
     const under = groups.length ? await mench.links(run, { entity_in: groups, type: spaces.IN, entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out AS id', '', 2000) : [];
-    const kept = named.filter(id => held.has(id)); let people = [...(await spaces.readers(kept, { only: !!stop })).keys()];
-    if (stop === 2) { const run = kept.map(id => spaces.runners(spaces.held(), id)); people = people.filter(w => run.some(r => r.has(w))); }
+    const kept = named.filter(id => held.has(id)); let people = [...(await spaces.readers(kept, { only: stop > 1, folk: stop === 1 })).keys()];
+    if (stop === 3) { const run = kept.map(id => spaces.runners(spaces.held(), id)); people = people.filter(w => run.some(r => r.has(w))); }
     const may = [...new Set([...groups, ...work.map(N), ...under.map(r => N(r.id)), ...people])].filter(w => !left(w)), { human } = await realPeople([...may, N(by)]);
     // whoever wrote the intent that asks is one of them where they are a person: an AI model reads nothing, so what is told for a check of its answer is what the member it answered may read
     const who = [...new Set([...(ask.id && !human.has(N(by)) ? [] : [N(by)]), ...also, ...may.filter(id => human.has(id))])].filter(Boolean);
@@ -178,7 +178,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
   async function tells(them, ids, run = q) {
     const may = await readBy(them, ids, run); if (!them.spaces || !may.size) return may;
     const held = spaces.held(), ok = new Set(them.spaces.map(N).flatMap(id => [id, ...spaces.under(held, id)])), lim = await limitsOf([...may], run), shut = await noFurther([...may], run);
-    return new Set([...may].filter(id => { const l = lim.get(id); return !l || (shut.get(id) !== 2 && l.split(' ').every(x => x.startsWith(WHOLE) && ok.has(N(x.split(':')[1])))); }));
+    return new Set([...may].filter(id => { const l = lim.get(id); return !l || (shut.get(id) !== 3 && l.split(' ').every(x => x.startsWith(WHOLE) && ok.has(N(x.split(':')[1])))); }));
   }
   async function readBy(them, ids, run) {
     const want = [...new Set(ids.map(N).filter(Boolean))]; if (!want.length) return new Set();
@@ -192,7 +192,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
     // too many to ask one by one: the intents with the same limits, and those kept to a space above the one this intent is kept to, but none that goes no further than its space
     const lim = await limitsOf(rest, run), shut = await noFurther(rest, run), [one, more] = them.limits.split(' '), space = !more && one.startsWith(WHOLE) ? spaces.held().byId.get(N(one.split(':')[1])) : null;
     const up = !space || space.site ? [] : spaces.above(spaces.held(), space.id).map(id => WHOLE + id + ':');      // (whoever signed up on a site reads the intents of its space, and none of the spaces above it)
-    for (const id of rest) if (lim.get(id) === them.limits ? (shut.get(id) || 0) <= them.stop : !shut.has(id) && up.includes(lim.get(id))) may.add(id);
+    for (const id of rest) if (lim.get(id) === them.limits ? (shut.get(id) || 0) <= them.stop : (shut.get(id) || 0) < 2 && up.includes(lim.get(id))) may.add(id);
     return may;
   }
   return { of, due, to, count, within, still, opened, limitsOf, everyone, tells };

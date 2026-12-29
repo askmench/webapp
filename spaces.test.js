@@ -32,7 +32,7 @@ test('no intent names a visitor, so nothing is asked for one', () => { for (cons
 // A company of five levels with a closed space in it, a space beside it, and a space that is also a site.
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, admins = new Set([99]);
-  const L = { workspaces: 901, pmscompanyof: 903, pmsconnections: 904, subteam: 905, closedteams: 906, onlythisteam: 907, onlywhorunstheteam: 908, archivedtasks: 909, active: 910, domains: 911, todo: 912, payroll: 913 };
+  const L = { workspaces: 901, pmscompanyof: 903, pmsconnections: 904, subteam: 905, closedteams: 906, onlythisteam: 907, onlywhorunstheteam: 908, archivedtasks: 909, active: 910, domains: 911, todo: 912, payroll: 913, onlyitspeople: 914 };
   const T = { ops: 1, canada: 2, cleaning: 3, vancouver: 4, night: 5, usa: 6, other: 7, hr: 8, hrpay: 9, camp: 10, crew: 11, list: 12, shared: 13 };
   const P = { boss: 99, maya: 50, ana: 51, bo: 52, cy: 53, di: 54, eve: 55, fay: 56, gil: 57, hana: 58, ira: 59, jo: 60, kim: 61, lou: 62 }, robot = 70;
   let last = 1000, intent = 200;
@@ -73,7 +73,7 @@ async function whole(url) {
 
     // an intent kept to a space, reader by reader, as SQL answers it and as the numbers of New count it
     const all = Object.keys(P), opens = async p => { const out = []; for (const m of all) { const [a] = await q(`SELECT ${GRANTED('p', P[m])} AS ok FROM mench.intents p WHERE p.id = $1`, [p]), [b] = await q(`SELECT ${GRANTED('p', '$2')} AS ok FROM mench.intents p WHERE p.id = $1`, [p, P[m]]); assert.strictEqual(a.ok, b.ok); if (a.ok) out.push(m); } return out.sort().join(' '); };
-    const intent = async (to, who, why, about = []) => { const p = await kept(ANY, to.map(t => T[t]), about.map(a => L[a])); is(await opens(p), who, why); if (!about.includes('payroll')) is(said((await spaces.readers(to.map(t => T[t]), { only: about.length > 0 })).keys()), who, why + ' (as it is counted)'); };
+    const intent = async (to, who, why, about = []) => { const p = await kept(ANY, to.map(t => T[t]), about.map(a => L[a])); is(await opens(p), who, why); if (!about.includes('payroll')) is(said((await spaces.readers(to.map(t => T[t]), { only: about.length > 0 && !about.includes('onlyitspeople'), folk: about.includes('onlyitspeople') })).keys()), who, why + ' (as it is counted)'); };
     await intent(['ops'], 'ana bo cy di fay gil hana maya', 'everyone in the company, the closed space too: an intent speaks to everyone the space lists');
     await intent(['ops'], 'ana maya', 'a task of the company is not the subspaces\'', ['todo']);
     await intent(['ops'], 'ana maya', 'nor an intent that says so itself', ['onlythisteam']);
@@ -86,9 +86,18 @@ async function whole(url) {
     await intent(['night', 'other'], 'ana bo cy eve fay maya', 'either of two spaces');
     await intent(['camp'], 'boss ira jo kim lou', 'a site\'s space: whoever made the site, its members, the space under it and everyone who signed up there');
     await intent(['camp'], 'boss ira', 'a task of a site\'s space is not for who signed up', ['todo']);
+    await intent(['camp'], 'boss ira jo', 'what is written in the group of a site\'s space is for its people and those of the space under it, and not for who signed up', ['onlyitspeople']);
+    await intent(['ops'], 'ana bo cy di fay gil hana maya', 'the group of a company is everybody in it', ['onlyitspeople']);
+    await intent(['night'], 'ana bo cy fay maya', 'and that of a space under others is who opens it', ['onlyitspeople']);
     await intent(['crew'], 'boss ira jo', 'a space Tasks made is a space like the others: the camp above opens it, and who signed up there does not');
     is(await opens(await kept(ANY, [T.canada], [L.payroll])), 'bo maya', 'payroll is read by who runs the space, or a space above it');
     is(await opens(await kept(ANY, [T.ops], [L.payroll])), 'maya', 'and by nobody who is only in it');
+    is(await opens(await kept(ANY, [P.cy, P.fay, T.cleaning], [L.onlywhorunstheteam])), 'bo cy fay maya', 'what two people of a space write to each other is read by the two and by who runs that space, a space above it too, and not by ana, who only opens it');
+    // the groups a member is in, whom two members have a space in common with, and a member's teammates
+    { const p = await spaces.now(), t = ids => ids.map(i => p.byId.get(i).handle).join(' '), both = (a, b) => t(spaces.common(p, P[a], P[b])), mates = (m, among) => [...spaces.mates(p, P[m], among && new Set(among.map(x => T[x])))].map(([w, at]) => names.get(w) + ':' + t(at).replace(/ /g, '+')).sort().join(' ');
+      is([t(spaces.groups(p, P.cy)), t(spaces.groups(p, P.di))], ['night vancouver cleaning canada ops', 'usa ops'], 'the group of their space, and of each space above it');
+      is([both('cy', 'cy'), both('fay', 'di'), both('bo', 'cy'), both('cy', 'di'), both('cy', 'eve'), both('ana', 'bo')], ['night', 'usa', 'canada', 'ops', '', 'ops'], 'the one both are in; else the nearest that holds both; none where nothing does');
+      is([mates('cy'), mates('di'), mates('ana', ['usa'])], ['maya:night', 'fay:usa maya:usa', 'di:usa fay:usa maya:usa'], 'who is in their spaces, and who answers for them'); }
     // whom an intent leaves out, whatever else lets them in
     const but = async (to, how, whom) => { const p = await kept(ANY, to.map(t => T[t])); for (const x of whom) await q(`INSERT INTO mench.links(id, type, creator, entity_in, intent_in) VALUES ($1, $2, $3, $4, $5)`, [++last, how, robot, x, p]); return opens(p); };
     is(await but(['canada'], ID.EXCLUDES_ANY, [P.fay]), 'ana bo cy maya', 'one of its readers, by name');
