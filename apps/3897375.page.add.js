@@ -148,8 +148,8 @@
       box.querySelectorAll('button').forEach(b => { b.disabled = true; });
       const r = await post('/api/step', { root: tag, intent: tag, picks }).catch(() => null);
       if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatChoiceWasNotKeptTryAgain4vza', "That choice was not kept. Try again")); box.querySelectorAll('button').forEach(b => { b.disabled = false; }); return; }
-      const built = r.decided && { used: () => Tx('SayCanBeConnectedNow1c91', "{} can be connected now", r.decided.app), again: () => Tx('SayTheConnectorForIsBuiltOnceMore6vvi', "The {connector} for {} is built once more", r.decided.app), left: () => Tx('SayTheConnectorForIsLeftAsItIs88t6', "The {connector} for {} is left as it is", r.decided.app) }[r.decided.decision];      // (about one that was built, or could not be: apps/3900164.builds.js)
-      toast(built ? built() : r.decided ? (r.decided.decision === 'approved' ? Tx('SayApprovedTheConnectorForIsToBeBuilt9voq', "Approved: the {connector} for {} is to be built", r.decided.app) : Tx('SayDeclinedTheRequestForIsClosed8lvn', "Declined: the request for {} is closed", r.decided.app)) : r.stands ? (r.stands.mine ? Tx('SayYoursStandsItIsSentTo0rqb', "Yours stands: it is sent to {}", r.stands.pms) : Tx('SayWhatHoldsStands2g4j', "What {} holds stands", r.stands.pms)) : Tx('SayYourChoiceIsKept', "Your choice is kept"));
+      // (about the address the keys to an app go to: apps/3900164.builds.js)
+      toast(r.decided ? (r.decided.decision === 'used' ? Tx('SayTheKeysToGoThereAndItIsBeingConnected56ik', "The keys to {} go there, and it is being connected", r.decided.app) : Tx('SayIsNotConnected9ghs', "{} is not connected", r.decided.app)) : r.stands ? (r.stands.mine ? Tx('SayYoursStandsItIsSentTo0rqb', "Yours stands: it is sent to {}", r.stands.pms) : Tx('SayWhatHoldsStands2g4j', "What {} holds stands", r.stands.pms)) : Tx('SayYourChoiceIsKept', "Your choice is kept"));
       return taskOpen(tag);
     }
     const st = e.target.closest('[data-tstate]'), item = e.target.closest('.tsmenu [data-tset]');

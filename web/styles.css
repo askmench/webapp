@@ -2426,6 +2426,8 @@ details.tcg[open] { margin-bottom: 18px; }
 .pmsdo li { display: flex; gap: 12px; }
 .pmsdo li > :first-child { flex: none; width: 20px; text-align: center; margin-top: 3px; color: var(--green); }
 .pmsdo li.no > :first-child { color: var(--muted); }
+.pmsup { margin: 4px 0 12px; } .pmsup li.no { color: var(--muted); } .pmsup li > span:last-child { flex: 1; min-width: 0; } .pmsup .pmsdot { display: inline-block; margin: 0; }
+.pmsnone { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 4px 0 0; } .pmsnone input { flex: none; width: 18px; height: 18px; margin: 0; }
 .pmstry { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; padding: 11px 14px; border-radius: 12px; background: var(--soft); }
 .pmstry[hidden] { display: none; }
 .pmstry > :first-child { flex: none; }
@@ -2467,8 +2469,6 @@ details.tcg[open] { margin-bottom: 18px; }
 .pmssv > span { min-width: 0; }
 .pmssv small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 .pmssv .btn { flex: none; }
-.stlater { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin: 26px 16px 34px; color: var(--muted); }
-.appx.notyet .appic { opacity: .55; }
 .pmsback { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 14px 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .pmsback[hidden] { display: none; }
 .pmsback legend { font-weight: 600; font-size: 14px; padding: 0 4px; }
@@ -3534,7 +3534,6 @@ body.folded .railtools .mcog { display: none; }
 /* Live Connections, its number and the clock over the times on one line; each time as short as it is said */
 .cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 48px 36px; }
 .sec.cnxh { align-items: center; }
-/* Initiating: a connection whose app has no connector yet. Quiet, between what is wrong and what is live */
 /* the spaces a new connection goes to: boxes to tick, none ticked being the member's own */
 .pmssp { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; margin: 0 0 12px; min-width: 0; }
 .pmssp legend { padding: 0 6px; font-weight: 600; }
@@ -3551,8 +3550,6 @@ body.folded .railtools .mcog { display: none; }
 .pmssp > small { color: var(--muted); display: block; }
 .wsall { color: var(--ink); }
 .pmsinit { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
-.pmsinit.pmsyes { color: var(--green); }
-.pmsinit.pmsno { color: var(--red); }
 .fxbilled { font-weight: 600; }
 .fxcosts { margin: 6px 0 0; font-size: 18px; font-weight: 700; }
 .fxcost { display: block; margin-top: 2px; font-size: 14px; font-weight: 500; color: var(--muted); }
@@ -3565,8 +3562,6 @@ body.folded .railtools .mcog { display: none; }
 .fxsum .fxlines { margin-top: 0; }
 .tform { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 8px; }
 .tform .btn { min-width: 150px; justify-content: center; }
-.pmsinitsay { display: flex; gap: 8px; align-items: baseline; }
-.pmsinitsay > span { flex: 1 1 0; min-width: 0; }
 .sec.cnxh > span { align-items: baseline; }
 .cnxclock { display: inline-flex; align-items: center; justify-content: flex-end; width: 48px; margin-right: 49px; color: var(--muted); cursor: help; border-radius: 6px; }      /* its right edge on the right edge of the times */
 .cnxclock .ic, .cnxclock i { width: 15px; height: 15px; font-size: 15px; fill: currentColor; }

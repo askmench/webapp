@@ -318,6 +318,29 @@
 "PMSTransactionProperty",
 "PMSTransactionPayer",
 "PMSTransactionID"
+],
+"AppThingProfile": [
+"PMSTitle",
+"AppThingNumber",
+"AppThingType",
+"AppThingStatus",
+"AppThingAmount",
+"PMSCurrency",
+"AppThingQuantity",
+"AppThingPeople",
+"PMSEmail",
+"PMSPhone",
+"PMSAddress",
+"AppThingStarts",
+"AppThingEnds",
+"AppThingDue",
+"PMSWebAddress",
+"PMSTags",
+"PMSAbout",
+"AppThingDetails",
+"PMSCreatedAt",
+"PMSUpdatedAt",
+"PMSDeletedAt"
 ]
 },
 "types": {
@@ -542,6 +565,16 @@
 "Channels": "many",
 "CityLicenseState": "text",
 "CityLicenseUntil": "date",
-"CityLicenseHolder": "text"
+"CityLicenseHolder": "text",
+"AppThingNumber": "text",
+"AppThingType": "text",
+"AppThingStatus": "text",
+"AppThingAmount": "decimal",
+"AppThingQuantity": "decimal",
+"AppThingPeople": "text",
+"AppThingStarts": "time",
+"AppThingEnds": "time",
+"AppThingDue": "time",
+"AppThingDetails": "text"
 }
 }

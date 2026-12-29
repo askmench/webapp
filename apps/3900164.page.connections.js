@@ -532,7 +532,8 @@
     if (open) return pmsOpen(open.dataset.pmsopen);
     const anew = e.target.closest('[data-pmsrenew]'), takes = e.target.closest('[data-pmstake]'), one = (anew || takes) && [...(pmsSeen.connections || []), ...(pmsSeen.shared || [])].find(c => c.handle === (anew ? anew.dataset.pmsrenew : takes.dataset.pmstake));
     if (one && anew) return pmsOpen(one.pms.handle, { handle: one.handle, name: one.name, renew: true });
-    const ends = e.target.closest('[data-pmsfinish]'), left = ends && (pmsSeen.connections || []).find(c => c.handle === ends.dataset.pmsfinish); if (left) return pmsOpen(left.pms.handle, { handle: left.handle, name: left.name });
+    const ends = e.target.closest('[data-pmsfinish]'), left = ends && (pmsSeen.connections || []).find(c => c.handle === ends.dataset.pmsfinish); if (left) return pmsOpen(left.pms.handle, { handle: left.handle, name: left.name, kept: left.kept });
+    const redo = e.target.closest('[data-pmsagain]'); if (redo) { if (redo.disabled) return; redo.disabled = true; const r = await post('/api/pms/again', { connection: redo.dataset.pmsagain }).catch(() => null); if (!r || !r.ok) { redo.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } return render(); }
     const words = e.target.closest('[data-pmspaste]'); if (words) { try { await navigator.clipboard.writeText(words.parentElement.querySelector('pre').textContent); toast(Tx('SayCopied', "Copied")); } catch (err) { toast(Tx('SayCopyingIsNotAllowedHere', "Copying is not allowed here")); } return; }
     if (one && takes) return pmsTakes(one);
     const sign = e.target.closest('[data-pmssignin]');

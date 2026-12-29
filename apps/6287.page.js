@@ -24,10 +24,10 @@
   // What stands in a part and fits what is typed, and, `narrowed`, what the part is narrowed to
   const stWords = () => low(st.q).trim().split(/\s+/).filter(Boolean);
   function stOf(part, narrowed = true, shelf = st.shelf) { const words = stWords(), all = shelf.data.all.filter(x => shelf.fits(x, part, words) && words.every(w => x.find.includes(w))); return narrowed ? all.filter(x => shelf.within(x, part)) : all; }
-  // In the order they are looked for: where something is typed, what is typed first in the name first (what is not here yet comes after what is found as well and works); else as the shelf has it
+  // In the order they are looked for: where something is typed, what is typed first in the name first; else as the shelf has it
   function stSort(list, part, shelf = st.shelf) {
     const words = stWords(), says = x => low(stName(x)), rank = x => says(x).startsWith(words[0]) ? 0 : says(x).split(/[^\p{L}\p{N}]+/u).some(w => w.startsWith(words[0])) ? 1 : words.every(w => says(x).includes(w)) ? 2 : 3;
-    return !words.length ? shelf.sort(list, part) : list.map((x, i) => [rank(x) * 2 + (stNotYet(x) ? 1 : 0), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([,, x]) => x);
+    return !words.length ? shelf.sort(list, part) : list.map((x, i) => [rank(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([,, x]) => x);
   }
   const stByName = (a, b) => stName(a).localeCompare(stName(b), undefined, { sensitivity: 'base' });
   const stSec = (title, count, body, { to = '', line = '' } = {}) => '<section class="stsec"><h2 class="sec"><span>' + (to ? '<a href="' + esc(to) + '">' + title + '</a>' : title) + '</span><b>' + n(count) + '</b></h2>' + (line ? '<p class="hint pad">' + line + '</p>' : '') + body + '</section>';
@@ -50,7 +50,7 @@
   const stBehind = () => { if (!stApps.data || stApps.who !== (ME ? ME.id : 0)) stRead(stApps).then(() => { stCount(stApps); menuPaint(); }, () => {}); };      // read behind another page of Apps: what its tabs count, and whoever goes on to them finds it here
   const stAnew = async () => { const { shelf } = st, who = shelf.who; await stRead(shelf).catch(() => null); if (st.shelf === shelf && shelf.who === who && $('stbody')) stDraw(); };
   // What the reader had typed, chosen and opened, and how far down they were, goes with the entry of the tab's history they leave: coming back they find it, and arriving anew they do not
-  const ST_KEPT = ['q', 'group', 'space', 'listing', 'tag', 'more'], stKeep = () => history.replaceState({ ...history.state, st: { ...Object.fromEntries(ST_KEPT.map(k => [k, st[k]])), open: [...st.open], y: window.scrollY } }, '');
+  const ST_KEPT = ['q', 'group', 'space', 'listing', 'tag'], stKeep = () => history.replaceState({ ...history.state, st: { ...Object.fromEntries(ST_KEPT.map(k => [k, st[k]])), open: [...st.open], y: window.scrollY } }, '');
   async function stPage(shelf, part) {
     const tab = menuEntry(shelf.menu, part) || { name: W(APP_VIEWS[shelf.app]), about: '' }, asks = new URLSearchParams(location.search), kept = (history.state || {}).st, within = [shelf.app, ...tabsOf(shelf.app).map(e => e.key)].includes(drawnPage.split('/')[0]);
     document.title = (part === shelf.quiet ? W(APP_VIEWS[shelf.app]) : tab.name) + ' | ' + SITE.name;
@@ -72,31 +72,30 @@
   /* ---------- the shelf of Apps ---------- */
   // The ones everybody is shown: not a hidden one, nor one that is not live yet, which an administrator finds among the views; and leaving is an app for a member only
   const stOpen = x => !x.hidden && (x.status === undefined || x.status === 'live') && (!!ME || low(x.handle) !== low(H('logout')));
-  const stStands = x => x.n || x.bad ? 'connected' : !x.works ? 'request' : x.own ? 'signin' : 'ready';      // where a connector stands (@ConnectorStands): connected, spoken to by a connector of its own, signed in to at the app itself, or not here yet
-  const stNotYet = x => stLinks(x) && x.does.length === 1 && stStands(x) === 'request';      // nobody has built it yet
+  // Where a connector stands (@ConnectorStands): connected, ready to be, or signed in to at the app itself. One nobody connected before (`first`) is as ready as any: how it is asked is found out as it is connected (apps/3900164.builds.js)
+  const stStands = x => x.n || x.bad ? 'connected' : x.own ? 'signin' : 'ready';
   const stInMenu = x => x.does.includes('view') && [...menuApps].some(b => low(H(b)) === low(x.handle));      // a view that stands in the reader's left menu
   const stInUse = x => (x.n || 0) > (x.bad || 0);              // a connector with a connection that works (`bad`: how many ask for their member: a sign-in to finish, a key refused, a reading that failed)
   /* A square: its picture, with how it stands in the corner, its name, and what it does where that is not said already by what it stands under */
   const stPic = x => coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name });
   const stMark = x => { const at = (kind, inner, say) => '<span class="appbd ' + kind + '" title="' + say + '" aria-label="' + say + '">' + inner + '</span>';
-    return x.bad ? at('no', '!', Hx('SayAConnectionToItNeedsYou', "{A connection} to it needs you")) : x.n ? at('yes', x.n > 1 ? n(x.n) : icon('check'), x.n > 1 ? Hx('SayConnections8lre', "{} {connections}", n(x.n)) : Hx('SayConnected', "Connected")) : x.stand === 'approved' ? at('', icon('clock'), Hx('SayApprovedBeingBuilt1iry', "Approved, being built")) : ''; };
+    return x.bad ? at('no', '!', Hx('SayAConnectionToItNeedsYou', "{A connection} to it needs you")) : x.n ? at('yes', x.n > 1 ? n(x.n) : icon('check'), x.n > 1 ? Hx('SayConnections8lre', "{} {connections}", n(x.n)) : Hx('SayConnected', "Connected")) : x.building ? at('', icon('clock'), Hx('SayBeingConnected', "Being connected")) : ''; };
   function stTile(x, part = 'apps') {
     const view = x.does.includes('view') && !stCn(part), to = !view ? stOn(x) : x.href || (x.open ? '/@' + x.handle : ''), asks = view && x.open && (x.inputs || !x.href), say = part === 'apps' || x.does.length > 1 ? x.does.map(stOne).join(' · ') : '';
-    const later = stNotYet(x) ? (x.stand === 'approved' ? Tx('SayApprovedBeingBuilt1iry', "Approved, being built") : Tx('SayNotHereYet', "Not here yet")) : '', flags = stApps.data && stApps.data.admin && view ? [x.power ? Tx('SayNeeds6mqw', "Needs {}", x.power) : '', x.scheduled ? Tx('SayRunsOnASchedule', "Runs on a schedule") : ''].filter(Boolean).join(' · ') : '';
-    const inside = '<span class="appic">' + stPic(x) + '</span>' + stMark(x) + '<b>' + esc(stName(x)) + '</b>' + (later || say ? '<small>' + esc(later || say) + '</small>' : ''), more = (asks ? ' data-appgo="' + esc(x.handle) + '"' : '') + (flags ? ' title="' + esc(flags) + '"' : '');
-    return '<div class="appx' + (later ? ' notyet' : '') + '">' + (to ? '<a class="app" href="' + esc(to) + '" data-glance="' + esc(stKey(x)) + '"' + more + '>' + inside + '</a>' : '<div class="app off" tabindex="0" data-glance="' + esc(stKey(x)) + '"' + more + '>' + inside + '</div>')
+    const flags = stApps.data && stApps.data.admin && view ? [x.power ? Tx('SayNeeds6mqw', "Needs {}", x.power) : '', x.scheduled ? Tx('SayRunsOnASchedule', "Runs on a schedule") : ''].filter(Boolean).join(' · ') : '';
+    const inside = '<span class="appic">' + stPic(x) + '</span>' + stMark(x) + '<b>' + esc(stName(x)) + '</b>' + (say ? '<small>' + esc(say) + '</small>' : ''), more = (asks ? ' data-appgo="' + esc(x.handle) + '"' : '') + (flags ? ' title="' + esc(flags) + '"' : '');
+    return '<div class="appx">' + (to ? '<a class="app" href="' + esc(to) + '" data-glance="' + esc(stKey(x)) + '"' + more + '>' + inside + '</a>' : '<div class="app off" tabindex="0" data-glance="' + esc(stKey(x)) + '"' + more + '>' + inside + '</div>')
       + '<a class="appi' + (view ? ' on' : '') + '" href="' + esc(stOn(x)) + '" title="' + Hx('SayAbout6ryy', "About {}", esc(stName(x))) + '" aria-label="' + Hx('SayAbout6ryy', "About {}", esc(stName(x))) + '">' + icon('circle-info') + '</a></div>';
   }
   const stSquares = (list, part) => '<div class="shelf">' + list.map(x => stTile(x, part)).join('') + '</div>';
   const stApps = { app: 'apps', menu: 'AppsTabs', seen: ['apps', 'views'], quiet: 'apps', data: null, at: 0, who: 0,
-    // (a connector nobody built yet is off the shelf: it is found by its name, or shown by a press)
-    fits: (x, part, words) => (words.length || st.more || !stNotYet(x)) && (stOpen(x) || (part === 'views' && stApps.data.admin && !x.hidden)) && (part === 'apps' || (part === 'active' ? stInUse(x) || stInMenu(x) : part === 'attention' ? !!x.bad : x.does.some(d => ST[d] === part))),
+    fits: (x, part) => (stOpen(x) || (part === 'views' && stApps.data.admin && !x.hidden)) && (part === 'apps' || (part === 'active' ? stInUse(x) || stInMenu(x) : part === 'attention' ? !!x.bad : x.does.some(d => ST[d] === part))),
     counted: x => stOpen(x),
     within: (x, part) => part !== 'pms' || !st.group || x.group === st.group,
-    sort: (list, part) => { if (!stCn(part)) return list; const at = x => ['connected', 'ready', 'signin', 'request'].indexOf(stStands(x)); return [...list].sort((a, b) => !!b.bad - !!a.bad || at(a) - at(b) || stByName(a, b)); },
+    sort: (list, part) => { if (!stCn(part)) return list; const at = x => ['connected', 'ready', 'signin'].indexOf(stStands(x)); return [...list].sort((a, b) => !!b.bad - !!a.bad || at(a) - at(b) || stByName(a, b)); },
     says: e => esc(String(e.about || '').split('\n')[0]),
     bar: part => ({ say: part === 'agent' ? Hx('SaySearchAgents', "Search {agents}") : part === 'pms' ? Hx('SaySearchConnectors', "Search {connectors}") : part === 'views' ? Hx('SaySearchViews', "Search {views}") : Hx('SaySearchAllApps', "Search all {apps}"),
-      picks: part !== 'pms' ? '' : stPick('group', Hx('SayShowWhichConnectors', "Show which {connectors}"), Hx('SayAllConnectors44cw', "All {Connectors}"), stApps.data.groups.map(g => [g.handle, g.name, stApps.data.all.filter(x => stOpen(x) && x.group === g.handle && x.does.includes('connector') && (st.more || !stNotYet(x))).length]).filter(o => o[2])) }),
+      picks: part !== 'pms' ? '' : stPick('group', Hx('SayShowWhichConnectors', "Show which {connectors}"), Hx('SayAllConnectors44cw', "All {Connectors}"), stApps.data.groups.map(g => [g.handle, g.name, stApps.data.all.filter(x => stOpen(x) && x.group === g.handle && x.does.includes('connector')).length]).filter(o => o[2])) }),
     over: async (part, asks) => {
       if (part === 'apps') return { over: installBox() }; if (part === 'active' || part === 'attention') return { extra: (await late('cnOver', asks)).extra }; if (!stCn(part)) return {};
       const g = part === 'pms' && stApps.data.groups.find(x => low(x.handle) === low(asks.get('group'))); if (g) { st.group = g.handle; history.replaceState(history.state, '', urlOf('pms')); }
@@ -106,7 +105,7 @@
   function stShown(part, list) {
     const r = stApps.data, tabs = menuChoices('AppsTabs'), whole = (title, of, more) => !of.length ? '' : stSec(title, of.length, stSquares(of, part), more);
     if (stWords().length) return stSquares(list, part);
-    if (stCn(part)) { const off = r.all.filter(x => stNotYet(x) && x.does.some(d => ST[d] === part) && (part !== 'pms' || !st.group || x.group === st.group)).length; return menuChoices('ConnectorStands').map(e => whole(esc(e.name), list.filter(x => stStands(x) === e.key), { line: esc(e.about) })).join('') + (!off || st.more ? '' : '<p class="stlater"><span>' + (st.group ? Hx('SayMoreOfTheseAreNotHereYetSearchForOneAndOnePr6xv0', "{} more of these are not here yet. Search for one, and one press asks for it.", n(off)) : Hx('SayNotHereSearchForItByItsNameWhatNobodyHasBuil441e', "Not here? Search for it by its name. What nobody has built yet is one press to ask for.")) + '</span> <button type="button" class="btn small line" data-stmore>' + Hx('SayShowAll3ddl', "Show all {}", n(off)) + '</button></p>') || empty(Tx('SayNotReadyYet', "Not ready yet"), Tx('SayMenchDoesNotHoldThisAppsListsYetTheyAreWritt8lhv', "{Mench} does not hold this app's lists yet. They are written when the server next starts.")); }
+    if (stCn(part)) return menuChoices('ConnectorStands').map(e => whole(esc(e.name), list.filter(x => stStands(x) === e.key), { line: esc(e.about) })).join('') || empty(Tx('SayNotReadyYet', "Not ready yet"), Tx('SayMenchDoesNotHoldThisAppsListsYetTheyAreWritt8lhv', "{Mench} does not hold this app's lists yet. They are written when the server next starts."));
     if (part === 'attention') return list.length ? stSquares(list, part) : empty(Tx('SayNothingNeedsYou', "Nothing needs you"), Tx('SayEachConnectionYouMadeWorks2lcf', "Each {connection} you made works."));
     if (part === 'active') return whole(Hx('SayConnected', "Connected"), list.filter(stInUse)) + whole(Hx('SayInYourLeftMenu', "In your {left menu}"), list.filter(x => !stInUse(x))) || empty(Tx('SayNothingInUseYet', "Nothing in use yet"), Tx('SayConnectAnAppOrAddAViewToYourLeftMenuAndItIsH53hj', "Connect {an app}, or add {a view} to your {left menu}, and it is here."));
     const top = list.filter(x => x.featured && stOpen(x)).sort((a, b) => a.featured - b.featured), first = !top.length ? '' : stSec(esc(W('FeaturedApps')), top.length, stSquares(top, 'views'));
@@ -115,9 +114,9 @@
       return (r.admin ? '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayMembersSeeTheLiveViewsOnlyAreHiddenBlockedFr8hgs', "{Members} see the live {views} only. {} are hidden, blocked from {}.", n(hidden), '<a class="u" href="/@' + esc(H('apps')) + '?tab=' + esc(H('Followers')) + '&type=' + r.blocks + '">@' + esc(H('apps')) + '</a>') + '</p>' : '') + first
         + (r.admin ? menuChoices('AppStoreGroups').map(e => whole(esc(e.name), rest.filter(x => x.status === e.key), { line: esc(e.about) })).join('') : whole(Hx('SayMoreViews', "More {views}"), rest));
     }
-    // every app: the featured ones, then each function in turn. What does several things stands under the first of them; the apps signed in to at the app itself and those not here yet are in their tab
+    // every app: the featured ones, then each function in turn. What does several things stands under the first of them; the apps signed in to at the app itself, and those nobody connected before, are in their tab
     const seen = new Set(top);
-    return (first + tabs.filter(e => Object.values(ST).includes(e.key)).map(e => { const all = stOf(e.key).filter(stOpen), mine = stSort(all.filter(x => !seen.has(x) && (!stCn(e.key) || !['request', 'signin'].includes(stStands(x)))), e.key); for (const x of mine) seen.add(x);
+    return (first + tabs.filter(e => Object.values(ST).includes(e.key)).map(e => { const all = stOf(e.key).filter(stOpen), mine = stSort(all.filter(x => !seen.has(x) && (!stCn(e.key) || x.n || x.bad || (stStands(x) === 'ready' && !x.first))), e.key); for (const x of mine) seen.add(x);
       return !all.length ? '' : stSec(esc(e.name), all.length, (mine.length ? stSquares(mine, e.key) : '') + (mine.length < all.length && ME ? '<p class="stmore"><a class="btn small line" href="' + esc(partUrl('apps', e)) + '">' + Hx('SaySeeAll1hy0', "See all {}", n(all.length)) + '</a></p>' : ''), { to: ME ? partUrl('apps', e) : '', line: stApps.says(e) }); }).join(''))
       || empty(Tx('SayNoAppsYet', "No {apps} yet"), Tx('SayAppsWillBeListedHereAsTheyOpen1pvy', "{Apps} will be listed here as they open."));
   }
@@ -161,7 +160,6 @@
   });
   document.addEventListener('click', e => {
     if (e.target.closest('[data-stagain]')) stAnew();
-    else if (e.target.closest('[data-stmore]')) { st.more = true; stDraw(); }
   });
   document.addEventListener('click', e => { if (e.target.closest('#stbody a')) stKeep(); }, true);
   // a picture that does not load (a maker's icon is fetched from the maker's own address): its first letter stands in, as for an app with no picture

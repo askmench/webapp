@@ -1,4 +1,4 @@
-// App 7964246 on mench.com: Claude Code (@ClaudeCode), which writes a connector down once somebody approved one (apps/3900164.builds.js). What Mench is, in full: https://mench.com/about
+// App 7964246 on mench.com: Claude Code (@ClaudeCode), which writes down how an app is asked once somebody connects one that nobody connected before (apps/3900164.builds.js). What Mench is, in full: https://mench.com/about
 'use strict';
 /* Whoever approves connectors makes a scheduled task at Claude Code once: with the words of the skill #WorkAsMenchAsks, the repository of Mench, and an API trigger. That trigger has an address of its
    own (the Fire URL) and a token, which starts that one task and opens nothing else. Both are kept as every credential is. A run works on the plan of whoever made the task.

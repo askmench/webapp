@@ -1786,58 +1786,24 @@ const keeps = require('./keeps')({ q, pool, idsOf: born.idsOf, tidy: v => siteKe
 const newIntent = require('./apps/44403')({ q, pool, idsOf: born.idsOf, VOID: pub.VOID, Say: pub.Say, Refuse: pub.Refuse });      // New: who read a member's last new intent, where their next one starts
 // PMS Importer: a member's connections to the property management systems they use (apps/3900164.js), and the one it speaks to so far (apps/43017.js)
 const standIn = name => process.env.RENDER ? undefined : process.env[name] || undefined;      // a test points Guesty's addresses at a stand-in; on Render they are never anything but Guesty's own
-// A request for a connector that is not built yet, told to who decides and to who asked (the task carries the two choices, as a
-// poll carries its options; each of them is emailed as it is written (`tell.requested`, the server's); being given the
-// task is their notification. What they choose is read by decide(), below). The task that carries the two choices is their
-// notification (apps/3541686.actions.js: a task given to a member); this is the email, sent as the task is written, to everybody
-// who decides and keeps an address. It goes out whatever their own notification level is: a decision is waited
-// for, and this is how they hear of it. No key or other answer is in it, only the names of the questions that were answered.
 const hostOf = site => 'https://' + (/\./.test(String(site && site.host || '')) ? site.host : HOME.host);
+// What came of an app somebody connected before anybody else had (apps/3900164.builds.js), told to each who waited for it. No key is in it, and nothing an app answered but why it did not work
 const connectorTell = {
-  async requested(site, r) {
-    const origin = hostOf(site);
-    const lines = [Sx('SayAskedToConnectOnAsFor2oww', "@{} asked to connect {} on {}, as @{}, for @{}.", r.by.handle, r.app.name, site.name, r.connection, r.space),
-      Sx('SayItIsTheFirstRequestForItsConnectorIsNotBuilt083l', "It is the first request for {}: its {connector} is not built yet, and nothing is read from it.", r.app.name), '',
-      ...(r.app.about ? [Sx('SayWhatIs5ie6', "What {} is: {}", r.app.name, r.app.about), ''] : []),
-      ...(r.need ? [Sx('SayWhatTheyNeed9vbd', "What they need: {}", r.need)] : []),
-      r.gave.length ? Sx('SayWhatTheyEnteredEachIsKeptLockedOnTheConnecti0b5m', "What they entered: {}. Each is kept locked on the {connection} and is not in this email.", r.gave.join(', ')) : Sx('SayTheyEnteredNothingToConnectWithYet6hlz', "They entered nothing to connect with yet."),
-      ...(r.left.length ? [Sx('SayLeftEmpty3g4w', "Left empty: {}.", r.left.join(', '))] : []), '',
-      Sx('SayTheDecisionIsATaskGivenToYouWithTwoChoices385x', "The decision is {a task} given to you, with two choices:"),
-      '  ' + Sx('SayYesApproveItsConnectorIsBuiltAndThisConnecti0736', "Yes, approve: its {connector} is built, and this {connection} and the next ones start working."),
-      '  ' + Sx('SayNoDeclineTheRequestIsClosedAndIsTold4cof', "No, decline: the request is closed, and @{} is told.", r.by.handle), '',
-      Sx('SayOpenTheTaskAndChoose5o4q', "Open the {task} and choose: {}", origin + '/' + r.task),
-      Sx('SayEveryTaskGivenToYou89sg', "Every {task} given to you: {}", origin + (await pathOf('tasks').catch(() => '/tasks')))];
-    const subject = Sx('SayApproveTheConnectorForAskedForItOn5l0p', "Approve the {connector} for {}? @{} asked for it on {}", r.app.name, r.by.handle, site.name);
-    let sent = 0;
-    for (const a of r.admins) {
-      try { const no = await writeTo(a.id, { kind: 'requests', subject, text: lines.join('\n'), site }); if (no) console.log('[pms] member ' + a.id + ' was not emailed the request for @' + r.app.handle + ': ' + reach.WHY[no]); else sent++; } catch (e) { console.error('[pms] administrator ' + a.id + ' was not emailed the request for @' + r.app.handle + ': ' + quiet(e)); }
-    }
-    console.log('[pms] the request for @' + r.app.handle + ' was emailed to ' + sent + ' of the ' + r.admins.length + ' who decide');
-  },
-  // what was decided, told to each member who asked (whoever chose is not written to about their own choice)
-  async decided(site, d) {
-    const origin = hostOf(site), yes = d.decision === 'approved', told = new Set();
-    for (const a of d.asked) {
-      if (Number(a.id) === Number(d.by.id) || told.has(Number(a.id))) continue;
-      told.add(Number(a.id));
-      const subject = yes ? Sx('SayYourRequestWasApproved1rk7', "{}: your request was approved", d.app.name) : Sx('SayYourRequestWasDeclined8vfp', "{}: your request was declined", d.app.name), lines = [yes
-        ? Sx('SayApprovedYourRequestToConnectOnItsConnectorIs7l4f', "@{} approved your request to connect {} on {}. Its {connector} is being built. You are emailed once it is there, to connect @{}.", d.by.handle, d.app.name, site.name, a.connection)
-        : Sx('SayDeclinedYourRequestToConnectOnYourConnection29rt', "@{} declined your request to connect {} on {}. Your {connection} @{} stays as it is and reads nothing. You can ask again from {Connectors}.", d.by.handle, d.app.name, site.name, a.connection),
-        '', Sx('SayYourConnections3sgj', "Your {connections}: {}", origin + (await connectionsPage().catch(() => '/connectors')))];
-      try { await writeTo(a.id, { kind: 'requests', subject, text: lines.join('\n'), site }); } catch (e) { console.error('[pms] member ' + a.id + ' was not emailed the decision on @' + d.app.handle + ': ' + quiet(e)); }
-    }
-  },
-  // what was asked for can be connected now: told to each member who asked. A key they typed as they asked was sent nowhere, and is asked for again beside the place it goes to
   async built(site, b) {
-    for (const [i, a] of b.asked.entries()) {
-      if (b.asked.findIndex(x => Number(x.id) === Number(a.id)) !== i) continue;
-      const lines = [Sx('SayYouAskedToConnectAndNowYouCanOpenYourConnect6weo', "You asked to connect {}, and now you can. Open your {connection} @{} and press {[Finish connecting]}: it says what {} needs, and where that goes.", b.app.name, a.connection, b.app.name), '', Sx('SayYourConnections3sgj', "Your {connections}: {}", hostOf(site) + (await connectionsPage().catch(() => '/connectors')))];
-      try { await writeTo(a.id, { kind: 'requests', subject: Sx('SayCanBeConnected5lnj', "{} can be connected", b.app.name), text: lines.join('\n'), site }); } catch (e) { console.error('[pms] member ' + a.id + ' was not told that @' + b.app.handle + ' can be connected: ' + quiet(e)); }
+    const origin = hostOf(site), at = origin + (await pathOf('apps').catch(() => '/apps')) + '/@' + b.app.handle, app = b.app.name, told = new Set();
+    for (const c of b.conns || []) {
+      const id = Number(c.creator || c.id), as = c.connection || c.handle, key = id + ':' + (c.how || ''); if (!id || told.has(key)) continue; told.add(key);
+      const why = String(c.why || b.why || '').trim(), how = b.how === 'built' ? c.how : b.how;
+      const [subject, ...lines] = how === 'connected' ? [Sx('SayIsConnected6l97', "{} is connected", app), b.lists === 0 ? Sx('SayIsConnectedAsAnAIModelYouAskInAnIntentThatNa0wrp', "{} is connected, as @{}. {An AI model} you ask in {an intent} that names it looks things up there.", app, as) : Sx('SayIsConnectedAsWhatItHoldsIsBeingBroughtInNowA9coq', "{} is connected, as @{}. What it holds is being brought in now, and stays up to date by itself.", app, as)]
+        : how === 'signin' ? [Sx('SaySignInAtToFinish6jsn', "Sign in at {} to finish", app), Sx('SayIsReadyOpenItAndPressSignInOnYourConnection38qj', "{} is ready. Open it, and press Sign in on your {connection} @{}.", app, as)]
+        : how === 'failed' ? [Sx('SayCouldNotBeConnected96r8', "{} could not be connected", app), why, Sx('SayOpenItToTryAgainOrToTakeYourConnectionAway6dae', "Open it to try again, or to take your {connection} @{} away.", as)]
+        : [Sx('SayNeedsOneMoreThingFromYou6kdt', "{} needs one more thing from you", app), why, Sx('SayOpenItAndTypeItThereYourConnectionIs7sfl', "Open it and type it there. Your {connection} is @{}.", as)];
+      try { await writeTo(id, { kind: 'requests', subject, text: [...lines.filter(Boolean), '', at].join('\n'), site }); } catch (e) { console.error('[pms] member ' + id + ' was not told how @' + b.app.handle + ' stands: ' + quiet(e)); }
     }
   } };
 const mcpServer = require('./apps/5707023')({ standIn: standIn('PMS_BASE_MCP') || '', log: m => console.log(m) });
 const pms = require('./apps/3900164')({ errands: { create: (site, me, body, form) => tasks.create(site, me, body, form), finish: (site, me, tag, text) => tasks.settle({ ...me, site: site.id }, { task: tag, state: 'Finished', text }), as: work => inNameOf(HOME.id, HOME.id, work), stand: async id => ((await tasks.states([id])).get(id) || { state: 'Cancelled' }).state,
-    whom: async ids => (ids.length ? await mench.entities(q, { id: ids }, 'handle', 'id') : []).map(u => u.handle) }, letsIn: (...a) => appServers.heard(...a), everyone: rights.everyone, pool, q, pub, spaceOrder: me => spacesApp.order(me), sitekey: siteKey, keys, freeHandle, asks: rights.asks, who: rights.who, task: (site, me, body, form) => tasks.create(site, me, body, form), settled: (site, me, tag) => tasks.setState(site, me, { task: tag, state: 'Finished' }), tell: { requested: (site, request) => sets.after('WhenAConnectorIsRequested', { site, request }), decided: (site, decision) => sets.after('WhenAConnectorIsDecided', { site, decision }), built: built => sets.after('WhenAConnectorIsBuilt', { site: HOME, built }), read: (site, me, born) => { if (born.has('PMSTransactions')) sets.after('WhenTransactionsAreRead', { site, me }); } }, told: (conn, x) => asApp('PayPalInvoice', () => invoices.changed(conn, x.invoice)), log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: Sx.late(() => standIn('PMS_HOOK_BASE') || 'https://' + homeAddress()), saidBase: standIn('PMS_BASE_SAID') || '', repo: process.env.RENDER_GIT_REPO_SLUG || 'askmench/webapp', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
+    whom: async ids => (ids.length ? await mench.entities(q, { id: ids }, 'handle', 'id') : []).map(u => u.handle) }, letsIn: (...a) => appServers.heard(...a), everyone: rights.everyone, pool, q, pub, spaceOrder: me => spacesApp.order(me), sitekey: siteKey, keys, freeHandle, asks: rights.asks, who: rights.who, task: (site, me, body, form) => tasks.create(site, me, body, form), reads: { who: me => ai.lookerOf(me), write: (me, x) => ai.lookedUp(HOME, me, x) }, settled: (site, me, tag) => tasks.setState(site, me, { task: tag, state: 'Finished' }), tell: { built: built => sets.after('WhenAConnectorIsBuilt', { site: HOME, built }), read: (site, me, born) => { if (born.has('PMSTransactions')) sets.after('WhenTransactionsAreRead', { site, me }); } }, told: (conn, x) => asApp('PayPalInvoice', () => invoices.changed(conn, x.invoice)), log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: Sx.late(() => standIn('PMS_HOOK_BASE') || 'https://' + homeAddress()), saidBase: standIn('PMS_BASE_SAID') || '', repo: process.env.RENDER_GIT_REPO_SLUG || 'askmench/webapp', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
   // a site by its entity's id, as the ledger names it, with the address it answers at: PMS Importer says which site a connection belongs to
   siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: hostsOf(s)[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: HOME.host } : null; },
   adapters: [require('./apps/43017')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined, note: m => console.log(m) }),
@@ -1859,7 +1825,7 @@ const pms = require('./apps/3900164')({ errands: { create: (site, me, body, form
     // the accounts a site's own email, files and payments go through (apps/19997.js, apps/6290.js)
     require('./apps/19997')({ endpoint: standIn('PMS_BASE_AWS') ? () => standIn('PMS_BASE_AWS') : undefined }), require('./apps/6290')({ base: standIn('PMS_BASE_PAYPAL'), sandbox: standIn('PMS_BASE_PAYPAL_SANDBOX') }),
     require('./apps/6293')({ base: standIn('PMS_BASE_GIPHY') }),      // the GIFs of the New window (apps/6293.js)
-    require('./apps/7964246')({ base: standIn('PMS_BASE_SAID') }),      // Claude Code, which writes a connector down once it was approved (apps/7964246.js, apps/3900164.builds.js)
+    require('./apps/7964246')({ base: standIn('PMS_BASE_SAID') }),      // Claude Code, which writes down how an app is asked that somebody connects first (apps/7964246.js, apps/3900164.builds.js)
     require('./apps/5700030')({ base: standIn('PMS_BASE_RENDER') }), require('./apps/3303')({ base: standIn('PMS_BASE_GITHUB'), tokenUrl: standIn('PMS_TOKEN_GITHUB'), authUrl: standIn('PMS_AUTH_GITHUB') }),
     // AI tool apps: any MCP server a member connects by its address. Its tools are what an AI app a member asks calls through the
     // connection (apps/5707023.js)
@@ -2146,8 +2112,6 @@ const sets = require('./setsoff')({ q, made, works: {
   TellTheirPhone: { needs: ['me', 'what'], does: x => phone.tell(x.me.id, x.what) },
   EmailWhoAsked: { needs: ['site', 'me', 'answer'], does: x => aiMails.answered(x.site, x.me, x.answer) },
   EmailTheSpendAlert: { needs: ['site', 'me', 'rows'], does: x => aiMails.alert(x.site, x.me, x.rows) },
-  EmailTheAdministrators: { needs: ['site', 'request'], does: x => connectorTell.requested(x.site, x.request) },
-  EmailWhoRequestedIt: { needs: ['site', 'decision'], does: x => connectorTell.decided(x.site, x.decision) },
   EmailWhoCanConnectItNow: { needs: ['site', 'built'], does: x => connectorTell.built(x.site, x.built) },
   EmailWhoRunsTheirSpaces: { needs: ['erasing'], does: x => erasing.emailRunners(x.erasing) }
 } });
@@ -2816,7 +2780,7 @@ jobs.add({ key: 'JobErase', app: 'MyData', single: true, run: () => erasing.due(
 jobs.add({ key: 'JobPictures', app: 'BackgroundView', single: true, run: () => pictures.turn() });      // the pictures other companies serve, copied here (pictures.js)
 jobs.add({ key: 'JobTidyIndexes', app: 'BackgroundView', single: true, run: ({ by }) => tidyIndexes(!!by) });      // once a month, at night; at once where an administrator asks for it (db/keep.js)
 jobs.add({ key: 'JobAppServers', app: 'Connectors', single: true, run: ({ by }) => appServers.look({ all: !!by }) });      // the apps with a server of their own are asked how a member gets in
-jobs.add({ key: 'JobConnectorBuilds', app: 'Connectors', single: true, run: () => pms.builds() });      // a connector somebody approved is built, one after another (apps/3900164.builds.js)
+jobs.add({ key: 'JobConnectorBuilds', app: 'Connectors', single: true, run: () => pms.builds() });      // an app somebody connected that has no connector yet is given one (apps/3900164.builds.js)
 jobs.add({ key: 'JobUpsellHolds', app: 'Upsells', single: true, run: async () => [await upsells.look({ id: HOME.id }), await guestStay.look({ id: HOME.id })].filter(Boolean).join('. ') });      // what guests did on Stripe's page and did not come back from: the cards held for what they asked for (apps/7970737.js), and those left for a deposit (apps/7966811.js)
 jobs.add({ key: 'JobErasePhotoIDs', app: 'YourStay', single: true, run: () => guestStay.tidy({ id: HOME.id }) });      // the photo IDs of guests who left are deleted, and their cards taken off (apps/7966811.js)
 jobs.add({ key: 'JobNextCheckouts', app: 'Operations', single: true, run: () => saidApps.schedule({ id: HOME.id }) });      // what was ordered for a home's next checkout gets its day once there is one (saidapp.js)
@@ -3242,7 +3206,7 @@ const DOORS = new Map(Object.entries({
     // connections, and what comes in through them
     'pms/connect': (site, me, body, x) => pms.connect(site, me, { ...body, origin: cameAt(x.req) }), 'pms/signin': (site, me, body, x) => pms.signin(site, me, { ...body, origin: cameAt(x.req) }),      // (the address an app's maker sends the member back to is this site's own, never one the page names)
     'pms/preview': (site, me, body) => pms.preview(site, me, body), 'pms/import': (site, me, body) => pms.importNow(site, me, body), 'pms/stop': (site, me, body) => pms.stop(site, me, body), 'pms/update': (site, me, body) => pms.update(site, me, body),
-    'pms/schedule': (site, me, body) => pms.schedule(site, me, body), 'pms/live': (site, me, body) => pms.live(site, me, body), 'pms/company': (site, me, body) => pms.setCompany(site, me, body), 'pms/permit': (site, me, body) => pms.permit(site, me, body),
+    'pms/again': (site, me, body) => pms.again(site, me, body), 'pms/schedule': (site, me, body) => pms.schedule(site, me, body), 'pms/live': (site, me, body) => pms.live(site, me, body), 'pms/company': (site, me, body) => pms.setCompany(site, me, body), 'pms/permit': (site, me, body) => pms.permit(site, me, body),
     'pms/mapcustom': (site, me, body) => pms.mapCustom(site, me, body), 'pms/customaudit': (site, me, body) => pms.auditCustom(site, me, body.listing, true), 'pms/settings': (site, me, body) => pms.settings(site, me, body),
     'pms/remove': async (site, me, body) => { await messaging.leaving(site, me, body.connection); return pms.remove(site, me, body); },      // (a number still answered on Mench is given back first)
     'reservations/new': (site, me, body) => reserve.make(site, me, body), 'reservations/change': (site, me, body) => rebook.change(site, me, body), 'reservations/nights': (site, me, body) => rebook.nights(site, me, body), 'inbox/done': (site, me, body) => inbox.mark(site, me, body),
@@ -3559,8 +3523,8 @@ async function stepOn(site, me, body) {
     const kept = await asApp('PMSImporter', () => pms.whichStands(site, me, done.intent)).catch(e => { console.error('[pms] a choice was not read as which value stands: ' + quiet(e)); return null; });
     if (kept) { done.stands = kept; await tasks.setState(site, me, { task: done.intent, state: 'Finished' }).catch(e => console.error('[pms] the task #' + done.intent + ' was answered but not set to Finished: ' + quiet(e))); }
   }
-  // an administrator's choice in the task that reviews a request for a connector is their decision (pms.decide):
-  // asked only of administrators, and of an intent chosen in as a form is (the intent is its own start)
+  // the choice of somebody who may approve connectors in the task about an address its keys would go to is their decision (pms.decide): asked only
+  // of them, and of an intent chosen in as a form is (the intent is its own start)
   if (rights.may(me, 'MayApproveConnectors') && !me.viaKey && String(body.root || '').toLowerCase() === String(body.intent || '').toLowerCase() && Array.isArray(body.picks) && body.picks.length) {
     const decided = await asApp('PMSImporter', () => pms.decide(site, me, done.intent)).catch(e => { console.error('[pms] a choice was not read as a decision: ' + quiet(e)); return null; });
     if (decided) {

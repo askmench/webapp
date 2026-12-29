@@ -67,7 +67,7 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, byWh
   async function tiles(me) {
     const g = await ground(), held = await heldBy(me, g);
     return Promise.all((await ai.apps()).filter(isAgent).map(async a => { const st = me ? await ai.stateOf(me, a.id) : {};
-      return { id: a.id, handle: a.handle, name: a.name, cover: a.cover, about: String(a.about || '').split('\n')[0], works: !!a.service, n: (st.connection ? 1 : 0) + held.filter(k => k.agent === a.id).length, bad: !!(st.connection && st.last && !st.last.ok) || undefined }; }));
+      return { id: a.id, handle: a.handle, name: a.name, cover: a.cover, about: String(a.about || '').split('\n')[0], works: !!a.service, n: (st.connection ? 1 : 0) + held.filter(k => k.agent === a.id).length, bad: st.connection && st.last && !st.last.ok ? 1 : undefined }; }));
   }
 
   // The page: every agent with what this member has with it, and the intent that says how to connect it each way. `only`: one alone, by its handle.

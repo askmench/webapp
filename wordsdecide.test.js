@@ -31,6 +31,7 @@ const ACCEPTED = {
     "r.state === 'not mapped'", "item.event === 'made on Mench'", "got.how === 'no reply in time'", '/^status 5\\d\\d$/', "cover.value === 'far fa-folder-open'", '/^(followers|replies)$/i', '/^(followings|references)$/i', '/texts/',
     '/^apps\\/(\\d+)\\./', '/\\.(?:closest|matches)\\(([^()]*(?:\\([^()]*\\)[^()]*)*)\\)/g', '/^  (?:async )?(?:function|const|let) ([\\w$]+)/', '/const APP_VIEWS = \\{([^}]*)\\}/',      // how the page's code is written, which pageparts.js reads
     '/^free\\b/i',                                             // "Free until 2026-12-15", as the index of models writes a promotion
+    '/\\{\\{today(?:([+-])(\\d{1,4}))?(?::(time|seconds|ms))?\\}\\}/gi',      // a day, as an intent that describes a connector asks for one
     '/^(text|number|url|email|tel|date|time|datetime-local|month|color)$/', '/^(node_modules|\\.git|genie|coverage|extension)$/', '/mench\\.append|advisory|nextval|setval|random\\(|FOR UPDATE/'],
   born: ['/^icon[a-z0-9]/', '/^icon/', '/^@?\\s*(say|words)/i', '/(id|username|domain|scope)$/', '/(versions|models)$/', '/(versions|imagemodels|videomodels)$/', '/imagemodels$/', '/videomodels$/'],
   old: ['/^nobody was asked/', '/^new models were not looked for/', '/^@\\S+ was not updated: /', '/^@\\S+ (updated|stopped|failed): (\\d+) new, (\\d+) changed(?:, (\\d+) gone)?/', '/^no new model/', '/taken off its list|index: [1-9]\\d* facts written/'],
@@ -38,6 +39,7 @@ const ACCEPTED = {
     '/\\.(md|mdx|markdown|mdown|txt|rst|adoc|asciidoc|org|textile)$|(^|\\/)readme$/i', '/<(div|blockquote)[^>]*class="[^"]*gmail_(quote|attr)[^"]*"[\\s\\S]*$/i',      // the kinds of file that hold words, and what Gmail calls a quoted mail in a page
     '/throttl|too many|rate exceeded|sending rate/i', '/quota|SendingPaused|AccountSuspended/i',      // Amazon and Twilio, asked to send faster or more than they let
     '/^\\W*(start|unstop)\\W*$/i',                             // the two words Twilio itself takes to text a phone again
+    '/\\b(mutation|subscription)\\b/', '/^authorization\\s*:/i',      // how GraphQL begins what changes something, and the header a key stands in
     '/^(subject|title)\\s*:\\s*/i', '/statement timeout|canceling statement/i', '/AccessDenied|not authorized/i', '/^timeout exceeded when trying to connect/', '/licen[cs]|permit|regulat|registr|complian|legal/i',
     '/@(guest\\.airbnb\\.com|guest\\.booking\\.com|.*\\bhomeaway\\.com|.*\\bvrbo\\.com|.*expediapartnercentral\\.com|.*\\.guesty\\.com|example\\.(com|org|net)|.*\\binvalid)$/i', '/^(no-?reply|no-?email|none|unknown|test|null|na|n\\/a)@/i', '/relay|noreply/i'],      // an address a booking site lends a guest, or none at all
   shown: ['/, a menu of the site\\.$/', '/^Data\\s+/i'],

@@ -1,20 +1,36 @@
   /* ---------- PMS Importer: connecting, previewing, importing, reading back, removing ---------- */
-  let pmsSeen = null, pmsTimer = 0;
+  let pmsSeen = null, pmsTimer = 0, pmsNext = 0;
   // A connection is one line: its name, which opens its entity; what is under way or what it holds, in a few words; and a button
   // for everything that can be done with it. The rest (the kinds it brought in, its loops, a preview or an import as it goes)
   // stands under the line, closed until it is opened or a preview starts. Drawn in the app and on the page of the app it
   // connects to; `shared` is one another member made, which is read and nothing else.
   const pmsWide = new Set();                                   // the connections whose details stand open, by handle in small letters: kept while the page is open
   const pmsTip = label => ' title="' + label + '" aria-label="' + label + '"';
-  /* How the connector of an app that was approved stands (`b`, apps/3900164.builds.js): { kind, sign, short, long }. Whoever may approve connectors is told more of it: where the writing of it can be
-     watched, the task that waits for them, why it could not be built, and that nobody connected Claude Code, which builds it */
-  const pmsBuild = b => {
-    const s = (b || {}).state, to = (href, text) => ' <a class="u" href="' + esc(href) + '"' + (/^https:/.test(href) ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + text + '</a>', task = b && b.task ? to('/' + b.task, Hx('SayOpenTheTask', "Open the {task}")) : '';
-    return s === 'building' ? { kind: 'pmsyes', sign: 'gears', short: Hx('SayBeingBuilt', "Being built"), long: Hx('SayItsConnectorIsBeingBuiltThatBegan3yof', "Its {connector} is being built. That began {}.", pmsAgo(b.since)) + (b.watch ? to(b.watch, Hx('SayWatchIt', "Watch it")) : '') }
-      : s === 'look' ? { kind: 'pmsyes', sign: 'eye', short: Hx('SayBuiltWaitingForAYes3gj7', "Built, waiting for a yes"), long: Hx('SayItsConnectorWasBuiltAnAdministratorLooksAtIt4jo0', "Its {connector} was built. {An administrator} looks at it, and at where a key goes, before anybody uses it.") + task }
-      : s === 'failed' ? { kind: 'pmsno', sign: 'circle-xmark', short: Hx('SayCouldNotBeBuilt', "Could not be built"), long: Hx('SayItsConnectorCouldNotBeBuilt5pd5', "Its {connector} could not be built.") + (b.why ? ' ' + esc(b.why) : '') + task }
-      : { kind: 'pmsyes', sign: 'circle-check', short: Hx('SayApprovedBuiltInItsTurn491p', "Approved, built in its turn"), long: Hx('SayItsConnectorWasApprovedAndIsBuiltWhenItsTurn73kv', "Its {connector} was approved, and is built when its turn comes.") + (b && b.lacks ? ' ' + (b.lacks === 'key' ? Hx('SayItIsBuiltByWhoseConnectionNeedsANewKey8vbn', "It is built by {}, whose {connection} needs a new key.", esc(W('ClaudeCode'))) : Hx('SayItIsBuiltByWhichNobodyConnectedYet86we', "It is built by {}, which nobody connected yet.", esc(W('ClaudeCode')))) + to(appOn('apps', '@' + H('ClaudeCode')), b.lacks === 'key' ? Hx('SayGiveItOne', "Give it one") : Hx('SayConnectIt', "Connect it")) : '') };
+  /* An app nobody had connected before is set up as somebody does (`c.build`, apps/3900164.builds.js). What the line of their connection says of that (`line`), and what its details do (`html`): the steps it goes through with the
+     one it is at, or what stands in its way with what there is to do about it */
+  const pmsSetup = c => {
+    const b = c.build || {}, s = b.state, name = c.pms ? c.pms.name : c.name, app = '<b>' + esc(name) + '</b>', h = esc(c.handle), at = s !== 'building' || b.stage === 'read' ? 1 : 2, agents = partUrl('apps', menuEntry('AppsTabs', 'agent'));
+    const stuck = (title, why, act) => '<div class="pmswr" role="alert"><b>' + title + '</b>' + (why ? '<p>' + why + '</p>' : '') + '<p class="pmswra">' + act + '</p></div>', press = (what, text) => '<button type="button" class="btn small" data-pms' + what + '="' + h + '">' + text + '</button>';
+    if (s === 'failed') return { line: '<span class="bad">' + icon('circle-xmark') + ' ' + Hx('SayCouldNotBeConnected', "Could not be connected") + '</span>', html: stuck(Hx('SayCouldNotBeConnected96r8', "{} could not be connected", esc(name)), esc(b.why || ''), press('again', Hx('SayTryAgain', "Try again"))) };
+    if (s === 'key') return { line: '<button type="button" class="u bad" data-pmsfinish="' + h + '">' + Hx('SayFinishConnecting', "Finish connecting") + '</button>', html: stuck(Hx('SayNeedsOneMoreThingFromYou6kdt', "{} needs one more thing from you", esc(name)), esc(b.why || ''), press('finish', Hx('SayFinishConnecting', "Finish connecting"))) };
+    if (s === 'ai') return { line: '<a class="u bad" href="' + esc(agents) + '">' + Hx('SayConnectAnAIModel7rcg', "Connect {an AI model}") + '</a>', html: stuck(Hx('SayConnectAnAIModelFirst17mo', "Connect {an AI model} first"), Hx('SayOneThatLooksThingsUpOnTheWebFindsOutHowIsAsk0vgo', "One that looks things up on the web finds out how {} is asked, on your own key. The rest then goes on by itself.", esc(name)), '<a class="btn small" href="' + esc(agents) + '">' + Hx('SayConnectAnAIModel7rcg', "Connect {an AI model}") + '</a>') };
+    const steps = [Hx('SayWhatYouEnteredIsKeptLocked', "What you entered is kept locked"), s === 'look' ? Hx('SayAnAdministratorIsAskedWhetherYourKeyMayGoTo6lbo', "{An administrator} is asked whether your key may go to {}", '<b>' + esc(b.why || '') + '</b>') + (b.task ? ' <a class="u" href="/' + esc(b.task) + '">' + Hx('SayOpenTheTask', "Open the {task}") + '</a>' : '') : Hx('SayFindingOutHowIsAsked8fs4', "Finding out how {} is asked", app),
+      b.stage === 'mend' ? Hx('SayPuttingRightWhatDidNotWorkWithYourKey', "Putting right what did not work with your key") : Hx('SayTryingItWithYourKey', "Trying it with your key"), Hx('SayBringingInWhatItHolds', "Bringing in what it holds")];
+    return { line: s === 'look' ? '<span class="pmsinit">' + icon('eye') + ' ' + Hx('SayAnAdministratorIsAsked', "{An administrator} is asked") + '</span>' : '<span class="pmsdot"></span> ' + Hx('SayConnectingStepOf6220', "Connecting: step {} of {}", n(at + 1), n(steps.length)),
+      html: '<ul class="pmsdo pmsup" role="status">' + steps.map((t, i) => '<li' + (i < at ? '' : i === at ? ' class="on" aria-current="step"' : ' class="no"') + '>' + (i < at ? icon('check') : i === at && s !== 'look' ? '<span><span class="pmsdot"></span></span>' : icon(i === at ? 'eye' : 'circle')) + '<span>' + t + '</span></li>').join('') + '</ul>'
+        + (s === 'look' ? '' : '<p class="hint">' + (b.full ? Hx('SayAppsWereSetUpTodayAsManyAsOneDayTakesThisOne88t5', "{} apps were set up today, as many as one day takes. This one begins tomorrow by itself.", n(b.full)) : Hx('SayGiveIt10To15MinutesToSyncYouCanLeaveThisPage73qp', "Give it 10 to 15 minutes to sync. You can leave this page: you are emailed once {} is connected.", esc(name))) + '</p>') };
   };
+  // While one is set up its steps go on: what is asked for here, a few seconds apart, as long as its page is in front. Once it is connected, or something stands in its way, the page is drawn again
+  function pmsFollow(r, of) {
+    clearTimeout(pmsNext); const goes = c => c.build && ['building', 'queued'].includes(c.build.state), now = (r.connections || []).filter(goes); if (!now.length) return;
+    pmsNext = setTimeout(async () => {
+      if (!pmsHere() || !document.querySelector('[data-pmssetup]')) return; if (document.hidden) return pmsFollow(r, of);
+      const next = await ask('/api/pms?app=' + of).catch(() => null); if (!next || !next.ready || !document.querySelector('[data-pmssetup]')) return pmsFollow(r, of);
+      if (now.some(c => !(next.connections || []).some(x => x.handle === c.handle && goes(x)))) return render(); pmsSeen = next;
+      for (const c of next.connections.filter(goes)) { const box = document.querySelector('[data-pmssetup="' + CSS.escape(c.handle) + '"]'), row = box && box.closest('.pmsc'), at = row && row.querySelector('[data-pmsstate]'), s = pmsSetup(c); if (at && at.innerHTML !== s.line) at.innerHTML = s.line; if (box && box.innerHTML !== s.html) box.innerHTML = s.html; }
+      pmsFollow(next, of);
+    }, 5000);
+  }
   // What its line says of a connection: what is under way, what is wrong, or when it last took something in and what it holds.
   const pmsState = (c, run, shared = false) => {
     run = shared ? null : run === undefined ? c.run : run;
@@ -22,12 +38,8 @@
     // a run the clock started is not news: the line says so only while something is brought in for the first time
     if (run && run.state === 'running' && run.how !== 'sync') return '<span class="pmsdot"></span> ' + (run.what !== 'import' ? Hx('SayReadingOfKinds9ka4', "Reading: {} of {} kinds", of[0], of[1]) : Hx('SayBringingInOfKinds60cg', "Bringing in: {} of {} kinds", of[0], of[1]));
     if (!shared && c.signin && c.company) return '<button type="button" class="u bad" data-pmssignin="' + esc(c.handle) + '">' + Hx('SaySignInAtToFinish6jsn', "Sign in at {} to finish", (esc(c.pms ? c.pms.name : ''))) + '</button>';
-    // (what an administrator decided of its app's request: approved and being built, or declined; until then it waits)
+    if (!shared && !c.reads) return pmsSetup(c).line;
     if (!shared && c.finish && c.company) return '<button type="button" class="u bad" data-pmsfinish="' + esc(c.handle) + '">' + Hx('SayFinishConnecting', "Finish connecting") + '</button>';
-    const b = !shared && !c.reads && c.decided === 'approved' ? pmsBuild(c.build) : null;
-    if (!shared && !c.reads) return b ? '<span class="pmsinit ' + b.kind + '">' + icon(b.sign) + ' ' + b.short + '</span>'
-      : c.decided === 'declined' ? '<span class="pmsinit pmsno" title="' + Hx('SayAnAdministratorDeclinedThisRequestTheConnect5tww', "{An administrator} declined this request. The {connection} reads nothing. Asking for the app again starts a new review") + '">' + icon('circle-xmark') + ' ' + Hx('SayDeclined', "Declined") + '</span>'
-      : '<span class="pmsinit" title="' + Hx('SayItsConnectorIsNotBuiltYetAnAdministratorWasE46vu', "Its {connector} is not built yet. {An administrator} was emailed and given {a task} to approve or decline it, and it starts working once the {connector} is built") + '">' + pic('ConnectorRequests', 'clock') + ' ' + Hx('SayInitiating', "Initiating") + '</span>';
     if (!shared && !c.company) return '<button type="button" class="u bad" data-pmscompany="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button>';
     if (c.wrong) return bad(c.wrong.how === 'wait' ? Hx('SayIsSlowOrAway1lfy', "{} is slow or away", esc(c.pms ? c.pms.name : c.name)) : c.wrong.how === 'signin' ? Hx('SaySignInAgain', "Sign in again") : Hx('SayNeedsANewKey', "Needs a new key"));
     if (c.alone && shared) return bad(Hx('SayKeptByNobody', "Kept by nobody"));
@@ -156,11 +168,8 @@
       : pmsWrong(c) + (c.run && c.run.state === 'running' && c.run.how !== 'sync' ? '' : pmsLives(c)) + meta
       // made before a company was asked for: it is chosen here, and nothing is previewed or brought in before it is
       + (c.company ? '' : '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + Hx('SayThisConnectionHasNoSpaceYetAConnectionIsPlac9nh8', "This {connection} has no {space} yet. {A connection} is placed under its {site}, its {space} and you before it brings anything in, so the {space} comes first.") + ' <button type="button" class="btn small" data-pmscompany="' + h + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button></span></p>')
-      // a PMS Mench cannot read from yet: its credentials are kept, and that is all there is to show
-      + (!c.reads ? '<p class="pmsrun">' + icon(c.decided === 'approved' ? pmsBuild(c.build).sign : c.decided === 'declined' ? 'circle-xmark' : 'lock') + ' <span>' + (c.decided === 'approved'
-          ? pmsBuild(c.build).long + ' ' + Hx('SayYouAreEmailedOnceCanBeConnectedWhatYouEntere4dhq', "You are emailed once {} can be connected. What you entered is kept locked, and is sent nowhere until then.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its {PMS}"))))
-          : c.decided === 'declined' ? Hx('SayDeclinedAnAdministratorDeclinedTheConnectorF8r5d', "Declined: {an administrator} declined the {connector} for {}. This {connection} reads nothing. Asking for {} again starts a new review.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its {PMS}"))), (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its {PMS}"))))
-          : Hx('SayInitiatingTheConnectorForIsNotBuiltYetAnAdmi9th5', "Initiating: the {connector} for {} is not built yet. {An administrator} was emailed and given {a task} to approve or decline it; once approved it is built, and you are emailed that it can be connected. What you entered is kept locked, and was not tried with {}.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its {PMS}"))), (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its {PMS}"))))) + '</span></p>'
+      // one whose app is set up as it is connected: how far that is
+      + (!c.reads ? '<div data-pmssetup="' + h + '">' + pmsSetup(c).html + '</div>'
         : pmsAsksWhich(c) + pmsMay(c) + (c.company ? pmsServes(c) : '') + pmsUses(c, r) + pmsMail(c, r) + pmsCfLine(c) + pmsStands(c)
         + (c.changes && (c.changes.waiting || c.changes.refused) ? '<p class="pmsev"><span>' + pic('PMSChanges', 'right-left') + ' ' + Hx('SayChangedHereWaitingToBeSentNotTaken0565', "Changed here: {} waiting to be sent, {} not taken.", String(c.changes.waiting), String(c.changes.refused)) + '</span></p>' : '')
         + (c.lines ? pmsLines(c) : '')
@@ -180,11 +189,11 @@
   // what the member's spaces brought in through somebody else's: read here, nothing else
   const cnShared = r => { const of = (r && r.shared) || []; return !of.length ? '' : '<h2 class="sec cnxh"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourSpaces', "From your {spaces}") + '<b>' + n(of.length) + '</b></span>' + cnxClock() + '</h2><div class="pmscs cnx">' + of.map(c => pmsCard(c, r, true)).join('') + '</div>'; };
   // Read before the rows are drawn: back from signing in at an app's maker, what came of it is said once, and that connection's details stand open. Gives what is done once they stand: an import under way is followed
-  function cnLive(r) {
+  function cnLive(r, of) {
     pmsSeen = r; for (const c of r.connections || []) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
     if (new URLSearchParams(location.search).has('signed')) history.replaceState(history.state, '', location.pathname);
     if (r.came && r.came.at !== pmsCame) { pmsCame = r.came.at; if (r.came.connection) pmsWide.add(String(r.came.connection).toLowerCase()); const say = r.came.say; if (say) setTimeout(() => toast(say), 50); }
-    return () => { pmsMailOpen(); for (const c of r.connections || []) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); };
+    return () => { pmsMailOpen(); for (const c of r.connections || []) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); pmsFollow(r, of); };
   }
   // The part of an app's page that is about connecting to it: what adds a connection, the ones there are, and, while there is none, what it takes or what would be brought in
   function cnApp(r, go, sec, start) {
@@ -198,30 +207,30 @@
       if (steps.length || (a.steps.full && ME)) sec(Hx('SayHowToConnectIt', "How to connect it"), steps.map(agentSteps).join('') + (a.steps.full ? agentAddress(d) : ''));
       return;
     }
-    const c = r.connections; if (!c || !c.ready || !ME) return; start.push(cnLive(c));
+    const c = r.connections; if (!c || !c.ready || !ME) return; start.push(cnLive(c, plainly(x.handle)));
     const p = (c.pmss || [])[0], rows = cnRows(c), shared = cnShared(c);
-    if (c.allowed && p && p.connectable) go.push('<button type="button" class="btn" data-pmsopen="' + h + '">' + (p.reads ? pic('PMSConnect', 'plus') + ' ' + esc(W('PMSConnect')) : pic('ConnectorRequests', 'clock') + ' ' + Hx('SayRequest', "Request")) + '</button>');
+    if (c.allowed && p && p.connectable) go.push('<button type="button" class="btn" data-pmsopen="' + h + '">' + pic('PMSConnect', 'plus') + ' ' + esc(W('PMSConnect')) + '</button>');
     if (rows.length) sec(title, '<div class="pmscs cnx">' + [...rows.filter(y => y.bad), ...rows.filter(y => !y.bad)].map(y => y.html).join('') + '</div>', rows.length);
     if (shared) sec(rows.length ? '' : title, shared);
     if (!c.allowed) return sec(rows.length || shared ? '' : title, notGiven());
     if (r.acts) sec(Hx('SayWhatAnAIModelCanDoThroughIt4att', "What {an AI model} can do through it"), r.acts.length ? '<ul class="apxd">' + r.acts.map(a => '<li>' + (a.tag ? '<a href="/' + esc(a.tag) + '" title="' + esc(a.does) + '">' + esc(a.name || a.does) + '</a>' : esc(a.does)) + (a.changes && !a.tag ? ' <small>' + icon('check') + ' ' + Hx('SayWaitsForYourYes0ugd', "waits for your yes") + '</small>' : '') + '</li>').join('') + '</ul>' : (r.with || []).some(y => y.does.includes('skill')) ? '' : '<p class="hint pad">' + Hx('SayWhatItsServiceOffersItsToolsAreReadOnceItIsC9k05', "What its service offers: its tools are read once it is connected.") + '</p>');
     if (rows.length || !p) return;
-    const stand = menuEntry('ConnectorStands', stStands(x)), kinds = p.kinds || [];
-    sec(title, '<p class="hint pad">' + (p.reads ? Hx('SayNoneYetAddAConnectionAndItStaysInStepByItsel4sna', "None yet. Add {a connection} and it stays in step by itself from then on. Add as many as you like.") : p.approved ? pmsBuild(p.build).long : esc((stand && stand.about) || '')) + '</p>'
+    const kinds = p.kinds || [];
+    sec(title, '<p class="hint pad">' + Hx('SayNoneYetAddAConnectionAndItStaysInStepByItsel4sna', "None yet. Add {a connection} and it stays in step by itself from then on. Add as many as you like.") + '</p>'
       + (kinds.length ? '<p class="apxkh">' + Hx('SayWhatItCanBringIn', "What it can bring in") + '</p><ul class="apxk">' + kinds.map(k => '<li>' + coverIcon(k.cover, 'cube') + '<span><b>' + esc(k.name) + '</b><small>' + esc(k.about || '') + '</small></span></li>').join('') + '</ul>' : ''));
   }
-  // Every connection, whatever its app. What needs its member comes first (Connection Errors), then what waits for its connector to be built (Initiating), then the live ones, group by group
+  // Every connection, whatever its app. What needs its member comes first (Connection Errors), then what is being set up (Initiating), then the live ones, group by group
   async function cnEvery() {
     document.title = W('PMSConnections') + ' | ' + SITE.name; appPage = 'PMSImporter';
     const [r, ag] = await Promise.all([get('/api/pms?app=*'), get('/api/agents').catch(() => null)]), back = '<p class="stback"><a data-keep href="' + esc(urlOf('pms')) + '">' + icon('arrow-left') + ' ' + esc(W('PMSImporter')) + '</a></p>';
-    const live$ = r && r.ready ? cnLive(r) : () => {}; ready = () => { live$(); stBehind(); };
+    const live$ = r && r.ready ? cnLive(r, '*') : () => {}; ready = () => { live$(); stBehind(); };
     const groups = (r && r.groups) || [], models = groups.find(g => g.born === 'aimodels'), rows = cnRows(r, ag).map(x => ({ ...x, group: x.models ? (models || {}).handle : (groups.find(g => g.apps.includes(x.app)) || {}).handle })), wrong = rows.filter(x => x.bad), waits = rows.filter(x => !x.bad && x.wait), live = rows.filter(x => !x.bad && !x.wait);
     const part = (g, of) => !of.length ? '' : '<section class="cnxg"><p class="cnxgh">' + (g ? '<a href="' + esc(urlOf('pms') + '&group=' + plainly(g.handle)) + '">' + esc(g.name) + '</a>' : Hx('SayOtherConnectors582j', "Other {Connectors}")) + '<b>' + n(of.length) + '</b></p><div class="pmscs cnx">' + of.map(x => x.html).join('') + '</div></section>';
     // which site this is: a connection belongs to the site it is made on, and what it imports is placed under that site's entity
     const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>' + Hx('SayYouAreOnAConnectionMadeHereBelongsToThisSite6hxv', "You are on {}. {A connection} made here belongs to this {site} for good, and imports for {a space} you choose when you make it. The {connection} is placed under three {entities}: this {site} ({}), that {space}, and you ({}). Everything it brings in is placed under the {connection} alone. The {members} of the {space} read it too. Your {connections} are listed and managed from every {site} you sign in on; each stays with the {site} it was made on.", '<b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : ''), pmsAt(r.site), pmsAt(ME)) + '</span></p>' : '';
     return appHead('apps') + '<div class="apx">' + back
       + (wrong.length ? '<h2 class="sec cnxbadh" id="connectionerrors"><span>' + icon('circle-xmark') + esc(menuSay('ConnectionStages', 'errors')) + '</span><b>' + n(wrong.length) + '</b></h2><div class="pmscs cnx cnxbad">' + wrong.map(x => x.html).join('') + '</div>' : '')
-      + (waits.length ? '<h2 class="sec cnxh cnxwaith" id="initiating"><span>' + pic('ConnectorRequests', 'clock') + esc(menuSay('ConnectionStages', 'initiating')) + '<b>' + n(waits.length) + '</b></span></h2><div class="pmscs cnx cnxwait">' + waits.map(x => x.html).join('') + '</div>' : '')
+      + (waits.length ? '<h2 class="sec cnxh cnxwaith" id="initiating"><span>' + icon('clock') + esc(menuSay('ConnectionStages', 'initiating')) + '<b>' + n(waits.length) + '</b></span></h2><div class="pmscs cnx cnxwait">' + waits.map(x => x.html).join('') + '</div>' : '')
       // the title, its number and the clock over the times are one line: the list has no line of column titles
       + '<h2 class="sec cnxh" id="connections"><span>' + pic('PMSConnections', 'link') + esc(menuSay('ConnectionStages', 'live')) + '<b>' + n(live.length) + '</b></span>' + pmsCfAllBtn((r && r.connections) || []) + (live.length ? cnxClock() : '') + '</h2>'
       + (live.length ? groups.map(g => part(g, live.filter(x => x.group === g.handle))).join('') + part(null, live.filter(x => !groups.some(g => g.handle === x.group))) : rows.length ? '' : empty(Tx('SayNoConnectionsYet', "No {connections} yet"), Tx('SayChooseAConnectorInConnectorsToAddYourFirstCo4jn4', "Choose {a connector} in {Connectors} to add your first {connection}.")))

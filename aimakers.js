@@ -3,7 +3,8 @@
 /* One service for each maker (SERVICES), and one for any address that speaks as OpenAI does (compatible, ownAddress): where it is asked, how a question is put to it,
    what its answer, its count of tokens and its refusals look like. Nothing here reads the ledger, and nobody's key is kept here: whoever asks hands it over.
 
-     askWhole(service, key, model, system, parts, opts)    an answer, gone on with where it was cut off    { text, used, … } or { error, kind }
+     askWhole(service, key, model, system, parts, opts)    an answer, gone on with where it was cut off    { text, used, … } or { error, kind }. One that looked things up has its words as its maker sent them too (`raw`):
+                                                           in `text` the pages it cites are marks (webpages.js)
      service.models(key)                                   what a key can use
      drawModel, service.draw, service.film                 pictures and videos */
 const stream = require('./stream'), outbound = require('./outbound'), webpages = require('./webpages'), standard = require('./answer');
@@ -216,7 +217,7 @@ async function askWhole(service, key, model, system, parts, opts = {}) {
   let got = seen(await service.ask(key, model, system, parts, opts));
   for (let on = 0; got && !got.error && got.short && got.short !== 'late' && on < ALLOWS.goesOn; on++) {
     const had = got.text, next = await service.ask(key, model, system, [...parts, { text: skill('GoOnFromYourLastWords', { words: webpages.placed(had) }) }], { ...opts, web: '', opens: '', code: false, cache: false, words: true, ...(opts.hears ? { hears: t => opts.hears(standard.joined(had, t)) } : {}) });
-    got = { ...got, used: next && next.used ? plusUsed(got.used, next.used) : got.used, ...(next && next.text ? { text: standard.joined(had, next.text), short: next.short || '', on: on + 1 } : {}) };
+    got = { ...got, used: next && next.used ? plusUsed(got.used, next.used) : got.used, ...(next && next.text ? { text: standard.joined(had, next.text), ...(got.raw ? { raw: standard.joined(got.raw, next.text) } : {}), short: next.short || '', on: on + 1 } : {}) };
     if (!next || !next.text) break;
     got = seen(got);
   }
@@ -225,7 +226,7 @@ async function askWhole(service, key, model, system, parts, opts = {}) {
 const clip = s => Math.min(SECONDS.most, Math.max(SECONDS.least, Math.round(N(s) || SECONDS.usual)));
 
 /* Looking things up. A maker's own search, run by it while its model answers, on the member's key: what a model is told of it goes with it
-   (`opts.web`), so that one that is asked without it is not told that it can. Every answer says which pages it cites (webpages.js): `pages`,
+   (`opts.web`), so that one that is asked without it is not told that it can. `opts.searches` and `opts.reads`: how often it may, where that is another number than an answer's. Every answer says which pages it cites (webpages.js): `pages`,
    marked in its words, and `opened`, those it was shown (`read`: those it opened).
    OpenAI, xAI and Meta give it to a model asked through their Responses, and nothing of the question is kept there (`store`). Null where the
    service or the model gives none: it is asked without, and one that refused twice in a row is asked so at once for some hours (`unlooked`) */
@@ -233,7 +234,7 @@ const unlooked = new Map(), looksAt = at => { const no = unlooked.get(at); retur
 const looked = (at, did) => { if (did) return unlooked.delete(at); if (unlooked.size > 500) unlooked.clear(); unlooked.set(at, { times: ((unlooked.get(at) || {}).times || 0) + 1, at: Date.now() }); };
 async function lookUp(who, root, key, model, system, parts, opts, include = '') {      // include: what this maker has to be asked for by name to say which pages its model was shown
   const content = parts.map(p => p.text !== undefined ? { type: 'input_text', text: p.text } : { type: 'input_image', image_url: p.b64 ? b64url(p) : p.url });
-  const body = { model, input: [{ role: 'system', content: system + '\n\n' + opts.web }, { role: 'user', content }], tools: [{ type: 'web_search' }], max_tool_calls: WEB.searches + WEB.reads, max_output_tokens: opts.most || ALLOWS.room, store: false, ...(include ? { include: [include] } : {}), ...(opts.effort ? { reasoning: { effort: opts.effort } } : {}) };
+  const body = { model, input: [{ role: 'system', content: system + '\n\n' + opts.web }, { role: 'user', content }], tools: [{ type: 'web_search' }], max_tool_calls: (opts.searches || WEB.searches) + (opts.reads || WEB.reads), max_output_tokens: opts.most || ALLOWS.room, store: false, ...(include ? { include: [include] } : {}), ...(opts.effort ? { reasoning: { effort: opts.effort } } : {}) };
   const send = () => askLong(root + '/responses', { headers: { authorization: 'Bearer ' + key }, ms: opts.ms, shape: 'responses', hears: opts.hears, plain: body, body: { ...body, stream: true } });
   let r = await send();
   if (roomy(r) && body.max_output_tokens > ALLOWS.small) { body.max_output_tokens = ALLOWS.small; r = await send(); }
@@ -249,7 +250,7 @@ async function lookUp(who, root, key, model, system, parts, opts, include = '') 
   const searches = N((u.server_side_tool_usage_details || {}).web_search_calls || 0) || calls.filter(x => what(x) === 'search').length; if (took && searches) took.searches = searches;
   const opened = [...calls.filter(x => what(x) !== 'search' && x.action.url).map(x => ({ url: x.action.url, seen: true, read: true })), ...calls.flatMap(x => (x.action && x.action.sources) || []).filter(s => s && s.url).map(s => ({ url: s.url, title: s.title, seen: true })), ...found.filter(f => f.seen)], { text, pages } = webpages.marked(is.map(c => c.text).join(''), [...found, ...opened], calls.length > 0);      // (one listed with no place in the words is one it was shown)
   const short = shortOf(r, ((r.data || {}).incomplete_details || {}).reason);
-  return text.trim() ? { text, used: took, ...(short ? { short } : {}), ...(calls.length ? { web: true, pages, opened } : {}) }
+  return text.trim() ? { text, raw: is.map(c => c.text).join(''), used: took, ...(short ? { short } : {}), ...(calls.length ? { web: true, pages, opened } : {}) }
     : { ...fault(r.status === 200 ? 500 : r.status, who, r.data, r.status === 200 ? (r.data.incomplete_details || {}).reason || r.data.status || '' : undefined), ...(took ? { used: took } : {}) };
 }
 // maker: the app whose lines tell its models apart (by its id, or the handle it was born with), or '' for a service of any maker's models. tokens: what it calls the room of an answer.
@@ -382,7 +383,7 @@ const openaiLike = (who, env, url, maker, tokens, { via: call = call0, exact = f
     if (took && searches) took.searches = searches;
     if (whole && may) looked(at, !!body.tools);
     const found = notes.map(n => ({ url: n.url, title: n.title, ...(n.end_index > 0 ? { at: N(n.end_index) } : { seen: true }) }));
-    if (whole && body.tools && (searches || found.length)) return { ...webpages.marked(text, found, searches > 0), used: took, ...(short ? { short } : {}), web: true, opened: found.filter(f => f.seen) };
+    if (whole && body.tools && (searches || found.length)) return { ...webpages.marked(text, found, searches > 0), raw: text, used: took, ...(short ? { short } : {}), web: true, opened: found.filter(f => f.seen) };
     return whole ? { text, used: took, ...(short ? { short } : {}) } : { ...fault(r.status === 200 ? 500 : r.status, who, r && r.data, r.status === 200 ? (((r.data || {}).choices || [])[0] || {}).finish_reason || '' : undefined), ...(took ? { used: took } : {}) };
   }
 });
@@ -440,7 +441,7 @@ const SERVICES = {
       // its own tools, run by Anthropic and not here: the web, and code in Anthropic's sandbox. The tool's name and version are
       // as Anthropic's page gave them in December 2026; no beta header is asked for.
       let web = opts.web || '';
-      const tools = () => [...(web ? [{ type: 'web_search_20250305', name: 'web_search', max_uses: WEB.searches }, { type: 'web_fetch_20250910', name: 'web_fetch', max_uses: WEB.reads, max_content_tokens: WEB.pageTokens, citations: { enabled: true } }] : []),
+      const tools = () => [...(web ? [{ type: 'web_search_20250305', name: 'web_search', max_uses: opts.searches || WEB.searches }, { type: 'web_fetch_20250910', name: 'web_fetch', max_uses: opts.reads || WEB.reads, max_content_tokens: WEB.pageTokens, citations: { enabled: true } }] : []),
         ...(opts.code ? [{ type: 'code_execution_20250825', name: 'code_execution' }] : [])];
       // Where the same question is sent again within minutes (an answer that acts through a connection, round after
       // round), the rules and the question are marked for Anthropic's cache: written once at a little more than the
@@ -480,7 +481,7 @@ const SERVICES = {
       if (got && sum.searches) got.searches = sum.searches;
       if (got && sum.runs) got.runs = sum.runs;
       const short = shortOf(r, r && r.data && r.data.stop_reason);
-      return text.trim() ? { text, used: got, ...(short ? { short } : {}), ...(looked ? { web: true, pages, opened: seen } : {}) } : { ...fault(r && r.status === 200 ? 500 : r ? r.status : 0, 'Anthropic', r && r.data, r && r.status === 200 ? (r.data && r.data.stop_reason) || '' : undefined), ...(got ? { used: got } : {}) };
+      return text.trim() ? { text, used: got, ...(short ? { short } : {}), ...(looked ? { web: true, pages, opened: seen, raw: is.map(c => String(c.text || '')).join('') } : {}) } : { ...fault(r && r.status === 200 ? 500 : r ? r.status : 0, 'Anthropic', r && r.data, r && r.status === 200 ? (r.data && r.data.stop_reason) || '' : undefined), ...(got ? { used: got } : {}) };
     }
   },
   [ID.CHATGPT]: { ...openaiLike(Sx.late(() => Sx('SayOpenAI9wo9', "{OpenAI}")), 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', ID.CHATGPT, 'max_completion_tokens', { draws: true, batches: true, edits: 'list', looks: 'responses', shows: 'web_search_call.action.sources' }) },      // @ChatGPT

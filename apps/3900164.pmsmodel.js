@@ -58,9 +58,9 @@ const KINDS = {
     about: () => Sx('SayAnOwnerOfAListingAPMSManagesWhoTheyAreIsShow1a91', "An owner of {a listing} {a PMS} manages. Who they are is shown to the {members} of the {connection} that brought them in, and to nobody else.") },
   TeamUsers: { as: 'object', one: () => Sx('SayTeamUser5ict', "{Team User}"), people: true, group: 'people', profiles: ['PMSPersonProfile'], title: ['FullName', 'Email'], sub: ['JobTitle', 'Email'],
     about: () => Sx('SayAPersonWhoWorksInAPMSAccountWhoTheyAreIsShow5p65', "A person who works in {a PMS} account. Who they are is shown to the {members} of the {connection} that brought them in, and to nobody else.") },
-  // whoever writes to a connected phone number, WhatsApp or mailbox and is known as nobody else yet (apps/3900164.pmsimport.js): no PMS's phone book is read
+  // somebody an app knows (a customer, a lead, a subscriber), and whoever writes to a connected phone number, WhatsApp or mailbox and is known as nobody else yet (apps/3900164.pmsimport.js)
   PhoneBook: { as: 'object', one: () => Sx('SayContact', "Contact"), people: true, group: 'people', profiles: ['PMSPersonProfile'], title: ['FullName', 'Company', 'Email'], sub: ['Company', 'Phone'],
-    about: () => Sx('SaySomebodyWhoWroteToOrCalledAConnectedNumberOr6rlj', "Somebody who wrote to or called a connected number or mailbox. Who they are is shown to the {members} of the {connection} that brought them in, and to nobody else.") },
+    about: () => Sx('SaySomebodyAConnectedAppKnowsOrWhoWroteToOrCall8tjl', "Somebody a connected {app} knows, or who wrote to or called a connected number or mailbox. Who they are is shown to the {members} of the {connection} that brought them in, and to nobody else.") },
   Listings: { as: 'object', one: () => Sx('SayListing', "{Listing}"), group: 'properties', profiles: ['PMSListingProfile'], title: ['Nickname', 'Title'], sub: ['City', 'Title'], custom: true,
     rel: { HomeOwners: {}, Listings: {} },
     about: () => Sx('SayAListingAPMSHoldsWhatItIsCalledWhereItIsAndE2bt1', "{A listing} {a PMS} holds. What it is called, where it is and everything else about it are shown to the {members} of the {connection} that brought it in.") },
@@ -134,8 +134,17 @@ const KINDS = {
   // is kept for, where the PMS says which
   SavedReplies: { as: 'intent', one: () => Sx('SaySavedReply8td4', "{Saved Reply}"), group: 'intents', names: ['skill', 'Skills'], profiles: ['PMSSavedReplyProfile'], rel: { Listings: {} }, most: 400 }
 };
+/* What any app may keep, whatever it is for (a connector described on Mench, 3900164.said.js): each a thing like the others, with the fields of one profile, @AppThingProfile. A list of something none of these is
+   says so with AppThings and @AppThingType. What one says it belongs to is another of these above it, or somebody or a home the same connection brought in */
+const THINGS = { AppCompanies: () => Sx('SayCompany', "Company"), AppBoards: () => Sx('SayBoard', "Board"), AppProducts: () => Sx('SayProduct', "Product"), AppDevices: () => Sx('SayDevice', "Device"), AppForms: () => Sx('SayFormOrSurvey', "Form or survey"), AppCampaigns: () => Sx('SayCampaign', "Campaign"),
+  AppDeals: () => Sx('SayDeal', "Deal"), AppOrders: () => Sx('SayOrder', "Order"), AppInvoices: () => Sx('SayInvoiceOrBill', "{Invoice} or bill"), AppPayments: () => Sx('SayPayment', "Payment"), AppTickets: () => Sx('SayTicket', "Ticket"), AppMeetings: () => Sx('SayAppointment', "Appointment"), AppPages: () => Sx('SayPageOrFile', "Page or file"),
+  AppFormAnswers: () => Sx('SayAnswerToAForm', "Answer to a form"), AppFeedback: () => Sx('SayFeedback', "Feedback"), AppThings: () => Sx('SaySomethingElse', "Something else") };
+{ const people = ['PhoneBook', 'TeamUsers', 'Guests', 'HomeOwners'], homes = ['Listings', 'Reservations'], born = Object.keys(THINGS);
+  for (const [i, k] of born.entries()) KINDS[k] = { as: 'object', one: THINGS[k], thing: true, profiles: ['AppThingProfile'], title: ['Title', 'AppThingNumber', 'AppThingPeople'], sub: ['AppThingStatus', 'AppThingAmount', 'AppThingStarts', 'AppThingDue'], rel: Object.fromEntries([...people, ...homes, ...born.slice(0, i)].map(x => [x, {}])),
+    about: () => Sx('SaySomethingAConnectedAppKeepsWhatItSaysIsShown72uh', "Something a connected {app} keeps. What it says is shown to the {members} of the {connection} that brought it in, and to nobody else.") };
+  for (const k of ['AppBoards', 'AppCompanies']) KINDS.PMSTasks.rel[k] = {}; }
 // the order kinds are written in: what others point at comes first
-const ORDER = ['PMSAccount', 'ListingCustomFields', 'ReservationCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Listings', 'PMSLicenses', 'Complexes', 'Guests', 'Reservations', 'PMSBlocks', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
+const ORDER = ['PMSAccount', 'ListingCustomFields', 'ReservationCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Listings', 'PMSLicenses', 'Complexes', 'Guests', 'Reservations', 'PMSBlocks', ...Object.keys(THINGS), 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
   'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories', 'PMSFolders', 'PMSTools', 'PMSAgentSkills', 'PMSCalendars', 'PMSEvents', 'PMSTransactions'];
 // what a task is on the ledger, by the handles the task engine's entities were born with
 const TASK = { todo: 'todo', space: 'Workspaces', due: 'DueDate', start: 'StartAfter', states: Object.values(require('./3897375.menus').TaskStatus).slice(1) };
@@ -182,4 +191,4 @@ const TIES = ['MirrorPricing', 'CalendarSync'];
 
 // the field kind whose fields a record kind carries the values of: { Listings: 'ListingCustomFields', Reservations: 'ReservationCustomFields' }
 const CUSTOM = Object.fromEntries(Object.entries(KINDS).filter(([, k]) => k.as === 'field' && k.of).map(([born, k]) => [k.of, born]));
-module.exports = { TYPE, KINDS, ORDER, OWN, TASK, CUSTOM, TIES, PROFILES, fieldOf, choiceOf, keysOf, partKeys, keyBorn, look, ask, take };
+module.exports = { TYPE, KINDS, THINGS: Object.keys(THINGS), ORDER, OWN, TASK, CUSTOM, TIES, PROFILES, fieldOf, choiceOf, keysOf, partKeys, keyBorn, look, ask, take };

@@ -55,7 +55,7 @@ const ONE = { id: '5f0a1b2c3d4e5f6a7b8c9d0e', pms: 'guesty', name: 'Sunset Villa
     const p = pricelabs();
     assert.deepStrictEqual([program.born, p.born], ['PriceLabs', 'PriceLabs']); assert.strictEqual(p.adopts, true); assert.strictEqual(p.keyed, true);
     assert.deepStrictEqual(p.kinds.map(k => k.born), ['Listings']);
-    assert.deepStrictEqual(said.wrong, []); assert.deepStrictEqual(p.asks, [{ key: 'pmsapikey', born: 'pmsapikey' }]); assert.deepStrictEqual([p.pace.Listings, p.hosts, p.before, p.steps.length], [60, ['api.pricelabs.co'], ['api.pricelabs.co'], 2]);
+    assert.deepStrictEqual(said.wrong, []); assert.deepStrictEqual(p.asks, [{ key: 'pmsapikey', born: 'pmsapikey', most: 4000 }]); assert.deepStrictEqual([p.pace.Listings, p.hosts, p.before, p.steps.length], [60, ['api.pricelabs.co'], ['api.pricelabs.co'], 2]);
     assert.ok(p.kinds.every(k => M.KINDS[k.born] && typeof k.read === 'function' && typeof k.pull === 'function' && typeof k.shape === 'function'));
     assert.ok(!(await p.issue({ pmsapikey: KEY })).token.includes(KEY.slice(0, 8)), 'the key is kept once, and never as a token'); assert.strictEqual(p.looksRight({ pmsapikey: KEY }), ''); assert.ok(p.looksRight({}));
   });
