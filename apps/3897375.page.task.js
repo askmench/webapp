@@ -48,10 +48,12 @@
   }
   function taskDraw(t, tag, again) {
     const d = $('tdlg'), box = d.querySelector('[data-tcomment] textarea'), typing = box && document.activeElement === box, at = d.scrollTop, pop = tk.pop && tk.pop.host === d ? tk.pop.el : null;
-    heldIn(d, () => { d.innerHTML = taskPanel(t, tag); }); if (pop) d.appendChild(pop); d.style.setProperty('--headh', d.querySelector('.wrhead').offsetHeight + 'px');      // (the tabs stay in sight right under the title, however many lines that takes)
+    const draw = () => { d.innerHTML = taskPanel(t, tag); }; if (again) heldIn(d, draw); else draw(); if (pop) d.appendChild(pop); d.style.setProperty('--headh', d.querySelector('.wrhead').offsetHeight + 'px');      // (the tabs stay in sight right under the title, however many lines that takes)
     if (typing) { const ta = d.querySelector('[data-tcomment] textarea'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }
-    d.scrollTop = again ? at : 0;
+    d.scrollTop = again ? at : 0; if (!again && t && t.forMe && t.state === 'Working') toNext(d);
   }
+  // Whoever works on a task is led to what is next on its checklist. Its words stand above that, and its title and its tabs stay in sight
+  const toNext = (d, behavior = 'auto') => { const nx = d.querySelector('[data-tnext]'); if (nx) nx.scrollIntoView({ block: 'center', behavior }); };
   // A task opened over a page that is no list of tasks (a day of the Calendar, a report of Inventory): in its window, and the page behind it stays, at its address
   function taskOver(tag) {
     if (!tk.data) get('/api/tasks').then(r => { if (r && r.spaces && !tk.data) tk.data = r; }).catch(() => {});      // the spaces and the people its fields offer
@@ -136,7 +138,7 @@
     const done = !!t.progress && t.progress[0] === t.progress[1], go = (state, says) => '<div class="tfoot"><p>' + says + '</p><button type="button" class="btn s-' + state.toLowerCase() + '" data-tgo="' + state + '">' + stateIcon(state) + ' ' + esc(W(state)) + '</button></div>';
     return !t.on || taskClosed(t) || !t.isTask ? '' : done ? go('Finished', '<b>' + Hx('SayEverythingOnTheChecklistIsDone88wy', "Everything on the checklist is done.") + '</b> ' + Hx('SaySetTheTaskToToCompleteIt1u1z', "Set the {task} to {} to complete it.", esc(W('Finished')))) : t.forMe && t.state === 'Pending' && t.may.time ? go('Working', Hx('SayYourClockStartsAsYouSetItTo84l4', "Your clock starts as you set it to {}.", esc(W('Working')))) : '';
   }
-  document.addEventListener('click', async e => { const b = e.target.closest('#tdlg [data-tgo]'); if (!b || !tk.cur || b.disabled) return; b.disabled = true; await taskSet({ task: tk.cur.hashtag, state: b.dataset.tgo }); b.disabled = false; });
+  document.addEventListener('click', async e => { const b = e.target.closest('#tdlg [data-tgo]'); if (!b || !tk.cur || b.disabled) return; b.disabled = true; if (await taskSet({ task: tk.cur.hashtag, state: b.dataset.tgo }) && b.dataset.tgo === 'Working') toNext($('tdlg'), 'smooth'); b.disabled = false; });
 
   /* The checklist: the tree the task leads to, every level of it, each under the one it belongs to. A line is a box that is checked (Finished) or not (Pending), its title, then everything it says, its photos and its
      videos, right there. A press anywhere on it checks it or takes the check off: nothing on it leads away, but a web address written in it, which opens in a new tab. When it was checked stands behind it, as Mench
