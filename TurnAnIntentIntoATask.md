@@ -4,9 +4,9 @@ Reference @ToDo and the intent is a task. Give it to somebody with +@ and their 
 
 @TaskStatus:
 
+- **Cancelled** (@Cancelled): The task was called off: it will not be done.
 - **Pending** (@Pending): Nobody has taken the task on yet: where every task starts. On a step of a task, the step is not checked off.
 - **Working** (@Working): Someone is on the task.
 - **Finished** (@Finished): The task is done. On a step of a task, the step is checked off.
-- **Cancelled** (@Cancelled): The task was called off: it will not be done.
 
 #TurnAnIntentIntoATask
