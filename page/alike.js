@@ -42,7 +42,7 @@
     if (o.kind === 'hours') return Tx('SayEveryH0iuf', "Every {}h :{}", o.every, two(o.minute));
     if (o.kind === 'daily') return Tx('SayDaily45g7', "Daily {}", clock);
     if (o.kind === 'weekly') { const days = o.days.map(d => (d + moved + 7) % 7); if (days.length === 5 && [1, 2, 3, 4, 5].every(d => days.includes(d))) return Tx('SayWeekdays0gdv', "Weekdays {}", clock); return days.length === 7 ? Tx('SayDaily45g7', "Daily {}", clock) : (days.length === 1 ? DAYS[days[0]] : days.map(d => SHORT[d]).join(', ')) + ' ' + clock; }
-    if (o.kind === 'monthly') return moved ? l.cron : Tx('SayMonthlyDay279v', "Monthly, day {} {}", o.day, clock);
+    if (o.kind === 'monthly') return moved ? l.cron : o.days.length === 1 ? Tx('SayMonthlyDay279v', "Monthly, day {} {}", o.days[0], clock) : Tx('SayMonthlyDays18iv', "Monthly, days {}, {}", new Intl.ListFormat(document.documentElement.lang || undefined).format(o.days.map(String)), clock);
     return l.cron;
   };
   const bgOften = ms => ms < 60000 ? Tx('SayEveryS9np8', "Every {} s", Math.round(ms / 1000)) : ms < 3600000 ? Tx('SayEveryMin6vab', "Every {} min", Math.round(ms / 60000)) : Tx('SayEveryH6qbt', "Every {} h", Math.round(ms / 360000) / 10);

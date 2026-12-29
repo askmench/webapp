@@ -108,7 +108,7 @@
     if (!d.open) d.showModal();
     if (arrives) appLoaded(app);
     const first = d.querySelector('[autofocus], input:not([type=hidden]):not([readonly]):not([disabled]), textarea, button[type=submit]');
-    if (first) first.focus();
+    if (first) { first.focus(); if (first.hasAttribute('tabindex')) d.scrollTop = 0; }      // (a part of the window that only holds what is filled in is not what it is scrolled to)
     return d;
   }
   const fl = (id, label, input, hint) => '<label class="fl" for="' + id + '"><span>' + esc(label) + '</span>' + input + (hint ? '<small>' + hint + '</small>' : '') + '</label>';

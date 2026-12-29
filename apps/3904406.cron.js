@@ -55,12 +55,12 @@ function say(c) {
     if (at) return Sx('SayEveryDayAt7amr', "Every day at {}", at);
   }
   if (at && dom === '*' && /^[a-z0-9,-]+$/.test(dow)) { const days = [...c.sets[4]].sort((a, b) => a - b).map(d => DAYS[d][0].toUpperCase() + DAYS[d].slice(1)); return Sx('SayEveryAt374s', "Every {} at {}", days.join(', '), at); }
-  if (at && dow === '*' && /^\d+$/.test(dom)) return Sx('SayOnDayOfEveryMonthAt1ce2', "On day {} of every month at {}", Number(dom), at);
+  if (at && dow === '*' && /^[\d,-]+$/.test(dom)) { const days = [...c.sets[2]].sort((a, b) => a - b); return days.length === 1 ? Sx('SayOnDayOfEveryMonthAt1ce2', "On day {} of every month at {}", days[0], at) : Sx('SayOnDaysOfEveryMonthAt6yqr', "On days {} of every month at {}", days.join(', '), at); }
   return '';
 }
 // How often it runs, in parts, for a page to say shortly in its reader's own clock ("Daily 5:00 pm", "Hourly :34",
 // "Mondays 12:01 am"): { kind: 'minute' | 'minutes' | 'hourly' | 'hours' | 'daily' | 'weekly' | 'monthly', every, minute,
-// hour, days: [0..6, Sunday 0], day }. The hour, the days and the day of the month are UTC. null for any other schedule.
+// hour, days: [0..6, Sunday 0], or of the month [1..31] }. The hour and the days are UTC. null for any other schedule.
 function often(c) {
   const [mi, h, dom, mo, dow] = c.text.split(' '), n = v => /^\d+$/.test(v), minute = n(mi) ? Number(mi) : null, hour = n(h) ? Number(h) : null;
   if (mo !== '*') return null;
@@ -74,7 +74,7 @@ function often(c) {
   }
   if (minute === null || hour === null) return null;
   if (dom === '*' && /^[a-z0-9,-]+$/.test(dow)) return { kind: 'weekly', minute, hour, days: [...c.sets[4]].sort((a, b) => a - b) };
-  if (dow === '*' && n(dom)) return { kind: 'monthly', minute, hour, day: Number(dom) };
+  if (dow === '*' && /^[\d,-]+$/.test(dom)) return { kind: 'monthly', minute, hour, days: [...c.sets[2]].sort((a, b) => a - b) };
   return null;
 }
 // The latest minute from `from` to `to` (both minutes since 1970, UTC, `to` included) that the schedule names, or 0. A run

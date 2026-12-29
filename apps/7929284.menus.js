@@ -4,5 +4,6 @@
 module.exports = {
   InventoryViews: { _: 'names', listings: 'Listings', items: 'InventoryViewsItems', checks: 'InventoryReports' },
   InventoryStock: { _: 'names', '': 'InventoryStockAll', short: 'InventoryStockShort', uncounted: 'InventoryStockNotCounted', none: 'InventoryStockNothingTracked' },
+  InventoryReportColumns: { what: 'InventoryReportColumnsWhat', listing: 'ReportColumnsListing', counted: 'InventoryReportColumnsCounted', by: 'ReportColumnsBy', at: 'ReportColumnsWhen', given: 'ReportColumnsGiven', state: 'ReportColumnsStatus', does: 'ReportColumnsToDo' },
   InventoryColumns: { _: 'names', item: 'InventoryColumnsItem', listings: 'Listings', now: 'InventoryColumnsThereNow', should: 'InventoryColumnsShouldBe', short: 'InventoryColumnsShort' },
 };

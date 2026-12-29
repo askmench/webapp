@@ -15,8 +15,8 @@
   const doneStates = () => { const l = (LEDGER.under || {}).completedtasks || [], k = menuChoices('TaskStatus').map(e => e.key), s = l.map(h => k.find(x => x.toLowerCase() === h)).filter(Boolean); return s.length ? s : ['Finished', 'Cancelled']; };
   const isDone = state => doneStates().includes(state);
   const taskClosed = t => isDone(t.state);
-  // one about a home, such as its cleaning, has a button for each report that can be made of it, which opens that app with the home already chosen (?p=)
-  const reportsIn = t => { const can = t.reports ? menuChoices('TaskReports').filter(e => t.reports.may.includes(e.key)) : []; return can.length ? '<p class="ttells" role="group" aria-label="' + esc(W('TaskReports')) + '">' + can.map(e => '<a class="btn line small" href="' + esc(appOn(e.key, '', { p: t.reports.h })) + '">' + coverIcon(e.cover, 'plus') + ' ' + esc(e.name) + '</a>').join('') + '</p>' : ''; };
+  // one about a home, such as its cleaning, has a button for each report that can be made of it, which opens that report's window over this one, with the home already chosen (page/reports.js)
+  const reportsIn = t => { const can = t.reports ? menuChoices('TaskReports').filter(e => t.reports.may.includes(e.key)) : []; return can.length ? '<p class="ttells" role="group" aria-label="' + esc(W('TaskReports')) + '">' + can.map(e => '<a class="btn line small" data-report="' + esc(e.key) + '" data-home="' + esc(JSON.stringify(t.reports.home)) + '" href="' + esc(appOn(e.key, '', { p: t.reports.home.h })) + '">' + coverIcon(e.cover, 'plus') + ' ' + esc(e.name) + '</a>').join('') + '</p>' : ''; };
   // one that asks for a check of Inventory has the button that opens its form (apps/7929284.page.js)
   const ivInTask = t => ivIsReport(t) && t.on && !taskClosed(t) ? '<p class="ivtask"><button type="button" class="btn" data-ivcount="' + esc(t.hashtag) + '">' + pic('InventoryReport', 'list-check') + ' ' + Hx('SayCheckInventory', "Check {inventory}") + '</button></p>' : '';
   // which group a task is in, by the reader's own calendar: a week runs Monday to Sunday; tomorrow is its own group even
@@ -409,7 +409,7 @@
   // The state of a task or of one of its steps, set from the list or the window: written, then read back
   async function taskAfter() {
     if (route()[0] === 'messages') return render();          // (a task taken from a conversation: apps/3541686.page.actions.js)
-    if (!['tasks', 'calendar', 'inventory'].includes(route()[0])) return;      // (a list of tasks, and the pages one is opened over: taskOver)
+    if (!['tasks', 'calendar'].includes(route()[0]) && !document.querySelector('#main [data-rep]')) return;      // (a list of tasks, and the lists of Reports, over which one is opened: taskOver)
     tk.noOpen = true;
     try { await render(); } finally { tk.noOpen = false; }
     if (tk.open && $('tdlg') && $('tdlg').open) { await taskOpen(tk.open); const nx = document.querySelector('#tdlg [data-tnext]'); if (nx) nx.scrollIntoView({ block: 'nearest' }); }      // the next thing to do stays in sight

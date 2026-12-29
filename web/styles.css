@@ -4785,10 +4785,11 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .pr { padding-bottom: 32px; }
 .prps { padding: 4px 16px 0; }
 .pfchip.on { border-color: var(--ink); font-weight: 600; }
+.prnows { display: grid; gap: 8px; margin: 0; padding: 14px 16px 24px; list-style: none; color: var(--muted); font-size: 14px; } .prnows li { display: flex; align-items: baseline; gap: 9px; } .prnows .ic { flex: none; width: 13px; height: 13px; fill: currentColor; transform: translateY(2px); } .prnows a { display: flex; flex-wrap: wrap; gap: 1px 8px; color: inherit; text-decoration: none; } .prnows a b { color: var(--ink); font-weight: 600; } .prnows a:hover b { text-decoration: underline; }
 .prtop { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 16px 4px; }
 .prtop h2 { margin: 0; font-size: 20px; }
 .prper { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px 6px; }
-.prper .btn { width: 34px; height: 34px; padding: 0; display: inline-grid; place-items: center; }
+.prper .btn:not([data-prpaid]) { width: 34px; height: 34px; padding: 0; display: inline-grid; place-items: center; } .prper [data-prpaid] { margin-left: auto; } .prpt .repst { vertical-align: 2px; }
 .prper .btn svg, .prper .btn i { width: 13px; height: 13px; font-size: 13px; }
 .prpt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .prpt b { font-size: 17px; }
@@ -5292,12 +5293,8 @@ dialog.dlg:has(.edrv) { width: min(760px, calc(100vw - 24px)); max-width: none; 
 .phadd { position: relative; } .phadd input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; } .phadd:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
 .phbox .exsay { margin: 0; font-size: 13.5px; } .phbox .exsay.bad { color: var(--red); }
 
-/* Expenses: the form a member logs an expense with, and the list under it, each with whose it is where it holds everybody's */
+/* Log Expense: the form of an expense, in its window. Its combobox and what is picked there are the other forms' of Reports too (page/homepick.js, page/saidapp.js) */
 .ex [hidden] { display: none !important; }
-.ex .exbox { display: flow-root; border-bottom: 1px solid var(--line); background: var(--soft); } .ex .exbox[hidden] { display: none; }
-.ex .exbox .exform { background: var(--bg); margin: 12px 16px; border: 1px solid var(--line); border-radius: 14px; }
-.ex .exbox .exgo { display: flex; gap: 8px; flex-wrap: wrap; }
-.ex > .prps { padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .ex .exform { display: grid; gap: 14px; max-width: 560px; padding: 16px; }
 .ex .exf { display: grid; gap: 6px; }
 .ex .exf > span, .ex .exf > label { font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -5324,19 +5321,6 @@ dialog.dlg:has(.edrv) { width: min(760px, calc(100vw - 24px)); max-width: none; 
 .ex .exdoes { margin: -4px 0 0; padding: 9px 12px; border-radius: 10px; background: var(--soft); font-size: 13.5px; line-height: 1.45; } .ex .exdoes:empty { display: none; }
 .ex .exsay { margin: 0; font-size: 13.5px; }
 .ex .exsay.bad { color: var(--red); }
-.ex .exgo .btn { min-width: 180px; }
-.ex > p.exnone { margin: 4px 0 24px; padding: 0 16px; }
-.ex .exh { margin: 8px 16px 6px; font-size: 15px; font-weight: 650; }
-.ex .exh small { margin-left: 4px; color: var(--muted); font-weight: 500; }
-.ex .exmine { margin: 0 0 24px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-.ex > .exbox + .exmine { border-top: 0; }
-.ex .exmine li { display: flex; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--line); } .ex .exmine li:hover { background: var(--soft); } .ex .exmine .exdo { padding: 0 16px 0 4px; }
-.ex .exmine li > a { display: flex; flex: 1 1 320px; min-width: 0; align-items: center; gap: 12px; padding: 10px 16px; color: inherit; text-decoration: none; }
-@media (max-width: 640px) { .ex .exmine .exdo { padding: 0 16px 10px; } }
-.ex .exmine .ext { display: grid; min-width: 0; flex: 1; }
-.ex .exmine .ext b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ex .exmine .ext small { color: var(--muted); font-size: 12px; }
-.ex .exmine .exa { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Pace Report: a tile for each window of nights, a column for each coming week, what stands out, and a line for each home; the calendar of the coming nights; what was booked and cancelled
    by day; the suggestions. Blue is booked, or ahead of what the goal needs by now, and amber is behind it. Each says its number beside its color */
@@ -5522,7 +5506,6 @@ ul:has(.tdat:not(:empty)) > .tdrow { grid-template-columns: 66px minmax(0, 1fr) 
 .ivc { display: inline-flex; gap: 5px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .ivc b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ivc.short { border-color: color-mix(in srgb, var(--red) 45%, transparent); } .ivc.short b, .ivtab td.short, .ivwhere b.short { color: var(--red); }
-.ivrep.ivsent .ivt b { font-weight: 500; }
 .iv .exh { margin: 16px 16px 6px; font-size: 15px; font-weight: 650; } .iv .exh small { margin-left: 4px; color: var(--muted); font-weight: 500; }
 .ivic { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; color: var(--muted); } .ivic img { width: 22px; height: 22px; border-radius: 6px; object-fit: cover; } .ivic .ic, .ivic svg { width: 16px; height: 16px; fill: currentColor; }
 .ivtw { overflow-x: auto; }
@@ -5543,14 +5526,25 @@ ul:has(.tdat:not(:empty)) > .tdrow { grid-template-columns: 66px minmax(0, 1fr) 
 .ivwhere li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); } .ivwhere b { font-variant-numeric: tabular-nums; }
 .ivwhere { max-height: min(56vh, 480px); overflow-y: auto; } .ivwin .ivns { max-height: min(56vh, 520px); overflow-y: auto; }
 .ivtwo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .ivtask { margin: 0 0 14px; } .ttells { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; } .ttells .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 0 1 auto; } .ivall { background: var(--soft); }
-#ckitems { display: grid; gap: 12px; } #ckitems:empty { display: none; } .ex .ckhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; } .ckhead .btn { flex: none; white-space: nowrap; }
-.ivform .ivn { flex-wrap: nowrap; } .ivform .ivnt { flex: 1 1 0; }
+#ckitems { display: grid; gap: 12px; } #ckitems:empty { display: none; } .ex .ckhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; } .ckhead > span { font-size: 14px; font-weight: 650; } .ckhead .btn { flex: none; white-space: nowrap; }
+.ivform .ivn { flex-wrap: nowrap; } .ivform .ivnt { flex: 1 1 0; } .ckis { display: inline-flex; flex: none; gap: 5px; } .ckis .pfchip { padding: 4px 9px; font-size: 13px; } .ckis [data-ckis=none][aria-pressed=true] { background: var(--red); border-color: var(--red); }
 .ivpick { display: grid; gap: 8px; } .ivpick > * { margin: 0; } .ivpick .pffind, .ivpick .fline { padding: 0; }
-@media (max-width: 640px) { .ivdoes .btn { padding-inline: 11px; white-space: nowrap; } .ivdoes .btn > svg, .ivdoes .btn > i { display: none; } .ivr { grid-template-columns: minmax(0, 1fr); } .ivcs { max-height: 26px; } .ivn { flex-wrap: wrap; } .ivnt { flex: 1 1 60%; } .ivwin .ivnow { margin-left: 31px; } .ivhead { display: none; } .ivtab th, .ivtab td { padding-inline: 8px; } }
+@media (max-width: 640px) { .ivdoes .btn { padding-inline: 11px; white-space: nowrap; } .ivdoes .btn > svg, .ivdoes .btn > i { display: none; } .ivr { grid-template-columns: minmax(0, 1fr); } .ivcs { max-height: 26px; } .ivn { flex-wrap: wrap; } .ivnt { flex: 1 1 60%; } .ivwin .ivnow { margin-left: 31px; } .ivform .ivn { flex-wrap: wrap; } .ivform .ivnt { flex: 1 1 70%; } .ivform .ckis { margin-left: 0; } .ivform .ivnow { margin-left: auto; } .ivhead { display: none; } .ivtab th, .ivtab td { padding-inline: 8px; } }
+
+/* Reports (page/reports.js): how many are pending and how many are done, how each stands, and the windows of a new one, whose foot stays in sight */
+.repsum { display: inline-flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14.5px; } .repsum a { padding: 4px 0; color: var(--muted); text-decoration: none; white-space: nowrap; } .repsum a b { font-weight: 650; font-variant-numeric: tabular-nums; } .repsum a[aria-current] { color: var(--ink); font-weight: 600; } .repsum a:hover { color: var(--ink); text-decoration: underline; }
+.tabbar2 > .btn[data-report] { margin-left: auto; } .saptab td .btn { white-space: nowrap; } .repwhen { white-space: nowrap; } .saptab .exdo { flex-wrap: nowrap; } .saptab .exdo .btn { padding-inline: 11px; white-space: nowrap; }
+.repst { display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--st, var(--muted)); color: var(--bg); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.reptwo { display: grid; justify-items: start; gap: 2px; min-width: 0; } .reptwo > small { min-width: 128px; line-height: 1.35; }
+.dlg :is(.ex .exform, .sap .sapform) { max-width: none; padding: 0; } .dlg .sap .sapf { max-width: none; } .dlg .ex:focus { outline: 0; }
+.repend { position: sticky; bottom: 0; z-index: 25; display: grid; gap: 8px; margin: 0 -20px -20px; padding: 12px 20px 16px; background: var(--bg); border-top: 1px solid var(--line); } .repend .dlgbtns { position: static; align-items: center; margin: 0; padding: 0; border: 0; } .repsaid { margin-right: auto; color: var(--muted); font-size: 13.5px; } .repsaid b.short { color: var(--red); font-weight: 600; }
+dialog.dlg:has(.sapwin) { width: min(760px, calc(100vw - 24px)); } dialog.dlg:has(.ckwin) { width: min(640px, calc(100vw - 24px)); }
+@media (max-width: 520px) { .repsaid:not(:empty) { flex: 1 1 100%; } }
+/* a home is found by typing: room under its field for what is found, where the window holds little else yet */
+.dlg .ex:has(.excombo:not([hidden])) { min-height: 300px; align-content: start; } .ckwin { display: grid; align-content: start; gap: 14px; }
 
 /* An app whose page is said on the ledger (page/saidapp.js): its form, and what it lists. Its combobox and messages are Expenses' own (.ex) */
 .sap .sapform { display: grid; gap: 16px; padding: 16px; }
-.sap .sapintro h2 { margin: 0 0 6px; font-size: 19px; }
 .sap .sapintro p { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--soft); font-size: 13.5px; line-height: 1.5; color: var(--ink); }
 .sap .sapf { display: grid; gap: 6px; max-width: 600px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .sap .sapf > label, .sap .sapf > span, .sap .sapf > legend { font-size: 14px; font-weight: 650; color: var(--ink); padding: 0; }
@@ -5577,25 +5571,18 @@ ul:has(.tdat:not(:empty)) > .tdrow { grid-template-columns: 66px minmax(0, 1fr) 
 .sap .sapstep input { width: auto; field-sizing: content; min-width: 46px; max-width: 88px; height: 30px; padding: 0 4px; text-align: center; font-variant-numeric: tabular-nums; }
 .sap .sapitem.on .sapstep input { border-color: var(--ink); font-weight: 650; }
 .sap .sapcustom textarea { min-height: 96px; resize: vertical; }
-.sap .sapbar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 -16px -16px; padding: 12px 16px; background: var(--bg); border-top: 1px solid var(--line); }
-.sap .sapbar #sapcount { font-size: 13.5px; color: var(--muted); }
-.sap .sapbar .exsay { flex: 1 1 200px; }
-.sap .sapbar .btn { margin-left: auto; min-width: 180px; }
 .sap .sapabout { margin: 0; padding: 14px 16px 0; font-size: 14px; line-height: 1.5; white-space: pre-line; }
 .sap .sapbtns { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px 0; } .sap #saplist + .sapbtns { padding: 0 16px 24px; }
 .sap .sapfind { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 16px 10px; } .sap .sapfind input { flex: 1 1 200px; min-width: 0; } .sap .sapfind select { flex: 0 1 auto; max-width: 220px; }
 .sap .saptw { overflow-x: auto; margin-bottom: 24px; border-top: 1px solid var(--line); }
 .sap .saptab th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; } .sap .saptab td { vertical-align: top; } .sap .saptab td:first-child { font-weight: 600; } .sap .saptab a { color: inherit; } .sap .saptab td small { color: var(--muted); }
 .sap .sapnone { padding: 6px 16px 24px; }
-.sap .saptab tr.over td { color: var(--muted); } .sap .saptab tr.over td:first-child { font-weight: 500; }
-@media (max-width: 690px) {
-  .sap .sapbar { bottom: calc(56px + env(safe-area-inset-bottom)); }
-  /* a line of the list on a phone: what it is about first, and the rest of it under that, each with what it is called */
-  .sap .saptab thead { display: none; } .sap .saptab, .sap .saptab tbody { display: block; } .sap .saptab tr { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
-  .sap .sapfind select { flex: 1 1 calc(50% - 4px); max-width: none; min-width: 0; }
-  .sap .saptab td { padding: 0; border: 0; font-size: 13px; } .sap .saptab td:empty { display: none; } .sap .saptab td:first-child { flex: 1 1 100%; padding: 0; font-size: 14.5px; color: var(--ink); } .sap .saptab td.num { text-align: left; }
-  .sap .saptab td:not(:first-child)::before { content: attr(data-name) ' '; color: var(--muted); }
-}
+@media (max-width: 690px) { .sap .sapfind select { flex: 1 1 calc(50% - 4px); max-width: none; min-width: 0; } }
+/* a list that is wider than its page (sapFit, page/saidapp.js), as on a phone: what a line is about first and how it stands beside it, the rest of it under that, each with what it is called, and what can be done about it at the end */
+.saptw.stack { overflow: visible; } .stack .saptab thead { display: none; } .stack .saptab, .stack .saptab tbody { display: block; } .stack .saptab tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.stack .saptab td { order: 2; padding: 0; border: 0; font-size: 13px; } .stack .saptab td:empty { display: none; } .stack .saptab td.num { text-align: left; }
+.stack .saptab td:first-child { order: 0; flex: 1 1 100%; padding: 0; font-size: 14.5px; color: var(--ink); } .stack .saptab tr:has(td[data-how=state]:not(:empty)) td:first-child { flex-basis: calc(100% - 118px); }
+.stack .saptab td:not([data-how=state]) .reptwo { display: inline; } .stack .saptab td[data-how=state] { order: 1; margin-left: auto; } .stack .saptab td[data-how=does] { order: 3; flex: 1 1 100%; padding-top: 5px; } .stack .saptab td:not(:first-child, [data-how=state], [data-how=does])::before { content: attr(data-name) ' '; color: var(--muted); }
 
 /* Unassign: the reservations parked on a multi-unit, one line each */
 .una .unahead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 14px 16px 10px; }

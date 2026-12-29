@@ -10,10 +10,11 @@
 
    Which payroll it is for is not asked: it is that of the home's company in the home's currency (7687070.js, forHome), so an expense in San Francisco goes to the payroll of the USA and one in Vancouver to that of Canada.
 
-   What it writes, as them, is one intent, an item of that payroll (7687070.items.js): a task of whoever approves it, who is told of it in Messages and finds it here. Approved, it is paid with the payroll of the day it was
-   logged; approved after that one closed, with the next.
+   What it writes, as them, is one intent, an item of that payroll (7687070.items.js): a task of whoever approves it, who is told of it in Messages and finds it here. Approved, it is on the payroll of the day it was logged,
+   and approved after that one closed, on the next. It is pending until that payroll is marked as paid: then it is finished, and a reply on it says when, how much and with which payroll (7687070.sheet.js).
 
-   What it shows, a payroll at a time: a member's own, each with how it stands and the payroll that has it; for whoever runs the project everybody's, and first what waits for them. */
+   What it shows, of every payroll the member sees something of: their own, each with how it stands and the payroll that has it; for whoever runs the project everybody's. What is still pending, and what is settled only
+   where that is asked for. */
 const Sx = require('../say');
 const mench = require('../ledger'), { IMAGE } = require('../ids'), spaces = require('../spaces');
 const { may } = require('../rights'), { amountOf } = require('./7687070'), { inert } = require('./7687070.items');
@@ -27,17 +28,19 @@ module.exports = ({ q, pub, payroll, homes, kinds = async () => [IMAGE], files =
   const Say = pub.Say, known = async () => { const k = await payroll.ids(); return payroll.ready(k) && k.PayrollExpense && k.PayrollAdjustment ? k : null; };
   const notYet = () => new Say(Sx('SayReimbursementsAreNotReadyOnThisSiteYet', "{Reimbursements} are not ready on this {site} yet"));
 
-  // The payroll the tab opens on: the one that is asked for, else the first that waits for this member or pays them
-  async function opening(me, k, want = '') { const all = await payroll.theirs(me, k); return { all, x: all.find(x => low(x.handle) === low(want)) || all.find(x => x.runs) || all.find(x => x.paid) || null }; }
+  // What the form needs: whether this member has anything to fill it in for, whether they may log for others, the payrolls something that is for no home can go on then (`own`), and what it asks
+  async function form(me, k, all) { const got = await homes.of(me), any = may(me, 'MayLogForOthers') || undefined, can = !got || got.rows.length > 0 || (!!any && all.some(x => x.runs)), own = any ? all.filter(x => x.runs).map(({ handle, name }) => ({ handle, name })) : undefined; return { can, any, own, files: PAYS.files, asks: can ? await asks(me) : undefined, got }; }
+  // Settled is what was paid, and what was declined
+  const settled = r => (r.state === 'approved' ? !!(r.on && r.on.paid) : r.state !== 'waiting');
 
-  /** GET /api/expenses?space= */
+  /** GET /api/expenses: what is pending, of every payroll at once; ?done=1: what is settled; ?view=form: what the form alone needs, for its window over another page */
   async function page(me, query = {}) {
     if (!me) return { signin: true };
     const k = await known(); if (!k) return { ok: true, ready: false };
-    const { all, x } = await opening(me, k, query.space), got = await homes.of(me), any = may(me, 'MayLogForOthers') || undefined, can = !got || got.rows.length > 0 || (!!any && all.some(x => x.runs)), form = { can, any, files: PAYS.files, asks: can ? await asks(me) : undefined }; if (!x) return { ok: true, ready: true, none: true, ...form };
-    const every = (await payroll.logged(me, k, x)).filter(r => !r.every), rows = every.slice(0, PAYS.shown), named = new Map(((got && got.rows) || []).flatMap(h => h.all.map(x => [x.id, h.t]))), shows = rows.length ? await files([...new Set(rows.flatMap(r => r.refs))]) : new Map(), owed = {};
-    for (const r of every) if (r.state === 'approved' && !(r.on && r.on.shut) && r.who === null) owed[r.cur] = cents((owed[r.cur] || 0) + r.amount);
-    return { ok: true, ready: true, ...form, spaces: all.map(({ handle, name, cover, runs }) => ({ handle, name, cover, runs })), space: { handle: x.handle, name: x.name, cover: x.cover }, runs: x.runs, owed, waits: every.filter(r => r.can).length, more: every.length > rows.length || undefined,
+    const all = await payroll.theirs(me, k), { got, ...asked } = await form(me, k, all); if (query.view === 'form') return { ok: true, ready: true, ...asked };
+    const every = (await Promise.all(all.map(async x => (await payroll.logged(me, k, x)).filter(r => !r.every).map(r => ({ ...r, space: { handle: x.handle, name: x.name } }))))).flat().sort((a, z) => z.at - a.at), done = every.filter(settled), open = every.filter(r => !settled(r)), some = query.done ? done : open, rows = some.slice(0, PAYS.shown);
+    const named = new Map(((got && got.rows) || []).flatMap(h => h.all.map(x => [x.id, h.t]))), shows = rows.length ? await files([...new Set(rows.flatMap(r => r.refs))]) : new Map();
+    return { ok: true, ready: true, ...asked, runs: all.some(x => x.runs) || undefined, pending: open.length, settled: done.length, more: some.length > rows.length || undefined,
       rows: rows.map(({ refs, ...r }) => ({ ...r, place: refs.map(id => named.get(id)).find(Boolean), files: refs.map(id => shows.get(id)).filter(Boolean).map(f => ({ url: f.url, kind: f.kind, handle: f.handle, says: '' })) })) };
   }
 
@@ -72,20 +75,15 @@ module.exports = ({ q, pub, payroll, homes, kinds = async () => [IMAGE], files =
     if (low(body.person) && low(body.person) !== low(me.handle)) { if (!any) throw new Say(Sx('SayAnExpenseIsLoggedForYourself', "{An expense} is logged for yourself")); const [u] = x.people.size ? await mench.entities(q, { named: low(body.person), id: [...x.people] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []; if (!u) throw new Say(Sx('SayThatPersonIsNotInThisSpace', "That person is not in this {space}")); who = { id: N(u.id), handle: u.handle, name: u.name }; }
     const b = await payroll.bookOf(k, x), { start, end, pay } = b.on(b.today), says = off ? Sx('SayItIsTakenOffTheNextPayrollOf4lm5', "It is taken off the next {payroll} of {}.", inert(who.name)) : Sx('SayItIsAddedToTheNextPayrollOf3ez2', "It is added to the next {payroll} of {}.", inert(who.name));
     const done = await payroll.items.add(site, me, k, { project: x, who, amount, back: !off, words, says, about: home ? home.t : '', refs: [...(home ? [home.h] : []), ...sent.map(h => own.get(h))], due: pay });
+    if (!done.waits) payroll.soon(site, me, k, x, await payroll.company(k, x.id));      // (approved as it was written: it is on the payroll already)
     log('[expenses] member ' + me.id + ' logged one for project ' + x.id + ': #' + done.hashtag); return { ...done, says, amount, currency: x.code, space: { handle: x.handle, name: x.name }, period: { start, end, pay } };
   }
 
   // Does a payroll pay for what this member spends for this home (homes.js)?
   const takes = async (me, home) => { const k = me ? await known() : null; return !!k && !!(await payroll.forHome(me, k, home)); };
-  // How many still wait for somebody's yes, for the number beside Reports: everybody's where the member runs the payroll, else their own
-  async function open(me) {
-    const k = me ? await known() : null; let n = 0; if (!k) return 0;
-    for (const x of await payroll.theirs(me, k)) { const h = await payroll.items.hands(x.id); for (const i of await payroll.items.read(k, x.id, { of: x.runs ? 0 : me.id })) { const s = payroll.items.said(i, k, h); if (s && s.state === 'waiting' && !s.every) n++; } }
-    return n;
-  }
-  // The number beside the tab: the expenses of the payroll it opens on
-  async function count(me) { const k = me ? await known() : null, { x } = k ? await opening(me, k) : {}; return x ? Math.min((await payroll.items.read(k, x.id, { of: x.runs ? 0 : me.id })).length, PAYS.shown) : 0; }
+  // The number beside the tab: how many are pending, everybody's where the member runs the payroll, else their own
+  async function open(me) { const k = me ? await known() : null; let n = 0; for (const x of k ? await payroll.theirs(me, k) : []) n += await payroll.waiting(k, x, x.runs ? 0 : me.id); return n; }
 
-  return { page, where, act, count, open, takes };
+  return { page, where, act, open, takes };
 };
 require('../numbers').live(module.exports, { inert, typed, get MOST() { return PAYS.most; } });

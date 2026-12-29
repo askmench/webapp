@@ -14,16 +14,17 @@
    newest link says. A multi-unit has none, only its units have.
 
    Who checks it: whoever may ask something for a home (homes.js), as for a repair or for supplies, once something was set there; they need to read no listing for it. What they send is one intent of theirs, a report
-   like the others: it references @InventoryReport, the home and each item with its number, and is kept to the project that looks after the home. The numbers of the home are then what they counted.
+   like the others, and a task of whoever runs the project that looks after the home: it references @InventoryReport, the home, and each item with how many there are and how many there should be (@BathTowels 3/6), and
+   its title says how it stands. Where everything is there it is finished as it is sent; where something is short it is pending, until somebody has seen to it. The numbers of the home are then what they counted.
 
-   A check can be asked for as well: a task (apps/3897375.js) for each listing, in a space its connection is shared with, given to somebody there, that references @InventoryReport and the listing. Whoever may set the
-   state of that task counts: what the form shows, and that the numbers they send stand, rests on the right of who asked. Then the intent they send is a comment on that task, and the task is finished. Whoever checks a home
-   they were asked to answers the task, wherever they begin. */
+   A check can be asked for as well: a task (apps/3897375.js) for each listing, in a space its connection is shared with, given to somebody there, that references @InventoryReport and the listing, and no item. Whoever
+   may set the state of that task counts: what the form shows, and that the numbers they send stand, rests on the right of who asked. The report they send answers it, and it is finished. Whoever checks a home they
+   were asked to answers the task, wherever they begin. */
 const mench = require('../ledger');
 const { may } = require('../rights');
 const together = require('../together'), { homesOf, headsOf } = require('./3900242'), spaces = require('../spaces');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on the ledger
-const { INCLUDE, VOID, ENTITY, REPLY, MENTION } = require('../ids');
+const { INCLUDE, VOID, ENTITY, REPLY, MENTION } = require('../ids'), given = require('../given');
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^[@#]/, ''), LIST = 'InventoryItems', REPORT = 'InventoryReport';
 const MOST = require('../numbers')({ items: 'ItemsOfOneListing', asked: 'InventoryReportsAskedForAtOnce', count: 'LargestCountOfAnItem', name: 'CharactersInTheNameOfAnItem', shown: 'InventoryReportsShown' });
 
@@ -34,9 +35,9 @@ const nameOf = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/^[@#]+/
 // a listing's name in a text that is written as an intent: it names nobody and makes no intent
 const inert = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
 
-/* `homes`: the homes a member may ask something for (homes.js); `write`: an intent as its member writes one; `asks`: what the form of a check asks, in the words of the tree of intents it is (forms.js); OPEN, LIMITS and GRANTED: who may read an intent (readers.js) */
-module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHandle, write, asks = async () => undefined, OPEN = 'true', LIMITS = [], GRANTED = () => 'false', iconFor = () => ({ icon: '' }), log = () => {} }) => {
-  async function ids() { const at = await born.idsOf(q, [LIST, REPORT, 'Listings']), out = { list: N(at[low(LIST)]) || 0, report: N(at[low(REPORT)]) || 0, kind: N(at.listings) || 0 }; return out.list && out.report ? out : null; }      // (kind: what every listing stands under)
+/* `homes`: the homes a member may ask something for (homes.js); `write`: an intent as its member writes one; `asks`: what the form of a check asks, in the words of the tree of intents it is (forms.js) */
+module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHandle, write, asks = async () => undefined, iconFor = () => ({ icon: '' }), log = () => {} }) => {
+  async function ids() { const at = await born.idsOf(q, [LIST, REPORT, 'Listings', 'todo']), out = { list: N(at[low(LIST)]) || 0, report: N(at[low(REPORT)]) || 0, kind: N(at.listings) || 0, todo: N(at.todo) || 0 }; return out.list && out.report ? out : null; }      // (kind: what every listing stands under)
   const signedIn = me => { if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
 
   /* What this member reads: { got, homes }, null while their listings are still being read. A home: `of` its listings, `top` the ones it is known by, `on` the one a new link is written on, `may` whether
@@ -75,33 +76,24 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
   // Who can be asked to count in a home: everybody in the spaces its connections are shared with, and in the ones under those: Map(member → the space the task is kept to)
   function askable(p, how, x) { const out = new Map(); for (const id of [...new Set(x.of.flatMap(l => l.in))]) if (p.byId.has(id) && (how.opens.has(id) || how.runs.has(id))) for (const who of spaces.everyone(p, id).keys()) if (!out.has(who)) out.set(who, id); return out; }
 
-  /* The reports that were asked for and that this member may read, the newest first: tasks that reference @InventoryReport, each with the listing it is of, who counts, and, once it was sent, what was
-     counted: the newest answer to it that references @InventoryReport too */
+  /* The reports this member may read, the newest first: tasks that reference @InventoryReport, each with the listing it is of, how it stands and who has it. One that says how many there are of something was made (`made`, by its
+     author, with `counts` and in `short` how many are too few); one that says none asks somebody for one, and once that was made it is told by the one that answers it (`answered`) */
   async function reports(me, at, home = new Map(), only = '') {
-    const list = await tasks.naming(me, [at.report], MOST.shown, only); if (!list.length) return [];
-    const at$ = list.map(t => t.id), refs = await mench.links(q, { intent_in: at$, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.links k WHERE k.entity_in = :kind AND k.entity_out = l.entity_in AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL)`, given: { kind: at.kind } }, 'l.intent_in, l.entity_in', 'l.id DESC');
-    const sent = await mench.links(q, { with: { p: 'intent_in', c: 'p.id' }, intent_out: at$, type: REPLY, 'p.body': mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = p.id AND m.entity_in = :report AND m.entity_out IS NULL AND m.intent_out IS NULL)', given: { report: at.report } }, `p.id, p.hashtag, p.creator, c.time, l.intent_out AS task, (SELECT json_agg(json_build_object('u', x.entity_in, 'v', x.value) ORDER BY x.id) FROM mench.links x WHERE x.intent_in = p.id AND x.entity_in IS NOT NULL AND x.value IS NOT NULL AND x.entity_out IS NULL AND x.intent_out IS NULL) AS said`, 'p.id');
-    const listing = new Map(refs.map(r => [N(r.intent_in), N(r.entity_in)])), answer = new Map(sent.map(r => [N(r.task), r])), items = new Set((await mench.links(q, { entity_in: at.list, type: INCLUDE, entity_out: [...new Set(sent.flatMap(r => (r.said || []).map(x => N(x.u))))], alone: true }, 'entity_out')).map(r => N(r.entity_out)));
-    const who = await facesOf([...listing.values(), ...items, ...sent.map(r => N(r.creator))]);
-    return list.map(t => { const of = listing.get(t.id), x = home.get(of), l = x ? x.top[0] : null, a = answer.get(t.id);
-      return { task: t.hashtag, listing: l ? l.h : (who.get(of) || {}).h || '', t: l ? l.t : t.title, people: t.people, author: t.author, due: t.due, state: t.state, done: t.done, at: t.stateAt || t.time, mine: t.forMe, can: t.on || undefined,
-        sent: a ? { hashtag: a.hashtag, at: a.time, by: face(who.get(N(a.creator))), counts: (a.said || []).filter(s => items.has(N(s.u))).map(s => { const i = who.get(N(s.u)); return { h: i.h, name: i.name, cover: i.cover, n: numberOf(s.v) ?? null }; }) } : undefined }; });
+    const list = await tasks.naming(me, [at.report], MOST.shown, only), ids$ = list.map(t => t.id), said = new Map(ids$.map(id => [id, []])); if (!list.length) return [];
+    for (const l of await mench.links(q, { intent_in: ids$, type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in, value', 'id')) said.get(N(l.intent_in)).push({ u: N(l.entity_in), v: l.value });
+    const named = [...new Set([...said.values()].flat().map(x => x.u))], under = async kind => new Set((await mench.links(q, { entity_in: kind, type: INCLUDE, entity_out: named, alone: true }, 'entity_out')).map(l => N(l.entity_out))), items = await under(at.list), listings = await under(at.kind), who = await facesOf([...items, ...listings]);
+    const answered = new Set((await mench.links(q, { type: REPLY, intent_out: ids$, intent_in: ids$ }, 'intent_out')).map(l => N(l.intent_out)));
+    return list.map(t => { const L = said.get(t.id), of = (L.find(x => listings.has(x.u)) || {}).u, x = home.get(of), l = x ? x.top[0] : null, counts = L.filter(y => items.has(y.u) && y.v !== null).map(y => { const [n, should] = String(y.v).split('/').map(numberOf), i = who.get(y.u); return { h: i.h, name: i.name, cover: i.cover, n: n ?? null, should: should ?? null }; });
+      return { task: t.hashtag, listing: l ? l.h : (who.get(of) || {}).h || '', t: l ? l.t : (who.get(of) || {}).name || '', title: t.title, people: t.people, author: t.author, due: t.due, space: t.space || undefined, state: t.state, done: t.done, at: t.time, since: t.stateAt || undefined, mine: t.forMe, can: t.on || undefined,
+        made: counts.length > 0 || undefined, counts: counts.length ? counts : undefined, short: counts.filter(tooFew).length || undefined, answered: answered.has(t.id) || undefined }; });
   }
-
-  /* The checks nobody asked for that this member may read, the newest first, in the same form: the intents that reference @InventoryReport, a home and what was counted there, and answer no task */
-  async function checks(me, at, home = new Map()) {
-    const rows = await mench.intents(q, { with: { c: 'id' }, body: mench.SOME, if: `(${OPEN.replace('$L', ':lim')} OR p.creator = :me OR ${GRANTED('p', ':me')}) AND EXISTS (SELECT 1 FROM mench.links m WHERE m.intent_in = p.id AND m.entity_in = :report AND m.type = :mention AND m.entity_out IS NULL AND m.intent_out IS NULL)
-      AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.intent_in = p.id AND a.type = :reply)`, given: { lim: LIMITS, me: me.id, report: at.report, mention: MENTION, reply: REPLY } }, 'p.id, p.hashtag, p.creator, c.time', 'p.id DESC', MOST.shown); if (!rows.length) return [];
-    const said = new Map(); for (const l of await mench.links(q, { intent_in: rows.map(r => N(r.id)), type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in, value', 'id')) said.set(N(l.intent_in), [...(said.get(N(l.intent_in)) || []), { u: N(l.entity_in), v: l.value }]);
-    const named = [...new Set([...said.values()].flat().map(x => x.u))], under = async list => new Set((named.length ? await mench.links(q, { entity_in: list, type: INCLUDE, entity_out: named, alone: true }, 'entity_out') : []).map(l => N(l.entity_out))), items = await under(at.list), listings = await under(at.kind), who = await facesOf([...items, ...listings, ...rows.map(r => N(r.creator))]);
-    return rows.map(r => { const L = said.get(N(r.id)) || [], of = (L.find(x => listings.has(x.u)) || {}).u, counts = L.filter(x => items.has(x.u) && x.v !== null).map(x => { const i = who.get(x.u); return i && { h: i.h, name: i.name, cover: i.cover, n: numberOf(x.v) ?? null }; }).filter(Boolean); if (!of || !counts.length) return null;
-      const x = home.get(of), l = x && x.top[0], by = face(who.get(N(r.creator))); return { hashtag: r.hashtag, listing: l ? l.h : (who.get(of) || {}).h || '', t: l ? l.t : (who.get(of) || {}).name || '', done: true, at: r.time, mine: N(r.creator) === me.id, sent: { hashtag: r.hashtag, at: r.time, by, counts } }; }).filter(Boolean);
-  }
-  /* What there is to check, for a member who may read no listing: { sets: the homes they may check (theirs), form: what the form asks, reports: every check they may read, those still to be made first }. A home is called
-     by its nickname where they look after it, whether or not they read its listing */
+  // those that are listed: one that asked for a report that was made is told by that one
+  const listed = all => all.filter(r => r.made || !(r.done && r.answered)), tooFew = c => c.should !== null && c.n !== null && c.n < c.should;
+  /* What there is to check, for a member who may read no listing: { sets: the homes they may check (theirs), form: what the form asks, reports: every one they may read }. A home is called by its nickname where they look after
+     it, whether or not they read its listing */
   async function toCheck(me, at, home) {
-    const named = new Map([...((await places.of(me)) || { rows: [] }).rows.flatMap(x => x.all.map(l => [l.id, { top: [{ h: x.h, t: x.t }] }])), ...home]), [sets, asked$, own, form] = await Promise.all([theirs(me, at), reports(me, at, named), checks(me, at, named), asks(me)]);
-    return { sets, form, reports: [...asked$.filter(r => !r.done), ...[...asked$.filter(r => r.done), ...own].sort((a, b) => new Date((b.sent || b).at) - new Date((a.sent || a).at))] };
+    const named = new Map([...((await places.of(me)) || { rows: [] }).rows.flatMap(x => x.all.map(l => [l.id, { top: [{ h: x.h, t: x.t }] }])), ...home]), [sets, all, form] = await Promise.all([theirs(me, at), reports(me, at, named), asks(me)]);
+    return { sets, form, reports: listed(all) };
   }
 
   // GET /api/inventory: every home this member reads with what it has, the items they may use, what there is to check and was checked, and who can be asked for a check
@@ -118,43 +110,45 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
           items: [...x.items].map(([id, i]) => ({ i: (of(id) || {}).h, should: i.should, now: i.now, at: i.at || undefined, by: (faces.get(i.by) || {}).name })).filter(i => i.i) }; }),
       sets: check.sets ? check.sets.length : undefined, form: check.form, reports: check.reports, people: [...ask].map(id => face(faces.get(id))).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name)) };
   }
-  // The number beside the tab: the items kept track of in the homes this member reads or may check; where there is none, the checks they are still asked for. null while the listings are being read
+  // How many reports are still open, for the number beside the tab and the one beside Reports: those that were asked for and are not made yet, and those where something is short that nobody has seen to
+  async function open(me) { const at = me.viaKey ? null : await ids(); return at ? listed(await reports(me, at)).filter(r => !r.done).length : 0; }
+  // The number beside the tab: the same; null where nothing is kept track of in any home this member reads or may check and no report is open, or while the listings are being read: then the tab is out of sight (WHILE_ANY, page/start.js)
   async function count(me) {
-    const at = me.viaKey ? null : await ids(); if (!at) return 0;
-    const [all, mine] = await Promise.all([read(me, at, 3000), theirs(me, at)]), some = new Set([...(all ? all.homes : []), ...(mine || [])].flatMap(x => [...x.items.keys()])).size; if (!some && (!all || !mine)) return null;
-    return some || (await reports(me, at)).filter(r => r.mine && !r.done).length;
+    const at = me.viaKey ? null : await ids(); if (!at) return null; const n = await open(me); if (n) return n;
+    const [all, mine] = await Promise.all([read(me, at, 3000), theirs(me, at)]); return [...(all ? all.homes : []), ...(mine || [])].some(x => x.items.size) ? 0 : null;
   }
-  // How many checks that were asked for are still to be sent, for the number beside Reports
-  async function open(me) { const at = me.viaKey ? null : await ids(); return at ? (await reports(me, at)).filter(r => !r.done).length : 0; }
   // The homes a check can be of, by the number homes.js knows each by: what its form finds one among
   const sets = async me => { const at = me && !me.viaKey ? await ids() : null, all = at && await theirs(me, at); return new Set((all || []).map(x => x.on)); };
+  // May this member check this home (homes.js)? Where something is set there
+  const takes = async (me, home) => (await sets(me)).has(home.id);
 
   // GET /api/inventory?report=<the task's hashtag>: what a check that was asked for is of, for whoever may set the state of its task: what is kept track of there, and how many there were when it was last counted
   async function asked(me, wanted) {
     signedIn(me);
     const { t, x, faces } = await reportOf(me, wanted), l = x.top[0];
-    return { ok: true, task: t.task, t: l.t, street: l.street || '', due: t.due, done: t.done, can: t.can, by: t.author, sent: t.sent, items: itemsOf(x, faces) };
+    return { ok: true, task: t.task, h: l.h, t: l.t, street: l.street || '', due: t.due, done: t.done, can: t.can, by: t.author, asks: await asks(me), items: itemsOf(x, faces) };
   }
   // GET /api/inventory?home=<its handle or its nickname>: the same of a home the member may check
   async function ofHome(me, wanted) {
     signedIn(me);
-    const { x, faces } = await homeOf(me, wanted); return { ok: true, h: x.h, t: x.t, items: itemsOf(x, faces) };
+    const { x, faces } = await homeOf(me, wanted); return { ok: true, h: x.h, t: x.t, asks: await asks(me), items: itemsOf(x, faces) };
   }
   async function homeOf(me, wanted) {
     const at = await ids(), all = at && await theirs(me, at), want = low(wanted); if (!all) throw new pub.Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const x = all.find(y => y.of.some(l => low(l.h) === want)) || all.find(y => y.of.some(l => l.t.trim().toLowerCase() === want)); if (!x) throw new pub.Say(Sx('SayNothingIsSetForThatHomeYetAnAdministratorSay9z06', "Nothing is set for that home yet. {An administrator} says first what should be there"));
     return { at, x, faces: await facesOf([...x.items.keys()]) };
   }
+  const asked$ = r => !r.made && r.mine && !r.done;      // one that somebody asked this member for, and that they have not made yet
   // Every home the member may check with its items, for the form as a tree of intents (formlists.js), the ones they were asked to check first
   async function forms(me) {
     const at = me && !me.viaKey ? await ids() : null, all = at && await theirs(me, at); if (!all || !all.length) return [];
-    const faces = await facesOf(all.flatMap(x => [...x.items.keys()])), due = new Map((await reports(me, at)).filter(r => r.mine && !r.done).map(r => [low(r.listing), r.due || '']));
+    const faces = await facesOf(all.flatMap(x => [...x.items.keys()])), due = new Map((await reports(me, at)).filter(asked$).map(r => [low(r.listing), r.due || '']));
     return all.map(x => ({ h: x.h, t: x.t, asked: x.of.some(l => due.has(low(l.h))), due: x.of.map(l => due.get(low(l.h))).find(Boolean), items: itemsOf(x, faces) })).sort((a, b) => b.asked - a.asked);
   }
   // The task of a report, and the home it is of as who asked for it has it
   async function reportOf(me, wanted) {
     const at = await ids(), [t] = at && low(wanted) ? await reports(me, at, new Map(), low(wanted)) : [];
-    if (!t || !t.listing) throw new pub.Say(Sx('SayThatReportIsNoLongerThereOrNotOpenToYou0m75', "That report is no longer there, or not open to you"));
+    if (!t || !t.listing || t.made) throw new pub.Say(Sx('SayThatReportIsNoLongerThereOrNotOpenToYou0m75', "That report is no longer there, or not open to you"));
     const [row] = await mench.intents(q, { named: low(t.task) }, 'creator'), all = await read({ id: N(row.creator) }, at, 60000);
     if (!all) throw new pub.Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const x = all.homes.find(y => y.may && y.of.some(l => low(l.h) === low(t.listing)));
@@ -226,10 +220,10 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
     if (!who) throw new pub.Say(Sx('SayChooseWhoCounts', "Choose who counts"));
     const at$ = homes.map(x => askable(p, how, x).get(N(who.id)) || 0), out = at$.indexOf(0); if (out >= 0) throw new pub.Say(Sx('SayIsInNoSpaceThatIsSharedWith1u5p', "{} is in no {space} that {} is shared with", who.name, homes[out].top[0].t));
     const named = new Map((await mench.entities(q, { id: at.report }, 'id, handle')).map(u => [N(u.id), u.handle])), note = String(body.note || '').replace(/\r\n?/g, '\n').trim().slice(0, 1000);
-    const open = new Set((await reports(me, at)).filter(r => !r.done && r.people.some(u => low(u.handle) === low(who.handle))).map(r => low(r.listing))); let made = 0, had = 0;
+    const open = new Set((await reports(me, at)).filter(r => !r.made && !r.done && r.people.some(u => low(u.handle) === low(who.handle))).map(r => low(r.listing))); let made = 0, had = 0;
     for (const [i, x] of homes.entries()) {
       if (x.of.some(l => open.has(low(l.h)))) { had++; continue; }
-      const text = [Sx('SayCountTheInventoryOf41wc', "Count the {inventory} of {}", inert(x.top[0].t)), ...(note ? ['', inert(note)] : []), '', '@' + x.of.find(l => l.id === x.on).h, '@' + named.get(at.report), '_@' + who.handle].join('\n');
+      const text = [Sx('SayCountItsInventory6zwh', "{}: count its {inventory}", inert(x.top[0].t)), ...(note ? ['', inert(note)] : []), '', '@' + x.of.find(l => l.id === x.on).h, '@' + named.get(at.report), '_@' + who.handle].join('\n');
       try { await tasks.create(site, me, { text, private: true, space: p.byId.get(at$[i]).handle, due: body.due || undefined, importing: may(me, 'MayGoPastLimits') }); made++; }
       catch (e) { if (!made || !(e instanceof pub.Say)) throw e; return { ok: true, made, had, left: homes.length - made - had, why: e.message }; }      // (as many as an hour allows)
     }
@@ -242,28 +236,32 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
     const said = sent && typeof sent === 'object' ? sent : {}, counts = [...x.items].map(([id, i]) => ({ id, u: faces.get(id), should: i.should })).filter(c => c.u && Object.hasOwn(said, c.u.h)).map(c => ({ ...c, n: numberOf(said[c.u.h]) })), bad = counts.find(c => c.n === undefined); if (bad) throw new pub.Say(Sx('SayWriteANumberForSuchAs66om1', "Write a number for {}, such as 6", bad.u.name));
     const told = counts.filter(c => c.n !== null).sort((a, b) => a.u.name.localeCompare(b.u.name)); if (!told.length) throw new pub.Say(Sx('SayCountAtLeastOneItem', "Count at least one item")); return told;
   }
-  /* What a check says, whoever asked for it: a title that says how it stands, what is short, the words of whoever counted, and what it references: @InventoryReport, the home, and each item with its number */
-  async function wordsOf(at, x, told, note) {
-    const [word] = await mench.entities(q, { id: at.report }, 'handle'), l = x.top ? x.top[0] : x, short = told.filter(c => c.should !== null && c.n < c.should), said = String(note || '').replace(/\r\n?/g, '\n').trim().slice(0, 1000);
-    const title = !short.length ? told.every(c => c.should !== null) ? Sx('SayInventoryOfEverythingIsThere9an7', "{Inventory} of {}: everything is there", inert(l.t)) : Sx('SayInventoryOfCounted4r9q', "{Inventory} of {}: {} counted", inert(l.t), told.length) : short.length === 1 ? Sx('SayInventoryOf1ItemIsShort2l0c', "{Inventory} of {}: 1 item is short", inert(l.t)) : Sx('SayInventoryOfItemsAreShort6bnk', "{Inventory} of {}: {} items are short", inert(l.t), short.length);
-    return { short: short.length, text: [title, ...(short.length ? ['', Sx('SayShort3vd0', "Short: {}", short.map(c => inert(c.u.name) + ' ' + c.n + '/' + c.should).join(', '))] : []), ...(said ? ['', inert(said)] : []), '', '@' + word.handle, '@' + x.of.find(y => y.id === x.on).h, ...told.map(c => '@' + c.u.h + ' ' + c.n)].join('\n') };
+  /* What a report says: a title that says how it stands, what is not there and what is short, the words of whoever counted, and what it references: @InventoryReport, the home, and each item with how many there are of how many */
+  function wordsOf(at, x, told, note) {
+    const l = x.top ? x.top[0] : x, few = told.filter(c => tooFew(c)), none = few.filter(c => !c.n), some = few.filter(c => c.n), said = String(note || '').replace(/\r\n?/g, '\n').trim().slice(0, 1000), t = inert(l.t);
+    const title = few.length ? (few.length === 1 ? Sx('Say1ItemOfItsInventoryIsShort24h2', "{}: 1 item of its {inventory} is short", t) : Sx('SayItemsOfItsInventoryAreShort44v5', "{}: {} items of its {inventory} are short", t, few.length)) : told.length === x.items.size && told.every(c => c.should !== null) ? Sx('SayAllOfItsInventoryIsThere559q', "{}: all of its {inventory} is there", t) : told.length === 1 ? Sx('Say1ItemOfItsInventoryIsCounted82fp', "{}: 1 item of its {inventory} is counted", t) : Sx('SayItemsOfItsInventoryAreCounted61dm', "{}: {} items of its {inventory} are counted", t, told.length);
+    const says = [none.length ? Sx('SayNotThere4gkn', "Not there: {}", none.map(c => inert(c.u.name)).join(', ')) : '', some.length ? Sx('SayTooFew32x7', "Too few: {}", some.map(c => inert(c.u.name) + ' ' + c.n + '/' + c.should).join(', ')) : ''].filter(Boolean);
+    return { short: few.length, lines: [title, ...(says.length ? ['', ...says] : []), ...(said ? ['', inert(said)] : []), '', '@' + at.word, '@' + x.of.find(y => y.id === x.on).h, ...told.map(c => '@' + c.u.h + ' ' + c.n + (c.should === null ? '' : '/' + c.should))] };
   }
   const store = (site, me, x, told) => together(pool, async run => { for (const c of told) await put(run, site, me, x, c.id, 'now', c.n); });
-  // The one a task asks for: a comment on it, by whoever counted, and the task is finished
+  /* One is written, for the project `to`: a task of whoever runs it, pending where something is short and finished where nothing is. `answers`: the task that asked for it, which is finished then */
+  async function send(site, me, { at, x, faces, to, answers = '' }, body) {
+    const told = countsOf(x, faces, body.counts), heads = spaces.heads(await spaces.now(), to.id), who = new Map((await mench.entities(q, { id: [at.report, at.todo, ...heads].filter(Boolean) }, 'id, handle')).map(u => [N(u.id), u.handle])), { lines, short } = wordsOf({ word: who.get(at.report) }, x, told, body.note), by = { id: me.id, handle: me.handle, site: site.id };
+    const work = !at.todo ? [] : ['@' + who.get(at.todo), ...heads.filter(id => who.has(id)).map(id => (id === N(me.id) ? given.MARK : '_@') + who.get(id))], limits = [spaces.held().marks.kept, ';@' + to.handle].filter(Boolean);
+    const done = await write(site, me, [...lines, ...work, ...(answers ? ['+#' + answers] : []), ...limits].join('\n')); await store(site, me, x, told);
+    if (!short) await tasks.settle(by, { task: done.hashtag, state: 'Finished' }); if (answers) await tasks.setState(site, me, { task: answers, state: 'Finished' });
+    log('[inventory] member ' + me.id + ' checked ' + told.length + ' items of listing ' + x.on + ' (' + short + ' short)' + (answers ? ' for #' + answers : '')); return { ok: true, hashtag: done.hashtag, counted: told.length, short, for: short ? heads.length : 0 };
+  }
+  // The one a task asks for
   async function report(site, me, body) {
-    const { t, x, faces, at } = await reportOf(me, body.task); if (!t.can) throw new pub.Refuse(Sx('SayOnlyWhoeverThisCheckIsAskedOfSendsIt', "Only whoever this check is asked of sends it"));
-    const told = countsOf(x, faces, body.counts), { text, short } = await wordsOf(at, x, told, body.note), c = await tasks.comment(site, me, { task: t.task, text }); await store(site, me, x, told);
-    const set = t.done ? { ok: true } : await tasks.setState(site, me, { task: t.task, state: 'Finished' });
-    log('[inventory] member ' + me.id + ' sent a check of ' + told.length + ' items for #' + t.task);
-    return { ok: true, hashtag: c.hashtag, counted: told.length, short, done: !!(set && set.ok) };
+    const { t, x, faces, at } = await reportOf(me, body.task), p = await spaces.now(), to = t.space && spaces.find(p, t.space.handle); if (!t.can) throw new pub.Refuse(Sx('SayOnlyWhoeverThisCheckIsAskedOfSendsIt', "Only whoever this check is asked of sends it"));
+    return send(site, me, { at, x, faces, to: to || p.byId.get(N(x.of.flatMap(l => l.in)[0])), answers: t.task }, body);
   }
-  // One that somebody begins themselves: an intent of theirs, kept to the project that looks after the home. Where they were asked to check it, what they counted answers that
+  // One that somebody begins themselves, kept to the project that looks after the home. Where they were asked to check it, it answers that
   async function check(site, me, body) {
-    const { at, x, faces } = await homeOf(me, body.home), asked$ = (await reports(me, at)).find(r => r.mine && r.can && !r.done && x.of.some(l => low(l.h) === low(r.listing))); if (asked$) return report(site, me, { ...body, task: asked$.task });
-    const told = countsOf(x, faces, body.counts), { text, short } = await wordsOf(at, x, told, body.note), p = await spaces.now(), to = p.byId.get(N(x.at[0])); if (!to) throw new pub.Say(Sx('SayNobodyTakesCareOfThatListingYetAskWhoeverRun5n5e', "Nobody takes care of that {listing} yet. Ask whoever runs your {space}"));
-    const done = await write(site, me, [text, spaces.held().marks.kept, ';@' + to.handle].filter(Boolean).join('\n')); await store(site, me, x, told);
-    log('[inventory] member ' + me.id + ' checked ' + told.length + ' items of listing ' + x.on + ' (' + short + ' short)'); return { ok: true, hashtag: done.hashtag, counted: told.length, short };
+    const { at, x, faces } = await homeOf(me, body.home), wanted = (await reports(me, at)).find(r => asked$(r) && r.can && x.of.some(l => low(l.h) === low(r.listing))); if (wanted) return report(site, me, { ...body, task: wanted.task });
+    const to = (await spaces.now()).byId.get(N(x.at[0])); if (!to) throw new pub.Say(Sx('SayNobodyTakesCareOfThatListingYetAskWhoeverRun5n5e', "Nobody takes care of that {listing} yet. Ask whoever runs your {space}")); return send(site, me, { at, x, faces, to }, body);
   }
-  return { page, count, open, sets, asked, ofHome, forms, act };
+  return { page, count, open, sets, takes, asked, ofHome, forms, act };
 };
 Object.assign(module.exports, { numberOf, nameOf });

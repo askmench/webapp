@@ -4,7 +4,9 @@
 module.exports = {
   PayrollTabs: { mine: 'PayrollTabsMyPayroll', payroll: 'PayrollTabsTeamPayroll', members: 'PayrollTabsTeamMembers', tasks: 'PayrollTabsTasks' },
   PayrollEvery: { _: 'names', weekly: 'PayrollEveryEveryWeek', biweekly: 'PayrollEveryEveryTwoWeeks', semimonthly: 'PayrollEveryTwiceAMonth', monthly: 'PayrollEveryOnceAMonth' },
-  PayrollColumns: { person: 'PayrollColumnsPerson', tasks: 'PayrollColumnsTasks', hours: 'PayrollColumnsHours', extra: 'PayrollColumnsReimbursementsAndAdjustments',
+  // what the list of the payrolls says of each, and what one of them says of each person
+  PayrollListColumns: { days: 'PayrollListColumnsDays', space: 'PayrollListColumnsSpace', people: 'PayrollListColumnsPeople', hours: 'PayrollColumnsHours', back: 'PayrollColumnsExpenses', pay: 'PayrollListColumnsTotal', by: 'PayrollListColumnsPaidBy', state: 'ReportColumnsStatus' },
+  PayrollColumns: { person: 'PayrollColumnsPerson', tasks: 'PayrollColumnsTasks', hours: 'PayrollColumnsHours', back: 'PayrollColumnsExpenses', extra: 'PayrollColumnsReimbursementsAndAdjustments',
     rent: 'PayrollColumnsRent', pay: 'PayrollColumnsToPay' },
   PayrollTeamColumns: { person: 'PayrollTeamColumnsPerson', in: 'PayrollTeamColumnsIn', rate: 'PayrollTeamColumnsHourlyRate', rent: 'PayrollTeamColumnsRentEachPayroll' },
   PayrollAdds: { paid: 'PayrollAddsPaid', off: 'PayrollAddsTakenOff' },

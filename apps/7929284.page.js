@@ -1,24 +1,23 @@
-  /* Inventory (apps/7929284.js), a tab of Reports: what every listing has in stock. Three views, the entities under @InventoryViews. Listings: a line for each home, with what it has; a press
-     opens it, where every number is changed in its place and saved as it is left, and items are put in and taken out. Items: a line for each, added up over the listings it is in. Checks: the
-     ones that were asked for, and every one that was made, with what was counted. Whoever looks after a home checks it with the form at the top (data-ivcheck), once an administrator has set what
-     should be there, and needs to read no listing for it; a link with ?p=<nickname> opens that form with the home picked. A check that was asked for is made in the window of its task, too (data-ivcount). */
-  const iv = { data: null, view: 'listings', q: '', stock: '', soon: new Map() };
-  const ivAt = () => { const at = (new URLSearchParams(location.search).get('view') || '').toLowerCase(), all = menuChoices('InventoryViews'); return (all.find(e => e.key === at) || all[0] || { key: 'listings' }).key; };
+  /* Inventory (apps/7929284.js), a tab of Reports: what every home has in stock. Three views, the entities under @InventoryViews. Checks, which it opens on: the reports that are pending, those that were asked for and
+     those where something is short, and behind a press the ones that are settled (page/reports.js). Listings: a line for each home, with what it has; a press opens it, where every number is changed in its place and saved
+     as it is left, and items are put in and taken out. Items: a line for each, added up over the listings it is in. Whoever looks after a home checks it in a window (ckOpen), opened from the button of the page, by a
+     link with ?p=<nickname>, or from a task about that home, once an administrator has set what should be there; they need to read no listing for it. */
+  const iv = { data: null, view: 'checks', q: '', stock: '', soon: new Map() };
+  const ivAt = () => { const at = (new URLSearchParams(location.search).get('view') || '').toLowerCase(); return (menuChoices('InventoryViews').find(e => e.key === at) || { key: 'checks' }).key; };
   views.inventory = async () => {      // (as an administrator sees it, and as whoever only checks: then the checks alone)
     document.title = W('Inventory') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
     pk.arb = ''; const r = await get('/api/inventory');      // (the filters every list of listings shares, but for the one of Arbitrage)
     if (!r || !r.ok || !r.ready || r.loading) return pfNot('Inventory', 'inventory', { ...(r || {}), may: true }, '');
-    iv.data = r; iv.view = r.reads ? ivAt() : 'checks'; ck.asks = r.form || null;
-    if (!r.reads && !r.sets && !r.reports.length) return appHead('Inventory') + '<div class="empty"><b>' + Hx('SayNothingToCountYet', "Nothing to count yet") + '</b>' + Hx('SayAnAdministratorSaysFirstWhatEachHomeShouldHa4xch', "{An administrator} says first what each home should have. Then you check here whether it is there.") + '</div>';
-    const p = new URLSearchParams(location.search).get('p') || ''; if (p && ck.named !== p) Object.assign(ck, { named: p, home: await homeNamed(false, 'inventory'), items: null, open: true }); if (ck.open && r.sets) ready = () => ckOpen();
+    iv.data = r; iv.view = r.reads ? ivAt() : 'checks'; const open = r.reports.filter(x => !x.done), done = r.reports.filter(x => x.done), checks = iv.view === 'checks'; repNamed('inventory', r.sets);
+    if (!r.reads && !r.sets && !r.reports.length) return appHead('Inventory') + empty(Tx('SayNothingToCountYet', "Nothing to count yet"), Tx('SayAnAdministratorSaysFirstWhatEachHomeShouldHa4xch', "{An administrator} says first what each home should have. Then you check here whether it is there."));
     const tabs = !r.reads ? '' : '<span class="pfchips" role="group" data-ivviews aria-label="' + esc(W('InventoryViews')) + '">' + ivViews() + '</span>';
-    const does = (r.may ? (r.homes.some(x => x.items.length) ? '<button type="button" class="btn small line" data-ivask>' + Hx('SayAskForACheck', "Ask for a check") + '</button>' : '') + '<button type="button" class="btn small line" data-ivnew>' + icon('plus') + ' ' + Hx('SayNewItem', "New item") + '</button>' : '') + (r.sets ? '<button type="button" class="btn small" data-ivcheck>' + pic('InventoryReport', 'list-check') + ' ' + Hx('SayCheckInventory', "Check {inventory}") + '</button>' : '');
-    return appHead('Inventory', tabs + (does ? '<span class="cnav ivdoes">' + does + '</span>' : '')) + '<div class="pf iv ex"><div class="exbox" id="ckbox" hidden></div>' + (iv.view === 'items' ? ivItems() : iv.view === 'checks' ? ivChecks() : ivListings()) + '</div>';
+    const does = (r.may ? (r.homes.some(x => x.items.length) ? '<button type="button" class="btn small line" data-ivask>' + Hx('SayAskForACheck', "Ask for a check") + '</button>' : '') + '<button type="button" class="btn small line" data-ivnew>' + icon('plus') + ' ' + Hx('SayNewItem', "New item") + '</button>' : '') + (r.sets ? repNew('inventory', Tx('SayCheckInventory', "Check {inventory}")) : '');
+    return appHead('Inventory', tabs + (checks ? repBar('inventory', { pending: open.length, settled: done.length }, '') : '') + (does ? '<span class="cnav ivdoes">' + does + '</span>' : '')) + (checks ? '<div class="pf iv ex sap" data-sap="inventory">' + ivChecks(repDone() ? done : open) : '<div class="pf iv ex">' + (iv.view === 'items' ? ivItems() : ivListings())) + '</div>';
   };
-  // the three views, each with how many it shows: the listings something is kept track of in, the items, the checks
-  const ivViews = () => { const counts = { listings: iv.data.homes.filter(x => x.items.length).length, items: ivTracked().length, checks: iv.data.reports.length }, first = menuChoices('InventoryViews')[0].key;
-    return menuPairs('InventoryViews').map(([k, name]) => '<a data-keep class="pfchip' + (k === iv.view ? ' on" aria-current="page"' : '"') + ' href="' + esc(appOn('inventory', '', { view: k === first ? '' : k })) + '">' + name + ' <i>' + n(counts[k]) + '</i></a>').join(''); };
+  // the three views, each with how many it shows: the listings something is kept track of in, the items, the checks that are pending
+  const ivViews = () => { const counts = { listings: iv.data.homes.filter(x => x.items.length).length, items: ivTracked().length, checks: iv.data.reports.filter(x => !x.done).length };
+    return menuPairs('InventoryViews').map(([k, name]) => '<a data-keep class="pfchip' + (k === iv.view ? ' on" aria-current="page"' : '"') + ' href="' + esc(appOn('inventory', '', { view: k === 'checks' ? '' : k })) + '">' + name + (counts[k] ? ' <i>' + n(counts[k]) + '</i>' : '') + '</a>').join(''); };
   // the items that are in at least one listing, each added up over them: { h, name, cover, homes, now, should, short }
   const ivTracked = () => { const by = new Map(iv.data.items.map(i => [i.h, { ...i, homes: 0, now: null, should: null, short: 0 }]));
     for (const x of iv.data.homes) for (const i of x.items) { const t = by.get(i.i); if (!t) continue; t.homes++; if (i.now !== null) t.now = (t.now || 0) + i.now; if (i.should !== null) t.should = (t.should || 0) + i.should; t.short += ivShort(i); }
@@ -57,14 +56,15 @@
   }
 
   /* ---------- the checks ---------- */
-  function ivChecks() {
-    const list = iv.data.reports; if (!list.length) return '<div class="empty"><b>' + Hx('SayNoCheckYet', "No check yet") + '</b>' + (iv.data.may && !iv.data.sets ? Hx('SaySayFirstWhatEachListingShouldHaveWithNewItem479f', "Say first what each {listing} should have, with New item. Then whoever looks after it can check it.") : Hx('SayPressCheckInventoryChooseTheHomeAndSayHowMan5hnb', "Press Check {inventory}, choose the home, and say how many there are. The numbers stand here from then on.")) + '</div>';
-    const says = x => [x.sent ? x.sent.by && (x.sent.by.name || x.sent.by.handle) : (x.people || []).map(u => u.name || u.handle).join(', '), x.sent ? tmStamp(x.sent.at) : x.done ? W(x.state) : x.due ? Tx('SayDue7pum', "due {}", dueLabel(x.due)) : W(x.state), x.author && x.author.handle && low(x.author.handle) !== low(ME.handle) ? Tx('SayAskedBy2dox', "asked by {}", x.author.name || x.author.handle) : ''].filter(Boolean).join(' · ');
-    const row = x => { const inside = '<span class="ivt"><b>' + esc(x.t) + '</b><small>' + esc(says(x)) + '</small></span>' + (x.sent ? '<span class="ivcs">' + x.sent.counts.slice(0, 6).map(c => '<span class="ivc">' + esc(c.name) + ' <b>' + ivSays(c.n) + '</b></span>').join('') + (x.sent.counts.length > 6 ? '<span class="ivc more">+' + n(x.sent.counts.length - 6) + '</span>' : '') + '</span>' : '');
-      return '<li class="ivrep' + (x.done ? ' ivsent' : '') + '">' + (x.task ? '<button type="button" class="ivr" data-ivtask="' + esc(x.task) + '">' + inside + '</button>' : '<a class="ivr" href="/' + esc(x.hashtag) + '">' + inside + '</a>') + (x.can && !x.done && x.mine ? '<button type="button" class="btn small" data-ivcount="' + esc(x.task) + '">' + Hx('SayCheckIt', "Check it") + '</button>' : '') + '</li>'; };
-    const open = list.filter(x => !x.done).sort((a, b) => !!b.mine - !!a.mine || (a.due || '9').localeCompare(b.due || '9')), done = list.filter(x => x.done);
-    return (open.length ? '<h3 class="exh">' + Hx('SayStillToBeChecked', "Still to be checked") + ' <small>' + n(open.length) + '</small></h3><ul class="ivl">' + open.map(row).join('') + '</ul>' : '') + (done.length ? (open.length ? '<h3 class="exh">' + Hx('SayChecked', "Checked") + ' <small>' + n(done.length) + '</small></h3>' : '') + '<ul class="ivl">' + done.map(row).join('') + '</ul>' : '');
+  // a line for each: how it stands there, the home, what was counted, by whom or who is asked, when, who has it, and its status
+  function ivChecks(list) {
+    const chips = x => '<span class="ivcs">' + [...x.counts].sort((a, b) => ivFew(b) - ivFew(a)).slice(0, 6).map(c => '<span class="ivc' + (ivFew(c) ? ' short' : '') + '">' + esc(c.name) + ' <b>' + ivSays(c.n) + (c.should !== null ? '/' + n(c.should) : '') + '</b></span>').join('') + (x.counts.length > 6 ? '<span class="ivc more">+' + n(x.counts.length - 6) + '</span>' : '') + '</span>';
+    const what = x => { const t = x.title.startsWith(x.t + ': ') ? x.title.slice(x.t.length + 2) : x.title; return t.slice(0, 1).toUpperCase() + t.slice(1); }, names = list => list.map(u => u.name || u.handle).join(', ');
+    const s = repRows('inventory', 'InventoryReportColumns', { what: 'title', listing: 'entity', counted: 'said', by: 'by', at: 'time', given: 'given', state: 'state', does: 'does' }, list, x => ({ title: x.title, what: { t: what(x) }, listing: { t: x.t }, counted: x.counts ? { x: chips(x) } : null, by: x.author ? { t: x.author.name || x.author.handle, h: x.author.handle } : null,
+      at: { w: x.at }, given: x.people.length ? { t: names(x.people), h: x.people.length === 1 ? x.people[0].handle : undefined } : null, state: repState(x.state), does: !x.made && x.can && !x.done && x.mine ? { x: '<button type="button" class="btn small" data-ivcount="' + esc(x.task) + '">' + Hx('SayCheckIt', "Check it") + '</button>' } : null }));
+    return repList(s, [Tx('SayNoInventoryReportIsPending', "No {inventory} report is pending"), iv.data.may && !iv.data.sets ? Tx('SaySayFirstWhatEachListingShouldHaveWithNewItem479f', "Say first what each {listing} should have, with New item. Then whoever looks after it can check it.") : iv.data.sets ? Tx('SayPressCheckInventoryChooseTheHomeAndSayWhatIs3fgj', "Press Check {inventory}, choose the home, and say what is there and what is not. What is missing stands here until somebody has seen to it.") : '']);
   }
+  const ivFew = c => c.should !== null && c.n !== null && c.n < c.should;
 
   /* ---------- one listing, in a window ---------- */
   const ivBox = (x, i, what, may) => { const it = ivItem(i.i), v = i[what], name = Tx('SayOf0d97', "{} of {}", menuSay('InventoryColumns', what), it.name);
@@ -82,7 +82,7 @@
     const d = dialog(x.t, pic('Inventory'), '<div class="ivwin" data-ivwin="' + esc(h) + '"><p class="ivhead"><span>' + esc(menuSay('InventoryColumns', 'now')) + '</span><span>' + esc(menuSay('InventoryColumns', 'should')) + '</span></p><div data-ivlines>' + ivLines(x) + '</div>'
       + (x.may ? '<div class="ivadd"><input class="field" type="text" list="ivknown" maxlength="60" autocomplete="off" data-ivaddname placeholder="' + esc(Tx('SayAddAnItemSuchAsBathTowels0zxi', "Add an item, such as Bath towels")) + '" aria-label="' + esc(Tx('SayAddAnItemSuchAsBathTowels0zxi', "Add an item, such as Bath towels")) + '"><datalist id="ivknown">' + left.map(i => '<option value="' + esc(i.name) + '">').join('') + '</datalist>'
         + '<input class="field ivq" type="text" inputmode="decimal" maxlength="9" autocomplete="off" data-ivaddshould placeholder="' + esc(menuSay('InventoryColumns', 'should')) + '" aria-label="' + esc(menuSay('InventoryColumns', 'should')) + '"><button type="button" class="btn small" data-ivadd>' + Hx('SayAdd', "Add") + '</button></div>' : '') + '<p class="err" role="alert" hidden></p>'
-      + '<div class="dlgbtns">' + (x.may && x.items.length ? '<button type="button" class="btn line" data-ivask="' + esc(h) + '">' + Hx('SayAskForACheck', "Ask for a check") + '</button>' : '') + (x.check && x.items.length ? '<button type="button" class="btn line" data-ivcheck="' + esc(h) + '">' + Hx('SayCheckIt', "Check it") + '</button>' : '') + '<button type="button" class="btn" data-close>' + Hx('SayDone', "Done") + '</button></div></div>');
+      + '<div class="dlgbtns">' + (x.may && x.items.length ? '<button type="button" class="btn line" data-ivask="' + esc(h) + '">' + Hx('SayAskForACheck', "Ask for a check") + '</button>' : '') + (x.check && x.items.length ? '<button type="button" class="btn line" data-report="inventory" data-home="' + esc(JSON.stringify({ h: x.h, t: x.t })) + '">' + Hx('SayCheckIt', "Check it") + '</button>' : '') + '<button type="button" class="btn" data-close>' + Hx('SayDone', "Done") + '</button></div></div>');
     dlgApp('Inventory');
     // each number is saved as it is left, so nothing here waits to be saved when the window closes
     const box = d.querySelector('.ivwin'); for (const kind of ['input', 'change']) box.addEventListener(kind, e => { e.stopPropagation(); if (kind === 'change' && e.target.dataset.ivset) ivSave(e.target); });
@@ -164,62 +164,56 @@
     dlgApp('Inventory');
   }
 
-  /* ---------- a check ---------- */
-  // A line for each item of a home, with how many there should be, how many there were, and a box to count in: in the form of the page and in the window of a task alike
-  const ckLines = items => '<ul class="ivns ivform">' + items.map((i, k) => '<li class="ivn">' + ivIcon(i) + '<label class="ivnt" for="ivr' + k + '"><b>' + esc(i.name) + '</b><small>' + esc([i.should !== null ? Tx('SayShouldBe3os3', "should be {}", n(i.should)) : '', i.now !== null ? Tx('SayLastTime0cw3', "last time {}", n(i.now)) : ''].filter(Boolean).join(' · ')) + '</small></label>'
-    + '<span class="ivnow"><button type="button" class="ivstep" data-ivrstep="-1" aria-label="' + esc(Tx('SayOneFewer8w0b', "One fewer {}", i.name)) + '">−</button><input class="field" id="ivr' + k + '" type="text" inputmode="decimal" autocomplete="off" maxlength="9" data-ivr="' + esc(i.h) + '" placeholder="–"><button type="button" class="ivstep" data-ivrstep="1" aria-label="' + esc(Tx('SayOneMore60db', "One more {}", i.name)) + '">+</button></span></li>').join('') + '</ul>';
-  // above them: every box is given the number that should be there, or that was there last time, and only what differs is left to change
-  const ckAll = items => (items.some(i => i.should !== null || i.now !== null) ? '<button type="button" class="btn small line" data-ivrall>' + icon('check') + ' ' + Hx('SayEverythingIsThere', "Everything is there") + '</button>' : '');
-  const ckCounts = form => Object.fromEntries([...form.querySelectorAll('[data-ivr]')].filter(b => b.value.trim()).map(b => [b.dataset.ivr, b.value]));
-  /* The form at the top of the page: which home, and what is there. It asks in the words of the tree of intents it is on Mench (forms.js), where the reader may read it */
-  const ck = { home: null, items: null, open: false, named: '', note: '', asks: null, bad: '', busy: false }, ckAsk = (part, own) => { const q = ((ck.asks || [])[0] || {})[part]; return q ? esc(q.t) : own; }, ckHint = (part, own) => { const q = ((ck.asks || [])[0] || {})[part]; return q ? (q.about ? sapText(q.about) : '') : own; };
-  function ckOpen(home) { const box = $('ckbox'); if (!box) return; if (home) Object.assign(ck, { home, items: null }); ck.open = true; box.hidden = false; box.innerHTML = ckForm(); if (ck.home && !ck.items) ckLoad(); if (!ck.home) { const q = box.querySelector('[data-homeq]'); if (q && !('ontouchstart' in window)) q.focus(); } box.scrollIntoView({ block: 'nearest' }); }
-  function ckClose() { Object.assign(ck, { open: false, home: null, items: null, note: '', bad: '' }); const box = $('ckbox'); if (box) { box.hidden = true; box.innerHTML = ''; } }
-  function ckForm() {
-    return '<form class="exform" id="ckform" novalidate>' + homeField('iv', { home: ck.home, of: 'inventory', name: ckAsk('home', Hx('SayWhichHomeDoYouCheck69la', "Which home do you check?")), hint: ckHint('home', Hx('SayThoseForWhichAnAdministratorHasSaidWhatShoul7puf', "Those for which {an administrator} has said what should be there")), none: Hx('SayNothingIsSetForAnyListingOfYoursYetAnAdminis6wet', "Nothing is set for any {listing} of yours yet. {An administrator} says first what should be there") }) + '<div id="ckitems">' + ckItems() + '</div></form>';
+  /* ---------- a check, in a window ---------- */
+  /* Which home, and of each of its items whether it is there: all of it, none of it, or how many. It asks in the words of the tree of intents it is on Mench (forms.js), where the reader may read it. `task`: the one that asks for it, whose home is no
+     question then */
+  const ck = { home: null, items: null, task: '', asks: null, bad: '', busy: false }, ckAsk = (part, own) => { const q = ((ck.asks || [])[0] || {})[part]; return q ? esc(q.t) : own; }, ckHint = (part, own) => { const q = ((ck.asks || [])[0] || {})[part]; return q ? (q.about ? sapText(q.about) : '') : own; };
+  const ckFull = i => i.should ?? (i.now || 1);      // all of it is there: as many as there should be, or as there were last time
+  const ckLine = (i, k) => '<li class="ivn" data-ckitem="' + k + '">' + ivIcon(i) + '<label class="ivnt" for="ivr' + k + '"><b>' + esc(i.name) + '</b><small>' + esc([i.should !== null ? Tx('SayShouldBe3os3', "should be {}", n(i.should)) : '', i.now !== null ? Tx('SayLastTime0cw3', "last time {}", n(i.now)) : ''].filter(Boolean).join(' · ')) + '</small></label>'
+    + '<span class="ckis" role="group" aria-label="' + esc(i.name) + '"><button type="button" class="pfchip" data-ckis="all" aria-pressed="false">' + icon('check') + ' ' + Hx('SayThere', "There") + '</button><button type="button" class="pfchip" data-ckis="none" aria-pressed="false">' + icon('times') + ' ' + Hx('SayNotThere', "Not there") + '</button></span>'
+    + '<span class="ivnow"><button type="button" class="ivstep" data-ivrstep="-1" aria-label="' + esc(Tx('SayOneFewer8w0b', "One fewer {}", i.name)) + '">−</button><input class="field" id="ivr' + k + '" type="text" inputmode="decimal" autocomplete="off" maxlength="9" data-ivr="' + esc(i.h) + '" placeholder="–" aria-label="' + Hx('SayHowMany6war', "How many {}", esc(i.name)) + '"><button type="button" class="ivstep" data-ivrstep="1" aria-label="' + esc(Tx('SayOneMore60db', "One more {}", i.name)) + '">+</button></span></li>';
+  const ckItems = () => !ck.home ? '' : ck.bad ? '<p class="exsay bad">' + esc(ck.bad) + '</p>' : !ck.items ? '<p class="hint">' + Hx('SayLookingUpWhatShouldBeThere3e40', "Looking up what should be there…") + '</p>' : !ck.items.length ? '<p>' + Hx('SayNothingIsKeptTrackOfHereAnyMore7xbm', "Nothing is kept track of here any more.") + '</p>'
+    : '<div class="ckhead"><span>' + ckAsk('counts', Hx('SayHowManyOfEachAreThere9cb3', "How many of each are there?")) + '</span><button type="button" class="btn small line" data-ivrall>' + icon('check') + ' ' + Hx('SayEverythingIsThere', "Everything is there") + '</button></div><ul class="ivns ivform">' + ck.items.map(ckLine).join('') + '</ul>'
+      + '<label class="exf"><span>' + ckAsk('note', Hx('SayAnythingToAdd4lxm', "Anything to add?")) + '</span><textarea class="field" id="cknote" rows="2" maxlength="1000"></textarea><small>' + Hx('SayAnItemYouLeaveEmptyStaysAsItWas8ipo', "An item you leave empty stays as it was.") + '</small></label>';
+  const ckField = () => ck.task ? '' : homeField('iv', { home: ck.home, of: 'inventory', name: ckAsk('home', Hx('SayWhichHomeDoYouCheck69la', "Which home do you check?")), hint: ckHint('home', Hx('SayThoseForWhichAnAdministratorHasSaidWhatShoul7puf', "Those for which {an administrator} has said what should be there")), none: Hx('SayNothingIsSetForAnyListingOfYoursYetAnAdminis6wet', "Nothing is set for any {listing} of yours yet. {An administrator} says first what should be there") });
+  function ckWin(title) {
+    const d = dialog(title, pic('Inventory', 'list-check'), '<div class="ex ckwin" tabindex="-1" autofocus>' + ckField() + '<div id="ckitems">' + ckItems() + '</div></div>' + repEnd(Hx('SaySendThisCheck', "Send this check"), ckTold()), { ckgo: 1 }); dlgApp('Inventory');
+    d.addEventListener('close', () => Object.assign(ck, { home: null, items: null, task: '', bad: '' }), { once: true }); return d;
   }
-  const ckItems = () => !ck.home ? '' : ck.bad ? '<p class="exsay bad">' + esc(ck.bad) + '</p>' : !ck.items ? '<p class="hint">' + Hx('SayLookingUpWhatShouldBeThere3e40', "Looking up what should be there…") + '</p>' : '<div class="exf ckhead"><span>' + ckAsk('counts', Hx('SayHowManyOfEachAreThere9cb3', "How many of each are there?")) + '</span>' + ckAll(ck.items) + '</div>' + ckLines(ck.items)
-    + '<label class="exf"><span>' + ckAsk('note', Hx('SayAnythingToAdd4lxm', "Anything to add?")) + '</span><textarea class="field" id="cknote" rows="2" maxlength="1000">' + esc(ck.note) + '</textarea><small>' + Hx('SayAnItemYouLeaveEmptyStaysAsItWas8ipo', "An item you leave empty stays as it was.") + '</small></label><p class="exsay" id="cksay" role="status" hidden></p>'
-    + '<div class="exgo"><button class="btn" type="submit" id="ckgo">' + icon('check') + ' ' + Hx('SaySendThisCheck', "Send this check") + '</button><button class="btn line" type="button" data-ckclose>' + Hx('SayCancel', "Cancel") + '</button></div>';
-  async function ckLoad() { const home = ck.home, r = await get('/api/inventory?home=' + encodeURIComponent(home.h)).catch(() => null); if (ck.home !== home) return; ck.items = r && r.ok ? r.items : null; ck.bad = r && r.ok ? '' : (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); const at = $('ckitems'); if (at) at.innerHTML = ckItems(); }
-  const ckSay = (text, bad) => { const s = $('cksay'); if (s) { s.hidden = !text; s.className = 'exsay' + (bad ? ' bad' : ''); s.textContent = text || ''; } };
-  async function ckSend(form) {
-    if (ck.busy || !ck.items) return; const counts = ckCounts(form); if (!Object.keys(counts).length) return ckSay(Tx('SayCountAtLeastOneItem', "Count at least one item"), true);
-    ck.busy = true; $('ckgo').disabled = true; ckSay(''); const home = ck.home, done = await ivPost({ do: 'check', home: home.h, counts, note: ck.note }); ck.busy = false; if ($('ckgo')) $('ckgo').disabled = false; if (!done.ok) return ckSay(done.error, true);
-    toast(ckSaid(home.t, done), '/' + done.hashtag, Tx('SayOpenIt', "Open it")); ckClose(); if (location.search.includes('p=')) history.replaceState(null, '', appOn('inventory')); render();
+  async function ckOpen(home = null) {
+    const is = home ? await homeIs(home, false, 'inventory') : null; Object.assign(ck, { home: is, items: null, task: '', bad: '' }); if (is) await ckLoad(); const d = ckWin(Tx('SayCheckInventory', "Check {inventory}")); if (!is) hpFocus(d);
   }
-  const ckSaid = (t, done) => !done.short ? Tx('SayTheCheckOfIsSent9f96', "The check of {} is sent", t) : done.short === 1 ? Tx('SayTheCheckOfIsSent1ItemIsShort7rid', "The check of {} is sent: 1 item is short", t) : Tx('SayTheCheckOfIsSentItemsAreShort7mu6', "The check of {} is sent: {} items are short", t, n(done.short));
-  document.addEventListener('homepicked', e => { if (e.target.dataset.homepick !== 'iv') return; Object.assign(ck, { home: e.detail, items: null, bad: '' }); const at = $('ckitems'); if (at) at.innerHTML = ckItems(); if (ck.home) ckLoad(); });
-  document.addEventListener('input', e => { if (e.target.id === 'cknote') ck.note = e.target.value; });
-  document.addEventListener('submit', e => { if (e.target.id === 'ckform') { e.preventDefault(); ckSend(e.target); } });
-  document.addEventListener('click', e => {
-    if (!e.target.closest) return; const step = e.target.closest('[data-ivrstep]'), all = e.target.closest('[data-ivrall]'), go = e.target.closest('[data-ivcheck]'), form = (step || all) && e.target.closest('form'), dirty = () => { const d = form.closest('dialog'); if (d) d.dataset.dirty = '1'; };
-    if (step) { const el = step.parentElement.querySelector('input'); el.value = String(Math.max(0, ivNum((Number(el.value.replace(/[\s,]/g, '')) || 0) + Number(step.dataset.ivrstep)))); return dirty(); }
-    if (all) { const by = new Map((form.id === 'ckform' ? ck.items : form.ivItems).map(i => [i.h, i.should ?? i.now])); for (const b of form.querySelectorAll('[data-ivr]')) if (by.get(b.dataset.ivr) !== null) b.value = String(by.get(b.dataset.ivr)); return dirty(); }
-    if (e.target.closest('[data-ckclose]')) return ckClose(); if (!go) return; const h = go.dataset.ivcheck; if (!h) return ck.open && $('ckbox') && !$('ckbox').hidden ? ckClose() : ckOpen();
-    const x = ivHome(h); $('dlg').close(); ckOpen({ h: x.h, t: x.t });
-  });
-
-  // The one a task asks for, in a window over it
-  let ivCount = async task => {
+  // the one a task asks for
+  const ivCount = windowOnce(async task => {
     const r = await get('/api/inventory?report=' + encodeURIComponent(task)).catch(e => ({ ok: false, error: e.message })); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    const d = dialog(Tx('SayCheck7nk3', "Check: {}", r.t), pic('InventoryReport', 'list-check'), (r.street ? '<p class="dim">' + esc(r.street) + '</p>' : '') + (r.items.length ? '<p>' + ckAll(r.items) + '</p>' : '<p>' + Hx('SayNothingIsKeptTrackOfHereAnyMore7xbm', "Nothing is kept track of here any more.") + '</p>') + ckLines(r.items)
-      + fl('ivrnote', Tx('SayAnythingToAdd4lxm', "Anything to add?"), '<textarea class="field" id="ivrnote" rows="2" maxlength="1000"></textarea>', Hx('SayAnItemYouLeaveEmptyStaysAsItWas8ipo', "An item you leave empty stays as it was.")) + dlgEnd(Tx('SaySendThisCheck', "Send this check")));
-    dlgApp('Inventory'); const form = d.querySelector('form'); form.ivItems = r.items; if (!r.items.length || !r.can) form.querySelector('button[type=submit]').disabled = true;
-    form.addEventListener('submit', async e => {
-      e.preventDefault(); const go$ = form.querySelector('button[type=submit]'); go$.disabled = true; sayIn(form, '');
-      const done = await ivPost({ do: 'report', task: r.task, counts: ckCounts(form), note: $('ivrnote').value }); go$.disabled = false; if (!done.ok) return sayIn(form, done.error);
-      d.close(); toast(ckSaid(r.t, done), '/' + done.hashtag, Tx('SayOpenIt', "Open it")); if ($('tdlg') && $('tdlg').open) await late('taskAfter'); else render();
-    });
-  };
-  ivCount = windowOnce(ivCount);
+    Object.assign(ck, { home: { h: r.h, t: r.t }, items: r.items, task: r.task, asks: r.asks || null, bad: r.can ? '' : Tx('SayOnlyWhoeverThisCheckIsAskedOfSendsIt', "Only whoever this check is asked of sends it") }); ckWin(Tx('SayCheck7nk3', "Check: {}", r.t));
+  });
+  async function ckLoad() { const home = ck.home, r = await get('/api/inventory?home=' + encodeURIComponent(home.h)).catch(() => null); if (ck.home !== home) return; Object.assign(ck, { items: r && r.ok ? r.items : null, asks: (r && r.asks) || ck.asks, bad: r && r.ok ? '' : (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again") }); ckDraw(); }
+  const ckForm = () => document.querySelector('[data-ckgo]'), ckBoxes = () => [...document.querySelectorAll('[data-ckgo] [data-ivr]')], ckNum = b => { const v = b.value.replace(/[\s,]/g, ''); return v === '' ? null : Number(v); };
+  const ckDraw = () => { const at = $('ckitems'); if (at) { at.innerHTML = ckItems(); ckSays(); } };
+  // how many were looked at, and of those how many are short
+  function ckTold() { const all = ck.items || [], said = ckBoxes().map((b, k) => [ckNum(b), all[k]]).filter(([v, i]) => v !== null && i), few = said.filter(([v, i]) => i.should !== null && v < i.should).length; return !all.length ? '' : Hx('SayOfCounted85o8', "{} of {} counted", n(said.length), n(all.length)) + (few ? ' · <b class="short">' + Hx('SayShort1dtr', "{} short", n(few)) + '</b>' : ''); }
+  function ckSays() { const f = ckForm(); if (!f) return; const at = f.querySelector('.repsaid'); if (at) at.innerHTML = ckTold(); sayIn(f, ''); for (const [k, b] of ckBoxes().entries()) { const v = ckNum(b), i = ck.items[k], li = b.closest('li'); if (!i) continue; li.classList.toggle('short', v !== null && i.should !== null && v < i.should); li.querySelector('[data-ckis=all]').setAttribute('aria-pressed', v !== null && v > 0 && v >= ckFull(i)); li.querySelector('[data-ckis=none]').setAttribute('aria-pressed', v === 0); } }
+  async function ckSend(form) {
+    if (ck.busy) return; const counts = Object.fromEntries(ckBoxes().filter(b => b.value.trim()).map(b => [b.dataset.ivr, b.value])); if (!ck.home) return sayIn(form, Tx('SayChooseTheListing', "Choose the {listing}")); if (!Object.keys(counts).length) return sayIn(form, Tx('SayCountAtLeastOneItem', "Count at least one item"));
+    ck.busy = true; const end = repBusy(form), t = ck.home.t, done = await ivPost({ ...(ck.task ? { do: 'report', task: ck.task } : { do: 'check', home: ck.home.h }), counts, note: $('cknote').value }); ck.busy = false; end(); if (!done.ok) return sayIn(form, done.error);
+    repSent(form, !done.short ? Tx('SayTheCheckOfIsSentNothingIsShort8hzh', "The check of {} is sent: nothing is short", t) : done.short === 1 ? Tx('SayTheCheckOfIsSent1ItemIsShort7rid', "The check of {} is sent: 1 item is short", t) : Tx('SayTheCheckOfIsSentItemsAreShort7mu6', "The check of {} is sent: {} items are short", t, n(done.short)), done.hashtag); if ($('tdlg') && $('tdlg').open) late('taskAfter');
+  }
+  document.addEventListener('homepicked', e => { if (e.target.dataset.homepick !== 'iv') return; Object.assign(ck, { home: e.detail, items: null, bad: '' }); ckDraw(); if (ck.home) ckLoad(); });
+  document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.ivr) ckSays(); });
+  document.addEventListener('submit', e => { if (e.target.dataset && e.target.dataset.ckgo) { e.preventDefault(); ckSend(e.target); } });
+  document.addEventListener('click', e => {
+    const f = e.target.closest && e.target.closest('[data-ckgo]'); if (!f || !ck.items) return; const step = e.target.closest('[data-ivrstep]'), is = e.target.closest('[data-ckis]'), all = e.target.closest('[data-ivrall]'), li = e.target.closest('[data-ckitem]'), box = li && li.querySelector('[data-ivr]'), i = li && ck.items[Number(li.dataset.ckitem)]; if (!step && !is && !all) return;
+    if (step) box.value = String(Math.max(0, ivNum((ckNum(box) || 0) + Number(step.dataset.ivrstep)))); else if (is) { const v = is.dataset.ckis === 'all' ? String(ckFull(i)) : '0'; box.value = is.getAttribute('aria-pressed') === 'true' ? '' : v; } else for (const [k, b] of ckBoxes().entries()) b.value = String(ckFull(ck.items[k]));
+    f.closest('dialog').dataset.dirty = '1'; ckSays();
+  });
 
   document.addEventListener('input', e => { if (e.target.matches && e.target.matches('[data-ivfind]')) { iv.q = e.target.value; const list = document.querySelector('[data-ivlist]'); if (list) list.innerHTML = ivRows(); } });
   document.addEventListener('change', e => { const t = e.target; if (!t.closest || !t.closest('[data-ivbar]')) return; if (t.dataset.ivstock !== undefined) iv.stock = t.value; else if (t.dataset.pk) pk[t.dataset.pk] = t.value; else return; ivDraw(); });
   document.addEventListener('click', async e => {
     if (!e.target.closest) return; const at = k => e.target.closest('[data-iv' + k + ']');
     if (at('open')) return ivOpen(at('open').dataset.ivopen); if (at('item')) return ivOne(at('item').dataset.ivitem);
-    if (at('new')) return ivNew(); if (at('more')) return ivNew(at('more').dataset.ivmore); if (at('ask')) return ivAsk(at('ask').dataset.ivask); if (at('count')) return ivCount(at('count').dataset.ivcount); if (at('task')) return late('taskOver', at('task').dataset.ivtask);
+    if (at('new')) return ivNew(); if (at('more')) return ivNew(at('more').dataset.ivmore); if (at('ask')) return ivAsk(at('ask').dataset.ivask); if (at('count')) return ivCount(at('count').dataset.ivcount);
     if (at('name')) return act('editEntity', { k: 'entity', entity: at('name').dataset.ivname, own: true });
     if (at('gone')) { const h = at('gone').dataset.ivgone; if (!(await sure(Tx('SayStopCountingEverywhere3j17', "Stop counting {} everywhere?", ivItem(h).name), Tx('SayStopCounting', "Stop counting"), Tx('SayItIsTakenOutOfEveryListingWhatWasCountedSoFa5lo0', "It is taken out of every {listing}. What was counted so far stays on {Mench}.")))) return;
       const r = await ivPost({ do: 'untrack', item: h, every: true, confirmed: true }); if (!r.ok) return toast(r.error); $('dlg').close(); render(); }

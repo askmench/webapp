@@ -11,8 +11,8 @@ module.exports = {
   TaskDueGroups: { _: 'names', past: 'TasksOverdue', today: 'TasksDueToday', tomorrow: 'TasksDueTomorrow', week: 'TasksDueThisWeek', next: 'TasksDueNextWeek', later: 'TasksDueLater', none: 'TasksNoDueDate' },
   // the tabs of the app: the list of the tasks, which is the app itself, and the same tasks on their days (TAB_OF, page/start.js)
   TasksTabs: { tasks: 'TasksTabsList', calendar: 'calendar' },
-  // what can be reported from a task about a home, such as its cleaning: an app each, opened with that home already chosen
-  TaskReports: { supplyorders: 'SupplyOrders', expenses: 'Expenses', fix: 'Fix' },
+  // what can be reported from a task about a home, such as its cleaning: an app each, whose window opens over the task with that home already chosen
+  TaskReports: { supplyorders: 'SupplyOrders', expenses: 'Expenses', fix: 'Fix', inventory: 'Inventory' },
   tasks: { open: 'PendingTasks', free: 'UnassignedTasks', done: 'CompletedTasks', archived: 'ArchivedTasks' },      // the lists of Tasks, which stand under the app itself
   TasksSelected: { state: 'TaskStatus', due: 'DueDate', people: 'TasksSelectedGivenTo', space: 'workspace', unarchive: 'TasksSelectedBringBack', archive: 'TasksSelectedArchive' },
 };

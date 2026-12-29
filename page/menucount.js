@@ -13,7 +13,7 @@
     const g = menuNumsGot;
     document.querySelectorAll('[data-mkey]').forEach(a => {
       const k = a.dataset.mkey, b = a.querySelector('[data-mnum]'); if (!b) return;
-      const v = ME ? g.counts[k] : null; if ('whileany' in a.dataset) a.hidden = !(v > 0);      // (a tab that is there only while it has something: WHILE_ANY, page/start.js)
+      const v = ME ? g.counts[k] : null; if ('whileany' in a.dataset) a.hidden = !Number.isFinite(v);      // (a tab that is there only while it has something, which its number says: none at all, not even 0, where there is nothing. WHILE_ANY, page/start.js)
       const isNew = g.kinds[k] === 'new', share = g.kinds[k] === 'share' ? '%' : '', usd = g.kinds[k] === 'dollars', inBar = !!a.closest('#tabbar');
       b.hidden = !Number.isFinite(v) || !v || (inBar && !isNew);
       if (b.hidden) return;
@@ -22,7 +22,7 @@
       const said = (g.means[k] ? g.means[k] + ': ' : '') + (usd ? wholeUSD(v) : Number(v).toLocaleString() + share);
       b.title = said; b.setAttribute('aria-label', said);
     });
-    document.querySelectorAll('#main .apptabs [data-part]').forEach(b => { const v = partNums[b.dataset.part]; b.hidden = !Number.isFinite(v) || !v; if (!b.hidden) { b.textContent = shortNum(v); b.title = v.toLocaleString(); } const a = b.closest('[data-whileany]'); if (a) a.hidden = b.hidden; });
+    document.querySelectorAll('#main .apptabs [data-part]').forEach(b => { const v = partNums[b.dataset.part]; b.hidden = !Number.isFinite(v) || !v; if (!b.hidden) { b.textContent = shortNum(v); b.title = v.toLocaleString(); } const a = b.closest('[data-whileany]'); if (a) a.hidden = !Number.isFinite(v); });
     tabInSight();
   }
   async function menuNums() {

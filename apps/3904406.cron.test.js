@@ -28,6 +28,7 @@ test('the next time it runs', () => {
   assert.strictEqual(nextOf('0 9 * * *', '2026-12-09T09:00:00'), '2026-12-10T09:00');
   assert.strictEqual(nextOf('0 9 * * 1-5', '2026-12-11T09:00:00'), '2026-12-14T09:00', 'over the weekend');
   assert.strictEqual(nextOf('30 18 31 * *', '2026-12-31T18:30:00'), '2027-01-31T18:30');
+  assert.deepStrictEqual([nextOf('1 8 1,16 * *', '2026-12-29T13:00:00'), nextOf('1 8 1,16 * *', '2027-01-01T08:01:00')], ['2027-01-01T08:01', '2027-01-16T08:01'], 'twice a month');
   assert.strictEqual(nextOf('0 0 29 2 *', '2026-12-09T00:00:00'), '2028-02-29T00:00', 'a leap day');
   assert.strictEqual(nextOf('0 0 30 2 *', '2026-12-09T00:00:00'), null, 'the 30th of February never comes');
 });
@@ -39,7 +40,9 @@ test('the common ones in words', () => {
   assert.strictEqual(s('0 9 * * *'), 'Every day at 09:00 UTC');
   assert.strictEqual(s('30 8 * * mon,fri'), 'Every Mon, Fri at 08:30 UTC');
   assert.strictEqual(s('0 0 1 * *'), 'On day 1 of every month at 00:00 UTC');
+  assert.strictEqual(s('1 8 1,16 * *'), 'On days 1, 16 of every month at 08:01 UTC');
   assert.strictEqual(s('0 0 1 jan *'), '', 'the rest are read as their fields');
+  assert.deepStrictEqual(['0 0 1 * *', '1 8 16,1 * *', '30 8 * * mon,fri', '0 0 1 jan *'].map(x => cron.often(cron.parse(x))), [{ kind: 'monthly', minute: 0, hour: 0, days: [1] }, { kind: 'monthly', minute: 1, hour: 8, days: [1, 16] }, { kind: 'weekly', minute: 30, hour: 8, days: [1, 5] }, null], 'and in parts, for a page to say in the clock of its reader');
 });
 test('the latest run owed between two minutes: a run missed while no server ran loops is made up once', () => {
   const m = d => Math.floor(Date.parse(d + 'Z') / 60000), at = (x, to, from) => { const r = cron.last(cron.parse(x), m(to), m(from)); return r ? new Date(r * 60000).toISOString().slice(0, 16) : null; };

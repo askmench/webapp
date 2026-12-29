@@ -5,6 +5,9 @@
      a task that was finished in them pays its fixed payout (@FixedPayoutCAD, @FixedPayoutUSD), the last one that whoever ran its project wrote: whoever has a task may change its words, and not what it pays;
      a task with no fixed payout pays the time logged on it in them (each stretch that ended in them), at the hourly rate each person has in this payroll.
 
+   What a fixed payout pays for took its time as well, which is told beside it and moves no amount: the time the person logged on it, or else their part of what the task is expected to take
+   (@EstimatedMinutes).
+
    To whom: of the people the task is given to (given.js), whoever checked its steps or logged time on it; where none of them did, the one of them who finished it; where that was somebody else, all of them,
    in equal parts. Being named in it, or being one of its readers, pays nobody.
 
@@ -48,7 +51,7 @@ const make = ({ q, LIMITS, OPEN, GRANTED, present, accounts }) => {
       .map(r => ({ task: N(r.task), by: N(r.by), at: Date.parse(r.end), h: (Date.parse(r.end) - Date.parse(r.start)) / 3600000 })).filter(r => r.h > 0 && r.h <= 24);
     const had = new Set(ended.map(r => N(r.id))), more = [...new Set(logged.map(s => s.task))].filter(x => !had.has(x)), rows = [...ended, ...(more.length ? await mench.intents(q, { id: more, body: mench.SOME, given: limits }, WHAT()) : [])], tasks = rows.map(r => N(r.id)); if (!tasks.length) return none;
     // of each: when it was finished, what it says of its payout, the project it is in (the first it names), who has it, and who worked on it
-    const money = payouts(k), [stood, says] = await Promise.all([past.spells(q, tasks, [k.Pending, k.Working, k.Finished, k.Cancelled].filter(Boolean)), past.says(q, tasks, [...money.keys()])]), place = new Map(), to = new Map(), did = new Map(), put = (map, key, v) => { const l = map.get(key) || map.set(key, []).get(key); if (!l.includes(v)) l.push(v); };
+    const money = payouts(k), [stood, says] = await Promise.all([past.spells(q, tasks, [k.Pending, k.Working, k.Finished, k.Cancelled].filter(Boolean)), past.says(q, tasks, [...money.keys(), k.EstimatedMinutes].filter(Boolean))]), place = new Map(), to = new Map(), did = new Map(), put = (map, key, v) => { const l = map.get(key) || map.set(key, []).get(key); if (!l.includes(v)) l.push(v); };
     for (const l of await mench.links(q, { intent_in: tasks, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: '(l.entity_in = ANY(:places::bigint[]) OR l.type = ANY(:gives::bigint[]))', given: { places, gives: given.TYPES() } }, 'l.intent_in, l.type, l.entity_in', 'l.id')) {
       const t = N(l.intent_in), u = N(l.entity_in); if (company.has(u)) { if (!place.has(t)) place.set(t, u); } else if (given.TYPES().includes(N(l.type))) put(to, t, u); }
     const people = await accounts([...new Set([...to.values()].flat())]);      // (a task may be given to an AI model as well, which is paid elsewhere)
@@ -60,11 +63,12 @@ const make = ({ q, LIMITS, OPEN, GRANTED, present, accounts }) => {
     const about = t => { const s = p.byId.get(place.get(t)); return { hashtag: titles.has(t) ? tag.get(t) : '', title: titles.get(t) || '', place: s ? { handle: s.handle, name: s.name } : null }; };
     for (const t of tasks) {
       const at = place.get(t), whose = (to.get(t) || []).filter(x => people.has(x)), hand = await wrote(at), done = past.where(stood.get(t), { of: book.of, shut: book.shut, counts: s => s.state === k.Finished }), period = done && asked.get(done.period.start);
-      const payAt = when => { const list = says.get(t), c = past.stood(list, { at: when, hand }).pop(); return c ? { cur: money.get(c.u), amount: amountOf(c.v) } : list.some(x => !x.gone) ? { unsure: true, cur: money.get(list[list.length - 1].u), amount: amountOf(list[list.length - 1].v) } : null; };
+      const list = says.get(t).filter(c => money.has(c.u)), payAt = when => { const c = past.stood(list, { at: when, hand }).pop(); return c ? { cur: money.get(c.u), amount: amountOf(c.v) } : list.some(x => !x.gone) ? { unsure: true, cur: money.get(list[list.length - 1].u), amount: amountOf(list[list.length - 1].v) } : null; };
+      const spent = (x, when, of) => { const c = past.stood(says.get(t).filter(y => y.u === k.EstimatedMinutes), { at: when }).pop(); return logged.filter(s => s.task === t && s.by === x).reduce((sum, s) => sum + s.h, 0) || (c && amountOf(c.v) || 0) / 60 / of; };
       if (period) { const pay = payAt(book.shut(period)), payees = paidFor(whose, new Set(did.get(t) || []), done.spell.by);
         if (pay && pay.amount) { const theirs = payees.filter(x => payer(all, { place: at, cur: pay.cur, who: x }) === id);
           if (pay.unsure) { if (theirs.length) unsure.push({ ...about(t), cur: pay.cur, amount: pay.amount, who: theirs }); }
-          else for (const x of theirs) if (!who || x === N(who)) lines.push({ who: x, period: period.start, ...about(t), cur: pay.cur, amount: cents(pay.amount / payees.length), split: payees.length, at: done.spell.from }); } }
+          else for (const x of theirs) if (!who || x === N(who)) lines.push({ who: x, period: period.start, ...about(t), cur: pay.cur, amount: cents(pay.amount / payees.length), split: payees.length, hours: cents(spent(x, book.shut(period), payees.length)) || undefined, at: done.spell.from }); } }
       // the hours of a task that pays no fixed amount, each person's own, by the period each stretch ended in
       const sums = new Map(); for (const s of logged) if (s.task === t) { const on = asked.get(book.of(s.at).start), key = on && on.start + ':' + s.by; if (key) sums.set(key, { on, by: s.by, h: ((sums.get(key) || {}).h || 0) + s.h, at: s.at }); }
       for (const { on, by, h, at: last } of sums.values()) { const pay = payAt(book.shut(on)); if ((pay && pay.amount) || payer(all, { place: at, cur: '', who: by }) !== id) continue; const rate = rateOf(by, on);

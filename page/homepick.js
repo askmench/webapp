@@ -3,7 +3,8 @@
        homeField(key, { home, next, hint, name, of, none })   the field, with what is picked already ({ h, t, … }) or nothing; next: each home says the day its next guest checks out; name: what the form asks here, where it says so;
                                               of: which homes, where the form is not for all of them ('inventory': those whose inventory was set), and none: what is said where there is no such home
        'homepicked'                           an event on that field once a home is picked, or let go: its detail is the home, or null
-       homeNamed(next, of)                    the home the address of the page names, ?p=its nickname, as a link in a message to a cleaner does */
+       hpFocus(window)                        the field of a window that was opened just now is where one types, and its list is there once something is typed, or the field is pressed (on a phone it would bring up the keyboard over the form)
+       homeIs(home, next, of)                 the home of this handle or nickname, { h }, as the field shows one; one that is not found is null, or what is known of it already where that says its name, { h, t } */
   const hpAll = new Map(), hpHow = ({ next, of }) => (next ? '&next=1' : '') + (of ? '&of=' + of : '');
   const hpWhere = x => [x.parent, x.also ? Tx('SayWith1333', "with {}", x.also.join(', ')) : '', x.city].filter(Boolean).join(' · ');      // (also: what else the same home is listed as)
   const hpChosen = x => '<span><b>' + esc(x.t) + '</b>' + (hpWhere(x) ? '<small>' + esc(hpWhere(x)) + '</small>' : '') + '</span><button type="button" class="btn small line" data-homeclear>' + Hx('SayChange', "Change") + '</button>';
@@ -13,7 +14,8 @@
       + '<div class="excombo"' + (home ? ' hidden' : '') + '>' + icon('search') + '<input class="field" id="hpq' + esc(key) + '" data-homeq type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" placeholder="' + Hx('SayTypeItsNicknameOrAddress', "Type its nickname or address") + '"><ul class="exlist" role="listbox" hidden></ul></div>'
       + '<p class="exchosen"' + (home ? '' : ' hidden') + '>' + (home ? hpChosen(home) : '') + '</p></div>';
   }
-  async function homeNamed(next, of = '') { const p = new URLSearchParams(location.search).get('p'); if (!p) return null; const r = await get('/api/homes?is=' + encodeURIComponent(p) + hpHow({ next, of })).catch(() => null); return (r && r.ok && r.rows[0]) || null; }
+  async function homeIs(home, next, of = '') { const r = await get('/api/homes?is=' + encodeURIComponent(home.h) + hpHow({ next, of })).catch(() => null); return (r && r.ok && r.rows[0]) || (home.t ? home : null); }
+  const hpFocus = d => { const q = d.querySelector('[data-homeq]'); if (q && !('ontouchstart' in window)) { q.dataset.quiet = '1'; q.focus({ preventScroll: true }); } };
   const hpOf = el => { const box = el && el.closest ? el.closest('[data-homepick]') : null; return box ? { box, s: hpAll.get(box.dataset.homepick), q: box.querySelector('[data-homeq]'), list: box.querySelector('.exlist') } : null; };
   const hpShut = f => { f.list.hidden = true; f.q.setAttribute('aria-expanded', 'false'); };
   function hpShow(f) {
@@ -31,8 +33,9 @@
     box.dispatchEvent(new CustomEvent('homepicked', { bubbles: true, detail: home })); if (!home) { q.value = ''; q.focus(); }
   }
   document.addEventListener('input', e => { const f = e.target.matches && e.target.matches('[data-homeq]') && hpOf(e.target); if (f) { clearTimeout(f.s.timer); f.s.timer = setTimeout(() => hpAsk(f), 140); } });
-  document.addEventListener('focusin', e => { const f = e.target.matches && e.target.matches('[data-homeq]') && hpOf(e.target); if (f) (f.s.rows && f.s.rows.length ? hpShow(f) : hpAsk(f)); });
+  const hpOpen = f => (f.s.rows && f.s.rows.length ? hpShow(f) : hpAsk(f));
+  document.addEventListener('focusin', e => { const f = e.target.matches && e.target.matches('[data-homeq]') && hpOf(e.target); if (!f) return; if (f.q.dataset.quiet) delete f.q.dataset.quiet; else hpOpen(f); });
   document.addEventListener('focusout', e => { const f = e.target.matches && e.target.matches('[data-homeq]') && hpOf(e.target); if (f) setTimeout(() => { if (!f.box.contains(document.activeElement)) hpShut(f); }, 250); });
   document.addEventListener('keydown', e => { const f = e.target.matches && e.target.matches('[data-homeq]') && hpOf(e.target); if (!f) return; const rows = f.s.rows || [];
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (rows.length) { f.s.hot = (f.s.hot + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length; hpShow(f); } } else if (e.key === 'Enter') { e.preventDefault(); if (!f.list.hidden && rows[f.s.hot]) hpPick(f, rows[f.s.hot]); } else if (e.key === 'Escape') hpShut(f); });
-  document.addEventListener('click', e => { if (!e.target.closest) return; const li = e.target.closest('[data-homeis]'), no = e.target.closest('[data-homeclear]'), f = (li || no) && hpOf(e.target); if (!f) return; e.preventDefault(); hpPick(f, li ? f.s.rows[Number(li.dataset.homeis)] : null); });
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (rows.length) { f.s.hot = (f.s.hot + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length; hpShow(f); } } else if (e.key === 'Enter') { e.preventDefault(); if (!f.list.hidden && rows[f.s.hot]) hpPick(f, rows[f.s.hot]); } else if (e.key === 'Escape' && !f.list.hidden) { e.preventDefault(); hpShut(f); } });      // (Escape shuts the list first, and the window it is in the next time)
+  document.addEventListener('click', e => { if (!e.target.closest) return; const li = e.target.closest('[data-homeis]'), no = e.target.closest('[data-homeclear]'), q = e.target.closest('[data-homeq]'), f = (li || no || q) && hpOf(e.target); if (!f) return; if (q) { if (f.list.hidden) hpOpen(f); return; } e.preventDefault(); hpPick(f, li ? f.s.rows[Number(li.dataset.homeis)] : null); });

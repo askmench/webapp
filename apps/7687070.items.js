@@ -12,8 +12,9 @@
      @todo _@<who approves it> @DueDate <the day it would be paid>
      ;@<the project>
 
-   Finished is approved. Cancelled is declined, and of one on every payroll, stopped. Whoever runs the project approves. What is their own is approved by whoever runs a project above every one they
-   administer themselves; where there is nobody above, it counts at once (spaces.js, heads).
+   Pending waits for a yes. Working is approved: a payroll has it, and no clock runs. Finished was paid, by the payroll that had it (7687070.sheet.js), which says so in its replies; set by hand before that it is approved too.
+   Cancelled is declined, and of one on every payroll, stopped. Whoever runs the project approves. What is their own is approved by whoever runs a project above every one they administer themselves; where there is
+   nobody above, it counts at once (spaces.js, heads).
 
    What counts is what was approved: words its writer changes later count once they are approved again, and what whoever runs the project changes counts at once. One that was logged in the days of a payroll and
    approved before it closed is on that one; approved later, it is on the payroll of the day it was approved (7687070.past.js). Expenses (apps/7703504.js) writes and lists them too. */
@@ -41,13 +42,15 @@ const make = ({ q, pool, pub, tasks, present, currencies, log = () => {}, now = 
     const [said, stood, held] = await Promise.all([past.says(q, ids), past.spells(q, ids, [k.Pending, k.Working, k.Finished, k.Cancelled].filter(Boolean)), spaces.now()]);
     return rows.map(r => { const id = N(r.id), by = N(r.creator), refs = said.get(id), whom = refs.find(c => c.type === FOR && !held.byId.has(c.u) && !(c.gone && c.gone.at <= c.at)); return { id, hashtag: r.hashtag, by, who: whom ? whom.u : by, time: ms(r.time), row: { id: r.id, hashtag: r.hashtag, body: r.body, creator: r.creator }, refs, spells: stood.get(id) }; });
   }
+  // The spells in which it stood approved, by whoever may: Working from the yes on, and Finished from the day it was paid, by whoever marked the payroll as paid, on which their own may stand too
+  const yeses = (x, k, h) => past.joined(x.spells, [k.Working, k.Finished], s => h.counts(s.by, s.id, x.who), s => h.ran(s.by, s.id));
   /** What one of them said at a moment (`at`; left out: now): { amount, cur (the entity of its currency), every, first, last, state: 'approved' | 'waiting' | 'declined' | 'stopped', since, by }, or null where it says no amount
       @param {any} x @param {Record<string, number>} k @param {any} h whose word counts (hands) */
   function said(x, k, h, at = Infinity) {
-    const counts = s => h.counts(s.by, s.id, x.who), last = past.standing(x.spells, at), yes = past.standing(x.spells, at, s => s.state === k.Finished && counts(s)), no = !yes && last && last.state === k.Cancelled && h.ran(last.by, last.id) ? last : null;
+    const counts = s => h.counts(s.by, s.id, x.who), all = yeses(x, k, h), last = past.standing(x.spells, at), yes = past.standing(all, at), no = !yes && last && last.state === k.Cancelled && h.ran(last.by, last.id) ? last : null;
     const refs = yes ? past.stood(x.refs, { at, before: yes.id, hand: (by, chain) => counts({ by, id: chain }) }) : past.stood(x.refs, { at }), of = u => refs.filter(c => c.u === u).pop(), paid = of(k.PayrollExpense), other = of(k.PayrollAdjustment);
     const v = paid ? amountOf(paid.v) : other ? amountOf(other.v) : null, day = u => { const c = of(u), d = c ? c.v.slice(0, 10) : ''; return isDay(d) ? d : ''; }, every = !!k.EveryPayroll && !!of(k.EveryPayroll); if (v === null || !v) return null;
-    return { amount: paid ? Math.abs(v) : v, back: !!paid, refs: refs.map(c => c.u), every, first: every ? day(k.PayrollStart) : '', last: every ? day(k.PayrollEnd) : '', state: yes ? 'approved' : no ? (every && x.spells.some(s => s.state === k.Finished && counts(s)) ? 'stopped' : 'declined') : 'waiting', since: (yes || no || { from: x.time }).from, by: (yes || no || { by: 0 }).by };
+    return { amount: paid ? Math.abs(v) : v, back: !!paid, refs: refs.map(c => c.u), every, first: every ? day(k.PayrollStart) : '', last: every ? day(k.PayrollEnd) : '', state: yes ? 'approved' : no ? (every && all.length ? 'stopped' : 'declined') : 'waiting', since: (yes || no || { from: x.time }).from, by: (yes || no || { by: 0 }).by };
   }
   /** What a project's items put on its payrolls. `book`: its days (7687070.js: of, shut, dayOf); `asked`: the first days of the periods asked for. [{ item, period, ...what it said when that one closed }]
       @param {any[]} list @param {Record<string, number>} k @param {any} h @param {any} book @param {any[]} periods */
@@ -56,13 +59,13 @@ const make = ({ q, pool, pub, tasks, present, currencies, log = () => {}, now = 
     for (const x of list) {
       const any = said(x, k, h); if (!any && !x.spells.length) continue;
       const every = !!k.EveryPayroll && x.refs.some(c => c.u === k.EveryPayroll);
-      if (!every) { const w = past.where(x.spells, { of: book.of, shut: book.shut, since: x.time, counts: s => s.state === k.Finished && h.counts(s.by, s.id, x.who) }), p = w && asked.get(w.period.start), s = p && said(x, k, h, book.shut(w.period)); if (s) out.push({ item: x, period: p, ...s }); continue; }
+      if (!every) { const p = asked.get((on(x, k, h, book) || {}).start), s = p && said(x, k, h, book.shut(p)); if (s) out.push({ item: x, period: p, ...s }); continue; }
       for (const p of periods) { const s = said(x, k, h, book.shut(p)); if (s && s.every && s.state === 'approved' && (s.first || book.dayOf(x.time)) <= p.end && (!s.last || s.last >= p.start)) out.push({ item: x, period: p, ...s }); }
     }
     return out;
   }
   /** Which payroll one that counts once is on: { period }, or null while it is on none */
-  const on = (x, k, h, book) => { const w = past.where(x.spells, { of: book.of, shut: book.shut, since: x.time, counts: s => s.state === k.Finished && h.counts(s.by, s.id, x.who) }); return w && w.period; };
+  const on = (x, k, h, book) => { const w = past.where(yeses(x, k, h), { of: book.of, shut: book.shut, since: x.time }); return w && w.period; };
 
   /** One is written, as `me`: { project: { id, handle, name, currency }, who: { id, handle, name }, amount (below 0 it is taken off), back: it is money they spent, words, says (what it does to a payroll, under its title), about (a home's name), refs: [handles], every, first, last, due }.
       What needs nobody else's yes is approved as it is written: { hashtag, waits: whether it waits for somebody, for: [who approves] } */
@@ -74,16 +77,17 @@ const make = ({ q, pool, pub, tasks, present, currencies, log = () => {}, now = 
     const text = [title, '', ...(x.says ? [x.says, ''] : []), tag(kind) + ' ' + (x.back ? Math.abs(amount) : amount).toFixed(2), tag(x.project.currency.id), ...(x.refs || []).map(r => '@' + r), ...(x.every ? [tag(k.EveryPayroll), ...(x.first ? [tag(k.PayrollStart) + ' ' + x.first] : []), ...(x.last ? [tag(k.PayrollEnd) + ' ' + x.last] : [])] : []),
       ...(own ? [] : [';@' + x.who.handle]), tag(k.todo), ...heads.map(id => (id === me.id ? '+' : '_') + tag(id)), ...(x.due ? [tag(k.DueDate) + ' ' + x.due] : []), ';@' + x.project.handle].join('\n');
     const done = await pub.publish(pool, q, { site, me: { id: me.id, handle: me.handle }, text, language: 'en' });
-    if (sure) await tasks.setState(site, me, { task: done.hashtag, state: 'Finished' });
+    if (sure) await tasks.settle({ id: me.id, handle: me.handle, site: site.id }, { task: done.hashtag, state: 'Working' });
     log('[payroll] member ' + me.id + ' logged ' + (x.back ? 'an expense' : 'an adjustment') + (x.every ? ' of every payroll' : '') + ' for project ' + x.project.id + ': #' + done.hashtag + (sure ? '' : ', for ' + heads.length + ' to approve'));
     return { ok: true, hashtag: done.hashtag, waits: !sure, for: heads.filter(id => id !== me.id).map(id => names.get(id).name) };
   }
-  /** One is approved, declined or stopped, by whoever may: `to` is 'approve', 'decline' or 'stop' */
-  async function decide(site, me, k, pid, { item, to }) {
-    const [x] = await read(k, pid, { one: String(item || '').replace(/^#/, '') }), h = await hands(pid), state = { approve: 'Finished', decline: 'Cancelled', stop: 'Cancelled' }[to]; if (!x || !state) throw new Say(Sx('SayThatIsNoLongerThere', "That is no longer there"));
+  /** One is approved, declined or stopped, by whoever may: `to` is 'approve', 'decline' or 'stop'. `says`: what stands in its replies then, given the item */
+  async function decide(site, me, k, pid, { item, to }, says = async () => '') {
+    const [x] = await read(k, pid, { one: String(item || '').replace(/^#/, '') }), h = await hands(pid), state = { approve: 'Working', decline: 'Cancelled', stop: 'Cancelled' }[to]; if (!x || !state) throw new Say(Sx('SayThatIsNoLongerThere', "That is no longer there"));
     if (!spaces.runners(await spaces.now(), pid).has(me.id)) throw new pub.Refuse(Sx('SayOnlyWhoRunsTheSpaceApproves', "Only who runs the {space} approves"));
     if (x.who === me.id && !h.alone(me.id)) throw new pub.Refuse(Sx('SayWhatIsYourOwnIsApprovedByWhoeverRunsASpaceAb4vq3', "What is your own is approved by whoever runs {a space} above yours"));
-    const r = await tasks.setState(site, me, { task: x.hashtag, state }); if (!r || !r.ok) throw new Say((r && r.error) || Sx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
+    const by = { id: me.id, handle: me.handle, site: site.id }; if (!(await tasks.settle(by, { task: x.hashtag, state }))) throw new Say(Sx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
+    const text = await says(x); if (text) await tasks.settle(by, { task: x.hashtag, text });
     log('[payroll] member ' + me.id + ' said ' + to + ' to #' + x.hashtag); return { ok: true, hashtag: x.hashtag };
   }
   /** Those, as they are shown: titles as they read, and names: Map(item id → { title }) */

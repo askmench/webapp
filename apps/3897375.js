@@ -760,7 +760,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const k = await ready();
     const want = STATES.find(s => s.toLowerCase() === String(body.state || '').toLowerCase());
     if (!want) throw new Say(Sx('SayChoosePendingWorkingFinishedOrCancelled2lfc', "Choose {Pending}, {Working}, {Finished} or {Cancelled}"));
-    return together(pool, async run => {
+    let done = null; const said = await together(pool, async run => {
       const find = async h => (await mench.intents(run, { named: tag(h), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me')} AS granted`))[0];
       let task = await find(body.task);
       if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
@@ -821,7 +821,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         const [o] = await mench.intents(run, { id: x.task }, 'id, hashtag');
         if (o && !(await runningOn(o.id)).length && ((await statesOf(run, [o.id], k)).get(String(o.id) + ':' + String(o.id)) || {}).state === 'Working') await write(o, 'Pending', o);
       }
-      const changed = await write(node, want);
+      const changed = await write(node, want); if (changed && node === task) done = { id: N(task.id), hashtag: task.hashtag };
       const moved = { closed: [], opened: [], tasks: new Set() };
       if (changed) await follow({ run, me, k, write, standing: p => standing(run, me, p, k), moved }, task, node, isClosed(want));
       const task_state = await stateNow(task);
@@ -839,6 +839,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       return { ok: true, hashtag: task.hashtag, chains, state: task_state, step: node !== task ? want : undefined, tracking: since,
         closed: closed.length ? closed : undefined, opened: opened.length ? opened : undefined };
     });
+    if (done) await after('WhenTheStatusOfATaskChanges', { site, me, done, state: want });      // (a step that is checked off sets nothing off)
+    return said;
   }
 
   // A day as the ledger keeps it on a task: "2026-12-31", or with an hour "2026-12-31 17:00". Empty stays empty.
@@ -1021,7 +1023,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // A comment: a reply to the task that carries the task's own limits, so a private task's comments are as private as it is
   async function comment(site, me, body, ours = false) {      // `ours`: the server's own code says it (settle): whom the task is open to is not asked of it
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!allowed('made', me.id, MAY.made)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of {tasks} and comments in one hour. Try again a little later"));
+    if (!ours && !allowed('made', me.id, MAY.made)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of {tasks} and comments in one hour. Try again a little later"));
     const words = pub.clean(String(body.text || '')).replace(/\s+$/, '');
     if (!words.trim()) throw new Say(Sx('SayWriteACommentFirst', "Write a comment first"));
     if (words.length > MAY.text) throw new Say(Sx('SayThatIsTooLongForOneCommentCharactersAtMost0gzi', "That is too long for one comment: {} characters at most", MAY.text.toLocaleString('en-US')));

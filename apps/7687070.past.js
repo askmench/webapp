@@ -6,6 +6,7 @@
 
      closes(period, zone)       that moment; `period.paid` is when it was marked as paid
      spells(q, ids, states)     when each of these intents stood in one of these states, and who put it there: Map(intent → [{ state, from, until, by, id }], the oldest first)
+     joined(spells, states, …)  several states that say the same, as one: those that follow each other at once are one long spell
      where(spells, x)           in which period something is paid that was finished, or approved, in these spells
      says(q, ids)               every reference each of these intents ever had to an entity, with when it was written and when it was taken back
      stood(chains, …)           those of them that counted at a moment */
@@ -27,6 +28,13 @@ function where(list, { of, shut, since, counts = () => true }) {
     let p = of(since === undefined ? s.from : since); if (since !== undefined && s.from > shut(p)) p = of(s.from);
     if (s.until > shut(p) || s.until === Infinity) return { period: p, spell: s }; }
   return null;
+}
+/** Those spells of a list that stood in one of these states, where whoever put it there counts. One that takes the place of another at once goes on with it, by whoever said the first, where `goes` says that whoever put it there may: what
+    was approved, and then paid, was approved all along @param {Spell[]} list @param {number[]} states @param {(s: Spell) => boolean} [counts] @param {(s: Spell) => boolean} [goes] @returns {Spell[]} */
+function joined(list, states, counts = () => true, goes = counts) {
+  const out = /** @type {Spell[]} */ ([]), ATONCE = 5000;      // (the one is taken back and the other written in one go, a few thousandths of a second apart)
+  for (const s of list) { if (!states.includes(s.state)) continue; const last = out[out.length - 1], on = !!last && s.from - last.until < ATONCE; if (on && goes(s)) last.until = Math.max(last.until, s.until); else if (!on && counts(s)) out.push({ ...s }); }
+  return out;
 }
 /** the spell something stood in at a moment, or in the end (`at`: Infinity) @param {Spell[]} list @param {number} at @param {(s: Spell) => boolean} [counts] */
 const standing = (list, at, counts = () => true) => [...list].reverse().find(s => counts(s) && s.from <= at && (s.until > at || s.until === Infinity)) || null;
@@ -61,4 +69,4 @@ const stood = (list, { at = Infinity, hand = () => true, before = 0 }) => {
   const holds = (/** @type {{ id: number, by: number, at: number }} */ c) => c.at <= at && (c.id < before || hand(c.by, c.id));
   return list.filter(c => holds(c) && !(c.gone && (c.gone.at <= c.at || holds(c.gone))));
 };
-module.exports = { closes, where, standing, spells, says, setFor, stood };
+module.exports = { closes, joined, where, standing, spells, says, setFor, stood };
