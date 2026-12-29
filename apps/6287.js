@@ -1,12 +1,13 @@
 // App 6287 on mench.com: Apps, the App Store (@apps), and what Skills lists (apps/7704290.js).
 /* What Mench can do is said by one link (`does`), and one thing may do several:
 
-     connector   it connects a service outside Mench: an entity the ledger lists under @ConnectorGroups (apps/3900164.js), the AI models a member gives a key of theirs among them (apps/3467947.js)
+     connector   it connects a service outside Mench: an entity the ledger lists under @ConnectorGroups (apps/3900164.js)
+     agent       the same, to a leading AI model, which answers and acts for its member (apps/3467947.js): a connector that the ledger lists under @AgentApps, by itself or by its group
      view        it shows something of Mench: an entity the ledger lists under @apps, that this code draws, with what it says of itself there and how it stands
      skill       it is something Mench knows how to do: an intent that references @Skill (apps/7704290.js)
      loop        it does its work again and again, by itself: an intent that references @Loops (apps/3904406.run.js)
 
-   A connector and a view are apps, and stand in Apps. An app is an entity (`handle`), which has a picture, a name and a page here that says the same facts of each: `store` lists them for one reader, and
+   An agent, a connector and a view are apps, and stand in Apps. An app is an entity (`handle`), which has a picture, a name and a page here that says the same facts of each: `store` lists them for one reader, and
    `one` says all there is to say of one. A skill and a loop are intents (`tag`), and stand in Skills: shown as intents are, by their title and what they say, with those they lead to, each opening on its own
    page, where it is read and changed. `known` lists those.
    What Mench is, in full: https://mench.com/about */
@@ -161,12 +162,12 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     return { admin, apps: real.filter(a => (admin || (a.status === 'live' && (a.href || a.open) && !a.hidden)) && (!a.power || opens(me, a.born))).map(({ born: _, members: __, ...a }) => a) };
   }
   /* ---------- everything Mench can do ---------- */
-  const DOES = ['connector', 'view', 'skill', 'loop'], low = v => String(v || '').toLowerCase(), few = (v, most) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + '…' : t; };
+  const DOES = ['agent', 'connector', 'view', 'skill', 'loop'], low = v => String(v || '').toLowerCase(), few = (v, most) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + '…' : t; };
   const listed = a => !a.hidden && (a.status === undefined || a.status === 'live');      // what Apps lists for everyone: one that is hidden or not live yet is told an administrator alone
   const inPlace = a => !a.waits && (!a.does.includes('loop') || (a.ok && !a.paused));      // of what Skills lists: a skill in force, and a loop that runs at its times
-  // The connectors, the AI models among them, which stand in a group of their own: what the ledger lists there and is no AI model is not one of them
-  const connectors = (services, models) => { const g = ((services && services.groups) || []).find(x => x.models), of = new Set((models || []).map(m => m.id));
-    return [...(models || []).map(m => ({ ...m, does: ['connector'], model: true, group: g ? g.handle : undefined })), ...((services && services.list) || []).filter(p => !of.has(p.id) && !(g && p.group === g.handle)).map(({ acts, skill, adapter, ...p }) => ({ ...p, does: ['connector'] }))]; };
+  // The connectors and the agents: which of them is an agent, the ledger says (`agent`, of a group and of one app). The AI models stand in a group of their own: what the ledger lists there and is no AI model is none of them
+  const connectors = (services, models) => { const g = ((services && services.groups) || []).find(x => x.models), of = new Set((models || []).map(m => m.id)), leads = new Set(((services && services.groups) || []).filter(x => x.agent).map(x => x.handle)), is = agent => [agent ? 'agent' : 'connector'];
+    return [...(models || []).map(m => ({ ...m, does: is(!g || g.agent), model: true, group: g ? g.handle : undefined })), ...((services && services.list) || []).filter(p => !of.has(p.id) && !(g && p.group === g.handle)).map(({ acts, skill, adapter, agent, ...p }) => ({ ...p, does: is(agent || leads.has(p.group)) }))]; };
   // `edits`: this member may change it, as its writer or as an administrator; what a connection brought in is changed where it came from
   const asSkill = me => s => ({ does: ['skill'], tag: s.tag, name: s.name || '', about: few(s.when || s.how, 200), in: s.in, core: s.core, waits: s.waits, every: s.every, listings: s.listings, tags: s.tags.length ? s.tags : undefined, under: s.under, place: s.place, from: s.by.connection, edits: s.mine || (may(me, 'MayChangeIntents') && !s.by.connection) || undefined,
     ...(s.waits ? { when: s.when, how: s.how, by: s.by, mine: s.mine, time: s.time, version: s.version } : {}) });      // (one that waits for a yes is read whole where it is given)

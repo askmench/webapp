@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path'), read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const cut = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return src.slice(i, j); };
-const shelf = read('6287.page.js'), its = read('7704290.page.js'), code = cut(shelf, '  const ST = { connector', '  // What narrows a part, beside its search').replace('if (shelf === stApps)', 'if (false)').replace('stNotYet(x) ? 1 : 0', '0') + cut(its, '  const skUnder = ', '  function skStand(') + cut(its, '  const skAsks = ', '  function skCard(') + cut(its, '  function skSays(', '  views.skills = ');
+const shelf = read('6287.page.js'), its = read('7704290.page.js'), code = cut(shelf, '  const ST = { agent', '  // What narrows a part, beside its search').replace('if (shelf === stApps)', 'if (false)').replace('stNotYet(x) ? 1 : 0', '0') + cut(its, '  const skUnder = ', '  function skStand(') + cut(its, '  const skAsks = ', '  function skCard(') + cut(its, '  function skSays(', '  views.skills = ');
 const plain = (key, text, ...values) => text.replace(/\{\}/g, () => values.shift()).replace(/[{}]/g, '');
 let passed = 0; const test = async (what, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + what + '\n', e); process.exitCode = 1; } };
 async function page(intents, more = {}) {

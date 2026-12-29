@@ -3,13 +3,13 @@
 'use strict';
 const assert = require('assert'), src = require('fs').readFileSync(require('path').join(__dirname, '6287.page.js'), 'utf8');
 const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return src.slice(i, j); };
-const code = cut('  const ST = { connector', '  // What narrows a part, beside its search') + cut('  const stOpen = ', '  /* A square: its picture') + cut('  const stApps = {', '  // What Apps shows under its search');
+const code = cut('  const ST = { agent', '  // What narrows a part, beside its search') + cut('  const stOpen = ', '  /* A square: its picture') + cut('  const stApps = {', '  // What Apps shows under its search');
 const plain = (key, text, ...values) => text.replace(/\{\}/g, () => values.shift()).replace(/[{}]/g, '');
 let passed = 0; const test = async (what, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + what + '\n', e); process.exitCode = 1; } };
 // the page as one reader has it, with the apps the server gave it and those in their left menu
 async function page(apps, me = { id: 1 }, more = {}, menu = []) {
-  const nums = {}, TABS = ['apps', 'pms', 'views', 'active', 'attention'].map(key => ({ key })), p = new Function('H', 'Tx', 'Hx', 'low', 'ME', 'appOn', 'get', 'n', 'esc', 'menuChoices', 'partNums', 'menuApps', 'stShown', 'let appShelf;' + code + ' st.shelf = stApps; return { st, stApps, stRead, stOf, stSort, stCount };')(
-    h => h, plain, plain, v => String(v || '').toLowerCase(), me, (v, on) => '/' + v + '/' + on, async () => ({ ok: true, groups: [{ handle: 'PMSApps', name: 'Property management' }], apps, ...more }), String, String, () => TABS, nums, new Set(menu), null);
+  const nums = {}, TABS = ['apps', 'agent', 'pms', 'views', 'active', 'attention'].map(key => ({ key })), p = new Function('H', 'Tx', 'Hx', 'low', 'ME', 'appOn', 'get', 'n', 'esc', 'menuChoices', 'partNums', 'menuApps', 'stShown', 'let appShelf;' + code + ' st.shelf = stApps; return { st, stApps, stRead, stOf, stSort, stCount };')(
+    h => h, plain, plain, v => String(v || '').toLowerCase(), me, (v, on) => '/' + v + '/' + on, async () => ({ ok: true, groups: [{ handle: 'PMSApps', name: 'Property management' }, { handle: 'AIModels', name: 'AI Models' }], apps, ...more }), String, String, () => TABS, nums, new Set(menu), null);
   await p.stRead(p.stApps); return { ...p, nums: () => { p.stCount(); return TABS.map(e => nums[e.key]); } }; }
 const at = list => list.map(x => x.handle);
 const APPS = [{ handle: 'tasks', name: 'Tasks', about: 'What is to be done', status: 'live', does: ['view'] }, { handle: 'Payroll', name: 'Payroll', about: 'Who is owed what', status: 'live', does: ['view'] }, { handle: 'Old', name: 'Old pay', status: 'retire', does: ['view'] }, { handle: 'Secret', name: 'Secret pay', status: 'live', hidden: true, does: ['view'] },
@@ -22,7 +22,7 @@ const APPS = [{ handle: 'tasks', name: 'Tasks', about: 'What is to be done', sta
     assert.deepStrictEqual(of('view pay'), ['Payroll']); assert.deepStrictEqual(of('property'), ['Guesty'], 'by the group it stands in'); assert.deepStrictEqual(of('zebra'), []); assert.strictEqual(of('').length, 6, 'all but the connector nobody built yet');
   });
   await test('what is hidden, or not live yet, is listed for an administrator, among the views, and counted for nobody', async () => {
-    const p = await page(APPS, { id: 1 }, { admin: true }); assert.deepStrictEqual(at(p.stOf('views')), ['tasks', 'Payroll', 'Old']); assert.strictEqual(p.stOf('apps').length, 6); assert.deepStrictEqual(p.nums(), [6, 4, 2, 2, 2]);
+    const p = await page(APPS, { id: 1 }, { admin: true }); assert.deepStrictEqual(at(p.stOf('views')), ['tasks', 'Payroll', 'Old']); assert.strictEqual(p.stOf('apps').length, 6); assert.deepStrictEqual(p.nums(), [6, 0, 4, 2, 2, 2]);
   });
   await test('a connector nobody has built yet is off the shelf and out of what is counted, until it is searched for or all are asked for', async () => {
     const p = await page(APPS); assert.ok(!at(p.stOf('pms')).includes('Asana')); assert.strictEqual(p.stOf('pms', false).length, 4);
@@ -30,13 +30,18 @@ const APPS = [{ handle: 'tasks', name: 'Tasks', about: 'What is to be done', sta
   });
   await test('Active holds the connectors with a connection that works and the views in the left menu; Needs Attention those with one that does not', async () => {
     const p = await page(APPS, { id: 1 }, {}, ['tasks', 'search']); assert.deepStrictEqual(at(p.stOf('active')), ['tasks', 'PayPal', 'Guesty'], 'one of the two to Guesty works, the only one to Google Calendar does not');
-    assert.deepStrictEqual(at(p.stOf('attention')), ['Guesty', 'Calendar']); assert.deepStrictEqual(p.nums(), [6, 4, 2, 3, 2]); assert.deepStrictEqual((await page(APPS.filter(x => !x.bad))).nums(), [4, 2, 2, 1, 0], 'none is left: its tab is not there (page/menucount.js)');
+    assert.deepStrictEqual(at(p.stOf('attention')), ['Guesty', 'Calendar']); assert.deepStrictEqual(p.nums(), [6, 0, 4, 2, 3, 2]); assert.deepStrictEqual((await page(APPS.filter(x => !x.bad))).nums(), [4, 0, 2, 2, 1, 0], 'none is left: its tab is not there (page/menucount.js)');
   });
   await test('the connectors are narrowed to a group, and what their tab counts is not', async () => {
     const p = await page(APPS); p.st.group = 'PMSApps'; assert.deepStrictEqual(at(p.stOf('pms')), ['Guesty']); assert.strictEqual(p.stOf('pms', false).length, 4); assert.strictEqual(p.stOf('views').length, 2);
   });
   await test('connectors: what needs its member, the connected, the ready, those signed in to at the app itself, then those to ask for', async () => {
     const p = await page([...APPS, { handle: 'Notion', name: 'Notion', works: true, own: 'signin', does: ['connector'] }]); p.st.more = true; assert.deepStrictEqual(at(p.stSort(p.stOf('pms'), 'pms')), ['Calendar', 'Guesty', 'PayPal', 'Stripe', 'Notion', 'Asana']);
+  });
+  await test('an agent stands in a tab of its own, in the order of the connectors, and in none of theirs: it is connected as they are, so it is in use, and asks for its member, as they do', async () => {
+    const p = await page([...APPS, { handle: 'Claude', name: 'Claude', group: 'AIModels', works: true, does: ['agent'] }, { handle: 'ChatGPT', name: 'ChatGPT', group: 'AIModels', works: true, n: 1, does: ['agent'] }, { handle: 'Router', name: 'A Router', group: 'AIModels', works: true, n: 1, bad: 1, does: ['agent'] }, { handle: 'NewOne', name: 'New One', does: ['agent'] }]);
+    assert.deepStrictEqual(at(p.stSort(p.stOf('agent'), 'agent')), ['Router', 'ChatGPT', 'Claude']); assert.deepStrictEqual(p.nums(), [9, 3, 4, 2, 3, 3]); assert.ok(!at(p.stOf('pms')).includes('Claude')); assert.ok(at(p.stOf('active')).includes('ChatGPT') && at(p.stOf('attention')).includes('Router'));
+    p.st.q = 'agent'; assert.deepStrictEqual(at(p.stOf('apps')), ['Claude', 'ChatGPT', 'Router', 'NewOne'], 'by what it is, whoever has built it'); p.st.q = ''; p.st.group = 'PMSApps'; assert.strictEqual(p.stOf('agent').length, 3, 'and no group of the connectors narrows it');
   });
   await test('while something is typed: a name that begins with it, one with a word that does, one that holds it, then the rest; what is not here yet after what is found as well and works', async () => {
     const p = await page([{ handle: 'A', name: 'Asks to pay later', does: ['view'] }, { handle: 'B', name: 'Prepayments', does: ['view'] }, { handle: 'C', name: 'Invoices', about: 'pay them', does: ['view'] }, { handle: 'D', name: 'PayPal', works: true, does: ['connector'] }, { handle: 'E', name: 'Paychex', does: ['connector'] }]); p.st.q = 'pay';

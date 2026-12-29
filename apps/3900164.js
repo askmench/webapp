@@ -82,7 +82,7 @@ const crypto = require('crypto');
 const N = Number;
 const ID = require('../ids'), { INCLUDE, VOID, ENTITY, FOLLOW, NEXT, CHOOSE, MENTION } = ID;
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
-const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSChangedFrom', 'PMSHoldsInstead', 'PMSSaidOfAChange', 'PMSWhyChanged', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests', 'ConnectorApproved', 'ConnectorDeclined', 'Workspaces', 'PMSCallsWaiting', 'PMSProofs', 'AppServers', 'WhereAKeyIsMade', 'PMSKeeper', 'KeptByNobody', 'PMSTrouble', 'ConnectorAddress', 'ConnectorBuilding', 'ConnectorDrafted', 'ConnectorNotBuilt'];
+const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSChangedFrom', 'PMSHoldsInstead', 'PMSSaidOfAChange', 'PMSWhyChanged', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests', 'ConnectorApproved', 'ConnectorDeclined', 'Workspaces', 'PMSCallsWaiting', 'PMSProofs', 'AppServers', 'WhereAKeyIsMade', 'PMSKeeper', 'KeptByNobody', 'PMSTrouble', 'ConnectorAddress', 'ConnectorBuilding', 'ConnectorDrafted', 'ConnectorNotBuilt', 'AgentApps'];
 const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');      // a name a PMS goes by, brought to its letters: how a pricing tool's word for a PMS meets the ledger's
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const PLAIN = /(id|username|domain|scope)$/;                 // a field born with such a handle is typed in the open (an account's number, a sign-in name, an address); every other one as a password. All are kept alike, as private values
@@ -322,18 +322,20 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
 
   // The kinds a connection holds something of, as the ledger names them, each with how many.
   const named$ = (t, named) => named.filter(k => t.kinds[kindBorn(k)] > 0).map(k => ({ handle: k.handle, name: k.name || k.handle, cover: k.cover || '', n: t.kinds[kindBorn(k)], opens: ['object', 'intent'].includes((M.KINDS[kindBorn(k)] || {}).as) }));
+  // the groups and the apps that are agents: what the ledger lists under @AgentApps, the tab of Apps that shows them
+  const agents = at => made('the apps that are agents', async () => new Set(at.agentapps ? (await mench.links(q, { entity_in: at.agentapps, type: INCLUDE, alone: true }, 'entity_out AS id')).map(r => N(r.id)) : []));
   /* The services among the apps (apps/6287.js), each with its group, whether Mench speaks to it today (`works`), the skill by which an AI model works in it (`skill`), and how many
      connections to it this member reads (`n`), with whether one of theirs asks for something: to be signed in to, a space, or a reading that failed (`bad`). Whoever may not connect any is
      told of those their spaces' connections are to. `only`: one app alone, by its handle, whoever asks. For the server itself: `adapter`, and `held`, the app each connection is to */
   async function catalog(me, only = '') {
     const at = await ids(); if (!at.pmsimporter || !at.pmsapps) return { may: false, groups: [], list: [], held: new Map() };
-    const all = await pmss(at), may = await allowed(me, at), mine = may ? await connectionsOf(me, at, all) : [], theirs = me ? await sharedWith(me, at, all).catch(() => []) : [];
+    const all = await pmss(at), leads = await agents(at), may = await allowed(me, at), mine = may ? await connectionsOf(me, at, all) : [], theirs = me ? await sharedWith(me, at, all).catch(() => []) : [];
     const signs = mine.filter(c => c.pms && c.pms.adapter && c.pms.adapter.signin).map(c => c.id), signed = new Set(signs.length && at.pmsaccount ? (await mench.links(q, { entity_in: at.pmsaccount, entity_out: signs, type: INCLUDE, alone: true, value: mench.SOME }, 'DISTINCT entity_out AS id')).map(r => N(r.id)) : []);
     const stuck = c => !!(c.pms && c.pms.adapter) && ((signs.includes(c.id) && !signed.has(c.id)) || !c.company || (runs.get(c.id) || {}).state === 'failed'), held = new Map(), n = new Map(), bad = new Set();
     for (const c of [...mine, ...theirs]) if (c.pms) { held.set(c.id, c.pms.id); n.set(c.pms.id, (n.get(c.pms.id) || 0) + 1); }
     for (const c of mine) if (stuck(c)) bad.add(c.pms.id);
-    return { may, held, groups: (await groups(at)).map(g => ({ handle: g.handle, name: g.name || g.handle, models: g.born === 'aimodels' || undefined })),
-      list: all.filter(p => only ? p.handle.toLowerCase() === only.toLowerCase() : may || n.has(p.id)).map(p => ({ id: p.id, handle: p.handle, name: p.name, cover: p.cover, about: p.about, group: p.group, works: !!p.adapter, own: (p.adapter && p.adapter.own) || undefined, adapter: p.adapter, skill: (p.adapter && p.adapter.skill) || undefined, acts: !!(p.adapter && (p.adapter.acts || p.adapter.actsFor)),
+    return { may, held, groups: (await groups(at)).map(g => ({ handle: g.handle, name: g.name || g.handle, models: g.born === 'aimodels' || undefined, agent: leads.has(N(g.id)) || undefined })),
+      list: all.filter(p => only ? p.handle.toLowerCase() === only.toLowerCase() : may || n.has(p.id)).map(p => ({ id: p.id, handle: p.handle, name: p.name, cover: p.cover, about: p.about, group: p.group, agent: leads.has(p.id) || undefined, works: !!p.adapter, own: (p.adapter && p.adapter.own) || undefined, adapter: p.adapter, skill: (p.adapter && p.adapter.skill) || undefined, acts: !!(p.adapter && (p.adapter.acts || p.adapter.actsFor)),
         stand: p.adapter ? undefined : p.approved ? 'approved' : p.asked ? 'asked' : p.declined ? 'declined' : undefined, n: n.get(p.id) || 0, bad: bad.has(p.id) || undefined })) };
   }
   // What a connection can be made to today, for whoever looks at the site before they have an account (Genie Home, apps/7970506.js): the groups, and every service Mench speaks to. `open`: whoever signs up may connect one

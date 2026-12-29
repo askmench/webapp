@@ -48,14 +48,14 @@ const ledger = under => async (sql, args) => /LIKE 'superpowerof%'$/.test(sql) ?
   });
   // what Apps and Skills list besides the views: connectors, AI models, skills and loops
   const SKILL = { tag: 'LateCheckout', name: 'Late checkout', when: 'A guest asks to leave later', how: 'Until 1 pm it is free.', in: ['Crew'], tags: ['@Guesty'], by: { handle: 'Ann' }, mine: true, every: true };
-  const parts = (over = {}) => ({ services: async () => ({ may: true, groups: [{ handle: 'AIModels', name: 'AI Models', models: true }, { handle: 'PMSApps', name: 'PMS' }], list: [{ id: 51, handle: 'Guesty', name: 'Guesty', group: 'PMSApps', works: true, n: 1, acts: true, skill: 7, adapter: 'guesty' }, { id: 23, handle: 'tasks', name: 'Tasks', group: 'PMSApps' }, { id: 60, handle: 'Claude', name: 'Claude', group: 'AIModels' }] }),
+  const parts = (over = {}) => ({ services: async () => ({ may: true, groups: [{ handle: 'AIModels', name: 'AI Models', models: true, agent: true }, { handle: 'PMSApps', name: 'PMS' }], list: [{ id: 52, handle: 'ClaudeCode', name: 'Claude Code', group: 'PMSApps', works: true, agent: true }, { id: 51, handle: 'Guesty', name: 'Guesty', group: 'PMSApps', works: true, n: 1, acts: true, skill: 7, adapter: 'guesty' }, { id: 23, handle: 'tasks', name: 'Tasks', group: 'PMSApps' }, { id: 60, handle: 'Claude', name: 'Claude', group: 'AIModels' }] }),
     models: async () => [{ id: 60, handle: 'Claude', name: 'Claude', about: 'It answers.' }], skills: async () => ({ skills: [SKILL, { ...SKILL, tag: 'Shared', by: { handle: 'Bob' }, mine: undefined, tags: [] }, { ...SKILL, tag: 'Reply', by: { connection: 'Guesty Canada' }, mine: undefined, tags: [] }], spaces: [{ handle: 'Crew' }], listings: [], tags: [{ key: '@Guesty' }], kind: { handle: 'Skill' } }),
     loops: async () => [{ tag: 'latecheckout', name: 'Late checkout', says: 'At 9 am', cron: '0 9 * * *', ok: true, mine: true }, { tag: 'Daily', name: 'Daily', says: 'At 9 am', cron: '0 9 * * *', ok: true, mine: true, limited: true }], connections: async () => ({ connections: [] }), model: async () => ({ agents: [] }), acts: a => [{ does: a }], reads: async () => null, ...over });
   const made = over => { const under = { licenses: ['appstoregroupsreadytobuild'] }; const w = world(under); return { w, s: store({ APPS_HOME: 6287, EMAIL: 1, PHONE: 2, ai: { apps: async () => [] }, parts: parts(over), q: w.asked }) }; };
   const all = async (who, over) => { const { s } = made(over); await s.lookApps(); return s.store({}, who); }, known = async (who, over) => { const { s } = made(over); await s.lookApps(); return s.known({}, who); };
   await test('every app is listed once, with everything it does, and no skill or loop among them', async () => {
     const r = await all(me), by = Object.fromEntries(r.apps.map(x => ['@' + x.handle, x.does.join(' ')]));
-    assert.deepStrictEqual(by, { '@domains': 'view', '@history': 'view', '@tasks': 'connector view', '@Claude': 'connector', '@Guesty': 'connector' });
+    assert.deepStrictEqual(by, { '@domains': 'view', '@history': 'view', '@tasks': 'connector view', '@Claude': 'agent', '@ClaudeCode': 'agent', '@Guesty': 'connector' }, 'an agent is one by its group, or by itself');
     assert.deepStrictEqual([r.connects, r.short, r.groups.length], [true, undefined, 2]);
     const guesty = r.apps.find(x => x.handle === 'Guesty'), claude = r.apps.filter(x => x.handle === 'Claude'); assert.ok(!('adapter' in guesty) && !('acts' in guesty), 'what the code calls its connector is not sent'); assert.ok(claude.length === 1 && claude[0].model && claude[0].group === 'AIModels');
   });
@@ -78,7 +78,7 @@ const ledger = under => async (sql, args) => /LIKE 'superpowerof%'$/.test(sql) ?
     assert.deepStrictEqual(r.apps.map(x => x.handle), ['domains', 'history', 'tasks', 'Claude']); assert.strictEqual(asked, 0);
   });
   await test('the number beside Apps is what its page lists for everyone: no app that is hidden or not live yet', async () => {
-    const { s } = made(); await s.lookApps(); assert.strictEqual(await s.count({}, me), 5); assert.strictEqual((await s.store({}, admin)).apps.length, 6); assert.strictEqual(await s.count({}, admin), 5);
+    const { s } = made(); await s.lookApps(); assert.strictEqual(await s.count({}, me), 6); assert.strictEqual((await s.store({}, admin)).apps.length, 7); assert.strictEqual(await s.count({}, admin), 6);
   });
   await test('the number beside Skills is what is in place: no skill that waits for a yes, and no loop that is paused or cannot run', async () => {
     const { s } = made({ skills: async () => ({ skills: [SKILL, { ...SKILL, tag: 'Offered', waits: [{ space: 'Crew' }] }] }), loops: async () => [{ tag: 'Daily', ok: true }, { tag: 'Resting', ok: true, paused: true }, { tag: 'Broken', ok: false }] }); await s.lookApps(); assert.strictEqual(await s.knows({}, me), 2);
