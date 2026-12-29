@@ -13,7 +13,7 @@
     // left out, as the member's settings say). The number on each choice is how many events it holds. Of the tasks, all: each is still to be done
     const show = only ? 'all' : ['past', 'all'].includes(sp.get('show')) ? sp.get('show') : 'upcoming';
     // the member's settings come with the events; the first time, the view they open on is asked for first
-    let set = cal.set || { weekStart: 0, opens: 'month', hour12: true, weekends: true, dayFrom: 7, past: 'gray', written: true, weekNumbers: false, chosen: {} };
+    let set = cal.set || { weekStart: 0, opens: 'week', hour12: true, weekends: true, dayFrom: 7, past: 'gray', written: true, weekNumbers: false, chosen: {} };
     const view = ['month', 'week', 'day'].includes(sp.get('v')) ? sp.get('v') : set.opens;
     const dayAt = s => new Date(s + 'T12:00:00'), shift = (s, k) => { const d = dayAt(s); d.setDate(d.getDate() + k); return ymd(d); };
     let focus = /^\d{4}-\d{2}-\d{2}$/.test(sp.get('d') || '') ? sp.get('d') : /^\d{4}-\d{2}$/.test(sp.get('m') || '') ? (sp.get('m') === today.slice(0, 7) ? today : sp.get('m') + '-01') : today;
@@ -70,7 +70,7 @@
       const allDay = '<div class="cthour">' + Hx('SayAllDay', "All day") + '</div>' + days.map(d => { const v = byDay.get(ymd(d)) || { dates: [], posted: [] };
         return '<div class="ctcell callday">' + v.dates.filter(x => !x.time).map(x => chip(x)).join('') + (v.posted.length ? '<span class="cposted' + dim({ over: true }) + '">' + Hx('SayWritten2opw', "{} written", v.posted.length) + '</span>' : '') + '</div>'; }).join('');
       const rows = hours.map(h => '<div class="cthour">' + esc(hourName(h)) + '</div>' + days.map(d => { const v = byDay.get(ymd(d)) || { dates: [] }, here = v.dates.filter(x => x.time && hourOf(x) === h);
-        return '<div class="ctcell' + (ymd(d) === today && new Date().getHours() === h ? ' now' : '') + '">' + here.map(x => view === 'day' ? calLine(x) : chip(x)).join('') + '</div>'; }).join('')).join('');
+        return '<div class="ctcell' + (ymd(d) === today && new Date().getHours() === h ? ' now" data-calnow="' + h + '" style="--at:' + calAt() : '') + '">' + here.map(x => view === 'day' ? calLine(x) : chip(x)).join('') + '</div>'; }).join('')).join('');
       body = '<div class="ctgrid' + (view === 'day' ? ' cdayv' : '') + '" role="grid" aria-label="' + esc(title) + '" style="--cols:' + days.length + '">' + head + allDay + rows + '</div>';
     }
     function calLine(x) {
@@ -96,6 +96,9 @@
     cal.connected = !!r.connected;
     return (alone ? appHead('calendar', does) + '<div class="tabbar2">' + kinds + sum + '</div>' : appHead('calendar', sum + does)) + (cal.open ? calSettings() : '') + '<div class="cbar"><h2 class="ctitle">' + esc(title) + '</h2><span class="cstep">' + go$(step(-1), Hx('SayEarlier', "Earlier"), 'chevron-left') + '<a class="btn line small" data-keep href="' + esc(at({ d: today })) + '">' + Hx('SayToday', "Today") + '</a>' + go$(step(1), Hx('SayLater', "Later"), 'chevron-right') + '</span>' + views_ + '</div>' + body;
   };
+  // The line of now stands where the minute is in the box of its hour, and moves on while the page is open
+  const calAt = () => Math.round(new Date().getMinutes() / 0.6);
+  setInterval(() => { const b = !document.hidden && document.querySelector('[data-calnow]'); if (!b) return; if (Number(b.dataset.calnow) === new Date().getHours()) b.style.setProperty('--at', calAt()); else if (route()[0] === 'calendar') render(); }, 60000);
   // the member's calendar settings: each setting under @CalendarSettings, its choices under it
   function calSettings() {
     const chosen = (cal.set && cal.set.chosen) || {};

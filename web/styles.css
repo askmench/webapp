@@ -1909,7 +1909,7 @@ body.folded .railtools button { padding: 12px; }
 .cday.out .cnum { color: var(--muted); }
 .cnum { align-self: flex-start; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; }
 .cnum:hover { background: var(--hover); }
-.cday.today .cnum { background: var(--blue); color: #fff; }
+.cday.today .cnum { background: var(--yellow); color: #000; }      /* today and the line of now are in the yellow under the open tab, and the line is as thick */
 .cday.on { box-shadow: inset 0 0 0 2px var(--ink); }
 .cchip { display: block; padding: 1px 6px; border-radius: 5px; font-size: 12px; line-height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: color-mix(in srgb, var(--blue) 14%, transparent); }
 .cchip.task { background: color-mix(in srgb, var(--green) 16%, transparent); }
@@ -4865,11 +4865,11 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .cthead small { color: var(--muted); font-size: 12px; }
 .cthead b { font-size: 18px; min-width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 50%; }
 .cthead:hover b { background: var(--hover); }
-.cthead.today b { background: var(--blue); color: #fff; }
+.cthead.today b { background: var(--yellow); color: #000; }
 .cthour { padding: 4px 8px 0 4px; font-size: 11.5px; color: var(--muted); text-align: right; border-bottom: 1px solid var(--line); }
 .ctcell { min-height: 44px; padding: 3px; display: flex; flex-direction: column; gap: 2px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
 .ctcell.callday { min-height: 34px; background: var(--soft); }
-.ctcell.now { box-shadow: inset 0 2px 0 var(--blue); }
+.ctcell.now { position: relative; } .ctcell.now::after { content: ''; position: absolute; left: 0; right: 0; top: calc(var(--at, 0) * 1% - 2px); height: 4px; background: var(--yellow); pointer-events: none; }
 .cline { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 5px 8px; border-radius: 8px; background: color-mix(in srgb, var(--blue) 12%, transparent); font-size: 14px; }
 .cline.task { background: color-mix(in srgb, var(--green) 14%, transparent); }
 .cline b { font-size: 12.5px; font-weight: 600; }

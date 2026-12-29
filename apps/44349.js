@@ -64,7 +64,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
     const all = await setOf(), rows = me && all.length ? await mineOf(q, me, all.flatMap(s => s.choices)) : [], chosen = {};
     for (const s of all) { const mine = rows.map(r => N(r.entity_in)).filter(x => s.choices.some(c => c.id === x)).pop(); chosen[s.key] = (s.choices.find(c => c.id === mine) || s.choices.find(c => c.first) || s.choices[0]).key; }
     const whole = (v, most, or) => /^\d{1,2}$/.test(v || '') && N(v) <= most ? N(v) : or, shown = k => chosen[k] !== 'hidden';
-    return { weekStart: whole(chosen.weekStart, 6, 0), opens: chosen.opens || 'month', hour12: chosen.hours !== '24', weekends: shown('weekends'), dayFrom: whole(chosen.dayFrom, 23, 7), past: chosen.past || 'gray', written: shown('written'), weekNumbers: chosen.weekNumbers === 'shown', chosen };
+    return { weekStart: whole(chosen.weekStart, 6, 0), opens: chosen.opens || 'week', hour12: chosen.hours !== '24', weekends: shown('weekends'), dayFrom: whole(chosen.dayFrom, 23, 7), past: chosen.past || 'gray', written: shown('written'), weekNumbers: chosen.weekNumbers === 'shown', chosen };
   }
   // a member's choice for one setting: their earlier choice for it taken back, this one written, as them
   async function choose(site, me, { setting, choice } = {}) {
