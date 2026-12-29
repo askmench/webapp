@@ -1,17 +1,18 @@
 # Make Mench your own
 
-Everything Mench can do is an app: what it connects to, the pages it shows, what it knows how to do, and what it does by itself. All of it stands in Apps, to open or to edit.
+What Mench connects to and the pages it shows stand in Apps, to open. What it knows how to do and what it does by itself stand in Skills, to read and to edit.
 
 #MakeMenchYourOwn
 
 ## Open the apps you need
 
-Everything Mench can do is an app, and Apps holds them all. Search them together, or one function at a time.
+What Mench connects to and what it shows are apps, and Apps holds them all. Search them together, or one kind at a time.
 
 - A connector connects a service outside Mench. Open it to add a connection.
 - A view shows or changes something on Mench. Open it to use it.
-- A skill is something Mench knows how to do. It is an intent, in place by itself: open it to read it and those it leads to, and edit it to change what is done.
-- A loop does its work again and again, by itself. It is an intent too: edit it to change what it does or when, or pause it.
+- Active lists the ones you use: the connectors you connected, and the views in your left menu.
+- Needs Attention is there while a connection of yours stopped, or waits for something only you can do.
+- What Mench knows how to do, and what it does by itself, is in the app Skills.
 
 These views are open to you here, and #SeeWhatEachAppDoes says in full what each one does.
 
@@ -55,6 +56,7 @@ These views are open to you here, and #SeeWhatEachAppDoes says in full what each
 - **Search** (@Search): Search every entity and intent by words, exact phrases, handles and hashtags.
 - **Share Results** (@ShareResults): Share a chat, an answer or a whole run with only you, a project, named people, whoever has its link or everyone, with or without the context behind it. A link opens it to somebody with no account until you take it back, and any copy can be kept as a Word file or a PDF. What you share is a copy of your own: what it was made from stays as it was, and a shared copy never carries private context or words somebody else wrote for a few.
 - **Sheet** (@sheet): Opens an intent's answers as a table: one row for each member who walked it.
+- **Skills** (@Skills): Reference @Skills in an intent and the intent is a skill: something held true, and how it is done. Its first line says what it is for, the lines up to the first empty line say when it applies, and the rest is what to say or do. A skill belongs to the project it references. Genie AI answers a project's guests by that project's skills: one that references a property applies to that property alone, one that references none to every property Genie is on for. The skills of @MENCH are what Mench itself works by: what it tells an AI, and the rules it is built by. A skill written by whoever runs the project is in place from that moment, and one by anybody else waits for their yes. This app lists every one you read, under the one that leads to it, the loops, and what waits.
 - **Stats** (@stats): Mench in numbers: every record counted by what it is, down to each type.
 - **Superpowers** (@Superpowers): Who holds each superpower, and every key action of the site with who may take it.
 - **Task Mapper** (@TaskMapper): Every checkout of the listings Genie is on for, beside the cleaning task made for it: the reservation and the task a press away, when the task was made, its state and its people. Below them, the cleaning tasks that were cancelled or moved, with why: the reservation was cancelled, extended or moved. What needs a look is marked.

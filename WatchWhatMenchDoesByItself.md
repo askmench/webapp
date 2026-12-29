@@ -4,7 +4,7 @@ What the server does with nobody asking: it runs the loops of members, brings co
 
 - Its line says how often it runs, when it ran last and when it runs next, and whether it is on time, late, stuck or failing.
 - How often one runs is a number of seconds, on the last lines of its intent. Change it there, and the server follows within a minute.
-- Whoever was given that right runs one now, or pauses it. They find them among the loops in Apps too.
+- Whoever was given that right runs one now, or pauses it. They find them among the loops in Skills too.
 - Above them stands the server itself, and how long it has been up.
 
 #WatchWhatMenchDoesByItself @BackgroundView

@@ -164,7 +164,7 @@ A loop is an intent that references @Loops and says when to run: every hour, eve
 - Turn on its notebook, and each run goes on from what the last one wrote down.
 - A loop can send its answer by email to the people it is limited to.
 - A loop reads what its writer may read and nothing more, with its writer's own keys and connections.
-- Loops stand in Apps, each with how often it runs, when next, and whether its last run was done. What Mench does by itself stands there too, for whoever may run it.
+- Loops stand in the app Skills, each with how often it runs, when next, and whether its last run was done. What Mench does by itself stands there too, for whoever may run it.
 - A loop opens on its own page. Edit it there, run it now, pause it, or look through its runs. A run cut off by a restart is made again.
 
 #HaveWorkRepeatItself
@@ -970,8 +970,9 @@ A skill is an intent that references @Skills. Its first line says what it is for
 - Genie AI goes by what whoever runs the project wrote, and by the saved replies of your booking system.
 - Say which of what guests want it answers, and it is the one Genie AI answers that by. For one want there is one skill in one listing: the nearest, and of two the newer.
 - A skill can lead to others, and stands above them.
-- A skill is in place from the moment it is written. Edit it, and Genie AI goes by what it says then.
-- They stand in Apps, under Skills. Search them, or see those of one project, for one listing or about one thing.
+- A skill is in place from the moment whoever runs the project writes it. Edit it, and Genie AI goes by what it says then.
+- Anybody else in the project may write one too. It is pending, and not used, until whoever runs the project approves it. Changed after that, it is asked for again.
+- They stand in the app Skills, beside the loops. Search them, or see those of one project, for one listing or about one thing. Pending lists what waits for a yes, each to be read whole.
 - Mench works by skills too: what it tells an AI model, and the rules it is built by. They stand there as well, each under the one that leads to it.
 
 #WriteDownHowGuestsAreAnswered
@@ -1966,7 +1967,7 @@ What the server does with nobody asking: it runs the loops of members, brings co
 
 - Its line says how often it runs, when it ran last and when it runs next, and whether it is on time, late, stuck or failing.
 - How often one runs is a number of seconds, on the last lines of its intent. Change it there, and the server follows within a minute.
-- Whoever was given that right runs one now, or pauses it. They find them among the loops in Apps too.
+- Whoever was given that right runs one now, or pauses it. They find them among the loops in Skills too.
 - Above them stands the server itself, and how long it has been up.
 
 #WatchWhatMenchDoesByItself @BackgroundView
