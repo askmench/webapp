@@ -21,7 +21,7 @@ New opens over the page you are on: for an intent, for a reply, and to change wh
 - Make it a form, and it asks something of whoever reads it: one choice or several, words, a number, a date, a file, a signature.
 - The last button says who can read it: everyone, only you and administrators, or projects of yours, with how many people that comes to. It starts as you last left it, on every device. A reply starts with the readers of the intent it answers.
 - Publish is pressed twice. The first press proposes a hashtag made from the title, and you may type another. The second one publishes.
-- An intent is shown as you wrote it. A change is a new version, and the ones before it stay on Mench.
+- An intent is shown as you wrote it, and a date, a number or a setting in it as a person says it: press one, and you change it there. A change is a new version, and the ones before it stay on Mench.
 
 #WriteAnIntentInOneWindow @New
 
@@ -116,7 +116,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 
 - One list holds what is open, grouped by when it is due, and one what is done. Every project has both of its own, and Unassigned shows what nobody has taken yet.
 - To add one, write its title, name who does it, say when it is due and choose its project. What you chose stays for the next task.
-- Each part of a task is changed with one press: its title, status, people, start, due date and project. Tick several tasks, and you change them together.
+- Each part of a task is changed with one press: its title, status, people, start, due date and project, what it pays and how long it should take. Tick several tasks, and you change them together.
 - A task is Cancelled (red), Pending (gray), Working (orange) or Finished (green). Working starts your clock, on one task at a time, and the time adds up for each person.
 - Its steps are the intents it leads to, as deep as you like. Once the last step is done, the task finishes by itself.
 - Whoever has a task sets its status, its dates and its project, and can hand it on. Whoever runs its project, or a project above that one, can do the same. Whoever wrote it changes its words.

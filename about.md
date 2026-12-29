@@ -305,6 +305,16 @@ A path shows its steps one at a time. Reference @IntentsOpen or @IntentsClosed i
 
 #PutIntentsInsideAnIntent
 
+### Change a date, a number or a setting where you read it
+
+A line such as "@DueDate 2026-12-31 17:00" reads as a person says it: Thu, Dec 31, 2026, 5:00 PM.
+
+Whoever may change the intent presses the value and changes it right there: its writer, whoever it names as its admin with _@, and administrators. A day is chosen in a calendar and a currency in a menu, a number or an address is typed in its place, and a setting such as Required is switched off and on. Only that line changes, and the version before it is kept.
+
+It is the same for every field of a form. What a field holds is said by the data type it stands under, so a field of your own reads and changes this way once you place it under one of @DataTypes.
+
+#ChangeAValueWhereItStands @Editor
+
 ## Ask any AI model, in the open
 
 Most AI lives in private chats: one person, one model, one window. On Mench an AI model is an entity like any other. Name one in an intent and it answers under it, where whoever reads the intent can compare, answer and build on it.
