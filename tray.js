@@ -42,14 +42,25 @@ module.exports = {
     { handle: 'IconScrewdriverWrench', name: 'Screwdriver and Wrench', cover: 'far fa-screwdriver-wrench', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
     { handle: 'IconPhone', name: 'Phone', cover: 'far fa-phone', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
     { handle: 'IconShapes', name: 'Shapes', cover: 'far fa-shapes', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
+    // Stats counts what is active, and everything else in one number (apps/33292.js)
+    { handle: 'ActiveRecords', name: 'Active {Records}', cover: 'fas fa-link fa-sharp', named: 'ideachains', under: [['stats', 2]], bio: 'Every {record} that holds today: each {entity}, each {intent} and each link between them, as it stands now. This is what {Stats} counts.' },
+    { handle: 'InactiveRecords', name: 'Inactive {Records}', cover: 'far fa-box-archive', named: 'ideachains', under: [['stats', 6]], bio: 'Every {record} that no longer holds: earlier versions of {entities} and {intents}, whatever was removed, and the {records} that removed it. Nothing is erased, and none of it is in the numbers above.' },
+    // how a task stands has a color of its own: Working is orange (web/styles.css)
+    { handle: 'ColorOrange', name: 'Orange', cover: 'far fa-droplet', under: [['Colors', 22, '#e06a00, #ff9142']], bio: 'Somebody is on it: {a task} at {Working}, and a clock that runs.' },
     // the tab of the apps that connect a leading AI model (apps/6287.menus.js)
     { handle: 'AgentApps', name: '{Agents}', cover: 'far fa-robot', under: [['AppsTabs', 2]], bio: 'Each connects a leading {AI model}, such as {ChatGPT} or Claude, with a key of your own. They can do the most of all {apps}: they answer, write and act for you, with whatever you let them use.' },
   ],
   /** @type {any[][]} */ links: [
     ['AgentApps', 'AIModels', 1], ['AgentApps', 'ClaudeCode', 2],
+    // what takes a record back is one of the inactive (Stats)
+    ['InactiveRecords', 'chainvoid', 1],
   ],
   /** @type {any[][]} */ his: [],
   /** @type {any[]} */ changes: [
+    { intent: 'CountEverythingOnMench', was: 'Mench in numbers, for everyone: its entities, its intents and its links, down to each type of link.', now: '{Mench} in numbers, for everyone: its {entities}, its {intents} and its links as they stand today, down to each type of link.' },
+    { intent: 'CountEverythingOnMench', was: '- It is a tree that opens and closes. Each line says how much of the one above it it makes up.', now: '- It is a tree that opens and closes. Each line says its share of everything that is active.\n- An earlier version, whatever was removed and the {record} that removed it are inactive. They are counted by themselves, at the end.' },
+    { intent: 'GiveWorkAndSeeItDone', was: '- A task is Pending, Working, Finished or Cancelled. Working starts', now: '- {A task} is {Cancelled} (red), {Pending} (gray), {Working} (orange) or {Finished} (green). Working starts' },
+    { handle: 'stats', was: 'Mench in numbers: every record counted by what it is, down to each type.', now: '{Mench} in numbers: every active {record} counted by what it is, down to each type, and how many are inactive.' },
     // the agents have a tab of their own in Apps
     { handle: 'AppsTabs', was: 'Every app, the connectors, the views,', now: 'Every {app}, the {agents}, the {connectors}, the {views},' },
     { intent: 'OpenTheAppsYouNeed', was: '- A connector connects a service outside Mench. Open it to add a connection.', now: '- {An agent} connects a leading {AI model}, such as {ChatGPT} or Claude, with a key of your own. It can do the most: it answers, writes and acts for you.\n- {A connector} connects any other service outside {Mench}. Open it to add {a connection}.' },

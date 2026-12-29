@@ -11,8 +11,8 @@
   // same way. Loading the page again is what lets them go.
   const tk = { sel: new Set(), mass: { panel: '', busy: '', found: null, last: '' }, view: '', ws: '', data: null, cur: null, open: '', draft: new Map(), menu: null, pop: null, focusAdd: false, noOpen: false, first: new Map(), add: { text: '', row: '', at: '', who: [], due: '', space: '', priv: null, me: null }, adds: new Map(), side: { open: false, at: '', top: 0, left: 0, sum: new Map() } };      // add: the task being written, its words and what is chosen for it (3897375.page.add.js), and in which list. me: whether it is given to its writer, and priv: whether it is kept from everyone else (null: as the list has it). adds: what was chosen in the lists before
   // A task is done when its status is one of the statuses placed under @CompletedTasks (DONE) on the ledger: Finished and
-  // Cancelled. Until the ledger lists them, those two.
-  const doneStates = () => { const l = (LEDGER.under || {}).completedtasks || [], s = menuChoices('TaskStatus').map(e => e.key).filter(x => l.includes(x.toLowerCase())); return s.length ? s : ['Finished', 'Cancelled']; };
+  // Cancelled, in the order they stand in there. Until the ledger lists them, those two.
+  const doneStates = () => { const l = (LEDGER.under || {}).completedtasks || [], k = menuChoices('TaskStatus').map(e => e.key), s = l.map(h => k.find(x => x.toLowerCase() === h)).filter(Boolean); return s.length ? s : ['Finished', 'Cancelled']; };
   const isDone = state => doneStates().includes(state);
   const taskClosed = t => isDone(t.state);
   // one that asks for a report of Inventory has the button that opens its form (apps/7929284.page.js)
@@ -43,7 +43,7 @@
   const spentNow = (base, since) => base + since.reduce((sum, s) => sum + Math.max(0, (Date.now() - Date.parse(s)) / 1000), 0);
   // the time on a task: what is closed, plus every clock running on it, counted on as the page stays open
   const timeChip = (t, cls = '') => { const k = t.tracked; if (!k) return ''; const since = k.live.map(x => x.since);
-    return '<span class="ttime' + (since.length ? ' live' : '') + (k.mine ? ' mine' : '') + (cls ? ' ' + cls : '') + '" data-tclock data-base="' + k.spent + '" data-since="' + esc(since.join(',')) + '" title="' + esc(W('TimeTracking') + (since.length ? Tx('SayOnTheClock5q44', ": {} on the clock", (k.live.map(x => '@' + x.handle).join(', '))) : '')) + '">'
+    return '<span class="ttime' + (since.length ? ' live' : '') + (k.mine ? ' tmine' : '') + (cls ? ' ' + cls : '') + '" data-tclock data-base="' + k.spent + '" data-since="' + esc(since.join(',')) + '" title="' + esc(W('TimeTracking') + (since.length ? Tx('SayOnTheClock5q44', ": {} on the clock", (k.live.map(x => '@' + x.handle).join(', '))) : '')) + '">'
       + (since.length ? '<i class="tdot"></i>' : '') + '<b>' + (since.length ? clockOf(spentNow(k.spent, since)) : spanOf(k.spent)) + '</b></span>'; };
   setInterval(() => { if (document.hidden) return; for (const el of document.querySelectorAll('[data-tclock][data-since]:not([data-since=""])')) { const b = el.querySelector('b'); if (b) b.textContent = clockOf(spentNow(Number(el.dataset.base) || 0, el.dataset.since.split(','))); } }, 1000);
   // A task is given to the members it names with _@. Nobody, and it is unassigned: it shows the user-plus where its people would
@@ -206,7 +206,7 @@
       + (cur.member || cur.runs ? '<a class="btn line small" href="' + esc(appOn('spaces', '@' + cur.handle)) + '">' + icon('user') + ' ' + Hx('SayMembers60oj', "{Members} {}", '<i>' + cur.members.length + '</i>') + '</a>' : '') + '</div>' : '';
     const mine = r.tasks.find(t => t.tracked && t.tracked.mine);
     const now = mine ? '<div class="tnow" role="status"><i class="tdot"></i><span>' + Hx('SayYourClockIsRunningOn', "Your clock is running on") + ' <a href="' + esc(taskHref(mine.hashtag)) + '" data-topen="' + esc(mine.hashtag) + '">' + esc(mine.title || '#' + mine.hashtag) + '</a></span>'
-      + '<span class="ttime live mine" data-tclock data-base="0" data-since="' + esc(mine.tracked.mine) + '"><b>' + clockOf(spentNow(0, [mine.tracked.mine])) + '</b></span>' + stateBtn(mine, mine.hashtag) + '</div>' : '';
+      + '<span class="ttime live tmine" data-tclock data-base="0" data-since="' + esc(mine.tracked.mine) + '"><b>' + clockOf(spentNow(0, [mine.tracked.mine])) + '</b></span>' + stateBtn(mine, mine.hashtag) + '</div>' : '';
     // Each group opens and closes at its heading, and stays as it was left while the page is open; the box at the top
     // keeps only the tasks whose row holds what is typed.
     const section = (key, label, list) => {
@@ -368,7 +368,7 @@
     for (const e of entries) { const p = people.get(e.by.handle) || { by: e.by, spent: 0, since: [] }; if (e.end) p.spent += e.seconds; else p.since.push(e.start); people.set(e.by.handle, p); }
     const stamp = iso => { const d = new Date(iso), y = d.getFullYear() !== new Date().getFullYear(); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(y ? { year: 'numeric' } : {}) }) + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
     const hour = iso => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-    const clock = (base, since, mine) => since.length ? '<span class="ttime live' + (mine ? ' mine' : '') + '" data-tclock data-base="' + base + '" data-since="' + esc(since.join(',')) + '"><i class="tdot"></i><b>' + clockOf(spentNow(base, since)) + '</b></span>' : '<span class="ttime"><b>' + spanOf(base) + '</b></span>';
+    const clock = (base, since, mine) => since.length ? '<span class="ttime live' + (mine ? ' tmine' : '') + '" data-tclock data-base="' + base + '" data-since="' + esc(since.join(',')) + '"><i class="tdot"></i><b>' + clockOf(spentNow(base, since)) + '</b></span>' : '<span class="ttime"><b>' + spanOf(base) + '</b></span>';
     const entry = e => '<li class="tentry' + (e.end ? '' : ' live') + '">' + avatar(e.by, 's') + '<span class="who"><b>' + esc(e.by.name || e.by.handle) + '</b><small class="dim">' + Hx('SayTo22du', "{} to {}", (esc(stamp(e.start))), (e.end ? esc(dayOf(new Date(e.end)) === dayOf(new Date(e.start)) ? hour(e.end) : stamp(e.end)) : Hx('SayNow3bn6', "now"))) + '</small></span>'
       + clock(e.end ? e.seconds : 0, e.end ? [] : [e.start], e.mine)
       + (e.may && e.end ? '<button type="button" class="ins" data-ttimerm="' + esc(e.entry) + '" aria-label="' + Hx('SayRemoveThisEntry', "Remove this entry") + '" title="' + Hx('SayRemoveThisEntry', "Remove this entry") + '">' + icon('times') + '</button>' : '<span></span>') + '</li>';

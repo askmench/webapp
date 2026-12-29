@@ -1659,12 +1659,10 @@ button.tcell:hover, button.tcell[aria-expanded="true"] { background: var(--hover
 .tppl .av + .av:not(:has(img)) { padding-left: 13px; }
 .td { font-size: 14px; white-space: nowrap; }
 time.late, span.late { color: var(--red); font-weight: 500; }
-.tstate { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 11px 4px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; }
+/* How a task stands has one color wherever it is said: red once called off, gray while it waits, orange while somebody works on it, green when it is done */
+.s-cancelled { --st: var(--red); } .s-pending { --st: color-mix(in srgb, var(--muted) 82%, var(--bg)); } .s-working { --st: var(--orange); } .s-finished { --st: var(--green); }
+.tstate { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 11px 4px 8px; border: 1px solid transparent; border-radius: 999px; background: var(--st, var(--muted)); color: var(--bg); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .tstate svg, .tstate i { width: 14px; height: 14px; font-size: 14px; }
-.tstate.s-working { color: var(--blue); background: color-mix(in srgb, var(--blue) 9%, var(--bg)); border-color: color-mix(in srgb, var(--blue) 32%, var(--bg)); }
-.tstate.s-finished { color: var(--green); background: color-mix(in srgb, var(--green) 9%, var(--bg)); border-color: color-mix(in srgb, var(--green) 32%, var(--bg)); }
-.tstate.s-cancelled span { text-decoration: line-through; }
-.tstate.on { color: var(--red); background: color-mix(in srgb, var(--red) 8%, var(--bg)); border-color: color-mix(in srgb, var(--red) 38%, var(--bg)); }
 .tstate[disabled] { cursor: default; }
 /* a task nobody has taken: the press that takes it stands where its status would, and says so */
 .ttake { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid currentColor; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--accent, inherit); background: transparent; white-space: nowrap; cursor: pointer; }
@@ -1679,20 +1677,21 @@ button:hover > .tfree { color: var(--ink); }
 .tleave { margin-left: 10px; font-size: 13px; }
 .tchip[aria-pressed="true"] { border-color: currentColor; background: var(--hover); font-weight: 600; }
 
-.tstate:not([disabled]):hover { border-color: var(--muted); }
+.tstate:not([disabled]):hover { background: color-mix(in srgb, var(--st, var(--muted)) 86%, var(--ink)); }
 .tsmenu { min-width: 210px; z-index: 61; }      /* over the line that says what was just done (.toast.way) */
 .tsmenu button > span { display: grid; line-height: 1.25; }
 .tsmenu button small { font-size: 11px; font-weight: 400; color: var(--muted); }
-.tsmenu button > :last-child:not(span) { margin-left: auto; color: var(--green); }
-/* time: what a task took, and a clock that is running. The dot beats while it runs: red for the reader's own clock. */
+.tsmenu button > :last-child:not(span) { margin-left: auto; }
+:is(.tsmenu, .tmws) button[class*="s-"] > :first-child { color: var(--st); }
+/* time: what a task took, and a clock that is running. The dot beats while it runs, in the color of what is being worked on. */
 .ttime { display: inline-flex; align-items: center; gap: 5px; font: 500 12px var(--mono); color: var(--muted); white-space: nowrap; }
-.ttime.live, .tsec h3 span.ttime.live { color: var(--blue); }
-.ttime.live.mine, .tsec h3 span.ttime.live.mine { color: var(--red); }
+.ttime.live, .tsec h3 span.ttime.live { color: var(--orange); }
+.ttime.live.tmine, .tsec h3 span.ttime.live.tmine { font-weight: 700; }
 .tdot, .tstate i.tdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: tbeat 1.4s ease-in-out infinite; }
-.tstate i.tdot, .tnow > .tdot { background: var(--red); }
+.tnow > .tdot { background: var(--orange); }
 @keyframes tbeat { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
 @media (prefers-reduced-motion: reduce) { .tdot, .tstate i.tdot { animation: none; } }
-.tnow { display: flex; align-items: center; gap: 10px; margin: 10px 16px 0; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--red) 35%, var(--bg)); border-radius: 12px; background: color-mix(in srgb, var(--red) 6%, var(--bg)); font-size: 14px; }
+.tnow { display: flex; align-items: center; gap: 10px; margin: 10px 16px 0; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--orange) 40%, var(--bg)); border-radius: 12px; background: color-mix(in srgb, var(--orange) 7%, var(--bg)); font-size: 14px; }
 .tnow > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tnow a { font-weight: 700; }
 .tnow a:hover { text-decoration: underline; }
@@ -4452,8 +4451,8 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
 
 /* ---------- a task's two lines ----------
    Two columns: its check and, under it, who it is given to (room for a whole face and two halves); the title with its ⋯ and,
-   under the title, the status, the dates, the time and the space, in one line that never wraps. All of that line is gray: the
-   status whatever it is, an overdue date, a running clock, and a space's own picture drawn in gray tones. */
+   under the title, the status, the dates, the time and the space, in one line that never wraps. The status has its color, and
+   all that follows it is gray: an overdue date, a running clock, and a space's own picture drawn in gray tones. */
 .tmain .tlist .trow { grid-template-columns: 36px minmax(0, 1fr) 30px; grid-template-areas: "c t m" "p i i"; }
 .tmain .trow > .tselw { grid-area: c; align-self: start; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 1px 0 0 -6px; border-radius: 7px; cursor: pointer; }
 .tmain .trow > .tselw:hover { background: var(--hover); }
@@ -4463,12 +4462,9 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
 .tmain .tlist .trow > .tp > .tcell { max-width: none; min-height: 0; margin: 0; padding: 0; border-radius: 11px; }
 .tmain .tlist .trow > .tp .tfree { width: 22px; height: 22px; }
 .tmain .tlist .trow > .tinfo { grid-area: i; }
-.tmain .tlist .trow > .tinfo, .tmain .tlist .trow > .tinfo * { color: var(--muted); }
+.tmain .tlist .trow > .tinfo, .tmain .tlist .trow > .tinfo > :not(.ts), .tmain .tlist .trow > .tinfo > :not(.ts) * { color: var(--muted); }
 .tmain .tlist .trow > .tinfo .late { font-weight: inherit; }
-.tmain .tlist .trow > .tinfo .tstate { background: var(--soft); border-color: var(--line); }
-.tmain .tlist .trow > .tinfo .tstate:not([disabled]):hover { border-color: var(--muted); color: var(--ink); }
-.tmain .tlist .trow > .tinfo .tstate:not([disabled]):hover * { color: var(--ink); }
-.tmain .tlist .trow > .tinfo .tdot { background: var(--muted); }
+.tmain .tlist .trow > .tinfo .ttime .tdot { background: var(--muted); }
 .tmain .tlist .trow > .tinfo :is(img, .cve, .wse) { filter: grayscale(1); }
 /* 11:52 pm: "for the second line where the status, the due date, and the project exist, you're maximizing and using 100% of
    the width available ... You can show as much of the project as possible". The space takes all the room the status, the
@@ -4480,12 +4476,10 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
 .tmain .tlist .trow > .tinfo > span.tw > .tcell > .wsi { flex: none; }
 
 /* a step's status in a task's window, where its check stood: its picture alone, its name on hover and to a screen reader */
-.tstep > .tstate.tsmall { position: relative; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); }
+.tstep > .tstate.tsmall { position: relative; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--st, var(--muted)); }
 .tstep > .tstate.tsmall > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .tstep > .tstate.tsmall svg, .tstep > .tstate.tsmall i:not(.tdot) { width: 19px; height: 19px; font-size: 19px; }
-.tstep > .tstate.tsmall:not([disabled]):hover, .tstep > .tstate.tsmall[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
-.tstep > .tstate.tsmall.s-working { color: var(--blue); }
-.tstep > .tstate.tsmall.s-finished { color: var(--green); }
+.tstep > .tstate.tsmall:not([disabled]):hover, .tstep > .tstate.tsmall[aria-expanded="true"] { background: var(--hover); }
 
 /* Channels: what each channel is expected of. The box under each channel's name, its own share live under it; a column not
    activated, faded; a cell set N/A, a missing one, a press to set it; resting on a cell, its last reservations. */
@@ -5074,7 +5068,7 @@ button.automore:hover { background: none; }
 .tmtask a .ic { width: 13px; height: 13px; margin-top: 3px; fill: currentColor; flex: none; }
 .tmmade { display: block; }
 .tmts { font-style: normal; font-weight: 600; }
-.tmts.s-finished { color: var(--green); } .tmts.s-cancelled { color: var(--muted); text-decoration: line-through; } .tmts.s-working { color: var(--blue); } .tmts.s-pending { color: var(--warn); }
+.tmts { color: var(--st, var(--muted)); }
 .tmst { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .tmst .ic { width: 12px; height: 12px; fill: currentColor; flex: none; }
 .tmst.ok { color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
@@ -5622,10 +5616,7 @@ ul:has(.tdat:not(:empty)) > .tdrow { grid-template-columns: 66px minmax(0, 1fr) 
 .una .unaend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; justify-content: flex-end; min-width: 0; }
 .una .unaend > small { flex-basis: 100%; text-align: right; white-space: normal; }
 .una .unatask { display: inline-flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; font-size: 12.5px; }
-.una .unast { padding: 2px 8px; border-radius: 10px; background: var(--soft); font-size: 12px; font-weight: 600; }
-.una .unast.s-pending { background: color-mix(in srgb, var(--amber) 20%, var(--bg)); color: color-mix(in srgb, var(--amber) 55%, var(--ink)); }
-.una .unast.s-working { background: color-mix(in srgb, var(--blue) 16%, var(--bg)); color: color-mix(in srgb, var(--blue) 60%, var(--ink)); }
-.una .unast.s-finished { background: color-mix(in srgb, var(--green) 16%, var(--bg)); color: color-mix(in srgb, var(--green) 60%, var(--ink)); }
+.una .unast { padding: 2px 8px; border-radius: 10px; background: var(--st, var(--muted)); color: var(--bg); font-size: 12px; font-weight: 600; }
 .una .unapms { font-size: 12.5px; color: var(--muted); text-decoration: none; }
 .una .unapms:hover { color: var(--ink); }
 @media (max-width: 760px) { .una .unarow { grid-template-columns: 1fr 1fr; } .una .unaend { justify-content: flex-start; } .una .unaend > small { text-align: left; } }
