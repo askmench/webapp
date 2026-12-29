@@ -1,6 +1,6 @@
 # Be paid back what you paid for a home
 
-Log what you paid for a home, with the receipt, and once it is approved a payroll pays it back. Expenses is a tab of Operations and of Financials.
+Log what you paid for a home, with the receipt, and once it is approved a payroll pays it back. Log Expense is a tab of Reports and of Financials, and every cleaning task leads to it with its home already chosen.
 
 - Choose the listing by its nickname or its address, write what you already paid yourself and what it was for, and add the receipt, a photo of what you bought, or both, each as a photo or a PDF. Only whoever may read the expense opens them.
 - Which payroll it belongs to follows from the listing: its company and its currency. Whoever runs that payroll is told at once, and approves it or declines it.
@@ -9,4 +9,4 @@ Log what you paid for a home, with the receipt, and once it is approved a payrol
 - You log what is yours. Whoever was given the right to log for others chooses whom it is for, and can leave the listing out.
 - Whoever runs the project sees everybody's, first what waits for them.
 
-#BePaidBackWhatYouPaidForAHome @Expenses
+#BePaidBackWhatYouPaidForAHome @LogExpense

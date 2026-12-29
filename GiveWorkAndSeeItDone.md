@@ -11,6 +11,91 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is open until you shut the lock: then only you, administrators and the people it names can read it.
 - Archive what you no longer want to see, and bring it back when you need it.
 - Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.
-- Tasks is an app by itself, and the first tab of Operations.
+- See them as a list, or on a calendar by the month, the week or the day. Both are in Tasks.
+- A task about a home, such as its cleaning, has a button for each report that can be made of it: Order Supply, Log Expense and Request Fix. Each opens with that home already chosen.
 
 #GiveWorkAndSeeItDone @tasks
+
+## Say what is late, what ends soon and what to look at, by these rules
+
+Each is an intent that references @AttentionRules.
+
+- One line names what it is about, such as tasks or licenses.
+- A line that names one of the entities under @AttentionMeasures with a number, such as more than 30, says when it holds. It holds where all of these lines do.
+- A line that names one of the entities under @AttentionSays says what follows.
+- Change a number in one and what is called late changes within a minute. Write one more, and it holds beside the others, once an administrator wrote it. Delete one, and nothing is said by it any more.
+
+#CallThingsLateByTheseRules
+
+### Call a task late once the day it was due is over
+
+On the day it is due a task is still in time, whatever the hour. From the next day on it stands under what is overdue in Tasks, and in red in the calendar.
+
+- @DaysPastDue >= 1
+
+#CallATaskLateOnceItsDayIsOver @IsLate @AttentionRules @tasks
+
+### Call an invoice late once the day it was due is over
+
+It moves from what is owed to what is late, in the list of your invoices. Nobody is written to.
+
+- @DaysPastDue >= 1
+
+#CallAnInvoiceLateOnceItsDayIsOver @IsLate @AttentionRules @InvoiceFullPaymentDueBy
+
+### Call the work Mench does by itself late once it missed a run
+
+One run may wait until another is done. Once more than two of its paces went by since its last run, something is wrong: a test case fails, and a task is made of it.
+
+- @PacesSinceItsLastRun > 2
+
+#CallItsOwnWorkLateOnceItMissedARun @IsLate @AttentionRules @BackgroundJobs
+
+### Call the work Mench does by itself stuck once a run goes on far too long
+
+A run that copies the whole of Mench takes its time. One that goes on for longer than half an hour, and for longer than two of its paces, hangs.
+
+- @MinutesAtOneRun > 30
+- @PacesAtOneRun > 2
+
+#CallItsOwnWorkStuckOnceARunGoesOnTooLong @IsStuck @AttentionRules @BackgroundJobs
+
+### Reset a listing on a channel where its live rating fell too low
+
+One that starts fresh is booked sooner than one that carries a low rating. A channel placed under @ChannelsWithoutReset is left out: it does not allow it.
+
+- @LiveRatingInPercent < 75
+
+#ResetAListingWhoseRatingFell @NeedsAReset @AttentionRules @Channels
+
+### Look at a channel nobody books a listing through any more
+
+It is live there, no reservation came from it for so many days, and none is ahead. Its page, its price or its place in the search may be the reason.
+
+- @DaysWithoutAReservation > 90
+
+#LookAtAChannelNobodyBooksThrough @NobodyBooksThere @AttentionRules @Channels
+
+### Watch a channel that went quiet for a listing
+
+A first sign, before it is one to look at.
+
+- @DaysWithoutAReservation > 30
+
+#WatchAChannelThatWentQuiet @FewerBookThere @AttentionRules @Channels
+
+### Renew a license before it ends
+
+A city may take weeks, and a channel takes a listing down whose license is over.
+
+- @DaysUntilALicenseExpires <= 60
+
+#RenewALicenseBeforeItEnds @EndsSoon @AttentionRules @Licenses
+
+### Suggest a task for every rating below 10
+
+What kept a stay from a 10 is worth a step, however small. One without words asks the guest what it was.
+
+- @RatingOutOfTen < 10
+
+#SuggestATaskForARatingBelowTen @SuggestATask @AttentionRules @Reviews

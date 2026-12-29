@@ -123,9 +123,94 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is open until you shut the lock: then only you, administrators and the people it names can read it.
 - Archive what you no longer want to see, and bring it back when you need it.
 - Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.
-- Tasks is an app by itself, and the first tab of Operations.
+- See them as a list, or on a calendar by the month, the week or the day. Both are in Tasks.
+- A task about a home, such as its cleaning, has a button for each report that can be made of it: Order Supply, Log Expense and Request Fix. Each opens with that home already chosen.
 
 #GiveWorkAndSeeItDone @tasks
+
+#### Say what is late, what ends soon and what to look at, by these rules
+
+Each is an intent that references @AttentionRules.
+
+- One line names what it is about, such as tasks or licenses.
+- A line that names one of the entities under @AttentionMeasures with a number, such as more than 30, says when it holds. It holds where all of these lines do.
+- A line that names one of the entities under @AttentionSays says what follows.
+- Change a number in one and what is called late changes within a minute. Write one more, and it holds beside the others, once an administrator wrote it. Delete one, and nothing is said by it any more.
+
+#CallThingsLateByTheseRules
+
+##### Call a task late once the day it was due is over
+
+On the day it is due a task is still in time, whatever the hour. From the next day on it stands under what is overdue in Tasks, and in red in the calendar.
+
+- @DaysPastDue >= 1
+
+#CallATaskLateOnceItsDayIsOver @IsLate @AttentionRules @tasks
+
+##### Call an invoice late once the day it was due is over
+
+It moves from what is owed to what is late, in the list of your invoices. Nobody is written to.
+
+- @DaysPastDue >= 1
+
+#CallAnInvoiceLateOnceItsDayIsOver @IsLate @AttentionRules @InvoiceFullPaymentDueBy
+
+##### Call the work Mench does by itself late once it missed a run
+
+One run may wait until another is done. Once more than two of its paces went by since its last run, something is wrong: a test case fails, and a task is made of it.
+
+- @PacesSinceItsLastRun > 2
+
+#CallItsOwnWorkLateOnceItMissedARun @IsLate @AttentionRules @BackgroundJobs
+
+##### Call the work Mench does by itself stuck once a run goes on far too long
+
+A run that copies the whole of Mench takes its time. One that goes on for longer than half an hour, and for longer than two of its paces, hangs.
+
+- @MinutesAtOneRun > 30
+- @PacesAtOneRun > 2
+
+#CallItsOwnWorkStuckOnceARunGoesOnTooLong @IsStuck @AttentionRules @BackgroundJobs
+
+##### Reset a listing on a channel where its live rating fell too low
+
+One that starts fresh is booked sooner than one that carries a low rating. A channel placed under @ChannelsWithoutReset is left out: it does not allow it.
+
+- @LiveRatingInPercent < 75
+
+#ResetAListingWhoseRatingFell @NeedsAReset @AttentionRules @Channels
+
+##### Look at a channel nobody books a listing through any more
+
+It is live there, no reservation came from it for so many days, and none is ahead. Its page, its price or its place in the search may be the reason.
+
+- @DaysWithoutAReservation > 90
+
+#LookAtAChannelNobodyBooksThrough @NobodyBooksThere @AttentionRules @Channels
+
+##### Watch a channel that went quiet for a listing
+
+A first sign, before it is one to look at.
+
+- @DaysWithoutAReservation > 30
+
+#WatchAChannelThatWentQuiet @FewerBookThere @AttentionRules @Channels
+
+##### Renew a license before it ends
+
+A city may take weeks, and a channel takes a listing down whose license is over.
+
+- @DaysUntilALicenseExpires <= 60
+
+#RenewALicenseBeforeItEnds @EndsSoon @AttentionRules @Licenses
+
+##### Suggest a task for every rating below 10
+
+What kept a stay from a 10 is worth a step, however small. One without words asks the guest what it was.
+
+- @RatingOutOfTen < 10
+
+#SuggestATaskForARatingBelowTen @SuggestATask @AttentionRules @Reviews
 
 ### Put people and their work together in one project
 
@@ -149,7 +234,7 @@ Every date on your intents and your tasks, in one calendar. Nothing is written t
 - An intent stands from its first date to its last, and at its hour where it has one.
 - The events of a calendar you connected stand among the rest. Add, change or remove one here, and it is changed there at once.
 - Show only your tasks, or show the days you wrote something as well.
-- In Operations the same calendar holds your own open tasks alone, the ones overdue in red. Choose a day and press the plus, and you write one that is due then.
+- In Tasks the same calendar holds your own open tasks alone, the ones overdue in red. Choose a day and press the plus, and you write one that is due then.
 - Choose the day your week starts on, 12 or 24 hours, the hour a day starts at, and whether weekends, week numbers and past events are shown.
 
 #SeeEveryDateThatConcernsYou @calendar
@@ -249,101 +334,18 @@ Reference @PayPalInvoice where a part of a path is about money. When somebody fi
 
 #SendAnInvoiceFromAChoice
 
-### Run the work of every day from one place
+### Report what the homes you look after need
 
-Operations holds what the work of a day is made of, a tab for each part of it.
+Reports has a tab for each of the five things there are to report. Each report is an intent that names its home, so it can be found, read and answered like any other.
 
-- It opens on your tasks: what is overdue, what is due, and what comes next.
-- Calendar shows the same tasks on their days, by the month, the week or the day.
-- Report what is broken in a home, order supplies for one, say what you paid for it, and see what you are paid, and when.
-- Inventory says what every listing has in stock, and asks somebody to count it.
-- Tasks and Calendar are apps by themselves too, for whoever wants only those in their menu.
+- Request Fix: say what is broken in a home, or could be better there. It becomes a task of whoever takes care of that home.
+- Order Supply: say what a home runs short of, and when it is to come.
+- Log Expense: say what you paid for a home, with the receipt. Once it is approved, a payroll pays it back.
+- Inventory: an administrator sets what a home should have. Whoever looks after that home checks whether it is there.
+- Payroll: what people are paid, period by period. Whoever runs the project manages it, and everyone else sees what is theirs.
+- The first three are in every cleaning task too, with its home already chosen.
 
-#RunEveryDayFromOnePlace @Operations
-
-#### Say what is late, what ends soon and what to look at, by these rules
-
-Each is an intent that references @AttentionRules.
-
-- One line names what it is about, such as tasks or licenses.
-- A line that names one of the entities under @AttentionMeasures with a number, such as more than 30, says when it holds. It holds where all of these lines do.
-- A line that names one of the entities under @AttentionSays says what follows.
-- Change a number in one and what is called late changes within a minute. Write one more, and it holds beside the others, once an administrator wrote it. Delete one, and nothing is said by it any more.
-
-#CallThingsLateByTheseRules
-
-##### Call a task late once the day it was due is over
-
-On the day it is due a task is still in time, whatever the hour. From the next day on it stands under what is overdue in Tasks, and in red in the calendar.
-
-- @DaysPastDue >= 1
-
-#CallATaskLateOnceItsDayIsOver @IsLate @AttentionRules @tasks
-
-##### Call an invoice late once the day it was due is over
-
-It moves from what is owed to what is late, in the list of your invoices. Nobody is written to.
-
-- @DaysPastDue >= 1
-
-#CallAnInvoiceLateOnceItsDayIsOver @IsLate @AttentionRules @InvoiceFullPaymentDueBy
-
-##### Call the work Mench does by itself late once it missed a run
-
-One run may wait until another is done. Once more than two of its paces went by since its last run, something is wrong: a test case fails, and a task is made of it.
-
-- @PacesSinceItsLastRun > 2
-
-#CallItsOwnWorkLateOnceItMissedARun @IsLate @AttentionRules @BackgroundJobs
-
-##### Call the work Mench does by itself stuck once a run goes on far too long
-
-A run that copies the whole of Mench takes its time. One that goes on for longer than half an hour, and for longer than two of its paces, hangs.
-
-- @MinutesAtOneRun > 30
-- @PacesAtOneRun > 2
-
-#CallItsOwnWorkStuckOnceARunGoesOnTooLong @IsStuck @AttentionRules @BackgroundJobs
-
-##### Reset a listing on a channel where its live rating fell too low
-
-One that starts fresh is booked sooner than one that carries a low rating. A channel placed under @ChannelsWithoutReset is left out: it does not allow it.
-
-- @LiveRatingInPercent < 75
-
-#ResetAListingWhoseRatingFell @NeedsAReset @AttentionRules @Channels
-
-##### Look at a channel nobody books a listing through any more
-
-It is live there, no reservation came from it for so many days, and none is ahead. Its page, its price or its place in the search may be the reason.
-
-- @DaysWithoutAReservation > 90
-
-#LookAtAChannelNobodyBooksThrough @NobodyBooksThere @AttentionRules @Channels
-
-##### Watch a channel that went quiet for a listing
-
-A first sign, before it is one to look at.
-
-- @DaysWithoutAReservation > 30
-
-#WatchAChannelThatWentQuiet @FewerBookThere @AttentionRules @Channels
-
-##### Renew a license before it ends
-
-A city may take weeks, and a channel takes a listing down whose license is over.
-
-- @DaysUntilALicenseExpires <= 60
-
-#RenewALicenseBeforeItEnds @EndsSoon @AttentionRules @Licenses
-
-##### Suggest a task for every rating below 10
-
-What kept a stay from a 10 is worth a step, however small. One without words asks the guest what it was.
-
-- @RatingOutOfTen < 10
-
-#SuggestATaskForARatingBelowTen @SuggestATask @AttentionRules @Reviews
+#ReportWhatYourHomesNeed @Reports
 
 ## Work with AI models your way
 
@@ -600,6 +602,7 @@ Each checkout of the days ahead with the cleaning task that belongs to it, and a
 - When a stay is moved or made longer, its cleaning moves with it, and its people are told. When a stay is cancelled before its guest could be in, its cleaning is cancelled too.
 - A home gets one cleaning a day, also where it is listed more than once.
 - What a person changed stays: a title somebody gave, a task somebody cancelled.
+- What is broken, what runs short and what was paid for the home is reported from the cleaning itself, with the home already chosen.
 - What no rule can decide is left for you, under Needs a look.
 
 #GiveEveryCheckoutItsCleaning @TaskMapper
@@ -616,7 +619,7 @@ Some reservations name a building with several units, and none of its units. Res
 
 ### Order supplies for a home
 
-Order what a home needs: find the home by its nickname or its address, say when it comes, and how many of each thing. It is a tab of Operations.
+Order what a home needs: find the home by its nickname or its address, say when it comes, and how many of each thing. It is a tab of Reports, and every cleaning task leads to it with its home already chosen.
 
 - It is delivered today, or at the next checkout, whose day is shown. Where nobody is booked yet the order waits, and gets its day as soon as somebody is. Where a guest stays on or cancels, the day follows.
 - What is not on the list, you write in.
@@ -624,7 +627,7 @@ Order what a home needs: find the home by its nickname or its address, say when 
 - Each order is a task. It goes to whoever runs the project that orders supplies for that home, due on the day it comes, and you see how it stands. All of them stand in a list under the form: which home, when it comes, how many things, who ordered it and when. Find one by a word, and put the list in the order you like.
 - What the page shows is said in an intent as well: its form, and the columns of its list. Change that, and the page follows.
 
-#OrderSuppliesForAHome @Supplies
+#OrderSuppliesForAHome @OrderSupply
 
 ### Compare the custom fields of every listing
 
@@ -992,12 +995,13 @@ What each company Genie works for owes, its cards, its invoices, and what was pa
 
 ### Pay people for the work they finished
 
-Payroll turns finished tasks into pay, for each project and each period. It is a tab of Operations and of Financials.
+Payroll turns finished tasks into pay, for each project and each period. It is a tab of Reports and of Financials.
 
 - A skill says how often people are paid and by when, such as twice a month. It holds for its project and for every project under it, so two countries can each have a payroll of their own, each in its currency, made by one skill.
 - A task with a fixed payout pays it once it is finished. One without pays the time that was logged on it, at your hourly rate.
-- What you paid for a home, and logged in Expenses, is paid back once it was approved. What else is paid or taken off, once or every time, such as a rent, stands beside it.
-- You see each payroll once its last day is over. Whoever runs the project sees it from its first day, as it grows.
+- What you paid for a home, and logged with Log Expense, is paid back once it was approved. What else is paid or taken off, once or every time, such as a rent, stands beside it.
+- You see each payroll once its last day is over. Whoever runs the project manages it, and sees it from its first day, as it grows.
+- Each payroll is an intent of the project, due on the day it is paid by. Marked as paid, it names everyone it paid. What each was paid is shown to them, and to whoever runs the project.
 - What is approved or changed after a payroll was paid counts on the next one.
 - A day begins and ends by the clock of the project.
 
@@ -1005,19 +1009,20 @@ Payroll turns finished tasks into pay, for each project and each period. It is a
 
 ### Know what every home has in stock
 
-Keep track of what every listing has, such as bath towels or light bulbs, and see what is running short. Inventory is a tab of Operations, there once something is kept track of in a listing you may see.
+Keep track of what every listing has, such as bath towels or light bulbs, and see what is running short. Inventory is a tab of Reports, there once something is kept track of in a home you look after.
 
 - Name an item, and choose the listings that have it. Each item is an entity, with a name and a picture of its own.
 - Say how many there are, and how many there should be. What is short stands in red.
-- Ask somebody for a report. They get a task for each listing, count on their phone, and what they count is what stands there.
-- Every count is kept, with who counted, and when.
-- Whoever reads a listing sees what it has. Whoever made its connection, or runs a project it is shared with, changes it.
+- Once that is set, whoever looks after the home checks it: they choose it by its nickname or its address, and press Everything is there, or say how many there are. What they count is what stands there from then on.
+- Or ask somebody to check, and by when. They get a task for each listing.
+- Each check is an intent that names the home, and what was counted in it, by whom and when.
+- Whoever reads a listing sees what it has. Whoever made its connection, or runs a project it is shared with, sets what should be there.
 
 #KnowWhatEveryHomeHasInStock @Inventory
 
 ### Be paid back what you paid for a home
 
-Log what you paid for a home, with the receipt, and once it is approved a payroll pays it back. Expenses is a tab of Operations and of Financials.
+Log what you paid for a home, with the receipt, and once it is approved a payroll pays it back. Log Expense is a tab of Reports and of Financials, and every cleaning task leads to it with its home already chosen.
 
 - Choose the listing by its nickname or its address, write what you already paid yourself and what it was for, and add the receipt, a photo of what you bought, or both, each as a photo or a PDF. Only whoever may read the expense opens them.
 - Which payroll it belongs to follows from the listing: its company and its currency. Whoever runs that payroll is told at once, and approves it or declines it.
@@ -1026,7 +1031,7 @@ Log what you paid for a home, with the receipt, and once it is approved a payrol
 - You log what is yours. Whoever was given the right to log for others chooses whom it is for, and can leave the listing out.
 - Whoever runs the project sees everybody's, first what waits for them.
 
-#BePaidBackWhatYouPaidForAHome @Expenses
+#BePaidBackWhatYouPaidForAHome @LogExpense
 
 ### Keep the money of your homes in one place
 
@@ -1035,8 +1040,8 @@ Financials holds the money of your homes, a tab for each part of it.
 - Upcoming says what your coming reservations bring in, all together in US dollars.
 - Reconciliation says how many of your past payouts are matched to money that arrived, and what is still missing.
 - Pace Report says how fast your nights sell, and what to change in your prices.
-- Reports says what your homes earned in a month, how full they were beside their goals, and how that was a year before.
-- Expenses and Payroll are the same as in Operations, and Arbitrage the same as in Listings: what is changed in one is changed in the other.
+- Monthly Report says what your homes earned in a month, how full they were beside their goals, and how that was a year before.
+- Log Expense and Payroll are the same as in Reports, and Arbitrage the same as in Listings: what is changed in one is changed in the other.
 - Billing says what Genie costs, with your cards, your invoices and what you paid.
 
 #KeepTheMoneyOfYourHomesInOnePlace @Financials
@@ -1057,7 +1062,7 @@ It is for whoever connected the listings, and for whoever runs a project they ar
 
 #### See what your homes earn, a month at a time
 
-Income, how full your homes are beside the goal you set for them, what a night is sold for, the nights and the stays, each beside last year. Reports is a tab of Financials.
+Income, how full your homes are beside the goal you set for them, what a night is sold for, the nights and the stays, each beside last year. Monthly Report is a tab of Financials.
 
 - Add a month up by home, by city, by owner or by where the guests booked, or see twelve months one after the other. Press a city or an owner for their homes alone.
 - The goal of a home is the one in Pace Report: change it there. A home that is behind says how many nights are missing.
@@ -1066,7 +1071,7 @@ Income, how full your homes are beside the goal you set for them, what a night i
 - A home that is listed twice counts once. Each currency stands on its own, and all of it together is estimated in US dollars at the average rate of the day.
 - It is for whoever connected the listings, and whoever runs a project they are shared with.
 
-#SeeWhatYourHomesEarn @HostReports
+#SeeWhatYourHomesEarn @MonthlyReport
 
 ### See how fast your nights sell, and what to change in your prices
 
@@ -1344,15 +1349,15 @@ Their terms differ, so they are given time: up to 45 days after check-out, and u
 
 ### Have what is broken in a home fixed
 
-Report what is broken in a home, or what could be better there, and see it through until it is done. Fix is a tab of Operations.
+Report what is broken in a home, or what could be better there, and see it through until it is done. Request Fix is a tab of Reports, and every cleaning task leads to it with its home already chosen.
 
 - Choose the listing by its nickname or its address. Two listings of one home are one choice.
 - Say what it is in a few words, and more under them. Add photos or a video.
 - Say whether it is for today or can wait for the next checkout. Where nobody is booked yet it waits, and gets its day as soon as somebody is.
 - Each report is a task. It goes to whoever runs the project the listing belongs to, or to the nearest of the projects under @FixSpaces, due on that day.
-- All of them stand in a list under the form, what is open first: what it is, where, for when, its photos, who reported it, and how it stands. The number beside Fix counts what is open.
+- All of them stand in a list under the form, what is open first: what it is, where, for when, its photos, who reported it, and how it stands. The number beside Request Fix counts what is open.
 
-#HaveWhatIsBrokenInAHomeFixed @Fix
+#HaveWhatIsBrokenInAHomeFixed @RequestFix
 
 ### Begin the day with what needs you
 

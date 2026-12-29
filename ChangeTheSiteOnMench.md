@@ -19,7 +19,7 @@ Say in one intent what the page of an app shows, and the app is there: a form pe
 2. Write its form: an intent for each thing it asks, each leading to the next.
 3. Write an intent that references the app behind App Page, and says the rest on lines of its own.
 
-Whoever may read that intent may open the app. What is filled in there is an intent of whoever wrote it, kept to the project they choose. It can be a task of somebody at once, or go to an AI model. Where its form asks for a listing, it goes to the project that takes care of that one. Supplies works this way: #ShowTheSuppliesOrdered is all there is to its page.
+Whoever may read that intent may open the app. What is filled in there is an intent of whoever wrote it, kept to the project they choose. It can be a task of somebody at once, or go to an AI model. Where its form asks for a listing, it goes to the project that takes care of that one. Order Supply works this way: #ShowTheSuppliesOrdered is all there is to its page.
 
 #MakeAnAppWithoutCode @AppPage
 
@@ -100,7 +100,7 @@ Each line begins with one of these, and what follows says the rest. The lines af
 - **Rented Listing** (@RentedListing): Placed over a listing that is rented from its landlord, by a member who runs a project it belongs to. Its rent, its hydro, its deposit and its landlord are kept beside it.
 - **Genie Person Activated** (@GeniePersonActivated): Placed over a user, homeowner or vendor a PMS brought in, by a member who reads them: they are enrolled in Genie, to sign in and see what they are linked to: listings, reservations and messages. Every guest of a Genie listing is enrolled already. A link from anyone else counts for nothing. Turned on and off in the People app, one person at a time or everyone a filter shows; turning it off is confirmed in a second step.
 - **Inventory Items** (@InventoryItems): What members keep track of in their listings, each an entity of its own. A link from an item to a listing says how many there should be, and one from the listing to the item how many there are.
-- **Inventory Report** (@InventoryReport): A task that references it asks whoever it is given to how many of each item there are in the listing it names. Their answer references it too, with each item and its number.
+- **Inventory Check** (@InventoryCheck): An intent that references it says how many of each item there are in the listing it names, with a number for each. A task that references it asks whoever it is given to for a check, and their answer is one.
 - **Apps with a Server of Their Own** (@AppServers): The apps that have an MCP server of their own, so that a member connects one by signing in there, and an AI model they ask works in it. Each link says the address, which is where the sign-in goes: only one written by the site itself, or by whoever made this Mench, counts. Before it stands how somebody gets in, as that server said when it was asked last.
 - **Proofs of Connections** (@PMSProofs): Once a day everything a connection keeps in step is read whole and compared with what Mench holds. Each is a link from here to the connection, written by it: its number is the kind that was read, and it says how many records were read and how many differed and were put right.
 - **Where a Key Is Made** (@WhereAKeyIsMade): The page of each app that makes its keys: the window that connects one opens it. Only a page written by the site itself, or by whoever made this Mench, counts, since a member is sent there.

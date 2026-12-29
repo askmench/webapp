@@ -1,11 +1,12 @@
 # Know what every home has in stock
 
-Keep track of what every listing has, such as bath towels or light bulbs, and see what is running short. Inventory is a tab of Operations, there once something is kept track of in a listing you may see.
+Keep track of what every listing has, such as bath towels or light bulbs, and see what is running short. Inventory is a tab of Reports, there once something is kept track of in a home you look after.
 
 - Name an item, and choose the listings that have it. Each item is an entity, with a name and a picture of its own.
 - Say how many there are, and how many there should be. What is short stands in red.
-- Ask somebody for a report. They get a task for each listing, count on their phone, and what they count is what stands there.
-- Every count is kept, with who counted, and when.
-- Whoever reads a listing sees what it has. Whoever made its connection, or runs a project it is shared with, changes it.
+- Once that is set, whoever looks after the home checks it: they choose it by its nickname or its address, and press Everything is there, or say how many there are. What they count is what stands there from then on.
+- Or ask somebody to check, and by when. They get a task for each listing.
+- Each check is an intent that names the home, and what was counted in it, by whom and when.
+- Whoever reads a listing sees what it has. Whoever made its connection, or runs a project it is shared with, sets what should be there.
 
 #KnowWhatEveryHomeHasInStock @Inventory

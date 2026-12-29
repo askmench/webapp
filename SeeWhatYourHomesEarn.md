@@ -1,6 +1,6 @@
 # See what your homes earn, a month at a time
 
-Income, how full your homes are beside the goal you set for them, what a night is sold for, the nights and the stays, each beside last year. Reports is a tab of Financials.
+Income, how full your homes are beside the goal you set for them, what a night is sold for, the nights and the stays, each beside last year. Monthly Report is a tab of Financials.
 
 - Add a month up by home, by city, by owner or by where the guests booked, or see twelve months one after the other. Press a city or an owner for their homes alone.
 - The goal of a home is the one in Pace Report: change it there. A home that is behind says how many nights are missing.
@@ -9,4 +9,4 @@ Income, how full your homes are beside the goal you set for them, what a night i
 - A home that is listed twice counts once. Each currency stands on its own, and all of it together is estimated in US dollars at the average rate of the day.
 - It is for whoever connected the listings, and whoever runs a project they are shared with.
 
-#SeeWhatYourHomesEarn @HostReports
+#SeeWhatYourHomesEarn @MonthlyReport

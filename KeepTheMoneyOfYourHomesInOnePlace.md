@@ -5,8 +5,8 @@ Financials holds the money of your homes, a tab for each part of it.
 - Upcoming says what your coming reservations bring in, all together in US dollars.
 - Reconciliation says how many of your past payouts are matched to money that arrived, and what is still missing.
 - Pace Report says how fast your nights sell, and what to change in your prices.
-- Reports says what your homes earned in a month, how full they were beside their goals, and how that was a year before.
-- Expenses and Payroll are the same as in Operations, and Arbitrage the same as in Listings: what is changed in one is changed in the other.
+- Monthly Report says what your homes earned in a month, how full they were beside their goals, and how that was a year before.
+- Log Expense and Payroll are the same as in Reports, and Arbitrage the same as in Listings: what is changed in one is changed in the other.
 - Billing says what Genie costs, with your cards, your invoices and what you paid.
 
 #KeepTheMoneyOfYourHomesInOnePlace @Financials
@@ -27,7 +27,7 @@ It is for whoever connected the listings, and for whoever runs a project they ar
 
 ## See what your homes earn, a month at a time
 
-Income, how full your homes are beside the goal you set for them, what a night is sold for, the nights and the stays, each beside last year. Reports is a tab of Financials.
+Income, how full your homes are beside the goal you set for them, what a night is sold for, the nights and the stays, each beside last year. Monthly Report is a tab of Financials.
 
 - Add a month up by home, by city, by owner or by where the guests booked, or see twelve months one after the other. Press a city or an owner for their homes alone.
 - The goal of a home is the one in Pace Report: change it there. A home that is behind says how many nights are missing.
@@ -36,4 +36,4 @@ Income, how full your homes are beside the goal you set for them, what a night i
 - A home that is listed twice counts once. Each currency stands on its own, and all of it together is estimated in US dollars at the average rate of the day.
 - It is for whoever connected the listings, and whoever runs a project they are shared with.
 
-#SeeWhatYourHomesEarn @HostReports
+#SeeWhatYourHomesEarn @MonthlyReport
