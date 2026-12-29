@@ -128,12 +128,13 @@ Some reservations name a building with several units, and none of its units. Res
 
 ## Order supplies for a home
 
-Order what a home needs: find the home by its nickname or its address, say when it comes, and how many of each thing. It is a tab of Reports, and every cleaning task leads to it with its home already chosen.
+Order what a home needs: find the home by its nickname or its address, say when it comes, and how many of each thing. It is a tab of Reports, and every cleaning task opens its form with the home already chosen.
 
 - It is delivered today, or at the next checkout, whose day is shown. Where nobody is booked yet the order waits, and gets its day as soon as somebody is. Where a guest stays on or cancels, the day follows.
 - What is not on the list, you write in.
 - Each thing on the list is a step of the form, which says with +@ which entity its number is added to, one under @SupplyItems. Add a step, and the form asks for it.
-- Each order is a task. It goes to whoever runs the project that orders supplies for that home, due on the day it comes, and you see how it stands. All of them stand in a list under the form: which home, when it comes, how many things, who ordered it and when. Find one by a word, and put the list in the order you like.
+- Each order is a task. It goes to whoever runs the project that orders supplies for that home, due on the day it comes.
+- The ones that are pending stand in a list: which home, when it comes, how many things, who ordered it and when, who has it now, and how it stands. Once an order is finished or cancelled it counts no longer, and is found among those that are done.
 - What the page shows is said in an intent as well: its form, and the columns of its list. Change that, and the page follows.
 
 #OrderSuppliesForAHome @OrderSupply
@@ -509,8 +510,10 @@ Payroll turns finished tasks into pay, for each project and each period. It is a
 - A skill says how often people are paid and by when, such as twice a month. It holds for its project and for every project under it, so two countries can each have a payroll of their own, each in its currency, made by one skill.
 - A task with a fixed payout pays it once it is finished. One without pays the time that was logged on it, at your hourly rate.
 - What you paid for a home, and logged with Log Expense, is paid back once it was approved. What else is paid or taken off, once or every time, such as a rent, stands beside it.
-- You see each payroll once its last day is over. Whoever runs the project manages it, and sees it from its first day, as it grows.
-- Each payroll is an intent of the project, due on the day it is paid by. Marked as paid, it names everyone it paid. What each was paid is shown to them, and to whoever runs the project.
+- A loop makes each payroll as soon as its days are over, one for every project that has its own: who is in it, their hours, what they are paid back, and what it comes to. Whoever runs the project can make one sooner.
+- Each payroll is an intent of its project, and pending for the few days in which it is finished: whatever is approved or changed is written into it. Once it was paid, whoever runs the project marks it as paid.
+- Then every expense in it is finished as well, with a reply that says when it was paid and with which payroll.
+- You see what each pays you once its last day is over. Whoever runs the project sees what it pays everybody, from its first day, as it grows.
 - What is approved or changed after a payroll was paid counts on the next one.
 - A day begins and ends by the clock of the project.
 
@@ -522,23 +525,23 @@ Keep track of what every listing has, such as bath towels or light bulbs, and se
 
 - Name an item, and choose the listings that have it. Each item is an entity, with a name and a picture of its own.
 - Say how many there are, and how many there should be. What is short stands in red.
-- Once that is set, whoever looks after the home checks it: they choose it by its nickname or its address, and press Everything is there, or say how many there are. What they count is what stands there from then on.
+- Once that is set, whoever looks after the home checks it: they choose it by its nickname or its address, or open the form from its cleaning task, and say of each item whether it is there or not, or how many there are. What they count is what stands there from then on.
 - Or ask somebody to check, and by when. They get a task for each listing.
-- Each check is an intent that names the home, and what was counted in it, by whom and when.
+- Each check is an intent that names the home, and what was counted in it, by whom and when. Where something is short it is a task of whoever takes care of that home, and pending until they have seen to it.
 - Whoever reads a listing sees what it has. Whoever made its connection, or runs a project it is shared with, sets what should be there.
 
 #KnowWhatEveryHomeHasInStock @Inventory
 
 ## Be paid back what you paid for a home
 
-Log what you paid for a home, with the receipt, and once it is approved a payroll pays it back. Log Expense is a tab of Reports and of Financials, and every cleaning task leads to it with its home already chosen.
+Log what you paid for a home, with the receipt, and once it is approved a payroll pays it back. Log Expense is a tab of Reports and of Financials, and every cleaning task opens its form with the home already chosen.
 
 - Choose the listing by its nickname or its address, write what you already paid yourself and what it was for, and add the receipt, a photo of what you bought, or both, each as a photo or a PDF. Only whoever may read the expense opens them.
 - Which payroll it belongs to follows from the listing: its company and its currency. Whoever runs that payroll is told at once, and approves it or declines it.
 - It always goes on the next payroll of whoever it is for: what they paid is added to it, and an amount below 0 is taken off, such as an advance they were given.
-- See each of yours with the payroll it is paid back in, and what is still to be paid back.
+- Each of yours is pending until the payroll it is on was paid. Then it is finished, and a reply on it says on which day, how much and with which payroll.
 - You log what is yours. Whoever was given the right to log for others chooses whom it is for, and can leave the listing out.
-- Whoever runs the project sees everybody's, first what waits for them.
+- Whoever runs the project sees everybody's, and approves or declines each right there.
 
 #BePaidBackWhatYouPaidForAHome @LogExpense
 
@@ -858,13 +861,14 @@ Their terms differ, so they are given time: up to 45 days after check-out, and u
 
 ## Have what is broken in a home fixed
 
-Report what is broken in a home, or what could be better there, and see it through until it is done. Request Fix is a tab of Reports, and every cleaning task leads to it with its home already chosen.
+Report what is broken in a home, or what could be better there, and see it through until it is done. Request Fix is a tab of Reports, and every cleaning task opens its form with the home already chosen.
 
 - Choose the listing by its nickname or its address. Two listings of one home are one choice.
 - Say what it is in a few words, and more under them. Add photos or a video.
 - Say whether it is for today or can wait for the next checkout. Where nobody is booked yet it waits, and gets its day as soon as somebody is.
 - Each report is a task. It goes to whoever runs the project the listing belongs to, or to the nearest of the projects under @FixSpaces, due on that day.
-- All of them stand in a list under the form, what is open first: what it is, where, for when, its photos, who reported it, and how it stands. The number beside Request Fix counts what is open.
+- The ones that are pending stand in a list: what it is, where, for when, its photos, who reported it, who has it now, and how it stands. Open one to see what was said about it, and to answer.
+- Once it is finished or cancelled it counts no longer, and is found among those that are done.
 
 #HaveWhatIsBrokenInAHomeFixed @RequestFix
 

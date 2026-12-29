@@ -18,7 +18,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - Archive what you no longer want to see, and bring it back when you need it.
 - Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.
 - See them as a list, or on a calendar by the month, the week or the day. Both are in Tasks.
-- A task about a home, such as its cleaning, has a button for each report that can be made of it: Order Supply, Log Expense and Request Fix. Each opens with that home already chosen.
+- A task about a home, such as its cleaning, has a button for each report that can be made of it: something to fix, supplies to order, an expense, and what is in stock where that is kept track of. Each opens its form over the task, with that home already chosen.
 
 #GiveWorkAndSeeItDone @tasks
 
@@ -124,7 +124,7 @@ A project is a company, a crew, a client or a site: people, their tasks, and the
 
 Every date on your intents and your tasks, in one calendar. Nothing is written to make it: it is read from what is there.
 
-- See a month, a week or a day, and what is to come, what is over, or all of it.
+- See the week, which it opens on, a month or a day, and what is to come, what is over, or all of it.
 - An intent stands from its first date to its last, and at its hour where it has one.
 - The events of a calendar you connected stand among the rest. Add, change or remove one here, and it is changed there at once.
 - Show only your tasks, or show the days you wrote something as well.
@@ -230,13 +230,14 @@ Reference @PayPalInvoice where a part of a path is about money. When somebody fi
 
 ## Report what the homes you look after need
 
-Reports has a tab for each of the five things there are to report. Each report is an intent that names its home, so it can be found, read and answered like any other.
+Reports has a tab for each of the five things there are to report. Each report is an intent that names its home, so it can be found, read and answered like any other. It is pending until it is done, and each tab says how many are.
 
 - Request Fix: say what is broken in a home, or could be better there. It becomes a task of whoever takes care of that home.
 - Order Supply: say what a home runs short of, and when it is to come.
 - Log Expense: say what you paid for a home, with the receipt. Once it is approved, a payroll pays it back.
 - Inventory: an administrator sets what a home should have. Whoever looks after that home checks whether it is there.
 - Payroll: what people are paid, period by period. Whoever runs the project manages it, and everyone else sees what is theirs.
-- The first three are in every cleaning task too, with its home already chosen.
+- A new one is written in a window. The first four open over every cleaning task too, with its home already chosen.
+- Open one of yours to see who has it, what was said about it, and when it was done.
 
 #ReportWhatYourHomesNeed @Reports

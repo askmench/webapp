@@ -2,7 +2,7 @@
 
 Every date on your intents and your tasks, in one calendar. Nothing is written to make it: it is read from what is there.
 
-- See a month, a week or a day, and what is to come, what is over, or all of it.
+- See the week, which it opens on, a month or a day, and what is to come, what is over, or all of it.
 - An intent stands from its first date to its last, and at its hour where it has one.
 - The events of a calendar you connected stand among the rest. Add, change or remove one here, and it is changed there at once.
 - Show only your tasks, or show the days you wrote something as well.
