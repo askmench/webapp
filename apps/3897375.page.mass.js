@@ -28,13 +28,13 @@
     const list = massTasks(), count = list.length;
     massGroups();
     if (!count) { m.panel = ''; m.found = null; bar.hidden = true; bar.innerHTML = ''; return; }
-    const shelf = tk.view === 'archived', off = m.busy ? ' disabled' : '';
+    const shelf = tk.view === 'archived', off = m.busy ? ' disabled' : '', may = { state: t => t.on, due: t => t.dates, people: t => t.give || t.pick, space: t => t.set, archive: t => t.shelve, unarchive: t => t.shelve };      // (what at least one of them lets its reader change)
     const btn = (key, ic, label) => '<button type="button" class="tmb" data-tmass="' + key + '"' + (['state', 'due', 'people', 'space'].includes(key) ? ' aria-haspopup="dialog" aria-expanded="' + (m.panel === key) + '"' : '') + ' aria-label="' + esc(label) + '" title="' + esc(label) + '"' + off + '>' + ic + '<span>' + esc(label) + '</span></button>';
     bar.hidden = false;
     bar.innerHTML = '<div class="tmpanel" data-tmpanel role="dialog"' + (m.panel && !m.busy ? '' : ' hidden') + '></div>'
       + '<div class="tmbar" role="toolbar" aria-label="' + esc(W('TasksSelected')) + '">'
       + '<b class="tmn" aria-live="polite">' + (m.busy ? esc(m.busy) : count === 1 ? Hx('Say1Selected32kp', "1 selected") : Hx('SaySelected4dip', "{} selected", n(count))) + '</b>'
-      + menuChoices('TasksSelected').filter(x => x.key === 'unarchive' ? shelf : x.key === 'archive' ? !shelf : true).map(x => btn(x.key, coverIcon(x.cover, 'circle-info'), x.name)).join('')
+      + menuChoices('TasksSelected').filter(x => list.some(may[x.key]) && (x.key === 'unarchive' ? shelf : x.key === 'archive' ? !shelf : true)).map(x => btn(x.key, coverIcon(x.cover, 'circle-info'), x.name)).join('')
       + '<button type="button" class="tmb tmall" data-tmassall' + off + '>' + Hx('SaySelectAll', "Select all") + '</button>'
       + '<button type="button" class="tmb tmx" data-tmassclear aria-label="' + Hx('SayClearTheSelection', "Clear the selection") + '" title="' + Hx('SayClearTheSelection', "Clear the selection") + '"' + off + '>' + (icon('times') || '×') + '</button></div>';
     if (m.panel && !m.busy) massPanel();

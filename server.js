@@ -1164,13 +1164,13 @@ const api = {
   async source(site, tag, me) {
     if (!me) return null;
     const [p] = await mench.intents(q, { named: tag }, 'id, hashtag, body, creator');
-    if (!p || (Number(p.creator) !== me.id && !rights.may(me, 'MayChangeIntents') && !(await tasks.adminOf(me, p)))) return null;      // its author, whoever may change any, or (a task) a member it names with _@: its admins
+    if (!p || (Number(p.creator) !== me.id && !rights.may(me, 'MayChangeIntents') && !(await tasks.adminOf(me, p)))) return null;      // its author, whoever may change any, or (a task) whoever runs its space
     const text = await bodyFor(p, me);
     if (text === null) return null;                                                // limited, and not this reader's to open: whoever may change any intent changes no limited one that is not theirs
     return { id: Number(p.id), hashtag: p.hashtag, text: named(text, { ...await lookup([text]), was: null }).replace(/^\n+/, '') };
   },
   // The same text for whoever may read the intent. Not an answer to any request: the task engine asks, after it has settled
-  // what this member may change of a task (their own _@ line on one nobody has taken, a date on one given to them).
+  // what this member may change of a task (their own line on one nobody has taken, when one given to them is due).
   async sourceRead(site, tag, me) {
     if (!me) return null;
     const [p] = await mench.intents(q, { named: tag, given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.body, p.creator, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', ':me')} AS granted`);
@@ -2273,7 +2273,7 @@ Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hidde
 const linkValues = require('./linkvalues')({ pool, q, pub, Refuse: pub.Refuse, GRANT, TITLE_PLAIN: pub.TITLE_PLAIN, named, lookup, read: (rows, me) => readFor(rows, me),
   source: (...a) => api.source(...a), owns: changesEntity, adminOf: (me, p) => tasks.adminOf(me, p), log: line => console.log('[mass edit links] ' + line) });
 // The fields of an intent (fieldlines.js): what each of its lines holds, and the change of one where it stands, as an edit of the intent
-const fields = fieldLines({ q, pub, made, idsOf: born.idsOf, source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), runs: (me, p) => tasks.runs(me, p), opened: (rows, me) => mayOpen(rows, me), models: async () => new Set((await api.aiSets()).flatMap(x => x.ids.map(Number))),
+const fields = fieldLines({ q, pub, made, idsOf: born.idsOf, source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), runs: (me, p) => tasks.runs(me, p), leads: (me, ids) => { const { runs } = spaces.stand(spaces.held(), me.id); return ids.some(id => runs.has(id)); }, opened: (rows, me) => mayOpen(rows, me), models: async () => new Set((await api.aiSets()).flatMap(x => x.ids.map(Number))),
   write: async (site, me, body, how) => { if (!mayField(me.id)) throw manyChanges(); return writeIntent(site, me, body, how); },
   again: async id => { const [c] = await present(await mench.intents(q, { id, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open`)); return c ? { now: { title: c.title, text: c.text, known: c.known, edits: c.edits } } : {}; } });
 const merging = require('./merge')({ pool, q, pub, Refuse: pub.Refuse, born, ENTITY: ID.ENTITY, VOID: pub.VOID,
@@ -3202,7 +3202,7 @@ const DOORS = new Map(Object.entries({
     // tasks, loops and what the server does by itself
     tasks: (site, me, body) => tasks.create(site, me, body), 'tasks/state': (site, me, body) => tasks.setState(site, me, body), 'tasks/answer': (site, me, body) => tasks.answer(site, me, body), 'tasks/comment': (site, me, body) => tasks.comment(site, me, body),
     'tasks/edit': (site, me, body) => tasks.edit(site, me, body), 'tasks/assign': (site, me, body) => tasks.assign(site, me, body), 'tasks/archive': (site, me, body) => tasks.archive(site, me, body), 'tasks/duplicate': (site, me, body) => tasks.duplicate(site, me, body),
-    'tasks/time': (site, me, body) => (body.remove ? tasks.removeTime(site, me, { entry: body.remove, confirm: body.confirm }) : tasks.addTime(site, me, body)),
+    'tasks/time': (site, me, body) => tasks[body.remove ? 'removeTime' : body.entry ? 'changeTime' : 'addTime'](site, me, body.remove ? { ...body, entry: body.remove } : body),
     'loops/run': (site, me, body) => loopNow(me, body), 'loops/pause': (site, me, body) => loopPause(site, me, body), 'loops/notebook': (site, me, body) => loopNotebook(site, me, body),
     // AI models, on the member's own connection
     'ai/connect': (site, me, body) => ai.connect(site, me, body), 'ai/model': (site, me, body) => ai.setModel(site, me, body), 'ai/disconnect': (site, me, body) => ai.disconnect(site, me, body), 'ai/share': (site, me, body) => ai.share(site, me, body),
@@ -3362,7 +3362,7 @@ const READS = new Map(Object.entries({
     formsettings: () => formSettings(), writemenu: () => writeMenu(),
     readers: async (site, me, arg, rest) => { const r = await readers.to(rest.join('/'), me);      // who reads a reply to this intent, and which AI answers it: its window says both before it is published
       return { ok: true, lines: r.lines, names: r.names, n: r.n, stop: r.stop, ai: r.id ? (await ai.whoHears(me, r.id).catch(e => { console.error('[ai] who hears a reply was not read: ' + quiet(e)); return null; })) || undefined : undefined }; },
-    tasks: (site, me, arg, rest) => rest[0] ? tasks.one(site, me, decodeURIComponent(rest[0])) : tasks.list(site, me),
+    tasks: (site, me, arg, rest) => rest[0] ? tasks[rest[1] === 'history' ? 'history' : 'one'](site, me, decodeURIComponent(rest[0])) : tasks.list(site, me),
     'tasks/checkoutsetup': (site, me, arg) => arg('listing') ? listingCustom(site, me, arg('listing')) : checkoutSetup(me),      // every Genie listing and its cleaning fields (apps/7691979.checkout.js)
     // AI models
     allmodels: (site, me) => models.index(me), 'ai/shares': (site, me, arg) => toldAnyhow(ai.shares(me, arg('app'))), 'ai/models': (site, me, arg) => toldAnyhow(ai.models(me, arg('app'))), 'ai/usage': (site, me, arg) => usageOf(me, some(arg, 'range', 'from', 'to', 'tz')),

@@ -20,10 +20,16 @@ test('nobody else is touched', () => {
   for (const t of ['Clean\n@todo\n_@Cleo', 'Clean\n_@ShervinJr', 'Clean\n_@Shervin.guesty', 'Clean\n_@421', 'Clean\n;@Shervin', 'mail_@Shervin', 'Nothing here'])
     assert.strictEqual(given.own(t, me), t);
 });
+test('a new task is given to everybody it names as an admin, whatever was typed; one that is changed keeps its lines', () => {
+  assert.strictEqual(given.own('Clean\n@todo\n_@Cleo\n_@42 and _@Ana', { ...me, fresh: true }), 'Clean\n@todo\n+@Cleo\n+@42 and +@Ana');
+  assert.strictEqual(given.own('Clean\n@todo\n_@Cleo', { ...me, fresh: true, mark: '$@' }), 'Clean\n@todo\n$@Cleo');
+  assert.strictEqual(given.own('Books\n_@Cleo', { ...me, task: false, fresh: true }), 'Books\n_@Cleo', 'an intent that is no task goes on being run by whom it names');
+  assert.strictEqual(given.own('mail_@Shervin a_@b', { ...me, fresh: true }), 'mail_@Shervin a_@b');
+});
 test('both marks give a task', () => assert.deepStrictEqual(given.TYPES(), [3453361, 7545]));
-test('Tasks asks who runs an intent (_@ alone) in two places only; everywhere else it asks who has the task', () => {
+test('Tasks asks who runs an intent (_@ alone) in one place only, of what is no task; everywhere else it asks who has the task', () => {
   const lines = fs.readFileSync(path.join(__dirname, 'apps', '3897375.js'), 'utf8').split('\n').filter(l => /\bGRANT\b/.test(l.replace(/\/\/.*$/, '')));
-  assert.deepStrictEqual(lines.map(l => /^const .*\} = ID;/.test(l) ? 'its number' : /admins: by\(\[GRANT\]\)/.test(l) ? 'its admins' : /intent_in: intent\.id, type: GRANT, entity_in: me\.id/.test(l) ? 'may this member change it' : l.trim().slice(0, 120)),
-    ['its number', 'its admins', 'may this member change it'], 'a new line that reads _@ alone leaves out the tasks given with +@: ask given.TYPES()');
+  assert.deepStrictEqual(lines.map(l => /^const .*\} = ID;/.test(l) ? 'its number' : /return any && .*intent_in: intent\.id, type: GRANT, entity_in: me\.id/.test(l) ? 'may this member change what is no task' : l.trim().slice(0, 120)),
+    ['its number', 'may this member change what is no task'], 'a new line that reads _@ alone leaves out the tasks given with +@: ask given.TYPES()');
 });
 console.log(passed + ' who an intent is given to tests passed');

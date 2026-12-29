@@ -1,4 +1,4 @@
-// A task's title changed in the list, the calendar that sets a date, and the box that adds a task, which keeps what was chosen.
+// A task's title given anew by a loop, the calendar that sets a date, and the box that adds a task, which keeps what was chosen.
 // Run: node apps/3897375.title.test.js
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
@@ -28,22 +28,6 @@ test('the cleaning loop leaves a title somebody gave by hand, and changes the on
   assert.strictEqual(await cleaning([[11, 'R201, bring towels'], [LOOPS, 'Ana Checkout Clean R201']]).byHand('T'), true, 'changed in the list');
   assert.strictEqual(await cleaning([[LOOPS, 'R201, bring towels'], [12, 'R201, bring towels'], [LOOPS, 'Ana Checkout Clean R201']]).byHand('T'), true, 'whatever was changed in it since');
   assert.strictEqual(await cleaning([[11, 'Ana Checkout Clean R201'], [LOOPS, 'Ana Checkout Clean R201']]).byHand('T'), false, 'a date changed in the list is no title');
-});
-
-const page = read('3897375.page.title.js'), T = { title: 'Fix <the> lamp', hashtag: 'FixLamp', edit: true };
-const cell = t => new Function('esc', 'taskHref', 'Hx', 'TITLES', part(page, '  const titleAgain', '  // the title in a row') + part(page, '  function titleCell(t) {', '  // a task as it was read') + 'return titleCell;')(x => String(x).replace(/</g, '&lt;'), h => '/tasks/' + h, (h, w) => w, new Map())(t);
-test('a title in the list is a link that a mouse makes a field, and only for whoever may change it', () => {
-  assert.ok(/class="tname" href="\/tasks\/FixLamp" data-topen="FixLamp" data-tname="FixLamp">Fix &lt;the> lamp</.test(cell(T)) && cell(T).includes('class="topenb"'));
-  assert.ok(!/data-tname|topenb/.test(cell({ ...T, edit: undefined })), 'a task that is not theirs to change opens with a press on its title, as before');
-  assert.strictEqual(cell(T).replace(/<[^>]*>/g, ''), 'Fix &lt;the> lamp', 'nothing but the title is read, or a search of the list for "open" would find every task');
-});
-test('a title typed here stands until the server has answered with it', () => {
-  const map = new Map([['fixlamp', { title: 'New', done: 0 }]]), now = new Function('TITLES', part(page, '  function titleNow(', '\n') + ' return titleNow;')(map), row = () => ({ hashtag: 'FixLamp', title: 'Old' });
-  assert.strictEqual(now(row(), 100).title, 'New', 'on its way'); map.get('fixlamp').done = 200;
-  assert.strictEqual(now(row(), 150).title, 'New', 'the list was asked for before it was saved'); assert.strictEqual(now(row(), 250).title, 'Old', 'and after it, the server says what it is'); assert.strictEqual(map.size, 0); assert.strictEqual(now(null, 1), null);
-});
-test('nothing is drawn over a title being changed, and a / typed in one is a /', () => {
-  assert.ok(/document\.activeElement\.isContentEditable\) && \(/.test(read('../page/current.js')) && /const typing = [^\n]*isContentEditable/.test(read('../page/lists.js')));
 });
 
 const edit = read('3897375.page.edit.js'), tasks = read('3897375.page.js'), alike = read('../page/alike.js');

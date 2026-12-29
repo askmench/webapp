@@ -19,7 +19,7 @@
       if (what === 'edit') return composer({ edit: tag });
       if (what === 'copyHashtag') return copyText('#' + tag);
       if (what === 'pin' || what === 'unpin') return pinDo(what, { intent: tag });
-      if (what === 'take' || what === 'leave') return taskGive(tag, what);
+      if (what === 'leave') return taskLeave(tag);
       if (['space', 'people', 'due'].includes(what)) {            // a field with nothing in it is not shown on the row: it shows while it is being set
         const cell = document.querySelector('.trow[data-task="' + CSS.escape(tag) + '"] [data-tfield="' + what + '"]');
         if (!cell) return toast(Tx('SayOnlyThePeopleThisTaskIsGivenToItsCreatorAndW45wb', "Only the people this {task} is given to, its creator and whoever runs its {space} change it"));
@@ -37,7 +37,7 @@
     if (rb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === rb) return taskMenuClose();
       const t = taskOf(rb.dataset.trowmenu); if (!t) return;
       // the entries are the ledger's (@TaskMenu, menus.js), in the order of its followers; which of them this task offers is said here
-      const pin = pinCan({ intent: t.hashtag }), can = { edit: t.edit, duplicate: true, pin: pin === 'pin', unpin: pin === 'unpin', copyHashtag: true, leave: t.forMe, space: t.set, people: t.give, due: t.set, unarchive: t.shelve && t.archived, archive: t.shelve && !t.archived, delete: t.mine || given('MayRemoveIntents') }, had = { space: t.space, due: t.due };
+      const pin = pinCan({ intent: t.hashtag }), can = { edit: t.edit, duplicate: true, pin: pin === 'pin', unpin: pin === 'unpin', copyHashtag: true, leave: t.forMe, space: t.set, people: t.give, due: t.dates, unarchive: t.shelve && t.archived, archive: t.shelve && !t.archived, delete: t.mine || given('MayRemoveIntents') }, had = { space: t.space, due: t.due };
       return dotsMenu(rb, menuChoices('TaskMenu').filter(x => can[x.key]).map(x => [x.key, coverIcon(x.cover, 'circle-info'), x.key in had ? (had[x.key] ? Tx('SayChange963h', "Change {}", x.name.toLowerCase()) : Tx('SaySet3cs3', "Set {}", x.name.toLowerCase())) : x.name, x.key === 'delete'])); }
   }, true);
   function taskMenuClose(back) { if (!tk.menu) return; tk.menu.menu.remove(); tk.menu.btn.setAttribute('aria-expanded', 'false'); if (back && tk.menu.btn.isConnected) tk.menu.btn.focus(); tk.menu = null; }
@@ -47,7 +47,7 @@
     menu.className = 'ddmenu tsmenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', W('TaskStatus'));
     // Working starts their clock and every other state stops it: the menu says which it would do
     const t = taskOf(btn.dataset.tstate), early = t && t.start && Date.parse(t.start.replace(' ', 'T')) > Date.now() ? dueLabel(t.start).toLowerCase() : '';
-    const note = s => btn.dataset.tin ? '' : s === 'Working' ? (mine ? Tx('SayYourClockIsRunning5711', "your clock is running") : early ? Tx('SayStartsYourClockThoughItIsToStartAfter8dwi', "starts your clock, though it is to start after {}", early) : Tx('SayStartsYourClock1ug6', "starts your clock")) : mine || now === 'Working' ? Tx('SayStopsTheClock7ui6', "stops the clock") : '';      // a step's status keeps no clock
+    const note = s => s === 'Working' ? (mine ? Tx('SayYourClockIsRunning5711', "your clock is running") : early ? Tx('SayStartsYourClockThoughItIsToStartAfter8dwi', "starts your clock, though it is to start after {}", early) : Tx('SayStartsYourClock1ug6', "starts your clock")) : mine || now === 'Working' ? Tx('SayStopsTheClock7ui6', "stops the clock") : '';
     menu.innerHTML = menuPairs('TaskStatus').map(([s, name]) => '<button type="button" class="s-' + s.toLowerCase() + '" role="menuitemradio" aria-checked="' + (s === now) + '" data-tset="' + s + '">' + stateIcon(s) + '<span>' + name + (note(s) && (s !== now || s === 'Working') ? '<small>' + esc(note(s)) + '</small>' : '') + '</span>' + (s === now ? icon('check') : '') + '</button>').join('');
     (btn.closest('dialog') || document.body).appendChild(menu);
     const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;

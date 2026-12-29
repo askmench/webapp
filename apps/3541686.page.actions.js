@@ -5,13 +5,16 @@
   const actEntry = kind => menuChoices('ActionsThatCount').find(e => e.key === kind) || menuChoices('ActionsOnlyShown').find(e => e.key === kind) || {};
   const actIcon = kind => coverIcon(actEntry(kind).cover, 'circle');
   const actWho = u => '<b>' + esc(u ? u.name || u.handle : Tx('SaySomeone', "Someone")) + '</b>', actTitle = c => !c ? '' : c.closed || !c.title ? '#' + esc(c.hashtag) : esc(shortOf(c.title, 60).text);      // (its first words: the whole of it is a press away)
+  // a task whose last member stepped off it, or was taken off, and who has it since
+  const offSays = (x, by, to) => (x.off === 'self' ? Hx('SaySteppedOffATask5gqy', "{} stepped off {a task}", by) : x.off === 'you' ? Hx('SayTookYouOffATask0ebf', "{} took you off {a task}", by) : Hx('SayTookOffATask7gdi', "{} took {} off {a task}", by, to)) + '. '
+    + (x.taken ? x.taken.handle === ME.handle ? Hx('SayYouHaveItNow', "You have it now") : Hx('SayHasItNow4ih5', "{} has it now", actWho(x.taken)) : x.now ? Hx('SayItIsNow6zav', "It is {} now", '<b>' + esc(x.now) + '</b>') : Hx('SayNobodyHasItNow', "Nobody has it now"));
   // what an action says, as HTML with no link in it: the sentence, and of what
   function actSays(x) {
     const by = actWho(x.by), to = actWho(x.to), ws = x.ws ? actWho(x.ws) : '', yours = x.yours ? '<i>' + actTitle(x.yours) + '</i>' : '', mine = !!x.mine, of = x.intent ? actTitle(x.intent) : '';
     const day = x.day ? '<b>' + esc(dueLabel(x.day)) + '</b>' : '', state = '<b>' + esc(x.state || '') + '</b>', whom = x.whom ? actWho(x.whom) : '', itself = x.whom && x.by && x.whom.handle === x.by.handle, admin = x.role === 'admin';
     const said = {
       task: () => [mine ? Hx('SayYouGaveATask1l3u', "You gave {} {a task}", to) : Hx('SayGaveYouATask9cjh', "{} gave you {a task}", by), of],
-      free: () => [x.taken && x.by && x.taken.handle === x.by.handle ? Hx('SayAddedATaskAndTookIt8gfe', "{} added {a task} and took it", by) : x.taken && x.taken.handle === ME.handle ? Hx('SayAddedATaskAndYouTookIt1gey', "{} added {a task}, and you took it", by) : x.taken ? Hx('SayAddedATaskAndTookIt4331', "{} added {a task}, and {} took it", by, actWho(x.taken)) : x.now ? Hx('SayAddedATaskItIsNow266u', "{} added {a task}. It is {} now", by, '<b>' + esc(x.now) + '</b>') : Hx('SayAddedATaskNobodyHasYet6sge', "{} added {a task} nobody has yet", by), of],
+      free: () => [x.off ? offSays(x, by, to) : x.taken && x.by && x.taken.handle === x.by.handle ? Hx('SayAddedATaskAndTookIt8gfe', "{} added {a task} and took it", by) : x.taken && x.taken.handle === ME.handle ? Hx('SayAddedATaskAndYouTookIt1gey', "{} added {a task}, and you took it", by) : x.taken ? Hx('SayAddedATaskAndTookIt4331', "{} added {a task}, and {} took it", by, actWho(x.taken)) : x.now ? Hx('SayAddedATaskItIsNow266u', "{} added {a task}. It is {} now", by, '<b>' + esc(x.now) + '</b>') : Hx('SayAddedATaskNobodyHasYet6sge', "{} added {a task} nobody has yet", by), of],
       sign: () => [mine ? Hx('SayYouAskedToSign09yz', "You asked {} to sign", to) : Hx('SayAsksYouToSign86ts', "{} asks you to sign", by), of],
       mention: () => [mine ? Hx('SayYouMentioned99yi', "You mentioned {}", to) : Hx('SayMentionedYou9hpm', "{} mentioned you", by), of],
       reply: () => [mine ? Hx('SayYouAnswered9wwm', "You answered {}", yours || to) : Hx('SayAnswered2639', "{} answered {}", by, yours || Hx('SayYou8pmq', "you")), of],

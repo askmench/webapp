@@ -236,5 +236,5 @@
   let live = 0;                                             // the timer of a page that reads itself again; stopped on every navigation
   /* What an app's page asks of the page around it, said by the app as its code comes (page/bring.js), since the shared code names no app's own: `beats`, what a page that reads itself again (live) does each time,
      and at once when it is looked at again; `leaving`, what is done as a page is left or drawn again; `holds`, whether something of the app is in hand now (a menu that is open), so the page is not drawn again under it;
-     `backs`, what is closed by the way back */
-  const beats = new Map(), leaving = [], holds = [], backs = [], beat = () => { const again = beats.get(route()[0]); if (again) again(); };
+     `backs`, what is closed by the way back; `overs`, what is read again, as soon as something on Mench changed, of a window that stands over the page */
+  const beats = new Map(), leaving = [], holds = [], backs = [], overs = [], beat = () => { const again = beats.get(route()[0]); if (again) again(); };

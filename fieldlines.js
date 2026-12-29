@@ -20,8 +20,8 @@
      one <handle> <name>  a choice, and the setting it answers      } said to whoever may change the intent, and to nobody else: to everybody else they
      on                   a switch                                  } are the references they are
 
-   Who changes one: whoever the Editor lets change the intent (`source` hands its words to nobody else), and whoever the intent itself names as its admin, with _@, be it a task or not
-   (`runs`). The words are read, the one line is written anew, and the whole goes through the one way every intent is written (`write`), so whatever holds for an edit holds here. It touches the link
+   Who changes one: whoever the Editor lets change the intent (`source` hands its words to nobody else), and whoever the intent itself names as its admin, with _@ (`runs`). A task is
+   changed by its creator and by whoever runs its space, however it names the people it is given to (apps/3897375.js). The words are read, the one line is written anew, and the whole goes through the one way every intent is written (`write`), so whatever holds for an edit holds here. It touches the link
    of that line and no other (`only`, publish.js): an old intent whose words and links differ keeps both as they are. What a connection keeps is not changed here: the next reading of its app would put it back. Nor is what an AI model answered: what it took stands in
    it, and a member's total is the sum of that. */
 const mench = require('./ledger'), { may, mayAll } = require('./rights');
@@ -34,7 +34,7 @@ const KIND = { [ID.DATA_TEXT]: 'text', [ID.DATA_DECIMAL]: 'decimal', [ID.DATA_PE
 const MONEY = 'money';                                       // an amount in the currency its intent names (@UnitMoney)
 
 /** @typedef {{ kind: string, unit?: string, hour?: boolean, of?: number, code?: string }} Field   `of`: the setting a choice answers; `code`: the three letters of a currency
-    @typedef {{ of: Map<number, Field>, names: Map<number, string>, print: number, loops: number }} Fields   every field there is, by its number; the handle and the name of each setting a choice answers; the field a connection keeps its record by; and @Loops */
+    @typedef {{ of: Map<number, Field>, names: Map<number, string>, print: number, loops: number, todo: number }} Fields   every field there is, by its number; the handle and the name of each setting a choice answers; the field a connection keeps its record by; @Loops; and @ToDo */
 
 /** What the number of a field counts, by what it stands under (@NumberUnits): 'min' for minutes, the three letters of a currency, or MONEY
     @param {Mench.Query} q @returns {Promise<Map<number, string>>} */
@@ -82,10 +82,10 @@ const without = (rows, at) => [...rows.slice(0, at), ...rows.slice(at + 1)].join
 
 /** @param {{ q: Mench.Query, pub: any, made: (what: string, make: () => Promise<any>) => Promise<any>, idsOf: (q: Mench.Query, handles: string[]) => Promise<Record<string, number>>, source: (site: any, tag: string, me: any) => Promise<{ id: number, hashtag: string, text: string } | null>,
       read: (site: any, tag: string, me: any) => Promise<{ id: number, hashtag: string, text: string } | null>, write: (site: any, me: any, body: { text: string, edit: string }, how: { settled: boolean, only: number[] }) => Promise<any>, again: (id: number) => Promise<any>,
-      runs: (me: any, intent: any) => Promise<boolean>, opened: (rows: any[], me: any) => Promise<Set<string>>, models: () => Promise<Set<number>> }} x
+      runs: (me: any, intent: any) => Promise<boolean>, leads: (me: any, ids: number[]) => boolean, opened: (rows: any[], me: any) => Promise<Set<string>>, models: () => Promise<Set<number>> }} x
       source, read: the words of an intent, for whoever may edit it and for whoever may read it; write: an edit, `settled` where who may make it was settled here, `only` the entities its line speaks of; again: how the intent stands now, for its reader;
-      runs: whether a member's intent names somebody as its admin; opened: which of these limited intents a member reads by their own right; models: the AI models, by their numbers */
-module.exports = ({ q, pub, made, idsOf, source, read, write, again, runs, opened, models }) => {
+      runs: whether somebody runs an intent: one that names them as its admin, or a task of a space they run; leads: whether they run one of these entities; opened: which of these limited intents a member reads by their own right; models: the AI models, by their numbers */
+module.exports = ({ q, pub, made, idsOf, source, read, write, again, runs, leads, opened, models }) => {
   const { Say, Refuse } = pub, PLACED = [INCLUDE, PIN];
   /** @returns {Promise<Fields>} */
   const known = () => made('the fields of an intent', async () => {
@@ -100,19 +100,19 @@ module.exports = ({ q, pub, made, idsOf, source, read, write, again, runs, opene
     for (const o of await under(rest.filter(id => single.has(id)))) if (!of.has(o.id) && !forms.has(o.id)) of.set(o.id, { kind: 'one', of: o.list, code: /^\s*[A-Za-z]{3}\s*$/.test(o.value) ? o.value.trim().toUpperCase() : undefined });
     for (const id of rest) if (!single.has(id) && listed.has(id) && !of.has(id)) of.set(id, { kind: 'on' });
     const asks = [...new Set([...of.values()].map(f => f.of || 0).filter(Boolean))], names = new Map((asks.length ? await mench.entities(q, { id: asks }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []).map(r => [N(r.id), r.handle + ' ' + r.name]));
-    return { of, names, print: at.pmsrecordprint || 0, loops: at.loops || 0 };
+    return { of, names, print: at.pmsrecordprint || 0, loops: at.loops || 0, todo: at.todo || 0 };
   });
 
-  /** Which of these intents their reader may change the fields of: what the Editor lets them change and what names them as its admin, but for what a connection keeps and what an AI model answered
+  /** Which of these intents their reader may change the fields of: what the Editor lets them change, what names them as its admin and the tasks of a space they run, but for what a connection keeps and what an AI model answered
       @param {any} me @param {{ id: any, creator: any }[]} rows @param {(row: any) => any} words the words of one, as this reader is given them @param {Set<string>} limited @returns {Promise<Set<string>>} */
   async function theirs(me, rows, words, limited) {
-    const out = new Set(); if (!me || me.viaKey || !rows.length) return out;
+    const out = new Set(), names = (/** @type {any} */ body, /** @type {string} */ mark, /** @type {number} */ id) => new RegExp(mark + '@' + id + '(?!\\d)').test(body); if (!me || me.viaKey || !rows.length) return out;
     const F = await known(), ais = await models(), has = rows.filter(r => !ais.has(N(r.creator)) && told(F, words(r), true).size && !(F.print && new RegExp('@' + F.print + '(?!\\d)').test(words(r)))), any = may(me, 'MayChangeIntents'), others = has.filter(r => N(r.creator) !== me.id);
     for (const r of has) if (N(r.creator) === me.id) out.add(String(r.id));
     const own = any && others.some(r => limited.has(String(r.id))) ? await opened(others.filter(r => limited.has(String(r.id))), me) : new Set();
     await Promise.all(others.map(async r => {
       const loop = !!F.loops && new RegExp('@' + F.loops + '(?!\\d)').test(words(r));      // (a loop does what it says with the rights of whoever wrote it)
-      if (any && (mayAll(me) || !loop) && (!limited.has(String(r.id)) || own.has(String(r.id))) || !loop && new RegExp('_@' + me.id + '(?!\\d)').test(words(r)) && await runs(me, r).catch(() => false)) out.add(String(r.id));
+      if (any && (mayAll(me) || !loop) && (!limited.has(String(r.id)) || own.has(String(r.id))) || !loop && (names(words(r), '_', me.id) || F.todo && names(words(r), '', F.todo) && leads(me, [...String(words(r)).matchAll(/@(\d+)/g)].map(m => N(m[1])))) && await runs(me, r).catch(() => false)) out.add(String(r.id));
     }));
     return out;
   }

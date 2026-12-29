@@ -6,13 +6,13 @@
 
      who wrote it   nothing is written for that: the intent's first chain says it, and its writer may always do everything with it
      who runs it    _@Name  (Admin Entity): may change it as its writer may. Its writer is never named so
-     who does it    +@Name  (Entity Include): sets its status, checks its steps, tracks time on it, hands it on or steps off it, and
+     who does it    +@Name  (Entity Include): sets its status, goes through its steps, tracks time on it, steps off it, and
                     reads it whatever its limits. Does not rewrite it.
 
-   Until that day _@ said the second and the third at once on a task, so a member who gave a task to themselves was named the
-   admin of their own intent. What a member gives themselves is written +@ now, however the intent is written (own, below, is read
-   by the one function every intent is written through). A task given to somebody else is still written _@ and still makes them
-   its admin, until the whole design is decided. Both are read everywhere.
+   On a task nobody is of the second kind: what the work is and what it pays is said by its writer and by whoever runs its space
+   (rightsOf, apps/3897375.js), and whoever has it does it. So a new task is written with +@ for everybody it is given to, however
+   it was typed (own, below, is read through by the one function every intent is written with). The older ones say it with _@.
+   Both are read everywhere, and give the same.
 
    What Mench is, in full: https://mench.com/about */
 const { GRANT: RUNS, ENTITY_INCLUDE: WORK } = require('./ids');      // Admin Entity, and Entity Include
@@ -23,13 +23,14 @@ const TYPES = () => [RUNS, WORK];
 
 const rx = (/** @type {string} */ s) => String(s).replace(/[^A-Za-z0-9_]/g, c => '\\' + c);
 /** An intent as it is written, with nothing in it that names its own writer as its admin: on a task it says instead that the work
-    is theirs, and anywhere else it says nothing, so a line that says only that goes.
-    @param {string} text @param {{ handle: string, id: number, task: boolean, mark?: string }} who @returns {string} */
-function own(text, { handle, id, task, mark = MARK }) {
+    is theirs, and anywhere else it says nothing, so a line that says only that goes. A task that is new says the same of everybody.
+    @param {string} text @param {{ handle: string, id: number, task: boolean, mark?: string, fresh?: boolean }} who @returns {string} */
+function own(text, { handle, id, task, mark = MARK, fresh = false }) {
+  const work = '$1' + mark.replace(/\$/g, '$$$$'); if (task && fresh) return text.replace(/(^|[^A-Za-z0-9_.])_@(?=[A-Za-z0-9])/gm, work);
   const called = '(?:' + rx(handle) + '|' + Number(id) + ')(?![A-Za-z0-9_]|\\.[A-Za-z0-9])', says = new RegExp('(^|[^A-Za-z0-9_.])_@(' + called + ')', 'gim');
   if (!says.test(text)) return text;
   says.lastIndex = 0;
-  if (task) return text.replace(says, '$1' + mark.replace(/\$/g, '$$$$') + '$2');
+  if (task) return text.replace(says, work + '$2');
   const line = new RegExp('^[ \\t]*_@' + called + '[ \\t]*$', 'i');
   return text.split('\n').filter(l => !line.test(l)).join('\n').replace(says, '$1@$2');
 }

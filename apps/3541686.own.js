@@ -101,9 +101,9 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     for (const r of chats) { const others = r.who.map(N).filter(id => id !== me.id); if (!others.length || (others.length === 1 && (appOf.has(others[0]) || byId.has(others[0])))) continue; const c = talk(others); say(c, r); c.starter = N(r.starter); }
     for (const [app, got] of pairs.byApp) { const c = talk([app]); say(c, { mine: got.mine, theirs: got.theirs, first: got.first, n: got.ids.size }); c.ids = got.ids; }
     for (const r of room) { const c = talk([r.space]); say(c, { [r.by === me.id ? 'mine' : 'theirs']: r.id, first: r.id, n: 1 }); (c.ids || (c.ids = new Set())).add(r.id); if (r.names && r.by !== me.id) c.names = Math.max(c.names || 0, r.id); }
-    // what others did: with whoever did it, and a task nobody has with its space. What was done to the member in a space shows in the space's conversation too, and counts once
+    // what others did: with whoever did it, and a task nobody has with its space (one that is in none, with whoever had it last). What was done to the member in a space shows in the space's conversation too, and counts once
     const shown = x => lv.counts.has(x.kind) || lv.shows.has(x.kind);
-    for (const x of did) { if (!shown(x) || away.has(x.by)) continue; const own = x.kind === 'free' ? x.about : appOf.get(x.by) || x.by; if (!own || own === me.id) continue;
+    for (const x of did) { if (!shown(x) || away.has(x.by)) continue; const own = x.kind === 'free' && x.about || appOf.get(x.by) || x.by; if (!own || own === me.id) continue;
       talk([own]).acts.push(x); if (['placed', 'left', 'asks'].includes(x.kind) && byId.has(x.about)) talk([x.about]).acts.push({ ...x, also: true }); }
     // what waits for the member's word at an AI model: a change it proposed, an answer that broke off, a question whose price they have not said yes to
     for (const x of asks) { const c = x.by ? talk([appOf.get(x.by) || x.by]) : [...talks.values()].find(c => c.kind === 'ai' && c.ids && c.ids.has(x.id)); if (c && c.kind === 'ai') c.asks.push(x); }

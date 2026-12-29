@@ -36,7 +36,7 @@
       // the mark as it is, so a page asks for its menus again when one of them changed and at no other time.
       const named = !!p.l && p.l !== LEDGER.mark;
       if (!pulseSeen) { pulseSeen = p.v; if (!named) return; stale = true; }
-      else if (p.v !== pulseSeen) { pulseSeen = p.v; stale = true; }
+      else if (p.v !== pulseSeen) { pulseSeen = p.v; stale = true; if (!pressed) for (const f of overs) f(); }
       else if (named || (did && route()[0] === 'messages')) stale = true;      // (what they read or marked as done on another device, the list of Messages says here too)
       if (!stale || pressed || window.getSelection().toString() || holds.some(f => f() === 'over')) return;     // nothing new, or someone is busy, or the page is out of sight under a walk: the next beat tries again
       const [name, arg] = route(), mine = turn;

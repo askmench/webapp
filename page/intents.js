@@ -188,6 +188,14 @@
     const head = document.querySelector('.head'), least = head ? head.offsetHeight + 8 : 8, to = up < least && !shut ? least : up;      // what was pressed stays where it was; closed from far below its top, its line comes into view
     window.scrollBy(0, now.getBoundingClientRect().top - to); if (!e.detail) now.querySelector('[data-embt]').focus({ preventScroll: true });
   }, true);
+  // The web addresses in a line that was made safe for HTML, each a link that opens in a new tab. What ends a sentence, and a bracket that closes one opened before the address, is not of it
+  function webIn(html) {
+    return html.replace(/(^|[\s([{“‘]|&quot;|&#39;)((?:https?:\/\/|www\.(?=[a-z0-9-]+\.[a-z]))[^\s<]+)/gi, (all, lead, said) => {
+      let url = said, more = ''; const cut = k => { more = url.slice(-k) + more; url = url.slice(0, -k); };
+      for (let m; (m = /(?:&quot;|&#39;|[.,;:!?”’…])$/.exec(url)) || ((m = /[)\]}]$/.exec(url)) && url.split(m[0]).length > url.split({ ')': '(', ']': '[', '}': '{' }[m[0]]).length);) cut(m[0].length);
+      const shown = url.replace(/^https?:\/\//i, ''); return lead + '<a class="web" href="' + (/^www\./i.test(url) ? 'https://' : '') + url + '" rel="noopener nofollow" target="_blank">' + (shown.length > 48 ? shown.slice(0, 47) + '…' : shown) + '</a>' + more;
+    });
+  }
   // An intent's text, with every reference shown exactly as it is written: its mark, its @ or #, and its name, as one link
   // (a pointer resting on it shows that entity or intent). A line that references a photo or video is that photo or video,
   // in its place, with its caption; lines of them one after another (blank lines aside) stand together as one group.
@@ -215,7 +223,7 @@
       if (E && !minimal && E.p.more && embAlone(t, E) && !E.map.has(embName(t))) continue;
       const fm = real && /^@([A-Za-z0-9]{1,80})(?:[ \t]+(\S.*))?$/.exec(t), F = fm && fieldOf(real, fm[1]);
       if (F) { const k = low(fm[1]), nth = nths.get(k) || 0; nths.set(k, nth + 1); const said = fieldLine(refsIn('@' + esc(fm[1]), real), F, fm[1], fm[2] || '', nth, edits, row); if (said) { out.push(said); continue; } }
-      const drawn = refsIn(esc(line), real, minimal ? '' : at).replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (all, lead, url) => lead + '<a href="' + url + '" rel="noopener nofollow" target="_blank">' + url.replace(/^https?:\/\//, '').slice(0, 48) + '</a>');
+      const drawn = webIn(refsIn(esc(line), real, minimal ? '' : at));
       const inside = E && !minimal ? embedsIn(line, real, E, embedded) : [];
       if (inside.length) {                                 // the intents it references, each under it; a line that is one of them alone is that intent's top line
         const alone = inside.length === 1 && new RegExp('^#' + inside[0].hashtag + '(?![A-Za-z0-9])', 'i').test(t);
@@ -628,13 +636,14 @@
   function toast(text, href, label) {
     document.querySelectorAll('.toast').forEach(x => { clearTimeout(x._t); x.remove(); });
     const t = document.createElement('div'); t.className = 'toast' + (href ? ' way' : ''); t.setAttribute('role', 'status');
-    if (!href) { t.textContent = text; document.body.appendChild(t); t._t = setTimeout(() => t.remove(), 2600); return; }
+    const show = () => { document.body.appendChild(t); if (t.showPopover && document.querySelector('dialog[open]')) { t.popover = 'manual'; t.showPopover(); } };      // (over a window that is open, and not behind it)
+    if (!href) { t.textContent = text; show(); t._t = setTimeout(() => t.remove(), 2600); return; }
     const does = typeof href === 'function';                  // a press that does something (Undo), where others lead somewhere
     t.innerHTML = '<span class="tick">' + icon('check') + '</span><span class="said"><b></b>' + (does ? '<button type="button" class="linkbtn"></button>' : '<a></a>') + '</span><button type="button" aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button>';
     t.querySelector('b').textContent = text; const a = t.querySelector('.said').lastElementChild; if (does) a.addEventListener('click', () => href()); else a.href = href; a.textContent = label;
     const leave = () => { clearTimeout(t._t); t._t = setTimeout(() => t.remove(), 12000); }, stay = () => clearTimeout(t._t);
     t.addEventListener('mouseenter', stay); t.addEventListener('mouseleave', leave); t.addEventListener('focusin', stay); t.addEventListener('focusout', leave);
     t.addEventListener('click', e => { if (e.target.closest('button, a')) { clearTimeout(t._t); t.remove(); } });
-    document.body.appendChild(t); leave();
+    show(); leave();
   }
 

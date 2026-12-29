@@ -155,15 +155,14 @@
     const st = e.target.closest('[data-tstate]'), item = e.target.closest('.tsmenu [data-tset]');
     if (item && tk.menu) {
       e.preventDefault();
-      const tag = tk.menu.tag, s = item.dataset.tset, was = tk.menu.btn.dataset.now, mine = tk.menu.btn.dataset.mine === '1', inTask = tk.menu.btn.dataset.tin;
+      const tag = tk.menu.tag, s = item.dataset.tset, was = tk.menu.btn.dataset.now, mine = tk.menu.btn.dataset.mine === '1';
       taskMenuClose(true);
-      if (inTask) { if (s !== was) await taskSet({ task: inTask, step: tag, state: s }); return; }      // a step's status, in the task it is in
       if (s !== was || (s === 'Working' && !mine)) await taskSet({ task: tag, state: s });      // Working again, on a task someone else set to it, starts this member's own clock
       return;
     }
     if (st) { e.preventDefault(); return tk.menu && tk.menu.btn === st ? taskMenuClose() : taskMenu(st); }
     if (tk.menu && !e.target.closest('.tsmenu')) taskMenuClose();
-    const op = e.target.closest('[data-topen]'); if (op && op.isContentEditable) return;      // a title being changed (3897375.page.title.js)
+    const op = e.target.closest('[data-topen]');
     // a task opens in its window, over the list. The press ends here: the page's own handling of links would otherwise follow it as well, and add a second step to the way back.
     if (op && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); if (tk.open.toLowerCase() !== op.dataset.topen.toLowerCase()) history.pushState(null, '', taskHref(op.dataset.topen)); return taskOpen(op.dataset.topen); }
     const add = e.target.closest('[data-tnew]');      // (from a day of the calendar, one that is due that day)
@@ -177,7 +176,7 @@
       return taskAddSet({ me: !on }); }
     const tkb = e.target.closest('[data-ttake]'), lvb = e.target.closest('[data-tleave]');
     if (tkb) { e.preventDefault(); if (tkb.dataset.busy) return; tkb.dataset.busy = '1'; return taskGive(tkb.dataset.ttake, 'take'); }
-    if (lvb) { e.preventDefault(); return taskGive(lvb.dataset.tleave, 'leave'); }
+    if (lvb) { e.preventDefault(); return taskLeave(lvb.dataset.tleave); }
     const pv = e.target.closest('[data-tpriv]');
     if (pv) { e.preventDefault(); return taskAddSet({ priv: !taskAddPriv(tk.add.text) }); }
     const nw = e.target.closest('[data-twsnew]');
@@ -186,6 +185,8 @@
     if (ed) { e.preventDefault(); return composer({ edit: ed.dataset.tedit }); }
     const we = e.target.closest('[data-twsedit]');      // a space is an entity: its name and its picture are changed where any entity's are
     if (we) { e.preventDefault(); return act('editEntity', { k: 'entity', entity: we.dataset.twsedit, own: true }); }
+    const ted = e.target.closest('[data-ttimeed], [data-ttimeno]');      // one stretch of time, opened to be put right, or left as it is
+    if (ted) { e.preventDefault(); tk.span = ted.dataset.ttimeed || ''; taskTurn(); const f = document.querySelector('#tdlg [data-ttimefix] input'); if (f) f.focus(); return; }
     const trm = e.target.closest('[data-ttimerm]');
     if (trm) {
       e.preventDefault();
@@ -203,8 +204,7 @@
       if (!text.trim()) { msg.textContent = Tx('SayWriteWhatIsToBeDone', "Write what is to be done"); f.elements.text.focus(); return; }
       if (f.dataset.busy) return;
       f.dataset.busy = '1'; msg.textContent = ''; taskSugClose(); taskPopClose();
-      // what was chosen is written under its words: whoever it is given to with _@, and its writer with +@ (never as the admin of
-      // their own intent)
+      // what was chosen is written under its words (whom it is given to is written with one mark, whichever is typed: given.js)
       const r = await post('/api/tasks', { text: [text, ...tk.add.who.filter(u => !saysHandle(text, u.handle)).map(u => '_@' + u.handle)].join('\n'), mine: taskAddMine(text) && !givesMe(text) || undefined,
         due: tk.add.due || undefined, space: (here || wsMine().find(w => w.handle === tk.add.space) || {}).handle || '', private: taskAddPriv(text) }).catch(() => null);
       delete f.dataset.busy;
@@ -215,38 +215,26 @@
       toast(Tx('SayAdded', "Added"), taskHref(r.hashtag), title.length > 40 ? title.slice(0, 40) + '…' : title);
       return;
     }
-    if (f.matches('[data-tstepadd]')) {                        // a step: a new task under this one, or (#hashtag) an intent or a task there already is
+    // time by hand: a day, and when it began and ended (data-ttimeadd); or both moments of a stretch there is, put right (data-ttimefix), where one that was not touched keeps its seconds
+    if (f.matches('[data-ttimeadd], [data-ttimefix]')) {
       e.preventDefault();
-      const msg = f.querySelector('[data-msg]'), btn = f.querySelector('.btn'), v = f.elements.title.value.trim(), tag = f.dataset.tstepadd, link = /^#([A-Za-z0-9]+)$/.exec(v);
-      if (!v) { msg.textContent = Tx('SaySayWhatTheStepIs', "Say what the {step} is"); return; }
-      btn.disabled = true; msg.textContent = '';
-      const r = await post(link ? '/api/tasks/edit' : '/api/tasks', link ? { task: tag, addStep: link[1] } : { text: v, under: tag }).catch(() => null);
-      btn.disabled = false;
-      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerYourStepIsStillHereT9w6z', "That did not reach the server. Your {step} is still here: try again"); return; }
-      await taskAfter();
-      const again = $('tdlg') && $('tdlg').querySelector('[data-tstepadd] input'); if (again) again.focus();
-      return;
-    }
-    if (f.matches('[data-ttimeadd]')) {                        // time written by hand: a day, and when it began and ended
-      e.preventDefault();
-      const msg = f.querySelector('[data-msg]'), btn = f.querySelector('.btn'), day = f.elements.day.value, from = f.elements.from.value, to = f.elements.to.value;
-      if (!day || !from || !to) { msg.textContent = Tx('SayGiveTheDayAndWhenItBeganAndEnded77ew', "Give the day, and when it began and ended"); return; }
-      const at = v => { const [y, m, d] = day.split('-').map(Number), [h, mi] = v.split(':').map(Number); return new Date(y, m - 1, d, h, mi); }, a = at(from), b = at(to);
+      const fix = f.dataset.ttimefix, was = (f.dataset.was || '').split(' '), msg = f.querySelector('[data-msg]'), btn = f.querySelector('.btn:not([type="button"])'), day = fix ? '' : f.elements.day.value + 'T', [a, b] = ['from', 'to'].map((k, i) => { const v = f.elements[k]; return !v.value ? null : fix && v.value === v.defaultValue ? new Date(was[i]) : new Date(day + v.value); });
+      if (!a || !b || isNaN(a) || isNaN(b)) { msg.textContent = Tx('SayGiveTheDayAndWhenItBeganAndEnded77ew', "Give the day, and when it began and ended"); return; }
       if (!(b > a)) { msg.textContent = Tx('SayItHasToEndAfterItBegan', "It has to end after it began"); return; }
       btn.disabled = true; msg.textContent = '';
-      const r = await post('/api/tasks/time', { task: f.dataset.ttimeadd, start: a.toISOString(), end: b.toISOString() }).catch(() => null);
-      btn.disabled = false;
+      const r = await post('/api/tasks/time', { ...(fix ? { entry: fix } : { task: f.dataset.ttimeadd }), start: a.toISOString(), end: b.toISOString() }).catch(() => null);
+      btn.disabled = false; if (r && r.ok) tk.span = '';
       if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
       return taskAfter();
     }
     if (f.matches('[data-tcomment]')) {
       e.preventDefault();
       const msg = f.querySelector('[data-msg]'), btn = f.querySelector('.btn'), text = f.text.value.trim(), tag = f.dataset.tcomment;
-      if (!text) { msg.textContent = Tx('SayWriteACommentFirst', "Write a comment first"); return; }
+      if (!text) { msg.textContent = Tx('SayWriteAnUpdateFirst', "Write an update first"); return; }
       btn.disabled = true; msg.textContent = '';
       const r = await post('/api/tasks/comment', { task: tag, text }).catch(() => null);
       btn.disabled = false;
-      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerYourCommentIsStillHe2x5q', "That did not reach the server. Your comment is still here: try again"); return; }
+      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerYourUpdateIsStillHer6uwy', "That did not reach the server. Your update is still here: try again"); return; }
       tk.draft.delete(tag.toLowerCase()); f.text.value = '';
       return taskOpen(tag);
     }

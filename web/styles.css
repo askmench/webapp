@@ -119,6 +119,7 @@ button.fv:hover > .ic, button.fv:hover > i { opacity: .9; }
 .picwait .btn { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
 .media.one figcaption a.at { color: var(--blue); margin-right: .3em; }
 .text a:hover { text-decoration: underline; }
+.text a.web { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }      /* an address of the web, which opens in a new tab */
 .text code { font: 400 .9em var(--mono); background: var(--soft); padding: 1px 5px; border-radius: 5px; }
 .media { margin-top: 10px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--soft); }
 .media img, .media video, .media svg { display: block; width: 100%; max-height: 520px; object-fit: cover; }
@@ -182,7 +183,7 @@ button.fv:hover > .ic, button.fv:hover > i { opacity: .9; }
 .prof .nums b { color: var(--ink); }
 .note { padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .sample { background: var(--soft); color: var(--muted); font-size: 13px; padding: 6px 16px; border-bottom: 1px solid var(--line); }
-.toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 22px; width: max-content; max-width: calc(100vw - 24px); font-weight: 500; z-index: 30; }      /* a long one wraps as a card, a short one is the pill it was */
+.toast { position: fixed; inset: auto auto 84px 50%; margin: 0; border: 0; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 22px; width: max-content; max-width: calc(100vw - 24px); font-weight: 500; z-index: 30; }      /* a long one wraps as a card, a short one is the pill it was */
 .tabbar, .mhead { display: none; }
 
 @media (max-width: 960px) { .shell { grid-template-columns: 76px minmax(0, 1fr); } }      /* here the menu is its icons whatever the member keeps: minimized (body.folded), below */
@@ -1643,24 +1644,16 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 .tt .tname { font-weight: 500; }
 .tt a.tname[href]:hover, .tpar a:hover { text-decoration: underline; }
 .trow.fin .tt .tname, .trow.off .tt .tname { color: var(--muted); text-decoration: line-through; }
-/* a title its reader may change: a field while the mouse is on it or the caret is in it, with a frame that moves nothing. Open
-   stands after it where there is a mouse, and what became of a change stands in its place */
-.tline { position: relative; display: inline-flex; align-items: baseline; gap: 10px; min-width: 0; max-width: 100%; }
+/* the title opens the task. The pen beside it, for whoever may change the task, shows while the mouse is on the row; how far its checklist is stands at the far right */
+.tline { display: flex; flex: 1 1 0; align-items: baseline; gap: 6px; min-width: 0; }
 .tname { min-width: 0; overflow-wrap: anywhere; }
-.tname[contenteditable] { min-width: 3em; border-radius: 4px; outline: none; background: var(--bg); box-shadow: 0 0 0 4px var(--bg), 0 0 0 5px color-mix(in srgb, var(--muted) 55%, var(--bg)); cursor: text; white-space: pre-wrap; }
-.tname[contenteditable]:focus { box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px var(--blue); }
-.tt .tname[contenteditable]:focus { color: var(--ink); text-decoration: none; }
-.topenb { display: none; }
-@media (hover: hover) and (pointer: fine) {
-  .topenb { display: inline-block; flex: none; visibility: hidden; padding: 0 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); font-size: 12px; line-height: 20px; }
-  .topenb::before { content: attr(data-say); }
-  .topenb:hover { border-color: var(--muted); }
-  .trow:hover .topenb { visibility: visible; }
-}
-.tline > .tname:focus ~ .topenb, .tline > .tsaid ~ .topenb { visibility: hidden; }
-.tsaid { flex: none; font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; }
-.tline > small.tsaid { position: absolute; right: 0; bottom: 2px; padding-left: 8px; }
-.tsaid.bad { color: var(--red); text-decoration: underline; }
+.tt > .tprog { flex: none; align-self: flex-start; margin-left: auto; line-height: 22px; }
+.tpen { display: inline-grid; place-items: center; flex: none; width: 24px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.tpen svg, .tpen i { width: 13px; height: 13px; font-size: 13px; }
+.tpen:hover { background: var(--hover); color: var(--ink); }
+.trow .tpen { align-self: center; opacity: 0; }
+.trow:hover .tpen, .trow .tpen:focus-visible { opacity: 1; }
+@media (hover: none) { .trow .tpen { display: none; } }
 .tlock, .tprog { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 12px var(--mono); }
 .tlock svg, .tlock i, .tprog svg, .tprog i { width: 12px; height: 12px; font-size: 12px; }
 .tprog.all { color: var(--green); }
@@ -1708,7 +1701,7 @@ time.late, span.late { color: var(--red); font-weight: 500; }
 button:hover > .tfree { color: var(--ink); }
 .p-people [data-tpbody] { max-height: min(60vh, 420px); overflow-y: auto; }
 .tlock { display: block; margin-top: 4px; }
-.tleave { margin-left: 10px; font-size: 13px; }
+.tleave { margin-left: 6px; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; } .tleave:hover { color: var(--ink); }
 .tchip[aria-pressed="true"] { border-color: currentColor; background: var(--hover); font-weight: 600; }
 
 .tstate:not([disabled]):hover { background: color-mix(in srgb, var(--st, var(--muted)) 86%, var(--ink)); }
@@ -1719,8 +1712,8 @@ button:hover > .tfree { color: var(--ink); }
 :is(.tsmenu, .tmws) button[class*="s-"] > :first-child { color: var(--st); }
 /* time: what a task took, and a clock that is running. The dot beats while it runs, in the color of what is being worked on. */
 .ttime { display: inline-flex; align-items: center; gap: 5px; font: 500 12px var(--mono); color: var(--muted); white-space: nowrap; }
-.ttime.live, .tsec h3 span.ttime.live { color: var(--orange); }
-.ttime.live.tmine, .tsec h3 span.ttime.live.tmine { font-weight: 700; }
+.ttime.live { color: var(--orange); }
+.ttime.live.tmine { font-weight: 700; }
 .tdot, .tstate i.tdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: tbeat 1.4s ease-in-out infinite; }
 .tnow > .tdot { background: var(--orange); }
 @keyframes tbeat { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
@@ -1769,23 +1762,39 @@ button:hover > .tfree { color: var(--ink); }
 dialog.sheet .col { display: grid; gap: 10px; margin-top: 18px; }
 dialog.sheet .col .btn { height: auto; padding: 10px 14px; white-space: normal; text-align: center; }
 
-/* a task in its window: its fields, its words, its steps, its comments and its history */
-dialog.wr.tdlg { width: min(760px, calc(100vw - 16px)); }
+/* a task in its window: what is said of it, its words, and its tabs */
+dialog.wr.tdlg { width: min(780px, calc(100vw - 16px)); }
 .tdlg form:not(.tans) { padding: 0; }      /* a window's own forms sit in its body, not in a frame of their own; what a step asks has one */
-.tdlg .wrhead h2 > svg, .tdlg .wrhead h2 > i { flex: none; }
-.tdlg .wrhead h2 .tname:focus-visible { outline: none; }
-.tdlg .wrhead h2 .tname[contenteditable]:focus { overflow: visible; white-space: pre-wrap; }
-.tbody { padding: 6px 20px 22px; }
+.tdlg .wrhead { align-items: flex-start; } .tdlg .wrhead h2 { align-items: flex-start; padding: 6px 0; line-height: 1.35; } .tdlg .wrhead h2 > svg, .tdlg .wrhead h2 > i { flex: none; margin-top: 2px; } .tdlg .wrhead h2 span { white-space: normal; overflow-wrap: anywhere; }      /* the title whole: nothing under it says it again */
+.tdlg .wrhead .tpen { width: 36px; height: 36px; border-radius: 50%; } .tdlg .wrhead .tpen :is(svg, i) { width: 15px; height: 15px; font-size: 15px; }
+.tends { display: inline-flex; align-items: center; gap: 4px; }
+.tbody { padding: 6px 20px 0; }
 .tload { padding: 28px 20px; margin: 0; }
-.tmeta { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 10px 14px; margin: 10px 0 14px; }
-.tmeta dt { padding-top: 5px; font-size: 14px; color: var(--muted); }
-.tmeta dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; min-height: 30px; }
+.tmeta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 28px; margin: 8px 0 14px; }
+.tmeta > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px; min-width: 0; }
+.tmeta > div:last-child, .tmeta > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.tmeta dt { padding-top: 6px; font-size: 14px; color: var(--muted); }
+.tmeta dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; min-height: 32px; }
 .tmeta dd a { display: inline-flex; align-items: center; gap: 6px; }
 .tmeta dd small { font-size: 13px; }
+.tmeta .twhen { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+.tmeta .tlock { font-family: inherit; font-weight: 400; }
+.tmeta .tcell { font-size: inherit; }
+.treads { font-size: 14px; color: var(--muted); } .treads .ic { width: 12px; height: 12px; }
 .tfolk { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .tfolk > span { display: inline-flex; align-items: center; gap: 6px; }
-.tdesc { padding: 12px 0; border-top: 1px solid var(--line); }
-.tlinks { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 14px; }
+.tabout { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.tabout a { display: inline-flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; font-weight: 500; } .tabout a:hover { background: var(--hover); }
+.tabout :is(svg, i, img, .cve) { flex: none; width: 15px; height: 15px; font-size: 14px; border-radius: 3px; }
+/* its tabs stay in sight while a long checklist goes by, and so does what comes next, at the foot */
+.ttabs { position: sticky; top: var(--headh, 61px); z-index: 2; display: flex; gap: 2px; margin: 10px -20px 0; padding: 0 12px; overflow-x: auto; scrollbar-width: none; background: var(--bg); border-block: 1px solid var(--line); }
+.ttabs button { display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 13px 10px 10px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.ttabs button:hover { color: var(--ink); } .ttabs button[aria-selected="true"] { color: var(--ink); font-weight: 700; border-color: var(--yellow); }
+.ttabs :is(svg, i) { width: 14px; height: 14px; font-size: 14px; } .ttabs small { font-size: 13px; font-weight: 400; color: var(--muted); } .ttabs small .ttime { font: 500 12.5px var(--mono); }
+.ttabp { min-height: 160px; padding: 14px 0 24px; }
+.tfoot { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 -20px; padding: 12px 20px; background: var(--bg); border-top: 1px solid var(--line); }
+.tfoot p { margin: 0; font-size: 14.5px; line-height: 1.35; } .tfoot .btn { flex: none; } .tfoot .btn.s-finished { background: var(--green); border-color: var(--green); color: #fff; } .tfoot .btn :is(svg, i) { fill: currentColor; color: inherit; }
+.ribbons { position: fixed; inset: 0; z-index: 999; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; }
 .tsec { padding: 14px 0 8px; border-top: 1px solid var(--line); }
 .tsec h3 { margin: 0 0 10px; font-size: 16px; }
 .tsec h3 span { margin-left: 6px; font-size: 14px; font-weight: 400; color: var(--muted); }
@@ -1811,12 +1820,11 @@ dd .tterm b { font-weight: 600; }
 .ttimeform label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
 .ttimeform .field { width: auto; padding: 6px 8px; font-size: 14px; }
 .ttimeform .btn { margin-left: auto; }
-.ttrack h3 { display: flex; align-items: center; gap: 10px; }
-.ttrack h3 .ttime { margin-left: 0; font: 500 14px var(--mono); }
-.ttrack .hint .ttime { font-size: 13px; vertical-align: middle; }
+.ttabp .hint { margin: 0 0 10px; } .ttabp .hint .ttime { font-size: 13px; vertical-align: middle; }
 .tentries, .twho { list-style: none; margin: 0; padding: 0; }
 .tentries { display: grid; gap: 8px; }
-.tentry { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 30px; gap: 10px; align-items: center; font-size: 14px; }
+.tentry { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 72px; gap: 10px; align-items: center; min-height: 38px; font-size: 14px; } .tentry:has(> form) { display: block; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 12px; } .tentry form.ttimeform { margin: 0; }
+.tentry .tends { justify-content: flex-end; }
 .tentry .who { display: grid; line-height: 1.3; }
 .tentry .who small { font-size: 12px; }
 .twho { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 12px; }
@@ -1829,9 +1837,9 @@ dd .tterm b { font-weight: 600; }
 .tcomform { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .tcomform .hint, .tcomform .err { grid-column: 1 / -1; }
 .tcomform .err:empty { display: none; }
-.thist { display: grid; gap: 9px; }
-.thist li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: center; font-size: 14px; }
-.thist a { font-weight: 500; }
+.thist { display: grid; gap: 10px; }
+.thist li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: start; font-size: 14px; line-height: 1.45; } .thist li > span { padding-top: 2px; overflow-wrap: anywhere; } .thist li > time { padding-top: 3px; font-size: 12.5px; white-space: nowrap; }
+.thist a { font-weight: 500; } .thist a:hover { text-decoration: underline; }
 .msgtask { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 4px; padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); font-size: 12px; font-weight: 700; }
 .msgtask svg, .msgtask i { width: 12px; height: 12px; font-size: 12px; }
 
@@ -1861,11 +1869,9 @@ dd .tterm b { font-weight: 600; }
   .tstate { padding: 4px 9px 4px 7px; font-size: 12px; }
   .taddrow { padding-left: 0; }
   .tadd .hint, .tadd .err { margin-left: 0; }
-  .tentry { grid-template-columns: 28px minmax(0, 1fr) auto; }
-  .tentry > :last-child:empty { display: none; }
-  .tmeta { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .tmeta dd { margin-bottom: 10px; }
-  .tbody { padding: 4px 16px 22px; }
+  .tentry { grid-template-columns: 28px minmax(0, 1fr) auto; } .tentry > .tends { grid-column: 1 / -1; }
+  .tmeta { grid-template-columns: minmax(0, 1fr); }
+  .tbody { padding: 4px 16px 0; } .ttabs { margin-inline: -16px; padding-inline: 6px; } .ttabs button > :is(svg, i) { display: none; } .tfoot { margin-inline: -16px; padding-inline: 16px; }
 }
 @media (max-width: 690px) { dialog.wr.tdlg { width: 100vw; } }
 /* why the sign-in page was opened: the app the reader was on the way to */
@@ -1926,7 +1932,6 @@ body.folded .btn.big { width: 50px; padding: 0; }
 body.folded .railtools button { padding: 12px; }
 .mtheme { margin-left: auto; padding: 8px; border-radius: 999px; color: var(--muted); }
 .mtheme .ic { width: 20px; height: 20px; }
-.tdescsec h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .tdescsec .tdesc { white-space: normal; }
 
 /* ---------- calendar: the app @calendar, a month and the chosen day ---------- */
@@ -4505,12 +4510,6 @@ body.folded .wdg, .rail .wdg[hidden] { display: none; }
 .tmain .tlist .trow > .tinfo > span.tw > .tcell > span:not(.wsi) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tmain .tlist .trow > .tinfo > span.tw > .tcell > .wsi { flex: none; }
 
-/* a step's status in a task's window, where its check stood: its picture alone, its name on hover and to a screen reader */
-.tstep > .tstate.tsmall { position: relative; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--st, var(--muted)); }
-.tstep > .tstate.tsmall > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.tstep > .tstate.tsmall svg, .tstep > .tstate.tsmall i:not(.tdot) { width: 19px; height: 19px; font-size: 19px; }
-.tstep > .tstate.tsmall:not([disabled]):hover, .tstep > .tstate.tsmall[aria-expanded="true"] { background: var(--hover); }
-
 /* Channels: what each channel is expected of. The box under each channel's name, its own share live under it; a column not
    activated, faded; a cell set N/A, a missing one, a press to set it; resting on a cell, its last reservations. */
 .chgrid thead tr.chg-on th, .chgrid thead tr.chg-on td { height: 40px; vertical-align: middle; padding-top: 0; padding-bottom: 0; background: var(--soft); color: var(--ink); }
@@ -4811,9 +4810,9 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .chatwho b { font-weight: 600; color: var(--ink); }
 .chatwho select.field { display: inline-block; width: auto; max-width: 220px; padding: 1px 6px; font-size: 13px; font-weight: 600; }
 .inprop .ic { width: 11px; height: 11px; vertical-align: -1px; }
-/* A task's steps as a checklist: a box, the time it was checked under it, the title and the step's own words, photos
-   and videos; a press anywhere on the line checks it */
-.tstep.tck { grid-template-columns: 52px minmax(0, 1fr); gap: 4px; padding: 8px 8px 8px calc(var(--d, 0) * 24px + 4px); border-radius: 10px; }
+/* A task's steps as a checklist: a box, the title and the step's own words, photos and videos, and when it was checked at the
+   far right; a press anywhere on the line checks it */
+.tstep.tck { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px; padding: 8px 8px 8px calc(var(--d, 0) * 24px + 6px); border-radius: 10px; }
 .tstep.tck.can { cursor: pointer; }
 /* A step that asks something, answered in the checklist: its photos, its choices with the words a choice asks for, and
    Send; once sent, who answered and the way to the comment that holds it */
@@ -4836,10 +4835,9 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .tstep.tck.can:hover { background: var(--hover); }
 .tstep.tck.next:hover { background: color-mix(in srgb, var(--sky) 14%, transparent); }
 .tstep.tck + .tstep.tck { margin-top: 2px; }
-.tckside { display: grid; justify-items: center; gap: 3px; padding-top: 1px; }
 .tckbox { width: 20px; height: 20px; margin: 0; accent-color: var(--green); cursor: pointer; }
 .tckbox:disabled { cursor: default; opacity: .75; }
-.tckat { font-size: 11px; line-height: 1.2; color: var(--muted); opacity: .8; white-space: nowrap; text-align: center; }
+.tckat { display: inline-flex; align-items: center; gap: 6px; min-height: 20px; padding-left: 8px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .tstep.tck > .tckmain { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding-top: 0; min-width: 0; }
 .tcktitle { font-weight: 600; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
 .tstep.tck.area .tcktitle { font-weight: 700; }
@@ -4849,7 +4847,6 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .tckbody p { margin: 0 0 6px; }
 .tckbody p:last-child { margin-bottom: 0; }
 .tckbody .tref { color: var(--muted); }
-.tckbody a[target="_blank"] { color: var(--blue); text-decoration: underline; }
 .tckbody .media { margin-top: 8px; max-width: 420px; }
 
 /* Payroll */

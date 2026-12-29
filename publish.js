@@ -265,9 +265,8 @@ const GONE = () => Sx('SayWhoThisWasForIsGoneFromMenchNameWhoReadsItIn4nr1', "Wh
 // whatever its key may otherwise do. An AI app writes as its own entity and changes no intent but its own.
 let guarded = null;
 const guardWith = g => { guarded = g; };
-// Who else changes an intent, and what a change of it may not do (a task is changed by its creator and by the members it names with
-// _@, and who a task is given to is changed only by the people it is given to). The server names both (editWith), and nothing
-// here knows what a task is:
+// Who else changes an intent, and what a change of it may not do (a task, and who it is given to, is changed by its creator and by whoever
+// runs its space). The server names both (editWith), and nothing here knows what a task is:
 //   editors(run, me, intent)                  true when this member may change the intent though they did not write it
 //   guard(run, { me, intent, before, want })  throws a Say when this change may not be made: `before` the references the
 //                                           intent has, `want` the ones it would have
@@ -277,7 +276,7 @@ const guardWith = g => { guarded = g; };
 // `trusted` (given by the server's own code alone, never by a request) says the caller has settled both already.
 // `only` (the same) says that an edit changes one line, which speaks of these entities (fieldlines.js): it touches the links to them, and every other link stands as it did. A name that
 // the words of an old intent say and no link says stays words, and a link that they do not say stays.
-//   own(run, { text, author })              the words of an intent with nothing in them that names its writer as its admin (given.js)
+//   own(run, { text, author, fresh })       the words of an intent with nothing in them that names its writer as its admin, and those of a new task with nobody named so (given.js)
 //   within(refs, me, author, run)           the lines that keep an intent written inside this one to the readers of this one (readers.js)
 let editRules = { editors: null, guard: null, check: null, words: null, changed: null, own: null, within: null };
 const editWith = r => { editRules = { ...editRules, ...r }; };
@@ -338,7 +337,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     if (form) { const pollId = await born.idOf(run, 'Poll'), [poll] = pollId ? await mench.entities(run, { id: pollId }, 'handle') : []; if (poll) press = '\n@' + poll.handle; }
     if (lines.length) text = text.replace(/\s+$/, '') + press + (has ? '' : '\n@' + choice.handle) + '\n' + lines.join('\n');
   }
-  if (editRules.own && !only && /_@/.test(text)) { const [p] = edit ? await mench.intents(run, { id: edit }, 'creator') : []; text = await editRules.own(run, { text, author: p ? Number(p.creator) : Number(as) || me.id }); }
+  if (editRules.own && !only && /_@/.test(text)) { const [p] = edit ? await mench.intents(run, { id: edit }, 'creator') : []; text = await editRules.own(run, { text, author: p ? Number(p.creator) : Number(as) || me.id, fresh: !edit }); }
   let parsed = await parse(run, text);
   const said = only ? { text, added: null } : await spoken(run, text, parsed, language);      // its language, referenced before it is written, when it is not English and names none
   if (said.added) { text = said.text; parsed = await parse(run, text); }

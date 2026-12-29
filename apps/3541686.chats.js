@@ -132,7 +132,7 @@ module.exports = ({ after, CARD, GRANTED, LIMITS, NAMED, OPEN, T, ai, api, made,
     const to = [...new Set((Array.isArray(body.to) ? body.to : String(body.to || '').split('+')).map(h => String(h).replace(/^@/, '').trim()).filter(Boolean).map(h => h.toLowerCase()))];
     if (!to.length) throw new pub.Say(Sx('SayChooseWhoTheMessageIsFor', "Choose who the {message} is for"));
     if (to.length >= MAY.people) throw new pub.Say(Sx('SayAChatHoldsMembersAtMost5sln', "A chat holds {} {members} at most", MAY.people));
-    const found = await mench.entities(q, { named: to }, 'id, handle');
+    const at = f => to.indexOf(f.handle.toLowerCase()), found = (await mench.entities(q, { named: to }, 'id, handle')).sort((a, b) => at(a) - at(b));      // in the order they were named
     const missing = to.filter(h => !found.some(f => f.handle.toLowerCase() === h));
     if (missing.length) throw new pub.Say(Sx('SayIsNotOnMench6z7s', "@{} is not on {Mench}", (missing[0])));
     const away = await social.hidden(me);

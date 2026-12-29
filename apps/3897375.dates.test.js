@@ -8,9 +8,11 @@ const page = require('../pageparts').code();
 const cut = (from, to) => { const a = page.indexOf(from), b = page.indexOf(to, a); assert.ok(a >= 0 && b > a, from + ' is not there'); return page.slice(a, b); };
 test('in a row the start is only said, before the day it is due, which is what is changed there; in the window both are changed', () => {
   const same = String, cell = new Function('W', 'Tx', 'Hx', 'esc', 'icon', 'whenBoth', 'whenSays', 'whenOf', 'rowWhen', 'wsIcon', 'peopleOf', 'nobody', 'avatar', cut('const T_FIELD = {', '  // The box at the top keeps') + ' return fieldCell;')(same, (h, t) => t, (h, t) => t, same, x => '[' + x + ']', same, same, same, same, () => '', () => '', () => '', () => '');
-  const t = { hashtag: 'Clean', start: '2026-12-31 11:00', due: '2026-12-31 16:00', set: true }, pressed = html => /^<button type="button"[^>]* data-tfield="(\w+)"/.exec(html);
+  const t = { hashtag: 'Clean', start: '2026-12-31 11:00', due: '2026-12-31 16:00', set: true, dates: true }, pressed = html => /^<button type="button"[^>]* data-tfield="(\w+)"/.exec(html);
   assert.strictEqual(pressed(cell(t, 'start')), null); assert.ok(/^<span class="tcell f-start"><time datetime="2026-12-31 11:00"/.test(cell(t, 'start'))); assert.strictEqual(pressed(cell(t, 'due'))[1], 'due');
-  assert.deepStrictEqual(['start', 'due'].map(k => pressed(cell(t, k, false, true))[1]), ['start', 'due']); assert.strictEqual(pressed(cell({ ...t, set: false }, 'start', false, true)), null, 'and by nobody who may not change its dates');
+  assert.deepStrictEqual(['start', 'due'].map(k => pressed(cell(t, k, false, true))[1]), ['start', 'due']); 
+  const has = { ...t, set: false }; assert.deepStrictEqual(['start', 'due', 'space', 'people'].map(k => !!pressed(cell({ ...has, space: { handle: 'Homes', name: 'Homes' }, people: [{ handle: 'Bo' }] }, k, false, true))), [false, true, false, false], 'whoever has it says when it is due, and nothing else of these');
+  assert.deepStrictEqual([/data-ttake="Clean"/.test(cell({ ...has, people: [], pick: true }, 'people')), /<button/.test(cell({ ...has, people: [] }, 'people'))], [true, false], 'one that nobody has is taken with a press, by whoever may');
   const row = cut('function taskRow(', "+ '</div></li>'"), start = row.indexOf("fieldCell(t, 'start')"); assert.ok(start > 0 && start < row.indexOf("fieldCell(t, 'due'") && row.indexOf('(t.start ? ') < start && !row.includes("t.set ? '<span class=\"tsa\">'"), 'a row with no start says nothing of it');
   assert.ok(!require('../menus').plains().taskmenu.kids.some(e => e.key === 'start') && require('../menus').plains().taskmenu.kids.some(e => e.key === 'due'), 'nor does the menu of a row (@TaskMenu)');
 });
