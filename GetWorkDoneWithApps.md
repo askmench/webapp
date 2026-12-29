@@ -132,7 +132,7 @@ The terms of signing have not been reviewed by a lawyer.
 
 ## Send an invoice for what somebody chose
 
-Reference @PayPalInvoice where a part of a path is about money. When somebody finishes that part, PayPal emails them an invoice for what they chose.
+Reference @PayPalInvoice where a part of a path is about money. When somebody finishes that part, PayPal emails them an invoice for what they chose. While they choose, they see its lines and its total so far.
 
 - An intent says its price with @Price: once, for each night or for each person. A price below zero is a discount.
 - Add a tax, the day it is due, and a part to pay now.

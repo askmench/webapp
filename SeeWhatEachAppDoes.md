@@ -96,6 +96,7 @@ Give Documents an intent, and it shows that intent and everything it leads to as
 An intent that leads on has a Start button. Press it, and one intent at a time fills the screen.
 
 - Go on with a swipe, an arrow key or the button, and back the same way. Leave whenever you like: you go on later where you stopped.
+- Put ?start after the address of a tree, and its link opens on the first step.
 - Where an intent asks something, you answer it there. What you pick decides the way, and what you did not pick is passed over.
 - A required question waits until it is answered. Any other can be skipped.
 - Go back and answer anew, and the new answer takes the place of the old one.
@@ -237,7 +238,7 @@ The terms of signing have not been reviewed by a lawyer.
 
 ### Send an invoice for what somebody chose
 
-Reference @PayPalInvoice where a part of a path is about money. When somebody finishes that part, PayPal emails them an invoice for what they chose.
+Reference @PayPalInvoice where a part of a path is about money. When somebody finishes that part, PayPal emails them an invoice for what they chose. While they choose, they see its lines and its total so far.
 
 - An intent says its price with @Price: once, for each night or for each person. A price below zero is a discount.
 - Add a tax, the day it is due, and a part to pay now.
