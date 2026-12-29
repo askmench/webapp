@@ -4804,6 +4804,7 @@ dialog.chneeddlg .col .btn { gap: 6px; }
 .pr .num { text-align: right; font-variant-numeric: tabular-nums; }
 .prsheet th[scope="row"] small { display: block; margin-left: 22px; font-weight: 400; }
 .prwho { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.prnone { margin-left: 17px; color: var(--muted); font-weight: 500; }
 .prwho svg, .prwho i { width: 11px; height: 11px; font-size: 11px; transition: transform .15s; }
 .prwho[aria-expanded="true"] svg, .prwho[aria-expanded="true"] i { transform: rotate(90deg); }
 .prmore td { background: var(--soft); white-space: normal; }

@@ -110,7 +110,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
 
   /* Of the payrolls of a project: settled is one that was paid, or that is not to be paid; pending one whose days are over; and the days that are running now have theirs once they are over */
   const settled = p => !!(p.paid || p.off), pending = (p, b) => !settled(p) && p.end < b.today;
-  /** GET /api/payroll?view=all: the payrolls of every project this member runs, the newest first, each with how it stands and what it comes to: those that are pending, and what the days that are running now come to so far (`running`); ?done=1: those that
+  /** GET /api/payroll?view=all: the payrolls of every project this member runs, the newest first, each with how it stands, how many it pays (`people`) of how many there are (`team`), and what it comes to: those that are pending, and what the days that are running now come to so far (`running`); ?done=1: those that
       are settled, ?page= so many of each project further back. `spaces`: each of those projects, with the days that have no payroll yet, and the day the running ones are over */
   async function overview(me, query = {}) {
     if (!me) return { signin: true };
@@ -119,7 +119,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     for (const x of mine) {
       const b = await bookOf(k, x), days$ = b.all(b.first, b.today), some = days$.filter(p => settled(p) === !!query.done), list = some.slice(at * PAGES.periods, (at + 1) * PAGES.periods), c = list.length ? await compute(me, k, x.co, x, b, list) : { sheets: new Map(), list: [] }, waits = c.list.map(i => [i, items.said(i, k, c.h)]).filter(([, y]) => y && !y.every && y.state === 'waiting').map(([i]) => b.of(i.time).start);
       out.pending += days$.filter(p => pending(p, b)).length; out.settled += days$.filter(settled).length; out.pages = Math.max(out.pages, Math.ceil(some.length / PAGES.periods));
-      for (const p of list) out.rows.push({ space: shown(x), code: x.code, ...spanOf(p), running: p.end >= b.today || undefined, waits: waits.filter(d => d === p.start).length || undefined, ...totalOf([...c.sheets.get(p.start).values()].map(breakdown)) });
+      for (const p of list) out.rows.push({ space: shown(x), code: x.code, ...spanOf(p), running: p.end >= b.today || undefined, waits: waits.filter(d => d === p.start).length || undefined, team: new Set([...x.people, ...c.sheets.get(p.start).keys()]).size, ...totalOf([...c.sheets.get(p.start).values()].map(breakdown)) });
       out.spaces.push({ ...shown(x), next: addDays(b.on(b.today).end, 1), none: days$.filter(p => !p.hashtag && !settled(p)).map(({ start, end }) => ({ start, end, running: end >= b.today || undefined })) }); }
     return { ok: true, ...out, rows: out.rows.sort((a, z) => z.start.localeCompare(a.start)), others: await without(me, k) };
   }
