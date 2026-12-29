@@ -254,6 +254,10 @@ const isLimited = parsed => !!limiter && parsed.refs.some(r => !r.creates && r.a
    name it, by its number, which is how a text keeps a name. And a text that names nobody but a reader who is gone is not taken where it would be open: a new intent, a version brought back */
 const goneReaders = (parsed, links) => links.filter(l => limiter && limiter.limits.includes(l.type) && parsed.gone.some(g => g.as.id === l.type && g.id === (g.sign === '@' ? l.entity_in : l.intent_out)));
 const opens = (parsed, before, current) => !!limiter && !isLimited(parsed) && parsed.gone.some(g => limiter.limits.includes(g.as.id)) && (!current || before.some(l => limiter.limits.includes(l.type)));
+// An edit of one line (`only`, below): a name in the words that no link says stays words, as it was, but for what that line speaks of
+const asWords = (parsed, before, theirs) => { parsed.refs = parsed.refs.filter(r => {
+  const w = r.creates ? null : wantOf(r, 0, parsed), stands = !!w && (theirs(w) || before.some(l => l.type === w.type && l.entity_in === w.entity_in && l.intent_out === w.intent_out));
+  if (!stands) { r.ref = false; r.text = r.prefix + r.sign + r.name; } return stands; }); };
 const GONE = () => Sx('SayWhoThisWasForIsGoneFromMenchNameWhoReadsItIn4nr1', "Who this was for is gone from {Mench}. Name who reads it instead");
 
 // A reference only a person adds (a conversation is done when a person says so, never an AI). The server names the entities
@@ -271,6 +275,8 @@ const guardWith = g => { guarded = g; };
 //   words(run, { me, text, parsed })         why an intent that says this is not kept, a new one too, or '' (a connector described on Mench that cannot work: apps/3900164.said.js)
 //   changed(intent)                           said once a change of an intent is kept
 // `trusted` (given by the server's own code alone, never by a request) says the caller has settled both already.
+// `only` (the same) says that an edit changes one line, which speaks of these entities (fieldlines.js): it touches the links to them, and every other link stands as it did. A name that
+// the words of an old intent say and no link says stays words, and a link that they do not say stays.
 //   own(run, { text, author })              the words of an intent with nothing in them that names its writer as its admin (given.js)
 //   within(refs, me, author, run)           the lines that keep an intent written inside this one to the readers of this one (readers.js)
 let editRules = { editors: null, guard: null, check: null, words: null, changed: null, own: null, within: null };
@@ -283,7 +289,7 @@ const editWith = r => { editRules = { ...editRules, ...r }; };
 // `as` (given by an import alone, never by a request): the entity a new intent is written in the name of, when that is not its
 // writer: a message a guest sent, brought in by a connection. The intent is theirs: it reads as their intent. Every link of it
 // is the writer's own chain, which is how the ledger still says who brought it in. An edit never changes whose an intent is.
-async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi, as, trusted = false, form = false, closed = false }) {      // closed: it is for a few alone (a message), and is not written where its words limit it to nobody
+async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi, as, only, trusted = false, form = false, closed = false }) {      // closed: it is for a few alone (a message), and is not written where its words limit it to nobody
   text = clean(text);
   if (!text.trim()) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
   if (text.length > MOST.text) throw new Say(Sx('SayThatIsTooLongCharactersAtMost2jtm', "That is too long: {} characters at most", many(MOST.text)));
@@ -332,9 +338,9 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     if (form) { const pollId = await born.idOf(run, 'Poll'), [poll] = pollId ? await mench.entities(run, { id: pollId }, 'handle') : []; if (poll) press = '\n@' + poll.handle; }
     if (lines.length) text = text.replace(/\s+$/, '') + press + (has ? '' : '\n@' + choice.handle) + '\n' + lines.join('\n');
   }
-  if (editRules.own && /_@/.test(text)) { const [p] = edit ? await mench.intents(run, { id: edit }, 'creator') : []; text = await editRules.own(run, { text, author: p ? Number(p.creator) : Number(as) || me.id }); }
+  if (editRules.own && !only && /_@/.test(text)) { const [p] = edit ? await mench.intents(run, { id: edit }, 'creator') : []; text = await editRules.own(run, { text, author: p ? Number(p.creator) : Number(as) || me.id }); }
   let parsed = await parse(run, text);
-  const said = await spoken(run, text, parsed, language);                               // its language, referenced before it is written, when it is not English and names none
+  const said = only ? { text, added: null } : await spoken(run, text, parsed, language);      // its language, referenced before it is written, when it is not English and names none
   if (said.added) { text = said.text; parsed = await parse(run, text); }
   if (parsed.refs.length > MOST.refs) throw new Say(Sx('SayThatHasTooManyReferencesAtMost3vno', "That has too many references: {} at most", many(MOST.refs)));
   let tag = String(hashtag || '').trim().replace(/^#/, '');
@@ -347,7 +353,9 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
       if (!current) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
       if (Number(current.creator) !== me.id && !(await mayChange(run, me, current.id, parsed.refs)) && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) throw new Say(Sx('SayOnlyItsAuthorOrWhoeverMayChangeAnyCanChangeA14el', "Only its author, or whoever may change any, can change {an intent}"));
     }
-    const before = current ? await linksOf(run, Number(current.id), t) : [], held = goneReaders(parsed, before);
+    const before = current ? await linksOf(run, Number(current.id), t) : [], theirs = l => !only || only.includes(Number(l.entity_in));      // (theirs: whether an edit may touch this link)
+    if (only) asWords(parsed, before, theirs);
+    const held = goneReaders(parsed, before);
     if (!held.length && opens(parsed, before, current)) throw new Say(GONE());
     const limited = isLimited(parsed) || held.length > 0, author = current ? Number(current.creator) : Number(as) || me.id;
     if (closed && !limited) throw new Say(Sx('SayItCouldNotBeKeptToThePeopleItIsForSoItWasNot6ir2', "It could not be kept to the people it is for, so it was not written"));
@@ -372,7 +380,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     const kept = new Set(held.map(l => l.id));
     if (current && editRules.check) { const why = editRules.check(intent, parsed); if (why) throw new Say(why); }
     if (!trusted && editRules.words) { const why = await editRules.words(run, { me, text, parsed }); if (why) throw new Say(why); }
-    if (current && !trusted && editRules.guard) await editRules.guard(run, { me, intent: current, before, want: [...parsed.refs.map(r => wantOf(r, intent, parsed)), ...held] });
+    if (current && !trusted && editRules.guard) await editRules.guard(run, { me, intent: current, before, want: [...parsed.refs.map(r => wantOf(r, intent, parsed)).filter(theirs), ...(only ? before.filter(l => !theirs(l)) : held)] });
     let n = 0, written = 1 + made.size;
     // a line whose value changed is one chain: its new link says which it takes the place of. (stays: the links some line still says word for word)
     const stays$ = new Set(); for (const r of parsed.refs) { const w = keyOf(wantOf(r, intent, parsed)), l = before.find(x => !stays$.has(x.id) && keyOf(x) === w); if (l) stays$.add(l.id); }
@@ -384,19 +392,20 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     const added = { entities: [], intents: [] };
     for (const r of parsed.refs) {
       const want = { ...wantOf(r, intent, parsed), num: ++n }; if (r.sign === '#' && r.value) want.num = ledgerOrder.sent(r.value);      // (a reply that says when it was sent has that moment for its number, and not its place in the text)
+      if (!theirs(want)) continue;
       if (want.intent_out === intent) throw new Say(Sx('SayAnIntentCannotReferenceItself', "{An intent} cannot reference itself"));
       const same = before.find(l => !kept.has(l.id) && keyOf(l) === keyOf(want));
       const write = async w => add(w);
-      if (same) { kept.add(same.id); if (same.num !== want.num) { await write({ ...want, voids: same.id }); written++; } }
+      if (same) { kept.add(same.id); if (same.num !== want.num && !only) { await write({ ...want, voids: same.id }); written++; } }
       else {
         if (guarded && me.viaKey && want.entity_in && await guarded(want.entity_in)) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteAddsThatReferenc35px', "Only a person signed in on the {site} adds that reference: it cannot be added through an API key"));
-        const old = turned(want); if (old) kept.add(old.id);
+        const old = turned(want); if (old) kept.add(old.id); if (only) want.num = (old || before.find(l => theirs(l) && !kept.has(l.id) && !stays$.has(l.id)) || want).num;      // (the line stays where it stood, and so does its link)
         await write(old ? { ...want, voids: old.id } : want); written++;
         if (had && want.entity_in && !had.entities.has(Number(want.entity_in)) && !added.entities.includes(Number(want.entity_in))) added.entities.push(Number(want.entity_in));
         if (had && want.intent_out && !had.intents.has(Number(want.intent_out)) && !added.intents.includes(Number(want.intent_out))) added.intents.push(Number(want.intent_out));
       }
     }
-    for (const l of before) if (!kept.has(l.id)) { await add({ type: VOID, voids: l.id }); written++; }
+    for (const l of before) if (!kept.has(l.id) && theirs(l)) { await add({ type: VOID, voids: l.id }); written++; }
     const holderOf = await mench.intents(run, { named: tag, id: { not: intent } }, '1', '', 1);
     if (holderOf.length) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another {hashtag}", tag));
     return { id: intent, hashtag: tag, chains: written, limited: limited || undefined, created: [...made.values()].map(m => m.hashtag), language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined, added: current ? added : undefined };
@@ -404,8 +413,8 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
 }
 // An intent, written in one transaction.
 // `first`: what is written before it, in the same change, and gives back its words (the pages of the web an answer cites, ai.js)
-async function publish(pool, q, { site, me, text, hashtag, edit, language, options, multi, trusted, form, first }) {
-  const out = await together(pool, async run => writeOne(run, { site, me, text: clean(String((first ? await first(run) : text) || '')), hashtag, edit, language, options, multi, trusted: trusted === true, form: form === true }))
+async function publish(pool, q, { site, me, text, hashtag, edit, language, options, multi, trusted, form, first, only }) {
+  const out = await together(pool, async run => writeOne(run, { site, me, text: clean(String((first ? await first(run) : text) || '')), hashtag, edit, language, options, multi, trusted: trusted === true, form: form === true, only: edit ? only : undefined }))
     .catch(e => { throw e.code === '23505' ? taken(Sx('SayThatHashtagIsTakenChooseAnother7yzm', "That {hashtag} is taken. Choose another")) : e; });
   if (edit && editRules.changed) editRules.changed(Number(edit));
   return out;

@@ -2274,7 +2274,7 @@ const linkValues = require('./linkvalues')({ pool, q, pub, Refuse: pub.Refuse, G
   source: (...a) => api.source(...a), owns: changesEntity, adminOf: (me, p) => tasks.adminOf(me, p), log: line => console.log('[mass edit links] ' + line) });
 // The fields of an intent (fieldlines.js): what each of its lines holds, and the change of one where it stands, as an edit of the intent
 const fields = fieldLines({ q, pub, made, idsOf: born.idsOf, source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), runs: (me, p) => tasks.runs(me, p), opened: (rows, me) => mayOpen(rows, me), models: async () => new Set((await api.aiSets()).flatMap(x => x.ids.map(Number))),
-  write: async (site, me, body, settled) => { if (!mayField(me.id)) throw manyChanges(); return writeIntent(site, me, body, { field: true, settled }); },
+  write: async (site, me, body, how) => { if (!mayField(me.id)) throw manyChanges(); return writeIntent(site, me, body, how); },
   again: async id => { const [c] = await present(await mench.intents(q, { id, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open`)); return c ? { now: { title: c.title, text: c.text, known: c.known, edits: c.edits } } : {}; } });
 const merging = require('./merge')({ pool, q, pub, Refuse: pub.Refuse, born, ENTITY: ID.ENTITY, VOID: pub.VOID,
   holdsAll: async id => ADMINS.has(Number(id)) || await holds(Number(id), 'SuperpowerOfIdeation').catch(() => true),
@@ -3465,26 +3465,26 @@ async function previewIntent(site, me, body) {
   pv.problems = [...(pv.problems || []), ...commandRules.missing(pv.refs, (await formSettings().catch(() => ({ ai: [] }))).ai || [])];      // an AI command that takes a value and has none
   return { ok: true, ...pv };
 }
-// an intent published, or changed (body.edit). `how.formed`: a form of the site put its lines together, and nobody typed whom it names (saidapp.js). `how.field`: one value of it alone was changed (fieldlines.js), which has a limit of its own. `how.settled`: who may make this change was settled by whoever asks
+// an intent published, or changed (body.edit). `how.formed`: a form of the site put its lines together, and nobody typed whom it names (saidapp.js). `how.only`: one line of it alone was changed, which speaks of these entities (fieldlines.js): it names nobody anew, and has a limit of its own. `how.settled`: who may make this change was settled by whoever asks
 // An intent written for somebody who is no member and signed in nowhere: the guest of a stay, from the page of that stay (apps/7966811.js). Its text was made here, with their words in it as words alone
 async function writeAsGuest(site, who, text) {
   const done = await pub.publish(pool, q, { site, me: who, text, trusted: true }); beat.at = 0;
   await sets.after('WhenAnIntentIsWritten', { site, me: who, done, sure: false }); return { ok: true, ...done };
 }
 async function writeIntent(site, me, body, how = {}) {
-  const edit = editOf(body), no = await paypalRefused(site, body.text); if (no) throw new pub.Say(no);
-  if (!how.field && !mayIntent(me.id)) throw tooMany();
+  const edit = editOf(body), no = how.only ? '' : await paypalRefused(site, body.text); if (no) throw new pub.Say(no);
+  if (!how.only && !mayIntent(me.id)) throw tooMany();
   if (await isFresh(me)) {                                   // a new account: fewer intents an hour, and fewer people named in each, written or edited
-    if (!how.formed && !how.field && namesIn(String(body.text || '')).size > MAY.freshNamed) throw new pub.Say(Sx('SayANewAccountNamesEntitiesInAnIntentAtMostForI2the', "A new account names {} {entities} in {an intent} at most, for its first {} days", MAY.freshNamed, MAY.freshDays));
+    if (!how.formed && !how.only && namesIn(String(body.text || '')).size > MAY.freshNamed) throw new pub.Say(Sx('SayANewAccountNamesEntitiesInAnIntentAtMostForI2the', "A new account names {} {entities} in {an intent} at most, for its first {} days", MAY.freshNamed, MAY.freshDays));
     if (!edit && !mayFresh(me.id, 'intent', MAY.freshIntents)) throw tell(429, Sx('SayANewAccountWritesIntentsAnHourAtMostForItsFi55r6', "A new account writes {} {intents} an hour at most, for its first {} days. Try again a little later", MAY.freshIntents, MAY.freshDays));
   }
-  await social.guard(me, body.text, edit);                   // nobody replies to, or references, an intent that is not open to them, or one of somebody who blocked them
+  if (!how.only) await social.guard(me, body.text, edit);    // nobody replies to, or references, an intent that is not open to them, or one of somebody who blocked them
   await loopCheck(me, body.text, edit);                    // a loop says when it runs
   const options = Array.isArray(body.options) ? body.options.slice(0, 12).map(String) : undefined;
   // a reply that does not say who reads it is read by whoever may read the intent it answers (readers.js), unless its writer made it public
   // and a program that changes an intent keeps it to its readers where its words leave them out
   const kept = body.public === true ? [] : !edit ? await readers.due(body.text, me) : me.viaKey ? (await readers.still(edit, body.text)).map(line => ({ line, stop: true })) : [];
-  const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi, trusted: how.settled === true });
+  const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi, trusted: how.settled === true, only: how.only });
   if (kept.some(x => !x.stop)) done.kept = kept.filter(x => !x.stop).map(x => x.name);
   beat.at = 0;
   // what follows (setsoff.js): an AI model or agent it names answers it. The reader does not wait for the answer

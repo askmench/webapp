@@ -92,7 +92,6 @@ button.fv:hover > .ic, button.fv:hover > i { opacity: .9; }
 .fvl.words { display: block; }
 .fvl.words .fvx { width: 24px; height: 24px; vertical-align: middle; }
 .fvl.words.typing { display: flex; }
-.fv.none { background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font-weight: 400; }
 .fv a, .fvt a { color: var(--blue); }
 .fv a:hover, .fvt a:hover { text-decoration: underline; }
 .fvt { min-width: 0; overflow-wrap: anywhere; }

@@ -39,12 +39,12 @@
   /* The line of a field, or '' where it is drawn as any other line. ref: its reference, drawn; F: what the field holds; name: the handle the line opens with; v: what it says; nth: which of the
      lines of that field it is; edits: whether its reader may change it; row: its place among the lines drawn */
   function fieldLine(ref, F, name, v, nth, edits, row) {
-    if (/…$/.test(v)) return '';                             // cut off for a preview
-    const kind = F[0], turns = kind === 'on' || kind === 'off', picks = kind === 'one', got = turns || picks || !v ? null : valueSays(F, v), away = got && got.far ? ' <small class="fvf">' + esc(got.far) + '</small>' : '', line = says => '<div class="fvl' + (kind === 'off' ? ' off' : '') + '">' + ref + ' ' + says + away + '</div>';
+    const kind = F[0], turns = kind === 'on' || kind === 'off'; if (/…$/.test(v) || (!v && !turns && kind !== 'one')) return '';      // cut off for a preview; or the field is only named here, and given nothing
+    const picks = kind === 'one', got = turns || picks ? null : valueSays(F, v), away = got && got.far ? ' <small class="fvf">' + esc(got.far) + '</small>' : '', line = says => '<div class="fvl' + (kind === 'off' ? ' off' : '') + '">' + ref + ' ' + says + away + '</div>';
     if (!edits || (v && (turns || picks || /(^|[\s(\[{"'])[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9]/.test(v)))) return got ? line('<span class="fv">' + valueHtml(got) + '</span>') : '';      // (a line that names anything else is changed in the Editor)
     const at = ' data-fv="' + esc(name) + '" data-nth="' + nth + '" data-was="' + esc(v) + '" data-kind="' + esc(F.join(' ')) + '"', say = Tx('SayChange7gv7', "Change @{}", picks ? F[1] : name);
     if (turns) return line('<button type="button" class="fvs" role="switch" aria-checked="' + (kind === 'on') + '" aria-label="@' + esc(name) + '" data-row="' + row + '"' + at + '><i></i></button>');
     const press = (cls, body, pops = 'dialog') => '<button type="button" class="' + cls + '"' + at + ' aria-haspopup="' + pops + '" aria-expanded="false" title="' + esc(say) + '">' + body + '</button>';
-    return picks ? line(press('fv of', '<span>' + esc(F.slice(2).join(' ')) + '</span>' + icon('chevron-down'), 'menu')) : !v ? line(press('fv none', '<span>' + Hx('SayNothingYet', "Nothing yet") + '</span>' + icon('pen'))) : got && !got.to ? line(press('fv', '<span>' + valueHtml(got) + '</span>' + icon('pen')))
+    return picks ? line(press('fv of', '<span>' + esc(F.slice(2).join(' ')) + '</span>' + icon('chevron-down'), 'menu')) : got && !got.to ? line(press('fv', '<span>' + valueHtml(got) + '</span>' + icon('pen')))
       : line('<span class="fvt">' + (got ? valueHtml(got) : esc(v)) + '</span> ' + press('fvx', '<span class="vh">' + esc(say) + '</span>' + icon('pen'))).replace('"fvl"', '"fvl words"');      // (words, and an address, are read as the text around them is: what changes them stands behind them)
   }

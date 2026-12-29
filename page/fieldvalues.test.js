@@ -34,7 +34,7 @@ test('whoever only reads is shown the value, and has nothing to press', () => {
 });
 test('whoever may change the intent presses the value, and what it said goes along', () => {
   const line = (F, v, nth = 0, row = 4) => V.fieldLine('@X', F.split(' '), 'X', v, nth, 'Tag', row);
-  assert.ok(/<button type="button" class="fv" data-fv="X" data-nth="1" data-was="2026-12-31" data-kind="date hour" aria-haspopup="dialog"/.test(line('date hour', '2026-12-31', 1))); assert.ok(/class="fv none"/.test(line('date', '')) && bare(line('date', '')) === '@X Nothing yet');
+  assert.ok(/<button type="button" class="fv" data-fv="X" data-nth="1" data-was="2026-12-31" data-kind="date hour" aria-haspopup="dialog"/.test(line('date hour', '2026-12-31', 1))); for (const F of ['date', 'url', 'text']) assert.strictEqual(line(F, ''), '', 'a line that only names a field is a reference like any other');
   assert.ok(/class="fv of"[^>]* aria-haspopup="menu"/.test(line('one PriceCountedBy Counted By', '')) && bare(line('one PriceCountedBy Counted By', '')) === '@X Counted By', 'a choice says which setting it answers, by its name');
   assert.ok(/role="switch" aria-checked="true"[^>]* data-row="4"/.test(line('on', '')) && /class="fvl off".*aria-checked="false"/.test(line('off', '')));
   assert.ok(/^<div class="fvl words">/.test(line('text', 'by the window')) && /<span class="fvt">by the window<\/span> <button/.test(line('text', 'by the window')), 'words are read as the text around them, and a pen stands behind them'); assert.ok(/<a href="https:\/\/example\.com\/a"/.test(line('url', 'https://example.com/a')) && /class="fvx"/.test(line('url', 'https://example.com/a')));
