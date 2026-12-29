@@ -66,6 +66,7 @@
  "CalendarChangesAnHour": 60,
  "TasksAndCommentsAnHour": 200,
  "ChangesOfTasksAnHour": 900,
+ "FieldChangesAnHour": 600,
  "StepsAnHour": 900,
  "CharactersInAWrittenAnswer": 5000,
  "WebsiteChecksAnHour": 20,

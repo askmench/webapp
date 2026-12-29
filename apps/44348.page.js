@@ -28,7 +28,8 @@
       if (d.mark && p.lists && docKey(s.handle) === docKey(d.mark)) continue;      // it asked for the lists, and they are there
       const name = '<a class="at ref" href="/@' + esc(s.handle) + '">@' + esc(s.handle) + '</a>', list = p.lists && !m[2] ? p.lists[docKey(s.handle)] : null;
       if (list) { flush(); out.push('<p class="drefs">' + chip(s, name) + '</p>' + docList(docKey(p.hashtag) + ':' + docKey(s.handle), list)); continue; }
-      if (m[2]) { if (words.length || chips.length) flush(); rows.push(docRow(s, name + ' ' + rich(m[2], p.known).html.replace(/^<p>|<\/p>$/g, ''))); }
+      const F = m[2] && fieldOf(known, m[1]), said = F && valueSays(F, m[2]);
+      if (m[2]) { if (words.length || chips.length) flush(); rows.push(docRow(s, name + ' ' + (said ? valueHtml(said) : rich(m[2], p.known).html.replace(/^<p>|<\/p>$/g, '')))); }
       else { if (words.length || rows.length) flush(); chips.push(chip(s, name)); }
     }
     flush();

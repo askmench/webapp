@@ -53,7 +53,7 @@ module.exports = ({ q, tree, cards, idsOf, apps, include, order, leads, line, se
     if (!t || !t.intents.length) return null;
     const intents = t.intents.map(({ id, hashtag, depth, parent, title, text, known, files, limited, closed, next }) => ({ id, hashtag, depth, parent, title, text, known, files, limited: limited || undefined, closed, next }));
     // the entities that open a line of these intents: what each is called and its picture, for the page to draw beside the line
-    const opens = p => p.closed ? [] : String(p.text).split('\n').map(l => /^[ \t]*@([A-Za-z0-9_.]+)(?=[ \t]|$)/.exec(l)).filter(m => m && p.known.includes('@' + m[1])).map(m => ({ handle: m[1], alone: ALONE.test(m.input) }));
+    const opens = p => p.closed ? [] : String(p.text).split('\n').map(l => /^[ \t]*@([A-Za-z0-9_.]+)(?=[ \t]|$)/.exec(l)).filter(m => m && p.known.some(k => k.split(' ')[0] === '@' + m[1])).map(m => ({ handle: m[1], alone: ALONE.test(m.input) }));
     const names = [...new Set(intents.flatMap(p => opens(p).map(o => low(o.handle))))], entities = {};
     const rows = names.length ? await mench.entities(q, { named: names }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about`) : [];
     for (const r of rows) entities[low(r.handle)] = { id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about };

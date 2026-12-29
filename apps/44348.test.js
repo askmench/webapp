@@ -63,12 +63,14 @@ const SITE = { id: 2738 };
   await test('the page shows each reference as it was written: alone with its picture, with words as a line of a list, a list under what lists', async () => {
     const cut = src.slice(src.indexOf('  const docAt = {'), src.indexOf('  // the first words of an intent, for the ways on from the top')); assert.ok(cut.length > 1000);
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), rich = t => ({ html: '<p>' + esc(t) + '</p>' });
-    const page = new Function('esc', 'rich', 'refsOf', 'coverIcon', 'Hx', 'n', cut + '; return { docBody, docList, docAt };')(esc, rich, known => new Set(known), c => '[' + c + ']', (h, t, v) => t.replace('{}', v), String);
+    const page = new Function('esc', 'rich', 'refsOf', 'coverIcon', 'Hx', 'n', 'fieldOf', 'valueSays', 'valueHtml', cut + '; return { docBody, docList, docAt };')(esc, rich, known => new Set(known), c => '[' + c + ']', (h, t, v) => t.replace('{}', v), String, (known, name) => name === 'chainlinks' ? ['date'] : null, (F, v) => v === '2026-12-31' ? { text: 'Thu, Dec 31' } : null, got => got.text);
     const d = await doc().read(SITE, 'about', { id: 9 }), bare = h => h.replace(/ (class|href|data-glance)="[^"]*"/g, '');
     assert.strictEqual(bare(page.docBody(d.intents[0], d).html), '<div><p>One place for \u200b#\u2060ideas.</p></div><p><span><span>[far fa-at]</span><a>@MENCH</a></span></p>', 'what it leads to stands below, under headings of its own');
     assert.strictEqual(bare(page.docBody(d.intents[1], d).html), '<div><p>A link joins two things.</p></div><ul><li><span>[far fa-eye]</span><div><a>@Views</a> says so, and #Say more</div></li></ul>'
       + '<p><span><span>[far fa-link]</span><a>@chainlinks</a></span></p><ul><li><span><code>@</code></span><div><a><b>Follows</b></a> <span>@Follows</span><p>From an entity to an entity</p></div></li><li><span>[far fa-eye]</span><div><a><b>Views</b></a> <span>@Views</span></div></li></ul>'
       + '<p><span><span>[]</span><a>@apps</a></span></p><ul><li><span>[c]</span><div><a><b>Tasks</b></a> <span>@tasks</span><p>What is to be done</p></div></li></ul>');
+    const says = v => bare(page.docBody({ hashtag: 'Due', text: '@chainlinks ' + v, known: ['@chainlinks'], files: [], next: [] }, d).html);
+    assert.deepStrictEqual([says('2026-12-31'), says('next week')].map(h => h.replace(/<[^>]*>/g, '')), ['[far fa-link]@chainlinks Thu, Dec 31', '[far fa-link]@chainlinks next week'], 'what a field holds is said as a person says it, and anything else as it was written');
     const many = Array.from({ length: 14 }, (x, i) => ({ handle: 'S' + i, name: 'S' + i, cover: '', about: '' })), rows = h => (h.match(/<li>/g) || []).length;
     assert.ok(rows(page.docList('a:b', many)) === 8 && /data-dall="a:b">Show all 14</.test(page.docList('a:b', many)), 'a long list shows its first eight, and says how many there are');
     page.docAt.all.add('a:b'); assert.strictEqual(rows(page.docList('a:b', many)), 14); assert.strictEqual(rows(page.docList('x', many.slice(0, 10))), 10, 'and one that is hardly longer is shown whole');

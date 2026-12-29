@@ -1,0 +1,50 @@
+  /* ---------- the value of a field, as a person says it ----------
+     A line of an intent that opens with a reference to a field gives the rest of the line to it: "@DueDate 2026-12-31 17:00". What a field holds comes with the
+     references of the intent, behind its name (fieldlines.js on the server): ":date hour", ":decimal CAD". The reference stays as it is written, and the value is said
+     as a person says it: a day by its weekday, a number with what it counts, an address as the way there. Where it is not what the field holds, it stands as it was written.
+     Whoever may change the intent presses a value and changes it where it stands. What does that is the Editor's own code, which comes with the first press (data-fv, apps/31911.page.js). */
+  const fieldOf = (real, name) => { const says = (real && real.at && real.at.get('@' + low(name))) || ''; return says[0] === ':' ? says.slice(1).split(' ') : null; };      // [what it holds, what else is said of that], or null: no field
+  // A day, and the hour where it has one: { at, hour, zone, exact }. With its offset from UTC it is an exact moment, and the reader's own clock tells it
+  const WHEN = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:\s*(Z|[+-]\d{2}:?\d{2})|\s+([A-Za-z][A-Za-z0-9_+\/-]{1,40}))?)?$/;
+  function whenOf(v) {
+    const m = WHEN.exec(String(v || '').trim()); if (!m) return null;
+    const at = m[6] ? new Date(m[0].replace(' ', 'T')) : new Date(+m[1], m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0));
+    return isNaN(at) || (!m[6] && at.getDate() !== +m[3]) ? null : { at, hour: !!m[4], zone: m[7] || '', exact: !!m[6] };
+  }
+  const whenSays = w => w.at.toLocaleString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', ...(w.hour ? { hour: 'numeric', minute: '2-digit' } : {}) }) + (w.zone ? ' ' + w.zone : '');
+  // how far away that is: tomorrow, in 3 days, 2 weeks ago. Of what is more than a year away it is not said
+  const whenFar = w => { const day = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5, days = day(w.at) - day(new Date()), far = Math.abs(days);
+    return far > 365 ? '' : new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(...(far < 14 ? [days, 'day'] : far < 60 ? [Math.round(days / 7), 'week'] : [Math.round(days / 30.4), 'month'])); };
+  // both, where a day stands by itself, as in the window of a task: '' where it is no day
+  const whenBoth = v => { const w = whenOf(v); return w ? '<time datetime="' + esc(v) + '">' + esc(whenSays(w)) + '</time><small class="dim">' + esc(whenFar(w)) + '</small>' : ''; };
+  // a number, and what it counts: minutes with the hours they make, an amount with its currency. One too long to be a number stays as it is written
+  const numberSays = (v, unit) => !/^-?(\d+\.?\d*|\.\d+)$/.test(v) || v.replace(/\D/g, '').length > 15 ? '' : unit ? termSays({ value: v, unit }) : Number(v).toLocaleString(undefined, { maximumFractionDigits: 20, useGrouping: 'min2' });
+  /* What a value says: { text, far, to }, or null where it is not what the field holds. `far`: how far away a day is; `to`: where a press on it leads, for one that is a way there */
+  function valueSays([kind, more], v) {
+    const says = (text, to) => (text ? { text, to } : null);
+    if (kind === 'date' || kind === 'time') { const w = whenOf(v); return w && { text: whenSays(w), far: whenFar(w) }; }
+    if (kind === 'decimal') return says(numberSays(v, more));
+    if (kind === 'percent') return says(/^\d+(\.\d+)?$/.test(v) && v + '%');
+    if (kind === 'boolean') return says(menuSay('YesOrNo', low(v)));
+    if (kind === 'url') return says(/^https?:\/\/\S+$/.test(v) && v.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').replace(/^(.{47}).{2,}$/, '$1…'), v);
+    if (kind === 'email') return says(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && v, 'mailto:' + v);
+    if (kind === 'phone') return says(/^\+?[\d\s().-]{7,}$/.test(v) && v, 'tel:' + v.replace(/[^\d+]/g, ''));
+    return null;
+  }
+  const valueHtml = got => got.to ? '<a href="' + esc(got.to) + '"' + (/^https?:/.test(got.to) ? ' rel="noopener nofollow" target="_blank"' : '') + '>' + esc(got.text) + '</a>' : esc(got.text);
+  /* The settings its reader turned off in an intent, by the hashtag of the intent: [{ field, row, at }], by their place. Such a line is out of the intent, and stays where it stood, off, for as long as the page
+     stands, so that a press puts it back. row: its place among the lines that are drawn; at: among all the lines of the intent. In both, those that are off are counted */
+  const turned = new Map(), editsOf = p => p.edits || turned.has(low(p.hashtag)) ? p.hashtag : '';      // editsOf: what rich is told of an intent whose fields its reader may change
+  function turnedIn(tag, rows, real) { for (const x of turned.get(low(tag)) || []) if (!fieldOf(real, x.field) && x.row <= rows.length) { rows.splice(x.row, 0, '@' + x.field); real.add('@' + low(x.field)); real.at.set('@' + low(x.field), ':off'); } }
+  /* The line of a field, or '' where it is drawn as any other line. ref: its reference, drawn; F: what the field holds; name: the handle the line opens with; v: what it says; nth: which of the
+     lines of that field it is; edits: whether its reader may change it; row: its place among the lines drawn */
+  function fieldLine(ref, F, name, v, nth, edits, row) {
+    if (/…$/.test(v)) return '';                             // cut off for a preview
+    const kind = F[0], turns = kind === 'on' || kind === 'off', picks = kind === 'one', got = turns || picks || !v ? null : valueSays(F, v), away = got && got.far ? ' <small class="fvf">' + esc(got.far) + '</small>' : '', line = says => '<div class="fvl' + (kind === 'off' ? ' off' : '') + '">' + ref + ' ' + says + away + '</div>';
+    if (!edits || (v && (turns || picks || /(^|[\s(\[{"'])[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9]/.test(v)))) return got ? line('<span class="fv">' + valueHtml(got) + '</span>') : '';      // (a line that names anything else is changed in the Editor)
+    const at = ' data-fv="' + esc(name) + '" data-nth="' + nth + '" data-was="' + esc(v) + '" data-kind="' + esc(F.join(' ')) + '"', say = Tx('SayChange7gv7', "Change @{}", picks ? F[1] : name);
+    if (turns) return line('<button type="button" class="fvs" role="switch" aria-checked="' + (kind === 'on') + '" aria-label="@' + esc(name) + '" data-row="' + row + '"' + at + '><i></i></button>');
+    const press = (cls, body, pops = 'dialog') => '<button type="button" class="' + cls + '"' + at + ' aria-haspopup="' + pops + '" aria-expanded="false" title="' + esc(say) + '">' + body + '</button>';
+    return picks ? line(press('fv of', '<span>' + esc(F.slice(2).join(' ')) + '</span>' + icon('chevron-down'), 'menu')) : !v ? line(press('fv none', '<span>' + Hx('SayNothingYet', "Nothing yet") + '</span>' + icon('pen'))) : got && !got.to ? line(press('fv', '<span>' + valueHtml(got) + '</span>' + icon('pen')))
+      : line('<span class="fvt">' + (got ? valueHtml(got) : esc(v)) + '</span> ' + press('fvx', '<span class="vh">' + esc(say) + '</span>' + icon('pen'))).replace('"fvl"', '"fvl words"');      // (words, and an address, are read as the text around them is: what changes them stands behind them)
+  }

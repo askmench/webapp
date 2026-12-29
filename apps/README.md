@@ -125,6 +125,7 @@ day; what several apps share is in `docs/`.
 | 5699101 | **People** `@People`<br>an app of the App Store | `5699101.md` how it works<br>`5699101.page.js` its part of the page: a tab for each kind of person, and the window one person opens in<br>`5699101.test.js`<br>`5699101.menus.js` its menus on the ledger, its tabs among them |
 | 6287 | **Apps**, the App Store, `@apps`<br>the list every app stands under | `6287.md` how it works<br>`6287.js` every app, whatever it does: connectors and views, and how each stands; and the skills and loops that Skills lists<br>`6287.page.js` its page and the page of an app, the window an app that works on an intent or an entity opens, and the line that keeps the site on a phone<br>`6287.menus.js` its menus on the ledger<br>tests: `6287.test.js`, `6287.page.test.js` |
 | 7268 | **Duplicate Entities** `@DuplicateEntities`<br>a hidden app | `7268.js` the entities that share a name<br>`7268.page.js` its part of the page |
+| 31911 | **Editor** `@Editor`, born `@IdeaEditor`<br>a hidden app | `31911.page.js` a value of an intent pressed and changed where it stands: the calendar, the menu, the switch and the box (what is written: `fieldlines.js`; how: `docs/ledger.md`, "The fields of an intent"). Its window is in a part every page shares (`page/writing.js`) |
 | 3901319 | **First Steps** `@FirstSteps`<br>a hidden app | `3901319.js` the steps, and which are done<br>`3901319.page.js` its part of the page |
 | 14565 | **Home** `@Home`<br>an app of the App Store | `14565.page.js` the first page of a site: its own intents as a tree, and what is new |
 | 4269 | **Login / Register** `@login`<br>a hidden app | `4269.md` how it works<br>`4269.js` a code by email or text, how often one may be asked for, and somebody new<br>`4269.session.js` who is signed in, on which site, and signing out of it on every device<br>`4269.page.js` signing in, and a new member's first profile<br>tests: `4269.test.js`, `4269.session.test.js` |
@@ -145,7 +146,7 @@ Their code is in the shared files: the parts of `page/`, and what the server ans
 `portfolio.js`. Moving an app's code out of those into a file here is ordinary work, done
 one app at a time (https://mench.com/MoveAnAppOutOfTheSharedFiles).
 
-`1727532` Check My · `1637076` Community · `44184` JSON · `7291` Logout · `42819` New Entity · `31911` Intent Editor · `44335` Tree Map · `1645292` UP · `12524` Uploads · `31912` Entity Editor
+`1727532` Check My · `1637076` Community · `44184` JSON · `7291` Logout · `42819` New Entity · `44335` Tree Map · `1645292` UP · `12524` Uploads · `31912` Entity Editor
 
 ## From an id to its app
 

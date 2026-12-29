@@ -142,16 +142,9 @@
           : p.found && typed ? '<p class="hint">' + Hx('SayNobodyNewByThatName7zn1', "Nobody new by that name.") + '</p>' : '');
       return;
     }
-    // a calendar: the month, a week from Monday to Sunday, and an hour for whoever wants one. Six weeks whatever the month, so nothing
-    // moves from one to the next, and the days of the month before and after fill what it leaves: gray, and chosen like any other
+    // a calendar: the month (calMonth), and an hour for whoever wants one
     if (!p.drawn) { p.drawn = true; p.el.innerHTML = '<div data-tcalgrid></div><label class="tcalt"><span>' + Hx('SayTime', "Time") + '</span><input class="field" type="time" data-ttimeof aria-label="' + Hx('SayTheHourForADateThatHasOne51jj', "The hour, for a date that has one") + '" value="' + esc(p.time) + '"></label><div class="tcalb" data-tcalbtns></div>'; }
-    const today = dayOf(new Date()), first = new Date(p.y, p.m, 1), lead = (first.getDay() + 6) % 7, value = taskPopValue(p);
-    const cells = Array.from({ length: 42 }, (_, i) => { const d = new Date(p.y, p.m, 1 - lead + i), v = dayOf(d);
-      return '<button type="button" data-tday="' + v + '"' + (d.getMonth() === p.m ? '' : ' class="off" aria-label="' + esc(d.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })) + '"')
-        + (v === p.sel ? ' aria-pressed="true" data-tfocus' : '') + (v === today ? ' aria-current="date"' : '') + '>' + d.getDate() + '</button>'; }).join('');
-    p.el.querySelector('[data-tcalgrid]').innerHTML = '<div class="tcalh"><button type="button" class="ins" data-tcal="-1" aria-label="' + Hx('SayTheMonthBefore', "The month before") + '">' + (icon('chevron-left') || '‹') + '</button><b aria-live="polite">' + esc(first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })) + '</b>'
-      + '<button type="button" class="ins" data-tcal="1" aria-label="' + Hx('SayTheMonthAfter', "The month after") + '">' + (icon('chevron-right') || '›') + '</button></div>'
-      + '<div class="tcal">' + [...Array(7)].map((_, i) => '<i>' + esc(new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 2)) + '</i>').join('') + cells + '</div>';
+    const value = taskPopValue(p); p.el.querySelector('[data-tcalgrid]').innerHTML = calMonth(p);
     p.el.querySelector('[data-tcalbtns]').innerHTML = '<button type="button" class="btn line small" data-tcalclear' + (p.saved ? '' : ' disabled') + '>' + Hx('SayClear', "Clear") + '</button><button type="button" class="btn line small" data-tcaltoday>' + Hx('SayToday', "Today") + '</button>'
       + '<button type="button" class="btn small" data-tcaldone>' + (value && value !== p.saved ? Hx('SaySet', "Set") : Hx('SayDone', "Done")) + '</button>';
   }
@@ -179,10 +172,9 @@
       if (ok && add && tk.pop === p) { if (q) q.value = ''; p.found = null; taskPopDraw(); if (q) q.focus(); }
       return;
     }
-    const nav = e.target.closest('[data-tcal]');
-    if (nav) { const d = new Date(p.y, p.m + Number(nav.dataset.tcal), 1); p.y = d.getFullYear(); p.m = d.getMonth(); taskPopDraw(); taskPopPlace(); return; }
-    const day = e.target.closest('[data-tday]');
-    if (day) { p.sel = day.dataset.tday; return taskPopDate(); }
+    const day = calPress(e, p);
+    if (day === 'month') { taskPopDraw(); taskPopPlace(); return; }
+    if (day) { p.sel = day; return taskPopDate(); }
     if (e.target.closest('[data-tcaltoday]')) { const now = new Date(); p.sel = dayOf(now); p.y = now.getFullYear(); p.m = now.getMonth(); return taskPopDate(); }
     if (e.target.closest('[data-tcalclear]')) { p.sel = ''; p.time = ''; const f = p.el.querySelector('[data-ttimeof]'); if (f) f.value = ''; return taskPopDate(true); }
     if (e.target.closest('[data-tcaldone]')) return taskPopDate(true);

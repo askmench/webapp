@@ -74,7 +74,7 @@
   function fieldCell(t, what, late, wide) {
     const inner = what === 'space' ? (t.space ? wsIcon(t.space) + '<span>' + esc(t.space.name) + '</span>' : '')
       : what === 'people' ? (!t.people.length ? nobody() : wide ? '<span class="tfolk">' + t.people.map(u => '<span>' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></span>').join('') + '</span>' : peopleOf(t.people))
-      : t[what] ? '<time datetime="' + esc(t[what]) + '" title="' + esc(dueLabel(t[what]) + ' · ' + t[what]) + '">' + esc(wide ? dueLabel(t[what]) : rowWhen(t[what])) + '</time>' + (wide ? '<small class="dim">' + esc(t[what]) + '</small>' : '') : '';
+      : !t[what] ? '' : wide ? whenBoth(t[what]) : '<time datetime="' + esc(t[what]) + '" title="' + esc(whenSays(whenOf(t[what]))) + '">' + esc(rowWhen(t[what])) + '</time>';
     const cls = 'tcell f-' + what + (late ? ' late' : '') + (inner ? '' : ' none') + (wide ? ' wide' : '');
     // a task with no due date shows a calendar with a star in its place, in the list and in its window: a press opens the
     // calendar that sets one
@@ -303,8 +303,10 @@
     if (t.preparing) return closeOnly(tag, Tx('SayTasksAreBeingPrepared', "{Tasks} are being prepared"), Tx('SayTryAgainInAMinute2ogv', "Try again in a minute."));
     // the description leaves out a line that only names steps: the checklist below shows each of them
     const stepTags = new Set((t.steps || []).map(s => s.hashtag.toLowerCase())), onlySteps = line => { const w = String(line).trim().split(/\s+/).filter(Boolean); return w.length > 0 && w.every(x => stepTags.has(x.replace(/^[+\-!?:;.,|=_~^*]?#/, '').toLowerCase()) && /#/.test(x)); };
-    const steps = t.steps || [], prog = t.progress, body = rich((t.title ? t.title + '\n' : '') + String(t.text || '').split('\n').filter(l => !onlySteps(l)).join('\n').replace(/\n{3,}/g, '\n\n'), t.known, t.files), none = '<span class="dim">' + Hx('SayNone', "None") + '</span>', late = !taskClosed(t) && taskGroup(t) === 'past';
-    const when = v => v ? '<time datetime="' + esc(v) + '">' + esc(dueLabel(v)) + '</time><small class="dim">' + esc(v) + '</small>' : none;
+    const steps = t.steps || [], prog = t.progress, body = rich((t.title ? t.title + '\n' : '') + String(t.text || '').split('\n').filter(l => !onlySteps(l)).join('\n').replace(/\n{3,}/g, '\n\n'), t.known, t.files, undefined, undefined, undefined, '', undefined, editsOf(t)), none = '<span class="dim">' + Hx('SayNone', "None") + '</span>', late = !taskClosed(t) && taskGroup(t) === 'past';
+    const when = v => whenBoth(v) || none, real = refsOf(t.known);
+    // what it pays and how long it should take: said, and changed by whoever may edit the task, as in the words of any intent (page/fieldvalues.js)
+    const term = x => { const face = '<a class="tterm" href="/@' + esc(x.handle) + '" title="@' + esc(x.handle) + '">' + coverIcon(x.cover, 'tag') + '</a>', F = fieldOf(real, x.handle); return (F && fieldLine(face, F, x.handle, x.value, 0, t.edits)) || face + '<b>' + esc(termSays(x)) + '</b>'; };
     // the same fields as its row in the list, each changed with a press, for whoever may change the task
     const meta = [
       [W('TaskStatus'), stateBtn(t, t.hashtag, true) + (t.stateBy ? '<small class="dim">' + Hx('SayBy9p9o', "by @{} · {}", esc(t.stateBy.handle), ago(t.stateAt)) + '</small>' : '')
@@ -314,7 +316,7 @@
         : t.people.length ? '<span class="tfolk">' + t.people.map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></a>').join('') + '</span>' : nobody()],
       [W('StartAfter'), t.set ? fieldCell(t, 'start', false, true) : when(t.start)],
       [W('DueDate'), t.set ? fieldCell(t, 'due', late, true) : t.due ? '<span class="' + (late ? 'late' : '') + '">' + when(t.due) + '</span>' : none],
-      ...(t.terms || []).map(x => [x.name, '<a class="tterm" href="/@' + esc(x.handle) + '">' + coverIcon(x.cover, 'tag') + '<b>' + esc(termSays(x)) + '</b></a>']),
+      ...(t.terms || []).map(x => [x.name, term(x)]),
       ...(t.parents ? [[Tx('SayAStepOf', "{A step} of"), t.parents.map(p => '<a href="' + esc(taskHref(p.hashtag)) + '" data-topen="' + esc(p.hashtag) + '">' + icon('list-check') + esc(p.title || '#' + p.hashtag) + '</a>').join('')]] : []),
       [Tx('SayWhoReadsIt', "Who reads it"), t.private ? icon('lock') + ' ' + (t.space && new RegExp(';@' + rxSafe(t.space.handle) + '(?![A-Za-z0-9_])', 'i').test(t.text || '') ? Hx('SayKeptToItsPeopleThoseOfTheSpacesAboveItWhoeve9gbd', "Kept to {}: its people, those of the {spaces} above it, whoever it names and {administrators}", esc(t.space.name)) : Hx('SayPrivateOnlyItsAuthorThePeopleItNamesAndAdmin1dhw', "Private: only its author, the people it names and {administrators}")) : Tx('SayEveryone', "Everyone")]];
     const comment = c => '<li class="tcom"><a href="/@' + esc(c.author.handle) + '" aria-label="' + esc(c.author.name) + '">' + avatar(c.author, 's') + '</a><div><div class="who"><b>' + esc(c.author.name || c.author.handle) + '</b><span>@' + esc(c.author.handle) + ' · <a href="/' + esc(c.hashtag) + '">' + ago(c.time) + '</a></span></div>'
@@ -381,7 +383,7 @@
         + '<label><span>' + Hx('SayTo', "To") + '</span><input class="field" type="time" name="to"></label><button class="btn line small">' + Hx('SayAddTime', "Add time") + '</button><p class="err" data-msg role="alert"></p></form>' : '')
       + '</section>' : '';
     return '<div class="wrhead"><h2>' + stateIcon(t.state) + '<span' + (t.may && t.may.edit ? ' class="tname" data-tname="' + esc(t.hashtag) + '" role="textbox" tabindex="0" aria-label="' + Hx('SayTheTitleOfThisTask', "The title of this {task}") + '"' : '') + '>' + esc(t.title || '#' + t.hashtag) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
-      + '<div class="tbody">'
+      + '<div class="tbody fvin" data-fvin="' + esc(t.hashtag) + '">'
       + (t.isTask ? '' : '<p class="sample">' + icon('lock') + ' ' + Hx('SayDoesNotReferenceSoItIsNotATask5prk', "#{} does not reference @{}, so it is not {a task}.", esc(t.hashtag), (esc(H('todo')))) + '</p>')
       + '<dl class="tmeta">' + meta.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl>'
       + ivInTask(t) + reportsIn(t)
@@ -414,10 +416,6 @@
     try { await render(); } finally { tk.noOpen = false; }
     if (tk.open && $('tdlg') && $('tdlg').open) { await taskOpen(tk.open); const nx = document.querySelector('#tdlg [data-tnext]'); if (nx) nx.scrollIntoView({ block: 'nearest' }); }      // the next thing to do stays in sight
   }
-  // what a term of a task says: its value, and for minutes the hours they make
-  const termSays = x => { const v = String(x.value || '').trim(), n = Number(v);
-    if (x.unit === 'min' && n > 0) return n >= 60 ? Tx('SayMinHMin46q3', "{} min ({} h {} min)", n, Math.floor(n / 60), n % 60) : Tx('SayMin1ukc', "{} min", n);
-    return x.unit && x.unit !== 'min' && n >= 0 && v !== '' ? n.toLocaleString(undefined, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' ' + x.unit : v; };
   const leftSay = n => (n === 1 ? Tx('SayOneOfItsStepsIsStillOpenATaskIsFinishedAfter6fup', "One of its {steps} is still open. {A task} is finished after its {steps}") : Tx('SayOfItsStepsAreStillOpenATaskIsFinishedAfterIt4wih', "{} of its {steps} are still open. {A task} is finished after its {steps}", n));
   // A step that asks something (photos, a choice, words), answered right in the checklist (the cleaner's guest review first).
   // What the step asks comes with it from the server (s.ask); what is chosen, written and sent waits here, by task and step,

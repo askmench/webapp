@@ -80,6 +80,41 @@ i.far, i.fas { width: 1.25em; text-align: center; }
 .text a.ref:hover { text-decoration: underline; }
 .text a.appref { display: inline-block; margin-left: 2px; padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; }      /* beside a reference to an app: loads it; to a page of the web: opens it */
 .text a.appref:hover { background: var(--hover); color: var(--ink); text-decoration: none; }
+/* A line of an intent that gives a field its value (page/fieldvalues.js): the reference as it is written, and the value as a person says it, in a frame of its own. Whoever may change
+   the intent presses it (apps/31911.page.js): a calendar or a menu opens beside it, or a box takes its place. Its frame is a shade of the text it stands in, so it is right in a message of any color */
+.fvl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0; white-space: normal; }
+.fv { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 28px; padding: 2px 12px; border-radius: 999px; background: color-mix(in srgb, currentColor 7%, transparent); font-weight: 500; line-height: 1.35; text-align: left; overflow-wrap: anywhere; }
+button.fv, .fvx { transition: background .12s; }
+button.fv:hover, button.fv[aria-expanded="true"], .fvx:hover, .fvx[aria-expanded="true"] { background: color-mix(in srgb, currentColor 14%, transparent); }
+.fv > .ic, .fv > i { width: 12px; height: 12px; font-size: 12px; opacity: .5; }
+button.fv:hover > .ic, button.fv:hover > i { opacity: .9; }
+.fv.of { font-weight: 400; color: var(--muted); }
+.fvl.words { display: block; }
+.fvl.words .fvx { width: 24px; height: 24px; vertical-align: middle; }
+.fvl.words.typing { display: flex; }
+.fv.none { background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font-weight: 400; }
+.fv a, .fvt a { color: var(--blue); }
+.fv a:hover, .fvt a:hover { text-decoration: underline; }
+.fvt { min-width: 0; overflow-wrap: anywhere; }
+.fvf { color: var(--muted); font-size: 13px; }
+.fvx { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--muted); }
+.fvx .ic, .fvx i { width: 12px; height: 12px; font-size: 12px; }
+.fvs { position: relative; flex: none; width: 36px; height: 22px; border-radius: 999px; background: color-mix(in srgb, currentColor 26%, transparent); transition: background .15s; }
+.fvs[aria-checked="true"] { background: var(--blue); }
+.fvs i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); transition: transform .15s; }
+.fvs[aria-checked="true"] i { transform: translateX(14px); }
+.fvl.off > a { opacity: .5; }
+.fv.busy, .fvx.busy, .fvs.busy, .fve.busy { opacity: .5; pointer-events: none; }
+.fvl.typing > .fv, .fvl.typing > .fvt, .fvl.typing > .fvx, .fvl.typing > .fvf { display: none; }
+.fve { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 260px; min-width: 0; margin: 0; padding: 0; }
+.fve .field { flex: 1 1 170px; width: auto; min-width: 0; padding: 5px 12px; font-size: 16px; }
+.fveb { display: flex; gap: 6px; }
+.fve .err, .tpop .err { flex-basis: 100%; margin: 2px 0 0; font-size: 14px; }
+.tpop .err { margin: 8px 4px 0; }
+.tmeta dd > .fvl { flex: 1 1 auto; margin: 0; }
+.fvm { max-height: min(60vh, 420px); overflow: auto; }
+.fvm button > :last-child:not(span) { margin-left: auto; }
+.msg.own .bubble .fvf, .msg.own .bubble .fv a, .msg.own .bubble .fvt a { color: inherit; }
 .text .media { margin: 10px 0; }
 .picwait { margin: 10px 0; }
 .picwait .btn { max-width: 100%; overflow-wrap: anywhere; text-align: left; }

@@ -118,6 +118,7 @@ const engine = require('./skills'), core = engine.reads({ AnswerALoopWithTrueNum
 pub.editWith({ check: (id, parsed) => engine.refusal(id, parsed), changed: id => { saidApps.changed(id); engine.changed(id).catch(e => console.error('[skills] not read again: ' + e.message)); } });      // a change of one that loses what the code needs is not taken; one that is taken is followed at once
 const registry = require('./registry'), tray = require('./tray');      // what the code needs and the ledger does not hold yet, and the one writer of it
 const entities = require('./entities');                      // what the ledger says of an entity and of what stands under it
+const fieldLines = require('./fieldlines');                  // the fields of an intent: its lines that give one a value, and the change of one where it stands
 const born = require('./born'); born.keep.lacks = true;                              // an entity the code knows by name is found by the handle it was born with: every handle can change
 const wording = require('./words');                           // the texts the site writes in its own words, each an entity on the ledger
 const terms = require('./terms');                             // ...and the terms they say by their entities: {space} is what @Spaces is called
@@ -250,7 +251,7 @@ async function homeFeed(site, before) {
   const cp = await contentPulse(), h = homeMemo.get(site.id);
   homeRead.set(site.id, { site, at: Date.now() });
   if (h && h.cp === cp) return h.feed;
-  const feed = await api.feed(site);
+  const feed = await reader.run({ me: null }, () => api.feed(site));      // kept for everybody, so it is read as a visitor reads it: what is one member's own (what they may change of an intent) stands on no page of another
   homeMemo.set(site.id, { cp, feed, at: Date.now() });
   return feed;
 }
@@ -603,7 +604,7 @@ async function agentsDue() {
   } finally { agentState.busy = false; }
   return n ? (n === 1 ? Sx('Say1TaskOfAnAgentEndedAndWasAnswered5zwl', "1 {task} of {an agent} ended and was answered") : Sx('SayTasksOfAgentsEndedAndWereAnswered1dbd', "{} {tasks} of {agents} ended and were answered", n)) : '';
 }
-const MAY = require('./numbers')({ intents: 'IntentsAnHour', messages: 'MessagesAnHour', files: 'FilesAnHour', changes: 'ChangesByHandAnHour', freshDays: 'DaysAnAccountIsNew',
+const MAY = require('./numbers')({ intents: 'IntentsAnHour', messages: 'MessagesAnHour', files: 'FilesAnHour', changes: 'ChangesByHandAnHour', fields: 'FieldChangesAnHour', freshDays: 'DaysAnAccountIsNew',
   freshIntents: 'IntentsAnHourOfANewAccount', freshMessages: 'MessagesAnHourOfANewAccount', freshEntities: 'EntitiesAnHourOfANewAccount',
   freshNamed: 'EntitiesANewAccountNames', keys: 'KeysAMemberHolds', looks: 'SearchesAMinuteFromOneAddress' });
 const LENGTHS = require('./numbers')({ intent: 'CharactersInAnIntent', about: 'CharactersInADescription', message: 'CharactersInAMessage', answer: 'CharactersInAWrittenAnswer' });      // how long what somebody types may be: the page is told, so that a field takes no more
@@ -647,14 +648,14 @@ const formSettings = () => made('the settings of forms', async () => {
     WHERE pl.entity_in = $1 AND pl.type = $2 AND pl.intent_in IS NULL AND pl.intent_out IS NULL
       AND EXISTS (SELECT 1 FROM mench.links x WHERE x.entity_in = $4 AND x.entity_out = s.id AND x.type = $2 AND x.intent_in IS NULL AND x.intent_out IS NULL)
     ORDER BY pl.entity_out, ${ledgerOrder.UNDER('fl')}`, [ID.FORMS, pub.INCLUDE, DATA_TYPES, FORM_SETTINGS]);
-  const kinds = new Map((await mench.links(q, { with: { u: 'entity_out' }, entity_in: DATA_TYPES, type: pub.INCLUDE, alone: true }, 'u.id, u.handle, u.name, l.value AS sample')).map(d => [Number(d.id), { handle: d.handle, name: d.name, sample: d.sample || '' }]));
+  const kinds = new Map((await mench.links(q, { with: { u: 'entity_out' }, entity_in: DATA_TYPES, type: pub.INCLUDE, alone: true }, 'u.id, u.handle, u.name, l.value AS sample')).map(d => [Number(d.id), { k: fieldLines.KIND[Number(d.id)] || 'text', handle: d.handle, name: d.name, sample: d.sample || '' }]));
   const forms = {};
   for (const r of rows) {
     const list = forms[String(r.form)] || (forms[String(r.form)] = []);
     if (list.some(x => x.handle === r.handle)) continue;
     const k = r.kind ? kinds.get(Number(r.kind)) : null;
     list.push({ handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about || '', says: r.says ? String(r.says).slice(0, 200) : undefined,
-      kind: k ? { handle: k.handle, name: k.name, sample: k.sample } : undefined });
+      kind: k ? { k: k.k, handle: k.handle, name: k.name, sample: k.sample } : undefined });
   }
   // The options of an AI reply. They are the entities the ledger places under @AICommands, in its order, each read as a form's
   // setting is: one placed under a data type takes a value of that type, one under none is a switch, on when it is
@@ -663,7 +664,7 @@ const formSettings = () => made('the settings of forms', async () => {
   const cmds = cid ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: cid, type: pub.INCLUDE, alone: true, given: { data_types: DATA_TYPES, include: pub.INCLUDE } }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about, (SELECT dl.entity_in FROM mench.links dl JOIN mench.links dd ON dd.entity_in = :data_types AND dd.entity_out = dl.entity_in AND dd.type = :include AND dd.intent_in IS NULL AND dd.intent_out IS NULL WHERE dl.entity_out = u.id AND dl.type = :include AND dl.intent_in IS NULL AND dl.intent_out IS NULL ORDER BY ${ledgerOrder.UNDER('dd')} LIMIT 1) AS kind, (SELECT dl.value FROM mench.links dl JOIN mench.links dd ON dd.entity_in = :data_types AND dd.entity_out = dl.entity_in AND dd.type = :include AND dd.intent_in IS NULL AND dd.intent_out IS NULL WHERE dl.entity_out = u.id AND dl.type = :include AND dl.intent_in IS NULL AND dl.intent_out IS NULL ORDER BY ${ledgerOrder.UNDER('dd')} LIMIT 1) AS hint`, ledgerOrder.UNDER('l')) : [];
   const asked = [], known = new Map((await ai.apps().catch(() => [])).filter(a => a.command).map(a => [a.id, a]));      // `of`: the list one of holds at a time; `k`: the handle it was born with
   for (const r of cmds) { if (asked.some(x => x.handle === r.handle)) continue; const k = r.kind ? kinds.get(Number(r.kind)) : null;
-    asked.push({ handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about || '', k: (known.get(Number(r.id)) || {}).born || '', of: (known.get(Number(r.id)) || {}).of, kind: k ? { handle: k.handle, name: k.name, sample: String(r.hint || '').slice(0, 80) || k.sample } : undefined }); }
+    asked.push({ handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about || '', k: (known.get(Number(r.id)) || {}).born || '', of: (known.get(Number(r.id)) || {}).of, kind: k ? { k: k.k, handle: k.handle, name: k.name, sample: String(r.hint || '').slice(0, 80) || k.sample } : undefined }); }
   return { forms, ai: asked };
 });
 async function ledgerList(id) {
@@ -1012,13 +1013,15 @@ async function present(rows, { embeds = '', deep = 0 } = {}) {      // embeds: w
   // the intents each one leads on to, inside it (inside.js): only where its reader may read its words, and never a poll's options, which are the poll
   const within = embeds ? await inside.of(rows.filter(r => bodies.get(String(r.id)) !== null && !polls.get(String(r.id))), embeds, marked, deep) : new Map();
   const isOf = await kindReader(), bareWords = await leftmenu.viewlessWords(q);
+  // the lines that give a field its value, each told as what it is, and which of these intents their reader may change those of, where they stand (fieldlines.js)
+  const F = await fields.known(), edits = await fields.theirs(asker, rows, textOf, limited);
   const tongues = await pub.languages(q), langOf = body => { for (const m of String(body || '').matchAll(/(^|[\s(\[{"'])@(\d+)(?![A-Za-z0-9])/g)) { const l = tongues.byId.get(Number(m[2])); if (l) return { handle: l.handle, name: l.name, code: l.code }; } return undefined; };
   return rows.map(r => {
     const known = new Set(), { title, text } = readable(textOf(r), names, known), a = names.un.get(Number(r.creator)) || {};
     const secret = limited.has(String(r.id)), said = r.said ? saids.get(String(r.id) + ':' + r.link) : undefined;
-    const s = r.stats || {}, n = k => Number(s[k] || 0), ins = within.get(String(r.id)) || {};
+    const s = r.stats || {}, n = k => Number(s[k] || 0), ins = within.get(String(r.id)) || {}, may$ = edits.has(String(r.id)), holds = new Map([...fieldLines.told(F, textOf(r), may$)].map(([id, says]) => ['@' + (names.un.get(id) || {}).handle, ':' + says]));
     return { id: Number(r.id), hashtag: r.hashtag, title, text, is: isOf(textOf(r), names),
-      known: [...known].map(k => { const says = k[0] === '@' ? (sites.get(String(r.id)) || {})[k.slice(1)] : titled.get(k); return says ? k + ' ' + says : k; }),      // the references in the text that exist, so the page links those and nothing else; after the name of a page of the web, its address, and after a code what its intent says first
+      known: [...known].map(k => { const says = k[0] === '@' ? (sites.get(String(r.id)) || {})[k.slice(1)] || holds.get(k) : titled.get(k); return says ? k + ' ' + says : k; }), edits: may$ || undefined,      // the references in the text that exist, so the page links those and nothing else; after the name of a page of the web, its address, after a field what it holds, and after a code what its intent says first
       files: shows.get(String(r.id)) || [],
       time: r.time, author: { id: Number(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' },
       counts: { views: n(T.start) + n(T.cont) + n(T.seen), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply), reposts: reposted.get(String(r.id)) || 0, quotes: quoted.get(String(r.id)) || 0 }, poll: polls.get(String(r.id)), asked: asks.get(Number(r.id)), quoting: quoting.get(String(r.id)), shape: shaped.has(String(r.id)) ? shapeOut(shaped.get(String(r.id))) : undefined, lang: langOf(r.body), pinned: !!r.pinned, limited: r.open === false, granted: r.granted === true || undefined,
@@ -2152,8 +2155,8 @@ function mayLook(ip, now = Date.now()) {
   if (!l || now - l.at > 60000) { looked.set(ip, { at: now, n: 1 }); return true; }
   return ++l.n <= MAY.looks;
 }
-// Intents an hour for one member. Messages have a limit of their own: a conversation goes faster than writing intents
-const mayIntent = often(() => MAY.intents), mayMessage = often(() => MAY.messages);
+// Intents an hour for one member. Messages have a limit of their own: a conversation goes faster than writing intents. So have the fields of an intent, each of which is changed with a press or two
+const mayIntent = often(() => MAY.intents), mayMessage = often(() => MAY.messages), mayField = often(() => MAY.fields);
 const media = require('./media.js')({ log: line => console.log(line), store: () => fileStore });      // photos and videos: checked, cleaned, named by their hash, kept in S3
 const copies = require('./copies')({ pool, store: media.apart, keys, compare: async run => ({ ...await require('./db/measure').compare(run), open: await readers.opened(run).catch(e => { console.error('[copies] what a deletion opened was not looked for: ' + quiet(e)); }) }), log: line => console.log(line), code: () => BUILD });      // a locked copy of the whole ledger, every night, in that bucket
 const mayUpload = often(() => MAY.files);                               // files a member sends in an hour
@@ -2269,6 +2272,10 @@ Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hidde
 // it, changed in one window and saved as an edit of each intent, by whoever may change both
 const linkValues = require('./linkvalues')({ pool, q, pub, Refuse: pub.Refuse, GRANT, TITLE_PLAIN: pub.TITLE_PLAIN, named, lookup, read: (rows, me) => readFor(rows, me),
   source: (...a) => api.source(...a), owns: changesEntity, adminOf: (me, p) => tasks.adminOf(me, p), log: line => console.log('[mass edit links] ' + line) });
+// The fields of an intent (fieldlines.js): what each of its lines holds, and the change of one where it stands, as an edit of the intent
+const fields = fieldLines({ q, pub, made, idsOf: born.idsOf, source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), runs: (me, p) => tasks.runs(me, p), opened: (rows, me) => mayOpen(rows, me), models: async () => new Set((await api.aiSets()).flatMap(x => x.ids.map(Number))),
+  write: async (site, me, body, settled) => { if (!mayField(me.id)) throw manyChanges(); return writeIntent(site, me, body, { field: true, settled }); },
+  again: async id => { const [c] = await present(await mench.intents(q, { id, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open`)); return c ? { now: { title: c.title, text: c.text, known: c.known, edits: c.edits } } : {}; } });
 const merging = require('./merge')({ pool, q, pub, Refuse: pub.Refuse, born, ENTITY: ID.ENTITY, VOID: pub.VOID,
   holdsAll: async id => ADMINS.has(Number(id)) || await holds(Number(id), 'SuperpowerOfIdeation').catch(() => true),
   extraNames: async () => Object.keys((await legend()).words).filter(k => /^icon/.test(k)),
@@ -3217,6 +3224,7 @@ const DOORS = new Map(Object.entries({
   here: {
     keys: keysDo, connect: agentAnswered, pins: (site, me, body) => leftMenus.pin(site, me, body),      // an intent, an entity or an app, pinned in the member's own left menu or unpinned
     leftmenu: async (site, me, body) => { const at = await menuSite(site, body.site); return body.as ? leftMenus.seen(at, me, body) : leftMenus.save(at, me, body); },      // a left menu, saved or reset: a member's own, a space's or a site's; or, with `as`, what somebody would have with it
+    'intents/field': (site, me, body) => asApp('IdeaEditor', () => fields.change(site, me, body)),      // one line of an intent changed where it stands: a day, a number, a choice, a setting on or off (fieldlines.js)
     vault: (site, me, body) => vaultDo(site, me, body),
     spaces: async (site, me, body) => {                                    // a space made, renamed, deleted, joined, left; who is in it; its place in the tree; a connection shared with it (pms); the space a person works in (payroll)
       const r = body.do === 'staff' ? await payroll.act(site, me, { do: 'staff', space: body.space, person: body.person, on: body.on, confirmed: body.confirmed }) : ['share', 'unshare', 'place'].includes(body.do) ? await pms.shareWith(site, me, body) : await spacesApp.act(site, me, body);
@@ -3370,6 +3378,7 @@ const READS = new Map(Object.entries({
   },
   member: {
     superpowers: async () => ({ ok: true, ...(await rights.list()) }),      // who holds each superpower, and who may take each key action (rights.js)
+    'intents/choices': (site, me, arg) => fields.options(arg('of')),      // what a setting that is a choice can be: the currencies
     messages: (site, me, arg, rest) => { const who = decodeURIComponent(rest[0] || ''), way = some(arg, 'before', 'only');      // one conversation: a thread a connection brought in by its hashtag, and the member's own by who is in it ("@Ana+@Bo"); with neither, the chats and the talk with AI models as they were before one list held both
       return !who ? api.conversations(site, me) : /^in:/i.test(who) ? threadIn(site, me, who.slice(3), way.before, way.only) : talks.open(site, me, who.replace(/^ai:/i, ''), way); },
     inbox: (site, me, arg) => inbox.list(site, me, { ...some(arg, 'source', 'state', 'before', 'from', 'to', 'kind', 'listing', 'group', 'tz', 'mark', 'assignee'), ids: arg('ids') === '1' }),      // the conversations the member's connections brought in, newest first
@@ -3456,7 +3465,7 @@ async function previewIntent(site, me, body) {
   pv.problems = [...(pv.problems || []), ...commandRules.missing(pv.refs, (await formSettings().catch(() => ({ ai: [] }))).ai || [])];      // an AI command that takes a value and has none
   return { ok: true, ...pv };
 }
-// an intent published, or changed (body.edit). `how.formed`: a form of the site put its lines together, and nobody typed whom it names (saidapp.js)
+// an intent published, or changed (body.edit). `how.formed`: a form of the site put its lines together, and nobody typed whom it names (saidapp.js). `how.field`: one value of it alone was changed (fieldlines.js), which has a limit of its own. `how.settled`: who may make this change was settled by whoever asks
 // An intent written for somebody who is no member and signed in nowhere: the guest of a stay, from the page of that stay (apps/7966811.js). Its text was made here, with their words in it as words alone
 async function writeAsGuest(site, who, text) {
   const done = await pub.publish(pool, q, { site, me: who, text, trusted: true }); beat.at = 0;
@@ -3464,9 +3473,9 @@ async function writeAsGuest(site, who, text) {
 }
 async function writeIntent(site, me, body, how = {}) {
   const edit = editOf(body), no = await paypalRefused(site, body.text); if (no) throw new pub.Say(no);
-  if (!mayIntent(me.id)) throw tooMany();
+  if (!how.field && !mayIntent(me.id)) throw tooMany();
   if (await isFresh(me)) {                                   // a new account: fewer intents an hour, and fewer people named in each, written or edited
-    if (!how.formed && namesIn(String(body.text || '')).size > MAY.freshNamed) throw new pub.Say(Sx('SayANewAccountNamesEntitiesInAnIntentAtMostForI2the', "A new account names {} {entities} in {an intent} at most, for its first {} days", MAY.freshNamed, MAY.freshDays));
+    if (!how.formed && !how.field && namesIn(String(body.text || '')).size > MAY.freshNamed) throw new pub.Say(Sx('SayANewAccountNamesEntitiesInAnIntentAtMostForI2the', "A new account names {} {entities} in {an intent} at most, for its first {} days", MAY.freshNamed, MAY.freshDays));
     if (!edit && !mayFresh(me.id, 'intent', MAY.freshIntents)) throw tell(429, Sx('SayANewAccountWritesIntentsAnHourAtMostForItsFi55r6', "A new account writes {} {intents} an hour at most, for its first {} days. Try again a little later", MAY.freshIntents, MAY.freshDays));
   }
   await social.guard(me, body.text, edit);                   // nobody replies to, or references, an intent that is not open to them, or one of somebody who blocked them
@@ -3475,7 +3484,7 @@ async function writeIntent(site, me, body, how = {}) {
   // a reply that does not say who reads it is read by whoever may read the intent it answers (readers.js), unless its writer made it public
   // and a program that changes an intent keeps it to its readers where its words leave them out
   const kept = body.public === true ? [] : !edit ? await readers.due(body.text, me) : me.viaKey ? (await readers.still(edit, body.text)).map(line => ({ line, stop: true })) : [];
-  const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi });
+  const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi, trusted: how.settled === true });
   if (kept.some(x => !x.stop)) done.kept = kept.filter(x => !x.stop).map(x => x.name);
   beat.at = 0;
   // what follows (setsoff.js): an AI model or agent it names answers it. The reader does not wait for the answer

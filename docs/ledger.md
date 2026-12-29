@@ -281,6 +281,26 @@ A link carries a value only when an entity is on it.
 
 A value is changed from the row of its link, not from the entity or the intent on its own. The Entity Editor opened on a profile has no value in it; opened from a row that is a link, it carries that link's value under the entity's fields (an administrator). For a link between two entities the new link voids the old one. For an intent's link the value is written into the intent's text, on the line that references the entity, and saved as an edit of that intent, since an intent's links are what its text says. An author changes the values of their own intent in the Intent Editor, on those lines. A private value, and a value of a limited intent, is never shown or changed here.
 
+## The fields of an intent
+
+A line that opens with a reference to a field gives the rest of the line to it: `@DueDate 2026-12-31 17:00`. An intent is shown as it was written, so the reference stands there as it is, and what follows it is said as a person says it: "Thu, Dec 31, 2026, 5:00 PM, in 2 days" (`page/fieldvalues.js`). Whoever may change the intent presses it, and changes it there (`fieldlines.js`, and the Editor's own `apps/31911.page.js`). It is said so wherever the words of an intent are shown, and changed on its page, in a list of intents, inside another intent and in the window of a task.
+
+Which entity is a field, and what it holds, is said on the ledger by where it stands:
+
+| It stands under | What it is | How it is changed |
+|---|---|---|
+| a data type (`@DataTypes`) | a value: a day, a day and an hour, a number, a percentage, yes or no, a phone number, an email address, a web address, words | a day in the calendar of Tasks, yes or no in a menu, the rest typed in its place |
+| what a number counts (`@NumberUnits`) | minutes ("150 min (2 h 30 min)"), or an amount in a currency ("112.50 CAD"). Under `@UnitMoney`, in the currency the same intent names | typed in its place |
+| a setting of a form that stands under `@DataSingleChoice` (`@Currency`, `@PriceCountedBy`) | one of several, on a line of its own | a menu of them |
+| a form, as one of `@FormSettings` that holds nothing (`@Required`) | on, where the intent has the line | a switch. Off, its line is out of the intent, and stays on the page until its reader goes elsewhere, so that a press puts it back where it stood |
+
+- **A value that is not what its field holds** (`@DueDate next Friday`) stands as it was written, and is changed all the same. A line that names anything else besides is changed in the Editor.
+- **What the page is told** stands behind the name of the reference, as the address of a page of the web does (`present` in `server.js`): `known: ['@DueDate :date hour', '@Price :decimal CAD']`. Whoever may change the intent is told `edits: true`, and which references are a choice or a switch: `@CanadianDollars :one Currency Currency`, `@Required :on`.
+- **Who.** Whoever the Editor lets change the intent, and whoever the intent itself names as its admin with `_@`, be it a task or not. What a connection keeps is not changed here, nor what an AI model answered (what it took stands in it), and a loop is by its writer and administrators alone.
+- **What is written** is an edit of the intent by that member, through the way every intent is written, so every rule of an edit holds. It is previewed first, and not made where anything but that line would change. Where the line says something else by now, nothing is written and the page shows how it stands. A member has `@FieldChangesAnHour` of them.
+
+`POST /api/intents/field { intent, field, nth, was, and one of value, gone: true, to, on }` changes one line (`change` in `fieldlines.js` says what each is). `GET /api/intents/choices?of=Currency` is what a choice can be.
+
 ## Many at once
 
 On any page that lists entities or intents whoever may change, place or delete them has a **Select** button at the foot of the window. While selecting, a press on a row picks it (a second lets it go, "All on this page" picks every row), and one action is chosen for all of them. What can be chosen is read from the ledger: the entries of `@EntityMassUpdates` for entities and `@IntentMassUpdates` for intents that this code can carry out, in the ledger's order and under the ledger's names, followed by the removals and the unlinking of the dropdowns.

@@ -22,6 +22,7 @@
     // an address that says to begin (/Hashtag?start) opens the walk at once: the link for whoever is to fill it in. The page under it goes by its own address again, and is there when they leave the walk
     if (sp.has('start') && views.focusTag) ready = (was => () => { if (was) was(); history.replaceState(null, '', '/' + p.hashtag); late('focusOpen', p.hashtag); })(ready);
     const more = l.more ? moreAt('/api/intent/' + encodeURIComponent(p.hashtag) + '?links=' + encodeURIComponent(l.tab) + (l.only ? '&type=' + l.only : '') + '&before=' + l.more) : '';
+    const real = refsOf(p.known); if (l.shape === 'mentions') for (const r of l.rows) { const F = r.value ? fieldOf(real, r.handle) : null, says = F && valueSays(F, r.value); if (says) r.value = says.text; }      // what it says of a field, said here as in its words
     const refs = menuOf(p.menu, l.tab, l.first, key => base + (key ? '?links=' + encodeURIComponent(key) : ''), true)
       + noteOf(cur, p.mine ? '' : '@' + p.author.handle) + (cur ? chipsOf(l.types, l.only, cur.count, base + '?links=' + encodeURIComponent(l.tab), l.shape === 'views') : '') + (context ? tab : cards(linkRows(l) + more));
     if (context) ready = (was => () => { if (was) was(); late('ctxFill'); })(ready);

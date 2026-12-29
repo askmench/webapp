@@ -56,6 +56,7 @@ const entities = require('../entities');
 
 const spaces = require('../spaces');      // which spaces there are, who is in each and what they open
 const given = require('../given');      // who the work of an intent is given to: +@, and _@ on the older ones
+const { units } = require('../fieldlines');      // what a number counts: minutes, or money in a currency
 const { onList } = require('../listed');      // an intent on a list: a task on that of its state, or put away
 // a line that is one reference to an entity, with whatever follows it: "@DueDate 2026-12-31", ";@Name"
 const refOf = line => { const m = /^\s*([;:_.,!+|=?~^*-]?)@([A-Za-z0-9_.]+)(?:[ \t]+(.*))?\s*$/.exec(line); return m ? { mark: m[1], handle: m[2].toLowerCase(), rest: (m[3] || '').trim() } : null; };
@@ -132,14 +133,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // The terms of a task (what it pays, how long it should take): the entities placed under @TaskTerms, in its order. A task or
   // a step names one on a line of its own, with its value after it ("@EstimatedMinutes 30"); the value is read from the
-  // words as the reader is shown them, so a private task reads too. `unit`: what the number counts, by the unit the term
-  // stands under (@NumberUnits): 'min' for minutes, else a currency's three letters, as the link that places the currency
-  // says them.
+  // words as the reader is shown them, so a private task reads too. `unit`: what the number counts (fieldlines.js), 'min' for
+  // minutes, else a currency's three letters.
   const termsList = () => made('the terms of a task', async () => {
-    const list = ((await entities.tree(q, 'TaskTerms')) || {}).kids || [], units = ((await entities.tree(q, 'NumberUnits', 2)) || {}).kids || [], codes = new Map();
-    for (const u of units) if (u.born === 'unitminutes') codes.set(u.id, 'min'); else for (const c of u.kids || []) codes.set(c.id, String(c.value || '').trim().toUpperCase());
-    const under = new Map(); if (list.length && codes.size) for (const r of await mench.links(q, { type: INCLUDE, entity_in: [...codes.keys()], entity_out: list.map(u => u.id), alone: true }, 'l.entity_in, l.entity_out')) under.set(Number(r.entity_out), codes.get(Number(r.entity_in)));
-    return list.map(u => ({ handle: u.handle, name: u.name, cover: u.cover, unit: under.get(u.id) }));
+    const list = ((await entities.tree(q, 'TaskTerms')) || {}).kids || [], counts = list.length ? await units(q) : new Map();
+    return list.map(u => ({ handle: u.handle, name: u.name, cover: u.cover, unit: counts.get(u.id) }));
   });
   const termsIn = (list, text) => {
     if (!list.length || !text) return undefined;
@@ -611,7 +609,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     }
     // whoever runs its space, or every one, and changes who it is given to only as that: the people of its space, to choose among
     const group = t.giveGroup && t.space ? spaces.find(spaces.held(), t.space.handle) : null, groupPeople = group ? (await folkOf([group.id])).get(group.id) : undefined;
-    return { ...t, groupPeople, isTask, form, reports: await told, text: card.text, known: card.known, files: card.files, may: { state: t.on, set: t.set, edit: t.edit, give: !!t.give, giveGroup: !!t.giveGroup, pick: !!t.pick, time: !!t.forMe && !!k.time }, entries, stepsTime,
+    return { ...t, groupPeople, isTask, form, reports: await told, text: card.text, known: card.known, edits: card.edits, files: card.files, may: { state: t.on, set: t.set, edit: t.edit, give: !!t.give, giveGroup: !!t.giveGroup, pick: !!t.pick, time: !!t.forMe && !!k.time }, entries, stepsTime,
       stateBy: own ? who.get(own.by) : undefined, stateAt: own ? own.at : undefined, parents: parents.length ? parents : undefined,
       progress: t.steps, steps: stepsList, terms: termsIn(terms, card.text), comments, history: await historyOf(row, me, k, stepsList, comments, [...subIds]) };
   }
@@ -1176,13 +1174,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // The two things publishing asks of a task whenever an intent is changed by anyone, from anywhere (pub.editWith):
   // who else may change the intent, and what a change of it may not do.
-  //   A task's intent is changed by its creator and by the members it names with _@, its admins.
-  async function adminOf(run, me, intent) {
+  //   A task's intent is changed by its creator and by the members it names with _@, its admins. `any`: whether an intent a member wrote names them so, be it a task or not:
+  //   whoever runs an intent changes what its fields say (fieldlines.js).
+  async function adminOf(run, me, intent, any = false) {
     if (!me || !intent) return false;
     const k = await ids();
     if (!k) return false;
     // (a task a person wrote: one a connection brought in is kept where it came from, and its intent is not changed here)
-    return (await mench.links(run, { intent_in: intent.id, type: GRANT, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = :intent AND t.entity_in = :todo AND t.entity_out IS NULL AND t.intent_out IS NULL) AND EXISTS (SELECT 1 FROM mench.links g WHERE g.type = :include AND g.entity_in = ANY(:x::bigint[]) AND g.entity_out = :creator AND g.intent_in IS NULL AND g.intent_out IS NULL)', given: { intent: intent.id, todo: k.todo, include: INCLUDE, x: await members(), creator: intent.creator } }, '1', '', 1)).length > 0;
+    return (await mench.links(run, { intent_in: intent.id, type: GRANT, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, if: (any ? '' : 'EXISTS (SELECT 1 FROM mench.links t WHERE t.intent_in = :intent AND t.entity_in = :todo AND t.entity_out IS NULL AND t.intent_out IS NULL) AND ') + 'EXISTS (SELECT 1 FROM mench.links g WHERE g.type = :include AND g.entity_in = ANY(:x::bigint[]) AND g.entity_out = :creator AND g.intent_in IS NULL AND g.intent_out IS NULL)', given: { ...(any ? {} : { intent: intent.id, todo: k.todo }), include: INCLUDE, x: await members(), creator: intent.creator } }, '1', '', 1)).length > 0;
   }
   //   And whoever changes it, who the task is given to stays as it is unless one of the people it is given to makes
   //   the change, or whoever runs its space (or it was given to nobody). Its creator rewrites its words and its dates, not who has it.
@@ -1303,7 +1302,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     });
   }
 
-  return { STATES, known: ids, states, list, mineOpen, naming, mapped, one, setState, answer, create, comment, edit, assign, settle, adminOf: (me, intent) => adminOf(q, me, intent), addTime, removeTime, archive, duplicate };
+  return { STATES, known: ids, states, list, mineOpen, naming, mapped, one, setState, answer, create, comment, edit, assign, settle, adminOf: (me, intent) => adminOf(q, me, intent), runs: (me, intent) => adminOf(q, me, intent, true), addTime, removeTime, archive, duplicate };
 };
 /* What somebody may do with a task, from how they stand with it (the table is where `standing` is). `s`: who (it is given to), forMe (they are one
    of those), admin (named _@), mine (they wrote it), circle (they have it in front of them), leads (they run its space, or one above it), priv (it has a

@@ -710,16 +710,16 @@
   const setsIn = box => !box ? [] : box.dataset.form === 'ai' ? aiSetsOf() : setsOf(box.dataset.form);
   // what a setting takes, by the data type it is placed under: how it is asked for, and whether what was typed will do
   const SET_KINDS = {
-    decimal: { type: 'text', mode: 'decimal', ok: v => /^-?\d+(\.\d+)?$/.test(v), bad: () => Tx('SayEnterANumber', "Enter a number") },
+    decimal: { type: 'text', mode: 'decimal', ok: v => /^-?(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(v), bad: () => Tx('SayEnterANumber', "Enter a number"), put: v => v.replace(/,/g, '') },
     percent: { type: 'text', mode: 'decimal', ok: v => /^\d+(\.\d+)?%?$/.test(v) && parseFloat(v) <= 100, bad: () => Tx('SayEnterAPercentageFrom0To1002pcl', "Enter a percentage, from 0 to 100"), put: v => v.replace(/%$/, '') },
     url: { type: 'url', hold: 'https://', ok: v => /^https?:\/\/[^\s.]+\.[^\s]+$/i.test(v), bad: () => Tx('SayEnterAWebAddressThatStartsWithHttps31or', "Enter a web address that starts with https://") },
     email: { type: 'email', ok: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), bad: () => Tx('SayEnterAnEmailAddress', "Enter an email address") },
-    phonenumber: { type: 'tel', ok: v => /^\+?[\d\s().-]{7,20}$/.test(v) && v.replace(/\D/g, '').length >= 7, bad: () => Tx('SayEnterAPhoneNumber', "Enter a phone number") },
+    phone: { type: 'tel', ok: v => /^\+?[\d\s().-]{7,20}$/.test(v) && v.replace(/\D/g, '').length >= 7, bad: () => Tx('SayEnterAPhoneNumber', "Enter a phone number") },
     date: { type: 'date', ok: v => /^\d{4}-\d{2}-\d{2}$/.test(v), bad: () => Tx('SayChooseADay', "Choose a day") },
     time: { type: 'datetime-local', ok: v => /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(v), bad: () => Tx('SayChooseADayAndATime', "Choose a day and a time"), put: v => v.replace('T', ' ').slice(0, 16), read: v => String(v).replace(' ', 'T') },
     boolean: { pick: true, ok: v => v === 'yes' || v === 'no', bad: () => Tx('SayChooseYesOrNo', "Choose yes or no") },
     text: { type: 'text', ok: v => v.length > 0 && v.length <= 200, bad: () => Tx('SayEnterUpTo200Characters76k6', "Enter up to 200 characters") } };
-  const setKind = x => x && x.kind ? SET_KINDS[String(x.kind.handle || '').toLowerCase()] || SET_KINDS[String(x.kind.name || '').replace(/^Data\s+/i, '').replace(/\s+/g, '').toLowerCase()] || SET_KINDS.text : null;
+  const setKind = x => x && x.kind ? SET_KINDS[x.kind.k] || SET_KINDS.text : null;      // (k: what the page calls its data type, fieldlines.js)
   // (one value is asked for at a time, in whichever panel its setting is)
   const setsShut = () => document.querySelectorAll('.wsets .wsval').forEach(v => { v.hidden = true; v.innerHTML = ''; v.dataset.set = ''; });
   function setAsk(x, box) {

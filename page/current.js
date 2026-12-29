@@ -9,12 +9,13 @@
   document.addEventListener('pointerdown', () => { pressed = true; }, true);
   for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { pressed = false; }, true);
   function swap(html) {
-    const main = $('main'), y = window.scrollY, on = document.activeElement, focus = on && main.contains(on) ? on.getAttribute('href') : null;
+    const main = $('main'), y = window.scrollY, on = document.activeElement, keyOf = x => x.getAttribute('data-fv') || x.getAttribute('href'), focus = on && main.contains(on) ? keyOf(on) : null;      // a link, or the value of a field
+    const like = () => focus ? [...main.querySelectorAll('a, button')].filter(x => keyOf(x) === focus) : [], nth = like().indexOf(on);
     let key = '', top = 0;
     if (y > 0) for (const el of main.querySelectorAll('[data-go]')) { const r = el.getBoundingClientRect(); if (r.bottom > 60) { key = el.dataset.go; top = r.top; break; } }
     main.innerHTML = html; columns(); loopBar(appPage, turn); tabsDrawn();
     if (key) { const now = [...main.querySelectorAll('[data-go]')].find(el => el.dataset.go === key); if (now) window.scrollBy(0, now.getBoundingClientRect().top - top); }   // the row being read stays where it was
-    if (focus) { const a = [...main.querySelectorAll('a[href]')].find(x => x.getAttribute('href') === focus); if (a) a.focus({ preventScroll: true }); }
+    if (nth >= 0) { const now = like(), a = now[nth] || now[0]; if (a) a.focus({ preventScroll: true }); }
   }
   function offer() {
     if (document.querySelector('[data-fresh]')) return;
@@ -63,7 +64,7 @@
       if (mine !== turn) return;                               // the reader moved on meanwhile, and that page was read fresh
       stale = false;
       if (said.join('\n') === read && !frame) return;          // the server answers as before: leave the page alone
-      if (pressed || window.getSelection().toString()) { stale = true; return; }
+      if (pressed || holds.some(f => f()) || window.getSelection().toString()) { stale = true; return; }      // (something was taken in hand while the page was read)
       if (grown && window.scrollY > 400) return offer();        // deep in a list that has grown: offer the latest; at its top, simply show it
       if (!(views[name] && views[name].patch && views[name].patch())) swap(html);      // (Messages and Spaces draw what changed in place)
       read = said.join('\n'); grown = false;

@@ -3,16 +3,30 @@
      a day and how long ago it was, how often something runs, a sum, the address of an app on something, the choice of an AI model. */
   const low = v => String(v || '').toLowerCase();
   const rxSafe = h => String(h).replace(/[^A-Za-z0-9_]/g, '\\$&');      // handles are letters and digits; a name used in a pattern is made safe all the same
-  // a day of the reader's own calendar as it is written, and how a due date is said: Today, Tomorrow, the weekday within a week, else its date, with its time where it has one
+  // a day of the reader's own calendar as it is written, and how a due date is said: Today, Tomorrow, the weekday within a week, else its date, with its time where it has one, by the clock as the reader writes it
   const dayOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   function dueLabel(due) {
     if (!due) return '';
     const [y, m, d] = due.slice(0, 10).split('-').map(Number), at = new Date(y, m - 1, d), now = new Date();
-    const diff = Math.round((at - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000), time = due.length > 10 ? ' ' + due.slice(11) : '';
+    const diff = Math.round((at - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000), time = due.length > 10 ? ' ' + new Date(y, m - 1, d, ...due.slice(11).split(':').map(Number)).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
     return (diff === 0 ? Tx('SayToday', "Today") : diff === 1 ? Tx('SayTomorrow', "Tomorrow") : diff === -1 ? Tx('SayYesterday', "Yesterday") : diff > 1 && diff < 7 ? at.toLocaleDateString(undefined, { weekday: 'long' })
       : at.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(y !== now.getFullYear() ? { year: 'numeric' } : {}) })) + time;
   }
   const dueLine = () => new RegExp('^@(' + H('DueDate') + '|' + H('StartAfter') + ')(\\s|$)', 'i');      // the lines of a task that hold its two dates: its window shows them as fields
+  /* One month of a calendar to choose a day from: a week from Monday to Sunday, six of them whatever the month, so that nothing moves from one to the next. The days of the month before and after
+     fill what it leaves: gray, and chosen like any other. p: { y, m, sel }, the month on show and the day that is chosen. A press in it is read by calPress */
+  function calMonth({ y, m, sel }) {
+    const today = dayOf(new Date()), first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7;
+    const cells = Array.from({ length: 42 }, (_, i) => { const d = new Date(y, m, 1 - lead + i), v = dayOf(d);
+      return '<button type="button" data-tday="' + v + '"' + (d.getMonth() === m ? '' : ' class="off" aria-label="' + esc(d.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })) + '"')
+        + (v === sel ? ' aria-pressed="true" data-tfocus' : '') + (v === today ? ' aria-current="date"' : '') + '>' + d.getDate() + '</button>'; }).join('');
+    return '<div class="tcalh"><button type="button" class="ins" data-tcal="-1" aria-label="' + Hx('SayTheMonthBefore', "The month before") + '">' + (icon('chevron-left') || '‹') + '</button><b aria-live="polite">' + esc(first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })) + '</b>'
+      + '<button type="button" class="ins" data-tcal="1" aria-label="' + Hx('SayTheMonthAfter', "The month after") + '">' + (icon('chevron-right') || '›') + '</button></div>'
+      + '<div class="tcal">' + [...Array(7)].map((_, i) => '<i>' + esc(new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 2)) + '</i>').join('') + cells + '</div>';
+  }
+  // what a press in it means: 'month' where an arrow moved the one on show, the day that was pressed, or ''
+  function calPress(e, p) { const nav = e.target.closest('[data-tcal]'), day = e.target.closest('[data-tday]');
+    if (nav) { const d = new Date(p.y, p.m + Number(nav.dataset.tcal), 1); p.y = d.getFullYear(); p.m = d.getMonth(); return 'month'; } return day ? day.dataset.tday : ''; }
   // a moment, with its time; a day; and a span of days
   const tmStamp = iso => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return ''; return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }) + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
   const anyOf = names => new Intl.ListFormat(document.documentElement.lang || undefined, { type: 'disjunction' }).format(names);      // one of these: Ana, Bob or Cara
@@ -56,6 +70,10 @@
   const gbMoney = (v, cur) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: String(cur || 'USD').toUpperCase() }).format(Number(v) || 0); } catch (e) { return (Number(v) || 0).toFixed(2) + ' ' + cur; } };
   const cxCost = c => c === null || c === undefined ? '' : c >= 0.1 ? '$' + c.toFixed(2) : c >= 0.01 ? '$' + c.toFixed(3) : c > 0 ? '$' + c.toFixed(4) : '$0';
   const cxTokens = t => shortNum(Math.round(t || 0));
+  // what a number says with what it counts, as a term of a task does: minutes with the hours they make, an amount with its currency
+  const termSays = x => { const v = String(x.value || '').trim(), n = Number(v);
+    if (x.unit === 'min' && n > 0) return n >= 60 ? Tx('SayMinHMin46q3', "{} min ({} h {} min)", n, Math.floor(n / 60), n % 60) : Tx('SayMin1ukc', "{} min", n);
+    return x.unit && x.unit !== 'min' && v !== '' && isFinite(n) ? n.toLocaleString(undefined, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: Math.min(20, Math.max(2, (v.split('.')[1] || '').length)) }) + ' ' + x.unit : v; };      // (as many decimals as were written: what an answer of an AI model cost is far less than a cent)
   // the address of an app on something: Context, a conversation (its key: a thread of a connection, people, an AI model), a search
   const ctxAt = of => appOn('context', of), ctxTokens = v => n(Math.round(v || 0));      // `of`: '@Handle', or '#Hashtag'
   const chatHref = key => appOn('messages', /^in:/i.test(key) ? key.slice(3) : '') + (/^in:/i.test(key) ? '' : '/' + key.replace(/^ai:/i, '').split('+').map(h => '@' + plainly(h.replace(/^@/, '') || ME.handle)).join('+'));

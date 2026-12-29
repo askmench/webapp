@@ -33,7 +33,7 @@
   const appLoad = (name, at) => { const a = at && (LEDGER.appsOnIntent || {})[String(name).toLowerCase()]; if (!a || !opensTo(a)) return '';
     return ' <a class="appref" href="' + esc(a.to.replace('{intent}', plainly(at))) + '" title="' + esc(a.app) + '">' + Hx('SayLoadApp', "Load {app}") + '</a>'; };
   // The references an intent resolved, as the server says them: each name that exists and, after the name of a page of the web, its address,
-  // and after the code of an intent that has no hashtag of its own what it says first, which is what it is called in the words of another.
+  // after a field what it holds (page/fieldvalues.js), and after the code of an intent that has no hashtag of its own what it says first, which is what it is called in the words of another.
   // Beside a reference to such a page stands a link to the page itself, named by its site: what an answer cites is one press away
   const refsOf = known => { const out = new Set(), at = new Map(); for (const k of known || []) { const [name] = String(k).split(' ', 1), says = String(k).slice(name.length + 1); out.add(name).add(name.toLowerCase()); if (says) at.set(name.toLowerCase(), says); } out.at = at; return out; };
   const pageLink = (name, real) => { const at = real && real.at && real.at.get('@' + name.toLowerCase()); let host = ''; try { host = at ? new URL(at).hostname.replace(/^www\./, '') : ''; } catch (e) { /* no address */ }
@@ -87,8 +87,8 @@
   const moreBtn = () => '<button type="button" class="linkish pmore" data-pmore>' + Hx('SayShowMore', "Show more") + '</button>';
   function bodyDraw(b) {
     const { p, keep, said } = b, E = embedsOf(b), drop = keep ? isDrop(p, new Set(said || [])) : dropOf(p), own = E && E.how !== 'steps' ? embLines(p.text, E) : null, words = own ? own.words : p.text, short = b.whole ? { text: p.text, cut: false } : shortOf(words, b.most);
-    if (!short.cut) { const all = rich(p.text, p.known, p.files, undefined, drop, E, p.hashtag); return { html: all.html, media: mediaOf(p, all.media) }; }
-    const shown = new Set(), top = rich(short.text, p.known, p.files, undefined, drop, E && { ...E, part: true }, p.hashtag, shown), rest = own && own.lines ? rich(own.lines, p.known, [], undefined, drop, E, p.hashtag, shown).html : '';
+    if (!short.cut) { const all = rich(p.text, p.known, p.files, undefined, drop, E, p.hashtag, undefined, editsOf(p)); return { html: all.html, media: mediaOf(p, all.media) }; }
+    const shown = new Set(), top = rich(short.text, p.known, p.files, undefined, drop, E && { ...E, part: true }, p.hashtag, shown, editsOf(p)), rest = own && own.lines ? rich(own.lines, p.known, [], undefined, drop, E, p.hashtag, shown).html : '';
     return { html: top.html + moreBtn() + rest, media: mediaOf(p, top.media) };
   }
   function bodyOf(p, o) {
@@ -193,12 +193,14 @@
   // in its place, with its caption; lines of them one after another (blank lines aside) stand together as one group.
   // minimal (Focus, one intent at a time): only what the reader reads. A line that only wires the intent (a reference with a
   // mark in front of it, such as +@Name, or a reference standing alone) is left out; its photos and videos still show.
-  function rich(text, known, files, minimal, drop, E, at, shown) {    // known: the references the ledger resolved; without it every name is linked. files: the intent's photos and videos. E: the intents inside it (embedsOf); shown: those shown already
-    const real = known ? refsOf(known) : null, byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [], embedded = shown || new Set();
+  // A line that gives a field its value says it as a person does (page/fieldvalues.js); edits: the hashtag of the intent, where its reader may change it there.
+  function rich(text, known, files, minimal, drop, E, at, shown, edits) {    // known: the references the ledger resolved; without it every name is linked. files: the intent's photos and videos. E: the intents inside it (embedsOf); shown: those shown already
+    const real = known ? refsOf(known) : null, nths = new Map(), byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [], embedded = shown || new Set();
     let group = [], firstIn = -1, lastIn = -1;
     const hides = ME && Array.isArray(ME.hides) && ME.hides.length ? new Set(ME.hides) : null;
     const flush = () => { if (group.length) { out.push(mediaBlock(group)); group = []; } };
-    for (const line of String(text || '').split('\n')) {
+    const rows = String(text || '').split('\n'); if (edits && real) turnedIn(edits, rows, real);
+    for (const [row, line] of rows.entries()) {
       const t = line.trim(), m = /^@([A-Za-z0-9]{1,80})(?:\s|$)/.exec(t), f = m && byHandle.get(m[1].toLowerCase());
       if (hides && m && hides.has(m[1].toLowerCase())) continue;      // what an answer took, for a member who chose not to be shown it (AI Settings, @AIShowCost): the line stays on the ledger
       if (f && f.handle && !placed.has(f.handle)) { placed.add(f.handle); group.push(minimal === 'chat' ? { ...f, handle: '' } : f); continue; }      // in a chat a photo is shown without the entity that stands for it
@@ -211,6 +213,8 @@
       flush();
       if (E && !minimal && E.how === 'steps' && /^#[A-Za-z0-9]/.test(t)) { if (firstIn < 0) { firstIn = out.length; out.push(embSteps(E)); } continue; }      // (a plain # that begins a line leads on to a step)
       if (E && !minimal && E.p.more && embAlone(t, E) && !E.map.has(embName(t))) continue;
+      const fm = real && /^@([A-Za-z0-9]{1,80})(?:[ \t]+(\S.*))?$/.exec(t), F = fm && fieldOf(real, fm[1]);
+      if (F) { const k = low(fm[1]), nth = nths.get(k) || 0; nths.set(k, nth + 1); const said = fieldLine(refsIn('@' + esc(fm[1]), real), F, fm[1], fm[2] || '', nth, edits, row); if (said) { out.push(said); continue; } }
       const drawn = refsIn(esc(line), real, minimal ? '' : at).replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (all, lead, url) => lead + '<a href="' + url + '" rel="noopener nofollow" target="_blank">' + url.replace(/^https?:\/\//, '').slice(0, 48) + '</a>');
       const inside = E && !minimal ? embedsIn(line, real, E, embedded) : [];
       if (inside.length) {                                 // the intents it references, each under it; a line that is one of them alone is that intent's top line

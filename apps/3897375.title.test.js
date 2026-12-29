@@ -48,13 +48,14 @@ test('nothing is drawn over a title being changed, and a / typed in one is a /',
 
 const edit = read('3897375.page.edit.js'), tasks = read('3897375.page.js'), alike = read('../page/alike.js');
 test('a calendar shows six weeks from a Monday, the days of the months beside it gray, and each of them a day to choose', () => {
-  const draw = new Function('p', 'esc', part(alike, '  const dayOf = ', '\n') + "\n const today = '2026-12-23', first = new Date(p.y, p.m, 1), lead = (first.getDay() + 6) % 7;\n" + part(edit, '    const cells = Array.from(', "    p.el.querySelector('[data-tcalgrid]')") + ' return cells;');
+  class At extends Date { constructor(...a) { super(...(a.length ? a : ['2026-12-23T12:00:00'])); } }      // (today is the 23rd)
+  const draw = new Function('Date', 'esc', 'icon', 'Hx', part(alike, '  const dayOf = ', '\n') + part(alike, '  function calMonth(', '  // what a press in it means') + ' return calMonth;')(At, String, () => '', (h, w) => w);
   for (let m = 0; m < 72; m++) {
-    const days = [...draw({ y: 2025 + Math.floor(m / 12), m: m % 12, sel: '2026-12-31' }, String).matchAll(/data-tday="([\d-]+)"( class="off")?/g)].map(x => [x[1], !!x[2]]), month = (2025 + Math.floor(m / 12)) + '-' + String(m % 12 + 1).padStart(2, '0');
+    const days = [...draw({ y: 2025 + Math.floor(m / 12), m: m % 12, sel: '2026-12-31' }).matchAll(/data-tday="([\d-]+)"( class="off")?/g)].map(x => [x[1], !!x[2]]), month = (2025 + Math.floor(m / 12)) + '-' + String(m % 12 + 1).padStart(2, '0');
     assert.strictEqual(days.length, 42); assert.strictEqual(new Date(days[0][0] + 'T12:00:00').getDay(), 1);
     days.forEach(([d, off], i) => { assert.strictEqual(off, !d.startsWith(month), d + ' in ' + month); if (i) assert.strictEqual(Math.round((Date.parse(d) - Date.parse(days[i - 1][0])) / 864e5), 1); });
   }
-  const dec = draw({ y: 2026, m: 11, sel: '2027-01-01' }, String); assert.ok(/data-tday="2027-01-01" class="off"[^>]* aria-pressed="true"/.test(dec) && /data-tday="2026-12-23" aria-current="date"/.test(dec));
+  const dec = draw({ y: 2026, m: 11, sel: '2027-01-01' }); assert.ok(/data-tday="2027-01-01" class="off"[^>]* aria-pressed="true"/.test(dec) && /data-tday="2026-12-23" aria-current="date"/.test(dec));
 });
 
 const add = read('3897375.page.add.js');
